@@ -568,5 +568,24 @@
   "crit": false,
   "done_when": "site serves forge answers for live repos; formalization tab computed by Mochi from its own repo (dogfood), not hand-maintained",
   "evidence": "46e140f fast forge for the dogfood store: owner index (ownerIx_get, answerIx_eq), checkpoint path (serveC_eq), forge bundle; box /srv/mochi-dogfood: queries 60-100+ s -> 2.7 s, bundle with 303 blames 3.8 s; forge_view.py uses bundle"
+ },
+ {
+  "group": "Agent surface (M1 round 2)",
+  "id": "C18",
+  "title": "mochid + remote: canonical Mochi store served at mochi.kirancodes.me; mochi clone/pull and remote land/conflicts/resolve over HTTPS through the proved landing engine and store protocol; GitHub becomes a mogi-export mirror; then develop Mochi in Mochi",
+  "owner": "m1-mochid (MBP)",
+  "state": "active",
+  "blocked_on": "",
+  "dep": [
+   "C13",
+   "C16"
+  ],
+  "stages": [
+   4,
+   5,
+   8
+  ],
+  "crit": true,
+  "done_when": "remote landing = local landing (proved), acked remote landings survive a server crash (reuses t10/t10_stable), wire format round-trip proved; mochid live on the box; GitHub mirror updated by mogi export after each landing; agents land Mochi's own development through it"
  }
 ]

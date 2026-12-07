@@ -1,0 +1,15 @@
+#!/bin/sh
+# Dogfood: mirror BasisResearch/mochi into a Mochi store and publish its forge view.
+# Binaries are built from the same checkout, so the page always uses current Mochi.
+set -e
+export HOME=/root PATH=/root/.elan/bin:$PATH
+SRC=/srv/mochi-src; STORE=/srv/mochi-dogfood; B=$SRC/spec/.lake/build/bin
+git -C $SRC fetch -q origin && old=$(git -C $SRC rev-parse HEAD) && git -C $SRC reset -q --hard origin/main
+new=$(git -C $SRC rev-parse HEAD)
+if [ "$old" != "$new" ] || [ ! -f /var/www/mochi/forge.ok ]; then
+  (cd $SRC/spec && /root/.elan/bin/lake build mochi mogi >/dev/null)
+  rm -rf $STORE.tmp && mkdir -p $STORE.tmp && (cd $STORE.tmp && $B/mogi import --history --mochi $SRC >/dev/null)
+  rm -rf $STORE && mv $STORE.tmp $STORE
+  MOCHI_BIN=$B/mochi python3 $SRC/tools/forge_view.py $STORE /var/www/mochi/forge.html.tmp >/dev/null
+  mv /var/www/mochi/forge.html.tmp /var/www/mochi/forge.html && touch /var/www/mochi/forge.ok
+fi

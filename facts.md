@@ -23,3 +23,4 @@
 - 2026-12-06 21:30 (Kiran) software workloads first; autoformalization workload later (E2); C14 P4-P6 and C15 Lake cache added
 - 2026-12-06 21:45 (Kiran) push on P4/P5 + elaborator-aware Lean reader; mochi.kirancodes.me to become the forge with experiment and formalization tabs. C14 -> m1-forge, C17 -> m1-search, C16 queued
 - 2026-12-06 22:10 (Kiran) Lean facts built into Mochi in-process (no lean4export), optimised for our use; P6 work queue queued (C14)
+- 2026-12-07 (Kiran) Mochi should be the source of truth served at mochi.kirancodes.me, GitHub the mirror; C18 mochid + remote assigned to a new MBP agent m1-mochid
