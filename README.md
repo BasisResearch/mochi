@@ -1,13 +1,13 @@
 <p align="center"><img width="30%" src="assets/mochi-logo.svg" alt="Mochi logo" /></p>
 <h1 align="center">Mochi: Verified Version Control for Agents</h1>
 
-Version control systems sit at the centre of every software project. Coding agents now use them at a scale they were never designed for, with dozens of agents editing one repository in parallel and landing changes every few minutes. Merging this work safely is difficult to get right, and even more difficult to check when nobody reads the merges.
+Version control systems are the foundation of collaborative software development. As coding agents take on more of that development, a single repository can have many agents editing it in parallel, each landing its changes into the shared main branch without waiting for a reviewer. Merging concurrent changes correctly is difficult to design, and even more difficult to verify.
 
-Mochi is a version control system for this setting, implemented and verified in Lean. Its merges never silently drop an edit, its landings flag any change built on code that has since moved, and its store recovers every acknowledged write after a crash. Each of these guarantees is a theorem about the code that runs. The executable is the verified Lean code itself, and the only unverified part is a thin layer of file input and output, listed in [`docs/TCB.md`](docs/TCB.md).
+Mochi is a version control system designed for this workload and verified in Lean. Its merges are proved to keep every edit, either applied or recorded as a conflict. When a change lands on files that another change has modified since the agent read them, Mochi flags the landing as stale. After a crash, Mochi's store recovers every write it reported as complete. The implementation is Lean code proved to refine Mochi's specification. The parts that remain unverified, a shell that performs file and process input and output and makes a few small decisions, are listed in [`docs/TCB.md`](docs/TCB.md).
 
 ## What is proved
 
-Every theorem below is checked by Lean's kernel with only the standard axioms (`propext`, `Quot.sound`, `Classical.choice`), and with no `sorry`. Each was brute-force tested in Python before it was proved; the testers are in `tools/`.
+Every theorem below is checked by Lean's kernel with only the standard axioms (`propext`, `Quot.sound`, `Classical.choice`), and with no `sorry`. Each was brute-force tested in Python before it was proved (the testers are in `tools/`), except the SHA proofs, which come from [lean4-hash](https://github.com/pure-algebra/lean4-hash).
 
 | Property | Theorem | Where |
 |---|---|---|
@@ -20,7 +20,7 @@ Every theorem below is checked by Lean's kernel with only the standard axioms (`
 | Git round trip: exporting an imported tree gives back git's hash and objects; SHA-1 and SHA-256 equal FIPS 180-4 | `put_get`, `sha1_spec`, `sha256_spec` | `spec/Mochi/Git` |
 | The search index is a function of the log, so any agent can recompute it | `index_eq_f_log` | `spec/Mochi/Search` |
 
-The fast executable paths (byte arrays, hash maps, checkpoints) each come with a refinement theorem back to the reference implementation, so every property above holds for the binary you run, up to the shell in `docs/TCB.md`, the Lean compiler and its runtime.
+The fast executable paths (byte arrays, hash maps, checkpoints) each have a refinement theorem back to the reference implementation. The properties above therefore hold for the binary you run, assuming the shell listed in `docs/TCB.md`, the Lean compiler and its runtime.
 
 ## Building
 
@@ -38,27 +38,27 @@ Keep repositories on ext4 (Linux) or APFS (macOS). The crash proofs assume those
 
 ## Using it
 
-Each agent gets its own workspace and lands into `main` when it is done. Landing never blocks, and no lock is held across an agent's turn.
+Each agent works in its own workspace and lands into `main` when it is done. A landing is never refused. Concurrent landings take turns on a short per-command lock, which is released before the agent's next turn.
 
 ```
 mochi init
 mochi workspace new alice --base head
 # ... alice edits ws/alice ...
-mochi land --intent "add parser" alice      # never blocks; reports stale and conflict flags
+mochi land --intent "add parser" alice      # lands, and reports stale and conflict flags
 mochi conflicts --json                      # open conflicts and flagged landings
 mochi resolve L5 --workspace bob            # a resolver hands back a fix
 ```
 
-Every command is non-interactive, takes `--json`, and has stable exit codes. Landings, conflicts, flags and resolutions are appended to `.mochi/events.jsonl`. [`docs/agent-workflow.md`](docs/agent-workflow.md) has the full reference.
+These agent commands are non-interactive, take `--json`, and have stable exit codes. Landings, conflicts, flags and resolutions are appended to `.mochi/events.jsonl`. [`docs/agent-workflow.md`](docs/agent-workflow.md) has the full reference.
 
 `mogi` moves history between git and Mochi:
 
 ```
-mogi import path/to/git-repo --history      # git history into Mochi
-mogi export path/to/git-repo --branch main  # Mochi's main as a git commit
+mogi import --history --mochi path/to/git-repo   # git history into a Mochi repository
+mogi export path/to/git-repo --branch main      # Mochi's main as a git commit
 ```
 
-`mochi search` answers questions about code rather than files: who wrote a line and from which prompt, what a proof depends on, and which `sorry`s are still open. `mochi forge` answers the same questions as JSON for tools and dashboards.
+`mochi search` answers questions about declarations and history: which change and agent wrote a line and with what stated intent, what a proof depends on, and which `sorry`s are still open. `mochi forge` is Mochi's query interface for tools and dashboards, and returns changes, files, conflicts and blame as JSON.
 
 ## Project structure
 
@@ -66,11 +66,12 @@ mogi export path/to/git-repo --branch main  # Mochi's main as a git commit
 .
 |-- spec/            Lean: specification, implementation and proofs
 |   |-- Mochi/
-|   |-- c/           the C shim for fsync and rename
+|   |-- c/           the C shim for fsync and truncate
 |   `-- lakefile.lean
 |-- docs/            design, plans, proof plans, trusted base
 |-- tools/           brute-force testers, sweeps, experiment harness
 |-- viewer/          static forge viewer
+|-- assets/          logo
 `-- coord/           the project board and its dashboard
 ```
 
