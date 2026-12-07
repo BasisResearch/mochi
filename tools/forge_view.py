@@ -15,7 +15,7 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-MOCHI = os.path.join(HERE, "..", "spec", ".lake", "build", "bin", "mochi")
+MOCHI = os.environ.get("MOCHI_BIN") or os.path.join(HERE, "..", "spec", ".lake", "build", "bin", "mochi")
 VIEWER = os.path.join(HERE, "..", "viewer", "forge.html")
 PLACEHOLDER = '<script id="forge-data" type="application/json">null</script>'
 
@@ -32,6 +32,12 @@ def main():
     dest = sys.argv[2] if len(sys.argv) > 2 else os.path.join(repo, "forge.html")
     bundle = {q: forge(repo, q) for q in ("changes", "files", "conflicts")}
     paths = ["/".join(f["path"]) for f in (bundle["files"]["files"] or [])]
+    # FORGE_BLAME: comma-separated paths to blame, or "none"; default every file.
+    # Each `mochi forge blame` reloads the store, so large repos want a short list.
+    want = os.environ.get("FORGE_BLAME")
+    if want is not None:
+        keep = set() if want == "none" else set(want.split(","))
+        paths = [p for p in paths if p in keep]
     bundle["blame"] = {p: forge(repo, "blame", p) for p in paths}
     page = open(VIEWER, encoding="utf-8").read()
     assert PLACEHOLDER in page
