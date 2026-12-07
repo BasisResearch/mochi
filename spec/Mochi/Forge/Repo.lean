@@ -311,6 +311,7 @@ theorem built_good {st : State} (h : Built st) : Good st.store := by
   | empty => exact BuiltInv.good_init
   | snapshot _ hW hs ih => exact BuiltMain.good_snapshot ih hW hs
   | merge _ hl ih => exact BuiltMain.good_merge ih hl
+  | mergeHeads _ hm ih => exact BuiltMain.good_mergeHeads ih hm
 theorem mem_changes {src : Src} {s : EStore} (F : Faithful src s) {x : ChangeInfo} :
     x ∈ changes src ↔ ∃ c ∈ s.repo.store, x = ChangeInfo.of s.repo.main c := by
   simp [changes, F.store, F.main, eq_comm]

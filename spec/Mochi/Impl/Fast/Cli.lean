@@ -59,6 +59,16 @@ def doSnapshot (st : FState) (W : Workspace) (on : Option ChangeId) (agent inten
     .append logFile (writeRecords Codec.bytes recs),
     say s!"change {cid}{if on.isNone then " landed" else " submitted"}\n"])
 
+def doMergeHeads (st : FState) (agent intent : String) : Except String (FState × List Action) := do
+  let cid := st.nextChange
+  let o : CObj := ⟨cid, st.frontier, [], ⟨agent, intent⟩, [], []⟩
+  let some (h, objs) := ObjStore.putObj objHash cobjC o st.objs | throw "hash collision"
+  let some s := ({ st with objs } : FState).submit o | throw "duplicate change id"
+  let some s := s.land cid | throw "cannot land"
+  let recs : List (Record Cli.Hash) := [.submit h, .land cid]
+  pure ({ s with log := st.log ++ recs }, [.append objFile (frame (cobjC.enc o)),
+    .append logFile (writeRecords Codec.bytes recs), say s!"change {cid} landed\n"])
+
 def showView (v : FView) (path : Option String) : List Action :=
   let tops := (v.get treePath).treeOps.toList
   match TreeK.flatten ⟨tops⟩ with
@@ -102,6 +112,9 @@ def run (cmd : Cmd) (objBytes logBytes : Bytes) (files : List (List String × By
       | .show (some i) p =>
         if st.mainSet.contains i then FState.showView (st.changeView i) p
         else [.err s!"change {i} has not landed\n"]
+      | .mergeHeads ag it => match st.doMergeHeads ag it with
+        | .ok (_, acts) => acts
+        | .error e => [.err (e ++ "\n")]
       | .merge c => match st.land c with
         | some _ => [.append logFile (writeRecords Codec.bytes [.land c]), say s!"change {c} landed\n"]
         | none => [.err s!"cannot land change {c}\n"]

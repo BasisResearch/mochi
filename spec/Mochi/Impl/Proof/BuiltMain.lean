@@ -129,4 +129,47 @@ theorem good_snapshot {st st' : State} {W : Workspace} {on : Option ChangeId} {a
 theorem good_merge {st : State} {c : ChangeId} {s' : EStore} (G : Good st.store)
     (hl : st.store.land c = some s') : Good s' := good_land G hl
 
+
+/-- The change `merge-heads` lands: no edits, every head as a dependency. -/
+def mhObj (st : State) (ag it : String) : ChangeObj := ⟨⟨st.nextChange, st.frontier, [], [], ⟨ag, it⟩⟩, []⟩
+
+theorem doMergeHeads_eq {st st' : State} {ag it : String} {acts : List Action}
+    (h : doMergeHeads st ag it = .ok (st', acts)) :
+    ∃ hh objs s1, ObjStore.putObj objHash changeObjC (mhObj st ag it) st.objs = some (hh, objs) ∧
+      st.store.submit (mhObj st ag it).change = some s1 ∧ s1.land st.nextChange = some st'.store ∧
+      st' = ⟨objs, st.log ++ [.submit hh, .land st.nextChange], st'.store, st.texts⟩ ∧
+      acts = [.append objFile (frame (changeObjC.enc (mhObj st ag it))),
+        .append logFile (writeRecords Codec.bytes [.submit hh, .land st.nextChange]),
+        say s!"change {st.nextChange} landed\n"] := by
+  unfold doMergeHeads at h
+  simp only [bind, Except.bind, pure, Except.pure] at h
+  split at h
+  · next hh objs hput =>
+    split at h
+    · next s1 hs1 =>
+      split at h
+      · next s2 hs2 =>
+        simp only [Except.ok.injEq, Prod.mk.injEq] at h
+        obtain ⟨rfl, rfl⟩ := h
+        exact ⟨hh, objs, s1, hput, hs1, hs2, by simp, rfl⟩
+      · cases h
+    · cases h
+  · cases h
+
+theorem good_mergeHeads {st st' : State} {ag it : String} {acts : List Action} (G : Good st.store)
+    (h : doMergeHeads st ag it = .ok (st', acts)) : Good st'.store := by
+  obtain ⟨hh, objs, s1, -, hs, hl, -, -⟩ := doMergeHeads_eq h
+  have hnil : ∀ p, lopsAt (mhObj st ag it).change p = [] := by
+    intro p; cases p <;> rfl
+  refine good_land (good_submit G hs (fun d hd => (mem_front.1 hd).1) (fun p o ho => ?_)
+    (fun p => by rw [hnil]; exact List.nodup_nil) (fun f o ho => ?_)
+    (fun f => ⟨[], by rw [hnil]; exact Lines.Hist.nil, fun o ho => absurd ho List.not_mem_nil⟩)) hl
+  · rw [hnil] at ho; cases ho
+  · rw [hnil] at ho; cases ho
+
+theorem doMergeHeads_run {st st' : State} {ag it : String} {acts : List Action}
+    (h : doMergeHeads st ag it = .ok (st', acts)) : EStore.Run st.store st'.store := by
+  obtain ⟨hh, objs, s1, -, hs, hl, -, -⟩ := doMergeHeads_eq h
+  exact .step (.submit _ hs) (.step (.land _ hl) (.refl _))
+
 end Mochi.Impl.BuiltMain

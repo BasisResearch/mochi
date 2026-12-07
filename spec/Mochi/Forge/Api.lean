@@ -43,6 +43,8 @@ inductive Query where
   | conflicts
   /-- Per-hunk provenance of the file at this path on `main`. -/
   | blame (path : String)
+  /-- Changes, files, conflicts and the blame of every live file, in one load. -/
+  | bundle
   deriving Repr, DecidableEq
 
 def pathStr (p : List String) : String := "/".intercalate p
@@ -65,6 +67,15 @@ def lineText (text : Nat → Option Bytes) (x : Nat) : String :=
 def hunkOut (text : Nat → Option Bytes) (h : Hunk) : HunkOut :=
   ⟨h.change, h.agent, h.intent, h.lines.map fun x => ⟨x, lineText text x⟩⟩
 
+/-- The files answer, the conflicts answer, and every live file's blame. -/
+def filesOut (src : Src) : Option (List FileInfo) :=
+  (files src).map fun fs => fs.map fun (f, p) => ⟨f, p, (src.doc f).isSome⟩
+
+def conflictsOut (src : Src) : List (Nat × Option (List String)) := (conflicts src).map fun f => (f, pathOf src f)
+
+def blamesOut (src : Src) : List (String × Nat × Option (List HunkOut)) :=
+  ((files src).getD []).map fun (f, p) => (pathStr p, f, (blame src f).map (·.map (hunkOut src.text)))
+
 def answer (src : Src) : Query → Answer
   | .changes => .changes (changes src)
   | .files => .files ((files src).map fun fs =>
@@ -73,6 +84,7 @@ def answer (src : Src) : Query → Answer
   | .blame q => match resolve src q with
     | none => .noFile q
     | some f => .blame q f ((blame src f).map (·.map (hunkOut src.text)))
+  | .bundle => .bundle (changes src) (filesOut src) (conflictsOut src) (blamesOut src)
 
 /-- What the fast store `mochi` writes holds, as a `Src`: the expanded
 changes (the reference store, `SRel.store`), `main`, each file's lines by the
@@ -90,9 +102,10 @@ def parseQuery : List String → Option Query
   | ["files"] => some .files
   | ["conflicts"] => some .conflicts
   | ["blame", p] => some (.blame p)
+  | ["bundle"] => some .bundle
   | _ => none
 
-def usage : String := "usage: mochi forge changes | files | conflicts | blame PATH\n"
+def usage : String := "usage: mochi forge changes | files | conflicts | blame PATH | bundle\n"
 
 /-- Everything `mochi forge` decides: load `.mochi` with the fast loader
 `mochi` uses and print one JSON answer. -/

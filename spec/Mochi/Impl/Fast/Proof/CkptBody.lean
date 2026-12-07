@@ -80,6 +80,22 @@ theorem snap_ok {O L : Bytes} {B A' B' : FState} (G : FGood O L B) {W : Workspac
     rw [headsIn_ckpt _ _ _ _ _ h hh, ← List.length_append, ← List.length_append]
     exact new_head G' R' (lastFrameOf_rec _ _)
 
+/-- A successful `merge-heads`. -/
+theorem mh_ok {O L : Bytes} {B B' : FState} (G : FGood O L B) {ag it : String} {acts : List Action}
+    (hB : B.doMergeHeads ag it = .ok (B', acts)) (q : Nat) :
+    StepOK O L (acts.map .act ++ ckptActs q B' (O.length + (appended objFile acts).length)
+      (L.length + (appended logFile acts).length) (lastFrameOf (appended logFile acts))) := by
+  obtain ⟨p0, recs, m, rfl, hne, G'⟩ := fgood_mergeHeads G hB
+  obtain ⟨e1, e2⟩ := appended_snap (frame p0) (writeRecords Codec.bytes recs) m
+  rw [e1, e2]
+  have hf : frames [p0] = frame p0 := by simp [frames]
+  refine ⟨[p0], recs, B', ?_, fun h => absurd h hne, by rw [hf]; exact G', ?_⟩
+  · rw [actsOf_append, actsOf_map, actsOf_ckpt, List.append_nil, performAll_snap, hf]
+  · rw [headsIn_append, headsIn_map, List.nil_append, hf]
+    intro h hh
+    rw [headsIn_ckpt _ _ _ _ _ h hh, ← List.length_append, ← List.length_append]
+    exact new_head G' (FState.CkRel.refl _) (lastFrameOf_rec _ _)
+
 theorem bodyC_ok {O L : Bytes} {A B : FState} (G : FGood O L B) (R : FState.CkRel A B) {c : Cmd}
     (hc : c ≠ .recover) (hi : c ≠ .init) (hA : needsFull c = true → A = B) files (p : Nat) :
     actsOf (bodyC c files A O.length p L) = Fast.run c O L files ∧ StepOK O L (bodyC c files A O.length p L) := by
@@ -113,6 +129,24 @@ theorem bodyC_ok {O L : Bytes} {A B : FState} (G : FGood O L B) (R : FState.CkRe
         exact ⟨rfl, quiet_ok G _ (fshowView_quiet _ _)⟩
       · rw [if_neg h, if_neg h]
         exact ⟨rfl, quiet_ok G _ (err_quiet _)⟩
+  | mergeHeads ag it =>
+    have hAB := hA rfl
+    subst hAB
+    have ef : Fast.run (.mergeHeads ag it) O L files = match A.doMergeHeads ag it with
+        | .ok (_, acts) => acts
+        | .error e => [.err (e ++ "\n")] := by
+      simp only [Fast.run, G.load]; try rfl
+    have eb : bodyC (.mergeHeads ag it) files A O.length p L = match A.doMergeHeads ag it with
+        | .ok (st', acts) => acts.map .act ++
+            ckptActs (p + 2) st' (O.length + (appended objFile acts).length) (L.length + (appended logFile acts).length)
+              (lastFrameOf (appended logFile acts))
+        | .error e => [.act (.err (e ++ "\n"))] := rfl
+    rw [ef, eb]
+    cases hB : A.doMergeHeads ag it with
+    | error e => exact ⟨rfl, quiet_ok G [.err (e ++ "\n")] (err_quiet _)⟩
+    | ok r =>
+      obtain ⟨A', acts⟩ := r
+      exact ⟨by simp only; rw [actsOf_append, actsOf_map, actsOf_ckpt, List.append_nil], mh_ok G hB _⟩
   | merge c' =>
     have ef : Fast.run (.merge c') O L files = match B.land c' with
         | some _ => [.append logFile (writeRecords Codec.bytes [.land c']), say s!"change {c'} landed\n"]

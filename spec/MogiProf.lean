@@ -76,9 +76,9 @@ def main (args : List String) : IO Unit := do
             | some o, some nw => some (Mochi.Impl.Fast.diffLinesF o nw 0).1.size
             | _, _ => none) (fun l => l.foldl (· + ·) 0)
         det := ((det.modify 0 (· + ta)).modify 1 (· + tb)).modify 2 (· + tc)
-      let (o, t4) ← timed (fun _ => v.snapshot W st.nextChange st.frontier ⟨"a", "b"⟩ st.nextId)
+      let (o, t4) ← timed (fun _ => v.snapshot W st.nextChange st.frontier ⟨"a", "b"⟩ st.nextId [])
         (·.edits.length)
-      let (r2, t5) ← timed (fun _ => st.doSnapshot W none "a" "b") fun r => match r with
+      let (r2, t5) ← timed (fun _ => st.doSnapshot W none "a" "b" []) fun r => match r with
         | .ok (s, _) => s.main.size | .error _ => 0
       let .ok (st', _) := r2 | IO.println s!"{hexString c}: snapshot failed"; return
       st := st'

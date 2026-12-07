@@ -439,6 +439,12 @@ def runCB (cmd : Cmd) (ck : ByteArray) (log : Bytes) (objs : Option Bytes) (file
               (objLen + (appended objFile acts).length) (log.length + (appended logFile acts).length)
               (lastFrameOf (appended logFile acts))
         | .error e => [.act (.err (e ++ "\n"))]
+      | .mergeHeads ag it => match st.doMergeHeads ag it with
+        | .ok (st', acts) => acts.map .act ++
+            ckptActsB (pending + 2) st'
+              (objLen + (appended objFile acts).length) (log.length + (appended logFile acts).length)
+              (lastFrameOf (appended logFile acts))
+        | .error e => [.act (.err (e ++ "\n"))]
       | .log => st.showLog.map .act
       | .show none p => (FState.showView st.headView p).map .act
       | .show (some i) p =>

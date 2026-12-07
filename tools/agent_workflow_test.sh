@@ -53,21 +53,24 @@ run $M conflicts; code 4; has "$out" "F1 conflicted file: lib.py"; has "$out" "L
 run $M workspace new res --base head --json; code 0; has "$out" '"conflicted":\["lib.py"\]'
 [ -f ws/res/.mochi/conflicts/lib.py.4 ] && [ -f ws/res/.mochi/conflicts/lib.py.5 ] || fail "conflict sides"
 grep -q 'return 30' ws/res/.mochi/conflicts/lib.py.5 || fail "side content"
+has "$(cat ws/res/.mochi/base)" "^6$"    # based on the change merge-heads landed on both heads
+# main moves while the resolver works: the resolver still lands (never refused)
+echo z > ws/alice/z.txt; run $M land alice; code 0
 run $M resolve F9 --workspace res; code 1
 printf 'def a():\n    return 10\n\n\ndef b():\n    return 50\n' > ws/res/lib.py
 printf 'lib.py\nmain.py\n' > ws/res/.mochi/reads
 run $M resolve F1 L3 L5 --workspace res --json; code 0
 has "$out" '"resolved":\["F1","L3","L5"\]'; has "$out" '"open":\[\]'
 run $M conflicts; code 0
-has "$out" "L3 flagged: change 3 (by bob): stale; resolved by change 6"
+has "$out" "L3 flagged: change 3 (by bob): stale; resolved by change 8"
 [ "$($M show lib.py | tail -1)" = "    return 50" ] || fail "resolved content"
 
 # a head workspace lands even if main moved meanwhile (it is based on a merge change)
-run $M workspace new carol --base 6; code 0
-run $M workspace new dave --base 6; code 0
+run $M workspace new carol --base 8; code 0
+run $M workspace new dave --base 8; code 0
 echo '# c' >> ws/carol/main.py; run $M land carol; code 0
 echo '# d' > ws/dave/d.txt; run $M land dave; code 0
-run $M workspace new res2 --base head --json; code 0; has "$out" '"base":9'
+run $M workspace new res2 --base head --json; code 0; has "$out" '"base":11'
 echo '# e' > ws/carol/e.txt; run $M land carol; code 0
 echo '# r' >> ws/res2/lib.py; run $M land res2; code 0
 [ "$($M show main.py | tail -1)" = "# c" ] || fail "res2 undid carol's change"
@@ -77,7 +80,7 @@ echo '# r' >> ws/res2/lib.py; run $M land res2; code 0
 git init -q g
 run $G export g --json; code 0; has "$out" '"ok":true'; has "$out" '"branch":"mochi-main"'
 [ "$(git -C g show mochi-main:lib.py | tail -1)" = "# r" ] || fail "exported lib.py"
-[ "$(git -C g ls-tree -r --name-only mochi-main | sort | tr '\n' ' ')" = "d.txt e.txt lib.py main.py " ] || fail "exported files"
+[ "$(git -C g ls-tree -r --name-only mochi-main | sort | tr '\n' ' ')" = "d.txt e.txt lib.py main.py z.txt " ] || fail "exported files"
 run $G export g --branch final; code 0
 run $G export g --branch ../x; code 2
 
@@ -86,24 +89,85 @@ run $M workspace rm alice --json; code 0; [ ! -d ws/alice ] || fail "rm"
 run $M workspace rm alice; code 1
 
 # parallel landings: the lock serializes them; every change lands once
-for i in 1 2 3 4 5 6 7 8; do run $M workspace new p$i --base 11; code 0; echo "p$i" > ws/p$i/p$i.txt; done
+for i in 1 2 3 4 5 6 7 8; do run $M workspace new p$i --base 13; code 0; echo "p$i" > ws/p$i/p$i.txt; done
 for i in 1 2 3 4 5 6 7 8; do $M land p$i >/dev/null & done; wait
-n=$($M log | wc -l | tr -d ' '); [ "$n" = 19 ] || fail "parallel landings: $n changes on main"
+n=$($M log | wc -l | tr -d ' '); [ "$n" = 21 ] || fail "parallel landings: $n changes on main"
 for i in 1 2 3 4 5 6 7 8; do [ "$($M show p$i.txt)" = "p$i" ] || fail "parallel landing p$i"; done
+# merge-heads directly (the checkpointed command path): one change on all eight heads, no edits
+run $M merge-heads --agent lead; code 0; has "$out" "change 22 landed"
+has "$($M log | tail -1)" "change 22 deps \[12, 14, 15, 16, 17, 18, 19, 20, 21\] by lead merge heads (0 edits)"
 
 # the event log: one JSON object per line, with the kinds and workspaces
 E=.mochi/events.jsonl
-[ "$(grep -c '"event":"land"' $E)" = 17 ] || fail "land events"
+[ "$(grep -c '"event":"land"' $E)" = 18 ] || fail "land events"
 grep -q '"event":"flag","workspace":"bob","change":3,"flag":"stale"' $E || fail "flag event"
 grep -q '"event":"conflict","workspace":"bob","change":5,"path":"lib.py"' $E || fail "conflict event"
-grep -q '"event":"resolve","workspace":"res","change":6,"ids":\["F1","L3","L5"\],"resolved":\["F1","L3","L5"\]' $E || fail "resolve event"
+grep -q '"event":"resolve","workspace":"res","change":8,"ids":\["F1","L3","L5"\],"resolved":\["F1","L3","L5"\]' $E || fail "resolve event"
 grep -q '"event":"workspace_rm","workspace":"alice"' $E || fail "rm event"
 if command -v python3 >/dev/null; then
   python3 -c "import json,sys; [json.loads(l) for l in open('$E')]" || fail "event log is not JSONL"
 fi
 # exporting a conflicted main is refused
-run $M workspace new y1 --base 19; code 0; run $M workspace new y2 --base 19; code 0
+run $M workspace new y1 --base 22; code 0; run $M workspace new y2 --base 22; code 0
 echo y1 > ws/y1/yy.txt; echo y2 > ws/y2/yy.txt
 run $M land y1; code 0; run $M land y2; code 3
 run $G export g; code 1
+# C14 P6: sorry obligations as a claimable queue (a fresh repository)
+mkdir q && cd q && mkdir src
+printf 'namespace Demo\n\ntheorem one : 1 = 1 := by\n  sorry\n\ntheorem two : 2 = 2 := by\n  sorry\n\nend Demo\n' > src/Demo.lean
+$M init >/dev/null; $M snapshot src >/dev/null
+run $M obligations --json; code 4; has "$out" '"decl":"Demo.one"'; has "$out" '"holder":null'
+O=$(printf '%s' "$out" | python3 -c "import json,sys; print(json.load(sys.stdin)['obligations'][0]['id'])")
+for a in a1 a2 a3 a4; do $M claim "$O" --workspace $a --json > claim.$a 2>/dev/null & done; wait
+[ "$(cat claim.a1 claim.a2 claim.a3 claim.a4 | grep -c '"ok":true')" = 1 ] || fail "exactly one claim wins"
+W=$(cat claim.a1 claim.a2 claim.a3 claim.a4 | grep '"ok":true' | python3 -c "import json,sys; print(json.load(sys.stdin)['holder'])")
+run $M obligations --json; has "$out" "\"holder\":\"$W\""
+other=a1; [ "$W" = a1 ] && other=a2
+run $M release "$O" --workspace $other; code 1
+run $M release "$O" --workspace "$W" --json; code 0; has "$out" '"holder":null'
+run $M claim "$O" --workspace $other; code 0
+run $M claim Nope@0 --workspace a1; code 1
+run $M workspace new w --base 1; code 0
+sed -i.bak '4s/  sorry/  rfl/' ws/w/Demo.lean; rm ws/w/Demo.lean.bak
+run $M land w; code 0
+run $M obligations --json; code 4; has "$out" '"decl":"Demo.two"'
+printf '%s' "$out" | grep -q '"decl":"Demo.one"' && fail "a proved obligation is still open"
+grep -q '"event":"claim"' .mochi/events.jsonl && grep -q '"event":"release"' .mochi/events.jsonl || fail "queue events"
+cd ..
+# C14 P5: declaration-level staleness (a fresh repository)
+mkdir p5 && cd p5 && mkdir src
+printf 'namespace D\n\ndef foo : Nat := 1\n\ntheorem t : foo = 1 := by\n  rfl\n\ntheorem u : 2 = 2 := by\n  rfl\n\nend D\n' > src/D.lean
+$M init >/dev/null; $M snapshot src >/dev/null
+for w in a b c; do run $M workspace new $w --base 1; code 0; done
+sed -i.bak 's/def foo : Nat := 1/def foo : Nat := 0 + 1/' ws/a/D.lean
+sed -i.bak '6s/  rfl/  simp [foo]/' ws/b/D.lean
+sed -i.bak '9s/  rfl/  exact rfl/' ws/c/D.lean
+rm -f ws/*/D.lean.bak
+run $M land a --json; code 0; has "$out" '"decl_stale":\[\]'
+run $M land b --json; code 3; has "$out" '"decl_stale":\[{"change":2,"workspace":"a","decls":\["D.foo"\]}\]'
+run $M land c --json; code 0; has "$out" '"decl_stale":\[\]'
+grep -q '"flag":"decl-stale"' .mochi/events.jsonl || fail "decl-stale event"
+cd ..
+# C14 P4: two proofs of the same statement do not leave a conflict (a fresh repository)
+mkdir p4 && cd p4 && mkdir src
+printf 'namespace D\n\ntheorem one : 1 + 1 = 2 := by\n  sorry\n\ntheorem two : 2 = 2 := by\n  sorry\n\ndef k : Nat := 1\n\nend D\n' > src/D.lean
+$M init >/dev/null; $M snapshot src >/dev/null
+for w in a b c d e; do run $M workspace new $w --base 1; code 0; done
+sed -i.bak '4s/  sorry/  rfl/' ws/a/D.lean
+sed -i.bak '4s/  sorry/  norm_num/' ws/b/D.lean
+sed -i.bak '7s/  sorry/  exact rfl/' ws/c/D.lean
+sed -i.bak 's/def k : Nat := 1/def k : Nat := 2/' ws/d/D.lean
+sed -i.bak 's/def k : Nat := 1/def k : Nat := 3/' ws/e/D.lean
+rm -f ws/*/D.lean.bak
+run $M land a; code 0; run $M land c; code 0
+run $M land b --json; code 0; has "$out" '"flags":\["clean"\]'
+has "$out" '"p4_dropped":\[{"path":"D.lean","theorem":"D.one"}\]'
+[ "$($M show D.lean | sed -n 4p)" = "  rfl" ] || fail "p4 kept the first-landed proof"
+[ "$($M show D.lean | sed -n 7p)" = "  exact rfl" ] || fail "p4 kept the other theorem's proof"
+run $M conflicts; code 0
+# a definition conflict is not proof-irrelevant: it stays for the resolver
+run $M land d; code 0; run $M land e --json; code 3; has "$out" '"p4_dropped":\[\]'
+run $M conflicts; code 4; has "$out" "conflicted file: D.lean"
+grep -q '"event":"p4","workspace":"b"' .mochi/events.jsonl || fail "p4 event"
+cd ..
 echo "agent workflow: ok"

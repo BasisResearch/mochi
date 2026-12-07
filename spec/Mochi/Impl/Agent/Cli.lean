@@ -1,5 +1,8 @@
 import Mochi.Impl.Agent.Engine
 import Mochi.Impl.Agent.Expand
+import Mochi.Impl.Agent.Queue
+import Mochi.Impl.Agent.Decls
+import Mochi.Impl.Agent.P4
 
 /-!
 # C13: the agent workflow commands, as a pure function
@@ -55,6 +58,10 @@ inductive ACmd where
   | land (ws : String) (agent : Option String) (intent : String) (rd : List (List String)) (json : Bool)
   | resolve (ids : List String) (ws : String) (intent : String) (rd : List (List String)) (json : Bool)
   | conflicts (json : Bool)
+  /-- C14 P6: the open `sorry` obligations and their holders. -/
+  | obligations (json : Bool)
+  | claim (o : String) (ws : String) (json : Bool)
+  | release (o : String) (ws : String) (json : Bool)
 
 /-- What the shell reads for a command (it decides nothing). -/
 structure Input where
@@ -83,10 +90,11 @@ def ACmd.dir? : ACmd → Option String
   | .wsRm n _ => some (wsDir n)
   | .land ws .. => some (wsDir ws)
   | .resolve _ ws .. => some (wsDir ws)
-  | .conflicts _ => none
+  | .conflicts _ | .obligations _ | .claim .. | .release .. => none
 
 def ACmd.json : ACmd → Bool
-  | .wsNew _ _ j | .wsRm _ j | .land _ _ _ _ j | .resolve _ _ _ _ j | .conflicts j => j
+  | .wsNew _ _ j | .wsRm _ j | .land _ _ _ _ j | .resolve _ _ _ _ j | .conflicts j | .obligations j
+  | .claim _ _ j | .release _ _ j => j
 
 /-- `mochi workspace new NAME --base N|head | workspace rm NAME |
 land [--agent A] [--intent I] [--read PATH]... WS | conflicts |
@@ -99,6 +107,9 @@ def parseA (args : List String) : Option ACmd :=
   | ["workspace", "new", n, "--base", b] => b.toNat?.map fun k => .wsNew n (some k) json
   | ["workspace", "rm", n] => some (.wsRm n json)
   | ["conflicts"] => some (.conflicts json)
+  | ["obligations"] => some (.obligations json)
+  | ["claim", o, "--workspace", w] => some (.claim o w json)
+  | ["release", o, "--workspace", w] => some (.release o w json)
   | "land" :: rest =>
     let rec go (ag : Option String) (it : String) (rd : List (List String)) : List String → Option ACmd
       | "--agent" :: a :: r => go (some a) it rd r
@@ -123,7 +134,8 @@ def parseA (args : List String) : Option ACmd :=
 def usageA : String :=
   "usage: mochi workspace new NAME --base N|head | workspace rm NAME | " ++
   "land [--agent A] [--intent I] [--read PATH]... WS | conflicts | " ++
-  "resolve ID... --workspace WS [--intent I] [--read PATH]...   (each with --json)\n"
+  "resolve ID... --workspace WS [--intent I] [--read PATH]... | obligations | " ++
+  "claim O --workspace WS | release O --workspace WS   (each with --json)\n"
 
 /-! ## Exit codes -/
 
@@ -407,13 +419,25 @@ def landStore (o l : Bytes) (files : List (List String × Bytes)) (dir ag it : S
   let d1 := (⟨o, l⟩ : Disk).performAll a1
   a1 ++ (if on.isSome then Fast.run (.merge cid) d1.objs d1.log [] else [])
 
+/-- C14 P4 before a landing on base `on`: the workspace with the theorems
+`main` proved meanwhile (same statement) restored to the base, and those
+theorems (`p4Rebase`). -/
+def p4Files (o l : Bytes) (files : List (List String × Bytes)) (on : Option ChangeId) :
+    List (List String × Bytes) × List (List String × String) :=
+  match FState.load o l, on with
+  | .ok st0, some b => if st0.mainSet.contains b then p4Rebase (st0.changeView b) st0.headView files else (files, [])
+  | _, _ => (files, [])
+
 /-- Land a workspace: the store part, then (if it landed) the report, the
 moved base, the cleared captured reads, the events, and the exit code.
 `extra` adds the resolution's fields to the output and events. -/
 def landWith (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (dir ag it : String)
     (rd : List (List String)) (on : Option ChangeId) (cid : ChangeId)
     (extra : FState → Change R → Report → List Action × List (String × J) × Nat) : List Action :=
-  let sa := landStore o l inp.files dir ag it rd on cid
+  -- C14 P4: restore theorems main proved meanwhile (same statement) to the base
+  let pr := p4Files o l inp.files on
+  let dropped := pr.2
+  let sa := landStore o l pr.1 dir ag it rd on cid
   if !snapAppends (sa.take 3) then noOut json sa ++ failA json (errText sa) else
   let d2 := (⟨o, l⟩ : Disk).performAll sa
   match reportData d2.objs d2.log cid with
@@ -422,10 +446,28 @@ def landWith (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (dir ag it 
     let src := srcOfF st
     let S := storeOf st
     let (xev, xj, xcode) := extra st c r
-    let code := max (landExit r) xcode
+    -- C14 P5: declaration-level staleness, through the engine on footprints
+    let rs := declReads (Search.fastSource st (st.changeView c.id)) c
+    let M' := (mainOf st).dropLast
+    let dflags := (declFlags S M' c (rs.map (·.1))).toOption.getD []
+    let dwit := declWitnesses S M' c rs
+    let dstale := Flag.stale ∈ dflags
+    let code := max (max (landExit r) xcode) (if dstale then exitFlagged else exitOk)
+    let dwJ : Json.J := .arr (dwit.map fun (j, ds) => .obj [("change", .num j), ("workspace", .str (agentOf S j)),
+      ("decls", .arr (ds.map .str))])
+    -- C14 P4: resolve proof-irrelevant conflicts on `main`
+    let p4J : Json.J := .arr (dropped.map fun (p, n) => .obj [("path", .str (pathStr p)), ("theorem", .str n)])
     noOut json sa ++
-    (if json then [outJ (.obj ([("ok", .bool true), ("workspace", .str ws)] ++ reportJ src S c r ++ xj ++
-      [("exit", .num code)]))] else reportLines src S r) ++
+    (if dropped.isEmpty then [] else [event inp.now "p4" [("workspace", .str ws), ("change", .num c.id),
+      ("dropped", p4J)]]) ++
+    (if json then [outJ (.obj ([("ok", .bool true), ("workspace", .str ws)] ++ reportJ src S c r ++
+      [("decl_stale", dwJ), ("p4_dropped", p4J)] ++ xj ++ [("exit", .num code)]))]
+     else reportLines src S r ++ (dwit.map fun (j, ds) =>
+      say s!"decl-stale: {changeLabel S j} changed {", ".intercalate ds}, which this change uses\n") ++
+      dropped.map fun (p, n) =>
+        say s!"p4: kept main's proof of {n} ({pathStr p}); this change's proof of the same statement was dropped\n") ++
+    (if dstale then [event inp.now "flag" [("workspace", .str ws), ("change", .num c.id), ("flag", .str "decl-stale"),
+      ("decl_stale", dwJ)]] else []) ++
     [safeWrite (baseFile dir) (Base.change cid).render.toUTF8.toList, safeWrite (readsFile dir) []] ++
     landEvents inp.now ws src S c r ++ xev ++ [.exit code]
 
@@ -443,25 +485,81 @@ def resolveExtra (now : Nat) (ws : String) (ids : List String) (st : FState) (c 
 /-! ## Running a command -/
 
 /-- A workspace on the head. With one head change `f`, it is based on `f`.
-With several and a clean head, a change with no content of its own is landed
-first on all of them (`snapshot` of the head's own checkout), and the
-workspace is based on it, so it lands like any other (never refused). With a
-conflicted head, it records the heads and lands only if they have not moved. -/
+With several, `merge-heads` first lands a change with no content of its own on
+all of them (conflicted or not), and the workspace is based on it, so it lands
+like any other: never refused, even if `main` moves. -/
 def headWorkspace (inp : Input) (json : Bool) (n : String) (o l : Bytes) (st : FState) : List Action :=
   match st.frontier with
   | [f] => checkoutActs inp.now json n st (st.changeView f) (wsDir n) (.change f)
   | _ =>
-    match st.headView.checkout with
-    | none => checkoutActs inp.now json n st st.headView (wsDir n) (.head st.frontier)
-    | some W =>
-      let cid := st.nextChange
-      let a1 := Fast.run (.snapshot (wsDir n) none n "merge heads" []) o l W
-      if !snapAppends a1 then noOut json a1 ++ failA json (errText a1) else
-      let d1 := (⟨o, l⟩ : Disk).performAll a1
-      match FState.load d1.objs d1.log with
-      | .error e => noOut json a1 ++ failA json e
-      | .ok st1 =>
-        noOut json a1 ++ checkoutActs inp.now json n st1 (st1.changeView cid) (wsDir n) (.change cid)
+    let cid := st.nextChange
+    let a1 := Fast.run (.mergeHeads n "merge heads") o l []
+    if !snapAppends a1 then noOut json a1 ++ failA json (errText a1) else
+    let d1 := (⟨o, l⟩ : Disk).performAll a1
+    match FState.load d1.objs d1.log with
+    | .error e => noOut json a1 ++ failA json e
+    | .ok st1 => noOut json a1 ++ checkoutActs inp.now json n st1 (st1.changeView cid) (wsDir n) (.change cid)
+
+/-! ## The obligation queue (C14 P6) -/
+
+/-- The open obligations of a state, with their holders. -/
+def queue (st : FState) : List (String × DeclFact × Option String) :=
+  (obligations (textFacts (Search.fastSource st st.headView))).map fun (k, d) => (k, d, holder (storeOf st) (mainOf st) k)
+
+def holderJ : Option String → Json.J
+  | some a => .str a
+  | none => .null
+
+def obligationsActs (json : Bool) (st : FState) : List Action :=
+  let q := queue st
+  let code := if q.isEmpty then exitOk else exitOpen
+  (if json then
+    [outJ (.obj [("ok", .bool true), ("obligations", .arr (q.map fun (k, d, h) =>
+        .obj [("id", .str k), ("decl", .str d.id), ("path", .str (pathStr d.path)), ("line", .num d.line),
+          ("holder", holderJ h)])),
+      ("unclaimed", .arr ((q.filter (·.2.2.isNone)).map fun x => .str x.1)), ("exit", .num code)])]
+  else if q.isEmpty then [say "no obligations\n"]
+  else q.map fun (k, d, h) =>
+    say s!"{k}  {pathStr d.path}:{d.line}  {match h with | some a => "claimed by " ++ a | none => "unclaimed"}\n") ++
+  [.exit code]
+
+/-- Land a claim or release of `o` by `a` (a `merge-heads` change with that
+intent), then check on the reloaded store that `o`'s holder is `want`. -/
+def noteWith (inp : Input) (json : Bool) (o l : Bytes) (a kind ob : String) (want : Option String) :
+    List Action :=
+  let intent := if kind = "claim" then claimIntent ob else releaseIntent ob
+  let a1 := Fast.run (.mergeHeads a intent) o l []
+  if !snapAppends a1 then noOut json a1 ++ failA json (errText a1) else
+  let d1 := (⟨o, l⟩ : Disk).performAll a1
+  match FState.load d1.objs d1.log with
+  | .error e => noOut json a1 ++ failA json e
+  | .ok st1 =>
+    let h := holder (storeOf st1) (mainOf st1) ob
+    if h ≠ want then noOut json a1 ++ failA json s!"internal error: {ob} is not {kind}ed after landing" else
+    noOut json a1 ++
+    [if json then outJ (.obj [("ok", .bool true), ("obligation", .str ob), ("holder", holderJ h),
+        ("change", .num (st1.nextChange - 1)), ("exit", .num exitOk)])
+     else say s!"{ob}: {match h with | some x => "claimed by " ++ x | none => "released"}\n",
+     event inp.now kind [("workspace", .str a), ("obligation", .str ob), ("change", .num (st1.nextChange - 1))],
+     .exit exitOk]
+
+/-- `claim`: refused if another agent holds `o`; nothing to do if `a` holds it. -/
+def claimActs (inp : Input) (json : Bool) (o l : Bytes) (st : FState) (ob a : String) : List Action :=
+  match (queue st).find? (·.1 == ob) with
+  | none => failA json s!"unknown obligation {ob} (see mochi obligations)"
+  | some (_, _, some h) =>
+    if h = a then [if json then outJ (.obj [("ok", .bool true), ("obligation", .str ob), ("holder", .str a),
+        ("exit", .num exitOk)]) else say s!"{ob}: already claimed by {a}\n", .exit exitOk]
+    else failA json s!"{ob} is claimed by {h}"
+  | some (_, _, none) => noteWith inp json o l a "claim" ob (some a)
+
+/-- `release`: only by the holder. -/
+def releaseActs (inp : Input) (json : Bool) (o l : Bytes) (st : FState) (ob a : String) : List Action :=
+  match (queue st).find? (·.1 == ob) with
+  | some (_, _, some h) =>
+    if h = a then noteWith inp json o l a "release" ob none else failA json s!"{ob} is claimed by {h}, not {a}"
+  | some (_, _, none) => failA json s!"{ob} is not claimed"
+  | none => failA json s!"unknown obligation {ob} (see mochi obligations)"
 
 /-- Run an agent command on the store files `o`/`l`. -/
 def runA (cmd : ACmd) (inp : Input) (o l : Bytes) : List Action :=
@@ -513,5 +611,8 @@ def runA (cmd : ACmd) (inp : Input) (o l : Bytes) : List Action :=
           ((if it.isEmpty then "" else it ++ "; ") ++ "resolve " ++ " ".intercalate ids)
           (rd ++ parseReads inp.reads) (baseOn st b).1 st.nextChange (resolveExtra inp.now (wsId ws) ids)
     | .conflicts _ => conflictsActs json st
+    | .obligations _ => obligationsActs json st
+    | .claim ob ws _ => claimActs inp json o l st ob (wsId ws)
+    | .release ob ws _ => releaseActs inp json o l st ob (wsId ws)
 
 end Mochi.Impl.Agent

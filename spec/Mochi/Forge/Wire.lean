@@ -55,6 +55,10 @@ inductive Answer where
   /-- `none`: the file is conflicted. -/
   | blame (path : String) (inode : Nat) (hunks : Option (List HunkOut))
   | noFile (path : String)
+  /-- Everything the viewer shows, in one load: changes, files, conflicts, and
+  the blame of every live file (path, inode, hunks). -/
+  | bundle (cs : List ChangeInfo) (fs : Option (List FileInfo)) (cf : List (Nat × Option (List String)))
+      (bs : List (String × Nat × Option (List HunkOut)))
   deriving Repr, DecidableEq
 
 /-! ## To JSON -/
@@ -81,6 +85,9 @@ def hunkJ (h : HunkOut) : J :=
   .obj [("change", .num h.change), ("agent", .str h.agent), ("intent", .str h.intent),
     ("lines", .arr (h.lines.map lineJ))]
 
+def blameJ (b : String × Nat × Option (List HunkOut)) : J :=
+  .obj [("path", .str b.1), ("inode", .num b.2.1), ("hunks", optJ (fun hs => .arr (hs.map hunkJ)) b.2.2)]
+
 def toJ : Answer → J
   | .changes cs => .obj [("changes", .arr (cs.map changeJ))]
   | .files fs => .obj [("files", optJ (fun fs => .arr (fs.map fileJ)) fs)]
@@ -88,6 +95,9 @@ def toJ : Answer → J
   | .blame q f hs => .obj [("path", .str q), ("inode", .num f),
       ("hunks", optJ (fun hs => .arr (hs.map hunkJ)) hs)]
   | .noFile q => .obj [("noFile", .str q)]
+  | .bundle cs fs cf bs => .obj [("changes", .arr (cs.map changeJ)),
+      ("files", optJ (fun fs => .arr (fs.map fileJ)) fs), ("conflicts", .arr (cf.map conflictJ)),
+      ("blames", .arr (bs.map blameJ))]
 
 /-! ## From JSON -/
 
@@ -135,6 +145,11 @@ def hunkOf : J → Option HunkOut
     pure ⟨← natOf c, ← strOf a, ← strOf t, ← arrOf lineOf ls⟩
   | _ => none
 
+def blameOf : J → Option (String × Nat × Option (List HunkOut))
+  | .obj [("path", q), ("inode", f), ("hunks", hs)] => do
+    pure (← strOf q, ← natOf f, ← optOf (arrOf hunkOf) hs)
+  | _ => none
+
 def ofJ : J → Option Answer
   | .obj [("changes", cs)] => (arrOf changeOf cs).map .changes
   | .obj [("files", fs)] => (optOf (arrOf fileOf) fs).map .files
@@ -142,6 +157,8 @@ def ofJ : J → Option Answer
   | .obj [("path", q), ("inode", f), ("hunks", hs)] => do
     pure (.blame (← strOf q) (← natOf f) (← optOf (arrOf hunkOf) hs))
   | .obj [("noFile", q)] => (strOf q).map .noFile
+  | .obj [("changes", cs), ("files", fs), ("conflicts", cf), ("blames", bs)] => do
+    pure (.bundle (← arrOf changeOf cs) (← optOf (arrOf fileOf) fs) (← arrOf conflictOf cf) (← arrOf blameOf bs))
   | _ => none
 
 /-! ## Encode and decode -/
@@ -185,6 +202,12 @@ theorem hunkOf_hunkJ (h : HunkOut) : hunkOf (hunkJ h) = some h := by
   simp [hunkOf, hunkJ, natOf, strOf, arrOf_map h.lines (fun l _ => lineOf_lineJ l)]
 
 
+theorem blameOf_blameJ (b : String × Nat × Option (List HunkOut)) : blameOf (blameJ b) = some b := by
+  obtain ⟨q, f, hs⟩ := b
+  cases hs with
+  | none => simp [blameJ, blameOf, optOf, optJ, strOf, natOf]
+  | some hs => simp [blameJ, blameOf, optOf, optJ, strOf, natOf, arrOf_map hs (fun h _ => hunkOf_hunkJ h)]
+
 theorem ofJ_toJ (a : Answer) : ofJ (toJ a) = some a := by
   cases a with
   | changes cs => simp [toJ, ofJ, arrOf_map cs (fun c _ => changeOf_changeJ c)]
@@ -198,6 +221,13 @@ theorem ofJ_toJ (a : Answer) : ofJ (toJ a) = some a := by
     | none => simp [toJ, ofJ, optOf, optJ, strOf, natOf]
     | some hs => simp [toJ, ofJ, optOf, optJ, strOf, natOf, arrOf_map hs (fun h _ => hunkOf_hunkJ h)]
   | noFile q => simp [toJ, ofJ, strOf]
+  | bundle cs fs cf bs =>
+    have h1 := arrOf_map cs (fun c _ => changeOf_changeJ c)
+    have h3 := arrOf_map cf (fun x _ => conflictOf_conflictJ x)
+    have h4 := arrOf_map bs (fun b _ => blameOf_blameJ b)
+    cases fs with
+    | none => simp [toJ, ofJ, optOf, optJ, h1, h3, h4]
+    | some fs => simp [toJ, ofJ, optOf, optJ, h1, h3, h4, arrOf_map fs (fun f _ => fileOf_fileJ f)]
 theorem decode_encode (a : Answer) : decode (encode a) = some a := by
   simp [decode, encode, String.toList_ofList, parse_enc, ofJ_toJ]
 end Mochi.Forge.Wire
@@ -211,6 +241,8 @@ def sampleAnswers : List Answer :=
    .conflicts [], .conflicts [(3, none), (4, some ["x"])],
    .blame "x.txt" 1 none, .blame "" 0 (some []),
    .blame "a/b" 9 (some [⟨2, "bob", "fix", [⟨5, "let x := \"}\""⟩, ⟨6, ""⟩]⟩, ⟨3, "", "", []⟩]),
-   .noFile "nope\\"]
+   .noFile "nope\\",
+   .bundle [] none [] [], .bundle [⟨1, [], [], "a", "", true⟩] (some [⟨1, ["a"], true⟩]) [(2, some ["b"])]
+     [("a", 1, none), ("b", 2, some [⟨1, "a", "", [⟨3, "x"⟩]⟩])]]
 #guard sampleAnswers.all fun a => decode (encode a) == some a
 end Mochi.Forge.Wire

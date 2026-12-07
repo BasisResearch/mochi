@@ -446,7 +446,7 @@
   ],
   "crit": true,
   "done_when": "arm C runs end to end through the proved landing engine, on Ubuntu 26.04 ext4 (Hetzner box): workspace new/rm, land, conflicts, resolve with --json + stable exit codes; read sets from real file opens; JSONL event log; mogi export of main; 3/5/8-workspace concurrent landing stress test passes",
-  "evidence": "m1-forge parts 2/4/5 done (proved, no sorry): workspace new/rm, land, conflicts, resolve with --json + exit codes 0-5; .mochi/events.jsonl; mogi export checked by read-back (exportCheck_sound); agent_twin, reportData_spec; tools/agent_workflow_test.sh passes on MBP and on the box (/root/mochi-forge). Open: conflicted-head resolver workspace refused if main moves (needs a merge-heads Cmd); read-capture wiring is C13-Q1; prove-tree: Linux build script + docs/linux.md, fanotify read-set capture (proved parser), ext4/md RAID checks, concurrency stress test (aa8721b); both merged 1cbaf09"
+  "evidence": "1cbaf09 parts 2/4/5 merged; 8a9ee89 mochi merge-heads proved at every layer (Built/good_mergeHeads, load_mergeHeads, mhStep in twinStep, fgood_mergeHeads/mh_ok in runC_refines): head workspaces never refused when main moves"
  },
  {
   "group": "Evaluation",
@@ -486,7 +486,7 @@
   "id": "C14",
   "title": "P4 proof-irrelevant merge, P5 declaration-level read sets, P6 sorry obligations as a claimable work queue (agents claim/release obligations), through the landing engine",
   "owner": "m1-forge (MBP), after merge-heads",
-  "state": "canstart",
+  "state": "active",
   "blocked_on": "",
   "dep": [
    "C1",
@@ -497,7 +497,8 @@
    5
   ],
   "crit": true,
-  "done_when": "each property proved against the spec and exposed via land/forge; brute-force evidence first"
+  "done_when": "each property proved against the spec and exposed via land/forge; brute-force evidence first",
+  "evidence": "P6 claimable queue (queue_store, holder_snoc_*), P5 decl-level stale through LandingIndexed on footprints (declFlags_ok, fpStale_iff; DeclS1 graggle lemma stated + brute force, proof next), P4 pre-landing proof rebase (p4Rebase_spec; tools/p4_race_check.sh); all agent commands RunsAs mochi commands (agent_twin); docs/proof-plan-c14.md status"
  },
  {
   "group": "Proof-aware (Lean)",
@@ -565,6 +566,7 @@
    9
   ],
   "crit": false,
-  "done_when": "site serves forge answers for live repos; formalization tab computed by Mochi from its own repo (dogfood), not hand-maintained"
+  "done_when": "site serves forge answers for live repos; formalization tab computed by Mochi from its own repo (dogfood), not hand-maintained",
+  "evidence": "46e140f fast forge for the dogfood store: owner index (ownerIx_get, answerIx_eq), checkpoint path (serveC_eq), forge bundle; box /srv/mochi-dogfood: queries 60-100+ s -> 2.7 s, bundle with 303 blames 3.8 s; forge_view.py uses bundle"
  }
 ]

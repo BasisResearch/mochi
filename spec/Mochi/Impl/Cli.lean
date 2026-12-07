@@ -95,6 +95,9 @@ inductive Cmd where
   | show (at_ : Option ChangeId) (path : Option String)
   | merge (c : ChangeId)
   | recover
+  /-- Land a change with no content of its own on every head of `main`
+  (`deps` = the frontier), so later work has one change to build on. -/
+  | mergeHeads (agent intent : String)
 
 /-- A path argument, split at `/` (empty components dropped). -/
 def splitPath (p : String) : List String := (p.splitOn "/").filter (· != "")
@@ -119,10 +122,17 @@ def parse : List String → Option Cmd
   | ["show", p] => some (.show none (some p))
   | ["merge", n] => n.toNat?.map .merge
   | ["recover"] => some .recover
+  | "merge-heads" :: rest =>
+    let rec goM (ag it : String) : List String → Option Cmd
+      | "--agent" :: a :: r => goM a it r
+      | "--intent" :: i :: r => goM ag i r
+      | [] => some (.mergeHeads ag it)
+      | _ => none
+    goM "human" "merge heads" rest
   | _ => none
 
 def usage : String :=
-  "usage: mochi init | snapshot [--on N] [--agent A] [--intent I] [--read PATH]... DIR | log | show [--at N] [PATH] | merge N | recover\n"
+  "usage: mochi init | snapshot [--on N] [--agent A] [--intent I] [--read PATH]... DIR | log | show [--at N] [PATH] | merge N | merge-heads [--agent A] [--intent I] | recover\n"
 
 /-- What the shell must do. -/
 inductive Action where
@@ -178,6 +188,18 @@ def doSnapshot (st : State) (W : Workspace) (on : Option ChangeId) (agent intent
   pure (st', [.append objFile (frame (changeObjC.enc o)), .append logFile (writeRecords Codec.bytes recs),
     say s!"change {cid}{if on.isNone then " landed" else " submitted"}\n"])
 
+/-- `merge-heads`: submit and land a change with no edits whose dependencies
+are `main`'s frontier. -/
+def doMergeHeads (st : State) (agent intent : String) : Except String (State × List Action) := do
+  let cid := st.nextChange
+  let o : ChangeObj := ⟨⟨cid, st.frontier, [], [], ⟨agent, intent⟩⟩, []⟩
+  let some (h, objs) := ObjStore.putObj objHash changeObjC o st.objs | throw "hash collision"
+  let some s := st.store.submit o.change | throw "duplicate change id"
+  let some s := s.land cid | throw "cannot land"
+  let recs : List (Record Hash) := [.submit h, .land cid]
+  pure (⟨objs, st.log ++ recs, s, o.texts ++ st.texts⟩, [.append objFile (frame (changeObjC.enc o)),
+    .append logFile (writeRecords Codec.bytes recs), say s!"change {cid} landed\n"])
+
 def showView (v : View) (path : Option String) : List Action :=
   let tops := (v.get treePath).asTree.ops
   match TreeK.flatten ⟨tops⟩ with
@@ -226,6 +248,9 @@ def run (cmd : Cmd) (objBytes logBytes : Bytes) (files : List (List String × By
       | .merge c => match st.store.land c with
         | some _ => [.append logFile (writeRecords Codec.bytes [.land c]), say s!"change {c} landed\n"]
         | none => [.err s!"cannot land change {c}\n"]
+      | .mergeHeads ag it => match doMergeHeads st ag it with
+        | .ok (_, acts) => acts
+        | .error e => [.err (e ++ "\n")]
       | _ => []
 
 /-! ## Correctness -/

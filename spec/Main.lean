@@ -5,6 +5,7 @@ import Mochi.Search.Cli
 import Mochi.Forge.Api
 import Mochi.Shell.ReadHook
 import Mochi.Impl.Agent.Cli
+import Mochi.Forge.Fast
 import Std.Time
 
 /-!
@@ -192,15 +193,24 @@ partial def runProc (make : Bytes → Bytes → Option Mochi.Crash.Batch × List
       return 1
 
 /-- `mochi forge QUERY`: one read-only process of the store protocol. Its
-`make` is `batchOf` of `Forge.Api.serve`, which never has a batch
-(`Forge.Api.forge_readonly`), so the process only boots (recovering the store
-if the protocol says so, like every command) and prints the JSON answer. -/
+`make` runs `Forge.Fast.serveC` as `shellServe` does: through the checkpoint
+`.mochi/head` without the objects first, with them if asked
+(`Forge.Fast.serveC_eq`: it prints exactly `Forge.Api.serve`, which never has a
+batch, `Forge.Api.forge_readonly`). -/
 def forge (qs : List String) : IO UInt32 := do
   let some q := Mochi.Forge.Api.parseQuery qs | do
     (← IO.getStderr).putStr Mochi.Forge.Api.usage; return 2
   unless ← (mochiDir : System.FilePath).pathExists do
     (← IO.getStderr).putStr "error: no .mochi here (run `mochi init`)\n"; return 1
-  runProc (fun co cl => let (b, m) := Mochi.Crash.batchOf (Mochi.Forge.Api.serve q co cl); (b, m, [])) .bootO (none, [], []) false
+  let ck := (← readArr (inStore Mochi.Crash.headF)).toList
+  let make : Bytes → Bytes → Option Mochi.Crash.Batch × List Action × List ByteArray := fun co cl =>
+    let acts := match Mochi.Forge.Fast.serveC q ck cl none with
+      | [.needObjects] => Mochi.Forge.Fast.serveC q ck cl (some co)
+      | acts => acts
+    let plain := acts.filterMap fun a => match a with | .act x => some x | _ => none
+    let (b, m) := Mochi.Crash.batchOf plain
+    (b, m, [])
+  runProc make .bootO (none, [], []) false
 
 /-- The bytes of a file, or `[]` if it does not exist. -/
 def readOrEmpty (f : System.FilePath) : IO Bytes := do

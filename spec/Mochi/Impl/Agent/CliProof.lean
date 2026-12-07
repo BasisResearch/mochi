@@ -133,80 +133,99 @@ theorem landStore_store (o l : Bytes) (files : List (List String × Bytes)) (dir
     simp only [hs, Bool.not_false, ↓reduceIte]
     exact .inl rfl
 
-/-- Everything a landing does besides its store part leaves the store alone. -/
-theorem landWith_store (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (dir ag it : String)
+/-! ### Sequences of `mochi` commands -/
+
+/-- The store files after running `mochi` commands one after the other. -/
+def runCmds : Disk → List (Cmd × List (List String × Bytes)) → Disk
+  | d, [] => d
+  | d, (c, fs) :: r => runCmds (d.performAll (Fast.run c d.objs d.log fs)) r
+
+/-- On the store files, the actions are a sequence of `mochi` commands. -/
+def RunsAs (d : Disk) (acts : List Action) : Prop := ∃ cs, d.performAll acts = runCmds d cs
+
+theorem runCmds_append (d : Disk) (a b : List (Cmd × List (List String × Bytes))) :
+    runCmds d (a ++ b) = runCmds (runCmds d a) b := by
+  induction a generalizing d with
+  | nil => rfl
+  | cons x r ih => obtain ⟨c, fs⟩ := x; exact ih _
+
+theorem runsAs_neutral {d : Disk} {acts : List Action} (h : acts.all neutralB = true) : RunsAs d acts :=
+  ⟨[], performAll_all d h⟩
+
+theorem landStore_runs (o l : Bytes) (files : List (List String × Bytes)) (dir ag it : String)
+    (rd : List (List String)) (on : Option ChangeId) (cid : ChangeId) :
+    RunsAs ⟨o, l⟩ (landStore o l files dir ag it rd on cid) := by
+  rcases landStore_store o l files dir ag it rd on cid with h | h
+  · exact ⟨[(.snapshot dir on ag it rd, files)], h⟩
+  · exact ⟨[(.snapshot dir on ag it rd, files), (.merge cid, [])], h⟩
+
+/-- **A landing is a sequence of `mochi` commands on the store files**:
+the snapshot (and merge) of the workspace, then the P4 resolution if any. -/
+theorem landWith_runs (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (dir ag it : String)
     (rd : List (List String)) (on : Option ChangeId) (cid : ChangeId)
     (extra : FState → Change R → Report → List Action × List (String × Json.J) × Nat)
     (hx : ∀ st c r, (extra st c r).1.all neutralB = true) :
-    (⟨o, l⟩ : Disk).performAll (landWith inp json ws o l dir ag it rd on cid extra) =
-      (⟨o, l⟩ : Disk).performAll (landStore o l inp.files dir ag it rd on cid) := by
+    RunsAs ⟨o, l⟩ (landWith inp json ws o l dir ag it rd on cid extra) := by
+  obtain ⟨cs, hcs⟩ := landStore_runs o l (p4Files o l inp.files on).1 dir ag it rd on cid
   unfold landWith
   dsimp only
   split
-  · rw [performAll_append, performAll_noOut, performAll_all _ (failA_all _ _)]
+  · exact ⟨cs, by rw [performAll_append, performAll_noOut, performAll_all _ (failA_all _ _), hcs]⟩
   split
-  · rw [performAll_append, performAll_noOut, performAll_all _ (failA_all _ _)]
+  · exact ⟨cs, by rw [performAll_append, performAll_noOut, performAll_all _ (failA_all _ _), hcs]⟩
   · next st c r _ =>
     have hxe := hx st c r
     generalize extra st c r = E at hxe ⊢
     obtain ⟨xev, xj, xc⟩ := E
+    refine ⟨cs, ?_⟩
     simp only [List.append_assoc]
-    rw [performAll_append, performAll_noOut, performAll_all _ ?_]
+    rw [performAll_append, performAll_noOut, performAll_all _ ?_, hcs]
     simp only at hxe
-    split <;> simp [List.all_append, reportLines_all, landEvents_all, hxe]
+    simp only [List.all_append, Bool.and_eq_true]
+    repeat' constructor
+    all_goals first
+      | (simp [reportLines_all, landEvents_all, hxe]; done)
+      | (split <;> simp [reportLines_all, landEvents_all, hxe, List.all_map, Function.comp_def]; done)
+      | (split <;> split <;> simp [reportLines_all, landEvents_all, hxe, List.all_map, Function.comp_def])
+
 
 theorem resolveExtra_all (n : Nat) (ws : String) (ids : List String) (st : FState) (c : Change R) (r : Report) :
     (resolveExtra n ws ids st c r).1.all neutralB = true := by
   simp [resolveExtra]
 
-/-- On the store files, `mochi land` and `mochi resolve` are nothing, `mochi
-snapshot` on the workspace's base, or that followed by `mochi merge`. -/
-theorem land_store (cmd : ACmd) (hc : (∃ ws ag it rd j, cmd = .land ws ag it rd j) ∨
+/-- On the store files, `mochi land` and `mochi resolve` are a sequence of
+`mochi` commands. -/
+theorem land_runs (cmd : ACmd) (hc : (∃ ws ag it rd j, cmd = .land ws ag it rd j) ∨
       ∃ ids ws it rd j, cmd = .resolve ids ws it rd j) (inp : Input) (o l : Bytes) :
-    ∃ dir on ag it rd cid, let d : Disk := ⟨o, l⟩
-      let d1 := d.performAll (Fast.run (.snapshot dir on ag it rd) o l inp.files)
-      d.performAll (runA cmd inp o l) = d ∨ d.performAll (runA cmd inp o l) = d1 ∨
-      d.performAll (runA cmd inp o l) = d1.performAll (Fast.run (.merge cid) d1.objs d1.log []) := by
-  have q : ∀ (j : Bool) (m : String), (⟨o, l⟩ : Disk).performAll (failA j m) = ⟨o, l⟩ :=
-    fun j m => performAll_all _ (failA_all j m)
-  have base : ∀ j w on cid dir ag it rd extra (hx : ∀ st c r, (extra st c r).1.all neutralB = true),
-      ∃ dir' on' ag' it' rd' cid', let d : Disk := ⟨o, l⟩
-        let d1 := d.performAll (Fast.run (.snapshot dir' on' ag' it' rd') o l inp.files)
-        d.performAll (landWith inp j w o l dir ag it rd on cid extra) = d ∨
-        d.performAll (landWith inp j w o l dir ag it rd on cid extra) = d1 ∨
-        d.performAll (landWith inp j w o l dir ag it rd on cid extra) =
-          d1.performAll (Fast.run (.merge cid') d1.objs d1.log []) := by
-    intro j w on cid dir ag it rd extra hx
-    refine ⟨dir, on, ag, it, rd, cid, ?_⟩
-    dsimp only
-    rw [landWith_store _ _ _ _ _ _ _ _ _ _ _ _ hx]
-    exact .inr (landStore_store _ _ _ _ _ _ _ _ _)
+    RunsAs ⟨o, l⟩ (runA cmd inp o l) := by
+  have q : ∀ (j : Bool) (m : String), RunsAs ⟨o, l⟩ (failA j m) := fun j m => runsAs_neutral (failA_all j m)
   unfold runA
   cases hl : FState.load o l with
-  | error e => exact ⟨"", none, "", "", [], 0, .inl (q _ _)⟩
+  | error e => exact q _ _
   | ok st =>
   dsimp only
   rcases hc with ⟨ws, ag, it, rd, j, rfl⟩ | ⟨ids, ws, it, rd, j, rfl⟩
   · dsimp only
     split
-    · exact ⟨"", none, "", "", [], 0, .inl (q _ _)⟩
+    · exact q _ _
     split
-    · exact ⟨"", none, "", "", [], 0, .inl (q _ _)⟩
+    · exact q _ _
     split
-    · exact ⟨"", none, "", "", [], 0, .inl (q _ _)⟩
-    · exact base _ _ _ _ _ _ _ _ (fun _ _ _ => ([], [], exitOk)) (fun _ _ _ => rfl)
+    · exact q _ _
+    · exact landWith_runs _ _ _ _ _ _ _ _ _ _ _ (fun _ _ _ => ([], [], exitOk)) (fun _ _ _ => rfl)
   · dsimp only
     split
-    · exact ⟨"", none, "", "", [], 0, .inl (q _ _)⟩
+    · exact q _ _
     split
-    · exact ⟨"", none, "", "", [], 0, .inl (q _ _)⟩
+    · exact q _ _
     split
-    · exact ⟨"", none, "", "", [], 0, .inl (q _ _)⟩
+    · exact q _ _
     split
-    · exact ⟨"", none, "", "", [], 0, .inl (q _ _)⟩
+    · exact q _ _
     split
-    · exact ⟨"", none, "", "", [], 0, .inl (q _ _)⟩
-    · exact base _ _ _ _ _ _ _ _ _ (resolveExtra_all _ _ _)
+    · exact q _ _
+    · exact landWith_runs _ _ _ _ _ _ _ _ _ _ _ _ (resolveExtra_all _ _ _)
+
 
 /-- No hash collision is ever reported (the assumption `Twin` makes per step). -/
 def NoCollisionF : Prop := ∀ (c : Cmd) (files : List (List String × Bytes)) (d : Disk),
@@ -216,18 +235,17 @@ def NoCollisionR : Prop := ∀ (c : Cmd) (files : List (List String × Bytes)) (
 
 theorem disk_eta (d : Disk) : (⟨d.objs, d.log⟩ : Disk) = d := rfl
 
-/-- **A repository built by agent commands is built by `mochi` commands.** -/
-theorem land_twin (hF : NoCollisionF) (hR : NoCollisionR) {fd rd : Disk} (h : Twin fd rd)
-    (cmd : ACmd) (hc : (∃ ws ag it rd j, cmd = .land ws ag it rd j) ∨
-      ∃ ids ws it rd j, cmd = .resolve ids ws it rd j) (inp : Input) :
-    ∃ rd', Twin (fd.performAll (runA cmd inp fd.objs fd.log)) rd' := by
-  obtain ⟨dir, on, ag, it, r, cid, hs⟩ := land_store cmd hc inp fd.objs fd.log
-  simp only [disk_eta] at hs
-  rcases hs with h0 | h1 | h2
-  · exact ⟨rd, by rw [h0]; exact h⟩
-  · exact ⟨_, by rw [h1]; exact Twin.cmd _ inp.files h (hF _ _ _) (hR _ _ _)⟩
-  · have t1 := Twin.cmd (.snapshot dir on ag it r) inp.files h (hF _ _ _) (hR _ _ _)
-    exact ⟨_, by rw [h2]; exact Twin.cmd (.merge cid) [] t1 (hF _ _ _) (hR _ _ _)⟩
+/-- Running `mochi` commands keeps twin repositories twins. -/
+theorem twin_runCmds (hF : NoCollisionF) (hR : NoCollisionR) :
+    ∀ (cs : List (Cmd × List (List String × Bytes))) {fd rd : Disk}, Twin fd rd → ∃ rd', Twin (runCmds fd cs) rd'
+  | [], fd, rd, h => ⟨rd, h⟩
+  | (c, fs) :: r, fd, rd, h => twin_runCmds hF hR r (Twin.cmd c fs h (hF _ _ _) (hR _ _ _))
+
+theorem twin_runsAs (hF : NoCollisionF) (hR : NoCollisionR) {fd rd : Disk} (h : Twin fd rd) {acts : List Action}
+    (hr : RunsAs fd acts) : ∃ rd', Twin (fd.performAll acts) rd' := by
+  obtain ⟨cs, hcs⟩ := hr
+  rw [hcs]; exact twin_runCmds hF hR cs h
+
 
 /-! ## The other commands leave the store alone -/
 
@@ -287,35 +305,30 @@ theorem other_neutral (cmd : ACmd) (hc : (∃ n j, cmd = .wsRm n j) ∨ ∃ j, c
         split <;> rfl
     · exact conflictsActs_all _ _
 
-/-- **`workspace new` is nothing, or `mochi snapshot` on the head** (of the
-head's own checkout: the change with no content of its own a workspace on
-several clean heads is based on). -/
+/-- **`workspace new` is nothing, or `mochi merge-heads`.** -/
 theorem wsNew_store (n : String) (b : Option ChangeId) (j : Bool) (inp : Input) (o l : Bytes) :
-    ∃ dir ag it W, let d : Disk := ⟨o, l⟩
+    ∃ ag it, let d : Disk := ⟨o, l⟩
       d.performAll (runA (.wsNew n b j) inp o l) = d ∨
-      d.performAll (runA (.wsNew n b j) inp o l) = d.performAll (Fast.run (.snapshot dir none ag it []) o l W) := by
+      d.performAll (runA (.wsNew n b j) inp o l) = d.performAll (Fast.run (.mergeHeads ag it) o l []) := by
   have q : ∀ (acts : List Action), acts.all neutralB = true → (⟨o, l⟩ : Disk).performAll acts = ⟨o, l⟩ :=
     fun acts h => performAll_all _ h
   unfold runA
   split
-  · exact ⟨"", "", "", [], .inl (q _ (failA_all _ _))⟩
+  · exact ⟨"", "", .inl (q _ (failA_all _ _))⟩
   · next st _ =>
     dsimp only
     split
-    · exact ⟨"", "", "", [], .inl (q _ (failA_all _ _))⟩
+    · exact ⟨"", "", .inl (q _ (failA_all _ _))⟩
     split
-    · exact ⟨"", "", "", [], .inl (q _ (failA_all _ _))⟩
+    · exact ⟨"", "", .inl (q _ (failA_all _ _))⟩
     split
     · split
-      · exact ⟨"", "", "", [], .inl (q _ (checkoutActs_all _ _ _ _ _ _ _))⟩
-      · exact ⟨"", "", "", [], .inl (q _ (failA_all _ _))⟩
+      · exact ⟨"", "", .inl (q _ (checkoutActs_all _ _ _ _ _ _ _))⟩
+      · exact ⟨"", "", .inl (q _ (failA_all _ _))⟩
     · unfold headWorkspace
       split
-      · exact ⟨"", "", "", [], .inl (q _ (checkoutActs_all _ _ _ _ _ _ _))⟩
-      split
-      · exact ⟨"", "", "", [], .inl (q _ (checkoutActs_all _ _ _ _ _ _ _))⟩
-      · next W _ =>
-        refine ⟨wsDir n, n, "merge heads", W, .inr ?_⟩
+      · exact ⟨"", "", .inl (q _ (checkoutActs_all _ _ _ _ _ _ _))⟩
+      · refine ⟨n, "merge heads", .inr ?_⟩
         dsimp only
         split
         · rw [performAll_append, performAll_noOut, performAll_all _ (failA_all _ _)]
@@ -323,22 +336,112 @@ theorem wsNew_store (n : String) (b : Option ChangeId) (j : Bool) (inp : Input) 
         · rw [performAll_append, performAll_noOut, performAll_all _ (failA_all _ _)]
         · rw [performAll_append, performAll_noOut, performAll_all _ (checkoutActs_all _ _ _ _ _ _ _)]
 
+/-! ### The obligation queue -/
+
+theorem obligationsActs_all (j : Bool) (st : FState) : (obligationsActs j st).all neutralB = true := by
+  unfold obligationsActs
+  simp only [List.all_append, List.all_cons, List.all_nil, neutralB_exit, Bool.and_true]
+  split
+  · simp
+  · split
+    · simp
+    · simp [List.all_map, Function.comp_def]
+
+/-- A claim or release is `mochi merge-heads` on the store files (or nothing). -/
+theorem noteWith_store (inp : Input) (j : Bool) (o l : Bytes) (a kind ob : String) (want : Option String) :
+    (⟨o, l⟩ : Disk).performAll (noteWith inp j o l a kind ob want) =
+      (⟨o, l⟩ : Disk).performAll (Fast.run (.mergeHeads a (if kind = "claim" then claimIntent ob else releaseIntent ob)) o l []) := by
+  unfold noteWith
+  dsimp only
+  generalize (if kind = "claim" then claimIntent ob else releaseIntent ob) = I
+  split
+  · rw [performAll_append, performAll_noOut, performAll_all _ (failA_all _ _)]
+  split
+  · rw [performAll_append, performAll_noOut, performAll_all _ (failA_all _ _)]
+  split
+  · rw [performAll_append, performAll_noOut, performAll_all _ (failA_all _ _)]
+  · rw [performAll_append, performAll_noOut, performAll_all _ (by split <;> simp)]
+
+theorem claim_store (inp : Input) (j : Bool) (o l : Bytes) (st : FState) (ob a : String) :
+    ∃ ag it, (⟨o, l⟩ : Disk).performAll (claimActs inp j o l st ob a) = ⟨o, l⟩ ∨
+      (⟨o, l⟩ : Disk).performAll (claimActs inp j o l st ob a) =
+        (⟨o, l⟩ : Disk).performAll (Fast.run (.mergeHeads ag it) o l []) := by
+  unfold claimActs
+  split
+  · exact ⟨"", "", .inl (performAll_all _ (failA_all _ _))⟩
+  · split
+    · exact ⟨"", "", .inl (performAll_all _ (by split <;> simp))⟩
+    · exact ⟨"", "", .inl (performAll_all _ (failA_all _ _))⟩
+  · exact ⟨_, _, .inr (noteWith_store _ _ _ _ _ _ _ _)⟩
+
+theorem release_store (inp : Input) (j : Bool) (o l : Bytes) (st : FState) (ob a : String) :
+    ∃ ag it, (⟨o, l⟩ : Disk).performAll (releaseActs inp j o l st ob a) = ⟨o, l⟩ ∨
+      (⟨o, l⟩ : Disk).performAll (releaseActs inp j o l st ob a) =
+        (⟨o, l⟩ : Disk).performAll (Fast.run (.mergeHeads ag it) o l []) := by
+  unfold releaseActs
+  split
+  · split
+    · exact ⟨_, _, .inr (noteWith_store _ _ _ _ _ _ _ _)⟩
+    · exact ⟨"", "", .inl (performAll_all _ (failA_all _ _))⟩
+  · exact ⟨"", "", .inl (performAll_all _ (failA_all _ _))⟩
+  · exact ⟨"", "", .inl (performAll_all _ (failA_all _ _))⟩
+
+/-- On the store files, `obligations` is nothing and `claim`/`release` are
+nothing or one `mochi merge-heads`. -/
+theorem queue_store (cmd : ACmd) (hc : (∃ j, cmd = .obligations j) ∨ (∃ ob ws j, cmd = .claim ob ws j) ∨
+      ∃ ob ws j, cmd = .release ob ws j) (inp : Input) (o l : Bytes) :
+    ∃ ag it, (⟨o, l⟩ : Disk).performAll (runA cmd inp o l) = ⟨o, l⟩ ∨
+      (⟨o, l⟩ : Disk).performAll (runA cmd inp o l) = (⟨o, l⟩ : Disk).performAll (Fast.run (.mergeHeads ag it) o l []) := by
+  unfold runA
+  split
+  · exact ⟨"", "", .inl (performAll_all _ (failA_all _ _))⟩
+  · dsimp only
+    rcases hc with ⟨j, rfl⟩ | ⟨ob, ws, j, rfl⟩ | ⟨ob, ws, j, rfl⟩
+    · exact ⟨"", "", .inl (performAll_all _ (obligationsActs_all _ _))⟩
+    · exact claim_store _ _ _ _ _ _ _
+    · exact release_store _ _ _ _ _ _ _
+
+theorem queue_twin (hF : NoCollisionF) (hR : NoCollisionR) {fd rd : Disk} (h : Twin fd rd) (cmd : ACmd)
+    (hc : (∃ j, cmd = .obligations j) ∨ (∃ ob ws j, cmd = .claim ob ws j) ∨ ∃ ob ws j, cmd = .release ob ws j)
+    (inp : Input) : ∃ rd', Twin (fd.performAll (runA cmd inp fd.objs fd.log)) rd' := by
+  obtain ⟨ag, it, hs⟩ := queue_store cmd hc inp fd.objs fd.log
+  simp only [disk_eta] at hs
+  rcases hs with h0 | h1
+  · exact ⟨rd, by rw [h0]; exact h⟩
+  · exact ⟨_, by rw [h1]; exact Twin.cmd _ [] h (hF _ _ _) (hR _ _ _)⟩
+
+/-- **Every agent command is a sequence of `mochi` commands on the store files.** -/
+theorem agent_runs (cmd : ACmd) (inp : Input) (o l : Bytes) : RunsAs ⟨o, l⟩ (runA cmd inp o l) := by
+  cases cmd with
+  | land ws ag it r j => exact land_runs _ (.inl ⟨ws, ag, it, r, j, rfl⟩) inp o l
+  | resolve ids ws it r j => exact land_runs _ (.inr ⟨ids, ws, it, r, j, rfl⟩) inp o l
+  | wsNew n b j =>
+    obtain ⟨ag, it, hs⟩ := wsNew_store n b j inp o l
+    rcases hs with h0 | h1
+    · exact ⟨[], h0⟩
+    · exact ⟨[(.mergeHeads ag it, [])], h1⟩
+  | wsRm n j => exact ⟨[], performAll_neutral _ _ (other_neutral _ (.inl ⟨n, j, rfl⟩) inp _ _)⟩
+  | conflicts j => exact ⟨[], performAll_neutral _ _ (other_neutral _ (.inr ⟨j, rfl⟩) inp _ _)⟩
+  | obligations j =>
+    obtain ⟨ag, it, hs⟩ := queue_store _ (.inl ⟨j, rfl⟩) inp o l
+    rcases hs with h0 | h1
+    · exact ⟨[], h0⟩
+    · exact ⟨[(.mergeHeads ag it, [])], h1⟩
+  | claim ob ws j =>
+    obtain ⟨ag, it, hs⟩ := queue_store _ (.inr (.inl ⟨ob, ws, j, rfl⟩)) inp o l
+    rcases hs with h0 | h1
+    · exact ⟨[], h0⟩
+    · exact ⟨[(.mergeHeads ag it, [])], h1⟩
+  | release ob ws j =>
+    obtain ⟨ag, it, hs⟩ := queue_store _ (.inr (.inr ⟨ob, ws, j, rfl⟩)) inp o l
+    rcases hs with h0 | h1
+    · exact ⟨[], h0⟩
+    · exact ⟨[(.mergeHeads ag it, [])], h1⟩
+
 /-- **Every agent command keeps a repository one built by `mochi` commands.** -/
 theorem agent_twin (hF : NoCollisionF) (hR : NoCollisionR) {fd rd : Disk} (h : Twin fd rd)
-    (cmd : ACmd) (inp : Input) : ∃ rd', Twin (fd.performAll (runA cmd inp fd.objs fd.log)) rd' := by
-  cases cmd with
-  | land ws ag it r j => exact land_twin hF hR h _ (.inl ⟨ws, ag, it, r, j, rfl⟩) inp
-  | resolve ids ws it r j => exact land_twin hF hR h _ (.inr ⟨ids, ws, it, r, j, rfl⟩) inp
-  | wsNew n b j =>
-    obtain ⟨dir, ag, it, W, hs⟩ := wsNew_store n b j inp fd.objs fd.log
-    simp only [disk_eta] at hs
-    rcases hs with h0 | h1
-    · exact ⟨rd, by rw [h0]; exact h⟩
-    · exact ⟨_, by rw [h1]; exact Twin.cmd _ W h (hF _ _ _) (hR _ _ _)⟩
-  | wsRm n j =>
-    exact ⟨rd, by rw [performAll_neutral _ _ (other_neutral _ (.inl ⟨n, j, rfl⟩) inp _ _)]; exact h⟩
-  | conflicts j =>
-    exact ⟨rd, by rw [performAll_neutral _ _ (other_neutral _ (.inr ⟨j, rfl⟩) inp _ _)]; exact h⟩
+    (cmd : ACmd) (inp : Input) : ∃ rd', Twin (fd.performAll (runA cmd inp fd.objs fd.log)) rd' :=
+  twin_runsAs hF hR h (agent_runs cmd inp fd.objs fd.log)
 
 /-! ## What `land` reports -/
 

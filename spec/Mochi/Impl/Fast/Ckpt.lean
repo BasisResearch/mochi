@@ -201,6 +201,7 @@ def appended (file : String) (acts : List Action) : Bytes :=
 def needsFull : Cmd → Bool
   | .snapshot _ (some _) .. => true
   | .show (some _) _ => true
+  | .mergeHeads .. => true
   | _ => false
 
 /-- Write a checkpoint once this many log records are past the last one. -/
@@ -229,6 +230,12 @@ def runC (cmd : Cmd) (ck log : Bytes) (objs : Option Bytes) (files : List (List 
         match st.doSnapshot (mkWorkspace files) on ag it rd with
         | .ok (st', acts) => acts.map .act ++
             ckptActs (pending + (if on.isNone then 2 else 1)) st'
+              (objLen + (appended objFile acts).length) (log.length + (appended logFile acts).length)
+              (lastFrameOf (appended logFile acts))
+        | .error e => [.act (.err (e ++ "\n"))]
+      | .mergeHeads ag it => match st.doMergeHeads ag it with
+        | .ok (st', acts) => acts.map .act ++
+            ckptActs (pending + 2) st'
               (objLen + (appended objFile acts).length) (log.length + (appended logFile acts).length)
               (lastFrameOf (appended logFile acts))
         | .error e => [.act (.err (e ++ "\n"))]

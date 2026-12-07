@@ -41,6 +41,12 @@ def bodyC (cmd : Cmd) (files : List (List String × Bytes)) (st : FState) (objLe
           (objLen + (appended objFile acts).length) (log.length + (appended logFile acts).length)
           (lastFrameOf (appended logFile acts))
     | .error e => [.act (.err (e ++ "\n"))]
+  | .mergeHeads ag it => match st.doMergeHeads ag it with
+    | .ok (st', acts) => acts.map .act ++
+        ckptActs (pending + 2) st'
+          (objLen + (appended objFile acts).length) (log.length + (appended logFile acts).length)
+          (lastFrameOf (appended logFile acts))
+    | .error e => [.act (.err (e ++ "\n"))]
   | .log => st.showLog.map .act
   | .show none p => (FState.showView st.headView p).map .act
   | .show (some i) p =>
@@ -111,6 +117,11 @@ theorem bodyC_ne (c : Cmd) files st n p L : bodyC c files st n p L ≠ [.needObj
           · exact map_act_ne h
           · exact ckpt_mem_ne h
         · simp at hx; subst hx; simp
+    · split at hx
+      · rcases List.mem_append.1 hx with h | h
+        · exact map_act_ne h
+        · exact ckpt_mem_ne h
+      · simp at hx; subst hx; simp
     · exact map_act_ne hx
     · exact map_act_ne hx
     · split at hx

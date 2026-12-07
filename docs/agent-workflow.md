@@ -14,11 +14,14 @@ All commands are non-interactive. With `--json`, a command prints exactly one JS
 | `mochi land [--intent I] [--read PATH]... WS` | Records the workspace as a change on its base, lands it, prints its flags and moves the base to the new change. The read set is described below. |
 | `mochi conflicts` | Lists every item: conflicted files on `main` (`F<inode>`) and flagged landings (`L<change>`), each open or resolved. |
 | `mochi resolve ID... --workspace WS [--intent I] [--read PATH]...` | Lands the resolver's workspace as `land` does, and reports whether each named item is now resolved. |
+| `mochi obligations` | Lists the open `sorry` obligations on `main` (`NAME@STATEMENT-HASH`) and who holds each (C14 P6). |
+| `mochi claim O --workspace WS` / `mochi release O --workspace WS` | Claims an obligation for the workspace's agent, refused if another agent holds it (first-come under the store lock), or releases it. Both land a change with no edits through the engine. |
+| `mochi merge-heads [--agent A] [--intent I]` | Lands a change with no edits whose dependencies are all of `main`'s heads (`workspace new --base head` runs it when there are several). |
 | `mogi export GIT-DIR [--branch B]` | Writes `main`'s files into the git repository `GIT-DIR` as one commit on branch `B` (default `mochi-main`), and checks it (see below). |
 
 `WS` is a workspace name or a path containing `/`. The workspace id recorded in changes and events is the directory's last component.
 
-**Head workspaces.** If `main` has one head change `f`, the workspace is based on `f`. If it has several heads and none of its files is conflicted, a change with no content of its own is landed on all of them first, and the workspace is based on that. Either way it lands like any other workspace and is never refused. If the head has conflicted files, the workspace records the heads and lands only while they have not moved. Otherwise the landing would undo the changes since, so it is refused (exit 1): make a new workspace. The resolver's workspace is the only one that meets this case.
+**Head workspaces.** If `main` has one head change `f`, the workspace is based on `f`. If it has several, conflicted or not, `mochi merge-heads` first lands a change with no edits whose dependencies are all the heads, and the workspace is based on that change. So a head workspace lands like any other: snapshot on its base, then merge. It is never refused, even if `main` moves while the resolver works.
 
 A conflicted file is written as one side. Every side is in `ws/NAME/.mochi/conflicts/PATH.CHANGE`: each landed change's own version of the file, for the resolver.
 
@@ -36,22 +39,31 @@ On Linux, prove-tree's fanotify capture (`tools/linux/mochi-reads`, `ReadCapture
 | Code | Meaning |
 | --- | --- |
 | 0 | Success. `land`/`resolve`: landed clean, and every named item is resolved. `conflicts`: nothing open. |
-| 1 | Failed; nothing was changed (not a workspace, unknown change or item, the head moved under a conflicted head workspace, a store error). |
+| 1 | Failed; nothing was changed (not a workspace, unknown change or item, a store error). |
 | 2 | Usage error. |
 | 3 | `land`/`resolve`: landed, and the landing is flagged stale or conflicted. |
 | 4 | `conflicts`: some item is open. |
 | 5 | `resolve`: landed, but some named item is still open. |
 
+For `land`/`resolve`, exit 3 also covers `decl_stale`. For `obligations`, 4 means some obligation is open.
+
 ## JSON output
 
 ```
 workspace new  {"ok":true,"workspace":"alice","path":"ws/alice","base":1,"files":2,"conflicted":[],"exit":0}
-               "base" is N, or {"head":[2,3]} for a conflicted head
+               "base" is the change the workspace is based on
 workspace rm   {"ok":true,"workspace":"alice","exit":0}
 land           {"ok":true,"workspace":"bob","change":3,"flags":["stale"],
                 "stale":[{"change":2,"workspace":"alice","paths":["lib.py"]}],
                 "conflicts":[],"reads":["lib.py","main.py"],"exit":3}
+               land also reports "decl_stale":[{"change":2,"workspace":"a","decls":["D.foo"]}] (C14 P5: an
+               unseen landing changed a declaration this change's declarations use) and
+               "p4_dropped":[{"path":"D.lean","theorem":"D.one"}] (C14 P4: main had proved the same
+               statement meanwhile; its proof is kept and this change's is dropped, so there is no conflict)
 resolve        as land, plus "resolved":["F1","L3"],"open":[]
+obligations    {"ok":true,"obligations":[{"id":"D.one@9c00…","decl":"D.one","path":"D.lean","line":3,"holder":null}],
+                "unclaimed":[...],"exit":4}
+claim/release  {"ok":true,"obligation":"D.one@9c00…","holder":"a1","change":2,"exit":0}
 conflicts      {"ok":true,"items":[ITEM...],"open":["L3"],"exit":4}
   file item    {"id":"F1","kind":"file","path":"lib.py","open":true}
   landing item {"id":"L5","kind":"landing","change":5,"workspace":"bob","flags":["stale","conflicted"],
@@ -72,6 +84,10 @@ failure        {"ok":false,"error":"...","exit":1}
 | `flag` | `workspace`, `change`, `flag` (`stale` or `conflicted`), `stale` (witnesses, for `stale`) |
 | `conflict` | `workspace`, `change`, `path`: one line per path the landing left conflicted |
 | `resolve` | `workspace`, `change`, `ids`, `resolved`, `open` |
+| `claim` / `release` | `workspace`, `obligation`, `change` |
+| `p4` | `workspace`, `change`, `dropped` (theorems whose proof was dropped in favour of `main`'s) |
+
+A `flag` event with `"flag":"decl-stale"` carries `decl_stale`.
 
 The lines are written once the landing's batch is durable, while the store lock is held, so their order is the landing order.
 
@@ -87,7 +103,8 @@ All of this is in `spec/Mochi/Impl/Agent/` and `spec/Mochi/Git/Export.lean`. The
 - **An exact backend.** `repoB` is the engine's `Backend` for whole repositories.
   - `Clean` is decided exactly on every snapshot (`cleanL_iff`, `cleanT_iff`): by `flatten` when its serial run ranks the graph, which always holds on well-formed histories, and otherwise by a brute force taken from the definition (`cleanBrute_iff`).
   - A per-key cache of `clean` is part of the representation invariant (`rep_addK`).
-- **Repositories stay `mochi` repositories.** `land_store`: on the store files, `land` and `resolve` are exactly `mochi snapshot --on BASE` followed by `mochi merge`. `wsNew_store`: `workspace new` is nothing, or one `mochi snapshot`. `other_neutral`: `workspace rm` and `conflicts` never write the store. `agent_twin`: every agent command keeps the repository one built by `mochi` commands, so `twin_outputs` and the forge's `serve_twin` hold for repositories built by agents.
+- **Repositories stay `mochi` repositories.** `land_store`: on the store files, `land` and `resolve` are exactly `mochi snapshot --on BASE` followed by `mochi merge`. `wsNew_store`: `workspace new` is nothing, or one `mochi merge-heads`. `other_neutral`: `workspace rm` and `conflicts` never write the store. `agent_twin`: every agent command keeps the repository one built by `mochi` commands, so `twin_outputs` and the forge's `serve_twin` hold for repositories built by agents.
+- **`merge-heads` is a `mochi` command like the others,** proved at every layer: the reference store (`Built.mergeHeads`, `good_mergeHeads`: the store invariant holds after it), reloading (`load_mergeHeads`), the fast binary against the reference (`mhStep`, a case of `twinStep`), and the checkpointed command path (`fgood_mergeHeads`, `mh_ok`, cases of `runC_refines`).
 - **`conflicts`.** `conflictFiles_spec`: each `F` item is live at its path, and its Level A content is not clean. `flagged_sound`: each `L` item's flags were exactly the spec's when it landed.
 - **Events.** `event_parses`: each line is the encoding of the JSON object built from the report, and parses back to it.
 - **Export.** After `git fast-import` writes the commit (untrusted), the shell reads the commit's objects back from git. The core then hashes them itself (`ofBatch`, `Verified`) and resolves the commit's tree through the proved importer.
@@ -97,12 +114,11 @@ All of this is in `spec/Mochi/Impl/Agent/` and `spec/Mochi/Git/Export.lean`. The
 
 Brute-force evidence:
 
-- `tools/agent_workflow_test.sh` runs end to end: every command, the JSON shapes, exit codes and events, export, and eight parallel landings. It passes on macOS and on the Hetzner box (Ubuntu 26.04, ext4).
+- `tools/agent_workflow_test.sh` runs end to end: every command, the JSON shapes, exit codes and events, export, and eight parallel landings. It passes on macOS and on the Hetzner box, including a resolver landing after `main` moved and `merge-heads` over nine heads (Ubuntu 26.04, ext4).
 - `impl_check` compares `cleanL` and `cleanBrute` with the reference flattening on random op sets, both well-formed and not.
 
 ## Limits and open items
 
-- **Moved conflicted heads.** A head workspace on a conflicted head is refused if the head moves before it lands. Lifting this needs a `merge-heads` command in the checkpointed CLI: a new `Cmd`, with its Twin and checkpoint proofs.
 - **Executable bits.** Mochi does not record them, so `mogi export` writes every file as mode `100644`.
 - **Lost event lines.** A process killed after its batch is durable but before its event lines are appended loses those lines. The landing itself is in the store, and `mochi conflicts` still reports it.
 - **Re-created files.** The resolver re-creates a conflicted file under a new inode, as `snapshot` does with any conflicted file. Later read sets name the new inode.

@@ -136,3 +136,14 @@ embedded. The page can also open a saved bundle. `#file=PATH` and
 - **The viewer is a snapshot.** It reads answers written by
   `tools/forge_view.py`; there is no server. A live view needs `mochid`
   (design §6), which would serve the same `Answer`s.
+
+## Fast path and `forge bundle` (2026-12-06)
+
+`mochi forge bundle` answers changes, files, conflicts and every live file's blame in one load. Its JSON is the four single answers' objects, with the blames as a list of `{"path","inode","hunks"}`; `Wire.decode_encode` covers it.
+
+`Forge/Fast.lean` serves every query fast. The query reads the same source, gets the same answers and prints the same bytes.
+- **Linear expansion.** The source comes from `srcOfF`, whose expansion of compact changes is linear. `srcOfF_eq` proves it equals `Src.ofF`.
+- **Owner index.** Blame looks lines up in an owner index, (key, line id) ↦ first landed inserter. It is derived data, a function of the store and `main`. `ownerIx_get` proves a lookup equals `Repo.owner`, and so `answerIx_eq` proves the answers equal `Api.answer`.
+- **Checkpoint.** The store loads through the checkpoint path. `serveC_eq` proves that on files `mochi` produced this prints exactly `Api.serve`.
+
+On the dogfood store (Mochi's own repository, one change of about 75,000 edits), each query took about 100 s on the MBP. They now take about 2 s, and `bundle` with all 303 blames takes 2.5 s.

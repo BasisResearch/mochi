@@ -400,6 +400,117 @@ theorem snapStep {fd rd : Disk} {fst : FState} {cs : State}
       have hni' : i ∉ cs.store.repo.main := by rw [hr.main, ← I.mainSet]; simpa using hi
       exact .inl ⟨_, fdoSnap_some_not W ag it rs fst i hi', rdoSnap_some_not W ag it rs cs i hni'⟩
 
+/-! ## `mochi merge-heads`, computed -/
+
+/-- The compact change `merge-heads` lands. -/
+def fmhObj (st : FState) (ag it : String) : CObj := ⟨st.nextChange, st.frontier, [], ⟨ag, it⟩, [], []⟩
+
+theorem fdoMH (st : FState) (ag it : String) {h : Hash} {objs : ObjStore Hash} {st1 st2 : FState}
+    (hput : ObjStore.putObj objHash cobjC (fmhObj st ag it) st.objs = some (h, objs))
+    (hsub : st.submit (fmhObj st ag it) = some st1) (hland : st1.land st.nextChange = some st2) :
+    st.doMergeHeads ag it = .ok ({ ({ st2 with objs := objs } : FState) with log := st.log ++ [.submit h, .land st.nextChange] },
+      [.append objFile (frame (cobjC.enc (fmhObj st ag it))),
+       .append logFile (writeRecords Codec.bytes [.submit h, .land st.nextChange]),
+       say s!"change {st.nextChange} landed\n"]) := by
+  unfold FState.doMergeHeads
+  simp only [bind, Except.bind, pure, Except.pure]
+  rw [show (⟨st.nextChange, st.frontier, [], ⟨ag, it⟩, [], []⟩ : CObj) = fmhObj st ag it from rfl, hput]
+  simp only [FState.submit_objs, hsub, Option.map_some, FState.land_objs, hland]
+
+theorem fdoMH_col (st : FState) (ag it : String)
+    (hput : ObjStore.putObj objHash cobjC (fmhObj st ag it) st.objs = none) :
+    st.doMergeHeads ag it = .error "hash collision" := by
+  unfold FState.doMergeHeads
+  simp only [bind, Except.bind, pure, Except.pure]
+  rw [show (⟨st.nextChange, st.frontier, [], ⟨ag, it⟩, [], []⟩ : CObj) = fmhObj st ag it from rfl, hput]; rfl
+
+theorem rdoMH (cs : State) (ag it : String) {h : Hash} {objs : ObjStore Hash} {s1 s2 : EStore}
+    (hput : ObjStore.putObj objHash changeObjC (BuiltMain.mhObj cs ag it) cs.objs = some (h, objs))
+    (hsub : cs.store.submit (BuiltMain.mhObj cs ag it).change = some s1) (hland : s1.land cs.nextChange = some s2) :
+    doMergeHeads cs ag it = .ok (⟨objs, cs.log ++ [.submit h, .land cs.nextChange], s2, [] ++ cs.texts⟩,
+      [.append objFile (frame (changeObjC.enc (BuiltMain.mhObj cs ag it))),
+       .append logFile (writeRecords Codec.bytes [.submit h, .land cs.nextChange]),
+       say s!"change {cs.nextChange} landed\n"]) := by
+  unfold doMergeHeads
+  simp only [bind, Except.bind, pure, Except.pure]
+  rw [show (⟨⟨cs.nextChange, cs.frontier, [], [], ⟨ag, it⟩⟩, []⟩ : ChangeObj) = BuiltMain.mhObj cs ag it from rfl, hput]
+  simp only [BuiltMain.mhObj] at hsub
+  simp only [hsub, hland]
+
+theorem rdoMH_col (cs : State) (ag it : String)
+    (hput : ObjStore.putObj objHash changeObjC (BuiltMain.mhObj cs ag it) cs.objs = none) :
+    doMergeHeads cs ag it = .error "hash collision" := by
+  unfold doMergeHeads
+  simp only [bind, Except.bind, pure, Except.pure]
+  rw [show (⟨⟨cs.nextChange, cs.frontier, [], [], ⟨ag, it⟩⟩, []⟩ : ChangeObj) = BuiltMain.mhObj cs ag it from rfl, hput]; rfl
+
+/-- `mochi merge-heads` on twin repositories. -/
+theorem mhStep {fd rd : Disk} {fst : FState} {cs : State}
+    (hl : FState.load fd.objs fd.log = .ok fst) (hlr : Cli.load rd.objs rd.log = .ok cs) (hb : Built cs)
+    (I : fst.Inv) (hr : fst.SRel cs.store) (htx : ∀ x, cs.texts.lookup x = fst.texts[x]?) (ag it : String)
+    (hf : fst.doMergeHeads ag it ≠ .error "hash collision")
+    (hrr : doMergeHeads cs ag it ≠ .error "hash collision") :
+    ∃ fst' cs' af ar m, fst.doMergeHeads ag it = .ok (fst', af) ∧ doMergeHeads cs ag it = .ok (cs', ar) ∧
+      (∃ x y, af = [.append objFile x, .append logFile y, say m]) ∧
+      (∃ x y, ar = [.append objFile x, .append logFile y, say m]) ∧
+      TwinInv (fd.performAll af) (rd.performAll ar) := by
+  have hnc : cs.nextChange = fst.nextChange := by unfold State.nextChange; exact I.nextChange_ref hr
+  have hfr : cs.frontier = fst.frontier := I.frontier_ref hr
+  have hrun := built_run hb
+  have hdisk : ∀ (x y : Bytes) (m : String), Disk.performAll fd [.append objFile x, .append logFile y, say m] =
+      { objs := fd.objs ++ x, log := fd.log ++ y } := fun x y m => performAll_snap fd x y m
+  have hcont : fst.changes.contains (fmhObj fst ag it).id = false := by
+    cases hc : fst.changes.contains (fmhObj fst ag it).id with
+    | false => rfl
+    | true => exact absurd (I.chg_lt hc) (Nat.lt_irrefl _)
+  have hdeps : ∀ d ∈ (fmhObj fst ag it).deps, fst.changes.contains d = true :=
+    fun d hd => I.mainReg d ((FState.mem_frontier fst d).1 hd).1
+  obtain ⟨st1, hsub⟩ := FState.submit_some hcont
+  have F := submit_facts hsub
+  obtain ⟨I1, s1, hs1, hr1⟩ := sim_submit_core (o := fmhObj fst ag it) I hr (fun e he => absurd he List.not_mem_nil) List.nodup_nil hdeps hsub
+  have hchg : st1.expandChange (fmhObj fst ag it) = (BuiltMain.mhObj cs ag it).change := by
+    simp [FState.expandChange, CObj.expand, CObj.expandEdits, BuiltMain.mhObj, fmhObj, hnc, hfr]
+  rw [hchg] at hs1
+  have hrun1 : EStore.Run EStore.init s1 := run_snoc hrun (EStore.Step.submit _ hs1)
+  have hc1 := F.chg_new
+  have hnm : st1.mainSet.contains fst.nextChange = false := by
+    rw [F.mainSet]
+    cases h : fst.mainSet.contains fst.nextChange with
+    | false => rfl
+    | true => exact absurd (I.chg_lt (I.mainReg _ ((I.mainSet _).1 h))) (Nat.lt_irrefl _)
+  obtain ⟨st2, hland⟩ := FState.land_some hc1 hnm (fun d hd => by
+    rw [F.mainSet]; exact (I.mainSet d).2 ((FState.mem_frontier fst d).1 hd).1)
+  have hland' : st1.land fst.nextChange = some st2 := hland
+  obtain ⟨I2, s2, hs2, hr2⟩ := FState.sim_land_core I1 hr1 hrun1 hland
+  rw [show (fmhObj fst ag it).id = fst.nextChange from rfl, ← hnc] at hs2
+  cases hput : ObjStore.putObj objHash cobjC (fmhObj fst ag it) fst.objs with
+  | none => exact absurd (fdoMH_col fst ag it hput) hf
+  | some p =>
+    obtain ⟨h, objs⟩ := p
+    cases hputr : ObjStore.putObj objHash changeObjC (BuiltMain.mhObj cs ag it) cs.objs with
+    | none => exact absurd (rdoMH_col cs ag it hputr) hrr
+    | some q =>
+      obtain ⟨h', objs'⟩ := q
+      have feq := fdoMH fst ag it hput hsub hland'
+      have req := rdoMH cs ag it hputr hs1 hs2
+      refine ⟨_, _, _, _, _, feq, req, ⟨_, _, rfl⟩, ⟨_, _, by rw [hnc]⟩, ?_⟩
+      have hrep : [Record.submit h, Record.land fst.nextChange].foldlM FState.replay
+          ({ fst with objs := objs } : FState) =
+          .ok ({ ({ st2 with objs := objs } : FState) with
+            log := fst.log ++ [Record.submit h, Record.land fst.nextChange] }) := by
+        simp only [List.foldlM_cons, List.foldlM_nil, FState.replay, bind,
+          Except.bind, pure, Except.pure, ObjStore.getObj_putObj objHash cobjC hput, FState.submit_objs, hsub,
+          Option.map_some, FState.land_ol, hland', List.append_assoc, List.singleton_append]
+      refine ⟨_, _, ?_, load_mergeHeads hlr req, .mergeHeads hb req,
+        I2.with_ol objs (fst.log ++ [Record.submit h, Record.land fst.nextChange]),
+        hr2.with_ol objs (fst.log ++ [Record.submit h, Record.land fst.nextChange]), fun x => ?_⟩
+      · rw [hdisk]
+        exact FState.load_extend hl hput hrep
+      · obtain ⟨_, _, _, _, rfl⟩ := FState.land_facts hland
+        show List.lookup x ([] ++ cs.texts) = st1.texts[x]?
+        rw [F.texts, List.nil_append, htx]
+        rfl
+
 /-! ## Every command -/
 
 /-- What a command prints (as `outputs` in `Fast/CliRefine.lean`). -/
@@ -493,6 +604,26 @@ theorem twinStep {fd rd : Disk} (h : TwinInv fd rd) (c : Cmd) (files : List (Lis
         exact ⟨rfl, htw⟩
     · simp only [hw, Bool.not_false, ↓reduceIte] at hf hr ⊢
       exact ⟨by first | rfl | trivial, keep _ _ (errq _) (errq _)⟩
+  | mergeHeads ag it =>
+    have ef : Fast.run (.mergeHeads ag it) fd.objs fd.log files =
+        match fst.doMergeHeads ag it with
+        | .ok (_, acts) => acts
+        | .error e => [.err (e ++ "\n")] := by
+      simp only [Fast.run, hl]; try rfl
+    have er : Cli.run (.mergeHeads ag it) rd.objs rd.log files =
+        match doMergeHeads cs ag it with
+        | .ok (_, acts) => acts
+        | .error e => [.err (e ++ "\n")] := by
+      simp only [Cli.run, hlr]; try rfl
+    rw [ef] at hf ⊢
+    rw [er] at hr ⊢
+    have hf' : fst.doMergeHeads ag it ≠ .error "hash collision" := by
+      intro he; rw [he] at hf; exact hf (List.mem_singleton.2 rfl)
+    have hr' : doMergeHeads cs ag it ≠ .error "hash collision" := by
+      intro he; rw [he] at hr; exact hr (List.mem_singleton.2 rfl)
+    obtain ⟨fst', cs', af, ar, m, h1, h2, ⟨x, y, rfl⟩, ⟨x', y', rfl⟩, htw⟩ := mhStep hl hlr hb I hsr htx ag it hf' hr'
+    rw [h1, h2]
+    exact ⟨rfl, htw⟩
   | log =>
     have ef : Fast.run .log fd.objs fd.log files = fst.showLog := by simp only [Fast.run, hl]
     have er : Cli.run .log rd.objs rd.log files = showLog cs := by simp only [Cli.run, hlr]

@@ -74,3 +74,4 @@ import Mochi.Search.Proof
 import Mochi.Impl.Agent.CliProof
 import Mochi.Swap.Main
 import Mochi.Git.Export
+import Mochi.Forge.Fast

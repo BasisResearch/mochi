@@ -53,7 +53,7 @@ body{{background:var(--bg);color:var(--fg);font:14px/1.45 -apple-system,system-u
 a{{color:inherit}} table{{border-collapse:collapse;width:100%;font-size:13px}} th,td{{border-bottom:1px solid var(--line);padding:4px 8px;text-align:left}}
 th{{color:var(--mut);font-weight:600}} .empty,.mut{{color:var(--mut)}} nav a{{margin-right:14px}}
 </style></head><body>
-<nav><a href="/"><b>experiment</b></a><a href="/fleet.html">fleet dashboard</a></nav>
+<nav><img src="/logo.svg" alt="" style="height:28px;vertical-align:middle;margin-right:8px"><a href="/">forge (mochi, dogfooded)</a><a href="/experiment.html"><b>experiment</b></a><a href="/fleet.html">fleet dashboard</a><a href="https://github.com/BasisResearch/mochi">github</a></nav>
 <h2>Mochi vs git: parallel agent experiment</h2>
 <p class=mut>Hypotheses, arms and analysis are preregistered in docs/experiment-plan.md and tools/experiment/PREREG.md. Counts come from each run's events.jsonl, with no model calls. Updated {now}.</p>
 {''.join(body)}
