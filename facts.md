@@ -1,0 +1,25 @@
+- 2026-11-15 19:30 (lead) Q1 graggle_iff_spec proved after prove-exists found counterexample crossedAnchors; spec switched to tombstones
+- 2026-11-15 21:20 (lead) Q2 Q3 Q4 merged: incremental graggles, trees, pushouts + snapshot store
+- 2026-11-28 13:00 (lead) C1 landing engine merged; P3 loophole fixed; pinned_invariant was vacuous, restated
+- 2026-11-28 14:00 (lead) C5 mogi: 173 repos HEAD round-trip, 0 mismatches; SHA-1 28 MB/s via csimp
+- 2026-11-28 14:30 (lead) C2 core merged: all theorems proved, objects hashed with proved SHA-256
+- 2026-12-03 11:00 (lead) C3 fast layer merged (ac5f8dc): one-line edit 50-70 ms (was 32 s), twin_outputs proved
+- 2026-12-03 11:05 (lead) agents resumed: C4 C6 continue, Q5 crash safety started by prove-tree
+- 2026-12-04 10:00 (lead) Q5 T10 merged: crash safety proved (Ferrite-style FS, Perennial-style crash executions); gap: successive recoveries not yet required to agree, and mochi recover truncates before writing
+- 2026-12-04 10:05 (lead) C4 C6 had not resumed since Nov 28 (Dec 3 wake message never processed); re-woken; Q6 approved
+- 2026-12-04 17:50 (lead) Q6 merged: t10_stable proved, mochi recover runs the WAL protocol; C6 history import + GetPut proved and merged; Q7 started (all commands through the protocol); C4 design 1 (head + lazy history) chosen; H2 tombstone GC raised for Kiran
+- 2026-12-04 18:45 (Kiran) H2 decided: option 2, compact tombstones behind a horizon; changes on older bases must rebase (rejected option 3: lost-anchor conflicts would proliferate). C11 queued after C4.
+- 2026-12-04 20:50 (lead) C4: runC_refines proved; indexes go into the checkpoint (load independent of history). C6: windowed import landed; profiling shows m1-core's snapshot re-diffs every file and re-flattens the whole tree per commit; C12 incremental snapshot assigned to m1-mogi. Q7 validating. Machine load average 500-600, disk 98%.
+- 2026-12-04 21:35 (lead) C8 forge API and C9 search started on the MacBook Pro (m1-forge, m1-search worktrees there); Air load average 500+
+- 2026-12-04 21:55 (lead) Q7 merged (243ea91): T10 covers every mochi command. m1-core merge aborted: conflicts with Q7 + Crash/Ckpt.lean broken; m1-core to merge main and re-prove
+- 2026-12-04 22:40 (lead) C8 forge API merged (716fd96). C9 search proved on its branch but conflicts with Q7's main; m1-search to merge main. Q7 follow-up: macOS-sound store creation (option 1: swap dirs) chosen
+- 2026-12-05 13:30 (lead) Mac restarted overnight; m1-core/m1-mogi sessions died and were resumed; API unreachable overnight; ~/Documents briefly blocked (TCC) killed crash checks. C9 search merged; forge CLI+HTML viewer merged (acbd1bb). Q8 (macOS-sound store creation) found and fixed a macOS data-loss bug in the swap protocol (b27a705)
+- 2026-12-05 14:10 (Kiran) asked for evidence Mochi helps agents; experiment plan docs/experiment-plan.md; C13 (agent workflow CLI) and E1 (experiment) added
+- 2026-12-05 14:40 (lead) C13 agent workflow CLI assigned to m1-forge on the MBP
+- 2026-12-05 15:50 (lead) Air restarted again; Q8 (macOS+ext4 swap, t10/t10_stable) and C4 checkpoint + C11 statements merged (18e5ecb, clean). Agents re-tasked: m1-core C11 proofs, m1-mogi C12 emacs, prove-tree E1 prep; m1-forge C13 on MBP
+- 2026-12-06 14:20 (lead) agents idle since Dec 5 ~16:00; merged E1 prep, C11, mogi ByteArray workspace (0821aae, clean). C13 merge conflicts -> m1-forge resolving. Re-tasked: m1-core ByteArray texts/ObjStore, m1-mogi sweep, prove-tree papers
+- 2026-12-06 14:40 (Kiran) C13 respecified for a Hetzner box running local Qwen agents (docs/c13-spec.md); split between m1-forge (MBP) and prove-tree (Air, has SSH to the box)
+- 2026-12-06 20:50 (lead) C13 halves merged (1cbaf09): agent CLI + event log + export (m1-forge) and Linux build + fanotify read sets + stress test (prove-tree). Open: C13-Q1 wire captured reads into land/resolve; merge-heads for conflicted resolver workspace
+- 2026-12-06 21:30 (Kiran) software workloads first; autoformalization workload later (E2); C14 P4-P6 and C15 Lake cache added
+- 2026-12-06 21:45 (Kiran) push on P4/P5 + elaborator-aware Lean reader; mochi.kirancodes.me to become the forge with experiment and formalization tabs. C14 -> m1-forge, C17 -> m1-search, C16 queued
+- 2026-12-06 22:10 (Kiran) Lean facts built into Mochi in-process (no lean4export), optimised for our use; P6 work queue queued (C14)

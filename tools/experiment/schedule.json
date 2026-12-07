@@ -1,0 +1,8686 @@
+{
+ "seed": 20261205,
+ "reps": 3,
+ "arms": [
+  "A",
+  "B",
+  "C",
+  "D"
+ ],
+ "pilot": [
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s00",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-pilot-A-W1-k3-s00-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s00",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-pilot-C-W1-k3-s00-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s00",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-pilot-A-W1-k3-s00-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s00",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-pilot-C-W1-k3-s00-r1"
+  }
+ ],
+ "runs": [
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s05",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0000-C-W3-k5-s05-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s02",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0001-C-W2-k8-s02-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s04",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0002-C-W1-k8-s04-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s02",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0003-D-W1-k3-s02-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s01",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0004-B-W1-k8-s01-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s09",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0005-C-W1-k8-s09-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s01",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0006-A-W3-k8-s01-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s04",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0007-A-W2-k5-s04-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s05",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0008-C-W3-k8-s05-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s08",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0009-A-W3-k8-s08-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s08",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0010-C-W3-k8-s08-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s05",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0011-C-W1-k8-s05-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s03",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0012-B-W3-k5-s03-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s06",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0013-C-W2-k8-s06-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s03",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0014-C-W3-k8-s03-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s06",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0015-D-W2-k3-s06-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s06",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0016-A-W3-k3-s06-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s06",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0017-B-W1-k3-s06-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s02",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0018-B-W3-k3-s02-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s01",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0019-C-W2-k3-s01-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s00",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0020-A-W2-k5-s00-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s07",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0021-A-W1-k5-s07-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s08",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0022-B-W3-k3-s08-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s09",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0023-A-W1-k5-s09-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s06",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0024-A-W1-k3-s06-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s04",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0025-B-W2-k3-s04-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s06",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0026-C-W3-k8-s06-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s04",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0027-D-W3-k5-s04-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s01",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0028-C-W2-k8-s01-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s09",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0029-C-W2-k3-s09-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s04",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0030-A-W1-k3-s04-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s07",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0031-B-W2-k5-s07-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s03",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0032-B-W3-k8-s03-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s00",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0033-B-W3-k8-s00-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s00",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0034-B-W3-k3-s00-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s08",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0035-B-W2-k8-s08-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s08",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0036-B-W2-k3-s08-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s05",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0037-B-W1-k5-s05-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s04",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0038-C-W1-k3-s04-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s07",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0039-B-W3-k8-s07-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s03",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0040-B-W1-k8-s03-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s00",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0041-A-W3-k5-s00-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s06",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0042-A-W3-k5-s06-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s00",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0043-C-W2-k3-s00-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s01",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0044-C-W3-k3-s01-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s01",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0045-D-W2-k8-s01-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s08",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0046-C-W2-k3-s08-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s09",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0047-A-W1-k3-s09-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s09",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0048-B-W1-k8-s09-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s00",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0049-A-W2-k8-s00-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s05",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0050-B-W2-k8-s05-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s08",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0051-D-W1-k8-s08-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s08",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0052-D-W3-k8-s08-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s00",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0053-D-W3-k8-s00-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s05",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0054-B-W3-k8-s05-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s06",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0055-C-W3-k3-s06-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s03",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0056-A-W2-k3-s03-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s08",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0057-B-W2-k5-s08-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s03",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0058-D-W1-k5-s03-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s07",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0059-D-W1-k8-s07-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s00",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0060-D-W1-k3-s00-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s02",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0061-B-W1-k5-s02-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s00",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0062-D-W3-k5-s00-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s06",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0063-C-W1-k3-s06-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s00",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0064-A-W3-k8-s00-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s07",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0065-B-W3-k5-s07-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s05",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0066-C-W3-k5-s05-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s05",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0067-D-W3-k3-s05-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s06",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0068-A-W2-k8-s06-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s00",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0069-B-W3-k8-s00-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s08",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0070-B-W2-k3-s08-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s07",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0071-B-W2-k3-s07-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s07",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0072-A-W3-k8-s07-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s06",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0073-A-W2-k3-s06-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s09",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0074-C-W2-k5-s09-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s02",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0075-B-W3-k5-s02-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s04",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0076-C-W3-k5-s04-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s08",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0077-C-W2-k8-s08-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s01",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0078-D-W1-k8-s01-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s02",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0079-D-W3-k3-s02-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s07",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0080-C-W3-k8-s07-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s03",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0081-D-W3-k3-s03-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s09",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0082-D-W3-k5-s09-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s05",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0083-B-W1-k3-s05-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s02",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0084-D-W3-k5-s02-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s04",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0085-D-W2-k8-s04-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s08",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0086-A-W1-k3-s08-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s04",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0087-D-W2-k3-s04-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s08",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0088-D-W3-k8-s08-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s00",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0089-C-W3-k3-s00-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s02",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0090-C-W1-k8-s02-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s07",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0091-C-W1-k8-s07-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s00",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0092-A-W2-k3-s00-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s03",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0093-C-W3-k3-s03-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s07",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0094-D-W3-k5-s07-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s04",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0095-D-W3-k8-s04-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s01",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0096-D-W1-k5-s01-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s06",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0097-A-W2-k8-s06-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s08",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0098-D-W3-k3-s08-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s06",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0099-A-W3-k3-s06-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s09",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0100-A-W3-k5-s09-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s05",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0101-A-W1-k3-s05-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s08",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0102-A-W2-k3-s08-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s03",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0103-A-W1-k3-s03-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s01",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0104-A-W1-k5-s01-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s08",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0105-D-W3-k5-s08-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s07",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0106-D-W3-k5-s07-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s06",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0107-D-W2-k5-s06-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s02",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0108-C-W3-k3-s02-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s01",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0109-D-W2-k5-s01-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s05",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0110-C-W1-k3-s05-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s03",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0111-D-W3-k3-s03-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s08",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0112-B-W1-k3-s08-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s09",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0113-C-W3-k3-s09-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s00",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0114-D-W2-k3-s00-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s07",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0115-D-W2-k8-s07-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s09",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0116-D-W3-k8-s09-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s08",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0117-D-W1-k5-s08-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s00",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0118-D-W3-k3-s00-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s00",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0119-C-W3-k3-s00-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s03",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0120-A-W3-k3-s03-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s09",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0121-C-W1-k5-s09-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s03",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0122-B-W2-k8-s03-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s05",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0123-A-W3-k5-s05-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s02",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0124-C-W3-k8-s02-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s05",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0125-D-W1-k5-s05-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s07",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0126-D-W1-k3-s07-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s02",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0127-C-W3-k5-s02-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s06",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0128-D-W1-k3-s06-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s03",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0129-C-W1-k3-s03-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s03",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0130-C-W2-k5-s03-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s02",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0131-C-W1-k5-s02-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s00",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0132-D-W3-k3-s00-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s03",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0133-D-W3-k8-s03-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s00",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0134-B-W1-k5-s00-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s05",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0135-A-W3-k3-s05-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s02",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0136-D-W2-k5-s02-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s05",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0137-B-W1-k3-s05-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s07",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0138-D-W2-k8-s07-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s02",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0139-C-W2-k5-s02-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s07",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0140-A-W1-k5-s07-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s02",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0141-A-W3-k8-s02-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s08",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0142-A-W2-k5-s08-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s02",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0143-B-W2-k8-s02-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s00",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0144-A-W1-k5-s00-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s08",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0145-C-W3-k8-s08-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s00",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0146-B-W3-k8-s00-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s04",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0147-D-W1-k5-s04-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s06",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0148-A-W3-k8-s06-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s03",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0149-B-W2-k3-s03-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s01",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0150-C-W1-k8-s01-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s05",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0151-D-W1-k8-s05-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s09",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0152-D-W1-k8-s09-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s03",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0153-A-W1-k5-s03-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s07",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0154-B-W2-k8-s07-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s04",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0155-B-W2-k5-s04-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s07",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0156-D-W3-k3-s07-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s02",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0157-C-W1-k5-s02-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s06",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0158-C-W3-k3-s06-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s08",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0159-B-W1-k8-s08-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s05",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0160-C-W3-k8-s05-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s08",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0161-D-W1-k5-s08-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s02",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0162-D-W2-k8-s02-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s08",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0163-D-W1-k8-s08-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s00",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0164-D-W1-k5-s00-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s07",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0165-A-W2-k3-s07-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s03",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0166-A-W2-k5-s03-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s04",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0167-C-W1-k5-s04-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s00",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0168-D-W2-k8-s00-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s04",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0169-D-W1-k5-s04-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s08",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0170-C-W3-k3-s08-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s09",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0171-B-W1-k5-s09-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s06",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0172-A-W3-k5-s06-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s00",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0173-D-W3-k3-s00-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s03",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0174-B-W1-k5-s03-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s07",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0175-D-W1-k3-s07-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s01",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0176-C-W2-k8-s01-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s06",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0177-C-W2-k5-s06-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s03",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0178-C-W2-k3-s03-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s02",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0179-A-W3-k8-s02-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s03",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0180-D-W3-k3-s03-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s09",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0181-B-W3-k3-s09-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s02",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0182-D-W2-k5-s02-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s06",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0183-D-W2-k8-s06-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s05",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0184-C-W1-k8-s05-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s08",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0185-D-W1-k3-s08-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s05",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0186-D-W3-k5-s05-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s03",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0187-A-W2-k8-s03-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s03",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0188-A-W2-k8-s03-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s08",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0189-C-W2-k5-s08-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s09",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0190-C-W3-k3-s09-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s03",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0191-D-W1-k3-s03-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s09",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0192-C-W2-k8-s09-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s06",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0193-B-W1-k3-s06-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s09",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0194-D-W3-k3-s09-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s02",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0195-A-W2-k5-s02-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s00",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0196-B-W1-k8-s00-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s08",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0197-C-W3-k8-s08-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s01",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0198-A-W3-k5-s01-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s00",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0199-A-W1-k3-s00-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s07",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0200-A-W2-k3-s07-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s02",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0201-A-W1-k5-s02-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s05",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0202-B-W3-k3-s05-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s01",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0203-A-W1-k5-s01-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s01",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0204-B-W2-k5-s01-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s07",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0205-D-W1-k5-s07-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s00",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0206-B-W2-k3-s00-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s06",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0207-D-W1-k5-s06-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s08",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0208-A-W1-k3-s08-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s00",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0209-B-W3-k5-s00-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s09",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0210-C-W1-k3-s09-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s04",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0211-C-W2-k3-s04-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s05",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0212-D-W1-k3-s05-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s05",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0213-D-W2-k3-s05-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s07",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0214-D-W1-k5-s07-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s02",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0215-A-W3-k5-s02-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s06",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0216-C-W2-k3-s06-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s02",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0217-A-W2-k8-s02-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s09",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0218-C-W3-k5-s09-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s01",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0219-C-W3-k3-s01-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s00",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0220-C-W3-k8-s00-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s07",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0221-A-W2-k3-s07-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s09",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0222-B-W2-k5-s09-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s07",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0223-C-W3-k5-s07-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s09",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0224-C-W2-k8-s09-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s00",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0225-D-W1-k5-s00-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s03",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0226-D-W2-k3-s03-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s05",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0227-A-W1-k3-s05-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s01",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0228-B-W2-k8-s01-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s00",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0229-D-W1-k3-s00-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s02",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0230-A-W1-k8-s02-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s04",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0231-B-W1-k5-s04-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s09",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0232-D-W3-k5-s09-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s08",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0233-A-W2-k5-s08-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s07",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0234-C-W3-k8-s07-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s05",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0235-C-W2-k3-s05-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s06",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0236-C-W1-k8-s06-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s00",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0237-C-W1-k5-s00-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s02",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0238-D-W1-k3-s02-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s06",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0239-D-W3-k5-s06-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s08",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0240-B-W2-k8-s08-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s09",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0241-A-W2-k5-s09-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s07",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0242-B-W1-k8-s07-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s05",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0243-D-W3-k8-s05-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s07",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0244-C-W2-k8-s07-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s04",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0245-A-W3-k3-s04-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s07",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0246-D-W2-k3-s07-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s06",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0247-B-W3-k8-s06-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s07",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0248-C-W1-k5-s07-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s00",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0249-D-W1-k3-s00-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s07",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0250-D-W1-k8-s07-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s09",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0251-D-W2-k3-s09-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s04",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0252-B-W3-k8-s04-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s02",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0253-C-W2-k5-s02-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s01",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0254-C-W3-k8-s01-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s06",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0255-B-W2-k3-s06-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s07",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0256-D-W3-k5-s07-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s07",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0257-B-W2-k8-s07-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s01",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0258-D-W1-k3-s01-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s04",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0259-B-W3-k8-s04-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s09",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0260-C-W1-k3-s09-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s04",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0261-A-W1-k3-s04-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s09",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0262-D-W3-k5-s09-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s08",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0263-D-W2-k3-s08-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s02",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0264-D-W3-k8-s02-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s00",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0265-C-W3-k8-s00-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s06",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0266-A-W1-k3-s06-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s02",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0267-A-W1-k8-s02-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s03",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0268-D-W2-k8-s03-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s03",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0269-D-W3-k5-s03-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s09",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0270-A-W3-k3-s09-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s08",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0271-B-W3-k5-s08-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s07",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0272-A-W3-k8-s07-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s09",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0273-D-W2-k5-s09-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s07",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0274-B-W3-k5-s07-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s09",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0275-A-W3-k3-s09-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s02",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0276-B-W1-k5-s02-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s07",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0277-D-W1-k8-s07-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s03",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0278-C-W3-k5-s03-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s01",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0279-B-W2-k3-s01-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s02",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0280-B-W1-k8-s02-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s07",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0281-A-W2-k5-s07-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s05",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0282-A-W1-k5-s05-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s07",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0283-B-W1-k3-s07-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s05",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0284-D-W1-k5-s05-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s05",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0285-C-W1-k3-s05-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s00",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0286-A-W2-k3-s00-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s07",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0287-D-W1-k3-s07-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s01",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0288-B-W1-k5-s01-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s09",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0289-D-W2-k3-s09-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s04",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0290-B-W3-k8-s04-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s06",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0291-C-W3-k8-s06-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s03",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0292-D-W2-k3-s03-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s04",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0293-A-W1-k5-s04-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s00",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0294-A-W3-k3-s00-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s05",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0295-B-W1-k8-s05-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s02",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0296-C-W1-k8-s02-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s09",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0297-A-W1-k5-s09-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s03",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0298-A-W3-k3-s03-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s06",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0299-C-W3-k5-s06-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s00",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0300-C-W3-k3-s00-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s08",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0301-D-W2-k3-s08-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s08",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0302-B-W2-k5-s08-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s00",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0303-C-W2-k3-s00-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s03",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0304-B-W1-k3-s03-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s07",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0305-A-W2-k8-s07-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s00",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0306-D-W3-k8-s00-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s04",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0307-D-W1-k8-s04-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s03",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0308-D-W2-k5-s03-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s05",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0309-A-W3-k8-s05-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s00",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0310-C-W3-k5-s00-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s06",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0311-B-W3-k5-s06-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s07",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0312-A-W3-k3-s07-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s01",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0313-C-W3-k3-s01-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s06",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0314-D-W3-k5-s06-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s00",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0315-A-W1-k8-s00-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s02",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0316-D-W3-k8-s02-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s09",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0317-D-W3-k3-s09-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s03",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0318-A-W1-k5-s03-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s07",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0319-A-W3-k3-s07-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s04",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0320-C-W3-k3-s04-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s08",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0321-C-W1-k3-s08-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s02",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0322-A-W1-k3-s02-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s01",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0323-D-W2-k3-s01-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s06",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0324-A-W2-k5-s06-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s04",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0325-C-W2-k5-s04-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s03",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0326-C-W3-k5-s03-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s00",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0327-B-W1-k3-s00-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s01",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0328-C-W2-k3-s01-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s09",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0329-B-W2-k5-s09-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s04",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0330-B-W2-k3-s04-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s00",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0331-B-W2-k8-s00-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s01",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0332-D-W1-k8-s01-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s08",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0333-D-W2-k5-s08-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s07",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0334-C-W1-k3-s07-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s08",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0335-D-W1-k3-s08-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s09",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0336-D-W1-k3-s09-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s04",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0337-A-W3-k3-s04-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s09",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0338-C-W1-k5-s09-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s05",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0339-A-W3-k8-s05-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s05",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0340-B-W1-k8-s05-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s02",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0341-A-W1-k5-s02-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s08",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0342-B-W3-k8-s08-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s05",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0343-A-W1-k5-s05-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s05",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0344-B-W3-k8-s05-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s06",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0345-B-W1-k3-s06-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s07",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0346-A-W3-k5-s07-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s09",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0347-A-W1-k8-s09-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s05",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0348-B-W2-k3-s05-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s08",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0349-B-W3-k5-s08-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s04",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0350-D-W3-k8-s04-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s01",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0351-B-W1-k8-s01-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s09",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0352-A-W3-k8-s09-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s03",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0353-C-W2-k8-s03-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s04",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0354-C-W1-k5-s04-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s07",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0355-C-W2-k8-s07-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s09",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0356-D-W1-k8-s09-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s07",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0357-A-W2-k5-s07-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s04",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0358-D-W3-k5-s04-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s03",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0359-C-W2-k8-s03-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s03",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0360-B-W2-k3-s03-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s01",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0361-D-W3-k5-s01-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s05",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0362-D-W3-k3-s05-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s04",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0363-A-W2-k8-s04-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s04",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0364-A-W2-k3-s04-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s04",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0365-B-W3-k3-s04-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s05",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0366-A-W3-k5-s05-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s05",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0367-D-W3-k3-s05-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s04",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0368-D-W2-k5-s04-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s01",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0369-A-W1-k8-s01-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s01",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0370-D-W3-k3-s01-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s07",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0371-C-W2-k5-s07-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s04",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0372-A-W3-k8-s04-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s01",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0373-A-W2-k8-s01-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s02",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0374-B-W3-k3-s02-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s01",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0375-A-W1-k3-s01-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s04",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0376-A-W3-k3-s04-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s09",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0377-B-W3-k3-s09-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s08",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0378-A-W1-k8-s08-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s09",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0379-B-W2-k5-s09-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s06",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0380-A-W1-k3-s06-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s09",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0381-B-W2-k8-s09-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s08",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0382-B-W3-k8-s08-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s04",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0383-A-W2-k5-s04-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s05",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0384-C-W2-k5-s05-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s04",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0385-D-W3-k5-s04-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s02",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0386-C-W3-k5-s02-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s02",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0387-C-W1-k8-s02-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s01",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0388-D-W1-k8-s01-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s08",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0389-D-W2-k8-s08-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s05",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0390-A-W2-k3-s05-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s01",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0391-C-W1-k8-s01-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s03",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0392-D-W1-k5-s03-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s03",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0393-B-W1-k5-s03-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s07",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0394-A-W3-k8-s07-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s05",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0395-A-W2-k8-s05-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s04",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0396-A-W1-k3-s04-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s07",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0397-B-W1-k8-s07-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s06",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0398-B-W2-k8-s06-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s01",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0399-A-W2-k3-s01-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s05",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0400-A-W2-k5-s05-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s07",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0401-A-W2-k5-s07-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s03",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0402-B-W2-k5-s03-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s08",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0403-C-W3-k5-s08-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s04",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0404-C-W3-k3-s04-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s00",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0405-B-W2-k3-s00-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s00",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0406-C-W2-k3-s00-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s03",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0407-A-W1-k3-s03-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s02",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0408-B-W3-k3-s02-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s02",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0409-C-W1-k5-s02-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s00",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0410-C-W3-k8-s00-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s01",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0411-D-W1-k3-s01-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s06",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0412-D-W1-k5-s06-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s05",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0413-B-W3-k3-s05-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s02",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0414-D-W2-k3-s02-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s06",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0415-B-W1-k8-s06-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s08",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0416-A-W1-k5-s08-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s00",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0417-B-W2-k8-s00-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s05",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0418-D-W1-k3-s05-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s03",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0419-B-W3-k3-s03-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s01",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0420-D-W3-k8-s01-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s04",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0421-A-W2-k8-s04-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s01",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0422-A-W3-k3-s01-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s05",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0423-B-W3-k5-s05-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s04",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0424-C-W3-k3-s04-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s02",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0425-A-W1-k3-s02-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s07",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0426-C-W1-k8-s07-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s01",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0427-C-W3-k5-s01-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s04",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0428-C-W2-k8-s04-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s06",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0429-C-W1-k8-s06-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s03",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0430-C-W3-k8-s03-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s02",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0431-A-W1-k3-s02-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s01",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0432-D-W2-k5-s01-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s06",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0433-C-W2-k8-s06-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s05",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0434-D-W2-k5-s05-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s02",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0435-A-W2-k3-s02-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s07",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0436-D-W2-k5-s07-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s00",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0437-B-W2-k8-s00-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s03",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0438-B-W2-k5-s03-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s03",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0439-D-W1-k8-s03-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s08",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0440-C-W3-k5-s08-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s02",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0441-A-W2-k5-s02-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s06",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0442-B-W1-k8-s06-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s03",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0443-A-W2-k8-s03-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s09",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0444-B-W1-k3-s09-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s09",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0445-A-W1-k8-s09-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s00",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0446-A-W2-k8-s00-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s05",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0447-D-W3-k8-s05-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s05",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0448-B-W2-k5-s05-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s08",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0449-B-W2-k8-s08-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s06",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0450-B-W1-k8-s06-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s07",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0451-B-W1-k5-s07-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s02",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0452-A-W3-k3-s02-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s06",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0453-D-W2-k8-s06-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s00",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0454-B-W3-k3-s00-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s00",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0455-A-W3-k5-s00-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s09",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0456-A-W1-k8-s09-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s00",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0457-B-W1-k8-s00-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s03",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0458-D-W1-k8-s03-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s02",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0459-A-W1-k8-s02-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s07",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0460-C-W2-k3-s07-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s04",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0461-C-W2-k8-s04-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s03",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0462-B-W3-k3-s03-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s09",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0463-A-W2-k5-s09-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s04",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0464-D-W1-k8-s04-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s07",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0465-B-W3-k3-s07-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s08",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0466-D-W2-k5-s08-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s05",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0467-D-W1-k5-s05-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s02",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0468-D-W3-k3-s02-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s00",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0469-C-W3-k5-s00-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s02",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0470-B-W1-k3-s02-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s09",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0471-A-W2-k8-s09-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s08",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0472-A-W3-k3-s08-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s01",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0473-D-W3-k8-s01-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s04",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0474-D-W2-k3-s04-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s01",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0475-D-W3-k3-s01-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s05",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0476-D-W2-k3-s05-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s06",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0477-A-W2-k8-s06-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s04",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0478-D-W1-k5-s04-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s07",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0479-B-W1-k8-s07-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s07",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0480-D-W2-k3-s07-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s00",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0481-D-W1-k5-s00-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s09",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0482-A-W2-k3-s09-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s09",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0483-D-W3-k8-s09-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s00",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0484-B-W3-k3-s00-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s07",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0485-A-W3-k5-s07-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s08",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0486-B-W1-k5-s08-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s08",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0487-B-W1-k5-s08-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s01",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0488-C-W2-k3-s01-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s05",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0489-B-W3-k8-s05-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s08",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0490-A-W1-k8-s08-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s04",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0491-C-W1-k3-s04-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s02",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0492-D-W1-k5-s02-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s00",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0493-A-W3-k8-s00-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s08",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0494-C-W1-k8-s08-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s09",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0495-A-W3-k8-s09-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s05",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0496-C-W2-k3-s05-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s07",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0497-D-W1-k5-s07-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s08",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0498-B-W3-k3-s08-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s09",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0499-D-W2-k5-s09-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s01",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0500-C-W3-k8-s01-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s02",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0501-A-W2-k8-s02-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s06",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0502-C-W3-k8-s06-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s06",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0503-A-W1-k8-s06-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s08",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0504-C-W2-k5-s08-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s04",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0505-C-W1-k8-s04-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s07",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0506-B-W3-k3-s07-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s05",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0507-D-W2-k5-s05-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s01",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0508-B-W3-k3-s01-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s01",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0509-D-W2-k8-s01-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s05",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0510-C-W3-k3-s05-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s02",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0511-B-W2-k3-s02-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s07",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0512-B-W3-k3-s07-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s07",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0513-D-W2-k5-s07-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s01",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0514-B-W1-k5-s01-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s00",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0515-B-W1-k5-s00-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s01",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0516-A-W1-k8-s01-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s05",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0517-A-W2-k8-s05-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s05",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0518-C-W2-k8-s05-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s09",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0519-B-W3-k8-s09-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s05",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0520-D-W2-k5-s05-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s05",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0521-D-W1-k8-s05-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s00",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0522-A-W2-k5-s00-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s06",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0523-C-W2-k5-s06-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s06",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0524-C-W2-k5-s06-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s07",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0525-D-W2-k8-s07-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s05",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0526-B-W2-k5-s05-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s02",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0527-C-W3-k8-s02-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s04",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0528-C-W1-k3-s04-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s01",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0529-A-W1-k5-s01-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s06",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0530-B-W1-k5-s06-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s04",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0531-B-W3-k5-s04-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s03",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0532-B-W3-k5-s03-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s05",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0533-C-W2-k8-s05-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s06",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0534-B-W3-k8-s06-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s07",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0535-A-W3-k5-s07-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s00",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0536-D-W2-k3-s00-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s02",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0537-C-W1-k3-s02-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s06",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0538-B-W3-k5-s06-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s08",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0539-C-W2-k3-s08-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s01",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0540-A-W2-k3-s01-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s01",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0541-A-W3-k8-s01-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s01",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0542-D-W3-k3-s01-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s02",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0543-C-W3-k3-s02-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s02",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0544-C-W2-k8-s02-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s05",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0545-A-W1-k3-s05-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s09",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0546-B-W2-k3-s09-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s04",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0547-D-W2-k5-s04-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s00",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0548-A-W3-k8-s00-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s03",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0549-A-W1-k5-s03-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s01",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0550-C-W1-k5-s01-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s06",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0551-C-W1-k3-s06-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s08",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0552-A-W2-k5-s08-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s01",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0553-C-W1-k5-s01-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s07",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0554-C-W2-k8-s07-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s05",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0555-B-W1-k8-s05-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s03",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0556-A-W1-k8-s03-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s04",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0557-D-W1-k3-s04-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s07",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0558-B-W2-k3-s07-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s01",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0559-D-W3-k5-s01-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s04",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0560-B-W1-k3-s04-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s00",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0561-C-W1-k8-s00-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s06",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0562-D-W1-k3-s06-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s02",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0563-C-W2-k5-s02-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s01",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0564-B-W2-k5-s01-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s05",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0565-A-W1-k8-s05-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s06",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0566-D-W2-k5-s06-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s04",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0567-B-W2-k8-s04-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s01",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0568-B-W1-k3-s01-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s08",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0569-C-W2-k5-s08-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s02",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0570-D-W1-k5-s02-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s07",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0571-B-W2-k5-s07-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s07",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0572-D-W3-k8-s07-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s01",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0573-A-W1-k3-s01-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s07",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0574-D-W3-k3-s07-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s04",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0575-B-W3-k5-s04-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s08",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0576-A-W1-k8-s08-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s06",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0577-D-W1-k5-s06-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s02",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0578-D-W2-k3-s02-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s06",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0579-D-W3-k8-s06-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s03",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0580-B-W3-k8-s03-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s05",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0581-D-W1-k8-s05-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s09",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0582-A-W2-k5-s09-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s00",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0583-A-W1-k5-s00-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s03",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0584-C-W3-k3-s03-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s01",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0585-D-W2-k3-s01-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s00",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0586-A-W2-k5-s00-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s00",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0587-B-W2-k3-s00-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s07",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0588-D-W3-k8-s07-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s00",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0589-C-W1-k3-s00-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s02",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0590-B-W2-k5-s02-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s02",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0591-B-W3-k8-s02-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s06",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0592-C-W1-k8-s06-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s01",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0593-A-W2-k5-s01-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s04",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0594-C-W2-k8-s04-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s03",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0595-C-W2-k8-s03-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s03",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0596-A-W3-k8-s03-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s06",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0597-C-W1-k5-s06-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s03",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0598-C-W3-k8-s03-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s01",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0599-C-W2-k5-s01-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s02",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0600-B-W3-k8-s02-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s04",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0601-C-W2-k5-s04-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s08",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0602-B-W1-k8-s08-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s06",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0603-C-W1-k3-s06-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s08",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0604-C-W3-k5-s08-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s01",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0605-C-W1-k3-s01-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s03",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0606-A-W3-k8-s03-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s04",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0607-A-W1-k5-s04-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s00",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0608-D-W2-k5-s00-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s03",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0609-B-W2-k8-s03-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s07",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0610-A-W1-k3-s07-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s06",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0611-A-W1-k5-s06-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s02",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0612-C-W2-k3-s02-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s02",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0613-B-W2-k5-s02-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s08",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0614-A-W1-k5-s08-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s01",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0615-A-W3-k5-s01-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s09",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0616-B-W3-k8-s09-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s00",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0617-A-W2-k3-s00-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s03",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0618-C-W1-k5-s03-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s01",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0619-C-W1-k5-s01-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s00",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0620-D-W3-k8-s00-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s03",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0621-C-W3-k5-s03-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s09",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0622-D-W1-k8-s09-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s05",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0623-C-W3-k3-s05-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s04",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0624-C-W3-k8-s04-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s04",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0625-C-W2-k3-s04-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s03",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0626-A-W3-k5-s03-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s03",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0627-A-W3-k3-s03-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s09",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0628-B-W2-k3-s09-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s00",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0629-D-W2-k5-s00-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s01",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0630-A-W3-k3-s01-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s07",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0631-C-W2-k5-s07-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s00",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0632-D-W3-k5-s00-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s08",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0633-A-W2-k3-s08-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s05",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0634-A-W2-k3-s05-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s01",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0635-C-W1-k8-s01-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s02",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0636-A-W2-k8-s02-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s03",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0637-C-W1-k8-s03-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s03",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0638-D-W2-k3-s03-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s09",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0639-C-W2-k8-s09-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s01",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0640-B-W3-k5-s01-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s02",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0641-B-W2-k3-s02-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s02",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0642-D-W2-k3-s02-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s06",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0643-A-W1-k8-s06-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s06",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0644-D-W1-k3-s06-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s04",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0645-D-W3-k8-s04-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s06",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0646-D-W1-k8-s06-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s09",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0647-B-W1-k5-s09-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s07",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0648-C-W1-k5-s07-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s03",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0649-A-W2-k3-s03-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s00",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0650-C-W1-k8-s00-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s06",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0651-C-W2-k8-s06-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s04",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0652-D-W2-k8-s04-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s06",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0653-A-W3-k8-s06-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s07",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0654-D-W3-k8-s07-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s07",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0655-D-W2-k3-s07-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s00",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0656-A-W1-k8-s00-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s04",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0657-A-W3-k5-s04-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s04",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0658-A-W2-k3-s04-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s08",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0659-B-W1-k5-s08-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s09",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0660-B-W1-k8-s09-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s01",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0661-B-W3-k8-s01-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s03",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0662-C-W1-k8-s03-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s01",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0663-C-W3-k8-s01-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s06",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0664-D-W3-k3-s06-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s08",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0665-C-W1-k5-s08-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s00",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0666-D-W2-k8-s00-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s00",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0667-A-W1-k5-s00-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s02",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0668-A-W3-k5-s02-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s04",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0669-B-W1-k5-s04-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s07",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0670-B-W1-k5-s07-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s07",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0671-A-W1-k3-s07-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s04",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0672-B-W3-k3-s04-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s02",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0673-D-W3-k5-s02-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s02",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0674-A-W2-k3-s02-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s08",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0675-A-W3-k5-s08-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s02",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0676-B-W2-k8-s02-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s05",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0677-B-W1-k5-s05-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s09",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0678-D-W2-k8-s09-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s00",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0679-A-W2-k8-s00-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s05",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0680-A-W3-k8-s05-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s03",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0681-A-W3-k5-s03-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s03",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0682-B-W1-k8-s03-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s04",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0683-D-W1-k3-s04-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s07",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0684-B-W1-k3-s07-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s09",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0685-A-W2-k3-s09-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s09",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0686-C-W3-k8-s09-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s05",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0687-A-W1-k8-s05-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s06",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0688-B-W3-k3-s06-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s00",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0689-B-W1-k3-s00-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s00",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0690-C-W2-k8-s00-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s06",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0691-B-W3-k8-s06-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s07",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0692-A-W2-k8-s07-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s08",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0693-D-W1-k5-s08-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s04",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0694-D-W1-k8-s04-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s07",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0695-D-W3-k3-s07-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s03",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0696-D-W2-k5-s03-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s01",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0697-B-W1-k8-s01-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s08",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0698-B-W2-k3-s08-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s09",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0699-B-W3-k5-s09-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s01",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0700-A-W3-k5-s01-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s00",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0701-D-W1-k8-s00-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s07",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0702-C-W2-k3-s07-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s05",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0703-A-W1-k5-s05-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s06",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0704-A-W2-k3-s06-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s00",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0705-A-W3-k5-s00-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s08",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0706-C-W3-k3-s08-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s04",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0707-A-W1-k8-s04-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s02",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0708-D-W3-k5-s02-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s03",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0709-A-W3-k8-s03-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s08",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0710-D-W3-k5-s08-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s00",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0711-B-W1-k3-s00-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s05",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0712-D-W3-k5-s05-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s03",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0713-A-W1-k8-s03-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s03",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0714-D-W3-k8-s03-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s02",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0715-C-W3-k5-s02-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s02",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0716-B-W1-k8-s02-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s08",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0717-C-W2-k8-s08-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s03",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0718-A-W2-k5-s03-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s05",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0719-C-W1-k5-s05-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s00",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0720-D-W2-k3-s00-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s06",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0721-B-W1-k5-s06-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s06",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0722-A-W2-k5-s06-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s08",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0723-A-W3-k8-s08-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s00",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0724-B-W1-k5-s00-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s01",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0725-C-W3-k5-s01-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s04",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0726-D-W2-k5-s04-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s01",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0727-C-W1-k3-s01-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s06",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0728-B-W2-k8-s06-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s09",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0729-A-W3-k3-s09-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s09",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0730-D-W2-k8-s09-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s05",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0731-A-W2-k3-s05-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s03",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0732-D-W3-k8-s03-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s08",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0733-B-W3-k8-s08-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s06",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0734-C-W3-k5-s06-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s09",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0735-B-W1-k3-s09-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s01",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0736-A-W2-k8-s01-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s07",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0737-B-W3-k5-s07-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s09",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0738-A-W1-k3-s09-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s05",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0739-C-W1-k3-s05-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s05",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0740-C-W3-k3-s05-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s07",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0741-A-W1-k8-s07-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s04",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0742-B-W1-k8-s04-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s03",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0743-C-W1-k8-s03-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s03",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0744-C-W1-k3-s03-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s04",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0745-A-W1-k8-s04-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s03",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0746-B-W1-k3-s03-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s09",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0747-C-W1-k8-s09-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s03",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0748-C-W1-k5-s03-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s00",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0749-D-W2-k5-s00-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s08",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0750-D-W2-k8-s08-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s08",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0751-D-W1-k3-s08-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s01",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0752-B-W2-k3-s01-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s01",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0753-A-W2-k5-s01-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s08",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0754-C-W1-k8-s08-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s00",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0755-D-W1-k8-s00-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s09",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0756-B-W2-k8-s09-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s04",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0757-B-W3-k5-s04-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s02",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0758-B-W2-k5-s02-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s02",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0759-B-W3-k5-s02-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s05",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0760-C-W1-k5-s05-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s07",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0761-C-W3-k3-s07-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s05",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0762-B-W2-k8-s05-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s09",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0763-B-W3-k8-s09-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s04",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0764-B-W1-k3-s04-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s07",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0765-C-W3-k8-s07-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s05",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0766-B-W3-k5-s05-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s09",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0767-D-W2-k5-s09-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s05",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0768-D-W3-k5-s05-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s05",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0769-A-W2-k5-s05-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s01",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0770-A-W2-k8-s01-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s05",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0771-B-W2-k8-s05-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s03",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0772-A-W2-k5-s03-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s09",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0773-D-W1-k5-s09-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s06",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0774-C-W1-k5-s06-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s07",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0775-B-W1-k5-s07-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s02",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0776-C-W2-k3-s02-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s01",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0777-D-W2-k3-s01-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s02",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0778-D-W3-k8-s02-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s09",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0779-C-W1-k8-s09-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s01",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0780-D-W3-k8-s01-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s08",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0781-D-W2-k8-s08-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s04",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0782-D-W3-k3-s04-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s08",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0783-B-W2-k5-s08-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s08",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0784-A-W3-k5-s08-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s01",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0785-B-W1-k5-s01-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s01",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0786-D-W2-k5-s01-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s05",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0787-D-W1-k3-s05-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s03",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0788-D-W2-k8-s03-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s00",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0789-D-W2-k8-s00-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s06",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0790-D-W1-k8-s06-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s06",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0791-D-W2-k5-s06-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s00",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0792-D-W3-k5-s00-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s06",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0793-A-W2-k5-s06-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s05",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0794-B-W2-k3-s05-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s09",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0795-B-W1-k3-s09-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s01",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0796-D-W1-k3-s01-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s04",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0797-B-W2-k8-s04-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s09",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0798-C-W3-k5-s09-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s06",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0799-A-W2-k3-s06-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s04",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0800-B-W2-k3-s04-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s04",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0801-D-W3-k3-s04-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s00",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0802-B-W2-k5-s00-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s05",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0803-B-W3-k5-s05-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s03",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0804-C-W1-k3-s03-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s02",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0805-D-W2-k5-s02-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s06",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0806-B-W3-k3-s06-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s04",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0807-A-W2-k5-s04-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s04",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0808-D-W2-k8-s04-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s02",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0809-A-W3-k5-s02-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s09",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0810-C-W3-k5-s09-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s09",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0811-C-W3-k8-s09-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s08",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0812-D-W3-k5-s08-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s06",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0813-A-W3-k8-s06-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s01",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0814-D-W2-k8-s01-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s08",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0815-A-W3-k5-s08-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s04",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0816-C-W2-k3-s04-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s02",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0817-D-W3-k3-s02-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s04",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0818-B-W3-k3-s04-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s05",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0819-A-W2-k8-s05-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s00",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0820-A-W1-k8-s00-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s09",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0821-C-W2-k3-s09-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s00",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0822-C-W2-k5-s00-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s08",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0823-D-W3-k8-s08-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s02",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0824-B-W1-k8-s02-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s08",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0825-C-W2-k8-s08-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s06",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0826-B-W2-k3-s06-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s02",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0827-D-W1-k8-s02-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s02",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0828-B-W2-k8-s02-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s04",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0829-A-W2-k8-s04-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s03",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0830-B-W2-k5-s03-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s05",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0831-B-W3-k3-s05-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s01",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0832-B-W2-k8-s01-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s06",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0833-C-W3-k5-s06-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s00",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0834-C-W1-k5-s00-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s04",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0835-C-W1-k5-s04-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s06",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0836-A-W1-k5-s06-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s07",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0837-B-W3-k8-s07-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s00",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0838-C-W2-k8-s00-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s07",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0839-D-W2-k5-s07-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s04",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0840-A-W3-k8-s04-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s05",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0841-A-W1-k8-s05-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s06",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0842-B-W3-k3-s06-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s02",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0843-C-W1-k3-s02-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s00",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0844-C-W1-k5-s00-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s09",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0845-B-W3-k3-s09-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s05",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0846-C-W2-k5-s05-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s04",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0847-D-W1-k3-s04-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s03",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0848-B-W1-k3-s03-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s09",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0849-A-W1-k3-s09-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s06",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0850-D-W3-k5-s06-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s00",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0851-C-W2-k5-s00-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s08",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0852-A-W2-k8-s08-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s03",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0853-D-W3-k5-s03-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s05",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0854-B-W2-k5-s05-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s08",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0855-A-W2-k8-s08-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s04",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0856-C-W1-k8-s04-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s06",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0857-D-W3-k8-s06-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s06",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0858-D-W2-k3-s06-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s06",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0859-D-W2-k3-s06-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s01",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0860-C-W2-k5-s01-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s08",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0861-D-W3-k3-s08-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s03",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0862-C-W2-k5-s03-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s09",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0863-C-W1-k3-s09-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s02",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0864-D-W2-k8-s02-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s06",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0865-B-W2-k3-s06-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s09",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0866-A-W1-k5-s09-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s09",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0867-D-W2-k8-s09-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s07",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0868-B-W2-k3-s07-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s00",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0869-C-W1-k3-s00-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s08",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0870-A-W3-k3-s08-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s09",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0871-A-W3-k5-s09-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s03",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0872-D-W2-k8-s03-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s01",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0873-A-W1-k3-s01-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s05",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0874-A-W3-k3-s05-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s03",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0875-C-W2-k3-s03-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s07",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0876-B-W2-k5-s07-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s00",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0877-C-W2-k8-s00-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s08",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0878-C-W2-k3-s08-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s09",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0879-D-W1-k5-s09-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s09",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0880-C-W2-k5-s09-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s08",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0881-B-W3-k3-s08-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s03",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0882-A-W2-k3-s03-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s00",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0883-C-W2-k5-s00-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s04",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0884-A-W3-k5-s04-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s03",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0885-D-W2-k5-s03-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s07",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0886-C-W3-k3-s07-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s01",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0887-A-W2-k5-s01-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s01",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0888-B-W1-k3-s01-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s01",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0889-B-W3-k5-s01-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s06",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0890-B-W2-k5-s06-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s01",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0891-C-W2-k8-s01-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s01",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0892-D-W1-k5-s01-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s02",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0893-A-W3-k3-s02-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s02",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0894-B-W1-k5-s02-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s07",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0895-C-W3-k5-s07-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s07",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0896-A-W1-k5-s07-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s06",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0897-D-W3-k3-s06-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s09",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0898-A-W2-k8-s09-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s08",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0899-D-W1-k8-s08-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s09",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0900-B-W2-k8-s09-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s02",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0901-A-W3-k3-s02-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s01",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0902-B-W3-k3-s01-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s07",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0903-C-W1-k8-s07-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s03",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0904-D-W1-k3-s03-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s03",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0905-B-W1-k8-s03-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s02",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0906-C-W3-k8-s02-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s07",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0907-C-W2-k3-s07-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s09",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0908-B-W1-k8-s09-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s08",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0909-B-W1-k8-s08-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s02",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0910-B-W1-k3-s02-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s08",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0911-D-W2-k3-s08-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s01",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0912-B-W3-k8-s01-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s01",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0913-A-W3-k8-s01-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s03",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0914-D-W3-k5-s03-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s09",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0915-C-W2-k5-s09-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s08",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0916-B-W1-k3-s08-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s01",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0917-A-W2-k3-s01-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s09",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0918-C-W2-k3-s09-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s01",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0919-C-W2-k5-s01-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s01",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0920-C-W3-k5-s01-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s04",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0921-C-W3-k8-s04-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s08",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0922-B-W1-k3-s08-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s02",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0923-A-W2-k5-s02-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s09",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0924-D-W1-k3-s09-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s02",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0925-C-W2-k8-s02-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s06",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0926-B-W2-k5-s06-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s04",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0927-A-W3-k8-s04-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s05",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0928-B-W1-k3-s05-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s08",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0929-B-W3-k5-s08-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s05",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0930-A-W3-k5-s05-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s09",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0931-D-W1-k5-s09-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s02",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0932-C-W1-k3-s02-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s00",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0933-A-W1-k3-s00-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s02",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0934-A-W1-k5-s02-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s03",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0935-B-W2-k3-s03-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s06",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0936-C-W2-k3-s06-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s00",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0937-B-W1-k8-s00-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s05",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0938-D-W2-k8-s05-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s00",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0939-B-W3-k5-s00-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s09",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0940-A-W3-k8-s09-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s03",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0941-A-W3-k5-s03-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s05",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0942-D-W2-k8-s05-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s07",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0943-C-W1-k3-s07-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s04",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0944-A-W3-k5-s04-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s06",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0945-D-W1-k8-s06-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s09",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0946-A-W2-k8-s09-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s06",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0947-A-W3-k5-s06-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s04",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0948-D-W3-k3-s04-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s08",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-0949-D-W3-k3-s08-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s05",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0950-C-W1-k8-s05-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s05",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0951-D-W2-k3-s05-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s05",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0952-D-W3-k8-s05-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s00",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0953-D-W1-k8-s00-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s00",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0954-C-W3-k5-s00-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s03",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0955-A-W1-k8-s03-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s03",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0956-C-W1-k5-s03-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s05",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0957-D-W2-k8-s05-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s09",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0958-A-W3-k5-s09-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s04",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0959-B-W1-k8-s04-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s09",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0960-D-W2-k3-s09-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s02",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0961-B-W3-k5-s02-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s08",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0962-C-W1-k5-s08-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s04",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0963-B-W1-k5-s04-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s08",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0964-A-W1-k3-s08-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s01",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0965-B-W2-k8-s01-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s09",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0966-C-W3-k8-s09-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s00",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-0967-C-W1-k3-s00-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s09",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0968-B-W2-k3-s09-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s04",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0969-C-W2-k5-s04-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s04",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0970-C-W3-k8-s04-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s01",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0971-A-W3-k3-s01-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s06",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0972-C-W2-k3-s06-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s00",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0973-C-W1-k8-s00-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s01",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0974-A-W1-k8-s01-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s02",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0975-C-W3-k3-s02-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s08",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0976-A-W3-k3-s08-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s00",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0977-A-W3-k3-s00-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s06",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0978-A-W1-k8-s06-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s04",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0979-A-W2-k3-s04-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s05",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0980-C-W2-k3-s05-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s04",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0981-A-W1-k5-s04-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s01",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0982-B-W3-k3-s01-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s03",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0983-D-W1-k5-s03-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s04",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0984-B-W2-k5-s04-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s05",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0985-A-W2-k5-s05-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s03",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-0986-B-W2-k8-s03-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s09",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0987-C-W1-k5-s09-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s00",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-0988-B-W3-k5-s00-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s06",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0989-A-W3-k3-s06-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s07",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-0990-C-W1-k3-s07-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s01",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0991-B-W3-k8-s01-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s03",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-0992-C-W2-k5-s03-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s06",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-0993-D-W3-k3-s06-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s06",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0994-B-W2-k8-s06-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s02",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-0995-D-W1-k3-s02-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s07",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-0996-A-W1-k3-s07-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s04",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-0997-B-W1-k8-s04-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s07",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-0998-A-W1-k8-s07-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s07",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-0999-A-W1-k8-s07-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s03",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-1000-D-W1-k8-s03-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s07",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-1001-A-W2-k8-s07-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s07",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-1002-B-W2-k8-s07-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s00",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-1003-A-W1-k3-s00-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s09",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-1004-D-W3-k3-s09-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s01",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-1005-B-W1-k3-s01-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s02",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-1006-D-W2-k8-s02-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s07",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-1007-C-W1-k5-s07-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s04",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-1008-D-W2-k3-s04-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s08",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-1009-C-W1-k8-s08-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s02",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-1010-B-W3-k8-s02-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s08",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-1011-C-W1-k5-s08-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s03",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-1012-B-W1-k5-s03-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s01",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-1013-D-W3-k5-s01-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s04",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-1014-B-W2-k8-s04-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s03",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-1015-C-W3-k3-s03-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s07",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-1016-C-W3-k3-s07-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s08",
+   "arm": "D",
+   "rep": 0,
+   "run": "e1-1017-D-W2-k5-s08-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s08",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-1018-C-W1-k3-s08-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s06",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-1019-A-W1-k5-s06-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s00",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-1020-B-W2-k5-s00-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s05",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-1021-C-W2-k5-s05-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s09",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-1022-B-W3-k5-s09-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s02",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-1023-D-W1-k8-s02-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s09",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-1024-B-W3-k5-s09-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s00",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-1025-B-W2-k5-s00-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s08",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-1026-A-W2-k3-s08-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s06",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-1027-B-W3-k5-s06-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s06",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-1028-B-W2-k5-s06-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s04",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-1029-C-W3-k5-s04-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s02",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-1030-B-W2-k3-s02-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s05",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-1031-B-W2-k3-s05-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s03",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-1032-B-W3-k3-s03-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s06",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-1033-C-W1-k5-s06-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s09",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-1034-B-W1-k5-s09-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s02",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-1035-D-W1-k8-s02-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s03",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-1036-C-W2-k3-s03-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s09",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-1037-D-W1-k3-s09-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s09",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-1038-D-W3-k8-s09-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s03",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-1039-B-W3-k8-s03-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s00",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-1040-A-W3-k3-s00-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s08",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-1041-C-W1-k3-s08-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s01",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-1042-D-W1-k5-s01-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s01",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-1043-B-W2-k5-s01-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s07",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-1044-C-W3-k5-s07-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s06",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-1045-D-W3-k8-s06-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s08",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-1046-A-W3-k8-s08-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s05",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-1047-C-W3-k8-s05-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s01",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-1048-C-W1-k3-s01-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s05",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-1049-B-W1-k5-s05-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s03",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-1050-B-W3-k5-s03-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s02",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-1051-A-W3-k8-s02-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s05",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-1052-C-W1-k5-s05-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s05",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-1053-A-W3-k3-s05-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 8,
+   "taskset": "W3-k8-s07",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-1054-B-W3-k8-s07-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s02",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-1055-C-W2-k3-s02-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s05",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-1056-C-W2-k8-s05-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s07",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-1057-C-W2-k5-s07-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s02",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-1058-A-W2-k3-s02-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s07",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-1059-B-W1-k3-s07-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s06",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-1060-B-W1-k5-s06-r2"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s08",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-1061-A-W2-k8-s08-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s09",
+   "arm": "A",
+   "rep": 0,
+   "run": "e1-1062-A-W2-k3-s09-r0"
+  },
+  {
+   "workload": "W2",
+   "k": 8,
+   "taskset": "W2-k8-s06",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-1063-D-W2-k8-s06-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s01",
+   "arm": "B",
+   "rep": 0,
+   "run": "e1-1064-B-W3-k5-s01-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s06",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-1065-C-W3-k3-s06-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s04",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-1066-C-W3-k5-s04-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s08",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-1067-C-W3-k3-s08-r0"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s04",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-1068-B-W1-k3-s04-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 8,
+   "taskset": "W1-k8-s04",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-1069-A-W1-k8-s04-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 5,
+   "taskset": "W2-k5-s04",
+   "arm": "B",
+   "rep": 1,
+   "run": "e1-1070-B-W2-k5-s04-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s02",
+   "arm": "D",
+   "rep": 2,
+   "run": "e1-1071-D-W1-k5-s02-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 5,
+   "taskset": "W1-k5-s08",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-1072-A-W1-k5-s08-r1"
+  },
+  {
+   "workload": "W2",
+   "k": 3,
+   "taskset": "W2-k3-s01",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-1073-B-W2-k3-s01-r2"
+  },
+  {
+   "workload": "W3",
+   "k": 5,
+   "taskset": "W3-k5-s05",
+   "arm": "C",
+   "rep": 0,
+   "run": "e1-1074-C-W3-k5-s05-r0"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s07",
+   "arm": "A",
+   "rep": 1,
+   "run": "e1-1075-A-W3-k3-s07-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s03",
+   "arm": "A",
+   "rep": 2,
+   "run": "e1-1076-A-W1-k3-s03-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s03",
+   "arm": "D",
+   "rep": 1,
+   "run": "e1-1077-D-W1-k3-s03-r1"
+  },
+  {
+   "workload": "W3",
+   "k": 3,
+   "taskset": "W3-k3-s09",
+   "arm": "C",
+   "rep": 1,
+   "run": "e1-1078-C-W3-k3-s09-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s02",
+   "arm": "B",
+   "rep": 2,
+   "run": "e1-1079-B-W1-k3-s02-r2"
+  }
+ ]
+}

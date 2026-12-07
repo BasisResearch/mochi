@@ -1,0 +1,517 @@
+import Mochi.Impl.Agent.Engine
+import Mochi.Impl.Agent.Expand
+
+/-!
+# C13: the agent workflow commands, as a pure function
+
+Arm C of `docs/experiment-plan.md` (and `docs/c13-spec.md`, part 2): each agent
+works in its own workspace checked out from a base, lands through the proved
+landing engine, and hands conflicts and stale flags to a resolver. Every
+command is non-interactive, has `--json` output (exactly one JSON object on
+stdout), and stable exit codes (`docs/agent-workflow.md`).
+
+* `mochi workspace new NAME --base N|head`: write the files of landed change
+  `N` (or of the head) into the new directory `ws/NAME`, and record the base
+  in `ws/NAME/.mochi/base`. A conflicted file is written as one side, with
+  every side under `ws/NAME/.mochi/conflicts/` (display data).
+* `mochi workspace rm NAME`: remove `ws/NAME`.
+* `mochi land WS`: record the workspace as a change on its base whose read set
+  is the captured reads (`ws/NAME/.mochi/reads`) plus any `--read`, land it,
+  and report the landing's flags from the engine (`landReport`). Landing never
+  blocks.
+* `mochi conflicts`: the open items: conflicted files on `main` (`F<inode>`,
+  the forge's `conflicts` query) and flagged landings (`L<change>`,
+  `Agent.flagged`), each open or resolved.
+* `mochi resolve ID... --workspace WS`: land the resolver's workspace, as
+  `land` does, and report whether each named item is now resolved.
+
+Every landing and resolution appends lines to the repository's event log
+`.mochi/events.jsonl` (part 4): JSON objects built here from the engine's
+report, with the shell's clock. They are messages (`appendAfter`): performed
+once the command's batch is durable.
+
+`land`/`resolve` are, on the store files, exactly `mochi snapshot --on BASE`
+followed by `mochi merge` (`Agent/CliProof.lean`: `land_store`), so every
+theorem about repositories built by `mochi` commands applies.
+-/
+
+namespace Mochi.Impl.Agent
+
+open Mochi.Impl.Cli Mochi.Impl.Fast Mochi.Forge Mochi.Forge.Json
+
+/-! ## The store as the engine and the forge see it -/
+
+/-- The changes of a fast state in store order, expanded (`Src.ofF`'s store:
+`storeOfF_eq`). -/
+def storeOf (st : FState) : List (Change R) := storeOfF st
+
+def mainOf (st : FState) : List ChangeId := st.main.toList
+
+/-! ## Commands -/
+
+inductive ACmd where
+  | wsNew (name : String) (base : Option ChangeId) (json : Bool)
+  | wsRm (name : String) (json : Bool)
+  | land (ws : String) (agent : Option String) (intent : String) (rd : List (List String)) (json : Bool)
+  | resolve (ids : List String) (ws : String) (intent : String) (rd : List (List String)) (json : Bool)
+  | conflicts (json : Bool)
+
+/-- What the shell reads for a command (it decides nothing). -/
+structure Input where
+  /-- The walk of the workspace directory (`.mochi` not entered). -/
+  files : List (List String × Bytes) := []
+  /-- `WS/.mochi/base` (empty if absent). -/
+  base : Bytes := []
+  /-- `WS/.mochi/reads`, written by the read-set capture (empty if absent). -/
+  reads : Bytes := []
+  /-- The shell's clock: milliseconds since the Unix epoch. -/
+  now : Nat := 0
+
+/-- A workspace argument: a name means `ws/NAME`; anything with a `/` is a path. -/
+def wsDir (ws : String) : String := if ws.contains '/' then ws else "ws/" ++ ws
+
+/-- The workspace id recorded in changes and events: the directory's last component. -/
+def wsId (ws : String) : String := ((splitPath ws).getLast?).getD ws
+
+/-- A workspace name: letters, digits, `.`, `_`, `-`; not `.` or `..`. -/
+def validWsName (n : String) : Bool :=
+  !n.isEmpty && n != "." && n != ".." && n.all fun c => c.isAlphanum || c == '.' || c == '_' || c == '-'
+
+/-- The directory a command walks and reads the base and reads of, if any. -/
+def ACmd.dir? : ACmd → Option String
+  | .wsNew n .. => some (wsDir n)
+  | .wsRm n _ => some (wsDir n)
+  | .land ws .. => some (wsDir ws)
+  | .resolve _ ws .. => some (wsDir ws)
+  | .conflicts _ => none
+
+def ACmd.json : ACmd → Bool
+  | .wsNew _ _ j | .wsRm _ j | .land _ _ _ _ j | .resolve _ _ _ _ j | .conflicts j => j
+
+/-- `mochi workspace new NAME --base N|head | workspace rm NAME |
+land [--agent A] [--intent I] [--read PATH]... WS | conflicts |
+resolve ID... --workspace WS [--intent I] [--read PATH]...`, each with `--json`. -/
+def parseA (args : List String) : Option ACmd :=
+  let json := args.contains "--json"
+  let args := args.filter (· != "--json")
+  match args with
+  | ["workspace", "new", n, "--base", "head"] => some (.wsNew n none json)
+  | ["workspace", "new", n, "--base", b] => b.toNat?.map fun k => .wsNew n (some k) json
+  | ["workspace", "rm", n] => some (.wsRm n json)
+  | ["conflicts"] => some (.conflicts json)
+  | "land" :: rest =>
+    let rec go (ag : Option String) (it : String) (rd : List (List String)) : List String → Option ACmd
+      | "--agent" :: a :: r => go (some a) it rd r
+      | "--intent" :: i :: r => go ag i rd r
+      | "--read" :: q :: r => go ag it (rd ++ [splitPath q]) r
+      | [ws] => some (.land ws ag it rd json)
+      | _ => none
+    go none "" [] rest
+  | "resolve" :: rest =>
+    let rec goR (ids : List String) (ws : Option String) (it : String) (rd : List (List String)) :
+        List String → Option ACmd
+      | "--workspace" :: w :: r => goR ids (some w) it rd r
+      | "--intent" :: i :: r => goR ids ws i rd r
+      | "--read" :: q :: r => goR ids ws it (rd ++ [splitPath q]) r
+      | [] => match ws, ids with
+        | some w, _ :: _ => some (.resolve ids w it rd json)
+        | _, _ => none
+      | x :: r => if x.startsWith "--" then none else goR (ids ++ [x]) ws it rd r
+    goR [] none "" [] rest
+  | _ => none
+
+def usageA : String :=
+  "usage: mochi workspace new NAME --base N|head | workspace rm NAME | " ++
+  "land [--agent A] [--intent I] [--read PATH]... WS | conflicts | " ++
+  "resolve ID... --workspace WS [--intent I] [--read PATH]...   (each with --json)\n"
+
+/-! ## Exit codes -/
+
+def exitOk : Nat := 0
+def exitFailed : Nat := 1
+def exitUsage : Nat := 2
+def exitFlagged : Nat := 3
+def exitOpen : Nat := 4
+def exitUnresolved : Nat := 5
+
+/-! ## Workspace bases -/
+
+inductive Base where
+  /-- Landed change `N`: land as `snapshot --on N`, then `merge`. -/
+  | change (n : ChangeId)
+  /-- The head, when `main`'s frontier was this: land as `snapshot` on the head. -/
+  | head (frontier : List ChangeId)
+  deriving DecidableEq
+
+def baseFile (dir : String) : String := dir ++ "/.mochi/base"
+def readsFile (dir : String) : String := dir ++ "/.mochi/reads"
+def eventsFile : String := ".mochi/events.jsonl"
+
+def Base.render : Base → String
+  | .change n => s!"{n}\n"
+  | .head fr => "head" ++ String.join (fr.map fun i => s!" {i}") ++ "\n"
+
+def Base.parse (b : Bytes) : Option Base :=
+  match String.fromUTF8? b.toByteArray with
+  | none => none
+  | some s =>
+    match (s.splitOn " ").map String.trim |>.filter (· != "") with
+    | ["head"] => some (.head [])
+    | "head" :: ns => (ns.mapM String.toNat?).map .head
+    | [n] => n.toNat?.map .change
+    | _ => none
+
+def Base.toJ : Base → J
+  | .change n => .num n
+  | .head fr => .obj [("head", .arr (fr.map .num))]
+
+/-- The captured read set: one workspace-relative path per line. -/
+def parseReads (b : Bytes) : List (List String) :=
+  match String.fromUTF8? b.toByteArray with
+  | none => []
+  | some s => ((s.splitOn "\n").map splitPath).filter (· ≠ [])
+
+/-! ## Actions -/
+
+/-- A write, unless it would name a store file (then a refusal). -/
+def safeWrite (f : String) (b : Bytes) : Action :=
+  if f = objFile ∨ f = logFile then .err s!"refusing to write {f}\n" else .write f b
+
+def underDir (dir : String) (p : List String) : String := dir ++ "/" ++ pathStr p
+
+/-- Directories to make before writing a file at `p` under `dir`. -/
+def mkParent (dir : String) (p : List String) : Action := .mkdir (underDir dir p.dropLast)
+
+def outJ (j : J) : Action := .out (String.ofList (j.enc ++ ['\n'])).toUTF8.toList
+
+/-- One event log line. -/
+def event (now : Nat) (kind : String) (fields : List (String × J)) : Action :=
+  .appendAfter eventsFile (String.ofList ((J.obj (("ts", .num now) :: ("event", .str kind) :: fields)).enc ++ ['\n'])).toUTF8.toList
+
+/-- A failure: the message (text or JSON) and exit code 1. -/
+def failA (json : Bool) (msg : String) : List Action :=
+  if json then [outJ (.obj [("ok", .bool false), ("error", .str msg), ("exit", .num exitFailed)]), .exit exitFailed]
+  else [.err (msg ++ "\n"), .exit exitFailed]
+
+/-- A path for display: a file key as its path on `main` (if live), the tree as `/`. -/
+def showKey (src : Repo.Src) : Path → String
+  | [] => "(the directory tree)"
+  | ["f", n] => match n.toNat? with
+    | some f => match Api.pathOf src f with
+      | some p => pathStr p
+      | none => s!"(removed file {f})"
+    | none => "/".intercalate ["f", n]
+  | p => "/".intercalate p
+
+def flagName : Flag → String
+  | .clean => "clean" | .stale => "stale" | .conflicted => "conflicted"
+
+def showFlags (fs : List Flag) : String := " ".intercalate (fs.map flagName)
+
+def agentOf (S : List (Change R)) (i : ChangeId) : String :=
+  ((S.find? (·.id == i)).map (·.info.agent)).getD ""
+
+def changeLabel (S : List (Change R)) (i : ChangeId) : String :=
+  match S.find? (·.id == i) with
+  | some c => s!"change {i} (by {c.info.agent}{if c.info.intent.isEmpty then "" else ": " ++ c.info.intent})"
+  | none => s!"change {i}"
+
+/-! ## Landing reports -/
+
+/-- The engine's report on the landing of `cid`, the last change on `main` of
+the store `o`/`l`: replay the store with `main` as it was before, and land
+`cid` through the engine. -/
+def reportData (o l : Bytes) (cid : ChangeId) : Except String (FState × Change R × Report) :=
+  match FState.load o l with
+  | .error e => .error e
+  | .ok st =>
+    let S := storeOf st
+    let M := mainOf st
+    if M.getLast? ≠ some cid then .error s!"change {cid} is not the last landing" else
+    match S.find? (·.id == cid) with
+    | none => .error s!"change {cid} is missing"
+    | some c =>
+      match landReport S M.dropLast c with
+      | .error _ => .error "internal error: the landing engine refused the store"
+      | .ok (_, r) => .ok (st, c, r)
+
+/-- The landing report, as text. -/
+def reportLines (src : Repo.Src) (S : List (Change R)) (r : Report) : List Action :=
+  [say s!"flags: {showFlags r.flags}\n"] ++
+  r.staleBy.map (fun (i, ps) =>
+    say s!"stale: {changeLabel S i} wrote {", ".intercalate (ps.map (showKey src))}, which this change read without seeing it\n") ++
+  r.conflicts.map fun p => say s!"conflicted: {showKey src p}\n"
+
+def staleJ (src : Repo.Src) (S : List (Change R)) (wit : List (ChangeId × List Path)) : J :=
+  .arr (wit.map fun (i, ps) => .obj [("change", .num i), ("workspace", .str (agentOf S i)),
+    ("paths", .arr (ps.map fun p => .str (showKey src p)))])
+
+/-- The report's fields, for JSON and the event log. -/
+def reportJ (src : Repo.Src) (S : List (Change R)) (c : Change R) (r : Report) : List (String × J) :=
+  [("change", .num c.id), ("flags", .arr (r.flags.map fun f => .str (flagName f))),
+   ("stale", staleJ src S r.staleBy),
+   ("conflicts", .arr (r.conflicts.map fun p => .str (showKey src p))),
+   ("reads", .arr (c.reads.map fun p => .str (showKey src p)))]
+
+/-- The events of a landing: the landing, one per flag, one per conflicted path. -/
+def landEvents (now : Nat) (ws : String) (src : Repo.Src) (S : List (Change R)) (c : Change R) (r : Report) :
+    List Action :=
+  [event now "land" (("workspace", .str ws) :: reportJ src S c r)] ++
+  (r.flags.filter (· != .clean)).map (fun f => event now "flag"
+    [("workspace", .str ws), ("change", .num c.id), ("flag", .str (flagName f)),
+     ("stale", if f == .stale then staleJ src S r.staleBy else .arr [])]) ++
+  r.conflicts.map fun p => event now "conflict"
+    [("workspace", .str ws), ("change", .num c.id), ("path", .str (showKey src p))]
+
+def landExit (r : Report) : Nat := if r.flags == [.clean] then exitOk else exitFlagged
+
+/-- The three actions of a successful snapshot (both appends, then the message). -/
+def snapAppends : List Action → Bool
+  | [.append f _, .append g _, .out _] => f == objFile && g == logFile
+  | _ => false
+
+/-- Drop stdout messages (with `--json`, stdout carries only the JSON object). -/
+def noOut (json : Bool) (acts : List Action) : List Action :=
+  if json then acts.filter fun a => match a with | .out _ => false | _ => true else acts
+
+/-- The error messages of actions, joined. -/
+def errText (acts : List Action) : String :=
+  String.join (acts.filterMap fun a => match a with | .err m => some m.trim | _ => none)
+
+/-! ## Workspaces -/
+
+/-- The sides of a conflicted file: each landed change writing it that no
+other such change has in its past, with the file's text in its snapshot. -/
+def sides (st : FState) (f : Tree.Inode) : List (ChangeId × Bytes) :=
+  let S := storeOf st
+  let ws := (S.filter fun c => decide (c.id ∈ mainOf st) && decide (fileKey f ∈ c.writes)).map (·.id)
+  let top := ws.filter fun i => ws.all fun j => j == i || !reachB (depPairs S) j i
+  top.filterMap fun i => ((st.changeView i).fileLines f).map fun ls => (i, joinLines (ls.map (·.2)))
+
+/-- The writes for one live file: its text, or (conflicted) one side, with
+every side under `.mochi/conflicts/`. -/
+def fileActs (st : FState) (v : FView) (dir : String) (x : Tree.Inode × List String) : List Action :=
+  let (f, p) := x
+  match v.fileLines f with
+  | some ls => [mkParent dir p, safeWrite (underDir dir p) (joinLines (ls.map (·.2)))]
+  | none =>
+    let sd := sides st f
+    [mkParent dir p, safeWrite (underDir dir p) ((sd.head?.map (·.2)).getD [])] ++
+      sd.flatMap fun (i, b) =>
+        [mkParent dir (".mochi" :: "conflicts" :: p),
+         safeWrite (underDir dir (".mochi" :: "conflicts" :: p.dropLast ++ [s!"{p.getLast?.getD ""}.{i}"])) b]
+
+def checkoutOut (json : Bool) (ws dir : String) (marker : Base) (n : Nat) (conflicted : List (List String)) :
+    List Action :=
+  if json then
+    [outJ (.obj [("ok", .bool true), ("workspace", .str ws), ("path", .str dir),
+      ("base", marker.toJ), ("files", .num n),
+      ("conflicted", .arr (conflicted.map fun p => .str (pathStr p))), ("exit", .num exitOk)])]
+  else [say s!"workspace {ws} at {dir} with {n} files (base: {marker.render.trim})\n"] ++
+    conflicted.map fun p => say s!"conflicted: {pathStr p} (sides in {dir}/.mochi/conflicts/)\n"
+
+/-- Write view `v` into `dir` as a workspace on base `marker`. -/
+def checkoutActs (now : Nat) (json : Bool) (ws : String) (st : FState) (v : FView) (dir : String)
+    (marker : Base) : List Action :=
+  let tops := (v.get treePath).treeOps.toList
+  match TreeK.flatten ⟨tops⟩ with
+  | none => failA json "the tree is conflicted; nothing checked out"
+  | some t =>
+    let files := (liveFiles tops t).filter fun (_, p) => !p.contains ".mochi"
+    let conflicted := (files.filter fun (f, _) => (v.fileLines f).isNone).map (·.2)
+    [.mkdir (dir ++ "/.mochi")] ++ files.flatMap (fileActs st v dir) ++
+      [safeWrite (baseFile dir) marker.render.toUTF8.toList, safeWrite (readsFile dir) []] ++
+      checkoutOut json ws dir marker files.length conflicted ++
+      [event now "workspace_new" [("workspace", .str ws), ("base", marker.toJ)], .exit exitOk]
+
+/-! ## Conflicts and resolution -/
+
+/-- A stale landing is resolved by a landed change that saw it and every
+change it had not seen, and read again each path it was flagged on. -/
+def resolvedBy (S : List (Change R)) (M : List ChangeId) (c : Change R)
+    (wit : List (ChangeId × List Path)) : Option ChangeId :=
+  ((S.filter fun r => decide (r.id ∈ M) && reachB (depPairs S) r.id c.id &&
+    wit.all fun (j, ps) => reachB (depPairs S) r.id j && ps.all (· ∈ r.reads)).map (·.id)).head?
+
+/-- The conflicted files on `main` that are live, with their paths (the forge's
+`conflicts` query). -/
+def conflictFiles (st : FState) : List (Nat × List String) :=
+  (Repo.conflicts (srcOfF st)).filterMap fun f => (Api.pathOf (srcOfF st) f).map (f, ·)
+
+/-- One item `mochi conflicts` lists. -/
+structure Item where
+  id : String
+  isOpen : Bool
+  json : J
+  text : List String
+
+def fileItem (f : Nat) (p : List String) : Item :=
+  ⟨s!"F{f}", true, .obj [("id", .str s!"F{f}"), ("kind", .str "file"), ("path", .str (pathStr p)),
+    ("open", .bool true)], [s!"F{f} conflicted file: {pathStr p}"]⟩
+
+/-- A flagged landing: open while its stale flag is unresolved or a file it
+wrote is still conflicted on `main`. -/
+def landingItem (st : FState) (S : List (Change R)) (M : List ChangeId) (i : ChangeId) (fs : List Flag) :
+    Option Item := do
+  let c ← S.find? (·.id == i)
+  let wit := staleBy S (M.takeWhile (· != i)) c
+  let res := if Flag.stale ∈ fs then resolvedBy S M c wit else none
+  let staleOpen := Flag.stale ∈ fs && res.isNone
+  let confOpen := Flag.conflicted ∈ fs && (conflictFiles st).any fun (f, _) => fileKey f ∈ c.writes
+  let isOpen := staleOpen || confOpen
+  let src := srcOfF st
+  pure ⟨s!"L{i}", isOpen,
+    .obj [("id", .str s!"L{i}"), ("kind", .str "landing"), ("change", .num i),
+      ("workspace", .str c.info.agent), ("flags", .arr (fs.map fun f => .str (flagName f))),
+      ("stale", staleJ src S wit), ("open", .bool isOpen),
+      ("resolved_by", match res with | some r => .num r | none => .null)],
+    [s!"L{i} flagged: {changeLabel S i}: {showFlags fs}; " ++
+      (if isOpen then "open" else match res with | some r => s!"resolved by change {r}" | none => "resolved")] ++
+    wit.map fun (j, qs) => s!"  stale: {changeLabel S j} wrote {", ".intercalate (qs.map (showKey src))} unseen"⟩
+
+/-- Every item, or an error if the engine refuses the store. -/
+def items (st : FState) : Except String (List Item) :=
+  let S := storeOf st
+  let M := mainOf st
+  match replay S M with
+  | .error _ => .error "internal error: the landing engine refused the store"
+  | .ok is =>
+    .ok ((conflictFiles st).map (fun (f, p) => fileItem f p) ++
+      (flagged is).filterMap fun (i, fs) => landingItem st S M i fs)
+
+def conflictsActs (json : Bool) (st : FState) : List Action :=
+  match items st with
+  | .error e => failA json e
+  | .ok its =>
+    let code := if its.any (·.isOpen) then exitOpen else exitOk
+    (if json then
+      [outJ (.obj [("ok", .bool true), ("items", .arr (its.map (·.json))),
+        ("open", .arr ((its.filter (·.isOpen)).map fun it => .str it.id)), ("exit", .num code)])]
+    else if its.isEmpty then [say "nothing to resolve\n"]
+    else its.flatMap fun it => it.text.map fun t => say (t ++ "\n")) ++ [.exit code]
+
+/-! ## Landing -/
+
+/-- Where a workspace lands: on change `N` (snapshot on it, then merge), or on
+the head if the head is still the one it was checked out from. -/
+def baseOn (st : FState) : Base → Option ChangeId × Bool
+  | .change n => (some n, true)
+  | .head fr => (none, decide (fr = st.frontier))
+
+/-- The store part of a landing: `snapshot` the workspace (on `on`), and
+`merge` the new change `cid` if it was only submitted. -/
+def landStore (o l : Bytes) (files : List (List String × Bytes)) (dir ag it : String)
+    (rd : List (List String)) (on : Option ChangeId) (cid : ChangeId) : List Action :=
+  let a1 := Fast.run (.snapshot dir on ag it rd) o l files
+  if !snapAppends a1 then a1 else
+  let d1 := (⟨o, l⟩ : Disk).performAll a1
+  a1 ++ (if on.isSome then Fast.run (.merge cid) d1.objs d1.log [] else [])
+
+/-- Land a workspace: the store part, then (if it landed) the report, the
+moved base, the cleared captured reads, the events, and the exit code.
+`extra` adds the resolution's fields to the output and events. -/
+def landWith (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (dir ag it : String)
+    (rd : List (List String)) (on : Option ChangeId) (cid : ChangeId)
+    (extra : FState → Change R → Report → List Action × List (String × J) × Nat) : List Action :=
+  let sa := landStore o l inp.files dir ag it rd on cid
+  if !snapAppends (sa.take 3) then noOut json sa ++ failA json (errText sa) else
+  let d2 := (⟨o, l⟩ : Disk).performAll sa
+  match reportData d2.objs d2.log cid with
+  | .error e => noOut json sa ++ failA json e
+  | .ok (st, c, r) =>
+    let src := srcOfF st
+    let S := storeOf st
+    let (xev, xj, xcode) := extra st c r
+    let code := max (landExit r) xcode
+    noOut json sa ++
+    (if json then [outJ (.obj ([("ok", .bool true), ("workspace", .str ws)] ++ reportJ src S c r ++ xj ++
+      [("exit", .num code)]))] else reportLines src S r) ++
+    [safeWrite (baseFile dir) (Base.change cid).render.toUTF8.toList, safeWrite (readsFile dir) []] ++
+    landEvents inp.now ws src S c r ++ xev ++ [.exit code]
+
+/-- `resolve`'s extra: each named item's status after the landing, and its event. -/
+def resolveExtra (now : Nat) (ws : String) (ids : List String) (st : FState) (c : Change R) (_ : Report) :
+    List Action × List (String × J) × Nat :=
+  let its := match items st with | .ok its => its | .error _ => []
+  let still := ids.filter fun id => its.any fun it => it.id == id && it.isOpen
+  let done := ids.filter (· ∉ still)
+  ([event now "resolve" [("workspace", .str ws), ("change", .num c.id), ("ids", .arr (ids.map .str)),
+      ("resolved", .arr (done.map .str)), ("open", .arr (still.map .str))]],
+   [("resolved", .arr (done.map .str)), ("open", .arr (still.map .str))],
+   if still.isEmpty then exitOk else exitUnresolved)
+
+/-! ## Running a command -/
+
+/-- A workspace on the head. With one head change `f`, it is based on `f`.
+With several and a clean head, a change with no content of its own is landed
+first on all of them (`snapshot` of the head's own checkout), and the
+workspace is based on it, so it lands like any other (never refused). With a
+conflicted head, it records the heads and lands only if they have not moved. -/
+def headWorkspace (inp : Input) (json : Bool) (n : String) (o l : Bytes) (st : FState) : List Action :=
+  match st.frontier with
+  | [f] => checkoutActs inp.now json n st (st.changeView f) (wsDir n) (.change f)
+  | _ =>
+    match st.headView.checkout with
+    | none => checkoutActs inp.now json n st st.headView (wsDir n) (.head st.frontier)
+    | some W =>
+      let cid := st.nextChange
+      let a1 := Fast.run (.snapshot (wsDir n) none n "merge heads" []) o l W
+      if !snapAppends a1 then noOut json a1 ++ failA json (errText a1) else
+      let d1 := (⟨o, l⟩ : Disk).performAll a1
+      match FState.load d1.objs d1.log with
+      | .error e => noOut json a1 ++ failA json e
+      | .ok st1 =>
+        noOut json a1 ++ checkoutActs inp.now json n st1 (st1.changeView cid) (wsDir n) (.change cid)
+
+/-- Run an agent command on the store files `o`/`l`. -/
+def runA (cmd : ACmd) (inp : Input) (o l : Bytes) : List Action :=
+  let json := cmd.json
+  match FState.load o l with
+  | .error e => failA json e
+  | .ok st =>
+    match cmd with
+    | .wsNew n at_ _ =>
+      if !validWsName n then failA json s!"invalid workspace name {n}" else
+      if !inp.files.isEmpty || !inp.base.isEmpty then failA json s!"workspace {n} already exists" else
+      match at_ with
+      | some i =>
+        if st.mainSet.contains i then checkoutActs inp.now json n st (st.changeView i) (wsDir n) (.change i)
+        else failA json s!"change {i} has not landed"
+      | none => headWorkspace inp json n o l st
+    | .wsRm n _ =>
+      if !validWsName n then failA json s!"invalid workspace name {n}" else
+      if inp.base.isEmpty then failA json s!"no workspace {n}" else
+      [.rmtree (wsDir n),
+       if json then outJ (.obj [("ok", .bool true), ("workspace", .str n), ("exit", .num exitOk)])
+       else say s!"removed workspace {n}\n",
+       event inp.now "workspace_rm" [("workspace", .str n)], .exit exitOk]
+    | .land ws ag it rd _ =>
+      let dir := wsDir ws
+      if (splitPath dir).contains ".mochi" then failA json "a workspace cannot be inside .mochi" else
+      match Base.parse inp.base with
+      | none => failA json s!"{ws} is not a workspace (no {baseFile dir}; use mochi workspace new)"
+      | some b =>
+        if !(baseOn st b).2 then
+          failA json "main has moved since this workspace was checked out from the head; make a new workspace"
+        else landWith inp json (wsId ws) o l dir (ag.getD (wsId ws)) it (rd ++ parseReads inp.reads)
+          (baseOn st b).1 st.nextChange fun _ _ _ => ([], [], exitOk)
+    | .resolve ids ws it rd _ =>
+      let dir := wsDir ws
+      if (splitPath dir).contains ".mochi" then failA json "a workspace cannot be inside .mochi" else
+      match items st with
+      | .error e => failA json e
+      | .ok its =>
+      match ids.find? fun id => !its.any (·.id == id) with
+      | some id => failA json s!"unknown conflict {id} (see mochi conflicts)"
+      | none =>
+      match Base.parse inp.base with
+      | none => failA json s!"{ws} is not a workspace (no {baseFile dir}; use mochi workspace new)"
+      | some b =>
+        if !(baseOn st b).2 then
+          failA json "main has moved since this workspace was checked out from the head; make a new workspace"
+        else landWith inp json (wsId ws) o l dir (wsId ws)
+          ((if it.isEmpty then "" else it ++ "; ") ++ "resolve " ++ " ".intercalate ids)
+          (rd ++ parseReads inp.reads) (baseOn st b).1 st.nextChange (resolveExtra inp.now (wsId ws) ids)
+    | .conflicts _ => conflictsActs json st
+
+end Mochi.Impl.Agent

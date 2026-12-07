@@ -1,0 +1,95 @@
+# E1 preregistration
+
+Committed 2026-12-05, before any run. The design is `docs/experiment-plan.md`;
+this file fixes what the plan leaves open, and `analysis/analyze.py` implements
+it. Changing anything here after the first confirmatory run must be a dated
+commit that says what changed and why, and the report must list it.
+
+## Design
+
+- **Arms:** A (git, agents rebase), B (git merge queue), C (Mochi), D (jj).
+  Same model, prompts, tasks, agent count, resolver role and test command; only
+  the version-control paragraph of the prompts and `bin/land` differ
+  (`prepare_run.py`).
+- **Workloads** (`tasks.py`, seed 42): W1 CooperBench, W2 STALE real-derived
+  (12 Django helpers × 3 mechanisms, task A scripted), W3 independent controls.
+  See `LICENSES.md` for what each source supplies and what we construct.
+- **Cells:** each workload × k ∈ {3, 5, 8}, 10 task sets per cell, so 30 task
+  sets per workload.
+- **Repetitions:** 3 per (task set, arm). That is 1,080 runs in total, in the
+  random order of `schedule.json` (seed 20261205).
+- **Pilot** (never confirmatory): W1-k3-s00, arms A and C, 2 repetitions. It may
+  change only two things, by a dated commit before the first confirmatory run:
+  the number of task sets per cell and the per-agent timeout (45 minutes).
+
+## Measures (per run; no model calls)
+
+- **Tokens** (H1, H4): every role's input, output, cache-creation and cache-read
+  tokens, summed. Source: `coord/tracker.py runs`, deduplicated per message id
+  (the maximum of each field), attributed by the run folder name.
+- **Silent-fault rate** (H2): silent faults ÷ k. A task is a silent fault if it
+  landed with no conflict reported, its tests pass on its own landed commit, and
+  they fail on the final `main` (`grade_run.py`). The grader is CooperBench's
+  for W1 and the STALE oracle plus Django's module tests for W2 and W3.
+- **Merge turns** (H3): assistant messages in the `merge` category. A message is
+  `merge` if it is the resolver's, or it runs `git|jj rebase|merge|cherry-pick|mergetool`,
+  `mochi conflicts`, or a command containing conflict markers or the word
+  `resolve`. It is `vcs` if it runs `../bin/land`, `../bin/handoff`, or a
+  `git|mochi|jj` status, log, diff, show, commit, add, snapshot, describe,
+  fetch, branch, checkout or switch. Otherwise it is `implement`.
+- **Secondary, reported but not tested:**
+  - all features landed (yes/no)
+  - wall time from the first spawn to the last land, over runs where all landed
+  - conflicts, handoffs and human interventions
+  - for arm C on W2, stale flags against ground truth: a flag on a task is
+    correct if its tests pass on its own commit and fail on the final `main`
+
+## Analysis
+
+1. Per task set and arm, average each measure over the repetitions.
+2. Per task set, form the paired difference C − X for X ∈ {A, B, D}. For
+   tokens, use the log ratio log(C/X).
+3. Take the mean over task sets, with a 95% percentile bootstrap CI over task
+   sets (10,000 resamples, seed 20261205). The two-sided bootstrap p is
+   2 · min(P(d ≤ 0), P(d ≥ 0)).
+4. Apply Holm–Bonferroni across the three contrasts of each hypothesis, at α = 0.05.
+5. Report per workload, never pooled across workloads. The test pools a
+   workload's 30 task sets across k; the per-k breakdown is descriptive.
+
+## Decision rules
+
+| Hypothesis | Workload | Supported against X if |
+|---|---|---|
+| H1, total tokens | W1 | Holm p < 0.05 and the CI of log(C/X) lies below 0 |
+| H2, silent faults | W2 | Holm p < 0.05 and the CI of the rate difference lies below 0 |
+| H3, merge turns | W1 | Holm p < 0.05 and the CI of the difference lies below 0 |
+| H4, tool tax | W3 | an estimate, not a test: the ratio C/X with its CI |
+
+H1 counts as a **win against X only if its saving exceeds the tool tax**: with
+saving = 1 − ratio_W1(C/X) and tax = ratio_W3(C/X) − 1, the 2.5th percentile of
+(saving − tax) over independent bootstraps of W1 and W3 must be above 0.
+
+## Exclusions
+
+- A run with a human intervention, or one where the harness failed (prepare or
+  grade error, not an agent's failure), is run once more.
+- If it fails again, that task set is dropped from its workload for every arm,
+  which keeps the comparison paired.
+- Timeouts and agents that never land are outcomes, not exclusions: their
+  features count as not landed.
+- Every run's directory (repository, events, outcome) and transcripts are kept,
+  so all numbers can be recomputed.
+
+## Known limits, stated before the data
+
+- W2's task A is our reconstruction of an unreleased script (`stale_scripts.py`,
+  from the paper's recorded errors). W2 and W3 run at one Django base
+  (`4b2b4bf`, the newest of the 12 anchors), not at each helper's own anchor.
+- W3 is our construction, since neither benchmark has independent tasks at 3,
+  5 or 8 agents.
+- STALE-bench has no licence (`LICENSES.md`); its instances are used in place
+  and not redistributed.
+- Arm C waits on board task C13 (`mochi land`, `mochi conflicts`, workspaces).
+  `bin/land` for arm C assumes `mochi land --json` reports
+  `{change, conflicts, flags}`; if C13 lands a different interface, adapting it
+  is the one change to the harness allowed before the first arm-C run.

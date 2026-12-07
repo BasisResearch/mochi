@@ -1,0 +1,45 @@
+#!/usr/bin/env python3
+"""The preregistered run schedule (schedule.json): every (workload, k, task set,
+arm, repetition), in a random order fixed by the seed, plus the pilot.
+
+Run id: e1-<n>-<arm>-<taskset id>-r<rep>, e.g. e1-0007-C-W1-k3-s04-r1. The run
+directory's name is the run id, and every agent's working directory sits inside
+it, so Claude's transcript folder names carry the run id (tracker.py runs).
+
+Usage: schedule.py [--check]
+"""
+import json, random, sys, pathlib
+
+HERE = pathlib.Path(__file__).resolve().parent
+SEED = 2026_12_05
+ARMS = ("A", "B", "C", "D")
+REPS = 3
+PILOT = {"taskset": "W1-k3-s00", "arms": ("A", "C"), "reps": 2}
+
+
+def build():
+    ts = json.load(open(HERE / "tasksets.json"))
+    cells = []
+    for w, byk in ts["workloads"].items():
+        for k, sets in byk.items():
+            for s in sets:
+                for arm in ARMS:
+                    for rep in range(REPS):
+                        cells.append({"workload": w, "k": int(k), "taskset": s["id"], "arm": arm, "rep": rep})
+    rng = random.Random(SEED)
+    rng.shuffle(cells)
+    for i, c in enumerate(cells):
+        c["run"] = f"e1-{i:04d}-{c['arm']}-{c['taskset']}-r{c['rep']}"
+    pilot = [{"workload": "W1", "k": 3, "taskset": PILOT["taskset"], "arm": a, "rep": r,
+              "run": f"e1-pilot-{a}-{PILOT['taskset']}-r{r}"}
+             for r in range(PILOT["reps"]) for a in PILOT["arms"]]
+    return {"seed": SEED, "reps": REPS, "arms": list(ARMS), "pilot": pilot, "runs": cells}
+
+
+if __name__ == "__main__":
+    new = build()
+    path = HERE / "schedule.json"
+    if "--check" in sys.argv:
+        sys.exit(0 if json.load(open(path)) == new else "schedule.json differs from a rebuild")
+    json.dump(new, open(path, "w"), indent=1)
+    print(len(new["runs"]), "runs;", len(new["pilot"]), "pilot runs")

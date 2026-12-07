@@ -1,0 +1,28 @@
+Third-party code in this directory
+==================================
+
+Sha256/  (Vec, Spec, Impl, Lengths, Bridge, Hex, Digest, Fast, Api)
+  Source:  https://github.com/pure-algebra/lean4-hash, Hash/Sha256/*.lean,
+           commit ab7eda433f0390fde7aa240189761540c9744c79
+  Licence: MIT, Copyright (c) 2026 The Fold Lab (LICENSE-MIT-lean4-hash)
+  Changes: import paths moved under Mochi.Git.Hash.Sha256; deprecated
+           dif_pos/dif_neg/if_pos/if_neg replaced by dite_eq_left/
+           dite_eq_right/ite_eq_left/ite_eq_right for Lean v4.34.1.
+           Namespaces (Hash.Sha256.*) and proofs unchanged.
+
+Sha1/  (Lean/UInt, Lean/BitVec, ByteVector, Hex, Hash/Streaming,
+        SHA1/Constants, SHA1/Primitives, SHA1/Padding, SHA1/Core)
+  Source:  https://github.com/kim-em/lean-crypto-hash, Crypto/*.lean,
+           commit 4fa361c69f257a05c3203b065bbc65ef1cd63b03
+  Licence: Apache-2.0, Copyright (c) 2025 Kim Morrison (LICENSE-Apache-2.0)
+  Changes: import paths moved under Mochi.Git.Hash.Sha1; the unused import
+           of Crypto.SHA2.Helpers dropped from SHA1/Helpers (file not copied);
+           SHA1/Core.lean imports Mochi's Lean/UIntFast.lean, whose csimp
+           theorem makes compiled code use native shifts for
+           UInt32.rotateLeft (about 9x faster SHA-1). Namespaces (Crypto.*),
+           definitions and proofs unchanged.
+
+Sha1/Spec.lean, Sha1/Impl.lean, Sha1/Proof.lean, Sha1/Lean/UIntFast.lean,
+Sha1/FastCompress.lean, Sha1/FastHash.lean,
+Sha1.lean and Vectors.lean are Mochi's own, written in the
+style of lean4-hash's Hash.Sha256.Spec.

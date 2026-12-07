@@ -1,0 +1,108 @@
+import Mochi.Impl.Workspace
+
+/-!
+# What a snapshot change contains, for the store invariant
+
+From the phases of `snapshot` (`SnapshotMain.phases`): on a well-formed view,
+the snapshot change's line ops at every key have fresh, distinct ids; the ops
+at a file key extend the view's ops at that key to a well-formed history; and
+a file key `fileKey f` is written only for an old inode (`f < next`) or one
+made by a tree op of the same change.
+-/
+
+namespace Mochi.Impl
+
+/-- The line ops of a change at a key (none at the tree key). -/
+def lopsAt (c : Change repoRegistry) : Path → List Lines.Op
+  | [] => []
+  | k :: ks => c.opsAt (k :: ks)
+
+/-- The tree ops of a change. -/
+def topsAt (c : Change repoRegistry) : List Tree.Op := c.opsAt []
+
+namespace BuiltSnap
+
+open Mochi.Tree Mochi.Impl.TreeK Mochi.Impl.LinesS Mochi.Impl.SnapList Mochi.Impl.SnapTree
+  Mochi.Impl.SnapBuild Mochi.Impl.SnapMain
+
+theorem snapshot_facts {v : View} {next : Nat} (hv : v.OK next) {W : Workspace}
+    (hW : W.WF) (cid : ChangeId) (deps : List ChangeId) (info : Meta) (rd : List (List String)) :
+    let c := (snapshot v W cid deps info next rd).change
+    (∀ k ks, ∀ x ∈ (c.opsAt (k :: ks) : List Lines.Op), next ≤ x.id) ∧
+    (∀ k ks, ((c.opsAt (k :: ks) : List Lines.Op).map (·.id)).Nodup) ∧
+    (∀ f, ∀ x ∈ lopsAt c (fileKey f), f < next ∨ ∃ q ∈ topsAt c, q.id = f) ∧
+    (∀ f, Lines.Hist ((v.get (fileKey f)).asLines.ops ++ lopsAt c (fileKey f))) := by
+  intro c
+  have hd : DiffCorrect := @diffLines_correct
+  obtain ⟨R, MX, L2, Lk, hB, hR, hP2, hM, hP3⟩ := phases hd hv hW
+  have hT : TreeOps v next W R MX :=
+    ⟨fun q hq => (hB.tn_ids q hq).1, hB.tn_nodup, hB.tn_past, hB.tn_saw, hR, hP2.shape, hM⟩
+  have hL := L_nodup hv hT hP2 hP3
+  have hb := chain_bounds hd hv hB.chain (Nat.le_refl _) hB.valid
+  have hc : c = ⟨cid, deps, (sB3 v W next).edits, readKeys (sTops v) rd, info⟩ := by
+    show (snapshot v W cid deps info next rd).change = _
+    rw [snapshot_eq]
+  have hlines : ∀ k ks, (c.opsAt (k :: ks) : List Lines.Op) =
+      (L2 ++ Lk).flatMap (fun e => if fileKey e.1 = k :: ks then (D v e).1 else []) := by
+    intro k ks
+    rw [hc]
+    exact hB.lines k ks
+  have htree : (c.opsAt [] : List Tree.Op) = R ++ MX.map (·.2) := by
+    rw [hc]; exact hB.tree
+  -- the single diff at a key, if any
+  have hsingle : ∀ k ks, (∃ e ∈ L2 ++ Lk, fileKey e.1 = k :: ks ∧
+      (c.opsAt (k :: ks) : List Lines.Op) = (D v e).1) ∨ (c.opsAt (k :: ks) : List Lines.Op) = [] := by
+    intro k ks
+    by_cases hex : ∃ e ∈ L2 ++ Lk, fileKey e.1 = k :: ks
+    · obtain ⟨e, he, hek⟩ := hex
+      refine .inl ⟨e, he, hek, ?_⟩
+      have hs := flatMap_single (fun e' => (D v e').1) hL he
+      rw [hek] at hs
+      rw [hlines]; exact hs
+    · refine .inr ?_
+      rw [hlines, List.flatMap_eq_nil_iff.2 fun e he => ite_eq_right fun hek => hex ⟨e, he, hek⟩]
+      rfl
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · intro k ks x hx
+    rw [hlines] at hx
+    obtain ⟨e, he, ho⟩ := List.mem_flatMap.1 hx
+    split at ho
+    · have h2 := ((diff_facts hd hv (hB.valid e he) (hb.2 e he).1).2.2.1 x ho).1
+      exact Nat.le_trans (hb.2 e he).1 h2
+    · exact absurd ho List.not_mem_nil
+  · intro k ks
+    rcases hsingle k ks with ⟨e, he, _, hs⟩ | hs
+    · rw [hs]; exact (diff_facts hd hv (hB.valid e he) (hb.2 e he).1).2.2.2.1
+    · rw [hs]; exact List.nodup_nil
+  · intro f x hx
+    rcases hsingle "f" [toString f] with ⟨e, he, hek, hs⟩ | hs
+    · have hef : e.1 = f := fileKey_inj hek
+      rcases List.mem_append.1 he with he | he
+      · right
+        have hm : e.1 ∈ L2.map (·.1) := List.mem_map_of_mem he
+        rw [hP2.lmap] at hm
+        obtain ⟨y, hy, hye⟩ := List.mem_map.1 hm
+        refine ⟨y.2, ?_, hye.trans hef⟩
+        show y.2 ∈ (c.opsAt [] : List Tree.Op)
+        rw [htree]
+        exact List.mem_append_right _ (List.mem_map_of_mem (List.mem_filter.1 hy).1)
+      · left
+        obtain ⟨k, hk, hke, _⟩ := hP3.lent e he
+        rw [← hef, hke]
+        exact sLive_lt hv (mem_sKept.1 hk).1
+    · exact absurd (show x ∈ (c.opsAt ("f" :: [toString f]) : List Lines.Op) from hx) (by
+        rw [hs]; exact List.not_mem_nil)
+  · intro f
+    rcases hsingle "f" [toString f] with ⟨e, he, hek, hs⟩ | hs
+    · have hef : e.1 = f := fileKey_inj hek
+      have hs' : lopsAt c (fileKey f) = (D v e).1 := hs
+      rw [hs']
+      have := (diff_facts hd hv (hB.valid e he) (hb.2 e he).1).1
+      rw [← hef]
+      exact this
+    · have hs' : lopsAt c (fileKey f) = [] := hs
+      rw [hs', List.append_nil]
+      exact hv.hist f
+
+end BuiltSnap
+end Mochi.Impl

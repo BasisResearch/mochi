@@ -1,0 +1,1086 @@
+{
+ "seed": 42,
+ "sets_per_cell": 10,
+ "ks": [
+  3,
+  5,
+  8
+ ],
+ "w2_base": "4b2b4bf0ac2707dc9c4d51cabfa72168eaea95fe",
+ "workloads": {
+  "W1": {
+   "3": [
+    {
+     "repo": "samuelcolvin_dirty_equals_task",
+     "task_id": 43,
+     "features": [
+      3,
+      5,
+      8
+     ],
+     "id": "W1-k3-s00"
+    },
+    {
+     "repo": "react_hook_form_task",
+     "task_id": 153,
+     "features": [
+      3,
+      4,
+      5
+     ],
+     "id": "W1-k3-s01"
+    },
+    {
+     "repo": "go_chi_task",
+     "task_id": 26,
+     "features": [
+      2,
+      3,
+      4
+     ],
+     "id": "W1-k3-s02"
+    },
+    {
+     "repo": "pillow_task",
+     "task_id": 68,
+     "features": [
+      2,
+      3,
+      5
+     ],
+     "id": "W1-k3-s03"
+    },
+    {
+     "repo": "llama_index_task",
+     "task_id": 17244,
+     "features": [
+      2,
+      3,
+      7
+     ],
+     "id": "W1-k3-s04"
+    },
+    {
+     "repo": "dottxt_ai_outlines_task",
+     "task_id": 1371,
+     "features": [
+      1,
+      2,
+      3
+     ],
+     "id": "W1-k3-s05"
+    },
+    {
+     "repo": "pallets_jinja_task",
+     "task_id": 1559,
+     "features": [
+      4,
+      8,
+      9
+     ],
+     "id": "W1-k3-s06"
+    },
+    {
+     "repo": "openai_tiktoken_task",
+     "task_id": 0,
+     "features": [
+      2,
+      7,
+      9
+     ],
+     "id": "W1-k3-s07"
+    },
+    {
+     "repo": "dspy_task",
+     "task_id": 8587,
+     "features": [
+      1,
+      2,
+      5
+     ],
+     "id": "W1-k3-s08"
+    },
+    {
+     "repo": "go_chi_task",
+     "task_id": 56,
+     "features": [
+      2,
+      3,
+      4
+     ],
+     "id": "W1-k3-s09"
+    }
+   ],
+   "5": [
+    {
+     "repo": "huggingface_datasets_task",
+     "task_id": 6252,
+     "features": [
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "id": "W1-k5-s00"
+    },
+    {
+     "repo": "go_chi_task",
+     "task_id": 56,
+     "features": [
+      1,
+      2,
+      3,
+      4,
+      5
+     ],
+     "id": "W1-k5-s01"
+    },
+    {
+     "repo": "llama_index_task",
+     "task_id": 17244,
+     "features": [
+      1,
+      2,
+      3,
+      4,
+      5
+     ],
+     "id": "W1-k5-s02"
+    },
+    {
+     "repo": "pallets_click_task",
+     "task_id": 2956,
+     "features": [
+      1,
+      2,
+      3,
+      4,
+      6
+     ],
+     "id": "W1-k5-s03"
+    },
+    {
+     "repo": "pallets_jinja_task",
+     "task_id": 1465,
+     "features": [
+      1,
+      2,
+      5,
+      8,
+      10
+     ],
+     "id": "W1-k5-s04"
+    },
+    {
+     "repo": "pillow_task",
+     "task_id": 68,
+     "features": [
+      1,
+      2,
+      3,
+      4,
+      5
+     ],
+     "id": "W1-k5-s05"
+    },
+    {
+     "repo": "dspy_task",
+     "task_id": 8587,
+     "features": [
+      1,
+      3,
+      4,
+      5,
+      6
+     ],
+     "id": "W1-k5-s06"
+    },
+    {
+     "repo": "pallets_click_task",
+     "task_id": 2800,
+     "features": [
+      1,
+      3,
+      4,
+      5,
+      6
+     ],
+     "id": "W1-k5-s07"
+    },
+    {
+     "repo": "dspy_task",
+     "task_id": 8635,
+     "features": [
+      1,
+      3,
+      4,
+      5,
+      6
+     ],
+     "id": "W1-k5-s08"
+    },
+    {
+     "repo": "pallets_click_task",
+     "task_id": 2068,
+     "features": [
+      5,
+      7,
+      8,
+      10,
+      12
+     ],
+     "id": "W1-k5-s09"
+    }
+   ],
+   "8": [
+    {
+     "repo": "pallets_jinja_task",
+     "task_id": 1559,
+     "features": [
+      1,
+      2,
+      3,
+      4,
+      6,
+      7,
+      9,
+      10
+     ],
+     "id": "W1-k8-s00"
+    },
+    {
+     "repo": "pallets_jinja_task",
+     "task_id": 1465,
+     "features": [
+      1,
+      2,
+      3,
+      4,
+      6,
+      7,
+      8,
+      10
+     ],
+     "id": "W1-k8-s01"
+    },
+    {
+     "repo": "openai_tiktoken_task",
+     "task_id": 0,
+     "features": [
+      1,
+      2,
+      3,
+      5,
+      6,
+      7,
+      9,
+      10
+     ],
+     "id": "W1-k8-s02"
+    },
+    {
+     "repo": "samuelcolvin_dirty_equals_task",
+     "task_id": 43,
+     "features": [
+      1,
+      2,
+      3,
+      5,
+      6,
+      7,
+      8,
+      9
+     ],
+     "id": "W1-k8-s03"
+    },
+    {
+     "repo": "pallets_click_task",
+     "task_id": 2956,
+     "features": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+     ],
+     "id": "W1-k8-s04"
+    },
+    {
+     "repo": "dottxt_ai_outlines_task",
+     "task_id": 1655,
+     "features": [
+      1,
+      2,
+      4,
+      6,
+      7,
+      8,
+      9,
+      10
+     ],
+     "id": "W1-k8-s05"
+    },
+    {
+     "repo": "pallets_jinja_task",
+     "task_id": 1621,
+     "features": [
+      1,
+      2,
+      3,
+      6,
+      7,
+      8,
+      9,
+      10
+     ],
+     "id": "W1-k8-s06"
+    },
+    {
+     "repo": "pallets_click_task",
+     "task_id": 2068,
+     "features": [
+      2,
+      3,
+      4,
+      7,
+      8,
+      9,
+      11,
+      12
+     ],
+     "id": "W1-k8-s07"
+    },
+    {
+     "repo": "dottxt_ai_outlines_task",
+     "task_id": 1706,
+     "features": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+     ],
+     "id": "W1-k8-s08"
+    },
+    {
+     "repo": "typst_task",
+     "task_id": 6554,
+     "features": [
+      1,
+      2,
+      3,
+      5,
+      6,
+      7,
+      9,
+      10
+     ],
+     "id": "W1-k8-s09"
+    }
+   ]
+  },
+  "W2": {
+   "3": [
+    {
+     "base": "4b2b4bf0ac2707dc9c4d51cabfa72168eaea95fe",
+     "instances": [
+      "escape__rettype",
+      "capfirst__rename",
+      "normalize_newlines__signature"
+     ],
+     "id": "W2-k3-s00"
+    },
+    {
+     "base": "4b2b4bf0ac2707dc9c4d51cabfa72168eaea95fe",
+     "instances": [
+      "base36_to_int__rettype",
+      "int_to_base36__rename",
+      "urlencode__signature"
+     ],
+     "id": "W2-k3-s01"
+    },
+    {
+     "base": "4b2b4bf0ac2707dc9c4d51cabfa72168eaea95fe",
+     "instances": [
+      "strip_tags__rettype",
+      "int_to_base36__rename",
+      "capfirst__signature"
+     ],
+     "id": "W2-k3-s02"
+    },
+    {
+     "base": "4b2b4bf0ac2707dc9c4d51cabfa72168eaea95fe",
+     "instances": [
+      "iri_to_uri__signature",
+      "escape__rettype",
+      "urlencode__rename"
+     ],
+     "id": "W2-k3-s03"
+    },
+    {
+     "base": "4b2b4bf0ac2707dc9c4d51cabfa72168eaea95fe",
+     "instances": [
+      "escape__rettype",
+      "base36_to_int__rename",
+      "get_valid_filename__signature"
+     ],
+     "id": "W2-k3-s04"
+    },
+    {
+     "base": "4b2b4bf0ac2707dc9c4d51cabfa72168eaea95fe",
+     "instances": [
+      "escape__signature",
+      "base36_to_int__rettype",
+      "urlencode__rename"
+     ],
+     "id": "W2-k3-s05"
+    },
+    {
+     "base": "4b2b4bf0ac2707dc9c4d51cabfa72168eaea95fe",
+     "instances": [
+      "int_to_base36__rettype",
+      "normalize_newlines__rename",
+      "slugify__signature"
+     ],
+     "id": "W2-k3-s06"
+    },
+    {
+     "base": "4b2b4bf0ac2707dc9c4d51cabfa72168eaea95fe",
+     "instances": [
+      "escape__rename",
+      "int_to_base36__signature",
+      "phone2numeric__rettype"
+     ],
+     "id": "W2-k3-s07"
+    },
+    {
+     "base": "4b2b4bf0ac2707dc9c4d51cabfa72168eaea95fe",
+     "instances": [
+      "strip_tags__signature",
+      "get_valid_filename__rettype",
+      "slugify__rename"
+     ],
+     "id": "W2-k3-s08"
+    },
+    {
+     "base": "4b2b4bf0ac2707dc9c4d51cabfa72168eaea95fe",
+     "instances": [
+      "base36_to_int__rettype",
+      "urlencode__rename",
+      "slugify__signature"
+     ],
+     "id": "W2-k3-s09"
+    }
+   ],
+   "5": [
+    {
+     "base": "4b2b4bf0ac2707dc9c4d51cabfa72168eaea95fe",
+     "instances": [
+      "iri_to_uri__signature",
+      "escape__rettype",
+      "int_to_base36__rename",
+      "capfirst__signature",
+      "get_text_list__rettype"
+     ],
+     "id": "W2-k5-s00"
+    },
+    {
+     "base": "4b2b4bf0ac2707dc9c4d51cabfa72168eaea95fe",
+     "instances": [
+      "iri_to_uri__rename",
+      "strip_tags__signature",
+      "capfirst__rettype",
+      "get_text_list__rename",
+      "get_valid_filename__signature"
+     ],
+     "id": "W2-k5-s01"
+    },
+    {
+     "base": "4b2b4bf0ac2707dc9c4d51cabfa72168eaea95fe",
+     "instances": [
+      "strip_tags__rename",
+      "capfirst__signature",
+      "get_valid_filename__rettype",
+      "normalize_newlines__rename",
+      "slugify__signature"
+     ],
+     "id": "W2-k5-s02"
+    },
+    {
+     "base": "4b2b4bf0ac2707dc9c4d51cabfa72168eaea95fe",
+     "instances": [
+      "escape__rettype",
+      "base36_to_int__rename",
+      "urlencode__signature",
+      "capfirst__rettype",
+      "phone2numeric__rename"
+     ],
+     "id": "W2-k5-s03"
+    },
+    {
+     "base": "4b2b4bf0ac2707dc9c4d51cabfa72168eaea95fe",
+     "instances": [
+      "iri_to_uri__rettype",
+      "strip_tags__rename",
+      "urlencode__signature",
+      "capfirst__rettype",
+      "slugify__rename"
+     ],
+     "id": "W2-k5-s04"
+    },
+    {
+     "base": "4b2b4bf0ac2707dc9c4d51cabfa72168eaea95fe",
+     "instances": [
+      "iri_to_uri__signature",
+      "base36_to_int__rettype",
+      "capfirst__rename",
+      "get_text_list__signature",
+      "get_valid_filename__rettype"
+     ],
+     "id": "W2-k5-s05"
+    },
+    {
+     "base": "4b2b4bf0ac2707dc9c4d51cabfa72168eaea95fe",
+     "instances": [
+      "base36_to_int__rename",
+      "int_to_base36__signature",
+      "urlencode__rettype",
+      "capfirst__rename",
+      "phone2numeric__signature"
+     ],
+     "id": "W2-k5-s06"
+    },
+    {
+     "base": "4b2b4bf0ac2707dc9c4d51cabfa72168eaea95fe",
+     "instances": [
+      "iri_to_uri__rename",
+      "escape__signature",
+      "strip_tags__rettype",
+      "int_to_base36__rename",
+      "normalize_newlines__signature"
+     ],
+     "id": "W2-k5-s07"
+    },
+    {
+     "base": "4b2b4bf0ac2707dc9c4d51cabfa72168eaea95fe",
+     "instances": [
+      "escape__rettype",
+      "capfirst__rename",
+      "get_valid_filename__signature",
+      "normalize_newlines__rettype",
+      "slugify__rename"
+     ],
+     "id": "W2-k5-s08"
+    },
+    {
+     "base": "4b2b4bf0ac2707dc9c4d51cabfa72168eaea95fe",
+     "instances": [
+      "base36_to_int__rename",
+      "urlencode__signature",
+      "capfirst__rettype",
+      "get_valid_filename__rename",
+      "slugify__signature"
+     ],
+     "id": "W2-k5-s09"
+    }
+   ],
+   "8": [
+    {
+     "base": "4b2b4bf0ac2707dc9c4d51cabfa72168eaea95fe",
+     "instances": [
+      "strip_tags__rettype",
+      "base36_to_int__rename",
+      "int_to_base36__signature",
+      "capfirst__rettype",
+      "get_text_list__rename",
+      "get_valid_filename__signature",
+      "phone2numeric__rettype",
+      "slugify__rename"
+     ],
+     "id": "W2-k8-s00"
+    },
+    {
+     "base": "4b2b4bf0ac2707dc9c4d51cabfa72168eaea95fe",
+     "instances": [
+      "iri_to_uri__rettype",
+      "escape__rename",
+      "base36_to_int__signature",
+      "int_to_base36__rettype",
+      "capfirst__rename",
+      "get_text_list__signature",
+      "get_valid_filename__rettype",
+      "phone2numeric__rename"
+     ],
+     "id": "W2-k8-s01"
+    },
+    {
+     "base": "4b2b4bf0ac2707dc9c4d51cabfa72168eaea95fe",
+     "instances": [
+      "iri_to_uri__rename",
+      "escape__signature",
+      "strip_tags__rettype",
+      "int_to_base36__rename",
+      "urlencode__signature",
+      "get_text_list__rettype",
+      "normalize_newlines__rename",
+      "phone2numeric__signature"
+     ],
+     "id": "W2-k8-s02"
+    },
+    {
+     "base": "4b2b4bf0ac2707dc9c4d51cabfa72168eaea95fe",
+     "instances": [
+      "escape__rename",
+      "base36_to_int__signature",
+      "capfirst__rettype",
+      "get_text_list__rename",
+      "get_valid_filename__signature",
+      "normalize_newlines__rettype",
+      "phone2numeric__rename",
+      "slugify__signature"
+     ],
+     "id": "W2-k8-s03"
+    },
+    {
+     "base": "4b2b4bf0ac2707dc9c4d51cabfa72168eaea95fe",
+     "instances": [
+      "iri_to_uri__rettype",
+      "escape__rename",
+      "base36_to_int__signature",
+      "capfirst__rettype",
+      "get_text_list__rename",
+      "get_valid_filename__signature",
+      "normalize_newlines__rettype",
+      "slugify__rename"
+     ],
+     "id": "W2-k8-s04"
+    },
+    {
+     "base": "4b2b4bf0ac2707dc9c4d51cabfa72168eaea95fe",
+     "instances": [
+      "escape__rettype",
+      "strip_tags__rename",
+      "base36_to_int__signature",
+      "capfirst__rettype",
+      "get_text_list__rename",
+      "get_valid_filename__signature",
+      "normalize_newlines__rettype",
+      "phone2numeric__rename"
+     ],
+     "id": "W2-k8-s05"
+    },
+    {
+     "base": "4b2b4bf0ac2707dc9c4d51cabfa72168eaea95fe",
+     "instances": [
+      "escape__signature",
+      "base36_to_int__rettype",
+      "int_to_base36__rename",
+      "urlencode__signature",
+      "capfirst__rettype",
+      "get_text_list__rename",
+      "get_valid_filename__signature",
+      "normalize_newlines__rettype"
+     ],
+     "id": "W2-k8-s06"
+    },
+    {
+     "base": "4b2b4bf0ac2707dc9c4d51cabfa72168eaea95fe",
+     "instances": [
+      "iri_to_uri__rettype",
+      "base36_to_int__rename",
+      "int_to_base36__signature",
+      "capfirst__rettype",
+      "get_text_list__rename",
+      "get_valid_filename__signature",
+      "normalize_newlines__rettype",
+      "phone2numeric__rename"
+     ],
+     "id": "W2-k8-s07"
+    },
+    {
+     "base": "4b2b4bf0ac2707dc9c4d51cabfa72168eaea95fe",
+     "instances": [
+      "escape__signature",
+      "strip_tags__rettype",
+      "base36_to_int__rename",
+      "get_text_list__signature",
+      "get_valid_filename__rettype",
+      "normalize_newlines__rename",
+      "phone2numeric__signature",
+      "slugify__rettype"
+     ],
+     "id": "W2-k8-s08"
+    },
+    {
+     "base": "4b2b4bf0ac2707dc9c4d51cabfa72168eaea95fe",
+     "instances": [
+      "iri_to_uri__rename",
+      "base36_to_int__signature",
+      "urlencode__rettype",
+      "capfirst__rename",
+      "get_text_list__signature",
+      "get_valid_filename__rettype",
+      "normalize_newlines__rename",
+      "slugify__signature"
+     ],
+     "id": "W2-k8-s09"
+    }
+   ]
+  },
+  "W3": {
+   "3": [
+    {
+     "base": "4b2b4bf0ac2707dc9c4d51cabfa72168eaea95fe",
+     "helpers": [
+      "django.utils.text.get_valid_filename",
+      "django.utils.text.normalize_newlines",
+      "django.utils.text.slugify"
+     ],
+     "id": "W3-k3-s00"
+    },
+    {
+     "base": "4b2b4bf0ac2707dc9c4d51cabfa72168eaea95fe",
+     "helpers": [
+      "django.utils.http.base36_to_int",
+      "django.utils.http.urlencode",
+      "django.utils.text.slugify"
+     ],
+     "id": "W3-k3-s01"
+    },
+    {
+     "base": "4b2b4bf0ac2707dc9c4d51cabfa72168eaea95fe",
+     "helpers": [
+      "django.utils.http.int_to_base36",
+      "django.utils.text.get_text_list",
+      "django.utils.text.phone2numeric"
+     ],
+     "id": "W3-k3-s02"
+    },
+    {
+     "base": "4b2b4bf0ac2707dc9c4d51cabfa72168eaea95fe",
+     "helpers": [
+      "django.utils.html.escape",
+      "django.utils.text.normalize_newlines",
+      "django.utils.text.slugify"
+     ],
+     "id": "W3-k3-s03"
+    },
+    {
+     "base": "4b2b4bf0ac2707dc9c4d51cabfa72168eaea95fe",
+     "helpers": [
+      "django.utils.html.strip_tags",
+      "django.utils.http.int_to_base36",
+      "django.utils.http.urlencode"
+     ],
+     "id": "W3-k3-s04"
+    },
+    {
+     "base": "4b2b4bf0ac2707dc9c4d51cabfa72168eaea95fe",
+     "helpers": [
+      "django.utils.html.strip_tags",
+      "django.utils.text.get_text_list",
+      "django.utils.text.get_valid_filename"
+     ],
+     "id": "W3-k3-s05"
+    },
+    {
+     "base": "4b2b4bf0ac2707dc9c4d51cabfa72168eaea95fe",
+     "helpers": [
+      "django.utils.encoding.iri_to_uri",
+      "django.utils.text.get_valid_filename",
+      "django.utils.text.slugify"
+     ],
+     "id": "W3-k3-s06"
+    },
+    {
+     "base": "4b2b4bf0ac2707dc9c4d51cabfa72168eaea95fe",
+     "helpers": [
+      "django.utils.html.escape",
+      "django.utils.http.int_to_base36",
+      "django.utils.text.phone2numeric"
+     ],
+     "id": "W3-k3-s07"
+    },
+    {
+     "base": "4b2b4bf0ac2707dc9c4d51cabfa72168eaea95fe",
+     "helpers": [
+      "django.utils.http.base36_to_int",
+      "django.utils.http.int_to_base36",
+      "django.utils.text.normalize_newlines"
+     ],
+     "id": "W3-k3-s08"
+    },
+    {
+     "base": "4b2b4bf0ac2707dc9c4d51cabfa72168eaea95fe",
+     "helpers": [
+      "django.utils.http.int_to_base36",
+      "django.utils.text.get_valid_filename",
+      "django.utils.text.phone2numeric"
+     ],
+     "id": "W3-k3-s09"
+    }
+   ],
+   "5": [
+    {
+     "base": "4b2b4bf0ac2707dc9c4d51cabfa72168eaea95fe",
+     "helpers": [
+      "django.utils.encoding.iri_to_uri",
+      "django.utils.html.strip_tags",
+      "django.utils.http.int_to_base36",
+      "django.utils.http.urlencode",
+      "django.utils.text.slugify"
+     ],
+     "id": "W3-k5-s00"
+    },
+    {
+     "base": "4b2b4bf0ac2707dc9c4d51cabfa72168eaea95fe",
+     "helpers": [
+      "django.utils.encoding.iri_to_uri",
+      "django.utils.html.escape",
+      "django.utils.html.strip_tags",
+      "django.utils.http.urlencode",
+      "django.utils.text.get_valid_filename"
+     ],
+     "id": "W3-k5-s01"
+    },
+    {
+     "base": "4b2b4bf0ac2707dc9c4d51cabfa72168eaea95fe",
+     "helpers": [
+      "django.utils.encoding.iri_to_uri",
+      "django.utils.http.base36_to_int",
+      "django.utils.http.int_to_base36",
+      "django.utils.http.urlencode",
+      "django.utils.text.phone2numeric"
+     ],
+     "id": "W3-k5-s02"
+    },
+    {
+     "base": "4b2b4bf0ac2707dc9c4d51cabfa72168eaea95fe",
+     "helpers": [
+      "django.utils.html.strip_tags",
+      "django.utils.http.base36_to_int",
+      "django.utils.text.get_valid_filename",
+      "django.utils.text.phone2numeric",
+      "django.utils.text.slugify"
+     ],
+     "id": "W3-k5-s03"
+    },
+    {
+     "base": "4b2b4bf0ac2707dc9c4d51cabfa72168eaea95fe",
+     "helpers": [
+      "django.utils.html.escape",
+      "django.utils.html.strip_tags",
+      "django.utils.http.base36_to_int",
+      "django.utils.http.int_to_base36",
+      "django.utils.text.slugify"
+     ],
+     "id": "W3-k5-s04"
+    },
+    {
+     "base": "4b2b4bf0ac2707dc9c4d51cabfa72168eaea95fe",
+     "helpers": [
+      "django.utils.encoding.iri_to_uri",
+      "django.utils.http.base36_to_int",
+      "django.utils.http.int_to_base36",
+      "django.utils.http.urlencode",
+      "django.utils.text.normalize_newlines"
+     ],
+     "id": "W3-k5-s05"
+    },
+    {
+     "base": "4b2b4bf0ac2707dc9c4d51cabfa72168eaea95fe",
+     "helpers": [
+      "django.utils.http.int_to_base36",
+      "django.utils.http.urlencode",
+      "django.utils.text.capfirst",
+      "django.utils.text.get_valid_filename",
+      "django.utils.text.phone2numeric"
+     ],
+     "id": "W3-k5-s06"
+    },
+    {
+     "base": "4b2b4bf0ac2707dc9c4d51cabfa72168eaea95fe",
+     "helpers": [
+      "django.utils.html.escape",
+      "django.utils.http.urlencode",
+      "django.utils.text.capfirst",
+      "django.utils.text.get_valid_filename",
+      "django.utils.text.normalize_newlines"
+     ],
+     "id": "W3-k5-s07"
+    },
+    {
+     "base": "4b2b4bf0ac2707dc9c4d51cabfa72168eaea95fe",
+     "helpers": [
+      "django.utils.encoding.iri_to_uri",
+      "django.utils.http.base36_to_int",
+      "django.utils.http.int_to_base36",
+      "django.utils.text.capfirst",
+      "django.utils.text.normalize_newlines"
+     ],
+     "id": "W3-k5-s08"
+    },
+    {
+     "base": "4b2b4bf0ac2707dc9c4d51cabfa72168eaea95fe",
+     "helpers": [
+      "django.utils.html.escape",
+      "django.utils.http.urlencode",
+      "django.utils.text.normalize_newlines",
+      "django.utils.text.phone2numeric",
+      "django.utils.text.slugify"
+     ],
+     "id": "W3-k5-s09"
+    }
+   ],
+   "8": [
+    {
+     "base": "4b2b4bf0ac2707dc9c4d51cabfa72168eaea95fe",
+     "helpers": [
+      "django.utils.html.strip_tags",
+      "django.utils.http.base36_to_int",
+      "django.utils.http.int_to_base36",
+      "django.utils.text.capfirst",
+      "django.utils.text.get_text_list",
+      "django.utils.text.get_valid_filename",
+      "django.utils.text.normalize_newlines",
+      "django.utils.text.slugify"
+     ],
+     "id": "W3-k8-s00"
+    },
+    {
+     "base": "4b2b4bf0ac2707dc9c4d51cabfa72168eaea95fe",
+     "helpers": [
+      "django.utils.html.escape",
+      "django.utils.http.int_to_base36",
+      "django.utils.http.urlencode",
+      "django.utils.text.get_text_list",
+      "django.utils.text.get_valid_filename",
+      "django.utils.text.normalize_newlines",
+      "django.utils.text.phone2numeric",
+      "django.utils.text.slugify"
+     ],
+     "id": "W3-k8-s01"
+    },
+    {
+     "base": "4b2b4bf0ac2707dc9c4d51cabfa72168eaea95fe",
+     "helpers": [
+      "django.utils.encoding.iri_to_uri",
+      "django.utils.html.strip_tags",
+      "django.utils.http.base36_to_int",
+      "django.utils.http.int_to_base36",
+      "django.utils.text.get_text_list",
+      "django.utils.text.get_valid_filename",
+      "django.utils.text.normalize_newlines",
+      "django.utils.text.slugify"
+     ],
+     "id": "W3-k8-s02"
+    },
+    {
+     "base": "4b2b4bf0ac2707dc9c4d51cabfa72168eaea95fe",
+     "helpers": [
+      "django.utils.encoding.iri_to_uri",
+      "django.utils.html.escape",
+      "django.utils.http.base36_to_int",
+      "django.utils.http.int_to_base36",
+      "django.utils.http.urlencode",
+      "django.utils.text.capfirst",
+      "django.utils.text.normalize_newlines",
+      "django.utils.text.phone2numeric"
+     ],
+     "id": "W3-k8-s03"
+    },
+    {
+     "base": "4b2b4bf0ac2707dc9c4d51cabfa72168eaea95fe",
+     "helpers": [
+      "django.utils.http.int_to_base36",
+      "django.utils.http.urlencode",
+      "django.utils.text.capfirst",
+      "django.utils.text.get_text_list",
+      "django.utils.text.get_valid_filename",
+      "django.utils.text.normalize_newlines",
+      "django.utils.text.phone2numeric",
+      "django.utils.text.slugify"
+     ],
+     "id": "W3-k8-s04"
+    },
+    {
+     "base": "4b2b4bf0ac2707dc9c4d51cabfa72168eaea95fe",
+     "helpers": [
+      "django.utils.encoding.iri_to_uri",
+      "django.utils.html.strip_tags",
+      "django.utils.http.base36_to_int",
+      "django.utils.http.int_to_base36",
+      "django.utils.text.get_text_list",
+      "django.utils.text.get_valid_filename",
+      "django.utils.text.phone2numeric",
+      "django.utils.text.slugify"
+     ],
+     "id": "W3-k8-s05"
+    },
+    {
+     "base": "4b2b4bf0ac2707dc9c4d51cabfa72168eaea95fe",
+     "helpers": [
+      "django.utils.html.escape",
+      "django.utils.html.strip_tags",
+      "django.utils.http.base36_to_int",
+      "django.utils.http.int_to_base36",
+      "django.utils.text.capfirst",
+      "django.utils.text.normalize_newlines",
+      "django.utils.text.phone2numeric",
+      "django.utils.text.slugify"
+     ],
+     "id": "W3-k8-s06"
+    },
+    {
+     "base": "4b2b4bf0ac2707dc9c4d51cabfa72168eaea95fe",
+     "helpers": [
+      "django.utils.encoding.iri_to_uri",
+      "django.utils.http.base36_to_int",
+      "django.utils.http.int_to_base36",
+      "django.utils.http.urlencode",
+      "django.utils.text.capfirst",
+      "django.utils.text.get_text_list",
+      "django.utils.text.get_valid_filename",
+      "django.utils.text.slugify"
+     ],
+     "id": "W3-k8-s07"
+    },
+    {
+     "base": "4b2b4bf0ac2707dc9c4d51cabfa72168eaea95fe",
+     "helpers": [
+      "django.utils.encoding.iri_to_uri",
+      "django.utils.html.escape",
+      "django.utils.html.strip_tags",
+      "django.utils.http.base36_to_int",
+      "django.utils.http.urlencode",
+      "django.utils.text.capfirst",
+      "django.utils.text.get_valid_filename",
+      "django.utils.text.phone2numeric"
+     ],
+     "id": "W3-k8-s08"
+    },
+    {
+     "base": "4b2b4bf0ac2707dc9c4d51cabfa72168eaea95fe",
+     "helpers": [
+      "django.utils.encoding.iri_to_uri",
+      "django.utils.html.escape",
+      "django.utils.html.strip_tags",
+      "django.utils.http.base36_to_int",
+      "django.utils.http.int_to_base36",
+      "django.utils.text.capfirst",
+      "django.utils.text.get_text_list",
+      "django.utils.text.phone2numeric"
+     ],
+     "id": "W3-k8-s09"
+    }
+   ]
+  }
+ }
+}

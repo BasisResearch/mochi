@@ -1,0 +1,555 @@
+import Mochi.Impl.Fast.Proof.CliIOF
+
+/-!
+# Twin repositories
+
+`TwinInv fd rd`: the fast files load to a fast store, the proved files to a
+state built by `mochi`, and the two are related (`Inv`, `SRel`, the same line
+texts). Every command keeps it and prints the same on both sides.
+-/
+
+namespace Mochi.Impl.Fast
+
+open Mochi.Impl Mochi.Impl.TreeK Mochi.Impl.LinesS Mochi.Impl.Cli
+
+theorem srel_init : FState.SRel default EStore.init where
+  store := rfl
+  main := rfl
+  head p := by
+    show RC.empty p = _
+    rw [PMapF.get, show (default : FState).head = ∅ from rfl, Std.HashMap.getD_empty]
+    exact (FState.absRC_empty' _ p).symm
+  snap i p := by
+    show RC.empty p = _
+    rw [FState.snapAt, show (default : FState).snaps = ∅ from rfl, Std.HashMap.getD_empty, PMapF.get,
+      Std.HashMap.getD_empty]
+    exact (FState.absRC_empty' _ p).symm
+
+/-- The twin repositories' files load to related stores. -/
+def TwinInv (fd rd : Disk) : Prop :=
+  ∃ fst cs, FState.load fd.objs fd.log = .ok fst ∧ Cli.load rd.objs rd.log = .ok cs ∧ Built cs ∧
+    fst.Inv ∧ fst.SRel cs.store ∧ ∀ x, cs.texts.lookup x = fst.texts[x]?
+
+theorem init_disk (d : Disk) : d.performAll (Fast.run .init d.objs d.log []) = { objs := [], log := [] } := by
+  simp [Fast.run, Disk.performAll, Disk.perform, say, objFile_ne_logFile]
+
+theorem twinInv_init (fd rd : Disk) :
+    TwinInv (fd.performAll (Fast.run .init fd.objs fd.log [])) (rd.performAll (Cli.run .init rd.objs rd.log [])) := by
+  refine ⟨default, State.empty, ?_, load_init rd, .empty, FState.inv_empty, srel_init, fun x => ?_⟩
+  · rw [init_disk]
+    exact FState.load_of (ps := []) (rs := []) readFrames_nil rfl
+      (by have := readRecords_write Codec.bytes ([] : List (Record Hash)); exact this) rfl
+  · show ([] : List (Nat × Bytes)).lookup x = (∅ : Std.HashMap Nat Bytes)[x]?
+    simp
+
+/-! ## Quiet commands -/
+
+theorem fshowView_quiet (v : FView) (p : Option String) : ∀ a ∈ FState.showView v p, a.quiet = true := by
+  intro a ha
+  unfold FState.showView at ha
+  simp only at ha
+  split at ha
+  · simp_all [say, Action.quiet]
+  · split at ha
+    · obtain ⟨x, -, rfl⟩ := List.mem_map.1 ha
+      split <;> rfl
+    · split at ha
+      · simp_all [Action.quiet]
+      · split at ha <;> simp_all [Action.quiet]
+
+theorem fshowLog_quiet (st : FState) : ∀ a ∈ st.showLog, a.quiet = true := by
+  intro a ha
+  unfold FState.showLog at ha
+  obtain ⟨i, -, hi⟩ := List.mem_filterMap.1 ha
+  obtain ⟨c, -, rfl⟩ := Option.map_eq_some_iff.1 hi
+  rfl
+
+theorem showView_texts (g : Path → RC) (t₁ t₂ : List (Nat × Bytes)) (h : ∀ x, t₁.lookup x = t₂.lookup x)
+    (q : Option String) : Cli.showView ⟨g, t₁⟩ q = Cli.showView ⟨g, t₂⟩ q := by
+  have hfl : ∀ f, fileLines ⟨g, t₁⟩ f = fileLines ⟨g, t₂⟩ f := by
+    intro f; unfold fileLines; simp only [h]
+  unfold Cli.showView
+  simp only [hfl]
+
+namespace FState
+
+variable {st : FState} (I : st.Inv)
+include I
+
+theorem Inv.showLog_eq {cs : Cli.State} (hr : st.SRel cs.store) : st.showLog = Cli.showLog cs := by
+  unfold FState.showLog Cli.showLog
+  rw [hr.main]
+  refine filterMap_congr' fun i hi => ?_
+  obtain ⟨o, ho⟩ := get_of_contains (I.mainReg i hi)
+  rw [ho, I.find_some hr ho]
+  simp only [Option.map_some, Option.some.injEq]
+  have hlen : (st.expandChange o).edits.length = o.edits.length := expandEdits_length o _ [] o.edits
+  rw [hlen]
+  rfl
+
+theorem Inv.showHead_eq {cs : Cli.State} (hr : st.SRel cs.store) (htx : ∀ x, cs.texts.lookup x = st.texts[x]?)
+    (q : Option String) : FState.showView st.headView q = Cli.showView cs.headView q := by
+  rw [I.showView_eq rfl (fun f => I.head_fok (fileKey f)) q]
+  have hg : (st.absView st.headView).get = cs.store.head.get := funext fun p => (hr.head p).symm
+  show Cli.showView ⟨(st.absView st.headView).get, st.texts.toList⟩ q = Cli.showView ⟨cs.store.head.get, cs.texts⟩ q
+  rw [hg]
+  exact showView_texts _ _ _ (fun x => by rw [toList_lookup, htx]) q
+
+theorem Inv.showChange_eq {cs : Cli.State} (hr : st.SRel cs.store) (htx : ∀ x, cs.texts.lookup x = st.texts[x]?)
+    (i : ChangeId) (q : Option String) :
+    FState.showView (st.changeView i) q = Cli.showView (cs.changeView i) q := by
+  rw [I.showView_eq rfl (fun f => I.snap_fok i (fileKey f)) q]
+  have hg : (st.absView (st.changeView i)).get = cs.store.snapAt i := funext fun p => (hr.snap i p).symm
+  show Cli.showView ⟨(st.absView (st.changeView i)).get, st.texts.toList⟩ q =
+    Cli.showView ⟨cs.store.snapAt i, cs.texts⟩ q
+  rw [hg]
+  exact showView_texts _ _ _ (fun x => by rw [toList_lookup, htx]) q
+
+end FState
+
+namespace FState
+
+variable {st : FState} (I : st.Inv)
+include I
+
+theorem Inv.frontier_ref {cs : Cli.State} (hr : st.SRel cs.store) : cs.frontier = st.frontier := by
+  unfold Cli.State.frontier FState.frontier
+  simp only [← Array.foldl_toList]
+  rw [hr.main]
+  apply List.filter_congr
+  intro i hi
+  congr 1
+  apply Bool.eq_iff_iff.2
+  rw [hs_depd]
+  simp only [Std.HashSet.contains_empty, Bool.false_eq_true, false_or, List.any_eq_true,
+    List.contains_iff_mem, Repo.landed, List.mem_filter, decide_eq_true_eq]
+  constructor
+  · rintro ⟨c, ⟨hc, hcm⟩, hic⟩
+    rw [hr.main] at hcm
+    rw [hr.store] at hc
+    obtain ⟨j, hj, hjc⟩ := List.mem_filterMap.1 hc
+    obtain ⟨oj, hoj, rfl⟩ := Option.map_eq_some_iff.1 hjc
+    have hid : (st.expandChange oj).id = j := I.chgId j oj hoj
+    refine ⟨j, hid ▸ hcm, ?_⟩
+    rw [hoj]; exact hic
+  · rintro ⟨j, hj, hij⟩
+    obtain ⟨oj, hoj⟩ := get_of_contains (I.mainReg j hj)
+    rw [hoj] at hij
+    refine ⟨st.expandChange oj, ⟨?_, ?_⟩, hij⟩
+    · rw [hr.store]; exact List.mem_filterMap.2 ⟨j, I.mem_storeOrder hoj, by rw [hoj]; rfl⟩
+    · rw [hr.main, show (st.expandChange oj).id = j from I.chgId j oj hoj]; exact hj
+
+end FState
+
+theorem foldr_insert_get (L : List (Nat × Bytes)) (m : Std.HashMap Nat Bytes) (x : Nat) :
+    (L.foldr (fun (i, b) m => m.insert i b) m)[x]? = (L.lookup x).or m[x]? := by
+  induction L with
+  | nil => simp
+  | cons p L ih =>
+    obtain ⟨i, b⟩ := p
+    rw [List.foldr_cons, Std.HashMap.getElem?_insert, List.lookup_cons]
+    by_cases h : i = x
+    · subst h; simp
+    · have : (x == i) = false := by simp [Ne.symm h]
+      simp [h, this, ih]
+
+theorem lookup_append (L M : List (Nat × Bytes)) (x : Nat) : (L ++ M).lookup x = (L.lookup x).or (M.lookup x) := by
+  induction L with
+  | nil => simp
+  | cons p L ih =>
+    obtain ⟨i, b⟩ := p
+    rw [List.cons_append, List.lookup_cons, List.lookup_cons]
+    split <;> simp [ih]
+
+/-! ## `mochi snapshot`, computed -/
+
+section
+variable (W : Workspace) (ag it : String) (rs : List (List String))
+
+theorem fdoSnap_none (st : FState) {h : Hash} {objs : ObjStore Hash} {st1 st2 : FState}
+    (hput : ObjStore.putObj objHash cobjC (st.headView.snapshot W st.nextChange st.frontier ⟨ag, it⟩ st.nextId rs) st.objs = some (h, objs))
+    (hsub : st.submit (st.headView.snapshot W st.nextChange st.frontier ⟨ag, it⟩ st.nextId rs) = some st1)
+    (hland : st1.land st.nextChange = some st2) :
+    st.doSnapshot W none ag it rs = .ok ({ ({ st2 with objs := objs } : FState) with log := st.log ++ ([.submit h] ++ [.land st.nextChange]) },
+      [.append objFile (frame (cobjC.enc (st.headView.snapshot W st.nextChange st.frontier ⟨ag, it⟩ st.nextId rs))),
+       .append logFile (writeRecords Codec.bytes ([.submit h] ++ [.land st.nextChange])),
+       say (toString "change " ++ toString st.nextChange ++ toString " landed" ++ toString "\n")]) := by
+  unfold FState.doSnapshot
+  simp only [bind, Except.bind, pure, Except.pure, Option.isNone_none, ↓reduceIte]
+  rw [hput]
+  simp only [FState.submit_objs, hsub, Option.map_some, FState.land_objs, hland]
+
+theorem fdoSnap_none_col (st : FState)
+    (hput : ObjStore.putObj objHash cobjC (st.headView.snapshot W st.nextChange st.frontier ⟨ag, it⟩ st.nextId rs) st.objs = none) :
+    st.doSnapshot W none ag it rs = .error "hash collision" := by
+  unfold FState.doSnapshot
+  simp only [bind, Except.bind, pure, Except.pure, Option.isNone_none, ↓reduceIte]
+  rw [hput]; rfl
+
+theorem fdoSnap_some (st : FState) (i : ChangeId) (hi : st.mainSet.contains i = true) {h : Hash}
+    {objs : ObjStore Hash} {st1 : FState}
+    (hput : ObjStore.putObj objHash cobjC ((st.changeView i).snapshot W st.nextChange [i] ⟨ag, it⟩ st.nextId rs) st.objs = some (h, objs))
+    (hsub : st.submit ((st.changeView i).snapshot W st.nextChange [i] ⟨ag, it⟩ st.nextId rs) = some st1) :
+    st.doSnapshot W (some i) ag it rs = .ok ({ ({ st1 with objs := objs } : FState) with log := st.log ++ ([.submit h] ++ []) },
+      [.append objFile (frame (cobjC.enc ((st.changeView i).snapshot W st.nextChange [i] ⟨ag, it⟩ st.nextId rs))),
+       .append logFile (writeRecords Codec.bytes ([.submit h] ++ [])),
+       say (toString "change " ++ toString st.nextChange ++ toString " submitted" ++ toString "\n")]) := by
+  unfold FState.doSnapshot
+  simp only [bind, Except.bind, pure, Except.pure, hi, ↓reduceIte, Option.isNone_some, Bool.false_eq_true]
+  rw [hput]
+  simp only [FState.submit_objs, hsub, Option.map_some]
+
+theorem fdoSnap_some_col (st : FState) (i : ChangeId) (hi : st.mainSet.contains i = true)
+    (hput : ObjStore.putObj objHash cobjC ((st.changeView i).snapshot W st.nextChange [i] ⟨ag, it⟩ st.nextId rs) st.objs = none) :
+    st.doSnapshot W (some i) ag it rs = .error "hash collision" := by
+  unfold FState.doSnapshot
+  simp only [bind, Except.bind, pure, Except.pure, hi, ↓reduceIte]
+  rw [hput]; rfl
+
+theorem fdoSnap_some_not (st : FState) (i : ChangeId) (hi : st.mainSet.contains i = false) :
+    st.doSnapshot W (some i) ag it rs = .error s!"change {i} has not landed" := by
+  unfold FState.doSnapshot
+  simp only [bind, Except.bind, pure, Except.pure, hi, Bool.false_eq_true, ↓reduceIte]
+  rfl
+
+theorem rdoSnap_none (cs : State) {h : Hash} {objs : ObjStore Hash} {s1 s2 : EStore}
+    (hput : ObjStore.putObj objHash changeObjC (snapshot cs.headView W cs.nextChange cs.frontier ⟨ag, it⟩ cs.nextId rs) cs.objs = some (h, objs))
+    (hsub : cs.store.submit (snapshot cs.headView W cs.nextChange cs.frontier ⟨ag, it⟩ cs.nextId rs).change = some s1)
+    (hland : s1.land cs.nextChange = some s2) :
+    doSnapshot cs W none ag it rs = .ok (⟨objs, cs.log ++ ([.submit h] ++ [.land cs.nextChange]), s2,
+        (snapshot cs.headView W cs.nextChange cs.frontier ⟨ag, it⟩ cs.nextId rs).texts ++ cs.texts⟩,
+      [.append objFile (frame (changeObjC.enc (snapshot cs.headView W cs.nextChange cs.frontier ⟨ag, it⟩ cs.nextId rs))),
+       .append logFile (writeRecords Codec.bytes ([.submit h] ++ [.land cs.nextChange])),
+       say (toString "change " ++ toString cs.nextChange ++ toString " landed" ++ toString "\n")]) := by
+  unfold doSnapshot
+  simp only [bind, Except.bind, pure, Except.pure, Option.isNone_none, ↓reduceIte]
+  rw [hput]
+  simp only [hsub, hland]
+
+theorem rdoSnap_none_col (cs : State)
+    (hput : ObjStore.putObj objHash changeObjC (snapshot cs.headView W cs.nextChange cs.frontier ⟨ag, it⟩ cs.nextId rs) cs.objs = none) :
+    doSnapshot cs W none ag it rs = .error "hash collision" := by
+  unfold doSnapshot
+  simp only [bind, Except.bind, pure, Except.pure, Option.isNone_none, ↓reduceIte]
+  rw [hput]; rfl
+
+theorem rdoSnap_some (cs : State) (i : ChangeId) (hi : i ∈ cs.store.repo.main) {h : Hash}
+    {objs : ObjStore Hash} {s1 : EStore}
+    (hput : ObjStore.putObj objHash changeObjC (snapshot (cs.changeView i) W cs.nextChange [i] ⟨ag, it⟩ cs.nextId rs) cs.objs = some (h, objs))
+    (hsub : cs.store.submit (snapshot (cs.changeView i) W cs.nextChange [i] ⟨ag, it⟩ cs.nextId rs).change = some s1) :
+    doSnapshot cs W (some i) ag it rs = .ok (⟨objs, cs.log ++ ([.submit h] ++ []), s1,
+        (snapshot (cs.changeView i) W cs.nextChange [i] ⟨ag, it⟩ cs.nextId rs).texts ++ cs.texts⟩,
+      [.append objFile (frame (changeObjC.enc (snapshot (cs.changeView i) W cs.nextChange [i] ⟨ag, it⟩ cs.nextId rs))),
+       .append logFile (writeRecords Codec.bytes ([.submit h] ++ [])),
+       say (toString "change " ++ toString cs.nextChange ++ toString " submitted" ++ toString "\n")]) := by
+  unfold doSnapshot
+  simp only [bind, Except.bind, pure, Except.pure, hi, ↓reduceIte, Option.isNone_some, Bool.false_eq_true]
+  rw [hput]
+  simp only [hsub]
+
+theorem rdoSnap_some_col (cs : State) (i : ChangeId) (hi : i ∈ cs.store.repo.main)
+    (hput : ObjStore.putObj objHash changeObjC (snapshot (cs.changeView i) W cs.nextChange [i] ⟨ag, it⟩ cs.nextId rs) cs.objs = none) :
+    doSnapshot cs W (some i) ag it rs = .error "hash collision" := by
+  unfold doSnapshot
+  simp only [bind, Except.bind, pure, Except.pure, hi, ↓reduceIte]
+  rw [hput]; rfl
+
+theorem rdoSnap_some_not (cs : State) (i : ChangeId) (hi : i ∉ cs.store.repo.main) :
+    doSnapshot cs W (some i) ag it rs = .error s!"change {i} has not landed" := by
+  unfold doSnapshot
+  simp only [bind, Except.bind, pure, Except.pure, hi, ↓reduceIte]
+  rfl
+
+end
+
+/-- `mochi snapshot` on twin repositories. -/
+theorem snapStep {fd rd : Disk} {fst : FState} {cs : State}
+    (hl : FState.load fd.objs fd.log = .ok fst) (hlr : Cli.load rd.objs rd.log = .ok cs) (hb : Built cs)
+    (I : fst.Inv) (hr : fst.SRel cs.store) (htx : ∀ x, cs.texts.lookup x = fst.texts[x]?)
+    {W : Workspace} (hW : W.WF) (on : Option ChangeId) (ag it : String) (rs : List (List String))
+    (hf : fst.doSnapshot W on ag it rs ≠ .error "hash collision")
+    (hrr : doSnapshot cs W on ag it rs ≠ .error "hash collision") :
+    (∃ e, fst.doSnapshot W on ag it rs = .error e ∧ doSnapshot cs W on ag it rs = .error e) ∨
+    (∃ fst' cs' af ar m, fst.doSnapshot W on ag it rs = .ok (fst', af) ∧ doSnapshot cs W on ag it rs = .ok (cs', ar) ∧
+      (∃ x y, af = [.append objFile x, .append logFile y, say m]) ∧
+      (∃ x y, ar = [.append objFile x, .append logFile y, say m]) ∧
+      TwinInv (fd.performAll af) (rd.performAll ar)) := by
+  have hnc : cs.nextChange = fst.nextChange := by unfold State.nextChange; exact I.nextChange_ref hr
+  have hni : cs.nextId = fst.nextId := by rw [BuiltBase.nextId_eq]; exact I.nextId_ref hr
+  have hfr : cs.frontier = fst.frontier := I.frontier_ref hr
+  have hcont : ∀ (o : CObj), o.id = fst.nextChange → fst.changes.contains o.id = false := by
+    intro o ho
+    cases hc : fst.changes.contains o.id with
+    | false => rfl
+    | true => exact absurd (I.chg_lt hc) (by rw [ho]; exact Nat.lt_irrefl _)
+  have hrun := built_run hb
+  have hdisk : ∀ (x y : Bytes) (m : String), Disk.performAll fd [.append objFile x, .append logFile y, say m] =
+      { objs := fd.objs ++ x, log := fd.log ++ y } := fun x y m => performAll_snap fd x y m
+  cases on with
+  | none =>
+    have hv : (fst.headView = fst.headView ∧ cs.headView = cs.headView ∧ fst.frontier = fst.frontier) ∨
+        (∃ i ∈ fst.main.toList, fst.headView = fst.changeView i ∧ cs.headView = cs.changeView i ∧
+          fst.frontier = [i]) := .inl ⟨rfl, rfl, rfl⟩
+    obtain ⟨hfresh, hnd⟩ := snap_fresh I hr rfl htx W ⟨ag, it⟩ rs _ _ _ hv
+    have hdeps : ∀ d ∈ (fst.headView.snapshot W fst.nextChange fst.frontier ⟨ag, it⟩ fst.nextId rs).deps,
+        fst.changes.contains d = true := fun d hd => I.mainReg d ((FState.mem_frontier fst d).1 hd).1
+    obtain ⟨st1, hsub⟩ := FState.submit_some
+      (hcont (fst.headView.snapshot W fst.nextChange fst.frontier ⟨ag, it⟩ fst.nextId rs) rfl)
+    have F := submit_facts hsub
+    obtain ⟨I1, s1, hs1, hr1⟩ := sim_submit_core I hr hfresh hnd hdeps hsub
+    have hexp := sim_snapshot_core I hr hb rfl htx W ⟨ag, it⟩ rs _ _ _ hv hsub
+    have hchg : st1.expandChange (fst.headView.snapshot W fst.nextChange fst.frontier ⟨ag, it⟩ fst.nextId rs) =
+        (snapshot cs.headView W cs.nextChange fst.frontier ⟨ag, it⟩ cs.nextId rs).change := by
+      rw [← hexp]; rfl
+    rw [hchg, ← hfr] at hs1
+    have hrun1 : EStore.Run EStore.init s1 := run_snoc hrun (EStore.Step.submit _ hs1)
+    have hc1 := F.chg_new
+    have hnm : st1.mainSet.contains fst.nextChange = false := by
+      rw [F.mainSet]
+      cases h : fst.mainSet.contains fst.nextChange with
+      | false => rfl
+      | true => exact absurd (I.chg_lt (I.mainReg _ ((I.mainSet _).1 h))) (Nat.lt_irrefl _)
+    obtain ⟨st2, hland⟩ := FState.land_some hc1 hnm (fun d hd => by
+      rw [F.mainSet]; exact (I.mainSet d).2 ((FState.mem_frontier fst d).1 hd).1)
+    have hland' : st1.land fst.nextChange = some st2 := hland
+    obtain ⟨I2, s2, hs2, hr2⟩ := FState.sim_land_core I1 hr1 hrun1 hland
+    rw [show (fst.headView.snapshot W fst.nextChange fst.frontier ⟨ag, it⟩ fst.nextId rs).id = fst.nextChange
+      from rfl, ← hnc] at hs2
+    cases hput : ObjStore.putObj objHash cobjC
+        (fst.headView.snapshot W fst.nextChange fst.frontier ⟨ag, it⟩ fst.nextId rs) fst.objs with
+    | none => exact absurd (fdoSnap_none_col W ag it rs fst hput) hf
+    | some p =>
+      obtain ⟨h, objs⟩ := p
+      cases hputr : ObjStore.putObj objHash changeObjC
+          (snapshot cs.headView W cs.nextChange cs.frontier ⟨ag, it⟩ cs.nextId rs) cs.objs with
+      | none => exact absurd (rdoSnap_none_col W ag it rs cs hputr) hrr
+      | some q =>
+        obtain ⟨h', objs'⟩ := q
+        have feq := fdoSnap_none W ag it rs fst hput hsub hland'
+        have req := rdoSnap_none W ag it rs cs hputr hs1 hs2
+        right
+        refine ⟨_, _, _, _, _, feq, req, ⟨_, _, rfl⟩, ⟨_, _, by rw [hnc]⟩, ?_⟩
+        -- the files after
+        have hrep : ([Record.submit h] ++ [Record.land fst.nextChange]).foldlM FState.replay
+            ({ fst with objs := objs } : FState) =
+            .ok ({ ({ st2 with objs := objs } : FState) with
+              log := fst.log ++ [Record.submit h] ++ [Record.land fst.nextChange] }) := by
+          simp only [List.singleton_append, List.foldlM_cons, List.foldlM_nil, FState.replay, bind,
+            Except.bind, pure, Except.pure, ObjStore.getObj_putObj objHash cobjC hput, FState.submit_objs, hsub,
+            Option.map_some, FState.land_ol, hland']
+        refine ⟨_, _, ?_, load_snapshot hlr req, .snapshot hb hW req,
+          I2.with_ol objs (fst.log ++ [Record.submit h] ++ [Record.land fst.nextChange]),
+          hr2.with_ol objs (fst.log ++ [Record.submit h] ++ [Record.land fst.nextChange]), fun x => ?_⟩
+        · rw [hdisk]
+          exact FState.load_extend hl hput hrep
+        · obtain ⟨_, _, _, _, rfl⟩ := FState.land_facts hland
+          show (List.lookup x ((snapshot cs.headView W cs.nextChange cs.frontier ⟨ag, it⟩ cs.nextId rs).texts ++
+            cs.texts)) = st1.texts[x]?
+          rw [hfr, lookup_append, ← hexp, F.texts, foldr_insert_get, htx]
+          rfl
+  | some i =>
+    by_cases hi : fst.mainSet.contains i = true
+    · have him : i ∈ fst.main.toList := (I.mainSet i).1 hi
+      have him' : i ∈ cs.store.repo.main := by rw [hr.main]; exact him
+      have hv : (fst.changeView i = fst.headView ∧ cs.changeView i = cs.headView ∧ [i] = fst.frontier) ∨
+          (∃ j ∈ fst.main.toList, fst.changeView i = fst.changeView j ∧ cs.changeView i = cs.changeView j ∧
+            [i] = [j]) := .inr ⟨i, him, rfl, rfl, rfl⟩
+      obtain ⟨hfresh, hnd⟩ := snap_fresh I hr rfl htx W ⟨ag, it⟩ rs _ _ _ hv
+      have hdeps : ∀ d ∈ ((fst.changeView i).snapshot W fst.nextChange [i] ⟨ag, it⟩ fst.nextId rs).deps,
+          fst.changes.contains d = true := fun d hd => by
+        have : d = i := List.mem_singleton.1 hd
+        subst this; exact I.mainReg d him
+      obtain ⟨st1, hsub⟩ := FState.submit_some
+        (hcont ((fst.changeView i).snapshot W fst.nextChange [i] ⟨ag, it⟩ fst.nextId rs) rfl)
+      have F := submit_facts hsub
+      obtain ⟨I1, s1, hs1, hr1⟩ := sim_submit_core I hr hfresh hnd hdeps hsub
+      have hexp := sim_snapshot_core I hr hb rfl htx W ⟨ag, it⟩ rs _ _ _ hv hsub
+      have hchg : st1.expandChange ((fst.changeView i).snapshot W fst.nextChange [i] ⟨ag, it⟩ fst.nextId rs) =
+          (snapshot (cs.changeView i) W cs.nextChange [i] ⟨ag, it⟩ cs.nextId rs).change := by
+        rw [← hexp]; rfl
+      rw [hchg] at hs1
+      cases hput : ObjStore.putObj objHash cobjC
+          ((fst.changeView i).snapshot W fst.nextChange [i] ⟨ag, it⟩ fst.nextId rs) fst.objs with
+      | none => exact absurd (fdoSnap_some_col W ag it rs fst i hi hput) hf
+      | some p =>
+        obtain ⟨h, objs⟩ := p
+        cases hputr : ObjStore.putObj objHash changeObjC
+            (snapshot (cs.changeView i) W cs.nextChange [i] ⟨ag, it⟩ cs.nextId rs) cs.objs with
+        | none => exact absurd (rdoSnap_some_col W ag it rs cs i him' hputr) hrr
+        | some q =>
+          obtain ⟨h', objs'⟩ := q
+          have feq := fdoSnap_some W ag it rs fst i hi hput hsub
+          have req := rdoSnap_some W ag it rs cs i him' hputr hs1
+          right
+          refine ⟨_, _, _, _, _, feq, req, ⟨_, _, rfl⟩, ⟨_, _, by rw [hnc]⟩, ?_⟩
+          have hrep : ([Record.submit h] ++ []).foldlM FState.replay ({ fst with objs := objs } : FState) =
+              .ok ({ ({ st1 with objs := objs } : FState) with log := fst.log ++ [Record.submit h] }) := by
+            simp only [List.append_nil, List.foldlM_cons, List.foldlM_nil, FState.replay, bind,
+              Except.bind, pure, Except.pure, ObjStore.getObj_putObj objHash cobjC hput, FState.submit_objs, hsub,
+              Option.map_some]
+          refine ⟨_, _, ?_, load_snapshot hlr req, .snapshot hb hW req,
+            I1.with_ol objs (fst.log ++ [Record.submit h]),
+            hr1.with_ol objs (fst.log ++ [Record.submit h]), fun x => ?_⟩
+          · rw [hdisk]
+            exact FState.load_extend hl hput hrep
+          · show (List.lookup x ((snapshot (cs.changeView i) W cs.nextChange [i] ⟨ag, it⟩ cs.nextId rs).texts ++
+              cs.texts)) = st1.texts[x]?
+            rw [lookup_append, ← hexp, F.texts, foldr_insert_get, htx]
+            rfl
+    · have hi' : fst.mainSet.contains i = false := by simpa using hi
+      have hni' : i ∉ cs.store.repo.main := by rw [hr.main, ← I.mainSet]; simpa using hi
+      exact .inl ⟨_, fdoSnap_some_not W ag it rs fst i hi', rdoSnap_some_not W ag it rs cs i hni'⟩
+
+/-! ## Every command -/
+
+/-- What a command prints (as `outputs` in `Fast/CliRefine.lean`). -/
+def outs (acts : List Action) : List Action := acts.filter fun a => match a with
+  | .out _ | .err _ => true
+  | _ => false
+
+theorem init_disk' (d : Disk) (files : List (List String × Bytes)) :
+    d.performAll (Fast.run .init d.objs d.log files) = { objs := [], log := [] } := by
+  simp [Fast.run, Disk.performAll, Disk.perform, say, objFile_ne_logFile]
+
+theorem init_disk_ref (d : Disk) (files : List (List String × Bytes)) :
+    d.performAll (Cli.run .init d.objs d.log files) = { objs := [], log := [] } := by
+  simp [Cli.run, Disk.performAll, Disk.perform, say, objFile_ne_logFile]
+
+theorem fperformAll_quiet (d : Disk) (acts : List Action) (h : ∀ a ∈ acts, a.quiet = true) :
+    d.performAll acts = d := performAll_quiet d acts h
+
+theorem twinStep {fd rd : Disk} (h : TwinInv fd rd) (c : Cmd) (files : List (List String × Bytes))
+    (hf : Action.err "hash collision\n" ∉ Fast.run c fd.objs fd.log files)
+    (hr : Action.err "hash collision\n" ∉ Cli.run c rd.objs rd.log files) :
+    outs (Fast.run c fd.objs fd.log files) = outs (Cli.run c rd.objs rd.log files) ∧
+      TwinInv (fd.performAll (Fast.run c fd.objs fd.log files)) (rd.performAll (Cli.run c rd.objs rd.log files)) := by
+  obtain ⟨fst, cs, hl, hlr, hb, I, hsr, htx⟩ := h
+  have keep : ∀ (af ar : List Action), (∀ a ∈ af, a.quiet = true) → (∀ a ∈ ar, a.quiet = true) →
+      TwinInv (fd.performAll af) (rd.performAll ar) := fun af ar h1 h2 => by
+    rw [performAll_quiet fd af h1, performAll_quiet rd ar h2]
+    exact ⟨fst, cs, hl, hlr, hb, I, hsr, htx⟩
+  have errq : ∀ e : String, ∀ a ∈ [Action.err e], a.quiet = true := fun e a ha => by
+    simp at ha; subst ha; rfl
+  cases c with
+  | init =>
+    refine ⟨rfl, ?_⟩
+    have := twinInv_init fd rd
+    rw [init_disk, init_disk_ref rd []] at this
+    rw [init_disk' fd files, init_disk_ref rd files]
+    exact this
+  | recover =>
+    refine ⟨rfl, ?_⟩
+    obtain ⟨ps, rs, h1, -, h3, -⟩ := FState.load_ok hl
+    have ht : (readFrames fd.log).2 = [] := by
+      unfold readRecords at h3
+      simp only [Prod.mk.injEq] at h3
+      exact List.isEmpty_iff.1 h3.2
+    obtain ⟨ps', rs', h1', -, h3', -⟩ := load_ok hlr
+    have ht' : (readFrames rd.log).2 = [] := by
+      unfold readRecords at h3'
+      simp only [Prod.mk.injEq] at h3'
+      exact List.isEmpty_iff.1 h3'.2
+    have hd : fd.performAll (Fast.run .recover fd.objs fd.log files) =
+        { objs := frames ps, log := frames (readFrames fd.log).1 } := by
+      simp [Fast.run, h1, Disk.performAll, Disk.perform, say, objFile_ne_logFile]
+    have hd' : rd.performAll (Cli.run .recover rd.objs rd.log files) =
+        { objs := frames ps', log := frames (readFrames rd.log).1 } := by
+      simp [Cli.run, h1', Disk.performAll, Disk.perform, say, objFile_ne_logFile]
+    refine ⟨fst, cs, ?_, ?_, hb, I, hsr, htx⟩
+    · rw [hd, ← hl]
+      apply FState.load_congr
+      · rw [readFrames_frames, h1]
+      · rw [readFrames_frames, ← ht]
+    · rw [hd', ← hlr]
+      apply load_congr
+      · rw [readFrames_frames, h1']
+      · rw [readFrames_frames, ← ht']
+  | snapshot dir on ag it rs =>
+    have ef : Fast.run (.snapshot dir on ag it rs) fd.objs fd.log files =
+        if !wfB (mkWorkspace files) then [.err "the directory is not a valid workspace\n"] else
+        match fst.doSnapshot (mkWorkspace files) on ag it rs with
+        | .ok (_, acts) => acts
+        | .error e => [.err (e ++ "\n")] := by
+      simp only [Fast.run, hl]; try rfl
+    have er : Cli.run (.snapshot dir on ag it rs) rd.objs rd.log files =
+        if !wfB (mkWorkspace files) then [.err "the directory is not a valid workspace\n"] else
+        match doSnapshot cs (mkWorkspace files) on ag it rs with
+        | .ok (_, acts) => acts
+        | .error e => [.err (e ++ "\n")] := by
+      simp only [Cli.run, hlr]; try rfl
+    rw [ef] at hf ⊢
+    rw [er] at hr ⊢
+    by_cases hw : wfB (mkWorkspace files) = true
+    · simp only [hw, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hf hr ⊢
+      have hf' : fst.doSnapshot (mkWorkspace files) on ag it rs ≠ .error "hash collision" := by
+        intro he; rw [he] at hf; exact hf (List.mem_singleton.2 rfl)
+      have hr' : doSnapshot cs (mkWorkspace files) on ag it rs ≠ .error "hash collision" := by
+        intro he; rw [he] at hr; exact hr (List.mem_singleton.2 rfl)
+      rcases snapStep hl hlr hb I hsr htx (wfB_sound hw) on ag it rs hf' hr' with
+        ⟨e, he1, he2⟩ | ⟨fst', cs', af, ar, m, h1, h2, ⟨x, y, rfl⟩, ⟨x', y', rfl⟩, htw⟩
+      · rw [he1, he2]
+        exact ⟨by first | rfl | trivial, keep _ _ (errq _) (errq _)⟩
+      · rw [h1, h2]
+        exact ⟨rfl, htw⟩
+    · simp only [hw, Bool.not_false, ↓reduceIte] at hf hr ⊢
+      exact ⟨by first | rfl | trivial, keep _ _ (errq _) (errq _)⟩
+  | log =>
+    have ef : Fast.run .log fd.objs fd.log files = fst.showLog := by simp only [Fast.run, hl]
+    have er : Cli.run .log rd.objs rd.log files = showLog cs := by simp only [Cli.run, hlr]
+    rw [ef, er, I.showLog_eq hsr]
+    exact ⟨rfl, keep _ _ (by rw [← I.showLog_eq hsr]; exact fshowLog_quiet fst) (showLog_quiet cs)⟩
+  | «show» at_ p =>
+    cases at_ with
+    | none =>
+      have ef : Fast.run (.show none p) fd.objs fd.log files = FState.showView fst.headView p := by
+        simp only [Fast.run, hl]
+      have er : Cli.run (.show none p) rd.objs rd.log files = showView cs.headView p := by
+        simp only [Cli.run, hlr]
+      rw [ef, er, I.showHead_eq hsr htx p]
+      exact ⟨by first | rfl | trivial, keep _ _ (showView_quiet _ _) (showView_quiet _ _)⟩
+    | some i =>
+      have ef : Fast.run (.show (some i) p) fd.objs fd.log files =
+          if fst.mainSet.contains i then FState.showView (fst.changeView i) p
+          else [.err s!"change {i} has not landed\n"] := by
+        simp only [Fast.run, hl]
+      have er : Cli.run (.show (some i) p) rd.objs rd.log files =
+          if i ∈ cs.store.repo.main then showView (cs.changeView i) p
+          else [.err s!"change {i} has not landed\n"] := by
+        simp only [Cli.run, hlr]
+      rw [ef, er]
+      by_cases hi : fst.mainSet.contains i = true
+      · have hi' : i ∈ cs.store.repo.main := by rw [hsr.main]; exact (I.mainSet i).1 hi
+        simp only [hi, hi', ↓reduceIte]
+        rw [I.showChange_eq hsr htx i p]
+        exact ⟨by first | rfl | trivial, keep _ _ (showView_quiet _ _) (showView_quiet _ _)⟩
+      · have hi' : i ∉ cs.store.repo.main := by rw [hsr.main, ← I.mainSet]; exact hi
+        simp only [hi, hi', ↓reduceIte, Bool.false_eq_true]
+        exact ⟨by first | rfl | trivial, keep _ _ (errq _) (errq _)⟩
+  | merge c =>
+    have ef : Fast.run (.merge c) fd.objs fd.log files = match fst.land c with
+        | some _ => [.append logFile (writeRecords Codec.bytes [.land c]), say s!"change {c} landed\n"]
+        | none => [.err s!"cannot land change {c}\n"] := by
+      simp only [Fast.run, hl]; try rfl
+    have er : Cli.run (.merge c) rd.objs rd.log files = match cs.store.land c with
+        | some _ => [.append logFile (writeRecords Codec.bytes [.land c]), say s!"change {c} landed\n"]
+        | none => [.err s!"cannot land change {c}\n"] := by
+      simp only [Cli.run, hlr]; try rfl
+    rw [ef, er]
+    cases hland : fst.land c with
+    | none =>
+      rw [FState.sim_land_none_core I hsr hland]
+      exact ⟨by first | rfl | trivial, keep _ _ (errq _) (errq _)⟩
+    | some st' =>
+      obtain ⟨I', s', hs', hr'⟩ := FState.sim_land_core I hsr (built_run hb) hland
+      rw [hs']
+      refine ⟨rfl, ?_⟩
+      rw [performAll_log, performAll_log]
+      refine ⟨_, _, FState.load_extend_log hl (st' := { st' with log := fst.log ++ [.land c] }) ?_,
+        load_extend_log hlr (st' := { cs with store := s', log := cs.log ++ [.land c] })
+          (by simp [Cli.replay, hs', bind, Except.bind, pure, Except.pure]), .merge hb hs', I'.with_ol st'.objs (fst.log ++ [.land c]),
+        hr'.with_ol st'.objs (fst.log ++ [.land c]), fun x => ?_⟩
+      · simp [FState.replay, hland, bind, Except.bind, pure, Except.pure]
+      · obtain ⟨_, _, _, _, rfl⟩ := FState.land_facts hland
+        exact htx x
+
+end Mochi.Impl.Fast
