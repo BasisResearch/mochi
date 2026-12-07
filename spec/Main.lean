@@ -77,8 +77,14 @@ def agentInput (cmd : Mochi.Impl.Agent.ACmd) : IO Mochi.Impl.Agent.Input := do
       let reads ← match captured with
         | some (rs, _) => pure (String.join (rs.map fun r => "/".intercalate r ++ "\n")).toUTF8.toList
         | none => readOrEmpty (Mochi.Impl.Agent.readsFile d)
+      -- C17's gate inputs: the policy, the facts of `main` and the workspace's facts, all
+      -- written by `leanfacts`. Absent means the gate reports that it did not run.
+      let pinned ← readOrEmpty Mochi.Impl.Agent.pinnedFile
+      let facts ← readOrEmpty Mochi.Impl.Agent.factsFile
+      let wsFacts ← readOrEmpty (Mochi.Impl.Agent.wsFactsFile d)
+      let base ← readOrEmpty (Mochi.Impl.Agent.baseFile d)
       let mark := match captured with | some (_, m) => m | none => ""
-      inp := { inp with files := ← walk d [], base := ← readOrEmpty (Mochi.Impl.Agent.baseFile d), reads, mark }
+      inp := { inp with files := ← walk d [], base, reads, pinned, facts, wsFacts, mark }
   let now ← Std.Time.Timestamp.now
   return { inp with now := now.toMillisecondsSinceUnixEpoch.toInt.toNat }
 

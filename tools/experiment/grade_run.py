@@ -14,6 +14,7 @@ Grading per workload:
   W2  the STALE oracle test, run against the task's module, plus Django's tests
       for every touched module; task A must also still pass Django's tests.
   W3  the same oracle test, against the task's own new module.
+  W0  a dry run (prepare_run.py --synthetic): the task's own `test` command.
 Run-level: time from the first spawn to the last land, conflicts, handoffs, and
 for arm C the stale flags scored against W2's ground truth (a flag on a task is
 correct iff the task interferes: solo passes, combined fails).
@@ -23,6 +24,9 @@ data/cooperbench`; for W2/W3 Python with Django's test requirements.
 Arm C has no git repository during the run. The grader makes one, <run>/export.git:
 `main` from `mogi export` (the only git the arm sees), and the base and each solo
 tree from `mochi workspace new grade-<x> --base <change>`, committed as they are.
+
+A run that ends with main conflicted (arm C: `mogi export` refuses) has no combined tree:
+final is null, final_conflicted is true, and every task fails on it.
 
 Usage: grade_run.py RUN_DIR [--no-tests]   (--no-tests: events only, for the self-test)
 """
@@ -67,6 +71,8 @@ def tree_commit(g, tree, msg):
 
 
 def mochi_tree(rd, meta, name, change):
+    # regrading: drop this grader workspace from an earlier pass first
+    subprocess.run([meta["tools"]["mochi"], "workspace", "rm", name, "--json"], cwd=rd / "mochi", capture_output=True)
     out = subprocess.run([meta["tools"]["mochi"], "workspace", "new", name, "--base", str(change), "--json"],
                          cwd=rd / "mochi", capture_output=True, text=True)
     res = json.loads(out.stdout)
@@ -85,7 +91,9 @@ def export_c(rd, meta, evs):
     out = subprocess.run([meta["tools"]["mogi"], "export", str(g), "--branch", "main", "--json"],
                          cwd=rd / "mochi", capture_output=True, text=True)
     res = json.loads(out.stdout)
-    if not res.get("ok"):
+    if not res.get("ok") and "conflict" in str(res.get("error", "")):
+        res = {"commit": None}        # the run ended with main conflicted: no combined tree passes
+    elif not res.get("ok"):
         raise SystemExit(f"grade_run: mogi export: {res}")
     solo = {}
     for e in evs:
@@ -149,6 +157,9 @@ def task_pass(rd, meta, task, commit):
         patch = git(rd, "diff", meta["grade_base"], commit)
         return cooperbench_pass(meta, task["feature"], patch)
     tree = checkout(rd, commit)
+    if w == "W0":     # a dry run (synthetic/*.json): the task's own test command
+        r = subprocess.run(["sh", "-c", task["test"]], cwd=tree, capture_output=True, text=True)
+        return r.returncode == 0, (r.stdout + r.stderr)[-2000:]
     if w == "W2":
         mod = ".".join(task["symbol"].split(".")[:-1])
     else:
@@ -214,13 +225,15 @@ def grade(rd, run_tests=True):
                "git_attempts": sum(e["event"] == "git_attempt" for e in mine)}
         if run_tests:
             last = (solo[lands[-1][1]] if arm == "C" else lands[-1][1]) if lands else None
-            row["passed"], _ = task_pass(rd, meta, t, final)
+            row["passed"] = task_pass(rd, meta, t, final)[0] if final else False
             row["solo_passed"] = task_pass(rd, meta, t, last)[0] if lands else False
-            row["silent_fault"] = bool(lands) and not conflicts and row["solo_passed"] and not row["passed"]
-            row["interferes"] = row["solo_passed"] and not row["passed"]
+            # a conflicted final main is a reported conflict, not a silent fault
+            row["silent_fault"] = bool(final) and bool(lands) and not conflicts and row["solo_passed"] and not row["passed"]
+            row["interferes"] = bool(final) and row["solo_passed"] and not row["passed"]
         tasks.append(row)
     out = {"run": meta["run"], "arm": arm, "workload": meta["workload"], "k": meta["k"],
            "taskset": meta["taskset"], "rep": meta["rep"], "harness": meta.get("harness"), "final": final,
+           "final_conflicted": run_tests and final is None,
            "tasks": tasks,
            "features_landed": sum(r["landed"] for r in tasks),
            "conflicts": sum(r["land_conflicts"] for r in tasks),

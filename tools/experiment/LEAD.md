@@ -10,9 +10,12 @@ Two harnesses (docs/c13-spec.md, "Models and harness"):
   Runs live on the box under `/root/e1runs` (the default root there), where
   https://mochi.kirancodes.me's experiment page reads them every 2 minutes
   (`run.json` and every `events.jsonl` under the run).
-- **claude** (the replication pilot, `prepare_run.py --harness claude`): Claude
-  termlings, as before, on the MBP. Arm C there has no read capture (macOS has no
-  fanotify; docs/linux.md), so its lands carry no stale flags.
+- **claude** (`prepare_run.py --harness claude`; the pilot runs this way): every
+  agent is an interactive Claude Code session of the eval user `evals` (profile
+  `second`) on the box, with the per-arm guard settings, spawned by the lead in a
+  Cove termling through cove-remote. Runs live in `/home/evals/e1runs`, with
+  arm C's read capture and stale flags as on the box. **Follow
+  `claude_driver.md`**; it replaces steps 1, 3, 4, 6, 7 and 9 below.
 
 ## Once per machine
 
@@ -48,9 +51,7 @@ run in `schedule.json` (the pilot first, in order). Commands below run on the bo
      (and `… bin/agent resolver`). `bin/agent` starts opencode in the role's
      workspace with the prompt file's text and `--auto` (no permission prompts),
      its sessions in `$R/.opencode/<role>`, and logs `spawned`.
-   - claude: `spawn(name="<run> aN", frame=…, cwd=<run.json workspaces.aN>, command="claude", prompt=<$R/prompts/aN.md>)`
-     (arm C: `command="env PATH=$R/nogit:$PATH claude"`), then
-     `(cd $R && ./bin/event spawned ws=aN agent=aN session=<session>)`.
+   - claude: see `claude_driver.md` (`claude_driver.py spawns $R` gives each spawn).
    The prompt is the file's text, verbatim. Same model and settings for every termling.
 5. W2 only, right after the last agent is spawned: land the scripted task A
    with `(cd <run.json workspaces.taskA> && ../bin/land)` (arm B: wait for
@@ -76,8 +77,8 @@ run in `schedule.json` (the pilot first, in order). Commands below run on the bo
    landed changes' trees; nothing in the run itself uses git.
 9. Leave `$R` in place: it holds the repository, the events and the outcome.
    Tokens: `python3 coord/tracker.py runs --opencode /root/e1runs` on the box
-   (opencode), or `coord/tracker.py runs` where the Claude transcripts are
-   (`~/.claude/projects/*e1runs*`). Then the next run.
+   (opencode); claude harness: `meter.py $R --status /root/e1-status.json`
+   (into run.json and the page's budget bar). Then the next run.
 
 Run directories sit under a directory named `e1runs` (the default root is
 `/root/e1runs` on the box, else `tools/experiment/e1runs`; another root must

@@ -25,6 +25,8 @@ chgrp mochi /var/www/mochi; chmod g+w /var/www/mochi
 [ ! -f /var/www/mochi/forge.html ] || chgrp mochi /var/www/mochi/forge.html
 for u in mochid.socket mochid@.service mochi-mirror.path mochi-mirror.service mochi-github-sync.service mochi-github-sync.timer; do install -m 644 "$D/$u" /etc/systemd/system/; done
 systemctl daemon-reload
-systemctl enable --now mochid.socket mochi-mirror.path mochi-github-sync.timer
+# the daemon (switch-daemon.sh) and the per-connection socket both listen on 7878: keep whichever is enabled
+if systemctl is-enabled -q mochid.service 2>/dev/null; then systemctl enable --now mochi-mirror.path mochi-github-sync.timer
+else systemctl enable --now mochid.socket mochi-mirror.path mochi-github-sync.timer; fi
 # the forge page now comes from the canonical store, not from an import of GitHub's main
 systemctl disable --now mochi-forge.timer 2>/dev/null || true

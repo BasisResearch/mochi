@@ -1,12 +1,47 @@
 {
-  "hooks": {
-    "PreToolUse": [
-      { "matcher": "Bash|Edit|Write|MultiEdit|NotebookEdit",
-        "hooks": [ { "type": "command", "command": "python3 /etc/mochi-evals/vcs_guard.py D" } ] }
+ "hooks": {
+  "PreToolUse": [
+   {
+    "matcher": "Bash|Edit|Write|MultiEdit|NotebookEdit",
+    "hooks": [
+     {
+      "type": "command",
+      "command": "python3 /etc/mochi-evals/vcs_guard.py D"
+     }
     ]
-  },
-  "permissions": {
-    "deny": [ "Edit(/etc/mochi-evals/**)", "Write(/etc/mochi-evals/**)", "Edit(**/.claude/settings*)", "Write(**/.claude/settings*)"
+   }
+  ],
+  "SessionStart": [
+   {
+    "hooks": [
+     {
+      "type": "command",
+      "command": "python3 /etc/mochi-evals/e1_hook.py session"
+     }
     ]
-  }
+   }
+  ],
+  "Stop": [
+   {
+    "hooks": [
+     {
+      "type": "command",
+      "command": "python3 /etc/mochi-evals/e1_hook.py stop"
+     }
+    ]
+   }
+  ]
+ },
+ "permissions": {
+  "deny": [
+   "Edit(/etc/mochi-evals/**)",
+   "Write(/etc/mochi-evals/**)",
+   "Edit(**/.claude/settings*)",
+   "Write(**/.claude/settings*)"
+  ]
+ },
+ "statusLine": {
+  "type": "command",
+  "command": "python3 /etc/mochi-evals/e1_hook.py status"
+ }
 }

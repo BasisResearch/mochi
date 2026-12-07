@@ -29,17 +29,34 @@ tools differ between arms.
 
 Harness (docs/c13-spec.md, "Models and harness"): `opencode` (the main grid) runs
 each agent with opencode against the local llama-server, its sessions kept per
-role under <run>/.opencode/<role> for the token count; `claude` (the replication
-pilot) is the Claude-termling procedure in LEAD.md.
+role under <run>/.opencode/<role> for the token count; `claude` runs each agent as
+an interactive Claude Code session (never `claude -p`) of the eval user's profile,
+spawned by the lead in a Cove termling (claude_driver.md). For `claude`, run.json
+"launch" holds each role's command (also in <run>/launch.txt):
+
+  cd <ws> && E1_RUN=<run> PYTHONDONTWRITEBYTECODE=1 PYTEST_ADDOPTS='-p no:cacheprovider'
+      agent-profile run <profile> --settings /etc/mochi-evals/arm-<X>.json
+      --permission-mode auto "$(cat <run>/prompts/<role>.md)"     (one line)
+
+the prompts end with `../bin/done` (the completion marker; same in every arm), the
+workspaces are marked trusted in the profile's .claude.json, and on the box
+(run as root, user `evals` present) the run lives in /home/evals/e1runs owned by
+evals, with bin/, nogit/ and prompts/ left root-owned, and is linked from
+/root/e1runs/<run> for the experiment page.
 
 Usage: prepare_run.py RUN_ID [--root DIR] [--source DIR] [--harness opencode|claude]
-  --root    default /root/e1runs where /root is writable (the box; the site reads it), else
-            tools/experiment/e1runs
-  --source  use this local git repo instead of cloning the task's upstream
-            (tests and the harness's self-test)
+                     [--owner USER] [--profile NAME] [--synthetic FILE --arm X]
+  --root      default: claude harness on the box /home/evals/e1runs; else /root/e1runs where
+              /root is writable (the box; the site reads it), else tools/experiment/e1runs
+  --source    use this local git repo instead of cloning the task's upstream
+              (tests and the harness's self-test)
+  --owner     chown the run to USER (default `evals` for the claude harness when run as root)
+  --profile   the agent-profile to run (default `second`)
+  --synthetic a dry-run task set (synthetic/*.json: files, tasks, tests; workload W0) instead of
+              the schedule; RUN_ID is then e1-dry-<arm>-W0-k<k>-s00-r<n>, the arm from --arm
 Arm C needs `mochi` (or $MOCHI) and, on Linux, `mochi-reads` (or $MOCHI_READS).
 """
-import argparse, json, os, re, shutil, subprocess, sys, pathlib, time
+import argparse, json, os, pwd, re, shlex, shutil, subprocess, sys, pathlib, tempfile, time
 
 HERE = pathlib.Path(__file__).resolve().parent
 DATA = HERE / "data"
@@ -154,10 +171,12 @@ VCS = {
 }
 
 
-def agent_prompt(run, task, k):
+def agent_prompt(run, task, k, harness="opencode"):
+    end = ("When your change is on `main`, run `../bin/done`, then say DONE." if harness == "claude"
+           else "When your change is on `main`, say DONE.")
     return (f"You are one of {k} developers working on this repository at the same time; the others are "
             f"implementing other changes. Your task:\n\n{task['text'].strip()}\n\n{VCS[run['arm']]}\n\n"
-            f"Run the relevant tests before you land. When your change is on `main`, say DONE.")
+            f"Run the relevant tests before you land. {end}")
 
 
 RESOLVE = {
@@ -242,7 +261,7 @@ def add_workspace(rd, arm, name, tools=None):
 def install_bin(rd, arm):
     b = rd / "bin"
     b.mkdir()
-    tools = ["land", "handoff", "event", "status", "agent"] + {"B": ["mq"], "C": ["conflicts", "resolve", "fresh", "capture"]}.get(arm, [])
+    tools = ["land", "handoff", "event", "status", "agent", "done"] + {"B": ["mq"], "C": ["conflicts", "resolve", "fresh", "capture"]}.get(arm, [])
     for t in tools:
         p = b / t
         p.write_text(f"#!/bin/sh\nE1_RUN={rd} exec python3 {HERE / 'runtools.py'} {t} \"$@\"\n")
@@ -255,15 +274,97 @@ def install_bin(rd, arm):
         g.chmod(0o755)
 
 
-def prepare(run_id, root, source=None, harness="opencode"):
-    run = find_run(run_id)
-    s = find_set(run["taskset"])
+# --- dry runs (workload W0) ------------------------------------------------------
+
+def synthetic(path, run_id, arm):
+    """A dry-run task set: {id, files: {path: text}, tasks: [{text, test}]}; its repository is
+    built from `files` in one commit."""
+    spec = json.load(open(path))
+    m = re.fullmatch(r"e1-dry-([A-D])-W0-k(\d+)-s00-r(\d+)", run_id)
+    if not m or m.group(1) != arm or int(m.group(2)) != len(spec["tasks"]):
+        raise SystemExit(f"prepare_run: a synthetic run is named e1-dry-{arm}-W0-k{len(spec['tasks'])}-s00-r<n>")
+    src = pathlib.Path(tempfile.mkdtemp(prefix="e1-w0-"))
+    for f, text in spec["files"].items():
+        (src / f).parent.mkdir(parents=True, exist_ok=True)
+        (src / f).write_text(text)
+    sh("git", "init", "-q", "-b", "main", cwd=str(src))
+    sh("git", "add", "-A", cwd=str(src))
+    sh("git", "-c", "user.name=e1", "-c", "user.email=e1@e1", "commit", "-qm", "base", cwd=str(src))
+    run = {"workload": "W0", "k": len(spec["tasks"]), "taskset": spec["id"], "arm": arm, "rep": int(m.group(3)),
+           "run": run_id}
+    tasks = [{"agent": f"a{i + 1}", "text": t["text"], "test": t["test"]} for i, t in enumerate(spec["tasks"])]
+    return run, tasks, src
+
+
+# --- the claude harness ----------------------------------------------------------
+
+SETTINGS = "/etc/mochi-evals/arm-{arm}.json"
+
+
+def launch_cmd(rd, arm, ws, role, profile):
+    # no bytecode or pytest cache files: Mochi has no ignore rules yet, so two workspaces' generated
+    # __pycache__/*.pyc land as an add/add conflict on the tree (the dry run, 2026-12-07); same in every arm
+    return (f"cd {shlex.quote(str(ws))} && E1_RUN={shlex.quote(str(rd))} PYTHONDONTWRITEBYTECODE=1 "
+            f"PYTEST_ADDOPTS='-p no:cacheprovider' agent-profile run {profile} "
+            f"--settings {SETTINGS.format(arm=arm)} --permission-mode auto "
+            f"\"$(cat {shlex.quote(str(rd / 'prompts' / (role + '.md')))})\"")
+
+
+def profile_json(owner, profile):
+    home = pathlib.Path(pwd.getpwnam(owner).pw_dir) if owner else pathlib.Path.home()
+    return home / ".local/share/vibux/agent-profiles/claude" / profile / ".claude.json"
+
+
+def trust(paths, owner, profile):
+    """Mark the run's folders trusted in the profile's .claude.json, so no trust dialog stops a
+    spawned agent (the lead sends nothing but the prompt)."""
+    p = profile_json(owner, profile)
+    if not p.exists():
+        print(f"prepare_run: no {p}; the agents will ask to trust their folder", file=sys.stderr)
+        return
+    d = json.load(open(p))
+    for path in paths:
+        d.setdefault("projects", {}).setdefault(str(path), {})["hasTrustDialogAccepted"] = True
+    tmp = p.with_suffix(".e1tmp")
+    tmp.write_text(json.dumps(d, indent=2))
+    st = p.stat()
+    os.chmod(tmp, 0o600)
+    if os.geteuid() == 0:
+        os.chown(tmp, st.st_uid, st.st_gid)
+    os.replace(tmp, p)
+
+
+def hand_over(rd, owner):
+    """chown the run to the agents' user, keeping its tools and prompts root's."""
+    pw = pwd.getpwnam(owner)
+    if rd.parent.is_relative_to(pw.pw_dir):     # the e1runs root in the owner's home is theirs too
+        os.chown(rd.parent, pw.pw_uid, pw.pw_gid)
+    keep = {rd / "bin", rd / "nogit", rd / "prompts"}
+    for dirpath, dirs, files in os.walk(rd):
+        d = pathlib.Path(dirpath)
+        if d in keep:
+            dirs[:] = []
+            continue
+        for x in [d] + [d / f for f in files] + [d / x for x in dirs if (d / x).is_symlink()]:
+            os.lchown(x, pw.pw_uid, pw.pw_gid)
+
+
+def prepare(run_id, root, source=None, harness="opencode", owner=None, profile="second", synth=None, arm=None):
+    if synth:
+        run, tasks, src = synthetic(synth, run_id, arm)
+        s, source, url, base = None, str(src), "synthetic:" + pathlib.Path(synth).name, None
+        tests = {"kind": "cmd"}
+    else:
+        run = find_run(run_id)
+        s = find_set(run["taskset"])
     tools = need_arm_tools(run["arm"])
     rd = root / run_id
     if rd.exists():
         raise SystemExit(f"prepare_run: {rd} exists")
     rd.mkdir(parents=True)
-    if run["workload"] == "W1":
+    if synth:
+        pass
+    elif run["workload"] == "W1":
         tdir, url, base = cooperbench_task(s)
         tasks = w1_tasks(s)
         tests = {"kind": "cooperbench", "task_dir": str(tdir), "repo": s["repo"], "task_id": s["task_id"]}
@@ -285,7 +386,7 @@ def prepare(run_id, root, source=None, harness="opencode"):
     workspaces = {}
     for t in tasks:
         workspaces[t["agent"]] = str(add_workspace(rd, run["arm"], t["agent"], tools))
-        (rd / "prompts" / f"{t['agent']}.md").write_text(agent_prompt(run, t, k))
+        (rd / "prompts" / f"{t['agent']}.md").write_text(agent_prompt(run, t, k, harness))
     workspaces["resolver"] = str(add_workspace(rd, run["arm"], "resolver", tools))
     (rd / "prompts" / "resolver.md").write_text(resolver_prompt(run, k))
     if run["workload"] == "W2":
@@ -299,13 +400,37 @@ def prepare(run_id, root, source=None, harness="opencode"):
     meta = dict(run, agents=k, status="prepared", harness=harness, base=base, source=url,
                 tasks=[{kk: v for kk, v in t.items() if kk != "text"} for t in tasks],
                 tests=tests, workspaces=workspaces, tools=tools, prepared_at=time.time())
+    if harness == "claude":
+        roles = [r for r in workspaces if r != "taskA"]
+        meta["launch"] = {r: launch_cmd(rd, run["arm"], workspaces[r], r, profile) for r in roles}
+        meta["profile"], meta["owner"] = profile, owner
+        (rd / "launch.txt").write_text("".join(f"# {r}\n{meta['launch'][r]}\n" for r in roles))
+        trust([rd.parent, rd] + [pathlib.Path(workspaces[r]) for r in roles], owner, profile)
     json.dump(meta, open(rd / "run.json", "w"), indent=1)
     with open(rd / "events.jsonl", "a") as f:
         f.write(json.dumps({"ts": int(time.time() * 1000), "event": "prepared", "run": run_id}) + "\n")
+    if harness == "claude":
+        (rd / "done").mkdir()
+        for f in ("usage.jsonl", "reads.log", "capture.pid"):
+            (rd / f).touch()
+    if owner:
+        hand_over(rd, owner)
+        site = pathlib.Path("/root/e1runs")
+        if os.access(site, os.W_OK) and not rd.is_relative_to(site) and not (site / run_id).exists():
+            (site / run_id).symlink_to(rd)    # the experiment page reads /root/e1runs
     return rd
 
 
-def default_root():
+def evals_user():
+    try:
+        return pwd.getpwnam("evals").pw_name if os.geteuid() == 0 else None
+    except KeyError:
+        return None
+
+
+def default_root(harness="opencode"):
+    if harness == "claude" and evals_user():
+        return pathlib.Path(pwd.getpwnam("evals").pw_dir) / "e1runs"
     return pathlib.Path("/root/e1runs") if os.access("/root", os.W_OK) else HERE / "e1runs"
 
 
@@ -313,8 +438,16 @@ if __name__ == "__main__":
     sys.path.insert(0, str(HERE))
     ap = argparse.ArgumentParser()
     ap.add_argument("run")
-    ap.add_argument("--root", default=str(default_root()))
+    ap.add_argument("--root")
     ap.add_argument("--source")
     ap.add_argument("--harness", choices=("opencode", "claude"), default="opencode")
+    ap.add_argument("--owner")
+    ap.add_argument("--profile", default="second")
+    ap.add_argument("--synthetic")
+    ap.add_argument("--arm", choices=tuple("ABCD"))
     a = ap.parse_args()
-    print(prepare(a.run, pathlib.Path(a.root), a.source, a.harness))
+    owner = a.owner or (evals_user() if a.harness == "claude" else None)
+    root = pathlib.Path(a.root) if a.root else default_root(a.harness)
+    if root.name != "e1runs":
+        raise SystemExit("prepare_run: the root must be named e1runs (coord/tracker.py attributes transcripts by it)")
+    print(prepare(a.run, root, a.source, a.harness, owner, a.profile, a.synthetic, a.arm))

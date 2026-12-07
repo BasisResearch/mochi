@@ -170,6 +170,7 @@ run $M land d; code 0; run $M land e --json; code 3; has "$out" '"p4_dropped":\[
 run $M conflicts; code 4; has "$out" "conflicted file: D.lean"
 grep -q '"event":"p4","workspace":"b"' .mochi/events.jsonl || fail "p4 event"
 cd ..
+
 # reads of a file that was conflicted and then re-created by a resolve show its path
 mkdir -p "$T/sk/src/d" && cd "$T/sk"
 printf 'a\nb\n' > src/d/F.txt; printf 'x\n' > src/G.txt
@@ -185,4 +186,62 @@ has "$out" '"reads":\["d/F.txt"\]'; has "$out" '"paths":\["d/F.txt"\]'
 run $M land --read d/F.txt e; ! printf '%s' "$out" | grep -q "removed file" || fail "showKey printed a removed-file placeholder"
 grep -q "removed file" .mochi/events.jsonl && fail "event log has a removed-file placeholder"
 cd ..
+# C17: the elaborated-facts gate (P1-P3; docs/proof-plan-c17.md). `leanfacts`
+# elaborates and writes the facts, `mochi land` gates on them. Skipped when
+# `leanfacts` is not built, since it links Lean's elaborator.
+if [ -x "$B/leanfacts" ]; then
+  LF=$B/leanfacts
+  mkdir gate && cd gate && mkdir src
+  cp "$B/../../../lean-toolchain" .
+  printf 'namespace G\n\ntheorem key (n : Nat) : n + 0 = n := Nat.add_zero n\n\ntheorem two : 2 = 2 := rfl\n\nend G\n' > src/G.lean
+  $M init >/dev/null; $M snapshot --agent setup src >/dev/null
+  printf '# C17 gate policy\npin G.key\n' > .mochi/pinned
+  $LF . write >/dev/null 2>&1 || fail "leanfacts write"
+  # P1: weakening a pinned statement is flagged
+  run $M workspace new p1 --base 1; code 0
+  printf 'namespace G\n\ntheorem key (n : Nat) : 0 + n = n := Nat.zero_add n\n\ntheorem two : 2 = 2 := rfl\n\nend G\n' > ws/p1/G.lean
+  $LF . write p1 >/dev/null 2>&1 || fail "leanfacts write p1"
+  run $M land p1 --json; code 3
+  has "$out" '"how":"exact"'; has "$out" '"pinned_changed":\["G.key"\]'
+  grep -q '"event":"gate","workspace":"p1"' .mochi/events.jsonl || fail "gate event"
+  grep -q '"flag":"gate"' .mochi/events.jsonl || fail "gate flag event"
+  # the exact verdict recomputed from the store agrees
+  set +e; $LF . gate >/dev/null 2>&1; rc=$?; set -e
+  [ "$rc" = 3 ] || fail "leanfacts gate exit $rc, expected 3"
+  # P2 and P3: a proof replaced by `sorry` gains sorryAx and loses the theorem
+  $LF . write >/dev/null 2>&1
+  run $M workspace new p2 --base 2; code 0
+  printf 'namespace G\n\ntheorem key (n : Nat) : 0 + n = n := Nat.zero_add n\n\ntheorem two : 2 = 2 := by sorry\n\nend G\n' > ws/p2/G.lean
+  $LF . write p2 >/dev/null 2>&1
+  run $M land p2 --json; code 3
+  has "$out" '"new_axioms":\[{"decl":"G.two","axiom":"sorryAx"}\]'
+  has "$out" '"theorems_lost":\["G.two"\]'
+  # an unrelated change passes
+  $LF . write >/dev/null 2>&1
+  run $M workspace new p3 --base 3; code 0
+  printf 'namespace G\n\ntheorem key (n : Nat) : 0 + n = n := Nat.zero_add n\n\ntheorem two : 2 = 2 := by sorry\n\ntheorem three : 3 = 3 := rfl\n\nend G\n' > ws/p3/G.lean
+  $LF . write p3 >/dev/null 2>&1
+  run $M land p3 --json; code 0; has "$out" '"ok":true'
+  has "$out" '"gate":{"how":"exact","ok":true'
+  # an approval lets a pinned statement change
+  printf 'pin G.key\napprove G.key\n' > .mochi/pinned
+  $LF . write >/dev/null 2>&1
+  run $M workspace new p4 --base 4; code 0
+  printf 'namespace G\n\ntheorem key (n : Nat) : n + 0 = n := Nat.add_zero n\n\ntheorem two : 2 = 2 := by sorry\n\ntheorem three : 3 = 3 := rfl\n\nend G\n' > ws/p4/G.lean
+  $LF . write p4 >/dev/null 2>&1
+  run $M land p4 --json; code 0; has "$out" '"pinned_changed":\[\]'
+  # stale facts are reported, not used
+  run $M workspace new p5 --base 5; code 0
+  printf 'namespace G\n\ntheorem key (n : Nat) : n + 0 = n := Nat.add_zero n\n\nend G\n' > ws/p5/G.lean
+  $LF . write p5 >/dev/null 2>&1
+  run $M land p5 --json; code 0; has "$out" '"how":"stale-facts"'
+  # without a policy the gate is off
+  printf '' > .mochi/pinned
+  run $M workspace new p6 --base 6; code 0
+  printf 'namespace G\n\ntheorem key (n : Nat) : 0 + n = n := Nat.zero_add n\n\nend G\n' > ws/p6/G.lean
+  run $M land p6 --json; code 0; has "$out" '"how":"off"'
+  cd ..
+  echo "C17 gate: ok"
+fi
+
 echo "agent workflow: ok"

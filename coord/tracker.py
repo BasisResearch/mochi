@@ -20,7 +20,7 @@ REPO = HERE.parent
 now = dt.datetime.now().astimezone()
 
 # --- E1: tokens by run ---------------------------------------------------------------
-RUN_ID = r"e1-(?:\d{4}|pilot)-[A-D]-W\d-k\d+-s\d\d-r\d"
+RUN_ID = r"e1-(?:\d{4}|pilot|dry)-[A-D]-W\d-k\d+-s\d\d-r\d+"
 RUN_DIR = re.compile(r"e1runs-(" + RUN_ID + r")-(?:mochi-ws-)?(a\d+|resolver)$")
 KINDS = ("input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
 VCS_CMD = re.compile(r"\.\./bin/(land|handoff|conflicts)|\b(git|mochi|jj)\s+(status|log|diff|show|commit|add|snapshot|describe|fetch|branch|checkout|switch)\b")
@@ -49,8 +49,9 @@ def classify_cmds(cmds, role):
 
 def runs_tokens(projects):
     best = {}
-    for f in glob.glob(os.path.join(projects, "*e1runs*", "*.jsonl")):
-        m = RUN_DIR.search(os.path.basename(os.path.dirname(f)))
+    # a session's subagents write their own transcripts under <project>/<session>/subagents/
+    for f in glob.glob(os.path.join(projects, "*e1runs*", "**", "*.jsonl"), recursive=True):
+        m = RUN_DIR.search(os.path.basename(os.path.relpath(f, projects).split(os.sep)[0]))
         if not m:
             continue
         run, role = m.groups()

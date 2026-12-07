@@ -24,7 +24,7 @@ lands, these entries go.
 | `ckLoop`, `ckWrite` | Write each checkpoint to `.mochi/head` by stepping `Mochi.Crash.ckNext` from `.begin b` (of its `toList`: the crash model's writer takes a byte list), performing each system call with `sys`, until it reports or stops (`ckpt_atomic` is about this program). A failed write is not an error: the next load replays. |
 | `forge` | `mochi forge QUERY`: parses the query with `Forge.Api.parseQuery`, refuses a missing `.mochi`, reads `.mochi/head` with `readArr`, and runs `runProc` with a `make` that runs `Forge.Fast.serveC` as `shellServe` does: through the checkpoint, without the objects first, with them if asked. It keeps the plain actions and passes them through `Mochi.Crash.batchOf`, with no checkpoint written. `Forge.Fast.serveC_eq`: on files `mochi` produced, this prints exactly `Forge.Api.serve`, whose batch is always empty (`Forge.Api.forge_readonly`). So the process only boots and prints one JSON answer (`Forge.Api.serve_decode`). |
 | `readOrEmpty` | Reads a file as bytes; an absent file reads as `[]`. Used for `DIR/.mochi/base`. |
-| `agent` | `mochi workspace`, `land`, `conflicts`, `resolve` (C13): walks the command's directory (`ACmd.dir?`) if it exists, reads its `.mochi/base` and `.mochi/reads` (empty if absent) and the clock (`Std.Time.Timestamp.now`, milliseconds since the epoch, used only for event timestamps), then runs `runProc` with `make` = `Mochi.Crash.batchOf` of `Agent.runA` and no checkpoint. The core decides everything else, including the exit code and the event lines. |
+| `agent` | `mochi workspace`, `land`, `conflicts`, `resolve` (C13): walks the command's directory (`ACmd.dir?`) if it exists, reads its `.mochi/base` and `.mochi/reads`, C17's gate inputs `.mochi/pinned`, `.mochi/facts` and `WS/.mochi/facts` (all empty if absent, and then the gate reports that it did not run) and the clock (`Std.Time.Timestamp.now`, milliseconds since the epoch, used only for event timestamps), then runs `runProc` with `make` = `Mochi.Crash.batchOf` of `Agent.runA` and no checkpoint. The core decides everything else, including the exit code and the event lines. |
 | `codeOf` | The process's exit code from performed messages: the core's last `exit` if there is one, else 0 unless a message was an error. `runProc` uses it for the messages it performs (after the acknowledgement, or at once without a batch). |
 | `lockStore` | If `.mochi` exists, opens `.mochi/lock` and takes an exclusive `flock` on it. Unproved decision: `mochi` processes run one at a time, which is the store protocol's model (one process); parallel agents would otherwise load the same state and both write change `n + 1`. |
 | `run` | For `checkout`/`land`/`conflicts` (`Agent.parseA`), refuses (unproved) if there is no `.mochi`, then calls `agent` (no checkpoint is written; the next command replays the records since the last one). Otherwise: For `search ARGS`, refuses (unproved) if there is no `.mochi`, then runs `runProc` with a `make` that has no batch and no checkpoint and whose messages are `Search.run ARGS` (proved core, `spec/Mochi/Search/`) on the bytes the boot reported: a read-only command. Sends `forge ...` to `forge`. Otherwise calls `Cli.parse`; reads `.mochi/head` with `readArr`; decides (unproved) to refuse commands other than `init`/`recover` when there is no `.mochi`, and gives `init`/`recover` a `make` with no batch; for `snapshot DIR`, runs `walk DIR`; runs `runProc` with the command's `make`, which runs `Fast.runCB` on the head and the reported log without the objects, and again with the reported objects only if asked (as `CkptRefine.shellRun`), and splits its actions into `Mochi.Crash.batchOf` of the plain actions and the checkpoints; exit code 0 unless a message was an error or the protocol stopped. |
@@ -169,12 +169,49 @@ Also trusted, as for every Lean program: the Lean compiler and runtime, the
 `git` and `sh` binaries' exit behaviour (not their output), and the C
 implementations behind `ByteArray`, `Std.HashMap` and `IO`.
 
+## Lean facts in process (C17; `docs/proof-plan-c17.md`)
+
+Mochi imports Lean as a library and runs the elaborator on the repository it
+is storing. `spec/Mochi/Shell/LeanFacts.lean` is the only part that does.
+
+| Entry | What it does | Logic of its own |
+|---|---|---|
+| `elabMod` | Elaborates one module's *text* with `Lean.Elab.runFrontend`, imports resolved from the olean cache earlier modules wrote, and writes its olean. Sets `enableInitializersExecution` first, because `withImporting` clears the flag when it returns | none; the order comes from `Facts.order`, which `Facts.ordered` checks |
+| `projectWhere`, `project`, `ownDecls` | For every constant of an environment, calls the proved `Facts.ofConstWith`/`ofGeneratedWith`/`ofImportedWith` with its name, kind, type, value, source range and the module it came from | choosing a repository path (the module is one of the repository's) over none, and which of the three constructors applies |
+| `refNames` | A constant's references without duplicates. A performance measure only: the graph reads references by membership (`Facts.uses_congr_refs`), so no answer depends on it | none |
+| `importedBase` | Imports the toolchain modules `Facts.externalImports` names and projects them once | none |
+| `elabSlice`, `elabOwn`, `rawOfFiles` | Elaborate the repository, or a slice of it, in the checked order. A slice per process: each in-process elaboration imports its dependencies afresh and runs their initializers, which leaves global state behind that cannot be freed | none |
+| `readRaw`, `readGroup` | Read the whole report off the oleans: the inner modules and the toolchain in one import, then each of `Facts.rootModules` in its own, because two `lean_exe` roots both declare `main` and cannot go into one environment | the grouping, which only decides what is imported together |
+| `rawIncr` | The incremental pass: reuses a module whose cache entry is `Facts.ModCache.freshIx` (the index form of the core's rule, proved equal to it by `freshIx_eq`) and elaborates every other, maintaining `Facts.ifaceIx` | none |
+
+Trusted about Lean: that `runFrontend` elaborates a module as `lean` would,
+that `Environment.constants` holds exactly the constants it elaborated, that
+`declRangeExt` reports where each was written, and that elaboration is
+`Facts.ElabLocal` — what it reports for a module is determined by the
+module's source and the interfaces of the constants its report refers to.
+`ElabLocal` is a hypothesis of `Facts.incrRaw_eq`, not an axiom: without it
+the incremental report is simply not claimed to be the full one.
+
+## `leanfacts` (`spec/LeanFacts.lean`)
+
+| Function | What it does |
+| --- | --- |
+| `readBytes` | Reads a file as bytes; an absent file reads as `[]`. Used for `.mochi/objects` and `.mochi/log`. Unlike `mochi search`, `leanfacts` does not run the store protocol: it reads the two files as they are, so a torn tail is reported as a load error instead of being recovered. |
+| `sysroot` | The Lean toolchain to elaborate with: `LEAN_SYSROOT` if set, else `lean --print-prefix`. The override matters because `leanfacts` runs in the store's directory, where elan would otherwise pick the default toolchain and not the one the binary was built with. |
+| `graphOf`, `elabFacts` | Runs the elaborator (`rawIncr`) on the repository's Lean files and builds `Facts.Graph`. `elabFacts` reads the incremental cache from `.mochi/facts-cache/cache.bin` and writes it back (`Facts.parseCache`/`renderCache`, a proved round trip); an unreadable cache is empty, which only costs re-elaboration. |
+| `walkWs` | Every `.lean` file under a workspace (`.mochi` and `.lake` not entered), as `mochi`'s `walk` does. A workspace's facts come from its files, not from the store: the agent's edits are not in the store yet. |
+| `write` | `leanfacts DIR write` elaborates `main` and writes `.mochi/facts`; `leanfacts DIR write WS` elaborates workspace `WS` and writes `WS/.mochi/facts`. Each is `Facts.renderFactsFile` of the proved `Facts.factsOf` and the change the facts are labelled with (`main`'s tip, or the workspace's base from `.mochi/base`). These are the gate inputs `mochi land` reads; nothing else writes them, and `facts_eq_f_log` is why any agent can recompute and check them. |
+| `gate` | `leanfacts DIR gate` recomputes the gate for the last landing exactly, from the store: the Lean files of `main` without the landing and of the head (the proved `Facts.gateSources`), elaborated, through `Facts.gateVerdictAt`. Prints the verdict, exits 3 if flagged, and leaves `main`'s facts in `.mochi/facts` for the next landing. |
+| `main` | Loads the store with `Fast.FState.load`, takes the Lean files from C9's `Search.fastSource` (`facts_twin`: the source the log replays to), and prints the answer of one proved query: `facts`, `obligations`, `axioms`, `deps`, `uses`, or the P1-P3 `gate` report between two landed changes. Read-only: it writes nothing but the olean cache under `.mochi/facts-cache`. |
+
 ## Test drivers (not shipped)
 
 `spec/GitTest.lean` (`gittest`), `spec/ImplCheck.lean` (`impl_check`, the
 randomised differential checks), `spec/Prof.lean` (`prof`, phase timings) and
-`spec/LandProf.lean` (`landprof`, the phases of `mochi land`) read files and
-print results; they are evidence, not part of any binary.
+`spec/LandProf.lean` (`landprof`, the phases of `mochi land`) and
+`spec/FactsCheck.lean` (`factscheck`, C17's axiom, text-reader and
+incrementality checks) read files and print results; they are evidence, not
+part of any binary.
 
 `@[csimp]` lemmas (`LSnap.apply_eq_applyF`, `FState.submit_eq_submitF`,
 `Agent.addC_eq_addCF`, `Agent.declReads_eq_declReadsF`, `Agent.spanIn_eq_spanInF`,

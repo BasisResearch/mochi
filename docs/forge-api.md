@@ -158,20 +158,30 @@ things fetched are the site's own JSON files.
 
 `tools/forge_site.py OUT NAME=REPO ...` writes the multi-project site: the
 project list at `/` and each project at `/<project>/`. Per project it runs
-`bundle`, `histories`, a `search` per proof marker, and `change N` per change
-when there are few enough (it prints what it skipped), and writes
+three queries, `site` (`Forge/Site.lean`: everything the viewer shows,
+including landings with their flags, what each change edited, declarations,
+the obligation queue and progress), `histories` and `raws`, colours each
+file's lines with Pygments, and writes
 
     <project>/index.html        the page, with every answer but the blames
-    <project>/blame/<path>.json one file's blame, fetched when it is opened
-    <project>/change/<id>.json  what one change edited, fetched when it is opened
-    <project>/raw/<path>        the file itself, byte for byte (`raws`)
-    <project>/bundle.json       the whole bundle: the Download bundle link, and
-                                the line index the search box fetches
+    <project>/blame/<path>.json    one file's blame, fetched when it is opened
+    <project>/hl/<path>.json       its lines' colours, from a real lexer
+    <project>/outline/<path>.json  its declarations, with `sorry` marks
+    <project>/change/<id>.json     what one change edited
+    <project>/raw/<path>           the file itself, byte for byte (`raws`)
+    <project>/bundle.json          the whole bundle: the Download bundle link,
+                                   and the line index the search box fetches
 
 so a page stays small however big the repository is: Mochi's own repository
-is a 205 kB page, 4 MB of raw files and a 6.6 MB bundle nobody loads unless
-they search. Serve the site over http; `file://` fetches are refused by the
-browser.
+is a 212 kB page, 4.4 MB of raw files, 13 MB of colours (one file at a time)
+and a 7 MB bundle nobody loads unless they search. Serve the site over http;
+`file://` fetches are refused by the browser. Colours need Pygments at build
+time; without it the code is plain and the script says so.
+
+`tools/site_check.py SITE_DIR` opens every view in Firefox under Marionette,
+waits for each to settle, and fails on a 4xx or 5xx response, an error the
+page raised, or a view that never finished loading. It writes a screenshot of
+each view.
 
 A path written inside a file points at the repository, not at the page: the
 viewer resolves relative `src` and `href` against the file's own directory,

@@ -12,6 +12,10 @@ The design is `docs/experiment-plan.md`; what is fixed before any run is `PREREG
 | `prepare_run.py` | materialises one run: repository, workspaces, prompts, `bin/` tools |
 | `runtools.py` | the run's `bin/land` (per arm), `bin/handoff`, `bin/mq` (arm B's queue), `bin/event`; all log to `events.jsonl` |
 | `LEAD.md` | the lead termling's procedure: Cove frames, spawn, wait, steer, grade (never `claude -p`) |
+| `claude_driver.md`, `claude_driver.py` | the claude harness: Claude Code agents as `evals` on the box; spawns, status/wait (completion from `../bin/done` and the Stop hook), finish |
+| `meter.py` | tokens per role and run from the agents' transcripts, and the weekly-usage share, into run.json and the page's budget |
+| `guard/` | the per-arm Claude Code settings (`/etc/mochi-evals`): `vcs_guard.py` and `e1_hook.py` (spawned / turn_end / weekly usage) |
+| `synthetic/` | dry-run task sets (workload W0, `prepare_run.py --synthetic`), never in the schedule |
 | `grade_run.py` | grades a finished run into `outcome.json` |
 | `analysis/analyze.py` | the preregistered analysis (`--selftest` plants effects and checks it finds them) |
 | `../../coord/tracker.py runs` | tokens per run and role, from the transcript folders |

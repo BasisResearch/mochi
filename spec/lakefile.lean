@@ -6,6 +6,13 @@ package mochi
 @[default_target]
 lean_lib Mochi
 
+/-- C17's Lean facts (`docs/proof-plan-c17.md`). Its own library, because it
+imports Lean as a library and `mochi` should not link Lean's elaborator to
+run `mochi log`. `leanfacts` is the command that does. -/
+@[default_target]
+lean_lib MochiFacts where
+  roots := #[`Mochi.Facts.Main]
+
 /-- The C shim for `fsync` (`F_FULLFSYNC` on macOS) and `truncate`, which Lean's
 runtime does not expose. Trusted; listed in `docs/TCB.md`. -/
 target mochiFs pkg : System.FilePath := do
@@ -42,6 +49,18 @@ lean_exe prof where
 /-- Development profiler for the history import; not shipped (TCB.md, test drivers). -/
 lean_exe mogiprof where
   root := `MogiProf
+
+/-- Development driver for C17's Lean facts; not shipped (TCB.md, test drivers). -/
+lean_exe factscheck where
+  root := `FactsCheck
+  supportInterpreter := true
+
+/-- `leanfacts`: the elaborated facts of a Mochi store (C17). Linked against
+Lean's own libraries, which is why it is its own executable and not a
+subcommand of `mochi`. -/
+lean_exe leanfacts where
+  root := `LeanFacts
+  supportInterpreter := true
 
 /-- Development profiler for `mochi land`; not shipped (TCB.md, test drivers). -/
 lean_exe landprof where

@@ -4,6 +4,7 @@ import Mochi.Impl.Agent.Queue
 import Mochi.Impl.Agent.Decls
 import Mochi.Impl.Agent.P4
 import Mochi.Impl.Fast.LoadAppend
+import Mochi.Facts.Land
 
 /-!
 # C13: the agent workflow commands, as a pure function
@@ -72,6 +73,15 @@ structure Input where
   base : Bytes := []
   /-- `WS/.mochi/reads`, written by the read-set capture (empty if absent). -/
   reads : Bytes := []
+  /-- `.mochi/pinned`: the proof gate's policy (C17; empty if absent, and
+  then the gate is off). -/
+  pinned : Bytes := []
+  /-- `.mochi/facts`: the elaborated facts of `main`, written by `leanfacts`
+  (empty if absent). -/
+  facts : Bytes := []
+  /-- `WS/.mochi/facts`: the elaborated facts of the workspace, written by
+  `leanfacts write WS` (empty if absent). -/
+  wsFacts : Bytes := []
   /-- `land`/`resolve` with the Linux capture: the workspace-relative name of the
   barrier the read set was cut at (`ReadHook.capturedReads`), else empty. A landing
   records it in `WS/.mochi/start`, so the next landing's reads start there
@@ -169,6 +179,15 @@ def startFile (dir : String) : String := dir ++ "/.mochi/start"
 /-- Written (empty) by `workspace new`: its open is the new workspace's first start
 mark, so a re-created workspace does not inherit its predecessor's reads. -/
 def createdMark : String := ".mochi/created"
+
+/-- `.mochi/pinned`: the proof gate's policy (C17). -/
+def pinnedFile : String := ".mochi/pinned"
+
+/-- `.mochi/facts`: the elaborated facts of `main` (C17). -/
+def factsFile : String := ".mochi/facts"
+
+/-- `WS/.mochi/facts`: the elaborated facts of a workspace (C17). -/
+def wsFactsFile (dir : String) : String := dir ++ "/.mochi/facts"
 def eventsFile : String := ".mochi/events.jsonl"
 
 def Base.render : Base → String
@@ -561,7 +580,16 @@ def landReply (inp : Input) (json : Bool) (ws : String) (dir : String) (cid : Ch
     let dflags := (declFlags S M' c (rs.map (·.1))).toOption.getD []
     let dwit := declWitnesses S M' c rs
     let dstale := Flag.stale ∈ dflags
-    let code := max (max (landExit r) xcode) (if dstale then exitFlagged else exitOk)
+    -- C17: the elaborated-facts gate (P1-P3), from the facts `leanfacts` wrote.
+    -- The workspace's base is `WS/.mochi/base`, which is what `leanfacts write WS`
+    -- labels its facts with; a workspace on the head is labelled with `main`'s tip.
+    let wsBase : Option ChangeId := match Base.parse inp.base with
+      | some (.change n) => some n
+      | _ => M'.getLast?
+    let gv := Facts.gateVerdict (Facts.parsePolicy inp.pinned) (Facts.parseFactsFile inp.facts)
+      (Facts.parseFactsFile inp.wsFacts) (M'.getLast?) wsBase r.flags
+    let code := max (max (max (landExit r) xcode) (if dstale then exitFlagged else exitOk))
+      (if gv.flagged then exitFlagged else exitOk)
     let dwJ : Json.J := .arr (dwit.map fun (j, ds) => .obj [("change", .num j), ("workspace", .str (agentOf S j)),
       ("decls", .arr (ds.map .str))])
     -- C14 P4: resolve proof-irrelevant conflicts on `main`
@@ -569,13 +597,18 @@ def landReply (inp : Input) (json : Bool) (ws : String) (dir : String) (cid : Ch
     (if dropped.isEmpty || retry then [] else [event inp.now "p4" [("workspace", .str ws), ("change", .num c.id),
       ("dropped", p4J)]]) ++
     (if json then [outJ (.obj ([("ok", .bool true), ("workspace", .str ws)] ++ reportJ src S c r ++
-      [("decl_stale", dwJ), ("p4_dropped", p4J)] ++ xj ++ [("exit", .num code)]))]
-     else reportLines src S r ++ (dwit.map fun (j, ds) =>
+      [("decl_stale", dwJ), ("p4_dropped", p4J), ("gate", .obj gv.fields)] ++ xj ++
+      [("exit", .num code)]))]
+     else reportLines src S r ++ gv.lines.map (fun t => say (t ++ "\n")) ++ (dwit.map fun (j, ds) =>
       say s!"decl-stale: {changeLabel S j} changed {", ".intercalate ds}, which this change uses\n") ++
       dropped.map fun (p, n) =>
         say s!"p4: kept main's proof of {n} ({pathStr p}); this change's proof of the same statement was dropped\n") ++
     (if dstale && !retry then [event inp.now "flag" [("workspace", .str ws), ("change", .num c.id), ("flag", .str "decl-stale"),
       ("decl_stale", dwJ)]] else []) ++
+    (if gv.how.ran then [event inp.now "gate" ([("workspace", .str ws),
+      ("change", .num c.id)] ++ gv.fields)] else []) ++
+    (if gv.flagged then [event inp.now "flag" [("workspace", .str ws), ("change", .num c.id),
+      ("flag", .str "gate"), ("gate", .obj gv.fields)]] else []) ++
     [safeWrite (baseFile dir) (Base.change cid).render.toUTF8.toList, safeWrite (readsFile dir) []] ++
     -- the next landing's captured reads start at this one's barrier
     (if inp.mark.isEmpty then [] else [safeWrite (startFile dir) (inp.mark ++ "\n").toUTF8.toList]) ++

@@ -11,7 +11,9 @@ bytes, and a clone carries the whole store).
 
 * `Req.agent cmd inp`: run the agent command `cmd` (`workspace new`, `land`,
   `conflicts`, `resolve`, ...) with what the client's shell read for it (the
-  workspace walk, its `.mochi/base` and `.mochi/reads`, the capture's barrier mark).
+  workspace walk, its `.mochi/base` and `.mochi/reads`, the capture's barrier
+  mark, and C17's gate inputs `.mochi/pinned`, `.mochi/facts` and the
+  workspace's `.mochi/facts`).
 * `Req.pull n h log`: the store after the client's: the client's objects file
   has length `n` and hash `h`, its log is `log` (a clone is a pull from empty).
 * `Req.forge q`: a forge query.
@@ -131,14 +133,16 @@ def acmd : Codec ACmd where
     cases a <;> simp [List.append_assoc, decNat_encNat, Codec.dec_enc]
 
 def input : Codec Input where
-  enc i := (list file).enc i.files ++ bytes.enc i.base ++ bytes.enc i.reads ++ string.enc i.mark ++
+  enc i := (list file).enc i.files ++ bytes.enc i.base ++ bytes.enc i.reads ++
+    bytes.enc i.pinned ++ bytes.enc i.facts ++ bytes.enc i.wsFacts ++ string.enc i.mark ++
     nat.enc i.now
   dec b := do
     let (fs, r) ← (list file).dec b; let (ba, r) ← bytes.dec r; let (rd, r) ← bytes.dec r
+    let (pn, r) ← bytes.dec r; let (fa, r) ← bytes.dec r; let (wf, r) ← bytes.dec r
     let (mrk, r) ← string.dec r; let (n, r) ← nat.dec r
-    pure ({ files := fs, base := ba, reads := rd, mark := mrk, now := n }, r)
+    pure ((⟨fs, ba, rd, pn, fa, wf, mrk, n⟩ : Input), r)
   dec_enc i rest := by
-    obtain ⟨fs, ba, rd, mrk, n⟩ := i
+    obtain ⟨fs, ba, rd, pn, fa, wf, mrk, n⟩ := i
     simp [List.append_assoc, Codec.dec_enc]
 
 def action : Codec Action where
@@ -205,8 +209,9 @@ end C
 /-! ## Encode and decode -/
 
 /-- A version byte, so a client and a server of different protocol versions
-refuse each other instead of misreading. -/
-def version : UInt8 := 1
+refuse each other instead of misreading. Version 2 added C17's gate inputs
+to `Input`. -/
+def version : UInt8 := 2
 
 def encodeReq (r : Req) : Bytes := version :: C.req.enc r
 def decodeReq : Bytes → Option Req
@@ -241,12 +246,14 @@ def sampleResps : List Resp :=
     .rmtree "ws/b", .exit 3, .appendAfter ".mochi/events.jsonl" (List.replicate 300 7)],
    .store [] [], .store (List.replicate 1000 200) [9], .fail "é\u0000\""]
 #guard sampleResps.all fun r => decodeResp (encodeResp r) == some r
-#guard (decodeResp []).isNone && (decodeResp [2, 0, 0]).isNone && (decodeResp [1, 9]).isNone
+#guard (decodeResp []).isNone && (decodeResp [3, 0, 0]).isNone && (decodeResp [1, 9]).isNone
 
 def sampleReqs : List Req :=
   [.pull 0 [] [], .pull 5000 [1, 2, 3] (List.replicate 129 1), .forge .bundle, .forge (.blame "a/b"),
    .agent (.land "alice" (some "q") "fix \"x\"" [["a", "b"]] true)
-     { files := [(["a", "b.txt"], [104, 105]), ([], [])], base := [49, 10], mark := ".mochi-barrier-7-9", now := 1765000000000 },
+     { files := [(["a", "b.txt"], [104, 105]), ([], [])], base := [49, 10],
+       pinned := [112, 105, 110, 32, 65, 10], facts := [0], wsFacts := [1, 2],
+       mark := ".mochi-barrier-7-9", now := 1765000000000 },
    .agent (.resolve ["F1", "L3"] "ws/r" "" [] false) {},
    .agent (.wsNew "n" none true) {}, .agent (.wsNew "n" (some 300) false) {},
    .agent (.conflicts true) {}, .agent (.claim "D.x@ab" "w" true) {}]

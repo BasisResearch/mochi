@@ -575,7 +575,7 @@
     "title": "mochid + remote: canonical Mochi store served at mochi.kirancodes.me; mochi clone/pull and remote land/conflicts/resolve over HTTPS through the proved landing engine and store protocol; GitHub becomes a mogi-export mirror; then develop Mochi in Mochi",
     "owner": "mochid (MBP)",
     "state": "active",
-    "blocked_on": "C18-B1 (Kiran): add the box's deploy key /var/lib/mochi/.ssh/id_ed25519.pub (ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHjAUAF5cNNO7Uvxm0pwcEvQNCUIr7Qn0zA4Bo+d3eN6) with write access to BasisResearch/mochi; C18-B2 (lead): switch agents to land via --remote (token in /etc/caddy/mochi-token) and decide when the mirror branch becomes main",
+    "blocked_on": "",
     "dep": [
       "C13",
       "C16"
@@ -654,5 +654,23 @@
     "crit": false,
     "done_when": "imported changes show the commit subject and author name in the forge; GetPut still proved",
     "evidence": ""
+  },
+  {
+    "group": "Agent surface (M1 round 2)",
+    "id": "C23",
+    "title": "The fleet develops in Mochi: every agent works in a Mochi workspace from mochi.kirancodes.me and lands with mochi land --remote; no git merges",
+    "owner": "lead",
+    "state": "active",
+    "blocked_on": "",
+    "dep": [
+      "C18",
+      "C19"
+    ],
+    "stages": [
+      2
+    ],
+    "crit": true,
+    "done_when": "every new agent task starts from mochi workspace new --remote and lands through mochid; per-agent landings, stale flags and conflicts show in the forge; GitHub only receives the hourly mirror",
+    "evidence": "2026-12-07: lead workspace from the live server in 2.4 s (384 files, base 7); lake build inside it ok; this board change is the first lead landing through mochid"
   }
 ]

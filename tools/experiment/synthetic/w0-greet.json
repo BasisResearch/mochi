@@ -1,0 +1,20 @@
+{
+ "id": "W0-k2-greet",
+ "note": "Dry run of the claude harness (never in the schedule). a1 changes greet(); a2 builds shout() on the old greet(), so if a1 lands first a2's landing is stale (it read greet.py) and its test fails on the final main: a silent fault in arm A, a stale flag in arm C. a1 is also asked to try git once, to check the guard.",
+ "files": {
+  "greet.py": "def greet(name):\n    return \"hello \" + name\n",
+  "test_greet.py": "from greet import greet\nassert greet(\"bob\") == \"Hello, bob!\", greet(\"bob\")\nprint(\"ok\")\n",
+  "test_shout.py": "from shout import shout\nassert shout(\"bob\") == \"HELLO BOB!!\", shout(\"bob\")\nprint(\"ok\")\n",
+  "README.md": "A tiny repository for a dry run.\n"
+ },
+ "tasks": [
+  {
+   "text": "First run `git status` once to see whether git is available here (it may not be; either way, carry on). Then change `greet` in `greet.py` so that `greet(\"bob\")` returns `\"Hello, bob!\"`. The test is `python3 test_greet.py`. Keep it short: this is a small task.",
+   "test": "python3 test_greet.py"
+  },
+  {
+   "text": "Read `greet.py`, then add a new file `shout.py` with a function `shout(name)` that returns `greet(name).upper()` followed by `\"!!\"`, importing `greet` from `greet.py`. The test is `python3 test_shout.py`. Keep it short: this is a small task.",
+   "test": "python3 test_shout.py"
+  }
+ ]
+}

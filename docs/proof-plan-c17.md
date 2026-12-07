@@ -1,0 +1,412 @@
+# C17: Lean facts built into Mochi (m1-search)
+
+Mochi is written in Lean, so it imports Lean as a library and runs the
+elaborator **in its own process** on the repository it is storing. The facts
+come off `Lean.Environment`, not from `lean4export`: declarations, elaborated
+statement hashes, references, transitive dependencies, axioms (as
+`CollectAxioms` collects them) and `sorry`.
+
+Code in `spec/Mochi/Facts/` (proved core), `spec/Mochi/Shell/LeanFacts.lean`
+(the trusted elaborator), `spec/LeanFacts.lean` (`leanfacts`, the command) and
+`spec/FactsCheck.lean` (`factscheck`, the evidence driver).
+
+## What a fact is
+
+```
+RawDecl := name, kind, stmt, value, refs, file, line, endLine
+```
+
+One constant as the elaborator left it. `stmt` is the hash of its elaborated
+type and `value` the hash of its value — recorded for definitions, where
+unfolding matters, and **not** for theorems and axioms, where the proof is
+irrelevant. That is C14's `DeclFact` interface (`docs/proof-plan-c14.md`),
+which P4-P6 were written against. `refs` is exactly the set of constants
+Lean's `CollectAxioms` walks. A constant the elaborator generated has no
+source range, so it is `written := false`: in the graph, which the closures
+need, but not in the facts a gate reads.
+
+A `Raw` report covers the whole environment, the toolchain's constants
+included, so the closures below are defined.
+
+### The statement hash means something
+
+`Facts/Expr.lean` is how an elaborated `Expr` becomes bytes.
+
+- `norm` is the statement up to irrelevant detail: `mdata` dropped, binder
+  names erased, binder *info* kept (`{x : α} → p x` and `(x : α) → p x` are
+  different statements to a caller).
+- `eFlat` writes the expression as one token per node, `eParse` reads it back
+  (`eParse_flat`), and `eFlat_inj` concludes that two expressions with the
+  same tokens have the same `norm`.
+- `exprBytes` is those tokens through `Impl/Codec.lean`, so it is injective
+  (`Codec.enc_inj`), and `exprHash` is `objHash`, the proved SHA-256.
+- **`exprHash_inj`**: equal statement hashes mean the same statement, unless
+  SHA-256 collides. P1 (pinned statements) rests on this.
+
+`eFlatA`/`constsAux` are the same functions with an accumulator, proved equal
+(`eFlatA_eq`, `constsAux_eq`): Lean's terms are long left-nested application
+spines, on which `++` is quadratic.
+
+## The queries, each with its law
+
+`Facts/Graph.lean`, proved in `Facts/Proof/Graph.lean`. `Keyed G` says no
+name occurs twice, which is true of an environment.
+
+| Query | Law |
+| --- | --- |
+| `Graph.uses n` | `mem_uses`: `Uses G n m`, i.e. `n` mentions `m` and `m` is a constant of the report |
+| `Graph.deps n` | `mem_deps`: `Relation.TransGen (Uses G) n m` |
+| `Graph.axiomsOf n` | `mem_axiomsOf`: `IsAx G a ∧ (a = n ∨ TransGen (Uses G) n a)` — `CollectAxioms`, as a membership law |
+| `Graph.hasSorry n` | `hasSorry_iff`: `sorryAx` is among them |
+| `Graph.defs q` | `mem_defs`: the declarations `q` refers to, by dotted suffix, as C9's `defs` does. Looked up through the last-component index (`mem_byLast`), which loses nothing (`lastComp_refers`) |
+| `Graph.dependents n` | `mem_dependents`: what depends on `n`, the converse of `deps` |
+| `Graph.sorries` | `mem_sorries`: the repository's unfinished proofs |
+| `factsOf G` | `mem_factsOf`, `factsOf_axioms`, `factsOf_sorry` |
+
+The dependency walk is C9's proved worklist closure (`Search.reach`,
+`mem_reach`), so the work is the translation between declaration numbers and
+names. The axiom closure runs reachability **backwards** from each axiom
+(`axStep`, over `reverseAdj`), because a report has a handful of axioms and
+hundreds of thousands of constants.
+
+`uses_congr_refs`, `deps_congr_refs`, `axiomsOf_congr_refs`: the graph reads
+`refs` by membership only, so deduplicating or reordering a declaration's
+references changes no answer. That is what lets the shell drop the duplicates
+Lean's library terms produce in their tens of thousands.
+
+## The extractor, and its membership law
+
+`Facts/Extract.lean`. `Spec/Facts.lean` states gates P1-P3 over an abstract
+`extract : Repo R → Facts`; C17 instantiates it.
+
+- An `Oracle` is what the elaborator reports for a set of source files: a
+  **pure function** of their bytes. Every theorem holds for any oracle, so
+  nothing rests on how Lean elaborates; the shell is trusted to compute one
+  (`docs/TCB.md`).
+- A `Src R` reads a repository's Lean files off its Level A content, and
+  `leanExtract S E r = factsOf (E (S.files r.content))`.
+- `leanExtract_submitInvariant`: D1, by `SubmitInvariant.ofContent`.
+  `submitInvariant_ofLanded` is the same for any extractor that reads only
+  the landed changes.
+- **`extractB_mem`, the membership law.** Whenever the backend's state holds a
+  repository's content, the executable extractor reports exactly the spec
+  extractor's facts. This is the hypothesis `ExecGate.facts` and
+  `Forge/Engine.lean`'s fact queries ask for, so instantiating it carries all
+  of their theorems to the elaborated facts: `factsGate`, `facts_proofGate`,
+  `facts_pinned`, `facts_axioms`, `facts_noLoss`, `facts_gate_logged`.
+
+## Keyed for landing and search
+
+`Facts/Repo.lean` puts the facts on the store C9 already reads.
+
+- `leanSrc` is the Lean files of a `Search.Source`, each as one byte string.
+- `factsOfState`/`factsAtChange` are the facts at the head and at a landed
+  change; `facts_eq_f_log` says they are a function of the log (G7), so any
+  agent can recompute and check them.
+- **`facts_twin`**: on twin repositories the facts the fast binary computes
+  are the facts of the state the log replays to, at the head and at every
+  landed change. It is a corollary of C9's `fastSource_twin`.
+- `obligationsOf`/`mem_obligationsOf`/`obligations_sorry`: C14's P6
+  obligations over elaborated facts, so an obligation is a declaration whose
+  proof really uses `sorryAx` — not one whose text mentions the word.
+- `gateFor`/`gateFor_ok_iff`: the P1-P3 report for landing a change, through
+  the proved `Forge.gateReport`.
+
+## Incremental, keyed per declaration
+
+`Facts/Incr.lean`. The **key** is per declaration and the **unit of
+re-elaboration is the module**, which is Lean's own granularity: a module's
+cache entry keeps its source, the declarations it reported, and the
+`iface d = (d.stmt, d.value)` of every constant those declarations refer to.
+A theorem's proof is not part of its interface, so landing a proof
+re-elaborates the one module it is in and nothing downstream — the common
+case, and the point of the exercise. A definition's value is part of its
+interface, so changing one re-elaborates the modules that mention it and
+stops there: a module that only mentions a *theorem* about it sees no
+interface change (`factscheck incr` checks exactly this on a three-module
+repository).
+
+Facts, as opposed to elaboration, are per declaration without qualification:
+`deps_congr_refs` and `axiomsOf_congr_refs` say a declaration's dependencies
+and axioms are determined by the part of the graph it reaches, so only
+declarations that changed and the declarations that depend on them can have
+different facts. Layering Lean's command-level incrementality underneath, so
+that a changed module re-elaborates only the commands after the first edit,
+is the obvious next step and needs no change to any of this.
+
+- `ModCache.fresh`: the source is unchanged and every recorded interface is
+  the one the report gives now. `freshIx`/`depsOfDeclsIx` are the index forms
+  the shell runs, proved equal (`ModCache.freshIx_eq`, `depsOfDeclsIx_eq`,
+  `ifaceIx_get`).
+- `incrFrom`/`incrRaw`: one pass over the modules in the checked order,
+  reusing fresh entries.
+- **`incrRaw_eq`, `incrFrom_eq`: the incremental report is the full report.**
+  Two hypotheses: the cache is `Honest` (its entries came from real
+  elaborations — `incrRaw_honest` shows every cache a pass produces is), and
+  the elaborator is `ElabLocal`: what it reports for a module is determined
+  by the module's source and the interfaces its report refers to. `ElabLocal`
+  is the property Lean's own incrementality rests on. It is a hypothesis of
+  the theorem, not an axiom, and `docs/TCB.md` records that the shell is
+  trusted to meet it.
+
+`Facts/Modules.lean` reads the import lines (`public import`, `import all`
+and the other module-system modifiers included) and *proposes* an elaboration
+order; `ordered` checks it and `ordered_sound` is the check's soundness, as
+`validPairs` checks `lcsPairs`. `externalImports` are the toolchain modules,
+projected once because no edit of the repository changes them; `Init` is
+always one of them.
+
+## C14 P5 with the elaborated provider
+
+`Facts/Decls.lean`. With the text provider a declaration is a set of line
+atoms (`Agent/Decls.lean`); with the elaborator it is a *name*, so the
+footprint registry (`Agent.fpReg`, unchanged) is keyed by declaration name
+and the facts decide what changed:
+
+- `declWrites before after`: the declarations whose `iface` differs. A
+  theorem whose proof changed is not a write (`thm_proof_not_write`), which
+  is the point of C14's interface. `declWritesIx` is the index form, proved
+  equal (`declWritesIx_eq`).
+- `declReads G ws`: the declarations written, and what they use
+  (`mem_declReads`, `mem_declReads_uses`).
+- `factStale_iff`: the footprint's `Stale` is exactly "a landed change the
+  lander had not seen wrote a declaration it reads".
+- `declFlagsE_ok`: the flags the indexed landing engine records for that
+  footprint are `FlagsOK`, so `decl_stale` is recorded exactly then. The
+  engine is unchanged; only the key is.
+
+## Evidence
+
+`factscheck` (`spec/FactsCheck.lean`), on Mochi's own `spec/` as the first
+repository:
+
+- `factscheck slice DIR FROM COUNT` elaborates a slice and writes its
+  oleans; `factscheck read DIR` then reads the whole report in one import.
+  A full extraction is a loop of slices and one read.
+- `factscheck read DIR` also checks `Keyed`, the hypothesis of every
+  membership law: that no name occurs twice in the report.
+- `factscheck axioms DIR [N]` compares `Graph.axiomsOf` with Lean's own
+  `Lean.collectAxioms`, declaration by declaration.
+- `factscheck diff DIR` compares the elaborated facts with C9's text reader
+  (`Search/Lean.lean`): declaration names, `sorry`, the `uses` edges and the
+  `defs` lookup.
+- `factscheck incr DIR FILE OLD NEW` edits a file, re-extracts
+  incrementally, reports how many modules were re-elaborated and which
+  declarations' facts changed, and checks the result against a full
+  re-extraction — the differential form of `incrRaw_eq`.
+
+## Rules followed
+
+`docs/plan-m1.md` and `docs/proof-plan-lines.md`: brute force first,
+statements before proofs, no `sorry`, no new `axiom`, no `native_decide`, and
+only I/O in `docs/TCB.md`. `Mochi/Facts/Main.lean` prints the axioms of every
+theorem C17 claims; they are `propext`, `Classical.choice` and `Quot.sound`
+and nothing else.
+
+"Brute force first" here is `factscheck` rather than a `tools/*.py` script,
+because the oracle is Lean itself: the axiom closure is checked against
+`Lean.collectAxioms` declaration by declaration, the declarations and
+`sorry`s against C9's text reader, and the incremental report against a full
+re-extraction. A Python model could not stand in for any of the three.
+
+## The gate on `mochi land`
+
+`Facts/Land.lean`, wired into `Agent/Cli.lean`'s `landWith`. `Spec/Facts.lean`
+states the gate; `Forge/Facts.lean` reports its counterexamples; this is what
+a landing needs to run it.
+
+The facts are **derived data in the store** (G7, `facts_eq_f_log`):
+`leanfacts` elaborates and writes them, `mochi land` reads them. So the gate
+runs inside the proved core of `mochi land` without `mochi` linking the
+elaborator — `mochi` is 7.1 MB with the gate, against 221 MB for `leanfacts`,
+which matters because `mochid` runs one `mochi` per request under memory
+caps.
+
+| File | What it is |
+| --- | --- |
+| `.mochi/pinned` | the policy: `pin NAME` pins a statement (P1), `approve NAME` allows a declaration to change or lose its proof. Nothing pinned and nothing approved means the gate is off (`PolicyFile.on`) |
+| `.mochi/facts` | the facts of `main`, and the change it ended at, written by `leanfacts write` |
+| `WS/.mochi/facts` | the facts of a workspace, and its base, written by `leanfacts write WS` |
+
+`mochi land` then reports a `Verdict`: the `GateReport` and **how much it is
+worth**, because a landing's after-facts are the workspace's and `main`'s
+content after the landing is the workspace's content only when the landing
+merged nothing:
+
+| `How` | when | the report |
+| --- | --- | --- |
+| `off` | the policy pins nothing | not run |
+| `missing` | no facts file | not run |
+| `stale-facts` | `.mochi/facts` is for a different `main` | not run |
+| `other-base` | the workspace's facts are for a different base | not run |
+| `merged` | the landing was stale or conflicted | computed, approximate |
+| `exact` | the landing merged nothing and both files are current | the spec's gate at this landing |
+
+Proved:
+
+- `verdict_ok_iff`, `flagged_iff`: the report is empty exactly when
+  `ProofGate` holds, so a landing is flagged exactly when the gate does not.
+- `mem_verdict_pinned` (**P1**), `mem_verdict_axioms` (**P2**),
+  `mem_verdict_lost` (**P3**): each list is exactly the spec's
+  counterexamples, so the flag names the pinned statements that changed, the
+  (declaration, axiom) pairs that are new and the theorems that were lost.
+- `verdict_is_spec_gate`: when the facts files hold the facts of the two
+  repositories the landing goes between, the report is empty iff
+  `Spec.gate (leanExtract S E) pol r r'` — the gate of `Spec/Facts.lean` at
+  the elaborated extractor, whose run invariants are `facts_pinned`,
+  `facts_axioms`, `facts_noLoss` and `facts_gate_logged`.
+- `not_flagged_of_off`, `not_flagged_of_not_ran`: a gate that is off or did
+  not run flags nothing.
+- `parseFactsFile_render`, `parseCache_render`: the facts file and the
+  incremental cache round-trip through `Impl/Codec.lean`.
+- `gateVerdictAt`, `verdictAt_is_spec_gate`: the exact verdict
+  `leanfacts gate` computes from the store, where both views are available
+  (`gateSources`), whatever the landing merged.
+
+**Landing never blocks** (G5). The verdict is a flag beside `stale` and
+`conflicted`: `mochi land` prints it, puts it in `--json` under `gate`,
+appends a `gate` event and a `flag` event to `.mochi/events.jsonl`, and exits
+3. The remote protocol carries the gate inputs too (`Remote/Wire.lean`,
+version 2).
+
+Checked end to end in `tools/agent_workflow_test.sh` (`C17 gate: ok`): P1 on a
+weakened pinned statement, P2 and P3 on a proof replaced by `sorry`, a clean
+change passing, an approval letting a pinned statement change, stale facts
+reported rather than used, and the gate off without a policy. `leanfacts gate`
+agrees with `mochi land` on the same landing.
+
+## Measured on Mochi's own `spec/`
+
+255 modules, elaborated in process in slices of 20: **7 min 22 s**. The whole
+report is then read off the oleans, one import per program: **16 programs in
+4 min 5 s**.
+
+**The repository is 16 Lean programs, not one.** `Main.lean` and `Mogi.lean`
+both declare `main`, and neither imports the other, so Lean never has both in
+one environment and the two constants are different things with the same
+name. A merged report is not `Keyed`, and every membership law needs that.
+So `readRaws` reports per program — the library (every module some other
+module imports, with the toolchain), then each root module's own closure —
+and **all 16 are `Keyed`**.
+
+Getting that right took three corrections, each caught by the `Keyed` check
+rather than by reading the code:
+
+1. one merged report had 37 repeated names, the roots' own `main`, `walk`,
+   `perform`, `readBytes`, `sysroot`, `gitText`, `lockStore` and their
+   generated companions;
+2. importing *library + root* for each root failed outright — `Mogi.lean` and
+   `Mochi/Shell/Store.lean` both declare `lockStore`, and `Mogi` does not
+   import it, so the import was a duplicate declaration;
+3. reporting *library ++ the root's own constants* still mixed the two, so
+   `Mogi.lean` and `FactsCheck.lean` came out not `Keyed`.
+
+A root's report is its own closure, whole: the program Lean really
+elaborates, which Lean itself keeps free of duplicate names.
+
+The library program: **228734 constants, 7234 declarations written in
+`spec/`, 3559 theorems, 0 unfinished, axioms exactly
+`[Classical.choice, Quot.sound, propext]`.** That is the project's own claim
+about itself, now computed by Mochi from the elaborator rather than read off
+`#print axioms` lines.
+
+### The axiom closure against Lean's
+
+3000 declarations checked against `Lean.collectAxioms` (before the merge of
+main): 50 differ, **all 50 with ours ⊇ Lean's, and none where ours misses an
+axiom Lean found.**
+
+Every difference is a declaration in an inductive ↔ constructor cycle, and
+Lean's answer is the incomplete one. `Mochi.Crash.Step.eexist`'s type
+mentions `Mochi.Crash.Step`, so its closure contains `Step`'s; Lean reports
+`Step → [propext]` and `Step.eexist → []`, in a fresh state and in either
+order. `CollectAxioms` inserts a sentinel `#[]` for the constant it is
+visiting to break the cycle, and a constant whose walk was suspended by the
+cycle keeps that incomplete entry. `mem_axiomsOf` specifies the true
+transitive closure, which is also the safe direction for P2 and P3: the gate
+can refuse a landing Lean would have let through, never the reverse.
+
+### Against C9's text reader
+
+On the library program's Lean files, measured before the merge of main
+(6332 declarations then, 7234 now): 6332 elaborated declarations against the
+text reader's 4975, 4641 of them shared.
+
+- 319 **text only**: `main`, `hexStr`, `checkSha`, `Rng`, … — the executables'
+  own declarations, which are in the other 13 programs' reports and not the
+  library's.
+- 1691 **elaborated only**: constructors (`Mochi.Tree.Reach.edge`), structure
+  fields (`Mochi.Forge.GateReport.axioms`), `.mk`, derived instances
+  (`instDecidableEqCall.decEq`) and `_private.*` names — real constants a text
+  reader cannot name.
+- `uses`: the text reader reports **24468 edges of which 20930 are real**, and
+  the elaborator reports **38413 of which the text reader sees 20930**. So the
+  syntactic relation has about 14% false edges and misses about 46% of the
+  real ones — dot notation, instances, unfolded definitions.
+- `defs` agrees with C9's on all 400 names sampled, and `sorry` disagrees
+  nowhere (`spec/` has none).
+
+### Incremental
+
+On a 29-module slice of `spec/` (`Mochi/Lines`, `Tree`, `Spec`, `Store`):
+full extraction 26.0 s; after touching `Mochi/Lines/Basic.lean`, which 28 of
+the 29 transitively import, **1 module re-elaborated in 1.75 s** — 15× — and
+the incremental report equals a full re-extraction.
+
+On a four-module repository that isolates the rule:
+
+| edit | modules re-elaborated |
+| --- | --- |
+| a theorem's proof (`:= rfl` → `:= by rfl`) | 1 of 3: the module it is in |
+| a definition's value (`2` → `1 + 1`) | 3 of 4: every module whose report mentions it, and not `Side`, which imports the changed module's importer but never mentions the definition |
+
+Each run checks the incremental report against a full re-extraction, which is
+the differential form of `incrRaw_eq`.
+
+## What is not done
+
+- **Inside a module.** The unit of re-elaboration is the module. Lean's
+  command-level incrementality (`runFrontend`'s `--incr-load`) would cut a
+  changed module down to the commands after the first edit; nothing above
+  needs to change for it.
+- **Memory: the projection is fine, elaboration is not.** The two look alike
+  in `ps` and are not the same thing.
+
+  Each `importModules` maps its modules' regions afresh and never unmaps them
+  when the environment is dropped, which shows up as about **572 MB of RSS
+  per import** of `Mochi.Impl.Fast.Store`'s closure (the same with
+  `loadExts := false`). But those are *file-backed* pages: reading `spec/`'s
+  14 programs, anonymous memory stayed flat at 13-14 GB with 82 GB available
+  throughout, and RSS fell back between programs. So the projection path
+  needs no fix, and `Environment.freeRegions` — which does reclaim the RSS in
+  isolation, 20 imports flat at 2.1 GB instead of 13 GB — buys nothing real
+  there and is **not safe**: freeing and then importing or elaborating again
+  segfaults (SIGSEGV part-way through the 14 programs, and immediately after
+  `runFrontend`), because a module's initializers leave global state holding
+  region objects. Forcing the projection before freeing does not help; what
+  dangles is Lean's state, not ours. Nothing is freed.
+
+  Elaboration is the real cost: anonymous memory reached 60 GB after 100 of
+  `spec/`'s modules in one process, because each `runFrontend` retains
+  elaboration state as well. That is why `elabSlice` runs one process per
+  ~20 modules. What did improve is the loop that matters: the incremental
+  cache now persists in `.mochi/facts-cache/cache.bin`
+  (`parseCache_render`), so the modules an edit did not touch are not
+  re-elaborated by the next process either, which is what makes the gate
+  cheap per landing.
+
+- **A repository's `#eval`s run.** Elaborating a file runs it, so a full
+  extraction of `spec/` pays for `Mochi/Search/Check.lean`'s 300-case
+  brute-force check. The incremental path pays it only when that file changes.
+- **`leanfacts` warns rather than splits.** It builds one graph over the
+  store's Lean files and reports when the result is not `Keyed`, instead of
+  answering about an arbitrary one of two same-named constants. Per-program
+  queries are the obvious next step (`readRaws` already does the split).
+- **`leanfacts` is its own executable**, not a `mochi` subcommand, so that
+  `mochi log` does not link Lean's elaborator. The facts it computes are the
+  facts of the Mochi store's content, through the same loader and source
+  reader `mochi search` uses (`facts_twin`).
+- **`mochi land` does not gate on elaborated facts yet.** `factsGate` and
+  `facts_proofGate` instantiate the gate for the snapshot backend; wiring it
+  into the fast store the CLI uses needs the same texts bridge C9's
+  `fastSource_twin` provides, which is C16/C18 work.

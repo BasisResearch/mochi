@@ -14,8 +14,11 @@
                     until <run>/finished exists (start it before any agent)
   agent ROLE        start ROLE's agent in its workspace: opencode on the local model, or claude
                     (run.json "harness"); arm C puts <run>/nogit first on its PATH
+  done              an agent's own "my change is on main": logs agent_done and writes <run>/done/<ws>
+                    (the claude harness's completion marker; claude_driver.py reads it)
   status STATE      set run.json's status (prepared, running, finished, graded)
-  event NAME [k=v]  the lead's own events (spawned, done, killed, finished)
+  event NAME [k=v]  the lead's own events (spawned, done, killed, finished); `spawned` also sets
+                    status running (the claude harness's SessionStart hook logs it)
 
 Events are JSON lines with `ts` (ms since the epoch), `event` and `ws` (the workspace):
 land (landed on main; `conflicts`: the conflicts recorded with it, arm D), conflict
@@ -169,8 +172,10 @@ def mochi(*args):
     env = dict(os.environ)
     if m["tools"].get("mochi_reads"):
         pid = (RD / "capture.pid").read_text().strip() if (RD / "capture.pid").exists() else ""
-        try:
+        try:   # the capture runs as root and the agent may not: EPERM still means it is alive
             os.kill(int(pid), 0)
+        except PermissionError:
+            pass
         except (ValueError, OSError):
             log("land_refused", why="read capture not running")
             sys.exit("the run's read capture is not running (the lead starts ../bin/capture); tell the lead")
@@ -242,7 +247,9 @@ def agent(role):
         env["XDG_DATA_HOME"] = str(RD / ".opencode" / role)
         argv = ["opencode", "--auto", "--prompt", prompt]
     else:
-        argv = ["claude", prompt]
+        # the claude harness: the lead spawns m["launch"][role] in a Cove termling instead (claude_driver.md);
+        # this is the same command, for a terminal by hand
+        os.execvp("bash", ["bash", "-lc", m["launch"][role]])
     log("spawned", ws=role, agent=role, harness=argv[0])
     if m["status"] == "prepared":
         set_status("running")
@@ -281,10 +288,18 @@ def main():
         print("handoff:", ticket(pathlib.Path.cwd().name, " ".join(args) or "conflict").name)
     elif cmd == "mq":
         mq()
+    elif cmd == "done":
+        ws = pathlib.Path.cwd().name
+        (RD / "done").mkdir(exist_ok=True)
+        (RD / "done" / ws).write_text(str(time.time()))
+        log("agent_done", agent=ws)
+        print("done: recorded; now say DONE")
     elif cmd == "event":
         log(args[0], **dict(a.split("=", 1) for a in args[1:]))
         if args[0] == "finished":
             set_status("finished")
+        elif args[0] == "spawned" and meta()["status"] == "prepared":
+            set_status("running")
     else:
         sys.exit(f"unknown tool {cmd}")
 

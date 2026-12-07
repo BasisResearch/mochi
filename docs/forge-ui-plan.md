@@ -60,6 +60,17 @@ default theme whatever the operating system says; dark and follow-the-system
 are behind the toggle. The header mark and favicon are
 `assets/mochi-logo-outline.svg`, a line-art version of the logo.
 
+**Beyond GitHub (2026-12-07).** The polish pass added, on top of GitHub
+parity: a provenance band on every line with the change, agent and intent on
+hover; `sorry` and flag markers in the gutter; a declaration outline with
+jump, from the forge's own declaration index; landing flags, read sets and
+stale witnesses on the change page, collapsed; conflict sides; an agents page;
+and a proofs page with per-directory counts, the obligation queue and the
+unverified shell. Colours come from Pygments at build time (Lean 4 included),
+so a docstring is a docstring. Lines select with a click, a range with
+shift-click, and the permalink button copies the URL. `docs/forge-design.md`
+has the principles, the information architecture and the inventory.
+
 **Page weight.** Blames are not in the page. Each file's blame is its own JSON
 next to it, fetched when that file is opened; what a change edited is another;
 `raw/<path>` is the file itself, byte for byte, so a README's images load and

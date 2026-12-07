@@ -4,12 +4,17 @@
 # project at /<project>/ (C16, tools/forge_site.py). Add a project by adding a
 # `NAME=STORE` argument. /forge.html keeps the old URL working. The page carries
 # every answer but the blames: those are one JSON per file under /<project>/blame/,
-# what a change edited is under /<project>/change/, each live file's bytes are under
-# /<project>/raw/ (so a README's images load), and /<project>/bundle.json serves the
-# Download bundle link and the search box. Caddy serves them all as static files.
+# its colours under /<project>/hl/, its declarations under /<project>/outline/, what a
+# change edited under /<project>/change/, each live file's bytes under /<project>/raw/
+# (so a README's images load), and /<project>/bundle.json serves the Download bundle
+# link and the search box. Caddy serves them all as static files. Colours need Pygments
+# (python3-pygments); without it the code is plain and forge_site.py says so.
 # The site is built beside the live one and swapped in entry by entry, so the other
 # pages in $WWW (experiment, fleet) are left alone. The GitHub mirror is secondary
 # and runs on its own timer (mochi-github-sync).
+# The site is built from a snapshot of the store, because the mochid daemon holds the
+# store lock while it runs: the files are append-only, so copying the log before the
+# objects gives objects for every logged change (a torn object tail is retried).
 # Repeats while the log keeps changing, so the last landing is never missed.
 set -u
 STORE=/srv/mochi; SRC=${MOCHI_SITE_SRC:-/srv/mochi-site-src}; WWW=/var/www/mochi
@@ -20,8 +25,11 @@ while :; do
   cd $STORE
   B=$WWW/.build
   rm -rf $B
-  if MOCHI_BIN=$SITEBIN python3 $SRC/tools/forge_site.py $B mochi=$STORE \
-      --title "Mochi forge" --clone https://mochi.kirancodes.me --changes 0 >/dev/null; then
+  S=$(mktemp -d); mkdir $S/.mochi; : > $S/.mochi/lock
+  cp $STORE/.mochi/log $S/.mochi/log; cp $STORE/.mochi/objects $S/.mochi/objects
+  cp $STORE/.mochi/events.jsonl $S/.mochi/ 2>/dev/null || true
+  if (cd $S && MOCHI_BIN=$SITEBIN python3 $SRC/tools/forge_site.py $B mochi=$S \
+      --title "Mochi forge" --clone https://mochi.kirancodes.me --changes 0 >/dev/null); then
     cat > $B/forge.html <<'HTML'
 <!doctype html>
 <meta charset="utf-8">
@@ -41,6 +49,6 @@ HTML
   else
     echo "mochi-after-land: forge_site.py failed" >&2
   fi
-  rm -rf $B
+  rm -rf $B $S
   [ "$(stamp)" = "$before" ] && break
 done

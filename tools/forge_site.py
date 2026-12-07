@@ -1,35 +1,36 @@
 #!/usr/bin/env python3
-"""Write the multi-project Mochi forge site: a project list at `/` and each
-project at `/<project>/` (docs/forge-ui-plan.md, C16).
+"""Write the Mochi forge site: a project list at `/` and each project at
+`/<project>/` (docs/forge-ui-plan.md, docs/forge-design.md).
 
 Every number and every list on the pages is a `mochi forge` answer, copied
-verbatim into the page (docs/forge-api.md). This script runs the queries and
-reshapes the answers into the lookup tables the page indexes by path; it
-computes nothing itself, and neither does the page.
+verbatim into static files. This script runs the queries, colours each file's
+lines with a real lexer (tools/forge_hl.py), and splits the answers into the
+files the page fetches as it needs them. It computes no fact of its own, and
+neither does the page.
 
-Per project it runs, in this order:
+Per project it runs three queries, each one load of the store:
 
-    mochi forge bundle      changes, files, conflicts, every live file's blame,
-                            every directory's entries        (one load)
-    mochi forge histories   every directory's and file's landed changes (ids)
-    mochi forge search M    for each proof marker, for the Proofs tab
-    mochi forge change N    for each change, when there are few enough
-    mochi forge raws        every live file's bytes, for the raw files
+    mochi forge site       changes, files, conflicts, blame, the tree, what
+                           each change edited, landings with their flags,
+                           declarations, the obligation queue and progress
+    mochi forge histories  every directory's and file's landed changes
+    mochi forge raws       every live file's bytes
 
-It writes, per project:
+and writes:
 
-    <project>/index.html        the page: changes, files, conflicts, the tree and
-                                every path's history
-    <project>/blame/<path>.json one file's blame, fetched when that file is opened
-    <project>/change/<id>.json  what one change edited, fetched when it is opened
-    <project>/raw/<path>        the file itself, byte for byte, so a README's
-                                images load and a file can be downloaded
-    <project>/bundle.json       the whole bundle answer: the Download bundle link,
-                                and the line index the search box fetches
+    <project>/index.html           the page: changes, files, conflicts, the
+                                   tree, histories, landings, obligations,
+                                   progress
+    <project>/blame/<path>.json    one file's provenance, fetched when it opens
+    <project>/hl/<path>.json       its lines' colours, from a real lexer
+    <project>/outline/<path>.json  its declarations, with `sorry` marks
+    <project>/change/<id>.json     what one change edited
+    <project>/raw/<path>           the file itself, byte for byte
+    <project>/bundle.json          everything, for Download bundle and for the
+                                   search box's line index
 
-so a page stays small however big the repository is. The files are static;
-serving them costs nothing but bytes. Open the site over http, not file://,
-or the browser will refuse the fetches.
+so a page stays small however big the repository is. Serve the site over
+http; browsers refuse `file://` fetches.
 
 Usage:
     tools/forge_site.py OUT_DIR NAME=REPO [NAME=REPO ...] [options]
@@ -37,15 +38,13 @@ Usage:
     --title TEXT       the site's name in the header (default "Mochi forge")
     --desc NAME=TEXT   a project's one-line description (default: from its README)
     --clone URL        the forge's clone URL, shown under the Code button
-    --markers A,B      proof markers for the Proofs tab
-                       (default "sorry,native_decide"; "" to skip)
-    --changes N        run `forge change` per change when a project has at most
-                       N changes (default 40; 0 to skip, -1 for all)
+    --changes N        at most N `change/<id>.json` files (default all; 0 for none)
     --api URL          tell the page a live forge serves this base (C18 mochid)
     --no-blame         no blame files: no file view, no line search
     --no-raw           no raw files: a README's images will not load
 
-Environment: MOCHI_BIN (the mochi binary).
+Environment: MOCHI_BIN (the mochi binary). Pygments gives the colours; without
+it the files are plain and this script says so.
 """
 import json
 import os
@@ -54,6 +53,9 @@ import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import forge_hl  # noqa: E402
+
 MOCHI = os.environ.get("MOCHI_BIN") or os.path.join(HERE, "..", "spec", ".lake", "build", "bin", "mochi")
 VIEWER = os.path.join(HERE, "..", "viewer", "forge.html")
 PLACEHOLDER = '<script id="forge-data" type="application/json">null</script>'
@@ -107,73 +109,65 @@ def readme_desc(blame):
     return ""
 
 
-def gather(repo, name, markers, change_cap, keep_blame=True, keep_raw=True):
-    """Every answer one project's page needs, and a note of what was skipped."""
+def gather(repo, name, change_cap=-1, keep_blame=True, keep_raw=True):
+    """Every answer one project needs, and a note of anything skipped."""
     notes = []
-    b = forge(repo, "bundle")
+    s = forge(repo, "site")
+    b = s["bundle"]
     blame = {x["path"]: x for x in b["blames"]}
     if not keep_blame:
         notes.append("--no-blame: no file view and no line search")
         blame = {}
-    dirs = {d["dir"]: d for d in b.get("dirs", [])}
-    hs = forge(repo, "histories")
-    histories = {path_str(h["path"]): h["changes"] for h in hs["histories"]}
-
-    proof = {}
-    for m in markers:
-        proof[m] = forge(repo, "search", m)
-
     raw = {}
     if keep_raw:
         raw = {path_str(r["path"]): r["raw"] for r in forge(repo, "raws")["raws"]
                if r["raw"] is not None}
     else:
         notes.append("--no-raw: no raw files, so README images will not load")
+    histories = {path_str(h["path"]): h["changes"]
+                 for h in forge(repo, "histories")["histories"]}
 
-    changes = b["changes"]
-    per_change = {}
-    if change_cap != 0 and (change_cap < 0 or len(changes) <= change_cap):
-        for c in changes:
-            per_change[str(c["id"])] = forge(repo, "change", str(c["id"]))
-    elif changes:
-        notes.append(f"{len(changes)} changes > --changes {change_cap}: "
-                     f"change pages show written keys only")
+    # what each change edited, one file each
+    diffs = {str(d["change"]): d for d in s["diffs"]}
+    if change_cap >= 0 and len(diffs) > change_cap:
+        keep = sorted(diffs, key=lambda k: -int(k))[:change_cap]
+        notes.append(f"{len(diffs)} changes > --changes {change_cap}: "
+                     f"older change pages show written keys only")
+        diffs = {k: diffs[k] for k in keep}
 
-    # The page carries every answer but the blames: those are one file each,
-    # fetched when a file is opened, so the page stays small.
+    # declarations, grouped by the file they live in
+    outline = {}
+    for d in s["decls"]:
+        outline.setdefault(path_str(d["path"]), []).append(
+            {"name": d["name"], "kind": d["kind"], "line": d["line"],
+             "sorry": d["sorry"], "uses": len(d["uses"])})
+    for rows in outline.values():
+        rows.sort(key=lambda r: r["line"])
+
     readme = next((n for n in README_NAMES if n in blame), None)
-    forge_block = {
-        "changes": {"changes": changes},
+    page = {
+        "changes": {"changes": b["changes"]},
         "files": {"files": b["files"]},
         "conflicts": {"conflicts": b["conflicts"]},
         "blame": {readme: blame[readme]} if readme else {},
-        "dirs": dirs,
+        "dirs": {d["dir"]: d for d in b.get("dirs", [])},
         "histories": histories,
+        "landings": s["landings"],
+        "conflictSides": s["conflictSides"],
+        "obligations": s["obligations"],
+        "progress": s["progress"],
+        "outlineCount": {p: len(rows) for p, rows in outline.items()},
+        "sizes": {p: len(nums) for p, nums in raw.items()},
     }
-    if proof:
-        forge_block["proof"] = proof
-    return forge_block, notes, readme_desc(blame), (b if keep_blame else None), blame, per_change, raw
-
-
-def write_page(dest, data):
-    page = open(VIEWER, encoding="utf-8").read()
-    if PLACEHOLDER not in page:
-        sys.exit(f"{VIEWER}: the data placeholder is gone")
-    # `</` cannot end the script element early once escaped; JSON.parse reads `<\/` as `</`.
-    payload = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
-    page = page.replace(PLACEHOLDER, f'<script id="forge-data" type="application/json">{payload}</script>')
-    os.makedirs(os.path.dirname(os.path.abspath(dest)), exist_ok=True)
-    tmp = dest + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        f.write(page)
-    os.replace(tmp, dest)
-    return os.path.getsize(dest)
+    return {"page": page, "notes": notes, "desc": readme_desc(blame),
+            "bundle": b if keep_blame else None, "blame": blame, "raw": raw,
+            "diffs": diffs, "outline": outline}
 
 
 def write_json(dest, value):
     os.makedirs(os.path.dirname(os.path.abspath(dest)), exist_ok=True)
     with open(dest, "w", encoding="utf-8") as f:
-        json.dump(value, f, ensure_ascii=False)
+        json.dump(value, f, ensure_ascii=False, separators=(",", ":"))
     return os.path.getsize(dest)
 
 
@@ -184,31 +178,76 @@ def write_bytes(dest, data):
     return len(data)
 
 
-def write_lazy(out_dir, bundle, blame, per_change, raw):
-    """One JSON per live file and per change, the file itself under raw/, and
-    the whole bundle answer. Returns the bundle's size in bytes, which the page
-    shows before fetching it, and the bytes written under raw/."""
-    raw_bytes = 0
-    for path, nums in raw.items():
-        raw_bytes += write_bytes(os.path.join(out_dir, "raw", path), bytes(nums))
-    for cid, answer in per_change.items():
-        write_json(os.path.join(out_dir, "change", cid + ".json"), answer)
-    if bundle is None:
-        return 0, raw_bytes
-    for path, answer in blame.items():
+def write_files(out_dir, got):
+    """The files the page fetches: blame, colours, outlines, change edits, raw
+    bytes, and the whole bundle."""
+    stats = {"raw": 0, "hl": 0, "plain": 0, "bundle": 0, "coloured": []}
+    for path, nums in got["raw"].items():
+        data = bytes(nums)
+        stats["raw"] += write_bytes(os.path.join(out_dir, "raw", path), data)
+        lines = forge_hl.tokenize(path, data)
+        if lines is None:
+            stats["plain"] += 1
+        else:
+            stats["coloured"].append(path)
+            stats["hl"] += write_json(os.path.join(out_dir, "hl", path + ".json"),
+                                      {"lines": lines})
+    for path, answer in got["blame"].items():
         write_json(os.path.join(out_dir, "blame", path + ".json"), answer)
-    return write_json(os.path.join(out_dir, "bundle.json"), bundle), raw_bytes
+    for path, rows in got["outline"].items():
+        write_json(os.path.join(out_dir, "outline", path + ".json"), {"decls": rows})
+    for cid, answer in got["diffs"].items():
+        write_json(os.path.join(out_dir, "change", cid + ".json"), answer)
+    if got["bundle"] is not None:
+        stats["bundle"] = write_json(os.path.join(out_dir, "bundle.json"), got["bundle"])
+    return stats
 
 
-def project_page(dest, name, forge_block, site):
-    return write_page(dest, {"site": site, "project": name, "forge": forge_block,
-                             "projects": None})
+def write_page(dest, data):
+    page = open(VIEWER, encoding="utf-8").read()
+    if PLACEHOLDER not in page:
+        sys.exit(f"{VIEWER}: the data placeholder is gone")
+    # `</` cannot end the script element early once escaped; JSON.parse reads `<\/` as `</`.
+    payload = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    page = page.replace(PLACEHOLDER, f'<script id="forge-data" type="application/json">{payload}</script>')
+    os.makedirs(os.path.dirname(os.path.abspath(dest)), exist_ok=True)
+    tmp = dest + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(page)
+    os.replace(tmp, dest)
+    return os.path.getsize(dest)
+
+
+def project_page(dest, name, page, site):
+    return write_page(dest, {"site": site, "project": name, "forge": page, "projects": None})
+
+
+NOT_FOUND = """<!doctype html>
+<meta charset="utf-8">
+<title>Nothing here · Mochi forge</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 200'%3E%3Cg fill='none' stroke-linecap='round'%3E%3Cg stroke='%235BCEFA' stroke-width='14'%3E%3Cpath d='M120 74 V30'/%3E%3C/g%3E%3Cpath stroke='%23F5A9B8' stroke-width='16' d='M42 140 C42 92 78 66 120 66 C162 66 198 92 198 140 C198 170 166 182 120 182 C74 182 42 170 42 140 Z'/%3E%3C/g%3E%3C/svg%3E">
+<style>
+ body { margin:0; background:#fff; color:#1f2328; font:14px/1.5 -apple-system,
+   BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; }
+ .flag { height:2px; background:linear-gradient(90deg,#5BCEFA 0 20%,#F5A9B8 20% 40%,
+   #fff 40% 60%,#F5A9B8 60% 80%,#5BCEFA 80% 100%); }
+ main { max-width:560px; margin:14vh auto; padding:0 24px; }
+ h1 { font-size:20px; margin:0 0 8px; } p { color:#656d76; margin:0 0 16px; }
+ a { color:#0f6f9c; }
+</style>
+<div class="flag"></div>
+<main>
+  <h1>Nothing here</h1>
+  <p>That page is not part of this forge.</p>
+  <p><a href="/">Back to the projects</a></p>
+</main>
+"""
 
 
 def main(argv):
     out_dir, specs, title, descs, api = None, [], "Mochi forge", {}, None
-    markers = ["sorry", "native_decide"]
-    change_cap, keep_blame, keep_raw, clone = 40, True, True, None
+    change_cap, keep_blame, keep_raw, clone = -1, True, True, None
     i = 0
     while i < len(argv):
         a = argv[i]
@@ -217,8 +256,6 @@ def main(argv):
         elif a == "--desc":
             k, _, v = argv[i + 1].partition("=")
             descs[k] = v; i += 2
-        elif a == "--markers":
-            markers = [m for m in argv[i + 1].split(",") if m]; i += 2
         elif a == "--changes":
             change_cap = int(argv[i + 1]); i += 2
         elif a == "--api":
@@ -237,6 +274,8 @@ def main(argv):
             specs.append(a); i += 1
     if not out_dir or not specs:
         sys.exit(__doc__)
+    if not forge_hl.HAVE_PYGMENTS:
+        print("note: no Pygments, so the code is plain. Install python3-pygments for colours.")
 
     generated = time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime())
     index_projects = []
@@ -244,35 +283,43 @@ def main(argv):
         name, _, repo = spec.partition("=")
         if not repo:
             name, repo = os.path.basename(os.path.abspath(name)), name
-        block, notes, desc, bundle, blame, per_change, raw = gather(
-            repo, name, markers, change_cap, keep_blame, keep_raw)
-        bundle_bytes, raw_bytes = write_lazy(
-            os.path.join(out_dir, name), bundle, blame, per_change, raw)
+        got = gather(repo, name, change_cap, keep_blame, keep_raw)
+        here = os.path.join(out_dir, name)
+        stats = write_files(here, got)
+        page = got["page"]
+        page["hl"] = sorted(stats["coloured"])        # the files that have colours
         site = {"title": title, "generated": generated, "root": "../", "api": api,
-                "clone": clone, "blameBase": "blame/" if blame else None,
-                "changeBase": "change/" if per_change else None,
-                "rawBase": "raw/" if raw else None,
-                "bundleUrl": "bundle.json" if bundle_bytes else None,
-                "bundleBytes": bundle_bytes}
-        size = project_page(os.path.join(out_dir, name, "index.html"), name, block, site)
-        cs = block["changes"]["changes"]
-        fs = block["files"]["files"]
-        print(f"{name}: {len(cs)} changes, {len(fs or [])} files, {len(blame)} blame files, "
-              f"{len(per_change)} change files, {len(raw)} raw files "
-              f"({raw_bytes // 1024} kB), {len(block['dirs'])} dirs, "
-              f"page {size // 1024} kB, bundle {bundle_bytes // 1024} kB")
-        for n in notes:
+                "clone": clone, "blameBase": "blame/" if got["blame"] else None,
+                "hlBase": "hl/" if stats["hl"] else None,
+                "outlineBase": "outline/" if got["outline"] else None,
+                "changeBase": "change/" if got["diffs"] else None,
+                "rawBase": "raw/" if got["raw"] else None,
+                "bundleUrl": "bundle.json" if stats["bundle"] else None,
+                "bundleBytes": stats["bundle"]}
+        size = project_page(os.path.join(here, "index.html"), name, page, site)
+        cs = page["changes"]["changes"]
+        fs = page["files"]["files"]
+        print(f"{name}: {len(cs)} changes, {len(fs or [])} files, {len(got['blame'])} blamed, "
+              f"{len(got['outline'])} outlined, {len(got['diffs'])} change files, "
+              f"page {size // 1024} kB, raw {stats['raw'] // 1024} kB, "
+              f"colours {stats['hl'] // 1024} kB ({stats['plain']} plain), "
+              f"bundle {stats['bundle'] // 1024} kB")
+        for n in got["notes"]:
             print(f"  note: {n}")
         index_projects.append({
-            "name": name, "title": name, "desc": descs.get(name, desc), "href": name + "/",
-            "changes": block["changes"], "files": block["files"], "conflicts": block["conflicts"],
+            "name": name, "title": name, "desc": descs.get(name, got["desc"]),
+            "href": name + "/", "changes": page["changes"], "files": page["files"],
+            "conflicts": page["conflicts"],
             "agents": sorted({c["agent"] for c in cs if c.get("agent") and c.get("landed")}),
+            "progress": page["progress"],
         })
 
     size = write_page(os.path.join(out_dir, "index.html"), {
         "site": {"title": title, "generated": generated, "root": "#/", "api": api,
                  "clone": clone},
         "project": None, "forge": None, "projects": index_projects})
+    with open(os.path.join(out_dir, "404.html"), "w", encoding="utf-8") as f:
+        f.write(NOT_FOUND)
     print(f"index: {len(index_projects)} projects, {size // 1024} kB -> {out_dir}/index.html")
 
 

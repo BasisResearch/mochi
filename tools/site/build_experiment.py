@@ -8,8 +8,11 @@ STATUS_JSON (default RUNS_DIR/../e1-status.json) is the lead's progress file:
 {"steps": [{"label", "state": done|active|todo, "note"}],
  "pilot": [{"run", "arm", "rep", "taskset", "agents"}],
  "budget": {"cap_pct", "used_pct", "measured", "note"}, "updated"}.
+Tokens per run come from run.json "tokens" and "usage", which tools/experiment/meter.py writes
+(input / output / cache read / cache write, summed over the run's agents and resolver, and the
+account's weekly usage gained during the run). Dry runs (e1-dry-*) are left out unless E1_SHOW_DRY=1.
 """
-import json, sys, pathlib, html, datetime, collections
+import json, os, sys, pathlib, html, datetime, collections
 
 runs_dir, out = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
 status_p = pathlib.Path(sys.argv[3]) if len(sys.argv) > 3 else runs_dir.parent / "e1-status.json"
@@ -19,6 +22,7 @@ E = lambda x: html.escape(str(x))
 rows = []
 for rd in sorted(runs_dir.glob("*")) if runs_dir.exists() else []:
     if not rd.is_dir(): continue
+    if "-dry-" in rd.name and not os.environ.get("E1_SHOW_DRY"): continue   # harness dry runs (prepare_run.py --synthetic)
     meta = {}
     for name in ("run.json", "meta.json"):
         p = rd / name
@@ -34,6 +38,18 @@ for rd in sorted(runs_dir.glob("*")) if runs_dir.exists() else []:
             if e.get("event") == "flag": counts["flag:" + str(e.get("flag"))] += 1
             last = max(last or 0, int(e.get("ts", 0)))
     rows.append((rd.name, meta, counts, last))
+
+def kt(n):
+    return "—" if not n else f"{n / 1e6:.2f}M" if n >= 1e6 else f"{n / 1e3:.0f}k" if n >= 1e4 else f"{n:,}"
+
+def tok(m):
+    """The run's tokens, 'in / out / cache read / cache write', and its weekly share (meter.py)."""
+    t = (m.get("tokens") or {}).get("total") or {}
+    if not t:
+        return "—", "—"
+    s = " / ".join(kt(t.get(k, 0)) for k in ("input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"))
+    d = (m.get("usage") or {}).get("week_delta_pct")
+    return s, ("—" if d is None else f"{d:g}%")
 
 def ts(ms):
     return datetime.datetime.fromtimestamp(ms / 1000).strftime("%Y-%m-%d %H:%M") if ms else "—"
@@ -56,12 +72,12 @@ if b:
                 f"<div class=bar><div style='width:{w:.0f}%'></div></div>")
 done_runs = {name: (m, c, last) for name, m, c, last in rows}
 if status.get("pilot"):
-    body.append("<h3>Pilot</h3><table><tr><th>run</th><th>arm</th><th>rep</th><th>task set</th><th>agents</th><th>state</th><th>lands</th><th>conflicts</th><th>stale flags</th><th>last event</th></tr>")
+    body.append("<h3>Pilot</h3><table><tr><th>run</th><th>arm</th><th>rep</th><th>task set</th><th>agents</th><th>state</th><th>lands</th><th>conflicts</th><th>stale flags</th><th>tokens in / out / cache r / w</th><th>week</th><th>last event</th></tr>")
     for r in status["pilot"]:
         m, c, last = done_runs.get(r.get("run"), ({}, collections.Counter(), None))
         state = m.get("status") or ("running" if last else "planned")
         body.append("<tr>" + "".join(f"<td>{E(x)}</td>" for x in [r.get("run"), r.get("arm"), r.get("rep"), r.get("taskset"), r.get("agents"),
-            state, c.get("land", 0), c.get("conflict", 0), c.get("flag:stale", 0), ts(last)]) + "</tr>")
+            state, c.get("land", 0), c.get("conflict", 0), c.get("flag:stale", 0), *tok(m), ts(last)]) + "</tr>")
     body.append("</table>")
 if not rows:
     body.append("<p class=empty>No runs have started yet.</p>")
@@ -69,12 +85,12 @@ else:
     body.append("<h3>All runs</h3>")
     by_arm = collections.Counter(m.get("arm", "?") for _, m, _, _ in rows)
     body.append("<p>" + " · ".join(f"arm {html.escape(str(a))}: {n} runs" for a, n in sorted(by_arm.items())) + "</p>")
-    body.append("<table><tr><th>run</th><th>arm</th><th>agents</th><th>task set</th><th>status</th><th>lands</th><th>conflicts</th><th>stale flags</th><th>resolves</th><th>last event</th></tr>")
+    body.append("<table><tr><th>run</th><th>arm</th><th>agents</th><th>task set</th><th>status</th><th>lands</th><th>conflicts</th><th>stale flags</th><th>resolves</th><th>tokens in / out / cache r / w</th><th>week</th><th>last event</th></tr>")
     for name, m, c, last in rows:
         stale = c.get("flag:stale", 0)
         body.append("<tr>" + "".join(f"<td>{html.escape(str(x))}</td>" for x in [
             name, m.get("arm", "?"), m.get("agents", "?"), m.get("taskset", "?"), m.get("status", "running" if last else "prepared"),
-            c.get("land", 0), c.get("conflict", 0), stale, c.get("resolve", 0), ts(last)]) + "</tr>")
+            c.get("land", 0), c.get("conflict", 0), stale, c.get("resolve", 0), *tok(m), ts(last)]) + "</tr>")
     body.append("</table>")
 
 out.write_text(f"""<!doctype html><html><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">

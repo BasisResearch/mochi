@@ -13,7 +13,7 @@ All commands are non-interactive. With `--json`, a command prints exactly one JS
 | `mochi workspace new NAME --base N` | Writes the files of landed change `N` into the new directory `ws/NAME` and records the base in `ws/NAME/.mochi/base`. |
 | `mochi workspace new NAME --base head` | The same, for the head of `main` (see below). |
 | `mochi workspace rm NAME` | Removes `ws/NAME`. |
-| `mochi land [--intent I] [--read PATH]... WS` | Records the workspace as a change on its base, lands it, prints its flags and moves the base to the new change. The read set is described below. |
+| `mochi land [--intent I] [--read PATH]... WS` | Records the workspace as a change on its base, lands it, prints its flags and moves the base to the new change. The read set is described below; C17's proof gate is below too. |
 | `mochi conflicts` | Lists every item: conflicted files on `main` (`F<inode>`) and flagged landings (`L<change>`), each open or resolved. |
 | `mochi resolve ID... --workspace WS [--intent I] [--read PATH]...` | Lands the resolver's workspace as `land` does, and reports whether each named item is now resolved. |
 | `mochi obligations` | Lists the open `sorry` obligations on `main` (`NAME@STATEMENT-HASH`) and who holds each (C14 P6). |
@@ -47,7 +47,7 @@ On Linux, with the fanotify capture running (`tools/linux/mochi-reads`, `MOCHI_R
 | 4 | `conflicts`: some item is open. |
 | 5 | `resolve`: landed, but some named item is still open. |
 
-For `land`/`resolve`, exit 3 also covers `decl_stale`. For `obligations`, 4 means some obligation is open.
+For `land`/`resolve`, exit 3 also covers `decl_stale` and C17's proof gate. For `obligations`, 4 means some obligation is open.
 
 ## JSON output
 
@@ -88,8 +88,28 @@ failure        {"ok":false,"error":"...","exit":1}
 | `resolve` | `workspace`, `change`, `ids`, `resolved`, `open` |
 | `claim` / `release` | `workspace`, `obligation`, `change` |
 | `p4` | `workspace`, `change`, `dropped` (theorems whose proof was dropped in favour of `main`'s) |
+| `gate` | `workspace`, `change`, `how`, `ok`, `pinned_changed`, `new_axioms`, `theorems_lost` (C17's proof gate, when it ran) |
 
-A `flag` event with `"flag":"decl-stale"` carries `decl_stale`.
+A `flag` event with `"flag":"decl-stale"` carries `decl_stale`, and one with `"flag":"gate"` carries `gate`.
+
+## The proof gate (C17)
+
+With a policy in `.mochi/pinned` and the elaborated facts in `.mochi/facts` and `WS/.mochi/facts`, `land` and `resolve` also run P1-P3 of `spec/Mochi/Spec/Facts.lean` over the facts Lean's elaborator reports: a landing that weakens a pinned statement, gains an axiom (`sorryAx` included) or loses a theorem is **flagged** — exit 3, a `gate` event and a `flag` event — and still lands, like any other flag.
+
+```
+.mochi/pinned     pin NAME      the statement of NAME may not change
+                  approve NAME  NAME may change or lose its proof
+```
+
+`leanfacts` writes the facts (it links Lean's elaborator; `mochi` does not):
+
+```
+leanfacts . write        elaborate main, write .mochi/facts
+leanfacts . write alice  elaborate ws/alice, write ws/alice/.mochi/facts
+leanfacts . gate         the exact verdict for the last landing, from the store
+```
+
+The `gate` object's `how` says what the verdict is worth: `exact` when the landing merged nothing and both facts files are current, `merged` when the landing was stale or conflicted (so the merged content is not the workspace's and the report is approximate), and `off`, `missing`, `stale-facts` or `other-base` when it did not run. `leanfacts . gate` recomputes it exactly from the store, where both views are available. Details and the theorems: `docs/proof-plan-c17.md`.
 
 The lines are written once the landing's batch is durable, while the store lock is held, so their order is the landing order.
 

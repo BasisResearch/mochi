@@ -6,7 +6,7 @@ Companion to `design.md`, which covers the why and the literature. This file lay
 A   Histories        sets of changes; content = view of the op set       spec/Mochi/Spec/History.lean
 A0  File kinds       generic serializable merge (Serial); graggles        spec/Mochi/Spec/{Kind,Serial,Lines}.lean
 B   Landing          main log, CAS, read sets, staleness, gates          spec/Mochi/Spec/Landing.lean
-B'  Facts            fact extractors; Lean proof gates P1–P6             spec/Mochi/Spec/Facts.lean
+B'  Facts            fact extractors; Lean proof gates P1–P6             spec/Mochi/Spec/Facts.lean, spec/Mochi/Facts/
 C   Agents           workspaces, footprints, resolver loop, op log       (next)
 D   Store            content-addressed objects, snapshots, pushout merge, WAL, cost, crash   (next)
 E   API              request/response protocol; frontends are clients    (later)
@@ -99,9 +99,10 @@ So Pijul's order conflicts are exactly nondeterminism, and its deletion conflict
 - `pinned_invariant`, `axiom_invariant`, `noSilentLoss_invariant`: along any run of the gated system, P1-P3 hold between the start and every later state; `proofGate_invariant_logged` includes restores (undo).
 - The invariants assume `SubmitInvariant extract` (a submitted change not on `main` leaves the facts alone; every content-based extractor has it, `SubmitInvariant.ofContent`) and start from a state whose `main` names submitted changes. The earlier unconditional hypothesis made the extractor blind to the store, so for content extractors the invariants were trivial (`submitInvariant_unconditional_trivial`). `test_engine_proofGate` instantiates the whole chain for the test engine.
 - P3 requires the surviving declaration to still be a theorem. Without that the gate is not transitive (theorem → sorry-free def → deleted, each step passing), and the P3 invariant is false.
-- Next:
-  - P5: Lean read sets at declaration granularity. Refine `Change.reads` from paths to `(path, decl)` and prove S1 at that granularity.
-  - P6: obligations, as `sorry` facts with a queue.
+- C17 (`spec/Mochi/Facts/`, `docs/proof-plan-c17.md`, done): the extractor, instantiated. Mochi imports Lean as a library and runs the elaborator in its own process, reading declarations, elaborated statement hashes, references, transitive dependencies, axioms (as `CollectAxioms` collects them) and `sorry` straight off `Lean.Environment` — not from `lean4export`. `extractB_mem` is the membership law `ExecGate.facts` asks for, so `factsGate`/`facts_proofGate` carry P1-P3 to the elaborated facts; `exprHash_inj` makes a statement hash mean the statement; `facts_twin` puts the facts on the store C9 already reads; `incrRaw_eq` makes re-extraction incremental, keyed on each declaration's interface. Command: `leanfacts`. Evidence: `factscheck` on `spec/` itself.
+- **The gate on `mochi land`** (`Facts/Land.lean`, done): the facts are derived data in the store (`.mochi/facts`, `WS/.mochi/facts`, policy in `.mochi/pinned`), written by `leanfacts` and read by `mochi land`, so the gate runs in the proved core without `mochi` linking the elaborator. `verdict_ok_iff`/`flagged_iff` (flagged exactly when the gate fails), `mem_verdict_pinned`/`mem_verdict_axioms`/`mem_verdict_lost` (each list is exactly the spec's counterexamples), `verdict_is_spec_gate` (it is `Spec.gate` at the elaborated extractor). Landing never blocks: the verdict is a flag beside `stale` and `conflicted`, with a `gate` event and exit 3. `leanfacts gate` recomputes it exactly from the store (`verdictAt_is_spec_gate`).
+- P5 at declaration granularity: `Agent/Decls.lean` with the text provider (atoms), `Facts/Decls.lean` with the elaborated one (names). `factStale_iff`, `declFlagsE_ok`.
+- P6: obligations, as `sorry` facts with a queue (`Agent/Queue.lean`); over elaborated facts an obligation is a declaration whose proof really uses `sorryAx` (`Facts.obligations_sorry`).
 
 ## Level C: agents (next)
 
