@@ -1,10 +1,9 @@
-<h1 align="center">Mochi: version control for many agents, proved in Lean</h1>
+<p align="center"><img width="30%" src="assets/mochi-logo.svg" alt="Mochi logo" /></p>
+<h1 align="center">Mochi: Verified Version Control for Agents</h1>
 
-Idea: a version control system for dozens of agents editing one repository at once, where every merge, landing and recovery is proved correct in Lean.
+Version control systems sit at the centre of every software project. Coding agents now use them at a scale they were never designed for, with dozens of agents editing one repository in parallel and landing changes every few minutes. Merging this work safely is difficult to get right, and even more difficult to check when nobody reads the merges.
 
-Git was built for people who merge a few times a day. Agents land changes every few minutes, in parallel, and nobody reads their merges. A merge that succeeds but silently drops an edit, or lands a change built on code that has since moved, goes unnoticed. Mochi states the absence of these failures as theorems and proves them.
-
-The executable is the specification's own Lean code, or code proved equal to it. The only unverified code is a thin shell that reads and writes files, listed function by function in [`docs/TCB.md`](docs/TCB.md).
+Mochi is a version control system for this setting, implemented and verified in Lean. Its merges never silently drop an edit, its landings flag any change built on code that has since moved, and its store recovers every acknowledged write after a crash. Each of these guarantees is a theorem about the code that runs. The executable is the verified Lean code itself, and the only unverified part is a thin layer of file input and output, listed in [`docs/TCB.md`](docs/TCB.md).
 
 ## What is proved
 

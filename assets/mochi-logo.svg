@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 200" width="240" height="200">
+  <title>Mochi</title>
+  <!-- three merging branches growing out of the mochi like a sprout -->
+  <g fill="none" stroke="#7aa874" stroke-width="5" stroke-linecap="round">
+    <path d="M120 70 C120 52 120 42 120 26"/>
+    <path d="M120 58 C104 52 98 44 96 34"/>
+    <path d="M120 58 C136 52 142 44 144 34"/>
+  </g>
+  <g stroke="#5b8a56" stroke-width="3">
+    <circle cx="120" cy="22" r="8" fill="#bfe3b4"/>
+    <circle cx="94" cy="30" r="7" fill="#bfe3b4"/>
+    <circle cx="146" cy="30" r="7" fill="#bfe3b4"/>
+  </g>
+  <!-- the mochi: a soft squashed round -->
+  <ellipse cx="120" cy="182" rx="78" ry="9" fill="#000" opacity="0.10"/>
+  <path d="M42 140 C42 92 78 66 120 66 C162 66 198 92 198 140 C198 170 166 182 120 182 C74 182 42 170 42 140 Z"
+        fill="#fff6f3" stroke="#e8b9b0" stroke-width="4"/>
+  <path d="M62 112 C70 94 88 84 104 82" fill="none" stroke="#ffffff" stroke-width="7" stroke-linecap="round" opacity="0.9"/>
+  <!-- face -->
+  <ellipse cx="96" cy="132" rx="6" ry="8" fill="#3b2f2f"/>
+  <ellipse cx="144" cy="132" rx="6" ry="8" fill="#3b2f2f"/>
+  <circle cx="98" cy="129" r="2" fill="#fff"/>
+  <circle cx="146" cy="129" r="2" fill="#fff"/>
+  <ellipse cx="80" cy="148" rx="11" ry="6" fill="#f6a7b0" opacity="0.75"/>
+  <ellipse cx="160" cy="148" rx="11" ry="6" fill="#f6a7b0" opacity="0.75"/>
+  <path d="M112 146 Q120 154 128 146" fill="none" stroke="#3b2f2f" stroke-width="3.5" stroke-linecap="round"/>
+</svg>
