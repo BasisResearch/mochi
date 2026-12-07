@@ -8,7 +8,9 @@ model (`spec/Mochi/Crash/`, T10) covers every command: the shell only
 performs the system calls the proved protocol asks for. When the L/syscall work
 lands, these entries go.
 
-## `mochi` (`spec/Main.lean`)
+## `mochi` (`spec/Main.lean`, with the store shell in `spec/Mochi/Shell/Store.lean`)
+
+`readArr`, `walk`, `perform`, `fsyncPath`/`truncatePath`, `sys`, `ckLoop`/`ckWrite`, `performAll`, `codeOf`, `runProc`, `readOrEmpty` and `lockStore` live in `spec/Mochi/Shell/Store.lean` (moved unchanged, C18), so `mochid` shares them.
 
 | Function | What it does |
 | --- | --- |
@@ -27,6 +29,14 @@ lands, these entries go.
 | `lockStore` | If `.mochi` exists, opens `.mochi/lock` and takes an exclusive `flock` on it. Unproved decision: `mochi` processes run one at a time, which is the store protocol's model (one process); parallel agents would otherwise load the same state and both write change `n + 1`. |
 | `run` | For `checkout`/`land`/`conflicts` (`Agent.parseA`), refuses (unproved) if there is no `.mochi`, then calls `agent` (no checkpoint is written; the next command replays the records since the last one). Otherwise: For `search ARGS`, refuses (unproved) if there is no `.mochi`, then runs `runProc` with a `make` that has no batch and no checkpoint and whose messages are `Search.run ARGS` (proved core, `spec/Mochi/Search/`) on the bytes the boot reported: a read-only command. Sends `forge ...` to `forge`. Otherwise calls `Cli.parse`; reads `.mochi/head` with `readArr`; decides (unproved) to refuse commands other than `init`/`recover` when there is no `.mochi`, and gives `init`/`recover` a `make` with no batch; for `snapshot DIR`, runs `walk DIR`; runs `runProc` with the command's `make`, which runs `Fast.runCB` on the head and the reported log without the objects, and again with the reported objects only if asked (as `CkptRefine.shellRun`), and splits its actions into `Mochi.Crash.batchOf` of the plain actions and the checkpoints; exit code 0 unless a message was an error or the protocol stopped. |
 | `main` | Takes the lock (`lockStore`), calls `run`, and releases the lock after it returns (using the handle there keeps it open until then). |
+| `agentInput` | What `agent` reads for a command (the walk, `.mochi/base`, `.mochi/reads`, the clock), shared with `remoteAgent`. |
+| `remoteToken`, `httpPost` | C18: the bearer token (`MOCHI_TOKEN`, else `~/.config/mochi/token`); POST bytes to a URL with `curl` (token through a temporary 0600 header file) and return the response body, or an error if curl exits non-zero. Only curl's exit status is trusted; the body is decoded and checked by the core. |
+| `remoteAgent` | `CMD --remote URL` (`Remote.takeRemote`): reads the input as `agent` does, POSTs `Remote.encodeReq (.agent cmd inp)` to `Remote.endpoint URL`, performs `Remote.clientActs cmd (decodeResp body)` (proved: exactly the local command's client messages, `client_performs`, if they stay in the workspace; otherwise a refusal), exit code by `codeOf`. |
+| `bootRead` | Follows `walNext` from boot until it reports, performing each call with `sys`; returns `loadedOf`. A process of the protocol with no batch. |
+| `pull` | `mochi pull [URL]` (URL from the argument or `.mochi/remote`): `bootRead`, POST `Remote.pullReq` to `Remote.readEndpoint`, then `runProc` with `make` = `Remote.pullMake` (the core checks the store is unchanged, the reply's frames and that the result loads, `pullApply_batch`). |
+| `clone` | `mochi clone URL [DIR]`: refuses a `DIR` with a store, creates `DIR`, changes into it, runs `pull` (the boot creates the store), and on success writes `URL` to `.mochi/remote`. |
+| `savedRemote` | Reads `.mochi/remote`. |
+| `run` (C18 part) | Sends `clone`/`pull` to the functions above; if the arguments contain `--remote URL`, parses the rest with `Agent.parseA` and calls `remoteAgent`. |
 
 Also trusted, as for every Lean program: the Lean compiler and runtime, the
 conversions `ByteArray.toList`/`List.toByteArray` at the shell boundary, and
@@ -58,7 +68,7 @@ trusted.
 |---|---|---|
 | `tools/linux/mochi-reads.c` | fanotify filesystem mark on the run root: for every open or read of a path under the root, by any process, prints `<pid> <o\|r> <f\|d> <path>` | the prefix test "path is under ROOT/", and choosing `f`/`d` by `fstat` |
 | `ReadHook.registerPid` (`spec/Mochi/Shell/ReadHook.lean`, called first in `main`) | appends the process's pid to `$MOCHI_READS_LOG.mochi-pids` | none |
-| `ReadHook.capturedReads` | writes a barrier file under the workspace, waits until the capture logs it, passes the log before it to `ReadCapture.readSet` | the wait (10 s, then an error); the read set itself is the proved `Mochi.Impl.ReadCapture.readSet` (`mem_readSet`, `readSet_sound`) |
+| `ReadHook.capturedReads` | writes a barrier file under the workspace, waits until the capture logs it, then reads the workspace's start mark (`.mochi/start`) and the pid list, and passes them, the barrier's name and the whole log to `ReadCapture.sliceReadSet`; returns the read set and the barrier's name | the wait (10 s, then an error). Which lines count is proved, not shell logic: `ReadCapture.sliceReadSet` is exactly the paths read in the slice after the workspace's last start mark and before the barrier, by processes other than `mochi` (`mem_sliceReadSet`, `isSlice_unique`, `sliceReadSet_sound`; it is contained in the whole-log `readSet`, `sliceReadSet_sub`). The start marks are written by the core: `.mochi/created` at `workspace new`, and a landing records its barrier in `.mochi/start` only if it landed (`Agent.checkoutActs`, `Agent.landWith`) |
 | `tools/linux/build.sh` | clean-checkout build: gcc if missing, elan, the pinned toolchain, `lake build` | none |
 
 Trusted about the kernel: fanotify reports every `open` and `read` under a
@@ -100,6 +110,41 @@ reads, which is why the read set counts opens.
   names a store file (`Agent.safeWrite`), so these never change the store
   (`checkout_neutral`, `conflicts_neutral`, `land_store`).
 
+## `mochid` (`spec/Mochid.lean`, C18; `docs/mochid.md`)
+
+| Function | What it does |
+| --- | --- |
+| `readRequest` | Reads one HTTP request from stdin: byte by byte until `Http.headEnd` finds the blank line (at most 64 KiB), `Http.parseHead` for the head, then exactly `Content-Length` bytes (at most 1 GiB). Malformed, oversized or short requests get a 400/413 response. |
+| `send` | Writes response bytes to stdout and flushes. |
+| `interp` | Interprets the proved machine `Remote.pNext`: `call` → `sys`; `emit`/`recv` → continue; `deliver p` → `performAll p.server`, then `send (Http.render route p.reply)`; `fail r` → send `r`, exit 1; `done` → exit 0. It decides nothing: when to reply (only after `ack` for a batch, `deliver_acked`) is the machine's. |
+| `main` | `readRequest`; `Http.route`; for routes without a request, sends the response at once; refuses if there is no `.mochi`; otherwise takes the store lock (`lockStore`), reads the checkpoint `.mochi/head` and the clock, runs `interp` with `mk` = `Remote.plan now ck req` from `Remote.pInit`, and releases the lock. |
+
+Trusted around it: systemd socket activation (one process per connection,
+the connection as stdin/stdout, cwd `/srv/mochi`, user `mochi`), Caddy (TLS
+for mochi.kirancodes.me; refuses `POST /api/v1` without the bearer token;
+forwards `/api/*`), and `mochi-after-land` (unverified mirror glue: runs
+`mogi export`, whose result is checked by `exportCheck_sound`, chains the
+exported tree onto `mochi-main` with `git commit-tree`, pushes, rebuilds the
+forge page). `tools/remote/inetd.py` is a test harness, not shipped.
+
+### `mochid serve`: the daemon (C18 daemon)
+
+| Function | What it does |
+| --- | --- |
+| `worker` | Interprets the proved daemon machine `Remote.dNext` with `mk = Remote.planOn` on one thread. `call` → `sys`; `emit`/`recv` → continue; `wait` → take the next landing job from the queue, set `planning` (start time, resident memory), compute the next state (which computes the plan) on its own task, then clear `planning`. If that took longer than `landHardMs`, it answers "not landed" and stays at the waiting state, which is the machine without that step. `publish S` → set the snapshot reference; `deliver p S` → `performAll p.server`, set the snapshot, answer the job with `Http.render`; `refuse r` → answer the job with `r`; `done` → answer, exit 1 (systemd restarts; boot recovers). It never chooses when to reply: replies come from `deliver`, after `ack` for a batch (`daemon_acked`). |
+| `handle` | One connection. Reads the head with `recvBy` (by `headMs`, at most `headBytes`), `Http.parseHead`, `checkHead` (411/401/413 before any body byte), `admit` (503 when the class is full), then reads exactly `Content-Length` body bytes by a deadline (`bodyGraceMs` + length / `bodyRate`). `Http.route`/`reqOf`, then: an agent request on the landing route goes to the worker's queue and waits for its answer; anything else is `serveRead`. |
+| `serveRead` | Takes the current snapshot, computes `Http.render rt (planOn now req S).reply` on its own task, answers it, or `503` at `readSoftMs`. The read slot is held until the computation ends. |
+| `watchdog` | Every 100 ms. A landing still being planned past `landHardMs`, or whose resident memory grew by more than `landMemBytes` (Linux `/proc/self/statm`; none on macOS), is answered "not landed", and the daemon exits 75. Such a landing has had no system call of its own: the cap applies only while `planning` is set, before the machine is stepped on the plan. A read running past `readHardMs` also makes it exit 75. A stop is a crash for T10 (`daemon_run`), so acknowledged landings survive and the restart rebuilds the cache (`daemon_snaps`, `restart_extends`; checked by `daemon_crash_test.sh`). |
+| `acceptLoop`, `serve` | Takes the store lock for the daemon's life, reads the token file, starts the worker and waits for the first published snapshot (boot and recovery), starts the watchdog, listens on 127.0.0.1 (`Std.Async.TCP`, libuv), and admits connections (`admitConn`, else 503 at once). `limitsOf` reads overrides of `Limits` from the command line. |
+| `recvBy`, `readHeadBy`, `readBodyBy`, `sendClose` | Receive with a deadline (`Selectable.one` of the socket and a timer), accumulate a head or body, send and shut down. |
+
+Trusted around it: `Std.Async.TCP` and libuv, Lean's tasks, `Std.Mutex` and
+`IO.Ref`. The snapshot reference holds an immutable value, so a reader sees
+one whole snapshot. Also trusted: systemd (`mochid.service`: `Restart=always`,
+`MemoryMax` as a backstop), and Caddy as above, including its own header
+timeouts in front of the daemon's. Token comparison is plain string
+equality.
+
 ## `mogi` (`spec/Mogi.lean`)
 
 | Function | What it does |
@@ -127,5 +172,12 @@ implementations behind `ByteArray`, `Std.HashMap` and `IO`.
 ## Test drivers (not shipped)
 
 `spec/GitTest.lean` (`gittest`), `spec/ImplCheck.lean` (`impl_check`, the
-randomised differential checks) and `spec/Prof.lean` (`prof`, phase timings)
-read files and print results; they are evidence, not part of any binary.
+randomised differential checks), `spec/Prof.lean` (`prof`, phase timings) and
+`spec/LandProf.lean` (`landprof`, the phases of `mochi land`) read files and
+print results; they are evidence, not part of any binary.
+
+`@[csimp]` lemmas (`LSnap.apply_eq_applyF`, `FState.submit_eq_submitF`,
+`Agent.addC_eq_addCF`, `Agent.declReads_eq_declReadsF`, `Agent.spanIn_eq_spanInF`,
+`Agent.landChecked_eq_landCheckedF`)
+make the compiler run a faster function in place of a reference one; each is a
+proved equation between the two constants, so nothing is added to the TCB.

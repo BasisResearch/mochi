@@ -73,21 +73,38 @@ the kernel's record of file opens, so the agent's own claims play no part.
   - For each event it resolves the event's fd to a path. If the path is under ROOT/ it
     prints `<pid> <o|r> <f|d> <path>`, line-buffered.
   - Start one per run root, before any agent starts.
-- **Read set:** `Mochi.Impl.ReadCapture.readSet root mochiPids log` (proved:
-  `mem_readSet`, `readSet_sound`). It contains every file under the workspace
-  root that a process other than `mochi` opened or read:
+- **Read set:** `Mochi.Impl.ReadCapture.sliceReadSet root mochiPids start barrier log`
+  (proved: `mem_sliceReadSet`, `sliceReadSet_sound`). It contains every file under the
+  workspace root that a process other than `mochi` opened or read in the landing's slice
+  of the log:
+  - after the workspace's start mark and before the landing's barrier (below)
   - as workspace-relative paths (Mochi's `Path`)
   - without `.mochi*` or `.git`
   - each once
+- **Start marks:** a mark is a line of the log recording `mochi`'s own open of a file in
+  the workspace. `workspace new` writes `.mochi/created` and records that name in
+  `.mochi/start`; a landing that lands records its barrier's name there
+  (`Agent.checkoutActs`, `Agent.landWith`). The slice begins after the last such line
+  before the barrier, so a workspace that lands twice, or one removed and re-made under
+  the same name, does not carry reads into the next landing. A landing that fails does
+  not move the mark, so its reads count for the next one. Without a mark (a workspace
+  made before the capture started) the slice begins at the start of the log.
+  - Before (`readSet` of the whole log before the barrier) reads were counted from the
+    start of the run: sound, but every earlier round's reads came back as stale flags.
+  - `isSlice_unique`: the slice is the only `s` with `log = pre ++ s ++ post`, `post`
+    beginning at the first barrier line, `pre` ending at the last start mark before it.
+  - Brute force: `tools/read_slice_check.py` (every log up to 4 events over a small
+    alphabet, and random runs with failed lands and re-made workspaces).
 - **Hook:** `spec/Mochi/Shell/ReadHook.lean`, active when `MOCHI_READS_LOG` is set.
   - Every `mochi` process first appends its pid to `$MOCHI_READS_LOG.mochi-pids`.
     This keeps `mochi`'s own reads out: a snapshot opens every file.
   - `ReadHook.capturedReads <workspace root>` writes a barrier file
     `.mochi-barrier-<pid>-<ns>` in the workspace, waits until the capture has logged it,
-    and returns the read set of the log up to that point. fanotify delivers events in
-    order, so every earlier open is logged by then.
-  - **`mochi land` (m1-forge) should call `capturedReads` on the workspace root and
-    record the result as the change's read set.**
+    reads `.mochi/start`, and returns the slice's read set and the barrier's name. fanotify
+    delivers events in order, so every earlier open is logged by then.
+  - `mochi land` and `mochi resolve` call `capturedReads` on the workspace root
+    (`Main.agent`), and the result is the change's read set. Without the capture they
+    fall back to the workspace's `.mochi/reads`.
 - **What it counts:**
   - An open counts as a read, even for writing.
   - A file mapped with `mmap` reports its open but not its reads.
@@ -129,15 +146,67 @@ the proved single-process model applies to each locked section.
 
 That is part of `mochi land` (C13 part 2, m1-forge).
 
-**The stress test is ready** (`tools/linux/stress_land.sh MOCHI DIR [ROUNDS]`), for
-3, 5 and 8 workspaces on one repo. Each round, every workspace edits its own file
-and one shared file. Half land at the same instant while the rest stay mid-turn,
-then the rest land. It fails if:
-- a land takes longer than `LAND_SECS` (30 s) while others are mid-turn
-- a land exits non-zero or prints non-JSON
+**Fixed by `lockStore` (m1-forge):** each `mochi` process holds `.mochi/lock` for its one
+run of the store protocol.
+
+**Stress test, through the real agent commands** (`tools/linux/stress_land.sh MOCHI
+MOCHI_READS DIR [ROUNDS]`, C13-Q1, on the box at `6fe0dc1`). It covers 3, 5 and 8 workspaces
+on one repo, with the fanotify capture running and `MOCHI_READS_LOG` set, so each land's read
+set comes from the kernel (`Main.agent` calls `ReadHook.capturedReads` for `land`/`resolve`).
+
+Each round:
+- every workspace is made with `mochi workspace new wI-R --base head --json`;
+- a simulated agent reads its neighbour's `doc-J.txt` and appends to its own `doc-I.txt`;
+- half the workspaces land at the same instant while the rest are mid-turn, then the rest land.
+
+It fails if:
+- the landers take longer than `LAND_SECS` (60 s) while others are mid-turn
+- a land exits other than 0 or 3
+- a land's `reads` differ from {`doc-I.txt`, `doc-J.txt`}
 - the log holds fewer changes than were acknowledged
+- no land is flagged stale
 - `mochi log` can't read the store
 - `mochi recover` changes the store
 
-It uses the C13 CLI as specified (`mochi workspace new <name> --base main --json`,
-`mochi land --json`). Until that CLI exists it exits 3, "blocked".
+Result, 10 rounds each:
+
+| N | lands acknowledged | flagged stale | changes in the log |
+|---|---|---|---|
+| 3 | 30 / 30 | 13 | 39 |
+| 5 | 50 / 50 | 24 | 59 |
+| 8 | 80 / 80 | 35 | 89 |
+
+- Every read set was exactly the agent's two files. `mochi`'s own walk and the other
+  workspaces' opens were excluded.
+- The log also holds the base and the `merge heads` changes that `workspace new` makes when
+  `main` has several heads.
+
+**Read sets per landing (branch `read-slice`, on the box 2026-12-06).** The stress test now
+also has, per N, a workspace `keep` that lands every round and a workspace `again` that is
+removed and re-made under the same name every round; each round both read that round's
+`doc-K.txt` and append to their own file, and their `reads` must be exactly that round's.
+
+| N | binary | lands acknowledged | flagged stale | failures |
+|---|---|---|---|---|
+| 3 | `6fe0dc1` (whole-log read set) | 32 / 50 | 18 | 18: `keep`, `again` in rounds 2–10 carry every earlier round's `doc-K.txt` |
+| 5 | `6fe0dc1` | 52 / 70 | 23 | 18, the same |
+| 8 | `6fe0dc1` | 82 / 100 | 41 | 18, the same |
+| 3 | `read-slice` (`sliceReadSet`) | 50 / 50 | 25 | none |
+| 5 | `read-slice` | 70 / 70 | 35 | none |
+| 8 | `read-slice` | 100 / 100 | 53 | none |
+
+(Acknowledged counts only lands whose read set was as expected. A failed check is not a lost
+land: every land exited 0 or 3 and the log held every change in both runs. `keep` is flagged
+stale every round, rightly: its files are its own last landing's, and each round's `doc-K.txt`
+has since changed on `main`.)
+
+**Edits that conflict no longer serialise the agents.** If every agent appends to one shared
+file, `main` gets a conflicted head. Before `merge-heads`, a workspace made from that head had
+base `head <frontier>`, and `land` refused it once the frontier moved, so only one lander per
+round got through. Now `mochi workspace new NAME --base head` on a conflicted head first lands an
+empty merge of the heads (`mochi merge-heads`, through the landing engine) and bases the workspace
+on that change, so later landings are not refused. The refusal remains only for workspaces made
+by older binaries.
+
+**Display (fixed in 2fb3eb0):** a land's `reads` used to show a conflicted or re-created file as
+`(removed file N)`. `showKey` now falls back to the file's last known path in the tree ops.

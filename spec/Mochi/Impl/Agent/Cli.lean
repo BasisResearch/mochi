@@ -3,6 +3,7 @@ import Mochi.Impl.Agent.Expand
 import Mochi.Impl.Agent.Queue
 import Mochi.Impl.Agent.Decls
 import Mochi.Impl.Agent.P4
+import Mochi.Impl.Fast.LoadAppend
 
 /-!
 # C13: the agent workflow commands, as a pure function
@@ -71,6 +72,11 @@ structure Input where
   base : Bytes := []
   /-- `WS/.mochi/reads`, written by the read-set capture (empty if absent). -/
   reads : Bytes := []
+  /-- `land`/`resolve` with the Linux capture: the workspace-relative name of the
+  barrier the read set was cut at (`ReadHook.capturedReads`), else empty. A landing
+  records it in `WS/.mochi/start`, so the next landing's reads start there
+  (`ReadCapture.sliceReadSet`). -/
+  mark : String := ""
   /-- The shell's clock: milliseconds since the Unix epoch. -/
   now : Nat := 0
 
@@ -157,6 +163,12 @@ inductive Base where
 
 def baseFile (dir : String) : String := dir ++ "/.mochi/base"
 def readsFile (dir : String) : String := dir ++ "/.mochi/reads"
+/-- The read capture's start mark of the workspace: the workspace-relative name of
+the file whose open by `mochi` (in the capture log) starts its next read set. -/
+def startFile (dir : String) : String := dir ++ "/.mochi/start"
+/-- Written (empty) by `workspace new`: its open is the new workspace's first start
+mark, so a re-created workspace does not inherit its predecessor's reads. -/
+def createdMark : String := ".mochi/created"
 def eventsFile : String := ".mochi/events.jsonl"
 
 def Base.render : Base → String
@@ -205,13 +217,34 @@ def failA (json : Bool) (msg : String) : List Action :=
   if json then [outJ (.obj [("ok", .bool false), ("error", .str msg), ("exit", .num exitFailed)]), .exit exitFailed]
   else [.err (msg ++ "\n"), .exit exitFailed]
 
-/-- A path for display: a file key as its path on `main` (if live), the tree as `/`. -/
+/-- The last location the tree ops give inode `f` (its `mk`, or its last `mv`). -/
+def lastLoc (ops : List Tree.Op) (f : Tree.Inode) : Option Tree.Loc :=
+  ops.foldl (fun acc o => match o.raw with
+    | .mk p n _ => if o.id == f then some (p, n) else acc
+    | .mv g p n => if g == f then some (p, n) else acc
+    | .rm _ => acc) none
+
+/-- The last known path of inode `f`, even if it is removed, conflicted or the
+tree is not clean (display only). -/
+def lastPath (ops : List Tree.Op) : Nat → Tree.Inode → Option (List String)
+  | 0, _ => none
+  | k + 1, f => do
+    let (p, n) ← lastLoc ops f
+    match p with
+    | .root => pure [n]
+    | .inode d => (lastPath ops k d).map (· ++ [n])
+
+/-- How a read or written key is shown: a file by its path on `main`, or, when
+it is not a live file there (conflicted tree, removed or re-created file), by
+its last known path. -/
 def showKey (src : Repo.Src) : Path → String
   | [] => "(the directory tree)"
   | ["f", n] => match n.toNat? with
     | some f => match Api.pathOf src f with
       | some p => pathStr p
-      | none => s!"(removed file {f})"
+      | none => match lastPath src.tree (src.tree.length + 1) f with
+        | some p => pathStr p
+        | none => s!"(file {f})"
     | none => "/".intercalate ["f", n]
   | p => "/".intercalate p
 
@@ -331,7 +364,8 @@ def checkoutActs (now : Nat) (json : Bool) (ws : String) (st : FState) (v : FVie
   | some t =>
     let files := (liveFiles tops t).filter fun (_, p) => !p.contains ".mochi"
     let conflicted := (files.filter fun (f, _) => (v.fileLines f).isNone).map (·.2)
-    [.mkdir (dir ++ "/.mochi")] ++ files.flatMap (fileActs st v dir) ++
+    [.mkdir (dir ++ "/.mochi"), safeWrite (dir ++ "/" ++ createdMark) [],
+     safeWrite (startFile dir) (createdMark ++ "\n").toUTF8.toList] ++ files.flatMap (fileActs st v dir) ++
       [safeWrite (baseFile dir) marker.render.toUTF8.toList, safeWrite (readsFile dir) []] ++
       checkoutOut json ws dir marker files.length conflicted ++
       [event now "workspace_new" [("workspace", .str ws), ("base", marker.toJ)], .exit exitOk]
@@ -428,27 +462,102 @@ def p4Files (o l : Bytes) (files : List (List String × Bytes)) (on : Option Cha
   | .ok st0, some b => if st0.mainSet.contains b then p4Rebase (st0.changeView b) st0.headView files else (files, [])
   | _, _ => (files, [])
 
-/-- Land a workspace: the store part, then (if it landed) the report, the
-moved base, the cleared captured reads, the events, and the exit code.
-`extra` adds the resolution's fields to the output and events. -/
-def landWith (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (dir ag it : String)
-    (rd : List (List String)) (on : Option ChangeId) (cid : ChangeId)
-    (extra : FState → Change R → Report → List Action × List (String × J) × Nat) : List Action :=
-  -- C14 P4: restore theorems main proved meanwhile (same statement) to the base
-  let pr := p4Files o l inp.files on
-  let dropped := pr.2
-  let sa := landStore o l pr.1 dir ag it rd on cid
-  if !snapAppends (sa.take 3) then noOut json sa ++ failA json (errText sa) else
-  let d2 := (⟨o, l⟩ : Disk).performAll sa
-  match reportData d2.objs d2.log cid with
-  | .error e => noOut json sa ++ failA json e
+/-- The span of lines `ids` of the file at `p` in change `c`'s own snapshot:
+the serial order of its past and itself at that key (`Agent.spanSafe`). -/
+def spanOf (st : FState) (c : Change R) (p : List String) (ids : List Nat) : List Nat :=
+  let v := st.changeView c.id
+  let tops := (v.get treePath).treeOps.toList
+  match TreeK.flatten ⟨tops⟩ with
+  | none => ids
+  | some t =>
+    match (liveFiles tops t).find? (·.2 == p) with
+    | none => ids
+    | some (f, _) =>
+      let S := storeOf st
+      let past := S.filter fun d => d.id == c.id || reachB (depPairs S) c.id d.id
+      let ops : List Lines.Op := past.flatMap fun d => lopsAt d (fileKey f)
+      spanSafe ops ids
+
+/-- The line ops at a key of a grouped change (`lopsAt`). -/
+def lopsIn (g : EMap) : Path → List Lines.Op
+  | [] => []
+  | k :: ks => opsIn g (k :: ks)
+
+theorem lopsIn_group (c : Change R) (p : Path) : lopsIn (groupEdits c.edits) p = lopsAt c p := by
+  cases p with
+  | nil => rfl
+  | cons k ks => exact opsIn_group c (k :: ks)
+
+/-- `spanOf` for every declaration of a landing at once: the tree, the past
+and its edits by key are computed once, and each file's serial order once,
+when a declaration of it first asks (a `Thunk` of `spanPrep`). `spanOf` redoes all of it
+for every declaration, which on a landing with a thousand declarations is
+most of the landing. `spanWith_eq`: it is `spanOf`. -/
+def spanTab (st : FState) (S : List (Change R)) (c : Change R) :
+    List (List String × Thunk (Option (List Nat) × List Nat)) :=
+  let v := st.changeView c.id
+  let tops := (v.get treePath).treeOps.toList
+  match TreeK.flatten ⟨tops⟩ with
+  | none => []
+  | some t =>
+    let past := (S.filter fun d => d.id == c.id || reachB (depPairs S) c.id d.id).map fun d => groupEdits d.edits
+    (liveFiles tops t).map fun (f, p) =>
+      (p, Thunk.mk fun _ => spanPrep (past.flatMap fun g => lopsIn g (fileKey f)))
+
+def spanWith (tab : List (List String × Thunk (Option (List Nat) × List Nat))) (p : List String)
+    (ids : List Nat) : List Nat :=
+  match tab.find? (·.1 == p) with
+  | none => ids
+  | some (_, th) => spanUse th.get ids
+
+theorem spanWith_eq (st : FState) (c : Change R) : spanWith (spanTab st (storeOf st) c) = spanOf st c := by
+  funext p ids
+  unfold spanWith spanTab spanOf
+  simp only
+  cases hf : TreeK.flatten ⟨((st.changeView c.id).get treePath).treeOps.toList⟩ with
+  | none => rfl
+  | some t =>
+    simp only
+    rw [List.find?_map]
+    cases h : (liveFiles ((st.changeView c.id).get treePath).treeOps.toList t).find? (fun x => x.2 == p) with
+    | none =>
+      have : (List.find? ((fun x => x.1 == p) ∘ fun (x : Tree.Inode × List String) =>
+          (x.2, (Thunk.mk fun _ => spanPrep ((List.map (fun d => groupEdits d.edits)
+            (List.filter (fun d => d.id == c.id || reachB (depPairs (storeOf st)) c.id d.id) (storeOf st))).flatMap
+              fun g => lopsIn g (fileKey x.1)) : Thunk (Option (List Nat) × List Nat))))
+          (liveFiles ((st.changeView c.id).get treePath).treeOps.toList t)) = none := by
+        rw [← h]; rfl
+      rw [this]; rfl
+    | some x =>
+      obtain ⟨f, q⟩ := x
+      have : (List.find? ((fun x => x.1 == p) ∘ fun (x : Tree.Inode × List String) =>
+          (x.2, (Thunk.mk fun _ => spanPrep ((List.map (fun d => groupEdits d.edits)
+            (List.filter (fun d => d.id == c.id || reachB (depPairs (storeOf st)) c.id d.id) (storeOf st))).flatMap
+              fun g => lopsIn g (fileKey x.1)) : Thunk (Option (List Nat) × List Nat))))
+          (liveFiles ((st.changeView c.id).get treePath).treeOps.toList t)) = some (f, q) := by
+        rw [← h]; rfl
+      rw [this]
+      simp only [Option.map_some, List.flatMap_map, lopsIn_group, spanSafe_eq]
+      rfl
+
+/-- The reply to a landing of `cid`, from the store `o2`/`l2` just after it:
+the report, the moved base, the cleared captured reads, the events, and the
+exit code. `extra` adds the resolution's fields to the output and events;
+`dropped` are the theorems P4 restored. A `retry` (C18: the landing was
+already in the store) prints the same reply but logs one `land_retry` event
+instead of the landing's events. -/
+def landReply (inp : Input) (json : Bool) (ws : String) (dir : String) (cid : ChangeId)
+    (extra : FState → Change R → Report → List Action × List (String × J) × Nat)
+    (dropped : List (List String × String)) (retry : Bool) (o2 l2 : Bytes) : List Action :=
+  match reportData o2 l2 cid with
+  | .error e => failA json e
   | .ok (st, c, r) =>
-    let src := srcOfF st
     let S := storeOf st
+    let src := srcWith st S
     let (xev, xj, xcode) := extra st c r
     -- C14 P5: declaration-level staleness, through the engine on footprints
-    let rs := declReads (Search.fastSource st (st.changeView c.id)) c
-    let M' := (mainOf st).dropLast
+    let rs := declReads (Search.fastSource st (st.changeView c.id)) c (spanWith (spanTab st S c))
+    let M' := (mainOf st).filter (· != c.id)
     let dflags := (declFlags S M' c (rs.map (·.1))).toOption.getD []
     let dwit := declWitnesses S M' c rs
     let dstale := Flag.stale ∈ dflags
@@ -457,8 +566,7 @@ def landWith (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (dir ag it 
       ("decls", .arr (ds.map .str))])
     -- C14 P4: resolve proof-irrelevant conflicts on `main`
     let p4J : Json.J := .arr (dropped.map fun (p, n) => .obj [("path", .str (pathStr p)), ("theorem", .str n)])
-    noOut json sa ++
-    (if dropped.isEmpty then [] else [event inp.now "p4" [("workspace", .str ws), ("change", .num c.id),
+    (if dropped.isEmpty || retry then [] else [event inp.now "p4" [("workspace", .str ws), ("change", .num c.id),
       ("dropped", p4J)]]) ++
     (if json then [outJ (.obj ([("ok", .bool true), ("workspace", .str ws)] ++ reportJ src S c r ++
       [("decl_stale", dwJ), ("p4_dropped", p4J)] ++ xj ++ [("exit", .num code)]))]
@@ -466,10 +574,136 @@ def landWith (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (dir ag it 
       say s!"decl-stale: {changeLabel S j} changed {", ".intercalate ds}, which this change uses\n") ++
       dropped.map fun (p, n) =>
         say s!"p4: kept main's proof of {n} ({pathStr p}); this change's proof of the same statement was dropped\n") ++
-    (if dstale then [event inp.now "flag" [("workspace", .str ws), ("change", .num c.id), ("flag", .str "decl-stale"),
+    (if dstale && !retry then [event inp.now "flag" [("workspace", .str ws), ("change", .num c.id), ("flag", .str "decl-stale"),
       ("decl_stale", dwJ)]] else []) ++
     [safeWrite (baseFile dir) (Base.change cid).render.toUTF8.toList, safeWrite (readsFile dir) []] ++
-    landEvents inp.now ws src S c r ++ xev ++ [.exit code]
+    -- the next landing's captured reads start at this one's barrier
+    (if inp.mark.isEmpty then [] else [safeWrite (startFile dir) (inp.mark ++ "\n").toUTF8.toList]) ++
+    (if retry then [event inp.now "land_retry" [("workspace", .str ws), ("change", .num c.id)]]
+     else landEvents inp.now ws src S c r ++ xev) ++ [.exit code]
+
+/-- Land a workspace: the store part, then (if it landed) the reply. -/
+def landWith (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (dir ag it : String)
+    (rd : List (List String)) (on : Option ChangeId) (cid : ChangeId)
+    (extra : FState → Change R → Report → List Action × List (String × J) × Nat) : List Action :=
+  -- C14 P4: restore theorems main proved meanwhile (same statement) to the base
+  let pr := p4Files o l inp.files on
+  let sa := landStore o l pr.1 dir ag it rd on cid
+  if !snapAppends (sa.take 3) then noOut json sa ++ failA json (errText sa) else
+  let d2 := (⟨o, l⟩ : Disk).performAll sa
+  noOut json sa ++ landReply inp json ws dir cid extra pr.2 false d2.objs d2.log
+
+/-! ## Retried landings (C18)
+
+A landing whose reply was lost (a crash after its batch was durable, or a lost
+connection) is retried with the same workspace, base, intent and files. Its
+key is that request: the landed change it would duplicate is the first change
+on `main` by the same agent, with the same intent, recorded on the same base
+(`baseDeps`), whose snapshot is exactly the workspace (`viewFiles`). The key
+is recorded by the landing itself, in the same batch: it is the change. A
+retry finds it (`priorLanding`) and replies as the landing did, without
+landing again; a landing is made only if a retry would find it
+(`landChecked`). `Remote/Idem.lean`: `land_twice`. -/
+
+/-- The dependencies a landing on base `b` records (`doSnapshot`: the base
+change, or the head's frontier). -/
+def baseDeps : Base → List ChangeId
+  | .change n => [n]
+  | .head fr => fr
+
+/-- A view's files, as `mkWorkspace` orders a walk, if the tree and every
+file are clean. -/
+def viewFiles (v : FView) : Option (List (List String × Bytes)) :=
+  let tops := (v.get treePath).treeOps.toList
+  match TreeK.flatten ⟨tops⟩ with
+  | none => none
+  | some t =>
+    let fs := (liveFiles tops t).filter fun (_, p) => !p.contains ".mochi"
+    (fs.mapM fun (x : Tree.Inode × List String) =>
+      (v.fileLines x.1).map fun (ls : List (Nat × Bytes)) => (x.2, joinLines (ls.map (·.2)))).map mkWorkspace
+
+/-- The landed change a landing by `ag` with intent `it` on base `b` of the
+workspace `files` would repeat, if any: the first on `main`. -/
+def priorLanding (st : FState) (ag it : String) (b : Base) (files : List (List String × Bytes)) :
+    Option ChangeId :=
+  let W := mkWorkspace files
+  st.main.toList.find? fun i => match st.changes[i]? with
+    | some c => c.info.agent == ag && c.info.intent == it && c.deps == baseDeps b &&
+        viewFiles (st.changeView i) == some W
+    | none => false
+
+/-- The bytes a command appends to store file `f` (as `Crash.batchOf` collects them). -/
+def appendedTo (f : String) (acts : List Action) : Bytes :=
+  (acts.filterMap fun a => match a with
+    | .append g b => if g = f then some b else none
+    | _ => none).flatten
+
+/-- The store as it was just after the landing of `cid`, for a retry's reply:
+the log through its `land` record. The objects are all kept: objects are
+found by the hashes the log names, and a crashed batch can leave objects
+no record names, so the objects file has no prefix that matches the log's. -/
+def storePrefix (o l : Bytes) (cid : ChangeId) : Bytes × Bytes :=
+  let recs := readLog l
+  match recs.findIdx? (· == (Record.codec Codec.bytes).enc (.land cid)) with
+  | none => (o, l)
+  | some i => (o, frames (recs.take (i + 1)))
+
+/-- `landWith`, made only if a retry of it would find it: otherwise refused
+(no batch). Not checked when P4 changed the workspace (its snapshot is then
+not the workspace). -/
+def landChecked (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (st : FState) (dir ag it : String)
+    (rd : List (List String)) (b : Base) (on : Option ChangeId) (cid : ChangeId)
+    (extra : FState → Change R → Report → List Action × List (String × J) × Nat) : List Action :=
+  let acts := landWith inp json ws o l dir ag it rd on cid extra
+  let x := appendedTo objFile acts
+  let y := appendedTo logFile acts
+  if (x.isEmpty && y.isEmpty) || !(p4Files o l inp.files on).2.isEmpty then acts else
+  -- the store after the landing, without replaying the store before it (`load_append`)
+  match st.extend (readLog x) (readLog y) with
+  | .ok st2 =>
+    if priorLanding st2 ag it b inp.files = some cid then acts
+    else failA json "internal error: a retry would not recognise this landing; nothing was changed"
+  | .error e => failA json s!"internal error: the landing does not load ({e}); nothing was changed"
+
+/-- `landWith` with P4's result `pr` (`p4Files`) given. -/
+def landWithP (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (dir ag it : String)
+    (rd : List (List String)) (on : Option ChangeId) (cid : ChangeId)
+    (extra : FState → Change R → Report → List Action × List (String × J) × Nat)
+    (pr : List (List String × Bytes) × List (List String × String)) : List Action :=
+  let sa := landStore o l pr.1 dir ag it rd on cid
+  if !snapAppends (sa.take 3) then noOut json sa ++ failA json (errText sa) else
+  let d2 := (⟨o, l⟩ : Disk).performAll sa
+  noOut json sa ++ landReply inp json ws dir cid extra pr.2 false d2.objs d2.log
+
+/-- `landChecked` with P4 computed once (it parses every Lean file of the
+workspace, its base and `main`); `landChecked` computes it in `landWith` and
+again for its check. -/
+def landCheckedF (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (st : FState) (dir ag it : String)
+    (rd : List (List String)) (b : Base) (on : Option ChangeId) (cid : ChangeId)
+    (extra : FState → Change R → Report → List Action × List (String × J) × Nat) : List Action :=
+  let pr := p4Files o l inp.files on
+  let acts := landWithP inp json ws o l dir ag it rd on cid extra pr
+  let x := appendedTo objFile acts
+  let y := appendedTo logFile acts
+  if (x.isEmpty && y.isEmpty) || !pr.2.isEmpty then acts else
+  match st.extend (readLog x) (readLog y) with
+  | .ok st2 =>
+    if priorLanding st2 ag it b inp.files = some cid then acts
+    else failA json "internal error: a retry would not recognise this landing; nothing was changed"
+  | .error e => failA json s!"internal error: the landing does not load ({e}); nothing was changed"
+
+@[csimp] theorem landChecked_eq_landCheckedF : @landChecked = @landCheckedF := rfl
+
+/-- A retry: the reply of the landing of `c` on base `b`, from the store as it
+was just after it (with the snapshot's and merge's messages, as `landWith`
+prints them). -/
+def retryActs (inp : Input) (json : Bool) (ws dir : String) (o l : Bytes) (b : Base) (c : ChangeId)
+    (extra : FState → Change R → Report → List Action × List (String × J) × Nat) : List Action :=
+  let p := storePrefix o l c
+  (if json then [] else match b with
+    | .change _ => [say s!"change {c} submitted\n", say s!"change {c} landed\n"]
+    | .head _ => [say s!"change {c} landed\n"]) ++
+  landReply inp json ws dir c extra [] true p.1 p.2
 
 /-- `resolve`'s extra: each named item's status after the landing, and its event. -/
 def resolveExtra (now : Nat) (ws : String) (ids : List String) (st : FState) (c : Change R) (_ : Report) :
@@ -561,12 +795,10 @@ def releaseActs (inp : Input) (json : Bool) (o l : Bytes) (st : FState) (ob a : 
   | some (_, _, none) => failA json s!"{ob} is not claimed"
   | none => failA json s!"unknown obligation {ob} (see mochi obligations)"
 
-/-- Run an agent command on the store files `o`/`l`. -/
-def runA (cmd : ACmd) (inp : Input) (o l : Bytes) : List Action :=
+/-- An agent command on the loaded state `st` of the store `o`/`l` (C18:
+`mochid` keeps `st` loaded; `runA` loads it). -/
+def runAOn (cmd : ACmd) (inp : Input) (o l : Bytes) (st : FState) : List Action :=
   let json := cmd.json
-  match FState.load o l with
-  | .error e => failA json e
-  | .ok st =>
     match cmd with
     | .wsNew n at_ _ =>
       if !validWsName n then failA json s!"invalid workspace name {n}" else
@@ -589,30 +821,43 @@ def runA (cmd : ACmd) (inp : Input) (o l : Bytes) : List Action :=
       match Base.parse inp.base with
       | none => failA json s!"{ws} is not a workspace (no {baseFile dir}; use mochi workspace new)"
       | some b =>
+        match priorLanding st (ag.getD (wsId ws)) it b inp.files with
+        | some c => retryActs inp json (wsId ws) dir o l b c fun _ _ _ => ([], [], exitOk)
+        | none =>
         if !(baseOn st b).2 then
           failA json "main has moved since this workspace was checked out from the head; make a new workspace"
-        else landWith inp json (wsId ws) o l dir (ag.getD (wsId ws)) it (rd ++ parseReads inp.reads)
-          (baseOn st b).1 st.nextChange fun _ _ _ => ([], [], exitOk)
+        else landChecked inp json (wsId ws) o l st dir (ag.getD (wsId ws)) it (rd ++ parseReads inp.reads)
+          b (baseOn st b).1 st.nextChange fun _ _ _ => ([], [], exitOk)
     | .resolve ids ws it rd _ =>
       let dir := wsDir ws
       if (splitPath dir).contains ".mochi" then failA json "a workspace cannot be inside .mochi" else
-      match items st with
-      | .error e => failA json e
-      | .ok its =>
-      match ids.find? fun id => !its.any (·.id == id) with
-      | some id => failA json s!"unknown conflict {id} (see mochi conflicts)"
-      | none =>
       match Base.parse inp.base with
       | none => failA json s!"{ws} is not a workspace (no {baseFile dir}; use mochi workspace new)"
       | some b =>
+        let rit := (if it.isEmpty then "" else it ++ "; ") ++ "resolve " ++ " ".intercalate ids
+        -- a retry first: the conflicts it resolved may be gone
+        match priorLanding st (wsId ws) rit b inp.files with
+        | some c => retryActs inp json (wsId ws) dir o l b c (resolveExtra inp.now (wsId ws) ids)
+        | none =>
+        match items st with
+        | .error e => failA json e
+        | .ok its =>
+        match ids.find? fun id => !its.any (·.id == id) with
+        | some id => failA json s!"unknown conflict {id} (see mochi conflicts)"
+        | none =>
         if !(baseOn st b).2 then
           failA json "main has moved since this workspace was checked out from the head; make a new workspace"
-        else landWith inp json (wsId ws) o l dir (wsId ws)
-          ((if it.isEmpty then "" else it ++ "; ") ++ "resolve " ++ " ".intercalate ids)
-          (rd ++ parseReads inp.reads) (baseOn st b).1 st.nextChange (resolveExtra inp.now (wsId ws) ids)
+        else landChecked inp json (wsId ws) o l st dir (wsId ws) rit
+          (rd ++ parseReads inp.reads) b (baseOn st b).1 st.nextChange (resolveExtra inp.now (wsId ws) ids)
     | .conflicts _ => conflictsActs json st
     | .obligations _ => obligationsActs json st
     | .claim ob ws _ => claimActs inp json o l st ob (wsId ws)
     | .release ob ws _ => releaseActs inp json o l st ob (wsId ws)
+
+/-- An agent command on the store `o`/`l`. -/
+def runA (cmd : ACmd) (inp : Input) (o l : Bytes) : List Action :=
+  match FState.load o l with
+  | .error e => failA cmd.json e
+  | .ok st => runAOn cmd inp o l st
 
 end Mochi.Impl.Agent

@@ -75,7 +75,7 @@ theorem fsnapshot_eq (v : FView) (cv : View) (W : Workspace) (cid : ChangeId) (d
     (info : Meta) (next : Nat) (hT : (v.get treePath).treeOps.toList = sTops cv)
     (hF : ∀ f, v.fileLines f = fileLines cv f) (rd : List (List String)) :
     v.snapshot W cid deps info next rd =
-      ⟨cid, deps, readKeys (sTops cv) rd, info, (fB3 v cv W next).edits.toList, (fB3 v cv W next).texts.toList⟩ := by
+      ⟨cid, deps, readKeys (sTops cv) rd, info, (fB3 v cv W next).edits.toList, (fB3 v cv W next).texts.toList.map BA.entA⟩ := by
   unfold FView.snapshot
   rw [hT]
   simp only [hF]
@@ -332,7 +332,7 @@ theorem snapshot_expand (v : FView) (cv : View) (W : Workspace) (cid : ChangeId)
     (v.snapshot W cid deps info next rd).expand E = snapshot cv W cid deps info next rd := by
   rw [fsnapshot_eq v cv W cid deps info next hT hF rd, snapshot_eq]
   generalize ho : (⟨cid, deps, readKeys (sTops cv) rd, info, (fB3 v cv W next).edits.toList,
-    (fB3 v cv W next).texts.toList⟩ : CObj) = o
+    (fB3 v cv W next).texts.toList.map BA.entA⟩ : CObj) = o
   have h0 : BRel o E (fB0 cv W next) (sB0 cv W next) :=
     ⟨rfl, rfl, rfl, rfl, by simp [fB0, sB0, hcov0, atKey_nil]⟩
   obtain ⟨h1, k1, n1⟩ := phase1F (sGone cv W) _ _ (fun _ => False) h0 (fun e he => by simp [fB0] at he)
@@ -342,11 +342,11 @@ theorem snapshot_expand (v : FView) (cv : View) (W : Workspace) (cid : ChangeId)
     (by simpa using sKept_keys_nodup) hlt
   subst ho
   show (⟨⟨cid, deps, CObj.expandEdits _ E [] (fB3 v cv W next).edits.toList, readKeys (sTops cv) rd, info⟩,
-    (fB3 v cv W next).texts.toList⟩ : ChangeObj) =
+    ((fB3 v cv W next).texts.toList.map BA.entA).map BA.entL⟩ : ChangeObj) =
     ⟨⟨cid, deps, (sB3 cv W next).edits, readKeys (sTops cv) rd, info⟩, (sB3 cv W next).texts⟩
   have e1 : (sB3 cv W next).edits = _ := h3.edits
   have e2 : (fB3 v cv W next).texts.toList = (sB3 cv W next).texts := h3.texts
-  rw [e1, e2]; rfl
+  rw [e1, BA.map_entL_entA, e2]; rfl
 
 /-! ## The ids of a snapshot change are fresh and distinct -/
 

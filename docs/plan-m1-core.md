@@ -191,7 +191,65 @@ command reduces.
 `gate_needed`, and `head_eq_content_compact_built` (`Impl/Proof/Compact.lean`)
 are proved; axioms only `propext`, `Classical.choice`, `Quot.sound`.
 `HeadEqContentCompact` as first stated is false (`head_eq_content_compact_false`,
-proved). Not done: the fast layer (step 5 of the plan) and a size theorem.
+proved). Not done: wiring compaction into the fast state (after C12) and a size theorem.
+
+**Fast layer (2026-12-06, before C12).** `Fast/Compact.lean`: `FL.compact`
+(pseudo-edges take the last hop's creator and flag, so their `eKey` and dead
+flag are the last hop's; merged per (source, target, dead flag) through a hash
+set; one pass for the outgoing index of `X`, a memoised search per entered
+line of `X`, no scan over all edges per removed line) and `CFL`, a compacted
+snapshot that keeps the serial run with `X` spliced out (`FL.compactOrd`),
+because `FL.flatten` replays every op to get its candidate order and a kept
+insert may be placed after a removed line. Later inserts never name a removed
+line, and inserting after `u` commutes with splicing out `x ≠ u`.
+`Fast/CompactSpec.lean` states `CompactAgree` (same lines, same edges as
+(source, target, dead flag) and as many, same alive and zombie; not literal
+equality, the merged representative may differ), `CFLDenotesIff`,
+`CFLApplyAgree` (fast counterpart of `compact_fold_iff`), the horizon
+`FState.horizon` (`K = 64`), `compactable`, and `HorizonBehind`. Proved
+(`Fast/Proof/Compact.lean`): `horizon_behind : HorizonBehind`, `ctx_canonF`
+(the canonical fast snapshot of a modelled history meets the fast flatten
+proof's hypotheses), `CFL.ofFL_flatten`. Evidence: `Fast/CompactTests.lean`
+(`tools/gen_lean_fast_compact.py 300 5`): 1,140 cases (with and without later
+ops), fast graph and flatten agree with `G.compact`/`G.applyAll` on every one.
+Cost (`lean --run`, interpreted, MBP under load): compacting half of a linear
+file's lines is linear, about 50 µs per line (290 ms at 6,000 lines); the
+compacted snapshot flattens to the same document.
+
+Proved since (2026-12-06): `FState.Inv.anc_trans` (ancestor sets are
+transitive on every store with the bookkeeping invariant, by induction on the
+size of the ancestor set) and `horizon_behind_inv` (`horizon_behind` without
+the `AncTrans` hypothesis there), `Fast/Proof/CompactStore.lean`; and
+`compact_agree : CompactAgree`, `Fast/Proof/CompactAgree.lean`: the canonical
+snapshot's edges are the history's reversed under `toE`; `closeX` is
+`XTo`-reachability; the memoised search returns the exits of the lines
+reachable through `X` (fuel by a potential: work list plus edges leaving unseen
+lines of `X`); both merges keep one pseudo-edge per (source, target, dead flag)
+of the same candidate set, so the triples and counts agree; alive and zombie
+follow from vertices and triples.
+
+Then `cfl_denotes_iff : CFLDenotesIff` (`Fast/Proof/CompactFlat.lean`):
+`flattenL g L` is the flatten checks on a graph over a given order, sound for
+any order and complete for an order in which every edge goes forward and which
+holds every line; the fast checks over an order compute it on any graph that
+agrees with the snapshot when the incoming index lists exactly the edges into
+each line (`flattenOrd_eqA`); the stored order is the history's serial run
+with the removed lines cut out (`compactOrd_list`), and every edge of the
+compacted graph joins kept lines that a path of the history's graph joins
+(`Sim.sound`), so it goes forward in it. And `cfl_apply_agree : CFLApplyAgree`
+(`Fast/Proof/CompactApply.lean`): `GraphAgree` does not carry over a delete
+(whether it kills an edge depends on the creator, which a triple forgets), so
+the simulation keeps each edge's kill class, the later deletes of its target
+that saw its creator (`kap`); a kept edge has the same creator on both sides,
+and a pseudo-edge's creator on either side is a last hop out of a removed line,
+which every later delete of the target saw (`kap_lastHop`), so the merged
+representative does not matter. An insert adds the same two edges on both
+sides, a delete maps every edge's (source, target, flag, class) by the same
+function, and the stored run stays the full run with the removed lines cut out
+(`lstep_filter`). All of the C11 fast-layer statements are now proved; what is
+left waits for C12 (compaction inside the store's transitions, checkpoint v3,
+`twin_outputs` up to compaction).
+
 Files: `Lines/Compact.lean`, `Lines/Proof/Compact.lean`,
 `Lines/CompactTests.lean`, `Impl/Compact.lean`, `Impl/Proof/Compact.lean`,
 `tools/compact_check.py`, `tools/gen_lean_compact.py`.
@@ -262,11 +320,21 @@ dependencies or their ancestors (`horizonGate`).
   when the head is compacted, otherwise `landHead` would replace the head by
   an uncompacted snapshot.
 - **Proposed checkpoint format, v3 (`Fast/Ckpt.lean` is C4's, not rewritten
-  here).** Bump `ckptVersion` to 3. The head entries hold the compacted line
-  graphs (vertices, edges with pseudo-edge creators, kills) instead of op-id
-  lists, because a compacted graph is no longer `FL.apply` of an op list. The
-  horizon change id goes in `ext` (key 1). A v2 checkpoint fails the version
-  check, so load replays in full.
+  yet).** Bump `ckptVersion` to 3; a v2 checkpoint fails the version check, so
+  load replays in full. A compacted head is a `CFL` (`Fast/Compact.lean`): its
+  graph is no longer `FL.apply` of an op list, and its order is no longer the
+  replay of its ops. `ext` key 1 holds, encoded with the existing codecs:
+  - the horizon change id (`nat`);
+  - per compacted head path: `verts` (list nat), `edges` (list of
+    (aKey src, aKey dst, creator, flag), pseudo-edges included), the dead edge
+    keys (list nat), the remaining `dels` (list (nat, list nat)), the kept op
+    ids `opsRev`, and the serial run as its list (`FL.ordList`, list nat;
+    `FL.ofList` rebuilds it) or none if the run failed.
+  `has` and `inc` are rebuilt on load (`inc` from `edges`, `has` from the op
+  table, which C4 already re-submits). Uncompacted paths keep the v2 entry
+  (op ids, rebuilt by `FL.apply`). Load equals replay only if replay compacts
+  at the same points with the same policy, so the policy (repeated pass) must
+  be a deterministic function of the state, as decided.
 - **Landing on a compacted head** must apply the change's own ops, as
   `headApply` does. A union with the dependencies' snapshots, as
   `EStore.landC` does, would put compacted lines back and miss kills on

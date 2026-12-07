@@ -58,7 +58,7 @@ structure Ckpt where
   main : List ChangeId
   head : List (Path × List Nat)
   headIs : Option ChangeId
-  texts : List (Nat × Bytes)
+  texts : List (Nat × ByteArray)
   hashes : List Hash
   /-- reserved for later versions (C11's compaction horizon), keyed by tag -/
   ext : List (Nat × Bytes) := []
@@ -66,7 +66,7 @@ structure Ckpt where
 
 def ckptC : Codec Ckpt :=
   iso (prod nat (prod nat (prod nat (prod bytes (prod (list cobjC) (prod (list nat)
-      (prod (list (prod pathC (list nat))) (prod (option nat) (prod (list (prod nat bytes))
+      (prod (list (prod pathC (list nat))) (prod (option nat) (prod (list (prod nat barr))
       (prod (list bytes) (list (prod nat bytes))))))))))))
     (fun (v, a, b, c, d, e, f, g, h, i, x) => ⟨v, a, b, c, d, e, f, g, h, i, x⟩)
     (fun k => (k.version, k.objLen, k.logLen, k.lastFrame, k.changes, k.main, k.head, k.headIs, k.texts,
@@ -114,7 +114,7 @@ def Ckpt.toState (k : Ckpt) : Option FState := do
       | some h => ({} : Std.HashMap ChangeId PMapF).insert h head
       | none => {}
     texts := k.texts.foldl (fun m (i, b) => m.insert i b) {}
-    objs := ⟨k.hashes.map (·, [])⟩ }
+    objs := ⟨k.hashes.map (·, ByteArray.empty)⟩ }
 
 /-- The result of loading. -/
 inductive Loaded where
@@ -167,7 +167,7 @@ def loadC0 (ck log : Bytes) (objs : Option Bytes) : Loaded :=
       | some ob =>
         let (newObjs, otail) := readFrames (ob.drop k.objLen)
         if !otail.isEmpty then .err "torn tail in .mochi/objects (run `mochi recover`)" else
-        match newObjs.foldlM (fun s b => (ObjStore.put objHash b s).map (·.2)) st0.objs with
+        match newObjs.foldlM (fun s b => (FObjs.put b s).map (·.2)) st0.objs with
         | none => .err "hash collision in .mochi/objects"
         | some os => match readRecords Codec.bytes suffix with
           | (some rs, true) => match rs.foldlM FState.replay { st0 with objs := os } with

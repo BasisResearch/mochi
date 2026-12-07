@@ -14,6 +14,7 @@ protocol, and its shell function only parses the query and prints
 | `Forge/Facts.lean` | a fact set (`LeanFacts.Facts`) | `obligations` (P6), `factsOf`, `proved`, `gateReport` |
 | `Forge/Engine.lean` | the landing engine (`Impl/Landing.lean`, C1) | `changes`, `landings`, `staleLandings`, `conflictedLandings`, `conflicts`, `preview`, `pending`, `obligationsNow`, `gateReportFor` |
 | `Forge/Repo.lean` | a `mochi` repository (the snapshot store, C2/C3) | `changes`, `doc`, `conflicts`, `blame`, `files` |
+| `Forge/Views.lean` | the same `Src` (C16, for the UI) | `entries` (a directory), `dirPaths`, `history`, `histories`, `changeAt`/`editsOf`, `searchPaths`/`searchLines`, `rawOf`/`raws` |
 | `Forge/Json.lean` | JSON values | `J.enc`, `parse` (`parse_enc`) |
 | `Forge/Wire.lean` | forge answers | `Answer`, `encode`, `decode` (`decode_encode`) |
 | `Forge/Api.lean` | the fast store the `mochi` binary writes | `Query`, `answer`, `serve` (`forge_readonly`, `serve_decode`) |
@@ -48,6 +49,39 @@ protocol, and its shell function only parses the query and prints
   `gateReportFor_mem`): the three lists are exactly the counterexamples to
   P1 (pinned statements changed), P2 (new non-standard axioms) and P3
   (theorems lost); the report is empty iff the gate allows the landing.
+- **A directory's entries** (`Views.mem_entries`, `entry_file`, `entry_dir`,
+  `entry_complete`): the children of one directory, read off `files` (hence
+  off the tree the Level A tree view denotes, `files_sound`), never guessed
+  from a path string. A file entry carries that file's inode and whether its
+  content is clean; a directory entry names a prefix of a longer live path;
+  no live child is missing. `childAt_iff` is the one fact about path
+  arithmetic involved. `dirPaths` enumerates every directory, so one bundle
+  carries the whole tree.
+- **History per file and per directory** (`Views.mem_history`,
+  `history_sound`): exactly the landed changes that wrote a file at or under
+  a path, in store order. A display path is turned into file *keys* through
+  the tree (`fileKey` of the inodes under it), so a rename keeps its history.
+  `histories` (`mem_histories`) answers every directory's and every live
+  file's history in one load.
+- **One change** (`Views.change_edits_sound`, `mem_insIds`, `mem_delIds`):
+  the change's row plus, at each key it wrote, the ids it inserted and the
+  ids it deleted. The inserted ids are exactly the lines that change inserted
+  there, and `inserts_unique` says no other change in the store inserted
+  them: a change page is as exclusive as blame.
+- **Search** (`Views.searchLines_sound`, `searchLines_complete`,
+  `mem_searchPaths`): the live paths containing the needle, and every line of
+  a clean live file containing it, each attributed to the landed change that
+  inserted it — and no other change in the store inserted that line. No
+  matching line of a clean live file is missing. The match itself is
+  `List.IsInfix` over the characters `lineText` decodes (`occurs_iff`); line
+  text is display data, the attribution is proved.
+- **A file's bytes** (`Views.raw_denotes`, `raw_conflicted`, `checkout_raw`):
+  the file's lines' texts, one per line and in order, joined by newlines. The
+  document is the one the Level A view denotes, and a conflicted file has no
+  bytes. `checkout_raw` says every file `Impl.checkout` writes is this
+  answer, so with `show_file` these are the bytes `mochi show PATH` prints.
+  On the wire a byte is a number (`Api.bytes_roundtrip`). The line texts are
+  the ones the store recorded, as for `lineText`.
 - **End to end** (`Api.serve_twin`, `Api.serve_decode`): on every repository
   the fast `mochi` produces, `mochi forge` prints the encoding of these
   answers over a store that reads faithfully (`faithful_ofF`) as the `Good`
@@ -65,7 +99,9 @@ protocol, and its shell function only parses the query and prints
 ## The `mochi forge` command
 
 ```
-mochi forge changes | files | conflicts | blame PATH
+mochi forge changes | files | conflicts | blame PATH | bundle
+              | tree [DIR] | history PATH | histories | change N | search NEEDLE
+              | raw PATH | raws
 ```
 
 Run in a directory holding `.mochi`. Each prints one JSON object (shapes in
@@ -79,18 +115,78 @@ $ mochi forge blame src/app.py
 ```
 
 `hunks` is `null` when the file is conflicted; paths are arrays of
-components.
+components. The C16 queries print, in the same style:
+
+```
+$ mochi forge tree src
+{"dir":"src","entries":[{"name":"app.py","dir":false,"inode":11,"clean":true}]}
+$ mochi forge change 2
+{"change":2,"info":{"id":2,...},"edits":[{"key":["f","11"],"path":["src","app.py"],
+  "tree":false,"ins":[{"id":15,"text":"    bye()"}],"del":[]}]}
+$ mochi forge search greet
+{"search":"greet","paths":[],"lines":[{"inode":11,"path":["src","app.py"],"line":13,
+  "text":"    greet()","change":1}]}
+```
+
+`entries` is `null` when the tree itself is conflicted; `info` is `null` when
+no change has that id. `raw` answers a file's bytes, one number per byte, and
+`raws` answers every live file in one load:
+
+```
+$ mochi forge raw README.md
+{"path":"README.md","raw":[35,32,68,101,109,111,10, ...]}
+```
 
 ## The viewer (an untrusted client)
 
-`viewer/forge.html` is a static page that renders forge answers: files with
-their status, per-hunk blame with each change's agent and intent, the change
-list, and conflicts. It computes nothing the forge answers, inserts all text
-with `textContent`, and loads no external resources.
-`tools/forge_view.py [REPO] [OUT.html]` runs `mochi forge` for every query
-and live file and writes a self-contained copy of the page with the answers
-embedded. The page can also open a saved bundle. `#file=PATH` and
-`#view=changes|conflicts` select a view.
+`viewer/forge.html` is one static page that renders forge answers in a
+GitHub-style layout (docs/forge-ui-plan.md): a project home with the
+directory listing, the latest landing per row and the README; a file view
+with line numbers and a blame toggle; change pages with what the change
+inserted and deleted; history per file and per directory; conflicts; search;
+and a formalisation tab. Light is the default theme whatever the operating
+system says (dark and follow-the-system are behind the toggle); the accents
+are the trans flag's `#5BCEFA` and `#F5A9B8`, and the header mark is
+`assets/mochi-logo-outline.svg`.
+
+It derives no fact of its own. Presentation is Markdown layout, code
+colouring, and the short form of a git-imported author line or commit sha
+(hovering shows the string the forge answered); in a snapshot the search box
+filters the answers the page holds. All text is inserted with `textContent`,
+link targets are restricted to `http(s)` and in-page routes, and the only
+things fetched are the site's own JSON files.
+
+`tools/forge_site.py OUT NAME=REPO ...` writes the multi-project site: the
+project list at `/` and each project at `/<project>/`. Per project it runs
+`bundle`, `histories`, a `search` per proof marker, and `change N` per change
+when there are few enough (it prints what it skipped), and writes
+
+    <project>/index.html        the page, with every answer but the blames
+    <project>/blame/<path>.json one file's blame, fetched when it is opened
+    <project>/change/<id>.json  what one change edited, fetched when it is opened
+    <project>/raw/<path>        the file itself, byte for byte (`raws`)
+    <project>/bundle.json       the whole bundle: the Download bundle link, and
+                                the line index the search box fetches
+
+so a page stays small however big the repository is: Mochi's own repository
+is a 205 kB page, 4 MB of raw files and a 6.6 MB bundle nobody loads unless
+they search. Serve the site over http; `file://` fetches are refused by the
+browser.
+
+A path written inside a file points at the repository, not at the page: the
+viewer resolves relative `src` and `href` against the file's own directory,
+sends images to `raw/` and other paths to that file's page, and leaves
+anything absolute alone except `http(s)` links. Image files open as images,
+with their source one click away. Only this site's own raw files are ever
+loaded.
+`tools/forge_view.py [REPO] [OUT.html]` is the single-project case. Routes
+are hash routes: `#/tree/PATH`, `#/blob/PATH?line=ID&blame=1`, `#/changes`,
+`#/change/N`, `#/history/PATH`, `#/conflicts`, `#/search?q=`, `#/proofs`.
+
+`mogi import` records git's whole author header as the agent
+(`Kiran <mail@…> 1796617674 -0500`) and `git <sha>` as the intent, never the
+commit message (`Git/History.lean`, `importCommitInto`). The page shows the
+author's name and a short sha until mogi records the subject.
 
 ## Evidence
 
@@ -130,12 +226,18 @@ embedded. The page can also open a saved bundle. `#file=PATH` and
   with `index = f(log)`, as C9 plans) is the obvious optimisation.
 - **Conflict structure.** A conflicted file answers `conflicted: true`; the
   alternatives inside the conflict are not yet a query.
+- **Search is a snapshot's weak point.** The `search` query is proved, but a
+  static page cannot run it for a needle nobody has typed yet. In a snapshot
+  the page filters the `files`, `changes` and `blame` answers it holds and
+  says so on the page; cross-project search on the index page covers paths
+  and change metadata only. A live forge (C18) removes the caveat.
 - **The decoder is strict.** `Json.parse` accepts exactly what the encoder
   prints (no whitespace, naturals only). That is all the round trip needs;
   clients use any JSON parser.
 - **The viewer is a snapshot.** It reads answers written by
-  `tools/forge_view.py`; there is no server. A live view needs `mochid`
-  (design §6), which would serve the same `Answer`s.
+  `tools/forge_view.py`. Since C18, `mochid` also serves the same answers live
+  at `https://mochi.kirancodes.me/api/forge/QUERY` (`docs/mochid.md`), and the
+  page is rebuilt from the canonical store after each landing.
 
 ## Fast path and `forge bundle` (2026-12-06)
 

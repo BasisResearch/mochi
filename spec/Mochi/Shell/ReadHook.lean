@@ -10,13 +10,15 @@ With `MOCHI_READS_LOG` set to the log of a running `tools/linux/mochi-reads ROOT
   file) are not counted as the agent's.
 * `capturedReads root` creates a barrier file `root/.mochi-barrier-<pid>-<ns>`,
   waits until the capture has logged its open (fanotify delivers events in
-  order, so every earlier open is logged by then), and returns
-  `ReadCapture.readSet` of the log up to it: the files under `root` opened by
-  any non-`mochi` process. `mochi land` calls it with the workspace root.
+  order, so every earlier open is logged by then), reads the workspace's start
+  mark `root/.mochi/start`, and returns `ReadCapture.sliceReadSet` of the log and
+  the barrier's name. `mochi land` calls it with the workspace root, and records
+  the barrier as the next start mark if it lands (`Agent.landWith`).
 
 Unset `MOCHI_READS_LOG`: `capturedReads` returns `none` (no capture).
-The only logic here is the wait; the read set is computed by the proved
-`ReadCapture.readSet`.
+The only logic here is the wait; which lines count (after the start mark,
+before the barrier, not by `mochi`) is the proved `ReadCapture.sliceReadSet`
+(`mem_sliceReadSet`).
 -/
 
 namespace ReadHook
@@ -31,10 +33,13 @@ def registerPid : IO Unit := do
     h.putStrLn (toString (← IO.Process.getPID))
     h.flush
 
-def capturedReads (root : String) : IO (Option (List Mochi.Path)) := do
+/-- The read set of the workspace at `root` since its start mark, and the
+barrier's workspace-relative name. -/
+def capturedReads (root : String) : IO (Option (List Mochi.Path × String)) := do
   let some log ← logPath | return none
   let root := (← IO.FS.realPath root).toString
-  let barrier := s!"{root}/.mochi-barrier-{← IO.Process.getPID}-{← IO.monoNanosNow}"
+  let name := s!".mochi-barrier-{← IO.Process.getPID}-{← IO.monoNanosNow}"
+  let barrier := s!"{root}/{name}"
   IO.FS.writeFile barrier ""
   let mut text := ""
   let mut seen := false
@@ -47,8 +52,10 @@ def capturedReads (root : String) : IO (Option (List Mochi.Path)) := do
   IO.FS.removeFile barrier
   unless seen do
     throw <| IO.userError s!"read capture: {log} never logged the barrier (is mochi-reads running on a root containing {root}?)"
-  let before := (text.splitOn barrier).headD ""
+  -- read after the barrier is logged, so this open is after it
+  let start := ((← (do IO.FS.readFile s!"{root}/.mochi/start") <|> pure "").trimAscii).toString
   let pids := ((← (do IO.FS.readFile (pidsPath log)) <|> pure "").splitOn "\n").filterMap String.toNat?
-  return some (Mochi.Impl.ReadCapture.readSet root pids before)
+  return some (Mochi.Impl.ReadCapture.sliceReadSet root pids (if start.isEmpty then none else some start) name text,
+    name)
 
 end ReadHook

@@ -74,7 +74,7 @@ theorem sim_checkout_change {st : FState} {s : EStore} (hi : FInv st) (hr : SRel
 reference one (the sorted view ids at each key are `FState.base`, by
 coverage). -/
 theorem sim_snapshot {st : FState} {s : EStore} (hi : FInv st) (hr : SRel st s)
-    {cs : Cli.State} (hb : Built cs) (hcs : cs.store = s) (htexts : ∀ x, cs.texts.lookup x = st.texts[x]?)
+    {cs : Cli.State} (hb : Built cs) (hcs : cs.store = s) (htexts : ∀ x, cs.texts.lookup x = st.texts[x]?.map (·.toList))
     (W : Workspace) (info : Meta) (rd : List (List String)) (v : FView) (cv : View) (deps : List ChangeId)
     (hv : (v = st.headView ∧ cv = cs.headView ∧ deps = st.frontier) ∨
       (∃ i ∈ st.main.toList, v = st.changeView i ∧ cv = cs.changeView i ∧ deps = [i]))

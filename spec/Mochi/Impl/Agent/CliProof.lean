@@ -159,6 +159,27 @@ theorem landStore_runs (o l : Bytes) (files : List (List String × Bytes)) (dir 
   · exact ⟨[(.snapshot dir on ag it rd, files)], h⟩
   · exact ⟨[(.snapshot dir on ag it rd, files), (.merge cid, [])], h⟩
 
+/-- The reply to a landing leaves the store files alone. -/
+theorem landReply_all (inp : Input) (json : Bool) (ws dir : String) (cid : ChangeId)
+    (extra : FState → Change R → Report → List Action × List (String × Json.J) × Nat)
+    (hx : ∀ st c r, (extra st c r).1.all neutralB = true) (dropped : List (List String × String))
+    (retry : Bool) (o2 l2 : Bytes) :
+    (landReply inp json ws dir cid extra dropped retry o2 l2).all neutralB = true := by
+  unfold landReply
+  split
+  · exact failA_all _ _
+  · next st c r _ =>
+    have hxe := hx st c r
+    generalize extra st c r = E at hxe ⊢
+    obtain ⟨xev, xj, xc⟩ := E
+    simp only at hxe
+    simp only [List.all_append, Bool.and_eq_true]
+    repeat' constructor
+    all_goals first
+      | (simp [reportLines_all, landEvents_all, hxe]; done)
+      | (split <;> simp [reportLines_all, landEvents_all, hxe, List.all_map, Function.comp_def]; done)
+      | (split <;> split <;> simp [reportLines_all, landEvents_all, hxe, List.all_map, Function.comp_def])
+
 /-- **A landing is a sequence of `mochi` commands on the store files**:
 the snapshot (and merge) of the workspace, then the P4 resolution if any. -/
 theorem landWith_runs (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (dir ag it : String)
@@ -171,23 +192,33 @@ theorem landWith_runs (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (d
   dsimp only
   split
   · exact ⟨cs, by rw [performAll_append, performAll_noOut, performAll_all _ (failA_all _ _), hcs]⟩
-  split
-  · exact ⟨cs, by rw [performAll_append, performAll_noOut, performAll_all _ (failA_all _ _), hcs]⟩
-  · next st c r _ =>
-    have hxe := hx st c r
-    generalize extra st c r = E at hxe ⊢
-    obtain ⟨xev, xj, xc⟩ := E
-    refine ⟨cs, ?_⟩
-    simp only [List.append_assoc]
-    rw [performAll_append, performAll_noOut, performAll_all _ ?_, hcs]
-    simp only at hxe
-    simp only [List.all_append, Bool.and_eq_true]
-    repeat' constructor
-    all_goals first
-      | (simp [reportLines_all, landEvents_all, hxe]; done)
-      | (split <;> simp [reportLines_all, landEvents_all, hxe, List.all_map, Function.comp_def]; done)
-      | (split <;> split <;> simp [reportLines_all, landEvents_all, hxe, List.all_map, Function.comp_def])
+  · exact ⟨cs, by rw [performAll_append, performAll_noOut, performAll_all _ (landReply_all _ _ _ _ _ _ hx _ _ _ _), hcs]⟩
 
+theorem landChecked_runs (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (st : FState) (dir ag it : String)
+    (rd : List (List String)) (b : Base) (on : Option ChangeId) (cid : ChangeId)
+    (extra : FState → Change R → Report → List Action × List (String × Json.J) × Nat)
+    (hx : ∀ st c r, (extra st c r).1.all neutralB = true) :
+    RunsAs ⟨o, l⟩ (landChecked inp json ws o l st dir ag it rd b on cid extra) := by
+  have hw := landWith_runs inp json ws o l dir ag it rd on cid extra hx
+  unfold landChecked
+  dsimp only
+  split
+  · exact hw
+  split
+  · split
+    · exact hw
+    · exact runsAs_neutral (failA_all _ _)
+  · exact runsAs_neutral (failA_all _ _)
+
+theorem retryActs_all (inp : Input) (json : Bool) (ws dir : String) (o l : Bytes) (b : Base) (c : ChangeId)
+    (extra : FState → Change R → Report → List Action × List (String × Json.J) × Nat)
+    (hx : ∀ st c r, (extra st c r).1.all neutralB = true) :
+    (retryActs inp json ws dir o l b c extra).all neutralB = true := by
+  unfold retryActs
+  rw [List.all_append, landReply_all _ _ _ _ _ _ hx]
+  split
+  · rfl
+  · split <;> rfl
 
 theorem resolveExtra_all (n : Nat) (ws : String) (ids : List String) (st : FState) (c : Change R) (r : Report) :
     (resolveExtra n ws ids st c r).1.all neutralB = true := by
@@ -199,7 +230,7 @@ theorem land_runs (cmd : ACmd) (hc : (∃ ws ag it rd j, cmd = .land ws ag it rd
       ∃ ids ws it rd j, cmd = .resolve ids ws it rd j) (inp : Input) (o l : Bytes) :
     RunsAs ⟨o, l⟩ (runA cmd inp o l) := by
   have q : ∀ (j : Bool) (m : String), RunsAs ⟨o, l⟩ (failA j m) := fun j m => runsAs_neutral (failA_all j m)
-  unfold runA
+  unfold runA runAOn
   cases hl : FState.load o l with
   | error e => exact q _ _
   | ok st =>
@@ -211,20 +242,24 @@ theorem land_runs (cmd : ACmd) (hc : (∃ ws ag it rd j, cmd = .land ws ag it rd
     split
     · exact q _ _
     split
+    · exact runsAs_neutral (retryActs_all _ _ _ _ _ _ _ _ _ (fun _ _ _ => rfl))
+    split
     · exact q _ _
-    · exact landWith_runs _ _ _ _ _ _ _ _ _ _ _ (fun _ _ _ => ([], [], exitOk)) (fun _ _ _ => rfl)
+    · exact landChecked_runs _ _ _ _ _ _ _ _ _ _ _ _ _ _ (fun _ _ _ => rfl)
   · dsimp only
     split
     · exact q _ _
     split
     · exact q _ _
     split
-    · exact q _ _
+    · exact runsAs_neutral (retryActs_all _ _ _ _ _ _ _ _ _ (resolveExtra_all _ _ _))
     split
     · exact q _ _
     split
     · exact q _ _
-    · exact landWith_runs _ _ _ _ _ _ _ _ _ _ _ _ (resolveExtra_all _ _ _)
+    split
+    · exact q _ _
+    · exact landChecked_runs _ _ _ _ _ _ _ _ _ _ _ _ _ _ (resolveExtra_all _ _ _)
 
 
 /-- No hash collision is ever reported (the assumption `Twin` makes per step). -/
@@ -290,7 +325,7 @@ theorem conflictsActs_all (j : Bool) (st : FState) : (conflictsActs j st).all ne
 theorem other_neutral (cmd : ACmd) (hc : (∃ n j, cmd = .wsRm n j) ∨ ∃ j, cmd = .conflicts j)
     (inp : Input) (o l : Bytes) : ∀ a ∈ runA cmd inp o l, Neutral a := by
   apply all_neutral
-  unfold runA
+  unfold runA runAOn
   split
   · exact failA_all _ _
   · dsimp only
@@ -312,7 +347,7 @@ theorem wsNew_store (n : String) (b : Option ChangeId) (j : Bool) (inp : Input) 
       d.performAll (runA (.wsNew n b j) inp o l) = d.performAll (Fast.run (.mergeHeads ag it) o l []) := by
   have q : ∀ (acts : List Action), acts.all neutralB = true → (⟨o, l⟩ : Disk).performAll acts = ⟨o, l⟩ :=
     fun acts h => performAll_all _ h
-  unfold runA
+  unfold runA runAOn
   split
   · exact ⟨"", "", .inl (q _ (failA_all _ _))⟩
   · next st _ =>
@@ -392,7 +427,7 @@ theorem queue_store (cmd : ACmd) (hc : (∃ j, cmd = .obligations j) ∨ (∃ ob
       ∃ ob ws j, cmd = .release ob ws j) (inp : Input) (o l : Bytes) :
     ∃ ag it, (⟨o, l⟩ : Disk).performAll (runA cmd inp o l) = ⟨o, l⟩ ∨
       (⟨o, l⟩ : Disk).performAll (runA cmd inp o l) = (⟨o, l⟩ : Disk).performAll (Fast.run (.mergeHeads ag it) o l []) := by
-  unfold runA
+  unfold runA runAOn
   split
   · exact ⟨"", "", .inl (performAll_all _ (failA_all _ _))⟩
   · dsimp only

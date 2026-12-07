@@ -18,7 +18,7 @@ namespace FState
 
 def replay (st : FState) : Record Cli.Hash → Except String FState
   | .submit h => do
-    let some o := ObjStore.getObj cobjC st.objs h | throw s!"missing or undecodable object"
+    let some o := st.objs.getObj cobjC h | throw s!"missing or undecodable object"
     let some s := st.submit o | throw s!"duplicate change {o.id}"
     pure { s with log := st.log ++ [.submit h] }
   | .land c => do
@@ -28,7 +28,7 @@ def replay (st : FState) : Record Cli.Hash → Except String FState
 def load (objBytes logBytes : Bytes) : Except String FState := do
   let (objs, otail) := readFrames objBytes
   unless otail.isEmpty do throw "torn tail in .mochi/objects (run `mochi recover`)"
-  let some os := objs.foldlM (fun s b => (ObjStore.put objHash b s).map (·.2)) ObjStore.empty
+  let some os := objs.foldlM (fun s b => (FObjs.put b s).map (·.2)) {}
     | throw "hash collision in .mochi/objects"
   let (rs, ok) := readRecords Codec.bytes logBytes
   unless ok do throw "torn tail in .mochi/log (run `mochi recover`)"
@@ -48,7 +48,7 @@ def doSnapshot (st : FState) (W : Workspace) (on : Option ChangeId) (agent inten
       else throw s!"change {i} has not landed"
   let cid := st.nextChange
   let o := v.snapshot W cid deps ⟨agent, intent⟩ st.nextId rd
-  let some (h, objs) := ObjStore.putObj objHash cobjC o st.objs | throw "hash collision"
+  let some (h, objs) := st.objs.putObj cobjC o | throw "hash collision"
   let some s := ({ st with objs } : FState).submit o | throw "duplicate change id"
   let recs : List (Record Cli.Hash) := [.submit h] ++ (if on.isNone then [.land cid] else [])
   let s ← if on.isNone then (match s.land cid with
@@ -62,7 +62,7 @@ def doSnapshot (st : FState) (W : Workspace) (on : Option ChangeId) (agent inten
 def doMergeHeads (st : FState) (agent intent : String) : Except String (FState × List Action) := do
   let cid := st.nextChange
   let o : CObj := ⟨cid, st.frontier, [], ⟨agent, intent⟩, [], []⟩
-  let some (h, objs) := ObjStore.putObj objHash cobjC o st.objs | throw "hash collision"
+  let some (h, objs) := st.objs.putObj cobjC o | throw "hash collision"
   let some s := ({ st with objs } : FState).submit o | throw "duplicate change id"
   let some s := s.land cid | throw "cannot land"
   let recs : List (Record Cli.Hash) := [.submit h, .land cid]

@@ -1,4 +1,4 @@
-import Mochi.Impl.Agent.Clean
+import Mochi.Impl.Agent.CleanFast
 import Mochi.Impl.LandingIndexed
 import Mochi.Impl.Store
 
@@ -9,8 +9,8 @@ import Mochi.Impl.Store
 landing engine: one concrete snapshot (`RC`, as in the snapshot store) per
 key, in a `Std.TreeMap`. Landing a change applies its ops at the keys it
 writes (`RC.apply`, whose abstraction is the view's merge: `RC.absAt_apply`).
-`clean` is `Agent.cleanT`/`Agent.cleanL`, exact on every snapshot
-(`cleanT_iff`, `cleanL_iff`), so the backend law `clean_iff` holds for every
+`clean` is `Agent.cleanT`/`Agent.cleanLF` (`cleanL` on the indexed snapshot),
+exact on every snapshot (`cleanT_iff`, `cleanLF_iff`), so the backend law `clean_iff` holds for every
 change set, as the engine's refinement proof requires.
 
 Theorems: the four backend laws (fields of `repoB`), from `get_add`
@@ -58,9 +58,56 @@ theorem keys_nodup (c : Change R) : (keys c).Nodup := by
 def addC (m : RMap) (c : Change R) : RMap :=
   (keys c).foldl (fun m p => m.insert p (RC.apply p (c.opsAt p) (get m p))) m
 
+/-! ## Grouping a change's edits by key
+
+`c.opsAt p` scans every edit of `c`, so applying a change at each key it
+writes costs keys × edits (a base import of 75,000 edits over 300 files
+spends seconds there). `groupEdits` buckets the edits by key in one pass;
+`opsIn_group`: reading a bucket is `opsAt`. `addC` runs through it
+(`addC_eq_addCF`, `@[csimp]`). -/
+
+abbrev EMap := TreeMap Path (List (Edit R)) compare
+
+def groupEdits (es : List (Edit R)) : EMap :=
+  es.foldr (fun e g => g.insert e.path (e :: g.getD e.path [])) ∅
+
+theorem groupEdits_getD : ∀ (es : List (Edit R)) (p : Path),
+    (groupEdits es).getD p [] = es.filter (·.path == p)
+  | [], p => by simp [groupEdits, TreeMap.getD_emptyc]
+  | e :: es, p => by
+    have ih := groupEdits_getD es
+    unfold groupEdits at ih ⊢
+    rw [List.foldr_cons, TreeMap.getD_insert, List.filter_cons]
+    by_cases h : e.path = p
+    · subst h; simp [ih]
+    · have : compare e.path p ≠ .eq := fun h' => h (compare_eq_iff_eq.1 h')
+      simp [this, h, ih]
+
+/-- The ops of the bucket of `p`. -/
+def opsIn (g : EMap) (p : Path) : List (R.kindOf p).Op :=
+  (g.getD p []).filterMap fun e => if h : e.path = p then some (h ▸ e.op) else none
+
+theorem opsIn_group (c : Change R) (p : Path) : opsIn (groupEdits c.edits) p = c.opsAt p := by
+  unfold opsIn Change.opsAt
+  rw [groupEdits_getD, List.filterMap_filter]
+  congr 1
+  funext e
+  by_cases h : e.path = p
+  · simp [h]
+  · simp [h]
+
+def addCF (m : RMap) (c : Change R) : RMap :=
+  let g := groupEdits c.edits
+  (keys c).foldl (fun m p => m.insert p (RC.apply p (opsIn g p) (get m p))) m
+
+@[csimp] theorem addC_eq_addCF : @addC = @addCF := by
+  funext m c
+  unfold addC addCF
+  simp only [opsIn_group]
+
 def cleanAt (m : RMap) : Path → Bool
   | [] => cleanT (get m []).asTree
-  | p@(_ :: _) => cleanL (get m p).asLines
+  | p@(_ :: _) => cleanLF (get m p).asLines
 
 /-- `m` holds the view of `S` at every key, with line snapshots satisfying `Inv`. -/
 def RepM (m : RMap) (S : List (Change R)) : Prop :=
@@ -130,7 +177,7 @@ theorem cleanAt_iff (m : RMap) (S : List (Change R)) (p : Path) (h : RepM m S) :
   rw [← (h p).1]
   cases p with
   | nil => exact cleanT_iff _
-  | cons k ks => exact cleanL_iff (h (k :: ks)).2
+  | cons k ks => exact cleanLF_iff (h (k :: ks)).2
 
 /-! ## Caching `clean`
 

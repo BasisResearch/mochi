@@ -75,9 +75,26 @@ structure DeclFact where
 - A claim checks the new holder on the reloaded store before it reports success.
 - Tested: four parallel claims, of which exactly one wins.
 
-**P5: the engine half is done; DeclS1 is open.** `Agent/Replay.lean` (the replay layer for any backend) and `Agent/Decls.lean`.
+**P5 is done.** `Agent/Replay.lean` (the replay layer for any backend) and `Agent/Decls.lean`.
 - Proved: `fpStale_iff` (footprint-stale is `DeclStale`) and `declFlags_ok` (the engine's flags are `FlagsOK`, and stale iff `DeclStale`). `land` reports `decl_stale`.
-- Open: `DeclS1`, the graggle lemma that makes atom-level staleness declaration-level S1. It is stated as a `Prop` in `Decls.lean` and checked by brute force (`tools/decl_stale_check.py`, 0 counterexamples); the Lean proof is next.
+- **The first statement, `DeclS1`, is false.** In `tools/decl_stale_cex.py` (found by the DeclS1 prover track) a well-formed history has unseen ops that touch none of a declaration's live lines, yet a line enters the declaration on `main`. It gets in through two lines that the change's past deleted. The random histories of `tools/decl_stale_check.py` were too small to produce this, so its "0 counterexamples" was weak evidence.
+- **The fix:** the read set is the declaration's span, meaning its lines plus every line, live or deleted, that its snapshot's serial order puts between its first and last line (`spanIn`, `spanOf`). `land` now uses spans.
+- **Proved:** `declS1Span : DeclS1Span` (`Agent/DeclS1.lean`), the corrected statement with the span taken in `S`'s graggle (lines `Reach`-between the declaration's ends).
+  - Brute force first: `tools/decl_span_check.py` targets the counterexample's shape (dead lines inside the block, unseen inserts anchored on them, unseen deletes of neighbours), with histories up to 30 ops. Over 8 seeds × 100k histories, the plain version fails 2,695 times in 923,430 untouched cases; the span version never fails in 889,721.
+  - Route: `hist_sub` (H4), then `ds_inv` (whatever `H` orders between the ends is in the span, proved by adding the unseen ops one at a time), then liveness (`ds_alive_H`, `ds_alive_S`), then `eq_of_pairwise`.
+  - **`land`'s span covers the hypothesis:** `inSpan_spanIn` shows that, for a history `S` with `placeRun S [] = some st`, every line in `InSpan S X` is in `spanIn st.ids X`. Every graggle edge goes forward in `st` (`placeRun_hist`), so lines the graggle orders between `X`'s ends sit between them in `st`.
+  - **Corollary `declS1_spanIn`:** `DeclS1Span`'s conclusion follows when no unseen op deletes or anchors on `spanIn st.ids X`, which is what `land` checks.
+  - **Store level, proved** (`Agent/SpanStore.lean`, `Agent/DeclBlocks.lean`):
+    - `spanOf` now reads `spanSafe` (`Decls.lean`). That is `spanIn` of `placeRun`'s order when a runtime check (`fwdOK`) confirms every graph edge goes forward in it; otherwise it falls back to every line the ops insert. So `spanSafe_covers` needs no assumption on the order of the ops, only which ops they are.
+    - `mem_snap_past`: on every store the protocol reaches, a landed change's snapshot at a line key holds exactly `pastOps`, the op list `spanOf` reads (invariant `PastInv`). The snapshot is a well-formed history (`Good.histS`), and it is the `S` of `declS1_mem`, `DeclS1Span` with `S` given as a set.
+    - `land_declS1_of_not_stale`: on a `Good` store, if the read set covers the span `land` reads and the landing is not decl-stale (`declFlags_ok`), the block is the same on `main`.
+    - `fileDecls_contiguous` and `decl_block` (stated for any provider, `DeclsContiguous`): C9's declaration ids are a non-empty contiguous block of the file's lines, and those lines are the change's document (`fileLines_ids`).
+    - `decl_same_block` puts these together end to end, over the fast store (`storeOf_srel`, `snapDoc_srel`).
+  - **End to end, nothing assumed beyond `Good`/`SRel`:** `land_decl_same_block`. For a declaration of C9's index of `c`'s view, if the read set covers `spanOf st c D.path D.ids` and the landing is not decl-stale, `D`'s lines are the same block on `main`.
+    - `liveFiles_path_unique`: paths are unique among a clean tree's live files (`pathOf_inj`). So `spanOf` (`spanOf_file`) and the provider (`fileDecls_path`) resolve the same file.
+    - `land` now passes `M' = (mainOf st).filter (· != c.id)`, every other landed change by construction. It used to pass `dropLast`, which is the same list when `c` is last.
+    - **The read set `land` computes covers those spans:** `declReads_written` (every declaration the change touches has its whole span in `declReads`) and `declReads_used` (every non-theorem those declarations use, too). Of a used theorem only its statement's span is read, since Prop is proof-irrelevant; contiguity of that statement prefix is part of what C17's elaborated statements replace.
+    - What is left is the general link Forge also relies on (`serve_twin`): every fast store `mochi` writes satisfies `Good`, `st.Inv` and `SRel`.
 
 **P4 is done, by a different route than planned.** Resolving after the landing re-creates the conflicted file under a new inode, and every in-flight workspace editing it then conflicts. So `land` resolves before the landing instead (`Agent/P4.lean`, `p4Rebase`).
 - A theorem that both the workspace and `main` changed, with the same statement in base, `main` and workspace, is restored to the base text in the snapshot. `main` keeps the first-landed proof and no conflict arises.

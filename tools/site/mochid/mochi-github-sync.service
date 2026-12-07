@@ -1,0 +1,7 @@
+[Unit]
+Description=mirror the canonical Mochi store to GitHub (secondary copy)
+[Service]
+Type=oneshot
+User=mochi
+Group=mochi
+ExecStart=/srv/mochid/bin/mochi-github-sync

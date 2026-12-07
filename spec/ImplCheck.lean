@@ -2,7 +2,7 @@ import Mochi.Impl.Cli
 import Mochi.Impl.Fast.Lines
 import Mochi.Impl.Fast.Diff
 import Mochi.Impl.Fast.Cli
-import Mochi.Impl.Agent.Clean
+import Mochi.Impl.Agent.CleanFast
 import Mochi.Impl.Fast.Ckpt
 import Mochi.Impl.Fast.CkptB
 
@@ -215,6 +215,16 @@ def checkLineOps (r : Rng) : M Rng := do
     check "Agent.cleanL = graggleFlatten.isSome" (Agent.cleanL t == ref.isSome)
   check "Agent.cleanBrute = graggleFlatten.isSome" (Agent.cleanBrute ops == ref.isSome)
   if !Agent.rankedRun s then note "cleanL used the brute force"
+  -- compiled code runs `cleanLF` (the indexed snapshot) and `LSnap.applyF`
+  -- (`@[csimp]`); both are proved equal, and compared here as well
+  for t in [s, LSnap.apply perm LSnap.empty, j] do
+    check "Agent.cleanLF = Agent.cleanL" (Agent.cleanLF t == Agent.cleanL t)
+  let naive (l : List Lines.Op) (s0 : LSnap) : LSnap :=
+    l.foldl (fun s o => if s.ops.contains o then s else LSnap.step o s) s0
+  for (l, s0) in [(ops, LSnap.empty), (perm, LSnap.empty), (perm.drop cut, a)] do
+    let x := LSnap.apply l s0
+    let y := naive l s0
+    check "LSnap.applyF = the list fold" (x.ops == y.ops && x.g == y.g)
   -- the fast snapshot: each op its own change, whose ancestors are its past
   let E : Fast.Env := ops.foldl (fun E o =>
     let E := (E.addOps o.id [(o.id, o.raw)]).1

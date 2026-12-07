@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 200" width="240" height="200"
+     fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <title>Mochi (outline)</title>
+  <!--
+    A stylised line-art mochi for the forge header and favicon (C16). The
+    full-colour logo (mochi-logo.svg) stays for the README. Two strokes only,
+    in the trans-flag accents: the sprout of merging branches in #5BCEFA, the
+    mochi in #F5A9B8. The viewer inlines the same shapes with `currentColor`
+    so they follow the theme.
+  -->
+  <g stroke="#5BCEFA" stroke-width="7">
+    <path d="M120 70 V24"/>
+    <path d="M120 58 C104 52 98 44 96 34"/>
+    <path d="M120 58 C136 52 142 44 144 34"/>
+    <circle cx="120" cy="20" r="8"/>
+    <circle cx="94" cy="30" r="7"/>
+    <circle cx="146" cy="30" r="7"/>
+  </g>
+  <g stroke="#F5A9B8" stroke-width="8">
+    <path d="M42 140 C42 92 78 66 120 66 C162 66 198 92 198 140 C198 170 166 182 120 182
+             C74 182 42 170 42 140 Z"/>
+    <path d="M112 147 Q120 156 128 147" stroke-width="6"/>
+    <path d="M63 113 C71 98 86 88 100 85" stroke-width="5" opacity="0.6"/>
+  </g>
+  <g fill="#F5A9B8" stroke="none">
+    <circle cx="96" cy="131" r="5.5"/>
+    <circle cx="144" cy="131" r="5.5"/>
+  </g>
+</svg>

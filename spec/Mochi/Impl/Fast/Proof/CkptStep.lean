@@ -151,12 +151,13 @@ theorem CkRel.submit_none (R : CkRel A B) {o : CObj} (h : B.submit o = none) : A
   · next hc => rw [if_pos hc]
   · cases h
 
-theorem CkRel.getObj (R : CkRel A B) {k : Cli.Hash} {o : CObj} (h : ObjStore.getObj cobjC B.objs k = some o)
-    (hn : B.changes.contains o.id = false) : ObjStore.getObj cobjC A.objs k = some o := by
+theorem CkRel.getObj (R : CkRel A B) {k : Cli.Hash} {o : CObj} (h : FObjs.getObj cobjC B.objs k = some o)
+    (hn : B.changes.contains o.id = false) : FObjs.getObj cobjC A.objs k = some o := by
+  rw [FObjs.getObj_view] at h ⊢
   unfold ObjStore.getObj at h ⊢
   have hr := R.objs.lookup k
-  have ea : A.objs = ⟨A.objs.objs⟩ := rfl
-  have eb : B.objs = ⟨B.objs.objs⟩ := rfl
+  have ea : A.objs.view = ⟨A.objs.view.objs⟩ := rfl
+  have eb : B.objs.view = ⟨B.objs.view.objs⟩ := rfl
   rw [eb] at h
   rw [ea]
   rcases hr with ⟨_, h2⟩ | ⟨x, y, h1, h2, h3⟩
@@ -219,8 +220,8 @@ theorem CkRel.foldlM_replay : ∀ {rs : List (Record Cli.Hash)} {A B B' : FState
 section
 variable (W : Workspace) (ag it : String)
 
-theorem doSnap_sub_none (st : FState) {h : Cli.Hash} {objs : ObjStore Cli.Hash}
-    (hput : ObjStore.putObj objHash cobjC (st.headView.snapshot W st.nextChange st.frontier ⟨ag, it⟩ st.nextId rd) st.objs = some (h, objs))
+theorem doSnap_sub_none (st : FState) {h : Cli.Hash} {objs : FObjs}
+    (hput : FObjs.putObj cobjC (st.headView.snapshot W st.nextChange st.frontier ⟨ag, it⟩ st.nextId rd) st.objs = some (h, objs))
     (hsub : st.submit (st.headView.snapshot W st.nextChange st.frontier ⟨ag, it⟩ st.nextId rd) = none) :
     st.doSnapshot W none ag it rd = .error "duplicate change id" := by
   unfold FState.doSnapshot
@@ -229,8 +230,8 @@ theorem doSnap_sub_none (st : FState) {h : Cli.Hash} {objs : ObjStore Cli.Hash}
   simp only [FState.submit_objs, hsub, Option.map_none]
   rfl
 
-theorem doSnap_land_none (st : FState) {h : Cli.Hash} {objs : ObjStore Cli.Hash} {st1 : FState}
-    (hput : ObjStore.putObj objHash cobjC (st.headView.snapshot W st.nextChange st.frontier ⟨ag, it⟩ st.nextId rd) st.objs = some (h, objs))
+theorem doSnap_land_none (st : FState) {h : Cli.Hash} {objs : FObjs} {st1 : FState}
+    (hput : FObjs.putObj cobjC (st.headView.snapshot W st.nextChange st.frontier ⟨ag, it⟩ st.nextId rd) st.objs = some (h, objs))
     (hsub : st.submit (st.headView.snapshot W st.nextChange st.frontier ⟨ag, it⟩ st.nextId rd) = some st1)
     (hland : st1.land st.nextChange = none) :
     st.doSnapshot W none ag it rd = .error "cannot land" := by
@@ -240,12 +241,11 @@ theorem doSnap_land_none (st : FState) {h : Cli.Hash} {objs : ObjStore Cli.Hash}
   simp only [FState.submit_objs, hsub, Option.map_some, FState.land_objs, hland, Option.map_none]
   rfl
 
-theorem putObj_rel {Q : Bytes → Prop} {a b : ObjStore Cli.Hash} (r : ORel Q a.objs b.objs) (o : CObj)
+theorem putObj_rel {Q : Bytes → Prop} {a b : FObjs} (r : ORel Q a.view.objs b.view.objs) (o : CObj)
     (hq : ∀ y, Q y → y ≠ cobjC.enc o) :
-    OptRel Q (ObjStore.putObj objHash cobjC o a) (ObjStore.putObj objHash cobjC o b) := by
-  obtain ⟨a⟩ := a
-  obtain ⟨b⟩ := b
-  exact put_rel r _ (cobj_enc_ne o) hq
+    OptRel Q ((FObjs.putObj cobjC o a).map fun x => (x.1, x.2.view))
+      ((FObjs.putObj cobjC o b).map fun x => (x.1, x.2.view)) :=
+  fput_rel r _ (cobj_enc_ne o) hq
 
 /-- `mochi snapshot` on the head of related states: the same actions. -/
 theorem CkRel.doSnap {A B : FState} (R : CkRel A B) (I : B.Inv) :
@@ -262,23 +262,25 @@ theorem CkRel.doSnap {A B : FState} (R : CkRel A B) (I : B.Inv) :
     cases h1
     exact absurd (I.chg_lt h2) (Nat.lt_irrefl _)
   have hp : OptRel (QC fun c => B.changes.contains c)
-      (ObjStore.putObj objHash cobjC (A.headView.snapshot W A.nextChange A.frontier ⟨ag, it⟩ A.nextId rd) A.objs)
-      (ObjStore.putObj objHash cobjC (B.headView.snapshot W B.nextChange B.frontier ⟨ag, it⟩ B.nextId rd) B.objs) := by
+      ((FObjs.putObj cobjC (A.headView.snapshot W A.nextChange A.frontier ⟨ag, it⟩ A.nextId rd) A.objs).map
+        fun x => (x.1, x.2.view))
+      ((FObjs.putObj cobjC (B.headView.snapshot W B.nextChange B.frontier ⟨ag, it⟩ B.nextId rd) B.objs).map
+        fun x => (x.1, x.2.view)) := by
     rw [ho]; exact putObj_rel R.objs _ hq
   revert hp
-  cases hpB : ObjStore.putObj objHash cobjC (B.headView.snapshot W B.nextChange B.frontier ⟨ag, it⟩ B.nextId rd) B.objs with
+  cases hpB : FObjs.putObj cobjC (B.headView.snapshot W B.nextChange B.frontier ⟨ag, it⟩ B.nextId rd) B.objs with
   | none =>
-    cases hpA : ObjStore.putObj objHash cobjC (A.headView.snapshot W A.nextChange A.frontier ⟨ag, it⟩ A.nextId rd) A.objs with
+    cases hpA : FObjs.putObj cobjC (A.headView.snapshot W A.nextChange A.frontier ⟨ag, it⟩ A.nextId rd) A.objs with
     | none => intro _; exact .inl ⟨_, fdoSnap_none_col W ag it rd A hpA, fdoSnap_none_col W ag it rd B hpB⟩
     | some _ => intro hp; exact (hp : False).elim
   | some q =>
     obtain ⟨h, Y⟩ := q
-    cases hpA : ObjStore.putObj objHash cobjC (A.headView.snapshot W A.nextChange A.frontier ⟨ag, it⟩ A.nextId rd) A.objs with
+    cases hpA : FObjs.putObj cobjC (A.headView.snapshot W A.nextChange A.frontier ⟨ag, it⟩ A.nextId rd) A.objs with
     | none => intro hp; exact (hp : False).elim
     | some q' =>
       obtain ⟨h', X⟩ := q'
       intro hp
-      obtain ⟨rfl, hXY⟩ : h' = h ∧ ORel (QC fun c => B.changes.contains c) X.objs Y.objs := hp
+      obtain ⟨rfl, hXY⟩ : h' = h ∧ ORel (QC fun c => B.changes.contains c) X.view.objs Y.view.objs := hp
       cases hsB : B.submit (B.headView.snapshot W B.nextChange B.frontier ⟨ag, it⟩ B.nextId rd) with
       | none =>
         have hsA := R.submit_none hsB

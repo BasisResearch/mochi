@@ -1,235 +1,1562 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mochi Forge</title>
+<title>Mochi forge</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 200'%3E%3Cg fill='none' stroke-linecap='round'%3E%3Cg stroke='%235BCEFA' stroke-width='14'%3E%3Cpath d='M120 74 V30'/%3E%3Cpath d='M120 62 C104 56 98 46 96 36'/%3E%3Cpath d='M120 62 C136 56 142 46 144 36'/%3E%3C/g%3E%3Cpath stroke='%23F5A9B8' stroke-width='16' d='M42 140 C42 92 78 66 120 66 C162 66 198 92 198 140 C198 170 166 182 120 182 C74 182 42 170 42 140 Z'/%3E%3C/g%3E%3C/svg%3E">
 <!--
-  An untrusted client of `mochi forge` (docs/forge-api.md). It renders the
-  JSON answers it is given and computes nothing the forge answers: no diffs,
-  no conflict detection, no attribution. All text is inserted with
-  textContent, never as HTML. Data comes from the embedded bundle (written by
-  tools/forge_view.py) or from a bundle file the viewer opens.
+  The Mochi forge viewer: an untrusted client of `mochi forge`
+  (docs/forge-api.md, docs/forge-ui-plan.md).
+
+  It renders the JSON answers it is given and derives no fact of its own: no
+  diffs, no conflict detection, no attribution, no directory structure, no
+  history. Each view has a proved forge query behind it:
+
+    home / tree      Views.entries   (mem_entries, entry_file, entry_dir,
+                                      entry_complete) + Views.histories
+    file / blame     Repo.blame      (blame_sound, blame_unique)
+    change           Views.editsOf   (change_edits_sound)
+    history          Views.history   (history_sound)
+    search           Views.searchLines (searchLines_sound, _complete)
+    changes          Repo.changes    (mem_changes)
+    conflicts        Repo.conflicts  (mem_conflicts)
+
+  Two things the page does that are presentation only, and are labelled as
+  such where they appear: it renders Markdown and colours code tokens (over
+  text the forge gave it, inserted with textContent), and in a *snapshot* it
+  filters the embedded answers by substring for the search box. With a live
+  forge (`site.api`, C18 mochid) the search box calls the proved `search`
+  query instead.
+
+  All text is inserted with textContent, never as HTML; link targets are
+  restricted to http(s) and in-page routes. Nothing is loaded from the
+  network: no fonts, no scripts, no images.
+
+  Data comes from the embedded block below, written by tools/forge_site.py
+  (or tools/forge_view.py for a single project), or from a bundle the viewer
+  opens. Shape:
+
+  { "site": {"title", "generated", "root", "api"},
+    "projects": [{"name", "title", "desc", "href", "changes", "files", "conflicts"}],
+    "project": "<name>" | null,
+    "forge": { "changes": <answer>, "files": <answer>, "conflicts": <answer>,
+               "blame": {"<path>": <answer>}, "dirs": {"<dir>": <answer>},
+               "histories": {"<path>": [<change id>...]},
+               "proof": {"<marker>": <search answer>} } | null }
 -->
 <style>
+  /* GitHub's Primer, in Mochi's colours. Light is the default whatever the
+     operating system says: the document starts with data-theme="light" and the
+     theme button cycles light → dark → follow the system. The trans flag is an
+     accent only — a 2px stripe at the very top, the pink active-tab underline,
+     and a cyan-blue for links and focus. */
   :root {
-    --bg: #fbfaf7; --panel: #ffffff; --ink: #1d1c1a; --muted: #6b6862; --line: #e6e2da;
-    --accent: #3b6ea8; --bad: #b4412f; --bad-bg: #fbebe7; --ok: #2f7d4f; --code-bg: #f6f4ef;
-    --h0: #3b6ea8; --h1: #b26b1f; --h2: #2f7d4f; --h3: #8a4fa3; --h4: #b4412f; --h5: #2b8a8a; --h6: #7a6a1f; --h7: #a3426f;
+    --blue: #5BCEFA; --pink: #F5A9B8;
+    --bg: #ffffff; --canvas: #ffffff; --panel: #ffffff; --panel2: #f6f8fa;
+    --ink: #1f2328; --muted: #656d76; --line: #d0d7de; --line2: #e4e8ed;
+    --accent: #0f6f9c; --accent-bg: #ddf4ff; --rose: #9e3b56; --rose-bg: #ffeef2;
+    --ok: #1a7f37; --ok-bg: #dafbe1; --bad: #9e3b56; --bad-bg: #ffeef2;
+    --add-bg: #e6ffec; --del-bg: #ffebe9;
+    --counter: #d1d9e0; --code-bg: #f6f8fa; --mark: #fff8c5;
+    --k: #8250df; --s: #0a3069; --c: #6e7781; --n: #953800; --t: #0f6f9c;
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
-      --bg: #161614; --panel: #1e1e1b; --ink: #ebe8e1; --muted: #9c978d; --line: #33322e;
-      --accent: #7fa8d8; --bad: #e58a77; --bad-bg: #3a221c; --ok: #79c497; --code-bg: #1a1a18;
-      --h0: #7fa8d8; --h1: #e0a160; --h2: #79c497; --h3: #c39ad6; --h4: #e58a77; --h5: #6cc4c4; --h6: #cfc06a; --h7: #e08ab0;
+      --bg: #0d1117; --canvas: #0d1117; --panel: #0d1117; --panel2: #161b22;
+      --ink: #e6edf3; --muted: #8b949e; --line: #30363d; --line2: #21262d;
+      --accent: #7cd4fd; --accent-bg: #121d2f; --rose: #f5a9b8; --rose-bg: #2d1b22;
+      --ok: #3fb950; --ok-bg: #12261e; --bad: #f5a9b8; --bad-bg: #2d1b22;
+      --add-bg: #12261e; --del-bg: #2d1b22;
+      --counter: #30363d; --code-bg: #161b22; --mark: #3b2f0b;
+      --k: #d2a8ff; --s: #a5d6ff; --c: #8b949e; --n: #ffa657; --t: #7cd4fd;
     }
   }
   :root[data-theme="dark"] {
-    --bg: #161614; --panel: #1e1e1b; --ink: #ebe8e1; --muted: #9c978d; --line: #33322e;
-    --accent: #7fa8d8; --bad: #e58a77; --bad-bg: #3a221c; --ok: #79c497; --code-bg: #1a1a18;
-    --h0: #7fa8d8; --h1: #e0a160; --h2: #79c497; --h3: #c39ad6; --h4: #e58a77; --h5: #6cc4c4; --h6: #cfc06a; --h7: #e08ab0;
+    --bg: #0d1117; --canvas: #0d1117; --panel: #0d1117; --panel2: #161b22;
+    --ink: #e6edf3; --muted: #8b949e; --line: #30363d; --line2: #21262d;
+    --accent: #7cd4fd; --accent-bg: #121d2f; --rose: #f5a9b8; --rose-bg: #2d1b22;
+    --ok: #3fb950; --ok-bg: #12261e; --bad: #f5a9b8; --bad-bg: #2d1b22;
+    --add-bg: #12261e; --del-bg: #2d1b22;
+    --counter: #30363d; --code-bg: #161b22; --mark: #3b2f0b;
+    --k: #d2a8ff; --s: #a5d6ff; --c: #8b949e; --n: #ffa657; --t: #7cd4fd;
   }
+
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--ink);
-         font: 14px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
-  header { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: baseline;
-           padding: 14px 16px; border-bottom: 1px solid var(--line); background: var(--panel); }
-  header h1 { margin: 0; font-size: 17px; font-weight: 650; }
-  .stats { display: flex; gap: 16px; color: var(--muted); }
+  html { scroll-padding-top: 110px; }
+  body { margin: 0; background: var(--canvas); color: var(--ink);
+    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica,
+      Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji"; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  a:focus-visible, button:focus-visible, input:focus-visible {
+    outline: 2px solid var(--blue); outline-offset: -1px; border-radius: 6px; }
+  button { font: inherit; }
+  code, pre, .mono { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
+    "Liberation Mono", monospace; font-size: 12px; }
+
+  /* the flag, kept to a small swatch under the wordmark */
+  .brand .flag { display: block; height: 3px; border-radius: 2px; margin-top: 2px;
+    background: linear-gradient(90deg, var(--blue) 0 20%, var(--pink) 20% 40%,
+      var(--line2) 40% 60%, var(--pink) 60% 80%, var(--blue) 80% 100%); }
+
+  header.top { background: var(--panel2); border-bottom: 1px solid var(--line); }
+  .bar { display: flex; align-items: center; gap: 12px; padding: 10px 24px; flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: 8px; color: var(--ink); font-weight: 600; }
+  .brand:hover { text-decoration: none; color: var(--accent); }
+  .brand svg { width: 26px; height: 22px; display: block; }
+  .brand .sprout { stroke: var(--blue); }
+  .brand .body { stroke: var(--pink); }
+  .crumbs { display: flex; align-items: center; gap: 5px; min-width: 0; flex-wrap: wrap;
+    font-size: 16px; }
+  .crumbs .sep { color: var(--muted); font-weight: 300; }
+  .crumbs b { font-weight: 600; }
+  .spacer { margin-left: auto; }
+  .find { display: flex; align-items: center; gap: 6px; }
+  .find input { width: min(32vw, 240px); padding: 4px 10px; border: 1px solid var(--line);
+    border-radius: 6px; background: var(--panel); color: var(--ink); font: inherit; font-size: 13px; }
+  .find input::placeholder { color: var(--muted); }
+  .ghost { border: 1px solid var(--line); background: var(--panel2); color: var(--ink);
+    padding: 4px 10px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+  .ghost:hover { background: var(--line2); }
+  #theme { min-width: 32px; }
+  /* the Code button: GitHub's shape, Mochi's colours */
+  .codebox { position: relative; }
+  .codebtn { display: flex; align-items: center; gap: 6px; border: 1px solid #10698f;
+    background: #137da8; color: #ffffff; padding: 5px 11px; border-radius: 6px; cursor: pointer;
+    font-size: 13px; font-weight: 600; }
+  .codebtn:hover { background: #10698f; }
+  .codebtn:focus-visible { outline: 3px solid var(--pink); outline-offset: 1px; }
+  .codebtn .chev { font-family: ui-monospace, Menlo, monospace; opacity: .9; }
+  .codebtn .caret { opacity: .8; font-size: 11px; }
+  :root[data-theme="dark"] .codebtn, :root:not([data-theme="light"]) .codebtn {
+    background: #1b7fa6; border-color: #2a99c2; }
+  .codemenu { position: absolute; right: 0; top: calc(100% + 6px); width: 340px; z-index: 30;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 6px;
+    box-shadow: 0 8px 24px rgba(31, 35, 40, .16); }
+  .codemenu .section { padding: 12px 14px; }
+  .codemenu .section + .section { border-top: 1px solid var(--line2); display: flex;
+    flex-direction: column; gap: 8px; }
+  .codemenu .lbl { font-weight: 600; margin-bottom: 8px; }
+  .codemenu .row { display: flex; gap: 6px; }
+  .codemenu input { flex: 1; min-width: 0; padding: 5px 8px; border: 1px solid var(--line);
+    border-radius: 6px; background: var(--panel2); color: var(--ink);
+    font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+  .codemenu .pick { cursor: pointer; color: var(--accent); }
+  .codemenu .pick:hover { text-decoration: underline; }
+  nav.tabs { display: flex; gap: 4px; padding: 0 16px; overflow-x: auto; }
+  nav.tabs a { display: flex; align-items: center; gap: 7px; padding: 7px 10px 9px;
+    border-bottom: 2px solid transparent; color: var(--ink); white-space: nowrap; border-radius: 6px 6px 0 0; }
+  nav.tabs a:hover { background: var(--line2); text-decoration: none; }
+  nav.tabs a[aria-current="page"] { border-bottom-color: var(--pink); font-weight: 600;
+    background: none; }
+  nav.tabs .n { background: var(--counter); color: var(--ink); border-radius: 20px;
+    padding: 0 7px; font-size: 12px; line-height: 18px; font-weight: 500;
+    font-variant-numeric: tabular-nums; }
+
+  main { max-width: 1280px; margin: 0 auto; padding: 24px; }
+  .cols { display: grid; grid-template-columns: minmax(0, 1fr) 296px; gap: 24px; align-items: start; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+  .card > .head { margin: 0; padding: 8px 16px; font-size: 14px; font-weight: 600;
+    background: var(--panel2); border-bottom: 1px solid var(--line); display: flex;
+    align-items: center; gap: 12px; flex-wrap: wrap; }
+  .card .pad { padding: 16px; }
+  /* the latest-landing bar above a file list */
+  .latest { display: flex; align-items: center; gap: 8px; padding: 8px 16px;
+    background: var(--panel2); border-bottom: 1px solid var(--line); font-size: 13px;
+    color: var(--muted); }
+  .latest .who { color: var(--ink); font-weight: 600; }
+  .latest .msg { color: var(--muted); overflow: hidden; text-overflow: ellipsis;
+    white-space: nowrap; min-width: 0; }
+  .side h3 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+  .side .block + .block { margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--line2); }
+  .side .block p { margin: 0 0 8px; color: var(--muted); }
+  .side .one { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .side .clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
+    overflow: hidden; }
+  h1.page { margin: 0 0 8px; font-size: 20px; font-weight: 600; }
+  p.lede { color: var(--muted); margin: 0 0 20px; }
+
+  table { border-collapse: collapse; width: 100%; }
+  table.files { table-layout: fixed; }
+  table.files td, table.files th { overflow: hidden; text-overflow: ellipsis;
+    white-space: nowrap; }
+  table.files .c-name { width: 30%; }
+  table.files .c-change { width: 110px; }
+  table.files .c-agent { width: 210px; }
+  th, td { text-align: left; padding: 6px 16px; border-top: 1px solid var(--line2);
+    vertical-align: middle; }
+  thead th { border-top: 0; background: var(--panel2); font-size: 12px; color: var(--muted);
+    font-weight: 500; border-bottom: 1px solid var(--line); }
+  tbody tr:hover { background: var(--panel2); }
+  td.num, th.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  td.shrink { white-space: nowrap; width: 1%; }
+  .ico { width: 16px; display: inline-block; text-align: center; margin-right: 8px; }
+  .ico.dir { color: #54aeff; }
+  .ico.file { color: var(--muted); }
+  .tag { display: inline-block; font-size: 12px; padding: 0 7px; border-radius: 20px;
+    border: 1px solid var(--line); white-space: nowrap; line-height: 20px; }
+  .tag.ok { color: var(--ok); background: var(--ok-bg); border-color: transparent; }
+  .tag.bad { color: var(--bad); background: var(--bad-bg); border-color: transparent; }
+  .tag.blue { color: var(--accent); background: var(--accent-bg); border-color: transparent; }
+  .tag.pink { color: var(--rose); background: var(--rose-bg); border-color: transparent; }
+  code.sha { background: var(--panel2); border: 1px solid var(--line2); border-radius: 6px;
+    padding: 0 5px; color: var(--muted); }
+  .muted { color: var(--muted); }
+  .wrap { overflow-wrap: anywhere; }
+  .stats { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--muted); }
   .stats b { color: var(--ink); font-variant-numeric: tabular-nums; }
   .stats .bad b { color: var(--bad); }
-  nav { display: flex; gap: 4px; margin-left: auto; }
-  nav button, .open { border: 1px solid var(--line); background: var(--panel); color: var(--ink);
-    padding: 5px 10px; border-radius: 6px; cursor: pointer; font: inherit; }
-  nav button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
-  main { display: grid; grid-template-columns: minmax(180px, 260px) 1fr; min-height: calc(100vh - 56px); }
-  aside { border-right: 1px solid var(--line); padding: 10px 0; overflow: auto; }
-  aside .file { display: flex; justify-content: space-between; gap: 8px; width: 100%; text-align: left;
-    border: 0; background: none; color: var(--ink); padding: 6px 16px; cursor: pointer; font: inherit;
-    overflow-wrap: anywhere; }
-  aside .file:hover { background: var(--code-bg); }
-  aside .file[aria-current="true"] { background: var(--code-bg); box-shadow: inset 3px 0 var(--accent); }
-  .tag { font-size: 11px; padding: 1px 6px; border-radius: 9px; white-space: nowrap; align-self: center; }
-  .tag.bad { color: var(--bad); background: var(--bad-bg); }
-  .tag.ok { color: var(--ok); border: 1px solid var(--line); }
-  section { padding: 16px; overflow: auto; min-width: 0; }
-  h2 { font-size: 15px; margin: 0 0 12px; overflow-wrap: anywhere; }
-  .muted { color: var(--muted); }
-  .hunk { display: grid; grid-template-columns: minmax(120px, 210px) 1fr; border: 1px solid var(--line);
-    border-left: 4px solid var(--hue); background: var(--panel); margin-bottom: -1px; }
-  .who { padding: 6px 10px; border-right: 1px solid var(--line); font-size: 12px; min-width: 0; }
-  .who .cid { font-weight: 650; color: var(--hue); }
-  .who .meta { color: var(--muted); overflow-wrap: anywhere; }
-  pre { margin: 0; padding: 6px 10px; background: var(--code-bg); overflow-x: auto;
-    font: 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
-  .ln { color: var(--muted); user-select: none; display: inline-block; min-width: 3.5em; }
-  table { border-collapse: collapse; width: 100%; background: var(--panel); }
-  th, td { border-bottom: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; }
-  th { font-size: 12px; color: var(--muted); font-weight: 600; }
-  td.num { font-variant-numeric: tabular-nums; }
-  .note { border: 1px solid var(--line); background: var(--panel); padding: 12px; border-radius: 6px; }
-  .note.bad { border-color: var(--bad); background: var(--bad-bg); }
+  .note { border: 1px solid var(--line); background: var(--panel2); border-radius: 6px;
+    padding: 12px 16px; color: var(--muted); }
+  .note.bad { border-color: var(--bad); background: var(--bad-bg); color: var(--ink); }
+  .note b { color: var(--ink); }
   .empty { padding: 40px 16px; text-align: center; color: var(--muted); }
-  @media (max-width: 720px) {
-    main { grid-template-columns: 1fr; }
-    aside { border-right: 0; border-bottom: 1px solid var(--line); max-height: 40vh; }
-    .hunk { grid-template-columns: 1fr; }
-    .who { border-right: 0; border-bottom: 1px solid var(--line); }
-    nav { margin-left: 0; }
+  /* one muted caption per page, never under every box */
+  .caption { margin: 12px 2px 0; font-size: 12px; color: var(--muted); }
+  .caption code { font-size: 11.5px; color: var(--muted); }
+
+  .code { background: var(--panel); overflow-x: auto; }
+  .imgview { padding: 32px; text-align: center; background:
+    repeating-conic-gradient(var(--panel2) 0% 25%, var(--panel) 0% 50%) 50% / 20px 20px; }
+  .imgview img { max-width: 100%; }
+  table.lines { width: 100%; border-collapse: collapse; line-height: 20px; }
+  table.lines td { border: 0; padding: 0; vertical-align: top; }
+  table.lines tr:hover { background: var(--panel2); }
+  table.lines tr:target, table.lines tr.hit { background: var(--mark); }
+  td.gutter { width: 1%; white-space: nowrap; text-align: right; padding: 0 10px 0 16px;
+    color: var(--muted); user-select: none; font-variant-numeric: tabular-nums;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+  td.gutter a { color: var(--muted); }
+  td.who { width: 236px; white-space: nowrap; padding: 0; border-right: 1px solid var(--line2);
+    border-left: 3px solid var(--hue, var(--line)); color: var(--muted); font-size: 12px; }
+  td.who span { display: block; width: 233px; overflow: hidden; text-overflow: ellipsis;
+    white-space: nowrap; padding: 0 9px; }
+  td.src { padding: 0 16px 0 6px; white-space: pre;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+  .tok-k { color: var(--k); } .tok-s { color: var(--s); } .tok-c { color: var(--c); }
+  .tok-n { color: var(--n); } .tok-t { color: var(--t); }
+  pre.block { margin: 0; padding: 16px; background: var(--code-bg); overflow-x: auto;
+    border-radius: 6px; line-height: 1.45; }
+  .edit .ln { display: flex; gap: 10px; padding: 0 16px; white-space: pre; line-height: 20px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+  .edit .ln .id { color: var(--muted); min-width: 5.5em; text-align: right; user-select: none; }
+  .edit .ins { background: var(--add-bg); }
+  .edit .del { background: var(--del-bg); }
+
+  .md { padding: 32px 32px 24px; font-size: 16px; line-height: 1.6; }
+  .md > *:first-child { margin-top: 0; }
+  .md h1, .md h2 { border-bottom: 1px solid var(--line2); padding-bottom: 7px; font-weight: 600; }
+  .md h1 { font-size: 32px; margin: 24px 0 16px; }
+  .md h2 { font-size: 24px; margin: 24px 0 16px; }
+  .md h3 { font-size: 20px; margin: 24px 0 16px; font-weight: 600; }
+  .md h4, .md h5, .md h6 { font-size: 16px; margin: 24px 0 16px; font-weight: 600; }
+  .md p, .md ul, .md ol, .md blockquote, .md table { margin: 0 0 16px; }
+  .md ul, .md ol { padding-left: 32px; }
+  .md li { margin: 4px 0; }
+  .md code { background: var(--code-bg); border-radius: 6px; padding: 2px 6px; font-size: 85%; }
+  .md pre.block code { background: none; padding: 0; font-size: 100%; }
+  .md blockquote { border-left: 4px solid var(--line); padding: 0 1em; color: var(--muted); }
+  .md hr { border: 0; border-top: 1px solid var(--line); margin: 24px 0; }
+  .md table th, .md table td { border: 1px solid var(--line); padding: 6px 13px; }
+  .md table th { background: var(--panel2); }
+  .md img { max-width: 100%; }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+  .proj { padding: 16px; }
+  .proj h2 { margin: 0 0 4px; font-size: 16px; font-weight: 600; }
+  .proj .desc { color: var(--muted); margin: 0 0 12px; display: -webkit-box;
+    -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .proj .clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+    overflow: hidden; }
+
+  footer { border-top: 1px solid var(--line2); color: var(--muted); font-size: 12px;
+    padding: 24px 16px; text-align: center; margin-top: 40px; }
+
+  @media (max-width: 860px) {
+    .cols { grid-template-columns: minmax(0, 1fr); }
+    .bar { padding: 10px 16px; }
+    main { padding: 16px; }
+    .find input { width: 40vw; }
+    td.who { width: 120px; }
+    td.who span { width: 117px; }
   }
 </style>
 </head>
 <body>
-<header>
-  <h1>Mochi Forge</h1>
-  <div class="stats" id="stats"></div>
-  <nav>
-    <button data-view="files" aria-pressed="true">Files</button>
-    <button data-view="changes" aria-pressed="false">Changes</button>
-    <button data-view="conflicts" aria-pressed="false">Conflicts</button>
-    <label class="open">Open bundle…<input type="file" id="open" accept=".json" hidden></label>
-  </nav>
+<header class="top">
+  <div class="bar">
+    <a class="brand" id="brand" href="#/">
+      <!-- the stylised outline of assets/mochi-logo.svg (assets/mochi-logo-outline.svg) -->
+      <svg viewBox="0 0 240 200" fill="none" stroke-linecap="round" stroke-linejoin="round"
+           aria-hidden="true">
+        <g class="sprout" stroke-width="13">
+          <path d="M120 76 V34"/><path d="M120 64 C104 58 98 48 96 40"/>
+          <path d="M120 64 C136 58 142 48 144 40"/>
+          <circle cx="120" cy="24" r="11"/><circle cx="92" cy="34" r="10"/><circle cx="148" cy="34" r="10"/>
+        </g>
+        <g class="body" stroke-width="15">
+          <path d="M42 140 C42 92 78 66 120 66 C162 66 198 92 198 140 C198 170 166 182 120 182
+                   C74 182 42 170 42 140 Z"/>
+        </g>
+      </svg>
+      <span><span id="brand-name">forge</span><span class="flag" aria-hidden="true"></span></span>
+    </a>
+    <div class="crumbs" id="crumbs"></div>
+    <div class="spacer"></div>
+    <form class="find" id="find" autocomplete="off">
+      <input id="q" type="search" placeholder="Search…" aria-label="Search the forge">
+      <button class="ghost" type="submit">Search</button>
+    </form>
+    <button class="ghost" id="theme" title="Theme" aria-label="Theme">☀</button>
+    <div class="codebox" id="codebox" hidden>
+      <button class="codebtn" id="code-btn" aria-expanded="false" aria-controls="code-menu">
+        <span class="chev">&lt;&gt;</span> Code <span class="caret">▾</span>
+      </button>
+      <div class="codemenu" id="code-menu" hidden>
+        <div class="section" id="clone-row">
+          <div class="lbl">Clone this repository</div>
+          <div class="row">
+            <input id="clone-url" readonly aria-label="Clone command">
+            <button class="ghost" id="clone-copy">Copy</button>
+          </div>
+        </div>
+        <div class="section">
+          <a id="dl-bundle" download>Download bundle</a>
+          <label class="pick">Open a bundle…<input type="file" id="open"
+            accept=".json,application/json" hidden></label>
+        </div>
+      </div>
+    </div>
+  </div>
+  <nav class="tabs" id="tabs"></nav>
 </header>
-<main>
-  <aside id="files"></aside>
-  <section id="view"></section>
-</main>
-<!-- tools/forge_view.py replaces the contents of this element with a bundle:
-     {"changes": <answer>, "files": <answer>, "conflicts": <answer>, "blame": {path: <answer>}} -->
+<main id="main"></main>
+<footer id="footer"></footer>
+
+<!-- tools/forge_site.py / tools/forge_view.py replace this element's contents. -->
 <script id="forge-data" type="application/json">null</script>
 <script>
 "use strict";
-let data = null, view = "files", current = null;
 
-const el = (tag, attrs = {}, ...kids) => {
+/* ===================================================================== *
+ * 0. tiny DOM helpers                                                   *
+ * ===================================================================== */
+
+const el = (tag, attrs, ...kids) => {
   const e = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) {
-    if (k === "class") e.className = v; else if (k === "style") e.style.cssText = v; else e.setAttribute(k, v);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k === "class") e.className = v;
+    else if (k === "style") e.style.cssText = v;
+    else if (k.startsWith("on")) e[k] = v;
+    else e.setAttribute(k, v);
   }
-  for (const k of kids) e.append(k instanceof Node ? k : document.createTextNode(String(k)));
+  add(e, kids);
   return e;
 };
-const path = p => Array.isArray(p) ? p.join("/") : "";
-const hue = id => `var(--h${id % 8})`;
-const changeById = id => ((data && data.changes && data.changes.changes) || []).find(c => c.id === id);
+function add(e, kids) {
+  for (const k of kids) {
+    if (k === null || k === undefined || k === false) continue;
+    if (Array.isArray(k)) add(e, k);
+    else e.append(k instanceof Node ? k : document.createTextNode(String(k)));
+  }
+}
+const frag = (...kids) => { const f = document.createDocumentFragment(); add(f, kids); return f; };
 
-function load(bundle) {
-  data = bundle;
-  const fs = (data.files && data.files.files) || [];
-  current = fs.length ? path(fs[0].path) : null;
-  const h = new URLSearchParams(location.hash.slice(1));
-  if (h.get("file") !== null) { current = h.get("file"); view = "files"; }
-  if (["files", "changes", "conflicts"].includes(h.get("view"))) view = h.get("view");
-  render();
+/* Link targets: in-page routes, or absolute http(s) / relative links the
+   site itself produced. Never javascript:, data: or anything else. */
+function safeHref(h) {
+  if (typeof h !== "string" || h === "") return null;
+  if (h.startsWith("#")) return h;
+  if (/^https?:\/\//i.test(h)) return h;
+  if (/^[\w.~-]+(\/|$)/.test(h) && !h.includes(":")) return h;
+  return null;
+}
+const link = (href, ...kids) => {
+  const h = safeHref(href);
+  return h ? el("a", h.startsWith("#") ? { href: h } : { href: h, rel: "noopener noreferrer" }, ...kids)
+           : el("span", {}, ...kids);
+};
+
+/* ===================================================================== *
+ * 1. state, data access                                                 *
+ * ===================================================================== */
+
+let D = null;                                  // the embedded data
+let R = { view: "home", path: "", q: "", id: null, line: null, blame: false };
+
+const site = () => (D && D.site) || {};
+const F = () => (D && D.forge) || null;
+const projects = () => (D && D.projects) || [];
+const answerList = (a, key) => (a && Array.isArray(a[key]) ? a[key] : []);
+
+const changesOf = a => answerList(a, "changes");
+const filesOf = a => (a && a.files !== undefined ? a.files : null);   // null = conflicted tree
+const conflictsOf = a => answerList(a, "conflicts");
+
+const pathStr = p => (Array.isArray(p) ? p.join("/") : typeof p === "string" ? p : "");
+
+/* `mogi import` records git's whole author header as the agent
+   ("Kiran <mail@kirancodes.me> 1796617674 -0500") and "git <sha>" as the
+   intent, never the commit message (spec/Mochi/Git/History.lean, importCommitInto).
+   Display only: the forge answers those strings, and the page shows the
+   readable part of them with the whole string on hover. Both patterns are
+   exact, so an ordinary agent name or intent is shown untouched. */
+const GIT_AUTHOR = /^(.*?)\s*<[^>]*>(?:\s+-?\d+\s+[+-]?\d{4})?$/;
+const GIT_INTENT = /^git ([0-9a-f]{40})(?:\s+([\s\S]*))?$/;
+function agentName(a) {
+  const m = GIT_AUTHOR.exec(a || "");
+  return m && m[1] ? m[1] : (a || "");
+}
+/* The intent as a message and, for a git-imported change, its commit sha. */
+function intentOf(c) {
+  const m = GIT_INTENT.exec((c && c.intent) || "");
+  return m ? { text: (m[2] || "").split("\n")[0], sha: m[1] } : { text: (c && c.intent) || "", sha: null };
+}
+function intentEl(c, cls) {
+  const { text, sha } = intentOf(c);
+  const e = el("span", { class: cls || null, title: (c && c.intent) || "" });
+  // A git-imported change has no message of its own (mogi records the sha),
+  // so its sha stands in for one.
+  if (text) e.append(text, sha ? " " : "");
+  else if (!sha) e.append(el("span", { class: "muted" }, "(no intent)"));
+  if (sha) e.append(el("code", { class: "sha", title: sha }, sha.slice(0, 7)));
+  return e;
+}
+function agentEl(c, cls) {
+  const a = (c && c.agent) || "";
+  return el("span", { class: cls || null, title: a }, a ? agentName(a) : el("span", { class: "muted" }, "–"));
+}
+const parts = s => (s === "" ? [] : s.split("/"));
+const changeById = id => changesOf(F() && F().changes).find(c => c.id === id) || null;
+/* Blames are one file each next to the page (`blame/<path>.json`, written by
+   tools/forge_site.py) and are fetched when a file is opened; `bundle.json`
+   holds them all and is fetched only when someone searches file contents.
+   Static files, same origin, no server. */
+const blameCache = new Map();
+const blameOf = p => {
+  const b = F() && F().blame;
+  if (b && b[p]) return b[p];
+  return blameCache.has(p) ? blameCache.get(p) : undefined;    // undefined: not fetched
+};
+function wantBlame(p) {
+  if (blameOf(p) !== undefined) return;
+  const base = site().blameBase;
+  if (!base) { blameCache.set(p, null); return; }
+  blameCache.set(p, "loading");
+  const url = base + p.split("/").map(encodeURIComponent).join("/") + ".json";
+  fetch(url).then(r => r.ok ? r.json() : Promise.reject(new Error(r.status + " " + r.statusText)))
+    .then(a => { blameCache.set(p, a); render(); })
+    .catch(e => { blameCache.set(p, { fetchError: String(e.message || e) }); render(); });
+}
+/* What one change edited is another file each (`change/<id>.json`). */
+const changeCache = new Map();
+const editsOf = id => {
+  const e = F() && F().change;
+  if (e && e[String(id)]) return e[String(id)];
+  return changeCache.has(String(id)) ? changeCache.get(String(id)) : undefined;
+};
+function wantEdits(id) {
+  if (editsOf(id) !== undefined) return;
+  const base = site().changeBase;
+  if (!base) { changeCache.set(String(id), null); return; }
+  changeCache.set(String(id), "loading");
+  fetch(base + encodeURIComponent(String(id)) + ".json")
+    .then(r => r.ok ? r.json() : Promise.reject(new Error(r.status + " " + r.statusText)))
+    .then(a => { changeCache.set(String(id), a); render(); })
+    .catch(e => { changeCache.set(String(id), { fetchError: String(e.message || e) }); render(); });
+}
+let corpus = "none";                       // none | loading | ready | an error string
+function wantCorpus() {
+  if (corpus !== "none") return;
+  const url = site().bundleUrl;
+  if (!url) { corpus = "no bundle file next to this page"; return; }
+  corpus = "loading";
+  fetch(url).then(r => r.ok ? r.json() : Promise.reject(new Error(r.status + " " + r.statusText)))
+    .then(b => {
+      for (const x of b.blames || []) if (!blameCache.has(x.path)) blameCache.set(x.path, x);
+      corpus = "ready";
+      render();
+    })
+    .catch(e => { corpus = String(e.message || e); render(); });
+}
+const mb = n => (n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " kB");
+const entriesOf = d => {
+  const ds = F() && F().dirs;
+  const a = ds && Object.prototype.hasOwnProperty.call(ds, d) ? ds[d] : null;
+  return a ? (a.entries === undefined ? null : a.entries) : undefined;   // undefined = not in bundle
+};
+const historyIds = p => {
+  const h = F() && F().histories;
+  return h && Object.prototype.hasOwnProperty.call(h, p) ? h[p] : null;
+};
+const lastChangeOf = p => {
+  const ids = historyIds(p);
+  return ids && ids.length ? changeById(ids[ids.length - 1]) : null;
+};
+const liveFiles = () => filesOf(F() && F().files) || [];
+const fileByPath = p => liveFiles().find(f => pathStr(f.path) === p) || null;
+
+/* ===================================================================== *
+ * 2. the router                                                         *
+ * ===================================================================== */
+
+/* #/                      project home (or the project list on the index page)
+   #/tree/<path>           a directory
+   #/blob/<path>?line=<id> a file; &blame=1 shows provenance per line
+   #/changes               the change list
+   #/change/<id>           one change
+   #/history/<path>        a path's landed changes
+   #/conflicts             conflicted files
+   #/search?q=<needle>     search
+   #/proofs                formalisation progress                              */
+function readRoute() {
+  const raw = location.hash.replace(/^#\/?/, "");
+  const [pathPart, queryPart] = raw.split("?");
+  const qs = new URLSearchParams(queryPart || "");
+  const seg = pathPart.split("/");
+  const head = decodeURIComponent(seg[0] || "");
+  const rest = seg.slice(1).map(decodeURIComponent).join("/");
+  const r = { view: "home", path: "", q: qs.get("q") || "", id: null,
+              line: qs.get("line"), blame: qs.get("blame") === "1",
+              src: qs.get("src") === "1" };
+  if (head === "tree") { r.view = "tree"; r.path = rest; }
+  else if (head === "blob") { r.view = "blob"; r.path = rest; }
+  else if (head === "history") { r.view = "history"; r.path = rest; }
+  else if (head === "changes") r.view = "changes";
+  else if (head === "change") { r.view = "change"; r.id = Number(rest); }
+  else if (head === "conflicts") r.view = "conflicts";
+  else if (head === "search") r.view = "search";
+  else if (head === "proofs") r.view = "proofs";
+  return r;
+}
+const href = (view, path, qs) => {
+  const p = path === undefined || path === null || path === ""
+    ? "" : "/" + path.split("/").map(encodeURIComponent).join("/");
+  return "#/" + view + p + (qs ? "?" + qs : "");
+};
+const hrefRoot = () => "#/";
+
+/* A path written inside a file is relative to that file, not to this page.
+   `raw/<path>` holds the file itself (written by tools/forge_site.py), and a
+   path that names a live file gets its page. */
+function resolvePath(from, href) {
+  if (typeof href !== "string" || href === "") return null;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith("//") || href.startsWith("#")) return null;
+  const out = href.startsWith("/") ? [] : parts(from).slice(0, -1);
+  for (const seg of href.split("?")[0].split("#")[0].split("/")) {
+    if (seg === "" || seg === ".") continue;
+    if (seg === "..") out.pop();
+    else out.push(seg);
+  }
+  return out.length ? out.join("/") : null;
+}
+const rawUrl = p => {
+  const b = site().rawBase;
+  return b ? b + p.split("/").map(encodeURIComponent).join("/") : null;
+};
+const IMG_EXT = /\.(svg|png|jpe?g|gif|webp|avif|bmp|ico)$/i;
+
+/* An image in a file's text: only from this site's own raw files, so the page
+   still fetches nothing from anywhere else. */
+function imgEl(from, src, alt, width) {
+  const p = resolvePath(from, src);
+  const u = p && rawUrl(p);
+  if (!u) return el("span", { class: "muted" }, alt || src);
+  const a = { src: u, alt: alt || "" };
+  if (/^\d+%?$/.test(width || "")) a.style = "max-width:" + width + (width.endsWith("%") ? "" : "px");
+  return el("img", a);
 }
 
-function renderStats() {
-  const s = document.getElementById("stats");
-  s.replaceChildren();
-  if (!data) return;
-  const cs = data.changes.changes, fs = data.files.files, cf = data.conflicts.conflicts;
-  s.append(el("span", {}, el("b", {}, cs.length), " changes"),
-    el("span", {}, el("b", {}, cs.filter(c => c.landed).length), " landed"),
-    el("span", {}, el("b", {}, fs ? fs.length : "–"), " files"),
-    el("span", { class: cf.length ? "bad" : "" }, el("b", {}, cf.length), " conflicted"));
+/* A link in a file's text: to another file's page when it names one, to the
+   raw file otherwise. Anchors within the file become plain text, since the
+   page's own routes live in the fragment. */
+function fileLink(from, target, kids) {
+  if (/^https?:\/\//i.test(target)) return link(target, ...kids);
+  const p = resolvePath(from, target);
+  if (!p) return el("span", {}, ...kids);
+  if (fileByPath(p)) return link(href("blob", p), ...kids);
+  const u = rawUrl(p);
+  return u ? link(u, ...kids) : el("span", {}, ...kids);
 }
 
-function renderFiles() {
-  const a = document.getElementById("files");
-  a.replaceChildren();
-  if (!data) return;
-  const fs = data.files.files;
-  if (fs === null) { a.append(el("div", { class: "empty" }, "The tree is conflicted: no paths.")); return; }
-  for (const f of fs) {
-    const p = path(f.path);
-    const b = el("button", { class: "file", "aria-current": String(view === "files" && p === current) },
-      el("span", {}, p), el("span", { class: f.clean ? "tag ok" : "tag bad" }, f.clean ? "clean" : "conflict"));
-    b.onclick = () => { view = "files"; current = p; render(); };
-    a.append(b);
+/* ===================================================================== *
+ * 3. Markdown (presentation only: it renders text the forge answered)    *
+ * ===================================================================== */
+
+function inline(text, from) {
+  const out = [];
+  let i = 0, buf = "";
+  const flush = () => { if (buf) { out.push(buf); buf = ""; } };
+  while (i < text.length) {
+    const c = text[i];
+    if (c === "`") {
+      const j = text.indexOf("`", i + 1);
+      if (j > i) { flush(); out.push(el("code", {}, text.slice(i + 1, j))); i = j + 1; continue; }
+    }
+    if (c === "!" && text[i + 1] === "[") {
+      const close = text.indexOf("](", i);
+      const end = close > i ? text.indexOf(")", close + 2) : -1;
+      if (end > close) {
+        flush();
+        out.push(imgEl(from, text.slice(close + 2, end).split(" ")[0], text.slice(i + 2, close)));
+        i = end + 1; continue;
+      }
+    }
+    if (c === "[") {
+      const close = text.indexOf("](", i);
+      if (close > i) {
+        const end = text.indexOf(")", close + 2);
+        if (end > close) {
+          flush();
+          const label = text.slice(i + 1, close), url = text.slice(close + 2, end).split(" ")[0];
+          out.push(fileLink(from, url, inline(label, from)));
+          i = end + 1; continue;
+        }
+      }
+    }
+    if ((c === "*" || c === "_") && text[i + 1] === c) {
+      const j = text.indexOf(c + c, i + 2);
+      if (j > i + 1) { flush(); out.push(el("strong", {}, ...inline(text.slice(i + 2, j)))); i = j + 2; continue; }
+    }
+    if (c === "*" || c === "_") {
+      const j = text.indexOf(c, i + 1);
+      if (j > i + 1 && !/\s/.test(text[i + 1])) {
+        flush(); out.push(el("em", {}, ...inline(text.slice(i + 1, j), from))); i = j + 1; continue;
+      }
+    }
+    if (c === "h" && /^https?:\/\/[^\s)<>\]]+/.test(text.slice(i))) {
+      const m = text.slice(i).match(/^https?:\/\/[^\s)<>\]]+/);
+      flush(); out.push(link(m[0], m[0])); i += m[0].length; continue;
+    }
+    buf += c; i++;
+  }
+  flush();
+  return out;
+}
+
+function renderMarkdown(lines, from) {
+  const root = el("div", { class: "md" });
+  let i = 0;
+  const listItems = (ordered) => {
+    const list = el(ordered ? "ol" : "ul", {});
+    while (i < lines.length) {
+      const m = lines[i].match(ordered ? /^\s*\d+[.)]\s+(.*)$/ : /^\s*[-*+]\s+(.*)$/);
+      if (!m) break;
+      const item = el("li", {}, ...inline(m[1], from));
+      i++;
+      while (i < lines.length && /^\s{2,}\S/.test(lines[i]) &&
+             !/^\s*([-*+]|\d+[.)])\s/.test(lines[i])) { add(item, [" ", ...inline(lines[i].trim(), from)]); i++; }
+      list.append(item);
+    }
+    return list;
+  };
+  while (i < lines.length) {
+    const ln = lines[i];
+    if (/^\s*$/.test(ln)) { i++; continue; }
+    const fence = ln.match(/^\s*```+\s*([\w.+-]*)/);
+    if (fence) {
+      i++;
+      const body = [];
+      while (i < lines.length && !/^\s*```/.test(lines[i])) body.push(lines[i++]);
+      if (i < lines.length) i++;
+      const pre = el("pre", { class: "block" });
+      pre.append(el("code", {}, ...highlight(body.join("\n"), fence[1] || "")));
+      root.append(pre);
+      continue;
+    }
+    if (/^\s*</.test(ln)) {
+      // An HTML block in the source: the page never executes it. It renders the
+      // text inside, at the heading level if one of the tags is a heading.
+      const body = [];
+      while (i < lines.length && !/^\s*$/.test(lines[i])) body.push(lines[i++]);
+      const raw = body.join(" ");
+      const tag = (raw.match(/<\s*(h[1-6])\b/i) || [])[1];
+      const centred = /\balign\s*=\s*["']?center/i.test(raw);
+      // images inside the block are kept; everything else becomes its text
+      for (const m of raw.matchAll(/<img\b[^>]*>/gi)) {
+        const src = (m[0].match(/\bsrc\s*=\s*["']([^"']+)["']/i) || [])[1];
+        const alt = (m[0].match(/\balt\s*=\s*["']([^"']*)["']/i) || [])[1];
+        const w = (m[0].match(/\bwidth\s*=\s*["']?([\d%]+)/i) || [])[1];
+        if (src) root.append(el("p", { style: centred ? "text-align:center" : null },
+          imgEl(from, src, alt, w)));
+      }
+      const text = raw.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+      if (text) root.append(el(tag ? tag.toLowerCase() : "p",
+        { style: centred ? "text-align:center" : null }, ...inline(text, from)));
+      continue;
+    }
+    const h = ln.match(/^(#{1,6})\s+(.*)$/);
+    if (h) {
+      root.append(el("h" + h[1].length, {}, ...inline(h[2].replace(/\s*#+\s*$/, ""), from)));
+      i++; continue;
+    }
+    if (/^\s*([-*_])\s*\1\s*\1[\s\-*_]*$/.test(ln)) { root.append(el("hr", {})); i++; continue; }
+    if (/^\s*>/.test(ln)) {
+      const body = [];
+      while (i < lines.length && /^\s*>/.test(lines[i])) body.push(lines[i++].replace(/^\s*>\s?/, ""));
+      const q = el("blockquote", {});
+      q.append(...[...renderMarkdown(body, from).childNodes]);
+      root.append(q);
+      continue;
+    }
+    if (/^\s*[-*+]\s+/.test(ln)) { root.append(listItems(false)); continue; }
+    if (/^\s*\d+[.)]\s+/.test(ln)) { root.append(listItems(true)); continue; }
+    if (ln.includes("|") && i + 1 < lines.length && /^\s*\|?[\s:|-]+\|[\s:|-]*$/.test(lines[i + 1])) {
+      const cells = s => s.replace(/^\s*\|/, "").replace(/\|\s*$/, "").split("|").map(x => x.trim());
+      const table = el("table", {});
+      const thead = el("thead", {});
+      thead.append(el("tr", {}, ...cells(ln).map(c => el("th", {}, ...inline(c, from)))));
+      table.append(thead);
+      i += 2;
+      const tbody = el("tbody", {});
+      while (i < lines.length && lines[i].includes("|") && !/^\s*$/.test(lines[i])) {
+        tbody.append(el("tr", {}, ...cells(lines[i++]).map(c => el("td", {}, ...inline(c, from)))));
+      }
+      table.append(tbody);
+      root.append(table);
+      continue;
+    }
+    const para = [];
+    while (i < lines.length && !/^\s*$/.test(lines[i]) && !/^\s*(#{1,6}\s|>|```|[-*+]\s|\d+[.)]\s)/.test(lines[i]))
+      para.push(lines[i++]);
+    root.append(el("p", {}, ...inline(para.join(" "), from)));
+  }
+  return root;
+}
+
+/* ===================================================================== *
+ * 4. syntax colouring (presentation only; text, not meaning)            *
+ * ===================================================================== */
+
+const LANGS = {
+  lean: { line: "--", block: ["/-", "-/"], kw: "theorem lemma def abbrev structure inductive instance class where match with fun let have show from by rfl intro exact apply simp cases rcases obtain refine rintro induction namespace end open import variable section theory do return if then else at using this type Prop Type Sort deriving partial mutual private protected noncomputable universe example attribute macro syntax notation" },
+  py: { line: "#", str3: true, kw: "def class return if elif else for while in not and or is None True False import from as try except finally raise with lambda yield global nonlocal assert pass break continue del async await self" },
+  js: { line: "//", block: ["/*", "*/"], kw: "function return if else for while in of let const var new class extends import from export default try catch finally throw typeof instanceof null undefined true false this async await yield switch case break continue delete do" },
+  c: { line: "//", block: ["/*", "*/"], kw: "int char void long short unsigned signed const static struct union enum typedef return if else for while do switch case break continue sizeof goto extern inline include define ifdef ifndef endif" },
+  sh: { line: "#", kw: "if then else elif fi for in do done while case esac function return local export set echo exit cd rm mkdir mv cp test" },
+  nix: { line: "#", block: ["/*", "*/"], kw: "let in with rec inherit import if then else assert or true false null builtins" },
+  md: { line: null, kw: "" },
+};
+const EXT = {
+  lean: "lean", py: "python", python: "py", js: "js", mjs: "js", ts: "js", jsx: "js", json: "js",
+  c: "c", h: "c", cpp: "c", rs: "c", go: "c", java: "c", sh: "sh", bash: "sh", nix: "nix",
+  md: "md", markdown: "md", txt: null, yml: "sh", yaml: "sh", toml: "sh", html: null, css: null,
+};
+function langOf(name) {
+  const ext = (name.split(".").pop() || "").toLowerCase();
+  const key = EXT[ext];
+  if (key && LANGS[key]) return LANGS[key];
+  if (LANGS[ext]) return LANGS[ext];
+  return null;
+}
+
+/* Colour one line. `st` carries "inside a block comment" between lines. */
+function highlightLine(text, lang, st) {
+  if (!lang) return [text];
+  const out = [];
+  const kw = lang.kw ? new Set(lang.kw.split(" ")) : new Set();
+  let i = 0, plain = "";
+  const flush = () => { if (plain) { out.push(plain); plain = ""; } };
+  const span = (cls, s) => { flush(); out.push(el("span", { class: cls }, s)); };
+  while (i < text.length) {
+    if (st.block && lang.block) {
+      const j = text.indexOf(lang.block[1], i);
+      if (j < 0) { span("tok-c", text.slice(i)); i = text.length; break; }
+      span("tok-c", text.slice(i, j + lang.block[1].length));
+      i = j + lang.block[1].length; st.block = false; continue;
+    }
+    if (lang.block && text.startsWith(lang.block[0], i)) { st.block = true; continue; }
+    if (lang.line && text.startsWith(lang.line, i)) { span("tok-c", text.slice(i)); i = text.length; break; }
+    const c = text[i];
+    if (c === '"' || c === "'") {
+      let j = i + 1;
+      while (j < text.length && text[j] !== c) j += text[j] === "\\" ? 2 : 1;
+      span("tok-s", text.slice(i, Math.min(j + 1, text.length)));
+      i = j + 1; continue;
+    }
+    if (/[0-9]/.test(c) && !/[\w.]/.test(text[i - 1] || "")) {
+      const m = text.slice(i).match(/^[0-9][\w.]*/);
+      span("tok-n", m[0]); i += m[0].length; continue;
+    }
+    if (/[A-Za-z_?!]/.test(c)) {
+      const m = text.slice(i).match(/^[A-Za-z_][\w'?!.]*/);
+      const w = m ? m[0] : c;
+      if (kw.has(w)) span("tok-k", w);
+      else if (/^[A-Z]/.test(w)) span("tok-t", w);
+      else plain += w;
+      i += w.length; continue;
+    }
+    plain += c; i++;
+  }
+  flush();
+  return out;
+}
+function highlight(text, langName) {
+  const lang = langName ? langOf("x." + langName.toLowerCase()) : null;
+  const st = { block: false };
+  const out = [];
+  const ls = text.split("\n");
+  ls.forEach((l, k) => { out.push(...highlightLine(l, lang, st)); if (k < ls.length - 1) out.push("\n"); });
+  return out;
+}
+
+/* ===================================================================== *
+ * 5. shared chrome                                                      *
+ * ===================================================================== */
+
+const darkNow = () => {
+  const t = document.documentElement.getAttribute("data-theme");
+  return t === "dark" || (t === null && matchMedia("(prefers-color-scheme: dark)").matches);
+};
+const hue = id => `hsl(${(id * 47) % 360} 55% ${darkNow() ? 62 : 42}%)`;
+
+/* A short line at the end of a page, where the page needs one. */
+function caption(main, ...kids) { main.append(el("p", { class: "caption" }, ...kids)); }
+
+function crumbTrail(view, path) {
+  const out = [];
+  const segs = parts(path);
+  out.push(link(hrefRoot(), el("b", {}, D.project || "forge")));
+  segs.forEach((s, k) => {
+    const sub = segs.slice(0, k + 1).join("/");
+    const last = k === segs.length - 1;
+    out.push(el("span", { class: "sep" }, "/"));
+    out.push(last && view === "blob" ? el("b", { class: "wrap" }, s)
+      : link(href(last && view === "blob" ? "blob" : "tree", sub), s));
+  });
+  return out;
+}
+
+function renderChrome() {
+  const brand = document.getElementById("brand");
+  const root = safeHref(site().root || "#/");
+  if (D.project && root && !root.startsWith("#")) brand.setAttribute("href", root);
+  else brand.setAttribute("href", "#/");
+  document.getElementById("brand-name").textContent = site().title || "Mochi forge";
+  document.title = (D.project ? D.project + " · " : "") + (site().title || "Mochi forge");
+
+  const crumbs = document.getElementById("crumbs");
+  crumbs.replaceChildren();
+  if (D.project) {
+    crumbs.append(el("span", { class: "sep" }, "/"));
+    crumbs.append(...crumbTrail(R.view, ["tree", "blob", "history"].includes(R.view) ? R.path : ""));
+  }
+
+  const tabs = document.getElementById("tabs");
+  tabs.replaceChildren();
+  if (!F()) return;
+  const cs = changesOf(F().changes), cf = conflictsOf(F().conflicts);
+  const items = [
+    ["Code", hrefRoot(), null, ["home", "tree", "blob"]],
+    ["Changes", href("changes"), cs.length, ["changes", "change"]],
+    ["History", href("history", ""), (historyIds("") || []).length, ["history"]],
+    ["Conflicts", href("conflicts"), cf.length, ["conflicts"]],
+    ["Search", href("search", "", R.q ? "q=" + encodeURIComponent(R.q) : ""), null, ["search"]],
+  ];
+  if (F().proof) items.push(["Proofs", href("proofs"), null, ["proofs"]]);
+  for (const [name, h, n, views] of items) {
+    const a = link(h, name, n === null || n === undefined ? null : el("span", { class: "n" }, n));
+    if (views.includes(R.view)) a.setAttribute("aria-current", "page");
+    tabs.append(a);
   }
 }
 
-function renderBlame(v) {
-  const b = data.blame[current];
-  v.append(el("h2", {}, current));
-  if (!b) { v.append(el("p", { class: "muted" }, "No blame answer in this bundle.")); return; }
-  if (b.noFile !== undefined) { v.append(el("p", { class: "muted" }, `No file ${b.noFile}`)); return; }
-  if (b.hunks === null) {
-    v.append(el("div", { class: "note bad" }, "This file is conflicted on main. ",
-      "The forge reports no lines until a change resolves it."));
+function renderFooter() {
+  const f = document.getElementById("footer");
+  f.replaceChildren();
+  const bits = ["Rendered from ", el("code", {}, "mochi forge"), " answers, each one proved."];
+  if (site().api) bits.push(" Live from ", el("code", {}, site().api), ".");
+  else if (site().generated) bits.push(" Snapshot of ", site().generated, ".");
+  f.append(el("div", {}, ...bits));
+}
+
+/* ===================================================================== *
+ * 6. views                                                              *
+ * ===================================================================== */
+
+function viewProjects(main) {
+  main.append(el("h1", { class: "page" }, site().title || "Mochi forge"));
+  main.append(el("p", { class: "lede" }, "Repositories on this forge."));
+  if (R.q) {
+    main.append(crossProjectSearch(R.q));
     return;
   }
-  v.append(el("p", { class: "muted" }, `inode ${b.inode} · ${b.hunks.length} hunks · `,
-    "each line is attributed to the landed change that inserted it (proved: blame_sound, blame_unique)"));
-  let n = 1;
+  const grid = el("div", { class: "grid" });
+  for (const p of projects()) {
+    const cs = changesOf(p.changes), fs = filesOf(p.files), cf = conflictsOf(p.conflicts);
+    const names = [...new Set((p.agents || []).map(agentName).filter(Boolean))];
+    grid.append(el("div", { class: "card proj" },
+      el("h2", {}, link(p.href || p.name + "/", p.name)),
+      el("p", { class: "desc" }, p.desc || ""),
+      el("div", { class: "stats" },
+        el("span", {}, el("b", {}, cs.length), " changes"),
+        el("span", {}, el("b", {}, cs.filter(c => c.landed).length), " landed"),
+        el("span", {}, el("b", {}, fs ? fs.length : "–"), " files"),
+        el("span", { class: cf.length ? "bad" : "" }, el("b", {}, cf.length), " conflicted")),
+      names.length ? agentList(names, 3, "agents: ") : null));
+  }
+  main.append(grid);
+  if (!projects().length) main.append(el("div", { class: "empty" }, "No projects here."));
+}
+
+function crossProjectSearch(q) {
+  const card = el("div", { class: "card" });
+  card.append(el("div", { class: "head" }, "All projects: ", el("code", {}, q)));
+  const body = el("div", { class: "pad" });
+  let hits = 0;
+  for (const p of projects()) {
+    const fs = filesOf(p.files) || [];
+    const paths = fs.filter(f => pathStr(f.path).includes(q));
+    const cs = changesOf(p.changes).filter(c =>
+      String(c.id) === q || (c.agent || "").includes(q) || (c.intent || "").includes(q));
+    if (!paths.length && !cs.length) continue;
+    hits += paths.length + cs.length;
+    body.append(el("h3", { style: "margin:14px 0 6px" }, link(p.href || p.name + "/", p.name)));
+    const ul = el("ul", { style: "margin:0 0 6px 0; padding-left:20px" });
+    for (const f of paths.slice(0, 20)) {
+      ul.append(el("li", {}, link((p.href || p.name + "/") + href("blob", pathStr(f.path)).slice(1),
+        el("span", { class: "mono" }, pathStr(f.path)))));
+    }
+    for (const c of cs.slice(0, 20)) {
+      ul.append(el("li", {}, link((p.href || p.name + "/") + href("change", String(c.id)).slice(1),
+        "change " + c.id), " ", el("span", { class: "muted" }, c.agent || "", " — ", c.intent || "")));
+    }
+    body.append(ul);
+  }
+  if (!hits) body.append(el("div", { class: "muted" }, "No match."));
+  body.append(el("p", { class: "caption" }, "Paths and changes only. Open a project to search file contents."));
+  card.append(body);
+  return card;
+}
+
+function fileRow(name, path, isDir, clean) {
+  const c = lastChangeOf(path);
+  return el("tr", {},
+    el("td", { class: "c-name" },
+      el("span", { class: "ico" + (isDir ? " dir" : " file") }, isDir ? "▸" : "·"),
+      link(href(isDir ? "tree" : "blob", path), el("span", { class: "mono" }, name)),
+      clean === false ? frag(" ", el("span", { class: "tag bad" }, "conflict")) : null),
+    el("td", { class: "muted" }, c ? intentEl(c) : ""),
+    el("td", { class: "c-change muted" }, c ? link(href("change", String(c.id)), "change " + c.id) : ""),
+    el("td", { class: "c-agent muted" }, c ? agentEl(c) : ""));
+}
+
+function entriesTable(dir) {
+  const es = entriesOf(dir);
+  if (es === undefined) {
+    return el("div", { class: "note" }, "No listing for ", el("code", {}, dir || "/"),
+      " here. Run ", el("code", {}, "mochi forge tree " + dir), ".");
+  }
+  if (es === null) {
+    return el("div", { class: "note bad" },
+      "The tree is conflicted on main, so no path is known. The inodes are under Conflicts.");
+  }
+  const card = el("div", { class: "card" });
+  const last = lastChangeOf(dir);
+  const ids = historyIds(dir) || [];
+  card.append(el("div", { class: "latest" },
+    last ? frag(el("span", { class: "who", title: last.agent || "" }, agentName(last.agent) || "(no agent)"),
+      intentEl(last, "msg"),
+      el("span", { class: "spacer" }),
+      link(href("change", String(last.id)), "change " + last.id))
+         : el("span", { class: "msg" }, "Nothing landed here yet."),
+    el("span", { class: last ? "" : "spacer" }),
+    link(href("history", dir), ids.length + (ids.length === 1 ? " change" : " changes"))));
+  const t = el("table", { class: "files" });
+  t.append(el("thead", {}, el("tr", {},
+    el("th", { class: "c-name" }, "name"), el("th", {}, "latest landing"),
+    el("th", { class: "c-change" }, "change"), el("th", { class: "c-agent" }, "agent"))));
+  const tb = el("tbody", {});
+  if (dir !== "") {
+    const up = parts(dir).slice(0, -1).join("/");
+    tb.append(el("tr", {}, el("td", { colspan: "4" },
+      el("span", { class: "ico dir" }, "↑"), link(href("tree", up), ".."))));
+  }
+  const sorted = [...es].sort((a, b) =>
+    a.dir === b.dir ? a.name.localeCompare(b.name) : (a.dir ? -1 : 1));
+  for (const e of sorted) {
+    const p = dir === "" ? e.name : dir + "/" + e.name;
+    tb.append(fileRow(e.name, p, e.dir, e.dir ? undefined : e.clean));
+  }
+  t.append(tb);
+  card.append(t);
+  return card;
+}
+
+function readmeCard() {
+  const names = ["README.md", "Readme.md", "readme.md", "README", "README.markdown"];
+  for (const n of names) {
+    const b = blameOf(n);
+    if (b && b.hunks) {
+      const lines = [];
+      for (const h of b.hunks) for (const ln of h.lines) lines.push(ln.text);
+      const card = el("div", { class: "card" });
+      card.append(el("div", { class: "head" }, el("span", { class: "mono" }, n),
+        el("span", { class: "spacer" }), link(href("blob", n), "View source")));
+      card.append(renderMarkdown(lines, n));
+      return card;
+    }
+  }
+  return null;
+}
+
+function aboutCard() {
+  const cs = changesOf(F().changes), fs = filesOf(F().files), cf = conflictsOf(F().conflicts);
+  const landed = cs.filter(c => c.landed);
+  // distinct *names*: `mogi import` writes one author line per commit, so the
+  // raw strings differ by timestamp even for one person.
+  const agents = [...new Set(landed.map(c => agentName(c.agent)).filter(Boolean))];
+  const card = el("div", { class: "block" });
+  card.append(el("h3", {}, "About"));
+  card.append(el("div", { class: "stats", style: "flex-direction:column;gap:4px" },
+    el("span", {}, el("b", {}, cs.length), " changes, ", el("b", {}, landed.length), " landed"),
+    el("span", {}, el("b", {}, fs ? fs.length : "–"), " live files"),
+    el("span", { class: cf.length ? "bad" : "" }, el("b", {}, cf.length), " conflicted files"),
+    el("span", {}, el("b", {}, agents.length), " agents")));
+  if (agents.length) card.append(agentList(agents, 6));
+  return card;
+}
+
+/* Presentation: long agent lists are cut with a count, never silently. */
+function agentList(agents, n, prefix) {
+  const shown = agents.slice(0, n).join(", ") +
+    (agents.length > n ? " and " + (agents.length - n) + " more" : "");
+  return el("p", { class: "muted clamp", style: "margin:8px 0 0", title: agents.join(", ") },
+    (prefix || "") + shown);
+}
+
+function recentCard() {
+  const ids = historyIds("") || [];
+  const cs = ids.length ? ids.map(changeById).filter(Boolean)
+    : changesOf(F().changes).filter(c => c.landed);
+  const card = el("div", { class: "block" });
+  card.append(el("h3", {}, "Latest landings"));
+  for (const c of cs.slice(-6).reverse()) {
+    card.append(el("div", { style: "margin-bottom:10px" },
+      el("div", { class: "one" }, link(href("change", String(c.id)), intentEl(c))),
+      el("div", { class: "muted one", title: c.agent || "" },
+        "change " + c.id, " · ", agentName(c.agent) || "(no agent)")));
+  }
+  if (!cs.length) card.append(el("p", { class: "muted" }, "Nothing landed yet."));
+  card.append(el("p", {}, link(href("history", ""), "All landings →")));
+  return card;
+}
+
+function viewHome(main) {
+  const cols = el("div", { class: "cols" });
+  const left = el("div", {});
+  left.append(entriesTable(""));
+  const rm = readmeCard();
+  if (rm) { rm.style.marginTop = "18px"; left.append(rm); }
+  const right = el("div", { class: "side" });
+  right.append(aboutCard());
+  right.append(recentCard());
+  const cf = conflictsOf(F().conflicts);
+  if (cf.length) {
+    const b = el("div", { class: "block" });
+    b.append(el("h3", {}, "Conflicts"));
+    b.append(el("p", {}, cf.length + " files are conflicted on main. ",
+      link(href("conflicts"), "See them →")));
+    right.append(b);
+  }
+  cols.append(left, right);
+  main.append(cols);
+}
+
+function viewTree(main) {
+  main.append(entriesTable(R.path));
+}
+
+function viewBlob(main) {
+  const p = R.path;
+  const f = fileByPath(p);
+  const raw = rawUrl(p);
+  const asImage = IMG_EXT.test(p) && raw && !R.src;
+  if (!asImage) wantBlame(p);
+  const b = asImage ? null : blameOf(p);
+  const card = el("div", { class: "card" });
+  const head = el("div", { class: "head" },
+    el("span", { class: "mono wrap" }, p),
+    el("span", { class: "spacer" }));
+  card.append(head);
+
+  // an image file opens as the image; its source is one click away
+  if (asImage) {
+    if (f) head.append(el("span", { class: "muted", style: "font-weight:400" }, "inode " + f.inode));
+    head.append(link(href("blob", p, "src=1"), "View source"));
+    head.append(link(href("history", p), "History"));
+    head.append(link(raw, "Raw"));
+    card.append(el("div", { class: "imgview" }, el("img", { src: raw, alt: p })));
+    main.append(card);
+    return;
+  }
+  if (b === "loading") {
+    card.append(el("div", { class: "pad" }, el("span", { class: "muted" }, "Loading…")));
+    main.append(card);
+    return;
+  }
+  if (b && b.fetchError) {
+    card.append(el("div", { class: "pad" }, el("div", { class: "note" },
+      "Blame did not load (", b.fetchError, "). Serve the site over http, not ",
+      el("code", {}, "file://"), ".")));
+    main.append(card);
+    return;
+  }
+  if (!b) {
+    card.append(el("div", { class: "pad" }, el("div", { class: "note" },
+      "No blame for this path here. Run ", el("code", {}, "mochi forge blame " + p), ".")));
+    main.append(card);
+    return;
+  }
+  if (b.noFile !== undefined) {
+    card.append(el("div", { class: "pad" }, el("div", { class: "note" },
+      "No file at ", el("code", {}, b.noFile), " on main.")));
+    main.append(card);
+    return;
+  }
+  if (b.hunks === null) {
+    head.append(el("span", { class: "tag bad" }, "conflict"));
+    card.append(el("div", { class: "pad" }, el("div", { class: "note bad" },
+      "Conflicted on main. No lines until a change resolves it.")));
+    main.append(card);
+    return;
+  }
+  const total = b.hunks.reduce((n, h) => n + h.lines.length, 0);
+  head.append(el("span", { class: "muted", style: "font-weight:400" },
+    total + " lines · " + b.hunks.length + " hunks · inode " + b.inode));
+  if (IMG_EXT.test(p) && raw) head.append(link(href("blob", p), "View image"));
+  head.append(link(href("blob", p, (R.blame ? "" : "blame=1")), R.blame ? "Hide blame" : "Blame"));
+  head.append(link(href("history", p), "History"));
+  if (raw) head.append(link(raw, "Raw"));
+
+  const lang = langOf(parts(p).pop() || "");
+  const st = { block: false };
+  const t = el("table", { class: "lines" });
+  const tb = el("tbody", {});
+  let n = 0;
   for (const h of b.hunks) {
-    const c = changeById(h.change);
-    const pre = el("pre");
-    for (const ln of h.lines) { pre.append(el("span", { class: "ln" }, n++), ln.text, "\n"); }
-    v.append(el("div", { class: "hunk", style: `--hue: ${hue(h.change)}` },
-      el("div", { class: "who" }, el("div", { class: "cid" }, `change ${h.change}`),
-        el("div", { class: "meta" }, h.agent || "(no agent)"),
-        el("div", { class: "meta" }, h.intent || ""),
-        c ? el("div", { class: "meta" }, c.deps.length ? `deps ${c.deps.join(", ")}` : "root") : ""),
-      pre));
+    h.lines.forEach((ln, k) => {
+      n++;
+      const row = el("tr", { id: "L" + ln.id, class: String(ln.id) === String(R.line) ? "hit" : null });
+      row.append(el("td", { class: "gutter" }, link("#L" + ln.id, String(n))));
+      if (R.blame) {
+        row.append(el("td", { class: "who", style: `--hue:${hue(h.change)}`,
+          title: `change ${h.change} · ${h.agent || "(no agent)"} · ${h.intent || ""}` },
+          el("span", {}, k === 0 ? frag(link(href("change", String(h.change)), "c" + h.change), " ",
+            agentName(h.agent) || "(no agent)", intentOf(h).text ? " · " + intentOf(h).text : "") : "")));
+      }
+      row.append(el("td", { class: "src" }, ...highlightLine(ln.text, lang, st)));
+      tb.append(row);
+    });
+  }
+  t.append(tb);
+  card.append(el("div", { class: "code" }, t));
+  main.append(card);
+  if (R.line) {
+    const row = document.getElementById("L" + R.line);
+    if (row) row.scrollIntoView({ block: "center" });
   }
 }
 
-function renderChanges(v) {
-  v.append(el("h2", {}, "Changes"));
-  const t = el("table", {}, el("tr", {}, ...["id", "deps", "agent", "intent", "landed", "writes"].map(h => el("th", {}, h))));
-  for (const c of data.changes.changes) {
-    t.append(el("tr", {}, el("td", { class: "num" }, el("span", { style: `color: ${hue(c.id)}; font-weight: 650` }, c.id)),
-      el("td", { class: "num" }, c.deps.join(", ") || "–"), el("td", {}, c.agent || "–"), el("td", {}, c.intent || "–"),
-      el("td", {}, el("span", { class: c.landed ? "tag ok" : "tag" }, c.landed ? "landed" : "submitted")),
-      el("td", { class: "num" }, c.writes.length)));
-  }
-  v.append(t);
+function changeRow(c) {
+  return el("tr", {},
+    el("td", { class: "shrink num" }, link(href("change", String(c.id)),
+      el("span", { style: `color:${hue(c.id)};font-weight:650` }, c.id))),
+    el("td", { class: "wrap" }, intentEl(c)),
+    el("td", { class: "shrink" }, agentEl(c)),
+    el("td", { class: "shrink num muted" }, c.deps.length ? c.deps.join(", ") : "root"),
+    el("td", { class: "shrink" }, el("span", { class: c.landed ? "tag ok" : "tag" },
+      c.landed ? "landed" : "submitted")),
+    el("td", { class: "shrink num muted" }, c.writes.length));
 }
 
-function renderConflicts(v) {
-  v.append(el("h2", {}, "Conflicts"));
-  const cf = data.conflicts.conflicts;
-  if (!cf.length) { v.append(el("div", { class: "note" }, "No conflicted files on main.")); return; }
-  const t = el("table", {}, el("tr", {}, el("th", {}, "inode"), el("th", {}, "path")));
-  for (const c of cf) {
-    const p = c.path === null ? null : path(c.path);
-    const cell = p === null ? el("span", { class: "muted" }, "not in the tree") : el("a", { href: "#" }, p);
-    if (p !== null) cell.onclick = e => { e.preventDefault(); view = "files"; current = p; render(); };
-    t.append(el("tr", {}, el("td", { class: "num" }, c.inode), el("td", {}, cell)));
-  }
-  v.append(t);
+function changeTable(cs) {
+  const t = el("table", {});
+  t.append(el("thead", {}, el("tr", {},
+    el("th", { class: "num" }, "id"), el("th", {}, "intent"), el("th", {}, "agent"),
+    el("th", {}, "deps"), el("th", {}, "state"), el("th", { class: "num" }, "keys"))));
+  const tb = el("tbody", {});
+  for (const c of cs) tb.append(changeRow(c));
+  t.append(tb);
+  return t;
 }
+
+function viewChanges(main) {
+  const cs = changesOf(F().changes);
+  const card = el("div", { class: "card" });
+  card.append(el("div", { class: "head" }, "Changes", el("span", { class: "spacer" }),
+    el("span", { class: "muted", style: "font-weight:400" },
+      cs.length + " submitted · " + cs.filter(c => c.landed).length + " landed")));
+  card.append(changeTable([...cs].reverse()));
+  main.append(card);
+}
+
+function viewChange(main) {
+  const c = changeById(R.id);
+  if (!c) {
+    main.append(el("div", { class: "card" }, el("div", { class: "head" }, "change " + R.id),
+      el("div", { class: "pad" }, el("div", { class: "note" }, "No change with that id."))));
+    return;
+  }
+  wantEdits(c.id);
+  const edits = editsOf(c.id);
+  const card = el("div", { class: "card" });
+  card.append(el("div", { class: "head" },
+    el("span", { style: `color:${hue(c.id)}` }, "change " + c.id),
+    el("span", { class: "spacer" }),
+    el("span", { class: c.landed ? "tag ok" : "tag" }, c.landed ? "landed" : "submitted")));
+  card.append(el("div", { class: "pad" },
+    el("p", { style: "margin:0 0 10px;font-size:16px" }, intentEl(c)),
+    el("div", { class: "stats" },
+      el("span", { title: c.agent || "" }, "agent ", el("b", {}, agentName(c.agent) || "–")),
+      el("span", {}, "deps ", el("b", {}, c.deps.length ? c.deps.join(", ") : "root")),
+      el("span", {}, el("b", {}, c.writes.length), " keys written")),
+    c.deps.length ? el("p", { style: "margin:10px 0 0" }, "depends on: ",
+      ...c.deps.map((d, i) => frag(i ? ", " : "", link(href("change", String(d)), "change " + d)))) : null));
+  main.append(card);
+
+  const keys = el("div", { class: "card", style: "margin-top:18px" });
+  keys.append(el("div", { class: "head" }, "What it edited"));
+  if (edits === "loading") {
+    keys.append(el("div", { class: "pad" }, el("span", { class: "muted" }, "Loading…")));
+  } else if (edits && edits.fetchError) {
+    keys.append(el("div", { class: "pad" }, el("div", { class: "note" },
+      "Edits did not load (", edits.fetchError, ").")));
+  } else if (edits && edits.edits) {
+    for (const e of edits.edits) {
+      const box = el("div", { style: "border-top:1px solid var(--line2)" });
+      const path = e.path ? pathStr(e.path) : null;
+      box.append(el("div", { class: "pad", style: "padding:9px 13px" },
+        e.tree ? el("span", { class: "tag blue" }, "tree") : null,
+        path ? link(href("blob", path), el("span", { class: "mono" }, path))
+             : el("span", { class: "mono muted" }, "key " + pathStr(e.key)),
+        " ", el("span", { class: "muted" },
+          "+" + e.ins.length + " −" + e.del.length)));
+      const pre = el("div", { class: "edit code" });
+      for (const l of e.ins) pre.append(el("div", { class: "ln ins" },
+        el("span", { class: "id mono" }, l.id), el("span", { class: "mono" }, "+ " + l.text)));
+      for (const l of e.del) pre.append(el("div", { class: "ln del" },
+        el("span", { class: "id mono" }, l.id), el("span", { class: "mono" }, "− " + l.text)));
+      if (e.ins.length + e.del.length) box.append(pre);
+      keys.append(box);
+    }
+  } else {
+    keys.append(el("div", { class: "pad" }, el("div", { class: "note" },
+      "No edits here. Run ", el("code", {}, "mochi forge change " + c.id), "."),
+      el("p", { class: "muted" }, "Keys written: ",
+        ...c.writes.map((w, i) => frag(i ? ", " : "", el("code", {}, pathStr(w) || "(tree)"))))));
+  }
+  main.append(keys);
+}
+
+function viewHistory(main) {
+  const ids = historyIds(R.path);
+  const card = el("div", { class: "card" });
+  card.append(el("div", { class: "head" }, "History of ",
+    el("span", { class: "mono" }, R.path === "" ? "/" : R.path),
+    el("span", { class: "spacer" }),
+    R.path ? link(href(fileByPath(R.path) ? "blob" : "tree", R.path), "Browse") : null));
+  if (ids === null) {
+    card.append(el("div", { class: "pad" }, el("div", { class: "note" },
+      "No history for that path here. Run ", el("code", {}, "mochi forge history " + R.path), ".")));
+  } else {
+    const cs = ids.map(changeById).filter(Boolean);
+    card.append(changeTable([...cs].reverse()));
+    if (!cs.length) card.append(el("div", { class: "empty" }, "Nothing landed under this path."));
+  }
+  main.append(card);
+}
+
+function viewConflicts(main) {
+  const cf = conflictsOf(F().conflicts);
+  const card = el("div", { class: "card" });
+  card.append(el("div", { class: "head" }, "Conflicts", el("span", { class: "spacer" }),
+    el("span", { class: "muted", style: "font-weight:400" }, cf.length + " files")));
+  if (!cf.length) {
+    card.append(el("div", { class: "pad" }, el("div", { class: "note" }, "No conflicts on main.")));
+  } else {
+    const t = el("table", {});
+    t.append(el("thead", {}, el("tr", {}, el("th", { class: "num" }, "inode"), el("th", {}, "path"))));
+    const tb = el("tbody", {});
+    for (const c of cf) {
+      const p = c.path === null ? null : pathStr(c.path);
+      tb.append(el("tr", {}, el("td", { class: "num" }, c.inode),
+        el("td", {}, p === null ? el("span", { class: "muted" }, "not in the tree")
+          : link(href("blob", p), el("span", { class: "mono" }, p)))));
+    }
+    t.append(tb);
+    card.append(t);
+  }
+  main.append(card);
+}
+
+/* Search. With a live forge the proved `search` query answers; in a snapshot
+   the page filters the answers it was given, and says so. */
+function snapshotSearch(q) {
+  const paths = liveFiles().filter(f => pathStr(f.path).includes(q));
+  const lines = [];
+  const bl = Object.assign({}, (F() && F().blame) || {});
+  for (const [k, v] of blameCache) if (v && v.hunks) bl[k] = v;
+  for (const p of Object.keys(bl)) {
+    const b = bl[p];
+    if (!b || !b.hunks) continue;
+    let n = 0;
+    for (const h of b.hunks) {
+      for (const ln of h.lines) {
+        n++;
+        if (ln.text.includes(q)) {
+          lines.push({ inode: b.inode, path: parts(b.path), line: ln.id, no: n,
+                       text: ln.text, change: h.change });
+        }
+        if (lines.length > 600) break;
+      }
+      if (lines.length > 600) break;
+    }
+    if (lines.length > 600) break;
+  }
+  const changes = changesOf(F().changes).filter(c =>
+    String(c.id) === q || (c.agent || "").includes(q) || (c.intent || "").includes(q));
+  return { paths, lines, changes, truncated: lines.length > 600 };
+}
+
+function hitList(lines) {
+  const byPath = new Map();
+  for (const h of lines) {
+    const p = pathStr(h.path);
+    if (!byPath.has(p)) byPath.set(p, []);
+    byPath.get(p).push(h);
+  }
+  const out = el("div", {});
+  for (const [p, hs] of byPath) {
+    const box = el("div", { style: "border-top:1px solid var(--line2)" });
+    box.append(el("div", { style: "padding:8px 13px" },
+      link(href("blob", p), el("span", { class: "mono" }, p)),
+      " ", el("span", { class: "muted" }, hs.length + (hs.length === 1 ? " line" : " lines"))));
+    const code = el("div", { class: "edit code" });
+    for (const h of hs.slice(0, 40)) {
+      code.append(el("div", { class: "ln" },
+        el("span", { class: "id mono" }, link(href("blob", p, "line=" + h.line),
+          h.no !== undefined ? String(h.no) : "#" + h.line)),
+        el("span", { class: "mono" }, h.text),
+        el("span", { class: "muted mono", style: "margin-left:auto" },
+          link(href("change", String(h.change)), "c" + h.change))));
+    }
+    box.append(code);
+    out.append(box);
+  }
+  return out;
+}
+
+function viewSearch(main) {
+  const card = el("div", { class: "card" });
+  card.append(el("div", { class: "head" }, "Search", el("span", { class: "spacer" }),
+    R.q ? el("code", {}, R.q) : null));
+  if (!R.q) {
+    card.append(el("div", { class: "pad" }, el("div", { class: "note" },
+      "Type in the box above. Paths, changes and file contents.")));
+    main.append(card);
+    return;
+  }
+  // File contents live in bundle.json next to the page; fetch it on demand,
+  // and without asking when it is small.
+  if (corpus === "none" && site().bundleUrl && (site().bundleBytes || 0) <= 2097152) wantCorpus();
+  const res = snapshotSearch(R.q);
+  const body = el("div", { class: "pad" });
+  body.append(el("div", { class: "stats" },
+    el("span", {}, el("b", {}, res.paths.length), " paths"),
+    el("span", {}, el("b", {}, res.lines.length), " lines"),
+    el("span", {}, el("b", {}, res.changes.length), " changes")));
+  if (corpus !== "ready") {
+    const row = el("p", { style: "margin:12px 0 0" });
+    if (corpus === "loading") row.append(el("span", { class: "muted" }, "Loading the line index…"));
+    else if (corpus === "none" && site().bundleUrl) {
+      const b = el("button", { class: "ghost" },
+        "Search file contents (" + mb(site().bundleBytes || 0) + ")");
+      b.onclick = () => { wantCorpus(); render(); };
+      row.append(b);
+    } else if (corpus !== "none") {
+      row.append(el("span", { class: "muted" }, "The line index did not load (" + corpus + ")."));
+    }
+    if (row.childNodes.length) body.append(row);
+  }
+  card.append(body);
+  if (res.paths.length) {
+    const ul = el("ul", { style: "margin:0;padding:10px 13px 10px 32px" });
+    for (const f of res.paths.slice(0, 100)) {
+      ul.append(el("li", {}, link(href("blob", pathStr(f.path)),
+        el("span", { class: "mono" }, pathStr(f.path))),
+        f.clean === false ? frag(" ", el("span", { class: "tag bad" }, "conflict")) : null));
+    }
+    card.append(el("div", { style: "border-top:1px solid var(--line2)" },
+      el("div", { style: "padding:8px 13px 0;font-weight:650" }, "Paths"), ul));
+  }
+  if (res.changes.length) {
+    card.append(el("div", { style: "border-top:1px solid var(--line2)" },
+      el("div", { style: "padding:8px 13px 0;font-weight:650" }, "Changes"),
+      changeTable(res.changes.slice(0, 50))));
+  }
+  if (res.lines.length) {
+    card.append(el("div", { style: "padding:8px 13px 0;font-weight:650;border-top:1px solid var(--line2)" },
+      "Lines"));
+    card.append(hitList(res.lines));
+  }
+  if (!res.paths.length && !res.lines.length && !res.changes.length) {
+    card.append(el("div", { class: "empty" }, "No match."));
+  }
+  main.append(card);
+  caption(main, el("code", {}, "mochi forge search " + R.q), " does the same over the whole store.",
+    res.truncated ? " Cut at 600 lines here." : null);
+}
+
+function viewProofs(main) {
+  const pr = F().proof || {};
+  main.append(el("h1", { class: "page" }, "Proofs"));
+  main.append(el("p", { class: "lede" },
+    "Lines on main that mention each marker, and the change that wrote them."));
+  const markers = Object.keys(pr);
+  if (!markers.length) main.append(el("div", { class: "note" }, "No markers here."));
+  for (const m of markers) {
+    const a = pr[m];
+    const lines = answerList(a, "lines");
+    const card = el("div", { class: "card", style: "margin-bottom:18px" });
+    card.append(el("div", { class: "head" }, el("code", {}, m),
+      el("span", { class: "spacer" }),
+      el("span", { class: lines.length ? "tag pink" : "tag ok" },
+        lines.length + (lines.length === 1 ? " line" : " lines"))));
+    if (lines.length) card.append(hitList(lines.map(h => ({ ...h, no: undefined }))));
+    else card.append(el("div", { class: "pad" }, el("div", { class: "note" }, "None on main.")));
+    main.append(card);
+  }
+  caption(main, "C17 swaps this for the ", el("code", {}, "obligations"), " and ",
+    el("code", {}, "gateReport"), " queries.");
+}
+
+/* ===================================================================== *
+ * 7. render                                                             *
+ * ===================================================================== */
 
 function render() {
-  const h = new URLSearchParams();
-  h.set("view", view);
-  if (view === "files" && current !== null) h.set("file", current);
-  history.replaceState(null, "", "#" + h.toString());
-  for (const b of document.querySelectorAll("nav button")) b.setAttribute("aria-pressed", String(b.dataset.view === view));
-  renderStats();
-  renderFiles();
-  const v = document.getElementById("view");
-  v.replaceChildren();
-  if (!data) {
-    v.append(el("div", { class: "empty" }, "No data. Run tools/forge_view.py in a mochi repository, or open a bundle."));
+  R = readRoute();
+  const main = document.getElementById("main");
+  main.replaceChildren();
+  document.getElementById("q").value = R.q;
+  if (!D) {
+    main.append(el("div", { class: "empty" },
+      "Nothing loaded. Run ", el("code", {}, "tools/forge_site.py"), " in a Mochi repository, ",
+      "or open a bundle."));
+    renderFooter();
     return;
   }
-  if (view === "changes") renderChanges(v);
-  else if (view === "conflicts") renderConflicts(v);
-  else if (current !== null) renderBlame(v);
-  else v.append(el("div", { class: "empty" }, "No files."));
+  renderChrome();
+  renderCode();
+  renderFooter();
+  if (!F()) { viewProjects(main); return; }
+  switch (R.view) {
+    case "tree": viewTree(main); break;
+    case "blob": viewBlob(main); break;
+    case "changes": viewChanges(main); break;
+    case "change": viewChange(main); break;
+    case "history": viewHistory(main); break;
+    case "conflicts": viewConflicts(main); break;
+    case "search": viewSearch(main); break;
+    case "proofs": viewProofs(main); break;
+    default: viewHome(main);
+  }
 }
 
-for (const b of document.querySelectorAll("nav button")) b.onclick = () => { view = b.dataset.view; render(); };
+/* theme: auto → light → dark */
+const THEMES = ["light", "dark", "auto"];
+function setTheme(t) {
+  if (t === "auto") document.documentElement.removeAttribute("data-theme");
+  else document.documentElement.setAttribute("data-theme", t);
+  document.getElementById("theme").textContent = t === "light" ? "☀" : t === "dark" ? "☾" : "◐";
+  document.getElementById("theme").title =
+    "Theme: " + t + " (click: light → dark → follow the system)";
+  try { localStorage.setItem("mochi-forge-theme", t); } catch (e) { /* private mode */ }
+}
+let theme = "light";
+try { theme = localStorage.getItem("mochi-forge-theme") || "light"; } catch (e) { /* ignore */ }
+if (!THEMES.includes(theme)) theme = "light";
+setTheme(theme);
+document.getElementById("theme").onclick = () => {
+  theme = THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length];
+  setTheme(theme);
+  render();
+};
+
+document.getElementById("find").onsubmit = e => {
+  e.preventDefault();
+  const q = document.getElementById("q").value;
+  location.hash = href("search", "", q ? "q=" + encodeURIComponent(q) : "");
+  render();
+};
+
+/* The Code button: the clone command, the bundle, a bundle to open. */
+function renderCode() {
+  const box = document.getElementById("codebox");
+  box.hidden = !D || !D.project;
+  if (box.hidden) return;
+  const url = site().clone ||
+    (/^https?:$/.test(location.protocol) ? location.origin + location.pathname.replace(/[^/]*$/, "") : "");
+  const row = document.getElementById("clone-row");
+  row.hidden = !url;
+  if (url) document.getElementById("clone-url").value = "mochi clone " + url.replace(/\/$/, "");
+  const dl = document.getElementById("dl-bundle");
+  if (site().bundleUrl) {
+    dl.hidden = false;
+    dl.setAttribute("href", site().bundleUrl);
+    dl.textContent = "Download bundle (" + mb(site().bundleBytes || 0) + ")";
+  } else dl.hidden = true;
+}
+document.getElementById("code-btn").onclick = () => {
+  const m = document.getElementById("code-menu");
+  m.hidden = !m.hidden;
+  document.getElementById("code-btn").setAttribute("aria-expanded", String(!m.hidden));
+};
+document.addEventListener("click", e => {
+  const box = document.getElementById("codebox");
+  if (!box.contains(e.target)) {
+    document.getElementById("code-menu").hidden = true;
+    document.getElementById("code-btn").setAttribute("aria-expanded", "false");
+  }
+});
+document.getElementById("clone-copy").onclick = async () => {
+  const b = document.getElementById("clone-copy"), i = document.getElementById("clone-url");
+  i.select();
+  try { await navigator.clipboard.writeText(i.value); } catch (e) { document.execCommand("copy"); }
+  b.textContent = "Copied";
+  setTimeout(() => { b.textContent = "Copy"; }, 1200);
+};
+
 document.getElementById("open").onchange = async e => {
   const f = e.target.files[0];
-  if (f) { try { load(JSON.parse(await f.text())); } catch (err) { alert("Not a forge bundle: " + err.message); } }
+  if (!f) return;
+  try {
+    const raw = JSON.parse(await f.text());
+    D = raw && raw.forge !== undefined ? raw : { site: { title: "Mochi forge" }, project: f.name, forge: adapt(raw) };
+    render();
+  } catch (err) { alert("Not a forge bundle: " + err.message); }
 };
+
+/* A raw `mochi forge bundle` answer, as the viewer's `forge` block. */
+function adapt(b) {
+  if (!b || !Array.isArray(b.blames)) return null;
+  const blame = {};
+  for (const x of b.blames) blame[x.path] = x;
+  const dirs = {};
+  for (const d of b.dirs || []) dirs[d.dir] = d;
+  return { changes: { changes: b.changes }, files: { files: b.files },
+           conflicts: { conflicts: b.conflicts }, blame, dirs, histories: {} };
+}
+
+addEventListener("hashchange", render);
 try {
-  const embedded = JSON.parse(document.getElementById("forge-data").textContent);
-  if (embedded) load(embedded); else render();
-} catch (err) { render(); }
+  const raw = document.getElementById("forge-data").textContent;
+  D = JSON.parse(raw);
+} catch (err) { D = null; }
+render();
 </script>
 </body>
 </html>

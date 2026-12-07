@@ -31,3 +31,59 @@ Kiran: "beyond github iterate etc. trans theme github style stylised outline of 
 - **Look:** GitHub-style layout and density, in a **trans-flag theme**. Light blue `#5BCEFA`, pink `#F5A9B8` and white are the accents, with readable light and dark modes.
 - **Logo:** a stylised outline (line-art) version of the mochi logo (`assets/mochi-logo.svg`) for the header and favicon. The full-colour logo stays for the README.
 - **Many projects:** the forge hosts many Mochi repositories, like a GitHub organisation. That means a project list at `/`, each project at `/<project>/` with all the views above, and cross-project search. Kiran's other repositories come in through mogi (C6/C7) and later live in `mochid` (C18).
+
+## Built (C16, agent c16-forge-ui, 2026-12-07)
+
+**The queries.** Each new view is a proved query in `spec/Mochi/Forge/Views.lean`
+over the same `Src`/`Faithful`/`Good` discipline as C8, printed by
+`mochi forge` and listed in docs/forge-api.md:
+
+| View | Query | Theorems |
+| --- | --- | --- |
+| directory listing | `tree [DIR]` | `mem_entries`, `entry_file`, `entry_dir`, `entry_complete`, `childAt_iff` |
+| history per file and per directory | `history PATH`, `histories` | `mem_history`, `history_sound`, `mem_histories` |
+| change page (what it edited) | `change N` | `change_edits_sound`, `mem_insIds`, `mem_delIds` |
+| search | `search NEEDLE` | `searchLines_sound`, `searchLines_complete`, `mem_searchPaths`, `occurs_iff` |
+| raw files (README images, downloads) | `raw PATH`, `raws` | `raw_denotes`, `raw_conflicted`, `checkout_raw`, `mem_raws` |
+
+`bundle` also carries every directory's entries, so one load draws the whole
+tree. No `sorry`, no new axiom, no `native_decide` (`#print axioms` at the
+foot of `Views.lean`). Evidence: `tools/forge_check.py` checks each new
+answer against its independent model (40 repositories, 272 states).
+
+**The page.** `viewer/forge.html` is a GitHub-style layout (Primer-like: white
+canvas, `#f6f8fa` boxes, `#d0d7de` borders, the system font stack, a repo tab
+bar with counters, a Code button with the clone command) with the trans flag
+as an accent only: a swatch under the wordmark, the pink active-tab underline,
+and a muted cyan-blue for links, focus and the Code button. Light is the
+default theme whatever the operating system says; dark and follow-the-system
+are behind the toggle. The header mark and favicon are
+`assets/mochi-logo-outline.svg`, a line-art version of the logo.
+
+**Page weight.** Blames are not in the page. Each file's blame is its own JSON
+next to it, fetched when that file is opened; what a change edited is another;
+`raw/<path>` is the file itself, byte for byte, so a README's images load and
+anything can be downloaded; and `bundle.json` holds everything for the
+Download bundle link and for the search box. Mochi's own repository is a 205 kB
+page, 4 MB of raw files and a 6.6 MB bundle that only a content search
+fetches. Relative links inside a file resolve against that file: images to
+`raw/`, other paths to that file's page.
+
+**Many projects.** `tools/forge_site.py OUT NAME=REPO ...` writes the project
+list at `/` and each project at `/<project>/`, every page self-contained.
+Cross-project search on the index covers paths and change metadata (each
+project's own `files` and `changes` answers); line search is inside a project,
+where the forge's `search` query answers it.
+
+**What `mogi import` loses.** A git-imported change carries git's whole author
+header as its agent (`Kiran <mail@…> 1796617674 -0500`) and `git <sha>` as its
+intent; the commit message is dropped (`Git/History.lean`,
+`importCommitInto`). The page shows the author's name and a 7-character sha,
+and will show the subject once mogi records it.
+
+**What is still missing, and why.** The landing timeline, flags, read sets and
+the gate report need the CLI to run the landing engine (forge-api.md ‘Gaps’);
+the formalisation tab is forge `search` over proof markers until C17's fact
+extractor gives it `obligations` and `gateReport`; and in a static snapshot
+the search box filters the answers the page holds, labelled on the page,
+until `mochid` (C18) serves the proved query live.

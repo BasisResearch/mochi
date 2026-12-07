@@ -1,0 +1,24 @@
+#!/bin/sh
+# Periodic GitHub mirror of the canonical Mochi store (run by mochi-github-sync.timer).
+# Mochi at mochi.kirancodes.me is the source of truth; GitHub is a copy for dissemination.
+# `mogi export` (checked: exportCheck_sound) writes main's files as a commit on branch
+# mochi-export of the mirror clone; that commit's tree becomes a new commit whose parent
+# is GitHub's current main, pushed to origin main as a fast-forward (never forced).
+# Nothing is committed or pushed when GitHub's main already has that tree.
+set -u
+STORE=/srv/mochi; MIRROR=/srv/mochi-mirror; BIN=/srv/mochid/bin
+export GIT_AUTHOR_NAME=mochid GIT_AUTHOR_EMAIL=mochid@mochi.kirancodes.me
+export GIT_COMMITTER_NAME=mochid GIT_COMMITTER_EMAIL=mochid@mochi.kirancodes.me
+cd $STORE
+if out=$($BIN/mogi export $MIRROR --branch mochi-export); then
+  git -C $MIRROR fetch -q origin main || { echo "mochi-github-sync: fetch from GitHub failed" >&2; exit 1; }
+  tree=$(git -C $MIRROR rev-parse 'mochi-export^{tree}')
+  parent=$(git -C $MIRROR rev-parse origin/main)
+  if [ "$(git -C $MIRROR rev-parse "$parent^{tree}")" != "$tree" ]; then
+    last=$($BIN/mochi log | tail -1)
+    c=$(git -C $MIRROR commit-tree "$tree" -p "$parent" -m "mochi main: $last" -m "mogi export: $out")
+    git -C $MIRROR push -q origin "$c:refs/heads/main" 2>&1 || echo "mochi-github-sync: push to GitHub failed (deploy key not authorised?)" >&2
+  fi
+else
+  echo "mochi-github-sync: mogi export failed: $out" >&2
+fi

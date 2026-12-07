@@ -189,13 +189,13 @@ def ceditB : BCodec cedit where
 def cobjB : BCodec cobjC :=
   BCodec.iso (BCodec.prod BCodec.nat (BCodec.prod (BCodec.list BCodec.nat) (BCodec.prod (BCodec.list pathB)
     (BCodec.prod metaB (BCodec.prod (BCodec.list ceditB)
-      (BCodec.list (BCodec.prod BCodec.nat BCodec.bytes))))))) _ _ _
+      (BCodec.list (BCodec.prod BCodec.nat BCodec.barr))))))) _ _ _
 
 def ckptB : BCodec ckptC :=
   BCodec.iso (BCodec.prod BCodec.nat (BCodec.prod BCodec.nat (BCodec.prod BCodec.nat
     (BCodec.prod BCodec.bytes (BCodec.prod (BCodec.list cobjB) (BCodec.prod (BCodec.list BCodec.nat)
     (BCodec.prod (BCodec.list (BCodec.prod pathB (BCodec.list BCodec.nat)))
-    (BCodec.prod (BCodec.option BCodec.nat) (BCodec.prod (BCodec.list (BCodec.prod BCodec.nat BCodec.bytes))
+    (BCodec.prod (BCodec.option BCodec.nat) (BCodec.prod (BCodec.list (BCodec.prod BCodec.nat BCodec.barr))
     (BCodec.prod (BCodec.list BCodec.bytes) (BCodec.list (BCodec.prod BCodec.nat BCodec.bytes))))))))))))
     _ _ _
 
@@ -383,7 +383,7 @@ def loadCB0 (ck : ByteArray) (log : Bytes) (objs : Option Bytes) : Loaded :=
       | some ob =>
         let (newObjs, otail) := readFrames (ob.drop k.objLen)
         if !otail.isEmpty then .err "torn tail in .mochi/objects (run `mochi recover`)" else
-        match newObjs.foldlM (fun s b => (ObjStore.put objHash b s).map (·.2)) st0.objs with
+        match newObjs.foldlM (fun s b => (FObjs.put b s).map (·.2)) st0.objs with
         | none => .err "hash collision in .mochi/objects"
         | some os => match readRecords Codec.bytes suffix with
           | (some rs, true) => match rs.foldlM FState.replay { st0 with objs := os } with

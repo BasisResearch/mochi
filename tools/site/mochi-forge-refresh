@@ -1,4 +1,8 @@
 #!/bin/sh
+# Superseded (C18): the live site is now built from the canonical store by
+# tools/site/mochid/mochi-after-land on every landing, and this timer is off on
+# the box. Kept for a standalone dogfood mirror of the public repo.
+#
 # Dogfood: mirror BasisResearch/mochi into a Mochi store and publish its forge view.
 # Binaries are built from the same checkout, so the page always uses current Mochi.
 set -e

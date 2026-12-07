@@ -1,5 +1,5 @@
 import Mochi.Forge.Json
-import Mochi.Forge.Repo
+import Mochi.Forge.Views
 
 /-!
 # Forge answers on the wire
@@ -21,11 +21,18 @@ The JSON shapes (one per answer):
 * `{"path":S,"inode":N,"hunks":null|[{"change":N,"agent":S,"intent":S,"lines":[{"id":N,"text":S}..]}..]}`
   (`hunks` is `null` when the file is conflicted)
 * `{"noFile":S}`
+* `{"dir":S,"entries":null|[{"name":S,"dir":B,"inode":null|N,"clean":B}..]}`
+  (`entries` is `null` when the tree itself is conflicted)
+* `{"history":S,"changes":[change..]}`
+* `{"change":N,"info":null|change,"edits":[{"key":[S..],"path":null|[S..],"tree":B,
+   "ins":[line..],"del":[line..]}..]}`
+* `{"search":S,"paths":[{"inode":N,"path":[S..]}..],
+   "lines":[{"inode":N,"path":[S..],"line":N,"text":S,"change":N}..]}`
 -/
 
 namespace Mochi.Forge.Wire
 
-open Mochi.Forge.Json Mochi.Forge.Repo
+open Mochi.Forge.Json Mochi.Forge.Repo Mochi.Forge.Views
 
 structure LineOut where
   id : Nat
@@ -46,6 +53,25 @@ structure FileInfo where
   clean : Bool
   deriving Repr, DecidableEq
 
+/-- What a change did at one key, with the texts of the lines it inserted and
+of the lines it deleted. -/
+structure EditOut where
+  key : List String
+  path : Option (List String)
+  tree : Bool
+  ins : List LineOut
+  del : List LineOut
+  deriving Repr, DecidableEq
+
+/-- A search hit: the line, its text, and the change that inserted it. -/
+structure HitOut where
+  inode : Nat
+  path : List String
+  line : Nat
+  text : String
+  change : Nat
+  deriving Repr, DecidableEq
+
 inductive Answer where
   | changes (cs : List ChangeInfo)
   /-- `none`: the tree itself is conflicted. -/
@@ -55,10 +81,27 @@ inductive Answer where
   /-- `none`: the file is conflicted. -/
   | blame (path : String) (inode : Nat) (hunks : Option (List HunkOut))
   | noFile (path : String)
-  /-- Everything the viewer shows, in one load: changes, files, conflicts, and
-  the blame of every live file (path, inode, hunks). -/
+  /-- One directory's entries; `none`: the tree itself is conflicted. -/
+  | tree (dir : String) (entries : Option (List Entry))
+  /-- The landed changes that wrote a file at or under a path. -/
+  | history (path : String) (cs : List ChangeInfo)
+  /-- One change: its row, and what it edited at each key it wrote.
+  `info` is `none` when no change has that id. -/
+  | change (id : Nat) (info : Option ChangeInfo) (edits : List EditOut)
+  /-- Search: the live paths containing the needle, and the lines containing
+  it with their attribution. -/
+  | search (needle : String) (paths : List (Nat × List String)) (lines : List HitOut)
+  /-- Every directory's and every live file's history, as change ids. -/
+  | histories (hs : List (List String × List Nat))
+  /-- A file's bytes; `none` when it is conflicted or a line has no text. -/
+  | raw (path : String) (bytes : Option (List Nat))
+  /-- Every live file's bytes, in one load. -/
+  | raws (fs : List (List String × Option (List Nat)))
+  /-- Everything the viewer shows, in one load: changes, files, conflicts, the
+  blame of every live file (path, inode, hunks), and every directory's
+  entries. -/
   | bundle (cs : List ChangeInfo) (fs : Option (List FileInfo)) (cf : List (Nat × Option (List String)))
-      (bs : List (String × Nat × Option (List HunkOut)))
+      (bs : List (String × Nat × Option (List HunkOut))) (ds : List (String × Option (List Entry)))
   deriving Repr, DecidableEq
 
 /-! ## To JSON -/
@@ -85,6 +128,33 @@ def hunkJ (h : HunkOut) : J :=
   .obj [("change", .num h.change), ("agent", .str h.agent), ("intent", .str h.intent),
     ("lines", .arr (h.lines.map lineJ))]
 
+def entryJ (e : Entry) : J :=
+  .obj [("name", .str e.name), ("dir", .bool e.dir), ("inode", optJ J.num e.inode),
+    ("clean", .bool e.clean)]
+
+def entriesJ (es : Option (List Entry)) : J := optJ (fun es => .arr (es.map entryJ)) es
+
+def dirJ (d : String × Option (List Entry)) : J :=
+  .obj [("dir", .str d.1), ("entries", entriesJ d.2)]
+
+def editJ (e : EditOut) : J :=
+  .obj [("key", strsJ e.key), ("path", optJ strsJ e.path), ("tree", .bool e.tree),
+    ("ins", .arr (e.ins.map lineJ)), ("del", .arr (e.del.map lineJ))]
+
+def fileRefJ (x : Nat × List String) : J := .obj [("inode", .num x.1), ("path", strsJ x.2)]
+
+def hitJ (h : HitOut) : J :=
+  .obj [("inode", .num h.inode), ("path", strsJ h.path), ("line", .num h.line),
+    ("text", .str h.text), ("change", .num h.change)]
+
+def natsJ (b : List Nat) : J := .arr (b.map J.num)
+
+def rawJ (x : List String × Option (List Nat)) : J :=
+  .obj [("path", strsJ x.1), ("raw", optJ natsJ x.2)]
+
+def histJ (h : List String × List Nat) : J :=
+  .obj [("path", strsJ h.1), ("changes", .arr (h.2.map J.num))]
+
 def blameJ (b : String × Nat × Option (List HunkOut)) : J :=
   .obj [("path", .str b.1), ("inode", .num b.2.1), ("hunks", optJ (fun hs => .arr (hs.map hunkJ)) b.2.2)]
 
@@ -95,9 +165,18 @@ def toJ : Answer → J
   | .blame q f hs => .obj [("path", .str q), ("inode", .num f),
       ("hunks", optJ (fun hs => .arr (hs.map hunkJ)) hs)]
   | .noFile q => .obj [("noFile", .str q)]
-  | .bundle cs fs cf bs => .obj [("changes", .arr (cs.map changeJ)),
+  | .tree d es => .obj [("dir", .str d), ("entries", entriesJ es)]
+  | .history q cs => .obj [("history", .str q), ("changes", .arr (cs.map changeJ))]
+  | .change i info es => .obj [("change", .num i), ("info", optJ changeJ info),
+      ("edits", .arr (es.map editJ))]
+  | .search n ps ls => .obj [("search", .str n), ("paths", .arr (ps.map fileRefJ)),
+      ("lines", .arr (ls.map hitJ))]
+  | .histories hs => .obj [("histories", .arr (hs.map histJ))]
+  | .raw q b => .obj [("path", .str q), ("raw", optJ natsJ b)]
+  | .raws fs => .obj [("raws", .arr (fs.map rawJ))]
+  | .bundle cs fs cf bs ds => .obj [("changes", .arr (cs.map changeJ)),
       ("files", optJ (fun fs => .arr (fs.map fileJ)) fs), ("conflicts", .arr (cf.map conflictJ)),
-      ("blames", .arr (bs.map blameJ))]
+      ("blames", .arr (bs.map blameJ)), ("dirs", .arr (ds.map dirJ))]
 
 /-! ## From JSON -/
 
@@ -150,6 +229,41 @@ def blameOf : J → Option (String × Nat × Option (List HunkOut))
     pure (← strOf q, ← natOf f, ← optOf (arrOf hunkOf) hs)
   | _ => none
 
+def entryOut : J → Option Entry
+  | .obj [("name", n), ("dir", d), ("inode", i), ("clean", c)] => do
+    pure ⟨← strOf n, ← boolOf d, ← optOf natOf i, ← boolOf c⟩
+  | _ => none
+
+def entriesOf : J → Option (Option (List Entry)) := optOf (arrOf entryOut)
+
+def dirOf : J → Option (String × Option (List Entry))
+  | .obj [("dir", d), ("entries", es)] => do pure (← strOf d, ← entriesOf es)
+  | _ => none
+
+def editOf : J → Option EditOut
+  | .obj [("key", k), ("path", p), ("tree", t), ("ins", i), ("del", d)] => do
+    pure ⟨← strsOf k, ← optOf strsOf p, ← boolOf t, ← arrOf lineOf i, ← arrOf lineOf d⟩
+  | _ => none
+
+def fileRefOf : J → Option (Nat × List String)
+  | .obj [("inode", i), ("path", p)] => do pure (← natOf i, ← strsOf p)
+  | _ => none
+
+def hitOf : J → Option HitOut
+  | .obj [("inode", i), ("path", p), ("line", l), ("text", t), ("change", c)] => do
+    pure ⟨← natOf i, ← strsOf p, ← natOf l, ← strOf t, ← natOf c⟩
+  | _ => none
+
+def natsOf : J → Option (List Nat) := arrOf natOf
+
+def rawFileOf : J → Option (List String × Option (List Nat))
+  | .obj [("path", p), ("raw", b)] => do pure (← strsOf p, ← optOf natsOf b)
+  | _ => none
+
+def histOf : J → Option (List String × List Nat)
+  | .obj [("path", p), ("changes", cs)] => do pure (← strsOf p, ← arrOf natOf cs)
+  | _ => none
+
 def ofJ : J → Option Answer
   | .obj [("changes", cs)] => (arrOf changeOf cs).map .changes
   | .obj [("files", fs)] => (optOf (arrOf fileOf) fs).map .files
@@ -157,8 +271,19 @@ def ofJ : J → Option Answer
   | .obj [("path", q), ("inode", f), ("hunks", hs)] => do
     pure (.blame (← strOf q) (← natOf f) (← optOf (arrOf hunkOf) hs))
   | .obj [("noFile", q)] => (strOf q).map .noFile
-  | .obj [("changes", cs), ("files", fs), ("conflicts", cf), ("blames", bs)] => do
-    pure (.bundle (← arrOf changeOf cs) (← optOf (arrOf fileOf) fs) (← arrOf conflictOf cf) (← arrOf blameOf bs))
+  | .obj [("dir", d), ("entries", es)] => do pure (.tree (← strOf d) (← entriesOf es))
+  | .obj [("history", q), ("changes", cs)] => do
+    pure (.history (← strOf q) (← arrOf changeOf cs))
+  | .obj [("change", i), ("info", info), ("edits", es)] => do
+    pure (.change (← natOf i) (← optOf changeOf info) (← arrOf editOf es))
+  | .obj [("search", n), ("paths", ps), ("lines", ls)] => do
+    pure (.search (← strOf n) (← arrOf fileRefOf ps) (← arrOf hitOf ls))
+  | .obj [("histories", hs)] => (arrOf histOf hs).map .histories
+  | .obj [("path", q), ("raw", b)] => do pure (.raw (← strOf q) (← optOf natsOf b))
+  | .obj [("raws", fs)] => (arrOf rawFileOf fs).map .raws
+  | .obj [("changes", cs), ("files", fs), ("conflicts", cf), ("blames", bs), ("dirs", ds)] => do
+    pure (.bundle (← arrOf changeOf cs) (← optOf (arrOf fileOf) fs) (← arrOf conflictOf cf)
+      (← arrOf blameOf bs) (← arrOf dirOf ds))
   | _ => none
 
 /-! ## Encode and decode -/
@@ -202,6 +327,64 @@ theorem hunkOf_hunkJ (h : HunkOut) : hunkOf (hunkJ h) = some h := by
   simp [hunkOf, hunkJ, natOf, strOf, arrOf_map h.lines (fun l _ => lineOf_lineJ l)]
 
 
+/-- `optOf` on a non-null value: both are constructor applications, so the
+match reduces. -/
+theorem optOf_strsJ (p : List String) : optOf strsOf (strsJ p) = some (some p) := by
+  show (strsOf (strsJ p)).map some = some (some p)
+  rw [strsOf_strsJ]; rfl
+
+theorem optOf_changeJ (c : ChangeInfo) : optOf changeOf (changeJ c) = some (some c) := by
+  show (changeOf (changeJ c)).map some = some (some c)
+  rw [changeOf_changeJ]; rfl
+
+theorem entryOut_entryJ (e : Entry) : entryOut (entryJ e) = some e := by
+  cases e with
+  | mk n d i c =>
+    cases i with
+    | none => simp [entryOut, entryJ, strOf, boolOf, optOf, optJ]
+    | some f => simp [entryOut, entryJ, strOf, boolOf, optOf, optJ, natOf]
+
+theorem entriesOf_entriesJ (es : Option (List Entry)) : entriesOf (entriesJ es) = some es := by
+  cases es with
+  | none => rfl
+  | some es =>
+    simp only [entriesJ, optJ, entriesOf, optOf, Option.map_eq_some_iff]
+    exact ⟨es, arrOf_map es (fun e _ => entryOut_entryJ e), rfl⟩
+
+theorem dirOf_dirJ (d : String × Option (List Entry)) : dirOf (dirJ d) = some d := by
+  simp [dirOf, dirJ, strOf, entriesOf_entriesJ]
+
+theorem editOf_editJ (e : EditOut) : editOf (editJ e) = some e := by
+  cases e with
+  | mk k p t i d =>
+    have hi := arrOf_map i (fun l _ => lineOf_lineJ l)
+    have hd := arrOf_map d (fun l _ => lineOf_lineJ l)
+    cases p with
+    | none => simp [editOf, editJ, boolOf, optOf, optJ, strsOf_strsJ, hi, hd]
+    | some p => simp [editOf, editJ, boolOf, optJ, optOf_strsJ, strsOf_strsJ, hi, hd]
+
+theorem fileRefOf_fileRefJ (x : Nat × List String) : fileRefOf (fileRefJ x) = some x := by
+  simp [fileRefOf, fileRefJ, natOf, strsOf_strsJ]
+
+theorem hitOf_hitJ (h : HitOut) : hitOf (hitJ h) = some h := by
+  simp [hitOf, hitJ, natOf, strOf, strsOf_strsJ]
+
+theorem natsOf_natsJ (b : List Nat) : natsOf (natsJ b) = some b :=
+  arrOf_map (f := natOf) (g := J.num) b (fun _ _ => rfl)
+
+theorem optOf_natsJ (b : List Nat) : optOf natsOf (natsJ b) = some (some b) := by
+  show (natsOf (natsJ b)).map some = some (some b)
+  rw [natsOf_natsJ]; rfl
+
+theorem rawFileOf_rawJ (x : List String × Option (List Nat)) : rawFileOf (rawJ x) = some x := by
+  obtain ⟨p, b⟩ := x
+  cases b with
+  | none => simp [rawFileOf, rawJ, optOf, optJ, strsOf_strsJ]
+  | some b => simp [rawFileOf, rawJ, optJ, optOf_natsJ, strsOf_strsJ]
+
+theorem histOf_histJ (h : List String × List Nat) : histOf (histJ h) = some h := by
+  simp [histOf, histJ, strsOf_strsJ, arrOf_map (f := natOf) (g := J.num) h.2 (fun _ _ => rfl)]
+
 theorem blameOf_blameJ (b : String × Nat × Option (List HunkOut)) : blameOf (blameJ b) = some b := by
   obtain ⟨q, f, hs⟩ := b
   cases hs with
@@ -221,13 +404,31 @@ theorem ofJ_toJ (a : Answer) : ofJ (toJ a) = some a := by
     | none => simp [toJ, ofJ, optOf, optJ, strOf, natOf]
     | some hs => simp [toJ, ofJ, optOf, optJ, strOf, natOf, arrOf_map hs (fun h _ => hunkOf_hunkJ h)]
   | noFile q => simp [toJ, ofJ, strOf]
-  | bundle cs fs cf bs =>
+  | tree d es => simp [toJ, ofJ, strOf, entriesOf_entriesJ]
+  | history q cs => simp [toJ, ofJ, strOf, arrOf_map cs (fun c _ => changeOf_changeJ c)]
+  | change i info es =>
+    have he := arrOf_map es (fun e _ => editOf_editJ e)
+    cases info with
+    | none => simp [toJ, ofJ, natOf, optOf, optJ, he]
+    | some c => simp [toJ, ofJ, natOf, optJ, optOf_changeJ, he]
+  | search n ps ls =>
+    simp [toJ, ofJ, strOf, arrOf_map ps (fun x _ => fileRefOf_fileRefJ x),
+      arrOf_map ls (fun h _ => hitOf_hitJ h)]
+  | histories hs => simp [toJ, ofJ, arrOf_map hs (fun h _ => histOf_histJ h)]
+  | raw q b =>
+    cases b with
+    | none => simp [toJ, ofJ, optOf, optJ, strOf]
+    | some b => simp [toJ, ofJ, optJ, optOf_natsJ, strOf]
+  | raws fs => simp [toJ, ofJ, arrOf_map fs (fun x _ => rawFileOf_rawJ x)]
+  | bundle cs fs cf bs ds =>
     have h1 := arrOf_map cs (fun c _ => changeOf_changeJ c)
     have h3 := arrOf_map cf (fun x _ => conflictOf_conflictJ x)
     have h4 := arrOf_map bs (fun b _ => blameOf_blameJ b)
+    have h5 := arrOf_map ds (fun d _ => dirOf_dirJ d)
     cases fs with
-    | none => simp [toJ, ofJ, optOf, optJ, h1, h3, h4]
-    | some fs => simp [toJ, ofJ, optOf, optJ, h1, h3, h4, arrOf_map fs (fun f _ => fileOf_fileJ f)]
+    | none => simp [toJ, ofJ, optOf, optJ, h1, h3, h4, h5]
+    | some fs =>
+      simp [toJ, ofJ, optOf, optJ, h1, h3, h4, h5, arrOf_map fs (fun f _ => fileOf_fileJ f)]
 theorem decode_encode (a : Answer) : decode (encode a) = some a := by
   simp [decode, encode, String.toList_ofList, parse_enc, ofJ_toJ]
 end Mochi.Forge.Wire
@@ -242,7 +443,19 @@ def sampleAnswers : List Answer :=
    .blame "x.txt" 1 none, .blame "" 0 (some []),
    .blame "a/b" 9 (some [⟨2, "bob", "fix", [⟨5, "let x := \"}\""⟩, ⟨6, ""⟩]⟩, ⟨3, "", "", []⟩]),
    .noFile "nope\\",
-   .bundle [] none [] [], .bundle [⟨1, [], [], "a", "", true⟩] (some [⟨1, ["a"], true⟩]) [(2, some ["b"])]
-     [("a", 1, none), ("b", 2, some [⟨1, "a", "", [⟨3, "x"⟩]⟩])]]
+   .tree "" none, .tree "a/b" (some []),
+   .tree "a" (some [⟨"b", true, none, true⟩, ⟨"c.txt", false, some 3, true⟩, ⟨"d", false, some 4, false⟩]),
+   .history "" [], .history "a/b.txt" [⟨2, [1], [["f", "2"]], "bob", "fix", true⟩],
+   .change 0 none [], .change 7 (some ⟨7, [], [], "", "", false⟩) [],
+   .change 7 (some ⟨7, [1], [[], ["f", "1"]], "a", "i", true⟩)
+     [⟨[], none, true, [], []⟩, ⟨["f", "1"], some ["x", "y.txt"], false, [⟨9, "line"⟩], [⟨3, "gone\n"⟩]⟩],
+   .search "" [] [], .search "x" [(1, ["a", "x.txt"])] [],
+   .search "let" [(1, ["a"]), (2, [])] [⟨1, ["a"], 5, "  let x := 1", 3⟩, ⟨2, [], 6, "", 0⟩],
+   .histories [], .histories [(["a"], [1, 2]), ([], [])],
+   .raw "a" none, .raw "a/b.png" (some []), .raw "x" (some [0, 10, 137, 255]),
+   .raws [], .raws [(["a"], none), (["b", "c.svg"], some [60, 115, 118, 103])],
+   .bundle [] none [] [] [], .bundle [⟨1, [], [], "a", "", true⟩] (some [⟨1, ["a"], true⟩]) [(2, some ["b"])]
+     [("a", 1, none), ("b", 2, some [⟨1, "a", "", [⟨3, "x"⟩]⟩])]
+     [("", some [⟨"a", false, some 1, true⟩]), ("a", none)]]
 #guard sampleAnswers.all fun a => decode (encode a) == some a
 end Mochi.Forge.Wire

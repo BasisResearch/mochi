@@ -1,0 +1,9 @@
+# GitHub is a periodic copy; mochi.kirancodes.me is the source of truth.
+[Unit]
+Description=hourly GitHub mirror of the canonical Mochi store
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=1h
+Persistent=true
+[Install]
+WantedBy=timers.target

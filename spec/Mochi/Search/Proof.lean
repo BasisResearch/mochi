@@ -372,7 +372,7 @@ theorem fastFiles_eq {fst : Fast.FState} (I : fst.Inv) {v : Fast.FView} (hv : v.
   rfl
 
 theorem absView_texts (fst : Fast.FState) (v : Fast.FView) (x : Nat) :
-    (fst.absView v).texts.lookup x = v.texts[x]? := Fast.toList_lookup _ x
+    (fst.absView v).texts.lookup x = v.texts[x]?.map (·.toList) := Fast.toList_lookupL _ x
 
 /-- **Provenance on a repository**: in the index of any loaded repository,
 `who x` is the first change in log order that inserted line `x`, with the
@@ -396,13 +396,13 @@ theorem fastSource_twin {fd rd : Disk} (h : Fast.TwinInv fd rd) :
     congr 1
     apply headFiles_congr
     · intro p; exact (hr.head p).symm
-    · intro x; rw [absView_texts]; show fst.texts[x]? = cs.texts.lookup x; rw [ht]
+    · intro x; rw [absView_texts]; show fst.texts[x]?.map (·.toList) = cs.texts.lookup x; rw [ht]
   · show (⟨fastChanges fst, fastFiles (fst.changeView i)⟩ : Source) = ⟨changesOf cs, headFiles (cs.changeView i)⟩
     rw [fastChanges_eq hr rfl, fastFiles_eq I rfl (fun f => I.snap_fok i (fileKey f))]
     congr 1
     apply headFiles_congr
     · intro p; exact (hr.snap i p).symm
-    · intro x; rw [absView_texts]; show fst.texts[x]? = cs.texts.lookup x; rw [ht]
+    · intro x; rw [absView_texts]; show fst.texts[x]?.map (·.toList) = cs.texts.lookup x; rw [ht]
 
 /-- **`mochi search` answers from the index of the log.** On twin
 repositories, every query is answered from `Index.build (Source.ofState cs)`,

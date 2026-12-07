@@ -24,7 +24,7 @@ structure GoodCk (k : Ckpt) (B : FState) : Prop where
   headKeys : (k.head.map (·.1)).Nodup
   headIds : ∀ p ids, (p, ids) ∈ k.head → ids = (B.head.get p).ids.toList
   headNone : ∀ p, p ∉ k.head.map (·.1) → FRC.Eqv (B.head.get p) (FRC.empty p)
-  texts : ∀ x : Nat, (k.texts.foldl (fun m (i, b) => m.insert i b) ({} : Std.HashMap Nat Bytes))[x]? = B.texts[x]?
+  texts : ∀ x : Nat, (k.texts.foldl (fun m (i, b) => m.insert i b) ({} : Std.HashMap Nat ByteArray))[x]? = B.texts[x]?
   hashes : k.hashes = B.objs.objs.map (·.1)
 
 /-! ## Hash map folds -/
@@ -124,12 +124,14 @@ theorem toCkpt_good {A B : FState} (R : FState.CkRel A B) (n m : Nat) (l : Bytes
     exact (R.head p).symm.trans (this ▸ FRC.Eqv.refl _)
   texts := by
     intro x
-    show (A.texts.toList.foldl (fun m (i, b) => m.insert i b) ({} : Std.HashMap Nat Bytes))[x]? = _
-    have := foldl_insert_get (fun (_ : Nat) (b : Bytes) => b) A.texts.toList {} (toList_keys_nodup _) x
+    show (A.texts.toList.foldl (fun m (i, b) => m.insert i b) ({} : Std.HashMap Nat ByteArray))[x]? = _
+    have := foldl_insert_get (fun (_ : Nat) (b : ByteArray) => b) A.texts.toList {} (toList_keys_nodup _) x
     simp only [Option.map_id'] at this
     rw [this, toList_lookup, ← R.texts]
     simp
-  hashes := R.objs.keys
+  hashes := by
+    show A.objs.objs.map (·.1) = _
+    rw [← FObjs.view_keys, ← FObjs.view_keys]; exact R.objs.keys
 
 /-! ## Rebuilding -/
 
@@ -260,7 +262,7 @@ theorem orel_hashes (Q : Bytes → Prop) : ∀ (l : List (Cli.Hash × Bytes)), (
 
 /-- A checkpoint describing the state of `FGood` files rebuilds a related state. -/
 theorem toState_rel {O L : Bytes} {B : FState} (G : FGood O L B) {k : Ckpt} (hk : GoodCk k B) :
-    ∃ A0, k.toState = some A0 ∧ FState.CkRel A0 B ∧ A0.objs = ⟨k.hashes.map (·, [])⟩ := by
+    ∃ A0, k.toState = some A0 ∧ FState.CkRel A0 B ∧ A0.objs = ⟨k.hashes.map (·, ByteArray.empty)⟩ := by
   obtain ⟨S, hS, e1, e2, e3, e4, e5, e6, e7, e8⟩ := G.sub
   have I := G.inv
   unfold Ckpt.toState
@@ -290,8 +292,12 @@ theorem toState_rel {O L : Bytes} {B : FState} (G : FGood O L B) {k : Ckpt} (hk 
     rw [hk.headIs, hh, ← hs]
     simp only [Std.HashMap.getD_insert, beq_self_eq_true, if_true]
     exact hH p
-  · show ORel _ (k.hashes.map (·, [])) _
-    rw [hk.hashes]
+  · show ORel _ ((k.hashes.map (·, ByteArray.empty)).map fun p => (p.1, p.2.toList)) _
+    rw [List.map_map, hk.hashes, ← FObjs.view_keys]
+    have : (fun p : Cli.Hash × ByteArray => (p.1, p.2.toList)) ∘ (·, ByteArray.empty) =
+        fun h : Cli.Hash => (h, ([] : Bytes)) := by
+      funext h; simp
+    rw [this]
     exact orel_hashes _ _ G.store
 
 end Mochi.Impl.Fast

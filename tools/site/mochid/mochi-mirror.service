@@ -1,0 +1,8 @@
+[Unit]
+Description=mirror the canonical Mochi store (mogi export to GitHub, forge page)
+
+[Service]
+Type=oneshot
+User=mochi
+Group=mochi
+ExecStart=/srv/mochid/bin/mochi-after-land

@@ -150,7 +150,7 @@ end FState
 
 open FState in
 theorem sim_snapshot_core {st : FState} {s : EStore} (I : st.Inv) (hr : st.SRel s)
-    {cs : Cli.State} (hb : Built cs) (hcs : cs.store = s) (htexts : ∀ x, cs.texts.lookup x = st.texts[x]?)
+    {cs : Cli.State} (hb : Built cs) (hcs : cs.store = s) (htexts : ∀ x, cs.texts.lookup x = st.texts[x]?.map (·.toList))
     (W : Workspace) (info : Meta) (rd : List (List String)) (v : FView) (cv : View) (deps : List ChangeId)
     (hv : (v = st.headView ∧ cv = cs.headView ∧ deps = st.frontier) ∨
       (∃ i ∈ st.main.toList, v = st.changeView i ∧ cv = cs.changeView i ∧ deps = [i]))
@@ -217,7 +217,7 @@ theorem sim_snapshot_core {st : FState} {s : EStore} (I : st.Inv) (hr : st.SRel 
     rw [I.fileLines_eq hvenv f (hfok _)]
     unfold fileLines
     rw [hget]
-    simp only [absView, toList_lookup, hcvtx, htexts, hvtx]
+    simp only [absView, toList_lookupL, hcvtx, htexts, hvtx]
   have hni : cs.nextId = st.nextId := by
     rw [BuiltBase.nextId_eq, hcs]; exact I.nextId_ref hr
   have hnc : cs.nextChange = st.nextChange := by
@@ -241,7 +241,7 @@ theorem sim_snapshot_core {st : FState} {s : EStore} (I : st.Inv) (hr : st.SRel 
 open FState in
 /-- The fast snapshot change's op ids are fresh and distinct (as `sim_submit` needs). -/
 theorem snap_fresh {st : FState} {s : EStore} (I : st.Inv) (hr : st.SRel s)
-    {cs : Cli.State} (hcs : cs.store = s) (htexts : ∀ x, cs.texts.lookup x = st.texts[x]?)
+    {cs : Cli.State} (hcs : cs.store = s) (htexts : ∀ x, cs.texts.lookup x = st.texts[x]?.map (·.toList))
     (W : Workspace) (info : Meta) (rd : List (List String)) (v : FView) (cv : View) (deps : List ChangeId)
     (hv : (v = st.headView ∧ cv = cs.headView ∧ deps = st.frontier) ∨
       (∃ i ∈ st.main.toList, v = st.changeView i ∧ cv = cs.changeView i ∧ deps = [i])) :
@@ -264,7 +264,7 @@ theorem snap_fresh {st : FState} {s : EStore} (I : st.Inv) (hr : st.SRel s)
     rw [I.fileLines_eq hvenv f (hfok _)]
     unfold fileLines
     rw [hget]
-    simp only [absView, toList_lookup, hcvtx, htexts, hvtx]
+    simp only [absView, toList_lookupL, hcvtx, htexts, hvtx]
   exact snapshot_ids v cv W _ _ info _ hT hF rd
 
 end Mochi.Impl.Fast

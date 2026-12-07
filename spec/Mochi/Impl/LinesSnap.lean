@@ -1,5 +1,6 @@
 import Mochi.Lines.Incremental
 import Mochi.Store.Snapshot
+import Std.Data.HashMap
 
 /-!
 # Line snapshots over the incremental graph `G`
@@ -319,6 +320,161 @@ theorem build_eq {ops : List Op} (h : Hist ops) : build ops = some (apply ops em
       have hops : (step o (apply l empty)).ops = (apply l empty).ops ++ [o] := by
         unfold step; split <;> rfl
       rw [hops, iho]
+
+/-! ## Applying in linear time
+
+`apply` checks `s.ops.contains o`, appends to three lists and, for an insert,
+scans every op for deletes that kill its edges: quadratic in the snapshot.
+The landing engine replays the store through it on every `land`
+(`Agent/Engine.lean`), so `applyF` computes the same snapshot with the new
+items accumulated in reverse, the ops indexed by id for the membership test,
+and the deletes kept apart (the only ops whose kills are not empty,
+`killsBy_ins`). `applyF_eq`: it is `apply`; it replaces `apply` (and `join`)
+in compiled code (`@[csimp]`). A delete still filters the edges, so the cost
+is linear in the ops plus deletes × edges. -/
+
+def isDelOp (o : Op) : Bool := match o.raw with
+  | .del _ => true
+  | .ins _ _ => false
+
+/-- The new items since `base`, newest first, the deletes (newest first) and
+the ops by id. -/
+structure Acc where
+  base : LSnap
+  newRev : List Op
+  vRev : List OpId
+  eRev : List Edge
+  kRev : List (List (Edge × OpId))
+  dels : List Op
+  byId : Std.HashMap Nat (List Op)
+
+def Acc.abs (a : Acc) : LSnap :=
+  ⟨a.base.ops ++ a.newRev.reverse,
+    ⟨a.base.g.verts ++ a.vRev.reverse, a.base.g.edges ++ a.eRev.reverse, a.base.g.kills ++ a.kRev.reverse.flatten⟩⟩
+
+def indexOps (l : List Op) : Std.HashMap Nat (List Op) :=
+  l.foldl (fun m o => m.insert o.id (o :: m.getD o.id [])) {}
+
+def Acc.init (s : LSnap) : Acc := ⟨s, [], [], [], [], (s.ops.filter isDelOp).reverse, indexOps s.ops⟩
+
+def Acc.step (a : Acc) (o : Op) : Acc :=
+  if (a.byId.getD o.id []).contains o then a else
+  let byId := a.byId.insert o.id (o :: a.byId.getD o.id [])
+  match o.raw with
+  | .ins u v =>
+    let es := newEdges o u v
+    { a with newRev := o :: a.newRev, vRev := o.id :: a.vRev, eRev := es.reverse ++ a.eRev,
+             kRev := a.dels.reverse.flatMap (killsBy es) :: a.kRev, byId }
+  | .del _ =>
+    { a with newRev := o :: a.newRev, kRev := killsBy (a.base.g.edges ++ a.eRev.reverse) o :: a.kRev,
+             dels := o :: a.dels, byId }
+
+def applyF (l : List Op) (s : LSnap) : LSnap := (l.foldl Acc.step (Acc.init s)).abs
+
+/-- The index lists, at each id, the ops with that id. -/
+def Acc.Inv (a : Acc) : Prop :=
+  a.dels.reverse = a.abs.ops.filter isDelOp ∧ ∀ i o, o ∈ a.byId.getD i [] ↔ o ∈ a.abs.ops ∧ o.id = i
+
+theorem mem_getD_insert_cons (m : Std.HashMap Nat (List Op)) (k i : Nat) (o p : Op) :
+    p ∈ (m.insert k (o :: m.getD k [])).getD i [] ↔ (p = o ∧ k = i) ∨ p ∈ m.getD i [] := by
+  rw [Std.HashMap.getD_insert]
+  by_cases h : k = i
+  · subst h; simp
+  · simp [h]
+
+theorem indexOps_mem : ∀ (l : List Op) (m : Std.HashMap Nat (List Op)) (i : Nat) (p : Op),
+    p ∈ (l.foldl (fun m o => m.insert o.id (o :: m.getD o.id [])) m).getD i [] ↔
+      (p ∈ l ∧ p.id = i) ∨ p ∈ m.getD i []
+  | [], _, _, _ => by simp
+  | o :: l, m, i, p => by
+    rw [List.foldl_cons, indexOps_mem l _ i p, mem_getD_insert_cons]
+    constructor
+    · rintro ((⟨h1, h2⟩) | (⟨rfl, rfl⟩ | h))
+      · exact .inl ⟨List.mem_cons_of_mem _ h1, h2⟩
+      · exact .inl ⟨List.mem_cons_self .., rfl⟩
+      · exact .inr h
+    · rintro (⟨h1, h2⟩ | h)
+      · rcases List.mem_cons.1 h1 with rfl | h1
+        · exact .inr (.inl ⟨rfl, h2⟩)
+        · exact .inl ⟨h1, h2⟩
+      · exact .inr (.inr h)
+
+theorem init_abs (s : LSnap) : (Acc.init s).abs = s := by
+  simp [Acc.init, Acc.abs]
+
+theorem init_inv (s : LSnap) : (Acc.init s).Inv := by
+  refine ⟨?_, fun i o => ?_⟩
+  · simp [Acc.init, Acc.abs]
+  · show o ∈ (indexOps s.ops).getD i [] ↔ _
+    rw [init_abs, indexOps, indexOps_mem]
+    simp
+
+theorem flatMap_killsBy_dels (es : List Edge) : ∀ l : List Op,
+    l.flatMap (killsBy es) = (l.filter isDelOp).flatMap (killsBy es)
+  | [] => rfl
+  | q :: l => by
+    rw [List.flatMap_cons, List.filter_cons, flatMap_killsBy_dels es l]
+    cases hr : q.raw with
+    | del x => simp [isDelOp, hr]
+    | ins u v => simp [isDelOp, hr, killsBy_ins hr]
+
+theorem step_sim (a : Acc) (o : Op) (h : a.Inv) :
+    (a.step o).abs = (if a.abs.ops.contains o then a.abs else step o a.abs) ∧ (a.step o).Inv := by
+  have hc : (a.byId.getD o.id []).contains o = a.abs.ops.contains o := by
+    apply Bool.eq_iff_iff.2
+    rw [List.contains_iff_mem, List.contains_iff_mem, h.2]
+    simp
+  unfold Acc.step
+  rw [hc]
+  split
+  · exact ⟨rfl, h⟩
+  · next hn =>
+    have hb : ∀ i p, p ∈ (a.byId.insert o.id (o :: a.byId.getD o.id [])).getD i [] ↔
+        p ∈ a.abs.ops ++ [o] ∧ p.id = i := by
+      intro i p
+      rw [mem_getD_insert_cons, h.2]
+      simp only [List.mem_append, List.mem_singleton]
+      constructor
+      · rintro (⟨rfl, rfl⟩ | ⟨h1, h2⟩)
+        · exact ⟨.inr rfl, rfl⟩
+        · exact ⟨.inl h1, h2⟩
+      · rintro ⟨h1 | rfl, h2⟩
+        · exact .inr ⟨h1, h2⟩
+        · exact .inl ⟨rfl, h2⟩
+    unfold step
+    split
+    · next u v hr =>
+      have hk : a.dels.reverse.flatMap (killsBy (newEdges o u v)) = a.abs.ops.flatMap (killsBy (newEdges o u v)) := by
+        rw [h.1, ← flatMap_killsBy_dels]
+      refine ⟨?_, ?_, ?_⟩
+      · simp only [Acc.abs, List.reverse_cons, List.reverse_append, List.reverse_reverse, List.flatten_append,
+          List.flatten_cons, List.flatten_nil, List.append_assoc, hk]
+        simp [List.flatten_reverse]
+      · rw [h.1]; simp [Acc.abs, List.filter_append, isDelOp, hr]
+      · intro i p; rw [hb]; simp [Acc.abs]
+    · next x hr =>
+      refine ⟨?_, ?_, ?_⟩
+      · simp [Acc.abs]
+      · simp only [List.reverse_cons]; rw [h.1]; simp [Acc.abs, List.filter_append, isDelOp, hr]
+      · intro i p; rw [hb]; simp [Acc.abs]
+
+theorem fold_sim : ∀ (l : List Op) (a : Acc), a.Inv → (l.foldl Acc.step a).abs = apply l a.abs
+  | [], _, _ => rfl
+  | o :: l, a, h => by
+    rw [List.foldl_cons, fold_sim l _ (step_sim a o h).2, (step_sim a o h).1]
+    rfl
+
+@[csimp] theorem apply_eq_applyF : @apply = @applyF := by
+  funext l s
+  unfold applyF
+  rw [fold_sim l _ (init_inv s), init_abs]
+
+def joinF (a b : LSnap) : LSnap := applyF b.ops a
+
+@[csimp] theorem join_eq_joinF : @join = @joinF := by
+  funext a b
+  unfold join joinF
+  rw [apply_eq_applyF]
 
 end LSnap
 end Mochi.Impl.LinesS

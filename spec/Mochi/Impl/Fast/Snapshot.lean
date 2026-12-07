@@ -18,11 +18,11 @@ open Mochi.Impl.TreeK Mochi.Impl.LinesS
 structure FView where
   env : Env
   get : Path → FRC
-  texts : Std.HashMap Nat Bytes
+  texts : Std.HashMap Nat ByteArray
 
 def FView.fileLines (v : FView) (f : Tree.Inode) : Option (List (Nat × Bytes)) := do
   let d ← FL.flatten v.env (v.get (fileKey f)).asLines
-  d.mapM fun x => v.texts[x]?.map (x, ·)
+  d.mapM fun x => v.texts[x]?.map fun b => (x, b.toList)
 
 def FView.checkout (v : FView) : Option Workspace := do
   let tops := (v.get treePath).treeOps.toList
@@ -84,6 +84,6 @@ def FView.snapshot (v : FView) (W : Workspace) (cid : ChangeId) (deps : List Cha
   let b3 := kept.foldl (fun b e => match e.2.2.2, W.lookup e.2.1 with
     | some old, some bytes => b.lineOps v e.1 old (splitLines bytes)
     | _, _ => b) b2
-  ⟨cid, deps, readKeys tops rd, info, b3.edits.toList, b3.texts.toList⟩
+  ⟨cid, deps, readKeys tops rd, info, b3.edits.toList, b3.texts.toList.map BA.entA⟩
 
 end Mochi.Impl.Fast

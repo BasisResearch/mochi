@@ -1,0 +1,169 @@
+import Mochi.Remote.Http
+
+/-!
+# `mochid`'s limits (C18 daemon)
+
+The daemon serves the public internet (reads) and authenticated agents
+(landings) from one process, so it bounds what any client can take.
+
+* **Classes.** A request is a landing request (`POST /api/v1`, which needs
+  the token) or a read (everything else), from its head alone (`classOf`).
+* **Head check** (`checkHead`), before any body byte is read: chunked bodies
+  are refused (411), a landing request without the right bearer token is
+  refused (401), and a declared body over its class's cap is refused (413).
+  `checkHead_cap`, `checkHead_auth`.
+* **Admission** (`admit`, `release`): at most `conns` connections at once;
+  at most `reads` reads in progress; at most `lands` landing requests queued or
+  running. Reads never take landing slots, so landings are admitted however
+  many reads are running (`landing_reserved`), and the counts stay within
+  their bounds (`admit_bounded`).
+
+What the shell enforces with these numbers and cannot be proved here (time
+caps, the memory watchdog, reading at most `headBytes` of head) is in
+`docs/TCB.md`.
+-/
+
+namespace Mochi.Remote
+
+open Mochi.Impl
+
+structure Limits where
+  /-- connections open at once, in any stage -/
+  conns : Nat := 64
+  /-- reads in progress -/
+  reads : Nat := 16
+  /-- landing requests queued or running -/
+  lands : Nat := 9
+  /-- bytes of request head -/
+  headBytes : Nat := 65536
+  /-- milliseconds to receive the head -/
+  headMs : Nat := 10000
+  /-- body bytes of a read -/
+  readBody : Nat := 65536
+  /-- body bytes of a landing request -/
+  landBody : Nat := 512 * 1024 * 1024
+  /-- a body must arrive at this many bytes per second after `bodyGraceMs` -/
+  bodyRate : Nat := 1024 * 1024
+  bodyGraceMs : Nat := 30000
+  /-- a read is answered `503` after this long ... -/
+  readSoftMs : Nat := 30000
+  /-- ... and the daemon stops if it is still running after this long -/
+  readHardMs : Nat := 120000
+  /-- the daemon stops if a landing is still being planned after this long -/
+  landHardMs : Nat := 600000
+  /-- ... or if its resident memory grows by more than this while planning one -/
+  landMemBytes : Nat := 8 * 1024 * 1024 * 1024
+  deriving Repr
+
+inductive Class where
+  | read
+  | land
+  deriving DecidableEq, Repr
+
+/-- A landing request is a `POST` to exactly `/api/v1`. -/
+def classOf (h : Http.Head) : Class :=
+  if h.method = "POST" ∧ (h.target.splitOn "?").headD "" = "/api/v1" then .land else .read
+
+def bodyCap (L : Limits) : Class → Nat
+  | .read => L.readBody
+  | .land => L.landBody
+
+/-- Check a head before reading its body: the class, or the refusal
+(status, message). `tok` is the landing token, if the daemon has one. -/
+def checkHead (L : Limits) (tok : Option String) (h : Http.Head) : Except (Nat × String) Class :=
+  let c := classOf h
+  if h.chunked then .error (411, "send Content-Length, not chunked bodies\n")
+  else if c = .land ∧ tok.isSome ∧ h.auth ≠ tok.map ("Bearer " ++ ·) then .error (401, "a landing needs the token\n")
+  else if h.contentLength > bodyCap L c then .error (413, "request too large\n")
+  else .ok c
+
+theorem checkHead_cap {L tok h c} (hc : checkHead L tok h = .ok c) : h.contentLength ≤ bodyCap L c ∧ c = classOf h := by
+  unfold checkHead at hc
+  simp only at hc
+  split at hc
+  · cases hc
+  · split at hc
+    · cases hc
+    · split at hc
+      · cases hc
+      · rename_i hle; cases hc; exact ⟨by omega, rfl⟩
+
+theorem checkHead_auth {L h c} {t : String} (hc : checkHead L (some t) h = .ok c) (hl : c = .land) :
+    h.auth = some ("Bearer " ++ t) := by
+  unfold checkHead at hc
+  simp only at hc
+  split at hc
+  · cases hc
+  · split at hc
+    · cases hc
+    · rename_i _ hn
+      split at hc
+      · cases hc
+      · cases hc
+        simp only [Option.isSome_some, Option.map_some, true_and] at hn
+        exact Classical.byContradiction fun hne => hn ⟨hl, hne⟩
+
+/-! ## Admission -/
+
+structure Load where
+  conns : Nat := 0
+  reads : Nat := 0
+  lands : Nat := 0
+  deriving DecidableEq, Repr
+
+/-- Accept a connection (before its head is read). -/
+def admitConn (L : Limits) (ld : Load) : Option Load :=
+  if ld.conns < L.conns then some { ld with conns := ld.conns + 1 } else none
+
+/-- Admit a request of class `c` on an accepted connection. -/
+def admit (L : Limits) (ld : Load) : Class → Option Load
+  | .read => if ld.reads < L.reads then some { ld with reads := ld.reads + 1 } else none
+  | .land => if ld.lands < L.lands then some { ld with lands := ld.lands + 1 } else none
+
+/-- A request of class `c` finished. -/
+def release (ld : Load) : Class → Load
+  | .read => { ld with reads := ld.reads - 1 }
+  | .land => { ld with lands := ld.lands - 1 }
+
+def Load.within (L : Limits) (ld : Load) : Prop := ld.conns ≤ L.conns ∧ ld.reads ≤ L.reads ∧ ld.lands ≤ L.lands
+
+theorem admitConn_bounded {L ld ld'} (hw : ld.within L) (h : admitConn L ld = some ld') : ld'.within L := by
+  unfold admitConn at h
+  split at h
+  · rename_i hlt; cases h; exact ⟨by simp; omega, hw.2⟩
+  · cases h
+
+theorem admit_bounded {L ld ld' c} (hw : ld.within L) (h : admit L ld c = some ld') : ld'.within L := by
+  cases c <;> simp only [admit] at h
+  · split at h
+    · rename_i hlt; cases h; exact ⟨hw.1, by simp; omega, hw.2.2⟩
+    · cases h
+  · split at h
+    · rename_i hlt; cases h; exact ⟨hw.1, hw.2.1, by simp; omega⟩
+    · cases h
+
+/-- **Reserved capacity for landings**: a landing is admitted whenever fewer
+than `lands` landings are queued, however many reads are running. -/
+theorem landing_reserved (L : Limits) (ld : Load) (h : ld.lands < L.lands) : (admit L ld .land).isSome := by
+  simp [admit, h]
+
+/-- Reads never take landing slots. -/
+theorem read_keeps_lands {L ld ld'} (h : admit L ld .read = some ld') : ld'.lands = ld.lands := by
+  simp only [admit] at h; split at h <;> cases h; rfl
+
+theorem release_bounded {L ld} (hw : ld.within L) (c : Class) : (release ld c).within L := by
+  obtain ⟨h1, h2, h3⟩ := hw
+  cases c
+  · exact ⟨h1, by simp [release]; omega, h3⟩
+  · exact ⟨h1, h2, by simp [release]; omega⟩
+
+#guard classOf ⟨"POST", "/api/v1", 0, false, none⟩ == .land
+#guard classOf ⟨"POST", "/api/v1/read", 0, false, none⟩ == .read
+#guard classOf ⟨"GET", "/api/forge/bundle", 0, false, none⟩ == .read
+#guard match checkHead {} (some "t") ⟨"POST", "/api/v1", 5, false, none⟩ with | .error (401, _) => true | _ => false
+#guard match checkHead {} (some "t") ⟨"POST", "/api/v1", 5, false, some "Bearer t"⟩ with | .ok .land => true | _ => false
+#guard match checkHead {} (some "t") ⟨"POST", "/api/v1/read", 70000, false, none⟩ with
+  | .error (413, _) => true | _ => false
+#guard match checkHead {} none ⟨"POST", "/api/v1", 5, false, none⟩ with | .ok .land => true | _ => false
+
+end Mochi.Remote

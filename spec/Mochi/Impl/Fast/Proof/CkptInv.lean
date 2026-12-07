@@ -166,13 +166,13 @@ theorem Shape.land {B B' : FState} (G : Shape B) {i : ChangeId} (h : B.land i = 
 
 /-! ## Objects and log do not matter -/
 
-theorem Shape.with_ol {B : FState} (G : Shape B) (Y : ObjStore Cli.Hash) (L : List (Record Cli.Hash)) :
+theorem Shape.with_ol {B : FState} (G : Shape B) (Y : FObjs) (L : List (Record Cli.Hash)) :
     Shape { B with objs := Y, log := L } := G
 
-theorem SubOK.with_ol {B : FState} (G : SubOK B) (Y : ObjStore Cli.Hash) (L : List (Record Cli.Hash)) :
+theorem SubOK.with_ol {B : FState} (G : SubOK B) (Y : FObjs) (L : List (Record Cli.Hash)) :
     SubOK { B with objs := Y, log := L } := G
 
-theorem TKeys.with_ol {B : FState} (G : TKeys B) (Y : ObjStore Cli.Hash) (L : List (Record Cli.Hash)) :
+theorem TKeys.with_ol {B : FState} (G : TKeys B) (Y : FObjs) (L : List (Record Cli.Hash)) :
     TKeys { B with objs := Y, log := L } := G
 
 end FState

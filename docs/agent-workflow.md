@@ -2,6 +2,8 @@
 
 These are the commands that arm C of `docs/experiment-plan.md` runs on, covering parts 2, 4 and 5 of `docs/c13-spec.md`. Each agent works in its own workspace checked out from a base. It lands through the proved landing engine and hands conflicts and stale flags to one resolver. Landing never blocks.
 
+Every command also runs against the canonical store at `https://mochi.kirancodes.me` with `--remote URL`. The output, exit codes and JSON are identical to the local command's (proved: `Remote.remote_eq_local`), and no local store is needed. `mochi clone` and `mochi pull` copy the store (`docs/mochid.md`, C18). If a landing fails with a transport error, run the same `land` (or `resolve`) again without touching the workspace. If the first attempt landed, the retry lands nothing and prints the original reply, with the same change id (`Remote.land_twice`).
+
 All commands are non-interactive. With `--json`, a command prints exactly one JSON object on stdout; errors also go to stderr without `--json`. Run `mochi` from the directory that holds `.mochi`. A workspace named `NAME` lives in `ws/NAME`.
 
 ## Commands
@@ -30,7 +32,7 @@ A conflicted file is written as one side. Every side is in `ws/NAME/.mochi/confl
 - the captured reads in `WS/.mochi/reads`: one workspace-relative path per line, cleared after each landing;
 - any `--read PATH`.
 
-On Linux, prove-tree's fanotify capture (`tools/linux/mochi-reads`, `ReadCapture.readSet`, branch `m1-linux`) records the files opened in the workspace by processes other than `mochi`, so the agent's claims are not needed. The integration point is the `agent` function in `spec/Main.lean`: fill `Input.reads` from `ReadHook.capturedReads` before walking the workspace (board question on C13).
+On Linux, with the fanotify capture running (`tools/linux/mochi-reads`, `MOCHI_READS_LOG`), the captured reads replace `WS/.mochi/reads`: the files opened in the workspace by processes other than `mochi` since the workspace was made or last landed (`ReadCapture.sliceReadSet`; `docs/linux.md`, section 3), so the agent's claims are not needed. `workspace new` writes `WS/.mochi/created` and `WS/.mochi/start`, and each landing records its barrier in `WS/.mochi/start`: where the next landing's reads begin.
 
 **Resolution.** A stale landing is resolved once a landed change has seen it and every change it had not seen, and has read again each path it was flagged on. A conflicted landing, or a conflicted file, is resolved once its files are clean on `main`.
 
@@ -103,6 +105,8 @@ All of this is in `spec/Mochi/Impl/Agent/` and `spec/Mochi/Git/Export.lean`. The
 - **An exact backend.** `repoB` is the engine's `Backend` for whole repositories.
   - `Clean` is decided exactly on every snapshot (`cleanL_iff`, `cleanT_iff`): by `flatten` when its serial run ranks the graph, which always holds on well-formed histories, and otherwise by a brute force taken from the definition (`cleanBrute_iff`).
   - A per-key cache of `clean` is part of the representation invariant (`rep_addK`).
+  - The backend runs `cleanLF`: the same checks on the indexed snapshot of `Impl/Fast` (`FL.flatten`), built from the snapshot's own ops in `O(n log n)` (`cleanLF_eq`: it is `cleanL` on every snapshot with `Inv`; the reference checks are quadratic). Applying a change groups its edits by key once (`addC_eq_addCF`), and `LSnap.apply` runs in linear time (`apply_eq_applyF`, `@[csimp]`).
+- **The declaration read set is computed once per landing.** `spanTab` computes the change's tree, past and grouped edits once, and each file's serial order once (a thunk, forced by the first declaration of the file that asks); `spanWith_eq`: it is `spanOf`, which redid all of it per declaration.
 - **Repositories stay `mochi` repositories.** `land_store`: on the store files, `land` and `resolve` are exactly `mochi snapshot --on BASE` followed by `mochi merge`. `wsNew_store`: `workspace new` is nothing, or one `mochi merge-heads`. `other_neutral`: `workspace rm` and `conflicts` never write the store. `agent_twin`: every agent command keeps the repository one built by `mochi` commands, so `twin_outputs` and the forge's `serve_twin` hold for repositories built by agents.
 - **`merge-heads` is a `mochi` command like the others,** proved at every layer: the reference store (`Built.mergeHeads`, `good_mergeHeads`: the store invariant holds after it), reloading (`load_mergeHeads`), the fast binary against the reference (`mhStep`, a case of `twinStep`), and the checkpointed command path (`fgood_mergeHeads`, `mh_ok`, cases of `runC_refines`).
 - **`conflicts`.** `conflictFiles_spec`: each `F` item is live at its path, and its Level A content is not clean. `flagged_sound`: each `L` item's flags were exactly the spec's when it landed.

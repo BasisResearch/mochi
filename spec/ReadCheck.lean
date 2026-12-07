@@ -7,6 +7,6 @@ def main (args : List String) : IO UInt32 := do
   | [root] =>
     match ← ReadHook.capturedReads root with
     | none => IO.eprintln "readcheck: MOCHI_READS_LOG is not set"; return 1
-    | some rs => for r in rs do IO.println ("/".intercalate r)
+    | some (rs, _) => for r in rs do IO.println ("/".intercalate r)
                  return 0
   | _ => IO.eprintln "usage: readcheck ROOT"; return 2

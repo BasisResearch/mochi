@@ -11,11 +11,11 @@ def main1 (args : List String) : IO Unit := do
   let lb ← time "read log" fun _ => do return (← IO.FS.readBinFile (dir ++ "/.mochi/log")).toList
   let fr ← time "readFrames" fun _ => do let r := readFrames ob; IO.println r.1.length; return r
   let os ← time "put objs" fun _ => do
-    let r := fr.1.foldlM (fun s b => (ObjStore.put objHash b s).map (·.2)) ObjStore.empty
-    IO.println r.isSome; return r.getD ObjStore.empty
+    let r := fr.1.foldlM (fun s b => (FObjs.put b s).map (·.2)) ({} : FObjs)
+    IO.println r.isSome; return r.getD {}
   let rs ← time "records" fun _ => do let r := readRecords Codec.bytes lb; IO.println r.2; return r.1.getD []
   let o ← time "decode obj" fun _ => do
-    let r := os.objs.map fun (_, b) => cobjC.decode b
+    let r := os.objs.map fun (_, b) => cobjC.decode b.toList
     IO.println (r.map (·.isSome)); return r
   let st ← time "replay" fun _ => do
     match rs.foldlM FState.replay { (default : FState) with objs := os } with

@@ -24,3 +24,5 @@
 - 2026-12-06 21:45 (Kiran) push on P4/P5 + elaborator-aware Lean reader; mochi.kirancodes.me to become the forge with experiment and formalization tabs. C14 -> m1-forge, C17 -> m1-search, C16 queued
 - 2026-12-06 22:10 (Kiran) Lean facts built into Mochi in-process (no lean4export), optimised for our use; P6 work queue queued (C14)
 - 2026-12-07 (Kiran) Mochi should be the source of truth served at mochi.kirancodes.me, GitHub the mirror; C18 mochid + remote assigned to a new MBP agent m1-mochid
+- 2026-12-07 (m1-mochid) C18: mochid live at mochi.kirancodes.me/api (remote land/conflicts/resolve/workspace, clone, pull; remote_eq_local, wire round trip, reply_survives proved); canonical store /srv/mochi at git main 9a1a50f; GitHub push awaits deploy key (C18-B1)
+- 2026-12-07 (m1-mochid) C18: retried landings are idempotent (land_twice: same request on the store after the landing appends nothing, returns the original change id; content key agent+intent+base+workspace; crash test retries, no duplicates)

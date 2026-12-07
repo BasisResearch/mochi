@@ -1,0 +1,18 @@
+#!/usr/sbin/nft -f
+# Per-source limits on the web ports only (SSH is untouched): at most 64 open
+# connections and 30 new connections a second (burst 60) per IP address.
+table inet mochi_dos
+delete table inet mochi_dos
+table inet mochi_dos {
+  set web_conns4 { type ipv4_addr; flags dynamic; }
+  set web_conns6 { type ipv6_addr; flags dynamic; }
+  set web_rate4 { type ipv4_addr; flags dynamic; timeout 1m; }
+  set web_rate6 { type ipv6_addr; flags dynamic; timeout 1m; }
+  chain input {
+    type filter hook input priority filter; policy accept;
+    tcp dport { 80, 443 } ct state new add @web_conns4 { ip saddr ct count over 64 } reject with tcp reset
+    tcp dport { 80, 443 } ct state new add @web_conns6 { ip6 saddr ct count over 64 } reject with tcp reset
+    tcp dport { 80, 443 } ct state new update @web_rate4 { ip saddr limit rate over 30/second burst 60 packets } drop
+    tcp dport { 80, 443 } ct state new update @web_rate6 { ip6 saddr limit rate over 30/second burst 60 packets } drop
+  }
+}

@@ -5,7 +5,8 @@ Per task, with `combined` = the final `main` and `solo` = the agent's own last
 landed commit:
   passed        the task's tests pass on combined
   solo_passed   its tests pass on solo
-  landed        it reached main (a land_clean event for its workspace)
+  landed        it reached main with no conflict left: a `land` event for its workspace with no
+                conflicts, or (arm C) a `resolve` from any workspace that resolved its landing L<change>
   silent_fault  landed with no conflict reported, solo_passed, and not passed  (H2)
 Grading per workload:
   W1  CooperBench's own grader (cooperbench.eval.sandbox.run_patch_test, Docker
@@ -19,23 +20,79 @@ correct iff the task interferes: solo passes, combined fails).
 
 Requires (on the machine that grades): Docker, and for W1 `uv pip install -e
 data/cooperbench`; for W2/W3 Python with Django's test requirements.
+Arm C has no git repository during the run. The grader makes one, <run>/export.git:
+`main` from `mogi export` (the only git the arm sees), and the base and each solo
+tree from `mochi workspace new grade-<x> --base <change>`, committed as they are.
+
 Usage: grade_run.py RUN_DIR [--no-tests]   (--no-tests: events only, for the self-test)
 """
-import json, pathlib, subprocess, sys, tempfile, textwrap
+import json, os, pathlib, shutil, subprocess, sys, tempfile, textwrap
 
 HERE = pathlib.Path(__file__).resolve().parent
 
 
+def gitdir(rd):
+    return rd / ("export.git" if (rd / "export.git").exists() else "repo.git")
+
+
 def git(rd, *a):
-    return subprocess.run(["git", "-C", str(rd / "repo.git"), *a], capture_output=True, text=True, check=True).stdout
+    return subprocess.run(["git", "-C", str(gitdir(rd)), *a], capture_output=True, text=True, check=True).stdout
 
 
 def events(rd):
-    return [json.loads(l) for l in open(rd / "events.jsonl")]
+    """The harness's events and, in arm C, Mochi's own, in time order."""
+    evs = []
+    for f in (rd / "events.jsonl", rd / "mochi" / ".mochi" / "events.jsonl"):
+        if f.exists():
+            evs += [json.loads(l) for l in open(f) if l.strip()]
+    return sorted(evs, key=lambda e: e.get("ts", 0))
 
 
 def ws_of(e):
-    return e.get("item_ws") or e.get("ws")
+    return e.get("item_ws") or e.get("ws") or e.get("workspace")
+
+
+# --- arm C: a git repository for grading -------------------------------------------
+
+def tree_commit(g, tree, msg):
+    """Commit the files of `tree` (without .mochi) into the bare repository `g`; return the commit."""
+    idx = g / "grade.index"
+    idx.unlink(missing_ok=True)
+    env = dict(os.environ, GIT_DIR=str(g), GIT_WORK_TREE=str(tree), GIT_INDEX_FILE=str(idx),
+               GIT_AUTHOR_NAME="e1 grader", GIT_AUTHOR_EMAIL="grader@e1", GIT_COMMITTER_NAME="e1 grader",
+               GIT_COMMITTER_EMAIL="grader@e1")
+    run = lambda *a: subprocess.run(["git", *a], env=env, capture_output=True, text=True, check=True).stdout.strip()
+    run("add", "-A", "--", ".", ":!.mochi")
+    return run("commit-tree", run("write-tree"), "-m", msg)
+
+
+def mochi_tree(rd, meta, name, change):
+    out = subprocess.run([meta["tools"]["mochi"], "workspace", "new", name, "--base", str(change), "--json"],
+                         cwd=rd / "mochi", capture_output=True, text=True)
+    res = json.loads(out.stdout)
+    if not res.get("ok"):
+        raise SystemExit(f"grade_run: mochi workspace new {name} --base {change}: {res}")
+    return rd / "mochi" / res["path"]
+
+
+def export_c(rd, meta, evs):
+    """Make <run>/export.git: the base (change 1), `main` by `mogi export`, and for each landed
+    change a solo commit. Returns (base commit, final commit, {change: commit})."""
+    g = rd / "export.git"
+    if not g.exists():
+        subprocess.run(["git", "init", "-q", "--bare", str(g)], check=True)
+    base = tree_commit(g, mochi_tree(rd, meta, "grade-base", 1), "base (Mochi change 1)")
+    out = subprocess.run([meta["tools"]["mogi"], "export", str(g), "--branch", "main", "--json"],
+                         cwd=rd / "mochi", capture_output=True, text=True)
+    res = json.loads(out.stdout)
+    if not res.get("ok"):
+        raise SystemExit(f"grade_run: mogi export: {res}")
+    solo = {}
+    for e in evs:
+        if e.get("event") in ("land", "resolve") and "change" in e and e["change"] not in solo:
+            name = f"grade-c{e['change']}"
+            solo[e["change"]] = tree_commit(g, mochi_tree(rd, meta, name, e["change"]), f"Mochi change {e['change']}")
+    return base, res["commit"], solo
 
 
 # --- per-workload tests --------------------------------------------------------
@@ -82,14 +139,14 @@ def suite_label(path):
 
 def checkout(rd, commit):
     d = pathlib.Path(tempfile.mkdtemp(prefix="e1grade-"))
-    subprocess.run(["git", "-C", str(rd / "repo.git"), "worktree", "add", "-q", "--detach", str(d), commit], check=True)
+    subprocess.run(["git", "-C", str(gitdir(rd)), "worktree", "add", "-q", "--detach", str(d), commit], check=True)
     return d
 
 
 def task_pass(rd, meta, task, commit):
     w = meta["workload"]
     if w == "W1":
-        patch = git(rd, "diff", meta["base"], commit)
+        patch = git(rd, "diff", meta["grade_base"], commit)
         return cooperbench_pass(meta, task["feature"], patch)
     tree = checkout(rd, commit)
     if w == "W2":
@@ -97,7 +154,7 @@ def task_pass(rd, meta, task, commit):
     else:
         mod = task["module"][:-3].replace("/", ".")
     ok, out = django_oracle(tree, mod, task["oracle"])
-    touched = git(rd, "diff", "--name-only", meta["base"], commit).split()
+    touched = git(rd, "diff", "--name-only", meta["grade_base"], commit).split()
     sok, sout = django_suite(tree, [l for l in map(suite_label, touched) if l])
     return ok and sok, {"oracle": out, "suite": sout}
 
@@ -117,43 +174,74 @@ def quick_tests(meta, tree):
 
 # --- the run -------------------------------------------------------------------
 
+def landings(mine, evs, arm):
+    """The task's landings that left no conflict, as (time, change or commit) in time order: its
+    clean lands, and in arm C each resolve that resolved one of its conflicted landings (the solo
+    tree stays the task's own change)."""
+    out = [(e["ts"], e.get("change") if arm == "C" else e.get("commit"))
+           for e in mine if e["event"] == "land" and not e.get("conflicts")]
+    if arm == "C":
+        for e in mine:
+            if e["event"] == "land" and e.get("conflicts"):
+                r = next((r for r in evs if r["event"] == "resolve" and f"L{e['change']}" in r.get("resolved", [])), None)
+                if r:
+                    out.append((r["ts"], e["change"]))
+    return sorted(out, key=lambda x: x[0])
+
+
 def grade(rd, run_tests=True):
     meta = json.load(open(rd / "run.json"))
+    arm = meta["arm"]
     evs = events(rd)
-    final = git(rd, "rev-parse", "main").strip()
-    spawned = [e["t"] for e in evs if e["ev"] == "spawned"]
+    if arm == "C":
+        meta["grade_base"], final, solo = export_c(rd, meta, evs) if run_tests else (None, None, {})
+    else:
+        meta["grade_base"], final, solo = meta["base"], git(rd, "rev-parse", "main").strip(), {}
+    spawned = [e["ts"] / 1000 for e in evs if e["event"] == "spawned"]
     tasks = []
     for t in meta["tasks"]:
         ws = t["agent"]
         mine = [e for e in evs if ws_of(e) == ws]
-        lands = [e for e in mine if e["ev"] == "land_clean"]
-        conflicts = [e for e in mine if e["ev"] in ("land_conflict", "mq_failed")]
+        lands = landings(mine, evs, arm)
+        if arm in ("A", "B"):
+            conflicts = [e for e in mine if e["event"] == "conflict" or (e["event"] == "mq_failed" and e.get("why") != "conflict")]
+        else:
+            conflicts = [e for e in mine if e["event"] == "land" and e.get("conflicts")]
         row = {"agent": ws, "landed": bool(lands), "land_conflicts": len(conflicts),
-               "handoffs": sum(e["ev"] == "handoff" for e in mine), "landed_at": lands[-1]["t"] if lands else None,
-               "flagged": any(e["ev"] == "flags" for e in mine)}
+               "handoffs": sum(e["event"] == "handoff" for e in mine),
+               "landed_at": lands[-1][0] / 1000 if lands else None,
+               "flagged": any(e["event"] == "flag" and e.get("flag") == "stale" for e in mine),
+               "git_attempts": sum(e["event"] == "git_attempt" for e in mine)}
         if run_tests:
+            last = (solo[lands[-1][1]] if arm == "C" else lands[-1][1]) if lands else None
             row["passed"], _ = task_pass(rd, meta, t, final)
-            row["solo_passed"] = task_pass(rd, meta, t, lands[-1]["commit"])[0] if lands else False
+            row["solo_passed"] = task_pass(rd, meta, t, last)[0] if lands else False
             row["silent_fault"] = bool(lands) and not conflicts and row["solo_passed"] and not row["passed"]
             row["interferes"] = row["solo_passed"] and not row["passed"]
         tasks.append(row)
-    out = {"run": meta["run"], "arm": meta["arm"], "workload": meta["workload"], "k": meta["k"],
-           "taskset": meta["taskset"], "rep": meta["rep"], "final": final, "tasks": tasks,
+    out = {"run": meta["run"], "arm": arm, "workload": meta["workload"], "k": meta["k"],
+           "taskset": meta["taskset"], "rep": meta["rep"], "harness": meta.get("harness"), "final": final,
+           "tasks": tasks,
            "features_landed": sum(r["landed"] for r in tasks),
            "conflicts": sum(r["land_conflicts"] for r in tasks),
-           "handoffs": sum(e["ev"] == "handoff" for e in evs),
-           "interventions": sum(e["ev"] == "intervention" for e in evs),
+           "handoffs": sum(e["event"] == "handoff" for e in evs),
+           "interventions": sum(e["event"] == "intervention" for e in evs),
+           "git_attempts": sum(e["event"] == "git_attempt" for e in evs),
            "wall_s": (max(r["landed_at"] for r in tasks if r["landed_at"]) - min(spawned))
                      if spawned and any(r["landed_at"] for r in tasks) else None,
            "all_landed": all(r["landed"] for r in tasks)}
     if run_tests:
         out["features_passed"] = sum(r["passed"] for r in tasks)
         out["silent_faults"] = sum(r["silent_fault"] for r in tasks)
-        if meta["arm"] == "C" and meta["workload"] == "W2":
+        if arm == "C" and meta["workload"] == "W2":
             out["flags"] = {"tp": sum(r["flagged"] and r["interferes"] for r in tasks),
                             "fp": sum(r["flagged"] and not r["interferes"] for r in tasks),
                             "fn": sum(not r["flagged"] and r["interferes"] for r in tasks)}
     json.dump(out, open(rd / "outcome.json", "w"), indent=1)
+    if run_tests:
+        m = json.load(open(rd / "run.json"))
+        m["status"] = "graded"
+        json.dump(m, open(rd / "run.json", "w"), indent=1)
     return out
 
 

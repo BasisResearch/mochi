@@ -19,6 +19,11 @@ lean_exe mochi where
   root := `Main
   moreLinkObjs := #[mochiFs]
 
+/-- The server (C18): one HTTP request per process, behind Caddy. -/
+lean_exe mochid where
+  root := `Mochid
+  moreLinkObjs := #[mochiFs]
+
 lean_exe readcheck where
   root := `ReadCheck
 
@@ -37,3 +42,8 @@ lean_exe prof where
 /-- Development profiler for the history import; not shipped (TCB.md, test drivers). -/
 lean_exe mogiprof where
   root := `MogiProf
+
+/-- Development profiler for `mochi land`; not shipped (TCB.md, test drivers). -/
+lean_exe landprof where
+  root := `LandProf
+  moreLinkObjs := #[mochiFs]

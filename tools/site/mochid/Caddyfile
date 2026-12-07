@@ -1,0 +1,11 @@
+mochi.kirancodes.me {
+	encode gzip
+	handle /api/* {
+		import /etc/caddy/mochi-auth.caddy
+		reverse_proxy 127.0.0.1:7878
+	}
+	handle {
+		root * /var/www/mochi
+		file_server
+	}
+}

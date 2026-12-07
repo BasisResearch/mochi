@@ -9,7 +9,7 @@
  *
  * o = opened, r = read from; f = file, d = directory. Nothing else: no parsing, no attribution
  * to workspaces, no filtering by process. The read set is computed from these lines by
- * `Mochi.Impl.ReadCapture.readSet` (proved), and `mochi land` waits for its own barrier line
+ * `Mochi.Impl.ReadCapture.sliceReadSet` (proved), and `mochi land` waits for its own barrier line
  * (spec/ReadHook.lean). Trusted: listed in docs/TCB.md.
  *
  * Limits (docs/linux.md): stat() without open is not reported; a path containing a newline

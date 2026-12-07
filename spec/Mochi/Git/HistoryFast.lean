@@ -186,7 +186,7 @@ theorem fload_snapshot {d : Disk} {st st' : Fast.FState} {W : Workspace} {ag it 
     (hs : st.doSnapshot W none ag it [] = .ok (st', acts)) :
     Fast.FState.load (d.performAll acts).objs (d.performAll acts).log = .ok st' ∧
       ∃ x y m, acts = [.append objFile x, .append logFile y, say m] := by
-  cases hput : ObjStore.putObj objHash Fast.cobjC
+  cases hput : Fast.FObjs.putObj Fast.cobjC
       (st.headView.snapshot W st.nextChange st.frontier ⟨ag, it⟩ st.nextId []) st.objs with
   | none => rw [Fast.fdoSnap_none_col W ag it [] st hput] at hs; cases hs
   | some p =>
@@ -220,7 +220,7 @@ theorem fload_snapshot {d : Disk} {st st' : Fast.FState} {W : Workspace} {ag it 
               log := st.log ++ ([Record.submit h] ++ [Record.land st.nextChange]) }) := by
           rw [← List.append_assoc]
           simp only [List.singleton_append, List.foldlM_cons, List.foldlM_nil, Fast.FState.replay, bind,
-            Except.bind, pure, Except.pure, ObjStore.getObj_putObj objHash Fast.cobjC hput,
+            Except.bind, pure, Except.pure, Fast.FObjs.getObj_putObj Fast.cobjC hput,
             Fast.FState.submit_objs, hsub, Option.map_some, Fast.FState.land_ol, hland]
         simp only [performAll_snap]
         exact Fast.FState.load_extend hl hput hrep

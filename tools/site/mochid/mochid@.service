@@ -1,0 +1,16 @@
+[Unit]
+Description=mochid request (the canonical Mochi store)
+
+[Service]
+User=mochi
+Group=mochi
+WorkingDirectory=/srv/mochi
+ExecStart=/srv/mochid/bin/mochid
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+RuntimeMaxSec=600
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/srv/mochi
+PrivateTmp=yes

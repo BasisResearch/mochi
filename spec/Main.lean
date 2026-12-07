@@ -6,6 +6,9 @@ import Mochi.Forge.Api
 import Mochi.Shell.ReadHook
 import Mochi.Impl.Agent.Cli
 import Mochi.Forge.Fast
+import Mochi.Shell.Store
+import Mochi.Remote.Server
+import Mochi.Forge.Site
 import Std.Time
 
 /-!
@@ -26,178 +29,23 @@ after the command's batch is acknowledged, by `Mochi.Crash.ckNext`
 
 open Mochi.Impl Mochi.Impl.Cli
 
-/-- Read a file as a `ByteArray`; an absent file reads as empty. -/
-def readArr (p : System.FilePath) : IO ByteArray := do
-  if ← p.pathExists then IO.FS.readBinFile p else return ByteArray.empty
-
-/-- Every regular file under `root`, as (path components, bytes). Directories
-for which `skipDir` holds are not entered. -/
-partial def walk (root : System.FilePath) (rel : List String) : IO (List (List String × Bytes)) := do
-  let dir := rel.foldl (· / ·) root
-  let mut out := []
-  for e in ← dir.readDir do
-    match (← e.path.metadata).type with
-    | .dir => if !skipDir e.fileName then out := out ++ (← walk root (rel ++ [e.fileName]))
-    | .file => out := out ++ [(rel ++ [e.fileName], (← IO.FS.readBinFile e.path).toList)]
-    | _ => pure ()
-  return out
-
-/-- Perform one action; `false` if it reports an error. -/
-def perform : Action → IO Bool
-  | .out b => do (← IO.getStdout).write b.toByteArray; return true
-  | .err m => do (← IO.getStderr).putStr m; return false
-  | .mkdir d => do IO.FS.createDirAll d; return true
-  | .append f b => do
-    let h ← IO.FS.Handle.mk f .append
-    h.write b.toByteArray
-    h.flush
-    return true
-  | .write f b => do IO.FS.writeBinFile f b.toByteArray; return true
-  | .appendAfter f b => do
-    let h ← IO.FS.Handle.mk f .append
-    h.write b.toByteArray
-    h.flush
-    return true
-  | .rmtree d => do
-    if ← (d : System.FilePath).isDir then IO.FS.removeDirAll d
-    return true
-  | .exit _ => return true
-
-/-! ## The store protocol
-
-`runProc` follows `Mochi.Crash.walNext` from its boot state, performing each
-system call it asks for with `sys`. `Mochi.Crash.Run`/`CliTrace` are this loop
-as relations (`cli_exec`, `cli_t10`, `cli_recover_disk`); `sys` is trusted to
-behave as the model's `Step`. -/
-
-@[extern "mochi_fsync_path"] opaque fsyncPath (p : @& String) : IO Bool
-@[extern "mochi_truncate_path"] opaque truncatePath (p : @& String) (n : UInt64) : IO Bool
-
-/-- A name in the model's one directory is a file in `.mochi`. -/
-def inStore (f : Mochi.Crash.Name) : System.FilePath := (mochiDir : System.FilePath) / f
-
-/-- Perform one system call of the model. Any exception is `err`. -/
-def sys (c : Mochi.Crash.Call) : IO Mochi.Crash.Ret := do
-  let exists_ (f : Mochi.Crash.Name) : IO Bool := (inStore f).pathExists
-  try
-    match c with
-    | .read f =>
-      if ← exists_ f then return .data (← IO.FS.readBinFile (inStore f)).toList else return .enoent
-    | .create f =>
-      if ← exists_ f then return .eexist
-      IO.FS.writeBinFile (inStore f) ByteArray.empty
-      return .ok
-    | .rename a b =>
-      unless ← exists_ a do return .enoent
-      IO.FS.rename (inStore a) (inStore b)
-      return .ok
-    | .write f off d =>
-      unless ← exists_ f do return .enoent
-      if off ≠ 0 then return .err   -- the protocol only writes at offset 0
-      let h ← IO.FS.Handle.mk (inStore f) .readWrite
-      h.write d.toByteArray
-      h.flush
-      return .wrote d.length
-    | .append f d =>
-      unless ← exists_ f do return .enoent
-      let h ← IO.FS.Handle.mk (inStore f) .append
-      h.write d.toByteArray
-      h.flush
-      return .wrote d.length
-    | .trunc f n =>
-      unless ← exists_ f do return .enoent
-      return if ← truncatePath (inStore f).toString n.toUInt64 then .ok else .err
-    | .fsync f =>
-      unless ← exists_ f do return .enoent
-      return if ← fsyncPath (inStore f).toString then .ok else .err
-    | .fsyncdir =>
-      return if ← fsyncPath mochiDir then .ok else .err
-    | .unlink f =>
-      unless ← exists_ f do return .enoent
-      IO.FS.removeFile (inStore f)
-      return .ok
-    | .mkdir =>
-      if ← (mochiDir : System.FilePath).pathExists then return .eexist
-      IO.FS.createDir mochiDir
-      return .ok
-    | .fsyncparent =>
-      return if ← fsyncPath "." then .ok else .err
-  catch _ => return .err
-
-/-! ## The checkpoint
-
-`ckWrite` follows `Mochi.Crash.ckNext` from `.begin b`, performing each system
-call with `sys`, until the write reports or stops. `Mochi.Crash.ckpt_atomic`
-is about this program: whatever a crash leaves, `head` is never torn or mixed.
-A failed write is not an error for the command: the next load replays. -/
-
-partial def ckLoop (c : Mochi.Crash.CkCtl) : IO Bool :=
-  match Mochi.Crash.ckNext c with
-  | .call x k => do ckLoop (k (← sys x))
-  | .emit .done _ => pure true
-  | .emit _ k => ckLoop k
-  | _ => pure false
-
-/-- Write the checkpoints (the crash model's writer takes a byte list). -/
-def ckWrite (hs : List ByteArray) : IO Unit :=
-  for b in hs do discard <| ckLoop (.begin b.toList)
-
-/-- Perform the command's messages; `false` if one is an error. -/
-def performAll (acts : List Action) : IO Bool := do
-  let mut ok := true
-  for a in acts do ok := (← perform a) && ok
-  return ok
-
-/-- The exit code of performed messages: the core's `exit` if it gave one,
-else 0 unless a message was an error. -/
-def codeOf (msgs : List Action) (ok : Bool) : UInt32 :=
-  match exitOf msgs with
-  | some n => n.toUInt32
-  | none => if ok then 0 else 1
-
-/-- One `mochi` process: `Mochi.Crash.wal` from its boot state. `make` gives
-the command's batch and messages from the bytes the boot reported. The batch
-is supplied once, when `wal` asks for it; the messages are printed only after
-the batch is acknowledged (or straight away if there is none), and the
-checkpoints written after them, so a checkpoint never covers records that are
-not durable. The process
-exits when `wal` asks for another batch, or stops. -/
-partial def runProc (make : Bytes → Bytes → Option Mochi.Crash.Batch × List Action × List ByteArray) :
-    Mochi.Crash.Ctl → (Option Mochi.Crash.Batch × List Action × List ByteArray) → Bool → IO UInt32
-  | c, pend, begun =>
-    match Mochi.Crash.walNext c with
-    | .call x k => do runProc make (k (← sys x)) pend begun
-    | .emit (.recovered _ _) k => do
-      let some (co, cl) := Mochi.Crash.loadedOf c | return 1
-      match make co cl with
-      | (none, msgs, hs) => do
-        let ok ← performAll msgs
-        ckWrite hs
-        return codeOf msgs ok
-      | (some b, msgs, hs) => runProc make k (some b, msgs, hs) false
-    | .emit (.begin _) k => runProc make k pend true
-    | .emit .ack k => do
-      let ok ← performAll pend.2.1
-      ckWrite pend.2.2
-      let code := codeOf pend.2.1 ok
-      runProc make k (none, [], []) false |>.map fun e => if e = 0 then code else e
-    | .recv k =>
-      match pend, begun with
-      | (some b, msgs, hs), false => runProc make (k b) (some b, msgs, hs) false
-      | (none, _, _), _ => return 0
-      | (some _, _, _), true => do
-        (← IO.getStderr).putStr "error: the change could not be made durable; nothing was changed\n"
-        return 1
-    | .stop => do
-      (← IO.getStderr).putStr "error: a system call failed; the next mochi command will recover the store\n"
-      return 1
-
 /-- `mochi forge QUERY`: one read-only process of the store protocol. Its
 `make` runs `Forge.Fast.serveC` as `shellServe` does: through the checkpoint
 `.mochi/head` without the objects first, with them if asked
 (`Forge.Fast.serveC_eq`: it prints exactly `Forge.Api.serve`, which never has a
 batch, `Forge.Api.forge_readonly`). -/
 def forge (qs : List String) : IO UInt32 := do
+  -- `mochi forge site` (C16): everything the viewer shows, through the checkpoint path
+  if qs == ["site"] then
+    unless ← (mochiDir : System.FilePath).pathExists do
+      (← IO.getStderr).putStr "error: no .mochi here (run `mochi init`)\n"; return 1
+    let ck := (← readArr (inStore Mochi.Crash.headF)).toList
+    let make : Bytes → Bytes → Option Mochi.Crash.Batch × List Action × List ByteArray := fun co cl =>
+      let acts := match Mochi.Forge.Site.serveSiteC ck cl none with
+        | [.needObjects] => Mochi.Forge.Site.serveSiteC ck cl (some co)
+        | acts => acts
+      (none, acts.filterMap fun a => match a with | .act x => some x | _ => none, [])
+    return ← runProc make .bootO (none, [], []) false
   let some q := Mochi.Forge.Api.parseQuery qs | do
     (← IO.getStderr).putStr Mochi.Forge.Api.usage; return 2
   unless ← (mochiDir : System.FilePath).pathExists do
@@ -212,36 +60,147 @@ def forge (qs : List String) : IO UInt32 := do
     (b, m, [])
   runProc make .bootO (none, [], []) false
 
-/-- The bytes of a file, or `[]` if it does not exist. -/
-def readOrEmpty (f : System.FilePath) : IO Bytes := do
-  if ← f.pathExists then return (← IO.FS.readBinFile f).toList else return []
+/-- What the shell reads for an agent command: the walk of its directory
+(`ACmd.dir?`) if it exists, its `.mochi/base` and `.mochi/reads` (empty if
+absent), and the clock. -/
+def agentInput (cmd : Mochi.Impl.Agent.ACmd) : IO Mochi.Impl.Agent.Input := do
+  let mut inp : Mochi.Impl.Agent.Input := {}
+  if let some d := cmd.dir? then
+    if ← (d : System.FilePath).isDir then
+      -- land/resolve with the Linux capture running (`MOCHI_READS_LOG`): the read set is the
+      -- files opened in the workspace since its start mark (docs/linux.md), taken before the walk
+      -- below opens them all, and the barrier, which the landing records as the next start mark;
+      -- otherwise `.mochi/reads`. Rendered one workspace-relative path per line (`parseReads`).
+      let captured ← match cmd with
+        | .land .. | .resolve .. => ReadHook.capturedReads d
+        | _ => pure none
+      let reads ← match captured with
+        | some (rs, _) => pure (String.join (rs.map fun r => "/".intercalate r ++ "\n")).toUTF8.toList
+        | none => readOrEmpty (Mochi.Impl.Agent.readsFile d)
+      let mark := match captured with | some (_, m) => m | none => ""
+      inp := { inp with files := ← walk d [], base := ← readOrEmpty (Mochi.Impl.Agent.baseFile d), reads, mark }
+  let now ← Std.Time.Timestamp.now
+  return { inp with now := now.toMillisecondsSinceUnixEpoch.toInt.toNat }
 
 /-- The agent commands (C13): one process of the store protocol with `make` =
 `batchOf` of `Agent.runA` and no checkpoint. The shell walks the command's
 directory (`ACmd.dir?`) if it exists, reads its `.mochi/base` and `.mochi/reads`
 (empty if absent) and the clock; the core decides everything else. -/
 def agent (cmd : Mochi.Impl.Agent.ACmd) : IO UInt32 := do
-  let mut inp : Mochi.Impl.Agent.Input := {}
-  if let some d := cmd.dir? then
-    if ← (d : System.FilePath).isDir then
-      inp := { inp with files := ← walk d [], base := ← readOrEmpty (Mochi.Impl.Agent.baseFile d),
-                        reads := ← readOrEmpty (Mochi.Impl.Agent.readsFile d) }
-  let now ← Std.Time.Timestamp.now
-  inp := { inp with now := now.toMillisecondsSinceUnixEpoch.toInt.toNat }
-  let inp' := inp
+  let inp' ← agentInput cmd
   runProc (fun co cl => let (b, m) := Mochi.Crash.batchOf (Mochi.Impl.Agent.runA cmd inp' co cl); (b, m, []))
     .bootO (none, [], []) false
 
-/-- Hold an exclusive lock on `.mochi/lock` for the rest of the process, so
-`mochi` processes run one at a time (the store protocol's model has one). -/
-def lockStore : IO (Option IO.FS.Handle) := do
-  if ← (mochiDir : System.FilePath).isDir then
-    let h ← IO.FS.Handle.mk ((mochiDir : System.FilePath) / "lock") .append
-    h.lock (exclusive := true)
-    return some h
-  return none
+/-! ## Remote commands (C18)
+
+`--remote URL` agent commands, `clone` and `pull` talk to `mochid` over
+HTTPS with `curl`. Nothing curl returns is trusted: the core decodes the reply
+(`Remote.decodeResp`) and checks it (`Remote.clientActs`, `Remote.pullApply`). -/
+
+/-- The remote's bearer token: `MOCHI_TOKEN`, else `~/.config/mochi/token`. -/
+def remoteToken : IO (Option String) := do
+  if let some t ← IO.getEnv "MOCHI_TOKEN" then return some t
+  let some home ← IO.getEnv "HOME" | return none
+  let f : System.FilePath := home ++ "/.config/mochi/token"
+  if ← f.pathExists then return some (← IO.FS.readFile f) else return none
+
+/-- POST `body` to `url` with `curl`; the response body, or an error. The
+token (`remoteToken`) is sent as a bearer token (through a private header
+file, not the command line). -/
+def httpPost (url : String) (body : ByteArray) : IO (Except String ByteArray) := do
+  let tok ← remoteToken
+  let hdr ← match tok with
+    | some t =>
+      let (h, p) ← IO.FS.createTempFile
+      h.putStr s!"Authorization: Bearer {t.trimAscii}\n"; h.flush
+      pure (some p)
+    | none => pure none
+  let args := #["-sS", "--fail-with-body", "-X", "POST", "-H", "Content-Type: application/octet-stream",
+    "--data-binary", "@-"] ++ (match hdr with | some p => #["-H", s!"@{p}"] | none => #[]) ++ #[url]
+  try
+    let child ← IO.Process.spawn { cmd := "curl", args, stdin := .piped, stdout := .piped, stderr := .piped }
+    child.stdin.write body; child.stdin.flush
+    let (_, child) ← child.takeStdin
+    let errTask ← IO.asTask child.stderr.readToEnd
+    let out ← child.stdout.readBinToEnd
+    let err ← IO.ofExcept errTask.get
+    let code ← child.wait
+    if code = 0 then return .ok out
+    let text := (String.fromUTF8? out).getD ""
+    return .error s!"error: the remote refused or could not be reached ({err.trimAscii}) {text.trimAscii}\n"
+  finally
+    if let some p := hdr then try IO.FS.removeFile p catch _ => pure ()
+
+/-- `mochi CMD --remote URL`: the agent command on the remote's store. -/
+def remoteAgent (url : String) (cmd : Mochi.Impl.Agent.ACmd) : IO UInt32 := do
+  let inp ← agentInput cmd
+  let req := Mochi.Remote.encodeReq (.agent cmd inp)
+  match ← httpPost (Mochi.Remote.endpoint url) req.toByteArray with
+  | .error e => (← IO.getStderr).putStr e; return 1
+  | .ok b =>
+    let acts := Mochi.Remote.clientActs cmd (Mochi.Remote.decodeResp b.toList)
+    let ok ← performAll acts
+    return codeOf acts ok
+
+/-- The store protocol's boot, up to its report: the store's bytes. -/
+partial def bootRead (c : Mochi.Crash.Ctl) : IO (Option (Bytes × Bytes)) :=
+  match Mochi.Crash.walNext c with
+  | .call x k => do bootRead (k (← sys x))
+  | .emit (.recovered ..) _ => return Mochi.Crash.loadedOf c
+  | .emit _ k => bootRead k
+  | _ => return none
+
+/-- `mochi pull`: the remote's changes after the local store's, appended as
+one batch of the store protocol. -/
+def pull (url : String) : IO UInt32 := do
+  let some (co, cl) ← bootRead .bootO | do
+    (← IO.getStderr).putStr "error: a system call failed; the next mochi command will recover the store\n"; return 1
+  match ← httpPost (Mochi.Remote.readEndpoint url) (Mochi.Remote.encodeReq (Mochi.Remote.pullReq co cl)).toByteArray with
+  | .error e => (← IO.getStderr).putStr e; return 1
+  | .ok b =>
+    let some r := Mochi.Remote.decodeResp b.toList | do
+      (← IO.getStderr).putStr "error: malformed reply from the remote\n"; return 1
+    runProc (fun co' cl' => let (b, m) := Mochi.Remote.pullMake co cl r co' cl'; (b, m, [])) .bootO (none, [], []) false
+
+/-- `mochi clone URL [DIR]`: a new store in `DIR` holding the remote's. -/
+def clone (url dir : String) : IO UInt32 := do
+  if ← ((dir : System.FilePath) / mochiDir).pathExists then
+    (← IO.getStderr).putStr s!"error: {dir} already has a store\n"; return 1
+  IO.FS.createDirAll dir
+  IO.Process.setCurrentDir dir
+  let code ← pull url
+  if code = 0 then IO.FS.writeFile Mochi.Remote.remoteFile (url ++ "\n")
+  return code
+
+/-- The remote a store was cloned from. -/
+def savedRemote : IO (Option String) := do
+  let f : System.FilePath := Mochi.Remote.remoteFile
+  if ← f.pathExists then return some (← IO.FS.readFile f).trimAscii.toString else return none
 
 def run (args : List String) : IO UInt32 := do
+  -- remote commands (C18)
+  match args with
+  | ["clone", url] => return ← clone url "."
+  | ["clone", url, dir] => return ← clone url dir
+  | "pull" :: rest =>
+    unless ← (mochiDir : System.FilePath).pathExists do
+      (← IO.getStderr).putStr "error: no .mochi here (use mochi clone URL)\n"; return 1
+    let url ← match rest with
+      | [u] => pure (some u)
+      | _ => savedRemote
+    let some url := url | do (← IO.getStderr).putStr "usage: mochi pull [URL]\n"; return 2
+    return ← pull url
+  | _ => pure ()
+  if let (some url, "search" :: q) := Mochi.Remote.takeRemote args then
+    match ← httpPost (Mochi.Remote.readEndpoint url) (Mochi.Remote.encodeReq (.search q)).toByteArray with
+    | .error e => (← IO.getStderr).putStr e; return 1
+    | .ok b =>
+      let acts := Mochi.Remote.readActs (Mochi.Remote.decodeResp b.toList)
+      return codeOf acts (← performAll acts)
+  if let (some url, rest) := Mochi.Remote.takeRemote args then
+    let some cmd := Mochi.Impl.Agent.parseA rest | do
+      (← IO.getStderr).putStr Mochi.Impl.Agent.usageA; return 2
+    return ← remoteAgent url cmd
   -- agent workflow commands (C13)
   if let some cmd := Mochi.Impl.Agent.parseA args then
     unless ← (mochiDir : System.FilePath).pathExists do

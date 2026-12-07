@@ -397,4 +397,20 @@ theorem toList_lookup {β : Type} (m : Std.HashMap Nat β) (x : Nat) : m.toList.
       have := Std.HashMap.mem_toList_iff_getElem?_eq_some.1 hp
       rw [hpx, h] at this; cases this
 
+theorem lookup_map_entL (l : List (Nat × ByteArray)) (x : Nat) :
+    (l.map BA.entL).lookup x = (l.lookup x).map (·.toList) := by
+  induction l with
+  | nil => rfl
+  | cons p l ih =>
+    obtain ⟨i, b⟩ := p
+    by_cases h : x = i
+    · subst h; simp [BA.entL, List.lookup]
+    · have h' : (x == i) = false := by simp [h]
+      simp [BA.entL, List.lookup, h', ih]
+
+/-- A text map, as the reference's list of texts. -/
+theorem toList_lookupL (m : Std.HashMap Nat ByteArray) (x : Nat) :
+    (m.toList.map BA.entL).lookup x = m[x]?.map (·.toList) := by
+  rw [lookup_map_entL, toList_lookup]
+
 end Mochi.Impl.Fast

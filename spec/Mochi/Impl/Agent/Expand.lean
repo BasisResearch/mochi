@@ -91,7 +91,15 @@ theorem storeOfF_eq (st : FState) : storeOfF st = (Mochi.Forge.Api.Src.ofF st).s
 field by field: a structure update of `Src.ofF` would compute its store. -/
 def srcOfF (st : FState) : Mochi.Forge.Repo.Src :=
   ⟨storeOfF st, st.main.toList, fun f => FL.flatten st.env (st.head.get (fileKey f)).asLines,
-    (st.head.get treePath).treeOps.toList, fun x => st.texts[x]?⟩
+    (st.head.get treePath).treeOps.toList, fun x => st.texts[x]?.map (·.toList)⟩
+
+/-- `srcOfF` with its store already expanded (`S = storeOfF st`), so a caller
+that holds the store does not expand it again. -/
+def srcWith (st : FState) (S : List (Change repoRegistry)) : Mochi.Forge.Repo.Src :=
+  ⟨S, st.main.toList, fun f => FL.flatten st.env (st.head.get (fileKey f)).asLines,
+    (st.head.get treePath).treeOps.toList, fun x => st.texts[x]?.map (·.toList)⟩
+
+theorem srcWith_eq (st : FState) : srcWith st (storeOfF st) = srcOfF st := rfl
 
 theorem srcOfF_eq (st : FState) : srcOfF st = Mochi.Forge.Api.Src.ofF st := by
   have h := storeOfF_eq st

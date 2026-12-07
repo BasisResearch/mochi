@@ -29,7 +29,7 @@ theorem Inv.fileLines_eq {v : FView} (hv : v.env = st.env) (f : Tree.Inode)
   have : (st.absView v).get (fileKey f) = RC.lines (FL.abs st.env (st.exLine (fileKey f))
       (v.get (fileKey f)).asLines) := rfl
   rw [this]
-  simp only [RC.asLines, absView, toList_lookup]
+  simp only [RC.asLines, absView, toList_lookupL, Option.map_map, Function.comp_def]
 
 theorem Inv.checkout_eq {v : FView} (hv : v.env = st.env)
     (hok : ∀ f, st.FOK (fileKey f) (v.get (fileKey f))) : v.checkout = checkout (st.absView v) := by

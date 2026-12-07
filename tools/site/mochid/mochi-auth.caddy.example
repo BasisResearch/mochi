@@ -1,0 +1,7 @@
+# /etc/caddy/mochi-auth.caddy (owner caddy, mode 600): landing needs the bearer token.
+# Everything else under /api/ (pull/clone on /api/v1/read, the forge) is public.
+@unauthorized {
+	path /api/v1
+	not header Authorization "Bearer TOKEN"
+}
+respond @unauthorized "unauthorized: set MOCHI_TOKEN or ~/.config/mochi/token\n" 401

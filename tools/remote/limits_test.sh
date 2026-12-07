@@ -1,0 +1,82 @@
+#!/bin/sh
+# The daemon's limits (C18 daemon, Remote/Limits.lean): the token, size caps,
+# slow heads, bounded reads with landings still admitted, the read soft cap,
+# and the landing time cap (the daemon stops; nothing is landed; it restarts
+# with the same state).
+# Usage: tools/remote/limits_test.sh   (after `lake build mochi mochid`)
+set -e
+R=$(cd "$(dirname "$0")/../.." && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi
+T=$(mktemp -d); cd "$T"
+DPID=
+trap '[ -n "$DPID" ] && kill -9 $DPID 2>/dev/null; rm -rf "$T"' EXIT
+fail() { echo "FAIL: $1"; echo "--- daemon log:"; tail -10 "$T/daemon.log"; exit 1; }
+PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT
+export MOCHI_TOKEN=test-token
+echo test-token > token
+
+mkdir S C src
+for i in $(seq 40); do printf 'def f%s():\n    return %s\n' $i $i > src/m$i.py; done
+(cd S && $M init >/dev/null && $M snapshot --agent setup ../src >/dev/null)
+start() {
+  (cd S && exec "$B/mochid" serve --port $PORT --token-file ../token "$@") >> daemon.log 2>&1 & DPID=$!
+  for w in $(seq 200); do curl -s -o /dev/null "$URL/api" 2>/dev/null && return 0; sleep 0.05; done
+  fail "the daemon did not start"
+}
+code() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
+
+start --reads 1 --head-ms 1000
+# the token
+[ "$(code -X POST --data-binary x "$URL/api/v1")" = 401 ] || fail "landing route without a token"
+[ "$(code -X POST -H 'Authorization: Bearer nope' --data-binary x "$URL/api/v1")" = 401 ] || fail "wrong token"
+[ "$(code -X POST -H 'Authorization: Bearer test-token' --data-binary x "$URL/api/v1")" = 200 ] || fail "right token"
+(cd C && $M workspace new w --base head --remote $URL >/dev/null) || fail "workspace with the token"
+# size caps, refused from the head (no body is sent)
+[ "$(code -X POST -H 'Content-Length: 70000' -H 'Expect:' --data-binary x "$URL/api/v1/read")" = 413 ] || fail "read cap"
+s=$(printf 'POST /api/v1 HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer test-token\r\nContent-Length: 999999999999\r\n\r\n' |
+  nc -w 3 127.0.0.1 $PORT | head -1)
+case "$s" in *413*) ;; *) fail "landing cap: $s" ;; esac
+# chunked bodies
+[ "$(code -X POST -H 'Transfer-Encoding: chunked' --data-binary x "$URL/api/v1/read")" = 411 ] || fail "chunked"
+# a slow head is cut off at the head deadline
+s=$( (printf 'GET /api HTTP/1.1\r\n'; sleep 2) | nc -w 4 127.0.0.1 $PORT | head -1)
+case "$s" in *400*) ;; *) fail "slow head: $s" ;; esac
+echo "token, size caps, chunked and slow heads: refused"
+
+# reads beyond the bound get 503, while a landing is still admitted and lands
+pids=
+for i in $(seq 60); do (code "$URL/api/forge/bundle" > r$i) & pids="$pids $!"; done
+echo '# while reads run' >> C/ws/w/m1.py
+(cd C && $M land w --remote $URL > land.out) || fail "landing during reads: $(cat C/land.out)"
+wait $pids
+codes=$(for f in r*; do cat $f; echo; done)
+ok=$(printf '%s\n' "$codes" | grep -c '^200$' || true); busy=$(printf '%s\n' "$codes" | grep -c '^503$' || true)
+[ $((ok + busy)) -eq 60 ] || fail "reads answered other than 200/503: $(printf '%s\n' "$codes" | sort | uniq -c)"
+[ "$busy" -gt 0 ] || fail "no read was refused with one read slot"
+grep -q landed C/land.out || fail "the landing did not land"
+echo "60 parallel reads with 1 slot: $ok answered, $busy refused (503); the landing landed meanwhile"
+kill -9 $DPID; DPID=
+
+# the landing time cap. A plan that ends past the cap is refused ('not
+# landed', nothing written); a plan still running at the cap stops the daemon
+# (it cannot be interrupted), after the same reply; the restart lands it.
+start --land-hard-ms 1
+cp S/.mochi/log log.before
+echo '# capped' >> C/ws/w/m2.py
+set +e; out=$(cd C && $M land w --remote $URL 2>&1); set -e
+case "$out" in *"exceeded the server's time cap"*) ;; *) fail "landing cap reply: $out" ;; esac
+cmp -s log.before S/.mochi/log || fail "a capped landing wrote to the log"
+kill -9 $DPID 2>/dev/null || true
+# big enough to still be planning at the watchdog's first look past the cap
+# (it looks every 100 ms), however fast the landing path gets
+for i in $(seq 6000); do printf 'def g():\n    return %s\n' $i > C/ws/w/big$i.py; done
+start --land-hard-ms 150
+set +e; out=$(cd C && $M land w --remote $URL 2>&1); set -e
+case "$out" in *"exceeded the server's time cap"*) ;; *) fail "big landing cap reply: $out" ;; esac
+sleep 1
+kill -0 $DPID 2>/dev/null && fail "the daemon did not stop with a plan running past the cap"
+grep -q "exceeded the time cap while being planned" daemon.log || fail "no log of the stop"
+cmp -s log.before S/.mochi/log || fail "a capped landing wrote to the log"
+start
+(cd C && $M land w --remote $URL >/dev/null) || fail "landing after the restart"
+echo "landing time cap: refused when the plan ended late; stopped the daemon when still planning; nothing written either way; the restarted daemon lands it"
+echo PASS

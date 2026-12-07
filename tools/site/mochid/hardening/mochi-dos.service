@@ -1,0 +1,10 @@
+[Unit]
+Description=per-source connection limits on the web ports (mochi)
+After=network-pre.target
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/mochi/mochi-dos.nft
+ExecStop=/usr/sbin/nft delete table inet mochi_dos
+[Install]
+WantedBy=multi-user.target

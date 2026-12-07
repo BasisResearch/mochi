@@ -1,0 +1,46 @@
+#!/bin/sh
+# After landings on the canonical store /srv/mochi (run by mochi-mirror.path):
+# rebuild the forge site from the canonical store: the project list at / and each
+# project at /<project>/ (C16, tools/forge_site.py). Add a project by adding a
+# `NAME=STORE` argument. /forge.html keeps the old URL working. The page carries
+# every answer but the blames: those are one JSON per file under /<project>/blame/,
+# what a change edited is under /<project>/change/, each live file's bytes are under
+# /<project>/raw/ (so a README's images load), and /<project>/bundle.json serves the
+# Download bundle link and the search box. Caddy serves them all as static files.
+# The site is built beside the live one and swapped in entry by entry, so the other
+# pages in $WWW (experiment, fleet) are left alone. The GitHub mirror is secondary
+# and runs on its own timer (mochi-github-sync).
+# Repeats while the log keeps changing, so the last landing is never missed.
+set -u
+STORE=/srv/mochi; SRC=${MOCHI_SITE_SRC:-/srv/mochi-site-src}; WWW=/var/www/mochi
+SITEBIN=$SRC/spec/.lake/build/bin/mochi  # the site build: main, ahead of the running mochid
+stamp() { stat -c '%s %Y' $STORE/.mochi/log; }
+while :; do
+  before=$(stamp)
+  cd $STORE
+  B=$WWW/.build
+  rm -rf $B
+  if MOCHI_BIN=$SITEBIN python3 $SRC/tools/forge_site.py $B mochi=$STORE \
+      --title "Mochi forge" --clone https://mochi.kirancodes.me --changes 0 >/dev/null; then
+    cat > $B/forge.html <<'HTML'
+<!doctype html>
+<meta charset="utf-8">
+<title>Mochi forge</title>
+<meta http-equiv="refresh" content="0; url=./mochi/">
+<p><a href="./mochi/">The forge moved to /mochi/.</a>
+HTML
+    for e in $B/* ; do
+      n=$(basename "$e")
+      if [ -d "$e" ]; then
+        rm -rf "$WWW/.old-$n"; [ -e "$WWW/$n" ] && mv "$WWW/$n" "$WWW/.old-$n"
+        mv "$e" "$WWW/$n"; rm -rf "$WWW/.old-$n"
+      else
+        mv -f "$e" "$WWW/$n"
+      fi
+    done
+  else
+    echo "mochi-after-land: forge_site.py failed" >&2
+  fi
+  rm -rf $B
+  [ "$(stamp)" = "$before" ] && break
+done

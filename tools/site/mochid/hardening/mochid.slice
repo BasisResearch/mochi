@@ -1,0 +1,6 @@
+# /etc/systemd/system/mochid.slice: all mochid requests together get at most a
+# third of the box's memory and half its CPU, so the site, SSH and the
+# experiment runs keep working under a flood.
+[Slice]
+MemoryMax=40G
+CPUQuota=1600%

@@ -58,7 +58,7 @@ mogi import --history --mochi path/to/git-repo   # git history into a Mochi repo
 mogi export path/to/git-repo --branch main      # Mochi's main as a git commit
 ```
 
-`mochi search` answers questions about declarations and history: which change and agent wrote a line and with what stated intent, what a proof depends on, and which `sorry`s are still open. `mochi forge` is Mochi's query interface for tools and dashboards, and returns changes, files, conflicts and blame as JSON.
+`mochi search` answers questions about declarations and history: which change and agent wrote a line and with what stated intent, what a proof depends on, and which `sorry`s are still open. `mochi forge` is Mochi's query interface for tools and dashboards, and returns changes, files, conflicts, blame, a directory's entries, a path's history, what one change edited, and search, as JSON. `tools/forge_site.py` turns those answers into a static forge site — a project list and a GitHub-style page per project — which is what [mochi.kirancodes.me](https://mochi.kirancodes.me) serves.
 
 ## Project structure
 
@@ -70,8 +70,8 @@ mogi export path/to/git-repo --branch main      # Mochi's main as a git commit
 |   `-- lakefile.lean
 |-- docs/            design, plans, proof plans, trusted base
 |-- tools/           brute-force testers, sweeps, experiment harness
-|-- viewer/          static forge viewer
-|-- assets/          logo
+|-- viewer/          static forge viewer (one page, every view a forge answer)
+|-- assets/          logo, and its line-art version for the forge header
 `-- coord/           the project board and its dashboard
 ```
 

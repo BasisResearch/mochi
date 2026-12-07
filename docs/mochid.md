@@ -1,0 +1,153 @@
+# mochid and remote commands (C18)
+
+`mochid` holds the canonical Mochi store and serves it at
+`https://mochi.kirancodes.me`. Clients clone, pull and land over HTTPS. Every
+landing goes through the proved landing engine (`Agent.runA`, the same core
+the local `mochi land` runs) and the crash-safe store protocol (`Crash.wal`).
+After each landing the box mirrors `main` to GitHub with `mogi export`.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `mochi clone URL [DIR]` | Makes a store in `DIR` (default `.`) that holds the remote's, byte for byte, and records `URL` in `DIR/.mochi/remote`. |
+| `mochi pull [URL]` | Appends the remote's changes after the local store's as one batch. It is refused, and nothing changes, if the local store has changes the remote does not. |
+| `mochi workspace new NAME --base N\|head --remote URL` | Checks out a workspace from the remote store. No local store is needed. |
+| `mochi land [...] WS --remote URL` | Lands the workspace on the remote store. Output, exit codes and JSON are exactly the local command's (`docs/agent-workflow.md`). |
+| `mochi conflicts --remote URL`, `mochi resolve ID... --workspace WS --remote URL` | The same, for the other agent commands (`obligations`, `claim`, `release`, `workspace rm` too). |
+
+Landing needs the token, given as `MOCHI_TOKEN` or in `~/.config/mochi/token`.
+It lives in `/etc/caddy/mochi-token` on the box. Clone, pull and the forge are
+public.
+
+A typical agent loop:
+
+```
+mochi workspace new alice --base head --remote https://mochi.kirancodes.me
+# edit ws/alice ...
+mochi land --intent "fix the parser" alice --remote https://mochi.kirancodes.me --json
+```
+
+## HTTP API
+
+Caddy terminates TLS and proxies `/api/*` to `mochid` on `127.0.0.1:7878`.
+Static pages (`/` → `forge.html`, `fleet.html`, `experiment.html`) are served
+as before.
+
+| Route | Body | Answer |
+| --- | --- | --- |
+| `POST /api/v1` (token) | encoded `Req` (`Remote/Wire.lean`) | encoded `Resp` |
+| `POST /api/v1/read` | encoded `Req`: `pull` or `forge` only | encoded `Resp` |
+| `GET /api/forge/changes\|files\|conflicts\|bundle` | | the forge answer as JSON (`docs/forge-api.md`) |
+| `GET /api/forge/blame/PATH` | | per-hunk provenance of `PATH` on `main` |
+
+## What is proved (`spec/Mochi/Remote/`, no `sorry`, standard axioms)
+
+- **Remote landing = local landing.**
+  - `remote_eq_local`: for every agent command, input and store, `mochid`'s plan for the client's encoded request has the batch the local `mochi` process appends (`batchOf (runA cmd inp o l)`, with the server's clock). The server performs exactly the local messages that are event-log lines, in order. After the reply's round trip, the client receives exactly the other local messages, in order.
+  - `client_performs`: the client then performs exactly those messages, provided they stay inside the workspace (`clientOk`).
+  - `remote_effect`: in a model with separate server files, client files and output (`World`), the two halves together have the local messages' effect.
+  - Because the batch is identical, every theorem about the store files carries over to remote landings: `land_store`, `reportData_spec`, `agent_twin`, `twin_outputs`, the forge's `serve_twin`.
+- **Wire format.** `decodeReq_encodeReq` and `decodeResp_encodeResp`: decoding gives back exactly what was encoded. `encodeReq_inj` and `encodeResp_inj`: the encodings are injective. The encodings are built from `Impl/Codec.lean`'s proved codecs, with a version byte.
+- **Acknowledged remote landings survive a server crash.**
+  - `pNext` is the whole control of one `mochid` process, written as a pure machine over `Crash.walNext`. The shell only interprets it.
+  - `proc_run`: every run of the machine is a `Crash.Run` from boot with the same observations. So the server's processes, run one at a time under the store lock with kills and power losses between them, form a `CliTrace`, and `cli_t10` and `cli_t10_stable` apply.
+  - `deliver_acked`: the machine delivers a plan with batch `b`, which sends the reply, only immediately after the observations `begin b` and `ack`.
+  - `acked_survives` (from `t10`) and `reply_survives`: once the reply to a landing has been sent, every later recovery holds that landing's objects and records whole.
+- **Landing twice is landing once** (`Remote/Idem.lean`). The idempotency key is the request itself: agent, intent, base and exact workspace. The landing's own batch records it durably, because the key is the change the landing makes.
+  - `Agent.priorLanding` finds the first change on `main` with that key. `land` and `resolve` check for it before anything else and, on a match, reply through `Agent.retryActs`: no batch, the original change id, the base moved to it.
+  - `Agent.landChecked` makes a landing only if a retry would find it; otherwise it refuses with no batch.
+  - `land_twice`, `resolve_twice`: if a landing appends batch `b`, the same request (at any later time) on the store with `b` appended appends nothing and replies as the retry of the change it made. `remote_land_twice` states the same for `mochid`'s plan.
+  - With `reply_survives`, this covers a crash between the durable append and the reply. Every recovery that holds `b` (all later ones, once `b` is acknowledged) answers the retry with the original change. A recovery without `b` means the landing was never acknowledged, and the retry lands normally.
+- **Clone and pull.**
+  - `pullReply_spec` and `pull_eq`: after a pull reply, the client's files are the server's. This assumes no hash collision between the client's objects and the server's prefix of the same length.
+  - `pullApply_batch`: the batch the client appends is exactly the reply's bytes, and the resulting store loads.
+  - The append goes through the store protocol, so `cli_t10` covers a crash during a clone or pull.
+
+## Evidence
+
+- `tools/remote_test.sh` (macOS and the box) runs the C13 workflow twice. One run is local: store and workspaces in one directory. The other is remote: `--remote` against `mochid` serving a twin store. The 18 commands cover new/rm, stale, conflicted, resolve, refusals and obligations. Both runs must give identical output and exit codes, identical workspaces, byte-identical `objects` and `log`, and the same event log apart from timestamps. The script also checks that clone and pull are byte-identical to the server, that a diverged pull is refused without changes, that the forge answers over HTTP, and that malformed requests and an unreachable remote are refused.
+- `tools/remote/crash_test.sh` makes 150 edits and retries each landing until its reply arrives, while `mochid` processes are SIGKILLed at random points. Every acknowledged landing is on the server afterwards, the store loads, and the log holds exactly one change per edit. Some retries are answered with the original change, after a kill between the durable append and the reply.
+- `tools/remote/retry_test.sh` re-sends a landing with the workspace's marker restored. It covers a retry straight away, a stale landing, a conflicted one retried after another landing, a `resolve` retried after main moved, and a retry through `mochid`. In every case the store files are byte-identical, the output and exit code are identical, and the base moves to the original change. A later landing of the same content from a new base is a new change. A kill keeps the page cache, so this tests ordering; power loss is covered by the proof.
+- **Live.** The canonical store `/srv/mochi` was seeded from the import of GitHub's `main`. Change 6, a sync of git `main` 9a1a50f, was landed through `https://mochi.kirancodes.me` in 25 s. A public clone's head checkout equals `git archive main` exactly.
+
+## Deployment (`tools/site/mochid/`, `install.sh`)
+
+- `mochid.socket` (`Accept=yes`, inetd style) starts one `mochid@.service` process per connection. The process runs as user `mochi` in `/srv/mochi`, with `ProtectSystem=strict` and write access to the store only. The store lock serialises processes (`lockStore`), which is the protocol's one-process model.
+- `mochi-mirror.path` watches `/srv/mochi/.mochi/log` and runs `mochi-after-land` after each landing. That script runs `mogi export` into `/srv/mochi-mirror` (checked by `exportCheck_sound`), then commits the exported tree on `mochi-main` with the previous mirror commit as parent, pushes `origin mochi-main`, and rebuilds `forge.html` from the canonical store. The old `mochi-forge.timer`, which re-imported GitHub's `main`, is disabled.
+- `sync-from-git.sh [REV]` lands a git revision's tree through `mochid`. It is a stopgap until agents land in Mochi directly.
+
+## Gaps
+
+- **The GitHub push needs a deploy key (C18-B1).** The box's key, `/var/lib/mochi/.ssh/id_ed25519.pub`, needs write access to BasisResearch/mochi. Until then the mirror commits pile up on `/srv/mochi-mirror` `mochi-main`. The mirror deliberately writes `mochi-main`, not `main`, while agents still push git `main`. Switching it is a decision for the lead.
+- **Retried landings are matched by content.** A retry is recognised by agent, intent, base and exact workspace content, so two clients that land identical content under the same workspace name, intent and base count as one landing. A landing whose workspace P4 rewrote (`p4_dropped` not empty) is not matched: its snapshot is not the workspace, so retrying it lands again. A retry's report is recomputed on the store as it was just after the landing. It prints the same lines, and its only event is `land_retry`.
+- **Trusted:** Caddy (TLS, token check), systemd (one process per connection), `curl` on the client (only its exit status; its output is decoded and checked by the core), and the shells listed in `docs/TCB.md`. There is no TLS or HTTP in the verified code, matching design §4, which assumes transport encryption from outside.
+- `remote_effect`'s `World` keeps the server's and the client's files apart by construction. Locally, both live in one directory, where `Agent.safeWrite` and `validWsName` keep workspace writes out of the store.
+- Executable bits are not recorded (C13). The mirror's files are mode `100644`.
+
+## The long-running daemon (`mochid serve`)
+
+Status: **built and tested on m1-mochid, not deployed.** The box still runs one process per connection. `tools/site/mochid/switch-daemon.sh` switches it, and the lead is to be told before it runs.
+
+### Shape
+
+- **One process.** `mochid serve` listens on 127.0.0.1:7878 (`Std.Async.TCP`; Caddy still terminates TLS and proxies `/api/*`). systemd runs it as `Type=simple` with `Restart=always`, replacing the per-connection socket units. It holds the store lock for its whole life, so no other process writes the store.
+- **Boot** is the store protocol's boot, unchanged (`Crash.walNext` from `bootO`). Recovery reports the objects and records. The daemon loads them with `FState.load` and builds the read indexes before it accepts connections.
+- **The cache** is a value `Snap` = the objects bytes `o`, the log bytes `l`, `st = FState.load o l`, the forge source `srcOfF st` with its blame index, and the search index. The current `Snap` sits in one reference. A reader takes the value and never sees a half-updated one.
+- **Reads** (pull/clone, forge, search) are pure functions of a `Snap` and run in parallel with each other and with a landing.
+- **Landings** go through a single landing worker, in arrival order. For each, the worker:
+  1. computes the plan from the current `Snap` with the proved engine (`runA`, split into loading plus `runAOn st`);
+  2. hands its batch to the protocol's serve loop (`begin`, append objects, `fsync`, append records, `fsync`, `ack`), the same steps `walNext` already takes for many batches after one boot;
+  3. after `ack` only, builds the next `Snap` by extending the old one with the batch, publishes it, and sends the reply.
+  A failed append or repair stops the daemon, as it stops a process today. systemd restarts it and boot recovers.
+
+### What is proved (no `sorry` or `native_decide`; standard axioms only)
+
+1. **`load_append`** (`Impl/Fast/LoadAppend.lean`, incremental load): if `FState.load o l = ok st`, then `FState.load (o ++ frames xs) (l ++ frames ys) = st.extend xs ys`. `extend` puts the new objects and replays the new records. The key lemma is that `submit`, `land` and `replay` neither read nor write `objs` beyond lookups that already succeed. The daemon updates its cache with `extend`, at a cost proportional to the batch, and `landChecked` uses it instead of a full reload.
+2. **`daemon_run`** (`Remote/Daemon.lean`): every run of the daemon's control machine `dNext` is a `Crash.Run` of `walNext` from boot with the same observations. So the daemon's life, with kills and power losses and restarts, is a `CliTrace`, and **T10 (`cli_t10`, `cli_t10_stable`) holds unchanged**. Also `daemon_acked`: a reply to a landing is sent only right after that landing's `begin b; ack`, so `reply_survives` carries over.
+3. **`daemon_snaps`**: the first snapshot the daemon publishes is the load of the bytes recovery reported. Each delivery publishes the previous snapshot extended by the batch just acknowledged (none for a plan without a batch), and that plan was made on the previous snapshot. Every snapshot is `SnapOK` (`st = FState.load o l`, by 1). So the in-memory state is a cache of the durable log.
+4. **`restart_extends`** (proved): if the next boot recovers the cache's bytes followed by whole frames, the rebuilt state is the cache's state extended by them, which is the cached state itself when there are none. **Checked, not proved:** that nothing but a prefix of the one batch in flight comes after the cache's bytes. `t10` constrains each recovery separately, and proving this would need the ghost-state invariant of `Crash/Main.lean` (`T10Inv`) extended to the daemon. `daemon_crash_test.sh` checks it: killed at quiet points, the restarted daemon answers byte-for-byte as before. A landing in flight was never acknowledged; when it is whole in the store, its retry is answered by `land_twice`.
+5. **Same answers as from disk** (`planOn_agent`, `planOn_pull`, `planOn_search`, `planOn_forge`): on a `SnapOK` snapshot, the daemon's plan is the one-shot server's `plan` on the snapshot's bytes. Forge answers are `Forge.Api.serve`. `planOn_error`: a snapshot that does not load plans no batch. With `remote_eq_local` and `land_twice`, a landing through the daemon has the same effect as a local one, and a retried one is answered with the original change.
+6. **Limits** (`Remote/Limits.lean`): `admit_bounded`/`admitConn_bounded`/`release_bounded` (connections, reads and landings stay within their bounds), `landing_reserved` (a landing is admitted whenever fewer than `lands` are queued, however many reads run), `read_keeps_lands`, `checkHead_cap` (a declared body over its class's cap is refused before any body byte), `checkHead_auth` (a landing request passes only with the bearer token).
+
+### DoS limits (defaults; all in one place, `Limits.default`)
+
+| limit | read (public) | landing (token) |
+|---|---|---|
+| concurrent | 16 | 1 running + 8 queued, reserved (reads never use these slots) |
+| connections in flight | 64 in all; more get `503` at once | |
+| request head | 64 KiB, within 10 s | same |
+| request body | 64 KiB | 512 MiB, at least 1 MiB/s after 30 s |
+| time | `503` at 30 s; the daemon stops at 120 s | the daemon stops at 600 s (today's `RuntimeMaxSec`, not raised) |
+| memory | bounded by concurrency and response size | the daemon stops if its resident memory grows past 8 GiB during the landing |
+| response | a clone streams the store bytes, so no extra copy | |
+
+- **Why "the daemon stops".** Lean cannot interrupt a pure computation, so a per-request cap on time or memory can only be enforced by stopping the process (fail-stop). That is safe because of T10.
+  - A landing over its cap has not begun its batch: the watchdog never stops the daemon once `begin` has been observed. So the client is sent `503 … not landed` before the exit, and nothing is in the store.
+  - Every acknowledged landing survives the restart (`reply_survives`), and the restart rebuilds the cache (4).
+  - A reply lost to the stop is answered by a retry (`land_twice`).
+  - Reads are answered from indexes built once per landing, so a read costs about the size of its answer, and the 120 s stop exists only as a backstop.
+- **The token.** The daemon also checks the bearer token itself for the landing route, from a file named in the unit, in addition to Caddy. A local process on the box cannot use the reserved landing slots without the token either.
+
+### Trusted (TCB additions, `docs/TCB.md`)
+
+- The accept loop, connection threads, deadlines and the watchdog. This includes reading resident memory from `/proc/self/statm`; on macOS there is no memory watchdog, only the time caps.
+- The single reference holding the current `Snap`.
+- `Std.Async.TCP` (libuv), and systemd (`Restart=always`, a `MemoryMax` backstop above the per-landing cap).
+- They decide only *when* to run what the core plans. The order of system calls stays the proved machine's.
+
+### Checked by brute force
+
+- `tools/remote/daemon_crash_test.sh`: SIGKILL the daemon every 0.2–1.5 s during landings, which retry until answered, and restart it. Checked: (a) every acknowledged change is present and no landing is made twice; (b) at quiet points, the daemon's forge `bundle` and `search` answers are byte-identical to `mochi forge bundle`/`mochi search` replaying a copy of the files from scratch, which checks the cache against a full replay; (c) killed at a quiet point, the restarted daemon answers exactly as before.
+- `DAEMON=1 tools/remote_test.sh`: the 18-command local-vs-remote differential against the daemon. Stores, events, workspaces and output are identical.
+- `tools/remote/limits_test.sh` checks:
+  - the token (401 without or with a wrong one);
+  - size caps from the head (413), chunked bodies (411) and a slow head (400);
+  - 60 parallel reads with one read slot: the excess gets `503` while a landing is admitted and lands;
+  - the landing time cap: a plan that ended late is refused; a plan still running stops the daemon. Nothing is written in either case, and the restarted daemon lands it.
+
+### Switching the box (not done)
+
+Run `tools/site/mochid/switch-daemon.sh`. It installs `mochid.service` and the token for the daemon, disables `mochid.socket` and starts the daemon; Caddy is unchanged. To undo: `systemctl disable --now mochid.service; systemctl enable --now mochid.socket`. `mochid` with no arguments is still the one-shot process.
+
+Landing performance (the 3ba20be sync timing out) belongs to `land-perf`, not this plan. The daemon removes the per-request reload, but not the engine's own cost.

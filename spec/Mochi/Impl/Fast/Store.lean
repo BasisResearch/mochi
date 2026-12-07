@@ -3,6 +3,7 @@ import Mochi.Impl.Fast.Diff
 import Mochi.Impl.Store
 import Mochi.Impl.Encode
 import Mochi.Impl.Cli
+import Mochi.Impl.ByteArr
 
 /-!
 # Fast store: compact changes, indexed snapshots
@@ -45,7 +46,8 @@ structure CObj where
   reads : List Path
   info : Meta
   edits : List CEdit
-  texts : List (Nat × Bytes)
+  /-- the texts of the lines it inserts -/
+  texts : List (Nat × ByteArray)
 
 instance : Inhabited CObj := ⟨⟨0, [], [], ⟨"", ""⟩, [], []⟩⟩
 
@@ -61,7 +63,7 @@ def CObj.expandEdits (o : CObj) (base : Path → List Nat) : List CEdit → List
     ed :: o.expandEdits base (done ++ [e]) es
 
 def CObj.expand (o : CObj) (base : Path → List Nat) : ChangeObj :=
-  ⟨⟨o.id, o.deps, o.expandEdits base [] o.edits, o.reads, o.info⟩, o.texts⟩
+  ⟨⟨o.id, o.deps, o.expandEdits base [] o.edits, o.reads, o.info⟩, o.texts.map BA.entL⟩
 
 open Codec in
 def cedit : Codec CEdit where
@@ -87,7 +89,7 @@ def cedit : Codec CEdit where
 open Codec in
 def cobjC : Codec CObj :=
   iso (prod nat (prod (list nat) (prod (list pathC) (prod metaC
-      (prod (list cedit) (list (prod nat bytes)))))))
+      (prod (list cedit) (list (prod nat barr)))))))
     (fun (i, d, r, m, e, t) => ⟨i, d, r, m, e, t⟩)
     (fun o => (o.id, o.deps, o.reads, o.info, o.edits, o.texts)) fun _ => rfl
 
@@ -137,10 +139,121 @@ abbrev PMapF := Std.HashMap Path FRC
 
 def PMapF.get (m : PMapF) (p : Path) : FRC := m.getD p (FRC.empty p)
 
+/-! ## The fast object store
+
+`ObjStore` with each object as a `ByteArray`. `view` is the reference store it
+stands for; `put`, `get` and `getObj` commute with it (`put_view`,
+`get_view`, `getObj_view`), so every `ObjStore` fact transfers. -/
+
+structure FObjs where
+  objs : List (Cli.Hash × ByteArray) := []
+  deriving Inhabited
+
+namespace FObjs
+
+def view (s : FObjs) : ObjStore Cli.Hash := ⟨s.objs.map fun p => (p.1, p.2.toList)⟩
+
+/-- Lookup with `ObjStore`'s equality (from `DecidableEq`). -/
+def get (s : FObjs) (h : Cli.Hash) : Option ByteArray := @List.lookup _ _ instBEqOfDecidableEq h s.objs
+
+/-- Store `b` under its hash; `none` on a collision with different bytes. -/
+def put (b : Bytes) (s : FObjs) : Option (Cli.Hash × FObjs) :=
+  match s.get (objHash b) with
+  | some b' => if b'.toList = b then some (objHash b, s) else none
+  | none => some (objHash b, ⟨(objHash b, b.toByteArray) :: s.objs⟩)
+
+def putObj {α} (c : Codec α) (a : α) (s : FObjs) : Option (Cli.Hash × FObjs) := put (c.enc a) s
+
+def getObj {α} (c : Codec α) (s : FObjs) (h : Cli.Hash) : Option α :=
+  (s.get h).bind fun b => c.decode b.toList
+
+theorem lookup_view (l : List (Cli.Hash × ByteArray)) (h : Cli.Hash) :
+    @List.lookup _ _ instBEqOfDecidableEq h (l.map fun p => (p.1, p.2.toList)) =
+      (@List.lookup _ _ instBEqOfDecidableEq h l).map (·.toList) := by
+  induction l with
+  | nil => rfl
+  | cons p l ih =>
+    obtain ⟨k, b⟩ := p
+    by_cases hk : h = k
+    · subst hk; simp [List.lookup]
+    · have : (@BEq.beq _ instBEqOfDecidableEq h k) = false := by simp [hk]
+      simp only [List.map_cons, List.lookup, this, ih]
+
+theorem get_view (s : FObjs) (h : Cli.Hash) : s.view.get h = (s.get h).map (·.toList) :=
+  lookup_view s.objs h
+
+theorem put_view (b : Bytes) (s : FObjs) :
+    (s.put b).map (fun p => (p.1, p.2.view)) = ObjStore.put objHash b s.view := by
+  unfold put ObjStore.put
+  rw [get_view]
+  cases hg : s.get (objHash b) with
+  | none => simp [view, BA.toList_toByteArray]
+  | some b' =>
+    by_cases he : b'.toList = b
+    · simp [he]
+    · simp [he]
+
+theorem putObj_view {α} (c : Codec α) (a : α) (s : FObjs) :
+    (s.putObj c a).map (fun p => (p.1, p.2.view)) = ObjStore.putObj objHash c a s.view :=
+  put_view _ s
+
+theorem getObj_view {α} (c : Codec α) (s : FObjs) (h : Cli.Hash) :
+    s.getObj c h = ObjStore.getObj c s.view h := by
+  unfold getObj ObjStore.getObj
+  rw [get_view]
+  cases s.get h <;> rfl
+
+/-- `put` through the view: success and the new store's view. -/
+theorem put_some {b : Bytes} {s s' : FObjs} {h : Cli.Hash} (hp : s.put b = some (h, s')) :
+    ObjStore.put objHash b s.view = some (h, s'.view) := by
+  rw [← put_view, hp]; rfl
+
+theorem put_none {b : Bytes} {s : FObjs} (hp : s.put b = none) : ObjStore.put objHash b s.view = none := by
+  rw [← put_view, hp]; rfl
+
+theorem putObj_some {α} {c : Codec α} {a : α} {s s' : FObjs} {h : Cli.Hash} (hp : s.putObj c a = some (h, s')) :
+    ObjStore.putObj objHash c a s.view = some (h, s'.view) := put_some hp
+
+theorem getObj_putObj {α} (c : Codec α) {a : α} {s s' : FObjs} {h : Cli.Hash}
+    (hp : s.putObj c a = some (h, s')) : s'.getObj c h = some a := by
+  rw [getObj_view]; exact ObjStore.getObj_putObj objHash c (putObj_some hp)
+
+theorem view_keys (s : FObjs) : s.view.objs.map (·.1) = s.objs.map (·.1) := by
+  simp [view, List.map_map, Function.comp_def]
+
+/-- One `put` in a fold over frames. -/
+def putF (s : FObjs) (b : Bytes) : Option FObjs := (s.put b).map (·.2)
+
+/-- Every object of `X` is in `Y`. -/
+def Ext (X Y : FObjs) : Prop := ∀ k x, X.get k = some x → Y.get k = some x
+
+theorem get_mono {b : Bytes} {s s' : FObjs} {h k : Cli.Hash} {x : ByteArray}
+    (hp : s.put b = some (h, s')) (hg : s.get k = some x) : s'.get k = some x := by
+  unfold put at hp
+  generalize objHash b = H at hp
+  cases hq : s.get H with
+  | some b' =>
+    rw [hq] at hp
+    by_cases he : b'.toList = b
+    · simp only [he, ↓reduceIte, Option.some.injEq, Prod.mk.injEq] at hp
+      obtain ⟨-, rfl⟩ := hp; exact hg
+    · simp [he] at hp
+  | none =>
+    rw [hq] at hp
+    simp only [Option.some.injEq, Prod.mk.injEq] at hp
+    obtain ⟨-, rfl⟩ := hp
+    by_cases hk : k = H
+    · subst hk; rw [hq] at hg; cases hg
+    · have : (@BEq.beq _ instBEqOfDecidableEq k H) = false := by simp [hk]
+      simp only [get, List.lookup, this] at hg ⊢
+      exact hg
+
+end FObjs
+
 /-! ## The fast state -/
 
 structure FState where
-  objs : ObjStore Cli.Hash := ObjStore.empty
+  objs : FObjs := {}
   log : List (Record Cli.Hash) := []
   env : Env := {}
   changes : Std.HashMap ChangeId CObj := {}
@@ -158,7 +271,7 @@ structure FState where
   /-- `some d`: the head is exactly change `d`'s snapshot (a linear history),
   so landing a change on `d` alone gives the head its new snapshot. -/
   headIs : Option ChangeId := none
-  texts : Std.HashMap Nat Bytes := {}
+  texts : Std.HashMap Nat ByteArray := {}
   nextId : Nat := 1
   nextChange : ChangeId := 1
   deriving Inhabited
@@ -212,6 +325,103 @@ def submit (o : CObj) (st : FState) : Option FState :=
     texts := o.texts.foldr (fun (i, b) m => m.insert i b) st.texts
     nextId := ((idsOf o).foldl max (st.nextId - 1)) + 1
     nextChange := max st.nextChange (o.id + 1) }
+
+/-! ### `submit` without scanning the change once per key
+
+`submit` finds each key's line ops by filtering every edit of the change, and
+the keys by `eraseDups` over every edit: keys × edits either way (a base
+import of 75,000 edits over 300 files spends seconds there on every load).
+`submitF` dedups with a set and buckets the line ops by key in one pass;
+`submit_eq_submitF` (`@[csimp]`): it is `submit`. -/
+
+/-- `eraseDups`, with a set of the elements seen. -/
+def dedupT : List Path → Std.TreeSet Path compare → List Path
+  | [], _ => []
+  | x :: l, s => if s.contains x then dedupT l s else x :: dedupT l (s.insert x)
+
+theorem dedupT_eq : ∀ (l : List Path) (s : Std.TreeSet Path compare),
+    dedupT l s = (l.filter fun x => !s.contains x).eraseDups
+  | [], _ => rfl
+  | x :: l, s => by
+    unfold dedupT
+    split
+    · next h => rw [dedupT_eq l s, List.filter_cons, h]; rfl
+    · next h =>
+      rw [dedupT_eq l _, List.filter_cons]
+      simp only [h, Bool.not_false, ite_true, List.eraseDups_cons, List.filter_filter]
+      congr 3
+      funext y
+      rw [Std.TreeSet.contains_insert]
+      by_cases hy : y = x
+      · subst hy; simp
+      · have h1 : (compare x y == Ordering.eq) = false :=
+          beq_eq_false_iff_ne.2 fun e => hy (Std.compare_eq_iff_eq.1 e).symm
+        have h2 : (y == x) = false := beq_eq_false_iff_ne.2 hy
+        rw [h1, h2]; simp
+
+/-- The line ops of a change's edits at key `p`, in order. -/
+def lineOpsAt (es : List CEdit) (p : Path) : List (Nat × Lines.Raw) :=
+  es.filterMap fun ed => match ed with
+    | .line k ks i r => if k :: ks == p then some (i, r) else none
+    | .tree .. => none
+
+/-- The line ops of a change's edits, by key. -/
+def groupLines (es : List CEdit) : Std.TreeMap Path (List (Nat × Lines.Raw)) compare :=
+  es.foldr (fun ed g => match ed with
+    | .line k ks i r => g.insert (k :: ks) ((i, r) :: g.getD (k :: ks) [])
+    | .tree .. => g) ∅
+
+theorem groupLines_getD : ∀ (es : List CEdit) (p : Path), (groupLines es).getD p [] = lineOpsAt es p
+  | [], p => by simp [groupLines, lineOpsAt, Std.TreeMap.getD_emptyc]
+  | ed :: es, p => by
+    have ih := groupLines_getD es p
+    unfold groupLines lineOpsAt at ih ⊢
+    rw [List.foldr_cons, List.filterMap_cons]
+    cases ed with
+    | tree i r => exact ih
+    | line k ks i r =>
+      simp only
+      rw [Std.TreeMap.getD_insert]
+      by_cases h : k :: ks = p
+      · subst h; simp [ih]
+      · have : compare (k :: ks) p ≠ .eq := fun e => h (Std.compare_eq_iff_eq.1 e)
+        simp [this, h, ih]
+
+def submitF (o : CObj) (st : FState) : Option FState :=
+  if st.changes.contains o.id then none else
+  let env := st.env.addChange o.id o.deps
+  let ancTree := if o.edits.any (fun e => match e with | .tree .. => true | .line .. => false) then
+    sortIds ((env.anc.getD o.id {}).toList.flatMap (st.treeIds.getD · [])) else []
+  let (tops, tids) := o.edits.foldl (fun (acc : Array Tree.Op × List Nat) ed => match ed with
+    | .tree i r => (acc.1.push ⟨i, r, ancTree ++ acc.2⟩, acc.2 ++ [i])
+    | .line .. => acc) (#[], [])
+  let keys := dedupT (o.edits.filterMap fun ed => match ed with
+    | .line k ks _ _ => some (k :: ks)
+    | .tree .. => none) ∅
+  let grp := groupLines o.edits
+  let (env, lops) := keys.foldl (fun (env, acc) p =>
+    let ops := grp.getD p []
+    let (env, ids) := env.addOps o.id ops
+    (env, acc ++ [(p, ids)])) (env, [])
+  some { st with
+    env := env
+    changes := st.changes.insert o.id o
+    treeOps := st.treeOps.insert o.id tops
+    treeIds := st.treeIds.insert o.id tids
+    lineOps := st.lineOps.insert o.id lops
+    storeOrder := st.storeOrder.push o.id
+    texts := o.texts.foldr (fun (i, b) m => m.insert i b) st.texts
+    nextId := ((idsOf o).foldl max (st.nextId - 1)) + 1
+    nextChange := max st.nextChange (o.id + 1) }
+
+@[csimp] theorem submit_eq_submitF : @submit = @submitF := by
+  funext o st
+  have hk : ∀ l : List Path, dedupT l ∅ = l.eraseDups := fun l => by
+    rw [dedupT_eq]; simp only [Std.TreeSet.contains_emptyc, Bool.not_false]; rw [List.filter_eq_self.2 (by simp)]
+  have hg : ∀ p, (groupLines o.edits).getD p [] = lineOpsAt o.edits p := groupLines_getD o.edits
+  unfold submit submitF
+  simp only [hk, hg]
+  rfl
 
 /-- The change's own snapshot at `p`, applied on `base`. -/
 def applyOwn (st : FState) (i : ChangeId) (p : Path) (base : FRC) : FRC :=

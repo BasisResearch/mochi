@@ -2,8 +2,17 @@
 
 The lead is one Claude session in a Cove termling (the `cove` and `cove-team`
 skills). It runs the schedule one run at a time, spawning interactive termlings;
-**never `claude -p`**. Heavy runs go on the MBP (docker, Django test suites).
-Do not start any run before the pilot is cleared (board task C13 for arm C).
+**never `claude -p`**. Do not start any run before the pilot is cleared.
+
+Two harnesses (docs/c13-spec.md, "Models and harness"):
+- **opencode** (the main grid, the default): every agent is an opencode TUI session
+  against the local llama-server (Qwen4-35B-A3B) on the box `root@2.29.250.90`.
+  Runs live on the box under `/root/e1runs` (the default root there), where
+  https://mochi.kirancodes.me's experiment page reads them every 2 minutes
+  (`run.json` and every `events.jsonl` under the run).
+- **claude** (the replication pilot, `prepare_run.py --harness claude`): Claude
+  termlings, as before, on the MBP. Arm C there has no read capture (macOS has no
+  fanotify; docs/linux.md), so its lands carry no stale flags.
 
 ## Once per machine
 
@@ -16,23 +25,40 @@ uv venv .venv && uv pip install -e data/cooperbench       # W1 grading (CooperBe
 
 ## One run
 
-`R=e1runs/<run>`, the next run in `schedule.json` (the pilot first, in order).
+`R=/root/e1runs/<run>` (claude harness: `tools/experiment/e1runs/<run>`), the next
+run in `schedule.json` (the pilot first, in order). Commands below run on the box
+(`ssh root@2.29.250.90`), from a checkout's `tools/experiment`.
 
-1. `python3 prepare_run.py <run>`. It refuses arm C until `mochi land` exists
-   and arm D until `jj` is on PATH; then stop and report, do not improvise.
+1. `MOCHI=/root/mochi/spec/.lake/build/bin/mochi MOCHI_READS=/root/mochi-reads python3 prepare_run.py <run>`.
+   It refuses arm C without `mochi` (and, on Linux, `mochi-reads`) and arm D
+   without `jj`; then stop and report, do not improvise. It writes `$R/run.json`
+   with `status: prepared`; `bin/agent` sets `running`, `bin/event finished`
+   `finished`, and `grade_run.py` `graded`.
+   Arm C: no `.git` anywhere in the run's Mochi repository `$R/mochi`; the
+   workspaces are `$R/mochi/ws/<role>` (in `run.json` "workspaces"), and
+   `bin/agent` puts `$R/nogit` first on the agent's PATH (a `git` that refuses
+   and logs `git_attempt`).
 2. Board: `add_frame(title="<run>", w=40+660·cols, h=80+500·rows, near="me")`,
    cols = min(4, k+1), rows to fit k agents and the resolver.
 3. Arm B only: start the queue in the background, `(cd $R && nohup ./bin/mq > mq.log 2>&1 &)`.
-4. Spawn the resolver, then each agent, all into the run's frame:
-   `spawn(name="<run> resolver", frame=…, cwd="$R/resolver", command="claude", prompt=<$R/prompts/resolver.md>)`,
-   `spawn(name="<run> aN", frame=…, cwd="$R/aN", command="claude", prompt=<$R/prompts/aN.md>)`.
-   After each spawn: `(cd $R && ./bin/event spawned agent=aN session=<session>)`.
+   Arm C only: start the read capture before any agent, `(cd $R && nohup ./bin/capture > capture.err 2>&1 &)`
+   (it stops itself when `$R/finished` appears; `../bin/land` refuses while it is not running).
+4. Spawn the resolver, then each agent, all into the run's frame.
+   - opencode: `spawn(name="<run> aN", frame=…, command="ssh -t root@2.29.250.90 $R/bin/agent aN")`
+     (and `… bin/agent resolver`). `bin/agent` starts opencode in the role's
+     workspace with the prompt file's text and `--auto` (no permission prompts),
+     its sessions in `$R/.opencode/<role>`, and logs `spawned`.
+   - claude: `spawn(name="<run> aN", frame=…, cwd=<run.json workspaces.aN>, command="claude", prompt=<$R/prompts/aN.md>)`
+     (arm C: `command="env PATH=$R/nogit:$PATH claude"`), then
+     `(cd $R && ./bin/event spawned ws=aN agent=aN session=<session>)`.
    The prompt is the file's text, verbatim. Same model and settings for every termling.
 5. W2 only, right after the last agent is spawned: land the scripted task A
-   from `$R/taskA` with `(cd $R/taskA && ../bin/land)` (arm B: wait for
+   with `(cd <run.json workspaces.taskA> && ../bin/land)` (arm B: wait for
    `../bin/land --status` to show it merged). Then `./bin/event taskA_landed`.
 6. Loop on `wait(mode="any")`:
-   - An agent says DONE: check `$R/events.jsonl` has a `land_clean` for it.
+   - An agent says DONE: check it has a `land` event with no `conflicts` (arm C:
+     in `$R/mochi/.mochi/events.jsonl`, `"workspace":"aN"`; or a `resolve` that
+     resolved its landing).
      If so, `./bin/event done agent=aN`, then `kill` it. If not, `send` it
      "Your change is not on main yet: run ../bin/land." (once; log
      `./bin/event nudge agent=aN`).
@@ -45,11 +71,15 @@ uv venv .venv && uv pip install -e data/cooperbench       # W1 grading (CooperBe
 7. When every agent is done or timed out and `$R/queue/` has no open ticket,
    `kill` the resolver, `touch $R/finished` (this stops arm B's queue), and
    `./bin/event finished`.
-8. Grade: `python3 grade_run.py $R` (writes `$R/outcome.json`).
-9. Leave `$R` in place: it holds the repository, the events and the outcome;
-   the transcripts are under `~/.claude/projects/*e1runs*`. Then the next run.
+8. Grade: `python3 grade_run.py $R` (writes `$R/outcome.json`), with the normal
+   PATH. Arm C: it makes `$R/export.git` with `mogi export` (main) and the
+   landed changes' trees; nothing in the run itself uses git.
+9. Leave `$R` in place: it holds the repository, the events and the outcome.
+   Tokens: `python3 coord/tracker.py runs --opencode /root/e1runs` on the box
+   (opencode), or `coord/tracker.py runs` where the Claude transcripts are
+   (`~/.claude/projects/*e1runs*`). Then the next run.
 
 Run directories sit under a directory named `e1runs` (the default root is
-`tools/experiment/e1runs`; another root must also be named `e1runs`), so
-`coord/tracker.py runs` can attribute every transcript to its run and role from
-Claude's transcript folder name.
+`/root/e1runs` on the box, else `tools/experiment/e1runs`; another root must
+also be named `e1runs`), so `coord/tracker.py runs` can attribute every
+transcript or opencode session to its run and role.

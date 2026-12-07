@@ -1,0 +1,107 @@
+#!/bin/sh
+# Differential end-to-end check of C18 (mochid + remote): the same agent
+# workflow run locally (store and workspaces in one directory) and remotely
+# (`--remote URL` against mochid serving a twin store) must print the same
+# output, exit with the same codes, write the same workspace files, and leave
+# byte-identical store files and the same event log (timestamps aside). Then
+# clone and pull must reproduce the server's store byte for byte, the forge
+# must answer over HTTP, and refusals must refuse.
+# Usage: [DAEMON=1] tools/remote_test.sh   (after `lake build mochi mochid`)
+# Without URL it serves mochid locally with tools/remote/inetd.py.
+set -e
+R=$(cd "$(dirname "$0")/.." && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi
+T=$(mktemp -d); cd "$T"
+PID=; trap '[ -n "$PID" ] && kill $PID; rm -rf "$T"' EXIT
+fail() { echo "FAIL: $1"; exit 1; }
+PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT
+
+mkdir L S C src
+printf 'def a():\n    return 1\n\n\ndef b():\n    return 2\n' > src/lib.py
+printf 'from lib import a\nprint(a())\n' > src/main.py
+(cd L && $M init >/dev/null && $M snapshot --agent setup ../src >/dev/null)
+cp -R L/.mochi S/.mochi
+# DAEMON=1: the long-running `mochid serve`; otherwise one process per connection
+if [ -n "$DAEMON" ]; then
+  (cd S && exec "$B/mochid" serve --port $PORT) > inetd.log 2>&1 & PID=$!
+else
+  python3 "$R/tools/remote/inetd.py" "$B/mochid" "$T/S" $PORT > inetd.log 2>&1 & PID=$!
+fi
+for i in $(seq 100); do grep -q ready inetd.log 2>/dev/null && break; sleep 0.1; done
+
+n=0
+# both CMD...: run locally in L and remotely in C; same stdout, same exit code
+both() {
+  n=$((n + 1))
+  set +e
+  lo=$(cd L && $M "$@" 2>&1); lrc=$?
+  ro=$(cd C && $M "$@" --remote $URL 2>&1); rrc=$?
+  set -e
+  [ "$lrc" = "$rrc" ] || fail "step $n ($*): exit local $lrc, remote $rrc: $lo | $ro"
+  [ "$lo" = "$ro" ] || fail "step $n ($*): output differs:
+local:  $lo
+remote: $ro"
+}
+# edit WS: the same edit in both workspaces
+edit() { ws=$1; shift; (cd L/ws/$ws && sh -c "$*"); (cd C/ws/$ws && sh -c "$*"); }
+
+both workspace new alice --base 1 --json
+both workspace new bob --base 1
+both workspace new alice --base 1 --json        # refused: exists
+both workspace new x --base 9                   # refused: not landed
+both workspace new ../x --base 1                # refused: name
+edit alice "sed -i.bak 's/return 1/return 10/' lib.py && rm lib.py.bak"
+edit bob "printf 'lib.py\nmain.py\n' > .mochi/reads && printf 'from lib import a\nprint(a() + 1)\n' > main.py"
+both land alice --json
+both land bob --json                            # stale
+both conflicts --json
+edit alice "sed -i.bak 's/return 2/return 20/' lib.py && rm lib.py.bak"
+edit bob "sed -i.bak 's/return 2/return 30/' lib.py && rm lib.py.bak && echo lib.py > .mochi/reads"
+both land alice
+both land bob                                   # conflicted
+both conflicts
+both workspace new res --base head --json
+edit res "printf 'def a():\n    return 10\n\n\ndef b():\n    return 50\n' > lib.py && printf 'lib.py\nmain.py\n' > .mochi/reads"
+both resolve F9 --workspace res                 # refused: unknown item
+both resolve F1 L3 L5 --workspace res --json
+both conflicts --json
+both obligations --json
+both workspace rm bob --json
+both land bob                                   # refused: no workspace
+
+# the stores, workspaces and event logs agree
+cmp L/.mochi/objects S/.mochi/objects || fail "objects differ"
+cmp L/.mochi/log S/.mochi/log || fail "logs differ"
+strip() { sed 's/"ts":[0-9]*,//' "$1"; }
+[ "$(strip L/.mochi/events.jsonl)" = "$(strip S/.mochi/events.jsonl)" ] || fail "event logs differ"
+diff -r L/ws C/ws || fail "workspaces differ"
+echo "remote = local: $n commands, identical stores, events, workspaces and output"
+
+# clone and pull reproduce the server's store
+$M clone $URL K >/dev/null || fail "clone"
+cmp K/.mochi/objects S/.mochi/objects && cmp K/.mochi/log S/.mochi/log || fail "clone differs"
+[ "$(cat K/.mochi/remote)" = "$URL" ] || fail "remote not saved"
+[ "$(cd K && $M show lib.py | tail -1)" = "    return 50" ] || fail "clone content"
+o=$(cd K && $M pull) || fail "pull"; [ "$o" = "already up to date" ] || fail "pull: $o"
+echo '# more' >> C/ws/res/main.py
+(cd C && $M land res --remote $URL >/dev/null)
+o=$(cd K && $M pull) || fail "pull 2"; case "$o" in pulled*) ;; *) fail "pull 2: $o" ;; esac
+cmp K/.mochi/objects S/.mochi/objects && cmp K/.mochi/log S/.mochi/log || fail "pull differs"
+[ "$(cd K && $M show main.py | tail -1)" = "# more" ] || fail "pulled content"
+# a clone with local changes is refused, and nothing changes
+(cd K && $M merge-heads >/dev/null)
+cp K/.mochi/log K.log
+set +e; o=$(cd K && $M pull 2>&1); rc=$?; set -e
+[ $rc = 1 ] || fail "diverged pull exit $rc: $o"
+cmp K/.mochi/log K.log || fail "diverged pull changed the store"
+echo "clone/pull: byte-identical to the server; diverged pull refused"
+
+# the forge over HTTP
+curl -sf $URL/api/forge/changes | python3 -c 'import json,sys; d=json.load(sys.stdin); assert len(d["changes"]) >= 8' \
+  || fail "forge changes"
+curl -sf $URL/api/forge/blame/lib.py | grep -q '"hunks"' || fail "forge blame"
+[ "$(curl -s -o /dev/null -w '%{http_code}' $URL/api/forge/nope)" = 404 ] || fail "forge 404"
+[ "$(curl -s -o /dev/null -w '%{http_code}' -X POST --data-binary 'junk' $URL/api/v1)" = 200 ] || fail "junk"
+set +e; o=$(cd C && printf 'x' | $M conflicts --remote http://127.0.0.1:1 2>&1); rc=$?; set -e
+[ $rc = 1 ] || fail "unreachable remote exit $rc"
+echo "forge over HTTP, malformed requests and unreachable remotes: ok"
+echo PASS

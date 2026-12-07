@@ -1,0 +1,25 @@
+# mochid as one long-running daemon (C18 daemon; docs/mochid.md). Replaces
+# mochid.socket + mochid@.service: stop and disable those first (switch-daemon.sh).
+# Caddy proxies /api/* to 127.0.0.1:7878 as before.
+[Unit]
+Description=mochid daemon (the canonical Mochi store)
+After=network.target
+
+[Service]
+User=mochi
+Group=mochi
+WorkingDirectory=/srv/mochi
+# the daemon checks the landing token too (in addition to Caddy)
+ExecStart=/srv/mochid/bin/mochid serve --port 7878 --token-file /etc/mochid/token
+Restart=always
+RestartSec=1
+StandardError=journal
+# backstop above the per-landing cap (8 GiB growth while planning; Limits.landMemBytes)
+MemoryMax=16G
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/srv/mochi
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

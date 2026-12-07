@@ -28,7 +28,7 @@ theorem srel_init : FState.SRel default EStore.init where
 /-- The twin repositories' files load to related stores. -/
 def TwinInv (fd rd : Disk) : Prop :=
   ∃ fst cs, FState.load fd.objs fd.log = .ok fst ∧ Cli.load rd.objs rd.log = .ok cs ∧ Built cs ∧
-    fst.Inv ∧ fst.SRel cs.store ∧ ∀ x, cs.texts.lookup x = fst.texts[x]?
+    fst.Inv ∧ fst.SRel cs.store ∧ ∀ x, cs.texts.lookup x = fst.texts[x]?.map (·.toList)
 
 theorem init_disk (d : Disk) : d.performAll (Fast.run .init d.objs d.log []) = { objs := [], log := [] } := by
   simp [Fast.run, Disk.performAll, Disk.perform, say, objFile_ne_logFile]
@@ -39,7 +39,7 @@ theorem twinInv_init (fd rd : Disk) :
   · rw [init_disk]
     exact FState.load_of (ps := []) (rs := []) readFrames_nil rfl
       (by have := readRecords_write Codec.bytes ([] : List (Record Hash)); exact this) rfl
-  · show ([] : List (Nat × Bytes)).lookup x = (∅ : Std.HashMap Nat Bytes)[x]?
+  · show ([] : List (Nat × Bytes)).lookup x = ((∅ : Std.HashMap Nat ByteArray)[x]?).map (·.toList)
     simp
 
 /-! ## Quiet commands -/
@@ -87,23 +87,23 @@ theorem Inv.showLog_eq {cs : Cli.State} (hr : st.SRel cs.store) : st.showLog = C
   rw [hlen]
   rfl
 
-theorem Inv.showHead_eq {cs : Cli.State} (hr : st.SRel cs.store) (htx : ∀ x, cs.texts.lookup x = st.texts[x]?)
+theorem Inv.showHead_eq {cs : Cli.State} (hr : st.SRel cs.store) (htx : ∀ x, cs.texts.lookup x = st.texts[x]?.map (·.toList))
     (q : Option String) : FState.showView st.headView q = Cli.showView cs.headView q := by
   rw [I.showView_eq rfl (fun f => I.head_fok (fileKey f)) q]
   have hg : (st.absView st.headView).get = cs.store.head.get := funext fun p => (hr.head p).symm
-  show Cli.showView ⟨(st.absView st.headView).get, st.texts.toList⟩ q = Cli.showView ⟨cs.store.head.get, cs.texts⟩ q
+  show Cli.showView ⟨(st.absView st.headView).get, st.texts.toList.map BA.entL⟩ q = Cli.showView ⟨cs.store.head.get, cs.texts⟩ q
   rw [hg]
-  exact showView_texts _ _ _ (fun x => by rw [toList_lookup, htx]) q
+  exact showView_texts _ _ _ (fun x => by rw [toList_lookupL, htx]) q
 
-theorem Inv.showChange_eq {cs : Cli.State} (hr : st.SRel cs.store) (htx : ∀ x, cs.texts.lookup x = st.texts[x]?)
+theorem Inv.showChange_eq {cs : Cli.State} (hr : st.SRel cs.store) (htx : ∀ x, cs.texts.lookup x = st.texts[x]?.map (·.toList))
     (i : ChangeId) (q : Option String) :
     FState.showView (st.changeView i) q = Cli.showView (cs.changeView i) q := by
   rw [I.showView_eq rfl (fun f => I.snap_fok i (fileKey f)) q]
   have hg : (st.absView (st.changeView i)).get = cs.store.snapAt i := funext fun p => (hr.snap i p).symm
-  show Cli.showView ⟨(st.absView (st.changeView i)).get, st.texts.toList⟩ q =
+  show Cli.showView ⟨(st.absView (st.changeView i)).get, st.texts.toList.map BA.entL⟩ q =
     Cli.showView ⟨cs.store.snapAt i, cs.texts⟩ q
   rw [hg]
-  exact showView_texts _ _ _ (fun x => by rw [toList_lookup, htx]) q
+  exact showView_texts _ _ _ (fun x => by rw [toList_lookupL, htx]) q
 
 end FState
 
@@ -141,7 +141,7 @@ theorem Inv.frontier_ref {cs : Cli.State} (hr : st.SRel cs.store) : cs.frontier 
 
 end FState
 
-theorem foldr_insert_get (L : List (Nat × Bytes)) (m : Std.HashMap Nat Bytes) (x : Nat) :
+theorem foldr_insert_get {β : Type} (L : List (Nat × β)) (m : Std.HashMap Nat β) (x : Nat) :
     (L.foldr (fun (i, b) m => m.insert i b) m)[x]? = (L.lookup x).or m[x]? := by
   induction L with
   | nil => simp
@@ -152,6 +152,10 @@ theorem foldr_insert_get (L : List (Nat × Bytes)) (m : Std.HashMap Nat Bytes) (
     · subst h; simp
     · have : (x == i) = false := by simp [Ne.symm h]
       simp [h, this, ih]
+
+theorem or_map_toList (a b : Option ByteArray) :
+    (a.map (·.toList)).or (b.map (·.toList)) = (a.or b).map (·.toList) := by
+  cases a <;> rfl
 
 theorem lookup_append (L M : List (Nat × Bytes)) (x : Nat) : (L ++ M).lookup x = (L.lookup x).or (M.lookup x) := by
   induction L with
@@ -166,8 +170,8 @@ theorem lookup_append (L M : List (Nat × Bytes)) (x : Nat) : (L ++ M).lookup x 
 section
 variable (W : Workspace) (ag it : String) (rs : List (List String))
 
-theorem fdoSnap_none (st : FState) {h : Hash} {objs : ObjStore Hash} {st1 st2 : FState}
-    (hput : ObjStore.putObj objHash cobjC (st.headView.snapshot W st.nextChange st.frontier ⟨ag, it⟩ st.nextId rs) st.objs = some (h, objs))
+theorem fdoSnap_none (st : FState) {h : Hash} {objs : FObjs} {st1 st2 : FState}
+    (hput : FObjs.putObj cobjC (st.headView.snapshot W st.nextChange st.frontier ⟨ag, it⟩ st.nextId rs) st.objs = some (h, objs))
     (hsub : st.submit (st.headView.snapshot W st.nextChange st.frontier ⟨ag, it⟩ st.nextId rs) = some st1)
     (hland : st1.land st.nextChange = some st2) :
     st.doSnapshot W none ag it rs = .ok ({ ({ st2 with objs := objs } : FState) with log := st.log ++ ([.submit h] ++ [.land st.nextChange]) },
@@ -180,15 +184,15 @@ theorem fdoSnap_none (st : FState) {h : Hash} {objs : ObjStore Hash} {st1 st2 : 
   simp only [FState.submit_objs, hsub, Option.map_some, FState.land_objs, hland]
 
 theorem fdoSnap_none_col (st : FState)
-    (hput : ObjStore.putObj objHash cobjC (st.headView.snapshot W st.nextChange st.frontier ⟨ag, it⟩ st.nextId rs) st.objs = none) :
+    (hput : FObjs.putObj cobjC (st.headView.snapshot W st.nextChange st.frontier ⟨ag, it⟩ st.nextId rs) st.objs = none) :
     st.doSnapshot W none ag it rs = .error "hash collision" := by
   unfold FState.doSnapshot
   simp only [bind, Except.bind, pure, Except.pure, Option.isNone_none, ↓reduceIte]
   rw [hput]; rfl
 
 theorem fdoSnap_some (st : FState) (i : ChangeId) (hi : st.mainSet.contains i = true) {h : Hash}
-    {objs : ObjStore Hash} {st1 : FState}
-    (hput : ObjStore.putObj objHash cobjC ((st.changeView i).snapshot W st.nextChange [i] ⟨ag, it⟩ st.nextId rs) st.objs = some (h, objs))
+    {objs : FObjs} {st1 : FState}
+    (hput : FObjs.putObj cobjC ((st.changeView i).snapshot W st.nextChange [i] ⟨ag, it⟩ st.nextId rs) st.objs = some (h, objs))
     (hsub : st.submit ((st.changeView i).snapshot W st.nextChange [i] ⟨ag, it⟩ st.nextId rs) = some st1) :
     st.doSnapshot W (some i) ag it rs = .ok ({ ({ st1 with objs := objs } : FState) with log := st.log ++ ([.submit h] ++ []) },
       [.append objFile (frame (cobjC.enc ((st.changeView i).snapshot W st.nextChange [i] ⟨ag, it⟩ st.nextId rs))),
@@ -200,7 +204,7 @@ theorem fdoSnap_some (st : FState) (i : ChangeId) (hi : st.mainSet.contains i = 
   simp only [FState.submit_objs, hsub, Option.map_some]
 
 theorem fdoSnap_some_col (st : FState) (i : ChangeId) (hi : st.mainSet.contains i = true)
-    (hput : ObjStore.putObj objHash cobjC ((st.changeView i).snapshot W st.nextChange [i] ⟨ag, it⟩ st.nextId rs) st.objs = none) :
+    (hput : FObjs.putObj cobjC ((st.changeView i).snapshot W st.nextChange [i] ⟨ag, it⟩ st.nextId rs) st.objs = none) :
     st.doSnapshot W (some i) ag it rs = .error "hash collision" := by
   unfold FState.doSnapshot
   simp only [bind, Except.bind, pure, Except.pure, hi, ↓reduceIte]
@@ -265,7 +269,7 @@ end
 /-- `mochi snapshot` on twin repositories. -/
 theorem snapStep {fd rd : Disk} {fst : FState} {cs : State}
     (hl : FState.load fd.objs fd.log = .ok fst) (hlr : Cli.load rd.objs rd.log = .ok cs) (hb : Built cs)
-    (I : fst.Inv) (hr : fst.SRel cs.store) (htx : ∀ x, cs.texts.lookup x = fst.texts[x]?)
+    (I : fst.Inv) (hr : fst.SRel cs.store) (htx : ∀ x, cs.texts.lookup x = fst.texts[x]?.map (·.toList))
     {W : Workspace} (hW : W.WF) (on : Option ChangeId) (ag it : String) (rs : List (List String))
     (hf : fst.doSnapshot W on ag it rs ≠ .error "hash collision")
     (hrr : doSnapshot cs W on ag it rs ≠ .error "hash collision") :
@@ -315,7 +319,7 @@ theorem snapStep {fd rd : Disk} {fst : FState} {cs : State}
     obtain ⟨I2, s2, hs2, hr2⟩ := FState.sim_land_core I1 hr1 hrun1 hland
     rw [show (fst.headView.snapshot W fst.nextChange fst.frontier ⟨ag, it⟩ fst.nextId rs).id = fst.nextChange
       from rfl, ← hnc] at hs2
-    cases hput : ObjStore.putObj objHash cobjC
+    cases hput : FObjs.putObj cobjC
         (fst.headView.snapshot W fst.nextChange fst.frontier ⟨ag, it⟩ fst.nextId rs) fst.objs with
     | none => exact absurd (fdoSnap_none_col W ag it rs fst hput) hf
     | some p =>
@@ -335,7 +339,7 @@ theorem snapStep {fd rd : Disk} {fst : FState} {cs : State}
             .ok ({ ({ st2 with objs := objs } : FState) with
               log := fst.log ++ [Record.submit h] ++ [Record.land fst.nextChange] }) := by
           simp only [List.singleton_append, List.foldlM_cons, List.foldlM_nil, FState.replay, bind,
-            Except.bind, pure, Except.pure, ObjStore.getObj_putObj objHash cobjC hput, FState.submit_objs, hsub,
+            Except.bind, pure, Except.pure, FObjs.getObj_putObj cobjC hput, FState.submit_objs, hsub,
             Option.map_some, FState.land_ol, hland']
         refine ⟨_, _, ?_, load_snapshot hlr req, .snapshot hb hW req,
           I2.with_ol objs (fst.log ++ [Record.submit h] ++ [Record.land fst.nextChange]),
@@ -344,9 +348,10 @@ theorem snapStep {fd rd : Disk} {fst : FState} {cs : State}
           exact FState.load_extend hl hput hrep
         · obtain ⟨_, _, _, _, rfl⟩ := FState.land_facts hland
           show (List.lookup x ((snapshot cs.headView W cs.nextChange cs.frontier ⟨ag, it⟩ cs.nextId rs).texts ++
-            cs.texts)) = st1.texts[x]?
+            cs.texts)) = st1.texts[x]?.map (·.toList)
           rw [hfr, lookup_append, ← hexp, F.texts, foldr_insert_get, htx]
-          rfl
+          show (List.lookup x (List.map BA.entL _)).or _ = _
+          rw [lookup_map_entL, or_map_toList]
   | some i =>
     by_cases hi : fst.mainSet.contains i = true
     · have him : i ∈ fst.main.toList := (I.mainSet i).1 hi
@@ -368,7 +373,7 @@ theorem snapStep {fd rd : Disk} {fst : FState} {cs : State}
           (snapshot (cs.changeView i) W cs.nextChange [i] ⟨ag, it⟩ cs.nextId rs).change := by
         rw [← hexp]; rfl
       rw [hchg] at hs1
-      cases hput : ObjStore.putObj objHash cobjC
+      cases hput : FObjs.putObj cobjC
           ((fst.changeView i).snapshot W fst.nextChange [i] ⟨ag, it⟩ fst.nextId rs) fst.objs with
       | none => exact absurd (fdoSnap_some_col W ag it rs fst i hi hput) hf
       | some p =>
@@ -385,7 +390,7 @@ theorem snapStep {fd rd : Disk} {fst : FState} {cs : State}
           have hrep : ([Record.submit h] ++ []).foldlM FState.replay ({ fst with objs := objs } : FState) =
               .ok ({ ({ st1 with objs := objs } : FState) with log := fst.log ++ [Record.submit h] }) := by
             simp only [List.append_nil, List.foldlM_cons, List.foldlM_nil, FState.replay, bind,
-              Except.bind, pure, Except.pure, ObjStore.getObj_putObj objHash cobjC hput, FState.submit_objs, hsub,
+              Except.bind, pure, Except.pure, FObjs.getObj_putObj cobjC hput, FState.submit_objs, hsub,
               Option.map_some]
           refine ⟨_, _, ?_, load_snapshot hlr req, .snapshot hb hW req,
             I1.with_ol objs (fst.log ++ [Record.submit h]),
@@ -393,9 +398,10 @@ theorem snapStep {fd rd : Disk} {fst : FState} {cs : State}
           · rw [hdisk]
             exact FState.load_extend hl hput hrep
           · show (List.lookup x ((snapshot (cs.changeView i) W cs.nextChange [i] ⟨ag, it⟩ cs.nextId rs).texts ++
-              cs.texts)) = st1.texts[x]?
+              cs.texts)) = st1.texts[x]?.map (·.toList)
             rw [lookup_append, ← hexp, F.texts, foldr_insert_get, htx]
-            rfl
+            show (List.lookup x (List.map BA.entL _)).or _ = _
+            rw [lookup_map_entL, or_map_toList]
     · have hi' : fst.mainSet.contains i = false := by simpa using hi
       have hni' : i ∉ cs.store.repo.main := by rw [hr.main, ← I.mainSet]; simpa using hi
       exact .inl ⟨_, fdoSnap_some_not W ag it rs fst i hi', rdoSnap_some_not W ag it rs cs i hni'⟩
@@ -405,8 +411,8 @@ theorem snapStep {fd rd : Disk} {fst : FState} {cs : State}
 /-- The compact change `merge-heads` lands. -/
 def fmhObj (st : FState) (ag it : String) : CObj := ⟨st.nextChange, st.frontier, [], ⟨ag, it⟩, [], []⟩
 
-theorem fdoMH (st : FState) (ag it : String) {h : Hash} {objs : ObjStore Hash} {st1 st2 : FState}
-    (hput : ObjStore.putObj objHash cobjC (fmhObj st ag it) st.objs = some (h, objs))
+theorem fdoMH (st : FState) (ag it : String) {h : Hash} {objs : FObjs} {st1 st2 : FState}
+    (hput : FObjs.putObj cobjC (fmhObj st ag it) st.objs = some (h, objs))
     (hsub : st.submit (fmhObj st ag it) = some st1) (hland : st1.land st.nextChange = some st2) :
     st.doMergeHeads ag it = .ok ({ ({ st2 with objs := objs } : FState) with log := st.log ++ [.submit h, .land st.nextChange] },
       [.append objFile (frame (cobjC.enc (fmhObj st ag it))),
@@ -418,7 +424,7 @@ theorem fdoMH (st : FState) (ag it : String) {h : Hash} {objs : ObjStore Hash} {
   simp only [FState.submit_objs, hsub, Option.map_some, FState.land_objs, hland]
 
 theorem fdoMH_col (st : FState) (ag it : String)
-    (hput : ObjStore.putObj objHash cobjC (fmhObj st ag it) st.objs = none) :
+    (hput : FObjs.putObj cobjC (fmhObj st ag it) st.objs = none) :
     st.doMergeHeads ag it = .error "hash collision" := by
   unfold FState.doMergeHeads
   simp only [bind, Except.bind, pure, Except.pure]
@@ -447,7 +453,7 @@ theorem rdoMH_col (cs : State) (ag it : String)
 /-- `mochi merge-heads` on twin repositories. -/
 theorem mhStep {fd rd : Disk} {fst : FState} {cs : State}
     (hl : FState.load fd.objs fd.log = .ok fst) (hlr : Cli.load rd.objs rd.log = .ok cs) (hb : Built cs)
-    (I : fst.Inv) (hr : fst.SRel cs.store) (htx : ∀ x, cs.texts.lookup x = fst.texts[x]?) (ag it : String)
+    (I : fst.Inv) (hr : fst.SRel cs.store) (htx : ∀ x, cs.texts.lookup x = fst.texts[x]?.map (·.toList)) (ag it : String)
     (hf : fst.doMergeHeads ag it ≠ .error "hash collision")
     (hrr : doMergeHeads cs ag it ≠ .error "hash collision") :
     ∃ fst' cs' af ar m, fst.doMergeHeads ag it = .ok (fst', af) ∧ doMergeHeads cs ag it = .ok (cs', ar) ∧
@@ -483,7 +489,7 @@ theorem mhStep {fd rd : Disk} {fst : FState} {cs : State}
   have hland' : st1.land fst.nextChange = some st2 := hland
   obtain ⟨I2, s2, hs2, hr2⟩ := FState.sim_land_core I1 hr1 hrun1 hland
   rw [show (fmhObj fst ag it).id = fst.nextChange from rfl, ← hnc] at hs2
-  cases hput : ObjStore.putObj objHash cobjC (fmhObj fst ag it) fst.objs with
+  cases hput : FObjs.putObj cobjC (fmhObj fst ag it) fst.objs with
   | none => exact absurd (fdoMH_col fst ag it hput) hf
   | some p =>
     obtain ⟨h, objs⟩ := p
@@ -499,7 +505,7 @@ theorem mhStep {fd rd : Disk} {fst : FState} {cs : State}
           .ok ({ ({ st2 with objs := objs } : FState) with
             log := fst.log ++ [Record.submit h, Record.land fst.nextChange] }) := by
         simp only [List.foldlM_cons, List.foldlM_nil, FState.replay, bind,
-          Except.bind, pure, Except.pure, ObjStore.getObj_putObj objHash cobjC hput, FState.submit_objs, hsub,
+          Except.bind, pure, Except.pure, FObjs.getObj_putObj cobjC hput, FState.submit_objs, hsub,
           Option.map_some, FState.land_ol, hland', List.append_assoc, List.singleton_append]
       refine ⟨_, _, ?_, load_mergeHeads hlr req, .mergeHeads hb req,
         I2.with_ol objs (fst.log ++ [Record.submit h, Record.land fst.nextChange]),
@@ -507,7 +513,7 @@ theorem mhStep {fd rd : Disk} {fst : FState} {cs : State}
       · rw [hdisk]
         exact FState.load_extend hl hput hrep
       · obtain ⟨_, _, _, _, rfl⟩ := FState.land_facts hland
-        show List.lookup x ([] ++ cs.texts) = st1.texts[x]?
+        show List.lookup x ([] ++ cs.texts) = st1.texts[x]?.map (·.toList)
         rw [F.texts, List.nil_append, htx]
         rfl
 

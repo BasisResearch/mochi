@@ -1,20 +1,35 @@
 #!/usr/bin/env python3
-"""A run's tools, installed as <run>/bin/{land,handoff,mq,event}. Every call
-appends to <run>/events.jsonl, which grade_run.py reads.
+"""A run's tools, installed as <run>/bin/<tool>. Every call appends to
+<run>/events.jsonl, which grade_run.py and the site (tools/site/build_experiment.py) read.
 
   land [--status]   land the current workspace's change on main (per arm, from run.json)
   handoff WHAT      write a ticket for the resolver
   mq                arm B's merge queue: run it in the background for the whole run
+  conflicts         arm C: `mochi conflicts`
+  resolve ID...     arm C: `mochi resolve ID... --workspace <this workspace>`
+  fresh NAME        arm C: a new workspace NAME on the current main (`mochi workspace new NAME --base
+                    head`), the place to resolve: a conflicted file is written as one side, every
+                    side is in NAME/.mochi/conflicts/PATH.CHANGE
+  capture           arm C on Linux: the fanotify read capture on <run>/mochi, into <run>/reads.log,
+                    until <run>/finished exists (start it before any agent)
+  agent ROLE        start ROLE's agent in its workspace: opencode on the local model, or claude
+                    (run.json "harness"); arm C puts <run>/nogit first on its PATH
+  status STATE      set run.json's status (prepared, running, finished, graded)
   event NAME [k=v]  the lead's own events (spawned, done, killed, finished)
 
-Events: land_clean (landed, no conflict reported), land_conflict, land_refused,
-handoff, mq_enqueued, mq_merged, mq_failed, flags (arm C stale flags), and the
-lead's events.
+Events are JSON lines with `ts` (ms since the epoch), `event` and `ws` (the workspace):
+land (landed on main; `conflicts`: the conflicts recorded with it, arm D), conflict
+(arms A, B: the land stopped on a conflict; arm D: recorded with the land),
+land_refused, handoff, mq_enqueued, mq_merged, mq_failed, git_attempt (arm C), and
+the lead's events. In arm C, `mochi` writes land, flag, conflict and resolve itself,
+to <run>/mochi/.mochi/events.jsonl (with `workspace` for `ws`).
 """
-import json, os, pathlib, subprocess, sys, time
+import json, os, pathlib, signal, subprocess, sys, time
 
 
 def run_dir():
+    if os.environ.get("E1_RUN"):
+        return pathlib.Path(os.environ["E1_RUN"])
     p = pathlib.Path.cwd().resolve()
     for d in [p] + list(p.parents):
         if (d / "run.json").exists():
@@ -26,8 +41,21 @@ RD = None
 
 
 def log(ev, **kw):
+    kw.setdefault("ws", pathlib.Path.cwd().name)
     with open(RD / "events.jsonl", "a") as f:
-        f.write(json.dumps(dict(t=time.time(), ev=ev, ws=pathlib.Path.cwd().name, **kw)) + "\n")
+        f.write(json.dumps(dict(ts=int(time.time() * 1000), event=ev, **kw)) + "\n")
+
+
+def meta():
+    return json.load(open(RD / "run.json"))
+
+
+def set_status(state):
+    m = meta()
+    m["status"] = state
+    tmp = RD / "run.json.tmp"
+    json.dump(m, open(tmp, "w"), indent=1)
+    os.replace(tmp, RD / "run.json")
 
 
 def git(*a, check=True):
@@ -55,11 +83,11 @@ def land_git():
         r = git("rebase", "main", check=False)
         if r.returncode:
             git("rebase", "--abort", check=False)
-            log("land_conflict", main=old, out=(r.stdout + r.stderr)[-2000:])
+            log("conflict", main=old, out=(r.stdout + r.stderr)[-2000:])
             sys.exit("land: rebasing onto main conflicts (your branch is unchanged).\n" + (r.stdout + r.stderr)[-2000:])
         head = git("rev-parse", "HEAD").stdout.strip()
         if ff_main(head, old):
-            log("land_clean", commit=head, main_before=old)
+            log("land", commit=head, main_before=old, conflicts=[])
             print(f"land: main is now {head[:12]}")
             return
     log("land_refused", why="main kept moving")
@@ -76,8 +104,8 @@ def land_mq(status):
     ws = pathlib.Path.cwd().name
     if status:
         evs = [json.loads(l) for l in open(RD / "events.jsonl")]
-        mine = [e for e in evs if e.get("item_ws") == ws or (e.get("ws") == ws and e["ev"].startswith("mq_"))]
-        print(json.dumps(mine[-1] if mine else {"ev": "none"}))
+        mine = [e for e in evs if e.get("item_ws") == ws or (e.get("ws") == ws and e["event"].startswith("mq_"))]
+        print(json.dumps(mine[-1] if mine else {"event": "none"}))
         return
     if git("status", "--porcelain").stdout.strip():
         log("land_refused", why="uncommitted changes")
@@ -91,7 +119,7 @@ def land_mq(status):
 
 def mq():
     """Process queue items in order: rebase onto main in a scratch worktree, test, fast-forward."""
-    meta = json.load(open(RD / "run.json"))
+    m = meta()
     scratch = RD / ".mq"
     if not scratch.exists():
         subprocess.run(["git", "-C", str(RD / "repo.git"), "worktree", "add", "-q", "--detach", str(scratch), "main"],
@@ -107,13 +135,14 @@ def mq():
             if r.returncode:
                 git("rebase", "--abort", check=False)
                 log("mq_failed", item_ws=it["ws"], why="conflict", out=(r.stdout + r.stderr)[-2000:])
+                log("conflict", item_ws=it["ws"])
                 ticket(it["ws"], "merge queue: rebase onto main conflicts")
             else:
-                ok, out = run_tests(meta, scratch)
+                ok, out = run_tests(m, scratch)
                 head = git("rev-parse", "HEAD").stdout.strip()
                 if ok and ff_main(head, old):
                     log("mq_merged", item_ws=it["ws"], commit=head, main_before=old)
-                    log("land_clean", item_ws=it["ws"], commit=head, main_before=old)
+                    log("land", item_ws=it["ws"], commit=head, main_before=old, conflicts=[])
                 else:
                     log("mq_failed", item_ws=it["ws"], why="tests" if not ok else "main moved", out=out[-2000:])
                     ticket(it["ws"], "merge queue: tests failed after rebase" if not ok else "merge queue: main moved")
@@ -127,19 +156,47 @@ def run_tests(meta, tree):
     return grade_run.quick_tests(meta, pathlib.Path(tree))
 
 
-# --- arm C: Mochi (board task C13) ---------------------------------------------------
+# --- arm C: Mochi (C13) -------------------------------------------------------------
 
-def land_mochi():
-    r = subprocess.run(["mochi", "land", "--json"], capture_output=True, text=True)
+def mochi(*args):
+    """Run `mochi ARGS --json` in the run's Mochi repository for this workspace; print its JSON,
+    exit with its code. The read set comes from the capture (Linux) via MOCHI_READS_LOG."""
+    m = meta()
+    ws = pathlib.Path.cwd().resolve()
+    root = (RD / "mochi").resolve()
+    if ws.parent != root / "ws" and args[0] not in ("conflicts", "workspace"):
+        sys.exit(f"run this from your workspace (under {root / 'ws'})")
+    env = dict(os.environ)
+    if m["tools"].get("mochi_reads"):
+        pid = (RD / "capture.pid").read_text().strip() if (RD / "capture.pid").exists() else ""
+        try:
+            os.kill(int(pid), 0)
+        except (ValueError, OSError):
+            log("land_refused", why="read capture not running")
+            sys.exit("the run's read capture is not running (the lead starts ../bin/capture); tell the lead")
+        env["MOCHI_READS_LOG"] = str(RD / "reads.log")
+    r = subprocess.run([m["tools"]["mochi"], *[a.replace("{ws}", ws.name) for a in args], "--json"],
+                       cwd=root, capture_output=True, text=True, env=env)
     try:
-        res = json.loads(r.stdout)
+        json.loads(r.stdout)
     except Exception:
-        log("land_refused", why="mochi land failed", out=(r.stdout + r.stderr)[-2000:])
-        sys.exit(r.stdout + r.stderr)
-    if res.get("flags"):
-        log("flags", flags=res["flags"])
-    log("land_conflict" if res.get("conflicts") else "land_clean", commit=res.get("change"), mochi=res)
-    print(r.stdout)
+        log("land_refused", why=f"mochi {args[0]} failed", out=(r.stdout + r.stderr)[-2000:])
+    sys.stdout.write(r.stdout)
+    sys.stderr.write(r.stderr)
+    sys.exit(r.returncode)
+
+
+def capture():
+    m = meta()
+    with open(RD / "reads.log", "a") as out:
+        p = subprocess.Popen([m["tools"]["mochi_reads"], str((RD / "mochi").resolve())], stdout=out)
+    (RD / "capture.pid").write_text(str(p.pid))
+    log("capture_started", ws="", pid=p.pid)
+    while not (RD / "finished").exists() and p.poll() is None:
+        time.sleep(2)
+    if p.poll() is None:
+        p.send_signal(signal.SIGTERM)
+    log("capture_stopped", ws="", code=p.wait())
 
 
 # --- arm D: jj -------------------------------------------------------------------
@@ -153,7 +210,9 @@ def land_jj():
         sys.exit(r.stdout + r.stderr)
     subprocess.run(["jj", "bookmark", "set", "main", "-r", "@-", "--allow-backwards"], check=True)
     subprocess.run(["jj", "git", "export"], check=True)
-    log("land_conflict" if st[0] == "conflict" else "land_clean", commit=st[1])
+    if st[0] == "conflict":
+        log("conflict", commit=st[1])
+    log("land", commit=st[1], conflicts=["recorded"] if st[0] == "conflict" else [])
     print("land: main is now", st[1][:12], "(with a recorded conflict)" if st[0] == "conflict" else "")
 
 
@@ -168,20 +227,64 @@ def ticket(ws, what):
     return p
 
 
+def agent(role):
+    """Become ROLE's agent, in its workspace, with the run's harness."""
+    m = meta()
+    if role not in m["workspaces"] or role == "taskA":
+        sys.exit(f"agent: no role {role} (one of {', '.join(r for r in m['workspaces'] if r != 'taskA')})")
+    prompt = (RD / "prompts" / f"{role}.md").read_text()
+    env = dict(os.environ)
+    if m["arm"] == "C":
+        env["PATH"] = f"{RD / 'nogit'}:{env.get('PATH', '/usr/bin:/bin')}"
+    os.chdir(m["workspaces"][role])
+    if m.get("harness", "opencode") == "opencode":
+        # one data directory per role, so its sessions (and their token counts) are this role's alone
+        env["XDG_DATA_HOME"] = str(RD / ".opencode" / role)
+        argv = ["opencode", "--auto", "--prompt", prompt]
+    else:
+        argv = ["claude", prompt]
+    log("spawned", ws=role, agent=role, harness=argv[0])
+    if m["status"] == "prepared":
+        set_status("running")
+    os.execvpe(argv[0], argv, env)
+
+
 def main():
     global RD
     RD = run_dir()
     sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
     cmd, args = sys.argv[1], sys.argv[2:]
-    arm = json.load(open(RD / "run.json"))["arm"]
+    arm = meta()["arm"]
     if cmd == "land":
-        {"A": land_git, "B": lambda: land_mq("--status" in args), "C": land_mochi, "D": land_jj}[arm]()
+        {"A": land_git, "B": lambda: land_mq("--status" in args), "C": lambda: mochi("land", "{ws}"),
+         "D": land_jj}[arm]()
+    elif cmd in ("conflicts", "resolve", "capture", "fresh"):
+        if arm != "C":
+            sys.exit(f"{cmd}: arm C only")
+        if cmd == "conflicts":
+            mochi("conflicts")
+        elif cmd == "resolve":
+            if not args:
+                sys.exit("usage: ../bin/resolve ID...   (ids from ../bin/conflicts)")
+            mochi("resolve", *args, "--workspace", "{ws}")
+        elif cmd == "fresh":
+            if len(args) != 1:
+                sys.exit("usage: ../bin/fresh NAME   (then cd ../NAME)")
+            mochi("workspace", "new", args[0], "--base", "head")
+        else:
+            capture()
+    elif cmd == "agent":
+        agent(args[0] if args else "")
+    elif cmd == "status":
+        set_status(args[0])
     elif cmd == "handoff":
         print("handoff:", ticket(pathlib.Path.cwd().name, " ".join(args) or "conflict").name)
     elif cmd == "mq":
         mq()
     elif cmd == "event":
         log(args[0], **dict(a.split("=", 1) for a in args[1:]))
+        if args[0] == "finished":
+            set_status("finished")
     else:
         sys.exit(f"unknown tool {cmd}")
 

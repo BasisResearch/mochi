@@ -122,7 +122,7 @@ def answer (ix : Index) (st : FState) : Query → List Action
     let ia := Index.build (fastSource st (st.changeView a))
     let ib := Index.build (fastSource st (st.changeView b))
     let (added, removed) := Index.declDiff ia ib (nameOf q)
-    let text (v : FView) (x : Nat) : Bytes := (v.texts[x]?).getD []
+    let text (v : FView) (x : Nat) : Bytes := ((v.texts[x]?).map (·.toList)).getD []
     let line (sign : String) (x : Nat) : Action :=
       .out ((s!"{sign} {x}  {showWho (ix.who x)} | ").toUTF8.toList ++ text st.headView x ++ [10])
     added.map (line "+") ++ removed.map (line "-")

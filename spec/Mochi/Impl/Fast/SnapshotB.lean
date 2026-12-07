@@ -105,7 +105,7 @@ def FView.snapshotB (v : FView) (W : WorkspaceB) (cid : ChangeId) (deps : List C
   let b3 := kept.foldl (fun b e => match e.2.2.2, wm[e.2.1]? with
     | some old, some bytes => b.lineOpsB v e.1 old bytes
     | _, _ => b) b2
-  ⟨cid, deps, readKeys tops rd, info, b3.edits.toList, b3.texts.toList⟩
+  ⟨cid, deps, readKeys tops rd, info, b3.edits.toList, b3.texts.toList.map BA.entA⟩
 
 theorem snapshotB_eq (v : FView) (W : WorkspaceB) (cid : ChangeId) (deps : List ChangeId) (info : Meta)
     (next : Nat) (rd : List (List String)) :
@@ -139,7 +139,7 @@ def FState.doSnapshotB (st : FState) (W : WorkspaceB) (on : Option ChangeId) (ag
       else throw s!"change {i} has not landed"
   let cid := st.nextChange
   let o := v.snapshotB W cid deps ⟨agent, intent⟩ st.nextId rd
-  let some (h, objs) := ObjStore.putObj objHash cobjC o st.objs | throw "hash collision"
+  let some (h, objs) := st.objs.putObj cobjC o | throw "hash collision"
   let some s := ({ st with objs } : FState).submit o | throw "duplicate change id"
   let recs : List (Record Cli.Hash) := [.submit h] ++ (if on.isNone then [.land cid] else [])
   let s ← if on.isNone then (match s.land cid with

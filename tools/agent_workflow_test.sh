@@ -170,4 +170,19 @@ run $M land d; code 0; run $M land e --json; code 3; has "$out" '"p4_dropped":\[
 run $M conflicts; code 4; has "$out" "conflicted file: D.lean"
 grep -q '"event":"p4","workspace":"b"' .mochi/events.jsonl || fail "p4 event"
 cd ..
+# reads of a file that was conflicted and then re-created by a resolve show its path
+mkdir -p "$T/sk/src/d" && cd "$T/sk"
+printf 'a\nb\n' > src/d/F.txt; printf 'x\n' > src/G.txt
+run $M init; run $M snapshot src
+for w in a b c e; do run $M workspace new $w --base 1; done
+printf 'a1\nb\n' > ws/a/d/F.txt; printf 'a2\nb\n' > ws/b/d/F.txt
+run $M land a; run $M land b; code 3
+echo y >> ws/c/G.txt; run $M land --read d/F.txt --json c; has "$out" '"reads":\["d/F.txt"\]'
+run $M workspace new r --base head; printf 'a12\nb\n' > ws/r/d/F.txt
+run $M resolve F5 L3 --workspace r --read d/F.txt; code 0
+echo z >> ws/e/G.txt; run $M land --read d/F.txt --json e
+has "$out" '"reads":\["d/F.txt"\]'; has "$out" '"paths":\["d/F.txt"\]'
+run $M land --read d/F.txt e; ! printf '%s' "$out" | grep -q "removed file" || fail "showKey printed a removed-file placeholder"
+grep -q "removed file" .mochi/events.jsonl && fail "event log has a removed-file placeholder"
+cd ..
 echo "agent workflow: ok"

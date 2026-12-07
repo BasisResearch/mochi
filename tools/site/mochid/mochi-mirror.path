@@ -1,0 +1,9 @@
+# After each landing (the store's log changes): refresh the forge page.
+[Unit]
+Description=watch the canonical Mochi store
+
+[Path]
+PathChanged=/srv/mochi/.mochi/log
+
+[Install]
+WantedBy=multi-user.target

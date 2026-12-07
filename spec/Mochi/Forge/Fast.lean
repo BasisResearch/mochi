@@ -126,18 +126,32 @@ theorem blameIx_eq (src : Src) (f : Nat) : blameIx src (ownerIx src) f = blame s
   simp only [ownerIx_get]
 
 def blamesIx (src : Src) (ix : OwnerIx) : List (String × Nat × Option (List HunkOut)) :=
-  ((files src).getD []).map fun (f, p) => (Api.pathStr p, f, (blameIx src ix f).map (·.map (hunkOut src.text)))
+  ((files src).getD []).map fun (f, p) => (pathStr p, f, (blameIx src ix f).map (·.map (hunkOut src.text)))
+
+/-- Search with the index: one lookup per matching line, not a scan of every
+landed change (`searchIx_eq`). -/
+def searchIx (src : Src) (ix : OwnerIx) (n : String) : List Views.Hit :=
+  Views.searchLines src (fun p x => ix[(p, x)]?) n
 
 def answerIx (src : Src) (ix : OwnerIx) : Query → Answer
   | .blame q => match resolve src q with
     | none => .noFile q
     | some f => .blame q f ((blameIx src ix f).map (·.map (hunkOut src.text)))
-  | .bundle => .bundle (changes src) (filesOut src) (conflictsOut src) (blamesIx src ix)
+  | .bundle => .bundle (changes src) (filesOut src) (conflictsOut src) (blamesIx src ix) (dirsOut src)
+  | .search n => .search n (Views.searchPaths src n) ((searchIx src ix n).map (hitOut src))
   | q => answer src q
+
+/-- The index, as the owner function the queries take. -/
+theorem ownerIx_fun (src : Src) : (fun (p : Path) (x : Nat) => (ownerIx src)[(p, x)]?) = owner src := by
+  funext p x; exact ownerIx_get src p x
+
+theorem searchIx_eq (src : Src) (n : String) :
+    searchIx src (ownerIx src) n = Views.searchLines src (owner src) n := by
+  unfold searchIx; rw [ownerIx_fun]
 
 /-- **The fast answers are the forge's answers.** -/
 theorem answerIx_eq (src : Src) (q : Query) : answerIx src (ownerIx src) q = answer src q := by
-  cases q <;> simp [answerIx, answer, blameIx_eq, blamesIx, blamesOut] <;> rfl
+  cases q <;> simp [answerIx, answer, blameIx_eq, blamesIx, blamesOut, searchIx_eq] <;> rfl
 
 /-! ## Serving -/
 
@@ -206,7 +220,7 @@ theorem srcOfF_ckRel {A B : FState} (R : FState.CkRel A B) : srcOfF A = srcOfF B
   congr 1
   · funext f; rw [(R.head (fileKey f)).2.2]
   · rw [(R.head treePath).1]
-  · funext x; exact R.texts x
+  · funext x; rw [R.texts x]
 
 theorem serveSt_ckRel {A B : FState} (R : FState.CkRel A B) (q : Query) : serveSt q A = serveSt q B := by
   unfold serveSt; rw [srcOfF_ckRel R]

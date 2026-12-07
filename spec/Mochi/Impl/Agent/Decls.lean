@@ -22,11 +22,13 @@ landing engine runs on footprint changes, unchanged (`Generic.landFlags`).
 `declFlags_ok`: its flags are `FlagsOK` for the footprint repository, and
 `fpStale_iff`: footprint-stale is exactly `DeclStale`.
 
-Why staleness over atoms is staleness of declarations (`tools/decl_stale_check.py`,
-brute force; the Lean proof is the next step, `DeclS1` below states it): if no
-unseen change touches a declaration's atoms and `main` is clean, the
-declaration is the same contiguous block of lines on `main` as in the
-change's view.
+Why staleness over atoms is staleness of declarations: if no unseen change
+touches a declaration's *span* (its lines and every line, live or deleted,
+ordered between its first and last) and `main` is clean, the declaration is
+the same contiguous block on `main` as in the change's view. Touching only its
+live lines is not enough: unseen changes can enter through deleted lines
+(`DeclS1` below is false, `tools/decl_stale_cex.py`); `DeclS1Span`
+(`Agent/DeclS1.lean`) is the corrected statement, proved there (`declS1Span`).
 -/
 
 namespace Mochi.Impl.Agent
@@ -163,17 +165,188 @@ def stmtIds (lines : List (Nat × Bytes)) (d : Search.Decl) : List Nat :=
   let pre := d.ids.takeWhile (!hasDef ·)
   pre ++ (d.ids.drop pre.length).take 1
 
+/-- The span of the lines `ids` in a serial (tombstone) order `st`: every
+line, live or deleted, from the first of them to the last. Unseen changes can
+enter a declaration through its deleted lines (`tools/decl_stale_cex.py`), so
+these count as read too. -/
+def spanIn (st : List Nat) (ids : List Nat) : List Nat :=
+  let pos := (List.range st.length).filter fun k => ids.contains (st.getD k 0)
+  match pos.head?, pos.getLast? with
+  | some i, some j => (ids ++ (st.drop i).take (j + 1 - i)).eraseDups
+  | _, _ => ids
+
+theorem subset_spanIn (st ids : List Nat) : ∀ x ∈ ids, x ∈ spanIn st ids := by
+  intro x hx
+  unfold spanIn
+  dsimp only
+  split
+  · rw [List.mem_eraseDups]; exact List.mem_append_left _ hx
+  · exact hx
+
+/-- Every graggle edge of `ops` goes forward in the serial list `st` (checked,
+so `spanSafe` needs no assumption on the order of `ops`). -/
+def fwdOK (ops : List Lines.Op) (st : List Nat) : Bool :=
+  let full : List Lines.Anchor := .start :: (st.map .atom ++ [.stop])
+  (Lines.edges ops).all fun e =>
+    full.contains e.src && full.contains e.dst && decide (full.idxOf e.src < full.idxOf e.dst)
+
+/-- The span `land` reads: `spanIn` of `placeRun`'s serial order when every
+edge goes forward in it, else every line the ops insert (a superset). It
+depends only on which ops `ops` holds for its guarantee
+(`Agent/DeclS1.lean`, `spanSafe_covers`), not on their order. -/
+def spanSafe (ops : List Lines.Op) (ids : List Nat) : List Nat :=
+  match LinesS.placeRun ops [] with
+  | some state =>
+    if fwdOK ops (state.map (·.1)) then spanIn (state.map (·.1)) ids else ids ++ Lines.inserted ops
+  | none => ids ++ Lines.inserted ops
+
+/-- The part of `spanSafe` that depends only on the ops (computed once per
+file by `Cli.spanTab`): the serial order if every edge goes forward in it,
+else the inserted lines. -/
+def spanPrep (ops : List Lines.Op) : Option (List Nat) × List Nat :=
+  match LinesS.placeRun ops [] with
+  | some state =>
+    if fwdOK ops (state.map (·.1)) then (some (state.map (·.1)), []) else (none, Lines.inserted ops)
+  | none => (none, Lines.inserted ops)
+
+def spanUse (pr : Option (List Nat) × List Nat) (ids : List Nat) : List Nat :=
+  match pr.1 with
+  | some st => spanIn st ids
+  | none => ids ++ pr.2
+
+theorem spanSafe_eq (ops : List Lines.Op) (ids : List Nat) : spanSafe ops ids = spanUse (spanPrep ops) ids := by
+  unfold spanSafe spanUse spanPrep
+  split
+  · split <;> rfl
+  · rfl
+
 /-- The read atoms of a change in the source of its own view, with the
-declaration each atom belongs to. -/
-def declReads (src : Search.Source) (c : Change R) : List (Nat × String) :=
+declaration each belongs to: the declarations it writes (a line it touched)
+and those they use (C9's index, `Search.mem_uses`), each as its span
+(`span path ids`); of a used theorem only its statement's span. -/
+@[nospecialize] def declReads (src : Search.Source) (c : Change R) (span : List String → List Nat → List Nat) :
+    List (Nat × String) :=
   let t := touched c
-  let all : List (Search.Decl × List (Nat × Bytes)) := src.files.flatMap fun f =>
-    if Search.isLeanPath f.1 then (Search.fileDecls f.1 f.2).map (·, f.2) else []
-  let written := all.filter fun (d, _) => d.ids.any (· ∈ t)
-  let used := all.filter fun (e, _) => written.any fun (d, _) =>
-    d.name != e.name && d.toks.any fun tk => decide (Search.Resolves d tk e.name)
-  (written.flatMap fun (d, _) => d.ids.map (·, nameStr d.name)) ++
-    used.flatMap fun (e, ls) => (if isThmKind e.kind then stmtIds ls e else e.ids).map (·, nameStr e.name)
+  let ix := Search.Index.build src
+  let ds := src.decls
+  let idx := List.range ds.length
+  let written := idx.filter fun i => ((ds[i]?).map fun d => d.ids.any (· ∈ t)).getD false
+  let used := (written.flatMap ix.uses).eraseDups.filter (· ∉ written)
+  let linesOf (p : List String) : List (Nat × Bytes) := ((src.files.find? (·.1 == p)).map (·.2)).getD []
+  (written.filterMap fun i => ds[i]?.map fun d => (span d.path d.ids).map (·, nameStr d.name)).flatten ++
+    (used.filterMap fun j => ds[j]?.map fun e =>
+      (span e.path (if isThmKind e.kind then stmtIds (linesOf e.path) e else e.ids)).map (·, nameStr e.name)).flatten
+
+/-- **The read set covers the span of every declaration the change writes.**
+A declaration of the change's view that it touches has its whole span in
+`declReads` (so `land_decl_same_block` applies to it). -/
+theorem declReads_written {src : Search.Source} {c : Change R} {span : List String → List Nat → List Nat}
+    {i : Nat} {d : Search.Decl} (hd : src.decls[i]? = some d) (ht : d.ids.any (· ∈ touched c) = true)
+    {x : Nat} (hx : x ∈ span d.path d.ids) : (x, nameStr d.name) ∈ declReads src c span := by
+  unfold declReads
+  apply List.mem_append_left
+  rw [List.mem_flatten]
+  refine ⟨(span d.path d.ids).map (·, nameStr d.name), ?_, List.mem_map_of_mem hx⟩
+  rw [List.mem_filterMap]
+  refine ⟨i, ?_, by rw [hd]; rfl⟩
+  rw [List.mem_filter]
+  refine ⟨List.mem_range.2 (by
+    have := List.getElem?_eq_some_iff.1 hd; exact this.1), ?_⟩
+  rw [hd]; simpa using ht
+
+/-- **The read set covers the span of every non-theorem the written
+declarations use** (of a used theorem it reads the statement only: Prop is
+proof-irrelevant). -/
+theorem declReads_used {src : Search.Source} {c : Change R} {span : List String → List Nat → List Nat}
+    {i j : Nat} {d e : Search.Decl} (hd : src.decls[i]? = some d) (ht : d.ids.any (· ∈ touched c) = true)
+    (he : src.decls[j]? = some e) (hu : Search.Uses src i j) (hk : isThmKind e.kind = false)
+    {x : Nat} (hx : x ∈ span e.path e.ids) : (x, nameStr e.name) ∈ declReads src c span := by
+  have hiw : i ∈ (List.range src.decls.length).filter fun i =>
+      ((src.decls[i]?).map fun d => d.ids.any (· ∈ touched c)).getD false := by
+    rw [List.mem_filter]
+    refine ⟨List.mem_range.2 (List.getElem?_eq_some_iff.1 hd).1, ?_⟩
+    rw [hd]; simpa using ht
+  by_cases hjw : j ∈ (List.range src.decls.length).filter fun i =>
+      ((src.decls[i]?).map fun d => d.ids.any (· ∈ touched c)).getD false
+  · have ht' : e.ids.any (· ∈ touched c) = true := by
+      have := (List.mem_filter.1 hjw).2; rw [he] at this; simpa using this
+    exact declReads_written he ht' hx
+  · unfold declReads
+    apply List.mem_append_right
+    rw [List.mem_flatten]
+    refine ⟨(span e.path e.ids).map (·, nameStr e.name), ?_, List.mem_map_of_mem hx⟩
+    rw [List.mem_filterMap]
+    refine ⟨j, ?_, by rw [he]; simp [hk]⟩
+    rw [List.mem_filter, List.mem_eraseDups, List.mem_flatMap]
+    refine ⟨⟨i, hiw, (Search.mem_uses src i j).2 hu⟩, ?_⟩
+    simp only [List.mem_filter, List.mem_range, not_and] at hjw
+    have hj := (List.getElem?_eq_some_iff.1 he).1
+    simpa [hjw hj] using hjw hj
+
+/-! ## Fast implementations
+
+`land` computes the read set of a change with thousands of edits over
+hundreds of declarations, so the list-quadratic steps above are replaced, in
+compiled code only, by implementations proved equal (`@[csimp]`): the span's
+positions in one pass with a hash set of the ids (`spanInF`), and the
+written declarations by hash-set membership in the touched atoms
+(`declReadsF`). -/
+
+/-- The positions (from `k`) of the elements of a list that satisfy `p`. -/
+def posFrom (p : Nat → Bool) : List Nat → Nat → List Nat
+  | [], _ => []
+  | x :: l, k => if p x then k :: posFrom p l (k + 1) else posFrom p l (k + 1)
+
+theorem posFrom_eq (p : Nat → Bool) : ∀ (l : List Nat) (k : Nat),
+    posFrom p l k = ((List.range l.length).filter fun i => p (l.getD i 0)).map (· + k)
+  | [], _ => rfl
+  | x :: l, k => by
+    rw [List.length_cons, List.range_succ_eq_map, List.filter_cons, posFrom, posFrom_eq p l (k + 1),
+      List.filter_map]
+    simp only [List.getD_cons_zero, Function.comp_def, Nat.succ_eq_add_one, List.getD_cons_succ,
+      List.map_map]
+    have : ((· + (k + 1)) : Nat → Nat) = (fun i => i + 1 + k) := by funext i; omega
+    split <;> simp [this]
+
+def spanInF (st : List Nat) (ids : List Nat) : List Nat :=
+  let s := Std.HashSet.ofList ids
+  let pos := posFrom s.contains st 0
+  match pos.head?, pos.getLast? with
+  | some i, some j => (ids ++ (st.drop i).take (j + 1 - i)).eraseDups
+  | _, _ => ids
+
+@[csimp] theorem spanIn_eq_spanInF : @spanIn = @spanInF := by
+  funext st ids
+  have hp : posFrom (Std.HashSet.ofList ids).contains st 0 =
+      (List.range st.length).filter fun k => ids.contains (st.getD k 0) := by
+    rw [posFrom_eq]; simp [Std.HashSet.contains_ofList]
+  unfold spanIn spanInF
+  simp only [hp]
+
+/-- Not specialized: the caller's `span` closes over a table built once per
+landing (`Cli.spanTab`); a specialization would inline its construction
+into every call. -/
+@[nospecialize] def declReadsF (src : Search.Source) (c : Change R) (span : List String → List Nat → List Nat) :
+    List (Nat × String) :=
+  let t := touched c
+  let tset := Std.HashSet.ofList t
+  let ix := Search.Index.build src
+  let ds := src.decls
+  let idx := List.range ds.length
+  let written := idx.filter fun i => ((ds[i]?).map fun d => d.ids.any tset.contains).getD false
+  let used := (written.flatMap ix.uses).eraseDups.filter (· ∉ written)
+  let linesOf (p : List String) : List (Nat × Bytes) := ((src.files.find? (·.1 == p)).map (·.2)).getD []
+  (written.filterMap fun i => ds[i]?.map fun d => (span d.path d.ids).map (·, nameStr d.name)).flatten ++
+    (used.filterMap fun j => ds[j]?.map fun e =>
+      (span e.path (if isThmKind e.kind then stmtIds (linesOf e.path) e else e.ids)).map (·, nameStr e.name)).flatten
+
+@[csimp] theorem declReads_eq_declReadsF : @declReads = @declReadsF := by
+  funext src c span
+  have ht : ∀ x, (Std.HashSet.ofList (touched c)).contains x = decide (x ∈ touched c) := by
+    intro x; rw [Std.HashSet.contains_ofList]; simp
+  have ht' : (Std.HashSet.ofList (touched c)).contains = fun x => decide (x ∈ touched c) := funext ht
+  unfold declReads declReadsF
+  simp only [ht']
 
 /-- The landed changes `c` did not see that touched its read atoms, with the
 declarations. -/
@@ -185,11 +358,14 @@ def declWitnesses (S : List (Change R)) (M : List ChangeId) (c : Change R) (rs :
     | [] => none
     | ds => some (c'.id, ds)
 
-/-! ## The statement still to prove: declaration-level S1 on graggles
+/-! ## The first statement of declaration-level S1, which is false
 
-Checked by brute force (`tools/decl_stale_check.py`, 0 counterexamples). With
-it, `declFlags_ok` gives S1 at declaration granularity: a landing that is not
-declaration-stale reads every declaration as it is on `main`. -/
+Kept for the record: `tools/decl_stale_cex.py` is a well-formed history where
+no unseen op touches a declaration's live lines, yet a line enters it on
+`main` (through two lines the change's past deleted). The random histories of
+`tools/decl_stale_check.py` were too small to produce it. The corrected
+statement is `DeclS1Span` (`Agent/DeclS1.lean`): the read set is the
+declaration's span. -/
 
 /-- A contiguous block of `d`, `X`, survives into `d'` as the same block. -/
 def SameBlock (d d' : Doc) (X : List OpId) : Prop :=

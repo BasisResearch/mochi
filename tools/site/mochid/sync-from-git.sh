@@ -1,0 +1,13 @@
+#!/bin/sh
+# Transition helper (C18): land a git revision's tree on the canonical store through
+# mochid, as one change on the head, until agents land in Mochi directly.
+# Usage: tools/site/mochid/sync-from-git.sh [REV] [URL]   (needs the token: MOCHI_TOKEN or ~/.config/mochi/token)
+set -e
+REV=${1:-main}; URL=${2:-https://mochi.kirancodes.me}
+R=$(cd "$(dirname "$0")/../../.." && pwd); M=${MOCHI_BIN:-$R/spec/.lake/build/bin/mochi}
+sha=$(git -C "$R" rev-parse --short "$REV")
+T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; cd "$T"
+$M workspace new sync --base head --remote "$URL" >/dev/null
+find ws/sync -mindepth 1 -maxdepth 1 ! -name .mochi -exec rm -rf {} +
+git -C "$R" archive "$REV" | tar -x -C ws/sync
+$M land --agent git-sync --intent "sync from git $REV $sha" sync --remote "$URL"

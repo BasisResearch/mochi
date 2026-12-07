@@ -1,0 +1,360 @@
+import Mochi.Remote.Http
+import Mochi.Remote.Proc
+import Mochi.Remote.Daemon
+import Mochi.Remote.Limits
+import Mochi.Shell.Store
+import Std.Time
+import Std.Async.TCP
+import Std.Async.Timer
+import Std.Async.Select
+import Std.Sync.Mutex
+import Std.Sync.Channel
+
+/-!
+# The `mochid` executable: the I/O shell (C18)
+
+`mochid` (no arguments) serves one request on standard input and output, one
+process per connection. `mochid serve` is the long-running daemon (below).
+
+One HTTP request per process, on standard input and output (systemd socket
+activation with `Accept=yes`; Caddy terminates TLS and forwards `/api/*`).
+The working directory holds the canonical store `.mochi`.
+
+The shell reads the request bytes (`Http.headEnd`, `Http.parseHead` decide
+where the head ends and how long the body is), asks the core what to run
+(`Http.route`), and then interprets the proved process machine
+`Remote.pNext` (`Remote/Proc.lean`): it performs each system call with `sys`,
+and when the machine delivers a plan, performs the plan's server messages and
+writes the response (`Http.render`). The machine delivers a plan with a batch
+only right after that batch is acknowledged (`deliver_acked`), so a response
+to a landing means the landing is durable (`reply_survives`). Each function
+is listed in `docs/TCB.md`.
+-/
+
+open Mochi.Impl Mochi.Impl.Cli Mochi.Remote
+
+/-- The most a request may carry (a workspace walk). -/
+def maxBody : Nat := 1024 * 1024 * 1024
+
+/-- Read one HTTP request from standard input: its head and body. -/
+partial def readRequest : IO (Except Bytes (Http.Head × Bytes)) := do
+  let stdin ← IO.getStdin
+  -- byte by byte up to the blank line (`read` waits for all it asks for), then exactly the body
+  let rec readHead (acc : ByteArray) : IO (Option (Nat × ByteArray)) := do
+    if acc.size ≥ 4 then
+      if let some n := Http.headEnd (acc.extract (acc.size - 4) acc.size).toList then
+        return some (acc.size - 4 + n, acc)
+    if acc.size > 65536 then return none
+    let chunk ← stdin.read 1
+    if chunk.isEmpty then return none
+    readHead (acc ++ chunk)
+  let some (n, acc) ← readHead ByteArray.empty | return .error (Http.response 400 "text/plain" "bad request\n".toUTF8.toList)
+  let some h := Http.parseHead (acc.extract 0 n).toList | return .error (Http.response 400 "text/plain" "bad request\n".toUTF8.toList)
+  if h.contentLength > maxBody then return .error (Http.response 413 "text/plain" "too large\n".toUTF8.toList)
+  let mut body := acc.extract n acc.size
+  while body.size < h.contentLength do
+    let chunk ← stdin.read (h.contentLength - body.size).toUSize
+    if chunk.isEmpty then break
+    body := body ++ chunk
+  if body.size < h.contentLength then return .error (Http.response 400 "text/plain" "short body\n".toUTF8.toList)
+  return .ok (h, (body.extract 0 h.contentLength).toList)
+
+def send (b : Bytes) : IO Unit := do
+  let out ← IO.getStdout
+  out.write b.toByteArray
+  out.flush
+
+/-- Interpret the process machine: system calls with `sys`; a delivery
+performs the plan's server messages and sends the response; a failure sends
+its response. -/
+partial def interp (mk : Bytes → Bytes → Plan) (rt : Http.Route) : PState → IO UInt32
+  | s => match pNext mk s with
+    | .call x k => do interp mk rt (k (← sys x))
+    | .emit _ k => interp mk rt k
+    | .recv _ k => interp mk rt k
+    | .deliver p k => do
+      discard <| performAll p.server
+      send (Http.render rt p.reply)
+      interp mk rt k
+    | .fail r => do send (Http.render rt r); return 1
+    | .done => return 0
+
+def oneShot : IO UInt32 := do
+  match ← readRequest with
+  | .error resp => send resp; return 1
+  | .ok (h, body) =>
+    let rt := Http.route h body
+    match Http.reqOf rt with
+    | none => send (Http.render rt (.fail "")); return 0
+    | some (.error m) => send (Http.render rt (.fail m)); return 1
+    | some (.ok req) =>
+      unless ← (mochiDir : System.FilePath).isDir do
+        send (Http.render rt (.fail "the server has no store\n")); return 1
+      let lock ← lockStore
+      let ck := (← readArr (inStore Mochi.Crash.headF)).toList
+      let now := (← Std.Time.Timestamp.now).toMillisecondsSinceUnixEpoch.toInt.toNat
+      let code ← interp (fun co cl => plan now ck req co cl) rt pInit
+      if let some l := lock then l.unlock
+      return code
+
+/-! ## The daemon (`mochid serve`)
+
+One process holds the store lock for its life, runs the proved daemon machine
+`Remote.dNext` (boot, recovery, landings) on one worker thread, and answers
+reads from the snapshot the machine last published (`Remote.planOn`), on one
+thread per connection. The limits are `Remote.Limits` (`checkHead`, `admit`).
+What only the shell can enforce (deadlines on reading a request, the time
+and memory caps on planning, answering a read `503` at its soft deadline) is
+done here and listed in `docs/TCB.md`: a cap that cannot be met stops the
+daemon, which is safe by T10 (`daemon_run`) and is never done once a
+landing's batch has begun (the cap applies only while the plan is computed,
+before any system call for it).
+-/
+
+open Std.Async Std.Net
+
+structure Job where
+  now : Nat
+  req : Req
+  rt : Http.Route
+  answer : IO.Promise Bytes
+
+structure Daemon where
+  L : Limits
+  tok : Option String
+  load : Std.Mutex Load
+  snap : IO.Ref (Option Snap)
+  jobs : Std.CloseableChannel Job
+  /-- the landing being planned: when it started (monotonic ms), resident memory then, its job -/
+  planning : IO.Ref (Option (Nat × Option Nat × Job))
+  /-- reads being computed: id ↦ when they started (monotonic ms) -/
+  reading : IO.Ref (Std.HashMap Nat Nat)
+  nextId : IO.Ref Nat
+
+def wallMs : IO Nat := return (← Std.Time.Timestamp.now).toMillisecondsSinceUnixEpoch.toInt.toNat
+
+/-- Resident memory in bytes (Linux `/proc`); none elsewhere. -/
+def residentBytes : IO (Option Nat) := do
+  try
+    let s ← IO.FS.readFile "/proc/self/statm"
+    return ((s.splitOn " ")[1]?.bind String.toNat?).map (· * 4096)
+  catch _ => return none
+
+def logD (m : String) : IO Unit := do
+  let e ← IO.getStderr; e.putStrLn s!"mochid: {m}"; e.flush
+
+/-- Interpret the daemon machine on the worker thread. `cur` is the landing
+being answered. -/
+partial def worker (d : Daemon) (mk : Nat → Req → Snap → Plan) (s : DState) (cur : Option Job) : IO Unit := do
+  match dNext mk s with
+  | .call x k => worker d mk (k (← sys x)) cur
+  | .emit _ k => worker d mk k cur
+  | .recv _ k => worker d mk k cur
+  | .wait k =>
+    let some job ← IO.wait (← d.jobs.recv) | return
+    d.planning.set (some (← IO.monoMsNow, ← residentBytes, job))
+    -- the plan is computed by this task, while `planning` is set (the caps apply)
+    let t0 ← IO.monoMsNow
+    let s' ← IO.wait (Task.spawn (prio := .dedicated) fun _ => k (job.now, job.req))
+    d.planning.set none
+    if (← IO.monoMsNow) - t0 > d.L.landHardMs then
+      -- planned past the cap (the watchdog stops a plan still running; this
+      -- one ended): refuse it, as if it never arrived; nothing was written
+      job.answer.resolve (Http.render job.rt (.fail "the landing exceeded the server's time cap; it was not landed\n"))
+      worker d mk s none
+    else worker d mk s' (some job)
+  | .publish S k => d.snap.set (some S); worker d mk k cur
+  | .deliver p S k =>
+    discard <| performAll p.server
+    d.snap.set (some S)
+    if let some j := cur then j.answer.resolve (Http.render j.rt p.reply)
+    worker d mk k none
+  | .refuse r k =>
+    if let some j := cur then j.answer.resolve (Http.render j.rt r)
+    worker d mk k none
+  | .done r =>
+    if let some j := cur then j.answer.resolve (Http.render j.rt (r.getD stopResp))
+    logD "the store protocol stopped (a system call failed); exiting so the next start recovers"
+    IO.sleep 300
+    IO.Process.exit 1
+
+/-- Receive up to `n` bytes, or `none` at the deadline (monotonic ms). -/
+def recvBy (c : TCP.Socket.Client) (n : Nat) (deadline : Nat) : IO (Option ByteArray) := do
+  let now ← IO.monoMsNow
+  if now ≥ deadline then return none
+  let sl ← (Selector.sleep (.ofNat (deadline - now))).block
+  let r ← (Selectable.one #[.case (c.recvSelector n.toUInt64) (fun r => pure r),
+    .case sl (fun _ => pure none)]).block
+  return r
+
+def sendClose (c : TCP.Socket.Client) (b : Bytes) : IO Unit := do
+  try (c.send b.toByteArray).block; (c.shutdown).block catch _ => pure ()
+
+def busy (m : String) : Bytes :=
+  Http.response 503 "text/plain" m.toUTF8.toList
+
+/-- Read a head (up to the head limit, by its deadline): the head's length and the bytes read. -/
+partial def readHeadBy (L : Limits) (c : TCP.Socket.Client) (deadline : Nat) (acc : ByteArray) :
+    IO (Option (Nat × ByteArray)) := do
+  if let some n := Http.headEnd acc.toList then return some (n, acc)
+  if acc.size > L.headBytes then return none
+  let some chunk ← recvBy c 16384 deadline | return none
+  if chunk.isEmpty then return none
+  readHeadBy L c deadline (acc ++ chunk)
+
+partial def readBodyBy (c : TCP.Socket.Client) (len deadline : Nat) (acc : ByteArray) : IO (Option ByteArray) := do
+  if acc.size ≥ len then return some (acc.extract 0 len)
+  let some chunk ← recvBy c (min (len - acc.size) 1048576) deadline | return none
+  if chunk.isEmpty then return none
+  readBodyBy c len deadline (acc ++ chunk)
+
+/-- Compute a read's reply on its own task; answer `503` at the soft deadline
+(the slot is held until the computation ends). -/
+def serveRead (d : Daemon) (c : TCP.Socket.Client) (rt : Http.Route) (req : Req) : IO Unit := do
+  let some S ← d.snap.get | sendClose c (busy "the store is not loaded yet\n"); return
+  let now ← wallMs
+  let id ← d.nextId.modifyGet fun n => (n, n + 1)
+  d.reading.modify (·.insert id (← IO.monoMsNow))
+  let t := Task.spawn (prio := .dedicated) fun _ => Http.render rt (planOn now req S).reply
+  let tmo ← IO.asTask (IO.sleep d.L.readSoftMs.toUInt32)
+  let r ← IO.waitAny [t.map some, tmo.map fun _ => none]
+  match r with
+  | some b => sendClose c b
+  | none => sendClose c (busy "the read took too long\n")
+  -- the slot and the hard cap last until the computation ends
+  discard <| IO.mapTask (fun _ => d.reading.modify (·.erase id)) t
+  discard <| IO.wait t
+
+def withSlot (d : Daemon) (cls : Class) (act : IO Unit) : IO Bool := do
+  let ok ← d.load.atomically (m := IO) (β := Bool) do
+    match admit d.L (← get) cls with
+    | some ld => set ld; pure true
+    | none => pure false
+  if !ok then return false
+  try act finally d.load.atomically (m := IO) (β := Unit) (modify fun ld => release ld cls)
+  return true
+
+/-- One connection. -/
+def handle (d : Daemon) (c : TCP.Socket.Client) : IO Unit := do
+  let L := d.L
+  let t0 ← IO.monoMsNow
+  let some (n, acc) ← readHeadBy L c (t0 + L.headMs) ByteArray.empty
+    | sendClose c (Http.response 400 "text/plain" "bad or slow request head\n".toUTF8.toList)
+  let some h := Http.parseHead (acc.extract 0 n).toList
+    | sendClose c (Http.response 400 "text/plain" "bad request\n".toUTF8.toList)
+  match checkHead L d.tok h with
+  | .error (code, m) => sendClose c (Http.response code "text/plain" m.toUTF8.toList)
+  | .ok cls =>
+    let ran ← withSlot d cls do
+      let t1 ← IO.monoMsNow
+      let deadline := t1 + L.bodyGraceMs + h.contentLength * 1000 / L.bodyRate
+      let some body ← readBodyBy c h.contentLength deadline (acc.extract n acc.size)
+        | sendClose c (Http.response 400 "text/plain" "short or slow body\n".toUTF8.toList)
+      let rt := Http.route h body.toList
+      match Http.reqOf rt with
+      | none => sendClose c (Http.render rt (.fail ""))
+      | some (.error m) => sendClose c (Http.render rt (.fail m))
+      | some (.ok req) =>
+        match cls, req with
+        | .land, .agent .. =>
+          let p ← IO.Promise.new
+          let job : Job := ⟨← wallMs, req, rt, p⟩
+          let _ ← d.jobs.send job
+          sendClose c (← IO.wait p.result!)
+        | _, _ => serveRead d c rt req
+    if !ran then sendClose c (busy (if cls == .land then "too many landings queued; retry\n" else "busy; retry\n"))
+
+/-- Enforce the caps the shell alone can: a landing planned too long or
+growing memory too far, or a read running past its hard cap, stops the daemon. -/
+partial def watchdog (d : Daemon) : IO Unit := do
+  IO.sleep 100
+  let now ← IO.monoMsNow
+  if let some (t0, rss0, job) ← d.planning.get then
+    let rss ← residentBytes
+    let over := match rss0, rss with
+      | some a, some b => b > a + d.L.landMemBytes
+      | _, _ => false
+    if now - t0 > d.L.landHardMs || over then
+      job.answer.resolve (Http.render job.rt (.fail
+        s!"the landing exceeded the server's {if over then "memory" else "time"} cap; it was not landed\n"))
+      logD s!"a landing exceeded the {if over then "memory" else "time"} cap while being planned; exiting (nothing of it was written)"
+      IO.sleep 500
+      IO.Process.exit 75
+  for (_, t0) in ← d.reading.get do
+    if now - t0 > d.L.readHardMs then
+      logD "a read exceeded the hard time cap; exiting"
+      IO.Process.exit 75
+  watchdog d
+
+def parsePort (args : List String) : Nat :=
+  match args.dropWhile (· != "--port") with
+  | _ :: v :: _ => v.toNat?.getD 7878
+  | _ => 7878
+
+def flagNat (args : List String) (f : String) : Option Nat :=
+  match args.dropWhile (· != f) with
+  | _ :: v :: _ => v.toNat?
+  | _ => none
+
+/-- `Limits.default`, with overrides from the command line (for tests and tuning). -/
+def limitsOf (args : List String) : Limits :=
+  let L : Limits := {}
+  { L with
+    conns := (flagNat args "--conns").getD L.conns
+    reads := (flagNat args "--reads").getD L.reads
+    lands := (flagNat args "--lands").getD L.lands
+    headMs := (flagNat args "--head-ms").getD L.headMs
+    readSoftMs := (flagNat args "--read-soft-ms").getD L.readSoftMs
+    readHardMs := (flagNat args "--read-hard-ms").getD L.readHardMs
+    landHardMs := (flagNat args "--land-hard-ms").getD L.landHardMs }
+
+def tokenFile (args : List String) : Option String :=
+  match args.dropWhile (· != "--token-file") with
+  | _ :: v :: _ => some v
+  | _ => none
+
+partial def acceptLoop (d : Daemon) (srv : TCP.Socket.Server) : IO Unit := do
+  let c ← (srv.accept).block
+  let ok ← d.load.atomically (m := IO) (β := Bool) do
+    match admitConn d.L (← get) with
+    | some ld => set ld; pure true
+    | none => pure false
+  if ok then
+    discard <| IO.asTask (prio := .dedicated) do
+      try handle d c catch e => logD s!"connection: {e}"
+      d.load.atomically (m := IO) (β := Unit) (modify fun ld => { ld with conns := ld.conns - 1 })
+  else
+    discard <| IO.asTask (prio := .dedicated) (sendClose c (busy "too many connections; retry\n"))
+  acceptLoop d srv
+
+def serve (args : List String) : IO UInt32 := do
+  unless ← (mochiDir : System.FilePath).isDir do logD "no .mochi here"; return 1
+  let some lock ← lockStore | logD "the store is locked by another process"; return 1
+  let tok ← match tokenFile args with
+    | some f => pure (some (← IO.FS.readFile f).trimAscii.toString)
+    | none => pure none
+  let load ← Std.Mutex.new ({} : Load)
+  let snap ← IO.mkRef (none : Option Snap)
+  let jobs ← Std.CloseableChannel.new (α := Job)
+  let planning ← IO.mkRef (none : Option (Nat × Option Nat × Job))
+  let reading ← IO.mkRef ({} : Std.HashMap Nat Nat)
+  let nextId ← IO.mkRef 0
+  let d : Daemon := { L := limitsOf args, tok := tok, load, snap, jobs, planning, reading, nextId }
+  let _ ← IO.asTask (prio := .dedicated) (worker d planOn dInit none)
+  -- boot (recovery) runs on the worker; serve once the first snapshot is published
+  let mut waited := 0
+  while (← d.snap.get).isNone do
+    IO.sleep 20; waited := waited + 20
+  let _ ← IO.asTask (prio := .dedicated) (watchdog d)
+  let srv ← TCP.Socket.Server.mk
+  srv.bind (.v4 ⟨IPv4Addr.ofParts 127 0 0 1, (parsePort args).toUInt16⟩)
+  srv.listen 1024
+  logD s!"ready on 127.0.0.1:{parsePort args} (boot {waited} ms)"
+  acceptLoop d srv
+  lock.unlock
+  return 0
+
+def main (args : List String) : IO UInt32 :=
+  match args with
+  | "serve" :: rest => serve rest
+  | _ => oneShot

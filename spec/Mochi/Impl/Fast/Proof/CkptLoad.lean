@@ -56,43 +56,40 @@ theorem writeRecords_ne {rs : List (Record Cli.Hash)} (h : rs ≠ []) : writeRec
 
 /-! ## Puts on related stores -/
 
-theorem puts_rel {Q : Bytes → Prop} : ∀ (ps : List Bytes) (a b b' : ObjStore Cli.Hash), ORel Q a.objs b.objs →
-    (∀ p ∈ ps, p ≠ [] ∧ ∀ y, Q y → y ≠ p) → ps.foldlM putF b = some b' →
-    ∃ a', ps.foldlM putF a = some a' ∧ ORel Q a'.objs b'.objs
+theorem puts_rel {Q : Bytes → Prop} : ∀ (ps : List Bytes) (a b b' : FObjs), ORel Q a.view.objs b.view.objs →
+    (∀ p ∈ ps, p ≠ [] ∧ ∀ y, Q y → y ≠ p) → ps.foldlM FObjs.putF b = some b' →
+    ∃ a', ps.foldlM FObjs.putF a = some a' ∧ ORel Q a'.view.objs b'.view.objs
   | [], a, b, b', r, _, h => by cases h; exact ⟨a, rfl, r⟩
   | p :: ps, a, b, b', r, hp, h => by
     simp only [List.foldlM_cons, bind, Option.bind] at h ⊢
-    have hr := put_rel (la := a.objs) (lb := b.objs) r p (hp p (.head _)).1 (hp p (.head _)).2
-    have ea : a = ⟨a.objs⟩ := rfl
-    have eb : b = ⟨b.objs⟩ := rfl
-    unfold putF at h ⊢
-    rw [← ea, ← eb] at hr
-    cases hb : ObjStore.put objHash p b with
+    have hr := fput_rel r p (hp p (.head _)).1 (hp p (.head _)).2
+    unfold FObjs.putF at h ⊢
+    cases hb : b.put p with
     | none => rw [hb] at h; cases h
     | some q =>
       rw [hb] at h hr
-      cases ha : ObjStore.put objHash p a with
+      cases ha : a.put p with
       | none => rw [ha] at hr; exact (hr : False).elim
       | some q' =>
         rw [ha] at hr
-        obtain ⟨_, hr⟩ : q'.1 = q.1 ∧ ORel Q q'.2.objs q.2.objs := hr
+        obtain ⟨_, hr⟩ : q'.1 = q.1 ∧ ORel Q q'.2.view.objs q.2.view.objs := hr
         exact puts_rel ps q'.2 q.2 b' hr (fun x hx => hp x (.tail _ hx)) h
 
-theorem puts_ext : ∀ (ps : List Bytes) (s s' : ObjStore Cli.Hash), ps.foldlM putF s = some s' → Ext s s'
+theorem puts_ext : ∀ (ps : List Bytes) (s s' : FObjs), ps.foldlM FObjs.putF s = some s' → FObjs.Ext s s'
   | [], s, s', h => by cases h; exact fun _ _ h => h
   | p :: ps, s, s', h => by
     simp only [List.foldlM_cons, bind, Option.bind] at h
-    cases h1 : putF s p with
+    cases h1 : FObjs.putF s p with
     | none => rw [h1] at h; cases h
     | some s1 =>
       rw [h1] at h
       have e2 := puts_ext ps s1 s' h
-      unfold putF at h1
-      cases h2 : ObjStore.put objHash p s with
+      unfold FObjs.putF at h1
+      cases h2 : s.put p with
       | none => rw [h2] at h1; cases h1
       | some q =>
         rw [h2] at h1; cases h1
-        exact fun k x hk => e2 k x (ObjStore.get_mono objHash h2 hk)
+        exact fun k x hk => e2 k x (FObjs.get_mono h2 hk)
 
 theorem readCkpt_frame (k : Ckpt) : readCkpt (frame (ckptC.enc k)) = some k := by
   unfold readCkpt
@@ -164,12 +161,20 @@ theorem loadC_rel {O L : Bytes} {B : FState} (G : FGood O L B) {ck : Bytes} {k :
       rw [hfr] at hnd
       have hdec := G.dec
       rw [hfr] at hdec
-      have hQ : ORel (fun y => y ∈ ps0 ∧ QC (fun c => B0.changes.contains c) y) A0.objs.objs B0.objs.objs := by
+      have f2' : ps0.foldlM putF ObjStore.empty = some B0.objs.view := by
+        rw [show (ObjStore.empty : ObjStore Cli.Hash) = ({} : FObjs).view from rfl,
+          FState.foldlM_putF_view, f2]; rfl
+      have hQ : ORel (fun y => y ∈ ps0 ∧ QC (fun c => B0.changes.contains c) y)
+          A0.objs.view.objs B0.objs.view.objs := by
         rw [hA0o]
-        show ORel _ (k.hashes.map (·, [])) _
-        rw [hk0.hashes]
+        show ORel _ ((k.hashes.map (·, ByteArray.empty)).map fun p => (p.1, p.2.toList)) _
+        rw [List.map_map, hk0.hashes, ← FObjs.view_keys]
+        have : (fun p : Cli.Hash × ByteArray => (p.1, p.2.toList)) ∘ (·, ByteArray.empty) =
+            fun h : Cli.Hash => (h, ([] : Bytes)) := by
+          funext h; simp
+        rw [this]
         exact orel_hashes _ _ fun p hp => by
-          rcases putF_mem ps0 _ _ f2 p hp with h | h
+          rcases putF_mem ps0 _ _ f2' p hp with h | h
           · cases h
           · exact ⟨h, G0.dec _ (by rw [f1]; exact h)⟩
       have hpsok : ∀ p ∈ ps, p ≠ [] ∧ ∀ y, (y ∈ ps0 ∧ QC (fun c => B0.changes.contains c) y) → y ≠ p := by
@@ -180,7 +185,7 @@ theorem loadC_rel {O L : Bytes} {B : FState} (G : FGood O L B) {ck : Bytes} {k :
         · subst hyp
           exact (List.nodup_append.1 hnd).2.2 y hy.1 y hp rfl
       obtain ⟨X, hX, hXr⟩ := puts_rel ps A0.objs B0.objs B.objs hQ hpsok g2
-      have hX' : ps.foldlM (fun s b => (ObjStore.put objHash b s).map (·.2)) A0.objs = some X := hX
+      have hX' : ps.foldlM (fun s b => (FObjs.put b s).map (·.2)) A0.objs = some X := hX
       rw [hX']
       simp only [readRecords_write]
       -- replay past the checkpoint

@@ -23,9 +23,15 @@ proved queries of `Forge/Repo.lean`. `serve` is the whole of what
   applies to the answer.
 * `serve_decode`: and a client that decodes the printed JSON
   (`Wire.decode`) gets exactly that answer back (`Wire.decode_encode`).
-* `answer_*` restate each answer; `hunkOut_lines` says a hunk on the wire is
-  the proved hunk with its line texts attached; `resolve_sound` says a path
+* `answer_*` restate each answer; `hunkOut_lines`, `editOut_ids` and
+  `hitOut_eq` say that a hunk, an edit and a search hit on the wire are the
+  proved ones with their line texts attached; `resolve_sound` says a path
   resolves to a live file with that path.
+* The C16 views (`Forge/Views.lean`): `tree DIR`, `history PATH`, `change N`
+  and `search NEEDLE`, plus every directory's entries inside `bundle`. Their
+  specifications are `Views.mem_entries`/`entry_file`/`entry_dir`/
+  `entry_complete`, `Views.history_sound`, `Views.change_edits_sound` and
+  `Views.searchLines_sound`/`searchLines_complete`.
 
 Line texts are display data: `lineText` decodes the stored bytes as UTF-8
 (lossy only for invalid bytes) and carries no claim. `parseQuery` is the
@@ -43,25 +49,37 @@ inductive Query where
   | conflicts
   /-- Per-hunk provenance of the file at this path on `main`. -/
   | blame (path : String)
-  /-- Changes, files, conflicts and the blame of every live file, in one load. -/
+  /-- Changes, files, conflicts, the blame of every live file and every
+  directory's entries, in one load. -/
   | bundle
+  /-- One directory's entries (`""` is the root). -/
+  | tree (dir : String)
+  /-- The landed changes that wrote a file at or under this path. -/
+  | history (path : String)
+  /-- One change: its row and what it edited. -/
+  | change (id : Nat)
+  /-- The live paths and the lines containing this needle. -/
+  | search (needle : String)
+  /-- Every directory's and every live file's history, in one load. -/
+  | histories
+  /-- A file's bytes, as the site publishes them. -/
+  | raw (path : String)
+  /-- Every live file's bytes, in one load. -/
+  | raws
   deriving Repr, DecidableEq
 
-def pathStr (p : List String) : String := "/".intercalate p
+open Mochi.Forge.Views (pathParts)
+
+/-- A line's text, as UTF-8 (lossy only for invalid bytes); `Views.lineText`,
+under the name clients already use. Display data: it carries no claim beyond
+"these are the bytes the store holds for this line". -/
+def lineText (text : Nat → Option Bytes) (x : Nat) : String := Views.lineText text x
 
 def pathOf (src : Src) (f : Nat) : Option (List String) :=
   ((files src).bind fun fs => fs.lookup f)
 
 def resolve (src : Src) (q : String) : Option Nat :=
   ((files src).bind fun fs => fs.find? (pathStr ·.2 == q)).map (·.1)
-
-/-- A line's text, as UTF-8 (lossy only for invalid bytes). -/
-def lineText (text : Nat → Option Bytes) (x : Nat) : String :=
-  match text x with
-  | none => ""
-  | some b => match String.fromUTF8? b.toByteArray with
-    | some s => s
-    | none => String.ofList (b.map fun u => Char.ofNat u.toNat)
 
 /-- A proved hunk with its lines' texts attached. -/
 def hunkOut (text : Nat → Option Bytes) (h : Hunk) : HunkOut :=
@@ -76,6 +94,24 @@ def conflictsOut (src : Src) : List (Nat × Option (List String)) := (conflicts 
 def blamesOut (src : Src) : List (String × Nat × Option (List HunkOut)) :=
   ((files src).getD []).map fun (f, p) => (pathStr p, f, (blame src f).map (·.map (hunkOut src.text)))
 
+/-- Every directory of the tree with its entries (`Views.entries`). -/
+def dirsOut (src : Src) : List (String × Option (List Views.Entry)) :=
+  (Views.dirPaths ((files src).getD [])).map fun p => (pathStr p, Views.entries src p)
+
+/-- A proved edit with the texts of the lines it inserted and deleted. -/
+def editOut (src : Src) (e : Views.Edit) : EditOut :=
+  ⟨e.key, e.path, e.tree, e.ins.map fun x => ⟨x, lineText src.text x⟩,
+    e.del.map fun x => ⟨x, lineText src.text x⟩⟩
+
+def editsOut (src : Src) (c : Change R) : List EditOut := (Views.editsOf src c).map (editOut src)
+
+/-- Bytes on the wire: one number per byte (`bytes_roundtrip`). -/
+def bytesOut (b : Bytes) : List Nat := b.map (·.toNat)
+
+/-- A proved hit with its line's text. -/
+def hitOut (src : Src) (h : Views.Hit) : HitOut :=
+  ⟨h.inode, h.path, h.line, lineText src.text h.line, h.change⟩
+
 def answer (src : Src) : Query → Answer
   | .changes => .changes (changes src)
   | .files => .files ((files src).map fun fs =>
@@ -84,7 +120,19 @@ def answer (src : Src) : Query → Answer
   | .blame q => match resolve src q with
     | none => .noFile q
     | some f => .blame q f ((blame src f).map (·.map (hunkOut src.text)))
-  | .bundle => .bundle (changes src) (filesOut src) (conflictsOut src) (blamesOut src)
+  | .bundle => .bundle (changes src) (filesOut src) (conflictsOut src) (blamesOut src) (dirsOut src)
+  | .tree d => .tree d (Views.entries src (pathParts d))
+  | .history q => .history q (Views.history src (pathParts q))
+  | .change i => match Views.changeAt src i with
+    | none => .change i none []
+    | some c => .change i (some (ChangeInfo.of src.main c)) (editsOut src c)
+  | .search n => .search n (Views.searchPaths src n)
+      ((Views.searchLines src (owner src) n).map (hitOut src))
+  | .histories => .histories (Views.histories src)
+  | .raw q => match resolve src q with
+    | none => .noFile q
+    | some f => .raw q ((Views.rawOf src f).map bytesOut)
+  | .raws => .raws ((Views.raws src).map fun x => (x.1, x.2.map bytesOut))
 
 /-- What the fast store `mochi` writes holds, as a `Src`: the expanded
 changes (the reference store, `SRel.store`), `main`, each file's lines by the
@@ -92,20 +140,30 @@ fast flatten (`flatten_eq`), the head tree's ops, and the texts. -/
 def Src.ofF (st : FState) : Src :=
   ⟨st.storeOrder.toList.filterMap (fun c => st.changes[c]?.map st.expandChange), st.main.toList,
     fun f => FL.flatten st.env (st.head.get (fileKey f)).asLines,
-    (st.head.get treePath).treeOps.toList, fun x => st.texts[x]?⟩
+    (st.head.get treePath).treeOps.toList, fun x => st.texts[x]?.map (·.toList)⟩
 
 /-! ## Serving -/
 
-/-- `mochi forge changes | files | conflicts | blame PATH` (the arguments after `forge`). -/
+/-- The command syntax (its own specification, like `Cli.parse`). -/
 def parseQuery : List String → Option Query
   | ["changes"] => some .changes
   | ["files"] => some .files
   | ["conflicts"] => some .conflicts
   | ["blame", p] => some (.blame p)
   | ["bundle"] => some .bundle
+  | ["tree"] => some (.tree "")
+  | ["tree", d] => some (.tree d)
+  | ["history", p] => some (.history p)
+  | ["change", i] => i.toNat?.map Query.change
+  | ["search", n] => some (.search n)
+  | ["histories"] => some .histories
+  | ["raw", p] => some (.raw p)
+  | ["raws"] => some .raws
   | _ => none
 
-def usage : String := "usage: mochi forge changes | files | conflicts | blame PATH | bundle\n"
+def usage : String :=
+  "usage: mochi forge changes | files | conflicts | blame PATH | bundle | tree [DIR] | " ++
+    "history PATH | histories | change N | search NEEDLE | raw PATH | raws\n"
 
 /-- Everything `mochi forge` decides: load `.mochi` with the fast loader
 `mochi` uses and print one JSON answer. -/
@@ -129,6 +187,53 @@ theorem answer_blame (src : Src) (q : String) :
 theorem answer_files (src : Src) :
     answer src .files = .files ((files src).map fun fs =>
       fs.map fun (f, p) => ⟨f, p, (src.doc f).isSome⟩) := rfl
+
+theorem answer_tree (src : Src) (d : String) :
+    answer src (.tree d) = .tree d (Views.entries src (pathParts d)) := rfl
+
+theorem answer_history (src : Src) (q : String) :
+    answer src (.history q) = .history q (Views.history src (pathParts q)) := rfl
+
+theorem answer_change (src : Src) (i : Nat) :
+    answer src (.change i) = match Views.changeAt src i with
+      | none => .change i none []
+      | some c => .change i (some (ChangeInfo.of src.main c)) (editsOut src c) := rfl
+
+theorem answer_histories (src : Src) :
+    answer src .histories = .histories (Views.histories src) := rfl
+
+theorem answer_raw (src : Src) (q : String) :
+    answer src (.raw q) = match resolve src q with
+      | none => .noFile q
+      | some f => .raw q ((Views.rawOf src f).map bytesOut) := rfl
+
+theorem answer_raws (src : Src) :
+    answer src .raws = .raws ((Views.raws src).map fun x => (x.1, x.2.map bytesOut)) := rfl
+
+/-- **The numbers on the wire are the bytes.** A client that reads them back
+as bytes has exactly the file (`Views.raw_denotes`, `checkout_raw`). -/
+theorem bytes_roundtrip (b : Bytes) : (bytesOut b).map (fun n => UInt8.ofNat n) = b := by
+  simp only [bytesOut, List.map_map]
+  have : ((fun n => UInt8.ofNat n) ∘ fun x : UInt8 => x.toNat) = id := by
+    funext x; simp
+  rw [this, List.map_id]
+
+theorem answer_search (src : Src) (n : String) :
+    answer src (.search n) = .search n (Views.searchPaths src n)
+      ((Views.searchLines src (owner src) n).map (hitOut src)) := rfl
+
+/-- An edit on the wire is the proved edit with its lines' texts attached. -/
+theorem editOut_ids (src : Src) (e : Views.Edit) :
+    (editOut src e).key = e.key ∧ (editOut src e).path = e.path ∧ (editOut src e).tree = e.tree ∧
+      (editOut src e).ins.map (·.id) = e.ins ∧ (editOut src e).del.map (·.id) = e.del := by
+  refine ⟨rfl, rfl, rfl, ?_, ?_⟩ <;>
+    simp only [editOut, List.map_map] <;> exact List.map_id' _
+
+/-- A hit on the wire is the proved hit with its line's text attached. -/
+theorem hitOut_eq (src : Src) (h : Views.Hit) :
+    (hitOut src h).inode = h.inode ∧ (hitOut src h).path = h.path ∧
+      (hitOut src h).line = h.line ∧ (hitOut src h).change = h.change :=
+  ⟨rfl, rfl, rfl, rfl⟩
 
 /-- A resolved path names a live file of the head tree. -/
 theorem resolve_sound {src : Src} {q : String} {f : Nat} (hr : resolve src q = some f) :

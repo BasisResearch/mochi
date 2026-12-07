@@ -225,7 +225,7 @@ def FView.snapshotF (v : FView) (W : Workspace) (cid : ChangeId) (deps : List Ch
   let b3 := kept.foldl (fun b e => match e.2.2.2, wm[e.2.1]? with
     | some old, some bytes => b.lineOpsF v e.1 old (splitLines bytes)
     | _, _ => b) b2
-  ⟨cid, deps, readKeys tops rd, info, b3.edits.toList, b3.texts.toList⟩
+  ⟨cid, deps, readKeys tops rd, info, b3.edits.toList, b3.texts.toList.map BA.entA⟩
 
 theorem any_path_eq {γ : Type} (kept : List (Tree.Inode × List String × γ)) (p : List String) :
     kept.any (·.2.1 == p) = (kept.map (·.2.1)).contains p := by

@@ -162,6 +162,12 @@ theorem put_rel {Q : Bytes → Prop} {la lb : List (Cli.Hash × Bytes)} (r : ORe
       rw [if_neg (Ne.symm hb), if_neg hy']
       trivial
 
+/-- `put` on fast stores whose views are related. -/
+theorem fput_rel {Q : Bytes → Prop} {a b : FObjs} (r : ORel Q a.view.objs b.view.objs) (p : Bytes)
+    (hb : p ≠ []) (hq : ∀ y, Q y → y ≠ p) :
+    OptRel Q ((a.put p).map fun x => (x.1, x.2.view)) ((b.put p).map fun x => (x.1, x.2.view)) := by
+  rw [FObjs.put_view, FObjs.put_view]; exact put_rel r p hb hq
+
 theorem cobj_decode_nil : cobjC.decode [] = none := by
   rfl
 
@@ -190,7 +196,7 @@ structure CkRel (A B : FState) : Prop where
   headIs : A.headIs = B.headIs
   head : ∀ p, FRC.Eqv (A.head.get p) (B.head.get p)
   snap : ∀ h, B.headIs = some h → ∀ p, FRC.Eqv (A.snapAt h p) (B.snapAt h p)
-  objs : ORel (QC fun c : ChangeId => B.changes.contains c) A.objs.objs B.objs.objs
+  objs : ORel (QC fun c : ChangeId => B.changes.contains c) A.objs.view.objs B.objs.view.objs
 
 theorem CkRel.refl (B : FState) : CkRel B B :=
   ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, fun _ => rfl, fun _ => rfl, rfl, fun _ => rfl, rfl,
@@ -213,8 +219,8 @@ theorem CkRel.with_log {A B : FState} (R : CkRel A B) (l l' : List (Record Cli.H
   ⟨R.env, R.treeOps, R.treeIds, R.lineOps, R.storeOrder, R.nextId, R.nextChange, R.changes, R.texts,
     R.main, R.mainSet, R.headIs, R.head, R.snap, R.objs⟩
 
-theorem CkRel.with_objs {A B : FState} (R : CkRel A B) (X Y : ObjStore Cli.Hash)
-    (h : ORel (QC fun c => B.changes.contains c) X.objs Y.objs) :
+theorem CkRel.with_objs {A B : FState} (R : CkRel A B) (X Y : FObjs)
+    (h : ORel (QC fun c => B.changes.contains c) X.view.objs Y.view.objs) :
     CkRel { A with objs := X } { B with objs := Y } :=
   ⟨R.env, R.treeOps, R.treeIds, R.lineOps, R.storeOrder, R.nextId, R.nextChange, R.changes, R.texts,
     R.main, R.mainSet, R.headIs, R.head, R.snap, h⟩

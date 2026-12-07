@@ -1,0 +1,11 @@
+# mochid (C18): one process per connection, as inetd. Caddy proxies /api/* here.
+[Unit]
+Description=mochid socket (the canonical Mochi store)
+
+[Socket]
+ListenStream=127.0.0.1:7878
+Accept=yes
+MaxConnections=64
+
+[Install]
+WantedBy=sockets.target

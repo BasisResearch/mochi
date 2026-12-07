@@ -39,7 +39,7 @@ structure SRel (st : FState) (s : EStore) : Prop where
   snap : ∀ i p, s.snapAt i p = st.absRC p (st.snapAt i p)
 
 /-- The fast views stand for the reference views. -/
-def absView (st : FState) (v : FView) : View := ⟨fun p => st.absRC p (v.get p), v.texts.toList⟩
+def absView (st : FState) (v : FView) : View := ⟨fun p => st.absRC p (v.get p), v.texts.toList.map BA.entL⟩
 
 end FState
 end Mochi.Impl.Fast

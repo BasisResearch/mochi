@@ -61,10 +61,13 @@ theorem putF_mem : ∀ (ps : List Bytes) (s s' : ObjStore Cli.Hash), ps.foldlM p
       · exact .inr (.tail _ h2)
 
 theorem FGood.store {O L : Bytes} {B : FState} (G : FGood O L B) :
-    ∀ p ∈ B.objs.objs, QC (fun c => B.changes.contains c) p.2 := by
+    ∀ p ∈ B.objs.view.objs, QC (fun c => B.changes.contains c) p.2 := by
   obtain ⟨ps, rs, h1, h2, -, -⟩ := FState.load_ok G.load
+  have h2' : ps.foldlM putF ObjStore.empty = some B.objs.view := by
+    rw [show (ObjStore.empty : ObjStore Cli.Hash) = ({} : FObjs).view from rfl,
+      FState.foldlM_putF_view, h2]; rfl
   intro p hp
-  rcases putF_mem ps _ _ h2 p hp with h | h
+  rcases putF_mem ps _ _ h2' p hp with h | h
   · cases h
   · exact G.dec _ (by rw [h1]; exact h)
 
@@ -75,10 +78,10 @@ variable (W : Workspace) (ag it : String)
 
 theorem doSnap_none_ok {B B2 : FState} {acts : List Action} (h : B.doSnapshot W none ag it rd = .ok (B2, acts)) :
     ∃ hh objs st1 st2,
-      ObjStore.putObj objHash cobjC (B.headView.snapshot W B.nextChange B.frontier ⟨ag, it⟩ B.nextId rd) B.objs = some (hh, objs) ∧
+      FObjs.putObj cobjC (B.headView.snapshot W B.nextChange B.frontier ⟨ag, it⟩ B.nextId rd) B.objs = some (hh, objs) ∧
       B.submit (B.headView.snapshot W B.nextChange B.frontier ⟨ag, it⟩ B.nextId rd) = some st1 ∧
       st1.land B.nextChange = some st2 := by
-  cases hp : ObjStore.putObj objHash cobjC (B.headView.snapshot W B.nextChange B.frontier ⟨ag, it⟩ B.nextId rd) B.objs with
+  cases hp : FObjs.putObj cobjC (B.headView.snapshot W B.nextChange B.frontier ⟨ag, it⟩ B.nextId rd) B.objs with
   | none => rw [fdoSnap_none_col W ag it rd B hp] at h; cases h
   | some q =>
     obtain ⟨hh, objs⟩ := q
@@ -90,8 +93,8 @@ theorem doSnap_none_ok {B B2 : FState} {acts : List Action} (h : B.doSnapshot W 
       | some st2 => exact ⟨hh, objs, st1, st2, rfl, rfl, hl⟩
 
 theorem doSnap_sub_none' (st : FState) (i : ChangeId) (hi : st.mainSet.contains i = true) {h : Cli.Hash}
-    {objs : ObjStore Cli.Hash}
-    (hput : ObjStore.putObj objHash cobjC ((st.changeView i).snapshot W st.nextChange [i] ⟨ag, it⟩ st.nextId rd) st.objs = some (h, objs))
+    {objs : FObjs}
+    (hput : FObjs.putObj cobjC ((st.changeView i).snapshot W st.nextChange [i] ⟨ag, it⟩ st.nextId rd) st.objs = some (h, objs))
     (hsub : st.submit ((st.changeView i).snapshot W st.nextChange [i] ⟨ag, it⟩ st.nextId rd) = none) :
     st.doSnapshot W (some i) ag it rd = .error "duplicate change id" := by
   unfold FState.doSnapshot
@@ -103,13 +106,13 @@ theorem doSnap_sub_none' (st : FState) (i : ChangeId) (hi : st.mainSet.contains 
 theorem doSnap_some_ok {B B2 : FState} {acts : List Action} {i : ChangeId}
     (h : B.doSnapshot W (some i) ag it rd = .ok (B2, acts)) :
     B.mainSet.contains i = true ∧ ∃ hh objs st1,
-      ObjStore.putObj objHash cobjC ((B.changeView i).snapshot W B.nextChange [i] ⟨ag, it⟩ B.nextId rd) B.objs = some (hh, objs) ∧
+      FObjs.putObj cobjC ((B.changeView i).snapshot W B.nextChange [i] ⟨ag, it⟩ B.nextId rd) B.objs = some (hh, objs) ∧
       B.submit ((B.changeView i).snapshot W B.nextChange [i] ⟨ag, it⟩ B.nextId rd) = some st1 := by
   cases hi : B.mainSet.contains i with
   | false => rw [fdoSnap_some_not W ag it rd B i hi] at h; cases h
   | true =>
     refine ⟨rfl, ?_⟩
-    cases hp : ObjStore.putObj objHash cobjC ((B.changeView i).snapshot W B.nextChange [i] ⟨ag, it⟩ B.nextId rd) B.objs with
+    cases hp : FObjs.putObj cobjC ((B.changeView i).snapshot W B.nextChange [i] ⟨ag, it⟩ B.nextId rd) B.objs with
     | none => rw [fdoSnap_some_col W ag it rd B i hi hp] at h; cases h
     | some q =>
       obtain ⟨hh, objs⟩ := q
@@ -151,8 +154,8 @@ theorem fgood_snap {O L : Bytes} {B B2 : FState} (G : FGood O L B) {W : Workspac
       recs ≠ [] ∧ FGood (O ++ frame p) (L ++ writeRecords Codec.bytes recs) B2 := by
   obtain ⟨s, hrun, hr⟩ := G.ghost
   have I := G.inv
-  let cs : Cli.State := ⟨ObjStore.empty, [], s, B.texts.toList⟩
-  have htx : ∀ x, cs.texts.lookup x = B.texts[x]? := fun x => toList_lookup B.texts x
+  let cs : Cli.State := ⟨ObjStore.empty, [], s, B.texts.toList.map BA.entL⟩
+  have htx : ∀ x, cs.texts.lookup x = B.texts[x]?.map (·.toList) := fun x => toList_lookupL B.texts x
   have hcont : ∀ (o : CObj), o.id = B.nextChange → B.changes.contains o.id = false := by
     intro o ho
     cases hc : B.changes.contains o.id with
@@ -179,7 +182,7 @@ theorem fgood_snap {O L : Bytes} {B B2 : FState} (G : FGood O L B) {W : Workspac
         .ok ({ ({ st2 with objs := objs } : FState) with
           log := B.log ++ ([Record.submit hh] ++ [Record.land B.nextChange]) }) := by
       simp only [List.singleton_append, List.foldlM_cons, List.foldlM_nil, FState.replay, bind,
-        Except.bind, pure, Except.pure, ObjStore.getObj_putObj objHash cobjC hput, FState.submit_objs, hsub,
+        Except.bind, pure, Except.pure, FObjs.getObj_putObj cobjC hput, FState.submit_objs, hsub,
         Option.map_some, FState.land_ol, hland, List.append_assoc]
     have hc2 : ∀ c, st2.changes.contains c = st1.changes.contains c := by
       obtain ⟨_, _, _, _, rfl⟩ := FState.land_facts hland; intro c; rfl
@@ -211,7 +214,7 @@ theorem fgood_snap {O L : Bytes} {B B2 : FState} (G : FGood O L B) {W : Workspac
     have hrep : ([Record.submit hh] ++ []).foldlM FState.replay ({ B with objs := objs } : FState) =
         .ok ({ ({ st1 with objs := objs } : FState) with log := B.log ++ ([Record.submit hh] ++ []) }) := by
       simp only [List.append_nil, List.foldlM_cons, List.foldlM_nil, FState.replay, bind,
-        Except.bind, pure, Except.pure, ObjStore.getObj_putObj objHash cobjC hput, FState.submit_objs, hsub,
+        Except.bind, pure, Except.pure, FObjs.getObj_putObj cobjC hput, FState.submit_objs, hsub,
         Option.map_some]
     have hfr := fgood_frames (fgood_clean G) I G.nodup G.dec
       ((B.changeView i).snapshot W B.nextChange [i] ⟨ag, it⟩ B.nextId rd) rfl
@@ -242,9 +245,9 @@ theorem fgood_merge {O L : Bytes} {B B2 : FState} (G : FGood O L B) {c : ChangeI
 
 
 theorem doMH_ok {B B2 : FState} {ag it : String} {acts : List Action} (h : B.doMergeHeads ag it = .ok (B2, acts)) :
-    ∃ hh objs st1 st2, ObjStore.putObj objHash cobjC (fmhObj B ag it) B.objs = some (hh, objs) ∧
+    ∃ hh objs st1 st2, FObjs.putObj cobjC (fmhObj B ag it) B.objs = some (hh, objs) ∧
       B.submit (fmhObj B ag it) = some st1 ∧ st1.land B.nextChange = some st2 := by
-  cases hp : ObjStore.putObj objHash cobjC (fmhObj B ag it) B.objs with
+  cases hp : FObjs.putObj cobjC (fmhObj B ag it) B.objs with
   | none => rw [fdoMH_col B ag it hp] at h; cases h
   | some q =>
     obtain ⟨hh, objs⟩ := q
@@ -288,7 +291,7 @@ theorem fgood_mergeHeads {O L : Bytes} {B B2 : FState} (G : FGood O L B) {ag it 
       .ok ({ ({ st2 with objs := objs } : FState) with
         log := B.log ++ [Record.submit hh, Record.land B.nextChange] }) := by
     simp only [List.foldlM_cons, List.foldlM_nil, FState.replay, bind,
-      Except.bind, pure, Except.pure, ObjStore.getObj_putObj objHash cobjC hput, FState.submit_objs, hsub,
+      Except.bind, pure, Except.pure, FObjs.getObj_putObj cobjC hput, FState.submit_objs, hsub,
       Option.map_some, FState.land_ol, hland, List.append_assoc, List.singleton_append]
   have hc2 : ∀ c, st2.changes.contains c = st1.changes.contains c := by
     obtain ⟨_, _, _, _, rfl⟩ := FState.land_facts hland; intro c; rfl

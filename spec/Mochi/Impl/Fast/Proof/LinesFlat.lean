@@ -22,7 +22,8 @@ structure Ctx (E : Env) (ex : COp → Op) (s : FL) : Prop where
   look : ∀ i ∈ s.ops, ∃ o, E.ops[i]? = some o ∧ o.id = i
   id : ∀ o, (ex o).id = o.id
   raw : ∀ o, (ex o).raw = o.raw
-  hb : ∀ i ∈ s.ops, ∀ j ∈ s.ops, ∀ a b, E.ops[i]? = some a → E.ops[j]? = some b →
+  /-- Happens-before is only ever asked of an op and a delete (kills). -/
+  hb : ∀ i ∈ s.ops, ∀ j ∈ s.ops, ∀ a b, E.ops[i]? = some a → E.ops[j]? = some b → ∀ y, b.raw = .del y →
     E.hb a b = Lines.hb (ex a) (ex b)
 
 def xop (E : Env) (ex : COp → Op) (i : Nat) : Op := ex (E.ops.getD i default)
@@ -155,7 +156,7 @@ theorem dead_eq {fe : FEdge} (hfe : fe ∈ s.edgesRev) :
     have hd : (toE E ex fe').dst = .atom y := hy
     rw [Proof.dead_iff hd]
     refine ⟨ex qo, (mem_exs h).2 ⟨q, hq, qo, hqo, rfl⟩, by rw [h.raw, hqr], ?_⟩
-    have := h.hb _ hcr q hq co qo hco hqo
+    have := h.hb _ hcr q hq co qo hco hqo y hqr
     rw [hh] at this
     have hx : (toE E ex fe').creator = ex co := xop_of hco
     rw [hx]
@@ -168,7 +169,7 @@ theorem dead_eq {fe : FEdge} (hfe : fe ∈ s.edgesRev) :
       obtain ⟨q, hq, qo, hqo, rfl⟩ := (mem_exs h).1 hp
       obtain ⟨co, hco, -⟩ := h.look _ hcr
       refine ⟨fe, hfe, rfl, y, hdst, q, hq, qo, co, hqo, by rw [← h.raw, hpr], hco, ?_⟩
-      rw [h.hb _ hcr q hq co qo hco hqo]
+      rw [h.hb _ hcr q hq co qo hco hqo y (by rw [← h.raw, hpr])]
       have hx : (toE E ex fe).creator = ex co := xop_of hco
       rw [hx] at hpp
       exact List.contains_iff_mem.2 hpp

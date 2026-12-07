@@ -91,7 +91,8 @@ theorem canon_join {E : Env} (hE : E.WF) {a b : FL} (ha : FL.Canon E a) : FL.Can
 theorem flatten_eq {E : Env} {ex : COp → Op} {s : FL} (hs : FL.Canon E s) (hex : ExOK E ex s.ops) :
     FL.flatten E s = LinesS.flatten (FL.abs E ex s) := by
   have ctx : LP.Ctx E ex s :=
-    ⟨LP.cons_canon hex.idOK hs, (LP.canon_struct hex.idOK hs).2.1, hex.mem, hex.id, hex.raw, hex.hb⟩
+    ⟨LP.cons_canon hex.idOK hs, (LP.canon_struct hex.idOK hs).2.1, hex.mem, hex.id, hex.raw,
+      fun i hi j hj a b ha hb _ _ => hex.hb i hi j hj a b ha hb⟩
   have habs : FL.abs E ex s = LP.refS E ex s := by
     show LSnap.apply (s.ops.filterMap fun i => E.ops[i]?.map ex) LSnap.empty = _
     rw [LP.exs_eq ctx]; rfl
