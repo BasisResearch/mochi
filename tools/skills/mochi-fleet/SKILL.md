@@ -94,3 +94,8 @@ mirror to GitHub.
    `axiom` or `native_decide`. The trusted base (`docs/TCB.md`) grows only with the
    lead's agreement; unproved logic is never moved there to avoid proving it.
 4. Report the change numbers you landed to whoever gave you the task.
+5. Kiran's rule: every question that needs a decision, and every risk you find (lost
+   work, a promise that does not hold, a broken protocol), goes on the board as its own
+   item in `coord/tasks.json` with `state: "decide"` (or a task with an owner), landed in
+   Mochi the same turn, not only in your terminal or your report. The fleet page shows
+   these to Kiran directly; your report can summarise, the board is the record.

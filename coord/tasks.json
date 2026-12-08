@@ -15,7 +15,8 @@
     "accepted_at": "2026-11-15T19:30",
     "evidence": "d7f034a",
     "accept_commit": "d7f034a",
-    "accepted_by": "lead (integrator): full lake build on main + #print axioms"
+    "accepted_by": "lead (integrator): full lake build on main + #print axioms",
+    "milestone": "M1: base Mochi, dogfoodable (2026-12-08)"
   },
   {
     "group": "Merge theory (proved)",
@@ -35,7 +36,8 @@
     "accepted_at": "2026-11-15T21:20",
     "evidence": "664f2a9",
     "accept_commit": "664f2a9",
-    "accepted_by": "lead (integrator): full lake build on main + #print axioms"
+    "accepted_by": "lead (integrator): full lake build on main + #print axioms",
+    "milestone": "M1: base Mochi, dogfoodable (2026-12-08)"
   },
   {
     "group": "Merge theory (proved)",
@@ -53,7 +55,8 @@
     "accepted_at": "2026-11-15T21:20",
     "evidence": "a90bf3b",
     "accept_commit": "a90bf3b",
-    "accepted_by": "lead (integrator): full lake build on main + #print axioms"
+    "accepted_by": "lead (integrator): full lake build on main + #print axioms",
+    "milestone": "M1: base Mochi, dogfoodable (2026-12-08)"
   },
   {
     "group": "Merge theory (proved)",
@@ -73,7 +76,8 @@
     "accepted_at": "2026-11-15T21:20",
     "evidence": "18f44e6",
     "accept_commit": "18f44e6",
-    "accepted_by": "lead (integrator): full lake build on main + #print axioms"
+    "accepted_by": "lead (integrator): full lake build on main + #print axioms",
+    "milestone": "M1: base Mochi, dogfoodable (2026-12-08)"
   },
   {
     "group": "Executable core (M1)",
@@ -93,7 +97,8 @@
     "accepted_at": "2026-11-28T13:00",
     "evidence": "74e9158",
     "accept_commit": "74e9158",
-    "accepted_by": "lead (integrator): full lake build on main + #print axioms"
+    "accepted_by": "lead (integrator): full lake build on main + #print axioms",
+    "milestone": "M1: base Mochi, dogfoodable (2026-12-08)"
   },
   {
     "group": "Executable core (M1)",
@@ -113,7 +118,8 @@
     "accepted_at": "2026-11-28T14:30",
     "evidence": "b9ee9c1",
     "accept_commit": "b9ee9c1",
-    "accepted_by": "lead (integrator): full lake build on main + #print axioms"
+    "accepted_by": "lead (integrator): full lake build on main + #print axioms",
+    "milestone": "M1: base Mochi, dogfoodable (2026-12-08)"
   },
   {
     "group": "Executable core (M1)",
@@ -133,7 +139,8 @@
     "accepted_at": "2026-12-03T11:00",
     "evidence": "ac5f8dc",
     "accept_commit": "ac5f8dc",
-    "accepted_by": "lead (integrator): full lake build on main + #print axioms"
+    "accepted_by": "lead (integrator): full lake build on main + #print axioms",
+    "milestone": "M1: base Mochi, dogfoodable (2026-12-08)"
   },
   {
     "group": "Executable core (M1)",
@@ -153,7 +160,8 @@
     "evidence": "checkpoint format v2 + ByteArray codec, runC_refines proved; merged 18e5ecb",
     "accepted_at": "2026-12-05T15:40",
     "accept_commit": "18e5ecb",
-    "accepted_by": "lead (integrator): full lake build on main"
+    "accepted_by": "lead (integrator): full lake build on main",
+    "milestone": "M1: base Mochi, dogfoodable (2026-12-08)"
   },
   {
     "group": "Executable core (M1)",
@@ -176,7 +184,8 @@
     "evidence": "compaction theorems proved; merged fb65df3; open: head size bound, twin restated after C12",
     "accepted_at": "2026-12-05T15:46",
     "accept_commit": "05e778c",
-    "accepted_by": "lead (integrator): full lake build on main"
+    "accepted_by": "lead (integrator): full lake build on main",
+    "milestone": "M1: base Mochi, dogfoodable (2026-12-08)"
   },
   {
     "group": "mogi (git)",
@@ -194,7 +203,8 @@
     "accepted_at": "2026-11-28T14:00",
     "evidence": "0f153ab",
     "accept_commit": "0f153ab",
-    "accepted_by": "lead (integrator): full lake build on main + #print axioms"
+    "accepted_by": "lead (integrator): full lake build on main + #print axioms",
+    "milestone": "M1: base Mochi, dogfoodable (2026-12-08)"
   },
   {
     "group": "mogi (git)",
@@ -268,7 +278,8 @@
     "accepted_at": "2026-12-03T13:18",
     "evidence": "59ee20b t10 proved (std axioms); merged 12-04",
     "accept_commit": "59ee20b",
-    "accepted_by": "lead (integrator): full lake build on main + #print axioms"
+    "accepted_by": "lead (integrator): full lake build on main + #print axioms",
+    "milestone": "M1: base Mochi, dogfoodable (2026-12-08)"
   },
   {
     "group": "Hardening",
@@ -289,7 +300,8 @@
     "accepted_at": "2026-12-04T12:37",
     "evidence": "efe0606 t10_stable, cli_recover_*; 46f3630 recover runs the WAL protocol",
     "accept_commit": "efe0606",
-    "accepted_by": "lead (integrator): full lake build on main + #print axioms"
+    "accepted_by": "lead (integrator): full lake build on main + #print axioms",
+    "milestone": "M1: base Mochi, dogfoodable (2026-12-08)"
   },
   {
     "group": "Hardening",
@@ -310,7 +322,8 @@
     "evidence": "dec8e2d merged 243ea91; full build clean",
     "accepted_at": "2026-12-04T21:07",
     "accept_commit": "dec8e2d",
-    "accepted_by": "lead (integrator): full lake build on main + #print axioms"
+    "accepted_by": "lead (integrator): full lake build on main + #print axioms",
+    "milestone": "M1: base Mochi, dogfoodable (2026-12-08)"
   },
   {
     "group": "Hardening",
@@ -330,7 +343,8 @@
     "evidence": "2772e51 t10/t10_stable for swap protocol on ext4 and macOS; merged 18e5ecb",
     "accepted_at": "2026-12-05T14:47",
     "accept_commit": "2772e51",
-    "accepted_by": "lead (integrator): full lake build on main + #print axioms"
+    "accepted_by": "lead (integrator): full lake build on main + #print axioms",
+    "milestone": "M1: base Mochi, dogfoodable (2026-12-08)"
   },
   {
     "group": "Agent surface (M1 round 2)",
@@ -351,7 +365,8 @@
     "accepted_at": "2026-12-04T21:59",
     "evidence": "c847ccd queries proved; bd6c15f mochi forge JSON round trip + read-only proved, HTML viewer; merged acbd1bb",
     "accept_commit": "c847ccd",
-    "accepted_by": "lead (integrator): full lake build on main + #print axioms"
+    "accepted_by": "lead (integrator): full lake build on main + #print axioms",
+    "milestone": "M1: base Mochi, dogfoodable (2026-12-08)"
   },
   {
     "group": "Agent surface (M1 round 2)",
@@ -371,14 +386,15 @@
     "evidence": "051e032 index = f(log) proved; d351054 routed through store protocol; merged 12-05, full build clean",
     "accepted_at": "2026-12-04T22:33",
     "accept_commit": "051e032",
-    "accepted_by": "lead (integrator): full lake build on main + #print axioms"
+    "accepted_by": "lead (integrator): full lake build on main + #print axioms",
+    "milestone": "M1: base Mochi, dogfoodable (2026-12-08)"
   },
   {
     "group": "Owner decisions",
     "id": "H1",
     "title": "Review merged design decisions (kills, pushout morphisms, tree Pijul departures, collision-or-lands)",
     "owner": "Kiran",
-    "state": "decide",
+    "state": "accepted",
     "blocked_on": "Kiran: docs/proof-plan-next.md 'Decisions to review', proof-plan-tree.md",
     "dep": [],
     "stages": [
@@ -387,7 +403,11 @@
       6
     ],
     "crit": false,
-    "done_when": "each decision accepted or reverted"
+    "done_when": "each decision accepted or reverted",
+    "accepted_at": "2026-12-08",
+    "accepted_by": "Kiran",
+    "accept_commit": "owner decision",
+    "evidence": "Kiran, 2026-12-08: \"1. matching kill makes sense; up to isomorphism is fine; 3. sounds good; 4. sounds good; yes sounds good\" (kills; pushout morphisms with delete records kept, uniqueness up to isomorphism also acceptable; tree departures from Pijul; snapshot reports a collision or lands)"
   },
   {
     "group": "Back burner",
@@ -402,7 +422,7 @@
       "Q5"
     ],
     "stages": [
-      17
+      19
     ],
     "crit": false,
     "done_when": "mochid/mochi/mogi binaries proved against the Lean core"
@@ -426,7 +446,8 @@
     "accepted_at": "2026-12-04T18:45",
     "evidence": "Kiran: \"let's do 2 then? (is 3 faster?, worry abotu proliferation of conflicts)\"",
     "accept_commit": "88443d4",
-    "accepted_by": "lead (integrator): full lake build on main + #print axioms"
+    "accepted_by": "lead (integrator): full lake build on main + #print axioms",
+    "milestone": "M1: base Mochi, dogfoodable (2026-12-08)"
   },
   {
     "group": "Evaluation",
@@ -501,7 +522,8 @@
     "evidence": "mochi:7 (P4, P5 DeclS1Span + both assumptions closed, P6 sorry queue)",
     "accept_commit": "mochi:7 (P4, P5 DeclS1Span + both assumptions closed, P6 sorry queue)",
     "accepted_at": "2026-12-07",
-    "accepted_by": "lead: full build + impl_check on MBP, deployed"
+    "accepted_by": "lead: full build + impl_check on MBP, deployed",
+    "milestone": "M1: base Mochi, dogfoodable (2026-12-08)"
   },
   {
     "group": "Proof-aware (Lean)",
@@ -531,7 +553,7 @@
       "C14"
     ],
     "stages": [
-      16
+      17
     ],
     "crit": false,
     "done_when": "preregistered like E1; pilot run and reported"
@@ -555,7 +577,8 @@
     "accept_commit": "mochi:16",
     "evidence": "mochi:16 Lean facts from the elaborator in process and the P1-P3 gate on mochi land",
     "accepted_by": "lead",
-    "accepted_at": "2026-12-07"
+    "accepted_at": "2026-12-07",
+    "milestone": "M1: base Mochi, dogfoodable (2026-12-08)"
   },
   {
     "group": "Agent surface (M1 round 2)",
@@ -613,7 +636,8 @@
     "evidence": "mochi:7 (a 20,723-edit landing in 26 s through mochid, was >10 min)",
     "accept_commit": "mochi:7 (a 20,723-edit landing in 26 s through mochid, was >10 min)",
     "accepted_at": "2026-12-07",
-    "accepted_by": "lead: full build + impl_check on MBP, deployed"
+    "accepted_by": "lead: full build + impl_check on MBP, deployed",
+    "milestone": "M1: base Mochi, dogfoodable (2026-12-08)"
   },
   {
     "group": "Agent surface (M1 round 2)",
@@ -634,7 +658,8 @@
     "evidence": "mochi:7 (read sets sliced from the workspace base, proved)",
     "accept_commit": "mochi:7 (read sets sliced from the workspace base, proved)",
     "accepted_at": "2026-12-07",
-    "accepted_by": "lead: full build + impl_check on MBP, deployed"
+    "accepted_by": "lead: full build + impl_check on MBP, deployed",
+    "milestone": "M1: base Mochi, dogfoodable (2026-12-08)"
   },
   {
     "group": "Agent surface (M1 round 2)",
@@ -756,5 +781,185 @@
     "crit": false,
     "done_when": "manifest and toolchain merges are field-wise with a stated spec (brute force + proof); two agents bumping different deps merge cleanly, the same dep to different revs conflicts on that field only",
     "evidence": ""
+  },
+  {
+    "group": "Evaluation",
+    "id": "D1",
+    "title": "Decide: change 84 alters arm C's tools mid-experiment (plain lands refused on a conflicted base, dropped items listed in conflicts, new refresh rules). PREREG note and re-run arm C?",
+    "owner": "Kiran",
+    "state": "accepted",
+    "blocked_on": "",
+    "dep": [],
+    "stages": [
+      16,
+      8
+    ],
+    "crit": true,
+    "done_when": "Kiran decides; e1 writes the PREREG amendment",
+    "evidence": "Kiran chose option (a): PREREG amendment, runs so far are the pilot, fresh comparison on the fixed version",
+    "accepted_at": "2026-12-08",
+    "accepted_by": "Kiran",
+    "accept_commit": "owner decision"
+  },
+  {
+    "group": "Evaluation",
+    "id": "D2",
+    "title": "Review the Cove link protocol spec (docs/link-protocol.md, mochi:80) and its open questions",
+    "owner": "Kiran",
+    "state": "accepted",
+    "blocked_on": "",
+    "dep": [],
+    "stages": [
+      18
+    ],
+    "crit": true,
+    "done_when": "Kiran approves or edits the spec before anything is built",
+    "evidence": "Kiran approved the plan with answers: timers/grace/real-time bounds, client and host restarts, tailnet lock, UDP from the start, lifecycle cases, hooks, account switching, order of work",
+    "accepted_at": "2026-12-08",
+    "accepted_by": "Kiran",
+    "accept_commit": "owner decision"
+  },
+  {
+    "group": "Evaluation",
+    "id": "D3",
+    "title": "Resolve semantics: 'resolution means seen, not survived' (a resolve could drop another change's code). Raised by agent-ux on Dec 7, dropped by the lead, hit by the E1 pilot C-r3",
+    "owner": "agent-ux",
+    "state": "accepted",
+    "blocked_on": "",
+    "dep": [],
+    "stages": [
+      8,
+      16
+    ],
+    "crit": true,
+    "done_when": "no landing or resolve drops another change's edit silently; conflicted main lists what to resolve; fresh/refresh work on it",
+    "evidence": "mochi:84 (No silent drops), deployed build 85"
+  },
+  {
+    "group": "Evaluation",
+    "id": "D4",
+    "title": "Arm C skill (tools/agent/skill/mochi/SKILL.md) does not describe the new refusal and the dropped items",
+    "owner": "agent-ux",
+    "state": "canstart",
+    "blocked_on": "",
+    "dep": [],
+    "stages": [
+      16
+    ],
+    "crit": true,
+    "done_when": "skill updated after D1 is decided",
+    "evidence": "raised by agent-ux, 2026-12-08"
+  },
+  {
+    "group": "Cove link",
+    "id": "D5",
+    "title": "Decide: when a session's program is killed (pkill) or exits while the host is up, restart it automatically, or wait for a click / `cove restart`? (proposal: wait; agents auto-resume only after a host reboot)",
+    "owner": "Kiran",
+    "state": "decide",
+    "blocked_on": "",
+    "dep": [],
+    "stages": [
+      18
+    ],
+    "crit": false,
+    "done_when": "Kiran picks; Spec §5 `auto` applies to kills too or not",
+    "evidence": "docs/link-protocol.md rev 2"
+  },
+  {
+    "group": "Cove link",
+    "id": "D6",
+    "title": "Decide (TCB): the link's C shim (pty creation, raw termios, Unix sockets with peer uid, sleep-counting clocks) joins docs/TCB.md; Lean's Std.Internal.UV (UDP, timers) is an internal API we wrap",
+    "owner": "lead",
+    "state": "decide",
+    "blocked_on": "",
+    "dep": [],
+    "stages": [
+      18
+    ],
+    "crit": false,
+    "done_when": "lead agrees or asks for a smaller shim",
+    "evidence": "docs/link-protocol.md rev 2"
+  },
+  {
+    "group": "Cove link",
+    "id": "L1",
+    "title": "Prove the link statements: Spec §1 stream (timed), §3 send, §5 lifecycle, §2 mux; no sorry left in spec/Mochi/Link/Spec.lean",
+    "owner": "link",
+    "state": "active",
+    "blocked_on": "lead: accept",
+    "dep": [],
+    "stages": [
+      18
+    ],
+    "crit": true,
+    "done_when": "lake build MochiLinkSpec with no sorry; #print axioms standard; link_check.py all passes",
+    "evidence": "all Spec statements proved, standard axioms only (lake build MochiLinkSpec; #print axioms); link_check.py all passes"
+  },
+  {
+    "group": "Cove link",
+    "id": "L2",
+    "title": "Claude Code adapter in Lean (cove-link hook: typed events, UserPromptSubmit commit point with the durable msg table) over the current ssh carrier",
+    "owner": "link",
+    "state": "active",
+    "blocked_on": "",
+    "dep": [
+      "L1"
+    ],
+    "stages": [
+      18
+    ],
+    "crit": true,
+    "done_when": "vanished/unsubmitted messages end as submitted or failed; checked against Spec §3",
+    "evidence": "host side landed: cove-link hook/send/status/expire (spec/CoveLink.lean) over the proved table core Mochi.Link.Adapter (deliver_step, hook_step, expire_step); tools/cove_link_test.sh passes incl. 8 concurrent hooks submitting once. Next: Cove side in kitty (branch link-l2): install the hook, cove-remote send via cove-link"
+  },
+  {
+    "group": "Cove link",
+    "id": "L3",
+    "title": "cove-link daemon/hold/attach in Lean: UDP carrier on the tailnet, multiplexed link, rings as files, burst reassembly proved to refine the model's frame",
+    "owner": "link",
+    "state": "canstart",
+    "blocked_on": "",
+    "dep": [
+      "L1"
+    ],
+    "stages": [
+      18
+    ],
+    "crit": true,
+    "done_when": "replaces cove-remote for one host; Spec §1-2 hold of the implementation",
+    "evidence": "docs/link-protocol.md rev 2"
+  },
+  {
+    "group": "Cove link",
+    "id": "L4",
+    "title": "mochid over the link: `mochi land --remote` as a ctl request; land_twice shown an instance of Idem.Lawful",
+    "owner": "link",
+    "state": "canstart",
+    "blocked_on": "",
+    "dep": [
+      "L3"
+    ],
+    "stages": [
+      18,
+      11
+    ],
+    "crit": false,
+    "done_when": "retries over the link land once",
+    "evidence": "docs/link-protocol.md rev 2"
+  },
+  {
+    "group": "Cove link",
+    "id": "L5",
+    "title": "Turn on Tailnet Lock (`tailscale lock init` with Kiran's signing nodes)",
+    "owner": "Kiran",
+    "state": "canstart",
+    "blocked_on": "",
+    "dep": [],
+    "stages": [
+      18
+    ],
+    "crit": false,
+    "done_when": "`tailscale lock status` shows lock enabled on every Cove host",
+    "evidence": "docs/link-protocol.md rev 2"
   }
 ]

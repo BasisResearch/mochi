@@ -298,23 +298,71 @@
   #card .intent { color: var(--muted); margin: 4px 0; }
   #card .meta { color: var(--muted); font-size: 12px; }
 
-  .md { padding: 32px 32px 24px; font-size: 16px; line-height: 1.6; }
-  .md > *:first-child { margin-top: 0; }
-  .md h1, .md h2 { border-bottom: 1px solid var(--line2); padding-bottom: 7px; font-weight: 600; }
-  .md h1 { font-size: 32px; margin: 24px 0 16px; }
-  .md h2 { font-size: 24px; margin: 24px 0 16px; }
-  .md h3 { font-size: 20px; margin: 24px 0 16px; font-weight: 600; }
-  .md h4, .md h5, .md h6 { font-size: 16px; margin: 24px 0 16px; font-weight: 600; }
-  .md p, .md ul, .md ol, .md blockquote, .md table { margin: 0 0 16px; }
-  .md ul, .md ol { padding-left: 32px; }
-  .md li { margin: 4px 0; }
-  .md code { background: var(--code-bg); border-radius: 6px; padding: 2px 6px; font-size: 85%; }
-  .md pre.block code { background: none; padding: 0; font-size: 100%; }
-  .md blockquote { border-left: 4px solid var(--line); padding: 0 1em; color: var(--muted); }
-  .md hr { border: 0; border-top: 1px solid var(--line); margin: 24px 0; }
+  /* rendered Markdown, after GitHub's markdown-body */
+  .md { padding: 32px 32px 24px; font-size: 16px; line-height: 1.5; word-wrap: break-word; }
+  .md > *:first-child { margin-top: 0 !important; }
+  .md > *:last-child { margin-bottom: 0 !important; }
+  .md h1, .md h2, .md h3, .md h4, .md h5, .md h6 { margin: 24px 0 16px; font-weight: 600;
+    line-height: 1.25; position: relative; }
+  .md h1, .md h2 { border-bottom: 1px solid var(--line2); padding-bottom: .3em; }
+  .md h1 { font-size: 2em; } .md h2 { font-size: 1.5em; } .md h3 { font-size: 1.25em; }
+  .md h4 { font-size: 1em; } .md h5 { font-size: .875em; }
+  .md h6 { font-size: .85em; color: var(--muted); }
+  .md .anchor-link { position: absolute; left: -22px; padding-right: 6px; color: var(--muted);
+    opacity: 0; font-weight: 400; text-decoration: none; }
+  .md h1:hover .anchor-link, .md h2:hover .anchor-link, .md h3:hover .anchor-link,
+  .md h4:hover .anchor-link, .md h5:hover .anchor-link, .md h6:hover .anchor-link,
+  .md .anchor-link:focus-visible { opacity: 1; color: var(--pink); }
+  .md p, .md ul, .md ol, .md blockquote, .md .tablewrap, .md .codewrap, .md .alert,
+  .md dl { margin: 0 0 16px; }
+  .md ul, .md ol { padding-left: 2em; }
+  .md li + li { margin-top: .25em; }
+  .md li > p { margin-top: 16px; }
+  .md li > ul, .md li > ol { margin: 0; }
+  .md ul.tasks { padding-left: 1.4em; }
+  .md li.task { list-style: none; }
+  .md li.task > input { margin: 0 .3em .2em -1.4em; vertical-align: middle; }
+  .md a { color: var(--accent); }
+  .md a:hover { text-decoration: underline; }
+  .md strong { font-weight: 600; }
+  .md code { background: var(--code-bg); border-radius: 6px; padding: .2em .4em; font-size: 85%;
+    white-space: break-spaces; }
+  .md kbd { display: inline-block; padding: 2px 5px; font: 11px ui-monospace, Menlo, monospace;
+    border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 6px;
+    background: var(--panel2); }
+  .md mark { background: var(--mark); color: inherit; }
+  .md .codewrap { position: relative; }
+  .md pre.block { font-size: 85%; line-height: 1.45; padding: 16px; border-radius: 6px; }
+  .md pre.block code { background: none; padding: 0; font-size: 100%; white-space: pre;
+    border-radius: 0; }
+  .md .codewrap .copy { position: absolute; top: 8px; right: 8px; opacity: 0; font-size: 12px;
+    padding: 2px 8px; }
+  .md .codewrap:hover .copy, .md .codewrap .copy:focus-visible { opacity: 1; }
+  .md blockquote { border-left: .25em solid var(--line); padding: 0 1em; color: var(--muted); }
+  .md hr { height: .25em; padding: 0; margin: 24px 0; background: var(--line2); border: 0; }
+  .md .tablewrap { overflow-x: auto; }
+  .md table { width: max-content; max-width: 100%; border-spacing: 0; }
   .md table th, .md table td { border: 1px solid var(--line); padding: 6px 13px; }
-  .md table th { background: var(--panel2); }
-  .md img { max-width: 100%; }
+  .md table th { font-weight: 600; background: none; color: var(--ink); font-size: inherit; }
+  .md table tr { background: var(--panel); border-top: 1px solid var(--line2); }
+  .md table tr:nth-child(2n) { background: var(--panel2); }
+  .md tbody tr:hover { background: inherit; }
+  .md tbody tr:nth-child(2n):hover { background: var(--panel2); }
+  .md img { max-width: 100%; box-sizing: content-box; }
+  .md .alert { padding: 8px 16px; border-left: .25em solid var(--al); }
+  .md .alert > :last-child { margin-bottom: 0; }
+  .md .alert-title { color: var(--al); font-weight: 600; margin-bottom: 4px; }
+  .md .alert-note { --al: var(--accent); } .md .alert-tip { --al: var(--ok); }
+  .md .alert-important { --al: var(--t); } .md .alert-warning { --al: var(--warn); }
+  .md .alert-caution { --al: var(--rose); }
+  .md p.summary { font-weight: 600; }
+  /* Preview | Code */
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden;
+    font-weight: 500; font-size: 13px; }
+  .seg a { padding: 3px 12px; color: var(--ink); background: var(--panel2); }
+  .seg a + a { border-left: 1px solid var(--line); }
+  .seg a:hover { text-decoration: none; background: var(--line2); }
+  .seg a[aria-current="true"] { background: var(--panel); box-shadow: inset 0 -2px var(--pink); }
 
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
   .proj { padding: 16px; }
@@ -610,6 +658,8 @@ function wantCorpus() {
 /* #/                         the project home
    #/tree/<path>              a directory
    #/blob/<path>?lines=12-20  a file, with lines selected; &blame=1 &outline=1 &src=1
+                              (a Markdown file opens rendered; src=1, lines or
+                              blame show its code; &at=<heading> scrolls to one)
    #/changes  #/change/<id>   what landed, and what one change did
    #/history/<path>           a path's landed changes
    #/conflicts  #/agents  #/proofs
@@ -650,6 +700,7 @@ function blobHref(path, over) {
   if (o.blame) qs.push("blame=1");
   if (o.src) qs.push("src=1");
   if (o.outline) qs.push("outline=1");
+  if (o.at) qs.push("at=" + encodeURIComponent(o.at));
   return href("blob", path, qs.join("&"));
 }
 
@@ -686,7 +737,14 @@ function fileLink(from, target, kids) {
   if (/^https?:\/\//i.test(target)) return link(target, ...kids);
   const p = resolvePath(from, target);
   if (!p) return el("span", {}, ...kids);
-  if (fileByPath(p)) return link(blobHref(p, { lines: null }), ...kids);
+  if (fileByPath(p)) {
+    const fr = decodeURIComponent(target.split("#")[1] || "");
+    const lm = fr.match(/^L(\d+)(?:-L?(\d+))?$/);
+    const base = { lines: null, blame: false, src: false, outline: false, at: null };
+    if (lm) return link(blobHref(p, Object.assign(base, { lines: [+lm[1], +(lm[2] || lm[1])] })), ...kids);
+    return link(blobHref(p, Object.assign(base, { at: fr ? slugify(fr) : null })), ...kids);
+  }
+  if (entriesOf(p) !== undefined) return link(href("tree", p), ...kids);
   const u = rawUrl(p);
   return u ? link(u, ...kids) : el("span", {}, ...kids);
 }
@@ -695,50 +753,251 @@ function fileLink(from, target, kids) {
  * 5. Markdown                                                           *
  * ===================================================================== */
 
-function inline(text, from) {
+/* GitHub-flavoured Markdown, rendered as DOM nodes with textContent: the page
+   never parses the file's HTML. It knows headings (ATX and setext, with
+   GitHub's anchors), paragraphs with hard breaks, nested and task lists,
+   block quotes and GitHub's alerts, fenced and indented code, tables with
+   alignment, rules, link reference definitions, and the inline forms
+   (code spans, emphasis, strikethrough, links, images, autolinks, escapes,
+   entities). HTML in the source renders as the images it names and the text
+   inside it; comments are dropped.
+
+   Fenced blocks take their colours from the build (tools/forge_hl.py fences),
+   keyed by the line their fence opens on; a block whose text does not match
+   the colours line for line stays plain. */
+
+const ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ",
+  copy: "©", reg: "®", trade: "™", mdash: "—", ndash: "–", hellip: "…", rarr: "→",
+  larr: "←", harr: "↔", times: "×", middot: "·", laquo: "«", raquo: "»", deg: "°",
+  check: "✓", rArr: "⇒", lArr: "⇐", hArr: "⇔", le: "≤", ge: "≥", ne: "≠" };
+const ESCAPABLE = "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~";
+const ALLOWED_TAGS = { br: "br", kbd: "kbd", sub: "sub", sup: "sup", b: "strong", strong: "strong",
+  i: "em", em: "em", code: "code", s: "del", del: "del", ins: "ins", mark: "mark", u: "ins" };
+
+function slugify(text) {
+  return text.trim().toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, "").replace(/\s/g, "-");
+}
+
+/* The text a run of inline nodes reads as, for a heading's anchor. */
+const nodeText = ns => ns.map(n => (typeof n === "string" ? n : n.textContent)).join("");
+
+/* `#anchor` on the page being read: the current route, with `at` set. */
+function anchorHref(slug) {
+  const h = location.hash || "#/";
+  const [p, q] = h.split("?");
+  const qs = new URLSearchParams(q || "");
+  qs.set("at", slug);
+  return p + "?" + qs.toString();
+}
+
+function mdLinkTarget(ctx, url, kids) {
+  if (url.startsWith("#")) return link(anchorHref(slugify(decodeURIComponent(url.slice(1)))), ...kids);
+  return fileLink(ctx.from, url, kids);
+}
+
+/* Parse the inside of `( … )` after a link's label: the destination and an
+   optional title. Returns [url, title, end] or null. */
+function linkDest(text, i) {
+  if (text[i] !== "(") return null;
+  let j = i + 1;
+  while (text[j] === " ") j++;
+  let url = "";
+  if (text[j] === "<") {
+    const k = text.indexOf(">", j);
+    if (k < 0) return null;
+    url = text.slice(j + 1, k); j = k + 1;
+  } else {
+    let depth = 0;
+    while (j < text.length) {
+      const c = text[j];
+      if (c === "\\" && j + 1 < text.length) { url += text[j + 1]; j += 2; continue; }
+      if (c === "(") depth++;
+      else if (c === ")") { if (depth === 0) break; depth--; }
+      else if (c === " ") break;
+      url += c; j++;
+    }
+  }
+  while (text[j] === " ") j++;
+  let title = null;
+  if (text[j] === '"' || text[j] === "'" || text[j] === "(") {
+    const close = text[j] === "(" ? ")" : text[j];
+    const k = text.indexOf(close, j + 1);
+    if (k < 0) return null;
+    title = text.slice(j + 1, k); j = k + 1;
+    while (text[j] === " ") j++;
+  }
+  if (text[j] !== ")") return null;
+  return [url, title, j + 1];
+}
+
+/* The `]` that closes the `[` at i, skipping code spans and nested brackets. */
+function closeBracket(text, i) {
+  let depth = 0;
+  for (let j = i; j < text.length; j++) {
+    const c = text[j];
+    if (c === "\\") { j++; continue; }
+    if (c === "`") {
+      const n = text.slice(j).match(/^`+/)[0].length;
+      const k = text.indexOf("`".repeat(n), j + n);
+      if (k > 0) { j = k + n - 1; continue; }
+    }
+    if (c === "[") depth++;
+    else if (c === "]") { depth--; if (depth === 0) return j; }
+  }
+  return -1;
+}
+
+const isWord = c => !!c && /[\p{L}\p{N}]/u.test(c);
+const isSpace = c => !c || /\s/.test(c);
+
+function inline(text, from, ctx) {
+  ctx = ctx || { from, refs: {} };
   const out = [];
   let i = 0, buf = "";
   const flush = () => { if (buf) { out.push(buf); buf = ""; } };
   while (i < text.length) {
     const c = text[i];
-    if (c === "`") {
-      const j = text.indexOf("`", i + 1);
-      if (j > i) { flush(); out.push(el("code", {}, text.slice(i + 1, j))); i = j + 1; continue; }
+    const rest = text.slice(i);
+    if (c === "\\" && i + 1 < text.length) {
+      if (text[i + 1] === "\n") { flush(); out.push(el("br", {})); i += 2; continue; }
+      if (ESCAPABLE.includes(text[i + 1])) { buf += text[i + 1]; i += 2; continue; }
     }
-    if (c === "!" && text[i + 1] === "[") {
-      const close = text.indexOf("](", i);
-      const end = close > i ? text.indexOf(")", close + 2) : -1;
-      if (end > close) {
-        flush();
-        out.push(imgEl(from, text.slice(close + 2, end).split(" ")[0], text.slice(i + 2, close)));
-        i = end + 1; continue;
+    if (c === "\n") {
+      if (/ {2,}$/.test(buf)) { buf = buf.replace(/ +$/, ""); flush(); out.push(el("br", {})); }
+      else buf += "\n";
+      i++; continue;
+    }
+    if (c === "&") {
+      const m = rest.match(/^&(#x[0-9a-f]{1,6}|#\d{1,7}|[a-z][a-z0-9]{1,31});/i);
+      if (m) {
+        const e = m[1];
+        const ch = e[0] !== "#" ? ENTITIES[e]
+          : String.fromCodePoint(parseInt(e[1] === "x" || e[1] === "X" ? e.slice(2) : e.slice(1),
+              e[1] === "x" || e[1] === "X" ? 16 : 10) || 0xfffd);
+        if (ch !== undefined) { buf += ch; i += m[0].length; continue; }
       }
     }
-    if (c === "[") {
-      const close = text.indexOf("](", i);
-      if (close > i) {
-        const end = text.indexOf(")", close + 2);
-        if (end > close) {
+    if (c === "`") {
+      const n = rest.match(/^`+/)[0].length;
+      let k = i + n, found = -1;
+      while ((k = text.indexOf("`".repeat(n), k)) >= 0) {
+        if (text[k + n] !== "`" && text[k - 1] !== "`") { found = k; break; }
+        k = k + n;
+        while (text[k] === "`") k++;
+      }
+      if (found >= 0) {
+        let code = text.slice(i + n, found).replace(/\n/g, " ");
+        if (/^ .*[^ ].* $/.test(code)) code = code.slice(1, -1);
+        flush(); out.push(el("code", {}, code)); i = found + n; continue;
+      }
+      buf += "`".repeat(n); i += n; continue;
+    }
+    if (c === "<") {
+      let m = rest.match(/^<((?:https?|ftp):\/\/[^\s<>]+)>/i);
+      if (m) { flush(); out.push(link(m[1], m[1])); i += m[0].length; continue; }
+      m = rest.match(/^<([\w.+-]+@[\w-]+(?:\.[\w-]+)+)>/);
+      if (m) { buf += m[1]; i += m[0].length; continue; }   // no mailto: links, by design
+      m = rest.match(/^<!--[\s\S]*?-->/);
+      if (m) { i += m[0].length; continue; }
+      m = rest.match(/^<img\b[^>]*>/i);
+      if (m) {
+        const src = (m[0].match(/\bsrc\s*=\s*["']([^"']+)["']/i) || [])[1];
+        const alt = (m[0].match(/\balt\s*=\s*["']([^"']*)["']/i) || [])[1];
+        const w = (m[0].match(/\bwidth\s*=\s*["']?([\d%]+)/i) || [])[1];
+        flush(); if (src) out.push(imgEl(from, src, alt, w)); i += m[0].length; continue;
+      }
+      m = rest.match(/^<a\b[^>]*\bhref\s*=\s*["']([^"']*)["'][^>]*>([\s\S]*?)<\/a\s*>/i);
+      if (m) { flush(); out.push(mdLinkTarget(ctx, m[1], inline(m[2], from, ctx))); i += m[0].length; continue; }
+      m = rest.match(/^<([a-z]+)\b[^>]*?\/?>/i);
+      if (m && ALLOWED_TAGS[m[1].toLowerCase()]) {
+        const tag = ALLOWED_TAGS[m[1].toLowerCase()];
+        if (tag === "br") { flush(); out.push(el("br", {})); i += m[0].length; continue; }
+        const close = new RegExp("</" + m[1] + "\\s*>", "i");
+        const after = text.slice(i + m[0].length);
+        const k = after.search(close);
+        if (k >= 0) {
           flush();
-          const label = text.slice(i + 1, close), url = text.slice(close + 2, end).split(" ")[0];
-          out.push(fileLink(from, url, inline(label, from)));
-          i = end + 1; continue;
+          const inner = after.slice(0, k);
+          out.push(el(tag, {}, ...(tag === "code" ? [inner] : inline(inner, from, ctx))));
+          i += m[0].length + k + after.slice(k).match(close)[0].length; continue;
+        }
+      }
+      m = rest.match(/^<\/?[a-z][\w-]*\b[^<>]*>/i);
+      if (m) { i += m[0].length; continue; }        // other tags: the text stays, the tag goes
+    }
+    if ((c === "!" && text[i + 1] === "[") || c === "[") {
+      const open = c === "!" ? i + 1 : i;
+      const close = closeBracket(text, open);
+      if (close > open) {
+        const label = text.slice(open + 1, close);
+        let url = null, title = null, end = close + 1;
+        const d = linkDest(text, close + 1);
+        if (d) [url, title, end] = d;
+        else {
+          let ref = null;
+          const r = text.slice(close + 1).match(/^\[([^\]]*)\]/);
+          if (r) { ref = r[1] || label; end = close + 1 + r[0].length; }
+          else ref = label;
+          const def = ctx.refs[ref.trim().toLowerCase().replace(/\s+/g, " ")];
+          if (def) { url = def.url; title = def.title; }
+          else end = -1;
+        }
+        if (url !== null && end > 0) {
+          flush();
+          if (c === "!") {
+            const img = imgEl(from, url, label.replace(/[*_`]/g, ""));
+            if (title && img.tagName === "IMG") img.title = title;
+            out.push(img);
+          } else {
+            const a = mdLinkTarget(ctx, url, inline(label, from, ctx));
+            if (title) a.title = title;
+            out.push(a);
+          }
+          i = end; continue;
         }
       }
     }
-    if ((c === "*" || c === "_") && text[i + 1] === c) {
-      const j = text.indexOf(c + c, i + 2);
-      if (j > i + 1) { flush(); out.push(el("strong", {}, ...inline(text.slice(i + 2, j), from))); i = j + 2; continue; }
-    }
-    if (c === "*" || c === "_") {
-      const j = text.indexOf(c, i + 1);
-      if (j > i + 1 && !/\s/.test(text[i + 1])) {
-        flush(); out.push(el("em", {}, ...inline(text.slice(i + 1, j), from))); i = j + 1; continue;
+    if (c === "~" && text[i + 1] === "~" && !isSpace(text[i + 2])) {
+      const j = text.indexOf("~~", i + 2);
+      if (j > i + 2 && !isSpace(text[j - 1])) {
+        flush(); out.push(el("del", {}, ...inline(text.slice(i + 2, j), from, ctx))); i = j + 2; continue;
       }
     }
-    if (c === "h" && /^https?:\/\/[^\s)<>\]]+/.test(text.slice(i))) {
-      const m = text.slice(i).match(/^https?:\/\/[^\s)<>\]]+/);
-      flush(); out.push(link(m[0], m[0])); i += m[0].length; continue;
+    if (c === "*" || c === "_") {
+      const n = rest.match(c === "*" ? /^\*+/ : /^_+/)[0].length;
+      const prev = text[i - 1], next = text[i + n];
+      let done = false;
+      if (!isSpace(next) && (c === "*" || !isWord(prev))) {
+        for (const size of n >= 3 ? [3, 2, 1] : n === 2 ? [2, 1] : [1]) {
+          const delim = c.repeat(size);
+          let k = i + n, hit = -1;
+          while ((k = text.indexOf(delim, k)) >= 0) {
+            if (!isSpace(text[k - 1]) && (c === "*" || !isWord(text[k + size])) &&
+                text[k + size] !== c && text[k - 1] !== "\\") { hit = k; break; }
+            k++;
+          }
+          if (hit >= 0) {
+            buf += c.repeat(n - size);
+            flush();
+            const inner = inline(text.slice(i + n, hit), from, ctx);
+            out.push(size === 3 ? el("em", {}, el("strong", {}, ...inner))
+              : el(size === 2 ? "strong" : "em", {}, ...inner));
+            i = hit + size; done = true; break;
+          }
+        }
+      }
+      if (!done) { buf += c.repeat(n); i += n; }
+      continue;
+    }
+    if ((c === "h" || c === "w") && !isWord(text[i - 1])) {
+      const m = rest.match(/^(?:https?:\/\/|www\.)[^\s<]+/i);
+      if (m) {
+        let u = m[0].replace(/[.,:;!?'"*_~]+$/, "");
+        while (u.endsWith(")") && (u.match(/\(/g) || []).length < (u.match(/\)/g) || []).length)
+          u = u.slice(0, -1);
+        flush(); out.push(link(u.startsWith("www.") ? "https://" + u : u, u));
+        i += u.length; continue;
+      }
     }
     buf += c; i++;
   }
@@ -746,90 +1005,288 @@ function inline(text, from) {
   return out;
 }
 
-function renderMarkdown(lines, from) {
-  const root = el("div", { class: "md" });
+const FENCE_OPEN = /^( {0,3})(`{3,}|~{3,})\s*([^`]*)$/;
+const LIST_ITEM = /^( {0,3})([-*+]|\d{1,9}[.)])( +|$)/;
+const HR = /^ {0,3}([-*_])(?:\s*\1){2,}\s*$/;
+const ATX = /^ {0,3}(#{1,6})(?:\s+(.*?))?(?:\s+#+)?\s*$/;
+const ALERTS = { NOTE: "Note", TIP: "Tip", IMPORTANT: "Important", WARNING: "Warning",
+  CAUTION: "Caution" };
+
+const indentOf = s => { let n = 0; for (const c of s) { if (c === " ") n++; else if (c === "\t") n += 4 - n % 4; else break; } return n; };
+const dedent = (s, n) => {
+  let col = 0, k = 0;
+  while (k < s.length && col < n && (s[k] === " " || s[k] === "\t")) {
+    col += s[k] === "\t" ? 4 - col % 4 : 1; k++;
+  }
+  return " ".repeat(Math.max(0, col - n)) + s.slice(k);
+};
+const blank = s => /^\s*$/.test(s);
+
+/* Does this line start a block that ends a paragraph? */
+function interrupts(s) {
+  return ATX.test(s) || FENCE_OPEN.test(s) || /^ {0,3}>/.test(s) || HR.test(s) ||
+    /^ {0,3}([-*+]|1[.)])\s+\S/.test(s) || /^ {0,3}<(\/?[a-z]|!--)/i.test(s);
+}
+
+/* A fenced block, coloured from the build when its lines match. */
+function codeBlock(body, lang, num, ctx) {
+  const code = el("code", {});
+  const runs = num && ctx.fences ? ctx.fences[String(num)] : null;
+  const ok = runs && runs.length === body.length &&
+    runs.every((r, k) => r.map(x => x[1]).join("") === body[k]);
+  body.forEach((line, k) => {
+    if (k) code.append("\n");
+    if (ok) for (const [cls, t] of runs[k]) code.append(cls ? el("span", { class: "tok-" + cls }, t) : t);
+    else code.append(line);
+  });
+  const pre = el("pre", { class: "block", "data-lang": lang || null }, code);
+  return el("div", { class: "codewrap" }, pre,
+    el("button", { class: "ghost copy", title: "Copy", "aria-label": "Copy the code",
+      onclick: ev => {
+        navigator.clipboard ? navigator.clipboard.writeText(body.join("\n")) : null;
+        ev.target.textContent = "Copied";
+        setTimeout(() => { ev.target.textContent = "Copy"; }, 1200);
+      } }, "Copy"));
+}
+
+/* L: [[text, line number or null], …] */
+function mdBlocks(L, ctx, out) {
   let i = 0;
-  const listItems = (ordered) => {
-    const list = el(ordered ? "ol" : "ul", {});
-    while (i < lines.length) {
-      const m = lines[i].match(ordered ? /^\s*\d+[.)]\s+(.*)$/ : /^\s*[-*+]\s+(.*)$/);
-      if (!m) break;
-      const item = el("li", {}, ...inline(m[1], from));
-      i++;
-      while (i < lines.length && /^\s{2,}\S/.test(lines[i]) &&
-             !/^\s*([-*+]|\d+[.)])\s/.test(lines[i])) { add(item, [" ", ...inline(lines[i].trim(), from)]); i++; }
-      list.append(item);
-    }
-    return list;
-  };
-  while (i < lines.length) {
-    const ln = lines[i];
-    if (/^\s*$/.test(ln)) { i++; continue; }
-    const fence = ln.match(/^\s*```+\s*([\w.+-]*)/);
-    if (fence) {
-      i++;
+  const T = k => L[k][0];
+  while (i < L.length) {
+    const ln = T(i);
+    if (blank(ln)) { i++; continue; }
+
+    // fenced code
+    let m = ln.match(FENCE_OPEN);
+    if (m && !(m[2][0] === "`" && m[3].includes("`"))) {
+      const ind = m[1].length, fence = m[2], num = L[i][1];
+      const lang = m[3].trim().split(/\s+/)[0] || "";
+      const close = new RegExp("^ {0,3}" + (fence[0] === "`" ? "`" : "~") + "{" + fence.length + ",}\\s*$");
       const body = [];
-      while (i < lines.length && !/^\s*```/.test(lines[i])) body.push(lines[i++]);
-      if (i < lines.length) i++;
-      root.append(el("pre", { class: "block" }, el("code", {}, body.join("\n"))));
+      i++;
+      while (i < L.length && !close.test(T(i))) body.push(dedent(T(i++), ind));
+      if (i < L.length) i++;
+      out.append(codeBlock(body, lang, num, ctx));
       continue;
     }
-    if (/^\s*</.test(ln)) {
-      // An HTML block in the source: the page never executes it. It renders
-      // the images it names and the text inside, at the heading level if one
-      // of the tags is a heading.
+    // indented code
+    if (indentOf(ln) >= 4) {
       const body = [];
-      while (i < lines.length && !/^\s*$/.test(lines[i])) body.push(lines[i++]);
-      const raw = body.join(" ");
-      const tag = (raw.match(/<\s*(h[1-6])\b/i) || [])[1];
-      const centred = /\balign\s*=\s*["']?center/i.test(raw);
-      for (const m of raw.matchAll(/<img\b[^>]*>/gi)) {
-        const src = (m[0].match(/\bsrc\s*=\s*["']([^"']+)["']/i) || [])[1];
-        const alt = (m[0].match(/\balt\s*=\s*["']([^"']*)["']/i) || [])[1];
-        const w = (m[0].match(/\bwidth\s*=\s*["']?([\d%]+)/i) || [])[1];
-        if (src) root.append(el("p", { style: centred ? "text-align:center" : null },
-          imgEl(from, src, alt, w)));
-      }
-      const text = raw.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
-      if (text) root.append(el(tag ? tag.toLowerCase() : "p",
-        { style: centred ? "text-align:center" : null }, ...inline(text, from)));
+      while (i < L.length && (indentOf(T(i)) >= 4 || blank(T(i)))) body.push(dedent(T(i++), 4));
+      while (body.length && blank(body[body.length - 1])) body.pop();
+      out.append(codeBlock(body, "", null, ctx));
       continue;
     }
-    const h = ln.match(/^(#{1,6})\s+(.*)$/);
-    if (h) {
-      root.append(el("h" + h[1].length, {}, ...inline(h[2].replace(/\s*#+\s*$/, ""), from)));
+    // HTML comment
+    if (/^ {0,3}<!--/.test(ln)) {
+      while (i < L.length && !T(i).includes("-->")) i++;
       i++; continue;
     }
-    if (/^\s*([-*_])\s*\1\s*\1[\s\-*_]*$/.test(ln)) { root.append(el("hr", {})); i++; continue; }
-    if (/^\s*>/.test(ln)) {
+    // ATX heading
+    m = ln.match(ATX);
+    if (m) { out.append(heading(m[1].length, m[2] || "", ctx)); i++; continue; }
+    // rule
+    if (HR.test(ln)) { out.append(el("hr", {})); i++; continue; }
+    // block quote, and GitHub's alerts
+    if (/^ {0,3}>/.test(ln)) {
       const body = [];
-      while (i < lines.length && /^\s*>/.test(lines[i])) body.push(lines[i++].replace(/^\s*>\s?/, ""));
-      const q = el("blockquote", {});
-      q.append(...[...renderMarkdown(body, from).childNodes]);
-      root.append(q);
-      continue;
-    }
-    if (/^\s*[-*+]\s+/.test(ln)) { root.append(listItems(false)); continue; }
-    if (/^\s*\d+[.)]\s+/.test(ln)) { root.append(listItems(true)); continue; }
-    if (ln.includes("|") && i + 1 < lines.length && /^\s*\|?[\s:|-]+\|[\s:|-]*$/.test(lines[i + 1])) {
-      const cells = s => s.replace(/^\s*\|/, "").replace(/\|\s*$/, "").split("|").map(x => x.trim());
-      const table = el("table", {});
-      table.append(el("thead", {}, el("tr", {}, ...cells(ln).map(c => el("th", {}, ...inline(c, from))))));
-      i += 2;
-      const tbody = el("tbody", {});
-      while (i < lines.length && lines[i].includes("|") && !/^\s*$/.test(lines[i])) {
-        tbody.append(el("tr", {}, ...cells(lines[i++]).map(c => el("td", {}, ...inline(c, from)))));
+      while (i < L.length && !blank(T(i)) ) {
+        if (/^ {0,3}>/.test(T(i))) body.push([T(i).replace(/^ {0,3}> ?/, ""), L[i][1]]);
+        else if (body.length && !interrupts(T(i))) body.push(L[i]);   // lazy continuation
+        else break;
+        i++;
       }
-      table.append(tbody);
-      root.append(table);
+      const a = body.length && body[0][0].match(/^\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*$/i);
+      if (a) {
+        const kind = a[1].toUpperCase();
+        const box = el("div", { class: "alert alert-" + kind.toLowerCase() },
+          el("p", { class: "alert-title" }, ALERTS[kind]));
+        mdBlocks(body.slice(1), ctx, box);
+        out.append(box);
+      } else {
+        const q = el("blockquote", {});
+        mdBlocks(body, ctx, q);
+        out.append(q);
+      }
       continue;
     }
+    // list
+    if (LIST_ITEM.test(ln)) { i = mdList(L, i, ctx, out); continue; }
+    // HTML block: the images it names and the text inside, at the heading
+    // level if one of the tags is a heading. Never executed.
+    if (/^ {0,3}<\/?[a-z]/i.test(ln)) {
+      const body = [];
+      while (i < L.length && !blank(T(i))) body.push(T(i++));
+      const raw = body.join("\n");
+      const tag = (raw.match(/<\s*(h[1-6])\b/i) || [])[1];
+      const centred = /\balign\s*=\s*["']?center/i.test(raw);
+      const style = centred ? "text-align:center" : null;
+      if (/^\s*<(details|summary)\b/i.test(raw) || /^\s*<\/(details)/i.test(raw)) {
+        const text = raw.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+        if (text) out.append(el("p", { class: "summary" }, ...inline(text, ctx.from, ctx)));
+        continue;
+      }
+      const kids = inline(raw.replace(/<\/?(p|div|picture|source|center|span|h[1-6])\b[^>]*>/gi, " ")
+        .replace(/\s*\n\s*/g, " ").trim(), ctx.from, ctx);
+      if (tag) out.append(heading(Number(tag[1]), nodeText(kids), ctx, style));
+      else if (kids.length) out.append(el("p", { style }, ...kids));
+      continue;
+    }
+    // table
+    if (ln.includes("|") && i + 1 < L.length &&
+        /^ {0,3}\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/.test(T(i + 1)) && T(i + 1).includes("-")) {
+      const cells = s => {
+        const t = s.trim().replace(/^\|/, "").replace(/(^|[^\\])\|$/, "$1");
+        const out = []; let cur = "", inCode = false;
+        for (let k = 0; k < t.length; k++) {
+          if (t[k] === "\\" && t[k + 1] === "|") { cur += "|"; k++; continue; }
+          if (t[k] === "`") inCode = !inCode;
+          if (t[k] === "|" && !inCode) { out.push(cur.trim()); cur = ""; continue; }
+          cur += t[k];
+        }
+        out.push(cur.trim());
+        return out;
+      };
+      const head = cells(ln);
+      const align = cells(T(i + 1)).map(s => s.startsWith(":") && s.endsWith(":") ? "center"
+        : s.endsWith(":") ? "right" : s.startsWith(":") ? "left" : null);
+      if (align.length === head.length) {
+        const st = k => (align[k] ? "text-align:" + align[k] : null);
+        const table = el("table", {});
+        table.append(el("thead", {}, el("tr", {},
+          ...head.map((c, k) => el("th", { style: st(k) }, ...inline(c, ctx.from, ctx))))));
+        i += 2;
+        const tbody = el("tbody", {});
+        while (i < L.length && !blank(T(i)) && !interrupts(T(i))) {
+          const row = cells(T(i++));
+          tbody.append(el("tr", {}, ...head.map((_, k) =>
+            el("td", { style: st(k) }, ...inline(row[k] || "", ctx.from, ctx)))));
+        }
+        if (tbody.childNodes.length) table.append(tbody);
+        out.append(el("div", { class: "tablewrap" }, table));
+        continue;
+      }
+    }
+    // paragraph, or a setext heading
     const para = [];
-    while (i < lines.length && !/^\s*$/.test(lines[i]) && !/^\s*(#{1,6}\s|>|```|[-*+]\s|\d+[.)]\s|<)/.test(lines[i]))
-      para.push(lines[i++]);
-    root.append(el("p", {}, ...inline(para.join(" "), from)));
+    while (i < L.length && !blank(T(i))) {
+      if (para.length && /^ {0,3}=+\s*$/.test(T(i))) {
+        out.append(heading(1, para.join("\n"), ctx)); para.length = 0; i++; break;
+      }
+      if (para.length && /^ {0,3}-+\s*$/.test(T(i))) {
+        out.append(heading(2, para.join("\n"), ctx)); para.length = 0; i++; break;
+      }
+      if (para.length && interrupts(T(i))) break;
+      para.push(T(i++).replace(/^\s+/, ""));
+    }
+    if (para.length) {
+      const text = para.join("\n").replace(/\s+$/, "");
+      out.append(el("p", {}, ...inline(text, ctx.from, ctx)));
+    }
   }
-  return root;
+  return out;
+}
+
+function heading(level, text, ctx, style) {
+  const kids = inline(text.trim(), ctx.from, ctx);
+  let slug = slugify(nodeText(kids)), n = ctx.slugs.get(slug) || 0;
+  ctx.slugs.set(slug, n + 1);
+  if (n) slug += "-" + n;
+  const h = el("h" + level, { id: "user-content-" + slug, style: style || null },
+    link(anchorHref(slug), el("span", { class: "anchor", "aria-hidden": "true" }, "#")), ...kids);
+  h.firstChild.className = "anchor-link";
+  h.firstChild.setAttribute("aria-label", "Link to this section");
+  return h;
+}
+
+function mdList(L, i, ctx, out) {
+  const first = L[i][0].match(LIST_ITEM);
+  const ordered = /\d/.test(first[2]);
+  const bullet = ordered ? first[2].slice(-1) : first[2];
+  const list = el(ordered ? "ol" : "ul", {});
+  if (ordered && parseInt(first[2], 10) !== 1) list.setAttribute("start", String(parseInt(first[2], 10)));
+  let loose = false;
+  const items = [];
+  while (i < L.length) {
+    const m = L[i][0].match(LIST_ITEM);
+    if (!m) break;
+    const mark = m[2];
+    if (ordered ? !/\d/.test(mark) || mark.slice(-1) !== bullet : mark !== bullet) break;
+    let pad = m[3].length;
+    if (pad > 4 || pad === 0) pad = 1;
+    const ci = m[1].length + mark.length + pad;
+    const body = [[L[i][0].slice(m[1].length + mark.length + (m[3].length ? pad : 0)), L[i][1]]];
+    i++;
+    let sawBlank = false;
+    while (i < L.length) {
+      const t = L[i][0];
+      if (blank(t)) { sawBlank = true; body.push(["", L[i][1]]); i++; continue; }
+      if (indentOf(t) >= ci) { body.push([dedent(t, ci), L[i][1]]); i++; sawBlank = false; continue; }
+      if (sawBlank) break;
+      if (LIST_ITEM.test(t) || interrupts(t)) break;
+      body.push([t, L[i][1]]); i++;            // lazy continuation of the paragraph
+    }
+    while (body.length && blank(body[body.length - 1][0])) body.pop();
+    // a blank line between two items, or between blocks inside one, makes the list loose
+    if (sawBlank && i < L.length && LIST_ITEM.test(L[i][0])) loose = true;
+    for (let k = 1; k < body.length; k++)
+      if (blank(body[k][0]) && k + 1 < body.length && indentOf(body[k + 1][0]) === 0 &&
+          !LIST_ITEM.test(body[k + 1][0])) loose = true;
+    items.push(body);
+    if (sawBlank && !(i < L.length && LIST_ITEM.test(L[i][0]))) break;
+  }
+  for (const body of items) {
+    const li = el("li", {});
+    const task = body[0][0].match(/^\[([ xX])\](\s+|$)/);
+    if (task) {
+      body[0][0] = body[0][0].slice(task[0].length);
+      li.className = "task";
+      li.append(el("input", { type: "checkbox", disabled: "", checked: task[1] !== " " ? "" : null }), " ");
+      list.classList.add("tasks");
+    }
+    const box = el("div", {});
+    mdBlocks(body, ctx, box);
+    for (const n of [...box.childNodes]) {
+      if (!loose && n.tagName === "P") li.append(...n.childNodes);
+      else li.append(n);
+    }
+    list.append(li);
+  }
+  out.append(list);
+  return i;
+}
+
+/* lines: the file's lines. opts.fences: the build's colours for its fenced
+   blocks. opts.firstLine: the file line lines[0] is (default 1). */
+function renderMarkdown(lines, from, opts) {
+  opts = opts || {};
+  const first = opts.firstLine || 1;
+  const refs = {};
+  const L = [];
+  let inFence = null;
+  lines.forEach((t, k) => {
+    const f = t.match(FENCE_OPEN);
+    if (inFence) { if (new RegExp("^ {0,3}" + inFence).test(t)) inFence = null; }
+    else if (f) inFence = (f[2][0] === "`" ? "`" : "~").repeat(3);
+    else {
+      const d = t.match(/^ {0,3}\[([^\]]+)\]:\s*<?([^\s>]+)>?(?:\s+["'(](.*)["')])?\s*$/);
+      if (d) { refs[d[1].trim().toLowerCase().replace(/\s+/g, " ")] = { url: d[2], title: d[3] || null }; return; }
+    }
+    L.push([t, first + k]);
+  });
+  const ctx = { from, refs, fences: opts.fences || null, slugs: new Map() };
+  return mdBlocks(L, ctx, el("div", { class: "md" }));
+}
+
+/* After a render, scroll to the heading `at` names, once per route. */
+let scrolledTo = null;
+function scrollToAnchor() {
+  const at = new URLSearchParams((location.hash.split("?")[1]) || "").get("at");
+  if (!at) { scrolledTo = null; return; }
+  if (scrolledTo === location.hash) return;
+  const t = document.getElementById("user-content-" + at);
+  if (t) { t.scrollIntoView({ block: "start" }); scrolledTo = location.hash; }
 }
 
 /* ===================================================================== *
@@ -1081,19 +1538,34 @@ function entriesTable(dir) {
   return card;
 }
 
-function readmeCard() {
-  const names = ["README.md", "Readme.md", "readme.md", "README", "README.markdown"];
-  for (const n of names) {
-    const b = (F().blame || {})[n];
-    if (b && b.hunks) {
-      const lines = [];
-      for (const h of b.hunks) for (const ln of h.lines) lines.push(ln.text);
-      const card = el("div", { class: "card" });
-      card.append(el("div", { class: "head" }, el("span", { class: "mono" }, n),
-        el("span", { class: "spacer" }), link(blobHref(n, { lines: null }), "View source")));
-      card.append(renderMarkdown(lines, n));
-      return card;
-    }
+const MD_FILE = /\.(md|markdown)$/i;
+const README_NAMES = ["README.md", "Readme.md", "readme.md", "README", "README.markdown"];
+
+/* A Markdown file rendered, with its fenced blocks coloured by the build. */
+function markdownOf(p, lines) {
+  const hl = hlOf(p);
+  const fences = hl && hl.fences && !hl.fetchError ? hl.fences : null;
+  return renderMarkdown(lines, p, { fences });
+}
+
+/* The README of a directory, rendered under its listing as GitHub does. */
+function readmeCard(dir) {
+  for (const n of README_NAMES) {
+    const p = dir ? dir + "/" + n : n;
+    if (!fileByPath(p) && !(F().blame || {})[p]) continue;
+    const b = blameOf(p);
+    if (!b || b === "loading" || b.fetchError || !b.hunks) return null;
+    const lines = [];
+    for (const h of b.hunks) for (const ln of h.lines) lines.push(ln.text);
+    const card = el("div", { class: "card readme" });
+    card.append(el("div", { class: "head" },
+      link(blobHref(p, { lines: null, blame: false, src: false, outline: false }),
+        el("span", { class: "mono" }, n)),
+      el("span", { class: "spacer" }),
+      link(blobHref(p, { lines: null, blame: false, src: true, outline: false }), "Code")));
+    card.append(MD_FILE.test(n) || n === "README" ? markdownOf(p, lines)
+      : el("pre", { class: "block" }, lines.join("\n")));
+    return card;
   }
   return null;
 }
@@ -1141,7 +1613,7 @@ function viewHome(main) {
   const cols = el("div", { class: "cols" });
   const left = el("div", {});
   left.append(entriesTable(""));
-  const rm = readmeCard();
+  const rm = readmeCard("");
   if (rm) { rm.style.marginTop = "18px"; left.append(rm); }
   const right = el("div", { class: "side" });
   right.append(aboutCard());
@@ -1160,6 +1632,8 @@ function viewHome(main) {
 
 function viewTree(main) {
   main.append(entriesTable(R.path));
+  const rm = readmeCard(R.path);
+  if (rm) { rm.style.marginTop = "18px"; main.append(rm); }
   caption(main, "The entries are the forge's ", el("code", {}, "tree"), " answer, read off the tree ",
     "the Level A view denotes.");
 }
@@ -1255,8 +1729,35 @@ function viewBlob(main) {
   }
 
   const total = b.hunks.reduce((n, h) => n + h.lines.length, 0);
+  // A Markdown file opens rendered. Its code shows with src=1, and whenever
+  // the route selects lines or asks for blame, so line permalinks still land
+  // on the line.
+  const isMd = MD_FILE.test(p);
+  const preview = isMd && !R.src && !R.lines && !R.blame;
+  if (isMd) {
+    const seg = el("span", { class: "seg", role: "group", "aria-label": "View" },
+      el("a", { href: blobHref(p, { src: false, lines: null, blame: false, outline: false }),
+        "aria-current": preview ? "true" : null }, "Preview"),
+      el("a", { href: blobHref(p, { src: true }), "aria-current": preview ? null : "true" }, "Code"));
+    head.insertBefore(seg, head.firstChild);
+  }
   head.append(el("span", { class: "muted", style: "font-weight:400" },
     total + " lines · " + bytes(sizeOf(p))));
+  if (preview) {
+    head.append(el("button", { class: "ghost", onclick: ev => {
+      const text = b.hunks.flatMap(h => h.lines.map(l => l.text)).join("\n");
+      navigator.clipboard ? navigator.clipboard.writeText(text) : null;
+      ev.target.textContent = "Copied";
+      setTimeout(() => { ev.target.textContent = "Copy"; }, 1200);
+    } }, "Copy"));
+    head.append(link(blobHref(p, { src: true, blame: true }), "Blame"));
+    head.append(link(href("history", p), "History"));
+    if (raw) head.append(link(raw, "Raw"));
+    if (raw) head.append(el("a", { href: raw, download: parts(p).pop(), rel: "noopener noreferrer" }, "Download"));
+    card.append(markdownOf(p, b.hunks.flatMap(h => h.lines.map(l => l.text))));
+    main.append(card);
+    return;
+  }
   if (declCount(p)) {
     head.append(el("button", { class: "ghost", "aria-pressed": String(R.outline),
       onclick: () => { location.hash = blobHref(p, { outline: !R.outline }); } },
@@ -1834,6 +2335,7 @@ function render() {
     case "proofs": viewProofs(main); break;
     default: viewHome(main);
   }
+  scrollToAnchor();
 }
 
 /* theme: light → dark → follow the system */

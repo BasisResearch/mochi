@@ -162,7 +162,10 @@ $ mochi forge raw README.md
 `viewer/forge.html` is one static page that renders forge answers in a
 GitHub-style layout (docs/forge-ui-plan.md): a project home with the
 directory listing, the latest landing per row and the README; a file view
-with line numbers and a blame toggle; change pages with what the change
+with line numbers and a blame toggle; Markdown files opened rendered, as
+GitHub does (headings with anchors, nested and task lists, tables, alerts,
+fenced code coloured at build time, links and images resolved against the
+file), with a Preview | Code toggle, and a line permalink opening the code; change pages with what the change
 inserted and deleted; history per file and per directory; conflicts; search;
 and a formalisation tab. Light is the default theme whatever the operating
 system says (dark and follow-the-system are behind the toggle); the accents
@@ -185,7 +188,9 @@ file's lines with Pygments, and writes
 
     <project>/index.html        the page, with every answer but the blames
     <project>/blame/<path>.json    one file's blame, fetched when it is opened
-    <project>/hl/<path>.json       its lines' colours, from a real lexer
+    <project>/hl/<path>.json       its lines' colours, from a real lexer;
+                                   for Markdown also its fenced blocks'
+                                   colours, by the language each names
     <project>/outline/<path>.json  its declarations, with `sorry` marks
     <project>/change/<id>.json     what one change edited
     <project>/raw/<path>           the file itself, byte for byte (`raws`)

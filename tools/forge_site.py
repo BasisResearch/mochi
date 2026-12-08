@@ -22,7 +22,8 @@ and writes:
                                    tree, histories, landings, obligations,
                                    progress
     <project>/blame/<path>.json    one file's provenance, fetched when it opens
-    <project>/hl/<path>.json       its lines' colours, from a real lexer
+    <project>/hl/<path>.json       its lines' colours, from a real lexer (and,
+                                   for Markdown, its fenced blocks' colours)
     <project>/outline/<path>.json  its declarations, with `sorry` marks
     <project>/change/<id>.json     what one change edited
     <project>/raw/<path>           the file itself, byte for byte
@@ -55,6 +56,7 @@ it the files are plain and this script says so.
 """
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -66,6 +68,7 @@ import forge_hl  # noqa: E402
 MOCHI = os.environ.get("MOCHI_BIN") or os.path.join(HERE, "..", "spec", ".lake", "build", "bin", "mochi")
 VIEWER = os.path.join(HERE, "..", "viewer", "forge.html")
 PLACEHOLDER = '<script id="forge-data" type="application/json">null</script>'
+MARKDOWN = re.compile(r"\.(md|markdown)$", re.I)
 README_NAMES = ("README.md", "Readme.md", "readme.md", "README", "README.markdown")
 
 
@@ -193,12 +196,17 @@ def write_files(out_dir, got):
         data = bytes(nums)
         stats["raw"] += write_bytes(os.path.join(out_dir, "raw", path), data)
         lines = forge_hl.tokenize(path, data)
-        if lines is None:
+        # a Markdown file also carries its fenced code blocks, coloured by the
+        # language each one names, for the rendered view
+        fenced = forge_hl.fences(data) if MARKDOWN.search(path) else {}
+        if lines is None and not fenced:
             stats["plain"] += 1
         else:
             stats["coloured"].append(path)
-            stats["hl"] += write_json(os.path.join(out_dir, "hl", path + ".json"),
-                                      {"lines": lines})
+            answer = {"lines": lines}
+            if fenced:
+                answer["fences"] = fenced
+            stats["hl"] += write_json(os.path.join(out_dir, "hl", path + ".json"), answer)
     for path, answer in got["blame"].items():
         write_json(os.path.join(out_dir, "blame", path + ".json"), answer)
     for path, rows in got["outline"].items():

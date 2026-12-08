@@ -1,250 +1,291 @@
-# The Cove link: a native protocol for remote sessions (design, for review)
+# The Cove link: a native protocol for remote sessions
 
-Status: design only. The statements are in `spec/Mochi/Link/Spec.lean`. Each unproved one is a marked `sorry`, and this is the only file in Mochi where `sorry` is allowed. `tools/link_check.py` runs the statements on random schedules. Nothing is built until Kiran has reviewed this.
+**Status.** This is revision 2. Kiran reviewed revision 1 (board item D2, change 80) on 2026-12-08. Her answers, and what they changed:
+
+- **Timers, the grace period and real-time bounds** are now in the model.
+- **Client crashes and restarts, and host daemon restarts**, are now in the model.
+- **Tailnet Lock: on.**
+- **Everything in Lean, no Go.** §7 lists what stays outside Lean and why.
+- **UDP from the start.** It is not added to a TCP design later.
+- **Lifecycle questions.** Her questions about hibernation, sleep, resuming sessions, a killed session and starting a terminal herself are answered in §5.
+- **Accepted as proposed:**
+  - the hooks;
+  - automatic account switching;
+  - the grace period;
+  - the order of work.
+
+The statements are in `spec/Mochi/Link/Spec.lean`, and since L1 every one of them is proved (definitions in `Defs.lean`; proofs in `Send.lean`, `Life.lean`, `Stream.lean`, `Timed.lean`; standard axioms only). `tools/link_check.py` still runs the statements on random schedules, as the regression check for changes to the model.
 
 ## 1. Goals
 
-Today, cove-remote (`kitty/cove/remote`, Go) carries each session over its own ssh connection. It already has absolute byte offsets, a replay ring of 8 MiB and acknowledgements for input. The link replaces ssh for that traffic, and it does this:
-
-1. **Roaming sessions.** A session is named by its session id, not by a connection. It survives Wi-Fi changes, the laptop sleeping and the link dropping, as mosh sessions do.
-2. **One link per host.** Each host gets one link that carries many sessions. Every session has its own credit, so a slow viewer stalls only its own session.
-3. **Exactly-once, in-order delivery across drops and reconnects, with a bounded buffer.** On reconnect, delivery resumes from the last acknowledged byte. If the bytes are gone, the receiver gets an explicit gap and nothing is skipped silently.
-4. **A typed layer for AI agents** (Claude Code, opencode, Codex):
-   - typed events in place of screen scraping;
-   - a typed send that acknowledges *submission*, so a message never sits unsubmitted and never vanishes;
+1. **Roaming sessions.** A session is named by its id, not by a connection. It survives a change of network, the laptop sleeping, the host hibernating, Cove restarting and the host daemon restarting.
+2. **One link per host pair.** It is a single UDP flow that carries many sessions, each with its own credit and round-robin turns. A slow viewer stalls only its own session.
+3. **Exactly-once, in-order delivery** across drops, duplicates, reorders, delays and restarts, with a bounded buffer and a real-time bound once the network is good. When bytes really are gone, the receiver gets an explicit gap, never a silent skip.
+4. **A typed layer for AI agents:**
+   - events in place of screen scraping;
+   - a send that acknowledges *submission*;
    - typed answers to permission prompts;
-   - account and profile selection.
-5. **One delivery core shared with `mochid`.** Every request carries an idempotency key, and a retry is answered from the record of the first attempt.
-6. **No cryptography in our code.**
-
-What the link does not try to do: replace Tailscale, run without a tailnet, or change Cove's local prediction (`predict.go` stays on the client).
+   - automatic account switching.
+5. **One delivery core shared with `mochid`.** A request carries an idempotency key, and the server records the key together with its effect.
+6. **No cryptography in our code**, and **no Go**: the link is written in Lean.
 
 ## 2. Threat model and security
 
-**Trusted computing base (TCB) for security:**
-- WireGuard, as run by Tailscale (`tailscaled`);
-- Tailscale's control plane, which hands out the peers' public keys;
-- each host's OS, for the Unix sockets and for which users may use them.
+The trusted computing base (TCB) for security:
+- WireGuard, run by Tailscale;
+- the OS on each host;
+- Tailscale's control plane, but only for the first enrolment of each node, because **Tailnet Lock is on**. With Tailnet Lock, a node's key counts only once a trusted node has signed it, so the control plane cannot introduce a rogue peer. Turning it on is a one-time step on Kiran's devices (board item L5).
 
-**What the link does:**
-- It listens only on the host's tailnet address.
-- It authorizes each connection with Tailscale's LocalAPI `WhoIs`, which maps the peer address to a node and a user. The allowlist contains Kiran's user and the named Cove machines. These are identity checks only, with no cryptography.
-- Within a host, the session daemons stay behind `0700` Unix sockets, as they are today.
+How the link protects itself:
+- It binds only to the host's tailnet address.
+- It authorizes each new peer address with `tailscale whois --json`, then caches the answer. The address must belong to Kiran's user and to a node on the allowlist.
+- On the host, clients reach the daemon through `0700` Unix sockets, and the daemon checks the peer's uid.
 
-**What it defends against:**
-- Anyone off the tailnet cannot reach the port.
-- A device on the tailnet that is not on the allowlist (a shared node, a guest) is refused by `WhoIs`.
-- Frames that are replayed, duplicated or reordered are harmless by construction: their offsets make them idempotent, and this is proved in §6. That covers mistakes made by the network, not attacks: WireGuard already rejects replays at its own layer.
+Frames that are replayed, duplicated or reordered are harmless by construction: offsets make them idempotent, and the model proves this. That protects against the network's own mistakes. Against an attacker, the protection is WireGuard, which rejects replayed packets before they reach us.
 
-**What it does not defend against:**
-- A compromised Tailscale control plane could hand out a rogue key. Enabling **Tailnet Lock**, where trusted nodes sign new nodes' keys, takes the control plane out of the TCB. I recommend it (open question 1).
-- A compromised host.
+ssh is used only to bootstrap (installing or upgrading `cove-link` on a host) and as a fallback for a host without Tailscale. In fallback the same frames travel over ssh's stdio.
 
-**ssh** is used only to bootstrap (install or upgrade `cove-remote` on a host) and as a fallback (a host without Tailscale). In fallback the same frames travel over ssh stdio, as today.
+**Should we write our own handshake?** No. It would mean doing cryptography in our own code, and the research behind revision 1 still holds:
+- **Lean-native verified cryptography** covers ML-KEM and SHA-3 (SymCrypt via Aeneas; [MSR, 2026](https://www.microsoft.com/en-us/research/blog/verifying-rust-cryptography-in-symcrypt-from-standards-to-code/)). It does not cover the X25519, ChaCha20-Poly1305 and BLAKE2s that a Noise handshake needs.
+- **HACL\* and Noise\*** are verified in F\*, not Lean.
+- **WireGuard** has a computational proof of the whole protocol ([Lipp, Blanchet, Bhargavan, EuroS&P 2019](https://hal.archives-ouvertes.fr/hal-02396640)).
 
-### Should we run our own handshake with verified primitives?
-
-No, for this tool. What exists today:
-- **Lean-native verified cryptography.**
-  - Microsoft's SymCrypt work verifies Rust ML-KEM and SHA-3 in Lean 4 through Aeneas. It is vendor-backed, current, and used in Windows ([MSR blog, 2026-07](https://www.microsoft.com/en-us/research/blog/verifying-rust-cryptography-in-symcrypt-from-standards-to-code/); [Aeneas](https://github.com/AeneasVerif/aeneas), ICFP 2022).
-  - It does not cover X25519, ChaCha20-Poly1305 or BLAKE2s, which are the primitives Noise and WireGuard need.
-  - The Lean output is a proof model. To run the code we would still call the Rust or C build through FFI.
-  - hax ([Cryspen](https://hax.cryspen.com/manual/lean/quick_start/)) has a Lean backend, which the hax manual still calls experimental.
-- **Verified primitives through C FFI.** [HACL\*/EverCrypt](https://github.com/hacl-star/hacl-star) (F\*, CCS 2017 and S&P 2020; ships in Firefox and Linux) has the whole Noise set. Its proofs are in F\*, so Lean adds nothing to them. [Noise\*](https://eprint.iacr.org/2022/607) (S&P 2022) produces verified Noise state machines in C, but I could not confirm that it is still maintained.
-- **WireGuard's own analyses.**
-  - The whole protocol has a computational proof ([Lipp, Blanchet, Bhargavan, CryptoVerif, EuroS&P 2019](https://hal.archives-ouvertes.fr/hal-02396640)) covering key secrecy, forward secrecy, KCI resistance, identity hiding and the cookie mechanism.
-  - It also has a [Tamarin model](https://www.wireguard.com/formal-verification/).
-  - I found no Lean proofs of Noise or WireGuard.
-
-A Noise handshake over UDP that we put together ourselves would join verified primitives with glue that nobody has proved: nonces, replay windows, rekeying, timers, the FFI boundary, key distribution and NAT traversal. That glue is where real bugs come from. It would *grow* the TCB in exchange for a weaker overall argument than WireGuard's.
-
-So Lean verification is better spent on our protocol's own logic, with the tailnet treated as an authenticated, confidential channel. We should revisit this only if the link must run without a tailnet, and then use Noise\* or HACL\* through FFI rather than a fresh composition.
+A Noise handshake we put together ourselves would grow the TCB and come with a weaker argument than WireGuard's.
 
 ## 3. Protocol
 
-**Transport.** Version 1 runs one TCP connection per host pair over the tailnet, on one port. Tailscale addresses stay fixed when the underlying network changes, and WireGuard roams the endpoint.
-
-TCP is not trusted for reliability. A connection can die at any time (sleep, NAT timeout, a host restart), and the session layer resumes on the next one. The Lean model assumes only a network that may drop, duplicate and reorder frames, so it also covers a UDP transport like mosh's SSP later (open question 3).
-
-Keystrokes jump the queue: input and control frames are scheduled ahead of bulk output, and output frames are capped at `maxFrame` (16 KiB), which limits TCP head-of-line blocking.
+**Carrier.** UDP, one socket per daemon, on the tailnet.
+- **Size.** A datagram carries at most 1200 bytes of frames, inside Tailscale's 1280-byte MTU. Several small frames are packed into one datagram.
+- **Header.** Every datagram starts with `[link id u64][seq u32]`. The link id is random and fixed by `HELLO`.
+- **Roaming.** Over the tailnet the addresses rarely change, but the host always replies to the newest authorized source address for the link, so roaming needs no extra work.
+- **Congestion.** An AIMD (additive increase, multiplicative decrease) window over the whole link, plus pacing. It only delays turns and never changes what is delivered, so no statement depends on it.
+- **No TCP.** The ssh fallback carries the same frames over a byte stream.
+- **What the model assumes.** That datagrams may be dropped, duplicated, reordered or delayed, which is exactly what UDP does.
 
 **Layers.**
-- **Link.**
-  - `HELLO {host, incarnation, proto}`: once per connection.
-  - `PING`/`PONG`: for liveness and the RTT that prediction uses.
-- **Session.** Named by `session_id`, plus the host daemon's `incarnation`. If the daemon restarts, the incarnation changes and Cove sees an explicit restart.
-- **Streams within a session:**
-  - `in`: keystrokes and resizes, client to host. Reliable.
-  - `out`: terminal output, host to client. Reliable while attached; see the modes below.
-  - `ctl`: typed agent events and commands, both ways. Reliable.
+- **Link.** `HELLO {host, daemon incarnation, client incarnation}`. `PING` and `PONG` give the RTT that local echo prediction uses.
+- **Session.** Named by its id in the host's durable session table (§5).
+- **Streams.** Each session has three:
+  - `in`: keystrokes and resizes. Reliable.
+  - `ctl`: typed agent events and commands. Reliable, with the host-to-client direction kept on disk (below).
+  - `out`: terminal output. Graced.
 
-**Frames.** Every frame is `[type u8][session u32][stream u8][len u32][payload]`:
-- `DATA off bytes`: offsets are absolute in the stream, as cove-remote's `fInput`/`fOutput` are today.
-- `ACK next`: "I have everything before `next`". Sent on every (re)connect, where it doubles as the resume request.
-- `GAP lo`: "everything before `lo` is gone".
-- `CREDIT n`: per-session window, in frames.
-- `OPEN`/`CLOSE`/`ATTACH`/`DETACH`: a session's lifecycle. `ATTACH` carries `viewer|controller`, as cove-remote's protocol 3 does.
+**Frames.**
+- `DATA lo off bytes`: bytes at absolute offset `off`. It also says "nothing before `lo` is buffered any more", so a receiver behind `lo` learns of the gap from the same frame that brings the next bytes.
+- `ACK inc next`: client incarnation `inc` holds every byte before `next`. The same frame acts as a keepalive and, on reconnect, as the resume request.
+- `CREDIT n`: grants the sender `n` more frames for a session.
+- `OPEN`, `CLOSE`, `ATTACH`, `DETACH`, `RESTART`: the session lifecycle.
 
-**Receiver rule** (`Rx.recvData`):
-- It accepts a data frame only if the frame covers `next`, and it delivers only the bytes from `next` onward. This is what gives exactly-once delivery under duplication.
-- It drops frames that start past `next` (go-back-N). Selective buffering would be an optimisation, and it would have to keep the same theorems.
+**Sender.**
+- **The ring.** The sender keeps a ring of the last `cap` bytes (8 MiB for `out`).
+- **Files.** The ring is a file, so it survives a crash of the daemon process. A daemon restart therefore loses only volatile state:
+  - which incarnation is acking;
+  - the last ack;
+  - the timers.
+- **Acks don't shrink the ring.** They say which bytes the sender may trim once the ring is full. That way a fresh attach can still replay the ring's history.
+- **When the ring is full and its oldest byte is unacked:**
+  - a reliable stream blocks its writer. The daemon stops reading the pty, so the program is held back the way a real terminal holds it back.
+  - a graced stream drops the oldest byte, but only once the client has been silent for `grace` (30 s). The client later sees that drop as an explicit gap.
 
-**Sender rule:**
-- The sender retains `[lo, hi)`.
-- An ack frees the bytes below it.
-- Retransmission is resending any retained range, on a timer or when an ack arrives on reconnect.
+**Receiver.**
+1. It first skips to `lo`, delivering a `gap` event if it had to skip.
+2. It takes bytes only if they cover `next`.
+3. It drops duplicates.
 
-**Buffer modes** (`Mode`):
-- **Reliable.** A full buffer blocks the writer:
-  - `in` and `ctl` block the sender.
-  - `out` stops reading the pty, which applies backpressure to the program, as a real terminal does.
-- **Lossy.** A full buffer drops its oldest byte, and the receiver later gets `GAP`.
-  - `out` switches to lossy only for a client that has been gone longer than a grace period (default: 30 s). A slept laptop then never stalls the agent; the client gets the newest 8 MiB plus "N bytes skipped", and Cove repaints from the screen state.
-  - `ctl` is never lossy.
+Datagrams that belong to one retransmission are reassembled in the credit window before step 2. In the model, such a burst is one frame. Proving that the reassembly code refines that frame is part of the implementation work (L3).
 
-**Fairness.** One frame per turn, round-robin over the sessions that are ready (they have data and credit). A session whose viewer stopped reading has no credit, so it holds up nobody.
+**Time.**
+- **The two timers.** The sender's retransmit timer and the client's ack timer both fire at least every `rto`. The model uses a fixed `rto`, so in the implementation that bound is the cap on the RTO it adapts from measured RTT (1 s). The ack timer doubles as the keepalive.
+- **The clocks count sleep:** `CLOCK_BOOTTIME` on Linux and `mach_continuous_time` on macOS. A sleep or a hibernation then shows up as time passing with nothing running, which is the model's `freeze` step.
+- **After a freeze**, both timers are overdue, so they fire at once.
+- **Statements proved about time** (§8 lists them all):
+  - `latency`: once the network delivers within `d`, everything written before is delivered after `2·(rto + d)`.
+  - `good_no_loss`: a client that keeps acking never loses output.
+  - `no_stall`: a sleeping client never stalls an agent's program for longer than `grace`.
 
-**Reconnect and sleep.**
-1. The client redials with backoff and resends `HELLO`.
-2. For each attached stream it sends `ACK next`.
-3. The host resends from `next`, or sends `GAP lo` first if `next < lo`.
+**The `ctl` stream, host to client.** It is an append-only event log on disk on the host, so its retention is disk space, not memory.
+- After a week, or past 64 MiB, the log is rotated behind a snapshot of each session's current state: status, the open permission prompts, the usage.
+- A client that comes back after a rotation gets a gap, then the snapshot.
+- An agent's hooks therefore never block on a Mac that has been asleep for days.
 
-Sleep is simply the absence of steps, and resuming afterwards is the `progress` statement.
-
-**Migration from cove-remote.** The daemon, the ring, the input offsets and the cove-dir mirror stay as they are. `bridge` (ssh stdio) becomes one of two carriers for the same frames, and the session header is the only new thing in a frame.
+**Scheduling.**
+- **Priority.** `in` and `ctl` frames go before `out`.
+- **Fairness.** Ready sessions (those with data and credit) take turns round-robin.
+- **A session without credit is not ready**, so a viewer that stopped reading holds up nobody.
 
 ## 4. The agent layer
 
-### Typed events
+**Typed events.** Each harness gets an adapter on the host. It turns that harness's mechanisms into `{session, seq, harness, kind, at, payload}` events on `ctl`, with no screen scraping. The sources:
 
-Each harness gets a host-side adapter that turns that harness's own mechanisms into typed events on `ctl`. The screen is never scraped. Sources, from the current docs (checked 2026-12):
-
-| Event | Claude Code ([hooks](https://code.claude.com/docs/en/hooks)) | Codex ([app-server](https://learn.chatgpt.com/docs/app-server), hooks) | opencode ([server](https://opencode.ai/docs/server/)) |
+| Event | Claude Code (hooks) | Codex (app-server) | opencode (server) |
 |---|---|---|---|
-| turn started / ended | `UserPromptSubmit` / `Stop`, `StopFailure{error}` | `turn/started`, `turn/completed` | `session.execution.started` / `succeeded` / `failed` |
-| waiting for input | `Stop`; `Notification{idle_prompt}` | `thread/status/changed` → `idle` | `session.idle`, `session.status` |
-| permission prompt + options | `PermissionRequest{tool_name, tool_input, permission_suggestions}`, answered by returning `allow`/`deny` | `item/*/requestApproval{availableDecisions}`, answered by the reply | `permission.asked`, answered with `POST …/permission/{id}/reply` (`once`/`always`/`reject`) |
-| usage / limits | statusline JSON: `context_window.*`, `rate_limits.{five_hour,seven_day}`, `cost` | `account/rateLimits/updated`, `thread/tokenUsage/updated` | `session.usage.*`, `/api/experimental/usage/limits` |
-| compaction | `PreCompact`, `PostCompact`, `SessionStart{source:compact}` | `contextCompaction` item, `PreCompact`/`PostCompact` hooks | `session.compaction.started` / `ended` |
-| tool calls | `PreToolUse`, `PostToolUse`, `PostToolUseFailure` | `item/started` / `completed`, `PreToolUse`/`PostToolUse` hooks | `session.tool.*` |
+| turn started / ended | `UserPromptSubmit` / `Stop`, `StopFailure` | `turn/started`, `turn/completed` | `session.execution.*` |
+| waiting for input | `Stop`, `Notification{idle_prompt}` | `thread/status/changed` | `session.idle` |
+| permission prompt | `PermissionRequest`, answered `allow`/`deny` | `item/*/requestApproval`, `availableDecisions` | `permission.asked`, answered by `…/reply` |
+| usage / limits | statusline `context_window`, `rate_limits` | `account/rateLimits/updated` | `session.usage.*` |
+| compaction | `PreCompact`, `PostCompact` | `contextCompaction` item | `session.compaction.*` |
+| tool calls | `PreToolUse`, `PostToolUse` | `item/*` | `session.tool.*` |
 
-Every event is `{session, seq, harness, kind, at, payload}` on the reliable `ctl` stream. That makes the board's view a replay of a log that has no gaps. Today's `cove-activity.sh` and the census's idle and limit detection become consumers of this log.
+Kiran accepted the hooks as proposed. A hook is one line in the harness's configuration, `cove-link hook <event>`, which reads the hook's JSON from stdin.
 
-**Permission prompts.**
-- They become typed cards on the board, each with its options.
-- An answer is a `ctl` command keyed by the prompt's id. It uses the same idempotent core (§5), so it is applied at most once.
-- For Claude Code, the options shown are `allow`/`deny` plus the rule suggestions, because the hook does not expose the dialog's own labels (open question 5).
+**Typed send with a submission acknowledgement.** The Mac sends `SEND {msg_id, text}`. The adapter records `injected` in a table on disk, then submits the text:
+- **Codex:** `turn/start`, or `turn/steer` during a turn. The reply is the acknowledgement.
+- **opencode:** `POST /api/session/{id}/prompt`.
+- **Claude Code:** the adapter types the text into the pty. Here the commit point is the `UserPromptSubmit` hook (`cove-link hook UserPromptSubmit`), which works like this:
+  1. It takes the lock on the table.
+  2. It matches the prompt to a `msg_id`.
+  3. If the message is still `injected`, it writes `submitted`, fsyncs, and lets the prompt through.
+  4. If the message is `failed`, it blocks the prompt.
+  5. A prompt that matches no live `msg_id`, such as text Kiran typed herself, is always let through.
 
-### Typed send with a submission acknowledgement
+  The fsync before the hook answers is what makes `submitted` survive a host crash.
 
-**The bug today.** `cove-remote local-send` types text, waits for the daemon's ack that the *pty* received the bytes, pauses, and then types `\r`.
+  Built in L2: `spec/CoveLink.lean` runs the pure table functions of `Mochi.Link.Adapter` under the table's lock. Their lemmas (`deliver_step`, `hook_step`, `expire_step`) show each function is the matching step of the model in `Spec` §3. `tools/cove_link_test.sh` tests the program end to end.
 
-The ack only proves the bytes reached the pty. It says nothing about whether the harness submitted the text. The text can sit in the input box, for example when the `\r` lands during a paste or a modal, or it can be lost when the TUI redraws or another dialog opens.
+On timeout, the adapter marks the message `failed{unsubmitted}`, clears the input box, and reports. Every message therefore ends as exactly one of `submitted` or `failed`, and a failed message is never acted on later. A host crash loses the input box but not the table.
 
-**The fix: make the harness's submission the commit point.**
-1. The Mac sends `SEND {msg_id, text}` on `ctl`.
-2. The adapter records `msg_id → injected` in a durable table, then submits the text:
-   - **Codex:** `turn/start`, or `turn/steer` mid-turn, on the app-server. The reply carries the turn id: that is the acknowledgement.
-   - **opencode:** `POST /api/session/{id}/prompt`, which returns once the message is queued, plus `session.inbox.delivered`.
-   - **Claude Code:** no API submits into a running TUI. The adapter types the text into the pty. Claude Code's inbox socket delivers a peer message, not a user prompt, and the docs say channels are not acknowledged.
-3. For Claude Code, the commit point is the `UserPromptSubmit` hook:
-   - The hook asks the adapter: "is this prompt `msg_id`, and is it still live?"
-   - The adapter atomically marks the message `submitted` and allows the prompt.
-   - If the message already timed out as `failed`, the hook **blocks** it, so a late `\r` can never act on text Cove has already reported as failed.
-   - A hook that cannot reach the adapter allows the prompt, so a person typing at the terminal is never blocked (open question 6).
-4. After a timeout with no submission, the adapter:
-   - marks the message `failed{unsubmitted}`;
-   - clears the input box (best effort; the hook's block is what guarantees it);
-   - reports. Cove then shows "not sent: retry?" rather than nothing.
+**Automatic account switching** (accepted). Each session runs under a profile:
+- Claude Code: `CLAUDE_CONFIG_DIR`;
+- Codex: `CODEX_HOME`;
+- opencode: a separate server.
 
-Every message ends as exactly one of `submitted{turn}` or `failed{reason}`. The statements in Spec §3:
-- `submitted_sound`;
-- `failed_sound` (failed is final: the message is never accepted, now or later);
-- `accepted_nodup` (retries never submit twice);
-- `no_vanish`.
+When a usage-limit event arrives (`StopFailure{rate_limit}` or `rate_limits`), the census:
+1. picks the next profile that has allowance left;
+2. restarts the session under that profile, resuming the conversation;
+3. sends "continue" through the typed send, which is acknowledged.
 
-The checker shows each one is needed. Without the hook's block, `failed_sound` breaks. With an adapter table that does not survive restarts, `accepted_nodup` breaks. Without the timeout, `no_vanish` breaks.
+Each switch appears as a `ctl` event and on the board. Credentials never cross the link.
 
-**Matching a hook's prompt to a `msg_id`** is by exact text, first in first out among equal texts. It is trusted, not proved: the model abstracts it away (open question 6).
+## 5. Session lifecycle (Kiran's cases)
 
-### Accounts and profiles
+The host keeps a durable table of sessions. Each row holds:
+- the id;
+- the command and cwd;
+- the harness and the conversation id, taken from `SessionStart`;
+- the profile;
+- `run`, the count of program starts;
+- `life`: `running`, `exited` or `stopped`;
+- `auto`.
 
-A session is launched with a profile, and the profile is part of its `OPEN`:
-- Claude Code: `CLAUDE_CONFIG_DIR` (documented for running several accounts side by side), or `CLAUDE_CODE_OAUTH_TOKEN`.
-- Codex: `CODEX_HOME`, plus `--profile`.
-- opencode: a `--standalone` server per profile.
+A session keeps its id and its stream offsets for its whole life. A restart is a new `run` whose output continues on the same `out` stream after a "restarted" marker, so the scrollback stays in one piece. The Lean statements are in `Spec` §5.
 
-**Switching** (for example when a usage-limit event arrives) means ending the harness and resuming the same conversation under the new profile. For Claude Code that is `claude --resume <id>`; the id comes from `SessionStart`, as `cove-hello.sh` records it today. Switching is a typed `ctl` command, so the census's "wake on limit" becomes "switch profile, then send" with an acknowledgement.
+**The Mac sleeps.**
+- Nothing on the host stops. After `grace`, the host stops holding programs back: the `out` streams begin dropping their oldest unread bytes, and `ctl` keeps writing to disk.
+- On wake:
+  1. The client's timers fire.
+  2. It sends `ACK inc next` for each stream.
+  3. It receives the rest, or a gap followed by the newest output.
+- Cove repaints from the ring.
 
-Credentials never cross the link: profiles live on each host.
+**The host hibernates** (an AWS hibernate, or the MBP sleeping).
+- Processes are frozen and come back as they were. In the model this is `freeze`: time passes and nothing runs.
+- On resume:
+  1. Tailscale reconnects.
+  2. The daemon's overdue timers fire.
+  3. The streams resume.
+- No lifecycle step happens and nothing restarts.
 
-## 5. Sharing the delivery core with `mochid`
+**The host stops or reboots** (an AWS stop/start, a reboot, a power loss). The programs are gone.
+- At boot, every session that was running becomes `stopped`.
+- Sessions with `auto` set (agents, by default) restart as a new run:
+  - Claude Code: `claude --resume <conversation id>`;
+  - Codex: `codex resume <id>`;
+  - opencode: `opencode --session <id>`;
+  - shells: a fresh shell in the same cwd.
+- The rings are files, so the scrollback from before the reboot survives up to the last page writeback. Whatever was lost shows up as a gap.
 
-There are two layers, and the second is already proved once in Mochi:
+**The program is killed** (`pkill`) or exits while the host is up.
+- The session becomes `exited`, and Cove shows its termling as stopped, with a Restart button. `cove restart <session>` on the host does the same.
+- Restart resumes the conversation, as above.
+- Whether a kill should also restart automatically is a new question for Kiran (board item D5). My proposal is no, because a kill is usually deliberate.
 
-1. **Transport:** exactly-once, in order, over a lossy network (Spec §1). This covers a connection's lifetime and any number of reconnects, but not a process restart: the buffers are in memory.
-2. **Effects:** a request carries an idempotency key, and the server records the key *with* its effect, atomically and durably. A retry is answered from that record (Spec §4, `Idem.handle_twice`, proved).
-   - **`mochid`:** `Remote.land_twice` is this, with the store as the record. Its key is the agent, the intent, the base and the workspace, and its durability is the proved durable log (`Remote.acked_survives`).
-   - **The adapter:** the `msg_id` table is the same pattern, and it should live in the same kind of durable log rather than a new one.
+**Cove crashes or restarts on the Mac.**
+1. The new client is a new incarnation.
+2. It lists the host's sessions over the link and reattaches each one.
+3. Each session replays from its ring.
 
-So `mochi land --remote` can ride the link as a `ctl` request. If the reply is lost, the client retries on the next connection exactly as it retries HTTP today, with the same guarantee. The obligation left is to connect `land_twice` to `Idem.Lawful`: show that the store with its `priorLanding` is a lawful instance.
+The statements cover this case. The new client sees an explicit gap over whatever only the old client had, then exact bytes.
 
-## 6. What is proved, what is checked, what is trusted
+**The host daemon crashes or is upgraded.**
+- The pty holders and the rings survive. Each session's pty is held by its own small process, `cove-link hold`, and the ring is a file.
+- The new daemon reattaches to the holders and resumes every stream. The model proves nothing is lost.
 
-**Proved now:**
-- `Idem.handle_twice`.
-- `Remote.land_twice`, `Remote.acked_survives` (existing).
+**Kiran starts a terminal herself.** Two cases:
+- **In a shell she opened on the host:**
+  - `cove new [cmd]` starts a session in the table. The board picks it up and shows a termling for it, which counts as adoption.
+  - `cove attach <session>` opens any existing session as a viewer.
+  - Without `cove new`, a plain `claude` in a plain shell is not under Cove, so Cove cannot type into it. If its hooks find no `COVE_SESSION`, they still report events, as read-only events for an unknown session.
+- **Inside a Cove shell termling:** starting `claude`, `codex` or `opencode` turns that same session into an agent session. Its `SessionStart` arrives with `COVE_SESSION`, and the session keeps its id.
 
-**Stated, with `sorry`, and brute-forced** (`python3 tools/link_check.py all`: the good model passes 20,000 random schedules of 120 steps; eight broken designs are each rejected). Each statement holds whatever the drops, duplicates, reorders and reconnects:
+## 6. The shared core with `mochid`
 
-| Statement | What it says |
+Exactly-once delivery covers a connection's whole life, including reconnects and daemon restarts. Effects take one more step: the server records the request's key with its effect, atomically and durably. That step is `Idem.handle_twice`, which is proved. Two things are instances of it:
+- **`mochid`'s landing.** `Remote.land_twice` is the instance, with the store as the record.
+- **The adapter's message table.** Its durability uses the same proved log (`acked_survives`).
+
+`mochi land --remote` can then travel as a `ctl` request (L4).
+
+## 7. Everything in Lean: what stays outside, and why
+
+The whole link is a single Lean program, `cove-link`, with these subcommands:
+
+| Subcommand | Role |
 |---|---|
-| `reliable_exact` | the receiver's output is exactly the written bytes, up to `next`, once each, in order |
-| `delivered_agrees` | every offset below `next` is either the written byte or inside an explicit gap over bytes the sender dropped |
-| `reliable_no_gap` | a reliable stream never gaps |
-| `ack_sound` | acks never run ahead of delivery |
-| `buffer_bounded` | the retained buffer stays within its capacity |
-| `out_monotone` | nothing delivered is ever taken back |
-| `progress` | once the adversary stops, protocol steps alone deliver everything and free the buffer |
-| `rr_wait` | a session that stays ready is served within `n` turns |
-| `credit_bounded` | a session's frames in flight stay within its window |
-| `submitted_sound`, `failed_sound`, `accepted_nodup`, `no_vanish` | the send statements of §4 |
+| `daemon` | the per-host daemon |
+| `hold` | the pty holder, one per session |
+| `attach` | the client that a termling runs inside kitty; replaces `cove-remote attach` |
+| `hook` | the harness hooks |
+| `new`, `restart`, `attach`, `ls` | the commands Kiran uses on the host |
 
-**Broken designs the checker rejects:**
-- `no-dedup`: re-delivers the overlap of a retransmitted frame.
-- `jump-ahead`: accepts a frame past `next`, skipping the hole.
-- `ack-on-receipt`: acks what it saw rather than what it delivered.
-- `silent-gap`: skips to a gap's offset without telling the application.
-- `rr-stuck`: the round-robin pointer stays on the session it served.
-- `no-hook-block`: the hook lets through a message that already failed.
-- `volatile-table`: the adapter's table does not survive a restart.
-- `no-timeout`: the adapter never gives up on typed text.
+The protocol's state machines are the Lean definitions that the statements are about. Echo prediction moves from `predict.go` to Lean.
 
-**Trusted (proposed; `docs/TCB.md` grows only with the lead's agreement):**
-- Tailscale/WireGuard, the control plane (or Tailnet Lock), and the host OS.
-- TCP, but only as a carrier: the model does not depend on its reliability.
-- The harnesses' hooks and APIs doing what their docs say.
-- Prompt-to-`msg_id` matching.
-- The Go implementation of the frame codec and the pty side until it is checked against the model. The plan is to write the state machine in Lean and test the Go against it, as `impl_check` does for Mochi.
+Lean's runtime already provides UDP, timers, signals and processes, through libuv (`Std.Internal.UV`, Lean 4.34). That API is marked internal, so the link wraps it in a single module.
+
+Outside Lean:
+1. **A small C shim** for the system calls Lean does not expose. It is trusted and goes in `docs/TCB.md`, once the lead agrees (board item D6). It covers:
+   - creating a pty: `posix_openpt`, `setsid`, `TIOCSCTTY` and `TIOCSWINSZ`;
+   - raw terminal mode for `attach`;
+   - Unix sockets with peer uid checks;
+   - sleep-counting clocks.
+   It reuses `mochi_fs.c` for `flock` and `fsync`.
+2. **Tailscale and the OS.**
+3. **The harnesses:** Claude Code, Codex and opencode.
+4. **Cove's renderer**, meaning the Godot app and kitty. Cove itself is unchanged. On the Mac, it runs `cove-link attach` in a termling where it runs `cove-remote attach` today.
+
+Nothing else needs to stay outside. Go leaves entirely once version 1 replaces `cove-remote`.
+
+## 8. What is proved, checked and trusted
+
+**Proved** (L1), with standard axioms only (`lake build MochiLinkSpec`, `#print axioms`):
+- **Stream:**
+  - `reliable_exact`, `delivered_agrees`, `reliable_no_loss`;
+  - `lost_after_grace`, `no_stall`;
+  - `ack_sound`, `buffer_bounded`, `out_monotone`, `timers_bounded`;
+  - `latency`, `good_no_loss`, `good_live`.
+- **Mux:** `rr_wait`, `credit_bounded`.
+- **Send:** `submitted_sound`, `failed_sound`, `accepted_nodup`, `no_vanish`.
+- **Lifecycle:** `ids_unique`, `reboot_resumes`.
+- **Shared core:** `Idem.handle_twice`.
+- **Already in Mochi:** `Remote.land_twice` and `acked_survives`.
+
+How the proofs work:
+- **Safety** follows from a single inductive invariant (`SInv`). It says every offset below the sender's `lo`, and below the `lo` carried by any data frame on the wire, is *gone*: it was dropped, delivered to this incarnation, or had by an earlier one.
+- **`latency`** uses a three-phase invariant (`Lat`):
+  - the receiver already has everything; or
+  - the sender knows the current incarnation and its retransmission is due in time; or
+  - the current incarnation's ack is on its way in time.
+- **`good_no_loss`** uses `Hear`: after the first ack of a good period, the next one always arrives within `rto + d`.
+
+**Checked by brute force:** `python3 tools/link_check.py all` runs every statement on random schedules, with good periods interleaved. The good model passes 5,000 schedules of 80 steps for each of three seeds, and each of the fourteen broken designs is rejected. Before the proofs, this check found one mistake in the first draft of `latency`: at the exact deadline instant the urgent retransmit has not yet run, so the bound has to be strict (`<`).
+
+**Trusted:**
+- Tailscale/WireGuard with Tailnet Lock;
+- the OS, including that a file's writes survive a process crash;
+- the C shim;
+- Lean's runtime and libuv;
+- the harnesses' hooks and APIs;
+- matching a prompt to its `msg_id`, by exact text, first in first out.
 
 **Not modelled:**
-- Timing: timers, the grace period, real-time bounds on `progress`.
-- A client restart, which loses `Rx`. It reattaches fresh and gets the replay ring.
-- A host daemon restart, which loses `Tx`. It shows up as a new incarnation, plus a gap.
-
-## 7. Open questions for Kiran
-
-1. **Tailnet Lock.** Turn it on? Without it, Tailscale's control plane is in the TCB.
-2. **Implementation language.** Is the link daemon a Lean program (proofs over the real code, as with `mochid`), or Go (cove-remote today) checked against a Lean model? My proposal: the state machine in Lean, compiled and used through FFI, or ported to Go and differentially tested.
-3. **UDP later?** TCP over the tailnet is simplest. A mosh-like UDP carrier would avoid head-of-line blocking on lossy Wi-Fi, and the model already allows it. Is it worth the extra work after version 1?
-4. **The lossy grace period for terminal output.** Are 30 s and 8 MiB right? Should agents' `out` streams ever be lossy, given that `ctl` already carries what matters?
-5. **Permission answering from the board.** Claude Code's hook can only return allow or deny (plus rules), not the dialog's own labels. Is that enough, or should Cove still show the real dialog?
-6. **The hook-as-commit-point design blocks late submissions.**
-   - Kiran typing the same text by hand in the terminal must never be blocked. My proposal is that only prompts matched to a live `msg_id` are ever blocked. Agreed?
-   - When the hook cannot reach the adapter, it allows the prompt. Agreed?
-7. **Profiles.** Should account switching on a usage limit be automatic (the census decides), or always need a click?
-8. **Order of work.** My proposal:
-   1. prove §1 and §3 (proofs only);
-   2. write the Claude Code adapter (hook commit point, typed events) over the current ssh carrier, which fixes the vanishing messages first;
-   3. the tailnet carrier and the multiplexed link;
-   4. `mochid` over the link.
+- congestion control: it delays turns only;
+- reassembly of a burst: its refinement is an L3 obligation.

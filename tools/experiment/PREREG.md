@@ -158,3 +158,48 @@ cache read) counts at its published price on the run's model over its price on `
 the model the 8.5M cap was calibrated on (`meter.py` `PRICES`). Ratios for Haiku 4.5: 0.25 for
 input, output and cache write, 0.5 for cache read (platform.claude.com/docs/en/about-claude/pricing,
 2026-12-07).
+
+### 2026-12-08 (evening): Mochi change 84 in arm C; the runs so far are the pilot (approved by Kiran, D1 option a)
+
+**What changed in arm C.** Mochi change 84 ("No silent drops", deployed in build 85 on the box)
+alters the tools arm C's agents use. Arm A is unchanged.
+- A plain land on a conflicted base is refused. A land or refresh that would settle a conflict in
+  its base without naming it is refused, so a later landing can no longer quietly overwrite an open
+  conflict.
+- Dropped items are listed. An edit to a file that a landing removed or re-created without seeing
+  it is listed as dropped, with its lines, in the land report and in `bin/conflicts`. It stays listed
+  until a change that saw it removes the file or resolves F<inode> (`no_silent_drop`, proved).
+- New refresh rules. A conflicted tree lists its files (`treeConflicts_nil`), and `workspace new`
+  (`bin/fresh`) works on a conflicted tree (`lenientTree`). Refresh is refused where it would settle a
+  base conflict unnamed.
+
+**Why.** In pilot run `e1-pilot-C-W1-k3-s00-r3`, a2 and a3 resolved their conflicts at the same time.
+a2's resolution (change 10) landed clean but dropped a3's `IsRegex`, with no flag. a3's landing then
+left `main`'s tree conflicted (change 12) with no item in `bin/conflicts` and `bin/fresh` refusing,
+so the documented steps could not repair it. The resolver stopped with a question, which was not
+answered. That run is kept as a pilot run affected by the bug.
+
+**The runs so far are the pilot.** Every run before this amendment is a pilot run and none is
+confirmatory: `e1-pilot-{A,C}-W1-k3-s00-r*`, including the Haiku attempts (r91, r1), C-r2 to C-r4
+and A-r3/A-r4. The comparison starts fresh on the fixed version, with the first runs of the
+preregistered schedule on this task set, in schedule order: `e1-0589-C-W1-k3-s00-r0`, then
+`e1-0933-A-W1-k3-s00-r0`. Both run on `claude-opus-5-5` in auto mode with `budget_watch.py`, within
+Kiran's cap of 40% of the weekly maximum (22.67M first-pair-equivalent tokens over all runs).
+
+**Not changed.** The arm C paragraph of the prompt is the 2026-12-07 one. It still says `mochi land`
+"never blocks", which change 84 makes untrue for a conflicted base. The tools' refusal messages say
+what to do. Rewording the paragraph is a separate decision (board D4 covers the arm C skill).
+
+### 2026-12-08: a known task defect in W1-k3-s00 (recorded with Kiran; the task is not edited)
+
+CooperBench `samuelcolvin_dirty_equals_task` task 43, feature 3 (`IsEmail`, agent a1 in W1-k3-s00
+and also in W1-k8-s03) has a hidden test that the feature description does not support.
+`feature3/tests.patch` lists `user@domain.c` among the addresses `IsEmail()` must reject, which
+requires a top-level domain of at least two letters. `feature.md` asks only for "standard email
+format". An RFC-style regex accepts `user@domain.c`, so a correct-by-the-description a1 fails its
+own (solo) test.
+
+It happened in both arms: pilot A-r0, C-r3 and C-r4, and the comparison's `e1-0589-C-W1-k3-s00-r0`.
+The task stays as CooperBench published it. Every report on a task set containing this feature
+gives results both with it and without it (landed and passing over the other features), and
+says which runs it affected.

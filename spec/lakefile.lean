@@ -81,8 +81,12 @@ lean_exe landprof where
   root := `LandProf
   moreLinkObjs := #[mochiFs]
 
-/-- The Cove link's statements (`docs/link-protocol.md`), design stage: the one
-place `sorry` is allowed, as marked obligations. Not a default target and not
-imported by `Mochi`, so nothing shipped links it. `lake build MochiLinkSpec`. -/
+/-- The Cove link's model, statements and proofs (`docs/link-protocol.md`).
+Not imported by `Mochi`: the link is its own program. `lake build MochiLinkSpec`. -/
 lean_lib MochiLinkSpec where
-  roots := #[`Mochi.Link.Spec]
+  roots := #[`Mochi.Link.Spec, `Mochi.Link.Adapter]
+
+/-- The Cove link's program (`docs/link-protocol.md` §7): L2, the agent layer. -/
+lean_exe «cove-link» where
+  root := `CoveLink
+  moreLinkObjs := #[mochiFs]

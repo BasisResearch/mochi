@@ -6,7 +6,9 @@ A run directory holds run.json (arm, agents, taskset, rep, status) if the harnes
 wrote one, and events.jsonl (append-only, one JSON object per line with ts/event).
 STATUS_JSON (default RUNS_DIR/../e1-status.json) is the lead's progress file:
 {"steps": [{"label", "state": done|active|todo, "note"}],
- "pilot": [{"run", "arm", "rep", "taskset", "agents"}],
+ "pilot": [{"run", "arm", "rep", "taskset", "agents", "state", "note"}],
+ "comparison": [the same, for the confirmatory runs; shown apart from the pilot],
+ "notes": [str: known task defects and other caveats, shown above the run tables],
  "budget": {"cap_pct", "used_pct", "measured", "note"}, "updated"}.
 Tokens per run come from run.json "tokens" and "usage", which tools/experiment/meter.py writes
 (input / output / cache read / cache write, summed over the run's agents and resolver, and the
@@ -24,10 +26,15 @@ for rd in sorted(runs_dir.glob("*")) if runs_dir.exists() else []:
     if not rd.is_dir(): continue
     if "-dry-" in rd.name and not os.environ.get("E1_SHOW_DRY"): continue   # harness dry runs (prepare_run.py --synthetic)
     meta = {}
+    oc = {}
+    if (rd / "outcome.json").exists():
+        try: oc = json.loads((rd / "outcome.json").read_text())
+        except Exception: pass
+    meta = dict(meta, _outcome=oc)
     for name in ("run.json", "meta.json"):
         p = rd / name
         if p.exists():
-            try: meta = json.loads(p.read_text())
+            try: meta = dict(json.loads(p.read_text()), _outcome=oc)
             except Exception: pass
     counts, last = collections.Counter(), None
     for ev in rd.rglob("events.jsonl"):
@@ -71,14 +78,35 @@ if b:
                 f"<span class=mut>{E(b.get('note', ''))} Measured {E(b.get('measured', ''))}.</span></p>"
                 f"<div class=bar><div style='width:{w:.0f}%'></div></div>")
 done_runs = {name: (m, c, last) for name, m, c, last in rows}
-if status.get("pilot"):
-    body.append("<h3>Pilot</h3><table><tr><th>run</th><th>arm</th><th>rep</th><th>task set</th><th>agents</th><th>state</th><th>lands</th><th>conflicts</th><th>stale flags</th><th>tokens in / out / cache r / w</th><th>week</th><th>last event</th></tr>")
-    for r in status["pilot"]:
+def wtok(m):
+    t = (m.get("tokens") or {}).get("total") or {}
+    return (kt(t.get("all")), kt(t.get("weighted", t.get("all")))) if t else ("—", "—")
+
+def section(title, items, blurb=""):
+    """A table of planned runs (pilot or comparison) with their graded outcome (grade_run.py's outcome.json)."""
+    body.append(f"<h3>{E(title)}</h3>" + (f"<p class=mut>{E(blurb)}</p>" if blurb else ""))
+    body.append("<table><tr><th>run</th><th>arm</th><th>model</th><th>state</th><th>landed</th><th>passing</th>"
+                "<th>handoffs</th><th>silent faults</th><th>tokens raw</th><th>weighted</th><th>note</th></tr>")
+    for r in items:
         m, c, last = done_runs.get(r.get("run"), ({}, collections.Counter(), None))
-        state = m.get("status") or ("running" if last else "planned")
-        body.append("<tr>" + "".join(f"<td>{E(x)}</td>" for x in [r.get("run"), r.get("arm"), r.get("rep"), r.get("taskset"), r.get("agents"),
-            state, c.get("land", 0), c.get("conflict", 0), c.get("flag:stale", 0), *tok(m), ts(last)]) + "</tr>")
+        o = m.get("_outcome") or {}
+        k = o.get("k") or m.get("agents") or r.get("agents")
+        frac = lambda v: "—" if v is None else f"{v}/{k}" if k else str(v)
+        state = r.get("state") or m.get("status") or ("running" if last else "planned")
+        model = (m.get("model") or r.get("model") or "").replace("claude-", "")
+        body.append("<tr>" + "".join(f"<td>{E(x)}</td>" for x in [
+            r.get("run"), r.get("arm"), model, state, frac(o.get("features_landed")), frac(o.get("features_passed")),
+            o.get("handoffs", "—"), o.get("silent_faults", "—"), *wtok(m)]) + f"<td class=mut>{E(r.get('note', ''))}</td></tr>")
     body.append("</table>")
+
+if status.get("notes"):
+    body.append("<h3>Notes</h3><ul>" + "".join(f"<li>{E(n)}</li>" for n in status["notes"]) + "</ul>")
+if status.get("comparison"):
+    section("Comparison (confirmatory)", status["comparison"],
+            "Fresh on Mochi build 85 (change 84), after the PREREG amendment of 2026-12-08: runs from schedule.json in its order.")
+if status.get("pilot"):
+    section("Pilot (never confirmatory)", status["pilot"],
+            "Every run before the 2026-12-08 evening amendment. Arm C ran Mochi builds before change 84; C-r3 hit the lost-edit bug it fixes.")
 if not rows:
     body.append("<p class=empty>No runs have started yet.</p>")
 else:

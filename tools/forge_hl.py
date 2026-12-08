@@ -111,3 +111,73 @@ def _merge(runs):
         else:
             out.append([cls, text])
     return out
+
+
+# A fenced block's info string -> a Pygments lexer name. Anything else is
+# tried as a Pygments alias as it stands; an unknown one stays plain.
+FENCE_ALIASES = {"lean": "lean4", "sh": "bash", "shell": "bash", "zsh": "bash",
+                 "console": "console", "py": "python", "js": "javascript",
+                 "ts": "typescript", "yml": "yaml", "jsonc": "json"}
+PLAIN_FENCES = ("", "text", "txt", "plain", "plaintext", "none")
+
+
+def _lex_block(lang, text):
+    """One fenced block's lines as runs, or None to leave it plain."""
+    lang = lang.lower()
+    if lang in PLAIN_FENCES:
+        return None
+    try:
+        lexer = get_lexer_by_name(FENCE_ALIASES.get(lang, lang), stripnl=False, ensurenl=False)
+    except Exception:
+        return None
+    lines, cur = [], []
+    for ttype, value in lex(text, lexer):
+        cls = _class_of(ttype)
+        while "\n" in value:
+            head, value = value.split("\n", 1)
+            if head:
+                cur.append([cls, head])
+            lines.append(_merge(cur))
+            cur = []
+        if value:
+            cur.append([cls, value])
+    lines.append(_merge(cur))
+    want = text.split("\n")
+    while len(lines) > len(want) and lines and not lines[-1]:
+        lines.pop()
+    return lines if len(lines) == len(want) else None
+
+
+def fences(data, max_bytes=512 * 1024):
+    """The fenced code blocks of a Markdown file, coloured by the language its
+    info string names: `{ "<line of the opening fence, from 1>": [[run...]...] }`.
+    The page's Markdown renderer looks a block up by the line its fence opens
+    on, so a block it does not find (or finds with a different line count)
+    stays plain. Empty without Pygments."""
+    if not HAVE_PYGMENTS or len(data) > max_bytes:
+        return {}
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        return {}
+    import re
+    lines = text.split("\n")
+    out, i = {}, 0
+    opener = re.compile(r"^( {0,3})(`{3,}|~{3,})\s*([\w.+#-]*)")
+    while i < len(lines):
+        m = opener.match(lines[i])
+        if not m or (m.group(2)[0] == "`" and "`" in lines[i][m.end(2):]):
+            i += 1
+            continue
+        fence, lang, start = m.group(2), m.group(3), i
+        close = re.compile(r"^ {0,3}" + re.escape(fence[0]) + "{" + str(len(fence)) + r",}\s*$")
+        j = i + 1
+        while j < len(lines) and not close.match(lines[j]):
+            j += 1
+        body = lines[i + 1:j]
+        if body:
+            runs = _lex_block(lang, "\n".join(body))
+            if runs is not None:
+                out[str(start + 1)] = runs
+        i = j + 1
+    return out

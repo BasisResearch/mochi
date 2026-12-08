@@ -14,8 +14,8 @@ Usage:
                                  [--project NAME] [--route '#/...'] [--keep]
 
 Without `--route` it checks the project list, then, for the first project (or
-`--project`), the home, a directory, a file, a Lean file with its provenance
-and outline, the changes, one change, the history, conflicts, agents, proofs,
+`--project`), the home, a directory, a file, a Markdown file rendered, as code and at a
+line permalink, a Lean file with its provenance and outline, the changes, one change, the history, conflicts, agents, proofs,
 a search, and the 404 page.
 """
 import base64
@@ -179,7 +179,8 @@ def routes_for(site_dir, project, extra):
     files = (f["files"] or {}).get("files") or []
     paths = ["/".join(x["path"]) for x in files]
     lean = next((p for p in paths if p in f.get("outlineCount", {})), None)
-    other = next((p for p in paths if p != lean), None)
+    md = next((p for p in paths if re.search(r"\.(md|markdown)$", p, re.I) and "/" in p), None)
+    other = next((p for p in paths if p != lean and p != md), None)
     dirs = [k for k in f["dirs"] if k]
     changes = [c["id"] for c in f["changes"]["changes"]]
     out = [("home", "#/")]
@@ -187,6 +188,10 @@ def routes_for(site_dir, project, extra):
         out.append(("tree", "#/tree/" + dirs[0]))
     if other:
         out.append(("file", "#/blob/" + other))
+    if md:
+        out += [("markdown", "#/blob/" + md),
+                ("markdown-code", "#/blob/" + md + "?src=1"),
+                ("markdown-lines", "#/blob/" + md + "?lines=3-5")]
     if lean:
         out.append(("file-outline", "#/blob/" + lean + "?outline=1&blame=1&lines=3-6"))
     out.append(("changes", "#/changes"))
