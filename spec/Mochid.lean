@@ -2,6 +2,7 @@ import Mochi.Remote.Http
 import Mochi.Remote.Proc
 import Mochi.Remote.Daemon
 import Mochi.Remote.Limits
+import Mochi.Remote.Projects
 import Mochi.Shell.Store
 import Std.Time
 import Std.Async.TCP
@@ -94,7 +95,7 @@ def oneShot : IO UInt32 := do
       let ck := (← readArr (inStore Mochi.Crash.headF)).toList
       let now := (← Std.Time.Timestamp.now).toMillisecondsSinceUnixEpoch.toInt.toNat
       let code ← interp (fun co cl => plan now ck req co cl) rt pInit
-      if let some l := lock then l.unlock
+      if let some l := lock then unlockStore l
       return code
 
 /-! ## The daemon (`mochid serve`)
@@ -351,10 +352,38 @@ def serve (args : List String) : IO UInt32 := do
   srv.listen 1024
   logD s!"ready on 127.0.0.1:{parsePort args} (boot {waited} ms)"
   acceptLoop d srv
-  lock.unlock
+  unlockStore lock
+  return 0
+
+/-- `mochid projects check|list|caddy|route FILE [PATH]`: the registry, checked
+(`Projects.parse`, `parse_valid`), for the box's scripts (install.sh, the per-project
+units, the mirror, the forge site). `route` prints where a request path goes
+(`Projects.route`), for tools/remote/projects_test.sh. -/
+def projects (args : List String) : IO UInt32 := do
+  let err ← IO.getStderr
+  let usage := "usage: mochid projects check|list|caddy FILE | projects route FILE PATH\n"
+  let file := match args with | _ :: f :: _ => some f | _ => none
+  let some f := file | err.putStr usage; return 2
+  let ps ← match Projects.parse (← IO.FS.readFile f) with
+    | .ok ps => pure ps
+    | .error e => do err.putStr s!"mochid projects: {f}: {e}\n"; return 2
+  let out ← IO.getStdout
+  match args with
+  | ["check", _] => out.putStr s!"ok: {ps.length} projects ({", ".intercalate (ps.map (·.name))})\n"
+  | ["list", _] =>
+    for p in ps do
+      out.putStr s!"{p.name} {p.port} {Projects.storeOf p.name} {Projects.mirrorOf p.name} {p.github} {p.branch}\n"
+  | ["caddy", _] => out.putStr (Projects.caddy ps)
+  | ["route", _, path] =>
+    let segs := ((path.splitOn "?").headD "").splitOn "/" |>.drop 1
+    match Projects.route ps segs with
+    | some (port, segs') => out.putStr s!"{port} /{"/".intercalate segs'}\n"
+    | none => out.putStr "none\n"
+  | _ => err.putStr usage; return 2
   return 0
 
 def main (args : List String) : IO UInt32 :=
   match args with
   | "serve" :: rest => serve rest
+  | "projects" :: rest => projects rest
   | _ => oneShot

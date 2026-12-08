@@ -18,6 +18,10 @@ $M clone $URL store >/dev/null
 (cd store && $M workspace new $n --base head)
 mv store/ws/$n ws-$n && mkdir -p ws && mv ws-$n ws/$n
 [ -d $B/src/spec/.lake ] && cp -a $B/src/spec/.lake ws/$n/spec/
+# stamp the change this checkout is into the clients (Mochi/BuildInfo.lean), so `mochi upgrade`
+# fetches a newer build of the same protocol; publish-clients.sh publishes it as dl/vN/head
+build=$(cat ws/$n/.mochi/base)
+sed -i "s/^def buildChange : Nat := .*/def buildChange : Nat := $build/" ws/$n/spec/Mochi/BuildInfo.lean
 (cd ws/$n/spec && lake build mochi mochid mogi 2>&1 | tail -1)
 wire() { sed -n 's/^def version : UInt8 := \([0-9]*\).*/\1/p' "$1/spec/Mochi/Remote/Wire.lean" 2>/dev/null; }
 vold=$(wire /srv/mochid-src); vnew=$(wire ws/$n)
@@ -32,9 +36,13 @@ ln -sfn $B/src /srv/mochid-src
 ln -sfn /srv/mochid-src /srv/mochi-site-src
 sh /srv/mochid-src/tools/site/mochid/install.sh
 if systemctl is-enabled -q mochid.service 2>/dev/null; then systemctl restart mochid.service; else systemctl restart mochid.socket; fi
+# every other project's daemon (docs/mochid.md, "Projects")
+/srv/mochid/bin/mochid projects list /etc/mochid/projects | while read -r p _; do
+  [ "$p" = mochi ] || systemctl restart mochid-project@$p.service
+done
 # the clients of this protocol, for `mochi upgrade` (linux here; deploy.sh adds macOS from the MBP)
 sh /srv/mochid-src/tools/site/mochid/publish-clients.sh /srv/mochid-src
-echo "deployed Mochi head (checkout $n, read-only)"
+echo "deployed Mochi head (checkout $n, read-only; clients are build $build)"
 if [ "$vold" != "$vnew" ]; then
   echo "*** THE WIRE PROTOCOL CHANGED (version ${vold:-?} -> ${vnew:-?}): old clients are refused with"
   echo "*** \"upgrade your mochi client\" and the command: mochi upgrade (agents with MOCHI_AUTO_UPGRADE=1"

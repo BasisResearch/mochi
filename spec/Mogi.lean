@@ -1,3 +1,4 @@
+import Mochi.Shell.Retry
 import Mochi.Git.Mogi
 import Mochi.Git.Export
 import Std.Time
@@ -65,12 +66,10 @@ def perform : Mochi.Impl.Cli.Action → IO Bool
   | .exit _ => return true
 
 /-- Hold an exclusive lock on `.mochi/lock` while reading the store (as `mochi` does). -/
-def lockStore : IO (Option IO.FS.Handle) := do
-  if ← (Mochi.Impl.Cli.mochiDir : System.FilePath).isDir then
-    let h ← IO.FS.Handle.mk ((Mochi.Impl.Cli.mochiDir : System.FilePath) / "lock") .append
-    h.lock (exclusive := true)
-    return some h
-  return none
+def lockStore : IO (Option Mochi.Shell.StoreLock) := do
+  if ← Mochi.Shell.isDirR Mochi.Impl.Cli.mochiDir then
+    Mochi.Shell.lockFile ((Mochi.Impl.Cli.mochiDir : System.FilePath) / "lock") true
+  else return none
 
 /-- `git -C dir fast-import --quiet --force` with `stream` on stdin; `true` if it exits 0. -/
 def gitFastImport (dir : String) (stream : ByteArray) : IO Bool := do

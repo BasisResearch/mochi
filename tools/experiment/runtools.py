@@ -13,6 +13,8 @@
   fresh NAME        arm C: a new workspace NAME on the current main (`mochi workspace new NAME --base
                     head`), the place to resolve: a conflicted file is written as one side, every
                     side is in NAME/.mochi/conflicts/PATH.CHANGE
+  obligations       arm C on W4: `mochi obligations` (C14 P6: the open sorry obligations, with holders)
+  claim NAME        arm C on W4: `mochi claim NAME --workspace <this workspace>`; release NAME likewise
   capture           arm C on Linux: the fanotify read capture on <run>/mochi, into <run>/reads.log,
                     until <run>/finished exists (start it before any agent)
   agent ROLE        start ROLE's agent in its workspace: opencode on the local model, or claude
@@ -61,6 +63,9 @@ def set_status(state):
     m["status"] = state
     tmp = RD / "run.json.tmp"
     json.dump(m, open(tmp, "w"), indent=1)
+    st = (RD / "run.json").stat()
+    if os.geteuid() == 0:     # root (the lead's `finish`) keeps the run's owner, so grading as evals can write it
+        os.chown(tmp, st.st_uid, st.st_gid)
     os.replace(tmp, RD / "run.json")
 
 
@@ -194,6 +199,34 @@ def mochi(*args):
     sys.exit(r.returncode)
 
 
+def land_w4c():
+    """Arm C on W4: the facts gate's inputs, then `mochi land`. Under one lock per run (the store's
+    facts cache is shared): `leanfacts write` for main, then for this workspace (each elaborates only
+    the modules whose source or imported interfaces changed), so `mochi land` runs P1-P3 on them."""
+    import fcntl
+    m = meta()
+    ws = pathlib.Path.cwd().resolve().name
+    import prepare_run
+    env = dict(os.environ, **prepare_run.w4_env())
+    lock = open(RD / "facts.lock", "a")
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    print("land: elaborating the Lean facts of main and of this workspace (a minute or two)...", file=sys.stderr,
+          flush=True)
+    # first move the workspace onto main when Mochi allows it (as arm A's land rebases): the landing then
+    # merges nothing and the gate's verdict is exact, not computed from a stale workspace
+    r = subprocess.run([m["tools"]["mochi"], "refresh", ws, "--json"], cwd=RD / "mochi", capture_output=True, text=True)
+    log("w4_refresh", ok=r.returncode == 0, out=(r.stdout + r.stderr)[-500:])
+    t0 = time.time()
+    for args in (["write"], ["write", ws]):
+        r = subprocess.run([m["tools"]["leanfacts"], str(RD / "mochi"), *args], env=env, capture_output=True, text=True)
+        if r.returncode:
+            log("facts_failed", args=args, out=(r.stdout + r.stderr)[-2000:])
+            print(f"land: leanfacts {' '.join(args)} failed (the gate will not run):\n{(r.stdout + r.stderr)[-1500:]}",
+                  file=sys.stderr)
+    log("facts_written", secs=round(time.time() - t0, 1))
+    mochi("land", "{ws}")     # exits; the lock goes with the process
+
+
 def capture():
     m = meta()
     with open(RD / "reads.log", "a") as out:
@@ -265,9 +298,27 @@ def main():
     sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
     cmd, args = sys.argv[1], sys.argv[2:]
     arm = meta()["arm"]
+    w4 = meta().get("workload") == "W4"
     if cmd == "land":
-        {"A": land_git, "B": lambda: land_mq("--status" in args), "C": lambda: mochi("land", "{ws}"),
-         "D": land_jj}[arm]()
+        {"A": land_git, "B": lambda: land_mq("--status" in args),
+         "C": land_w4c if w4 else lambda: mochi("land", "{ws}"), "D": land_jj}[arm]()
+    elif cmd in ("obligations", "claim", "release"):
+        if not (arm == "C" and w4):
+            sys.exit(f"{cmd}: arm C on W4 only")
+        if cmd == "obligations":
+            mochi("obligations")
+        elif len(args) != 1:
+            sys.exit(f"usage: ../bin/{cmd} NAME   (names from ../bin/obligations)")
+        else:
+            ob = args[0]
+            if "@" not in ob:     # a declaration name: the obligation id is NAME@<statement hash>
+                r = subprocess.run([meta()["tools"]["mochi"], "obligations", "--json"], cwd=RD / "mochi",
+                                   capture_output=True, text=True)
+                ids = [o.get("id") or o.get("obligation") or o.get("key")
+                       for o in (json.loads(r.stdout or "{}").get("obligations") or [])]
+                ids = [i for i in ids if i and i.split("@")[0] == ob]
+                ob = ids[0] if len(ids) == 1 else ob
+            mochi(cmd, ob, "--workspace", "{ws}")
     elif cmd in ("conflicts", "resolve", "capture", "fresh", "refresh"):
         if arm != "C":
             sys.exit(f"{cmd}: arm C only")

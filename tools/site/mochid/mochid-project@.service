@@ -1,0 +1,21 @@
+# One mochid daemon per project but mochi, which keeps mochid.service (docs/mochid.md, "Projects").
+[Unit]
+Description=mochid daemon for the Mochi project %i
+After=network.target
+
+[Service]
+User=mochi
+Group=mochi
+WorkingDirectory=/srv/projects/%i
+ExecStart=/srv/mochid/bin/mochid-project %i
+Restart=always
+RestartSec=1
+StandardError=journal
+MemoryMax=16G
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/srv/projects/%i
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

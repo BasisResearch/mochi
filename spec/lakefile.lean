@@ -13,8 +13,8 @@ run `mochi log`. `leanfacts` is the command that does. -/
 lean_lib MochiFacts where
   roots := #[`Mochi.Facts.Main]
 
-/-- The C shim for `fsync` (`F_FULLFSYNC` on macOS) and `truncate`, which Lean's
-runtime does not expose. Trusted; listed in `docs/TCB.md`. -/
+/-- The C shim for `fsync` (`F_FULLFSYNC` on macOS), `truncate`, the store lock and
+store writes (each retried on `EINTR`), which Lean's runtime does not expose or not safely. Trusted; listed in `docs/TCB.md`. -/
 target mochiFs pkg : System.FilePath := do
   let src ← inputTextFile <| pkg.dir / "c" / "mochi_fs.c"
   let obj ← buildO (pkg.buildDir / "c" / "mochi_fs.o") src
@@ -39,6 +39,7 @@ lean_exe impl_check where
 
 lean_exe mogi where
   root := `Mogi
+  moreLinkObjs := #[mochiFs]
 
 lean_exe gittest where
   root := `GitTest
@@ -79,3 +80,9 @@ lean_exe mochiwasm where
 lean_exe landprof where
   root := `LandProf
   moreLinkObjs := #[mochiFs]
+
+/-- The Cove link's statements (`docs/link-protocol.md`), design stage: the one
+place `sorry` is allowed, as marked obligations. Not a default target and not
+imported by `Mochi`, so nothing shipped links it. `lake build MochiLinkSpec`. -/
+lean_lib MochiLinkSpec where
+  roots := #[`Mochi.Link.Spec]

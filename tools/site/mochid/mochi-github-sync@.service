@@ -1,0 +1,8 @@
+[Unit]
+Description=mirror the Mochi project %i to GitHub (secondary copy)
+[Service]
+Type=oneshot
+User=mochi
+Group=mochi
+TimeoutStartSec=30min
+ExecStart=/srv/mochid/bin/mochi-github-sync %i

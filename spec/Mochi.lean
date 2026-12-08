@@ -87,6 +87,7 @@ import Mochi.Search.Proof
 import Mochi.Impl.Agent.CliProof
 import Mochi.Impl.Agent.Resolve
 import Mochi.Impl.Agent.Workspaces
+import Mochi.Impl.Agent.Dropped
 import Mochi.Impl.Agent.DeclS1
 import Mochi.Impl.Agent.DeclBlocks
 import Mochi.Impl.Agent.SpanStore
@@ -99,6 +100,8 @@ import Mochi.Remote.Daemon
 import Mochi.Remote.Limits
 import Mochi.Remote.Http
 import Mochi.Remote.Upgrade
+import Mochi.Remote.Projects
+import Mochi.BuildInfo
 import Mochi.Forge.Site
 import Mochi.BuildCache.Core
 import Mochi.BuildCache.Proof

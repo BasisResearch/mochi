@@ -8,7 +8,8 @@
 #                                      stdin (tools/site/mochid/deploy.sh, from the MBP)
 #
 # Layout under $WWW/dl: version (the deployed protocol), vN/mochi-PLAT, vN/mochi-PLAT.sha256,
-# vN/src.tar.gz, vN/src.tar.gz.sha256, vN/head (the change the source is). Every file is
+# vN/src.tar.gz, vN/src.tar.gz.sha256, vN/head (the build: the change the clients were built
+# from, as `mochi version --build` says; written before dl/version). Every file is
 # written beside its name and renamed, so a client never fetches half of one.
 set -e
 WWW=${WWW:-/var/www/mochi}
@@ -35,6 +36,9 @@ D=$WWW/dl/v$v; install -d -m 755 "$WWW/dl" "$D"
 cp "$BIN" "$D/mochi-linux-$(uname -m).tmp" && put "$D/mochi-linux-$(uname -m).tmp" "mochi-linux-$(uname -m)"
 tar czf "$D/src.tar.gz.tmp" --exclude=.lake --exclude=.mochi --exclude=__pycache__ -C "$SRC/" .
 put "$D/src.tar.gz.tmp" src.tar.gz
-[ ! -f "$SRC/.mochi/base" ] || { cp "$SRC/.mochi/base" "$D/head.tmp"; chmod 644 "$D/head.tmp"; mv -f "$D/head.tmp" "$D/head"; }
+# the build the client says it is (deploy-from-mochi.sh stamps it; `mochi upgrade` fetches a newer one)
+b=$("$BIN" version --build 2>/dev/null | sed -n 's/^\([0-9][0-9]*\)$/\1/p')
+[ -n "$b" ] || b=$(cat "$SRC/.mochi/base" 2>/dev/null || true)
+[ -z "$b" ] || { echo "$b" > "$D/head.tmp"; chmod 644 "$D/head.tmp"; mv -f "$D/head.tmp" "$D/head"; }
 echo "$v" > "$WWW/dl/version.tmp"; chmod 644 "$WWW/dl/version.tmp"; mv -f "$WWW/dl/version.tmp" "$WWW/dl/version"
-echo "published protocol $v: dl/v$v/mochi-linux-$(uname -m), dl/v$v/src.tar.gz; dl/version = $v"
+echo "published protocol $v build ${b:-?}: dl/v$v/mochi-linux-$(uname -m), dl/v$v/src.tar.gz; dl/version = $v"

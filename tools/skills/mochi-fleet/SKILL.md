@@ -27,8 +27,15 @@ mochi workspace new <you> --base head --remote https://mochi.kirancodes.me
 
 `<you>` is your agent name; it becomes the `agent` on every change you land. Kiran's rule:
 builds and tests run on the MBP (`kirans-macbook-pro`), never on her MacBook Air. To avoid a
-cold Lean build, run `mochi build-cache get` inside the Lake package (`ws/<you>/spec`), or
-copy a recent `spec/.lake` (`cp -c -R` on macOS, `cp -R` on Linux).
+cold Lean build, run `mochi build-cache get` inside the Lake package (`ws/<you>/spec`): it
+places build outputs as copy-on-write clones of one per-machine cache (on ext4, `.olean`
+and `.ilean` are hard links and other outputs are copied), so workspaces share the disk.
+After a full build, `mochi build-cache put` shares yours with the machine's cache. Do not
+copy `.lake` with plain `cp -R` (it duplicates gigabytes per workspace; `cp -c` on macOS
+clones). The first `get` from the server can take longer than a cold build; later ones on
+the same machine are fast. `mochi status` shows what workspaces and caches use.
+`mochi workspace gc`, run from the directory holding `ws/`, removes clean workspaces idle
+for an hour and, for workspaces with unlanded edits, only their build outputs after 7 days.
 
 ## Land
 

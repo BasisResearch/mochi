@@ -177,8 +177,10 @@ theorem landReply_all (inp : Input) (json : Bool) (ws dir : String) (cid : Chang
     repeat' constructor
     all_goals first
       | (simp [reportLines_all, landEvents_all, hxe]; done)
+      | (simp [reportLines_all, landEvents_all, hxe, List.all_map, Function.comp_def]; done)
       | (split <;> simp [reportLines_all, landEvents_all, hxe, List.all_map, Function.comp_def]; done)
-      | (split <;> split <;> simp [reportLines_all, landEvents_all, hxe, List.all_map, Function.comp_def])
+      | (split <;> split <;> simp [reportLines_all, landEvents_all, hxe, List.all_map, Function.comp_def]; done)
+      | ((repeat' split) <;> simp [reportLines_all, landEvents_all, hxe, List.all_map, Function.comp_def])
 
 /-- **A landing is a sequence of `mochi` commands on the store files**:
 the snapshot (and merge) of the workspace, then the P4 resolution if any. -/
@@ -294,6 +296,8 @@ theorem land_runs (cmd : ACmd) (hc : (∃ ws ag it rd j, cmd = .land ws ag it rd
     · exact runsAs_neutral (retryActs_all _ _ _ _ _ _ _ _ _ (fun _ _ _ => rfl))
     split
     · exact q _ _
+    split
+    · exact q _ _
     · exact landChecked_runs _ _ _ _ _ _ _ _ _ _ _ _ _ _
         (withBuildReads_all _ _ _ (withFields_all _ _ _ _ _ _ (fun _ _ _ => rfl)))
   · dsimp only
@@ -303,6 +307,8 @@ theorem land_runs (cmd : ACmd) (hc : (∃ ws ag it rd j, cmd = .land ws ag it rd
     · exact q _ _
     split
     · exact runsAs_neutral (retryActs_all _ _ _ _ _ _ _ _ _ (resolveExtra_all _ _ _))
+    split
+    · exact q _ _
     split
     · exact q _ _
     split
@@ -355,8 +361,6 @@ theorem checkoutActs_all (n : Nat) (j : Bool) (ws : String) (st : FState) (v : F
     (checkoutActs n j ws st v dir m).all neutralB = true := by
   unfold checkoutActs
   dsimp only
-  split
-  · exact failA_all _ _
   · simp only [List.all_append, List.all_flatMap, fileActs_all, checkoutOut_all, List.all_cons, List.all_nil,
       neutralB_mkdir, neutralB_safeWrite, neutralB_event, neutralB_exit, Bool.and_true]
     simp
@@ -494,6 +498,16 @@ theorem refreshOn_all (inp : Input) (j : Bool) (ws : String) (o l : Bytes) (st :
   unfold refreshOn
   dsimp only
   split
+  · split
+    · split
+      · exact refuseOpen_all _ _ _
+      · exact failA_all _ _
+    split
+    · exact failA_all _ _
+    · simp only [List.all_append, List.all_cons, List.all_nil, neutralB_exit, neutralB_event,
+        neutralB_safeWrite, syncActs_all, Bool.and_true, Bool.true_and]
+      split <;> simp [outJ, say, neutralB, List.all_map, Function.comp_def]
+  split
   · exact failA_all _ _
   split
   · exact failA_all _ _
@@ -501,13 +515,14 @@ theorem refreshOn_all (inp : Input) (j : Bool) (ws : String) (o l : Bytes) (st :
     · simp only [List.all_append, List.all_cons, List.all_nil, neutralB_exit, Bool.and_true]
       split <;> simp [List.all_map, Function.comp_def]
     · split
-      · exact refuseOpen_all _ _ _
-      · split
-        · exact failA_all _ _
-        · simp only [List.all_append, List.all_cons, List.all_nil, neutralB_exit, neutralB_event,
-            neutralB_safeWrite, syncActs_all, Bool.and_true, Bool.true_and]
-          split <;> simp [List.all_map, Function.comp_def]
-          all_goals (intro x _ _ _ hx; subst hx; rfl)
+      · exact failA_all _ _
+      · simp only [List.all_append, List.all_cons, List.all_nil, neutralB_exit, neutralB_event,
+          neutralB_safeWrite, syncActs_all, Bool.and_true, Bool.true_and]
+        split <;> simp [List.all_map, Function.comp_def]
+        all_goals first
+          | (intro x _ _ _ hx; subst hx; rfl)
+          | (refine ⟨fun x _ => by split <;> rfl, ?_⟩; intro x _ _ _ hx; subst hx; rfl)
+          | (exact fun x _ => by split <;> rfl)
 
 
 theorem exitOf_failA (j : Bool) (m : String) : exitOf (failA j m) = some exitFailed := by
@@ -523,25 +538,37 @@ theorem refresh_reads (inp : Input) (j : Bool) (ws : String) (o l : Bytes) (st :
   unfold refreshOn at hx
   dsimp only at hx
   split at hx
+  · split at hx
+    · split at hx
+      · rw [exitOf_refuseOpen] at hx; cases hx
+      · rw [exitOf_failA] at hx; cases hx
+    split at hx
+    · rw [exitOf_failA] at hx; cases hx
+    · rename_i hm
+      intro p hp
+      simp only [Bool.not_eq_true', List.isEmpty_eq_false_iff, ne_eq] at hm
+      have := List.filter_eq_nil_iff.1 (Classical.not_not.1 hm) p hp
+      simpa using this
+  split at hx
   · rw [exitOf_failA] at hx; cases hx
   split at hx
   · rw [exitOf_failA] at hx; cases hx
   · split at hx
     · rw [exitOf_append_exit] at hx; cases hx
     · split at hx
-      · rw [exitOf_refuseOpen] at hx; cases hx
-      · split at hx
-        · rw [exitOf_failA] at hx; cases hx
-        · rename_i hm
-          intro p hp
-          simp only [Bool.not_eq_true', List.isEmpty_eq_false_iff, ne_eq] at hm
-          have := List.filter_eq_nil_iff.1 (Classical.not_not.1 hm) p hp
-          simpa using this
+      · rw [exitOf_failA] at hx; cases hx
+      · rename_i hm
+        intro p hp
+        simp only [Bool.not_eq_true', List.isEmpty_eq_false_iff, ne_eq] at hm
+        have := List.filter_eq_nil_iff.1 (Classical.not_not.1 hm) p hp
+        simpa using this
 
-/-- **`refresh` onto a `main` with an open conflict refuses and writes
-nothing.** Exit 4 is given only by `refuseOpen` (main's head is not clean
-although the workspace's own landing adds no conflict), and then every action
-only prints: no workspace file, no base, no event, no store write. -/
+/-- **`refresh` onto a `main` with an open conflict, of a workspace with
+edits, refuses and writes nothing.** Exit 4 is given only by `refuseOpen`
+(`main` has conflicts the workspace did not make, and moving its edits onto
+them would leave them unlandable until they are resolved), and then every
+action only prints: no workspace file, no base, no event, no store write. A
+workspace with no edits moves onto any `main` (`viewFilesAny`). -/
 theorem refresh_open (inp : Input) (j : Bool) (ws : String) (o l : Bytes) (st : FState) (n h : ChangeId)
     (hx : exitOf (refreshOn inp j ws o l st n h) = some exitOpen) :
     (refreshOn inp j ws o l st n h).all printB = true := by
@@ -549,16 +576,22 @@ theorem refresh_open (inp : Input) (j : Bool) (ws : String) (o l : Bytes) (st : 
   unfold refreshOn
   dsimp only
   split
+  · split
+    · split
+      · intro _; exact refuseOpen_prints _ _ _
+      · intro hx; rw [exitOf_failA] at hx; cases hx
+    split
+    · intro hx; rw [exitOf_failA] at hx; cases hx
+    · intro hx; rw [exitOf_append_exit2] at hx; cases hx
+  split
   · intro hx; rw [exitOf_failA] at hx; cases hx
   split
   · intro hx; rw [exitOf_failA] at hx; cases hx
   · split
     · intro hx; rw [exitOf_append_exit] at hx; cases hx
     · split
-      · intro _; exact refuseOpen_prints _ _ _
-      · split
-        · intro hx; rw [exitOf_failA] at hx; cases hx
-        · intro hx; rw [exitOf_append_exit2] at hx; cases hx
+      · intro hx; rw [exitOf_failA] at hx; cases hx
+      · intro hx; rw [exitOf_append_exit2] at hx; cases hx
 
 theorem refreshActs_store (inp : Input) (j : Bool) (ws : String) (o l : Bytes) (st : FState) :
     ∃ ag it, let d : Disk := ⟨o, l⟩

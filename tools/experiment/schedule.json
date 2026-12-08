@@ -47,6 +47,42 @@
    "arm": "C",
    "rep": 2,
    "run": "e1-pilot-C-W1-k3-s00-r2"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s00",
+   "arm": "C",
+   "rep": 4,
+   "order": 1,
+   "run": "e1-pilot-C-W1-k3-s00-r4"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s00",
+   "arm": "A",
+   "rep": 4,
+   "order": 2,
+   "run": "e1-pilot-A-W1-k3-s00-r4"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s00",
+   "arm": "C",
+   "rep": 3,
+   "order": 3,
+   "run": "e1-pilot-C-W1-k3-s00-r3"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s00",
+   "arm": "A",
+   "rep": 3,
+   "order": 4,
+   "run": "e1-pilot-A-W1-k3-s00-r3"
   }
  ],
  "runs": [

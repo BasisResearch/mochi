@@ -1,5 +1,7 @@
 mochi.kirancodes.me {
 	encode gzip
+	# each project's API at /NAME/api/ and downloads at /NAME/dl/ (install.sh, `mochid projects caddy`)
+	import /etc/caddy/mochi-projects.caddy
 	handle /api/* {
 		import /etc/caddy/mochi-auth.caddy
 		reverse_proxy 127.0.0.1:7878

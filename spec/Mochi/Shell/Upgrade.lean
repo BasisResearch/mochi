@@ -44,11 +44,11 @@ def fetchText (url : String) : IO (Option String) := do
 def exeRights : IO.AccessRight → IO.FileRight := fun x =>
   { user := { read := true, write := true, execution := true }, group := x, other := x }
 
-/-- What `exe version` prints ("" if it does not run). -/
-def versionOf (exe : FilePath) : IO String := do
+/-- What `exe version ARGS` prints ("" if it does not run). -/
+def versionOf (exe : FilePath) (args : Array String := #[]) : IO String := do
   try
     IO.setAccessRights exe (exeRights { read := true, execution := true })
-    return (← IO.Process.output { cmd := exe.toString, args := #["version"] }).stdout
+    return (← IO.Process.output { cmd := exe.toString, args := #["version"] ++ args }).stdout
   catch _ => return ""
 
 def run (cmd : String) (args : Array String) (cwd : Option FilePath := none) : IO (Except String Unit) := do
@@ -91,8 +91,12 @@ def upgrade (o : Opts) : IO (Except String FilePath) := do
   let dest ← match o.output with
     | some f => pure f
     | none => do IO.FS.realPath (← IO.appPath)
-  if want == version.toNat && !o.force && o.output.isNone then
-    say s!"mochi is up to date: protocol {want}, as {o.url} ({dest})\n"; return .ok dest
+  -- the build the remote's clients were made from (absent before builds were published)
+  let build := (← fetchText (headUrl o.url want)).bind parseBuild
+  let buildText := match build with | some b => s!", build {b}" | none => ""
+  unless needsFetch version.toNat buildChange want build (o.force || o.output.isSome) do
+    say s!"mochi is up to date: protocol {want}{buildText}, as {o.url} ({dest}, build {buildChange})\n"
+    return .ok dest
   let dir ← IO.FS.createTempDir
   try
     let plat := platformOf System.Platform.target
@@ -113,11 +117,12 @@ def upgrade (o : Opts) : IO (Except String FilePath) := do
     let some (bin, sha) := cand | return .error "no client to install"
     let h := Mochi.BuildCache.sha256Hex (← IO.FS.readBinFile bin)
     let out ← versionOf bin
-    unless accept want sha h out do
-      return .error s!"the new client failed its check (its hash {h}, published {publishedHash sha}; it says {repr out.trimAscii.toString}, wanted protocol {want}); {dest} is unchanged"
+    let outBuild ← versionOf bin #["--build"]
+    unless acceptBuild want build sha h out outBuild do
+      return .error s!"the new client failed its check (its hash {h}, published {publishedHash sha}; it says {repr out.trimAscii.toString}, build {repr outBuild.trimAscii.toString}; wanted protocol {want}{buildText}); {dest} is unchanged"
     try install bin dest
     catch e => return .error s!"cannot replace {dest} ({e}); try: mochi upgrade --output FILE"
-    say s!"upgraded mochi to protocol {want}: {dest}\n"
+    say s!"upgraded mochi to protocol {want}{buildText}: {dest}\n"
     return .ok dest
   finally
     try IO.FS.removeDirAll dir catch _ => pure ()

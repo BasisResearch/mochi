@@ -1,6 +1,12 @@
 #!/bin/sh
 # Install mochid on the box (run as root from /srv/mochid-src after `lake build mochi mochid mogi`).
 # Idempotent. Seeds /srv/mochi from SEED (a directory holding .mochi) if there is no store yet.
+# Projects (docs/mochid.md, "Projects"): every project in tools/site/mochid/projects gets a
+# store /srv/projects/NAME (seeded from /srv/mochi-seeds/NAME/.mochi, else empty; mochi's is a
+# link to /srv/mochi), a token /etc/mochid/tokens/NAME (mochi's token unless one is there), a
+# daemon mochid-project@NAME (mochi keeps mochid.service), forge pages (mochi-mirror@NAME.path),
+# a GitHub mirror clone /srv/mirrors/NAME with its own deploy key (mochi-github-sync@NAME.timer)
+# and its Caddy routes (/etc/caddy/mochi-projects.caddy, from `mochid projects caddy`).
 set -e
 SRC=/srv/mochid-src; D=$SRC/tools/site/mochid; SEED=${SEED:-/srv/mochi-dogfood}
 id mochi >/dev/null 2>&1 || useradd --system --create-home --home-dir /var/lib/mochi --shell /usr/sbin/nologin mochi
@@ -8,6 +14,12 @@ install -d /srv/mochid/bin
 for b in mochi mochid mogi; do install -m 755 $SRC/spec/.lake/build/bin/$b /srv/mochid/bin/$b.new; mv /srv/mochid/bin/$b.new /srv/mochid/bin/$b; done
 install -m 755 $D/mochi-after-land /srv/mochid/bin/mochi-after-land
 install -m 755 $D/mochi-github-sync /srv/mochid/bin/mochi-github-sync
+install -m 755 $D/mochid-project /srv/mochid/bin/mochid-project
+install -m 644 $D/mochi-project-env /srv/mochid/bin/mochi-project-env
+# the registry, checked before anything uses it
+/srv/mochid/bin/mochid projects check $D/projects
+install -d -m 750 -g mochi /etc/mochid /etc/mochid/tokens
+install -m 644 $D/projects /etc/mochid/projects
 if [ ! -d /srv/mochi/.mochi ]; then
   install -d -o mochi -g mochi /srv/mochi
   cp -a $SEED/.mochi /srv/mochi/.mochi
@@ -23,10 +35,52 @@ install -d -o mochi -g mochi -m 700 /var/lib/mochi/.ssh
 runuser -u mochi -- sh -c 'ssh-keygen -F github.com -f /var/lib/mochi/.ssh/known_hosts >/dev/null || ssh-keyscan -t ed25519 github.com >> /var/lib/mochi/.ssh/known_hosts 2>/dev/null'
 chgrp mochi /var/www/mochi; chmod g+w /var/www/mochi
 [ ! -f /var/www/mochi/forge.html ] || chgrp mochi /var/www/mochi/forge.html
-for u in mochid.socket mochid@.service mochi-mirror.path mochi-mirror.service mochi-github-sync.service mochi-github-sync.timer; do install -m 644 "$D/$u" /etc/systemd/system/; done
+for u in mochid.socket mochid@.service mochid-project@.service mochi-mirror@.path mochi-mirror@.service \
+    mochi-github-sync@.service mochi-github-sync@.timer; do install -m 644 "$D/$u" /etc/systemd/system/; done
 systemctl daemon-reload
 # the daemon (switch-daemon.sh) and the per-connection socket both listen on 7878: keep whichever is enabled
-if systemctl is-enabled -q mochid.service 2>/dev/null; then systemctl enable --now mochi-mirror.path mochi-github-sync.timer
-else systemctl enable --now mochid.socket mochi-mirror.path mochi-github-sync.timer; fi
+systemctl is-enabled -q mochid.service 2>/dev/null || systemctl enable --now mochid.socket
+# mochi's forge pages and mirror moved to the per-project units
+systemctl disable --now mochi-mirror.path mochi-github-sync.timer 2>/dev/null || true
+install -d /srv/projects /srv/mirrors
+ln -sfn /srv/mochi /srv/projects/mochi
+ln -sfn /srv/mochi-mirror /srv/mirrors/mochi
+[ -f /etc/mochid/token ] || install -m 640 -g mochi /etc/caddy/mochi-token /etc/mochid/token
+/srv/mochid/bin/mochid projects list /etc/mochid/projects | while read -r n port store mirror repo branch; do
+  [ -f /etc/mochid/tokens/$n ] || install -m 640 -g mochi /etc/mochid/token /etc/mochid/tokens/$n
+  if [ "$n" != mochi ]; then
+    if [ ! -d $store/.mochi ]; then
+      install -d -o mochi -g mochi $store
+      if [ -d /srv/mochi-seeds/$n/.mochi ]; then cp -a /srv/mochi-seeds/$n/.mochi $store/.mochi
+      else (cd $store && /srv/mochid/bin/mochi init >/dev/null); echo "project $n: a new empty store"; fi
+    fi
+    chown -R mochi:mochi $store
+  fi
+  if [ "$repo" != - ]; then
+    key=/var/lib/mochi/.ssh/mirror-$n; [ "$n" != mochi ] || key=/var/lib/mochi/.ssh/id_ed25519
+    [ -f $key ] || runuser -u mochi -- ssh-keygen -q -t ed25519 -N '' -C "mochid mirror $n" -f $key
+    if [ ! -d $mirror/.git ]; then
+      git clone -q --single-branch -b "$branch" https://github.com/$repo $mirror
+      git -C $mirror remote set-url --push origin git@github.com:$repo.git
+      chown -R mochi:mochi $mirror
+    fi
+  fi
+  [ "$n" = mochi ] || systemctl enable --now mochid-project@$n.service
+  systemctl enable --now mochi-mirror@$n.path
+  [ "$repo" = - ] || systemctl enable --now mochi-github-sync@$n.timer
+done
+# Caddy: each project's routes, then the site (the routes are imported by the Caddyfile)
+/srv/mochid/bin/mochid projects caddy /etc/mochid/projects > /etc/caddy/mochi-projects.caddy.new
+cp /etc/caddy/Caddyfile /etc/caddy/Caddyfile.before-projects 2>/dev/null || true
+[ -f /etc/caddy/mochi-projects.caddy ] && cp /etc/caddy/mochi-projects.caddy /etc/caddy/mochi-projects.caddy.before
+mv /etc/caddy/mochi-projects.caddy.new /etc/caddy/mochi-projects.caddy
+install -m 644 $D/Caddyfile /etc/caddy/Caddyfile
+if caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null 2>&1; then
+  systemctl reload caddy
+else
+  echo "install.sh: the new Caddy config does not validate; the previous one is kept" >&2
+  cp /etc/caddy/Caddyfile.before-projects /etc/caddy/Caddyfile
+  [ -f /etc/caddy/mochi-projects.caddy.before ] && cp /etc/caddy/mochi-projects.caddy.before /etc/caddy/mochi-projects.caddy
+fi
 # the forge page now comes from the canonical store, not from an import of GitHub's main
 systemctl disable --now mochi-forge.timer 2>/dev/null || true

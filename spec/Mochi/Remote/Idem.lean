@@ -159,6 +159,8 @@ theorem land_twice {ws : String} {ag : Option String} {it : String} {rd : List (
     rw [h] at this; cases this
   split at h
   · exact absurd h (nf _)
+  split at h
+  · exact absurd h (nf _)
   rcases checked_found hl h with hp | ⟨st2, hl2, hf⟩
   · exact ⟨st, b, rfl, hb, Or.inl hp⟩
   · refine ⟨st, b, rfl, hb, Or.inr ?_⟩
@@ -199,6 +201,8 @@ theorem resolve_twice {ids : List String} {ws it : String} {rd : List (List Stri
     have := retry_no_batch inp (ACmd.resolve ids ws it rd j).json (wsId ws) (wsDir ws) o l b c
       (resolveExtra inp.now (wsId ws) ids) (resolveExtra_all _ _ _)
     rw [h] at this; cases this
+  split at h
+  · exact absurd h (nf _)
   split at h
   · exact absurd h (nf _)
   split at h

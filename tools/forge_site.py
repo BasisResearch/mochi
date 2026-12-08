@@ -30,6 +30,7 @@ and writes:
                                    search box's line index
     <project>/workspaces.json      the workspaces the store knows, and the stale
                                    ones (`mochi workspace list --json`)
+    <project>/summary.json         its entry on the index (for --listed)
 
 so a page stays small however big the repository is. Serve the site over
 http; browsers refuse `file://` fetches.
@@ -40,6 +41,10 @@ Usage:
     --title TEXT       the site's name in the header (default "Mochi forge")
     --desc NAME=TEXT   a project's one-line description (default: from its README)
     --clone URL        the forge's clone URL, shown under the Code button
+    --clone NAME=URL   a project's own clone URL (several projects on one server)
+    --listed NAME=JSON list a project on the index without building it: JSON is the
+                       summary.json an earlier build wrote in <project>/ (one
+                       landing rebuilds one project and the index)
     --changes N        at most N `change/<id>.json` files (default all; 0 for none)
     --api URL          tell the page a live forge serves this base (C18 mochid)
     --no-blame         no blame files: no file view, no line search
@@ -250,6 +255,7 @@ NOT_FOUND = """<!doctype html>
 def main(argv):
     out_dir, specs, title, descs, api = None, [], "Mochi forge", {}, None
     change_cap, keep_blame, keep_raw, clone = -1, True, True, None
+    clones = {}
     i = 0
     while i < len(argv):
         a = argv[i]
@@ -263,7 +269,14 @@ def main(argv):
         elif a == "--api":
             api = argv[i + 1]; i += 2
         elif a == "--clone":
-            clone = argv[i + 1]; i += 2
+            k, eq, v = argv[i + 1].partition("=")
+            if eq and "/" not in k:
+                clones[k] = v
+            else:
+                clone = argv[i + 1]
+            i += 2
+        elif a == "--listed":
+            specs.append(("listed",) + tuple(argv[i + 1].split("=", 1))); i += 2
         elif a == "--no-blame":
             keep_blame = False; i += 1
         elif a == "--no-raw":
@@ -282,6 +295,14 @@ def main(argv):
     generated = time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime())
     index_projects = []
     for spec in specs:
+        if isinstance(spec, tuple):
+            _, name, summary = spec
+            try:
+                with open(summary, encoding="utf-8") as f:
+                    index_projects.append(json.load(f))
+            except (OSError, ValueError) as e:
+                print(f"note: {name} is not listed ({e})")
+            continue
         name, _, repo = spec.partition("=")
         if not repo:
             name, repo = os.path.basename(os.path.abspath(name)), name
@@ -296,7 +317,7 @@ def main(argv):
         page = got["page"]
         page["hl"] = sorted(stats["coloured"])        # the files that have colours
         site = {"title": title, "generated": generated, "root": "../", "api": api,
-                "clone": clone, "blameBase": "blame/" if got["blame"] else None,
+                "clone": clones.get(name, clone), "blameBase": "blame/" if got["blame"] else None,
                 "hlBase": "hl/" if stats["hl"] else None,
                 "outlineBase": "outline/" if got["outline"] else None,
                 "changeBase": "change/" if got["diffs"] else None,
@@ -313,13 +334,15 @@ def main(argv):
               f"bundle {stats['bundle'] // 1024} kB")
         for n in got["notes"]:
             print(f"  note: {n}")
-        index_projects.append({
+        entry = {
             "name": name, "title": name, "desc": descs.get(name, got["desc"]),
             "href": name + "/", "changes": page["changes"], "files": page["files"],
             "conflicts": page["conflicts"],
             "agents": sorted({c["agent"] for c in cs if c.get("agent") and c.get("landed")}),
             "progress": page["progress"],
-        })
+        }
+        write_json(os.path.join(here, "summary.json"), entry)
+        index_projects.append(entry)
 
     size = write_page(os.path.join(out_dir, "index.html"), {
         "site": {"title": title, "generated": generated, "root": "#/", "api": api,

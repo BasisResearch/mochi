@@ -198,16 +198,50 @@ run $M workspace new r --base head; code 0                                  # on
 printf 'a3\nb\n' > ws/c/F.txt; echo F.txt > ws/c/.mochi/reads; run $M land c; code 3   # 5
 F=$($M conflicts --json | python3 -c "import json,sys; print([i['id'] for i in json.load(sys.stdin)['items'] if i['kind']=='file'][0])")
 printf 'a12\nb\n' > ws/r/F.txt; echo F.txt > ws/r/.mochi/reads
-run $M resolve "$F" L3 --workspace r --json; code 3; has "$out" '"resolved":\["'"$F"'","L3"\]'   # 6: stale on 5
+# 6 re-creates F.txt without c's edits (5), which r never saw: not a clean resolve but
+# dropped edits, open as the same F id until a change that saw 5 writes F.txt (no_silent_drop)
+run $M resolve "$F" L3 --workspace r --json; code 5; has "$out" '"resolved":\["L3"\]'; has "$out" '"open":\["'"$F"'"\]'
+has "$out" '"dropped":\[{"id":"'"$F"'","path":"F.txt","changes":\[5\]}\]'
+run $M conflicts; code 4; has "$out" "$F dropped edits: F.txt"; has "$out" "+ a3"
 run $M workspace new s --base head; code 0
 printf 'a123\nb\n' > ws/s/F.txt
 run $M resolve L5 L6 --workspace s --json; code 5; has "$out" '"open":\["L5","L6"\]'          # nothing read
 echo F.txt > ws/s/.mochi/reads
-run $M resolve L5 L6 --workspace s --json; code 0; has "$out" '"resolved":\["L5","L6"\]'
-run $M conflicts; code 0
+run $M resolve L5 L6 --workspace s --json; code 5; has "$out" '"open":\["L5"\]'     # 5's edits: still dropped
+run $M resolve "$F" L5 --workspace s --json; code 0; has "$out" '"resolved":\["'"$F"'","L5"\]'
+run $M conflicts; code 0      # s saw 5 and named F: the dropped edits are decided
 # the re-created file's old inode stays conflicted but is not in main's tree:
 # main has no conflicts (Repo.mem_conflicts, conflicts_nil)
 run $M forge conflicts; code 0; has "$out" '"conflicts":\[\]'
+cd ..
+# two agents fix the same conflict at once on different bases (E1 run r3): the first fix
+# drops the edits of a landing it had not seen; they are listed as dropped (with their
+# lines), not lost; the second fix makes a second file at the path, a tree conflict that
+# is listed; a workspace on that main works and a resolve repairs it (Agent/Dropped.lean)
+mkdir -p "$T/r3/src" && cd "$T/r3"
+printf 'import x\n\ndef a():\n    return 1\n\ndef z():\n    return 26\n' > src/o.py
+run $M init; run $M snapshot --agent human src
+for w in a1 a2 a3; do run $M workspace new $w --base 1; code 0; done
+printf 'import x\n\ndef a():\n    return 1\n\ndef one():\n    return 1\n\ndef z():\n    return 26\n' > ws/a1/o.py; run $M land a1; code 0
+printf 'import x\n\ndef a():\n    return 1\n\ndef two():\n    return 2\n\ndef z():\n    return 26\n' > ws/a2/o.py; run $M land a2; code 3
+run $M workspace new a2fix --base head; code 0
+printf 'import x\n\ndef a():\n    return 1\n\ndef three():\n    return 3\n\ndef z():\n    return 26\n' > ws/a3/o.py; run $M land a3; code 3
+run $M workspace new a3fix --base head; code 0
+printf 'import x\n\ndef a():\n    return 1\n\ndef one():\n    return 1\n\ndef two():\n    return 2\n\ndef z():\n    return 26\n' > ws/a2fix/o.py
+run $M land a2fix --json; code 1; has "$out" "landing refused: your base has conflicts"     # a plain land settles nothing
+run $M resolve F1 L3 --workspace a2fix --json; code 5
+has "$out" '"dropped":\[{"id":"F1","path":"o.py","changes":\[5\]}\]'
+run $M conflicts --json; code 4; has "$out" '"kind":"dropped"'; has "$out" 'def three'
+printf 'import x\n\ndef a():\n    return 1\n\ndef one():\n    return 1\n\ndef two():\n    return 2\n\ndef three():\n    return 3\n\ndef z():\n    return 26\n' > ws/a3fix/o.py
+run $M resolve F1 L5 --workspace a3fix --json; code 3; has "$out" '"tree_conflicts":\["F'
+run $M conflicts --json; code 4; has "$out" '"kind":"tree"'
+run $M workspace new fresh --base head; code 0
+ls ws/fresh | grep -q '^o.py~F' || fail "no second entry for the tree conflict"
+cp ws/a3fix/o.py ws/fresh/o.py; for f in ws/fresh/o.py~F*; do rm -- "$f"; done
+ids=$($M conflicts --json | python3 -c 'import json,sys; print(" ".join(json.load(sys.stdin)["open"]))')
+run $M resolve $ids --workspace fresh; code 0
+run $M conflicts; code 0
+run $M show o.py; has "$out" 'def one'; has "$out" 'def two'; has "$out" 'def three'
 cd ..
 # self-contained reports and `mochi refresh` (a fresh repository)
 mkdir -p "$T/rf/src" && cd "$T/rf"
@@ -251,9 +285,11 @@ run $M workspace new h --base 1; echo q > ws/h/q.txt; run $M land h; code 0
 run $M refresh f --json; code 0
 [ -f ws/f/y.txt ] && [ -f ws/f/q.txt ] && [ -f ws/f/w.txt ] || fail "refresh onto merged heads"
 grep -q '"event":"refresh","workspace":"b"' .mochi/events.jsonl || fail "refresh event"
-# main with an open conflict that is not the workspace's: refused, exit 4, workspace untouched
-# (refuseOpen, refresh_open); once the conflict is resolved, the refresh goes through
-for w in p q r; do run $M workspace new $w --base head; code 0; done
+# main with an open conflict that is not the workspace's: a workspace with edits is refused,
+# exit 4, untouched (refuseOpen, refresh_open: on main its edits could not land until the
+# conflict is resolved); one with no edits moves onto that main (viewFilesAny), and a plain
+# land from there is refused (it would settle the conflict without deciding)
+for w in p q r ne; do run $M workspace new $w --base head; code 0; done
 printf 'from lib import a\nprint(a(), "p")\n' > ws/p/main.py; run $M land p; code 0
 printf 'from lib import a\nprint(a(), "q")\n' > ws/q/main.py; run $M land q --json; code 3
 has "$out" '"conflicts":\["main.py"\]'
@@ -267,6 +303,9 @@ run $M refresh r --json; code 4
 has "$out" '"ok":false'; has "$out" "\"conflicts\":\[{\"id\":\"$F\",\"path\":\"main.py\"}\]"; has "$out" '"exit":4'
 diff -r r.before ws/r >/dev/null || fail "a refused refresh changed the workspace"
 grep -q '"event":"refresh","workspace":"r"' .mochi/events.jsonl && fail "a refused refresh logged an event"
+run $M refresh ne --json; code 0; has "$out" '"conflicted":\["main.py"\]'
+echo ne > ws/ne/ne.txt; run $M land ne --json; code 1; has "$out" "landing refused: your base has conflicts"
+run $M refresh ne --json; code 1; has "$out" "refresh refused: your base"
 run $M workspace new fix --base head; code 0
 printf 'from lib import a\nprint(a(), "pq")\n' > ws/fix/main.py
 run $M resolve $F --workspace fix; code 0

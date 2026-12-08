@@ -14,6 +14,7 @@ import Mochi.Forge.Site
 import Std.Time
 import Mochi.Shell.BuildCache
 import Mochi.Shell.Upgrade
+import Mochi.Remote.Projects
 
 /-!
 # The `mochi` executable: the I/O shell
@@ -31,7 +32,7 @@ after the command's batch is acknowledged, by `Mochi.Crash.ckNext`
 (`ckpt_atomic`). Each function is listed in `docs/TCB.md`.
 -/
 
-open Mochi.Impl Mochi.Impl.Cli
+open Mochi.Impl Mochi.Impl.Cli Mochi.Shell
 
 /-! ## The store lock
 
@@ -42,7 +43,7 @@ print; a command that would write waits up to `MOCHI_LOCK_WAIT` seconds
 (default 5) for the lock, then fails with a message instead of blocking. -/
 
 /-- The lock this process holds, if any. -/
-initialize heldLock : IO.Ref (Option IO.FS.Handle) ← IO.mkRef none
+initialize heldLock : IO.Ref (Option Mochi.Shell.StoreLock) ← IO.mkRef none
 /-- Another process held the store lock when this one started. -/
 initialize storeBusy : IO.Ref Bool ← IO.mkRef false
 /-- This process's arguments, to run the command again after an automatic upgrade. -/
@@ -109,7 +110,7 @@ batch, `Forge.Api.forge_readonly`). -/
 def forge (qs : List String) : IO UInt32 := do
   -- `mochi forge site` (C16): everything the viewer shows, through the checkpoint path
   if qs == ["site"] then
-    unless ← (mochiDir : System.FilePath).pathExists do
+    unless ← pathExistsR mochiDir do
       (← IO.getStderr).putStr "error: no .mochi here (run `mochi init`)\n"; return 1
     let ck := (← readArr (inStore Mochi.Crash.headF)).toList
     let make : Bytes → Bytes → Option Mochi.Crash.Batch × List Action × List ByteArray := fun co cl =>
@@ -120,7 +121,7 @@ def forge (qs : List String) : IO UInt32 := do
     return ← runStore make
   let some q := Mochi.Forge.Api.parseQuery qs | do
     (← IO.getStderr).putStr Mochi.Forge.Api.usage; return 2
-  unless ← (mochiDir : System.FilePath).pathExists do
+  unless ← pathExistsR mochiDir do
     (← IO.getStderr).putStr "error: no .mochi here (run `mochi init`)\n"; return 1
   let ck := (← readArr (inStore Mochi.Crash.headF)).toList
   let make : Bytes → Bytes → Option Mochi.Crash.Batch × List Action × List ByteArray := fun co cl =>
@@ -138,7 +139,7 @@ absent), and the clock. -/
 def agentInput (cmd : Mochi.Impl.Agent.ACmd) : IO Mochi.Impl.Agent.Input := do
   let mut inp : Mochi.Impl.Agent.Input := {}
   if let some d := cmd.dir? then
-    if ← (d : System.FilePath).isDir then
+    if ← isDirR d then
       -- land/resolve with the Linux capture running (`MOCHI_READS_LOG`): the read set is the
       -- files opened in the workspace since its start mark (docs/linux.md), taken before the walk
       -- below opens them all, and the barrier, which the landing records as the next start mark;
@@ -176,18 +177,23 @@ def agent (cmd : Mochi.Impl.Agent.ACmd) : IO UInt32 := do
 HTTPS with `curl`. Nothing curl returns is trusted: the core decodes the reply
 (`Remote.decodeResp`) and checks it (`Remote.clientActs`, `Remote.pullApply`). -/
 
-/-- The remote's bearer token: `MOCHI_TOKEN`, else `~/.config/mochi/token`. -/
-def remoteToken : IO (Option String) := do
+/-- The remote's bearer token: `MOCHI_TOKEN`; else, for a project's URL
+(`https://HOST/NAME`, `Projects.projectOfUrl`), `~/.config/mochi/tokens/NAME`; else
+`~/.config/mochi/token`. -/
+def remoteToken (url : String) : IO (Option String) := do
   if let some t ← IO.getEnv "MOCHI_TOKEN" then return some t
   let some home ← IO.getEnv "HOME" | return none
-  let f : System.FilePath := home ++ "/.config/mochi/token"
-  if ← f.pathExists then return some (← IO.FS.readFile f) else return none
+  let files := (match Mochi.Remote.Projects.projectOfUrl url with
+    | some n => [s!"{home}/.config/mochi/tokens/{n}"] | none => []) ++ [home ++ "/.config/mochi/token"]
+  for f in files do
+    if ← pathExistsR f then return some (← retryIntr (IO.FS.readFile f))
+  return none
 
 /-- POST `body` to `url` with `curl`; the response body, or an error. The
 token (`remoteToken`) is sent as a bearer token (through a private header
 file, not the command line). -/
 def httpPost (url : String) (body : ByteArray) : IO (Except String ByteArray) := do
-  let tok ← remoteToken
+  let tok ← remoteToken url
   let hdr ← match tok with
     | some t =>
       let (h, p) ← IO.FS.createTempFile
@@ -270,7 +276,7 @@ def pull (url : String) : IO UInt32 := do
 
 /-- `mochi clone URL [DIR]`: a new store in `DIR` holding the remote's. -/
 def clone (url dir : String) : IO UInt32 := do
-  if ← ((dir : System.FilePath) / mochiDir).pathExists then
+  if ← pathExistsR ((dir : System.FilePath) / mochiDir) then
     (← IO.getStderr).putStr s!"error: {dir} already has a store\n"; return 1
   let made := !(← (dir : System.FilePath).pathExists)
   IO.FS.createDirAll dir
@@ -278,10 +284,10 @@ def clone (url dir : String) : IO UInt32 := do
   IO.Process.setCurrentDir dir
   heldLock.set none; storeBusy.set false
   let code ← pull url
-  if code = 0 then IO.FS.writeFile Mochi.Remote.remoteFile (url ++ "\n")
+  if code = 0 then writeFileR Mochi.Remote.remoteFile (url ++ "\n").toUTF8 2
   else
     -- a clone that failed leaves nothing behind (so running it again works)
-    if let some h ← heldLock.get then h.unlock
+    if let some h ← heldLock.get then unlockStore h
     heldLock.set none
     try IO.FS.removeDirAll mochiDir catch _ => pure ()
     IO.Process.setCurrentDir top
@@ -291,7 +297,7 @@ def clone (url dir : String) : IO UInt32 := do
 /-- The remote a store was cloned from. -/
 def savedRemote : IO (Option String) := do
   let f : System.FilePath := Mochi.Remote.remoteFile
-  if ← f.pathExists then return some (← IO.FS.readFile f).trimAscii.toString else return none
+  if ← pathExistsR f then return some (← retryIntr (IO.FS.readFile f)).trimAscii.toString else return none
 
 def run (args : List String) : IO UInt32 := do
   -- remote commands (C18)
@@ -299,7 +305,7 @@ def run (args : List String) : IO UInt32 := do
   | ["clone", url] => return ← clone url "."
   | ["clone", url, dir] => return ← clone url dir
   | "pull" :: rest =>
-    unless ← (mochiDir : System.FilePath).pathExists do
+    unless ← pathExistsR mochiDir do
       (← IO.getStderr).putStr "error: no .mochi here (use mochi clone URL)\n"; return 1
     let url ← match rest with
       | [u] => pure (some u)
@@ -308,6 +314,7 @@ def run (args : List String) : IO UInt32 := do
     return ← pull url
   | "build-cache" :: rest => return ← Mochi.Shell.BuildCache.main rest
   | ["version"] | ["--version"] => (← IO.getStdout).putStr Mochi.Remote.versionLine; return 0
+  | ["version", "--build"] => (← IO.getStdout).putStr Mochi.Remote.buildLine; return 0
   | "upgrade" :: rest =>
     -- the remote: --remote URL, else the store's (a clone), else MOCHI_REMOTE, else the canonical one
     let dflt := (← savedRemote).getD ((← IO.getEnv "MOCHI_REMOTE").getD Mochi.Shell.Upgrade.defaultUrl)
@@ -338,12 +345,12 @@ def run (args : List String) : IO UInt32 := do
     return ← remoteAgent url cmd
   -- agent workflow commands (C13)
   if let some cmd := Mochi.Impl.Agent.parseA args then
-    unless ← (mochiDir : System.FilePath).pathExists do
+    unless ← pathExistsR mochiDir do
       (← IO.getStderr).putStr "error: no .mochi here (run `mochi init`)\n"; return 1
     return ← agent cmd
   -- `mochi search`: read-only, one process of the protocol with no batch
   if let "search" :: rest := args then
-    unless ← (mochiDir : System.FilePath).pathExists do
+    unless ← pathExistsR mochiDir do
       (← IO.getStderr).putStr "error: no .mochi here (run `mochi init`)\n"; return 1
     return ← runStore (fun co cl => (none, Mochi.Search.run rest co cl, []))
   if let "forge" :: qs := args then return ← forge qs
@@ -353,7 +360,7 @@ def run (args : List String) : IO UInt32 := do
   | .init => pure ()
   | .recover => pure ()
   | _ =>
-    unless ← (mochiDir : System.FilePath).pathExists do
+    unless ← pathExistsR mochiDir do
       (← IO.getStderr).putStr "error: no .mochi here (run `mochi init`)\n"; return 1
   let files ← match cmd with
     | .snapshot dir .. => walk dir []
@@ -391,7 +398,7 @@ def main (args : List String) : IO UInt32 := do
   let cwd ← IO.currentDir
   let code ← run args
   -- the handle is used here, so it stays open (and locked) until now
-  if let some h ← heldLock.get then h.unlock
+  if let some h ← heldLock.get then unlockStore h
   -- after an automatic upgrade: the same command, by the new client, where it was started
   if let some exe ← rerun.get then
     let env := #[("MOCHI_UPGRADED", some "1")]

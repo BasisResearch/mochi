@@ -22,6 +22,9 @@ leanfacts DIR deps NAME        what NAME depends on, transitively
 leanfacts DIR dependents NAME  what depends on NAME, transitively
 leanfacts DIR uses NAME        what NAME mentions
 leanfacts DIR sorries          every unfinished proof, by name
+leanfacts DIR dump             every written declaration as one JSON line: kind,
+                               statement and value hashes, file, line, axioms,
+                               sorry, uses (what graders and E2 read)
 leanfacts DIR gate A B         the P1-P3 report from landed change A to B
 ```
 
@@ -41,7 +44,7 @@ def readBytes (p : System.FilePath) : IO Bytes := do
 
 def usage : String :=
   "usage: leanfacts DIR write [WS] | gate | facts | obligations | defs NAME | axioms NAME | \
-deps NAME | dependents NAME | uses NAME | sorries | gate-between A B\n"
+deps NAME | dependents NAME | uses NAME | sorries | dump | gate-between A B\n"
 
 /-- Where the olean cache and the incremental cache live. -/
 def cacheDir (dir : System.FilePath) : System.FilePath := dir / ".mochi" / "facts-cache"
@@ -61,10 +64,17 @@ def writeCache (dir : System.FilePath) (c : Cache) : IO Unit := do
   IO.FS.writeBinFile (cacheFile dir) (renderCache c).toByteArray
 
 /-- Elaborate a repository's Lean files incrementally, reusing the cache from
-the last run, and leave the cache for the next. -/
+the last run, and leave the cache for the next. With `LEANFACTS_BUDGET_MB`
+set, a pass stops once anonymous memory passes it, leaving the cache for a
+rerun (exit 75), so a large repository is extracted by rerunning until 0. -/
 unsafe def elabFacts (dir : System.FilePath) (src : List SrcFile) : IO (Raw × Nat) := do
   let base ← importedBase src
+  let budget := (← IO.getEnv "LEANFACTS_BUDGET_MB").bind (·.toNat?)
+  let over : IO Bool := match budget with
+    | some b => do return (← rssAnonMB) > b
+    | none => return false
   let (G, cache, n) ← rawIncr (cacheDir dir) base (← readCache dir) src
+    (save := writeCache dir) (over := over)
   writeCache dir cache
   IO.eprintln s!"leanfacts: {n} of {src.length} modules elaborated, {G.length} constants"
   return (G, n)
@@ -108,6 +118,10 @@ partial def walkWs (root : System.FilePath) (pre : List String) : IO (List SrcFi
 def mainTip (st : FState) : ChangeId := (st.main.toList.getLast?).getD 0
 
 unsafe def main (args : List String) : IO UInt32 := do
+  try main' args catch e =>
+    IO.eprintln (toString e)
+    return (if (toString e).startsWith "leanfacts: memory budget" then 75 else 1)
+where main' (args : List String) : IO UInt32 := do
   enableInitializersExecution
   initSearchPath (← sysroot)
   match args with
@@ -209,6 +223,20 @@ unsafe def main (args : List String) : IO UInt32 := do
         let ds := g.sorries.mergeSort (· < ·)
         for m in ds do IO.println m
         IO.println s!"-- {ds.length} unfinished"
+        return 0
+      | ["dump"] =>
+        let (G, g) ← graphOf d src
+        let kind : Mochi.Facts.Kind → String
+          | .ax => "axiom" | .thm => "theorem" | .defn => "def" | .other => "other"
+        let mut n := 0
+        for r in G.filter (·.written) do
+          let ax := (g.axiomsOf r.name).mergeSort (· < ·)
+          IO.println (Json.compress (Json.mkObj [("name", r.name), ("kind", kind r.kind),
+            ("stmt", r.stmt), ("value", toJson r.value), ("file", "/".intercalate r.file),
+            ("line", r.line), ("end_line", r.endLine), ("axioms", toJson ax),
+            ("sorry", ax.contains sorryAxName), ("uses", toJson ((g.uses r.name).mergeSort (· < ·)))]))
+          n := n + 1
+        IO.eprintln s!"-- {n} declarations"
         return 0
       | ["gate-between", a, b] =>
         match a.toNat?, b.toNat? with

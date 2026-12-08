@@ -15,6 +15,8 @@ Grading per workload:
       for every touched module; task A must also still pass Django's tests.
   W3  the same oracle test, against the task's own new module.
   W0  a dry run (prepare_run.py --synthetic): the task's own `test` command.
+  W4  (E2) one task for the whole run: w4/grade.py. `lake build` on the final main, and its C17
+      facts against the original project's: statements unchanged, no sorry, standard axioms only.
 Run-level: time from the first spawn to the last land, conflicts, handoffs, and
 for arm C the stale flags scored against W2's ground truth (a flag on a task is
 correct iff the task interferes: solo passes, combined fails).
@@ -208,6 +210,16 @@ def grade(rd, run_tests=True):
         meta["grade_base"], final, solo = export_c(rd, meta, evs) if run_tests else (None, None, {})
     else:
         meta["grade_base"], final, solo = meta["base"], git(rd, "rev-parse", "main").strip(), {}
+    if meta["workload"] == "W4":     # E2: the whole run is one task, graded by w4/grade.py
+        sys.path.insert(0, str(HERE / "w4"))
+        import grade as w4grade
+        out = w4grade.grade_w4(rd, meta, evs, final, checkout, run_tests)
+        json.dump(out, open(rd / "outcome.json", "w"), indent=1)
+        if run_tests:
+            m = json.load(open(rd / "run.json"))
+            m["status"] = "graded"
+            json.dump(m, open(rd / "run.json", "w"), indent=1)
+        return out
     spawned = [e["ts"] / 1000 for e in evs if e["event"] == "spawned"]
     tasks = []
     for t in meta["tasks"]:

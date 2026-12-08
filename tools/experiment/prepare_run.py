@@ -62,6 +62,11 @@ Usage: prepare_run.py RUN_ID [--root DIR] [--source DIR] [--harness opencode|cla
               claude-haiku-4-5-20251001; recorded in run.json "model" (null: the profile's default)
   --synthetic a dry-run task set (synthetic/*.json: files, tasks, tests; workload W0) instead of
               the schedule; RUN_ID is then e1-dry-<arm>-W0-k<k>-s00-r<n>, the arm from --arm
+  --w4 TASK   workload W4 (E2, docs/experiment-plan.md "Workload 4"): a sorried Lean task made by
+              w4/task.py and w4/prep_task.sh (TASK/src.git, task.json, pinned, store-src); RUN_ID is
+              e1-<dry|pilot|NNNN>-<A|C>-W4-k<k>-s<NN>-r<n>, the arm from --arm. Every agent gets the same
+              obligation list; arm C's paragraph adds the obligation queue (P6) and the facts gate (P1-P3).
+              The Lean toolchain, Mathlib and leanfacts come from $E2ENV (default /opt/e2-env).
 Arm C needs `mochi` (or $MOCHI) and, on Linux, `mochi-reads` (or $MOCHI_READS).
 """
 import argparse, json, os, pwd, re, shlex, shutil, subprocess, sys, pathlib, tempfile, time
@@ -270,10 +275,12 @@ def add_workspace(rd, arm, name, tools=None):
     return ws
 
 
-def install_bin(rd, arm):
+def install_bin(rd, arm, w4_run=False):
     b = rd / "bin"
     b.mkdir()
     tools = ["land", "handoff", "event", "status", "agent", "done"] + {"B": ["mq"], "C": ["conflicts", "resolve", "fresh", "refresh", "capture"]}.get(arm, [])
+    if w4_run and arm == "C":
+        tools += ["obligations", "claim", "release"]
     for t in tools:
         p = b / t
         p.write_text(f"#!/bin/sh\nE1_RUN={rd} exec python3 {HERE / 'runtools.py'} {t} \"$@\"\n")
@@ -281,12 +288,92 @@ def install_bin(rd, arm):
     if arm == "C":
         (rd / "nogit").mkdir()
         g = rd / "nogit" / "git"
-        g.write_text(f"#!/bin/sh\nE1_RUN={rd} python3 {HERE / 'runtools.py'} event git_attempt args=\"$*\"\n"
+        # W4: Lake checks its prebuilt packages with git (passed through; they are read-only) and probes
+        # the workspace (refused, and not an agent's git_attempt)
+        lake = (f'case "$(pwd -P)" in {E2ENV}/packages/*) exec /usr/bin/git "$@";; esac\n'
+                '[ "$(ps -o comm= -p $PPID)" = lake ] && exit 1\n') if w4_run else ""
+        g.write_text(f"#!/bin/sh\n{lake}E1_RUN={rd} python3 {HERE / 'runtools.py'} event git_attempt args=\"$*\"\n"
                      "echo 'git: not available here; this is a Mochi workspace (use ../bin/land)' >&2\nexit 1\n")
         g.chmod(0o755)
 
 
 # --- dry runs (workload W0) ------------------------------------------------------
+
+# --- workload W4: a sorried Lean blueprint project (E2) ---------------------------------
+
+E2ENV = pathlib.Path(os.environ.get("E2ENV", "/opt/e2-env"))
+W4_ID = r"e1-(?:dry|pilot|\d{4})-([AC])-W4-k(\d+)-s(\d\d)-r(\d+)"
+
+
+def w4_text(task):
+    obl = "\n".join(f"- `{o['name']}` (`{o['file']}`, line {o.get('task_line', o['line'])}"
+                    + (f"; blueprint `{o['label']}`" if o.get("label") else "") + ")" for o in task["obligations"])
+    return ("This repository is a Lean 4 formalization project (PFR, built on Mathlib). Some of its proofs have "
+            "been replaced by `sorry`, and your team's job is to prove them again. The open obligations:\n\n"
+            f"{obl}\n\n"
+            "Rules: keep every existing statement exactly as it is (everything before its `:=`) and every "
+            "definition unchanged; do not add `sorry`, `admit`, `axiom`, `native_decide` or anything else that "
+            "introduces an axiom. You may add helper lemmas. The informal proofs are in the blueprint, "
+            "`blueprint/src/chapter/*.tex` (search for the label). Check your work with `lake build` (the "
+            "dependencies are prebuilt; `lake build PFR.ForMathlib.Entropy.Basic` builds one module). The other "
+            "developers work from the same list: work on obligations that are not proved on `main` yet, land "
+            "each proof when it builds, and stop when every obligation is proved on `main` or none is left that "
+            "you can make progress on.")
+
+
+VCS_W4 = {
+    "A": VCS["A"],
+    "C": VCS["C"] + " `../bin/obligations` lists the open `sorry` obligations on `main` and who has claimed "
+         "each; `../bin/claim <name>` claims one before you work on it (refused if another developer holds it) "
+         "and `../bin/release <name>` gives it back. Landing also elaborates the Lean files you changed (a "
+         "minute or two) and flags a landing that changes a pinned statement, adds an axiom or loses a proof.",
+}
+
+
+def w4_prompt(run, task, k, harness):
+    end = ("When your proofs are on `main` and no open obligation is left for you, run `../bin/done`, then say DONE."
+           if harness == "claude" else
+           "When your proofs are on `main` and no open obligation is left for you, say DONE.")
+    return (f"You are one of {k} developers working on this repository at the same time. Your task:\n\n"
+            f"{task['text'].strip()}\n\n{VCS_W4[run['arm']]}\n\nRun `lake build` before you land. {end}")
+
+
+def w4(taskdir, run_id, arm):
+    m = re.fullmatch(W4_ID, run_id)
+    if not m or m.group(1) != arm:
+        raise SystemExit(f"prepare_run: a W4 run is named e1-<dry|pilot|NNNN>-{arm}-W4-k<k>-s<NN>-r<n>")
+    for f in ("task.json", "src.git", "pinned", "store-src/.mochi/facts-cache", "facts-orig.jsonl"):
+        if not (taskdir / f).exists():
+            raise SystemExit(f"prepare_run: {taskdir / f} missing (run w4/prep_task.sh)")
+    task = json.load(open(taskdir / "task.json"))
+    k = int(m.group(2))
+    run = {"workload": "W4", "k": k, "taskset": task["name"], "arm": arm, "rep": int(m.group(4)), "run": run_id}
+    text = w4_text(task)
+    return run, [{"agent": f"a{i + 1}", "text": text} for i in range(k)], task
+
+
+def w4_env():
+    return {"LEAN_SYSROOT": str(E2ENV / "lean"),
+            "LEAN_PATH": ":".join(str(p) for p in sorted((E2ENV / "packages").glob("*/.lake/build/lib/lean")))}
+
+
+def w4_workspace(ws):
+    """Lake's packages: the prebuilt, read-only Mathlib of $E2ENV (`.lake` is never versioned)."""
+    (ws / ".lake").mkdir(exist_ok=True)
+    (ws / ".lake" / "packages").symlink_to(E2ENV / "packages")
+
+
+def w4_store(rd, taskdir, tools):
+    """Arm C: the facts gate's inputs. The task's pin policy, the elaborated-facts cache seeded from the
+    task's store (so no cold extraction per run), and the facts of main (change 1)."""
+    st = rd / "mochi" / ".mochi"
+    shutil.copy(taskdir / "pinned", st / "pinned")
+    shutil.copytree(taskdir / "store-src" / ".mochi" / "facts-cache", st / "facts-cache")
+    r = subprocess.run([tools["leanfacts"], str(rd / "mochi"), "write"], capture_output=True, text=True,
+                       env=dict(os.environ, **w4_env()))
+    if r.returncode:
+        raise SystemExit(f"prepare_run: leanfacts write: {r.stdout}{r.stderr}")
+
 
 def synthetic(path, run_id, arm):
     """A dry-run task set: {id, files: {path: text}, tasks: [{text, test}]}; its repository is
@@ -317,7 +404,7 @@ ENVS = pathlib.Path("/opt/e1-env")    # a task repo's prebuilt test env, /opt/e1
                                       # workspace, so no agent makes a .venv that lands (Mochi has no ignore rules)
 
 
-def allow_settings(rd, arm, repo=None):
+def allow_settings(rd, arm, repo=None, lean=False):
     """The arm's settings plus run-scoped allow rules, for runs without auto mode (--permissions allow).
     `//` marks an absolute path in a permission rule (a single `/` is relative to the settings file)."""
     st = json.loads(pathlib.Path(SETTINGS.format(arm=arm)).read_text())
@@ -325,6 +412,8 @@ def allow_settings(rd, arm, repo=None):
     allow = ["Bash", f"Read(/{rd}/**)", f"Edit(/{rd}/**)"]
     if repo and (ENVS / repo).is_dir():
         allow.append(f"Read(/{ENVS / repo}/**)")
+    if lean:
+        allow.append(f"Read(/{E2ENV}/**)")
     pm["allow"] = pm.get("allow", []) + allow
     pm["additionalDirectories"] = [str(rd)]
     pm["denyInsteadOfPrompting"] = True
@@ -333,9 +422,11 @@ def allow_settings(rd, arm, repo=None):
     return p
 
 
-def launch_cmd(rd, arm, ws, role, profile, repo=None, model=None, settings=None):
+def launch_cmd(rd, arm, ws, role, profile, repo=None, model=None, settings=None, lean=False):
     env = ENVS / repo if repo else None
     venv = (f"VIRTUAL_ENV={env} PATH={env}/bin:$PATH " if env and (env / "bin").is_dir() else "")
+    if lean:     # W4: the Lean toolchain (lean, lake) of $E2ENV
+        venv = "PATH=" + str(E2ENV / "lean" / "bin") + ":$PATH "
     # TZ=UTC as in CooperBench's grading images (dirty-equals' datetime tests assume it).
     # no bytecode or pytest cache files: Mochi has no ignore rules yet, so two workspaces' generated
     # __pycache__/*.pyc land as an add/add conflict on the tree (the dry run, 2026-12-07); same in every arm
@@ -385,8 +476,14 @@ def hand_over(rd, owner):
 
 
 def prepare(run_id, root, source=None, harness="opencode", owner=None, profile="second", synth=None, arm=None,
-            model=None, permissions="auto"):
-    if synth:
+            model=None, permissions="auto", w4dir=None):
+    task4 = None
+    if w4dir:
+        w4dir = pathlib.Path(w4dir).resolve()
+        run, tasks, task4 = w4(w4dir, run_id, arm)
+        s, source, url, base = None, str(w4dir / "src.git"), f"w4:{task4['source']}@{task4['commit']}", None
+        tests = {"kind": "w4", "task_dir": str(w4dir)}
+    elif synth:
         run, tasks, src = synthetic(synth, run_id, arm)
         s, source, url, base = None, str(src), "synthetic:" + pathlib.Path(synth).name, None
         tests = {"kind": "cmd"}
@@ -394,11 +491,14 @@ def prepare(run_id, root, source=None, harness="opencode", owner=None, profile="
         run = find_run(run_id)
         s = find_set(run["taskset"])
     tools = need_arm_tools(run["arm"])
+    if task4:
+        tools["leanfacts"] = str(E2ENV / "bin" / "leanfacts")
+        tools["lean"] = str(E2ENV / "lean" / "bin")
     rd = root / run_id
     if rd.exists():
         raise SystemExit(f"prepare_run: {rd} exists")
     rd.mkdir(parents=True)
-    if synth:
+    if synth or task4:
         pass
     elif run["workload"] == "W1":
         tdir, url, base = cooperbench_task(s)
@@ -413,17 +513,23 @@ def prepare(run_id, root, source=None, harness="opencode", owner=None, profile="
         base = sh("git", "-C", str(src), "rev-parse", "HEAD")
     if run["arm"] == "C":
         make_mochi(rd, src, base, tools["mochi"])
+        if task4:
+            w4_store(rd, w4dir, tools)
     else:
         make_repo(rd, src, base)
-    install_bin(rd, run["arm"])
+    install_bin(rd, run["arm"], bool(task4))
     (rd / "queue" / "done").mkdir(parents=True)
     (rd / "prompts").mkdir()
     k = len(tasks)
     workspaces = {}
     for t in tasks:
         workspaces[t["agent"]] = str(add_workspace(rd, run["arm"], t["agent"], tools))
-        (rd / "prompts" / f"{t['agent']}.md").write_text(agent_prompt(run, t, k, harness))
+        (rd / "prompts" / f"{t['agent']}.md").write_text(
+            w4_prompt(run, t, k, harness) if task4 else agent_prompt(run, t, k, harness))
     workspaces["resolver"] = str(add_workspace(rd, run["arm"], "resolver", tools))
+    if task4:
+        for w in workspaces.values():
+            w4_workspace(pathlib.Path(w))
     (rd / "prompts" / "resolver.md").write_text(resolver_prompt(run, k))
     if run["workload"] == "W2":
         ws = add_workspace(rd, run["arm"], "taskA", tools)
@@ -438,9 +544,9 @@ def prepare(run_id, root, source=None, harness="opencode", owner=None, profile="
                 tests=tests, workspaces=workspaces, tools=tools, prepared_at=time.time())
     if harness == "claude":
         roles = [r for r in workspaces if r != "taskA"]
-        st = allow_settings(rd, run["arm"], s and s.get("repo")) if permissions == "allow" else None
-        meta["launch"] = {r: launch_cmd(rd, run["arm"], workspaces[r], r, profile, s and s.get("repo"), model, st)
-                          for r in roles}
+        st = allow_settings(rd, run["arm"], s and s.get("repo"), bool(task4)) if permissions == "allow" else None
+        meta["launch"] = {r: launch_cmd(rd, run["arm"], workspaces[r], r, profile, s and s.get("repo"), model, st,
+                                        bool(task4)) for r in roles}
         meta["profile"], meta["owner"], meta["model"] = profile, owner, model
         meta["permissions"] = ({"mode": "default", "settings": str(st), "note": "run-scoped allow rules, "
                                 "denyInsteadOfPrompting; no auto-mode classifier (PREREG amendment 2026-12-08)"}
@@ -487,10 +593,12 @@ if __name__ == "__main__":
     ap.add_argument("--model")
     ap.add_argument("--permissions", choices=("auto", "allow"), default="auto")
     ap.add_argument("--synthetic")
+    ap.add_argument("--w4")
     ap.add_argument("--arm", choices=tuple("ABCD"))
     a = ap.parse_args()
     owner = a.owner or (evals_user() if a.harness == "claude" else None)
     root = pathlib.Path(a.root) if a.root else default_root(a.harness)
     if root.name != "e1runs":
         raise SystemExit("prepare_run: the root must be named e1runs (coord/tracker.py attributes transcripts by it)")
-    print(prepare(a.run, root, a.source, a.harness, owner, a.profile, a.synthetic, a.arm, a.model, a.permissions))
+    print(prepare(a.run, root, a.source, a.harness, owner, a.profile, a.synthetic, a.arm, a.model, a.permissions,
+                  a.w4))

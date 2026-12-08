@@ -1,0 +1,8 @@
+[Unit]
+Description=rebuild the forge pages of the Mochi project %i
+
+[Service]
+Type=oneshot
+User=mochi
+Group=mochi
+ExecStart=/srv/mochid/bin/mochi-after-land %i

@@ -17,6 +17,7 @@ The design is `docs/experiment-plan.md`; what is fixed before any run is `PREREG
 | `guard/` | the per-arm Claude Code settings (`/etc/mochi-evals`): `vcs_guard.py` and `e1_hook.py` (spawned / turn_end / weekly usage) |
 | `synthetic/` | dry-run task sets (workload W0, `prepare_run.py --synthetic`), never in the schedule |
 | `grade_run.py` | grades a finished run into `outcome.json` |
+| `w4/` | E2, workload W4: PFR (Lean) with proofs replaced by `sorry`, its blueprint graph, the facts gate and grader (`w4/README.md`; `prepare_run.py --w4`) |
 | `analysis/analyze.py` | the preregistered analysis (`--selftest` plants effects and checks it finds them) |
 | `../../coord/tracker.py runs` | tokens per run and role, from the transcript folders |
 

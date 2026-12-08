@@ -28,6 +28,53 @@ mochi workspace new alice --base head --remote https://mochi.kirancodes.me
 mochi land --intent "fix the parser" alice --remote https://mochi.kirancodes.me --json
 ```
 
+## Projects
+
+The server hosts several stores, one per project. A project's URL is
+`https://mochi.kirancodes.me/NAME`. `mochi` is the default: `https://mochi.kirancodes.me`
+and `https://mochi.kirancodes.me/mochi` are the same project, so existing clients and
+URLs work unchanged. Every client command takes the project's URL as its remote:
+
+```
+mochi workspace new alice --base head --remote https://mochi.kirancodes.me/cove
+mochi land --agent alice --intent "..." alice --remote https://mochi.kirancodes.me/cove
+mochi clone https://mochi.kirancodes.me/cove cove
+```
+
+The registry `tools/site/mochid/projects` (installed as `/etc/mochid/projects`) lists
+the projects. Each line is `NAME PORT GITHUB-REPO BRANCH`. `mochid projects
+check|list|caddy|route FILE` reads it (`Remote/Projects.lean`). Each project gets:
+
+| What | Where |
+|---|---|
+| Store | `/srv/projects/NAME` (mochi: `/srv/mochi`, linked there), seeded by `install.sh` from `/srv/mochi-seeds/NAME/.mochi`, else empty |
+| Daemon | `mochid-project@NAME.service` (`mochid-project NAME`: `mochid serve` on its port, in its store); mochi keeps `mochid.service` on 7878 |
+| Routes | `/NAME/api/*` to its daemon with `/NAME` stripped, `/NAME/dl/*` to the client downloads (`/etc/caddy/mochi-projects.caddy`, `mochid projects caddy`, imported by the Caddyfile); `/api/*` stays mochi's |
+| Token | `/etc/mochid/tokens/NAME` (the daemon checks it; `install.sh` starts it as a copy of mochi's token). The client sends `MOCHI_TOKEN`, else `~/.config/mochi/tokens/NAME`, else `~/.config/mochi/token` |
+| Forge | `/NAME/` (`mochi-mirror@NAME.path` runs `mochi-after-land NAME`: that project's pages and the project list, from the others' `summary.json`) |
+| GitHub mirror | hourly `mochi-github-sync@NAME.timer`: `mogi export` of a snapshot into `/srv/mirrors/NAME`, pushed to `GITHUB-REPO` `BRANCH` as a fast-forward with the deploy key `/var/lib/mochi/.ssh/mirror-NAME.pub` (mochi: `id_ed25519.pub`), which needs write access to that repository |
+
+Each project has its own daemon, so each has its own store lock, crash recovery,
+limits and memory cap, and the daemon proofs (one daemon, one store) hold for each.
+What is proved about routing (`Remote/Projects.lean`, standard axioms):
+- `route_default`: `api/...` goes to mochi's port unchanged.
+- `route_project`: `NAME/api/...` goes to `NAME`'s port as `api/...`.
+- `route_sound`: nothing else is routed, and every routed path is one of those two.
+- `route_injective`: distinct projects have distinct ports.
+- `parse_valid`: `parse` accepts only registries with valid, unreserved, unique names,
+  unique ports, and `mochi` listed.
+
+Caddy does the routing. `tools/remote/projects_test.sh` runs the generated rules in
+a scratch Caddy in front of echo backends and checks that Caddy agrees with `route`
+on 400 paths. Caddy collapses repeated slashes when it strips a prefix; no client
+sends them. The same script runs two daemons, with different tokens, behind the
+router, and checks that workspaces, landings, tokens, clones, pulls and forges stay
+per project.
+
+Add a project: add its line to `tools/site/mochid/projects`, put its store in
+`/srv/mochi-seeds/NAME/.mochi` on the box (for an import), land, and deploy. Then add
+`/var/lib/mochi/.ssh/mirror-NAME.pub` as a write deploy key on its GitHub repository.
+
 ## Local commands on the daemon's store
 
 `mochid serve` holds the store lock for its whole life. A local `mochi` command
@@ -51,6 +98,26 @@ on that store (`/srv/mochi` on the box) never waits for the lock:
   waits up to `MOCHI_LOCK_WAIT` seconds (default 5) for the lock, then fails with
   "the store is locked by another process ...; run it through the daemon with
   --remote URL". No checkpoint is written without the lock.
+
+## Interrupted system calls
+
+A signal can interrupt a system call before it does anything (`EINTR`). This happened on a
+launchd job: `open` of `.mochi/lock` failed. Every system call the store shell makes on
+`.mochi` is made again when interrupted:
+- the lock (`lockFile`, in C, because Lean's `Handle.tryLock` crashes on `EINTR`);
+- reads, renames, removals and existence checks (`retryIntr`);
+- writes and appends (`writePath`, which continues a partial write, so the log never
+  gets a byte twice);
+- `fsync` and `truncate`.
+
+`tools/remote/eintr_test.sh` (needs `cc`) checks this in three ways:
+- It preloads a shim that fails a quarter of the `.mochi` system calls with `EINTR` and
+  makes some writes partial. Local commands then print the same output and leave the
+  same store as without the shim.
+- `mochi pull` from a daemon keeps a clone byte-identical to the server's store under
+  the same shim.
+- `mochid serve` and `mochi` waiting for a lock held by another process get it while a
+  real `SIGALRM` (no `SA_RESTART`) arrives every 200 µs.
 
 ## Protocol versions
 
@@ -76,10 +143,11 @@ A deploy publishes the clients of the protocol it deploys, beside the forge:
 | `version` | The deployed protocol version (written last, after the daemon restarted) |
 | `vN/mochi-linux-x86_64`, `vN/mochi-darwin-arm64` | Client binaries of protocol `N` |
 | `vN/*.sha256` | Their SHA-256 (`sha256sum` format) |
-| `vN/src.tar.gz` (+ `.sha256`), `vN/head` | The source they were built from, and its change |
+| `vN/src.tar.gz` (+ `.sha256`) | The source they were built from |
+| `vN/head` | The build: the change the clients were built from (`mochi version --build`) |
 
 `deploy-from-mochi.sh` (on the box) publishes the linux client and the source with
-`publish-clients.sh`. Run from the MBP, `tools/site/mochid/deploy.sh` runs that
+`publish-clients.sh`. Run from the MBP, `MOCHI_HOST=<ssh host> tools/site/mochid/deploy.sh` runs that
 deploy, builds the macOS client from the published source (starting from
 `MOCHI_LAKE_SEED`, default `~/Documents/code/mochi-client/spec/.lake`), adds it with
 `publish-clients.sh --add darwin-arm64 N` and upgrades the MBP's `mochi`.
@@ -91,8 +159,23 @@ the bytes hash to the published hash and the new binary's `mochi version` says
 protocol `N` (`Remote.accept`, `accept_sound`). The replacement is one rename. With no
 binary for its platform it downloads the source, checks its hash and builds it
 with `lake` (about a minute; `MOCHI_LAKE_SEED` makes it seconds). The URL defaults to the
-store's `.mochi/remote`, then `MOCHI_REMOTE`, then the canonical server. When the
-remote's protocol is the client's, it says "up to date" and changes nothing.
+store's `.mochi/remote`, then `MOCHI_REMOTE`, then the canonical server.
+
+Client-side changes reach clients without a protocol change. `deploy-from-mochi.sh`
+stamps the change it checked out into `Mochi/BuildInfo.lean` (`Mochi.buildChange`)
+before it builds. `publish-clients.sh` publishes what the binary says
+(`mochi version --build`) as `vN/head`. `mochi upgrade` fetches a client when:
+- the remote's protocol is not its own, or
+- `vN/head` names a newer build than its own (`Remote.needsFetch`; `needsFetch_build`,
+  `needsFetch_sound`, and a brute-force `#guard`).
+
+It installs the client only if that client says the published build
+(`acceptBuild_sound`). A build from a workspace says 0, so `mochi upgrade` replaces it
+with the published one. When the protocol and build are already current, it says
+"up to date" and changes nothing. `mochi version` itself prints only the protocol, as
+before, so clients from before builds were published still accept the new binaries.
+Such a client sees the same protocol and calls itself up to date: run
+`mochi upgrade --force` on it once.
 
 A refused command says what to run:
 
@@ -120,7 +203,8 @@ end to end against a stand-in newer remote:
 - the exact command is printed;
 - the automatic upgrade and rerun works for `search`, `clone` and `land`, from both
   kinds of refusal;
-- a wrong hash or a wrong protocol is refused;
+- a wrong hash, a wrong protocol or a wrong build is refused;
+- a newer build of the same protocol is fetched, and the same build is not;
 - an up-to-date client is left alone;
 - the client builds from the published source when no binary is published.
 
@@ -170,7 +254,7 @@ as before.
 ## Deployment (`tools/site/mochid/`, `install.sh`)
 
 - `mochid.socket` (`Accept=yes`, inetd style) starts one `mochid@.service` process per connection. The process runs as user `mochi` in `/srv/mochi`, with `ProtectSystem=strict` and write access to the store only. The store lock serialises processes (`lockStore`), which is the protocol's one-process model.
-- `mochi-mirror.path` watches `/srv/mochi/.mochi/log` and runs `mochi-after-land` after each landing. That script runs `mogi export` into `/srv/mochi-mirror` (checked by `exportCheck_sound`), then commits the exported tree on `mochi-main` with the previous mirror commit as parent, pushes `origin mochi-main`, and rebuilds `forge.html` from the canonical store. The old `mochi-forge.timer`, which re-imported GitHub's `main`, is disabled.
+- `mochi-mirror@NAME.path` (was `mochi-mirror.path`) watches a project's `.mochi/log` and runs `mochi-after-land NAME` after each landing, which rebuilds that project's forge pages from a snapshot of its store. The GitHub mirror is `mochi-github-sync@NAME.timer`, hourly (see "Projects"). It exports from a snapshot too: before, `mogi export` waited for the store lock, and since the `mochid` daemon holds that lock for its whole life, the mirror hung. The old `mochi-forge.timer`, which re-imported GitHub's `main`, is disabled.
 - `deploy-from-mochi.sh` deploys the box from Mochi's head. It checks the head out read-only: a
   `mochi clone` over `/api/v1/read`, then `workspace new --base head` in that
   throwaway clone. Before this, `workspace new --base head --remote` on a `main` with

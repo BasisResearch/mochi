@@ -18,6 +18,9 @@ PILOT = {"taskset": "W1-k3-s00", "arms": ("A", "C"), "reps": 2}
 # Pilot runs added later, (arm, rep): C r2 is arm C on Opus after Mochi protocol 3 (head 61), run on the
 # lead's request 2026-12-08 when the Haiku pair stopped over budget.
 PILOT_EXTRA = (("C", 2),)
+# Two more Opus pairs (Kiran, 2026-12-08: 35% budget), in a random order fixed by the seed: "order" in
+# schedule.json's pilot rows says when each runs.
+PILOT_MORE = (("A", 3), ("C", 3), ("A", 4), ("C", 4))
 
 
 def build():
@@ -38,6 +41,10 @@ def build():
              for r in range(PILOT["reps"]) for a in PILOT["arms"]]
     pilot += [{"workload": "W1", "k": 3, "taskset": PILOT["taskset"], "arm": a, "rep": r,
                "run": f"e1-pilot-{a}-{PILOT['taskset']}-r{r}"} for a, r in PILOT_EXTRA]
+    more = list(PILOT_MORE)
+    random.Random(SEED + 1).shuffle(more)
+    pilot += [{"workload": "W1", "k": 3, "taskset": PILOT["taskset"], "arm": a, "rep": r, "order": i + 1,
+               "run": f"e1-pilot-{a}-{PILOT['taskset']}-r{r}"} for i, (a, r) in enumerate(more)]
     return {"seed": SEED, "reps": REPS, "arms": list(ARMS), "pilot": pilot, "runs": cells}
 
 

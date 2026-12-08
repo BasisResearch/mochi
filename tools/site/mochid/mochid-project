@@ -1,0 +1,8 @@
+#!/bin/sh
+# Serve project NAME (mochid-project@NAME.service): `mochid serve` in its store, on its
+# port from /etc/mochid/projects, with its token /etc/mochid/tokens/NAME.
+set -e
+. /srv/mochid/bin/mochi-project-env
+project "$1"
+cd "$STORE"
+exec $BIN/mochid serve --port "$PORT" --token-file "/etc/mochid/tokens/$NAME"

@@ -135,9 +135,9 @@ CAP_PCT = 15                # eval tokens (the pilot's first two runs: 6.25M tok
                             # which also counts other agents on the account, rose 11 points)
 
 
-CAP_TOKENS = 12_570_000     # the cap Kiran set on 2026-12-08 (raised from BUDGET_TOKENS once the Haiku pair
-                            # had overshot it); used_pct keeps the calibration above, so the cap is
-                            # CAP_TOKENS / BUDGET_TOKENS * CAP_PCT = 22.18% of the weekly maximum
+CAP_TOKENS = 22_670_000     # Kiran, 2026-12-08: 40% of the weekly maximum on the calibration above
+                            # (8.5M = 15%); before that 19.83M (35%), 12.57M and first 8.5M. used_pct keeps
+                            # the calibration, so cap_pct = CAP_TOKENS / BUDGET_TOKENS * CAP_PCT = 40%
 
 
 def update_status(status_path, roots):
@@ -171,7 +171,7 @@ def update_status(status_path, roots):
         r = ratios(mo)
         rs.append(f"{mo}: input {r['input_tokens']:g}x, output {r['output_tokens']:g}x, cache write "
                   f"{r['cache_creation_input_tokens']:g}x, cache read {r['cache_read_input_tokens']:g}x")
-    b["note"] = (f"{used / 1e6:.2f}M of the {CAP_TOKENS / 1e6:.2f}M cap (Kiran, 2026-12-08; first 8.5M) in "
+    b["note"] = (f"{used / 1e6:.2f}M of the {CAP_TOKENS / 1e6:.2f}M cap (Kiran, 2026-12-08: 40%; first 8.5M, then 12.57M, 19.83M) in "
                  f"first-pair-equivalent tokens over {n} runs "
                  f"({raw / 1e6:.2f}M raw; all roles; input + output + cache read + cache write, from the "
                  f"transcripts, one count per message), scaled so {BUDGET_TOKENS / 1e6:.1f}M = {CAP_PCT}%. "

@@ -1,0 +1,9 @@
+# After each landing on project %i (its store's log changes): rebuild its forge pages.
+[Unit]
+Description=watch the Mochi project %i
+
+[Path]
+PathChanged=/srv/projects/%i/.mochi/log
+
+[Install]
+WantedBy=multi-user.target

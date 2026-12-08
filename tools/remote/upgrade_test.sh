@@ -23,13 +23,15 @@ arch=$(uname -m); [ "$arch" = aarch64 ] && arch=arm64
 PLAT=$(uname -s | tr A-Z a-z)-$arch
 PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT
 mkdir -p www/dl/v$N bin
-publish() { # publish VERSION-IT-SAYS: the stand-in client of protocol N
-  cat > www/dl/v$N/mochi-$PLAT <<S
+publish() { # publish VERSION-IT-SAYS [DIR-VERSION [BUILD-IT-SAYS]]: a stand-in client in dl/vDIR
+  d=www/dl/v${2:-$N}; mkdir -p $d
+  cat > $d/mochi-$PLAT <<S
 #!/bin/sh
+if [ "\$1 \$2" = "version --build" ]; then echo "${3:-0}"; exit 0; fi
 if [ "\$1" = version ]; then echo "mochi protocol $1"; exit 0; fi
 echo "\${MOCHI_UPGRADED:-} \$(pwd) \$*" >> $T/ran
 S
-  echo "$(sha www/dl/v$N/mochi-$PLAT)  mochi-$PLAT" > www/dl/v$N/mochi-$PLAT.sha256
+  echo "$(sha $d/mochi-$PLAT)  mochi-$PLAT" > $d/mochi-$PLAT.sha256
 }
 publish $N; echo $N > www/dl/version
 echo fail > mode
@@ -106,6 +108,24 @@ case "$o" in *"up to date"*) ;; *) fail "up to date: $o" ;; esac
 set +e; o=$(bin/mochi upgrade --remote http://127.0.0.1:1 2>&1); rc=$?; set -e
 [ $rc = 1 ] || fail "unreachable remote exit $rc"
 echo "checks: wrong hash, wrong protocol, up to date, unreachable: ok"
+# 5b. the same protocol, a newer published build (client-side changes): fetched; the same
+# build or an older one: up to date; a client that says another build than published: refused
+B0=$(bin/mochi version --build); [ -n "$B0" ] || fail "mochi version --build"
+echo $V > www/dl/version
+publish $V $V $((B0 + 5)); echo $((B0 + 5)) > www/dl/v$V/head
+o=$(bin/mochi upgrade --remote $URL --output "$T/b1" 2>&1) && cmp -s www/dl/v$V/mochi-$PLAT "$T/b1" ||
+  fail "a newer build of the same protocol was not installed: $o"
+publish $V $V $((B0 + 4))
+set +e; o=$(bin/mochi upgrade --remote $URL --output "$T/b2" 2>&1); rc=$?; set -e
+[ $rc = 1 ] && [ ! -e "$T/b2" ] || fail "a client saying another build than published was installed: $o"
+cp $M bin/mochi; publish $V $V $((B0 + 5))
+bin/mochi upgrade --remote $URL > o.txt 2>&1 && [ "$(bin/mochi version --build)" = $((B0 + 5)) ] ||
+  fail "upgrade did not replace this client with the newer build: $(cat o.txt)"
+cp $M bin/mochi; echo $B0 > www/dl/v$V/head
+o=$(bin/mochi upgrade --remote $URL) && cmp -s $M bin/mochi || fail "the same build was replaced: $o"
+case "$o" in *"up to date"*) ;; *) fail "same build: $o" ;; esac
+rm -rf www/dl/v$V
+echo "builds: a newer build of the same protocol is fetched, the same one is not: ok"
 # 6. no published binary: build from the published source
 if [ "${SOURCE:-1}" = 1 ]; then
   mkdir -p www/dl/v$V

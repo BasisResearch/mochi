@@ -1,0 +1,8 @@
+# The projects this server hosts (docs/mochid.md, "Projects"); installed as /etc/mochid/projects.
+# NAME PORT GITHUB-REPO BRANCH
+#   NAME    the URL path: https://mochi.kirancodes.me/NAME (mochi is also the bare URL)
+#   PORT    its mochid daemon on 127.0.0.1
+#   GITHUB  the hourly mirror's repository (owner/repo, or - for none), pushed to BRANCH
+# Its store is /srv/projects/NAME (mochi: /srv/mochi), its mirror clone /srv/mirrors/NAME.
+mochi 7878 BasisResearch/mochi main
+cove  7879 kiranandcode/cove   cove

@@ -1,4 +1,5 @@
 import Mochi.Remote.Server
+import Mochi.BuildInfo
 
 /-!
 # Client upgrades: the decisions (`mochi upgrade`, `docs/mochid.md`)
@@ -20,9 +21,13 @@ is here:
   (`upgradeNeeded_refusal`, `upgradeNeeded_newer`) and false for every
   ordinary reply of this version (`upgradeNeeded_encodeResp`), so a client
   never upgrades on a reply it can read.
+* `needsFetch` decides whether to fetch at all: the remote's protocol is not this
+  client's, or it publishes a newer build of the same protocol (`dl/vN/head`, the
+  change the clients were built from), so client-side changes reach clients without
+  a protocol change (`needsFetch_build`, `needsFetch_sound`).
 * `accept` decides whether a downloaded client may replace this one: its
   bytes hash to the published hash and it reports the remote's version
-  (`accept_sound`).
+  (`accept_sound`), and the published build when there is one (`acceptBuild`).
 -/
 
 namespace Mochi.Remote
@@ -106,6 +111,7 @@ def dlBase (url : String) : String :=
 def versionUrl (url : String) : String := dlBase url ++ "/version"
 def binUrl (url : String) (v : Nat) (plat : String) : String := s!"{dlBase url}/v{v}/mochi-{plat}"
 def srcUrl (url : String) (v : Nat) : String := s!"{dlBase url}/v{v}/src.tar.gz"
+def headUrl (url : String) (v : Nat) : String := s!"{dlBase url}/v{v}/head"
 
 /-- A published version: one decimal line naming a version byte. -/
 def parseVersion (s : String) : Option Nat :=
@@ -115,6 +121,38 @@ def parseVersion (s : String) : Option Nat :=
 
 /-- What `mochi version` prints. -/
 def versionLine : String := s!"mochi protocol {version.toNat}\n"
+
+/-- What `mochi version --build` prints. (`mochi version` prints only `versionLine`,
+which clients from before builds were published parse exactly.) -/
+def buildLine : String := s!"{buildChange}\n"
+
+/-- A published or printed build number: one decimal line. -/
+def parseBuild (s : String) : Option Nat := s.trimAscii.toString.toNat?
+
+/-- Whether `mochi upgrade` fetches a client: this client speaks protocol `own` and
+is build `ownBuild`; the remote's protocol is `want` and its published build
+`published` (if it publishes one). -/
+def needsFetch (own ownBuild want : Nat) (published : Option Nat) (force : Bool) : Bool :=
+  force || want != own || (match published with | some b => decide (ownBuild < b) | none => false)
+
+/-- A newer build of the same protocol is fetched. -/
+theorem needsFetch_build (own ownBuild b : Nat) (force : Bool) (h : ownBuild < b) :
+    needsFetch own ownBuild own (some b) force = true := by
+  simp [needsFetch, h]
+
+/-- Another protocol is fetched. -/
+theorem needsFetch_protocol (own ownBuild want : Nat) (p : Option Nat) (force : Bool) (h : want ≠ own) :
+    needsFetch own ownBuild want p force = true := by
+  simp [needsFetch, h]
+
+/-- Without `--force`, nothing is fetched only when the protocol is this client's and
+no newer build is published. -/
+theorem needsFetch_sound (own ownBuild want : Nat) (p : Option Nat)
+    (h : needsFetch own ownBuild want p false = false) :
+    want = own ∧ ∀ b, p = some b → b ≤ ownBuild := by
+  simp only [needsFetch, Bool.false_or, Bool.or_eq_false_iff, bne_eq_false_iff_eq] at h
+  refine ⟨by simpa using h.1, fun b hb => ?_⟩
+  have := h.2; subst hb; simp at this; omega
 
 /-- The protocol version in a `mochi version` output. -/
 def reportedVersion (out : String) : Option Nat :=
@@ -142,7 +180,30 @@ theorem accept_self (sha : String) (h : reportedVersion versionLine = some versi
     accept version.toNat sha (publishedHash sha) versionLine = true := by
   simp [accept, h]
 
+/-- `accept`, and when the remote publishes a build, the candidate's
+`mochi version --build` output `outBuild` says that build. -/
+def acceptBuild (want : Nat) (build : Option Nat) (sha hash out outBuild : String) : Bool :=
+  accept want sha hash out && (match build with | some b => parseBuild outBuild == some b | none => true)
+
+theorem acceptBuild_sound (want : Nat) (build : Option Nat) (sha hash out outBuild : String)
+    (h : acceptBuild want build sha hash out outBuild = true) :
+    publishedHash sha = hash ∧ reportedVersion out = some want ∧ ∀ b, build = some b → parseBuild outBuild = some b := by
+  simp only [acceptBuild, Bool.and_eq_true] at h
+  refine ⟨(accept_sound _ _ _ _ h.1).1, (accept_sound _ _ _ _ h.1).2, fun b hb => ?_⟩
+  have := h.2; subst hb; simpa using this
+
 #guard reportedVersion versionLine == some version.toNat
+#guard parseBuild buildLine == some buildChange
+#guard parseBuild "74\n" == some 74
+#guard parseBuild "<html>" == none
+-- brute force: fetch exactly when the protocol differs, a newer build is published, or forced
+#guard (List.range 6).all fun own => (List.range 6).all fun ob => (List.range 6).all fun w =>
+  ([none] ++ (List.range 6).map some).all fun p => [false, true].all fun f =>
+    needsFetch own ob w p f == (f || w != own || p.any (ob < ·))
+#guard acceptBuild 3 (some 74) "abc  f" "abc" "mochi protocol 3\n" "74\n"
+#guard !acceptBuild 3 (some 74) "abc  f" "abc" "mochi protocol 3\n" "73\n"
+#guard !acceptBuild 3 (some 74) "abc  f" "abc" "mochi protocol 3\n" "usage: mochi ...\n"
+#guard acceptBuild 3 none "abc  f" "abc" "mochi protocol 3\n" ""
 #guard platformOf "arm64-apple-darwin24.6.0" == some "darwin-arm64"
 #guard platformOf "aarch64-apple-darwin" == some "darwin-arm64"
 #guard platformOf "x86_64-unknown-linux-gnu" == some "linux-x86_64"

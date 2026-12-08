@@ -2,6 +2,7 @@ import Mochi.Impl.Cli
 import Mochi.Crash.Cli
 import Mochi.Crash.Ckpt
 import Mochi.Shell.Cas
+import Mochi.Shell.Retry
 
 /-!
 # The store shell shared by `mochi` and `mochid`
@@ -12,21 +13,31 @@ process (`runProc`). Unverified; each is listed in `docs/TCB.md` (moved here
 unchanged from `spec/Main.lean`, so `mochid` can use them).
 -/
 
-open Mochi.Impl Mochi.Impl.Cli
+open Mochi.Impl Mochi.Impl.Cli Mochi.Shell
+
+/-- Write bytes to a file (`how`: 0 at offset 0 of an existing file, 1 appended to an
+existing one, 2 a new or emptied file, 3 appended, creating it): 0 or the errno.
+Retries `EINTR` and continues partial writes (`c/mochi_fs.c`, `Mochi.Shell.Retry`). -/
+@[extern "mochi_write_path"] opaque writePath (p : @& String) (b : @& ByteArray) (how : UInt8) : IO UInt32
+
+/-- `writePath`, failing with the errno. -/
+def writeFileR (f : System.FilePath) (b : ByteArray) (how : UInt8) : IO Unit := do
+  let e ← writePath f.toString b how
+  unless e == 0 do throw (IO.Error.otherError e s!"cannot write {f}")
 
 /-- Read a file as a `ByteArray`; an absent file reads as empty. -/
 def readArr (p : System.FilePath) : IO ByteArray := do
-  if ← p.pathExists then IO.FS.readBinFile p else return ByteArray.empty
+  if ← pathExistsR p then retryIntr (IO.FS.readBinFile p) else return ByteArray.empty
 
 /-- Every regular file under `root`, as (path components, bytes). Directories
 for which `skipDir` holds are not entered. -/
 partial def walk (root : System.FilePath) (rel : List String) : IO (List (List String × Bytes)) := do
   let dir := rel.foldl (· / ·) root
   let mut out := []
-  for e in ← dir.readDir do
-    match (← e.path.metadata).type with
+  for e in ← retryIntr dir.readDir do
+    match (← retryIntr e.path.metadata).type with
     | .dir => if !skipDir e.fileName then out := out ++ (← walk root (rel ++ [e.fileName]))
-    | .file => out := out ++ [(rel ++ [e.fileName], (← IO.FS.readBinFile e.path).toList)]
+    | .file => out := out ++ [(rel ++ [e.fileName], (← retryIntr (IO.FS.readBinFile e.path)).toList)]
     | _ => pure ()
   return out
 
@@ -34,26 +45,18 @@ partial def walk (root : System.FilePath) (rel : List String) : IO (List (List S
 def perform : Action → IO Bool
   | .out b => do (← IO.getStdout).write b.toByteArray; return true
   | .err m => do (← IO.getStderr).putStr m; return false
-  | .mkdir d => do IO.FS.createDirAll d; return true
-  | .append f b => do
-    let h ← IO.FS.Handle.mk f .append
-    h.write b.toByteArray
-    h.flush
-    return true
+  | .mkdir d => do retryIntr (IO.FS.createDirAll d); return true
+  | .append f b => do writeFileR f b.toByteArray 3; return true
   -- a workspace file: a clone from the per-machine object cache, holding
   -- exactly these bytes (`Cas.materialize`); store files are written as before
   | .write f b => do
-    if (f.splitOn "/").contains ".mochi" then IO.FS.writeBinFile f b.toByteArray
+    if (f.splitOn "/").contains ".mochi" then writeFileR f b.toByteArray 2
     else Mochi.Shell.Cas.materialize f b.toByteArray
     return true
-  | .appendAfter f b => do
-    let h ← IO.FS.Handle.mk f .append
-    h.write b.toByteArray
-    h.flush
-    return true
+  | .appendAfter f b => do writeFileR f b.toByteArray 3; return true
   | .rmtree d => do
-    if ← (d : System.FilePath).isDir then IO.FS.removeDirAll d
-    else if ← (d : System.FilePath).pathExists then IO.FS.removeFile d
+    if ← isDirR d then retryIntr (IO.FS.removeDirAll d)
+    else if ← pathExistsR d then retryIntr (IO.FS.removeFile d)
     return true
   | .exit _ => return true
 
@@ -70,34 +73,30 @@ behave as the model's `Step`. -/
 /-- A name in the model's one directory is a file in `.mochi`. -/
 def inStore (f : Mochi.Crash.Name) : System.FilePath := (mochiDir : System.FilePath) / f
 
-/-- Perform one system call of the model. Any exception is `err`. -/
+/-- Perform one system call of the model. Any exception is `err`. A call that a
+signal interrupts is made again (`retryIntr`, `writePath`): `EINTR` is never `err`. -/
 def sys (c : Mochi.Crash.Call) : IO Mochi.Crash.Ret := do
-  let exists_ (f : Mochi.Crash.Name) : IO Bool := (inStore f).pathExists
+  let exists_ (f : Mochi.Crash.Name) : IO Bool := pathExistsR (inStore f)
+  let write (f : Mochi.Crash.Name) (d : Bytes) (how : UInt8) : IO Mochi.Crash.Ret := do
+    return if (← writePath (inStore f).toString d.toByteArray how) == 0 then .wrote d.length else .err
   try
     match c with
     | .read f =>
-      if ← exists_ f then return .data (← IO.FS.readBinFile (inStore f)).toList else return .enoent
+      if ← exists_ f then return .data (← retryIntr (IO.FS.readBinFile (inStore f))).toList else return .enoent
     | .create f =>
       if ← exists_ f then return .eexist
-      IO.FS.writeBinFile (inStore f) ByteArray.empty
-      return .ok
+      return if (← writePath (inStore f).toString ByteArray.empty 2) == 0 then .ok else .err
     | .rename a b =>
       unless ← exists_ a do return .enoent
-      IO.FS.rename (inStore a) (inStore b)
+      retryIntr (IO.FS.rename (inStore a) (inStore b))
       return .ok
     | .write f off d =>
       unless ← exists_ f do return .enoent
       if off ≠ 0 then return .err   -- the protocol only writes at offset 0
-      let h ← IO.FS.Handle.mk (inStore f) .readWrite
-      h.write d.toByteArray
-      h.flush
-      return .wrote d.length
+      write f d 0
     | .append f d =>
       unless ← exists_ f do return .enoent
-      let h ← IO.FS.Handle.mk (inStore f) .append
-      h.write d.toByteArray
-      h.flush
-      return .wrote d.length
+      write f d 1
     | .trunc f n =>
       unless ← exists_ f do return .enoent
       return if ← truncatePath (inStore f).toString n.toUInt64 then .ok else .err
@@ -108,11 +107,11 @@ def sys (c : Mochi.Crash.Call) : IO Mochi.Crash.Ret := do
       return if ← fsyncPath mochiDir then .ok else .err
     | .unlink f =>
       unless ← exists_ f do return .enoent
-      IO.FS.removeFile (inStore f)
+      retryIntr (IO.FS.removeFile (inStore f))
       return .ok
     | .mkdir =>
-      if ← (mochiDir : System.FilePath).pathExists then return .eexist
-      IO.FS.createDir mochiDir
+      if ← pathExistsR mochiDir then return .eexist
+      retryIntr (IO.FS.createDir mochiDir)
       return .ok
     | .fsyncparent =>
       return if ← fsyncPath "." then .ok else .err
@@ -188,23 +187,26 @@ partial def runProc (make : Bytes → Bytes → Option Mochi.Crash.Batch × List
 
 /-- The bytes of a file, or `[]` if it does not exist. -/
 def readOrEmpty (f : System.FilePath) : IO Bytes := do
-  if ← f.pathExists then return (← IO.FS.readBinFile f).toList else return []
+  if ← pathExistsR f then return (← retryIntr (IO.FS.readBinFile f)).toList else return []
 
 /-- Hold an exclusive lock on `.mochi/lock` for the rest of the process, so
 `mochi` processes run one at a time (the store protocol's model has one). -/
-def lockStore : IO (Option IO.FS.Handle) := do
-  if ← (mochiDir : System.FilePath).isDir then
-    let h ← IO.FS.Handle.mk ((mochiDir : System.FilePath) / "lock") .append
-    h.lock (exclusive := true)
-    return some h
+def lockStore : IO (Option StoreLock) := do
+  if ← isDirR mochiDir then
+    let some l ← lockFile ((mochiDir : System.FilePath) / "lock") true |
+      throw (IO.userError "cannot lock .mochi/lock")
+    return some l
   return none
+
+/-- Release the store lock. -/
+def unlockStore (l : StoreLock) : IO Unit := l.unlock
 
 /-- Take the lock on `.mochi/lock` if no other process holds it (`.ok none`
 when there is no store), without waiting; `.error ()` if another holds it. -/
-def tryLockStore : IO (Except Unit (Option IO.FS.Handle)) := do
-  if ← (mochiDir : System.FilePath).isDir then
-    let h ← IO.FS.Handle.mk ((mochiDir : System.FilePath) / "lock") .append
-    if ← h.tryLock (exclusive := true) then return .ok (some h)
-    return .error ()
+def tryLockStore : IO (Except Unit (Option StoreLock)) := do
+  if ← isDirR mochiDir then
+    match ← lockFile ((mochiDir : System.FilePath) / "lock") false with
+    | some l => return .ok (some l)
+    | none => return .error ()
   return .ok none
 

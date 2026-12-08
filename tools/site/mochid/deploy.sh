@@ -5,10 +5,12 @@
 # 2. Build the macOS client from that published source here and add it (publish-clients.sh --add).
 # 3. Upgrade this machine's mochi (the one on PATH) with it.
 # After this, every client gets the deployed protocol with `mochi upgrade` (agents with
-# MOCHI_AUTO_UPGRADE=1 get it on their first refused command). Env: BOX (ssh host),
+# MOCHI_AUTO_UPGRADE=1 get it on their first refused command). Env: MOCHI_HOST (ssh host),
 # URL, MOCHI_LAKE_SEED (a spec/.lake to start the build from).
 set -e
-BOX=${BOX:-hetzner-mochi}; URL=${URL:-https://mochi.kirancodes.me}
+URL=${URL:-https://mochi.kirancodes.me}
+# the machine behind the URL, for ssh (it moves; the URL does not): MOCHI_HOST
+BOX=${MOCHI_HOST:?set MOCHI_HOST to the ssh host serving $URL}
 P=/srv/mochid-src/tools/site/mochid
 ssh "$BOX" sh $P/deploy-from-mochi.sh
 # an older deploy-from-mochi.sh (the one this deploy replaced) did not publish: do it now

@@ -46,3 +46,21 @@ server, "sync from git main <sha>"), then land it as your own change:
 ```
 tools/mochi-land-branch.sh <you> "intent" <that change> <that sha>
 ```
+
+## Other projects
+
+The server hosts other projects beside Mochi (`docs/mochid.md`, "Projects"), each at
+`https://mochi.kirancodes.me/NAME`, with every command the same but the URL. Cove
+(Kiran's kitty fork, branch `cove`; the Cove code is in `cove/`):
+
+```
+mkdir -p ~/Documents/code/cove-ws && cd ~/Documents/code/cove-ws
+mochi workspace new <you> --base head --remote https://mochi.kirancodes.me/cove
+# edit ws/<you> ...
+mochi land --agent <you> --intent "<what this change does>" <you> --remote https://mochi.kirancodes.me/cove
+mochi conflicts --remote https://mochi.kirancodes.me/cove
+```
+
+The landing token is the same as Mochi's unless `~/.config/mochi/tokens/cove` holds
+another. The forge is https://mochi.kirancodes.me/cove/, and GitHub's
+kiranandcode/cove `cove` branch is the hourly mirror. Do not push it by hand.

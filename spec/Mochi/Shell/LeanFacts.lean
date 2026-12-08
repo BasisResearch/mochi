@@ -341,9 +341,18 @@ unsafe def elabOwn (dir : System.FilePath) (f : Facts.SrcFile) : IO (List RawDec
 /-- One incremental pass, following `Facts.incrStep` exactly: a module whose
 cache entry is `Facts.ModCache.fresh` is not elaborated at all, and every
 other module is. Returns the report, the new cache, and how many modules were
-elaborated. -/
+elaborated.
+
+`save` and `over` bound a cold pass on a large repository (one import of a
+Mathlib-sized closure leaks gigabytes, see `elabSlice`): after each module it
+elaborates, the pass hands `save` the cache so far, every entry of it a real
+elaboration or an old entry not yet reached, and stops with an error once
+`over` says the memory budget is spent. A rerun reuses what was saved, so a
+driver that reruns until success always makes progress (one module per run at
+least). The defaults keep the pass whole. -/
 unsafe def rawIncr (dir : System.FilePath) (base : Facts.Raw) (cache : Facts.Cache)
-    (fs : List Facts.SrcFile) (log : String → IO Unit := fun _ => pure ()) :
+    (fs : List Facts.SrcFile) (log : String → IO Unit := fun _ => pure ())
+    (save : Facts.Cache → IO Unit := fun _ => pure ()) (over : IO Bool := pure false) :
     IO (Facts.Raw × Facts.Cache × Nat) := do
   let os := Facts.order fs
   unless Facts.ordered fs os do
@@ -371,6 +380,9 @@ unsafe def rawIncr (dir : System.FilePath) (base : Facts.Raw) (cache : Facts.Cac
       n := n + 1
       out := out ++ [⟨f.1, f.2, ds, Facts.depsOfDeclsIx ix ds⟩]
       G := G ++ ds
+      if ← over then
+        save (out ++ cache.filter fun c => !out.any (·.path == c.path))
+        throw (IO.userError s!"leanfacts: memory budget reached after {n} modules; run again to continue")
     ix := Facts.ifaceIx G
   return (G, out, n)
 

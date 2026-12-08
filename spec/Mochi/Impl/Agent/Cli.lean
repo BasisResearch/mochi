@@ -1,4 +1,5 @@
 import Mochi.Impl.Agent.Engine
+import Mochi.Impl.Agent.Dropped
 import Mochi.Impl.Agent.Expand
 import Mochi.Impl.Agent.Queue
 import Mochi.Impl.Agent.Decls
@@ -254,23 +255,6 @@ def failA (json : Bool) (msg : String) : List Action :=
   if json then [outJ (.obj [("ok", .bool false), ("error", .str msg), ("exit", .num exitFailed)]), .exit exitFailed]
   else [.err (msg ++ "\n"), .exit exitFailed]
 
-/-- The last location the tree ops give inode `f` (its `mk`, or its last `mv`). -/
-def lastLoc (ops : List Tree.Op) (f : Tree.Inode) : Option Tree.Loc :=
-  ops.foldl (fun acc o => match o.raw with
-    | .mk p n _ => if o.id == f then some (p, n) else acc
-    | .mv g p n => if g == f then some (p, n) else acc
-    | .rm _ => acc) none
-
-/-- The last known path of inode `f`, even if it is removed, conflicted or the
-tree is not clean (display only). -/
-def lastPath (ops : List Tree.Op) : Nat → Tree.Inode → Option (List String)
-  | 0, _ => none
-  | k + 1, f => do
-    let (p, n) ← lastLoc ops f
-    match p with
-    | .root => pure [n]
-    | .inode d => (lastPath ops k d).map (· ++ [n])
-
 /-- How a read or written key is shown: a file by its path on `main`, or, when
 it is not a live file there (conflicted tree, removed or re-created file), by
 its last known path. -/
@@ -396,16 +380,15 @@ def checkoutOut (json : Bool) (ws dir : String) (marker : Base) (n : Nat) (confl
 def checkoutActs (now : Nat) (json : Bool) (ws : String) (st : FState) (v : FView) (dir : String)
     (marker : Base) : List Action :=
   let tops := (v.get treePath).treeOps.toList
-  match TreeK.flatten ⟨tops⟩ with
-  | none => failA json "the tree is conflicted; nothing checked out"
-  | some t =>
-    let files := (liveFiles tops t).filter fun (_, p) => !p.contains ".mochi"
-    let conflicted := (files.filter fun (f, _) => (v.fileLines f).isNone).map (·.2)
-    [.mkdir (dir ++ "/.mochi"), safeWrite (dir ++ "/" ++ createdMark) [],
-     safeWrite (startFile dir) (createdMark ++ "\n").toUTF8.toList] ++ files.flatMap (fileActs st v dir) ++
-      [safeWrite (baseFile dir) marker.render.toUTF8.toList, safeWrite (readsFile dir) []] ++
-      checkoutOut json ws dir marker files.length conflicted ++
-      [event now "workspace_new" [("workspace", .str ws), ("base", marker.toJ)], .exit exitOk]
+  -- a conflicted tree too (`lenientTree`; the tree itself when clean, `lenientTree_clean`)
+  let t := lenientTree tops
+  let files := (liveFiles tops t).filter fun (_, p) => !p.contains ".mochi"
+  let conflicted := (files.filter fun (f, _) => (v.fileLines f).isNone || (treeConflicts tops).contains f).map (·.2)
+  [.mkdir (dir ++ "/.mochi"), safeWrite (dir ++ "/" ++ createdMark) [],
+   safeWrite (startFile dir) (createdMark ++ "\n").toUTF8.toList] ++ files.flatMap (fileActs st v dir) ++
+    [safeWrite (baseFile dir) marker.render.toUTF8.toList, safeWrite (readsFile dir) []] ++
+    checkoutOut json ws dir marker files.length conflicted ++
+    [event now "workspace_new" [("workspace", .str ws), ("base", marker.toJ)], .exit exitOk]
 
 /-! ## Conflicts and resolution -/
 
@@ -453,6 +436,16 @@ def resolvedBy (src : Repo.Src) (S : List (Change R)) (M : List ChangeId) (c : C
 def conflictFiles (st : FState) : List (Nat × List String) :=
   (Repo.conflicts (srcOfF st)).filterMap fun f => (Api.pathOf (srcOfF st) f).map (f, ·)
 
+/-- The conflicted files when the tree itself is conflicted (`conflictFiles`
+then has no paths): the conflicted inodes `lenientTree` places, at those paths. -/
+def conflictFilesLenient (st : FState) : List (Nat × List String) :=
+  let src := srcOfF st
+  match Repo.files src with
+  | some _ => []
+  | none =>
+    let t := lenientTree src.tree
+    (Repo.conflicts src).filterMap fun f => (Mochi.Impl.pathOf t (t.length + 1) (.inode f)).map (f, ·)
+
 /-- One item `mochi conflicts` lists. -/
 structure Item where
   id : String
@@ -472,7 +465,10 @@ def landingItem (st : FState) (S : List (Change R)) (M : List ChangeId) (i : Cha
   let wit := staleBy S (M.takeWhile (· != i)) c
   let res := if Flag.stale ∈ fs then resolvedBy (srcOfF st) S M c wit else none
   let staleOpen := Flag.stale ∈ fs && res.isNone
-  let confOpen := Flag.conflicted ∈ fs && (conflictFiles st).any fun (f, _) => fileKey f ∈ c.writes
+  let src0 := srcOfF st
+  let confOpen := Flag.conflicted ∈ fs && ((conflictFiles st ++ conflictFilesLenient st).any (fun (f, _) => fileKey f ∈ c.writes) ||
+    (dropped src0).any (fun (f, cs) => decide (fileKey f ∈ c.writes) && cs.contains c.id) ||
+    (decide (treePath ∈ c.writes) && !(treeConflicts src0.tree).isEmpty))
   let isOpen := staleOpen || confOpen
   let src := srcOfF st
   pure ⟨s!"L{i}", isOpen,
@@ -484,14 +480,49 @@ def landingItem (st : FState) (S : List (Change R)) (M : List ChangeId) (i : Cha
       (if isOpen then "open" else match res with | some r => s!"resolved by change {r}" | none => "resolved")] ++
     wit.map fun (j, qs) => s!"  stale: {changeLabel S j} wrote {", ".intercalate (qs.map (showKey src))} unseen"⟩
 
+/-- The text of the lines change `i` inserted into file inode `f` (at most 40). -/
+def insertedLines (src : Repo.Src) (i : ChangeId) (f : Nat) : List String :=
+  match src.store.find? (·.id == i) with
+  | none => []
+  | some c => ((lopsAt c (fileKey f)).filter Repo.isIns).take 40 |>.filterMap fun o =>
+      (src.text o.id).map fun b => String.fromUTF8! ⟨b.toArray⟩
+
+def pathOrInode (src : Repo.Src) (f : Nat) : String :=
+  match lastPathOf src f with
+  | some p => pathStr p
+  | none => s!"(file {f})"
+
+/-- A tree conflict on inode `f` (`treeConflicts`): open until the tree is clean. -/
+def treeItem (src : Repo.Src) (f : Nat) : Item :=
+  let p := pathOrInode src f
+  ⟨s!"F{f}", true, .obj [("id", .str s!"F{f}"), ("kind", .str "tree"), ("path", .str p), ("open", .bool true)],
+    [s!"F{f} tree conflict: {p} (two entries at one path, a file with no single place, or a removed directory); " ++
+      s!"a workspace on main shows it (a second entry at one path as NAME~F<inode>): keep one, then mochi resolve F{f} --workspace WS"]⟩
+
+/-- Edits to a removed file that no landing that saw them decided about
+(`dropped`, `no_silent_drop`): open until a change that saw them removes the
+file or rewrites its path. -/
+def droppedItem (src : Repo.Src) (f : Nat) (cs : List ChangeId) : Item :=
+  let p := pathOrInode src f
+  ⟨s!"F{f}", true, .obj [("id", .str s!"F{f}"), ("kind", .str "dropped"), ("path", .str p),
+      ("changes", .arr (cs.map .num)), ("workspaces", .arr (cs.map fun i => .str (agentOf src.store i))),
+      ("lines", .arr (cs.map fun i => .arr ((insertedLines src i f).map .str))), ("open", .bool true)],
+    [s!"F{f} dropped edits: {p} was removed or re-created by a landing that had not seen " ++
+      ", ".intercalate (cs.map (changeLabel src.store)) ++
+      s!", so their lines are in no file on main. In a workspace on main, put them back into {p} (or decide against them and edit {p}), then mochi resolve F{f} --workspace WS"] ++
+    cs.flatMap fun i => s!"  lines change {i} added:" :: (insertedLines src i f).map ("  + " ++ ·)⟩
+
 /-- Every item, or an error if the engine refuses the store. -/
 def items (st : FState) : Except String (List Item) :=
   let S := storeOf st
   let M := mainOf st
+  let src := srcWith st S
   match replay S M with
   | .error _ => .error "internal error: the landing engine refused the store"
   | .ok is =>
-    .ok ((conflictFiles st).map (fun (f, p) => fileItem f p) ++
+    .ok ((conflictFiles st ++ conflictFilesLenient st).map (fun (f, p) => fileItem f p) ++
+      (treeConflicts src.tree).eraseDups.map (treeItem src) ++
+      (dropped src).map (fun (f, cs) => droppedItem src f cs) ++
       (flagged is).filterMap fun (i, fs) => landingItem st S M i fs)
 
 def conflictsActs (json : Bool) (st : FState) : List Action :=
@@ -675,8 +706,21 @@ def landReply (inp : Input) (json : Bool) (ws : String) (dir : String) (cid : Ch
       | _ => M'.getLast?
     let gv := Facts.gateVerdict (Facts.parsePolicy inp.pinned) (Facts.parseFactsFile inp.facts)
       (Facts.parseFactsFile inp.wsFacts) (M'.getLast?) wsBase r.flags
-    let code := max (max (max (landExit r) xcode) (if dstale then exitFlagged else exitOk))
-      (if gv.flagged then exitFlagged else exitOk)
+    let lost := (Mochi.Impl.Agent.dropped src).filter fun (f, cs) => removesB c f || cs.contains c.id
+    let treeBad := decide (treePath ∈ c.writes) && !(treeConflicts src.tree).isEmpty
+    let code := max (max (max (max (landExit r) xcode) (if dstale then exitFlagged else exitOk))
+      (if gv.flagged then exitFlagged else exitOk)) (if lost.isEmpty && !treeBad then exitOk else exitFlagged)
+    let lostText : List String := lost.map fun (f, cs) =>
+      if cs.contains c.id then
+        s!"dropped: your edits to {pathOrInode src f} are in no file on main: another landing removed or re-created it without them; they are open as F{f} (mochi conflicts)"
+      else
+        s!"dropped: this landing removed or re-created {pathOrInode src f} without the edits of " ++
+          ", ".intercalate (cs.map (changeLabel S)) ++ s!", which it had not seen; they are open as F{f}: put them back, then mochi resolve F{f} --workspace {ws}"
+    let lostJ : Json.J := .arr (lost.map fun (f, cs) => .obj [("id", .str s!"F{f}"), ("path", .str (pathOrInode src f)),
+      ("changes", .arr (cs.map .num))])
+    let treeText : List String := if treeBad then
+      [s!"tree conflict: " ++ ", ".intercalate (((treeConflicts src.tree).eraseDups.map fun f => s!"F{f} {pathOrInode src f}")) ++
+        " (mochi conflicts; a workspace on main shows a second entry at one path as NAME~F<inode>)"] else []
     let dwJ : Json.J := .arr (dwit.map fun (j, ds) => .obj [("change", .num j), ("workspace", .str (agentOf S j)),
       ("decls", .arr (ds.map .str))])
     -- C14 P4: resolve proof-irrelevant conflicts on `main`
@@ -689,9 +733,10 @@ def landReply (inp : Input) (json : Bool) (ws : String) (dir : String) (cid : Ch
       ("workspace", .str (agentOf S i)), ("diff", .str d)])
     (if json then [outJ (.obj ([("ok", .bool true), ("workspace", .str ws)] ++ reportJ src S c r ++
       [("changed", chgJ), ("sides", sdsJ)] ++
-      [("decl_stale", dwJ), ("p4_dropped", p4J), ("gate", .obj gv.fields)] ++ xj ++
+      [("decl_stale", dwJ), ("p4_dropped", p4J), ("gate", .obj gv.fields), ("dropped", lostJ),
+        ("tree_conflicts", .arr ((if treeBad then (treeConflicts src.tree).eraseDups else []).map fun f => .str s!"F{f}"))] ++ xj ++
       [("exit", .num code)]))]
-     else reportLines src S r ++
+     else reportLines src S r ++ (lostText ++ treeText).map (fun t => say (t ++ "\n")) ++
       chg.map (fun (p, d) => say s!"--- {pathStr p}: changed on main since you read it (your file -> main)\n{d}\n") ++
       sds.map (fun (p, i, d) => say s!"--- {pathStr p}: conflict, your side -> {changeLabel S i}'s side\n{d}\n") ++
       gv.lines.map (fun t => say (t ++ "\n")) ++ (dwit.map fun (j, ds) =>
@@ -708,7 +753,9 @@ def landReply (inp : Input) (json : Bool) (ws : String) (dir : String) (cid : Ch
     -- the next landing's captured reads start at this one's barrier
     (if inp.mark.isEmpty then [] else [safeWrite (startFile dir) (inp.mark ++ "\n").toUTF8.toList]) ++
     (if retry then [event inp.now "land_retry" [("workspace", .str ws), ("change", .num c.id)]]
-     else landEvents inp.now ws src S c r ++ xev) ++ [.exit code]
+     else landEvents inp.now ws src S c r ++ xev ++
+       (if lost.isEmpty then [] else [event inp.now "dropped" [("workspace", .str ws), ("change", .num c.id),
+         ("dropped", lostJ)]])) ++ [.exit code]
 
 /-- Land a workspace: the store part, then (if it landed) the reply. -/
 def landWith (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (dir ag it : String)
@@ -749,6 +796,77 @@ def viewFiles (v : FView) : Option (List (List String × Bytes)) :=
     let fs := (liveFiles tops t).filter fun (_, p) => !p.contains ".mochi"
     (fs.mapM fun (x : Tree.Inode × List String) =>
       (v.fileLines x.1).map fun (ls : List (Nat × Bytes)) => (x.2, joinLines (ls.map (·.2)))).map mkWorkspace
+
+/-- A view's files for any view: the tree through `lenientTree`, a conflicted
+file as its first side (as `checkoutActs` writes it). Equal to `viewFiles` when
+that is defined (`viewFilesAny_clean`). -/
+def viewFilesAny (st : FState) (v : FView) : List (List String × Bytes) :=
+  let tops := (v.get treePath).treeOps.toList
+  let fs := (liveFiles tops (lenientTree tops)).filter fun (_, p) => !p.contains ".mochi"
+  mkWorkspace (fs.map fun (x : Tree.Inode × List String) => match v.fileLines x.1 with
+    | some ls => (x.2, joinLines (ls.map (·.2)))
+    | none => (x.2, ((sides st x.1).head?.map (·.2)).getD []))
+
+theorem mapM_some_map {α β} (g : α → Option β) (k : α → β) (hk : ∀ x b, g x = some b → k x = b) :
+    ∀ (l : List α) (W : List β), l.mapM g = some W → l.map k = W
+  | [], W, h => by simp at h; subst h; rfl
+  | x :: xs, W, h => by
+    rw [List.mapM_cons] at h
+    cases hx : g x with
+    | none => rw [hx] at h; cases h
+    | some b =>
+      cases hxs : xs.mapM g with
+      | none => rw [hx, hxs] at h; cases h
+      | some bs =>
+        rw [hx, hxs] at h
+        cases h
+        rw [List.map_cons, hk x b hx, mapM_some_map g k hk xs bs hxs]
+
+theorem viewFilesAny_clean (st : FState) (v : FView) {W : List (List String × Bytes)} (h : viewFiles v = some W) :
+    viewFilesAny st v = W := by
+  unfold viewFiles at h
+  unfold viewFilesAny
+  dsimp only at h ⊢
+  split at h
+  · cases h
+  · next t ht =>
+    rw [lenientTree_clean ht]
+    cases hm : ((liveFiles (v.get treePath).treeOps.toList t).filter fun (_, p) => !p.contains ".mochi").mapM
+        (fun (x : Tree.Inode × List String) =>
+          (v.fileLines x.1).map fun (ls : List (Nat × Bytes)) => (x.2, joinLines (ls.map (·.2)))) with
+    | none => rw [hm] at h; cases h
+    | some W' =>
+      rw [hm] at h
+      cases h
+      congr 1
+      refine mapM_some_map _ _ ?_ _ _ hm
+      intro x b hb
+      revert hb
+      cases v.fileLines x.1 <;> simp <;> exact fun h => h
+
+/-- The conflicts on base `on` that a landing would settle without deciding
+about them. `snapshot` re-creates every conflicted file of its base from the
+workspace's text (the lines theory cannot write against a conflicted
+document), so landing on a base with a conflicted file or tree settles it, and
+whatever side the workspace holds wins. Only a resolve that names the conflict
+(`F<f>`, from `mochi conflicts`) may do that; a plain `land` names nothing. -/
+def undecided (st : FState) (on : Option ChangeId) (named : List String) : List (Nat × List String) :=
+  match on with
+  | none => []
+  | some n =>
+    let v := st.changeView n
+    let tops := (v.get treePath).treeOps.toList
+    let fs := (liveFiles tops (lenientTree tops)).filter fun (_, p) => !p.contains ".mochi"
+    (fs.filter fun (f, _) => (v.fileLines f).isNone && !named.contains s!"F{f}") ++
+    ((treeConflicts tops).eraseDups.filter fun f => !named.contains s!"F{f}").map fun f =>
+      (f, (lastPath tops (tops.length + 1) f).getD [])
+
+def undecidedMsg (us : List (Nat × List String)) : String :=
+  s!"landing refused: your base has conflicts this landing would settle without deciding about them: " ++
+    ", ".intercalate (us.map fun (f, p) => s!"F{f} {pathStr p}") ++
+    ". Landing re-creates each from your workspace, keeping one side and dropping the others. " ++
+    "Write what all sides meant (sides under .mochi/conflicts/; a second entry at one path is NAME~F<inode>), " ++
+    "then mochi resolve F<n> ... --workspace WS naming each; or move your work to a workspace on a main without them"
 
 /-- The landed change a landing by `ag` with intent `it` on base `b` of the
 workspace `files` would repeat, if any: the first on `main`. -/
@@ -1128,6 +1246,31 @@ def refreshOn (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (st : FSta
     List Action :=
   let dir := wsDir ws
   let cid := st.nextChange
+  -- conflicts on the base or on main (`undecided`): replaying the workspace's edits on a
+  -- conflicted base would re-create each conflicted file from the workspace's side, and moving
+  -- a workspace with edits onto a conflicted main would leave them unlandable until it is
+  -- resolved; so a workspace with edits is refused, one with none moves by sync
+  let us := undecided st (some n) []
+  let uh := undecided st (some h) []
+  if !us.isEmpty || !uh.isEmpty then
+    let mine := mkWorkspace (inp.files.filter fun (p, _) => !p.contains ".mochi")
+    if mine != viewFilesAny st (st.changeView n) then
+      if us.isEmpty then refuseOpen json (wsId ws) uh else
+      failA json (s!"refresh refused: your base (change {n}) has conflicts (" ++
+        ", ".intercalate (us.map fun (f, p) => s!"F{f} {pathStr p}") ++
+        ") and your workspace has edits on it. Resolve them (write what all sides meant, then mochi resolve F<n> ... --workspace " ++
+        wsId ws ++ "), or make a workspace on main (mochi workspace new NAME --base head) and copy your edits into it")
+    else if !((parseReads inp.reads).filter fun p => fileAt (st.changeView n) p != fileAt (st.changeView h) p).isEmpty then
+      failA json "refresh refused: since your last landing you read files main has changed; make a workspace on main"
+    else
+      syncActs dir inp.files (viewFilesAny st (st.changeView h)) ++
+      [safeWrite (baseFile dir) (Base.change h).render.toUTF8.toList] ++
+      (if json then [outJ (.obj [("ok", .bool true), ("workspace", .str (wsId ws)), ("from", .num n),
+          ("base", .num h), ("conflicted", .arr (uh.map fun (_, p) => .str (pathStr p))), ("exit", .num exitOk)])]
+       else [say s!"workspace {wsId ws} moved from change {n} to change {h} (it had no edits)\n"] ++
+         uh.map fun (_, p) => say s!"conflicted on main: {pathStr p} (mochi conflicts)\n") ++
+      [event inp.now "refresh" [("workspace", .str (wsId ws)), ("from", .num n), ("base", .num h)], .exit exitOk]
+  else
   let sa := landStore o l inp.files dir (wsId ws) "refresh" [] (some n) cid
   if !snapAppends (sa.take 3) then failA json (errText sa) else
   let d2 := (⟨o, l⟩ : Disk).performAll sa
@@ -1147,37 +1290,41 @@ def refreshOn (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (st : FSta
         sds.map fun (p, i, d) => say s!"--- {pathStr p}: conflict, your side -> {changeLabel (storeOf st2) i}'s side\n{d}\n") ++
       [.exit exitFlagged]
     else
-    match viewFiles st2.headView with
-    | none => refuseOpen json (wsId ws) (conflictFiles st2)
-    | some W =>
-      let oldV := st.changeView n
-      let newV := st.changeView h
-      let moved := (parseReads inp.reads).filter fun p => fileAt oldV p != fileAt newV p
-      if !moved.isEmpty then
-        failA json s!"refresh refused: since your last landing you read {", ".intercalate (moved.map pathStr)}, which main has changed; land first (mochi land), then refresh"
-      else
-      let S := storeOf st
-      let src := srcOfF st
-      let based := ((S.find? (·.id == n)).map fun c0 =>
-        if c0.info.agent == wsId ws then c0.reads.filterMap (keyPath src) else []).getD []
-      let ch := changedPaths oldV newV
-      let shown := ch.filter (· ∈ based)
-      let others := ch.filter (· ∉ based)
-      let hs := shown.map fun p => (p, Report.hunks ((fileAt oldV p).getD []) ((fileAt newV p).getD []))
-      let opn := openOf st (wsId ws)
-      syncActs dir inp.files W ++
-      [safeWrite (baseFile dir) (Base.change h).render.toUTF8.toList] ++
-      (if json then [outJ (.obj [("ok", .bool true), ("workspace", .str (wsId ws)), ("from", .num n),
-          ("base", .num h),
-          ("changed", .arr (hs.map fun (p, d) => .obj [("path", .str (pathStr p)), ("diff", .str d)])),
-          ("also_changed", .arr (others.map fun p => .str (pathStr p))),
-          ("open", .arr (opn.map .str)), ("exit", .num exitOk)])]
-       else [say s!"workspace {wsId ws} moved from change {n} to change {h}, keeping its edits\n"] ++
-        hs.map (fun (p, d) => say s!"--- {pathStr p}: changed (your last read -> main)\n{d}\n") ++
-        (if others.isEmpty then [] else [say s!"also changed: {", ".intercalate (others.map pathStr)}\n"]) ++
-        (if opn.isEmpty then [] else
-          [say s!"next: run your tests here, then mochi resolve {" ".intercalate opn} --workspace {wsId ws}\n"])) ++
-      [event inp.now "refresh" [("workspace", .str (wsId ws)), ("from", .num n), ("base", .num h)], .exit exitOk]
+    -- `main` may be conflicted (a file, or the tree): the workspace gets `viewFilesAny`
+    -- (a conflicted file as its first side, a second entry at one path as NAME~F<inode>)
+    let W := viewFilesAny st2 st2.headView
+    let hconf := (conflictFiles st2 ++ conflictFilesLenient st2).map (·.2) ++ ((treeConflicts (srcOfF st2).tree).eraseDups.filterMap
+      fun f => lastPathOf (srcOfF st2) f)
+    let oldV := st.changeView n
+    let newV := st.changeView h
+    let moved := (parseReads inp.reads).filter fun p => fileAt oldV p != fileAt newV p
+    if !moved.isEmpty then
+      failA json s!"refresh refused: since your last landing you read {", ".intercalate (moved.map pathStr)}, which main has changed; land first (mochi land), then refresh"
+    else
+    let S := storeOf st
+    let src := srcOfF st
+    let based := ((S.find? (·.id == n)).map fun c0 =>
+      if c0.info.agent == wsId ws then c0.reads.filterMap (keyPath src) else []).getD []
+    let ch := changedPaths oldV newV
+    let shown := ch.filter (· ∈ based)
+    let others := ch.filter (· ∉ based)
+    let hs := shown.map fun p => (p, Report.hunks ((fileAt oldV p).getD []) ((fileAt newV p).getD []))
+    let opn := openOf st (wsId ws)
+    syncActs dir inp.files W ++
+    [safeWrite (baseFile dir) (Base.change h).render.toUTF8.toList] ++
+    (if json then [outJ (.obj [("ok", .bool true), ("workspace", .str (wsId ws)), ("from", .num n),
+        ("base", .num h),
+        ("changed", .arr (hs.map fun (p, d) => .obj [("path", .str (pathStr p)), ("diff", .str d)])),
+        ("also_changed", .arr (others.map fun p => .str (pathStr p))),
+        ("open", .arr (opn.map .str)), ("conflicted", .arr (hconf.map fun p => .str (pathStr p))),
+        ("exit", .num exitOk)])]
+     else [say s!"workspace {wsId ws} moved from change {n} to change {h}, keeping its edits\n"] ++
+      hconf.map (fun p => say s!"conflicted on main: {pathStr p} (your workspace has one side; mochi conflicts)\n") ++
+      hs.map (fun (p, d) => say s!"--- {pathStr p}: changed (your last read -> main)\n{d}\n") ++
+      (if others.isEmpty then [] else [say s!"also changed: {", ".intercalate (others.map pathStr)}\n"]) ++
+      (if opn.isEmpty then [] else
+        [say s!"next: run your tests here, then mochi resolve {" ".intercalate opn} --workspace {wsId ws}\n"])) ++
+    [event inp.now "refresh" [("workspace", .str (wsId ws)), ("from", .num n), ("base", .num h)], .exit exitOk]
 
 /-- `mochi refresh WS`. -/
 def refreshActs (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (st : FState) : List Action :=
@@ -1268,6 +1415,8 @@ def runAOn (cmd : ACmd) (inp : Input) (o l : Bytes) (st : FState) : List Action 
           let rd := rd ++ parseReads inp.reads
           let gr := buildReads inp st (baseOn st b).1 rd
           let fs := fieldStatus st (baseOn st b).1 inp.files
+          let us := undecided st (baseOn st b).1 []
+          if !us.isEmpty then failA json (undecidedMsg us) else
           landChecked inp json (wsId ws) o l st dir (ag.getD (wsId ws)) it (rd ++ gr)
             b (baseOn st b).1 st.nextChange
             (withBuildReads json gr (withFields inp json fs.1 fs.2.1 fs.2.2 fun _ _ _ => ([], [], exitOk)))
@@ -1294,6 +1443,8 @@ def runAOn (cmd : ACmd) (inp : Input) (o l : Bytes) (st : FState) : List Action 
           let rd := rd ++ parseReads inp.reads
           let gr := buildReads inp st (baseOn st b).1 rd
           let fs := fieldStatus st (baseOn st b).1 inp.files
+          let us := undecided st (baseOn st b).1 ids
+          if !us.isEmpty then failA json (undecidedMsg us) else
           landChecked inp json (wsId ws) o l st dir (wsId ws) rit
             (rd ++ gr) b (baseOn st b).1 st.nextChange
             (withBuildReads json gr (withFields inp json fs.1 fs.2.1 fs.2.2 (resolveExtra inp.now (wsId ws) ids)))
