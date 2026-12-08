@@ -143,7 +143,9 @@ def forgeResponse : Resp → Bytes
 
 /-- The HTTP response for a route's reply. -/
 def render : Route → Resp → Bytes
-  | .proto .., r => response 200 "application/octet-stream" (encodeResp r)
+  -- in the request's version byte: `encodeResp r` for a request of this version
+  -- (`respFor_encodeReq`), a refusal an older or newer client can read otherwise
+  | .proto b _, r => response 200 "application/octet-stream" (respFor (replyVersion b) r)
   | .forge _, r => forgeResponse r
   | .now c t b, _ => response c t b
 
@@ -155,7 +157,7 @@ def readOnly : Req → Bool
 /-- The request for a route (`.now` routes need none), or why it is refused. -/
 def reqOf : Route → Option (Except String Req)
   | .proto b w => some <| match decodeReq b with
-    | none => .error "malformed request (is the client the same protocol version?)\n"
+    | none => .error (refuseReq b)
     | some r => if w || readOnly r then .ok r else .error "this endpoint only reads; use /api/v1\n"
   | .forge q => some (.ok (.forge q))
   | .now .. => none

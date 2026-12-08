@@ -186,6 +186,93 @@ has "$out" '"reads":\["d/F.txt"\]'; has "$out" '"paths":\["d/F.txt"\]'
 run $M land --read d/F.txt e; ! printf '%s' "$out" | grep -q "removed file" || fail "showKey printed a removed-file placeholder"
 grep -q "removed file" .mochi/events.jsonl && fail "event log has a removed-file placeholder"
 cd ..
+# a stale landing flagged on a file that a later resolve re-created (E1 pilot,
+# arm C): reading the file now at the flagged path resolves it
+mkdir -p "$T/dk/src" && cd "$T/dk"
+printf 'a\nb\n' > src/F.txt
+run $M init; run $M snapshot --agent setup src
+for w in a b c; do run $M workspace new $w --base 1; code 0; done
+printf 'a1\nb\n' > ws/a/F.txt; run $M land a; code 0
+printf 'a2\nb\n' > ws/b/F.txt; echo F.txt > ws/b/.mochi/reads; run $M land b; code 3
+run $M workspace new r --base head; code 0                                  # on 2 and 3, not 5
+printf 'a3\nb\n' > ws/c/F.txt; echo F.txt > ws/c/.mochi/reads; run $M land c; code 3   # 5
+F=$($M conflicts --json | python3 -c "import json,sys; print([i['id'] for i in json.load(sys.stdin)['items'] if i['kind']=='file'][0])")
+printf 'a12\nb\n' > ws/r/F.txt; echo F.txt > ws/r/.mochi/reads
+run $M resolve "$F" L3 --workspace r --json; code 3; has "$out" '"resolved":\["'"$F"'","L3"\]'   # 6: stale on 5
+run $M workspace new s --base head; code 0
+printf 'a123\nb\n' > ws/s/F.txt
+run $M resolve L5 L6 --workspace s --json; code 5; has "$out" '"open":\["L5","L6"\]'          # nothing read
+echo F.txt > ws/s/.mochi/reads
+run $M resolve L5 L6 --workspace s --json; code 0; has "$out" '"resolved":\["L5","L6"\]'
+run $M conflicts; code 0
+# the re-created file's old inode stays conflicted but is not in main's tree:
+# main has no conflicts (Repo.mem_conflicts, conflicts_nil)
+run $M forge conflicts; code 0; has "$out" '"conflicts":\[\]'
+cd ..
+# self-contained reports and `mochi refresh` (a fresh repository)
+mkdir -p "$T/rf/src" && cd "$T/rf"
+printf 'def a():\n    return 1\n\n\ndef b():\n    return 2\n' > src/lib.py
+printf 'from lib import a\nprint(a())\n' > src/main.py; printf 'z\n' > src/z.txt
+run $M init; run $M snapshot --agent setup src
+for w in a b c d e f; do run $M workspace new $w --base 1; code 0; done
+sed -i.bak 's/return 1/return 10/' ws/a/lib.py; rm ws/a/z.txt; rm -f ws/a/*.bak
+run $M land a; code 0                                                                  # 2
+echo lib.py > ws/b/.mochi/reads; printf 'from lib import a\nprint(a() + 1)\n' > ws/b/main.py
+run $M land b --json; code 3                                                           # 3: stale, no conflict
+has "$out" '"changed":\[{"path":"lib.py","diff":"@@ -1 +1 @@\\u000a def a():\\u000a-    return 1\\u000a+    return 10'
+has "$out" '"sides":\[\]'
+# refresh after the stale flag: on the head, its landed edit kept, the read file's hunks listed
+run $M refresh b --json; code 0
+has "$out" '"from":3'; has "$out" '"open":\["L3"\]'; has "$out" '"changed":\[{"path":"lib.py"'
+grep -q 'return 10' ws/b/lib.py || fail "refresh did not bring main's lib.py"
+grep -q 'a() + 1' ws/b/main.py || fail "refresh lost the workspace's edit"
+[ ! -e ws/b/z.txt ] || fail "refresh kept a file main removed"
+echo lib.py > ws/b/.mochi/reads
+run $M resolve L3 --workspace b --json; code 0; has "$out" '"resolved":\["L3"\]'
+# a pending read that main changed: refused, workspace untouched
+echo lib.py > ws/c/.mochi/reads
+run $M refresh c --json; code 1; has "$out" 'land first'
+grep -q 'return 1$' ws/c/lib.py || fail "a refused refresh changed the workspace"
+# unlanded edits are kept and land cleanly afterwards
+sed -i.bak 's/return 2/return 20/' ws/d/lib.py; rm ws/d/lib.py.bak
+run $M refresh d; code 0; has "$out" "moved from change 1 to change"
+grep -q 'return 20' ws/d/lib.py && grep -q 'return 10' ws/d/lib.py && grep -q 'a() + 1' ws/d/main.py || fail "refresh merge"
+run $M land d --json; code 0; has "$out" '"flags":\["clean"\]'
+[ "$($M show lib.py | tail -1)" = "    return 20" ] || fail "refreshed landing content"
+[ "$($M show lib.py | sed -n 2p)" = "    return 10" ] || fail "refreshed landing kept main's edit"
+# an edit that conflicts with main: refused with both sides, workspace untouched
+sed -i.bak 's/return 1/return 99/' ws/e/lib.py; rm ws/e/lib.py.bak
+run $M refresh e --json; code 3; has "$out" '"conflicts":\["lib.py"\]'; has "$out" '"sides":\[{"path":"lib.py"'
+grep -q 'return 99' ws/e/lib.py || fail "a refused refresh changed the workspace"
+# several heads: refresh runs merge-heads first, as workspace new --base head
+run $M workspace new g --base 1; echo y > ws/g/y.txt; run $M land g; code 0
+echo w > ws/f/w.txt; run $M land f; code 0
+run $M workspace new h --base 1; echo q > ws/h/q.txt; run $M land h; code 0
+run $M refresh f --json; code 0
+[ -f ws/f/y.txt ] && [ -f ws/f/q.txt ] && [ -f ws/f/w.txt ] || fail "refresh onto merged heads"
+grep -q '"event":"refresh","workspace":"b"' .mochi/events.jsonl || fail "refresh event"
+# main with an open conflict that is not the workspace's: refused, exit 4, workspace untouched
+# (refuseOpen, refresh_open); once the conflict is resolved, the refresh goes through
+for w in p q r; do run $M workspace new $w --base head; code 0; done
+printf 'from lib import a\nprint(a(), "p")\n' > ws/p/main.py; run $M land p; code 0
+printf 'from lib import a\nprint(a(), "q")\n' > ws/q/main.py; run $M land q --json; code 3
+has "$out" '"conflicts":\["main.py"\]'
+F=$($M conflicts --json | python3 -c 'import json,sys; print([i["id"] for i in json.load(sys.stdin)["items"] if i["id"].startswith("F")][0])')
+echo r > ws/r/r.txt
+cp -R ws/r r.before
+set +e; err=$($M refresh r 2>&1 >/dev/null); rc=$?; set -e; code 4
+has "$err" "refresh refused: main has open conflicts that are not from your edits ($F main.py)"
+has "$err" "your workspace is unchanged"
+run $M refresh r --json; code 4
+has "$out" '"ok":false'; has "$out" "\"conflicts\":\[{\"id\":\"$F\",\"path\":\"main.py\"}\]"; has "$out" '"exit":4'
+diff -r r.before ws/r >/dev/null || fail "a refused refresh changed the workspace"
+grep -q '"event":"refresh","workspace":"r"' .mochi/events.jsonl && fail "a refused refresh logged an event"
+run $M workspace new fix --base head; code 0
+printf 'from lib import a\nprint(a(), "pq")\n' > ws/fix/main.py
+run $M resolve $F --workspace fix; code 0
+run $M refresh r --json; code 0
+grep -q '"pq"' ws/r/main.py && [ -f ws/r/r.txt ] || fail "refresh after the conflict was resolved"
+cd ..
 # C17: the elaborated-facts gate (P1-P3; docs/proof-plan-c17.md). `leanfacts`
 # elaborates and writes the facts, `mochi land` gates on them. Skipped when
 # `leanfacts` is not built, since it links Lean's elaborator.
@@ -243,5 +330,36 @@ if [ -x "$B/leanfacts" ]; then
   cd ..
   echo "C17 gate: ok"
 fi
+
+# C15b: build-graph read sets. C imports B imports A (WS/.mochi/imports, as
+# tools/lake_imports.py writes it). A change that edits only C, never opening
+# A, is stale when A changed on main; without the graph it is not.
+mkdir c15b && cd c15b
+mkdir -p src/pkg
+printf 'def a := 1\n' > src/pkg/A.lean
+printf 'import A\ndef b := a\n' > src/pkg/B.lean
+printf 'import B\ndef c := b\n' > src/pkg/C.lean
+printf 'leanprover/lean4:v4.34.1\n' > src/pkg/lean-toolchain
+$M init >/dev/null; $M snapshot --agent setup src >/dev/null
+GRAPH='pkg/A.lean\tpkg/lean-toolchain\npkg/B.lean\tpkg/A.lean\tpkg/lean-toolchain\npkg/C.lean\tpkg/B.lean\tpkg/lean-toolchain\n'
+for w in x y z u v; do run $M workspace new $w --base 1; code 0; done
+printf 'def a := 2\n' > ws/x/pkg/A.lean
+run $M land x --json; code 0; has "$out" '"build_reads":\[\]'
+printf 'import B\ndef c := b + 1\n' > ws/y/pkg/C.lean; printf "$GRAPH" > ws/y/.mochi/imports
+run $M land y --json; code 3; has "$out" '"flags":\["stale"\]'
+has "$out" '"paths":\["pkg/A.lean"\]'
+has "$out" '"build_reads":\["pkg/C.lean","pkg/A.lean","pkg/lean-toolchain","pkg/B.lean"\]'
+# a module importing A without naming anything of it (an instance, a simp set,
+# notation): C14's declaration reads see nothing, and without the graph
+# nothing is read, so nothing is stale
+printf 'import A\ndef d := 3\n' > ws/z/pkg/D.lean
+run $M land z --json; code 0; has "$out" '"build_reads":\[\]'; has "$out" '"decl_stale":\[\]'
+# a toolchain bump makes every in-flight Lean change stale
+printf 'leanprover/lean4:v4.35.0\n' > ws/u/pkg/lean-toolchain; run $M land u; code 0
+printf 'import A\ndef b := a + 1\n' > ws/v/pkg/B.lean; printf "$GRAPH" > ws/v/.mochi/imports
+run $M land v --json; code 3; has "$out" '"workspace":"u","paths":\["pkg/lean-toolchain"\]'
+run $M land v; code 0  # nothing new on main since: clean again
+cd ..
+echo "C15b build-graph reads: ok"
 
 echo "agent workflow: ok"

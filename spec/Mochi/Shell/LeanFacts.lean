@@ -108,6 +108,41 @@ def prepare (dir : System.FilePath) (fs : List Facts.SrcFile) : IO (List Facts.S
   unless sp.contains dir do Lean.searchPathRef.set (dir :: sp)
   return os
 
+/-- Anonymous resident memory, in MB. What an `importModules` leaks: the
+compacted regions it reads are never returned when the environment is
+dropped, and `Environment.freeRegions` cannot be used once anything has
+elaborated in the process (`docs/proof-plan-c17.md` has the measurements). -/
+def rssAnonMB : IO Nat := do
+  let s ← IO.FS.readFile "/proc/self/status"
+  match (s.splitOn "\n").find? (·.startsWith "RssAnon:") with
+  | some l => return (((l.splitOn " ").filter (!·.isEmpty))[1]?.bind (·.toNat?)).getD 0 / 1024
+  | none => return 0
+
+/-- Elaborate modules from `from_` on, stopping once anonymous memory passes
+`budgetMB`, and writing each one's olean. Returns how many it elaborated, so
+the caller resumes at `from_ + n`.
+
+This is the bound on a full extraction. One import costs about 570 MB of
+anonymous memory that Lean does not return, so a single process can only
+elaborate so many modules; the budget makes that limit explicit and
+configured instead of a guessed module count, and a driver that loops until
+`from_` reaches the end always makes progress. A module is never half
+elaborated: the check happens between modules. -/
+unsafe def elabUntil (dir : System.FilePath) (fs : List Facts.SrcFile) (from_ budgetMB : Nat)
+    (log : String → IO Unit := fun _ => pure ()) : IO Nat := do
+  let os ← prepare dir fs
+  let mut n := 0
+  for f in (os.drop from_) do
+    let used ← rssAnonMB
+    if used > budgetMB && n > 0 then
+      log s!"stopping at {from_ + n} of {os.length}: {used} MB of {budgetMB} MB used"
+      return n
+    log s!"elaborating {"/".intercalate f.1}"
+    if (← elabMod dir f).isNone then
+      throw (IO.userError s!"elaboration failed: {"/".intercalate f.1}")
+    n := n + 1
+  return n
+
 /-- Elaborate the modules `from…from+count` of the repository's order, writing
 their oleans. One slice per process keeps the global state a repeated import
 leaves behind bounded; the modules before the slice must already have their
@@ -192,6 +227,84 @@ unsafe def readRaw (dir : System.FilePath) (fs : List Facts.SrcFile) : IO Facts.
     | none => true
     | some m => !(paths.contains m) || innerNames.contains m
   return lib.toList
+
+/-! ## One process, one import
+
+`elabMod` imports each module's dependencies afresh, and an import costs
+about 570 MB of *anonymous* memory that is never returned when the
+environment is dropped (measured: `docs/proof-plan-c17.md`). That is
+per-module, whatever the module contains, so a repository of a few hundred
+modules cannot be elaborated in one process that way.
+
+`rawShared` does it in one: the toolchain is imported **once**, and each
+module's commands run on top of the accumulating environment, its own header
+skipped (`Parser.parseHeader` consumes the `import` lines, and
+`Elab.IO.processCommands` continues from there). The cost per module becomes
+the module's own elaboration — about 3.5 MB here instead of 570 MB.
+
+The trade: a module sees every constant elaborated before it, not only the
+ones it imports. Two things make that detectable rather than assumed. A
+module that redeclares a name an earlier one defined fails loudly with a
+duplicate declaration (`rawShared` counts and reports modules whose
+elaboration produced errors), and `factscheck shared` diffs the facts against
+`elabSlice`'s faithful per-module imports. A repository that is more than one
+program (`Facts.rootModules`) must be elaborated one program at a time, since
+`Main.lean` and `Mogi.lean` both declare `main`. -/
+
+/-- Elaborate one module's commands on top of `st`, with its header skipped.
+Returns the new state and whether elaboration reported errors. -/
+unsafe def elabOn (st : Elab.Command.State) (f : Facts.SrcFile) :
+    IO (Elab.Command.State × Bool) := do
+  let src := String.fromUTF8! f.2.toByteArray
+  let inputCtx := Parser.mkInputContext src ("/".intercalate f.1)
+  let (_, parserState, msgs) ← Parser.parseHeader inputCtx
+  let st := { st with env := st.env.setMainModule (modNameOf f.1), messages := msgs }
+  let s' ← Elab.IO.processCommands inputCtx parserState st
+  let st := s'.commandState
+  return ({ st with messages := {} }, st.messages.hasErrors)
+
+/-- The constants of `env` that `seen` does not have yet: the ones the module
+just elaborated added. -/
+def freshDecls (env : Environment) (path : List String) (seen : Std.HashSet Name) :
+    List RawDecl × Std.HashSet Name :=
+  env.constants.map₂.toList.foldl
+    (fun (acc, seen) (n, ci) =>
+      if seen.contains n then (acc, seen) else
+      let d := match declRangeExt.find? (level := .private) env n with
+        | some r => Facts.ofConstWith path r.range.pos.line r.range.endPos.line (refNames ci) n ci
+        | none => Facts.ofGeneratedWith path (refNames ci) n ci
+      (d :: acc, seen.insert n))
+    ([], seen)
+
+/-- Elaborate a whole repository in one process, with one import: the report,
+the number of modules elaborated, and the modules whose elaboration reported
+errors. -/
+unsafe def rawShared (fs : List Facts.SrcFile) (log : String → IO Unit := fun _ => pure ()) :
+    IO (Facts.Raw × Nat × List (List String)) := do
+  let os := Facts.order fs
+  unless Facts.ordered fs os do
+    throw (IO.userError "import order check failed (a cycle, or a missing file)")
+  let opts := Options.empty.setBool `Elab.async false
+  enableInitializersExecution
+  let imports := (Facts.externalImports fs).toArray.map fun m =>
+    ({ module := nameOfComps m } : Import)
+  let baseEnv ← importModules imports opts (loadExts := true)
+  let base := (project baseEnv {}).toList
+  let mut st := Elab.Command.mkState baseEnv {} opts
+  let mut seen : Std.HashSet Name := {}
+  let mut acc : Facts.Raw := base
+  let mut bad : List (List String) := []
+  let mut n := 0
+  for f in os do
+    log s!"elaborating {"/".intercalate f.1}"
+    let (st', err) ← elabOn st f
+    st := st'
+    if err then bad := bad ++ [f.1]
+    let (ds, seen') := freshDecls st.env f.1 seen
+    seen := seen'
+    acc := acc ++ ds
+    n := n + 1
+  return (acc, n, bad)
 
 /-- Elaborate every Lean file of a repository, in the core's checked order,
 and read the whole environment off the oleans. For a repository of more than

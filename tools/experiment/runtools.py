@@ -7,6 +7,9 @@
   mq                arm B's merge queue: run it in the background for the whole run
   conflicts         arm C: `mochi conflicts`
   resolve ID...     arm C: `mochi resolve ID... --workspace <this workspace>`
+  refresh           arm C: `mochi refresh <this workspace>`: move it onto the current main, keeping its
+                    edits (refused if they conflict with main, or main changed a file it read since its
+                    last landing: land first). PREREG amendment 2026-12-07
   fresh NAME        arm C: a new workspace NAME on the current main (`mochi workspace new NAME --base
                     head`), the place to resolve: a conflicted file is written as one side, every
                     side is in NAME/.mochi/conflicts/PATH.CHANGE
@@ -265,7 +268,7 @@ def main():
     if cmd == "land":
         {"A": land_git, "B": lambda: land_mq("--status" in args), "C": lambda: mochi("land", "{ws}"),
          "D": land_jj}[arm]()
-    elif cmd in ("conflicts", "resolve", "capture", "fresh"):
+    elif cmd in ("conflicts", "resolve", "capture", "fresh", "refresh"):
         if arm != "C":
             sys.exit(f"{cmd}: arm C only")
         if cmd == "conflicts":
@@ -274,6 +277,8 @@ def main():
             if not args:
                 sys.exit("usage: ../bin/resolve ID...   (ids from ../bin/conflicts)")
             mochi("resolve", *args, "--workspace", "{ws}")
+        elif cmd == "refresh":
+            mochi("refresh", "{ws}")
         elif cmd == "fresh":
             if len(args) != 1:
                 sys.exit("usage: ../bin/fresh NAME   (then cd ../NAME)")

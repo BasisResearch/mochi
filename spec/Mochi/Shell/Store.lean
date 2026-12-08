@@ -47,6 +47,7 @@ def perform : Action → IO Bool
     return true
   | .rmtree d => do
     if ← (d : System.FilePath).isDir then IO.FS.removeDirAll d
+    else if ← (d : System.FilePath).pathExists then IO.FS.removeFile d
     return true
   | .exit _ => return true
 
@@ -191,4 +192,13 @@ def lockStore : IO (Option IO.FS.Handle) := do
     h.lock (exclusive := true)
     return some h
   return none
+
+/-- Take the lock on `.mochi/lock` if no other process holds it (`.ok none`
+when there is no store), without waiting; `.error ()` if another holds it. -/
+def tryLockStore : IO (Except Unit (Option IO.FS.Handle)) := do
+  if ← (mochiDir : System.FilePath).isDir then
+    let h ← IO.FS.Handle.mk ((mochiDir : System.FilePath) / "lock") .append
+    if ← h.tryLock (exclusive := true) then return .ok (some h)
+    return .error ()
+  return .ok none
 

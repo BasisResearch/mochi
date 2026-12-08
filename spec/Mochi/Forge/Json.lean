@@ -63,6 +63,141 @@ def encObjTail : List (String × J) → List Char
   | (k, v) :: kvs => ',' :: encStr k.toList ++ ':' :: J.enc v ++ encObjTail kvs
 end
 
+/-! ### Encoding without deep recursion
+
+`J.enc` recurses once per array element (`encTail`), so a large answer needs
+a stack as deep as its longest array: more than a browser gives. `encAcc`
+appends to an accumulator and walks each array in a loop (a tail call), so
+its depth is only the nesting depth. `enc_eq_encFast`: it is `J.enc`, and the
+compiler uses it in `J.enc`'s place (`@[csimp]`). -/
+
+mutual
+def encAcc : J → Array Char → Array Char
+  | .null, a => a ++ #['n', 'u', 'l', 'l']
+  | .bool true, a => a ++ #['t', 'r', 'u', 'e']
+  | .bool false, a => a ++ #['f', 'a', 'l', 's', 'e']
+  | .num n, a => a ++ (decimal n).toArray
+  | .str s, a => a ++ (encStr s.toList).toArray
+  | .arr [], a => a ++ #['[', ']']
+  | .arr (x :: xs), a => (encTailAcc xs (encAcc x (a.push '['))).push ']'
+  | .obj [], a => a ++ #['{', '}']
+  | .obj ((k, v) :: kvs), a =>
+    (encObjTailAcc kvs (encAcc v (((a.push '{') ++ (encStr k.toList).toArray).push ':'))).push '}'
+
+def encTailAcc : List J → Array Char → Array Char
+  | [], a => a
+  | x :: xs, a => encTailAcc xs (encAcc x (a.push ','))
+
+def encObjTailAcc : List (String × J) → Array Char → Array Char
+  | [], a => a
+  | (k, v) :: kvs, a => encObjTailAcc kvs (encAcc v (((a.push ',') ++ (encStr k.toList).toArray).push ':'))
+end
+
+mutual
+theorem encAcc_eq : ∀ (j : J) (a : Array Char), (encAcc j a).toList = a.toList ++ j.enc
+  | .null, a => by simp [encAcc, J.enc]
+  | .bool true, a => by simp [encAcc, J.enc]
+  | .bool false, a => by simp [encAcc, J.enc]
+  | .num n, a => by simp [encAcc, J.enc]
+  | .str s, a => by simp [encAcc, J.enc]
+  | .arr [], a => by simp [encAcc, J.enc]
+  | .arr (x :: xs), a => by
+    simp [encAcc, J.enc, encTailAcc_eq xs, encAcc_eq x]
+  | .obj [], a => by simp [encAcc, J.enc]
+  | .obj ((k, v) :: kvs), a => by
+    simp [encAcc, J.enc, encObjTailAcc_eq kvs, encAcc_eq v]
+
+theorem encTailAcc_eq : ∀ (xs : List J) (a : Array Char), (encTailAcc xs a).toList = a.toList ++ encTail xs
+  | [], a => by simp [encTailAcc, encTail]
+  | x :: xs, a => by simp [encTailAcc, encTail, encTailAcc_eq xs, encAcc_eq x]
+
+theorem encObjTailAcc_eq : ∀ (kvs : List (String × J)) (a : Array Char),
+    (encObjTailAcc kvs a).toList = a.toList ++ encObjTail kvs
+  | [], a => by simp [encObjTailAcc, encObjTail]
+  | (k, v) :: kvs, a => by simp [encObjTailAcc, encObjTail, encObjTailAcc_eq kvs, encAcc_eq v]
+end
+
+def J.encFast (j : J) : List Char := (encAcc j #[]).toList
+
+@[csimp] theorem enc_eq_encFast : @J.enc = @J.encFast := by
+  funext j; simp [J.encFast, encAcc_eq]
+
+/-! ### Encoding straight into a `String`
+
+`encS j s` appends `J.enc j` to `s` (`encS_eq`), without building the
+answer as a list of characters first: for a 20 MB answer that list is most
+of the memory a request uses. Arrays are walked in a loop, as `encAcc`. -/
+
+/-- `s` followed by the escaped characters of `cs` (`escS_eq`). -/
+def escS : String → List Char → String
+  | s, [] => s
+  | s, c :: cs => escS (s ++ String.ofList (escC c)) cs
+
+theorem escS_eq : ∀ (s : String) (cs : List Char), escS s cs = s ++ String.ofList (cs.flatMap escC)
+  | s, [] => by simp [escS]
+  | s, c :: cs => by
+    rw [escS, escS_eq _ cs, List.flatMap_cons, String.ofList_append, String.append_assoc]
+
+def strS (s : String) (k : String) : String := (escS (s.push '"') k.toList).push '"'
+
+theorem push_eq (s : String) (c : Char) : s.push c = s ++ String.ofList [c] :=
+  (String.append_left_inj s).mp rfl
+
+theorem strS_eq (s k : String) : strS s k = s ++ String.ofList (encStr k.toList) := by
+  simp only [strS, encStr, push_eq, escS_eq, String.append_assoc, ← String.ofList_append,
+    List.cons_append, List.nil_append]
+
+mutual
+def encS : J → String → String
+  | .null, s => s ++ "null"
+  | .bool true, s => s ++ "true"
+  | .bool false, s => s ++ "false"
+  | .num n, s => s ++ String.ofList (decimal n)
+  | .str k, s => strS s k
+  | .arr [], s => s ++ "[]"
+  | .arr (x :: xs), s => (encTailS xs (encS x (s.push '['))).push ']'
+  | .obj [], s => s ++ "{}"
+  | .obj ((k, v) :: kvs), s => (encObjTailS kvs (encS v ((strS (s.push '{') k).push ':'))).push '}'
+
+def encTailS : List J → String → String
+  | [], s => s
+  | x :: xs, s => encTailS xs (encS x (s.push ','))
+
+def encObjTailS : List (String × J) → String → String
+  | [], s => s
+  | (k, v) :: kvs, s => encObjTailS kvs (encS v ((strS (s.push ',') k).push ':'))
+end
+
+mutual
+theorem encS_eq : ∀ (j : J) (s : String), encS j s = s ++ String.ofList j.enc
+  | .null, s => by simp only [encS, J.enc]
+  | .bool true, s => by simp only [encS, J.enc]
+  | .bool false, s => by simp only [encS, J.enc]
+  | .num n, s => by simp only [encS, J.enc]
+  | .str k, s => by simp only [encS, J.enc, strS_eq]
+  | .arr [], s => by simp only [encS, J.enc]
+  | .arr (x :: xs), s => by
+    simp only [encS, J.enc, push_eq, encTailS_eq xs, encS_eq x, String.append_assoc,
+      ← String.ofList_append, List.cons_append, List.nil_append, List.append_assoc]
+  | .obj [], s => by simp only [encS, J.enc]
+  | .obj ((k, v) :: kvs), s => by
+    simp only [encS, J.enc, push_eq, strS_eq, encObjTailS_eq kvs, encS_eq v, String.append_assoc,
+      ← String.ofList_append, List.cons_append, List.nil_append, List.append_assoc]
+
+theorem encTailS_eq : ∀ (xs : List J) (s : String), encTailS xs s = s ++ String.ofList (encTail xs)
+  | [], s => by simp [encTailS, encTail]
+  | x :: xs, s => by
+    simp only [encTailS, encTail, push_eq, encTailS_eq xs, encS_eq x, String.append_assoc,
+      ← String.ofList_append, List.cons_append, List.nil_append]
+
+theorem encObjTailS_eq : ∀ (kvs : List (String × J)) (s : String),
+    encObjTailS kvs s = s ++ String.ofList (encObjTail kvs)
+  | [], s => by simp [encObjTailS, encObjTail]
+  | (k, v) :: kvs, s => by
+    simp only [encObjTailS, encObjTail, push_eq, strS_eq, encObjTailS_eq kvs, encS_eq v,
+      String.append_assoc, ← String.ofList_append, List.cons_append, List.nil_append, List.append_assoc]
+end
+
 /-! ## Parsing -/
 
 def hexVal (c : Char) : Option Nat :=

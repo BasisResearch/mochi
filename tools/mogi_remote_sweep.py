@@ -56,5 +56,8 @@ for g in repos:
     line = next((l for l in out.splitlines() if l.startswith("/") and name in l), out.strip()[-300:])
     res = line.split(": ", 1)[1] if ": " in line else line
     remote(f"printf '%s\\t%s\\t%s\\n' {shlex.quote(name)} {size} {shlex.quote(res)} >> {W}/results.txt")
+    detail = [l for l in out.splitlines() if l.startswith("  ")]
+    if detail:  # what differs (tools/mogi_mochi_sweep.py), one block per repository
+        remote(f"cat >> {W}/details.txt", input="".join(f"{name}\t{l.strip()}\n" for l in detail))
     print(f"{name} ({n} commits, bundle {size / 2**20:.1f} MB): {res}", flush=True)
 print("DONE", flush=True)

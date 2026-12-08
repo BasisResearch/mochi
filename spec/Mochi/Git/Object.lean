@@ -1,3 +1,4 @@
+import Mochi.Impl.ListEqTR
 /-!
 # git objects: encoding and decoding
 

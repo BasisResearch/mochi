@@ -24,6 +24,12 @@ From `~/Documents/code/mochi-ws`, land whenever a piece of work builds and its t
 mochi land --agent <you> --intent "what this change does" <you> --remote https://mochi.kirancodes.me
 ```
 
+For Lean work, first write Lake's import graph with
+`tools/lake_imports.py ws/<you>` (about 3 s). `land` then adds the modules your
+edited Lean files import to your read set. A module that changed on main since
+your base flags your landing `stale` even if you never opened it
+(`docs/proof-plan-c15b.md`).
+
 Landing is never refused. Read the report: `stale` means something you read changed on main
 since your base, `conflict` means your edit and another agent's overlap. Both are recorded in
 the store and shown in the forge; deal with them with `mochi conflicts` and

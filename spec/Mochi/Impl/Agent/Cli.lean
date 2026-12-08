@@ -5,6 +5,10 @@ import Mochi.Impl.Agent.Decls
 import Mochi.Impl.Agent.P4
 import Mochi.Impl.Fast.LoadAppend
 import Mochi.Facts.Land
+import Mochi.Impl.Agent.Report
+import Mochi.Fields.Three
+import Mochi.Fields.Lake
+import Mochi.Impl.Agent.BuildGraph
 
 /-!
 # C13: the agent workflow commands, as a pure function
@@ -64,6 +68,8 @@ inductive ACmd where
   | obligations (json : Bool)
   | claim (o : String) (ws : String) (json : Bool)
   | release (o : String) (ws : String) (json : Bool)
+  /-- Move the workspace onto the head, keeping its edits (`refreshActs`). -/
+  | refresh (ws : String) (json : Bool)
 
 /-- What the shell reads for a command (it decides nothing). -/
 structure Input where
@@ -87,6 +93,9 @@ structure Input where
   records it in `WS/.mochi/start`, so the next landing's reads start there
   (`ReadCapture.sliceReadSet`). -/
   mark : String := ""
+  /-- C15b: `WS/.mochi/imports`, Lake's import graph of the workspace, written
+  by `tools/lake_imports.sh` (empty if absent, and then no build-graph reads). -/
+  imports : Bytes := []
   /-- The shell's clock: milliseconds since the Unix epoch. -/
   now : Nat := 0
 
@@ -106,11 +115,12 @@ def ACmd.dir? : ACmd → Option String
   | .wsRm n _ => some (wsDir n)
   | .land ws .. => some (wsDir ws)
   | .resolve _ ws .. => some (wsDir ws)
+  | .refresh ws _ => some (wsDir ws)
   | .conflicts _ | .obligations _ | .claim .. | .release .. => none
 
 def ACmd.json : ACmd → Bool
   | .wsNew _ _ j | .wsRm _ j | .land _ _ _ _ j | .resolve _ _ _ _ j | .conflicts j | .obligations j
-  | .claim _ _ j | .release _ _ j => j
+  | .claim _ _ j | .release _ _ j | .refresh _ j => j
 
 /-- `mochi workspace new NAME --base N|head | workspace rm NAME |
 land [--agent A] [--intent I] [--read PATH]... WS | conflicts |
@@ -126,6 +136,7 @@ def parseA (args : List String) : Option ACmd :=
   | ["obligations"] => some (.obligations json)
   | ["claim", o, "--workspace", w] => some (.claim o w json)
   | ["release", o, "--workspace", w] => some (.release o w json)
+  | ["refresh", w] => some (.refresh w json)
   | "land" :: rest =>
     let rec go (ag : Option String) (it : String) (rd : List (List String)) : List String → Option ACmd
       | "--agent" :: a :: r => go (some a) it rd r
@@ -151,7 +162,7 @@ def usageA : String :=
   "usage: mochi workspace new NAME --base N|head | workspace rm NAME | " ++
   "land [--agent A] [--intent I] [--read PATH]... WS | conflicts | " ++
   "resolve ID... --workspace WS [--intent I] [--read PATH]... | obligations | " ++
-  "claim O --workspace WS | release O --workspace WS   (each with --json)\n"
+  "claim O --workspace WS | release O --workspace WS | refresh WS   (each with --json)\n"
 
 /-! ## Exit codes -/
 
@@ -188,6 +199,9 @@ def factsFile : String := ".mochi/facts"
 
 /-- `WS/.mochi/facts`: the elaborated facts of a workspace (C17). -/
 def wsFactsFile (dir : String) : String := dir ++ "/.mochi/facts"
+
+/-- `WS/.mochi/imports`: Lake's import graph of a workspace (C15b). -/
+def importsFile (dir : String) : String := dir ++ "/.mochi/imports"
 def eventsFile : String := ".mochi/events.jsonl"
 
 def Base.render : Base → String
@@ -391,12 +405,44 @@ def checkoutActs (now : Nat) (json : Bool) (ws : String) (st : FState) (v : FVie
 
 /-! ## Conflicts and resolution -/
 
+/-- The path a key names on `main`: a live file's path, or, for a file that is
+no longer live there (removed, or re-created by a resolve), its last known
+path. `showKey` prints it (`showKey_keyPath`). -/
+def keyPath (src : Repo.Src) : Path → Option (List String)
+  | ["f", n] => match n.toNat? with
+    | some f => match Api.pathOf src f with
+      | some p => some p
+      | none => lastPath src.tree (src.tree.length + 1) f
+    | none => none
+  | _ => none
+
+/-- A key is a live file on `main`. -/
+def liveKey (src : Repo.Src) : Path → Bool
+  | ["f", n] => match n.toNat? with
+    | some f => (Api.pathOf src f).isSome
+    | none => false
+  | _ => false
+
+/-- A read set reads flagged key `k` again: it has `k`, or `k` is no longer a
+live file on `main` (a resolve re-creates a conflicted file under a new key,
+so the old key can never be read again) and it has the live file now at `k`'s
+last path. -/
+def Reread (src : Repo.Src) (reads : List Path) (k : Path) : Prop :=
+  k ∈ reads ∨ (liveKey src k = false ∧ ∃ p q, keyPath src k = some p ∧ q ∈ reads ∧
+    liveKey src q = true ∧ keyPath src q = some p)
+
+def rereadB (src : Repo.Src) (reads : List Path) (k : Path) : Bool :=
+  decide (k ∈ reads) || (!liveKey src k && match keyPath src k with
+    | some p => reads.any fun q => liveKey src q && keyPath src q == some p
+    | none => false)
+
 /-- A stale landing is resolved by a landed change that saw it and every
-change it had not seen, and read again each path it was flagged on. -/
-def resolvedBy (S : List (Change R)) (M : List ChangeId) (c : Change R)
+change it had not seen, and read again each path it was flagged on
+(`Reread`: the flagged file, or the file now at its path). -/
+def resolvedBy (src : Repo.Src) (S : List (Change R)) (M : List ChangeId) (c : Change R)
     (wit : List (ChangeId × List Path)) : Option ChangeId :=
   ((S.filter fun r => decide (r.id ∈ M) && reachB (depPairs S) r.id c.id &&
-    wit.all fun (j, ps) => reachB (depPairs S) r.id j && ps.all (· ∈ r.reads)).map (·.id)).head?
+    wit.all fun (j, ps) => reachB (depPairs S) r.id j && ps.all (rereadB src r.reads)).map (·.id)).head?
 
 /-- The conflicted files on `main` that are live, with their paths (the forge's
 `conflicts` query). -/
@@ -420,7 +466,7 @@ def landingItem (st : FState) (S : List (Change R)) (M : List ChangeId) (i : Cha
     Option Item := do
   let c ← S.find? (·.id == i)
   let wit := staleBy S (M.takeWhile (· != i)) c
-  let res := if Flag.stale ∈ fs then resolvedBy S M c wit else none
+  let res := if Flag.stale ∈ fs then resolvedBy (srcOfF st) S M c wit else none
   let staleOpen := Flag.stale ∈ fs && res.isNone
   let confOpen := Flag.conflicted ∈ fs && (conflictFiles st).any fun (f, _) => fileKey f ∈ c.writes
   let isOpen := staleOpen || confOpen
@@ -496,6 +542,43 @@ def spanOf (st : FState) (c : Change R) (p : List String) (ids : List Nat) : Lis
       let past := S.filter fun d => d.id == c.id || reachB (depPairs S) c.id d.id
       let ops : List Lines.Op := past.flatMap fun d => lopsAt d (fileKey f)
       spanSafe ops ids
+
+/-- The lines of the live file at path `p` of view `v`, if the tree is clean. -/
+def fileAt (v : FView) (p : List String) : Option (List Bytes) :=
+  let tops := (v.get treePath).treeOps.toList
+  match TreeK.flatten ⟨tops⟩ with
+  | none => none
+  | some t =>
+    match (liveFiles tops t).find? (·.2 == p) with
+    | none => none
+    | some (f, _) => (v.fileLines f).map (·.map (·.2))
+
+/-- The report's hunks (`Agent/Report.lean`). `changed`: for each stale file
+the landing read that is not conflicted, the hunks from the agent's file to
+`main`'s. `sides`: for each conflicted file, the hunks from the agent's side
+to each other side. Display only: the flags are the engine's. -/
+def reportHunks (st : FState) (src : Repo.Src) (c : Change R) (r : Report) :
+    List (List String × String) × List (List String × ChangeId × String) :=
+  let wv := st.changeView c.id
+  let confPaths := (r.conflicts.filterMap (keyPath src)).eraseDups
+  let stalePaths := ((r.staleBy.flatMap (·.2)).filterMap (keyPath src)).eraseDups.filter (· ∉ confPaths)
+  let changed := stalePaths.filterMap fun p => do
+    let a ← fileAt wv p
+    let b ← fileAt st.headView p
+    if a == b then none else some (p, Report.hunks a b)
+  let sideH := r.conflicts.flatMap fun k => match k, keyPath src k with
+    | ["f", n], some p => match n.toNat? with
+      | some f =>
+        let sd := sides st f
+        let own := match sd.find? (·.1 == c.id) with
+          | some (_, b) => some (splitLines b)
+          | none => fileAt wv p
+        match own with
+        | some a => (sd.filter (·.1 != c.id)).map fun (i, b) => (p, i, Report.hunks a (splitLines b))
+        | none => []
+      | none => []
+    | _, _ => []
+  (changed, sideH)
 
 /-- The line ops at a key of a grouped change (`lopsAt`). -/
 def lopsIn (g : EMap) : Path → List Lines.Op
@@ -596,10 +679,18 @@ def landReply (inp : Input) (json : Bool) (ws : String) (dir : String) (cid : Ch
     let p4J : Json.J := .arr (dropped.map fun (p, n) => .obj [("path", .str (pathStr p)), ("theorem", .str n)])
     (if dropped.isEmpty || retry then [] else [event inp.now "p4" [("workspace", .str ws), ("change", .num c.id),
       ("dropped", p4J)]]) ++
+    let (chg, sds) := reportHunks st src c r
+    let chgJ : Json.J := .arr (chg.map fun (p, d) => .obj [("path", .str (pathStr p)), ("diff", .str d)])
+    let sdsJ : Json.J := .arr (sds.map fun (p, i, d) => .obj [("path", .str (pathStr p)), ("change", .num i),
+      ("workspace", .str (agentOf S i)), ("diff", .str d)])
     (if json then [outJ (.obj ([("ok", .bool true), ("workspace", .str ws)] ++ reportJ src S c r ++
+      [("changed", chgJ), ("sides", sdsJ)] ++
       [("decl_stale", dwJ), ("p4_dropped", p4J), ("gate", .obj gv.fields)] ++ xj ++
       [("exit", .num code)]))]
-     else reportLines src S r ++ gv.lines.map (fun t => say (t ++ "\n")) ++ (dwit.map fun (j, ds) =>
+     else reportLines src S r ++
+      chg.map (fun (p, d) => say s!"--- {pathStr p}: changed on main since you read it (your file -> main)\n{d}\n") ++
+      sds.map (fun (p, i, d) => say s!"--- {pathStr p}: conflict, your side -> {changeLabel S i}'s side\n{d}\n") ++
+      gv.lines.map (fun t => say (t ++ "\n")) ++ (dwit.map fun (j, ds) =>
       say s!"decl-stale: {changeLabel S j} changed {", ".intercalate ds}, which this change uses\n") ++
       dropped.map fun (p, n) =>
         say s!"p4: kept main's proof of {n} ({pathStr p}); this change's proof of the same statement was dropped\n") ++
@@ -727,6 +818,121 @@ def landCheckedF (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (st : F
 
 @[csimp] theorem landChecked_eq_landCheckedF : @landChecked = @landCheckedF := rfl
 
+/-- C15b: the build-graph reads of a landing on base `on` with read set `rd`:
+the import closure, in Lake's graph `WS/.mochi/imports`, of the Lean files the
+workspace writes (`BuildGraph.lean`: `graph_flagged`, `land_graph_sound`).
+None without a graph. -/
+def buildReads (inp : Input) (st : FState) (on : Option ChangeId) (rd : List (List String)) :
+    List (List String) :=
+  if inp.imports.isEmpty then [] else
+  let v := match on with | some n => st.changeView n | none => st.headView
+  graphReads (parseGraph inp.imports) (builtRoots (fileAt v) inp.files) rd
+
+/-- The landing's reply with the build-graph reads `gr` reported (`build_reads`). -/
+def withBuildReads (json : Bool) (gr : List (List String))
+    (extra : FState → Change R → Report → List Action × List (String × J) × Nat) :
+    FState → Change R → Report → List Action × List (String × J) × Nat :=
+  fun st c r =>
+    let (ev, xj, code) := extra st c r
+    (ev ++ (if json || gr.isEmpty then [] else
+        [say s!"build graph: {gr.length} imported file(s) added to the read set\n"]),
+     xj ++ [("build_reads", .arr (gr.map fun p => .str (pathStr p)))], code)
+
+/-! ## C15c: the typed field merge of `lean-toolchain` and `lake-manifest.json`
+
+Those two paths have a field document (`Fields/Lake.lean`), and a landing
+reports which of its *fields* conflict: the change's base, `main` and the
+workspace go into `Fields.hist3`, and the kind's own `conflictKeys` comes out
+(`Fields/Three.lean`, whose `hist3_hist` makes that the serial specification
+of the two sides' edits). So two agents bumping different dependencies report
+nothing, and the same dependency to different revisions reports that one
+field and no other.
+
+The file's *bytes* are still merged by the lines kind. Moving the content
+itself into the fields kind needs `Registry.kindOf` to be a function of the
+tree, which `docs/architecture.md` plans through `.gitattributes`; that is a
+cross-cutting change to the path dispatch of the implementation, the forge and
+the fast store, reported to the lead rather than made inside C15c. Until then
+the typed verdict is derived data beside the landing, as the Lean facts are. -/
+
+/-- `true` for `lake-manifest.json`, `false` for `lean-toolchain`. -/
+def typedKind (p : List String) : Option Bool :=
+  match p.getLast? with
+  | some "lake-manifest.json" => some true
+  | some "lean-toolchain" => some false
+  | _ => none
+
+def bytesStr (b : Bytes) : Option String := String.fromUTF8? ⟨b.toArray⟩
+
+/-- The fields of a typed file's bytes; `none` if it does not parse, and then
+the typed layer declines and the lines merge stands. -/
+def typedFields (p : List String) (b : Bytes) : Option Fields.Fs := do
+  let s ← bytesStr b
+  match typedKind p with
+  | some true => (Fields.Lake.manifestOfFile s.toList).map Fields.Lake.Manifest.fields
+  | some false => some (Fields.Lake.toolchainFields (s.splitOn "\n"))
+  | none => none
+
+/-- A view's fields at a typed path; a file that is not there has no fields. -/
+def viewFields (v : FView) (p : List String) : Option Fields.Fs :=
+  match fileAt v p with
+  | none => some []
+  | some ls => typedFields p (joinLines ls)
+
+/-- The typed paths of a landing: those of the workspace and of `main`. -/
+def typedPaths (hv : FView) (files : List (List String × Bytes)) : List (List String) :=
+  ((files.map (·.1) ++ ((viewFiles hv).getD []).map (·.1)).filter
+    fun p => (typedKind p).isSome).eraseDups
+
+/-- The conflicted fields of each typed path, and the typed paths that did not
+parse (reported, never silently merged). -/
+def fieldStatus (st : FState) (on : Option ChangeId) (files : List (List String × Bytes)) :
+    List (List String × List (Fields.Key × Option Fields.Val × Option Fields.Val)) ×
+      List (List String) :=
+  let bv := match on with | some n => st.changeView n | none => st.headView
+  let hv := st.headView
+  let ps := typedPaths hv files
+  let step := fun (p : List String) =>
+    match viewFields bv p, viewFields hv p,
+        (match files.lookup p with | none => some [] | some b => typedFields p b) with
+    | some fb, some fh, some fn =>
+      let ks := Fields.conflictKeys (Fields.hist3 fb fh fn)
+      if ks.isEmpty then none else some (p, ks.map fun k => (k, Fields.dOf fh k, Fields.dOf fn k))
+    | _, _, _ => none
+  (ps.filterMap step,
+   ps.filter fun p => (viewFields bv p).isNone || (viewFields hv p).isNone ||
+     (match files.lookup p with | none => false | some b => (typedFields p b).isNone))
+
+/-- The landing's reply with C15c's typed field verdict reported: the
+conflicted fields per typed path, with both sides' values, as data in the
+reply and in the event log. A field conflict flags the landing (exit 3); it
+never blocks it (G5). -/
+def withFields (inp : Input) (json : Bool)
+    (fc : List (List String × List (Fields.Key × Option Fields.Val × Option Fields.Val)))
+    (un : List (List String))
+    (extra : FState → Change R → Report → List Action × List (String × J) × Nat) :
+    FState → Change R → Report → List Action × List (String × J) × Nat :=
+  fun st c r =>
+    let (ev, xj, code) := extra st c r
+    let fieldStr : Fields.Key → String := fun k => ".".intercalate k
+    let valS : Option Fields.Val → String := fun v => v.getD "removed"
+    let valJ : Option Fields.Val → J := fun v => match v with | none => .null | some x => .str x
+    let fcJ : J := .arr (fc.map fun (p, ks) => .obj
+      [("path", .str (pathStr p)),
+       ("fields", .arr (ks.map fun (k, a, b) => .obj
+         [("field", .str (fieldStr k)), ("main", valJ a), ("mine", valJ b)]))])
+    (ev ++
+      (if json then [] else fc.flatMap fun (p, ks) => ks.map fun (k, a, b) =>
+        say s!"field conflict: {pathStr p} {fieldStr k} (main {valS a}, yours {valS b})\n") ++
+      (if json then [] else un.map fun p =>
+        say s!"{pathStr p} did not parse as a typed file; merged as lines\n") ++
+      (if fc.isEmpty then [] else
+        [event inp.now "field_conflict" [("workspace", .str c.info.agent),
+          ("change", .num c.id), ("paths", fcJ)]]),
+     xj ++ [("field_conflicts", fcJ),
+            ("field_unparsed", .arr (un.map fun p => .str (pathStr p)))],
+     max code (if fc.isEmpty then exitOk else exitFlagged))
+
 /-- A retry: the reply of the landing of `c` on base `b`, from the store as it
 was just after it (with the snapshot's and merge's messages, as `landWith`
 prints them). -/
@@ -828,6 +1034,141 @@ def releaseActs (inp : Input) (json : Bool) (o l : Bytes) (st : FState) (ob a : 
   | some (_, _, none) => failA json s!"{ob} is not claimed"
   | none => failA json s!"unknown obligation {ob} (see mochi obligations)"
 
+/-! ## Refresh
+
+`mochi refresh WS` moves a workspace onto the head of `main` and keeps its
+edits, without landing anything: the cheap path after a stale flag with no
+conflict, so the agent re-runs its tests on `main` instead of handing off.
+
+The workspace is landed in memory exactly as `land` would land it
+(`landStore`: snapshot on its base, merge), and its files become that
+landing's `main`; the store is not written (`refresh_store`: nothing, or one
+`merge-heads` when `main` has several heads, as `workspace new --base head`).
+It is refused, and the workspace left alone, if that landing would conflict,
+if `main` already has an open conflict (exit 4, `refuseOpen`, `refresh_open`), or if a file read since the last landing (the pending read set) would change:
+the next landing's read set names files of its base, so every pending read
+must still be what the agent read (`refresh_reads`). It lists what changed
+between the old base and the new one in the files the base change read, as
+hunks, and the other changed files by name. -/
+
+/-- The files whose content differs between views `u` and `v`, as paths. -/
+def changedPaths (u v : FView) : List (List String) :=
+  let paths (w : FView) : List (List String) :=
+    let tops := (w.get treePath).treeOps.toList
+    match TreeK.flatten ⟨tops⟩ with
+    | none => []
+    | some t => ((liveFiles tops t).filter fun (_, p) => !p.contains ".mochi").map (·.2)
+  ((paths u ++ paths v).eraseDups).filter fun p => fileAt u p != fileAt v p
+
+/-- The workspace's writes to become `W`: changed or new files, and files `W` does not have removed. -/
+def syncActs (dir : String) (have_ W : List (List String × Bytes)) : List Action :=
+  (W.flatMap fun (p, b) => if have_.lookup p == some b then [] else [mkParent dir p, safeWrite (underDir dir p) b]) ++
+  (have_.filterMap fun (p, _) => if (W.lookup p).isSome then none else some (.rmtree (underDir dir p)))
+
+/-- The open flagged landings of workspace `w`. -/
+def openOf (st : FState) (w : String) : List String :=
+  match items st with
+  | .ok its => (its.filter fun it => it.isOpen && it.id.startsWith "L" &&
+      (match it.json with
+       | .obj fs => match fs.lookup "workspace" with
+         | some (.str x) => x == w
+         | _ => false
+       | _ => false)).map (·.id)
+  | .error _ => []
+
+/-- Refresh refused because `main` itself has open conflicts `cs` (file
+conflicts as `(F id, path)`), which the workspace's own edits did not make:
+a workspace holds one content per file, and `main` has none for a conflicted
+file, so there is nothing to refresh onto. Exit 4 (`exitOpen`, as `mochi
+conflicts` with an open item); only prints (`refuseOpen_prints`). -/
+def refuseOpen (json : Bool) (ws : String) (cs : List (Nat × List String)) : List Action :=
+  let shown := if cs.isEmpty then "the tree" else ", ".intercalate (cs.map fun (f, p) => s!"F{f} {pathStr p}")
+  (if json then
+    [outJ (.obj [("ok", .bool false), ("workspace", .str ws),
+      ("error", .str "main has open conflicts (not from your edits); resolve them first, or land your edits"),
+      ("conflicts", .arr (cs.map fun (f, p) => .obj [("id", .str s!"F{f}"), ("path", .str (pathStr p))])),
+      ("exit", .num exitOpen)])]
+   else
+    [.err (s!"refresh refused: main has open conflicts that are not from your edits ({shown}), so there is no " ++
+      s!"single main to move the workspace onto. Resolve them first (mochi conflicts; in a new workspace " ++
+      s!"on main, mochi resolve ID --workspace NEW), or land your edits as they are (mochi land {ws}); " ++
+      "your workspace is unchanged\n")]) ++ [.exit exitOpen]
+
+/-- Refresh onto head `h` of the store `o`/`l` (state `st`), from base `n`. -/
+def refreshOn (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (st : FState) (n h : ChangeId) :
+    List Action :=
+  let dir := wsDir ws
+  let cid := st.nextChange
+  let sa := landStore o l inp.files dir (wsId ws) "refresh" [] (some n) cid
+  if !snapAppends (sa.take 3) then failA json (errText sa) else
+  let d2 := (⟨o, l⟩ : Disk).performAll sa
+  match reportData d2.objs d2.log cid with
+  | .error e => failA json e
+  | .ok (st2, c, r) =>
+    if !r.conflicts.isEmpty then
+      let src2 := srcOfF st2
+      let (_, sds) := reportHunks st2 src2 c r
+      let cs := r.conflicts.map (showKey src2)
+      (if json then [outJ (.obj [("ok", .bool false), ("workspace", .str (wsId ws)),
+          ("error", .str "your edits conflict with main; land them (mochi land), then resolve"),
+          ("conflicts", .arr (cs.map .str)),
+          ("sides", .arr (sds.map fun (p, i, d) => .obj [("path", .str (pathStr p)), ("change", .num i),
+            ("workspace", .str (agentOf (storeOf st2) i)), ("diff", .str d)])), ("exit", .num exitFlagged)])]
+       else [.err s!"refresh refused: your edits conflict with main in {", ".intercalate cs}; land them (mochi land), then resolve\n"] ++
+        sds.map fun (p, i, d) => say s!"--- {pathStr p}: conflict, your side -> {changeLabel (storeOf st2) i}'s side\n{d}\n") ++
+      [.exit exitFlagged]
+    else
+    match viewFiles st2.headView with
+    | none => refuseOpen json (wsId ws) (conflictFiles st2)
+    | some W =>
+      let oldV := st.changeView n
+      let newV := st.changeView h
+      let moved := (parseReads inp.reads).filter fun p => fileAt oldV p != fileAt newV p
+      if !moved.isEmpty then
+        failA json s!"refresh refused: since your last landing you read {", ".intercalate (moved.map pathStr)}, which main has changed; land first (mochi land), then refresh"
+      else
+      let S := storeOf st
+      let src := srcOfF st
+      let based := ((S.find? (·.id == n)).map fun c0 =>
+        if c0.info.agent == wsId ws then c0.reads.filterMap (keyPath src) else []).getD []
+      let ch := changedPaths oldV newV
+      let shown := ch.filter (· ∈ based)
+      let others := ch.filter (· ∉ based)
+      let hs := shown.map fun p => (p, Report.hunks ((fileAt oldV p).getD []) ((fileAt newV p).getD []))
+      let opn := openOf st (wsId ws)
+      syncActs dir inp.files W ++
+      [safeWrite (baseFile dir) (Base.change h).render.toUTF8.toList] ++
+      (if json then [outJ (.obj [("ok", .bool true), ("workspace", .str (wsId ws)), ("from", .num n),
+          ("base", .num h),
+          ("changed", .arr (hs.map fun (p, d) => .obj [("path", .str (pathStr p)), ("diff", .str d)])),
+          ("also_changed", .arr (others.map fun p => .str (pathStr p))),
+          ("open", .arr (opn.map .str)), ("exit", .num exitOk)])]
+       else [say s!"workspace {wsId ws} moved from change {n} to change {h}, keeping its edits\n"] ++
+        hs.map (fun (p, d) => say s!"--- {pathStr p}: changed (your last read -> main)\n{d}\n") ++
+        (if others.isEmpty then [] else [say s!"also changed: {", ".intercalate (others.map pathStr)}\n"]) ++
+        (if opn.isEmpty then [] else
+          [say s!"next: run your tests here, then mochi resolve {" ".intercalate opn} --workspace {wsId ws}\n"])) ++
+      [event inp.now "refresh" [("workspace", .str (wsId ws)), ("from", .num n), ("base", .num h)], .exit exitOk]
+
+/-- `mochi refresh WS`. -/
+def refreshActs (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (st : FState) : List Action :=
+  let dir := wsDir ws
+  if (splitPath dir).contains ".mochi" then failA json "a workspace cannot be inside .mochi" else
+  match Base.parse inp.base with
+  | none => failA json s!"{ws} is not a workspace (no {baseFile dir}; use mochi workspace new)"
+  | some (.head _) => failA json "refresh needs a workspace based on a landed change; make a new workspace"
+  | some (.change n) =>
+    if !st.mainSet.contains n then failA json s!"change {n} has not landed" else
+    match st.frontier with
+    | [h] => refreshOn inp json ws o l st n h
+    | _ =>
+      let a1 := Fast.run (.mergeHeads (wsId ws) "merge heads") o l []
+      if !snapAppends a1 then noOut json a1 ++ failA json (errText a1) else
+      let d1 := (⟨o, l⟩ : Disk).performAll a1
+      match FState.load d1.objs d1.log with
+      | .error e => noOut json a1 ++ failA json e
+      | .ok st1 => noOut json a1 ++ refreshOn inp json ws d1.objs d1.log st1 n (st1.nextChange - 1)
+
 /-- An agent command on the loaded state `st` of the store `o`/`l` (C18:
 `mochid` keeps `st` loaded; `runA` loads it). -/
 def runAOn (cmd : ACmd) (inp : Input) (o l : Bytes) (st : FState) : List Action :=
@@ -859,8 +1200,13 @@ def runAOn (cmd : ACmd) (inp : Input) (o l : Bytes) (st : FState) : List Action 
         | none =>
         if !(baseOn st b).2 then
           failA json "main has moved since this workspace was checked out from the head; make a new workspace"
-        else landChecked inp json (wsId ws) o l st dir (ag.getD (wsId ws)) it (rd ++ parseReads inp.reads)
-          b (baseOn st b).1 st.nextChange fun _ _ _ => ([], [], exitOk)
+        else
+          let rd := rd ++ parseReads inp.reads
+          let gr := buildReads inp st (baseOn st b).1 rd
+          let fs := fieldStatus st (baseOn st b).1 inp.files
+          landChecked inp json (wsId ws) o l st dir (ag.getD (wsId ws)) it (rd ++ gr)
+            b (baseOn st b).1 st.nextChange
+            (withBuildReads json gr (withFields inp json fs.1 fs.2 fun _ _ _ => ([], [], exitOk)))
     | .resolve ids ws it rd _ =>
       let dir := wsDir ws
       if (splitPath dir).contains ".mochi" then failA json "a workspace cannot be inside .mochi" else
@@ -880,12 +1226,18 @@ def runAOn (cmd : ACmd) (inp : Input) (o l : Bytes) (st : FState) : List Action 
         | none =>
         if !(baseOn st b).2 then
           failA json "main has moved since this workspace was checked out from the head; make a new workspace"
-        else landChecked inp json (wsId ws) o l st dir (wsId ws) rit
-          (rd ++ parseReads inp.reads) b (baseOn st b).1 st.nextChange (resolveExtra inp.now (wsId ws) ids)
+        else
+          let rd := rd ++ parseReads inp.reads
+          let gr := buildReads inp st (baseOn st b).1 rd
+          let fs := fieldStatus st (baseOn st b).1 inp.files
+          landChecked inp json (wsId ws) o l st dir (wsId ws) rit
+            (rd ++ gr) b (baseOn st b).1 st.nextChange
+            (withBuildReads json gr (withFields inp json fs.1 fs.2 (resolveExtra inp.now (wsId ws) ids)))
     | .conflicts _ => conflictsActs json st
     | .obligations _ => obligationsActs json st
     | .claim ob ws _ => claimActs inp json o l st ob (wsId ws)
     | .release ob ws _ => releaseActs inp json o l st ob (wsId ws)
+    | .refresh ws _ => refreshActs inp json ws o l st
 
 /-- An agent command on the store `o`/`l`. -/
 def runA (cmd : ACmd) (inp : Input) (o l : Bytes) : List Action :=

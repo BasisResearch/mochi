@@ -200,9 +200,9 @@
     "group": "mogi (git)",
     "id": "C6",
     "title": "mogi full-history import into a Mochi store + GetPut",
-    "owner": "lead (sweep driver on the Air, imports on the box)",
-    "state": "active",
-    "blocked_on": "",
+    "owner": "lead",
+    "state": "blocked",
+    "blocked_on": "sweep driver paused when the Air's disk filled; restart it from the MBP",
     "dep": [
       "C5",
       "C2"
@@ -468,9 +468,9 @@
     "group": "Evaluation",
     "id": "E1",
     "title": "Experiment: Mochi vs git (vs jj) on parallel agent workloads: tokens, silent faults, time",
-    "owner": "lead",
+    "owner": "e1-claude (MBP, second)",
     "state": "active",
-    "blocked_on": "land-perf merge (with read-slice) deployed on the box; harness launches Claude agents with --settings /etc/mochi-evals/arm-X.json",
+    "blocked_on": "precise Python stale flags from agent-ux (C24); next pair on Haiku 4.5",
     "dep": [
       "C13"
     ],
@@ -479,14 +479,14 @@
     ],
     "crit": true,
     "done_when": "preregistered analysis committed; pilot (1 task set, K=3, A vs C, 2 reps) run and reported; full run sized from it",
-    "evidence": "budget: at most 15% of Kiran's max Claude usage; evals user logged in on the box (second); guards 45cd329/f4d6e93; local Qwen sweep: CPU caps ~14 tok/s total"
+    "evidence": "pilot 2/4 runs: git 2.05M tokens, 2/3 features pass; Mochi 4.20M, 3/3 pass, 80% of tokens after a likely false stale flag; budget 6.25M of 8.5M measured tokens"
   },
   {
     "group": "Proof-aware (Lean)",
     "id": "C14",
     "title": "P4 proof-irrelevant merge, P5 declaration-level read sets, P6 sorry obligations as a claimable work queue (agents claim/release obligations), through the landing engine",
     "owner": "m1-forge (MBP)",
-    "state": "active",
+    "state": "accepted",
     "blocked_on": "",
     "dep": [
       "C1",
@@ -498,14 +498,17 @@
     ],
     "crit": true,
     "done_when": "each property proved against the spec and exposed via land/forge; brute-force evidence first",
-    "evidence": "P5 DeclS1Span proved, both assumptions closed, showKey fix 2fb3eb0; waiting on merge after land-perf"
+    "evidence": "mochi:7 (P4, P5 DeclS1Span + both assumptions closed, P6 sorry queue)",
+    "accept_commit": "mochi:7 (P4, P5 DeclS1Span + both assumptions closed, P6 sorry queue)",
+    "accepted_at": "2026-12-07",
+    "accepted_by": "lead: full build + impl_check on MBP, deployed"
   },
   {
     "group": "Proof-aware (Lean)",
     "id": "C15",
     "title": "Shared Lake build cache (.olean etc.) as derived data keyed by input hashes",
-    "owner": "—",
-    "state": "canstart",
+    "owner": "lead (split into C15a-c)",
+    "state": "active",
     "blocked_on": "",
     "dep": [
       "C2"
@@ -538,7 +541,7 @@
     "id": "C17",
     "title": "Lean facts built into Mochi: run Lean's elaborator in-process (Mochi is Lean) and read decls, elaborated statement hashes, uses/deps, axioms, sorry from the Environment; incremental per declaration, optimised for landing/search (no lean4export)",
     "owner": "c17-lean-facts (vibux, second)",
-    "state": "active",
+    "state": "accepted",
     "blocked_on": "",
     "dep": [
       "C9"
@@ -548,7 +551,11 @@
       9
     ],
     "crit": true,
-    "done_when": "fact extractor instantiated in-process with its membership law proved; C9 queries, P1-P3 gates and C14 run on real Lean repos (incl. mochi spec/); incremental re-elaboration only of changed decls and dependents, measured; text reader only as fallback"
+    "done_when": "fact extractor instantiated in-process with its membership law proved; C9 queries, P1-P3 gates and C14 run on real Lean repos (incl. mochi spec/); incremental re-elaboration only of changed decls and dependents, measured; text reader only as fallback",
+    "accept_commit": "mochi:16",
+    "evidence": "mochi:16 Lean facts from the elaborator in process and the P1-P3 gate on mochi land",
+    "accepted_by": "lead",
+    "accepted_at": "2026-12-07"
   },
   {
     "group": "Agent surface (M1 round 2)",
@@ -567,13 +574,13 @@
     ],
     "crit": false,
     "done_when": "site serves forge answers for live repos; formalization tab computed by Mochi from its own repo (dogfood), not hand-maintained",
-    "evidence": "live at mochi.kirancodes.me (c4264ad, box glue 96269e5); next: raw files so README images load"
+    "evidence": "live: GitHub-style forge, highlighting, provenance gutter, outlines, proofs page (mochi:18, 20, 21)"
   },
   {
     "group": "Agent surface (M1 round 2)",
     "id": "C18",
     "title": "mochid + remote: canonical Mochi store served at mochi.kirancodes.me; mochi clone/pull and remote land/conflicts/resolve over HTTPS through the proved landing engine and store protocol; GitHub becomes a mogi-export mirror; then develop Mochi in Mochi",
-    "owner": "mochid (MBP)",
+    "owner": "mochid2 (MBP, second)",
     "state": "active",
     "blocked_on": "",
     "dep": [
@@ -587,14 +594,14 @@
     ],
     "crit": true,
     "done_when": "remote landing = local landing (proved), acked remote landings survive a server crash (reuses t10/t10_stable), wire format round-trip proved; mochid live on the box; GitHub mirror updated by mogi export after each landing; agents land Mochi's own development through it",
-    "evidence": "C18 core spec/Mochi/Remote (no sorry): remote_eq_local/client_performs/remote_effect (remote landing = local: same batch, same event lines, same client messages), decodeReq_encodeReq/decodeResp_encodeResp (wire round trip), proc_run + deliver_acked + acked_survives/reply_survives (mochid process is a walNext run; reply only after ack; acked landing survives crashes, from cli_t10), pull_eq/pullApply_batch; tools/remote_test.sh (18-command local-vs-remote differential, byte-identical stores; clone/pull) and tools/remote/crash_test.sh (150 landings, ~85 SIGKILLed mochid, all acked landings present) pass on macOS and the box; mochid live at https://mochi.kirancodes.me/api/ (systemd socket activation + Caddy, token for land), canonical store /srv/mochi, change 6 = git main 9a1a50f landed through it, public clone == git archive main; mirror: mogi export -> /srv/mochi-mirror mochi-main after each landing (push blocked: C18-B1); retries: Remote/Idem.lean land_twice/resolve_twice/remote_land_twice (a landing's request on the store with its batch appended appends nothing and replies with the original change id; with reply_survives covers a crash between durable append and reply; key = agent+intent+base+exact workspace, recorded by the landing itself; P4-rewritten landings excepted), tools/remote/retry_test.sh and crash_test.sh with retries (no landing made twice)"
+    "evidence": "daemon live with DoS limits; idempotent landing; open: deploys add merge-heads changes, local CLI blocks on the daemon lock, protocol version check"
   },
   {
     "group": "Agent surface (M1 round 2)",
     "id": "C19",
     "title": "land-perf: large landings in seconds (fast span table, @[csimp] decl reads), refinement kept",
     "owner": "land-perf (MBP, second)",
-    "state": "active",
+    "state": "accepted",
     "blocked_on": "",
     "dep": [
       "C18"
@@ -604,14 +611,17 @@
     ],
     "crit": false,
     "done_when": "landing main 3ba20be on the live store < 30 s; full build + impl_check + agent_workflow_test + remote_test green; merged with m1-mochid, m1-forge, read-slice",
-    "evidence": "c422295: ~10 s vs >10 min; now merging m1-mochid, m1-forge, read-slice"
+    "evidence": "mochi:7 (a 20,723-edit landing in 26 s through mochid, was >10 min)",
+    "accept_commit": "mochi:7 (a 20,723-edit landing in 26 s through mochid, was >10 min)",
+    "accepted_at": "2026-12-07",
+    "accepted_by": "lead: full build + impl_check on MBP, deployed"
   },
   {
     "group": "Agent surface (M1 round 2)",
     "id": "C20",
     "title": "Read set sliced from the workspace base (sound and precise), slicing moved into Lean",
     "owner": "read-slice (MBP, second)",
-    "state": "active",
+    "state": "accepted",
     "blocked_on": "",
     "dep": [
       "C13"
@@ -621,12 +631,15 @@
     ],
     "crit": false,
     "done_when": "read set = exactly the paths read since the workspace was created or last landed, proved; stress test with a twice-landing workspace",
-    "evidence": "done on branch read-slice; waiting on merge"
+    "evidence": "mochi:7 (read sets sliced from the workspace base, proved)",
+    "accept_commit": "mochi:7 (read sets sliced from the workspace base, proved)",
+    "accepted_at": "2026-12-07",
+    "accepted_by": "lead: full build + impl_check on MBP, deployed"
   },
   {
     "group": "Agent surface (M1 round 2)",
     "id": "C21",
-    "title": "Mochi read side in the browser (WebAssembly spike): size, load time, peak memory",
+    "title": "Index without per-edit past lists (memory) and iterative recursions, so forge reads run in the browser",
     "owner": "wasm-spike (MBP, second)",
     "state": "active",
     "blocked_on": "",
@@ -636,7 +649,7 @@
     ],
     "crit": false,
     "done_when": "docs/wasm-spike.md with build status, wasm size, load time and peak memory in node and Chrome vs native",
-    "evidence": ""
+    "evidence": "spike: 2.1 MB wasm, byte-identical answers; index 1.3-1.6 GB from 51M past-list cells"
   },
   {
     "group": "Agent surface (M1 round 2)",
@@ -671,6 +684,75 @@
     ],
     "crit": true,
     "done_when": "every new agent task starts from mochi workspace new --remote and lands through mochid; per-agent landings, stale flags and conflicts show in the forge; GitHub only receives the hourly mirror",
-    "evidence": "2026-12-07: lead workspace from the live server in 2.4 s (384 files, base 7); lake build inside it ok; this board change is the first lead landing through mochid"
+    "evidence": "agents land their own work in Mochi: e1-claude 10, 22; m1-search 16; c16 18-21; agent-ux 23-25; lead 8-14; box deploys from Mochi head; clients rebuilt from Mochi head"
+  },
+  {
+    "group": "Agent surface (M1 round 2)",
+    "id": "C24",
+    "title": "Fewer tokens for agents using Mochi: precise stale flags for Python, self-contained land reports, mochi refresh, agent skill and hooks",
+    "owner": "agent-ux (MBP, second)",
+    "state": "active",
+    "blocked_on": "",
+    "dep": [
+      "C23",
+      "E1"
+    ],
+    "stages": [
+      2
+    ],
+    "crit": true,
+    "done_when": "stale-flag precision measured on the pilot; reports self-contained; refresh lands; skill+hooks in the harness; next pilot pair shows the token effect",
+    "evidence": "mochi:23 resolve clears re-created stale reads; 24 self-contained land reports; 25 skill + hooks"
+  },
+  {
+    "group": "Proof-aware (Lean)",
+    "id": "C15a",
+    "title": "Lake build outputs as derived data: .olean/.ilean/traces addressed by input hashes, built once and shared by every workspace (mochi build-cache)",
+    "owner": "c15-cache (MBP, second)",
+    "state": "active",
+    "blocked_on": "",
+    "dep": [
+      "C15"
+    ],
+    "stages": [
+      2
+    ],
+    "crit": false,
+    "done_when": "a fresh workspace of Mochi's own repo gets every olean from the shared cache with no rebuild; a cache entry is used only when its input hashes match (stated and proved over the cache model; Lake's trace hashing in the TCB); measured cold vs cached build time on the box",
+    "evidence": "mochi build-cache get/put (docs/build-cache.md). Proved (spec/Mochi/BuildCache/Proof.lean): valid_recorded + get_sound (an entry is used only when its recorded input hashes, transitively, equal the workspace's; any index text), plan_nodup, plan_good_iff, put_valid/put_ordered/put_get. Brute force tools/build_cache_check.py; e2e tools/build_cache_test.sh; Lake trace hashing, olean portability, import scanner in TCB.md. Box: cold 46.8 s vs get 1.5 s + build 1.5 s = 2.9 s (16x); MBP: cold 48.6 s vs local --dir cache 5.4 s. Cache live at https://mochi.kirancodes.me/build-cache (filled by hand; after-land hook is the lead's call)."
+  },
+  {
+    "group": "Proof-aware (Lean)",
+    "id": "C15b",
+    "title": "Build-graph read sets: a change's read set includes the modules its built files import (from Lake's dependency graph), so a stale flag fires when an imported module changed",
+    "owner": "c15-graph (MBP, second)",
+    "state": "active",
+    "blocked_on": "",
+    "dep": [
+      "C15"
+    ],
+    "stages": [
+      2
+    ],
+    "crit": false,
+    "done_when": "land records module imports from lake as reads; a change whose imported module changed on main is flagged, proved sound against the import graph; tested on Mochi's spec/",
+    "evidence": ""
+  },
+  {
+    "group": "Proof-aware (Lean)",
+    "id": "C15c",
+    "title": "Typed merges for lean-toolchain and lake-manifest.json: a toolchain bump or dependency change is one structured change, and concurrent edits merge per field or conflict per field",
+    "owner": "c15-manifest (vibux, second)",
+    "state": "active",
+    "blocked_on": "",
+    "dep": [
+      "C15"
+    ],
+    "stages": [
+      2
+    ],
+    "crit": false,
+    "done_when": "manifest and toolchain merges are field-wise with a stated spec (brute force + proof); two agents bumping different deps merge cleanly, the same dep to different revs conflicts on that field only",
+    "evidence": ""
   }
 ]

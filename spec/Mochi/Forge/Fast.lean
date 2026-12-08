@@ -1,4 +1,5 @@
 import Mochi.Impl.Agent.Expand
+import Mochi.Forge.Thin
 import Mochi.Impl.Agent.Backend
 import Mochi.Impl.Fast.CkptRefine
 
@@ -11,7 +12,10 @@ same answers fast (dogfooding: Mochi's own repository is one change of about
 
 * **Expansion.** The source is read off the fast store with `srcOfF`, whose
   expansion of compact changes is linear (`Agent/Expand.lean`;
-  `srcOfF_eq`: it is `Src.ofF`).
+  `srcOfF_eq`: it is `Src.ofF`). Serving reads the thin source `srcOfT`,
+  which builds no op's past, since no query reads one (`Forge/Thin.lean`,
+  `answer_srcOfT`), and builds the owner index only for the queries that
+  use it (`usesIx`).
 * **Owner index.** `ownerIx src` maps (key, line id) to the first landed
   change that inserted it: derived data, a function of the store and `main`
   (index = f(log), as C9's). `ownerIx_get`: a lookup is `Repo.owner`, so
@@ -155,10 +159,18 @@ theorem answerIx_eq (src : Src) (q : Query) : answerIx src (ownerIx src) q = ans
 
 /-! ## Serving -/
 
-/-- What `mochi forge` prints for a loaded state. -/
+/-- The queries that read the owner index; the others are answered without
+building it (`answerIx_eq`). -/
+def usesIx : Query → Bool
+  | .blame _ | .bundle | .search _ => true
+  | _ => false
+
+/-- What `mochi forge` prints for a loaded state. The source is the thin one
+(`Thin.srcOfT`): no op's past is built, since no query reads it
+(`Thin.answer_srcOfT`). -/
 def serveSt (q : Query) (st : FState) : List Action :=
-  let src := srcOfF st
-  [say (encode (answerIx src (ownerIx src) q) ++ "\n")]
+  let src := Thin.srcOfT st
+  [say (encode (if usesIx q then answerIx src (ownerIx src) q else answer src q) ++ "\n")]
 
 /-- With the whole objects file and log: `Api.serve`, fast (`serveF_eq`). -/
 def serveF (q : Query) (o l : Bytes) : List Action :=
@@ -167,8 +179,9 @@ def serveF (q : Query) (o l : Bytes) : List Action :=
   | .ok st => serveSt q st
 
 theorem serveSt_eq (q : Query) (st : FState) : serveSt q st = [say (encode (answer (Src.ofF st) q) ++ "\n")] := by
-  show [say (encode (answerIx (srcOfF st) (ownerIx (srcOfF st)) q) ++ "\n")] = _
-  rw [answerIx_eq, Agent.srcOfF_eq]
+  show [say (encode (if usesIx q then answerIx (Thin.srcOfT st) (ownerIx (Thin.srcOfT st)) q
+    else answer (Thin.srcOfT st) q) ++ "\n")] = _
+  rw [answerIx_eq, ite_self, Thin.answer_srcOfT]
 
 theorem serveF_eq (q : Query) (o l : Bytes) : serveF q o l = serve q o l := by
   unfold serveF serve
@@ -223,7 +236,7 @@ theorem srcOfF_ckRel {A B : FState} (R : FState.CkRel A B) : srcOfF A = srcOfF B
   · funext x; rw [R.texts x]
 
 theorem serveSt_ckRel {A B : FState} (R : FState.CkRel A B) (q : Query) : serveSt q A = serveSt q B := by
-  unfold serveSt; rw [srcOfF_ckRel R]
+  unfold serveSt; rw [Thin.srcOfT_eq, Thin.srcOfT_eq, srcOfF_ckRel R]
 
 /-- **The checkpoint never changes what `mochi forge` prints.** On files
 `mochi` produced, the shell's checkpointed run prints exactly `Api.serve` of

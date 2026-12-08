@@ -93,3 +93,40 @@ saving = 1 − ratio_W1(C/X) and tax = ratio_W3(C/X) − 1, the 2.5th percentile
   `bin/land` for arm C assumes `mochi land --json` reports
   `{change, conflicts, flags}`; if C13 lands a different interface, adapting it
   is the one change to the harness allowed before the first arm-C run.
+
+## Amendments
+
+### 2026-12-07: arm C's paragraph and `bin/refresh` (approved by Kiran)
+
+Made after the pilot's first pair (`e1-pilot-A-W1-k3-s00-r0`, `e1-pilot-C-W1-k3-s00-r0`), which ran
+under the original protocol, and before its second pair and any confirmatory run. They go beyond the
+two things the Design section lets the pilot change; Kiran approved them. Analysis: `docs/e1-agent-ux.md`.
+
+1. **Arm C gets `bin/refresh`** (`runtools.py refresh` → `mochi refresh <ws> --json`): it moves the
+   workspace onto the current `main` and keeps its edits. Why: after a stale-only flag, an agent
+   otherwise needs a fresh workspace and its checks to pick up `main`; refresh is one call. It is the
+   only new tool.
+2. **Arm C's version-control paragraph is corrected** (`prepare_run.py` `VCS["C"]`, agent-ux's draft
+   plus one sentence on `bin/refresh`). Why: the old text said `bin/land` "moves this workspace onto
+   the new `main`"; it does not: only the base moves, and the files stay the agent's. The new text
+   says so, and that the land report carries the changed lines and both sides of each conflict, so
+   the agent need not re-read whole files. It drops the pointer to `.mochi/conflicts/`, which the
+   report's sides replace.
+
+Recorded with them (not protocol changes, or the same in every arm):
+
+- **Mochi on the box** is head through change 34. It has two fixes the first pair lacked:
+  change 23 (a stale flag whose files a resolution re-created could never be resolved, so the
+  first pair's L5 and L7 stayed open; replaying that store with the new binary resolves both by
+  change 9) and change 24 (`changed` and `sides` in the land report).
+- **The model:** the first pair ran the profile's default, `claude-opus-5-5`. The pilot's second pair
+  and the full run use `claude-haiku-4-5-20251001` in every arm (`prepare_run.py --model`, recorded in
+  run.json), with a small replication on the current model.
+- **Hooks:** agent-ux's guidance hooks (`docs/agent-skill.md`) are not approved, so neither arm has them.
+  Both arms keep only the harness's own hooks, identical but for the arm letter: the VCS guard
+  (PreToolUse) and the measurement hooks (SessionStart and Stop log events, the status line records
+  usage), none of which adds anything to the agent's context.
+- **Every arm, since the first pair:** the task's test env is prebuilt outside the workspaces
+  (`/opt/e1-env/<repo>`, on PATH) with `TZ=UTC` as in CooperBench's grading images, and the eval user
+  has a neutral git identity (in the first pair arm A's agents had to work one out).
+- **Budget:** measured tokens, at most 8.5M for 15% of the weekly maximum (`meter.py`).

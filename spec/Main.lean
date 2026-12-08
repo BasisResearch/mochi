@@ -1,6 +1,7 @@
 import Mochi.Impl.Fast.CkptB
 import Mochi.Crash.Cli
 import Mochi.Crash.Ckpt
+import Mochi.Crash.LockFree
 import Mochi.Search.Cli
 import Mochi.Forge.Api
 import Mochi.Shell.ReadHook
@@ -10,6 +11,7 @@ import Mochi.Shell.Store
 import Mochi.Remote.Server
 import Mochi.Forge.Site
 import Std.Time
+import Mochi.Shell.BuildCache
 
 /-!
 # The `mochi` executable: the I/O shell
@@ -29,6 +31,70 @@ after the command's batch is acknowledged, by `Mochi.Crash.ckNext`
 
 open Mochi.Impl Mochi.Impl.Cli
 
+/-! ## The store lock
+
+`main` takes the store lock without waiting. If another process holds it (the
+`mochid` daemon holds it for its whole life), a command runs on a lock-free
+read of the store (`Crash.lockFree`, `lockFree_clean`) if all it does is
+print; a command that would write waits up to `MOCHI_LOCK_WAIT` seconds
+(default 5) for the lock, then fails with a message instead of blocking. -/
+
+/-- The lock this process holds, if any. -/
+initialize heldLock : IO.Ref (Option IO.FS.Handle) ← IO.mkRef none
+/-- Another process held the store lock when this one started. -/
+initialize storeBusy : IO.Ref Bool ← IO.mkRef false
+
+def busyWrite : String :=
+  "error: the store is locked by another process (the mochid daemon holds it while it serves this store); " ++
+  "this command writes, so run it through the daemon with --remote URL (agent commands), " ++
+  "or stop the process that holds the lock\n"
+
+/-- Take the lock if it is free; wait up to `MOCHI_LOCK_WAIT` seconds (default 5). -/
+def waitLock : IO Bool := do
+  unless ← storeBusy.get do return true
+  let secs := ((← IO.getEnv "MOCHI_LOCK_WAIT").bind String.toNat?).getD 5
+  for _ in [0:secs * 10 + 1] do
+    if let .ok h ← tryLockStore then
+      heldLock.set h; storeBusy.set false; return true
+    IO.sleep 100
+  return false
+
+/-- A lock-free read of the store (`Crash.lockFree`): log, objects, marker, log;
+read again while a change is in flight, for up to about 10 s. -/
+partial def readLockFree (tries : Nat) : IO (Option (Bytes × Bytes)) := do
+  let l1 ← sys (.read Mochi.Crash.logF)
+  let o ← sys (.read Mochi.Crash.objF)
+  let m ← sys (.read Mochi.Crash.dirtyF)
+  let l2 ← sys (.read Mochi.Crash.logF)
+  if let (.data a, .data b, .data c) := (l1, o, l2) then
+    if let some r := Mochi.Crash.lockFree a b m c then return some r
+  if tries = 0 then return none
+  IO.sleep 50
+  readLockFree (tries - 1)
+
+/-- Messages that only print. -/
+def printsOnly (msgs : List Action) : Bool :=
+  msgs.all fun a => match a with | .out _ | .err _ | .exit _ => true | _ => false
+
+/-- One store command: `runProc` under the lock; without it (another process
+holds it), `make` on a lock-free read if it has no batch and only prints, else
+the lock after `waitLock`, else a message. No checkpoint is written without
+the lock. -/
+def runStore (make : Bytes → Bytes → Option Mochi.Crash.Batch × List Action × List ByteArray) :
+    IO UInt32 := do
+  unless ← storeBusy.get do return ← runProc make .bootO (none, [], []) false
+  let some (co, cl) ← readLockFree 200 | do
+    (← IO.getStderr).putStr ("error: the store is locked by another process and kept changing " ++
+      "while this command read it; try again\n"); return 1
+  match make co cl with
+  | (none, msgs, _) =>
+    if printsOnly msgs then return codeOf msgs (← performAll msgs)
+    if ← waitLock then return ← runProc make .bootO (none, [], []) false
+    (← IO.getStderr).putStr busyWrite; return 1
+  | (some _, _, _) =>
+    if ← waitLock then return ← runProc make .bootO (none, [], []) false
+    (← IO.getStderr).putStr busyWrite; return 1
+
 /-- `mochi forge QUERY`: one read-only process of the store protocol. Its
 `make` runs `Forge.Fast.serveC` as `shellServe` does: through the checkpoint
 `.mochi/head` without the objects first, with them if asked
@@ -45,7 +111,7 @@ def forge (qs : List String) : IO UInt32 := do
         | [.needObjects] => Mochi.Forge.Site.serveSiteC ck cl (some co)
         | acts => acts
       (none, acts.filterMap fun a => match a with | .act x => some x | _ => none, [])
-    return ← runProc make .bootO (none, [], []) false
+    return ← runStore make
   let some q := Mochi.Forge.Api.parseQuery qs | do
     (← IO.getStderr).putStr Mochi.Forge.Api.usage; return 2
   unless ← (mochiDir : System.FilePath).pathExists do
@@ -58,7 +124,7 @@ def forge (qs : List String) : IO UInt32 := do
     let plain := acts.filterMap fun a => match a with | .act x => some x | _ => none
     let (b, m) := Mochi.Crash.batchOf plain
     (b, m, [])
-  runProc make .bootO (none, [], []) false
+  runStore make
 
 /-- What the shell reads for an agent command: the walk of its directory
 (`ACmd.dir?`) if it exists, its `.mochi/base` and `.mochi/reads` (empty if
@@ -72,7 +138,7 @@ def agentInput (cmd : Mochi.Impl.Agent.ACmd) : IO Mochi.Impl.Agent.Input := do
       -- below opens them all, and the barrier, which the landing records as the next start mark;
       -- otherwise `.mochi/reads`. Rendered one workspace-relative path per line (`parseReads`).
       let captured ← match cmd with
-        | .land .. | .resolve .. => ReadHook.capturedReads d
+        | .land .. | .resolve .. | .refresh .. => ReadHook.capturedReads d
         | _ => pure none
       let reads ← match captured with
         | some (rs, _) => pure (String.join (rs.map fun r => "/".intercalate r ++ "\n")).toUTF8.toList
@@ -83,8 +149,10 @@ def agentInput (cmd : Mochi.Impl.Agent.ACmd) : IO Mochi.Impl.Agent.Input := do
       let facts ← readOrEmpty Mochi.Impl.Agent.factsFile
       let wsFacts ← readOrEmpty (Mochi.Impl.Agent.wsFactsFile d)
       let base ← readOrEmpty (Mochi.Impl.Agent.baseFile d)
+      -- C15b: Lake's import graph of the workspace (`tools/lake_imports.sh`)
+      let imports ← readOrEmpty (Mochi.Impl.Agent.importsFile d)
       let mark := match captured with | some (_, m) => m | none => ""
-      inp := { inp with files := ← walk d [], base, reads, pinned, facts, wsFacts, mark }
+      inp := { inp with files := ← walk d [], base, reads, pinned, facts, wsFacts, mark, imports }
   let now ← Std.Time.Timestamp.now
   return { inp with now := now.toMillisecondsSinceUnixEpoch.toInt.toNat }
 
@@ -94,8 +162,7 @@ directory (`ACmd.dir?`) if it exists, reads its `.mochi/base` and `.mochi/reads`
 (empty if absent) and the clock; the core decides everything else. -/
 def agent (cmd : Mochi.Impl.Agent.ACmd) : IO UInt32 := do
   let inp' ← agentInput cmd
-  runProc (fun co cl => let (b, m) := Mochi.Crash.batchOf (Mochi.Impl.Agent.runA cmd inp' co cl); (b, m, []))
-    .bootO (none, [], []) false
+  runStore (fun co cl => let (b, m) := Mochi.Crash.batchOf (Mochi.Impl.Agent.runA cmd inp' co cl); (b, m, []))
 
 /-! ## Remote commands (C18)
 
@@ -144,6 +211,7 @@ def remoteAgent (url : String) (cmd : Mochi.Impl.Agent.ACmd) : IO UInt32 := do
   match ← httpPost (Mochi.Remote.endpoint url) req.toByteArray with
   | .error e => (← IO.getStderr).putStr e; return 1
   | .ok b =>
+    if let some m := Mochi.Remote.versionError b.toList then (← IO.getStderr).putStr ("error: " ++ m); return 1
     let acts := Mochi.Remote.clientActs cmd (Mochi.Remote.decodeResp b.toList)
     let ok ← performAll acts
     return codeOf acts ok
@@ -159,11 +227,13 @@ partial def bootRead (c : Mochi.Crash.Ctl) : IO (Option (Bytes × Bytes)) :=
 /-- `mochi pull`: the remote's changes after the local store's, appended as
 one batch of the store protocol. -/
 def pull (url : String) : IO UInt32 := do
+  unless ← waitLock do (← IO.getStderr).putStr busyWrite; return 1
   let some (co, cl) ← bootRead .bootO | do
     (← IO.getStderr).putStr "error: a system call failed; the next mochi command will recover the store\n"; return 1
   match ← httpPost (Mochi.Remote.readEndpoint url) (Mochi.Remote.encodeReq (Mochi.Remote.pullReq co cl)).toByteArray with
   | .error e => (← IO.getStderr).putStr e; return 1
   | .ok b =>
+    if let some m := Mochi.Remote.versionError b.toList then (← IO.getStderr).putStr ("error: " ++ m); return 1
     let some r := Mochi.Remote.decodeResp b.toList | do
       (← IO.getStderr).putStr "error: malformed reply from the remote\n"; return 1
     runProc (fun co' cl' => let (b, m) := Mochi.Remote.pullMake co cl r co' cl'; (b, m, [])) .bootO (none, [], []) false
@@ -174,6 +244,7 @@ def clone (url dir : String) : IO UInt32 := do
     (← IO.getStderr).putStr s!"error: {dir} already has a store\n"; return 1
   IO.FS.createDirAll dir
   IO.Process.setCurrentDir dir
+  heldLock.set none; storeBusy.set false
   let code ← pull url
   if code = 0 then IO.FS.writeFile Mochi.Remote.remoteFile (url ++ "\n")
   return code
@@ -196,11 +267,13 @@ def run (args : List String) : IO UInt32 := do
       | _ => savedRemote
     let some url := url | do (← IO.getStderr).putStr "usage: mochi pull [URL]\n"; return 2
     return ← pull url
+  | "build-cache" :: rest => return ← Mochi.Shell.BuildCache.main rest
   | _ => pure ()
   if let (some url, "search" :: q) := Mochi.Remote.takeRemote args then
     match ← httpPost (Mochi.Remote.readEndpoint url) (Mochi.Remote.encodeReq (.search q)).toByteArray with
     | .error e => (← IO.getStderr).putStr e; return 1
     | .ok b =>
+      if let some m := Mochi.Remote.versionError b.toList then (← IO.getStderr).putStr ("error: " ++ m); return 1
       let acts := Mochi.Remote.readActs (Mochi.Remote.decodeResp b.toList)
       return codeOf acts (← performAll acts)
   if let (some url, rest) := Mochi.Remote.takeRemote args then
@@ -216,7 +289,7 @@ def run (args : List String) : IO UInt32 := do
   if let "search" :: rest := args then
     unless ← (mochiDir : System.FilePath).pathExists do
       (← IO.getStderr).putStr "error: no .mochi here (run `mochi init`)\n"; return 1
-    return ← runProc (fun co cl => (none, Mochi.Search.run rest co cl, [])) .bootO (none, [], []) false
+    return ← runStore (fun co cl => (none, Mochi.Search.run rest co cl, []))
   if let "forge" :: qs := args then return ← forge qs
   let some cmd := parse args | do
     (← IO.getStderr).putStr usage; (← IO.getStderr).putStr Mochi.Impl.Agent.usageA; return 2
@@ -243,12 +316,16 @@ def run (args : List String) : IO UInt32 := do
       let hs := acts.filterMap fun a => match a with | .writeHead b => some b | _ => none
       let (b, msgs) := Mochi.Crash.batchOf plain
       (b, msgs, hs)
-  runProc make .bootO (none, [], []) false
+  runStore make
 
 def main (args : List String) : IO UInt32 := do
   ReadHook.registerPid   -- Linux read-set capture: mochi's own reads are not the agent's (docs/linux.md)
-  let lock ← lockStore
+  -- never wait for the lock here: a command that only reads runs without it while another
+  -- process (the mochid daemon) holds it; one that writes waits a little, then says why not
+  match ← tryLockStore with
+  | .ok h => heldLock.set h
+  | .error () => storeBusy.set true
   let code ← run args
   -- the handle is used here, so it stays open (and locked) until now
-  if let some h := lock then h.unlock
+  if let some h ← heldLock.get then h.unlock
   return code

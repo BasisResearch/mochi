@@ -31,6 +31,32 @@ def expandEditsF (base : Path → List Nat) : Acc → List CEdit → List (Edit 
       | .line k ks i r => ⟨k :: ks, (⟨i, r, past⟩ : Lines.Op)⟩
     ed :: expandEditsF base (acc.insert e.key (x.1, x.2.push e.id)) es
 
+/-- `expandEditsF` as a loop (`expandEditsF_eq_TR`). -/
+def expandEditsFTR (base : Path → List Nat) (acc : Acc) (es : List CEdit) : List (Edit repoRegistry) :=
+  go acc es #[]
+where
+  go : Acc → List CEdit → Array (Edit repoRegistry) → List (Edit repoRegistry)
+  | _, [], out => out.toList
+  | acc, e :: es, out =>
+    let x := match acc[e.key]? with
+      | some x => x
+      | none => (base e.key, #[])
+    let past := x.1 ++ x.2.toList
+    let ed : Edit repoRegistry := match e with
+      | .tree i r => ⟨[], (⟨i, r, past⟩ : Tree.Op)⟩
+      | .line k ks i r => ⟨k :: ks, (⟨i, r, past⟩ : Lines.Op)⟩
+    go (acc.insert e.key (x.1, x.2.push e.id)) es (out.push ed)
+
+theorem expandEditsFTR_go (base : Path → List Nat) : ∀ (acc : Acc) (es : List CEdit) (out : Array (Edit repoRegistry)),
+    expandEditsFTR.go base acc es out = out.toList ++ expandEditsF base acc es
+  | _, [], out => by simp [expandEditsFTR.go, expandEditsF]
+  | acc, e :: es, out => by
+    simp only [expandEditsFTR.go, expandEditsF, expandEditsFTR_go base _ es]
+    simp
+
+@[csimp] theorem expandEditsF_eq_TR : @expandEditsF = @expandEditsFTR := by
+  funext base acc es; simp [expandEditsFTR, expandEditsFTR_go]
+
 /-- The accumulator holds, per key, the base and the earlier edits' ids. -/
 def AccOK (base : Path → List Nat) (acc : Acc) (done : List CEdit) : Prop :=
   ∀ k, (acc.getD k (base k, #[])).1 = base k ∧

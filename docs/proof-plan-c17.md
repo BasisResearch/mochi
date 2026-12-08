@@ -369,31 +369,64 @@ the differential form of `incrRaw_eq`.
   command-level incrementality (`runFrontend`'s `--incr-load`) would cut a
   changed module down to the commands after the first edit; nothing above
   needs to change for it.
-- **Memory: the projection is fine, elaboration is not.** The two look alike
-  in `ps` and are not the same thing.
+- **Memory: where it goes, and what can be done.** All figures below are
+  `RssAnon` from `/proc/self/status`. The earlier C17 figures used RSS, which
+  conflates anonymous with file-backed pages, and that is why the first
+  diagnosis was wrong.
 
-  Each `importModules` maps its modules' regions afresh and never unmaps them
-  when the environment is dropped, which shows up as about **572 MB of RSS
-  per import** of `Mochi.Impl.Fast.Store`'s closure (the same with
-  `loadExts := false`). But those are *file-backed* pages: reading `spec/`'s
-  14 programs, anonymous memory stayed flat at 13-14 GB with 82 GB available
-  throughout, and RSS fell back between programs. So the projection path
-  needs no fix, and `Environment.freeRegions` — which does reclaim the RSS in
-  isolation, 20 imports flat at 2.1 GB instead of 13 GB — buys nothing real
-  there and is **not safe**: freeing and then importing or elaborating again
-  segfaults (SIGSEGV part-way through the 14 programs, and immediately after
-  `runFrontend`), because a module's initializers leave global state holding
-  region objects. Forcing the projection before freeing does not help; what
-  dangles is Lean's state, not ours. Nothing is freed.
+  **The leak is `importModules` reading compacted regions into anonymous
+  memory and never returning it when the environment is dropped.** Measured
+  on `Mochi.Impl.Fast.Store`'s closure, importing it repeatedly in one
+  process:
 
-  Elaboration is the real cost: anonymous memory reached 60 GB after 100 of
-  `spec/`'s modules in one process, because each `runFrontend` retains
-  elaboration state as well. That is why `elabSlice` runs one process per
-  ~20 modules. What did improve is the loop that matters: the incremental
-  cache now persists in `.mochi/facts-cache/cache.bin`
-  (`parseCache_render`), so the modules an edit did not touch are not
-  re-elaborated by the next process either, which is what makes the gate
-  cheap per landing.
+  | | per import | after 6 imports |
+  | --- | --- | --- |
+  | `loadExts := true`, initializers on | +570 MB | 3423 MB |
+  | `loadExts := false`, initializers off | +570 MB | 3423 MB |
+  | with `Environment.freeRegions` | 0 | **562 MB, flat** |
+
+  So it is not the extension state, not the initializers, and not Lean's
+  builtins: it is the region read, and `freeRegions` reclaims *all* of it.
+  There is no second leak — that accounts for the whole 60 GB.
+
+  **`freeRegions` cannot be used on the elaboration path.** After
+  `runFrontend` it reclaims nothing (545 → 545 MB) and segfaults a few
+  modules later: the elaborated environment is not the handle that owns the
+  regions, and something still points into them. `Elab.async := false` stops
+  the crash but still reclaims nothing, and the cost stays ~425 MB per module
+  (8.5 GB after 20). `ImportArtifacts`, which `runFrontend` accepts, is only
+  a set of file paths, so it cannot hand over already-loaded regions either.
+
+  **Not re-importing works, but Lean forbids it.** Importing the toolchain
+  once and running each module's commands on top of one accumulating
+  environment (`rawShared`: `Parser.parseHeader` to skip the module's own
+  `import` lines, then `Elab.IO.processCommands`) costs **3.5 MB per module
+  instead of 570** — 3191 MB at 140 modules of `spec/`, against about 60 GB
+  the other way. But 35 of those 140 modules fail, and the dominant cause is
+  a **`PANIC` in Lean's `AsyncConsts.add`: "duplicate normalized declaration
+  name"**, because Lean normalises away the `_private.<Module>.0.` prefix and
+  two modules that each generate a `match_1.eq_1` for the same function then
+  collide. Skipping the header also loses `import all`'s access to another
+  module's private names. Lean assumes one module per environment, and that
+  cannot be worked around from outside it.
+
+  **So the bound is explicit instead of guessed.** `elabUntil` elaborates
+  modules while `rssAnonMB` stays under a budget and reports where to resume;
+  `factscheck budget DIR FROM MB` drives one pass and a loop that runs until
+  the index reaches the end always makes progress. Measured on `spec/` with
+  an 8000 MB budget: **266 modules in 18 processes, 7 min 48 s, peak 9619 MB,
+  266 oleans**, with slices of 2 to 20 modules — sized by what the modules
+  actually cost rather than by a fixed count, so the heavy proof files get
+  short slices automatically. Peak runs about one module over the budget,
+  because the check is between modules and a module costs its import plus its
+  own elaboration; set the budget that much below the real limit.
+
+  `rawShared` stays as the measurement that shows what Lean would have to
+  change for one process to be enough — a way to share loaded regions
+  between imports, or to free them safely — and `factscheck shared` is how a
+  repository finds out whether it trips the invariant.
+  `tools/lean/import_leak.lean` is the minimal reproduction: 573 MB per
+  import unbounded, flat with `freeRegions`.
 
 - **A repository's `#eval`s run.** Elaborating a file runs it, so a full
   extraction of `spec/` pays for `Mochi/Search/Check.lean`'s 300-case

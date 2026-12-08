@@ -1,23 +1,29 @@
 #!/bin/sh
 # Deploy the box from the canonical Mochi store (C23: Mochi develops in Mochi).
-# Run as root on the box. Checks out Mochi's head through the local mochid, builds
-# mochi, mochid and mogi there, points /srv/mochid-src at that checkout and runs
-# install.sh, then restarts whichever mochid mode is enabled. Undo: the previous
-# binaries are kept in /root/bin-prev.
+# Run as root on the box. Checks out Mochi's head read-only (a clone over the
+# public /api/v1/read endpoint, then a workspace in that throwaway clone: if main
+# has several heads, the merge-heads change is made in the clone, never on the
+# canonical store), builds mochi, mochid and mogi there, points /srv/mochid-src
+# at that checkout and runs install.sh, then restarts whichever mochid mode is
+# enabled. If the wire protocol's version changed, it says so: every client must
+# be rebuilt (old clients are told "upgrade your mochi client"). Undo: the
+# previous binaries are kept in /root/bin-prev.
 set -e
 export HOME=/root PATH=/root/.elan/bin:$PATH
 B=/srv/mochi-build; M=/srv/mochid/bin/mochi; URL=http://127.0.0.1:7878
-export MOCHI_TOKEN=$(cat /etc/caddy/mochi-token)
 n=deploy-$(date +%s)
 rm -rf $B.new && mkdir -p $B.new && cd $B.new
-$M workspace new $n --base head --remote $URL
+$M clone $URL store >/dev/null
+(cd store && $M workspace new $n --base head)
+mv store/ws/$n ws-$n && mkdir -p ws && mv ws-$n ws/$n
 [ -d $B/src/spec/.lake ] && cp -a $B/src/spec/.lake ws/$n/spec/
 (cd ws/$n/spec && lake build mochi mochid mogi 2>&1 | tail -1)
+wire() { sed -n 's/^def version : UInt8 := \([0-9]*\).*/\1/p' "$1/spec/Mochi/Remote/Wire.lean" 2>/dev/null; }
+vold=$(wire /srv/mochid-src); vnew=$(wire ws/$n)
 mkdir -p /root/bin-prev && cp -p /srv/mochid/bin/* /root/bin-prev/
 rm -rf $B.old; [ -e $B ] && mv $B $B.old
 mkdir -p $B && mv ws/$n $B/src
 cd / && rm -rf $B.new $B.old
-$M workspace rm $n --remote $URL >/dev/null 2>&1 || true   # forget the workspace; the files now live in $B/src
 # /srv/mochid-src was a git checkout before C23; keep it aside once, then it is a link
 [ -L /srv/mochid-src ] || { rm -rf /srv/mochid-src.git; mv /srv/mochid-src /srv/mochid-src.git; }
 ln -sfn $B/src /srv/mochid-src
@@ -25,4 +31,9 @@ ln -sfn $B/src /srv/mochid-src
 ln -sfn /srv/mochid-src /srv/mochi-site-src
 sh /srv/mochid-src/tools/site/mochid/install.sh
 if systemctl is-enabled -q mochid.service 2>/dev/null; then systemctl restart mochid.service; else systemctl restart mochid.socket; fi
-echo "deployed Mochi head (workspace $n)"
+echo "deployed Mochi head (checkout $n, read-only)"
+if [ "$vold" != "$vnew" ]; then
+  echo "*** THE WIRE PROTOCOL CHANGED (version ${vold:-?} -> ${vnew:-?}): tell the lead. Every mochi client"
+  echo "*** must be rebuilt from this head (cd spec && lake build mochi); old clients are refused with"
+  echo "*** \"upgrade your mochi client\"."
+fi

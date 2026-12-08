@@ -45,13 +45,15 @@ evals, with bin/, nogit/ and prompts/ left root-owned, and is linked from
 /root/e1runs/<run> for the experiment page.
 
 Usage: prepare_run.py RUN_ID [--root DIR] [--source DIR] [--harness opencode|claude]
-                     [--owner USER] [--profile NAME] [--synthetic FILE --arm X]
+                     [--owner USER] [--profile NAME] [--model ID] [--synthetic FILE --arm X]
   --root      default: claude harness on the box /home/evals/e1runs; else /root/e1runs where
               /root is writable (the box; the site reads it), else tools/experiment/e1runs
   --source    use this local git repo instead of cloning the task's upstream
               (tests and the harness's self-test)
   --owner     chown the run to USER (default `evals` for the claude harness when run as root)
   --profile   the agent-profile to run (default `second`)
+  --model     the Claude model every role runs (`agent-profile run <profile> --model ID`), e.g.
+              claude-haiku-4-5-20251001; recorded in run.json "model" (null: the profile's default)
   --synthetic a dry-run task set (synthetic/*.json: files, tasks, tests; workload W0) instead of
               the schedule; RUN_ID is then e1-dry-<arm>-W0-k<k>-s00-r<n>, the arm from --arm
 Arm C needs `mochi` (or $MOCHI) and, on Linux, `mochi-reads` (or $MOCHI_READS).
@@ -101,7 +103,8 @@ def cached_clone(root, url):
     cache = root / ".cache" / re.sub(r"\W+", "_", url)
     if not cache.exists():
         cache.parent.mkdir(parents=True, exist_ok=True)
-        sh("git", "clone", "-q", "--bare", "--filter=blob:none", url, str(cache))
+        # full, not --filter=blob:none: a bare clone made from a partial clone has no blobs
+        sh("git", "clone", "-q", "--bare", url, str(cache))
     return cache
 
 
@@ -157,13 +160,16 @@ VCS = {
          "it, the queue gives it to the resolver, whose job that is; you may also fix it yourself and land again.",
     "C": "Version control: this directory is a Mochi workspace started from `main`; it is not a git repository and "
          "git is not available. When your work is ready, run `../bin/land`: it records the workspace as a change "
-         "and lands it on `main` (`mochi land`), which never blocks, and moves this workspace onto the new `main`. "
-         "It reports conflicts and stale flags (a file you read changed on `main` since you started). "
-         "`../bin/conflicts` lists what is open (conflicted files F<n>, flagged landings L<n>). To resolve, run "
-         "`../bin/fresh <name>` for a new workspace `../<name>` on the current `main` (a conflicted file is written as "
-         "one side; every side is in `.mochi/conflicts/`), fix the files there, run the tests, and run "
-         "`../bin/resolve <id>...` from it. Resolve them yourself or run `../bin/handoff \"<what>\"` to give them to "
-         "the resolver.",
+         "and lands it on `main` (`mochi land`), which never blocks; your files stay as they are and only the "
+         "workspace's base moves to the new `main`. It reports conflicts and stale flags (a file you read changed on "
+         "`main` since you started), with the changed lines and both sides of each conflict, so you need not re-read "
+         "whole files. `../bin/refresh` moves this workspace onto the current `main` and keeps your edits (it refuses "
+         "if they conflict with `main`, or if `main` changed a file you read since your last landing; then land "
+         "first). `../bin/conflicts` lists what is open (conflicted files F<n>, flagged landings L<n>). To resolve, "
+         "run `../bin/fresh <name>` for a new workspace `../<name>` on the current `main` (a conflicted file is "
+         "written as one side), fix the files there, run the tests, and run `../bin/resolve <id>...` from it. "
+         "Resolve them yourself or run `../bin/handoff \"<what>\"` to give them to the resolver.",
+    # arm C's paragraph: PREREG amendment 2026-12-07 (agent-ux's draft, docs/e1-agent-ux.md, plus refresh)
     "D": "Version control: this directory is a jj workspace started from `main` (see `jj help`). Describe your "
          "change, then run `../bin/land`: it rebases your change onto `main` and moves `main` to it; jj records any "
          "conflict in the commit instead of stopping. Resolve conflicts yourself or run `../bin/handoff \"<what>\"` "
@@ -261,7 +267,7 @@ def add_workspace(rd, arm, name, tools=None):
 def install_bin(rd, arm):
     b = rd / "bin"
     b.mkdir()
-    tools = ["land", "handoff", "event", "status", "agent", "done"] + {"B": ["mq"], "C": ["conflicts", "resolve", "fresh", "capture"]}.get(arm, [])
+    tools = ["land", "handoff", "event", "status", "agent", "done"] + {"B": ["mq"], "C": ["conflicts", "resolve", "fresh", "refresh", "capture"]}.get(arm, [])
     for t in tools:
         p = b / t
         p.write_text(f"#!/bin/sh\nE1_RUN={rd} exec python3 {HERE / 'runtools.py'} {t} \"$@\"\n")
@@ -301,12 +307,19 @@ def synthetic(path, run_id, arm):
 SETTINGS = "/etc/mochi-evals/arm-{arm}.json"
 
 
-def launch_cmd(rd, arm, ws, role, profile):
+ENVS = pathlib.Path("/opt/e1-env")    # a task repo's prebuilt test env, /opt/e1-env/<repo>: outside every
+                                      # workspace, so no agent makes a .venv that lands (Mochi has no ignore rules)
+
+
+def launch_cmd(rd, arm, ws, role, profile, repo=None, model=None):
+    env = ENVS / repo if repo else None
+    venv = (f"VIRTUAL_ENV={env} PATH={env}/bin:$PATH " if env and (env / "bin").is_dir() else "")
+    # TZ=UTC as in CooperBench's grading images (dirty-equals' datetime tests assume it).
     # no bytecode or pytest cache files: Mochi has no ignore rules yet, so two workspaces' generated
     # __pycache__/*.pyc land as an add/add conflict on the tree (the dry run, 2026-12-07); same in every arm
-    return (f"cd {shlex.quote(str(ws))} && E1_RUN={shlex.quote(str(rd))} PYTHONDONTWRITEBYTECODE=1 "
+    return (f"cd {shlex.quote(str(ws))} && E1_RUN={shlex.quote(str(rd))} PYTHONDONTWRITEBYTECODE=1 TZ=UTC {venv}"
             f"PYTEST_ADDOPTS='-p no:cacheprovider' agent-profile run {profile} "
-            f"--settings {SETTINGS.format(arm=arm)} --permission-mode auto "
+            f"{'--model ' + shlex.quote(model) + ' ' if model else ''}--settings {SETTINGS.format(arm=arm)} --permission-mode auto "
             f"\"$(cat {shlex.quote(str(rd / 'prompts' / (role + '.md')))})\"")
 
 
@@ -349,7 +362,8 @@ def hand_over(rd, owner):
             os.lchown(x, pw.pw_uid, pw.pw_gid)
 
 
-def prepare(run_id, root, source=None, harness="opencode", owner=None, profile="second", synth=None, arm=None):
+def prepare(run_id, root, source=None, harness="opencode", owner=None, profile="second", synth=None, arm=None,
+            model=None):
     if synth:
         run, tasks, src = synthetic(synth, run_id, arm)
         s, source, url, base = None, str(src), "synthetic:" + pathlib.Path(synth).name, None
@@ -402,8 +416,9 @@ def prepare(run_id, root, source=None, harness="opencode", owner=None, profile="
                 tests=tests, workspaces=workspaces, tools=tools, prepared_at=time.time())
     if harness == "claude":
         roles = [r for r in workspaces if r != "taskA"]
-        meta["launch"] = {r: launch_cmd(rd, run["arm"], workspaces[r], r, profile) for r in roles}
-        meta["profile"], meta["owner"] = profile, owner
+        meta["launch"] = {r: launch_cmd(rd, run["arm"], workspaces[r], r, profile, s and s.get("repo"), model)
+                          for r in roles}
+        meta["profile"], meta["owner"], meta["model"] = profile, owner, model
         (rd / "launch.txt").write_text("".join(f"# {r}\n{meta['launch'][r]}\n" for r in roles))
         trust([rd.parent, rd] + [pathlib.Path(workspaces[r]) for r in roles], owner, profile)
     json.dump(meta, open(rd / "run.json", "w"), indent=1)
@@ -443,6 +458,7 @@ if __name__ == "__main__":
     ap.add_argument("--harness", choices=("opencode", "claude"), default="opencode")
     ap.add_argument("--owner")
     ap.add_argument("--profile", default="second")
+    ap.add_argument("--model")
     ap.add_argument("--synthetic")
     ap.add_argument("--arm", choices=tuple("ABCD"))
     a = ap.parse_args()
@@ -450,4 +466,4 @@ if __name__ == "__main__":
     root = pathlib.Path(a.root) if a.root else default_root(a.harness)
     if root.name != "e1runs":
         raise SystemExit("prepare_run: the root must be named e1runs (coord/tracker.py attributes transcripts by it)")
-    print(prepare(a.run, root, a.source, a.harness, owner, a.profile, a.synthetic, a.arm))
+    print(prepare(a.run, root, a.source, a.harness, owner, a.profile, a.synthetic, a.arm, a.model))

@@ -33,8 +33,13 @@ protocol, and its shell function only parses the query and prints
   `preview_complete`, `preview_land`): for a pending change, the exact flags
   a landing now would record and whether the gate allows it; a ready, allowed
   preview lands and records exactly those flags.
-- **Conflicts on main** (`Engine.mem_conflicts`, `Repo.mem_conflicts`): the
-  paths (files) whose Level A view is not clean.
+- **Conflicts on main** (`Engine.mem_conflicts`, `Repo.mem_conflicts`,
+  `Repo.conflicts_nil`): the files of `main` whose Level A view is not clean.
+  A file of `main` is an inode in its head tree. A conflicted inode that is no
+  longer in the tree (removed, or re-created by a resolve, as `snapshot` does
+  with any conflicted file) is not part of `main` and is not listed. While the
+  tree itself is conflicted, every conflicted inode is listed. With a clean
+  tree, `main` has no conflicts iff every file in its tree is clean.
 - **Per-hunk provenance** (`Repo.blame_isSome`, `blame_sound`,
   `blame_unique`): defined exactly when the file is clean; the hunks
   concatenate to the document the view denotes, adjacent hunks name different

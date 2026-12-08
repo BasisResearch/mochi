@@ -290,6 +290,13 @@ def ofJ : J → Option Answer
 
 def encode (a : Answer) : String := String.ofList (toJ a).enc
 
+/-- `encode`, written straight into a string (`Json.encS_eq`); the compiler
+runs it in `encode`'s place. -/
+def encodeS (a : Answer) : String := Json.encS (toJ a) ""
+
+@[csimp] theorem encode_eq_encodeS : @encode = @encodeS := by
+  funext a; simp [encode, encodeS, Json.encS_eq]
+
 def decode (s : String) : Option Answer := (parse s.toList).bind ofJ
 
 /-! ## Specifications -/

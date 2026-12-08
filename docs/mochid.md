@@ -28,6 +28,45 @@ mochi workspace new alice --base head --remote https://mochi.kirancodes.me
 mochi land --intent "fix the parser" alice --remote https://mochi.kirancodes.me --json
 ```
 
+## Local commands on the daemon's store
+
+`mochid serve` holds the store lock for its whole life. A local `mochi` command
+on that store (`/srv/mochi` on the box) never waits for the lock:
+
+- A command that only prints (`log`, `show`, `search`, `forge ...`, `conflicts`,
+  `obligations`) reads the store without the lock and runs as usual. It reads the
+  log, the objects, the marker `dirty` and the log again, and uses what it read only
+  if the marker was absent and the log did not change (`Crash/LockFree.lean`). A
+  read that is refused is retried for about 10 s.
+  - `lockFree_clean`: an accepted read is a clean store, what the locked boot reports
+    for files holding those bytes, so the command prints what it prints under the lock.
+  - `tools/lockfree_check.py`: interleaving the four reads with every step of a
+    writer (torn appends, failed appends and `fsync`s, repairs, kills and recovery),
+    every accepted read is a state the store was in with the marker absent, and every
+    record's object is there. The variants without the marker, without the second
+    log read, or with the objects read first each accept a read that is not.
+  - `tools/remote/lockfree_test.sh`: 579 local `mochi log` reads during 200 landings
+    through the daemon. Each was a prefix of the final log and none blocked.
+- A command that writes (`snapshot`, `merge`, a local `workspace new`/`land`, `pull`)
+  waits up to `MOCHI_LOCK_WAIT` seconds (default 5) for the lock, then fails with
+  "the store is locked by another process ...; run it through the daemon with
+  --remote URL". No checkpoint is written without the lock.
+
+## Protocol versions
+
+Requests and replies start with a version byte (`Wire.version`). A `.fail` reply is
+encoded the same way in every version. So `mochid` answers a request of another version
+with a refusal in that request's version: `respFor (replyVersion b)`, and a reply to
+a request of this version is unchanged (`respFor_encodeReq`). A client of any
+version decodes the refusal (`decodeRespAt_respFor`) and prints "this mochi
+client speaks protocol version 1 and the remote 2: upgrade your mochi client".
+A client that gets a reply in another version from a server older than this rule
+says which side is older (`versionError`, never for its own version:
+`versionError_encodeResp`). `tools/remote_test.sh` checks both directions.
+Bump `version` whenever `Req`, `Resp` or a codec under them changes.
+`deploy-from-mochi.sh` prints a notice to pass to the lead when the deployed
+version differs from the previous one.
+
 ## HTTP API
 
 Caddy terminates TLS and proxies `/api/*` to `mochid` on `127.0.0.1:7878`.
@@ -75,6 +114,13 @@ as before.
 
 - `mochid.socket` (`Accept=yes`, inetd style) starts one `mochid@.service` process per connection. The process runs as user `mochi` in `/srv/mochi`, with `ProtectSystem=strict` and write access to the store only. The store lock serialises processes (`lockStore`), which is the protocol's one-process model.
 - `mochi-mirror.path` watches `/srv/mochi/.mochi/log` and runs `mochi-after-land` after each landing. That script runs `mogi export` into `/srv/mochi-mirror` (checked by `exportCheck_sound`), then commits the exported tree on `mochi-main` with the previous mirror commit as parent, pushes `origin mochi-main`, and rebuilds `forge.html` from the canonical store. The old `mochi-forge.timer`, which re-imported GitHub's `main`, is disabled.
+- `deploy-from-mochi.sh` deploys the box from Mochi's head. It checks the head out read-only: a
+  `mochi clone` over `/api/v1/read`, then `workspace new --base head` in that
+  throwaway clone. Before this, `workspace new --base head --remote` on a `main` with
+  several heads landed a `merge heads` change on the canonical store
+  (`headWorkspace`: an agent's workspace needs one change as its base), which is why
+  each deploy added one (changes 13, 15, 17). Now that merge is made in the clone. If
+  `Wire.version` changed, it prints a notice for the lead: every client must be rebuilt.
 - `sync-from-git.sh [REV]` lands a git revision's tree through `mochid`. It is a stopgap until agents land in Mochi directly.
 
 ## Gaps
@@ -87,7 +133,7 @@ as before.
 
 ## The long-running daemon (`mochid serve`)
 
-Status: **built and tested on m1-mochid, not deployed.** The box still runs one process per connection. `tools/site/mochid/switch-daemon.sh` switches it, and the lead is to be told before it runs.
+Status: **deployed** (`mochid.service` on the box). `tools/site/mochid/switch-daemon.sh` made the switch.
 
 ### Shape
 
@@ -146,7 +192,7 @@ Status: **built and tested on m1-mochid, not deployed.** The box still runs one 
   - 60 parallel reads with one read slot: the excess gets `503` while a landing is admitted and lands;
   - the landing time cap: a plan that ended late is refused; a plan still running stops the daemon. Nothing is written in either case, and the restarted daemon lands it.
 
-### Switching the box (not done)
+### Switching the box (done)
 
 Run `tools/site/mochid/switch-daemon.sh`. It installs `mochid.service` and the token for the daemon, disables `mochid.socket` and starts the daemon; Caddy is unchanged. To undo: `systemctl disable --now mochid.service; systemctl enable --now mochid.socket`. `mochid` with no arguments is still the one-shot process.
 

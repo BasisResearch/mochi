@@ -14,6 +14,7 @@ All commands are non-interactive. With `--json`, a command prints exactly one JS
 | `mochi workspace new NAME --base head` | The same, for the head of `main` (see below). |
 | `mochi workspace rm NAME` | Removes `ws/NAME`. |
 | `mochi land [--intent I] [--read PATH]... WS` | Records the workspace as a change on its base, lands it, prints its flags and moves the base to the new change. The read set is described below; C17's proof gate is below too. |
+| `mochi refresh WS` | Moves the workspace onto the head of `main`, keeping its edits, without landing: the files become what `land` would make `main` (computed in memory), and the base the head. Lists the hunks of the files the base change read that changed, and the other changed files by name. Refused (workspace untouched) if the edits conflict with `main` (exit 3, with both sides), if `main` already has an open conflict that is not from these edits (exit 4, with its `F` items: resolve them first, or land as is), or if a file read since the last landing changed (exit 1: land first). See below. |
 | `mochi conflicts` | Lists every item: conflicted files on `main` (`F<inode>`) and flagged landings (`L<change>`), each open or resolved. |
 | `mochi resolve ID... --workspace WS [--intent I] [--read PATH]...` | Lands the resolver's workspace as `land` does, and reports whether each named item is now resolved. |
 | `mochi obligations` | Lists the open `sorry` obligations on `main` (`NAME@STATEMENT-HASH`) and who holds each (C14 P6). |
@@ -34,7 +35,16 @@ A conflicted file is written as one side. Every side is in `ws/NAME/.mochi/confl
 
 On Linux, with the fanotify capture running (`tools/linux/mochi-reads`, `MOCHI_READS_LOG`), the captured reads replace `WS/.mochi/reads`: the files opened in the workspace by processes other than `mochi` since the workspace was made or last landed (`ReadCapture.sliceReadSet`; `docs/linux.md`, section 3), so the agent's claims are not needed. `workspace new` writes `WS/.mochi/created` and `WS/.mochi/start`, and each landing records its barrier in `WS/.mochi/start`: where the next landing's reads begin.
 
-**Resolution.** A stale landing is resolved once a landed change has seen it and every change it had not seen, and has read again each path it was flagged on. A conflicted landing, or a conflicted file, is resolved once its files are clean on `main`.
+**Resolution.** A stale landing is resolved once a landed change has seen it and every change it had not seen, and has read again each path it was flagged on: the flagged file, or, if a resolve has since re-created that file (as it does any conflicted file), the file now at the path the flag shows (`Agent/Resolve.lean`: `resolvedBy_sound`, `resolvedBy_complete`, `reread_dead`, `showKey_keyPath`). A conflicted landing, or a conflicted file, is resolved once its files are clean on `main`.
+
+**Self-contained reports.** A stale or conflicted landing reports what changed, so the agent need not read whole files again (`Agent/Report.lean`):
+
+- `changed`: for each stale file the landing read that is not conflicted, the hunks from the agent's file to `main`'s (`@@ -OLD +NEW @@`, then context, `-` and `+` lines; two lines of context, at most 200 lines).
+- `sides`: for each conflicted file, the hunks from the agent's side to each other side, with that side's change and workspace.
+
+The hunks come from a checked diff: `segsOld_segsOf` and `segsNew_segsOf` prove that the kept and old parts are exactly the first file and the kept and new parts exactly the second, whatever the untrusted matcher (`lcsPairs`) proposes. `tools/report_check.py` applies the printed hunks to random two-agent landings and compares with `main` and with the sides. The event log is unchanged.
+
+**Refresh: the cheap path after a stale flag.** After a landing flagged stale and not conflicted, `mochi refresh WS` puts `main` into the workspace (the agent's landed edits are already in it), the agent re-runs its tests, and `mochi resolve L<c> --workspace WS` lands the re-read and resolves the flag, with no handoff. Proved (`Agent/CliProof.lean`): `refresh_store` (the store is untouched, or gets one `merge-heads` when `main` has several heads, so `agent_runs` and `agent_twin` cover it), `refresh_open` (exit 4 only when `main`'s head is not clean although the workspace's own landing adds no conflict, and then it only prints: no workspace file, base, event or store write), and `refresh_reads` (when it moves the workspace, every file read since the last landing has the same content in the new base as in the old, so read sets still name what the agent read). Over `--remote`, refresh needs a `mochid` built from this change.
 
 ## Exit codes
 
@@ -43,11 +53,11 @@ On Linux, with the fanotify capture running (`tools/linux/mochi-reads`, `MOCHI_R
 | 0 | Success. `land`/`resolve`: landed clean, and every named item is resolved. `conflicts`: nothing open. |
 | 1 | Failed; nothing was changed (not a workspace, unknown change or item, a store error). |
 | 2 | Usage error. |
-| 3 | `land`/`resolve`: landed, and the landing is flagged stale or conflicted. |
-| 4 | `conflicts`: some item is open. |
+| 3 | `land`/`resolve`: landed, and the landing is flagged stale or conflicted. `refresh`: refused, the edits conflict with `main`. |
+| 4 | `conflicts`: some item is open. `refresh`: refused, `main` has an open conflict (not from the workspace's edits), so there is no single `main` to refresh onto. |
 | 5 | `resolve`: landed, but some named item is still open. |
 
-For `land`/`resolve`, exit 3 also covers `decl_stale` and C17's proof gate. For `obligations`, 4 means some obligation is open.
+For `land`/`resolve`, exit 3 also covers `decl_stale`, C17's proof gate and C15c's `field_conflicts`. For `obligations`, 4 means some obligation is open.
 
 ## JSON output
 
@@ -57,12 +67,25 @@ workspace new  {"ok":true,"workspace":"alice","path":"ws/alice","base":1,"files"
 workspace rm   {"ok":true,"workspace":"alice","exit":0}
 land           {"ok":true,"workspace":"bob","change":3,"flags":["stale"],
                 "stale":[{"change":2,"workspace":"alice","paths":["lib.py"]}],
-                "conflicts":[],"reads":["lib.py","main.py"],"exit":3}
+                "conflicts":[],"reads":["lib.py","main.py"],
+                "changed":[{"path":"lib.py","diff":"@@ -1 +1 @@\n def a():\n-    return 1\n+    return 10"}],
+                "sides":[],"exit":3}
+               a conflicted file adds {"path":"lib.py","change":4,"workspace":"alice","diff":"..."} to "sides"
                land also reports "decl_stale":[{"change":2,"workspace":"a","decls":["D.foo"]}] (C14 P5: an
                unseen landing changed a declaration this change's declarations use) and
                "p4_dropped":[{"path":"D.lean","theorem":"D.one"}] (C14 P4: main had proved the same
-               statement meanwhile; its proof is kept and this change's is dropped, so there is no conflict)
+               statement meanwhile; its proof is kept and this change's is dropped, so there is no conflict),
+               and C15c's typed merge of lean-toolchain and lake-manifest.json:
+               "field_conflicts":[{"path":"lake-manifest.json","fields":[{"field":"packages.batteries.rev",
+               "main":"\"eeee\"","mine":"\"ffff\""}]}] (the fields that really disagree: two agents bumping
+               different dependencies report none, the same dependency to different revisions reports that
+               field and no other, and identical bumps report none), with "field_unparsed":["lake-manifest.json"]
+               for a typed file that did not parse (then the lines merge stands)
 resolve        as land, plus "resolved":["F1","L3"],"open":[]
+refresh        {"ok":true,"workspace":"bob","from":3,"base":5,"changed":[{"path":"lib.py","diff":"..."}],
+                "also_changed":["z.txt"],"open":["L3"],"exit":0}
+  main conflicted {"ok":false,"workspace":"bob","error":"main has open conflicts ...",
+                "conflicts":[{"id":"F12","path":"main.py"}],"exit":4}
 obligations    {"ok":true,"obligations":[{"id":"D.one@9c00…","decl":"D.one","path":"D.lean","line":3,"holder":null}],
                 "unclaimed":[...],"exit":4}
 claim/release  {"ok":true,"obligation":"D.one@9c00…","holder":"a1","change":2,"exit":0}
@@ -87,8 +110,10 @@ failure        {"ok":false,"error":"...","exit":1}
 | `conflict` | `workspace`, `change`, `path`: one line per path the landing left conflicted |
 | `resolve` | `workspace`, `change`, `ids`, `resolved`, `open` |
 | `claim` / `release` | `workspace`, `obligation`, `change` |
+| `refresh` | `workspace`, `from`, `base` |
 | `p4` | `workspace`, `change`, `dropped` (theorems whose proof was dropped in favour of `main`'s) |
 | `gate` | `workspace`, `change`, `how`, `ok`, `pinned_changed`, `new_axioms`, `theorems_lost` (C17's proof gate, when it ran) |
+| `field_conflict` | `workspace`, `change`, `paths` (C15c: the typed fields of `lean-toolchain` or `lake-manifest.json` that conflict, with both sides' values) |
 
 A `flag` event with `"flag":"decl-stale"` carries `decl_stale`, and one with `"flag":"gate"` carries `gate`.
 
@@ -147,3 +172,24 @@ Brute-force evidence:
 - **Lost event lines.** A process killed after its batch is durable but before its event lines are appended loses those lines. The landing itself is in the store, and `mochi conflicts` still reports it.
 - **Re-created files.** The resolver re-creates a conflicted file under a new inode, as `snapshot` does with any conflicted file. Later read sets name the new inode.
 - **Speed.** Each command replays the store through the engine. On a 163-file, 40,000-line repository, `land` takes about 3 seconds on the MBP.
+
+## Typed merges for `lean-toolchain` and `lake-manifest.json` (C15c)
+
+Those two paths have a **field document**: `lean-toolchain` is the single field
+`toolchain`, and `lake-manifest.json` flattens to `version`, `packagesDir`,
+`name`, `lakeDir` … and `packages.<name>.<attr>` per dependency — keyed by the
+dependency's *name*, so reordering the `packages` array is not a change.
+
+`land` and `resolve` merge those documents per field (`spec/Mochi/Fields/`:
+the change's base, `main` and the workspace go through `Fields.hist3` into the
+kind's own `conflictKeys`) and report the fields that disagree in
+`field_conflicts`, with a `field_conflict` event and exit 3. So:
+
+* two agents bumping **different** dependencies have no field conflict;
+* the same dependency to **different** revisions conflicts on that one field,
+  naming both revisions, and on no other field;
+* the same dependency to the **same** revision has no field conflict.
+
+The files' bytes are still merged as lines, so a landing can be `conflicted`
+on the file while `field_conflicts` is empty: that means the two changes are
+independent per field and a resolver only has to re-print the merged document.

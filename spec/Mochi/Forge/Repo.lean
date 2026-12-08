@@ -18,7 +18,13 @@ fast store the `mochi` binary writes (`faithful_ofF`). Every theorem assumes
 * `src.doc f`: the lines of file inode `f` on `main`, or `none` when the file
   is conflicted. Exact: `doc_iff` (it is the document the Level A view
   denotes) and `doc_none` (`none` iff the view is not clean).
-* `conflicts`: every conflicted file inode, live or not (`mem_conflicts`).
+* `conflicts`: the conflicted files of `main`, i.e. the conflicted file inodes
+  in its tree (`mem_conflicts`). An inode that is not in the tree (removed, or
+  re-created by a resolve, which `snapshot` does with any conflicted file) is
+  not part of `main`, so its conflict is not one of `main`'s; while the tree
+  itself is conflicted no inode is known not to be live and every conflicted
+  inode is listed. `conflicts_nil`: with a clean tree, `main` has no
+  conflicts iff every file in its tree is clean.
 * `blame f`: per-hunk provenance. The file's lines, split into maximal runs
   inserted by the same change, each with that change's id, agent and intent.
   `blame_isSome`: defined exactly when the file is clean. `blame_sound`: the
@@ -99,9 +105,26 @@ def isIns (o : Lines.Op) : Bool :=
 def insertsB (c : Change R) (p : Path) (x : Lines.OpId) : Bool :=
   (lopsAt c p).any fun o => o.id == x && isIns o
 
-/-- Every conflicted file. Inodes at or above `nidOf` carry no lines. -/
-def conflicts (src : Src) : List Nat :=
+/-- Every conflicted file inode, in the tree or not. Inodes at or above
+`nidOf` carry no lines. -/
+def conflictedInodes (src : Src) : List Nat :=
   (List.range (nidOf src.store)).filter fun f => (src.doc f).isNone
+
+/-- The live files with their paths, read off the head tree. -/
+def files (src : Src) : Option (List (Tree.Inode × List String)) := do
+  let t ← TreeK.flatten ⟨src.tree⟩
+  pure (liveFiles src.tree t)
+
+/-- File inode `f` is part of `main`: it is in the head tree, or the tree is
+conflicted (so no inode is known not to be). -/
+def InMain (src : Src) (f : Nat) : Prop :=
+  files src = none ∨ ∃ fs p, files src = some fs ∧ (f, p) ∈ fs
+
+/-- The conflicted files of `main`: the conflicted inodes in its tree. -/
+def conflicts (src : Src) : List Nat :=
+  match files src with
+  | some fs => (conflictedInodes src).filter fun f => fs.any (·.1 == f)
+  | none => conflictedInodes src
 
 /-- The landed change that inserted line `x` at key `p`. -/
 def owner (src : Src) (p : Path) (x : Lines.OpId) : Option (Change R) :=
@@ -126,15 +149,32 @@ def group : List (Lines.OpId × Change R) → List Hunk
       else Hunk.single x c :: h :: hs
     | [] => [Hunk.single x c]
 
+/-- One step of `group`, from the right. -/
+def groupStep (hs : List Hunk) (y : Lines.OpId × Change R) : List Hunk :=
+  match hs with
+  | h :: hs => if h.change == y.2.id then { h with lines := y.1 :: h.lines } :: hs
+    else Hunk.single y.1 y.2 :: h :: hs
+  | [] => [Hunk.single y.1 y.2]
+
+/-- `group` as a loop over the reversed list (`group_eq_groupTR`): its depth
+does not grow with the file, so it runs on a browser's stack. -/
+def groupTR (l : List (Lines.OpId × Change R)) : List Hunk := l.reverse.foldl groupStep []
+
+theorem group_foldr : ∀ l : List (Lines.OpId × Change R), group l = l.foldr (fun y hs => groupStep hs y) []
+  | [] => rfl
+  | (x, c) :: rest => by
+    rw [List.foldr_cons, ← group_foldr rest]
+    simp only [group]
+    unfold groupStep
+    cases group rest <;> rfl
+
+@[csimp] theorem group_eq_groupTR : @group = @groupTR := by
+  funext l; rw [group_foldr, groupTR, List.foldl_reverse]
+
 def blame (src : Src) (f : Nat) : Option (List Hunk) := do
   let d ← src.doc f
   let owned ← d.mapM fun x => (owner src (fileKey f) x).map (x, ·)
   pure (group owned)
-
-/-- The live files with their paths, read off the head tree. -/
-def files (src : Src) : Option (List (Tree.Inode × List String)) := do
-  let t ← TreeK.flatten ⟨src.tree⟩
-  pure (liveFiles src.tree t)
 
 /-- What a hunk claims: a nonempty run of lines, each inserted by the landed
 change named, whose provenance the hunk carries. -/
@@ -334,9 +374,9 @@ theorem doc_none (f : Nat) :
     cases hdoc : src.doc f with
     | none => rfl
     | some d => exact absurd ⟨d, (doc_iff G F f d).1 hdoc⟩ h
-theorem mem_conflicts (f : Nat) :
-    f ∈ conflicts src ↔ ¬ Store.Graggle.Clean (s.repo.content (fileKey f)) := by
-  unfold conflicts
+theorem mem_conflictedInodes (f : Nat) :
+    f ∈ conflictedInodes src ↔ ¬ Store.Graggle.Clean (s.repo.content (fileKey f)) := by
+  unfold conflictedInodes
   rw [F.store, List.mem_filter, List.mem_range, Option.isNone_iff_eq_none, doc_none G F]
   constructor
   · exact fun h => h.2
@@ -349,6 +389,41 @@ theorem mem_conflicts (f : Nat) :
       omega
     rw [content_fileKey, this]
     exact denotes_nil
+/-- **The conflicts of `main`**: the inode is conflicted and in `main`'s tree
+(any inode, while the tree is conflicted). -/
+theorem mem_conflicts (f : Nat) :
+    f ∈ conflicts src ↔ ¬ Store.Graggle.Clean (s.repo.content (fileKey f)) ∧ InMain src f := by
+  unfold conflicts InMain
+  split
+  · next fs hfs =>
+    rw [List.mem_filter, mem_conflictedInodes G F, List.any_eq_true]
+    constructor
+    · rintro ⟨h, ⟨g, p⟩, hm, he⟩
+      simp only [beq_iff_eq] at he
+      subst he
+      exact ⟨h, .inr ⟨fs, p, hfs, hm⟩⟩
+    · rintro ⟨h, hn | ⟨fs', p, he, hm⟩⟩
+      · rw [hfs] at hn; cases hn
+      · rw [hfs] at he; cases he
+        exact ⟨h, (f, p), hm, by simp⟩
+  · next hfs =>
+    rw [mem_conflictedInodes G F]
+    exact ⟨fun h => ⟨h, .inl hfs⟩, fun h => h.1⟩
+/-- **`main` is clean iff every file in its tree is**: with a clean tree, no
+conflicts are listed exactly when each live file's content is clean. A
+conflicted inode outside the tree (removed, or re-created by a resolve)
+does not count. -/
+theorem conflicts_nil {fs : List (Tree.Inode × List String)} (hfs : files src = some fs) :
+    conflicts src = [] ↔ ∀ f p, (f, p) ∈ fs → Store.Graggle.Clean (s.repo.content (fileKey f)) := by
+  rw [List.eq_nil_iff_forall_not_mem]
+  constructor
+  · intro h f p hm
+    exact Classical.byContradiction fun hc => h f ((mem_conflicts G F f).2 ⟨hc, .inr ⟨fs, p, hfs, hm⟩⟩)
+  · intro h f hf
+    obtain ⟨hc, hn | ⟨fs', p, he, hm⟩⟩ := (mem_conflicts G F f).1 hf
+    · rw [hfs] at hn; cases hn
+    · rw [hfs] at he; cases he
+      exact hc (h f p hm)
 omit G in
 theorem owner_sound {p : Path} {x : Lines.OpId} {c : Change R} (h : owner src p x = some c) :
     c ∈ s.repo.landed ∧ Inserts c p x := by

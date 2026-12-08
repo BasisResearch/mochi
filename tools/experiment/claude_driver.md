@@ -30,6 +30,10 @@ every run (step 7) and stop if the page's budget bar nears the cap.
      python3 prepare_run.py <run> --harness claude
    ```
 
+   Add `--model claude-haiku-4-5-20251001` (the full run's model) to run every role on that
+   model (`agent-profile run second --model …`); run.json records it as "model" (null: the
+   profile's default, claude-opus-5-5 in the pilot).
+
    It writes `$R/run.json` ("launch": one command per role, also in
    `$R/launch.txt`), the prompts (the arm's version-control paragraph is the only
    difference; they end with `../bin/done`, then DONE), marks the workspaces
@@ -45,7 +49,8 @@ every run (step 7) and stop if the page's budget bar nears the cap.
    in every arm).
 
 2. **Arm C: start the read capture** before any agent (root; `< /dev/null` or
-   the ssh call hangs): `ssh hetzner-mochi "cd $R && nohup ./bin/capture > capture.err 2>&1 < /dev/null &"`.
+   the ssh call hangs): `ssh hetzner-mochi "cd $R && setsid ./bin/capture > capture.err 2>&1 < /dev/null & exit" < /dev/null`
+   (if ssh still hangs, the capture is already running: check `capture.pid`).
    Arm B: start the queue the same way with `./bin/mq > mq.log`.
 3. **Spawns:** `ssh hetzner-mochi python3 $X/claude_driver.py spawns $R` gives the
    frame size and, resolver first, each role's `name`, `command` and `kill`.
@@ -66,8 +71,10 @@ every run (step 7) and stop if the page's budget bar nears the cap.
    lands, with `todo`: what to do now. Cove's `wait` on the termlings works too.
    - **Done and landed** (`../bin/done` ran or the last turn ended in DONE, and
      a clean `land`, or in arm C a resolve of its landing): `./bin/event done agent=aN`,
-     `kill` the termling, and run its `kill` command (closing a termling only
-     detaches; the box session keeps running).
+     `kill` the termling **first**, then run its `kill` command (closing a termling only
+     detaches; the box session keeps running). The other order restarts it: the
+     termling's `cove-remote attach` sees the session end and starts it again, running
+     the launch command anew (the pilot's first run: a second resolver session).
    - **Done but not landed:** `./bin/event done agent=aN landed=no`, kill it.
      No nudge. Mid-run the lead sends nothing but the resolver's handoffs; the
      feature counts as not landed (PREREG: outcomes, not exclusions).
@@ -90,7 +97,15 @@ every run (step 7) and stop if the page's budget bar nears the cap.
    start and end, and their difference), and sets the page's budget bar to the
    sum of those differences. Before the next run, check that bar is well under 15%.
 
-## Weekly usage: what the numbers mean
+## The budget is measured tokens
+
+Kiran (2026-12-07): 15% of the weekly maximum is at most **8.5M measured eval tokens** in total (all
+runs and roles; input + output + cache read + cache write). That is the pilot's calibration: its first two
+runs measured 6.25M tokens while the account meter, which also counts the other agents on `second`,
+rose 11 points. `meter.py --status` sets the page's bar to measured / 8.5M × 15%. Before each run,
+estimate its tokens from like runs and start it only if it fits in what is left.
+
+## Weekly usage: what the numbers mean (reference only)
 
 The status line gets `rate_limits.seven_day.used_percentage` from Claude Code
 (the `/usage` "current week" figure) for the account the profile is logged in

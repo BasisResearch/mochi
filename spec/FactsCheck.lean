@@ -11,7 +11,9 @@ reader, compares the axiom closure with Lean's own `collectAxioms`, and
 measures incremental re-extraction.
 
 ```
+factscheck shared DIR             elaborate the library in ONE process, and diff the facts
 factscheck slice DIR FROM COUNT   elaborate modules FROM… of DIR (writes oleans)
+factscheck budget DIR FROM MB     elaborate from FROM while anonymous memory < MB
 factscheck read DIR               read the facts off the oleans and summarise
 factscheck axioms DIR             compare axiomsOf with Lean's collectAxioms
 factscheck diff DIR               compare with C9's text reader
@@ -44,6 +46,14 @@ partial def walk (root : System.FilePath) (pre : List String) : IO (List SrcFile
   return out
 
 def ms (a b : Nat) : String := s!"{b - a} ms"
+
+/-- Anonymous resident memory in MB: what an import leaks and what the shared
+environment avoids. -/
+def rssAnon : IO Nat := do
+  let s ← IO.FS.readFile "/proc/self/status"
+  match (s.splitOn "\n").find? (·.startsWith "RssAnon:") with
+  | some l => return (((l.splitOn " ").filter (!·.isEmpty))[1]?.bind (·.toNat?)).getD 0 / 1024
+  | none => return 0
 
 /-- The least monad `Lean.collectAxioms` needs. -/
 abbrev EnvM := StateM Environment
@@ -283,6 +293,46 @@ unsafe def main (args : List String) : IO UInt32 := do
     let (G, _, _, _) ← extractAll d fs (verbose := true)
     IO.println s!"facts: {summary G}"
     return 0
+  | ["shared", d] =>
+    -- C17: the whole library program in one process, one import, and the
+    -- facts diffed against `elabSlice`'s faithful per-module imports.
+    let fs ← walk d []
+    let inner := innerModules (order fs)
+    let a0 ← rssAnon
+    let t0 ← IO.monoMsNow
+    let (G, n, bad) ← rawShared inner
+    let t1 ← IO.monoMsNow
+    let a1 ← rssAnon
+    IO.println s!"shared: {n} modules in one process in {ms t0 t1}; anon {a0} -> {a1} MB \
+({if n == 0 then 0 else (a1 - a0) / n} MB per module); {G.length} constants"
+    IO.println (keyedCheck G)
+    IO.println s!"facts: {summary G}"
+    if bad.isEmpty then IO.println "every module elaborated without errors"
+    else
+      IO.println s!"{bad.length} modules reported errors:"
+      for p in bad.take 8 do IO.println s!"  {"/".intercalate p}"
+    -- the faithful report, off the oleans an `elabSlice` pass wrote
+    let H ← readAll d fs
+    let FG := (factsOf G).filter fun x => x.name != ""
+    let FH := factsOf H
+    let nameOf (l : List Mochi.LeanFacts.Decl) : Std.HashSet String :=
+      l.foldl (fun s x => s.insert x.name) {}
+    let ng := nameOf FG
+    let nh := nameOf FH
+    let onlyShared := (FG.filter fun x => !nh.contains x.name).map (·.name)
+    let onlyFaithful := (FH.filter fun x => !ng.contains x.name).map (·.name)
+    let shd : Std.HashMap String Mochi.LeanFacts.Decl :=
+      FG.foldl (fun m x => m.insert x.name x) {}
+    let differ := FH.filter fun x => match shd[x.name]? with
+      | some y => y.stmtHash != x.stmtHash || y.axioms.mergeSort (· < ·) != x.axioms.mergeSort (· < ·)
+      | none => false
+    IO.println s!"against the faithful per-module report: {FG.length} shared vs {FH.length} \
+faithful declarations; {onlyShared.length} only shared, {onlyFaithful.length} only faithful, \
+{differ.length} with a different statement hash or axiom set"
+    for x in onlyShared.take 5 do IO.println s!"  only shared: {x}"
+    for x in onlyFaithful.take 5 do IO.println s!"  only faithful: {x}"
+    for x in (differ.map (·.name)).take 5 do IO.println s!"  differs: {x}"
+    return (if differ.isEmpty && onlyFaithful.isEmpty && bad.isEmpty then 0 else 1)
   | ["slice", d, a, b] =>
     match a.toNat?, b.toNat? with
     | some a, some b =>
@@ -291,6 +341,20 @@ unsafe def main (args : List String) : IO UInt32 := do
       IO.println s!"slice {a}..{a + n} of {fs.length} elaborated"
       return 0
     | _, _ => IO.println "usage: factscheck slice DIR FROM COUNT"; return 1
+  | ["budget", d, a, b] =>
+    -- elaborate from A while anonymous memory stays under B MB
+    match a.toNat?, b.toNat? with
+    | some from_, some budget =>
+      let fs ← walk d []
+      let a0 ← rssAnon
+      let t0 ← IO.monoMsNow
+      let n ← elabUntil (cacheDirOf d) fs from_ budget (log := fun s => IO.println s!"  {s}")
+      let t1 ← IO.monoMsNow
+      IO.println s!"budget: {from_}..{from_ + n} of {fs.length} in {ms t0 t1}; \
+anon {a0} -> {← rssAnon} MB of {budget} MB"
+      IO.println s!"next {from_ + n}"
+      return 0
+    | _, _ => IO.println "usage: factscheck budget DIR FROM BUDGET_MB"; return 1
   | ["read", d] =>
     let fs ← walk d []
     let t0 ← IO.monoMsNow

@@ -105,6 +105,7 @@ def acmd : Codec ACmd where
     | .obligations j => encNat 5 ++ bool.enc j
     | .claim o ws j => encNat 6 ++ string.enc o ++ string.enc ws ++ bool.enc j
     | .release o ws j => encNat 7 ++ string.enc o ++ string.enc ws ++ bool.enc j
+    | .refresh ws j => encNat 8 ++ string.enc ws ++ bool.enc j
   dec b := do
     let (t, r) ← decNat b
     match t with
@@ -128,6 +129,7 @@ def acmd : Codec ACmd where
     | 7 => do
       let (o, r) ← string.dec r; let (ws, r) ← string.dec r; let (j, r) ← bool.dec r
       pure (.release o ws j, r)
+    | 8 => do let (ws, r) ← string.dec r; let (j, r) ← bool.dec r; pure (.refresh ws j, r)
     | _ => none
   dec_enc a rest := by
     cases a <;> simp [List.append_assoc, decNat_encNat, Codec.dec_enc]
@@ -135,14 +137,14 @@ def acmd : Codec ACmd where
 def input : Codec Input where
   enc i := (list file).enc i.files ++ bytes.enc i.base ++ bytes.enc i.reads ++
     bytes.enc i.pinned ++ bytes.enc i.facts ++ bytes.enc i.wsFacts ++ string.enc i.mark ++
-    nat.enc i.now
+    bytes.enc i.imports ++ nat.enc i.now
   dec b := do
     let (fs, r) ← (list file).dec b; let (ba, r) ← bytes.dec r; let (rd, r) ← bytes.dec r
     let (pn, r) ← bytes.dec r; let (fa, r) ← bytes.dec r; let (wf, r) ← bytes.dec r
-    let (mrk, r) ← string.dec r; let (n, r) ← nat.dec r
-    pure ((⟨fs, ba, rd, pn, fa, wf, mrk, n⟩ : Input), r)
+    let (mrk, r) ← string.dec r; let (im, r) ← bytes.dec r; let (n, r) ← nat.dec r
+    pure ((⟨fs, ba, rd, pn, fa, wf, mrk, im, n⟩ : Input), r)
   dec_enc i rest := by
-    obtain ⟨fs, ba, rd, pn, fa, wf, mrk, n⟩ := i
+    obtain ⟨fs, ba, rd, pn, fa, wf, mrk, im, n⟩ := i
     simp [List.append_assoc, Codec.dec_enc]
 
 def action : Codec Action where
@@ -210,8 +212,8 @@ end C
 
 /-- A version byte, so a client and a server of different protocol versions
 refuse each other instead of misreading. Version 2 added C17's gate inputs
-to `Input`. -/
-def version : UInt8 := 2
+to `Input`; version 3 added C15b's import graph. -/
+def version : UInt8 := 3
 
 def encodeReq (r : Req) : Bytes := version :: C.req.enc r
 def decodeReq : Bytes → Option Req
@@ -239,6 +241,76 @@ theorem encodeResp_inj {a b : Resp} (h : encodeResp a = encodeResp b) : a = b :=
   rw [h, decodeResp_encodeResp] at this
   exact (Option.some.inj this).symm
 
+/-! ## Version mismatches
+
+A client and a server of different versions cannot read each other's
+requests and replies, but a `.fail` reply is encoded the same way in every
+version (tag 2, then the message; `failFor_tail`). So the server answers a
+request it cannot decode in the version byte the request carries
+(`replyVersion`, `respFor`): a client of any version decodes that refusal
+(`decodeRespAt_respFor`) and prints why, "upgrade your mochi client". A reply
+to a request of this version is the ordinary encoding (`respFor_encodeReq`).
+A client that gets a reply in another version (a server from before this
+rule) says which side is older (`versionError`); it never does for a reply of
+its own version (`versionError_encodeResp`). -/
+
+/-- A reply in version byte `v`. -/
+def respFor (v : UInt8) (r : Resp) : Bytes := v :: C.resp.enc r
+
+/-- Decoding as a client of version `v` (`decodeResp` is version `version`). -/
+def decodeRespAt (v : UInt8) : Bytes → Option Resp
+  | w :: b => if w = v then C.resp.decode b else none
+  | [] => none
+
+theorem decodeRespAt_version : decodeRespAt version = decodeResp := by
+  funext b; cases b <;> rfl
+
+theorem decodeRespAt_respFor (v : UInt8) (r : Resp) : decodeRespAt v (respFor v r) = some r := by
+  simp [decodeRespAt, respFor, Codec.decode_encode]
+
+theorem failFor_tail (v : UInt8) (m : String) :
+    respFor v (.fail m) = v :: (Codec.encNat 2 ++ Codec.string.enc m) := rfl
+
+/-- The version byte the server answers request bytes `b` in: the request's own. -/
+def replyVersion : Bytes → UInt8
+  | v :: _ => v
+  | [] => version
+
+theorem replyVersion_encodeReq (q : Req) : replyVersion (encodeReq q) = version := rfl
+
+theorem respFor_encodeReq (q : Req) (r : Resp) :
+    respFor (replyVersion (encodeReq q)) r = encodeResp r := rfl
+
+/-- What to tell a client of version `client` talking to a server of version `server`. -/
+def mismatchMsg (client server : Nat) : String :=
+  if client < server then
+    s!"this mochi client speaks protocol version {client} and the remote {server}: upgrade your mochi client " ++
+      "(rebuild it from the store's head: mochi workspace new NAME --base head --remote URL, then " ++
+      "cd ws/NAME/spec && lake build mochi)\n"
+  else
+    s!"this mochi client speaks protocol version {client} and the remote only {server}: the remote is " ++
+      "older than this client; ask the lead to deploy, or use a client built from the remote's head\n"
+
+def malformed : String :=
+  "malformed request (a command newer than the remote? then ask the lead to deploy)\n"
+
+/-- The server's refusal of request bytes it cannot decode. -/
+def refuseReq : Bytes → String
+  | v :: _ => if v = version then malformed else mismatchMsg v.toNat version.toNat
+  | [] => malformed
+
+/-- The client's check of a reply's version byte, before decoding it. -/
+def versionError : Bytes → Option String
+  | v :: _ => if v = version then none else some (mismatchMsg version.toNat v.toNat)
+  | [] => none
+
+theorem versionError_encodeResp (r : Resp) : versionError (encodeResp r) = none := by
+  simp [versionError, encodeResp]
+
+theorem versionError_respFor (q : Req) (r : Resp) :
+    versionError (respFor (replyVersion (encodeReq q)) r) = none := by
+  rw [respFor_encodeReq]; exact versionError_encodeResp r
+
 /-! ## Brute-force evidence -/
 
 def sampleResps : List Resp :=
@@ -246,17 +318,25 @@ def sampleResps : List Resp :=
     .rmtree "ws/b", .exit 3, .appendAfter ".mochi/events.jsonl" (List.replicate 300 7)],
    .store [] [], .store (List.replicate 1000 200) [9], .fail "é\u0000\""]
 #guard sampleResps.all fun r => decodeResp (encodeResp r) == some r
-#guard (decodeResp []).isNone && (decodeResp [3, 0, 0]).isNone && (decodeResp [1, 9]).isNone
+#guard (decodeResp []).isNone && (decodeResp [9, 0, 0]).isNone && (decodeResp [1, 9]).isNone
 
 def sampleReqs : List Req :=
   [.pull 0 [] [], .pull 5000 [1, 2, 3] (List.replicate 129 1), .forge .bundle, .forge (.blame "a/b"),
    .agent (.land "alice" (some "q") "fix \"x\"" [["a", "b"]] true)
      { files := [(["a", "b.txt"], [104, 105]), ([], [])], base := [49, 10],
        pinned := [112, 105, 110, 32, 65, 10], facts := [0], wsFacts := [1, 2],
-       mark := ".mochi-barrier-7-9", now := 1765000000000 },
+       mark := ".mochi-barrier-7-9", imports := [97, 9, 98, 10], now := 1765000000000 },
    .agent (.resolve ["F1", "L3"] "ws/r" "" [] false) {},
    .agent (.wsNew "n" none true) {}, .agent (.wsNew "n" (some 300) false) {},
    .agent (.conflicts true) {}, .agent (.claim "D.x@ab" "w" true) {}]
 #guard sampleReqs.all fun r => (decodeReq (encodeReq r)).map encodeReq == some (encodeReq r)
+
+-- a client one version older or newer gets a refusal it can decode, saying which side to upgrade
+#guard decodeRespAt (version - 1) (respFor (replyVersion ((version - 1) :: [0, 1])) (.fail (refuseReq ((version - 1) :: [0, 1])))) ==
+  some (.fail (mismatchMsg (version - 1).toNat version.toNat))
+#guard ((mismatchMsg 1 2).splitOn "upgrade your mochi client").length == 2
+#guard ((mismatchMsg 3 2).splitOn "older than this client").length == 2
+#guard (versionError ((version + 1) :: C.resp.enc (.acts []))).isSome
+#guard refuseReq (version :: [99]) == malformed
 
 end Mochi.Remote

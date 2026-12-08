@@ -50,7 +50,9 @@ def check_repo(git, n):
             listing = run([MOCHI, "show", "--at", str(i)], cwd=m).decode().splitlines()
             got = sorted(l for l in listing if l)
             if got != sorted(want):
-                bad += 1; print(f"  change {i} ({c[:10]}): file lists differ"); continue
+                miss, extra = sorted(set(want) - set(got)), sorted(set(got) - set(want))
+                bad += 1; print(f"  change {i} ({c[:10]}): file lists differ: missing {len(miss)} {miss[:3]}, "
+                                f"extra {len(extra)} {extra[:3]}"); continue
             for p, obj in want.items():
                 if not FULL and i < len(commits) and prev.get(p) == obj: continue
                 if run([MOCHI, "show", "--at", str(i), p], cwd=m) != run(["git", "-C", git, "cat-file", "blob", obj]):

@@ -20,7 +20,7 @@ lands, these entries go.
 | `performAll` | Performs a command's messages (`perform`). |
 | `runProc` | One `mochi` process: follows `Mochi.Crash.walNext` from `.bootO`, performing each call with `sys`; when the boot reports, asks the core (`make`, see `main`) for the command's batch, messages and checkpoints; supplies the batch once when `wal` asks; prints the messages and then writes the checkpoints (`ckWrite`) only after the acknowledgement (or at once if there is no batch); exits when `wal` asks for another batch or stops. Its calls follow `walNext` exactly (`Mochi.Crash.Run`/`CliTrace` are this as relations: `cli_exec`, `cli_t10`, `cli_t10_stable`), but it does decide, unproved: it supplies the batch only once, prints the messages only after `.ack` (so output means durable: shell logic, not a theorem), exits on the next `recv` or `.stop`, and reports an error if a begun batch was not acknowledged. |
 | `readArr` | Reads `.mochi/head` as a `ByteArray` (`IO.FS.readBinFile`, no conversion); an absent file reads as empty. |
-| `perform` | Performs one `Cli.Action`: write bytes to stdout, a message to stderr, create a directory, append bytes to a file (open in append mode, write, flush), or overwrite a file. Also (C13): `appendAfter` appends to a file outside the store (the event log), `rmtree` removes a directory tree if it exists, `exit` does nothing (it is read by `codeOf`). |
+| `perform` | Performs one `Cli.Action`: write bytes to stdout, a message to stderr, create a directory, append bytes to a file (open in append mode, write, flush), or overwrite a file. Also (C13): `appendAfter` appends to a file outside the store (the event log), `rmtree` removes a directory tree or a file if it exists (a file: `mochi refresh` removing a file `main` removed), `exit` does nothing (it is read by `codeOf`). |
 | `ckLoop`, `ckWrite` | Write each checkpoint to `.mochi/head` by stepping `Mochi.Crash.ckNext` from `.begin b` (of its `toList`: the crash model's writer takes a byte list), performing each system call with `sys`, until it reports or stops (`ckpt_atomic` is about this program). A failed write is not an error: the next load replays. |
 | `forge` | `mochi forge QUERY`: parses the query with `Forge.Api.parseQuery`, refuses a missing `.mochi`, reads `.mochi/head` with `readArr`, and runs `runProc` with a `make` that runs `Forge.Fast.serveC` as `shellServe` does: through the checkpoint, without the objects first, with them if asked. It keeps the plain actions and passes them through `Mochi.Crash.batchOf`, with no checkpoint written. `Forge.Fast.serveC_eq`: on files `mochi` produced, this prints exactly `Forge.Api.serve`, whose batch is always empty (`Forge.Api.forge_readonly`). So the process only boots and prints one JSON answer (`Forge.Api.serve_decode`). |
 | `readOrEmpty` | Reads a file as bytes; an absent file reads as `[]`. Used for `DIR/.mochi/base`. |
@@ -28,10 +28,14 @@ lands, these entries go.
 | `codeOf` | The process's exit code from performed messages: the core's last `exit` if there is one, else 0 unless a message was an error. `runProc` uses it for the messages it performs (after the acknowledgement, or at once without a batch). |
 | `lockStore` | If `.mochi` exists, opens `.mochi/lock` and takes an exclusive `flock` on it. Unproved decision: `mochi` processes run one at a time, which is the store protocol's model (one process); parallel agents would otherwise load the same state and both write change `n + 1`. |
 | `run` | For `checkout`/`land`/`conflicts` (`Agent.parseA`), refuses (unproved) if there is no `.mochi`, then calls `agent` (no checkpoint is written; the next command replays the records since the last one). Otherwise: For `search ARGS`, refuses (unproved) if there is no `.mochi`, then runs `runProc` with a `make` that has no batch and no checkpoint and whose messages are `Search.run ARGS` (proved core, `spec/Mochi/Search/`) on the bytes the boot reported: a read-only command. Sends `forge ...` to `forge`. Otherwise calls `Cli.parse`; reads `.mochi/head` with `readArr`; decides (unproved) to refuse commands other than `init`/`recover` when there is no `.mochi`, and gives `init`/`recover` a `make` with no batch; for `snapshot DIR`, runs `walk DIR`; runs `runProc` with the command's `make`, which runs `Fast.runCB` on the head and the reported log without the objects, and again with the reported objects only if asked (as `CkptRefine.shellRun`), and splits its actions into `Mochi.Crash.batchOf` of the plain actions and the checkpoints; exit code 0 unless a message was an error or the protocol stopped. |
-| `main` | Takes the lock (`lockStore`), calls `run`, and releases the lock after it returns (using the handle there keeps it open until then). |
+| `main` | Takes the lock without waiting (`tryLockStore`); if another process holds it (the `mochid` daemon holds it for its whole life), records that in `storeBusy`. Calls `run`, and releases the lock after it returns (using the handle there keeps it open until then). |
+| `tryLockStore` | If `.mochi` exists, opens `.mochi/lock` and tries an exclusive `flock` on it without waiting (`Handle.tryLock`): the handle, or that another process holds it. |
+| `runStore` | One store command for `run`, `forge`, `agent` and `search`. Without `storeBusy`, exactly `runProc`. With it (another process holds the lock): reads the store lock-free (`readLockFree`) and runs the command's `make` on what it read. Unproved decisions: if `make` has no batch and its messages only print (`printsOnly`: `out`, `err`, `exit`), it performs them and writes no checkpoint; otherwise it waits for the lock (`waitLock`) and then runs `runProc` as usual, or prints `busyWrite` and exits 1. `Crash.lockFree_clean`: what it read is a clean store, the files the locked boot's fast path would report unchanged, so `make` is run exactly as `runProc` would run it on files holding those bytes. That the read is a state the store was really in is argued in `Crash/LockFree.lean` and checked by `tools/lockfree_check.py` (every interleaving with the writer, with failures, repairs and recoveries) and `tools/remote/lockfree_test.sh` (against the daemon). |
+| `readLockFree` | Reads `.mochi/log`, `.mochi/objects`, `.mochi/dirty` and `.mochi/log` again with `sys`, in that order, and asks `Crash.lockFree` (proved core) whether to use them; reads again every 50 ms while it refuses, up to 200 times, then gives up with a message. |
+| `waitLock` | With `storeBusy`, tries `tryLockStore` every 100 ms for `MOCHI_LOCK_WAIT` seconds (default 5); true once this process holds the lock. `pull` (which appends to the store) uses it before anything else. |
 | `agentInput` | What `agent` reads for a command (the walk, `.mochi/base`, `.mochi/reads`, the clock), shared with `remoteAgent`. |
 | `remoteToken`, `httpPost` | C18: the bearer token (`MOCHI_TOKEN`, else `~/.config/mochi/token`); POST bytes to a URL with `curl` (token through a temporary 0600 header file) and return the response body, or an error if curl exits non-zero. Only curl's exit status is trusted; the body is decoded and checked by the core. |
-| `remoteAgent` | `CMD --remote URL` (`Remote.takeRemote`): reads the input as `agent` does, POSTs `Remote.encodeReq (.agent cmd inp)` to `Remote.endpoint URL`, performs `Remote.clientActs cmd (decodeResp body)` (proved: exactly the local command's client messages, `client_performs`, if they stay in the workspace; otherwise a refusal), exit code by `codeOf`. |
+| `remoteAgent` | `CMD --remote URL` (`Remote.takeRemote`): reads the input as `agent` does, POSTs `Remote.encodeReq (.agent cmd inp)` to `Remote.endpoint URL`, first refuses a reply in another protocol version with `Remote.versionError` (proved: never for a reply of its own version, `versionError_encodeResp`; `pull` and `search --remote` do the same), then performs `Remote.clientActs cmd (decodeResp body)` (proved: exactly the local command's client messages, `client_performs`, if they stay in the workspace; otherwise a refusal), exit code by `codeOf`. |
 | `bootRead` | Follows `walNext` from boot until it reports, performing each call with `sys`; returns `loadedOf`. A process of the protocol with no batch. |
 | `pull` | `mochi pull [URL]` (URL from the argument or `.mochi/remote`): `bootRead`, POST `Remote.pullReq` to `Remote.readEndpoint`, then `runProc` with `make` = `Remote.pullMake` (the core checks the store is unchanged, the reply's frames and that the result loads, `pullApply_batch`). |
 | `clone` | `mochi clone URL [DIR]`: refuses a `DIR` with a store, creates `DIR`, changes into it, runs `pull` (the boot creates the store), and on success writes `URL` to `.mochi/remote`. |
@@ -180,7 +184,9 @@ is storing. `spec/Mochi/Shell/LeanFacts.lean` is the only part that does.
 | `projectWhere`, `project`, `ownDecls` | For every constant of an environment, calls the proved `Facts.ofConstWith`/`ofGeneratedWith`/`ofImportedWith` with its name, kind, type, value, source range and the module it came from | choosing a repository path (the module is one of the repository's) over none, and which of the three constructors applies |
 | `refNames` | A constant's references without duplicates. A performance measure only: the graph reads references by membership (`Facts.uses_congr_refs`), so no answer depends on it | none |
 | `importedBase` | Imports the toolchain modules `Facts.externalImports` names and projects them once | none |
-| `elabSlice`, `elabOwn`, `rawOfFiles` | Elaborate the repository, or a slice of it, in the checked order. A slice per process: each in-process elaboration imports its dependencies afresh and runs their initializers, which leaves global state behind that cannot be freed | none |
+| `elabSlice`, `elabUntil`, `elabOwn`, `rawOfFiles` | Elaborate the repository, or part of it, in the checked order. `elabUntil` stops once `rssAnonMB` passes a budget and reports where to resume, which is what bounds a full extraction: each `importModules` reads its modules' compacted regions into anonymous memory that Lean never returns (about 570 MB per import, measured in `tools/lean/import_leak.lean`), and `Environment.freeRegions` is unusable once anything has elaborated | the budget check, which only decides where one process stops |
+| `rawShared` | Elaborates every module on one accumulating environment, so the toolchain is imported once (3.5 MB per module instead of 570). **Not usable on a repository that trips Lean's one-module-per-environment invariant**: skipping a module's header loses `import all`'s access to private names, and Lean panics in `AsyncConsts.add` on duplicate normalised private names. It reports which modules errored; `factscheck shared` diffs its facts against the faithful path. `leanfacts` does not use it | none |
+| `rssAnonMB` | Anonymous resident memory from `/proc/self/status` | none |
 | `readRaw`, `readGroup` | Read the whole report off the oleans: the inner modules and the toolchain in one import, then each of `Facts.rootModules` in its own, because two `lean_exe` roots both declare `main` and cannot go into one environment | the grouping, which only decides what is imported together |
 | `rawIncr` | The incremental pass: reuses a module whose cache entry is `Facts.ModCache.freshIx` (the index form of the core's rule, proved equal to it by `freshIx_eq`) and elaborates every other, maintaining `Facts.ifaceIx` | none |
 
@@ -191,6 +197,24 @@ that `Environment.constants` holds exactly the constants it elaborated, that
 module's source and the interfaces of the constants its report refers to.
 `ElabLocal` is a hypothesis of `Facts.incrRaw_eq`, not an axiom: without it
 the incremental report is simply not claimed to be the full one.
+
+## Lake's import graph (C15b; `docs/proof-plan-c15b.md`)
+
+`tools/lake_imports.py WS` writes `WS/.mochi/imports`, which `mochi land` reads
+as the import graph of the workspace (`Input.imports`). Everything `land` does
+with it is proved (`Agent/BuildGraph.lean`: `mem_importClosure`,
+`graph_flagged`, `land_graph_sound`); the graph itself is trusted.
+
+| Entry | What it does | Logic of its own |
+|---|---|---|
+| `lake query +M:imports --json` | Lake's direct imports of module `M`: the modules Lake builds `M` against | none (Lake's) |
+| `tools/lake_imports.py` | Finds each Lake package of the workspace (a directory with a lakefile), names every `.lean` file but the lakefile as a module (`A/B.lean` is `A.B`, Lake's default source layout), asks Lake for each module's imports, and maps each imported module back to its file. Lake's `imports` facet omits modules from outside the workspace (Lean's own, `Std`, dependencies), so every module also gets the package's `lake-manifest.json` and `lean-toolchain`, which pin them | the module-to-file map (a package with a non-default `srcDir` would be mapped wrong: its modules' files would not be found and the graph would miss edges), and the two pin files |
+
+Trusted about Lake: that a module's imports are a function of its file (its
+header), which is the hypothesis `hagree` of `land_graph_sound`, and that the
+build uses exactly the imports the facet reports. The graph is written by the
+agent's side and sent with the landing; a wrong or missing graph only weakens
+the read set (fewer stale flags), never changes what lands.
 
 ## `leanfacts` (`spec/LeanFacts.lean`)
 
@@ -204,6 +228,71 @@ the incremental report is simply not claimed to be the full one.
 | `gate` | `leanfacts DIR gate` recomputes the gate for the last landing exactly, from the store: the Lean files of `main` without the landing and of the head (the proved `Facts.gateSources`), elaborated, through `Facts.gateVerdictAt`. Prints the verdict, exits 3 if flagged, and leaves `main`'s facts in `.mochi/facts` for the next landing. |
 | `main` | Loads the store with `Fast.FState.load`, takes the Lean files from C9's `Search.fastSource` (`facts_twin`: the source the log replays to), and prints the answer of one proved query: `facts`, `obligations`, `axioms`, `deps`, `uses`, or the P1-P3 `gate` report between two landed changes. Read-only: it writes nothing but the olean cache under `.mochi/facts-cache`. |
 
+## Wasm read side (spike, `spec/MochiWasm.lean`; `docs/wasm-spike.md`)
+
+Not shipped: a spike that runs the read side in the browser. If it ships,
+these entries are its shell.
+
+| Function | What it does |
+| --- | --- |
+| `MochiWasm.load` | `Main.forge`'s load: `loadCB` on the checkpoint and the log without the objects, again with the objects if it answers `needObjects` (`loadCB_eq`: it is `loadC`). Unproved decision: a second `needObjects` is reported as an error. |
+| `MochiWasm.session`, `wIndex` | Keep `Thin.srcOfT st` and `ownerIx` of it for later queries. Each answer is `answerIx src ix q`, as `serveSt` computes it; `serveSt` is a pure function of the state, so a cached session prints what one `mochi forge` process per query prints (`serveC_eq`). |
+| `MochiWasm.query`, `wQuery` | Splits a query at tabs: `forge Q...` runs `Forge.Api.parseQuery` and prints `Wire.encode (answerIx ...)` plus a newline (as `mochi forge`); `search Q...` runs `Search.parseQuery` and `Search.answer` on an index built once per session from the loaded state, `Index.build (fastSource st st.headView)` (as `Search.run`), and concatenates the `out` bytes (an `err` becomes `error: ` and its text). |
+| `MochiWasm.ckpt`, `wCkpt` | The checkpoint `mochi` writes for the loaded state, `ckptActsB ckptEvery st objLen logLen (lastFrameOf log)`; used only to produce a test checkpoint. |
+| `wLoad`, `wUnload`, `stRef`, `sessRef` | One global loaded state and session behind the C/JS entry points. |
+| `spec/c/mochi_wasm.c` | `mochi_js_*`: copy JavaScript's bytes into a `ByteArray`/`String`, call the Lean exports above, copy the result out. `mochi_w_peak`/`mochi_w_cur`: memory probes for the benchmark driver (`getrusage`/`task_info`; `emscripten_get_heap_size`/`mallinfo` in wasm). |
+| `main` (benchmark driver) | Reads the store files, times the steps above, writes each answer to a file. Evidence, not shipped. |
+| `tools/wasm/uv_stubs.c` | Lean v4.34's runtime (`io.cpp`) calls a few synchronous libuv functions; emscripten has no libuv. These do the same with POSIX calls: `uv_fs_stat`/`lstat` (behind `System.FilePath.pathExists`/`metadata`), `uv_strerror`, and temp-file, link and unlink calls that the read side never makes. |
+
+Also trusted for the wasm build: emscripten (clang, wasm-ld, its libc and
+its MEMFS/NODERAWFS file layers), the browser's or node's WebAssembly engine,
+and the Lean runtime compiled for wasm32 without threads, GMP, mimalloc or
+the asynchronous libuv bindings (`tools/wasm/build-runtime.sh`). The Lean C
+for `Init` and `Std` is emitted by the toolchain's own `lean` from v4.34.1's
+sources (`tools/wasm/gen-core-c.sh`), the same C the native `libInit.a` and
+`libStd.a` are built from.
+
+## `mochi build-cache` (C15a, `spec/Mochi/Shell/BuildCache.lean`; `docs/build-cache.md`)
+
+Which cached files a workspace uses is decided by the proved core (`Mochi.BuildCache.plan`;
+`get_sound`, `valid_recorded`). Trusted:
+
+| Function | What it does | Logic of its own |
+|---|---|---|
+| `walkRel`, `workspace` | Lists the files under the package root (skipping dot-directories) and hashes every `.lean` file and the env files (`lean-toolchain`, `lakefile.lean`/`.toml`, `lake-manifest.json`) with the verified SHA-256; `@platform` is `System.Platform.target` | none |
+| `hashFiles` | Hashes files on Lean's task pool | scheduling only |
+| `fetchIndex`, `fetchBlobs`, `curlTo` | Read `DIR/index` and `DIR/blobs/HH/H`, or fetch the same paths over HTTP with `curl` (one parallel run for the blobs). The bytes are untrusted: the index is decoded and checked by the core, each blob by `blobOk` | none |
+| `get` | Runs `plan`; skips planned files already present with the planned hash; writes each fetched blob that passes `blobOk` to `.lake/build/PATH` (`writeAtomic`: temporary file and rename) | the skip; exit 1 if a blob is missing or corrupt |
+| `put` | Runs `lake build` on every module that already has a trace (`+M`) and every module with an object (`+M:o.export`), refuses if it fails or if a source changed meanwhile, hashes `lib/lean` and `ir`, feeds `units` and `putAppend` (core), writes new blobs (rechecking their hash) and appends the new records to `DIR/index` under an `flock` on `DIR/lock`. `--no-build` skips the build | the build-first rule (unproved: that outputs are fresh after a successful `lake build` of those targets); `--no-build` trusts the caller that they are |
+| `main` | Parses `get [--dir D \| --url U]` and `put --dir D [--no-build]` | none |
+
+Trusted about Lake and Lean (checked, not proved):
+
+- **Lake's trace hashing.** For a module, Lake accepts (replays) the outputs it
+  recorded when the module's source, its in-package imports' outputs, the toolchain
+  and the lakefile and manifest are what they were; nothing else it hashes (the
+  module name, options, `leanArgs`, package id) varies independently of those files.
+  For an object, likewise for the `.c` file, the toolchain, the lakefile's flags and
+  the platform. So an entry whose recorded inputs equal the workspace's
+  (`valid_recorded`) holds outputs Lake would accept for that workspace. Lake checks
+  its own trace again on every build, so a gap here costs a rebuild, not a wrong
+  olean, unless the trace and outputs disagree, which only a bad `put` produces.
+  Evidence: `tools/build_cache_test.sh`, and the measured fresh workspaces (box and
+  MBP) where Lake rebuilt no module after `get`.
+- **Olean portability.** Module outputs are the same across platforms (Lake's module
+  trace has no platform input; object traces do, and the object step records
+  `@platform`). Evidence: Linux-built entries replayed on macOS.
+- **The import scanner.** Every import of a Lean file is written `import M` (with
+  optional `public`/`meta`/`all`), so `importsOf` (every token after `import`, and the
+  next) is a superset of the file's imports. Files read with `include_str` and the like
+  are not inputs, as for Lake. Evidence: `tools/build_cache_check.py --traces spec`
+  (every in-package import in all 258 traces is found).
+- **SHA-256 has no collision** among the files and records involved: equal hashes mean
+  equal bytes (for `ws`), and `put_get` assumes no two records share a key with
+  different contents (`NoCollision`). Soundness of `get` does not depend on keys.
+- **Whoever can write the cache directory is honest**: a record's outputs are what
+  Lake built from its inputs. On the box only root writes `/var/www/mochi/build-cache`.
+
 ## Test drivers (not shipped)
 
 `spec/GitTest.lean` (`gittest`), `spec/ImplCheck.lean` (`impl_check`, the
@@ -215,6 +304,11 @@ part of any binary.
 
 `@[csimp]` lemmas (`LSnap.apply_eq_applyF`, `FState.submit_eq_submitF`,
 `Agent.addC_eq_addCF`, `Agent.declReads_eq_declReadsF`, `Agent.spanIn_eq_spanInF`,
-`Agent.landChecked_eq_landCheckedF`)
+`Agent.landChecked_eq_landCheckedF`, and the loops that keep the read side's
+stack shallow: `Codec.decN_eq_decNTR`, `Agent.expandEditsF_eq_TR`,
+`Repo.group_eq_groupTR`, `FL.withRank_eq_withRankTR`, `Json.enc_eq_encFast`,
+`Wire.encode_eq_encodeS`, and `Impl.instDecidableEqList_eq_decEqTR` /
+`Impl.hasDecEq_eq_decEqTR`, core's `List` equality as a loop, so comparing a
+whole store file does not overflow the stack)
 make the compiler run a faster function in place of a reference one; each is a
 proved equation between the two constants, so nothing is added to the TCB.

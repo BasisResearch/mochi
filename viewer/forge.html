@@ -173,10 +173,13 @@
   .card .pad { padding: 16px; }
   .latest { display: flex; align-items: center; gap: 8px; padding: 8px 16px;
     background: var(--panel2); border-bottom: 1px solid var(--line); font-size: 13px;
-    color: var(--muted); }
-  .latest .who { color: var(--ink); font-weight: 600; }
+    color: var(--muted); flex-wrap: nowrap; }
+  /* the agent, the change and the count stay whole; the intent gives way */
+  .latest .who { color: var(--ink); font-weight: 600; white-space: nowrap; }
+  .latest a, .latest .tag { white-space: nowrap; flex: 0 0 auto; }
   .latest .msg { color: var(--muted); overflow: hidden; text-overflow: ellipsis;
-    white-space: nowrap; min-width: 0; }
+    white-space: nowrap; min-width: 0; flex: 1 1 auto; }
+  .latest .spacer { flex: 1 1 0; min-width: 0; }
   .side h3 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
   .side .block + .block { margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--line2); }
   .side .block p { margin: 0 0 8px; color: var(--muted); }
@@ -506,6 +509,9 @@ function agentName(a) {
   const m = GIT_AUTHOR.exec(a || "");
   return m && m[1] ? m[1] : (a || "");
 }
+/* A deploy workspace lands the site, not the work. It keeps its changes and
+   its name on them, and stays out of the agent counts. */
+const isDeploy = a => /^deploy-/.test(a || "");
 function intentOf(c) {
   const m = GIT_INTENT.exec((c && c.intent) || "");
   return m ? { text: (m[2] || "").split("\n")[0], sha: m[1] } : { text: (c && c.intent) || "", sha: null };
@@ -863,8 +869,10 @@ function renderChrome() {
   const tabs = document.getElementById("tabs");
   tabs.replaceChildren();
   if (!F()) return;
-  const cs = changesOf(F().changes), cf = conflictsOf(F().conflicts);
-  const agents = new Set(cs.filter(c => c.landed).map(c => agentName(c.agent)).filter(Boolean));
+  const cs = changesOf(F().changes);
+  const cf = conflictsOf(F().conflicts).filter(c => c.path !== null);
+  const agents = new Set(cs.filter(c => c.landed && !isDeploy(c.agent))
+    .map(c => agentName(c.agent)).filter(Boolean));
   const prog = (F().progress && F().progress.dirs) || [];
   const open = prog.reduce((n, d) => n + d.sorry, 0) + ((F().obligations || []).length ? 0 : 0);
   const items = [
@@ -967,8 +975,10 @@ function viewProjects(main) {
   }
   const grid = el("div", { class: "grid" });
   for (const p of projects()) {
-    const cs = changesOf(p.changes), fs = filesOf(p.files), cf = conflictsOf(p.conflicts);
-    const names = [...new Set((p.agents || []).map(agentName).filter(Boolean))];
+    const cs = changesOf(p.changes), fs = filesOf(p.files);
+    const cf = conflictsOf(p.conflicts).filter(c => c.path !== null);
+    const names = [...new Set((p.agents || []).filter(a => !isDeploy(a))
+      .map(agentName).filter(Boolean))];
     grid.append(el("div", { class: "card proj" },
       el("h2", {}, link(p.href || p.name + "/", p.name)),
       el("p", { class: "desc" }, p.desc || ""),
@@ -1045,10 +1055,10 @@ function entriesTable(dir) {
   const ids = historyIds(dir) || [];
   card.append(el("div", { class: "latest" },
     last ? frag(el("span", { class: "who", title: last.agent || "" }, agentName(last.agent) || "(no agent)"),
-      intentEl(last, "msg"), el("span", { class: "spacer" }),
+      intentEl(last, "msg"),
       link(href("change", String(last.id)), "change " + last.id))
-         : el("span", { class: "msg" }, "Nothing landed here yet."),
-    el("span", { class: last ? "" : "spacer" }),
+         : frag(el("span", { class: "msg" }, "Nothing landed here yet."),
+           el("span", { class: "spacer" })),
     link(href("history", dir), ids.length + (ids.length === 1 ? " change" : " changes"))));
   const t = el("table", { class: "files" });
   t.append(el("thead", {}, el("tr", {},
@@ -1089,9 +1099,11 @@ function readmeCard() {
 }
 
 function aboutCard() {
-  const cs = changesOf(F().changes), fs = filesOf(F().files), cf = conflictsOf(F().conflicts);
+  const cs = changesOf(F().changes), fs = filesOf(F().files);
+  const cf = conflictsOf(F().conflicts).filter(c => c.path !== null);
   const landed = cs.filter(c => c.landed);
-  const agents = [...new Set(landed.map(c => agentName(c.agent)).filter(Boolean))];
+  const agents = [...new Set(landed.filter(c => !isDeploy(c.agent))
+    .map(c => agentName(c.agent)).filter(Boolean))];
   const card = el("div", { class: "block" });
   card.append(el("h3", {}, "About"));
   card.append(el("div", { class: "stats", style: "flex-direction:column;gap:4px" },
@@ -1134,12 +1146,12 @@ function viewHome(main) {
   const right = el("div", { class: "side" });
   right.append(aboutCard());
   right.append(recentCard());
-  const cf = conflictsOf(F().conflicts);
+  const cf = conflictsOf(F().conflicts).filter(c => c.path !== null);
   if (cf.length) {
     const b = el("div", { class: "block" });
     b.append(el("h3", {}, "Conflicts"));
-    b.append(el("p", {}, cf.length + " files are conflicted on main. ",
-      link(href("conflicts"), "See them →")));
+    b.append(el("p", {}, cf.length + (cf.length === 1 ? " file is" : " files are") +
+      " conflicted on main. ", link(href("conflicts"), "See them →")));
     right.append(b);
   }
   cols.append(left, right);
@@ -1505,11 +1517,14 @@ function viewHistory(main) {
 }
 
 function viewConflicts(main) {
-  const cf = conflictsOf(F().conflicts);
+  const all = conflictsOf(F().conflicts);
+  const cf = all.filter(c => c.path !== null);
+  const dead = all.filter(c => c.path === null);
   const sides = (F().conflictSides || []);
   const card = el("div", { class: "card" });
   card.append(el("div", { class: "head" }, "Conflicts", el("span", { class: "spacer" }),
-    el("span", { class: "muted", style: "font-weight:400" }, cf.length + " files")));
+    el("span", { class: "muted", style: "font-weight:400" },
+      cf.length + (cf.length === 1 ? " file" : " files"))));
   if (!cf.length) {
     card.append(el("div", { class: "pad" }, el("div", { class: "note" }, "No conflicts on main.")));
   } else {
@@ -1517,10 +1532,9 @@ function viewConflicts(main) {
     t.append(el("thead", {}, el("tr", {}, el("th", { class: "num" }, "inode"), el("th", {}, "path"))));
     const tb = el("tbody", {});
     for (const c of cf) {
-      const p = c.path === null ? null : pathStr(c.path);
+      const p = pathStr(c.path);
       tb.append(el("tr", {}, el("td", { class: "num" }, c.inode),
-        el("td", {}, p === null ? el("span", { class: "muted" }, "not in the tree")
-          : link(blobHref(p, { lines: null }), el("span", { class: "mono" }, p)))));
+        el("td", {}, link(blobHref(p, { lines: null }), el("span", { class: "mono" }, p)))));
     }
     t.append(tb);
     card.append(t);
@@ -1538,14 +1552,28 @@ function viewConflicts(main) {
     }
   }
   main.append(card);
-  caption(main, "The file inodes whose content on main is not clean, live or not, and every side of ",
-    "each conflict with the change that wrote it.");
+  if (dead.length) {
+    const d = el("div", { class: "card", style: "margin-top:18px" });
+    d.append(el("div", { class: "head" }, "Not in the tree", el("span", { class: "spacer" }),
+      el("span", { class: "muted", style: "font-weight:400" },
+        dead.length + (dead.length === 1 ? " inode" : " inodes"))));
+    d.append(el("div", { class: "pad" }, el("p", { class: "muted", style: "margin:0 0 8px" },
+      "Content that is not clean and no longer has a name. A change replaced the ",
+      "file rather than resolving it, so nothing on main reads this any more and ",
+      "no resolution can reach it."),
+      el("p", { class: "mono muted", style: "margin:0" }, dead.map(c => c.inode).join(", "))));
+    main.append(d);
+  }
+  caption(main, "The files on main whose content is not clean, and every side of each ",
+    "conflict with the change that wrote it.");
 }
 
 function viewAgents(main) {
   const cs = changesOf(F().changes);
   const by = new Map();
+  let deploys = 0;
   for (const c of cs) {
+    if (isDeploy(c.agent)) { deploys++; continue; }
     const n = agentName(c.agent) || "(no agent)";
     if (!by.has(n)) by.set(n, { landed: 0, submitted: 0, flags: 0, last: null });
     const r = by.get(n);
@@ -1575,7 +1603,9 @@ function viewAgents(main) {
   card.append(t);
   main.append(card);
   caption(main, "Counted from the ", el("code", {}, "changes"), " answer, by the name in each ",
-    "change's provenance.");
+    "change's provenance.",
+    deploys ? " " + deploys + (deploys === 1 ? " change" : " changes") +
+      " landed by a deploy workspace are left out." : null);
 }
 
 /* ---- search ---- */

@@ -29,7 +29,7 @@ while :; do
   cp $STORE/.mochi/log $S/.mochi/log; cp $STORE/.mochi/objects $S/.mochi/objects
   cp $STORE/.mochi/events.jsonl $S/.mochi/ 2>/dev/null || true
   if (cd $S && MOCHI_BIN=$SITEBIN python3 $SRC/tools/forge_site.py $B mochi=$S \
-      --title "Mochi forge" --clone https://mochi.kirancodes.me --changes 0 >/dev/null); then
+      --title "Mochi forge" --clone https://mochi.kirancodes.me --changes -1 >/dev/null); then
     cat > $B/forge.html <<'HTML'
 <!doctype html>
 <meta charset="utf-8">

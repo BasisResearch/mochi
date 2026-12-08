@@ -1,0 +1,64 @@
+#!/bin/sh
+# End-to-end check of `mochi build-cache` (C15a; docs/build-cache.md) on a small Lake
+# package: put, get into a fresh copy (Lake then rebuilds nothing), an edited module
+# invalidates exactly itself and its importers, a corrupt blob is never written, and a
+# hostile index line is ignored.
+# Usage: tools/build_cache_test.sh (after `lake build mochi`; needs lake on PATH).
+set -e
+M=$(cd "$(dirname "$0")/../spec" && pwd)/.lake/build/bin/mochi
+TC=$(cat "$(dirname "$0")/../spec/lean-toolchain")
+T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; cd "$T"
+fail() { echo "FAIL: $1"; exit 1; }
+has() { printf '%s\n' "$1" | grep -q -- "$2" || fail "expected '$2' in: $1"; }
+
+mkdir -p a/P
+echo "$TC" > a/lean-toolchain
+cat > a/lakefile.lean <<'EOF'
+import Lake
+open Lake DSL
+package p
+@[default_target] lean_lib P where roots := #[`P.A, `P.B, `P.C]
+EOF
+echo 'def a : Nat := 1' > a/P/A.lean
+printf 'import P.A\ndef b : Nat := a + 1\n' > a/P/B.lean
+echo 'def c : Nat := 3' > a/P/C.lean
+(cd a && lake build >/dev/null 2>&1) || fail "build"
+
+out=$(cd a && "$M" build-cache put --dir "$T/cache"); has "$out" "3 new records"
+out=$(cd a && "$M" build-cache put --dir "$T/cache"); has "$out" "0 new records"
+
+# a fresh copy: every entry valid, Lake rebuilds nothing
+mkdir b; cp -R a/P a/lean-toolchain a/lakefile.lean a/lake-manifest.json b/
+out=$(cd b && "$M" build-cache get --dir "$T/cache"); has "$out" "3 valid"; has "$out" "0 missing"
+out=$(cd b && lake build 2>&1); printf '%s\n' "$out" | grep -q "Built P\." && fail "rebuilt after get: $out"
+
+# again: everything already present
+out=$(cd b && "$M" build-cache get --dir "$T/cache"); has "$out" "0 written"
+
+# edit A: A and B (imports A) are invalid, C is still used
+mkdir c; cp -R a/P a/lean-toolchain a/lakefile.lean a/lake-manifest.json c/
+echo 'def a : Nat := 2' > c/P/A.lean
+out=$(cd c && "$M" build-cache get --dir "$T/cache"); has "$out" "1 valid"
+[ -f c/.lake/build/lib/lean/P/C.olean ] || fail "C not filled"
+[ -f c/.lake/build/lib/lean/P/A.olean ] && fail "A filled after edit"
+[ -f c/.lake/build/lib/lean/P/B.olean ] && fail "B filled though its import changed"
+out=$(cd c && lake build 2>&1); has "$out" "Built P.A"; has "$out" "Built P.B"
+printf '%s\n' "$out" | grep -q "Built P.C" && fail "C rebuilt"
+
+# a different toolchain file: nothing valid
+mkdir d; cp -R a/P a/lakefile.lean a/lake-manifest.json d/; echo "leanprover/lean4:v0.0.0" > d/lean-toolchain
+out=$(cd d && "$M" build-cache get --dir "$T/cache"); has "$out" "0 valid"
+
+# a corrupt blob is reported and not written
+mkdir e; cp -R a/P a/lean-toolchain a/lakefile.lean a/lake-manifest.json e/
+for f in "$T"/cache/blobs/*/*; do chmod u+w "$f"; printf 'x' >> "$f"; done
+set +e; out=$(cd e && "$M" build-cache get --dir "$T/cache"); rc=$?; set -e
+[ "$rc" = 1 ] || fail "corrupt blobs: exit $rc"; has "$out" "0 written"
+[ -d e/.lake ] && [ -n "$(find e/.lake -name '*.olean')" ] && fail "corrupt blob written"
+
+# hostile index lines (bad key, garbage) are ignored
+printf 'R deadbeef 0 0 1 lib/lean/P/C.olean 00\ngarbage\n' >> "$T/cache/index"
+out=$(cd e && "$M" build-cache get --dir "$T/cache" 2>&1 || true); has "$out" "3 valid"
+
+out=$("$M" build-cache frob 2>&1 || true); has "$out" "usage: mochi build-cache"
+echo "build_cache_test: ok"

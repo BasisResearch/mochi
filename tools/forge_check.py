@@ -8,7 +8,9 @@ an independent model and against `mochi show`:
 * changes: exactly the changes made, with their dependencies, agent, intent
   and whether they landed;
 * files / conflicts: the same files and the same conflicted set as
-  `mochi show` (which uses the proved checkout);
+  `mochi show` (which uses the proved checkout); conflicts lists only files
+  in main's tree, never an inode a snapshot re-created (counted as "dead
+  conflicted inodes", each one the old definition listed);
 * blame: the hunks' texts concatenate to the file as `mochi show PATH`
   prints it, adjacent hunks name different changes, and every line is
   attributed to the change that created it. Lines are unique tokens that are
@@ -64,6 +66,7 @@ class Model:
         self.changes = {}       # id -> (deps, agent, intent, landed)
         self.views = {}         # id -> {path: [tokens]} as that change snapshotted it
         self.ntok = 0
+        self.seen_conflicted, self.dead_conflicted = set(), set()
 
     def tok(self, k):
         self.ntok += 1
@@ -272,10 +275,16 @@ class Model:
             return -1
         assert {"/".join(f["path"]): f["clean"] for f in files} == {p: ls is not None for p, ls in head.items()}
         conf = forge(self.cwd, "conflicts")["conflicts"]
-        # Every conflicted inode is listed; the live ones are the files `mochi
-        # show` marks (dead inodes can be conflicted too, with no path).
-        assert sorted("/".join(c["path"]) for c in conf if c["path"] is not None) == \
-            sorted(p for p, ls in head.items() if ls is None)
+        # Exactly the conflicted files of main: the files `mochi show` marks,
+        # each with its live path. An inode that was conflicted and is no
+        # longer in the tree (a snapshot re-creates a conflicted file under a
+        # new inode) is not listed (`Repo.mem_conflicts`).
+        live = {f["inode"]: "/".join(f["path"]) for f in files}
+        assert all(c["path"] is not None and live.get(c["inode"]) == "/".join(c["path"]) for c in conf), conf
+        assert sorted("/".join(c["path"]) for c in conf) == sorted(p for p, ls in head.items() if ls is None)
+        listed = {c["inode"] for c in conf}
+        self.seen_conflicted |= listed
+        self.dead_conflicted |= {f for f in self.seen_conflicted if f not in live}
         blames = {}
         for p, ls in head.items():
             b = forge(self.cwd, "blame", p)
@@ -300,7 +309,7 @@ class Model:
 def main():
     rounds = int(sys.argv[1]) if len(sys.argv) > 1 else 30
     seed = int(sys.argv[2]) if len(sys.argv) > 2 else 1
-    steps = conflicts = trees = 0
+    steps = conflicts = trees = dead = 0
     for r in range(rounds):
         rng = random.Random(seed * 1000 + r)
         cwd = tempfile.mkdtemp()
@@ -323,10 +332,11 @@ def main():
                     trees += 1
                     break
                 conflicts += n
+            dead += len(m.dead_conflicted)
         finally:
             shutil.rmtree(cwd)
     print(f"forge_check: {rounds} repositories, {steps} states, {conflicts} conflicted-file "
-          f"observations, {trees} conflicted trees, 0 mismatches "
+          f"observations, {dead} dead conflicted inodes not listed, {trees} conflicted trees, 0 mismatches "
           f"(changes, files, conflicts, blame, tree, history, histories, change, search, raw)")
 
 

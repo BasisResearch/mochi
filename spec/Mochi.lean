@@ -13,6 +13,9 @@ import Mochi.Impl.Compact
 import Mochi.Impl.Proof.Compact
 import Mochi.Lines.Tests
 import Mochi.Lines.DiffTests
+import Mochi.Fields.Tests
+import Mochi.Fields.LakeTests
+import Mochi.Fields.Three
 import Mochi.Tree.Main
 import Mochi.Tree.Tests
 import Mochi.Tree.DiffTests
@@ -57,6 +60,7 @@ import Mochi.Impl.Fast.CliRefine
 import Mochi.Crash.Main
 import Mochi.Crash.Cli
 import Mochi.Crash.Ckpt
+import Mochi.Crash.LockFree
 import Mochi.Impl.Fast.Ckpt
 import Mochi.Impl.BCodec
 import Mochi.Impl.Fast.CkptB
@@ -81,6 +85,7 @@ import Mochi.Forge.Tests
 import Mochi.Search.Cli
 import Mochi.Search.Proof
 import Mochi.Impl.Agent.CliProof
+import Mochi.Impl.Agent.Resolve
 import Mochi.Impl.Agent.DeclS1
 import Mochi.Impl.Agent.DeclBlocks
 import Mochi.Impl.Agent.SpanStore
@@ -93,3 +98,5 @@ import Mochi.Remote.Daemon
 import Mochi.Remote.Limits
 import Mochi.Remote.Http
 import Mochi.Forge.Site
+import Mochi.BuildCache.Core
+import Mochi.BuildCache.Proof

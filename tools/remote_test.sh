@@ -104,4 +104,28 @@ curl -sf $URL/api/forge/blame/lib.py | grep -q '"hunks"' || fail "forge blame"
 set +e; o=$(cd C && printf 'x' | $M conflicts --remote http://127.0.0.1:1 2>&1); rc=$?; set -e
 [ $rc = 1 ] || fail "unreachable remote exit $rc"
 echo "forge over HTTP, malformed requests and unreachable remotes: ok"
+# protocol versions: a client of another version is told to upgrade, in a reply it can decode
+V=$(sed -n 's/^def version : UInt8 := \([0-9]*\).*/\1/p' "$R/spec/Mochi/Remote/Wire.lean")
+OLD=$((V - 1))
+printf "\\$(printf %03o $OLD)\\001\\000" | curl -s -X POST --data-binary @- $URL/api/v1/read > old.reply
+[ "$(od -An -N1 -tu1 old.reply | tr -d ' ')" = "$OLD" ] || fail "an old client's refusal is not in its version"
+LC_ALL=C grep -aq "upgrade your mochi client" old.reply || fail "an old client is not told to upgrade: $(cat old.reply)"
+# a reply from a server of a newer version (a stand-in that answers version V+1 bytes)
+VP=$((PORT + 1))
+python3 -c '
+import http.server, sys
+class H(http.server.BaseHTTPRequestHandler):
+    def do_POST(self):
+        self.rfile.read(int(self.headers["Content-Length"]))
+        b = bytes([int(sys.argv[2]), 0, 0]); self.send_response(200)
+        self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
+    def log_message(self, *a): pass
+http.server.HTTPServer(("127.0.0.1", int(sys.argv[1])), H).handle_request()
+' $VP $((V + 1)) & VPID=$!
+sleep 0.5
+set +e; o=$(cd C && $M search x --remote http://127.0.0.1:$VP 2>&1); rc=$?; set -e
+wait $VPID 2>/dev/null || true
+[ $rc = 1 ] || fail "newer-server reply exit $rc: $o"
+case "$o" in *"upgrade your mochi client"*) ;; *) fail "a client behind the server is not told to upgrade: $o" ;; esac
+echo "protocol versions: old clients and old servers are told which side to upgrade"
 echo PASS

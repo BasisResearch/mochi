@@ -62,6 +62,19 @@ lean_exe leanfacts where
   root := `LeanFacts
   supportInterpreter := true
 
+/-- Wasm spike glue (`docs/wasm-spike.md`): memory probes and the JS entry points. -/
+target mochiWasmC pkg : System.FilePath := do
+  let src ← inputTextFile <| pkg.dir / "c" / "mochi_wasm.c"
+  let obj ← buildO (pkg.buildDir / "c" / "mochi_wasm.o") src
+    (weakArgs := #["-I", (← getLeanIncludeDir).toString])
+    (traceArgs := #["-O2", "-fPIC", "-Wall"])
+  buildStaticLib (pkg.staticLibDir / nameToStaticLib "mochiwasmc") #[obj]
+
+/-- Wasm spike: the read side's benchmark driver, built natively for comparison. -/
+lean_exe mochiwasm where
+  root := `MochiWasm
+  moreLinkObjs := #[mochiWasmC]
+
 /-- Development profiler for `mochi land`; not shipped (TCB.md, test drivers). -/
 lean_exe landprof where
   root := `LandProf

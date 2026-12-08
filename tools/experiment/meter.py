@@ -19,8 +19,14 @@ Per run, run.json gets
     week_delta_pct is an upper bound on the run's share: everything else on the same account
     in that window counts too. None when the weekly window reset during the run.
 
---status FILE (the box: /root/e1-status.json) sets budget.used_pct to the sum of week_delta_pct
-over every metered run under the runs' root(s), with budget.measured and a note.
+Each run's tokens.total also gets "weighted": its tokens in first-pair-equivalent units, each class
+(input, output, cache write, cache read) times its published price on the run's model (run.json
+"model") over the same class's price on REF_MODEL, the model the cap was calibrated on (PRICES).
+
+--status FILE (the box: /root/e1-status.json) sets budget.used_pct from weighted tokens: their sum
+over every metered run under the runs' root(s) (dry runs excluded) as a share of BUDGET_TOKENS = 15%,
+with budget.tokens (weighted), budget.raw_tokens, budget.measured and a note. The weekly % stays in each run.json "usage" for
+reference only: it is account-wide.
 """
 import json, os, pathlib, pwd, subprocess, sys, tempfile, time
 
@@ -80,6 +86,31 @@ def write_json(p, d):
     os.replace(tmp, p)
 
 
+# Published per-token prices, USD per MTok (platform.claude.com/docs/en/about-claude/pricing, read
+# 2026-12-07): base input, 5m cache write (1h writes are 2x input on both, the same ratio), cache read,
+# output. The cap was calibrated on the pilot's first pair, which ran on REF_MODEL.
+REF_MODEL = "claude-opus-5-5"
+PRICES = {
+    "claude-opus-5-5": {"input_tokens": 4.0, "cache_creation_input_tokens": 5.0,
+                        "cache_read_input_tokens": 0.20, "output_tokens": 20.0},
+    "claude-haiku-4-5-20251001": {"input_tokens": 1.0, "cache_creation_input_tokens": 1.25,
+                                  "cache_read_input_tokens": 0.10, "output_tokens": 5.0},
+}
+PRICES["claude-haiku-4-5"] = PRICES["claude-haiku-4-5-20251001"]
+
+
+def ratios(model):
+    m = PRICES.get(model or REF_MODEL)
+    if m is None:
+        raise SystemExit(f"meter: no published prices recorded for model {model!r}; add them to PRICES")
+    return {k: m[k] / PRICES[REF_MODEL][k] for k in m}
+
+
+def weighted(total, model):
+    r = ratios(model)
+    return round(sum((total.get(k) or 0) * w for k, w in r.items()))
+
+
 def meter(rds, projects=None):
     cache, out = {}, {}
     for rd in rds:
@@ -89,6 +120,9 @@ def meter(rds, projects=None):
             cache[pj] = tokens_by_run(pj)
         t = cache[pj].get(meta["run"], {"total": {}, "roles": {}, "by_cat": {}, "messages": 0})
         t["metered_at"] = time.time()
+        if t.get("total"):
+            t["total"]["weighted"] = weighted(t["total"], meta.get("model"))
+            t["total"]["weight_model"], t["total"]["weight_ref"] = meta.get("model") or REF_MODEL, REF_MODEL
         meta = json.load(open(rd / "run.json"))       # re-read: an agent may have set the status meanwhile
         meta["tokens"], meta["usage"] = t, usage(rd)
         write_json(rd / "run.json", meta)
@@ -96,29 +130,51 @@ def meter(rds, projects=None):
     return out
 
 
+BUDGET_TOKENS = 8_500_000   # Kiran's calibration (2026-12-07): 15% of the weekly maximum ~ 8.5M REF_MODEL
+CAP_PCT = 15                # eval tokens (the pilot's first two runs: 6.25M tokens while the account meter,
+                            # which also counts other agents on the account, rose 11 points)
+
+
 def update_status(status_path, roots):
-    """budget.used_pct: the sum of week_delta_pct over every metered run under these roots."""
-    used, n = 0.0, 0
-    seen = set()
+    """budget.used_pct: weighted tokens (all roles; input + output + cache read + cache write, each class
+    priced against REF_MODEL) summed over every metered run under these roots except dry runs, as a
+    share of the 15% cap's BUDGET_TOKENS."""
+    used, raw, n, seen, models = 0, 0, 0, set(), set()
     for root in roots:
         for rj in root.glob("*/run.json"):
             try:
                 m = json.load(open(rj))
             except Exception:
                 continue
-            d = (m.get("usage") or {}).get("week_delta_pct")
-            if m.get("run") in seen or d is None:
+            tot = (m.get("tokens") or {}).get("total") or {}
+            if m.get("run") in seen or tot.get("all") is None or "-dry-" in m.get("run", ""):
                 continue
             seen.add(m.get("run"))
-            used += d
+            used += weighted(tot, m.get("model"))
+            raw += tot["all"]
+            models.add(m.get("model") or REF_MODEL)
             n += 1
     p = pathlib.Path(status_path)
     st = json.loads(p.read_text()) if p.exists() else {}
-    b = st.setdefault("budget", {"cap_pct": 15})
-    b["used_pct"] = round(used, 2)
+    b = st.setdefault("budget", {"cap_pct": CAP_PCT})
+    b["cap_pct"] = CAP_PCT
+    b["used_pct"] = round(used / BUDGET_TOKENS * CAP_PCT, 2)
+    b["tokens"], b["raw_tokens"], b["budget_tokens"] = used, raw, BUDGET_TOKENS
     b["measured"] = time.strftime("%Y-%m-%d %H:%M")
-    b["note"] = (f"Sum over {n} metered runs of the account's weekly usage gained during each run "
-                 "(an upper bound: other use of the account in those windows counts too).")
+    rs = []
+    for mo in sorted(models - {REF_MODEL}):
+        r = ratios(mo)
+        rs.append(f"{mo}: input {r['input_tokens']:g}x, output {r['output_tokens']:g}x, cache write "
+                  f"{r['cache_creation_input_tokens']:g}x, cache read {r['cache_read_input_tokens']:g}x")
+    b["note"] = (f"{used / 1e6:.2f}M of {BUDGET_TOKENS / 1e6:.1f}M first-pair-equivalent tokens over {n} runs "
+                 f"({raw / 1e6:.2f}M raw; all roles; input + output + cache read + cache write, from the "
+                 f"transcripts, one count per message), scaled so {BUDGET_TOKENS / 1e6:.1f}M = {CAP_PCT}%. "
+                 f"Each token class counts at its published price on the run's model over its price on "
+                 f"{REF_MODEL}, the first pair's model the cap was calibrated on"
+                 + (f" ({'; '.join(rs)})" if rs else "")
+                 + ". Source: platform.claude.com/docs/en/about-claude/pricing (read 2026-12-07).")
+    for k in ("week_pct",):
+        b.pop(k, None)
     write_json(p, st)
     return b
 

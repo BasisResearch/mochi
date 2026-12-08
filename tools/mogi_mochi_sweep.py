@@ -13,7 +13,7 @@ Usage: tools/mogi_mochi_sweep.py [--timeout S] [-k K] [--min C] [--max C] [ROOT 
   --min/--max   only repositories with this many first-parent commits
   --memcap-gb G stop an import whose physical footprint (incl. swap) passes G GB (reported);
                 imports are also stopped when free disk drops under 3 GB
-Each import runs under /usr/bin/time -l; the peak resident memory is reported.
+Each import runs under /usr/bin/time (-l on macOS, -v on Linux); the peak resident memory is reported.
 """
 import os, random, shutil, signal, subprocess, sys, tempfile, time
 
@@ -44,9 +44,15 @@ for root in roots:
             repos.append(p)
 
 tot = {"repos": 0, "commits": 0, "ok": 0, "mismatch": 0, "failed": 0, "timeout": 0, "empty": 0}
+LINUX = sys.platform.startswith("linux")
 def footprint(pid):
     """Physical footprint in bytes, counting swapped and compressed memory
     (`ps` RSS does not, so a process mostly in swap looks small)."""
+    if LINUX:  # resident plus swapped, from /proc
+        try:
+            st = dict(l.split(":", 1) for l in open(f"/proc/{pid}/status") if ":" in l)
+            return sum(int(st.get(k, "0 kB").split()[0]) for k in ("VmRSS", "VmSwap")) * 1024
+        except (OSError, ValueError): return 0
     out = subprocess.run(["top", "-l", "1", "-pid", str(pid), "-stats", "mem"], capture_output=True,
                          text=True).stdout.split()
     if not out: return 0
@@ -70,7 +76,7 @@ for g in repos:
     p = None
     try:
         t0 = time.time()
-        p = subprocess.Popen(["/usr/bin/time", "-l", MOGI, "import", "--mochi", "--history", g], cwd=m,
+        p = subprocess.Popen(["/usr/bin/time", "-v" if LINUX else "-l", MOGI, "import", "--mochi", "--history", g], cwd=m,
                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace")
         peak, killed = 0, None
         while p.poll() is None:
@@ -88,25 +94,47 @@ for g in repos:
                   f"{peak / 2**30:.1f} GB peak)", flush=True); continue
         r = subprocess.CompletedProcess(p.args, p.returncode, so, se)
         dt = time.time() - t0
-        rss = next((int(l.split()[0]) for l in r.stderr.splitlines() if "maximum resident set size" in l), 0)
+        rss = (next((int(l.split()[-1]) * 1024 for l in r.stderr.splitlines() if "Maximum resident set size" in l), 0) if LINUX
+               else next((int(l.split()[0]) for l in r.stderr.splitlines() if "maximum resident set size" in l), 0))
         r.stderr = "\n".join(l for l in r.stderr.splitlines() if not l.startswith((" ", "\t")) and "real" not in l)
         tot["repos"] += 1
         if r.returncode:
             tot["failed"] += 1; print(f"{g}: FAILED ({n} commits): {r.stderr.strip()[:300]}", flush=True); continue
         tot["commits"] += n
-        want = {}
+        want, modes = {}, {}
         for line in subprocess.run(["git", "-C", g, "ls-tree", "-r", "-z", "HEAD"], capture_output=True).stdout.split(b"\0"):
             if not line: continue
             meta, path = line.split(b"\t", 1)
             mode, typ, obj = meta.split()
-            if typ == b"blob": want[path.decode(errors="replace")] = obj.decode()
-        listing = subprocess.run([MOCHI, "show"], cwd=m, capture_output=True, text=True, errors="replace").stdout.splitlines()
-        bad = sorted(l for l in listing if l) != sorted(want)
+            if typ == b"blob":
+                k = path.decode(errors="replace"); want[k] = obj.decode(); modes[k] = mode.decode()
+        sh = subprocess.run([MOCHI, "show"], cwd=m, capture_output=True)
+        listing = sh.stdout.decode(errors="replace").splitlines()
+        why = []
+        if sh.returncode:
+            why.append(f"`mochi show` exited {sh.returncode}: {sh.stderr.decode(errors='replace').strip()[:200]}")
+        got = set(l for l in listing if l)
+        missing, extra = sorted(set(want) - got), sorted(got - set(want))
+        def kinds(ps): return " ".join(f"{k}={v}" for k, v in sorted(
+            __import__("collections").Counter(modes.get(q, "?") for q in ps).items()))
+        if missing: why.append(f"missing {len(missing)} [{kinds(missing)}]: " + ", ".join(map(repr, missing[:5])))
+        if extra: why.append(f"extra {len(extra)}: " + ", ".join(map(repr, extra[:5])))
         sample = list(want) if len(want) <= K else rng.sample(list(want), K)
-        for f in ([] if bad else sample):
-            got = subprocess.run([MOCHI, "show", f], cwd=m, capture_output=True).stdout
+        ndiff = 0
+        for f in sample:
+            if f not in got: continue
+            r2 = subprocess.run([MOCHI, "show", f], cwd=m, capture_output=True)
             exp = subprocess.run(["git", "-C", g, "cat-file", "blob", want[f]], capture_output=True).stdout
-            if got != exp: bad = True; print(f"  {f} differs", flush=True); break
+            if r2.stdout != exp:
+                ndiff += 1
+                if ndiff <= 3:
+                    i = next((j for j in range(min(len(r2.stdout), len(exp))) if r2.stdout[j] != exp[j]),
+                             min(len(r2.stdout), len(exp)))
+                    why.append(f"bytes differ {f!r} (mode {modes[f]}): got {len(r2.stdout)} B, want {len(exp)} B, "
+                               f"first difference at byte {i}; exit {r2.returncode}")
+        if ndiff > 3: why.append(f"... {ndiff} of {len(sample)} sampled files differ")
+        bad = bool(why)
+        for w in why: print(f"  {w}", flush=True)
         if bad: tot["mismatch"] += 1
         else: tot["ok"] += 1
         print(f"{g}: {n} commits, {len(want)} files at HEAD, {'MISMATCH' if bad else 'ok'} ({dt:.1f}s, {rss / 2**20:.0f} MB peak)", flush=True)

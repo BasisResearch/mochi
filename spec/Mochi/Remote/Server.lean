@@ -79,7 +79,7 @@ def plan (now : Nat) (ck : Bytes) : Req → Bytes → Bytes → Plan
 def planBytes (now : Nat) (ck : Bytes) (req : Bytes) (o l : Bytes) : Plan :=
   match decodeReq req with
   | some r => plan now ck r o l
-  | none => ⟨none, [], .fail "malformed request (is the client the same protocol version?)\n"⟩
+  | none => ⟨none, [], .fail (refuseReq req)⟩
 
 /-- The reply when the batch could not be made durable: nothing changed. -/
 def notDurable : Resp := .fail "the change could not be made durable on the server; nothing was changed\n"

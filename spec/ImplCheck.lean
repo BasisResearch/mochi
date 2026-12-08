@@ -5,6 +5,7 @@ import Mochi.Impl.Fast.Cli
 import Mochi.Impl.Agent.CleanFast
 import Mochi.Impl.Fast.Ckpt
 import Mochi.Impl.Fast.CkptB
+import Mochi.Forge.Fast
 
 /-!
 # Brute-force evidence for `Mochi.Impl`
@@ -510,6 +511,26 @@ def checkCkptB (cmd : Cmd) (d : CD) (files : List (List String × Bytes)) (r : R
     check "ckptB.enc = ckptC.enc" ((Fast.ckptB.enc k ByteArray.empty).toList == Fast.ckptC.enc k)
   return r
 
+/-! ## The forge: the thin source and the owner index against `Api.answer`
+
+`serveSt` (what `mochid` and `mochi forge` print) reads a thin store, with
+no op's past (`Thin.answer_srcOfT`), and builds the owner index only for the
+queries that use it (`answerIx_eq`). Here it is compared with `Api.answer` on
+`Src.ofF`, the reference expansion with every past, for every query. -/
+
+def forgeQueries (src : Forge.Repo.Src) : List Forge.Api.Query :=
+  let paths := ((Forge.Repo.files src).getD []).map fun (_, p) => pathStr p
+  [.changes, .files, .conflicts, .bundle, .tree "", .histories, .raws, .search "a", .search "x",
+    .blame "nope"] ++
+  paths.flatMap (fun p => [.blame p, .raw p, .history p, .tree p]) ++
+  (src.store.map fun c => Forge.Api.Query.change c.id) ++ [.change 999999]
+
+def checkForge (st : Fast.FState) : M Unit := do
+  let ref := Forge.Api.Src.ofF st
+  for q in forgeQueries ref do
+    check "serveSt = Api.answer (thin source, owner index)"
+      (outsOf (Forge.Fast.serveSt q st) == [Forge.Wire.encode (Forge.Api.answer ref q) ++ "\n"])
+
 def scenarioC (r : Rng) (steps : Nat) : M Rng := do
   let mut r := r
   let mut dc : CD := (shellC .init {} []).1
@@ -561,6 +582,9 @@ def scenarioC (r : Rng) (steps : Nat) : M Rng := do
     dc := dc'
     df := af.foldl perfD df
     check "runC's files = Fast.run's files" (dc.objs == df.objs && dc.log == df.log)
+    match Fast.FState.load df.objs df.log with
+    | .ok st => checkForge st
+    | .error _ => pure ()
   return r
 
 def main (args : List String) : IO UInt32 := do

@@ -224,6 +224,55 @@ theorem resolveExtra_all (n : Nat) (ws : String) (ids : List String) (st : FStat
     (resolveExtra n ws ids st c r).1.all neutralB = true := by
   simp [resolveExtra]
 
+theorem withBuildReads_all (json : Bool) (gr : List (List String))
+    (extra : FState → Change R → Report → List Action × List (String × Json.J) × Nat)
+    (h : ∀ st c r, (extra st c r).1.all neutralB = true) (st : FState) (c : Change R) (r : Report) :
+    (withBuildReads json gr extra st c r).1.all neutralB = true := by
+  unfold withBuildReads
+  have := h st c r
+  revert this
+  cases extra st c r with
+  | mk ev rest =>
+    intro hev
+    simp only [List.all_append, hev, Bool.true_and]
+    split <;> simp [say, neutralB]
+
+/-- C15c: the typed field report says and records, and never writes to the
+store. -/
+theorem withFields_all (inp : Input) (json : Bool)
+    (fc : List (List String × List (Fields.Key × Option Fields.Val × Option Fields.Val)))
+    (un : List (List String))
+    (extra : FState → Change R → Report → List Action × List (String × Json.J) × Nat)
+    (h : ∀ st c r, (extra st c r).1.all neutralB = true) (st : FState) (c : Change R) (r : Report) :
+    (withFields inp json fc un extra st c r).1.all neutralB = true := by
+  unfold withFields
+  have hev := h st c r
+  revert hev
+  cases extra st c r with
+  | mk ev rest =>
+    intro hev
+    simp only [List.all_append, hev, Bool.true_and, Bool.and_eq_true]
+    refine ⟨⟨?_, ?_⟩, ?_⟩
+    · split
+      · rfl
+      · rw [List.all_eq_true]
+        intro a ha
+        rw [List.mem_flatMap] at ha
+        obtain ⟨x, -, ha⟩ := ha
+        rw [List.mem_map] at ha
+        obtain ⟨y, -, rfl⟩ := ha
+        simp [say, neutralB]
+    · split
+      · rfl
+      · rw [List.all_eq_true]
+        intro a ha
+        rw [List.mem_map] at ha
+        obtain ⟨y, -, rfl⟩ := ha
+        simp [say, neutralB]
+    · split
+      · rfl
+      · simp [event, neutralB]
+
 /-- On the store files, `mochi land` and `mochi resolve` are a sequence of
 `mochi` commands. -/
 theorem land_runs (cmd : ACmd) (hc : (∃ ws ag it rd j, cmd = .land ws ag it rd j) ∨
@@ -245,7 +294,8 @@ theorem land_runs (cmd : ACmd) (hc : (∃ ws ag it rd j, cmd = .land ws ag it rd
     · exact runsAs_neutral (retryActs_all _ _ _ _ _ _ _ _ _ (fun _ _ _ => rfl))
     split
     · exact q _ _
-    · exact landChecked_runs _ _ _ _ _ _ _ _ _ _ _ _ _ _ (fun _ _ _ => rfl)
+    · exact landChecked_runs _ _ _ _ _ _ _ _ _ _ _ _ _ _
+        (withBuildReads_all _ _ _ (withFields_all _ _ _ _ _ (fun _ _ _ => rfl)))
   · dsimp only
     split
     · exact q _ _
@@ -259,7 +309,8 @@ theorem land_runs (cmd : ACmd) (hc : (∃ ws ag it rd j, cmd = .land ws ag it rd
     · exact q _ _
     split
     · exact q _ _
-    · exact landChecked_runs _ _ _ _ _ _ _ _ _ _ _ _ _ _ (resolveExtra_all _ _ _)
+    · exact landChecked_runs _ _ _ _ _ _ _ _ _ _ _ _ _ _
+        (withBuildReads_all _ _ _ (withFields_all _ _ _ _ _ (resolveExtra_all _ _ _)))
 
 
 /-- No hash collision is ever reported (the assumption `Twin` makes per step). -/
@@ -371,6 +422,156 @@ theorem wsNew_store (n : String) (b : Option ChangeId) (j : Bool) (inp : Input) 
         · rw [performAll_append, performAll_noOut, performAll_all _ (failA_all _ _)]
         · rw [performAll_append, performAll_noOut, performAll_all _ (checkoutActs_all _ _ _ _ _ _ _)]
 
+/-! ### `refresh` -/
+
+theorem syncActs_all (dir : String) (h W : List (List String × Bytes)) : (syncActs dir h W).all neutralB = true := by
+  unfold syncActs
+  simp only [List.all_append, Bool.and_eq_true, List.all_eq_true, List.mem_flatMap, List.mem_filterMap]
+  constructor
+  · rintro a ⟨⟨p, b⟩, -, ha⟩
+    split at ha
+    · cases ha
+    · simp only [List.mem_cons, List.mem_nil_iff, or_false] at ha
+      rcases ha with rfl | rfl <;> simp
+  · rintro a ⟨⟨p, b⟩, -, ha⟩
+    split at ha
+    · cases ha
+    · cases ha; rfl
+
+theorem exitOf_append_exit (acts : List Action) (k : Nat) : exitOf (acts ++ [.exit k]) = some k := by
+  unfold exitOf; simp [List.foldl_append]
+
+theorem exitOf_append_exit2 (acts : List Action) (a : Action) (k : Nat) :
+    exitOf (acts ++ [a, .exit k]) = some k := by
+  unfold exitOf; simp [List.foldl_append]
+
+/-- An action that only prints (or sets the exit code). -/
+def printB : Action → Bool
+  | .out _ | .err _ | .exit _ => true
+  | _ => false
+
+theorem refuseOpen_prints (j : Bool) (ws : String) (cs : List (Nat × List String)) :
+    (refuseOpen j ws cs).all printB = true := by
+  unfold refuseOpen; cases j <;> simp [printB, outJ]
+
+theorem exitOf_refuseOpen (j : Bool) (ws : String) (cs : List (Nat × List String)) :
+    exitOf (refuseOpen j ws cs) = some exitOpen := by
+  unfold refuseOpen; exact exitOf_append_exit _ _
+
+theorem refuseOpen_all (j : Bool) (ws : String) (cs : List (Nat × List String)) :
+    (refuseOpen j ws cs).all neutralB = true := by
+  unfold refuseOpen; cases j <;> simp [neutralB, outJ]
+
+theorem refreshOn_all (inp : Input) (j : Bool) (ws : String) (o l : Bytes) (st : FState) (n h : ChangeId) :
+    (refreshOn inp j ws o l st n h).all neutralB = true := by
+  unfold refreshOn
+  dsimp only
+  split
+  · exact failA_all _ _
+  split
+  · exact failA_all _ _
+  · split
+    · simp only [List.all_append, List.all_cons, List.all_nil, neutralB_exit, Bool.and_true]
+      split <;> simp [List.all_map, Function.comp_def]
+    · split
+      · exact refuseOpen_all _ _ _
+      · split
+        · exact failA_all _ _
+        · simp only [List.all_append, List.all_cons, List.all_nil, neutralB_exit, neutralB_event,
+            neutralB_safeWrite, syncActs_all, Bool.and_true, Bool.true_and]
+          split <;> simp [List.all_map, Function.comp_def]
+          all_goals (intro x _ _ _ hx; subst hx; rfl)
+
+
+theorem exitOf_failA (j : Bool) (m : String) : exitOf (failA j m) = some exitFailed := by
+  unfold failA; cases j <;> simp [exitOf]
+
+/-- **`refresh` keeps read sets meaning what the agent read.** When it moves
+a workspace (exit 0), every file read since the last landing has the same
+content in the new base as in the old one, so the next landing's read set,
+named in the new base, is still what the agent read. -/
+theorem refresh_reads (inp : Input) (j : Bool) (ws : String) (o l : Bytes) (st : FState) (n h : ChangeId)
+    (hx : exitOf (refreshOn inp j ws o l st n h) = some exitOk) :
+    ∀ p ∈ parseReads inp.reads, fileAt (st.changeView n) p = fileAt (st.changeView h) p := by
+  unfold refreshOn at hx
+  dsimp only at hx
+  split at hx
+  · rw [exitOf_failA] at hx; cases hx
+  split at hx
+  · rw [exitOf_failA] at hx; cases hx
+  · split at hx
+    · rw [exitOf_append_exit] at hx; cases hx
+    · split at hx
+      · rw [exitOf_refuseOpen] at hx; cases hx
+      · split at hx
+        · rw [exitOf_failA] at hx; cases hx
+        · rename_i hm
+          intro p hp
+          simp only [Bool.not_eq_true', List.isEmpty_eq_false_iff, ne_eq] at hm
+          have := List.filter_eq_nil_iff.1 (Classical.not_not.1 hm) p hp
+          simpa using this
+
+/-- **`refresh` onto a `main` with an open conflict refuses and writes
+nothing.** Exit 4 is given only by `refuseOpen` (main's head is not clean
+although the workspace's own landing adds no conflict), and then every action
+only prints: no workspace file, no base, no event, no store write. -/
+theorem refresh_open (inp : Input) (j : Bool) (ws : String) (o l : Bytes) (st : FState) (n h : ChangeId)
+    (hx : exitOf (refreshOn inp j ws o l st n h) = some exitOpen) :
+    (refreshOn inp j ws o l st n h).all printB = true := by
+  revert hx
+  unfold refreshOn
+  dsimp only
+  split
+  · intro hx; rw [exitOf_failA] at hx; cases hx
+  split
+  · intro hx; rw [exitOf_failA] at hx; cases hx
+  · split
+    · intro hx; rw [exitOf_append_exit] at hx; cases hx
+    · split
+      · intro _; exact refuseOpen_prints _ _ _
+      · split
+        · intro hx; rw [exitOf_failA] at hx; cases hx
+        · intro hx; rw [exitOf_append_exit2] at hx; cases hx
+
+theorem refreshActs_store (inp : Input) (j : Bool) (ws : String) (o l : Bytes) (st : FState) :
+    ∃ ag it, let d : Disk := ⟨o, l⟩
+      d.performAll (refreshActs inp j ws o l st) = d ∨
+      d.performAll (refreshActs inp j ws o l st) = d.performAll (Fast.run (.mergeHeads ag it) o l []) := by
+  have q : ∀ (acts : List Action), acts.all neutralB = true → (⟨o, l⟩ : Disk).performAll acts = ⟨o, l⟩ :=
+    fun acts h => performAll_all _ h
+  unfold refreshActs
+  dsimp only
+  by_cases hm : (splitPath (wsDir ws)).contains ".mochi" = true
+  · rw [if_pos hm]; exact ⟨"", "", .inl (q _ (failA_all _ _))⟩
+  rw [if_neg hm]
+  split
+  · exact ⟨"", "", .inl (q _ (failA_all _ _))⟩
+  · exact ⟨"", "", .inl (q _ (failA_all _ _))⟩
+  · rename_i n _
+    by_cases hn : (!st.mainSet.contains n) = true
+    · rw [if_pos hn]; exact ⟨"", "", .inl (q _ (failA_all _ _))⟩
+    rw [if_neg hn]
+    split
+    · exact ⟨"", "", .inl (q _ (refreshOn_all _ _ _ _ _ _ _ _))⟩
+    · refine ⟨wsId ws, "merge heads", .inr ?_⟩
+      split
+      · rw [performAll_append, performAll_noOut, performAll_all _ (failA_all _ _)]
+      split
+      · rw [performAll_append, performAll_noOut, performAll_all _ (failA_all _ _)]
+      · rw [performAll_append, performAll_noOut, performAll_all _ (refreshOn_all _ _ _ _ _ _ _ _)]
+
+/-- **`refresh` writes the store at most once: nothing, or `mochi
+merge-heads`** (when `main` has several heads, as `workspace new --base
+head`). The landing it computes runs on a copy in memory. -/
+theorem refresh_store (ws : String) (j : Bool) (inp : Input) (o l : Bytes) :
+    ∃ ag it, let d : Disk := ⟨o, l⟩
+      d.performAll (runA (.refresh ws j) inp o l) = d ∨
+      d.performAll (runA (.refresh ws j) inp o l) = d.performAll (Fast.run (.mergeHeads ag it) o l []) := by
+  unfold runA runAOn
+  split
+  · exact ⟨"", "", .inl (performAll_all _ (failA_all _ _))⟩
+  · exact refreshActs_store _ _ _ _ _ _
+
 /-! ### The obligation queue -/
 
 theorem obligationsActs_all (j : Bool) (st : FState) : (obligationsActs j st).all neutralB = true := by
@@ -456,6 +657,11 @@ theorem agent_runs (cmd : ACmd) (inp : Input) (o l : Bytes) : RunsAs ⟨o, l⟩ 
     · exact ⟨[], h0⟩
     · exact ⟨[(.mergeHeads ag it, [])], h1⟩
   | wsRm n j => exact ⟨[], performAll_neutral _ _ (other_neutral _ (.inl ⟨n, j, rfl⟩) inp _ _)⟩
+  | refresh ws j =>
+    obtain ⟨ag, it, hs⟩ := refresh_store ws j inp o l
+    rcases hs with h0 | h1
+    · exact ⟨[], h0⟩
+    · exact ⟨[(.mergeHeads ag it, [])], h1⟩
   | conflicts j => exact ⟨[], performAll_neutral _ _ (other_neutral _ (.inr ⟨j, rfl⟩) inp _ _)⟩
   | obligations j =>
     obtain ⟨ag, it, hs⟩ := queue_store _ (.inl ⟨j, rfl⟩) inp o l
@@ -563,7 +769,7 @@ theorem conflictFiles_spec {d rd : Disk} (h : Twin d rd) {st : FState} (hl : FSt
   obtain ⟨p', hp', hx⟩ := Option.map_eq_some_iff.1 hx
   simp only [Prod.mk.injEq] at hx
   obtain ⟨rfl, rfl⟩ := hx
-  exact ⟨cs, hlr, hb, hp', (Repo.mem_conflicts G F f').1 hf'⟩
+  exact ⟨cs, hlr, hb, hp', ((Repo.mem_conflicts G F f').1 hf').1⟩
 
 end Mochi.Impl.Agent
 

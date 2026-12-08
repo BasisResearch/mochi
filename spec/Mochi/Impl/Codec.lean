@@ -1,3 +1,4 @@
+import Mochi.Impl.ListEqTR
 /-!
 # Byte encodings with round-trip laws
 
@@ -114,6 +115,32 @@ def decN (c : Codec α) : Nat → Bytes → Option (List α × Bytes)
     let (a, r) ← c.dec r
     let (as, r) ← decN c n r
     pure (a :: as, r)
+
+/-- `decN` as a loop (`decN_eq_decNTR`): one stack frame however many
+elements, as `BCodec.decNB`. -/
+def decNTR (c : Codec α) (n : Nat) (r : Bytes) : Option (List α × Bytes) := go n r #[]
+where
+  go : Nat → Bytes → Array α → Option (List α × Bytes)
+  | 0, r, acc => some (acc.toList, r)
+  | n + 1, r, acc => match c.dec r with
+    | none => none
+    | some (a, r) => go n r (acc.push a)
+
+theorem decNTR_go (c : Codec α) : ∀ (n : Nat) (r : Bytes) (acc : Array α),
+    decNTR.go c n r acc = (decN c n r).map fun p => (acc.toList ++ p.1, p.2)
+  | 0, r, acc => by simp [decNTR.go, decN]
+  | n + 1, r, acc => by
+    simp only [decNTR.go, decN]
+    cases c.dec r with
+    | none => rfl
+    | some p =>
+      obtain ⟨a, r'⟩ := p
+      show decNTR.go c n r' (acc.push a) = _
+      rw [decNTR_go c n r' (acc.push a)]
+      cases h : decN c n r' <;> simp [h]
+
+@[csimp] theorem decN_eq_decNTR : @decN = @decNTR := by
+  funext α c n r; simp [decNTR, decNTR_go]
 
 theorem decN_enc (c : Codec α) (l : List α) (rest : Bytes) :
     decN c l.length (l.flatMap c.enc ++ rest) = some (l, rest) := by

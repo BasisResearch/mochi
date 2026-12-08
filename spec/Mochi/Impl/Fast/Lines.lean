@@ -223,6 +223,21 @@ def withRank : List Nat → Nat → List (Nat × Nat)
   | [], _ => []
   | y :: l, i => (y, i) :: withRank l (i + 1)
 
+/-- `withRank` as a loop (`withRank_eq_withRankTR`). -/
+def withRankTR (l : List Nat) (i : Nat) : List (Nat × Nat) := go l i #[]
+where
+  go : List Nat → Nat → Array (Nat × Nat) → List (Nat × Nat)
+  | [], _, acc => acc.toList
+  | y :: l, i, acc => go l (i + 1) (acc.push (y, i))
+
+theorem withRankTR_go : ∀ (l : List Nat) (i : Nat) (acc : Array (Nat × Nat)),
+    withRankTR.go l i acc = acc.toList ++ withRank l i
+  | [], _, acc => by simp [withRankTR.go, withRank]
+  | y :: l, i, acc => by simp [withRankTR.go, withRank, withRankTR_go l (i + 1)]
+
+@[csimp] theorem withRank_eq_withRankTR : @withRank = @withRankTR := by
+  funext l i; simp [withRankTR, withRankTR_go]
+
 def rankOf (r : Std.HashMap Nat Nat) (n : Nat) : Anchor → Option Nat
   | .start => some 0
   | .stop => some (n + 1)

@@ -1,0 +1,232 @@
+# C15c: typed merges for `lean-toolchain` and `lake-manifest.json`
+
+Statements first, as in `proof-plan-lines.md`. The brute-force check of every
+statement here is `tools/fields_check.py`; nothing below is proved before the
+check agrees with it.
+
+## What the task is
+
+A toolchain bump or a dependency change should be **one structured change**,
+and concurrent edits should merge **per field**:
+
+- two agents bumping *different* dependencies merge cleanly;
+- the same dependency to *different* revisions conflicts **on that field only**,
+  leaving the rest of the manifest readable;
+- the same dependency to the *same* revision merges cleanly (the line merge
+  conflicts here: two concurrent inserts of equal text are two distinct line
+  atoms with no edge between them, which is an order conflict).
+
+## The kind: fields
+
+A new Level A kind (`Mochi.Spec.Kind`), `Fields`, in `spec/Mochi/Fields/`.
+
+An **op** assigns one field:
+
+```
+structure Op where
+  id   : OpId          -- names the op, and the atom it writes
+  key  : Key           -- a field path, e.g. ["packages", "batteries", "rev"]
+  val  : Option Val    -- `some v` sets the field, `none` removes it
+  past : List OpId     -- the ops the author had seen (as in Lines.Op)
+```
+
+`Key := List String` and `Val := String`: a field key is a path into the
+document and a value is a leaf scalar, printed canonically (`"abc"`, `null`,
+`false`, `12`). Nesting lives in the key, so packages are keyed by **name**,
+not by position in the `packages` array; reordering the array is not a change,
+and adding a package is adding fields under a fresh key.
+
+The **document** is `Doc := Key → Option Val`: total, so no canonical-form
+lemmas are needed and two documents are equal exactly when they agree at
+every key (`funext`).
+
+### Sequential semantics
+
+`step o d` is total and deterministic: `d[o.key := o.val]`. Unlike a line
+insert there is no placement choice, so the *only* nondeterminism in a merge
+is the order of concurrent writes to the same key. That is what makes the
+conflict per field.
+
+### The serial specification
+
+As for lines (`Lines.SpecDenotes`), with `respects` the hb-respecting orders
+(`hb a b ↔ a.id ∈ b.past`):
+
+```
+Exec ops d        := ∃ l, l.Perm ops ∧ respects l ∧ run l empty = d
+SpecDenotes ops d := Exec ops d ∧ ∀ d', Exec ops d' → d' = d
+```
+
+There is no second conflict class: fields have no analogue of a zombie,
+because a set needs no context to be applicable.
+
+### The view (the efficient representation)
+
+Predicates on the op set, so the view is order-blind by construction and
+every op is visible in it, as `Store.Graggle` is for lines:
+
+```
+structure Fields where
+  writer : Key → Op → Prop      -- this op is in the set and writes this key
+  live   : Key → Op → Prop      -- ... and no op on the same key saw it
+```
+
+`live` is the field analogue of a live line: an op is **overwritten** when
+some op on *the same key* has it in its past. Derived:
+
+```
+value k v    := ∃ o, live k o ∧ o.val = some v
+conflict k   := ∃ o₁ o₂, live k o₁ ∧ live k o₂ ∧ o₁.val ≠ o₂.val
+Denotes d    := (∀ k, ¬ conflict k) ∧ ∀ k v, d k = some v ↔ value k v
+Clean        := ∃ d, Denotes d
+```
+
+Two live ops with *equal* values are not a conflict: that is what makes two
+agents bumping the same dependency to the same revision merge cleanly.
+
+## The statements
+
+Let `Hist ops` be the well-formed-history predicate: ids distinct, every
+`past` entry an earlier op, and `past` downward closed (`Lines.Hist` minus the
+clean-view and validity conditions, which a field assignment does not need).
+
+All proved (change 45), at axioms `[propext, Classical.choice, Quot.sound]`
+only — no `sorry`, no `native_decide`.
+
+| # | Statement | Where |
+| --- | --- | --- |
+| F1 | `render_perm`: the view depends only on which ops there are. T2 for this kind: landing order is irrelevant. | `Fields/Main.lean` |
+| F2 | `conserve`: every op of the set is `Reflected` in the view, as its live assignment or as one side of a field conflict. T4 for this kind: no edit is silently lost. | `Fields/Main.lean` |
+| F3 | `denotes_iff_spec`: on a well-formed history, `render ops` denotes `d` **iff** `SpecDenotes ops d`. The field analogue of `graggle_iff_spec`: the structured view is exactly the serial specification, and a field conflict is exactly nondeterminism at that key. | `Fields/Main.lean` |
+| F4 | `denotes_unique`: a clean view denotes one document. | `Fields/Main.lean` |
+| F5 | `value_local`: the live ops at `k` are the live ops at `k` of `ops.filter (·.key = k)`. A field's value is a function of the ops **at that field**. | `Fields/Main.lean` |
+| F6 | `conflict_local`, `value_restrict`, `conflict_restrict`, `mem_conflictKeys`: the conflicted keys are exactly the keys with two live ops that disagree, and restricting to any set of keys leaves the others' values and conflict status alone. "Conflicts on that field only". | `Fields/Main.lean` |
+| F7 | `disjoint_clean`: if two op sets are clean and write disjoint key sets, their union is clean and denotes the union of their documents. "Two agents bumping different dependencies merge cleanly". | `Fields/Main.lean` |
+| F9 | `sequential_clean`: a history where each op saw all the earlier ones is clean and denotes the sequential result, so this is not the trivial everything-conflicts kind. Plus `clean_applies`: on a clean view every op's assignment *is* the value of its field unless a writer of that field that saw it replaced it — the non-vacuous form of F2. | `Fields/Main.lean` |
+| F8 | `fieldsMerge`: `render (l₁ ++ l₂) = join (render l₁) (render l₂)` with `join` the pointwise union, so the kind plugs into the Level D snapshot store (`Store.SnapStore`) and gets `head_eq_content`, `snap_eq_past` and the landing flags for free, as lines do. `fields_head`, `conflicted_iff`, `land_disjoint_clean`. | `Store/FieldsKind.lean` |
+
+F3's proof rests on one lemma, which is also the reason downward closure is
+needed:
+
+> **`live_last`**: if `o` is live at `k` then some hb-respecting schedule of
+> `ops` has `o` last among the writers of `k`; and conversely the last writer
+> of `k` in any schedule is live at `k`.
+
+The forward direction places `o`'s causal future after everything else: no
+writer of `k` is in that future, because `past` is downward closed, so a
+transitive sighting of `o` is a direct one. The converse is immediate. F3
+follows: every live value at `k` is realised by some schedule, and every
+schedule's value at `k` is some live value, so uniqueness over schedules is
+agreement among live ops.
+
+## The two files
+
+`spec/Mochi/Fields/Lake.lean`, over the forge's JSON (`Forge.Json.J`, whose
+`parse_enc` is already proved). Checked in `Fields/LakeTests.lean`.
+
+- **`lean-toolchain`** is one field, `["toolchain"]`, holding its single
+  non-empty line (`leanprover/lean4:v4.34.1`). Stated on the file's *lines*,
+  which is how the store already holds a file, so no `String.trim` reasoning
+  is needed. A toolchain bump is one op on one field, so two different bumps
+  conflict on that field and identical bumps do not.
+- **`lake-manifest.json`** flattens to `["version"]`, `["packagesDir"]`,
+  `["name"]`, `["lakeDir"]`, `["fixedToolchain"]` and
+  `["packages", <name>, <attr>]` per package (`url`, `type`, `rev`,
+  `inputRev`, `subDir`, `scope`, `manifestFile`, `configFile`, `inherited`).
+  Keying by `name` is what makes concurrent dependency edits independent:
+  reordering the `packages` array is not a change, and adding a dependency is
+  adding fields under a fresh key. A field value is a scalar's canonical JSON
+  text (`"abc"`, `null`, `false`, `12`).
+
+Proved (all at `[propext, Classical.choice, Quot.sound]`):
+
+| # | Statement | Where |
+| --- | --- | --- |
+| L1 | `toolchain_roundtrip`: the lines of a toolchain field read back as that field; `toolchain_fields_lines`: the field a `lean-toolchain` denotes is one of its non-empty lines. | done |
+| L2 | `ofJson_toJson`: a well-formed manifest prints to a JSON that reads back as the same manifest. With `parse_enc`, `manifest_roundtrip`: what a manifest prints to parses back to it, so **its fields are unchanged by printing**. | done |
+| L4 | `wsEqB_sound`, `manifestOfFile_wsEq`: a manifest read from a file Lake wrote comes with the certificate that the file is that JSON with whitespace inserted only outside string literals. | done |
+| L3 | `ofJson_wf`: everything a parse produces is well formed (values canonical, no top-level `packages` entry, every package's `name` attribute matching the key it is filed under), hence printable. `manifest_reparse` composes L2 and L3: a manifest read off a file prints and reads back with the same fields, so reformatting and reordering `packages` do not change the fields. | done |
+
+### Reading the whitespace Lake writes (done)
+
+`Forge.Json.parse` reads exactly what `J.enc` writes, with no whitespace: it
+was built to invert the encoder. Lake writes `lake-manifest.json`
+pretty-printed, one field per line. That is read by an untrusted-but-checked
+step, as the line diff keeps `lcsPairs` untrusted and checks it with
+`validPairs`:
+
+- `minify` strips whitespace outside string literals. **Nothing is proved
+  about it**; it only proposes a candidate for `parse`.
+- `WsEq .out a b` says `b` *is* `a` with whitespace inserted at positions
+  outside string literals — five constructors over a three-valued `Mode`
+  (outside a literal, inside one, inside just after a backslash). That is the
+  whole meaning of "insignificant whitespace".
+- `wsEqF` decides it with fuel, and `wsEqF_sound` / `wsEqB_sound` are the
+  obligation.
+- `manifestOfFile cs` parses `minify cs` and returns the manifest **only** if
+  `wsEqB (J.enc j) cs`, so a reading carries a certificate
+  (`manifestOfFile_wsEq`: `∃ j, WsEq .out j.enc cs ∧ ofJson j = some m`). A
+  `minify` bug can therefore only make the typed layer decline; it can never
+  merge a value the file does not hold.
+
+Checked in `Fields/LakeTests.lean` on Mochi's own `spec/lake-manifest.json` as
+Lake wrote it, on a pretty-printed manifest with dependencies, and on the cases
+that must *not* pass: whitespace inside a value is kept, so `"a b"` and `"ab"`
+stay two documents, and `wsEqB "{\"a\":1}" "{\"a \":1}"` is false.
+
+## Wiring it into landing (done)
+
+The store keeps those two paths as **line files**, as it does today: the
+registry's path dispatch (`Impl.repoKind`: the tree at `[]`, lines elsewhere)
+is relied on *definitionally* by about a hundred path case-splits across the
+implementation, the forge and the fast store — adding a third case there makes
+`repoKind (k :: ks)` stop reducing, so every one of those proofs needs a
+`head ≠ …` side condition. That is a cross-cutting change for another task,
+not this one, and `docs/architecture.md` already plans the right version of it:
+`.gitattributes` chooses the file kind, so `kindOf` becomes a function of the
+**tree**, not of the path. `fieldsKind` is ready to be selected that way
+(`merge=fields`). Reported to the lead.
+
+Until then the typed verdict is **derived data** beside the landing, exactly as
+the Lean facts are (`Facts/Land.lean`): a function of the change's base, of
+`main` as it lands on, and of the workspace, reported in the landing and in the
+event log, and never silent.
+
+- `Fields/Three.lean`: `hist3 b h n` is the field history of a three-way merge
+  — one change setting every base field, then two concurrent changes, each
+  setting the fields its side changed (`diffKeys`), both having seen exactly
+  the base. The merge is then the kind's own `conflictKeys` and `docOf` on that
+  history: **nothing reimplements the merge**.
+- `Impl/Agent/Cli.lean`: `typedKind` picks the two basenames, `typedFields`
+  reads a file's fields (`Lake.toolchainFields`, `Lake.manifestOf`),
+  `fieldStatus` builds the three documents and runs the kind, and `withFields`
+  reports the result beside `stale`, `conflicted` and the proof gate.
+
+| # | Statement | Where |
+| --- | --- | --- |
+| W1 | `hist3_hist`: the three-way history is well formed, so `fields_iff_spec` applies and the reported verdict **is** the serial specification of the two sides' edits. Order independence (F1) and locality (F5, F6) then say the report does not depend on who landed first and names only the fields that really disagree. | `Fields/Three.lean` |
+| W2 | `withFields_all`: the typed report says and records, and never writes to the store, so `land_runs` still holds — `mochi land` is still exactly `mochi snapshot` + `mochi merge` on the store files. | `Impl/Agent/CliProof.lean` |
+| W3 | A field conflict *flags* the landing (exit 3, a `field_conflict` event, `field_conflicts` in `--json` with both sides' values) and never blocks it (G5). A typed file that does not parse is reported in `field_unparsed`, and the lines merge stands. | `Impl/Agent/Cli.lean` |
+
+Behaviour, end to end (`tools/fields_land_test.sh`, on manifests in the layout
+Lake itself writes): two agents bumping different dependencies both land clean
+— no field conflict, and no line conflict either, since Lake puts one field per
+line — and `main` ends with both bumps. The same dependency to different
+revisions reports that one field with both revisions and no other field.
+Identical bumps report nothing even though the lines kind conflicts (two
+concurrent inserts of equal text are two atoms), which is the case where the
+typed verdict tells an agent the conflict is not real. Two different toolchain
+bumps conflict on `toolchain`; a toolchain bump and a dependency bump do not
+conflict at all.
+
+### What is left (reported to the lead)
+
+1. **The write path.** `printManifest` writes a `Manifest`; writing a *merged
+   field document* back needs the grouping `ofFields : List (Key × Val) →
+   Manifest` and `ofFields_fields` (the round trip for a document that gained a
+   package). With it, a clean typed merge can be applied for the resolver
+   instead of only reported.
+2. **The content in the kind**: `kindOf` as a function of the tree, so
+   `lake-manifest.json` is *stored* as fields and `Store.fields_head` governs
+   its content directly. Then a field conflict is the file's only conflict,
+   and the lines kind stops seeing those two paths at all.

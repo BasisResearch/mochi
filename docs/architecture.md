@@ -73,10 +73,46 @@ So Pijul's order conflicts are exactly nondeterminism, and its deletion conflict
 
 - `Kind` is a structure: `Op`, `View`, `render`, `render_perm`, `Reflected`, `conserve`, and `Clean`.
 - `Lines.kind` (done): a graggle given by predicates over the op set. An insertion names its neighbours and a deletion marks a line dead. A file is clean when its live lines have exactly one order consistent with the edges, passing through dead lines.
+- `Fields.kind` (C15c, done, `spec/Mochi/Fields/`, `Store/FieldsKind.lean`,
+  `docs/proof-plan-fields.md`): the typed merge for `lean-toolchain` and
+  `lake-manifest.json`. An op assigns one field (`set k v`, or `none` to remove
+  it); a field's live writers are those no writer of *that field* saw, and a
+  field conflicts when two live writers disagree. `fields_iff_spec` is the
+  field analogue of `graggle_iff_spec`: on every well-formed history the view
+  denotes `d` iff every hb-respecting serial explanation does, so a field
+  conflict is exactly nondeterminism at that key and nothing else is a
+  conflict. Because the document is a function `Key → Option Val` and `step`
+  is total, the only nondeterminism is the order of concurrent writes to one
+  key, which is why a conflict belongs to one field: `value_local` and
+  `conflict_local` make a field's value and conflict status functions of the
+  ops at that field, `disjoint_clean` makes two changes over disjoint fields
+  merge cleanly to both documents at once, and `clean_applies` is the
+  non-vacuous conservation (every op's assignment *is* its field's value
+  unless a writer of that field that saw it replaced it). `sequential_clean`
+  rules out the trivial kind. Keying packages by `name` rather than by
+  position is what makes concurrent dependency edits independent.
+  The two files are `Fields/Lake.lean` (`manifest_roundtrip`,
+  `manifest_reparse`, `toolchain_roundtrip`), and `Fields/Three.lean` turns a
+  landing's three documents — the change's base, `main`, and the workspace —
+  into one history (`hist3`, well formed by `hist3_hist`), so `mochi land`
+  reports the conflicting *fields* of `lean-toolchain` and
+  `lake-manifest.json` by running the kind itself (`Impl/Agent/Cli.lean`:
+  `fieldStatus`, `withFields`; `withFields_all` keeps `land_runs`). The
+  whitespace Lake writes is read untrusted-but-checked: `minify` strips it and
+  `wsEqB` then checks the file against the canonical encoding of what was
+  parsed, so a reading carries `WsEq` (`manifestOfFile_wsEq`) and a `minify`
+  bug can only make the typed layer decline. The
+  files' bytes are still merged by the lines kind: storing those paths *as*
+  fields needs `kindOf` to be a function of the tree (the `.gitattributes`
+  plan below), a cross-cutting change to the path dispatch of the
+  implementation, the forge and the fast store. Evidence:
+  `tools/fields_check.py` (111,453 histories, 0 mismatches),
+  `Fields/Tests.lean`, `Fields/LakeTests.lean` and
+  `tools/fields_land_test.sh` (the three behaviours against the view, the
+  serial explanations, and the real `mochi` binary).
 - Next kinds:
   - `Opaque`: a multi-value register, where concurrent writes leave several live versions, which is a conflict.
   - `LeanDecls`: declarations as atoms, which gives P4 (two proofs of the same pinned statement are not a conflict).
-  - `Json`/`Toml`: typed merges, including `lake-manifest.json`.
   - `Tree`: rename and move as ops on a directory graph.
 
 ## Level B: landing (done; S1 and P1 proved)
