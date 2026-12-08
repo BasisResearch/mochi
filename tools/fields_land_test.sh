@@ -59,9 +59,13 @@ run $M land two --json
 has "$out" '"field_conflicts":\[\]'                # the typed merge is clean …
 has "$out" '"conflicts":\[\]'                      # … and so, on Lake's layout, is the lines merge
 hasnt "$out" '"field":'
+# the report carries the merged manifest, which is what a resolver writes
+has "$out" '"field_merged":\[{"path":"lake-manifest.json"'
+has "$out" 'cccc'; has "$out" 'dddd'
 [ "$rc" = 0 ] || fail "two: expected a clean landing, exit $rc: $out"
 # main has both bumps
 run $M show lake-manifest.json; has "$out" 'cccc'; has "$out" 'dddd'
+
 
 # ---- the same dependency to different revisions: that field only ----
 fresh samedep
@@ -76,6 +80,7 @@ has "$out" '"main":"\\"eeee\\""'
 has "$out" '"mine":"\\"ffff\\""'
 [ "$(fields "$out")" = '"field":"packages.batteries.rev" ' ] ||
   fail "expected exactly one conflicted field, got: $(fields "$out")"
+has "$out" '"field_merged":\[\]'                   # a conflicted document is not offered
 # and the event log records it
 grep -q '"event":"field_conflict"' .mochi/events.jsonl || fail "no field_conflict event"
 grep -q '"field":"packages.batteries.rev"' .mochi/events.jsonl || fail "event has no field"
@@ -119,6 +124,13 @@ has "$out" '"main":"leanprover/lean4:v4.35.0"'
 has "$out" '"mine":"leanprover/lean4:v4.36.0"'
 [ "$(fields "$out")" = '"field":"toolchain" ' ] ||
   fail "expected exactly the toolchain field, got: $(fields "$out")"
+has "$out" '"field_merged":\[\]'
+
+# a clean toolchain bump offers its merged text
+fresh chainmerged
+echo 'leanprover/lean4:v4.39.0' > ws/one/lean-toolchain
+run $M land one --json
+has "$out" '"field_merged":\[{"path":"lean-toolchain","text":"leanprover/lean4:v4.39.0'
 
 # identical toolchain bumps do not conflict
 fresh samechain

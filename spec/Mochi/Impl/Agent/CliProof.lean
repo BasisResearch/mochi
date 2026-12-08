@@ -241,10 +241,10 @@ theorem withBuildReads_all (json : Bool) (gr : List (List String))
 store. -/
 theorem withFields_all (inp : Input) (json : Bool)
     (fc : List (List String × List (Fields.Key × Option Fields.Val × Option Fields.Val)))
-    (un : List (List String))
+    (un : List (List String)) (mg : List (List String × String))
     (extra : FState → Change R → Report → List Action × List (String × Json.J) × Nat)
     (h : ∀ st c r, (extra st c r).1.all neutralB = true) (st : FState) (c : Change R) (r : Report) :
-    (withFields inp json fc un extra st c r).1.all neutralB = true := by
+    (withFields inp json fc un mg extra st c r).1.all neutralB = true := by
   unfold withFields
   have hev := h st c r
   revert hev
@@ -295,7 +295,7 @@ theorem land_runs (cmd : ACmd) (hc : (∃ ws ag it rd j, cmd = .land ws ag it rd
     split
     · exact q _ _
     · exact landChecked_runs _ _ _ _ _ _ _ _ _ _ _ _ _ _
-        (withBuildReads_all _ _ _ (withFields_all _ _ _ _ _ (fun _ _ _ => rfl)))
+        (withBuildReads_all _ _ _ (withFields_all _ _ _ _ _ _ (fun _ _ _ => rfl)))
   · dsimp only
     split
     · exact q _ _
@@ -310,7 +310,7 @@ theorem land_runs (cmd : ACmd) (hc : (∃ ws ag it rd j, cmd = .land ws ag it rd
     split
     · exact q _ _
     · exact landChecked_runs _ _ _ _ _ _ _ _ _ _ _ _ _ _
-        (withBuildReads_all _ _ _ (withFields_all _ _ _ _ _ (resolveExtra_all _ _ _)))
+        (withBuildReads_all _ _ _ (withFields_all _ _ _ _ _ _ (resolveExtra_all _ _ _)))
 
 
 /-- No hash collision is ever reported (the assumption `Twin` makes per step). -/

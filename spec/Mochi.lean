@@ -97,6 +97,7 @@ import Mochi.Remote.Idem
 import Mochi.Remote.Daemon
 import Mochi.Remote.Limits
 import Mochi.Remote.Http
+import Mochi.Remote.Upgrade
 import Mochi.Forge.Site
 import Mochi.BuildCache.Core
 import Mochi.BuildCache.Proof

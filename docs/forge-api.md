@@ -24,6 +24,21 @@ protocol, and its shell function only parses the query and prints
 - **Changes** (`Repo.mem_changes`, `Engine.mem_changes`): exactly the
   submitted changes, each with dependencies, read/write sets, provenance
   (`Meta`: agent and intent) and whether it is on `main`.
+- **`merge heads` changes are folded** (`Forge/Fold.lean`, `Repo.mem_changes`,
+  `Repo.changes_past_iff`). One appears when a workspace lands on an old
+  base while `main` has moved: the landed change depends on its base only,
+  so `main` has two heads, and the next `workspace new --base head` or
+  `refresh` first lands a change with no edits on both, by whichever agent
+  comes next. It records no content and nothing anyone saw. The forge's
+  `changes` omits it and lists each other change with its dependencies
+  folded through it (a dependency on it becomes its dependencies,
+  repeatedly). Between the changes listed, a path along folded dependencies
+  exists exactly when one is in the other's past in the store, so stale
+  flags, sides and provenance read the same history. The store and `mochi
+  log` keep it, and `change N` still answers for it. It is not removed from
+  the store: the only way to drop it would be for the landing to depend on
+  the other head, which would say the landing saw that head when it did
+  not.
 - **Stale and conflict flags** (`Engine.recorded_flags`): every flag list the
   engine's op log records was Level B's `FlagsOK` at the moment it was
   recorded, against the store as it was then and the `main` just before.

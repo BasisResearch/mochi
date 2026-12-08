@@ -7,7 +7,7 @@ Agents in a Mochi workspace need four commands, and they need the report of a fl
 | `skill/mochi/SKILL.md` | The skill: land, then refresh or resolve, in about a dozen lines. Copy it to `~/.claude/skills/mochi/` or a project's `.claude/skills/mochi/`. |
 | `mochi_hook.py session` | SessionStart hook: inside a workspace, five lines of context with the commands, filled in with the workspace's name. Outside a workspace it prints nothing. |
 | `mochi_hook.py post` | PostToolUse hook (matcher `Bash`): after `mochi land`, `resolve` or `refresh` (or a wrapper that prints their JSON), the flags, the hunks and the exact next command. It adds nothing after a clean landing, or after any other command. |
-| `settings.json` | The hook entries for a Claude Code settings file (`MOCHI_TOOLS` is this repository's `tools/`). |
+| `settings.json` | The hook entries for a Claude Code settings file (`MOCHI_TOOLS` is this repository's `tools/`), and `MOCHI_AUTO_UPGRADE=1`: a client refused by a newer remote upgrades itself and runs the command again (`docs/mochid.md`, "Client upgrades"). |
 | `hooks_test.sh` | Checks both hooks on real `mochi` output. |
 
 `MOCHI_CMD=../bin` shows the commands as a harness's wrappers (`../bin/land`), and `MOCHI_REMOTE=URL` adds `--remote URL`.

@@ -128,4 +128,6 @@ wait $VPID 2>/dev/null || true
 [ $rc = 1 ] || fail "newer-server reply exit $rc: $o"
 case "$o" in *"upgrade your mochi client"*) ;; *) fail "a client behind the server is not told to upgrade: $o" ;; esac
 echo "protocol versions: old clients and old servers are told which side to upgrade"
+# client upgrades (mochi upgrade, MOCHI_AUTO_UPGRADE): once, not per daemon mode
+[ -n "$DAEMON" ] || sh "$R/tools/remote/upgrade_test.sh" | sed 's/^PASS$/client upgrades: ok/'
 echo PASS

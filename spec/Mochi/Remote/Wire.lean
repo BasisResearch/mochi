@@ -285,7 +285,9 @@ theorem respFor_encodeReq (q : Req) (r : Resp) :
 def mismatchMsg (client server : Nat) : String :=
   if client < server then
     s!"this mochi client speaks protocol version {client} and the remote {server}: upgrade your mochi client " ++
-      "(rebuild it from the store's head: mochi workspace new NAME --base head --remote URL, then " ++
+      "with: mochi upgrade --remote URL (a client too old for that command: download " ++
+      s!"URL/dl/v{server}/mochi-PLATFORM, PLATFORM linux-x86_64 or darwin-arm64, over it; or rebuild it " ++
+      "from the store's head: mochi workspace new NAME --base head --remote URL, then " ++
       "cd ws/NAME/spec && lake build mochi)\n"
   else
     s!"this mochi client speaks protocol version {client} and the remote only {server}: the remote is " ++

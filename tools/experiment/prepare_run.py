@@ -52,6 +52,12 @@ Usage: prepare_run.py RUN_ID [--root DIR] [--source DIR] [--harness opencode|cla
               (tests and the harness's self-test)
   --owner     chown the run to USER (default `evals` for the claude harness when run as root)
   --profile   the agent-profile to run (default `second`)
+  --permissions auto|allow   auto (default): `--permission-mode auto` with the arm's settings.
+              allow (PREREG amendment 2026-12-08, the Haiku runs: Claude Code has no auto mode for
+              Haiku 4.5): `--permission-mode default` with <run>/prompts/settings.json, the arm's settings
+              plus permissions.allow (Bash; Read and Edit under the run and Read of its test env),
+              additionalDirectories [the run] and denyInsteadOfPrompting (a call no rule allows is
+              denied, never left waiting at a prompt); the arm's deny rules and guard hooks unchanged.
   --model     the Claude model every role runs (`agent-profile run <profile> --model ID`), e.g.
               claude-haiku-4-5-20251001; recorded in run.json "model" (null: the profile's default)
   --synthetic a dry-run task set (synthetic/*.json: files, tasks, tests; workload W0) instead of
@@ -311,7 +317,23 @@ ENVS = pathlib.Path("/opt/e1-env")    # a task repo's prebuilt test env, /opt/e1
                                       # workspace, so no agent makes a .venv that lands (Mochi has no ignore rules)
 
 
-def launch_cmd(rd, arm, ws, role, profile, repo=None, model=None):
+def allow_settings(rd, arm, repo=None):
+    """The arm's settings plus run-scoped allow rules, for runs without auto mode (--permissions allow).
+    `//` marks an absolute path in a permission rule (a single `/` is relative to the settings file)."""
+    st = json.loads(pathlib.Path(SETTINGS.format(arm=arm)).read_text())
+    pm = st.setdefault("permissions", {})
+    allow = ["Bash", f"Read(/{rd}/**)", f"Edit(/{rd}/**)"]
+    if repo and (ENVS / repo).is_dir():
+        allow.append(f"Read(/{ENVS / repo}/**)")
+    pm["allow"] = pm.get("allow", []) + allow
+    pm["additionalDirectories"] = [str(rd)]
+    pm["denyInsteadOfPrompting"] = True
+    p = rd / "prompts" / "settings.json"
+    p.write_text(json.dumps(st, indent=1))
+    return p
+
+
+def launch_cmd(rd, arm, ws, role, profile, repo=None, model=None, settings=None):
     env = ENVS / repo if repo else None
     venv = (f"VIRTUAL_ENV={env} PATH={env}/bin:$PATH " if env and (env / "bin").is_dir() else "")
     # TZ=UTC as in CooperBench's grading images (dirty-equals' datetime tests assume it).
@@ -319,7 +341,7 @@ def launch_cmd(rd, arm, ws, role, profile, repo=None, model=None):
     # __pycache__/*.pyc land as an add/add conflict on the tree (the dry run, 2026-12-07); same in every arm
     return (f"cd {shlex.quote(str(ws))} && E1_RUN={shlex.quote(str(rd))} PYTHONDONTWRITEBYTECODE=1 TZ=UTC {venv}"
             f"PYTEST_ADDOPTS='-p no:cacheprovider' agent-profile run {profile} "
-            f"{'--model ' + shlex.quote(model) + ' ' if model else ''}--settings {SETTINGS.format(arm=arm)} --permission-mode auto "
+            f"{'--model ' + shlex.quote(model) + ' ' if model else ''}--settings {settings or SETTINGS.format(arm=arm)} --permission-mode {'default' if settings else 'auto'} "
             f"\"$(cat {shlex.quote(str(rd / 'prompts' / (role + '.md')))})\"")
 
 
@@ -363,7 +385,7 @@ def hand_over(rd, owner):
 
 
 def prepare(run_id, root, source=None, harness="opencode", owner=None, profile="second", synth=None, arm=None,
-            model=None):
+            model=None, permissions="auto"):
     if synth:
         run, tasks, src = synthetic(synth, run_id, arm)
         s, source, url, base = None, str(src), "synthetic:" + pathlib.Path(synth).name, None
@@ -416,9 +438,13 @@ def prepare(run_id, root, source=None, harness="opencode", owner=None, profile="
                 tests=tests, workspaces=workspaces, tools=tools, prepared_at=time.time())
     if harness == "claude":
         roles = [r for r in workspaces if r != "taskA"]
-        meta["launch"] = {r: launch_cmd(rd, run["arm"], workspaces[r], r, profile, s and s.get("repo"), model)
+        st = allow_settings(rd, run["arm"], s and s.get("repo")) if permissions == "allow" else None
+        meta["launch"] = {r: launch_cmd(rd, run["arm"], workspaces[r], r, profile, s and s.get("repo"), model, st)
                           for r in roles}
         meta["profile"], meta["owner"], meta["model"] = profile, owner, model
+        meta["permissions"] = ({"mode": "default", "settings": str(st), "note": "run-scoped allow rules, "
+                                "denyInsteadOfPrompting; no auto-mode classifier (PREREG amendment 2026-12-08)"}
+                               if st else {"mode": "auto", "settings": SETTINGS.format(arm=run["arm"])})
         (rd / "launch.txt").write_text("".join(f"# {r}\n{meta['launch'][r]}\n" for r in roles))
         trust([rd.parent, rd] + [pathlib.Path(workspaces[r]) for r in roles], owner, profile)
     json.dump(meta, open(rd / "run.json", "w"), indent=1)
@@ -459,6 +485,7 @@ if __name__ == "__main__":
     ap.add_argument("--owner")
     ap.add_argument("--profile", default="second")
     ap.add_argument("--model")
+    ap.add_argument("--permissions", choices=("auto", "allow"), default="auto")
     ap.add_argument("--synthetic")
     ap.add_argument("--arm", choices=tuple("ABCD"))
     a = ap.parse_args()
@@ -466,4 +493,4 @@ if __name__ == "__main__":
     root = pathlib.Path(a.root) if a.root else default_root(a.harness)
     if root.name != "e1runs":
         raise SystemExit("prepare_run: the root must be named e1runs (coord/tracker.py attributes transcripts by it)")
-    print(prepare(a.run, root, a.source, a.harness, owner, a.profile, a.synthetic, a.arm, a.model))
+    print(prepare(a.run, root, a.source, a.harness, owner, a.profile, a.synthetic, a.arm, a.model, a.permissions))

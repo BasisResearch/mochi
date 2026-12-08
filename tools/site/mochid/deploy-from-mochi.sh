@@ -5,8 +5,9 @@
 # has several heads, the merge-heads change is made in the clone, never on the
 # canonical store), builds mochi, mochid and mogi there, points /srv/mochid-src
 # at that checkout and runs install.sh, then restarts whichever mochid mode is
-# enabled. If the wire protocol's version changed, it says so: every client must
-# be rebuilt (old clients are told "upgrade your mochi client"). Undo: the
+# enabled, and publishes the linux client and the source for `mochi upgrade`
+# (publish-clients.sh). If the wire protocol's version changed, it says so. From the
+# MBP, run deploy.sh instead: it runs this, then adds the macOS client. Undo: the
 # previous binaries are kept in /root/bin-prev.
 set -e
 export HOME=/root PATH=/root/.elan/bin:$PATH
@@ -31,9 +32,11 @@ ln -sfn $B/src /srv/mochid-src
 ln -sfn /srv/mochid-src /srv/mochi-site-src
 sh /srv/mochid-src/tools/site/mochid/install.sh
 if systemctl is-enabled -q mochid.service 2>/dev/null; then systemctl restart mochid.service; else systemctl restart mochid.socket; fi
+# the clients of this protocol, for `mochi upgrade` (linux here; deploy.sh adds macOS from the MBP)
+sh /srv/mochid-src/tools/site/mochid/publish-clients.sh /srv/mochid-src
 echo "deployed Mochi head (checkout $n, read-only)"
 if [ "$vold" != "$vnew" ]; then
-  echo "*** THE WIRE PROTOCOL CHANGED (version ${vold:-?} -> ${vnew:-?}): tell the lead. Every mochi client"
-  echo "*** must be rebuilt from this head (cd spec && lake build mochi); old clients are refused with"
-  echo "*** \"upgrade your mochi client\"."
+  echo "*** THE WIRE PROTOCOL CHANGED (version ${vold:-?} -> ${vnew:-?}): old clients are refused with"
+  echo "*** \"upgrade your mochi client\" and the command: mochi upgrade (agents with MOCHI_AUTO_UPGRADE=1"
+  echo "*** upgrade themselves). Run from the MBP, deploy.sh also publishes the macOS client."
 fi

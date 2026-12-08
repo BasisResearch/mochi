@@ -130,3 +130,31 @@ Recorded with them (not protocol changes, or the same in every arm):
   (`/opt/e1-env/<repo>`, on PATH) with `TZ=UTC` as in CooperBench's grading images, and the eval user
   has a neutral git identity (in the first pair arm A's agents had to work one out).
 - **Budget:** measured tokens, at most 8.5M for 15% of the weekly maximum (`meter.py`).
+
+### 2026-12-08: permissions without auto mode, for the Haiku runs (approved by Kiran)
+
+**What changed.** Runs on `claude-haiku-4-5-20251001` launch with `--permission-mode default` and a
+per-run settings file, `<run>/prompts/settings.json` (`prepare_run.py --permissions allow`). It holds
+the arm's settings, unchanged, plus these permissions:
+- `allow`: `Bash`, `Read` and `Edit` under the run directory, and `Read` of the task's test env.
+- `additionalDirectories`: the run directory.
+- `denyInsteadOfPrompting`: a call no rule allows is denied, never left waiting at a prompt.
+
+It is identical in both arms. The deny rules and the guard and measurement hooks are unchanged.
+
+**Why.** Claude Code does not run Haiku 4.5 in auto mode. The first attempt at the second pair
+(`e1-pilot-A-W1-k3-s00-r1`, 2026-12-08) ran its sessions in `default` mode. a1 and the resolver sat
+at permission prompts, and answering one would be an intervention, so it was stopped before
+anything landed. That attempt is kept as `e1-pilot-A-W1-k3-s00-r91`; its tokens count against the
+budget. A detached a1 session also ran unattended from 04:03 to 05:03 before it was found and killed.
+
+**What it means for the comparison.** The pilot's first pair (Opus 5.5) ran in auto mode, whose
+classifier could block an action. The Haiku runs have no classifier: what is not allowed is
+denied outright. The first pair therefore differs from the Haiku runs in model and in permissions.
+Within a pair the two arms are the same.
+
+**Budget.** Measured tokens are now price-weighted: each token class (input, output, cache write,
+cache read) counts at its published price on the run's model over its price on `claude-opus-5-5`,
+the model the 8.5M cap was calibrated on (`meter.py` `PRICES`). Ratios for Haiku 4.5: 0.25 for
+input, output and cache write, 0.5 for cache read (platform.claude.com/docs/en/about-claude/pricing,
+2026-12-07).

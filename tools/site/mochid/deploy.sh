@@ -1,0 +1,31 @@
+#!/bin/sh
+# Deploy the box from Mochi's head and publish a client for every platform (run on the MBP).
+# 1. deploy-from-mochi.sh on the box: build, install, restart, and publish the linux client
+#    and the source under https://mochi.kirancodes.me/dl/ (publish-clients.sh).
+# 2. Build the macOS client from that published source here and add it (publish-clients.sh --add).
+# 3. Upgrade this machine's mochi (the one on PATH) with it.
+# After this, every client gets the deployed protocol with `mochi upgrade` (agents with
+# MOCHI_AUTO_UPGRADE=1 get it on their first refused command). Env: BOX (ssh host),
+# URL, MOCHI_LAKE_SEED (a spec/.lake to start the build from).
+set -e
+BOX=${BOX:-hetzner-mochi}; URL=${URL:-https://mochi.kirancodes.me}
+P=/srv/mochid-src/tools/site/mochid
+ssh "$BOX" sh $P/deploy-from-mochi.sh
+# an older deploy-from-mochi.sh (the one this deploy replaced) did not publish: do it now
+curl -sf "$URL/dl/version" >/dev/null || ssh "$BOX" sh $P/publish-clients.sh
+V=$(curl -sf "$URL/dl/version")
+plat=$(uname -s | tr A-Z a-z)-$(uname -m)
+[ "$plat" = darwin-arm64 ] || { echo "deploy.sh: no client build for $plat here; published protocol $V"; exit 0; }
+T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+curl -sf "$URL/dl/v$V/src.tar.gz" -o "$T/src.tar.gz"
+[ "$(shasum -a 256 "$T/src.tar.gz" | cut -d' ' -f1)" = "$(curl -sf "$URL/dl/v$V/src.tar.gz.sha256" | cut -d' ' -f1)" ] ||
+  { echo "deploy.sh: src.tar.gz does not match its hash" >&2; exit 1; }
+mkdir "$T/src" && tar xzf "$T/src.tar.gz" -C "$T/src"
+SEED=${MOCHI_LAKE_SEED:-$HOME/Documents/code/mochi-client/spec/.lake}
+[ ! -d "$SEED" ] || cp -c -R "$SEED" "$T/src/spec/.lake"
+(cd "$T/src/spec" && lake build mochi 2>&1 | tail -1)
+NEW=$T/src/spec/.lake/build/bin/mochi
+[ "$("$NEW" version)" = "mochi protocol $V" ] || { echo "deploy.sh: the macOS build is not protocol $V" >&2; exit 1; }
+ssh "$BOX" sh $P/publish-clients.sh --add "$plat" "$V" < "$NEW"
+if old=$(command -v mochi); then "$NEW" upgrade --remote "$URL" --output "$(realpath "$old")" --force; fi
+echo "deployed protocol $V; clients: mochi upgrade (or MOCHI_AUTO_UPGRADE=1)"

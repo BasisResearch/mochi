@@ -1,4 +1,5 @@
 {
+  "env": {"MOCHI_AUTO_UPGRADE": "1"},
   "hooks": {
     "SessionStart": [
       {"hooks": [{"type": "command", "command": "python3 \"$MOCHI_TOOLS/agent/mochi_hook.py\" session"}]}

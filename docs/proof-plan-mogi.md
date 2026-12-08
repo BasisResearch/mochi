@@ -361,3 +361,45 @@ Measured scale: emacs's first-parent history adds 12.5M lines (deletes 7.5M),
 about 5M live at HEAD. With text as `ByteArray` and a hash-map object store,
 the text is about 0.5–1 GB and the line graph a few GB, so it would fit; with
 C11 compaction dropping the 7.5M deleted lines, less.
+
+## Full-history sweep: the 37 MISMATCHes (2026-12-08)
+
+The full-history sweep on the Hetzner box (`tools/mogi_remote_sweep.py`,
+183 repositories) reported 37 MISMATCH. The checker only said "file lists
+differ"; it now prints `mochi show`'s exit code and stderr, the missing and
+extra paths with their git modes, and the first differing byte of each
+differing file (`tools/mogi_mochi_sweep.py`; the driver keeps these lines in
+`~/mogi-sweep/details.txt`).
+
+**One class: the store could not be read at all.** In every failing case
+examined, `mochi show` aborted with "Stack overflow detected" (exit -6) and
+printed nothing, so every path was "missing". It was not a mogi or spec bug:
+the boot's fast path (`Crash.fastOK`) tests `valid co = co` on the whole
+`.mochi/objects` file as `Bytes = List UInt8`, and core's
+`DecidableEq (List α)` (`List.hasDecEq`) recurses once per byte without a
+tail call. On the 1 GB thread stack this overflows at an `objects` file of
+roughly 20 MB, which full-history imports of repositories with images or long
+histories reach (langlib: 22 MB). The import itself was right: on the same
+stores, the fixed `mochi` lists and prints every file.
+
+**Fix (`Impl/ListEqTR.lean`).** `listEqTR` compares by a loop,
+`listEqTR_iff` proves it decides equality, and two `@[csimp]` theorems
+(`instDecidableEqList_eq_decEqTR`, `hasDecEq_eq_decEqTR`) make compiled code
+use it; they are proved (decidability is a subsingleton), so the TCB is
+unchanged. `importHistory_view`, `put_get` and `cli_t10` still depend only on
+`propext`, `Classical.choice`, `Quot.sound`. Brute force before the proof:
+all 1.19M pairs of `UInt8` lists over {0,1,255} of length ≤ 6 agree with
+core's equality; a 60M-element comparison runs.
+
+Evidence, old binary vs fixed binary on the same bundle:
+
+| repository | commits | old | fixed |
+| --- | --- | --- | --- |
+| langlib | 206 | overflow, 1031 missing | ok, all 1031 files byte-identical (`mochi workspace new` vs `git archive`) |
+| kirancodes.me | 41 | overflow, 135 missing | ok |
+| vibemacs | 32 | overflow, 5608 missing | ok (5608 paths, 50 sampled files) |
+| razzle (GitHub copy, 29 of 59 commits) | 29 | overflow, 2904 missing | ok |
+
+Modes (executable, symlink) and gitlinks remain outside the model, as stated
+under Round 2; the checker compares paths and bytes only, which is that
+model (a symlink is compared as its target's bytes).

@@ -4,6 +4,12 @@ Statements first, as in `proof-plan-lines.md`. The brute-force check of every
 statement here is `tools/fields_check.py`; nothing below is proved before the
 check agrees with it.
 
+Landed as changes **45** (the kind, F1–F9), **48** (the two files' codecs),
+**49** (the merge wired into landing), **50** (reading the whitespace Lake
+writes) and **52** (the write path). Axioms throughout: `propext`,
+`Classical.choice`, `Quot.sound` — no `sorry`, no `native_decide`. What is left
+is listed at the end.
+
 ## What the task is
 
 A toolchain bump or a dependency change should be **one structured change**,
@@ -144,6 +150,7 @@ Proved (all at `[propext, Classical.choice, Quot.sound]`):
 | --- | --- | --- |
 | L1 | `toolchain_roundtrip`: the lines of a toolchain field read back as that field; `toolchain_fields_lines`: the field a `lean-toolchain` denotes is one of its non-empty lines. | done |
 | L2 | `ofJson_toJson`: a well-formed manifest prints to a JSON that reads back as the same manifest. With `parse_enc`, `manifest_roundtrip`: what a manifest prints to parses back to it, so **its fields are unchanged by printing**. | done |
+| L5 | `printFields_denotes`: what `printFields` writes is a manifest whose document is exactly the one asked for (`ofFields` untrusted, checked by reading back). | done |
 | L4 | `wsEqB_sound`, `manifestOfFile_wsEq`: a manifest read from a file Lake wrote comes with the certificate that the file is that JSON with whitespace inserted only outside string literals. | done |
 | L3 | `ofJson_wf`: everything a parse produces is well formed (values canonical, no top-level `packages` entry, every package's `name` attribute matching the key it is filed under), hence printable. `manifest_reparse` composes L2 and L3: a manifest read off a file prints and reads back with the same fields, so reformatting and reordering `packages` do not change the fields. | done |
 
@@ -219,14 +226,23 @@ typed verdict tells an agent the conflict is not real. Two different toolchain
 bumps conflict on `toolchain`; a toolchain bump and a dependency bump do not
 conflict at all.
 
-### What is left (reported to the lead)
+### The write path (done)
 
-1. **The write path.** `printManifest` writes a `Manifest`; writing a *merged
-   field document* back needs the grouping `ofFields : List (Key × Val) →
-   Manifest` and `ofFields_fields` (the round trip for a document that gained a
-   package). With it, a clean typed merge can be applied for the resolver
-   instead of only reported.
-2. **The content in the kind**: `kindOf` as a function of the tree, so
+A merge produces a *document*; writing it back needs the grouping that
+`Manifest.fields` undid. `ofFields` does it and is **untrusted**:
+`printFields` prints the grouping, reads it back with `manifestOf`, and returns
+the text only if the two documents agree at every key either mentions
+(`agreeOn`). `printFields_denotes` is then unconditional — a grouping bug can
+only make the write decline:
+
+> `printFields fs = some cs → ∃ m, manifestOf cs = some m ∧ ∀ k, m.fields.lookup k = fs.lookup k`
+
+`mochi land` reports it as `field_merged` for each typed path some side changed
+whose fields merge cleanly, so a resolver writes that text instead of redoing
+the merge.
+
+### What is left (reported to the lead)
+1. **The content in the kind**: `kindOf` as a function of the tree, so
    `lake-manifest.json` is *stored* as fields and `Store.fields_head` governs
    its content directly. Then a field conflict is the file's only conflict,
    and the lines kind stops seeing those two paths at all.

@@ -83,9 +83,25 @@ def thinSrc (src : Src) : Src := ⟨src.store.map thin, src.main, src.doc, src.t
 
 theorem files_thin (src : Src) : files (thinSrc src) = files src := rfl
 
+theorem isMerge_thin (c : Change R) : Fold.isMerge (thin c) = Fold.isMerge c := by
+  simp [Fold.isMerge, thin]
+
+theorem mergeIds_thin (S : List (Change R)) : Fold.mergeIds (S.map thin) = Fold.mergeIds S := by
+  simp only [Fold.mergeIds, List.filter_map, List.map_map]
+  have : (Fold.isMerge ∘ thin) = Fold.isMerge := funext isMerge_thin
+  rw [this]; rfl
+
+theorem depEdges_thin (S : List (Change R)) : Fold.depEdges (S.map thin) = Fold.depEdges S := by
+  simp only [Fold.depEdges, List.flatMap_map]; rfl
+
 theorem changes_thin (src : Src) : changes (thinSrc src) = changes src := by
-  simp only [changes, thinSrc, List.map_map]
-  congr 1; funext c; exact changeInfo_thin _ c
+  simp only [changes, thinSrc, List.filter_map, List.map_map, mergeIds_thin]
+  have hf : ((fun c => decide (c.id ∉ Fold.mergeIds src.store)) ∘ thin) =
+      fun c => decide (c.id ∉ Fold.mergeIds src.store) := rfl
+  rw [hf]
+  congr 1; funext c
+  simp only [Function.comp, ChangeInfo.folded, changeInfo_thin, Fold.foldedDeps, mergeIds_thin,
+    depEdges_thin]; rfl
 
 theorem conflictedInodes_thin (src : Src) : conflictedInodes (thinSrc src) = conflictedInodes src := by
   simp only [conflictedInodes, thinSrc, nidOf_thin]

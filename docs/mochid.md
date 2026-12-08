@@ -64,8 +64,65 @@ A client that gets a reply in another version from a server older than this rule
 says which side is older (`versionError`, never for its own version:
 `versionError_encodeResp`). `tools/remote_test.sh` checks both directions.
 Bump `version` whenever `Req`, `Resp` or a codec under them changes.
-`deploy-from-mochi.sh` prints a notice to pass to the lead when the deployed
-version differs from the previous one.
+`deploy-from-mochi.sh` prints a notice when the deployed version differs from the
+previous one. Clients no longer need rebuilding by hand: see the next section.
+
+## Client upgrades
+
+A deploy publishes the clients of the protocol it deploys, beside the forge:
+
+| Path under `https://mochi.kirancodes.me/dl/` | What |
+|---|---|
+| `version` | The deployed protocol version (written last, after the daemon restarted) |
+| `vN/mochi-linux-x86_64`, `vN/mochi-darwin-arm64` | Client binaries of protocol `N` |
+| `vN/*.sha256` | Their SHA-256 (`sha256sum` format) |
+| `vN/src.tar.gz` (+ `.sha256`), `vN/head` | The source they were built from, and its change |
+
+`deploy-from-mochi.sh` (on the box) publishes the linux client and the source with
+`publish-clients.sh`. Run from the MBP, `tools/site/mochid/deploy.sh` runs that
+deploy, builds the macOS client from the published source (starting from
+`MOCHI_LAKE_SEED`, default `~/Documents/code/mochi-client/spec/.lake`), adds it with
+`publish-clients.sh --add darwin-arm64 N` and upgrades the MBP's `mochi`.
+
+`mochi upgrade [--remote URL] [--from-source] [--output FILE] [--force]` installs
+the client matching the remote's protocol over itself (links followed; `--output`
+writes elsewhere). It downloads `vN/mochi-PLATFORM`, and replaces itself only if
+the bytes hash to the published hash and the new binary's `mochi version` says
+protocol `N` (`Remote.accept`, `accept_sound`). The replacement is one rename. With no
+binary for its platform it downloads the source, checks its hash and builds it
+with `lake` (about a minute; `MOCHI_LAKE_SEED` makes it seconds). The URL defaults to the
+store's `.mochi/remote`, then `MOCHI_REMOTE`, then the canonical server. When the
+remote's protocol is the client's, it says "up to date" and changes nothing.
+
+A refused command says what to run:
+
+```
+error: this mochi client speaks protocol version 3 and the remote 4: upgrade your mochi client with: mochi upgrade --remote URL ...
+to upgrade this client, run: mochi upgrade --remote https://mochi.kirancodes.me
+```
+
+With `MOCHI_AUTO_UPGRADE=1` the client upgrades itself and runs the same command
+again with the new client: the same arguments, in the same directory, with
+`MOCHI_UPGRADED=1` so it never upgrades twice. The refused request changed nothing
+on the remote, and a refused `clone` removes what it made. Agents get this from
+`tools/agent/settings.json` (`"env": {"MOCHI_AUTO_UPGRADE": "1"}`), and launchers
+that do not use those settings should export it. When a refusal means upgrade is
+decided by `Remote.upgradeNeeded`. It is true for every refusal from a newer
+remote, whatever its version byte (`upgradeNeeded_refusal`, `upgradeNeeded_newer`,
+and a brute-force `#guard` over all 256×256 version pairs). It is false for every
+reply the client can use (`upgradeNeeded_encodeResp`). Clients from before
+`mochi upgrade` see the remote's refusal text, which says where to download the
+binary.
+
+`tools/remote/upgrade_test.sh` (run by `tools/remote_test.sh`) checks this
+end to end against a stand-in newer remote:
+
+- the exact command is printed;
+- the automatic upgrade and rerun works for `search`, `clone` and `land`, from both
+  kinds of refusal;
+- a wrong hash or a wrong protocol is refused;
+- an up-to-date client is left alone;
+- the client builds from the published source when no binary is published.
 
 ## HTTP API
 
@@ -119,8 +176,12 @@ as before.
   throwaway clone. Before this, `workspace new --base head --remote` on a `main` with
   several heads landed a `merge heads` change on the canonical store
   (`headWorkspace`: an agent's workspace needs one change as its base), which is why
-  each deploy added one (changes 13, 15, 17). Now that merge is made in the clone. If
-  `Wire.version` changed, it prints a notice for the lead: every client must be rebuilt.
+  each deploy added one (changes 13, 15, 17). Now that merge is made in the clone. It
+  then publishes the linux client and the source under `dl/` (`publish-clients.sh`,
+  "Client upgrades"). If `Wire.version` changed, it prints a notice that clients
+  must upgrade (`mochi upgrade`).
+- `deploy.sh` (run on the MBP) runs `deploy-from-mochi.sh` on the box, then builds and
+  publishes the macOS client and upgrades the MBP's `mochi`.
 - `sync-from-git.sh [REV]` lands a git revision's tree through `mochid`. It is a stopgap until agents land in Mochi directly.
 
 ## Gaps

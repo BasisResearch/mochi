@@ -80,7 +80,9 @@ land           {"ok":true,"workspace":"bob","change":3,"flags":["stale"],
                "main":"\"eeee\"","mine":"\"ffff\""}]}] (the fields that really disagree: two agents bumping
                different dependencies report none, the same dependency to different revisions reports that
                field and no other, and identical bumps report none), with "field_unparsed":["lake-manifest.json"]
-               for a typed file that did not parse (then the lines merge stands)
+               for a typed file that did not parse (then the lines merge stands), and
+               "field_merged":[{"path":"lake-manifest.json","text":"{...}"}]: the merged document of
+               each typed path some side changed whose fields merge cleanly — what a resolver writes
 resolve        as land, plus "resolved":["F1","L3"],"open":[]
 refresh        {"ok":true,"workspace":"bob","from":3,"base":5,"changed":[{"path":"lib.py","diff":"..."}],
                 "also_changed":["z.txt"],"open":["L3"],"exit":0}
@@ -192,4 +194,8 @@ kind's own `conflictKeys`) and report the fields that disagree in
 
 The files' bytes are still merged as lines, so a landing can be `conflicted`
 on the file while `field_conflicts` is empty: that means the two changes are
-independent per field and a resolver only has to re-print the merged document.
+independent per field, and `field_merged` carries the document to write — its
+text is checked by reading it back (`Lake.printFields_denotes`), so it really
+denotes the merged fields. On the layout Lake writes (one field per line) the
+lines merge is usually clean as well, so this is the case of two sides editing
+the same line, such as the same dependency bumped to the same revision.

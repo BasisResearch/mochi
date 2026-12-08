@@ -393,7 +393,7 @@ theorem scalarsOf_lookup : ∀ {js : List (String × J)} {l : List (String × Va
           simp only [hab] at hl
           exact scalarsOf_lookup hr a j v hl hv
 
-theorem lookup_eq_none_of_keys {α : Type} {l : List (String × α)} {a : String}
+theorem lookup_eq_none_of_keys {α β : Type} [BEq α] [LawfulBEq α] {l : List (α × β)} {a : α}
     (h : a ∉ l.map (·.1)) : l.lookup a = none := by
   induction l with
   | nil => rfl
@@ -404,7 +404,7 @@ theorem lookup_eq_none_of_keys {α : Type} {l : List (String × α)} {a : String
     | true => exact absurd (by simpa using hab) (fun he => h (.inl he))
     | false => exact ih fun hm => h (.inr hm)
 
-theorem lookup_append_of_none {α : Type} {l₁ l₂ : List (String × α)} {a : String}
+theorem lookup_append_of_none {α β : Type} [BEq α] [LawfulBEq α] {l₁ l₂ : List (α × β)} {a : α}
     (h : l₁.lookup a = none) : (l₁ ++ l₂).lookup a = l₂.lookup a := by
   induction l₁ with
   | nil => rfl
@@ -591,10 +591,10 @@ theorem wsEqF_sound : ∀ (n : Nat) (m : Mode) (a b : List Char),
   | n + 1, .out, x :: as, y :: bs, h => by
     rw [wsEqF] at h
     by_cases hy : isWs y = true
-    · simp only [hy, if_true] at h
+    · simp only [hy, ite_true] at h
       exact WsEq.skip hy (wsEqF_sound n .out (x :: as) bs h)
     · have hyf : isWs y = false := by simpa using hy
-      simp only [hyf, Bool.false_eq_true, if_false] at h
+      simp only [hyf, Bool.false_eq_true, ite_false] at h
       rw [Bool.and_eq_true, Bool.and_eq_true] at h
       obtain ⟨⟨hxy, hx⟩, hrec⟩ := h
       have hxe : x = y := by simpa using hxy
@@ -638,10 +638,89 @@ theorem manifestOfFile_wsEq {cs : List Char} {m : Manifest} (h : manifestOfFile 
     rw [hp] at h
     simp only at h
     by_cases hw : wsEqB j.enc cs = true
-    · simp only [hw, if_true] at h
+    · simp only [hw, ite_true] at h
       exact ⟨j, wsEqB_sound hw, h⟩
     · have hwf : wsEqB j.enc cs = false := by simpa using hw
-      simp only [hwf, Bool.false_eq_true, if_false] at h
+      simp only [hwf, Bool.false_eq_true, ite_false] at h
       exact absurd h (by simp)
+
+/-! ## Writing a merged field document
+
+The merge produces a *document* (a value per field); writing it back needs the
+grouping that `Manifest.fields` undid. `ofFields` does that and is
+**untrusted**: `printFields` prints it, reads it back with `manifestOf`, and
+returns the text only if the two documents agree at every key either mentions
+(`agreeOn`). So `printFields_denotes` holds with no obligation on `ofFields`:
+a grouping bug can only make the write decline. -/
+
+/-- The top-level fields of a document: the one-element keys. -/
+def topOf (fs : List (Key × Val)) : List (String × Val) :=
+  fs.filterMap fun e => match e.1 with
+    | [a] => some (a, e.2)
+    | _ => none
+
+/-- The package names a document mentions, once each, in order. -/
+def namesOf (fs : List (Key × Val)) : List String :=
+  (fs.filterMap fun e => match e.1 with
+    | ["packages", nm, _] => some nm
+    | _ => none).eraseDups
+
+/-- One package's attributes. -/
+def attrsOf (fs : List (Key × Val)) (nm : String) : List (String × Val) :=
+  fs.filterMap fun e => match e.1 with
+    | ["packages", nm', a] => if nm' = nm then some (a, e.2) else none
+    | _ => none
+
+/-- Untrusted: group a field document back into a manifest. -/
+def ofFields (fs : List (Key × Val)) : Manifest :=
+  ⟨topOf fs, (namesOf fs).map fun nm => (nm, attrsOf fs nm)⟩
+
+/-- The two documents agree at every key either of them mentions. -/
+def agreeOn (fs gs : List (Key × Val)) : Bool :=
+  (fs.map (·.1) ++ gs.map (·.1)).all fun k => fs.lookup k == gs.lookup k
+
+theorem agreeOn_lookup {fs gs : List (Key × Val)} (h : agreeOn fs gs = true) (k : Key) :
+    fs.lookup k = gs.lookup k := by
+  by_cases hk : k ∈ fs.map (·.1) ++ gs.map (·.1)
+  · have := (List.all_eq_true.1 h) k hk
+    simpa using this
+  · rw [List.mem_append] at hk
+    have h1 : fs.lookup k = none :=
+      lookup_eq_none_of_keys (l := fs) (a := k) (fun hm => hk (.inl hm))
+    have h2 : gs.lookup k = none :=
+      lookup_eq_none_of_keys (l := gs) (a := k) (fun hm => hk (.inr hm))
+    rw [h1, h2]
+
+/-- The text of a merged field document, printed as a `lake-manifest.json` and
+checked by reading it back. -/
+def printFields (fs : List (Key × Val)) : Option (List Char) :=
+  match printManifest (ofFields fs) with
+  | none => none
+  | some cs =>
+    match manifestOf cs with
+    | none => none
+    | some m => if agreeOn m.fields fs then some cs else none
+
+/-- **The guarantee**: what `printFields` writes is a manifest, and its
+document is exactly the one asked for. -/
+theorem printFields_denotes {fs : List (Key × Val)} {cs : List Char}
+    (h : printFields fs = some cs) :
+    ∃ m, manifestOf cs = some m ∧ ∀ k, m.fields.lookup k = fs.lookup k := by
+  unfold printFields at h
+  cases hp : printManifest (ofFields fs) with
+  | none => rw [hp] at h; exact absurd h (by simp)
+  | some cs' =>
+    rw [hp] at h
+    simp only at h
+    cases hm : manifestOf cs' with
+    | none => rw [hm] at h; exact absurd h (by simp)
+    | some m =>
+      rw [hm] at h
+      by_cases ha : agreeOn m.fields fs = true
+      · simp only [ha, ite_true, Option.some.injEq] at h
+        exact ⟨m, h ▸ hm, agreeOn_lookup ha⟩
+      · have haf : agreeOn m.fields fs = false := by simpa using ha
+        simp only [haf, Bool.false_eq_true, ite_false] at h
+        exact absurd h (by simp)
 
 end Mochi.Fields.Lake

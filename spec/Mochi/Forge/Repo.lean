@@ -1,4 +1,5 @@
 import Mochi.Impl.CliInv
+import Mochi.Forge.Fold
 
 /-!
 # Forge API over the `mochi` repository (C8)
@@ -14,7 +15,10 @@ fast store the `mochi` binary writes (`faithful_ofF`). Every theorem assumes
 `Good s` and `Faithful src s`, so the same proved queries run on either.
 
 * `changes`: every submitted change with its dependencies, write set,
-  provenance and whether it landed (`mem_changes`).
+  provenance and whether it landed (`mem_changes`), except the `merge heads`
+  changes, which record no content and nothing seen: each change's
+  dependencies are folded through them (`Forge/Fold.lean`), which keeps the
+  past relation between the changes shown (`changes_past_iff`).
 * `src.doc f`: the lines of file inode `f` on `main`, or `none` when the file
   is conflicted. Exact: `doc_iff` (it is the document the Level A view
   denotes) and `doc_none` (`none` iff the view is not clean).
@@ -89,7 +93,12 @@ structure ChangeInfo where
 def ChangeInfo.of (main : List ChangeId) (c : Change R) : ChangeInfo :=
   ⟨c.id, c.deps, c.writes.eraseDups, c.info.agent, c.info.intent, decide (c.id ∈ main)⟩
 
-def changes (src : Src) : List ChangeInfo := src.store.map (ChangeInfo.of src.main)
+/-- A change's row with its dependencies folded through `merge heads` changes. -/
+def ChangeInfo.folded (S : List (Change R)) (main : List ChangeId) (c : Change R) : ChangeInfo :=
+  { ChangeInfo.of main c with deps := Fold.foldedDeps S c }
+
+def changes (src : Src) : List ChangeInfo :=
+  (src.store.filter fun c => decide (c.id ∉ Fold.mergeIds src.store)).map (ChangeInfo.folded src.store src.main)
 
 /-! ## Files, conflicts, blame -/
 
@@ -353,11 +362,28 @@ theorem built_good {st : State} (h : Built st) : Good st.store := by
   | merge _ hl ih => exact BuiltMain.good_merge ih hl
   | mergeHeads _ hm ih => exact BuiltMain.good_mergeHeads ih hm
 theorem mem_changes {src : Src} {s : EStore} (F : Faithful src s) {x : ChangeInfo} :
-    x ∈ changes src ↔ ∃ c ∈ s.repo.store, x = ChangeInfo.of s.repo.main c := by
-  simp [changes, F.store, F.main, eq_comm]
+    x ∈ changes src ↔ ∃ c ∈ s.repo.store, c.id ∉ Fold.mergeIds s.repo.store ∧
+      x = ChangeInfo.folded s.repo.store s.repo.main c := by
+  simp only [changes, F.store, F.main, List.mem_map, List.mem_filter, decide_eq_true_eq]
+  constructor
+  · rintro ⟨c, ⟨hc, hm⟩, rfl⟩; exact ⟨c, hc, hm, rfl⟩
+  · rintro ⟨c, hc, hm, rfl⟩; exact ⟨c, ⟨hc, hm⟩, rfl⟩
+/-- **The folded history keeps the past.** Between the changes `changes`
+lists, a path through their (folded) dependencies exists exactly when one
+is in the other's past in the store. -/
+theorem changes_past_iff {src : Src} {s : EStore} (F : Faithful src s) {x y : ChangeId}
+    (hx : x ∉ Fold.mergeIds s.repo.store) (hy : y ∉ Fold.mergeIds s.repo.store) :
+    Agent.Path' ((changes src).flatMap fun i => i.deps.map (i.id, ·)) x y ↔ InPast s.repo.store x y := by
+  rw [← Fold.inPast_fold_iff hx hy]
+  have : ((changes src).flatMap fun i => i.deps.map (i.id, ·)) = Fold.foldedEdges s.repo.store := by
+    simp only [changes, F.store, F.main, Fold.foldedEdges, List.flatMap_map, ChangeInfo.folded, ChangeInfo.of]
+  rw [this]
 theorem ChangeInfo.of_landed {m : List ChangeId} {c : Change R} :
     (ChangeInfo.of m c).landed = true ↔ c.id ∈ m := by
   simp [ChangeInfo.of]
+theorem ChangeInfo.folded_landed {S : List (Change R)} {m : List ChangeId} {c : Change R} :
+    (ChangeInfo.folded S m c).landed = true ↔ c.id ∈ m := by
+  simp [ChangeInfo.folded, ChangeInfo.of]
 section
 variable {src : Src} {s : EStore} (G : Good s) (F : Faithful src s)
 include G F

@@ -884,24 +884,46 @@ def typedPaths (hv : FView) (files : List (List String × Bytes)) : List (List S
   ((files.map (·.1) ++ ((viewFiles hv).getD []).map (·.1)).filter
     fun p => (typedKind p).isSome).eraseDups
 
+/-- The text of a typed path's merged document, when the typed merge is clean:
+what a resolver has to write. `Lake.printFields` prints the manifest and checks
+it by reading it back (`printFields_denotes`), so the text really denotes the
+merged document; for the toolchain it is the one field and a newline. -/
+def mergedText (p : List String) (ops : List Fields.Op) : Option String :=
+  let fs := (Fields.keysOf ops).filterMap fun k => (Fields.docOf ops k).map (k, ·)
+  match typedKind p with
+  | some true => (Fields.Lake.printFields fs).map String.ofList
+  | some false => (Fields.docOf ops Fields.Lake.toolchainKey).map (· ++ "\n")
+  | none => none
+
 /-- The conflicted fields of each typed path, and the typed paths that did not
 parse (reported, never silently merged). -/
 def fieldStatus (st : FState) (on : Option ChangeId) (files : List (List String × Bytes)) :
     List (List String × List (Fields.Key × Option Fields.Val × Option Fields.Val)) ×
-      List (List String) :=
+      List (List String) × List (List String × String) :=
   let bv := match on with | some n => st.changeView n | none => st.headView
   let hv := st.headView
   let ps := typedPaths hv files
-  let step := fun (p : List String) =>
+  let opsAt := fun (p : List String) =>
     match viewFields bv p, viewFields hv p,
         (match files.lookup p with | none => some [] | some b => typedFields p b) with
-    | some fb, some fh, some fn =>
-      let ks := Fields.conflictKeys (Fields.hist3 fb fh fn)
-      if ks.isEmpty then none else some (p, ks.map fun k => (k, Fields.dOf fh k, Fields.dOf fn k))
+    | some fb, some fh, some fn => some (fb, fh, fn, Fields.hist3 fb fh fn)
     | _, _, _ => none
+  let step := fun (p : List String) =>
+    match opsAt p with
+    | some (_, fh, fn, ops) =>
+      let ks := Fields.conflictKeys ops
+      if ks.isEmpty then none else some (p, ks.map fun k => (k, Fields.dOf fh k, Fields.dOf fn k))
+    | none => none
   (ps.filterMap step,
-   ps.filter fun p => (viewFields bv p).isNone || (viewFields hv p).isNone ||
-     (match files.lookup p with | none => false | some b => (typedFields p b).isNone))
+   ps.filter fun p => (opsAt p).isNone,
+   ps.filterMap fun p =>
+     match opsAt p with
+     | some (fb, fh, fn, ops) =>
+       -- only a path some side changed, and only when its fields merge cleanly
+       if ((Fields.diffKeys fb fh).isEmpty && (Fields.diffKeys fb fn).isEmpty) ||
+           !(Fields.conflictKeys ops).isEmpty then none
+       else (mergedText p ops).map (p, ·)
+     | none => none)
 
 /-- The landing's reply with C15c's typed field verdict reported: the
 conflicted fields per typed path, with both sides' values, as data in the
@@ -909,7 +931,7 @@ reply and in the event log. A field conflict flags the landing (exit 3); it
 never blocks it (G5). -/
 def withFields (inp : Input) (json : Bool)
     (fc : List (List String × List (Fields.Key × Option Fields.Val × Option Fields.Val)))
-    (un : List (List String))
+    (un : List (List String)) (mg : List (List String × String))
     (extra : FState → Change R → Report → List Action × List (String × J) × Nat) :
     FState → Change R → Report → List Action × List (String × J) × Nat :=
   fun st c r =>
@@ -930,7 +952,10 @@ def withFields (inp : Input) (json : Bool)
         [event inp.now "field_conflict" [("workspace", .str c.info.agent),
           ("change", .num c.id), ("paths", fcJ)]]),
      xj ++ [("field_conflicts", fcJ),
-            ("field_unparsed", .arr (un.map fun p => .str (pathStr p)))],
+            ("field_unparsed", .arr (un.map fun p => .str (pathStr p))),
+            -- the typed merge of each clean typed path: what a resolver writes
+            ("field_merged", .arr (mg.map fun (p, t) => .obj
+              [("path", .str (pathStr p)), ("text", .str t)]))],
      max code (if fc.isEmpty then exitOk else exitFlagged))
 
 /-- A retry: the reply of the landing of `c` on base `b`, from the store as it
@@ -1206,7 +1231,7 @@ def runAOn (cmd : ACmd) (inp : Input) (o l : Bytes) (st : FState) : List Action 
           let fs := fieldStatus st (baseOn st b).1 inp.files
           landChecked inp json (wsId ws) o l st dir (ag.getD (wsId ws)) it (rd ++ gr)
             b (baseOn st b).1 st.nextChange
-            (withBuildReads json gr (withFields inp json fs.1 fs.2 fun _ _ _ => ([], [], exitOk)))
+            (withBuildReads json gr (withFields inp json fs.1 fs.2.1 fs.2.2 fun _ _ _ => ([], [], exitOk)))
     | .resolve ids ws it rd _ =>
       let dir := wsDir ws
       if (splitPath dir).contains ".mochi" then failA json "a workspace cannot be inside .mochi" else
@@ -1232,7 +1257,7 @@ def runAOn (cmd : ACmd) (inp : Input) (o l : Bytes) (st : FState) : List Action 
           let fs := fieldStatus st (baseOn st b).1 inp.files
           landChecked inp json (wsId ws) o l st dir (wsId ws) rit
             (rd ++ gr) b (baseOn st b).1 st.nextChange
-            (withBuildReads json gr (withFields inp json fs.1 fs.2 (resolveExtra inp.now (wsId ws) ids)))
+            (withBuildReads json gr (withFields inp json fs.1 fs.2.1 fs.2.2 (resolveExtra inp.now (wsId ws) ids)))
     | .conflicts _ => conflictsActs json st
     | .obligations _ => obligationsActs json st
     | .claim ob ws _ => claimActs inp json o l st ob (wsId ws)

@@ -12,6 +12,7 @@ import Mochi.Remote.Server
 import Mochi.Forge.Site
 import Std.Time
 import Mochi.Shell.BuildCache
+import Mochi.Shell.Upgrade
 
 /-!
 # The `mochi` executable: the I/O shell
@@ -43,6 +44,10 @@ print; a command that would write waits up to `MOCHI_LOCK_WAIT` seconds
 initialize heldLock : IO.Ref (Option IO.FS.Handle) ← IO.mkRef none
 /-- Another process held the store lock when this one started. -/
 initialize storeBusy : IO.Ref Bool ← IO.mkRef false
+/-- This process's arguments, to run the command again after an automatic upgrade. -/
+initialize mainArgs : IO.Ref (List String) ← IO.mkRef []
+/-- The upgraded client to run this command again with, once this one is done (`refusedOld`). -/
+initialize rerun : IO.Ref (Option System.FilePath) ← IO.mkRef none
 
 def busyWrite : String :=
   "error: the store is locked by another process (the mochid daemon holds it while it serves this store); " ++
@@ -204,6 +209,28 @@ def httpPost (url : String) (body : ByteArray) : IO (Except String ByteArray) :=
   finally
     if let some p := hdr then try IO.FS.removeFile p catch _ => pure ()
 
+/-- A reply saying this client is older than the remote (`Remote.upgradeNeeded`):
+print the remote's words and the exact command to upgrade. With
+`MOCHI_AUTO_UPGRADE=1` (agent launchers set it), upgrade (`mochi upgrade`) and
+run the same command again with the new client: the refused request changed
+nothing (`main` runs it, after this command has cleaned up and let go of the
+store). `MOCHI_UPGRADED` stops a second round. `none`: an ordinary reply. -/
+def refusedOld (url : String) (b : ByteArray) : IO (Option UInt32) := do
+  unless Mochi.Remote.upgradeNeeded b.toList do return none
+  let why := match Mochi.Remote.versionError b.toList, Mochi.Remote.decodeResp b.toList with
+    | some m, _ => m
+    | none, some (.fail m) => m
+    | none, _ => "the remote speaks a newer protocol: upgrade your mochi client\n"
+  let err ← IO.getStderr
+  err.putStr ("error: " ++ why)
+  let auto := (← IO.getEnv "MOCHI_AUTO_UPGRADE") == some "1"
+  if !auto || (← IO.getEnv "MOCHI_UPGRADED").isSome then
+    err.putStr (Mochi.Remote.upgradeHint url); return some 1
+  err.putStr "mochi: MOCHI_AUTO_UPGRADE=1, so upgrading this client and running the command again\n"
+  match ← Mochi.Shell.Upgrade.upgrade { url } with
+  | .error e => err.putStr s!"error: the upgrade failed: {e}\n"; return some 1
+  | .ok exe => rerun.set (some exe); return some 1
+
 /-- `mochi CMD --remote URL`: the agent command on the remote's store. -/
 def remoteAgent (url : String) (cmd : Mochi.Impl.Agent.ACmd) : IO UInt32 := do
   let inp ← agentInput cmd
@@ -211,6 +238,7 @@ def remoteAgent (url : String) (cmd : Mochi.Impl.Agent.ACmd) : IO UInt32 := do
   match ← httpPost (Mochi.Remote.endpoint url) req.toByteArray with
   | .error e => (← IO.getStderr).putStr e; return 1
   | .ok b =>
+    if let some c ← refusedOld url b then return c
     if let some m := Mochi.Remote.versionError b.toList then (← IO.getStderr).putStr ("error: " ++ m); return 1
     let acts := Mochi.Remote.clientActs cmd (Mochi.Remote.decodeResp b.toList)
     let ok ← performAll acts
@@ -233,6 +261,7 @@ def pull (url : String) : IO UInt32 := do
   match ← httpPost (Mochi.Remote.readEndpoint url) (Mochi.Remote.encodeReq (Mochi.Remote.pullReq co cl)).toByteArray with
   | .error e => (← IO.getStderr).putStr e; return 1
   | .ok b =>
+    if let some c ← refusedOld url b then return c
     if let some m := Mochi.Remote.versionError b.toList then (← IO.getStderr).putStr ("error: " ++ m); return 1
     let some r := Mochi.Remote.decodeResp b.toList | do
       (← IO.getStderr).putStr "error: malformed reply from the remote\n"; return 1
@@ -242,11 +271,20 @@ def pull (url : String) : IO UInt32 := do
 def clone (url dir : String) : IO UInt32 := do
   if ← ((dir : System.FilePath) / mochiDir).pathExists then
     (← IO.getStderr).putStr s!"error: {dir} already has a store\n"; return 1
+  let made := !(← (dir : System.FilePath).pathExists)
   IO.FS.createDirAll dir
+  let top ← IO.currentDir
   IO.Process.setCurrentDir dir
   heldLock.set none; storeBusy.set false
   let code ← pull url
   if code = 0 then IO.FS.writeFile Mochi.Remote.remoteFile (url ++ "\n")
+  else
+    -- a clone that failed leaves nothing behind (so running it again works)
+    if let some h ← heldLock.get then h.unlock
+    heldLock.set none
+    try IO.FS.removeDirAll mochiDir catch _ => pure ()
+    IO.Process.setCurrentDir top
+    if made then try IO.FS.removeDirAll dir catch _ => pure ()
   return code
 
 /-- The remote a store was cloned from. -/
@@ -268,11 +306,21 @@ def run (args : List String) : IO UInt32 := do
     let some url := url | do (← IO.getStderr).putStr "usage: mochi pull [URL]\n"; return 2
     return ← pull url
   | "build-cache" :: rest => return ← Mochi.Shell.BuildCache.main rest
+  | ["version"] | ["--version"] => (← IO.getStdout).putStr Mochi.Remote.versionLine; return 0
+  | "upgrade" :: rest =>
+    -- the remote: --remote URL, else the store's (a clone), else MOCHI_REMOTE, else the canonical one
+    let dflt := (← savedRemote).getD ((← IO.getEnv "MOCHI_REMOTE").getD Mochi.Shell.Upgrade.defaultUrl)
+    let some o := Mochi.Shell.Upgrade.parseOpts dflt rest { url := dflt } | do
+      (← IO.getStderr).putStr Mochi.Shell.Upgrade.usage; return 2
+    match ← Mochi.Shell.Upgrade.upgrade o with
+    | .ok _ => return 0
+    | .error e => (← IO.getStderr).putStr s!"error: {e}\n"; return 1
   | _ => pure ()
   if let (some url, "search" :: q) := Mochi.Remote.takeRemote args then
     match ← httpPost (Mochi.Remote.readEndpoint url) (Mochi.Remote.encodeReq (.search q)).toByteArray with
     | .error e => (← IO.getStderr).putStr e; return 1
     | .ok b =>
+      if let some c ← refusedOld url b then return c
       if let some m := Mochi.Remote.versionError b.toList then (← IO.getStderr).putStr ("error: " ++ m); return 1
       let acts := Mochi.Remote.readActs (Mochi.Remote.decodeResp b.toList)
       return codeOf acts (← performAll acts)
@@ -325,7 +373,14 @@ def main (args : List String) : IO UInt32 := do
   match ← tryLockStore with
   | .ok h => heldLock.set h
   | .error () => storeBusy.set true
+  mainArgs.set args
+  let cwd ← IO.currentDir
   let code ← run args
   -- the handle is used here, so it stays open (and locked) until now
   if let some h ← heldLock.get then h.unlock
+  -- after an automatic upgrade: the same command, by the new client, where it was started
+  if let some exe ← rerun.get then
+    let env := #[("MOCHI_UPGRADED", some "1")]
+    let child ← IO.Process.spawn { cmd := exe.toString, args := args.toArray, cwd := some cwd, env }
+    return ← child.wait
   return code

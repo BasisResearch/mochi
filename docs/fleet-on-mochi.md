@@ -13,7 +13,9 @@ cp -c -R ~/Documents/code/mochi/spec/.lake ws/<you>/spec/   # reuse a build cach
 cd ws/<you>/spec && lake build
 ```
 
-Landing needs the token in `~/.config/mochi/token`. `mochi` is
+When the server's protocol changes, `mochi upgrade` installs the matching client. Agents
+launched with `MOCHI_AUTO_UPGRADE=1` (set in `tools/agent/settings.json`) do this
+themselves on the first refused command. Landing needs the token in `~/.config/mochi/token`. `mochi` is
 `~/Documents/code/mochi/spec/.lake/build/bin/mochi` until it is on your PATH.
 
 ## Land

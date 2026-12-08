@@ -1,0 +1,125 @@
+import Mochi.Remote.Upgrade
+import Mochi.Shell.BuildCache
+
+/-!
+# `mochi upgrade`: the shell (trusted; `docs/TCB.md`)
+
+Fetches what a deploy published (`Mochi.Remote.Upgrade`) with `curl`, checks the
+candidate with `Remote.accept` (published hash, and its own `mochi version`
+says the remote's protocol) and puts it over this client with one rename. With
+no published binary for this platform (or `--from-source`) it fetches the
+published source, checks the tarball's hash, and builds `mochi` with `lake`.
+-/
+
+namespace Mochi.Shell.Upgrade
+
+open System Mochi.Remote
+open Mochi.Shell.BuildCache (say warn curlTo)
+
+/-- The canonical store's server, when neither `--remote`, a clone's remote nor `MOCHI_REMOTE` says. -/
+def defaultUrl : String := "https://mochi.kirancodes.me"
+
+structure Opts where
+  url : String
+  fromSource : Bool := false
+  output : Option FilePath := none
+  force : Bool := false
+
+def usage : String :=
+  "usage: mochi upgrade [--remote URL] [--from-source] [--output FILE] [--force]\n" ++
+  "  install the mochi client matching URL's protocol (URL/dl/), over this one unless --output\n"
+
+def parseOpts (dflt : String) : List String → Opts → Option Opts
+  | [], o => some o
+  | "--remote" :: u :: r, o => parseOpts dflt r { o with url := u }
+  | "--from-source" :: r, o => parseOpts dflt r { o with fromSource := true }
+  | "--output" :: f :: r, o => parseOpts dflt r { o with output := some f }
+  | "--force" :: r, o => parseOpts dflt r { o with force := true }
+  | _, _ => none
+
+def fetchText (url : String) : IO (Option String) := do
+  let r ← IO.Process.output { cmd := "curl", args := #["-sfL", url] }
+  return if r.exitCode == 0 then some r.stdout else none
+
+def exeRights : IO.AccessRight → IO.FileRight := fun x =>
+  { user := { read := true, write := true, execution := true }, group := x, other := x }
+
+/-- What `exe version` prints ("" if it does not run). -/
+def versionOf (exe : FilePath) : IO String := do
+  try
+    IO.setAccessRights exe (exeRights { read := true, execution := true })
+    return (← IO.Process.output { cmd := exe.toString, args := #["version"] }).stdout
+  catch _ => return ""
+
+def run (cmd : String) (args : Array String) (cwd : Option FilePath := none) : IO (Except String Unit) := do
+  let r ← IO.Process.output { cmd, args, cwd }
+  return if r.exitCode == 0 then .ok () else .error s!"{cmd} {" ".intercalate args.toList} failed: {(r.stderr ++ r.stdout).trimAscii}"
+
+/-- Build `mochi` from the published source of protocol `want` in `dir`: the
+built binary and its hash (the tarball's hash was checked against the published one). -/
+def fromSource (url : String) (want : Nat) (dir : FilePath) : IO (Except String (FilePath × String)) := do
+  let tgz := dir / "src.tar.gz"
+  unless ← curlTo (srcUrl url want) tgz do return .error s!"cannot fetch {srcUrl url want}"
+  let some sha ← fetchText (srcUrl url want ++ ".sha256") | return .error s!"cannot fetch {srcUrl url want}.sha256"
+  let h := Mochi.BuildCache.sha256Hex (← IO.FS.readBinFile tgz)
+  unless publishedHash sha == h do return .error s!"{srcUrl url want} does not match its published hash"
+  let src := dir / "src"
+  IO.FS.createDirAll src
+  if let .error e ← run "tar" #["xzf", tgz.toString, "-C", src.toString] then return .error e
+  let spec := src / "spec"
+  if let some seed ← IO.getEnv "MOCHI_LAKE_SEED" then
+    -- a build cache to start from (a spec/.lake of a nearby checkout)
+    let _ ← run "cp" ((if System.Platform.isOSX then #["-c"] else #[]) ++ #["-R", seed, (spec / ".lake").toString])
+  warn s!"building mochi (protocol {want}) from source with lake; this takes a minute or two\n"
+  if let .error e ← run "lake" #["build", "mochi"] spec then return .error e
+  let bin := spec / ".lake" / "build" / "bin" / "mochi"
+  return .ok (bin, Mochi.BuildCache.sha256Hex (← IO.FS.readBinFile bin))
+
+/-- Put `src` at `dest`: a copy beside `dest`, then one rename, so `dest` is
+the old client or the new one, never half of one. -/
+def install (src dest : FilePath) : IO Unit := do
+  let tmp : FilePath := dest.toString ++ s!".upgrade{← IO.Process.getPID}"
+  IO.FS.writeBinFile tmp (← IO.FS.readBinFile src)
+  IO.setAccessRights tmp (exeRights { read := true, execution := true })
+  IO.FS.rename tmp dest
+
+/-- `mochi upgrade`: the installed path, or an error to print. -/
+def upgrade (o : Opts) : IO (Except String FilePath) := do
+  let some vt ← fetchText (versionUrl o.url) |
+    return .error s!"{o.url} publishes no mochi clients ({versionUrl o.url} not found): ask the lead to deploy it with tools/site/mochid/deploy-from-mochi.sh"
+  let some want := parseVersion vt | return .error s!"{versionUrl o.url} is not a protocol version"
+  let dest ← match o.output with
+    | some f => pure f
+    | none => do IO.FS.realPath (← IO.appPath)
+  if want == version.toNat && !o.force && o.output.isNone then
+    say s!"mochi is up to date: protocol {want}, as {o.url} ({dest})\n"; return .ok dest
+  let dir ← IO.FS.createTempDir
+  try
+    let plat := platformOf System.Platform.target
+    let mut cand : Option (FilePath × String) := none
+    if !o.fromSource then
+      if let some p := plat then
+        let bin := dir / "mochi"
+        if ← curlTo (binUrl o.url want p) bin then
+          if let some sha ← fetchText (binUrl o.url want p ++ ".sha256") then
+            cand := some (bin, sha)
+        if cand.isNone then
+          warn s!"{o.url} publishes no mochi-{p} for protocol {want}; building it from the published source\n"
+      else warn s!"{o.url} publishes no clients for {System.Platform.target}; building from the published source\n"
+    if cand.isNone then
+      match ← fromSource o.url want dir with
+      | .ok (b, h) => cand := some (b, h)
+      | .error e => return .error e
+    let some (bin, sha) := cand | return .error "no client to install"
+    let h := Mochi.BuildCache.sha256Hex (← IO.FS.readBinFile bin)
+    let out ← versionOf bin
+    unless accept want sha h out do
+      return .error s!"the new client failed its check (its hash {h}, published {publishedHash sha}; it says {repr out.trimAscii.toString}, wanted protocol {want}); {dest} is unchanged"
+    try install bin dest
+    catch e => return .error s!"cannot replace {dest} ({e}); try: mochi upgrade --output FILE"
+    say s!"upgraded mochi to protocol {want}: {dest}\n"
+    return .ok dest
+  finally
+    try IO.FS.removeDirAll dir catch _ => pure ()
+
+end Mochi.Shell.Upgrade

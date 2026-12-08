@@ -372,6 +372,9 @@ theorem mem_dirPaths {fs : List (Nat × List String)} {q : List String} :
 theorem mem_writes_of {m : List ChangeId} {c : Change R} {w : Path} :
     w ∈ (ChangeInfo.of m c).writes ↔ w ∈ c.writes := by
   simp [ChangeInfo.of, List.mem_eraseDups]
+theorem mem_writes_folded {S : List (Change R)} {m : List ChangeId} {c : Change R} {w : Path} :
+    w ∈ (ChangeInfo.folded S m c).writes ↔ w ∈ c.writes := by
+  simp [ChangeInfo.folded, ChangeInfo.of, List.mem_eraseDups]
 
 theorem mem_history {src : Src} (p : List String) (x : ChangeInfo) :
     x ∈ history src p ↔ x ∈ changes src ∧ x.landed = true ∧
@@ -387,11 +390,11 @@ theorem mem_history {src : Src} (p : List String) (x : ChangeInfo) :
 /-- **A history entry is a landed change that wrote a file under the path.** -/
 theorem history_sound {src : Src} {s : EStore} (F : Faithful src s) (p : List String)
     {x : ChangeInfo} (h : x ∈ history src p) :
-    ∃ c ∈ s.repo.store, x = ChangeInfo.of s.repo.main c ∧ c.id ∈ s.repo.main ∧
+    ∃ c ∈ s.repo.store, x = ChangeInfo.folded s.repo.store s.repo.main c ∧ c.id ∈ s.repo.main ∧
       ∃ f q, (f, q) ∈ (files src).getD [] ∧ p <+: q ∧ fileKey f ∈ c.writes := by
   obtain ⟨hc, hl, f, q, hm, hp, hw⟩ := (mem_history p x).1 h
-  obtain ⟨c, hcs, rfl⟩ := (mem_changes F).1 hc
-  exact ⟨c, hcs, rfl, ChangeInfo.of_landed.1 hl, f, q, hm, hp, mem_writes_of.1 hw⟩
+  obtain ⟨c, hcs, -, rfl⟩ := (mem_changes F).1 hc
+  exact ⟨c, hcs, rfl, ChangeInfo.folded_landed.1 hl, f, q, hm, hp, mem_writes_folded.1 hw⟩
 
 theorem mem_histories {src : Src} {p : List String} {ids : List ChangeId} :
     (p, ids) ∈ histories src ↔ p ∈ allPaths src ∧ ids = (history src p).map (·.id) := by

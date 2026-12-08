@@ -6,7 +6,10 @@ Builds random repositories with `mochi` (snapshots on main, concurrent
 an independent model and against `mochi show`:
 
 * changes: exactly the changes made, with their dependencies, agent, intent
-  and whether they landed;
+  and whether they landed, except `merge heads` changes: each listed change's
+  dependencies are folded through them, and the past each listed change
+  reaches through the folded dependencies is its past in the store minus the
+  merges (`Repo.changes_past_iff`);
 * files / conflicts: the same files and the same conflicted set as
   `mochi show` (which uses the proved checkout); conflicts lists only files
   in main's tree, never an inode a snapshot re-created (counted as "dead
@@ -67,6 +70,10 @@ class Model:
         self.views = {}         # id -> {path: [tokens]} as that change snapshotted it
         self.ntok = 0
         self.seen_conflicted, self.dead_conflicted = set(), set()
+        self.next = 1           # the next change id
+        self.real = {}          # id -> its dependencies in the store (merges too)
+        self.landed_ids = set() # landed ids, merges too
+        self.merges = set()     # `merge heads` changes (no edits): folded out of `changes`
 
     def tok(self, k):
         self.ntok += 1
@@ -120,7 +127,7 @@ class Model:
         else:
             base = {p: list(ls) for p, ls in self.views[on].items()}
             deps = [on]
-        k = 1 + max(self.changes, default=0)
+        k = self.next
         ws, fresh = self.mutate(base, k)
         d = tempfile.mkdtemp(dir=self.cwd)
         for p, ls in ws.items():
@@ -135,13 +142,56 @@ class Model:
         for t in fresh:
             self.creator[t] = k
         if deps is None:
-            # `mochi snapshot` on main depends on the frontier; read it back.
-            deps = next(c["deps"] for c in forge(self.cwd, "changes")["changes"] if c["id"] == k)
-        self.changes[k] = (deps, f"agent{k}", f"intent{k}", on is None)
+            deps = self.frontier()   # `mochi snapshot` on main depends on the frontier
+        self.next += 1
+        self.real[k] = deps
+        if on is None:
+            self.landed_ids.add(k)
+        self.changes[k] = (self.fold(deps), f"agent{k}", f"intent{k}", on is None)
         self.views[k] = ws
+
+    def frontier(self):
+        """main's heads: landed changes no landed change depends on."""
+        used = {d for k in self.landed_ids for d in self.real[k]}
+        return sorted(k for k in self.landed_ids if k not in used)
+
+    def fold(self, deps):
+        """Dependencies with `merge heads` changes folded through, independently
+        of `Forge/Fold.lean`: replace a merge by its dependencies, repeatedly."""
+        out, todo, seen = set(), list(deps), set()
+        while todo:
+            d = todo.pop()
+            if d in seen:
+                continue
+            seen.add(d)
+            if d in self.merges:
+                todo += self.real[d]
+            else:
+                out.add(d)
+        return sorted(out)
+
+    def merge_heads(self):
+        k = self.next
+        out = run(self.cwd, MOCHI, "merge-heads", "--agent", f"agent{k}", "--intent", "merge heads")
+        assert out.startswith(f"change {k} "), out
+        self.next += 1
+        self.real[k] = self.frontier()
+        self.landed_ids.add(k)
+        self.merges.add(k)
+
+    def past(self, edges, k):
+        """Every change reachable from k along edges (k -> deps)."""
+        out, todo = set(), list(edges[k])
+        while todo:
+            d = todo.pop()
+            if d not in out:
+                out.add(d)
+                todo += edges.get(d, [])
+        return out
 
     def merge(self, k):
         run(self.cwd, MOCHI, "merge", str(k))
+        self.landed_ids.add(k)
         deps, a, i, _ = self.changes[k]
         self.changes[k] = (deps, a, i, True)
 
@@ -219,7 +269,7 @@ class Model:
                         continue
                     for ln in h["lines"]:
                         assert texts[ln["id"]] == ln["text"], (k, p, ln, texts.get(ln["id"]))
-        a = forge(self.cwd, "change", str(1 + max(self.changes, default=0)))
+        a = forge(self.cwd, "change", str(self.next))
         assert a["info"] is None and a["edits"] == [], a
 
         # raw / raws: the exact bytes `mochi show PATH` prints, and null for a
@@ -263,8 +313,14 @@ class Model:
 
     def check(self):
         cs = forge(self.cwd, "changes")["changes"]
-        got = {c["id"]: (c["deps"], c["agent"], c["intent"], c["landed"]) for c in cs}
+        got = {c["id"]: (sorted(c["deps"]), c["agent"], c["intent"], c["landed"]) for c in cs}
         assert got == self.changes, (got, self.changes)
+        # Folding keeps the past (`Repo.changes_past_iff`): between the changes
+        # listed, the folded dependencies reach exactly what the store's reach.
+        folded = {c["id"]: c["deps"] for c in cs}
+        for k in folded:
+            assert self.past(folded, k) == self.past(self.real, k) - self.merges, (k, folded, self.real)
+        self.merges_seen = len(self.merges)
         head = self.head_files()
         files = forge(self.cwd, "files")["files"]
         if head is None:
@@ -309,7 +365,7 @@ class Model:
 def main():
     rounds = int(sys.argv[1]) if len(sys.argv) > 1 else 30
     seed = int(sys.argv[2]) if len(sys.argv) > 2 else 1
-    steps = conflicts = trees = dead = 0
+    steps = conflicts = trees = dead = merges = 0
     for r in range(rounds):
         rng = random.Random(seed * 1000 + r)
         cwd = tempfile.mkdtemp()
@@ -322,7 +378,9 @@ def main():
                 x = rng.random()
                 if pending and x < 0.3:
                     m.merge(rng.choice(pending))
-                elif landed and x < 0.6:
+                elif x < 0.4 and len(m.frontier()) > 1:
+                    m.merge_heads()
+                elif landed and x < 0.65:
                     m.snapshot(rng.choice(landed))
                 else:
                     m.snapshot(None)
@@ -333,10 +391,11 @@ def main():
                     break
                 conflicts += n
             dead += len(m.dead_conflicted)
+            merges += len(m.merges)
         finally:
             shutil.rmtree(cwd)
     print(f"forge_check: {rounds} repositories, {steps} states, {conflicts} conflicted-file "
-          f"observations, {dead} dead conflicted inodes not listed, {trees} conflicted trees, 0 mismatches "
+          f"observations, {dead} dead conflicted inodes not listed, {merges} merge-heads changes folded, {trees} conflicted trees, 0 mismatches "
           f"(changes, files, conflicts, blame, tree, history, histories, change, search, raw)")
 
 

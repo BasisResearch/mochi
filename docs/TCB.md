@@ -38,9 +38,11 @@ lands, these entries go.
 | `remoteAgent` | `CMD --remote URL` (`Remote.takeRemote`): reads the input as `agent` does, POSTs `Remote.encodeReq (.agent cmd inp)` to `Remote.endpoint URL`, first refuses a reply in another protocol version with `Remote.versionError` (proved: never for a reply of its own version, `versionError_encodeResp`; `pull` and `search --remote` do the same), then performs `Remote.clientActs cmd (decodeResp body)` (proved: exactly the local command's client messages, `client_performs`, if they stay in the workspace; otherwise a refusal), exit code by `codeOf`. |
 | `bootRead` | Follows `walNext` from boot until it reports, performing each call with `sys`; returns `loadedOf`. A process of the protocol with no batch. |
 | `pull` | `mochi pull [URL]` (URL from the argument or `.mochi/remote`): `bootRead`, POST `Remote.pullReq` to `Remote.readEndpoint`, then `runProc` with `make` = `Remote.pullMake` (the core checks the store is unchanged, the reply's frames and that the result loads, `pullApply_batch`). |
-| `clone` | `mochi clone URL [DIR]`: refuses a `DIR` with a store, creates `DIR`, changes into it, runs `pull` (the boot creates the store), and on success writes `URL` to `.mochi/remote`. |
+| `clone` | `mochi clone URL [DIR]`: refuses a `DIR` with a store, creates `DIR`, changes into it, runs `pull` (the boot creates the store), and on success writes `URL` to `.mochi/remote`. On failure it removes the store it made (and `DIR`, if it made it), so the same clone can run again. |
 | `savedRemote` | Reads `.mochi/remote`. |
-| `run` (C18 part) | Sends `clone`/`pull` to the functions above; if the arguments contain `--remote URL`, parses the rest with `Agent.parseA` and calls `remoteAgent`. |
+| `run` (C18 part) | Sends `clone`/`pull` to the functions above; if the arguments contain `--remote URL`, parses the rest with `Agent.parseA` and calls `remoteAgent`. `version` prints `Remote.versionLine`; `upgrade` calls `Shell.Upgrade.upgrade` (URL from `--remote`, else `.mochi/remote`, else `MOCHI_REMOTE`, else the canonical server). |
+| `refusedOld` | Before `versionError` in `remoteAgent`, `pull` and `search --remote`: if `Remote.upgradeNeeded` (proved: true for every refusal a newer remote sends, `upgradeNeeded_refusal`/`upgradeNeeded_newer`; false for every reply of this version that is not a refusal, `upgradeNeeded_encodeResp`), prints the remote's words and `Remote.upgradeHint URL`, exit 1. With `MOCHI_AUTO_UPGRADE=1` and no `MOCHI_UPGRADED`, it runs `upgrade` and records the new client in `rerun`. |
+| `main` (rerun) | After `run` returns and the lock is released, if `rerun` is set: runs the new client with the same arguments, in the directory `main` started in, with `MOCHI_UPGRADED=1` (so it cannot upgrade again), and exits with its code. The refused request changed nothing on the remote, so running it again is the command run once. |
 
 Also trusted, as for every Lean program: the Lean compiler and runtime, the
 conversions `ByteArray.toList`/`List.toByteArray` at the shell boundary, and
@@ -251,6 +253,22 @@ the asynchronous libuv bindings (`tools/wasm/build-runtime.sh`). The Lean C
 for `Init` and `Std` is emitted by the toolchain's own `lean` from v4.34.1's
 sources (`tools/wasm/gen-core-c.sh`), the same C the native `libInit.a` and
 `libStd.a` are built from.
+
+## `mochi upgrade` (`spec/Mochi/Shell/Upgrade.lean`; `docs/mochid.md`, "Client upgrades")
+
+What to install is decided by `Mochi.Remote.Upgrade` (`accept_sound`: the installed
+bytes are the published bytes and say the remote's protocol). Trusted:
+
+| Function | What it does | Logic of its own |
+|---|---|---|
+| `fetchText`, `curlTo` | `curl -sfL` of `URL/dl/version`, a client and its `.sha256`. The bytes are untrusted: `parseVersion`, then `accept` | none |
+| `versionOf` | Makes the candidate executable and runs `CANDIDATE version` | none (a candidate that does not run says nothing, and `accept` refuses it) |
+| `fromSource` | With no published client for `platformOf System.Platform.target` (or `--from-source`): fetches `vN/src.tar.gz`, refuses it unless its SHA-256 is the published one, unpacks it with `tar`, optionally copies `MOCHI_LAKE_SEED` to `spec/.lake`, runs `lake build mochi`; the candidate's hash is its own | that the published source builds a client of its protocol (the candidate is still checked by `accept`) |
+| `install` | Copies the candidate beside the destination (`--output FILE`, else this client, links followed) and renames it over, mode 755 | none |
+| `upgrade` | The steps above in order; "up to date" without fetching a client when the remote's protocol is this client's (unless `--force` or `--output`); the temporary directory is removed | none |
+
+Also trusted: `publish-clients.sh` and `deploy.sh` (`tools/site/mochid/`), which publish
+what they built, and the HTTPS server that serves `dl/`.
 
 ## `mochi build-cache` (C15a, `spec/Mochi/Shell/BuildCache.lean`; `docs/build-cache.md`)
 
