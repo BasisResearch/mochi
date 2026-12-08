@@ -70,6 +70,8 @@ inductive ACmd where
   | release (o : String) (ws : String) (json : Bool)
   /-- Move the workspace onto the head, keeping its edits (`refreshActs`). -/
   | refresh (ws : String) (json : Bool)
+  /-- What the workspace holds that its base change does not (`statusActs`). -/
+  | status (ws : String) (json : Bool)
 
 /-- What the shell reads for a command (it decides nothing). -/
 structure Input where
@@ -116,11 +118,12 @@ def ACmd.dir? : ACmd → Option String
   | .land ws .. => some (wsDir ws)
   | .resolve _ ws .. => some (wsDir ws)
   | .refresh ws _ => some (wsDir ws)
+  | .status ws _ => some (wsDir ws)
   | .conflicts _ | .obligations _ | .claim .. | .release .. => none
 
 def ACmd.json : ACmd → Bool
   | .wsNew _ _ j | .wsRm _ j | .land _ _ _ _ j | .resolve _ _ _ _ j | .conflicts j | .obligations j
-  | .claim _ _ j | .release _ _ j | .refresh _ j => j
+  | .claim _ _ j | .release _ _ j | .refresh _ j | .status _ j => j
 
 /-- `mochi workspace new NAME --base N|head | workspace rm NAME |
 land [--agent A] [--intent I] [--read PATH]... WS | conflicts |
@@ -137,6 +140,7 @@ def parseA (args : List String) : Option ACmd :=
   | ["claim", o, "--workspace", w] => some (.claim o w json)
   | ["release", o, "--workspace", w] => some (.release o w json)
   | ["refresh", w] => some (.refresh w json)
+  | ["workspace", "status", w] => some (.status w json)
   | "land" :: rest =>
     let rec go (ag : Option String) (it : String) (rd : List (List String)) : List String → Option ACmd
       | "--agent" :: a :: r => go (some a) it rd r
@@ -162,7 +166,7 @@ def usageA : String :=
   "usage: mochi workspace new NAME --base N|head | workspace rm NAME | " ++
   "land [--agent A] [--intent I] [--read PATH]... WS | conflicts | " ++
   "resolve ID... --workspace WS [--intent I] [--read PATH]... | obligations | " ++
-  "claim O --workspace WS | release O --workspace WS | refresh WS   (each with --json)\n"
+  "claim O --workspace WS | release O --workspace WS | refresh WS | workspace status WS   (each with --json)\n"
 
 /-! ## Exit codes -/
 
@@ -1194,6 +1198,41 @@ def refreshActs (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (st : FS
       | .error e => noOut json a1 ++ failA json e
       | .ok st1 => noOut json a1 ++ refreshOn inp json ws d1.objs d1.log st1 n (st1.nextChange - 1)
 
+/-! ## Workspace status (`docs/disk.md`) -/
+
+/-- The workspace's files against its base change's: paths whose bytes differ,
+paths only the workspace has, paths only the base has. All empty: everything in
+the workspace is on `main` (its base is landed), so removing it loses nothing. -/
+def wsDiff (mine base : List (List String × Bytes)) : List (List String) × List (List String) × List (List String) :=
+  ((mine.filter fun (p, b) => match base.lookup p with | some b' => b != b' | none => false).map (·.1),
+   (mine.filter fun (p, _) => (base.lookup p).isNone).map (·.1),
+   (base.filter fun (p, _) => (mine.lookup p).isNone).map (·.1))
+
+/-- `mochi workspace status WS`: the workspace's edits against its base change.
+Prints only (`statusActs_all`). `clean` is true exactly when the files are the
+base change's files (`wsDiff`). -/
+def statusActs (json : Bool) (ws : String) (inp : Input) (st : FState) : List Action :=
+  let dir := wsDir ws
+  match Base.parse inp.base with
+  | none => failA json s!"{ws} is not a workspace (no {baseFile dir})"
+  | some (.head _) => failA json s!"{ws} is based on the head of an older mochi; make a new workspace"
+  | some (.change n) =>
+    if !st.mainSet.contains n then failA json s!"change {n} has not landed" else
+    match viewFiles (st.changeView n) with
+    | none => failA json s!"change {n} has a conflicted file or tree, so its files are not known; resolve it"
+    | some W =>
+      let mine := mkWorkspace (inp.files.filter fun (p, _) => !p.contains ".mochi")
+      let (chg, add, rem) := wsDiff mine W
+      let clean := chg.isEmpty && add.isEmpty && rem.isEmpty
+      let ps (l : List (List String)) : J := .arr (l.map fun p => .str (pathStr p))
+      (if json then [outJ (.obj [("ok", .bool true), ("workspace", .str (wsId ws)), ("base", .num n),
+        ("clean", .bool clean), ("changed", ps chg), ("added", ps add), ("removed", ps rem),
+        ("exit", .num exitOk)])]
+      else if clean then [say s!"{wsId ws}: no edits on change {n} (all of it is on main)\n"]
+      else [say s!"{wsId ws}: on change {n}, {chg.length} changed, {add.length} added, {rem.length} removed\n"] ++
+        (chg.map fun p => say s!"  M {pathStr p}\n") ++ (add.map fun p => say s!"  A {pathStr p}\n") ++
+        (rem.map fun p => say s!"  D {pathStr p}\n")) ++ [.exit exitOk]
+
 /-- An agent command on the loaded state `st` of the store `o`/`l` (C18:
 `mochid` keeps `st` loaded; `runA` loads it). -/
 def runAOn (cmd : ACmd) (inp : Input) (o l : Bytes) (st : FState) : List Action :=
@@ -1263,6 +1302,7 @@ def runAOn (cmd : ACmd) (inp : Input) (o l : Bytes) (st : FState) : List Action 
     | .claim ob ws _ => claimActs inp json o l st ob (wsId ws)
     | .release ob ws _ => releaseActs inp json o l st ob (wsId ws)
     | .refresh ws _ => refreshActs inp json ws o l st
+    | .status ws _ => statusActs json ws inp st
 
 /-- An agent command on the store `o`/`l`. -/
 def runA (cmd : ACmd) (inp : Input) (o l : Bytes) : List Action :=

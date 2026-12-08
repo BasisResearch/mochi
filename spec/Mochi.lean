@@ -86,6 +86,7 @@ import Mochi.Search.Cli
 import Mochi.Search.Proof
 import Mochi.Impl.Agent.CliProof
 import Mochi.Impl.Agent.Resolve
+import Mochi.Impl.Agent.Workspaces
 import Mochi.Impl.Agent.DeclS1
 import Mochi.Impl.Agent.DeclBlocks
 import Mochi.Impl.Agent.SpanStore

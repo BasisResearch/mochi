@@ -1,0 +1,89 @@
+---
+name: mochi-fleet
+description: Work on a repository that lives in Mochi (Kiran's verified version control, served at https://mochi.kirancodes.me), above all Mochi itself. How to get a workspace, build, land, handle stale and conflict flags, keep the client current, and publish (deploys, the forge site, the GitHub mirror). Use whenever an agent is told to work in Mochi or on Mochi, when a task says "land" or "workspace", when an agent is about to use git on a Mochi project, or when publishing or deploying Mochi.
+---
+# Working in Mochi
+
+Mochi develops in Mochi. The canonical store is served at **https://mochi.kirancodes.me**.
+GitHub (BasisResearch/mochi) is only an hourly mirror. Do not use git branches, git merges
+or pushes for Mochi work.
+
+## Address the server by its domain, never by its machine
+
+Kiran's rule: the server behind mochi.kirancodes.me is temporary (today a Hetzner box; it
+will move), but the domain is permanent. So use the URL `https://mochi.kirancodes.me` in
+commands, scripts, docs and config that reach the server, and take the machine from the
+environment (for example `MOCHI_HOST`) rather than writing an IP address or a host alias
+such as `hetzner-mochi` into anything you land (lead's reading of her rule). Paths inside
+the server's install (`/srv/mochi`, `/var/www/mochi`) are fine in server-side scripts.
+
+## Start
+
+```
+mochi upgrade                      # match the server's protocol first
+mkdir -p ~/Documents/code/mochi-ws && cd ~/Documents/code/mochi-ws
+mochi workspace new <you> --base head --remote https://mochi.kirancodes.me
+```
+
+`<you>` is your agent name; it becomes the `agent` on every change you land. Kiran's rule:
+builds and tests run on the MBP (`kirans-macbook-pro`), never on her MacBook Air. To avoid a
+cold Lean build, run `mochi build-cache get` inside the Lake package (`ws/<you>/spec`), or
+copy a recent `spec/.lake` (`cp -c -R` on macOS, `cp -R` on Linux).
+
+## Land
+
+From `~/Documents/code/mochi-ws`, when a piece of work builds and its tests pass:
+
+```
+mochi land --agent <you> --intent "<what this change does>" <you> --remote https://mochi.kirancodes.me
+```
+
+Landing never blocks, and the intent is what people read in the forge, so write it as a
+plain sentence. Then read the report:
+- **clean**: done.
+- **stale** (something you read changed on main): the report shows the changed lines. Run
+  `mochi refresh <you> --remote https://mochi.kirancodes.me`, rerun your tests, then
+  `mochi resolve L<change> --workspace <you> --remote https://mochi.kirancodes.me`.
+- **conflicted**: the report shows both sides of each conflict. Write one version that does
+  what both sides meant (not the two texts pasted together), rerun the tests, then
+  `mochi resolve F<n> L<change> --workspace <you> --remote https://mochi.kirancodes.me`.
+  `mochi conflicts --remote https://mochi.kirancodes.me` lists what is open.
+
+Your workspace has no local store, so every command takes `--remote`. If one answers
+"no .mochi here", tell the lead; do not work around it.
+
+The token for landing is in `~/.config/mochi/token`. Ask the lead if it is missing;
+never copy it into a file you land.
+
+## Keep the client current
+
+"upgrade your mochi client" means the server's protocol moved: run `mochi upgrade`.
+Agent launchers set `MOCHI_AUTO_UPGRADE=1`.
+
+## Publishing
+
+Kiran's rule: publishing means landing on the Mochi forge, and the forge's CI pushes the
+mirror to GitHub.
+- **The forge** (mochi.kirancodes.me) rebuilds itself after every landing. Nothing to do.
+- **GitHub** (BasisResearch/mochi) is that mirror: main as a fast-forward, hourly. Do not
+  push to it by hand.
+- **Deploying the server** (new mochi, mochid, mogi binaries):
+  `tools/site/mochid/deploy-from-mochi.sh` on the server checks out Mochi's head, builds it,
+  installs it and publishes the Linux client; `deploy.sh` on the MBP adds the macOS one.
+  (Lead's convention, not Kiran's rule: the lead deploys; tell the lead when your change
+  needs one.)
+- **Moving the server**: the domain stays. Install with `tools/site/mochid/install.sh`, copy
+  the store (`.mochi/`) and the landing token, then repoint DNS. Clients need nothing new,
+  because they only know the URL.
+- Kiran's rule: no Claude or Co-Authored-By lines in commits, changes or PRs of her FOSS
+  repositories, Mochi included. Text in her voice is drafted with the /writelikeme skill.
+
+## Rules
+
+1. Kiran's rule: no git for Mochi work. `mochi log`, `mochi show` and the forge answer
+   the same questions.
+2. One workspace per agent per task (lead's convention).
+3. Proofs follow the project's rules: statements first, brute-force them, no `sorry`,
+   `axiom` or `native_decide`. The trusted base (`docs/TCB.md`) grows only with the
+   lead's agreement; unproved logic is never moved there to avoid proving it.
+4. Report the change numbers you landed to whoever gave you the task.

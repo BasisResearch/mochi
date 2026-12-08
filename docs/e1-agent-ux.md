@@ -42,7 +42,7 @@ L7 also caught a real loss: a3fix's resolution dropped a2's `IsPhoneNumber`, and
 
 | Change | Calls saved | Tokens saved (est.) | Needs a protocol change? |
 |---|---|---|---|
-| Resolution fix (change 23) | a2's calls 16-23, the resolver's 26 post-ticket calls, a3's handoff | about 2.2M | No: deploy the new `mochi` to `/srv/mochid/bin` |
+| Resolution fix (change 23) | a2's calls 16-23, the resolver's 26 post-ticket calls, a3's handoff | about 2.2M | No: deploy the new `mochi` on the server (`deploy-from-mochi.sh`) |
 | Hunks in the land report (change 24): `changed`, `sides` | the list/diff-the-sides call per conflicted agent (a2 call 8, a3 call 6) | about 0.12M | No: `bin/land` prints `mochi land --json`, so the fields reach the agent; the event log is unchanged |
 | `mochi refresh` (change 24) | on a stale-only flag, `fresh` + checks become one call | 0 on this pilot (both flags were conflicted) | Yes, for arm C: needs a `bin/refresh` wrapper |
 | Skill and hooks (`docs/agent-skill.md`) | turns spent finding out what to do next (the resolver read `runtools.py` and the binary) | not measured | Yes: hooks are the same in every arm |

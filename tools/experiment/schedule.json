@@ -39,6 +39,14 @@
    "arm": "C",
    "rep": 1,
    "run": "e1-pilot-C-W1-k3-s00-r1"
+  },
+  {
+   "workload": "W1",
+   "k": 3,
+   "taskset": "W1-k3-s00",
+   "arm": "C",
+   "rep": 2,
+   "run": "e1-pilot-C-W1-k3-s00-r2"
   }
  ],
  "runs": [

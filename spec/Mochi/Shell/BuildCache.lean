@@ -1,4 +1,5 @@
 import Mochi.BuildCache.Core
+import Mochi.Shell.Cas
 
 /-!
 # `mochi build-cache`: the shell (C15a, trusted; `docs/TCB.md`)
@@ -9,6 +10,13 @@ which cached files to use is the core's (`Mochi.BuildCache.plan`, proved sound i
 
 A cache is a directory (or the same tree served over HTTP):
 `index` (one record per line, append-only) and `blobs/HH/HASH` (file bytes by SHA-256).
+
+Every `get` also reads the machine's own cache (`Cas.cacheDir`, the per-machine
+object cache): its index is added to the source's (the plan is sound for any index
+text, `get_sound`), blobs come from it first, fetched blobs are kept in it, and each
+output is placed by a copy-on-write clone of its checked blob (`Cas.placeBlob`), so
+workspaces share build outputs instead of copying them. `put` adds outputs to a cache
+by cloning them (`Cas.putFile`); with no `--dir` it adds them to the machine's cache.
 -/
 
 namespace Mochi.Shell.BuildCache
@@ -105,6 +113,12 @@ def fetchBlobs (src : Source) (hs : List String) : IO (Std.HashMap String ByteAr
     IO.FS.removeDirAll tmp
     return m
 
+/-- A blob of the machine's cache whose bytes hash to `h`, if there is one (checked). -/
+def localBlob (mine : FilePath) (h : String) : IO Bool := do
+  let f := Cas.blobPath mine h
+  if !(← f.pathExists) then return false
+  return blobOk h (← IO.FS.readBinFile f)
+
 /-- `mochi build-cache get`: fill `.lake/build` from the cache. -/
 def get (src : Source) : IO UInt32 := do
   let root : FilePath := "."
@@ -112,7 +126,10 @@ def get (src : Source) : IO UInt32 := do
     warn "error: run in a Lake package (no lean-toolchain here)\n"; return 1
   let t0 ← IO.monoMsNow
   let (m, _, _) ← workspace root
-  let text ← fetchIndex src
+  let mine ← Cas.cacheDir
+  let sameDir := match src with | .dir d => d.toString == mine.toString | .url _ => false
+  let srcText ← if sameDir then pure "" else fetchIndex src
+  let text := (← fetchIndex (.dir mine)) ++ srcText
   let idx := keyed (decodeIndex text)
   -- `getPlan ws text = (plan ws idx).2`: the files `get_sound` is about
   let (good, pl) := plan (fun p => m[p]?) idx
@@ -124,18 +141,40 @@ def get (src : Source) : IO UInt32 := do
   let present : Std.HashSet String := Std.HashSet.ofList
     ((have_.zip hs).toList.filterMap fun ((p, h), h') => if h == h' then some p else none)
   let need := pl.toArray.filter fun (p, _) => !present.contains p
-  let blobs ← fetchBlobs src (need.toList.map (·.2)).eraseDups
-  -- check every fetched blob against its planned hash (in parallel), then write
-  let checks ← need.mapM fun (p, h) => IO.asTask (do
-    match blobs[h]? with
-    | some b => if blobOk h b then writeAtomic (build / p) b; return true else return false
-    | none => return false)
+  -- blobs: the machine's cache first (checked), then the source; fetched ones are kept
+  let want := (need.toList.map (·.2)).eraseDups
+  let inLocal ← want.toArray.mapM fun h => IO.asTask (localBlob mine h)
+  let mut missing := #[]
+  for (h, t) in want.zip inLocal.toList do
+    unless ← IO.ofExcept (← IO.wait t) do missing := missing.push h
+  let mut fromSrc := 0
+  match src with
+  | .dir d =>
+    for h in missing do
+      let f := d / blobRel h
+      if ← f.pathExists then
+        if ← Cas.putFile mine f h then fromSrc := fromSrc + 1
+  | .url _ =>
+    let blobs ← fetchBlobs src missing.toList
+    for h in missing do
+      if let some b := blobs[h]? then
+        if blobOk h b then
+          if (← Cas.putBytes mine b).isSome then fromSrc := fromSrc + 1
+  -- place every output from its checked blob: a clone (or, for outputs Lean replaces,
+  -- a hard link where the file system cannot clone), else a written copy
+  let places ← need.mapM fun (p, h) => IO.asTask (do
+    let f := Cas.blobPath mine h
+    if !(← f.pathExists) then return false
+    let b ← IO.FS.readBinFile f
+    if !(blobOk h b) then return false
+    if ← (try Cas.placeBlob f (build / p) (Cas.linkSafe p) catch _ => pure false) then return true
+    writeAtomic (build / p) b; return true)
   let mut wrote := 0
   let mut bad := 0
-  for t in checks do
+  for t in places do
     if (← IO.ofExcept (← IO.wait t)) then wrote := wrote + 1 else bad := bad + 1
   let t1 ← IO.monoMsNow
-  say s!"build-cache get: {idx.length} records, {good.size} valid; {pl.length} files planned, {pl.length - need.size} already present, {wrote} written, {bad} missing or corrupt ({t1 - t0} ms)\n"
+  say s!"build-cache get: {idx.length} records, {good.size} valid; {pl.length} files planned, {pl.length - need.size} already present, {wrote} placed ({fromSrc} blobs fetched into {mine}), {bad} missing or corrupt ({t1 - t0} ms)\n"
   return if bad == 0 then 0 else 1
 
 /-- `mochi build-cache put`: rebuild what is already built (so every output is fresh),
@@ -187,9 +226,10 @@ def put (dir : FilePath) (build : Bool) : IO UInt32 := do
     for (p, h) in e.outs do
       let f := dir / blobRel h
       unless ← f.pathExists do
-        let b ← IO.FS.readBinFile (root / ".lake" / "build" / p)
-        if sha256Hex b != h then lockH.unlock; warn s!"error: {p} changed during put\n"; return 1
-        writeAtomic f b; blobs := blobs + 1; bytes := bytes + b.size
+        -- a clone of the output (no copy), checked against the hash recorded
+        let src := root / ".lake" / "build" / p
+        if !(← Cas.putFile dir src h) then lockH.unlock; warn s!"error: {p} changed during put\n"; return 1
+        blobs := blobs + 1; bytes := bytes + (← src.metadata).byteSize.toNat
   let h ← IO.FS.Handle.mk (dir / "index") .append
   h.putStr (String.join (new.map fun (k, e) => encodeEntry k e))
   h.flush
@@ -199,7 +239,7 @@ def put (dir : FilePath) (build : Bool) : IO UInt32 := do
   return 0
 
 def usage : String :=
-  "usage: mochi build-cache get [--dir D | --url U] | build-cache put --dir D [--no-build]   (in a Lake package)\n"
+  "usage: mochi build-cache get [--dir D | --url U] | build-cache put [--dir D] [--no-build]   (in a Lake package; without --dir, put adds to this machine's cache)\n"
 
 def main : List String → IO UInt32
   | ["get"] => get (.url defaultUrl)
@@ -207,6 +247,8 @@ def main : List String → IO UInt32
   | ["get", "--dir", d] => get (.dir d)
   | ["put", "--dir", d] => put d true
   | ["put", "--dir", d, "--no-build"] => put d false
+  | ["put"] => do put (← Cas.cacheDir) true
+  | ["put", "--no-build"] => do put (← Cas.cacheDir) false
   | _ => do warn usage; return 2
 
 end Mochi.Shell.BuildCache

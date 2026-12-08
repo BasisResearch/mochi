@@ -66,13 +66,21 @@ every run (step 7) and stop if the page's budget bar nears the cap.
    may offer "Try the new fullscreen renderer?": answer `2` (Not now). That is
    UI, not the agent, so it does not count as an intervention.
 4. **W2:** land task A as in LEAD.md step 5.
+4b. **Budget hard stop** (root, before the first spawn):
+   `python3 $X/budget_watch.py $R [--run-cap TOKENS]` (in a Monitor). It meters every 5 s and stops
+   every agent when the weighted total, plus 30 s at the current rate, reaches the cap. A 60 s check
+   let three Haiku agents (~2M weighted tokens a minute) overshoot by 3 points. After a stop, tear
+   down as below.
 5. **Watch:** `ssh hetzner-mochi python3 $X/claude_driver.py wait $R --timeout 600 < /dev/null`
    returns when a turn ends, a done marker or ticket appears, or something
    lands, with `todo`: what to do now. Cove's `wait` on the termlings works too.
    - **Done and landed** (`../bin/done` ran or the last turn ended in DONE, and
      a clean `land`, or in arm C a resolve of its landing): `./bin/event done agent=aN`,
-     `kill` the termling **first**, then run its `kill` command (closing a termling only
-     detaches; the box session keeps running). The other order restarts it: the
+     `kill` the termling **first**, then end the Mac-side attach
+     (`pkill -f "cove-remote attach --session <session> "`), then run its `kill` command. A termling
+     spawned through this Mac's cove-remote (the default for a remote lead) is only detached by
+     `kill`: its Mac session keeps the attach running, and the attach restarts the box session when
+     that ends (2026-12-08: a1 of an aborted run ran on unattended for an hour). The other order restarts it: the
      termling's `cove-remote attach` sees the session end and starts it again, running
      the launch command anew (the pilot's first run: a second resolver session).
    - **Done but not landed:** `./bin/event done agent=aN landed=no`, kill it.

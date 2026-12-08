@@ -7,7 +7,8 @@
 set -e
 M=$(cd "$(dirname "$0")/../spec" && pwd)/.lake/build/bin/mochi
 TC=$(cat "$(dirname "$0")/../spec/lean-toolchain")
-T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; cd "$T"
+T=$(mktemp -d); trap 'chmod -R u+w "$T"; rm -rf "$T"' EXIT; cd "$T"
+export MOCHI_CACHE="$T/machine-cache"   # never the real per-machine cache (docs/disk.md)
 fail() { echo "FAIL: $1"; exit 1; }
 has() { printf '%s\n' "$1" | grep -q -- "$2" || fail "expected '$2' in: $1"; }
 
@@ -33,7 +34,7 @@ out=$(cd b && "$M" build-cache get --dir "$T/cache"); has "$out" "3 valid"; has 
 out=$(cd b && lake build 2>&1); printf '%s\n' "$out" | grep -q "Built P\." && fail "rebuilt after get: $out"
 
 # again: everything already present
-out=$(cd b && "$M" build-cache get --dir "$T/cache"); has "$out" "0 written"
+out=$(cd b && "$M" build-cache get --dir "$T/cache"); has "$out" "0 placed"
 
 # edit A: A and B (imports A) are invalid, C is still used
 mkdir c; cp -R a/P a/lean-toolchain a/lakefile.lean a/lake-manifest.json c/
@@ -52,9 +53,15 @@ out=$(cd d && "$M" build-cache get --dir "$T/cache"); has "$out" "0 valid"
 # a corrupt blob is reported and not written
 mkdir e; cp -R a/P a/lean-toolchain a/lakefile.lean a/lake-manifest.json e/
 for f in "$T"/cache/blobs/*/*; do chmod u+w "$f"; printf 'x' >> "$f"; done
-set +e; out=$(cd e && "$M" build-cache get --dir "$T/cache"); rc=$?; set -e
-[ "$rc" = 1 ] || fail "corrupt blobs: exit $rc"; has "$out" "0 written"
-[ -d e/.lake ] && [ -n "$(find e/.lake -name '*.olean')" ] && fail "corrupt blob written"
+#   the machine's cache (docs/disk.md) still has checked copies: they are used, not the corrupt ones
+out=$(cd e && "$M" build-cache get --dir "$T/cache")
+cmp -s e/.lake/build/lib/lean/P/C.olean a/.lake/build/lib/lean/P/C.olean || fail "a corrupt blob was placed"
+#   both caches corrupt: nothing is placed
+for f in "$MOCHI_CACHE"/blobs/*/*; do chmod u+w "$f"; printf 'x' >> "$f"; done
+mkdir e2; cp -R a/P a/lean-toolchain a/lakefile.lean a/lake-manifest.json e2/
+set +e; out=$(cd e2 && "$M" build-cache get --dir "$T/cache"); rc=$?; set -e
+[ "$rc" = 1 ] || fail "corrupt blobs: exit $rc"; has "$out" "0 placed"
+[ -d e2/.lake ] && [ -n "$(find e2/.lake -name '*.olean')" ] && fail "corrupt blob written"
 
 # hostile index lines (bad key, garbage) are ignored
 printf 'R deadbeef 0 0 1 lib/lean/P/C.olean 00\ngarbage\n' >> "$T/cache/index"

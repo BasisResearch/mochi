@@ -135,6 +135,11 @@ CAP_PCT = 15                # eval tokens (the pilot's first two runs: 6.25M tok
                             # which also counts other agents on the account, rose 11 points)
 
 
+CAP_TOKENS = 12_570_000     # the cap Kiran set on 2026-12-08 (raised from BUDGET_TOKENS once the Haiku pair
+                            # had overshot it); used_pct keeps the calibration above, so the cap is
+                            # CAP_TOKENS / BUDGET_TOKENS * CAP_PCT = 22.18% of the weekly maximum
+
+
 def update_status(status_path, roots):
     """budget.used_pct: weighted tokens (all roles; input + output + cache read + cache write, each class
     priced against REF_MODEL) summed over every metered run under these roots except dry runs, as a
@@ -156,17 +161,18 @@ def update_status(status_path, roots):
             n += 1
     p = pathlib.Path(status_path)
     st = json.loads(p.read_text()) if p.exists() else {}
-    b = st.setdefault("budget", {"cap_pct": CAP_PCT})
-    b["cap_pct"] = CAP_PCT
+    b = st.setdefault("budget", {})
+    b["cap_pct"] = round(CAP_TOKENS / BUDGET_TOKENS * CAP_PCT, 2)
     b["used_pct"] = round(used / BUDGET_TOKENS * CAP_PCT, 2)
-    b["tokens"], b["raw_tokens"], b["budget_tokens"] = used, raw, BUDGET_TOKENS
+    b["tokens"], b["raw_tokens"], b["budget_tokens"] = used, raw, CAP_TOKENS
     b["measured"] = time.strftime("%Y-%m-%d %H:%M")
     rs = []
     for mo in sorted(models - {REF_MODEL}):
         r = ratios(mo)
         rs.append(f"{mo}: input {r['input_tokens']:g}x, output {r['output_tokens']:g}x, cache write "
                   f"{r['cache_creation_input_tokens']:g}x, cache read {r['cache_read_input_tokens']:g}x")
-    b["note"] = (f"{used / 1e6:.2f}M of {BUDGET_TOKENS / 1e6:.1f}M first-pair-equivalent tokens over {n} runs "
+    b["note"] = (f"{used / 1e6:.2f}M of the {CAP_TOKENS / 1e6:.2f}M cap (Kiran, 2026-12-08; first 8.5M) in "
+                 f"first-pair-equivalent tokens over {n} runs "
                  f"({raw / 1e6:.2f}M raw; all roles; input + output + cache read + cache write, from the "
                  f"transcripts, one count per message), scaled so {BUDGET_TOKENS / 1e6:.1f}M = {CAP_PCT}%. "
                  f"Each token class counts at its published price on the run's model over its price on "

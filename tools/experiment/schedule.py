@@ -15,6 +15,9 @@ SEED = 2026_12_05
 ARMS = ("A", "B", "C", "D")
 REPS = 3
 PILOT = {"taskset": "W1-k3-s00", "arms": ("A", "C"), "reps": 2}
+# Pilot runs added later, (arm, rep): C r2 is arm C on Opus after Mochi protocol 3 (head 61), run on the
+# lead's request 2026-12-08 when the Haiku pair stopped over budget.
+PILOT_EXTRA = (("C", 2),)
 
 
 def build():
@@ -33,6 +36,8 @@ def build():
     pilot = [{"workload": "W1", "k": 3, "taskset": PILOT["taskset"], "arm": a, "rep": r,
               "run": f"e1-pilot-{a}-{PILOT['taskset']}-r{r}"}
              for r in range(PILOT["reps"]) for a in PILOT["arms"]]
+    pilot += [{"workload": "W1", "k": 3, "taskset": PILOT["taskset"], "arm": a, "rep": r,
+               "run": f"e1-pilot-{a}-{PILOT['taskset']}-r{r}"} for a, r in PILOT_EXTRA]
     return {"seed": SEED, "reps": REPS, "arms": list(ARMS), "pilot": pilot, "runs": cells}
 
 

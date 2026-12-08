@@ -372,6 +372,33 @@ theorem conflictsActs_all (j : Bool) (st : FState) : (conflictsActs j st).all ne
       · simp
       · simp [List.all_flatMap, List.all_map, Function.comp_def]
 
+theorem statusActs_all (j : Bool) (ws : String) (inp : Input) (st : FState) :
+    (statusActs j ws inp st).all neutralB = true := by
+  unfold statusActs
+  dsimp only
+  split
+  · exact failA_all _ _
+  · exact failA_all _ _
+  · split
+    · exact failA_all _ _
+    · split
+      · exact failA_all _ _
+      · simp only [List.all_append, List.all_cons, List.all_nil, neutralB_exit, Bool.and_true]
+        split
+        · simp
+        · split
+          · simp
+          · simp [List.all_append, List.all_map, Function.comp_def]
+
+/-- **`workspace status` never changes the store files.** -/
+theorem status_neutral (ws : String) (j : Bool) (inp : Input) (o l : Bytes) :
+    ∀ a ∈ runA (.status ws j) inp o l, Neutral a := by
+  apply all_neutral
+  unfold runA runAOn
+  split
+  · exact failA_all _ _
+  · exact statusActs_all _ _ _ _
+
 /-- **`workspace rm` and `conflicts` never change the store files.** -/
 theorem other_neutral (cmd : ACmd) (hc : (∃ n j, cmd = .wsRm n j) ∨ ∃ j, cmd = .conflicts j)
     (inp : Input) (o l : Bytes) : ∀ a ∈ runA cmd inp o l, Neutral a := by
@@ -663,6 +690,7 @@ theorem agent_runs (cmd : ACmd) (inp : Input) (o l : Bytes) : RunsAs ⟨o, l⟩ 
     · exact ⟨[], h0⟩
     · exact ⟨[(.mergeHeads ag it, [])], h1⟩
   | conflicts j => exact ⟨[], performAll_neutral _ _ (other_neutral _ (.inr ⟨j, rfl⟩) inp _ _)⟩
+  | status ws j => exact ⟨[], performAll_neutral _ _ (status_neutral ws j inp _ _)⟩
   | obligations j =>
     obtain ⟨ag, it, hs⟩ := queue_store _ (.inl ⟨j, rfl⟩) inp o l
     rcases hs with h0 | h1

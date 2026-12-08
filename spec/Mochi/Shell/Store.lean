@@ -1,6 +1,7 @@
 import Mochi.Impl.Cli
 import Mochi.Crash.Cli
 import Mochi.Crash.Ckpt
+import Mochi.Shell.Cas
 
 /-!
 # The store shell shared by `mochi` and `mochid`
@@ -39,7 +40,12 @@ def perform : Action → IO Bool
     h.write b.toByteArray
     h.flush
     return true
-  | .write f b => do IO.FS.writeBinFile f b.toByteArray; return true
+  -- a workspace file: a clone from the per-machine object cache, holding
+  -- exactly these bytes (`Cas.materialize`); store files are written as before
+  | .write f b => do
+    if (f.splitOn "/").contains ".mochi" then IO.FS.writeBinFile f b.toByteArray
+    else Mochi.Shell.Cas.materialize f b.toByteArray
+    return true
   | .appendAfter f b => do
     let h ← IO.FS.Handle.mk f .append
     h.write b.toByteArray

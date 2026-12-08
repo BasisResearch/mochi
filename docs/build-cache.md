@@ -11,8 +11,13 @@ cd ws/<you>/spec
 mochi build-cache get                       # from https://mochi.kirancodes.me/build-cache
 mochi build-cache get --dir ~/.cache/mochi/build-cache   # a cache on this machine
 lake build                                  # replays every module the cache filled
-mochi build-cache put --dir DIR             # after a build: add this workspace's outputs
+mochi build-cache put [--dir DIR]           # after a build: add this workspace's outputs
 ```
+
+Every `get` also uses the machine's object cache (`~/.cache/mochi/cas`, `docs/disk.md`):
+its records join the source's, blobs come from it first and fetched ones are kept there,
+and outputs are placed by copy-on-write clones of checked blobs, so workspaces share
+build outputs instead of copying them. `put` without `--dir` adds to that cache, by clone.
 
 ## The cache
 

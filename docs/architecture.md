@@ -1,18 +1,50 @@
 # Mochi architecture, top down
 
-Companion to `design.md`, which covers the why and the literature. This file lays out the layers. Each layer has a Lean semantics and is related to the layer above it by a refinement theorem. Most of the value is in Levels A–D: the guarantees agents rely on, stated and proved against a high-level semantics. Levels E–G connect that to binaries and are on the back burner.
+Companion to `design.md`, which covers the why and the literature. This file lays out the layers. Each layer has a Lean semantics and is related to the layer above it by a refinement theorem. Most of the value is in Levels A–D: the guarantees agents rely on, stated and proved against a high-level semantics. Levels E–G connect that to binaries and are on the back burner. "The running system" below says what is deployed and how each part is checked.
 
 ```
 A   Histories        sets of changes; content = view of the op set       spec/Mochi/Spec/History.lean
-A0  File kinds       generic serializable merge (Serial); graggles        spec/Mochi/Spec/{Kind,Serial,Lines}.lean
+A0  File kinds       generic serializable merge (Serial); graggles; fields  spec/Mochi/Spec/{Kind,Serial,Lines}.lean, spec/Mochi/Fields/
 B   Landing          main log, CAS, read sets, staleness, gates          spec/Mochi/Spec/Landing.lean
 B'  Facts            fact extractors; Lean proof gates P1–P6             spec/Mochi/Spec/Facts.lean, spec/Mochi/Facts/
-C   Agents           workspaces, footprints, resolver loop, op log       (next)
-D   Store            content-addressed objects, snapshots, pushout merge, WAL, cost, crash   (next)
-E   API              request/response protocol; frontends are clients    (later)
+C   Agents           workspaces, flags, reports, refresh, resolve        spec/Mochi/Impl/Agent/ (done; concurrency theorem open)
+D   Store            objects, snapshots, pushout merge, WAL, cost, crash spec/Mochi/Store/, Impl/, Crash/ (done)
+E   API              mochid, wire protocol, forge queries                spec/Mochi/Remote/, spec/Mochi/Forge/ (done, not as an LTS)
 F   L programs       mochid, mochi, mochi-fuse in con-agua's L               (back burner)
 G   Binaries         x86-64 ELF (Kraken), AArch64 ELF (GDM), Mach-O       (back burner)
 ```
+
+## The running system (2026-12-08)
+
+Mochi develops itself. The canonical store is served by `mochid` at
+`https://mochi.kirancodes.me`; agents check out workspaces from it and land with
+`--remote`; the forge rebuilds after every landing; GitHub gets an hourly mirror.
+The box runs change 61 (protocol 3). Change numbers below are Mochi changes.
+
+| Part | What it is | Evidence | Not yet |
+| --- | --- | --- | --- |
+| `mochid` daemon (C18) | One process holds the store. Its memory is a cache of the durable log; landings go one at a time through the proved engine and store protocol, reads run in parallel (`docs/mochid.md`). | `daemon_run` (T10 holds unchanged), `daemon_snaps`, `load_append`, `planOn_*`; `daemon_crash_test.sh` compares answers with a full replay. | `restart_extends` is proved, but that only the in-flight batch follows the cache's bytes is checked, not proved. |
+| DoS limits | 16 reads; 1 landing running and 8 queued, reserved for landings; size and time caps; a landing over its cap stops the daemon before `begin`, so nothing is written. | `admit_bounded`, `landing_reserved`, `read_keeps_lands`, `checkHead_cap`, `checkHead_auth`; `limits_test.sh`. | No memory watchdog on macOS. The accept loop and watchdog are trusted (`docs/TCB.md`). |
+| Idempotent landing | A retried request gets the original change, with no new batch. | `land_twice`, `resolve_twice`, `remote_land_twice`, with `reply_survives`; `crash_test.sh` (150 edits, random SIGKILL), `retry_test.sh`. | Matched by content (agent, intent, base, files); a landing P4 rewrote is not matched. |
+| Protocol versions, `mochi upgrade` | A request of another version is refused in its own encoding; `mochi upgrade` installs the client of the remote's protocol, checked by hash and version; `MOCHI_AUTO_UPGRADE=1` reruns the command (changes 29, 60). | `decodeRespAt_respFor`, `versionError_encodeResp`, `accept_sound`, `upgradeNeeded_refusal`; `upgrade_test.sh`. | |
+| Lock-free local reads | Read-only commands on the daemon's store read log, objects, marker, log again (change 29). | `lockFree_clean`; `lockfree_check.py` (every interleaving); 579 reads during 200 landings, none blocked. | |
+| Remote workspaces and landing | `workspace new`, `land`, `refresh`, `resolve`, `conflicts` with `--remote`: same output, exit codes and JSON as local. | `remote_eq_local`, `client_performs`; `remote_test.sh`, 18 commands, byte-identical stores. | |
+| Refresh | Moves a workspace onto main's head keeping its edits; refuses with exit 4 when main has an open conflict (changes 24, 40). | `refresh_store`, `refresh_reads`, `refresh_open`; `agent_workflow_test.sh`. | |
+| Self-contained land reports | Stale reports carry the changed hunks of what was read; conflict reports carry both sides (change 24). | `segsOld_segsOf`, `segsNew_segsOf`; `report_check.py`. | |
+| Resolution of flags | A flag on a file a resolve re-created closes by reading the file now at its path (change 23). | `resolvedBy_sound`, `resolvedBy_complete`; the E1 pilot spent 2.3M tokens on this bug. | |
+| Stale flags | Files read (fanotify on Linux, or claimed); declarations used (C14 P5); modules a built Lean file imports (C15b, change 43, wire v3). | `staleBy_iff`; `land_decl_same_block`, `declFlags_ok`; `land_graph_sound`, `graph_cover`; `graph_reads_check.py`, `graph_reads_spec_test.sh` (spec/: 267 modules, 1,099 edges). | Build-graph reads need `tools/lake_imports.py` run first; Lake's graph is trusted. Python reads at function level measured, no gain on the pilot (0 of 3; change 35), so not built. C13-Q1: fanotify reads not yet fed to `land`. |
+| Conflicts on main | Only files in main's tree count; a conflicted inode a resolve re-created is not one (change 31). | `Repo.mem_conflicts`, `conflicts_nil`. | |
+| Merge-heads folding | The forge folds `merge heads` changes out of the change list, keeping the past relation (changes 57, 59). | `fold_path_iff`, `changes_past_iff`, `mergeIds_thin`. | |
+| Lean facts, P1-P3 gate (C17) | `leanfacts` runs Lean's elaborator in process and writes `.mochi/facts`; `mochi land` flags a landing that changes a pinned statement, gains an axiom or loses a theorem (change 16). | `extractB_mem`, `exprHash_inj`, `incrRaw_eq`, `verdict_ok_iff`, `verdict_is_spec_gate`; spec/ under an 8,000 MB budget: 266 modules, 18 processes, 7 min 48 s (change 38). | Nothing on the box writes the facts at landing, so Mochi's own landings are not gated. |
+| P4-P6 (C14) | Same-statement proofs do not conflict (first lander's kept); declaration read sets; `sorry` obligations as a claimable queue. | `p4Rebase_spec`, `p4_race_check.sh`; `land_decl_same_block`; `mem_obligations`, `queue_store`. | |
+| Typed manifest merges (C15c) | `lean-toolchain` and `lake-manifest.json` merge per field (changes 45-52). | `fields_iff_spec`, `disjoint_clean`, `printFields_denotes`; `fields_check.py` (111,453 histories), `fields_land_test.sh`. | Bytes still merge as lines; storing them as fields needs a per-path kind. |
+| Shared build cache (C15a) | `mochi build-cache get/put`: Lake outputs keyed by input hashes (change 44, `docs/build-cache.md`). | `valid_recorded`, `get_sound`, `put_get`; box 46.8 s cold vs 2.9 s cached; MBP 48.6 s vs 5.4 s from a local dir. | Filled by hand, not after landing; no GC; slower than a cold build over the MBP's home link. |
+| The forge (C16) | A static site of proved forge answers: change pages load lazily (change 28), raw files byte for byte, Pygments colours and Lean outlines computed at build time. | `blame_sound`, `serve_twin`; `site_check.py` opens every view in headless Firefox. | |
+| Forge CI and mirror | `mochi-after-land` rebuilds the site from a snapshot of the store after each landing; `mochi-github-sync` (hourly) fast-forwards GitHub's main. | `exportCheck_sound`; GitHub's main has `mochid` commits for changes 34, 50, 60. | |
+| Deploy from Mochi | `deploy-from-mochi.sh` builds from Mochi's head in a read-only clone and publishes clients under `/dl/vN` (changes 11, 14, 30, 60). | Deploys no longer land `merge heads` changes (13, 15, 17 were); `/dl/version` is 3, built from change 61. | |
+| mogi stack-overflow fix | Every command overflowed once `.mochi/objects` passed about 20 MB (core's list equality at boot); now a proved loop (change 47). | `listEqTR_iff`, `@[csimp]`, no new axioms; all 37 sweep MISMATCHes were this; langlib's 1,031 files byte-identical after (change 56). | |
+| Index memory, wasm read side (C21) | Forge reads skip per-op pasts; deep recursions became loops (changes 32, 34). | `answer_thin`, `answer_srcOfT`; `impl_check` about 586k checks per seed, 0 failures; mochid `changes` 2.74 s / 3.79 GB → 0.012 s / 1.68 GB; wasm in node equals native. | Not run in a browser yet (Chrome broken, Firefox stalls); the forge still serves prebuilt files; `raws` still costs 1.3 GB per read. |
+| E1 eval harness | Claude Code agents on the box, arm A (git) vs C (Mochi), preregistered. Guards: arm C refuses git in any form; no arm edits the guards, settings or Mochi's log; `budget_watch.py` hard stop every 5 s (change 62). | Pilot 3 of 4 runs; first pair 2.05M (git) vs 4.20M (Mochi) tokens. | Over budget (18.17% of 15%); C-r1 not run; no result yet. |
 
 ## What a file kind must guarantee, and what it cannot
 
@@ -140,16 +172,22 @@ So Pijul's order conflicts are exactly nondeterminism, and its deletion conflict
 - P5 at declaration granularity: `Agent/Decls.lean` with the text provider (atoms), `Facts/Decls.lean` with the elaborated one (names). `factStale_iff`, `declFlagsE_ok`.
 - P6: obligations, as `sorry` facts with a queue (`Agent/Queue.lean`); over elaborated facts an obligation is a declaration whose proof really uses `sorryAx` (`Facts.obligations_sorry`).
 
-## Level C: agents (next)
+## Level C: agents (built; the concurrency theorem is open)
 
-The agent-facing protocol, as a concurrent system over Level B:
+Built in `spec/Mochi/Impl/Agent/` and described in `docs/agent-workflow.md`:
 
-- A workspace is a change under construction. Writes extend its edits, and every observed read extends its read set.
-- `land` races between agents are interleavings of `Step`. The theorem is that every interleaving yields a run of B, so B's invariants hold under any concurrency.
-- Footprints are advisory: `predictConflict w₁ w₂` is sound if, whenever it says no, landing both gives no conflict and no staleness between them.
-- Resolver loop: a conflicted or stale landing produces an obligation, and a resolution is an ordinary change whose `dropped` set is recorded (T5).
+- A workspace is a change under construction. Writes extend its edits, and reads extend its read set (files, declarations, build-graph imports).
+- `land` never blocks. Every agent command is a sequence of `mochi` commands on the store files (`agent_runs`, `agent_twin`), and each process replays the store through the proved engine (`replay_spec`), so landings serialised by the store lock are runs of B.
+- Resolver loop: a flagged landing is an `L` item, a conflicted file an `F` item; `resolve` closes them (`resolvedBy_sound`, `resolvedBy_complete`). `refresh` is the cheap path after a stale flag.
 
-## Level D: store (next, the big refinement)
+Open:
+
+- The theorem that every interleaving of agents yields a run of B is stated by construction (one process at a time under the store lock), not as a theorem over concurrent clients.
+- Footprints as advice: `predictConflict w₁ w₂` sound if, whenever it says no, landing both gives no conflict and no staleness between them.
+
+## Level D: store (done)
+
+Proved: refinement and snapshot = render (`head_eq_content`, `union_isPushout`, Q4), landing cost (`land_cost`, C1), crash T10 (`t10`, `t10_stable`, Q5-Q8), integrity T7 (`cache_sound`, `Impl/ObjStore.lean`). The plan as first written:
 
 The state is closer to the implementation:
 
@@ -168,7 +206,7 @@ Theorems:
 
 ## Levels E–G (back burner)
 
-- **E:** the wire protocol as a labelled transition system. Frontends (CLI, FUSE, forge UI, mogit) are arbitrary clients, and the theorem is that A–D's invariants hold for every client behaviour.
+- **E:** `mochid` and its wire protocol exist and are proved against the local commands (`remote_eq_local`, `Wire.decodeReq_encodeReq`); what remains is the protocol as a labelled transition system. Frontends (CLI, FUSE, forge UI, mogit) are arbitrary clients, and the theorem is that A–D's invariants hold for every client behaviour.
 - **F:** `mochid`, `mochi` and `mochi-fuse` written in a fork of L, refining D per function, using con-agua's method.
 - **G:** `compile_correct` to Kraken x64 (exists), plus new backends for GDM AArch64 ELF and Mach-O with libSystem contracts.
 

@@ -8,6 +8,7 @@ import Mochi.Shell.ReadHook
 import Mochi.Impl.Agent.Cli
 import Mochi.Forge.Fast
 import Mochi.Shell.Store
+import Mochi.Shell.Disk
 import Mochi.Remote.Server
 import Mochi.Forge.Site
 import Std.Time
@@ -315,7 +316,14 @@ def run (args : List String) : IO UInt32 := do
     match ← Mochi.Shell.Upgrade.upgrade o with
     | .ok _ => return 0
     | .error e => (← IO.getStderr).putStr s!"error: {e}\n"; return 1
+  -- disk for parallel fleets (docs/disk.md)
+  | "workspace" :: "gc" :: rest => return ← Mochi.Shell.Disk.gc rest
+  | "workspace" :: "list" :: rest => return ← Mochi.Shell.Disk.list rest
+  | ["status"] => return ← Mochi.Shell.Disk.status
   | _ => pure ()
+  -- `workspace new` refuses below the disk floor, before anything is written
+  if let some (Mochi.Impl.Agent.ACmd.wsNew ..) := Mochi.Impl.Agent.parseA (Mochi.Remote.takeRemote args).2 then
+    if let some m ← Mochi.Shell.Disk.floorCheck then (← IO.getStderr).putStr m; return 1
   if let (some url, "search" :: q) := Mochi.Remote.takeRemote args then
     match ← httpPost (Mochi.Remote.readEndpoint url) (Mochi.Remote.encodeReq (.search q)).toByteArray with
     | .error e => (← IO.getStderr).putStr e; return 1
@@ -370,9 +378,15 @@ def main (args : List String) : IO UInt32 := do
   ReadHook.registerPid   -- Linux read-set capture: mochi's own reads are not the agent's (docs/linux.md)
   -- never wait for the lock here: a command that only reads runs without it while another
   -- process (the mochid daemon) holds it; one that writes waits a little, then says why not
-  match ← tryLockStore with
-  | .ok h => heldLock.set h
-  | .error () => storeBusy.set true
+  -- `workspace gc`/`list` and `status` take no lock: gc runs `mochi workspace status`
+  -- and `workspace rm` as their own processes, which lock as usual
+  let unlocked := match args with
+    | "workspace" :: "gc" :: _ | "workspace" :: "list" :: _ | ["status"] => true
+    | _ => false
+  unless unlocked do
+    match ← tryLockStore with
+    | .ok h => heldLock.set h
+    | .error () => storeBusy.set true
   mainArgs.set args
   let cwd ← IO.currentDir
   let code ← run args

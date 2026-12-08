@@ -106,6 +106,7 @@ def acmd : Codec ACmd where
     | .claim o ws j => encNat 6 ++ string.enc o ++ string.enc ws ++ bool.enc j
     | .release o ws j => encNat 7 ++ string.enc o ++ string.enc ws ++ bool.enc j
     | .refresh ws j => encNat 8 ++ string.enc ws ++ bool.enc j
+    | .status ws j => encNat 9 ++ string.enc ws ++ bool.enc j
   dec b := do
     let (t, r) ← decNat b
     match t with
@@ -130,6 +131,7 @@ def acmd : Codec ACmd where
       let (o, r) ← string.dec r; let (ws, r) ← string.dec r; let (j, r) ← bool.dec r
       pure (.release o ws j, r)
     | 8 => do let (ws, r) ← string.dec r; let (j, r) ← bool.dec r; pure (.refresh ws j, r)
+    | 9 => do let (ws, r) ← string.dec r; let (j, r) ← bool.dec r; pure (.status ws j, r)
     | _ => none
   dec_enc a rest := by
     cases a <;> simp [List.append_assoc, decNat_encNat, Codec.dec_enc]

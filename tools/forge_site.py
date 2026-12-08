@@ -28,6 +28,8 @@ and writes:
     <project>/raw/<path>           the file itself, byte for byte
     <project>/bundle.json          everything, for Download bundle and for the
                                    search box's line index
+    <project>/workspaces.json      the workspaces the store knows, and the stale
+                                   ones (`mochi workspace list --json`)
 
 so a page stays small however big the repository is. Serve the site over
 http; browsers refuse `file://` fetches.
@@ -286,6 +288,11 @@ def main(argv):
         got = gather(repo, name, change_cap, keep_blame, keep_raw)
         here = os.path.join(out_dir, name)
         stats = write_files(here, got)
+        # every workspace the store knows and which are stale (docs/disk.md): the
+        # server's event log, as `mochi workspace list --json` reads it
+        ws = subprocess.run([MOCHI, "workspace", "list", "--json"], cwd=repo, capture_output=True, text=True)
+        if ws.returncode == 0:
+            write_json(os.path.join(here, "workspaces.json"), json.loads(ws.stdout))
         page = got["page"]
         page["hl"] = sorted(stats["coloured"])        # the files that have colours
         site = {"title": title, "generated": generated, "root": "../", "api": api,

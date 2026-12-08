@@ -66,7 +66,7 @@
       "Q1"
     ],
     "stages": [
-      3
+      4
     ],
     "crit": true,
     "done_when": "union_isPushout, head_eq_content proved",
@@ -86,7 +86,7 @@
       "Q4"
     ],
     "stages": [
-      5
+      7
     ],
     "crit": true,
     "done_when": "refines Spec/Landing; land_cost O(change)",
@@ -106,7 +106,7 @@
       "Q4"
     ],
     "stages": [
-      4
+      6
     ],
     "crit": true,
     "done_when": "no sorry; TCB = I/O only",
@@ -126,7 +126,7 @@
       "C2"
     ],
     "stages": [
-      4
+      6
     ],
     "crit": true,
     "done_when": "twin_outputs proved; mochi runs the fast layer; <100 ms measured",
@@ -146,7 +146,7 @@
       "C3"
     ],
     "stages": [
-      4
+      6
     ],
     "crit": false,
     "done_when": "load cost independent of history length, refinement proved",
@@ -169,7 +169,7 @@
     "stages": [
       1,
       2,
-      4
+      6
     ],
     "crit": false,
     "done_when": "spec: horizon = oldest base among open changes/workspaces; land refuses older bases with a rebase error; graggle_iff_spec and head_eq_content restated for compacted heads and proved; head size proportional to live file + open-change context",
@@ -187,7 +187,7 @@
     "blocked_on": "",
     "dep": [],
     "stages": [
-      6
+      15
     ],
     "crit": true,
     "done_when": "put_get proved; sweep over ~/Documents/code 0 mismatches",
@@ -208,8 +208,8 @@
       "C2"
     ],
     "stages": [
-      6,
-      4
+      15,
+      6
     ],
     "crit": true,
     "done_when": "GetPut proved; history sweep (all commits) 0 mismatches",
@@ -226,8 +226,8 @@
       "C3"
     ],
     "stages": [
-      4,
-      6
+      6,
+      15
     ],
     "crit": true,
     "done_when": "Twin refinement proved for the incremental snapshot; emacs (116k commits) imports in practical time",
@@ -244,8 +244,8 @@
       "C6"
     ],
     "stages": [
-      6,
-      4
+      15,
+      6
     ],
     "crit": true,
     "done_when": "all repos under projects/<name>, exports match git per commit"
@@ -261,7 +261,7 @@
       "C2"
     ],
     "stages": [
-      7
+      5
     ],
     "crit": true,
     "done_when": "recovery = acked prefix, under Ferrite-style fsync model; brute-force crash injection agrees",
@@ -281,8 +281,8 @@
       "Q5"
     ],
     "stages": [
-      7,
-      4
+      5,
+      6
     ],
     "crit": true,
     "done_when": "t10_stable proved; recover uses temp+fsync+rename, proved against the WAL protocol; brute force 0 violations",
@@ -302,8 +302,8 @@
       "Q6"
     ],
     "stages": [
-      7,
-      4
+      5,
+      6
     ],
     "crit": true,
     "done_when": "every mutating command appends via the proved protocol; T10 covers the whole CLI",
@@ -323,7 +323,7 @@
       "Q7"
     ],
     "stages": [
-      7
+      5
     ],
     "crit": true,
     "done_when": "T10 for the swap protocol on both platform models; brute force matrix 0 violations",
@@ -344,7 +344,7 @@
       "C2"
     ],
     "stages": [
-      8
+      12
     ],
     "crit": true,
     "done_when": "typed query API over the proved core; UI is a client",
@@ -364,7 +364,7 @@
       "C2"
     ],
     "stages": [
-      9
+      14
     ],
     "crit": false,
     "done_when": "index = f(log) theorem; queries answered from the index",
@@ -383,8 +383,8 @@
     "dep": [],
     "stages": [
       2,
-      3,
-      4
+      4,
+      6
     ],
     "crit": false,
     "done_when": "each decision accepted or reverted"
@@ -402,7 +402,7 @@
       "Q5"
     ],
     "stages": [
-      10
+      17
     ],
     "crit": false,
     "done_when": "mochid/mochi/mogi binaries proved against the Lean core"
@@ -419,7 +419,7 @@
     ],
     "stages": [
       2,
-      4
+      6
     ],
     "crit": false,
     "done_when": "spec-level decision recorded",
@@ -440,9 +440,8 @@
       "C8"
     ],
     "stages": [
-      4,
-      5,
-      8
+      8,
+      11
     ],
     "crit": true,
     "done_when": "arm C runs end to end through the proved landing engine, on Ubuntu 26.04 ext4 (Hetzner box): workspace new/rm, land, conflicts, resolve with --json + stable exit codes; read sets from real file opens; JSONL event log; mogi export of main; 3/5/8-workspace concurrent landing stress test passes",
@@ -475,7 +474,7 @@
       "C13"
     ],
     "stages": [
-      8
+      16
     ],
     "crit": true,
     "done_when": "preregistered analysis committed; pilot (1 task set, K=3, A vs C, 2 reps) run and reported; full run sized from it",
@@ -494,7 +493,8 @@
     ],
     "stages": [
       1,
-      5
+      8,
+      9
     ],
     "crit": true,
     "done_when": "each property proved against the spec and exposed via land/forge; brute-force evidence first",
@@ -514,7 +514,7 @@
       "C2"
     ],
     "stages": [
-      4
+      10
     ],
     "crit": false,
     "done_when": "cache = f(log) theorem; agents' workspaces reuse builds; measured speedup on a Lean repo"
@@ -531,7 +531,7 @@
       "C14"
     ],
     "stages": [
-      8
+      16
     ],
     "crit": false,
     "done_when": "preregistered like E1; pilot run and reported"
@@ -569,8 +569,8 @@
       "C17"
     ],
     "stages": [
-      8,
-      9
+      12,
+      13
     ],
     "crit": false,
     "done_when": "site serves forge answers for live repos; formalization tab computed by Mochi from its own repo (dogfood), not hand-maintained",
@@ -588,9 +588,8 @@
       "C16"
     ],
     "stages": [
-      4,
-      5,
-      8
+      11,
+      13
     ],
     "crit": true,
     "done_when": "remote landing = local landing (proved), acked remote landings survive a server crash (reuses t10/t10_stable), wire format round-trip proved; mochid live on the box; GitHub mirror updated by mogi export after each landing; agents land Mochi's own development through it",
@@ -607,7 +606,7 @@
       "C18"
     ],
     "stages": [
-      2
+      7
     ],
     "crit": false,
     "done_when": "landing main 3ba20be on the live store < 30 s; full build + impl_check + agent_workflow_test + remote_test green; merged with m1-mochid, m1-forge, read-slice",
@@ -627,7 +626,8 @@
       "C13"
     ],
     "stages": [
-      2
+      7,
+      8
     ],
     "crit": false,
     "done_when": "read set = exactly the paths read since the workspace was created or last landed, proved; stress test with a twice-landing workspace",
@@ -645,7 +645,7 @@
     "blocked_on": "",
     "dep": [],
     "stages": [
-      2
+      14
     ],
     "crit": false,
     "done_when": "docs/wasm-spike.md with build status, wasm size, load time and peak memory in node and Chrome vs native",
@@ -662,7 +662,7 @@
       "C6"
     ],
     "stages": [
-      2
+      15
     ],
     "crit": false,
     "done_when": "imported changes show the commit subject and author name in the forge; GetPut still proved",
@@ -680,7 +680,8 @@
       "C19"
     ],
     "stages": [
-      2
+      11,
+      13
     ],
     "crit": true,
     "done_when": "every new agent task starts from mochi workspace new --remote and lands through mochid; per-agent landings, stale flags and conflicts show in the forge; GitHub only receives the hourly mirror",
@@ -698,7 +699,8 @@
       "E1"
     ],
     "stages": [
-      2
+      8,
+      16
     ],
     "crit": true,
     "done_when": "stale-flag precision measured on the pilot; reports self-contained; refresh lands; skill+hooks in the harness; next pilot pair shows the token effect",
@@ -715,7 +717,7 @@
       "C15"
     ],
     "stages": [
-      2
+      10
     ],
     "crit": false,
     "done_when": "a fresh workspace of Mochi's own repo gets every olean from the shared cache with no rebuild; a cache entry is used only when its input hashes match (stated and proved over the cache model; Lake's trace hashing in the TCB); measured cold vs cached build time on the box",
@@ -732,7 +734,7 @@
       "C15"
     ],
     "stages": [
-      2
+      8
     ],
     "crit": false,
     "done_when": "land records module imports from lake as reads; a change whose imported module changed on main is flagged, proved sound against the import graph; tested on Mochi's spec/",
@@ -749,7 +751,7 @@
       "C15"
     ],
     "stages": [
-      2
+      3
     ],
     "crit": false,
     "done_when": "manifest and toolchain merges are field-wise with a stated spec (brute force + proof); two agents bumping different deps merge cleanly, the same dep to different revs conflicts on that field only",
