@@ -221,15 +221,20 @@ taken from it.
 | `freshBuild` | `lake build --no-build` in the workspace: Lake's verdict that nothing would be rebuilt (exit 0) | none (Lake's) |
 | `envKey` (`FactsBase.envKeyOf`) | The environment the nodes are relative to: the base file's key, re-checked against every imported `.olean` now | the key |
 | `encodeNodes`, `decodeNodes`, `writeNodes` | The nodes file (`.mochi/nodes`, `WS/.mochi/nodes`), read back before it is kept | the codec, checked on every write |
+| `repoRaw`, `declLines` | The repository's declarations as `RawDecl`s, for the facts P1-P3: each module's constants (`Facts.ofConstWith`/`ofGeneratedWith`, as the elaborator's `ownDecls`) with source lines from the module's `declRangeExt` entries | reading the entries (an `unsafeCast` of the extension's saved entries); `factscheck olean` checks the facts against the elaborator's (PFR: 526 of 526) |
+| `statementCheck` (`Main.lean`) | `mochi land` with the policy on and `MOCHI_LEANFACTS` set: runs `leanfacts . statements WS [$MOCHI_LEAN_BUILDS/WS]`, and `leanfacts . write-all WS` when it exits other than 0 or 3, before reading the gate's files | which command runs; the verdict is the core's (`gateVerdict`, `withFp`) |
 
 Trusted: that the `.olean` files a fresh Lake build left are what Lean
-elaborated from the workspace's sources, and that imported constants never
+elaborated from the workspace's sources (with BUILT, the build's sources are
+checked to be the workspace's Lean files), and that imported constants never
 mention the repository's (an import cannot see its importer), so giving them
 no node on either side loses nothing when the environment is the same. Not
 trusted away: the `.olean` files are written by whoever ran the build, in E2
 the agent; a forged `.olean` could hide a change from this check (it could
-not hide it from `leanfacts`, which elaborates the sources). `factscheck
-olean` checks the reader against the elaborator.
+not hide it from `leanfacts`, which elaborates the sources). E2 therefore
+passes BUILT, a build the harness made from the workspace's files, and never
+reads the agent's (PREREG amendment 2026-12-09). `factscheck olean` checks
+the reader against the elaborator.
 
 ## Lake's import graph (C15b; `docs/proof-plan-c15b.md`)
 

@@ -492,14 +492,46 @@ a landing that merged nothing.
 | total `leanfacts statements` | 1.2-1.3 s |
 | before: `leanfacts write` + `write WS` | 112-148 s |
 
-**Not done yet.** P2 and P3 (new axioms, lost theorems) still come from
-`leanfacts write-all`: they need each declaration's axioms, which go through
-proofs into Mathlib. The same route works (a declaration's axioms from the
-repository's nodes with proofs, and a per-environment table of the imported
-constants' axioms), with a proof that it equals `Graph.axiomsOf`. `mochi land`
-still reads `.mochi/facts` for its gate; wiring `statements`' verdict into it,
-and the harness calling `statements` first and `promote` after a clean
-landing, are the next steps.
+**In `mochi land` (2026-12-09).** With the policy on and `MOCHI_LEANFACTS`
+set, `mochi land` runs `leanfacts statements WS [BUILT]` and, when it exits 4
+(it cannot say), `leanfacts write-all WS`. `statements` writes the
+workspace's facts, from the same `.olean` files and the cached projection of
+the imports (`repoRaw`, no elaboration), followed by the flagged names. The
+core reads the two (`parseWsFacts`; the trailer travels inside the facts
+bytes, so the remote protocol is unchanged) and adds the names to P1:
+
+| Law | What it says |
+| --- | --- |
+| `parseWsFacts_render`, `parseWsFacts_plain` | the facts with a verdict after them read back as both; without one, as before |
+| `mem_withFp_pinned` | a reported changed statement is one the facts report or one the fingerprint file for this landing (its base, a verdict that ran) names; every such name is reported |
+| `withFp_rest` | P2, P3 and how the verdict was reached are unchanged |
+| `withFp_flagged` | a landing the facts flag stays flagged: the fingerprints never weaken the gate |
+
+Main's nodes are labelled with the change and a digest of main's Lean files,
+so a landing that touches no Lean file (a claim, the board) leaves them
+current. `nodes-main` and `promote` keep main's nodes and facts together.
+
+**E2.** The harness builds the workspace in its own directory and passes it
+as BUILT; the agent's `.olean` files are never read (PREREG amendment
+2026-12-09). Measured on the box, PFR W4 task, one-lemma landings:
+
+| step | before (deployed `leanfacts`) | change 113 (`write-all`) | now |
+| --- | --- | --- | --- |
+| harness build of the workspace | none | none | 5.0 s (`lake build`, 1 module) |
+| P1, the pinned statements | (in the next row) | (in the next row) | **4 ms** check; 1.3 s with Lake's freshness verdict and reading the `.olean` files |
+| P1-P3 facts | 109 s (`write` 55 s + `write WS` 54 s) | 5.3-8.3 s | 5.6 s in all (facts 2.9 s, imports' projection 1.0 s) |
+| `mochi land`, total | 110 s | 7-10 s | 6.3-6.5 s |
+| main's nodes after the landing | none | none | 0.18 s (`promote`), or 10.7 s (rebuild after a merged landing) |
+
+In the harness self-test (`w4/selftest.sh`, arm C) every landing used the
+fingerprints, the weakened statement and the lost proofs were flagged, and
+the grade was the reference one. `factscheck olean` on PFR: facts from the
+`.olean` files equal the elaborator's (526 declarations, 0 differ).
+
+**Not done yet.** P2/P3 still take about 4 s (`factsOf` over the imports'
+428k constants). A per-environment table of the imported constants' axioms
+would make them milliseconds too, with a proof that it equals
+`Graph.axiomsOf`.
 
 ## What is not done
 

@@ -133,6 +133,33 @@ def forge (qs : List String) : IO UInt32 := do
     (b, m, [])
   runStore make
 
+/-- C17's statement check, run by `mochi land` when the policy is on and
+`MOCHI_LEANFACTS` names a `leanfacts` binary: `leanfacts . statements WS
+[BUILT]` (the statement fingerprints, and the workspace's facts, from the
+`.olean` files of a build; BUILT is `$MOCHI_LEAN_BUILDS/<workspace>` when that
+is set, a build its owner made, else the workspace's own), and on its exit 4
+(it cannot say) `leanfacts . write-all WS`, which elaborates. Either way the
+gate then reads the files they wrote. Prints how and how long to stderr.
+Without `MOCHI_LEANFACTS` nothing runs, and the gate reads whatever facts the
+caller wrote, as before. -/
+def statementCheck (d : String) : IO Unit := do
+  let some lf ← IO.getEnv "MOCHI_LEANFACTS" | return
+  let name := (d.splitOn "/").getLast?.getD d
+  let built := (← IO.getEnv "MOCHI_LEAN_BUILDS").map (· ++ "/" ++ name)
+  let t0 ← IO.monoMsNow
+  let out ← IO.Process.output { cmd := lf, args := #[".", "statements", d] ++ built.toArray }
+  let t1 ← IO.monoMsNow
+  let err ← IO.getStderr
+  if out.exitCode == 0 || out.exitCode == 3 then
+    err.putStr s!"mochi: statement check (fingerprints): {t1 - t0} ms: {out.stdout.trimAscii}\n"
+    return
+  err.putStr s!"mochi: statement check: fingerprints could not say ({out.stdout.trimAscii}{out.stderr.trimAscii}); elaborating\n"
+  let out2 ← IO.Process.output { cmd := lf, args := #[".", "write-all", d] }
+  let t2 ← IO.monoMsNow
+  if out2.exitCode != 0 then
+    err.putStr s!"mochi: leanfacts write-all failed ({out2.exitCode}): {out2.stderr.trimAscii}\n"
+  err.putStr s!"mochi: statement check (elaborated): {t2 - t0} ms\n"
+
 /-- What the shell reads for an agent command: the walk of its directory
 (`ACmd.dir?`) if it exists, its `.mochi/base` and `.mochi/reads` (empty if
 absent), and the clock. -/
@@ -153,6 +180,8 @@ def agentInput (cmd : Mochi.Impl.Agent.ACmd) : IO Mochi.Impl.Agent.Input := do
       -- C17's gate inputs: the policy, the facts of `main` and the workspace's facts, all
       -- written by `leanfacts`. Absent means the gate reports that it did not run.
       let pinned ← readOrEmpty Mochi.Impl.Agent.pinnedFile
+      if let .land .. := cmd then
+        if (Mochi.Facts.parsePolicy pinned).on then statementCheck d
       let facts ← readOrEmpty Mochi.Impl.Agent.factsFile
       let wsFacts ← readOrEmpty (Mochi.Impl.Agent.wsFactsFile d)
       let base ← readOrEmpty (Mochi.Impl.Agent.baseFile d)

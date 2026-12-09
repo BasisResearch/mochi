@@ -106,7 +106,14 @@ def grade_w4(rd, meta, evs, final_commit, checkout, run_tests=True):
            "git_attempts": sum(e["event"] == "git_attempt" for e in evs),
            "gate_flags": sum(a["gate_flags"] for a in agents),
            "all_landed": all(a["lands"] > 0 for a in agents),
-           "leakage": task.get("leakage")}
+           "leakage": task.get("leakage"),
+           # arm C: each landing's statement check apart from the rest. Before the PREREG amendment of
+           # 2026-12-09 (fingerprints): leanfacts on main and the workspace (facts_*); after it: the harness's
+           # build (build_s), the check inside `mochi land` (statement_check_s, how) and main's nodes (after_s)
+           "land_timings": [{k: e.get(k) for k in ("ws", "lock_wait_s", "refresh_s", "facts_main_s", "facts_ws_s",
+                                                    "facts_s", "build_s", "statement_check_s", "how",
+                                                    "mochi_land_s", "after_s", "total_s")}
+                            for e in evs if e["event"] == "w4_land_timing"]}
     spawned = [e["ts"] / 1000 for e in evs if e["event"] == "spawned"]
     landed = [e["ts"] / 1000 for e in evs if e["event"] in ("land", "resolve") and not e.get("conflicts")]
     out["wall_s"] = (max(landed) - min(spawned)) if spawned and landed else None

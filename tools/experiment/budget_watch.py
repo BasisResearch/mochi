@@ -2,6 +2,7 @@
 """The budget's hard stop for a live claude-harness run (as root on the box).
 
   budget_watch.py RUN_DIR [--status FILE] [--profile P] [--cap TOKENS] [--run-cap TOKENS] [--week-stop PCT]
+                 [--week-points N]
                  [--every S] [--margin S]
 
 Every --every seconds (default 5) it meters the run (meter.py: the run's tokens into run.json, the
@@ -11,6 +12,8 @@ current rate would add in --margin seconds (default 30), reaches the cap:
   --run-cap  this run alone, in weighted tokens (optional)
   --week-stop  the account's weekly usage, as the status line reports it (usage.jsonl `seven_day`), at
              which to stop (optional; the figure is coarse and lags, so leave a point of slack)
+  --week-points  stop when the week figure has risen this many points since the run's first status
+             line (optional; same lag as --week-stop)
   --profile  the agent-profile whose runs the budget counts (default `second`, E1's account)
 The rate is the weighted spend over the last 30 s. The margin covers the next check and the kill:
 the 60 s watcher it replaces let three Haiku agents (~2M weighted tokens a minute) overshoot the
@@ -46,6 +49,7 @@ def main():
     ap.add_argument("--cap", type=int, default=meter.CAP_TOKENS)
     ap.add_argument("--run-cap", type=int)
     ap.add_argument("--week-stop", type=float)
+    ap.add_argument("--week-points", type=float)
     ap.add_argument("--profile", default="second")
     ap.add_argument("--every", type=float, default=5)
     ap.add_argument("--margin", type=float, default=30)
@@ -72,7 +76,10 @@ def main():
             why = {"reason": "cap", "used": used, "cap": a.cap}
         elif a.run_cap and mine + ahead >= a.run_cap:
             why = {"reason": "run_cap", "run_used": mine, "run_cap": a.run_cap}
-        week = meter.usage(rd)["week_end_pct"]
+        u = meter.usage(rd)
+        week = u["week_end_pct"]
+        if not why and a.week_points is not None and u["week_delta_pct"] is not None and u["week_delta_pct"] >= a.week_points:
+            why = {"reason": "week_points", "week_start": u["week_start_pct"], "week_pct": week, "week_points": a.week_points}
         if not why and a.week_stop is not None and week is not None and week >= a.week_stop:
             why = {"reason": "week_stop", "week_pct": week, "week_stop": a.week_stop}
         if why:

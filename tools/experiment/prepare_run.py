@@ -375,6 +375,27 @@ def w4_store(rd, taskdir, tools):
         raise SystemExit(f"prepare_run: leanfacts write: {r.stdout}{r.stderr}")
 
 
+def w4_harness_build(rd, tools, src):
+    """Arm C: the harness's own Lake build of main (RD/hbuild/main, from a fresh workspace's files) and
+    main's statement nodes and facts from its .olean files (`leanfacts nodes-main`). `bin/land` builds each
+    workspace from a copy of it and the statement check reads only those builds (`runtools.w4_build`; PREREG
+    amendment 2026-12-09)."""
+    d = rd / "hbuild" / "main"
+    d.mkdir(parents=True)
+    subprocess.run(["rsync", "-a", "--exclude", ".lake", "--exclude", ".mochi", f"{src}/", f"{d}/"], check=True)
+    (d / ".lake").mkdir()
+    (d / ".lake" / "packages").symlink_to(E2ENV / "packages")
+    env = dict(os.environ, **w4_env())
+    env["PATH"] = str(E2ENV / "lean" / "bin") + ":" + env.get("PATH", "")
+    r = subprocess.run([tools["lake"], "build"], cwd=d, env=env, capture_output=True, text=True)
+    if r.returncode:
+        raise SystemExit(f"prepare_run: lake build of main: {(r.stdout + r.stderr)[-2000:]}")
+    r = subprocess.run([tools["leanfacts"], str(rd / "mochi"), "nodes-main", str(d)], env=env, capture_output=True,
+                       text=True)
+    if r.returncode:
+        raise SystemExit(f"prepare_run: leanfacts nodes-main: {r.stdout}{r.stderr}")
+
+
 def synthetic(path, run_id, arm):
     """A dry-run task set: {id, files: {path: text}, tasks: [{text, test}]}; its repository is
     built from `files` in one commit."""
@@ -492,8 +513,10 @@ def prepare(run_id, root, source=None, harness="opencode", owner=None, profile="
         s = find_set(run["taskset"])
     tools = need_arm_tools(run["arm"])
     if task4:
-        tools["leanfacts"] = str(E2ENV / "bin" / "leanfacts")
+        # E2_LEANFACTS: a leanfacts build to test before it is deployed to $E2ENV/bin
+        tools["leanfacts"] = os.environ.get("E2_LEANFACTS") or str(E2ENV / "bin" / "leanfacts")
         tools["lean"] = str(E2ENV / "lean" / "bin")
+        tools["lake"] = str(E2ENV / "lean" / "bin" / "lake")
     rd = root / run_id
     if rd.exists():
         raise SystemExit(f"prepare_run: {rd} exists")
@@ -530,6 +553,8 @@ def prepare(run_id, root, source=None, harness="opencode", owner=None, profile="
     if task4:
         for w in workspaces.values():
             w4_workspace(pathlib.Path(w))
+        if run["arm"] == "C":
+            w4_harness_build(rd, tools, workspaces["resolver"])
     (rd / "prompts" / "resolver.md").write_text(resolver_prompt(run, k))
     if run["workload"] == "W2":
         ws = add_workspace(rd, run["arm"], "taskA", tools)

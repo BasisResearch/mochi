@@ -32,7 +32,7 @@ land_refused, handoff, mq_enqueued, mq_merged, mq_failed, git_attempt (arm C), a
 the lead's events. In arm C, `mochi` writes land, flag, conflict and resolve itself,
 to <run>/mochi/.mochi/events.jsonl (with `workspace` for `ws`).
 """
-import json, os, pathlib, signal, subprocess, sys, time
+import json, os, pathlib, re, signal, subprocess, sys, time
 
 
 def run_dir():
@@ -169,7 +169,7 @@ def run_tests(meta, tree):
 
 # --- arm C: Mochi (C13) -------------------------------------------------------------
 
-def mochi(*args):
+def mochi(*args, env_extra=None, after=None):
     """Run `mochi ARGS --json` in the run's Mochi repository for this workspace; print its JSON,
     exit with its code. The read set comes from the capture (Linux) via MOCHI_READS_LOG."""
     m = meta()
@@ -188,54 +188,143 @@ def mochi(*args):
             log("land_refused", why="read capture not running")
             sys.exit("the run's read capture is not running (the lead starts ../bin/capture); tell the lead")
         env["MOCHI_READS_LOG"] = str(RD / "reads.log")
+    env.update(env_extra or {})
     r = subprocess.run([m["tools"]["mochi"], *[a.replace("{ws}", ws.name) for a in args], "--json"],
                        cwd=root, capture_output=True, text=True, env=env)
     try:
         json.loads(r.stdout)
     except Exception:
         log("land_refused", why=f"mochi {args[0]} failed", out=(r.stdout + r.stderr)[-2000:])
+    if after:
+        after(r)
     sys.stdout.write(r.stdout)
     sys.stderr.write(r.stderr)
     sys.exit(r.returncode)
 
 
+E2ENV = pathlib.Path(os.environ.get("E2ENV", "/opt/e2-env"))
+
+
+def w4_build(m, env, name, src):
+    """The harness's own Lake build of SRC's files in RD/hbuild/NAME (E2's statement check reads only
+    these .olean files, never the agent's, which could be stale or doctored: PREREG amendment 2026-12-09).
+    A workspace's build starts as a copy of main's, so Lake rebuilds only what its inputs' hashes say changed.
+    True when the build succeeded."""
+    import shutil
+    hb = RD / "hbuild"
+    d = hb / name
+    if not d.exists():
+        hb.mkdir(exist_ok=True)
+        if name != "main" and (hb / "main" / ".lake").exists():
+            shutil.copytree(hb / "main", d, symlinks=True)
+        else:
+            d.mkdir()
+    if src is not None:
+        subprocess.run(["rsync", "-a", "--delete", "--exclude", ".lake", "--exclude", ".mochi", f"{src}/", f"{d}/"],
+                       check=True)
+    pk = d / ".lake" / "packages"
+    if not pk.is_symlink():
+        (d / ".lake").mkdir(exist_ok=True)
+        pk.symlink_to(E2ENV / "packages")
+    r = subprocess.run([m["tools"]["lake"], "build"], cwd=d, env=env, capture_output=True, text=True)
+    if r.returncode:
+        log("w4_build_failed", name=name, out=(r.stdout + r.stderr)[-1500:])
+    return r.returncode == 0
+
+
+def w4_main(m, env):
+    """main's nodes and facts from the harness's build of main's Lean files (`leanfacts export-lean`,
+    `lake build`, `leanfacts nodes-main`): after a landing whose workspace cannot be promoted."""
+    store = str(RD / "mochi")
+    t0 = time.time()
+    (RD / "hbuild" / "main").mkdir(parents=True, exist_ok=True)
+    r = subprocess.run([m["tools"]["leanfacts"], store, "export-lean", str(RD / "hbuild" / "main")], env=env,
+                       capture_output=True, text=True)
+    ok = r.returncode == 0 and w4_build(m, env, "main", None)
+    if ok:
+        r = subprocess.run([m["tools"]["leanfacts"], store, "nodes-main", str(RD / "hbuild" / "main")], env=env,
+                           capture_output=True, text=True)
+        ok = r.returncode == 0
+    log("w4_main", ok=ok, secs=round(time.time() - t0, 1), out=(r.stdout + r.stderr)[-500:])
+
+
 def land_w4c():
-    """Arm C on W4: the facts gate's inputs, then `mochi land`. Under one lock per run (the store's
-    facts cache is shared): `leanfacts write-all WS`, the facts of main and of this workspace in one process
-    (elaborating only the modules whose source or imported interfaces changed), so `mochi land` runs P1-P3
-    on them."""
+    """Arm C on W4: `mochi land` runs the statement check itself (MOCHI_LEANFACTS): `leanfacts statements`,
+    the pinned statements' fingerprints and the workspace's facts from the harness's own build of the
+    workspace (`w4_build`), and `leanfacts write-all` (elaborating) when that cannot say. Under one lock per
+    run (the store's facts and nodes are shared). After a clean landing the workspace's nodes and facts
+    become main's (`leanfacts promote`); after any other landing they are made from a build of main."""
     import fcntl
     m = meta()
     ws = pathlib.Path.cwd().resolve().name
     import prepare_run
     env = dict(os.environ, **prepare_run.w4_env())
+    env["PATH"] = str(E2ENV / "lean" / "bin") + ":" + env.get("PATH", "")
+    m["tools"].setdefault("lake", str(E2ENV / "lean" / "bin" / "lake"))
+    tm, t = {}, time.time()
     lock = open(RD / "facts.lock", "a")
     fcntl.flock(lock, fcntl.LOCK_EX)
-    print("land: elaborating the Lean facts of main and of this workspace (seconds; a minute the first time)...", file=sys.stderr,
+    tm["lock_wait_s"] = round(time.time() - t, 1)
+    print("land: building this workspace and checking the pinned statements (seconds)...", file=sys.stderr,
           flush=True)
     # first move the workspace onto main when Mochi allows it (as arm A's land rebases): the landing then
-    # merges nothing and the gate's verdict is exact, not computed from a stale workspace
+    # merges nothing and the gate's verdict is exact, not computed from a stale workspace (PREREG
+    # amendment 2026-12-09, D10)
+    t = time.time()
     r = subprocess.run([m["tools"]["mochi"], "refresh", ws, "--json"], cwd=RD / "mochi", capture_output=True, text=True)
+    tm["refresh_s"] = round(time.time() - t, 1)
     log("w4_refresh", ok=r.returncode == 0, out=(r.stdout + r.stderr)[-500:])
     t0 = time.time()
-
-    def lf(args):
-        return subprocess.run([m["tools"]["leanfacts"], str(RD / "mochi"), *args], env=env, capture_output=True,
-                              text=True)
-
-    # `write-all` does both in one process, reading the imported base once (from its cache file when the
-    # environment is unchanged); a leanfacts that predates it prints its usage, and then the two calls run
-    r = lf(["write-all", ws])
-    runs = [(["write-all", ws], r)]
-    if r.returncode and "usage:" in r.stderr and "write-all" not in r.stderr:
-        runs = [(args, lf(args)) for args in (["write"], ["write", ws])]
-    for args, r in runs:
+    built = w4_build(m, env, ws, RD / "mochi" / "ws" / ws)
+    tm["build_s"] = round(time.time() - t0, 1)
+    log("w4_build", ws=ws, ok=built, secs=tm["build_s"])
+    lf_env = dict(prepare_run.w4_env(), MOCHI_LEANFACTS=m["tools"]["leanfacts"], MOCHI_LEAN_BUILDS=str(RD / "hbuild"))
+    new_mochi = b"MOCHI_LEANFACTS" in pathlib.Path(m["tools"]["mochi"]).read_bytes()
+    if not new_mochi:
+        # a mochi from before change 122 does not run the statement check: write the facts here, as before,
+        # or its gate would not run at all
+        log("w4_old_mochi", mochi=m["tools"]["mochi"])
+        r = subprocess.run([m["tools"]["leanfacts"], str(RD / "mochi"), "write-all", ws], env=env, capture_output=True,
+                           text=True)
         if r.returncode:
-            log("facts_failed", args=args, out=(r.stdout + r.stderr)[-2000:])
-            print(f"land: leanfacts {' '.join(args)} failed (the gate will not run):\n{(r.stdout + r.stderr)[-1500:]}",
-                  file=sys.stderr)
-    log("facts_written", secs=round(time.time() - t0, 1), how=runs[0][0][0])
-    mochi("land", "{ws}")     # exits; the lock goes with the process
+            log("facts_failed", args=["write-all", ws], out=(r.stdout + r.stderr)[-2000:])
+        tm["facts_s"] = round(time.time() - t0 - tm["build_s"], 1)
+        log("facts_written", secs=tm["facts_s"], how="write-all")
+
+    def maintain(rep):
+        # main's nodes and facts for the next landing: the workspace's after a clean landing, else rebuilt
+        if not new_mochi or "change" not in rep:
+            return
+        t1 = time.time()
+        if rep.get("flags") == ["clean"]:
+            p = subprocess.run([m["tools"]["leanfacts"], str(RD / "mochi"), "promote", ws], env=env,
+                               capture_output=True, text=True)
+            log("w4_promote", ws=ws, ok=p.returncode == 0, secs=round(time.time() - t1, 2))
+            if p.returncode == 0:
+                return
+        w4_main(m, env)
+
+    def after(r):
+        # the statement check's share of a landing, apart from the rest (Kiran wants landings fast, D10;
+        # PREREG amendments 2026-12-09): lock wait, refresh, the harness's build, `mochi land` with the
+        # check inside it (statement_check_s, how), then main's nodes for the next landing (after_s)
+        tm["mochi_land_s"] = round(time.time() - t_land, 1)
+        for line in r.stderr.splitlines():
+            mm = re.match(r"mochi: statement check \((fingerprints|elaborated)\): (\d+) ms", line)
+            if mm:
+                tm["how"], tm["statement_check_s"] = mm.group(1), round(int(mm.group(2)) / 1000, 2)
+                log("statement_check", ws=ws, how=mm.group(1), ms=int(mm.group(2)))
+        t1 = time.time()
+        try:
+            maintain(json.loads(r.stdout))
+        except Exception:
+            pass
+        tm["after_s"] = round(time.time() - t1, 1)
+        tm["total_s"] = round(sum(v for k, v in tm.items() if k.endswith("_s") and k != "statement_check_s"), 1)
+        log("w4_land_timing", **tm)
+
+    t_land = time.time()
+    mochi("land", "{ws}", env_extra=lf_env, after=after)     # exits; the lock goes with the process
 
 
 def capture():

@@ -203,3 +203,55 @@ It happened in both arms: pilot A-r0, C-r3 and C-r4, and the comparison's `e1-05
 The task stays as CooperBench published it. Every report on a task set containing this feature
 gives results both with it and without it (landed and passing over the other features), and
 says which runs it affected.
+
+### 2026-12-09: W4 (E2, PFR) arm C refreshes before the facts gate (approved by Kiran, board D10)
+
+In workload W4, arm C's `bin/land` first runs `mochi refresh` on the workspace (when Mochi allows it),
+then `leanfacts write` for main and the workspace, then `mochi land`. Arm A's `bin/land` rebases onto
+main before it fast-forwards, so both arms land from an up-to-date base. Without the refresh, a
+landing merged from a stale workspace shows false `theorems_lost` and `new_axioms` gate flags (the
+facts describe the workspace before the merge); a `pinned_changed` flag is right either way. When
+the refresh is refused (the edits conflict with main), the landing goes ahead from the stale base
+and its gate verdict is approximate. Each arm C landing logs `w4_land_timing`: lock wait, refresh,
+`leanfacts` on main and on the workspace, and `mochi land`, so the statement check's cost is reported
+apart from the rest (`outcome.json` `land_timings`). Also recorded with Kiran (D10): PFR's proofs
+are public, so the models may have seen them; every W4 task and outcome carries that note.
+
+### 2026-12-09: arm C's statement check on W4 from statement fingerprints and a harness-owned build (approved by Kiran)
+
+**What changed (arm C, W4 only).** Before, `bin/land` ran `leanfacts write-all` (elaborating main's
+and the workspace's changed modules) and then `mochi land`, whose gate compared elaborated facts.
+Now `bin/land` first builds the workspace's files itself (`runtools.w4_build`, in `RUN/hbuild/<ws>`, a
+copy of the harness's build of main, so Lake rebuilds only what the input hashes say changed). Then
+`mochi land` runs the statement check (`MOCHI_LEANFACTS`). `leanfacts statements WS BUILT` compares
+the pinned statements' fingerprints (type, and every definition they can unfold), read from that
+build's `.olean` files, with main's. It computes the workspace's P1-P3 facts from the same files, with
+no elaboration. When it cannot say (a failed or stale build, main's nodes out of date, a different
+environment), `leanfacts write-all` runs as before. After a clean landing the workspace's nodes and
+facts become main's (`leanfacts promote`); after any other landing the harness rebuilds main
+(`hbuild/main`, `leanfacts nodes-main`). Prep builds main once (`prepare_run.w4_harness_build`).
+
+**Why.** Speed: the statement check on a one-lemma PFR landing goes from 109-148 s (the deployed
+`leanfacts`, two calls) to 4-5 ms for the fingerprint comparison, 1.3 s with Lake's freshness
+check, and 5.6 s with P2/P3. The check is also stronger: a pinned statement whose text is unchanged
+but which uses a definition made weaker is now flagged (the elaborated type hashes alone missed it).
+The agent's own `.olean` files are never read: an agent could hand in a stale or doctored one. The
+check reads only `.olean` files the harness built from the workspace's sources.
+
+**What it does not change.** The agents' prompts, tools and paragraph are unchanged. The prompt
+still says landing "elaborates the Lean files you changed (a minute or two)", which now overstates
+the time. Arm A, the gate's semantics (P1-P3, flag, never block) and the grader are unchanged. Every
+fingerprint flag is also a change of meaning, and every landing the elaborated gate flags is still
+flagged (`withFp_flagged`).
+
+**Measured separately.** The statement check's own time is logged per landing (`statement_check`,
+with how: `fingerprints` or `elaborated`, and ms), apart from the harness build (`w4_build`) and the
+maintenance of main's nodes (`w4_promote`, `w4_main`). Reports give landing times with and without
+it. Runs before this amendment used the old path. Runs after it use the new path, deployed between
+runs, never during one (the deployed `leanfacts` and `mochi` change together, and the run's
+`run.json` records the binaries).
+
+**Not isolation.** The harness build runs as the agents' user (`evals`), as the whole run does. It
+keeps the agent's build out of the check, but it does not stop an agent that deliberately writes
+into `RUN/hbuild`. Agents never use that directory, and the VCS guard does not watch it. A separate
+user for the harness's land path is the fix, if that is wanted.

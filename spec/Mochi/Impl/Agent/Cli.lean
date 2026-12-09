@@ -784,8 +784,13 @@ def landReplyOf (inp : Input) (json : Bool) (ws : String) (dir : String) (cid : 
     let wsBase : Option ChangeId := match Base.parse inp.base with
       | some (.change n) => some n
       | _ => M'.getLast?
-    let gv := Facts.gateVerdict (Facts.parsePolicy inp.pinned) (Facts.parseFactsFile inp.facts)
-      (Facts.parseFactsFile inp.wsFacts) (M'.getLast?) wsBase r.flags
+    -- and the statement fingerprints' flags added to P1 (`withFp`, never weaker)
+    -- (`leanfacts statements` writes them after the workspace's facts: `parseWsFacts`)
+    let (wsf, fpf) := Facts.parseWsFacts inp.wsFacts
+    let gv0 := Facts.gateVerdict (Facts.parsePolicy inp.pinned) (Facts.parseFactsFile inp.facts)
+      wsf (M'.getLast?) wsBase r.flags
+    let gv := Facts.withFp gv0 fpf wsBase
+    let gvF := gv.fields ++ [("fingerprint", .bool (Facts.fpApplies gv0 fpf wsBase).isSome)]
     let lost := (Mochi.Impl.Agent.dropped src).filter fun (f, cs) => removesB c f || cs.contains c.id
     let treeBad := decide (treePath ∈ c.writes) && !(treeConflicts src.tree).isEmpty
     let code := max (max (max (max (landExit r) xcode) (if dstale then exitFlagged else exitOk))
@@ -813,7 +818,7 @@ def landReplyOf (inp : Input) (json : Bool) (ws : String) (dir : String) (cid : 
       ("workspace", .str (agentOf S i)), ("diff", .str d)])
     (if json then [outJ (.obj ([("ok", .bool true), ("workspace", .str ws)] ++ reportJ src S c r ++
       [("changed", chgJ), ("sides", sdsJ)] ++
-      [("decl_stale", dwJ), ("p4_dropped", p4J), ("gate", .obj gv.fields), ("dropped", lostJ),
+      [("decl_stale", dwJ), ("p4_dropped", p4J), ("gate", .obj gvF), ("dropped", lostJ),
         ("tree_conflicts", .arr ((if treeBad then (treeConflicts src.tree).eraseDups else []).map fun f => .str s!"F{f}"))] ++ xj ++
       [("exit", .num code)]))]
      else reportLines src S r ++ (lostText ++ treeText).map (fun t => say (t ++ "\n")) ++
@@ -828,7 +833,7 @@ def landReplyOf (inp : Input) (json : Bool) (ws : String) (dir : String) (cid : 
     (if gv.how.ran then [event inp.now "gate" ([("workspace", .str ws),
       ("change", .num c.id)] ++ gv.fields)] else []) ++
     (if gv.flagged then [event inp.now "flag" [("workspace", .str ws), ("change", .num c.id),
-      ("flag", .str "gate"), ("gate", .obj gv.fields)]] else []) ++
+      ("flag", .str "gate"), ("gate", .obj gvF)]] else []) ++
     [safeWrite (baseFile dir) (Base.change cid).render.toUTF8.toList, safeWrite (readsFile dir) []] ++
     -- the next landing's captured reads start at this one's barrier
     (if inp.mark.isEmpty then [] else [safeWrite (startFile dir) (inp.mark ++ "\n").toUTF8.toList]) ++

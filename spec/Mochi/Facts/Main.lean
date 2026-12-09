@@ -105,6 +105,11 @@ namespace Mochi.Facts
 #print axioms Fp.mem_changedSet
 #print axioms Fp.flagged_complete
 #print axioms Fp.flagged_exact
+#print axioms mem_withFp_pinned
+#print axioms withFp_rest
+#print axioms withFp_flagged
+#print axioms parseWsFacts_render
+#print axioms parseWsFacts_plain
 
 /-! ## C14 P5: declaration-level read sets -/
 

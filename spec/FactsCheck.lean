@@ -311,7 +311,21 @@ unsafe def oleanCheck (dir : System.FilePath) (fs : List SrcFile) : IO UInt32 :=
         bad := bad + 1
         if bad ≤ 10 then IO.println s!"  differs: {d.name}"
   IO.println s!"{seen} declarations compared, {bad} differ"
-  return (if bad == 0 then 0 else 1)
+  -- the facts the gate reads (P1-P3), from the `.olean` files and from the elaborator
+  let some raw ← Mochi.Shell.Olean.repoRaw dir (Mochi.Facts.order fs) | do
+    IO.println "a module has no .olean"; return 1
+  let Fo := factsOf (base ++ raw)
+  let Fe := factsOf G
+  let byName (F : Mochi.LeanFacts.Facts) := F.mergeSort fun a b => decide (a.name ≤ b.name)
+  let (So, Se) := (byName Fo, byName Fe)
+  let mut fbad := 0
+  for d in Se do
+    if !So.contains d then
+      fbad := fbad + 1
+      if fbad ≤ 10 then IO.println s!"  facts differ: {d.name}"
+  if So.length != Se.length then fbad := fbad + 1
+  IO.println s!"facts: {Se.length} from the elaborator, {So.length} from the .olean files, {fbad} differ"
+  return (if bad == 0 && fbad == 0 then 0 else 1)
 
 /-- `LEAN_SYSROOT` if set, else `lean --print-prefix` (see `leanfacts`). -/
 unsafe def sysroot : IO System.FilePath := do

@@ -41,22 +41,54 @@ def oleanBase (pkg : System.FilePath) (mod : List String) : System.FilePath :=
   (cs.dropLast.foldl (fun (d : System.FilePath) (s : String) => d / (s : System.FilePath))
     (pkg / ".lake" / "build" / "lib" / "lean")) / ((cs.getLast?.getD "Main") : System.FilePath)
 
-/-- A module's full constants. Under the module system the parts are saved
+/-- A module's full data. Under the module system the parts are saved
 together, sharing objects (`saveModuleDataParts`), so they are read together:
 the public `.olean`, `.olean.server`, then `.olean.private`, whose constants
-are all of them, with theorems as theorems and every body. Without the module
-system the `.olean` alone. `none` when the build has no `.olean`. -/
-unsafe def moduleConstants (pkg : System.FilePath) (mod : List String) :
-    IO (Option (Array ConstantInfo)) := do
+are all of them, with theorems as theorems and every body, and whose entries
+are all of them. Without the module system the `.olean` alone. `none` when the
+build has no `.olean`. -/
+unsafe def moduleData (pkg : System.FilePath) (mod : List String) : IO (Option ModuleData) := do
   let b := oleanBase pkg mod
   let pub : System.FilePath := b.toString ++ ".olean"
   let srv : System.FilePath := b.toString ++ ".olean.server"
   let priv : System.FilePath := b.toString ++ ".olean.private"
   if !(← pub.pathExists) then return none
   let (main, _) ← readModuleData pub
-  if !main.isModule then return some main.constants
+  if !main.isModule then return some main
   let parts ← readModuleDataParts #[pub, srv, priv]
-  return parts.back?.map (·.1.constants)
+  return parts.back?.map (·.1)
+
+/-- A module's full constants (`moduleData`). -/
+unsafe def moduleConstants (pkg : System.FilePath) (mod : List String) :
+    IO (Option (Array ConstantInfo)) :=
+  return (← moduleData pkg mod).map (·.constants)
+
+/-- The source lines of the declarations a module wrote: its entries for
+`declRangeExt`, which Lean saves for every declaration with a source range
+(server and private levels; the only level without the module system). A
+constant without one was generated (a recursor, an auxiliary lemma). -/
+unsafe def declLines (md : ModuleData) : Std.HashMap Name (Nat × Nat) :=
+  match md.entries.find? (fun e => e.1 == `Lean.declRangeExt || e.1 == `declRangeExt) with
+  | some (_, es) => es.foldl (init := {}) fun m e =>
+      let (n, r) : Name × DeclarationRanges := unsafeCast e
+      m.insert n (r.range.pos.line, r.range.endPos.line)
+  | none => {}
+
+/-- The repository's declarations as the elaborator reports them
+(`LeanFacts.ownDecls`), read off the `.olean` files instead: each module's
+constants, with its source range when it has one. `factscheck olean` checks
+the two agree. `none` when a module has no `.olean`. -/
+unsafe def repoRaw (pkg : System.FilePath) (fs : List SrcFile) : IO (Option (List RawDecl)) := do
+  let mut out : Array RawDecl := #[]
+  for f in fs do
+    let some md ← moduleData pkg f.1 | return none
+    let lines := declLines md
+    for c in md.constants do
+      let refs := ((Facts.refsOf c).foldl (fun s n => s.insert n) ({} : NameSet)).toList
+      out := out.push <| match lines[c.name]? with
+        | some (l, e) => Facts.ofConstWith f.1 l e refs c.name c
+        | none => Facts.ofGeneratedWith f.1 refs c.name c
+  return some out.toList
 
 /-- Every constant of the repository's modules, as nodes. `none` when a
 module has no `.olean`. The regions stay mapped for the life of the process,

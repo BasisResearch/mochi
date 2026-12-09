@@ -54,9 +54,19 @@ MOCHI=/srv/mochid/bin/mochi MOGI=/srv/mochid/bin/mogi MOCHI_READS=/root/mochi-re
 Every agent gets the same obligation list. Only the version-control paragraph differs: arm A is E1's
 git paragraph; arm C is E1's Mochi paragraph plus the obligation queue (`../bin/obligations`,
 `../bin/claim`, `../bin/release`: C14 P6, `mochi obligations/claim/release`) and one sentence on the
-facts gate. Arm C's `../bin/land` runs `leanfacts write-all` (main and the workspace, one process) under a
-per-run lock, then `mochi land`, so the land report carries the P1-P3 verdict (`.mochi/pinned` pins every
-declaration of the original). Landing never blocks; a flagged landing is still on main.
+facts gate. Arm C's `../bin/land`, under a per-run lock, builds the workspace's files in the harness's own
+directory (`RUN/hbuild/<ws>`, a copy of its build of main, `hbuild/main`, made at prep), then runs `mochi
+land` with `MOCHI_LEANFACTS`: `mochi land` runs `leanfacts statements WS RUN/hbuild/<ws>` (the pinned
+statements' fingerprints and the workspace's facts, from those `.olean` files) and, when that cannot say,
+`leanfacts write-all` (elaborating). The land report carries the P1-P3 verdict, with `"fingerprint": true`
+when the fingerprints were used (`.mochi/pinned` pins every declaration of the original). After a clean
+landing `leanfacts promote` makes the workspace's nodes main's; after any other, the harness rebuilds main.
+`events.jsonl` times each part: `w4_build`, `statement_check` (how, ms), `w4_promote`, `w4_main` (PREREG
+amendment 2026-12-09). The agent's own `.olean` files are never read. Landing never blocks; a flagged
+landing is still on main.
+
+To try a `leanfacts` before deploying it, give `prepare_run.py` `E2_LEANFACTS=PATH` (and `MOCHI=PATH` for
+`mochi`); the run's `run.json` records both.
 
 Grading (`grade_run.py RUN`, as evals): the run passes when the final main builds, no declaration uses
 `sorryAx`, every original declaration keeps its elaborated statement hash (and every definition its

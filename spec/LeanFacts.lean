@@ -63,7 +63,7 @@ def readBytes (p : System.FilePath) : IO Bytes := do
   if ← p.pathExists then return (← IO.FS.readBinFile p).toList else return []
 
 def usage : String :=
-  "usage: leanfacts DIR write [WS] | write-all WS | nodes-main BUILT | statements WS | promote WS | gate | facts | obligations | defs NAME | axioms NAME | \
+  "usage: leanfacts DIR write [WS] | write-all WS | nodes-main BUILT | export-lean OUT | statements WS [BUILT] | promote WS | gate | facts | obligations | defs NAME | axioms NAME | \
 deps NAME | dependents NAME | uses NAME | sorries | dump | gate-between A B\n"
 
 /-- Where the olean cache and the incremental cache live. -/
@@ -204,8 +204,21 @@ def sameSources (a b : List SrcFile) : Bool :=
   let sb := b.mergeSort fun x y => decide ("/".intercalate x.1 ≤ "/".intercalate y.1)
   sa == sb
 
-/-- `nodes-main BUILT`: main's nodes, from a Lake build of main's files. -/
-unsafe def nodesMain (d : System.FilePath) (st : FState) (src : List SrcFile)
+/-- A digest of a tree's Lean files: main's nodes and facts are a function of
+them (and of the environment, keyed apart), so they stay main's across
+changes that touch no Lean file (claims, the board, other files). -/
+def srcDigest (src : List SrcFile) : String :=
+  let s := src.mergeSort fun x y => decide ("/".intercalate x.1 ≤ "/".intercalate y.1)
+  toString (hash s)
+
+/-- The label of main's nodes: the change they were made at and the digest of
+main's Lean files then. -/
+def mainLabel (st : FState) (src : List SrcFile) : String := s!"change {mainTip st} src {srcDigest src}"
+
+/-- `nodes-main BUILT`: main's nodes and facts, from a Lake build of main's
+files (the facts as `statements` computes a workspace's: from the `.olean`
+files and the cached projection of the imports). -/
+unsafe def nodesMain (d : System.FilePath) (memo : BaseMemo) (st : FState) (src : List SrcFile)
     (built : System.FilePath) : IO UInt32 := do
   let bsrc ← walkWs built []
   if !sameSources src bsrc then
@@ -216,33 +229,86 @@ unsafe def nodesMain (d : System.FilePath) (st : FState) (src : List SrcFile)
     IO.eprintln s!"leanfacts: the build in {built} is not fresh (lake build --no-build)"; return 4
   let some E ← Mochi.Shell.Olean.repoNodes built bsrc | do
     IO.eprintln s!"leanfacts: a module of {built} has no .olean"; return 4
-  Mochi.Shell.Olean.writeNodes (nodesFile d) s!"change {mainTip st}" key E
-  IO.println s!"wrote .mochi/nodes: {E.size} constants at change {mainTip st}"
+  let some raw ← Mochi.Shell.Olean.repoRaw built (Facts.order bsrc) | do
+    IO.eprintln s!"leanfacts: a module of {built} has no .olean"; return 4
+  let (baseRaw, _) ← baseFor d memo bsrc
+  let facts ← factsOfIO (baseRaw ++ raw)
+  Mochi.Shell.Olean.writeNodes (nodesFile d) (mainLabel st src) key E
+  IO.FS.writeBinFile (d / ".mochi" / "facts") (renderFactsFile ⟨mainTip st, facts⟩).toByteArray
+  IO.println s!"wrote .mochi/nodes and .mochi/facts: {E.size} constants, {facts.length} declarations at change {mainTip st}"
   return 0
 
-/-- `statements WS`: which pinned statements' meaning may have changed between
-main and the workspace, from main's nodes and the workspace's `.olean` files
-(`Facts.Fp.flagged`). Exit 0 clean, 3 flagged, 4 when it cannot say (no
-nodes for main at its tip, a different environment, a stale or missing build):
-then `leanfacts write-all` is the check. -/
-unsafe def statements (d : System.FilePath) (st : FState) (src : List SrcFile) (ws : String) :
-    IO UInt32 := do
+/-- `export-lean OUT`: main's Lean files into OUT, and any other `.lean` file
+under OUT (outside `.lake`) removed, so a build there is a build of main's
+Lean files (for `nodes-main`). -/
+def exportLean (src : List SrcFile) (out : System.FilePath) : IO UInt32 := do
+  let have_ ← walkWs out []
+  for f in have_ do
+    unless src.any (·.1 == f.1) do
+      IO.FS.removeFile (f.1.foldl (fun (p : System.FilePath) (s : String) => p / s) out)
+  for f in src do
+    let p := f.1.foldl (fun (p : System.FilePath) (s : String) => p / s) out
+    if let some dir := p.parent then IO.FS.createDirAll dir
+    let b := ByteArray.mk f.2.toArray
+    if !(← p.pathExists) || (← IO.FS.readBinFile p) != b then IO.FS.writeBinFile p b
+  IO.println s!"exported {src.length} Lean files to {out}"
+  return 0
+
+/-- `statements WS [BUILT]`: which pinned statements' meaning may have
+changed between main and the workspace, from main's nodes and the `.olean`
+files of a Lake build of the workspace's Lean files (`Facts.Fp.flagged`).
+BUILT is that build (default: the workspace itself); E2 passes a build the
+harness made, never the agent's. It writes, at the workspace's base:
+
+- `WS/.mochi/facts`: the workspace's facts for P1-P3, from the same `.olean`
+  files and the cached projection of the imports (no elaboration), followed
+  by the flagged names, which `mochi land` adds to P1 (`Facts.parseWsFacts`,
+  `Facts.withFp`);
+- `WS/.mochi/nodes`, for `promote`.
+
+Exit 0 clean, 3 flagged, 4 when it cannot say: main's nodes or facts are not
+at main's tip, the build is not of these sources, a different environment, a
+stale or missing build. Then `leanfacts write-all WS` is the check (it
+writes the facts without a verdict after them), and the workspace's facts
+file is gone until it does, so no old verdict is read. -/
+unsafe def statements (d : System.FilePath) (memo : BaseMemo) (st : FState) (src : List SrcFile)
+    (ws : String) (built? : Option System.FilePath) : IO UInt32 := do
   let t0 ← IO.monoMsNow
   let wsd : System.FilePath := if ws.contains '/' then ws else "ws/" ++ ws
   let dir := d / wsd
+  let factsF := dir / ".mochi" / "facts"
+  if ← factsF.pathExists then IO.FS.removeFile factsF
+  let built := built?.getD dir
   let cannot (why : String) : IO UInt32 := do
     IO.println (Json.compress (Json.mkObj [("ok", false), ("how", "fallback"), ("why", why)]))
     return 4
   let some (label, keyMain, Emain) ← Mochi.Shell.Olean.readNodes (nodesFile d) |
     cannot "no .mochi/nodes for main"
-  if label != s!"change {mainTip st}" then return ← cannot s!"main's nodes are for {label}, main is at change {mainTip st}"
+  let some mf := parseFactsFile (← readBytes (d / ".mochi" / "facts")) |
+    cannot "no .mochi/facts for main"
+  if label != mainLabel st src then
+    -- main moved by changes that touched no Lean file (a claim, the board): its nodes and facts are
+    -- still main's, so they are relabelled; otherwise they are someone else's
+    match label.splitOn " " with
+    | ["change", n, "src", dg] =>
+      if dg != srcDigest src then
+        return ← cannot s!"main's nodes are for {label}, and main's Lean files changed since"
+      if mf.at? != mainTip st && some mf.at? != n.toNat? then
+        return ← cannot s!"main's facts are for change {mf.at?}, its nodes for {label}"
+      Mochi.Shell.Olean.writeNodes (nodesFile d) (mainLabel st src) keyMain Emain
+      IO.FS.writeBinFile (d / ".mochi" / "facts") (renderFactsFile ⟨mainTip st, mf.facts⟩).toByteArray
+    | _ => return ← cannot s!"main's nodes are for {label}, main is at change {mainTip st}"
+  else if mf.at? != mainTip st then
+    return ← cannot s!"main's facts are for change {mf.at?}, main is at change {mainTip st}"
   let wsrc ← walkWs dir []
+  if built?.isSome && !sameSources wsrc (← walkWs built []) then
+    return ← cannot s!"{built} is not a build of the workspace's Lean files"
   let some key ← Mochi.Shell.Olean.envKey (cacheDir d) wsrc | cannot "no current base file for the workspace's imports"
   if key != keyMain then return ← cannot "the workspace imports a different environment"
   let t1 ← IO.monoMsNow
-  if !(← Mochi.Shell.Olean.freshBuild dir) then return ← cannot "the workspace's build is not fresh"
+  if !(← Mochi.Shell.Olean.freshBuild built) then return ← cannot "the build is not fresh"
   let t2 ← IO.monoMsNow
-  let some Ews ← Mochi.Shell.Olean.repoNodes dir wsrc | cannot "a module of the workspace has no .olean"
+  let some Ews ← Mochi.Shell.Olean.repoNodes built wsrc | cannot "a module of the build has no .olean"
   let t3 ← IO.monoMsNow
   let pf := parsePolicy (← readBytes (d / ".mochi" / "pinned"))
   let pins := pf.pinned.filter fun n => !pf.approved.contains n
@@ -252,17 +318,26 @@ unsafe def statements (d : System.FilePath) (st : FState) (src : List SrcFile) (
   let base := match Mochi.Impl.Agent.Base.parse bs with
     | some (.change n) => n
     | _ => mainTip st
-  Mochi.Shell.Olean.writeNodes (dir / ".mochi" / "nodes") s!"base {base}" key Ews
+  -- P2 and P3: the workspace's facts, from the same build
+  let some raw ← Mochi.Shell.Olean.repoRaw built (Facts.order wsrc) | cannot "a module of the build has no .olean"
+  let (baseRaw, _) ← baseFor d memo wsrc
   let t5 ← IO.monoMsNow
+  let facts ← factsOfIO (baseRaw ++ raw)
+  let t6 ← IO.monoMsNow
+  IO.FS.createDirAll (dir / ".mochi")
+  Mochi.Shell.Olean.writeNodes (dir / ".mochi" / "nodes") s!"base {base}" key Ews
+  IO.FS.writeBinFile factsF (renderWsFacts ⟨base, facts⟩ ⟨base, fl⟩).toByteArray
+  let t7 ← IO.monoMsNow
   IO.println (Json.compress (Json.mkObj [("ok", fl.isEmpty), ("how", "fingerprint"),
     ("exact", exact), ("pinned_changed", toJson fl), ("pinned", pins.length),
     ("constants", Ews.size), ("base", base), ("main", mainTip st),
     ("ms", Json.mkObj [("keys", t1 - t0), ("lake_fresh", t2 - t1), ("read_oleans", t3 - t2),
-      ("check", t4 - t3), ("write", t5 - t4), ("total", t5 - t0)])]))
+      ("check", t4 - t3), ("statements", t4 - t0), ("read_base", t5 - t4),
+      ("facts", t6 - t5), ("write", t7 - t6), ("total", t7 - t0)])]))
   return (if fl.isEmpty then 0 else 3)
 
 /-- `promote WS`: after a landing that merged nothing, main's files are the
-workspace's, so the workspace's nodes become main's, at the new tip. -/
+workspace's, so the workspace's nodes and facts become main's, at the new tip. -/
 def promote (d : System.FilePath) (st : FState) (src : List SrcFile) (ws : String) : IO UInt32 := do
   let wsd : System.FilePath := if ws.contains '/' then ws else "ws/" ++ ws
   let dir := d / wsd
@@ -270,8 +345,11 @@ def promote (d : System.FilePath) (st : FState) (src : List SrcFile) (ws : Strin
     IO.eprintln "leanfacts: main's Lean files are not the workspace's; not promoted"; return 4
   let some (_, key, E) ← Mochi.Shell.Olean.readNodes (dir / ".mochi" / "nodes") | do
     IO.eprintln "leanfacts: the workspace has no nodes"; return 4
-  Mochi.Shell.Olean.writeNodes (nodesFile d) s!"change {mainTip st}" key E
-  IO.println s!"wrote .mochi/nodes: {E.size} constants at change {mainTip st}"
+  let (some f, _) := parseWsFacts (← readBytes (dir / ".mochi" / "facts")) | do
+    IO.eprintln "leanfacts: the workspace has no facts"; return 4
+  Mochi.Shell.Olean.writeNodes (nodesFile d) (mainLabel st src) key E
+  IO.FS.writeBinFile (d / ".mochi" / "facts") (renderFactsFile ⟨mainTip st, f.facts⟩).toByteArray
+  IO.println s!"wrote .mochi/nodes and .mochi/facts: {E.size} constants at change {mainTip st}"
   return 0
 
 unsafe def main (args : List String) : IO UInt32 := do
@@ -303,8 +381,10 @@ where main' (args : List String) : IO UInt32 := do
       | ["write", ws] =>
         -- the facts of a workspace, for `mochi land`'s gate
         return (← writeWs d memo st ws)
-      | ["nodes-main", built] => nodesMain d st src built
-      | ["statements", ws] => statements d st src ws
+      | ["nodes-main", built] => nodesMain d memo st src built
+      | ["export-lean", out] => exportLean src out
+      | ["statements", ws] => statements d memo st src ws none
+      | ["statements", ws, built] => statements d memo st src ws (some built)
       | ["promote", ws] => promote d st src ws
       | ["write-all", ws] =>
         -- both, in one process: what a landing needs, with the base read once

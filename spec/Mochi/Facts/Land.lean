@@ -367,6 +367,141 @@ theorem verdictAt_flagged_iff {pf : PolicyFile} (hon : pf.on = true)
   show (!(gateVerdictAt pf before after).report.ok) = true ↔ _
   rw [Bool.not_eq_true', gateVerdictAt_report hon, ← Bool.not_eq_true, gateReport_ok_iff]
 
+/-! ## Statement fingerprints (`leanfacts statements`)
+
+The facts compare a pinned statement's elaborated type. The fingerprint check
+(`Facts/Fingerprint.lean`) compares what the statement means: its type and
+every definition it can unfold, transitively. `leanfacts statements WS` writes
+the pinned names whose fingerprint changed to `WS/.mochi/statements`, at the
+workspace's base; the landing adds them to P1. Adding is all it can do: a
+verdict with the fingerprint flags is never weaker than without them. -/
+
+/-- The pinned statements whose meaning may have changed (`Fp.flagged`,
+approved names left out), at the workspace's base. `leanfacts statements`
+writes it after the workspace's facts in `WS/.mochi/facts`, so it travels
+where the facts do, the remote protocol included, unchanged. -/
+structure FpFile where
+  at? : ChangeId
+  changed : List String
+  deriving DecidableEq
+
+def fpFileCodec : Codec FpFile :=
+  Codec.iso (Codec.prod Codec.nat (Codec.list Codec.string))
+    (fun x => ⟨x.1, x.2⟩) (fun f => (f.at?, f.changed)) (fun _ => rfl)
+
+def renderFpFile (f : FpFile) : Bytes := fpFileCodec.enc f
+
+def parseFpFile (b : Bytes) : Option FpFile := fpFileCodec.decode b
+
+theorem parseFpFile_render (f : FpFile) : parseFpFile (renderFpFile f) = some f :=
+  fpFileCodec.decode_encode f
+
+/-- A workspace's facts file, and the fingerprint verdict after it when there
+is one. Anything else after the facts, and the facts are not read. -/
+def parseWsFacts (b : Bytes) : Option FactsFile × Option FpFile :=
+  match factsFileCodec.dec b with
+  | some (f, r) =>
+    match parseFpFile r with
+    | some fp => (some f, some fp)
+    | none => if r = [] then (some f, none) else (none, none)
+  | none => (none, none)
+
+def renderWsFacts (f : FactsFile) (fp : FpFile) : Bytes := renderFactsFile f ++ renderFpFile fp
+
+theorem parseWsFacts_render (f : FactsFile) (fp : FpFile) :
+    parseWsFacts (renderWsFacts f fp) = (some f, some fp) := by
+  unfold parseWsFacts renderWsFacts renderFactsFile
+  rw [factsFileCodec.dec_enc]
+  simp only [parseFpFile_render]
+
+/-- A facts file without a verdict reads as before. -/
+theorem parseWsFacts_plain (f : FactsFile) : parseWsFacts (renderFactsFile f) = (some f, none) := by
+  unfold parseWsFacts renderFactsFile
+  have h := factsFileCodec.dec_enc f []
+  rw [List.append_nil] at h
+  rw [h]
+  have h0 : parseFpFile [] = none := rfl
+  simp only [h0]; rfl
+
+/-- Whether the fingerprint file speaks for this landing: the verdict ran,
+and the file is for the base the workspace landed from. -/
+def fpApplies (v : Verdict) (fp : Option FpFile) (base : Option ChangeId) : Option FpFile :=
+  match fp with
+  | some f => if v.how.ran && decide (some f.at? = base) then some f else none
+  | none => none
+
+/-- The verdict with the fingerprint flags added to P1. -/
+def withFp (v : Verdict) (fp : Option FpFile) (base : Option ChangeId) : Verdict :=
+  match fpApplies v fp base with
+  | some f => ⟨v.how, { v.report with
+      pinned := v.report.pinned ++ f.changed.filter (fun n => decide (n ∉ v.report.pinned)) }⟩
+  | none => v
+
+theorem fpApplies_some {v : Verdict} {fp : Option FpFile} {base : Option ChangeId} {f : FpFile} :
+    fpApplies v fp base = some f ↔ fp = some f ∧ v.how.ran = true ∧ some f.at? = base := by
+  unfold fpApplies
+  cases fp with
+  | none => simp
+  | some g =>
+    cases hr : v.how.ran <;> by_cases hb : some g.at? = base <;> simp [hb]
+    all_goals (intro e; subst e; exact hb)
+
+/-- **P1 with fingerprints**: a name the verdict reports as a changed pinned
+statement is one the facts report, or one the fingerprint file for this
+landing names; every such name is reported. -/
+theorem mem_withFp_pinned {v : Verdict} {fp : Option FpFile} {base : Option ChangeId}
+    {n : String} :
+    n ∈ (withFp v fp base).report.pinned ↔
+      n ∈ v.report.pinned ∨
+        ∃ f, fp = some f ∧ v.how.ran = true ∧ some f.at? = base ∧ n ∈ f.changed := by
+  unfold withFp
+  cases h : fpApplies v fp base with
+  | none =>
+    simp only
+    constructor
+    · exact Or.inl
+    · rintro (hn | ⟨f, hf, hr, hb, _⟩)
+      · exact hn
+      · rw [fpApplies_some.mpr ⟨hf, hr, hb⟩] at h; cases h
+  | some f =>
+    obtain ⟨hf, hr, hb⟩ := fpApplies_some.mp h
+    simp only [List.mem_append, List.mem_filter, decide_eq_true_eq]
+    constructor
+    · rintro (hn | ⟨hn, _⟩)
+      · exact Or.inl hn
+      · exact Or.inr ⟨f, hf, hr, hb, hn⟩
+    · rintro (hn | ⟨g, hg, _, _, hn⟩)
+      · exact Or.inl hn
+      · rw [hf] at hg; cases hg
+        by_cases hm : n ∈ v.report.pinned
+        · exact Or.inl hm
+        · exact Or.inr ⟨hn, hm⟩
+
+/-- The fingerprints add to P1 only: the other properties and how the verdict
+was reached are unchanged. -/
+theorem withFp_rest (v : Verdict) (fp : Option FpFile) (base : Option ChangeId) :
+    (withFp v fp base).how = v.how ∧ (withFp v fp base).report.axioms = v.report.axioms ∧
+      (withFp v fp base).report.lost = v.report.lost := by
+  unfold withFp; cases fpApplies v fp base <;> exact ⟨rfl, rfl, rfl⟩
+
+/-- **Never weaker**: a landing the facts flag stays flagged. -/
+theorem withFp_flagged {v : Verdict} (fp : Option FpFile) (base : Option ChangeId)
+    (h : v.flagged = true) : (withFp v fp base).flagged = true := by
+  unfold Verdict.flagged GateReport.ok at *
+  obtain ⟨hh, ha, hl⟩ := withFp_rest v fp base
+  rw [hh, ha, hl]
+  have hp : ∀ n, n ∈ v.report.pinned → n ∈ (withFp v fp base).report.pinned :=
+    fun n hn => mem_withFp_pinned.mpr (Or.inl hn)
+  revert h
+  cases v.how.ran <;> simp only [Bool.false_and, Bool.true_and, Bool.not_eq_true',
+    Bool.and_eq_false_iff, List.isEmpty_eq_false_iff, imp_self, Bool.false_eq_true]
+  rintro (((hne | hne) | hne))
+  · left; left
+    obtain ⟨n, hn⟩ := List.exists_mem_of_ne_nil _ hne
+    exact List.ne_nil_of_mem (hp n hn)
+  · left; right; exact hne
+  · right; exact hne
+
 /-! ## The sources a gate needs
 
 `leanfacts gate` computes the verdict exactly: both views are in the store,
