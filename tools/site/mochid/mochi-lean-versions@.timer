@@ -1,0 +1,9 @@
+# Nightly, not per landing (C29-D1): two cold builds of spec/ cost about 5 minutes of the box.
+[Unit]
+Description=nightly Lean-version check of Mochi project %i
+[Timer]
+OnCalendar=*-*-* 03:17:00
+RandomizedDelaySec=15min
+Persistent=true
+[Install]
+WantedBy=timers.target

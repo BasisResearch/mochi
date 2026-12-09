@@ -14,6 +14,11 @@
 # Prints one line per toolchain (ok / FAIL with the first errors) and a summary; exit 0
 # only if every toolchain passed. Build logs stay in $MOCHI_LV_DIR (default a temp dir).
 # The bump recipe that uses it is docs/lean-bump.md.
+#
+# MOCHI_LEAN_ROOT=DIR uses toolchain directories DIR/<name with / as -- and : as --->
+# (the layout of elan's toolchains/ and the box's /opt/mochi-lean) instead of elan: each
+# build runs with DIR/<name>/bin first on PATH. The box's nightly check
+# (tools/site/mochid/mochi-lean-versions) runs it this way, as user mochi, without elan.
 set -u
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 SPEC=$ROOT/spec
@@ -28,13 +33,21 @@ if [ "$free" -lt "$min" ]; then
 fi
 # copy-on-write copy of a tree: clonefile on APFS, reflink on btrfs/XFS, plain copy otherwise
 cow() { cp -c -R "$1" "$2" 2>/dev/null || cp -R --reflink=auto "$1" "$2" 2>/dev/null || cp -R "$1" "$2"; }
-installed() { elan toolchain list 2>/dev/null | sed 's/ .*//' | grep -qx "$1"; }
+tcdir() { printf %s "$1" | sed 's#/#--#; s#:#---#'; }
+if [ -n "${MOCHI_LEAN_ROOT:-}" ]; then
+  installed() { [ -x "$MOCHI_LEAN_ROOT/$(tcdir "$1")/bin/lake" ]; }
+else
+  installed() { elan toolchain list 2>/dev/null | sed 's/ .*//' | grep -qx "$1"; }
+fi
+# PATH for building with toolchain $1: its own bin first under MOCHI_LEAN_ROOT, else elan's
+tcpath() { if [ -n "${MOCHI_LEAN_ROOT:-}" ]; then printf %s "$MOCHI_LEAN_ROOT/$(tcdir "$1")/bin:$PATH"; else printf %s "$PATH"; fi; }
 exes=$(sed -n 's/^lean_exe[[:space:]]*«\{0,1\}\([^ »]*\)»\{0,1\}.*/\1/p' "$SPEC/lakefile.lean")
 fails=0
 for tc in "$@"; do
   slug=$(printf %s "$tc" | tr '/:' '__')
-  if ! installed "$tc" && [ "${MOCHI_LEAN_INSTALL:-0}" != 1 ]; then
-    echo "$tc: SKIP (not installed; MOCHI_LEAN_INSTALL=1 to let elan fetch it)"; fails=$((fails+1)); continue
+  if ! installed "$tc" && { [ -n "${MOCHI_LEAN_ROOT:-}" ] || [ "${MOCHI_LEAN_INSTALL:-0}" != 1 ]; }; then
+    if [ -n "${MOCHI_LEAN_ROOT:-}" ]; then why="no $MOCHI_LEAN_ROOT/$(tcdir "$tc")"; else why="not installed; MOCHI_LEAN_INSTALL=1 to let elan fetch it"; fi
+    echo "$tc: SKIP ($why)"; fails=$((fails+1)); continue
   fi
   W=$OUT/$slug
   rm -rf "$W"; mkdir -p "$W"
@@ -43,10 +56,11 @@ for tc in "$@"; do
   printf '%s\n' "$tc" > "$W/spec/lean-toolchain"
   t0=$(date +%s)
   ok=1
-  ( cd "$W/spec" && lake build ) > "$W/build.log" 2>&1 || ok=0
+  P=$(tcpath "$tc")
+  ( cd "$W/spec" && PATH=$P lake build ) > "$W/build.log" 2>&1 || ok=0
   if [ $ok = 1 ]; then
     for e in $exes; do
-      ( cd "$W/spec" && lake build "$e" ) >> "$W/build.log" 2>&1 || { ok=0; echo "exe $e failed" >> "$W/build.log"; }
+      ( cd "$W/spec" && PATH=$P lake build "$e" ) >> "$W/build.log" 2>&1 || { ok=0; echo "exe $e failed" >> "$W/build.log"; }
     done
   fi
   if [ $ok = 1 ]; then

@@ -3,6 +3,7 @@ import Mochi.Shell.Store
 import Mochi.Forge.Thin
 import Mochi.Hot.Report
 import Mochi.Hot.ReplyHot
+import Mochi.Hot.ReplyOwn
 
 /-! Development profiler for `mochi land` (not shipped; TCB.md, test drivers):
 the phases of `Agent.landWith`, timed one by one on a store and a workspace.
@@ -105,9 +106,10 @@ def mainOn (dir ws : String) (fast : Bool := false) : IO Unit := do
     let sp ← time "E4: spanTabH" fun _ => do let t := spanTabH st2 S c P; IO.println t.length; return t
     let _ ← time "E4: declReads" fun _ => do
       let rs := declReads (Mochi.Search.fastSource st2 (st2.changeView c.id)) c (spanWith sp); IO.println rs.length; return rs
-    let _ ← time "E4: droppedH" fun _ => do IO.println (droppedH src).length
-    let _ ← time "E4: landReplyOfH (whole reply)" fun _ => do
-      let acts := landReplyOfH {} false "p" ws cid (fun _ _ _ _ => ([], [], exitOk)) [] false (reportDataOnH st2 X cid)
+    let _ ← time "E4: writtenInodesH" fun _ => do IO.println (writtenInodesH src).length
+    let _ ← time "E4: droppedOn (own inodes)" fun _ => do IO.println (droppedOn src (ownInode c)).length
+    let _ ← time "E4: landReplyOfO (whole reply, own-file check)" fun _ => do
+      let acts := landReplyOfO {} false "p" ws cid (fun _ _ _ _ => ([], [], exitOk)) [] false (reportDataOnH st2 X cid)
       IO.println acts.length
     return
   let _ ← time "storeOfT" fun _ => do let S := Mochi.Forge.Thin.storeOfT st2; IO.println S.length; return ()

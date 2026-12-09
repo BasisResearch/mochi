@@ -1,0 +1,13 @@
+[Unit]
+Description=nightly check that Mochi project %i's spec builds on its pinned Lean and the next ones (mochi-lean-versions, C29)
+
+[Service]
+Type=oneshot
+User=mochi
+Group=mochi
+Nice=15
+# two cold builds of spec/ beside the live daemon: bounded, and killed rather than the daemon
+MemoryMax=24G
+OOMScoreAdjust=500
+TimeoutStartSec=3h
+ExecStart=/srv/mochid/bin/mochi-lean-versions %i

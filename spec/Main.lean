@@ -1,3 +1,4 @@
+import Mochi.Remote.HeadCkW
 import Mochi.Impl.Fast.CkptB
 import Mochi.Crash.Cli
 import Mochi.Crash.Ckpt
@@ -325,6 +326,54 @@ def clone (url dir : String) : IO UInt32 := do
     if made then try IO.FS.removeDirAll dir catch _ => pure ()
   return code
 
+/-- `curl` GET of a URL's bytes. -/
+def httpGet (url : String) : IO (Except String ByteArray) := do
+  try
+    let args : Array String := #["-sS", "--fail-with-body", url]
+    let child ← IO.Process.spawn { cmd := "curl", args, stdin := .null, stdout := .piped, stderr := .piped }
+    let errTask ← IO.asTask child.stderr.readToEnd
+    let out ← child.stdout.readBinToEnd
+    let err ← IO.ofExcept errTask.get
+    if (← child.wait) = 0 then return .ok out
+    let text := ((String.fromUTF8? out).getD "").trimAscii
+    return .error s!"error: the remote refused or could not be reached ({err.trimAscii}) {text}\n"
+  catch e => return .error s!"error: {e}\n"
+
+/-- `mochi clone --head URL DIR`: main's files and its checkpoint, without history (C27-R-clone).
+The files are `HeadCk.cloneFiles` of the checkpoint the remote sent, which for the remote's
+state are main's bytes (`cloneFiles_eq`, `ckBody_ok`). -/
+def cloneHead (url dir : String) : IO UInt32 := do
+  let err ← IO.getStderr
+  let d : System.FilePath := dir
+  if ← pathExistsR (d / mochiDir) then err.putStr s!"error: {dir} already has a store\n"; return 1
+  match ← httpGet (Mochi.Remote.HeadCk.ckEndpoint url) with
+  | .error e => err.putStr e; return 1
+  | .ok b =>
+    let some ck := Mochi.Remote.HeadCk.ckB.decode b | do
+      err.putStr "error: malformed checkpoint from the remote\n"; return 1
+    let fs := Mochi.Remote.HeadCk.cloneFiles ck
+    if let some (p, _) := fs.find? (fun x => !Mochi.Remote.HeadCk.safePath x.1) then
+      let ps := String.intercalate "/" p
+      err.putStr s!"error: refusing the remote's checkpoint: unsafe path {ps}\n"; return 1
+    IO.FS.createDirAll (d / mochiDir)
+    let mut n := 0
+    let mut conflicted : List String := []
+    for (p, ob) in fs do
+      match ob with
+      | some bytes =>
+        let f := p.foldl (fun (acc : System.FilePath) (c : String) => acc / c) d
+        if let some par := f.parent then IO.FS.createDirAll par
+        IO.FS.writeBinFile f bytes
+        n := n + 1
+      | none => conflicted := String.intercalate "/" p :: conflicted
+    IO.FS.writeBinFile (d / Mochi.Remote.HeadCk.headckFile) b
+    IO.FS.writeFile (d / Mochi.Remote.remoteFile) (url ++ "\n")
+    (← IO.getStdout).putStr s!"cloned main from {url}: {n} files, change {ck.fp.changes}, history on the remote\n"
+    unless conflicted.isEmpty do
+      let cs := String.intercalate ", " conflicted.reverse
+      (← IO.getStdout).putStr s!"conflicted on main (not written): {cs}\n"
+    return 0
+
 /-- The remote a store was cloned from. -/
 def savedRemote : IO (Option String) := do
   let f : System.FilePath := Mochi.Remote.remoteFile
@@ -333,6 +382,8 @@ def savedRemote : IO (Option String) := do
 def run (args : List String) : IO UInt32 := do
   -- remote commands (C18)
   match args with
+  | ["clone", "--head", url] => return ← cloneHead url "."
+  | ["clone", "--head", url, dir] => return ← cloneHead url dir
   | ["clone", url] => return ← clone url "."
   | ["clone", url, dir] => return ← clone url dir
   | "pull" :: rest =>

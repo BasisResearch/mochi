@@ -1,0 +1,96 @@
+#!/bin/sh
+# Nightly (mochi-lean-versions@mochi.timer, run as mochi): does Mochi's spec at main's head
+# build, with every exe, impl_check passing and no sorry, on its pinned Lean and on each
+# toolchain listed in /etc/mochid/lean-versions? (C29; the lead's decision C29-D1: nightly,
+# not per landing.) Checks out head from a snapshot of the store (as mochi-statement-check
+# does) and runs that head's tools/lean_versions_check.sh with the toolchains in
+# /opt/mochi-lean (no elan; C29-D2 keeps them apart from root's elan).
+#
+# Each verdict is appended to $WWW/lean-versions/NAME.json (the last 100), served with the
+# forge. The board gets it when the outcome changes: a failure (or a different failure)
+# lands board item C29-LV with state "decide"; the first pass after a failure lands it again
+# with state "done". The same outcome night after night lands nothing. Landing uses the
+# project's token (/etc/mochid/tokens/NAME) and goes to $MOCHI_URL as agent lean-versions.
+# Only Mochi's own store has the board (coord/tasks.json); for other projects the verdict is
+# only logged. Logs of the last run stay in /var/lib/mochi/lean-versions/last.
+set -u
+. /srv/mochid/bin/mochi-project-env
+project "${1:-mochi}" || exit 1
+WWW=${MOCHI_WWW:-/var/www/mochi}
+W=${MOCHI_LV_STATE:-/var/lib/mochi/lean-versions}
+LEAN=${MOCHI_LEAN:-/opt/mochi-lean}
+CONF=${MOCHI_LEAN_VERSIONS:-/etc/mochid/lean-versions}
+URL=${MOCHI_URL:-https://mochi.kirancodes.me}
+mkdir -p "$W" "$WWW/lean-versions"
+exec 9>>"$W/lock"; flock -n 9 || { echo "mochi-lean-versions: already running"; exit 0; }
+S=$(mktemp -d "$W/run.XXXXXX"); trap 'rm -rf "$S"' EXIT
+snapshot "$S"
+n=lv-$(date +%s)
+(cd "$S" && $BIN/mochi workspace new "$n" --base head >/dev/null 2>&1) || { echo "mochi-lean-versions: no checkout of head" >&2; exit 1; }
+WS=$S/ws/$n
+at=$(cat "$WS/.mochi/base")
+pin=$(cat "$WS/spec/lean-toolchain")
+next=$(grep -v '^[[:space:]]*#' "$CONF" 2>/dev/null | grep -v "^[[:space:]]*$" | grep -vx "$pin" | tr '\n' ' ')
+rm -rf "$W/last"; mkdir -p "$W/last"
+t0=$(date +%s)
+# shellcheck disable=SC2086
+out=$(HOME=$W PATH=/usr/bin:/bin MOCHI_LEAN_ROOT=$LEAN MOCHI_LV_DIR=$W/last \
+      sh "$WS/tools/lean_versions_check.sh" "$pin" $next 2>&1); rc=$?
+secs=$(( $(date +%s) - t0 ))
+printf '%s\n' "$out" > "$W/last/summary.txt"
+# the outcome: one "toolchain: ok|FAIL|SKIP" line each (times and paths left out), or the refusal
+fp=$(printf '%s\n' "$out" | sed -n -E 's/^([^ ]+): (ok|FAIL|SKIP).*/\1: \2/p')
+[ -n "$fp" ] || fp="refused: $(printf '%s\n' "$out" | head -1)"
+python3 - "$WWW/lean-versions/$NAME.json" "$at" "$rc" "$secs" "$out" <<'PY'
+import json, sys, time
+p, at, rc, secs, out = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4]), sys.argv[5]
+try: log = json.load(open(p))
+except Exception: log = []
+log.append({"at": at, "date": int(time.time()), "exit": rc, "secs": secs, "lines": out.splitlines()[:60]})
+open(p + ".new", "w").write(json.dumps(log[-100:], indent=1) + "\n")
+import os; os.replace(p + ".new", p)
+PY
+echo "mochi-lean-versions: change $at, exit $rc, ${secs}s"; printf '%s\n' "$out"
+# the board: only when the outcome changed
+[ "$NAME" = mochi ] || exit $rc
+last=$(cat "$W/posted" 2>/dev/null || echo "none")
+if [ $rc = 0 ]; then
+  case "$last" in none|ok) exit 0;; esac
+  state=done
+else
+  [ "$last" = "$fp" ] && exit $rc
+  state=decide
+fi
+TOK=/etc/mochid/tokens/$NAME; [ -r "$TOK" ] || TOK=/etc/mochid/token
+B=$(mktemp -d "$W/board.XXXXXX"); trap 'rm -rf "$S" "$B"' EXIT
+export MOCHI_TOKEN; MOCHI_TOKEN=$(cat "$TOK")
+cd "$B" || exit 1
+HOME=$W $BIN/mochi workspace new lv --base head --remote "$URL" >/dev/null || { echo "mochi-lean-versions: no board workspace" >&2; exit 1; }
+python3 - "$B/ws/lv/coord/tasks.json" "$state" "$at" "$out" "$(date -u +%Y-%m-%d)" <<'PY' || exit 1
+import json, sys
+p, state, at, out, day = sys.argv[1:6]
+raw = open(p).read(); d = json.loads(raw)
+lines = out.splitlines()
+failed = [l.split(": ")[0] for l in lines if ": FAIL" in l or ": SKIP" in l] or [lines[0] if lines else "no output"]
+if state == "decide":
+    title = f"Nightly Lean-version check fails at change {at}: " + ", ".join(failed)
+    detail = (f"mochi-lean-versions on the box, {day}, change {at}. Output: " + " / ".join(lines[:25]) +
+              f" Logs: /var/lib/mochi/lean-versions/last on the box. Reproduce: tools/lean_versions_check.sh <toolchain> (docs/lean-bump.md).")
+else:
+    title = f"Nightly Lean-version check passes again at change {at}"
+    detail = f"mochi-lean-versions on the box, {day}, change {at}: " + " / ".join(lines[:10])
+item = {"group": "Proof-aware (Lean)", "id": "C29-LV", "title": title, "owner": "lead", "state": state,
+        "blocked_on": "", "dep": ["C29"], "crit": False, "detail": detail}
+ids = [t.get("id") for t in d]
+if "C29-LV" in ids:
+    d[ids.index("C29-LV")] = item
+else:
+    after = max([i for i, x in enumerate(ids) if str(x).startswith("C29")], default=len(d) - 1)
+    d.insert(after + 1, item)
+indent = 1 if raw.startswith("[\n {") else 2
+open(p, "w").write(json.dumps(d, indent=indent, ensure_ascii=False) + "\n")
+PY
+if HOME=$W $BIN/mochi land --agent lean-versions --intent "Board C29-LV: nightly Lean-version check at change $at: $state" lv --remote "$URL"; then
+  if [ $rc = 0 ]; then echo ok > "$W/posted"; else printf '%s\n' "$fp" > "$W/posted"; fi
+fi
+exit $rc

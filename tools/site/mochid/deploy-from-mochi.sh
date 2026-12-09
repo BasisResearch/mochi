@@ -6,10 +6,10 @@
 # canonical store), builds mochi, mochid and mogi there, points /srv/mochid-src
 # at that checkout and runs install.sh, then restarts whichever mochid mode is
 # enabled, publishes the linux client and the source for `mochi upgrade`
-# (publish-clients.sh), and last installs the statement check (install-statements.sh,
-# which never stops a deploy). If the wire protocol's version changed, it says so. From the
-# MBP, run deploy.sh instead: it runs this, then adds the macOS client. Undo: the
-# previous binaries are kept in /root/bin-prev.
+# (publish-clients.sh), and last installs the statement check (install-statements.sh) and the
+# nightly Lean-version check (install-lean-versions.sh), neither of which stops a deploy.
+# If the wire protocol's version changed, it says so. From the MBP, run deploy.sh instead:
+# it runs this, then adds the macOS client. Undo: the previous binaries are kept in /root/bin-prev.
 set -e
 export HOME=/root PATH=/root/.elan/bin:$PATH
 B=/srv/mochi-build; M=/srv/mochid/bin/mochi; URL=http://127.0.0.1:7878
@@ -45,6 +45,8 @@ done
 sh /srv/mochid-src/tools/site/mochid/publish-clients.sh /srv/mochid-src
 # last, so it never stops a deploy: the check of spec/'s pinned statements (builds leanfacts once)
 sh /srv/mochid-src/tools/site/mochid/install-statements.sh || echo "*** the statement check did not install: run install-statements.sh"
+# and the nightly Lean-version check (C29-D1), also never stopping a deploy
+sh /srv/mochid-src/tools/site/mochid/install-lean-versions.sh || echo "*** the nightly Lean-version check did not install: run install-lean-versions.sh"
 echo "deployed Mochi head (checkout $n, read-only; clients are build $build)"
 if [ "$vold" != "$vnew" ]; then
   echo "*** THE WIRE PROTOCOL CHANGED (version ${vold:-?} -> ${vnew:-?}): old clients are refused with"

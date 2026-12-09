@@ -1,4 +1,5 @@
 import Mochi.Hot.PastCk
+import Mochi.Hot.Dedup
 import Mochi.Impl.Agent.Cli
 
 /-!
@@ -131,5 +132,65 @@ theorem droppedH_eq (src : Mochi.Forge.Repo.Src) : droppedH src = Mochi.Impl.Age
   unfold droppedH droppedByH
   simp only [settlesH_eq]
   rfl
+
+end Mochi.Impl.Agent
+
+namespace Mochi.Impl.Agent
+open Mochi Mochi.Impl Mochi.Impl.Fast Mochi.Impl.Cli
+
+/-- A landing's own inodes: those it writes or removes. -/
+def ownInode (c : Change R) (f : Nat) : Bool := decide (fileKey f ∈ c.writes) || removesB c f
+
+/-- `droppedH` on the written inodes that pass `q` only (listed once each by a hash
+set, `writtenInodesH_eq`). -/
+def droppedOn (src : Mochi.Forge.Repo.Src) (q : Nat → Bool) : List (Nat × List ChangeId) :=
+  ((writtenInodesH src).filter q).filterMap fun f =>
+    if gone src f then match droppedByH src f with
+      | [] => none
+      | cs => some (f, cs)
+    else none
+
+theorem filter_filterMap_restrict {α β : Type} (g : α → Option β) (P : β → Bool) (q : α → Bool) :
+    ∀ L : List α, (∀ a ∈ L, ∀ b, g a = some b → P b = true → q a = true) →
+      ((L.filter q).filterMap g).filter P = (L.filterMap g).filter P
+  | [], _ => rfl
+  | a :: L, h => by
+    have ih := filter_filterMap_restrict g P q L (fun x hx => h x (List.mem_cons_of_mem _ hx))
+    by_cases hq : q a = true
+    · simp only [List.filter_cons, hq, ↓reduceIte, List.filterMap_cons]
+      cases g a <;> simp [List.filter_cons, ih]
+    · have hqf : q a = false := by simpa using hq
+      simp only [List.filter_cons, hqf, Bool.false_eq_true, ↓reduceIte, List.filterMap_cons]
+      cases hg : g a with
+      | none => simpa using ih
+      | some b =>
+        have hP : P b = false := by
+          cases hb : P b
+          · rfl
+          · exact absurd (h a (List.mem_cons_self) b hg hb) (by simp [hqf])
+        simp [List.filter_cons, hP, ih]
+
+/-- **The dropped edits a landing reports depend only on its own inodes**,
+provided every change listed as dropping `f` under `c`'s id writes `f` as `c`
+does (true when ids are unique: `lost_on_twin`). -/
+theorem lost_on (src : Mochi.Forge.Repo.Src) (c : Change R)
+    (hw : ∀ f, (droppedByH src f).contains c.id = true → fileKey f ∈ c.writes) :
+    (droppedOn src (ownInode c)).filter (fun (f, cs) => removesB c f || cs.contains c.id) =
+      (droppedH src).filter (fun (f, cs) => removesB c f || cs.contains c.id) := by
+  unfold droppedOn droppedH
+  rw [writtenInodesH_eq]
+  apply filter_filterMap_restrict
+  intro f _ b hg hP
+  unfold ownInode
+  split at hg
+  · split at hg
+    · cases hg
+    · next cs hcs =>
+      cases hg
+      simp only [Bool.or_eq_true] at hP
+      rcases hP with h | h
+      · simp [h]
+      · simp [hw f h]
+  · cases hg
 
 end Mochi.Impl.Agent

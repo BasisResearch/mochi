@@ -18,6 +18,19 @@ prints the first errors and the number of deprecation warnings, and keeps the lo
 never downloads a toolchain (unless `MOCHI_LEAN_INSTALL=1`), and it refuses to build with
 less than 20 GB free (`MOCHI_MIN_FREE_GB`).
 
+## The nightly check on the box
+
+`mochi-lean-versions@mochi.timer` (installed by `tools/site/mochid/install-lean-versions.sh`,
+which every deploy runs) checks main's head every night at about 03:17 as user `mochi`. It
+builds with the pin and with each toolchain listed in `/etc/mochid/lean-versions`; on the first
+install that list is the newest Lean elan has on the box (v4.37.0-rc1 today). To follow a new
+release candidate, edit that file and rerun the install script, which copies the toolchain into
+`/opt/mochi-lean`. Every run is logged in `/var/www/mochi/lean-versions/mochi.json`, with the
+logs of the last run in `/var/lib/mochi/lean-versions/last`. When the outcome changes, the
+board shows it as item C29-LV: state "decide" on a failure, "done" on the first pass after
+one. It runs nightly rather than per landing (the lead's decision C29-D1): two cold builds
+take about five minutes.
+
 ## The recipe (one landing)
 
 From a fresh workspace, `mochi workspace new bump-lean --base head`:

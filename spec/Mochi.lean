@@ -99,6 +99,9 @@ import Mochi.Remote.Idem
 import Mochi.Remote.Daemon
 import Mochi.Remote.WsNewB
 import Mochi.Remote.Rix
+import Mochi.Remote.Flat
+import Mochi.Remote.HeadCk
+import Mochi.Remote.HeadCkW
 import Mochi.Remote.Limits
 import Mochi.Remote.Http
 import Mochi.Remote.Upgrade
@@ -122,3 +125,8 @@ import Mochi.Hot.StoreOrd
 import Mochi.Hot.ReplayOk
 import Mochi.Hot.ReplyH
 import Mochi.Hot.ReplyHot
+import Mochi.Hot.Dedup
+import Mochi.Hot.ReportEq
+import Mochi.Hot.ReplyOwn
+import Mochi.Hot.Wire
+import Mochi.Remote.HotPlan
