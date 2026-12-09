@@ -35,7 +35,9 @@ install -d -o mochi -g mochi -m 700 /var/lib/mochi/.ssh
 runuser -u mochi -- sh -c 'ssh-keygen -F github.com -f /var/lib/mochi/.ssh/known_hosts >/dev/null || ssh-keyscan -t ed25519 github.com >> /var/lib/mochi/.ssh/known_hosts 2>/dev/null'
 chgrp mochi /var/www/mochi; chmod g+w /var/www/mochi
 [ ! -f /var/www/mochi/forge.html ] || chgrp mochi /var/www/mochi/forge.html
-for u in mochid.socket mochid@.service mochid-project@.service mochi-mirror@.path mochi-mirror@.service \
+# mochid.service too, so a deploy refreshes its flags (--hot, board C27-G) instead of keeping a stale
+# unit; installing the file does not enable it (the socket mode below stays as it was)
+for u in mochid.service mochid.socket mochid@.service mochid-project@.service mochi-mirror@.path mochi-mirror@.service \
     mochi-github-sync@.service mochi-github-sync@.timer; do install -m 644 "$D/$u" /etc/systemd/system/; done
 systemctl daemon-reload
 # the daemon (switch-daemon.sh) and the per-connection socket both listen on 7878: keep whichever is enabled

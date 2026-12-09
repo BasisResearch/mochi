@@ -56,6 +56,11 @@ lean_exe factscheck where
   root := `FactsCheck
   supportInterpreter := true
 
+/-- C28: a store's history regrouped for the compression benchmark (`HistDump.lean`,
+docs/history-compression.md). Reads only. -/
+lean_exe histdump where
+  root := `HistDump
+
 /-- `leanfacts`: the elaborated facts of a Mochi store (C17). Linked against
 Lean's own libraries, which is why it is its own executable and not a
 subcommand of `mochi`. -/

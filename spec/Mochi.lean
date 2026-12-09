@@ -100,8 +100,11 @@ import Mochi.Remote.Daemon
 import Mochi.Remote.WsNewB
 import Mochi.Remote.Rix
 import Mochi.Remote.Flat
+import Mochi.Remote.FlatReads
+import Mochi.Remote.Bix
 import Mochi.Remote.HeadCk
 import Mochi.Remote.HeadCkW
+import Mochi.Remote.HeadCkS
 import Mochi.Remote.Limits
 import Mochi.Remote.Http
 import Mochi.Remote.Upgrade
@@ -112,6 +115,7 @@ import Mochi.BuildCache.Core
 import Mochi.BuildCache.Proof
 import Mochi.BuildCache.Multi
 import Mochi.BuildCache.MultiProof
+import Mochi.Cold.Group
 import Mochi.Spec.Version
 import Mochi.Impl.Agent.LinearHead
 import Mochi.Hot.Stale
@@ -130,3 +134,5 @@ import Mochi.Hot.ReportEq
 import Mochi.Hot.ReplyOwn
 import Mochi.Hot.Wire
 import Mochi.Remote.HotPlan
+import Mochi.Hot.MergeOn
+import Mochi.Hot.Gate

@@ -1,4 +1,5 @@
 import Mochi.Remote.HeadCkW
+import Mochi.Remote.HeadCkS
 import Mochi.Impl.Fast.CkptB
 import Mochi.Crash.Cli
 import Mochi.Crash.Ckpt
@@ -339,39 +340,118 @@ def httpGet (url : String) : IO (Except String ByteArray) := do
     return .error s!"error: the remote refused or could not be reached ({err.trimAscii}) {text}\n"
   catch e => return .error s!"error: {e}\n"
 
-/-- `mochi clone --head URL DIR`: main's files and its checkpoint, without history (C27-R-clone).
-The files are `HeadCk.cloneFiles` of the checkpoint the remote sent, which for the remote's
-state are main's bytes (`cloneFiles_eq`, `ckBody_ok`). -/
+/-- Read exactly `n` bytes (fewer only at the end of the stream), copying them to `keep`. -/
+def readExact (src keep : IO.FS.Handle) (n : Nat) : IO ByteArray := do
+  let mut out := ByteArray.emptyWithCapacity n
+  while out.size < n do
+    let chunk ← src.read (min (n - out.size) 262144).toUSize
+    if chunk.isEmpty then break
+    keep.write chunk
+    out := out ++ chunk
+  return out
+
+/-- Copy `n` bytes to `keep` without holding them; whether all came. -/
+def skipExact (src keep : IO.FS.Handle) (n : Nat) : IO Bool := do
+  let mut left := n
+  while left > 0 do
+    let chunk ← src.read (min left 262144).toUSize
+    if chunk.isEmpty then return false
+    keep.write chunk
+    left := left - chunk.size
+  return true
+
+/-- A frame's length (`encNat`, ended by a byte below 128), read a byte at a time;
+`none` at the end of the stream, `some none` if it ends inside the length. -/
+def readLen (src keep : IO.FS.Handle) : IO (Option (Option Nat)) := do
+  let mut bs := ByteArray.empty
+  repeat
+    let b ← src.read 1
+    if b.isEmpty then return if bs.isEmpty then none else some none
+    keep.write b
+    bs := bs ++ b
+    if b[0]! < 128 then break
+  return some ((Mochi.Impl.BCodec.decNatB bs 0).bind fun (n, j) => if j == bs.size then some n else none)
+
+/-- The frames of a stream (`HeadCk.unframes`), as they arrive: frame `i` goes to `k i`, or is
+only copied to `keep` when `skip i`. Every byte read is copied to `keep`. The count of frames. -/
+def eachFrame (src keep : IO.FS.Handle) (skip : Nat → Bool) (k : Nat → ByteArray → IO (Except String Unit)) :
+    IO (Except String Nat) := do
+  let mut i := 0
+  repeat
+    match ← readLen src keep with
+    | none => break
+    | some none => return .error "the stream ended inside a frame's length"
+    | some (some n) =>
+      if skip i then
+        unless ← skipExact src keep n do return .error "the stream ended inside a frame"
+      else
+        let p ← readExact src keep n
+        if p.size != n then return .error "the stream ended inside a frame"
+        match ← k i p with
+        | .error e => return .error e
+        | .ok () => pure ()
+      i := i + 1
+  return .ok i
+
+/-- `mochi clone --head URL DIR`: main's files, streamed one file at a time, and the stream kept as
+`.mochi/headck` (C27-R-clone). Each file is `fileOfRec` of its frame: for the remote's state,
+main's bytes (`streamFiles_eq`, `cloneFiles_eq`). -/
 def cloneHead (url dir : String) : IO UInt32 := do
   let err ← IO.getStderr
   let d : System.FilePath := dir
   if ← pathExistsR (d / mochiDir) then err.putStr s!"error: {dir} already has a store\n"; return 1
-  match ← httpGet (Mochi.Remote.HeadCk.ckEndpoint url) with
-  | .error e => err.putStr e; return 1
-  | .ok b =>
-    let some ck := Mochi.Remote.HeadCk.ckB.decode b | do
-      err.putStr "error: malformed checkpoint from the remote\n"; return 1
-    let fs := Mochi.Remote.HeadCk.cloneFiles ck
-    if let some (p, _) := fs.find? (fun x => !Mochi.Remote.HeadCk.safePath x.1) then
-      let ps := String.intercalate "/" p
-      err.putStr s!"error: refusing the remote's checkpoint: unsafe path {ps}\n"; return 1
-    IO.FS.createDirAll (d / mochiDir)
-    let mut n := 0
-    let mut conflicted : List String := []
-    for (p, ob) in fs do
-      match ob with
-      | some bytes =>
-        let f := p.foldl (fun (acc : System.FilePath) (c : String) => acc / c) d
-        if let some par := f.parent then IO.FS.createDirAll par
-        IO.FS.writeBinFile f bytes
-        n := n + 1
-      | none => conflicted := String.intercalate "/" p :: conflicted
-    IO.FS.writeBinFile (d / Mochi.Remote.HeadCk.headckFile) b
+  let made := !(← d.pathExists)
+  IO.FS.createDirAll (d / mochiDir)
+  let args : Array String := #["-sS", "--fail-with-body", Mochi.Remote.HeadCk.ckStreamEndpoint url]
+  let child ← IO.Process.spawn { cmd := "curl", args, stdin := .null, stdout := .piped, stderr := .piped }
+  let errTask ← IO.asTask child.stderr.readToEnd
+  let hdr ← IO.mkRef (none : Option Mochi.Remote.HeadCk.Hdr)
+  let written ← IO.mkRef 0
+  let conflicted ← IO.mkRef ([] : List String)
+  let r ← IO.FS.withFile (d / Mochi.Remote.HeadCk.headckFile) .write fun keep =>
+    -- frame 1, the tree, is kept in `.mochi/headck` and not decoded (the files do not need it)
+    eachFrame child.stdout keep (· == 1) fun _ p => do
+      match ← hdr.get with
+      | none =>
+        match Mochi.Remote.HeadCk.hdrB.decode p with
+        | none => return .error "malformed checkpoint header"
+        | some h => hdr.set (some h); return .ok ()
+      | some _ =>
+        match Mochi.Remote.HeadCk.recB.decode p with
+        | none => return .error "malformed file record"
+        | some rc =>
+          let (path, ob) := Mochi.Remote.HeadCk.fileOfRecB rc
+          if !Mochi.Remote.HeadCk.safePath path then
+            return .error s!"unsafe path {String.intercalate "/" path}"
+          match ob with
+          | some bytes =>
+            let f := path.foldl (fun (acc : System.FilePath) (c : String) => acc / c) d
+            if let some par := f.parent then IO.FS.createDirAll par
+            IO.FS.writeBinFile f bytes
+            written.modify (· + 1)
+          | none => conflicted.modify (String.intercalate "/" path :: ·)
+          return .ok ()
+  let code ← child.wait
+  let e ← IO.ofExcept errTask.get
+  let fail (m : String) : IO UInt32 := do
+    err.putStr m
+    try IO.FS.removeDirAll (d / mochiDir) catch _ => pure ()
+    if made then try IO.FS.removeDirAll d catch _ => pure ()
+    return 1
+  if code != 0 then
+    return ← fail s!"error: the remote refused or could not be reached ({e.trimAscii})\n"
+  match r, ← hdr.get with
+  | .error m, _ => fail s!"error: refusing the remote's checkpoint: {m}\n"
+  | .ok _, none => fail "error: the remote sent no checkpoint\n"
+  | .ok n, some h =>
+    if n != h.count + 2 then
+      return ← fail s!"error: the checkpoint was cut short ({n - 2} of {h.count} files)\n"
     IO.FS.writeFile (d / Mochi.Remote.remoteFile) (url ++ "\n")
-    (← IO.getStdout).putStr s!"cloned main from {url}: {n} files, change {ck.fp.changes}, history on the remote\n"
-    unless conflicted.isEmpty do
-      let cs := String.intercalate ", " conflicted.reverse
-      (← IO.getStdout).putStr s!"conflicted on main (not written): {cs}\n"
+    (← IO.getStdout).putStr s!"cloned main from {url}: {← written.get} files, change {h.fp.changes}, history on the remote\n"
+    let cs ← conflicted.get
+    unless cs.isEmpty do
+      let l := String.intercalate ", " cs.reverse
+      (← IO.getStdout).putStr s!"conflicted on main (not written): {l}\n"
     return 0
 
 /-- The remote a store was cloned from. -/

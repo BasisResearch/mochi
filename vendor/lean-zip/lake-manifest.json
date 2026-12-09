@@ -1,0 +1,13 @@
+{"version": "1.2.0",
+ "packagesDir": ".lake/packages",
+ "packages":
+ [{"type": "path",
+   "scope": "",
+   "name": "zipCommon",
+   "manifestFile": "lake-manifest.json",
+   "inherited": false,
+   "dir": "../lean-zip-common",
+   "configFile": "lakefile.lean"}],
+ "name": "«lean-zip»",
+ "lakeDir": ".lake",
+ "fixedToolchain": false}

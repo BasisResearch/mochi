@@ -2,6 +2,7 @@ import Mochi.Remote.Http
 import Mochi.Remote.Proc
 import Mochi.Remote.Daemon
 import Mochi.Remote.HotPlan
+import Mochi.Hot.Gate
 import Mochi.Remote.Limits
 import Mochi.Remote.Projects
 import Mochi.Shell.Store
@@ -14,7 +15,10 @@ import Std.Sync.Channel
 import Mochi.Remote.WireB
 import Mochi.Remote.Rix
 import Mochi.Remote.Flat
+import Mochi.Remote.FlatReads
+import Mochi.Remote.Bix
 import Mochi.Remote.HeadCkW
+import Mochi.Remote.HeadCkS
 
 /-!
 # The `mochid` executable: the I/O shell (C18)
@@ -124,6 +128,8 @@ structure Job where
   req : Req
   rt : Http.Route
   answer : IO.Promise ByteArray
+  /-- the engine path the worker took, for the journal line -/
+  path : IO.Ref String
 
 /-- A request in flight, for its journal line (C27): its kind, when it started
 (monotonic ms), resident memory then and the most seen since (bytes, sampled
@@ -155,6 +161,11 @@ structure Daemon where
   rix : IO.Ref (Option Rix.Rix)
   /-- each live file's flattened lines, for the last snapshot a read used (`Remote.Flat`) -/
   flat : IO.Ref (Option Flat.Flat)
+  /-- the writers of each key, for the last snapshot a blame used (`Flat.Bix`) -/
+  bix : IO.Ref (Option Flat.Bix)
+  /-- `--hot`: this store's provenance was verified (board C27-G), so landings and refresh
+  may plan on the hot state when the runtime checkers pass (`planOnG`, `gateOn`) -/
+  prov : Bool
 
 def wallMs : IO Nat := return (← Std.Time.Timestamp.now).toMillisecondsSinceUnixEpoch.toInt.toNat
 
@@ -184,13 +195,11 @@ def reqKind : Req → String
   | .forge q => "forge:" ++ queryKind q
   | .search .. => "search"
 
-/-- Which engine path a request took (C27): a landing plans on the hot state
-(`planOnH`), a resolve still through the history (the replay), a `workspace new`
-as bytes from the head texts (`WsNewB.planOnB`). -/
+/-- The engine path of a request before the worker says otherwise (C27-G): the worker
+sets `hot` or `history` for a landing or refresh from the gate (`gateOn`), and
+`bytes` or `merge` for `workspace new`. -/
 def reqPath : Req → String
-  | .agent (.land ..) _ => "hot"
   | .agent (.resolve ..) _ => "history"
-  | .agent (.wsNew ..) _ => "bytes"
   | _ => "-"
 
 def beginReq (d : Daemon) (kind : String) (capped : Bool) : IO Nat := do
@@ -232,6 +241,7 @@ partial def worker (d : Daemon) (mk : Nat → Req → Snap → Plan) (s : DState
           WsNewB.planOnB job.now job.rt job.req S)
         d.planning.set none
         if b.isNone then
+          job.path.set "bytes"
           discard <| performAll srv
           job.answer.resolve bytes
           return ← worker d mk s none
@@ -239,6 +249,13 @@ partial def worker (d : Daemon) (mk : Nat → Req → Snap → Plan) (s : DState
           -- a plan with a batch goes through the machine as before
           pure ()
     d.planning.set (some (← IO.monoMsNow, ← residentBytes, job))
+    if let .agent cmd _ := job.req then
+      match cmd with
+      | .land .. | .refresh .. =>
+        let g := match ← d.snap.get with | some S => gateOn d.prov S | none => false
+        job.path.set (if g then "hot" else "history")
+      | .wsNew .. => job.path.set "merge"
+      | _ => pure ()
     -- the plan is computed by this task, while `planning` is set (the caps apply)
     let t0 ← IO.monoMsNow
     let s' ← IO.wait (Task.spawn (prio := .dedicated) fun _ => k (job.now, job.req))
@@ -288,10 +305,22 @@ def flatFor (d : Daemon) (S : Snap) : IO Flat.Flat := do
     d.flat.set (some fl)
     return fl
 
-/-- A read's reply: from the flattened lines (files, conflicts), the index (change list,
+/-- The writers index for snapshot `S` (`Flat.readBl_eq`), kept as `flatFor` keeps the lines. -/
+def bixFor (d : Daemon) (S : Snap) : IO Flat.Bix := do
+  match S.st with
+  | .error _ => return Flat.Bix.none
+  | .ok st =>
+    if let some bx ← d.bix.get then
+      if bx.fits st then return bx
+    let bx := Flat.Bix.of st
+    d.bix.set (some bx)
+    return bx
+
+/-- A read's reply: from the flattened lines (files, conflicts, tree, raw, blame, one change; `Flat.readFl2_eq`, `Flat.readBl_eq`), the index (change list,
 history) or `planOn` (`Flat.readFl_eq`, `Rix.readIx_eq`, `readFl_other`, `readIx_other`). -/
 def readReply (d : Daemon) (now : Nat) (rt : Http.Route) (req : Req) (S : Snap) : IO ByteArray := do
-  if Flat.usesFl req then return Flat.readFl now rt req S (← flatFor d S)
+  if Flat.usesBl req then return Flat.readBl now rt req S (← flatFor d S) (← bixFor d S)
+  if Flat.usesFl2 req then return Flat.readFl2 now rt req S (← flatFor d S)
   if Rix.usesIx req then return Rix.readIx now rt req S (← rixFor d S)
   return renderB rt (planOn now req S).reply
 
@@ -375,6 +404,14 @@ def handle (d : Daemon) (c : TCP.Socket.Client) : IO Unit := do
       let deadline := t1 + L.bodyGraceMs + h.contentLength * 1000 / L.bodyRate
       let some body ← readBodyBy c h.contentLength deadline (acc.extract n acc.size)
         | sendClose c (Http.response 400 "text/plain" "short or slow body\n".toUTF8.toList)
+      if HeadCk.isCkStream h then
+        -- a head clone, as a stream of files (`HeadCk.streamFiles_eq`)
+        let some S ← d.snap.get | sendClose c (busy "the store is not loaded yet\n")
+        let rid ← beginReq d "headck" true
+        let fl ← flatFor d S
+        sendCloseB c (HeadCk.ckStreamReplyB S fl)
+        endReq d rid "/api/headck?stream" "answered"
+        return
       if HeadCk.isCkGet h then
         -- a head clone: main's checkpoint, from the flattened lines (`HeadCk.ckBody_ok`)
         let some S ← d.snap.get | sendClose c (busy "the store is not loaded yet\n")
@@ -392,10 +429,11 @@ def handle (d : Daemon) (c : TCP.Socket.Client) : IO Unit := do
         | .land, .agent .. =>
           let rid ← beginReq d (reqKind req) false
           let p ← IO.Promise.new
-          let job : Job := ⟨← wallMs, req, rt, p⟩
+          let pathRef ← IO.mkRef (reqPath req)
+          let job : Job := ⟨← wallMs, req, rt, p, pathRef⟩
           let _ ← d.jobs.send job
           sendCloseB c (← IO.wait p.result!)
-          endReq d rid (reqPath req) "answered"
+          endReq d rid (← pathRef.get) "answered"
         | _, _ =>
           let rid ← beginReq d (reqKind req) true
           serveRead d c rt req
@@ -490,8 +528,9 @@ def serve (args : List String) : IO UInt32 := do
   let active ← IO.mkRef ({} : Std.HashMap Nat ReqRec)
   let rix ← IO.mkRef (none : Option Rix.Rix)
   let flat ← IO.mkRef (none : Option Flat.Flat)
-  let d : Daemon := { L := limitsOf args, tok := tok, load, snap, jobs, planning, reading, nextId, active, rix, flat }
-  let _ ← IO.asTask (prio := .dedicated) (worker d planOnH dInit none)
+  let bix ← IO.mkRef (none : Option Flat.Bix)
+  let d : Daemon := { L := limitsOf args, tok := tok, load, snap, jobs, planning, reading, nextId, active, rix, flat, bix, prov := args.contains "--hot" }
+  let _ ← IO.asTask (prio := .dedicated) (worker d (planOnG d.prov) dInit none)
   -- boot (recovery) runs on the worker; serve once the first snapshot is published
   let mut waited := 0
   while (← d.snap.get).isNone do
@@ -500,7 +539,7 @@ def serve (args : List String) : IO UInt32 := do
   let srv ← TCP.Socket.Server.mk
   srv.bind (.v4 ⟨IPv4Addr.ofParts 127 0 0 1, (parsePort args).toUInt16⟩)
   srv.listen 1024
-  logD s!"ready on 127.0.0.1:{parsePort args} (boot {waited} ms)"
+  logD s!"ready on 127.0.0.1:{parsePort args} (boot {waited} ms; hot paths {if d.prov then "on behind the runtime checkers (--hot)" else "off: provenance not verified"})"
   acceptLoop d srv
   unlockStore lock
   return 0

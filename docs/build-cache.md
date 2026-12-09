@@ -109,3 +109,42 @@ rebuilt.
   that is the lead's call.
 - Garbage collection and toolchains: `mochi build-cache gc --budget SIZE` and `mochi toolchain gc` (C29, `docs/multi-lean.md`).
 - Blobs are not compressed in transit (Caddy compresses only text types).
+
+## Closing C15a (plan, multilean, 2026-12-09)
+
+What the board's done-when still needs, and how:
+
+1. **No rebuild at all.** The last end-to-end check (C29-R1, change 180) placed 2,592 files
+   and Lake then rebuilt 3 modules, because head had moved since the cache was filled
+   (change 178). The test: on the box, fill the cache from a scratch checkout of head H;
+   on the MBP, with an empty machine cache, make a fresh workspace at H, run `get`, then
+   `lake build`, which must compile nothing (no `Built` line for a module; executables are
+   relinked, as above). Any module it does compile is a bug to find and fix (an input the
+   key misses, or an output `put` doesn't record).
+2. **Keep the cache at head.** A fresh workspace is on head, so the cache must have head's
+   entries: fill it after landings. Proposal (C15a-D1): a systemd unit beside
+   `mochi-after-land`, triggered by the same path unit. It runs `get`, `lake build` (only
+   the modules the landing changed) and `put` in a scratch checkout of head, under `nice`,
+   one run at a time, and repeats while the log keeps changing. It is installed by the
+   deploy's install step, idempotent, like `install-lean-versions.sh`. It talks to the
+   store only through a snapshot (`mochi-project-env`), never to mochid.
+3. **The cache is a function of the log**, in `spec/Mochi/BuildCache/Log.lean`. Lake is
+   modelled as a parameter `build : Tree → List Step` whose records name only inputs from
+   the tree they were built from (Lake's trace hashing, already in `docs/TCB.md`). The
+   cache the after-land unit builds is `cacheOf build ts`: `putAppend` folded over the
+   trees it filled from, in landing order. Statements, brute-forced first by extending
+   `tools/build_cache_check.py`:
+   - `cacheOf_sound`: from any workspace, `get` uses an entry only when its inputs are the
+     workspace's (`get_sound`, which holds for every index);
+   - `cacheOf_complete`: for every tree `t` in `ts`, a fresh workspace of `t` gets every
+     record `build t` produced. Entries are only appended, so a later landing never takes
+     an earlier change's entries away; this needs the existing no-collision assumption
+     (keys are hashes of their inputs);
+   - `cacheOf_snoc`: one run of the unit after a landing is `cacheOf` of the log with that
+     landing's tree appended, so running per landing or catching up several at once gives
+     the same cache for the trees it filled from.
+
+   Eviction (`build-cache gc`, C29) keeps soundness (every index is sound) but drops
+   completeness for evicted entries; the statements are about a cache that hasn't been
+   collected since those changes were filled.
+4. **Measure** cold and cached builds of head on the box again, with zero rebuilds.

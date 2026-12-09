@@ -96,8 +96,12 @@ cmp K/.mochi/log K.log || fail "diverged pull changed the store"
 echo "clone/pull: byte-identical to the server; diverged pull refused"
 
 # the forge over HTTP
-curl -sf $URL/api/forge/changes | python3 -c 'import json,sys; d=json.load(sys.stdin); assert len(d["changes"]) >= 8' \
-  || fail "forge changes"
+# the change list served is the one `mochi forge changes` prints for a clone of the server's store
+# now (the stores diverged from L above), and holds the workflow's changes other than merges
+curl -sf $URL/api/forge/changes > served.json || fail "forge changes"
+$M clone $URL FC >/dev/null && (cd FC && $M forge changes) > local.json || fail "forge changes: clone"
+python3 -c 'import json; s=json.load(open("served.json")); l=json.load(open("local.json")); assert s == l, "served differs from local"; assert len(s["changes"]) >= 7' \
+  || fail "forge changes (served differs from a clone's, or too few)"
 curl -sf $URL/api/forge/blame/lib.py | grep -q '"hunks"' || fail "forge blame"
 [ "$(curl -s -o /dev/null -w '%{http_code}' $URL/api/forge/nope)" = 404 ] || fail "forge 404"
 [ "$(curl -s -o /dev/null -w '%{http_code}' -X POST --data-binary 'junk' $URL/api/v1)" = 200 ] || fail "junk"

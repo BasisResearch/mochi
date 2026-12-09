@@ -419,6 +419,26 @@ The lead decided D6 (2026-12-09): the C shim is trusted, limited to pty creation
 
 Errors are Lean IO errors that carry the `errno` and a name, never NULL: Lean's decoder dereferences the name for some errnos, which crashed the first test run.
 
+## lean-zip (C28, `vendor/lean-zip`, `vendor/lean-zip-common`; `vendor/README.md`)
+
+The vendored DEFLATE/zlib codec. Its round-trip theorem
+`Zip.Native.zlib_decompressSingle_compress` and both codec functions rest only on
+`propext`, `Classical.choice` and `Quot.sound` (the upstream `bv_decide` proofs are
+re-proved in the kernel). What the compiled code trusts beyond the proofs:
+
+| Trusted | Why it is trusted | What it could break |
+|---|---|---|
+| `@[extern]` byte-array primitives in `lean-zip/c/` (`lean_zip_uget_u32le`/`u64le`, `uset_*` (their copy-on-write step adapted to Lean v4.34.1, `vendor/README.md`), `push_u64le`, `uint32_log2_clz`, `ctz64`, `byte_array_copy_within`, `extend_within`, `presize`, `copy_within_at`, `copy_within_at_u`) | Each computes what its Lean reference body computes (the theorems are about those bodies); upstream checks each against its body in `ZipTest` sweeps | encoding and decoding |
+| `@[implemented_by]` in `Zip/Native/Deflate.lean`: `distCodeWord` by `distCodeWordBytesImpl`, `lz77ChainLazyIterPMergedH3`/`NoH3` by their `…Native` loops | Compiled code runs these unproved loops in place of the proved matchers (upstream: differential tests in `ZipTest/PackedTokens.lean`) | **encoding only**: the decoder has no such substitution |
+| `lean-zip-common/c/io_ffi.c` (`lean_handle_seek`, `lean_handle_file_size`, `lean_create_symlink`) | File-handle shims; Mochi's history compression does not call them | nothing Mochi uses |
+
+**Consequence for Mochi (to be kept when the cold log is wired in, C28-R1):** a writer must
+decompress every segment it compresses, with the proved decoder, and compare the result
+with the input before the segment replaces anything. Then the encoder's unproved loops can
+only cost compression, never data: a segment is kept only if the decoder gives back
+exactly its input. What remains trusted for data is the decoder as compiled, which is the
+proved code plus the C primitives in the first row.
+
 ## Test drivers (not shipped)
 
 `spec/GitTest.lean` (`gittest`), `spec/ImplCheck.lean` (`impl_check`, the

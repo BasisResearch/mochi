@@ -246,3 +246,32 @@ the merge.
    `lake-manifest.json` is *stored* as fields and `Store.fields_head` governs
    its content directly. Then a field conflict is the file's only conflict,
    and the lines kind stops seeing those two paths at all.
+
+## Closing C15c (plan, multilean, 2026-12-09)
+
+Checked on head (change 201): `tools/fields_check.py` passes (110,453 histories, 0 bad),
+and F1–F9, L1–L5 and W1–W3 are proved. The board's done-when asks for merges that *are*
+field-wise. Today the stored file is still merged as lines, with the field verdict
+reported beside it. The difference shows in three cases:
+
+- two agents bumping different dependencies: lines merge cleanly already (one field per
+  line), as the verdict says;
+- the same dependency to different revisions: lines conflict on that line, and the
+  verdict names that one field;
+- **identical bumps**: lines conflict (two concurrent inserts of equal text), but the
+  verdict is clean, so an agent has to resolve a conflict that isn't real.
+
+The remaining work makes the stored result follow the field merge. Two ways (C15c-D1):
+
+- **(a) The content in the kind**: `kindOf` from the tree (`.gitattributes`,
+  `docs/architecture.md`), with the two paths stored as fields. This is the right end
+  state, but it is cross-cutting: about a hundred proofs case-split on the path dispatch.
+- **(b) A typed resolution at landing** (recommended): when a landing's only line
+  conflicts are on `lean-toolchain` or `lake-manifest.json` and the field merge is clean
+  (`field_merged`), `mochi land` resolves them with the `printFields` text, recording the
+  resolution like any `mochi resolve`. A field conflict still flags the landing and names
+  only that field (W3). New statements, brute-forced first: the resolved file denotes
+  exactly the field merge (`printFields_denotes` with W1), and nothing else in the landing
+  changes (a weakened W2: land is snapshot + merge + this resolution, and the resolution
+  touches only typed paths whose field merge is clean). Tested end to end by extending
+  `tools/fields_land_test.sh` with the identical-bump case, which must then land clean.
