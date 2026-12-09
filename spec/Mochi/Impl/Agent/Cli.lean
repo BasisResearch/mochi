@@ -10,6 +10,7 @@ import Mochi.Impl.Agent.Report
 import Mochi.Fields.Three
 import Mochi.Fields.Lake
 import Mochi.Impl.Agent.BuildGraph
+import Mochi.Forge.Thin
 
 /-!
 # C13: the agent workflow commands, as a pure function
@@ -284,6 +285,48 @@ def changeLabel (S : List (Change R)) (i : ChangeId) : String :=
 
 /-! ## Landing reports -/
 
+/-- C27: whether the head's content at key `p` is clean, read off the loaded
+state (no replay): the tree flattens, or the lines flatten.
+`headClean_iff` (`Agent/FastReport.lean`): on a twin store, for the tree and
+files, exactly when the reference content there is clean. -/
+def headClean (st : FState) : Path → Bool
+  | [] => (TreeK.flatten ⟨(st.head.get treePath).treeOps.toList⟩).isSome
+  | p@(_ :: _) => (FL.flatten st.env (st.head.get p).asLines).isSome
+
+/-- The change with id `cid`, expanded, without expanding the store
+(`changeOf_eq`). -/
+def changeOf (st : FState) (cid : ChangeId) : Option (Change R) :=
+  ((st.storeOrder.toList.filterMap fun i => st.changes[i]?).find? (·.id == cid)).map (expandF st)
+
+/-- `staleBy` testing first whether `c` read anything `c'` wrote, so the
+reachability (`reachB`) is computed only for those (`staleByF_eq`). -/
+def staleByF (S : List (Change R)) (M : List ChangeId) (c : Change R) : List (ChangeId × List Path) :=
+  (S.filter fun c' => decide (c'.id ∈ M)).filterMap fun c' =>
+    if c.reads.filter (· ∈ c'.writes) ≠ [] ∧ c'.id ≠ c.id ∧ reachB (depPairs S) c.id c'.id = false then
+      some (c'.id, c.reads.filter (· ∈ c'.writes))
+    else none
+
+/-- The flags of a landing, as the engine lists them (`Landing.flags`). -/
+def flagList (stale conflicted : Bool) : List Flag :=
+  (if stale then [.stale] else []) ++ (if conflicted then [.conflicted] else []) ++
+    (if !stale && !conflicted then [.clean] else [])
+
+/-- The report on the landing of `cid`, the last change on `main` of the loaded
+state `st` (C27: no replay of the store). Its stale witnesses are `staleBy`
+over the store without op pasts; its conflicted paths are the paths `cid`
+writes whose content on the head is not clean (`headClean`); its flags
+follow. `reportDataF_spec` (`CliProof.lean`): they are the spec's, as
+`reportData_spec` says of `reportDataOn`. -/
+def reportDataOnF (st : FState) (cid : ChangeId) : Except String (FState × Change R × Report) :=
+  let M := mainOf st
+  if M.getLast? ≠ some cid then .error s!"change {cid} is not the last landing" else
+  match changeOf st cid with
+  | none => .error s!"change {cid} is missing"
+  | some c =>
+    let sb := staleByF (Forge.Thin.storeOfT st) M.dropLast (Forge.Thin.thin c)
+    let cf := (keys c).filter fun p => !headClean st p
+    .ok (st, c, ⟨flagList (!sb.isEmpty) (!cf.isEmpty), sb, cf⟩)
+
 /-- The engine's report on the landing of `cid`, the last change on `main` of
 the store `o`/`l`: replay the store with `main` as it was before, and land
 `cid` through the engine. -/
@@ -303,6 +346,12 @@ def reportData (o l : Bytes) (cid : ChangeId) : Except String (FState × Change 
   match FState.load o l with
   | .error e => .error e
   | .ok st => reportDataOn st cid
+
+/-- `reportDataOnF` on the store `o`/`l`, loaded. -/
+def reportDataF (o l : Bytes) (cid : ChangeId) : Except String (FState × Change R × Report) :=
+  match FState.load o l with
+  | .error e => .error e
+  | .ok st => reportDataOnF st cid
 
 /-- The landing report, as text. -/
 def reportLines (src : Repo.Src) (S : List (Change R)) (r : Report) : List Action :=

@@ -24,8 +24,9 @@ def time {α} (n : String) (x : Unit → IO α) : IO α := do
   (← IO.getStdout).flush
   return r
 
-/-- `landprof STORE WS on`: the phases of `landCheckedOn` (C27), memory after each. -/
-def mainOn (dir ws : String) : IO Unit := do
+/-- `landprof STORE WS on`: the phases of `landCheckedOn` (C27), memory after each;
+`fast`: the same up to the landing, then the report from the loaded state (`reportDataOnF`). -/
+def mainOn (dir ws : String) (fast : Bool := false) : IO Unit := do
   let o := (← IO.FS.readBinFile (dir ++ "/.mochi/objects")).toList
   let l := (← IO.FS.readBinFile (dir ++ "/.mochi/log")).toList
   let files ← time "walk" fun _ => walk ws []
@@ -50,6 +51,12 @@ def mainOn (dir ws : String) : IO Unit := do
     match st2.changes[cid]? with
     | some o => let c := expandF st2 o; IO.println c.edits.length; return c
     | none => throw (IO.userError "no change")
+  if fast then
+    let _ ← time "reportDataOnF" fun _ => do
+      match reportDataOnF st2 cid with
+      | .ok (_, _, r) => IO.println s!"flags {r.flags.length} stale {r.staleBy.length} conflicts {r.conflicts.length}"
+      | .error e => IO.println e
+    return
   let _ ← time "storeOfT" fun _ => do let S := Mochi.Forge.Thin.storeOfT st2; IO.println S.length; return ()
   let S ← time "storeOf" fun _ => do let S := storeOf st2; IO.println S.length; return S
   let _ ← time "landReport" fun _ => do
@@ -64,6 +71,7 @@ def main (args : List String) : IO Unit := do
   let dir := args.getD 0 "."
   let ws := args.getD 1 "ws"
   if args.getD 2 "" == "on" then mainOn dir ws; return
+  if args.getD 2 "" == "fast" then mainOn dir ws true; return
   let o := (← IO.FS.readBinFile (dir ++ "/.mochi/objects")).toList
   let l := (← IO.FS.readBinFile (dir ++ "/.mochi/log")).toList
   let files ← time "walk" fun _ => walk ws []

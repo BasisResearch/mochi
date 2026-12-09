@@ -104,5 +104,41 @@ theorem snapshot_facts {v : View} {next : Nat} (hv : v.OK next) {W : Workspace}
       rw [hs', List.append_nil]
       exact hv.hist f
 
+/-- A path a change writes has an op there. -/
+theorem opsAt_ne_nil_of_writes {c : Change R} {p : Path} (h : p ∈ c.writes) : c.opsAt p ≠ [] := by
+  obtain ⟨e, he, rfl⟩ := List.mem_map.1 h
+  intro hn
+  have hm : e.op ∈ c.opsAt e.path := by
+    simp only [Change.opsAt, List.mem_filterMap]
+    exact ⟨e, he, by simp⟩
+  rw [hn] at hm
+  exact List.not_mem_nil hm
+
+/-- C27: **a snapshot writes only the tree and files**: every path it writes is
+`treePath` or `fileKey f`. -/
+theorem snapshot_shape {v : View} {next : Nat} (hv : v.OK next) {W : Workspace}
+    (hW : W.WF) (cid : ChangeId) (deps : List ChangeId) (info : Meta) (rd : List (List String)) :
+    ∀ p ∈ (snapshot v W cid deps info next rd).change.writes, p = [] ∨ ∃ f, p = fileKey f := by
+  have hd : DiffCorrect := @diffLines_correct
+  obtain ⟨R, MX, L2, Lk, hB, -, -, -, -⟩ := phases hd hv hW
+  intro p hp
+  cases p with
+  | nil => exact .inl rfl
+  | cons k ks =>
+    right
+    have hne := opsAt_ne_nil_of_writes hp
+    have hc : (snapshot v W cid deps info next rd).change = ⟨cid, deps, (sB3 v W next).edits, readKeys (sTops v) rd, info⟩ := by
+      rw [snapshot_eq]
+    have hl : ((snapshot v W cid deps info next rd).change.opsAt (k :: ks) : List Lines.Op) =
+        (L2 ++ Lk).flatMap (fun e => if fileKey e.1 = k :: ks then (D v e).1 else []) := by
+      rw [hc]; exact hB.lines k ks
+    have hne' : ((snapshot v W cid deps info next rd).change.opsAt (k :: ks) : List Lines.Op) ≠ [] := hne
+    rw [hl] at hne'
+    obtain ⟨x, hx⟩ := List.exists_mem_of_ne_nil _ hne'
+    obtain ⟨e, -, he⟩ := List.mem_flatMap.1 hx
+    split at he
+    · next hk => exact ⟨e.1, hk.symm⟩
+    · exact absurd he List.not_mem_nil
+
 end BuiltSnap
 end Mochi.Impl

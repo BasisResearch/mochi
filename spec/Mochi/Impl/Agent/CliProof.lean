@@ -1,4 +1,5 @@
 import Mochi.Impl.Agent.Cli
+import Mochi.Impl.Agent.FastReport
 
 /-!
 # C13: the agent commands, proved against the spec
@@ -766,6 +767,11 @@ theorem storeOf_twin {d rd : Disk} (h : Twin d rd) {st : FState} (hl : FState.lo
   show storeOfF st = _
   rw [storeOfF_eq]; exact F''.store
 
+theorem mem_flagList (a b : Bool) :
+    (Flag.stale ∈ flagList a b ↔ a = true) ∧ (Flag.conflicted ∈ flagList a b ↔ b = true) ∧
+      (Flag.clean ∈ flagList a b ↔ a = false ∧ b = false) := by
+  cases a <;> cases b <;> simp [flagList]
+
 /-- **What `mochi land` reports is the spec's.** `land` and `resolve` print and
 log the report `r` of `reportData` on the store files after the landing. On a
 repository built by `mochi` commands, `r` is the engine's report for landing
@@ -814,6 +820,85 @@ theorem reportData_spec {d rd : Disk} (h : Twin d rd) {cid : ChangeId} {st : FSt
       have : (cs.store.repo : Mochi.Repo R) = ⟨storeOf st₀, (mainOf st₀).dropLast ++ [c₀.id]⟩ := by
         rw [← hM, hS, hMcs]
       rw [this]
+  · simp only [hlast, ne_eq, not_false_eq_true, ↓reduceIte] at hr
+    cases hr
+
+/-- C27: **`reportDataF` reports what `reportData` does, without the replay.**
+The same conclusion as `reportData_spec`, for `reportDataF`, which computes the
+report from the loaded state (the head after the landing, the store without op
+pasts): flags `FlagsOK`, stale witnesses exactly `staleBy`, conflicted paths
+exactly the paths `c` writes that are not clean after. -/
+theorem reportDataF_spec {d rd : Disk} (h : Twin d rd) {cid : ChangeId} {st : FState} {c : Change R}
+    {r : Report} (hr : reportDataF d.objs d.log cid = .ok (st, c, r)) :
+    c.id = cid ∧ ∃ cs, Cli.load rd.objs rd.log = .ok cs ∧ Built cs ∧
+      cs.store.repo.main = (mainOf st).dropLast ++ [c.id] ∧
+      FlagsOK (⟨cs.store.repo.store, (mainOf st).dropLast⟩ : Mochi.Repo R) c r.flags ∧
+      r.staleBy = staleBy cs.store.repo.store (mainOf st).dropLast c ∧
+      ∀ p, p ∈ r.conflicts ↔ p ∈ c.writes ∧
+        ¬ (repoRegistry.kindOf p).Clean ((cs.store.repo : Mochi.Repo R).content p) := by
+  obtain ⟨st₁, cs₁, hl₁, hlr₁, -, I, hsr, -⟩ := twin_inv h
+  unfold reportDataF at hr
+  rw [hl₁] at hr
+  dsimp only at hr
+  unfold reportDataOnF at hr
+  by_cases hlast : (mainOf st₁).getLast? = some cid
+  · simp only [hlast, ne_eq, not_true_eq_false, ↓reduceIte] at hr
+    cases hc : changeOf st₁ cid with
+    | none => rw [hc] at hr; cases hr
+    | some c₀ =>
+    rw [hc] at hr
+    simp only [Except.ok.injEq, Prod.mk.injEq] at hr
+    obtain ⟨rfl, rfl, rfl⟩ := hr
+    rw [changeOf_eq] at hc
+    have hid : c₀.id = cid := by simpa using List.find?_some hc
+    have hcS : c₀ ∈ storeOf st₁ := List.mem_of_find?_eq_some hc
+    have hM : mainOf st₁ = (mainOf st₁).dropLast ++ [c₀.id] := by
+      rw [hid]; obtain ⟨ys, hys⟩ := List.getLast?_eq_some_iff.1 hlast; rw [hys]; simp
+    obtain ⟨cs, hlr, hb, G, -, hS, hMcs⟩ := storeOf_twin h hl₁
+    have hcs : cs = cs₁ := by rw [hlr] at hlr₁; exact Except.ok.inj hlr₁
+    subst hcs
+    have Sh := built_shaped hb
+    have hcS' : c₀ ∈ cs.store.repo.store := hS ▸ hcS
+    have hsb : staleByF (Forge.Thin.storeOfT st₁) (mainOf st₁).dropLast (Forge.Thin.thin c₀) =
+        staleBy cs.store.repo.store (mainOf st₁).dropLast c₀ := by
+      rw [staleByF_eq, Forge.Thin.storeOfT_eq, staleBy_thin, ← hS]; rfl
+    have hconf : ∀ p, p ∈ (keys c₀).filter (fun p => !headClean st₁ p) ↔ p ∈ c₀.writes ∧
+        ¬ (repoRegistry.kindOf p).Clean ((cs.store.repo : Mochi.Repo R).content p) := by
+      intro p
+      rw [List.mem_filter, mem_keys, Bool.not_eq_true']
+      constructor
+      · rintro ⟨hw, hf⟩
+        refine ⟨hw, fun hcl => ?_⟩
+        rw [(headClean_iff I hsr G (Sh c₀ hcS' p hw)).2 hcl] at hf
+        cases hf
+      · rintro ⟨hw, hn⟩
+        refine ⟨hw, ?_⟩
+        cases hh : headClean st₁ p
+        · rfl
+        · exact absurd ((headClean_iff I hsr G (Sh c₀ hcS' p hw)).1 hh) hn
+    have hrepo : ({ (⟨cs.store.repo.store, (mainOf st₁).dropLast⟩ : Mochi.Repo R) with
+        main := (mainOf st₁).dropLast ++ [c₀.id] } : Mochi.Repo R) = cs.store.repo := by
+      rw [← hM, hMcs]
+    obtain ⟨fs, fc, fl⟩ := mem_flagList
+      (!(staleByF (Forge.Thin.storeOfT st₁) (mainOf st₁).dropLast (Forge.Thin.thin c₀)).isEmpty)
+      (!((keys c₀).filter fun p => !headClean st₁ p).isEmpty)
+    have hstale : (!(staleByF (Forge.Thin.storeOfT st₁) (mainOf st₁).dropLast (Forge.Thin.thin c₀)).isEmpty) = true ↔
+        Stale (⟨cs.store.repo.store, (mainOf st₁).dropLast⟩ : Mochi.Repo R) c₀ := by
+      rw [hsb, Bool.not_eq_true', List.isEmpty_eq_false_iff]
+      exact staleBy_iff
+    have hcf : (!((keys c₀).filter fun p => !headClean st₁ p).isEmpty) = true ↔
+        Conflicted (⟨cs.store.repo.store, (mainOf st₁).dropLast⟩ : Mochi.Repo R) c₀ := by
+      rw [Bool.not_eq_true', List.isEmpty_eq_false_iff]
+      unfold Conflicted
+      rw [hrepo]
+      constructor
+      · intro hne
+        obtain ⟨p, hp⟩ := List.exists_mem_of_ne_nil _ hne
+        exact ⟨p, ((hconf p).1 hp).1, ((hconf p).1 hp).2⟩
+      · rintro ⟨p, hw, hn⟩
+        exact List.ne_nil_of_mem ((hconf p).2 ⟨hw, hn⟩)
+    refine ⟨hid, cs, hlr, hb, by rw [← hMcs]; exact hM, ⟨fs.trans hstale, fc.trans hcf, ?_⟩, hsb, hconf⟩
+    rw [fl, ← Bool.not_eq_true, ← Bool.not_eq_true, hstale, hcf]
   · simp only [hlast, ne_eq, not_false_eq_true, ↓reduceIte] at hr
     cases hr
 
