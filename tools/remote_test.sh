@@ -130,4 +130,5 @@ case "$o" in *"upgrade your mochi client"*) ;; *) fail "a client behind the serv
 echo "protocol versions: old clients and old servers are told which side to upgrade"
 # client upgrades (mochi upgrade, MOCHI_AUTO_UPGRADE): once, not per daemon mode
 [ -n "$DAEMON" ] || sh "$R/tools/remote/upgrade_test.sh" | sed 's/^PASS$/client upgrades: ok/'
+[ -n "$DAEMON" ] || sh "$R/tools/remote/keepmodes_test.sh" | sed 's/^PASS$/mirror keeps modes: ok/'
 echo PASS

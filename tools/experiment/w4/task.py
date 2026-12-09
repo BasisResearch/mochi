@@ -99,6 +99,12 @@ def build(a):
         fs = set(a.files.split(","))
         names = [p["name"] for p in proofs if p["file"] in fs]
         labels = sorted({label_of[x] for x in names if x in label_of})
+    if a.only:                       # a subset of the nodes' theorems, by full name
+        only = a.only.split(",")
+        bad = [x for x in only if x not in names]
+        if bad:
+            raise SystemExit(f"task: --only names not in the scope: {bad}")
+        names = [x for x in names if x in only]
     obligations = [dict(byname[x]) for x in dict.fromkeys(names)]
     out = pathlib.Path(a.out)
     if out.exists():
@@ -128,6 +134,8 @@ def build(a):
             "difficulty": {"proof_lines_total": sum(o["proof_lines"] for o in obligations),
                            "proof_lines_max": max(o["proof_lines"] for o in obligations)},
             "leakage": LEAK}
+    if a.why:
+        task["selection"] = a.why
     json.dump(task, open(out / "task.json", "w"), indent=1)
     print(f"{out}: {len(obligations)} obligations in {len(task['scope']['files'])} files, "
           f"{len(keep)} modules kept, {task['difficulty']['proof_lines_total']} proof lines")
@@ -164,5 +172,7 @@ if __name__ == "__main__":
     ap.add_argument("--nodes")
     ap.add_argument("--files")
     ap.add_argument("--name")
+    ap.add_argument("--only", help="keep only these theorems (comma-separated full names)")
+    ap.add_argument("--why", help="why this scope was picked, recorded in task.json")
     a = ap.parse_args()
     sys.exit(build(a) if a.cmd == "build" else check(a))

@@ -193,7 +193,9 @@ is storing. `spec/Mochi/Shell/LeanFacts.lean` is the only part that does.
 | `rawShared` | Elaborates every module on one accumulating environment, so the toolchain is imported once (3.5 MB per module instead of 570). **Not usable on a repository that trips Lean's one-module-per-environment invariant**: skipping a module's header loses `import all`'s access to private names, and Lean panics in `AsyncConsts.add` on duplicate normalised private names. It reports which modules errored; `factscheck shared` diffs its facts against the faithful path. `leanfacts` does not use it | none |
 | `rssAnonMB` | Anonymous resident memory from `/proc/self/status` | none |
 | `readRaw`, `readGroup` | Read the whole report off the oleans: the inner modules and the toolchain in one import, then each of `Facts.rootModules` in its own, because two `lean_exe` roots both declare `main` and cannot go into one environment | the grouping, which only decides what is imported together |
-| `rawIncr` | The incremental pass: reuses a module whose cache entry is `Facts.ModCache.freshIx` (the index form of the core's rule, proved equal to it by `freshIx_eq`) and elaborates every other, maintaining `Facts.ifaceIx` | none |
+| `rawIncr` | The incremental pass: reuses the first cache entry that is `Facts.ModCache.freshIx` for a module (the index form of the core's rule, proved equal to it by `freshIx_of`) and elaborates every module without one. The index is built once and extended by `Facts.ixAppend` per module (`ixAppend_get`: it answers as `ifaceIx` of the report so far), and the report is assembled once at the end, in `incrFrom`'s order | none |
+| `mergeCache` | The cache kept after a pass: this pass's entries, then the old ones, without repeats and with at most `LEANFACTS_CACHE_VERSIONS` (default 4) versions of a file, so main's and each workspace's version of a module are all remembered. Any sublist of an honest cache is honest | which entries are remembered, which only costs re-elaboration |
+| `FactsBase.importedBaseCached` (`spec/Mochi/Shell/FactsBase.lean`) | `importedBase`, kept on disk (`.mochi/facts-cache/base-*.bin`) and reused while the environment is the one it was computed in: the key is this executable (path, size, modification time), the imports (sorted, so the order files were listed in does not matter), and every module of the import closure with the `.olean` it resolves to now and that file's size and modification time. A file whose key or checksum differs is ignored and the base projected again; a written file is read back and compared with the projection before it is kept | the key, and the byte codec (`encodeRaw`/`decodeRaw`), checked by reading back on every write |
 
 Trusted about Lean: that `runFrontend` elaborates a module as `lean` would,
 that `Environment.constants` holds exactly the constants it elaborated, that
@@ -202,6 +204,14 @@ that `Environment.constants` holds exactly the constants it elaborated, that
 module's source and the interfaces of the constants its report refers to.
 `ElabLocal` is a hypothesis of `Facts.incrRaw_eq`, not an axiom: without it
 the incremental report is simply not claimed to be the full one.
+
+Trusted about the file system, for the base cache only: that an `.olean` with
+the same path, size and modification time as when the base was projected has
+the same contents. That is what `make` and Lake's own mtime checks assume; in
+the E2 environment the packages are root-owned and read-only. Without the
+cache file (or with `LEANFACTS_NO_BASE_CACHE` set) the base is projected from
+the imports every time, as before. The repository's own modules are never
+taken from it.
 
 ## Lake's import graph (C15b; `docs/proof-plan-c15b.md`)
 
@@ -229,7 +239,7 @@ the read set (fewer stale flags), never changes what lands.
 | `sysroot` | The Lean toolchain to elaborate with: `LEAN_SYSROOT` if set, else `lean --print-prefix`. The override matters because `leanfacts` runs in the store's directory, where elan would otherwise pick the default toolchain and not the one the binary was built with. |
 | `graphOf`, `elabFacts` | Runs the elaborator (`rawIncr`) on the repository's Lean files and builds `Facts.Graph`. `elabFacts` reads the incremental cache from `.mochi/facts-cache/cache.bin` and writes it back (`Facts.parseCache`/`renderCache`, a proved round trip); an unreadable cache is empty, which only costs re-elaboration. |
 | `walkWs` | Every `.lean` file under a workspace (`.mochi` and `.lake` not entered), as `mochi`'s `walk` does. A workspace's facts come from its files, not from the store: the agent's edits are not in the store yet. |
-| `write` | `leanfacts DIR write` elaborates `main` and writes `.mochi/facts`; `leanfacts DIR write WS` elaborates workspace `WS` and writes `WS/.mochi/facts`. Each is `Facts.renderFactsFile` of the proved `Facts.factsOf` and the change the facts are labelled with (`main`'s tip, or the workspace's base from `.mochi/base`). These are the gate inputs `mochi land` reads; nothing else writes them, and `facts_eq_f_log` is why any agent can recompute and check them. |
+| `write` | `leanfacts DIR write` elaborates `main` and writes `.mochi/facts`; `leanfacts DIR write WS` elaborates workspace `WS` and writes `WS/.mochi/facts`; `leanfacts DIR write-all WS` does both in one process, reading the imported base once and computing `main`'s `factsOf` on a task while the workspace elaborates (a pure function, so where it runs changes nothing). Each is `Facts.renderFactsFile` of the proved `Facts.factsOf` and the change the facts are labelled with (`main`'s tip, or the workspace's base from `.mochi/base`). These are the gate inputs `mochi land` reads; nothing else writes them, and `facts_eq_f_log` is why any agent can recompute and check them. |
 | `gate` | `leanfacts DIR gate` recomputes the gate for the last landing exactly, from the store: the Lean files of `main` without the landing and of the head (the proved `Facts.gateSources`), elaborated, through `Facts.gateVerdictAt`. Prints the verdict, exits 3 if flagged, and leaves `main`'s facts in `.mochi/facts` for the next landing. |
 | `main` | Loads the store with `Fast.FState.load`, takes the Lean files from C9's `Search.fastSource` (`facts_twin`: the source the log replays to), and prints the answer of one proved query: `facts`, `obligations`, `axioms`, `deps`, `uses`, or the P1-P3 `gate` report between two landed changes. Read-only: it writes nothing but the olean cache under `.mochi/facts-cache`. |
 
@@ -267,7 +277,7 @@ Where a request goes is the proved `Projects.route` (`route_default`, `route_pro
 | `mochid projects` (`Mochid.lean`) | Reads the registry, `Projects.parse` (`parse_valid`), prints `check`, `list` (with `storeOf`/`mirrorOf`), `caddy` or `route PATH` (splits the path on `/`) | the path split |
 | `Projects.caddy` | Renders one `handle /NAME/api/*` (strip `/NAME`, proxy to the port) and one `handle /NAME/dl/*` per project | that Caddy routes as `route` says: checked against `route` on 400 paths by `projects_test.sh` (Caddy also collapses `//`) |
 | `remoteToken` (`Main.lean`) | `MOCHI_TOKEN`; else `~/.config/mochi/tokens/NAME` for a project URL (`projectOfUrl`, also of its `/api/...` endpoint); else `~/.config/mochi/token` | none |
-| `install.sh`, `mochid-project`, `mochi-project-env`, `mochi-after-land NAME`, `mochi-github-sync NAME` | Per project: store, token, daemon unit, Caddy routes (validated before Caddy is reloaded, else the old config is kept), forge pages from a snapshot, the GitHub mirror from a snapshot with its own deploy key | the conventions `/srv/projects/NAME`, `/srv/mirrors/NAME`, `/etc/mochid/tokens/NAME` |
+| `install.sh`, `mochid-project`, `mochi-project-env`, `mochi-after-land NAME`, `mochi-github-sync NAME` | Per project: store, token, daemon unit, Caddy routes (validated before Caddy is reloaded, else the old config is kept), forge pages from a snapshot, the GitHub mirror from a snapshot with its own deploy key (keepmodes: a file whose blob is unchanged keeps the parent's exec bit or symlink mode, since Mochi records neither; keepmodes_test.sh) | the conventions `/srv/projects/NAME`, `/srv/mirrors/NAME`, `/etc/mochid/tokens/NAME` |
 
 ## `mochi upgrade` (`spec/Mochi/Shell/Upgrade.lean`; `docs/mochid.md`, "Client upgrades")
 
@@ -330,7 +340,8 @@ Trusted about Lake and Lean (checked, not proved):
 
 `spec/GitTest.lean` (`gittest`), `spec/ImplCheck.lean` (`impl_check`, the
 randomised differential checks), `spec/Prof.lean` (`prof`, phase timings) and
-`spec/LandProf.lean` (`landprof`, the phases of `mochi land`) and
+`spec/LandProf.lean` (`landprof`, the phases of `mochi land`),
+`spec/ConfProf.lean` (`confprof`, the parts of `mochi conflicts`) and
 `spec/FactsCheck.lean` (`factscheck`, C17's axiom, text-reader and
 incrementality checks) read files and print results; they are evidence, not
 part of any binary.

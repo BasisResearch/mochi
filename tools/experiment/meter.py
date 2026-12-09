@@ -140,19 +140,26 @@ CAP_TOKENS = 22_670_000     # Kiran, 2026-12-08: 40% of the weekly maximum on th
                             # the calibration, so cap_pct = CAP_TOKENS / BUDGET_TOKENS * CAP_PCT = 40%
 
 
-def update_status(status_path, roots):
+def update_status(status_path, roots, profile="second"):
     """budget.used_pct: weighted tokens (all roles; input + output + cache read + cache write, each class
-    priced against REF_MODEL) summed over every metered run under these roots except dry runs, as a
-    share of the 15% cap's BUDGET_TOKENS."""
-    used, raw, n, seen, models = 0, 0, 0, set(), set()
+    priced against REF_MODEL) summed over every run under these roots that spent tokens, dry runs
+    included (board D8: they come out of the same weekly allowance), as a share of the 15% cap's
+    BUDGET_TOKENS. Tokens come from the transcripts, read-only, so a run nobody metered still counts.
+    Only runs on `profile` count: each account has its own weekly allowance (E2's pair runs on another)."""
+    used, raw, n, seen, models, cache = 0, 0, 0, set(), set(), {}
     for root in roots:
         for rj in root.glob("*/run.json"):
             try:
                 m = json.load(open(rj))
             except Exception:
                 continue
-            tot = (m.get("tokens") or {}).get("total") or {}
-            if m.get("run") in seen or tot.get("all") is None or "-dry-" in m.get("run", ""):
+            if (m.get("profile") or "second") != profile:
+                continue
+            pj = projects_of(m)
+            if pj not in cache:
+                cache[pj] = tokens_by_run(pj)
+            tot = (cache[pj].get(m.get("run"), {}).get("total") or {})
+            if m.get("run") in seen or not tot.get("all"):
                 continue
             seen.add(m.get("run"))
             used += weighted(tot, m.get("model"))
@@ -172,7 +179,7 @@ def update_status(status_path, roots):
         rs.append(f"{mo}: input {r['input_tokens']:g}x, output {r['output_tokens']:g}x, cache write "
                   f"{r['cache_creation_input_tokens']:g}x, cache read {r['cache_read_input_tokens']:g}x")
     b["note"] = (f"{used / 1e6:.2f}M of the {CAP_TOKENS / 1e6:.2f}M cap (Kiran, 2026-12-08: 40%; first 8.5M, then 12.57M, 19.83M) in "
-                 f"first-pair-equivalent tokens over {n} runs "
+                 f"first-pair-equivalent tokens over {n} runs, dry runs included "
                  f"({raw / 1e6:.2f}M raw; all roles; input + output + cache read + cache write, from the "
                  f"transcripts, one count per message), scaled so {BUDGET_TOKENS / 1e6:.1f}M = {CAP_PCT}%. "
                  f"Each token class counts at its published price on the run's model over its price on "
@@ -188,12 +195,12 @@ def update_status(status_path, roots):
 if __name__ == "__main__":
     args = sys.argv[1:]
     opt = lambda k: args[args.index(k) + 1] if k in args else None
-    projects, status = opt("--projects"), opt("--status")
+    projects, status, profile = opt("--projects"), opt("--status"), opt("--profile") or "second"
     rds = [pathlib.Path(a).resolve() for i, a in enumerate(args)
-           if not a.startswith("--") and (i == 0 or args[i - 1] not in ("--projects", "--status"))]
+           if not a.startswith("--") and (i == 0 or args[i - 1] not in ("--projects", "--status", "--profile"))]
     if not rds:
         sys.exit(__doc__)
     res = meter(rds, projects)
     if status:
-        res["budget"] = update_status(status, sorted({rd.parent for rd in rds}))
+        res["budget"] = update_status(status, sorted({rd.parent for rd in rds}), profile)
     print(json.dumps(res, indent=1))

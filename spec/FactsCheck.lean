@@ -249,7 +249,7 @@ unsafe def incrCheck (dir : System.FilePath) (fs : List SrcFile) (file old new :
   let fs' := fs.map fun g => if g.1 == target then (g.1, src') else g
   -- incremental
   let t2 ← IO.monoMsNow
-  let (G1, _, n1) ← rawIncr cacheDir base cache fs'
+  let (G1, cache1, n1) ← rawIncr cacheDir base cache fs'
     (log := fun s => IO.println s!"  {s}")
   let t3 ← IO.monoMsNow
   IO.println s!"incremental: {n1} of {fs.length} modules in {ms t2 t3}; {summary G1}"
@@ -266,6 +266,14 @@ unsafe def incrCheck (dir : System.FilePath) (fs : List SrcFile) (file old new :
   let (G2, _, n2) ← rawIncr cacheDir base [] fs'
   let t5 ← IO.monoMsNow
   IO.println s!"from scratch: {n2} modules in {ms t4 t5}"
+  -- back to the original source, with both versions remembered (`mergeCache`):
+  -- the first fresh entry of each module is the original's, so nothing is
+  -- elaborated and the report is the original full one
+  let (G3, _, n3) ← rawIncr cacheDir base (mergeCache cache1 cache) fs
+  IO.println s!"back to the original with both versions cached: {n3} modules elaborated"
+  if n3 != 0 || G3 != G0 then
+    IO.println "MISMATCH: the multi-version cache did not give back the original report"
+    return 1
   if G1 == G2 then
     IO.println "incremental report = full report"
     return 0

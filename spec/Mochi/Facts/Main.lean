@@ -91,6 +91,10 @@ namespace Mochi.Facts
 #print axioms ifaceIx_get
 #print axioms ModCache.freshIx_eq
 #print axioms depsOfDeclsIx_eq
+#print axioms ifaceAt_append
+#print axioms ixAppend_get
+#print axioms ModCache.freshIx_of
+#print axioms depsOfDeclsIx_of
 
 /-! ## C14 P5: declaration-level read sets -/
 

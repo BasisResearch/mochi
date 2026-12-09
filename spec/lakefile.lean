@@ -90,3 +90,7 @@ lean_lib MochiLinkSpec where
 lean_exe «cove-link» where
   root := `CoveLink
   moreLinkObjs := #[mochiFs]
+
+/-- Development profiler for `mochi conflicts`; not shipped (TCB.md, test drivers). -/
+lean_exe confprof where
+  root := `ConfProf

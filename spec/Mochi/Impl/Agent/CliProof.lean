@@ -161,16 +161,16 @@ theorem landStore_runs (o l : Bytes) (files : List (List String × Bytes)) (dir 
 
 /-- The reply to a landing leaves the store files alone. -/
 theorem landReply_all (inp : Input) (json : Bool) (ws dir : String) (cid : ChangeId)
-    (extra : FState → Change R → Report → List Action × List (String × Json.J) × Nat)
-    (hx : ∀ st c r, (extra st c r).1.all neutralB = true) (dropped : List (List String × String))
+    (extra : FState → List (Change R) → Change R → Report → List Action × List (String × Json.J) × Nat)
+    (hx : ∀ st S c r, (extra st S c r).1.all neutralB = true) (dropped : List (List String × String))
     (retry : Bool) (o2 l2 : Bytes) :
     (landReply inp json ws dir cid extra dropped retry o2 l2).all neutralB = true := by
   unfold landReply
   split
   · exact failA_all _ _
   · next st c r _ =>
-    have hxe := hx st c r
-    generalize extra st c r = E at hxe ⊢
+    have hxe := hx st (storeOf st) c r
+    generalize extra st (storeOf st) c r = E at hxe ⊢
     obtain ⟨xev, xj, xc⟩ := E
     simp only at hxe
     simp only [List.all_append, Bool.and_eq_true]
@@ -180,14 +180,14 @@ theorem landReply_all (inp : Input) (json : Bool) (ws dir : String) (cid : Chang
       | (simp [reportLines_all, landEvents_all, hxe, List.all_map, Function.comp_def]; done)
       | (split <;> simp [reportLines_all, landEvents_all, hxe, List.all_map, Function.comp_def]; done)
       | (split <;> split <;> simp [reportLines_all, landEvents_all, hxe, List.all_map, Function.comp_def]; done)
-      | ((repeat' split) <;> simp [reportLines_all, landEvents_all, hxe, List.all_map, Function.comp_def])
+      | ((repeat' split) <;> simp [reportLines_all, landEvents_all, hxe, hx, List.all_map, Function.comp_def])
 
 /-- **A landing is a sequence of `mochi` commands on the store files**:
 the snapshot (and merge) of the workspace, then the P4 resolution if any. -/
 theorem landWith_runs (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (dir ag it : String)
     (rd : List (List String)) (on : Option ChangeId) (cid : ChangeId)
-    (extra : FState → Change R → Report → List Action × List (String × Json.J) × Nat)
-    (hx : ∀ st c r, (extra st c r).1.all neutralB = true) :
+    (extra : FState → List (Change R) → Change R → Report → List Action × List (String × Json.J) × Nat)
+    (hx : ∀ st S c r, (extra st S c r).1.all neutralB = true) :
     RunsAs ⟨o, l⟩ (landWith inp json ws o l dir ag it rd on cid extra) := by
   obtain ⟨cs, hcs⟩ := landStore_runs o l (p4Files o l inp.files on).1 dir ag it rd on cid
   unfold landWith
@@ -198,8 +198,8 @@ theorem landWith_runs (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (d
 
 theorem landChecked_runs (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (st : FState) (dir ag it : String)
     (rd : List (List String)) (b : Base) (on : Option ChangeId) (cid : ChangeId)
-    (extra : FState → Change R → Report → List Action × List (String × Json.J) × Nat)
-    (hx : ∀ st c r, (extra st c r).1.all neutralB = true) :
+    (extra : FState → List (Change R) → Change R → Report → List Action × List (String × Json.J) × Nat)
+    (hx : ∀ st S c r, (extra st S c r).1.all neutralB = true) :
     RunsAs ⟨o, l⟩ (landChecked inp json ws o l st dir ag it rd b on cid extra) := by
   have hw := landWith_runs inp json ws o l dir ag it rd on cid extra hx
   unfold landChecked
@@ -213,8 +213,8 @@ theorem landChecked_runs (inp : Input) (json : Bool) (ws : String) (o l : Bytes)
   · exact runsAs_neutral (failA_all _ _)
 
 theorem retryActs_all (inp : Input) (json : Bool) (ws dir : String) (o l : Bytes) (b : Base) (c : ChangeId)
-    (extra : FState → Change R → Report → List Action × List (String × Json.J) × Nat)
-    (hx : ∀ st c r, (extra st c r).1.all neutralB = true) :
+    (extra : FState → List (Change R) → Change R → Report → List Action × List (String × Json.J) × Nat)
+    (hx : ∀ st S c r, (extra st S c r).1.all neutralB = true) :
     (retryActs inp json ws dir o l b c extra).all neutralB = true := by
   unfold retryActs
   rw [List.all_append, landReply_all _ _ _ _ _ _ hx]
@@ -222,18 +222,18 @@ theorem retryActs_all (inp : Input) (json : Bool) (ws dir : String) (o l : Bytes
   · rfl
   · split <;> rfl
 
-theorem resolveExtra_all (n : Nat) (ws : String) (ids : List String) (st : FState) (c : Change R) (r : Report) :
-    (resolveExtra n ws ids st c r).1.all neutralB = true := by
+theorem resolveExtra_all (n : Nat) (ws : String) (ids : List String) (st : FState) (S : List (Change R)) (c : Change R) (r : Report) :
+    (resolveExtra n ws ids st S c r).1.all neutralB = true := by
   simp [resolveExtra]
 
 theorem withBuildReads_all (json : Bool) (gr : List (List String))
-    (extra : FState → Change R → Report → List Action × List (String × Json.J) × Nat)
-    (h : ∀ st c r, (extra st c r).1.all neutralB = true) (st : FState) (c : Change R) (r : Report) :
-    (withBuildReads json gr extra st c r).1.all neutralB = true := by
+    (extra : FState → List (Change R) → Change R → Report → List Action × List (String × Json.J) × Nat)
+    (h : ∀ st S c r, (extra st S c r).1.all neutralB = true) (st : FState) (S : List (Change R)) (c : Change R) (r : Report) :
+    (withBuildReads json gr extra st S c r).1.all neutralB = true := by
   unfold withBuildReads
-  have := h st c r
+  have := h st S c r
   revert this
-  cases extra st c r with
+  cases extra st S c r with
   | mk ev rest =>
     intro hev
     simp only [List.all_append, hev, Bool.true_and]
@@ -244,13 +244,13 @@ store. -/
 theorem withFields_all (inp : Input) (json : Bool)
     (fc : List (List String × List (Fields.Key × Option Fields.Val × Option Fields.Val)))
     (un : List (List String)) (mg : List (List String × String))
-    (extra : FState → Change R → Report → List Action × List (String × Json.J) × Nat)
-    (h : ∀ st c r, (extra st c r).1.all neutralB = true) (st : FState) (c : Change R) (r : Report) :
-    (withFields inp json fc un mg extra st c r).1.all neutralB = true := by
+    (extra : FState → List (Change R) → Change R → Report → List Action × List (String × Json.J) × Nat)
+    (h : ∀ st S c r, (extra st S c r).1.all neutralB = true) (st : FState) (S : List (Change R)) (c : Change R) (r : Report) :
+    (withFields inp json fc un mg extra st S c r).1.all neutralB = true := by
   unfold withFields
-  have hev := h st c r
+  have hev := h st S c r
   revert hev
-  cases extra st c r with
+  cases extra st S c r with
   | mk ev rest =>
     intro hev
     simp only [List.all_append, hev, Bool.true_and, Bool.and_eq_true]
@@ -293,13 +293,13 @@ theorem land_runs (cmd : ACmd) (hc : (∃ ws ag it rd j, cmd = .land ws ag it rd
     split
     · exact q _ _
     split
-    · exact runsAs_neutral (retryActs_all _ _ _ _ _ _ _ _ _ (fun _ _ _ => rfl))
+    · exact runsAs_neutral (retryActs_all _ _ _ _ _ _ _ _ _ (fun _ _ _ _ => rfl))
     split
     · exact q _ _
     split
     · exact q _ _
     · exact landChecked_runs _ _ _ _ _ _ _ _ _ _ _ _ _ _
-        (withBuildReads_all _ _ _ (withFields_all _ _ _ _ _ _ (fun _ _ _ => rfl)))
+        (withBuildReads_all _ _ _ (withFields_all _ _ _ _ _ _ (fun _ _ _ _ => rfl)))
   · dsimp only
     split
     · exact q _ _

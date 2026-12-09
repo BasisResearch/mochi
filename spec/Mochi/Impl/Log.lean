@@ -36,6 +36,29 @@ def unframe (b : Bytes) : Option (Bytes × Bytes) :=
       some (r.take n, r.drop (n + 8))
     else none
 
+/-- `unframe` without the length test: the checksum comparison implies it, and
+`r.length` walks the whole rest of the file, which made reading a store
+quadratic (a 290 MB objects file took longer than its import). Compiled code
+runs this one (`unframe_fast`). -/
+def unframeFast (b : Bytes) : Option (Bytes × Bytes) :=
+  match decNat b with
+  | none => none
+  | some (n, r) =>
+    if (r.drop n).take 8 = checksum (r.take n) then some (r.take n, r.drop (n + 8)) else none
+
+@[csimp] theorem unframe_fast : @unframe = @unframeFast := by
+  funext b
+  unfold unframe unframeFast
+  split
+  · rfl
+  · rename_i n r _
+    by_cases he : (r.drop n).take 8 = checksum (r.take n)
+    · have hl : ((r.drop n).take 8).length = 8 := by rw [he, checksum_length]
+      simp only [List.length_take, List.length_drop] at hl
+      have : n + 8 ≤ r.length := by omega
+      simp [he, this]
+    · simp [he]
+
 theorem decNat_length : ∀ {b r : Bytes} {n : Nat}, decNat b = some (n, r) → r.length < b.length
   | [], _, _, h => by cases h
   | x :: b, r, n, h => by

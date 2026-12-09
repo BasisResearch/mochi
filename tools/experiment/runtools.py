@@ -201,8 +201,9 @@ def mochi(*args):
 
 def land_w4c():
     """Arm C on W4: the facts gate's inputs, then `mochi land`. Under one lock per run (the store's
-    facts cache is shared): `leanfacts write` for main, then for this workspace (each elaborates only
-    the modules whose source or imported interfaces changed), so `mochi land` runs P1-P3 on them."""
+    facts cache is shared): `leanfacts write-all WS`, the facts of main and of this workspace in one process
+    (elaborating only the modules whose source or imported interfaces changed), so `mochi land` runs P1-P3
+    on them."""
     import fcntl
     m = meta()
     ws = pathlib.Path.cwd().resolve().name
@@ -210,20 +211,30 @@ def land_w4c():
     env = dict(os.environ, **prepare_run.w4_env())
     lock = open(RD / "facts.lock", "a")
     fcntl.flock(lock, fcntl.LOCK_EX)
-    print("land: elaborating the Lean facts of main and of this workspace (a minute or two)...", file=sys.stderr,
+    print("land: elaborating the Lean facts of main and of this workspace (seconds; a minute the first time)...", file=sys.stderr,
           flush=True)
     # first move the workspace onto main when Mochi allows it (as arm A's land rebases): the landing then
     # merges nothing and the gate's verdict is exact, not computed from a stale workspace
     r = subprocess.run([m["tools"]["mochi"], "refresh", ws, "--json"], cwd=RD / "mochi", capture_output=True, text=True)
     log("w4_refresh", ok=r.returncode == 0, out=(r.stdout + r.stderr)[-500:])
     t0 = time.time()
-    for args in (["write"], ["write", ws]):
-        r = subprocess.run([m["tools"]["leanfacts"], str(RD / "mochi"), *args], env=env, capture_output=True, text=True)
+
+    def lf(args):
+        return subprocess.run([m["tools"]["leanfacts"], str(RD / "mochi"), *args], env=env, capture_output=True,
+                              text=True)
+
+    # `write-all` does both in one process, reading the imported base once (from its cache file when the
+    # environment is unchanged); a leanfacts that predates it prints its usage, and then the two calls run
+    r = lf(["write-all", ws])
+    runs = [(["write-all", ws], r)]
+    if r.returncode and "usage:" in r.stderr and "write-all" not in r.stderr:
+        runs = [(args, lf(args)) for args in (["write"], ["write", ws])]
+    for args, r in runs:
         if r.returncode:
             log("facts_failed", args=args, out=(r.stdout + r.stderr)[-2000:])
             print(f"land: leanfacts {' '.join(args)} failed (the gate will not run):\n{(r.stdout + r.stderr)[-1500:]}",
                   file=sys.stderr)
-    log("facts_written", secs=round(time.time() - t0, 1))
+    log("facts_written", secs=round(time.time() - t0, 1), how=runs[0][0][0])
     mochi("land", "{ws}")     # exits; the lock goes with the process
 
 

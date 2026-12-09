@@ -66,6 +66,54 @@ theorem ifaceIx_get : ∀ (G : Raw) (n : String), (ifaceIx G)[n]? = ifaceAt G n
       simp only [h', Bool.false_eq_true, ite_false, if_neg h]
       exact ifaceIx_get r n
 
+/-- An index extended by the declarations appended to its report: a name
+already indexed keeps its interface, as the first entry wins in `ifaceAt`.
+This is what the shell keeps between modules, so a pass over a Mathlib-sized
+report builds the index once rather than once per module (`ixAppend_get`). -/
+def ixAppend (ix : Std.HashMap String (String × Option String)) (ds : List RawDecl) :
+    Std.HashMap String (String × Option String) :=
+  ds.foldl (fun m d => if m.contains d.name then m else m.insert d.name (iface d)) ix
+
+theorem ifaceAt_append (G ds : Raw) (n : String) :
+    ifaceAt (G ++ ds) n = (ifaceAt G n).or (ifaceAt ds n) := by
+  unfold ifaceAt
+  rw [List.find?_append]
+  cases G.find? (·.name == n) <;> simp
+
+/-- An index that answers for `G`, extended by `ds`, answers for `G ++ ds`. -/
+theorem ixAppend_get : ∀ (ds : Raw) (G : Raw) (ix : Std.HashMap String (String × Option String)),
+    (∀ n, ix[n]? = ifaceAt G n) → ∀ n, (ixAppend ix ds)[n]? = ifaceAt (G ++ ds) n
+  | [], G, ix, h, n => by simp [ixAppend, h]
+  | d :: ds, G, ix, h, n => by
+    have step : ∀ m, (if ix.contains d.name then ix else ix.insert d.name (iface d))[m]? =
+        ifaceAt (G ++ [d]) m := by
+      intro m
+      rw [ifaceAt_append]
+      have hd : ifaceAt [d] m = if d.name = m then some (iface d) else none := by
+        by_cases hm : d.name = m
+        · simp [ifaceAt, hm]
+        · simp [ifaceAt, hm]
+      by_cases hc : ix.contains d.name = true
+      · rw [if_pos hc, h]
+        have hs : (ifaceAt G d.name).isSome = true := by
+          rw [← h, Std.HashMap.isSome_getElem?_eq_contains]; exact hc
+        by_cases hm : d.name = m
+        · subst hm
+          obtain ⟨v, hv⟩ := Option.isSome_iff_exists.1 hs
+          rw [hv]; rfl
+        · rw [hd, if_neg hm]; cases ifaceAt G m <;> rfl
+      · rw [if_neg hc, Std.HashMap.getElem?_insert]
+        have hn : ifaceAt G d.name = none := by
+          rw [← h, ← Option.not_isSome_iff_eq_none, Std.HashMap.isSome_getElem?_eq_contains]
+          exact hc
+        by_cases hm : d.name = m
+        · subst hm
+          rw [hn, hd, if_pos rfl]; simp
+        · have h2 : (d.name == m) = false := by simpa using hm
+          rw [h2, hd, if_neg hm, h]; cases ifaceAt G m <;> rfl
+    have := ixAppend_get ds (G ++ [d]) _ step n
+    simpa [ixAppend, List.foldl_cons, List.append_assoc] using this
+
 /-- What the elaborator does to one module: its source and the report of
 everything before it in, its own declarations out. -/
 abbrev ModOracle := SrcFile → Raw → List RawDecl
@@ -111,15 +159,32 @@ theorem ModCache.freshIx_eq (c : ModCache) (f : SrcFile) (G : Raw) :
   unfold ModCache.freshIx ModCache.fresh
   simp only [ifaceIx_get]
 
+/-- Any index that answers as `ifaceIx G` does gives the same freshness and
+the same recorded interfaces: the form the shell runs with `ixAppend`. -/
+theorem ModCache.freshIx_of {c : ModCache} {f : SrcFile} {G : Raw}
+    {ix : Std.HashMap String (String × Option String)} (h : ∀ n, ix[n]? = ifaceAt G n) :
+    c.freshIx f ix = c.fresh f G := by
+  unfold ModCache.freshIx ModCache.fresh
+  simp only [h]
+
+theorem depsOfDeclsIx_of {G : Raw} {ix : Std.HashMap String (String × Option String)}
+    (h : ∀ n, ix[n]? = ifaceAt G n) (ds : List RawDecl) :
+    depsOfDeclsIx ix ds = depsOfDecls G ds := by
+  unfold depsOfDeclsIx depsOfDecls
+  simp only [h]
+
 /-- Elaborate one module and record its entry. -/
 def elabStep (E : ModOracle) (G : Raw) (out : Cache) (f : SrcFile) : Raw × Cache :=
   let ds := E f G
   (G ++ ds, out ++ [⟨f.1, f.2, ds, depsOfDecls G ds⟩])
 
-/-- One module of an incremental pass. -/
+/-- One module of an incremental pass: the first entry that is fresh for the
+module is reused, so a cache may hold several versions of one file (main's
+and each workspace's), and a landing re-elaborates a module once and not once
+per side. -/
 def incrStep (E : ModOracle) (cache : Cache) (st : Raw × Cache) (f : SrcFile) : Raw × Cache :=
-  match cache.find? (fun c => c.path == f.1) with
-  | some c => if c.fresh f st.1 then (st.1 ++ c.decls, st.2 ++ [c]) else elabStep E st.1 st.2 f
+  match cache.find? (fun c => c.fresh f st.1) with
+  | some c => (st.1 ++ c.decls, st.2 ++ [c])
   | none => elabStep E st.1 st.2 f
 
 /-- An incremental pass over the modules, in the checked order, on top of a
@@ -178,13 +243,12 @@ theorem incrStep_fst {E : ModOracle} (hE : ElabLocal E) {cache : Cache}
     (hc : ∀ c ∈ cache, c.Honest E) (st : Raw × Cache) (f : SrcFile) :
     (incrStep E cache st f).1 = st.1 ++ E f st.1 := by
   unfold incrStep
-  cases hfind : cache.find? (fun c => c.path == f.1) with
+  cases hfind : cache.find? (fun c => c.fresh f st.1) with
   | none => rfl
   | some c =>
     simp only
-    by_cases hfr : c.fresh f st.1 = true
-    · rw [if_pos hfr, reuse_sound hE (hc c (List.mem_of_find?_eq_some hfind)) hfr]
-    · rw [if_neg hfr]; rfl
+    have hfr : c.fresh f st.1 = true := List.find?_some (p := fun c : ModCache => c.fresh f st.1) hfind
+    rw [reuse_sound hE (hc c (List.mem_of_find?_eq_some hfind)) hfr]
 
 theorem incr_fold {E : ModOracle} (hE : ElabLocal E) {cache : Cache}
     (hc : ∀ c ∈ cache, c.Honest E) :
@@ -221,7 +285,7 @@ theorem incrRaw_honest {E : ModOracle} {cache : Cache} (hc : ∀ c ∈ cache, c.
     refine incrRaw_honest hc fs _ _ ?_
     show ∀ c ∈ (incrStep E cache (G, out) f).2, ModCache.Honest E c
     unfold incrStep
-    cases hfind : cache.find? (fun c => c.path == f.1) with
+    cases hfind : cache.find? (fun c => c.fresh f G) with
     | none =>
       intro c hcm
       unfold elabStep at hcm
@@ -231,19 +295,10 @@ theorem incrRaw_honest {E : ModOracle} {cache : Cache} (hc : ∀ c ∈ cache, c.
         exact ⟨G, by rw [h], by rw [h]⟩
     | some c0 =>
       simp only
-      by_cases hfr : c0.fresh f G = true
-      · rw [if_pos hfr]
-        intro c hcm
-        rcases List.mem_append.1 hcm with h | h
-        · exact ho c h
-        · rw [List.mem_singleton] at h
-          exact h ▸ hc c0 (List.mem_of_find?_eq_some hfind)
-      · rw [if_neg hfr]
-        intro c hcm
-        unfold elabStep at hcm
-        rcases List.mem_append.1 hcm with h | h
-        · exact ho c h
-        · rw [List.mem_singleton] at h
-          exact ⟨G, by rw [h], by rw [h]⟩
+      intro c hcm
+      rcases List.mem_append.1 hcm with h | h
+      · exact ho c h
+      · rw [List.mem_singleton] at h
+        exact h ▸ hc c0 (List.mem_of_find?_eq_some hfind)
 
 end Mochi.Facts

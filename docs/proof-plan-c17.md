@@ -139,7 +139,14 @@ is the obvious next step and needs no change to any of this.
   the shell runs, proved equal (`ModCache.freshIx_eq`, `depsOfDeclsIx_eq`,
   `ifaceIx_get`).
 - `incrFrom`/`incrRaw`: one pass over the modules in the checked order,
-  reusing fresh entries.
+  reusing, for each module, the first cache entry that is fresh for it. The
+  cache may hold several versions of one file (main's and each workspace's),
+  so a landing elaborates a changed module once, not once per side.
+- `ixAppend`/`ixAppend_get`: the index extended by a module's declarations
+  answers as `ifaceIx` of the longer report, and `freshIx_of`/
+  `depsOfDeclsIx_of` carry the core's rule to any index that does. So the
+  shell builds the index over the imported base once per pass, not once per
+  module.
 - **`incrRaw_eq`, `incrFrom_eq`: the incremental report is the full report.**
   Two hypotheses: the cache is `Honest` (its entries came from real
   elaborations — `incrRaw_honest` shows every cache a pass produces is), and
@@ -362,6 +369,53 @@ On a four-module repository that isolates the rule:
 
 Each run checks the incremental report against a full re-extraction, which is
 the differential form of `incrRaw_eq`.
+
+## Landing speed (2026-12-09)
+
+A W4 landing (arm C, `runtools.py land_w4c`) is `mochi refresh`, the facts of
+main and of the workspace, then `mochi land`. Measured on the box on a copy
+of the E2 dry run's store (`e1-dry-C-W4-k2-s00-r1`: PFR, 28 modules, 526
+declarations, 429 016 constants with Mathlib), with a one-line edit to
+`PFR/ForMathlib/Entropy/Basic.lean`, the largest module:
+
+| step | before | after |
+| --- | --- | --- |
+| `mochi refresh` | 1.3 s | 1.3 s |
+| imported base: import + project 428 217 constants | 42 s, twice | 0.6 s, once (base cache) |
+| incremental pass bookkeeping (index rebuilt per module) | 7 s, twice | 0.05 s |
+| elaborating the changed module | 4 s, twice (main's pass evicted the workspace's version and re-elaborated it) | 2.6-4 s, once |
+| `factsOf` (graph over every constant) | 3-4 s, twice | 3.2 s for the workspace, main's on a task beside it |
+| facts total (`leanfacts write` + `write WS` before, `write-all WS` after) | 112-117 s (131-148 s in the dry runs' logs) | **8.3 s**; 5.3 s when no module changed; 59 s the first time in an environment |
+| `mochi land` (local store, gate on) | 1.2 s | 1.2 s |
+
+Everything after is the same facts: on every run above, `.mochi/facts` and
+`WS/.mochi/facts` are byte-identical to the deployed `leanfacts`', including
+a weakened pinned statement (`entropy_nonneg` with an extra hypothesis),
+which `mochi land` still flags (`how: exact`, `pinned_changed`), and two
+workspaces with different versions of the same module landed alternately,
+where the third and fourth rounds elaborate nothing.
+
+Where the time went: the base projection hashed every statement of
+Mathlib's 428 217 constants on every call, for an answer that only changes
+when the toolchain or a package does. It is now kept beside the module cache
+(`Shell/FactsBase.lean`, keyed by the executable, the imports and every
+imported `.olean`'s path, size and modification time; `docs/TCB.md`).
+
+Not taken, and why:
+
+- **Statements from the agent's `.olean` files or from the build cache
+  (C15a).** The agent writes both, so an `.olean` whose statement differs
+  from its source would pass a weakened statement. The gate's guarantee is
+  that its facts are the elaborator's facts of the source; it elaborates the
+  source itself, and only the modules whose inputs changed.
+- **Modules in parallel.** A one-lemma landing elaborates one module. When
+  an interface change re-elaborates several, independent ones could run on
+  tasks; `runFrontend` sets process-wide state (initializers, the search
+  path), so that needs its own measurement first.
+- **A smaller graph.** `factsOf` builds the graph over all 429 016 constants
+  (3.2 s) to report the axioms of 526. Restricting it to what the
+  repository's declarations reach would give the same lists, but that is a
+  new theorem about `Graph.of`, not a shell change.
 
 ## What is not done
 

@@ -2,6 +2,7 @@ import Mochi.Facts.Repo
 import Mochi.Impl.Agent.Cli
 import Mochi.Facts.Land
 import Mochi.Shell.LeanFacts
+import Mochi.Shell.FactsBase
 
 /-!
 # `leanfacts`: the elaborated facts of a Mochi store
@@ -13,6 +14,7 @@ is storing, in its own process, and reads the facts straight off the
 ```
 leanfacts DIR write            elaborate main and write .mochi/facts (C17 gate input)
 leanfacts DIR write WS         elaborate workspace WS and write WS/.mochi/facts
+leanfacts DIR write-all WS     both, in one process (what a landing runs)
 leanfacts DIR gate             the exact P1-P3 verdict for the last landing
 leanfacts DIR facts            every declaration: statement hash, axioms, sorry
 leanfacts DIR obligations      the unfinished proofs on main (C14 P6)
@@ -37,13 +39,26 @@ files and the elaborator itself (`docs/TCB.md`).
 
 open Lean Mochi Mochi.Impl Mochi.Impl.Fast Mochi.Facts Mochi.Shell.LeanFacts
 
+/-- Run `act`, and with `LEANFACTS_TIME` set print how long it took and when
+it ended (`IO.monoMsNow`): the per-step times a landing's statement check is
+measured by (`docs/proof-plan-c17.md`, "Landing speed"). A pure step shows up
+as the gap between two lines, because the compiler may compute it before the
+action that prints. -/
+def timed (label : String) (act : IO α) : IO α := do
+  let t0 ← IO.monoMsNow
+  let r ← act
+  if (← IO.getEnv "LEANFACTS_TIME").isSome then
+    let t1 ← IO.monoMsNow
+    IO.eprintln s!"leanfacts time: {label}: {t1 - t0} ms (at {t1})"
+  return r
+
 /-- Read a file as bytes; an absent file reads as `[]`. Trusted
 (`docs/TCB.md`). -/
 def readBytes (p : System.FilePath) : IO Bytes := do
   if ← p.pathExists then return (← IO.FS.readBinFile p).toList else return []
 
 def usage : String :=
-  "usage: leanfacts DIR write [WS] | gate | facts | obligations | defs NAME | axioms NAME | \
+  "usage: leanfacts DIR write [WS] | write-all WS | gate | facts | obligations | defs NAME | axioms NAME | \
 deps NAME | dependents NAME | uses NAME | sorries | dump | gate-between A B\n"
 
 /-- Where the olean cache and the incremental cache live. -/
@@ -63,25 +78,46 @@ def writeCache (dir : System.FilePath) (c : Cache) : IO Unit := do
   IO.FS.createDirAll (cacheDir dir)
   IO.FS.writeBinFile (cacheFile dir) (renderCache c).toByteArray
 
+/-- The imported base and its interface index, once per set of imports in a
+process (`write-all` and `gate` elaborate two trees) and, across processes,
+from `FactsBase`'s file when the environment is the one it was computed in. -/
+abbrev BaseMemo := IO.Ref (List (List (List String) × Raw × Std.HashMap String (String × Option String)))
+
+unsafe def baseFor (dir : System.FilePath) (memo : BaseMemo) (src : List SrcFile) :
+    IO (Raw × Std.HashMap String (String × Option String)) := do
+  let key := Mochi.Shell.FactsBase.canonImports src
+  if let some (_, b) := (← memo.get).find? (·.1 == key) then return b
+  let (base, hit) ← timed "base" (Mochi.Shell.FactsBase.importedBaseCached (cacheDir dir) src)
+  if (← IO.getEnv "LEANFACTS_TIME").isSome then
+    IO.eprintln s!"leanfacts time: base {if hit then "read from the base cache" else "projected"}: \
+{base.length} constants"
+  let ix := Facts.ifaceIx base
+  memo.modify ((key, base, ix) :: ·)
+  return (base, ix)
+
 /-- Elaborate a repository's Lean files incrementally, reusing the cache from
 the last run, and leave the cache for the next. With `LEANFACTS_BUDGET_MB`
 set, a pass stops once anonymous memory passes it, leaving the cache for a
 rerun (exit 75), so a large repository is extracted by rerunning until 0. -/
-unsafe def elabFacts (dir : System.FilePath) (src : List SrcFile) : IO (Raw × Nat) := do
-  let base ← importedBase src
+unsafe def elabFacts (dir : System.FilePath) (memo : BaseMemo) (src : List SrcFile) :
+    IO (Raw × Nat) := do
+  let (base, ix) ← baseFor dir memo src
   let budget := (← IO.getEnv "LEANFACTS_BUDGET_MB").bind (·.toNat?)
   let over : IO Bool := match budget with
     | some b => do return (← rssAnonMB) > b
     | none => return false
-  let (G, cache, n) ← rawIncr (cacheDir dir) base (← readCache dir) src
-    (save := writeCache dir) (over := over)
-  writeCache dir cache
+  let keep := ((← IO.getEnv "LEANFACTS_CACHE_VERSIONS").bind (·.toNat?)).getD 4
+  let old ← timed "read cache" (readCache dir)
+  let (G, cache, n) ← timed "incremental pass" (rawIncr (cacheDir dir) base old src
+    (save := fun c => writeCache dir (mergeCache c old keep)) (over := over) (baseIx := some ix))
+  timed "write cache" (writeCache dir (mergeCache cache old keep))
   IO.eprintln s!"leanfacts: {n} of {src.length} modules elaborated, {G.length} constants"
   return (G, n)
 
 /-- Elaborate the repository's Lean files and derive the fact graph. -/
-unsafe def graphOf (dir : System.FilePath) (src : List SrcFile) : IO (Raw × Graph) := do
-  let (G, _) ← elabFacts dir src
+unsafe def graphOf (dir : System.FilePath) (memo : BaseMemo) (src : List SrcFile) :
+    IO (Raw × Graph) := do
+  let (G, _) ← elabFacts dir memo src
   -- `Keyed` is the hypothesis of every membership law. It fails when the
   -- repository is not one Lean program: two `lean_exe` roots that do not
   -- import each other may both declare `main`. Say so rather than answer
@@ -117,11 +153,48 @@ partial def walkWs (root : System.FilePath) (pre : List String) : IO (List SrcFi
 /-- The change `main` ends at, which labels the facts of the head. -/
 def mainTip (st : FState) : ChangeId := (st.main.toList.getLast?).getD 0
 
+/-- `factsOf` as an action, so that it runs where the action runs (on a task,
+in `write-all`) and not where the compiler would hoist a pure call to. -/
+@[noinline] def factsOfIO (G : Raw) : IO LeanFacts.Facts := return factsOf G
+
+/-- Elaborate `main` and start computing its facts on a task: the graph over
+a Mathlib-sized report takes seconds, and `write-all` spends them while the
+workspace elaborates. -/
+unsafe def mainFacts (d : System.FilePath) (memo : BaseMemo) (st : FState) (src : List SrcFile) :
+    IO (Task (Except IO.Error FactsFile)) := do
+  let (G, _) ← elabFacts d memo src
+  IO.asTask (do return ⟨mainTip st, ← factsOfIO G⟩)
+
+/-- Write `.mochi/facts`: the facts of `main`, at the change it ends at. -/
+def writeMainFacts (d : System.FilePath) (t : Task (Except IO.Error FactsFile)) : IO Unit := do
+  let f ← timed "main's facts" (IO.ofExcept t.get)
+  IO.FS.writeBinFile (d / ".mochi" / "facts") (renderFactsFile f).toByteArray
+  IO.println s!"wrote .mochi/facts: {f.facts.length} declarations at change {f.at?}"
+
+/-- Write `WS/.mochi/facts`: the facts of a workspace, at its base. -/
+unsafe def writeWs (d : System.FilePath) (memo : BaseMemo) (st : FState) (ws : String) :
+    IO UInt32 := do
+  let wsd : System.FilePath := if ws.contains '/' then ws else "ws/" ++ ws
+  let dir := d / wsd
+  if !(← dir.isDir) then IO.eprint s!"no workspace {wsd}\n"; return 1
+  let bs ← readBytes (dir / ".mochi" / "base")
+  let base := match Mochi.Impl.Agent.Base.parse bs with
+    | some (.change n) => n
+    | _ => mainTip st
+  let (G, _) ← elabFacts d memo (← timed "read the workspace" (walkWs dir []))
+  let f : FactsFile := ⟨base, ← timed "the workspace's facts" (factsOfIO G)⟩
+  IO.FS.createDirAll (dir / ".mochi")
+  timed "write the workspace's facts"
+    (IO.FS.writeBinFile (dir / ".mochi" / "facts") (renderFactsFile f).toByteArray)
+  IO.println s!"wrote {wsd}/.mochi/facts: {f.facts.length} declarations at base {f.at?}"
+  return 0
+
 unsafe def main (args : List String) : IO UInt32 := do
   try main' args catch e =>
     IO.eprintln (toString e)
     return (if (toString e).startsWith "leanfacts: memory budget" then 75 else 1)
 where main' (args : List String) : IO UInt32 := do
+  timed "start" (pure ())
   enableInitializersExecution
   initSearchPath (← sysroot)
   match args with
@@ -132,6 +205,7 @@ where main' (args : List String) : IO UInt32 := do
       return 1
     let objs ← readBytes (d / ".mochi" / "objects")
     let logb ← readBytes (d / ".mochi" / "log")
+    let memo : BaseMemo ← IO.mkRef []
     match FState.load objs logb with
     | .error e => IO.eprint (e ++ "\n"); return 1
     | .ok st =>
@@ -139,26 +213,17 @@ where main' (args : List String) : IO UInt32 := do
       match rest with
       | ["write"] =>
         -- the facts of `main`, for `mochi land`'s gate
-        let (G, _) ← elabFacts d src
-        let f : FactsFile := ⟨mainTip st, factsOf G⟩
-        IO.FS.writeBinFile (d / ".mochi" / "facts") (renderFactsFile f).toByteArray
-        IO.println s!"wrote .mochi/facts: {f.facts.length} declarations at change {f.at?}"
+        writeMainFacts d (← mainFacts d memo st src)
         return 0
       | ["write", ws] =>
         -- the facts of a workspace, for `mochi land`'s gate
-        let wsd : System.FilePath := if ws.contains '/' then ws else "ws/" ++ ws
-        let dir := d / wsd
-        if !(← dir.isDir) then IO.eprint s!"no workspace {wsd}\n"; return 1
-        let bs ← readBytes (dir / ".mochi" / "base")
-        let base := match Mochi.Impl.Agent.Base.parse bs with
-          | some (.change n) => n
-          | _ => mainTip st
-        let (G, _) ← elabFacts d (← walkWs dir [])
-        let f : FactsFile := ⟨base, factsOf G⟩
-        IO.FS.createDirAll (dir / ".mochi")
-        IO.FS.writeBinFile (dir / ".mochi" / "facts") (renderFactsFile f).toByteArray
-        IO.println s!"wrote {wsd}/.mochi/facts: {f.facts.length} declarations at base {f.at?}"
-        return 0
+        return (← writeWs d memo st ws)
+      | ["write-all", ws] =>
+        -- both, in one process: what a landing needs, with the base read once
+        let t ← mainFacts d memo st src
+        let code ← writeWs d memo st ws
+        writeMainFacts d t
+        return code
       | ["gate"] =>
         -- the exact P1-P3 verdict for the last landing, from the store
         let M := st.main.toList
@@ -167,8 +232,8 @@ where main' (args : List String) : IO UInt32 := do
         | some prev =>
           let pf := parsePolicy (← readBytes (d / ".mochi" / "pinned"))
           let (bs, as) := gateSources st prev
-          let (Gb, _) ← elabFacts d bs
-          let (Ga, _) ← elabFacts d as
+          let (Gb, _) ← elabFacts d memo bs
+          let (Ga, _) ← elabFacts d memo as
           let v := gateVerdictAt pf (factsOf Gb) (factsOf Ga)
           for t in v.lines do IO.println t
           if !pf.on then IO.println "gate: off (.mochi/pinned pins nothing)"
@@ -177,7 +242,7 @@ where main' (args : List String) : IO UInt32 := do
             (renderFactsFile ⟨mainTip st, factsOf Ga⟩).toByteArray
           return (if v.flagged then 3 else 0)
       | ["facts"] =>
-        let (G, _) ← graphOf d src
+        let (G, _) ← graphOf d memo src
         let F := factsOf G
         for f in F do
           IO.println s!"{f.name}  {f.stmtHash.take 16}  \
@@ -185,47 +250,47 @@ where main' (args : List String) : IO UInt32 := do
         IO.println s!"-- {F.length} declarations"
         return 0
       | ["obligations"] =>
-        let (G, _) ← graphOf d src
+        let (G, _) ← graphOf d memo src
         let F := Forge.obligations (factsOf G)
         for f in F do IO.println s!"{f.name}  {f.stmtHash.take 16}"
         IO.println s!"-- {F.length} unfinished"
         return 0
       | ["axioms", n] =>
-        let (_, g) ← graphOf d src
+        let (_, g) ← graphOf d memo src
         IO.println s!"{n}: {(g.axiomsOf n).mergeSort (· < ·)}"
         return 0
       | ["deps", n] =>
-        let (_, g) ← graphOf d src
+        let (_, g) ← graphOf d memo src
         let ds := (g.deps n).mergeSort (· < ·)
         for m in ds do IO.println m
         IO.println s!"-- {ds.length} dependencies"
         return 0
       | ["uses", n] =>
-        let (_, g) ← graphOf d src
+        let (_, g) ← graphOf d memo src
         let ds := (g.uses n).mergeSort (· < ·)
         for m in ds do IO.println m
         IO.println s!"-- {ds.length} used"
         return 0
       | ["defs", n] =>
-        let (_, g) ← graphOf d src
+        let (_, g) ← graphOf d memo src
         let ds := (g.defs n).mergeSort (· < ·)
         for m in ds do IO.println m
         IO.println s!"-- {ds.length} declarations"
         return 0
       | ["dependents", n] =>
-        let (_, g) ← graphOf d src
+        let (_, g) ← graphOf d memo src
         let ds := (g.dependents n).mergeSort (· < ·)
         for m in ds do IO.println m
         IO.println s!"-- {ds.length} dependents"
         return 0
       | ["sorries"] =>
-        let (_, g) ← graphOf d src
+        let (_, g) ← graphOf d memo src
         let ds := g.sorries.mergeSort (· < ·)
         for m in ds do IO.println m
         IO.println s!"-- {ds.length} unfinished"
         return 0
       | ["dump"] =>
-        let (G, g) ← graphOf d src
+        let (G, g) ← graphOf d memo src
         let kind : Mochi.Facts.Kind → String
           | .ax => "axiom" | .thm => "theorem" | .defn => "def" | .other => "other"
         let mut n := 0
@@ -243,8 +308,8 @@ where main' (args : List String) : IO UInt32 := do
         | some a, some b =>
           if !(st.mainSet.contains a && st.mainSet.contains b) then
             IO.eprint "both changes must have landed\n"; return 1
-          let (Ga, _) ← graphOf d (leanSrc (Mochi.Search.fastSource st (st.changeView a)))
-          let (Gb, _) ← graphOf d (leanSrc (Mochi.Search.fastSource st (st.changeView b)))
+          let (Ga, _) ← graphOf d memo (leanSrc (Mochi.Search.fastSource st (st.changeView a)))
+          let (Gb, _) ← graphOf d memo (leanSrc (Mochi.Search.fastSource st (st.changeView b)))
           let pol : LeanFacts.Policy := ⟨[], fun _ => False⟩
           let rep := Forge.gateReport pol (factsOf Ga) (factsOf Gb)
           IO.println s!"pinned statements changed: {rep.pinned}"

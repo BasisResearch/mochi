@@ -77,8 +77,8 @@ theorem batchOf_empty {acts : List Action}
 
 /-- **A retry appends nothing.** -/
 theorem retry_no_batch (inp : Input) (json : Bool) (ws dir : String) (o l : Bytes) (b : Base) (c : ChangeId)
-    (extra : FState → Change R → Report → List Action × List (String × Forge.Json.J) × Nat)
-    (hx : ∀ st c r, (extra st c r).1.all neutralB = true) :
+    (extra : FState → List (Change R) → Change R → Report → List Action × List (String × Forge.Json.J) × Nat)
+    (hx : ∀ st S c r, (extra st S c r).1.all neutralB = true) :
     (Crash.batchOf (retryActs inp json ws dir o l b c extra)).1 = none :=
   batchOf_neutral (retryActs_all inp json ws dir o l b c extra hx)
 
@@ -99,7 +99,7 @@ theorem batchOf_readLog {acts : List Action} {b : Crash.Batch} {msgs : List Acti
 appended (unless P4 rewrote the workspace). -/
 theorem checked_found {inp : Input} {json : Bool} {ws : String} {o l : Bytes} {dir ag it : String}
     {rd : List (List String)} {b : Base} {on : Option ChangeId} {cid : ChangeId}
-    {extra : FState → Change R → Report → List Action × List (String × Forge.Json.J) × Nat}
+    {extra : FState → List (Change R) → Change R → Report → List Action × List (String × Forge.Json.J) × Nat}
     {bt : Crash.Batch} {msgs : List Action} {st : FState} (hst : FState.load o l = .ok st)
     (h : Crash.batchOf (landChecked inp json ws o l st dir ag it rd b on cid extra) = (some bt, msgs)) :
     (p4Files o l inp.files on).2 ≠ [] ∨
@@ -138,7 +138,7 @@ theorem land_twice {ws : String} {ag : Option String} {it : String} {rd : List (
       ((p4Files o l inp.files (baseOn st b).1).2 ≠ [] ∨
        runA (.land ws ag it rd j) inp' (o ++ frames bt.objs) (l ++ frames bt.recs) =
          retryActs inp' j (wsId ws) (wsDir ws) (o ++ frames bt.objs) (l ++ frames bt.recs) b st.nextChange
-           (fun _ _ _ => ([], [], exitOk))) := by
+           (fun _ _ _ _ => ([], [], exitOk))) := by
   have nf : ∀ (m : String), Crash.batchOf (failA j m) ≠ (some bt, msgs) := fun m e => by
     have := batchOf_neutral (failA_all j m); rw [e] at this; cases this
   unfold runA runAOn at h
@@ -155,7 +155,7 @@ theorem land_twice {ws : String} {ag : Option String} {it : String} {rd : List (
   rename_i b hb
   split at h
   · rename_i c _
-    have := retry_no_batch inp (ACmd.land ws ag it rd j).json (wsId ws) (wsDir ws) o l b c (fun _ _ _ => ([], [], exitOk)) (fun _ _ _ => rfl)
+    have := retry_no_batch inp (ACmd.land ws ag it rd j).json (wsId ws) (wsDir ws) o l b c (fun _ _ _ _ => ([], [], exitOk)) (fun _ _ _ _ => rfl)
     rw [h] at this; cases this
   split at h
   · exact absurd h (nf _)
@@ -243,7 +243,7 @@ theorem remote_land_twice {now now' : Nat} {ck : Bytes} {cmd : ACmd} (hc : Lands
     {bt : Crash.Batch} (h : (plan now ck (.agent cmd inp) o l).batch = some bt) :
     ∃ st b, FState.load o l = .ok st ∧ Base.parse inp.base = some b ∧
       ((p4Files o l inp.files (baseOn st b).1).2 ≠ [] ∨
-       ∃ extra, (∀ st c r, (extra st c r).1.all neutralB = true) ∧
+       ∃ extra, (∀ st S c r, (extra st S c r).1.all neutralB = true) ∧
         plan now' ck (.agent cmd inp) (o ++ frames bt.objs) (l ++ frames bt.recs) =
           let (b2, msgs) := Crash.batchOf (retryActs { inp with now := now' } cmd.json (wsId (cmdWs cmd)) (wsDir (cmdWs cmd))
             (o ++ frames bt.objs) (l ++ frames bt.recs) b st.nextChange extra)
@@ -258,7 +258,7 @@ theorem remote_land_twice {now now' : Nat} {ck : Bytes} {cmd : ACmd} (hc : Lands
     refine ⟨st, b, hl, hb, ?_⟩
     rcases hp with hp | hp
     · exact Or.inl hp
-    · exact Or.inr ⟨_, fun _ _ _ => rfl, by rw [hp]; rfl⟩
+    · exact Or.inr ⟨_, fun _ _ _ _ => rfl, by rw [hp]; rfl⟩
   · obtain ⟨st, b, hl, hb, hp⟩ := resolve_twice hr { inp with now := now' } rfl rfl
     refine ⟨st, b, hl, hb, ?_⟩
     rcases hp with hp | hp

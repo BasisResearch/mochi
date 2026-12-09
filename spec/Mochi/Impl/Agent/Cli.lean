@@ -525,6 +525,82 @@ def items (st : FState) : Except String (List Item) :=
       (dropped src).map (fun (f, cs) => droppedItem src f cs) ++
       (flagged is).filterMap fun (i, fs) => landingItem st S M i fs)
 
+/-! ### `items`, with the store expanded once
+
+`items` as written builds `srcOfF st` in `conflictFiles`, in
+`conflictFilesLenient`, and twice more for each flagged landing. Each one
+expands the whole store with every op's past, so that is a fresh copy of the
+store per landing. On Mochi's main store (220 records) that is 2.7 GB per copy:
+`conflicts` peaked at 9.6 GB on the box and `mochid` stopped (board D12).
+`itemsWith st S` expands nothing itself. It takes the store already expanded
+(`S`), builds the source once, and computes `main`'s conflicted files once for
+all landings. `itemsWith_eq`: on `S = storeOf st` it is `items`, and the
+compiler runs `items` as `itemsWith st (storeOf st)` (`items_eq_itemsF`). -/
+
+/-- `conflictFiles` from a source already built: `conflictFiles st = conflictFilesOn (srcOfF st)`. -/
+def conflictFilesOn (src : Repo.Src) : List (Nat × List String) :=
+  (Repo.conflicts src).filterMap fun f => (Api.pathOf src f).map (f, ·)
+
+/-- `conflictFilesLenient` from a source already built. -/
+def conflictFilesLenientOn (src : Repo.Src) : List (Nat × List String) :=
+  match Repo.files src with
+  | some _ => []
+  | none =>
+    let t := lenientTree src.tree
+    (Repo.conflicts src).filterMap fun f => (Mochi.Impl.pathOf t (t.length + 1) (.inode f)).map (f, ·)
+
+/-- `landingItem` with the source `src` and `main`'s conflicted files `cf`
+(`conflictFiles st ++ conflictFilesLenient st`) given. -/
+def landingItemOn (src : Repo.Src) (cf : List (Nat × List String)) (S : List (Change R))
+    (M : List ChangeId) (i : ChangeId) (fs : List Flag) : Option Item := do
+  let c ← S.find? (·.id == i)
+  let wit := staleBy S (M.takeWhile (· != i)) c
+  let res := if Flag.stale ∈ fs then resolvedBy src S M c wit else none
+  let staleOpen := Flag.stale ∈ fs && res.isNone
+  let confOpen := Flag.conflicted ∈ fs && (cf.any (fun (f, _) => fileKey f ∈ c.writes) ||
+    (dropped src).any (fun (f, cs) => decide (fileKey f ∈ c.writes) && cs.contains c.id) ||
+    (decide (treePath ∈ c.writes) && !(treeConflicts src.tree).isEmpty))
+  let isOpen := staleOpen || confOpen
+  pure ⟨s!"L{i}", isOpen,
+    .obj [("id", .str s!"L{i}"), ("kind", .str "landing"), ("change", .num i),
+      ("workspace", .str c.info.agent), ("flags", .arr (fs.map fun f => .str (flagName f))),
+      ("stale", staleJ src S wit), ("open", .bool isOpen),
+      ("resolved_by", match res with | some r => .num r | none => .null)],
+    [s!"L{i} flagged: {changeLabel S i}: {showFlags fs}; " ++
+      (if isOpen then "open" else match res with | some r => s!"resolved by change {r}" | none => "resolved")] ++
+    wit.map fun (j, qs) => s!"  stale: {changeLabel S j} wrote {", ".intercalate (qs.map (showKey src))} unseen"⟩
+
+/-- `items` on the store `S` already expanded (`itemsWith_eq`: `S = storeOf st`). -/
+def itemsWith (st : FState) (S : List (Change R)) : Except String (List Item) :=
+  let M := mainOf st
+  let src := srcWith st S
+  match replay S M with
+  | .error _ => .error "internal error: the landing engine refused the store"
+  | .ok is =>
+    let cf := conflictFilesOn src ++ conflictFilesLenientOn src
+    .ok (cf.map (fun (f, p) => fileItem f p) ++
+      (treeConflicts src.tree).eraseDups.map (treeItem src) ++
+      (dropped src).map (fun (f, cs) => droppedItem src f cs) ++
+      (flagged is).filterMap fun (i, fs) => landingItemOn src cf S M i fs)
+
+def itemsF (st : FState) : Except String (List Item) := itemsWith st (storeOf st)
+
+theorem conflictFilesOn_eq (st : FState) : conflictFilesOn (srcOfF st) = conflictFiles st := rfl
+
+theorem conflictFilesLenientOn_eq (st : FState) :
+    conflictFilesLenientOn (srcOfF st) = conflictFilesLenient st := rfl
+
+theorem landingItemOn_eq (st : FState) (S : List (Change R)) (M : List ChangeId) (i : ChangeId) (fs : List Flag) :
+    landingItemOn (srcOfF st) (conflictFiles st ++ conflictFilesLenient st) S M i fs = landingItem st S M i fs := rfl
+
+theorem itemsWith_eq (st : FState) : itemsWith st (storeOf st) = items st := by
+  unfold itemsWith items
+  simp only [srcWith_eq, conflictFilesOn_eq, conflictFilesLenientOn_eq, landingItemOn_eq]
+  rfl
+
+@[csimp] theorem items_eq_itemsF : @items = @itemsF := by
+  funext st; exact (itemsWith_eq st).symm
+
 def conflictsActs (json : Bool) (st : FState) : List Action :=
   match items st with
   | .error e => failA json e
@@ -684,14 +760,14 @@ exit code. `extra` adds the resolution's fields to the output and events;
 already in the store) prints the same reply but logs one `land_retry` event
 instead of the landing's events. -/
 def landReply (inp : Input) (json : Bool) (ws : String) (dir : String) (cid : ChangeId)
-    (extra : FState → Change R → Report → List Action × List (String × J) × Nat)
+    (extra : FState → List (Change R) → Change R → Report → List Action × List (String × J) × Nat)
     (dropped : List (List String × String)) (retry : Bool) (o2 l2 : Bytes) : List Action :=
   match reportData o2 l2 cid with
   | .error e => failA json e
   | .ok (st, c, r) =>
     let S := storeOf st
     let src := srcWith st S
-    let (xev, xj, xcode) := extra st c r
+    let (xev, xj, xcode) := extra st S c r
     -- C14 P5: declaration-level staleness, through the engine on footprints
     let rs := declReads (Search.fastSource st (st.changeView c.id)) c (spanWith (spanTab st S c))
     let M' := (mainOf st).filter (· != c.id)
@@ -760,7 +836,7 @@ def landReply (inp : Input) (json : Bool) (ws : String) (dir : String) (cid : Ch
 /-- Land a workspace: the store part, then (if it landed) the reply. -/
 def landWith (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (dir ag it : String)
     (rd : List (List String)) (on : Option ChangeId) (cid : ChangeId)
-    (extra : FState → Change R → Report → List Action × List (String × J) × Nat) : List Action :=
+    (extra : FState → List (Change R) → Change R → Report → List Action × List (String × J) × Nat) : List Action :=
   -- C14 P4: restore theorems main proved meanwhile (same statement) to the base
   let pr := p4Files o l inp.files on
   let sa := landStore o l pr.1 dir ag it rd on cid
@@ -899,7 +975,7 @@ def storePrefix (o l : Bytes) (cid : ChangeId) : Bytes × Bytes :=
 not the workspace). -/
 def landChecked (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (st : FState) (dir ag it : String)
     (rd : List (List String)) (b : Base) (on : Option ChangeId) (cid : ChangeId)
-    (extra : FState → Change R → Report → List Action × List (String × J) × Nat) : List Action :=
+    (extra : FState → List (Change R) → Change R → Report → List Action × List (String × J) × Nat) : List Action :=
   let acts := landWith inp json ws o l dir ag it rd on cid extra
   let x := appendedTo objFile acts
   let y := appendedTo logFile acts
@@ -914,7 +990,7 @@ def landChecked (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (st : FS
 /-- `landWith` with P4's result `pr` (`p4Files`) given. -/
 def landWithP (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (dir ag it : String)
     (rd : List (List String)) (on : Option ChangeId) (cid : ChangeId)
-    (extra : FState → Change R → Report → List Action × List (String × J) × Nat)
+    (extra : FState → List (Change R) → Change R → Report → List Action × List (String × J) × Nat)
     (pr : List (List String × Bytes) × List (List String × String)) : List Action :=
   let sa := landStore o l pr.1 dir ag it rd on cid
   if !snapAppends (sa.take 3) then noOut json sa ++ failA json (errText sa) else
@@ -926,7 +1002,7 @@ workspace, its base and `main`); `landChecked` computes it in `landWith` and
 again for its check. -/
 def landCheckedF (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (st : FState) (dir ag it : String)
     (rd : List (List String)) (b : Base) (on : Option ChangeId) (cid : ChangeId)
-    (extra : FState → Change R → Report → List Action × List (String × J) × Nat) : List Action :=
+    (extra : FState → List (Change R) → Change R → Report → List Action × List (String × J) × Nat) : List Action :=
   let pr := p4Files o l inp.files on
   let acts := landWithP inp json ws o l dir ag it rd on cid extra pr
   let x := appendedTo objFile acts
@@ -952,10 +1028,10 @@ def buildReads (inp : Input) (st : FState) (on : Option ChangeId) (rd : List (Li
 
 /-- The landing's reply with the build-graph reads `gr` reported (`build_reads`). -/
 def withBuildReads (json : Bool) (gr : List (List String))
-    (extra : FState → Change R → Report → List Action × List (String × J) × Nat) :
-    FState → Change R → Report → List Action × List (String × J) × Nat :=
-  fun st c r =>
-    let (ev, xj, code) := extra st c r
+    (extra : FState → List (Change R) → Change R → Report → List Action × List (String × J) × Nat) :
+    FState → List (Change R) → Change R → Report → List Action × List (String × J) × Nat :=
+  fun st S c r =>
+    let (ev, xj, code) := extra st S c r
     (ev ++ (if json || gr.isEmpty then [] else
         [say s!"build graph: {gr.length} imported file(s) added to the read set\n"]),
      xj ++ [("build_reads", .arr (gr.map fun p => .str (pathStr p)))], code)
@@ -1054,10 +1130,10 @@ never blocks it (G5). -/
 def withFields (inp : Input) (json : Bool)
     (fc : List (List String × List (Fields.Key × Option Fields.Val × Option Fields.Val)))
     (un : List (List String)) (mg : List (List String × String))
-    (extra : FState → Change R → Report → List Action × List (String × J) × Nat) :
-    FState → Change R → Report → List Action × List (String × J) × Nat :=
-  fun st c r =>
-    let (ev, xj, code) := extra st c r
+    (extra : FState → List (Change R) → Change R → Report → List Action × List (String × J) × Nat) :
+    FState → List (Change R) → Change R → Report → List Action × List (String × J) × Nat :=
+  fun st S c r =>
+    let (ev, xj, code) := extra st S c r
     let fieldStr : Fields.Key → String := fun k => ".".intercalate k
     let valS : Option Fields.Val → String := fun v => v.getD "removed"
     let valJ : Option Fields.Val → J := fun v => match v with | none => .null | some x => .str x
@@ -1084,7 +1160,7 @@ def withFields (inp : Input) (json : Bool)
 was just after it (with the snapshot's and merge's messages, as `landWith`
 prints them). -/
 def retryActs (inp : Input) (json : Bool) (ws dir : String) (o l : Bytes) (b : Base) (c : ChangeId)
-    (extra : FState → Change R → Report → List Action × List (String × J) × Nat) : List Action :=
+    (extra : FState → List (Change R) → Change R → Report → List Action × List (String × J) × Nat) : List Action :=
   let p := storePrefix o l c
   (if json then [] else match b with
     | .change _ => [say s!"change {c} submitted\n", say s!"change {c} landed\n"]
@@ -1092,9 +1168,10 @@ def retryActs (inp : Input) (json : Bool) (ws dir : String) (o l : Bytes) (b : B
   landReply inp json ws dir c extra [] true p.1 p.2
 
 /-- `resolve`'s extra: each named item's status after the landing, and its event. -/
-def resolveExtra (now : Nat) (ws : String) (ids : List String) (st : FState) (c : Change R) (_ : Report) :
-    List Action × List (String × J) × Nat :=
-  let its := match items st with | .ok its => its | .error _ => []
+def resolveExtra (now : Nat) (ws : String) (ids : List String) (st : FState) (S : List (Change R)) (c : Change R)
+    (_ : Report) : List Action × List (String × J) × Nat :=
+  -- `S` is the reply's store, `storeOf st` (`landReply`), not a second copy (`itemsWith_eq`)
+  let its := match itemsWith st S with | .ok its => its | .error _ => []
   let still := ids.filter fun id => its.any fun it => it.id == id && it.isOpen
   let done := ids.filter (· ∉ still)
   ([event now "resolve" [("workspace", .str ws), ("change", .num c.id), ("ids", .arr (ids.map .str)),
@@ -1407,7 +1484,7 @@ def runAOn (cmd : ACmd) (inp : Input) (o l : Bytes) (st : FState) : List Action 
       | none => failA json s!"{ws} is not a workspace (no {baseFile dir}; use mochi workspace new)"
       | some b =>
         match priorLanding st (ag.getD (wsId ws)) it b inp.files with
-        | some c => retryActs inp json (wsId ws) dir o l b c fun _ _ _ => ([], [], exitOk)
+        | some c => retryActs inp json (wsId ws) dir o l b c fun _ _ _ _ => ([], [], exitOk)
         | none =>
         if !(baseOn st b).2 then
           failA json "main has moved since this workspace was checked out from the head; make a new workspace"
@@ -1419,7 +1496,7 @@ def runAOn (cmd : ACmd) (inp : Input) (o l : Bytes) (st : FState) : List Action 
           if !us.isEmpty then failA json (undecidedMsg us) else
           landChecked inp json (wsId ws) o l st dir (ag.getD (wsId ws)) it (rd ++ gr)
             b (baseOn st b).1 st.nextChange
-            (withBuildReads json gr (withFields inp json fs.1 fs.2.1 fs.2.2 fun _ _ _ => ([], [], exitOk)))
+            (withBuildReads json gr (withFields inp json fs.1 fs.2.1 fs.2.2 fun _ _ _ _ => ([], [], exitOk)))
     | .resolve ids ws it rd _ =>
       let dir := wsDir ws
       if (splitPath dir).contains ".mochi" then failA json "a workspace cannot be inside .mochi" else

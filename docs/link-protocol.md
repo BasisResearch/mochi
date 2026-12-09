@@ -144,6 +144,25 @@ Kiran accepted the hooks as proposed. A hook is one line in the harness's config
 
 On timeout, the adapter marks the message `failed{unsubmitted}`, clears the input box, and reports. Every message therefore ends as exactly one of `submitted` or `failed`, and a failed message is never acted on later. A host crash loses the input box but not the table.
 
+**Harness versions: no adapter is pinned to one** (Kiran's rule). Claude Code, Codex and opencode change their hooks, app-server methods and event fields often. Each adapter is split in two:
+- **The typed core, in Lean and proved:** the state machine over typed events. This covers the message table, the commit point and the exactly-once statement. It never sees JSON.
+- **The mapping from JSON to events, outside the proofs.** All tolerance for version changes lives here.
+
+The mapping follows three rules:
+1. **It parses defensively.** An event name it does not know becomes kind `unknown`, with the raw name and payload kept. A field it does not know is passed through in the raw payload. A missing or ill-typed field the core does not need is ignored. Nothing in a harness's output is fatal: a hook always answers, and an unparseable input is recorded as `unknown` and let through. The only case that blocks a prompt is the one the core decides, a `failed` message.
+2. **It probes at session start.** It records the harness's version and the shape it speaks:
+   - Claude Code: `claude --version`, plus whether the hook payload carries the fields the commit point needs (`prompt`);
+   - Codex: `codex --version`, and the app-server's `initialize` reply, including whether `turn/start` and `turn/steer` exist;
+   - opencode: the server's version and its routes.
+
+   If the typed path does not match, the session falls back to the plain pty path: typing into the terminal and reading the screen, which is what Cove does today. The fallback is reported as a `ctl` event, `adapter/degraded {harness, version, reason}`, which shows on the board. It is never a failure. On that path a send's status is `typed` rather than `submitted`: the text was typed, but nothing confirmed that the harness took it. The exactly-once statement covers only the typed path, and the board says which path each session is on.
+3. **A contract test per harness runs against the installed version.** Each one is run by `tools/adapter_contract.sh <harness>`. It starts the real harness in a scratch directory and checks the things the core depends on:
+   - the events it relies on arrive with the fields it reads;
+   - a typed send is acknowledged;
+   - a blocked prompt stays blocked.
+
+   It runs on every harness upgrade, including automatic upgrades; the census triggers it when the version reported at session start changes. It also runs before an adapter change lands. A break then shows up as a failed test and a `decide` item on the board, not as a stuck agent.
+
 **Automatic account switching** (accepted). Each session runs under a profile:
 - Claude Code: `CLAUDE_CONFIG_DIR`;
 - Codex: `CODEX_HOME`;
@@ -283,7 +302,7 @@ How the proofs work:
 - the OS, including that a file's writes survive a process crash;
 - the C shim;
 - Lean's runtime and libuv;
-- the harnesses' hooks and APIs;
+- the harnesses' hooks and APIs. They are not trusted to keep their shape: the JSON mapping tolerates changes, the probe falls back to the pty path, and the contract tests (§4) catch a break;
 - matching a prompt to its `msg_id`, by exact text, first in first out.
 
 **Not modelled:**

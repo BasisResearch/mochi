@@ -8,7 +8,24 @@
 # runs on a snapshot of the store: the mochid daemon holds the store lock, and mogi export
 # waited for it forever before. Each project pushes with its own deploy key
 # (/var/lib/mochi/.ssh/mirror-NAME; mochi: id_ed25519), because GitHub gives a key to one repository.
+# Mochi keeps file contents, not modes: a file whose contents are the parent's keeps the
+# parent's mode (executable, symlink), so an unchanged script stays executable and an
+# import's first mirror pushes nothing (keepmodes; test: tools/remote/keepmodes_test.sh).
 set -u
+S=$(mktemp -d); trap 'rm -rf "$S"' EXIT
+# keepmodes REPO TREE PARENT: TREE, with the mode PARENT gives each path whose blob is the same there
+keepmodes() {
+  git -C "$1" ls-tree -r "$3" > "$S/km.p"; git -C "$1" ls-tree -r "$2" > "$S/km.e"
+  awk -F'\t' 'NR == FNR { split($1, a, " "); m[$2] = a[1] " " a[3]; next }
+    { split($1, a, " "); if (a[1] == "100644" && ($2 in m)) { split(m[$2], b, " ")
+        if (b[2] == a[3] && b[1] != "100644") print b[1] " blob " a[3] "\t" $2 } }' "$S/km.p" "$S/km.e" > "$S/km.fix"
+  if [ -s "$S/km.fix" ]; then
+    GIT_INDEX_FILE="$S/km.index" git -C "$1" read-tree "$2" &&
+      GIT_INDEX_FILE="$S/km.index" git -C "$1" update-index --index-info < "$S/km.fix" &&
+      GIT_INDEX_FILE="$S/km.index" git -C "$1" write-tree
+  else echo "$2"; fi
+}
+[ "${KEEPMODES_ONLY:-}" = 1 ] && { keepmodes "$@"; exit; }
 . /srv/mochid/bin/mochi-project-env
 project "${1:-mochi}" || exit 1
 [ "$REPO" != - ] || exit 0
@@ -16,13 +33,13 @@ KEY=/var/lib/mochi/.ssh/mirror-$NAME; [ "$NAME" != mochi ] || KEY=/var/lib/mochi
 export GIT_SSH_COMMAND="ssh -i $KEY -o IdentitiesOnly=yes"
 export GIT_AUTHOR_NAME=mochid GIT_AUTHOR_EMAIL=mochid@mochi.kirancodes.me
 export GIT_COMMITTER_NAME=mochid GIT_COMMITTER_EMAIL=mochid@mochi.kirancodes.me
-S=$(mktemp -d); trap 'rm -rf "$S"' EXIT
 snapshot "$S"
 cd "$S"
 if out=$($BIN/mogi export "$MIRROR" --branch mochi-export); then
   git -C "$MIRROR" fetch -q origin "$BRANCH" || { echo "mochi-github-sync $NAME: fetch from GitHub failed" >&2; exit 1; }
   tree=$(git -C "$MIRROR" rev-parse 'mochi-export^{tree}')
   parent=$(git -C "$MIRROR" rev-parse FETCH_HEAD)
+  tree=$(keepmodes "$MIRROR" "$tree" "$parent") || { echo "mochi-github-sync $NAME: keeping modes failed" >&2; exit 1; }
   if [ "$(git -C "$MIRROR" rev-parse "$parent^{tree}")" != "$tree" ]; then
     last=$($BIN/mochi log | tail -1)
     c=$(git -C "$MIRROR" commit-tree "$tree" -p "$parent" -m "mochi main: $last" -m "mogi export: $out")

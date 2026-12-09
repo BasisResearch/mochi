@@ -338,21 +338,33 @@ unsafe def elabOwn (dir : System.FilePath) (f : Facts.SrcFile) : IO (List RawDec
   | none => throw (IO.userError s!"elaboration failed: {"/".intercalate f.1}")
   | some env => return ownDecls env f.1
 
-/-- One incremental pass, following `Facts.incrStep` exactly: a module whose
-cache entry is `Facts.ModCache.fresh` is not elaborated at all, and every
-other module is. Returns the report, the new cache, and how many modules were
-elaborated.
+/-- One incremental pass, following `Facts.incrStep` exactly: the first cache
+entry that is `Facts.ModCache.fresh` for a module is reused and the module is
+not elaborated at all; a module with no fresh entry is elaborated. The cache
+may hold several versions of a file (main's and a workspace's), so a landing
+elaborates a changed module once, not once per side. Returns the report, the
+entries this pass used or made (one per module, in order), and how many
+modules were elaborated.
+
+The index `ix` answers as `Facts.ifaceIx` of the report so far does: it starts
+as `ifaceIx base` (or `baseIx`, the same index built once by the caller) and
+grows by `Facts.ixAppend` (`ixAppend_get`), so `freshIx` and `depsOfDeclsIx`
+on it are the core's `fresh` and `depsOfDecls` (`ModCache.freshIx_of`,
+`depsOfDeclsIx_of`). The report is `base` followed by each module's
+declarations in order, as `incrFrom` folds it, built once at the end rather
+than by appending to a list of half a million constants per module.
 
 `save` and `over` bound a cold pass on a large repository (one import of a
 Mathlib-sized closure leaks gigabytes, see `elabSlice`): after each module it
-elaborates, the pass hands `save` the cache so far, every entry of it a real
-elaboration or an old entry not yet reached, and stops with an error once
-`over` says the memory budget is spent. A rerun reuses what was saved, so a
-driver that reruns until success always makes progress (one module per run at
-least). The defaults keep the pass whole. -/
+elaborates, the pass hands `save` the entries so far, every one a real
+elaboration or an old entry, and stops with an error once `over` says the
+memory budget is spent. A rerun reuses what was saved, so a driver that
+reruns until success always makes progress (one module per run at least). The
+defaults keep the pass whole. -/
 unsafe def rawIncr (dir : System.FilePath) (base : Facts.Raw) (cache : Facts.Cache)
     (fs : List Facts.SrcFile) (log : String → IO Unit := fun _ => pure ())
-    (save : Facts.Cache → IO Unit := fun _ => pure ()) (over : IO Bool := pure false) :
+    (save : Facts.Cache → IO Unit := fun _ => pure ()) (over : IO Bool := pure false)
+    (baseIx : Option (Std.HashMap String (String × Option String)) := none) :
     IO (Facts.Raw × Facts.Cache × Nat) := do
   let os := Facts.order fs
   unless Facts.ordered fs os do
@@ -360,31 +372,45 @@ unsafe def rawIncr (dir : System.FilePath) (base : Facts.Raw) (cache : Facts.Cac
   IO.FS.createDirAll dir
   let sp ← Lean.searchPathRef.get
   unless sp.contains dir do Lean.searchPathRef.set (dir :: sp)
-  let mut G := base
-  let mut ix := Facts.ifaceIx base
+  let timing := (← IO.getEnv "LEANFACTS_TIME").isSome
+  let mut ix := baseIx.getD (Facts.ifaceIx base)
+  let mut parts : Array (List RawDecl) := #[]
   let mut out : Facts.Cache := []
   let mut n := 0
   for f in os do
-    -- `freshIx` and `depsOfDeclsIx` are the index forms of the core's rule,
-    -- proved equal to it (`ModCache.freshIx_eq`, `depsOfDeclsIx_eq`).
-    let reuse := match cache.find? (fun c => c.path == f.1) with
-      | some c => if c.freshIx f ix then some c else none
-      | none => none
-    match reuse with
+    match cache.find? (fun c => c.freshIx f ix) with
     | some c =>
-      G := G ++ c.decls
+      parts := parts.push c.decls
       out := out ++ [c]
+      ix := Facts.ixAppend ix c.decls
     | none =>
       log s!"elaborating {"/".intercalate f.1}"
+      let t0 ← IO.monoMsNow
       let ds ← elabOwn dir f
+      if timing then
+        IO.eprintln s!"leanfacts time: elaborate {"/".intercalate f.1}: {(← IO.monoMsNow) - t0} ms"
       n := n + 1
       out := out ++ [⟨f.1, f.2, ds, Facts.depsOfDeclsIx ix ds⟩]
-      G := G ++ ds
+      parts := parts.push ds
+      ix := Facts.ixAppend ix ds
       if ← over then
-        save (out ++ cache.filter fun c => !out.any (·.path == c.path))
+        save (out ++ cache)
         throw (IO.userError s!"leanfacts: memory budget reached after {n} modules; run again to continue")
-    ix := Facts.ifaceIx G
-  return (G, out, n)
+  return (base ++ parts.toList.flatten, out, n)
+
+/-- The cache to keep after a pass: the entries it used or made, then the old
+ones, without repeats and with at most `keep` versions of each file (the most
+recent first). Any sublist of an honest cache is honest, so this is a
+choice of what to remember and never of what is reported. -/
+def mergeCache (out old : Facts.Cache) (keep : Nat := 4) : Facts.Cache := Id.run do
+  let mut acc : Array Facts.ModCache := #[]
+  let mut count : Std.HashMap (List String) Nat := {}
+  for c in out ++ old do
+    let k := count.getD c.path 0
+    if k < keep && !acc.any (fun e => e.path == c.path && e.src == c.src && e.deps == c.deps) then
+      acc := acc.push c
+      count := count.insert c.path (k + 1)
+  return acc.toList
 
 /-- The constants the repository imports from the toolchain. Projected once:
 no edit of the repository changes them, and they are what the axiom closure

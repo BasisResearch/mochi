@@ -54,8 +54,8 @@ MOCHI=/srv/mochid/bin/mochi MOGI=/srv/mochid/bin/mogi MOCHI_READS=/root/mochi-re
 Every agent gets the same obligation list. Only the version-control paragraph differs: arm A is E1's
 git paragraph; arm C is E1's Mochi paragraph plus the obligation queue (`../bin/obligations`,
 `../bin/claim`, `../bin/release`: C14 P6, `mochi obligations/claim/release`) and one sentence on the
-facts gate. Arm C's `../bin/land` runs `leanfacts write` for main and the workspace under a per-run
-lock, then `mochi land`, so the land report carries the P1-P3 verdict (`.mochi/pinned` pins every
+facts gate. Arm C's `../bin/land` runs `leanfacts write-all` (main and the workspace, one process) under a
+per-run lock, then `mochi land`, so the land report carries the P1-P3 verdict (`.mochi/pinned` pins every
 declaration of the original). Landing never blocks; a flagged landing is still on main.
 
 Grading (`grade_run.py RUN`, as evals): the run passes when the final main builds, no declaration uses
@@ -89,8 +89,10 @@ another (`SEED=`, and the sorried tree from the original) makes only changed mod
 - **Self-test without a model** (`selftest.sh`, runs `e1-dry-{A,C}-W4-k2-s00-r9x`): arm A, a proof
   race conflicts in git and a weakened pinned statement lands silently; arm C, the race's second proof
   is dropped proof-irrelevantly (`p4_dropped`), the weakening lands flagged (`pinned_changed`), git
-  is refused and logged. The grader finds the weakened statement in both. Arm C's landing spends
-  about 2.5 min in `leanfacts write` (main and workspace).
+  is refused and logged. The grader finds the weakened statement in both. Arm C's landing spent
+  about 2.5 min in `leanfacts write` (main and workspace); with `leanfacts write-all` and the base
+  cache it is about 8 s (`docs/proof-plan-c17.md`, "Landing speed"). The first `leanfacts` call of a
+  run (`prepare_run.py`'s, before any agent starts) writes the base cache, about 1 min.
 - **Agent dry run, arm C** (`e1-dry-C-W4-k2-s00-r1`, Opus 5.5, auto mode, budget run cap 0.8M): a1
   claimed all three obligations at once, proved them in about two minutes and landed clean (gate
   exact, ok); a2 waited on the queue; budget stop at 0.87M weighted tokens (767k cache read, 98k
