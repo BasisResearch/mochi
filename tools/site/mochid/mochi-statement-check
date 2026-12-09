@@ -1,0 +1,82 @@
+#!/bin/sh
+# After landings on Mochi's own store (run as mochi by mochi-statements@mochi.path): Kiran's rule
+# that no existing theorem statement or spec definition of spec/Mochi changes, weakens or is
+# deleted unless spec/pinned approves it, checked on every landing by the server itself, from its
+# own build (a client's facts are never used). Checks out main's head from a snapshot of the store
+# (as mochi-after-land does), builds every module of spec/Mochi in a build directory kept between
+# runs (Lake rebuilds only what changed), reads its statement nodes (`leanfacts tree-nodes`) and
+# compares them with the last checked main's (`leanfacts tree-check`, as tools/spec_statements.sh
+# does before a landing). Each verdict is appended to $WWW/statements/mochi.json (the last 300),
+# served with the forge: changes from..at, statements_changed, spec_defs_changed (both must be empty
+# but for approvals), approved_changed, meaning_changed (information), theorems_added. A failed
+# build is recorded and the last good main stays the baseline. Repeats while the log keeps changing.
+set -u
+. /srv/mochid/bin/mochi-project-env
+project "${1:-mochi}" || exit 1
+WWW=${MOCHI_WWW:-/var/www/mochi}
+W=${MOCHI_STATEMENTS_DIR:-/var/lib/mochi/statements}
+LF=${MOCHI_LEANFACTS:-$BIN/leanfacts}
+LEAN=${MOCHI_LEAN:-/opt/mochi-lean}
+mkdir -p "$W" "$WWW/statements"
+exec 9>>"$W/lock"; flock 9
+stamp() { stat -c '%s %Y' "$STORE/.mochi/log"; }
+while :; do
+  before=$(stamp)
+  S=$(mktemp -d); snapshot "$S"
+  n=chk-$(date +%s)
+  if (cd "$S" && $BIN/mochi workspace new "$n" --base head >/dev/null 2>&1); then
+    at=$(cat "$S/ws/$n/.mochi/base")
+    tc=$(sed 's#/#--#; s#:#---#' "$S/ws/$n/spec/lean-toolchain")
+    export PATH="$LEAN/$tc/bin:/usr/bin:/bin" HOME="$W"
+    mkdir -p "$W/build"
+    rsync -a --delete --exclude .lake "$S/ws/$n/spec/" "$W/build/"
+    t0=$(date +%s)
+    mods=$(cd "$W/build" && { echo Mochi; find Mochi -name '*.lean' | sed 's/\.lean$//; s#/#.#g'; } | sort -u)
+    # shellcheck disable=SC2086
+    if (cd "$W/build" && lake build $mods > "$W/build.log" 2>&1) && \
+       "$LF" tree-nodes "$W/build" Mochi "$W/new.nodes" > "$W/nodes.log" 2>&1; then
+      if [ -f "$W/last.nodes" ]; then
+        "$LF" tree-check "$W/last.nodes" "$W/new.nodes" "$W/build/pinned" > "$W/check.json" 2> "$W/check.err"
+        rc=$?
+      else
+        echo '{"ok": true, "baseline": true}' > "$W/check.json"; rc=0
+      fi
+      # 0 clean, 3 flagged: this main is the next baseline; 4 (another toolchain): it becomes the baseline
+      from=$(cat "$W/last.at" 2>/dev/null || echo null)
+      if [ $rc -le 4 ]; then
+        mv "$W/new.nodes" "$W/last.nodes"; mv "$W/new.nodes.decls" "$W/last.nodes.decls"; echo "$at" > "$W/last.at"
+      fi
+      [ $rc = 4 ] && echo "{\"ok\": true, \"rebaselined\": $(python3 -c 'import json,sys; print(json.dumps(open(sys.argv[1]).read()[-500:]))' "$W/check.err")}" > "$W/check.json"
+      verdict=$(cat "$W/check.json")
+    else
+      rc=5; from=null
+      verdict=$(python3 -c 'import json,sys; print(json.dumps({"ok": None, "build_failed": open(sys.argv[1]).read()[-1500:]}))' "$W/build.log")
+    fi
+    python3 - "$WWW/statements/mochi.json" "$at" "$from" "$rc" "$(( $(date +%s) - t0 ))" "$verdict" <<'PY'
+import json, os, sys, time
+path, at, frm, rc, secs, verdict = sys.argv[1:7]
+try:
+    log = json.load(open(path))
+except Exception:
+    log = []
+try:
+    v = json.loads(verdict)
+except Exception:
+    v = {"ok": None, "error": verdict[-1500:]}
+# the lists in full when something must be looked at; meaning_changed and theorems_added as counts and the first 50
+for k in ("meaning_changed", "theorems_added"):
+    if isinstance(v.get(k), list):
+        v[k + "_count"] = len(v[k]); v[k] = v[k][:50]
+log.append(dict(v, at=int(at), **{"from": None if frm == "null" else int(frm)}, exit=int(rc), secs=int(secs),
+                checked=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())))
+tmp = path + ".tmp"
+json.dump(log[-300:], open(tmp, "w"), indent=1)
+os.replace(tmp, path)
+PY
+    [ "$rc" = 3 ] && echo "mochi-statement-check: change $at changes pinned statements: $(cat "$W/check.json")" >&2
+  else
+    echo "mochi-statement-check: could not check out main's head" >&2
+  fi
+  rm -rf "$S"
+  [ "$(stamp)" = "$before" ] && break
+done

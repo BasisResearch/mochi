@@ -1,0 +1,8 @@
+[Unit]
+Description=check the pinned statements of Mochi project %i after landings
+
+[Path]
+PathChanged=/srv/projects/%i/.mochi/log
+
+[Install]
+WantedBy=multi-user.target

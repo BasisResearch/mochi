@@ -22,7 +22,7 @@ mv store/ws/$n ws-$n && mkdir -p ws && mv ws-$n ws/$n
 # fetches a newer build of the same protocol; publish-clients.sh publishes it as dl/vN/head
 build=$(cat ws/$n/.mochi/base)
 sed -i "s/^def buildChange : Nat := .*/def buildChange : Nat := $build/" ws/$n/spec/Mochi/BuildInfo.lean
-(cd ws/$n/spec && lake build mochi mochid mogi 2>&1 | tail -1)
+(cd ws/$n/spec && lake build mochi mochid mogi leanfacts 2>&1 | tail -1)
 wire() { sed -n 's/^def version : UInt8 := \([0-9]*\).*/\1/p' "$1/spec/Mochi/Remote/Wire.lean" 2>/dev/null; }
 vold=$(wire /srv/mochid-src); vnew=$(wire ws/$n)
 mkdir -p /root/bin-prev && cp -p /srv/mochid/bin/* /root/bin-prev/

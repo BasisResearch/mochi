@@ -63,7 +63,7 @@ def readBytes (p : System.FilePath) : IO Bytes := do
   if ← p.pathExists then return (← IO.FS.readBinFile p).toList else return []
 
 def usage : String :=
-  "usage: leanfacts DIR write [WS] | write-all WS | nodes-main BUILT | export-lean OUT | statements WS [BUILT] | promote WS | gate | facts | obligations | defs NAME | axioms NAME | \
+  "usage: leanfacts DIR write [WS] | write-all WS | nodes-main BUILT | export-lean OUT | tree-nodes BUILT PREFIX OUT | tree-check OLD NEW [APPROVALS] | statements WS [BUILT] | promote WS | gate | facts | obligations | defs NAME | axioms NAME | \
 deps NAME | dependents NAME | uses NAME | sorries | dump | gate-between A B\n"
 
 /-- Where the olean cache and the incremental cache live. -/
@@ -352,6 +352,83 @@ def promote (d : System.FilePath) (st : FState) (src : List SrcFile) (ws : Strin
   IO.println s!"wrote .mochi/nodes and .mochi/facts: {E.size} constants at change {mainTip st}"
   return 0
 
+/-! ## The statements of a built tree, without a store (C27's rule for Mochi's own `spec/`)
+
+Kiran's rule for C27: no existing theorem statement or spec definition of `spec/Mochi` changes,
+weakens or is deleted. `tree-nodes` reads a Lake build of `spec/` (main's, or a workspace's) and
+`tree-check` compares two: every written theorem of the old tree, and every written definition of
+`Mochi/Spec`, is pinned; a `spec/pinned` file's `approve NAME` lines are the approved exceptions.
+The environment is the toolchain alone (the tree has no Lake packages), which `leanfacts` pins:
+an `.olean` of another Lean does not load. -/
+
+def kindTag : Facts.Kind → String
+  | .ax => "axiom" | .thm => "theorem" | .defn => "def" | .other => "other"
+
+/-- `lake build --no-build MODULES`: Lake's verdict that these modules are built and current. -/
+def freshModules (pkg : System.FilePath) (mods : List String) : IO Bool := do
+  let out ← IO.Process.output { cmd := "lake", args := #["build", "--no-build"] ++ mods.toArray, cwd := pkg }
+  return out.exitCode == 0
+
+/-- `tree-nodes BUILT PREFIX OUT`: the nodes of BUILT's modules under PREFIX (`Mochi`: the files
+`Mochi.lean` and `Mochi/**`), to OUT, and their written declarations (kind, name, file) to OUT.decls. -/
+unsafe def treeNodes (built : System.FilePath) (pre : String) (out : System.FilePath) : IO UInt32 := do
+  let src := (← walkWs built []).filter fun f => f.1.head? == some pre || f.1 == [pre ++ ".lean"]
+  if src.isEmpty then IO.eprintln s!"leanfacts: no {pre} modules in {built}"; return 4
+  if ← (built / ".lake" / "packages").pathExists then
+    IO.eprintln "leanfacts: the tree has Lake packages; tree-nodes keys the environment by the toolchain alone"; return 4
+  if !(← freshModules built (src.map fun f => ".".intercalate (Facts.modName f.1))) then
+    IO.eprintln s!"leanfacts: the build in {built} is not current (lake build --no-build)"; return 4
+  let some E ← Mochi.Shell.Olean.repoNodes built src | do
+    IO.eprintln s!"leanfacts: a module of {built} has no .olean"; return 4
+  let some raw ← Mochi.Shell.Olean.repoRaw built src | do
+    IO.eprintln s!"leanfacts: a module of {built} has no .olean"; return 4
+  Mochi.Shell.Olean.writeNodes out "tree" s!"lean {Lean.versionString} {Lean.githash}" E
+  let decls := (raw.filter (·.written)).map fun d => s!"{kindTag d.kind}\t{d.name}\t{"/".intercalate d.file}"
+  IO.FS.writeFile (out.toString ++ ".decls") (String.join (decls.map (· ++ "\n")))
+  IO.println s!"wrote {out}: {E.size} constants, {decls.length} written declarations"
+  return 0
+
+/-- `tree-check OLD NEW [APPROVALS]`: what changed between two `tree-nodes` outputs, as JSON:
+`statements_changed`, written theorems of OLD whose statement (type, universe parameters) differs
+or which are gone; `spec_defs_changed`, written definitions under `Mochi/Spec` of OLD whose node
+differs or which are gone; `meaning_changed`, theorems of OLD whose statement is the same but whose
+fingerprint changed through a definition they mention (`Fp.flagged`; information: an
+implementation refined under a proved equality shows here); and the theorems NEW adds. Approved
+names (APPROVALS' `approve NAME` lines) are reported apart. Exit 0 when the first two are empty
+but for approvals, 3 otherwise, 4 when it cannot compare. -/
+def treeCheck (old new : System.FilePath) (appr : Option System.FilePath) : IO UInt32 := do
+  let some (_, kOld, Eo) ← Mochi.Shell.Olean.readNodes old | do IO.eprintln s!"leanfacts: no nodes in {old}"; return 4
+  let some (_, kNew, En) ← Mochi.Shell.Olean.readNodes new | do IO.eprintln s!"leanfacts: no nodes in {new}"; return 4
+  if kOld != kNew then IO.eprintln s!"leanfacts: different environments ({kOld}; {kNew})"; return 4
+  let decls (p : System.FilePath) : IO (List (String × String × String)) := do
+    let t ← IO.FS.readFile (p.toString ++ ".decls")
+    return (t.splitOn "\n").filterMap fun l => match l.splitOn "\t" with
+      | [k, n, f] => some (k, n, f) | _ => none
+  let dOld ← decls old
+  let dNew ← decls new
+  let approved ← match appr with
+    | some a => if ← a.pathExists then pure (parsePolicy (← readBytes a)).approved else pure []
+    | none => pure []
+  let thms := (dOld.filter (·.1 == "theorem")).map (·.2.1)
+  let stmtChanged := thms.filter fun n => match Eo[n]?, En[n]? with
+    | some a, some b => a.stmt != b.stmt || a.levels != b.levels
+    | _, none => true
+    | none, _ => false
+  let specDefs := (dOld.filter fun (k, _, f) => k != "theorem" && k != "axiom" && f.startsWith "Mochi/Spec/").map (·.2.1)
+  let specChanged := specDefs.filter fun n => Eo[n]? != En[n]?
+  let (fl, exact) := Facts.Fp.flagged Eo En thms
+  let meaning := fl.filter fun n => !stmtChanged.contains n
+  let oldNames := dOld.map (·.2.1)
+  let added := (dNew.filter fun (k, n, _) => k == "theorem" && !oldNames.contains n).map (·.2.1)
+  let bad := (stmtChanged ++ specChanged).filter fun n => !approved.contains n
+  IO.println (Json.pretty (Json.mkObj [("ok", bad.isEmpty), ("theorems", thms.length),
+    ("spec_defs", specDefs.length), ("statements_changed", toJson (stmtChanged.filter (!approved.contains ·))),
+    ("spec_defs_changed", toJson (specChanged.filter (!approved.contains ·))),
+    ("approved_changed", toJson ((stmtChanged ++ specChanged).filter approved.contains)),
+    ("meaning_changed", toJson meaning), ("meaning_exact", exact),
+    ("theorems_added", toJson added)]))
+  return (if bad.isEmpty then 0 else 3)
+
 unsafe def main (args : List String) : IO UInt32 := do
   try main' args catch e =>
     IO.eprintln (toString e)
@@ -361,6 +438,9 @@ where main' (args : List String) : IO UInt32 := do
   enableInitializersExecution
   initSearchPath (← sysroot)
   match args with
+  | ["tree-nodes", built, pre, out] => treeNodes built pre out
+  | ["tree-check", old, new] => treeCheck old new none
+  | ["tree-check", old, new, appr] => treeCheck old new (some appr)
   | dir :: rest =>
     let d : System.FilePath := dir
     if !(← (d / ".mochi").pathExists) then

@@ -1,0 +1,12 @@
+[Unit]
+Description=check that landings on Mochi project %i change no pinned statement (spec/pinned, mochi-statement-check)
+
+[Service]
+Type=oneshot
+User=mochi
+Group=mochi
+Nice=10
+# a build of spec/ beside the live daemon: bounded, and killed rather than the daemon
+MemoryMax=24G
+OOMScoreAdjust=500
+ExecStart=/srv/mochid/bin/mochi-statement-check %i

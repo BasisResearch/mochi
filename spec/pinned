@@ -1,0 +1,6 @@
+# The pin policy for spec/ (Kiran's rule, C27 and after): every written theorem of spec/Mochi and
+# every written definition of spec/Mochi/Spec is pinned. A landing that changes, weakens or deletes
+# one is flagged, before landing by tools/spec_statements.sh and after it by the server
+# (mochi-statement-check; verdicts at https://mochi.kirancodes.me/statements/mochi.json).
+# An exception is an `approve NAME` line here, added only with the lead's agreement, in the same
+# landing as the change it approves.

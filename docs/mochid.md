@@ -268,6 +268,23 @@ as before.
   publishes the macOS client and upgrades the MBP's `mochi`.
 - `sync-from-git.sh [REV]` lands a git revision's tree through `mochid`. It is a stopgap until agents land in Mochi directly.
 
+## Pinned statements of `spec/` (Kiran's rule, C27)
+
+No existing theorem statement of `spec/Mochi`, and no definition of `spec/Mochi/Spec`, changes,
+weakens or is deleted unless `spec/pinned` approves it (`approve NAME`, with the lead's agreement,
+in the landing that makes the change). A remote `mochi land` takes its gate's policy and facts from
+the client, so the server checks for itself, after each landing:
+`mochi-statements@mochi.path` runs `mochi-statement-check` as `mochi`. It checks out main's head
+from a snapshot of the store, builds every `Mochi` module of `spec/` in
+`/var/lib/mochi/statements/build` (kept between runs; the toolchain is a copy in `/opt/mochi-lean`),
+reads the statement nodes from the `.olean` files (`leanfacts tree-nodes`) and compares them with
+the last checked main's (`leanfacts tree-check`). The verdicts are at
+`https://mochi.kirancodes.me/statements/mochi.json` (the last 300): `statements_changed` and
+`spec_defs_changed` must be empty; `meaning_changed` lists theorems whose statement is the same but
+mention a definition whose body changed (a refinement proved equal shows there); `theorems_added`.
+On the box a cold build takes about 4 minutes, a check after a landing about 30 s, in a 24 GB
+cgroup. Before landing, `tools/spec_statements.sh MAIN_SPEC YOUR_SPEC` runs the same check.
+
 ## Gaps
 
 - **The GitHub push needs a deploy key (C18-B1).** The box's key, `/var/lib/mochi/.ssh/id_ed25519.pub`, needs write access to BasisResearch/mochi. Until then the mirror commits pile up on `/srv/mochi-mirror` `mochi-main`. The mirror deliberately writes `mochi-main`, not `main`, while agents still push git `main`. Switching it is a decision for the lead.
