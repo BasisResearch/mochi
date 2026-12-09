@@ -5,8 +5,9 @@
 # has several heads, the merge-heads change is made in the clone, never on the
 # canonical store), builds mochi, mochid and mogi there, points /srv/mochid-src
 # at that checkout and runs install.sh, then restarts whichever mochid mode is
-# enabled, and publishes the linux client and the source for `mochi upgrade`
-# (publish-clients.sh). If the wire protocol's version changed, it says so. From the
+# enabled, publishes the linux client and the source for `mochi upgrade`
+# (publish-clients.sh), and last installs the statement check (install-statements.sh,
+# which never stops a deploy). If the wire protocol's version changed, it says so. From the
 # MBP, run deploy.sh instead: it runs this, then adds the macOS client. Undo: the
 # previous binaries are kept in /root/bin-prev.
 set -e
@@ -22,7 +23,7 @@ mv store/ws/$n ws-$n && mkdir -p ws && mv ws-$n ws/$n
 # fetches a newer build of the same protocol; publish-clients.sh publishes it as dl/vN/head
 build=$(cat ws/$n/.mochi/base)
 sed -i "s/^def buildChange : Nat := .*/def buildChange : Nat := $build/" ws/$n/spec/Mochi/BuildInfo.lean
-(cd ws/$n/spec && lake build mochi mochid mogi leanfacts 2>&1 | tail -1)
+(cd ws/$n/spec && lake build mochi mochid mogi 2>&1 | tail -1)
 wire() { sed -n 's/^def version : UInt8 := \([0-9]*\).*/\1/p' "$1/spec/Mochi/Remote/Wire.lean" 2>/dev/null; }
 vold=$(wire /srv/mochid-src); vnew=$(wire ws/$n)
 mkdir -p /root/bin-prev && cp -p /srv/mochid/bin/* /root/bin-prev/
@@ -34,7 +35,7 @@ cd / && rm -rf $B.new $B.old
 ln -sfn $B/src /srv/mochid-src
 [ -L /srv/mochi-site-src ] || rm -rf /srv/mochi-site-src
 ln -sfn /srv/mochid-src /srv/mochi-site-src
-sh /srv/mochid-src/tools/site/mochid/install.sh
+MOCHI_STATEMENTS_LATER=1 sh /srv/mochid-src/tools/site/mochid/install.sh
 if systemctl is-enabled -q mochid.service 2>/dev/null; then systemctl restart mochid.service; else systemctl restart mochid.socket; fi
 # every other project's daemon (docs/mochid.md, "Projects")
 /srv/mochid/bin/mochid projects list /etc/mochid/projects | while read -r p _; do
@@ -42,6 +43,8 @@ if systemctl is-enabled -q mochid.service 2>/dev/null; then systemctl restart mo
 done
 # the clients of this protocol, for `mochi upgrade` (linux here; deploy.sh adds macOS from the MBP)
 sh /srv/mochid-src/tools/site/mochid/publish-clients.sh /srv/mochid-src
+# last, so it never stops a deploy: the check of spec/'s pinned statements (builds leanfacts once)
+sh /srv/mochid-src/tools/site/mochid/install-statements.sh || echo "*** the statement check did not install: run install-statements.sh"
 echo "deployed Mochi head (checkout $n, read-only; clients are build $build)"
 if [ "$vold" != "$vnew" ]; then
   echo "*** THE WIRE PROTOCOL CHANGED (version ${vold:-?} -> ${vnew:-?}): old clients are refused with"

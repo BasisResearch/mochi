@@ -11,15 +11,8 @@ set -e
 SRC=/srv/mochid-src; D=$SRC/tools/site/mochid; SEED=${SEED:-/srv/mochi-dogfood}
 id mochi >/dev/null 2>&1 || useradd --system --create-home --home-dir /var/lib/mochi --shell /usr/sbin/nologin mochi
 install -d /srv/mochid/bin
-for b in mochi mochid mogi leanfacts; do install -m 755 $SRC/spec/.lake/build/bin/$b /srv/mochid/bin/$b.new; mv /srv/mochid/bin/$b.new /srv/mochid/bin/$b; done
+for b in mochi mochid mogi; do install -m 755 $SRC/spec/.lake/build/bin/$b /srv/mochid/bin/$b.new; mv /srv/mochid/bin/$b.new /srv/mochid/bin/$b; done
 install -m 755 $D/mochi-after-land /srv/mochid/bin/mochi-after-land
-install -m 755 $D/mochi-statement-check /srv/mochid/bin/mochi-statement-check
-# the toolchain spec/ builds with, readable by mochi (mochi-statement-check builds spec/ as mochi)
-tc=$(sed 's#/#--#; s#:#---#' $SRC/spec/lean-toolchain)
-if [ ! -d /opt/mochi-lean/$tc ] && [ -d /root/.elan/toolchains/$tc ]; then
-  install -d /opt/mochi-lean; cp -a /root/.elan/toolchains/$tc /opt/mochi-lean/$tc.new && mv /opt/mochi-lean/$tc.new /opt/mochi-lean/$tc
-fi
-install -d -o mochi -g mochi /var/lib/mochi/statements
 install -m 755 $D/mochi-github-sync /srv/mochid/bin/mochi-github-sync
 install -m 755 $D/mochid-project /srv/mochid/bin/mochid-project
 install -m 644 $D/mochi-project-env /srv/mochid/bin/mochi-project-env
@@ -43,7 +36,7 @@ runuser -u mochi -- sh -c 'ssh-keygen -F github.com -f /var/lib/mochi/.ssh/known
 chgrp mochi /var/www/mochi; chmod g+w /var/www/mochi
 [ ! -f /var/www/mochi/forge.html ] || chgrp mochi /var/www/mochi/forge.html
 for u in mochid.socket mochid@.service mochid-project@.service mochi-mirror@.path mochi-mirror@.service \
-    mochi-github-sync@.service mochi-github-sync@.timer mochi-statements@.path mochi-statements@.service; do install -m 644 "$D/$u" /etc/systemd/system/; done
+    mochi-github-sync@.service mochi-github-sync@.timer; do install -m 644 "$D/$u" /etc/systemd/system/; done
 systemctl daemon-reload
 # the daemon (switch-daemon.sh) and the per-connection socket both listen on 7878: keep whichever is enabled
 systemctl is-enabled -q mochid.service 2>/dev/null || systemctl enable --now mochid.socket
@@ -74,8 +67,6 @@ ln -sfn /srv/mochi-mirror /srv/mirrors/mochi
   fi
   [ "$n" = mochi ] || systemctl enable --now mochid-project@$n.service
   systemctl enable --now mochi-mirror@$n.path
-  # Kiran's rule on spec/ statements (spec/pinned): Mochi's own store only
-  [ "$n" != mochi ] || systemctl enable --now mochi-statements@$n.path
   [ "$repo" = - ] || systemctl enable --now mochi-github-sync@$n.timer
 done
 # Caddy: each project's routes, then the site (the routes are imported by the Caddyfile)
@@ -93,3 +84,6 @@ else
 fi
 # the forge page now comes from the canonical store, not from an import of GitHub's main
 systemctl disable --now mochi-forge.timer 2>/dev/null || true
+# the check of spec/'s pinned statements, on its own so it never stops an install (a deploy runs
+# it last itself and sets MOCHI_STATEMENTS_LATER)
+[ -n "$MOCHI_STATEMENTS_LATER" ] || sh $D/install-statements.sh || echo "install.sh: the statement check did not install (install-statements.sh)" >&2

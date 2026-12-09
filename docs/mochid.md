@@ -361,3 +361,26 @@ Status: **deployed** (`mochid.service` on the box). `tools/site/mochid/switch-da
 Run `tools/site/mochid/switch-daemon.sh`. It installs `mochid.service` and the token for the daemon, disables `mochid.socket` and starts the daemon; Caddy is unchanged. To undo: `systemctl disable --now mochid.service; systemctl enable --now mochid.socket`. `mochid` with no arguments is still the one-shot process.
 
 Landing performance (the 3ba20be sync timing out) belongs to `land-perf`, not this plan. The daemon removes the per-request reload, but not the engine's own cost.
+
+## Per-request journal line (C27)
+
+Every request mochid answers ends with one line on stderr (the journal):
+
+```
+mochid: request id=12 kind=agent:land ms=812 rss_start_mb=1100 peak_mb=1450 grow_mb=350 concurrent=1 path=history outcome=answered
+```
+
+`kind` is `agent:<command>`, `forge:<query>`, `pull` or `search`. Memory is the
+process's resident set (Linux `/proc/self/statm`; 0 elsewhere), sampled every
+100 ms while the request runs, so with `concurrent` above 1 the growth is
+shared with the other requests in flight. `path` is the engine path of a
+landing or resolve: `history` (the replay) until the hot-state engine lands,
+then `hot`, and still `history` for a landing from a non-linear `--base N`
+(Spec/Version.lean, `Linear`). To find the heavy requests:
+`journalctl -u mochid | grep 'mochid: request' | sort -t= -k6 -n`.
+
+The memory cap (`landMemBytes`, 8 GB) now covers a whole read as well as a
+landing's planning: a read that grows resident memory past it stops the
+daemon (exit 75, as for planning; a read writes nothing), and the line before
+the exit names the request. It stands down while a landing is past its plan,
+since that landing may be writing its batch.

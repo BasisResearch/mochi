@@ -120,6 +120,19 @@ structure Job where
   rt : Http.Route
   answer : IO.Promise Bytes
 
+/-- A request in flight, for its journal line (C27): its kind, when it started
+(monotonic ms), resident memory then and the most seen since (bytes, sampled
+by the watchdog every 100 ms), the most requests in flight at once, and
+whether the whole-request memory cap applies to it (reads; a landing is capped
+while it is planned, never once its batch is being written). -/
+structure ReqRec where
+  kind : String
+  t0 : Nat
+  rss0 : Nat
+  peak : Nat
+  concurrent : Nat
+  capped : Bool
+
 structure Daemon where
   L : Limits
   tok : Option String
@@ -131,6 +144,8 @@ structure Daemon where
   /-- reads being computed: id ↦ when they started (monotonic ms) -/
   reading : IO.Ref (Std.HashMap Nat Nat)
   nextId : IO.Ref Nat
+  /-- every request in flight (C27 journal): id ↦ its record -/
+  active : IO.Ref (Std.HashMap Nat ReqRec)
 
 def wallMs : IO Nat := return (← Std.Time.Timestamp.now).toMillisecondsSinceUnixEpoch.toInt.toNat
 
@@ -143,6 +158,48 @@ def residentBytes : IO (Option Nat) := do
 
 def logD (m : String) : IO Unit := do
   let e ← IO.getStderr; e.putStrLn s!"mochid: {m}"; e.flush
+
+def cmdKind : Mochi.Impl.Agent.ACmd → String
+  | .wsNew .. => "workspace-new" | .wsRm .. => "workspace-rm" | .land .. => "land"
+  | .resolve .. => "resolve" | .conflicts .. => "conflicts" | .obligations .. => "obligations"
+  | .claim .. => "claim" | .release .. => "release" | .refresh .. => "refresh" | .status .. => "status"
+
+def queryKind : Mochi.Forge.Api.Query → String
+  | .changes => "changes" | .files => "files" | .conflicts => "conflicts" | .blame .. => "blame"
+  | .bundle => "bundle" | .tree .. => "tree" | .history .. => "history" | .change .. => "change"
+  | .search .. => "search" | .histories => "histories" | .raw .. => "raw" | .raws => "raws"
+
+def reqKind : Req → String
+  | .agent c _ => "agent:" ++ cmdKind c
+  | .pull .. => "pull"
+  | .forge q => "forge:" ++ queryKind q
+  | .search .. => "search"
+
+/-- Which engine path a request took (C27): every landing and resolve plans
+through the history (the replay) until the hot-state engine lands; then this
+says `hot`, or `history` for a landing from a non-linear `--base N`. -/
+def reqPath : Req → String
+  | .agent (.land ..) _ | .agent (.resolve ..) _ => "history"
+  | _ => "-"
+
+def beginReq (d : Daemon) (kind : String) (capped : Bool) : IO Nat := do
+  let id ← d.nextId.modifyGet fun n => (n, n + 1)
+  let rss := (← residentBytes).getD 0
+  let t0 ← IO.monoMsNow
+  d.active.modify fun m =>
+    let m := m.insert id ⟨kind, t0, rss, rss, 1, capped⟩
+    m.fold (fun acc k r => acc.insert k { r with concurrent := max r.concurrent m.size }) m
+  return id
+
+def mb (b : Nat) : Nat := b / 1048576
+
+/-- The journal line of a finished request (C27, one per request). -/
+def endReq (d : Daemon) (id : Nat) (path outcome : String) : IO Unit := do
+  let some r := (← d.active.get).get? id | return
+  d.active.modify (·.erase id)
+  let rss := (← residentBytes).getD 0
+  let peak := max r.peak rss
+  logD s!"request id={id} kind={r.kind} ms={(← IO.monoMsNow) - r.t0} rss_start_mb={mb r.rss0} peak_mb={mb peak} grow_mb={mb (peak - r.rss0)} concurrent={r.concurrent} path={path} outcome={outcome}"
 
 /-- Interpret the daemon machine on the worker thread. `cur` is the landing
 being answered. -/
@@ -258,11 +315,16 @@ def handle (d : Daemon) (c : TCP.Socket.Client) : IO Unit := do
       | some (.ok req) =>
         match cls, req with
         | .land, .agent .. =>
+          let rid ← beginReq d (reqKind req) false
           let p ← IO.Promise.new
           let job : Job := ⟨← wallMs, req, rt, p⟩
           let _ ← d.jobs.send job
           sendClose c (← IO.wait p.result!)
-        | _, _ => serveRead d c rt req
+          endReq d rid (reqPath req) "answered"
+        | _, _ =>
+          let rid ← beginReq d (reqKind req) true
+          serveRead d c rt req
+          endReq d rid (reqPath req) "answered"
     if !ran then sendClose c (busy (if cls == .land then "too many landings queued; retry\n" else "busy; retry\n"))
 
 /-- Enforce the caps the shell alone can: a landing planned too long or
@@ -281,6 +343,16 @@ partial def watchdog (d : Daemon) : IO Unit := do
       logD s!"a landing exceeded the {if over then "memory" else "time"} cap while being planned; exiting (nothing of it was written)"
       IO.sleep 500
       IO.Process.exit 75
+  -- C27: each request's peak, and the memory cap over a whole read
+  if let some rss ← residentBytes then
+    d.active.modify fun m => m.fold (fun acc k r => acc.insert k { r with peak := max r.peak rss }) m
+    -- a landing past its plan may be writing its batch: never exit then
+    let writing := (← d.planning.get).isNone && (← d.active.get).fold (fun b _ r => b || !r.capped) false
+    for (id, r) in ← d.active.get do
+      if r.capped && !writing && rss > r.rss0 + d.L.landMemBytes then
+        logD s!"request id={id} kind={r.kind} grew resident memory by {mb (rss - r.rss0)} MB, past the {mb d.L.landMemBytes} MB cap; exiting (a read writes nothing)"
+        IO.sleep 300
+        IO.Process.exit 75
   for (_, t0) in ← d.reading.get do
     if now - t0 > d.L.readHardMs then
       logD "a read exceeded the hard time cap; exiting"
@@ -340,7 +412,8 @@ def serve (args : List String) : IO UInt32 := do
   let planning ← IO.mkRef (none : Option (Nat × Option Nat × Job))
   let reading ← IO.mkRef ({} : Std.HashMap Nat Nat)
   let nextId ← IO.mkRef 0
-  let d : Daemon := { L := limitsOf args, tok := tok, load, snap, jobs, planning, reading, nextId }
+  let active ← IO.mkRef ({} : Std.HashMap Nat ReqRec)
+  let d : Daemon := { L := limitsOf args, tok := tok, load, snap, jobs, planning, reading, nextId, active }
   let _ ← IO.asTask (prio := .dedicated) (worker d planOn dInit none)
   -- boot (recovery) runs on the worker; serve once the first snapshot is published
   let mut waited := 0
