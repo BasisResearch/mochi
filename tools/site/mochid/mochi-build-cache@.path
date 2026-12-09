@@ -1,0 +1,9 @@
+# After each landing on project %i (its store's log changes): fill the build cache from head.
+[Unit]
+Description=fill the build cache of Mochi project %i after landings
+
+[Path]
+PathChanged=/srv/projects/%i/.mochi/log
+
+[Install]
+WantedBy=multi-user.target

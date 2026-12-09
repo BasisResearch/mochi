@@ -3,6 +3,7 @@ import Mochi.Remote.Proc
 import Mochi.Remote.Daemon
 import Mochi.Remote.HotPlan
 import Mochi.Hot.Gate
+import Mochi.Hot.RefreshH
 import Mochi.Remote.Limits
 import Mochi.Remote.Projects
 import Mochi.Shell.Store
@@ -17,6 +18,9 @@ import Mochi.Remote.Rix
 import Mochi.Remote.Flat
 import Mochi.Remote.FlatReads
 import Mochi.Remote.Bix
+import Mochi.Remote.SearchFl
+import Mochi.Remote.SearchOwn
+import Mochi.Remote.SearchG
 import Mochi.Remote.HeadCkW
 import Mochi.Remote.HeadCkS
 
@@ -163,8 +167,11 @@ structure Daemon where
   flat : IO.Ref (Option Flat.Flat)
   /-- the writers of each key, for the last snapshot a blame used (`Flat.Bix`) -/
   bix : IO.Ref (Option Flat.Bix)
+  /-- each key's writers with their ops grouped by key, for the last snapshot a search used (`Flat.BixG`) -/
+  bixg : IO.Ref (Option Flat.BixG)
   /-- `--hot`: this store's provenance was verified (board C27-G), so landings and refresh
-  may plan on the hot state when the runtime checkers pass (`planOnG`, `gateOn`) -/
+  may plan on the hot state when the runtime checkers pass (`planOnG`, `gateOn`; run as
+  `planOnGH`, refresh from the head source, `planOnGH_eq`) -/
   prov : Bool
 
 def wallMs : IO Nat := return (← Std.Time.Timestamp.now).toMillisecondsSinceUnixEpoch.toInt.toNat
@@ -316,9 +323,21 @@ def bixFor (d : Daemon) (S : Snap) : IO Flat.Bix := do
     d.bix.set (some bx)
     return bx
 
+/-- The grouped writers index for snapshot `S` (`Flat.readSrG_eq`), kept as `bixFor` keeps its index. -/
+def bixgFor (d : Daemon) (S : Snap) : IO Flat.BixG := do
+  match S.st with
+  | .error _ => return Flat.BixG.none
+  | .ok st =>
+    if let some bg ← d.bixg.get then
+      if bg.fits st then return bg
+    let bg := Flat.BixG.of st
+    d.bixg.set (some bg)
+    return bg
+
 /-- A read's reply: from the flattened lines (files, conflicts, tree, raw, blame, one change; `Flat.readFl2_eq`, `Flat.readBl_eq`), the index (change list,
 history) or `planOn` (`Flat.readFl_eq`, `Rix.readIx_eq`, `readFl_other`, `readIx_other`). -/
 def readReply (d : Daemon) (now : Nat) (rt : Http.Route) (req : Req) (S : Snap) : IO ByteArray := do
+  if Flat.usesSr req then return Flat.readSrG now rt req S (← flatFor d S) (← bixgFor d S) (← bixFor d S)
   if Flat.usesBl req then return Flat.readBl now rt req S (← flatFor d S) (← bixFor d S)
   if Flat.usesFl2 req then return Flat.readFl2 now rt req S (← flatFor d S)
   if Rix.usesIx req then return Rix.readIx now rt req S (← rixFor d S)
@@ -529,8 +548,9 @@ def serve (args : List String) : IO UInt32 := do
   let rix ← IO.mkRef (none : Option Rix.Rix)
   let flat ← IO.mkRef (none : Option Flat.Flat)
   let bix ← IO.mkRef (none : Option Flat.Bix)
-  let d : Daemon := { L := limitsOf args, tok := tok, load, snap, jobs, planning, reading, nextId, active, rix, flat, bix, prov := args.contains "--hot" }
-  let _ ← IO.asTask (prio := .dedicated) (worker d (planOnG d.prov) dInit none)
+  let bixg ← IO.mkRef (none : Option Flat.BixG)
+  let d : Daemon := { L := limitsOf args, tok := tok, load, snap, jobs, planning, reading, nextId, active, rix, flat, bix, bixg, prov := args.contains "--hot" }
+  let _ ← IO.asTask (prio := .dedicated) (worker d (planOnGH d.prov) dInit none)
   -- boot (recovery) runs on the worker; serve once the first snapshot is published
   let mut waited := 0
   while (← d.snap.get).isNone do

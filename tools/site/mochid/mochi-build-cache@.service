@@ -1,0 +1,13 @@
+[Unit]
+Description=fill the build cache from Mochi project %i's head after landings (mochi-build-cache-fill, C15a)
+
+[Service]
+Type=oneshot
+User=mochi
+Group=mochi
+Nice=15
+# an incremental build of spec/ beside the live daemon: bounded, and killed rather than the daemon
+MemoryMax=24G
+OOMScoreAdjust=500
+TimeoutStartSec=2h
+ExecStart=/srv/mochid/bin/mochi-build-cache-fill %i

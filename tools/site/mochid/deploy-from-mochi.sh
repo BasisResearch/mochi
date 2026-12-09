@@ -7,7 +7,8 @@
 # at that checkout and runs install.sh, then restarts whichever mochid mode is
 # enabled, publishes the linux client and the source for `mochi upgrade`
 # (publish-clients.sh), and last installs the statement check (install-statements.sh) and the
-# nightly Lean-version check (install-lean-versions.sh), neither of which stops a deploy.
+# nightly Lean-version check (install-lean-versions.sh) and the build-cache fill
+# (install-build-cache.sh), none of which stops a deploy.
 # If the wire protocol's version changed, it says so. From the MBP, run deploy.sh instead:
 # it runs this, then adds the macOS client. Undo: the previous binaries are kept in /root/bin-prev.
 set -e
@@ -47,6 +48,8 @@ sh /srv/mochid-src/tools/site/mochid/publish-clients.sh /srv/mochid-src
 sh /srv/mochid-src/tools/site/mochid/install-statements.sh || echo "*** the statement check did not install: run install-statements.sh"
 # and the nightly Lean-version check (C29-D1), also never stopping a deploy
 sh /srv/mochid-src/tools/site/mochid/install-lean-versions.sh || echo "*** the nightly Lean-version check did not install: run install-lean-versions.sh"
+# and the build-cache fill after landings (C15a-D1), also never stopping a deploy
+sh /srv/mochid-src/tools/site/mochid/install-build-cache.sh || echo "*** the build-cache fill did not install: run install-build-cache.sh"
 echo "deployed Mochi head (checkout $n, read-only; clients are build $build)"
 if [ "$vold" != "$vnew" ]; then
   echo "*** THE WIRE PROTOCOL CHANGED (version ${vold:-?} -> ${vnew:-?}): old clients are refused with"

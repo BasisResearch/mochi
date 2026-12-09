@@ -90,3 +90,4 @@ systemctl disable --now mochi-forge.timer 2>/dev/null || true
 # it last itself and sets MOCHI_STATEMENTS_LATER)
 [ -n "$MOCHI_STATEMENTS_LATER" ] || sh $D/install-statements.sh || echo "install.sh: the statement check did not install (install-statements.sh)" >&2
 [ -n "$MOCHI_STATEMENTS_LATER" ] || sh $D/install-lean-versions.sh || echo "install.sh: the nightly Lean-version check did not install (install-lean-versions.sh)" >&2
+[ -n "$MOCHI_STATEMENTS_LATER" ] || sh $D/install-build-cache.sh || echo "install.sh: the build-cache fill did not install (install-build-cache.sh)" >&2

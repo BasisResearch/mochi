@@ -104,13 +104,12 @@ rebuilt.
 ## Not done yet
 
 - Executables and the C shim are relinked (under a second); they are not cached.
-- The box's cache is filled by hand (`mochi build-cache put --dir /var/www/mochi/build-cache`
-  in a built checkout). Filling it after each landing belongs in `mochi-after-land`;
-  that is the lead's call.
+- The box's cache is filled after each landing by `mochi-build-cache-fill`, once the lead
+  deploys it (C15a-D1; see "Closing C15a" below). Until then it is filled by hand.
 - Garbage collection and toolchains: `mochi build-cache gc --budget SIZE` and `mochi toolchain gc` (C29, `docs/multi-lean.md`).
 - Blobs are not compressed in transit (Caddy compresses only text types).
 
-## Closing C15a (plan, multilean, 2026-12-09)
+## Closing C15a (multilean, 2026-12-09)
 
 What the board's done-when still needs, and how:
 
@@ -148,3 +147,47 @@ What the board's done-when still needs, and how:
    completeness for evicted entries; the statements are about a cache that hasn't been
    collected since those changes were filled.
 4. **Measure** cold and cached builds of head on the box again, with zero rebuilds.
+
+### Results
+
+1. **No rebuild: done.** Head (change 202) was filled on the box. Then, in a fresh workspace
+   at 202 with an empty machine cache, `get` placed 3,675 files from 612 valid entries,
+   and Lake compiled **no module** for the default targets and all 15 executables. A
+   first try still compiled one module, `Mochid`: the root of an executable that the
+   filling checkout had not built, since `put` records only what was built. So the fill
+   builds every `lean_exe`. Entries record the hashes of `lakefile.lean` and
+   `lake-manifest.json` among their inputs, so an edit to the lakefile invalidates every
+   entry. That is sound but coarse, and filling after every landing absorbs it.
+2. **Filled after landings: written and tested, to be deployed** (C15a-D1).
+   - `tools/site/mochid/mochi-build-cache-fill` runs as mochi from
+     `mochi-build-cache@.path/.service`, installed by `install-build-cache.sh`, which
+     `deploy-from-mochi.sh` and `install.sh` run.
+   - It checks out head from a snapshot and builds the default targets and every
+     executable with the pinned Lean in `/opt/mochi-lean`, in a build directory kept
+     between runs. Then it runs `put --no-build` into the served cache and appends a line
+     to `/var/lib/mochi/build-cache-fill/fill.log`.
+   - Tested on the box as mochi against a scratch cache: the first run took 89 s (612
+     records, 320 MB), and a run with nothing new took 15 s and added 0 records.
+   - A fresh workspace at change 204 with an empty machine cache then got all 612
+     entries, and Lake compiled no module (2.3 s for all 581 jobs).
+3. **The cache is a function of the log: proved** (`spec/Mochi/BuildCache/Log.lean`, axioms
+   `propext`, `Classical.choice`, `Quot.sound`). `cacheOf build ts` is the cache filled
+   from trees `ts` in order.
+   - `cacheOf_snoc`: one fill after a landing appends that tree.
+   - `cacheOf_sound`: from any workspace, an entry is used only when its inputs,
+     transitively, are the workspace's.
+   - `cacheOf_complete`: for every tree it was filled from, a fresh workspace of that
+     tree finds every record of its build in `get`'s good set. It assumes `Faithful`
+     (Lake records the tree's own inputs; trace hashing in `docs/TCB.md`) and no key
+     collision.
+   - Brute force: `tools/build_cache_check.py --log SEED N` agrees on 40,000 logs. A build
+     that misrecords an input breaks completeness on about 80% of them.
+4. **Measured on the box** (32 cores, change 202), default targets and all 15 executables:
+
+   | | time | Lean modules compiled |
+   |---|---|---|
+   | cold | 61.8 s | all |
+   | `get` (empty machine cache) + build | 15.4 s + 2.2 s | 0 |
+   | `get` (warm machine cache) + build | 2.1 s + 2.2 s | 0 |
+
+   The 2.2 s is linking and compiling the executables' C, which are not cached.

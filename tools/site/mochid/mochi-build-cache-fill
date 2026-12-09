@@ -1,0 +1,52 @@
+#!/bin/sh
+# After landings on Mochi's own store (run as mochi by mochi-build-cache@mochi.path): fill the
+# server's build cache (https://mochi.kirancodes.me/build-cache) from main's head, so a fresh
+# workspace of head gets every .olean with `mochi build-cache get` and Lake compiles no module
+# (C15a, the lead's decision C15a-D1; docs/build-cache.md). Checks out head from a snapshot of
+# the store (as mochi-statement-check does; never through mochid), builds the default targets and
+# every lean_exe in a build directory kept between runs (Lake rebuilds only what the landing
+# changed), then `mochi build-cache put --no-build` into the served cache, which only appends
+# (spec/Mochi/BuildCache/Log.lean: filling after each landing, or catching up on several, gives
+# every filled tree all its records). Builds with the pinned Lean from /opt/mochi-lean (C29-D2).
+# One run at a time; repeats while the log keeps changing. Each run appends a line to
+# $W/fill.log: the change, the seconds and put's report.
+set -u
+. /srv/mochid/bin/mochi-project-env
+project "${1:-mochi}" || exit 1
+WWW=${MOCHI_WWW:-/var/www/mochi}
+CACHE=${MOCHI_BUILD_CACHE:-$WWW/build-cache}
+W=${MOCHI_FILL_DIR:-/var/lib/mochi/build-cache-fill}
+LEAN=${MOCHI_LEAN:-/opt/mochi-lean}
+mkdir -p "$W"
+exec 9>>"$W/lock"; flock 9
+stamp() { stat -c '%s %Y' "$STORE/.mochi/log"; }
+while :; do
+  before=$(stamp)
+  S=$(mktemp -d); snapshot "$S"
+  n=fill-$(date +%s)
+  if (cd "$S" && $BIN/mochi workspace new "$n" --base head >/dev/null 2>&1); then
+    at=$(cat "$S/ws/$n/.mochi/base")
+    tc=$(sed 's#/#--#; s#:#---#' "$S/ws/$n/spec/lean-toolchain")
+    t0=$(date +%s)
+    if [ ! -x "$LEAN/$tc/bin/lake" ]; then
+      echo "$(date -u +%FT%TZ) change $at: no $LEAN/$tc (run install-lean-versions.sh); not filled" >> "$W/fill.log"
+    else
+      export PATH="$LEAN/$tc/bin:/usr/bin:/bin" HOME="$W"
+      mkdir -p "$W/build"
+      rsync -a --delete --exclude .lake "$S/ws/$n/spec/" "$W/build/"
+      exes=$(grep -oE '^lean_exe +[A-Za-z0-9_]+' "$W/build/lakefile.lean" | awk '{print $2}')
+      # shellcheck disable=SC2086
+      if (cd "$W/build" && lake build > "$W/build.log" 2>&1 && lake build $exes >> "$W/build.log" 2>&1); then
+        r=$(cd "$W/build" && $BIN/mochi build-cache put --dir "$CACHE" --no-build 2>&1 | tail -1)
+      else
+        r="build failed: $(tail -3 "$W/build.log" | tr '\n' ' ')"
+      fi
+      echo "$(date -u +%FT%TZ) change $at: $(( $(date +%s) - t0 )) s: $r" >> "$W/fill.log"
+    fi
+  else
+    echo "$(date -u +%FT%TZ) could not check out main's head" >> "$W/fill.log"
+  fi
+  rm -rf "$S"
+  tail -n 500 "$W/fill.log" > "$W/fill.log.tmp" && mv "$W/fill.log.tmp" "$W/fill.log"
+  [ "$(stamp)" = "$before" ] && break
+done

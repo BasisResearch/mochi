@@ -14,6 +14,12 @@ Checked on random small indexes (cycles, duplicate keys, dangling deps, clashing
                 workspace that agrees with the units' inputs, and the result is Ordered
                 if the old index was
 
+  cacheOf       (spec/Mochi/BuildCache/Log.lean) the cache filled from a sequence of trees,
+                one put per tree in order, with a build whose records name the tree's own
+                inputs: for EVERY tree of the sequence, a fresh workspace of it finds every
+                record that tree's build produced valid (complete), and Ordered; and a
+                build that misrecords an input breaks completeness (the hypothesis matters)
+
 Usage: python3 tools/build_cache_check.py SEED N
 """
 import random, sys, hashlib
@@ -141,7 +147,45 @@ def check_put(r):
     good, _ = scan(full, ws)
     for k in known.values(): assert k in good, ('put_get', units, old)
 
-if __name__ == '__main__' and sys.argv[1] != '--traces':
+def check_log(r, faithful=True):
+    # one project: a fixed unit graph; each tree gives every path a hash
+    names = [f'u{i}' for i in range(r.randint(1, 5))]
+    graph = []
+    for i, n in enumerate(names):
+        deps = [names[j] for j in range(i) if r.random() < 0.4]
+        graph.append((n, r.sample(PATHS, r.randint(0, 2)), deps))
+    def build(t):
+        units = []
+        for n, ps, deps in graph:
+            ins = [(p, t[p]) for p in ps]
+            if not faithful and ins and r.random() < 0.5:
+                ins[0] = (ins[0][0], ins[0][1] + 'x')
+            units.append((n, ins, deps, [(f'{n}.o', key_of(ins, deps)[:8])]))
+        return units
+    trees = [{p: r.choice(HS) for p in PATHS} for _ in range(r.randint(1, 5))]
+    cache, built = [], []
+    for t in trees:
+        us = build(t); built.append(us)
+        new, _ = put_append(cache, us); cache = cache + new
+    assert ordered(cache), ('cacheOf_ordered', trees)
+    ok = True
+    for t, us in zip(trees, built):
+        recs, _ = put_records(us)
+        good, _ = scan(cache, t)
+        for k, _ in recs:
+            if k not in good:
+                ok = False
+                assert not faithful, ('cacheOf_complete', graph, trees)
+    return ok
+
+if __name__ == '__main__' and len(sys.argv) > 1 and sys.argv[1] == '--log':
+    r = random.Random(int(sys.argv[2])); n = int(sys.argv[3])
+    for _ in range(n): check_log(r)
+    broken = sum(not check_log(r, faithful=False) for _ in range(n))
+    assert broken > 0
+    print(f'build_cache_check --log: cacheOf complete and ordered on {n} logs; a misrecording build breaks completeness on {broken} of {n}')
+
+elif __name__ == '__main__' and sys.argv[1] != '--traces':
     r = random.Random(int(sys.argv[1])); n = int(sys.argv[2]); o = 0
     for _ in range(n):
         o += check(r); check_put(r)
