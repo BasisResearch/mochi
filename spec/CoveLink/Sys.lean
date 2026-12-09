@@ -1,0 +1,57 @@
+/-!
+# The C shim's Lean side (`c/cove_link.c`, D6)
+
+pty creation, raw termios, Unix sockets, and reading, writing and closing
+their descriptors. Contracts: `docs/TCB.md` ("cove-link"). Tests:
+`spec/LinkShimTest.lean`.
+-/
+
+namespace CoveLink.Sys
+
+@[extern "cove_pty_spawn"] opaque ptySpawnRaw (argv : @& Array String) (cwd : @& String) (env : @& Array String)
+  (rows cols : UInt16) : IO UInt64
+@[extern "cove_pty_resize"] opaque ptyResize (fd : UInt32) (rows cols : UInt16) : IO Unit
+@[extern "cove_pty_wait"] opaque ptyWaitRaw (pid : UInt32) (block : UInt8) : IO UInt32
+@[extern "cove_fd_read"] opaque fdRead (fd : UInt32) (n : UInt32) : IO ByteArray
+@[extern "cove_fd_write"] opaque fdWrite (fd : UInt32) (data : @& ByteArray) : IO Unit
+@[extern "cove_fd_close"] opaque fdClose (fd : UInt32) : IO Unit
+@[extern "cove_term_raw"] opaque termRaw (fd : UInt32) : IO ByteArray
+@[extern "cove_term_restore"] opaque termRestore (fd : UInt32) (saved : @& ByteArray) : IO Unit
+@[extern "cove_term_size"] opaque termSizeRaw (fd : UInt32) : IO UInt32
+@[extern "cove_unix_listen"] opaque unixListen (path : @& String) : IO UInt32
+@[extern "cove_unix_accept"] opaque unixAcceptRaw (fd : UInt32) : IO UInt64
+@[extern "cove_unix_connect"] opaque unixConnect (path : @& String) : IO UInt32
+
+structure Pty where
+  fd : UInt32
+  pid : UInt32
+
+def ptySpawn (argv : Array String) (cwd : String) (env : Array String) (rows cols : UInt16) : IO Pty := do
+  let r ← ptySpawnRaw argv cwd env rows cols
+  return { fd := (r >>> 32).toUInt32, pid := (r &&& 0xFFFFFFFF).toUInt32 }
+
+/-- `none` while the child runs (without `block`), else its exit code (128 + signal if killed). -/
+def ptyWait (p : Pty) (block : Bool := false) : IO (Option Nat) := do
+  let r ← ptyWaitRaw p.pid (if block then 1 else 0)
+  return if r == 0xFFFFFFFF then none else some r.toNat
+
+def termSize (fd : UInt32) : IO (UInt16 × UInt16) := do
+  let r ← termSizeRaw fd
+  return ((r >>> 16).toUInt16, (r &&& 0xFFFF).toUInt16)
+
+/-- An accepted connection and its peer's uid. -/
+def unixAccept (fd : UInt32) : IO (UInt32 × UInt32) := do
+  let r ← unixAcceptRaw fd
+  return ((r >>> 32).toUInt32, (r &&& 0xFFFFFFFF).toUInt32)
+
+/-- Spawn `argv` on a new pty, with the inherited environment plus `extra`
+(through `env K=V ...`, so nothing is rebuilt in C or here). -/
+def ptySpawnEnv (argv : Array String) (cwd : String) (extra : List (String × String)) (rows cols : UInt16) : IO Pty :=
+  let argv := if extra.isEmpty then argv else #["env"] ++ (extra.map fun (k, v) => s!"{k}={v}").toArray ++ argv
+  ptySpawn argv cwd #[] rows cols
+
+def getUid : IO UInt32 := do
+  let o ← IO.Process.output { cmd := "id", args := #["-u"] }
+  return o.stdout.trimAscii.toString.toNat!.toUInt32
+
+end CoveLink.Sys

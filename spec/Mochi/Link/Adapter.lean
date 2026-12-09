@@ -67,6 +67,16 @@ def hook (t : Table) (prompt : String) : Table × Verdict :=
 def expire (t : Table) (now limit : Nat) : Table :=
   t.map fun m => if m.st = .injected ∧ limit ≤ now - m.since then { m with st := .failed } else m
 
+/-- Give up on one message: `injected` becomes `failed` (`ABenign.timeout`); any other status stays. -/
+def fail (t : Table) (id : Nat) : Table :=
+  if lookup (proj t) id = some .injected then setStatus t id .failed else t
+
+/-- The harness took one message (Codex: the `turn/start` reply, or its
+`clientId` in the thread's history): `injected` becomes `submitted`
+(`AStep.submit`, first branch); any other status stays. -/
+def commit (t : Table) (id : Nat) : Table :=
+  if lookup (proj t) id = some .injected then setStatus t id .submitted else t
+
 def status (t : Table) (id : Nat) : Option St := lookup (proj t) id
 
 def nextId (t : Table) : Nat := (t.map Msg.id).foldl max 0 + 1
@@ -214,5 +224,55 @@ theorem hook_step (t : Table) (prompt : String) (hid : Ids t) :
       apply List.map_congr_left; intro x _
       simp only [Function.comp]; split <;> rfl
     | none => exact ⟨fun id e => by simp at e, fun id e => by simp at e, fun _ => rfl⟩
+
+/-- `fail` is `ABenign.timeout` for that id, or nothing. -/
+theorem fail_step (t : Table) (id : Nat) :
+    fail t id = t ∨
+      (lookup (proj t) id = some .injected ∧
+        ∀ id', lookup (proj (fail t id)) id' = lookup (setSt (proj t) id .failed) id') := by
+  unfold fail
+  split
+  · rename_i h
+    right; refine ⟨h, fun id' => setStatus_lookup t id .failed id' ?_⟩
+    rw [lookup_proj] at h
+    cases hf : t.find? (·.id == id) with
+    | none => rw [hf] at h; cases h
+    | some m => exact ⟨m, List.mem_of_find?_eq_some hf, by have := List.find?_some hf; simpa using this⟩
+  · left; rfl
+
+theorem fail_ids (t : Table) (id : Nat) (h : Ids t) : Ids (fail t id) := by
+  unfold fail; split
+  · unfold Ids setStatus at *; rw [List.map_map]
+    have : (Msg.id ∘ fun m => if m.id = id then { m with st := St.failed } else m) = Msg.id := by
+      funext m; simp only [Function.comp]; split <;> rfl
+    rw [this]; exact h
+  · exact h
+
+/-- `commit` is `AStep.submit` (first branch) for that id, or nothing; a
+`failed` message is never committed. -/
+theorem commit_step (t : Table) (id : Nat) :
+    commit t id = t ∨
+      (lookup (proj t) id = some .injected ∧
+        ∀ id', lookup (proj (commit t id)) id' = lookup (setSt (proj t) id .submitted) id') := by
+  unfold commit
+  split
+  · rename_i h
+    right; refine ⟨h, fun id' => setStatus_lookup t id .submitted id' ?_⟩
+    rw [lookup_proj] at h
+    cases hf : t.find? (·.id == id) with
+    | none => rw [hf] at h; cases h
+    | some m => exact ⟨m, List.mem_of_find?_eq_some hf, by have := List.find?_some hf; simpa using this⟩
+  · left; rfl
+
+theorem commit_failed (t : Table) (id : Nat) (h : lookup (proj t) id = some .failed) : commit t id = t := by
+  unfold commit; rw [h]; simp
+
+theorem commit_ids (t : Table) (id : Nat) (h : Ids t) : Ids (commit t id) := by
+  unfold commit; split
+  · unfold Ids setStatus at *; rw [List.map_map]
+    have : (Msg.id ∘ fun m => if m.id = id then { m with st := St.submitted } else m) = Msg.id := by
+      funext m; simp only [Function.comp]; split <;> rfl
+    rw [this]; exact h
+  · exact h
 
 end Mochi.Link.Adapter

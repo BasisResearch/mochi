@@ -96,7 +96,9 @@ Datagrams that belong to one retransmission are reassembled in the credit window
 
 **Time.**
 - **The two timers.** The sender's retransmit timer and the client's ack timer both fire at least every `rto`. The model uses a fixed `rto`, so in the implementation that bound is the cap on the RTO it adapts from measured RTT (1 s). The ack timer doubles as the keepalive.
-- **The clocks count sleep:** `CLOCK_BOOTTIME` on Linux and `mach_continuous_time` on macOS. A sleep or a hibernation then shows up as time passing with nothing running, which is the model's `freeze` step.
+- **The clocks count sleep where they can.** D6 keeps clocks out of the C shim, so the link uses Lean's monotonic clock:
+  - **macOS:** that clock counts sleep (`CLOCK_MONOTONIC_RAW`). A sleep shows up as time passing with nothing running, which is the model's `freeze` step.
+  - **Linux:** it does not count a suspend or hibernation. The time a host spent asleep is lost to the timers, which then fire one `rto` after resume rather than at once. That only delays work, and it never drops output early: grace counts only time awake. Using wall-clock jumps to detect a suspend, in Lean, is an L3 follow-up.
 - **After a freeze**, both timers are overdue, so they fire at once.
 - **Statements proved about time** (§8 lists them all):
   - `latency`: once the network delivers within `d`, everything written before is delivered after `2·(rto + d)`.
@@ -129,7 +131,13 @@ Datagrams that belong to one retransmission are reassembled in the credit window
 Kiran accepted the hooks as proposed. A hook is one line in the harness's configuration, `cove-link hook <event>`, which reads the hook's JSON from stdin.
 
 **Typed send with a submission acknowledgement.** The Mac sends `SEND {msg_id, text}`. The adapter records `injected` in a table on disk, then submits the text:
-- **Codex:** `turn/start`, or `turn/steer` during a turn. The reply is the acknowledgement.
+- **Codex** (L6, checked against Codex 0.174). The Codex TUI runs on a shared background app-server per `CODEX_HOME`, which speaks JSON-RPC over a WebSocket on a Unix socket (`codex app-server proxy` relays it over stdio, so no C shim is needed). The adapter is one more client of the same daemon.
+  - **Finding the thread.** `cove-link codex start` creates the session's thread (`thread/start` in its cwd) and records the thread id and `CODEX_HOME`. The terminal then runs `codex resume <thread>`, so the TUI shows every turn, whoever started it. The same `codex resume` is how a session is restarted or resumed (§5).
+  - **The send.** It records `injected` (the same table and `deliver` as Claude Code), then calls `turn/start` with `clientUserMessageId = cove:<session>:<msg_id>`. On a busy thread, `turn/start` joins the active turn, so `turn/steer` is not needed. The reply is the acknowledgement: the message is marked `submitted` (`commit`, the model's `submit` step). The user message the thread keeps carries that id as `clientId`. That is durable evidence the message was taken, and a retry checks the thread's history first, so it never sends a message twice.
+  - **A failed call.** The adapter does not fail a message as soon as a call breaks. It reconnects, waits, and reads the history. If the id is there, the message is `submitted`; otherwise it is `failed` (`fail`).
+  - **What is trusted.** Without hooks, one thing is trusted: a `turn/start` whose connection died either shows up in the history within that wait or never runs. Once Kiran has approved the `cove-link` hooks in Codex's hook review (board item D11), the `UserPromptSubmit` hook blocks a failed message just as with Claude Code, and nothing beyond the hook is trusted.
+  - **Typed events.** `cove-link watch` rejoins the thread (`thread/resume`) and maps notifications to typed events: `turn/started`, `turn/completed`, `thread/status/changed`, approval requests, `account/rateLimits/updated` (usage), and `thread/compacted`. Anything else becomes `unknown`, with the raw method kept.
+  - **Accounts.** Accounts are `CODEX_HOME` directories, each with its own daemon. Switching restarts the session under the next home, with `codex resume`.
 - **opencode:** `POST /api/session/{id}/prompt`.
 - **Claude Code:** the adapter types the text into the pty. Here the commit point is the `UserPromptSubmit` hook (`cove-link hook UserPromptSubmit`), which works like this:
   1. It takes the lock on the table.
@@ -140,7 +148,7 @@ Kiran accepted the hooks as proposed. A hook is one line in the harness's config
 
   The fsync before the hook answers is what makes `submitted` survive a host crash.
 
-  Built in L2: `spec/CoveLink.lean` runs the pure table functions of `Mochi.Link.Adapter` under the table's lock. Their lemmas (`deliver_step`, `hook_step`, `expire_step`) show each function is the matching step of the model in `Spec` §3. `tools/cove_link_test.sh` tests the program end to end.
+  Built in L2: `spec/CoveLink.lean` runs the pure table functions of `Mochi.Link.Adapter` under the table's lock. Their lemmas (`deliver_step`, `hook_step`, `expire_step`) show each function is the matching step of the model in `Spec` §3. `tools/cove_link_test.sh` tests the program end to end, including the tolerant mapping and the fallback. `tools/adapter_contract.sh claude` passes against Claude Code 2.1.340, and `tools/adapter_contract.sh codex` passes against Codex 0.174. A message started through Codex's app-server reaches the thread's history in about 0.3 s, whether the thread is idle or in a tool call. `cove-link` waits 5 s (`settleSec`) before trusting the history, on a retry or after a lost reply. The contract test also checks that a retry after a lost acknowledgement reaches the thread exactly once.
 
 On timeout, the adapter marks the message `failed{unsubmitted}`, clears the input box, and reports. Every message therefore ends as exactly one of `submitted` or `failed`, and a failed message is never acted on later. A host crash loses the input box but not the table.
 
@@ -253,7 +261,9 @@ The whole link is a single Lean program, `cove-link`, with these subcommands:
 | `daemon` | the per-host daemon |
 | `hold` | the pty holder, one per session |
 | `attach` | the client that a termling runs inside kitty; replaces `cove-remote attach` |
-| `hook` | the harness hooks |
+| `hook` | the harness hooks (L2; `--harness codex` for Codex's) |
+| `send`, `status`, `fail`, `expire`, `probe` | the typed send over the durable message table (L2, L6) |
+| `codex start`, `watch` | a Codex session's thread in its app-server, and its typed events (L6) |
 | `new`, `restart`, `attach`, `ls` | the commands Kiran uses on the host |
 
 The protocol's state machines are the Lean definitions that the statements are about. Echo prediction moves from `predict.go` to Lean.
@@ -261,11 +271,10 @@ The protocol's state machines are the Lean definitions that the statements are a
 Lean's runtime already provides UDP, timers, signals and processes, through libuv (`Std.Internal.UV`, Lean 4.34). That API is marked internal, so the link wraps it in a single module.
 
 Outside Lean:
-1. **A small C shim** for the system calls Lean does not expose. It is trusted and goes in `docs/TCB.md`, once the lead agrees (board item D6). It covers:
+1. **A small C shim** for the system calls Lean does not expose: `spec/c/cove_link.c`. It is trusted; the lead decided D6 on 2026-12-09. The contracts are in `docs/TCB.md` ("cove-link"), and `lake exe linkshim_test` exercises every function. It covers:
    - creating a pty: `posix_openpt`, `setsid`, `TIOCSCTTY` and `TIOCSWINSZ`;
    - raw terminal mode for `attach`;
    - Unix sockets with peer uid checks;
-   - sleep-counting clocks.
    It reuses `mochi_fs.c` for `flock` and `fsync`.
 2. **Tailscale and the OS.**
 3. **The harnesses:** Claude Code, Codex and opencode.
@@ -286,6 +295,10 @@ Nothing else needs to stay outside. Go leaves entirely once version 1 replaces `
 - **Lifecycle:** `ids_unique`, `reboot_resumes`.
 - **Shared core:** `Idem.handle_twice`.
 - **Already in Mochi:** `Remote.land_twice` and `acked_survives`.
+- **Implementation (L3, so far):**
+  - The wire codec (`Wire.lean`). Every frame decodes back from its encoding whatever follows it (`decode_encode`), and a datagram decodes to exactly its header and frames (`unpack_pack`). Grouping frames into datagrams keeps each one within its byte budget (`group_fits`). Decoding is total, so garbage is rejected.
+  - The engine (`Impl.lean`). The daemon's sender keeps only the ring and its receiver emits events. They refine the model: `write_refines`, `recvAck_refines`, `resend_refines`, `recvData_refines`.
+  - A retransmission sent as consecutive chunks, received in order, is the model's one frame (`recvData_chunks`). This is the in-order half of the reassembly obligation; out-of-order reassembly comes next.
 
 How the proofs work:
 - **Safety** follows from a single inductive invariant (`SInv`). It says every offset below the sender's `lo`, and below the `lo` carried by any data frame on the wire, is *gone*: it was dropped, delivered to this incarnation, or had by an earlier one.
@@ -295,16 +308,17 @@ How the proofs work:
   - the current incarnation's ack is on its way in time.
 - **`good_no_loss`** uses `Hear`: after the first ack of a good period, the next one always arrives within `rto + d`.
 
-**Checked by brute force:** `python3 tools/link_check.py all` runs every statement on random schedules, with good periods interleaved. The good model passes 5,000 schedules of 80 steps for each of three seeds, and each of the fourteen broken designs is rejected. Before the proofs, this check found one mistake in the first draft of `latency`: at the exact deadline instant the urgent retransmit has not yet run, so the bound has to be strict (`<`).
+**Tested over real UDP:** `cove-link selftest udp <bytes> <loss%>` runs the proved engine and codec over two sockets on 127.0.0.1. Datagrams are dropped at the given rate, and half that rate again are duplicated. Every byte arrives in order, exactly once, with no gap: 1 MB at 0%, 10% and 20% loss, 200 KB at 40%, 50 KB at 60%. 1 MB takes 0.8 s with no loss.
 
-**Trusted:**
-- Tailscale/WireGuard with Tailnet Lock;
-- the OS, including that a file's writes survive a process crash;
-- the C shim;
-- Lean's runtime and libuv;
-- the harnesses' hooks and APIs. They are not trusted to keep their shape: the JSON mapping tolerates changes, the probe falls back to the pty path, and the contract tests (§4) catch a break;
-- matching a prompt to its `msg_id`, by exact text, first in first out.
+**Held sessions, on one host:** `cove-link hold <session> [--cwd D] [--size RxC] -- <cmd>` runs the program on a pty through the C shim. Its output goes into the proved sender's ring (`graced`, 8 MiB), and clients are served on a Unix socket `$COVE_LINK_DIR/<session>/sock` (mode 0600; a peer with another uid is refused). `cove-link attach <session>` is the local client:
+- it puts the terminal in raw mode, then replays the ring and follows live output;
+- it sends keystrokes as the client's input stream, received by the proved `IRx`, so each reaches the program once and in order;
+- it sends the terminal's size when it changes;
+- `Ctrl-]` then `d` detaches, and `Ctrl-]` twice sends one `Ctrl-]`.
 
-**Not modelled:**
-- congestion control: it delays turns only;
-- reassembly of a burst: its refinement is an L3 obligation.
+Both sides use the link's frames over the socket, each message a 4-byte length plus a packed datagram (`frameMsg`/`takeMsg`, proved: `takeMsg_frameMsg`). The stream is the same one ssh will carry. Two frames are new: `resize` and `exit`. The exit code reaches every client, `info.json` records it, and the holder stops once the program has exited and nobody is attached. `cove-link ls` lists sessions; one whose holder is gone shows as "lost". The test is `tools/cove_hold_test.sh`. It checks one holder per session, keystrokes, detach, a reattach that replays 20000 lines in order exactly once, `--size`, the exit code and `ls`.
+
+Not yet:
+- **The ring is in memory, not a file.** A holder crash loses the session's output; the program dies with its pty.
+- **A second client takes over the acks.** The newest incarnation's acks trim the ring, while an older client keeps receiving live output.
+- **The daemon and UDP** for remote attach.

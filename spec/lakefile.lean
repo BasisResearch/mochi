@@ -84,12 +84,30 @@ lean_exe landprof where
 /-- The Cove link's model, statements and proofs (`docs/link-protocol.md`).
 Not imported by `Mochi`: the link is its own program. `lake build MochiLinkSpec`. -/
 lean_lib MochiLinkSpec where
-  roots := #[`Mochi.Link.Spec, `Mochi.Link.Adapter]
+  roots := #[`Mochi.Link.Spec, `Mochi.Link.Adapter, `Mochi.Link.Wire, `Mochi.Link.Impl]
+
+/-- The Cove link's C shim (D6; `docs/TCB.md`, "cove-link"): pty creation, raw
+termios, Unix sockets. -/
+target coveLinkC pkg : System.FilePath := do
+  let src ← inputTextFile <| pkg.dir / "c" / "cove_link.c"
+  let obj ← buildO (pkg.buildDir / "c" / "cove_link.o") src
+    (weakArgs := #["-I", (← getLeanIncludeDir).toString])
+    (traceArgs := #["-O2", "-fPIC", "-Wall"])
+  buildStaticLib (pkg.staticLibDir / nameToStaticLib "covelink") #[obj]
+
+/-- `cove-link`'s modules outside the proofs (the Codex app-server client, UDP, the shim's Lean side). -/
+lean_lib CoveLinkIO where
+  roots := #[`CoveLink.Rpc, `CoveLink.Udp, `CoveLink.Sys, `CoveLink.Hold]
+
+/-- Tests of every function in the C shim (`docs/TCB.md`, "cove-link"). -/
+lean_exe linkshim_test where
+  root := `LinkShimTest
+  moreLinkObjs := #[coveLinkC]
 
 /-- The Cove link's program (`docs/link-protocol.md` §7): L2, the agent layer. -/
 lean_exe «cove-link» where
   root := `CoveLink
-  moreLinkObjs := #[mochiFs]
+  moreLinkObjs := #[mochiFs, coveLinkC]
 
 /-- Development profiler for `mochi conflicts`; not shipped (TCB.md, test drivers). -/
 lean_exe confprof where

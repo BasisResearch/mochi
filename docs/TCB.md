@@ -359,6 +359,27 @@ Trusted about Lake and Lean (checked, not proved):
 - **Whoever can write the cache directory is honest**: a record's outputs are what
   Lake built from its inputs. On the box only root writes `/var/www/mochi/build-cache`.
 
+## `cove-link`: the C shim (`spec/c/cove_link.c`; D6, `docs/link-protocol.md` §7)
+
+The lead decided D6 (2026-12-09): the C shim is trusted, limited to pty creation, raw termios and Unix sockets, plus reading, writing and closing the descriptors they return. Nothing else is in C. Every call is made again on `EINTR`, and every descriptor is close-on-exec except the pty's slave in the child. Every function is exercised by `lake exe linkshim_test` (`spec/LinkShimTest.lean`).
+
+| Function (Lean name) | Contract |
+|---|---|
+| `cove_pty_spawn` (`ptySpawn`) | A new pty of the given size. The child runs `argv` in `cwd` as a session leader whose controlling terminal is the pty, with the inherited environment (or exactly `env`, if it is not empty). It returns the master and the pid once the child has exec'd; an exec failure is an error, with the child reaped. |
+| `cove_pty_resize` (`ptyResize`) | Sets the pty's window size, on the slave (opened by name) if the master refuses, as macOS does. |
+| `cove_pty_wait` (`ptyWait`) | `waitpid` of the pty's child: running (only without blocking), or its exit code, or 128 plus the signal that killed it. |
+| `cove_fd_read` (`fdRead`) | Up to `n` bytes from a shim descriptor. Empty means end of file; `EIO` on a pty master whose child is gone also counts as end of file. |
+| `cove_fd_write` (`fdWrite`) | All the bytes; a partial `write` continues after what it wrote. |
+| `cove_fd_close` (`fdClose`) | `close` (not retried on `EINTR`: the descriptor is released). |
+| `cove_term_raw` (`termRaw`) | `cfmakeraw` on the terminal at `fd`; returns the previous `termios`, to restore. |
+| `cove_term_restore` (`termRestore`) | Puts back the `termios` that `cove_term_raw` returned (rejects anything else by size). |
+| `cove_term_size` (`termSize`) | `TIOCGWINSZ`: rows and columns. |
+| `cove_unix_listen` (`unixListen`) | A listening Unix stream socket at `path`, replacing a stale file, with mode 0600 (created under `umask 077`). |
+| `cove_unix_accept` (`unixAccept`) | The next connection and its peer's uid (`getpeereid` on macOS, `SO_PEERCRED` on Linux). |
+| `cove_unix_connect` (`unixConnect`) | Connects to the Unix socket at `path`, with `SO_NOSIGPIPE` where the OS has it. |
+
+Errors are Lean IO errors that carry the `errno` and a name, never NULL: Lean's decoder dereferences the name for some errnos, which crashed the first test run.
+
 ## Test drivers (not shipped)
 
 `spec/GitTest.lean` (`gittest`), `spec/ImplCheck.lean` (`impl_check`, the
