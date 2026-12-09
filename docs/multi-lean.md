@@ -19,7 +19,7 @@ a Mathlib project is ~8 GB of them.
 | What | Stored | Shared by |
 |---|---|---|
 | Toolchains | once per machine, by elan (`~/.elan/toolchains`) | every workspace on that Lean; nothing in Mochi copies one |
-| Build outputs (the package's own and every dependency package's) | once per machine, as blobs by SHA-256 in the machine cache (`~/.cache/mochi/cas`, C15a) | every workspace with the same inputs: placed by copy-on-write clone (APFS, btrfs, XFS) or, for `.olean`/`.ilean` on ext4, a hard link |
+| Build outputs (the package's own and every dependency package's) | once per machine, as blobs by SHA-256 in the machine cache (`~/.cache/mochi/cas`, C15a) | every workspace with the same inputs: placed by copy-on-write clone (APFS, btrfs, XFS) or, on ext4, a hard link for the outputs Lean replaces rather than rewrites (`.olean`, `.olean.private`, `.olean.server`, `.ilean`, `.ir`, `.ir.sig`, `.c`) |
 | A file byte-identical across Lean versions | once (the blob's name is its hash) | every version. Rare in practice: an `.olean` carries the Lean githash in its header, so none is identical across versions; some `.ilean` and `.c` files are |
 | Sources, package checkouts | per workspace (Mochi's workspace files are clones of the same cache, `docs/disk.md`) | |
 
@@ -136,4 +136,56 @@ and `toolchain leanfacts`. `tools/build_cache_test.sh` (C15a) still passes.
 
 ## Measured
 
-See the table below (filled from `tools/multilean_measure.sh`).
+`tools/multilean_measure.sh WORK N` on the box (Linux, ext4, so hard links), 2026-12-09.
+There are six projects, each fixed at one revision:
+
+| project | Lean | what |
+|---|---|---|
+| mochi-A | v4.34.1 | Mochi's spec |
+| mochi-B | v4.37.0-rc1 | Mochi's spec |
+| mproj-A | v4.34.1 | a one-file project on Mathlib's v4.34.1 tag |
+| mproj-B | v4.37.0-rc1 | a one-file project on Mathlib's v4.37.0-rc1 tag |
+| pfr-A | v4.34.0 | PFR at the E2 pin (`65691129`) |
+| pfr-B | v4.37.0-rc1 | PFR master |
+
+PFR master built on its own Lean and Mathlib, so no fallback pair was needed. Each project
+is built once and `put` into one machine cache. Then N fresh workspaces each get sources
+and package checkouts by copy, and build outputs by `get`. Every one of the 18 workspaces
+(N = 3) is up to date for Lake right after `get` (`lake build --no-build` succeeds).
+Sizes come from one `du`, which counts each hard-linked file once (GiB):
+
+| | N = 1 | N = 3 (measured) | N = 10 |
+|---|---|---|---|
+| plain: N full copies of each project tree | 32.4 | 97.2 | 324 |
+| Mochi: machine cache + N workspaces per project | 29.0 | 35.4 | 57.9 |
+
+- **What N = 1 and N = 10 are.** Both come from the measured N = 3: the cache is 25.8 GiB
+  and each workspace adds what it doesn't share, 0.54 GiB on average. For a Mathlib
+  workspace that is about 0.7 GB: 574 MB of git packs in the package checkouts, then
+  105 MB of `.lean` sources. Build outputs add nothing.
+- **Toolchains are not in these totals.** v4.34.0, v4.34.1 and v4.37.0-rc1 take 9.5 GiB,
+  once per machine either way (elan already shares them). `mochi toolchain gc` removes
+  the ones no workspace names.
+- **The hard links matter.** Run with links only for `.olean`/`.ilean`, the same
+  measurement gave 91.1 GiB for N = 3: the module system's `.olean.private` (3.8 GB per
+  Mathlib workspace), `.c`, `.ir` and `.olean.server` were copied. Lean replaces these
+  rather than rewriting them, so they are now linked too (`Cas.linkSafe`, tested).
+- **Times.** `get` takes about 3 s for Mochi's spec and 105-124 s for a Mathlib-sized
+  workspace (about 135k files, each blob read and hashed before it is placed). `put` of
+  an already-cached Mathlib project takes 23 s. A first `put` takes 280-330 s for 6-7 GB.
+- **Mathlib's own cache** (`~/.cache/mathlib`, used to build the seeds) is another 1.8 GiB.
+
+On the MBP (APFS, so clones), Mochi's spec on v4.34.1 and v4.35.0, measured by `df`
+before and after, since `du` counts a clone at full size:
+
+| | disk used |
+|---|---|
+| `put` of both versions into an empty machine cache | 1 MB (the blobs are clones of the built trees) |
+| 6 workspaces (3 per version) filled by `get` | 21 MB |
+| 6 plain copies (`cp -R`) | 1,780 MB |
+
+**Across Lean versions almost nothing is byte-identical.** Every `.olean` records the
+githash of the Lean that wrote it. Of Mochi's spec, 285 MB of outputs on v4.34.1 and
+304 MB on v4.35.0, only about 10 MB is identical (`.ilean` 6.3 MB, `.c` 3.2 MB, no
+`.olean`). Per-version entries are therefore what sharing can do across versions; the
+saving comes from sharing within a version, across workspaces.

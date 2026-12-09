@@ -163,6 +163,27 @@ def check_toolchain(r):
         ok('get_toolchain', any(k in V and (p, h) in find(full, k)[2] and
                                 all(ws.get(q) == v for q, v in recorded(full, k) if q == TC) for k, _ in full))
 
+def tc_only(idx):
+    if 'no_tc_filter' in MUT: return idx
+    return [(k, e) for k, e in idx if any(p == TC for p, _ in e[0])]
+
+def tc_plan(ws, idx):
+    return scan(tc_only(idx), ws) if TC in ws else scan(idx, ws)
+
+def check_tcplan(r):
+    # entries with and without a toolchain; a workspace agreeing with many of them
+    idx = [(r.choice(KEYS), rand_entry(r)) for _ in range(r.randint(1, 6))]
+    ws = {p: h for _, e in idx for p, h in e[0] if p != TC}
+    if r.random() < 0.8: ws[TC] = r.choice(TCS)
+    _, plan = tc_plan(ws, idx)
+    if TC in ws:
+        sub = tc_only(idx); V = valid_set(sub, ws)
+        for o in plan:  # tcPlan_toolchain
+            ok('tcplan_toolchain', any(k in V and o in find(sub, k)[2] and (TC, ws[TC]) in find(sub, k)[0]
+                                       for k, _ in sub))
+    else:
+        ok('tcplan_none', plan == scan(idx, ws)[1])
+
 def check_pkg(r):
     tc = r.choice(TCS); pins = [(n, r.choice(HS)) for n in ['m', 'b'] if r.random() < 0.8]
     pkgs = [('m', [('lib/M.olean', r.choice(BL))]), ('b', [] if r.random() < 0.3 else [('lib/B.olean', 'y')]),
@@ -233,9 +254,9 @@ def check_gc(r):
             if k in {x for x, _ in sel} and k not in kept:
                 ok('gc_evicted', any(d not in kept for d in e[1]))
 
-CHECKS = [check_toolchain, check_pkg, check_pick, check_lru, check_gc]
+CHECKS = [check_toolchain, check_tcplan, check_pkg, check_pick, check_lru, check_gc]
 MUTANTS = {  # mutant -> a check name it must break
-    'no_tc': 'put_toolchain', 'pkg_no_pins': 'pkg_pins', 'pkg_no_own_pin': 'pkg_get_all', 'pick_any': 'pick_sound',
+    'no_tc': 'put_toolchain', 'no_tc_filter': 'tcplan_toolchain', 'pkg_no_pins': 'pkg_pins', 'pkg_no_own_pin': 'pkg_get_all', 'pick_any': 'pick_sound',
     'fit_skip': 'lru_order', 'no_sort': 'lru_order', 'pin_uncounted': 'lru_budget',
     'acct_no_size': 'gc_budget', 'no_closure': 'gc_ordered', 'close_dups': 'gc_sub',
 }

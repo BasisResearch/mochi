@@ -97,6 +97,8 @@ import Mochi.Forge.Fast
 import Mochi.Remote.Proof
 import Mochi.Remote.Idem
 import Mochi.Remote.Daemon
+import Mochi.Remote.WsNewB
+import Mochi.Remote.Rix
 import Mochi.Remote.Limits
 import Mochi.Remote.Http
 import Mochi.Remote.Upgrade
@@ -114,3 +116,9 @@ import Mochi.Hot.Index
 import Mochi.Hot.Lin
 import Mochi.Hot.Report
 import Mochi.Hot.Reply
+import Mochi.Hot.Past
+import Mochi.Hot.PastCk
+import Mochi.Hot.StoreOrd
+import Mochi.Hot.ReplayOk
+import Mochi.Hot.ReplyH
+import Mochi.Hot.ReplyHot

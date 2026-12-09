@@ -11,6 +11,7 @@ import Std.Async.Select
 import Std.Sync.Mutex
 import Std.Sync.Channel
 import Mochi.Remote.WireB
+import Mochi.Remote.Rix
 
 /-!
 # The `mochid` executable: the I/O shell (C18)
@@ -147,6 +148,8 @@ structure Daemon where
   nextId : IO.Ref Nat
   /-- every request in flight (C27 journal): id ↦ its record -/
   active : IO.Ref (Std.HashMap Nat ReqRec)
+  /-- the read index of the latest snapshot a read used (`Remote.Rix`) -/
+  rix : IO.Ref (Option Rix.Rix)
 
 def wallMs : IO Nat := return (← Std.Time.Timestamp.now).toMillisecondsSinceUnixEpoch.toInt.toNat
 
@@ -237,6 +240,19 @@ partial def worker (d : Daemon) (mk : Nat → Req → Snap → Plan) (s : DState
     IO.sleep 300
     IO.Process.exit 1
 
+/-- The read index for snapshot `S` (`Rix.readIx_eq` needs `Rix.of` of its state): the kept
+one if it was built for a state of the same sizes (snapshots only grow, by `Snap.after`),
+otherwise built now and kept. -/
+def rixFor (d : Daemon) (S : Snap) : IO Rix.Rix := do
+  match S.st with
+  | .error _ => return Rix.Rix.none
+  | .ok st =>
+    if let some ix ← d.rix.get then
+      if ix.fits st then return ix
+    let ix := Rix.Rix.of st
+    d.rix.set (some ix)
+    return ix
+
 /-- Receive up to `n` bytes, or `none` at the deadline (monotonic ms). -/
 def recvBy (c : TCP.Socket.Client) (n : Nat) (deadline : Nat) : IO (Option ByteArray) := do
   let now ← IO.monoMsNow
@@ -279,7 +295,10 @@ def serveRead (d : Daemon) (c : TCP.Socket.Client) (rt : Http.Route) (req : Req)
   let now ← wallMs
   let id ← d.nextId.modifyGet fun n => (n, n + 1)
   d.reading.modify (·.insert id (← IO.monoMsNow))
-  let t := Task.spawn (prio := .dedicated) fun _ => renderB rt (planOn now req S).reply
+  let ixT ← IO.asTask (prio := .dedicated) (if Rix.usesIx req then rixFor d S else pure Rix.Rix.none)
+  let t := ixT.map (prio := .dedicated) fun r => match r with
+    | .ok ix => Rix.readIx now rt req S ix
+    | .error e => renderB rt (.fail s!"{e}\n")
   let tmo ← IO.asTask (IO.sleep d.L.readSoftMs.toUInt32)
   let r ← IO.waitAny [t.map some, tmo.map fun _ => none]
   match r with
@@ -419,7 +438,8 @@ def serve (args : List String) : IO UInt32 := do
   let reading ← IO.mkRef ({} : Std.HashMap Nat Nat)
   let nextId ← IO.mkRef 0
   let active ← IO.mkRef ({} : Std.HashMap Nat ReqRec)
-  let d : Daemon := { L := limitsOf args, tok := tok, load, snap, jobs, planning, reading, nextId, active }
+  let rix ← IO.mkRef (none : Option Rix.Rix)
+  let d : Daemon := { L := limitsOf args, tok := tok, load, snap, jobs, planning, reading, nextId, active, rix }
   let _ ← IO.asTask (prio := .dedicated) (worker d planOn dInit none)
   -- boot (recovery) runs on the worker; serve once the first snapshot is published
   let mut waited := 0

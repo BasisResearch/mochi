@@ -64,6 +64,15 @@ def pkgSteps (tc plat : String) (pins : List (String × String))
 
 /-! ## Tools built per toolchain -/
 
+/-- The entries `get` considers in a workspace whose Lean is known: only those recorded
+under some toolchain. An entry with no `@toolchain` input (recorded before C29) names no
+Lean, so `Valid` alone would accept it under any Lean; here it is never used. -/
+def tcOnly (idx : Index) : Index := idx.filter fun r => r.2.ins.any (fun x => x.1 == toolchainIn)
+
+/-- `get`'s plan: over `tcOnly` when the workspace's Lean is known, else over everything. -/
+def tcPlan (ws : WS) (idx : Index) : HashSet String × List (String × String) :=
+  if (ws toolchainIn).isSome then plan ws (tcOnly idx) else plan ws idx
+
 /-- The tool built for toolchain `tc`, from (toolchain, path) pairs; none if there is no
 such build. -/
 def pickFor (tc : String) (built : List (String × String)) : Option String := built.lookup tc

@@ -220,8 +220,9 @@ def get (src : Source) : IO UInt32 := do
   let srcText ← if sameDir then pure "" else fetchIndex src
   let text := (← fetchIndex (.dir mine)) ++ srcText
   let idx := keyed (decodeIndex text)
-  -- `getPlan ws text = (plan ws idx).2`: the files `get_sound` is about
-  let (good, pl) := plan (fun p => m[p]?) idx
+  -- `tcPlan`: with a known Lean, only entries recorded under one (`tcPlan_toolchain`);
+  -- without, the plain plan (`tcPlan_none`, so `get_sound`)
+  let (good, pl) := tcPlan (fun p => m[p]?) idx
   if m[toolchainIn]?.isNone then
     warn "build-cache get: `lean --githash` gave no toolchain here; entries recorded with one are not used\n"
   -- outputs at a path that is not a safe relative path are never written

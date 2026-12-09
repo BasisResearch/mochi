@@ -130,8 +130,12 @@ def materialize (f : FilePath) (b : ByteArray) : IO Unit := do
   | none => IO.FS.writeBinFile f b
 
 /-- Lean replaces these build outputs (unlink, then write), so a hard link to a
-read-only blob is safe for them; it rewrites the others in place. -/
-def linkSafe (p : String) : Bool := p.endsWith ".olean" || p.endsWith ".ilean"
+read-only blob is safe for them; it rewrites the others in place. C29 added the module
+system's `.olean.private`, `.olean.server`, `.ir`, `.ir.sig` and the `.c` file: tested on
+v4.34.1 and v4.37.0-rc1 (`tools/multilean_test.sh`, section 6: a rebuild over linked
+outputs leaves the blob as it was). On ext4 they are most of a Mathlib workspace. -/
+def linkSafe (p : String) : Bool :=
+  [".olean", ".ilean", ".olean.private", ".olean.server", ".ir", ".ir.sig", ".c"].any (fun (e : String) => p.endsWith e)
 
 /-- Total size of the regular files under `d` (apparent bytes) and their count. -/
 partial def duApparent (d : FilePath) : IO (Nat × Nat) := do

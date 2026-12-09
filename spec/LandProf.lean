@@ -2,6 +2,7 @@ import Mochi.Impl.Agent.Cli
 import Mochi.Shell.Store
 import Mochi.Forge.Thin
 import Mochi.Hot.Report
+import Mochi.Hot.ReplyHot
 
 /-! Development profiler for `mochi land` (not shipped; TCB.md, test drivers):
 the phases of `Agent.landWith`, timed one by one on a store and a workspace.
@@ -93,16 +94,21 @@ def mainOn (dir ws : String) (fast : Bool := false) : IO Unit := do
     let src ← time "E4: srcWith" fun _ => do let s := srcWith st2 S; IO.println s.store.length; return s
     let rs : List (Nat × String) := []
     let M' := (mainOf st2).filter (· != c.id)
-    let _ ← time "E4: declFlags" fun _ => do IO.println ((declFlags S M' c (rs.map (·.1))).toOption.getD []).length
-    let _ ← time "E4: declWitnesses" fun _ => do IO.println (declWitnesses S M' c rs).length
-    let _ ← time "E4: dropped" fun _ => do IO.println (Mochi.Impl.Agent.dropped src).length
+    let ok ← time "E4: ordOK (load time)" fun _ => do let b := ordOK st2; IO.println b; return b
+    let P ← time "E4: pastQ (one pass)" fun _ => do
+      let q := pastQ st2 ok c.id; let P := inPastQ st2 c.id q; IO.println ((S.filter fun d => P d.id).length); return P
+    let _ ← time "E4: declWitnessesH" fun _ => do IO.println (declWitnessesH S (inMainBut st2 c.id) c P rs).length
     let _ ← time "E4: treeConflicts" fun _ => do IO.println (treeConflicts src.tree).length
     let _ ← time "E4: reportHunks" fun _ => do let (a, b) := reportHunks st2 src c r; IO.println (a.length, b.length)
     let _ ← time "E4: reportLines + landEvents" fun _ => do
       IO.println ((reportLines src S r).length + (landEvents 0 "p" src S c r).length)
-    let sp ← time "E4: spanTab" fun _ => do let t := spanTab st2 S c; return t
+    let sp ← time "E4: spanTabH" fun _ => do let t := spanTabH st2 S c P; IO.println t.length; return t
     let _ ← time "E4: declReads" fun _ => do
       let rs := declReads (Mochi.Search.fastSource st2 (st2.changeView c.id)) c (spanWith sp); IO.println rs.length; return rs
+    let _ ← time "E4: droppedH" fun _ => do IO.println (droppedH src).length
+    let _ ← time "E4: landReplyOfH (whole reply)" fun _ => do
+      let acts := landReplyOfH {} false "p" ws cid (fun _ _ _ _ => ([], [], exitOk)) [] false (reportDataOnH st2 X cid)
+      IO.println acts.length
     return
   let _ ← time "storeOfT" fun _ => do let S := Mochi.Forge.Thin.storeOfT st2; IO.println S.length; return ()
   let S ← time "storeOf" fun _ => do let S := storeOf st2; IO.println S.length; return S

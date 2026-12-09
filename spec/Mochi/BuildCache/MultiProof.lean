@@ -54,6 +54,29 @@ theorem get_toolchain (ws : WS) (text : String) {o : String × String}
   obtain ⟨k, e, hf, hm, hr⟩ := get_sound ws text ho
   exact ⟨k, e, hf, hm, fun t h => hr _ h⟩
 
+/-- **`get` uses only entries built by this Lean.** Where the workspace's Lean is `tc`,
+every output `get` plans comes from an entry that records `(@toolchain, tc)` and whose
+recorded inputs, all the way down, are the workspace's. -/
+theorem tcPlan_toolchain {ws : WS} {idx : Index} {tc : String} (hws : ws toolchainIn = some tc)
+    {o : String × String} (ho : o ∈ (tcPlan ws idx).2) :
+    ∃ k e, find (tcOnly idx) k = some e ∧ o ∈ e.outs ∧ (toolchainIn, tc) ∈ e.ins ∧
+      ∀ ph, Recorded (tcOnly idx) k ph → ws ph.1 = some ph.2 := by
+  simp only [tcPlan, hws, Option.isSome_some, ↓reduceIte] at ho
+  obtain ⟨k, e, hf, hv, hm⟩ := (plan_sound ws _).2.1 o ho
+  have hmem := find_mem hf
+  simp only [tcOnly, List.mem_filter, List.any_eq_true, beq_iff_eq] at hmem
+  obtain ⟨_, x, hx, hx1⟩ := hmem
+  have hr := valid_recorded hv (.own hf hx)
+  rw [hx1, hws] at hr
+  have hx' : x = (toolchainIn, tc) := by
+    obtain ⟨a, b⟩ := x; simp only at hx1 hr; subst hx1; cases hr; rfl
+  exact ⟨k, e, hf, hm, hx' ▸ hx, fun _ h => valid_recorded hv h⟩
+
+/-- Without a known Lean, `tcPlan` is the plain plan, so `get_sound` covers it. -/
+theorem tcPlan_none {ws : WS} {idx : Index} (hws : ws toolchainIn = none) :
+    tcPlan ws idx = plan ws idx := by
+  simp [tcPlan, hws]
+
 /-- An entry recorded under toolchain `tc` is not `Valid` where the Lean is `tc' ≠ tc`. -/
 theorem toolchain_sep {idx : Index} {ws : WS} {k : String} {e : Entry} {tc tc' : String}
     (hf : find idx k = some e) (hin : (toolchainIn, tc) ∈ e.ins)

@@ -33,6 +33,10 @@ From a fresh workspace, `mochi workspace new bump-lean --base head`:
 4. `mochi build-cache put` (the machine's cache). Every entry is keyed by the Lean that
    built it (`@toolchain`), so the old pin's entries stay valid for workspaces still on
    it, and the new ones serve workspaces after the bump.
+   Also run `tools/leanfacts_for.sh <new>`: it builds `leanfacts` with the new Lean and
+   installs it as `~/.cache/mochi/leanfacts/<githash>/leanfacts`, where the statement check
+   finds it for any workspace on that Lean (a `leanfacts` built by another Lean cannot read
+   its `.olean` files: "incompatible header").
 5. `mochi land --agent <you> --intent "Move Mochi to Lean <new>" bump-lean --remote https://mochi.kirancodes.me`.
 6. Tell the lead. The server builds with its own toolchain directory
    (`/opt/mochi-lean/<toolchain>`, `tools/site/mochid/mochi-statement-check`), so the box
@@ -45,3 +49,10 @@ v4.35.0: four call sites (`Mochi/Impl/Agent/Cli.lean` ×3, `Mochi/Remote/Http.le
 `LandProf.lean` now use `trimAscii`, which exists in both. With that, every target builds
 on both toolchains and `impl_check` passes. v4.35.0 also deprecates `if_pos`/`if_neg`/
 `if_false` (warnings only). The pin stays at v4.34.1 until the lead decides to move it.
+
+Also checked on the box for v4.37.0-rc1 (Linux, every target and `impl_check`). Two more
+breaks, both fixed in a form that builds on all three toolchains:
+- `Mochi/Git/Hash/Sha1/Hash/Streaming.lean`: in the proof about `updateBufferedFrom`, a
+  `let` left by `rw` now stops `split`; a `dsimp only` after the `rw` removes it.
+- `Mochi/Shell/LeanFacts.lean` and `FactsCheck.lean`: `env.constants.map₁` is now an
+  `ImportedConsts` with no `toList`; both walk it with `.fold`.

@@ -37,6 +37,25 @@ printf 'import P.A\ndef b : Nat := a + 1\n' > a/P/B.lean
 out=$(cd a && "$M" build-cache put --dir "$T/cache"); has "$out" "2 new records"
 mkdir b; cp -R a/P a/lean-toolchain a/lakefile.lean a/lake-manifest.json b/
 out=$(cd b && "$M" build-cache get --dir "$T/cache"); has "$out" "2 valid"
+# entries from before C29 (no @toolchain input, keys recomputed as such a client wrote them)
+# name no Lean, so get must not use them where the Lean is known (tcPlan_toolchain)
+mkdir -p "$T/oldcache"; cp -R "$T/cache/blobs" "$T/oldcache/"
+python3 - "$T/cache/index" "$T/oldcache/index" <<'PY'
+import hashlib, sys
+rk = {}; out = []
+for l in open(sys.argv[1]).read().split("\n"):
+    t = l.split(" ")
+    if t[0] != "R": continue
+    ni = int(t[2]); ins = [(t[3 + 2*i], t[4 + 2*i]) for i in range(ni)]
+    j = 3 + 2*ni; nd = int(t[j]); deps = [rk[d] for d in t[j+1:j+1+nd]]; rest = t[j+1+nd:]
+    ins = [x for x in ins if x[0] != "@toolchain"]
+    text = "".join(f"i {p} {h}\n" for p, h in ins) + "".join(f"d {d}\n" for d in deps)
+    k = hashlib.sha256(text.encode()).hexdigest(); rk[t[1]] = k
+    out.append(" ".join(["R", k, str(len(ins))] + [y for x in ins for y in x] + [str(nd)] + deps + rest))
+open(sys.argv[2], "w").write("\n".join(out) + "\n")
+PY
+mkdir old; cp -R a/P a/lean-toolchain a/lakefile.lean a/lake-manifest.json old/
+out=$(cd old && "$M" build-cache get --dir "$T/oldcache"); has "$out" "2 records, 0 valid"
 if installed "$NEXT"; then
   mkdir n; cp -R a/P a/lean-toolchain a/lakefile.lean a/lake-manifest.json n/
   out=$(cd n && ELAN_TOOLCHAIN="$NEXT" "$M" build-cache get --dir "$T/cache"); has "$out" "0 valid"
@@ -140,4 +159,32 @@ chmod +x lf/*/leanfacts
 out=$(MOCHI_LEANFACTS=$T/lf "$M" toolchain leanfacts "$T/a"); has "$out" "lf/$H/leanfacts"
 rm -r lf/$H
 out=$(MOCHI_LEANFACTS=$T/lf "$M" toolchain leanfacts "$T/a" 2>&1 || true); has "$out" "no leanfacts built for this workspace's Lean"
+# --- 6. outputs Lean replaces, not rewrites (Cas.linkSafe) ------------------------------------
+# a rebuild over hard-linked outputs must leave the linked blob as it was
+mkdir -p ls/L && cd ls
+echo "$TC" > lean-toolchain
+cat > lakefile.lean <<'EOF'
+import Lake
+open Lake DSL
+package l
+@[default_target] lean_lib L where roots := #[`L.M]
+EOF
+printf 'module\npublic def lm : Nat := 1\n' > L/M.lean
+lake build >/dev/null 2>&1 || fail "build ls"
+mkdir -p "$T/blobs6"
+for ext in olean ilean olean.private olean.server ir ir.sig c; do
+  case $ext in c) f=.lake/build/ir/L/M.c;; *) f=.lake/build/lib/lean/L/M.$ext;; esac
+  [ -f "$f" ] || continue
+  cp "$f" "$T/blobs6/M.$ext"; chmod a-w "$T/blobs6/M.$ext"; ln -f "$T/blobs6/M.$ext" "$f"
+  cksum < "$T/blobs6/M.$ext" > "$T/blobs6/M.$ext.sum"
+done
+printf 'module\npublic def lm : Nat := 2\n' > L/M.lean
+lake build >/dev/null 2>&1 || fail "rebuild over linked outputs"
+for s in "$T"/blobs6/*.sum; do
+  b=${s%.sum}
+  [ "$(cksum < "$b")" = "$(cat "$s")" ] || fail "Lean wrote into a linked $(basename "$b") (not link-safe)"
+done
+n=$(ls "$T"/blobs6/*.sum | wc -l | tr -d ' ')
+[ "$n" -ge 6 ] || fail "only $n output kinds found to test"
+cd "$T"
 echo "multilean_test: ok"
