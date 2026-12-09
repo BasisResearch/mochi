@@ -13,8 +13,31 @@ def time {α} (n : String) (x : Unit → IO α) : IO α := do
   (← IO.getStdout).flush
   return r
 
+/-- What a loaded state holds, counted (`confprof STORE stats`). -/
+def stats (st : FState) : IO Unit := do
+  let n := st.changes.size
+  IO.println s!"changes {n}, main {st.main.size}, storeOrder {st.storeOrder.size}"
+  IO.println s!"objs {st.objs.objs.length}, object bytes {st.objs.objs.foldl (fun a p => a + p.2.size) 0}, hash bytes {st.objs.objs.foldl (fun a p => a + p.1.length) 0}"
+  IO.println s!"compact edits {st.changes.fold (fun a _ o => a + o.edits.length) 0}, change texts {st.changes.fold (fun a _ o => a + o.texts.length) 0}"
+  IO.println s!"env ops {st.env.ops.size}, anc sets {st.env.anc.size}, anc elements {st.env.anc.fold (fun a _ s => a + s.size) 0}"
+  IO.println s!"treeOps arrays {st.treeOps.size}, elements {st.treeOps.fold (fun a _ v => a + v.size) 0}"
+  IO.println s!"treeIds lists {st.treeIds.size}, elements {st.treeIds.fold (fun a _ v => a + v.length) 0}"
+  IO.println s!"lineOps {st.lineOps.size}, keys {st.lineOps.fold (fun a _ v => a + v.length) 0}, ids {st.lineOps.fold (fun a _ v => a + v.foldl (fun b p => b + p.2.length) 0) 0}"
+  IO.println s!"snaps {st.snaps.size}, entries {st.snaps.fold (fun a _ m => a + m.size) 0}"
+  let treeEls := st.snaps.fold (fun a _ m => a + m.fold (fun b _ r => match r with
+    | .tree ops has => b + ops.size + has.size | .lines _ => b) 0) 0
+  IO.println s!"snaps: tree ops + has elements (if unshared) {treeEls}"
+  IO.println s!"head entries {st.head.size}, texts {st.texts.size}, text bytes {st.texts.fold (fun a _ b => a + b.size) 0}"
+
 def main (args : List String) : IO Unit := do
   let dir := args.getD 0 "."
+  if args.getD 1 "" == "stats" then
+    let o := (← IO.FS.readBinFile (dir ++ "/.mochi/objects")).toList
+    let l := (← IO.FS.readBinFile (dir ++ "/.mochi/log")).toList
+    match FState.load o l with
+    | .ok st => stats st
+    | .error e => IO.println e
+    return
   let stop := (args.getD 1 "99").toNat!
   let o := (← IO.FS.readBinFile (dir ++ "/.mochi/objects")).toList
   let l := (← IO.FS.readBinFile (dir ++ "/.mochi/log")).toList

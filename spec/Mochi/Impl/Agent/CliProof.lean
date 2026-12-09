@@ -165,7 +165,7 @@ theorem landReply_all (inp : Input) (json : Bool) (ws dir : String) (cid : Chang
     (hx : ∀ st S c r, (extra st S c r).1.all neutralB = true) (dropped : List (List String × String))
     (retry : Bool) (o2 l2 : Bytes) :
     (landReply inp json ws dir cid extra dropped retry o2 l2).all neutralB = true := by
-  unfold landReply
+  unfold landReply landReplyOf
   split
   · exact failA_all _ _
   · next st c r _ =>
@@ -787,6 +787,7 @@ theorem reportData_spec {d rd : Disk} (h : Twin d rd) {cid : ChangeId} {st : FSt
   | ok st₀ =>
   rw [hl] at hr
   dsimp only at hr
+  unfold reportDataOn at hr
   by_cases hlast : (mainOf st₀).getLast? = some cid
   · simp only [hlast, ne_eq, not_true_eq_false, ↓reduceIte] at hr
     cases hc : (storeOf st₀).find? (·.id == cid) with

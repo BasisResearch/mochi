@@ -417,6 +417,90 @@ Not taken, and why:
   repository's declarations reach would give the same lists, but that is a
   new theorem about `Graph.of`, not a shell change.
 
+## Statement fingerprints, from `.olean` files (2026-12-09)
+
+The lead's target (Kiran approved): a pinned statement's check compares
+fingerprints of what it *means*, read from the `.olean` files a Lake build
+already wrote, with no elaboration; a proof-only landing costs milliseconds;
+`leanfacts write-all` stays the fallback.
+
+**What a statement means** (`Facts/Fingerprint.lean`). Every constant is a
+node (`FNode`, read by `nodeOf` off a `ConstantInfo`): kind, universe
+parameters, the hash of its elaborated type (`stmtOf`, so `exprHash_inj`
+applies), the hash of its body when Lean may unfold it (definitions, opaque
+constants; abbreviations, instances and structure projections are
+definitions), and what it mentions (the type's constants, the body's too for
+a definition, an inductive type's constructors). A theorem's node has its type
+and nothing of its proof. A statement means its node and every node it
+reaches.
+
+**The check.** Nodes before (`E`, main) and after (`E'`, the workspace).
+`Flag E E' p`: some node `p` reaches in `E` differs between them.
+
+| Law | What it says |
+| --- | --- |
+| `unflagged_same` | an unflagged `p` reaches exactly the same constants before and after, each the same node: nothing its meaning is made of changed |
+| `fp_eq_of_unflagged` | so any fingerprint of those nodes (`closureNodes`) is unchanged; contrapositively, a statement whose meaning could change is one whose fingerprint inputs changed |
+| `flag_symm` | walking before or after gives the same flag |
+| `mem_changedSet` | the executable's changed set is exactly the changed names |
+| `flagged_complete` | every pinned name that is flagged is reported, whether or not the fixpoint closed |
+| `flagged_exact` | when the fixpoint closed (it reports so), only those |
+
+The executable grows the changed set backwards along "mentions" until it is
+closed (checked, not assumed) and reports the pinned names in it; out of fuel
+it reports every pinned name. So the check never misses a change, and a
+proof-only landing changes no node and flags nothing. All six use only
+`propext`, `Classical.choice` and `Quot.sound`.
+
+**The shell** (`Shell/Olean.lean`, trusted). Reads each repository module's
+constants with `readModuleDataParts` (under the module system the full
+constants are in `.olean.private`, saved together with the public `.olean`
+and `.olean.server` and readable only with them; the public `.olean` shows a
+theorem as an axiom). Imported constants (Mathlib, the toolchain) get no node
+on either side, so the check is relative to the environment, and the shell
+requires the same one before and after: `FactsBase`'s key of the imports'
+whole `.olean` closure. A workspace's build must be fresh by Lake's own
+verdict (`lake build --no-build`). `nodes-main BUILT` writes main's nodes from
+a build of main's files; `promote WS` makes a workspace's nodes main's after
+a landing that merged nothing.
+
+**Evidence.**
+
+- `tools/fingerprint_test.sh` (a Lake project): no change and a proof-only
+  change flag nothing; **a definition made weaker with the statement's text
+  unchanged** (`IsGood n := 0 < n` to `True`) flags exactly the statement
+  using it, while the elaborated type-hash gate passes the same landing
+  (`ok: true`, measured on the box); a weaker statement is flagged; an
+  approved one is not reported; a stale build or none exits 4.
+- `factscheck olean DIR`: the olean nodes against the elaborator. On PFR's
+  W4 workspace (28 modules), **526 of 526 declarations agree** on statement
+  hash, body hash, kind and a definition's mentions. (One process elaborating
+  all 28 modules peaked at 77 GB: not for a box running evals.)
+- PFR, W4 workspace, against main's nodes: a proof-only edit
+  (`entropy_nonneg`'s proof) is clean; the weakened statement
+  (`entropy_nonneg` with an extra hypothesis) flags exactly
+  `ProbabilityTheory.entropy_nonneg`, as the elaborated gate does.
+
+**Measured on PFR** (box, 526 pinned declarations, 799 repository constants):
+
+| step | time |
+| --- | --- |
+| the check (`Fp.flagged`) | **4-5 ms** |
+| reading the 28 modules' `.olean` files into nodes | 245 ms |
+| the environment key (stat of every imported `.olean`) | 118 ms |
+| Lake's freshness verdict (`lake build --no-build`) | 0.85-0.95 s |
+| total `leanfacts statements` | 1.2-1.3 s |
+| before: `leanfacts write` + `write WS` | 112-148 s |
+
+**Not done yet.** P2 and P3 (new axioms, lost theorems) still come from
+`leanfacts write-all`: they need each declaration's axioms, which go through
+proofs into Mathlib. The same route works (a declaration's axioms from the
+repository's nodes with proofs, and a per-environment table of the imported
+constants' axioms), with a proof that it equals `Graph.axiomsOf`. `mochi land`
+still reads `.mochi/facts` for its gate; wiring `statements`' verdict into it,
+and the harness calling `statements` first and `promote` after a clean
+landing, are the next steps.
+
 ## What is not done
 
 - **Inside a module.** The unit of re-elaboration is the module. Lean's

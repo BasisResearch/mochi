@@ -1,5 +1,6 @@
 import Mochi.Impl.Agent.Cli
 import Mochi.Shell.Store
+import Mochi.Forge.Thin
 
 /-! Development profiler for `mochi land` (not shipped; TCB.md, test drivers):
 the phases of `Agent.landWith`, timed one by one on a store and a workspace.
@@ -7,16 +8,62 @@ Usage: `landprof STORE-DIR WS-DIR` (the workspace is landed on the head). -/
 
 open Mochi.Impl Mochi.Impl.Cli Mochi.Impl.Fast Mochi.Impl.Agent
 
+/-- Resident and peak resident memory in MB (Linux `/proc`; empty elsewhere). -/
+def memMB : IO String := do
+  try
+    let s ← IO.FS.readFile "/proc/self/status"
+    let get (k : String) : String := ((s.splitOn "\n").find? (·.startsWith k)).map
+      (fun l => s!"{((l.drop k.length).trim.takeWhile Char.isDigit).toNat! / 1024}") |>.getD "?"
+    return s!" (rss {get "VmRSS:"} MB, peak {get "VmHWM:"} MB)"
+  catch _ => return ""
+
 def time {α} (n : String) (x : Unit → IO α) : IO α := do
   let t ← IO.monoMsNow
   let r ← x ()
-  IO.println s!"{n}: {(← IO.monoMsNow) - t} ms"
+  IO.println s!"{n}: {(← IO.monoMsNow) - t} ms{← memMB}"
   (← IO.getStdout).flush
   return r
+
+/-- `landprof STORE WS on`: the phases of `landCheckedOn` (C27), memory after each. -/
+def mainOn (dir ws : String) : IO Unit := do
+  let o := (← IO.FS.readBinFile (dir ++ "/.mochi/objects")).toList
+  let l := (← IO.FS.readBinFile (dir ++ "/.mochi/log")).toList
+  let files ← time "walk" fun _ => walk ws []
+  let st ← time "load" fun _ => do
+    match FState.load o l with
+    | .ok st => IO.println st.main.size; return st
+    | .error e => throw (IO.userError e)
+  let cid := st.nextChange
+  let on := st.main.toList.getLast?
+  let pr ← time "p4FilesOn" fun _ => do let r := p4FilesOn st files on; IO.println r.2.length; return r
+  let a1 ← time "snapOn" fun _ => do let a := snapOn st pr.1 on "prof" "prof" []; IO.println (snapAppends a); return a
+  let st1 ← time "afterOn a1" fun _ => do
+    match afterOn st a1 with
+    | some (.ok s) => IO.println s.storeOrder.size; return s
+    | _ => throw (IO.userError "afterOn a1")
+  let a2 ← time "mergeOn" fun _ => do let a := mergeOn st1 cid; IO.println a.length; return a
+  let st2 ← time "afterOn sa" fun _ => do
+    match afterOn st (a1 ++ a2) with
+    | some (.ok s) => IO.println s.main.size; return s
+    | _ => throw (IO.userError "afterOn sa")
+  let c ← time "expand c" fun _ => do
+    match st2.changes[cid]? with
+    | some o => let c := expandF st2 o; IO.println c.edits.length; return c
+    | none => throw (IO.userError "no change")
+  let _ ← time "storeOfT" fun _ => do let S := Mochi.Forge.Thin.storeOfT st2; IO.println S.length; return ()
+  let S ← time "storeOf" fun _ => do let S := storeOf st2; IO.println S.length; return S
+  let _ ← time "landReport" fun _ => do
+    match landReport S (mainOf st2).dropLast c with
+    | .ok (_, r) => IO.println r.flags.length
+    | .error _ => IO.println "refused"
+  let _ ← time "landReplyOf" fun _ => do
+    let acts := landReplyOf {} false "p" ws cid (fun _ _ _ _ => ([], [], exitOk)) [] false (reportDataOn st2 cid)
+    IO.println acts.length
 
 def main (args : List String) : IO Unit := do
   let dir := args.getD 0 "."
   let ws := args.getD 1 "ws"
+  if args.getD 2 "" == "on" then mainOn dir ws; return
   let o := (← IO.FS.readBinFile (dir ++ "/.mochi/objects")).toList
   let l := (← IO.FS.readBinFile (dir ++ "/.mochi/log")).toList
   let files ← time "walk" fun _ => walk ws []
@@ -29,7 +76,7 @@ def main (args : List String) : IO Unit := do
   let inp : Input := { files, base }
   let on := st0.main.toList.getLast?
   let acts ← time "landWith (whole)" fun _ => do
-    let acts := landWith inp false "sync" o l ws "git-sync" "prof" [] on cid fun _ _ _ => ([], [], exitOk)
+    let acts := landWith inp false "sync" o l ws "git-sync" "prof" [] on cid fun _ _ _ _ => ([], [], exitOk)
     IO.println acts.length; return acts
   let x ← time "  appendedTo objects" fun _ => do let x := appendedTo objFile acts; IO.println x.length; return x
   let y ← time "  appendedTo log" fun _ => do let y := appendedTo logFile acts; IO.println y.length; return y
@@ -43,7 +90,7 @@ def main (args : List String) : IO Unit := do
   let _ ← time "  priorLanding" fun _ => do
     IO.println (priorLanding st2 "git-sync" "prof" (.change 6) inp.files); return ()
   let _ ← time "landChecked (whole)" fun _ => do
-    let acts := landChecked inp false "sync" o l st0 ws "git-sync" "prof" [] (.change 6) on cid fun _ _ _ => ([], [], exitOk)
+    let acts := landChecked inp false "sync" o l st0 ws "git-sync" "prof" [] (.change 6) on cid fun _ _ _ _ => ([], [], exitOk)
     IO.println acts.length; return ()
   let _ ← time "runA land (whole)" fun _ => do
     match parseA ["land", "--agent", "git-sync", "--intent", "prof", "sync"] with

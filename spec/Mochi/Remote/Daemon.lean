@@ -94,7 +94,7 @@ def searchOn (args : List String) (S : Snap) : List Action :=
 def agentOn (cmd : ACmd) (inp : Input) (S : Snap) : List Action :=
   match S.st with
   | .error e => failA cmd.json e
-  | .ok st => runAOn cmd inp S.o S.l st
+  | .ok st => runAOnF cmd inp S.o S.l st
 
 /-- The daemon's plan for a request, from the current snapshot. -/
 def planOn (now : Nat) : Req → Snap → Plan
@@ -119,7 +119,9 @@ theorem planOn_agent {S : Snap} (h : SnapOK S) (now : Nat) (ck : Bytes) (cmd : A
     planOn now (.agent cmd inp) S = plan now ck (.agent cmd inp) S.o S.l := by
   simp only [planOn, plan, agentPlan, agentOn, runA]
   rw [← h]
-  cases S.st <;> rfl
+  cases hs : S.st with
+  | error e => rfl
+  | ok st => simp only [runAOnF_eq (h ▸ hs)]
 
 theorem planOn_pull (now : Nat) (ck : Bytes) (n : Nat) (hh log : Bytes) (S : Snap) :
     planOn now (.pull n hh log) S = plan now ck (.pull n hh log) S.o S.l := rfl

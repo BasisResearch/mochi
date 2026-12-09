@@ -1,4 +1,5 @@
 import Mochi.Shell.LeanFacts
+import Mochi.Shell.Olean
 import Mochi.Facts.Proof.Graph
 import Mochi.Search.Lean
 
@@ -285,6 +286,33 @@ unsafe def incrCheck (dir : System.FilePath) (fs : List SrcFile) (file old new :
     IO.println s!"  only full: {(b.map (·.name)).take 10}"
     return 1
 
+/-- `factscheck olean DIR`: the nodes `leanfacts statements` reads off a Lake
+build's `.olean` files, against the elaborator's report of the same sources:
+for every declaration written in the repository, the same statement hash, the
+same body hash for a definition, and a definition's mentions the same set.
+The differential check for the part of the fingerprint check that is Lean
+meta code (`Shell/Olean.lean`, `Facts.Fp.nodeOf` on `.olean` constants). -/
+unsafe def oleanCheck (dir : System.FilePath) (fs : List SrcFile) : IO UInt32 := do
+  let some E ← Mochi.Shell.Olean.repoNodes dir fs | do
+    IO.println "a module has no .olean (run lake build first)"; return 1
+  let base ← importedBase fs
+  let (G, _, n) ← rawIncr (cacheDirOf dir) base [] fs
+  IO.println s!"elaborated {n} modules; {E.size} constants read from .olean files"
+  let mut bad := 0
+  let mut seen := 0
+  for d in G.filter (·.written) do
+    seen := seen + 1
+    match E[d.name]? with
+    | none => bad := bad + 1; IO.println s!"  missing from the .olean files: {d.name}"
+    | some nd =>
+      let depsOk := d.kind != .defn ||
+        (nd.deps.all (d.refs.contains ·) && d.refs.all (nd.deps.contains ·))
+      if nd.stmt != d.stmt || nd.body != d.value || nd.kind != d.kind || !depsOk then
+        bad := bad + 1
+        if bad ≤ 10 then IO.println s!"  differs: {d.name}"
+  IO.println s!"{seen} declarations compared, {bad} differ"
+  return (if bad == 0 then 0 else 1)
+
 /-- `LEAN_SYSROOT` if set, else `lean --print-prefix` (see `leanfacts`). -/
 unsafe def sysroot : IO System.FilePath := do
   match ← IO.getEnv "LEAN_SYSROOT" with
@@ -383,7 +411,8 @@ anon {a0} -> {← rssAnon} MB of {budget} MB"
     axiomsCheck d (← walk d []) (k.toNat?.getD 3000); return 0
   | ["diff", d] => diffCheck d (← walk d []); return 0
   | ["incr", d, f, old, new] => incrCheck d (← walk d []) f old new
+  | ["olean", d] => oleanCheck d (← walk d [])
   | _ =>
     IO.println "usage: factscheck slice DIR FROM COUNT | read DIR | extract DIR | \
-axioms DIR | diff DIR | incr DIR FILE OLD NEW"
+axioms DIR | diff DIR | incr DIR FILE OLD NEW | olean DIR"
     return 1

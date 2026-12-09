@@ -2,6 +2,7 @@ import Mochi.Facts.Repo
 import Mochi.Facts.Decls
 import Mochi.Facts.Land
 import Mochi.Facts.FromEnv
+import Mochi.Facts.Fingerprint
 
 /-!
 # C17 in one place: the Lean facts and their laws
@@ -95,6 +96,15 @@ namespace Mochi.Facts
 #print axioms ixAppend_get
 #print axioms ModCache.freshIx_of
 #print axioms depsOfDeclsIx_of
+
+/-! ## Statement fingerprints -/
+
+#print axioms Fp.unflagged_same
+#print axioms Fp.flag_symm
+#print axioms Fp.fp_eq_of_unflagged
+#print axioms Fp.mem_changedSet
+#print axioms Fp.flagged_complete
+#print axioms Fp.flagged_exact
 
 /-! ## C14 P5: declaration-level read sets -/
 

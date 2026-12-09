@@ -223,6 +223,31 @@ def load (path : System.FilePath) (head : String) : IO (Option Raw) := do
     | .ok (G, _) => return some G
     | .error _ => return none
 
+/-- The environment's key, when a base file for these imports exists and its
+recorded closure is still exactly what resolves now: the key a nodes file is
+labelled with (`Shell/Olean.lean`). `none` when there is no current base file
+(running `leanfacts` once makes one). -/
+def envKeyOf (dir : System.FilePath) (imports : Array Import) : IO (Option String) := do
+  let head ← headKey imports
+  let path := fileFor dir head
+  if !(← path.pathExists) then return none
+  let b ← IO.FS.readBinFile path
+  let m := magic.toUTF8
+  if b.size < m.size || b.extract 0 m.size != m then return none
+  let hdr : Rd (String × Array Name × String) := do
+    let h ← getStr b
+    let n ← getU32 b
+    let mut mods : Array Name := #[]
+    for _ in [0:n] do mods := mods.push (nameOfString (← getStr b))
+    let c ← getStr b
+    return (h, mods, c)
+  match hdr.run m.size |>.run with
+  | .error _ => return none
+  | .ok ((h, mods, c), _) =>
+    if h != head then return none
+    if c != (← closureKey mods) then return none
+    return some s!"{hash (h ++ "\n" ++ c)}"
+
 /-- The imports the base is computed from: `Facts.externalImports`, sorted. -/
 def canonImports (fs : List SrcFile) : List (List String) :=
   (Facts.externalImports fs).mergeSort fun a b => decide (".".intercalate a ≤ ".".intercalate b)

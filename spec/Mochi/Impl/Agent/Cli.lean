@@ -287,10 +287,7 @@ def changeLabel (S : List (Change R)) (i : ChangeId) : String :=
 /-- The engine's report on the landing of `cid`, the last change on `main` of
 the store `o`/`l`: replay the store with `main` as it was before, and land
 `cid` through the engine. -/
-def reportData (o l : Bytes) (cid : ChangeId) : Except String (FState × Change R × Report) :=
-  match FState.load o l with
-  | .error e => .error e
-  | .ok st =>
+def reportDataOn (st : FState) (cid : ChangeId) : Except String (FState × Change R × Report) :=
     let S := storeOf st
     let M := mainOf st
     if M.getLast? ≠ some cid then .error s!"change {cid} is not the last landing" else
@@ -300,6 +297,12 @@ def reportData (o l : Bytes) (cid : ChangeId) : Except String (FState × Change 
       match landReport S M.dropLast c with
       | .error _ => .error "internal error: the landing engine refused the store"
       | .ok (_, r) => .ok (st, c, r)
+
+/-- `reportDataOn` on the store `o`/`l`, loaded. -/
+def reportData (o l : Bytes) (cid : ChangeId) : Except String (FState × Change R × Report) :=
+  match FState.load o l with
+  | .error e => .error e
+  | .ok st => reportDataOn st cid
 
 /-- The landing report, as text. -/
 def reportLines (src : Repo.Src) (S : List (Change R)) (r : Report) : List Action :=
@@ -759,10 +762,11 @@ exit code. `extra` adds the resolution's fields to the output and events;
 `dropped` are the theorems P4 restored. A `retry` (C18: the landing was
 already in the store) prints the same reply but logs one `land_retry` event
 instead of the landing's events. -/
-def landReply (inp : Input) (json : Bool) (ws : String) (dir : String) (cid : ChangeId)
+def landReplyOf (inp : Input) (json : Bool) (ws : String) (dir : String) (cid : ChangeId)
     (extra : FState → List (Change R) → Change R → Report → List Action × List (String × J) × Nat)
-    (dropped : List (List String × String)) (retry : Bool) (o2 l2 : Bytes) : List Action :=
-  match reportData o2 l2 cid with
+    (dropped : List (List String × String)) (retry : Bool)
+    (rep : Except String (FState × Change R × Report)) : List Action :=
+  match rep with
   | .error e => failA json e
   | .ok (st, c, r) =>
     let S := storeOf st
@@ -832,6 +836,12 @@ def landReply (inp : Input) (json : Bool) (ws : String) (dir : String) (cid : Ch
      else landEvents inp.now ws src S c r ++ xev ++
        (if lost.isEmpty then [] else [event inp.now "dropped" [("workspace", .str ws), ("change", .num c.id),
          ("dropped", lostJ)]])) ++ [.exit code]
+
+/-- `landReplyOf` with the report of the store `o2`/`l2` (`reportData`). -/
+def landReply (inp : Input) (json : Bool) (ws : String) (dir : String) (cid : ChangeId)
+    (extra : FState → List (Change R) → Change R → Report → List Action × List (String × J) × Nat)
+    (dropped : List (List String × String)) (retry : Bool) (o2 l2 : Bytes) : List Action :=
+  landReplyOf inp json ws dir cid extra dropped retry (reportData o2 l2 cid)
 
 /-- Land a workspace: the store part, then (if it landed) the reply. -/
 def landWith (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (dir ag it : String)
@@ -1015,6 +1025,210 @@ def landCheckedF (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (st : F
   | .error e => failA json s!"internal error: the landing does not load ({e}); nothing was changed"
 
 @[csimp] theorem landChecked_eq_landCheckedF : @landChecked = @landCheckedF := rfl
+
+/-! ## C27: a landing planned on the loaded state
+
+`landChecked` reloads the store from its bytes for the snapshot, again for the
+merge (`Fast.run`), for P4 (`p4Files`) and for the report (`reportData`),
+and copies the object bytes between them (`Disk.performAll`). On Cove's
+store (290 MB) each reload is 15-19 GB. The caller already holds the loaded
+state `st` (`FState.load o l = .ok st`), and every step appends a batch, so
+the state after it is `st.extend` of that batch (`load_append`).
+
+* `afterOn st acts`: the state after `acts`, by `extend`, when `acts` only
+  append and what they append is whole frames (checked; `none` otherwise, and
+  the caller falls back to the reload). `afterOn_load`: it is the reload.
+* `snapOn`, `mergeOn`, `p4FilesOn`, `reportDataOn`: the steps on `st`
+  (`run_snapshot_on`, `run_merge_on`, `p4Files_on`, `reportData_on`).
+* `landCheckedOn`: `landChecked` with no reload. `landCheckedOn_eq`: equal
+  to `landChecked` whenever `FState.load o l = .ok st`. -/
+
+/-- No action replaces a whole file: the store files only grow by appends. -/
+def appendsOnly (acts : List Action) : Bool :=
+  acts.all fun a => match a with | .write _ _ => false | _ => true
+
+theorem performAll_appendsOnly : ∀ (d : Disk) (acts : List Action), appendsOnly acts = true →
+    d.performAll acts = ⟨d.objs ++ appendedTo objFile acts, d.log ++ appendedTo logFile acts⟩
+  | ⟨o, l⟩, [], _ => by simp [Disk.performAll, appendedTo]
+  | d, a :: as, h => by
+    simp only [appendsOnly, List.all_cons, Bool.and_eq_true] at h
+    have ih := performAll_appendsOnly (d.perform a) as (by simpa [appendsOnly] using h.2)
+    show (as.foldl Disk.perform (d.perform a)) = _
+    rw [show as.foldl Disk.perform (d.perform a) = (d.perform a).performAll as from rfl, ih]
+    cases a with
+    | append f b =>
+      by_cases ho : f = objFile
+      · subst ho
+        have : (objFile = logFile) = False := by simp [objFile, logFile]
+        simp [Disk.perform, appendedTo, List.filterMap_cons, this, List.append_assoc]
+      · by_cases hl : f = logFile
+        · subst hl
+          have : (logFile = objFile) = False := objFile_ne_logFile
+          simp [Disk.perform, appendedTo, List.filterMap_cons, this, List.append_assoc]
+        · simp [Disk.perform, appendedTo, List.filterMap_cons, ho, hl]
+    | write f b => simp at h
+    | _ => simp [Disk.perform, appendedTo, List.filterMap_cons]
+
+/-- The frame payloads of `x`, if `x` is exactly their frames. -/
+def unframeExact (x : Bytes) : Option (List Bytes) :=
+  let xs := readLog x
+  if frames xs == x then some xs else none
+
+theorem unframeExact_some {x : Bytes} {xs : List Bytes} (h : unframeExact x = some xs) : frames xs = x := by
+  simp only [unframeExact] at h
+  split at h
+  · next hb => cases h; exact beq_iff_eq.1 hb
+  · cases h
+
+/-- The state after `acts` on the loaded state `st`, without reloading. -/
+def afterOn (st : FState) (acts : List Action) : Option (Except String FState) :=
+  if appendsOnly acts then
+    match unframeExact (appendedTo objFile acts), unframeExact (appendedTo logFile acts) with
+    | some xs, some ys => some (st.extend xs ys)
+    | _, _ => none
+  else none
+
+theorem afterOn_load {o l : Bytes} {st : FState} (h : FState.load o l = .ok st) {acts : List Action}
+    {r : Except String FState} (ha : afterOn st acts = some r) :
+    FState.load ((⟨o, l⟩ : Disk).performAll acts).objs ((⟨o, l⟩ : Disk).performAll acts).log = r := by
+  unfold afterOn at ha
+  split at ha
+  · next hap =>
+    split at ha
+    · next xs ys hx hy =>
+      cases ha
+      rw [performAll_appendsOnly _ _ hap]
+      dsimp only
+      rw [← unframeExact_some hx, ← unframeExact_some hy, load_append h]
+    · cases ha
+  · cases ha
+
+/-- `Fast.run (.snapshot ..)` on the loaded state. -/
+def snapOn (st : FState) (files : List (List String × Bytes)) (on : Option ChangeId) (ag it : String)
+    (rd : List (List String)) : List Action :=
+  if !wfB (mkWorkspace files) then [.err "the directory is not a valid workspace\n"] else
+  match st.doSnapshot (mkWorkspace files) on ag it rd with
+  | .ok (_, acts) => acts
+  | .error e => [.err (e ++ "\n")]
+
+theorem run_snapshot_on {o l : Bytes} {st : FState} (h : FState.load o l = .ok st) (dir : String)
+    (on : Option ChangeId) (ag it : String) (rd : List (List String)) (files : List (List String × Bytes)) :
+    Fast.run (.snapshot dir on ag it rd) o l files = snapOn st files on ag it rd := by
+  simp only [Fast.run, h, snapOn]; rfl
+
+/-- `Fast.run (.merge c)` on the loaded state. -/
+def mergeOn (st : FState) (c : ChangeId) : List Action :=
+  match st.land c with
+  | some _ => [.append logFile (writeRecords Codec.bytes [.land c]), say s!"change {c} landed\n"]
+  | none => [.err s!"cannot land change {c}\n"]
+
+theorem run_merge_on {o l : Bytes} {st : FState} (h : FState.load o l = .ok st) (c : ChangeId) :
+    Fast.run (.merge c) o l [] = mergeOn st c := by
+  simp only [Fast.run, h, mergeOn]; rfl
+
+theorem run_merge_error {o l : Bytes} {e : String} (h : FState.load o l = .error e) (c : ChangeId) :
+    Fast.run (.merge c) o l [] = [.err (e ++ "\n")] := by
+  simp only [Fast.run, h]
+
+/-- `landStore` on the loaded state. -/
+def landStoreOn (o l : Bytes) (st : FState) (files : List (List String × Bytes)) (dir ag it : String)
+    (rd : List (List String)) (on : Option ChangeId) (cid : ChangeId) : List Action :=
+  let a1 := snapOn st files on ag it rd
+  if !snapAppends a1 then a1 else
+  a1 ++ (if on.isSome then
+    match afterOn st a1 with
+    | some (.ok st1) => mergeOn st1 cid
+    | some (.error e) => [.err (e ++ "\n")]
+    | none =>
+      let d1 := (⟨o, l⟩ : Disk).performAll a1
+      Fast.run (.merge cid) d1.objs d1.log []
+  else [])
+
+theorem landStoreOn_eq {o l : Bytes} {st : FState} (h : FState.load o l = .ok st)
+    (files : List (List String × Bytes)) (dir ag it : String) (rd : List (List String))
+    (on : Option ChangeId) (cid : ChangeId) :
+    landStoreOn o l st files dir ag it rd on cid = landStore o l files dir ag it rd on cid := by
+  unfold landStoreOn landStore
+  rw [run_snapshot_on h]
+  dsimp only
+  split
+  · rfl
+  · congr 1
+    split
+    · split
+      · next st1 ha => rw [run_merge_on (afterOn_load h ha)]
+      · next e ha => rw [run_merge_error (afterOn_load h ha)]
+      · rfl
+    · rfl
+
+/-- `p4Files` on the loaded state. -/
+def p4FilesOn (st : FState) (files : List (List String × Bytes)) (on : Option ChangeId) :
+    List (List String × Bytes) × List (List String × String) :=
+  match on with
+  | some b => if st.mainSet.contains b then p4Rebase (st.changeView b) st.headView files else (files, [])
+  | none => (files, [])
+
+theorem p4Files_on {o l : Bytes} {st : FState} (h : FState.load o l = .ok st)
+    (files : List (List String × Bytes)) (on : Option ChangeId) : p4Files o l files on = p4FilesOn st files on := by
+  unfold p4Files p4FilesOn
+  rw [h]
+  cases on <;> rfl
+
+theorem reportData_on {o l : Bytes} {st : FState} (h : FState.load o l = .ok st) (cid : ChangeId) :
+    reportData o l cid = reportDataOn st cid := by
+  simp only [reportData, h]
+
+/-- `landWithP` on the loaded state (with P4's result `pr` given). -/
+def landWithOn (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (st : FState) (dir ag it : String)
+    (rd : List (List String)) (on : Option ChangeId) (cid : ChangeId)
+    (extra : FState → List (Change R) → Change R → Report → List Action × List (String × J) × Nat)
+    (pr : List (List String × Bytes) × List (List String × String)) : List Action :=
+  let sa := landStoreOn o l st pr.1 dir ag it rd on cid
+  if !snapAppends (sa.take 3) then noOut json sa ++ failA json (errText sa) else
+  match afterOn st sa with
+  | some (.ok st2) => noOut json sa ++ landReplyOf inp json ws dir cid extra pr.2 false (reportDataOn st2 cid)
+  | some (.error e) => noOut json sa ++ landReplyOf inp json ws dir cid extra pr.2 false (.error e)
+  | none =>
+    let d2 := (⟨o, l⟩ : Disk).performAll sa
+    noOut json sa ++ landReply inp json ws dir cid extra pr.2 false d2.objs d2.log
+
+theorem landWithOn_eq {o l : Bytes} {st : FState} (h : FState.load o l = .ok st) (inp : Input) (json : Bool)
+    (ws dir ag it : String) (rd : List (List String)) (on : Option ChangeId) (cid : ChangeId)
+    (extra : FState → List (Change R) → Change R → Report → List Action × List (String × J) × Nat)
+    (pr : List (List String × Bytes) × List (List String × String)) :
+    landWithOn inp json ws o l st dir ag it rd on cid extra pr = landWithP inp json ws o l dir ag it rd on cid extra pr := by
+  unfold landWithOn landWithP
+  rw [landStoreOn_eq h]
+  dsimp only
+  split
+  · rfl
+  · split
+    · next st2 ha => simp only [landReply, reportData, afterOn_load h ha]
+    · next e ha => simp only [landReply, reportData, afterOn_load h ha]
+    · rfl
+
+/-- `landChecked` on the loaded state: no reload of the store. -/
+def landCheckedOn (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (st : FState) (dir ag it : String)
+    (rd : List (List String)) (b : Base) (on : Option ChangeId) (cid : ChangeId)
+    (extra : FState → List (Change R) → Change R → Report → List Action × List (String × J) × Nat) : List Action :=
+  let pr := p4FilesOn st inp.files on
+  let acts := landWithOn inp json ws o l st dir ag it rd on cid extra pr
+  let x := appendedTo objFile acts
+  let y := appendedTo logFile acts
+  if (x.isEmpty && y.isEmpty) || !pr.2.isEmpty then acts else
+  match st.extend (readLog x) (readLog y) with
+  | .ok st2 =>
+    if priorLanding st2 ag it b inp.files = some cid then acts
+    else failA json "internal error: a retry would not recognise this landing; nothing was changed"
+  | .error e => failA json s!"internal error: the landing does not load ({e}); nothing was changed"
+
+theorem landCheckedOn_eq {o l : Bytes} {st : FState} (h : FState.load o l = .ok st) (inp : Input) (json : Bool)
+    (ws dir ag it : String) (rd : List (List String)) (b : Base) (on : Option ChangeId) (cid : ChangeId)
+    (extra : FState → List (Change R) → Change R → Report → List Action × List (String × J) × Nat) :
+    landCheckedOn inp json ws o l st dir ag it rd b on cid extra = landChecked inp json ws o l st dir ag it rd b on cid extra := by
+  rw [landChecked_eq_landCheckedF]
+  unfold landCheckedOn landCheckedF
+  simp only [p4Files_on h, landWithOn_eq h]
 
 /-- C15b: the build-graph reads of a landing on base `on` with read set `rd`:
 the import closure, in Lake's graph `WS/.mochi/imports`, of the Lean files the
@@ -1537,5 +1751,78 @@ def runA (cmd : ACmd) (inp : Input) (o l : Bytes) : List Action :=
   match FState.load o l with
   | .error e => failA cmd.json e
   | .ok st => runAOn cmd inp o l st
+
+/-- `runAOn` with landings planned on the loaded state (`landCheckedOn`, C27):
+no reload of the store. `runAOnF_eq`: the same, when `st` is the load of
+`o`/`l`, which is how `runA` and the daemon call it. -/
+def runAOnF (cmd : ACmd) (inp : Input) (o l : Bytes) (st : FState) : List Action :=
+  let json := cmd.json
+    match cmd with
+    | .land ws ag it rd _ =>
+      let dir := wsDir ws
+      if (splitPath dir).contains ".mochi" then failA json "a workspace cannot be inside .mochi" else
+      match Base.parse inp.base with
+      | none => failA json s!"{ws} is not a workspace (no {baseFile dir}; use mochi workspace new)"
+      | some b =>
+        match priorLanding st (ag.getD (wsId ws)) it b inp.files with
+        | some c => retryActs inp json (wsId ws) dir o l b c fun _ _ _ _ => ([], [], exitOk)
+        | none =>
+        if !(baseOn st b).2 then
+          failA json "main has moved since this workspace was checked out from the head; make a new workspace"
+        else
+          let rd := rd ++ parseReads inp.reads
+          let gr := buildReads inp st (baseOn st b).1 rd
+          let fs := fieldStatus st (baseOn st b).1 inp.files
+          let us := undecided st (baseOn st b).1 []
+          if !us.isEmpty then failA json (undecidedMsg us) else
+          landCheckedOn inp json (wsId ws) o l st dir (ag.getD (wsId ws)) it (rd ++ gr)
+            b (baseOn st b).1 st.nextChange
+            (withBuildReads json gr (withFields inp json fs.1 fs.2.1 fs.2.2 fun _ _ _ _ => ([], [], exitOk)))
+    | .resolve ids ws it rd _ =>
+      let dir := wsDir ws
+      if (splitPath dir).contains ".mochi" then failA json "a workspace cannot be inside .mochi" else
+      match Base.parse inp.base with
+      | none => failA json s!"{ws} is not a workspace (no {baseFile dir}; use mochi workspace new)"
+      | some b =>
+        let rit := (if it.isEmpty then "" else it ++ "; ") ++ "resolve " ++ " ".intercalate ids
+        -- a retry first: the conflicts it resolved may be gone
+        match priorLanding st (wsId ws) rit b inp.files with
+        | some c => retryActs inp json (wsId ws) dir o l b c (resolveExtra inp.now (wsId ws) ids)
+        | none =>
+        match items st with
+        | .error e => failA json e
+        | .ok its =>
+        match ids.find? fun id => !its.any (·.id == id) with
+        | some id => failA json s!"unknown conflict {id} (see mochi conflicts)"
+        | none =>
+        if !(baseOn st b).2 then
+          failA json "main has moved since this workspace was checked out from the head; make a new workspace"
+        else
+          let rd := rd ++ parseReads inp.reads
+          let gr := buildReads inp st (baseOn st b).1 rd
+          let fs := fieldStatus st (baseOn st b).1 inp.files
+          let us := undecided st (baseOn st b).1 ids
+          if !us.isEmpty then failA json (undecidedMsg us) else
+          landCheckedOn inp json (wsId ws) o l st dir (wsId ws) rit
+            (rd ++ gr) b (baseOn st b).1 st.nextChange
+            (withBuildReads json gr (withFields inp json fs.1 fs.2.1 fs.2.2 (resolveExtra inp.now (wsId ws) ids)))
+    | cmd => runAOn cmd inp o l st
+
+theorem runAOnF_eq {o l : Bytes} {st : FState} (h : FState.load o l = .ok st) (cmd : ACmd) (inp : Input) :
+    runAOnF cmd inp o l st = runAOn cmd inp o l st := by
+  cases cmd <;> simp only [runAOnF, runAOn, landCheckedOn_eq h]
+
+/-- `runA` through `runAOnF` (`runA_eq_runAF`). -/
+def runAF (cmd : ACmd) (inp : Input) (o l : Bytes) : List Action :=
+  match FState.load o l with
+  | .error e => failA cmd.json e
+  | .ok st => runAOnF cmd inp o l st
+
+@[csimp] theorem runA_eq_runAF : @runA = @runAF := by
+  funext cmd inp o l
+  unfold runA runAF
+  cases h : FState.load o l with
+  | error e => rfl
+  | ok st => exact (runAOnF_eq h cmd inp).symm
 
 end Mochi.Impl.Agent

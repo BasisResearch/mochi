@@ -213,6 +213,24 @@ cache file (or with `LEANFACTS_NO_BASE_CACHE` set) the base is projected from
 the imports every time, as before. The repository's own modules are never
 taken from it.
 
+## Statement nodes from `.olean` files (`spec/Mochi/Shell/Olean.lean`)
+
+| Entry | What it does | Logic of its own |
+|---|---|---|
+| `moduleConstants`, `repoNodes` | Read each repository module's constants with `Lean.readModuleData`/`readModuleDataParts` (the public `.olean`, `.olean.server` and `.olean.private` together under the module system) and call the proved `Facts.Fp.nodeOf` on each | choosing the private part, which holds every constant with its body |
+| `freshBuild` | `lake build --no-build` in the workspace: Lake's verdict that nothing would be rebuilt (exit 0) | none (Lake's) |
+| `envKey` (`FactsBase.envKeyOf`) | The environment the nodes are relative to: the base file's key, re-checked against every imported `.olean` now | the key |
+| `encodeNodes`, `decodeNodes`, `writeNodes` | The nodes file (`.mochi/nodes`, `WS/.mochi/nodes`), read back before it is kept | the codec, checked on every write |
+
+Trusted: that the `.olean` files a fresh Lake build left are what Lean
+elaborated from the workspace's sources, and that imported constants never
+mention the repository's (an import cannot see its importer), so giving them
+no node on either side loses nothing when the environment is the same. Not
+trusted away: the `.olean` files are written by whoever ran the build, in E2
+the agent; a forged `.olean` could hide a change from this check (it could
+not hide it from `leanfacts`, which elaborates the sources). `factscheck
+olean` checks the reader against the elaborator.
+
 ## Lake's import graph (C15b; `docs/proof-plan-c15b.md`)
 
 `tools/lake_imports.py WS` writes `WS/.mochi/imports`, which `mochi land` reads
