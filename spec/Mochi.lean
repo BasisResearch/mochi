@@ -105,5 +105,12 @@ import Mochi.BuildInfo
 import Mochi.Forge.Site
 import Mochi.BuildCache.Core
 import Mochi.BuildCache.Proof
+import Mochi.BuildCache.Multi
+import Mochi.BuildCache.MultiProof
 import Mochi.Spec.Version
 import Mochi.Impl.Agent.LinearHead
+import Mochi.Hot.Stale
+import Mochi.Hot.Index
+import Mochi.Hot.Lin
+import Mochi.Hot.Report
+import Mochi.Hot.Reply

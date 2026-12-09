@@ -92,7 +92,7 @@ def projectWhere (env : Environment) (paths : Std.HashMap Name (List String))
         acc.push (Facts.ofConstWith p r.range.pos.line r.range.endPos.line (refNames ci) n ci)
       | none => acc.push (Facts.ofGeneratedWith p (refNames ci) n ci)
     | none => acc.push (Facts.ofImportedWith (refNames ci) n ci)
-  let acc := env.constants.map₁.toList.foldl (fun acc (n, ci) => step acc n ci) #[]
+  let acc := env.constants.map₁.fold (fun acc n ci => step acc n ci) #[]
   env.constants.map₂.toList.foldl (fun acc (n, ci) => step acc n ci) acc
 
 def project (env : Environment) (paths : Std.HashMap Name (List String)) : Array RawDecl :=

@@ -341,6 +341,19 @@ theorem based_of_linear {r : Repo R} {c : Change R} {f : ChangeId} {k : Nat}
   rw [← hl _ hm]
   simp
 
+/-- `based_of_linear` needing only unique ids. -/
+theorem based_of_linear' {r : Repo R} {c : Change R} {f : ChangeId} {k : Nat}
+    (hu : (r.store.map (·.id)).Nodup) (hc : c ∈ r.store) (hk : r.main[k]? = some f) (hd : c.deps = [f])
+    (hl : Linear r k) : Based r c (k + 1) := by
+  obtain ⟨f', hk', hl⟩ := hl
+  rw [hk] at hk'; cases hk'
+  obtain ⟨hkl, -⟩ := List.getElem?_eq_some_iff.1 hk
+  refine ⟨hkl, fun c' hc' => ?_⟩
+  rw [inPast_iff hu hc, hd]
+  have hm : c'.id ∈ r.main := by simpa using (List.mem_filter.1 hc').2
+  rw [← hl _ hm]
+  simp
+
 /-- Stacked workspaces: on an unlanded change that is based on `main@n`. -/
 theorem based_stacked {r : Repo R} {c a : Change R} {n : Nat} (hw : WF r.store) (hc : c ∈ r.store)
     (hd : c.deps = [a.id]) (hu : a.id ∉ r.main) (hb : Based r a n) : Based r c n := by
@@ -564,5 +577,206 @@ theorem linear_mergeHeads {r : Repo R} (hi : r.Inv) (ho : r.Ordered) {m : Change
     · exact .inr (h ▸ hdep)
     · exact .inr (.trans hdep h)
   · exact .inl (List.mem_singleton.1 hx)
+
+/-! ## The linearity bit, from a running frontier
+
+`linear_iff_frontier`: position `k` is linear exactly when every head of
+`main`'s first `k` entries is a dependency of the change at `k`. The heads
+move by one step per landing (`frontier_upto_succ`), so the bit costs the
+landing's dependencies. -/
+
+/-- `main`'s first `k` entries, same store. -/
+def Repo.upto (r : Repo R) (k : Nat) : Repo R := { r with main := r.main.take k }
+
+namespace Version
+
+/-- What a change at position `j` saw lies before `j`. -/
+theorem past_take {r : Repo R} (ho : r.Ordered) {a b : ChangeId} (h : InPast r.store a b) :
+    ∀ j (hj : j < r.main.length), r.main[j] = a → b ∈ r.main.take j := by
+  induction h with
+  | dep hc hd => intro j hj he; exact ho _ hc j hj he _ hd
+  | trans _ _ ih1 ih2 =>
+    intro j hj he
+    obtain ⟨j', hj', he'⟩ := List.mem_take_iff_getElem.1 (ih1 j hj he)
+    have hjl : j' < j := by omega
+    exact List.take_subset_take_left _ (Nat.le_of_lt hjl)
+      (ih2 j' (by omega) he')
+
+theorem upto_inv {r : Repo R} (hi : r.Inv) (ho : r.Ordered) (k : Nat) : (r.upto k).Inv := by
+  refine ⟨hi.ids, hi.main.sublist (List.take_sublist _ _), fun x hx => hi.mainIn x (List.mem_of_mem_take hx),
+    fun c hc hm d hd => ?_⟩
+  obtain ⟨j, hj, he⟩ := List.mem_take_iff_getElem.1 hm
+  have hjl : j < r.main.length := by omega
+  exact List.take_subset_take_left _ (by omega) (ho c hc j hjl he d hd)
+
+theorem upto_ordered {r : Repo R} (ho : r.Ordered) (k : Nat) : (r.upto k).Ordered := by
+  intro c hc i hi he d hd
+  have hik : i < k := by simp [Repo.upto] at hi; omega
+  have hil : i < r.main.length := by simp [Repo.upto] at hi; omega
+  have he' : r.main[i] = c.id := by rw [← he]; simp [Repo.upto, List.getElem_take]
+  have := ho c hc i hil he' d hd
+  simpa [Repo.upto, List.take_take, Nat.min_eq_left (Nat.le_of_lt hik)] using this
+
+/-- The last step of a path in the past. -/
+theorem inPast_last {S : List (Change R)} {a b : ChangeId} (h : InPast S a b) :
+    ∃ e ∈ S, b ∈ e.deps ∧ (e.id = a ∨ InPast S a e.id) := by
+  induction h with
+  | dep hc hd => exact ⟨_, hc, hd, .inl rfl⟩
+  | trans h1 _ _ ih2 =>
+    obtain ⟨e, he, hd, hor⟩ := ih2
+    rcases hor with h | h
+    · exact ⟨e, he, hd, .inr (h ▸ h1)⟩
+    · exact ⟨e, he, hd, .inr (.trans h1 h)⟩
+
+end Version
+
+theorem mem_upto_landed {r : Repo R} {k : Nat} {e : Change R} :
+    e ∈ (r.upto k).landed ↔ e ∈ r.store ∧ e.id ∈ r.main.take k := by
+  show e ∈ r.store.filter _ ↔ _
+  rw [List.mem_filter]
+  exact and_congr_right fun _ => ⟨fun h => of_decide_eq_true h, fun h => decide_eq_true h⟩
+
+/-- The heads after one more landing. -/
+theorem frontier_upto_succ {r : Repo R} (hi : r.Inv) (ho : r.Ordered) {k : Nat} (hk : k < r.main.length)
+    {c : Change R} (hc : c ∈ r.store) (he : r.main[k] = c.id) (x : ChangeId) :
+    x ∈ (r.upto (k + 1)).frontier ↔ (x ∈ (r.upto k).frontier ∧ x ∉ c.deps) ∨ x = c.id := by
+  have htake : r.main.take (k + 1) = r.main.take k ++ [c.id] := by
+    rw [List.take_add_one, List.getElem?_eq_getElem hk, he]; rfl
+  have hland : ∀ e, e ∈ (r.upto (k + 1)).landed ↔ e ∈ (r.upto k).landed ∨ e = c := by
+    intro e
+    rw [mem_upto_landed, mem_upto_landed, htake, List.mem_append, List.mem_singleton]
+    constructor
+    · rintro ⟨hs, h | h⟩
+      · exact .inl ⟨hs, h⟩
+      · exact .inr (nodup_map_inj hi.ids hs hc h)
+    · rintro (⟨hs, h⟩ | rfl)
+      · exact ⟨hs, .inl h⟩
+      · exact ⟨hc, .inr rfl⟩
+  have hck : c.id ∉ r.main.take k := by rw [← he]; exact not_mem_take hi.main hk (Nat.le_refl _)
+  have hnotdep : ∀ e ∈ (r.upto k).landed, c.id ∉ e.deps := by
+    intro e hel hd
+    obtain ⟨hs, hm⟩ := mem_upto_landed.1 hel
+    obtain ⟨j, hj, hje⟩ := List.mem_take_iff_getElem.1 hm
+    have hjl : j < r.main.length := by omega
+    have := ho e hs j hjl hje _ hd
+    exact hck (List.take_subset_take_left _ (by omega) this)
+  have hcself : c.id ∉ c.deps := fun hd => hck (ho c hc k hk he _ hd)
+  simp only [mem_frontier]
+  constructor
+  · rintro ⟨hx, hn⟩
+    show _ ∨ _
+    have hx' : x ∈ r.main.take k ++ [c.id] := htake ▸ hx
+    rcases List.mem_append.1 hx' with hx' | hx'
+    · refine .inl ⟨⟨hx', fun ⟨e, hel, hd⟩ => hn ⟨e, (hland e).2 (.inl hel), hd⟩⟩,
+        fun hd => hn ⟨c, (hland c).2 (.inr rfl), hd⟩⟩
+    · exact .inr (List.mem_singleton.1 hx')
+  · rintro (⟨⟨hx, hn⟩, hnd⟩ | rfl)
+    · refine ⟨by show x ∈ r.main.take (k + 1); rw [htake]; exact List.mem_append_left _ hx,
+        fun ⟨e, hel, hd⟩ => ?_⟩
+      rcases (hland e).1 hel with hel | rfl
+      · exact hn ⟨e, hel, hd⟩
+      · exact hnd hd
+    · refine ⟨by show c.id ∈ r.main.take (k + 1); rw [htake]; exact List.mem_append_right _ (List.mem_singleton_self _),
+        fun ⟨e, hel, hd⟩ => ?_⟩
+      rcases (hland e).1 hel with hel | rfl
+      · exact hnotdep e hel hd
+      · exact hcself hd
+
+/-- **The linearity bit.** -/
+theorem linear_iff_frontier {r : Repo R} (hi : r.Inv) (ho : r.Ordered) {k : Nat} (hk : k < r.main.length)
+    {c : Change R} (hc : c ∈ r.store) (he : r.main[k] = c.id) :
+    Linear r k ↔ ∀ h ∈ (r.upto k).frontier, h ∈ c.deps := by
+  have hck : c.id ∉ r.main.take k := by rw [← he]; exact not_mem_take hi.main hk (Nat.le_refl _)
+  have htake : r.main.take (k + 1) = r.main.take k ++ [c.id] := by
+    rw [List.take_add_one, List.getElem?_eq_getElem hk, he]; rfl
+  constructor
+  · rintro ⟨f, hf, hl⟩ h hh
+    rw [List.getElem?_eq_getElem hk, he, Option.some.injEq] at hf
+    subst hf
+    obtain ⟨hhm, hhn⟩ := mem_frontier.1 hh
+    have hhmain : h ∈ r.main := List.mem_of_mem_take hhm
+    have := (hl h hhmain).2 (htake ▸ List.mem_append_left _ hhm)
+    rcases this with rfl | hp
+    · exact absurd hhm hck
+    · rcases (inPast_iff hi.ids hc).1 hp with hd | ⟨d, hd, hp'⟩
+      · exact hd
+      · exfalso
+        have hdk : d ∈ r.main.take k := ho c hc k hk he d hd
+        obtain ⟨jd, hjd, hjde⟩ := List.mem_take_iff_getElem.1 hdk
+        have hjdl : jd < r.main.length := by omega
+        obtain ⟨e, hes, hhd, hor⟩ := inPast_last hp'
+        have hek : e.id ∈ r.main.take k := by
+          rcases hor with h' | h'
+          · rw [h']; exact hdk
+          · exact List.take_subset_take_left _ (by omega) (past_take ho h' jd hjdl hjde)
+        exact hhn ⟨e, mem_upto_landed.2 ⟨hes, hek⟩, hhd⟩
+  · intro hfr
+    refine ⟨c.id, by rw [List.getElem?_eq_getElem hk, he], fun x hx => ?_⟩
+    rw [htake, List.mem_append, List.mem_singleton]
+    constructor
+    · rintro (rfl | hp)
+      · exact .inr rfl
+      · exact .inl (past_take ho hp k hk he)
+    · rintro (hx' | rfl)
+      · obtain ⟨h, hh, hor⟩ := covered (upto_inv hi ho k) (upto_ordered ho k) hx'
+        have hdep : InPast r.store c.id h := .dep hc (hfr h hh)
+        rcases hor with rfl | hp
+        · exact .inr hdep
+        · exact .inr (.trans hdep hp)
+      · exact .inl rfl
+
+/-! ## Maps that keep ids and dependencies
+
+Staleness, linearity and the base read only ids, dependencies and `main`, so
+they hold of a store exactly when they hold of its image under a map that
+keeps ids and dependencies (as dropping op pasts does, `Forge.Thin.thin`). -/
+
+section MapIds
+
+variable {f : Change R → Change R} (hid : ∀ c, (f c).id = c.id) (hdeps : ∀ c, (f c).deps = c.deps)
+include hid hdeps
+
+theorem inPast_map {S : List (Change R)} {a b : ChangeId} : InPast (S.map f) a b ↔ InPast S a b := by
+  constructor
+  · intro h
+    induction h with
+    | dep hc hd =>
+      obtain ⟨c0, hc0, rfl⟩ := List.mem_map.1 hc
+      rw [hid]; exact .dep hc0 (hdeps c0 ▸ hd)
+    | trans _ _ ih1 ih2 => exact .trans ih1 ih2
+  · intro h
+    induction h with
+    | dep hc hd =>
+      rename_i c d
+      have := InPast.dep (S := S.map f) (List.mem_map_of_mem hc) (by rw [hdeps]; exact hd)
+      rwa [hid] at this
+    | trans _ _ ih1 ih2 => exact .trans ih1 ih2
+
+omit hdeps in
+theorem landed_map {S : List (Change R)} {M : List ChangeId} :
+    (⟨S.map f, M⟩ : Repo R).landed = (⟨S, M⟩ : Repo R).landed.map f := by
+  simp [Repo.landed, List.filter_map, Function.comp_def, hid]
+
+theorem based_map {S : List (Change R)} {M : List ChangeId} {c : Change R} {n : Nat} :
+    Based (⟨S.map f, M⟩ : Repo R) (f c) n ↔ Based (⟨S, M⟩ : Repo R) c n := by
+  unfold Based
+  rw [landed_map hid]
+  simp only [List.forall_mem_map, hid, inPast_map hid hdeps]
+
+theorem inv_map {r : Repo R} (hi : r.Inv) : (⟨r.store.map f, r.main⟩ : Repo R).Inv := by
+  refine ⟨?_, hi.main, fun x hx => ?_, fun c hc hm d hd => ?_⟩
+  · simpa [List.map_map, Function.comp_def, hid] using hi.ids
+  · obtain ⟨c, hc, he⟩ := hi.mainIn x hx; exact ⟨f c, List.mem_map_of_mem hc, by rw [hid, he]⟩
+  · obtain ⟨c0, hc0, rfl⟩ := List.mem_map.1 hc
+    rw [hdeps] at hd; rw [hid] at hm
+    exact hi.depsIn c0 hc0 hm d hd
+
+theorem ordered_map {r : Repo R} (ho : r.Ordered) : (⟨r.store.map f, r.main⟩ : Repo R).Ordered := by
+  intro c hc i hi he d hd
+  obtain ⟨c0, hc0, rfl⟩ := List.mem_map.1 hc
+  rw [hdeps] at hd; rw [hid] at he
+  exact ho c0 hc0 i hi he d hd
+
+end MapIds
 
 end Mochi

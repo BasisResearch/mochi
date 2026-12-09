@@ -1,6 +1,7 @@
 import Mochi.Impl.Agent.Cli
 import Mochi.Shell.Store
 import Mochi.Forge.Thin
+import Mochi.Hot.Report
 
 /-! Development profiler for `mochi land` (not shipped; TCB.md, test drivers):
 the phases of `Agent.landWith`, timed one by one on a store and a workspace.
@@ -13,7 +14,7 @@ def memMB : IO String := do
   try
     let s ← IO.FS.readFile "/proc/self/status"
     let get (k : String) : String := ((s.splitOn "\n").find? (·.startsWith k)).map
-      (fun l => s!"{((l.drop k.length).trim.takeWhile Char.isDigit).toNat! / 1024}") |>.getD "?"
+      (fun l => s!"{((l.drop k.length).trimAscii.toString.takeWhile Char.isDigit).toNat! / 1024}") |>.getD "?"
     return s!" (rss {get "VmRSS:"} MB, peak {get "VmHWM:"} MB)"
   catch _ => return ""
 
@@ -52,10 +53,56 @@ def mainOn (dir ws : String) (fast : Bool := false) : IO Unit := do
     | some o => let c := expandF st2 o; IO.println c.edits.length; return c
     | none => throw (IO.userError "no change")
   if fast then
+    let T ← time "fast: storeOfT" fun _ => do let T := Mochi.Forge.Thin.storeOfT st2; IO.println T.length; return T
+    let _ ← time "fast: staleByF" fun _ => do
+      IO.println (staleByF T (mainOf st2).dropLast (Mochi.Forge.Thin.thin c)).length
+    let (ix, mpos, spos) ← time "E1: build writers/positions index (load time)" fun _ => do
+      let ix : Std.HashMap Mochi.Path (List Mochi.ChangeId) := st2.storeOrder.foldr (fun i m =>
+        match st2.changes[i]? with
+        | some o => ((Mochi.Forge.Thin.expandT o).writes.eraseDups).foldl (fun m p => m.insert p (i :: m.getD p [])) m
+        | none => m) {}
+      let mpos : Std.HashMap Mochi.ChangeId Nat := (st2.main.toList.zipIdx).foldl (fun m (x, i) => m.insert x i) {}
+      let spos : Std.HashMap Mochi.ChangeId Nat := (st2.storeOrder.toList.zipIdx).foldl (fun m (x, i) => m.insert x i) {}
+      IO.println s!"index keys {ix.size}, pairs {ix.fold (fun a _ l => a + l.length) 0}"
+      return (ix, mpos, spos)
+    let n := st2.main.size - 1
+    let _ ← time "E1: staleByH (per landing)" fun _ => do
+      let r := staleByH (fun i => st2.changes[i]?.map Mochi.Forge.Thin.expandT) (fun p => ix.getD p [])
+        (fun i => mpos.get? i) (fun i => spos.getD i 0) (n - 0) (Mochi.Forge.Thin.thin c)
+      IO.println s!"witnesses {r.length}"
+    let _ ← time "fast: keys + headClean" fun _ => do
+      let ks := keys c
+      IO.println s!"{ks.length} keys {(ks.filter fun p => !headClean st2 p).length} unclean; {ks.map fun p => (st2.head.get p).asLines.opsRev.length}"
+    let X ← time "E1: HotIx.build (load time)" fun _ => do
+      let X := HotIx.build st2
+      IO.println s!"linear positions {(X.lin.toList.filter id).length} of {X.lin.size}; base deps {c.deps}"
+      return X
+    let _ ← time "E1: reportDataOnH (per landing)" fun _ => do
+      match reportDataOnH st2 X cid with
+      | .ok (_, _, r) => IO.println s!"flags {r.flags.length} stale {r.staleBy.length} conflicts {r.conflicts.length}"
+      | .error e => IO.println e
     let _ ← time "reportDataOnF" fun _ => do
       match reportDataOnF st2 cid with
       | .ok (_, _, r) => IO.println s!"flags {r.flags.length} stale {r.staleBy.length} conflicts {r.conflicts.length}"
       | .error e => IO.println e
+    -- E4: the reply's pieces, with the report from reportDataOnH
+    let (c, r) ← match reportDataOnH st2 X cid with
+      | .ok (_, c, r) => pure (c, r)
+      | .error e => throw (IO.userError e)
+    let S ← time "E4: storeOfT (thin store)" fun _ => do let S := Mochi.Forge.Thin.storeOfT st2; IO.println S.length; return S
+    let src ← time "E4: srcWith" fun _ => do let s := srcWith st2 S; IO.println s.store.length; return s
+    let rs : List (Nat × String) := []
+    let M' := (mainOf st2).filter (· != c.id)
+    let _ ← time "E4: declFlags" fun _ => do IO.println ((declFlags S M' c (rs.map (·.1))).toOption.getD []).length
+    let _ ← time "E4: declWitnesses" fun _ => do IO.println (declWitnesses S M' c rs).length
+    let _ ← time "E4: dropped" fun _ => do IO.println (Mochi.Impl.Agent.dropped src).length
+    let _ ← time "E4: treeConflicts" fun _ => do IO.println (treeConflicts src.tree).length
+    let _ ← time "E4: reportHunks" fun _ => do let (a, b) := reportHunks st2 src c r; IO.println (a.length, b.length)
+    let _ ← time "E4: reportLines + landEvents" fun _ => do
+      IO.println ((reportLines src S r).length + (landEvents 0 "p" src S c r).length)
+    let sp ← time "E4: spanTab" fun _ => do let t := spanTab st2 S c; return t
+    let _ ← time "E4: declReads" fun _ => do
+      let rs := declReads (Mochi.Search.fastSource st2 (st2.changeView c.id)) c (spanWith sp); IO.println rs.length; return rs
     return
   let _ ← time "storeOfT" fun _ => do let S := Mochi.Forge.Thin.storeOfT st2; IO.println S.length; return ()
   let S ← time "storeOf" fun _ => do let S := storeOf st2; IO.println S.length; return S

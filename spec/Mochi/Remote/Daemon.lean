@@ -1,6 +1,7 @@
 import Mochi.Remote.Proc
 import Mochi.Remote.Idem
 import Mochi.Impl.Fast.LoadAppend
+import Mochi.Forge.BlameF
 
 /-!
 # `mochid` as one long-running process (C18 daemon)
@@ -76,11 +77,14 @@ theorem boot_ok (co cl : Bytes) : SnapOK (Snap.boot co cl) := rfl
 
 /-! ## Plans from a snapshot -/
 
-/-- The forge's answer from a snapshot. -/
+/-- The forge's answer from a snapshot: `Forge.LogF.serveR`, which reads the change list and a
+path's history without expanding the store and answers files, directories and raw files
+without it, and blame and conflicts from the file's writers and the live inodes
+(`BlameF.serveB`; C27-R); `planOn_forge` through `serveB_eq`. -/
 def forgeOn (q : Forge.Api.Query) (S : Snap) : List Action :=
   match S.st with
   | .error e => [.err (e ++ "\n")]
-  | .ok st => Forge.Fast.serveSt q st
+  | .ok st => Forge.BlameF.serveB q st
 
 /-- `mochi search` from a snapshot. -/
 def searchOn (args : List String) (S : Snap) : List Action :=
@@ -128,7 +132,7 @@ theorem planOn_pull (now : Nat) (ck : Bytes) (n : Nat) (hh log : Bytes) (S : Sna
 
 theorem planOn_forge {S : Snap} (h : SnapOK S) (now : Nat) (q : Forge.Api.Query) :
     planOn now (.forge q) S = ⟨none, [], .acts (Forge.Api.serve q S.o S.l)⟩ := by
-  simp only [planOn, forgeOn]
+  simp only [planOn, forgeOn, Forge.BlameF.serveB_eq]
   rw [← Forge.Fast.serveF_eq, Forge.Fast.serveF, ← h]
   cases S.st <;> rfl
 

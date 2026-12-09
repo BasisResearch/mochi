@@ -10,6 +10,7 @@ import Std.Async.Timer
 import Std.Async.Select
 import Std.Sync.Mutex
 import Std.Sync.Channel
+import Mochi.Remote.WireB
 
 /-!
 # The `mochid` executable: the I/O shell (C18)
@@ -118,7 +119,7 @@ structure Job where
   now : Nat
   req : Req
   rt : Http.Route
-  answer : IO.Promise Bytes
+  answer : IO.Promise ByteArray
 
 /-- A request in flight, for its journal line (C27): its kind, when it started
 (monotonic ms), resident memory then and the most seen since (bytes, sampled
@@ -218,20 +219,20 @@ partial def worker (d : Daemon) (mk : Nat → Req → Snap → Plan) (s : DState
     if (← IO.monoMsNow) - t0 > d.L.landHardMs then
       -- planned past the cap (the watchdog stops a plan still running; this
       -- one ended): refuse it, as if it never arrived; nothing was written
-      job.answer.resolve (Http.render job.rt (.fail "the landing exceeded the server's time cap; it was not landed\n"))
+      job.answer.resolve (renderB job.rt (.fail "the landing exceeded the server's time cap; it was not landed\n"))
       worker d mk s none
     else worker d mk s' (some job)
   | .publish S k => d.snap.set (some S); worker d mk k cur
   | .deliver p S k =>
     discard <| performAll p.server
     d.snap.set (some S)
-    if let some j := cur then j.answer.resolve (Http.render j.rt p.reply)
+    if let some j := cur then j.answer.resolve (renderB j.rt p.reply)
     worker d mk k none
   | .refuse r k =>
-    if let some j := cur then j.answer.resolve (Http.render j.rt r)
+    if let some j := cur then j.answer.resolve (renderB j.rt r)
     worker d mk k none
   | .done r =>
-    if let some j := cur then j.answer.resolve (Http.render j.rt (r.getD stopResp))
+    if let some j := cur then j.answer.resolve (renderB j.rt (r.getD stopResp))
     logD "the store protocol stopped (a system call failed); exiting so the next start recovers"
     IO.sleep 300
     IO.Process.exit 1
@@ -247,6 +248,11 @@ def recvBy (c : TCP.Socket.Client) (n : Nat) (deadline : Nat) : IO (Option ByteA
 
 def sendClose (c : TCP.Socket.Client) (b : Bytes) : IO Unit := do
   try (c.send b.toByteArray).block; (c.shutdown).block catch _ => pure ()
+
+/-- `sendClose` of bytes already in an array: a reply from `renderB` (`renderB_eq`: the
+bytes `Http.render` renders), with no list of them (C27-R). -/
+def sendCloseB (c : TCP.Socket.Client) (b : ByteArray) : IO Unit := do
+  try (c.send b).block; (c.shutdown).block catch _ => pure ()
 
 def busy (m : String) : Bytes :=
   Http.response 503 "text/plain" m.toUTF8.toList
@@ -273,11 +279,11 @@ def serveRead (d : Daemon) (c : TCP.Socket.Client) (rt : Http.Route) (req : Req)
   let now ← wallMs
   let id ← d.nextId.modifyGet fun n => (n, n + 1)
   d.reading.modify (·.insert id (← IO.monoMsNow))
-  let t := Task.spawn (prio := .dedicated) fun _ => Http.render rt (planOn now req S).reply
+  let t := Task.spawn (prio := .dedicated) fun _ => renderB rt (planOn now req S).reply
   let tmo ← IO.asTask (IO.sleep d.L.readSoftMs.toUInt32)
   let r ← IO.waitAny [t.map some, tmo.map fun _ => none]
   match r with
-  | some b => sendClose c b
+  | some b => sendCloseB c b
   | none => sendClose c (busy "the read took too long\n")
   -- the slot and the hard cap last until the computation ends
   discard <| IO.mapTask (fun _ => d.reading.modify (·.erase id)) t
@@ -319,7 +325,7 @@ def handle (d : Daemon) (c : TCP.Socket.Client) : IO Unit := do
           let p ← IO.Promise.new
           let job : Job := ⟨← wallMs, req, rt, p⟩
           let _ ← d.jobs.send job
-          sendClose c (← IO.wait p.result!)
+          sendCloseB c (← IO.wait p.result!)
           endReq d rid (reqPath req) "answered"
         | _, _ =>
           let rid ← beginReq d (reqKind req) true
@@ -338,7 +344,7 @@ partial def watchdog (d : Daemon) : IO Unit := do
       | some a, some b => b > a + d.L.landMemBytes
       | _, _ => false
     if now - t0 > d.L.landHardMs || over then
-      job.answer.resolve (Http.render job.rt (.fail
+      job.answer.resolve (renderB job.rt (.fail
         s!"the landing exceeded the server's {if over then "memory" else "time"} cap; it was not landed\n"))
       logD s!"a landing exceeded the {if over then "memory" else "time"} cap while being planned; exiting (nothing of it was written)"
       IO.sleep 500

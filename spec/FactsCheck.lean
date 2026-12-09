@@ -129,7 +129,7 @@ unsafe def axiomsCheck (dir : System.FilePath) (fs : List SrcFile) (limit : Nat 
   let mut bad := 0
   let mut over := 0
   let mut under := 0
-  for (n, _) in env.constants.map₁.toList do
+  for n in env.constants.map₁.fold (fun acc n _ => acc.push n) (#[] : Array Lean.Name) do
     let mod := ((env.getModuleIdxFor? n).bind fun i => env.header.moduleNames[i.toNat]?).getD .anonymous
     if (paths[mod]?).isSome && checked < limit then
       let ours := (g.axiomsOf (nameStr n)).mergeSort (· < ·)

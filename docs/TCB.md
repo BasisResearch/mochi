@@ -359,6 +359,45 @@ Trusted about Lake and Lean (checked, not proved):
 - **Whoever can write the cache directory is honest**: a record's outputs are what
   Lake built from its inputs. On the box only root writes `/var/www/mochi/build-cache`.
 
+## Multi-Lean (C29, `spec/Mochi/Shell/BuildCache.lean`, `spec/Mochi/Shell/Toolchains.lean`; `docs/multi-lean.md`)
+
+Which entries `get` uses, what `gc` keeps and which toolchains `toolchain gc` removes are
+decided by the proved core (`Mochi.BuildCache.Multi`; `MultiProof`: `put_toolchain_sep`,
+`get_toolchain`, `get_pins`, `gc_ordered`, `gc_covers`, `gc_budget`, `gc_pinned`,
+`gc_evicted`, `gc_lru`, `toolchainGc_inUse`, `toolchainGc_order`, `toolchainGc_budget`,
+`pickFor_sound`). Trusted:
+
+| Function | What it does | Logic of its own |
+|---|---|---|
+| `toolchainOf` | `lean --githash` in the package (elan resolves its `lean-toolchain`); 40 hex digits or none | none |
+| `wouldNotDownload` | Refuses to ask `lean` when that would make elan download a toolchain: `lean` on `PATH` is elan's proxy, `ELAN_TOOLCHAIN` unset, and the `owner/repo:version` the file names is not under `$ELAN_HOME/toolchains` | elan's directory naming (`/` → `--`, `:` → `---`); elan overrides (`elan override set`) are not read |
+| `pinsOf` | `git rev-parse HEAD` of each directory under `.lake/packages` | none |
+| `outPath`, `safeRel` | Map `@pkg/P/X` to `.lake/packages/P/.lake/build/X`, anything else to `.lake/build/X`; refuse absolute paths and `.`/`..` components (an index path that fails is never written) | the path rules |
+| `put` (packages) | Adds package steps only if `lake build --no-build` exits 0 (Lake says every default target is up to date); hashes every `lib/lean` and `ir` output of each package | the up-to-date rule |
+| `noteUsed`, `readUsed` | Append `KEY MS` lines to `DIR/used` (and toolchain names to `toolchains-used` beside the machine cache); read the latest time per name | none |
+| `gcCmd` | Reads index, `used` and blob sizes; pinned = used in the last `--pin-hours` (default 24); runs `gc`; writes the new index and `used` atomically under the cache's `flock`; deletes the blobs that an old entry named and no kept entry names (never a blob no entry names: those are workspace files, `docs/disk.md`) | which blobs are candidates |
+| `Toolchains.scan`, `status`, `gcCmd` | List `$ELAN_HOME/toolchains`, their apparent size, last use (log, else the directory's mtime), in use = named by a `lean-toolchain` under the roots (4 levels, skipping `.lake`, `.git`, `.mochi`); remove what `toolchainGc` evicts (`removeDirAll`) | the scan depth and skips |
+| `leanfactsFor` | `MOCHI_LEANFACTS` a binary: as before, plus `LEAN_SYSROOT` from the package's `lean --print-prefix` when unset. A directory: lists `DIR/H/leanfacts` and runs `pickFor` on the package's githash; none means the check does not run (said on stderr) | none |
+
+Trusted about Lake, Lean and git (checked, not proved):
+
+- **`lean --githash` names the toolchain.** Two toolchains with the same githash build
+  the same outputs from the same inputs (the githash is the commit Lean was built from;
+  Lake's own traces hash it too).
+- **Package outputs are determined by the toolchain, the platform and the pinned
+  revisions.** A dependency package's `.lake/build` (Mathlib's, say) is a function of
+  the Lean that built it, `@platform`, and the git revisions checked out for every
+  package under `.lake/packages` (its sources and its dependencies' sources). The step
+  records all of these, so it is coarser than Lake's per-module traces: any pin change
+  invalidates the whole package. Lake re-checks its traces on every build, so a gap
+  costs a rebuild. Evidence: `tools/multilean_test.sh` (a fresh copy rebuilds nothing;
+  another revision gets nothing).
+- **A checked-out package is clean.** `put` hashes no package sources. A package
+  directory edited by hand at the same revision would be recorded under that
+  revision's pin. Lake never edits `.lake/packages`.
+- **Lean refuses `.olean` files from another Lean**, so running the wrong `leanfacts`
+  costs a failed check, not a wrong verdict. `pickFor` avoids even that.
+
 ## `cove-link`: the C shim (`spec/c/cove_link.c`; D6, `docs/link-protocol.md` §7)
 
 The lead decided D6 (2026-12-09): the C shim is trusted, limited to pty creation, raw termios and Unix sockets, plus reading, writing and closing the descriptors they return. Nothing else is in C. Every call is made again on `EINTR`, and every descriptor is close-on-exec except the pty's slave in the child. Every function is exercised by `lake exe linkshim_test` (`spec/LinkShimTest.lean`).

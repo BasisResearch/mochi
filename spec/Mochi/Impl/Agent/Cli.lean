@@ -218,7 +218,7 @@ def Base.parse (b : Bytes) : Option Base :=
   match String.fromUTF8? b.toByteArray with
   | none => none
   | some s =>
-    match (s.splitOn " ").map String.trim |>.filter (· != "") with
+    match (s.splitOn " ").map (·.trimAscii.toString) |>.filter (· != "") with
     | ["head"] => some (.head [])
     | "head" :: ns => (ns.mapM String.toNat?).map .head
     | [n] => n.toNat?.map .change
@@ -394,7 +394,7 @@ def noOut (json : Bool) (acts : List Action) : List Action :=
 
 /-- The error messages of actions, joined. -/
 def errText (acts : List Action) : String :=
-  String.join (acts.filterMap fun a => match a with | .err m => some m.trim | _ => none)
+  String.join (acts.filterMap fun a => match a with | .err m => some m.trimAscii.toString | _ => none)
 
 /-! ## Workspaces -/
 
@@ -425,7 +425,7 @@ def checkoutOut (json : Bool) (ws dir : String) (marker : Base) (n : Nat) (confl
     [outJ (.obj [("ok", .bool true), ("workspace", .str ws), ("path", .str dir),
       ("base", marker.toJ), ("files", .num n),
       ("conflicted", .arr (conflicted.map fun p => .str (pathStr p))), ("exit", .num exitOk)])]
-  else [say s!"workspace {ws} at {dir} with {n} files (base: {marker.render.trim})\n"] ++
+  else [say s!"workspace {ws} at {dir} with {n} files (base: {marker.render.trimAscii})\n"] ++
     conflicted.map fun p => say s!"conflicted: {pathStr p} (sides in {dir}/.mochi/conflicts/)\n"
 
 /-- Write view `v` into `dir` as a workspace on base `marker`. -/
@@ -441,6 +441,24 @@ def checkoutActs (now : Nat) (json : Bool) (ws : String) (st : FState) (v : FVie
     [safeWrite (baseFile dir) marker.render.toUTF8.toList, safeWrite (readsFile dir) []] ++
     checkoutOut json ws dir marker files.length conflicted ++
     [event now "workspace_new" [("workspace", .str ws), ("base", marker.toJ)], .exit exitOk]
+
+/-- `checkoutActs` with the tree's conflicts computed once rather than once per file: on the
+Cove import (1,271 files, the tree's whole history in its ops) the per-file `treeConflicts`
+was most of a 209 s `workspace new` (C27-R). Compiled code uses it (`checkoutActs_eq`). -/
+def checkoutActsF (now : Nat) (json : Bool) (ws : String) (st : FState) (v : FView) (dir : String)
+    (marker : Base) : List Action :=
+  let tops := (v.get treePath).treeOps.toList
+  let t := lenientTree tops
+  let files := (liveFiles tops t).filter fun (_, p) => !p.contains ".mochi"
+  let tc := treeConflicts tops
+  let conflicted := (files.filter fun (f, _) => (v.fileLines f).isNone || tc.contains f).map (·.2)
+  [.mkdir (dir ++ "/.mochi"), safeWrite (dir ++ "/" ++ createdMark) [],
+   safeWrite (startFile dir) (createdMark ++ "\n").toUTF8.toList] ++ files.flatMap (fileActs st v dir) ++
+    [safeWrite (baseFile dir) marker.render.toUTF8.toList, safeWrite (readsFile dir) []] ++
+    checkoutOut json ws dir marker files.length conflicted ++
+    [event now "workspace_new" [("workspace", .str ws), ("base", marker.toJ)], .exit exitOk]
+
+@[csimp] theorem checkoutActs_eq : @checkoutActs = @checkoutActsF := rfl
 
 /-! ## Conflicts and resolution -/
 

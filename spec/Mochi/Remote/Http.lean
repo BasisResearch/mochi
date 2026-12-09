@@ -60,7 +60,7 @@ def parseHead (b : Bytes) : Option Head := do
   unless v.startsWith "HTTP/1." do none
   let field (name : String) : Option String :=
     hdrs.findSome? fun h => match h.splitOn ":" with
-      | k :: rest => if lower k.trim = name then some (":".intercalate rest).trim else none
+      | k :: rest => if lower k.trimAscii.toString = name then some (":".intercalate rest).trimAscii.toString else none
       | [] => none
   let n ← match field "content-length" with
     | none => some 0

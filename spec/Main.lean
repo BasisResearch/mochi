@@ -13,6 +13,7 @@ import Mochi.Remote.Server
 import Mochi.Forge.Site
 import Std.Time
 import Mochi.Shell.BuildCache
+import Mochi.Shell.Toolchains
 import Mochi.Shell.Upgrade
 import Mochi.Remote.Projects
 
@@ -143,18 +144,19 @@ gate then reads the files they wrote. Prints how and how long to stderr.
 Without `MOCHI_LEANFACTS` nothing runs, and the gate reads whatever facts the
 caller wrote, as before. -/
 def statementCheck (d : String) : IO Unit := do
-  let some lf ← IO.getEnv "MOCHI_LEANFACTS" | return
+  let some lf0 ← IO.getEnv "MOCHI_LEANFACTS" | return
+  let some (lf, env) ← Mochi.Shell.Toolchains.leanfactsFor lf0 d | return
   let name := (d.splitOn "/").getLast?.getD d
   let built := (← IO.getEnv "MOCHI_LEAN_BUILDS").map (· ++ "/" ++ name)
   let t0 ← IO.monoMsNow
-  let out ← IO.Process.output { cmd := lf, args := #[".", "statements", d] ++ built.toArray }
+  let out ← IO.Process.output { cmd := lf, args := #[".", "statements", d] ++ built.toArray, env }
   let t1 ← IO.monoMsNow
   let err ← IO.getStderr
   if out.exitCode == 0 || out.exitCode == 3 then
     err.putStr s!"mochi: statement check (fingerprints): {t1 - t0} ms: {out.stdout.trimAscii}\n"
     return
   err.putStr s!"mochi: statement check: fingerprints could not say ({out.stdout.trimAscii}{out.stderr.trimAscii}); elaborating\n"
-  let out2 ← IO.Process.output { cmd := lf, args := #[".", "write-all", d] }
+  let out2 ← IO.Process.output { cmd := lf, args := #[".", "write-all", d], env }
   let t2 ← IO.monoMsNow
   if out2.exitCode != 0 then
     err.putStr s!"mochi: leanfacts write-all failed ({out2.exitCode}): {out2.stderr.trimAscii}\n"
@@ -342,6 +344,7 @@ def run (args : List String) : IO UInt32 := do
     let some url := url | do (← IO.getStderr).putStr "usage: mochi pull [URL]\n"; return 2
     return ← pull url
   | "build-cache" :: rest => return ← Mochi.Shell.BuildCache.main rest
+  | "toolchain" :: rest => return ← Mochi.Shell.Toolchains.main rest
   | ["version"] | ["--version"] => (← IO.getStdout).putStr Mochi.Remote.versionLine; return 0
   | ["version", "--build"] => (← IO.getStdout).putStr Mochi.Remote.buildLine; return 0
   | "upgrade" :: rest =>

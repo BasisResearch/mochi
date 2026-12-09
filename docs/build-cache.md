@@ -36,8 +36,13 @@ Each module has two steps, matching what Lake's own traces hash:
 
 | step | `ins` | `deps` | `outs` |
 |---|---|---|---|
-| module `M` | `M.lean`, `lean-toolchain`, `lakefile.lean`/`.toml`, `lake-manifest.json` | the module steps of `M`'s in-package imports | `lib/lean/M.*`, `ir/M.c`, `ir/M.c.hash`, `ir/M.setup.json` |
-| objects `M:o` | `@platform` (`System.Platform.target`) | module `M` | `ir/M.c.o.*` |
+| module `M` | `M.lean`, `lean-toolchain`, `lakefile.lean`/`.toml`, `lake-manifest.json`, `@toolchain` (C29) | the module steps of `M`'s in-package imports | `lib/lean/M.*`, `ir/M.c`, `ir/M.c.hash`, `ir/M.setup.json` |
+| objects `M:o` | `@platform` (`System.Platform.target`), `@toolchain` (C29) | module `M` | `ir/M.c.o.*` |
+| package `P` (C29) | `@toolchain`, `@platform`, `@pin/Q` for every package `Q` under `.lake/packages` | none | `@pkg/P/lib/lean/...`, `@pkg/P/ir/...` (in `.lake/packages/P/.lake/build`) |
+
+`@toolchain` is the `lean --githash` of the Lean that builds the package, so entries of
+different Lean versions live side by side in one cache and each workspace uses only its
+own Lean's (`docs/multi-lean.md`).
 
 Module outputs are portable: a cache filled on the box (x86-64 Linux) is valid on the
 MBP (arm64 macOS) for every module step, and Lake replays those oleans; only the
@@ -102,5 +107,5 @@ rebuilt.
 - The box's cache is filled by hand (`mochi build-cache put --dir /var/www/mochi/build-cache`
   in a built checkout). Filling it after each landing belongs in `mochi-after-land`;
   that is the lead's call.
-- No garbage collection: the index and blobs only grow.
+- Garbage collection and toolchains: `mochi build-cache gc --budget SIZE` and `mochi toolchain gc` (C29, `docs/multi-lean.md`).
 - Blobs are not compressed in transit (Caddy compresses only text types).

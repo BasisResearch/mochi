@@ -28,6 +28,24 @@ def stats (st : FState) : IO Unit := do
     | .tree ops has => b + ops.size + has.size | .lines _ => b) 0) 0
   IO.println s!"snaps: tree ops + has elements (if unshared) {treeEls}"
   IO.println s!"head entries {st.head.size}, texts {st.texts.size}, text bytes {st.texts.fold (fun a _ b => a + b.size) 0}"
+  -- C27: the hot state's size: main's graggle per file (ops incl. deleted lines)
+  let sizes := st.head.fold (fun acc p r => match r with
+    | .lines s => (s.opsRev.length, s.verts.size, s.dead.size, p) :: acc
+    | .tree .. => acc) []
+  let tot := sizes.foldl (fun a x => a + x.1) 0
+  let verts := sizes.foldl (fun a x => a + x.2.1) 0
+  let top := (sizes.toArray.qsort (fun a b => a.1 > b.1)).toList.take 5
+  IO.println s!"head files {sizes.length}, graggle ops {tot}, lines incl. deleted {verts}"
+  for (n, v, d, p) in top do
+    IO.println s!"  largest: {"/".intercalate p} ops {n} lines {v} dead edges {d}"
+  let liveTexts := st.head.fold (fun a _ r => match r with | .lines s => a + s.verts.size | _ => a) 0
+  IO.println s!"(lines incl. deleted, all files) {liveTexts}"
+  let (live, bad, liveBytes) := st.head.fold (fun (a, b, c) _ r => match r with
+    | .lines s => match FL.flatten st.env s with
+      | some ls => (a + ls.length, b, c + ls.foldl (fun x i => x + ((st.texts.get? i).map (·.size)).getD 0) 0)
+      | none => (a, b + 1, c)
+    | _ => (a, b, c)) (0, 0, 0)
+  IO.println s!"live lines {live} ({liveBytes} bytes), files not clean {bad}"
 
 def main (args : List String) : IO Unit := do
   let dir := args.getD 0 "."
