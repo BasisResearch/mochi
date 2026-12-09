@@ -13,7 +13,8 @@ Usage:
     tools/site_check.py SITE_DIR [--shots DIR] [--browser PATH] [--port N]
                                  [--project NAME] [--route '#/...'] [--keep]
 
-Without `--route` it checks the project list, then, for the first project (or
+Without `--route` it checks the project list (and, when the index has a front README, that
+it shows with every image loaded: C30), then, for the first project (or
 `--project`), the home, a directory, a file, a Markdown file rendered, as code and at a
 line permalink, a Lean file with its provenance and outline, the changes, one change, the history, conflicts, agents, proofs,
 a search, and the 404 page.
@@ -202,6 +203,37 @@ def routes_for(site_dir, project, extra):
     return out
 
 
+def index_data(site_dir):
+    data = open(os.path.join(site_dir, "index.html"), encoding="utf-8").read()
+    marker = '<script id="forge-data" type="application/json">'
+    i = data.index(marker) + len(marker)
+    return json.loads(data[i:data.index("</script>", i)].replace("<\\/", "</"))
+
+
+def front_problems(ff, site_dir):
+    """The index shows the front project's README above the list (C30): the card is there,
+    and every image it has loaded (from the project's raw/), so a logo is not a broken image."""
+    fr = index_data(site_dir).get("front")
+    if not fr:
+        return []
+    got = ff.script("""
+      const c = document.querySelector('.card.readme.front');
+      if (!c) return null;
+      return {text: c.innerText.length,
+              imgs: Array.from(c.querySelectorAll('img')).map(i => [i.getAttribute('src'), i.complete && i.naturalWidth > 0])};
+    """)
+    if not got:
+        return ["front page: no README card for " + fr["project"]]
+    out = [] if got["text"] > 0 else ["front page: the README card is empty"]
+    wanted = len(re.findall(r"!\[[^\]]*\]\(|<img ", "\n".join(fr["lines"])))
+    if wanted and not got["imgs"]:
+        out.append(f"front page: the README has {wanted} images, the card shows none")
+    out += [f"front page: image did not load: {src}" for src, ok in got["imgs"] if not ok]
+    print(f"        front: {fr['project']}/{fr['path']}, {len(got['imgs'])} images, "
+          f"{sum(1 for _, ok in got['imgs'] if ok)} loaded")
+    return out
+
+
 def main(argv):
     site_dir, shots, bpath, port, project, extra, keep = None, None, None, 8771, None, [], False
     i = 0
@@ -252,6 +284,8 @@ def main(argv):
             stderr = [m.group(0) for m in JS_ERROR.finditer(ff.stderr_since(mark))
                       if not any(s in m.group(0) for s in IGNORE)]
             problems = errors + stderr + ([] if settled else ["never finished loading"])
+            if name == "index":
+                problems += front_problems(ff, site_dir)
             status = "ok" if not problems and not bad_http else "FAILED"
             if status == "FAILED":
                 bad.append(name)

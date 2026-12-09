@@ -35,6 +35,7 @@
   { "site": {"title","generated","root","api","clone","blameBase","hlBase",
              "outlineBase","changeBase","rawBase","bundleUrl","bundleBytes"},
     "projects": [{"name","desc","href","changes","files","conflicts","agents","progress"}],
+    "front": {"project","href","path","lines"} | null   (the index: one project's README),
     "project": "<name>" | null,
     "forge": {"changes","files","conflicts","blame","dirs","histories",
               "landings","conflictSides","obligations","progress",
@@ -1129,6 +1130,10 @@ function mdBlocks(L, ctx, out) {
       }
       const kids = inline(raw.replace(/<\/?(p|div|picture|source|center|span|h[1-6])\b[^>]*>/gi, " ")
         .replace(/\s*\n\s*/g, " ").trim(), ctx.from, ctx);
+      // a logo and a title with no blank line between (Mochi's own README): the heading takes the
+      // text, so the images go in a line above it rather than being dropped (C30)
+      const imgs = tag ? kids.filter(k => k && k.tagName === "IMG") : [];
+      if (imgs.length) out.append(el("p", { style }, ...imgs));
       if (tag) out.append(heading(Number(tag[1]), nodeText(kids), ctx, style));
       else if (kids.length) out.append(el("p", { style }, ...kids));
       continue;
@@ -1422,14 +1427,30 @@ function progressBar(prog) {
     el("b", {}, thm), " theorems, ", el("b", {}, sry), sry === 1 ? " open" : " open"));
 }
 
+/* The front page's README (one project's, chosen by the build: `front`), above the list, as
+   GitHub shows a README under a listing. Its images and file links go to that project's raw/. */
+function frontCard() {
+  const fr = D && D.front;
+  if (!fr || !Array.isArray(fr.lines)) return null;
+  const card = el("div", { class: "card readme front" });
+  card.append(el("div", { class: "head" },
+    link(fr.href, el("b", {}, fr.project)), " / ", el("span", { class: "mono" }, fr.path)));
+  card.append(MD_FILE.test(fr.path) || fr.path === "README" ? renderMarkdown(fr.lines, fr.path, { fences: null })
+    : el("pre", { class: "block" }, fr.lines.join("\n")));
+  return card;
+}
+
 function viewProjects(main) {
   main.append(el("h1", { class: "page" }, site().title || "Mochi forge"));
-  main.append(el("p", { class: "lede" }, "Repositories on this forge."));
   if (R.q) {
+    main.append(el("p", { class: "lede" }, "Repositories on this forge."));
     main.append(crossProjectSearch(R.q));
     caption(main, "Paths and changes only. Open a project to search file contents.");
     return;
   }
+  const fc = frontCard();
+  if (fc) main.append(fc);
+  main.append(el("p", { class: "lede" }, "Repositories on this forge."));
   const grid = el("div", { class: "grid" });
   for (const p of projects()) {
     const cs = changesOf(p.changes), fs = filesOf(p.files);

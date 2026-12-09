@@ -1,1165 +1,1208 @@
 [
-  {
-    "group": "Merge theory (proved)",
-    "id": "Q1",
-    "title": "Lines: graggle ⇔ serial spec (graggle_iff_spec)",
-    "owner": "prove-* team",
-    "state": "accepted",
-    "blocked_on": "",
-    "dep": [],
-    "stages": [
-      2
-    ],
-    "crit": true,
-    "done_when": "no sorry, std axioms, 111k brute-force histories agree",
-    "accepted_at": "2026-11-15T19:30",
-    "evidence": "d7f034a",
-    "accept_commit": "d7f034a",
-    "accepted_by": "lead (integrator): full lake build on main + #print axioms",
-    "milestone": "M1: base Mochi, dogfoodable (2026-12-08)"
-  },
-  {
-    "group": "Merge theory (proved)",
-    "id": "Q2",
-    "title": "Incremental graggles: commute, adequacy, unrecord",
-    "owner": "prove-incr",
-    "state": "accepted",
-    "blocked_on": "",
-    "dep": [
-      "Q1"
-    ],
-    "stages": [
-      2
-    ],
-    "crit": true,
-    "done_when": "commute + adequacy + unrecord proved",
-    "accepted_at": "2026-11-15T21:20",
-    "evidence": "664f2a9",
-    "accept_commit": "664f2a9",
-    "accepted_by": "lead (integrator): full lake build on main + #print axioms",
-    "milestone": "M1: base Mochi, dogfoodable (2026-12-08)"
-  },
-  {
-    "group": "Merge theory (proved)",
-    "id": "Q3",
-    "title": "Trees: files, dirs, renames (tree_iff_spec)",
-    "owner": "prove-tree",
-    "state": "accepted",
-    "blocked_on": "",
-    "dep": [],
-    "stages": [
-      2
-    ],
-    "crit": true,
-    "done_when": "tree_iff_spec proved; 35k histories agree",
-    "accepted_at": "2026-11-15T21:20",
-    "evidence": "a90bf3b",
-    "accept_commit": "a90bf3b",
-    "accepted_by": "lead (integrator): full lake build on main + #print axioms",
-    "milestone": "M1: base Mochi, dogfoodable (2026-12-08)"
-  },
-  {
-    "group": "Merge theory (proved)",
-    "id": "Q4",
-    "title": "Store: pushouts + snapshot refinement (head_eq_content)",
-    "owner": "prove-store",
-    "state": "accepted",
-    "blocked_on": "",
-    "dep": [
-      "Q1"
-    ],
-    "stages": [
-      4
-    ],
-    "crit": true,
-    "done_when": "union_isPushout, head_eq_content proved",
-    "accepted_at": "2026-11-15T21:20",
-    "evidence": "18f44e6",
-    "accept_commit": "18f44e6",
-    "accepted_by": "lead (integrator): full lake build on main + #print axioms",
-    "milestone": "M1: base Mochi, dogfoodable (2026-12-08)"
-  },
-  {
-    "group": "Executable core (M1)",
-    "id": "C1",
-    "title": "Landing engine: flags, undo, gates, indexed, land_cost",
-    "owner": "m1-land",
-    "state": "accepted",
-    "blocked_on": "",
-    "dep": [
-      "Q4"
-    ],
-    "stages": [
-      7
-    ],
-    "crit": true,
-    "done_when": "refines Spec/Landing; land_cost O(change)",
-    "accepted_at": "2026-11-28T13:00",
-    "evidence": "74e9158",
-    "accept_commit": "74e9158",
-    "accepted_by": "lead (integrator): full lake build on main + #print axioms",
-    "milestone": "M1: base Mochi, dogfoodable (2026-12-08)"
-  },
-  {
-    "group": "Executable core (M1)",
-    "id": "C2",
-    "title": "Core store + mochi CLI, all theorems proved, SHA-256 objects",
-    "owner": "m1-core",
-    "state": "accepted",
-    "blocked_on": "",
-    "dep": [
-      "Q4"
-    ],
-    "stages": [
-      6
-    ],
-    "crit": true,
-    "done_when": "no sorry; TCB = I/O only",
-    "accepted_at": "2026-11-28T14:30",
-    "evidence": "b9ee9c1",
-    "accept_commit": "b9ee9c1",
-    "accepted_by": "lead (integrator): full lake build on main + #print axioms",
-    "milestone": "M1: base Mochi, dogfoodable (2026-12-08)"
-  },
-  {
-    "group": "Executable core (M1)",
-    "id": "C3",
-    "title": "Proved fast layer: one-line edit to 6,000-line file in 50–70 ms",
-    "owner": "m1-core",
-    "state": "accepted",
-    "blocked_on": "",
-    "dep": [
-      "C2"
-    ],
-    "stages": [
-      6
-    ],
-    "crit": true,
-    "done_when": "twin_outputs proved; mochi runs the fast layer; <100 ms measured",
-    "accepted_at": "2026-12-03T11:00",
-    "evidence": "ac5f8dc",
-    "accept_commit": "ac5f8dc",
-    "accepted_by": "lead (integrator): full lake build on main + #print axioms",
-    "milestone": "M1: base Mochi, dogfoodable (2026-12-08)"
-  },
-  {
-    "group": "Executable core (M1)",
-    "id": "C4",
-    "title": "Core: head checkpoint so load doesn't replay the log",
-    "owner": "m1-core",
-    "state": "accepted",
-    "blocked_on": "",
-    "dep": [
-      "C3"
-    ],
-    "stages": [
-      6
-    ],
-    "crit": false,
-    "done_when": "load cost independent of history length, refinement proved",
-    "evidence": "checkpoint format v2 + ByteArray codec, runC_refines proved; merged 18e5ecb",
-    "accepted_at": "2026-12-05T15:40",
-    "accept_commit": "18e5ecb",
-    "accepted_by": "lead (integrator): full lake build on main",
-    "milestone": "M1: base Mochi, dogfoodable (2026-12-08)"
-  },
-  {
-    "group": "Executable core (M1)",
-    "id": "C11",
-    "title": "Tombstone compaction behind a horizon; changes older than it must rebase",
-    "owner": "m1-core",
-    "state": "accepted",
-    "blocked_on": "",
-    "dep": [
-      "C4",
-      "H2"
-    ],
-    "stages": [
-      1,
-      2,
-      6
-    ],
-    "crit": false,
-    "done_when": "spec: horizon = oldest base among open changes/workspaces; land refuses older bases with a rebase error; graggle_iff_spec and head_eq_content restated for compacted heads and proved; head size proportional to live file + open-change context",
-    "evidence": "compaction theorems proved; merged fb65df3; open: head size bound, twin restated after C12",
-    "accepted_at": "2026-12-05T15:46",
-    "accept_commit": "05e778c",
-    "accepted_by": "lead (integrator): full lake build on main",
-    "milestone": "M1: base Mochi, dogfoodable (2026-12-08)"
-  },
-  {
-    "group": "mogi (git)",
-    "id": "C5",
-    "title": "mogi HEAD import/export, SHA-1 28 MB/s, 173 repos 0 mismatches",
-    "owner": "m1-mogi",
-    "state": "accepted",
-    "blocked_on": "",
-    "dep": [],
-    "stages": [
-      15
-    ],
-    "crit": true,
-    "done_when": "put_get proved; sweep over ~/Documents/code 0 mismatches",
-    "accepted_at": "2026-11-28T14:00",
-    "evidence": "0f153ab",
-    "accept_commit": "0f153ab",
-    "accepted_by": "lead (integrator): full lake build on main + #print axioms",
-    "milestone": "M1: base Mochi, dogfoodable (2026-12-08)"
-  },
-  {
-    "group": "mogi (git)",
-    "id": "C6",
-    "title": "mogi full-history import into a Mochi store + GetPut",
-    "owner": "lead",
-    "state": "blocked",
-    "blocked_on": "sweep driver paused when the Air's disk filled; restart it from the MBP",
-    "dep": [
-      "C5",
-      "C2"
-    ],
-    "stages": [
-      15,
-      6
-    ],
-    "crit": true,
-    "done_when": "GetPut proved; history sweep (all commits) 0 mismatches",
-    "evidence": "sweep restarted on the box with the Linux fix (m1-mogi c1dbd1f-era commit); first repos ok"
-  },
-  {
-    "group": "mogi (git)",
-    "id": "C12",
-    "title": "Incremental fast snapshot (only changed files, no full re-flatten), Twin proof kept",
-    "owner": "m1-mogi",
-    "state": "active",
-    "blocked_on": "",
-    "dep": [
-      "C3"
-    ],
-    "stages": [
-      6,
-      15
-    ],
-    "crit": true,
-    "done_when": "Twin refinement proved for the incremental snapshot; emacs (116k commits) imports in practical time",
-    "evidence": "a3a783a workspace as ByteArray proved; emacs blocked on FState/ObjStore ByteArray (m1-core); sweep resuming on repos that fit"
-  },
-  {
-    "group": "mogi (git)",
-    "id": "C7",
-    "title": "Import every repo into one Mochi monorepo",
-    "owner": "—",
-    "state": "blocked",
-    "blocked_on": "C6",
-    "dep": [
-      "C6"
-    ],
-    "stages": [
-      15,
-      6
-    ],
-    "crit": true,
-    "done_when": "all repos under projects/<name>, exports match git per commit"
-  },
-  {
-    "group": "Hardening",
-    "id": "Q5",
-    "title": "Crash safety T10: crashfs-style model + WAL recovery theorem",
-    "owner": "prove-tree",
-    "state": "accepted",
-    "blocked_on": "",
-    "dep": [
-      "C2"
-    ],
-    "stages": [
-      5
-    ],
-    "crit": true,
-    "done_when": "recovery = acked prefix, under Ferrite-style fsync model; brute-force crash injection agrees",
-    "accepted_at": "2026-12-03T13:18",
-    "evidence": "59ee20b t10 proved (std axioms); merged 12-04",
-    "accept_commit": "59ee20b",
-    "accepted_by": "lead (integrator): full lake build on main + #print axioms",
-    "milestone": "M1: base Mochi, dogfoodable (2026-12-08)"
-  },
-  {
-    "group": "Hardening",
-    "id": "Q6",
-    "title": "t10_stable (recoveries agree) + crash-safe mochi recover",
-    "owner": "prove-tree",
-    "state": "accepted",
-    "blocked_on": "",
-    "dep": [
-      "Q5"
-    ],
-    "stages": [
-      5,
-      6
-    ],
-    "crit": true,
-    "done_when": "t10_stable proved; recover uses temp+fsync+rename, proved against the WAL protocol; brute force 0 violations",
-    "accepted_at": "2026-12-04T12:37",
-    "evidence": "efe0606 t10_stable, cli_recover_*; 46f3630 recover runs the WAL protocol",
-    "accept_commit": "efe0606",
-    "accepted_by": "lead (integrator): full lake build on main + #print axioms",
-    "milestone": "M1: base Mochi, dogfoodable (2026-12-08)"
-  },
-  {
-    "group": "Hardening",
-    "id": "Q7",
-    "title": "snapshot/merge/init use the WAL serve protocol (acked = durable)",
-    "owner": "prove-tree",
-    "state": "accepted",
-    "blocked_on": "",
-    "dep": [
-      "Q6"
-    ],
-    "stages": [
-      5,
-      6
-    ],
-    "crit": true,
-    "done_when": "every mutating command appends via the proved protocol; T10 covers the whole CLI",
-    "evidence": "dec8e2d merged 243ea91; full build clean",
-    "accepted_at": "2026-12-04T21:07",
-    "accept_commit": "dec8e2d",
-    "accepted_by": "lead (integrator): full lake build on main + #print axioms",
-    "milestone": "M1: base Mochi, dogfoodable (2026-12-08)"
-  },
-  {
-    "group": "Hardening",
-    "id": "Q8",
-    "title": "Store creation sound on ext4 AND macOS (directory swap, failed parent fsync may drop)",
-    "owner": "prove-tree",
-    "state": "accepted",
-    "blocked_on": "",
-    "dep": [
-      "Q7"
-    ],
-    "stages": [
-      5
-    ],
-    "crit": true,
-    "done_when": "T10 for the swap protocol on both platform models; brute force matrix 0 violations",
-    "evidence": "2772e51 t10/t10_stable for swap protocol on ext4 and macOS; merged 18e5ecb",
-    "accepted_at": "2026-12-05T14:47",
-    "accept_commit": "2772e51",
-    "accepted_by": "lead (integrator): full lake build on main + #print axioms",
-    "milestone": "M1: base Mochi, dogfoodable (2026-12-08)"
-  },
-  {
-    "group": "Agent surface (M1 round 2)",
-    "id": "C8",
-    "title": "Forge API for agents: changes, conflicts, stale flags, provenance, obligations",
-    "owner": "m1-forge (MBP)",
-    "state": "accepted",
-    "blocked_on": "",
-    "dep": [
-      "C1",
-      "C2"
-    ],
-    "stages": [
-      12
-    ],
-    "crit": true,
-    "done_when": "typed query API over the proved core; UI is a client",
-    "accepted_at": "2026-12-04T21:59",
-    "evidence": "c847ccd queries proved; bd6c15f mochi forge JSON round trip + read-only proved, HTML viewer; merged acbd1bb",
-    "accept_commit": "c847ccd",
-    "accepted_by": "lead (integrator): full lake build on main + #print axioms",
-    "milestone": "M1: base Mochi, dogfoodable (2026-12-08)"
-  },
-  {
-    "group": "Agent surface (M1 round 2)",
-    "id": "C9",
-    "title": "Search beyond the filesystem: decls, provenance, proof deps",
-    "owner": "m1-search (MBP)",
-    "state": "accepted",
-    "blocked_on": "",
-    "dep": [
-      "C2"
-    ],
-    "stages": [
-      14
-    ],
-    "crit": false,
-    "done_when": "index = f(log) theorem; queries answered from the index",
-    "evidence": "051e032 index = f(log) proved; d351054 routed through store protocol; merged 12-05, full build clean",
-    "accepted_at": "2026-12-04T22:33",
-    "accept_commit": "051e032",
-    "accepted_by": "lead (integrator): full lake build on main + #print axioms",
-    "milestone": "M1: base Mochi, dogfoodable (2026-12-08)"
-  },
-  {
-    "group": "Owner decisions",
-    "id": "H1",
-    "title": "Review merged design decisions (kills, pushout morphisms, tree Pijul departures, collision-or-lands)",
-    "owner": "Kiran",
-    "state": "accepted",
-    "blocked_on": "Kiran: docs/proof-plan-next.md 'Decisions to review', proof-plan-tree.md",
-    "dep": [],
-    "stages": [
-      2,
-      4,
-      6
-    ],
-    "crit": false,
-    "done_when": "each decision accepted or reverted",
-    "accepted_at": "2026-12-08",
-    "accepted_by": "Kiran",
-    "accept_commit": "owner decision",
-    "evidence": "Kiran, 2026-12-08: \"1. matching kill makes sense; up to isomorphism is fine; 3. sounds good; 4. sounds good; yes sounds good\" (kills; pushout morphisms with delete records kept, uniqueness up to isomorphism also acceptable; tree departures from Pijul; snapshot reports a collision or lands)"
-  },
-  {
-    "group": "Back burner",
-    "id": "C10",
-    "title": "Binary level: L fork, x86 (Kraken) + Arm (GDM) + Mach-O",
-    "owner": "—",
-    "state": "blocked",
-    "blocked_on": "later: after M1 (owner's ordering)",
-    "dep": [
-      "C4",
-      "C6",
-      "Q5"
-    ],
-    "stages": [
-      19
-    ],
-    "crit": false,
-    "done_when": "mochid/mochi/mogi binaries proved against the Lean core"
-  },
-  {
-    "group": "Owner decisions",
-    "id": "H2",
-    "title": "Tombstone GC decided: option 2 (compact behind a horizon; older changes must rebase)",
-    "owner": "Kiran",
-    "state": "accepted",
-    "blocked_on": "",
-    "dep": [
-      "C4"
-    ],
-    "stages": [
-      2,
-      6
-    ],
-    "crit": false,
-    "done_when": "spec-level decision recorded",
-    "accepted_at": "2026-12-04T18:45",
-    "evidence": "Kiran: \"let's do 2 then? (is 3 faster?, worry abotu proliferation of conflicts)\"",
-    "accept_commit": "88443d4",
-    "accepted_by": "lead (integrator): full lake build on main + #print axioms",
-    "milestone": "M1: base Mochi, dogfoodable (2026-12-08)"
-  },
-  {
-    "group": "Evaluation",
-    "id": "C13",
-    "title": "Agent workflow CLI for the Hetzner experiment (docs/c13-spec.md)",
-    "owner": "m1-forge (MBP): CLI, event log, export; prove-tree (Air): Linux build, read-set capture, stress test",
-    "state": "active",
-    "blocked_on": "",
-    "dep": [
-      "C1",
-      "C8"
-    ],
-    "stages": [
-      8,
-      11
-    ],
-    "crit": true,
-    "done_when": "arm C runs end to end through the proved landing engine, on Ubuntu 26.04 ext4 (Hetzner box): workspace new/rm, land, conflicts, resolve with --json + stable exit codes; read sets from real file opens; JSONL event log; mogi export of main; 3/5/8-workspace concurrent landing stress test passes",
-    "evidence": "1cbaf09 parts 2/4/5 merged; 8a9ee89 mochi merge-heads proved at every layer (Built/good_mergeHeads, load_mergeHeads, mhStep in twinStep, fgood_mergeHeads/mh_ok in runC_refines): head workspaces never refused when main moves"
-  },
-  {
-    "group": "Evaluation",
-    "id": "C13-Q1",
-    "title": "Question m1-forge → prove-tree: fill Agent.Input.reads from ReadHook.capturedReads in Main.agent (before the walk), for land/resolve",
-    "owner": "prove-tree (Air)",
-    "state": "canstart",
-    "blocked_on": "",
-    "dep": [
-      "C13"
-    ],
-    "stages": [
-      8
-    ],
-    "crit": true,
-    "done_when": "on the box, a land's read set is the fanotify capture (Input.reads takes workspace-relative paths, one per line; Agent/Cli.lean parseReads); answer or do it once m1-linux and m1-forge are both on main"
-  },
-  {
-    "group": "Evaluation",
-    "id": "E1",
-    "title": "Experiment: Mochi vs git (vs jj) on parallel agent workloads: tokens, silent faults, time",
-    "owner": "e1-claude (MBP, second)",
-    "state": "accepted",
-    "blocked_on": "precise Python stale flags from agent-ux (C24); next pair on Haiku 4.5",
-    "dep": [
-      "C13"
-    ],
-    "stages": [
-      16
-    ],
-    "crit": true,
-    "done_when": "preregistered analysis committed; pilot (1 task set, K=3, A vs C, 2 reps) run and reported; full run sized from it",
-    "evidence": "docs/e1-results.md (mochi:109): Mochi 1.41M vs git 1.81M tokens a run, all features landed; too few runs to claim a difference. A real comparison needs 16-35M tokens (5 task sets).",
-    "accepted_by": "lead",
-    "accepted_at": "2026-12-09",
-    "accept_commit": "mochi:109"
-  },
-  {
-    "group": "Proof-aware (Lean)",
-    "id": "C14",
-    "title": "P4 proof-irrelevant merge, P5 declaration-level read sets, P6 sorry obligations as a claimable work queue (agents claim/release obligations), through the landing engine",
-    "owner": "m1-forge (MBP)",
-    "state": "accepted",
-    "blocked_on": "",
-    "dep": [
-      "C1",
-      "C9"
-    ],
-    "stages": [
-      1,
-      8,
-      9
-    ],
-    "crit": true,
-    "done_when": "each property proved against the spec and exposed via land/forge; brute-force evidence first",
-    "evidence": "mochi:7 (P4, P5 DeclS1Span + both assumptions closed, P6 sorry queue)",
-    "accept_commit": "mochi:7 (P4, P5 DeclS1Span + both assumptions closed, P6 sorry queue)",
-    "accepted_at": "2026-12-07",
-    "accepted_by": "lead: full build + impl_check on MBP, deployed",
-    "milestone": "M1: base Mochi, dogfoodable (2026-12-08)"
-  },
-  {
-    "group": "Proof-aware (Lean)",
-    "id": "C15",
-    "title": "Shared Lake build cache (.olean etc.) as derived data keyed by input hashes",
-    "owner": "lead (split into C15a-c)",
-    "state": "active",
-    "blocked_on": "",
-    "dep": [
-      "C2"
-    ],
-    "stages": [
-      10
-    ],
-    "crit": false,
-    "done_when": "cache = f(log) theorem; agents' workspaces reuse builds; measured speedup on a Lean repo"
-  },
-  {
-    "group": "Evaluation",
-    "id": "E2",
-    "title": "Workload 4: parallel autoformalization (sorried blueprint project), after software workloads",
-    "owner": "e2-pfr (MBP; runs on basis, stop at 30%)",
-    "state": "active",
-    "blocked_on": "",
-    "dep": [
-      "E1",
-      "C14"
-    ],
-    "stages": [
-      17
-    ],
-    "crit": false,
-    "done_when": "preregistered like E1; pilot run and reported"
-  },
-  {
-    "group": "Proof-aware (Lean)",
-    "id": "C17",
-    "title": "Lean facts built into Mochi: run Lean's elaborator in-process (Mochi is Lean) and read decls, elaborated statement hashes, uses/deps, axioms, sorry from the Environment; incremental per declaration, optimised for landing/search (no lean4export)",
-    "owner": "c17-lean-facts (vibux, second)",
-    "state": "accepted",
-    "blocked_on": "",
-    "dep": [
-      "C9"
-    ],
-    "stages": [
-      1,
-      9
-    ],
-    "crit": true,
-    "done_when": "fact extractor instantiated in-process with its membership law proved; C9 queries, P1-P3 gates and C14 run on real Lean repos (incl. mochi spec/); incremental re-elaboration only of changed decls and dependents, measured; text reader only as fallback",
-    "accept_commit": "mochi:16",
-    "evidence": "mochi:16 Lean facts from the elaborator in process and the P1-P3 gate on mochi land",
-    "accepted_by": "lead",
-    "accepted_at": "2026-12-07",
-    "milestone": "M1: base Mochi, dogfoodable (2026-12-08)"
-  },
-  {
-    "group": "Agent surface (M1 round 2)",
-    "id": "C16",
-    "title": "mochi.kirancodes.me as the forge: live forge views of Mochi repos, plus tabs for experiment progress and formalization progress (Mochi's own repo imported via mogi: theorems, sorries, deps, TCB from forge/C9 queries)",
-    "owner": "— (agent stopped 2026-12-08)",
-    "state": "canstart",
-    "blocked_on": "",
-    "dep": [
-      "C8",
-      "C17"
-    ],
-    "stages": [
-      12,
-      13
-    ],
-    "crit": false,
-    "done_when": "site serves forge answers for live repos; formalization tab computed by Mochi from its own repo (dogfood), not hand-maintained",
-    "evidence": "live: GitHub-style forge, highlighting, provenance gutter, outlines, proofs page (mochi:18, 20, 21)"
-  },
-  {
-    "group": "Agent surface (M1 round 2)",
-    "id": "C18",
-    "title": "mochid + remote: canonical Mochi store served at mochi.kirancodes.me; mochi clone/pull and remote land/conflicts/resolve over HTTPS through the proved landing engine and store protocol; GitHub becomes a mogi-export mirror; then develop Mochi in Mochi",
-    "owner": "mochid2 (MBP, second)",
-    "state": "active",
-    "blocked_on": "",
-    "dep": [
-      "C13",
-      "C16"
-    ],
-    "stages": [
-      11,
-      13
-    ],
-    "crit": true,
-    "done_when": "remote landing = local landing (proved), acked remote landings survive a server crash (reuses t10/t10_stable), wire format round-trip proved; mochid live on the box; GitHub mirror updated by mogi export after each landing; agents land Mochi's own development through it",
-    "evidence": "daemon live with DoS limits; idempotent landing; open: deploys add merge-heads changes, local CLI blocks on the daemon lock, protocol version check"
-  },
-  {
-    "group": "Agent surface (M1 round 2)",
-    "id": "C19",
-    "title": "land-perf: large landings in seconds (fast span table, @[csimp] decl reads), refinement kept",
-    "owner": "land-perf (MBP, second)",
-    "state": "accepted",
-    "blocked_on": "",
-    "dep": [
-      "C18"
-    ],
-    "stages": [
-      7
-    ],
-    "crit": false,
-    "done_when": "landing main 3ba20be on the live store < 30 s; full build + impl_check + agent_workflow_test + remote_test green; merged with m1-mochid, m1-forge, read-slice",
-    "evidence": "mochi:7 (a 20,723-edit landing in 26 s through mochid, was >10 min)",
-    "accept_commit": "mochi:7 (a 20,723-edit landing in 26 s through mochid, was >10 min)",
-    "accepted_at": "2026-12-07",
-    "accepted_by": "lead: full build + impl_check on MBP, deployed",
-    "milestone": "M1: base Mochi, dogfoodable (2026-12-08)"
-  },
-  {
-    "group": "Agent surface (M1 round 2)",
-    "id": "C20",
-    "title": "Read set sliced from the workspace base (sound and precise), slicing moved into Lean",
-    "owner": "read-slice (MBP, second)",
-    "state": "accepted",
-    "blocked_on": "",
-    "dep": [
-      "C13"
-    ],
-    "stages": [
-      7,
-      8
-    ],
-    "crit": false,
-    "done_when": "read set = exactly the paths read since the workspace was created or last landed, proved; stress test with a twice-landing workspace",
-    "evidence": "mochi:7 (read sets sliced from the workspace base, proved)",
-    "accept_commit": "mochi:7 (read sets sliced from the workspace base, proved)",
-    "accepted_at": "2026-12-07",
-    "accepted_by": "lead: full build + impl_check on MBP, deployed",
-    "milestone": "M1: base Mochi, dogfoodable (2026-12-08)"
-  },
-  {
-    "group": "Agent surface (M1 round 2)",
-    "id": "C21",
-    "title": "Index without per-edit past lists (memory) and iterative recursions, so forge reads run in the browser",
-    "owner": "— (agent stopped 2026-12-08)",
-    "state": "canstart",
-    "blocked_on": "",
-    "dep": [],
-    "stages": [
-      14
-    ],
-    "crit": false,
-    "done_when": "docs/wasm-spike.md with build status, wasm size, load time and peak memory in node and Chrome vs native",
-    "evidence": "spike: 2.1 MB wasm, byte-identical answers; index 1.3-1.6 GB from 51M past-list cells"
-  },
-  {
-    "group": "Agent surface (M1 round 2)",
-    "id": "C22",
-    "title": "mogi import keeps the commit subject as intent and the author name as agent",
-    "owner": "—",
-    "state": "canstart",
-    "blocked_on": "",
-    "dep": [
-      "C6"
-    ],
-    "stages": [
-      15
-    ],
-    "crit": false,
-    "done_when": "imported changes show the commit subject and author name in the forge; GetPut still proved",
-    "evidence": ""
-  },
-  {
-    "group": "Agent surface (M1 round 2)",
-    "id": "C23",
-    "title": "The fleet develops in Mochi: every agent works in a Mochi workspace from mochi.kirancodes.me and lands with mochi land --remote; no git merges",
-    "owner": "lead",
-    "state": "active",
-    "blocked_on": "",
-    "dep": [
-      "C18",
-      "C19"
-    ],
-    "stages": [
-      11,
-      13
-    ],
-    "crit": true,
-    "done_when": "every new agent task starts from mochi workspace new --remote and lands through mochid; per-agent landings, stale flags and conflicts show in the forge; GitHub only receives the hourly mirror",
-    "evidence": "agents land their own work in Mochi: e1-claude 10, 22; m1-search 16; c16 18-21; agent-ux 23-25; lead 8-14; box deploys from Mochi head; clients rebuilt from Mochi head"
-  },
-  {
-    "group": "Agent surface (M1 round 2)",
-    "id": "C24",
-    "title": "Fewer tokens for agents using Mochi: precise stale flags for Python, self-contained land reports, mochi refresh, agent skill and hooks",
-    "owner": "agent-ux (MBP, second)",
-    "state": "active",
-    "blocked_on": "",
-    "dep": [
-      "C23",
-      "E1"
-    ],
-    "stages": [
-      8,
-      16
-    ],
-    "crit": true,
-    "done_when": "stale-flag precision measured on the pilot; reports self-contained; refresh lands; skill+hooks in the harness; next pilot pair shows the token effect",
-    "evidence": "mochi:23 resolve clears re-created stale reads; 24 self-contained land reports; 25 skill + hooks"
-  },
-  {
-    "group": "Proof-aware (Lean)",
-    "id": "C15a",
-    "title": "Lake build outputs as derived data: .olean/.ilean/traces addressed by input hashes, built once and shared by every workspace (mochi build-cache)",
-    "owner": "— (agent stopped 2026-12-08)",
-    "state": "canstart",
-    "blocked_on": "",
-    "dep": [
-      "C15"
-    ],
-    "stages": [
-      10
-    ],
-    "crit": false,
-    "done_when": "a fresh workspace of Mochi's own repo gets every olean from the shared cache with no rebuild; a cache entry is used only when its input hashes match (stated and proved over the cache model; Lake's trace hashing in the TCB); measured cold vs cached build time on the box",
-    "evidence": "mochi build-cache get/put (docs/build-cache.md). Proved (spec/Mochi/BuildCache/Proof.lean): valid_recorded + get_sound (an entry is used only when its recorded input hashes, transitively, equal the workspace's; any index text), plan_nodup, plan_good_iff, put_valid/put_ordered/put_get. Brute force tools/build_cache_check.py; e2e tools/build_cache_test.sh; Lake trace hashing, olean portability, import scanner in TCB.md. Box: cold 46.8 s vs get 1.5 s + build 1.5 s = 2.9 s (16x); MBP: cold 48.6 s vs local --dir cache 5.4 s. Cache live at https://mochi.kirancodes.me/build-cache (filled by hand; after-land hook is the lead's call)."
-  },
-  {
-    "group": "Proof-aware (Lean)",
-    "id": "C15b",
-    "title": "Build-graph read sets: a change's read set includes the modules its built files import (from Lake's dependency graph), so a stale flag fires when an imported module changed",
-    "owner": "— (agent stopped 2026-12-08)",
-    "state": "canstart",
-    "blocked_on": "",
-    "dep": [
-      "C15"
-    ],
-    "stages": [
-      8
-    ],
-    "crit": false,
-    "done_when": "land records module imports from lake as reads; a change whose imported module changed on main is flagged, proved sound against the import graph; tested on Mochi's spec/",
-    "evidence": ""
-  },
-  {
-    "group": "Proof-aware (Lean)",
-    "id": "C15c",
-    "title": "Typed merges for lean-toolchain and lake-manifest.json: a toolchain bump or dependency change is one structured change, and concurrent edits merge per field or conflict per field",
-    "owner": "— (agent stopped 2026-12-08)",
-    "state": "canstart",
-    "blocked_on": "",
-    "dep": [
-      "C15"
-    ],
-    "stages": [
-      3
-    ],
-    "crit": false,
-    "done_when": "manifest and toolchain merges are field-wise with a stated spec (brute force + proof); two agents bumping different deps merge cleanly, the same dep to different revs conflicts on that field only",
-    "evidence": ""
-  },
-  {
-    "group": "Evaluation",
-    "id": "D1",
-    "title": "Decide: change 84 alters arm C's tools mid-experiment (plain lands refused on a conflicted base, dropped items listed in conflicts, new refresh rules). PREREG note and re-run arm C?",
-    "owner": "Kiran",
-    "state": "accepted",
-    "blocked_on": "",
-    "dep": [],
-    "stages": [
-      16,
-      8
-    ],
-    "crit": true,
-    "done_when": "Kiran decides; e1 writes the PREREG amendment",
-    "evidence": "Kiran chose option (a): PREREG amendment, runs so far are the pilot, fresh comparison on the fixed version",
-    "accepted_at": "2026-12-08",
-    "accepted_by": "Kiran",
-    "accept_commit": "owner decision"
-  },
-  {
-    "group": "Evaluation",
-    "id": "D2",
-    "title": "Review the Cove link protocol spec (docs/link-protocol.md, mochi:80) and its open questions",
-    "owner": "Kiran",
-    "state": "accepted",
-    "blocked_on": "",
-    "dep": [],
-    "stages": [
-      18
-    ],
-    "crit": true,
-    "done_when": "Kiran approves or edits the spec before anything is built",
-    "evidence": "Kiran approved the plan with answers: timers/grace/real-time bounds, client and host restarts, tailnet lock, UDP from the start, lifecycle cases, hooks, account switching, order of work",
-    "accepted_at": "2026-12-08",
-    "accepted_by": "Kiran",
-    "accept_commit": "owner decision"
-  },
-  {
-    "group": "Evaluation",
-    "id": "D3",
-    "title": "Resolve semantics: 'resolution means seen, not survived' (a resolve could drop another change's code). Raised by agent-ux on Dec 7, dropped by the lead, hit by the E1 pilot C-r3",
-    "owner": "agent-ux",
-    "state": "accepted",
-    "blocked_on": "",
-    "dep": [],
-    "stages": [
-      8,
-      16
-    ],
-    "crit": true,
-    "done_when": "no landing or resolve drops another change's edit silently; conflicted main lists what to resolve; fresh/refresh work on it",
-    "evidence": "mochi:84 (No silent drops), deployed build 85"
-  },
-  {
-    "group": "Evaluation",
-    "id": "D4",
-    "title": "Arm C skill (tools/agent/skill/mochi/SKILL.md) does not describe the new refusal and the dropped items",
-    "owner": "agent-ux",
-    "state": "canstart",
-    "blocked_on": "",
-    "dep": [],
-    "stages": [
-      16
-    ],
-    "crit": true,
-    "done_when": "skill updated after D1 is decided",
-    "evidence": "raised by agent-ux, 2026-12-08"
-  },
-  {
-    "group": "Cove link",
-    "id": "D5",
-    "title": "Decide: when a session's program is killed (pkill) or exits while the host is up, restart it automatically, or wait for a click / `cove restart`? (proposal: wait; agents auto-resume only after a host reboot)",
-    "owner": "Kiran",
-    "state": "decide",
-    "blocked_on": "",
-    "dep": [],
-    "stages": [
-      18
-    ],
-    "crit": false,
-    "done_when": "Kiran picks; Spec §5 `auto` applies to kills too or not",
-    "evidence": "docs/link-protocol.md rev 2"
-  },
-  {
-    "group": "Cove link",
-    "id": "D6",
-    "title": "Decide (TCB): the link's C shim (pty creation, raw termios, Unix sockets with peer uid, sleep-counting clocks) joins docs/TCB.md; Lean's Std.Internal.UV (UDP, timers) is an internal API we wrap",
-    "owner": "lead",
-    "state": "accepted",
-    "blocked_on": "",
-    "dep": [],
-    "stages": [
-      18
-    ],
-    "crit": false,
-    "done_when": "lead agrees or asks for a smaller shim",
-    "evidence": "docs/link-protocol.md rev 2",
-    "accepted_by": "lead",
-    "accepted_at": "2026-12-09",
-    "decision": "Lead, 2026-12-09: yes, the C shim goes in the trusted base, limited to pty creation, raw termios and Unix sockets; each function a one-line contract in docs/TCB.md and a test; nothing else in C."
-  },
-  {
-    "group": "Cove link",
-    "id": "L1",
-    "title": "Prove the link statements: Spec §1 stream (timed), §3 send, §5 lifecycle, §2 mux; no sorry left in spec/Mochi/Link/Spec.lean",
-    "owner": "link",
-    "state": "active",
-    "blocked_on": "lead: accept",
-    "dep": [],
-    "stages": [
-      18
-    ],
-    "crit": true,
-    "done_when": "lake build MochiLinkSpec with no sorry; #print axioms standard; link_check.py all passes",
-    "evidence": "all Spec statements proved, standard axioms only (lake build MochiLinkSpec; #print axioms); link_check.py all passes"
-  },
-  {
-    "group": "Cove link",
-    "id": "L2",
-    "title": "Claude Code adapter in Lean (cove-link hook: typed events, UserPromptSubmit commit point with the durable msg table) over the current ssh carrier",
-    "owner": "link",
-    "state": "active",
-    "blocked_on": "lead: accept; Kiran: run hooks/install-cove-link.sh on the Mac and hosts (not done for her)",
-    "dep": [
-      "L1"
-    ],
-    "stages": [
-      18
-    ],
-    "crit": true,
-    "done_when": "vanished/unsubmitted messages end as submitted or failed; checked against Spec §3",
-    "evidence": "host side landed: cove-link hook/send/status/expire (spec/CoveLink.lean) over the proved table core Mochi.Link.Adapter (deliver_step, hook_step, expire_step); tools/cove_link_test.sh passes incl. 8 concurrent hooks submitting once. Cove side: kitty branch link-l2 (e65fb2fa9): cove-remote local-send is the typed send (submitted / failed / typed), hooks/install-cove-link.sh; go test passes; harness versions (Kiran): unknown events typed unknown and never fatal, a SessionStart probe with pty fallback (adapter/degraded), tools/adapter_contract.sh claude passes on 2.1.340"
-  },
-  {
-    "group": "Cove link",
-    "id": "L3",
-    "title": "cove-link daemon/hold/attach in Lean: UDP carrier on the tailnet, multiplexed link, rings as files, burst reassembly proved to refine the model's frame",
-    "owner": "link",
-    "state": "active",
-    "dep": [
-      "L1"
-    ],
-    "stages": [
-      18
-    ],
-    "crit": true,
-    "done_when": "replaces cove-remote for one host; Spec §1-2 hold of the implementation",
-    "evidence": "so far: proved wire codec (Wire.lean: decode_encode, unpack_pack, group_fits) and engine refinement (Impl.lean: write/recvAck/resend/recvData refine the model; recvData_chunks = in-order burst reassembly); UDP carrier self-test (cove-link selftest udp) passes 0-60% loss with duplicates. Next: out-of-order reassembly (proved), adaptive rto/AIMD, rings as files, mux, daemon. C shim landed per D6 (c/cove_link.c, TCB.md contracts, linkshim_test all 18 checks). Clocks stay out of C: Linux hosts lose suspended time on the timers (one rto late after resume, never early loss); wall-clock jump detection is a follow-up. hold/attach/ls on one host (CoveLink/Hold.lean, frames resize/exit, takeMsg_frameMsg proved), tools/cove_hold_test.sh passes (reattach replays 20000 lines in order once). Next: ring as a file, daemon + UDP remote attach, mux."
-  },
-  {
-    "group": "Cove link",
-    "id": "L4",
-    "title": "mochid over the link: `mochi land --remote` as a ctl request; land_twice shown an instance of Idem.Lawful",
-    "owner": "link",
-    "state": "canstart",
-    "blocked_on": "",
-    "dep": [
-      "L3"
-    ],
-    "stages": [
-      18,
-      11
-    ],
-    "crit": false,
-    "done_when": "retries over the link land once",
-    "evidence": "docs/link-protocol.md rev 2"
-  },
-  {
-    "group": "Cove link",
-    "id": "L5",
-    "title": "Turn on Tailnet Lock (`tailscale lock init` with Kiran's signing nodes)",
-    "owner": "Kiran",
-    "state": "canstart",
-    "blocked_on": "",
-    "dep": [],
-    "stages": [
-      18
-    ],
-    "crit": false,
-    "done_when": "`tailscale lock status` shows lock enabled on every Cove host",
-    "evidence": "docs/link-protocol.md rev 2"
-  },
-  {
-    "id": "D7",
-    "state": "accepted",
-    "title": "Decide: E2 (PFR) first real pair: scope and timing",
-    "detail": "e2-pfr (change 83) proposes pfr-s1 (32 blueprint nodes, 41 theorems, 486 proof lines): about 8-20M tokens per run, 14-35% of the week per run, so a pair will not fit before the reset on 2026-12-13. A smaller slice of 8-10 easy obligations costs about 3-5M (5-9%) per run. Also open: run arm A dry run (~0.9M, ~1.5%) after the reset; whether the protocol says claim one obligation at a time (in the dry run a1 claimed all three). Leakage: PFR proofs are public, recorded in every task file.",
-    "decision": "Kiran, 2026-12-08: \"let us pick a slice of 3 hard lemmas? git vs mochi. use one of the other profiles <10% usage cap. idk about the choice for protocol say claim one lemma at a time - realistic of agents using mochi\". Lead reading: one pair (git arm A, Mochi arm C) on 3 hard PFR lemmas, run on a different account from E1 with a 10% cap of that account; no claim-one-at-a-time rule, agents use the queue as they would."
-  },
-  {
-    "id": "D8",
-    "state": "accepted",
-    "title": "Decide: the eval budget leaves out 3 dry runs, which puts spend at about 42.8% against the 40% cap",
-    "detail": "Checked by the lead 2026-12-08: /root/e1-status.json counts 10 runs (25.31M raw, 21.13M weighted = 37.29%). The runs directory has 13 runs that spent tokens; the 3 left out are e1-dry-C-W0 r1 (2.20M), r2 (0.69M) and e1-dry-C-W4 r1 (0.87M), 3.76M raw, about 3.1M weighted. Counted, spend is about 24.3M weighted, about 42.8%. The fresh git run e1-0933-A (about 2M, 3.5 points) is held until Kiran decides: count dry runs and raise the cap, or stop E1 runs until the reset on 2026-12-13.",
-    "decision": "Kiran, 2026-12-08: \"skip the git run yeah; and write up E1 yeah\". The fresh git run e1-0933-A is cancelled; E1 spending stops at about 42.8% (dry runs counted); E1 is written up against the pilot git runs r0, r3, r4."
-  },
-  {
-    "id": "D9",
-    "state": "accepted",
-    "owner": "Kiran",
-    "group": "Evaluation",
-    "crit": true,
-    "title": "Decide/do: log the box's eval user into the second Claude account, so the E2 pair (D7) can run off E1's account",
-    "detail": "Blocks D7. On the box, the eval user (evals) has one logged-in agent-profile, `second`, which is E1's account (over its cap, D8). The other account (the MBP's other logged-in profile, not `second`) has no login there. As root on the box, type:\n  su - evals -c 'agent-profile add e2 && agent-profile login e2'\nIn the Claude session that opens: /login, choose the Claude subscription, sign in in the browser with the other account (not the one E1 uses), paste the code back, then /exit. Check with: su - evals -c 'agent-profile list' (shows `e2  logged in'). e2-pfr then runs the pair with --profile e2, metered on its own (E1's budget bar now counts only `second` runs, change in this landing) with a hard stop at 10 points of that account's week (status-line seven_day) and a token cap.",
-    "done_when": "`agent-profile list` as evals shows e2 logged in to the non-E1 account; e2-pfr then runs D7's pair",
-    "accepted_by": "lead",
-    "accepted_at": "2026-12-09",
-    "decision": "Kiran logged the box into the basis account (2026-12-08). E2 runs on basis with a hard stop at 30% of the week."
-  },
-  {
-    "id": "D10",
-    "state": "accepted",
-    "owner": "Kiran",
-    "group": "Evaluation",
-    "crit": false,
-    "title": "Decide: risks of the E2 pair (D7) to accept or change before it runs",
-    "detail": "(1) Tokens per week-% on the second account are unknown until measured; on E1's account 1% = about 0.57M weighted. e2-pfr stops at 9 points above the week figure at the start (the status line's figure is coarse and lags) and at 5.5M weighted tokens, whichever comes first. (2) Leakage: PFR's proofs are public and the dry run's agent reproduced three in two minutes; recorded in every task and outcome. (3) Arm C's W4 landing runs `mochi refresh` before the facts gate (as arm A's land rebases); without it a merged landing shows false theorems_lost/new_axioms flags. This is a harness choice not in PREREG; accept as an amendment or say to drop it. (4) Each arm C landing spends about 2.5 min elaborating (leanfacts), which arm A does not; it counts in wall time. (5) Arm A's dry run (about 0.9M) runs first only if the pair's estimate still fits the 10%.",
-    "done_when": "Kiran accepts or changes (1)-(5)",
-    "accepted_by": "lead",
-    "accepted_at": "2026-12-09",
-    "decision": "Kiran, 2026-12-08: the E2 risks are fine, except slow landings: \"Mochi should be blazing fast\". That became C26."
-  },
-  {
-    "group": "Cove link",
-    "owner": "link",
-    "blocked_on": "",
-    "dep": [
-      "L1"
-    ],
-    "stages": [
-      18
-    ],
-    "crit": true,
-    "done_when": "vanished/unsubmitted messages end as submitted or failed; checked against Spec §3",
-    "evidence": "cove-link codex start/watch and the typed send through Codex app-server (turn/start with clientUserMessageId; reply = ack; history check after a 5 s settle on retry or lost reply), proved commit_step; tools/adapter_contract.sh codex passes on 0.174 (exactly one user message after a lost-ack retry; send into a busy thread; codex resume shows the thread). Cove side: kitty link-l2 0d77cff4e (hooks/cove-codex.sh, local-send answers). Hooks for Codex wait on D11.",
-    "id": "L6",
-    "title": "Codex adapter in Lean: typed events from the Codex app-server (turn/started, turn/completed, thread/status/changed, rate_limits), typed send via turn/start or turn/steer with the reply as the ack, CODEX_HOME account switching, resume by codex resume <id>",
-    "detail": "Designed in docs/link-protocol.md section 5 (event table and send) but had no board item until Kiran asked, 2026-12-08. Same exactly-once statement as L2: each SEND is submitted at most once and acknowledged. Many of Kiran s aws-dev termlings run codex.",
-    "state": "active",
-    "deps": [
-      "L2"
-    ]
-  },
-  {
-    "group": "Cove link",
-    "owner": "link",
-    "blocked_on": "",
-    "dep": [
-      "L1"
-    ],
-    "stages": [
-      18
-    ],
-    "crit": true,
-    "done_when": "vanished/unsubmitted messages end as submitted or failed; checked against Spec §3",
-    "evidence": "host side landed: cove-link hook/send/status/expire (spec/CoveLink.lean) over the proved table core Mochi.Link.Adapter (deliver_step, hook_step, expire_step); tools/cove_link_test.sh passes incl. 8 concurrent hooks submitting once. Next: Cove side in kitty (branch link-l2): install the hook, cove-remote send via cove-link",
-    "id": "L7",
-    "title": "opencode adapter in Lean: session.* events, POST /api/session/{id}/prompt as send, a separate server per account, resume by opencode --session <id>",
-    "detail": "Designed in docs/link-protocol.md section 5; scheduled after L6.",
-    "state": "canstart",
-    "deps": [
-      "L2"
-    ]
-  },
-  {
-    "id": "D12",
-    "state": "accepted",
-    "title": "Decide: production mochid restarts every ~40 s: one client keeps retrying a request whose planning grows past the 8 GB cap",
-    "detail": "Seen by mochid2 2026-12-08: from 23:34 UTC, journalctl -u mochid shows 'a landing exceeded the memory cap while being planned; exiting' 43 times in two hours, about every 35-40 s, and still going at 00:21 UTC. Each exit gives a few seconds of 502 (my own mochi refresh hit one). Ordinary landings still get through between restarts (103 and 104 did). The repetition suggests a client retrying one oversized request. The box has no Caddy access log, so I could not tell which agent. Options: find and stop the client (an access log on /api/v1 would show it); make the client treat 'exceeded the server's memory cap' as final instead of retrying; and the underlying planning cost (D10). Lead, 2026-12-08: the request was mochi conflicts --remote, run in a loop by link-protocol (stopped); mochi conflicts alone exceeds the 8 GB planning cap and restarts mochid, reproduced by the lead from a fresh workspace. Fix: make conflicts cheap, or refuse it without killing the daemon.",
-    "accepted_by": "lead",
-    "accepted_at": "2026-12-09",
-    "evidence": "Change 111 (conflicts/resolve expand the store once, items_eq_itemsF) deployed in build 114. conflicts on main: 21 s, daemon peak 3.9 GB, no restart. resolve F417 landed as change 115 in 80 s, peak 5.0 GB. Memory still grows with history: C27."
-  },
-  {
-    "id": "D13",
-    "state": "active",
-    "title": "Decide: Cove imports correctly but mochid cannot serve it yet: planning a one-line landing needs more than 8 GB (over 100 GB for full history)",
-    "detail": "mochid2, 2026-12-08. The full-history import is done: 16,894 changes, 290 MB of objects, on the MBP in ~/mochi-import/cove (4.5 h). mogi export gives the cove tip's contents exactly. Mochi keeps no exec bits or symlinks (68 executables and 1 symlink in Cove), so the mirror now restores the parent's mode for unchanged files (keepmodes, landed with this item); with it the export tree is the tip tree 945c789f and the first mirror run pushes nothing. Measured on the box with the unframe fix in this landing (a scratch daemon, not the live unit): boot 64 s, 22 GB resident at idle (mochid-project@.service has MemoryMax=16G), workspace new 192 s, a one-line README landing over the 8 GB planning cap in 10 s. With the cap raised it grew to 106 GB and the kernel OOM-killed it (production was not touched). A 200-commit store (50 MB) is no better: boot 7.7 s, workspace 70 s, the same landing still over 8 GB. The cost is the daemon holding bytes as List UInt8 and planning over the whole store, not history length. /srv/projects/cove is still empty and serving. Options: (a) daemon work so memory scales with the change, not the store (ByteArray-backed objects, a plan that does not copy the store), then load the full-history store; (b) leave cove empty until then; (c) put Cove's 1271-file tree in a tip-only store now (also expected to exceed the cap, from the 200-commit result). Recommend (a), as its own task. The store is ready to copy when it lands.",
-    "owner": "mochid2",
-    "blocked_on": "",
-    "dep": [
-      "C27"
-    ]
-  },
-  {
-    "id": "C25",
-    "group": "Proof-aware (Lean)",
-    "state": "canstart",
-    "owner": "—",
-    "dep": [
-      "C26"
-    ],
-    "crit": false,
-    "title": "Per-declaration read sets: a change reads and writes declarations, so stale flags and merges work per declaration",
-    "done_when": "two agents proving different lemmas in one file land without conflict; stale flags per declaration, proved; touches the verified core, statements first",
-    "detail": "Kiran approved 2026-12-08."
-  },
-  {
-    "id": "C26",
-    "group": "Agent surface (M1 round 2)",
-    "state": "active",
-    "owner": "landspeed (MBP)",
-    "dep": [],
-    "crit": true,
-    "title": "Landings blazing fast: per-declaration statement fingerprints from .olean, every landing step timed",
-    "done_when": "proof-only landing statement check in milliseconds with soundness proved; timing for every landing step before and after",
-    "evidence": "Step 1 landed as change 113: PFR statement check 112-148 s down to 8.3 s, facts byte-identical. Step 2 landed as change 118: olean fingerprints, proved complete and exact, 4-5 ms on PFR; a weakened definition with the statement's text unchanged is flagged (the elaborated gate missed it). Step 3 lands with this entry: mochi land runs `leanfacts statements` (fallback `write-all` on exit 4), P2/P3 facts from the same .olean files (factscheck olean: 526/526 equal on PFR), fingerprint flags added to P1 (withFp, proved never weaker); E2 arm C reads only a harness-owned build (PREREG amendment 2026-12-09). PFR one-lemma landing: mochi land 110 s before, 6.3 s now (P1 check 4 ms, P1-P3 5.6 s) plus a 5 s harness build. Deploy of leanfacts and mochi to the E2 env is between runs only.",
-    "detail": "Kiran 2026-12-08."
-  },
-  {
-    "id": "C27-D",
-    "group": "Agent surface (M1 round 2)",
-    "state": "decide",
-    "owner": "Kiran",
-    "dep": ["C27"],
-    "crit": true,
-    "title": "C27: may the daemon's landing reply be proved a refinement on built stores rather than equal to runA?",
-    "detail": "mochid2, 2026-12-09. The landing report without the replay (reportDataF) agrees with the engine's only on stores built by mochi commands (the Twin invariant: the fast head is faithful to the reference content), not on every FState. So it cannot be swapped in with @[csimp] under runA_eq_runAF and runAOnF_eq, which are unconditional equalities. Using it needs a new path (landReplyOfF, landCheckedOnF, runAOnF2, agentOn on it) with new theorems: its replies equal runA's whenever Twin holds (reportDataF_spec + reportData_spec), and the daemon keeps Twin. No existing statement changes, but what the deployed binary is proved to do moves from 'equal to runA on every input' to 'equal to runA on stores built by mochi commands', which is every store mochid serves. The alternative (keep the unconditional equality) keeps the replay, which does not fit Cove (more than 54 GB). Recommendation: allow the refinement. Waiting on Kiran before wiring it in."
-  },
-  {
-    "id": "C27",
-    "group": "Agent surface (M1 round 2)",
-    "state": "active",
-    "owner": "mochid2 (MBP)",
-    "dep": [
-      "C18"
-    ],
-    "crit": true,
-    "title": "Projects of Cove size in bounded memory: planning bounded by the change and its read set, not history",
-    "done_when": "Kiran, 2026-12-09 (replaces the 2 GB and 8 GB targets; the bar is git): (1) the daemon holds no history resident, so its memory does not grow with history (indexed on disk, read on demand); (2) each request uses memory in proportion to the change and its read set, not the repo; (3) on the same history, Mochi at or below git on memory for one-line push vs landing, clone, log, file view, blame vs provenance, with time and peak RSS side by side; (4) the same landing and reads on Cove prefixes of 1k, 4k and 16.9k changes give a flat memory curve. Verified, statements unchanged.",
-    "detail": "Kiran: top priority (2026-12-08). Next step: plan from state the daemon keeps (flags, open items), proved equal to the full replay. mochid2, 2026-12-09, measured on the Cove import (box, capped scratch scope; production untouched): loading the store leaves 14.6 GB resident (peak 19 GB), and a one-line landing went past 60 GB and was OOM-killed in its scope. What grows with history, largest first. Planning: (1) a landing reloads the whole store from bytes four times (Fast.run for the snapshot, again for the merge, p4Files, reportData), each 15-19 GB on Cove, and copies the 290 MB object list as List UInt8 between them; (2) reportData and items expand the store with every op's past and replay all 16,894 changes through the engine. Resident: (3) per-change ancestor sets (Env.anc): 142.7M elements, quadratic, as each merge rebuilds a full set; (4) per-change snapshot maps (snaps): 13.7M entries, as HashMap copies per change. Plan: M1 plan a landing on the daemon's loaded state plus the batch (load_append), with no reload; M2 the landing report from that state, proved equal to the engine's (Faithful, staleBy_iff, FlagsOK); M3 items without replay; M4 shared ancestor sets and persistent snapshot maps; M5 an over-cap request refused without stopping the daemon. Tools: confprof STORE stats (what the state holds), landprof prints RSS per phase on Linux. M1 landed (mochid2, 2026-12-09): a landing is planned on the loaded state (landCheckedOn, runAOnF; landCheckedOn_eq and runA_eq_runAF prove it equal to landChecked whenever st is the load of the bytes; the daemon uses it, planOn_agent reproved). Measured on Cove (box, capped scope), phase by phase after the load (5.7 GB resident): P4 0 ms, snapshot 2.6 s (+0.5 GB), extend and merge 0.1 s, the thin store (storeOfT, no op pasts) 0.7 s. Expanding the store with op pasts (storeOf) then passes 54 GB: each op's past lists every earlier op at its key, quadratic in a file's history. The report's engine replay and the reply's other uses of the store need it, so a Cove landing still OOMs at 60 GB. Next, M2: the report from the fast state (flags, staleBy, conflicts; reportData_spec reproved through Faithful and a Good invariant generalised from file keys to every lines key), and the reply on the thin store. | mochid2, 2026-12-09, M2 proved, not yet wired in: reportDataF builds the landing report from the loaded state (the head after the landing, the store without op pasts), with no replay. reportDataF_spec gives it the same conclusion as reportData_spec, using a new invariant (Shaped/built_shaped: a built store writes only the tree and files). Under Kiran's rule, existing definitions and statements are unchanged: reportData, landReplyOf and runAF keep the replay, and the diff against base 121 removes no line. Cove (box, landprof fast): load 42 s / 5.7 GB resident; after it, snapshot 2.6 s and report 4.1 s (the replay passed 54 GB), about +0.5 GB. Main copy: report 47 ms where the replay took 19.7 s. Next: wiring it in needs C27-D; then the reply on the store without pasts (declFlags, spanTab and dropped read no past), M3 conflicts and resolve, M5 a whole-request memory cap, and a journal line per request with its kind, time and peak (lead, from build 124's 9.0 GB peak outside planning). | mochid2, 2026-12-09, git baseline on Cove (box, local bare clone of /srv/mirrors/cove, 19,063 commits, 78 MB; time and peak RSS): clone 0.13 s / 45 MB, log 0.12 s / 27 MB, log of one file 0.13 s / 80 MB, file view 0.00 s / 6 MB, blame 0.07 s / 39 MB, push of a one-line commit 0.02 s / 17 MB. Mochi today: loading the store takes 42 s and 5.7 GB, so targets (1) to (4) need a different store, not tuning. Plan, each step new functions proved equal to projections of FState.load (existing statements unchanged): S1 an on-disk index next to objects and log: change id to offset, main order, per key the writers on main and the head's content (rewritten per landing), dependency adjacency with generation numbers, so reachability no longer needs the resident ancestor sets (anc, 142.7M elements). S2 reads through the index (head at a key, one change, staleness of one change), each proved equal to the same read of the loaded state. S3 landing and conflicts or resolve planned from S2 reads only: memory in proportion to the change, its read set and the keys it writes. S4 mochid keeps only the index's file handles and a bounded cache; journal line per request (kind, ms, peak RSS); a cap on the whole request that refuses it and keeps the daemon up. S5 the benchmark table against git and the 1k/4k/16.9k scaling run. C27-D (refinement under Twin) applies to S2 too: index reads agree with the loaded state only on stores the index was built from."
-  },
-  {
-    "id": "C27-B1",
-    "group": "Agent surface (M1 round 2)",
-    "state": "active",
-    "owner": "mochid2 (MBP)",
-    "dep": [
-      "C27"
-    ],
-    "crit": false,
-    "title": "LandProf.lean did not build after change 111 (land API change)",
-    "done_when": "lake build landprof succeeds on head",
-    "evidence": "Change 119 (mochid2) says landprof builds again. Checked by landspeed on head 121 (MBP, v4.34.1): lake build landprof succeeds. Close when accepted.",
-    "detail": "Found by landspeed 2026-12-09 while landing C26 step 2 (head 114-117: LandProf.lean:32 and :46, a type mismatch on the land report's callback)."
-  },
-  {
-    "id": "D14",
-    "group": "Evaluation",
-    "state": "accepted",
-    "owner": "Kiran",
-    "crit": true,
-    "dep": [
-      "E2"
-    ],
-    "title": "Decide: E2 arm C would take basis past the 30% stop",
-    "detail": "Arm A ran on basis: stopped at its 2.25M token cap with 2 of 3 PFR lemmas closed (chain_rule′ still sorry). The pair has spent 2.77M; basis went from about 21% to 28% (dashboard 2026-12-09 06:43 UTC), about 0.4M tokens a point. Arm C at the same 2.25M cap would take basis to about 33-34%. Options: (a) run arm C at 2.25M and accept about 34%; (b) stop the pair here and report arm A only; (c) rerun both arms later with a cap that lets them finish (4-6M each, about 12-15 points each) on kirang01 or after basis resets on Dec 14.",
-    "done_when": "Kiran picks (a), (b) or (c)",
-    "accepted_by": "lead",
-    "accepted_at": "2026-12-09",
-    "decision": "Kiran, 2026-12-09: \"let's run arm c please I approve\". Option (a): arm C at the same 2.25M cap; basis may reach about 34%."
-  },
-  {
-    "group": "Cove link",
-    "id": "D11",
-    "title": "Decide (Kiran): Codex hooks need your one-time trust approval. OK to add the cove-link hooks to ~/.codex/config.toml (and each account CODEX_HOME), then approve them in the hooks review screen when Codex asks?",
-    "owner": "Kiran",
-    "state": "accepted",
-    "dep": [],
-    "stages": [
-      18
-    ],
-    "crit": false,
-    "done_when": "Kiran says yes or no; if yes, the hooks are installed and she approves them once per CODEX_HOME",
-    "evidence": "Codex 0.174 gates new hooks behind a trust review (a trusted_hash per hook in config.toml). I will not write the hash myself: that would bypass the review. Without the hooks, the Codex typed send rests on the turn/start reply plus a history check (docs/link-protocol.md §4), which trusts that a turn/start on a dead connection either shows up within the wait or never runs. With them, the UserPromptSubmit hook blocks failed messages exactly as for Claude Code.",
-    "decision": "Kiran, 2026-12-08 (via the lead): approved. Hooks added to ~/.codex/config.toml on the MBP (the only CODEX_HOME there) via ~/.codex/hooks/cove-link-hook.sh for SessionStart, UserPromptSubmit, Stop; Kiran trusts them in Codex's hooks review."
-  }
+ {
+  "group": "Merge theory (proved)",
+  "id": "Q1",
+  "title": "Lines: graggle ⇔ serial spec (graggle_iff_spec)",
+  "owner": "prove-* team",
+  "state": "accepted",
+  "blocked_on": "",
+  "dep": [],
+  "stages": [
+   2
+  ],
+  "crit": true,
+  "done_when": "no sorry, std axioms, 111k brute-force histories agree",
+  "accepted_at": "2026-11-15T19:30",
+  "evidence": "d7f034a",
+  "accept_commit": "d7f034a",
+  "accepted_by": "lead (integrator): full lake build on main + #print axioms",
+  "milestone": "M1: base Mochi, dogfoodable (2026-12-08)"
+ },
+ {
+  "group": "Merge theory (proved)",
+  "id": "Q2",
+  "title": "Incremental graggles: commute, adequacy, unrecord",
+  "owner": "prove-incr",
+  "state": "accepted",
+  "blocked_on": "",
+  "dep": [
+   "Q1"
+  ],
+  "stages": [
+   2
+  ],
+  "crit": true,
+  "done_when": "commute + adequacy + unrecord proved",
+  "accepted_at": "2026-11-15T21:20",
+  "evidence": "664f2a9",
+  "accept_commit": "664f2a9",
+  "accepted_by": "lead (integrator): full lake build on main + #print axioms",
+  "milestone": "M1: base Mochi, dogfoodable (2026-12-08)"
+ },
+ {
+  "group": "Merge theory (proved)",
+  "id": "Q3",
+  "title": "Trees: files, dirs, renames (tree_iff_spec)",
+  "owner": "prove-tree",
+  "state": "accepted",
+  "blocked_on": "",
+  "dep": [],
+  "stages": [
+   2
+  ],
+  "crit": true,
+  "done_when": "tree_iff_spec proved; 35k histories agree",
+  "accepted_at": "2026-11-15T21:20",
+  "evidence": "a90bf3b",
+  "accept_commit": "a90bf3b",
+  "accepted_by": "lead (integrator): full lake build on main + #print axioms",
+  "milestone": "M1: base Mochi, dogfoodable (2026-12-08)"
+ },
+ {
+  "group": "Merge theory (proved)",
+  "id": "Q4",
+  "title": "Store: pushouts + snapshot refinement (head_eq_content)",
+  "owner": "prove-store",
+  "state": "accepted",
+  "blocked_on": "",
+  "dep": [
+   "Q1"
+  ],
+  "stages": [
+   4
+  ],
+  "crit": true,
+  "done_when": "union_isPushout, head_eq_content proved",
+  "accepted_at": "2026-11-15T21:20",
+  "evidence": "18f44e6",
+  "accept_commit": "18f44e6",
+  "accepted_by": "lead (integrator): full lake build on main + #print axioms",
+  "milestone": "M1: base Mochi, dogfoodable (2026-12-08)"
+ },
+ {
+  "group": "Executable core (M1)",
+  "id": "C1",
+  "title": "Landing engine: flags, undo, gates, indexed, land_cost",
+  "owner": "m1-land",
+  "state": "accepted",
+  "blocked_on": "",
+  "dep": [
+   "Q4"
+  ],
+  "stages": [
+   7
+  ],
+  "crit": true,
+  "done_when": "refines Spec/Landing; land_cost O(change)",
+  "accepted_at": "2026-11-28T13:00",
+  "evidence": "74e9158",
+  "accept_commit": "74e9158",
+  "accepted_by": "lead (integrator): full lake build on main + #print axioms",
+  "milestone": "M1: base Mochi, dogfoodable (2026-12-08)"
+ },
+ {
+  "group": "Executable core (M1)",
+  "id": "C2",
+  "title": "Core store + mochi CLI, all theorems proved, SHA-256 objects",
+  "owner": "m1-core",
+  "state": "accepted",
+  "blocked_on": "",
+  "dep": [
+   "Q4"
+  ],
+  "stages": [
+   6
+  ],
+  "crit": true,
+  "done_when": "no sorry; TCB = I/O only",
+  "accepted_at": "2026-11-28T14:30",
+  "evidence": "b9ee9c1",
+  "accept_commit": "b9ee9c1",
+  "accepted_by": "lead (integrator): full lake build on main + #print axioms",
+  "milestone": "M1: base Mochi, dogfoodable (2026-12-08)"
+ },
+ {
+  "group": "Executable core (M1)",
+  "id": "C3",
+  "title": "Proved fast layer: one-line edit to 6,000-line file in 50–70 ms",
+  "owner": "m1-core",
+  "state": "accepted",
+  "blocked_on": "",
+  "dep": [
+   "C2"
+  ],
+  "stages": [
+   6
+  ],
+  "crit": true,
+  "done_when": "twin_outputs proved; mochi runs the fast layer; <100 ms measured",
+  "accepted_at": "2026-12-03T11:00",
+  "evidence": "ac5f8dc",
+  "accept_commit": "ac5f8dc",
+  "accepted_by": "lead (integrator): full lake build on main + #print axioms",
+  "milestone": "M1: base Mochi, dogfoodable (2026-12-08)"
+ },
+ {
+  "group": "Executable core (M1)",
+  "id": "C4",
+  "title": "Core: head checkpoint so load doesn't replay the log",
+  "owner": "m1-core",
+  "state": "accepted",
+  "blocked_on": "",
+  "dep": [
+   "C3"
+  ],
+  "stages": [
+   6
+  ],
+  "crit": false,
+  "done_when": "load cost independent of history length, refinement proved",
+  "evidence": "checkpoint format v2 + ByteArray codec, runC_refines proved; merged 18e5ecb",
+  "accepted_at": "2026-12-05T15:40",
+  "accept_commit": "18e5ecb",
+  "accepted_by": "lead (integrator): full lake build on main",
+  "milestone": "M1: base Mochi, dogfoodable (2026-12-08)"
+ },
+ {
+  "group": "Executable core (M1)",
+  "id": "C11",
+  "title": "Tombstone compaction behind a horizon; changes older than it must rebase",
+  "owner": "m1-core",
+  "state": "accepted",
+  "blocked_on": "",
+  "dep": [
+   "C4",
+   "H2"
+  ],
+  "stages": [
+   1,
+   2,
+   6
+  ],
+  "crit": false,
+  "done_when": "spec: horizon = oldest base among open changes/workspaces; land refuses older bases with a rebase error; graggle_iff_spec and head_eq_content restated for compacted heads and proved; head size proportional to live file + open-change context",
+  "evidence": "compaction theorems proved; merged fb65df3; open: head size bound, twin restated after C12",
+  "accepted_at": "2026-12-05T15:46",
+  "accept_commit": "05e778c",
+  "accepted_by": "lead (integrator): full lake build on main",
+  "milestone": "M1: base Mochi, dogfoodable (2026-12-08)"
+ },
+ {
+  "group": "mogi (git)",
+  "id": "C5",
+  "title": "mogi HEAD import/export, SHA-1 28 MB/s, 173 repos 0 mismatches",
+  "owner": "m1-mogi",
+  "state": "accepted",
+  "blocked_on": "",
+  "dep": [],
+  "stages": [
+   15
+  ],
+  "crit": true,
+  "done_when": "put_get proved; sweep over ~/Documents/code 0 mismatches",
+  "accepted_at": "2026-11-28T14:00",
+  "evidence": "0f153ab",
+  "accept_commit": "0f153ab",
+  "accepted_by": "lead (integrator): full lake build on main + #print axioms",
+  "milestone": "M1: base Mochi, dogfoodable (2026-12-08)"
+ },
+ {
+  "group": "mogi (git)",
+  "id": "C6",
+  "title": "mogi full-history import into a Mochi store + GetPut",
+  "owner": "lead",
+  "state": "blocked",
+  "blocked_on": "sweep driver paused when the Air's disk filled; restart it from the MBP",
+  "dep": [
+   "C5",
+   "C2"
+  ],
+  "stages": [
+   15,
+   6
+  ],
+  "crit": true,
+  "done_when": "GetPut proved; history sweep (all commits) 0 mismatches",
+  "evidence": "sweep restarted on the box with the Linux fix (m1-mogi c1dbd1f-era commit); first repos ok"
+ },
+ {
+  "group": "mogi (git)",
+  "id": "C12",
+  "title": "Incremental fast snapshot (only changed files, no full re-flatten), Twin proof kept",
+  "owner": "m1-mogi",
+  "state": "active",
+  "blocked_on": "",
+  "dep": [
+   "C3"
+  ],
+  "stages": [
+   6,
+   15
+  ],
+  "crit": true,
+  "done_when": "Twin refinement proved for the incremental snapshot; emacs (116k commits) imports in practical time",
+  "evidence": "a3a783a workspace as ByteArray proved; emacs blocked on FState/ObjStore ByteArray (m1-core); sweep resuming on repos that fit"
+ },
+ {
+  "group": "mogi (git)",
+  "id": "C7",
+  "title": "Import every repo into one Mochi monorepo",
+  "owner": "—",
+  "state": "blocked",
+  "blocked_on": "C6",
+  "dep": [
+   "C6"
+  ],
+  "stages": [
+   15,
+   6
+  ],
+  "crit": true,
+  "done_when": "all repos under projects/<name>, exports match git per commit"
+ },
+ {
+  "group": "Hardening",
+  "id": "Q5",
+  "title": "Crash safety T10: crashfs-style model + WAL recovery theorem",
+  "owner": "prove-tree",
+  "state": "accepted",
+  "blocked_on": "",
+  "dep": [
+   "C2"
+  ],
+  "stages": [
+   5
+  ],
+  "crit": true,
+  "done_when": "recovery = acked prefix, under Ferrite-style fsync model; brute-force crash injection agrees",
+  "accepted_at": "2026-12-03T13:18",
+  "evidence": "59ee20b t10 proved (std axioms); merged 12-04",
+  "accept_commit": "59ee20b",
+  "accepted_by": "lead (integrator): full lake build on main + #print axioms",
+  "milestone": "M1: base Mochi, dogfoodable (2026-12-08)"
+ },
+ {
+  "group": "Hardening",
+  "id": "Q6",
+  "title": "t10_stable (recoveries agree) + crash-safe mochi recover",
+  "owner": "prove-tree",
+  "state": "accepted",
+  "blocked_on": "",
+  "dep": [
+   "Q5"
+  ],
+  "stages": [
+   5,
+   6
+  ],
+  "crit": true,
+  "done_when": "t10_stable proved; recover uses temp+fsync+rename, proved against the WAL protocol; brute force 0 violations",
+  "accepted_at": "2026-12-04T12:37",
+  "evidence": "efe0606 t10_stable, cli_recover_*; 46f3630 recover runs the WAL protocol",
+  "accept_commit": "efe0606",
+  "accepted_by": "lead (integrator): full lake build on main + #print axioms",
+  "milestone": "M1: base Mochi, dogfoodable (2026-12-08)"
+ },
+ {
+  "group": "Hardening",
+  "id": "Q7",
+  "title": "snapshot/merge/init use the WAL serve protocol (acked = durable)",
+  "owner": "prove-tree",
+  "state": "accepted",
+  "blocked_on": "",
+  "dep": [
+   "Q6"
+  ],
+  "stages": [
+   5,
+   6
+  ],
+  "crit": true,
+  "done_when": "every mutating command appends via the proved protocol; T10 covers the whole CLI",
+  "evidence": "dec8e2d merged 243ea91; full build clean",
+  "accepted_at": "2026-12-04T21:07",
+  "accept_commit": "dec8e2d",
+  "accepted_by": "lead (integrator): full lake build on main + #print axioms",
+  "milestone": "M1: base Mochi, dogfoodable (2026-12-08)"
+ },
+ {
+  "group": "Hardening",
+  "id": "Q8",
+  "title": "Store creation sound on ext4 AND macOS (directory swap, failed parent fsync may drop)",
+  "owner": "prove-tree",
+  "state": "accepted",
+  "blocked_on": "",
+  "dep": [
+   "Q7"
+  ],
+  "stages": [
+   5
+  ],
+  "crit": true,
+  "done_when": "T10 for the swap protocol on both platform models; brute force matrix 0 violations",
+  "evidence": "2772e51 t10/t10_stable for swap protocol on ext4 and macOS; merged 18e5ecb",
+  "accepted_at": "2026-12-05T14:47",
+  "accept_commit": "2772e51",
+  "accepted_by": "lead (integrator): full lake build on main + #print axioms",
+  "milestone": "M1: base Mochi, dogfoodable (2026-12-08)"
+ },
+ {
+  "group": "Agent surface (M1 round 2)",
+  "id": "C8",
+  "title": "Forge API for agents: changes, conflicts, stale flags, provenance, obligations",
+  "owner": "m1-forge (MBP)",
+  "state": "accepted",
+  "blocked_on": "",
+  "dep": [
+   "C1",
+   "C2"
+  ],
+  "stages": [
+   12
+  ],
+  "crit": true,
+  "done_when": "typed query API over the proved core; UI is a client",
+  "accepted_at": "2026-12-04T21:59",
+  "evidence": "c847ccd queries proved; bd6c15f mochi forge JSON round trip + read-only proved, HTML viewer; merged acbd1bb",
+  "accept_commit": "c847ccd",
+  "accepted_by": "lead (integrator): full lake build on main + #print axioms",
+  "milestone": "M1: base Mochi, dogfoodable (2026-12-08)"
+ },
+ {
+  "group": "Agent surface (M1 round 2)",
+  "id": "C9",
+  "title": "Search beyond the filesystem: decls, provenance, proof deps",
+  "owner": "m1-search (MBP)",
+  "state": "accepted",
+  "blocked_on": "",
+  "dep": [
+   "C2"
+  ],
+  "stages": [
+   14
+  ],
+  "crit": false,
+  "done_when": "index = f(log) theorem; queries answered from the index",
+  "evidence": "051e032 index = f(log) proved; d351054 routed through store protocol; merged 12-05, full build clean",
+  "accepted_at": "2026-12-04T22:33",
+  "accept_commit": "051e032",
+  "accepted_by": "lead (integrator): full lake build on main + #print axioms",
+  "milestone": "M1: base Mochi, dogfoodable (2026-12-08)"
+ },
+ {
+  "group": "Owner decisions",
+  "id": "H1",
+  "title": "Review merged design decisions (kills, pushout morphisms, tree Pijul departures, collision-or-lands)",
+  "owner": "Kiran",
+  "state": "accepted",
+  "blocked_on": "Kiran: docs/proof-plan-next.md 'Decisions to review', proof-plan-tree.md",
+  "dep": [],
+  "stages": [
+   2,
+   4,
+   6
+  ],
+  "crit": false,
+  "done_when": "each decision accepted or reverted",
+  "accepted_at": "2026-12-08",
+  "accepted_by": "Kiran",
+  "accept_commit": "owner decision",
+  "evidence": "Kiran, 2026-12-08: \"1. matching kill makes sense; up to isomorphism is fine; 3. sounds good; 4. sounds good; yes sounds good\" (kills; pushout morphisms with delete records kept, uniqueness up to isomorphism also acceptable; tree departures from Pijul; snapshot reports a collision or lands)"
+ },
+ {
+  "group": "Back burner",
+  "id": "C10",
+  "title": "Binary level: L fork, x86 (Kraken) + Arm (GDM) + Mach-O",
+  "owner": "—",
+  "state": "blocked",
+  "blocked_on": "later: after M1 (owner's ordering)",
+  "dep": [
+   "C4",
+   "C6",
+   "Q5"
+  ],
+  "stages": [
+   19
+  ],
+  "crit": false,
+  "done_when": "mochid/mochi/mogi binaries proved against the Lean core"
+ },
+ {
+  "group": "Owner decisions",
+  "id": "H2",
+  "title": "Tombstone GC decided: option 2 (compact behind a horizon; older changes must rebase)",
+  "owner": "Kiran",
+  "state": "accepted",
+  "blocked_on": "",
+  "dep": [
+   "C4"
+  ],
+  "stages": [
+   2,
+   6
+  ],
+  "crit": false,
+  "done_when": "spec-level decision recorded",
+  "accepted_at": "2026-12-04T18:45",
+  "evidence": "Kiran: \"let's do 2 then? (is 3 faster?, worry abotu proliferation of conflicts)\"",
+  "accept_commit": "88443d4",
+  "accepted_by": "lead (integrator): full lake build on main + #print axioms",
+  "milestone": "M1: base Mochi, dogfoodable (2026-12-08)"
+ },
+ {
+  "group": "Evaluation",
+  "id": "C13",
+  "title": "Agent workflow CLI for the Hetzner experiment (docs/c13-spec.md)",
+  "owner": "m1-forge (MBP): CLI, event log, export; prove-tree (Air): Linux build, read-set capture, stress test",
+  "state": "active",
+  "blocked_on": "",
+  "dep": [
+   "C1",
+   "C8"
+  ],
+  "stages": [
+   8,
+   11
+  ],
+  "crit": true,
+  "done_when": "arm C runs end to end through the proved landing engine, on Ubuntu 26.04 ext4 (Hetzner box): workspace new/rm, land, conflicts, resolve with --json + stable exit codes; read sets from real file opens; JSONL event log; mogi export of main; 3/5/8-workspace concurrent landing stress test passes",
+  "evidence": "1cbaf09 parts 2/4/5 merged; 8a9ee89 mochi merge-heads proved at every layer (Built/good_mergeHeads, load_mergeHeads, mhStep in twinStep, fgood_mergeHeads/mh_ok in runC_refines): head workspaces never refused when main moves"
+ },
+ {
+  "group": "Evaluation",
+  "id": "C13-Q1",
+  "title": "Question m1-forge → prove-tree: fill Agent.Input.reads from ReadHook.capturedReads in Main.agent (before the walk), for land/resolve",
+  "owner": "prove-tree (Air)",
+  "state": "canstart",
+  "blocked_on": "",
+  "dep": [
+   "C13"
+  ],
+  "stages": [
+   8
+  ],
+  "crit": true,
+  "done_when": "on the box, a land's read set is the fanotify capture (Input.reads takes workspace-relative paths, one per line; Agent/Cli.lean parseReads); answer or do it once m1-linux and m1-forge are both on main"
+ },
+ {
+  "group": "Evaluation",
+  "id": "E1",
+  "title": "Experiment: Mochi vs git (vs jj) on parallel agent workloads: tokens, silent faults, time",
+  "owner": "e1-claude (MBP, second)",
+  "state": "accepted",
+  "blocked_on": "precise Python stale flags from agent-ux (C24); next pair on Haiku 4.5",
+  "dep": [
+   "C13"
+  ],
+  "stages": [
+   16
+  ],
+  "crit": true,
+  "done_when": "preregistered analysis committed; pilot (1 task set, K=3, A vs C, 2 reps) run and reported; full run sized from it",
+  "evidence": "docs/e1-results.md (mochi:109): Mochi 1.41M vs git 1.81M tokens a run, all features landed; too few runs to claim a difference. A real comparison needs 16-35M tokens (5 task sets).",
+  "accepted_by": "lead",
+  "accepted_at": "2026-12-09",
+  "accept_commit": "mochi:109"
+ },
+ {
+  "group": "Proof-aware (Lean)",
+  "id": "C14",
+  "title": "P4 proof-irrelevant merge, P5 declaration-level read sets, P6 sorry obligations as a claimable work queue (agents claim/release obligations), through the landing engine",
+  "owner": "m1-forge (MBP)",
+  "state": "accepted",
+  "blocked_on": "",
+  "dep": [
+   "C1",
+   "C9"
+  ],
+  "stages": [
+   1,
+   8,
+   9
+  ],
+  "crit": true,
+  "done_when": "each property proved against the spec and exposed via land/forge; brute-force evidence first",
+  "evidence": "mochi:7 (P4, P5 DeclS1Span + both assumptions closed, P6 sorry queue)",
+  "accept_commit": "mochi:7 (P4, P5 DeclS1Span + both assumptions closed, P6 sorry queue)",
+  "accepted_at": "2026-12-07",
+  "accepted_by": "lead: full build + impl_check on MBP, deployed",
+  "milestone": "M1: base Mochi, dogfoodable (2026-12-08)"
+ },
+ {
+  "group": "Proof-aware (Lean)",
+  "id": "C15",
+  "title": "Shared Lake build cache (.olean etc.) as derived data keyed by input hashes",
+  "owner": "lead (split into C15a-c)",
+  "state": "active",
+  "blocked_on": "",
+  "dep": [
+   "C2"
+  ],
+  "stages": [
+   10
+  ],
+  "crit": false,
+  "done_when": "cache = f(log) theorem; agents' workspaces reuse builds; measured speedup on a Lean repo"
+ },
+ {
+  "group": "Evaluation",
+  "id": "E2",
+  "title": "Workload 4: parallel autoformalization (sorried blueprint project), after software workloads",
+  "owner": "e2-pfr (MBP; runs on basis, stop at 30%)",
+  "state": "active",
+  "blocked_on": "",
+  "dep": [
+   "E1",
+   "C14"
+  ],
+  "stages": [
+   17
+  ],
+  "crit": false,
+  "done_when": "preregistered like E1; pilot run and reported"
+ },
+ {
+  "group": "Proof-aware (Lean)",
+  "id": "C17",
+  "title": "Lean facts built into Mochi: run Lean's elaborator in-process (Mochi is Lean) and read decls, elaborated statement hashes, uses/deps, axioms, sorry from the Environment; incremental per declaration, optimised for landing/search (no lean4export)",
+  "owner": "c17-lean-facts (vibux, second)",
+  "state": "accepted",
+  "blocked_on": "",
+  "dep": [
+   "C9"
+  ],
+  "stages": [
+   1,
+   9
+  ],
+  "crit": true,
+  "done_when": "fact extractor instantiated in-process with its membership law proved; C9 queries, P1-P3 gates and C14 run on real Lean repos (incl. mochi spec/); incremental re-elaboration only of changed decls and dependents, measured; text reader only as fallback",
+  "accept_commit": "mochi:16",
+  "evidence": "mochi:16 Lean facts from the elaborator in process and the P1-P3 gate on mochi land",
+  "accepted_by": "lead",
+  "accepted_at": "2026-12-07",
+  "milestone": "M1: base Mochi, dogfoodable (2026-12-08)"
+ },
+ {
+  "group": "Agent surface (M1 round 2)",
+  "id": "C16",
+  "title": "mochi.kirancodes.me as the forge: live forge views of Mochi repos, plus tabs for experiment progress and formalization progress (Mochi's own repo imported via mogi: theorems, sorries, deps, TCB from forge/C9 queries)",
+  "owner": "— (agent stopped 2026-12-08)",
+  "state": "canstart",
+  "blocked_on": "",
+  "dep": [
+   "C8",
+   "C17"
+  ],
+  "stages": [
+   12,
+   13
+  ],
+  "crit": false,
+  "done_when": "site serves forge answers for live repos; formalization tab computed by Mochi from its own repo (dogfood), not hand-maintained",
+  "evidence": "live: GitHub-style forge, highlighting, provenance gutter, outlines, proofs page (mochi:18, 20, 21)"
+ },
+ {
+  "group": "Agent surface (M1 round 2)",
+  "id": "C18",
+  "title": "mochid + remote: canonical Mochi store served at mochi.kirancodes.me; mochi clone/pull and remote land/conflicts/resolve over HTTPS through the proved landing engine and store protocol; GitHub becomes a mogi-export mirror; then develop Mochi in Mochi",
+  "owner": "mochid2 (MBP, second)",
+  "state": "active",
+  "blocked_on": "",
+  "dep": [
+   "C13",
+   "C16"
+  ],
+  "stages": [
+   11,
+   13
+  ],
+  "crit": true,
+  "done_when": "remote landing = local landing (proved), acked remote landings survive a server crash (reuses t10/t10_stable), wire format round-trip proved; mochid live on the box; GitHub mirror updated by mogi export after each landing; agents land Mochi's own development through it",
+  "evidence": "daemon live with DoS limits; idempotent landing; open: deploys add merge-heads changes, local CLI blocks on the daemon lock, protocol version check"
+ },
+ {
+  "group": "Agent surface (M1 round 2)",
+  "id": "C19",
+  "title": "land-perf: large landings in seconds (fast span table, @[csimp] decl reads), refinement kept",
+  "owner": "land-perf (MBP, second)",
+  "state": "accepted",
+  "blocked_on": "",
+  "dep": [
+   "C18"
+  ],
+  "stages": [
+   7
+  ],
+  "crit": false,
+  "done_when": "landing main 3ba20be on the live store < 30 s; full build + impl_check + agent_workflow_test + remote_test green; merged with m1-mochid, m1-forge, read-slice",
+  "evidence": "mochi:7 (a 20,723-edit landing in 26 s through mochid, was >10 min)",
+  "accept_commit": "mochi:7 (a 20,723-edit landing in 26 s through mochid, was >10 min)",
+  "accepted_at": "2026-12-07",
+  "accepted_by": "lead: full build + impl_check on MBP, deployed",
+  "milestone": "M1: base Mochi, dogfoodable (2026-12-08)"
+ },
+ {
+  "group": "Agent surface (M1 round 2)",
+  "id": "C20",
+  "title": "Read set sliced from the workspace base (sound and precise), slicing moved into Lean",
+  "owner": "read-slice (MBP, second)",
+  "state": "accepted",
+  "blocked_on": "",
+  "dep": [
+   "C13"
+  ],
+  "stages": [
+   7,
+   8
+  ],
+  "crit": false,
+  "done_when": "read set = exactly the paths read since the workspace was created or last landed, proved; stress test with a twice-landing workspace",
+  "evidence": "mochi:7 (read sets sliced from the workspace base, proved)",
+  "accept_commit": "mochi:7 (read sets sliced from the workspace base, proved)",
+  "accepted_at": "2026-12-07",
+  "accepted_by": "lead: full build + impl_check on MBP, deployed",
+  "milestone": "M1: base Mochi, dogfoodable (2026-12-08)"
+ },
+ {
+  "group": "Agent surface (M1 round 2)",
+  "id": "C21",
+  "title": "Index without per-edit past lists (memory) and iterative recursions, so forge reads run in the browser",
+  "owner": "— (agent stopped 2026-12-08)",
+  "state": "canstart",
+  "blocked_on": "",
+  "dep": [],
+  "stages": [
+   14
+  ],
+  "crit": false,
+  "done_when": "docs/wasm-spike.md with build status, wasm size, load time and peak memory in node and Chrome vs native",
+  "evidence": "spike: 2.1 MB wasm, byte-identical answers; index 1.3-1.6 GB from 51M past-list cells"
+ },
+ {
+  "group": "Agent surface (M1 round 2)",
+  "id": "C22",
+  "title": "mogi import keeps the commit subject as intent and the author name as agent",
+  "owner": "—",
+  "state": "canstart",
+  "blocked_on": "",
+  "dep": [
+   "C6"
+  ],
+  "stages": [
+   15
+  ],
+  "crit": false,
+  "done_when": "imported changes show the commit subject and author name in the forge; GetPut still proved",
+  "evidence": ""
+ },
+ {
+  "group": "Agent surface (M1 round 2)",
+  "id": "C23",
+  "title": "The fleet develops in Mochi: every agent works in a Mochi workspace from mochi.kirancodes.me and lands with mochi land --remote; no git merges",
+  "owner": "lead",
+  "state": "active",
+  "blocked_on": "",
+  "dep": [
+   "C18",
+   "C19"
+  ],
+  "stages": [
+   11,
+   13
+  ],
+  "crit": true,
+  "done_when": "every new agent task starts from mochi workspace new --remote and lands through mochid; per-agent landings, stale flags and conflicts show in the forge; GitHub only receives the hourly mirror",
+  "evidence": "agents land their own work in Mochi: e1-claude 10, 22; m1-search 16; c16 18-21; agent-ux 23-25; lead 8-14; box deploys from Mochi head; clients rebuilt from Mochi head"
+ },
+ {
+  "group": "Agent surface (M1 round 2)",
+  "id": "C24",
+  "title": "Fewer tokens for agents using Mochi: precise stale flags for Python, self-contained land reports, mochi refresh, agent skill and hooks",
+  "owner": "agent-ux (MBP, second)",
+  "state": "active",
+  "blocked_on": "",
+  "dep": [
+   "C23",
+   "E1"
+  ],
+  "stages": [
+   8,
+   16
+  ],
+  "crit": true,
+  "done_when": "stale-flag precision measured on the pilot; reports self-contained; refresh lands; skill+hooks in the harness; next pilot pair shows the token effect",
+  "evidence": "mochi:23 resolve clears re-created stale reads; 24 self-contained land reports; 25 skill + hooks"
+ },
+ {
+  "group": "Proof-aware (Lean)",
+  "id": "C15a",
+  "title": "Lake build outputs as derived data: .olean/.ilean/traces addressed by input hashes, built once and shared by every workspace (mochi build-cache)",
+  "owner": "— (agent stopped 2026-12-08)",
+  "state": "canstart",
+  "blocked_on": "",
+  "dep": [
+   "C15"
+  ],
+  "stages": [
+   10
+  ],
+  "crit": false,
+  "done_when": "a fresh workspace of Mochi's own repo gets every olean from the shared cache with no rebuild; a cache entry is used only when its input hashes match (stated and proved over the cache model; Lake's trace hashing in the TCB); measured cold vs cached build time on the box",
+  "evidence": "mochi build-cache get/put (docs/build-cache.md). Proved (spec/Mochi/BuildCache/Proof.lean): valid_recorded + get_sound (an entry is used only when its recorded input hashes, transitively, equal the workspace's; any index text), plan_nodup, plan_good_iff, put_valid/put_ordered/put_get. Brute force tools/build_cache_check.py; e2e tools/build_cache_test.sh; Lake trace hashing, olean portability, import scanner in TCB.md. Box: cold 46.8 s vs get 1.5 s + build 1.5 s = 2.9 s (16x); MBP: cold 48.6 s vs local --dir cache 5.4 s. Cache live at https://mochi.kirancodes.me/build-cache (filled by hand; after-land hook is the lead's call)."
+ },
+ {
+  "group": "Proof-aware (Lean)",
+  "id": "C15b",
+  "title": "Build-graph read sets: a change's read set includes the modules its built files import (from Lake's dependency graph), so a stale flag fires when an imported module changed",
+  "owner": "— (agent stopped 2026-12-08)",
+  "state": "canstart",
+  "blocked_on": "",
+  "dep": [
+   "C15"
+  ],
+  "stages": [
+   8
+  ],
+  "crit": false,
+  "done_when": "land records module imports from lake as reads; a change whose imported module changed on main is flagged, proved sound against the import graph; tested on Mochi's spec/",
+  "evidence": ""
+ },
+ {
+  "group": "Proof-aware (Lean)",
+  "id": "C15c",
+  "title": "Typed merges for lean-toolchain and lake-manifest.json: a toolchain bump or dependency change is one structured change, and concurrent edits merge per field or conflict per field",
+  "owner": "— (agent stopped 2026-12-08)",
+  "state": "canstart",
+  "blocked_on": "",
+  "dep": [
+   "C15"
+  ],
+  "stages": [
+   3
+  ],
+  "crit": false,
+  "done_when": "manifest and toolchain merges are field-wise with a stated spec (brute force + proof); two agents bumping different deps merge cleanly, the same dep to different revs conflicts on that field only",
+  "evidence": ""
+ },
+ {
+  "group": "Evaluation",
+  "id": "D1",
+  "title": "Decide: change 84 alters arm C's tools mid-experiment (plain lands refused on a conflicted base, dropped items listed in conflicts, new refresh rules). PREREG note and re-run arm C?",
+  "owner": "Kiran",
+  "state": "accepted",
+  "blocked_on": "",
+  "dep": [],
+  "stages": [
+   16,
+   8
+  ],
+  "crit": true,
+  "done_when": "Kiran decides; e1 writes the PREREG amendment",
+  "evidence": "Kiran chose option (a): PREREG amendment, runs so far are the pilot, fresh comparison on the fixed version",
+  "accepted_at": "2026-12-08",
+  "accepted_by": "Kiran",
+  "accept_commit": "owner decision"
+ },
+ {
+  "group": "Evaluation",
+  "id": "D2",
+  "title": "Review the Cove link protocol spec (docs/link-protocol.md, mochi:80) and its open questions",
+  "owner": "Kiran",
+  "state": "accepted",
+  "blocked_on": "",
+  "dep": [],
+  "stages": [
+   18
+  ],
+  "crit": true,
+  "done_when": "Kiran approves or edits the spec before anything is built",
+  "evidence": "Kiran approved the plan with answers: timers/grace/real-time bounds, client and host restarts, tailnet lock, UDP from the start, lifecycle cases, hooks, account switching, order of work",
+  "accepted_at": "2026-12-08",
+  "accepted_by": "Kiran",
+  "accept_commit": "owner decision"
+ },
+ {
+  "group": "Evaluation",
+  "id": "D3",
+  "title": "Resolve semantics: 'resolution means seen, not survived' (a resolve could drop another change's code). Raised by agent-ux on Dec 7, dropped by the lead, hit by the E1 pilot C-r3",
+  "owner": "agent-ux",
+  "state": "accepted",
+  "blocked_on": "",
+  "dep": [],
+  "stages": [
+   8,
+   16
+  ],
+  "crit": true,
+  "done_when": "no landing or resolve drops another change's edit silently; conflicted main lists what to resolve; fresh/refresh work on it",
+  "evidence": "mochi:84 (No silent drops), deployed build 85"
+ },
+ {
+  "group": "Evaluation",
+  "id": "D4",
+  "title": "Arm C skill (tools/agent/skill/mochi/SKILL.md) does not describe the new refusal and the dropped items",
+  "owner": "agent-ux",
+  "state": "canstart",
+  "blocked_on": "",
+  "dep": [],
+  "stages": [
+   16
+  ],
+  "crit": true,
+  "done_when": "skill updated after D1 is decided",
+  "evidence": "raised by agent-ux, 2026-12-08"
+ },
+ {
+  "group": "Cove link",
+  "id": "D5",
+  "title": "Decide: when a session's program is killed (pkill) or exits while the host is up, restart it automatically, or wait for a click / `cove restart`? (proposal: wait; agents auto-resume only after a host reboot)",
+  "owner": "Kiran",
+  "state": "decide",
+  "blocked_on": "",
+  "dep": [],
+  "stages": [
+   18
+  ],
+  "crit": false,
+  "done_when": "Kiran picks; Spec §5 `auto` applies to kills too or not",
+  "evidence": "docs/link-protocol.md rev 2"
+ },
+ {
+  "group": "Cove link",
+  "id": "D6",
+  "title": "Decide (TCB): the link's C shim (pty creation, raw termios, Unix sockets with peer uid, sleep-counting clocks) joins docs/TCB.md; Lean's Std.Internal.UV (UDP, timers) is an internal API we wrap",
+  "owner": "lead",
+  "state": "accepted",
+  "blocked_on": "",
+  "dep": [],
+  "stages": [
+   18
+  ],
+  "crit": false,
+  "done_when": "lead agrees or asks for a smaller shim",
+  "evidence": "docs/link-protocol.md rev 2",
+  "accepted_by": "lead",
+  "accepted_at": "2026-12-09",
+  "decision": "Lead, 2026-12-09: yes, the C shim goes in the trusted base, limited to pty creation, raw termios and Unix sockets; each function a one-line contract in docs/TCB.md and a test; nothing else in C."
+ },
+ {
+  "group": "Cove link",
+  "id": "L1",
+  "title": "Prove the link statements: Spec §1 stream (timed), §3 send, §5 lifecycle, §2 mux; no sorry left in spec/Mochi/Link/Spec.lean",
+  "owner": "link",
+  "state": "active",
+  "blocked_on": "lead: accept",
+  "dep": [],
+  "stages": [
+   18
+  ],
+  "crit": true,
+  "done_when": "lake build MochiLinkSpec with no sorry; #print axioms standard; link_check.py all passes",
+  "evidence": "all Spec statements proved, standard axioms only (lake build MochiLinkSpec; #print axioms); link_check.py all passes"
+ },
+ {
+  "group": "Cove link",
+  "id": "L2",
+  "title": "Claude Code adapter in Lean (cove-link hook: typed events, UserPromptSubmit commit point with the durable msg table) over the current ssh carrier",
+  "owner": "link",
+  "state": "active",
+  "blocked_on": "lead: accept; Kiran: run hooks/install-cove-link.sh on the Mac and hosts (not done for her)",
+  "dep": [
+   "L1"
+  ],
+  "stages": [
+   18
+  ],
+  "crit": true,
+  "done_when": "vanished/unsubmitted messages end as submitted or failed; checked against Spec §3",
+  "evidence": "host side landed: cove-link hook/send/status/expire (spec/CoveLink.lean) over the proved table core Mochi.Link.Adapter (deliver_step, hook_step, expire_step); tools/cove_link_test.sh passes incl. 8 concurrent hooks submitting once. Cove side: kitty branch link-l2 (e65fb2fa9): cove-remote local-send is the typed send (submitted / failed / typed), hooks/install-cove-link.sh; go test passes; harness versions (Kiran): unknown events typed unknown and never fatal, a SessionStart probe with pty fallback (adapter/degraded), tools/adapter_contract.sh claude passes on 2.1.340"
+ },
+ {
+  "group": "Cove link",
+  "id": "L3",
+  "title": "cove-link daemon/hold/attach in Lean: UDP carrier on the tailnet, multiplexed link, rings as files, burst reassembly proved to refine the model's frame",
+  "owner": "link",
+  "state": "active",
+  "dep": [
+   "L1"
+  ],
+  "stages": [
+   18
+  ],
+  "crit": true,
+  "done_when": "replaces cove-remote for one host; Spec §1-2 hold of the implementation",
+  "evidence": "so far: proved wire codec (Wire.lean: decode_encode, unpack_pack, group_fits) and engine refinement (Impl.lean: write/recvAck/resend/recvData refine the model; recvData_chunks = in-order burst reassembly); UDP carrier self-test (cove-link selftest udp) passes 0-60% loss with duplicates. Next: out-of-order reassembly (proved), adaptive rto/AIMD, rings as files, mux, daemon. C shim landed per D6 (c/cove_link.c, TCB.md contracts, linkshim_test all 18 checks). Clocks stay out of C: Linux hosts lose suspended time on the timers (one rto late after resume, never early loss); wall-clock jump detection is a follow-up. hold/attach/ls on one host (CoveLink/Hold.lean, frames resize/exit, takeMsg_frameMsg proved), tools/cove_hold_test.sh passes (reattach replays 20000 lines in order once). Next: ring as a file, daemon + UDP remote attach, mux."
+ },
+ {
+  "group": "Cove link",
+  "id": "L4",
+  "title": "mochid over the link: `mochi land --remote` as a ctl request; land_twice shown an instance of Idem.Lawful",
+  "owner": "link",
+  "state": "canstart",
+  "blocked_on": "",
+  "dep": [
+   "L3"
+  ],
+  "stages": [
+   18,
+   11
+  ],
+  "crit": false,
+  "done_when": "retries over the link land once",
+  "evidence": "docs/link-protocol.md rev 2"
+ },
+ {
+  "group": "Cove link",
+  "id": "L5",
+  "title": "Turn on Tailnet Lock (`tailscale lock init` with Kiran's signing nodes)",
+  "owner": "Kiran",
+  "state": "canstart",
+  "blocked_on": "",
+  "dep": [],
+  "stages": [
+   18
+  ],
+  "crit": false,
+  "done_when": "`tailscale lock status` shows lock enabled on every Cove host",
+  "evidence": "docs/link-protocol.md rev 2"
+ },
+ {
+  "id": "D7",
+  "state": "accepted",
+  "title": "Decide: E2 (PFR) first real pair: scope and timing",
+  "detail": "e2-pfr (change 83) proposes pfr-s1 (32 blueprint nodes, 41 theorems, 486 proof lines): about 8-20M tokens per run, 14-35% of the week per run, so a pair will not fit before the reset on 2026-12-13. A smaller slice of 8-10 easy obligations costs about 3-5M (5-9%) per run. Also open: run arm A dry run (~0.9M, ~1.5%) after the reset; whether the protocol says claim one obligation at a time (in the dry run a1 claimed all three). Leakage: PFR proofs are public, recorded in every task file.",
+  "decision": "Kiran, 2026-12-08: \"let us pick a slice of 3 hard lemmas? git vs mochi. use one of the other profiles <10% usage cap. idk about the choice for protocol say claim one lemma at a time - realistic of agents using mochi\". Lead reading: one pair (git arm A, Mochi arm C) on 3 hard PFR lemmas, run on a different account from E1 with a 10% cap of that account; no claim-one-at-a-time rule, agents use the queue as they would."
+ },
+ {
+  "id": "D8",
+  "state": "accepted",
+  "title": "Decide: the eval budget leaves out 3 dry runs, which puts spend at about 42.8% against the 40% cap",
+  "detail": "Checked by the lead 2026-12-08: /root/e1-status.json counts 10 runs (25.31M raw, 21.13M weighted = 37.29%). The runs directory has 13 runs that spent tokens; the 3 left out are e1-dry-C-W0 r1 (2.20M), r2 (0.69M) and e1-dry-C-W4 r1 (0.87M), 3.76M raw, about 3.1M weighted. Counted, spend is about 24.3M weighted, about 42.8%. The fresh git run e1-0933-A (about 2M, 3.5 points) is held until Kiran decides: count dry runs and raise the cap, or stop E1 runs until the reset on 2026-12-13.",
+  "decision": "Kiran, 2026-12-08: \"skip the git run yeah; and write up E1 yeah\". The fresh git run e1-0933-A is cancelled; E1 spending stops at about 42.8% (dry runs counted); E1 is written up against the pilot git runs r0, r3, r4."
+ },
+ {
+  "id": "D9",
+  "state": "accepted",
+  "owner": "Kiran",
+  "group": "Evaluation",
+  "crit": true,
+  "title": "Decide/do: log the box's eval user into the second Claude account, so the E2 pair (D7) can run off E1's account",
+  "detail": "Blocks D7. On the box, the eval user (evals) has one logged-in agent-profile, `second`, which is E1's account (over its cap, D8). The other account (the MBP's other logged-in profile, not `second`) has no login there. As root on the box, type:\n  su - evals -c 'agent-profile add e2 && agent-profile login e2'\nIn the Claude session that opens: /login, choose the Claude subscription, sign in in the browser with the other account (not the one E1 uses), paste the code back, then /exit. Check with: su - evals -c 'agent-profile list' (shows `e2  logged in'). e2-pfr then runs the pair with --profile e2, metered on its own (E1's budget bar now counts only `second` runs, change in this landing) with a hard stop at 10 points of that account's week (status-line seven_day) and a token cap.",
+  "done_when": "`agent-profile list` as evals shows e2 logged in to the non-E1 account; e2-pfr then runs D7's pair",
+  "accepted_by": "lead",
+  "accepted_at": "2026-12-09",
+  "decision": "Kiran logged the box into the basis account (2026-12-08). E2 runs on basis with a hard stop at 30% of the week."
+ },
+ {
+  "id": "D10",
+  "state": "accepted",
+  "owner": "Kiran",
+  "group": "Evaluation",
+  "crit": false,
+  "title": "Decide: risks of the E2 pair (D7) to accept or change before it runs",
+  "detail": "(1) Tokens per week-% on the second account are unknown until measured; on E1's account 1% = about 0.57M weighted. e2-pfr stops at 9 points above the week figure at the start (the status line's figure is coarse and lags) and at 5.5M weighted tokens, whichever comes first. (2) Leakage: PFR's proofs are public and the dry run's agent reproduced three in two minutes; recorded in every task and outcome. (3) Arm C's W4 landing runs `mochi refresh` before the facts gate (as arm A's land rebases); without it a merged landing shows false theorems_lost/new_axioms flags. This is a harness choice not in PREREG; accept as an amendment or say to drop it. (4) Each arm C landing spends about 2.5 min elaborating (leanfacts), which arm A does not; it counts in wall time. (5) Arm A's dry run (about 0.9M) runs first only if the pair's estimate still fits the 10%.",
+  "done_when": "Kiran accepts or changes (1)-(5)",
+  "accepted_by": "lead",
+  "accepted_at": "2026-12-09",
+  "decision": "Kiran, 2026-12-08: the E2 risks are fine, except slow landings: \"Mochi should be blazing fast\". That became C26."
+ },
+ {
+  "group": "Cove link",
+  "owner": "link",
+  "blocked_on": "",
+  "dep": [
+   "L1"
+  ],
+  "stages": [
+   18
+  ],
+  "crit": true,
+  "done_when": "vanished/unsubmitted messages end as submitted or failed; checked against Spec §3",
+  "evidence": "cove-link codex start/watch and the typed send through Codex app-server (turn/start with clientUserMessageId; reply = ack; history check after a 5 s settle on retry or lost reply), proved commit_step; tools/adapter_contract.sh codex passes on 0.174 (exactly one user message after a lost-ack retry; send into a busy thread; codex resume shows the thread). Cove side: kitty link-l2 0d77cff4e (hooks/cove-codex.sh, local-send answers). Hooks for Codex wait on D11.",
+  "id": "L6",
+  "title": "Codex adapter in Lean: typed events from the Codex app-server (turn/started, turn/completed, thread/status/changed, rate_limits), typed send via turn/start or turn/steer with the reply as the ack, CODEX_HOME account switching, resume by codex resume <id>",
+  "detail": "Designed in docs/link-protocol.md section 5 (event table and send) but had no board item until Kiran asked, 2026-12-08. Same exactly-once statement as L2: each SEND is submitted at most once and acknowledged. Many of Kiran s aws-dev termlings run codex.",
+  "state": "active",
+  "deps": [
+   "L2"
+  ]
+ },
+ {
+  "group": "Cove link",
+  "owner": "link",
+  "blocked_on": "",
+  "dep": [
+   "L1"
+  ],
+  "stages": [
+   18
+  ],
+  "crit": true,
+  "done_when": "vanished/unsubmitted messages end as submitted or failed; checked against Spec §3",
+  "evidence": "host side landed: cove-link hook/send/status/expire (spec/CoveLink.lean) over the proved table core Mochi.Link.Adapter (deliver_step, hook_step, expire_step); tools/cove_link_test.sh passes incl. 8 concurrent hooks submitting once. Next: Cove side in kitty (branch link-l2): install the hook, cove-remote send via cove-link",
+  "id": "L7",
+  "title": "opencode adapter in Lean: session.* events, POST /api/session/{id}/prompt as send, a separate server per account, resume by opencode --session <id>",
+  "detail": "Designed in docs/link-protocol.md section 5; scheduled after L6.",
+  "state": "canstart",
+  "deps": [
+   "L2"
+  ]
+ },
+ {
+  "id": "D12",
+  "state": "accepted",
+  "title": "Decide: production mochid restarts every ~40 s: one client keeps retrying a request whose planning grows past the 8 GB cap",
+  "detail": "Seen by mochid2 2026-12-08: from 23:34 UTC, journalctl -u mochid shows 'a landing exceeded the memory cap while being planned; exiting' 43 times in two hours, about every 35-40 s, and still going at 00:21 UTC. Each exit gives a few seconds of 502 (my own mochi refresh hit one). Ordinary landings still get through between restarts (103 and 104 did). The repetition suggests a client retrying one oversized request. The box has no Caddy access log, so I could not tell which agent. Options: find and stop the client (an access log on /api/v1 would show it); make the client treat 'exceeded the server's memory cap' as final instead of retrying; and the underlying planning cost (D10). Lead, 2026-12-08: the request was mochi conflicts --remote, run in a loop by link-protocol (stopped); mochi conflicts alone exceeds the 8 GB planning cap and restarts mochid, reproduced by the lead from a fresh workspace. Fix: make conflicts cheap, or refuse it without killing the daemon.",
+  "accepted_by": "lead",
+  "accepted_at": "2026-12-09",
+  "evidence": "Change 111 (conflicts/resolve expand the store once, items_eq_itemsF) deployed in build 114. conflicts on main: 21 s, daemon peak 3.9 GB, no restart. resolve F417 landed as change 115 in 80 s, peak 5.0 GB. Memory still grows with history: C27."
+ },
+ {
+  "id": "D13",
+  "state": "active",
+  "title": "Decide: Cove imports correctly but mochid cannot serve it yet: planning a one-line landing needs more than 8 GB (over 100 GB for full history)",
+  "detail": "mochid2, 2026-12-08. The full-history import is done: 16,894 changes, 290 MB of objects, on the MBP in ~/mochi-import/cove (4.5 h). mogi export gives the cove tip's contents exactly. Mochi keeps no exec bits or symlinks (68 executables and 1 symlink in Cove), so the mirror now restores the parent's mode for unchanged files (keepmodes, landed with this item); with it the export tree is the tip tree 945c789f and the first mirror run pushes nothing. Measured on the box with the unframe fix in this landing (a scratch daemon, not the live unit): boot 64 s, 22 GB resident at idle (mochid-project@.service has MemoryMax=16G), workspace new 192 s, a one-line README landing over the 8 GB planning cap in 10 s. With the cap raised it grew to 106 GB and the kernel OOM-killed it (production was not touched). A 200-commit store (50 MB) is no better: boot 7.7 s, workspace 70 s, the same landing still over 8 GB. The cost is the daemon holding bytes as List UInt8 and planning over the whole store, not history length. /srv/projects/cove is still empty and serving. Options: (a) daemon work so memory scales with the change, not the store (ByteArray-backed objects, a plan that does not copy the store), then load the full-history store; (b) leave cove empty until then; (c) put Cove's 1271-file tree in a tip-only store now (also expected to exceed the cap, from the 200-commit result). Recommend (a), as its own task. The store is ready to copy when it lands.",
+  "owner": "mochid2",
+  "blocked_on": "",
+  "dep": [
+   "C27"
+  ]
+ },
+ {
+  "id": "C25",
+  "group": "Proof-aware (Lean)",
+  "state": "canstart",
+  "owner": "—",
+  "dep": [
+   "C26"
+  ],
+  "crit": false,
+  "title": "Per-declaration read sets: a change reads and writes declarations, so stale flags and merges work per declaration",
+  "done_when": "two agents proving different lemmas in one file land without conflict; stale flags per declaration, proved; touches the verified core, statements first",
+  "detail": "Kiran approved 2026-12-08."
+ },
+ {
+  "id": "C26",
+  "group": "Agent surface (M1 round 2)",
+  "state": "active",
+  "owner": "landspeed (MBP)",
+  "dep": [],
+  "crit": true,
+  "title": "Landings blazing fast: per-declaration statement fingerprints from .olean, every landing step timed",
+  "done_when": "proof-only landing statement check in milliseconds with soundness proved; timing for every landing step before and after",
+  "evidence": "Step 1 landed as change 113: PFR statement check 112-148 s down to 8.3 s, facts byte-identical. Step 2 landed as change 118: olean fingerprints, proved complete and exact, 4-5 ms on PFR; a weakened definition with the statement's text unchanged is flagged (the elaborated gate missed it). Step 3 lands with this entry: mochi land runs `leanfacts statements` (fallback `write-all` on exit 4), P2/P3 facts from the same .olean files (factscheck olean: 526/526 equal on PFR), fingerprint flags added to P1 (withFp, proved never weaker); E2 arm C reads only a harness-owned build (PREREG amendment 2026-12-09). PFR one-lemma landing: mochi land 110 s before, 6.3 s now (P1 check 4 ms, P1-P3 5.6 s) plus a 5 s harness build. Deploy of leanfacts and mochi to the E2 env is between runs only.",
+  "detail": "Kiran 2026-12-08."
+ },
+ {
+  "id": "C27-D",
+  "group": "Agent surface (M1 round 2)",
+  "state": "decide",
+  "owner": "Kiran",
+  "dep": [
+   "C27"
+  ],
+  "crit": true,
+  "title": "C27: may the daemon's landing reply be proved a refinement on built stores rather than equal to runA?",
+  "detail": "mochid2, 2026-12-09. The landing report without the replay (reportDataF) agrees with the engine's only on stores built by mochi commands (the Twin invariant: the fast head is faithful to the reference content), not on every FState. So it cannot be swapped in with @[csimp] under runA_eq_runAF and runAOnF_eq, which are unconditional equalities. Using it needs a new path (landReplyOfF, landCheckedOnF, runAOnF2, agentOn on it) with new theorems: its replies equal runA's whenever Twin holds (reportDataF_spec + reportData_spec), and the daemon keeps Twin. No existing statement changes, but what the deployed binary is proved to do moves from 'equal to runA on every input' to 'equal to runA on stores built by mochi commands', which is every store mochid serves. The alternative (keep the unconditional equality) keeps the replay, which does not fit Cove (more than 54 GB). Recommendation: allow the refinement. Waiting on Kiran before wiring it in."
+ },
+ {
+  "id": "C27",
+  "group": "Agent surface (M1 round 2)",
+  "state": "active",
+  "owner": "mochid2 (MBP)",
+  "dep": [
+   "C18"
+  ],
+  "crit": true,
+  "title": "Projects of Cove size in bounded memory: planning bounded by the change and its read set, not history",
+  "done_when": "Kiran, 2026-12-09 (replaces the 2 GB and 8 GB targets; the bar is git): (1) the daemon holds no history resident, so its memory does not grow with history (indexed on disk, read on demand); (2) each request uses memory in proportion to the change and its read set, not the repo; (3) on the same history, Mochi at or below git on memory for one-line push vs landing, clone, log, file view, blame vs provenance, with time and peak RSS side by side; (4) the same landing and reads on Cove prefixes of 1k, 4k and 16.9k changes give a flat memory curve. Verified, statements unchanged.",
+  "detail": "Kiran: top priority (2026-12-08). Next step: plan from state the daemon keeps (flags, open items), proved equal to the full replay. mochid2, 2026-12-09, measured on the Cove import (box, capped scratch scope; production untouched): loading the store leaves 14.6 GB resident (peak 19 GB), and a one-line landing went past 60 GB and was OOM-killed in its scope. What grows with history, largest first. Planning: (1) a landing reloads the whole store from bytes four times (Fast.run for the snapshot, again for the merge, p4Files, reportData), each 15-19 GB on Cove, and copies the 290 MB object list as List UInt8 between them; (2) reportData and items expand the store with every op's past and replay all 16,894 changes through the engine. Resident: (3) per-change ancestor sets (Env.anc): 142.7M elements, quadratic, as each merge rebuilds a full set; (4) per-change snapshot maps (snaps): 13.7M entries, as HashMap copies per change. Plan: M1 plan a landing on the daemon's loaded state plus the batch (load_append), with no reload; M2 the landing report from that state, proved equal to the engine's (Faithful, staleBy_iff, FlagsOK); M3 items without replay; M4 shared ancestor sets and persistent snapshot maps; M5 an over-cap request refused without stopping the daemon. Tools: confprof STORE stats (what the state holds), landprof prints RSS per phase on Linux. M1 landed (mochid2, 2026-12-09): a landing is planned on the loaded state (landCheckedOn, runAOnF; landCheckedOn_eq and runA_eq_runAF prove it equal to landChecked whenever st is the load of the bytes; the daemon uses it, planOn_agent reproved). Measured on Cove (box, capped scope), phase by phase after the load (5.7 GB resident): P4 0 ms, snapshot 2.6 s (+0.5 GB), extend and merge 0.1 s, the thin store (storeOfT, no op pasts) 0.7 s. Expanding the store with op pasts (storeOf) then passes 54 GB: each op's past lists every earlier op at its key, quadratic in a file's history. The report's engine replay and the reply's other uses of the store need it, so a Cove landing still OOMs at 60 GB. Next, M2: the report from the fast state (flags, staleBy, conflicts; reportData_spec reproved through Faithful and a Good invariant generalised from file keys to every lines key), and the reply on the thin store. | mochid2, 2026-12-09, M2 proved, not yet wired in: reportDataF builds the landing report from the loaded state (the head after the landing, the store without op pasts), with no replay. reportDataF_spec gives it the same conclusion as reportData_spec, using a new invariant (Shaped/built_shaped: a built store writes only the tree and files). Under Kiran's rule, existing definitions and statements are unchanged: reportData, landReplyOf and runAF keep the replay, and the diff against base 121 removes no line. Cove (box, landprof fast): load 42 s / 5.7 GB resident; after it, snapshot 2.6 s and report 4.1 s (the replay passed 54 GB), about +0.5 GB. Main copy: report 47 ms where the replay took 19.7 s. Next: wiring it in needs C27-D; then the reply on the store without pasts (declFlags, spanTab and dropped read no past), M3 conflicts and resolve, M5 a whole-request memory cap, and a journal line per request with its kind, time and peak (lead, from build 124's 9.0 GB peak outside planning). | mochid2, 2026-12-09, git baseline on Cove (box, local bare clone of /srv/mirrors/cove, 19,063 commits, 78 MB; time and peak RSS): clone 0.13 s / 45 MB, log 0.12 s / 27 MB, log of one file 0.13 s / 80 MB, file view 0.00 s / 6 MB, blame 0.07 s / 39 MB, push of a one-line commit 0.02 s / 17 MB. Mochi today: loading the store takes 42 s and 5.7 GB, so targets (1) to (4) need a different store, not tuning. Plan, each step new functions proved equal to projections of FState.load (existing statements unchanged): S1 an on-disk index next to objects and log: change id to offset, main order, per key the writers on main and the head's content (rewritten per landing), dependency adjacency with generation numbers, so reachability no longer needs the resident ancestor sets (anc, 142.7M elements). S2 reads through the index (head at a key, one change, staleness of one change), each proved equal to the same read of the loaded state. S3 landing and conflicts or resolve planned from S2 reads only: memory in proportion to the change, its read set and the keys it writes. S4 mochid keeps only the index's file handles and a bounded cache; journal line per request (kind, ms, peak RSS); a cap on the whole request that refuses it and keeps the daemon up. S5 the benchmark table against git and the 1k/4k/16.9k scaling run. C27-D (refinement under Twin) applies to S2 too: index reads agree with the loaded state only on stores the index was built from. Supersedes the history-index plan S1-S5 as the design; S4 journal line and S5 git benchmark stay.",
+  "design": "Kiran 2026-12-09: optimise the core for parallel work, not history. (1) Hot state: main tree, per-key version (last change that wrote it), open conflicts/flags, workspaces as base + delta overlays; landing checks key versions against its base, cost proportional to the change and read set. Valid because main is linear: a workspace has seen a main edit iff its version <= the workspace base. (2) Cold history: append-only log on disk, never read on the landing path; log/blame/provenance read it through an index. (3) Checkpoints: periodic content hash of main (release); clone starts from the latest checkpoint, earlier history on demand; compaction behind a checkpoint per H2. (4) Guarantees: new theorems only: replay(log) = hot state; landing on the hot state gives the same results, flags and conflicts as the existing engine. Existing statements unchanged. First step: prove the version check equals the existing flag/conflict semantics, before any engine code. (5) Stacked workspaces (B based on A unlanded): base = main@n plus A overlay; when A lands, B rebases. General DAG merges between workspaces are out of scope."
+ },
+ {
+  "id": "C27-B1",
+  "group": "Agent surface (M1 round 2)",
+  "state": "active",
+  "owner": "mochid2 (MBP)",
+  "dep": [
+   "C27"
+  ],
+  "crit": false,
+  "title": "LandProf.lean did not build after change 111 (land API change)",
+  "done_when": "lake build landprof succeeds on head",
+  "evidence": "Change 119 (mochid2) says landprof builds again. Checked by landspeed on head 121 (MBP, v4.34.1): lake build landprof succeeds. Close when accepted.",
+  "detail": "Found by landspeed 2026-12-09 while landing C26 step 2 (head 114-117: LandProf.lean:32 and :46, a type mismatch on the land report's callback)."
+ },
+ {
+  "id": "D14",
+  "group": "Evaluation",
+  "state": "accepted",
+  "owner": "Kiran",
+  "crit": true,
+  "dep": [
+   "E2"
+  ],
+  "title": "Decide: E2 arm C would take basis past the 30% stop",
+  "detail": "Arm A ran on basis: stopped at its 2.25M token cap with 2 of 3 PFR lemmas closed (chain_rule′ still sorry). The pair has spent 2.77M; basis went from about 21% to 28% (dashboard 2026-12-09 06:43 UTC), about 0.4M tokens a point. Arm C at the same 2.25M cap would take basis to about 33-34%. Options: (a) run arm C at 2.25M and accept about 34%; (b) stop the pair here and report arm A only; (c) rerun both arms later with a cap that lets them finish (4-6M each, about 12-15 points each) on kirang01 or after basis resets on Dec 14.",
+  "done_when": "Kiran picks (a), (b) or (c)",
+  "accepted_by": "lead",
+  "accepted_at": "2026-12-09",
+  "decision": "Kiran, 2026-12-09: \"let's run arm c please I approve\". Option (a): arm C at the same 2.25M cap; basis may reach about 34%."
+ },
+ {
+  "group": "Cove link",
+  "id": "D11",
+  "title": "Decide (Kiran): Codex hooks need your one-time trust approval. OK to add the cove-link hooks to ~/.codex/config.toml (and each account CODEX_HOME), then approve them in the hooks review screen when Codex asks?",
+  "owner": "Kiran",
+  "state": "accepted",
+  "dep": [],
+  "stages": [
+   18
+  ],
+  "crit": false,
+  "done_when": "Kiran says yes or no; if yes, the hooks are installed and she approves them once per CODEX_HOME",
+  "evidence": "Codex 0.174 gates new hooks behind a trust review (a trusted_hash per hook in config.toml). I will not write the hash myself: that would bypass the review. Without the hooks, the Codex typed send rests on the turn/start reply plus a history check (docs/link-protocol.md §4), which trusts that a turn/start on a dead connection either shows up within the wait or never runs. With them, the UserPromptSubmit hook blocks failed messages exactly as for Claude Code.",
+  "decision": "Kiran, 2026-12-08 (via the lead): approved. Hooks added to ~/.codex/config.toml on the MBP (the only CODEX_HOME there) via ~/.codex/hooks/cove-link-hook.sh for SessionStart, UserPromptSubmit, Stop; Kiran trusts them in Codex's hooks review."
+ },
+ {
+  "id": "C28",
+  "group": "Agent surface (M1 round 2)",
+  "state": "canstart",
+  "owner": "—",
+  "dep": [
+   "C27"
+  ],
+  "crit": false,
+  "title": "Cold history compressed with lean-zip (verified DEFLATE), vendored and tuned for Mochi and Cove history",
+  "done_when": "lean-zip vendored at a pinned commit (Apache-2.0, kim-em/lean-zip 2f7a63f38195; ported to Mochi's Lean (v4.34.1) with the round-trip theorem still proved; upstream is v4.35.0-rc2, Mochi does not move for it); C27 cold log stored as compressed segments; theorem: reading a segment gives back exactly the ops written (from zlib_decompressSingle_compress), composed with replay(log) = hot state; on-disk size and read speed for Cove and Mochi history measured against git packfiles; tuning (segment grouping by key so a file history sits inside the 32 KB window, preset dictionaries, level choice) keeps the round-trip proof green",
+  "detail": "Kiran 2026-12-09: use Kim Morrison's lean-zip to ubercompress the append-only history; vendor it and optimise it for Cove and Mochi history. Kiran: vendor it for our Lean version."
+ },
+ {
+  "id": "C29",
+  "group": "Proof-aware (Lean)",
+  "state": "canstart",
+  "owner": "—",
+  "dep": [
+   "C15a",
+   "C15c"
+  ],
+  "crit": false,
+  "title": "Multi-Lean: Mochi and the Lean projects it hosts move across Lean versions cheaply, without filling the disk",
+  "done_when": "(1) Mochi's own spec builds on its pinned Lean and the next release candidate (a CI job per version); bumping the pin is one landing with a tested recipe. (2) Hosted projects on different toolchains: build outputs keyed by toolchain in the shared cache (C15a), identical .olean/.ilean files stored once across versions (content addressed), one copy of each toolchain shared by every workspace, a disk budget with least-recently-used eviction of build outputs and unused toolchains; leanfacts and the statement check run with each project's own toolchain. (3) Measured: disk use for Mochi + PFR + one Mathlib project on two Lean versions, against naive per-workspace .lake copies. Today the MBP has 5 toolchains (13 GB) and 8.9 GB free.",
+  "detail": "Kiran 2026-12-09: Mochi should port nicely across Lean versions; multi-Lean support without nuking the hard drive."
+ },
+ {
+  "id": "C30",
+  "group": "Agent surface (M1 round 2)",
+  "state": "canstart",
+  "owner": "—",
+  "dep": [
+   "C16"
+  ],
+  "crit": false,
+  "title": "Forge landing page lost the README and logo",
+  "done_when": "mochi.kirancodes.me/ shows the mochi README with its logo (assets/mochi-logo.svg via mochi/raw/) above the project list; README images resolve on every page; a browser check covers it",
+  "detail": "Kiran 2026-12-09. Since multi-project hosting (change 81) the root page is a project index with site.rawBase unset, so README images cannot resolve there. /mochi/ and GitHub still show the logo."
+ }
 ]

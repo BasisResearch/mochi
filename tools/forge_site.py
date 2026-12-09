@@ -50,6 +50,8 @@ Usage:
     --api URL          tell the page a live forge serves this base (C18 mochid)
     --no-blame         no blame files: no file view, no line search
     --no-raw           no raw files: a README's images will not load
+    --front NAME       the project whose README the index shows above the list, its
+                       images from NAME/raw/ (default mochi; none if it has no README)
 
 Environment: MOCHI_BIN (the mochi binary). Pygments gives the colours; without
 it the files are plain and this script says so.
@@ -263,7 +265,7 @@ NOT_FOUND = """<!doctype html>
 def main(argv):
     out_dir, specs, title, descs, api = None, [], "Mochi forge", {}, None
     change_cap, keep_blame, keep_raw, clone = -1, True, True, None
-    clones = {}
+    clones, front = {}, "mochi"
     i = 0
     while i < len(argv):
         a = argv[i]
@@ -285,6 +287,8 @@ def main(argv):
             i += 2
         elif a == "--listed":
             specs.append(("listed",) + tuple(argv[i + 1].split("=", 1))); i += 2
+        elif a == "--front":
+            front = argv[i + 1]; i += 2
         elif a == "--no-blame":
             keep_blame = False; i += 1
         elif a == "--no-raw":
@@ -342,7 +346,10 @@ def main(argv):
               f"bundle {stats['bundle'] // 1024} kB")
         for n in got["notes"]:
             print(f"  note: {n}")
+        rm = next((n for n in README_NAMES if (got["blame"].get(n) or {}).get("hunks")), None)
         entry = {
+            "readme": {"path": rm, "lines": [ln["text"] for h in got["blame"][rm]["hunks"] for ln in h["lines"]]}
+            if rm else None,
             "name": name, "title": name, "desc": descs.get(name, got["desc"]),
             "href": name + "/", "changes": page["changes"], "files": page["files"],
             "conflicts": page["conflicts"],
@@ -352,10 +359,14 @@ def main(argv):
         write_json(os.path.join(here, "summary.json"), entry)
         index_projects.append(entry)
 
+    # the front page: one project's README above the list (C30), its images from that project's raw/
+    fp = next((e for e in index_projects if e.get("name") == front and e.get("readme")), None)
+    front_data = dict(fp["readme"], project=front, href=fp.get("href") or front + "/") if fp else None
+    listed = [{k: v for k, v in e.items() if k != "readme"} for e in index_projects]
     size = write_page(os.path.join(out_dir, "index.html"), {
         "site": {"title": title, "generated": generated, "root": "#/", "api": api,
-                 "clone": clone},
-        "project": None, "forge": None, "projects": index_projects})
+                 "clone": clone, "rawBase": front + "/raw/" if fp else None},
+        "project": None, "forge": None, "projects": listed, "front": front_data})
     with open(os.path.join(out_dir, "404.html"), "w", encoding="utf-8") as f:
         f.write(NOT_FOUND)
     print(f"index: {len(index_projects)} projects, {size // 1024} kB -> {out_dir}/index.html")

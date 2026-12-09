@@ -206,7 +206,13 @@ time; without it the code is plain and the script says so.
 `tools/site_check.py SITE_DIR` opens every view in Firefox under Marionette,
 waits for each to settle, and fails on a 4xx or 5xx response, an error the
 page raised, or a view that never finished loading. It writes a screenshot of
-each view.
+each view. On the index it also checks the front README (below) and that
+every image in it loaded.
+
+The index (the project list at `/`) shows one project's README above the list,
+`--front NAME` (default `mochi`), with its images and file links from
+`NAME/raw/` (C30). The README's lines travel in that project's `summary.json`,
+so a landing on another project, which lists mochi with `--listed`, keeps it.
 
 A path written inside a file points at the repository, not at the page: the
 viewer resolves relative `src` and `href` against the file's own directory,
