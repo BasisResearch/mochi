@@ -5,6 +5,7 @@ import CoveLink.Sys
 import Lean.Data.Json
 import Std.Sync.Mutex
 import Std.Data.HashMap
+import Std.Async.TCP
 
 /-!
 # `cove-link hold` and `attach` (L3): a session's pty, held on its host
@@ -30,8 +31,9 @@ reorder or delay them, which is exactly the network of the model.
   what the ring may drop.
 * **In** (client to host). `attach` keeps its keystrokes in a reliable ring
   (`BTx`) and resends from the holder's ack every `rto`; the holder receives
-  them with the proved receiver (`IRx`) and acks them. Each keystroke reaches
-  the program once, in order.
+  them with the proved reassembler (`Reasm.RS`: the receiver `IRx` with
+  frames ahead of it kept, as `attach` does for the out stream; the daemons
+  may reorder) and acks them. Each byte reaches the program once, in order.
 
 **The ring is files** (`$dir/ring/<k>`, segment `k` holds offsets
 `[k S, (k + 1) S)`, `S` = 1 MiB). The holder appends what the program writes
@@ -244,10 +246,14 @@ structure State where
   seq : Nat := 0
   exitCode : Option Nat := none
   /-- The input streams, one per attach incarnation, received by the proved
-  receiver (`IRx`), whose `inc` is this holder's run: they outlive a
+  reassembler (`Reasm.RS`), whose `inc` is this holder's run: they outlive a
   connection, so a client that reconnects (a link daemon restarted) never
   delivers a keystroke twice. -/
-  inRxs : Std.HashMap Nat IRx := {}
+  inRxs : Std.HashMap Nat Reasm.RS := {}
+  /-- Pipe mode: where the input ends (an `eof` frame), and whether the
+  program's stdin is closed. -/
+  eofAt : Option Nat := none
+  inClosed : Bool := false
 
 def outCfg : Cfg := { policy := .graced, cap := 8 * 1024 * 1024, grace := 30000, rto := 1000 }
 
@@ -344,8 +350,51 @@ def writeInfo (dir : System.FilePath) (fields : List (String × Json)) : IO Unit
   IO.FS.writeFile tmp (Json.compress (Json.mkObj fields) ++ "\n")
   IO.FS.rename tmp (dir / "info.json")
 
-def hold (sess : String) (cwd : String) (rows cols : UInt16) (argv : Array String) (env : List (String × String) := []) :
-    IO UInt32 := do
+/-- The session's program: on a pty (a terminal), or a TCP connection
+(`tcp`: a byte stream, a forwarded connection). -/
+structure Prog where
+  pid : Nat
+  read : IO ByteArray
+  write : ByteArray → IO Unit
+  closeIn : IO Unit
+  resize : UInt16 → UInt16 → IO Unit
+  wait : IO (Option Nat)
+
+def ptyProg (p : Pty) : Prog :=
+  { pid := p.pid.toNat, read := fdRead p.fd 8192, write := fun b => fdWrite p.fd b, closeIn := pure (),
+    resize := fun r c => ptyResize p.fd r c, wait := ptyWait p (block := true) }
+
+def parseHostPort (t : String) : Option (Std.Net.IPv4Addr × UInt16) :=
+  match t.splitOn ":" with
+  | [h, p] => match Std.Net.IPv4Addr.ofString h, p.toNat? with
+    | some a, some n => if n < 65536 then some (a, n.toUInt16) else none
+    | _, _ => none
+  | _ => none
+
+/-- A TCP connection as the program (`cove-link forward`): its output is what
+the connection sends, its input goes to the connection, the end of the input
+is a half-close, and it exits (0) when the connection ends. -/
+def tcpProg (target : String) : IO Prog := do
+  let some (a, p) := parseHostPort target | throw (IO.userError s!"bad address {target}")
+  let c ← Std.Async.TCP.Socket.Client.mk
+  (c.connect (.v4 ⟨a, p⟩)).block
+  let ended ← IO.Promise.new
+  let read : IO ByteArray := do
+    let b ← try (c.recv? 65536).block catch _ => pure none
+    match b with
+    | some b =>
+      if b.isEmpty then ended.resolve 0
+      return b
+    | none =>
+      ended.resolve 0
+      return .empty
+  let wait : IO (Option Nat) := do return some ((← IO.wait ended.result?).getD 0)
+  return { pid := 0, read, write := fun b => (c.send b).block, closeIn := try (c.shutdown).block catch _ => pure (),
+           resize := fun _ _ => pure (), wait }
+
+def hold (sess : String) (cwd : String) (rows cols : UInt16) (argv : Array String) (env : List (String × String) := [])
+    (tcp : Option String := none) : IO UInt32 := do
+  let pipe := tcp.isSome
   let dir ← sessDir sess
   IO.FS.createDirAll dir
   let sockPath := (dir / "sock").toString
@@ -356,10 +405,15 @@ def hold (sess : String) (cwd : String) (rows cols : UInt16) (argv : Array Strin
   let (disk, held, hi) ← Disk.load (dir / "ring") outCfg.cap
   let tx0 := recover outCfg.cap (← IO.monoMsNow) held hi
   -- A new run of the session: the scrollback continues after a marker.
-  let mark := if hi > 0 then "\r\n[cove-link: session restarted]\r\n".toUTF8 else .empty
-  let pty ← ptySpawnEnv argv cwd (env.filter (fun (k, _) => k != "COVE_SESSION") ++ [("COVE_SESSION", sess), ("COVE", "1")]) rows cols
+  let mark := if hi > 0 && !pipe then "\r\n[cove-link: session restarted]\r\n".toUTF8 else .empty
+  let envAll := env.filter (fun (k, _) => k != "COVE_SESSION") ++ [("COVE_SESSION", sess), ("COVE", "1")]
+  let prog ← match tcp with
+    | some t => try tcpProg t catch e => do IO.eprintln s!"cove-link: {t}: {e}"; return 1
+    | none => ptyProg <$> ptySpawnEnv argv cwd envAll rows cols
+  -- A pipe's output is a byte stream that must arrive whole: the ring holds the program back instead of dropping.
+  let ocfg : Cfg := if pipe then { outCfg with policy := .reliable } else outCfg
   let info := fun (status : String) (code : Option Nat) =>
-    writeInfo dir ([("session", toJson sess), ("pid", toJson pty.pid.toNat), ("cmd", toJson argv), ("cwd", toJson cwd),
+    writeInfo dir ([("session", toJson sess), ("pid", toJson prog.pid), ("cmd", toJson argv), ("cwd", toJson cwd),
       ("status", toJson status)] ++ (match code with | some c => [("code", toJson c)] | none => []))
   info "running" none
   let lfd ← unixListen sockPath
@@ -370,7 +424,7 @@ def hold (sess : String) (cwd : String) (rows cols : UInt16) (argv : Array Strin
   let _ ← IO.asTask (prio := .dedicated) do
     let mut first := true
     repeat
-      let b ← if first then pure mark else try fdRead pty.fd 8192 catch _ => pure ByteArray.empty
+      let b ← if first then pure mark else try prog.read catch _ => pure ByteArray.empty
       if b.isEmpty && !first then break
       first := false
       let mut pending := b
@@ -383,7 +437,7 @@ def hold (sess : String) (cwd : String) (rows cols : UInt16) (argv : Array Strin
           let mut tx := s.tx
           let mut taken := 0
           for i in [0:pending.size] do
-            let (t, ok) := tx.write' outCfg now pending[i]!
+            let (t, ok) := tx.write' ocfg now pending[i]!
             tx := t
             if ok then taken := taken + 1 else break
           set { s with tx := tx }
@@ -394,7 +448,7 @@ def hold (sess : String) (cwd : String) (rows cols : UInt16) (argv : Array Strin
           disk.append hi0 (pending.extract 0 taken)
           disk.trim lo
           pending := pending.extract taken pending.size
-    let code ← ptyWait pty (block := true)
+    let code ← prog.wait
     info "exited" code
     st.atomically do
       modify fun s => { s with exitCode := code }
@@ -430,6 +484,16 @@ def hold (sess : String) (cwd : String) (rows cols : UInt16) (argv : Array Strin
         set { s with clients := s.clients.push c, nextClient := s.nextClient + 1 }
         return c
       let _ ← IO.asTask (prio := .dedicated) (writerLoop c)
+      -- Pipe mode: close the program's stdin once its input has arrived up to the `eof`.
+      let maybeEof : IO Unit := do
+        let close ← st.atomically do
+          let s0 ← get
+          let some n := s0.eofAt | return false
+          let some x := s0.clients.find? (·.id == c.id) | return false
+          if s0.inClosed || !x.ready || (s0.inRxs.getD x.inc { rx := { inc := run } }).rx.next < n then return false
+          set { s0 with inClosed := true }
+          return true
+        if close then prog.closeIn
       let _ ← IO.asTask (prio := .dedicated) do
         let mut buf := ByteArray.empty
         repeat
@@ -472,16 +536,21 @@ def hold (sess : String) (cwd : String) (rows cols : UInt16) (argv : Array Strin
                     let s0 ← get
                     let some x := s0.clients.find? (·.id == c.id) | return none
                     if !x.ready then return none
-                    let r0 := s0.inRxs.getD x.inc { inc := run }
-                    let (r, evs) := r0.recvData lo off bs
+                    let r0 := s0.inRxs.getD x.inc { rx := { inc := run } }
+                    let (r, evs) := r0.push (lo, off, bs)
                     set { s0 with inRxs := s0.inRxs.insert x.inc r }
-                    return some (r, evs)
+                    return some (r.rx, evs)
                   if let some (r, evs) := got then
                     let bytes := evs.filterMap fun e => match e with | .data x => some x | .gap _ => none
                     unless bytes.isEmpty do
-                      try fdWrite pty.fd ⟨bytes.toArray⟩ catch _ => pure ()
+                      try prog.write ⟨bytes.toArray⟩ catch _ => pure ()
                     enqueue c (msgBytes 0 [.ack 0 streamIn r.inc r.next])
-              | .resize _ r k => try ptyResize pty.fd r.toUInt16 k.toUInt16 catch _ => pure ()
+                    if pipe then maybeEof
+              | .eof _ n =>
+                if pipe then
+                  st.atomically (modify fun s0 => { s0 with eofAt := some (s0.eofAt.getD n) })
+                  maybeEof
+              | .resize _ r k => try prog.resize r.toUInt16 k.toUInt16 catch _ => pure ()
               | _ => pure ()
         c.alive.set false
         (← c.wake.get).resolve ()
@@ -492,12 +561,22 @@ def hold (sess : String) (cwd : String) (rows cols : UInt16) (argv : Array Strin
           IO.sleep 10
         try fdClose c.fd catch _ => pure ()
   -- Stay while the program runs, or while anyone is attached after it exits.
+  -- A pipe also stays until its output is acked (its client may be
+  -- reconnecting), for up to ten minutes with nobody attached.
+  let mut aloneAt := 0
   repeat
     IO.sleep 200
     let s ← st.atomically get
-    if s.exitCode.isSome && s.clients.isEmpty then break
+    if s.exitCode.isSome && s.clients.isEmpty && (!pipe || s.tx.acked ≥ s.tx.hi) then break
+    if pipe && s.exitCode.isSome && s.clients.isEmpty then
+      let now ← IO.monoMsNow
+      if aloneAt == 0 then aloneAt := now
+      else if now - aloneAt > 600000 then break
+    else aloneAt := 0
   stop.set true
   try IO.FS.removeFile sockPath catch _ => pure ()
+  -- A pipe session is one connection: nothing of it is kept.
+  if pipe then try IO.FS.removeDirAll dir catch _ => pure ()
   fdClose lfd
   return 0
 
@@ -517,12 +596,27 @@ structure AState where
 /-- Attach through `connect` (the session's own socket, or a channel of the
 link daemon, which `first` opens). If the connection drops, it connects again
 for up to `persistMs` and carries on: the out stream from where it is, the
-input ring from the holder's ack. -/
-def attachWith (sess : String) (connect : IO UInt32) (first : List Wire.Frame := []) (persistMs : Nat := 3000) :
+input ring from the holder's ack.
+
+Pipe mode (`pipe`, a forwarded connection): the input is `rd` and the output
+`wr`, both byte streams; no terminal, no escape key, no notices in the
+stream. The end of the input is sent as an `eof` at its offset, a gap in
+the output is an error, and the result is the program's exit code.
+`again`, if given, replaces `first` when connecting again (a forwarded
+connection must not be opened twice: its reconnects do not create). -/
+def attachWith (sess : String) (connect : IO UInt32) (first : List Wire.Frame := []) (persistMs : Nat := 3000)
+    (pipe : Bool := false) (again : Option (List Wire.Frame) := none) (rd : IO ByteArray := fdRead 0 1024) (wr : ByteArray → IO Unit := fun b => fdWrite 1 b) :
     IO UInt32 := do
   let fd0 ← try connect catch e => do IO.eprintln s!"cove-link: {e}"; return 2
   let inc := (← IO.monoNanosNow) / 1000 % (2 ^ 48) + 1
-  let saved ← (termRaw 0).toBaseIO
+  let note : String → IO Unit := fun m =>
+    if pipe then IO.eprintln s!"cove-link: {m}" else try fdWrite 1 s!"\r\n[cove-link: {m}]\r\n".toUTF8 catch _ => pure ()
+  let inEnd ← IO.mkRef false
+  -- Pipe mode: a host that never answers ends the connection after 30 s
+  -- (once it has answered, drops are waited out for `persistMs`).
+  let heard ← IO.mkRef false
+  let start ← IO.monoMsNow
+  let saved ← (if pipe then throw (IO.userError "pipe") else termRaw 0).toBaseIO
   let restore := do if let .ok sv := saved then try termRestore 0 sv catch _ => pure ()
   let done ← IO.mkRef (none : Option Nat)
   let st ← Std.Mutex.new ({ fd := fd0 } : AState)
@@ -530,21 +624,28 @@ def attachWith (sess : String) (connect : IO UInt32) (first : List Wire.Frame :=
     let a ← get
     set { a with seq := a.seq + 1 }
     fdWrite a.fd (msgBytes a.seq fs)
+  let connected ← IO.mkRef false
   let hello : IO (List Wire.Frame) := do
     let size ← (termSize 1).toBaseIO
     let n ← st.atomically (return (← get).next)
-    return first ++ [.ack 0 streamOut inc n] ++ (match size with | .ok (r, c) => [.resize 0 r.toNat c.toNat] | .error _ => [])
+    let first := if ← connected.get then again.getD first else first
+    connected.set true
+    return first ++ [.ack 0 streamOut inc n] ++ (match size with | .ok (r, c) => if pipe then [] else [.resize 0 r.toNat c.toNat] | .error _ => [])
   let h0 ← hello
   st.atomically (sendRaw h0)
   -- Keystrokes: into the in ring (reliable: typing waits while it is full), then sent.
   let _ ← IO.asTask (prio := .dedicated) do
     let mut esc := false
     repeat
-      let b ← try fdRead 0 1024 catch _ => pure ByteArray.empty
-      if b.isEmpty then break
-      let mut out : ByteArray := .empty
+      let b ← try rd catch _ => pure ByteArray.empty
+      if b.isEmpty then
+        if pipe then
+          inEnd.set true
+          try st.atomically (do sendRaw [.eof 0 (← get).inTx.hi]) catch _ => pure ()
+        break
+      let mut out : ByteArray := if pipe then b else .empty
       let mut detach := false
-      for x in b.toList do
+      for x in (if pipe then [] else b.toList) do
         if esc then
           esc := false
           if x == 0x64 then detach := true; break   -- Ctrl-] d
@@ -573,6 +674,7 @@ def attachWith (sess : String) (connect : IO UInt32) (first : List Wire.Frame :=
       if detach then done.set (some 0); break
   -- Resizes: poll the terminal's size.
   let _ ← IO.asTask (prio := .dedicated) do
+    if pipe then return
     let mut last := (← (termSize 1).toBaseIO).toOption
     while (← done.get).isNone do
       IO.sleep 300
@@ -593,9 +695,14 @@ def attachWith (sess : String) (connect : IO UInt32) (first : List Wire.Frame :=
           let from_ := max t.lo t.acked
           set { a with inTx := { t with rtxAt := now + inCfg.rto } }
           try sendRaw (sliceFrames streamIn t from_ (t.hi - from_)) catch _ => pure ()
+      if pipe && !(← heard.get) && now - start > 30000 && (← done.get).isNone then
+        note s!"{sess}: no answer from the host"
+        done.set (some 254)
       if ackAt ≤ now then
+        let ended ← inEnd.get
         st.atomically do
-          try sendRaw [.ack 0 streamOut inc (← get).next] catch _ => pure ()
+          let a ← get
+          try sendRaw ([.ack 0 streamOut inc a.next] ++ (if ended then [.eof 0 a.inTx.hi] else [])) catch _ => pure ()
         ackAt := now + 500
   -- Output, and reconnecting when the connection drops.
   let reader ← IO.asTask (prio := .dedicated) do
@@ -618,7 +725,7 @@ def attachWith (sess : String) (connect : IO UInt32) (first : List Wire.Frame :=
         match nfd with
         | none =>
           if (← done.get).isNone then
-            try fdWrite 1 s!"\r\n[cove-link: lost {sess}]\r\n".toUTF8 catch _ => pure ()
+            note s!"lost {sess}"
             done.set (some 255)
           break
         | some f =>
@@ -629,6 +736,7 @@ def attachWith (sess : String) (connect : IO UInt32) (first : List Wire.Frame :=
           continue
       let (msgs, rest) := drain (buf ++ b)
       buf := rest
+      unless msgs.isEmpty do heard.set true
       for d in msgs do
         for f in d.frames do
           match f with
@@ -637,11 +745,17 @@ def attachWith (sess : String) (connect : IO UInt32) (first : List Wire.Frame :=
               let (r, evs) := rx.push (lo, off, bs)
               rx := r
               let mut out : Array UInt8 := #[]
+              let mut gap := false
               for e in evs do
                 match e with
                 | .data x => out := out.push x
-                | .gap n => out := out ++ s!"\r\n[cove-link: {n} bytes of earlier output were dropped]\r\n".toUTF8.toList.toArray
-              unless out.isEmpty do try fdWrite 1 ⟨out⟩ catch _ => pure ()
+                | .gap n =>
+                  if pipe then gap := true
+                  else out := out ++ s!"\r\n[cove-link: {n} bytes of earlier output were dropped]\r\n".toUTF8.toList.toArray
+              unless out.isEmpty do
+                try wr ⟨out⟩ catch _ =>
+                  if pipe && (← done.get).isNone then note s!"{sess}: the output could not be written"; done.set (some 252)
+              if gap && (← done.get).isNone then note s!"{sess}: output was dropped"; done.set (some 253)
           | .ack _ s i n =>
             if s == streamIn then
               let now ← IO.monoMsNow
@@ -655,11 +769,11 @@ def attachWith (sess : String) (connect : IO UInt32) (first : List Wire.Frame :=
                 set { a with inTx := if t'.acked > t.acked then { t' with rtxAt := now + inCfg.rto } else t' }
           | .exit _ code =>
             if (← done.get).isNone then
-              try fdWrite 1 s!"\r\n[cove-link: {sess} exited ({code})]\r\n".toUTF8 catch _ => pure ()
+              unless pipe do note s!"{sess} exited ({code})"
               done.set (some code)
           | .cls _ why =>
             if (← done.get).isNone then
-              try fdWrite 1 s!"\r\n[cove-link: {sess}: {String.fromUTF8! ⟨why.toArray⟩}]\r\n".toUTF8 catch _ => pure ()
+              note s!"{sess}: {String.fromUTF8! ⟨why.toArray⟩}"
               done.set (some 254)
           | _ => pure ()
       let n := rx.rx.next

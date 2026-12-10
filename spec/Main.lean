@@ -15,6 +15,7 @@ import Mochi.Shell.Store
 import Mochi.Shell.Disk
 import Mochi.Remote.Server
 import Mochi.Remote.ReqB
+import Mochi.Remote.RespB
 import Mochi.Forge.SiteLines
 import Std.Time
 import Mochi.Shell.BuildCache
@@ -550,8 +551,9 @@ run the same command again with the new client: the refused request changed
 nothing (`main` runs it, after this command has cleaned up and let go of the
 store). `MOCHI_UPGRADED` stops a second round. `none`: an ordinary reply. -/
 def refusedOld (url : String) (b : ByteArray) : IO (Option UInt32) := do
-  unless Mochi.Remote.upgradeNeeded b.toList do return none
-  let why := match Mochi.Remote.versionError b.toList, Mochi.Remote.decodeResp b.toList with
+  -- on the reply's bytes (C31-G5: `upgradeNeededB_eq`, `versionErrorB_eq`, `decodeRespB_eq`)
+  unless Mochi.Remote.upgradeNeededB b do return none
+  let why := match Mochi.Remote.versionErrorB b, Mochi.Remote.decodeRespB b with
     | some m, _ => m
     | none, some (.fail m) => m
     | none, _ => "the remote speaks a newer protocol: upgrade your mochi client\n"
@@ -702,6 +704,29 @@ def hideResolved (acts : List Action) : List Action :=
     let (ex, rest) := kept.partition isExit
     rest ++ [say note] ++ ex
 
+/-- `perform` for a reply's actions with byte-array payloads (C31-G5): the same effects,
+written from the slices of the reply instead of a list per file. -/
+def performB : Mochi.Remote.ActionB → IO Bool
+  | .out b => do (← IO.getStdout).write b; return true
+  | .err m => do (← IO.getStderr).putStr m; return false
+  | .mkdir d => do retryIntr (IO.FS.createDirAll d); return true
+  | .append f b => do writeFileR f b 3; return true
+  | .write f b => do
+    if (f.splitOn "/").contains ".mochi" then writeFileR f b 2
+    else Mochi.Shell.Cas.materialize f b
+    return true
+  | .appendAfter f b => do writeFileR f b 3; return true
+  | .rmtree d => do
+    if ← isDirR d then retryIntr (IO.FS.removeDirAll d)
+    else if ← pathExistsR d then retryIntr (IO.FS.removeFile d)
+    return true
+  | .exit _ => return true
+
+def performAllB (acts : List Mochi.Remote.ActionB) : IO Bool := do
+  let mut ok := true
+  for a in acts do ok := (← performB a) && ok
+  return ok
+
 /-- `mochi CMD --remote URL`: the agent command on the remote's store. -/
 def remoteAgent (url : String) (cmd : Mochi.Impl.Agent.ACmd) (showAll : Bool := false) : IO UInt32 := do
   -- C31-G5: files as byte arrays and the request written into one buffer
@@ -711,24 +736,32 @@ def remoteAgent (url : String) (cmd : Mochi.Impl.Agent.ACmd) (showAll : Bool := 
   | .error e => (← IO.getStderr).putStr e; return 1
   | .ok b =>
     if let some c ← refusedOld url b then return c
-    if let some m := Mochi.Remote.versionError b.toList then (← IO.getStderr).putStr ("error: " ++ m); return 1
-    let acts := Mochi.Remote.clientActs cmd (Mochi.Remote.decodeResp b.toList)
-    let acts := match cmd with
-      | .conflicts false => if showAll then acts else hideResolved acts
-      | _ => acts
-    let ok ← performAll acts
+    if let some m := Mochi.Remote.versionErrorB b then (← IO.getStderr).putStr ("error: " ++ m); return 1
+    -- C31-G5 step 2: the reply decoded in place, payloads as slices of it
+    -- (`decodeRespB_eq`, `clientActsB_eq`: the actions of `clientActs cmd (decodeResp b.toList)`)
+    let msB := Mochi.Remote.clientActsB cmd (Mochi.Remote.decodeRespB b)
+    let hide := match cmd with | .conflicts false => !showAll | _ => false
+    let (acts, ok) ← if hide then do
+        let acts := hideResolved (msB.map Mochi.Remote.ActionB.toAction)
+        pure (acts, ← performAll acts)
+      else do
+        pure ([], ← performAllB msB)
+    -- the exit code: of the printed actions when they were filtered, else of the reply's
+    -- (`exitOfB_eq`: `codeOf` of the same actions)
+    let codeA : UInt32 := if hide then codeOf acts ok else
+      match Mochi.Remote.exitOfB msB with | some n => n.toUInt32 | none => if ok then 0 else 1
     let h := timeCapHint b
     unless h.isEmpty do (← IO.getStderr).putStr h
     -- C31-G9: a resolve whose items stay open (exit 5) said only "flags: clean" in text
     if let .resolve _ ws .. := cmd then
-      if !cmd.json && codeOf acts ok == 5 then
+      if !cmd.json && codeA == 5 then
         (← IO.getStderr).putStr (s!"hint: the change landed, but the items you named are still open (exit 5; " ++
           "`mochi conflicts --remote URL` says why). Most often the workspace is behind them: run " ++
           s!"`mochi refresh {ws} --remote URL`, check the files, rerun the tests, then resolve again.\n")
     -- the typed follow-up needs the list form only after a flagged land (exit 3)
-    let code := codeOf acts ok
+    let code := codeA
     if code != 3 then return code
-    typedFollowUp url cmd inp.toInput acts code
+    typedFollowUp url cmd inp.toInput (msB.map Mochi.Remote.ActionB.toAction) code
 
 /-- The store protocol's boot, up to its report: the store's bytes. -/
 partial def bootRead (c : Mochi.Crash.Ctl) : IO (Option (Bytes × Bytes)) :=

@@ -54,6 +54,12 @@ Usage:
                        (`mochi forge site-inc`): a build recomputes only new changes' diffs
     --no-blame         no blame files: no file view, no line search
     --no-raw           no raw files: a README's images will not load
+    --replay-flags     with no flags table for all of main, compute the landings' flags by
+                       replaying the whole store (default: the page then shows no landing
+                       timeline; Cove's replay needs over 40 GB)
+
+  MOCHI_CALL_CAP=SIZE (e.g. 20G) caps each mochi call's address space, so a call that
+  outgrows it fails alone instead of taking the whole build (and its unit) down.
     --front NAME       the project whose README the index shows above the list, its
                        images from NAME/raw/ (default mochi; none if it has no README)
 
@@ -76,6 +82,28 @@ MOCHI = os.environ.get("MOCHI_BIN") or os.path.join(HERE, "..", "spec", ".lake",
 VIEWER = os.path.join(HERE, "..", "viewer", "forge.html")
 # where `mochi forge site --lines` writes its answer while the build reads it (removed after)
 TMPDIR = os.environ.get("FORGE_TMP") or __import__("tempfile").gettempdir()
+
+
+def call_cap():
+    """MOCHI_CALL_CAP (bytes, or with a K/M/G suffix) as a byte count, or None."""
+    v = os.environ.get("MOCHI_CALL_CAP", "").strip().upper()
+    if not v:
+        return None
+    mult = {"K": 1 << 10, "M": 1 << 20, "G": 1 << 30}.get(v[-1], 1)
+    return int(v.rstrip("KMG")) * mult
+
+
+def limit():
+    """In the child, before exec: the address-space cap (see `call_cap`)."""
+    cap = call_cap()
+    if cap is not None:
+        import resource
+        resource.setrlimit(resource.RLIMIT_AS, (cap, cap))
+
+
+def run_mochi(args, **kw):
+    """One mochi call, under MOCHI_CALL_CAP if it is set."""
+    return subprocess.run([MOCHI, *args], preexec_fn=limit, **kw)
 PLACEHOLDER = '<script id="forge-data" type="application/json">null</script>'
 MARKDOWN = re.compile(r"\.(md|markdown)$", re.I)
 README_NAMES = ("README.md", "Readme.md", "readme.md", "README", "README.markdown")
@@ -83,7 +111,7 @@ README_NAMES = ("README.md", "Readme.md", "readme.md", "README", "README.markdow
 
 def forge(repo, *q):
     """One `mochi forge` query, parsed as standard JSON."""
-    out = subprocess.run([MOCHI, "forge", *q], cwd=repo, capture_output=True, text=True)
+    out = run_mochi(["forge", *q], cwd=repo, capture_output=True, text=True)
     if out.returncode != 0:
         sys.exit(f"mochi forge {' '.join(q)} in {repo}: {out.stderr.strip()}")
     return json.loads(out.stdout)
@@ -190,7 +218,7 @@ def site_answer(repo, flags, cache, tmp):
         # mochi writes the next build's cache itself (`Forge/SiteLines.lean`), through cache.tmp
         q += ["--cache-out", os.path.abspath(cache)]
     with open(tmp, "wb") as out:
-        r = subprocess.run([MOCHI, "forge", *q], cwd=repo, stdout=out, stderr=subprocess.PIPE)
+        r = run_mochi(["forge", *q], cwd=repo, stdout=out, stderr=subprocess.PIPE)
     if r.returncode != 0:
         return None, r.returncode
     with open(tmp, encoding="utf-8") as f:
@@ -198,19 +226,29 @@ def site_answer(repo, flags, cache, tmp):
     return head, 0
 
 
-def gather(repo, name, change_cap=-1, keep_blame=True, keep_raw=True, daemon=None, cache=None):
+def gather(repo, name, change_cap=-1, keep_blame=True, keep_raw=True, daemon=None, cache=None,
+           replay=False):
     """Every answer one project needs, and a note of anything skipped."""
     notes = []
-    # The landing flags replay the full store (every op with its past); where that does not fit
-    # (it fails, or is killed under the unit's memory cap), the thin answer without flags
+    # The landings' flags come from mochid's kept table (.mochi-flags) when it is for all of
+    # main; `--no-flags` never replays the store. Only with --replay-flags is a store without
+    # such a table replayed (every op with its past), and if that fails or does not fit
+    # under MOCHI_CALL_CAP, the answer without flags.
     tmp = os.path.join(TMPDIR, f"site-{os.getpid()}-{name}.jsonl")
-    s, code = site_answer(repo, True, cache, tmp)
+    code = None
+    s = None
+    if replay:
+        s, code = site_answer(repo, True, cache, tmp)
     if s is None:
         s, code2 = site_answer(repo, False, cache, tmp)
         if s is None:
+            os.remove(tmp)
             sys.exit(f"mochi forge site in {repo} failed (exit {code2})")
-        notes.append("landing flags not computed: the full-store replay failed or did not fit "
-                     f"(exit {code}); the page shows no landing timeline")
+    if s.get("landings") is None:
+        notes.append("landing flags not computed: no flags table for all of main" +
+                     (f" and the full-store replay failed or did not fit (exit {code})" if replay
+                      else " (--replay-flags replays the store)") +
+                     "; the page shows no landing timeline")
     b = s["bundle"]
     served = daemon_reads(daemon, b["changes"], ["raws", "histories"]) if daemon else None
     if daemon and served is None:
@@ -354,7 +392,7 @@ NOT_FOUND = """<!doctype html>
 
 def main(argv):
     out_dir, specs, title, descs, api = None, [], "Mochi forge", {}, None
-    change_cap, keep_blame, keep_raw, clone = -1, True, True, None
+    change_cap, keep_blame, keep_raw, clone, replay = -1, True, True, None, False
     clones, front, daemons, caches = {}, "mochi", {}, {}
     i = 0
     while i < len(argv):
@@ -389,6 +427,8 @@ def main(argv):
             keep_blame = False; i += 1
         elif a == "--no-raw":
             keep_raw = False; i += 1
+        elif a == "--replay-flags":
+            replay = True; i += 1
         elif a.startswith("-"):
             sys.exit(__doc__)
         elif out_dir is None:
@@ -414,13 +454,14 @@ def main(argv):
         name, _, repo = spec.partition("=")
         if not repo:
             name, repo = os.path.basename(os.path.abspath(name)), name
-        got = gather(repo, name, change_cap, keep_blame, keep_raw, daemons.get(name), caches.get(name))
+        got = gather(repo, name, change_cap, keep_blame, keep_raw, daemons.get(name), caches.get(name),
+                     replay)
         here = os.path.join(out_dir, name)
         stats = write_files(here, got)
         os.remove(got["diffs"].path)
         # every workspace the store knows and which are stale (docs/disk.md): the
         # server's event log, as `mochi workspace list --json` reads it
-        ws = subprocess.run([MOCHI, "workspace", "list", "--json"], cwd=repo, capture_output=True, text=True)
+        ws = run_mochi(["workspace", "list", "--json"], cwd=repo, capture_output=True, text=True)
         if ws.returncode == 0:
             write_json(os.path.join(here, "workspaces.json"), json.loads(ws.stdout))
         page = got["page"]

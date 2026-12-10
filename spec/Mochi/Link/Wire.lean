@@ -104,6 +104,9 @@ inductive Frame where
   | rpt (hi count : Nat)
   /-- The next frame of channel `sess` in this datagram is its `n`th (from 0). -/
   | mark (sess n : Nat)
+  /-- Session `sess`'s input ends at in-stream offset `n` (pipe mode: the
+  holder closes the program's stdin once it has received up to `n`). -/
+  | eof (sess n : Nat)
   deriving Repr, DecidableEq
 
 def encode : Frame → List UInt8
@@ -120,6 +123,7 @@ def encode : Frame → List UInt8
   | .cls s b => 10 :: venc s ++ benc b
   | .rpt h c => 11 :: venc h ++ venc c
   | .mark s n => 12 :: venc s ++ venc n
+  | .eof s n => 13 :: venc s ++ venc n
 
 def decode : List UInt8 → Option (Frame × List UInt8)
   | [] => none
@@ -141,6 +145,7 @@ def decode : List UInt8 → Option (Frame × List UInt8)
     else if t = 10 then do let (s, r) ← vdec r; let (b, r) ← bdec r; some (.cls s b, r)
     else if t = 11 then do let (h, r) ← vdec r; let (c, r) ← vdec r; some (.rpt h c, r)
     else if t = 12 then do let (s, r) ← vdec r; let (n, r) ← vdec r; some (.mark s n, r)
+    else if t = 13 then do let (s, r) ← vdec r; let (n, r) ← vdec r; some (.eof s n, r)
     else none
 
 theorem decode_encode (f : Frame) (r : List UInt8) : decode (encode f ++ r) = some (f, r) := by

@@ -1,6 +1,7 @@
 import CoveLink.Hold
 import CoveLink.Udp
 import Std.Async.UDP
+import Std.Async.TCP
 import Std.Data.HashMap
 
 /-!
@@ -84,7 +85,7 @@ def addrIp : SocketAddress → String
 
 /-- The channel a frame belongs to, if any. -/
 def chanOf : Frame → Option Nat
-  | .data s .. | .ack s .. | .resize s .. | .exit s .. | .opn s .. | .cls s .. | .mark s .. => some s
+  | .data s .. | .ack s .. | .resize s .. | .exit s .. | .opn s .. | .cls s .. | .mark s .. | .eof s .. => some s
   | _ => none
 
 def withChan (c : Nat) : Frame → Frame
@@ -94,6 +95,7 @@ def withChan (c : Nat) : Frame → Frame
   | .exit _ a => .exit c a
   | .opn _ a => .opn c a
   | .cls _ a => .cls c a
+  | .eof _ a => .eof c a
   | f => f
 
 def frameLen (f : Frame) : Nat := (Wire.encode f).length
@@ -394,9 +396,10 @@ def Kick.ticker (k : Kick) (ms : UInt32) : IO Unit := do
   pure ()
 
 /-- A local reader: messages from the channel's socket, onto the link. -/
-def readLocal (st : Std.Mutex LinkSt) (c : Nat) (loc : Local) (flush : IO Unit) (onEnd : IO Unit) : IO Unit := do
+def readLocal (st : Std.Mutex LinkSt) (c : Nat) (loc : Local) (flush : IO Unit) (onEnd : IO Unit)
+    (buf0 : ByteArray := .empty) : IO Unit := do
   let fd := loc.fd
-  let mut buf := ByteArray.empty
+  let mut buf := buf0
   repeat
     let b ← try fdRead fd 65536 catch _ => pure ByteArray.empty
     if b.isEmpty then break
@@ -475,13 +478,17 @@ def openHolder (spec : Json) : IO UInt32 := do
   let shell := (← IO.getEnv "SHELL").getD "/bin/sh"
   let mut cwd := (spec.getObjValAs? String "cwd").toOption.getD ""
   unless cwd != "" && (← System.FilePath.isDir cwd) do cwd := home
+  let me ← IO.appPath
+  -- `tcp`: a forwarded connection (`cove-link forward`): the holder connects to it.
+  let tcp := (spec.getObjValAs? String "tcp").toOption
   let cmd := (spec.getObjValAs? (Array String) "cmd").toOption.getD #[]
-  let cmd := if cmd.isEmpty then #[shell, "-l"] else cmd
+  let cmd := match tcp with
+    | some t => #["tcp", t]   -- what `ls` shows; the holder connects itself
+    | none => if cmd.isEmpty then #[shell, "-l"] else cmd
   let rows := (spec.getObjValAs? Nat "rows").toOption.getD 24
   let cols := (spec.getObjValAs? Nat "cols").toOption.getD 80
   let env := envKeys.filterMap fun k => ((spec.getObjValD "env").getObjValAs? String k).toOption.map (s!"{k}={·}")
-  let me ← IO.appPath
-  let args := #["hold", sess, "--cwd", cwd, "--size", s!"{rows}x{cols}"] ++
+  let args := #["hold", sess, "--cwd", cwd, "--size", s!"{rows}x{cols}"] ++ (match tcp with | some t => #["--tcp", t] | none => #[]) ++
     (env.foldl (fun a e => a ++ #["--env", e]) #[]) ++ #["--"] ++ cmd
   -- Detached: the holder outlives this daemon (a restart of it, an upgrade).
   let sdir ← sessDir sess
@@ -756,13 +763,14 @@ def linkd (host : String) (addr : Option String) (port : Nat) : IO UInt32 := do
             for f in early do ch := ch.enqueue f
             modify fun L => { L with chans := L.chans.push ch }
           let _ ← IO.asTask (prio := .dedicated) loc.loop
-          -- Leftover bytes after the `opn` message.
-          let (msgs, _) := drain buf
+          -- Leftover bytes after the `opn` message: whole messages now, a partial
+          -- one carried into the reader (dropping it would put every later message out of step).
+          let (msgs, rest) := drain buf
           st.atomically do
             for d in msgs do
               for f in d.frames do
                 if (chanOf f).isSome then modify fun L => L.update c (·.enqueue f L.rate)
-          readLocal st c loc (kick.wake) do
+          readLocal st c loc (kick.wake) (buf0 := rest) do
             lastUse.set (← IO.monoMsNow)
             st.atomically do
               modify fun L => { L with chans := L.chans.filter (·.id != c), ctl := L.ctl.push (.cls c (utf8 "detached")) }
@@ -805,5 +813,35 @@ def attachRemote (host : String) (addr : Option String) (port : Nat) (sess cwd :
     ("cols", toJson cols.toNat), ("create", toJson create), ("env", Json.mkObj env)]
   -- Keep trying for a day: the link reconnects through sleeps and network changes.
   attachWith sess (connectLinkd host addr port) [.opn 0 (utf8 spec.compress)] (persistMs := 86400000)
+
+/-! ## Forwarded connections (L4: `mochi land --remote` over the link)
+
+`cove-link forward` listens on a local TCP port; each connection to it is a
+session on the host (`tcp` in its spec) whose holder connects to that address
+there. The connection's bytes go both ways on the session's reliable streams,
+so a request survives the network dropping and coming back, as a terminal
+does. -/
+
+/-- `cove-link forward --host H --listen PORT --to ADDR:PORT`. -/
+def forward (host : String) (addr : Option String) (port : Nat) (lport : Nat) (target : String) : IO UInt32 := do
+  let some _ := parseHostPort target | IO.eprintln s!"cove-link forward: bad address {target}"; return 2
+  let srv ← TCP.Socket.Server.mk
+  srv.bind (.v4 ⟨(ip4 "127.0.0.1").get!, lport.toUInt16⟩)
+  srv.listen 64
+  repeat
+    let c ← (srv.accept).block
+    let _ ← IO.asTask (prio := .dedicated) do
+      let sess := s!"fwd-{(← IO.monoNanosNow) % 1000000000000}-{← IO.rand 0 999999}"
+      let spec := fun (create : Bool) => Json.mkObj [("session", toJson sess), ("create", toJson create), ("tcp", toJson target)]
+      let rd : IO ByteArray := do
+        match ← (c.recv? 65536).block with
+        | some b => pure b
+        | none => pure .empty
+      let wr : ByteArray → IO Unit := fun b => (c.send b).block
+      let code ← attachWith sess (connectLinkd host addr port) [.opn 0 (utf8 (spec true).compress)] (persistMs := 600000)
+        (pipe := true) (again := some [.opn 0 (utf8 (spec false).compress)]) (rd := rd) (wr := wr)
+      if code != 0 then IO.eprintln s!"cove-link forward: {sess} ended ({code})"
+      try (c.shutdown).block catch _ => pure ()
+  return 0
 
 end CoveLink.Link

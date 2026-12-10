@@ -43,7 +43,8 @@ while :; do
   specs=$($BIN/mochid projects list "$REG" | while read -r n _; do
     if [ "$n" = "$NAME" ]; then echo "$n=$S"; elif [ -f "$WWW/$n/summary.json" ]; then echo "--listed $n=$WWW/$n/summary.json"; fi
   done)
-  if (cd "$S" && MOCHI_BIN=$SITEBIN python3 "$SRC/tools/forge_site.py" "$B" $specs \
+  # each mochi call capped below the unit's MemoryMax (24G), so one that outgrows it fails alone
+  if (cd "$S" && MOCHI_BIN=$SITEBIN MOCHI_CALL_CAP=${MOCHI_CALL_CAP:-20G} python3 "$SRC/tools/forge_site.py" "$B" $specs \
       --title "Mochi forge" --clone "$NAME=$URL" --changes $CAP \
       --daemon "$NAME=http://127.0.0.1:$PORT" $CACHE >/dev/null); then
     if [ "$NAME" = mochi ]; then cat > "$B/forge.html" <<'HTML'

@@ -255,7 +255,7 @@ Exactly-once delivery covers a connection's whole life, including reconnects and
 - **`mochid`'s landing.** `Remote.land_twice` is the instance, with the store as the record.
 - **The adapter's message table.** Its durability uses the same proved log (`acked_survives`).
 
-`mochi land --remote` can then travel as a `ctl` request (L4).
+`mochi land --remote` travels over the link as a forwarded connection (L4, §8): `cove-link forward` carries `mochid`'s HTTP connection on a session's reliable streams. The link delivers the request's bytes once; `land_twice` makes a retried landing (a reply lost with its connection) land once. Stating the landing as an instance of `Idem.Lawful` for every landing waits on D17: `land_twice` has one exception, a workspace that P4 rewrote.
 
 ## 7. Everything in Lean: what stays outside, and why
 
@@ -317,7 +317,7 @@ How the proofs work:
 
 **Held sessions, on one host:** `cove-link hold <session> [--cwd D] [--size RxC] -- <cmd>` runs the program on a pty through the C shim. Its output goes into the proved sender's ring (`graced`, 8 MiB), and clients are served on a Unix socket `$COVE_LINK_DIR/<session>/sock` (mode 0600; a peer with another uid is refused). `cove-link attach <session>` is the local client:
 - it puts the terminal in raw mode, then replays the ring and follows live output;
-- it sends keystrokes as the client's input stream, received by the proved `IRx`, so each reaches the program once and in order;
+- it sends keystrokes as the client's input stream, received by the proved reassembler (`Reasm.RS` over `IRx`), so each reaches the program once and in order;
 - it sends the terminal's size when it changes;
 - `Ctrl-]` then `d` detaches, and `Ctrl-]` twice sends one `Ctrl-]`.
 
@@ -328,7 +328,7 @@ Both sides use the link's frames over the socket, each message a 4-byte length p
 - **Only bytes go on disk.** In every reachable state `lo = hi - cap` (`lo_eq`). The holder appends output to 1 MiB segment files (`ring/<k>`, byte `o` at position `o % S` of segment `o / S`) and deletes a segment once it is below `lo`. Reading back the segments gives exactly `written.drop lo` (`recover_held`), and the rebuilt engine is the model's state after `daemonRestart` (`recover_rel`).
 - **A new holder of the session continues the stream.** After a holder crash or a restart, it replays the old run, then a "restarted" line, then the new run, at the same offsets.
 - **A host crash never reuses an offset.** Before any byte at or past `R` reaches a client, the holder moves `R` 1 MiB on and fsyncs it, with the boot id. On a new boot, a tail the disk lost is written as NULs up to `R`, which terminals ignore. On the same boot the page cache holds every byte, so nothing is padded.
-- **Nothing assumes the socket is reliable.** Out: the holder sends each client ring slices with go-back-N, up to 1 MiB past its ack and back to the ack after `rto` without progress. That is the retransmit timer and the flow control: a client that stops reading holds up only itself. In: `attach` keeps keystrokes in a reliable `BTx` ring and resends from the holder's ack every 300 ms; the holder acks them.
+- **Nothing assumes the socket is reliable.** Out: the holder sends each client ring slices with go-back-N, up to 1 MiB past its ack and back to the ack after `rto` without progress. That is the retransmit timer and the flow control: a client that stops reading holds up only itself. In: `attach` keeps keystrokes in a reliable `BTx` ring and resends from the holder's ack every 300 ms; the holder reassembles them (`Reasm.RS`, as `attach` does for output: the daemons reorder) and acks them. With only the in-order `IRx`, a bulk upload got one chunk in per retransmission round.
 - **Tested:** `tools/cove_ring_test.sh`. Through `cove-link selftest relay`, which drops, duplicates and reorders whole messages, at 20% and 40%: keystrokes reach the program once, and 50000 lines of output arrive in order, once. Also: a kill -9 of the holder and a new run, a simulated reboot that lost the tail, and 20 MB through the 8 MiB ring (9 segments kept).
 
 **Reassembly** (`Reasm.lean`, proved): the receiver keeps frames that arrive ahead of `next` (up to 4 MiB) and applies them once `next` reaches them. `push_frames`: what it does is the engine receiver applied to frames it was given, each either the frame just received or one stashed earlier, with exactly their events. So it is the model's receiver with the network delaying those frames, which the model allows. `stash_ahead`: what stays in the stash is ahead of `next`.
@@ -363,6 +363,27 @@ Both sides use the link's frames over the socket, each message a 4-byte length p
 
 The link's setup was 1 link plus one `reach` datagram per attach. Its extra ~3 ms per keystroke are its local hops (attach, `linkd`, daemon and holder are separate processes joined by Unix sockets). The writers wake on data, and a small read wakes the sender, so only bulk waits for the 2 ms tick. Not yet run over the tailnet (D16).
 
+**Forwarded connections** (L4's transport; `CoveLink/Link.lean`, `CoveLink/Hold.lean`): `cove-link forward --host H --listen PORT --to ADDR:PORT` listens on 127.0.0.1:PORT. Each connection to it is a session on the host (`tcp` in the `opn` spec) whose holder connects to ADDR:PORT there. The connection's bytes are its program's input and output:
+- **Output is reliable, not graced.** The ring holds the server back instead of dropping. A gap would be an error (exit 253), and there is none.
+- **Input ends with an `eof` frame** (new: `eof sess n`, codec proved by the same `decode_encode`). The holder half-closes the connection once its input has arrived up to `n`.
+- **The holder stays until its output is acked**, for up to 10 minutes with nobody attached, so a forwarder that reconnects gets the rest of a reply the server already sent.
+- **A reconnect never opens a second connection.** Only the first `opn` creates. If the holder is gone, the forwarded connection ends rather than repeating its request to the server.
+- **A host that never answers** ends the connection after 30 s. Once the host has answered, drops are waited out for 10 minutes.
+- **Fixed on the way.** `linkd` dropped the rest of a partial message that arrived with a channel's `opn`. That put every later message on the channel out of step; a terminal never sent enough at once to hit it.
+- **Tested:** `tools/cove_link_forward_test.sh`, at 10% loss:
+  - a 3 MB upload, every byte once (24 s);
+  - a 5 MB download, exact;
+  - 10 requests at once, each exact;
+  - the host daemon killed mid-download and restarted: the download completes, exact;
+  - no sessions left on the host.
+- **`mochi` over the link:** `tools/cove_link_mochi_test.sh` runs a scratch `mochid` (one process per connection, as on the box) through `cove-link forward`, at 10% loss:
+  - `workspace new` and `land` through the link;
+  - the host daemon killed while a landing is in flight, then restarted: it lands once;
+  - a retried landing whose reply was lost: not landed again, the same reply (`land_twice`).
+
+  On the box between the namespaces (10 ms each way): `workspace new` plus `land` takes 0.7 s. With the network blackholed for 20 s while a landing was in flight, it landed once and finished 0.25 s after the restore, with no new handshake. Usage: `cove-link forward --host H --listen 7979 --to 127.0.0.1:7878 &`, then `mochi land … --remote http://127.0.0.1:7979`. Nothing in `mochi` changes.
+
 Not yet:
 - **A second client takes over the acks.** The newest incarnation's acks trim the ring; every client gets its own stream, so an older client still receives everything the ring holds.
 - **Two tailnet hosts** (needs `cove-link` on a second node, deployed by the lead: D16), and the storm test there.
+- **`Idem.Lawful` for the landing** (L4): waits on D17, the P4 exception in `land_twice`.

@@ -42,7 +42,8 @@ serve() {
 }
 mainshow() { out=$(cd ../S && $M show "$1" 2>&1); }
 run() { set +e; out=$("$@" --remote $URL 2>&1); rc=$?; set -e; }
-open_items() { $M conflicts --remote $URL 2>&1 | grep -c "open" || true; }
+# open flag lines only (not C31-G10's "nothing open: N resolved flag(s) hidden")
+open_items() { $M conflicts --remote $URL 2>&1 | grep -c "; open$" || true; }
 
 # ---- identical manifest bumps: resolved, Lake's layout kept ----
 serve samerev
@@ -52,7 +53,9 @@ printf 'def b : Nat := 2\n' > ws/two/B.lean
 run $M land one; [ "$rc" = 0 ] || fail "one: exit $rc: $out"
 run $M land two
 has "$out" 'flags: conflicted'
-has "$out" 'a typed conflict that is not real'
+# either route resolves identical bumps: the reply's field merge (C15c-R2, first since 282) or the sides
+printf '%s' "$out" | grep -q -e 'merge cleanly by field (C15c/C15d); resolving' -e 'a typed conflict that is not real' ||
+  fail "samerev: no typed follow-up: $out"
 [ "$rc" = 0 ] || fail "samerev: expected the follow-up to resolve, exit $rc: $out"
 [ "$(open_items)" = 0 ] || fail "samerev: items still open: $($M conflicts --remote $URL)"
 mainshow lake-manifest.json

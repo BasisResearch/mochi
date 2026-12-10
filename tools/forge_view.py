@@ -29,7 +29,7 @@ def main():
     name = os.path.basename(os.path.abspath(repo))
     keep_blame = os.environ.get("FORGE_BLAME") != "none"
     keep_raw = os.environ.get("FORGE_RAW") != "none"
-    got = forge_site.gather(repo, name, -1, keep_blame, keep_raw)
+    got = forge_site.gather(repo, name, -1, keep_blame, keep_raw, replay=True)  # a local store: flags by replay
     out_dir = os.path.dirname(os.path.abspath(dest))
     stats = forge_site.write_files(out_dir, got)
     got["page"]["hl"] = sorted(stats["coloured"])

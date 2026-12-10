@@ -1532,13 +1532,13 @@
   "id": "C31-G5",
   "title": "C31 gap: the mochi client peaks at 2.2 GB on Cove (a 34 MB, 1,271-file tree) because it holds every file as List UInt8 to build the land request",
   "owner": "multilean",
-  "state": "active",
+  "state": "done",
   "blocked_on": null,
   "dep": [
    "C31"
   ],
   "crit": false,
-  "detail": "multilean, C31: client peak RSS (GNU time) for land, status, refresh on the Cove workspace is 2,167 MB; workspace new 2,001 MB. git's peak for the same steps is under 90 MB. Six agents on one machine would need 13 GB for clients alone. Cause: agentInput reads all files as List UInt8 (~64 bytes per byte boxed) before encoding. Fix direction: ByteArray end to end in agentInput/encodeReq, or send only changed files plus hashes. multilean to pick up after C31. | multilean, step 1 (the request) done: the client reads a workspace as ByteArrays (Main.walkB, agentInputB) and writes the request into one buffer (Remote/ReqB.lean encodeAgentB; encodeAgentB_eq: exactly the bytes of encodeReq (.agent cmd inp.toInput), so server and wire are unchanged; brute-forced on 240 inputs; HeaderGraph.headerGraphB_eq: the same import graph). The list form is built only for the typed follow-up after an exit-3 land. Cove copy, same daemon (build 326): workspace status 2,167 MB -> 97 MB (6.8 s -> 4.7 s), land 2,167 MB -> 95 MB (18.9 -> 18.2 s). Step 2 (the reply): workspace new still peaks at 1,967 MB, because decodeResp works on b.toList and Resp's actions hold List UInt8 file bytes; next: a ByteArray reply decoder proved equal to decodeResp, performing writes from slices of the reply."
+  "detail": "multilean, C31: client peak RSS (GNU time) for land, status, refresh on the Cove workspace is 2,167 MB; workspace new 2,001 MB. git's peak for the same steps is under 90 MB. Six agents on one machine would need 13 GB for clients alone. Cause: agentInput reads all files as List UInt8 (~64 bytes per byte boxed) before encoding. Fix direction: ByteArray end to end in agentInput/encodeReq, or send only changed files plus hashes. multilean to pick up after C31. | multilean, step 1 (the request) done: the client reads a workspace as ByteArrays (Main.walkB, agentInputB) and writes the request into one buffer (Remote/ReqB.lean encodeAgentB; encodeAgentB_eq: exactly the bytes of encodeReq (.agent cmd inp.toInput), so server and wire are unchanged; brute-forced on 240 inputs; HeaderGraph.headerGraphB_eq: the same import graph). The list form is built only for the typed follow-up after an exit-3 land. Cove copy, same daemon (build 326): workspace status 2,167 MB -> 97 MB (6.8 s -> 4.7 s), land 2,167 MB -> 95 MB (18.9 -> 18.2 s). Step 2 (the reply): workspace new still peaks at 1,967 MB, because decodeResp works on b.toList and Resp's actions hold List UInt8 file bytes; next: a ByteArray reply decoder proved equal to decodeResp, performing writes from slices of the reply. | multilean, step 2 (the reply) done: the client decodes a reply in place (Remote/RespB.lean: MDec, decoders on BCodec whose results agree with the list codecs after mapping; payloads are ByteArray slices of the reply), checks and performs it on byte arrays (clientActsB, exitOfB, versionErrorB, upgradeNeededB; Main.performB writes files from the slices). Proved: decodeRespB_eq (decodeRespB, read as lists, is decodeResp of the bytes), clientActsB_eq, clientOkB_eq, exitOfB_eq, versionErrorB_eq, upgradeNeededB_eq; standard axioms only; brute-forced on 720 replies (valid, truncated, corrupted). Cove copy: workspace new 2,001 MB -> 113 MB (6.4 -> 5.3 s), the same 1,271 files. With step 1, every agent command's client peak on Cove is about 100 MB. Tests: remote (both modes), agent_workflow, disk, board_land, fields_land, fields_resolve_remote, multilean, graph_reads_spec, cli_recover, build_cache. Two test fixes: board_land_test and fields_resolve_remote_test counted any line with 'open' (C31-G10's 'nothing open: …' line broke them, since 319), and fields_resolve_remote_test expected only the sides route although the reply route (C15c-R2, 282) now resolves identical bumps first; it fails the same way with build 349's client. Left: mochi pull/clone still decode a store reply as lists (C27-R-clone's)."
  },
  {
   "group": "Agent surface (M1 round 2)",
@@ -1890,6 +1890,23 @@
   "evidence": "L3 now works between two network namespaces on the box; the done_when (replaces cove-remote's ssh for one host) needs a real tailnet pair, and only the lead deploys. Recommendation: aws-dev (Ubuntu 26.04 with glibc 2.43, the same as the box, so the box's build runs there; on the tailnet as kiran@, which the daemon allows by default). Steps for the lead: copy the box's cove-link build (link2, change 340) to aws-dev ~/.local/bin; run cove-link daemon there under a user systemd unit with KillMode=process (so holders outlive a daemon restart); install the same build on the MBP somewhere other than the live ~/.local/bin/cove-link (e.g. ~/.local/bin/cove-link-l3, used through COVE_LINK_BIN); then COVE_LINK_HOSTS=aws-dev for a test cove-remote. MacBook Air pairs instead would need 'node <air name>' in ~/.config/cove-link/allow on the host, because the Air is a tagged node. Default if no answer: I run the storm test (40 sessions, drop and restore the network, link vs ssh) between the box's namespaces with a private sshd for the ssh side, and report it as the netns result; the tailnet acceptance waits for this."
  },
  {
+  "group": "Cove link",
+  "id": "D17",
+  "title": "Decide (lead; mochid2 or m1-forge to build): make retries of P4-rewritten landings recognised, so land_twice has no exception and L4's Idem instance is Lawful for every landing",
+  "owner": "lead",
+  "state": "decide",
+  "dep": [
+   "L4"
+  ],
+  "stages": [
+   18,
+   11
+  ],
+  "crit": false,
+  "done_when": "an owner and a plan are chosen, or the default below stands",
+  "evidence": "L4 asks for mochid's landing as an instance of Idem.Lawful (Mochi/Link/Defs.lean: running a request records its reply, so handling it twice is handling it once). Remote.land_twice and remote_land_twice prove that a retried landing plans no batch, except for a workspace that P4 (C14) rewrote. That exception is in the implementation, not only the proof: landChecked refuses to land anything a retry would not recognise (priorLanding), but exempts P4-rewritten landings, whose snapshot is not the workspace the retry sends. Lawful quantifies over every store, so with the exception it does not hold as stated. Recommendation (proof work, no feature cut): extend landChecked's found-check to P4 landings (recognise the retry by the P4-rewritten files it will recompute, or record the request's files with the landing), then prove land_twice without the P4 case; the Idem instance (find = the request plans no batch, run = plan and append the batch) is then Lawful for every landing. Owner: mochid2 (C18, retries) or m1-forge (C14, P4); I can do the Idem instance and the link transport either way. Default if no answer: I build L4's transport (mochi land --remote link://HOST/PORT through cove-link, tested on a scratch mochid on the box, never production) and prove the instance's law for landings P4 did not rewrite, stated with that premise, not as Lawful; Lawful waits on this."
+ },
+ {
   "id": "C28",
   "group": "Agent surface (M1 round 2)",
   "state": "done",
@@ -2136,7 +2153,7 @@
   "crit": false,
   "done_when": "a Cove page build's peak measured end to end within the site unit's cap",
   "accepted_at": null,
-  "evidence": "box measurements 2026-12-10 (landspeed): hcheck.py json.load of the Cove answers, 34.4 GB peak. DECISION (lead 2026-12-10): landspeed's call on the fix, provided Python never holds the whole answer, the Mochi site's pages stay byte-identical, and any encoder change is proved equal; before C16-R-load. Chosen (landspeed): `mochi forge site`/`site-inc` gain a JSON Lines form: the answer without its diffs on the first line, then one line per landed change's diff (and the cache rows, one per line), proved to reassemble to the answer; forge_site.py reads it line by line and writes each change/<id>.json as it goes. landspeed: Forge/SiteLines.lean, `site --lines` / `site-inc --lines --cache-out` (siteLinesG_eq, siteIncLinesG_eq, siteJTH_split); forge_site.py reads the answer from a file one line at a time; Mochi and kitty 1k sites byte-identical to before, cached and not."
+  "evidence": "box measurements 2026-12-10 (landspeed): hcheck.py json.load of the Cove answers, 34.4 GB peak. DECISION (lead 2026-12-10): landspeed's call on the fix, provided Python never holds the whole answer, the Mochi site's pages stay byte-identical, and any encoder change is proved equal; before C16-R-load. Chosen (landspeed): `mochi forge site`/`site-inc` gain a JSON Lines form: the answer without its diffs on the first line, then one line per landed change's diff (and the cache rows, one per line), proved to reassemble to the answer; forge_site.py reads it line by line and writes each change/<id>.json as it goes. landspeed: Forge/SiteLines.lean, `site --lines` / `site-inc --lines --cache-out` (siteLinesG_eq, siteIncLinesG_eq, siteJTH_split); forge_site.py reads the answer from a file one line at a time; Mochi and kitty 1k sites byte-identical to before, cached and not. Then (lead 2026-12-10): forge_site.py passes --no-flags unless --replay-flags (the kept table when it is for all of main, never the replay; Cove's replay needs over 40 GB and killed the whole build's scope), and each mochi call runs under MOCHI_CALL_CAP (address space; mochi-after-land sets 20G, the unit's MemoryMax is 24G), so a call that outgrows it fails alone. Mochi (table) and kitty 1k (--replay-flags) sites byte-identical; a 300M cap fails the call alone. Note: Cove's no-flags site build peaks at 20.5 GB, over the 20G call cap and the unit's 24G with Python, so production's Cove pages still fail until C16-R-load."
  },
  {
   "group": "Agent surface (M1 round 2)",
@@ -2187,14 +2204,14 @@
   "crit": false,
   "done_when": "history of a re-created path lists every landed change that wrote that path, proved; coord/tasks.json on a copy of production shows its full history",
   "accepted_at": null,
-  "evidence": "lead 2026-12-10, from multilean's C31-G6; queued by landspeed after C16-R-scale step (1)."
+  "evidence": "lead 2026-12-10, from multilean's C31-G6; queued by landspeed after C16-R-scale step (1). Decided (b) (C16-R-follow-q)."
  },
  {
   "group": "Agent surface (M1 round 2)",
   "id": "C16-R-follow-q",
   "title": "Decide: how C16-R-follow changes what `history` answers. Views.history (landed spec, used by Api.answer and the serveR/answer theorems) is the inode's history; making it follow the path changes a spec definition, which C27 forbids without approval. Options: (a) change Views.history itself (spec change, the lead approves the new statement); (b) DEFAULT after 10 min: a new spec definition Views.historyP (landed changes writing any file inode that had a path at or under p in the tree after some prefix of the tree ops: delete and re-create, and renames, followed), served as a new field `historiesP` / query `history-path`, proved equal by fast versions; the viewer switches to it; `history` stays as is.",
   "owner": "lead",
-  "state": "decide",
+  "state": "done",
   "blocked_on": "",
   "dep": [
    "C16-R-follow"
@@ -2203,6 +2220,6 @@
   "crit": false,
   "done_when": "the lead picks (a) or (b); default (b) at 10 min",
   "accepted_at": null,
-  "evidence": "landspeed 2026-12-10: Views.history filters on the live inodes' keys (filesUnder of the head tree), so a removed inode's changes drop out."
+  "evidence": "landspeed 2026-12-10: Views.history filters on the live inodes' keys (filesUnder of the head tree), so a removed inode's changes drop out. Lead 2026-12-10: (b) accepted (Views.historyP, the viewer switched to it)."
  }
 ]

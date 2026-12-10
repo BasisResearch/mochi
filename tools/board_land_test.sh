@@ -52,7 +52,8 @@ serve() {
 }
 mainshow() { out=$(cd ../S && $M show "$1" 2>&1); }
 run() { set +e; out=$("$@" --remote $URL 2>&1); rc=$?; set -e; }
-open_items() { $M conflicts --remote $URL 2>&1 | grep -c "open" || true; }
+# open flag lines only (C31-G10's closing line "nothing open: N resolved flag(s) hidden" is not an item)
+open_items() { $M conflicts --remote $URL 2>&1 | grep -c "; open$" || true; }
 
 # ---- two new tasks at the same place ----
 serve twonew

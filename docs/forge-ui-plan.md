@@ -236,6 +236,11 @@ answer's head (its `diffs` empty), then one line per landed change's diff
 it (`siteIncLinesG_eq`). `tools/forge_site.py` writes mochi's answer to a file
 and reads it one line at a time, so Python never holds the whole answer; Mochi
 and kitty 1k sites byte-identical to before (cached and not).
+The build reads the landings' flags only from mochid's kept table
+(`.mochi-flags`, `--no-flags` never replays); `--replay-flags` replays a store
+without one (`forge_view.py` does, for local stores). `MOCHI_CALL_CAP` caps each
+mochi call's address space (`mochi-after-land`: 20G), so one that outgrows it
+fails alone.
 
 **Plan: the site answer at any size (C16-R-scale and page-build cost; landspeed,
 2026-12-10).** Measured with the per-part benchmark on scratch copies: Mochi

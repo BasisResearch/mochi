@@ -107,6 +107,7 @@ import Mochi.Remote.Bix
 import Mochi.Remote.SearchFl
 import Mochi.Remote.SearchOwn
 import Mochi.Remote.ReqB
+import Mochi.Remote.RespB
 import Mochi.Remote.SearchG
 import Mochi.Remote.Histories
 import Mochi.Remote.Bundle

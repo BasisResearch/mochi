@@ -759,7 +759,7 @@ def cmdSend (sess text : String) (id? : Option Nat) : IO Unit := do
 
 
 def usage : String :=
-  "usage: cove-link hook <Event> [--harness codex] | codex start|delete <session> [<cwd>] | opencode start|delete <session> [<cwd>] | watch <session> | probe <session> | send <session> <text> [--id N] | status <session> <id> | fail <session> <id> | expire <session> <seconds> | hold <session> [--cwd D] [--size RxC] -- <cmd...> | attach <session> | attach --host H [--addr IP] [--port N] [--cwd D] [--create] <session> [-- cmd...] | daemon [--bind IP] [--port N] | linkd H [--addr IP] [--port N] | reach --host H [--addr IP] [--port N] [--ms N] | ls"
+  "usage: cove-link hook <Event> [--harness codex] | codex start|delete <session> [<cwd>] | opencode start|delete <session> [<cwd>] | watch <session> | probe <session> | send <session> <text> [--id N] | status <session> <id> | fail <session> <id> | expire <session> <seconds> | hold <session> [--cwd D] [--size RxC] [--tcp ADDR:PORT] -- <cmd...> | attach <session> | attach --host H [--addr IP] [--port N] [--cwd D] [--create] <session> [-- cmd...] | daemon [--bind IP] [--port N] | linkd H [--addr IP] [--port N] | reach --host H [--addr IP] [--port N] [--ms N] | forward --host H [--addr IP] [--port N] --listen PORT --to ADDR:PORT | ls"
 
 end CoveLink
 
@@ -795,10 +795,28 @@ def main (args : List String) : IO UInt32 := do
         | _ => none
       | "--" :: cmd => if cmd.isEmpty then none else some (cwd, r, c, env, cmd)
       | _ => none
+    let pre := rest.takeWhile (· != "--")
+    let tcp := match pre.dropWhile (· != "--tcp") with | _ :: t :: _ => some t | _ => none
+    let rest := (match pre.span (· != "--tcp") with | (a, _ :: _ :: b) => a ++ b | (a, _) => a) ++ rest.dropWhile (· != "--")
     match opts "" 24 80 [] rest with
-    | some (cwd, r, c, env, cmd) => return (← Hold.hold s cwd r c cmd.toArray env)
+    | some (cwd, r, c, env, cmd) => return (← Hold.hold s cwd r c cmd.toArray env tcp)
     | none => die usage
   | ["attach", s] => return (← Hold.attach (← needSess s))
+  | "forward" :: rest =>
+    let rec fopts (host : Option String) (addr : Option String) (port : Nat) (lp : Option Nat) (to : Option String) :
+        List String → Option (String × Option String × Nat × Nat × String)
+      | "--host" :: h :: t => fopts (some h) addr port lp to t
+      | "--addr" :: a :: t => fopts host (some a) port lp to t
+      | "--port" :: p :: t => p.toNat?.bind fun p => fopts host addr p lp to t
+      | "--listen" :: p :: t => p.toNat?.bind fun p => fopts host addr port (some p) to t
+      | "--to" :: x :: t => fopts host addr port lp (some x) t
+      | [] => match host, lp, to with
+        | some h, some l, some x => some (h, addr, port, l, x)
+        | _, _, _ => none
+      | _ => none
+    match fopts none none Link.defaultPort none none rest with
+    | some (h, a, p, l, x) => return (← Link.forward h a p l x)
+    | none => die usage
   | "attach" :: "--host" :: host :: rest =>
     let rec aopts (addr : Option String) (port : Nat) (cwd : String) (create : Bool) :
         List String → Option (Option String × Nat × String × Bool × String × List String)
