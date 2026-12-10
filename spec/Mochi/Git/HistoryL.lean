@@ -8,8 +8,8 @@ author line: name, address, time) and intent `git <hash>`. This file is the same
 label a parameter (`lab : Label`), every definition and theorem restated for any label and proved
 the same way: `importDisk_twinL`, `importMem_diskL`, `importMemB_eqL`, `importWindow_twinL`. The
 existing definitions are unchanged. `gitLabel`: the author's name as agent and the message's first
-line (the subject) as intent, `"git"` and `git <hash>` when missing; `mogi import --mochi` runs
-`importWindowL gitLabel`.
+line (the subject) as intent, `"git"` and `git <hash>` when missing; `gitLabelH` adds the commit's short hash to the subject (C22-D); `mogi import --mochi` runs
+`importWindowL gitLabelH`.
 -/
 
 namespace Mochi.Git
@@ -43,6 +43,16 @@ def subject (hd : Headed) : Option String :=
 /-- Agent: the author's name; intent: the subject. -/
 def gitLabel : Label := fun hd c =>
   ((authorName hd).getD "git", (subject hd).getD s!"git {hexString c}")
+
+/-- Agent: the author's name; intent: the subject and the commit's short hash, so a change can be
+found by hash (`<subject> (git <12-hex>)`), or `git <hash>` when there is no subject. -/
+def gitLabelH : Label := fun hd c =>
+  ((authorName hd).getD "git",
+    match subject hd with
+    | some s => s!"{s} (git {(hexString c).take 12})"
+    | none => s!"git {hexString c}")
+
+#guard (gitLabelH ⟨[], ascii "Fix it\n"⟩ (List.replicate 20 0xab)).2 = "Fix it (git abababababab)"
 
 #guard authorName ⟨[ascii "author Kovid Goyal <kovid@kovidgoyal.net> 1700000000 +0530"], []⟩ = some "Kovid Goyal"
 #guard subject ⟨[], ascii "Fix the thing\n\nLonger text\n"⟩ = some "Fix the thing"

@@ -13,7 +13,8 @@
 # projects take turns (flock). The GitHub mirror is secondary and runs on its own timer
 # (mochi-github-sync). The site is built from a snapshot of the store (mochi-project-env),
 # because the mochid daemon holds the store lock while it runs; repeats while the log keeps
-# changing, so the last landing is never missed.
+# changing, so the last landing is never missed. Raws and histories come from the project's
+# mochid when it is at the snapshot's state (forge_site.py --daemon), not a second and third load.
 set -u
 . /srv/mochid/bin/mochi-project-env
 project "${1:-mochi}" || exit 1
@@ -34,7 +35,8 @@ while :; do
     if [ "$n" = "$NAME" ]; then echo "$n=$S"; elif [ -f "$WWW/$n/summary.json" ]; then echo "--listed $n=$WWW/$n/summary.json"; fi
   done)
   if (cd "$S" && MOCHI_BIN=$SITEBIN python3 "$SRC/tools/forge_site.py" "$B" $specs \
-      --title "Mochi forge" --clone "$NAME=$URL" --changes $CAP >/dev/null); then
+      --title "Mochi forge" --clone "$NAME=$URL" --changes $CAP \
+      --daemon "$NAME=http://127.0.0.1:$PORT" >/dev/null); then
     if [ "$NAME" = mochi ]; then cat > "$B/forge.html" <<'HTML'
 <!doctype html>
 <meta charset="utf-8">

@@ -37,14 +37,14 @@ def check_repo(git, n):
         bad = 0
         prev = {}
         # Change N is the N-th first-parent commit (a fresh store, landed in order); its agent is
-        # the author's name and its intent the subject, or "git" and "git <hash>" when missing (C22).
+        # the author's name and its intent "<subject> (git <12-hex>)", or "git" and "git <hash>" when missing (C22, C22-D).
         rows = json.loads(run([MOCHI, "forge", "changes"], cwd=m))["changes"]
         if [r["id"] for r in rows] != list(range(1, len(commits) + 1)):
             return f"imported {len(rows)} changes, expected the {len(commits)} first-parent commits", 0, dt
         for r, c in zip(rows, commits):
             an, s = run(["git", "-C", git, "log", "-1", "--format=%an%x00%B", c]).decode(errors="replace").split("\0", 1)
             subj = s.split("\n", 1)[0].strip()
-            want = (an.strip() or "git", subj or f"git {c}")
+            want = (an.strip() or "git", f"{subj} (git {c[:12]})" if subj else f"git {c}")
             if (r["agent"], r["intent"]) != want:
                 bad += 1; print(f"  change {r['id']} ({c[:10]}): label {(r['agent'], r['intent'])}, git says {want}")
         for i, c in enumerate(commits, 1):

@@ -421,3 +421,9 @@ each change's agent and intent against `git log --format=%an` and the subject. E
 20 kitty commits give the same authors and subjects as `git log`; the check on a 3-commit repository
 (one with an empty message) and 5 random ones: 27 changes, 0 mismatches. Stores imported before this
 (Cove on the server) keep their old labels until they are imported again.
+
+**C22-D (2026-12-10): the commit's short hash stays in the intent.** The lead's decision: a lookup
+by hash should not depend on first-parent position. `gitLabelH` gives `<subject> (git <12-hex>)`,
+and `git <hash>` when the commit has no subject; `mogi import --mochi` runs `importWindowL
+gitLabelH` (the theorems are for any label, so nothing else changes). `tools/mogi_mochi_check.py`
+expects that form: 27 changes, 0 mismatches.

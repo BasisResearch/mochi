@@ -131,7 +131,7 @@ def main (args : List String) : IO UInt32 := do
         let mut s := s₀
         for w in ws do
           let batch ← gitBatchCommits o.dir (windowArgs w)
-          match importWindowL gitLabel s w batch with
+          match importWindowL gitLabelH s w batch with
           | .error e => IO.eprintln e; return 1
           | .ok (s', acts) =>
             for a in acts do

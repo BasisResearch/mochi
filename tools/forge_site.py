@@ -48,6 +48,8 @@ Usage:
                        landing rebuilds one project and the index)
     --changes N        at most N `change/<id>.json` files (default all; 0 for none)
     --api URL          tell the page a live forge serves this base (C18 mochid)
+    --daemon NAME=URL  read raws and histories from a project's running mochid (URL without
+                       /api) when it is at the snapshot's state; otherwise from `mochi forge`
     --no-blame         no blame files: no file view, no line search
     --no-raw           no raw files: a README's images will not load
     --front NAME       the project whose README the index shows above the list, its
@@ -58,6 +60,7 @@ it the files are plain and this script says so.
 """
 import json
 import os
+import urllib.request
 import re
 import subprocess
 import sys
@@ -80,6 +83,29 @@ def forge(repo, *q):
     if out.returncode != 0:
         sys.exit(f"mochi forge {' '.join(q)} in {repo}: {out.stderr.strip()}")
     return json.loads(out.stdout)
+
+
+def fetch(url, q):
+    """One forge answer from a running mochid (`URL/api/forge/Q`), or None on any failure."""
+    try:
+        with urllib.request.urlopen(f"{url}/api/forge/{q}", timeout=120) as r:
+            return json.loads(r.read())
+    except Exception:
+        return None
+
+
+def daemon_reads(url, changes, qs):
+    """`raws` and `histories` from the project's mochid instead of loading the store again (C27-R:
+    2.1 s and 0.3 s on Cove, against 72 s and 20 GB for a local `mochi forge raws`). The site is
+    built from a snapshot of the store; the daemon serves the live one. Its answers are used only
+    if its change list is the snapshot's both before and after they are fetched (the store only
+    grows, so the state did not move in between); otherwise None, and the caller asks `mochi forge`."""
+    if fetch(url, "changes") != {"changes": changes}:
+        return None
+    got = {q: fetch(url, q) for q in qs}
+    if any(v is None for v in got.values()) or fetch(url, "changes") != {"changes": changes}:
+        return None
+    return got
 
 
 def path_str(p):
@@ -121,23 +147,27 @@ def readme_desc(blame):
     return ""
 
 
-def gather(repo, name, change_cap=-1, keep_blame=True, keep_raw=True):
+def gather(repo, name, change_cap=-1, keep_blame=True, keep_raw=True, daemon=None):
     """Every answer one project needs, and a note of anything skipped."""
     notes = []
     s = forge(repo, "site")
     b = s["bundle"]
+    served = daemon_reads(daemon, b["changes"], ["raws", "histories"]) if daemon else None
+    if daemon and served is None:
+        notes.append(f"{daemon}: not at the snapshot's state or not reachable; raws and histories read locally")
+    ask = (lambda q: served[q]) if served else (lambda q: forge(repo, q))
     blame = {x["path"]: x for x in b["blames"]}
     if not keep_blame:
         notes.append("--no-blame: no file view and no line search")
         blame = {}
     raw = {}
     if keep_raw:
-        raw = {path_str(r["path"]): r["raw"] for r in forge(repo, "raws")["raws"]
+        raw = {path_str(r["path"]): r["raw"] for r in ask("raws")["raws"]
                if r["raw"] is not None}
     else:
         notes.append("--no-raw: no raw files, so README images will not load")
     histories = {path_str(h["path"]): h["changes"]
-                 for h in forge(repo, "histories")["histories"]}
+                 for h in ask("histories")["histories"]}
 
     # what each change edited, one file each
     diffs = {str(d["change"]): d for d in s["diffs"]}
@@ -265,7 +295,7 @@ NOT_FOUND = """<!doctype html>
 def main(argv):
     out_dir, specs, title, descs, api = None, [], "Mochi forge", {}, None
     change_cap, keep_blame, keep_raw, clone = -1, True, True, None
-    clones, front = {}, "mochi"
+    clones, front, daemons = {}, "mochi", {}
     i = 0
     while i < len(argv):
         a = argv[i]
@@ -287,6 +317,9 @@ def main(argv):
             i += 2
         elif a == "--listed":
             specs.append(("listed",) + tuple(argv[i + 1].split("=", 1))); i += 2
+        elif a == "--daemon":
+            k, _, v = argv[i + 1].partition("=")
+            daemons[k] = v; i += 2
         elif a == "--front":
             front = argv[i + 1]; i += 2
         elif a == "--no-blame":
@@ -318,7 +351,7 @@ def main(argv):
         name, _, repo = spec.partition("=")
         if not repo:
             name, repo = os.path.basename(os.path.abspath(name)), name
-        got = gather(repo, name, change_cap, keep_blame, keep_raw)
+        got = gather(repo, name, change_cap, keep_blame, keep_raw, daemons.get(name))
         here = os.path.join(out_dir, name)
         stats = write_files(here, got)
         # every workspace the store knows and which are stale (docs/disk.md): the

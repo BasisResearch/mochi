@@ -587,8 +587,8 @@
   "group": "Agent surface (M1 round 2)",
   "id": "C16",
   "title": "mochi.kirancodes.me as the forge: live forge views of Mochi repos, plus tabs for experiment progress and formalization progress (Mochi's own repo imported via mogi: theorems, sorries, deps, TCB from forge/C9 queries)",
-  "owner": "— (agent stopped 2026-12-08)",
-  "state": "canstart",
+  "owner": "landspeed",
+  "state": "active",
   "blocked_on": "",
   "dep": [
    "C8",
@@ -600,7 +600,7 @@
   ],
   "crit": false,
   "done_when": "site serves forge answers for live repos; formalization tab computed by Mochi from its own repo (dogfood), not hand-maintained",
-  "evidence": "live: GitHub-style forge, highlighting, provenance gutter, outlines, proofs page (mochi:18, 20, 21)"
+  "evidence": "live: GitHub-style forge, highlighting, provenance gutter, outlines, proofs page (mochi:18, 20, 21) | landspeed 2026-12-10 takes C16 (lead approved): first a fast path for the site query (`mochi forge site` did not finish in 28 min on a 1,000-landing kitty prefix; the page builds for Cove depend on it), then the formalization tab from Mochi's own repo."
  },
  {
   "group": "Agent surface (M1 round 2)",
@@ -1487,9 +1487,9 @@
  },
  {
   "id": "C22-D",
-  "state": "decide",
+  "state": "done",
   "owner": "lead / Kiran",
   "title": "C22: imported changes no longer carry their git commit hash; should Cove be re-imported for the new labels?",
-  "detail": "landspeed, 2026-12-10. (1) With the subject as intent, a change no longer names its git commit (the intent was 'git <hash>'). Change N of a fresh import is still the N-th first-parent commit, so the hash can be found by position, and the import check does that. Alternative: intent '<subject> (git <12-hex>)'. DEFAULT IN 10 MIN (standing rule): subject only, as C22's done_when says. (2) Stores imported before C22 (Cove on the server) keep agent = the full author line and intent = 'git <hash>'. Relabelling needs a re-import, which would renumber nothing but rewrite every change object; it also invalidates the C27 Cove measurements' store. DEFAULT IN 10 MIN: no re-import; new imports get the new labels."
+  "detail": "landspeed, 2026-12-10. (1) With the subject as intent, a change no longer names its git commit (the intent was 'git <hash>'). Change N of a fresh import is still the N-th first-parent commit, so the hash can be found by position, and the import check does that. Alternative: intent '<subject> (git <12-hex>)'. DEFAULT IN 10 MIN (standing rule): subject only, as C22's done_when says. (2) Stores imported before C22 (Cove on the server) keep agent = the full author line and intent = 'git <hash>'. Relabelling needs a re-import, which would renumber nothing but rewrite every change object; it also invalidates the C27 Cove measurements' store. DEFAULT IN 10 MIN: no re-import; new imports get the new labels. || LEAD, 2026-12-10: (1) keep the hash: intent '<subject> (git <12-hex>)'; (2) Cove: no re-import. DONE (landspeed): gitLabelH, mogi import --mochi uses it; the import check expects that form (27 changes, 0 mismatches)."
  }
 ]
