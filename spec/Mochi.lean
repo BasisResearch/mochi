@@ -130,6 +130,7 @@ import Mochi.Forge.SitePl3
 import Mochi.Forge.SiteOut
 import Mochi.Forge.SitePl4
 import Mochi.Forge.SitePl5
+import Mochi.Forge.SiteEnc
 import Mochi.Impl.Agent.ReachF
 import Mochi.BuildCache.Core
 import Mochi.BuildCache.Proof
@@ -178,3 +179,5 @@ import Mochi.Hot.ResolveH
 import Mochi.Remote.PlanBR
 import Mochi.Impl.Agent.RetryR
 import Mochi.Remote.PlanX
+import Mochi.Hot.RetryH
+import Mochi.Remote.PlanXH

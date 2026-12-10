@@ -89,7 +89,7 @@ lean_exe landprof where
 /-- The Cove link's model, statements and proofs (`docs/link-protocol.md`).
 Not imported by `Mochi`: the link is its own program. `lake build MochiLinkSpec`. -/
 lean_lib MochiLinkSpec where
-  roots := #[`Mochi.Link.Spec, `Mochi.Link.Adapter, `Mochi.Link.Wire, `Mochi.Link.Impl]
+  roots := #[`Mochi.Link.Spec, `Mochi.Link.Adapter, `Mochi.Link.Wire, `Mochi.Link.Impl, `Mochi.Link.Ring]
 
 /-- The Cove link's C shim (D6; `docs/TCB.md`, "cove-link"): pty creation, raw
 termios, Unix sockets. -/

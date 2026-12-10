@@ -255,3 +255,41 @@ runs, never during one (the deployed `leanfacts` and `mochi` change together, an
 keeps the agent's build out of the check, but it does not stop an agent that deliberately writes
 into `RUN/hbuild`. Agents never use that directory, and the VCS guard does not watch it. A separate
 user for the harness's land path is the fix, if that is wanted.
+
+### 2026-12-10: E2's confirmatory design on held-out tasks (proposed by e2-pfr; takes effect only when Kiran approves board D15)
+
+**Why.** The E2 pilot (PFR, `pfr-hard3`) cannot support a claim. PFR's proofs are public and may be
+remembered by the model. On the box, `evals` could also read them, and it had web access. There were
+too few agents for the queue to matter, and arm A was cut off by its cap. Details: `docs/e2-plan.md`.
+
+**Tasks.** Workload W4 uses held-out tasks made from Mochi's own `spec/` (written after the model's
+training cutoff), trimmed to the import closure, with 6 obligations each:
+`mochi-recover`, `mochi-boot`, `mochi-linesorder` (`task.py build --project mochi`; built and
+checked in `/srv/e2/tasks`). The non-Lean task set is E1's `W2-k5-s00` (STALE-bench, published after
+the cutoff). E1's W1 (CooperBench, public gold patches) is not used for E2. k = 4 for W4 and 5 for W2,
+plus the resolver in each.
+
+**Isolation (all arms).** No WebFetch or WebSearch, no MCP servers, an egress allowlist for `evals`,
+and no copy of a held-out source readable by `evals`. Done and checked before the first confirmatory run.
+
+**Arms.** A (git) and C (Mochi), with the binaries frozen in `/opt/e2-env-1210`: mochi/mogi build
+302, leanfacts from change 298 on Lean v4.34.0. They are not changed during the study.
+
+**Runs.** 2 pairs per task set (8 pairs, 16 runs), in two stages of one pair per task set. Within a
+pair the arm order is random (seed 20261210).
+
+**Caps.** 7M weighted tokens and 75 minutes per run. Reaching a cap is an outcome.
+
+**Measures.** Primary: weighted tokens per run. Secondary, reported: obligations closed or features
+passing, wall time, conflicts, stale flags, handoffs, landing times (per part), silent faults
+(statements changed for W4; passes alone, fails together for W2).
+
+**Analysis.** One log(C/A) per pair. The mean has a 95% t CI, and the Wilcoxon signed-rank test is
+two-sided. A token difference is claimed only if both give p < 0.05. Pairs where both runs hit the
+cap are ties. With 8 pairs this detects a difference of about 25% or more (80% power at an SD of the
+log ratio ≤ 0.25). Fewer than 6 pairs cannot support a claim. Secondary measures get paired
+differences with CIs and are not tested. Results are reported per task set and pooled, Lean and
+non-Lean apart as well as together.
+
+**Not changed.** Graders, prompts (apart from the task text from `task.json`'s `about`/`build_hint`
+for held-out projects), bin tools, resolver role.

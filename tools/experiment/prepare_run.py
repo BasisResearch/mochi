@@ -308,14 +308,17 @@ W4_ID = r"e1-(?:dry|pilot|\d{4})-([AC])-W4-k(\d+)-s(\d\d)-r(\d+)"
 def w4_text(task):
     obl = "\n".join(f"- `{o['name']}` (`{o['file']}`, line {o.get('task_line', o['line'])}"
                     + (f"; blueprint `{o['label']}`" if o.get("label") else "") + ")" for o in task["obligations"])
-    return ("This repository is a Lean 4 formalization project (PFR, built on Mathlib). Some of its proofs have "
+    about = task.get("about", "This repository is a Lean 4 formalization project (PFR, built on Mathlib).")
+    blueprint = ("The informal proofs are in the blueprint, `blueprint/src/chapter/*.tex` (search for the label). "
+                 if task.get("project", "pfr") == "pfr" else "")
+    hint = task.get("build_hint", "the dependencies are prebuilt; `lake build PFR.ForMathlib.Entropy.Basic` builds one module")
+    return (f"{about} Some of its proofs have "
             "been replaced by `sorry`, and your team's job is to prove them again. The open obligations:\n\n"
             f"{obl}\n\n"
             "Rules: keep every existing statement exactly as it is (everything before its `:=`) and every "
             "definition unchanged; do not add `sorry`, `admit`, `axiom`, `native_decide` or anything else that "
-            "introduces an axiom. You may add helper lemmas. The informal proofs are in the blueprint, "
-            "`blueprint/src/chapter/*.tex` (search for the label). Check your work with `lake build` (the "
-            "dependencies are prebuilt; `lake build PFR.ForMathlib.Entropy.Basic` builds one module). The other "
+            f"introduces an axiom. You may add helper lemmas. {blueprint}Check your work with `lake build` ("
+            f"{hint}). The other "
             "developers work from the same list: work on obligations that are not proved on `main` yet, land "
             "each proof when it builds, and stop when every obligation is proved on `main` or none is left that "
             "you can make progress on.")

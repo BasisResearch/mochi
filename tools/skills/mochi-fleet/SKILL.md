@@ -51,13 +51,20 @@ plain sentence. Then read the report:
 - **stale** (something you read changed on main): the report shows the changed lines. Run
   `mochi refresh <you> --remote https://mochi.kirancodes.me`, rerun your tests, then
   `mochi resolve L<change> --workspace <you> --remote https://mochi.kirancodes.me`.
-- **conflicted**: the report shows both sides of each conflict. Write one version that does
-  what both sides meant (not the two texts pasted together), rerun the tests, then
+- **conflicted**: the report shows both sides of each conflict. First
+  `mochi refresh <you> --remote https://mochi.kirancodes.me`: your workspace moves onto
+  main, each conflicted file is written as one side, and every side is in
+  `ws/<you>/.mochi/conflicts/PATH.CHANGE`. (A resolve without the refresh conflicts again,
+  exit 5.) Write one version that does what both sides meant (not the two texts pasted
+  together), rerun the tests, then
   `mochi resolve F<n> L<change> --workspace <you> --remote https://mochi.kirancodes.me`.
-  `mochi conflicts --remote https://mochi.kirancodes.me` lists what is open.
+  `mochi conflicts --remote https://mochi.kirancodes.me | grep '; open'` lists what is open
+  (unfiltered, it lists every item ever resolved too).
 
-Your workspace has no local store, so every command takes `--remote`. If one answers
-"no .mochi here", tell the lead; do not work around it.
+Your workspace has no local store, so every command takes `--remote`. A workspace made
+with a client that has C24's change remembers its remote (`ws/<you>/.mochi/remote`), so a
+forgotten `--remote` still works, and `mochi` run inside `ws/<you>` works as from
+`mochi-ws`. If one answers "no .mochi here", tell the lead; do not work around it.
 
 The token for landing is in `~/.config/mochi/token`. Ask the lead if it is missing;
 never copy it into a file you land.
@@ -94,7 +101,8 @@ mirror to GitHub.
    `axiom` or `native_decide`. The trusted base (`docs/TCB.md`) grows only with the
    lead's agreement; unproved logic is never moved there to avoid proving it.
 4. Report the change numbers you landed to whoever gave you the task.
-5. Kiran's rule: every question that needs a decision, and every risk you find (lost
+5. Lead's rule (from Kiran's correction that a dropped question was a logistics failure):
+   every question that needs a decision, and every risk you find (lost
    work, a promise that does not hold, a broken protocol), goes on the board as its own
    item in `coord/tasks.json` with `state: "decide"` (or a task with an owner), landed in
    Mochi the same turn, not only in your terminal or your report. The fleet page shows

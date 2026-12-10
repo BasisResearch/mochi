@@ -9,6 +9,7 @@ import Mochi.Hot.PlanI
 import Mochi.Remote.PlanB
 import Mochi.Remote.PlanBR
 import Mochi.Remote.PlanX
+import Mochi.Remote.PlanXH
 import Mochi.Remote.Limits
 import Mochi.Remote.Projects
 import Mochi.Shell.Store
@@ -353,10 +354,11 @@ table extended by its own landing (`planOnBR_H`: on a store built by `mochi`
 commands whose kept table it is, the plan from the head source), else without it
 (`planOnBH`); `planOnBH_eq`: the plan from the head source on the snapshot it
 stands for. Each with a retried landing answered with its first reply's extra
-and refresh's sides (`planOnX`, C15c-R2; `planOnX_planOn`: the same batch). -/
+and refresh's sides (`planOnX`, C15c-R2; `planOnX_planOn`: the same batch), the
+retry on the hot reply under the gate (`planOnXH`, C27-P3; `planOnXH_eq`). -/
 def mkOf (prov : Bool) : Option (List (ChangeId × List Flag)) → Nat → Req → SnapB → Plan
-  | some rows => planOnX (planOnBR prov rows)
-  | none => planOnX (planOnBH prov)
+  | some rows => planOnXH prov (some rows) (planOnBR prov rows)
+  | none => planOnXH prov none (planOnBH prov)
 
 /-- Interpret the daemon machine on the worker thread. `cur` is the landing
 being answered. A landing is planned with `mk rows`, `rows` the table of the

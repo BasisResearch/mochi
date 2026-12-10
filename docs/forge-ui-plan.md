@@ -213,6 +213,13 @@ identical.
 outward from the cursor (`placeT_ok`, `siteTextT_eq`, `siteIncTextT_eq`).
 Kitty 4,000: 178 -> 81 s; Cove: 1,216 -> 448 s (peak unchanged, 25.4 GB: the
 load and the answer text, not placement); outputs identical.
+`Forge/SiteEnc.lean`: the answer written with a string that needs no escaping
+appended whole (`strF`, `encF`, `lineSF`) and each line decoded from its stored
+bytes (`rowJF`); `siteTextF_eq`, `siteIncTextF_eq`. Cove cold 448 -> 362 s, warm
+`site-inc` after one landing 359 -> 246 s; kitty 4,000 81 -> 67 s; outputs
+identical. Cove's warm build is now: load 46 s, answer built and written
+(3.6 GB) most of the rest; its 25 GB peak is the load (the objects file as a
+byte list) and the answer string.
 
 **Plan: the site answer at any size (C16-R-scale and page-build cost; landspeed,
 2026-12-10).** Measured with the per-part benchmark on scratch copies: Mochi

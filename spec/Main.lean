@@ -14,7 +14,7 @@ import Mochi.Forge.Fast
 import Mochi.Shell.Store
 import Mochi.Shell.Disk
 import Mochi.Remote.Server
-import Mochi.Forge.SitePl5
+import Mochi.Forge.SiteEnc
 import Std.Time
 import Mochi.Shell.BuildCache
 import Mochi.Shell.Toolchains
@@ -160,10 +160,11 @@ def forge (qs : List String) : IO UInt32 := do
     if ← f.pathExists then pure (some (← IO.FS.readFile f)) else pure none
   if qs == ["site"] || qs == ["site", "--no-flags"] then
     let kept ← readKept
+    -- `siteTextF` is `siteTextT` (`Forge.Site.siteTextF_eq`, the answer written faster),
     -- `siteTextT` is `siteTextD` (`Forge.Site.siteTextT_eq`, the ids before the cursor as a set),
     -- `siteTextD` is `siteText` (`Forge.Site.siteTextD_eq`, cursor placement), which is
     -- `serveSitePS`'s answer as a string (`Forge.Site.serveSitePS_text`)
-    let serve := Mochi.Forge.Site.siteTextT (qs != ["site"]) kept
+    let serve := Mochi.Forge.Site.siteTextF (qs != ["site"]) kept
     unless ← pathExistsR mochiDir do
       (← IO.getStderr).putStr "error: no .mochi here (run `mochi init`)\n"; return 1
     let ck := (← readArr (inStore Mochi.Crash.headF)).toList
@@ -192,12 +193,13 @@ def forge (qs : List String) : IO UInt32 := do
         else pure none
       | none => pure none
     let ck := (← readArr (inStore Mochi.Crash.headF)).toList
-    -- `siteIncTextT` is `siteIncTextD` (`Forge.Site.siteIncTextT_eq`), which is `siteIncText`
+    -- `siteIncTextF` is `siteIncTextT` (`Forge.Site.siteIncTextF_eq`), which is `siteIncTextD`
+    -- (`Forge.Site.siteIncTextT_eq`), which is `siteIncText`
     -- (`Forge.Site.siteIncTextD_eq`), which is `serveSiteIncFS`'s
     -- answer as a string (`Forge.Site.serveSiteIncFS_text`)
     let text : Bytes → Bytes → Option String × List Action := fun co cl =>
-      let r := match Mochi.Forge.Site.siteIncTextT noFlags kept prev ck cl none with
-        | (none, [.needObjects]) => Mochi.Forge.Site.siteIncTextT noFlags kept prev ck cl (some co)
+      let r := match Mochi.Forge.Site.siteIncTextF noFlags kept prev ck cl none with
+        | (none, [.needObjects]) => Mochi.Forge.Site.siteIncTextF noFlags kept prev ck cl (some co)
         | r => r
       (r.1, r.2.filterMap fun a => match a with | .act x => some x | _ => none)
     return ← runStoreT text
@@ -307,6 +309,30 @@ def remoteToken (url : String) : IO (Option String) := do
     if ← pathExistsR f then return some (← retryIntr (IO.FS.readFile f))
   return none
 
+/-- C31: what to do after the remote could not answer. The server may be restarting (a
+big store boots in about a minute, and a landing past the time cap restarts it); a land
+may have gone through before the connection dropped, so the agent checks before running
+anything again (lead's rule: never retry a conflicted land by hand). -/
+def unreachableHint (err : String) : String :=
+  let down := ["(52)", "(56)", "(7)", "returned error: 502", "returned error: 503", "returned error: 504"]
+  if down.any (fun k => (err.splitOn k).length > 1) then
+    "hint: the server may be restarting (a big store takes about a minute to boot). Before running " ++
+    "this again, check what happened: `mochi workspace status WS --remote URL` (a land may have gone " ++
+    "through) and `mochi conflicts --remote URL`.\n"
+  else ""
+
+/-- C31: the daemon refuses a request that is still being planned at its time or memory cap,
+then restarts. Nothing was landed; the same request will most likely hit the cap again. -/
+def timeCapHint (reply : ByteArray) : String :=
+  match String.fromUTF8? reply with
+  | some s => if (s.splitOn "exceeded the server's time cap").length > 1 ||
+        (s.splitOn "exceeded the server's memory cap").length > 1 then
+      "hint: nothing was landed and your workspace is unchanged. The server restarts after this " ++
+      "(about a minute on a big store). Sending the same request again will most likely hit the cap " ++
+      "again: tell the lead (a request too big for the server) rather than retrying.\n"
+    else ""
+  | none => ""
+
 /-- POST `body` to `url` with `curl`; the response body, or an error. The
 token (`remoteToken`) is sent as a bearer token (through a private header
 file, not the command line). -/
@@ -330,7 +356,8 @@ def httpPost (url : String) (body : ByteArray) : IO (Except String ByteArray) :=
     let code ← child.wait
     if code = 0 then return .ok out
     let text := (String.fromUTF8? out).getD ""
-    return .error s!"error: the remote refused or could not be reached ({err.trimAscii}) {text.trimAscii}\n"
+    return .error (s!"error: the remote refused or could not be reached ({err.trimAscii}) {text.trimAscii}\n" ++
+      unreachableHint err)
   finally
     if let some p := hdr then try IO.FS.removeFile p catch _ => pure ()
 
@@ -477,6 +504,8 @@ def remoteAgent (url : String) (cmd : Mochi.Impl.Agent.ACmd) : IO UInt32 := do
     if let some m := Mochi.Remote.versionError b.toList then (← IO.getStderr).putStr ("error: " ++ m); return 1
     let acts := Mochi.Remote.clientActs cmd (Mochi.Remote.decodeResp b.toList)
     let ok ← performAll acts
+    let h := timeCapHint b
+    unless h.isEmpty do (← IO.getStderr).putStr h
     typedFollowUp url cmd inp acts (codeOf acts ok)
 
 /-- The store protocol's boot, up to its report: the store's bytes. -/
@@ -654,6 +683,28 @@ def savedRemote : IO (Option String) := do
   let f : System.FilePath := Mochi.Remote.remoteFile
   if ← pathExistsR f then return some (← retryIntr (IO.FS.readFile f)).trimAscii.toString else return none
 
+/-- The workspace `mochi` was started in, when it was started inside `ws/NAME`
+(`main` then runs from the store's directory, so `.mochi` there is the store's,
+never the workspace's own `.mochi`). -/
+initialize startWs : IO.Ref (Option String) ← IO.mkRef none
+
+/-- The remote a workspace was made from (`ws/NAME/.mochi/remote`, written by
+`workspace new --remote`), for an agent command given without `--remote` where
+there is no local store: the named workspace's, else the starting workspace's,
+else `MOCHI_REMOTE`. -/
+def workspaceRemote (cmd : Mochi.Impl.Agent.ACmd) : IO (Option String) := do
+  let read (d : String) : IO (Option String) := do
+    let f : System.FilePath := (d : System.FilePath) / mochiDir / "remote"
+    if ← pathExistsR f then
+      let u := (← retryIntr (IO.FS.readFile f)).trimAscii.toString
+      if !u.isEmpty then return some u
+    return none
+  if let some d := cmd.dir? then
+    if let some u ← read d then return some u
+  if let some n ← startWs.get then
+    if let some u ← read (Mochi.Impl.Agent.wsDir n) then return some u
+  return (← IO.getEnv "MOCHI_REMOTE").filter (!·.isEmpty)
+
 def run (args : List String) : IO UInt32 := do
   -- remote commands (C18)
   match args with
@@ -700,11 +751,18 @@ def run (args : List String) : IO UInt32 := do
   if let (some url, rest) := Mochi.Remote.takeRemote args then
     let some cmd := Mochi.Impl.Agent.parseA rest | do
       (← IO.getStderr).putStr Mochi.Impl.Agent.usageA; return 2
-    return ← remoteAgent url cmd
+    let code ← remoteAgent url cmd
+    -- a workspace remembers its remote, so later commands need no --remote
+    if let .wsNew n .. := cmd then
+      let d : System.FilePath := (Mochi.Impl.Agent.wsDir n : System.FilePath) / mochiDir
+      if code == 0 && (← isDirR d) then
+        try retryIntr (IO.FS.writeFile (d / "remote") (url ++ "\n")) catch _ => pure ()
+    return code
   -- agent workflow commands (C13)
   if let some cmd := Mochi.Impl.Agent.parseA args then
     unless ← pathExistsR mochiDir do
-      (← IO.getStderr).putStr "error: no .mochi here (run `mochi init`)\n"; return 1
+      if let some url ← workspaceRemote cmd then return ← remoteAgent url cmd
+      (← IO.getStderr).putStr "error: no .mochi here (run `mochi init`, or give --remote URL for a remote store)\n"; return 1
     return ← agent cmd
   -- `mochi search`: read-only, one process of the protocol with no batch
   if let "search" :: rest := args then
@@ -741,6 +799,14 @@ def run (args : List String) : IO UInt32 := do
 
 def main (args : List String) : IO UInt32 := do
   ReadHook.registerPid   -- Linux read-set capture: mochi's own reads are not the agent's (docs/linux.md)
+  let cwd ← IO.currentDir
+  -- started inside a workspace `ws/NAME` (it has `.mochi/base`): run from the store's
+  -- directory, as if started there, so `.mochi` is never the workspace's own
+  if (Mochi.Impl.Agent.parseA (Mochi.Remote.takeRemote args).2).isSome then
+    if (← pathExistsR (cwd / mochiDir / "base")) && cwd.parent.bind (·.fileName) == some "ws" then
+      if let some root := cwd.parent.bind (·.parent) then
+        startWs.set cwd.fileName
+        IO.Process.setCurrentDir root
   -- never wait for the lock here: a command that only reads runs without it while another
   -- process (the mochid daemon) holds it; one that writes waits a little, then says why not
   -- `workspace gc`/`list` and `status` take no lock: gc runs `mochi workspace status`
@@ -753,7 +819,6 @@ def main (args : List String) : IO UInt32 := do
     | .ok h => heldLock.set h
     | .error () => storeBusy.set true
   mainArgs.set args
-  let cwd ← IO.currentDir
   let code ← run args
   -- the handle is used here, so it stays open (and locked) until now
   if let some h ← heldLock.get then unlockStore h

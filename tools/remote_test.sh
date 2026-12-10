@@ -73,7 +73,9 @@ cmp L/.mochi/objects S/.mochi/objects || fail "objects differ"
 cmp L/.mochi/log S/.mochi/log || fail "logs differ"
 strip() { sed 's/"ts":[0-9]*,//' "$1"; }
 [ "$(strip L/.mochi/events.jsonl)" = "$(strip S/.mochi/events.jsonl)" ] || fail "event logs differ"
-diff -r L/ws C/ws || fail "workspaces differ"
+# a remote workspace also remembers its remote (.mochi/remote), and nothing else differs
+for f in C/ws/*/.mochi/remote; do [ "$(cat "$f")" = "$URL" ] || fail "remote not recorded in $f"; done
+diff -r -x remote L/ws C/ws || fail "workspaces differ"
 echo "remote = local: $n commands, identical stores, events, workspaces and output"
 
 # clone and pull reproduce the server's store

@@ -4,7 +4,7 @@ These are the commands that arm C of `docs/experiment-plan.md` runs on, covering
 
 Every command also runs against the canonical store at `https://mochi.kirancodes.me` with `--remote URL`. The output, exit codes and JSON are identical to the local command's (proved: `Remote.remote_eq_local`), and no local store is needed. `mochi clone` and `mochi pull` copy the store (`docs/mochid.md`, C18). If a landing fails with a transport error, run the same `land` (or `resolve`) again without touching the workspace. If the first attempt landed, the retry lands nothing and prints the original reply, with the same change id (`Remote.land_twice`).
 
-All commands are non-interactive. With `--json`, a command prints exactly one JSON object on stdout; errors also go to stderr without `--json`. Run `mochi` from the directory that holds `.mochi`. A workspace named `NAME` lives in `ws/NAME`.
+All commands are non-interactive. With `--json`, a command prints exactly one JSON object on stdout; errors also go to stderr without `--json`. Run `mochi` from the directory that holds `.mochi`. A workspace named `NAME` lives in `ws/NAME`. A workspace command started inside `ws/NAME` runs from the store's directory as if started there. A workspace made with `--remote URL` records it in `ws/NAME/.mochi/remote`, and later workspace commands without `--remote` and without a local store use it (else `MOCHI_REMOTE`); `docs/agent-skill.md`.
 
 ## Commands
 

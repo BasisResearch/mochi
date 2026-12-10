@@ -169,7 +169,8 @@ def usageA : String :=
   "usage: mochi workspace new NAME --base N|head | workspace rm NAME | " ++
   "land [--agent A] [--intent I] [--read PATH]... WS | conflicts | " ++
   "resolve ID... --workspace WS [--intent I] [--read PATH]... | obligations | " ++
-  "claim O --workspace WS | release O --workspace WS | refresh WS | workspace status WS   (each with --json)\n"
+  "claim O --workspace WS | release O --workspace WS | refresh WS | workspace status WS   (each with --json) | " ++
+  "search WORDS... (with --remote; blame, history and the tree are the forge's: GET URL/api/forge/blame|history|tree/PATH)\n"
 
 /-! ## Exit codes -/
 

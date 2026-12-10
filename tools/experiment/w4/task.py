@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
-"""W4: make a sorried task from a pinned Lean blueprint project (PFR).
+"""W4: make a sorried task from a pinned Lean project: PFR (a blueprint project) or a held-out one.
 
   task.py build OUT --pfr DIR --commit C --graph graph.json --proofs proofs.jsonl
                     (--nodes L1,L2,... | --files F1,F2,...) [--name NAME]
+  task.py build OUT --project mochi --src-dir DIR --commit C --proofs proofs.jsonl --files F1,... [--only ...]
+                    (held-out: Mochi's own spec/, no Mathlib, written after the models' training cutoff;
+                    PREREG amendment 2026-12-10)
   task.py check OUT --pfr DIR      (after `facts`: statements unchanged, every proof a sorry)
 
 build writes
@@ -26,8 +29,14 @@ LEAK = ("PFR's proofs are public (github.com/teorth/pfr, Apache-2.0, since 2023)
         "training data; models may have seen them. Results measure coordination, not novel proving.")
 
 
+LEAK_MOCHI = ("Held out: Mochi's spec/ was written from 2026-11 on, after the models' training cutoff (2026-06), "
+              "and the agents cannot reach it during a run (no web tools, egress allowlist, other copies on the "
+              "box unreadable to the agents' user). Results measure coordination and proving on unseen proofs.")
+ROOT = "PFR"      # the project's root module; --project mochi sets "Mochi"
+
+
 def imports(path):
-    return re.findall(r"^\s*(?:public\s+)?import\s+(PFR(?:\.\w+)+)", path.read_text(), re.M)
+    return re.findall(r"^\s*(?:public\s+)?import\s+(" + ROOT + r"(?:\.\w+)+)", path.read_text(), re.M)
 
 
 def mod_file(m):
@@ -62,6 +71,27 @@ def trim(tree, keep):
     lf.write_text(t)
 
 
+def trim_mochi(tree, keep):
+    """Mochi's spec/: keep the `Mochi` library's modules in `keep`; drop every other library, executable,
+    the C shim and their roots; a lakefile with the one library; the toolchain of $E2ENV (v4.34.0, on which
+    spec/ builds unchanged)."""
+    for f in (tree / "Mochi").rglob("*.lean"):
+        if str(f.relative_to(tree)) not in keep:
+            f.unlink()
+    for f in tree.glob("*.lean"):
+        if f.name not in ("Mochi.lean", "lakefile.lean"):
+            f.unlink()
+    for d in sorted((tree / "Mochi").rglob("*"), key=lambda d: -len(d.parts)):
+        if d.is_dir() and not any(d.iterdir()):
+            d.rmdir()
+    for d in ("c", "CoveLink"):
+        shutil.rmtree(tree / d, ignore_errors=True)
+    (tree / "pinned").unlink(missing_ok=True)
+    (tree / "Mochi.lean").write_text("".join(f"import {m[:-5].replace('/', '.')}\n" for m in sorted(keep)))
+    (tree / "lakefile.lean").write_text("import Lake\nopen Lake DSL\n\npackage mochi\n\n@[default_target]\nlean_lib Mochi\n")
+    (tree / "lean-toolchain").write_text("leanprover/lean4:v4.34.0\n")
+
+
 def sorry_out(tree, obligations):
     by_file = collections.defaultdict(list)
     for o in obligations:
@@ -84,7 +114,7 @@ def task_lines(out, obligations):
 
 
 def build(a):
-    g = json.load(open(a.graph))
+    g = json.load(open(a.graph)) if a.graph else {"nodes": []}
     proofs = [json.loads(l) for l in open(a.proofs)]
     byname = {p["name"]: p for p in proofs}
     label_of = {x: n["label"] for n in g["nodes"] for x in n["lean"]}
@@ -112,10 +142,13 @@ def build(a):
     out.mkdir(parents=True)
     orig = out / "orig"
     orig.mkdir()
-    tar = subprocess.run(["git", "-C", a.pfr, "archive", a.commit], check=True, capture_output=True).stdout
-    subprocess.run(["tar", "-x", "-C", str(orig)], input=tar, check=True)
+    if a.src_dir:                    # a plain tree (held-out project), copied as it is
+        shutil.copytree(a.src_dir, orig, dirs_exist_ok=True, ignore=shutil.ignore_patterns(".lake", ".mochi"))
+    else:
+        tar = subprocess.run(["git", "-C", a.pfr, "archive", a.commit], check=True, capture_output=True).stdout
+        subprocess.run(["tar", "-x", "-C", str(orig)], input=tar, check=True)
     keep = closure(orig, {o["file"] for o in obligations})
-    trim(orig, keep)
+    (trim_mochi if a.project == "mochi" else trim)(orig, keep)
     shutil.copytree(orig, out / "src", symlinks=True)
     sorry_out(out / "src", obligations)
     task_lines(out, obligations)
@@ -126,14 +159,21 @@ def build(a):
         o["label"] = label_of.get(o["name"])
         n = nodes.get(o["label"]) if o["label"] else None
         o["blueprint_uses_in_scope"] = sorted(set(n["uses"] + n["proof_uses"]) & inscope) if n else []
-    task = {"name": a.name or out.name, "source": "https://github.com/teorth/pfr", "commit": a.commit,
+    mochi = a.project == "mochi"
+    task = {"name": a.name or out.name, "project": a.project,
+            "source": "https://mochi.kirancodes.me (spec/)" if mochi else "https://github.com/teorth/pfr",
+            "commit": a.commit,
             "toolchain": (orig / "lean-toolchain").read_text().strip(),
             "scope": {"mode": "nodes" if a.nodes else "files", "nodes": labels,
                       "files": sorted({o["file"] for o in obligations})},
             "modules_kept": sorted(keep), "obligations": obligations,
             "difficulty": {"proof_lines_total": sum(o["proof_lines"] for o in obligations),
                            "proof_lines_max": max(o["proof_lines"] for o in obligations)},
-            "leakage": LEAK}
+            "leakage": LEAK_MOCHI if mochi else LEAK}
+    if mochi:
+        task["about"] = ("This repository is a Lean 4 project with no dependencies beyond Lean's core library: "
+                         "the specification and proofs of a version-control system.")
+        task["build_hint"] = f"`lake build {obligations[0]['file'][:-5].replace('/', '.')}` builds one module"
     if a.why:
         task["selection"] = a.why
     json.dump(task, open(out / "task.json", "w"), indent=1)
@@ -166,6 +206,8 @@ if __name__ == "__main__":
     ap.add_argument("cmd", choices=("build", "check"))
     ap.add_argument("out")
     ap.add_argument("--pfr")
+    ap.add_argument("--project", choices=("pfr", "mochi"), default="pfr")
+    ap.add_argument("--src-dir", help="a plain source tree instead of `git archive` of --pfr")
     ap.add_argument("--commit")
     ap.add_argument("--graph")
     ap.add_argument("--proofs")
@@ -175,4 +217,6 @@ if __name__ == "__main__":
     ap.add_argument("--only", help="keep only these theorems (comma-separated full names)")
     ap.add_argument("--why", help="why this scope was picked, recorded in task.json")
     a = ap.parse_args()
+    if a.project == "mochi":
+        ROOT = "Mochi"
     sys.exit(build(a) if a.cmd == "build" else check(a))

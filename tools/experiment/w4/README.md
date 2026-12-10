@@ -108,3 +108,12 @@ another (`SEED=`, and the sorried tree from the original) makes only changed mod
   exact, ok); a2 waited on the queue; budget stop at 0.87M weighted tokens (767k cache read, 98k
   cache write, 4.9k output). Graded passed: 3/3, statements unchanged, standard axioms. Arm A's dry
   run is prepared (`e1-dry-A-W4-k2-s00-r1`) and not run: the eval budget was at its cap.
+
+## Held-out tasks (2026-12-10)
+
+`task.py build OUT --project mochi --src-dir DIR --commit mochi:N --proofs proofs.jsonl --files F --only A,B,...`
+makes a task from Mochi's own `spec/` (no Mathlib, written after the models' training cutoff). It keeps the
+`Mochi` library's import closure and nothing else, and sets the toolchain to v4.34.0. The prompt uses
+`task.json`'s `about` and `build_hint` (no blueprint). Prep with `E2ENV=/opt/e2-env-1210` (frozen binaries,
+see its README). Tasks: `mochi-dry2` (2 easy proofs, dry runs), `mochi-recover`, `mochi-boot`,
+`mochi-linesorder` (6 proofs each). Plan and sizing: `docs/e2-plan.md`.

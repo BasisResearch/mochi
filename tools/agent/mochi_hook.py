@@ -1,60 +1,150 @@
 #!/usr/bin/env python3
-"""Claude Code hooks for agents working in a Mochi workspace (docs/agent-skill.md).
+"""Hooks for agents in a Mochi workspace, shared by Claude Code, Codex and
+OpenCode (docs/agent-skill.md). Each mode reads the harness's hook event (JSON
+on stdin: cwd, tool_input.command, tool_response, stop_hook_active):
 
-  mochi_hook.py session   SessionStart: a few lines of context with only the
-                          commands an agent needs, filled in for this workspace.
-  mochi_hook.py post      PostToolUse (matcher Bash): after `mochi land`,
-                          `mochi resolve` or `mochi refresh` (or a wrapper whose
-                          output is their JSON), the compact report and the exact
-                          next command, so the agent never re-reads whole files
-                          or the docs to act on a flag.
+  session  SessionStart: the skill's session block (skill/mochi/SKILL.md,
+           between `<!-- session` and `<!-- /session -->`), with the
+           workspace's name filled in. Nothing outside a workspace.
+  pre      PreToolUse on shell commands: refuses `git` inside a Mochi workspace
+           or store (exit 2, the reason on stderr), naming the mochi command.
+  post     PostToolUse on shell commands: after a flagged `mochi land` or
+           `resolve`, or a `refresh`, the one next command with its ids filled
+           in. The report itself already carries the hunks; this adds nothing
+           else, and nothing after a clean landing or any other command.
+  stop     Stop: if the workspace has edits that are not landed, blocks the
+           stop once with the land command (never twice in a row).
 
-Both print nothing outside a Mochi workspace, never block, and never fail the
-tool call. `MOCHI_CMD` overrides how the commands are shown (e.g. `../bin` for
-a harness's wrappers); `MOCHI_REMOTE` adds `--remote URL`.
+`--plain` (for OpenCode's plugin) prints plain text instead of the Claude/Codex
+JSON. Every mode prints nothing outside Mochi and never fails the tool call,
+except `pre`, which exits 2 to refuse. `MOCHI_CMD` shows the commands as a
+harness's wrappers (e.g. `../bin` gives `../bin/land`).
 """
-import json, os, pathlib, re, sys
+import json, os, pathlib, re, subprocess, sys, time
+
+HERE = pathlib.Path(__file__).resolve().parent
+SKIP_DIRS = {".mochi", ".lake", ".git", "__pycache__", "node_modules", ".pytest_cache", "build", "target", ".venv"}
 
 
 def workspace(cwd):
-    """(store root, workspace name, base) if cwd is in a workspace ws/NAME of a store."""
+    """(store root, workspace name) if cwd is inside a workspace ws/NAME."""
     p = pathlib.Path(cwd).resolve()
     for d in [p] + list(p.parents):
+        if (d / ".git").exists():
+            return None
         if (d / ".mochi" / "base").is_file() and d.parent.name == "ws":
-            base = (d / ".mochi" / "base").read_text().strip()
-            return d.parent.parent, d.name, base
+            return d.parent.parent, d.name
+    return None
+
+
+def store_root(cwd):
+    """A directory holding Mochi workspaces (ws/*/.mochi/base) or a store, at or above cwd."""
+    p = pathlib.Path(cwd).resolve()
+    for d in [p] + list(p.parents):
+        if (d / ".git").exists():
+            return None
+        if (d / ".mochi").is_dir() and not (d / ".mochi" / "base").exists():
+            return d
+        ws = d / "ws"
+        if ws.is_dir():
+            try:
+                if any((w / ".mochi" / "base").is_file() for w in ws.iterdir()):
+                    return d
+            except OSError:
+                pass
     return None
 
 
 def cmd(sub):
-    """How to show a mochi command for this agent."""
     pre = os.environ.get("MOCHI_CMD")
-    remote = os.environ.get("MOCHI_REMOTE")
-    s = f"{pre}/{sub}" if pre else f"mochi {sub}"
-    return s + (f" --remote {remote}" if remote and not pre else "")
+    return f"{pre}/{sub}" if pre else f"mochi {sub}"
 
+
+def show(text):
+    """Commands as the agent should type them (MOCHI_CMD wrappers)."""
+    pre = os.environ.get("MOCHI_CMD")
+    if not pre:
+        return text
+    return re.sub(r"\bmochi (workspace status|land|refresh|resolve|conflicts)", lambda m: f"{pre}/{m.group(1).split()[-1]}", text)
+
+
+def skill_path():
+    for p in (HERE / "skill" / "mochi" / "SKILL.md", HERE / "SKILL.md"):
+        if p.is_file():
+            return p
+    return None
+
+
+def session_block():
+    p = skill_path()
+    if not p:
+        return None
+    m = re.search(r"<!-- session[^>]*-->\n(.*?)<!-- /session -->", p.read_text(), re.S)
+    return m.group(1).strip() if m else None
+
+
+# ---- session ----
 
 def session(ev):
     w = workspace(ev.get("cwd") or os.getcwd())
-    if not w:
+    block = session_block()
+    if not w or not block:
         return None
-    root, name, base = w
-    run = "" if os.environ.get("MOCHI_CMD") else f" (run mochi from {root})"
-    return "\n".join([
-        f"Mochi workspace `{name}`, based on change {base}{run}. You only need:",
-        f"- `{cmd(f'land --intent \"<what>\" {name}')}`: lands, never blocks. Its report lists stale files"
-        " (changed on main since you read them) and conflicts, with the changed hunks and both sides inline:"
-        " act on those, do not re-read whole files.",
-        f"- stale, no conflict: `{cmd(f'refresh {name}')}` (main into this workspace, your edits kept),"
-        f" rerun your tests, then `{cmd(f'resolve L<n> --workspace {name}')}`.",
-        f"- conflicted: edit the file here to keep both sides, rerun tests, then"
-        f" `{cmd(f'resolve F<n> L<n> --workspace {name}')}`.",
-        f"- `{cmd('conflicts')}` lists what is still open.",
-    ])
+    return show(block.replace("NAME", w[1]))
 
 
-def report_of(text):
-    """The last JSON object in a command's output that looks like a mochi report."""
+# ---- pre: no git in Mochi ----
+
+GIT = re.compile(r"(?:^|[;&|(`{]|\$\(|\b(?:then|do|else|xargs|time|exec|sudo|command)\b)\s*(?:\w+=\S*\s+)*git(?=\s|$)")
+GIT_OK = re.compile(r"git\s+(?:-C\s|--version|help\b|diff\s+--no-index|config\s+--global)")
+
+
+def targets(cwd, command):
+    """cwd and every `cd DIR` in the command, as paths."""
+    out = [pathlib.Path(cwd)]
+    for m in re.finditer(r"(?:^|[;&|(]\s*)cd\s+(\"[^\"]+\"|'[^']+'|[^\s;&|)]+)", command):
+        d = os.path.expanduser(m.group(1).strip("\"'"))
+        out.append((pathlib.Path(cwd) / d) if not os.path.isabs(d) else pathlib.Path(d))
+    return out
+
+
+def pre(ev):
+    command = shell_command(ev)
+    if not command or not GIT.search(command):
+        return None
+    if all(GIT_OK.match(command[m.end() - 3:]) for m in GIT.finditer(command)):
+        return None
+    for t in targets(ev.get("cwd") or os.getcwd(), command):
+        w = workspace(t) if t.exists() else None
+        root = store_root(t) if t.exists() else None
+        if w or root:
+            name = w[1] if w else "NAME"
+            return show(
+                f"Refused: {'Mochi workspace `' + name + '`' if w else 'this Mochi store'} is not a git repository; Mochi replaces git here. "
+                f"status/diff: `mochi workspace status {name}`. commit+push: `mochi land --intent \"<what>\" {name}`. "
+                f"log/show: `mochi log`, `mochi show PATH`. merge/rebase onto main: `mochi refresh {name}`. "
+                "See the mochi skill.")
+    return None
+
+
+# ---- post: the next command after a flagged report ----
+
+def shell_command(ev):
+    ti = ev.get("tool_input") or {}
+    c = ti.get("command", "") if isinstance(ti, dict) else ""
+    if isinstance(c, list):
+        c = " ".join(map(str, c))
+    return c if isinstance(c, str) else ""
+
+
+def output_of(ev):
+    r = ev.get("tool_response")
+    if isinstance(r, dict):
+        return "\n".join(str(r.get(k, "")) for k in ("stdout", "output", "stderr") if r.get(k))
+    return str(r or "")
+
+
+def json_report(text):
     for line in reversed(text.splitlines()):
         line = line.strip()
         if line.startswith("{") and '"ok"' in line:
@@ -65,76 +155,131 @@ def report_of(text):
     return None
 
 
-def compact(r, name):
-    if not r.get("ok"):
-        if "conflicts" in r and "sides" in r:  # a refused refresh
-            out = [f"mochi refresh refused: your edits conflict with main in {', '.join(r['conflicts'])}."]
-            out += [f"--- {s['path']}: yours -> change {s['change']} ({s['workspace']})\n{s['diff']}" for s in r["sides"]]
-            out.append(f"next: `{cmd(f'land --intent \"<what>\" {name}')}`, then resolve the conflict.")
-            return "\n".join(out)
-        return f"mochi failed: {r.get('error', '')}"
-    if "from" in r and "base" in r:  # refresh
-        out = [f"mochi refresh: `{name}` is now on change {r['base']} with your edits kept."]
-        out += [f"--- {c['path']} changed\n{c['diff']}" for c in r.get("changed", [])]
-        if r.get("also_changed"):
-            out.append("also changed: " + ", ".join(r["also_changed"]))
-        if r.get("open"):
-            out.append(f"next: rerun your tests, then `{cmd('resolve ' + ' '.join(r['open']) + f' --workspace {name}')}`.")
-        return "\n".join(out)
-    if "change" not in r or "flags" not in r:
+def open_ids(root, name):
+    """The open items this workspace's resolve must name, from `mochi conflicts --json` run as the
+    agent would (the workspace's remote): every open conflicted file (a resolve names each conflict
+    of its base) and this workspace's own open landings, not other agents'."""
+    try:
+        r = subprocess.run(["mochi", "conflicts", "--json"], cwd=root / "ws" / name, capture_output=True,
+                           text=True, timeout=25)
+        items = (json_report(r.stdout) or {}).get("items") or []
+    except Exception:
         return None
-    c, flags = r["change"], r["flags"]
-    res = r.get("resolved")
-    if flags == ["clean"] and not r.get("decl_stale") and (res is None or not r.get("open")):
-        return None  # nothing to act on; the plain output says enough
-    out = [f"mochi: change {c} landed, flags {' '.join(flags)}."]
-    for s in r.get("stale", []):
-        out.append(f"stale: {', '.join(s['paths'])} changed by change {s['change']} ({s['workspace']}) after you read them")
-    for d in r.get("changed", []):
-        out.append(f"--- {d['path']}: your file -> main\n{d['diff']}")
-    for s in r.get("sides", []):
-        out.append(f"--- {s['path']} conflict: your side -> change {s['change']} ({s['workspace']})\n{s['diff']}")
-    if res is not None and r.get("open"):
-        out.append(f"still open: {' '.join(r['open'])} (`{cmd('conflicts')}` says why)")
-    elif r.get("conflicts"):
-        out.append(f"next: make `{', '.join(r['conflicts'])}` here keep both sides (hunks above), rerun tests,"
-                   f" then `{cmd(f'resolve L{c} --workspace {name}')}` with the F<n> ids from `{cmd('conflicts')}`;"
-                   f" or `handoff` it.")
-    elif "stale" in flags:
-        out.append(f"next: `{cmd(f'refresh {name}')}`, rerun your tests, then `{cmd(f'resolve L{c} --workspace {name}')}`.")
-    return "\n".join(out)
+    return [i["id"] for i in items if i.get("open") and
+            (i["id"].startswith("F") or i.get("workspace") == name)]
 
 
 def post(ev):
-    if ev.get("tool_name") != "Bash":
+    command = shell_command(ev)
+    m = re.search(r"(?:mochi|bin/)\s*(land|resolve|refresh)\b", command)
+    if not m:
         return None
-    command = (ev.get("tool_input") or {}).get("command", "")
-    if not re.search(r"(mochi|bin/)\s*(land|resolve|refresh)\b", command):
+    text = output_of(ev)
+    cwd = ev.get("cwd") or os.getcwd()
+    w = workspace(cwd)
+    r = json_report(text) or {}
+    name = r.get("workspace") or (w[1] if w else None)
+    if not name:
+        mw = re.search(r"--workspace\s+(\S+)|\b(?:land|refresh)\s+(?:--?\S+\s+(?:\"[^\"]*\"\s+|\S+\s+)?)*(\S+)", command)
+        name = (mw.group(1) or mw.group(2)) if mw else "NAME"
+    root = w[0] if w else pathlib.Path(cwd)
+    if m.group(1) == "refresh":
+        moved = r.get("ok") or re.search(r"\bmoved from change|is now on change", text)
+        if moved:
+            ids = r.get("open") or []
+            if not ids and "conflicted on main" in text:
+                ids = open_ids(root, name) or []
+            return show(f"next: rerun your tests, then `mochi resolve {' '.join(ids) or 'L<c>'} --workspace {name}`.")
+        if r.get("exit") == 3 or "conflict" in text:
+            return show(f"next: refresh is refused because your edits conflict with main: `mochi land --intent \"<what>\" {name}`, then resolve the conflict it reports.")
         return None
-    resp = ev.get("tool_response") or {}
-    text = resp.get("stdout", "") if isinstance(resp, dict) else str(resp)
-    r = report_of(text)
-    if r is None:
+    flags = r.get("flags") or (re.search(r"flags: (.*)", text).group(1).split(", ") if re.search(r"flags: (.*)", text) else [])
+    cm = r.get("change") or (int(re.search(r"change (\d+) landed", text).group(1)) if re.search(r"change (\d+) landed", text) else None)
+    if not cm:
+        return None
+    if any("conflicted" in f for f in flags):
+        ids = open_ids(root, name) or []
+        mine = [i for i in ids if i.startswith("F")] + [f"L{cm}"]  # this landing, even if conflicts lags
+        return show(f"next: `mochi refresh {name}` (each conflicted file then holds one side), write what both sides meant "
+                    f"(hunks above; sides in .mochi/conflicts/), rerun the tests, then `mochi resolve {' '.join(mine)} --workspace {name}`.")
+    if any("stale" in f for f in flags):
+        return show(f"next: `mochi refresh {name}`, rerun the tests, then `mochi resolve L{cm} --workspace {name}`.")
+    return None
+
+
+# ---- stop: land before stopping ----
+
+def edited_since_landing(ws_dir):
+    """Cheap filter: a file in the workspace newer than its last landing (.mochi/base)."""
+    try:
+        since = (ws_dir / ".mochi" / "base").stat().st_mtime
+    except OSError:
+        return False
+    for dp, dns, fns in os.walk(ws_dir):
+        dns[:] = [d for d in dns if d not in SKIP_DIRS]
+        for f in fns:
+            try:
+                if os.stat(os.path.join(dp, f)).st_mtime > since + 1:
+                    return True
+            except OSError:
+                pass
+    return False
+
+
+def stop(ev):
+    if ev.get("stop_hook_active"):
         return None
     w = workspace(ev.get("cwd") or os.getcwd())
-    name = r.get("workspace") or (w[1] if w else "WS")
-    return compact(r, name)
+    if not w:
+        return None
+    root, name = w
+    if not edited_since_landing(root / "ws" / name):
+        return None
+    try:
+        r = subprocess.run(["mochi", "workspace", "status", name, "--json"], cwd=root / "ws" / name,
+                           capture_output=True, text=True, timeout=25)
+        st = json_report(r.stdout)
+    except Exception:
+        st = None
+    if st and st.get("ok") and st.get("clean"):
+        return None
+    if st and st.get("ok"):
+        n = len(st.get("changed", [])) + len(st.get("added", [])) + len(st.get("removed", []))
+        what = f"has {n} file(s) not landed"
+    else:  # status cannot say (e.g. a conflicted base): files changed since the last landing
+        what = "has files changed since its last landing"
+    return show(f"Workspace `{name}` {what}. If the work is done and tested, land it: "
+                f"`mochi land --intent \"<what this change does>\" {name}`. If you are leaving it unlanded on purpose, say so and stop.")
 
+
+# ---- main ----
 
 def main():
-    mode = sys.argv[1] if len(sys.argv) > 1 else ""
+    args = sys.argv[1:]
+    mode = args[0] if args else ""
+    plain = "--plain" in args
     try:
         ev = json.load(sys.stdin)
     except Exception:
         ev = {}
     try:
-        ctx = session(ev) if mode == "session" else post(ev) if mode == "post" else None
+        out = {"session": session, "pre": pre, "post": post, "stop": stop}.get(mode, lambda e: None)(ev)
     except Exception:
-        ctx = None
-    if ctx:
-        event = "SessionStart" if mode == "session" else "PostToolUse"
-        print(json.dumps({"hookSpecificOutput": {"hookEventName": event, "additionalContext": ctx}}))
+        out = None
+    if not out:
+        return 0
+    if mode == "pre":
+        print(out, file=sys.stderr)
+        return 2
+    if plain:
+        print(out)
+    elif mode == "stop":
+        print(json.dumps({"decision": "block", "reason": out}))
+    else:
+        event = {"session": "SessionStart", "post": "PostToolUse"}[mode]
+        print(json.dumps({"hookSpecificOutput": {"hookEventName": event, "additionalContext": out}}))
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

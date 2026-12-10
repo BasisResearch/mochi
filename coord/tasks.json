@@ -550,7 +550,7 @@
   "title": "Workload 4: parallel autoformalization (sorried blueprint project), after software workloads",
   "owner": "e2-pfr (MBP; runs on basis, stop at 30%)",
   "state": "active",
-  "blocked_on": "",
+  "blocked_on": "D15 (Kiran: scope, account, schedule); E2-iso before any confirmatory run",
   "dep": [
    "E1",
    "C14"
@@ -559,7 +559,33 @@
    17
   ],
   "crit": false,
-  "done_when": "preregistered like E1; pilot run and reported"
+  "done_when": "preregistered like E1; pilot run and reported",
+  "evidence": "2026-12-10 e2-pfr: pilot (pfr-hard3) not usable for a claim (PFR proofs public and readable on the box, 2 agents, arm A cut by cap). Held-out task set built: mochi-recover, mochi-boot, mochi-linesorder (Mochi spec/, post-cutoff, 6 proofs, k=4) + W2-k5-s00 (STALE, post-cutoff; env not built). Dry runs on build 302: e1-dry-C-W4-k1-s10-r2 claimed, proved, landed clean, graded passed (0.20M); r1 budget-stopped at startup (0.27M). Plan and sizing docs/e2-plan.md; PREREG amendment 2026-12-10 (proposed)."
+ },
+ {
+  "id": "D15",
+  "group": "Evaluation",
+  "state": "decide",
+  "owner": "Kiran",
+  "crit": true,
+  "dep": [
+   "E2",
+   "E2-iso"
+  ],
+  "title": "Decide: E2 full git-vs-Mochi run: scope, account, schedule",
+  "detail": "e2-pfr, 2026-12-10 (docs/e2-plan.md). Tasks: 3 held-out Lean slices from Mochi spec/ (post-cutoff, 6 proofs, 4 agents each) + E1's W2-k5 (STALE, post-cutoff, 5 agents). Arms A git vs C Mochi build 302 (deploy moved 286->302 at 13:03 CET today; frozen in /opt/e2-env-1210). Caps 7M tokens and 75 min a run; test = paired log(C/A), t CI + Wilcoxon, both p<0.05; minimum 6 pairs, all one way. Cost per run 2.5-5M. Options: (a) 2 pairs per task set, 16 runs, 40-80M (mid 58M, worst 112M at caps), detects >=25% token difference: 1-2 basis-weeks; (b) 1 pair per task set, 8 runs, 20-40M, effect size only, no claim; (c) 3 pairs, 24 runs, 60-120M, detects >=20%. Account: basis is at 74% (resets 12-14 22:00 UTC) and the fleet spends ~40 points a day on it, so E2 at a 30%/week share would take 5-6 weeks for (a). Recommendation: (a) on a dedicated account at up to 75% a week, in two weekly stages after that account's reset, preceded by a W2 dry run (<=0.5M) and E2-iso. Default if no answer: prep only (E2-iso, W2 env, fingerprint fix), no runs.",
+  "done_when": "Kiran picks (a), (b) or (c) and the account(s) and weekly share"
+ },
+ {
+  "id": "E2-iso",
+  "group": "Evaluation",
+  "state": "todo",
+  "owner": "e2-pfr",
+  "crit": true,
+  "dep": [],
+  "title": "Risk: eval agents can reach held-out sources, the web, and Kiran's claude.ai connectors",
+  "detail": "Found 2026-12-10. Eval sessions run as `evals` via `agent-profile run basis` with open egress, WebFetch/WebSearch allowed and the profile's MCP servers loaded (claude.ai Docs, Calendar, Nextcloud, artifacts: Kiran's data in reach of eval agents). `evals` can read PFR's proofs (/srv/e2/pfr, /srv/e2/proofs.jsonl) and Mochi spec copies (/srv/e1, /srv/e2/gate, /srv/e2/mochi-src, /var/www/mochi). Pilot transcripts show no such access. Fix: deny WebFetch/WebSearch in arm-*.json, launch with no MCP servers, egress allowlist for uid evals (Anthropic only), ACLs denying evals on held-out copies; then a check that an eval session cannot reach any of them.",
+  "done_when": "all four in place on the box and a scripted check (as evals) shows each path and the web unreachable"
  },
  {
   "group": "Proof-aware (Lean)",
@@ -732,7 +758,34 @@
   ],
   "crit": true,
   "done_when": "stale-flag precision measured on the pilot; reports self-contained; refresh lands; skill+hooks in the harness; next pilot pair shows the token effect",
-  "evidence": "mochi:23 resolve clears re-created stale reads; 24 self-contained land reports; 25 skill + hooks"
+  "evidence": "mochi:23 resolve clears re-created stale reads; 24 self-contained land reports; 25 skill + hooks",
+  "detail": "agent-ux, 2026-12-10 (round 2: skill + hooks for three harnesses). tools/agent/: one skill (skill/mochi/SKILL.md, the single source; its session block is what hooks inject), one hook script for Claude Code, Codex and OpenCode (mochi_hook.py: session context, pre = no git in a workspace/store, post = the next command with ids after a flagged land, stop = land before stopping, once), OpenCode plugin (opencode/mochi.js), installer install.py claude|codex|opencode|all [--home] [--uninstall] (idempotent, touches only the files it names, uninstall restores configs byte for byte; tested in a scratch HOME only, nothing installed on this Mac or the Air). Client (Main.lean, shell only): commands run inside ws/NAME use the store (before: `mochi conflicts` there said 'nothing to resolve', exit 0, with items open on main); a workspace made with --remote remembers it (.mochi/remote). Found: the old skill's conflict flow (edit, resolve in the same workspace) cannot close a conflict (exit 5); the working flow is refresh first; skill, hooks, fleet skill fixed. Codex hooks need Kiran's one-time approval: C24-D1. Measured (docs/agent-skill.md, tools/agent/eval/, one interactive Opus session per arm, 0.81M tokens): an E1-shaped conflicted task, before (no skill/hooks) 13 calls 533K tokens 10 mistakes (help x2, merge-heads improvised, resolve in own workspace, failed commands, re-reads), after 7 calls 275K tokens 2 (re-reads after refresh); both ended correct. Next: the lead installs (install.py claude/opencode; codex after C24-D1), and the client change needs a deploy (macOS client: deploy.sh) to reach agents."
+ },
+ {
+  "group": "Agent surface (M1 round 2)",
+  "id": "C24-D1",
+  "title": "Kiran: approve the Mochi hooks once in Codex's hooks review (after the lead installs them)",
+  "owner": "Kiran",
+  "state": "decide",
+  "blocked_on": "lead installs: tools/agent/install.py codex",
+  "dep": [
+   "C24"
+  ],
+  "crit": false,
+  "detail": "agent-ux, 2026-12-10. `tools/agent/install.py codex` adds one marked block to ~/.codex/config.toml (SessionStart, PreToolUse, PostToolUse, Stop, each running python3 ~/.local/share/mochi/agent/mochi_hook.py MODE) and ~/.codex/skills/mochi/SKILL.md. It never writes [hooks.state] trusted hashes, so Codex will not run the hooks until you approve them once in its hooks review screen (run `codex`; it lists the four new hooks). What they do: inject 5 lines of Mochi context in a workspace; refuse git inside a Mochi workspace/store; after a flagged land print the next command; at Stop, once, remind to land unlanded edits. The block is appended last, so the trust keys of your existing hooks (stop:0:0..2, cove-link) do not move. Decide: approve, or say which of the four to leave out (install.py can drop one). Default if no answer: the lead installs only the skill for Codex, no hooks."
+ },
+ {
+  "group": "Agent surface (M1 round 2)",
+  "id": "C24-R1",
+  "title": "`mochi conflicts` lists every item ever flagged: 18 KB (~4.5K tokens) per call on the real store",
+  "owner": "lead",
+  "state": "todo",
+  "blocked_on": "",
+  "dep": [
+   "C24"
+  ],
+  "crit": false,
+  "detail": "agent-ux, 2026-12-10. On mochi.kirancodes.me, `mochi conflicts` prints 50 lines/18 KB, 5 of them open. Agents call it after each flagged landing. The skill teaches `| grep '; open'`; a `--open` flag (or listing resolved items only with --all) would be the real fix, but it changes output that Remote.remote_eq_local covers and needs a server deploy, so it is not in C24's change. Also: the land report does not carry the F ids of its conflicts, so the agent needs that call at all; the post hook does the lookup for it."
  },
  {
   "group": "Proof-aware (Lean)",
@@ -887,7 +940,41 @@
   "state": "todo",
   "dep": [],
   "crit": true,
-  "detail": "mochid2 2026-12-10, found measuring C15c-R2 on the copy of production (store at 254, --hot). A land whose reply was lost and is sent again (C18: the client retries, and C15d's typed follow-up re-sends every conflicted land with --json) is answered by retryActs, which recomputes the report on the store prefix through the land record (storePrefix, reportData: a full load and the history scans). Build 270: the retry of a conflicted README landing took 88 s and grew 8.0 GB (the first reply: 12 s, +0.69 GB). That is past what crashed production twice today, so a retry on production can take mochid down; it is not new with C15c-R2 (that change adds 0.16 GB and a second load of the prefix state, 198 s). Most exposed: the typed follow-up, which retries automatically after each conflicted land touching a typed file such as coord/tasks.json. Plan: answer a retry on the hot path. When the landing's records are the last in the log (the usual retry: the reply was lost just now), the state after it is the snapshot's own state and the state before it is the snapshot minus that batch; plan the reply with landReplyOfH on the thin store, proved equal to retryActs under the hot hypotheses (Twin, no collision), as landCheckedOnH_eq does for the first reply; otherwise keep retryActs. Until then: do not retry conflicted lands against production by hand, and consider MOCHI_TYPED_RESOLVE=0 in agents' environment if a field merge is not needed. Owner mochid2, next after this note unless the lead reorders."
+  "detail": "mochid2 2026-12-10, found measuring C15c-R2 on the copy of production (store at 254, --hot). A land whose reply was lost and is sent again (C18: the client retries, and C15d's typed follow-up re-sends every conflicted land with --json) is answered by retryActs, which recomputes the report on the store prefix through the land record (storePrefix, reportData: a full load and the history scans). Build 270: the retry of a conflicted README landing took 88 s and grew 8.0 GB (the first reply: 12 s, +0.69 GB). That is past what crashed production twice today, so a retry on production can take mochid down; it is not new with C15c-R2 (that change adds 0.16 GB and a second load of the prefix state, 198 s). Most exposed: the typed follow-up, which retries automatically after each conflicted land touching a typed file such as coord/tasks.json. Plan: answer a retry on the hot path. When the landing's records are the last in the log (the usual retry: the reply was lost just now), the state after it is the snapshot's own state and the state before it is the snapshot minus that batch; plan the reply with landReplyOfH on the thin store, proved equal to retryActs under the hot hypotheses (Twin, no collision), as landCheckedOnH_eq does for the first reply; otherwise keep retryActs. Until then: do not retry conflicted lands against production by hand, and consider MOCHI_TYPED_RESOLVE=0 in agents' environment if a field merge is not needed. Owner mochid2, next after this note unless the lead reorders. | mochid2 2026-12-10, step 1 landed: the retry's reply on the hot path. When the landing's land record ends the log (the usual retry) and the hot gate holds, the reply is planned from the snapshot's loaded state (reportDataOnH, landReplyOfO on the thin store; resolve's open list from the kept table, itemsC) instead of reportData's reload (retryActsH, retryFixH, planOnXH; proved: retryActsH_eq, retryFixH_eq, planOnXH_eq = planOnX, planOnXH_planOn: planOn's batch). Copy of production: the retried conflicted land 198 s -> 107 s, reply byte-identical, field keys present. Memory is NOT fixed yet: still +8.0 GB, now all from statePre, the load of the store before the landing that the field report (fieldStatus, buildReads) is computed on. The snapshot cannot give that state back: a landing overwrites the head exactly at the paths the change wrote, which are the typed files the report is about. Choice in C27-P3-D."
+ },
+ {
+  "group": "Proof-aware (Lean)",
+  "id": "C27-P3-D",
+  "title": "Decide: how a hot retry gets the field report without reloading the store (+8 GB)",
+  "owner": "mochid2",
+  "state": "active",
+  "dep": [
+   "C27-P3"
+  ],
+  "crit": true,
+  "detail": "mochid2 2026-12-10. A retried land/resolve still grows 8 GB on the copy of production (C27-P3 step 1 fixed the time, not the memory): the field report of the first reply (field_conflicts/merged/unparsed, build_reads; C15c-R2) is computed on the state before the landing, which today is a full load of the store prefix. Options. (E) interim, small: under the hot gate, a retry whose landing ends the log answers without the pre-landing load, so without the field keys (the reply as on 271, before C15c-R2), proved equal to the planner's own retry reply; memory as a first reply (~0.7 GB). Cost: the typed follow-up's reply route does not resolve board conflicts on such retries (it falls back to the sides route; C15d resolves fewer board conflicts by itself). (B) proper: the daemon keeps the state before its last landing beside the snapshot (a new snapshot type and daemon-machine copy with *_eq/congruence proofs, as E2's SnapB did); the two states share almost all structure, so a little resident memory; a retry right after its landing then gets the exact field report with no load. Several days. (C) load the pre-landing state from the checkpoint plus the records after it, proving fieldStatus and buildReads equal on view-equivalent states (CkRel). Riskier proofs, also days. (A) cache the first reply's bytes in mochid's shell and replay them on a retry: fast and cheap, but unproved shell logic, and no theorem says a retry's reply equals the first reply. Recommendation: (E) now, so no retry can take production down, then (B). Default if not answered: (E) then (B). | Kiran 2026-12-10 (via the lead): B, not E: 'don't skimp on features because of proofs'; agents land with MOCHI_TYPED_RESOLVE=0 until B is deployed. Lead: also close the gap B left (keep the pre-landing states of the last several landings, sharing structure, sized by measurement). mochid2 plan (approved): (1) a snapshot with the kept pre-landing states and a copy of the daemon machine proved to run as today's; (2) invariant over runs: each kept state is the load of the store before that landing's batch; (3) objects no record names change nothing the field report reads (load reads the objects file only through replay's lookups; submit and land never touch objs), so the kept state gives the same report; (4) the retry planner on the kept states, proved equal to C15c-R2's; (5) measure, choose how many to keep, land. 3-4 days. Lead 2026-12-10: after C27-P4, which is crashing production."
+ },
+ {
+  "group": "Proof-aware (Lean)",
+  "id": "C27-P4",
+  "title": "Refresh with edits that conflict with main takes the history path: refused at the memory cap on production",
+  "owner": "mochid2",
+  "state": "active",
+  "dep": [],
+  "crit": true,
+  "detail": "mochid2 2026-12-10. My refresh of a workspace (base 289) whose coord/tasks.json edit conflicted with main's 290 was refused on production: 'the landing exceeded the server's memory cap; it was not landed' (nothing written; the server kept answering). refreshOn's conflicted branch (your edits conflict with main) builds its report with reportData and srcOfF on the full store (reportHunks), not on the hot index, so it costs what a history-path landing does (+6-8 GB on production's store). The hot paths cover land, resolve, workspace new and refresh without conflicting edits (C27-P2), not this branch. Until it is fixed: do not refresh a workspace whose edits touch a file main changed since its base (the board above all); land it and resolve, or start a workspace on head and copy the edits in. Plan: the conflicted refresh's report on the loaded state (afterOn + reportDataOnH, sidesT, the thin store), proved equal as landWithOnH_eq is, as the next step after C27-P3-D's (E). | lead 2026-12-10: do P4 BEFORE B: two cap exits on production today (12:49, 13:17; the 13:17 one a refresh at +7.8 GB, path=hot, 6 requests running), each 502s everyone's in-flight requests; on Cove (C31-G1/G2) a read-only conflicts and a refresh each grow +8.7 GB and kill the daemon, a conflicting land times out at 600 s without recording a conflict, and the refusal is worded as a 'landing'. Fix in full: thin-store conflict report for refresh and conflicts, proved equal, at Cove's sizes. Also: how far C27's done-when ('an over-cap request fails without stopping the daemon') is from true, folded in if cheap. | mochid2: taking it now."
+ },
+ {
+  "group": "Proof-aware (Lean)",
+  "id": "C27-R-flags",
+  "title": "Resolved import-graph stale flags stay listed as open (landspeed's L285, L287, L294)",
+  "owner": "mochid2",
+  "state": "todo",
+  "dep": [
+   "C27-P4"
+  ],
+  "crit": true,
+  "detail": "lead 2026-12-10: landspeed's 285, 287 and 294 are still listed as open stale flags on production although each mochi resolve reported 'flags: clean' (resolves 286, 288, 297). Check whether the kept flags table or resolve's extension of it misses resolves of import-graph stale flags; report the cause. mochid2: first check: compare the kept .mochi-flags with a fresh `mochid flags-table` replay on a copy of production. If they differ, the fault is the extension (extendRows, since 270). If they agree, the reference items leave them open, and the gap is in how a resolve of a build-graph stale flag is recorded or read. | mochid2: my L291 shows the same (resolved by 293, 'flags: clean', still listed open)."
  },
  {
   "group": "Evaluation",
@@ -1076,7 +1163,7 @@
   ],
   "crit": true,
   "done_when": "replaces cove-remote for one host; Spec §1-2 hold of the implementation",
-  "evidence": "so far: proved wire codec (Wire.lean: decode_encode, unpack_pack, group_fits) and engine refinement (Impl.lean: write/recvAck/resend/recvData refine the model; recvData_chunks = in-order burst reassembly); UDP carrier self-test (cove-link selftest udp) passes 0-60% loss with duplicates. Next: out-of-order reassembly (proved), adaptive rto/AIMD, rings as files, mux, daemon. C shim landed per D6 (c/cove_link.c, TCB.md contracts, linkshim_test all 18 checks). Clocks stay out of C: Linux hosts lose suspended time on the timers (one rto late after resume, never early loss); wall-clock jump detection is a follow-up. hold/attach/ls on one host (CoveLink/Hold.lean, frames resize/exit, takeMsg_frameMsg proved), tools/cove_hold_test.sh passes (reattach replays 20000 lines in order once). Next: ring as a file, daemon + UDP remote attach, mux."
+  "evidence": "so far: proved wire codec (Wire.lean: decode_encode, unpack_pack, group_fits) and engine refinement (Impl.lean: write/recvAck/resend/recvData refine the model; recvData_chunks = in-order burst reassembly); UDP carrier self-test (cove-link selftest udp) passes 0-60% loss with duplicates. Next: out-of-order reassembly (proved), adaptive rto/AIMD, rings as files, mux, daemon. C shim landed per D6 (c/cove_link.c, TCB.md contracts, linkshim_test all 18 checks). Clocks stay out of C: Linux hosts lose suspended time on the timers (one rto late after resume, never early loss); wall-clock jump detection is a follow-up. hold/attach/ls on one host (CoveLink/Hold.lean, frames resize/exit, takeMsg_frameMsg proved), tools/cove_hold_test.sh passes (reattach replays 20000 lines in order once). Next: ring as a file, daemon + UDP remote attach, mux. Ring.lean (proved, standard axioms): BTx, the ByteArray engine, refines ITx (write'_toI, recvAck_toI); ring slices are model send frames (slice_sendable); a burst in order is its one frame (burst_recv); lo = hi - cap in every reachable state (lo_eq), so only bytes go on disk; segment files read back give written.drop lo (recover_held) and recover is the model's daemonRestart state (recover_rel). Plan (2026-12-10): holder and attach keep rtx timers (relays are the network), ring as segment files, reassembly, open frame, host daemon + Mac linkd (UDP, mux via Mux.schedule/Credit, whois+allowlist), Cove flag with ssh fallback; two-host tests in netns on the box, tailnet acceptance on a second node deployed by the lead."
  },
  {
   "group": "Cove link",
@@ -1342,7 +1429,117 @@
    "C27"
   ],
   "crit": false,
-  "detail": "lead, 2026-12-10 (asked for as C30; that id is landspeed's forge README item, so this is C31). Run a separate mochid on a copy of the Cove store under a systemd-run cap of 40G; never touch production mochid or mochid-project@cove. Agent day with clients from build 271 or later: workspace new; build-cache get and lake build; an edit to a Lean file and to a non-Lean file, then land; two workspaces with conflicting edits, land both, resolve; a lake-manifest bump on both sides; refresh; conflicts; search, blame, history. Record time and peak memory per step next to the same steps in git on a Cove clone. List every rough edge; fix small client-side ones as they come and put the rest on the board. multilean: store copy from /root/c27/cove (the 16,894-change import, byte-identical to the re-import) into /root/c30; mochid2's /root/c27* directories untouched. Decision C31-D1 (Cove has no Lean). Rough edge 1 (seen while filing this item): `mochi land` on a workspace with no edits lands an empty change instead of saying there is nothing to land (278 and 279 are two such, from a board script of mine that failed before editing)."
+  "detail": "lead, 2026-12-10 (asked for as C30; that id is landspeed's forge README item, so this is C31). Run a separate mochid on a copy of the Cove store under a systemd-run cap of 40G; never touch production mochid or mochid-project@cove. Agent day with clients from build 271 or later: workspace new; build-cache get and lake build; an edit to a Lean file and to a non-Lean file, then land; two workspaces with conflicting edits, land both, resolve; a lake-manifest bump on both sides; refresh; conflicts; search, blame, history. Record time and peak memory per step next to the same steps in git on a Cove clone. List every rough edge; fix small client-side ones as they come and put the rest on the board. multilean: store copy from /root/c27/cove (the 16,894-change import, byte-identical to the re-import) into /root/c30; mochid2's /root/c27* directories untouched. Decision C31-D1 (Cove has no Lean). Rough edge 1 (seen while filing this item): `mochi land` on a workspace with no edits lands an empty change instead of saying there is nothing to land (278 and 279 are two such, from a board script of mine that failed before editing). Results (box copy, scratch daemon, client = GNU time peak RSS, daemon = cgroup peak): boot 63-70 s, peak 27.6 GB, rest 5.3 GB | workspace new 5.7 s, client 2.0 GB (git clone 0.13 s, 44 MB) | workspace status 6.1 s, 2.2 GB, daemon +2.8 GB (git 0.05 s) | land README+constants.py 18.6 s, 2.2 GB (git commit+push 0.07 s) | land with no edits 17.1 s, lands an empty change (git 0.00) | second clean land 18.6 s (git 0.26 s) | conflicting land 603 s, refused at the time cap, daemon exits (git 0.11 s refused, resolve 0.02 s) | conflicts: daemon +8.7 GB, memory cap, exits (git 0.00) | refresh: +8.7 GB, memory cap, exits (git 0.10 s) | forge search 3.8 s (git grep 0.00) | blame 0.01 s (git 0.24 s) | history 0.64 s (git log of a file 0.20 s) | tree, raw, changes under 0.01 s | flags-table OOM at 40G. Gaps: C31-G1..G8. Client fixes landed with them: cap and unreachable hints, usage names search and the forge endpoints. The Lean half (build-cache get, lake build, a lake-manifest bump) runs next on a copy of Mochi's own store (C31-D1's default)."
+ },
+ {
+  "group": "Agent surface (M1 round 2)",
+  "id": "C31-G1",
+  "title": "C31 gap: on Cove a conflicting land runs into the daemon's 600 s time cap, the daemon then exits (TEMPFAIL) and reboots in ~65 s, so two agents editing the same line can never land and resolve",
+  "owner": "lead (route to C27 / mochid2)",
+  "state": "todo",
+  "blocked_on": null,
+  "dep": [
+   "C27",
+   "C31"
+  ],
+  "crit": true,
+  "detail": "multilean, C31 on a box copy of the Cove store (scratch mochid, --hot, 40G cap; production untouched). Workspaces b and c both change README line 1; b lands clean in 18.6 s, c's land runs 603 s at a flat ~8.3 GB (CPU-bound, not memory) and is refused: 'the landing exceeded the server's time cap; it was not landed'. The daemon exits 75 right after and needs a ~65 s reboot. So on Cove the conflict path (land both, resolve) cannot be exercised at all: no conflict is ever recorded. git: the same conflicting push is refused in 0.11 s and resolved in 0.02 s. Profile of the land under perf: /root/c31/run-cove/perf-land.txt on the box (the boot profile, for comparison, is perf-boot.txt: 28% List.reverseAux, Fast.Env.ancOf inserts, unframe list equality). C27 territory (landing path); multilean only reports it."
+ },
+ {
+  "group": "Agent surface (M1 round 2)",
+  "id": "C31-G2",
+  "title": "C31 gap: on Cove, `mochi refresh` (+8.7 GB) and even `mochi conflicts` (a read, +8.7 GB) exceed the daemon's memory cap and make it exit; the reply says 'the landing exceeded the server's memory cap' for requests that are not landings",
+  "owner": "lead (route to C27 / mochid2)",
+  "state": "todo",
+  "blocked_on": null,
+  "dep": [
+   "C27",
+   "C27-R-refresh-loop",
+   "C31"
+  ],
+  "crit": true,
+  "detail": "multilean, C31 scratch daemon on the Cove copy (resting 5.3 GB). journal: kind=agent:conflicts ms=1629 grow_mb=8672 then 'a landing exceeded the memory cap while being planned; exiting'; kind=agent:refresh ms=9934 grow_mb=8720, same. Each costs every client a ~65 s outage (boot). The read-only conflicts list should not plan anything; the wording 'landing' confuses an agent that only asked for a list. Client side (multilean, landed with this item): the client now prints a hint after a time- or memory-cap reply (nothing landed, tell the lead, do not retry) and after a dropped connection (server may be restarting; check workspace status and conflicts before rerunning). Related: C27-R-refresh-loop (refresh refused at the cap exits production's daemon)."
+ },
+ {
+  "group": "Agent surface (M1 round 2)",
+  "id": "C31-G3",
+  "title": "C31 gap: `mochid flags-table` on the Cove store is killed at a 40G cap (OOM after 65 s)",
+  "owner": "lead (route to C27 / mochid2)",
+  "state": "todo",
+  "blocked_on": null,
+  "dep": [
+   "C27",
+   "C31"
+  ],
+  "crit": false,
+  "detail": "multilean, C31: `mochid flags-table` run under systemd-run --scope -p MemoryMax=40G on the Cove copy exits 137 after 65.3 s. The daemon's own boot peaks at 27.6 GB on the same store, so flags-table holds more than the daemon does. Not needed for the agent day; an operator tool that cannot run on the largest store."
+ },
+ {
+  "group": "Agent surface (M1 round 2)",
+  "id": "C31-G4",
+  "title": "C31 gap: every write command on Cove costs seconds where git takes tenths: land 17-19 s (git 0.07-0.26 s), workspace status 5.6-6.1 s (git 0.05 s), workspace new 5.7 s (git clone 0.13 s), and status grows the daemon by 2.8 GB",
+  "owner": "lead (route to C27 / mochid2)",
+  "state": "todo",
+  "blocked_on": null,
+  "dep": [
+   "C27",
+   "C31"
+  ],
+  "crit": false,
+  "detail": "multilean, C31 timing on the Cove copy (16,894 changes, 1,271 files, 34 MB tree). Reads are fine: forge search 3.8 s, blame 0.01 s, history 0.64 s, tree/raw/changes under 0.01 s. Writes are not: land (README + constants.py) 18.6 s, land with no edits 17.1 s, second clean land 18.6 s, workspace status 6.1 s (+2.8 GB daemon), workspace new 5.7 s. An agent day of ~50 lands spends ~15 minutes waiting on lands alone. Table in C31's detail."
+ },
+ {
+  "group": "Agent surface (M1 round 2)",
+  "id": "C31-G5",
+  "title": "C31 gap: the mochi client peaks at 2.2 GB on Cove (a 34 MB, 1,271-file tree) because it holds every file as List UInt8 to build the land request",
+  "owner": "multilean",
+  "state": "todo",
+  "blocked_on": null,
+  "dep": [
+   "C31"
+  ],
+  "crit": false,
+  "detail": "multilean, C31: client peak RSS (GNU time) for land, status, refresh on the Cove workspace is 2,167 MB; workspace new 2,001 MB. git's peak for the same steps is under 90 MB. Six agents on one machine would need 13 GB for clients alone. Cause: agentInput reads all files as List UInt8 (~64 bytes per byte boxed) before encoding. Fix direction: ByteArray end to end in agentInput/encodeReq, or send only changed files plus hashes. multilean to pick up after C31."
+ },
+ {
+  "group": "Agent surface (M1 round 2)",
+  "id": "C31-G6",
+  "title": "C31 gap: no CLI for remote blame, history or log; agents must curl the forge's GET endpoints",
+  "owner": "multilean",
+  "state": "todo",
+  "blocked_on": null,
+  "dep": [
+   "C31"
+  ],
+  "crit": false,
+  "detail": "multilean, C31: `mochi search WORDS --remote URL` exists, but blame, history and the change log have no remote command (`mochi log --remote` prints the usage). The forge answers them fast (blame 0.01 s, history 0.64 s on Cove) at GET URL/api/forge/blame|history|tree|raw/PATH and /api/forge/changes. Interim (landed with this item): the usage line now names search and the forge endpoints. Next: `mochi blame|history|log --remote URL` as thin GET wrappers."
+ },
+ {
+  "group": "Agent surface (M1 round 2)",
+  "id": "C31-G7",
+  "title": "C31 gap: the daemon takes 63-70 s and a 27.6 GB peak to boot on Cove (resting 5.3 GB), so every cap exit (C31-G1, C31-G2) is a minute of outage for every agent",
+  "owner": "lead (route to C27 / mochid2)",
+  "state": "todo",
+  "blocked_on": null,
+  "dep": [
+   "C27",
+   "C31"
+  ],
+  "crit": false,
+  "detail": "multilean, C31: four boots of the scratch daemon on the Cove copy: 70 s, 63 s, 63 s, 68 s; peak 26.8-27.6 GB, resting 5.0-5.3 GB. Boot profile (/root/c31/run-cove/perf-boot.txt on the box): 28% List.reverseAux, 8% lean_dec_ref_cold, 6.5% lean_mark_mt, 4.5% Fast.Env.ancOf tree inserts, 4.6% unframe list equality."
+ },
+ {
+  "group": "Agent surface (M1 round 2)",
+  "id": "C31-G8",
+  "title": "C31 gap: a stray spec/Main.lean.orig (a merge leftover) is on main",
+  "owner": "lead",
+  "state": "todo",
+  "blocked_on": null,
+  "dep": [
+   "C31"
+  ],
+  "crit": false,
+  "detail": "multilean, C31: spec/Main.lean.orig is in head 289's tree. Not deleted by me since I don't know whose it is; whoever owns it can remove it in their next landing."
  },
  {
   "group": "Agent surface (M1 round 2)",
@@ -1566,7 +1763,9 @@
   "crit": false,
   "done_when": "Kiran says yes or no; if yes, the hooks are installed and she approves them once per CODEX_HOME",
   "evidence": "Codex 0.174 gates new hooks behind a trust review (a trusted_hash per hook in config.toml). I will not write the hash myself: that would bypass the review. Without the hooks, the Codex typed send rests on the turn/start reply plus a history check (docs/link-protocol.md §4), which trusts that a turn/start on a dead connection either shows up within the wait or never runs. With them, the UserPromptSubmit hook blocks failed messages exactly as for Claude Code.",
-  "decision": "Kiran, 2026-12-08 (via the lead): approved. Hooks added to ~/.codex/config.toml on the MBP (the only CODEX_HOME there) via ~/.codex/hooks/cove-link-hook.sh for SessionStart, UserPromptSubmit, Stop; Kiran trusts them in Codex's hooks review."
+  "decision": "Kiran, 2026-12-10 (via the lead): yes. Install only where cove-link is installed; Kiran approves the hooks in Codex's hooks review (no trusted_hash written by us). State on the MBP (2026-12-10): ~/.codex/config.toml already registers ~/.codex/hooks/cove-link-hook.sh for SessionStart, UserPromptSubmit, Stop (added 2026-12-08), with no trusted_hash, so Codex has not run them yet; ~/.local/bin/cove-link is the L2/L6 build of 2026-12-08. Script for other homes/hosts: kitty link-l2 5e9f76d8d cove/hooks/install-cove-link-codex.sh [--remove] [CODEX_HOME...] (idempotent, backs up config.toml, never writes trusted hashes).",
+  "accepted_by": "Kiran (via the lead)",
+  "accepted_at": "2026-12-10"
  },
  {
   "id": "C28",
@@ -1795,18 +1994,50 @@
   "crit": false,
   "done_when": "a decision on (a) or (b), or that page builds stay limited to Mochi-sized projects",
   "accepted_at": null,
-  "evidence": "lead 2026-12-10: un-deferred, landspeed's main job (with page-build time and memory). Plan in docs/forge-ui-plan.md ('Plan: the site answer at any size'): (1) siteJT on the thin store with per-file pasts, proved = siteJ; (2) `forge site --since N`, builds proportional to what changed; (3) flags from C27-M (b). -- landspeed 2026-12-10, step 1 landed: siteJT on the thin store (Forge/SiteT.lean), siteJT_eq: siteJT st (flagsOf st) = siteJ st; `mochi forge site --no-flags` answers without the full-store replay (landings null), forge_site.py falls back to it. Mochi's store 120 s/13.6 GB -> 86 s/7.1 GB (byte-identical), no flags 31 s/3.3 GB; kitty 1k no flags 20 s/2.4 GB. Next: step 2 (builds proportional to what changed). -- step 2 landed: `mochi forge site-inc --cache FILE` reuses each landed change's diff lines (Forge/SiteI.lean: diffRows_append, siteIncJ_eq, prev_cache; conditions decided at runtime by checkB). No flags: Mochi 31 s cold -> 17 s warm (after 200), kitty 1,050 21 s -> 9.4 s (after 1,000); answers equal. Deploy: new mochi, forge_site.py, mochi-after-land, and `install -d -o mochi /var/cache/mochi-site` to turn the cache on. Next: flags from C27-M (b). -- step 3 landed: the site's landing flags come from mochid's .mochi-flags (C27-M (b)) when it is this log's (Forge/SiteFl.lean: landT_tab, serveSiteK_eq); snapshot copies it, after-land waits for it. Mochi with flags: 120 s/13.6 GB (223) -> 35 s/3.3 GB with the table, 17 s warm; identical. Open: a cold build of a long history is slow (kitty 4k without flags > 30 min, 2.4 GB): each diff replays its file's past through list placement; next is a faster placement proved equal. -- step 4: each file's history placed once (Forge/SitePl.lean): placeRunA places in an array (placeRunA_eq = placeRun), chainGo walks a file's landed writers extending the placement of its first writers (chainGo_ok), diffRowsF_eq; `forge site` answers siteJP (siteJP_eq = siteJT), `site-inc` siteIncJF (siteIncJF_eq). Mochi's diffs part 30 s -> 1.9 s (the rest is bundle, decls, queue); kitty 1k cold 20 s -> 6 s; site and site-inc answers byte-identical. Kitty 4k and Cove cold runs under way (the old ones passed 79 min and were stopped). -- step 4b (Forge/SitePl2.lean): placeB deletes in place (placeB_eq = placeA), answers copied over it (serveSitePB_eq, serveSiteIncFB_eq). Cold: Mochi with flags 18.8 s (was 35), kitty 1k 5.2 s (was 20), kitty 4k 318 s (was > 79 min). Next: kitty 4k peaks at 21.5 GB encoding its 553 MB answer as a list of characters; a streaming encoder proved equal to enc. -- 265: the answer is written into a string (Json.encS; serveSitePS_eq, serveSiteIncFS_eq). Cold, no flags: Mochi 15.8 s/2.5 GB, kitty 1k 4.0 s/2.1 GB, kitty 4k 294 s/19 GB (was > 79 min), identical. The 4k peak is now the answer itself (553 MB of JSON: every change's whole snapshot of each file it wrote); shrinking it is (b), Kiran's decision. Cove's cold build was stopped at 15 min (on the box with production).",
+  "evidence": "lead 2026-12-10: un-deferred, landspeed's main job (with page-build time and memory). Plan in docs/forge-ui-plan.md ('Plan: the site answer at any size'): (1) siteJT on the thin store with per-file pasts, proved = siteJ; (2) `forge site --since N`, builds proportional to what changed; (3) flags from C27-M (b). -- landspeed 2026-12-10, step 1 landed: siteJT on the thin store (Forge/SiteT.lean), siteJT_eq: siteJT st (flagsOf st) = siteJ st; `mochi forge site --no-flags` answers without the full-store replay (landings null), forge_site.py falls back to it. Mochi's store 120 s/13.6 GB -> 86 s/7.1 GB (byte-identical), no flags 31 s/3.3 GB; kitty 1k no flags 20 s/2.4 GB. Next: step 2 (builds proportional to what changed). -- step 2 landed: `mochi forge site-inc --cache FILE` reuses each landed change's diff lines (Forge/SiteI.lean: diffRows_append, siteIncJ_eq, prev_cache; conditions decided at runtime by checkB). No flags: Mochi 31 s cold -> 17 s warm (after 200), kitty 1,050 21 s -> 9.4 s (after 1,000); answers equal. Deploy: new mochi, forge_site.py, mochi-after-land, and `install -d -o mochi /var/cache/mochi-site` to turn the cache on. Next: flags from C27-M (b). -- step 3 landed: the site's landing flags come from mochid's .mochi-flags (C27-M (b)) when it is this log's (Forge/SiteFl.lean: landT_tab, serveSiteK_eq); snapshot copies it, after-land waits for it. Mochi with flags: 120 s/13.6 GB (223) -> 35 s/3.3 GB with the table, 17 s warm; identical. Open: a cold build of a long history is slow (kitty 4k without flags > 30 min, 2.4 GB): each diff replays its file's past through list placement; next is a faster placement proved equal. -- step 4: each file's history placed once (Forge/SitePl.lean): placeRunA places in an array (placeRunA_eq = placeRun), chainGo walks a file's landed writers extending the placement of its first writers (chainGo_ok), diffRowsF_eq; `forge site` answers siteJP (siteJP_eq = siteJT), `site-inc` siteIncJF (siteIncJF_eq). Mochi's diffs part 30 s -> 1.9 s (the rest is bundle, decls, queue); kitty 1k cold 20 s -> 6 s; site and site-inc answers byte-identical. Kitty 4k and Cove cold runs under way (the old ones passed 79 min and were stopped). -- step 4b (Forge/SitePl2.lean): placeB deletes in place (placeB_eq = placeA), answers copied over it (serveSitePB_eq, serveSiteIncFB_eq). Cold: Mochi with flags 18.8 s (was 35), kitty 1k 5.2 s (was 20), kitty 4k 318 s (was > 79 min). Next: kitty 4k peaks at 21.5 GB encoding its 553 MB answer as a list of characters; a streaming encoder proved equal to enc. 2026-12-10 landspeed: 285/286 cursor placement, 287/288 ids before the cursor as a set, 294/297 answer writer; all proved equal, outputs byte-identical. Cove now builds (before: OOM at 40 GB): cold 362 s, 25.4 GB; warm site-inc after one landing 246 s; kitty 4,000 67 s. Cove warm, by phase (before 294): load 46 s, cache 16 s, answer built 104 s, written 174 s. Hunks (b) checked on Cove: every changed line kept, diffs 3.50 -> 0.61 GB. DECISION (Kiran, 2026-12-10, via the lead): option (b) approved: each change's diffs as hunks with 3 lines of context, plus GitHub-style expand context loaded lazily (the hidden lines above/below a hunk, up to the whole file at that change). Plan: (1) the hunk answer, proved equal to the full answer projected to added/removed lines plus context, page identical in Firefox (the viewer draws no kept lines today); (2) C16-R-fileat with the viewer's expand buttons. Order (landspeed): (1), then C16-R-pyparse, then (2), then C16-R-load.",
   "accept_commit": null,
   "accepted_by": null,
   "milestone": null
  },
  {
   "group": "Agent surface (M1 round 2)",
+  "id": "C16-R-pyparse",
+  "title": "Risk: tools/forge_site.py reads `mochi forge site` / `site-inc` output with json.loads. On Cove that output is 3.6 GB (site-inc 4.1 GB); parsing a 3.6 GB answer in Python took 34 GB peak on the box (hcheck), above mochi's own 25 GB. A Cove page build would likely fail or crowd production mochid on the server even though mochi now finishes. Options: (1) mochi writes the split files itself (proved answers, no Python parse), (2) the script streams the answer, (3) hunks (C16-R-scale (b)) cut it ~5x. Default (10 min): landspeed does not touch the deployed script; the lead decides who takes it.",
+  "owner": "landspeed",
+  "state": "active",
+  "blocked_on": "",
+  "dep": [
+   "C16-R-scale"
+  ],
+  "stages": [],
+  "crit": false,
+  "done_when": "a Cove page build's peak measured end to end within the site unit's cap",
+  "accepted_at": null,
+  "evidence": "box measurements 2026-12-10 (landspeed): hcheck.py json.load of the Cove answers, 34.4 GB peak. DECISION (lead 2026-12-10): landspeed's call on the fix, provided Python never holds the whole answer, the Mochi site's pages stay byte-identical, and any encoder change is proved equal; before C16-R-load. Chosen (landspeed): `mochi forge site`/`site-inc` gain a JSON Lines form: the answer without its diffs on the first line, then one line per landed change's diff (and the cache rows, one per line), proved to reassemble to the answer; forge_site.py reads it line by line and writes each change/<id>.json as it goes."
+ },
+ {
+  "group": "Agent surface (M1 round 2)",
+  "id": "C16-R-load",
+  "title": "Cove's page-build peak (25 GB) is now the store load, not the site: the crash walker reads .mochi/objects (290 MB) into a byte list (9.5 GB alone, 32 B per byte), and decoding makes a second copy (18.7 GB peak at load). Every mochi command on a large store pays this. Fix: a ByteArray path through the walker and FState.load, proved equal (BCodec already covers the checkpoint). Next forge speed item for landspeed unless the lead says otherwise.",
+  "owner": "landspeed",
+  "state": "active",
+  "blocked_on": "",
+  "dep": [
+   "C16-R-scale"
+  ],
+  "stages": [],
+  "crit": false,
+  "done_when": "Cove load peak well under 10 GB with identical state; gates passed",
+  "accepted_at": null,
+  "evidence": "siteprof on the box: load 46 s, 18.7 GB; reading the objects as a list alone 9.46 GB."
+ },
+ {
+  "group": "Agent surface (M1 round 2)",
   "id": "C16-R-fileat",
   "title": "Later: a mochid endpoint for a file as it was at a given change, so a change page with hunk diffs (C16-R-scale (b)) can expand context or show the whole file at that change. Today's raws give only each live file's current bytes and histories only which changes touched it. Not needed for today's page, which never shows kept lines. Not to be built until the lead schedules it.",
-  "owner": "",
-  "state": "blocked",
-  "blocked_on": "C16-R-scale (b), Kiran's decision",
+  "owner": "landspeed",
+  "state": "active",
+  "blocked_on": "",
   "dep": [
    "C16-R-scale"
   ],
@@ -1814,7 +2045,7 @@
   "crit": false,
   "done_when": "mochid answers a file's lines at a change, proved equal to that change's snapshot of the file, and the change page can fetch them",
   "accepted_at": null,
-  "evidence": "landspeed 2026-12-10, from the (b) prototype: the page renders identically with hunks (1000 kitty change pages, Firefox), so nothing visible needs it now.",
+  "evidence": "landspeed 2026-12-10, from the (b) prototype: the page renders identically with hunks (1000 kitty change pages, Firefox), so nothing visible needs it now. Scheduled by the lead 2026-12-10 as step (2) of C16-R-scale (b): a read-only mochid endpoint giving a file's lines at a change (or a line range), proved equal to the file in that change's snapshot, bounded in memory on Cove; plus the viewer's expand-context buttons; checked in Firefox on Mochi and kitty 1k.",
   "accept_commit": null,
   "accepted_by": null,
   "milestone": null
