@@ -2,6 +2,7 @@ import Mochi.Link.Wire
 import Mochi.Link.Ring
 import Mochi.Link.Reasm
 import CoveLink.Sys
+import CoveLink.Predict
 import Lean.Data.Json
 import Std.Sync.Mutex
 import Std.Data.HashMap
@@ -218,6 +219,12 @@ structure Client where
   stopped : IO.Ref Bool
   /-- Resolved to wake the writer (bytes queued, or stopping). -/
   wake : IO.Ref (IO.Promise Unit)
+  /-- The writer owns the socket's output: set whenever anything is queued,
+  cleared by the writer (under `wlock`) once the queue is empty. While it is
+  clear, `enqueue` writes directly (no hand-off to the writer's thread);
+  `wlock` orders those writes and the queue. -/
+  writing : IO.Ref Bool
+  wlock : Std.Mutex Unit
   -- The out stream to this client (go-back-N).
   ready : Bool := false
   inc : Nat := 0
@@ -271,8 +278,19 @@ def enqueue (c : Client) (b : ByteArray) : IO Unit := do
     c.alive.set false
     (← c.wake.get).resolve ()
   else
-    c.queue.modify (·.push b)
-    (← c.wake.get).resolve ()
+    -- Written here when the writer is idle; what the socket does not take at
+    -- once is queued behind it, in order.
+    let off ← c.wlock.atomically do
+      let off ← if ← c.writing.get then pure 0 else
+        (do return (← fdWriteSome c.fd b 0).toNat) <|> pure 0
+      if off < b.size then
+        c.writing.set true
+        c.queue.modify (·.push (b.extract off b.size))
+      return off
+    -- What was written here is no longer queued (the writer counts the rest).
+    let _ ← c.queued.modifyGet fun n => ((), n - off)
+    if off == b.size then trace "H.tx" b.size
+    else (← c.wake.get).resolve ()
 
 def writerLoop (c : Client) : IO Unit := do
   while ← c.alive.get do
@@ -281,12 +299,17 @@ def writerLoop (c : Client) : IO Unit := do
     c.wake.set p
     let batch ← c.queue.modifyGet fun q => (q, #[])
     if batch.isEmpty then
-      let _ ← IO.wait p.result?
+      -- Nothing left: hand the socket back to direct writes (under the lock, so
+      -- nothing is queued between the look and the hand-back).
+      let idle ← c.wlock.atomically do
+        if (← c.queue.get).isEmpty then c.writing.set false; return true else return false
+      if idle then let _ ← IO.wait p.result?
       continue
     for b in batch do
       try fdWrite c.fd b catch e => do
         if (← IO.getEnv "COVE_LINK_DEBUG") == some "1" then IO.eprintln s!"holder: write to client {c.id}: {e}"
         c.alive.set false
+      trace "H.tx" b.size
       let _ ← c.queued.modifyGet fun n => ((), n - b.size)
   -- Wake the reader (it closes the descriptor: the only closer, so the number
   -- is never reused under a task of this client).
@@ -425,6 +448,7 @@ def hold (sess : String) (cwd : String) (rows cols : UInt16) (argv : Array Strin
     let mut first := true
     repeat
       let b ← if first then pure mark else try prog.read catch _ => pure ByteArray.empty
+      trace "H.pty" b.size
       if b.isEmpty && !first then break
       first := false
       let mut pending := b
@@ -477,7 +501,7 @@ def hold (sess : String) (cwd : String) (rows cols : UInt16) (argv : Array Strin
       if uid != me then fdClose fd; continue
       let c : Client := { id := 0, fd, queue := ← IO.mkRef #[], queued := ← IO.mkRef 0, alive := ← IO.mkRef true,
                           stopped := ← IO.mkRef false, wake := ← IO.mkRef (← IO.Promise.new),
-                          }
+                          writing := ← IO.mkRef false, wlock := ← Std.Mutex.new () }
       let c ← st.atomically do
         let s ← get
         let c := { c with id := s.nextClient }
@@ -540,10 +564,12 @@ def hold (sess : String) (cwd : String) (rows cols : UInt16) (argv : Array Strin
                     let (r, evs) := r0.push (lo, off, bs)
                     set { s0 with inRxs := s0.inRxs.insert x.inc r }
                     return some (r.rx, evs)
+                  trace "H.in" bs.length
                   if let some (r, evs) := got then
                     let bytes := evs.filterMap fun e => match e with | .data x => some x | .gap _ => none
                     unless bytes.isEmpty do
                       try prog.write ⟨bytes.toArray⟩ catch _ => pure ()
+                      trace "H.wr" bytes.length
                     enqueue c (msgBytes 0 [.ack 0 streamIn r.inc r.next])
                     if pipe then maybeEof
               | .eof _ n =>
@@ -605,7 +631,8 @@ the output is an error, and the result is the program's exit code.
 `again`, if given, replaces `first` when connecting again (a forwarded
 connection must not be opened twice: its reconnects do not create). -/
 def attachWith (sess : String) (connect : IO UInt32) (first : List Wire.Frame := []) (persistMs : Nat := 3000)
-    (pipe : Bool := false) (again : Option (List Wire.Frame) := none) (rd : IO ByteArray := fdRead 0 1024) (wr : ByteArray → IO Unit := fun b => fdWrite 1 b) :
+    (pipe : Bool := false) (again : Option (List Wire.Frame) := none) (rd : IO ByteArray := fdRead 0 1024) (wr : ByteArray → IO Unit := fun b => fdWrite 1 b)
+    (predict : String := "off") :
     IO UInt32 := do
   let fd0 ← try connect catch e => do IO.eprintln s!"cove-link: {e}"; return 2
   let inc := (← IO.monoNanosNow) / 1000 % (2 ^ 48) + 1
@@ -617,7 +644,23 @@ def attachWith (sess : String) (connect : IO UInt32) (first : List Wire.Frame :=
   let heard ← IO.mkRef false
   let start ← IO.monoMsNow
   let saved ← (if pipe then throw (IO.userError "pipe") else termRaw 0).toBaseIO
-  let restore := do if let .ok sv := saved then try termRestore 0 sv catch _ => pure ()
+  -- Local echo prediction (`CoveLink.Predict`): on once the terminal says it
+  -- has the overlay (or `force`). `predOn` is read first, so with it off
+  -- nothing more runs per keystroke or per output chunk.
+  let pm ← Std.Mutex.new ({ always := predict == "on" || predict == "force", enabled := predict == "force" } : Predict.P)
+  let predOn ← IO.mkRef (predict == "force")
+  if !pipe && (predict == "auto" || predict == "on") && saved matches .ok _ then
+    if ((← IO.getEnv "TERM").getD "").startsWith "xterm-kitty" then
+      try fdWrite 1 ⟨Predict.probeL.toArray⟩ catch _ => pure ()
+  let predWrite : (Predict.P → Predict.P × List UInt8) → IO Unit := fun f => do
+    if ← predOn.get then
+      pm.atomically do
+        let (p, b) := f (← get)
+        set p
+        unless b.isEmpty do try fdWrite 1 ⟨b.toArray⟩ catch _ => pure ()
+  let restore := do
+    predWrite (·.clear)
+    if let .ok sv := saved then try termRestore 0 sv catch _ => pure ()
   let done ← IO.mkRef (none : Option Nat)
   let st ← Std.Mutex.new ({ fd := fd0 } : AState)
   let sendRaw : List Wire.Frame → Std.AtomicT AState IO Unit := fun fs => do
@@ -638,11 +681,21 @@ def attachWith (sess : String) (connect : IO UInt32) (first : List Wire.Frame :=
     let mut esc := false
     repeat
       let b ← try rd catch _ => pure ByteArray.empty
+      trace "A.in" b.size
       if b.isEmpty then
         if pipe then
           inEnd.set true
           try st.atomically (do sendRaw [.eof 0 (← get).inTx.hi]) catch _ => pure ()
         break
+      -- The terminal's answer to the overlay probe is not input.
+      let b ← if pipe || predict == "off" then pure b else
+        match Predict.takeReply b.toList with
+        | some (rest, has) =>
+          predOn.set has
+          pm.atomically (modify fun p => { p with enabled := has })
+          pure ⟨rest.toArray⟩
+        | none => pure b
+      if b.isEmpty then continue
       let mut out : ByteArray := if pipe then b else .empty
       let mut detach := false
       for x in (if pipe then [] else b.toList) do
@@ -669,8 +722,12 @@ def attachWith (sess : String) (connect : IO UInt32) (first : List Wire.Frame :=
             if t0.acked ≥ hi0 then t := { t with rtxAt := now + inCfg.rto }
             set { a with inTx := t }
             try sendRaw (sliceFrames streamIn t hi0 k) catch _ => pure ()
+            trace "A.sent" k
           return k
         if took == 0 then IO.sleep 20 else i := i + took
+      -- Sent first, then predicted: the prediction never holds up a keystroke.
+      let now ← IO.monoMsNow
+      predWrite fun p => (p.onInput now out.toList).refresh false
       if detach then done.set (some 0); break
   -- Resizes: poll the terminal's size.
   let _ ← IO.asTask (prio := .dedicated) do
@@ -695,6 +752,7 @@ def attachWith (sess : String) (connect : IO UInt32) (first : List Wire.Frame :=
           let from_ := max t.lo t.acked
           set { a with inTx := { t with rtxAt := now + inCfg.rto } }
           try sendRaw (sliceFrames streamIn t from_ (t.hi - from_)) catch _ => pure ()
+      predWrite fun p => (p.expire now).refresh false
       if pipe && !(← heard.get) && now - start > 30000 && (← done.get).isNone then
         note s!"{sess}: no answer from the host"
         done.set (some 254)
@@ -742,6 +800,7 @@ def attachWith (sess : String) (connect : IO UInt32) (first : List Wire.Frame :=
           match f with
           | .data _ s lo off bs =>
             if s == streamOut then
+              trace "A.rx" bs.length
               let (r, evs) := rx.push (lo, off, bs)
               rx := r
               let mut out : Array UInt8 := #[]
@@ -753,7 +812,16 @@ def attachWith (sess : String) (connect : IO UInt32) (first : List Wire.Frame :=
                   if pipe then gap := true
                   else out := out ++ s!"\r\n[cove-link: {n} bytes of earlier output were dropped]\r\n".toUTF8.toList.toArray
               unless out.isEmpty do
-                try wr ⟨out⟩ catch _ =>
+                trace "A.out" out.size
+                let now ← IO.monoMsNow
+                try
+                  if ← predOn.get then
+                    pm.atomically do
+                      let (p, b) := (← get).wrap now out.toList
+                      set p
+                      wr ⟨b.toArray⟩
+                  else wr ⟨out⟩
+                catch _ =>
                   if pipe && (← done.get).isNone then note s!"{sess}: the output could not be written"; done.set (some 252)
               if gap && (← done.get).isNone then note s!"{sess}: output was dropped"; done.set (some 253)
           | .ack _ s i n =>

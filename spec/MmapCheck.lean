@@ -1,0 +1,160 @@
+import Mochi.Disk.IxFmt
+import Mochi.Disk.Reads
+
+/-!
+`mmapcheck`: the mmap shim's differential test (test driver, not shipped).
+
+* `mmapcheck files F...`: every accessor of the shim on each file against its
+  Lean body over the file's bytes read with `readBinFile`: `size`, `u8` and
+  `u64` at every offset up to 1 MiB and then a stride, the last 16 offsets and
+  past the end (including a number that is not a machine word), and slices and
+  in-place comparisons at random and edge positions.
+* `mmapcheck random N DIR`: N random files (sizes 0..300, plus truncated and
+  bit-flipped encoded tables), each checked as above.
+* `mmapcheck store DIR`: writes the change index of the store `DIR/.mochi` as a
+  table file, maps it and the objects file, and compares `changeAtM` for every
+  change with the loaded state's change; prints time and peak RSS.
+-/
+
+open Mochi Mochi.Impl Mochi.Impl.Fast Mochi.Disk
+
+def peakKB : IO Nat := do
+  let s ← IO.FS.readFile "/proc/self/status" <|> pure ""
+  for l in s.splitOn "\n" do
+    if l.startsWith "VmHWM:" then
+      return ((l.drop 6).trim.takeWhile Char.isDigit).toNat!
+  return 0
+
+structure Rng where s : UInt64
+def Rng.next (r : Rng) : Rng × Nat :=
+  let x := r.s ^^^ (r.s <<< 13); let x := x ^^^ (x >>> 7); let x := x ^^^ (x <<< 17)
+  (⟨x⟩, x.toNat)
+
+/-- Compare every accessor on one file; the number of mismatches. -/
+def checkFile (path : String) (seed : UInt64) : IO Nat := do
+  let B ← IO.FS.readBinFile path
+  let m ← Mmap.open path
+  let n := B.size
+  let mut bad := 0
+  if m.size != n then IO.println s!"{path}: size {m.size} != {n}"; bad := bad + 1
+  let big := 2 ^ 70
+  let mut offs : Array Nat := #[]
+  for i in [0:min n (1 <<< 20) + 2] do offs := offs.push i
+  if n > (1 <<< 20) then
+    let mut i := 1 <<< 20
+    while i < n do offs := offs.push i; i := i + 4093
+  for k in [0:24] do offs := offs.push (n + 8 - k)
+  offs := offs.push big
+  offs := offs.push (2 ^ 63)
+  offs := offs.push (2 ^ 64 - 1)
+  for i in offs do
+    if m.u8 i != B[i]?.getD 0 then bad := bad + 1
+    if m.u64 i != rdU64 B i then bad := bad + 1
+  let mut r : Rng := ⟨seed ||| 1⟩
+  let lens : List Nat := [0, 1, 7, 8, 9, 100, n, n + 1, big, 2 ^ 64 - 1]
+  for _ in [0:2000] do
+    let (r1, a) := r.next; let (r2, b) := r1.next; r := r2
+    let i := if a % 5 == 0 then n - min n (b % 16) else if a % 7 == 0 then big else a % (n + 10)
+    let l := if b % 3 == 0 then lens[(b / 3) % lens.length]! else b % 300
+    let sl := m.slice i l
+    let sp := sliceRef B i l
+    if sl.toList != sp.toList then bad := bad + 1
+    if m.eqAt i l sp != true then bad := bad + 1
+    -- a different array of the same length, and one of another length
+    if sp.size > 0 then
+      let q := sp.set! 0 (sp[0]! + 1)
+      if m.eqAt i l q != false then bad := bad + 1
+    if m.eqAt i l (sp.push 0) != false then bad := bad + 1
+  if (m.model).toList != B.toList then bad := bad + 1
+  return bad
+
+def checkStore (dir : String) : IO UInt32 := do
+  let ob ← IO.FS.readBinFile s!"{dir}/.mochi/objects"
+  let lb ← IO.FS.readBinFile s!"{dir}/.mochi/log"
+  let ix := ixL ob lb
+  let cs := ixCells ix
+  IO.println s!"{ix.length} changes; cells fit: {cs.all (· < 256 ^ 8)}"
+  let ixPath := s!"/tmp/mmapcheck-ix-{(← IO.monoNanosNow)}"
+  IO.FS.writeBinFile ixPath (encT cs)
+  match FState.loadB ob lb with
+  | .error e => IO.println s!"load error {e}"; return 1
+  | .ok st =>
+    let om ← Mmap.open s!"{dir}/.mochi/objects"
+    let xm ← Mmap.open ixPath
+    let mut bad := 0
+    for i in st.storeOrder do
+      if (changeAtM om xm i).map cobjC.enc != st.changes[i]?.map cobjC.enc then bad := bad + 1
+    -- ids not in the store
+    for i in [st.nextChange : st.nextChange + 50] do
+      if (changeAtM om xm i).isSome then bad := bad + 1
+    IO.println s!"changeAtM vs the loaded state: {bad} differ of {st.storeOrder.size}"
+    IO.FS.removeFile ixPath
+    return if bad == 0 then 0 else 1
+
+/-- Only the mapped reads, in a fresh process: time and memory per read. -/
+def timeStore (dir : String) (ixPath : String) : IO UInt32 := do
+  let t0 ← IO.monoNanosNow
+  let om ← Mmap.open s!"{dir}/.mochi/objects"
+  let xm ← Mmap.open ixPath
+  let t1 ← IO.monoNanosNow
+  let rows := xm.u64 8 / 3
+  let last := cellM xm (3 * (rows - 1))
+  let first := cellM xm 0
+  IO.println s!"{rows} changes, first id {first}, last id {last}"
+  let t2 ← IO.monoNanosNow
+  let a := changeAtM om xm last
+  IO.println s!"last change found: {a.isSome}"
+  let t3 ← IO.monoNanosNow
+  let b := changeAtM om xm first
+  IO.println s!"first change found: {b.isSome}"
+  let t4 ← IO.monoNanosNow
+  let mut n := 0
+  for k in [0:200] do
+    let i := cellM xm (3 * (rows - 1 - k))
+    if (changeAtM om xm i).isSome then n := n + 1
+  IO.println s!"200 more found: {n}"
+  let t5 ← IO.monoNanosNow
+  IO.println s!"open both {(t1 - t0) / 1000} us; last change (full scan) {(t3 - t2) / 1000} us; first change {(t4 - t3) / 1000} us; 200 recent changes {(t5 - t4) / 1000} us; peak RSS {← peakKB} kB"
+  return 0
+
+def mmapMain (args : List String) : IO UInt32 := do
+  match args with
+  | "files" :: fs =>
+    let mut bad := 0
+    for f in fs do
+      let b ← checkFile f 0x9e3779b97f4a7c15
+      IO.println s!"{f}: {b} mismatches"
+      bad := bad + b
+    return if bad == 0 then 0 else 1
+  | ["random", nStr, dir] =>
+    let N := nStr.toNat!
+    let mut r : Rng := ⟨0x2545F4914F6CDD1D⟩
+    let mut bad := 0
+    for k in [0:N] do
+      let (r1, a) := r.next; let (r2, b) := r1.next; r := r2
+      let bytes : ByteArray ← match k % 3 with
+        | 0 => pure ⟨(List.range (a % 300)).toArray.map fun j => ((b >>> (j % 57)) + j * 31).toUInt8⟩
+        | 1 =>
+          let cs := (List.range (a % 40)).map fun j => (b * (j + 1)) % (2 ^ 64)
+          let e := encT cs
+          pure (e.extract 0 (b % (e.size + 1)))
+        | _ =>
+          let cs := (List.range (a % 40)).map fun j => b + j
+          let e := encT cs
+          pure (if e.size > 0 then e.set! (b % e.size) (e[b % e.size]! ^^^ 0x5a) else e)
+      let p := s!"{dir}/f{k}"
+      IO.FS.writeBinFile p bytes
+      let c ← checkFile p (a.toUInt64)
+      if c != 0 then IO.println s!"{p}: {c} mismatches"
+      bad := bad + c
+      IO.FS.removeFile p
+    IO.println s!"random: {N} files, {bad} mismatches"
+    return if bad == 0 then 0 else 1
+  | ["store", dir] => checkStore dir
+  | ["write-ix", dir, out] =>
+    let ob ← IO.FS.readBinFile s!"{dir}/.mochi/objects"
+    let lb ← IO.FS.readBinFile s!"{dir}/.mochi/log"
+    IO.FS.writeBinFile out (encT (ixCells (ixL ob lb)))
+    return 0
+  | ["time", dir, ixPath] => timeStore dir ixPath
+  | _ => IO.println "usage: mmapcheck files F... | random N DIR | store DIR | write-ix DIR OUT | time DIR IX"; return 2

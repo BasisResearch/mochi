@@ -17,6 +17,7 @@ import Mochi.Remote.Server
 import Mochi.Remote.ReqB
 import Mochi.Remote.RespB
 import Mochi.Forge.SiteLines
+import Mochi.Remote.HistoriesP
 import Std.Time
 import Mochi.Shell.BuildCache
 import Mochi.Shell.Toolchains
@@ -198,6 +199,18 @@ def forge (qs : List String) : IO UInt32 := do
   let readKept : IO (Option String) := do
     let f : System.FilePath := ".mochi-flags"
     if ← f.pathExists then pure (some (← IO.FS.readFile f)) else pure none
+  -- `mochi forge histories-path` (C16-R-follow): every live path's full history, following the path
+  -- across delete and re-create (`Remote.HistoriesPR.text_eq`: `Views.historiesP`)
+  if qs == ["histories-path"] then
+    unless ← pathExistsR mochiDir do
+      (← IO.getStderr).putStr "error: no .mochi here (run `mochi init`)\n"; return 1
+    let ck := (← readArr (inStore Mochi.Crash.headF)).toList
+    let text : Bytes → Bytes → Option String × List Action := fun co cl =>
+      let r := match Mochi.Remote.HistoriesPR.serveText ck cl none with
+        | (none, [.needObjects]) => Mochi.Remote.HistoriesPR.serveText ck cl (some co)
+        | r => r
+      (r.1, r.2.filterMap fun a => match a with | .act x => some x | _ => none)
+    return ← runStoreT text
   -- `mochi forge site [--no-flags] --lines` (C16-R-pyparse): the answer's head (diffs empty), then one
   -- line per landed change's diff (`Forge.Site.siteLinesG_eq`; `siteJTH_split`: together the answer),
   -- so a reader never holds the whole answer

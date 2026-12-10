@@ -13,7 +13,7 @@ Per project it runs three queries, each one load of the store:
     mochi forge site       changes, files, conflicts, blame, the tree, what
                            each change edited, landings with their flags,
                            declarations, the obligation queue and progress
-    mochi forge histories  every directory's and file's landed changes
+    mochi forge histories-path  every directory's and file's landed changes (following each path)
     mochi forge raws       every live file's bytes
 
 and writes:
@@ -48,6 +48,8 @@ Usage:
                        landing rebuilds one project and the index)
     --changes N        at most N `change/<id>.json` files (default all; 0 for none)
     --api URL          tell the page a live forge serves this base (C18 mochid)
+    --api NAME=URL     a project's own live forge (its change pages load a file's hidden
+                       lines from URL/api/forge/file-at/C/F to expand a diff's context)
     --daemon NAME=URL  read raws and histories from a project's running mochid (URL without
                        /api) when it is at the snapshot's state; otherwise from `mochi forge`
     --cache NAME=FILE  keep each landed change's diff lines in FILE between builds
@@ -250,7 +252,9 @@ def gather(repo, name, change_cap=-1, keep_blame=True, keep_raw=True, daemon=Non
                       else " (--replay-flags replays the store)") +
                      "; the page shows no landing timeline")
     b = s["bundle"]
-    served = daemon_reads(daemon, b["changes"], ["raws", "histories"]) if daemon else None
+    # every path's full history (`histories-path`, C16-R-follow): a file deleted and created
+    # again at a path keeps its earlier changes
+    served = daemon_reads(daemon, b["changes"], ["raws", "histories-path"]) if daemon else None
     if daemon and served is None:
         notes.append(f"{daemon}: not at the snapshot's state or not reachable; raws and histories read locally")
     ask = (lambda q: served[q]) if served else (lambda q: forge(repo, q))
@@ -265,7 +269,7 @@ def gather(repo, name, change_cap=-1, keep_blame=True, keep_raw=True, daemon=Non
     else:
         notes.append("--no-raw: no raw files, so README images will not load")
     histories = {path_str(h["path"]): h["changes"]
-                 for h in ask("histories")["histories"]}
+                 for h in ask("histories-path")["histories"]}
 
     # what each change edited, one file each
     diffs = Diffs(tmp)
@@ -393,7 +397,7 @@ NOT_FOUND = """<!doctype html>
 def main(argv):
     out_dir, specs, title, descs, api = None, [], "Mochi forge", {}, None
     change_cap, keep_blame, keep_raw, clone, replay = -1, True, True, None, False
-    clones, front, daemons, caches = {}, "mochi", {}, {}
+    clones, front, daemons, caches, apis = {}, "mochi", {}, {}, {}
     i = 0
     while i < len(argv):
         a = argv[i]
@@ -405,7 +409,12 @@ def main(argv):
         elif a == "--changes":
             change_cap = int(argv[i + 1]); i += 2
         elif a == "--api":
-            api = argv[i + 1]; i += 2
+            k, eq, v = argv[i + 1].partition("=")
+            if eq and "/" not in k:
+                apis[k] = v
+            else:
+                api = argv[i + 1]
+            i += 2
         elif a == "--clone":
             k, eq, v = argv[i + 1].partition("=")
             if eq and "/" not in k:
@@ -466,7 +475,7 @@ def main(argv):
             write_json(os.path.join(here, "workspaces.json"), json.loads(ws.stdout))
         page = got["page"]
         page["hl"] = sorted(stats["coloured"])        # the files that have colours
-        site = {"title": title, "generated": generated, "root": "../", "api": api,
+        site = {"title": title, "generated": generated, "root": "../", "api": apis.get(name, api),
                 "clone": clones.get(name, clone), "blameBase": "blame/" if got["blame"] else None,
                 "hlBase": "hl/" if stats["hl"] else None,
                 "outlineBase": "outline/" if got["outline"] else None,

@@ -6,7 +6,7 @@ contracts in `docs/TCB.md`, "cove-link"). `lake exe linkshim_test`. -/
 open CoveLink.Sys
 
 def check (name : String) (ok : Bool) (detail : String := "") : IO Unit := do
-  if ok then IO.println s!"ok   {name}" else
+  if ok then IO.println s!"ok   {name}"; (← IO.getStdout).flush else
     IO.eprintln s!"FAIL {name} {detail}"; IO.Process.exit 1
 
 /-- Read from `fd` until `p` holds of what was read, or about 5 s pass. -/
@@ -100,6 +100,70 @@ def main : IO UInt32 := do
   check "pty_spawn: a missing program is an error" (match noProg with | .error _ => true | .ok _ => false)
   let bad ← (unixConnect (tmp ++ "/nope.sock")).toBaseIO
   check "unix_connect: an error, not a crash, with no listener" (match bad with | .error _ => true | .ok _ => false)
+  -- cove_udp_bind / cove_udp_send / cove_udp_recv: loopback, sender's address reported.
+  let lo : UInt32 := 0x7f000001
+  let ub ← udpBindRaw lo 0
+  let port : UInt16 := (40000 + (← IO.rand 0 9999)).toUInt16
+  let ua ← udpBindRaw lo port
+  udpSendRaw ub lo port "hello".toUTF8
+  let r ← udpRecvRaw ua 2048
+  check "udp: one datagram, whole" (r.size == 11 && String.fromUTF8! (r.extract 6 11) == "hello") s!"{r.size}"
+  check "udp: the sender's address is 127.0.0.1" (r.extract 0 4 == ⟨#[127, 0, 0, 1]⟩)
+  let bport := (r[4]!.toUInt16 <<< 8) ||| r[5]!.toUInt16
+  udpSendRaw ua lo bport "back".toUTF8
+  let r2 ← udpRecvRaw ub 2048
+  check "udp: a reply to the reported port arrives" (String.fromUTF8! (r2.extract 6 r2.size) == "back")
+  udpSendRaw ub lo port (ByteArray.mk (Array.replicate 100 7))
+  let r3 ← udpRecvRaw ua 10
+  check "udp: a longer datagram is cut to n bytes" (r3.size == 16)
+  -- cove_poll / cove_pipe: readiness, and a pipe's write end waking it.
+  let pp ← pipeRaw
+  let (pr, pw) := ((pp >>> 32).toUInt32, pp.toUInt32)
+  let le : List UInt32 → ByteArray := fun xs =>
+    ByteArray.mk (xs.toArray.flatMap fun (x : UInt32) => #[x.toUInt8, (x >>> 8).toUInt8, (x >>> 16).toUInt8, (x >>> 24).toUInt8])
+  let none0 ← pollRaw (le [pr, ua]) 50
+  check "poll: nothing ready after the timeout" (none0 == ⟨#[0, 0]⟩) s!"{none0}"
+  udpSendRaw ub lo port "p".toUTF8
+  let sockR ← pollRaw (le [ua]) 1000
+  check "poll: a socket with a datagram waiting is ready" (sockR == ⟨#[1]⟩) s!"{sockR}"
+  fdWrite pw ⟨#[1]⟩
+  let both ← pollRaw (le [pr, ua]) 1000
+  check "poll: a pipe and a socket with data are ready" (both == ⟨#[1, 1]⟩) s!"{both}"
+  let _ ← fdRead pr 16
+  let _ ← udpRecvRaw ua 2048
+  let w ← IO.asTask (prio := .dedicated) (pollRaw (le [pr]) 0xFFFFFFFF)
+  IO.sleep 100
+  check "poll: blocks while nothing is ready" !(← IO.hasFinished w)
+  fdWrite pw ⟨#[1]⟩
+  for _ in [0:100] do
+    if ← IO.hasFinished w then break
+    IO.sleep 10
+  check "poll: a write to the pipe wakes it" ((← IO.hasFinished w) && (match w.get with | .ok b => b == ⟨#[1]⟩ | .error _ => false))
+  let _ ← fdRead pr 16
+  fdClose pw
+  let eofR ← pollRaw (le [pr]) 1000
+  check "poll: end of file counts as ready" (eofR == ⟨#[1]⟩)
+  check "pipe: end of file once the write end is closed" ((← fdRead pr 16).isEmpty)
+  fdClose pr; fdClose ua; fdClose ub
+  -- cove_fd_write_some: takes what fits without blocking; 0 when full.
+  let path3 := tmp ++ "/w.sock"
+  let l3 ← unixListen path3
+  let acc3 ← IO.asTask (prio := .dedicated) (unixAccept l3)
+  let c3 ← unixConnect path3
+  let (s3, _) ← IO.ofExcept acc3.get
+  let big := ByteArray.mk (Array.replicate (4 * 1024 * 1024) 65)
+  let k1 ← fdWriteSome c3 big 0
+  check "write_some: a partial write of a large buffer" (k1.toNat > 0 && k1.toNat < big.size) s!"{k1}"
+  let mut k := k1
+  for _ in [0:10000] do
+    let n ← fdWriteSome c3 big k
+    if n == 0 then break
+    k := k + n
+  check "write_some: 0 once the socket is full (no blocking)" ((← fdWriteSome c3 big k) == 0)
+  let got ← fdRead s3 1024
+  check "write_some: what it took arrives, from the offset" (got.size > 0 && got.data.all (· == 65))
+  check "write_some: an offset at the end writes nothing" ((← fdWriteSome c3 big big.size.toUInt32) == 0)
+  fdClose c3; fdClose s3; fdClose l3
   IO.FS.removeDirAll tmp
   IO.println "linkshim: all checks passed"
   return 0

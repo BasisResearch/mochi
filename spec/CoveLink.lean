@@ -759,12 +759,17 @@ def cmdSend (sess text : String) (id? : Option Nat) : IO Unit := do
 
 
 def usage : String :=
-  "usage: cove-link hook <Event> [--harness codex] | codex start|delete <session> [<cwd>] | opencode start|delete <session> [<cwd>] | watch <session> | probe <session> | send <session> <text> [--id N] | status <session> <id> | fail <session> <id> | expire <session> <seconds> | hold <session> [--cwd D] [--size RxC] [--tcp ADDR:PORT] -- <cmd...> | attach <session> | attach --host H [--addr IP] [--port N] [--cwd D] [--create] <session> [-- cmd...] | daemon [--bind IP] [--port N] | linkd H [--addr IP] [--port N] | reach --host H [--addr IP] [--port N] [--ms N] | forward --host H [--addr IP] [--port N] --listen PORT --to ADDR:PORT | ls"
+  "usage: cove-link hook <Event> [--harness codex] | codex start|delete <session> [<cwd>] | opencode start|delete <session> [<cwd>] | watch <session> | probe <session> | send <session> <text> [--id N] | status <session> <id> | fail <session> <id> | expire <session> <seconds> | hold <session> [--cwd D] [--size RxC] [--tcp ADDR:PORT] -- <cmd...> | attach <session> | attach --host H [--addr IP] [--port N] [--cwd D] [--create] [--predict auto|on|off|force] <session> [-- cmd...] | daemon [--bind IP] [--port N] | linkd H [--addr IP] [--port N] | reach --host H [--addr IP] [--port N] [--ms N] | forward --host H [--addr IP] [--port N] --listen PORT --to ADDR:PORT | ls"
 
 end CoveLink
 
 open CoveLink in
 def main (args : List String) : IO UInt32 := do
+  CoveLink.Sys.traceRole.set <| match args with
+    | "hold" :: s :: _ => s!"hold:{s}"
+    | "attach" :: rest => "attach:" ++ (match rest.dropWhile (· != "--create") with | _ :: s :: _ => s | _ => "?")
+    | a :: _ => a
+    | [] => "?"
   match args with
   | ["hook", ev] => cmdHook ev
   | ["hook", ev, "--harness", h] => cmdHook ev h
@@ -818,21 +823,22 @@ def main (args : List String) : IO UInt32 := do
     | some (h, a, p, l, x) => return (← Link.forward h a p l x)
     | none => die usage
   | "attach" :: "--host" :: host :: rest =>
-    let rec aopts (addr : Option String) (port : Nat) (cwd : String) (create : Bool) :
-        List String → Option (Option String × Nat × String × Bool × String × List String)
-      | "--addr" :: a :: t => aopts (some a) port cwd create t
-      | "--port" :: p :: t => p.toNat?.bind fun p => aopts addr p cwd create t
-      | "--cwd" :: d :: t => aopts addr port d create t
-      | "--create" :: t => aopts addr port cwd true t
-      | [s] => some (addr, port, cwd, create, s, [])
-      | s :: "--" :: cmd => some (addr, port, cwd, create, s, cmd)
+    let rec aopts (addr : Option String) (port : Nat) (cwd : String) (create : Bool) (pr : String) :
+        List String → Option (Option String × Nat × String × Bool × String × String × List String)
+      | "--addr" :: a :: t => aopts (some a) port cwd create pr t
+      | "--port" :: p :: t => p.toNat?.bind fun p => aopts addr p cwd create pr t
+      | "--cwd" :: d :: t => aopts addr port d create pr t
+      | "--create" :: t => aopts addr port cwd true pr t
+      | "--predict" :: m :: t => if ["auto", "on", "off", "force"].contains m then aopts addr port cwd create m t else none
+      | [s] => some (addr, port, cwd, create, pr, s, [])
+      | s :: "--" :: cmd => some (addr, port, cwd, create, pr, s, cmd)
       | _ => none
-    match aopts none Link.defaultPort "" false rest with
-    | some (addr, port, cwd, create, s, cmd) =>
+    match aopts none Link.defaultPort "" false "auto" rest with
+    | some (addr, port, cwd, create, pr, s, cmd) =>
       let s ← needSess s
       let here ← IO.currentDir
       let cwd := if cwd == "" then here.toString else cwd
-      return (← Link.attachRemote host addr port s cwd create cmd.toArray)
+      return (← Link.attachRemote host addr port s cwd create cmd.toArray pr)
     | none => die usage
   | "daemon" :: rest =>
     let rec dopts (bind : Option String) (port : Nat) (any : Bool) : List String → Option (Option String × Nat × Bool)

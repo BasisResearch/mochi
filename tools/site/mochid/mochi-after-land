@@ -45,7 +45,7 @@ while :; do
   done)
   # each mochi call capped below the unit's MemoryMax (24G), so one that outgrows it fails alone
   if (cd "$S" && MOCHI_BIN=$SITEBIN MOCHI_CALL_CAP=${MOCHI_CALL_CAP:-20G} python3 "$SRC/tools/forge_site.py" "$B" $specs \
-      --title "Mochi forge" --clone "$NAME=$URL" --changes $CAP \
+      --title "Mochi forge" --clone "$NAME=$URL" --api "$NAME=$URL" --changes $CAP \
       --daemon "$NAME=http://127.0.0.1:$PORT" $CACHE >/dev/null); then
     if [ "$NAME" = mochi ]; then cat > "$B/forge.html" <<'HTML'
 <!doctype html>

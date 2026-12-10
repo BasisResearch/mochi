@@ -280,6 +280,7 @@ Outside Lean:
    - creating a pty: `posix_openpt`, `setsid`, `TIOCSCTTY` and `TIOCSWINSZ`;
    - raw terminal mode for `attach`;
    - Unix sockets with peer uid checks;
+   - the daemons' UDP sockets, a write that never blocks, and `poll` with a wake pipe (added for L3's keystroke latency, 2026-12-10).
    It reuses `mochi_fs.c` for `flock` and `fsync`.
 2. **Tailscale and the OS.**
 3. **The harnesses:** Claude Code, Codex and opencode.
@@ -341,7 +342,7 @@ Both sides use the link's frames over the socket, each message a 4-byte length p
 - **Restarts.** A daemon restart shows as a new incarnation in `hello`; `linkd` reopens its channels and the streams resume from their acks. The holder keeps each attach incarnation's input receiver for its lifetime, so a reconnect never delivers a keystroke twice. A dead `linkd` is restarted by `attach`, which reconnects for up to a day.
 - **Tested:** `tools/cove_link_udp_test.sh`, over real UDP on one machine with 10% of datagrams dropped and 5% duplicated by both daemons (a test-only switch):
   - a session created through the link, keystrokes once;
-  - 300000 lines (2 MB) in order, once, in 6 s;
+  - 300000 lines (2 MB) in order, once, in 14–16 s (6 s in an earlier run; 14 s on the box with both the build before L3's keystroke changes and after);
   - the host daemon `kill -9`ed and restarted mid-session;
   - `linkd` killed;
   - 10 sessions at once on one link, each exact.
@@ -359,9 +360,21 @@ Both sides use the link's frames over the socket, each message a 4-byte length p
 | recovery after restore: median / max | 0.66–1.30 s / 0.66–1.30 s (3 runs) | 0.13 s / 0.17 s |
 | keystrokes lost / repeated / out of order | 0 / 0 / 0 | 0 / 0 / 0 |
 | output missing / repeated | 0 / 0 | 0 / 0 |
-| keystroke round trip: median / p95 | 20.7 / 21.2 ms | 23.5 / 25.9 ms |
+| keystroke round trip: median / p95, first build | 20.7 / 21.2 ms | 23.5 / 25.9 ms |
+| keystroke round trip: median / p95, now (3 runs) | 20.6–20.8 / 21.0–21.8 ms | 21.0–21.1 / 21.7–22.1 ms |
+| keystroke round trip, 1 session | 30.5–31.4 ms | 20.3 ms |
 
-The link's setup was 1 link plus one `reach` datagram per attach. Its extra ~3 ms per keystroke are its local hops (attach, `linkd`, daemon and holder are separate processes joined by Unix sockets). The writers wake on data, and a small read wakes the sender, so only bulk waits for the 2 ms tick. Not yet run over the tailnet (D16).
+The link's setup was 1 link plus one `reach` datagram per attach.
+
+**Keystroke latency** (L3, 2026-12-10). With one session the link adds 0.3 ms to the network's 20 ms (ssh: 10 ms). The first build lost about 3 ms when 40 sessions type at the same instant: each daemon handled the burst one session at a time, through thread hand-offs and the link's one lock. Traced per hop (`COVE_LINK_TRACE=DIR`: timestamps kept in memory and written by a task of their own; holder 0.05 ms, attach 0.02 ms), then changed, with the pure `LinkSt`, mux and codecs (and so their proofs) unchanged:
+- **UDP on the shim** (`cove_udp_*`): a datagram is one system call in the calling thread, not a hand-off to libuv's loop thread and back.
+- **Direct local writes.** A frame for a channel (daemons) or a message for a client (holder) is written by the thread that has it, without blocking (`cove_fd_write_some`), whenever its writer thread is idle; only what the socket does not take goes to the writer, in order behind it.
+- **One wait for many channels.** Each daemon reads its channels with 4 `poll` threads (a channel to one by its descriptor) instead of a thread each, and takes each link's lock once per round: all that was read is queued, and after a small read what is ready is sent then, outside the lock. Writes after a datagram are done outside the lock, split 4 ways.
+- **State in place.** The link's state is taken out of its mutex while it is updated (`takeSt`). Read with `get` it stayed shared, and every update copied the channel array and a channel's whole queue.
+
+That closed 2.9 of the 3 ms on the box (both ends share its cores, which the link's two shared daemons feel more than ssh's one process per session). Over the real tailnet (aws-dev, separate machines) the link is faster than ssh: 3 quiet rounds of keystroke echo, link 38.0 / 42.8 / 31.2 ms median against ssh 65.9 / 82.4 / 48.7.
+
+**Local echo prediction** (`CoveLink/Predict.lean`; `cove-link attach --predict auto|on|off|force`, passed on by `cove-remote --predict`). `cove-remote`'s mosh-style predictor, ported to Lean: typed characters are shown at once through kitty's pre-edit overlay (OSC 7766) and dropped as the real echo arrives. With `auto` it shows once three predictions were confirmed and the echo takes 20 ms or more. Keystrokes are sent before they are predicted, so prediction never delays one. Proved: `wrap_output` (the host's output passes through unchanged and whole, with at most an overlay before and one after it) and `wrap_at_ground` (an overlay is only written between escape sequences). Over the tailnet at 150 ms each way: perceived echo 0.1 ms median, real echo 341 ms (ssh 349 ms).
 
 **Forwarded connections** (L4's transport; `CoveLink/Link.lean`, `CoveLink/Hold.lean`): `cove-link forward --host H --listen PORT --to ADDR:PORT` listens on 127.0.0.1:PORT. Each connection to it is a session on the host (`tcp` in the `opn` spec) whose holder connects to ADDR:PORT there. The connection's bytes are its program's input and output:
 - **Output is reliable, not graced.** The ring holds the server back instead of dropping. A gap would be an error (exit 253), and there is none.

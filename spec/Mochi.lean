@@ -135,6 +135,10 @@ import Mochi.Forge.SitePl5
 import Mochi.Forge.SiteEnc
 import Mochi.Forge.SiteHunk
 import Mochi.Forge.SiteLines
+import Mochi.Forge.FileAt
+import Mochi.Remote.FileAtR
+import Mochi.Forge.Follow
+import Mochi.Remote.HistoriesP
 import Mochi.Impl.Agent.ReachF
 import Mochi.BuildCache.Core
 import Mochi.BuildCache.Proof
@@ -184,6 +188,14 @@ import Mochi.Hot.ResolveH
 import Mochi.Remote.PlanBR
 import Mochi.Hot.RefreshR
 import Mochi.Hot.BootRows
+import Mochi.Hot.RetryK
+import Mochi.Remote.PlanXK
+import Mochi.Impl.Agent.PreHint
+import Mochi.Impl.Fast.LoadB
+import Mochi.Hot.BootRowsB
+import Mochi.Disk.ChangeIx
+import Mochi.Disk.IxFile
+import Mochi.Disk.Reads
 import Mochi.Impl.Agent.RetryR
 import Mochi.Remote.PlanX
 import Mochi.Hot.RetryH

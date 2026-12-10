@@ -65,10 +65,10 @@ def landCheckedOnK (inp : Input) (json : Bool) (ws : String) (o l : Thunk Bytes)
   let acts := landWithOnK inp json ws o l st dir ag it rd on cid extra pr
   let x := appendedTo objFile acts
   let y := appendedTo logFile acts
-  if (x.isEmpty && y.isEmpty) || !pr.2.isEmpty then acts else
+  if x.isEmpty && y.isEmpty then acts else
   match st.extend (readLog x) (readLog y) with
   | .ok st2 =>
-    if priorLanding st2 ag it b inp.files = some cid then acts
+    if priorLandingW st2 (preHint st st2 cid) ag it b inp.files = some cid then acts
     else failA json "internal error: a retry would not recognise this landing; nothing was changed"
   | .error e => failA json s!"internal error: the landing does not load ({e}); nothing was changed"
 
@@ -93,10 +93,10 @@ def landCheckedOnHK (inp : Input) (json : Bool) (ws : String) (o l : Thunk Bytes
   let acts := landWithOnHK inp json ws o l st dir ag it rd on cid extra pr
   let x := appendedTo objFile acts
   let y := appendedTo logFile acts
-  if (x.isEmpty && y.isEmpty) || !pr.2.isEmpty then acts else
+  if x.isEmpty && y.isEmpty then acts else
   match st.extend (readLog x) (readLog y) with
   | .ok st2 =>
-    if priorLanding st2 ag it b inp.files = some cid then acts
+    if priorLandingW st2 (preHint st st2 cid) ag it b inp.files = some cid then acts
     else failA json "internal error: a retry would not recognise this landing; nothing was changed"
   | .error e => failA json s!"internal error: the landing does not load ({e}); nothing was changed"
 

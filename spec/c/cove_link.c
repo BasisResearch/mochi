@@ -19,6 +19,8 @@
 #include <sys/types.h>
 #include <sys/un.h>
 #include <sys/wait.h>
+#include <netinet/in.h>
+#include <poll.h>
 #if defined(__APPLE__)
 #include <util.h>
 #endif
@@ -264,4 +266,126 @@ LEAN_EXPORT lean_obj_res cove_unix_connect(b_lean_obj_arg path, lean_obj_arg w) 
   int one = 1; setsockopt(s, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof one);
 #endif
   return lean_io_result_mk_ok(lean_box_uint32((uint32_t)s));
+}
+
+/* UDP datagram sockets (the link's carrier; D6 extended, docs/TCB.md). Each
+   call blocks in the calling thread, so a datagram costs one system call and
+   no hand-off to an event loop. Addresses are IPv4, packed big-endian. */
+
+/* cove_udp_bind: a UDP socket (close-on-exec) bound to ip:port (port 0: any). */
+LEAN_EXPORT lean_obj_res cove_udp_bind(uint32_t ip, uint16_t port, lean_obj_arg w) {
+  int s = socket(AF_INET, SOCK_DGRAM, 0);
+  if (s < 0) return io_errno();
+  struct sockaddr_in a;
+  memset(&a, 0, sizeof a);
+#if defined(__APPLE__)
+  a.sin_len = sizeof a;
+#endif
+  a.sin_family = AF_INET;
+  a.sin_port = htons(port);
+  a.sin_addr.s_addr = htonl(ip);
+  if (cloexec(s) != 0 || bind(s, (struct sockaddr *)&a, sizeof a) != 0) { int e = errno; close(s); errno = e; return io_errno(); }
+  return lean_io_result_mk_ok(lean_box_uint32((uint32_t)s));
+}
+
+/* cove_udp_send: one datagram of all of data to ip:port. */
+LEAN_EXPORT lean_obj_res cove_udp_send(uint32_t fd, uint32_t ip, uint16_t port, b_lean_obj_arg data, lean_obj_arg w) {
+  struct sockaddr_in a;
+  memset(&a, 0, sizeof a);
+#if defined(__APPLE__)
+  a.sin_len = sizeof a;
+#endif
+  a.sin_family = AF_INET;
+  a.sin_port = htons(port);
+  a.sin_addr.s_addr = htonl(ip);
+  ssize_t k;
+  do k = sendto((int)fd, lean_sarray_cptr(data), lean_sarray_size(data), 0, (struct sockaddr *)&a, sizeof a);
+  while (k < 0 && errno == EINTR);
+  if (k < 0) return io_errno();
+  return lean_io_result_mk_ok(lean_box(0));
+}
+
+/* cove_udp_recv: the next datagram (at most n bytes; a longer one is cut),
+   after 6 bytes that say who sent it: the IPv4 address (4) and the port (2),
+   big-endian. Blocks until one arrives. */
+LEAN_EXPORT lean_obj_res cove_udp_recv(uint32_t fd, uint32_t n, lean_obj_arg w) {
+  lean_object *out = lean_alloc_sarray(1, 0, (size_t)n + 6);
+  uint8_t *p = lean_sarray_cptr(out);
+  struct sockaddr_in a;
+  socklen_t len;
+  ssize_t k;
+  do { len = sizeof a; k = recvfrom((int)fd, p + 6, n, 0, (struct sockaddr *)&a, &len); } while (k < 0 && errno == EINTR);
+  if (k < 0) { int e = errno; lean_dec(out); errno = e; return io_errno(); }
+  uint32_t ip = ntohl(a.sin_addr.s_addr);
+  uint16_t port = ntohs(a.sin_port);
+  p[0] = ip >> 24; p[1] = ip >> 16; p[2] = ip >> 8; p[3] = ip;
+  p[4] = port >> 8; p[5] = port;
+  lean_to_sarray(out)->m_size = (size_t)k + 6;
+  return lean_io_result_mk_ok(out);
+}
+
+/* cove_fd_write_some: as much of data from off as a socket takes now without
+   blocking; returns how many bytes (0 if it is full). On macOS a Unix stream
+   send with MSG_DONTWAIT still blocks when the data is larger than the room
+   (measured), so there it sends only when poll reports room, and at most the
+   socket's send low-water mark (POLLOUT means at least that much is free). */
+LEAN_EXPORT lean_obj_res cove_fd_write_some(uint32_t fd, b_lean_obj_arg data, uint32_t off, lean_obj_arg w) {
+  size_t n = lean_sarray_size(data);
+  if (off >= n) return lean_io_result_mk_ok(lean_box_uint32(0));
+  size_t len = n - off;
+#if defined(__APPLE__)
+  struct pollfd pf = { .fd = (int)fd, .events = POLLOUT };
+  int r;
+  do r = poll(&pf, 1, 0); while (r < 0 && errno == EINTR);
+  if (r < 0) return io_errno();
+  if (r == 0 || !(pf.revents & POLLOUT)) {
+    if (pf.revents & (POLLERR | POLLHUP | POLLNVAL)) { errno = EPIPE; return io_errno(); }
+    return lean_io_result_mk_ok(lean_box_uint32(0));
+  }
+  int lowat = 0; socklen_t ll = sizeof lowat;
+  if (getsockopt((int)fd, SOL_SOCKET, SO_SNDLOWAT, &lowat, &ll) != 0 || lowat < 1) lowat = 1;
+  if (len > (size_t)lowat) len = (size_t)lowat;
+#endif
+#if defined(MSG_NOSIGNAL)
+  int flags = MSG_DONTWAIT | MSG_NOSIGNAL;
+#else
+  int flags = MSG_DONTWAIT;
+#endif
+  ssize_t k;
+  do k = send((int)fd, lean_sarray_cptr(data) + off, len, flags); while (k < 0 && errno == EINTR);
+  if (k < 0) {
+    if (errno == EAGAIN || errno == EWOULDBLOCK) return lean_io_result_mk_ok(lean_box_uint32(0));
+    return io_errno();
+  }
+  return lean_io_result_mk_ok(lean_box_uint32((uint32_t)k));
+}
+
+/* cove_pipe: a pipe, both ends close-on-exec, as (read end << 32) | write end. */
+LEAN_EXPORT lean_obj_res cove_pipe(lean_obj_arg w) {
+  int p[2];
+  if (pipe(p) != 0) return io_errno();
+  if (cloexec(p[0]) != 0 || cloexec(p[1]) != 0) { int e = errno; close(p[0]); close(p[1]); errno = e; return io_errno(); }
+  return lean_io_result_mk_ok(lean_box_uint64(((uint64_t)(uint32_t)p[0] << 32) | (uint32_t)p[1]));
+}
+
+/* cove_poll: wait until one of fds (uint32 each, little-endian) is readable,
+   at end of file or in error, for at most timeout ms (0xFFFFFFFF: no limit).
+   Returns one byte per descriptor: 1 if it is, else 0. */
+LEAN_EXPORT lean_obj_res cove_poll(b_lean_obj_arg fds, uint32_t timeout, lean_obj_arg w) {
+  size_t n = lean_sarray_size(fds) / 4;
+  struct pollfd *p = calloc(n ? n : 1, sizeof *p);
+  if (!p) { errno = ENOMEM; return io_errno(); }
+  const uint8_t *b = lean_sarray_cptr(fds);
+  for (size_t i = 0; i < n; i++) {
+    p[i].fd = (int)((uint32_t)b[4*i] | (uint32_t)b[4*i+1] << 8 | (uint32_t)b[4*i+2] << 16 | (uint32_t)b[4*i+3] << 24);
+    p[i].events = POLLIN;
+  }
+  int r;
+  do r = poll(p, (nfds_t)n, timeout == 0xFFFFFFFFu ? -1 : (int)timeout); while (r < 0 && errno == EINTR);
+  if (r < 0) { int e = errno; free(p); errno = e; return io_errno(); }
+  lean_object *out = lean_alloc_sarray(1, n, n);
+  uint8_t *o = lean_sarray_cptr(out);
+  for (size_t i = 0; i < n; i++) o[i] = (p[i].revents & (POLLIN | POLLHUP | POLLERR | POLLNVAL)) ? 1 : 0;
+  free(p);
+  return lean_io_result_mk_ok(out);
 }

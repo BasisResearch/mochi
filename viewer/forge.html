@@ -275,6 +275,9 @@
   .edit .ins { background: var(--add-bg); }
   .edit .del { background: var(--del-bg); }
   .edit .keep { color: var(--muted); }
+  .edit .gap { display: flex; gap: 8px; align-items: center; padding: 2px 16px; line-height: 20px;
+    background: var(--panel2); color: var(--muted); font-size: 12px; }
+  .edit .gap button { font-size: 11px; padding: 0 8px; }
 
   /* the outline panel */
   .outline { position: sticky; top: calc(var(--chrome) + 16px); max-height: calc(100vh - var(--chrome) - 32px);
@@ -590,7 +593,7 @@ const bytes = n => (n === null || n === undefined ? ""
    Answers already seen are kept in localStorage against this snapshot's
    stamp, so coming back to a file paints it at once instead of flashing.
    A new snapshot has a new stamp, so nothing stale survives. */
-const store = { blame: new Map(), hl: new Map(), outline: new Map(), change: new Map() };
+const store = { blame: new Map(), hl: new Map(), outline: new Map(), change: new Map(), fileat: new Map() };
 const CACHE = "mochi-forge-cache";
 const CACHE_ITEM = 200000, CACHE_TOTAL = 3000000;
 let cache = { stamp: null, items: {} };
@@ -634,6 +637,38 @@ const hasColours = p => { const h = F() && F().hl; return Array.isArray(h) ? h.i
 const hlOf = p => (hasColours(p) ? want("hl", p, site().hlBase, ".json") : null);
 const outlineOf = p => (declCount(p) ? want("outline", p, site().outlineBase, ".json") : null);
 const editsOf = id => want("change", String(id), site().changeBase, ".json");
+/* A file's lines at a change, from the project's live forge (`GET /api/forge/file-at/C/F`, C16-R-fileat):
+   a change's snapshot never changes, so the answer is cached like the files above. */
+const fileAtOf = (c, f) => want("fileat", c + "/" + f, site().api ? site().api.replace(/\/$/, "") + "/api/forge/file-at/" : null, "");
+const fileAtOn = new Set();             // "C/F": the files whose context was asked for
+const gapShown = new Map();             // "C/F/i": [lines shown from the top, from the bottom] of gap i
+const CTX_STEP = 20;
+
+/* A change's diff of one file as the page draws it: the hunk rows (each added or removed line with
+   3 lines of context), and once the file at the change has loaded, the hidden lines between them as
+   gaps. The rows that are not removed are a sublist of the file's lines (`Forge.Site.diffOf_new`,
+   `hunkS_sublist`), so each gap is the file's lines between two rows. */
+function editItems(rows, file) {
+  if (!file) return rows.map(r => ({ row: r }));
+  const L = file.lines, at = new Map(L.map((l, i) => [l.id, i]));
+  const out = [];
+  let j = 0;
+  for (const r of rows) {
+    if (r.kind !== "removed") {
+      const k = at.get(r.id);
+      if (k === undefined || k < j) return rows.map(r => ({ row: r }));   // not this file's lines: no gaps
+      if (k > j) out.push({ gap: L.slice(j, k) });
+      j = k + 1;
+    }
+    out.push({ row: r });
+  }
+  if (j < L.length) out.push({ gap: L.slice(j) });
+  return out;
+}
+const lineEl = (kind, id, text) =>
+  el("div", { class: "ln " + (kind === "added" ? "ins" : kind === "removed" ? "del" : "keep") },
+    el("span", { class: "id mono" }, id),
+    el("span", { class: "mono" }, (kind === "added" ? "+ " : kind === "removed" ? "− " : "  ") + text));
 
 let corpus = "none";                       // none | loading | ready | an error
 function wantCorpus() {
@@ -1994,14 +2029,52 @@ function viewChange(main) {
         path ? link(blobHref(path, { lines: null }), el("span", { class: "mono" }, path))
              : el("span", { class: "mono muted" }, "inode " + e.inode),
         " ", el("span", { class: "muted" }, "+" + ins + " −" + del)));
+      const key = c.id + "/" + e.inode;
+      // a click redraws only this file's lines, not the page: a big change has thousands of rows
+      let pre = null;
+      const redraw = () => { const p = drawEdit(); if (pre) pre.replaceWith(p); pre = p; };
+      const ask = () => { fileAtOn.add(key); redraw(); };   // the answer's arrival redraws the page
+      const drawEdit = () => {
       const pre = el("div", { class: "edit code" });
-      for (const l of e.lines) {
-        if (l.kind === "kept") continue;
-        pre.append(el("div", { class: "ln " + (l.kind === "added" ? "ins" : "del") },
-          el("span", { class: "id mono" }, l.id),
-          el("span", { class: "mono" }, (l.kind === "added" ? "+ " : "− ") + l.text)));
-      }
-      if (ins + del) box.append(pre);
+      const fa = fileAtOn.has(key) ? fileAtOf(c.id, e.inode) : null;
+      const file = fa && fa.lines ? fa : null;
+      const offer = site().api && !file && !(fa && fa.fetchError);   // a failed load is said once, below
+      // before the file has loaded: a place to ask for it above, below, and where two context
+      // runs meet (a gap may be there); after: the gaps themselves, as GitHub shows them
+      const sep = (label, onclick) => el("div", { class: "gap" }, el("button", { class: "ghost", onclick }, label));
+      const items = editItems(e.lines, file);
+      if (offer) pre.append(sep(fa === "loading" ? "Loading…" : "⋯ Show context", ask));
+      let gi = 0;
+      items.forEach((it, n) => {
+        if (it.row) {
+          pre.append(lineEl(it.row.kind, it.row.id, it.row.text));
+          const nx = items[n + 1];
+          if (offer && nx && nx.row && it.row.kind === "kept" && nx.row.kind === "kept")
+            pre.append(sep("⋯", ask));
+          return;
+        }
+        const g = it.gap, gk = key + "/" + gi++;
+        const [a, b] = gapShown.get(gk) || [0, 0];
+        const show = (x, y) => () => { gapShown.set(gk, [x, y]); redraw(); };
+        for (const l of g.slice(0, Math.min(a, g.length))) pre.append(lineEl("kept", l.id, l.text));
+        const hid = g.length - a - b;
+        if (hid > 0) {
+          const bar = el("div", { class: "gap" }, el("span", {}, "⋯ " + hid + (hid === 1 ? " line" : " lines")));
+          if (hid > CTX_STEP) {
+            bar.append(el("button", { class: "ghost", title: "the next lines down", onclick: show(a + CTX_STEP, b) }, "↓ " + CTX_STEP));
+            bar.append(el("button", { class: "ghost", title: "the lines just above", onclick: show(a, b + CTX_STEP) }, "↑ " + CTX_STEP));
+          }
+          bar.append(el("button", { class: "ghost", onclick: show(g.length, 0) }, "Show all"));
+          pre.append(bar);
+        }
+        if (hid > 0 && b > 0) for (const l of g.slice(g.length - b)) pre.append(lineEl("kept", l.id, l.text));
+        if (hid <= 0) for (const l of g.slice(a)) pre.append(lineEl("kept", l.id, l.text));
+      });
+      if (offer && e.lines.length) pre.append(sep("⋯", ask));
+      if (fa && fa.fetchError) pre.append(el("div", { class: "gap" }, "The file did not load (" + fa.fetchError + ")."));
+      return pre;
+      };
+      if (ins + del) { redraw(); box.append(pre); }
       keys.append(box);
     }
     if (!edits.files.length) keys.append(el("div", { class: "pad muted" }, "It wrote no file."));
@@ -2032,7 +2105,7 @@ function viewHistory(main) {
   main.append(card);
   if (ids !== null) {
     caption(main, "The landed changes that wrote a file at or under this path, in store order. ",
-      "A path is matched through the tree's inodes, so a rename keeps its history.");
+      "A file keeps its history when it is renamed, and a path keeps the changes of a file deleted and created there again.");
   }
 }
 

@@ -22,6 +22,30 @@ target mochiFs pkg : System.FilePath := do
     (traceArgs := #["-O2", "-fPIC", "-Wall"])
   buildStaticLib (pkg.staticLibDir / nameToStaticLib "mochifs") #[obj]
 
+/-- C27 S1: read-only file mappings for the on-disk index (`c/mochi_mmap.c`,
+`Mochi/Disk/Mmap.lean`). Trusted; its contract is in `docs/TCB.md`. -/
+target mochiMmap pkg : System.FilePath := do
+  let src ← inputTextFile <| pkg.dir / "c" / "mochi_mmap.c"
+  let obj ← buildO (pkg.buildDir / "c" / "mochi_mmap.o") src
+    (weakArgs := #["-I", (← getLeanIncludeDir).toString])
+    (traceArgs := #["-O2", "-fPIC", "-Wall"])
+  buildStaticLib (pkg.staticLibDir / nameToStaticLib "mochimmap") #[obj]
+
+/-- The mmap-backed index (C27 S1). Its own library: a module with `@[extern]`
+accessors needs `mochiMmap` linked, so `Mochi` (imported by every executable)
+does not import it until the daemon does. -/
+@[default_target]
+lean_lib MochiDisk where
+  roots := #[`Mochi.Disk.Mmap, `Mochi.Disk.IxFmt]
+
+/-- The mmap shim's differential test (test driver, not shipped). -/
+lean_lib MmapCheckLib where
+  roots := #[`MmapCheck]
+
+lean_exe mmapcheck where
+  root := `MmapCheckMain
+  moreLinkObjs := #[mochiMmap]
+
 lean_exe mochi where
   root := `Main
   moreLinkObjs := #[mochiFs]
@@ -102,7 +126,7 @@ target coveLinkC pkg : System.FilePath := do
 
 /-- `cove-link`'s modules outside the proofs (the Codex app-server client, UDP, the shim's Lean side). -/
 lean_lib CoveLinkIO where
-  roots := #[`CoveLink.Rpc, `CoveLink.Udp, `CoveLink.Sys, `CoveLink.Hold, `CoveLink.TestRelay, `CoveLink.Link]
+  roots := #[`CoveLink.Rpc, `CoveLink.Udp, `CoveLink.Sys, `CoveLink.Predict, `CoveLink.Hold, `CoveLink.TestRelay, `CoveLink.Link]
 
 /-- Tests of every function in the C shim (`docs/TCB.md`, "cove-link"). -/
 lean_exe linkshim_test where

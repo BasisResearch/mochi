@@ -32,7 +32,8 @@ def retryActsH (inp : Input) (json : Bool) (ws dir : String) (o l : Bytes) (st :
     (if json then [] else match b with
       | .change _ => [say s!"change {c} submitted\n", say s!"change {c} landed\n"]
       | .head _ => [say s!"change {c} landed\n"]) ++
-    landReplyOfO inp json ws dir c extraH [] true (reportDataOnH st (HotIx.build st) c)
+    landReplyOfO inp json ws dir c extraH (p4Dropped st (preSt st) inp.files b c) true
+      (reportDataOnH st (HotIx.build st) c)
   else retryActs inp json ws dir o l b c extra
 
 theorem storePrefix_end {o l : Bytes} {c : ChangeId} (h : (storePrefix o l c).2 = l) :
@@ -75,6 +76,9 @@ theorem retryActsH_eq (hF : NoCollisionF) (hR : NoCollisionR) {o l : Bytes} {rd0
     rw [h]
     dsimp only
     rw [reportDataOnH_eq htw h c]
+    have hd : retryDropped inp b c o l = p4Dropped st (preSt st) inp.files b c := by
+      unfold retryDropped; rw [h]
+    rw [hd]
     cases hr : reportDataOn st c with
     | error e => rfl
     | ok x =>
@@ -82,8 +86,8 @@ theorem retryActsH_eq (hF : NoCollisionF) (hR : NoCollisionR) {o l : Bytes} {rd0
       obtain ⟨h1, h2, h3⟩ := reportDataOn_ok hr
       dsimp only at h1 h2 h3
       subst h1
-      rw [landReplyOfO_eq (d := ⟨o, l⟩) htw h h2 h3 r inp json ws dir c extraH hxH [] true]
-      exact landReplyOf_congr inp json ws dir c [] true st' c' r (hE c' r)
+      rw [landReplyOfO_eq (d := ⟨o, l⟩) htw h h2 h3 r inp json ws dir c extraH hxH _ true]
+      exact landReplyOf_congr inp json ws dir c _ true st' c' r (hE c' r)
   · rfl
 
 /-! ## The extras -/

@@ -5,7 +5,8 @@
 # byte-identical), must print exactly the original reply and exit code, and
 # must move the base to the original change. Checked right after the
 # landing, after other agents landed meanwhile, for `resolve`, for a head
-# workspace after main moved, and remotely through mochid.
+# workspace after main moved, for a landing P4 rewrote (D17), and remotely
+# through mochid.
 # Usage: tools/remote/retry_test.sh   (after `lake build mochi mochid`)
 set -e
 R=$(cd "$(dirname "$0")/../.." && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi
@@ -62,6 +63,31 @@ hook=nohook
 cnt=$(cd L && $M log | wc -l)
 echo "local retries: $n, none landed again, replies identical ($cnt changes)"
 
+# a landing P4 rewrote (D17): main proved t0 meanwhile, the workspace proves it
+# differently (P4 restores main's proof) and proves t1; its retry is recognised
+mkdir P psrc
+printf 'namespace D\n\ntheorem t0 : 0 = 0 := by\n  sorry\n\ntheorem t1 : 1 = 1 := by\n  sorry\n\nend D\n' > psrc/D.lean
+(cd P && $M init >/dev/null && $M snapshot --agent setup ../psrc >/dev/null &&
+  $M workspace new p1 --base 1 >/dev/null && $M workspace new p2 --base 1 >/dev/null)
+p4proof() { python3 - "$1" "$2" "$3" <<'PY'
+import sys
+f, who, ts = sys.argv[1], sys.argv[2], sys.argv[3].split(",")
+t = open(f).read()
+for i in ts:
+    t = t.replace(f"theorem t{i} : {i} = {i} := by\n  sorry", f"theorem t{i} : {i} = {i} := by\n  exact rfl -- {who}")
+open(f, "w").write(t)
+PY
+}
+p4proof P/ws/p1/D.lean p1 0
+(cd P && $M land --intent "p1 t0" p1 >/dev/null)
+mkdir -p P4R && cp -R P/.mochi P4R/.mochi                      # the store before p2, for the remote case
+p4proof P/ws/p2/D.lean p2 0,1
+SD=P; hook=nohook
+retry P p2 land --intent "p2 proofs" p2 --json
+case "$o1" in *'"p4_dropped":[]'*) fail "P4 did not rewrite the landing (the test needs it to)";; esac
+grep -q 'exact rfl -- p1' P/ws/p2/D.lean 2>/dev/null || (cd P && $M show D.lean | grep -q 'exact rfl -- p1') || fail "P4 did not keep main's proof"
+echo "P4 retry: ok"
+
 # remotely, through mochid
 mkdir S C; cp -R L/.mochi S/.mochi; SD=S
 PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT
@@ -71,4 +97,14 @@ for i in $(seq 50); do grep -q ready inetd.log 2>/dev/null && break; sleep 0.1; 
 echo '# dave' >> C/ws/dave/main.py
 retry C dave land dave --json --remote $URL
 echo "remote retry: ok"
+# a landing P4 rewrote, retried through mochid (D17)
+kill $PID; PID=
+SD=P4R; PORT=$((PORT + 1)); URL=http://127.0.0.1:$PORT
+python3 "$R/tools/remote/inetd.py" "$B/mochid" "$T/P4R" $PORT > inetd2.log 2>&1 & PID=$!
+for i in $(seq 50); do grep -q ready inetd2.log 2>/dev/null && break; sleep 0.1; done
+mkdir C2; (cd C2 && $M workspace new q --base 1 --remote $URL >/dev/null)
+p4proof C2/ws/q/D.lean q 0,1
+retry C2 q land --intent "q proofs" q --json --remote $URL
+case "$o1" in *'"p4_dropped":[]'*) fail "remote: P4 did not rewrite the landing";; esac
+echo "remote P4 retry: ok"
 echo PASS

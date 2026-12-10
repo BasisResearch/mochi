@@ -241,6 +241,25 @@ The build reads the landings' flags only from mochid's kept table
 without one (`forge_view.py` does, for local stores). `MOCHI_CALL_CAP` caps each
 mochi call's address space (`mochi-after-land`: 20G), so one that outgrows it
 fails alone.
+`Forge/FileAt.lean`, `Remote/FileAtR.lean` (C16-R-fileat, step 2 of (b)):
+`GET /api/forge/file-at/C/F[?from=A&to=B]` answers file `F` in change `C`'s own
+snapshot (`fileAt`, the live lines of the placement `diffOf` makes), from the
+daemon's grouped writers of that one file (`fileAtJF_eq`, `reply_ok`). The diff's
+rows that are not removed are those lines (`diffOf_new`), so a change page draws
+its hunks with their context and, asked, the hidden lines between them
+("Show context", then ↓ 20 / ↑ 20 / Show all), as GitHub does. On Cove one
+request takes 20 ms (median) and the daemon grows by 115 MB over 65 requests.
+`forge_site.py --api NAME=URL` gives a project page its live forge.
+`Forge/Follow.lean`, `Remote/HistoriesP.lean` (C16-R-follow, option (b)): a
+path's history follows the path, not the inode. `Views.historyP` lists the
+landed changes that wrote a file ever given a path at or under it (each place a
+`mk` or `mv` op put it, under each path its parent was ever given), so a file
+deleted and created again keeps its earlier changes, as a log of a path does in
+other version control; `history_sub_historyP`: nothing `history` lists is lost.
+`mochi forge histories-path` and `GET /api/forge/histories-path` answer every
+live path's (`historiesPIx_eq`: one pass over the tree ops, the keys under each
+prefix in a map, one lookup per single-key path); the site's history pages use
+it. Mochi copy: coord/tasks.json 15 -> 89 changes.
 
 **Plan: the site answer at any size (C16-R-scale and page-build cost; landspeed,
 2026-12-10).** Measured with the per-part benchmark on scratch copies: Mochi

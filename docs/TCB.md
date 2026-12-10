@@ -436,7 +436,7 @@ Trusted about Lake, Lean and git (checked, not proved):
 
 ## `cove-link`: the C shim (`spec/c/cove_link.c`; D6, `docs/link-protocol.md` §7)
 
-The lead decided D6 (2026-12-09): the C shim is trusted, limited to pty creation, raw termios and Unix sockets, plus reading, writing and closing the descriptors they return. Nothing else is in C. Every call is made again on `EINTR`, and every descriptor is close-on-exec except the pty's slave in the child. Every function is exercised by `lake exe linkshim_test` (`spec/LinkShimTest.lean`).
+The lead decided D6 (2026-12-09): the C shim is trusted, limited to pty creation, raw termios and Unix sockets, plus reading, writing and closing the descriptors they return. Nothing else is in C. Added under D6's rules for L3's keystroke latency (2026-12-10): the daemons' UDP sockets (`cove_udp_*`, blocking calls in the calling thread, so a datagram costs one system call and no hand-off to an event loop), a write that never blocks (`cove_fd_write_some`), and `poll` with a wake pipe (`cove_poll`, `cove_pipe`), so one thread waits for many channels. Every call is made again on `EINTR`, and every descriptor is close-on-exec except the pty's slave in the child. Every function is exercised by `lake exe linkshim_test` (`spec/LinkShimTest.lean`).
 
 | Function (Lean name) | Contract |
 |---|---|
@@ -453,6 +453,12 @@ The lead decided D6 (2026-12-09): the C shim is trusted, limited to pty creation
 | `cove_unix_listen` (`unixListen`) | A listening Unix stream socket at `path`, replacing a stale file, with mode 0600 (created under `umask 077`). |
 | `cove_unix_accept` (`unixAccept`) | The next connection and its peer's uid (`getpeereid` on macOS, `SO_PEERCRED` on Linux). |
 | `cove_unix_connect` (`unixConnect`) | Connects to the Unix socket at `path`, with `SO_NOSIGPIPE` where the OS has it. |
+| `cove_udp_bind` (`udpBindRaw`) | A close-on-exec IPv4 UDP socket bound to `ip:port` (host order; port 0: any). |
+| `cove_udp_send` (`udpSendRaw`) | One datagram of all of `data` to `ip:port`. |
+| `cove_udp_recv` (`udpRecvRaw`) | Blocks for the next datagram: 6 bytes of its sender (IPv4 address, port; big-endian), then at most `n` bytes of it (a longer one is cut). |
+| `cove_fd_write_some` (`fdWriteSome`) | As much of `data` from `off` as the socket takes now, never blocking; 0 if it is full (or `off` is at the end). On macOS, where a Unix stream `send` with `MSG_DONTWAIT` still blocks when the data is larger than the room (measured), it sends only when `poll` reports room, and at most the send low-water mark. |
+| `cove_pipe` (`pipeRaw`) | A pipe, both ends close-on-exec, as `(read << 32) \| write`. |
+| `cove_poll` (`pollRaw`) | `poll` for reading on descriptors given as little-endian `uint32`s, for at most `timeout` ms (`0xFFFFFFFF`: no limit); one byte per descriptor, 1 if it is readable, at end of file or in error. |
 
 Errors are Lean IO errors that carry the `errno` and a name, never NULL: Lean's decoder dereferences the name for some errnos, which crashed the first test run.
 
@@ -476,6 +482,40 @@ only cost compression, never data: a segment is kept only if the decoder gives b
 exactly its input. What remains trusted for data is the decoder as compiled, which is the
 proved code plus the C primitives in the first row.
 
+## The file mappings (`spec/c/mochi_mmap.c`, C27 S1)
+
+The on-disk index is read in place through read-only mappings
+(`Mochi/Disk/Mmap.lean`). A mapping is logically its bytes, `Mmap.model`
+(an `opaque` constant, not an axiom). Each accessor is an `@[extern]` definition
+whose Lean body is its meaning over those bytes, so every read written with them
+is the same read over `model`, and the index reads are proved equal to the spec
+over the files' bytes (`IxFmt.changeAtM_eq`, then `ChangeIx.changeAt_eq`). The
+shim is trusted to keep this contract:
+
+* `mochi_mmap_open path`: maps the file read-only (`PROT_READ`, `MAP_SHARED`);
+  `model` of the result is the file's bytes at open, and the size is fixed then.
+  An empty file maps nothing. Errors are `IO` errors naming the path.
+* `size m` = `model.size`; `u8 m i` = byte `i`, 0 past the end; `u64 m i` = the
+  little-endian u64 at `i` when `[i, i+8)` is inside, else 0; `slice m i n` =
+  `model.extract i (i+n)` (bounds clamped; the only copy out of a mapping);
+  `eqAt m i n b` = whether that slice is `b`, by `memcmp` in place;
+  `model m` = a copy of the whole file (tests only).
+* A `Nat` offset or length that is not a machine word is treated as past the end
+  of any file (`UINT64_MAX`), which is what the bodies say.
+* The mapping lives as long as the Lean object; the finalizer unmaps it.
+* Assumption on the files: they are append-only while mapped, so the bytes
+  under the size do not change. Truncation (`mochi recover` cutting a torn tail)
+  happens only under the store lock before any mapping of that file is opened;
+  truncating a mapped file would make a later read past the new end a SIGBUS.
+
+Tests: `mmapcheck` compares every accessor with its Lean body (through
+`sliceRef`, proved equal to the body, because Lean's runtime `ByteArray.extract`
+panics on offsets that are not machine words) on random, truncated and
+bit-flipped files and on the stores' files, and `changeAtM` with the loaded
+state for every change of Cove and Mochi; mutating the shim's bounds makes it
+fail. `tools/mmap/mmap_asan.sh` builds the shim with AddressSanitizer and
+UndefinedBehaviorSanitizer and drives every entry point over the same files.
+
 ## Test drivers (not shipped)
 
 `spec/GitTest.lean` (`gittest`), `spec/ImplCheck.lean` (`impl_check`, the
@@ -485,8 +525,9 @@ randomised differential checks), `spec/Prof.lean` (`prof`, phase timings) and
 `spec/FactsCheck.lean` (`factscheck`, C17's axiom, text-reader and
 incrementality checks), `spec/ReadCheck.lean` (`readcheck`, the capture hook's
 read set), `spec/MogiProf.lean` (`mogiprof`, import timings), `spec/HistDump.lean`
-(`histdump`, the compression benchmark's layouts) and `spec/LinkShimTest.lean`
-(`linkshim_test`, the Cove link shim's tests) read files and print results; they
+(`histdump`, the compression benchmark's layouts) `spec/LinkShimTest.lean`
+(`linkshim_test`, the Cove link shim's tests) and `spec/MmapCheck.lean` with
+`spec/MmapCheckMain.lean` (`mmapcheck`, the mmap shim's differential tests, with `tools/mmap/`) read files and print results; they
 are evidence, not part of any binary.
 
 `@[csimp]` lemmas (`LSnap.apply_eq_applyF`, `FState.submit_eq_submitF`,

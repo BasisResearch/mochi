@@ -1054,15 +1054,74 @@ def undecidedMsg (us : List (Nat × List String)) : String :=
     "Write what all sides meant (sides under .mochi/conflicts/; a second entry at one path is NAME~F<inode>), " ++
     "then mochi resolve F<n> ... --workspace WS naming each; or move your work to a workspace on a main without them"
 
-/-- The landed change a landing by `ag` with intent `it` on base `b` of the
-workspace `files` would repeat, if any: the first on `main`. -/
-def priorLanding (st : FState) (ag it : String) (b : Base) (files : List (List String × Bytes)) :
-    Option ChangeId :=
+/-- The record that lands change `i`. -/
+def isLandOf (i : ChangeId) : Record Cli.Hash → Bool
+  | .land j => j == i
+  | _ => false
+
+/-- The state just before change `i` landed (D17), from this state alone: its
+own log before the record preceding `i`'s `land` (the landing's `submit`, in the
+same batch), replayed on its objects. -/
+def preSt (st : FState) (i : ChangeId) : Option FState :=
+  match st.log.findIdx? (isLandOf i) with
+  | some (k + 1) => ((st.log.take k).foldlM FState.replay { (default : FState) with objs := st.objs }).toOption
+  | _ => none
+
+/-- P4's rewrite of the workspace on a loaded state (`p4FilesOn`, which follows). -/
+def p4On (st : FState) (files : List (List String × Bytes)) (on : Option ChangeId) :
+    List (List String × Bytes) × List (List String × String) :=
+  match on with
+  | some b => if st.mainSet.contains b then p4Rebase (st.changeView b) st.headView files else (files, [])
+  | none => (files, [])
+
+/-- Change `i`'s snapshot is the workspace `files` as P4 rewrote it (it changed
+something) on `s0`, the state the landing was planned on (D17). -/
+def p4LandedOn (st : FState) (s0 : Option FState) (i : ChangeId) (b : Base)
+    (files : List (List String × Bytes)) : Bool :=
+  match s0 with
+  | some s0 =>
+    let pr := p4On s0 files (baseOn s0 b).1
+    !pr.2.isEmpty && viewFiles (st.changeView i) == some (mkWorkspace pr.1)
+  | none => false
+
+/-- Snapshot files `F` can be workspace `W` as P4 rewrote it: the same paths and
+the same files but for Lean files (P4 rewrites only those, `p4Rebase_paths`). A
+cheap test before redoing P4 on the state before the landing. -/
+def p4Shape (F W : List (List String × Bytes)) : Bool :=
+  F.map (·.1) == W.map (·.1) &&
+    F.filter (fun x => !Search.isLeanPath x.1) == W.filter (fun x => !Search.isLeanPath x.1)
+
+/-- `priorLanding` with the state before each landing given by `pre` (`preSt`,
+or one the caller holds: `priorLandingW_eq`). -/
+def priorLandingW (st : FState) (pre : ChangeId → Option FState) (ag it : String) (b : Base)
+    (files : List (List String × Bytes)) : Option ChangeId :=
   let W := mkWorkspace files
   st.main.toList.find? fun i => match st.changes[i]? with
     | some c => c.info.agent == ag && c.info.intent == it && c.deps == baseDeps b &&
-        viewFiles (st.changeView i) == some W
+        (match viewFiles (st.changeView i) with
+         | some F => F == W || (p4Shape F W && p4LandedOn st (pre i) i b files)
+         | none => false)
     | none => false
+
+/-- The landed change a landing by `ag` with intent `it` on base `b` of the
+workspace `files` would repeat, if any: the first on `main` whose snapshot is
+the workspace, or the workspace as P4 rewrote it when that landing was planned
+(D17: a landing P4 rewrote is recognised when retried). -/
+def priorLanding (st : FState) (ag it : String) (b : Base) (files : List (List String × Bytes)) :
+    Option ChangeId :=
+  priorLandingW st (preSt st) ag it b files
+
+/-- The state before each landing for the landing check: `st`, the state the
+landing `cid` was planned on, for `cid` when `st2`'s log is `st`'s with
+`cid`'s two records after it and no earlier `land` of `cid` (checked; then it is
+`preSt st2 cid` but for the objects, which P4 does not read: `preHint_eq`);
+else `preSt st2`. Saves the landing check a replay of the store. -/
+def preHint (st st2 : FState) (cid : ChangeId) : ChangeId → Option FState := fun i =>
+  if i == cid && !(st.log.any (isLandOf cid)) &&
+      (match st2.log.drop st.log.length with
+       | [x, y] => isLandOf cid y && !isLandOf cid x
+       | _ => false) then some st
+  else preSt st2 i
 
 /-- The bytes a command appends to store file `f` (as `Crash.batchOf` collects them). -/
 def appendedTo (f : String) (acts : List Action) : Bytes :=
@@ -1081,19 +1140,20 @@ def storePrefix (o l : Bytes) (cid : ChangeId) : Bytes × Bytes :=
   | some i => (o, frames (recs.take (i + 1)))
 
 /-- `landWith`, made only if a retry of it would find it: otherwise refused
-(no batch). Not checked when P4 changed the workspace (its snapshot is then
-not the workspace). -/
+(no batch). Checked for every landing, P4's included (D17: `priorLanding` finds a
+landing P4 rewrote by the rewrite on the state before it; the check gives that
+state, `preHint`). -/
 def landChecked (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (st : FState) (dir ag it : String)
     (rd : List (List String)) (b : Base) (on : Option ChangeId) (cid : ChangeId)
     (extra : FState → List (Change R) → Change R → Report → List Action × List (String × J) × Nat) : List Action :=
   let acts := landWith inp json ws o l dir ag it rd on cid extra
   let x := appendedTo objFile acts
   let y := appendedTo logFile acts
-  if (x.isEmpty && y.isEmpty) || !(p4Files o l inp.files on).2.isEmpty then acts else
+  if x.isEmpty && y.isEmpty then acts else
   -- the store after the landing, without replaying the store before it (`load_append`)
   match st.extend (readLog x) (readLog y) with
   | .ok st2 =>
-    if priorLanding st2 ag it b inp.files = some cid then acts
+    if priorLandingW st2 (preHint st st2 cid) ag it b inp.files = some cid then acts
     else failA json "internal error: a retry would not recognise this landing; nothing was changed"
   | .error e => failA json s!"internal error: the landing does not load ({e}); nothing was changed"
 
@@ -1117,10 +1177,10 @@ def landCheckedF (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (st : F
   let acts := landWithP inp json ws o l dir ag it rd on cid extra pr
   let x := appendedTo objFile acts
   let y := appendedTo logFile acts
-  if (x.isEmpty && y.isEmpty) || !pr.2.isEmpty then acts else
+  if x.isEmpty && y.isEmpty then acts else
   match st.extend (readLog x) (readLog y) with
   | .ok st2 =>
-    if priorLanding st2 ag it b inp.files = some cid then acts
+    if priorLandingW st2 (preHint st st2 cid) ag it b inp.files = some cid then acts
     else failA json "internal error: a retry would not recognise this landing; nothing was changed"
   | .error e => failA json s!"internal error: the landing does not load ({e}); nothing was changed"
 
@@ -1315,10 +1375,10 @@ def landCheckedOn (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (st : 
   let acts := landWithOn inp json ws o l st dir ag it rd on cid extra pr
   let x := appendedTo objFile acts
   let y := appendedTo logFile acts
-  if (x.isEmpty && y.isEmpty) || !pr.2.isEmpty then acts else
+  if x.isEmpty && y.isEmpty then acts else
   match st.extend (readLog x) (readLog y) with
   | .ok st2 =>
-    if priorLanding st2 ag it b inp.files = some cid then acts
+    if priorLandingW st2 (preHint st st2 cid) ag it b inp.files = some cid then acts
     else failA json "internal error: a retry would not recognise this landing; nothing was changed"
   | .error e => failA json s!"internal error: the landing does not load ({e}); nothing was changed"
 
@@ -1536,6 +1596,22 @@ def withFields (inp : Input) (json : Bool)
               [("path", .str (pathStr p)), ("text", .str t)]))],
      max code (if fc.isEmpty then exitOk else exitFlagged))
 
+/-- The theorems P4 restored in landing `c` of workspace `files` on base `b`
+(the first reply's `p4_dropped`), for its retry: none when `c`'s snapshot is the
+workspace, else P4 again on the state before `c` (`pre c`, `preSt`) (D17). -/
+def p4Dropped (st : FState) (pre : ChangeId → Option FState) (files : List (List String × Bytes))
+    (b : Base) (c : ChangeId) : List (List String × String) :=
+  if viewFiles (st.changeView c) == some (mkWorkspace files) then [] else
+  match pre c with
+  | some s0 => (p4On s0 files (baseOn s0 b).1).2
+  | none => []
+
+/-- `p4Dropped` on the store `(o, l)`, loaded. -/
+def retryDropped (inp : Input) (b : Base) (c : ChangeId) (o l : Bytes) : List (List String × String) :=
+  match FState.load o l with
+  | .ok st => p4Dropped st (preSt st) inp.files b c
+  | .error _ => []
+
 /-- A retry: the reply of the landing of `c` on base `b`, from the store as it
 was just after it (with the snapshot's and merge's messages, as `landWith`
 prints them). -/
@@ -1545,7 +1621,7 @@ def retryActs (inp : Input) (json : Bool) (ws dir : String) (o l : Bytes) (b : B
   (if json then [] else match b with
     | .change _ => [say s!"change {c} submitted\n", say s!"change {c} landed\n"]
     | .head _ => [say s!"change {c} landed\n"]) ++
-  landReply inp json ws dir c extra [] true p.1 p.2
+  landReply inp json ws dir c extra (retryDropped inp b c p.1 p.2) true p.1 p.2
 
 /-- `resolve`'s extra: each named item's status after the landing, and its event. -/
 def resolveExtra (now : Nat) (ws : String) (ids : List String) (st : FState) (S : List (Change R)) (c : Change R)

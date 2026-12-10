@@ -92,11 +92,13 @@ run() { # arm command...
     COVE_LINK_DIR="$W/link" COVE_LINK_CARRIER_DIR="$W/carrier-$arm" "$@"
 }
 for arm in ${ARMS:-ssh link}; do
+  # ECHO_ARGS="N SECS PREDICT [BURST]": the keystroke echo test (cove_link_echo.py) instead.
+  if [ -n "${ECHO_ARGS:-}" ]; then drv="python3 $HERE/cove_link_echo.py $arm $ECHO_ARGS"
+  else drv="python3 $HERE/cove_link_storm.py $arm $N 20 $DROP 40"; fi
   if [ $arm = link ]; then
-    out=$(run link env COVE_LINK_HOSTS=stormhost COVE_LINK_BIN="$CL" COVE_LINK_ADDR=10.77.0.1 COVE_LINK_PORT=7767 \
-      python3 "$HERE/cove_link_storm.py" link "$N" 20 "$DROP" 40)
+    out=$(run link env COVE_LINK_HOSTS=stormhost COVE_LINK_BIN="$CL" COVE_LINK_ADDR=10.77.0.1 COVE_LINK_PORT=7767 $drv)
   else
-    out=$(run ssh python3 "$HERE/cove_link_storm.py" ssh "$N" 20 "$DROP" 40)
+    out=$(run ssh $drv)
   fi
   echo "$out"
   # Let the arm's processes go before the next.

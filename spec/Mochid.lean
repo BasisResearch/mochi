@@ -12,6 +12,7 @@ import Mochi.Hot.RefreshR
 import Mochi.Hot.BootRows
 import Mochi.Remote.PlanX
 import Mochi.Remote.PlanXH
+import Mochi.Remote.PlanXK
 import Mochi.Remote.Limits
 import Mochi.Remote.Projects
 import Mochi.Shell.Store
@@ -29,6 +30,8 @@ import Mochi.Remote.Bix
 import Mochi.Remote.SearchFl
 import Mochi.Remote.SearchOwn
 import Mochi.Remote.SearchG
+import Mochi.Remote.FileAtR
+import Mochi.Remote.HistoriesP
 import Mochi.Remote.Histories
 import Mochi.Remote.Bundle
 import Mochi.Remote.Raws
@@ -138,7 +141,7 @@ before any system call for it).
 
 open Std.Async Std.Net
 open Mochi (Flag ChangeId)
-open Mochi.Impl.Agent (mainOf extendRows bootRows loadRows)
+open Mochi.Impl.Agent (mainOf extendRows bootRows loadRows PreK)
 
 structure Job where
   now : Nat
@@ -200,6 +203,9 @@ structure Daemon where
   prov : Bool
   /-- the flags table kept for the latest snapshot that needed it (C27-M (b), `FlagsKept`) -/
   flags : IO.Ref (Option FlagsKept)
+  /-- the snapshot before the last landing and that landing's batch (C27-P3-D, `PreK.ofSnap`):
+  a retry of that landing takes its field report's state from it (`planOnXK`) -/
+  kept : IO.Ref (Option PreK)
 
 def wallMs : IO Nat := return (← Std.Time.Timestamp.now).toMillisecondsSinceUnixEpoch.toInt.toNat
 
@@ -375,18 +381,22 @@ stands for. Each with a retried landing answered with its first reply's extra
 and refresh's sides (`planOnX`, C15c-R2; `planOnX_planOn`: the same batch), the
 retry on the hot reply under the gate (`planOnXH`, C27-P3; `planOnXH_eq`). With
 the table, a refresh across several heads reads the merged state's open landings
-from the table extended by the merge (`planOnBRR`, C27-P4; `planOnBRR_eq`: `planOnBR`'s plan). -/
-def mkOf (prov : Bool) : Option (List (ChangeId × List Flag)) → Nat → Req → SnapB → Plan
-  | some rows => planOnXH prov (some rows) (planOnBRR prov rows)
-  | none => planOnXH prov none (planOnBH prov)
+from the table extended by the merge (`planOnBRR`, C27-P4; `planOnBRR_eq`: `planOnBR`'s plan).
+A retry's state before its landing is taken from `kept`, the snapshot before the
+last landing with that landing's batch, when it is that landing's (`planOnXK`,
+C27-P3-D; `planOnXK_eq`: `planOnXH`'s plan, as `kept` describes the snapshot: the
+daemon's next snapshot is `S0.after p`, `daemon_snaps`, and `PreK.ofSnap_ok`). -/
+def mkOf (prov : Bool) : Option (List (ChangeId × List Flag)) → Option PreK → Nat → Req → SnapB → Plan
+  | some rows, kept => planOnXK prov (some rows) kept (planOnBRR prov rows)
+  | none, kept => planOnXK prov none kept (planOnBH prov)
 
 /-- Interpret the daemon machine on the worker thread. `cur` is the landing
 being answered. A landing is planned with `mk rows`, `rows` the table of the
 snapshot it is planned on (`rowsFor`); every other step does not plan
 (`dNext_congr`). -/
-partial def worker (d : Daemon) (mk : Option (List (ChangeId × List Flag)) → Nat → Req → SnapB → Plan) (s : DStateB)
+partial def worker (d : Daemon) (mk : Option (List (ChangeId × List Flag)) → Option PreK → Nat → Req → SnapB → Plan) (s : DStateB)
     (cur : Option Job) : IO Unit := do
-  match dNextB (mk none) s with
+  match dNextB (mk none none) s with
   | .call x k => worker d mk (k (← sys x)) cur
   | .emit _ k => worker d mk k cur
   | .recv _ k => worker d mk k cur
@@ -421,7 +431,7 @@ partial def worker (d : Daemon) (mk : Option (List (ChangeId × List Flag)) → 
         | some S => rowsFor d S true
         | none => pure none
       else pure none
-    let k := match dNextB (mk rows) s with
+    let k := match dNextB (mk rows (← d.kept.get)) s with
       | .wait k' => k'
       | _ => k
     -- the plan is computed by this task, while `planning` is set (the caps apply)
@@ -436,11 +446,15 @@ partial def worker (d : Daemon) (mk : Option (List (ChangeId × List Flag)) → 
     else worker d mk s' (some job)
   | .publish S k =>
     d.snap.set (some S)
+    d.kept.set none
     -- the flags table from `.mochi-flags`, if it is there (`rowsFor`; no replay at boot)
     discard <| rowsFor d S false
     worker d mk k cur
   | .deliver p S k =>
     discard <| performAll p.server
+    -- the snapshot before this landing and its batch (`PreK.ofSnap`); no batch: `S` is the same snapshot
+    if let some b := p.batch then
+      d.kept.set (match ← d.snap.get with | some S0 => PreK.ofSnap S0 b | none => none)
     d.snap.set (some S)
     if let some j := cur then j.answer.resolve (renderB j.rt p.reply)
     -- bring the flags table up to the new snapshot, after the answer, if no replay is needed (`rowsFor`)
@@ -605,6 +619,21 @@ def handle (d : Daemon) (c : TCP.Socket.Client) : IO Unit := do
         sendCloseB c (HeadCk.ckStreamReplyB S.hollow fl)
         endReq d rid "/api/headck?stream" "answered"
         return
+      if HistoriesPR.isGet h then
+        -- every live path's full history (`HistoriesPR.text_eq`: `Views.historiesP`), from the index
+        let some S ← d.snap.get | sendClose c (busy "the store is not loaded yet\n")
+        let rid ← beginReq d "historiesP" true
+        sendCloseB c (HistoriesPR.reply S.st (← rixFor d S))
+        endReq d rid "/api/forge/histories-path" "answered"
+        return
+      if let some (cid, f, fr, to) := FileAtR.parse h then
+        -- a file's lines at a change, for the viewer's expand context (`FileAtR.reply_ok`:
+        -- `Forge.Site.fileAtJ`, from the grouped writers of that one file)
+        let some S ← d.snap.get | sendClose c (busy "the store is not loaded yet\n")
+        let rid ← beginReq d "fileat" true
+        sendCloseB c (FileAtR.reply S.st (← bixgFor d S) cid f fr to)
+        endReq d rid "/api/forge/file-at" "answered"
+        return
       if HeadCk.isCkGet h then
         -- a head clone: main's checkpoint, from the flattened lines (`HeadCk.ckBody_ok`)
         let some S ← d.snap.get | sendClose c (busy "the store is not loaded yet\n")
@@ -723,7 +752,8 @@ def serve (args : List String) : IO UInt32 := do
   let bix ← IO.mkRef (none : Option Flat.Bix)
   let bixg ← IO.mkRef (none : Option Flat.BixG)
   let flags ← IO.mkRef (none : Option FlagsKept)
-  let d : Daemon := { L := limitsOf args, tok := tok, load, snap, jobs, planning, reading, nextId, active, rix, flat, bix, bixg, prov := args.contains "--hot", flags }
+  let kept ← IO.mkRef (none : Option PreK)
+  let d : Daemon := { L := limitsOf args, tok := tok, load, snap, jobs, planning, reading, nextId, active, rix, flat, bix, bixg, prov := args.contains "--hot", flags, kept }
   let _ ← IO.asTask (prio := .dedicated) (worker d (mkOf d.prov) dInitB none)
   -- boot (recovery) runs on the worker; serve once the first snapshot is published
   let mut waited := 0

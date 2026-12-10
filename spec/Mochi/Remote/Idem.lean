@@ -1,5 +1,6 @@
 import Mochi.Remote.Proof
 import Mochi.Impl.Agent.CliProof
+import Mochi.Impl.Agent.PreHint
 
 /-!
 # Landing twice is landing once (C18)
@@ -95,16 +96,15 @@ theorem batchOf_readLog {acts : List Action} {b : Crash.Batch} {msgs : List Acti
       exact ⟨rfl, rfl⟩
     · cases h
 
-/-- A checked landing with a batch is found again on the store with the batch
-appended (unless P4 rewrote the workspace). -/
-theorem checked_found {inp : Input} {json : Bool} {ws : String} {o l : Bytes} {dir ag it : String}
+/-- **A checked landing with a batch is found again** on the store with the batch
+appended, P4's included (D17). -/
+theorem checked_found_all {inp : Input} {json : Bool} {ws : String} {o l : Bytes} {dir ag it : String}
     {rd : List (List String)} {b : Base} {on : Option ChangeId} {cid : ChangeId}
     {extra : FState → List (Change R) → Change R → Report → List Action × List (String × Forge.Json.J) × Nat}
     {bt : Crash.Batch} {msgs : List Action} {st : FState} (hst : FState.load o l = .ok st)
     (h : Crash.batchOf (landChecked inp json ws o l st dir ag it rd b on cid extra) = (some bt, msgs)) :
-    (p4Files o l inp.files on).2 ≠ [] ∨
-      ∃ st2, FState.load (o ++ frames bt.objs) (l ++ frames bt.recs) = .ok st2 ∧
-        priorLanding st2 ag it b inp.files = some cid := by
+    ∃ st2, FState.load (o ++ frames bt.objs) (l ++ frames bt.recs) = .ok st2 ∧
+      priorLanding st2 ag it b inp.files = some cid := by
   revert h
   unfold landChecked
   dsimp only
@@ -112,22 +112,33 @@ theorem checked_found {inp : Input} {json : Bool} {ws : String} {o l : Bytes} {d
   intro h
   split at h
   · rename_i hc
-    simp only [Bool.or_eq_true, Bool.and_eq_true, Bool.not_eq_true', List.isEmpty_eq_false_iff] at hc
-    rcases hc with hc | hc
-    · have := batchOf_empty hc; rw [h] at this; cases this
-    · left; simpa using hc
+    simp only [Bool.and_eq_true] at hc
+    have := batchOf_empty hc; rw [h] at this; cases this
   · split at h
     · rename_i st2 hl
       split at h
       · rename_i hp
-        right
         obtain ⟨h1, h2⟩ := batchOf_readLog h
-        exact ⟨st2, by rw [load_append hst, h1, h2]; exact hl, hp⟩
+        refine ⟨st2, by rw [load_append hst, h1, h2]; exact hl, ?_⟩
+        rw [← priorLandingW_hint hst hl cid]
+        exact hp
       · have := batchOf_neutral (failA_all json "internal error: a retry would not recognise this landing; nothing was changed")
         rw [h] at this; cases this
     · rename_i e _
       have := batchOf_neutral (failA_all json s!"internal error: the landing does not load ({e}); nothing was changed")
       rw [h] at this; cases this
+
+/-- A checked landing with a batch is found again on the store with the batch
+appended (unless P4 rewrote the workspace; since D17 also then: `checked_found_all`). -/
+theorem checked_found {inp : Input} {json : Bool} {ws : String} {o l : Bytes} {dir ag it : String}
+    {rd : List (List String)} {b : Base} {on : Option ChangeId} {cid : ChangeId}
+    {extra : FState → List (Change R) → Change R → Report → List Action × List (String × Forge.Json.J) × Nat}
+    {bt : Crash.Batch} {msgs : List Action} {st : FState} (hst : FState.load o l = .ok st)
+    (h : Crash.batchOf (landChecked inp json ws o l st dir ag it rd b on cid extra) = (some bt, msgs)) :
+    (p4Files o l inp.files on).2 ≠ [] ∨
+      ∃ st2, FState.load (o ++ frames bt.objs) (l ++ frames bt.recs) = .ok st2 ∧
+        priorLanding st2 ag it b inp.files = some cid :=
+  .inr (checked_found_all hst h)
 
 /-- **Landing twice is landing once** (`mochi land`). -/
 theorem land_twice {ws : String} {ag : Option String} {it : String} {rd : List (List String)} {j : Bool}
@@ -219,6 +230,94 @@ theorem resolve_twice {ids : List String} {ws it : String} {rd : List (List Stri
     dsimp only
     rw [hfi, hf]
     rfl
+
+/-- **Landing twice is landing once** (`mochi land`), for every landing, P4's included (D17). -/
+theorem land_twice_all {ws : String} {ag : Option String} {it : String} {rd : List (List String)} {j : Bool}
+    {inp : Input} {o l : Bytes} {bt : Crash.Batch} {msgs : List Action}
+    (h : Crash.batchOf (runA (.land ws ag it rd j) inp o l) = (some bt, msgs))
+    (inp' : Input) (hfi : inp'.files = inp.files) (hb' : inp'.base = inp.base) :
+    ∃ st b, FState.load o l = .ok st ∧ Base.parse inp.base = some b ∧
+      runA (.land ws ag it rd j) inp' (o ++ frames bt.objs) (l ++ frames bt.recs) =
+         retryActs inp' j (wsId ws) (wsDir ws) (o ++ frames bt.objs) (l ++ frames bt.recs) b st.nextChange
+           (fun _ _ _ _ => ([], [], exitOk)) := by
+  have nf : ∀ (m : String), Crash.batchOf (failA j m) ≠ (some bt, msgs) := fun m e => by
+    have := batchOf_neutral (failA_all j m); rw [e] at this; cases this
+  unfold runA runAOn at h
+  cases hl : FState.load o l with
+  | error e => rw [hl] at h; exact absurd h (nf _)
+  | ok st =>
+  rw [hl] at h
+  dsimp only at h
+  split at h
+  · exact absurd h (nf _)
+  rename_i hdir
+  split at h
+  · exact absurd h (nf _)
+  rename_i b hb
+  split at h
+  · rename_i c _
+    have := retry_no_batch inp (ACmd.land ws ag it rd j).json (wsId ws) (wsDir ws) o l b c (fun _ _ _ _ => ([], [], exitOk)) (fun _ _ _ _ => rfl)
+    rw [h] at this; cases this
+  split at h
+  · exact absurd h (nf _)
+  split at h
+  · exact absurd h (nf _)
+  obtain ⟨st2, hl2, hf⟩ := checked_found_all hl h
+  refine ⟨st, b, rfl, hb, ?_⟩
+  unfold runA runAOn
+  rw [hl2]
+  dsimp only
+  rw [if_neg hdir, hb', hb]
+  dsimp only
+  rw [hfi, hf]
+  rfl
+
+/-- **Resolving twice is resolving once** (`mochi resolve`), for every landing, P4's included (D17). -/
+theorem resolve_twice_all {ids : List String} {ws it : String} {rd : List (List String)} {j : Bool}
+    {inp : Input} {o l : Bytes} {bt : Crash.Batch} {msgs : List Action}
+    (h : Crash.batchOf (runA (.resolve ids ws it rd j) inp o l) = (some bt, msgs))
+    (inp' : Input) (hfi : inp'.files = inp.files) (hb' : inp'.base = inp.base) :
+    ∃ st b, FState.load o l = .ok st ∧ Base.parse inp.base = some b ∧
+      runA (.resolve ids ws it rd j) inp' (o ++ frames bt.objs) (l ++ frames bt.recs) =
+         retryActs inp' j (wsId ws) (wsDir ws) (o ++ frames bt.objs) (l ++ frames bt.recs) b st.nextChange
+           (resolveExtra inp'.now (wsId ws) ids) := by
+  have nf : ∀ (m : String), Crash.batchOf (failA j m) ≠ (some bt, msgs) := fun m e => by
+    have := batchOf_neutral (failA_all j m); rw [e] at this; cases this
+  unfold runA runAOn at h
+  cases hl : FState.load o l with
+  | error e => rw [hl] at h; exact absurd h (nf _)
+  | ok st =>
+  rw [hl] at h
+  dsimp only at h
+  split at h
+  · exact absurd h (nf _)
+  rename_i hdir
+  split at h
+  · exact absurd h (nf _)
+  rename_i b hb
+  split at h
+  · rename_i c _
+    have := retry_no_batch inp (ACmd.resolve ids ws it rd j).json (wsId ws) (wsDir ws) o l b c
+      (resolveExtra inp.now (wsId ws) ids) (resolveExtra_all _ _ _)
+    rw [h] at this; cases this
+  split at h
+  · exact absurd h (nf _)
+  split at h
+  · exact absurd h (nf _)
+  split at h
+  · exact absurd h (nf _)
+  split at h
+  · exact absurd h (nf _)
+  obtain ⟨st2, hl2, hf⟩ := checked_found_all hl h
+  refine ⟨st, b, rfl, hb, ?_⟩
+  unfold runA runAOn
+  rw [hl2]
+  dsimp only
+  rw [if_neg hdir, hb', hb]
+  dsimp only
+  rw [hfi, hf]
+  rfl
+
 
 
 /-! ## Through `mochid`, and across a crash -/

@@ -23,6 +23,12 @@ namespace CoveLink.Sys
 @[extern "cove_unix_listen"] opaque unixListen (path : @& String) : IO UInt32
 @[extern "cove_unix_accept"] opaque unixAcceptRaw (fd : UInt32) : IO UInt64
 @[extern "cove_unix_connect"] opaque unixConnect (path : @& String) : IO UInt32
+@[extern "cove_udp_bind"] opaque udpBindRaw (ip : UInt32) (port : UInt16) : IO UInt32
+@[extern "cove_udp_send"] opaque udpSendRaw (fd ip : UInt32) (port : UInt16) (data : @& ByteArray) : IO Unit
+@[extern "cove_udp_recv"] opaque udpRecvRaw (fd n : UInt32) : IO ByteArray
+@[extern "cove_pipe"] opaque pipeRaw : IO UInt64
+@[extern "cove_poll"] opaque pollRaw (fds : @& ByteArray) (timeout : UInt32) : IO ByteArray
+@[extern "cove_fd_write_some"] opaque fdWriteSome (fd : UInt32) (data : @& ByteArray) (off : UInt32) : IO UInt32
 
 structure Pty where
   fd : UInt32
@@ -55,5 +61,36 @@ def ptySpawnEnv (argv : Array String) (cwd : String) (extra : List (String × St
 def getUid : IO UInt32 := do
   let o ← IO.Process.output { cmd := "id", args := #["-u"] }
   return o.stdout.trimAscii.toString.toNat!.toUInt32
+
+/-! ## Latency tracing (tests only: `COVE_LINK_TRACE=DIR`)
+
+Each process appends `<monotonic ns> <role> <tag>` lines to `DIR/<role>-<pid>`,
+at its hand-off points, for small messages only (keystrokes and their echo). -/
+
+initialize traceDir : Option String ← do
+  return (← IO.getEnv "COVE_LINK_TRACE").filter (· ≠ "")
+initialize traceRole : IO.Ref String ← IO.mkRef "?"
+initialize traceBuf : IO.Ref (Array String) ← IO.mkRef #[]
+initialize traceStarted : IO.Ref Bool ← IO.mkRef false
+
+/-- Opt-in timing trace (`COVE_LINK_TRACE=DIR`): lines kept in memory and
+written to `DIR/ROLE-PID` every 200 ms by a task of their own, so tracing
+costs little on the path it measures. -/
+def trace (tag : String) (size : Nat) : IO Unit := do
+  let some d := traceDir | return
+  if size > 300 then return
+  let t ← IO.monoNanosNow
+  let role ← traceRole.get
+  traceBuf.modify (·.push s!"{t} {role} {tag} {size}")
+  let first ← traceStarted.modifyGet fun b => (!b, true)
+  if first then
+    let file := s!"{d}/{role}-{← IO.Process.getPID}"
+    let _ ← IO.asTask (prio := .dedicated) do
+      repeat
+        IO.sleep 200
+        let ls ← traceBuf.modifyGet fun b => (b, #[])
+        unless ls.isEmpty do
+          try IO.FS.withFile file .append fun h => h.putStr (String.intercalate "\n" ls.toList ++ "\n")
+          catch _ => pure ()
 
 end CoveLink.Sys
