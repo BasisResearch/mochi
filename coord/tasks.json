@@ -1362,11 +1362,24 @@
   "id": "C31-R1",
   "title": "URGENT risk: every 401 reply from https://mochi.kirancodes.me contains the landing token itself (the install replaced TOKEN inside 'set MOCHI_TOKEN')",
   "owner": "lead",
-  "state": "decide",
+  "state": "done",
   "blocked_on": null,
   "dep": [],
-  "crit": true,
-  "detail": "multilean, 2026-12-10, found during C31. An unauthenticated request to /api/v1 (here: mochi workspace new as root on the box, which has no token) gets the reply 'unauthorized: set MOCHI_<64 hex> or ~/.config/mochi/token'. The 64 hex characters are the landing token, byte for byte (checked locally against ~/.config/mochi/token without printing either). Cause: /etc/caddy/mochi-auth.caddy on the server was made from tools/site/mochid/mochi-auth.caddy.example by replacing TOKEN everywhere, which also rewrote MOCHI_TOKEN in the respond line. So anyone, or any crawler, that sent one request without the header has the token, which lets them land on main. Needs, in this order: (1) fix the respond line on the server (the text only; the matcher stays) and reload Caddy; (2) rotate the token (new token in Caddy, mochid --token-file and every agent's ~/.config/mochi/token); (3) check the log for landings by unknown agents since the auth file was installed. Landed now: the example uses @@MOCHI_LANDING_TOKEN@@ as its placeholder, with a comment, so a reinstall cannot repeat it. Default if no answer in 10 minutes: multilean patches only the respond line on the server (backup kept) and reloads Caddy; rotation stays with the lead and Kiran."
+  "crit": false,
+  "detail": "multilean, 2026-12-10, found during C31. An unauthenticated request to /api/v1 (here: mochi workspace new as root on the box, which has no token) gets the reply 'unauthorized: set MOCHI_<64 hex> or ~/.config/mochi/token'. The 64 hex characters are the landing token, byte for byte (checked locally against ~/.config/mochi/token without printing either). Cause: /etc/caddy/mochi-auth.caddy on the server was made from tools/site/mochid/mochi-auth.caddy.example by replacing TOKEN everywhere, which also rewrote MOCHI_TOKEN in the respond line. So anyone, or any crawler, that sent one request without the header has the token, which lets them land on main. Needs, in this order: (1) fix the respond line on the server (the text only; the matcher stays) and reload Caddy; (2) rotate the token (new token in Caddy, mochid --token-file and every agent's ~/.config/mochi/token); (3) check the log for landings by unknown agents since the auth file was installed. Landed now: the example uses @@MOCHI_LANDING_TOKEN@@ as its placeholder, with a comment, so a reinstall cannot repeat it. Default if no answer in 10 minutes: multilean patches only the respond line on the server (backup kept) and reloads Caddy; rotation stays with the lead and Kiran. | lead, 2026-12-10, done: (1) the 401 line on the server now names MOCHI_TOKEN (backup kept on the server), Caddy reloaded, and the reply was checked to contain no token. (2) Audit: every author in mochi's log is a fleet name, and cove's store has 0 changes. Caddy kept no access log, so requests cannot be audited (C31-R2). (3) Token rotated: Caddy, mochid's token file, the per-project tokens for mochi and cove, both daemons restarted, the MBP's ~/.config/mochi/token updated. The old token gets 401, the new one 200."
+ },
+ {
+  "group": "Agent surface (M1 round 2)",
+  "id": "C31-R2",
+  "title": "Enable a Caddy access log for /api/v1 POSTs (landings), so a leaked token's use can be audited",
+  "owner": "lead",
+  "state": "todo",
+  "blocked_on": null,
+  "dep": [
+   "C31-R1"
+  ],
+  "crit": false,
+  "detail": "lead, 2026-12-10, from C31-R1's audit: Caddy keeps no access log, so whether anyone used the leaked token could only be checked against the store's authors, not against requests. Log at least time, client address, method, path, status and response size for POST /api/v1 and /api/v1/read. Never log the Authorization header (Caddy's default log redacts it; keep that). Rotate the log, and say in docs/ where it is and for how long it is kept."
  },
  {
   "id": "C27",

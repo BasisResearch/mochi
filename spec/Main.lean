@@ -14,7 +14,7 @@ import Mochi.Forge.Fast
 import Mochi.Shell.Store
 import Mochi.Shell.Disk
 import Mochi.Remote.Server
-import Mochi.Forge.SiteOut
+import Mochi.Forge.SitePl4
 import Std.Time
 import Mochi.Shell.BuildCache
 import Mochi.Shell.Toolchains
@@ -160,8 +160,9 @@ def forge (qs : List String) : IO UInt32 := do
     if ← f.pathExists then pure (some (← IO.FS.readFile f)) else pure none
   if qs == ["site"] || qs == ["site", "--no-flags"] then
     let kept ← readKept
-    -- `siteText` is `serveSitePS`'s answer as a string (`Forge.Site.serveSitePS_text`)
-    let serve := Mochi.Forge.Site.siteText (qs != ["site"]) kept
+    -- `siteTextD` is `siteText` (`Forge.Site.siteTextD_eq`, cursor placement), which is
+    -- `serveSitePS`'s answer as a string (`Forge.Site.serveSitePS_text`)
+    let serve := Mochi.Forge.Site.siteTextD (qs != ["site"]) kept
     unless ← pathExistsR mochiDir do
       (← IO.getStderr).putStr "error: no .mochi here (run `mochi init`)\n"; return 1
     let ck := (← readArr (inStore Mochi.Crash.headF)).toList
@@ -190,10 +191,11 @@ def forge (qs : List String) : IO UInt32 := do
         else pure none
       | none => pure none
     let ck := (← readArr (inStore Mochi.Crash.headF)).toList
-    -- `siteIncText` is `serveSiteIncFS`'s answer as a string (`Forge.Site.serveSiteIncFS_text`)
+    -- `siteIncTextD` is `siteIncText` (`Forge.Site.siteIncTextD_eq`), which is `serveSiteIncFS`'s
+    -- answer as a string (`Forge.Site.serveSiteIncFS_text`)
     let text : Bytes → Bytes → Option String × List Action := fun co cl =>
-      let r := match Mochi.Forge.Site.siteIncText noFlags kept prev ck cl none with
-        | (none, [.needObjects]) => Mochi.Forge.Site.siteIncText noFlags kept prev ck cl (some co)
+      let r := match Mochi.Forge.Site.siteIncTextD noFlags kept prev ck cl none with
+        | (none, [.needObjects]) => Mochi.Forge.Site.siteIncTextD noFlags kept prev ck cl (some co)
         | r => r
       (r.1, r.2.filterMap fun a => match a with | .act x => some x | _ => none)
     return ← runStoreT text

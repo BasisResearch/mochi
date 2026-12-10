@@ -202,6 +202,12 @@ answer as a string, or the same actions when there is none
 `Main.lean`, `runStore` and `runProc` with no batch). Peaks: kitty 1,000
 2.07 -> 0.56 GB, Mochi with flags 2.5 -> 1.6 GB, kitty 4,000 19 -> 5.1 GB;
 outputs identical.
+`Forge/SitePl4.lean`: placement on a cursor state (`CS`: ids and live marks in
+flat arrays split at a cursor, the ids as a set, position hints for both
+anchors), so an insert is a push after a short cursor move and a delete marks
+one line (`placeD_ok`: the same arrays as `placeB`; `siteTextD_eq`,
+`siteIncTextD_eq`). Kitty 4,000: 303 -> 178 s; Mochi with flags 13 s; outputs
+identical.
 
 **Plan: the site answer at any size (C16-R-scale and page-build cost; landspeed,
 2026-12-10).** Measured with the per-part benchmark on scratch copies: Mochi
