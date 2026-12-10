@@ -13,7 +13,9 @@ Checks, on histories where every landing that met an unseen block was rebased:
   clean: main's graggle is clean after every landing;
   order: main is the serial result: at each place, blocks in landing order,
          every proof edit applied, nothing else changed;
-  rebased snapshots delete nothing but the lines the agent itself replaced.
+  rebased snapshots delete nothing but the lines the agent itself replaced;
+  every rebased landing meets the hypotheses of `Rebased` in
+  spec/Mochi/Decl/Order.lean (`rebased_ok`), so the Lean theorem covers it.
 Mutants (each must fail somewhere): 'nosplice' (past grows, main's blocks are
 not spliced in), 'before' (own block spliced before main's), 'off' (no
 rebase: conflicts).
@@ -149,6 +151,18 @@ def run_history(rng, mode, script):
                 allowed = {ag['prove'][0]} if ag['prove'] else set()
                 if set(dels) - allowed and mode == 'A':
                     return 'bad_delete', stats
+            if rebase and mode == 'A' and not stats['overlap_unrebased']:
+                M = ops[:len(ops) - len(mine)]
+                dM = L.graggle(M)
+                serial = list(expected)
+                for (u, v), blk in ag['places']:
+                    i = len(serial) if v == END else serial.index(v)
+                    serial[i:i] = blk
+                if ag['prove'] and ag['prove'][0] in serial:
+                    x, y = ag['prove']; serial[serial.index(x)] = y
+                if dM is None or not rebased_ok(M, list(dM), mine, serial):
+                    return 'rebased_hyp', stats
+                stats['hyp_checked'] = stats.get('hyp_checked', 0) + 1
             changes.append(dict(ops={o.id for o in mine}, past=past, pure=ag['prove'] is None, landed=True,
                                 proved=decl_of[ag['prove'][0]] if ag['prove'] else None))
             main.append(len(changes) - 1)
@@ -166,6 +180,37 @@ def run_history(rng, mode, script):
             if list(got) != expected:
                 return 'order', stats
     return 'ok', stats
+
+
+def rebased_ok(M, dM, mine, d2):
+    """The hypotheses of `Rebased` (spec/Mochi/Decl/Order.lean) for main `M`
+    with document `dM`, snapshot `mine` (deletes, then inserts) and serial
+    result `d2`."""
+    Ds = [o for o in mine if o.raw[0] == 'del']
+    Is = [o for o in mine if o.raw[0] == 'ins']
+    if mine != Ds + Is or len(set(d2)) != len(d2):
+        return False
+    N = {o.raw[1] for o in Is}
+    X = {o.raw[1] for o in Ds}
+    if [y for y in d2 if y not in N] != [y for y in dM if y not in X]:          # keep
+        return False
+    for q in Ds:                                                                # dels
+        x = q.raw[1]
+        if x not in dM:
+            return False
+        if any(p.raw[0] == 'ins' and p.raw[3] == x and p.id not in q.past for p in M):
+            return False
+    for o in Is:                                                                # ins
+        c, u, v = o.raw[1], o.raw[2], o.raw[3]
+        if c not in d2:
+            return False
+        k = d2.index(c)
+        if (START if k == 0 else d2[k - 1]) != u:                               # After
+            return False
+        nxt = next((y for y in d2[k + 1:] if y not in N), END)                  # NextOld
+        if nxt != v:
+            return False
+    return True
 
 
 def script_of(rng):

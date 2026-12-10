@@ -129,6 +129,7 @@ import Mochi.BuildCache.Log
 import Mochi.Cold.Group
 import Mochi.Decl.Edge
 import Mochi.Decl.StaleD
+import Mochi.Decl.Order
 import Mochi.Spec.Version
 import Mochi.Impl.Agent.LinearHead
 import Mochi.Hot.Stale

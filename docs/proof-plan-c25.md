@@ -110,6 +110,27 @@ landings where two agents proved the same declaration, and overlaps with a chang
 was not pure additions. Mutants: no rebase conflicts 52,016 times; splicing before main's
 blocks or not splicing them gives the wrong document 52,016 and 51,903 times.
 
+**Proved** (`spec/Mochi/Decl/Order.lean`, standard axioms). `Rebased M Ds Is dM d'`
+states what the rebase guarantees at the lines level: main's history `M` is clean with
+document `dM`; the snapshot is deletes `Ds` of lines of `dM` the agent replaced (having
+seen every insert just before them), then inserts `Is`; in the serial result `d'` each new
+line comes right after its up-context (`After`) and its down-context is the next line
+that is not new (`NextOld`); and `d'` without the new lines is `dM` without the replaced
+ones. Theorems: `declOrder_clean` (main after the landing is clean and denotes `d'`:
+`SpecDenotes (M ++ Ds ++ Is) d'`), `declOrder_eq` (the serial result is determined),
+`declOrder_keeps` and `declOrder_only` (every line of main but the replaced ones stays,
+and nothing else appears). The proof runs main's serial explanation, then the deletes,
+then each insert right after its up-context, and gets the order of adjacent lines from
+the snapshot's own edges or from main's order. The brute force now also checks that every
+rebased landing meets `Rebased` (`rebased_ok`): 8 seeds × 20k, 0 failures in 120,867
+histories; 75,041 landings rebased, and all 72,440 of them in histories with no
+unrebased overlap meet `Rebased`. The check is not vacuous: run on the `before` and
+`nosplice` mutants it rejects 986 landings each on one seed of 3,000 histories.
+
+The gate for Lean is `plainBlock` in the same file: every command line of a block, as
+C9's `classify` reads it, is a `theorem`/`lemma`/`def`/`abbrev`/`structure`/`inductive`
+declaration without an attribute (13 `#guard` cases).
+
 **A further condition for Lean, found while stating it:** distinct names and no use
 between the blocks is not enough. A block can change how later ones elaborate without
 naming them: `instance`, an attribute such as `@[simp]`, `notation`/`macro`/`syntax`,
