@@ -66,6 +66,23 @@ the footprint keys.
 
 ### P2. The stale flag per declaration (gap 2)
 
+**Proved** (`spec/Mochi/Decl/StaleD.lean`, standard axioms only; decided as
+C25-D1): `declFlagsD_ok` (the engine's flags on the footprint are `FlagsOK`,
+stale iff `StaleD`, through `fpStaleD_iff`), `staleD_le` (`StaleD → Stale`
+when each declaration read is at a path the change read) and
+`land_decl_same_blockD` (on stores `mochi` builds, not `StaleD` → each
+declaration of C9's index that is read is the same block on `main`; via
+`land_declS1_of_not_staleD`). `touchedAt` is per file key (`lopsAt`), so
+declarations in different files never alias. Brute force first:
+`tools/decl_staleD_check.py`, 8 seeds × 100k histories of 1-3 files: 112,129
+landings, no failure of the encoding, of `staleD_le` or of soundness; 24,586
+are path-stale and not `StaleD`. Mutants: keys without the file (2,654
+encoding failures), live lines instead of spans (125 soundness failures).
+Left for P4: the function that builds `D` from `declReads`' declarations
+(key by `keyOf`, ends of the ids, span by `spanOf`), with
+`land_decl_same_blockD`'s hypotheses proved for it.
+
+
 - Spec `StaleD S M c`: some landed change unseen by `c` wrote a path `c` read
   that is not a Lean file the provider parses, or `DeclStale` over the
   declaration read set (with P1's edges).
@@ -83,6 +100,24 @@ the footprint keys.
   files, checking both statements against a reference that re-reads `main`.
 
 ### P3. New declarations at the same place (gap 3)
+
+**Brute force done, option (A) of C25-D3** (`tools/decl_order_check.py`, 8 seeds × 20k
+histories of one file, agents adding whole declarations and proving body lines, starting
+from main at random times): 120,721 histories, 0 failures (main clean after every
+landing, equal to the serial result, rebased snapshots delete nothing but the agent's own
+replaced lines); 75,150 landings rebased. Skipped as real conflicts (as today): 18,904
+landings where two agents proved the same declaration, and overlaps with a change that
+was not pure additions. Mutants: no rebase conflicts 52,016 times; splicing before main's
+blocks or not splicing them gives the wrong document 52,016 and 51,903 times.
+
+**A further condition for Lean, found while stating it:** distinct names and no use
+between the blocks is not enough. A block can change how later ones elaborate without
+naming them: `instance`, an attribute such as `@[simp]`, `notation`/`macro`/`syntax`,
+`open`, `set_option`, `section`/`namespace`/`variable`. So a block qualifies only if it is
+plain `theorem`/`lemma`/`def`/`abbrev`/`structure`/`inductive` declarations with no
+attributes, by C9's provider kinds; anything else conflicts as today. The C17 gate still
+checks the landed file.
+
 
 - Spec `DeclOrderable`: a file's graggle is not clean only because of
   unordered inserted blocks at one place, each block is one or more whole

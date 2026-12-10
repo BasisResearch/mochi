@@ -35,8 +35,13 @@ while :; do
       mkdir -p "$W/build"
       rsync -a --delete --exclude .lake "$S/ws/$n/spec/" "$W/build/"
       exes=$(grep -oE '^lean_exe +[A-Za-z0-9_]+' "$W/build/lakefile.lean" | awk '{print $2}')
+      # Start from the cache's own outputs. Some .olean files embed their source's absolute
+      # path, so the build directory's copies differ from the cached ones for the same inputs,
+      # and modules rebuilt against them would be recorded under import hashes no fresh
+      # workspace has (found on the first fill after change 226: 18 modules recompiled).
+      (cd "$W/build" && $BIN/mochi build-cache get --dir "$CACHE" > "$W/build.log" 2>&1)
       # shellcheck disable=SC2086
-      if (cd "$W/build" && lake build > "$W/build.log" 2>&1 && lake build $exes >> "$W/build.log" 2>&1); then
+      if (cd "$W/build" && lake build >> "$W/build.log" 2>&1 && lake build $exes >> "$W/build.log" 2>&1); then
         r=$(cd "$W/build" && $BIN/mochi build-cache put --dir "$CACHE" --no-build 2>&1 | tail -1)
       else
         r="build failed: $(tail -3 "$W/build.log" | tr '\n' ' ')"

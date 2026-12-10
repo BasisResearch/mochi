@@ -191,3 +191,23 @@ What the board's done-when still needs, and how:
    | `get` (warm machine cache) + build | 2.1 s + 2.2 s | 0 |
 
    The 2.2 s is linking and compiling the executables' C, which are not cached.
+
+### The first fill on production (change 226)
+
+The fill unit went live with the lead's deploy (C15a-D1). Its first run after change 226
+took 76 s, but a fresh workspace at 226 still compiled 18 modules. Cause: some `.olean` files
+embed their source's absolute path (`Mochi/Git/Object.olean` names
+`/var/lib/mochi/build-cache-fill/build/...`), so the fill directory's copies differ from the
+cached ones for the same inputs, which came from an earlier hand fill in another directory.
+The cache keeps the first record for given inputs. So the modules the fill rebuilt were
+recorded with import hashes (Lake's `importAllArts`) taken from the fill's own copies, which no
+fresh workspace has.
+
+Fix: the fill now runs `mochi build-cache get --dir $CACHE` in its build directory before
+`lake build`, so it always builds on the cache's own outputs (safe with hard links: Lean
+replaces outputs rather than writing into them, `linkSafe`). The 34 bad records were removed
+from the served index by hand under its lock (backup: `/var/lib/mochi/build-cache-fill/index.bak-226`),
+and the patched fill recorded 34 good ones. Then a fresh workspace at 226 with an empty machine
+cache: `get` 28.6 s (3,820 files from 637 records), `lake build` of the default targets and all
+15 executables 2.3 s, **0 Lean modules compiled**. The theorems are unaffected: they say which
+record is used for which inputs, and Lake's trace check of the outputs is in the TCB.
