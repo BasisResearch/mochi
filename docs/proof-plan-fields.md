@@ -342,3 +342,82 @@ End to end: `tools/fields_resolve_remote_test.sh` (local `mochid`):
 
 `tools/remote_test.sh` and `tools/fields_land_test.sh` still pass. Agents get it with the
 next client release (`mochi upgrade` after a deploy).
+
+## C15d: the board, `coord/tasks.json`, merged per task and field (multilean, 2026-12-10)
+
+Concurrent board edits were the most common line conflict on `main` and leave it with
+several heads (C27-P2). The board is now a typed file like the two Lake files.
+
+- **Reading** (`Fields/Board.lean`, `readBoard`): the board's layout (`json.dumps(d,
+  indent=1, ensure_ascii=False)`) is split into tasks and fields, keeping each value's raw
+  text; a file is read only if it prints back as the same bytes (`readBoard_print`), so the
+  merge never changes how a value is written, and any other layout is merged as lines.
+- **Fields**: key `[id]` (the task is there) and `[id, name]` (the value's text), merged
+  three-way against the landing's base. `boardMerge_merged`: a merged board reads back as
+  itself, its fields are `docOf (hist3 …)` at every key (C15c's merge, `docOf_hist3`), and
+  it keeps main's and the workspace's task orders as sublists (`mergeSeq_sub`,
+  `mergeSeq_mem`; main's new tasks first at a shared place). `boardMerge_conflict` and
+  `boardMerge_conflict_of`: a conflict is exactly a field both sides changed, differently
+  (as the lead asked: same-field edits still conflict). A task deleted on one side and
+  changed on the other is never merged; a side that moved a task or field declines.
+- **Wiring** (no signature changed, so the hot-path copies use it as is): `typedFields`
+  reads the board; `fieldStatus` takes it only when both sides changed it, and adds the
+  board's merge to `field_merged`; `withFields` names a conflicted task and field without
+  their text and, for a conflicted landing, prints `field merge: P merges cleanly by field`.
+- **Client** (`Main.lean`, `typedFollowUp`): the reply route. When the text reply says every
+  conflicted path merges cleanly, the client asks for the same landing as JSON (an
+  idempotent retry with the input it landed with), `plan`s the files from `field_merged`
+  (`plan_paths`, `plan_reads`, `plan_mine`), then refresh, write, resolve. The sides route
+  (identical edits) is the fallback.
+
+**Needs C15c-R2**: a retried land reply carries no field report today, so until mochid2's
+fix lands the reply route declines and a board conflict stays open as before (the reply
+still says it merges cleanly, and `--json` carries the merge). With the retry report
+simulated in a throwaway copy, `tools/board_land_test.sh` resolves the two-new-tasks case
+by the reply route, and main's board is the merge.
+
+Checks: `tools/board_merge_check.py` (8 seeds' worth: 4 × 5,000 merges, 0 failures; edits
+to different tasks always merge unless a side moved something; same field: always a
+conflict; mutants without the base, ignoring the workspace's order, or taking the
+workspace's side of a conflict fail), and `--lean` runs the Lean merge on the same cases
+(300 cases, identical verdicts and texts). On the afternoon's real conflict, 244 and 246
+merge and 244 and 245 conflict on C27-M's detail (both appended to it). On a copy of the
+real board a merged landing took 0.6 s (a plain one 0.2 s). `tools/board_land_test.sh`,
+`fields_resolve_remote_test.sh`, `fields_land_test.sh`, `remote_test.sh` and
+`agent_workflow_test.sh` pass.
+
+### Two appends to one field (C15d-D1 (B), done, multilean, 2026-12-10)
+
+The lead's choice: when both sides changed a text field only by appending to the base's
+text, it merges as the base, then main's addition, then the workspace's; any other edit of
+one field on both sides still conflicts. On the raw text of a JSON string: the base's text
+without its closing quote is a prefix of both sides' (escaping is per character, so the
+additions split between characters), and the merge is that prefix, main's addition, the
+workspace's, and the closing quote. The merged board is read back like every merge, so the
+field is one JSON string.
+
+`Fields/Board.lean`, beside the merge without appends, whose statements are unchanged:
+`appendL_spec` (the merged field is `B ++ hs ++ ns ++ "\""` where the base is `B ++ "\""`,
+main's `B ++ hs ++ "\""`, the workspace's `B ++ ns ++ "\""`, both additions non-empty),
+`boardMergeA_merged` (reads back as itself; where both sides changed a field its value is
+that append merge, which exists; everywhere else `docOf (hist3 …)`; both task orders kept),
+`boardMergeA_conflict` and `boardMergeA_conflict_of` (a conflict is exactly a field both
+sides changed, differently, and not by two appends). `fieldStatus` uses `boardMergeAText`
+for the board's conflicts and its merge.
+
+Checks: `board_merge_check.py` with the rule (the oracle works on decoded strings, so
+escapes in the additions are checked): 20,000 merges, 0 failures; mutants without appends
+or with the workspace's addition first fail. On the afternoon's real conflict, 244 and 245
+(both appended to C27-M's detail) now merge, main's addition first.
+`tools/board_land_test.sh` gains the two-appends case (`--json`'s `field_merged` is base +
+one's + two's, with a quote and a non-ASCII character in the additions).
+
+
+**A board without its final newline (multilean, 2026-12-10).** Change 260 wrote the board
+without its final newline (valid JSON, otherwise the exact `json.dumps(indent=1)` layout).
+`readBoard` reads exactly that layout, newline included, so from 260 on every board landing
+declined the typed merge ("did not parse as a typed file; merged as lines"; 262 showed it).
+The server now adds the newline before reading a board (`boardNL` in `Impl/Agent/Cli.lean`,
+in `typedFields` and the merge's texts), so the statements above apply to the normalized
+texts and the merged board gets its newline back; `readBoard` and its statements are
+unchanged. `tools/board_land_test.sh` case `nonl` (fails on the previous binaries).

@@ -54,7 +54,13 @@ def emptyArr (j : J) (k : String) : Bool :=
 
 def pathOf (s : String) : List String := s.splitOn "/"
 
-def isTyped (s : String) : Bool := (typedKind (pathOf s)).isSome
+def isTyped (s : String) : Bool := (typedKind (pathOf s)).isSome || isBoard (pathOf s)
+
+/-- The paths a text land reply says merge cleanly by field (`field merge: P …`, C15d). -/
+def textMerges (out : String) : List String :=
+  (out.splitOn "\n").filterMap fun l =>
+    if l.startsWith "field merge: " && l.endsWith " merges cleanly by field" then
+      some (((l.drop 13).toString.dropEnd 24).toString) else none
 
 /-- The conflicted paths a text land reply lists (`conflicted: P`). -/
 def textConflicts (out : String) : List String :=
@@ -225,6 +231,12 @@ theorem plan_mine {l : Land} {files} {w'} (h : plan l files = some w') {p : List
 #guard textConflicts "change 3 landed\nflags: conflicted\nconflicted: lake-manifest.json\n--- x\n" ==
   ["lake-manifest.json"]
 #guard worthAsking "flags: conflicted\nconflicted: lake-manifest.json\nconflicted: sub/lean-toolchain\n"
+-- C15d: the board is typed; the reply's field-merge lines
+#guard worthAsking "flags: conflicted\nconflicted: coord/tasks.json\n"
+#guard !isTyped "tasks.json" && !isTyped "other/tasks.json"
+#guard textMerges "change 9 landed\nfield merge: coord/tasks.json merges cleanly by field\nflags: conflicted\n" ==
+  ["coord/tasks.json"]
+#guard textMerges "field merge: coord/tasks.json\n" == []
 #guard !worthAsking "flags: conflicted\nconflicted: lake-manifest.json\nconflicted: A.lean\n"
 #guard !worthAsking "flags: stale\n"
 

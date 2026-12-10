@@ -1,5 +1,6 @@
 import Mochi.BuildCache.Core
 import Mochi.BuildCache.Multi
+import Mochi.BuildCache.Consistent
 import Mochi.Shell.Cas
 import Std.Time
 import Mochi.Remote.Upgrade
@@ -357,7 +358,10 @@ def put (dir : FilePath) (build : Bool) : IO UInt32 := do
   let lockH ← IO.FS.Handle.mk (dir / "lock") .append
   lockH.lock
   let old := decodeIndex (← fetchIndex (.dir dir))
-  let new := putAppend old us
+  -- C15a-R1: no record built on outputs other than the ones the cache serves
+  let new := putAppendC old us
+  let all := putAll us
+  let left := all.length - (keptC old all).length
   let mut blobs := 0
   let mut bytes := 0
   for (_, e) in new do
@@ -376,6 +380,8 @@ def put (dir : FilePath) (build : Bool) : IO UInt32 := do
   noteUsed (← toolchainLog) [← toolchainName root]
   let t1 ← IO.monoMsNow
   say s!"build-cache put: {us.length} build steps ({pkgOuts.size} packages), {new.length} new records, {blobs} new blobs ({bytes / 1000000} MB) ({t1 - t0} ms)\n"
+  if left > 0 then
+    say s!"build-cache put: {left} build steps left out: the cache has their modules (or a module they import) with other outputs (a build not started from the cache; run `mochi build-cache get` before building, then put again)\n"
   return 0
 
 /-- `NAME MS` lines: the latest time per name. -/

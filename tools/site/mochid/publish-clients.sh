@@ -7,6 +7,9 @@
 #   publish-clients.sh --add PLAT V    a client for PLAT (darwin-arm64, ...) of protocol V, read from
 #                                      stdin (tools/site/mochid/deploy.sh, from the MBP)
 #
+# A new build drops the other platforms' clients (built from an older build), so `mochi upgrade`
+# there builds from the published source until deploy.sh adds them again.
+#
 # Layout under $WWW/dl: version (the deployed protocol), vN/mochi-PLAT, vN/mochi-PLAT.sha256,
 # vN/src.tar.gz, vN/src.tar.gz.sha256, vN/head (the build: the change the clients were built
 # from, as `mochi version --build` says; written before dl/version). Every file is
@@ -36,6 +39,14 @@ D=$WWW/dl/v$v; install -d -m 755 "$WWW/dl" "$D"
 cp "$BIN" "$D/mochi-linux-$(uname -m).tmp" && put "$D/mochi-linux-$(uname -m).tmp" "mochi-linux-$(uname -m)"
 tar czf "$D/src.tar.gz.tmp" --exclude=.lake --exclude=.mochi --exclude=__pycache__ -C "$SRC/" .
 put "$D/src.tar.gz.tmp" src.tar.gz
+# clients of other platforms were built from an older build: drop them before the new head
+# is written, so `mochi upgrade` there builds from this source (its check would refuse an
+# older binary) until deploy.sh adds that platform's client again
+for f in "$D"/mochi-*; do
+  case "$f" in *.sha256|*.tmp|"$D/mochi-linux-$(uname -m)") continue;; esac
+  [ -f "$f" ] || continue
+  rm -f "$f.sha256" "$f"; echo "publish-clients: dropped $(basename "$f") (an older build; deploy.sh adds it again)"
+done
 # the build the client says it is (deploy-from-mochi.sh stamps it; `mochi upgrade` fetches a newer one)
 b=$("$BIN" version --build 2>/dev/null | sed -n 's/^\([0-9][0-9]*\)$/\1/p')
 [ -n "$b" ] || b=$(cat "$SRC/.mochi/base" 2>/dev/null || true)

@@ -163,6 +163,21 @@ checks the landed file.
 
 ### P4. Wiring (after C25-E)
 
+**C25-E-D1 (A), accepted 2026-12-10: the declaration reads are stored with the change.**
+The engine recomputes every landing's flags at replay, from stored changes, so P2's flag
+can only be the engine's own if each landing stores its declaration reads.
+`spec/Mochi/Decl/Stored.lean` (standard axioms): a declaration read is stored as the read
+path `"@decl" :: a :: b :: span ++ "" :: key` (`drEnc`; nothing is parsed back to numbers:
+`readKeys` reads a stored path as footprint keys, and `readKeys_enc` says those are exactly
+`rdKeys`). `staleS_iff`: the engine's stale flag on the stored footprints (`fpOfS`) is
+`StaleD`; `staleS_old`: a change with no `@decl` reads (every change stored so far) keeps
+its per-path flag, so the kept table's old rows stay the engine's; `storedFlags_ok`: the
+engine's flags there are `FlagsOK` and stale iff `StaleD`. Brute force first,
+`tools/decl_staleD_check.py` stored mode: 4 seeds × 30k, 0 failures for the stored
+encoding and for old changes; dropping the edge exceptions fails ~260 times a seed.
+Left (waits for mochid2's OK on the engine part): replay takes the stale bit from the
+stored footprints, `land` stores P2's read set, and the table moves to `mochi-flags 2`.
+
 **Agreed with mochid2 (2026-12-10, on the board):** P2 first, then P3, one landing each.
 - The change that turns P2 on also bumps the kept flags table's header to `mochi-flags 2`
   (`renderKept`/`parseKept`, `Mochid.lean`), so a table kept by the old engine is ignored

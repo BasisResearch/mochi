@@ -56,10 +56,39 @@ def read_keys(f, a, b, span, with_file=True):
     return ks
 
 
+def dr_enc(f, a, b, span):
+    """C25-E (A): a declaration read stored as a read path (Decl/Stored.lean, drEnc)."""
+    return ('@decl', str(a), str(b)) + tuple(str(y) for y in sorted(span)) + ('', 'k', str(f))
+
+
+def read_keys_stored(p, exceptions=True):
+    """The footprint keys of a stored read path (Stored.readKeys): strings only, nothing parsed."""
+    if len(p) >= 3 and p[0] == '@decl':
+        a, b, rest = p[1], p[2], list(p[3:])
+        i = rest.index('') if '' in rest else len(rest)
+        sp, k = rest[:i], tuple(rest[i + 1:])
+        ks = set()
+        for y in sp:
+            ks |= {('d', y) + k, ('i', y) + k}
+            if y != b or not exceptions: ks.add(('u', y) + k)
+            if y != a or not exceptions: ks.add(('v', y) + k)
+        return ks
+    return {('p',) + p}
+
+
+def op_keys_stored(o, f):
+    k = ('k', str(f))
+    if o.raw[0] == 'del':
+        return {('d', str(o.raw[1])) + k}
+    _, c, u, v = o.raw
+    return {('i', str(c)) + k, ('u', str(u)) + k, ('v', str(v)) + k}
+
+
 def main(seed, n):
     rng = random.Random(seed)
     st = dict(landings=0, decl_reads=0, staleD=0, path_stale=0, gained=0,
-              enc_bad=0, le_bad=0, sound_bad=0, mutant_enc_bad=0, mutant_sound_bad=0)
+              enc_bad=0, le_bad=0, sound_bad=0, mutant_enc_bad=0, mutant_sound_bad=0,
+              stored_bad=0, stored_old_bad=0, mutant_stored_bad=0)
     for _ in range(n):
         files, ok_all = {}, True
         for f in range(rng.randrange(1, 4)):
@@ -123,6 +152,26 @@ def main(seed, n):
                     return True
             return False
         st['enc_bad'] += fp(True) != staleD
+        # C25-E (A): the reads stored with the change (plain paths, then encoded
+        # declaration reads), read back as keys by the engine (staleS_iff)
+        def fp_stored(reads_stored, exceptions=True):
+            rk = set()
+            for q in reads_stored:
+                rk |= read_keys_stored(q, exceptions)
+            for ch in range(n_unseen):
+                wk = set()
+                for f, (S, U, dS, dA) in files.items():
+                    for o in U:
+                        if owner[(f, o.id)] == ch:
+                            wk |= {('p', 'f%d' % f)} | op_keys_stored(o, f)
+                if wk & rk:
+                    return True
+            return False
+        stored = [('f%d' % f,) for f in sorted(other)] + [dr_enc(f, X[0], X[-1], sp) for (f, X), sp in zip(D, spans)]
+        st['stored_bad'] += fp_stored(stored) != staleD
+        st['mutant_stored_bad'] += fp_stored(stored, False) != staleD
+        # a change stored before C25-E: every read a plain path; its flag is the per-path one (staleS_old)
+        st['stored_old_bad'] += fp_stored([('f%d' % f,) for f in sorted(reads)]) != any(files[f][1] for f in reads)
         st['mutant_enc_bad'] += fp(False) != staleD
         path_stale = any(files[f][1] for f in reads)
         st['staleD'] += staleD; st['path_stale'] += path_stale

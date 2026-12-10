@@ -255,23 +255,11 @@ theorem withFields_all (inp : Input) (json : Bool)
   | mk ev rest =>
     intro hev
     simp only [List.all_append, hev, Bool.true_and, Bool.and_eq_true]
-    refine ⟨⟨?_, ?_⟩, ?_⟩
-    · split
-      · rfl
-      · rw [List.all_eq_true]
-        intro a ha
-        rw [List.mem_flatMap] at ha
-        obtain ⟨x, -, ha⟩ := ha
-        rw [List.mem_map] at ha
-        obtain ⟨y, -, rfl⟩ := ha
-        simp [say, neutralB]
-    · split
-      · rfl
-      · rw [List.all_eq_true]
-        intro a ha
-        rw [List.mem_map] at ha
-        obtain ⟨y, -, rfl⟩ := ha
-        simp [say, neutralB]
+    refine ⟨?_, ?_⟩
+    · rw [List.all_eq_true]
+      intro a ha
+      obtain ⟨y, -, rfl⟩ := List.mem_map.1 ha
+      simp [say, neutralB]
     · split
       · rfl
       · simp [event, neutralB]

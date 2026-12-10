@@ -12,7 +12,7 @@ import Mochi.Forge.Fast
 import Mochi.Shell.Store
 import Mochi.Shell.Disk
 import Mochi.Remote.Server
-import Mochi.Forge.SiteFl
+import Mochi.Forge.SitePl3
 import Std.Time
 import Mochi.Shell.BuildCache
 import Mochi.Shell.Toolchains
@@ -113,8 +113,9 @@ def runStore (make : Bytes → Bytes → Option Mochi.Crash.Batch × List Action
 batch, `Forge.Api.forge_readonly`). -/
 def forge (qs : List String) : IO UInt32 := do
   -- `mochi forge site` (C16): everything the viewer shows, through the checkpoint path;
-  -- `serveSiteK` is `serveSiteC` (`Forge.Site.serveSiteK_eq`): the thin store (no op's past),
-  -- each change's past computed once, written paths as sets, line ops grouped by path, and the
+  -- `serveSitePS` is `serveSiteC` (`Forge.Site.serveSitePS_eq`, `serveSitePB_eq`, `serveSiteP_eq`, `serveSiteK_eq`): the thin store
+  -- (no op's past), each change's past computed once, written paths as sets, line ops grouped by
+  -- path, each file's history placed once along its writers (`Forge/SitePl.lean`), and the
   -- landings' flags from mochid's kept table (`.mochi-flags`, C27-M (b)) when it is this log's,
   -- else by replaying the full store. `--no-flags` skips that replay (`landings` null) when
   -- there is no table, for stores whose full expansion does not fit.
@@ -124,7 +125,7 @@ def forge (qs : List String) : IO UInt32 := do
     if ← f.pathExists then pure (some (← IO.FS.readFile f)) else pure none
   if qs == ["site"] || qs == ["site", "--no-flags"] then
     let kept ← readKept
-    let serve := Mochi.Forge.Site.serveSiteK (qs != ["site"]) kept
+    let serve := Mochi.Forge.Site.serveSitePS (qs != ["site"]) kept
     unless ← pathExistsR mochiDir do
       (← IO.getStderr).putStr "error: no .mochi here (run `mochi init`)\n"; return 1
     let ck := (← readArr (inStore Mochi.Crash.headF)).toList
@@ -136,7 +137,7 @@ def forge (qs : List String) : IO UInt32 := do
     return ← runStore make
   -- `mochi forge site-inc [--no-flags] [--cache FILE]` (C16-R-scale): the site answer and every
   -- landed change's diff lines (`{"site": .., "cache": ..}`), reusing FILE's lines (a previous
-  -- answer's "cache") where `Forge.Site.checkB` shows they still hold (`siteIncJ_eq`)
+  -- answer's "cache") where `Forge.Site.checkB` shows they still hold (`siteIncJF_eq`, `serveSiteIncFB_eq`, `serveSiteIncFS_eq`)
   if qs.head? == some "site-inc" then
     let rest := qs.drop 1
     let noFlags := rest.contains "--no-flags"
@@ -154,8 +155,8 @@ def forge (qs : List String) : IO UInt32 := do
       | none => pure none
     let ck := (← readArr (inStore Mochi.Crash.headF)).toList
     let make : Bytes → Bytes → Option Mochi.Crash.Batch × List Action × List ByteArray := fun co cl =>
-      let acts := match Mochi.Forge.Site.serveSiteIncK noFlags kept prev ck cl none with
-        | [.needObjects] => Mochi.Forge.Site.serveSiteIncK noFlags kept prev ck cl (some co)
+      let acts := match Mochi.Forge.Site.serveSiteIncFS noFlags kept prev ck cl none with
+        | [.needObjects] => Mochi.Forge.Site.serveSiteIncFS noFlags kept prev ck cl (some co)
         | acts => acts
       (none, acts.filterMap fun a => match a with | .act x => some x | _ => none, [])
     return ← runStore make
@@ -343,18 +344,47 @@ def performQuiet (acts : List Action) : IO UInt32 := do
   return codeOf acts (← performAll acts)
 
 open Mochi.Fields.ResolvePlan in
-/-- C15c (b2), resolved by the sides (C15c-D2 (A); `Fields/ResolvePlan.lean`,
-`planSides`): after a text-mode landing flagged only for line conflicts on
-typed files, check out a temporary workspace on `main` to read every side of
-those files, and if every side reads to the same fields as this workspace's own
-file (identical bumps, whose field merge is that document whatever the base:
-`planSides_merge`), do what an agent would by hand: `refresh`, write the
-workspace's own files back, and `resolve` the file items with the landing.
-`MOCHI_TYPED_RESOLVE=0` turns it off. Anything that does not qualify or fails
-leaves an ordinary conflicted landing. -/
+/-- The end of a typed follow-up: `refresh` the workspace, write `files` into
+it, and `resolve` the open file items of the paths `cs` with landing `c`. -/
+def resolveTyped (url ws : String) (c : Nat) (cs : List String)
+    (files : List (List String × List UInt8)) (intent : String) (code : UInt32) : IO UInt32 := do
+  let err ← IO.getStderr
+  let paths := ", ".intercalate cs
+  let rcmd := Mochi.Impl.Agent.ACmd.refresh ws false
+  let some racts ← remoteSend url rcmd (← agentInput rcmd) | return code
+  if codeOf racts (← performAll racts) != 0 then return code
+  let ccmd := Mochi.Impl.Agent.ACmd.conflicts true
+  let some cacts ← remoteSend url ccmd (← agentInput ccmd) | return code
+  let some fids := (parseJ (outText cacts)).bind (fileIds · cs) | do
+    err.putStr s!"mochi: could not match the conflicts of {paths} to one open item each; resolve them by hand (mochi conflicts)\n"
+    return code
+  let dir := Mochi.Impl.Agent.wsDir ws
+  for (p, b) in files do
+    IO.FS.writeBinFile (dir ++ "/" ++ "/".intercalate p) ⟨b.toArray⟩
+  let scmd := Mochi.Impl.Agent.ACmd.resolve (fids ++ [s!"L{c}"]) ws intent [] false
+  let some sacts ← remoteSend url scmd (← agentInput scmd) | return code
+  return codeOf sacts (← performAll sacts)
+
+open Mochi.Fields.ResolvePlan in
+/-- C15c/C15d's typed follow-up resolve, after a text-mode landing flagged only
+for line conflicts on typed files (`lean-toolchain`, `lake-manifest.json`,
+`coord/tasks.json`). `MOCHI_TYPED_RESOLVE=0` turns it off; anything that does
+not qualify or fails leaves an ordinary conflicted landing.
+
+* The reply route (C15c-D2 (B), for any clean field merge): when the reply says
+  every conflicted path merges cleanly by field, the client asks for the same
+  landing as JSON (an idempotent retry, with the input it landed with) for
+  `field_merged`, and writes what `plan` gives (`plan_paths`, `plan_reads`,
+  `plan_mine`). It needs the retried reply to carry the field report (C15c-R2);
+  without it this route declines.
+* The sides route (C15c-D2 (A), identical edits): a temporary checkout of
+  `main` gives every side; `planSides` keeps the workspace's own bytes when they
+  and every side read to the same fields (`planSides_merge`).
+
+Either way: `refresh`, write the files, `resolve` the file items with the landing. -/
 def typedFollowUp (url : String) (cmd : Mochi.Impl.Agent.ACmd) (inp : Mochi.Impl.Agent.Input)
     (acts : List Action) (code : UInt32) : IO UInt32 := do
-  let .land ws _ _ _ false := cmd | return code
+  let .land ws ag it rd false := cmd | return code
   if code != 3 || ws.contains '/' then return code
   if (← IO.getEnv "MOCHI_TYPED_RESOLVE") == some "0" then return code
   let text := outText acts
@@ -362,7 +392,18 @@ def typedFollowUp (url : String) (cmd : Mochi.Impl.Agent.ACmd) (inp : Mochi.Impl
   let some c := landedChange text | return code
   let cs := textConflicts text
   let err ← IO.getStderr
-  -- the sides, from a temporary checkout of `main`
+  let paths := ", ".intercalate cs
+  -- the reply route: the server's field merge
+  if cs.all (textMerges text).contains then
+    let jcmd := Mochi.Impl.Agent.ACmd.land ws ag it rd true
+    if let some jacts ← remoteSend url jcmd inp then
+      if let some l := (parseJ (outText jacts)).bind landOf then
+        if l.change == c && l.conflicts == cs then
+          if let some files := plan l inp.files then
+            err.putStr s!"mochi: {paths} merge cleanly by field (C15c/C15d); resolving: refresh, write the field merge, resolve\n"
+            return ← resolveTyped url ws c cs files
+              s!"typed resolution of L{c}: the field merge of {paths}" code
+  -- the sides route: identical edits
   let tmp := s!"{ws}-typed-{c}"
   let ncmd := Mochi.Impl.Agent.ACmd.wsNew tmp none false
   let some nacts ← remoteSend url ncmd (← agentInput ncmd) | return code
@@ -375,23 +416,8 @@ def typedFollowUp (url : String) (cmd : Mochi.Impl.Agent.ACmd) (inp : Mochi.Impl
   if let some racts ← remoteSend url rmcmd (← agentInput rmcmd) then
     discard <| performQuiet racts
   let some files := planSides cs inp.files sides | return code
-  let paths := ", ".intercalate cs
   err.putStr s!"mochi: every side of {paths} has the same fields as yours (C15c: a typed conflict that is not real); resolving it: refresh, write your files back, resolve\n"
-  let rcmd := Mochi.Impl.Agent.ACmd.refresh ws false
-  let some racts ← remoteSend url rcmd (← agentInput rcmd) | return code
-  if codeOf racts (← performAll racts) != 0 then return code
-  let ccmd := Mochi.Impl.Agent.ACmd.conflicts true
-  let some cacts ← remoteSend url ccmd (← agentInput ccmd) | return code
-  let some fids := (parseJ (outText cacts)).bind (fileIds · cs) | do
-    err.putStr s!"mochi: could not match the conflicts of {paths} to one open item each; resolve them by hand (mochi conflicts)\n"
-    return code
-  let dir := Mochi.Impl.Agent.wsDir ws
-  for (p, b) in files do
-    IO.FS.writeBinFile (dir ++ "/" ++ "/".intercalate p) ⟨b.toArray⟩
-  let scmd := Mochi.Impl.Agent.ACmd.resolve (fids ++ [s!"L{c}"]) ws
-    s!"typed resolution of L{c}: every side of {paths} has the same fields" [] false
-  let some sacts ← remoteSend url scmd (← agentInput scmd) | return code
-  return codeOf sacts (← performAll sacts)
+  resolveTyped url ws c cs files s!"typed resolution of L{c}: every side of {paths} has the same fields" code
 
 /-- `mochi CMD --remote URL`: the agent command on the remote's store. -/
 def remoteAgent (url : String) (cmd : Mochi.Impl.Agent.ACmd) : IO UInt32 := do

@@ -1,3 +1,4 @@
+import Mochi.Fields.Board
 import Mochi.Impl.Agent.Engine
 import Mochi.Impl.Agent.Dropped
 import Mochi.Impl.Agent.Expand
@@ -405,6 +406,30 @@ def sides (st : FState) (f : Tree.Inode) : List (ChangeId × Bytes) :=
   let ws := (S.filter fun c => decide (c.id ∈ mainOf st) && decide (fileKey f ∈ c.writes)).map (·.id)
   let top := ws.filter fun i => ws.all fun j => j == i || !reachB (depPairs S) j i
   top.filterMap fun i => ((st.changeView i).fileLines f).map fun ls => (i, joinLines (ls.map (·.2)))
+
+/-- `sides` on the thin store (`Forge.Thin.storeOfT`: no op's past). Which changes
+write `f`, and which of them have another in their past, reads only ids, dependencies
+and written paths, so it is `sides` (`sides_eq_sidesT`). C27-P2: `storeOf st` is a full
+copy of the store with every op's past, 5-7 GB on production's, built for each
+conflicted file a checkout, a landing's reply or a refresh writes; the thin store is
+a fraction of that. -/
+def sidesT (st : FState) (f : Tree.Inode) : List (ChangeId × Bytes) :=
+  let S := Forge.Thin.storeOfT st
+  let ws := (S.filter fun c => decide (c.id ∈ mainOf st) && decide (fileKey f ∈ c.writes)).map (·.id)
+  let top := ws.filter fun i => ws.all fun j => j == i || !reachB (depPairs S) j i
+  top.filterMap fun i => ((st.changeView i).fileLines f).map fun ls => (i, joinLines (ls.map (·.2)))
+
+theorem depPairs_map_thin (S : List (Change R)) : depPairs (S.map Forge.Thin.thin) = depPairs S := by
+  simp only [depPairs, List.flatMap_map]; rfl
+
+/-- **The sides from the thin store are the sides**; the compiler runs `sides` as
+`sidesT` everywhere after this point (checkout, the landing reply, refresh, the site). -/
+@[csimp] theorem sides_eq_sidesT : @sides = @sidesT := by
+  funext st f
+  unfold sides sidesT
+  rw [Forge.Thin.storeOfT_eq]
+  simp only [depPairs_map_thin, List.filter_map, List.map_map, Function.comp_def, Forge.Thin.writes_thin]
+  rfl
 
 /-- The writes for one live file: its text, or (conflicted) one side, with
 every side under `.mochi/conflicts/`. -/
@@ -1348,10 +1373,25 @@ def typedKind (p : List String) : Option Bool :=
 
 def bytesStr (b : Bytes) : Option String := String.fromUTF8? ⟨b.toArray⟩
 
+/-- C15d: the coordination board, `coord/tasks.json`, read per task and field
+(`Fields/Board.lean`: key `[id]` its presence, `[id, name]` its value's text). -/
+def isBoard (p : List String) : Bool := p == ["coord", "tasks.json"]
+
+/-- The board's text with its final newline: an editor that drops it (change 260
+did) would otherwise make the board's typed merge decline every landing after it.
+`readBoard` reads exactly the `json.dumps(indent=1)` layout, newline included, and
+the merge prints that layout, so the merged board gets the newline back. -/
+def boardNL (s : String) : String := if s.isEmpty || s.endsWith "\n" then s else s ++ "\n"
+
+#guard boardNL "[]" == "[]\n"
+#guard boardNL "[]\n" == "[]\n"
+#guard boardNL "" == ""
+
 /-- The fields of a typed file's bytes; `none` if it does not parse, and then
 the typed layer declines and the lines merge stands. -/
 def typedFields (p : List String) (b : Bytes) : Option Fields.Fs := do
   let s ← bytesStr b
+  if isBoard p then (Fields.Board.readBoard (boardNL s)).map Fields.Board.fsOf else
   match typedKind p with
   | some true => (Fields.Lake.manifestOfFile s.toList).map Fields.Lake.Manifest.fields
   | some false => some (Fields.Lake.toolchainFields (s.splitOn "\n"))
@@ -1366,7 +1406,10 @@ def viewFields (v : FView) (p : List String) : Option Fields.Fs :=
 /-- The typed paths of a landing: those of the workspace and of `main`. -/
 def typedPaths (hv : FView) (files : List (List String × Bytes)) : List (List String) :=
   ((files.map (·.1) ++ ((viewFiles hv).getD []).map (·.1)).filter
-    fun p => (typedKind p).isSome).eraseDups
+    fun p => (typedKind p).isSome || isBoard p).eraseDups
+
+/-- A view's bytes at a path (none if the file is not there). -/
+def viewBytes (v : FView) (p : List String) : Option Bytes := (fileAt v p).map joinLines
 
 /-- The text of a typed path's merged document, when the typed merge is clean:
 what a resolver has to write. `Lake.printFields` prints the manifest and checks
@@ -1386,16 +1429,26 @@ def fieldStatus (st : FState) (on : Option ChangeId) (files : List (List String 
       List (List String) × List (List String × String) :=
   let bv := match on with | some n => st.changeView n | none => st.headView
   let hv := st.headView
-  let ps := typedPaths hv files
+  -- the board only when both sides changed it: what could conflict (and it is large)
+  let both := fun (p : List String) =>
+    let bb := viewBytes bv p
+    files.lookup p != bb && viewBytes hv p != bb
+  let ps := (typedPaths hv files).filter fun p => !isBoard p || both p
   let opsAt := fun (p : List String) =>
     match viewFields bv p, viewFields hv p,
         (match files.lookup p with | none => some [] | some b => typedFields p b) with
     | some fb, some fh, some fn => some (fb, fh, fn, Fields.hist3 fb fh fn)
     | _, _, _ => none
+  -- C15d: the board's merge, with two appends to one field merged (C15d-D1 (B):
+  -- `boardMergeA_merged`, `boardMergeA_conflict`, `appendL_spec`)
+  let txt := fun (o : Option Bytes) => boardNL ((o.bind bytesStr).getD "")
+  let boardV := fun (p : List String) =>
+    Fields.Board.boardMergeAText (txt (viewBytes bv p)) (txt (viewBytes hv p)) (txt (files.lookup p))
   let step := fun (p : List String) =>
     match opsAt p with
     | some (_, fh, fn, ops) =>
-      let ks := Fields.conflictKeys ops
+      let ks := if isBoard p then
+          (match boardV p with | .conflict ks => ks | _ => []) else Fields.conflictKeys ops
       if ks.isEmpty then none else some (p, ks.map fun k => (k, Fields.dOf fh k, Fields.dOf fn k))
     | none => none
   (ps.filterMap step,
@@ -1404,8 +1457,13 @@ def fieldStatus (st : FState) (on : Option ChangeId) (files : List (List String 
      match opsAt p with
      | some (fb, fh, fn, ops) =>
        -- only a path some side changed, and only when its fields merge cleanly
-       if ((Fields.diffKeys fb fh).isEmpty && (Fields.diffKeys fb fn).isEmpty) ||
-           !(Fields.conflictKeys ops).isEmpty then none
+       if (Fields.diffKeys fb fh).isEmpty && (Fields.diffKeys fb fn).isEmpty then none
+       else if isBoard p then
+         -- the board's merge keeps both sides' orders (`boardMergeA_merged`)
+         match boardV p with
+         | .merged out => some (p, Fields.Board.printBoard out)
+         | _ => none
+       else if !(Fields.conflictKeys ops).isEmpty then none
        else (mergedText p ops).map (p, ·)
      | none => none)
 
@@ -1427,11 +1485,21 @@ def withFields (inp : Input) (json : Bool)
       [("path", .str (pathStr p)),
        ("fields", .arr (ks.map fun (k, a, b) => .obj
          [("field", .str (fieldStr k)), ("main", valJ a), ("mine", valJ b)]))])
-    (ev ++
-      (if json then [] else fc.flatMap fun (p, ks) => ks.map fun (k, a, b) =>
-        say s!"field conflict: {pathStr p} {fieldStr k} (main {valS a}, yours {valS b})\n") ++
-      (if json then [] else un.map fun p =>
-        say s!"{pathStr p} did not parse as a typed file; merged as lines\n") ++
+    -- the board's values are whole task fields: name the field, not its text
+    let conflictLine := fun (p : List String) (k : Fields.Key) (a b : Option Fields.Val) =>
+      if isBoard p then
+        match k with
+        | [i] => s!"field conflict: {pathStr p} task {i} (removed on one side, changed on the other)\n"
+        | [i, n] => s!"field conflict: {pathStr p} task {i} field {n} (changed on both sides)\n"
+        | _ => s!"field conflict: {pathStr p} {fieldStr k}\n"
+      else s!"field conflict: {pathStr p} {fieldStr k} (main {valS a}, yours {valS b})\n"
+    let texts : List String := if json then [] else
+      (fc.flatMap fun (p, ks) => ks.map fun (k, a, b) => conflictLine p k a b) ++
+      (un.map fun p => s!"{pathStr p} did not parse as a typed file; merged as lines\n") ++
+      -- C15d: a line conflict whose fields merge cleanly (the client's follow-up asks for it)
+      (if Flag.conflicted ∈ r.flags then
+        mg.map fun (p, _) => s!"field merge: {pathStr p} merges cleanly by field\n" else [])
+    (ev ++ texts.map say ++
       (if fc.isEmpty then [] else
         [event inp.now "field_conflict" [("workspace", .str c.info.agent),
           ("change", .num c.id), ("paths", fcJ)]]),

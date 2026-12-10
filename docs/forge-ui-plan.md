@@ -166,6 +166,34 @@ write it after a landing. Mochi's store with flags: 120 s and 13.6 GB at 223;
 91 s by replay now; 35 s and 3.3 GB with the table; 17 s warm (`site-inc`
 after a build at landing 200); answers byte-identical.
 
+**Each file's history placed once (C16-R-scale step 4, landspeed).** A
+landed change's diff is the placement run of its past's ops at the file, so
+a cold build placed a busy file's history again for every change that wrote
+it, through `LinesS.place`, which rebuilds the id list and the anchor list
+for every op. `Forge/SitePl.lean`: `placeRunA` places in an array
+(`placeRunA_eq`: it is `placeRun`); `buckets` lists each path's writers in
+one pass (`buckets_get`); `chainGo` walks a file's landed writers in store
+order, keeping the placement of the file's first `k` writers and extending
+it to the first `m ≥ k` a writer's past starts with, then running the rest
+of that past (`chainGo_ok`: each placement is its whole past's, when the
+store's ids are distinct, which the build checks); `diffRowsF_eq`: the diff
+lines are `diffRowsP`'s. `mochi forge site` answers `siteJP`
+(`siteJP_eq`: `siteJT`), and `site-inc` answers `siteIncJF`
+(`siteIncJF_eq`: `siteIncSpec`), placing only for the changes the cache
+lacks. On Mochi's store the diffs part went from 30 s to 1.9 s (the build is
+now the bundle, declarations and queue); kitty 1,000 landings from 20 s to
+6 s cold. Answers byte-identical.
+`Forge/SitePl2.lean`: `placeB` deletes without rebuilding the other lines'
+pairs (`placeB_eq`: it is `placeA`), and the chain and answers are copied
+over it (`serveSitePB_eq`, `serveSiteIncFB_eq`). Cold, no flags: Mochi's
+store 18.8 s with flags (was 35 s), kitty 1,000 5.2 s (was 20 s), kitty 4,000
+318 s (was over 79 min, stopped). Kitty 4,000's peak is 21.5 GB, in encoding
+its 553 MB answer as a list of characters. `Forge/SitePl3.lean` writes the
+answer into a string with `Json.encS` (`serveSitePS_eq`, `serveSiteIncFS_eq`):
+Mochi 15.8 s and 2.5 GB, kitty 1,000 4.0 s and 2.1 GB, kitty 4,000 294 s and
+19 GB, identical. The rest of that peak is the answer itself (every change's
+whole snapshot of each file it wrote); a smaller answer is C16-R-scale (b).
+
 **Plan: the site answer at any size (C16-R-scale and page-build cost; landspeed,
 2026-12-10).** Measured with the per-part benchmark on scratch copies: Mochi
 (216 landings) 120 s and 13.6 GB; kitty 1,000 landings 107 s; kitty 4,000

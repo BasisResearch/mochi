@@ -67,5 +67,26 @@ set +e; out=$(cd e2 && "$M" build-cache get --dir "$T/cache"); rc=$?; set -e
 printf 'R deadbeef 0 0 1 lib/lean/P/C.olean 00\ngarbage\n' >> "$T/cache/index"
 out=$(cd e && "$M" build-cache get --dir "$T/cache" 2>&1 || true); has "$out" "3 valid"
 
+# C15a-R1: a module with a warning embeds its absolute source path in its .olean, so a
+# build from scratch in another directory is not put on top of the cache's outputs
+# (its dependents would be rebuilt by every fresh workspace that gets them)
+C2="$T/cache2"; mkdir -p w1/Q
+for d in w1 far/away/w2; do mkdir -p $d/Q; echo "$TC" > $d/lean-toolchain
+  printf 'import Lake\nopen Lake DSL\npackage q\n@[default_target] lean_lib Q where roots := #[`Q.A, `Q.B]\n' > $d/lakefile.lean
+  printf 'theorem t (n : Nat) (h : n = n) : n = n := rfl\ndef a : Nat := 1\n' > $d/Q/A.lean
+  printf 'import Q.A\ndef b : Nat := a + 1\n' > $d/Q/B.lean; done
+(cd w1 && lake build >/dev/null 2>&1 && "$M" build-cache put --dir "$C2" >/dev/null) || fail "w1"
+printf 'import Q.A\ndef b : Nat := a + 2\n' > far/away/w2/Q/B.lean
+(cd far/away/w2 && lake build >/dev/null 2>&1) || fail "w2 build"
+cmp -s w1/.lake/build/lib/lean/Q/A.olean far/away/w2/.lake/build/lib/lean/Q/A.olean && fail "expected A.olean to embed its path"
+out=$(cd far/away/w2 && "$M" build-cache put --dir "$C2"); has "$out" "0 new records"; has "$out" "2 build steps left out"
+#   started from the cache: the dependent is added, and a fresh copy rebuilds nothing
+mkdir w3; cp -R far/away/w2/Q far/away/w2/lean-toolchain far/away/w2/lakefile.lean far/away/w2/lake-manifest.json w3/
+(cd w3 && "$M" build-cache get --dir "$C2" >/dev/null && lake build >/dev/null 2>&1) || fail "w3"
+out=$(cd w3 && "$M" build-cache put --dir "$C2"); has "$out" "1 new records"
+mkdir w4; cp -R w3/Q w3/lean-toolchain w3/lakefile.lean w3/lake-manifest.json w4/
+out=$(cd w4 && "$M" build-cache get --dir "$C2"); has "$out" "2 valid"
+out=$(cd w4 && lake build 2>&1); printf '%s\n' "$out" | grep -q "Built Q\." && fail "rebuilt after get (C15a-R1): $out"
+
 out=$("$M" build-cache frob 2>&1 || true); has "$out" "usage: mochi build-cache"
 echo "build_cache_test: ok"

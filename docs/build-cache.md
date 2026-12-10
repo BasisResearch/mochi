@@ -211,3 +211,32 @@ and the patched fill recorded 34 good ones. Then a fresh workspace at 226 with a
 cache: `get` 28.6 s (3,820 files from 637 records), `lake build` of the default targets and all
 15 executables 2.3 s, **0 Lean modules compiled**. The theorems are unaffected: they say which
 record is used for which inputs, and Lake's trace check of the outputs is in the TCB.
+
+### C15a-R1: `put` keeps the cache consistent (multilean, 2026-12-10)
+
+The 226 fix made the fill safe, but any other `put` from a build not started from the cache
+(an agent's `build-cache put` after a cold build, a hand fill) could poison the cache the same
+way. Precisely: Lean stores a module's messages (linter warnings) with its absolute source
+path, so a module with a warning gives a different `.olean` in every directory. Traces and
+`.setup.json` also name directories, but Lake does not compare them across builds; a toy
+package shows both (`tools/build_cache_test.sh`, the C15a-R1 case).
+
+`put` now appends `putAppendC` (`spec/Mochi/BuildCache/Consistent.lean`): a build step whose
+key the cache already has with other compared outputs (all but `.trace` and `.setup.json`) is
+*divergent*, and it and every step built on one are left out. `put` says how many it left
+out, and why. Proved (standard axioms):
+
+* `putAppendC_consistent`: every dependency of a record it adds is served, by the index after
+  the put, with exactly the outputs this build used for it, so a workspace that gets both does
+  not rebuild the dependent;
+* `putAppendC_sub`, `putAppendC_ordered`: its records are some of `putAppend`'s (so
+  `put_valid` holds for them) and the index stays ordered (so `get` finds them, `put_get`);
+* `putAppendC_eq`: a build with no divergent step (one started from the cache's outputs) adds
+  exactly what `putAppend` adds, so nothing is lost for good: `get`, build, `put` again.
+
+Brute force first, `tools/build_cache_consistent_check.py`: random import graphs, modules
+with and without paths in their outputs, edits, builds from scratch in four directories or
+from a `get`, 3 seeds × 20,000 runs, 0 placed modules Lake rebuilds and 0 inconsistent
+records; with the old `putAppend` (`--old`) 2,332 runs place one. On the toy package the old
+`put` gave a fresh copy that rebuilt `P.B`; the new one leaves the two steps out, and after
+`get`, build, `put` the fresh copy rebuilds nothing.
