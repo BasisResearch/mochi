@@ -163,6 +163,15 @@ checks the landed file.
 
 ### P4. Wiring (after C25-E)
 
+**Agreed with mochid2 (2026-12-10, on the board):** P2 first, then P3, one landing each.
+- The change that turns P2 on also bumps the kept flags table's header to `mochi-flags 2`
+  (`renderKept`/`parseKept`, `Mochid.lean`), so a table kept by the old engine is ignored
+  (the forge site then replays); after deploying it, run `mochid flags-table` once.
+- P2 lives inside `landC`/`State.flags` (footprint keys), so `flagTab` and `flagged_replay`
+  (`Hot/Flags.lean`) need no change.
+- E2's Thunk copies of the land/resolve chain (`Hot/ThunkedK.lean`, `Hot/ThunkedI.lean`, the
+  `*_eq` theorems) are regenerated for the changed chain in the same landing.
+
 - `land` and `resolve` take the stale flag from `declFlagsD` (P2) and run the
   P3 rebase.
 - `reportData_spec` is not changed: the engine still sees a change and its

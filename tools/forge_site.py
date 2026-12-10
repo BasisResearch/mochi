@@ -50,6 +50,8 @@ Usage:
     --api URL          tell the page a live forge serves this base (C18 mochid)
     --daemon NAME=URL  read raws and histories from a project's running mochid (URL without
                        /api) when it is at the snapshot's state; otherwise from `mochi forge`
+    --cache NAME=FILE  keep each landed change's diff lines in FILE between builds
+                       (`mochi forge site-inc`): a build recomputes only new changes' diffs
     --no-blame         no blame files: no file view, no line search
     --no-raw           no raw files: a README's images will not load
     --front NAME       the project whose README the index shows above the list, its
@@ -147,10 +149,41 @@ def readme_desc(blame):
     return ""
 
 
-def gather(repo, name, change_cap=-1, keep_blame=True, keep_raw=True, daemon=None):
+def site_answer(repo, flags, cache):
+    """`mochi forge site` (or `site-inc` with a cache file): the answer, or None if it failed."""
+    q = ["site"] if cache is None else ["site-inc"]
+    if not flags:
+        q.append("--no-flags")
+    if cache is not None and os.path.exists(cache):
+        q += ["--cache", os.path.abspath(cache)]
+    out = subprocess.run([MOCHI, "forge", *q], cwd=repo, capture_output=True, text=True)
+    if out.returncode != 0:
+        return None, out.returncode
+    a = json.loads(out.stdout)
+    if cache is None:
+        return a, 0
+    # Each landed change's diff lines, for the next build (`Forge/SiteI.lean`); written as
+    # mochi prints JSON (no spaces), so it reads back as computed (`prev_cache`)
+    if a["cache"] is not None:
+        tmp = cache + ".tmp"
+        with open(tmp, "w") as f:
+            json.dump(a["cache"], f, separators=(",", ":"))
+        os.replace(tmp, cache)
+    return a["site"], 0
+
+
+def gather(repo, name, change_cap=-1, keep_blame=True, keep_raw=True, daemon=None, cache=None):
     """Every answer one project needs, and a note of anything skipped."""
     notes = []
-    s = forge(repo, "site")
+    # The landing flags replay the full store (every op with its past); where that does not fit
+    # (it fails, or is killed under the unit's memory cap), the thin answer without flags
+    s, code = site_answer(repo, True, cache)
+    if s is None:
+        s, code2 = site_answer(repo, False, cache)
+        if s is None:
+            sys.exit(f"mochi forge site in {repo} failed (exit {code2})")
+        notes.append("landing flags not computed: the full-store replay failed or did not fit "
+                     f"(exit {code}); the page shows no landing timeline")
     b = s["bundle"]
     served = daemon_reads(daemon, b["changes"], ["raws", "histories"]) if daemon else None
     if daemon and served is None:
@@ -295,7 +328,7 @@ NOT_FOUND = """<!doctype html>
 def main(argv):
     out_dir, specs, title, descs, api = None, [], "Mochi forge", {}, None
     change_cap, keep_blame, keep_raw, clone = -1, True, True, None
-    clones, front, daemons = {}, "mochi", {}
+    clones, front, daemons, caches = {}, "mochi", {}, {}
     i = 0
     while i < len(argv):
         a = argv[i]
@@ -320,6 +353,9 @@ def main(argv):
         elif a == "--daemon":
             k, _, v = argv[i + 1].partition("=")
             daemons[k] = v; i += 2
+        elif a == "--cache":
+            k, _, v = argv[i + 1].partition("=")
+            caches[k] = v; i += 2
         elif a == "--front":
             front = argv[i + 1]; i += 2
         elif a == "--no-blame":
@@ -351,7 +387,7 @@ def main(argv):
         name, _, repo = spec.partition("=")
         if not repo:
             name, repo = os.path.basename(os.path.abspath(name)), name
-        got = gather(repo, name, change_cap, keep_blame, keep_raw, daemons.get(name))
+        got = gather(repo, name, change_cap, keep_blame, keep_raw, daemons.get(name), caches.get(name))
         here = os.path.join(out_dir, name)
         stats = write_files(here, got)
         # every workspace the store knows and which are stale (docs/disk.md): the

@@ -116,19 +116,70 @@ before). What is left is the landing replay for the flags (52 s, quadratic in
 a busy file's history: `cleanLF` rebuilds each written file's flattening at
 every landing).
 
+**The site answer on the thin store (C16-R-scale step 1, landspeed).**
+`mochi forge site` answers with `siteJT` (`Forge/SiteT.lean`): the store
+expanded thin (`storeOfT`, no op's past), each live file's path from one hash
+map instead of a tree flattening per changed file (`pathIn_eq`,
+`showKeyIn_eq`), and the full store expanded only for the replay that gives
+the landing flags (`flagsOf`). `siteJT_eq`: `siteJT st (flagsOf st) = siteJ
+st`. `mochi forge site --no-flags` prints `siteJT st none` (`landings` null);
+`tools/forge_site.py` uses it when the full query fails, and notes it. On a
+scratch copy of Mochi's store (216 landings, output byte-identical to the
+previous binary): 120 s and 13.6 GB before, 86 s and 7.1 GB now; without
+flags 31 s and 3.3 GB. The replay for the flags is now most of the time
+(55 s), and goes with step 3.
+
+**Builds that reuse the last one's diffs (C16-R-scale step 2, landspeed).** A
+landed change's diff lines depend only on its past, and its past does not change
+when the store grows by changes with fresh ids that no earlier change depends
+on (`diffRows_append`, `Forge/SiteI.lean`). `mochi forge site-inc [--no-flags]
+[--cache FILE]` prints `{"site": .., "cache": ..}`: the site answer and every
+landed change's diff lines. Given the previous cache, it reuses an entry only
+if the store's first ids are the ones the cache was written for and `checkB`
+decides the conditions (fresh ids, no dependency on them, ids distinct);
+`siteIncJ_eq`: the `site` part is `siteJT`'s whenever the cache, if it
+decodes, was computed on the store's first changes, and `prev_cache`: a cache
+`site-inc` printed reads back as computed. `forge_site.py --cache NAME=FILE`
+keeps the file; `mochi-after-land` passes it when `/var/cache/mochi-site`
+(or `MOCHI_SITE_CACHE`) exists and is writable. Measured without flags:
+Mochi's store 31 s cold, 17 s after a build at landing 200; kitty 1,050
+landings 21 s cold, 9.4 s after a build at 1,000; both answers equal the
+full ones. What remains in a warm build is proportional to the repository,
+not to its history (blames, declarations, the answer's own size), plus the
+landing-flags replay when flags are on (55 s on Mochi's store), which C27-M
+(b)'s table replaces.
+
+**The landings' flags from mochid's table (C16-R-scale step 3, landspeed).**
+mochid keeps `flagTab (storeOf st) (mainOf st)` (the landings that are not
+clean, with their flags) in `.mochi-flags` beside the store (C27-M (b),
+mochid2). `mochi forge site` and `site-inc` read it when it was kept for this
+log and for all of `main` (`tabFor`), and rebuild every landing's flags from
+it (`landT`: a landing without a row is `[clean]`), with no replay.
+`Forge/SiteFl.lean`: `landings_replay` (the replay's landings are `main`'s,
+each with `stepFlags`), `stepFlags_shape` (a clean landing's flags are
+exactly `[clean]`), `landT_tab` (on a table that is the store's, `TabOK`, the
+table gives `flagsOf st`), `serveSiteK_eq` (`mochi forge site` answers as
+`serveSiteC`). Without a table, or with one for another log, the flags come
+from the replay as before. The page build's snapshot copies the table first
+(`mochi-project-env`), and `mochi-after-land` waits up to 20 s for mochid to
+write it after a landing. Mochi's store with flags: 120 s and 13.6 GB at 223;
+91 s by replay now; 35 s and 3.3 GB with the table; 17 s warm (`site-inc`
+after a build at landing 200); answers byte-identical.
+
 **Plan: the site answer at any size (C16-R-scale and page-build cost; landspeed,
 2026-12-10).** Measured with the per-part benchmark on scratch copies: Mochi
 (216 landings) 120 s and 13.6 GB; kitty 1,000 landings 107 s; kitty 4,000
 dies past 40 GB in the load alone, because `siteJ` is stated on `storeOf`,
 the full store, whose line ops carry their `past` (size ~ ops × file size).
-1. *Thin store, pasts per file.* No part of the answer needs every op's past
-   at once: `diffOf` needs the pasts of one file's ops (placement), and the
-   rest reads ids, raws, writes and reads. `lopsAtF st o p` expands one
-   compact change at one path from the loaded state (`expandEditsF` with that
-   path's base only), proved `= lopsAt (expandF st o) p`; `siteJT` takes
-   `storeOfT` for everything else (as `Forge/Thin.lean` does for the forge
-   queries) and `lopsAtF` inside `diffOfG`, proved `= siteJ`. The landing
-   flags (`replay`) stay on the full store until (4).
+1. *Thin store.* Only the landing flags read a past (the replay's content
+   backend: a delete kills the edges it saw). The diffs' placement
+   (`LinesS.place`) reads ids and raw ops only, so no per-file pasts are
+   needed after all. Done: `siteJT st fl` (`Forge/SiteT.lean`) answers on
+   `storeOfT`, with the landings' flags given; `siteJT_eq`:
+   `siteJT st (flagsOf st) = siteJ st`, where `flagsOf` is the full store's
+   replay. `mochi forge site --no-flags` answers `siteJT st none` (`landings`
+   null, as when the replay fails), for stores whose full expansion does not
+   fit, until (3) gives the flags without it.
 2. *Builds proportional to what changed.* A landed change's diff depends only
    on its past, which never changes; a file's history and blame change only
    when a landing writes it. `mochi forge site --since N` answers the parts

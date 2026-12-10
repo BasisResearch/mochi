@@ -164,4 +164,40 @@ def toolchainGc (budget : Nat) (ts : List Toolchain) : List Toolchain × List To
   let r := lruSelect (·.used) (·.inUse) (fun s t => s + t.size) id budget 0 ts
   (r.1, r.2.1)
 
+/-! ## Why nothing matched (C15a-B1)
+
+A `get` that finds no valid entry says why, so a cache that silently does nothing (a
+client from before C29, whose workspace names no `@toolchain`; another platform; other
+sources) is visible. Only for the message: `get`'s plan does not use it. -/
+
+/-- The class of an input that did not match: a pseudo-input by name (pins together),
+a Lake file, or a source. -/
+def missClass (p : String) : String :=
+  if p.startsWith "@pin/" then "pins"
+  else if p.startsWith "@" then p
+  else if p.endsWith ".lean" && p != "lakefile.lean" then "sources"
+  else "lake files"
+
+/-- For each class, how many records have an input of that class that the workspace
+does not match (a record can count in several classes), in order of first appearance. -/
+def missCounts (ws : WS) (idx : Index) : List (String × Nat) :=
+  idx.foldl (fun acc (_, e) =>
+    let cs := ((e.ins.filter fun (p, h) => ws p != some h).map (missClass ·.1)).eraseDups
+    cs.foldl (fun acc c =>
+      if acc.any (·.1 == c) then acc.map fun (c', n) => if c' == c then (c', n + 1) else (c', n)
+      else acc ++ [(c, 1)]) acc) []
+
+section
+private def wsT : WS := fun p => [("@toolchain", "t"), ("@platform", "mac"), ("A.lean", "a"),
+  ("lean-toolchain", "v")].lookup p
+private def rec_ (ins : List (String × String)) : String × Entry := ("k", ⟨ins, [], []⟩)
+#guard missCounts wsT [rec_ [("@toolchain", "t"), ("@platform", "linux"), ("A.lean", "a")],
+  rec_ [("@toolchain", "u"), ("@platform", "linux"), ("A.lean", "b")],
+  rec_ [("@toolchain", "t"), ("@platform", "mac"), ("A.lean", "a")]] =
+  [("@platform", 2), ("@toolchain", 1), ("sources", 1)]
+#guard missCounts wsT [rec_ [("@pin/batteries", "r"), ("lean-toolchain", "w"), ("B.lean", "b")]] =
+  [("pins", 1), ("lake files", 1), ("sources", 1)]
+#guard missCounts wsT [] = []
+end
+
 end Mochi.BuildCache

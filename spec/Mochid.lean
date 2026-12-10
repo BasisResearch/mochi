@@ -4,6 +4,9 @@ import Mochi.Remote.Daemon
 import Mochi.Remote.HotPlan
 import Mochi.Hot.Gate
 import Mochi.Hot.RefreshH
+import Mochi.Hot.PlanT
+import Mochi.Hot.PlanI
+import Mochi.Remote.PlanB
 import Mochi.Remote.Limits
 import Mochi.Remote.Projects
 import Mochi.Shell.Store
@@ -129,6 +132,8 @@ before any system call for it).
 -/
 
 open Std.Async Std.Net
+open Mochi (Flag ChangeId)
+open Mochi.Impl.Agent (mainOf extendRows bootRows)
 
 structure Job where
   now : Nat
@@ -151,11 +156,22 @@ structure ReqRec where
   concurrent : Nat
   capped : Bool
 
+/-- The flagged landings of `main`'s first `m` landings (`Agent.flagTab`), kept
+for the snapshot whose log had `ll` bytes hashing to `lh`. The daemon keeps one
+in memory and in `.mochi-flags` next to the store, so `conflicts`, `resolve`
+and refresh read it instead of replaying the store (`planOnGT_eq`, `planOnGI_itemsC`). -/
+structure FlagsKept where
+  ll : Nat
+  lh : UInt64
+  m : Nat
+  rows : List (ChangeId × List Flag)
+  deriving BEq
+
 structure Daemon where
   L : Limits
   tok : Option String
   load : Std.Mutex Load
-  snap : IO.Ref (Option Snap)
+  snap : IO.Ref (Option SnapB)
   jobs : Std.CloseableChannel Job
   /-- the landing being planned: when it started (monotonic ms), resident memory then, its job -/
   planning : IO.Ref (Option (Nat × Option Nat × Job))
@@ -174,8 +190,11 @@ structure Daemon where
   bixg : IO.Ref (Option Flat.BixG)
   /-- `--hot`: this store's provenance was verified (board C27-G), so landings and refresh
   may plan on the hot state when the runtime checkers pass (`planOnG`, `gateOn`; run as
-  `planOnGH`, refresh from the head source, `planOnGH_eq`) -/
+  `planOnGI`: refresh from the head source, `planOnGH_eq`, and `conflicts`, `resolve` and
+  refresh reading the kept flags table on the thin store, `planOnGI_itemsC`) -/
   prov : Bool
+  /-- the flags table kept for the latest snapshot that needed it (C27-M (b), `FlagsKept`) -/
+  flags : IO.Ref (Option FlagsKept)
 
 def wallMs : IO Nat := return (← Std.Time.Timestamp.now).toMillisecondsSinceUnixEpoch.toInt.toNat
 
@@ -231,41 +250,154 @@ def endReq (d : Daemon) (id : Nat) (path outcome : String) : IO Unit := do
   let peak := max r.peak rss
   logD s!"request id={id} kind={r.kind} ms={(← IO.monoMsNow) - r.t0} rss_start_mb={mb r.rss0} peak_mb={mb peak} grow_mb={mb (peak - r.rss0)} concurrent={r.concurrent} path={path} outcome={outcome}"
 
+/-! ## The flags table (C27-M (b))
+
+`planOnGI_itemsC` needs, for the snapshot a request is planned on, its table
+`flagTab (storeOf st) (mainOf st)`. The daemon keeps the table of an earlier
+snapshot (or the one in `.mochi-flags`, if its log is a prefix of the store's
+log) and brings it up to date: by the new landing's row (`extendRows_eq`: the
+row from the hot report), or, when more than one landing is new or there is no
+table, by one replay (`bootRows_eq`). A kept table is valid for a later
+snapshot because the store only grows and `main` only extends (`daemon_snaps`),
+and a landing's flags do not change when later changes are added to the store
+(`flagTab_append`). -/
+
+def flagsFile : System.FilePath := ".mochi-flags"
+
+def flagCode : Flag → String
+  | .clean => "k" | .conflicted => "c" | .stale => "s"
+
+def flagOfCode : Char → Option Flag
+  | 'k' => some .clean | 'c' => some .conflicted | 's' => some .stale | _ => none
+
+def renderKept (k : FlagsKept) : String :=
+  s!"mochi-flags 1 {k.ll} {k.lh} {k.m}\n" ++
+    String.join (k.rows.map fun (i, fs) => s!"{i} {String.join (fs.map flagCode)}\n")
+
+def parseKept (t : String) : Option FlagsKept := do
+  let h :: rest := t.splitOn "\n" | none
+  match h.splitOn " " with
+  | ["mochi-flags", "1", a, b, c] =>
+    let ll ← a.toNat?
+    let lh ← b.toNat?
+    let m ← c.toNat?
+    let rows ← (rest.filter (· != "")).mapM fun r => match r.splitOn " " with
+      | [i, f] => do
+        let i ← i.toNat?
+        let fs ← f.toList.mapM flagOfCode
+        pure (i, fs)
+      | _ => none
+    pure ⟨ll, lh.toUInt64, m, rows⟩
+  | _ => none
+
+/-- Write the table next to the store (only if it reads back as itself). -/
+def saveKept (k : FlagsKept) : IO Unit := do
+  let t := renderKept k
+  if parseKept t != some k then logD "flags table: not saved (it does not read back)"; return
+  try
+    let tmp : System.FilePath := ".mochi-flags.tmp"
+    IO.FS.writeFile tmp t
+    IO.FS.rename tmp flagsFile
+  catch e => logD s!"flags table: not saved: {e}"
+
+/-- The hash of a log (the same as `hash` of its list of bytes). -/
+def logHash (b : ByteArray) : UInt64 := b.foldl (fun r a => mixHash r (hash a)) 7
+
+/-- The table in `.mochi-flags`, if it was kept for a prefix of `l`. -/
+def loadKept (l : ByteArray) : IO (Option FlagsKept) := do
+  try
+    if !(← flagsFile.pathExists) then return none
+    let some k := parseKept (← IO.FS.readFile flagsFile) | return none
+    if k.ll ≤ l.size && logHash (l.extract 0 k.ll) == k.lh then return some k
+    logD "flags table: .mochi-flags is for another log; ignored"
+    return none
+  catch _ => return none
+
+/-- The table of snapshot `S`, if the hot gate holds on it (otherwise no plan
+reads it): the kept one, or the one in `.mochi-flags`, brought up to date by the
+new landing's row. When that is not enough (no table, or more than one new
+landing) it is made by one replay if `replay`, otherwise there is none. -/
+def rowsFor (d : Daemon) (S : SnapB) (replay : Bool) : IO (Option (List (ChangeId × List Flag))) := do
+  if !gateOn d.prov S.hollow then return none
+  let .ok st := S.st | return none
+  let M := mainOf st
+  let kept ← match ← d.flags.get with
+    | some k => pure (some k)
+    | none => do
+      let k ← loadKept S.l
+      if let some k := k then
+        logD s!"flags table: loaded from {flagsFile} for {k.m} landings ({k.rows.length} flagged)"
+        d.flags.set (some k)
+      pure k
+  if let some k := kept then
+    if k.m == M.length then return some k.rows
+  let ext := match kept with
+    | some k => k.m < M.length && M.length ≤ k.m + 1
+    | none => false
+  if !ext && !replay then return none
+  let t0 ← IO.monoMsNow
+  let rss0 := (← residentBytes).getD 0
+  let (rows, how) := match kept with
+    | some k => if ext then (extendRows st k.m k.rows, "extended") else (bootRows (Mochi.Impl.Agent.storeOf st) M, "replayed")
+    | none => (bootRows (Mochi.Impl.Agent.storeOf st) M, "replayed")
+  let k : FlagsKept := ⟨S.l.size, logHash S.l, M.length, rows⟩
+  d.flags.set (some k)
+  saveKept k
+  logD s!"flags table: {how} to {M.length} landings ({rows.length} flagged) ms={(← IO.monoMsNow) - t0} rss_start_mb={mb rss0} rss_mb={mb ((← residentBytes).getD 0)}"
+  return some rows
+
+/-- The planner on an array snapshot, with the table if there is one: the
+conflicts list from it on the thin store (`planOnBI_itemsC`), else without it
+(`planOnBH`); `planOnBH_eq`: the plan from the head source on the snapshot it
+stands for. -/
+def mkOf (prov : Bool) : Option (List (ChangeId × List Flag)) → Nat → Req → SnapB → Plan
+  | some rows => planOnBI prov (Mochi.Impl.Agent.itemsC rows)
+  | none => planOnBH prov
+
 /-- Interpret the daemon machine on the worker thread. `cur` is the landing
-being answered. -/
-partial def worker (d : Daemon) (mk : Nat → Req → Snap → Plan) (s : DState) (cur : Option Job) : IO Unit := do
-  match dNext mk s with
+being answered. A landing is planned with `mk rows`, `rows` the table of the
+snapshot it is planned on (`rowsFor`); every other step does not plan
+(`dNext_congr`). -/
+partial def worker (d : Daemon) (mk : Option (List (ChangeId × List Flag)) → Nat → Req → SnapB → Plan) (s : DStateB)
+    (cur : Option Job) : IO Unit := do
+  match dNextB (mk none) s with
   | .call x k => worker d mk (k (← sys x)) cur
   | .emit _ k => worker d mk k cur
   | .recv _ k => worker d mk k cur
   | .wait k =>
     let some job ← IO.wait (← d.jobs.recv) | return
-    -- `workspace new`: its reply as bytes from the head texts (`WsNewB.planOnB_eq`:
-    -- the batch, server messages and bytes of `planOn`'s plan). With no batch the
-    -- machine would deliver that plan on the same snapshot and wait again
-    -- (`dNext`, batch `none`), so it is answered here without the machine.
+    -- `workspace new` on a single head: its reply as bytes from the head texts
+    -- (`wsNewOnB_eq`: no batch, and the server messages and bytes of `planOn`'s plan
+    -- on the snapshot it stands for). With no batch the machine would deliver that
+    -- plan on the same snapshot and wait again (`dNextB`, batch `none`), so it is
+    -- answered here without the machine.
     if let .agent (.wsNew ..) _ := job.req then
       if let some S ← d.snap.get then
         d.planning.set (some (← IO.monoMsNow, ← residentBytes, job))
-        let (b, srv, bytes) ← IO.wait (Task.spawn (prio := .dedicated) fun _ =>
-          WsNewB.planOnB job.now job.rt job.req S)
+        let r ← IO.wait (Task.spawn (prio := .dedicated) fun _ => wsNewOnB job.now job.rt job.req S)
         d.planning.set none
-        if b.isNone then
+        if let some (srv, bytes) := r then
           job.path.set "bytes"
           discard <| performAll srv
           job.answer.resolve bytes
           return ← worker d mk s none
-        else
-          -- a plan with a batch goes through the machine as before
-          pure ()
     d.planning.set (some (← IO.monoMsNow, ← residentBytes, job))
     if let .agent cmd _ := job.req then
       match cmd with
       | .land .. | .refresh .. =>
-        let g := match ← d.snap.get with | some S => gateOn d.prov S | none => false
+        let g := match ← d.snap.get with | some S => gateOn d.prov S.hollow | none => false
         job.path.set (if g then "hot" else "history")
       | .wsNew .. => job.path.set "merge"
       | _ => pure ()
+    -- `conflicts`, `resolve` and refresh read the snapshot's flags table (`planOnGI_itemsC`)
+    let rows ← if usesRows job.req then
+        match ← d.snap.get with
+        | some S => rowsFor d S true
+        | none => pure none
+      else pure none
+    let k := match dNextB (mk rows) s with
+      | .wait k' => k'
+      | _ => k
     -- the plan is computed by this task, while `planning` is set (the caps apply)
     let t0 ← IO.monoMsNow
     let s' ← IO.wait (Task.spawn (prio := .dedicated) fun _ => k (job.now, job.req))
@@ -276,11 +408,17 @@ partial def worker (d : Daemon) (mk : Nat → Req → Snap → Plan) (s : DState
       job.answer.resolve (renderB job.rt (.fail "the landing exceeded the server's time cap; it was not landed\n"))
       worker d mk s none
     else worker d mk s' (some job)
-  | .publish S k => d.snap.set (some S); worker d mk k cur
+  | .publish S k =>
+    d.snap.set (some S)
+    -- the flags table from `.mochi-flags`, if it is there (`rowsFor`; no replay at boot)
+    discard <| rowsFor d S false
+    worker d mk k cur
   | .deliver p S k =>
     discard <| performAll p.server
     d.snap.set (some S)
     if let some j := cur then j.answer.resolve (renderB j.rt p.reply)
+    -- bring the flags table up to the new snapshot, after the answer, if no replay is needed (`rowsFor`)
+    discard <| rowsFor d S false
     worker d mk k none
   | .refuse r k =>
     if let some j := cur then j.answer.resolve (renderB j.rt r)
@@ -294,7 +432,7 @@ partial def worker (d : Daemon) (mk : Nat → Req → Snap → Plan) (s : DState
 /-- The read index for snapshot `S` (`Rix.readIx_eq` needs `Rix.of` of its state): the kept
 one if it was built for a state of the same sizes (snapshots only grow, by `Snap.after`),
 otherwise built now and kept. -/
-def rixFor (d : Daemon) (S : Snap) : IO Rix.Rix := do
+def rixFor (d : Daemon) (S : SnapB) : IO Rix.Rix := do
   match S.st with
   | .error _ => return Rix.Rix.none
   | .ok st =>
@@ -305,7 +443,7 @@ def rixFor (d : Daemon) (S : Snap) : IO Rix.Rix := do
     return ix
 
 /-- The flattened lines for snapshot `S` (`Flat.readFl_eq`), kept as `rixFor` keeps the index. -/
-def flatFor (d : Daemon) (S : Snap) : IO Flat.Flat := do
+def flatFor (d : Daemon) (S : SnapB) : IO Flat.Flat := do
   match S.st with
   | .error _ => return Flat.Flat.none
   | .ok st =>
@@ -316,7 +454,7 @@ def flatFor (d : Daemon) (S : Snap) : IO Flat.Flat := do
     return fl
 
 /-- The writers index for snapshot `S` (`Flat.readBl_eq`), kept as `flatFor` keeps the lines. -/
-def bixFor (d : Daemon) (S : Snap) : IO Flat.Bix := do
+def bixFor (d : Daemon) (S : SnapB) : IO Flat.Bix := do
   match S.st with
   | .error _ => return Flat.Bix.none
   | .ok st =>
@@ -327,7 +465,7 @@ def bixFor (d : Daemon) (S : Snap) : IO Flat.Bix := do
     return bx
 
 /-- The grouped writers index for snapshot `S` (`Flat.readSrG_eq`), kept as `bixFor` keeps its index. -/
-def bixgFor (d : Daemon) (S : Snap) : IO Flat.BixG := do
+def bixgFor (d : Daemon) (S : SnapB) : IO Flat.BixG := do
   match S.st with
   | .error _ => return Flat.BixG.none
   | .ok st =>
@@ -339,15 +477,19 @@ def bixgFor (d : Daemon) (S : Snap) : IO Flat.BixG := do
 
 /-- A read's reply: from the flattened lines (files, conflicts, tree, raw, blame, one change; `Flat.readFl2_eq`, `Flat.readBl_eq`), the index (change list,
 history) or `planOn` (`Flat.readFl_eq`, `Rix.readIx_eq`, `readFl_other`, `readIx_other`). -/
-def readReply (d : Daemon) (now : Nat) (rt : Http.Route) (req : Req) (S : Snap) : IO ByteArray := do
-  if Flat.usesRw req then return Flat.readRw now rt req S (← flatFor d S)
-  if Flat.usesBd req then return Flat.readBd now rt req S (← flatFor d S) (← bixgFor d S) (← rixFor d S)
-  if Flat.usesHs req then return Flat.readHs now rt req S (← rixFor d S)
-  if Flat.usesSr req then return Flat.readSrG now rt req S (← flatFor d S) (← bixgFor d S) (← bixFor d S)
-  if Flat.usesBl req then return Flat.readBl now rt req S (← flatFor d S) (← bixFor d S)
-  if Flat.usesFl2 req then return Flat.readFl2 now rt req S (← flatFor d S)
-  if Rix.usesIx req then return Rix.readIx now rt req S (← rixFor d S)
-  return renderB rt (planOn now req S).reply
+def readReply (d : Daemon) (now : Nat) (rt : Http.Route) (req : Req) (S : SnapB) : IO ByteArray := do
+  -- the reads from an index answer only forge queries (`uses_stateOnly`), which plan the
+  -- same on the snapshot with no bytes (`planOn_hollow`), so they are given `S.hollow`;
+  -- anything else is `readB`, the plan on the snapshot `S` stands for (`readB_eq`)
+  let H := S.hollow
+  if Flat.usesRw req then return Flat.readRw now rt req H (← flatFor d S)
+  if Flat.usesBd req then return Flat.readBd now rt req H (← flatFor d S) (← bixgFor d S) (← rixFor d S)
+  if Flat.usesHs req then return Flat.readHs now rt req H (← rixFor d S)
+  if Flat.usesSr req then return Flat.readSrG now rt req H (← flatFor d S) (← bixgFor d S) (← bixFor d S)
+  if Flat.usesBl req then return Flat.readBl now rt req H (← flatFor d S) (← bixFor d S)
+  if Flat.usesFl2 req then return Flat.readFl2 now rt req H (← flatFor d S)
+  if Rix.usesIx req then return Rix.readIx now rt req H (← rixFor d S)
+  return renderB rt (readB now req S).reply
 
 /-- Receive up to `n` bytes, or `none` at the deadline (monotonic ms). -/
 def recvBy (c : TCP.Socket.Client) (n : Nat) (deadline : Nat) : IO (Option ByteArray) := do
@@ -434,7 +576,7 @@ def handle (d : Daemon) (c : TCP.Socket.Client) : IO Unit := do
         let some S ← d.snap.get | sendClose c (busy "the store is not loaded yet\n")
         let rid ← beginReq d "headck" true
         let fl ← flatFor d S
-        sendCloseB c (HeadCk.ckStreamReplyB S fl)
+        sendCloseB c (HeadCk.ckStreamReplyB S.hollow fl)
         endReq d rid "/api/headck?stream" "answered"
         return
       if HeadCk.isCkGet h then
@@ -442,7 +584,7 @@ def handle (d : Daemon) (c : TCP.Socket.Client) : IO Unit := do
         let some S ← d.snap.get | sendClose c (busy "the store is not loaded yet\n")
         let rid ← beginReq d "headck" true
         let fl ← flatFor d S
-        sendCloseB c (HeadCk.ckReplyB S fl)
+        sendCloseB c (HeadCk.ckReplyB S.hollow fl)
         endReq d rid "/api/headck" "answered"
         return
       let rt := Http.route h body.toList
@@ -545,7 +687,7 @@ def serve (args : List String) : IO UInt32 := do
     | some f => pure (some (← IO.FS.readFile f).trimAscii.toString)
     | none => pure none
   let load ← Std.Mutex.new ({} : Load)
-  let snap ← IO.mkRef (none : Option Snap)
+  let snap ← IO.mkRef (none : Option SnapB)
   let jobs ← Std.CloseableChannel.new (α := Job)
   let planning ← IO.mkRef (none : Option (Nat × Option Nat × Job))
   let reading ← IO.mkRef ({} : Std.HashMap Nat Nat)
@@ -555,8 +697,9 @@ def serve (args : List String) : IO UInt32 := do
   let flat ← IO.mkRef (none : Option Flat.Flat)
   let bix ← IO.mkRef (none : Option Flat.Bix)
   let bixg ← IO.mkRef (none : Option Flat.BixG)
-  let d : Daemon := { L := limitsOf args, tok := tok, load, snap, jobs, planning, reading, nextId, active, rix, flat, bix, bixg, prov := args.contains "--hot" }
-  let _ ← IO.asTask (prio := .dedicated) (worker d (planOnGH d.prov) dInit none)
+  let flags ← IO.mkRef (none : Option FlagsKept)
+  let d : Daemon := { L := limitsOf args, tok := tok, load, snap, jobs, planning, reading, nextId, active, rix, flat, bix, bixg, prov := args.contains "--hot", flags }
+  let _ ← IO.asTask (prio := .dedicated) (worker d (mkOf d.prov) dInitB none)
   -- boot (recovery) runs on the worker; serve once the first snapshot is published
   let mut waited := 0
   while (← d.snap.get).isNone do
@@ -597,8 +740,29 @@ def projects (args : List String) : IO UInt32 := do
   | _ => err.putStr usage; return 2
   return 0
 
+/-- `mochid flags-table`: write `.mochi-flags` for the store here by one replay
+(`bootRows_eq`), outside the daemon and its memory cap, so the daemon loads it
+instead of replaying. Run it while the daemon is stopped (it takes the store lock). -/
+def flagsTable : IO UInt32 := do
+  unless ← (mochiDir : System.FilePath).isDir do logD "no .mochi here"; return 1
+  let some lock ← lockStore | logD "the store is locked by another process (stop mochid first)"; return 1
+  let o := (← readArr objFile).toList
+  let lb ← readArr logFile
+  let l := lb.toList
+  match Mochi.Impl.Fast.FState.load o l with
+  | .error e => logD s!"the store does not load: {e}"; unlockStore lock; return 1
+  | .ok st =>
+    let t0 ← IO.monoMsNow
+    let M := mainOf st
+    let rows := bootRows (Mochi.Impl.Agent.storeOf st) M
+    saveKept ⟨lb.size, logHash lb, M.length, rows⟩
+    logD s!"flags table: replayed {M.length} landings ({rows.length} flagged) into {flagsFile} ms={(← IO.monoMsNow) - t0} rss_mb={mb ((← residentBytes).getD 0)}"
+    unlockStore lock
+    return 0
+
 def main (args : List String) : IO UInt32 :=
   match args with
   | "serve" :: rest => serve rest
+  | ["flags-table"] => flagsTable
   | "projects" :: rest => projects rest
   | _ => oneShot

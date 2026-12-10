@@ -275,3 +275,70 @@ The remaining work makes the stored result follow the field merge. Two ways (C15
   changes (a weakened W2: land is snapshot + merge + this resolution, and the resolution
   touches only typed paths whose field merge is clean). Tested end to end by extending
   `tools/fields_land_test.sh` with the identical-bump case, which must then land clean.
+
+### The resolution's statements (done, multilean, 2026-12-10)
+
+Both (b1) and (b2) of C15c-D1 write the field merge's text over a typed path's line
+conflict. What they write is now stated and proved, in a new file, with nothing on the
+landing path or in the client changed (`spec/Mochi/Fields/Resolve.lean`, standard axioms):
+
+- `resolvedText p ops`: `mergedText` checked by reading it back with `typedFields`, the
+  reader the landing uses, and comparing at every key (the `printFields` pattern: a
+  printing bug can only make it decline, and then the line conflict stays for an agent).
+- `resolvedText_spec`: the written text, read back, denotes the serial specification of
+  both sides' field edits (`SpecDenotes (hist3 fb fh fn)`, through W1 and `docOf_spec`).
+- `resolution`, with `resolution_paths`, `resolution_text` and `resolution_some_iff`: a
+  landing is resolved only when every conflicted path has a checked text, and then exactly
+  those paths are written, each with its text. A field conflict, an unparsed typed file or
+  a conflict on any other path leaves the landing as it is today.
+- Checks in the file: identical bumps resolve to the bump, different dependencies to both
+  bumps, the same dependency to different revisions has no text; the same for toolchains.
+
+Brute force: `tools/fields_resolve_check.lean` (run from `spec/` with
+`lake env lean --run`): random three-way merges of manifests (packages added, dropped,
+bumped, the version changed, revisions with spaces and escaped quotes) and toolchains,
+each side printed and read back as the landing reads it, against an independent oracle
+(per key, the side that changed it, else the base). 8 seeds × 20k: 143,724 clean merges
+(43,135 of them identical edits), every one resolved to a text that reads back to the
+oracle at every key; 16,276 conflicted merges, none resolved; 0 bad. A wrong oracle (the
+base's value where a side changed it) fails 1,135 of 2,000.
+
+Left: wiring. (b1), in `mochi land` on the server, waits on C27-M (it changes runAOn's
+land and resolve); (b2), a follow-up resolve from the client, needs no server code.
+
+### The client's typed follow-up resolve (done, C15c-D1 (b2), C15c-D2 (A), multilean, 2026-12-10)
+
+`mochi land --remote` (text mode) now resolves typed conflicts that are not real. When a
+landing is flagged and every `conflicted:` path is `lean-toolchain` or
+`lake-manifest.json`, the client checks out a temporary workspace on `main` (which writes
+every side of a conflicted file under `.mochi/conflicts/`), removes it, and, if every side
+reads to the same fields as the workspace's own file, runs `refresh`, writes its own files
+back and `resolve`s the file items with the landing. Lake's layout is kept (the
+workspace's own bytes). Anything else is left as an ordinary conflicted landing;
+`MOCHI_TYPED_RESOLVE=0` turns it off, and `--json` callers get `field_merged` as before.
+No server code changed.
+
+Why the sides and not the reply: the plan was to re-send the land request with `--json`
+(an idempotent retry) for `field_merged`, but the server's retried reply carries no field
+report (C15c-R2), and no other request gives a file's base version.
+
+Statements (standard axioms):
+- `Fields/Merge3.lean`: `docOf_hist3`, the merge in closed form (at each key, the head's
+  value where the head changed it from the base, else the workspace's), which is
+  `fields_resolve_check`'s oracle; `docOf_hist3_same`: two sides denoting the same document
+  merge to it whatever the base.
+- `Fields/ResolvePlan.lean`: `planSides_spec` (exactly the conflicted paths are written,
+  each with the workspace's own bytes, reading to the same document as every side) and
+  `planSides_merge` (for any two sides and any base, the field merge is the written file's
+  document). The reply route for (B), `plan_paths`, `plan_reads` and `plan_mine`, is proved
+  and kept for when C15c-R2 is fixed.
+
+End to end: `tools/fields_resolve_remote_test.sh` (local `mochid`):
+- identical manifest bumps resolve, main keeps Lake's layout, nothing is left open and the
+  temporary workspace is gone;
+- identical toolchain bumps resolve;
+- the same dependency to different revisions, a typed conflict together with a Lean
+  conflict, `MOCHI_TYPED_RESOLVE=0` and `--json` are all left open.
+
+`tools/remote_test.sh` and `tools/fields_land_test.sh` still pass. Agents get it with the
+next client release (`mochi upgrade` after a deploy).

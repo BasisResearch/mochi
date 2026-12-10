@@ -2,6 +2,7 @@ import Mochi.BuildCache.Core
 import Mochi.BuildCache.Multi
 import Mochi.Shell.Cas
 import Std.Time
+import Mochi.Remote.Upgrade
 
 /-!
 # `mochi build-cache`: the shell (C15a, trusted; `docs/TCB.md`)
@@ -202,6 +203,13 @@ def fetchBlobs (src : Source) (hs : List String) : IO (Std.HashMap String ByteAr
     IO.FS.removeDirAll tmp
     return m
 
+/-- A URL's text, if `curl` fetches it. -/
+def curlText (url : String) : IO (Option String) := do
+  try
+    let r ← IO.Process.output { cmd := "curl", args := #["-sfL", url] }
+    return if r.exitCode == 0 then some r.stdout else none
+  catch _ => return none
+
 /-- A blob of the machine's cache whose bytes hash to `h`, if there is one (checked). -/
 def localBlob (mine : FilePath) (h : String) : IO Bool := do
   let f := Cas.blobPath mine h
@@ -270,6 +278,19 @@ def get (src : Source) : IO UInt32 := do
   noteUsed (mine / "used") good.toList
   noteUsed (← toolchainLog) [← toolchainName root]
   let t1 ← IO.monoMsNow
+  if good.isEmpty && !idx.isEmpty then
+    let ws : WS := fun p => m[p]?
+    let tcIdx := if m[toolchainIn]?.isSome then tcOnly idx else idx
+    let why := ", ".intercalate ((missCounts ws tcIdx).map fun (c, n) => s!"{n} on {c}")
+    warn s!"build-cache get: no entry matches this workspace ({tcIdx.length} considered; inputs that differ: {why})\n"
+    if Mochi.buildChange != 0 then
+      if let .url u := src then
+        let remote := if u.endsWith "/build-cache" then (u.dropEnd 12).toString else u
+        if let some v := Mochi.Remote.parseVersion ((← Mochi.Shell.BuildCache.curlText
+            (Mochi.Remote.versionUrl remote)).getD "") then
+          if let some b := Mochi.Remote.parseBuild ((← curlText (Mochi.Remote.headUrl remote v)).getD "") then
+            if Mochi.buildChange < b then
+              warn s!"build-cache get: this client is build {Mochi.buildChange}; {remote} publishes build {b}, whose cache entries an older client may not match: run `mochi upgrade`\n"
   say s!"build-cache get: {idx.length} records, {good.size} valid; {pl.length} files planned, {pl.length - need.size} already present, {wrote} placed ({fromSrc} blobs fetched into {mine}), {bad} missing or corrupt ({t1 - t0} ms)\n"
   return if bad == 0 then 0 else 1
 

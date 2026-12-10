@@ -21,6 +21,10 @@ project "${1:-mochi}" || exit 1
 SRC=${MOCHI_SITE_SRC:-/srv/mochi-site-src}; WWW=${MOCHI_WWW:-/var/www/mochi}
 SITEBIN=$SRC/spec/.lake/build/bin/mochi  # the site build: main, ahead of the running mochid
 URL=https://mochi.kirancodes.me; [ "$NAME" = mochi ] || URL=$URL/$NAME
+# each landed change's diff lines, kept between builds so a build computes only the new ones
+# (forge_site.py --cache, C16-R-scale); used only if the directory exists and is writable
+CDIR=${MOCHI_SITE_CACHE:-/var/cache/mochi-site}; CACHE=
+[ -d "$CDIR" ] && [ -w "$CDIR" ] && CACHE="--cache $NAME=$CDIR/$NAME.json"
 # mochi's page carries every change file; a big imported history (cove: 16,900 changes) the last 500
 CAP=-1; [ "$NAME" = mochi ] || CAP=500
 stamp() { stat -c '%s %Y' "$STORE/.mochi/log"; }
@@ -29,6 +33,11 @@ while :; do
   before=$(stamp)
   B=$WWW/.build-$NAME
   rm -rf "$B"
+  # mochid writes the flags table (.mochi-flags) just after a landing; wait for it (up to 20 s)
+  # so the build reads the landings' flags from it instead of replaying the store
+  if [ -f "$STORE/.mochi-flags" ]; then
+    n=0; while [ "$STORE/.mochi-flags" -ot "$STORE/.mochi/log" ] && [ $n -lt 20 ]; do sleep 1; n=$((n + 1)); done
+  fi
   S=$(mktemp -d); snapshot "$S"
   # the index lists every project in registry order: this one built, the others from their summaries
   specs=$($BIN/mochid projects list "$REG" | while read -r n _; do
@@ -36,7 +45,7 @@ while :; do
   done)
   if (cd "$S" && MOCHI_BIN=$SITEBIN python3 "$SRC/tools/forge_site.py" "$B" $specs \
       --title "Mochi forge" --clone "$NAME=$URL" --changes $CAP \
-      --daemon "$NAME=http://127.0.0.1:$PORT" >/dev/null); then
+      --daemon "$NAME=http://127.0.0.1:$PORT" $CACHE >/dev/null); then
     if [ "$NAME" = mochi ]; then cat > "$B/forge.html" <<'HTML'
 <!doctype html>
 <meta charset="utf-8">

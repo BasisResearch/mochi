@@ -8,12 +8,15 @@ project() { # project NAME: sets NAME PORT STORE MIRROR REPO BRANCH, or fails
   set -- $line
   NAME=$1 PORT=$2 STORE=$3 MIRROR=$4 REPO=$5 BRANCH=$6
 }
-# snapshot DIR: a copy of $STORE's store in DIR/.mochi. The mochid daemon holds the store
+# snapshot DIR: a copy of $STORE's store in DIR/.mochi (and mochid's flags table beside it). The mochid daemon holds the store
 # lock for its whole life, so nothing that takes the lock (mogi export, a locked mochi
 # command) may run on the live store. The files are append-only: copying the log before
 # the objects gives objects for every logged change.
 snapshot() {
   mkdir -p "$1/.mochi"; : > "$1/.mochi/lock"
+  # mochid's kept flags table (C27-M (b)), first: it is then for a prefix of the copied log,
+  # and the site build uses it only if it is for all of main (Forge.Site.tabFor)
+  cp "$STORE/.mochi-flags" "$1/.mochi-flags" 2>/dev/null || true
   cp "$STORE/.mochi/log" "$1/.mochi/log"; cp "$STORE/.mochi/objects" "$1/.mochi/objects"
   cp "$STORE/.mochi/events.jsonl" "$1/.mochi/" 2>/dev/null || true
 }

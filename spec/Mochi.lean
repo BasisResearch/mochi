@@ -120,6 +120,9 @@ import Mochi.BuildInfo
 import Mochi.Forge.Site
 import Mochi.Forge.SiteF
 import Mochi.Forge.SiteG
+import Mochi.Forge.SiteT
+import Mochi.Forge.SiteI
+import Mochi.Forge.SiteFl
 import Mochi.Impl.Agent.ReachF
 import Mochi.BuildCache.Core
 import Mochi.BuildCache.Proof
@@ -130,6 +133,9 @@ import Mochi.Cold.Group
 import Mochi.Decl.Edge
 import Mochi.Decl.StaleD
 import Mochi.Decl.Order
+import Mochi.Fields.Resolve
+import Mochi.Fields.Merge3
+import Mochi.Fields.ResolvePlan
 import Mochi.Spec.Version
 import Mochi.Impl.Agent.LinearHead
 import Mochi.Hot.Stale
@@ -151,3 +157,9 @@ import Mochi.Remote.HotPlan
 import Mochi.Hot.MergeOn
 import Mochi.Hot.Gate
 import Mochi.Hot.RefreshH
+import Mochi.Hot.ItemsC
+import Mochi.Hot.PlanI
+import Mochi.Remote.DaemonB
+import Mochi.Hot.ThunkedK
+import Mochi.Hot.ThunkedI
+import Mochi.Remote.PlanB

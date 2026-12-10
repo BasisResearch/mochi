@@ -10,11 +10,12 @@ User=mochi
 Group=mochi
 WorkingDirectory=/srv/mochi
 # the daemon checks the landing token too (in addition to Caddy)
-# --hot is off (board C27-M): on production a hot refresh grew the daemon 7.6-8.6 GB, past
-# the 8 GiB cap, so mochid exited; it comes back when refresh is measured under 2 GB.
+# --hot is on (board C27-M): with the kept flags table (.mochi-flags, built once by
+# `mochid flags-table` in /srv/mochi as user mochi) and the thin-store conflicts list, a
+# hot refresh on a copy of this store grows the daemon 0.43 GB and a landing 0.66 GB.
 # (Provenance of this store is verified, board C27-G; with --hot, landings and refresh
 # plan on the hot state when the runtime checkers pass, planOnG_eq.)
-ExecStart=/srv/mochid/bin/mochid serve --port 7878 --token-file /etc/mochid/token
+ExecStart=/srv/mochid/bin/mochid serve --port 7878 --token-file /etc/mochid/token --hot
 Restart=always
 RestartSec=1
 StandardError=journal
