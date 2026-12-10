@@ -1467,6 +1467,24 @@ def fieldStatus (st : FState) (on : Option ChangeId) (files : List (List String 
        else (mergedText p ops).map (p, ·)
      | none => none)
 
+/-- C15b-D1: why a landing is stale on a file it never opened: for each stale path the
+change reached only through imports, a checked import chain from a file it writes
+(`importChain_sound`). -/
+def staleVia (inp : Input) (st : FState) (r : Report) : List (List String × List (List String)) :=
+  if inp.imports.isEmpty || Flag.stale ∉ r.flags then [] else
+  match Base.parse inp.base with
+  | none => []
+  | some b =>
+    let v := match (baseOn st b).1 with | some n => st.changeView n | none => st.headView
+    let roots := builtRoots (fileAt v) inp.files
+    let direct := parseReads inp.reads
+    let g := parseGraph inp.imports
+    -- the stale keys as paths, from the head's tree only (not the store: `landExtra_thin`)
+    let src := srcWith st []
+    let qs := (r.staleBy.flatMap (·.2)).eraseDups.filterMap (keyPath src)
+    (qs.filter fun q => !roots.contains q && !direct.contains q).filterMap
+      fun q => (importChain g roots q).map (q, ·)
+
 /-- The landing's reply with C15c's typed field verdict reported: the
 conflicted fields per typed path, with both sides' values, as data in the
 reply and in the event log. A field conflict flags the landing (exit 3); it
@@ -1496,6 +1514,9 @@ def withFields (inp : Input) (json : Bool)
     let texts : List String := if json then [] else
       (fc.flatMap fun (p, ks) => ks.map fun (k, a, b) => conflictLine p k a b) ++
       (un.map fun p => s!"{pathStr p} did not parse as a typed file; merged as lines\n") ++
+      -- C15b-D1: the import edge that made it stale
+      (staleVia inp st r).map (fun (_, ch) =>
+        s!"stale through imports: {" → ".intercalate (ch.map pathStr)} (the last changed on main since your base)\n") ++
       -- C15d: a line conflict whose fields merge cleanly (the client's follow-up asks for it)
       (if Flag.conflicted ∈ r.flags then
         mg.map fun (p, _) => s!"field merge: {pathStr p} merges cleanly by field\n" else [])
@@ -1503,7 +1524,9 @@ def withFields (inp : Input) (json : Bool)
       (if fc.isEmpty then [] else
         [event inp.now "field_conflict" [("workspace", .str c.info.agent),
           ("change", .num c.id), ("paths", fcJ)]]),
-     xj ++ [("field_conflicts", fcJ),
+     xj ++ [("stale_via", .arr ((staleVia inp st r).map fun (q, ch) => .obj
+              [("path", .str (pathStr q)), ("via", .arr (ch.map fun p => .str (pathStr p)))])),
+            ("field_conflicts", fcJ),
             ("field_unparsed", .arr (un.map fun p => .str (pathStr p))),
             -- the typed merge of each clean typed path: what a resolver writes
             ("field_merged", .arr (mg.map fun (p, t) => .obj

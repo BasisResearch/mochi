@@ -93,3 +93,49 @@ file was reachable. Two mutants must fail:
   flags dependents. C14's declaration reads are the finer signal. C15b is the
   sound coarse one that catches what names cannot, such as instances, notation,
   simp sets, macros and options.
+
+## The graph without a tool run (multilean, 2026-12-10)
+
+Nobody ran `tools/lake_imports.py`, and agents on other Lake projects (Cove) do not have it,
+so build-graph reads were off in practice. `mochi land` and `resolve` now read the graph
+from the files they already walk when the workspace has no `.mochi/imports`
+(`Agent/HeaderGraph.lean`, client side, so remote landings send it as before). A file there
+still wins; one with no edges (`off`) leaves only the change's own files as build reads.
+
+* The header reading is the build cache's `importsOf` (every token after `import`, so
+  `public import`, `meta import` and `import all` are covered); packages are directories
+  with a `lakefile.lean` or `lakefile.toml`, a file belongs to the innermost one, and its
+  module is its path below it (Lake's default layout, as `lake_imports.py` assumed).
+  A module imports every workspace file of a module it names (any package) and its
+  package's `lake-manifest.json` and `lean-toolchain`.
+* `headerGraph_cover` (standard axioms): every module the header names is an edge, so
+  `land_graph_sound` applies whenever the header reading over-approximates Lake's graph.
+* Differential against Lake (`tools/header_graph_check.sh`) on Mochi's `spec/`: Lake 1,653
+  edges, headers 1,653, none missing, none extra; 1.7 s for 382 modules.
+  (`lake_imports.py` itself now fails on the whole checkout: Lake does not know the vendored
+  `vendor/lean-zip-common`'s modules.)
+* Tests: `agent_workflow_test.sh` (a package with a lakefile and no `.mochi/imports` is
+  stale through the graph; `off` turns it off), `graph_reads_spec_test.sh` (on `spec/`, the
+  header graph gives the same 246-file read set as Lake's and the same stale flag).
+
+Effect on the fleet: every Lean landing now reads what its edited files import, so a change
+whose imports changed on main since its base is `stale` (refresh, rebuild, resolve), as
+the build itself needs. Decision C15b-D1 on the board (default: on).
+
+## Why it is stale: the import chain (C15b-D1, accepted (A), 2026-12-10)
+
+A landing stale on a file it never opened now says which imports led there. Text:
+
+    stale through imports: spec/Main.lean → spec/Mochi/Impl/Fast/CkptB.lean → spec/Mochi/Impl/BCodec.lean → spec/Mochi/Impl/Log.lean → spec/Mochi/Impl/Hash.lean (the last changed on main since your base)
+
+JSON: `stale_via: [{path, via}]`. For each stale path that is neither a file the change
+writes nor one it read directly, `importChain` (`BuildGraph.lean`) searches breadth first
+from the written files and reports a shortest chain, only after `chainB` checks it:
+`importChain_sound` (standard axioms) says every reported chain starts at a written file,
+each step is an import edge of the graph `land` used, and it ends at the stale file. It is
+computed in `withFields` from the head's tree only (not the store, so mochid2's
+`landExtra_thin` still holds by `rfl`). Tests: `agent_workflow_test.sh` (C → B → A, text and
+JSON), `graph_reads_spec_test.sh` (the chain above on `spec/`).
+
+Follow-up that cuts the extra stales: C25-E's per-declaration narrowing (a change is stale
+on an imported module only when a declaration it uses there changed).

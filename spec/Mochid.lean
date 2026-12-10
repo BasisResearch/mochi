@@ -7,6 +7,8 @@ import Mochi.Hot.RefreshH
 import Mochi.Hot.PlanT
 import Mochi.Hot.PlanI
 import Mochi.Remote.PlanB
+import Mochi.Remote.PlanBR
+import Mochi.Remote.PlanX
 import Mochi.Remote.Limits
 import Mochi.Remote.Projects
 import Mochi.Shell.Store
@@ -113,7 +115,7 @@ def oneShot : IO UInt32 := do
       let lock ← lockStore
       let ck := (← readArr (inStore Mochi.Crash.headF)).toList
       let now := (← Std.Time.Timestamp.now).toMillisecondsSinceUnixEpoch.toInt.toNat
-      let code ← interp (fun co cl => plan now ck req co cl) rt pInit
+      let code ← interp (fun co cl => planR now ck req co cl) rt pInit
       if let some l := lock then unlockStore l
       return code
 
@@ -225,10 +227,9 @@ def reqKind : Req → String
   | .search .. => "search"
 
 /-- The engine path of a request before the worker says otherwise (C27-G): the worker
-sets `hot` or `history` for a landing or refresh from the gate (`gateOn`), and
+sets `hot` or `history` for a landing, refresh or resolve from the gate (`gateOn`), and
 `bytes` or `merge` for `workspace new`. -/
 def reqPath : Req → String
-  | .agent (.resolve ..) _ => "history"
   | _ => "-"
 
 def beginReq (d : Daemon) (kind : String) (capped : Bool) : IO Nat := do
@@ -347,12 +348,15 @@ def rowsFor (d : Daemon) (S : SnapB) (replay : Bool) : IO (Option (List (ChangeI
   return some rows
 
 /-- The planner on an array snapshot, with the table if there is one: the
-conflicts list from it on the thin store (`planOnBI_itemsC`), else without it
+conflicts list from it on the thin store, and `resolve` on the hot reply with the
+table extended by its own landing (`planOnBR_H`: on a store built by `mochi`
+commands whose kept table it is, the plan from the head source), else without it
 (`planOnBH`); `planOnBH_eq`: the plan from the head source on the snapshot it
-stands for. -/
+stands for. Each with a retried landing answered with its first reply's extra
+and refresh's sides (`planOnX`, C15c-R2; `planOnX_planOn`: the same batch). -/
 def mkOf (prov : Bool) : Option (List (ChangeId × List Flag)) → Nat → Req → SnapB → Plan
-  | some rows => planOnBI prov (Mochi.Impl.Agent.itemsC rows)
-  | none => planOnBH prov
+  | some rows => planOnX (planOnBR prov rows)
+  | none => planOnX (planOnBH prov)
 
 /-- Interpret the daemon machine on the worker thread. `cur` is the landing
 being answered. A landing is planned with `mk rows`, `rows` the table of the
@@ -384,7 +388,7 @@ partial def worker (d : Daemon) (mk : Option (List (ChangeId × List Flag)) → 
     d.planning.set (some (← IO.monoMsNow, ← residentBytes, job))
     if let .agent cmd _ := job.req then
       match cmd with
-      | .land .. | .refresh .. =>
+      | .land .. | .refresh .. | .resolve .. =>
         let g := match ← d.snap.get with | some S => gateOn d.prov S.hollow | none => false
         job.path.set (if g then "hot" else "history")
       | .wsNew .. => job.path.set "merge"

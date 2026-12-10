@@ -193,6 +193,15 @@ answer into a string with `Json.encS` (`serveSitePS_eq`, `serveSiteIncFS_eq`):
 Mochi 15.8 s and 2.5 GB, kitty 1,000 4.0 s and 2.1 GB, kitty 4,000 294 s and
 19 GB, identical. The rest of that peak is the answer itself (every change's
 whole snapshot of each file it wrote); a smaller answer is C16-R-scale (b).
+That was wrong about where the peak was: `say s` is `.out s.toUTF8.toList`,
+so `mochi forge site` printed the answer through a list of bytes (about 24
+bytes a byte). `Forge/SiteOut.lean`: `siteText` and `siteIncText` give the
+answer as a string, or the same actions when there is none
+(`serveSitePS_text`, `serveSiteIncFS_text`), and `mochi forge site` and
+`site-inc` write the string's UTF-8 bytes (`runStoreT`, `runProcT` in
+`Main.lean`, `runStore` and `runProc` with no batch). Peaks: kitty 1,000
+2.07 -> 0.56 GB, Mochi with flags 2.5 -> 1.6 GB, kitty 4,000 19 -> 5.1 GB;
+outputs identical.
 
 **Plan: the site answer at any size (C16-R-scale and page-build cost; landspeed,
 2026-12-10).** Measured with the per-part benchmark on scratch copies: Mochi

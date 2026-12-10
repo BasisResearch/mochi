@@ -88,6 +88,7 @@ import Mochi.Search.Proof
 import Mochi.Impl.Agent.CliProof
 import Mochi.Impl.Agent.Resolve
 import Mochi.Impl.Agent.Workspaces
+import Mochi.Impl.Agent.HeaderGraph
 import Mochi.Impl.Agent.Dropped
 import Mochi.Impl.Agent.DeclS1
 import Mochi.Impl.Agent.DeclBlocks
@@ -126,6 +127,7 @@ import Mochi.Forge.SiteFl
 import Mochi.Forge.SitePl
 import Mochi.Forge.SitePl2
 import Mochi.Forge.SitePl3
+import Mochi.Forge.SiteOut
 import Mochi.Impl.Agent.ReachF
 import Mochi.BuildCache.Core
 import Mochi.BuildCache.Proof
@@ -169,3 +171,8 @@ import Mochi.Remote.DaemonB
 import Mochi.Hot.ThunkedK
 import Mochi.Hot.ThunkedI
 import Mochi.Remote.PlanB
+import Mochi.Hot.PostTab
+import Mochi.Hot.ResolveH
+import Mochi.Remote.PlanBR
+import Mochi.Impl.Agent.RetryR
+import Mochi.Remote.PlanX

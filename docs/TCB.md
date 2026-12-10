@@ -277,6 +277,13 @@ with it is proved (`Agent/BuildGraph.lean`: `mem_importClosure`,
 | `lake query +M:imports --json` | Lake's direct imports of module `M`: the modules Lake builds `M` against | none (Lake's) |
 | `tools/lake_imports.py` | Finds each Lake package of the workspace (a directory with a lakefile), names every `.lean` file but the lakefile as a module (`A/B.lean` is `A.B`, Lake's default source layout), asks Lake for each module's imports, and maps each imported module back to its file. Lake's `imports` facet omits modules from outside the workspace (Lean's own, `Std`, dependencies), so every module also gets the package's `lake-manifest.json` and `lean-toolchain`, which pin them | the module-to-file map (a package with a non-default `srcDir` would be mapped wrong: its modules' files would not be found and the graph would miss edges), and the two pin files |
 
+Since C15b's header graph (multilean, 2026-12-10), `mochi land` reads the graph from the workspace's headers when
+there is no `WS/.mochi/imports` (`Agent/HeaderGraph.lean`, `headerGraph_cover`: every module
+named after `import` is an edge). That adds no new trust: the header reading is
+`BuildCache.importsOf` (C15a, above: a superset of a file's imports when each is written
+`import M` with whitespace around), and it shares `lake_imports.py`'s module-to-file map
+and its `srcDir` limit. `tools/header_graph_check.sh` compares it with Lake's graph.
+
 Trusted about Lake: that a module's imports are a function of its file (its
 header), which is the hypothesis `hagree` of `land_graph_sound`, and that the
 build uses exactly the imports the facet reports. The graph is written by the

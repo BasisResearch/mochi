@@ -19,7 +19,7 @@ mkdir -p src/spec
 (cd "$SPEC" && find . -path ./.lake -prune -o \( -name '*.lean' -o -name lean-toolchain -o -name lake-manifest.json \) -print) |
   while read -r f; do mkdir -p "src/spec/$(dirname "$f")"; cp "$SPEC/$f" "src/spec/$f"; done
 $M init >/dev/null; $M snapshot --agent setup src >/dev/null
-for w in x y z; do run $M workspace new $w --base 1; code 0; done
+for w in x y z h; do run $M workspace new $w --base 1; code 0; done
 
 # Lake's graph of y's workspace: Lake reads the package from y's own files
 ln -s "$SPEC/.lake" ws/y/spec/.lake
@@ -40,8 +40,21 @@ has "$out" '"decl_stale":\[\]'       # nothing Main.lean names changed: only the
 k=$(printf '%s' "$out" | python3 -c "import json,sys; print(len(json.load(sys.stdin)['build_reads']))")
 echo "y: stale on Hash.lean through Lake's graph ($k files in the build-graph read set)"
 
-# the same change without the graph is not stale
-echo '-- C15b test' >> ws/z/spec/Main.lean
+# the same change with the graph turned off (a .mochi/imports with no edges) is not
+# stale on Hash.lean
+echo '-- C15b test' >> ws/z/spec/Main.lean; printf 'off\n' > ws/z/.mochi/imports
 run $M land z --json
-has "$out" '"stale":\[\]'; has "$out" '"build_reads":\[\]'
+printf '%s' "$out" | grep -q 'Hash.lean"\]' && fail "z: stale on Hash.lean with the graph off: $out"
+has "$out" '"build_reads":\["spec/Main.lean"\]'
+# and with no .mochi/imports at all, land reads the graph from the headers (HeaderGraph):
+# stale on Hash.lean like y, with no tool run
+echo '-- C15b header test' >> ws/h/spec/Main.lean
+run $M land h --json
+has "$out" '"workspace":"x","paths":\["spec/Mochi/Impl/Hash.lean"\]'
+k2=$(printf '%s' "$out" | python3 -c "import json,sys; print(len(json.load(sys.stdin)['build_reads']))")
+[ "$k2" = "$k" ] || fail "header graph read set $k2 files, Lake's $k"
+via=$(printf '%s' "$out" | python3 -c "import json,sys; print(' -> '.join(json.load(sys.stdin)['stale_via'][0]['via']))")
+case "$via" in "spec/Main.lean -> "*" -> spec/Mochi/Impl/Hash.lean") ;; *) fail "stale_via: $via";; esac
+echo "h: stale via $via"
+echo "h: stale on Hash.lean through the header graph ($k2 files, as Lake's)"
 echo "graph reads on spec/: ok"

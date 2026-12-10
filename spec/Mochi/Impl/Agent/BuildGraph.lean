@@ -353,4 +353,95 @@ theorem graphReads_cover (g : IGraph) (roots rd : List (List String)) :
     simp only [List.mem_filter]
     exact ⟨hq, by simpa using h⟩
 
+/-! ## Why a build read is stale: an import chain (C15b-D1)
+
+A landing stale on a file it reached only through imports says which import made it
+so: a chain from a file the change writes to the changed file. `importChain` searches
+breadth first and returns a chain only if `chainB` checks it, so
+(`importChain_sound`) every chain it reports is real: it starts at a built file, each
+step is an import edge of the graph, and it ends at the changed file. -/
+
+def edgeB (g : IGraph) (a b : List String) : Bool := g.any fun e => e.1 == a && e.2.contains b
+
+theorem edgeB_imports {g : IGraph} {a b : List String} (h : edgeB g a b = true) : Imports g a b := by
+  obtain ⟨e, he, h2⟩ := List.any_eq_true.mp h
+  simp only [Bool.and_eq_true, beq_iff_eq, List.contains_iff_mem] at h2
+  exact ⟨e, he, h2.1, h2.2⟩
+
+/-- Each step an import edge. -/
+def stepsB (g : IGraph) : List (List String) → Bool
+  | a :: b :: rest => edgeB g a b && stepsB g (b :: rest)
+  | _ => true
+
+/-- Each step of `ch` an import edge of `g`. -/
+def Steps (g : IGraph) : List (List String) → Prop
+  | a :: b :: rest => Imports g a b ∧ Steps g (b :: rest)
+  | _ => True
+
+theorem stepsB_chain {g : IGraph} : ∀ {ch : List (List String)}, stepsB g ch = true → Steps g ch
+  | [], _ => trivial
+  | [_], _ => trivial
+  | a :: b :: rest, h => by
+    simp only [stepsB, Bool.and_eq_true] at h
+    exact ⟨edgeB_imports h.1, stepsB_chain h.2⟩
+
+def chainB (g : IGraph) (roots : List (List String)) (q : List String) (ch : List (List String)) : Bool :=
+  (match ch.head? with | some a => roots.contains a | none => false) && ch.getLast? == some q && stepsB g ch
+
+abbrev Node := List String
+
+/-- Breadth first from `frontier`: the parent of each node first reached. -/
+def bfsGo (adj : Std.HashMap Node (List Node)) (q : Node) :
+    Nat → List Node → Std.HashMap Node Node → Std.HashSet Node → Option (Std.HashMap Node Node)
+  | 0, _, _, _ => none
+  | n + 1, frontier, par, seen =>
+    if frontier.contains q then some par else
+    let (next, par, seen) := frontier.foldl (fun (acc : List Node × Std.HashMap Node Node × Std.HashSet Node) a =>
+      (adj.getD a []).foldl (fun (acc : List Node × Std.HashMap Node Node × Std.HashSet Node) b =>
+        if acc.2.2.contains b then acc else (b :: acc.1, acc.2.1.insert b a, acc.2.2.insert b)) acc)
+      ([], par, seen)
+    if next.isEmpty then none else bfsGo adj q n next.reverse par seen
+
+/-- Follow parents back to a root. -/
+def backTo (par : Std.HashMap Node Node) (roots : List Node) : Nat → Node → List Node → Option (List Node)
+  | 0, _, _ => none
+  | n + 1, x, acc =>
+    if roots.contains x then some (x :: acc) else
+    match par.get? x with
+    | some y => backTo par roots n y (x :: acc)
+    | none => none
+
+/-- A shortest import chain from a built file to `q`, checked. -/
+def importChain (g : IGraph) (roots : List Node) (q : Node) : Option (List Node) :=
+  let adj : Std.HashMap Node (List Node) := g.foldl (fun h e => h.insert e.1 (h.getD e.1 [] ++ e.2)) {}
+  let n := (gNodes g).length + roots.length + 1
+  (bfsGo adj q n roots.eraseDups {} (Std.HashSet.ofList roots)).bind fun par =>
+    (backTo par roots n q []).bind fun ch => if chainB g roots q ch then some ch else none
+
+/-- **Every chain `land` reports is real.** -/
+theorem importChain_sound {g : IGraph} {roots : List Node} {q : Node} {ch : List Node}
+    (h : importChain g roots q = some ch) :
+    (∃ a, ch.head? = some a ∧ a ∈ roots) ∧ ch.getLast? = some q ∧ Steps g ch := by
+  unfold importChain at h
+  simp only [Option.bind_eq_some_iff] at h
+  obtain ⟨_, _, ch', _, hc⟩ := h
+  rename_i par hb
+  split at hc
+  · rename_i hok
+    cases hc
+    simp only [chainB, Bool.and_eq_true, beq_iff_eq] at hok
+    obtain ⟨⟨hr, hl⟩, hs⟩ := hok
+    refine ⟨?_, hl, stepsB_chain hs⟩
+    cases hh : ch.head? with
+    | none => rw [hh] at hr; simp at hr
+    | some a => rw [hh] at hr; exact ⟨a, rfl, by simpa using hr⟩
+  · cases hc
+
+private def cg : IGraph := [(["M"], [["R"], ["T"]]), (["R"], [["H"]]), (["T"], [["R"]]), (["H"], [["P"]])]
+#guard importChain cg [["M"]] ["H"] == some [["M"], ["R"], ["H"]]
+#guard importChain cg [["M"]] ["P"] == some [["M"], ["R"], ["H"], ["P"]]
+#guard importChain cg [["T"]] ["H"] == some [["T"], ["R"], ["H"]]
+#guard importChain cg [["H"]] ["M"] == none
+#guard importChain cg [["M"]] ["M"] == some [["M"]]
+
 end Mochi.Impl.Agent

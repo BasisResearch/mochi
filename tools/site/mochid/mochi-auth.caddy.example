@@ -1,7 +1,10 @@
 # /etc/caddy/mochi-auth.caddy (owner caddy, mode 600): landing needs the bearer token.
 # Everything else under /api/ (pull/clone on /api/v1/read, the forge) is public.
+# Install: replace @@MOCHI_LANDING_TOKEN@@ (and only it) with the token. Never replace a bare
+# "TOKEN": the 401 message below names MOCHI_TOKEN, and a global replace once put the token
+# itself into every 401 reply (C31-R1).
 @unauthorized {
 	path /api/v1
-	not header Authorization "Bearer TOKEN"
+	not header Authorization "Bearer @@MOCHI_LANDING_TOKEN@@"
 }
-respond @unauthorized "unauthorized: set MOCHI_TOKEN or ~/.config/mochi/token\n" 401
+respond @unauthorized "unauthorized: set the MOCHI_TOKEN environment variable or ~/.config/mochi/token\n" 401

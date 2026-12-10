@@ -8,11 +8,13 @@ import Mochi.Search.Cli
 import Mochi.Forge.Api
 import Mochi.Shell.ReadHook
 import Mochi.Impl.Agent.Cli
+import Mochi.Impl.Agent.RetryR
+import Mochi.Impl.Agent.HeaderGraph
 import Mochi.Forge.Fast
 import Mochi.Shell.Store
 import Mochi.Shell.Disk
 import Mochi.Remote.Server
-import Mochi.Forge.SitePl3
+import Mochi.Forge.SiteOut
 import Std.Time
 import Mochi.Shell.BuildCache
 import Mochi.Shell.Toolchains
@@ -106,6 +108,39 @@ def runStore (make : Bytes → Bytes → Option Mochi.Crash.Batch × List Action
     if ← waitLock then return ← runProc make .bootO (none, [], []) false
     (← IO.getStderr).putStr busyWrite; return 1
 
+/-- `runStore` for a read-only command whose answer can be a whole string (`mochi forge site`,
+`site-inc`): `text co cl` gives the string, written as its UTF-8 bytes (what `perform` writes for
+`say s`, without the byte list), or the actions to perform when there is none. As `runProc` and
+`runStore`, with no batch and no checkpoint. -/
+partial def runProcT (text : Bytes → Bytes → Option String × List Action) :
+    Mochi.Crash.Ctl → IO UInt32
+  | c =>
+    match Mochi.Crash.walNext c with
+    | .call x k => do runProcT text (k (← sys x))
+    | .emit (.recovered _ _) _ => do
+      let some (co, cl) := Mochi.Crash.loadedOf c | return 1
+      match text co cl with
+      | (some s, _) => do (← IO.getStdout).write s.toUTF8; return 0
+      | (none, msgs) => return codeOf msgs (← performAll msgs)
+    | .emit (.begin _) k => runProcT text k
+    | .emit .ack k => runProcT text k
+    | .recv _ => return 0
+    | .stop => do
+      (← IO.getStderr).putStr "error: a system call failed; the next mochi command will recover the store\n"
+      return 1
+
+def runStoreT (text : Bytes → Bytes → Option String × List Action) : IO UInt32 := do
+  unless ← storeBusy.get do return ← runProcT text .bootO
+  let some (co, cl) ← readLockFree 200 | do
+    (← IO.getStderr).putStr ("error: the store is locked by another process and kept changing " ++
+      "while this command read it; try again\n"); return 1
+  match text co cl with
+  | (some s, _) => do (← IO.getStdout).write s.toUTF8; return 0
+  | (none, msgs) =>
+    if printsOnly msgs then return codeOf msgs (← performAll msgs)
+    if ← waitLock then return ← runProcT text .bootO
+    (← IO.getStderr).putStr busyWrite; return 1
+
 /-- `mochi forge QUERY`: one read-only process of the store protocol. Its
 `make` runs `Forge.Fast.serveC` as `shellServe` does: through the checkpoint
 `.mochi/head` without the objects first, with them if asked
@@ -125,16 +160,17 @@ def forge (qs : List String) : IO UInt32 := do
     if ← f.pathExists then pure (some (← IO.FS.readFile f)) else pure none
   if qs == ["site"] || qs == ["site", "--no-flags"] then
     let kept ← readKept
-    let serve := Mochi.Forge.Site.serveSitePS (qs != ["site"]) kept
+    -- `siteText` is `serveSitePS`'s answer as a string (`Forge.Site.serveSitePS_text`)
+    let serve := Mochi.Forge.Site.siteText (qs != ["site"]) kept
     unless ← pathExistsR mochiDir do
       (← IO.getStderr).putStr "error: no .mochi here (run `mochi init`)\n"; return 1
     let ck := (← readArr (inStore Mochi.Crash.headF)).toList
-    let make : Bytes → Bytes → Option Mochi.Crash.Batch × List Action × List ByteArray := fun co cl =>
-      let acts := match serve ck cl none with
-        | [.needObjects] => serve ck cl (some co)
-        | acts => acts
-      (none, acts.filterMap fun a => match a with | .act x => some x | _ => none, [])
-    return ← runStore make
+    let text : Bytes → Bytes → Option String × List Action := fun co cl =>
+      let r := match serve ck cl none with
+        | (none, [.needObjects]) => serve ck cl (some co)
+        | r => r
+      (r.1, r.2.filterMap fun a => match a with | .act x => some x | _ => none)
+    return ← runStoreT text
   -- `mochi forge site-inc [--no-flags] [--cache FILE]` (C16-R-scale): the site answer and every
   -- landed change's diff lines (`{"site": .., "cache": ..}`), reusing FILE's lines (a previous
   -- answer's "cache") where `Forge.Site.checkB` shows they still hold (`siteIncJF_eq`, `serveSiteIncFB_eq`, `serveSiteIncFS_eq`)
@@ -154,12 +190,13 @@ def forge (qs : List String) : IO UInt32 := do
         else pure none
       | none => pure none
     let ck := (← readArr (inStore Mochi.Crash.headF)).toList
-    let make : Bytes → Bytes → Option Mochi.Crash.Batch × List Action × List ByteArray := fun co cl =>
-      let acts := match Mochi.Forge.Site.serveSiteIncFS noFlags kept prev ck cl none with
-        | [.needObjects] => Mochi.Forge.Site.serveSiteIncFS noFlags kept prev ck cl (some co)
-        | acts => acts
-      (none, acts.filterMap fun a => match a with | .act x => some x | _ => none, [])
-    return ← runStore make
+    -- `siteIncText` is `serveSiteIncFS`'s answer as a string (`Forge.Site.serveSiteIncFS_text`)
+    let text : Bytes → Bytes → Option String × List Action := fun co cl =>
+      let r := match Mochi.Forge.Site.siteIncText noFlags kept prev ck cl none with
+        | (none, [.needObjects]) => Mochi.Forge.Site.siteIncText noFlags kept prev ck cl (some co)
+        | r => r
+      (r.1, r.2.filterMap fun a => match a with | .act x => some x | _ => none)
+    return ← runStoreT text
   let some q := Mochi.Forge.Api.parseQuery qs | do
     (← IO.getStderr).putStr Mochi.Forge.Api.usage; return 2
   unless ← pathExistsR mochiDir do
@@ -227,20 +264,26 @@ def agentInput (cmd : Mochi.Impl.Agent.ACmd) : IO Mochi.Impl.Agent.Input := do
       let facts ← readOrEmpty Mochi.Impl.Agent.factsFile
       let wsFacts ← readOrEmpty (Mochi.Impl.Agent.wsFactsFile d)
       let base ← readOrEmpty (Mochi.Impl.Agent.baseFile d)
-      -- C15b: Lake's import graph of the workspace (`tools/lake_imports.sh`)
-      let imports ← readOrEmpty (Mochi.Impl.Agent.importsFile d)
+      let files ← walk d []
+      -- C15b: the workspace's import graph: `WS/.mochi/imports` if there is one (Lake's,
+      -- `tools/lake_imports.py`), else read from the files' headers (`HeaderGraph`)
+      let imports ← if ← (Mochi.Impl.Agent.importsFile d : System.FilePath).pathExists then
+          readOrEmpty (Mochi.Impl.Agent.importsFile d)
+        else pure (Mochi.Impl.Agent.HeaderGraph.render (Mochi.Impl.Agent.HeaderGraph.headerGraph files))
       let mark := match captured with | some (_, m) => m | none => ""
-      inp := { inp with files := ← walk d [], base, reads, pinned, facts, wsFacts, mark, imports }
+      inp := { inp with files, base, reads, pinned, facts, wsFacts, mark, imports }
   let now ← Std.Time.Timestamp.now
   return { inp with now := now.toMillisecondsSinceUnixEpoch.toInt.toNat }
 
 /-- The agent commands (C13): one process of the store protocol with `make` =
-`batchOf` of `Agent.runA` and no checkpoint. The shell walks the command's
+`batchOf` of `Agent.runAR` (`runA` with a retry answered with its first
+reply's extra and refresh's sides; `runAR_batch`: the same batch) and no
+checkpoint. The shell walks the command's
 directory (`ACmd.dir?`) if it exists, reads its `.mochi/base` and `.mochi/reads`
 (empty if absent) and the clock; the core decides everything else. -/
 def agent (cmd : Mochi.Impl.Agent.ACmd) : IO UInt32 := do
   let inp' ← agentInput cmd
-  runStore (fun co cl => let (b, m) := Mochi.Crash.batchOf (Mochi.Impl.Agent.runA cmd inp' co cl); (b, m, []))
+  runStore (fun co cl => let (b, m) := Mochi.Crash.batchOf (Mochi.Impl.Agent.runAR cmd inp' co cl); (b, m, []))
 
 /-! ## Remote commands (C18)
 

@@ -399,6 +399,30 @@ printf 'import A\ndef b := a + 1\n' > ws/v/pkg/B.lean; printf "$GRAPH" > ws/v/.m
 run $M land v --json; code 3; has "$out" '"workspace":"u","paths":\["pkg/lean-toolchain"\]'
 run $M land v; code 0  # nothing new on main since: clean again
 cd ..
+# without .mochi/imports, a Lake package's graph is read from the headers (HeaderGraph):
+# no tool run needed; a .mochi/imports with no edges turns it off
+mkdir c15h && cd c15h
+mkdir -p src/pkg/P
+printf 'import Lake\nopen Lake DSL\npackage pkg\nlean_lib P\n' > src/pkg/lakefile.lean
+printf 'leanprover/lean4:v4.34.1\n' > src/pkg/lean-toolchain
+printf 'def a := 1\n' > src/pkg/P/A.lean
+printf 'import P.A\ndef b := a\n' > src/pkg/P/B.lean
+printf 'module\n\npublic import P.B\ndef c := b\n' > src/pkg/P/C.lean
+$M init >/dev/null; $M snapshot --agent setup src >/dev/null
+for w in x y z; do run $M workspace new $w --base 1; code 0; done
+printf 'def a := 2\n' > ws/x/pkg/P/A.lean
+run $M land x; code 0
+printf 'module\n\npublic import P.B\ndef c := b + 1\n' > ws/y/pkg/P/C.lean
+run $M land y --json; code 3; has "$out" '"flags":\["stale"\]'; has "$out" '"paths":\["pkg/P/A.lean"\]'
+has "$out" '"build_reads":\["pkg/P/C.lean","pkg/P/B.lean","pkg/lean-toolchain","pkg/P/A.lean"\]'
+has "$out" '"stale_via":\[{"path":"pkg/P/A.lean","via":\["pkg/P/C.lean","pkg/P/B.lean","pkg/P/A.lean"\]}\]'
+#   the text report names the import chain (C15b-D1)
+printf 'module\n\npublic import P.B\ndef c := b + 2\n' > ws/y/pkg/P/C.lean
+run $M workspace new y2 --base 1; code 0; cp ws/y/pkg/P/C.lean ws/y2/pkg/P/C.lean
+run $M land y2; code 3; has "$out" 'stale through imports: pkg/P/C.lean → pkg/P/B.lean → pkg/P/A.lean'
+printf 'import P.A\ndef d := 4\n' > ws/z/pkg/P/D.lean; printf 'off\n' > ws/z/.mochi/imports
+run $M land z --json; code 0; has "$out" '"build_reads":\["pkg/P/D.lean"\]'
+cd ..
 echo "C15b build-graph reads: ok"
 
 echo "agent workflow: ok"
