@@ -9,6 +9,7 @@ import Mochi.Hot.PlanI
 import Mochi.Remote.PlanB
 import Mochi.Remote.PlanBR
 import Mochi.Hot.RefreshR
+import Mochi.Hot.BootRows
 import Mochi.Remote.PlanX
 import Mochi.Remote.PlanXH
 import Mochi.Remote.Limits
@@ -137,7 +138,7 @@ before any system call for it).
 
 open Std.Async Std.Net
 open Mochi (Flag ChangeId)
-open Mochi.Impl.Agent (mainOf extendRows bootRows)
+open Mochi.Impl.Agent (mainOf extendRows bootRows loadRows)
 
 structure Job where
   now : Nat
@@ -270,7 +271,9 @@ def endReq (d : Daemon) (id : Nat) (path outcome : String) : IO Unit := do
 snapshot (or the one in `.mochi-flags`, if its log is a prefix of the store's
 log) and brings it up to date: by the new landing's row (`extendRows_eq`: the
 row from the hot report), or, when more than one landing is new or there is no
-table, by one replay (`bootRows_eq`). A kept table is valid for a later
+table, by loading the store again with each landing's row from the hot report
+on the state just after it (`loadRows_eq`, C27-P4; `bootRows`'s replay of the
+reference store does not fit in memory on a store of Cove's size). A kept table is valid for a later
 snapshot because the store only grows and `main` only extends (`daemon_snaps`),
 and a landing's flags do not change when later changes are added to the store
 (`flagTab_append`). -/
@@ -329,7 +332,8 @@ def loadKept (l : ByteArray) : IO (Option FlagsKept) := do
 /-- The table of snapshot `S`, if the hot gate holds on it (otherwise no plan
 reads it): the kept one, or the one in `.mochi-flags`, brought up to date by the
 new landing's row. When that is not enough (no table, or more than one new
-landing) it is made by one replay if `replay`, otherwise there is none. -/
+landing) it is made while loading the snapshot's store again if `replay`
+(`loadRows_eq`), otherwise there is none. -/
 def rowsFor (d : Daemon) (S : SnapB) (replay : Bool) : IO (Option (List (ChangeId × List Flag))) := do
   if !gateOn d.prov S.hollow then return none
   let .ok st := S.st | return none
@@ -350,9 +354,12 @@ def rowsFor (d : Daemon) (S : SnapB) (replay : Bool) : IO (Option (List (ChangeI
   if !ext && !replay then return none
   let t0 ← IO.monoMsNow
   let rss0 := (← residentBytes).getD 0
+  let load := fun (_ : Unit) => match loadRows S.o.toList S.l.toList with
+    | .ok (_, rows) => (rows, "loaded")
+    | .error _ => (bootRows (Mochi.Impl.Agent.storeOf st) M, "replayed")
   let (rows, how) := match kept with
-    | some k => if ext then (extendRows st k.m k.rows, "extended") else (bootRows (Mochi.Impl.Agent.storeOf st) M, "replayed")
-    | none => (bootRows (Mochi.Impl.Agent.storeOf st) M, "replayed")
+    | some k => if ext then (extendRows st k.m k.rows, "extended") else load ()
+    | none => load ()
   let k : FlagsKept := ⟨S.l.size, logHash S.l, M.length, rows⟩
   d.flags.set (some k)
   saveKept k
@@ -758,23 +765,23 @@ def projects (args : List String) : IO UInt32 := do
   | _ => err.putStr usage; return 2
   return 0
 
-/-- `mochid flags-table`: write `.mochi-flags` for the store here by one replay
-(`bootRows_eq`), outside the daemon and its memory cap, so the daemon loads it
-instead of replaying. Run it while the daemon is stopped (it takes the store lock). -/
+/-- `mochid flags-table`: write `.mochi-flags` for the store here, made while
+loading it (`loadRows_eq`), outside the daemon and its memory cap, so the daemon
+reads it instead of making it. Run it while the daemon is stopped (it takes the
+store lock). -/
 def flagsTable : IO UInt32 := do
   unless ← (mochiDir : System.FilePath).isDir do logD "no .mochi here"; return 1
   let some lock ← lockStore | logD "the store is locked by another process (stop mochid first)"; return 1
   let o := (← readArr objFile).toList
   let lb ← readArr logFile
   let l := lb.toList
-  match Mochi.Impl.Fast.FState.load o l with
+  let t0 ← IO.monoMsNow
+  match loadRows o l with
   | .error e => logD s!"the store does not load: {e}"; unlockStore lock; return 1
-  | .ok st =>
-    let t0 ← IO.monoMsNow
+  | .ok (st, rows) =>
     let M := mainOf st
-    let rows := bootRows (Mochi.Impl.Agent.storeOf st) M
     saveKept ⟨lb.size, logHash lb, M.length, rows⟩
-    logD s!"flags table: replayed {M.length} landings ({rows.length} flagged) into {flagsFile} ms={(← IO.monoMsNow) - t0} rss_mb={mb ((← residentBytes).getD 0)}"
+    logD s!"flags table: loaded {M.length} landings ({rows.length} flagged) into {flagsFile} ms={(← IO.monoMsNow) - t0} rss_mb={mb ((← residentBytes).getD 0)}"
     unlockStore lock
     return 0
 

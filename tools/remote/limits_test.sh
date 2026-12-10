@@ -62,6 +62,10 @@ kill -9 $DPID; DPID=
 start --land-hard-ms 1
 cp S/.mochi/log log.before
 echo '# capped' >> C/ws/w/m2.py
+# big enough that planning it takes longer than 1 ms however fast the landing
+# path gets (a one-file landing often plans in under 1 ms and lands); a plan
+# still running at the watchdog's look gives the same reply and writes nothing
+for i in $(seq 300); do printf 'def h():\n    return %s\n' $i > C/ws/w/cap$i.py; done
 set +e; out=$(cd C && $M land w --remote $URL 2>&1); set -e
 case "$out" in *"exceeded the server's time cap"*) ;; *) fail "landing cap reply: $out" ;; esac
 cmp -s log.before S/.mochi/log || fail "a capped landing wrote to the log"
