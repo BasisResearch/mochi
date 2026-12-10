@@ -14,7 +14,8 @@ import Mochi.Forge.Fast
 import Mochi.Shell.Store
 import Mochi.Shell.Disk
 import Mochi.Remote.Server
-import Mochi.Forge.SiteEnc
+import Mochi.Remote.ReqB
+import Mochi.Forge.SiteHunk
 import Std.Time
 import Mochi.Shell.BuildCache
 import Mochi.Shell.Toolchains
@@ -160,11 +161,14 @@ def forge (qs : List String) : IO UInt32 := do
     if ← f.pathExists then pure (some (← IO.FS.readFile f)) else pure none
   if qs == ["site"] || qs == ["site", "--no-flags"] then
     let kept ← readKept
+    -- `siteTextG (hunkRowsF 3)` answers `siteJTH (hunkRows 3)`: each change's diff as hunks with
+    -- 3 lines of context (C16-R-scale (b), Kiran 2026-12-10; `Forge.Site.siteTextG_eq`,
+    -- `hunkRowsF_eq`, `hunkS_chg`). Before (b), the answer was `siteTextF`:
     -- `siteTextF` is `siteTextT` (`Forge.Site.siteTextF_eq`, the answer written faster),
     -- `siteTextT` is `siteTextD` (`Forge.Site.siteTextT_eq`, the ids before the cursor as a set),
     -- `siteTextD` is `siteText` (`Forge.Site.siteTextD_eq`, cursor placement), which is
     -- `serveSitePS`'s answer as a string (`Forge.Site.serveSitePS_text`)
-    let serve := Mochi.Forge.Site.siteTextF (qs != ["site"]) kept
+    let serve := Mochi.Forge.Site.siteTextG (Mochi.Forge.Site.hunkRowsF 3) (qs != ["site"]) kept
     unless ← pathExistsR mochiDir do
       (← IO.getStderr).putStr "error: no .mochi here (run `mochi init`)\n"; return 1
     let ck := (← readArr (inStore Mochi.Crash.headF)).toList
@@ -193,13 +197,15 @@ def forge (qs : List String) : IO UInt32 := do
         else pure none
       | none => pure none
     let ck := (← readArr (inStore Mochi.Crash.headF)).toList
+    -- `siteIncTextG (hunkRowsF 3)`: the site part as hunks (`Forge.Site.siteIncTextG_eq`,
+    -- `siteIncJFG_eq`); the cache keeps whole rows. Before (b):
     -- `siteIncTextF` is `siteIncTextT` (`Forge.Site.siteIncTextF_eq`), which is `siteIncTextD`
     -- (`Forge.Site.siteIncTextT_eq`), which is `siteIncText`
     -- (`Forge.Site.siteIncTextD_eq`), which is `serveSiteIncFS`'s
     -- answer as a string (`Forge.Site.serveSiteIncFS_text`)
     let text : Bytes → Bytes → Option String × List Action := fun co cl =>
-      let r := match Mochi.Forge.Site.siteIncTextF noFlags kept prev ck cl none with
-        | (none, [.needObjects]) => Mochi.Forge.Site.siteIncTextF noFlags kept prev ck cl (some co)
+      let r := match Mochi.Forge.Site.siteIncTextG (Mochi.Forge.Site.hunkRowsF 3) noFlags kept prev ck cl none with
+        | (none, [.needObjects]) => Mochi.Forge.Site.siteIncTextG (Mochi.Forge.Site.hunkRowsF 3) noFlags kept prev ck cl (some co)
         | r => r
       (r.1, r.2.filterMap fun a => match a with | .act x => some x | _ => none)
     return ← runStoreT text
@@ -276,6 +282,45 @@ def agentInput (cmd : Mochi.Impl.Agent.ACmd) : IO Mochi.Impl.Agent.Input := do
       let imports ← if ← (Mochi.Impl.Agent.importsFile d : System.FilePath).pathExists then
           readOrEmpty (Mochi.Impl.Agent.importsFile d)
         else pure (Mochi.Impl.Agent.HeaderGraph.render (Mochi.Impl.Agent.HeaderGraph.headerGraph files))
+      let mark := match captured with | some (_, m) => m | none => ""
+      inp := { inp with files, base, reads, pinned, facts, wsFacts, mark, imports }
+  let now ← Std.Time.Timestamp.now
+  return { inp with now := now.toMillisecondsSinceUnixEpoch.toInt.toNat }
+
+/-- `walk` with each file's bytes as a `ByteArray` (C31-G5): the same files in the same order. -/
+partial def walkB (root : System.FilePath) (rel : List String) : IO (List (List String × ByteArray)) := do
+  let dir := rel.foldl (· / ·) root
+  let mut out : Array (List String × ByteArray) := #[]
+  for e in ← retryIntr dir.readDir do
+    match (← retryIntr e.path.metadata).type with
+    | .dir => if !skipDir e.fileName then out := out ++ (← walkB root (rel ++ [e.fileName])).toArray
+    | .file => out := out.push (rel ++ [e.fileName], ← retryIntr (IO.FS.readBinFile e.path))
+    | _ => pure ()
+  return out.toList
+
+/-- `agentInput` with byte arrays (C31-G5): the same reads, in the same order, each file
+held once as a `ByteArray`; `InputB.toInput` is what `agentInput` returns. The request is
+then written by `Remote.encodeAgentB` (`encodeAgentB_eq`: the same bytes as `encodeReq`). -/
+def agentInputB (cmd : Mochi.Impl.Agent.ACmd) : IO Mochi.Remote.InputB := do
+  let mut inp : Mochi.Remote.InputB := {}
+  if let some d := cmd.dir? then
+    if ← isDirR d then
+      let captured ← match cmd with
+        | .land .. | .resolve .. | .refresh .. => ReadHook.capturedReads d
+        | _ => pure none
+      let reads ← match captured with
+        | some (rs, _) => pure (String.join (rs.map fun r => "/".intercalate r ++ "\n")).toUTF8
+        | none => readArr (Mochi.Impl.Agent.readsFile d)
+      let pinned ← readArr Mochi.Impl.Agent.pinnedFile
+      if let .land .. := cmd then
+        if (Mochi.Facts.parsePolicy (Mochi.Remote.bl pinned)).on then statementCheck d
+      let facts ← readArr Mochi.Impl.Agent.factsFile
+      let wsFacts ← readArr (Mochi.Impl.Agent.wsFactsFile d)
+      let base ← readArr (Mochi.Impl.Agent.baseFile d)
+      let files ← walkB d []
+      let imports ← if ← (Mochi.Impl.Agent.importsFile d : System.FilePath).pathExists then
+          readArr (Mochi.Impl.Agent.importsFile d)
+        else pure (Mochi.Impl.Agent.HeaderGraph.render (Mochi.Impl.Agent.HeaderGraph.headerGraphB files)).toByteArray
       let mark := match captured with | some (_, m) => m | none => ""
       inp := { inp with files, base, reads, pinned, facts, wsFacts, mark, imports }
   let now ← Std.Time.Timestamp.now
@@ -360,6 +405,71 @@ def httpPost (url : String) (body : ByteArray) : IO (Except String ByteArray) :=
       unreachableHint err)
   finally
     if let some p := hdr then try IO.FS.removeFile p catch _ => pure ()
+
+/-- C31-G6: GET a forge read (`URL/api/forge/Q`) with curl; the body, or an error. Reads need no token. -/
+def forgeGet (url : String) : IO (Except String ByteArray) := do
+  try
+    let out ← IO.Process.output { cmd := "curl", args := #["-sS", "--fail-with-body", url] }
+    if out.exitCode = 0 then return .ok out.stdout.toUTF8
+    return .error (s!"error: the remote refused or could not be reached ({out.stderr.trimAscii}) {out.stdout.trimAscii}\n" ++
+      unreachableHint out.stderr)
+  catch e => return .error s!"error: {e}\n"
+
+/-- A path for a URL: each segment percent-encoded except unreserved characters. -/
+def urlPath (p : String) : String :=
+  let enc (c : Char) : String :=
+    if c.isAlphanum || "-._~/".contains c then c.toString
+    else String.join ((c.toString.toUTF8.toList).map fun b =>
+      "%" ++ (if b < 16 then "0" else "") ++ (String.mk (Nat.toDigits 16 b.toNat)).toUpper)
+  String.join (p.toList.map enc)
+
+namespace ForgeCli
+open Mochi.Forge.Json
+def field (j : J) (k : String) : Option J := match j with
+  | .obj kvs => (kvs.find? (·.1 == k)).map (·.2) | _ => none
+def str (j : J) (k : String) : String := match field j k with | some (.str s) => s | some (.num n) => toString n | _ => ""
+def arr (j : J) (k : String) : List J := match field j k with | some (.arr xs) => xs | _ => []
+/-- An agent as one word: imported git authors ("Name <mail> ts tz") become their name. -/
+def who (a : String) : String := ((a.splitOn " <").headD a).trimAscii.toString
+def pad (n : Nat) (s : String) : String := s ++ String.mk (List.replicate (n - s.length) ' ')
+def lpad (n : Nat) (s : String) : String := String.mk (List.replicate (n - s.length) ' ') ++ s
+/-- One change per line, as `mochi log` prints: `N agent: intent`. -/
+def changeLine (c : J) : String :=
+  let i := (str c "intent").replace "\n" " "
+  s!"{lpad 5 (str c "id")} {pad 14 (who (str c "agent"))} {if i.length > 160 then (i.take 157).toString ++ "..." else i}"
+def blameText (j : J) : String := String.join <| (arr j "hunks").flatMap fun h =>
+  (arr h "lines").map fun l => s!"{lpad 5 (str h "change")} {pad 14 (who (str h "agent"))} | {str l "text"}\n"
+end ForgeCli
+
+/-- `mochi blame PATH | history PATH | log [-n N] --remote URL` (each with `--json`): the forge's
+read endpoints as commands, C31-G6. -/
+def remoteRead (url : String) (args : List String) : IO (Option UInt32) := do
+  let json := args.contains "--json"
+  let args := args.filter (· != "--json")
+  let base := if url.endsWith "/" then (url.dropEnd 1).toString else url
+  let q : Option (String × Nat) := match args with
+    | ["blame", p] => some (s!"blame/{urlPath p}", 0)
+    | ["history", p] => some (s!"history/{urlPath p}", 0)
+    | ["log"] => some ("changes", 20)
+    | ["log", "-n", n] => n.toNat?.map fun k => ("changes", k)
+    | _ => none
+  let some (path, n) := q | return none
+  match ← forgeGet s!"{base}/api/forge/{path}" with
+  | .error e => (← IO.getStderr).putStr e; return some 1
+  | .ok b =>
+    if json then (← IO.getStdout).write b; return some 0
+    let some j := (String.fromUTF8? b).bind Mochi.Fields.ResolvePlan.parseJ | do
+      (← IO.getStderr).putStr "error: the remote's answer is not JSON\n"; return some 1
+    if let some (.str e) := ForgeCli.field j "error" then (← IO.getStderr).putStr s!"error: {e}\n"; return some 1
+    if let some (.str f) := ForgeCli.field j "noFile" then
+      (← IO.getStderr).putStr s!"error: no file {f} on main\n"; return some 1
+    let out := match args with
+      | "blame" :: _ => ForgeCli.blameText j
+      | "history" :: _ => String.join (((ForgeCli.arr j "changes").reverse).map (ForgeCli.changeLine · ++ "\n"))
+      | _ => String.join ((((ForgeCli.arr j "changes").filter fun c =>
+          (match ForgeCli.field c "landed" with | some (.bool false) => false | _ => true)).reverse.take n).map (ForgeCli.changeLine · ++ "\n"))
+    (← IO.getStdout).putStr (if out.isEmpty then "no changes\n" else out)
+    return some 0
 
 /-- A reply saying this client is older than the remote (`Remote.upgradeNeeded`):
 print the remote's words and the exact command to upgrade. With
@@ -493,20 +603,60 @@ def typedFollowUp (url : String) (cmd : Mochi.Impl.Agent.ACmd) (inp : Mochi.Impl
   err.putStr s!"mochi: every side of {paths} has the same fields as yours (C15c: a typed conflict that is not real); resolving it: refresh, write your files back, resolve\n"
   resolveTyped url ws c cs files s!"typed resolution of L{c}: every side of {paths} has the same fields" code
 
+/-- C31-G10: `mochi conflicts` (text) shows what is open. A landing's flag line ends in "; open"
+while it is open; a resolved one ("; resolved", "; resolved by change N") is hidden with the
+indented lines under it, and one closing line says how many were hidden (`--all` shows them).
+Only printed lines change: the exit code and `--json` are the server's. -/
+def hideResolved (acts : List Action) : List Action :=
+  let line? : Action → Option String
+    | .out b => String.fromUTF8? (ByteArray.mk b.toArray)
+    | _ => none
+  let isResolved (l : String) : Bool :=
+    l.startsWith "L" && (l.splitOn " flagged: ").length > 1 && !(l.trimRight.endsWith "; open")
+  let step : List Action × Bool × Nat → Action → List Action × Bool × Nat := fun (kept, hid, n) a =>
+    match line? a with
+    | some l =>
+      if isResolved l then (kept, true, n + 1)
+      else if hid && l.startsWith "  " then (kept, true, n)
+      else (a :: kept, false, n)
+    | none => (a :: kept, false, n)
+  let (kept, _, n) := acts.foldl step ([], false, 0)
+  let kept := kept.reverse
+  if n == 0 then kept else
+    let anyOut := kept.any fun a => (line? a).isSome
+    let note := (if anyOut then "" else "nothing open: ") ++
+      s!"{n} resolved flag(s) hidden; `mochi conflicts --all` shows them\n"
+    let isExit : Action → Bool := fun a => match a with | .exit _ => true | _ => false
+    let (ex, rest) := kept.partition isExit
+    rest ++ [say note] ++ ex
+
 /-- `mochi CMD --remote URL`: the agent command on the remote's store. -/
-def remoteAgent (url : String) (cmd : Mochi.Impl.Agent.ACmd) : IO UInt32 := do
-  let inp ← agentInput cmd
-  let req := Mochi.Remote.encodeReq (.agent cmd inp)
-  match ← httpPost (Mochi.Remote.endpoint url) req.toByteArray with
+def remoteAgent (url : String) (cmd : Mochi.Impl.Agent.ACmd) (showAll : Bool := false) : IO UInt32 := do
+  -- C31-G5: files as byte arrays and the request written into one buffer
+  -- (`encodeAgentB_eq`: the bytes of `encodeReq (.agent cmd inp.toInput)`)
+  let inp ← agentInputB cmd
+  match ← httpPost (Mochi.Remote.endpoint url) (Mochi.Remote.encodeAgentB cmd inp) with
   | .error e => (← IO.getStderr).putStr e; return 1
   | .ok b =>
     if let some c ← refusedOld url b then return c
     if let some m := Mochi.Remote.versionError b.toList then (← IO.getStderr).putStr ("error: " ++ m); return 1
     let acts := Mochi.Remote.clientActs cmd (Mochi.Remote.decodeResp b.toList)
+    let acts := match cmd with
+      | .conflicts false => if showAll then acts else hideResolved acts
+      | _ => acts
     let ok ← performAll acts
     let h := timeCapHint b
     unless h.isEmpty do (← IO.getStderr).putStr h
-    typedFollowUp url cmd inp acts (codeOf acts ok)
+    -- C31-G9: a resolve whose items stay open (exit 5) said only "flags: clean" in text
+    if let .resolve _ ws .. := cmd then
+      if !cmd.json && codeOf acts ok == 5 then
+        (← IO.getStderr).putStr (s!"hint: the change landed, but the items you named are still open (exit 5; " ++
+          "`mochi conflicts --remote URL` says why). Most often the workspace is behind them: run " ++
+          s!"`mochi refresh {ws} --remote URL`, check the files, rerun the tests, then resolve again.\n")
+    -- the typed follow-up needs the list form only after a flagged land (exit 3)
+    let code := codeOf acts ok
+    if code != 3 then return code
+    typedFollowUp url cmd inp.toInput acts code
 
 /-- The store protocol's boot, up to its report: the store's bytes. -/
 partial def bootRead (c : Mochi.Crash.Ctl) : IO (Option (Bytes × Bytes)) :=
@@ -740,6 +890,8 @@ def run (args : List String) : IO UInt32 := do
   -- `workspace new` refuses below the disk floor, before anything is written
   if let some (Mochi.Impl.Agent.ACmd.wsNew ..) := Mochi.Impl.Agent.parseA (Mochi.Remote.takeRemote args).2 then
     if let some m ← Mochi.Shell.Disk.floorCheck then (← IO.getStderr).putStr m; return 1
+  if let (some url, rest) := Mochi.Remote.takeRemote args then
+    if let some c ← remoteRead url rest then return c
   if let (some url, "search" :: q) := Mochi.Remote.takeRemote args then
     match ← httpPost (Mochi.Remote.readEndpoint url) (Mochi.Remote.encodeReq (.search q)).toByteArray with
     | .error e => (← IO.getStderr).putStr e; return 1
@@ -748,10 +900,13 @@ def run (args : List String) : IO UInt32 := do
       if let some m := Mochi.Remote.versionError b.toList then (← IO.getStderr).putStr ("error: " ++ m); return 1
       let acts := Mochi.Remote.readActs (Mochi.Remote.decodeResp b.toList)
       return codeOf acts (← performAll acts)
+  -- C31-G10: `conflicts --all` also lists resolved flags (a client-side view; see hideResolved)
+  let showAll := args.head? == some "conflicts" && args.contains "--all"
+  let args := if showAll then args.filter (· != "--all") else args
   if let (some url, rest) := Mochi.Remote.takeRemote args then
     let some cmd := Mochi.Impl.Agent.parseA rest | do
       (← IO.getStderr).putStr Mochi.Impl.Agent.usageA; return 2
-    let code ← remoteAgent url cmd
+    let code ← remoteAgent url cmd showAll
     -- a workspace remembers its remote, so later commands need no --remote
     if let .wsNew n .. := cmd then
       let d : System.FilePath := (Mochi.Impl.Agent.wsDir n : System.FilePath) / mochiDir
@@ -761,7 +916,7 @@ def run (args : List String) : IO UInt32 := do
   -- agent workflow commands (C13)
   if let some cmd := Mochi.Impl.Agent.parseA args then
     unless ← pathExistsR mochiDir do
-      if let some url ← workspaceRemote cmd then return ← remoteAgent url cmd
+      if let some url ← workspaceRemote cmd then return ← remoteAgent url cmd showAll
       (← IO.getStderr).putStr "error: no .mochi here (run `mochi init`, or give --remote URL for a remote store)\n"; return 1
     return ← agent cmd
   -- `mochi search`: read-only, one process of the protocol with no batch

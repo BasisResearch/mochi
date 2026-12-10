@@ -178,7 +178,7 @@ forge page). `tools/remote/inetd.py` is a test harness, not shipped.
 
 Trusted around it: `Std.Async.TCP` and libuv, Lean's tasks, `Std.Mutex` and
 `IO.Ref`. The snapshot reference holds an immutable value, so a reader sees
-one whole snapshot. Also trusted: systemd (`mochid.service`: `Restart=always`,
+one whole snapshot. Also trusted: systemd (`mochid.service`: `Restart=on-failure` (D5: back after a crash or a reboot, not after a deliberate stop),
 `MemoryMax` as a backstop), and Caddy as above, including its own header
 timeouts in front of the daemon's. Token comparison is plain string
 equality.

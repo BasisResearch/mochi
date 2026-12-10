@@ -318,7 +318,31 @@ How the proofs work:
 
 Both sides use the link's frames over the socket, each message a 4-byte length plus a packed datagram (`frameMsg`/`takeMsg`, proved: `takeMsg_frameMsg`). The stream is the same one ssh will carry. Two frames are new: `resize` and `exit`. The exit code reaches every client, `info.json` records it, and the holder stops once the program has exited and nobody is attached. `cove-link ls` lists sessions; one whose holder is gone shows as "lost". The test is `tools/cove_hold_test.sh`. It checks one holder per session, keystrokes, detach, a reattach that replays 20000 lines in order exactly once, `--size`, the exit code and `ls`.
 
+**The ring as files, and streams that survive a lossy carrier** (`Ring.lean`, `CoveLink/Hold.lean`):
+- **The ring runs over bytes.** `BTx` is the engine over a `ByteArray` (the `Array UInt8` engine cost 8 bytes per byte). It is proved the same as `ITx`, and so as the model's sender (`write'_toI`, `recvAck_toI`). A slice of the ring is a model `send` frame (`slice_sendable`), and a burst received in order is its one frame (`burst_recv`).
+- **Only bytes go on disk.** In every reachable state `lo = hi - cap` (`lo_eq`). The holder appends output to 1 MiB segment files (`ring/<k>`, byte `o` at position `o % S` of segment `o / S`) and deletes a segment once it is below `lo`. Reading back the segments gives exactly `written.drop lo` (`recover_held`), and the rebuilt engine is the model's state after `daemonRestart` (`recover_rel`).
+- **A new holder of the session continues the stream.** After a holder crash or a restart, it replays the old run, then a "restarted" line, then the new run, at the same offsets.
+- **A host crash never reuses an offset.** Before any byte at or past `R` reaches a client, the holder moves `R` 1 MiB on and fsyncs it, with the boot id. On a new boot, a tail the disk lost is written as NULs up to `R`, which terminals ignore. On the same boot the page cache holds every byte, so nothing is padded.
+- **Nothing assumes the socket is reliable.** Out: the holder sends each client ring slices with go-back-N, up to 1 MiB past its ack and back to the ack after `rto` without progress. That is the retransmit timer and the flow control: a client that stops reading holds up only itself. In: `attach` keeps keystrokes in a reliable `BTx` ring and resends from the holder's ack every 300 ms; the holder acks them.
+- **Tested:** `tools/cove_ring_test.sh`. Through `cove-link selftest relay`, which drops, duplicates and reorders whole messages, at 20% and 40%: keystrokes reach the program once, and 50000 lines of output arrive in order, once. Also: a kill -9 of the holder and a new run, a simulated reboot that lost the tail, and 20 MB through the 8 MiB ring (9 segments kept).
+
+**Reassembly** (`Reasm.lean`, proved): the receiver keeps frames that arrive ahead of `next` (up to 4 MiB) and applies them once `next` reaches them. `push_frames`: what it does is the engine receiver applied to frames it was given, each either the frame just received or one stashed earlier, with exactly their events. So it is the model's receiver with the network delaying those frames, which the model allows. `stash_ahead`: what stays in the stash is ahead of `next`.
+
+**The link over UDP** (`CoveLink/Link.lean`): `cove-link daemon` on the host and `cove-link linkd HOST` on the Mac. `linkd` starts on demand: `cove-link attach --host HOST [--create] SESSION [-- cmd]`.
+- **The daemons only relay.** A channel's frames cross with `sess` set to the channel. The daemons hold no stream state, so they are part of the network of the model: they may drop, duplicate, reorder or delay frames, and crash. The streams' ends are the holder and `attach`, and the statements are about them, end to end.
+- **Mux.** Each sender turn takes one frame from the channel `Mux.pick` chooses among the ready ones, then moves the pointer past it: that is `Mux.schedule`, so `rr_wait` holds of it. Credit is the model's `Credit` guard (`credit_bounded`). The receiver grants by frame index (`mark c n` starts each run of a channel's frames in a datagram), so a frame lost on the way does not leak window.
+- **Channels, pacing, recovery.** New frames: `opn` (open a channel on a session, JSON spec), `cls` (closed, and why), `rpt` (the receiver's datagram report, for AIMD pacing), `mark`. Queues are short (about 100 ms at the current rate), so a retransmission never waits behind seconds of backlog. The holder runs Reno-style congestion control per client (slow start; one cut per loss episode, NewReno partial-ack resends) with a retransmit timer of 2·srtt + 50 ms, capped at the model's `rto`.
+- **Authorization.** The daemon binds only to the host's tailnet address and authorizes each new source address with `tailscale whois`: this node's own user by default, or `~/.config/cove-link/allow` (`user LOGIN`, `node NAME`). A tagged node must be listed by name. `--allow-any` exists only for tests (`COVE_LINK_TEST=1`).
+- **Restarts.** A daemon restart shows as a new incarnation in `hello`; `linkd` reopens its channels and the streams resume from their acks. The holder keeps each attach incarnation's input receiver for its lifetime, so a reconnect never delivers a keystroke twice. A dead `linkd` is restarted by `attach`, which reconnects for up to a day.
+- **Tested:** `tools/cove_link_udp_test.sh`, over real UDP on one machine with 10% of datagrams dropped and 5% duplicated by both daemons (a test-only switch):
+  - a session created through the link, keystrokes once;
+  - 300000 lines (2 MB) in order, once, in 6 s;
+  - the host daemon `kill -9`ed and restarted mid-session;
+  - `linkd` killed;
+  - 10 sessions at once on one link, each exact.
+
+  At 2% loss the 2 MB arrive in under 4 s; without loss, in about 1 s.
+
 Not yet:
-- **The ring is in memory, not a file.** A holder crash loses the session's output; the program dies with its pty.
-- **A second client takes over the acks.** The newest incarnation's acks trim the ring, while an older client keeps receiving live output.
-- **The daemon and UDP** for remote attach.
+- **A second client takes over the acks.** The newest incarnation's acks trim the ring; every client gets its own stream, so an older client still receives everything the ring holds.
+- **Two hosts** (network namespaces on the box, then the tailnet), the Cove flag, and the storm test.

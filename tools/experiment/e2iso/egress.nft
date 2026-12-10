@@ -1,0 +1,16 @@
+# E2-iso (2026-12-10, e2-pfr): eval agents (uid evals) may reach only DNS on the local resolver and
+# Anthropic (160.79.104.0/23, 2607:6bc0::/48) on 443. Every other uid is untouched (owner match).
+table inet e2iso_egress {
+	chain output {
+		type filter hook output priority filter; policy accept;
+		meta skuid != "evals" accept
+		ct state established,related accept
+		meta l4proto { icmp, ipv6-icmp } accept   # neighbour discovery and errors for evals' own connections
+		ip daddr { 127.0.0.53, 127.0.0.54 } meta l4proto { udp, tcp } th dport 53 accept
+		ip daddr 160.79.104.0/23 tcp dport 443 accept
+		ip6 daddr 2607:6bc0::/48 tcp dport 443 accept
+		limit rate 10/minute log prefix "e2iso-drop " level info
+		meta l4proto tcp counter reject with tcp reset
+		counter reject
+	}
+}

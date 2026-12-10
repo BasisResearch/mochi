@@ -126,20 +126,34 @@ PREREG says).
 
 ## Prep before any confirmatory run (no tokens)
 
+- **P1 E2-iso: done 2026-12-10 13:38 CET** (`tools/experiment/e2iso`, PREREG amendment "E2-iso"). What is left is board E2-iso-transcripts.
+
+
 - **P1 isolation.** Deny WebFetch and WebSearch in `/etc/mochi-evals/arm-*.json`. Start sessions with
   no MCP servers: the pilot's agents had Kiran's claude.ai connectors (Docs, Calendar, Nextcloud,
   artifacts) loaded, which is also a privacy risk. Add an egress allowlist for uid `evals`
   (Anthropic only). Make held-out copies unreadable to `evals` with ACLs: `/srv/e1`'s and
   `/srv/e2/gate`'s `spec/`, `/srv/e2/mochi-src`, `/srv/e2/pfr`, `/srv/e2/proofs.jsonl`, and
   `/var/www/mochi`.
-- **P2.** On the held-out tasks the statement check fell back to elaboration ("no current base file
-  for the workspace's imports"; 10 s, still correct), and `leanfacts promote` failed. The likely cause
-  is that the task's modules are named `Mochi.*`, the same as `leanfacts`'s own. The fix to try is
-  renaming the task's root module. Either way, both arms see the same thing.
+- **P2.** On the held-out tasks the statement check fell back to elaboration (10 s, still correct) with "no
+  current base file for the workspace's imports", and `leanfacts promote` failed. Replaying it on a copy
+  of the dry run (2026-12-10) reproduces the fallback. After `leanfacts write` a new base file appears
+  under a different key, so the base file seeded from the task store (`prep_task.sh`) is not the one
+  the workspace's imports look up. The key includes the `leanfacts` binary's path and stat
+  (`FactsBase.headKey`), and the task's external imports are only `Init`. That narrows the cause but
+  doesn't settle it: the earlier guess, a clash between the task's `Mochi.*` names and `leanfacts`'s
+  own, is not confirmed. Both arms are unaffected (arm A has no gate). Arm C's landing time includes
+  the 10 s. Fix before the first run, or record the fallback in the amendment.
 - **P3.** `budget_watch`'s 30 s rate projection stops a small-cap run during startup (dry run r1
   stopped at 9 s). For runs capped at 7M it does not matter. Dry runs use `--margin 5`.
-- **P4.** W2 env on the box: STALE-bench, Django at `4b2b4bf`, the Python env (`fetch.sh`), then a
-  claude-harness dry run.
+- **P4 (done 2026-12-10, no tokens).** W2 on the box: STALE-bench and CooperBench data copied into
+  `/srv/e2/harness/tools/experiment/data`, Django checked out at `4b2b4bf` (`/srv/e2/django`), and the
+  test env `/opt/e1-env/django` (Python 3.14, asgiref, sqlparse; Django's utils tests pass).
+  `prepare_run.py` now gives W2/W3 agents that env, as W1 gets its per-repo env. `/srv/e2/finish.sh`
+  grades W2 with it. Arm A and arm C `W2-k5-s00` runs were prepared in a scratch root and graded
+  untouched (the grader ran, nothing landed), then removed. Left: a claude-harness W2 dry run
+  (≤0.5M, after the account's reset). Task A (the scripted breaking change) is landed by hand, as in
+  `LEAD.md` step 5.
 
 ## Dry runs today (build 302, held-out task `mochi-dry2`, arm C)
 

@@ -54,6 +54,11 @@ run $M workspace new res --base head --json; code 0; has "$out" '"conflicted":\[
 [ -f ws/res/.mochi/conflicts/lib.py.4 ] && [ -f ws/res/.mochi/conflicts/lib.py.5 ] || fail "conflict sides"
 grep -q 'return 30' ws/res/.mochi/conflicts/lib.py.5 || fail "side content"
 has "$(cat ws/res/.mochi/base)" "^6$"    # based on the change merge-heads landed on both heads
+# C31-G11: status on a conflicted base works, names the conflicted file, and is never clean
+run $M workspace status res; code 0; has "$out" "conflicted on main: lib.py"; has "$out" "on change 6, 0 changed"
+run $M workspace status res --json; code 0; has "$out" '"clean":false'; has "$out" '"base_conflicted":\["lib.py"\]'
+run $M workspace new res2 --base head; code 0; has "$out" "lib.py is conflicted on main: this workspace has its first side only"
+run $M workspace rm res2; code 0
 # main moves while the resolver works: the resolver still lands (never refused)
 echo z > ws/alice/z.txt; run $M land alice; code 0
 run $M resolve F9 --workspace res; code 1

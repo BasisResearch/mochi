@@ -455,7 +455,9 @@ def launch_cmd(rd, arm, ws, role, profile, repo=None, model=None, settings=None,
     # no bytecode or pytest cache files: Mochi has no ignore rules yet, so two workspaces' generated
     # __pycache__/*.pyc land as an add/add conflict on the tree (the dry run, 2026-12-07); same in every arm
     return (f"cd {shlex.quote(str(ws))} && E1_RUN={shlex.quote(str(rd))} PYTHONDONTWRITEBYTECODE=1 TZ=UTC {venv}"
-            f"PYTEST_ADDOPTS='-p no:cacheprovider' agent-profile run {profile} "
+            # E2-iso (PREREG amendment 2026-12-10): no MCP servers, above all the profile's claude.ai connectors
+            # (Kiran's mail, drive, calendar, docs); the arm settings also deny them and the web tools
+            f"PYTEST_ADDOPTS='-p no:cacheprovider' ENABLE_CLAUDEAI_MCP_SERVERS=false agent-profile run {profile} --strict-mcp-config "
             f"{'--model ' + shlex.quote(model) + ' ' if model else ''}--settings {settings or SETTINGS.format(arm=arm)} --permission-mode {'default' if settings else 'auto'} "
             f"\"$(cat {shlex.quote(str(rd / 'prompts' / (role + '.md')))})\"")
 
@@ -489,7 +491,7 @@ def hand_over(rd, owner):
     pw = pwd.getpwnam(owner)
     if rd.parent.is_relative_to(pw.pw_dir):     # the e1runs root in the owner's home is theirs too
         os.chown(rd.parent, pw.pw_uid, pw.pw_gid)
-    keep = {rd / "bin", rd / "nogit", rd / "prompts"}
+    keep = {rd / "bin", rd / "nogit", rd / "prompts", rd / "sealed"}
     for dirpath, dirs, files in os.walk(rd):
         d = pathlib.Path(dirpath)
         if d in keep:
@@ -572,8 +574,10 @@ def prepare(run_id, root, source=None, harness="opencode", owner=None, profile="
                 tests=tests, workspaces=workspaces, tools=tools, prepared_at=time.time())
     if harness == "claude":
         roles = [r for r in workspaces if r != "taskA"]
-        st = allow_settings(rd, run["arm"], s and s.get("repo"), bool(task4)) if permissions == "allow" else None
-        meta["launch"] = {r: launch_cmd(rd, run["arm"], workspaces[r], r, profile, s and s.get("repo"), model, st,
+        # W2/W3: Django's test env (/opt/e1-env/django: asgiref, sqlparse on Python >= 3.12), as W1's per-repo envs
+        repo = (s and s.get("repo")) or ("django" if run["workload"] in ("W2", "W3") else None)
+        st = allow_settings(rd, run["arm"], repo, bool(task4)) if permissions == "allow" else None
+        meta["launch"] = {r: launch_cmd(rd, run["arm"], workspaces[r], r, profile, repo, model, st,
                                         bool(task4)) for r in roles}
         meta["profile"], meta["owner"], meta["model"] = profile, owner, model
         meta["permissions"] = ({"mode": "default", "settings": str(st), "note": "run-scoped allow rules, "
@@ -581,6 +585,13 @@ def prepare(run_id, root, source=None, harness="opencode", owner=None, profile="
                                if st else {"mode": "auto", "settings": SETTINGS.format(arm=run["arm"])})
         (rd / "launch.txt").write_text("".join(f"# {r}\n{meta['launch'][r]}\n" for r in roles))
         trust([rd.parent, rd] + [pathlib.Path(workspaces[r]) for r in roles], owner, profile)
+    # E2-iso (PREREG amendment 2026-12-10): W2/W3 oracles stay out of run.json, which the agents can read
+    # (../run.json); RD/sealed is root's, mode 700, and finish copies them in for grading once the agents
+    # are stopped (grade_run.oracle_of)
+    oracles = {t["agent"]: t.pop("oracle") for t in meta["tasks"] if "oracle" in t}
+    if oracles:
+        (rd / "sealed").mkdir(mode=0o700)
+        json.dump(oracles, open(rd / "sealed" / "oracles.json", "w"), indent=1)
     json.dump(meta, open(rd / "run.json", "w"), indent=1)
     with open(rd / "events.jsonl", "a") as f:
         f.write(json.dumps({"ts": int(time.time() * 1000), "event": "prepared", "run": run_id}) + "\n")

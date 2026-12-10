@@ -167,10 +167,10 @@ def parseA (args : List String) : Option ACmd :=
 
 def usageA : String :=
   "usage: mochi workspace new NAME --base N|head | workspace rm NAME | " ++
-  "land [--agent A] [--intent I] [--read PATH]... WS | conflicts | " ++
+  "land [--agent A] [--intent I] [--read PATH]... WS | conflicts [--all] | " ++
   "resolve ID... --workspace WS [--intent I] [--read PATH]... | obligations | " ++
   "claim O --workspace WS | release O --workspace WS | refresh WS | workspace status WS   (each with --json) | " ++
-  "search WORDS... (with --remote; blame, history and the tree are the forge's: GET URL/api/forge/blame|history|tree/PATH)\n"
+  "search WORDS... | blame PATH | history PATH | log [-n N] (these four with --remote; the tree is the forge's: GET URL/api/forge/tree/DIR)\n"
 
 /-! ## Exit codes -/
 
@@ -452,7 +452,9 @@ def checkoutOut (json : Bool) (ws dir : String) (marker : Base) (n : Nat) (confl
       ("base", marker.toJ), ("files", .num n),
       ("conflicted", .arr (conflicted.map fun p => .str (pathStr p))), ("exit", .num exitOk)])]
   else [say s!"workspace {ws} at {dir} with {n} files (base: {marker.render.trimAscii})\n"] ++
-    conflicted.map fun p => say s!"conflicted: {pathStr p} (sides in {dir}/.mochi/conflicts/)\n"
+    conflicted.map fun p => say (s!"conflicted: {pathStr p} (sides in {dir}/.mochi/conflicts/)\n" ++
+      s!"  {pathStr p} is conflicted on main: this workspace has its first side only. A landing that " ++
+      "writes it replaces every side, so leave it alone unless you are resolving it (C31-G11).\n")
 
 /-- Write view `v` into `dir` as a workspace on base `marker`. -/
 def checkoutActs (now : Nat) (json : Bool) (ws : String) (st : FState) (v : FView) (dir : String)
@@ -1820,20 +1822,29 @@ def statusActs (json : Bool) (ws : String) (inp : Input) (st : FState) : List Ac
   | some (.head _) => failA json s!"{ws} is based on the head of an older mochi; make a new workspace"
   | some (.change n) =>
     if !st.mainSet.contains n then failA json s!"change {n} has not landed" else
-    match viewFiles (st.changeView n) with
-    | none => failA json s!"change {n} has a conflicted file or tree, so its files are not known; resolve it"
-    | some W =>
-      let mine := mkWorkspace (inp.files.filter fun (p, _) => !p.contains ".mochi")
-      let (chg, add, rem) := wsDiff mine W
-      let clean := chg.isEmpty && add.isEmpty && rem.isEmpty
-      let ps (l : List (List String)) : J := .arr (l.map fun p => .str (pathStr p))
-      (if json then [outJ (.obj [("ok", .bool true), ("workspace", .str (wsId ws)), ("base", .num n),
-        ("clean", .bool clean), ("changed", ps chg), ("added", ps add), ("removed", ps rem),
-        ("exit", .num exitOk)])]
-      else if clean then [say s!"{wsId ws}: no edits on change {n} (all of it is on main)\n"]
-      else [say s!"{wsId ws}: on change {n}, {chg.length} changed, {add.length} added, {rem.length} removed\n"] ++
-        (chg.map fun p => say s!"  M {pathStr p}\n") ++ (add.map fun p => say s!"  A {pathStr p}\n") ++
-        (rem.map fun p => say s!"  D {pathStr p}\n")) ++ [.exit exitOk]
+    -- C31-G11: a base with a conflicted file is compared as `workspace new` wrote it (the
+    -- first side, `viewFilesAny`), and says which files are conflicted; it is never `clean`,
+    -- so `workspace gc` keeps it.
+    let v := st.changeView n
+    let (W, conf) : List (List String × Bytes) × List (List String) := match viewFiles v with
+      | some W => (W, [])
+      | none =>
+        let tops := (v.get treePath).treeOps.toList
+        (viewFilesAny st v, ((liveFiles tops (lenientTree tops)).filter fun (x : Tree.Inode × List String) =>
+          (v.fileLines x.1).isNone && !x.2.contains ".mochi").map (·.2))
+    let mine := mkWorkspace (inp.files.filter fun (p, _) => !p.contains ".mochi")
+    let (chg, add, rem) := wsDiff mine W
+    let clean := chg.isEmpty && add.isEmpty && rem.isEmpty && conf.isEmpty
+    let ps (l : List (List String)) : J := .arr (l.map fun p => .str (pathStr p))
+    let confLines := conf.map fun p =>
+      say s!"  conflicted on main: {pathStr p} (this workspace has its first side; the others are in .mochi/conflicts/; a landing that writes it replaces every side)\n"
+    (if json then [outJ (.obj [("ok", .bool true), ("workspace", .str (wsId ws)), ("base", .num n),
+      ("clean", .bool clean), ("changed", ps chg), ("added", ps add), ("removed", ps rem),
+      ("base_conflicted", ps conf), ("exit", .num exitOk)])]
+    else if clean then [say s!"{wsId ws}: no edits on change {n} (all of it is on main)\n"]
+    else [say s!"{wsId ws}: on change {n}, {chg.length} changed, {add.length} added, {rem.length} removed\n"] ++
+      (chg.map fun p => say s!"  M {pathStr p}\n") ++ (add.map fun p => say s!"  A {pathStr p}\n") ++
+      (rem.map fun p => say s!"  D {pathStr p}\n") ++ confLines) ++ [.exit exitOk]
 
 /-- An agent command on the loaded state `st` of the store `o`/`l` (C18:
 `mochid` keeps `st` loaded; `runA` loads it). -/

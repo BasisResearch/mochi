@@ -1,34 +1,61 @@
 import Mochi.Link.Wire
-import Mochi.Link.Impl
+import Mochi.Link.Ring
+import Mochi.Link.Reasm
 import CoveLink.Sys
 import Lean.Data.Json
 import Std.Sync.Mutex
+import Std.Data.HashMap
 
 /-!
 # `cove-link hold` and `attach` (L3): a session's pty, held on its host
 
 `hold` runs the session's program on a pty (the C shim, D6), keeps its output
-in the engine's ring (`Mochi.Link.Impl.ITx`, `graced`: 8 MiB; the oldest byte
-goes only after `grace` without acks), and serves clients on a Unix socket
-(mode 0600, same uid only) in the session's directory. `attach` is the local
-client: raw mode, the ring's replay, then live output, keystrokes and resizes.
+in the ring (`Mochi.Link.Ring.BTx`, proved the same as the engine `Impl.ITx`
+and so as the model's sender; `graced`, 8 MiB), and serves clients on a Unix
+socket (mode 0600, same uid only) in the session's directory. `attach` is the
+local client: raw mode, the ring's replay, then live output, keystrokes and
+resizes.
 
 Both sides speak the link's frames (`Mochi.Link.Wire`), length-prefixed over
-the socket (`frameMsg`/`takeMsg`), the same as the ssh fallback. The out
-stream's sender is the proved engine; each client's input stream is received
-by the proved receiver (`IRx`), so a client's keystrokes reach the program
-once, in order.
+the socket (`frameMsg`/`takeMsg`). Nothing here assumes the socket is
+reliable: the daemons that carry these messages over UDP may drop, duplicate,
+reorder or delay them, which is exactly the network of the model.
+
+* **Out** (host to client). The holder sends each client the ring's slices
+  (`BTx.slice`, each one a model `send` frame: `Ring.slice_sendable`) with
+  go-back-N: up to `window` bytes past the client's ack, and back to the ack
+  when no ack has moved for `rto`. That is both the retransmit timer and the
+  flow control: a client that stops reading holds up only itself. The
+  newest incarnation's acks are the model's acks (`BTx.recvAck`) and decide
+  what the ring may drop.
+* **In** (client to host). `attach` keeps its keystrokes in a reliable ring
+  (`BTx`) and resends from the holder's ack every `rto`; the holder receives
+  them with the proved receiver (`IRx`) and acks them. Each keystroke reaches
+  the program once, in order.
+
+**The ring is files** (`$dir/ring/<k>`, segment `k` holds offsets
+`[k S, (k + 1) S)`, `S` = 1 MiB). The holder appends what the program writes
+and deletes a segment once it is wholly below `lo`. A new holder for the same
+session (after a crash, a reboot, a restart) reads them back (`Ring.join`,
+proved: `recover_held`) and continues the stream at the same offsets, after a
+"restarted" line: the scrollback stays in one piece. Before any byte at or past
+offset `R` reaches a client, `R` (`ring/reserved`) is moved 1 MiB further
+and fsynced; after a host crash the bytes between what reached the disk and
+`R` are written as NULs (which terminals ignore), so no offset is ever reused
+with different bytes.
 
 `Ctrl-]` then `d` detaches `attach`; `Ctrl-]` twice sends one `Ctrl-]`.
 
-The session directory, `$COVE_LINK_DIR/<session>` (default
-`~/.cache/cove-link`), holds `sock` and `info.json` (`{pid, cmd, cwd,
-status: running | exited, code}`).
+The session directory is `$COVE_LINK_DIR/<session>` (default
+`~/.cache/cove-link/s`): `sock`, `info.json` (`{pid, cmd, cwd, status:
+running | exited, code}`), `ring/`.
 -/
 
 namespace CoveLink.Hold
 
-open Lean Mochi.Link Mochi.Link.Impl CoveLink.Sys
+open Lean Mochi.Link Mochi.Link.Impl Mochi.Link.Ring CoveLink.Sys
+
+@[extern "mochi_fsync_path"] opaque fsyncPath (p : @& String) : IO Bool
 
 def streamIn : Nat := 0
 def streamOut : Nat := 2
@@ -36,28 +63,145 @@ def chunk : Nat := 1100
 
 def baseDir : IO System.FilePath := do
   if let some d := (← IO.getEnv "COVE_LINK_DIR").filter (· ≠ "") then return d
-  return (((← IO.getEnv "HOME").getD "/tmp") : System.FilePath) / ".cache" / "cove-link"
+  return (((← IO.getEnv "HOME").getD "/tmp") : System.FilePath) / ".cache" / "cove-link" / "s"
 
 def sessDir (sess : String) : IO System.FilePath := return (← baseDir) / sess
 
 def msgBytes (seq : Nat) (fs : List Wire.Frame) : ByteArray :=
   ⟨(Wire.frameMsg (Wire.pack { link := 0, seq, frames := fs })).toArray⟩
 
-/-- Data frames of at most `chunk` bytes each, consecutive (a burst: `recvData_chunks`). -/
-def dataFrames (stream lo off : Nat) (bs : List UInt8) : List Wire.Frame :=
-  if bs.length ≤ chunk then [.data 0 stream lo off bs]
-  else .data 0 stream lo off (bs.take chunk) :: dataFrames stream lo (off + chunk) (bs.drop chunk)
-termination_by bs.length
-decreasing_by simp only [List.length_drop]; have : chunk = 1100 := rfl; omega
+/-- Bytes `[o, o + n)` of the ring as data frames of at most `chunk` bytes,
+consecutive (a burst: `Ring.burst_recv`); `n = 0` is one empty frame, which
+still tells a client behind `lo` about its gap. -/
+def sliceFrames (stream : Nat) (t : BTx) (o n : Nat) : List Wire.Frame := Id.run do
+  if n == 0 then return [.data 0 stream t.lo o []]
+  let mut fs : Array Wire.Frame := #[]
+  let mut p := o
+  for _ in [0:(n + chunk - 1) / chunk] do
+    let k := min chunk (o + n - p)
+    fs := fs.push (.data 0 stream t.lo p (t.slice p k).data.toList)
+    p := p + k
+  return fs.toList
 
 /-- Split a byte buffer into whole messages (decoded) and the rest. -/
-partial def drain (buf : List UInt8) (acc : Array Wire.Datagram := #[]) : Array Wire.Datagram × List UInt8 :=
-  match Wire.takeMsg buf with
-  | none => (acc, buf)
-  | some (m, rest) =>
-    match Wire.unpack m with
-    | some d => drain rest (acc.push d)
-    | none => drain rest acc   -- tolerated: a garbled message is skipped
+partial def drain (buf : ByteArray) (acc : Array Wire.Datagram := #[]) : Array Wire.Datagram × ByteArray :=
+  if buf.size < 4 then (acc, buf) else
+  let n := Wire.unle (buf.extract 0 4).data.toList   -- the length `Wire.frameMsg` wrote
+  if buf.size < 4 + n then (acc, buf) else
+  let rest := buf.extract (4 + n) buf.size
+  match Wire.unpack (buf.extract 4 (4 + n)).data.toList with
+  | some d => drain rest (acc.push d)
+  | none => drain rest acc   -- tolerated: a garbled message is skipped
+
+/-! ## The ring on disk -/
+
+def segBytes : Nat := 1024 * 1024
+def reserveStep : Nat := 1024 * 1024
+
+/-- This boot of the host: the page cache survives a holder crash, not a reboot. -/
+def bootId : IO String := do
+  if let .ok b ← (IO.FS.readFile "/proc/sys/kernel/random/boot_id").toBaseIO then return b.trimAscii.toString
+  let o ← IO.Process.output { cmd := "sysctl", args := #["-n", "kern.bootsessionuuid"] }
+  return o.stdout.trimAscii.toString
+
+structure Disk where
+  dir : System.FilePath
+  boot : String
+  /-- The open segment: its index and handle. -/
+  cur : IO.Ref (Option (Nat × IO.FS.Handle))
+  /-- Segments below this index are deleted. -/
+  first : IO.Ref Nat
+  reserved : IO.Ref Nat
+
+def segPath (dir : System.FilePath) (k : Nat) : System.FilePath := dir / toString k
+
+/-- Open segment `k` for appending at offset `o`: byte `o` must land at
+position `o % S`, so a short (or missing) file is padded first. -/
+def Disk.openSeg (d : Disk) (k o : Nat) : IO IO.FS.Handle := do
+  let p := segPath d.dir k
+  let have_ ← if ← p.pathExists then pure (← p.metadata).byteSize.toNat else pure 0
+  let h ← IO.FS.Handle.mk p .append
+  if have_ < o - k * segBytes then h.write (ByteArray.mk (Array.replicate (o - k * segBytes - have_) 0))
+  d.cur.set (some (k, h))
+  return h
+
+/-- Append `b`, the bytes from offset `off`, to the segments. -/
+def Disk.append (d : Disk) (off : Nat) (b : ByteArray) : IO Unit := do
+  let mut o := off
+  let mut i := 0
+  while i < b.size do
+    let k := o / segBytes
+    let n := min (segBytes - o % segBytes) (b.size - i)
+    let h ← match ← d.cur.get with
+      | some (k', h) => if k' == k then pure h else do h.flush; d.openSeg k o
+      | none => d.openSeg k o
+    h.write (b.extract i (i + n))
+    o := o + n
+    i := i + n
+  if let some (_, h) ← d.cur.get then h.flush
+
+/-- Delete the segments wholly below `lo`. -/
+def Disk.trim (d : Disk) (lo : Nat) : IO Unit := do
+  let mut k ← d.first.get
+  while (k + 1) * segBytes ≤ lo do
+    try IO.FS.removeFile (segPath d.dir k) catch _ => pure ()
+    k := k + 1
+  d.first.set k
+
+/-- Make sure offsets below `upto` are reserved (durably) before they are sent. -/
+def Disk.reserve (d : Disk) (upto : Nat) : IO Unit := do
+  if upto ≤ (← d.reserved.get) then return
+  let r := upto + reserveStep
+  let p := d.dir / "reserved"
+  IO.FS.writeFile (d.dir / "reserved.tmp") s!"{r} {d.boot}\n"
+  IO.FS.rename (d.dir / "reserved.tmp") p
+  let _ ← fsyncPath p.toString
+  let _ ← fsyncPath d.dir.toString
+  d.reserved.set r
+
+/-- Open the ring's files, reading back what an earlier holder left: the bytes
+`[lo, hi)` (`lo = hi - cap`, as `Ring.lo_eq`), after padding with NULs to the
+reservation if the disk lost a tail. -/
+def Disk.load (dir : System.FilePath) (cap : Nat) : IO (Disk × ByteArray × Nat) := do
+  IO.FS.createDirAll dir
+  let mut ks : Array Nat := #[]
+  for e in ← dir.readDir do
+    if let some k := e.fileName.toNat? then ks := ks.push k
+  ks := ks.qsort (· < ·)
+  let boot ← bootId
+  let rf := ((← (IO.FS.readFile (dir / "reserved")).toBaseIO).toOption.getD "").trimAscii.toString.splitOn " "
+  let reserved := (rf[0]?.bind String.toNat?).getD 0
+  -- Same boot: the files hold every byte written (the page cache), so nothing is padded.
+  let sameBoot := rf[1]? == some boot
+  let d : Disk := { dir, boot, cur := ← IO.mkRef none, first := ← IO.mkRef 0, reserved := ← IO.mkRef reserved }
+  if ks.isEmpty then
+    d.first.set (reserved / segBytes)
+    -- Every segment is gone but offsets were reserved: start past them.
+    return (d, .empty, reserved)
+  -- The contiguous run of segments ending at the last one.
+  let last := ks[ks.size - 1]!
+  let mut lowK := last
+  while lowK > 0 && ks.contains (lowK - 1) do lowK := lowK - 1
+  let lastSize := (← (segPath dir last).metadata).byteSize.toNat
+  let mut hi := last * segBytes + lastSize
+  d.first.set lowK
+  if hi < reserved && !sameBoot then
+    -- A host crash lost the tail: NULs to the reservation, so offsets are never reused.
+    d.append hi (ByteArray.mk (Array.replicate (reserved - hi) 0))
+    hi := reserved
+  let lo := max (hi - cap) (lowK * segBytes)
+  let mut held := ByteArray.empty
+  for k in [lo / segBytes : hi / segBytes + 1] do
+    let p := segPath dir k
+    if ← p.pathExists then
+      let b ← IO.FS.readBinFile p
+      let a := if k * segBytes < lo then lo - k * segBytes else 0
+      held := held ++ b.extract a b.size
+  -- Older segments are no longer needed.
+  for k in ks do
+    if (k + 1) * segBytes ≤ lo then try IO.FS.removeFile (segPath dir k) catch _ => pure ()
+  d.first.set (lo / segBytes)
+  return (d, held, hi)
 
 /-! ## The holder -/
 
@@ -68,17 +212,43 @@ structure Client where
   queue : IO.Ref (Array ByteArray)
   queued : IO.Ref Nat
   alive : IO.Ref Bool
-  /-- This client's input stream, received by the proved receiver. -/
-  inRx : IO.Ref IRx
+  -- The out stream to this client (go-back-N).
+  ready : Bool := false
+  inc : Nat := 0
+  acked : Nat := 0
+  sent : Nat := 0
+  rtxAt : Nat := 0
+  exitAt : Nat := 0
+  /-- Acks in a row that did not move (with bytes outstanding). -/
+  dups : Nat := 0
+  /-- Round-trip estimate to this client (ms), from one timed offset at a time. -/
+  srtt : Nat := 100
+  probe : Option (Nat × Nat) := none
+  /-- Congestion window (bytes in flight), Reno-like: slow start to `ssthresh`,
+  then one chunk per window; halved on a loss. It only delays sends. -/
+  cwnd : Nat := 128 * 1024
+  ssthresh : Nat := 1024 * 1024
+  /-- In recovery until the ack passes this (what was sent when it began). -/
+  recover : Nat := 0
+  /-- A partial ack in recovery: resend the next hole at once. -/
+  holeNow : Bool := false
 
 structure State where
-  tx : ITx UInt8 := {}
+  tx : BTx := {}
   clients : Array Client := #[]
   nextClient : Nat := 1
   seq : Nat := 0
   exitCode : Option Nat := none
+  /-- The input streams, one per attach incarnation, received by the proved
+  receiver (`IRx`), whose `inc` is this holder's run: they outlive a
+  connection, so a client that reconnects (a link daemon restarted) never
+  delivers a keystroke twice. -/
+  inRxs : Std.HashMap Nat IRx := {}
 
 def outCfg : Cfg := { policy := .graced, cap := 8 * 1024 * 1024, grace := 30000, rto := 1000 }
+
+/-- Bytes in flight to one client. -/
+def window : Nat := 1024 * 1024
 
 /-- A client whose queue passes this is dropped (it can attach again and replay). -/
 def maxQueued : Nat := 16 * 1024 * 1024
@@ -87,6 +257,7 @@ def enqueue (c : Client) (b : ByteArray) : IO Unit := do
   unless ← c.alive.get do return
   let q ← c.queued.modifyGet fun n => (n + b.size, n + b.size)
   if q > maxQueued then
+    if (← IO.getEnv "COVE_LINK_DEBUG") == some "1" then IO.eprintln s!"holder: client {c.id} queue {q} past the limit: dropped"
     c.alive.set false
   else
     c.queue.modify (·.push b)
@@ -96,72 +267,147 @@ def writerLoop (c : Client) : IO Unit := do
     let batch ← c.queue.modifyGet fun q => (q, #[])
     if batch.isEmpty then IO.sleep 2; continue
     for b in batch do
-      try fdWrite c.fd b catch _ => c.alive.set false
+      try fdWrite c.fd b catch e => do
+        if (← IO.getEnv "COVE_LINK_DEBUG") == some "1" then IO.eprintln s!"holder: write to client {c.id}: {e}"
+        c.alive.set false
       let _ ← c.queued.modifyGet fun n => ((), n - b.size)
   try fdClose c.fd catch _ => pure ()
+
+/-- Retransmission: `resend` bytes from the client's ack, after `rtxMs`
+without progress or two acks that did not move. The client keeps what
+arrives ahead (`Reasm`), so one hole costs one resend, not the window. -/
+def resend : Nat := 64 * 1024
+
+/-- The retransmit timer: twice the round trip and a little, at least 100 ms
+and at most the model's `rto` (1 s), the bound the statements assume. -/
+def Client.rtx (c : Client) : Nat := min outCfg.rto (max 100 (2 * c.srtt + 50))
+
+def retransmit (tx : BTx) (seq now : Nat) (c : Client) (timeout : Bool) : IO Client := do
+  let from_ := max c.acked tx.lo
+  -- Duplicate acks: the hole at the ack (the client keeps what is past it); a timeout: more.
+  let n := min (if timeout then resend else 16 * 1024) (tx.hi - from_)
+  enqueue c (msgBytes seq (sliceFrames streamOut tx from_ n))
+  -- One window cut per loss episode (NewReno): not again while recovering.
+  let fresh := c.acked ≥ c.recover
+  let ss := if fresh then max (64 * 1024) (c.cwnd / 2) else c.ssthresh
+  return { c with rtxAt := now + c.rtx, dups := 0, probe := none, holeNow := false, ssthresh := ss,
+                  cwnd := if timeout then 64 * 1024 else if fresh then ss else c.cwnd,
+                  recover := if fresh || timeout then c.sent else c.recover }
+
+/-- Send a client what it may have next: the ring from `max sent lo` to
+`acked + window`, and a retransmission when one is due; then the exit, once
+it has everything, again every `rto` until it leaves. Every slice sent is a
+model `send` (`Ring.slice_sendable`). -/
+def pump (tx : BTx) (exitCode : Option Nat) (seq now : Nat) (c : Client) : IO Client := do
+  if !c.ready then return c
+  let mut c := c
+  -- Fast retransmit on the second duplicate ack, outside recovery; a partial
+  -- ack in recovery resends the next hole; the timer always may.
+  if c.acked < c.sent && (c.rtxAt ≤ now || (c.dups ≥ 2 && c.acked ≥ c.recover) || c.holeNow) then
+    c ← retransmit tx seq now c (c.rtxAt ≤ now)
+  let from_ := max c.sent tx.lo
+  let upto := min tx.hi (max c.acked tx.lo + min window c.cwnd)
+  if from_ < upto || c.sent < tx.lo then
+    let n := if from_ < upto then upto - from_ else 0
+    if c.acked ≥ c.sent then c := { c with rtxAt := now + c.rtx }
+    enqueue c (msgBytes seq (sliceFrames streamOut tx from_ n))
+    if c.probe.isNone && n > 0 then c := { c with probe := some (from_ + n, now) }
+    c := { c with sent := from_ + n }
+  if let some k := exitCode then
+    if c.acked ≥ tx.hi && c.exitAt ≤ now then
+      enqueue c (msgBytes seq [.exit 0 k])
+      c := { c with exitAt := now + outCfg.rto }
+  return c
+
+def pumpAll (now : Nat) : Std.AtomicT State IO Unit := do
+  let s ← get
+  let mut cs := #[]
+  for c in s.clients do cs := cs.push (← pump s.tx s.exitCode s.seq now c)
+  set { s with clients := cs, seq := s.seq + 1 }
 
 def writeInfo (dir : System.FilePath) (fields : List (String × Json)) : IO Unit := do
   let tmp := dir / "info.json.tmp"
   IO.FS.writeFile tmp (Json.compress (Json.mkObj fields) ++ "\n")
   IO.FS.rename tmp (dir / "info.json")
 
-def hold (sess : String) (cwd : String) (rows cols : UInt16) (argv : Array String) : IO UInt32 := do
+def hold (sess : String) (cwd : String) (rows cols : UInt16) (argv : Array String) (env : List (String × String) := []) :
+    IO UInt32 := do
   let dir ← sessDir sess
   IO.FS.createDirAll dir
   let sockPath := (dir / "sock").toString
   -- One holder per session: a socket that answers means it is taken.
   if (← (unixConnect sockPath).toBaseIO) matches .ok _ then
     IO.eprintln s!"cove-link: session {sess} is already held"; return 2
-  let pty ← ptySpawnEnv argv cwd [("COVE_SESSION", sess), ("COVE", "1")] rows cols
+  -- The ring: what an earlier holder of this session left, if anything.
+  let (disk, held, hi) ← Disk.load (dir / "ring") outCfg.cap
+  let tx0 := recover outCfg.cap (← IO.monoMsNow) held hi
+  -- A new run of the session: the scrollback continues after a marker.
+  let mark := if hi > 0 then "\r\n[cove-link: session restarted]\r\n".toUTF8 else .empty
+  let pty ← ptySpawnEnv argv cwd (env.filter (fun (k, _) => k != "COVE_SESSION") ++ [("COVE_SESSION", sess), ("COVE", "1")]) rows cols
   let info := fun (status : String) (code : Option Nat) =>
     writeInfo dir ([("session", toJson sess), ("pid", toJson pty.pid.toNat), ("cmd", toJson argv), ("cwd", toJson cwd),
       ("status", toJson status)] ++ (match code with | some c => [("code", toJson c)] | none => []))
   info "running" none
   let lfd ← unixListen sockPath
   let me ← getUid
-  let st ← Std.Mutex.new ({} : State)
-  -- Broadcast a message to every live client.
-  let broadcast := fun (s : State) (fs : List Wire.Frame) => do
-    for c in s.clients do enqueue c (msgBytes s.seq fs)
-    return { s with seq := s.seq + 1 }
-  -- The pty: output into the ring and out to the clients; EOF is the exit.
+  let st ← Std.Mutex.new ({ tx := tx0 } : State)
+  let run := (← IO.monoNanosNow) / 1000 + 1
+  -- The pty: output into the ring (and its files), then out to the clients; EOF is the exit.
   let _ ← IO.asTask (prio := .dedicated) do
+    let mut first := true
     repeat
-      let b ← try fdRead pty.fd 8192 catch _ => pure ByteArray.empty
-      if b.isEmpty then break
-      let mut pending := b.toList
-      while !pending.isEmpty do
+      let b ← if first then pure mark else try fdRead pty.fd 8192 catch _ => pure ByteArray.empty
+      if b.isEmpty && !first then break
+      first := false
+      let mut pending := b
+      while pending.size > 0 do
         let now ← IO.monoMsNow
-        let progressed ← st.atomically do
+        disk.reserve ((← st.atomically (return (← get).tx.hi)) + pending.size)
+        let (hi0, taken, lo) ← st.atomically do
           let s ← get
           let hi0 := s.tx.hi
-          let lo0 := s.tx.lo
           let mut tx := s.tx
           let mut taken := 0
-          for x in pending do
-            let (t, ok) := tx.write' outCfg now x
+          for i in [0:pending.size] do
+            let (t, ok) := tx.write' outCfg now pending[i]!
             tx := t
             if ok then taken := taken + 1 else break
-          if taken == 0 then set { s with tx := tx }; return 0
-          let s ← broadcast { s with tx := tx } (dataFrames streamOut tx.lo hi0 (pending.take taken))
-          let _ := lo0
-          set s
-          return taken
-        if progressed == 0 then IO.sleep 20   -- the ring is full and a client is acking: hold the program back
-        pending := pending.drop progressed
+          set { s with tx := tx }
+          if taken > 0 then pumpAll now
+          return (hi0, taken, tx.lo)
+        if taken == 0 then IO.sleep 20   -- the ring is full and a client is acking: hold the program back
+        else
+          disk.append hi0 (pending.extract 0 taken)
+          disk.trim lo
+          pending := pending.extract taken pending.size
     let code ← ptyWait pty (block := true)
     info "exited" code
     st.atomically do
-      let s ← get
-      let s ← broadcast { s with exitCode := code } [.exit 0 (code.getD 255)]
-      set s
+      modify fun s => { s with exitCode := code }
+      pumpAll (← IO.monoMsNow)
+  -- The timers: retransmissions and the exit, for every client.
+  let stop ← IO.mkRef false
+  let debug := (← IO.getEnv "COVE_LINK_DEBUG") == some "1"
+  let _ ← IO.asTask (prio := .dedicated) do
+    let mut dumpAt := 0
+    while !(← stop.get) do
+      IO.sleep 50
+      let now ← IO.monoMsNow
+      st.atomically do pumpAll now
+      if debug && dumpAt ≤ now then
+        dumpAt := now + 1000
+        let s ← st.atomically get
+        let cs := s.clients.toList.map fun c =>
+          s!"[{c.id} inc={c.inc} acked={c.acked} sent={c.sent} cwnd={c.cwnd} ss={c.ssthresh} srtt={c.srtt} rec={c.recover} dups={c.dups} rtxIn={c.rtxAt - min c.rtxAt now}]"
+        IO.FS.withFile (dir / "debug.log") .append fun h =>
+          h.putStrLn s!"{now} lo={s.tx.lo} hi={s.tx.hi} {cs}"
   -- Clients.
   let _ ← IO.asTask (prio := .dedicated) do
     repeat
       let (fd, uid) ← try unixAccept lfd catch _ => break
       if uid != me then fdClose fd; continue
       let c : Client := { id := 0, fd, queue := ← IO.mkRef #[], queued := ← IO.mkRef 0, alive := ← IO.mkRef true,
-                          inRx := ← IO.mkRef {} }
+                          }
       let c ← st.atomically do
         let s ← get
         let c := { c with id := s.nextClient }
@@ -169,39 +415,56 @@ def hold (sess : String) (cwd : String) (rows cols : UInt16) (argv : Array Strin
         return c
       let _ ← IO.asTask (prio := .dedicated) (writerLoop c)
       let _ ← IO.asTask (prio := .dedicated) do
-        let mut buf : List UInt8 := []
+        let mut buf := ByteArray.empty
         repeat
           let b ← try fdRead c.fd 65536 catch _ => pure ByteArray.empty
           if b.isEmpty then break
-          let (msgs, rest) := drain (buf ++ b.toList)
+          let (msgs, rest) := drain (buf ++ b)
           buf := rest
           for d in msgs do
             for f in d.frames do
               match f with
-              | .hello _ inc =>
-                -- A (re)attach: a fresh input stream for this client incarnation.
-                c.inRx.set { inc }
               | .ack _ s inc next =>
                 if s == streamOut then
                   let now ← IO.monoMsNow
                   st.atomically do
                     let s0 ← get
-                    let first := s0.tx.peer < inc
                     let tx := s0.tx.recvAck now inc next
-                    set { s0 with tx := tx }
-                    if first then
-                      -- Replay the ring from where this client is (a gap first if it is behind `lo`).
-                      let from_ := max tx.lo next
-                      let bs := tx.held.drop (from_ - tx.lo)
-                      let fs := if bs.isEmpty then [Wire.Frame.data 0 streamOut tx.lo from_ []] else dataFrames streamOut tx.lo from_ bs
-                      enqueue c (msgBytes s0.seq (fs ++ (match s0.exitCode with | some k => [.exit 0 k] | none => [])))
+                    let mut cs := #[]
+                    for x in s0.clients do
+                      if x.id != c.id then cs := cs.push x; continue
+                      let mut x := x
+                      if !x.ready || x.inc < inc then
+                        -- A new incarnation: start from where it is (a gap first if it is behind `lo`).
+                        x := { x with ready := true, inc, acked := next, sent := next, rtxAt := now, exitAt := 0 }
+                      else if x.inc == inc && x.acked < next && next ≤ tx.hi then
+                        -- A round-trip sample, if this ack covers the timed offset.
+                        if let some (o, t) := x.probe then
+                          if next ≥ o then x := { x with srtt := (7 * x.srtt + (now - t)) / 8, probe := none }
+                        let d := next - x.acked
+                        let cw := if x.cwnd < x.ssthresh then x.cwnd + d else x.cwnd + max 1 (chunk * d / x.cwnd)
+                        x := { x with acked := next, sent := max x.sent next, rtxAt := now + x.rtx, dups := 0,
+                                      cwnd := min window cw, holeNow := next < x.recover }
+                      else if x.inc == inc && x.acked == next && x.acked < x.sent then
+                        x := { x with dups := x.dups + 1 }
+                      cs := cs.push (← pump tx s0.exitCode s0.seq now x)
+                    set { s0 with tx := tx, clients := cs, seq := s0.seq + 1 }
               | .data _ s lo off bs =>
                 if s == streamIn then
-                  let (r, evs) := (← c.inRx.get).recvData lo off bs
-                  c.inRx.set r
-                  let bytes := evs.filterMap fun e => match e with | .data x => some x | .gap _ => none
-                  unless bytes.isEmpty do
-                    try fdWrite pty.fd ⟨bytes.toArray⟩ catch _ => pure ()
+                  -- Whose keystrokes: the attach incarnation its out acks named (until then, dropped and resent).
+                  let got ← st.atomically do
+                    let s0 ← get
+                    let some x := s0.clients.find? (·.id == c.id) | return none
+                    if !x.ready then return none
+                    let r0 := s0.inRxs.getD x.inc { inc := run }
+                    let (r, evs) := r0.recvData lo off bs
+                    set { s0 with inRxs := s0.inRxs.insert x.inc r }
+                    return some (r, evs)
+                  if let some (r, evs) := got then
+                    let bytes := evs.filterMap fun e => match e with | .data x => some x | .gap _ => none
+                    unless bytes.isEmpty do
+                      try fdWrite pty.fd ⟨bytes.toArray⟩ catch _ => pure ()
+                    enqueue c (msgBytes 0 [.ack 0 streamIn r.inc r.next])
               | .resize _ r k => try ptyResize pty.fd r.toUInt16 k.toUInt16 catch _ => pure ()
               | _ => pure ()
         c.alive.set false
@@ -211,35 +474,53 @@ def hold (sess : String) (cwd : String) (rows cols : UInt16) (argv : Array Strin
     IO.sleep 200
     let s ← st.atomically get
     if s.exitCode.isSome && s.clients.isEmpty then break
+  stop.set true
   try IO.FS.removeFile sockPath catch _ => pure ()
   fdClose lfd
   return 0
 
-/-! ## The local client -/
+/-! ## The client -/
 
-def attach (sess : String) : IO UInt32 := do
-  let dir ← sessDir sess
-  let fd ← try unixConnect (dir / "sock").toString catch _ => do
-    IO.eprintln s!"cove-link: no session {sess} here (cove-link ls)"; return 2
+def inCfg : Cfg := { policy := .reliable, cap := 64 * 1024, grace := 30000, rto := 300 }
+
+/-- The client's side: its socket, the seq of the next message, the input
+ring, the out stream's `next`, and the holder run its input ring is for. -/
+structure AState where
+  fd : UInt32
+  seq : Nat := 0
+  inTx : BTx := {}
+  next : Nat := 0
+  run : Nat := 0
+
+/-- Attach through `connect` (the session's own socket, or a channel of the
+link daemon, which `first` opens). If the connection drops, it connects again
+for up to `persistMs` and carries on: the out stream from where it is, the
+input ring from the holder's ack. -/
+def attachWith (sess : String) (connect : IO UInt32) (first : List Wire.Frame := []) (persistMs : Nat := 3000) :
+    IO UInt32 := do
+  let fd0 ← try connect catch e => do IO.eprintln s!"cove-link: {e}"; return 2
   let inc := (← IO.monoNanosNow) / 1000 % (2 ^ 48) + 1
   let saved ← (termRaw 0).toBaseIO
   let restore := do if let .ok sv := saved then try termRestore 0 sv catch _ => pure ()
-  let send := fun (seq : Nat) (fs : List Wire.Frame) => fdWrite fd (msgBytes seq fs)
-  let size0 ← (termSize 1).toBaseIO
-  send 0 ([.hello 0 inc, .ack 0 streamOut inc 0] ++
-    (match size0 with | .ok (r, c) => [.resize 0 r.toNat c.toNat] | .error _ => []))
   let done ← IO.mkRef (none : Option Nat)
-  let wlock ← Std.Mutex.new (0 : Nat)   -- serialises writes to the socket; holds `seq`
-  let sendL : List Wire.Frame → IO Unit := fun fs => wlock.atomically (m := IO) do
-    let s ← get; set (s + 1); (monadLift (send (s + 1) fs : IO Unit) : Std.AtomicT Nat IO Unit)
-  -- Keystrokes: the in stream, offsets from 0 for this incarnation.
+  let st ← Std.Mutex.new ({ fd := fd0 } : AState)
+  let sendRaw : List Wire.Frame → Std.AtomicT AState IO Unit := fun fs => do
+    let a ← get
+    set { a with seq := a.seq + 1 }
+    fdWrite a.fd (msgBytes a.seq fs)
+  let hello : IO (List Wire.Frame) := do
+    let size ← (termSize 1).toBaseIO
+    let n ← st.atomically (return (← get).next)
+    return first ++ [.ack 0 streamOut inc n] ++ (match size with | .ok (r, c) => [.resize 0 r.toNat c.toNat] | .error _ => [])
+  let h0 ← hello
+  st.atomically (sendRaw h0)
+  -- Keystrokes: into the in ring (reliable: typing waits while it is full), then sent.
   let _ ← IO.asTask (prio := .dedicated) do
-    let mut off := 0
     let mut esc := false
     repeat
       let b ← try fdRead 0 1024 catch _ => pure ByteArray.empty
       if b.isEmpty then break
-      let mut out : Array UInt8 := #[]
+      let mut out : ByteArray := .empty
       let mut detach := false
       for x in b.toList do
         if esc then
@@ -248,36 +529,90 @@ def attach (sess : String) : IO UInt32 := do
           else out := out.push x
         else if x == 0x1d then esc := true
         else out := out.push x
-      unless out.isEmpty do
-        try sendL [.data 0 streamIn 0 off out.toList] catch _ => break
-        off := off + out.size
+      let mut i := 0
+      while i < out.size do
+        let now ← IO.monoMsNow
+        let took ← st.atomically do
+          let a ← get
+          let t0 := a.inTx
+          let hi0 := t0.hi
+          let mut t := t0
+          let mut k := 0
+          for j in [i:out.size] do
+            let (t', ok) := t.write' inCfg now out[j]!
+            t := t'
+            if ok then k := k + 1 else break
+          if k > 0 then
+            if t0.acked ≥ hi0 then t := { t with rtxAt := now + inCfg.rto }
+            set { a with inTx := t }
+            try sendRaw (sliceFrames streamIn t hi0 k) catch _ => pure ()
+          return k
+        if took == 0 then IO.sleep 20 else i := i + took
       if detach then done.set (some 0); break
   -- Resizes: poll the terminal's size.
   let _ ← IO.asTask (prio := .dedicated) do
-    let mut last := size0.toOption
+    let mut last := (← (termSize 1).toBaseIO).toOption
     while (← done.get).isNone do
       IO.sleep 300
       let now := (← (termSize 1).toBaseIO).toOption
       if now != last then
-        if let some (r, c) := now then try sendL [.resize 0 r.toNat c.toNat] catch _ => pure ()
+        if let some (r, c) := now then try st.atomically (sendRaw [.resize 0 r.toNat c.toNat]) catch _ => pure ()
         last := now
-  -- Output.
+  -- Timers: resend unacked keystrokes; ack the out stream (also the keepalive).
   let _ ← IO.asTask (prio := .dedicated) do
-    let mut rx : IRx := { inc }
-    let mut buf : List UInt8 := []
+    let mut ackAt := 0
+    while (← done.get).isNone do
+      IO.sleep 50
+      let now ← IO.monoMsNow
+      st.atomically do
+        let a ← get
+        let t := a.inTx
+        if t.acked < t.hi && t.rtxAt ≤ now then
+          let from_ := max t.lo t.acked
+          set { a with inTx := { t with rtxAt := now + inCfg.rto } }
+          try sendRaw (sliceFrames streamIn t from_ (t.hi - from_)) catch _ => pure ()
+      if ackAt ≤ now then
+        st.atomically do
+          try sendRaw [.ack 0 streamOut inc (← get).next] catch _ => pure ()
+        ackAt := now + 500
+  -- Output, and reconnecting when the connection drops.
+  let _ ← IO.asTask (prio := .dedicated) do
+    let mut rx : Reasm.RS := { rx := { inc } }
+    let mut buf := ByteArray.empty
     repeat
+      let fd ← st.atomically (return (← get).fd)
       let b ← try fdRead fd 65536 catch _ => pure ByteArray.empty
       if b.isEmpty then
-        if (← done.get).isNone then done.set (some 0)
-        break
-      let (msgs, rest) := drain (buf ++ b.toList)
+        if (← done.get).isSome then break
+        -- Connect again, for up to `persistMs`.
+        try fdClose fd catch _ => pure ()
+        let t0 ← IO.monoMsNow
+        let mut nfd : Option UInt32 := none
+        let mut wait := 100
+        while nfd.isNone && (← IO.monoMsNow) - t0 < persistMs && (← done.get).isNone do
+          match ← connect.toBaseIO with
+          | .ok f => nfd := some f
+          | .error _ => IO.sleep wait.toUInt32; wait := min 2000 (wait * 2)
+        match nfd with
+        | none =>
+          if (← done.get).isNone then
+            try fdWrite 1 s!"\r\n[cove-link: lost {sess}]\r\n".toUTF8 catch _ => pure ()
+            done.set (some 255)
+          break
+        | some f =>
+          buf := .empty
+          st.atomically do modify fun a => { a with fd := f }
+          let h ← hello
+          try st.atomically (sendRaw h) catch _ => pure ()
+          continue
+      let (msgs, rest) := drain (buf ++ b)
       buf := rest
       for d in msgs do
         for f in d.frames do
           match f with
           | .data _ s lo off bs =>
             if s == streamOut then
-              let (r, evs) := rx.recvData lo off bs
+              let (r, evs) := rx.push (lo, off, bs)
               rx := r
               let mut out : Array UInt8 := #[]
               for e in evs do
@@ -285,17 +620,43 @@ def attach (sess : String) : IO UInt32 := do
                 | .data x => out := out.push x
                 | .gap n => out := out ++ s!"\r\n[cove-link: {n} bytes of earlier output were dropped]\r\n".toUTF8.toList.toArray
               unless out.isEmpty do try fdWrite 1 ⟨out⟩ catch _ => pure ()
+          | .ack _ s i n =>
+            if s == streamIn then
+              let now ← IO.monoMsNow
+              st.atomically do
+                let a ← get
+                -- A new holder run is a new program: its input starts afresh
+                -- (what was typed for the old run is not replayed into it).
+                let a := if a.run != 0 && i != a.run then { a with inTx := {}, run := i } else { a with run := i }
+                let t := a.inTx
+                let t' := t.recvAck now i n
+                set { a with inTx := if t'.acked > t.acked then { t' with rtxAt := now + inCfg.rto } else t' }
           | .exit _ code =>
-            try fdWrite 1 s!"\r\n[cove-link: {sess} exited ({code})]\r\n".toUTF8 catch _ => pure ()
-            done.set (some code)
+            if (← done.get).isNone then
+              try fdWrite 1 s!"\r\n[cove-link: {sess} exited ({code})]\r\n".toUTF8 catch _ => pure ()
+              done.set (some code)
+          | .cls _ why =>
+            if (← done.get).isNone then
+              try fdWrite 1 s!"\r\n[cove-link: {sess}: {String.fromUTF8! ⟨why.toArray⟩}]\r\n".toUTF8 catch _ => pure ()
+              done.set (some 254)
           | _ => pure ()
-      try sendL [.ack 0 streamOut rx.inc rx.next] catch _ => pure ()
+      let n := rx.rx.next
+      try st.atomically do
+          modify fun a => { a with next := n }
+          sendRaw [.ack 0 streamOut rx.rx.inc n]
+        catch _ => pure ()
   repeat
     IO.sleep 20
     if (← done.get).isSome then break
   restore
-  fdClose fd
-  return 0
+  try fdClose (← st.atomically (return (← get).fd)) catch _ => pure ()
+  return ((← done.get).getD 0).toUInt32
+
+def attach (sess : String) : IO UInt32 := do
+  let dir ← sessDir sess
+  unless ← (dir / "sock").pathExists do
+    IO.eprintln s!"cove-link: no session {sess} here (cove-link ls)"; return 2
+  attachWith sess (unixConnect (dir / "sock").toString)
 
 /-- The sessions held on this host. -/
 def ls : IO Unit := do

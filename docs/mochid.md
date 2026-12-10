@@ -299,7 +299,7 @@ Status: **deployed** (`mochid.service` on the box). `tools/site/mochid/switch-da
 
 ### Shape
 
-- **One process.** `mochid serve` listens on 127.0.0.1:7878 (`Std.Async.TCP`; Caddy still terminates TLS and proxies `/api/*`). systemd runs it as `Type=simple` with `Restart=always`, replacing the per-connection socket units. It holds the store lock for its whole life, so no other process writes the store.
+- **One process.** `mochid serve` listens on 127.0.0.1:7878 (`Std.Async.TCP`; Caddy still terminates TLS and proxies `/api/*`). systemd runs it as `Type=simple` with `Restart=on-failure`, replacing the per-connection socket units. It holds the store lock for its whole life, so no other process writes the store.
 - **Boot** is the store protocol's boot, unchanged (`Crash.walNext` from `bootO`). Recovery reports the objects and records. The daemon loads them with `FState.load` and builds the read indexes before it accepts connections.
 - **The cache** is a value `Snap` = the objects bytes `o`, the log bytes `l`, `st = FState.load o l`, the forge source `srcOfF st` with its blame index, and the search index. The current `Snap` sits in one reference. A reader takes the value and never sees a half-updated one.
 - **Reads** (pull/clone, forge, search) are pure functions of a `Snap` and run in parallel with each other and with a landing.
@@ -358,7 +358,7 @@ Status: **deployed** (`mochid.service` on the box). `tools/site/mochid/switch-da
 
 - The accept loop, connection threads, deadlines and the watchdog. This includes reading resident memory from `/proc/self/statm`; on macOS there is no memory watchdog, only the time caps.
 - The single reference holding the current `Snap`.
-- `Std.Async.TCP` (libuv), and systemd (`Restart=always`, a `MemoryMax` backstop above the per-landing cap).
+- `Std.Async.TCP` (libuv), and systemd (`Restart=on-failure`, a `MemoryMax` backstop above the per-landing cap).
 - They decide only *when* to run what the core plans. The order of system calls stays the proved machine's.
 
 ### Checked by brute force

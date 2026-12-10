@@ -1,0 +1,82 @@
+#!/bin/sh
+# End-to-end tests of the link over UDP (L3): `cove-link daemon` (host),
+# `cove-link linkd` (client side, started on demand by `attach --host`),
+# holders started by the daemon. On one machine by default (127.0.0.1), with
+# datagrams dropped and duplicated at LOSS% by both daemons (test builds only).
+# For two machines (or two network namespaces), see tools/cove_link_netns.sh.
+#  1. a session created through the link: keystrokes in once, output out once;
+#  2. bulk output: 300000 lines in order, once;
+#  3. the host daemon killed (-9) and started again mid-session: the session
+#     carries on, nothing twice, nothing lost;
+#  4. linkd killed: attach starts a new one and carries on;
+#  5. 10 sessions at once on the one link, each exact.
+set -eu
+BIN=${COVE_LINK_BIN:-$(cd "$(dirname "$0")/.." && pwd)/spec/.lake/build/bin/cove-link}
+LOSS=${LOSS:-10}
+PORT=${PORT:-$((20000 + $$ % 10000))}
+H=t$$
+export COVE_LINK_DIR=$(mktemp -d /tmp/cove-udp-test.XXXXXX)
+D=$COVE_LINK_DIR
+export COVE_LINK_TEST=1 COVE_LINK_TEST_LOSS=$LOSS
+cleanup() {
+  pkill -9 -f "cove-link daemon --bind 127.0.0.1 --port $PORT" 2>/dev/null || true
+  pkill -9 -f "cove-link linkd $H" 2>/dev/null || true
+  pkill -9 -f "cove-udp-test-prog" 2>/dev/null || true
+  pkill -9 -f "cove-link hold u.-$$" 2>/dev/null || true
+  rm -f "$HOME/.cache/cove-link/l/$H.sock" "$HOME/.cache/cove-link/l/$H.log"
+  rm -rf "$D"
+}
+trap cleanup EXIT
+fail() { echo "FAIL $*"; exit 1; }
+ok() { echo "ok   $*"; }
+daemon() { "$BIN" daemon --bind 127.0.0.1 --port $PORT --allow-any >> "$D/daemon.log" 2>&1 & }
+att() { "$BIN" attach --host $H --addr 127.0.0.1 --port $PORT "$@"; }
+nums() { tr -d '\r' < "$1" | grep -E '^[0-9]+$' || true; }
+
+daemon
+sleep 0.3
+
+# 1
+{ sleep 1.5; printf 'hello\r'; sleep 3; printf '\035d'; } |
+  att --create u1-$$ -- sh -c ': cove-udp-test-prog; echo start; read x; echo got:$x; sleep 100' > "$D/1.out" 2>&1 || true
+[ "$(tr -d '\r' < "$D/1.out" | grep -c '^got:hello$')" = 1 ] || fail "1: $(tr -d '\r' < "$D/1.out" | head -5)"
+ok "session created through the link; keystrokes reach it once ($LOSS% loss)"
+
+# 2
+T0=$(date +%s)
+{ sleep 30; } | att --create u2-$$ -- sh -c ': cove-udp-test-prog; seq 1 300000; echo done2; sleep 100' > "$D/2.out" 2>&1 &
+A=$!
+i=0; while ! grep -q done2 "$D/2.out" 2>/dev/null; do i=$((i+1)); [ $i -gt 600 ] && break; sleep 0.05; done
+T1=$(date +%s)
+kill $A 2>/dev/null || true
+nums "$D/2.out" > "$D/2.nums"
+seq 1 300000 | cmp -s - "$D/2.nums" || fail "2: lines not 1..300000 once in order ($(wc -l < "$D/2.nums"))"
+ok "bulk: 300000 lines (2 MB) in order, once, in $((T1 - T0)) s ($LOSS% loss)"
+
+# 3
+{ sleep 1.5; printf 'one\r'; sleep 2; pkill -9 -f "cove-link daemon --bind 127.0.0.1 --port $PORT"; sleep 1;
+  "$BIN" daemon --bind 127.0.0.1 --port $PORT --allow-any >> "$D/daemon.log" 2>&1 & sleep 3; printf 'two\r'; sleep 4; printf '\035d'; } |
+  att --create u3-$$ -- sh -c ': cove-udp-test-prog; while read l; do echo "got:$l"; done' > "$D/3.out" 2>&1 || true
+G=$(tr -d '\r' < "$D/3.out" | grep '^got:' | tr '\n' ' ')
+[ "$G" = "got:one got:two " ] || fail "3: got [$G]"
+ok "host daemon killed and restarted: the session carries on, each line once"
+
+# 4
+{ sleep 1.5; printf 'one\r'; sleep 2; pkill -9 -f "cove-link linkd $H"; sleep 3; printf 'two\r'; sleep 4; printf '\035d'; } |
+  att --create u4-$$ -- sh -c ': cove-udp-test-prog; while read l; do echo "got:$l"; done' > "$D/4.out" 2>&1 || true
+G=$(tr -d '\r' < "$D/4.out" | grep '^got:' | tr '\n' ' ')
+[ "$G" = "got:one got:two " ] || fail "4: got [$G]"
+ok "linkd killed: attach starts another and carries on, each line once"
+
+# 5
+for k in 0 1 2 3 4 5 6 7 8 9; do
+  { sleep 25; } | att --create u5-$$-$k -- sh -c ": cove-udp-test-prog; seq 1 30000; echo done5; sleep 100" > "$D/5.$k.out" 2>&1 &
+done
+i=0; while [ "$(cat "$D"/5.*.out 2>/dev/null | grep -c done5)" -lt 10 ]; do i=$((i+1)); [ $i -gt 500 ] && break; sleep 0.05; done
+pkill -f "attach --host $H" 2>/dev/null || true
+for k in 0 1 2 3 4 5 6 7 8 9; do
+  nums "$D/5.$k.out" > "$D/5.$k.nums"
+  seq 1 30000 | cmp -s - "$D/5.$k.nums" || fail "5: session $k: $(wc -l < "$D/5.$k.nums") lines"
+done
+ok "10 sessions at once on one link, each exact"
+echo "cove-link udp: all checks passed"

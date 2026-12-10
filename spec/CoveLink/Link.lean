@@ -1,0 +1,715 @@
+import CoveLink.Hold
+import Std.Async.UDP
+import Std.Data.HashMap
+
+/-!
+# The link (L3): one UDP flow per host pair, many sessions on it
+
+`docs/link-protocol.md` §3. Two programs:
+
+* `cove-link daemon` on the host: one UDP socket on the host's tailnet
+  address. A peer is authorized by `tailscale whois` and an allowlist
+  (`~/.config/cove-link/allow`: lines `user LOGIN` or `node NAME`; without the
+  file, only this node's own user). A channel opened by `opn` is a connection to
+  the session's holder (`cove-link hold`, started if the spec asks for it).
+* `cove-link linkd HOST` on the Mac: the link to one host, started on demand by
+  `cove-link attach --host HOST`. Each `attach` is a channel: its connection to
+  `linkd`'s Unix socket (`~/.cache/cove-link/l/HOST.sock`, 0600, same uid).
+
+**The daemons only relay.** Each frame of a channel crosses with its `sess`
+field set to the channel, and each side hands it on to its local socket.
+They hold no stream state: they may drop, duplicate, reorder or delay frames,
+which is the network of the model. The streams' sender and receiver are the
+holder and `attach` (`CoveLink.Hold`), so every statement of `Spec` §1 is
+about them, end to end, whatever the daemons do, crash and restart included.
+
+**Many sessions on one link** (`Spec` §2). Every turn of the sender takes one
+frame from the channel `Mux.pick` chooses among the ready ones (a channel is
+ready when it has a frame and credit), and the pointer moves past it, exactly
+`Mux.schedule`: so `rr_wait` holds of it. A channel's credit is the model's
+`Credit`: a frame goes only when `sent - acked < win` (`credit_bounded`); the
+peer grants credit (`credit chan n`: `n` frames of the channel received) as its
+local writer keeps up, so a viewer that stops reading holds up only its own
+channel. A frame lost on the way is never granted; after `2 rtt + 200 ms`
+without progress the sender takes the window back (`acked := sent`, a step
+`CStep.ack` allows).
+
+**Pacing** is AIMD on the datagram rate: the receiver reports
+(`rpt hi count`) every 100 ms; more than 5% lost halves the rate, otherwise it
+grows. It only delays turns.
+
+**Roaming.** The host answers the newest authorized address of the link (its
+id is in every datagram), so a client on a new address needs nothing more.
+A daemon restart is seen in `hello` (a new daemon incarnation): `linkd` opens
+its channels again, and the streams carry on from their acks.
+-/
+
+namespace CoveLink.Link
+
+open Std.Async Std.Net Lean Mochi.Link CoveLink.Sys CoveLink.Hold
+
+abbrev Frame := Wire.Frame
+
+instance : Inhabited Wire.Frame := ⟨.ping 0⟩
+
+initialize debugLink : Bool ← return (← IO.getEnv "COVE_LINK_DEBUG") == some "1"
+
+def defaultPort : Nat := 7767
+/-- Frame bytes per datagram (1200 less the 12-byte header). -/
+def room : Nat := 1188
+/-- Frames of one channel in flight. -/
+def credWin : Nat := 512
+/-- Frames a channel's local writer may hold before credit stops. -/
+def localMax : Nat := 256
+
+def tailscaleBin : IO String := do
+  for p in ["/Applications/Tailscale.app/Contents/MacOS/Tailscale", "/usr/bin/tailscale", "/usr/local/bin/tailscale",
+            "/opt/homebrew/bin/tailscale"] do
+    if ← System.FilePath.pathExists p then return p
+  return "tailscale"
+
+def tailscale (args : Array String) : IO String := do
+  let o ← IO.Process.output { cmd := ← tailscaleBin, args }
+  if o.exitCode != 0 then throw (IO.userError s!"tailscale {args}: {o.stderr.trimAscii}")
+  return o.stdout
+
+def ip4 (s : String) : Option IPv4Addr := IPv4Addr.ofString s
+
+def addrIp : SocketAddress → String
+  | .v4 a => toString a.addr
+  | .v6 a => toString a.addr
+
+/-! ## Frames and channels -/
+
+/-- The channel a frame belongs to, if any. -/
+def chanOf : Frame → Option Nat
+  | .data s .. | .ack s .. | .resize s .. | .exit s .. | .opn s .. | .cls s .. | .mark s .. => some s
+  | _ => none
+
+def withChan (c : Nat) : Frame → Frame
+  | .data _ a b d e => .data c a b d e
+  | .ack _ a b d => .ack c a b d
+  | .resize _ a b => .resize c a b
+  | .exit _ a => .exit c a
+  | .opn _ a => .opn c a
+  | .cls _ a => .cls c a
+  | f => f
+
+def frameLen (f : Frame) : Nat := (Wire.encode f).length
+
+def utf8 (s : String) : List UInt8 := s.toUTF8.toList
+def ofUtf8 (b : List UInt8) : String := String.fromUTF8! ⟨b.toArray⟩
+
+/-- The local end of a channel: a socket and its writer task, so a slow
+reader holds up only itself. `written` counts the frames handed on. -/
+structure Local where
+  fd : UInt32
+  queue : IO.Ref (Array (ByteArray × Nat))
+  queued : IO.Ref Nat
+  alive : IO.Ref Bool
+  written : IO.Ref Nat
+
+def Local.new (fd : UInt32) : IO Local :=
+  return { fd, queue := ← IO.mkRef #[], queued := ← IO.mkRef 0, alive := ← IO.mkRef true, written := ← IO.mkRef 0 }
+
+/-- Hand frames on (as one message, `sess` 0). A writer that has fallen far
+behind loses them, as the network may. -/
+def Local.push (l : Local) (fs : List Frame) : IO Unit := do
+  if fs.isEmpty || !(← l.alive.get) then return
+  if (← l.queued.get) > localMax * 4 then return
+  let _ ← l.queued.modifyGet fun n => ((), n + fs.length)
+  l.queue.modify (·.push (msgBytes 0 (fs.map (withChan 0)), fs.length))
+
+def Local.loop (l : Local) : IO Unit := do
+  while ← l.alive.get do
+    let batch ← l.queue.modifyGet fun q => (q, #[])
+    if batch.isEmpty then IO.sleep 2; continue
+    for (b, k) in batch do
+      try fdWrite l.fd b catch e => do
+        if debugLink then IO.eprintln s!"local write failed: {e}"
+        l.alive.set false
+      let _ ← l.queued.modifyGet fun n => ((), n - k)
+      let _ ← l.written.modifyGet fun n => ((), n + k)
+
+structure Chan where
+  id : Nat
+  loc : Local
+  /-- Frames toward the peer, from `head`. -/
+  q : Array Frame := #[]
+  head : Nat := 0
+  cr : Credit := { win := credWin }
+  /-- When credit last moved (or the window last filled). -/
+  crAt : Nat := 0
+  /-- `loc.written` when this channel (re)opened: credit counts from it. -/
+  base : Nat := 0
+  granted : Nat := 0
+  grantAt : Nat := 0
+  /-- Frames of the channel received from the peer (credit to grant). -/
+  recvd : Nat := 0
+  /-- Mac side: the spec, repeated as `opn` until the host answers. -/
+  spec : List UInt8 := []
+  heard : Bool := true
+  opnAt : Nat := 0
+
+def Chan.pending (c : Chan) : Nat := c.q.size - c.head
+
+def Chan.ready (c : Chan) : Bool := c.pending > 0 && c.cr.sent - c.cr.acked < c.cr.win
+
+/-- Frames a channel may queue at rate `rate`: about 100 ms of sending, as a
+network's buffer would hold; past it a frame is dropped (the streams resend).
+A deep queue would only delay every retransmission behind it. -/
+def queueMax (rate : Nat) : Nat := max 128 (rate / 10 / 1100)
+
+def Chan.enqueue (c : Chan) (f : Frame) (rate : Nat := 4000000) : Chan :=
+  if c.pending > queueMax rate then c else
+  let c := if c.head > 1024 && c.head * 2 > c.q.size then { c with q := c.q.extract c.head c.q.size, head := 0 } else c
+  { c with q := c.q.push (withChan c.id f) }
+
+structure LinkSt where
+  id : Nat
+  myInc : Nat
+  peerInc : Nat := 0
+  peer : Option SocketAddress := none
+  chans : Array Chan := #[]
+  rr : Nat := 0
+  seq : Nat := 0
+  ctl : Array Frame := #[]
+  -- receiving: for `rpt`
+  rxHi : Nat := 0
+  rxCount : Nat := 0
+  lastRx : Nat := 0
+  -- sending: AIMD pacing in bytes per second
+  rate : Nat := 4000000
+  tokens : Int := 64000
+  fillAt : Nat := 0
+  limited : Bool := false
+  rptHi : Nat := 0
+  rptCount : Nat := 0
+  rtt : Nat := 200
+  pingAt : Nat := 0
+  rptAt : Nat := 0
+  helloAt : Nat := 0
+  dumpAt : Nat := 0
+
+def LinkSt.find (L : LinkSt) (c : Nat) : Option Chan := L.chans.find? (·.id == c)
+def LinkSt.update (L : LinkSt) (c : Nat) (f : Chan → Chan) : LinkSt :=
+  { L with chans := L.chans.map fun x => if x.id == c then f x else x }
+
+def datagram (link seq : Nat) (fs : List Frame) : ByteArray :=
+  ⟨(Wire.pack { link, seq, frames := fs }).toArray⟩
+
+/-- The sender's turns, until no channel is ready or the pacing budget is
+spent: link frames first, then one frame per turn from the channel `Mux.pick`
+chooses, packed into datagrams of at most `room` bytes. -/
+def LinkSt.turns (L : LinkSt) (now : Nat) : LinkSt × Array ByteArray := Id.run do
+  let mut L := L
+  -- Refill the token bucket.
+  let dt := now - L.fillAt
+  L := { L with tokens := min (L.tokens + (L.rate * dt / 1000 : Nat)) (max 64000 (L.rate / 20) : Nat), fillAt := now }
+  let mut out : Array ByteArray := #[]
+  let mut cur : Array Frame := #[]
+  let mut curLen := 0
+  let mut flush := fun (L : LinkSt) (cur : Array Frame) (out : Array ByteArray) =>
+    if cur.isEmpty then (L, out) else
+    ({ L with seq := L.seq + 1 }, out.push (datagram L.id (L.seq % 2 ^ 32) cur.toList))
+  for f in L.ctl do
+    let n := frameLen f
+    if curLen + n > room then
+      (L, out) := flush L cur out; cur := #[]; curLen := 0
+    cur := cur.push f; curLen := curLen + n
+  L := { L with ctl := #[] }
+  let mut limited := false
+  -- The channel whose frames the current datagram ends with (a `mark` starts each run).
+  let mut runOf : Option Nat := none
+  for _ in [0:100000] do
+    if L.tokens ≤ 0 then limited := true; break
+    let n := L.chans.size
+    let chans := L.chans
+    match pick n L.rr (fun i => (chans[i]?.map Chan.ready).getD false) with
+    | none => break
+    | some j =>
+      let some c := chans[j]? | break
+      let some f := c.q[c.head]? | break
+      let idx := c.cr.sent
+      let c := { c with head := c.head + 1, cr := { c.cr with sent := c.cr.sent + 1 } }
+      L := { L with chans := L.chans.set! j c, rr := j + 1 }
+      let mk : Frame := .mark c.id idx
+      let k := frameLen f
+      if curLen + k + frameLen mk > room then
+        (L, out) := flush L cur out; cur := #[]; curLen := 0; runOf := none
+      if runOf != some c.id then
+        cur := cur.push mk; curLen := curLen + frameLen mk; runOf := some c.id
+      cur := cur.push f; curLen := curLen + k
+      L := { L with tokens := L.tokens - k }
+  (L, out) := flush L cur out
+  return ({ L with limited := limited || L.limited }, out)
+
+/-- AIMD on a report from the peer. -/
+def LinkSt.onReport (L : LinkSt) (hi count : Nat) : LinkSt :=
+  let sent := hi - L.rptHi
+  let got := count - L.rptCount
+  let L := { L with rptHi := max L.rptHi hi, rptCount := max L.rptCount count }
+  if sent < 10 then L
+  else if got * 100 < sent * 95 then { L with rate := max 250000 (L.rate * 6 / 10), limited := false }
+  else if L.limited then { L with rate := min 200000000 (L.rate + max 250000 (L.rate / 8)), limited := false }
+  else L
+
+
+def LinkSt.dump (L : LinkSt) (who : String) : IO Unit := do
+  let mut cs := []
+  for c in L.chans do
+    cs := cs ++ [s!"[{c.id} q={c.pending} sent={c.cr.sent} acked={c.cr.acked} recvd={c.recvd} granted={c.granted} local={← c.loc.alive.get}/{← c.loc.queued.get}/{← c.loc.written.get}]"]
+  IO.eprintln s!"{who} rate={L.rate} tok={L.tokens} rtt={L.rtt} seq={L.seq} rx={L.rxCount}/{L.rxHi} {cs}"
+
+/-- Timers: hello, pings, reports, credit grants, the credit timeout, `opn`
+repeats. -/
+def LinkSt.tick (L : LinkSt) (now : Nat) (mac : Bool) : IO LinkSt := do
+  let mut L := L
+  if debugLink && L.dumpAt ≤ now then
+    L.dump (if mac then "linkd" else "daemon")
+    L := { L with dumpAt := now + 1000 }
+  if L.helloAt ≤ now then
+    L := { L with ctl := (if mac then L.ctl.push (.hello L.peerInc L.myInc) else L.ctl) |>.push (.ping now),
+                  helloAt := now + 1000 }
+  if L.rptAt ≤ now then
+    L := { L with ctl := L.ctl.push (.rpt L.rxHi L.rxCount), rptAt := now + 100 }
+  let mut cs := #[]
+  for c in L.chans do
+    let mut c := c
+    let w := (← c.loc.written.get) - c.base
+    let q ← c.loc.queued.get
+    -- Grant what arrived, while the local writer keeps up.
+    let g := if q ≤ localMax then c.recvd else min c.recvd w
+    if g > c.granted || (c.grantAt ≤ now && g > 0) then
+      L := { L with ctl := L.ctl.push (.credit c.id g) }
+      c := { c with granted := max c.granted g, grantAt := now + 500 }
+    -- A window that has not moved: frames were lost on the way; take it back.
+    if c.cr.sent - c.cr.acked ≥ c.cr.win && c.crAt + 2 * L.rtt + 200 ≤ now then
+      c := { c with cr := { c.cr with acked := c.cr.sent }, crAt := now }
+    if mac && !c.heard && c.opnAt ≤ now then
+      L := { L with ctl := L.ctl.push (.opn c.id c.spec) }
+      c := { c with opnAt := now + max 200 (2 * L.rtt) }
+    cs := cs.push c
+  return { L with chans := cs }
+
+/-- A link frame (not of a channel). Returns the new state. -/
+def LinkSt.onLink (L : LinkSt) (now : Nat) (f : Frame) : LinkSt :=
+  match f with
+  | .ping t => { L with ctl := L.ctl.push (.pong t) }
+  | .pong t => { L with rtt := if now ≥ t then max 1 ((L.rtt * 7 + (now - t)) / 8) else L.rtt }
+  | .rpt h c => L.onReport h c
+  | .credit c n => L.update c fun x =>
+      if n ≤ x.cr.sent && n > x.cr.acked then { x with cr := { x.cr with acked := n }, crAt := now } else x
+  | _ => L
+
+/-- Count a datagram received (for `rpt`). -/
+def LinkSt.counted (L : LinkSt) (seq now : Nat) : LinkSt :=
+  { L with rxHi := max L.rxHi seq, rxCount := L.rxCount + 1, lastRx := now }
+
+/-- Frames of channel `c` from the peer: on to the local socket. A `mark n`
+says the frames after it are the channel's `n`th, `n+1`th, ...: `recvd`
+counts by index, so a frame lost on the way is counted too (it was sent and
+is gone), and the grant tracks what the sender sent. -/
+def deliver (L : LinkSt) (c : Nat) (fs : List Frame) : IO LinkSt := do
+  match L.find c with
+  | none => return L
+  | some ch =>
+    let data := fs.filter fun f => !(f matches .mark ..)
+    ch.loc.push data
+    let mut idx := ch.recvd
+    for f in fs do
+      match f with
+      | .mark _ n => idx := max idx n
+      | _ => idx := idx + 1
+    let idx' := idx
+    return L.update c fun x => { x with recvd := max x.recvd idx', heard := true }
+
+/-- Group a datagram's channel frames by channel, keeping their order. -/
+def byChan (fs : List Frame) : List (Nat × List Frame) :=
+  fs.foldl (fun acc f =>
+    match chanOf f with
+    | none => acc
+    | some c =>
+      match acc.findIdx? (·.1 == c) with
+      | some i => acc.modify i fun (k, l) => (k, l ++ [f])
+      | none => acc ++ [(c, [f])]) []
+
+/-- Tests only (`COVE_LINK_TEST=1`, `COVE_LINK_TEST_LOSS=N`): drop `N`% of
+datagrams sent and duplicate half that again, as a lossy network would. -/
+initialize testLoss : Nat ← do
+  if (← IO.getEnv "COVE_LINK_TEST") != some "1" then return 0
+  return ((← IO.getEnv "COVE_LINK_TEST_LOSS").bind String.toNat?).getD 0
+
+def sendAll (sock : UDP.Socket) (to : SocketAddress) (ds : Array ByteArray) : IO Unit := do
+  for d in ds do
+    if testLoss > 0 && (← IO.rand 0 99) < testLoss then continue
+    try (sock.send d (some to)).block catch _ => pure ()
+    if testLoss > 0 && (← IO.rand 0 199) < testLoss then try (sock.send d (some to)).block catch _ => pure ()
+
+/-- A local reader: messages from the channel's socket, onto the link. -/
+def readLocal (st : Std.Mutex LinkSt) (c : Nat) (fd : UInt32) (onEnd : IO Unit) : IO Unit := do
+  let mut buf := ByteArray.empty
+  repeat
+    let b ← try fdRead fd 65536 catch _ => pure ByteArray.empty
+    if b.isEmpty then break
+    let (msgs, rest) := drain (buf ++ b)
+    buf := rest
+    st.atomically do
+      for d in msgs do
+        for f in d.frames do
+          if (chanOf f).isSome then modify fun L => L.update c (·.enqueue f L.rate)
+  onEnd
+
+/-! ## Authorization (host) -/
+
+structure Allow where
+  users : List String
+  nodes : List String
+
+def loadAllow : IO Allow := do
+  let home := (← IO.getEnv "HOME").getD "/root"
+  let p : System.FilePath := home / ".config" / "cove-link" / "allow"
+  if ← p.pathExists then
+    let mut a : Allow := { users := [], nodes := [] }
+    for l in (← IO.FS.readFile p).splitOn "\n" do
+      match (l.trimAscii.toString.splitOn " ").filter (· ≠ "") with
+      | ["user", u] => a := { a with users := u :: a.users }
+      | ["node", n] => a := { a with nodes := n :: a.nodes }
+      | _ => pure ()
+    return a
+  -- No file: this node's own user only.
+  let me ← (tailscale #["ip", "-4"]).toBaseIO
+  match me with
+  | .ok ip =>
+    let j ← (tailscale #["whois", "--json", ip.trimAscii.toString]).toBaseIO
+    let u := match j with
+      | .ok s => ((Json.parse s).toOption.bind fun j => (j.getObjValD "UserProfile").getObjValAs? String "LoginName" |>.toOption)
+      | .error _ => none
+    return { users := u.toList, nodes := [] }
+  | .error _ => return { users := [], nodes := [] }
+
+def authorize (a : Allow) (ip : String) : IO Bool := do
+  let some s := (← (tailscale #["whois", "--json", ip]).toBaseIO).toOption | return false
+  let some j := (Json.parse s).toOption | return false
+  let user := ((j.getObjValD "UserProfile").getObjValAs? String "LoginName").toOption
+  let node := ((j.getObjValD "Node").getObjValAs? String "ComputedName").toOption
+  let name := ((j.getObjValD "Node").getObjValAs? String "Name").toOption
+  let tagged := match (j.getObjValD "Node").getObjVal? "Tags" with | .ok (.arr t) => !t.isEmpty | _ => false
+  return (user.any (a.users.contains ·) && !tagged) || node.any (a.nodes.contains ·) ||
+    name.any fun n => a.nodes.any fun m => n.startsWith (m ++ ".")
+
+/-! ## The host daemon -/
+
+/-- The environment an attach passes on to a session it starts. -/
+def envKeys : List String := ["TERM", "LANG", "LC_ALL", "LC_CTYPE", "COLORTERM", "COVE", "COVE_PARENT", "KITTY_WINDOW_ID"]
+
+def validSess (s : String) : Bool :=
+  0 < s.length && s.length ≤ 64 && s.all fun c => c.isAlphanum || c == '-' || c == '_' || c == '.'
+
+/-- Connect to the session's holder, starting it if the spec says `create`. -/
+def openHolder (spec : Json) : IO UInt32 := do
+  let some sess := (spec.getObjValAs? String "session").toOption | throw (IO.userError "no session")
+  unless validSess sess do throw (IO.userError s!"bad session name {sess}")
+  let sock := ((← sessDir sess) / "sock").toString
+  if let .ok fd ← (unixConnect sock).toBaseIO then return fd
+  unless (spec.getObjValAs? Bool "create").toOption.getD false do throw (IO.userError s!"no session {sess}")
+  let home := (← IO.getEnv "HOME").getD "/"
+  let shell := (← IO.getEnv "SHELL").getD "/bin/sh"
+  let mut cwd := (spec.getObjValAs? String "cwd").toOption.getD ""
+  unless cwd != "" && (← System.FilePath.isDir cwd) do cwd := home
+  let cmd := (spec.getObjValAs? (Array String) "cmd").toOption.getD #[]
+  let cmd := if cmd.isEmpty then #[shell, "-l"] else cmd
+  let rows := (spec.getObjValAs? Nat "rows").toOption.getD 24
+  let cols := (spec.getObjValAs? Nat "cols").toOption.getD 80
+  let env := envKeys.filterMap fun k => ((spec.getObjValD "env").getObjValAs? String k).toOption.map (s!"{k}={·}")
+  let me ← IO.appPath
+  let args := #["hold", sess, "--cwd", cwd, "--size", s!"{rows}x{cols}"] ++
+    (env.foldl (fun a e => a ++ #["--env", e]) #[]) ++ #["--"] ++ cmd
+  -- Detached: the holder outlives this daemon (a restart of it, an upgrade).
+  let sdir ← sessDir sess
+  IO.FS.createDirAll sdir
+  let errTo := if debugLink then (sdir / "holder.err").toString else "/dev/null"
+  let _ ← IO.Process.spawn { cmd := "/bin/sh", args := #["-c", s!"nohup \"$0\" \"$@\" </dev/null >/dev/null 2>>'{errTo}' &", me.toString] ++ args,
+                             stdin := .null, stdout := .null, stderr := .null, setsid := true }
+  for _ in [0:100] do
+    IO.sleep 30
+    if let .ok fd ← (unixConnect sock).toBaseIO then return fd
+  throw (IO.userError s!"session {sess} did not start")
+
+def daemon (bind : String) (port : Nat) (allowAny : Bool) : IO UInt32 := do
+  let some a := ip4 bind | IO.eprintln s!"cove-link daemon: bad address {bind}"; return 2
+  let sock ← UDP.Socket.mk
+  sock.bind (.v4 ⟨a, port.toUInt16⟩)
+  let allow ← loadAllow
+  let inc := (← IO.monoNanosNow) / 1000 + (← IO.rand 0 1000000)
+  IO.eprintln s!"cove-link daemon: {bind}:{port}, incarnation {inc}, allow users {allow.users} nodes {allow.nodes}"
+  let links ← Std.Mutex.new (({} : Std.HashMap Nat (Std.Mutex LinkSt)))
+  let authz ← IO.mkRef (({} : Std.HashMap String (Bool × Nat)))
+  let checking ← IO.mkRef (({} : Std.HashSet String))
+  let opening ← IO.mkRef (({} : Std.HashSet (Nat × Nat)))
+  -- The sender: every link's turns, every 2 ms.
+  let _ ← IO.asTask (prio := .dedicated) do
+    repeat
+      IO.sleep 2
+      let now ← IO.monoMsNow
+      let ls ← links.atomically (return (← get).toList)
+      for (lid, m) in ls do
+        let (to, ds, idle) ← m.atomically do
+          let L ← get
+          let L ← L.tick now false
+          let (L, ds) := L.turns now
+          set L
+          return (L.peer, ds, decide (now - L.lastRx > 120000))
+        if let some to := to then sendAll sock to ds
+        if idle then
+          -- A link silent for two minutes is gone (its client restarted elsewhere): close its channels.
+          let L ← m.atomically get
+          for c in L.chans do
+            if debugLink then IO.eprintln s!"daemon: link {lid} idle: closing"
+            c.loc.alive.set false
+            try fdClose c.loc.fd catch _ => pure ()
+          links.atomically (modify (·.erase lid))
+  -- The receiver.
+  repeat
+    let (d, from_) ← try (sock.recv 2048).block catch _ => continue
+    let some from_ := from_ | continue
+    let ip := addrIp from_
+    let now ← IO.monoMsNow
+    -- Authorized?
+    let ok ← if allowAny then pure true else do
+      match (← authz.get).get? ip with
+      | some (v, t) => if now - t < 600000 then pure v else do authz.modify (·.erase ip); pure false
+      | none =>
+        unless (← checking.get).contains ip do
+          checking.modify (·.insert ip)
+          let _ ← IO.asTask (prio := .dedicated) do
+            let v ← try authorize allow ip catch _ => pure false
+            unless v do IO.eprintln s!"cove-link daemon: refused {ip}"
+            authz.modify (·.insert ip (v, ← IO.monoMsNow))
+            checking.modify (·.erase ip)
+        pure false
+    unless ok do continue
+    let some dg := Wire.unpack d.data.toList | continue
+    let m ← links.atomically do
+      match (← get).get? dg.link with
+      | some m => return m
+      | none =>
+        let m ← Std.Mutex.new ({ id := dg.link, myInc := inc, fillAt := now, lastRx := now } : LinkSt)
+        modify (·.insert dg.link m)
+        return m
+    let opens ← m.atomically do
+      let mut L ← get
+      L := { L.counted dg.seq now with peer := some from_ }
+      let mut opens := #[]
+      let mut chanFs := #[]
+      for f in dg.frames do
+        match f with
+        | .hello _ c =>
+          if L.peerInc == 0 then L := { L with peerInc := c }
+          else if c != L.peerInc then
+            -- A new client incarnation on this link (not the first one heard): its channels are gone.
+            if debugLink then IO.eprintln s!"daemon: new client incarnation {c} (was {L.peerInc}): closing {L.chans.size} channels"
+            for ch in L.chans do ch.loc.alive.set false; try fdClose ch.loc.fd catch _ => pure ()
+            L := { L with chans := #[], peerInc := c }
+          L := { L with ctl := L.ctl.push (.hello inc c) }
+        | .opn c spec =>
+          match L.find c with
+          | some ch =>
+            -- Already open: say so (any frame of the channel will do).
+            L := { L with ctl := L.ctl.push (.credit c ch.granted) }
+          | none => opens := opens.push (c, spec)
+        | .cls c _ =>
+          if let some ch := L.find c then
+            if debugLink then IO.eprintln s!"daemon: cls from the peer for channel {c}"
+            ch.loc.alive.set false
+            try fdClose ch.loc.fd catch _ => pure ()
+            L := { L with chans := L.chans.filter (·.id != c) }
+        | _ =>
+          if (chanOf f).isSome then chanFs := chanFs.push f else L := L.onLink now f
+      for (c, fs) in byChan chanFs.toList do L ← deliver L c fs
+      set L
+      return opens
+    for (c, spec) in opens do
+      if (← opening.get).contains (dg.link, c) then continue
+      opening.modify (·.insert (dg.link, c))
+      let _ ← IO.asTask (prio := .dedicated) do
+        let r ← (do
+          let some j := (Json.parse (ofUtf8 spec)).toOption | throw (IO.userError "bad spec")
+          openHolder j).toBaseIO
+        match r with
+        | .ok fd =>
+          let loc ← Local.new fd
+          m.atomically do
+            modify fun L => { L with chans := L.chans.push { id := c, loc, crAt := now }, ctl := L.ctl.push (.credit c 0) }
+          let _ ← IO.asTask (prio := .dedicated) loc.loop
+          let _ ← IO.asTask (prio := .dedicated) <| readLocal m c fd do
+            m.atomically do
+              modify fun L => { L with chans := L.chans.filter (·.id != c), ctl := L.ctl.push (.cls c (utf8 "the session's holder went away")) }
+        | .error e =>
+          m.atomically (modify fun L => { L with ctl := L.ctl.push (.cls c (utf8 (toString e))) })
+        opening.modify (·.erase (dg.link, c))
+  return 0
+
+/-! ## The Mac side: `linkd` -/
+
+def linkSock (host : String) : IO System.FilePath := do
+  let home := (← IO.getEnv "HOME").getD "/tmp"
+  return (home : System.FilePath) / ".cache" / "cove-link" / "l" / s!"{host}.sock"
+
+def resolveHost (host : String) : IO IPv4Addr := do
+  if let some a := ip4 host then return a
+  let s ← tailscale #["ip", "-4", host]
+  match ip4 s.trimAscii.toString with
+  | some a => return a
+  | none => throw (IO.userError s!"no tailnet address for {host}")
+
+def linkd (host : String) (addr : Option String) (port : Nat) : IO UInt32 := do
+  let ip ← match addr with
+    | some a => match ip4 a with | some a => pure a | none => throw (IO.userError s!"bad address {a}")
+    | none => resolveHost host
+  let to : SocketAddress := .v4 ⟨ip, port.toUInt16⟩
+  let path ← linkSock host
+  IO.FS.createDirAll path.parent.get!
+  if (← (unixConnect path.toString).toBaseIO) matches .ok _ then
+    IO.eprintln s!"cove-link linkd: {host} already has a link"; return 2
+  try IO.FS.removeFile path catch _ => pure ()
+  let lfd ← unixListen path.toString
+  let me ← getUid
+  let sock ← UDP.Socket.mk
+  sock.bind (.v4 ⟨IPv4Addr.ofParts 0 0 0 0, 0⟩)
+  let lid := (← IO.rand 1 (2 ^ 30)) * (2 ^ 32) + (← IO.rand 0 (2 ^ 30))
+  let now0 ← IO.monoMsNow
+  let st ← Std.Mutex.new ({ id := lid, myInc := lid % 1000000007 + 1, peer := some to, fillAt := now0, lastRx := now0 } : LinkSt)
+  let nextChan ← IO.mkRef 1
+  let lastUse ← IO.mkRef now0
+  -- The sender.
+  let _ ← IO.asTask (prio := .dedicated) do
+    repeat
+      IO.sleep 2
+      let now ← IO.monoMsNow
+      let ds ← st.atomically do
+        let L ← get
+        let L ← L.tick now true
+        let (L, ds) := L.turns now
+        set L
+        return ds
+      sendAll sock to ds
+  -- The receiver.
+  let _ ← IO.asTask (prio := .dedicated) do
+    repeat
+      let (d, from_) ← try (sock.recv 2048).block catch _ => continue
+      -- Only the host answers.
+      unless from_.map addrIp == some (addrIp to) do continue
+      let some dg := Wire.unpack d.data.toList | continue
+      if dg.link != lid then continue
+      let now ← IO.monoMsNow
+      st.atomically do
+        let mut L ← get
+        L := L.counted dg.seq now
+        let mut chanFs := #[]
+        for f in dg.frames do
+          match f with
+          | .hello di _ =>
+            if di != L.peerInc then
+              if L.peerInc != 0 then
+                -- The host daemon restarted: open every channel again; the streams resume from their acks.
+                let mut cs := #[]
+                for c in L.chans do
+                  cs := cs.push { c with heard := false, opnAt := 0, cr := { win := credWin }, base := ← c.loc.written.get,
+                                         granted := 0, recvd := 0, crAt := now }
+                L := { L with chans := cs }
+              L := { L with peerInc := di }
+          | .cls c why =>
+            if let some ch := L.find c then
+              ch.loc.push [.cls 0 why]
+              L := L.update c fun x => { x with heard := true }
+          | .credit c n =>
+            L := L.update c (fun x => { x with heard := true })
+            L := L.onLink now (.credit c n)
+          | _ => if (chanOf f).isSome then chanFs := chanFs.push f else L := L.onLink now f
+        for (c, fs) in byChan chanFs.toList do L ← deliver L c fs
+        set L
+  -- Attaches: each connection is a channel, opened by its first frame (`opn`).
+  let _ ← IO.asTask (prio := .dedicated) do
+    repeat
+      let (fd, uid) ← try unixAccept lfd catch _ => break
+      if uid != me then fdClose fd; continue
+      lastUse.set (← IO.monoMsNow)
+      let c ← nextChan.modifyGet fun n => (n, n + 1)
+      let _ ← IO.asTask (prio := .dedicated) do
+        -- The first message carries `opn`.
+        let mut buf := ByteArray.empty
+        let mut spec : Option (List UInt8) := none
+        let mut early : Array Frame := #[]
+        while spec.isNone do
+          let b ← try fdRead fd 65536 catch _ => pure ByteArray.empty
+          if b.isEmpty then break
+          let (msgs, rest) := drain (buf ++ b)
+          buf := rest
+          for d in msgs do
+            for f in d.frames do
+              match f with
+              | .opn _ s => spec := some s
+              | _ => early := early.push f
+        match spec with
+        | none => fdClose fd
+        | some s =>
+          let loc ← Local.new fd
+          let now ← IO.monoMsNow
+          st.atomically do
+            let mut ch : Chan := { id := c, loc, spec := s, heard := false, crAt := now }
+            for f in early do ch := ch.enqueue f
+            modify fun L => { L with chans := L.chans.push ch }
+          let _ ← IO.asTask (prio := .dedicated) loc.loop
+          -- Leftover bytes after the `opn` message.
+          let (msgs, _) := drain buf
+          st.atomically do
+            for d in msgs do
+              for f in d.frames do
+                if (chanOf f).isSome then modify fun L => L.update c (·.enqueue f L.rate)
+          readLocal st c fd do
+            loc.alive.set false
+            lastUse.set (← IO.monoMsNow)
+            st.atomically do
+              modify fun L => { L with chans := L.chans.filter (·.id != c), ctl := L.ctl.push (.cls c (utf8 "detached")) }
+  -- Stay while anything is attached, and a minute after.
+  repeat
+    IO.sleep 1000
+    let n ← st.atomically (return (← get).chans.size)
+    if n > 0 then lastUse.set (← IO.monoMsNow)
+    if (← IO.monoMsNow) - (← lastUse.get) > 60000 then break
+  -- Let the last `cls` go out.
+  IO.sleep 300
+  try IO.FS.removeFile path catch _ => pure ()
+  fdClose lfd
+  return 0
+
+/-! ## `attach --host` -/
+
+/-- Connect to the host's link daemon, starting `linkd` if it is not running. -/
+def connectLinkd (host : String) (addr : Option String) (port : Nat) : IO UInt32 := do
+  let path ← linkSock host
+  if let .ok fd ← (unixConnect path.toString).toBaseIO then return fd
+  let me ← IO.appPath
+  let log := (path.parent.get! / s!"{host}.log").toString
+  IO.FS.createDirAll path.parent.get!
+  let args := #["linkd", host, "--port", toString port] ++ (match addr with | some a => #["--addr", a] | none => #[])
+  let _ ← IO.Process.spawn { cmd := "/bin/sh", args := #["-c", s!"nohup \"$0\" \"$@\" </dev/null >>'{log}' 2>&1 &", me.toString] ++ args,
+                             stdin := .null, stdout := .null, stderr := .null, setsid := true }
+  for _ in [0:100] do
+    IO.sleep 30
+    if let .ok fd ← (unixConnect path.toString).toBaseIO then return fd
+  throw (IO.userError s!"cannot start the link to {host} (log: {log})")
+
+def attachRemote (host : String) (addr : Option String) (port : Nat) (sess cwd : String) (create : Bool)
+    (cmd : Array String) : IO UInt32 := do
+  let (rows, cols) ← match ← (termSize 1).toBaseIO with | .ok rc => pure rc | .error _ => pure (24, 80)
+  let mut env : List (String × Json) := []
+  for k in envKeys do
+    if let some v := (← IO.getEnv k) then env := (k, toJson v) :: env
+  let spec := Json.mkObj [("session", toJson sess), ("cwd", toJson cwd), ("cmd", toJson cmd), ("rows", toJson rows.toNat),
+    ("cols", toJson cols.toNat), ("create", toJson create), ("env", Json.mkObj env)]
+  -- Keep trying for a day: the link reconnects through sleeps and network changes.
+  attachWith sess (connectLinkd host addr port) [.opn 0 (utf8 spec.compress)] (persistMs := 86400000)
+
+end CoveLink.Link

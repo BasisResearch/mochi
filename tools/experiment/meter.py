@@ -41,12 +41,26 @@ def projects_of(meta):
     return p if p.exists() else pathlib.Path.home() / ".claude" / "projects"
 
 
+ARCHIVE = pathlib.Path(os.environ.get("EVAL_TRANSCRIPTS", "/root/eval-transcripts"))   # archive_transcripts.py
+
+
 def tokens_by_run(projects):
-    with tempfile.NamedTemporaryFile(suffix=".json", delete=False) as f:
-        out = f.name
-    subprocess.run([sys.executable, str(TRACKER), "runs", "--projects", str(projects), "--out", out], check=True)
-    res = json.load(open(out))
-    os.unlink(out)
+    """Tokens per run from a profile's transcripts: the live projects folder and, when readable, its mirror in
+    the archive that finished runs' transcripts move to (E2-iso-transcripts). A run is in one or the other."""
+    res = {}
+    for pj in (pathlib.Path(projects), ARCHIVE / pathlib.Path(projects).resolve().relative_to("/")):
+        try:
+            if not pj.is_dir():
+                continue
+        except PermissionError:
+            continue
+        with tempfile.NamedTemporaryFile(suffix=".json", delete=False) as f:
+            out = f.name
+        subprocess.run([sys.executable, str(TRACKER), "runs", "--projects", str(pj), "--out", out], check=True)
+        for run, t in json.load(open(out)).items():
+            if run not in res or t.get("messages", 0) > res[run].get("messages", 0):
+                res[run] = t
+        os.unlink(out)
     return res
 
 

@@ -19,6 +19,12 @@ every run (step 7) and stop if the page's budget bar nears the cap.
 | `/srv/mochid/bin/{mochi,mogi}`, `/root/mochi-reads` | arm C's tools and the read capture (root) |
 | `/usr/local/bin/cove-remote` | cove-remote's server side, also at the kitty checkout's path |
 
+## Finishing a run (since 2026-12-10)
+
+After the agents are stopped, run `finish_run.sh <run> <status file>` as root (E1: `/root/e1-status.json`).
+It replaces the separate finish, grade and meter steps: it archives the transcripts, exposes the sealed oracles,
+grades, meters and locks the run (`e2iso/README.md`).
+
 ## One run
 
 `R=/home/evals/e1runs/<run>`, `X=/srv/e1/tools/experiment`.

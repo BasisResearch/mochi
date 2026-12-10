@@ -374,14 +374,9 @@ theorem statusActs_all (j : Bool) (ws : String) (inp : Input) (st : FState) :
   · exact failA_all _ _
   · split
     · exact failA_all _ _
-    · split
-      · exact failA_all _ _
-      · simp only [List.all_append, List.all_cons, List.all_nil, neutralB_exit, Bool.and_true]
-        split
-        · simp
-        · split
-          · simp
-          · simp [List.all_append, List.all_map, Function.comp_def]
+    · simp only [List.all_append, List.all_cons, List.all_nil, neutralB_exit, Bool.and_true]
+      split <;> (try split) <;> (try split) <;> (try split) <;>
+        simp [List.all_append, List.all_map, Function.comp_def]
 
 /-- **`workspace status` never changes the store files.** -/
 theorem status_neutral (ws : String) (j : Bool) (inp : Input) (o l : Bytes) :

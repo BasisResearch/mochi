@@ -220,6 +220,15 @@ bytes (`rowJF`); `siteTextF_eq`, `siteIncTextF_eq`. Cove cold 448 -> 362 s, warm
 identical. Cove's warm build is now: load 46 s, answer built and written
 (3.6 GB) most of the rest; its 25 GB peak is the load (the objects file as a
 byte list) and the answer string.
+`Forge/SiteHunk.lean` (C16-R-scale (b), Kiran 2026-12-10): each landed change's
+diff as hunks with 3 lines of context (`hunkS`: the lines within 3 of an added
+or removed line; `hunkS_chg`: every added and removed line kept; `hunkF_eq`);
+`siteTextG_eq`, `siteIncTextG_eq`: the answers are `siteJTH (hunkRows 3)`, the
+full answer with each change's rows projected. Answers byte-identical to the
+box prototypes on Mochi, kitty 1k/4k and Cove; every change page identical in
+Firefox (the viewer draws no kept line). Cove: answer 3.6 GB -> 718 MB, cold
+362 -> 298 s, peak 25.4 -> 20.5 GB. Next: the hidden lines on demand
+(C16-R-fileat).
 
 **Plan: the site answer at any size (C16-R-scale and page-build cost; landspeed,
 2026-12-10).** Measured with the per-part benchmark on scratch copies: Mochi

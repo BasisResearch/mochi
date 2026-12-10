@@ -2,6 +2,8 @@ import Mochi.Link.Adapter
 import CoveLink.Rpc
 import CoveLink.Udp
 import CoveLink.Hold
+import CoveLink.TestRelay
+import CoveLink.Link
 import Lean.Data.Json
 import Std.Time
 
@@ -518,7 +520,7 @@ def cmdSend (sess text : String) (id? : Option Nat) : IO Unit := do
 
 
 def usage : String :=
-  "usage: cove-link hook <Event> [--harness codex] | codex start|delete <session> [<cwd>] | watch <session> | probe <session> | send <session> <text> [--id N] | status <session> <id> | fail <session> <id> | expire <session> <seconds> | hold <session> [--cwd D] [--size RxC] -- <cmd...> | attach <session> | ls"
+  "usage: cove-link hook <Event> [--harness codex] | codex start|delete <session> [<cwd>] | watch <session> | probe <session> | send <session> <text> [--id N] | status <session> <id> | fail <session> <id> | expire <session> <seconds> | hold <session> [--cwd D] [--size RxC] -- <cmd...> | attach <session> | attach --host H [--addr IP] [--port N] [--cwd D] [--create] <session> [-- cmd...] | daemon [--bind IP] [--port N] | linkd H [--addr IP] [--port N] | ls"
 
 end CoveLink
 
@@ -533,21 +535,71 @@ def main (args : List String) : IO UInt32 := do
   | ["probe", s] => cmdProbe (← needSess s)
   | "hold" :: s :: rest =>
     let s ← needSess s
-    let rec opts (cwd : String) (r c : UInt16) : List String → Option (String × UInt16 × UInt16 × List String)
-      | "--cwd" :: d :: t => opts d r c t
+    let rec opts (cwd : String) (r c : UInt16) (env : List (String × String)) :
+        List String → Option (String × UInt16 × UInt16 × List (String × String) × List String)
+      | "--cwd" :: d :: t => opts d r c env t
+      | "--env" :: kv :: t =>
+        match kv.splitOn "=" with
+        | k :: v => opts cwd r c (env ++ [(k, "=".intercalate v)]) t
+        | _ => none
       | "--size" :: z :: t =>
         match z.splitOn "x" with
         | [a, b] => match a.toNat?, b.toNat? with
-          | some a, some b => opts cwd a.toUInt16 b.toUInt16 t
+          | some a, some b => opts cwd a.toUInt16 b.toUInt16 env t
           | _, _ => none
         | _ => none
-      | "--" :: cmd => if cmd.isEmpty then none else some (cwd, r, c, cmd)
+      | "--" :: cmd => if cmd.isEmpty then none else some (cwd, r, c, env, cmd)
       | _ => none
-    match opts "" 24 80 rest with
-    | some (cwd, r, c, cmd) => return (← Hold.hold s cwd r c cmd.toArray)
+    match opts "" 24 80 [] rest with
+    | some (cwd, r, c, env, cmd) => return (← Hold.hold s cwd r c cmd.toArray env)
     | none => die usage
   | ["attach", s] => return (← Hold.attach (← needSess s))
+  | "attach" :: "--host" :: host :: rest =>
+    let rec aopts (addr : Option String) (port : Nat) (cwd : String) (create : Bool) :
+        List String → Option (Option String × Nat × String × Bool × String × List String)
+      | "--addr" :: a :: t => aopts (some a) port cwd create t
+      | "--port" :: p :: t => p.toNat?.bind fun p => aopts addr p cwd create t
+      | "--cwd" :: d :: t => aopts addr port d create t
+      | "--create" :: t => aopts addr port cwd true t
+      | [s] => some (addr, port, cwd, create, s, [])
+      | s :: "--" :: cmd => some (addr, port, cwd, create, s, cmd)
+      | _ => none
+    match aopts none Link.defaultPort "" false rest with
+    | some (addr, port, cwd, create, s, cmd) =>
+      let s ← needSess s
+      let here ← IO.currentDir
+      let cwd := if cwd == "" then here.toString else cwd
+      return (← Link.attachRemote host addr port s cwd create cmd.toArray)
+    | none => die usage
+  | "daemon" :: rest =>
+    let rec dopts (bind : Option String) (port : Nat) (any : Bool) : List String → Option (Option String × Nat × Bool)
+      | "--bind" :: b :: t => dopts (some b) port any t
+      | "--port" :: p :: t => p.toNat?.bind fun p => dopts bind p any t
+      | "--allow-any" :: t => dopts bind port true t
+      | [] => some (bind, port, any)
+      | _ => none
+    match dopts none Link.defaultPort false rest with
+    | some (bind, port, any) =>
+      if any && (← IO.getEnv "COVE_LINK_TEST") != some "1" then
+        die "cove-link daemon: --allow-any is for tests only (COVE_LINK_TEST=1)"
+      let bind ← match bind with
+        | some b => pure b
+        | none => do pure (← Link.tailscale #["ip", "-4"]).trimAscii.toString
+      return (← Link.daemon bind port any)
+    | none => die usage
+  | "linkd" :: host :: rest =>
+    let rec lopts (addr : Option String) (port : Nat) : List String → Option (Option String × Nat)
+      | "--addr" :: a :: t => lopts (some a) port t
+      | "--port" :: p :: t => p.toNat?.bind fun p => lopts addr p t
+      | [] => some (addr, port)
+      | _ => none
+    match lopts none Link.defaultPort rest with
+    | some (addr, port) => return (← Link.linkd host addr port)
+    | none => die usage
   | ["ls"] => Hold.ls; return 0
+  | ["selftest", "relay", sock, listen, loss] => return (← TestRelay.run sock listen (loss.toNat?.getD 0))
+  | ["attach-sock", s, sock] =>
+    return (← Hold.attachWith (← needSess s) (Sys.unixConnect sock))
   | "selftest" :: "udp" :: rest =>
     let size := (rest[0]?.bind String.toNat?).getD 200000
     let loss := (rest[1]?.bind String.toNat?).getD 20

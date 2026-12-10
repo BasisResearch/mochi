@@ -1,0 +1,10 @@
+[Unit]
+Description=E2-iso: egress allowlist for the eval agents' uid (evals) only
+After=network-pre.target
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/mochi/e2iso-egress.nft
+ExecStop=/usr/sbin/nft delete table inet e2iso_egress
+[Install]
+WantedBy=multi-user.target

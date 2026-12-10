@@ -95,6 +95,15 @@ inductive Frame where
   | life (op sess : Nat)   -- 0 open, 1 close, 2 attach, 3 detach, 4 restart
   | resize (sess rows cols : Nat)
   | exit (sess code : Nat)   -- the session's program exited with `code`
+  /-- Open channel `sess` of a link onto a session: `spec` is JSON
+  (`{session, cwd, cmd, rows, cols, create}`). Repeating it is harmless. -/
+  | opn (sess : Nat) (spec : List UInt8)
+  /-- Channel `sess` is closed (or could not open), and why. -/
+  | cls (sess : Nat) (why : List UInt8)
+  /-- Link report: the highest datagram `seq` received, and how many arrived (AIMD). -/
+  | rpt (hi count : Nat)
+  /-- The next frame of channel `sess` in this datagram is its `n`th (from 0). -/
+  | mark (sess n : Nat)
   deriving Repr, DecidableEq
 
 def encode : Frame → List UInt8
@@ -107,6 +116,10 @@ def encode : Frame → List UInt8
   | .life o s => 6 :: venc o ++ venc s
   | .resize s r c => 7 :: venc s ++ venc r ++ venc c
   | .exit s c => 8 :: venc s ++ venc c
+  | .opn s b => 9 :: venc s ++ benc b
+  | .cls s b => 10 :: venc s ++ benc b
+  | .rpt h c => 11 :: venc h ++ venc c
+  | .mark s n => 12 :: venc s ++ venc n
 
 def decode : List UInt8 → Option (Frame × List UInt8)
   | [] => none
@@ -124,6 +137,10 @@ def decode : List UInt8 → Option (Frame × List UInt8)
     else if t = 6 then do let (o, r) ← vdec r; let (s, r) ← vdec r; some (.life o s, r)
     else if t = 7 then do let (s, r) ← vdec r; let (a, r) ← vdec r; let (b, r) ← vdec r; some (.resize s a b, r)
     else if t = 8 then do let (s, r) ← vdec r; let (c, r) ← vdec r; some (.exit s c, r)
+    else if t = 9 then do let (s, r) ← vdec r; let (b, r) ← bdec r; some (.opn s b, r)
+    else if t = 10 then do let (s, r) ← vdec r; let (b, r) ← bdec r; some (.cls s b, r)
+    else if t = 11 then do let (h, r) ← vdec r; let (c, r) ← vdec r; some (.rpt h c, r)
+    else if t = 12 then do let (s, r) ← vdec r; let (n, r) ← vdec r; some (.mark s n, r)
     else none
 
 theorem decode_encode (f : Frame) (r : List UInt8) : decode (encode f ++ r) = some (f, r) := by

@@ -293,3 +293,23 @@ non-Lean apart as well as together.
 
 **Not changed.** Graders, prompts (apart from the task text from `task.json`'s `about`/`build_hint`
 for held-out projects), bin tools, resolver role.
+
+### 2026-12-10: E2-iso, the eval agents' reach (E1 and E2; applied 2026-12-10 13:38 CET, the lead's decision)
+
+**What changed, for every arm of E1 and E2.** The agents can no longer use the web tools or any MCP server. That
+includes the claude.ai connectors (Kiran's Gmail, Drive, Calendar, Docs, Nextcloud), which were connected in
+every earlier run. The agents' uid can reach only DNS and Anthropic's addresses. Every copy of a held-out source,
+proof or oracle on the box is unreadable to it, and so is every finished run. W2/W3 oracles are no longer in
+`run.json`. Details: `e2iso/README.md`.
+
+**Why.** Before this change the agents could read PFR's proofs, every copy of Mochi's sources (including the
+forge's), STALE-bench's oracles and CooperBench's hidden tests. Earlier runs' solutions and the W2 oracle in
+`../run.json` were also readable, and the agents could reach any host. The E2 pilot's transcripts and the dry
+runs show no such access, but nothing stopped it.
+
+**Effect on recorded results.** E1's results (`docs/e1-results.md`) and the E2 pilot ran before the change. Their
+reports keep their numbers and are marked as run before E2-iso. Every run from now on runs under it, in both arms.
+
+**Also covered, same day (E2-iso-transcripts).** When a run finishes, its transcripts and the agents' scratch
+files go to a root-only archive (`finish_run.sh`, the one finish for E1 and E2), so a later run's agents cannot
+read an earlier run's proofs there. E1's harness copy has the same oracle sealing, grader and meter as E2's.

@@ -153,6 +153,17 @@ def checkout(rd, commit):
     return d
 
 
+def oracle_of(rd, task):
+    """A W2/W3 task's oracle: in run.json for runs prepared before E2-iso, else sealed (RD/sealed, root's) and
+    copied to RD/oracles.json by finish once the agents are stopped (PREREG amendment 2026-12-10)."""
+    if "oracle" in task:
+        return task["oracle"]
+    for f in (rd / "oracles.json", rd / "sealed" / "oracles.json"):
+        if f.exists():
+            return json.load(open(f))[task["agent"]]
+    raise SystemExit(f"grade_run: no oracle for {task['agent']} (finish copies RD/sealed/oracles.json to RD)")
+
+
 def task_pass(rd, meta, task, commit):
     w = meta["workload"]
     if w == "W1":
@@ -166,7 +177,7 @@ def task_pass(rd, meta, task, commit):
         mod = ".".join(task["symbol"].split(".")[:-1])
     else:
         mod = task["module"][:-3].replace("/", ".")
-    ok, out = django_oracle(tree, mod, task["oracle"])
+    ok, out = django_oracle(tree, mod, oracle_of(rd, task))
     touched = git(rd, "diff", "--name-only", meta["grade_base"], commit).split()
     sok, sout = django_suite(tree, [l for l in map(suite_label, touched) if l])
     return ok and sok, {"oracle": out, "suite": sout}

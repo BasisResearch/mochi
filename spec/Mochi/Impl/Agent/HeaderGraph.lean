@@ -105,6 +105,36 @@ def headerGraph (files : List (List String × Bytes)) : IGraph :=
     let src := ((files.lookup p).bind fun b => String.fromUTF8? b.toByteArray).getD ""
     some (p, ((targets idx present r src).filter okPath).eraseDups)
 
+/-- `headerGraph` on byte arrays (C31-G5: the client reads files as `ByteArray`):
+`headerGraphB_eq`, the same graph. -/
+def headerGraphB (files : List (List String × ByteArray)) : IGraph :=
+  let paths := files.map (·.1)
+  let mods := modules paths
+  let idx := modIndex mods
+  let present : HashSet (List String) := HashSet.ofList paths
+  mods.filterMap fun (_, r, p) =>
+    if !okPath p then none else
+    let src := ((files.lookup p).bind fun b => String.fromUTF8? b).getD ""
+    some (p, ((targets idx present r src).filter okPath).eraseDups)
+
+theorem lookup_map_snd {α β γ} [BEq α] (f : β → γ) (p : α) :
+    ∀ (l : List (α × β)), (l.map fun x => (x.1, f x.2)).lookup p = (l.lookup p).map f
+  | [] => rfl
+  | (a, b) :: l => by
+    simp only [List.map_cons, List.lookup_cons]
+    split <;> simp [lookup_map_snd f p l]
+
+theorem toByteArray_data_toList (b : ByteArray) : b.data.toList.toByteArray = b := by
+  apply ByteArray.ext; simp [List.data_toByteArray]
+
+theorem headerGraphB_eq (files : List (List String × ByteArray)) :
+    headerGraphB files = headerGraph (files.map fun f => (f.1, f.2.data.toList)) := by
+  unfold headerGraphB headerGraph
+  simp only [List.map_map, Function.comp_def]
+  have h : ∀ p : List String, (files.map fun f => (f.1, f.2.data.toList)).lookup p =
+      (files.lookup p).map fun b => b.data.toList := fun p => lookup_map_snd (fun b : ByteArray => b.data.toList) p files
+  simp only [h, Option.bind_map, Function.comp_def, toByteArray_data_toList]
+
 def render (g : IGraph) : Bytes :=
   (String.join (g.map fun (a, bs) => "\t".intercalate ((a :: bs).map ("/".intercalate ·)) ++ "\n")).toUTF8.toList
 

@@ -64,6 +64,22 @@ edit res "printf 'def a():\n    return 10\n\n\ndef b():\n    return 50\n' > lib.
 both resolve F9 --workspace res                 # refused: unknown item
 both resolve F1 L3 L5 --workspace res --json
 both conflicts --json
+# C31-G10: remote text hides resolved flags (with a count); --all prints what the store prints
+set +e; ro=$(cd C && $M conflicts --remote $URL 2>&1); rrc=$?; set -e
+echo "$ro" | grep -q "resolved flag(s) hidden; \`mochi conflicts --all\` shows them" || fail "conflicts hides resolved: $ro"
+echo "$ro" | grep -q "flagged" && fail "conflicts shows a resolved flag: $ro"
+lo=$(cd L && $M conflicts 2>&1) || true
+ra=$(cd C && $M conflicts --all --remote $URL 2>&1) || true
+[ "$lo" = "$ra" ] || fail "conflicts --all differs from the store's: $lo | $ra"
+# C31-G6: remote log, history, blame (the forge's GET endpoints as commands)
+o=$(cd C && $M log -n 2 --remote $URL) || fail "log: $o"
+[ "$(echo "$o" | wc -l | tr -d ' ')" = 2 ] || fail "log -n 2: $o"
+o=$(cd C && $M history lib.py --remote $URL) || fail "history: $o"
+echo "$o" | grep -q "^ *[0-9][0-9]* res  *resolve F1 L3 L5" || fail "history lib.py: $o"
+o=$(cd C && $M blame lib.py --remote $URL) || fail "blame: $o"
+echo "$o" | grep -q "| *return 10" || fail "blame lib.py: $o"
+set +e; o=$(cd C && $M blame no/such --remote $URL 2>&1); rc=$?; set -e
+[ "$rc" = 1 ] && echo "$o" | grep -q "no file no/such" || fail "blame of a missing file: $rc $o"
 both obligations --json
 both workspace rm bob --json
 both land bob                                   # refused: no workspace
