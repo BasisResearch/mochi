@@ -161,6 +161,9 @@ def Local.loop (l : Local) : IO Unit := do
     -- A new promise before looking, so a push after the look wakes the wait.
     let p ← IO.Promise.new
     l.wake.set p
+    -- Again after the new promise is in place: a stop between the loop's look
+    -- and here resolved the old one, and waiting on `p` would never end.
+    unless ← l.alive.get do break
     let batch ← l.queue.modifyGet fun q => (q, #[])
     if batch.isEmpty then
       -- Nothing left: hand the socket back to direct writes (under the lock, so

@@ -109,7 +109,11 @@ def P.onInput (p : P) (now : Nat) (b : List UInt8) : P := Id.run do
 /-- Give up on predictions the host has not echoed in time. -/
 def P.expire (p : P) (now : Nat) : P :=
   match p.pend[0]? with
-  | some (_, t) => if now - t > max 300 (3 * p.srtt) then { p with pend := #[], confident := false, streak := 0 } else p
+  | some (_, t) =>
+    -- Before any echo was timed, wait long enough for a slow link's first one
+    -- (with 300 ms, a link of 800 ms round trip never confirmed a prediction).
+    let limit := if p.srtt == 0 then 5000 else max 300 (3 * p.srtt)
+    if now - t > limit then { p with pend := #[], confident := false, streak := 0 } else p
   | none => p
 
 /-- Check the host's output against the predictions. -/

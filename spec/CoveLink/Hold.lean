@@ -245,6 +245,11 @@ structure Client where
   recover : Nat := 0
   /-- A partial ack in recovery: resend the next hole at once. -/
   holeNow : Bool := false
+  /-- An input ack not yet sent (terminal sessions): it goes with the next
+  output to this client, usually the keystroke's echo, so a keystroke costs one
+  message back through the link's shared daemons instead of two; or alone from
+  the timer if no output comes. (incarnation, next, since ms) -/
+  owed : Option (Nat × Nat × Nat) := none
 
 structure State where
   tx : BTx := {}
@@ -297,6 +302,9 @@ def writerLoop (c : Client) : IO Unit := do
     -- A new promise before looking, so an enqueue after the look wakes the wait.
     let p ← IO.Promise.new
     c.wake.set p
+    -- Again after the new promise is in place: a stop between the loop's look
+    -- and here resolved the old one, and waiting on `p` would never end.
+    unless ← c.alive.get do break
     let batch ← c.queue.modifyGet fun q => (q, #[])
     if batch.isEmpty then
       -- Nothing left: hand the socket back to direct writes (under the lock, so
@@ -353,13 +361,20 @@ def pump (tx : BTx) (exitCode : Option Nat) (seq now : Nat) (c : Client) : IO Cl
   if from_ < upto || c.sent < tx.lo then
     let n := if from_ < upto then upto - from_ else 0
     if c.acked ≥ c.sent then c := { c with rtxAt := now + c.rtx }
-    enqueue c (msgBytes seq (sliceFrames streamOut tx from_ n))
+    let ackFs : List Wire.Frame := match c.owed with | some (i, k, _) => [.ack 0 streamIn i k] | none => []
+    enqueue c (msgBytes seq (sliceFrames streamOut tx from_ n ++ ackFs))
+    c := { c with owed := none }
     if c.probe.isNone && n > 0 then c := { c with probe := some (from_ + n, now) }
     c := { c with sent := from_ + n }
   if let some k := exitCode then
     if c.acked ≥ tx.hi && c.exitAt ≤ now then
       enqueue c (msgBytes seq [.exit 0 k])
       c := { c with exitAt := now + outCfg.rto }
+  -- An owed input ack with no output to carry it: alone, after a moment.
+  if let some (i, k, t) := c.owed then
+    if t + 10 ≤ now then
+      enqueue c (msgBytes seq [.ack 0 streamIn i k])
+      c := { c with owed := none }
   return c
 
 def pumpAll (now : Nat) : Std.AtomicT State IO Unit := do
@@ -562,7 +577,12 @@ def hold (sess : String) (cwd : String) (rows cols : UInt16) (argv : Array Strin
                     if !x.ready then return none
                     let r0 := s0.inRxs.getD x.inc { rx := { inc := run } }
                     let (r, evs) := r0.push (lo, off, bs)
-                    set { s0 with inRxs := s0.inRxs.insert x.inc r }
+                    -- Terminal sessions: the ack is owed (before the bytes reach
+                    -- the program, so its echo finds it); pipes ack at once.
+                    let now ← IO.monoMsNow
+                    let cs := if pipe then s0.clients else
+                      s0.clients.map fun y => if y.id == c.id then { y with owed := some (r.rx.inc, r.rx.next, now) } else y
+                    set { s0 with inRxs := s0.inRxs.insert x.inc r, clients := cs }
                     return some (r.rx, evs)
                   trace "H.in" bs.length
                   if let some (r, evs) := got then
@@ -570,8 +590,9 @@ def hold (sess : String) (cwd : String) (rows cols : UInt16) (argv : Array Strin
                     unless bytes.isEmpty do
                       try prog.write ⟨bytes.toArray⟩ catch _ => pure ()
                       trace "H.wr" bytes.length
-                    enqueue c (msgBytes 0 [.ack 0 streamIn r.inc r.next])
-                    if pipe then maybeEof
+                    if pipe then
+                      enqueue c (msgBytes 0 [.ack 0 streamIn r.inc r.next])
+                      maybeEof
               | .eof _ n =>
                 if pipe then
                   st.atomically (modify fun s0 => { s0 with eofAt := some (s0.eofAt.getD n) })
@@ -603,6 +624,9 @@ def hold (sess : String) (cwd : String) (rows cols : UInt16) (argv : Array Strin
   try IO.FS.removeFile sockPath catch _ => pure ()
   -- A pipe session is one connection: nothing of it is kept.
   if pipe then try IO.FS.removeDirAll dir catch _ => pure ()
+  -- Wake the accept task first: on Linux a `close` does not end a blocked
+  -- `accept`, and the process lasts as long as its tasks (it never exited).
+  try fdShutdown lfd catch _ => pure ()
   fdClose lfd
   return 0
 
