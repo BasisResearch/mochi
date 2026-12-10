@@ -98,3 +98,45 @@ the formalisation tab is forge `search` over proof markers until C17's fact
 extractor gives it `obligations` and `gateReport`; and in a static snapshot
 the search box filters the answers the page holds, labelled on the page,
 until `mochid` (C18) serves the proved query live.
+
+**How long the site answer takes (C16, landspeed).** `siteJ` asked `reachB` once
+per landing and store change (`staleBy`) and once per change, file and store
+change (`diffOf`); on a 1,000-landing kitty prefix `mochi forge site` had not
+finished after 28 minutes. `mochi forge site` now answers with `siteJF`
+(`Forge/SiteF.lean`): each change's past is one breadth-first search
+(`Agent/ReachF.lean`, `reachA_eq`: equal to `reachB` for every edge list), and
+changes are found by id in a hash map. `siteJF_eq`: the answer is `siteJ`'s,
+byte for byte, for every loaded state. 1,000 kitty landings: 107 s. Mochi's
+own store (216 landings): 172 s, of which the landing replay (flags) is 53 s,
+the diffs 59 s and the per-file history 30 s. `siteJG` (`Forge/SiteG.lean`)
+then makes each change's written paths a hash set and groups each change's
+line ops by path, once (`groupF_get`); `siteJG_eq`: still `siteJ`. Mochi's
+store: 349 s before C16, 120 s now, output byte-identical (13.6 GB peak, as
+before). What is left is the landing replay for the flags (52 s, quadratic in
+a busy file's history: `cleanLF` rebuilds each written file's flattening at
+every landing).
+
+**Plan: the site answer at any size (C16-R-scale and page-build cost; landspeed,
+2026-12-10).** Measured with the per-part benchmark on scratch copies: Mochi
+(216 landings) 120 s and 13.6 GB; kitty 1,000 landings 107 s; kitty 4,000
+dies past 40 GB in the load alone, because `siteJ` is stated on `storeOf`,
+the full store, whose line ops carry their `past` (size ~ ops × file size).
+1. *Thin store, pasts per file.* No part of the answer needs every op's past
+   at once: `diffOf` needs the pasts of one file's ops (placement), and the
+   rest reads ids, raws, writes and reads. `lopsAtF st o p` expands one
+   compact change at one path from the loaded state (`expandEditsF` with that
+   path's base only), proved `= lopsAt (expandF st o) p`; `siteJT` takes
+   `storeOfT` for everything else (as `Forge/Thin.lean` does for the forge
+   queries) and `lopsAtF` inside `diffOfG`, proved `= siteJ`. The landing
+   flags (`replay`) stay on the full store until (4).
+2. *Builds proportional to what changed.* A landed change's diff depends only
+   on its past, which never changes; a file's history and blame change only
+   when a landing writes it. `mochi forge site --since N` answers the parts
+   that can differ from the answer at landing `N` (new changes' diffs, the
+   histories and blames of files written since `N`, the new landings), with a
+   theorem that `siteJ` is that answer merged into the one at `N`;
+   `forge_site.py` keeps the previous answer beside the pages and merges.
+3. *Landing flags from C27-M (b)'s table* (mochid2), proved equal to
+   `flagged (replay S M)`, replacing the replay: the last full-store reader.
+Each step is measured on the prefix curve (1k / 4k / 16.9k kitty landings)
+against git's equivalent (`git log --name-only`, `git blame`, `git show`).

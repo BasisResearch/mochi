@@ -45,8 +45,9 @@
   /* GitHub's Primer, in Mochi's colours. Light is the default whatever the
      operating system says: the document starts with data-theme="light" and
      the theme button cycles light → dark → follow the system. The trans flag
-     is an accent only: a swatch under the wordmark, the pink active-tab
-     underline, and a cyan-blue for links, focus and the Code button. */
+     is an accent only, never repeated per line: the logo, the 2px stripe at
+     the very top (.pride), the pink active-tab underline, and a cyan-blue
+     for links, focus and the Code button. */
   :root {
     --blue: #5BCEFA; --pink: #F5A9B8;
     --bg: #ffffff; --canvas: #ffffff; --panel: #ffffff; --panel2: #f6f8fa;
@@ -98,7 +99,7 @@
   .mono, code, pre { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
     "Liberation Mono", monospace; font-size: 12px; }
 
-  .flag { height: 2px; background: linear-gradient(90deg,
+  .pride { height: 2px; background: linear-gradient(90deg,
       var(--blue) 0 20%, var(--pink) 20% 40%, #ffffff 40% 60%,
       var(--pink) 60% 80%, var(--blue) 80% 100%); }
 
@@ -110,9 +111,6 @@
   .brand svg { width: 26px; height: 22px; display: block; }
   .brand .sprout { stroke: var(--blue); }
   .brand .body { stroke: var(--pink); }
-  .brand .swatch { display: block; height: 3px; border-radius: 2px; margin-top: 2px;
-    background: linear-gradient(90deg, var(--blue) 0 20%, var(--pink) 20% 40%,
-      var(--line2) 40% 60%, var(--pink) 60% 80%, var(--blue) 80% 100%); }
   .crumbs { display: flex; align-items: center; gap: 5px; min-width: 0; flex-wrap: wrap;
     font-size: 16px; }
   .crumbs .sep { color: var(--muted); font-weight: 300; }
@@ -398,7 +396,7 @@
 </head>
 <body>
 <header class="top">
-  <div class="flag"></div>
+  <div class="pride"></div>
   <div class="bar">
     <a class="brand" id="brand" href="#/">
       <!-- the stylised outline of assets/mochi-logo.svg -->
@@ -414,7 +412,7 @@
                    C74 182 42 170 42 140 Z"/>
         </g>
       </svg>
-      <span><span id="brand-name">forge</span><span class="swatch" aria-hidden="true"></span></span>
+      <span id="brand-name">forge</span>
     </a>
     <div class="crumbs" id="crumbs"></div>
     <div class="spacer"></div>
@@ -2306,15 +2304,22 @@ function viewProofs(main) {
     const s = el("div", { class: "card", style: "margin-top:18px" });
     s.append(el("div", { class: "head" }, "The unverified shell"));
     const st = el("table", {});
-    st.append(el("thead", {}, el("tr", {}, el("th", {}, "file"), el("th", { class: "num" }, "declarations"))));
+    st.append(el("thead", {}, el("tr", {}, el("th", {}, "file"), el("th", { class: "num" }, "lines"),
+      el("th", { class: "num" }, "declarations"))));
     const stb = el("tbody", {});
+    let lines = 0;
     for (const f of shellHere) {
       const p = pathStr(f.path);
+      lines += f.lines || 0;
       stb.append(el("tr", {}, el("td", {}, link(blobHref(p, { lines: null }),
-        el("span", { class: "mono" }, p))), el("td", { class: "num" }, f.decls)));
+          el("span", { class: "mono" }, p))),
+        el("td", { class: "num" }, f.lines == null ? "" : f.lines),
+        el("td", { class: "num muted" }, /\.lean$/.test(p) ? f.decls : "")));
     }
     st.append(stb);
     s.append(st);
+    s.append(el("div", { class: "pad muted" }, shellHere.length + " files, " + lines +
+      " lines, trusted and not proved: the list is docs/TCB.md's tcb-files block, read from main."));
     main.append(s);
   }
   caption(main, "Counted from the declarations on main. C17's elaborated facts replace the text ",

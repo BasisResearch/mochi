@@ -277,13 +277,13 @@ NOT_FOUND = """<!doctype html>
 <style>
  body { margin:0; background:#fff; color:#1f2328; font:14px/1.5 -apple-system,
    BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; }
- .flag { height:2px; background:linear-gradient(90deg,#5BCEFA 0 20%,#F5A9B8 20% 40%,
+ .pride { height:2px; background:linear-gradient(90deg,#5BCEFA 0 20%,#F5A9B8 20% 40%,
    #fff 40% 60%,#F5A9B8 60% 80%,#5BCEFA 80% 100%); }
  main { max-width:560px; margin:14vh auto; padding:0 24px; }
  h1 { font-size:20px; margin:0 0 8px; } p { color:#656d76; margin:0 0 16px; }
  a { color:#0f6f9c; }
 </style>
-<div class="flag"></div>
+<div class="pride"></div>
 <main>
   <h1>Nothing here</h1>
   <p>That page is not part of this forge.</p>

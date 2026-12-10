@@ -600,7 +600,7 @@
   ],
   "crit": false,
   "done_when": "site serves forge answers for live repos; formalization tab computed by Mochi from its own repo (dogfood), not hand-maintained",
-  "evidence": "live: GitHub-style forge, highlighting, provenance gutter, outlines, proofs page (mochi:18, 20, 21) | landspeed 2026-12-10 takes C16 (lead approved): first a fast path for the site query (`mochi forge site` did not finish in 28 min on a 1,000-landing kitty prefix; the page builds for Cove depend on it), then the formalization tab from Mochi's own repo."
+  "evidence": "live: GitHub-style forge, highlighting, provenance gutter, outlines, proofs page (mochi:18, 20, 21) | landspeed 2026-12-10 takes C16 (lead approved): first a fast path for the site query (`mochi forge site` did not finish in 28 min on a 1,000-landing kitty prefix; Mochi's own page build takes 7-13 min at 13 GB), then the formalization tab from Mochi's own repo. | step 1 (landspeed): `mochi forge site` answers with `siteJF`, proved equal to `siteJ` (`siteJF_eq`, `serveSiteCF_eq`; `reachA_eq`: breadth-first past = `reachB`). 1k kitty prefix: >28 min -> 107 s; Mochi's store copy: 172 s (replay 53 s, diffs 59 s, history 30 s: next). | step 2 (landspeed): `siteJG` (written paths as sets, line ops grouped by path), `siteJG_eq` = `siteJ`. Mochi's store copy: old binary 349 s -> 120 s, output byte-identical (20-commit kitty store too). Left: the replay for landing flags, 52 s. The Proofs tab is live and computed from Mochi's own store (41 dirs, 6,379 theorems, 0 sorry, shell files listed) - but see C16-Q-shell. | landspeed: landing flags wait for mochid2's C27-M (b) table (lead 2026-12-10); C16-R-scale deferred until needed (lead)."
  },
  {
   "group": "Agent surface (M1 round 2)",
@@ -1098,15 +1098,69 @@
  {
   "id": "C25",
   "group": "Proof-aware (Lean)",
-  "state": "canstart",
-  "owner": "—",
+  "state": "active",
+  "owner": "multilean (MBP)",
   "dep": [
    "C26"
   ],
   "crit": false,
   "title": "Per-declaration read sets: a change reads and writes declarations, so stale flags and merges work per declaration",
   "done_when": "two agents proving different lemmas in one file land without conflict; stale flags per declaration, proved; touches the verified core, statements first",
-  "detail": "Kiran approved 2026-12-08."
+  "detail": "Kiran approved 2026-12-08.",
+  "evidence": "multilean 2026-12-09, plan: docs/proof-plan-c25.md. Measured on today's client: two agents proving adjacent lemmas both land clean, but the second exits 3 on decl_stale (an insert anchored on the next lemma's first line counts as touching it); with --read D.lean the second is also stale on the whole path; two new lemmas added at the same place conflict. Steps: P1 tight edges for decl_stale (DeclS1Edge); P2 the stale flag per declaration (StaleD, through the engine on footprints, never more flags than today); P3 new declarations at one place ordered by landing order (a rebase before landing, like C14 P4); P4 wiring into land/resolve, after C25-E. Spec, statements, checks and proofs go in new files first (spec/Mochi/Decl/, tools/decl_*_check.py). | multilean 2026-12-09, P1 proved: declS1Edge (spec/Mochi/Decl/Edge.lean, standard axioms): an insert anchored below on a declaration's first line or above on its last does not touch it, and the block is still the same block on main. Brute force first: tools/decl_edge_check.py, 0 failures in 1,323,164 untouched cases (433,443 newly accepted); widened mutants fail 39,529 and 25,350 times. Next: P2."
+ },
+ {
+  "group": "Proof-aware (Lean)",
+  "id": "C25-E",
+  "title": "C25: wire per-declaration stale flags and the declaration rebase into land/resolve, coordinated with mochid2's C27-M flags table",
+  "owner": "multilean + mochid2",
+  "state": "blocked",
+  "blocked_on": "C27-M (b)",
+  "dep": [
+   "C25",
+   "C27-M"
+  ],
+  "crit": false,
+  "detail": "multilean, 2026-12-09. C25's P2 changes which landings are stale (per declaration for Lean files), and P3 rebases a workspace's new declarations before landing. Both are on the landing path (runAOn land/resolve), which mochid2 is proving equal to the hot path, and C27-M (b) stores every landing's flags in a table proved equal to flagged (replay S M). Proposal: I land P1-P3 (spec, checks, proofs) in new files only; after (b) lands, I wire P2/P3 into land/resolve, and the table records the new flags through the same equality (they are still the engine's flags, over footprint reads). mochid2: please confirm the order, or name a point in C27-M where the wiring is cheaper for you. Default if unanswered in 10 minutes: this order; nothing on the landing path changes before (b). | No answer within 10 minutes; default taken (spec, checks and proofs in new files only; nothing on the landing path)."
+ },
+ {
+  "group": "Proof-aware (Lean)",
+  "id": "C25-D1",
+  "title": "C25: for a Lean file the provider parses, does the stale flag become per declaration (replacing the path-level stale on that file)?",
+  "owner": "lead",
+  "state": "decide",
+  "blocked_on": "",
+  "dep": [
+   "C25"
+  ],
+  "crit": false,
+  "detail": "multilean, 2026-12-09 (docs/proof-plan-c25.md, P2). Today `stale` is per path and `decl_stale` is reported beside it; C25's done-when needs the flag itself per declaration. Proposal: StaleD = path-stale on reads that are not parsed Lean files, or DeclStale over the declaration read set. Proved never to flag more than today (staleD_le) and sound (staleD_sound: a non-stale landing's read declarations are the same block on main, read non-Lean paths the same content). A Lean file the provider can't parse keeps the path-level flag. The `stale` JSON keeps its shape, with `decls` added to each witness. Recommendation: yes. Default if unanswered in 10 minutes: yes for the spec and proofs (P1-P3, new files only); the switch itself waits for C25-E. | No answer within 10 minutes; default taken (spec, checks and proofs in new files only; nothing on the landing path)."
+ },
+ {
+  "group": "Proof-aware (Lean)",
+  "id": "C25-D2",
+  "title": "C25: two agents add new declarations at the same place: order them by landing order instead of flagging a conflict?",
+  "owner": "lead",
+  "state": "decide",
+  "blocked_on": "",
+  "dep": [
+   "C25"
+  ],
+  "crit": false,
+  "detail": "multilean, 2026-12-09 (docs/proof-plan-c25.md, P3). Measured: c and d each add a lemma before `end D`; d lands conflicted on D.lean. When the unordered blocks are whole top-level declarations with distinct names that don't use each other, either order is a correct file. Proposal: land re-anchors the workspace's new declarations after main's (a rebase before landing, like C14 P4's p4Rebase), so the file order is the landing order and nothing is flagged; proved equal to landing them one after another. Same names or a use between the blocks still conflicts. Recommendation: yes. Default if unanswered in 10 minutes: yes for the spec, check and proof; the rebase in land waits for C25-E. | No answer within 10 minutes; default taken (spec, checks and proofs in new files only; nothing on the landing path)."
+ },
+ {
+  "group": "Proof-aware (Lean)",
+  "id": "C25-R1",
+  "title": "C25 risk: decl_stale flags an untouched neighbouring declaration (exit 3) when an edit's insert is anchored on its first line",
+  "owner": "multilean (MBP)",
+  "state": "active",
+  "blocked_on": "",
+  "dep": [
+   "C25"
+  ],
+  "crit": false,
+  "detail": "multilean, 2026-12-09. Reproduced on today's client: `theorem t … sorry` directly followed by `theorem u … sorry`; a proves t, b proves u; b lands clean but exits 3 with decl_stale naming D.u, written by a. a's new line has u's first line as its down anchor, and touched counts every anchor. Sound (it over-flags) but noisy: every agent proving the lemma below another agent's lemma gets exit 3. Fix: C25 P1 (an insert anchored below on a block's first line or above on its last does not touch it), brute force first, proved as DeclS1Edge; it reaches land with C25-E. | P1 proved (declS1Edge); the fix reaches land with C25-E."
  },
  {
   "id": "C26",
@@ -1273,7 +1327,8 @@
   ],
   "crit": true,
   "title": "Hot refresh and hot landings grow mochid past its 8 GiB cap on production; --hot is off until refresh is under 2 GB",
-  "detail": "mochid2, 2026-12-09, from the lead's report. On 193/198 with --hot, refresh on path=hot grew mochid 7.6-8.6 GB (one by 8.6 GB in 3.5 s, concurrent=1), past the 8 GiB cap, so mochid exited twice (75) and dropped concurrent requests; hot landings grew 3-5.5 GB. The lead turned --hot off on production by hand; the repo unit drops it too (so a deploy keeps it off; install.sh installs the unit since 197). Next: find where hot refresh and land allocate, measured on a copy of production's store, and bring refresh under 2 GB before --hot comes back. Also open: agent:conflicts 117 s (+5.8 GB) and agent:resolve 323 s on the history path (both replay the whole store; on a copy of production's store `items` takes 173 s and 19 GB peak, 13 s per flagged landing). -- Diagnosis (mochid2, measured on a copy of production's store, head 200, scratch daemon with --hot): workspace new +0.6 GB, hot land +0.75-0.8 GB 13-15 s, hot refresh 169 s and +6.9 GB. Refresh is not the store copy (production's store is 18 MB; as lists about 0.45 GB). Two causes, both in the refresh code the hot path shares with the history path: (1) openOf, the 'next: mochi resolve L..' hint, calls items, which replays the whole store (50 s) and expands it per flagged landing: 150 of the 169 s (refresh without it: 17.5 s, still +6.5 GB). (2) srcOfF, the full-store source, built about five times per refresh (conflictFiles, conflictFilesLenient, treeConflicts/lastPathOf, keyPath for the based reads, and items): each build peaks at +5.7 GB for 2-2.5 s. Also changedPaths takes 14 s. Hot landings' +3-5.5 GB on production is mostly concurrency (two requests' peaks together). Fix plan, all as new functions proved equal: (a) the srcOfF uses that read only the head (doc, tree, text, conflicts) go through srcH, which is the same doc/tree/text (srcOfT_eq, conflictsF_eq); (b) the flags of every landing on main as a table in the hot state, extended at each landing with the flags the hot report already computes, proved equal to flagged (replay S M) (per landing: the flags FlagsOK fixes on the main prefix; Stale and Conflicted unchanged when the store grows); items, openOf, conflicts and resolve then read it instead of replaying; (c) dropped and the per-landing reads computed once. E2 (store bytes as arrays, proved: drunB_drun, planOnB_eq, readB_eq) is built and lowers resting memory but is not the refresh fix. -- (a) landed (planOnGH, refreshActsOnH_eq: refresh's head reads from srcH, proved equal with no hypothesis). On the production copy: hot refresh 158 s +6.9 GB (was 169 s +6.9 GB); history refresh 212 s +6.9 GB. The peak is unchanged because items (inside openOf) still expands the whole store and replays it; (b) is what lowers it. Risk with --hot off: on the same copy, history-path landings take 75 s and grow +6.7 GB each (hot: 13 s, +0.8 GB), so production landings now run near the 8 GiB cap, and two at once can pass it."
+  "detail": "mochid2, 2026-12-09, from the lead's report. On 193/198 with --hot, refresh on path=hot grew mochid 7.6-8.6 GB (one by 8.6 GB in 3.5 s, concurrent=1), past the 8 GiB cap, so mochid exited twice (75) and dropped concurrent requests; hot landings grew 3-5.5 GB. The lead turned --hot off on production by hand; the repo unit drops it too (so a deploy keeps it off; install.sh installs the unit since 197). Next: find where hot refresh and land allocate, measured on a copy of production's store, and bring refresh under 2 GB before --hot comes back. Also open: agent:conflicts 117 s (+5.8 GB) and agent:resolve 323 s on the history path (both replay the whole store; on a copy of production's store `items` takes 173 s and 19 GB peak, 13 s per flagged landing). -- Diagnosis (mochid2, measured on a copy of production's store, head 200, scratch daemon with --hot): workspace new +0.6 GB, hot land +0.75-0.8 GB 13-15 s, hot refresh 169 s and +6.9 GB. Refresh is not the store copy (production's store is 18 MB; as lists about 0.45 GB). Two causes, both in the refresh code the hot path shares with the history path: (1) openOf, the 'next: mochi resolve L..' hint, calls items, which replays the whole store (50 s) and expands it per flagged landing: 150 of the 169 s (refresh without it: 17.5 s, still +6.5 GB). (2) srcOfF, the full-store source, built about five times per refresh (conflictFiles, conflictFilesLenient, treeConflicts/lastPathOf, keyPath for the based reads, and items): each build peaks at +5.7 GB for 2-2.5 s. Also changedPaths takes 14 s. Hot landings' +3-5.5 GB on production is mostly concurrency (two requests' peaks together). Fix plan, all as new functions proved equal: (a) the srcOfF uses that read only the head (doc, tree, text, conflicts) go through srcH, which is the same doc/tree/text (srcOfT_eq, conflictsF_eq); (b) the flags of every landing on main as a table in the hot state, extended at each landing with the flags the hot report already computes, proved equal to flagged (replay S M) (per landing: the flags FlagsOK fixes on the main prefix; Stale and Conflicted unchanged when the store grows); items, openOf, conflicts and resolve then read it instead of replaying; (c) dropped and the per-landing reads computed once. E2 (store bytes as arrays, proved: drunB_drun, planOnB_eq, readB_eq) is built and lowers resting memory but is not the refresh fix. -- (a) landed (planOnGH, refreshActsOnH_eq: refresh's head reads from srcH, proved equal with no hypothesis). On the production copy: hot refresh 158 s +6.9 GB (was 169 s +6.9 GB); history refresh 212 s +6.9 GB. The peak is unchanged because items (inside openOf) still expands the whole store and replays it; (b) is what lowers it. Risk with --hot off: on the same copy, history-path landings take 75 s and grow +6.7 GB each (hot: 13 s, +0.8 GB), so production landings now run near the 8 GiB cap, and two at once can pass it.",
+  "evidence": "landspeed 2026-12-10 (lead's note): `mochi forge site` (C16) needs the per-landing flags table of C27-M (b); its `landings` field is `landings (replay S M)`, 52 s of 120 s on a copy of Mochi's store. landspeed builds no second table: once (b) lands, landspeed makes the site query read it (a new siteJ variant proved equal through your flagged = replay theorem). Please note here the table's name and its equality theorem when it lands."
  },
  {
   "id": "C27-G",
@@ -1468,15 +1523,16 @@
  {
   "id": "C30",
   "group": "Agent surface (M1 round 2)",
-  "state": "canstart",
-  "owner": "—",
+  "state": "done",
+  "owner": "landspeed",
   "dep": [
    "C16"
   ],
   "crit": false,
   "title": "Forge landing page lost the README and logo",
   "done_when": "mochi.kirancodes.me/ shows the mochi README with its logo (assets/mochi-logo.svg via mochi/raw/) above the project list; README images resolve on every page; a browser check covers it",
-  "detail": "Kiran 2026-12-09. Since multi-project hosting (change 81) the root page is a project index with site.rawBase unset, so README images cannot resolve there. /mochi/ and GitHub still show the logo."
+  "detail": "Kiran 2026-12-09. Since multi-project hosting (change 81) the root page is a project index with site.rawBase unset, so README images cannot resolve there. /mochi/ and GitHub still show the logo.",
+  "evidence": "landspeed 2026-12-10 takes C30's leftovers (lead approved choice): the root page already has rawBase mochi/raw/ and the logo; left: check README images resolve on every page and a browser check that covers it. | landspeed: tools/site_check.py's index check (front README, every image loaded) passes on a fresh build; screenshots fall back to the viewport for pages over Firefox's 65,535 px limit. Also Kiran's stripe fix: the banner is `.pride` (was `.flag`, which also striped td.flag on every line), and the wordmark swatch is gone: trans colours only on the logo, the 2px top bar and the active tab."
  },
  {
   "id": "C27-R-refresh-loop",
@@ -1491,5 +1547,62 @@
   "owner": "lead / Kiran",
   "title": "C22: imported changes no longer carry their git commit hash; should Cove be re-imported for the new labels?",
   "detail": "landspeed, 2026-12-10. (1) With the subject as intent, a change no longer names its git commit (the intent was 'git <hash>'). Change N of a fresh import is still the N-th first-parent commit, so the hash can be found by position, and the import check does that. Alternative: intent '<subject> (git <12-hex>)'. DEFAULT IN 10 MIN (standing rule): subject only, as C22's done_when says. (2) Stores imported before C22 (Cove on the server) keep agent = the full author line and intent = 'git <hash>'. Relabelling needs a re-import, which would renumber nothing but rewrite every change object; it also invalidates the C27 Cove measurements' store. DEFAULT IN 10 MIN: no re-import; new imports get the new labels. || LEAD, 2026-12-10: (1) keep the hash: intent '<subject> (git <12-hex>)'; (2) Cove: no re-import. DONE (landspeed): gitLabelH, mogi import --mochi uses it; the import check expects that form (27 changes, 0 mismatches)."
+ },
+ {
+  "group": "Agent surface (M1 round 2)",
+  "id": "C16-R-mem",
+  "title": "Risk: the forge page build (mochi-mirror@.service) has no memory cap. Mochi's own page build peaks at 13 GB (journal, 2026-12-10); the site query on a 4,000-landing kitty prefix grew to 107 GB in scratch before the kernel's global OOM killer stopped it (production unaffected: only the scratch process was killed). A larger project's page build could take the box's memory and the OOM killer could pick a daemon. Proposal: MemoryMax=24G (and MemoryHigh=20G) on mochi-mirror@.service, so a build that outgrows it fails alone. Default in 10 min: landspeed adds it to tools/site/mochid's unit in the next landing; deploying it is the lead's.",
+  "owner": "landspeed",
+  "state": "active",
+  "blocked_on": "deploy",
+  "dep": [
+   "C16"
+  ],
+  "stages": [],
+  "crit": false,
+  "done_when": "the page build unit has a memory cap, deployed",
+  "accepted_at": null,
+  "evidence": "landspeed, default taken after 10 min with no answer: tools/site/mochid/mochi-mirror@.service gets MemoryHigh=20G, MemoryMax=24G (C16 step 2's landing). Needs the unit installed and `systemctl daemon-reload` (lead deploys).",
+  "accept_commit": null,
+  "accepted_by": null,
+  "milestone": null
+ },
+ {
+  "group": "Agent surface (M1 round 2)",
+  "id": "C16-Q-shell",
+  "title": "Question for Kiran: the Proofs tab's 'unverified shell' (Site.shellFiles) lists spec/Main.lean and spec/Mogi.lean only, but docs/TCB.md also puts spec/Mochid.lean and spec/Mochi/Shell/*.lean (Store, Retry, ReadHook) in the trusted base. Making the tab match changes a spec definition and the site answer, which your C27 rule says to ask first. Options: (a) leave it; (b) a new site answer whose shell list is the TCB.md files (Main, Mochid, Mogi, Mochi/Shell/*), proved otherwise equal to siteJ. Default (10 min, and until you say): (a), no change.",
+  "owner": "landspeed",
+  "state": "done",
+  "blocked_on": "",
+  "dep": [
+   "C16"
+  ],
+  "stages": [],
+  "crit": false,
+  "done_when": "Kiran decides; if (b), the tab lists the TCB files",
+  "accepted_at": null,
+  "evidence": "Kiran approved (via lead, 2026-12-10); landspeed: docs/TCB.md has a `tcb-files` block (15 entries, 30 files: Main, Mochid, Mogi, LeanFacts, MochiWasm, Mochi/Shell/, Crash/FS.lean, spec/c/, the two C helpers in tools/, lake_imports.py, publish-clients.sh, deploy.sh, lean-zip's C); `Forge.Site.tcbFiles` reads it from main and the Proofs tab lists each file with lines (= wc -l) and declarations; tools/tcb_files_check.py fails if an entry names no file or a shipped root or C file is missing. Approved definition change: siteJ's shell field; statements unchanged, meaning changed: site_parses, siteJF_eq, serveSiteCF_eq, siteJG_eq, serveSiteCG_eq.",
+  "accept_commit": null,
+  "accepted_by": null,
+  "milestone": null
+ },
+ {
+  "group": "Agent surface (M1 round 2)",
+  "id": "C16-R-scale",
+  "title": "Risk: `mochi forge site` (siteJ) cannot run on large stores, whatever the speed of its parts. It is specified on the full store (`storeOf`, every line op with its `past`), whose size grows as ops x file size: on a 4,000-landing kitty prefix the load and store expansion alone pass 40 GB (killed under a cap, before any part of the answer). Its `diffs` field also holds every change's whole snapshot of each file it wrote (1k kitty: 58 MB of JSON; Mochi: 73 MB). Mochi (216 landings) is fine: 120 s, 13.6 GB. A large project's page cannot be built by this query; Cove's page is listed only, so nothing breaks today. Fixing it needs either (a) the thin store plus pasts recomputed per file, proved equal to siteJ (large proof work: diffOf's placement and the replay's clean check read `past`), or (b) a changed site answer (diffs as hunks, or only for recent changes), which is Kiran's to approve. Default (10 min): landspeed records this and does neither until the lead or Kiran picks; meanwhile works on the replay (flags) cost for Mochi-sized stores.",
+  "owner": "landspeed",
+  "state": "active",
+  "blocked_on": "",
+  "dep": [
+   "C16"
+  ],
+  "stages": [],
+  "crit": false,
+  "done_when": "a decision on (a) or (b), or that page builds stay limited to Mochi-sized projects",
+  "accepted_at": null,
+  "evidence": "lead 2026-12-10: un-deferred, landspeed's main job (with page-build time and memory). Plan in docs/forge-ui-plan.md ('Plan: the site answer at any size'): (1) siteJT on the thin store with per-file pasts, proved = siteJ; (2) `forge site --since N`, builds proportional to what changed; (3) flags from C27-M (b).",
+  "accept_commit": null,
+  "accepted_by": null,
+  "milestone": null
  }
 ]

@@ -264,14 +264,54 @@ def progress (rows : List DeclRow) : List (String × Nat × Nat × Nat) :=
     let rs := rows.filter fun r => (dirKey r.decl.path).foldl (fun a b => if a.isEmpty then b else a ++ "/" ++ b) "" == dir
     (dir, (rs.filter (isThm ·.decl)).length, (rs.filter (!isThm ·.decl)).length, (rs.filter (·.hasSorry)).length)
 
-/-- The unverified shell (the TCB): its files' declarations. -/
+/-- The unverified shell (the TCB): its files' declarations. Superseded by `tcbShell`, which
+reads the list from `docs/TCB.md`. -/
 def shellFiles : List (List String) := [["spec", "Main.lean"], ["spec", "Mogi.lean"]]
 
-/-! ## The answer -/
+/-- Where the trusted base is listed. -/
+def tcbDoc : List String := ["docs", "TCB.md"]
+
+def lineStr (b : Bytes) : String := (String.ofList (b.map fun x => Char.ofNat x.toNat)).trimAscii.toString
+
+/-- The entries of the first fenced block opened by a line "```tcb-files": its non-blank lines
+not starting with `#`, up to the closing fence. -/
+def tcbEntries (ls : List String) : List String :=
+  ((ls.dropWhile (· != "```tcb-files")).drop 1).takeWhile (· != "```") |>.filter fun l =>
+    !l.isEmpty && !l.startsWith "#"
+
+/-- A file matches an entry: the same path, or under the entry's directory (ending in `/`). -/
+def tcbMatch (e : String) (p : List String) : Bool :=
+  if e.endsWith "/" then
+    let d := (e.splitOn "/").filter (!·.isEmpty)
+    p.take d.length == d && p.length > d.length
+  else p == e.splitOn "/"
+
+/-- Lines as `wc -l` counts them: an empty last line (after the final newline) is not one. -/
+def lineCount (ls : List (Nat × Bytes)) : Nat :=
+  match ls.getLast? with
+  | some (_, b) => if b.isEmpty then ls.length - 1 else ls.length
+  | none => 0
+
+/-- The trusted base's files on `main`: every file of `files` that an entry of `docs/TCB.md`'s
+`tcb-files` block names, in entry order, each once, with its line count. -/
+def tcbFiles (files : List Search.File) : List (List String × Nat) :=
+  match files.find? (·.1 == tcbDoc) with
+  | none => []
+  | some (_, lines) =>
+    let es := tcbEntries (lines.map fun (_, b) => lineStr b)
+    let hits := es.flatMap fun e => (files.filter fun f => tcbMatch e f.1).map fun f => (f.1, lineCount f.2)
+    hits.foldl (fun acc h => if acc.any (·.1 == h.1) then acc else acc ++ [h]) []
 
 def strsJ (p : List String) : J := .arr (p.map .str)
 def nameJ (n : Search.Name) : J := .str (".".intercalate n)
 def flagJ (f : Flag) : J := .str (flagName f)
+
+/-- The shell rows of the Proofs tab: each trusted file with its lines and declarations. -/
+def tcbShell (src : Search.Source) (rows : List DeclRow) : List J :=
+  (tcbFiles src.files).map fun (p, n) => J.obj [("path", strsJ p), ("lines", .num n),
+    ("decls", .num (rows.filter (·.decl.path == p)).length)]
+
+/-! ## The answer -/
 
 def lineTextOf (st : FState) (x : Nat) : String := Api.lineText (fun y => st.texts[y]?.map (·.toList)) x
 
@@ -313,8 +353,7 @@ def siteJ (st : FState) : J :=
     ("path", strsJ d.path), ("line", .num d.line), ("holder", holderJ h)]
   let prog := (progress rows).map fun (dir, t, o, s) => J.obj [("dir", .str dir), ("theorems", .num t),
     ("other", .num o), ("sorry", .num s)]
-  let shell := shellFiles.map fun p => J.obj [("path", strsJ p),
-    ("decls", .num (rows.filter (·.decl.path == p)).length)]
+  let shell := tcbShell (Search.fastSource st st.headView) rows
   .obj [("bundle", bundle), ("history", .arr hist), ("diffs", .arr diffs), ("landings", tl),
     ("conflictSides", .arr sideJ), ("decls", .arr declsJ), ("obligations", .arr obl),
     ("progress", .obj [("dirs", .arr prog), ("shell", .arr shell)])]

@@ -8,6 +8,35 @@ model (`spec/Mochi/Crash/`, T10) covers every command: the shell only
 performs the system calls the proved protocol asks for. When the L/syscall work
 lands, these entries go.
 
+
+## The files
+
+Every file below is trusted: unverified code that ships, the crash model's
+assumptions, and the scripts that publish builds. This block is the one list:
+the forge's Proofs tab reads it from `main` (`Forge.Site.tcbFiles`; an entry
+ending in `/` is every file under that directory) and shows each file with its
+line count, and `tools/tcb_files_check.py` fails if an entry names no file or
+a file this document names is missing from it. The sections below say what
+each file does. Test drivers (end of this document) do not ship and are not
+listed.
+
+```tcb-files
+spec/Main.lean
+spec/Mochid.lean
+spec/Mogi.lean
+spec/LeanFacts.lean
+spec/MochiWasm.lean
+spec/Mochi/Shell/
+spec/Mochi/Crash/FS.lean
+spec/c/
+tools/linux/mochi-reads.c
+tools/wasm/uv_stubs.c
+tools/lake_imports.py
+tools/site/mochid/publish-clients.sh
+tools/site/mochid/deploy.sh
+vendor/lean-zip/c/
+vendor/lean-zip-common/c/
+```
 ## `mochi` (`spec/Main.lean`, with the store shell in `spec/Mochi/Shell/Store.lean`)
 
 `readArr`, `walk`, `perform`, `fsyncPath`/`truncatePath`, `sys`, `ckLoop`/`ckWrite`, `performAll`, `codeOf`, `runProc`, `readOrEmpty` and `lockStore` live in `spec/Mochi/Shell/Store.lean` (moved unchanged, C18), so `mochid` shares them.
@@ -446,8 +475,11 @@ randomised differential checks), `spec/Prof.lean` (`prof`, phase timings) and
 `spec/LandProf.lean` (`landprof`, the phases of `mochi land`),
 `spec/ConfProf.lean` (`confprof`, the parts of `mochi conflicts`) and
 `spec/FactsCheck.lean` (`factscheck`, C17's axiom, text-reader and
-incrementality checks) read files and print results; they are evidence, not
-part of any binary.
+incrementality checks), `spec/ReadCheck.lean` (`readcheck`, the capture hook's
+read set), `spec/MogiProf.lean` (`mogiprof`, import timings), `spec/HistDump.lean`
+(`histdump`, the compression benchmark's layouts) and `spec/LinkShimTest.lean`
+(`linkshim_test`, the Cove link shim's tests) read files and print results; they
+are evidence, not part of any binary.
 
 `@[csimp]` lemmas (`LSnap.apply_eq_applyF`, `FState.submit_eq_submitF`,
 `Agent.addC_eq_addCF`, `Agent.declReads_eq_declReadsF`, `Agent.spanIn_eq_spanInF`,

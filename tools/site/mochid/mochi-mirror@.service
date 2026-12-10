@@ -6,3 +6,7 @@ Type=oneshot
 User=mochi
 Group=mochi
 ExecStart=/srv/mochid/bin/mochi-after-land %i
+# A page build that outgrows these fails alone instead of taking the box's memory, where the
+# kernel's OOM killer could pick a daemon (board C16-R-mem). Mochi's own build peaked at 13 GB.
+MemoryHigh=20G
+MemoryMax=24G

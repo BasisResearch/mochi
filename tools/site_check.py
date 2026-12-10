@@ -147,7 +147,10 @@ class Firefox:
         return "Loading…" not in (last or "")
 
     def shot(self, path):
-        data = self.call("WebDriver:TakeScreenshot", {"full": True})["value"]
+        try:
+            data = self.call("WebDriver:TakeScreenshot", {"full": True})["value"]
+        except RuntimeError:  # a page taller than Firefox's 65,535-pixel limit: the viewport
+            data = self.call("WebDriver:TakeScreenshot", {"full": False})["value"]
         with open(path, "wb") as fh:
             fh.write(base64.b64decode(data))
 

@@ -12,7 +12,7 @@ import Mochi.Forge.Fast
 import Mochi.Shell.Store
 import Mochi.Shell.Disk
 import Mochi.Remote.Server
-import Mochi.Forge.Site
+import Mochi.Forge.SiteG
 import Std.Time
 import Mochi.Shell.BuildCache
 import Mochi.Shell.Toolchains
@@ -111,14 +111,16 @@ def runStore (make : Bytes → Bytes → Option Mochi.Crash.Batch × List Action
 (`Forge.Fast.serveC_eq`: it prints exactly `Forge.Api.serve`, which never has a
 batch, `Forge.Api.forge_readonly`). -/
 def forge (qs : List String) : IO UInt32 := do
-  -- `mochi forge site` (C16): everything the viewer shows, through the checkpoint path
+  -- `mochi forge site` (C16): everything the viewer shows, through the checkpoint path;
+  -- `serveSiteCG` is `serveSiteC` (`Forge.Site.serveSiteCG_eq`): each change's past computed once,
+  -- written paths as sets and line ops grouped by path
   if qs == ["site"] then
     unless ← pathExistsR mochiDir do
       (← IO.getStderr).putStr "error: no .mochi here (run `mochi init`)\n"; return 1
     let ck := (← readArr (inStore Mochi.Crash.headF)).toList
     let make : Bytes → Bytes → Option Mochi.Crash.Batch × List Action × List ByteArray := fun co cl =>
-      let acts := match Mochi.Forge.Site.serveSiteC ck cl none with
-        | [.needObjects] => Mochi.Forge.Site.serveSiteC ck cl (some co)
+      let acts := match Mochi.Forge.Site.serveSiteCG ck cl none with
+        | [.needObjects] => Mochi.Forge.Site.serveSiteCG ck cl (some co)
         | acts => acts
       (none, acts.filterMap fun a => match a with | .act x => some x | _ => none, [])
     return ← runStore make
