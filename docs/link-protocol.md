@@ -121,12 +121,12 @@ Datagrams that belong to one retransmission are reassembled in the credit window
 
 | Event | Claude Code (hooks) | Codex (app-server) | opencode (server) |
 |---|---|---|---|
-| turn started / ended | `UserPromptSubmit` / `Stop`, `StopFailure` | `turn/started`, `turn/completed` | `session.execution.*` |
-| waiting for input | `Stop`, `Notification{idle_prompt}` | `thread/status/changed` | `session.idle` |
-| permission prompt | `PermissionRequest`, answered `allow`/`deny` | `item/*/requestApproval`, `availableDecisions` | `permission.asked`, answered by `…/reply` |
-| usage / limits | statusline `context_window`, `rate_limits` | `account/rateLimits/updated` | `session.usage.*` |
-| compaction | `PreCompact`, `PostCompact` | `contextCompaction` item | `session.compaction.*` |
-| tool calls | `PreToolUse`, `PostToolUse` | `item/*` | `session.tool.*` |
+| turn started / ended | `UserPromptSubmit` / `Stop`, `StopFailure` | `turn/started`, `turn/completed` | `session.status{busy}` / `session.idle`, `session.error` |
+| waiting for input | `Stop`, `Notification{idle_prompt}` | `thread/status/changed` | `session.idle`, `question.asked` |
+| permission prompt | `PermissionRequest`, answered `allow`/`deny` | `item/*/requestApproval`, `availableDecisions` | `permission.asked`, answered by `/permission/{id}/reply` |
+| usage / limits | statusline `context_window`, `rate_limits` | `account/rateLimits/updated` | `step-finish` parts (tokens) |
+| compaction | `PreCompact`, `PostCompact` | `contextCompaction` item | `compaction` part, `session.compacted` |
+| tool calls | `PreToolUse`, `PostToolUse` | `item/*` | `tool` parts (`running`, `completed`, `error`) |
 
 Kiran accepted the hooks as proposed. A hook is one line in the harness's configuration, `cove-link hook <event>`, which reads the hook's JSON from stdin.
 
@@ -138,7 +138,12 @@ Kiran accepted the hooks as proposed. A hook is one line in the harness's config
   - **What is trusted.** Without hooks, one thing is trusted: a `turn/start` whose connection died either shows up in the history within that wait or never runs. Once Kiran has approved the `cove-link` hooks in Codex's hook review (board item D11), the `UserPromptSubmit` hook blocks a failed message just as with Claude Code, and nothing beyond the hook is trusted.
   - **Typed events.** `cove-link watch` rejoins the thread (`thread/resume`) and maps notifications to typed events: `turn/started`, `turn/completed`, `thread/status/changed`, approval requests, `account/rateLimits/updated` (usage), and `thread/compacted`. Anything else becomes `unknown`, with the raw method kept.
   - **Accounts.** Accounts are `CODEX_HOME` directories, each with its own daemon. Switching restarts the session under the next home, with `codex resume`.
-- **opencode:** `POST /api/session/{id}/prompt`.
+- **opencode** (L7, checked against opencode 1.18.18). Each account (`XDG_DATA_HOME`, where opencode keeps its credentials) has its own server, `opencode serve` on 127.0.0.1, which `cove-link` starts on demand.
+  - **The session.** `cove-link opencode start` creates the session in the project of its directory (`POST /session?directory=…`, titled `cove <session>`). The terminal runs `opencode attach <url> --session <id>` (`cove-opencode.sh` on the kitty branch), so the TUI shows every turn, whoever started it.
+  - **The send.** It records `injected`, then sends `POST /session/{id}/prompt_async` with the message's own id. That route's turns are the ones the 1.18 TUI shows; the newer `/api/session/{id}/prompt` exists, but its turns don't appear there. The 204 is the admission, so the message is marked `submitted`.
+  - **A retry.** The id is a function of the session, the `msg_id` and the time it was recorded, in opencode's ascending id form, so a retry asks for that message first (`GET /session/{id}/message/{mid}`: 200 taken, 404 not) and only then posts it. A failed post works as for Codex: wait `settleSec`, then let the session decide. The trusted assumption is the same: a post whose reply was lost either shows up in that wait or never runs.
+  - **Typed events.** `cove-link watch` follows `GET /event?directory=…` and keeps the session's events. The mapping is in the table above; streamed text and the session's metadata are skipped.
+  - **The contract test** (`tools/adapter_contract.sh opencode`) runs on a server of its own with a small model (`COVE_OPENCODE_MODEL`). It checks the acknowledgement, a retry, a retry after a lost acknowledgement, a send into a busy session, exactly one copy of the message in the session, the typed events (including a permission prompt), and that `opencode attach` shows the session.
 - **Claude Code:** the adapter types the text into the pty. Here the commit point is the `UserPromptSubmit` hook (`cove-link hook UserPromptSubmit`), which works like this:
   1. It takes the lock on the table.
   2. It matches the prompt to a `msg_id`.
@@ -148,7 +153,7 @@ Kiran accepted the hooks as proposed. A hook is one line in the harness's config
 
   The fsync before the hook answers is what makes `submitted` survive a host crash.
 
-  Built in L2: `spec/CoveLink.lean` runs the pure table functions of `Mochi.Link.Adapter` under the table's lock. Their lemmas (`deliver_step`, `hook_step`, `expire_step`) show each function is the matching step of the model in `Spec` §3. `tools/cove_link_test.sh` tests the program end to end, including the tolerant mapping and the fallback. `tools/adapter_contract.sh claude` passes against Claude Code 2.1.340, and `tools/adapter_contract.sh codex` passes against Codex 0.174. A message started through Codex's app-server reaches the thread's history in about 0.3 s, whether the thread is idle or in a tool call. `cove-link` waits 5 s (`settleSec`) before trusting the history, on a retry or after a lost reply. The contract test also checks that a retry after a lost acknowledgement reaches the thread exactly once.
+  Built in L2: `spec/CoveLink.lean` runs the pure table functions of `Mochi.Link.Adapter` under the table's lock. Their lemmas (`deliver_step`, `hook_step`, `expire_step`) show each function is the matching step of the model in `Spec` §3. `tools/cove_link_test.sh` tests the program end to end, including the tolerant mapping and the fallback. `tools/adapter_contract.sh claude` passes against Claude Code 2.1.340, `tools/adapter_contract.sh codex` against Codex 0.174, and `tools/adapter_contract.sh opencode` against opencode 1.18.18. A message started through Codex's app-server reaches the thread's history in about 0.3 s, whether the thread is idle or in a tool call. `cove-link` waits 5 s (`settleSec`) before trusting the history, on a retry or after a lost reply. The contract test also checks that a retry after a lost acknowledgement reaches the thread exactly once.
 
 On timeout, the adapter marks the message `failed{unsubmitted}`, clears the input box, and reports. Every message therefore ends as exactly one of `submitted` or `failed`, and a failed message is never acted on later. A host crash loses the input box but not the table.
 
@@ -346,6 +351,18 @@ Both sides use the link's frames over the socket, each message a 4-byte length p
 - **Descriptors have one closer.** A channel's (and a holder client's) socket is closed only by its reader task, after its writer has stopped; anyone else ends it with `shutdown` (`cove_fd_shutdown`, in `docs/TCB.md`). A `close` from another task would let the number be reused under a blocked reader, which then reads a new channel's bytes. On Linux a `close` also does not wake that reader.
 - **Cove** (`cove-remote attach`, kitty branch `link-l2`): for a host in `COVE_LINK_HOSTS`, attach execs `cove-link attach --host`. It stays on ssh when `cove-link reach` gets no answer from the host's daemon in 3 s, for a session that already ran over ssh, for viewers and hot upgrades, or without `cove-link`.
 
+**Storm test** (`tools/cove_link_storm.sh`, 2026-12-10, on the box between the namespaces, 10 ms each way): 40 sessions through `cove-remote attach`, typing every 250 ms. The network is blackholed (netem 100% loss both ways) for 20 s, also during typing, then restored. ssh is today's `cove-remote` (its one mux connection per host) over a private sshd; the link is the same `cove-remote` with `COVE_LINK_HOSTS`.
+
+| | ssh | link |
+|---|---|---|
+| handshakes after the outage | 1 | 0 |
+| recovery after restore: median / max | 0.66–1.30 s / 0.66–1.30 s (3 runs) | 0.13 s / 0.17 s |
+| keystrokes lost / repeated / out of order | 0 / 0 / 0 | 0 / 0 / 0 |
+| output missing / repeated | 0 / 0 | 0 / 0 |
+| keystroke round trip: median / p95 | 20.7 / 21.2 ms | 23.5 / 25.9 ms |
+
+The link's setup was 1 link plus one `reach` datagram per attach. Its extra ~3 ms per keystroke are its local hops (attach, `linkd`, daemon and holder are separate processes joined by Unix sockets). The writers wake on data, and a small read wakes the sender, so only bulk waits for the 2 ms tick. Not yet run over the tailnet (D16).
+
 Not yet:
 - **A second client takes over the acks.** The newest incarnation's acks trim the ring; every client gets its own stream, so an older client still receives everything the ring holds.
-- **Two tailnet hosts** (needs `cove-link` on a second node, deployed by the lead), and the storm test against ssh.
+- **Two tailnet hosts** (needs `cove-link` on a second node, deployed by the lead: D16), and the storm test there.

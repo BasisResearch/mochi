@@ -13,7 +13,7 @@ BIN=$1
 W=$(mktemp -d)
 export KITTY_COVE_DIR="$W/cove" S=contract-codex-$$
 WP=
-cleanup() { [ -n "$WP" ] && { kill "$WP" 2>/dev/null; wait "$WP" 2>/dev/null; }; "$BIN" codex delete "$S" >/dev/null 2>&1 || true; rm -rf "$W"; }
+cleanup() { set +e; [ -n "$WP" ] && { kill "$WP" 2>/dev/null; wait "$WP" 2>/dev/null; }; "$BIN" codex delete "$S" >/dev/null 2>&1 || true; rm -rf "$W"; }
 trap cleanup EXIT
 V=$(codex --version 2>/dev/null)
 fail() { echo "CONTRACT FAIL (codex $V): $*"; exit 1; }

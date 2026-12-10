@@ -7,21 +7,21 @@
 #   - a typed send is acknowledged (injected -> submitted at the commit point);
 #   - a blocked prompt stays blocked (a failed message never reaches the model).
 # A break is a failed test here, not a stuck agent. It spends one short
-# model turn (haiku) for claude, a few short turns for codex.
-# Usage: tools/adapter_contract.sh claude|codex [path/to/cove-link]
+# model turn (haiku) for claude, a few short turns for codex and opencode.
+# Usage: tools/adapter_contract.sh claude|codex|opencode [path/to/cove-link]
 set -eu
-H=${1:?usage: adapter_contract.sh claude|codex [cove-link]}
+H=${1:?usage: adapter_contract.sh claude|codex|opencode [cove-link]}
 BIN=${2:-spec/.lake/build/bin/cove-link}
 case "$BIN" in /*) ;; *) BIN=$(pwd)/$BIN;; esac
 [ -x "$BIN" ] || { echo "adapter_contract: no cove-link at $BIN"; exit 2; }
 case "$H" in
-claude|codex) ;;
-opencode) echo "adapter_contract: $H adapter not built yet (L7)"; exit 2;;
+claude|codex|opencode) ;;
 *) echo "adapter_contract: unknown harness $H"; exit 2;;
 esac
 fail() { echo "CONTRACT FAIL ($H $($H --version 2>/dev/null)): $*"; exit 1; }
 W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
 [ "$H" = codex ] && exec sh "$(dirname "$0")/adapter_contract_codex.sh" "$BIN"
+[ "$H" = opencode ] && exec sh "$(dirname "$0")/adapter_contract_opencode.sh" "$BIN"
 export KITTY_COVE_DIR="$W/cove" COVE_SESSION=contract-$$
 mkdir -p "$W/proj/.claude"
 hooks=""

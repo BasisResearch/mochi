@@ -502,9 +502,248 @@ def cmdWatch (sess : String) : IO Unit := do
       IO.sleep 50
     Rpc.close c
 
+/-! ## opencode (L7)
+
+opencode runs as a server per account (`opencode serve` on 127.0.0.1; the
+account is `XDG_DATA_HOME`, where opencode keeps its credentials), recorded in
+`$COVE/link/opencode/server-<n>.json`. `cove-link opencode start` creates the
+session's opencode session there (`POST /session?directory=<cwd>`, titled
+`cove <session>`) and records
+`{id, url}`; the terminal runs `opencode attach <url> --session <id>`, so the
+TUI shows every turn, whoever started it.
+
+The send records `injected`, then `POST /api/session/{id}/prompt` with the
+message's own id; the reply (the admission, `admittedSeq`) is the
+acknowledgement: `submitted`. The id is a function of the session, the msg id
+and when it was recorded, so a retry posts the same id. opencode answers a
+repeated id with its first admission (checked on 1.18.18 by the contract
+test), and a retry first asks for the message (`GET …/message/{id}`: 200 taken,
+404 not). -/
+
+structure OcSess where
+  id : String
+  url : String
+  /-- The session's directory: requests name it (`?directory=`), as the TUI's do. -/
+  dir : String
+
+def ocDir : IO System.FilePath := return (← coveDir) / "link" / "opencode"
+def ocPath (sess : String) : IO System.FilePath := return (← ocDir) / (sess ++ ".json")
+
+def readOc (sess : String) : IO (Option OcSess) := do
+  let p ← ocPath sess
+  unless ← p.pathExists do return none
+  match Json.parse (← IO.FS.readFile p) with
+  | .ok j =>
+    match j.getObjValAs? String "id", j.getObjValAs? String "url" with
+    | .ok id, .ok url => return some { id, url, dir := (j.getObjValAs? String "dir").toOption.getD "" }
+    | _, _ => return none
+  | .error _ => return none
+
+def writeOc (sess : String) (o : OcSess) : IO Unit := do
+  let p ← ocPath sess
+  IO.FS.createDirAll (← ocDir)
+  writeDurable p (Json.compress (Json.mkObj [("id", toJson o.id), ("url", toJson o.url), ("dir", toJson o.dir)]) ++ "\n").toUTF8
+
+/-- An HTTP request through `curl`: `(status, body)`, status 0 when the
+server can't be reached. A body goes through a private file, not argv. -/
+def http (method url : String) (body : Option Json := none) (maxSec : Nat := 30) : IO (Nat × String) := do
+  let mut args := #["-s", "-m", toString maxSec, "-X", method, "-w", "\n%{http_code}", url]
+  let mut tmp : Option System.FilePath := none
+  if let some b := body then
+    let dir := (← ocDir) / "req"
+    IO.FS.createDirAll dir
+    let f := dir / s!"{← IO.monoNanosNow}-{← IO.rand 0 1000000}.json"
+    IO.FS.writeFile f (Json.compress b)
+    tmp := some f
+    args := args ++ #["-H", "content-type: application/json", "--data-binary", s!"@{f}"]
+  let o ← try IO.Process.output { cmd := "curl", args } catch _ => pure { exitCode := 1, stdout := "", stderr := "" }
+  if let some f := tmp then try IO.FS.removeFile f catch _ => pure ()
+  let ls := o.stdout.splitOn "\n"
+  return ((ls.getLast?.getD "").trimAscii.toString.toNat?.getD 0, "\n".intercalate ls.dropLast)
+
+/-- Percent-encoding for a query value (all but unreserved ASCII). -/
+def pctEncode (v : String) : String :=
+  v.toUTF8.foldl (init := "") fun acc b =>
+    let c := Char.ofNat b.toNat
+    if c.isAlphanum || c == '-' || c == '_' || c == '.' || c == '~' || c == '/' then acc.push c
+    else
+      let h := String.ofList (Nat.toDigits 16 b.toNat)
+      acc ++ "%" ++ (if h.length < 2 then "0" ++ h else h)
+
+def ocAccount : IO String := return ((← IO.getEnv "XDG_DATA_HOME").filter (· ≠ "")).getD "default"
+
+def ocAlive (url : String) : IO Bool := return (← http "GET" (url ++ "/api/session") (maxSec := 3)).1 == 200
+
+/-- The account's server, started if it isn't running (under a lock, so
+concurrent starts share one). -/
+def ensureOcServer : IO (Except String String) := do
+  let acct ← ocAccount
+  IO.FS.createDirAll (← ocDir)
+  let p := (← ocDir) / s!"server-{hash acct}.json"
+  withLock ((← ocDir) / s!"server-{hash acct}.lock") do
+    if ← p.pathExists then
+      if let .ok j := Json.parse (← IO.FS.readFile p) then
+        if let .ok url := j.getObjValAs? String "url" then
+          if ← ocAlive url then return .ok url
+    for _ in [0:3] do
+      let port := 40000 + (← IO.rand 0 9999)
+      let url := s!"http://127.0.0.1:{port}"
+      let log := (← ocDir) / s!"server-{hash acct}.log"
+      let sh := s!"nohup opencode serve --port {port} --hostname 127.0.0.1 >>'{log}' 2>&1 </dev/null &"
+      let _ ← IO.Process.spawn { cmd := "/bin/sh", args := #["-c", sh] }
+      for _ in [0:60] do
+        IO.sleep 250
+        if ← ocAlive url then
+          writeDurable p (Json.compress (Json.mkObj [("url", toJson url), ("account", toJson acct)]) ++ "\n").toUTF8
+          return .ok url
+    return .error "opencode serve did not answer"
+
+def b62 (n : Nat) (len : Nat) : String := Id.run do
+  let cs := "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz".toList.toArray
+  let mut n := n
+  let mut out := ""
+  for _ in [0:len] do
+    out := out.push cs[n % 62]!
+    n := n / 62
+  return out
+
+/-- The message's id, in opencode's ascending form (`msg_`, 12 hex digits of
+time, 14 more): time from when it was recorded, so it sorts after what came
+before; the rest from the session and the msg id, so a retry has the same id. -/
+def ocMsgId (sess : String) (id since : Nat) : String :=
+  let t := ((since * 1000 + id % 1000) * 4096) % (2 ^ 48)
+  let hex := String.ofList (Nat.toDigits 16 t)
+  let hex := String.ofList (List.replicate (12 - hex.length) '0') ++ hex
+  let h1 := (hash s!"{sess}:{id}").toNat
+  let h2 := (hash s!"{id}:{sess}:cove").toNat
+  s!"msg_{hex}{b62 h1 7}{b62 h2 7}"
+
+/-- Does the session hold this message? `none`: couldn't tell. -/
+def ocHas (o : OcSess) (mid : String) : IO (Option Bool) := do
+  let (code, _) ← http "GET" s!"{o.url}/session/{o.id}/message/{mid}?directory={pctEncode o.dir}" (maxSec := 10)
+  return if code == 200 then some true else if code == 404 then some false else none
+
+def cmdOcStart (sess cwd : String) : IO Unit := do
+  let ps ← paths sess
+  let v ← harnessVersion "opencode"
+  let pty := fun (why : String) => do
+    try withLock ps.lock (degrade ps sess v why "opencode") catch _ => pure ()
+    IO.println s!"pty {why}"
+  match ← ensureOcServer with
+  | .error e => pty e
+  | .ok url =>
+    -- In the project of `cwd` (so `opencode attach --dir cwd` finds it), named for Cove.
+    let (code, out) ← http "POST" s!"{url}/session?directory={pctEncode cwd}"
+      (some (Json.mkObj [("title", toJson s!"cove {sess}")]))
+    let id := (Json.parse out).toOption.bind fun j =>
+      ((j.getObjVal? "data").toOption.getD j).getObjValAs? String "id" |>.toOption
+    match code, id with
+    | 200, some id =>
+      writeOc sess { id, url, dir := cwd }
+      writeProbe sess v true "" "opencode"
+      withLock ps.lock (emit ps sess "session/started" [("opencode", toJson id), ("version", toJson v)] "opencode")
+      IO.println s!"session {id} {url}"
+    | _, _ => pty s!"POST /api/session: {code} {out.take 200}"
+
+/-- Delete the session `opencode start` made, and forget it (scratch sessions). -/
+def cmdOcDelete (sess : String) : IO Unit := do
+  let some o ← readOc sess | die s!"{sess} has no opencode session"
+  let (code, out) ← http "DELETE" s!"{o.url}/session/{o.id}"
+  if code == 200 then IO.FS.removeFile (← ocPath sess); IO.println s!"deleted {o.id}"
+  else die s!"DELETE session: {code} {out.take 200}"
+
+/-- The opencode typed send; prints as `codexSend` does. -/
+def ocSend (sess text : String) (id? : Option Nat) (o : OcSess) : IO Unit := do
+  let ps ← paths sess
+  let now ← nowSec
+  unless ← ocAlive o.url do
+    IO.println s!"{id?.getD 0} pty no opencode server at {o.url}"; return
+  let (id, fresh, st, since) ← withLock ps.lock do
+    let t ← readTable ps.table
+    let id := id?.getD (nextId t)
+    let (t', fresh) := deliver t id (norm text) now
+    if fresh then writeTable ps.table t'
+    return (id, fresh, status t' id, ((t'.find? (·.id == id)).map (·.since)).getD now)
+  if st != some .injected then
+    IO.println s!"{id} {(st.elim "unknown" stName)}"; return
+  let mid := ocMsgId sess id since
+  let done := fun (st : Option St) => IO.println s!"{id} {st.elim "unknown" stName}"
+  -- A retry: if the session has it, it was taken.
+  if !fresh then
+    if let some true ← ocHas o mid then done (← commitMsg ps id); return
+  -- `prompt_async`: the TUI (1.18) shows these turns; 204 is the admission.
+  -- COVE_OPENCODE_MODEL=provider/model picks the model, else the session's.
+  let model : List (String × Json) := match (← IO.getEnv "COVE_OPENCODE_MODEL").bind fun m =>
+      match m.splitOn "/" with | p :: rest@(_ :: _) => some (p, "/".intercalate rest) | _ => none with
+    | some (p, m) => [("model", Json.mkObj [("providerID", toJson p), ("modelID", toJson m)])]
+    | none => []
+  let (code, out) ← http "POST" s!"{o.url}/session/{o.id}/prompt_async?directory={pctEncode o.dir}"
+    (some (Json.mkObj ([("messageID", toJson mid),
+      ("parts", Json.arr #[Json.mkObj [("type", toJson "text"), ("text", toJson text)]])] ++ model)))
+  if code == 200 || code == 204 then done (← commitMsg ps id); return
+  -- Unknown whether it arrived: wait, and let the session decide.
+  IO.sleep (settleSec * 1000).toUInt32
+  match ← ocHas o mid with
+  | some true => done (← commitMsg ps id)
+  | some false => done (← failMsg ps id)
+  | none => IO.println s!"{id} unknown prompt: {code} {out.take 120}"
+
+/-- The typed kind of an opencode event of the session, or `none` to skip it
+(streamed text, the session's metadata). Tool and step parts by their state. -/
+def ocKind (j : Json) : Option String :=
+  let t := (j.getObjValAs? String "type").toOption.getD ""
+  let pr := (j.getObjVal? "properties").toOption.getD Json.null
+  let partTy := ((pr.getObjVal? "part").toOption.bind fun p => (p.getObjValAs? String "type").toOption).getD ""
+  let toolSt := ((pr.getObjVal? "part").toOption.bind fun p => (p.getObjVal? "state").toOption.bind fun s =>
+    (s.getObjValAs? String "status").toOption).getD ""
+  match t with
+  | "session.status" =>
+    match ((pr.getObjVal? "status").toOption.bind fun s => (s.getObjValAs? String "type").toOption) with
+    | some "busy" => some "turn/started"
+    | some "retry" => some "turn/retrying"
+    | _ => none
+  | "session.idle" => some "turn/completed"
+  | "session.error" => some "turn/failed"
+  | "session.compacted" => some "compaction/completed"
+  | "permission.asked" | "permission.updated" => some "permission/asked"
+  | "permission.replied" => some "permission/answered"
+  | "question.asked" => some "waiting"
+  | "message.part.updated" =>
+    match partTy with
+    | "tool" => if toolSt == "running" then some "item/started"
+                else if toolSt == "completed" || toolSt == "error" then some "item/completed" else none
+    | "step-start" => some "step/started"
+    | "step-finish" => some "step/completed"
+    | "compaction" => some "compaction/started"
+    | _ => none
+  | "message.part.delta" | "message.updated" | "session.updated" | "session.diff" | "message.removed"
+  | "message.part.removed" => none
+  | _ => some "unknown"
+
+/-- Follow the server's events for the session's directory (`GET /event`),
+keep the session's, and append typed events, until the server goes away. -/
+def ocWatch (sess : String) (o : OcSess) : IO Unit := do
+  let ps ← paths sess
+  let evUrl := s!"{o.url}/event?directory={pctEncode o.dir}"
+  let child ← IO.Process.spawn { cmd := "curl", args := #["-s", "-N", evUrl], stdout := .piped, stderr := .null, stdin := .null }
+  repeat
+    let line ← child.stdout.getLine
+    if line.isEmpty then break
+    let line := line.trimAscii.toString
+    unless line.startsWith "data:" do continue
+    let some j := (Json.parse ((line.drop 5).trimAscii.toString)).toOption | continue
+    let pr := (j.getObjVal? "properties").toOption.getD Json.null
+    let sid := (pr.getObjValAs? String "sessionID").toOption <|>
+      ((pr.getObjVal? "info").toOption.bind fun i => (i.getObjValAs? String "sessionID").toOption)
+    unless sid == some o.id do continue
+    if let some k := ocKind j then
+      withLock ps.lock (emit ps sess k [("event", toJson ((j.getObjValAs? String "type").toOption.getD "")), ("payload", pr)] "opencode")
+  let _ ← child.wait
+
 def cmdSend (sess text : String) (id? : Option Nat) : IO Unit := do
   let ps ← paths sess
   if let some cs ← readCodex sess then return ← codexSend sess text id? cs
+  if let some o ← readOc sess then return ← ocSend sess text id? o
   let (typed, reason) ← readProbe sess
   unless typed do
     -- The typed path is off: the caller types into the pty, and the status is `typed`.
@@ -520,7 +759,7 @@ def cmdSend (sess text : String) (id? : Option Nat) : IO Unit := do
 
 
 def usage : String :=
-  "usage: cove-link hook <Event> [--harness codex] | codex start|delete <session> [<cwd>] | watch <session> | probe <session> | send <session> <text> [--id N] | status <session> <id> | fail <session> <id> | expire <session> <seconds> | hold <session> [--cwd D] [--size RxC] -- <cmd...> | attach <session> | attach --host H [--addr IP] [--port N] [--cwd D] [--create] <session> [-- cmd...] | daemon [--bind IP] [--port N] | linkd H [--addr IP] [--port N] | reach --host H [--addr IP] [--port N] [--ms N] | ls"
+  "usage: cove-link hook <Event> [--harness codex] | codex start|delete <session> [<cwd>] | opencode start|delete <session> [<cwd>] | watch <session> | probe <session> | send <session> <text> [--id N] | status <session> <id> | fail <session> <id> | expire <session> <seconds> | hold <session> [--cwd D] [--size RxC] -- <cmd...> | attach <session> | attach --host H [--addr IP] [--port N] [--cwd D] [--create] <session> [-- cmd...] | daemon [--bind IP] [--port N] | linkd H [--addr IP] [--port N] | reach --host H [--addr IP] [--port N] [--ms N] | ls"
 
 end CoveLink
 
@@ -531,7 +770,13 @@ def main (args : List String) : IO UInt32 := do
   | ["hook", ev, "--harness", h] => cmdHook ev h
   | ["codex", "start", s, cwd] => cmdCodexStart (← needSess s) cwd
   | ["codex", "delete", s] => cmdCodexDelete (← needSess s)
-  | ["watch", s] => cmdWatch (← needSess s)
+  | ["opencode", "start", s, cwd] => cmdOcStart (← needSess s) cwd
+  | ["opencode", "delete", s] => cmdOcDelete (← needSess s)
+  | ["watch", s] =>
+    let s ← needSess s
+    match ← readOc s with
+    | some o => ocWatch s o
+    | none => cmdWatch s
   | ["probe", s] => cmdProbe (← needSess s)
   | "hold" :: s :: rest =>
     let s ← needSess s

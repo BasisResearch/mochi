@@ -111,16 +111,19 @@ structure Local where
   written : IO.Ref Nat
   /-- The writer task has stopped (it no longer touches `fd`). -/
   stopped : IO.Ref Bool
+  /-- Resolved to wake the writer (frames queued, or stopping). -/
+  wake : IO.Ref (IO.Promise Unit)
 
 def Local.new (fd : UInt32) : IO Local :=
   return { fd, queue := ← IO.mkRef #[], queued := ← IO.mkRef 0, alive := ← IO.mkRef true, written := ← IO.mkRef 0,
-           stopped := ← IO.mkRef false }
+           stopped := ← IO.mkRef false, wake := ← IO.mkRef (← IO.Promise.new) }
 
 /-- End a channel's local end from anywhere: its reader wakes with end of file
 and closes the descriptor (`readLocal`). Nothing else closes it, so its number
 is never reused while a task of this channel still uses it. -/
 def Local.stop (l : Local) : IO Unit := do
   l.alive.set false
+  (← l.wake.get).resolve ()
   try fdShutdown l.fd catch _ => pure ()
 
 /-- Hand frames on (as one message, `sess` 0). A writer that has fallen far
@@ -130,11 +133,17 @@ def Local.push (l : Local) (fs : List Frame) : IO Unit := do
   if (← l.queued.get) > localMax * 4 then return
   let _ ← l.queued.modifyGet fun n => ((), n + fs.length)
   l.queue.modify (·.push (msgBytes 0 (fs.map (withChan 0)), fs.length))
+  (← l.wake.get).resolve ()
 
 def Local.loop (l : Local) : IO Unit := do
   while ← l.alive.get do
+    -- A new promise before looking, so a push after the look wakes the wait.
+    let p ← IO.Promise.new
+    l.wake.set p
     let batch ← l.queue.modifyGet fun q => (q, #[])
-    if batch.isEmpty then IO.sleep 2; continue
+    if batch.isEmpty then
+      let _ ← IO.wait p.result?
+      continue
     for (b, k) in batch do
       try fdWrite l.fd b catch e => do
         if debugLink then IO.eprintln s!"local write failed: {e}"
@@ -362,8 +371,30 @@ def sendAll (sock : UDP.Socket) (to : SocketAddress) (ds : Array ByteArray) : IO
     try (sock.send d (some to)).block catch _ => pure ()
     if testLoss > 0 && (← IO.rand 0 199) < testLoss then try (sock.send d (some to)).block catch _ => pure ()
 
+/-- Wakes a sender loop at once (frames to send) instead of at its next tick. -/
+structure Kick where
+  cur : IO.Ref (IO.Promise Unit)
+
+def Kick.new : IO Kick := return { cur := ← IO.mkRef (← IO.Promise.new) }
+def Kick.wake (k : Kick) : IO Unit := do (← k.cur.get).resolve ()
+
+/-- Wait for a wake or `ms`, whichever is first; `arm` before looking for work,
+so a wake after the look is not lost. -/
+def Kick.arm (k : Kick) : IO (IO.Promise Unit) := do
+  let p ← IO.Promise.new
+  k.cur.set p
+  return p
+
+/-- A ticker that wakes `k` every `ms` (the timers' clock). -/
+def Kick.ticker (k : Kick) (ms : UInt32) : IO Unit := do
+  let _ ← IO.asTask (prio := .dedicated) do
+    repeat
+      IO.sleep ms
+      k.wake
+  pure ()
+
 /-- A local reader: messages from the channel's socket, onto the link. -/
-def readLocal (st : Std.Mutex LinkSt) (c : Nat) (loc : Local) (onEnd : IO Unit) : IO Unit := do
+def readLocal (st : Std.Mutex LinkSt) (c : Nat) (loc : Local) (flush : IO Unit) (onEnd : IO Unit) : IO Unit := do
   let fd := loc.fd
   let mut buf := ByteArray.empty
   repeat
@@ -375,6 +406,9 @@ def readLocal (st : Std.Mutex LinkSt) (c : Nat) (loc : Local) (onEnd : IO Unit) 
       for d in msgs do
         for f in d.frames do
           if (chanOf f).isSome then modify fun L => L.update c (·.enqueue f L.rate)
+    -- A small read (a keystroke, its echo, an ack) wakes the sender now;
+    -- bulk waits for its tick, which packs datagrams fuller.
+    if b.size ≤ 2048 then flush
   onEnd
   -- The descriptor's only closer: after the writer has stopped (the shutdown
   -- makes a write blocked on it fail at once).
@@ -471,10 +505,12 @@ def daemon (bind : String) (port : Nat) (allowAny : Bool) : IO UInt32 := do
   let authz ← IO.mkRef (({} : Std.HashMap String (Bool × Nat)))
   let checking ← IO.mkRef (({} : Std.HashSet String))
   let opening ← IO.mkRef (({} : Std.HashSet (Nat × Nat)))
-  -- The sender: every link's turns, every 2 ms.
+  -- The sender: every link's turns, when woken (frames queued) or every 2 ms.
+  let kick ← Kick.new
+  kick.ticker 2
   let _ ← IO.asTask (prio := .dedicated) do
     repeat
-      IO.sleep 2
+      let p ← kick.arm
       let now ← IO.monoMsNow
       let ls ← links.atomically (return (← get).toList)
       for (lid, m) in ls do
@@ -492,6 +528,7 @@ def daemon (bind : String) (port : Nat) (allowAny : Bool) : IO UInt32 := do
             if debugLink then IO.eprintln s!"daemon: link {lid} idle: closing"
             c.loc.stop
           links.atomically (modify (·.erase lid))
+      let _ ← IO.wait p.result?
   -- The receiver.
   repeat
     let (d, from_) ← try (sock.recv 2048).block catch _ => continue
@@ -519,6 +556,8 @@ def daemon (bind : String) (port : Nat) (allowAny : Bool) : IO UInt32 := do
       | none =>
         let m ← Std.Mutex.new ({ id := dg.link, myInc := inc, fillAt := now, lastRx := now } : LinkSt)
         modify (·.insert dg.link m)
+        -- The link's one setup (the counterpart of an ssh handshake): logged.
+        IO.eprintln s!"cove-link daemon: new link {dg.link} from {ip}"
         return m
     let opens ← m.atomically do
       let mut L ← get
@@ -564,7 +603,7 @@ def daemon (bind : String) (port : Nat) (allowAny : Bool) : IO UInt32 := do
           m.atomically do
             modify fun L => { L with chans := L.chans.push { id := c, loc, crAt := now }, ctl := L.ctl.push (.credit c 0) }
           let _ ← IO.asTask (prio := .dedicated) loc.loop
-          let _ ← IO.asTask (prio := .dedicated) <| readLocal m c loc do
+          let _ ← IO.asTask (prio := .dedicated) <| readLocal m c loc (kick.wake) do
             -- This channel only (by its descriptor, still open here): after a
             -- client restart the same id may name a new channel.
             m.atomically do
@@ -635,10 +674,12 @@ def linkd (host : String) (addr : Option String) (port : Nat) : IO UInt32 := do
   let st ← Std.Mutex.new ({ id := lid, myInc := lid % 1000000007 + 1, peer := some to, fillAt := now0, lastRx := now0 } : LinkSt)
   let nextChan ← IO.mkRef 1
   let lastUse ← IO.mkRef now0
-  -- The sender.
+  -- The sender, when woken (frames queued) or every 2 ms.
+  let kick ← Kick.new
+  kick.ticker 2
   let _ ← IO.asTask (prio := .dedicated) do
     repeat
-      IO.sleep 2
+      let p ← kick.arm
       let now ← IO.monoMsNow
       let ds ← st.atomically do
         let L ← get
@@ -647,6 +688,7 @@ def linkd (host : String) (addr : Option String) (port : Nat) : IO UInt32 := do
         set L
         return ds
       sendAll sock to ds
+      let _ ← IO.wait p.result?
   -- The receiver.
   let _ ← IO.asTask (prio := .dedicated) do
     repeat
@@ -720,7 +762,7 @@ def linkd (host : String) (addr : Option String) (port : Nat) : IO UInt32 := do
             for d in msgs do
               for f in d.frames do
                 if (chanOf f).isSome then modify fun L => L.update c (·.enqueue f L.rate)
-          readLocal st c loc do
+          readLocal st c loc (kick.wake) do
             lastUse.set (← IO.monoMsNow)
             st.atomically do
               modify fun L => { L with chans := L.chans.filter (·.id != c), ctl := L.ctl.push (.cls c (utf8 "detached")) }

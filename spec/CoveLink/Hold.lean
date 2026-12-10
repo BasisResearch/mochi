@@ -214,6 +214,8 @@ structure Client where
   alive : IO.Ref Bool
   /-- The writer task has stopped (it no longer touches `fd`). -/
   stopped : IO.Ref Bool
+  /-- Resolved to wake the writer (bytes queued, or stopping). -/
+  wake : IO.Ref (IO.Promise Unit)
   -- The out stream to this client (go-back-N).
   ready : Bool := false
   inc : Nat := 0
@@ -261,13 +263,20 @@ def enqueue (c : Client) (b : ByteArray) : IO Unit := do
   if q > maxQueued then
     if (← IO.getEnv "COVE_LINK_DEBUG") == some "1" then IO.eprintln s!"holder: client {c.id} queue {q} past the limit: dropped"
     c.alive.set false
+    (← c.wake.get).resolve ()
   else
     c.queue.modify (·.push b)
+    (← c.wake.get).resolve ()
 
 def writerLoop (c : Client) : IO Unit := do
   while ← c.alive.get do
+    -- A new promise before looking, so an enqueue after the look wakes the wait.
+    let p ← IO.Promise.new
+    c.wake.set p
     let batch ← c.queue.modifyGet fun q => (q, #[])
-    if batch.isEmpty then IO.sleep 2; continue
+    if batch.isEmpty then
+      let _ ← IO.wait p.result?
+      continue
     for b in batch do
       try fdWrite c.fd b catch e => do
         if (← IO.getEnv "COVE_LINK_DEBUG") == some "1" then IO.eprintln s!"holder: write to client {c.id}: {e}"
@@ -413,7 +422,7 @@ def hold (sess : String) (cwd : String) (rows cols : UInt16) (argv : Array Strin
       let (fd, uid) ← try unixAccept lfd catch _ => break
       if uid != me then fdClose fd; continue
       let c : Client := { id := 0, fd, queue := ← IO.mkRef #[], queued := ← IO.mkRef 0, alive := ← IO.mkRef true,
-                          stopped := ← IO.mkRef false,
+                          stopped := ← IO.mkRef false, wake := ← IO.mkRef (← IO.Promise.new),
                           }
       let c ← st.atomically do
         let s ← get
@@ -475,6 +484,7 @@ def hold (sess : String) (cwd : String) (rows cols : UInt16) (argv : Array Strin
               | .resize _ r k => try ptyResize pty.fd r.toUInt16 k.toUInt16 catch _ => pure ()
               | _ => pure ()
         c.alive.set false
+        (← c.wake.get).resolve ()
         st.atomically do modify fun s => { s with clients := s.clients.filter (·.id != c.id) }
         try fdShutdown c.fd catch _ => pure ()
         for _ in [0:500] do
