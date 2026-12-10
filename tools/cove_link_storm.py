@@ -24,13 +24,22 @@ delay = os.environ.get("STORM_DELAY", "10")
 def handshakes():
     """sshd's accepted logins, or the link daemon's new links (link setups)."""
     path, pat = (os.environ["STORM_SSHD_LOG"], "Accepted publickey") if arm == "ssh" else (os.environ["STORM_DAEMON_LOG"], "new link")
+    host = os.environ.get("STORM_LOG_HOST")   # logs on another machine (the tailnet run)
+    if host:
+        r = subprocess.run(["ssh", "-o", "BatchMode=yes", host, f"grep -c '{pat}' {path} || true"],
+                           capture_output=True, text=True, env={k: v for k, v in os.environ.items() if k != "PATH"} | {"PATH": "/usr/bin:/bin"})
+        return int((r.stdout.strip() or "0").splitlines()[-1])
     try:
         return sum(1 for l in open(path, errors="replace") if pat in l)
     except OSError:
         return 0
 
 h0 = handshakes()
-PROG = "stty -echo; (i=0; while :; do i=$((i+1)); echo o:$i; sleep 0.1; done) & while read l; do echo i:$l; done"
+# The session program. It must not outlive its terminal: the output loop ends
+# when a write fails, and leaving (or a hangup) kills its process group. The
+# marker `: cove-storm-prog` lets the harness's cleanup find any that remain.
+PROG = (": cove-storm-prog; trap 'trap - TERM; kill 0' EXIT HUP TERM; stty -echo; "
+        "(i=1; while echo o:$i; do i=$((i+1)); sleep 0.1; done) & while read l; do echo i:$l; done")
 
 class Sess:
     def __init__(self, i):

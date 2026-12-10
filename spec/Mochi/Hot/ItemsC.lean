@@ -1,6 +1,7 @@
 import Mochi.Hot.PlanT
 import Mochi.Hot.Reply
 import Mochi.Hot.ReplyH
+import Mochi.Impl.Agent.ReachF
 
 /-!
 # C27-M (c): the conflicts list on the thin store, with the dropped edits once
@@ -132,5 +133,169 @@ def itemsC (rows : List (ChangeId × List Flag)) (st : FState) : Except String (
 theorem itemsC_eq (rows : List (ChangeId × List Flag)) (st : FState) : itemsC rows st = itemsT rows st := by
   unfold itemsC itemsT
   rw [itemsWithC_eq, storeOfT_storeOf, itemsWithT_thin]
+
+/-!
+# C27-R-slow-resolve: the conflicts list without a closure per pair
+
+On a copy of production cut at 368 (27 flagged landings), `mochi conflicts` took
+520 s and a `resolve` with no edits ran into the 600 s cap, both with the kept
+table, at almost no memory. The profile: half the time in `reachB`'s closure
+(rebuilt from scratch for each pair: `staleBy` asks it once per change on
+`main`, `resolvedBy` once per candidate and per witness, for every flagged
+landing), and most of the rest in flattening `main`'s tree, which
+`Api.pathOf` does again for every key `rereadB` and `showKey` look at.
+
+`itemsQ` asks the same questions with the live files computed once (`pathOfQ`)
+and reachability by one search per start (`reachA`, `reachA_eq`); `resolvedBy`'s
+first match is a `find?` (`List.head?_filter`). Same list: `itemsQ_eq`.
+-/
+
+
+open Mochi.Forge.Json
+
+/-- `Api.pathOf` with `main`'s live files given (`pathOfQ_eq`). -/
+def pathOfQ (fo : Option (List (Nat × List String))) (f : Nat) : Option (List String) :=
+  fo.bind fun fs => fs.lookup f
+
+theorem pathOfQ_eq (src : Repo.Src) (f : Nat) : pathOfQ (Repo.files src) f = Api.pathOf src f := rfl
+
+def keyPathQ (src : Repo.Src) (fo : Option (List (Nat × List String))) : Path → Option (List String)
+  | ["f", n] => match n.toNat? with
+    | some f => match pathOfQ fo f with
+      | some p => some p
+      | none => lastPath src.tree (src.tree.length + 1) f
+    | none => none
+  | _ => none
+
+def liveKeyQ (fo : Option (List (Nat × List String))) : Path → Bool
+  | ["f", n] => match n.toNat? with
+    | some f => (pathOfQ fo f).isSome
+    | none => false
+  | _ => false
+
+def rereadBQ (src : Repo.Src) (fo : Option (List (Nat × List String))) (reads : List Path) (k : Path) : Bool :=
+  decide (k ∈ reads) || (!liveKeyQ fo k && match keyPathQ src fo k with
+    | some p => reads.any fun q => liveKeyQ fo q && keyPathQ src fo q == some p
+    | none => false)
+
+def showKeyQ (src : Repo.Src) (fo : Option (List (Nat × List String))) : Path → String
+  | [] => "(the directory tree)"
+  | ["f", n] => match n.toNat? with
+    | some f => match pathOfQ fo f with
+      | some p => pathStr p
+      | none => match lastPath src.tree (src.tree.length + 1) f with
+        | some p => pathStr p
+        | none => s!"(file {f})"
+    | none => "/".intercalate ["f", n]
+  | p => "/".intercalate p
+
+theorem keyPathQ_eq (src : Repo.Src) : keyPathQ src (Repo.files src) = keyPath src := by
+  funext k; unfold keyPathQ keyPath; rfl
+
+theorem liveKeyQ_eq (src : Repo.Src) : liveKeyQ (Repo.files src) = liveKey src := by
+  funext k; unfold liveKeyQ liveKey; rfl
+
+theorem rereadBQ_eq (src : Repo.Src) : rereadBQ src (Repo.files src) = rereadB src := by
+  funext r k; unfold rereadBQ rereadB; rw [keyPathQ_eq, liveKeyQ_eq]; cases keyPath src k <;> rfl
+
+theorem showKeyQ_eq (src : Repo.Src) : showKeyQ src (Repo.files src) = showKey src := by
+  funext k; unfold showKeyQ showKey; rfl
+
+def staleJQ (src : Repo.Src) (fo : Option (List (Nat × List String))) (S : List (Change R))
+    (wit : List (ChangeId × List Path)) : J :=
+  .arr (wit.map fun (i, ps) => .obj [("change", .num i), ("workspace", .str (agentOf S i)),
+    ("paths", .arr (ps.map fun p => .str (showKeyQ src fo p)))])
+
+theorem staleJQ_eq (src : Repo.Src) : staleJQ src (Repo.files src) = staleJ src := by
+  funext S wit; unfold staleJQ staleJ; rw [showKeyQ_eq]
+
+/-- `staleBy` with what `c` reaches given (`staleByR_eq`). -/
+def staleByR (S : List (Change R)) (M : List ChangeId) (c : Change R) (q : ChangeId → Bool) :
+    List (ChangeId × List Path) :=
+  (S.filter fun c' => decide (c'.id ∈ M)).filterMap fun c' =>
+    if c'.id ≠ c.id ∧ q c'.id = false ∧ c.reads.filter (· ∈ c'.writes) ≠ [] then
+      some (c'.id, c.reads.filter (· ∈ c'.writes))
+    else none
+
+theorem staleByR_eq (S : List (Change R)) (M : List ChangeId) (c : Change R) :
+    staleByR S M c (reachB (depPairs S) c.id) = staleBy S M c := rfl
+
+/-- `resolvedBy` with reachability given, stopping at the first match (`resolvedByR_eq`). -/
+def resolvedByR (src : Repo.Src) (fo : Option (List (Nat × List String))) (S : List (Change R))
+    (M : List ChangeId) (c : Change R) (wit : List (ChangeId × List Path))
+    (reach : ChangeId → ChangeId → Bool) : Option ChangeId :=
+  (S.find? fun r => decide (r.id ∈ M) &&
+    (let q := reach r.id
+     q c.id && wit.all fun (j, ps) => q j && ps.all (rereadBQ src fo r.reads))).map (·.id)
+
+theorem resolvedByR_eq (src : Repo.Src) (S : List (Change R)) (M : List ChangeId) (c : Change R)
+    (wit : List (ChangeId × List Path)) :
+    resolvedByR src (Repo.files src) S M c wit (reachB (depPairs S)) = resolvedBy src S M c wit := by
+  unfold resolvedByR resolvedBy
+  rw [rereadBQ_eq, List.head?_map, List.head?_filter]
+  simp only [Bool.and_assoc]
+
+/-- `landingItemOnD` with the live files and reachability given (`landingItemOnQ_eq`). -/
+def landingItemOnQ (src : Repo.Src) (fo : Option (List (Nat × List String))) (cf : List (Nat × List String))
+    (dr : List (Nat × List ChangeId)) (S : List (Change R)) (M : List ChangeId)
+    (reach : ChangeId → ChangeId → Bool) (i : ChangeId) (fs : List Flag) : Option Item := do
+  let c ← S.find? (·.id == i)
+  let wit := staleByR S (M.takeWhile (· != i)) c (reach c.id)
+  let res := if Flag.stale ∈ fs then resolvedByR src fo S M c wit reach else none
+  let staleOpen := Flag.stale ∈ fs && res.isNone
+  let confOpen := Flag.conflicted ∈ fs && (cf.any (fun (f, _) => fileKey f ∈ c.writes) ||
+    dr.any (fun (f, cs) => decide (fileKey f ∈ c.writes) && cs.contains c.id) ||
+    (decide (treePath ∈ c.writes) && !(treeConflicts src.tree).isEmpty))
+  let isOpen := staleOpen || confOpen
+  pure ⟨s!"L{i}", isOpen,
+    .obj [("id", .str s!"L{i}"), ("kind", .str "landing"), ("change", .num i),
+      ("workspace", .str c.info.agent), ("flags", .arr (fs.map fun f => .str (flagName f))),
+      ("stale", staleJQ src fo S wit), ("open", .bool isOpen),
+      ("resolved_by", match res with | some r => .num r | none => .null)],
+    [s!"L{i} flagged: {changeLabel S i}: {showFlags fs}; " ++
+      (if isOpen then "open" else match res with | some r => s!"resolved by change {r}" | none => "resolved")] ++
+    wit.map fun (j, qs) => s!"  stale: {changeLabel S j} wrote {", ".intercalate (qs.map (showKeyQ src fo))} unseen"⟩
+
+theorem landingItemOnQ_eq (src : Repo.Src) (cf : List (Nat × List String)) (dr : List (Nat × List ChangeId))
+    (S : List (Change R)) (M : List ChangeId) (i : ChangeId) (fs : List Flag) :
+    landingItemOnQ src (Repo.files src) cf dr S M (reachB (depPairs S)) i fs =
+      landingItemOnD src cf dr S M i fs := by
+  unfold landingItemOnQ landingItemOnD
+  simp only [staleByR_eq, resolvedByR_eq, staleJQ_eq, showKeyQ_eq]
+
+/-- `itemsWithC` with the live files once and one search per start. -/
+def itemsWithQ (rows : List (ChangeId × List Flag)) (st : FState) (S : List (Change R)) :
+    Except String (List Item) :=
+  let M := mainOf st
+  let src := srcWith st S
+  let fo := Repo.files src
+  let es := depPairs S
+  let reach := reachA (adjOf es) (S.length + 1) es
+  let cf := conflictFilesOn src ++ conflictFilesLenientOn src
+  let dr := droppedH src
+  .ok (cf.map (fun (f, p) => fileItem f p) ++
+    (treeConflicts src.tree).eraseDups.map (treeItem src) ++
+    dr.map (fun (f, cs) => droppedItem src f cs) ++
+    rows.filterMap fun (i, fs) => landingItemOnQ src fo cf dr S M reach i fs)
+
+theorem itemsWithQ_eq (rows : List (ChangeId × List Flag)) (st : FState) (S : List (Change R)) :
+    itemsWithQ rows st S = itemsWithC rows st S := by
+  have hR : reachA (adjOf (depPairs S)) (S.length + 1) (depPairs S) = reachB (depPairs S) :=
+    funext (reachA_eq (depPairs S) (S.length + 1))
+  unfold itemsWithQ itemsWithC
+  simp only [hR, landingItemOnQ_eq]
+
+/-- The conflicts list the daemon answers from (`itemsQ_eq`). -/
+def itemsQ (rows : List (ChangeId × List Flag)) (st : FState) : Except String (List Item) :=
+  itemsWithQ rows st (Forge.Thin.storeOfT st)
+
+/-- **It is `itemsC`**, so `itemsT`, so `items` whenever `rows` is the table. -/
+theorem itemsQ_eq (rows : List (ChangeId × List Flag)) (st : FState) : itemsQ rows st = itemsC rows st := by
+  unfold itemsQ itemsC; rw [itemsWithQ_eq]
+
+/-- The compiled code runs `itemsC` as `itemsQ` (the daemon's planners, refresh,
+resolve and the retry check all take `itemsC`). -/
+@[csimp] theorem itemsC_eq_itemsQ : @itemsC = @itemsQ := by
+  funext rows st; exact (itemsQ_eq rows st).symm
 
 end Mochi.Impl.Agent
