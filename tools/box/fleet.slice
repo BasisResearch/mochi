@@ -1,0 +1,16 @@
+# Fleet jobs on the box (tests, experiments, scratch daemons, link's storm tests): low priority
+# and a memory cap, so production mochid (CPUWeight/IOWeight=1000) wins under load (board C31-R3).
+# Run jobs here with fleet-run. Installed by tools/box/install-fleet.sh.
+[Unit]
+Description=Fleet jobs (low priority, capped; board C31-R3)
+Before=slices.target
+
+[Slice]
+# default weight is 100; mochid units have 1000, so mochid gets ~50x a busy fleet's share
+CPUWeight=20
+IOWeight=20
+# 125 GB box: production (16G max each) and the system keep the rest
+MemoryHigh=56G
+MemoryMax=64G
+MemorySwapMax=0
+TasksMax=8192

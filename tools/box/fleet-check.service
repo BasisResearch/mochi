@@ -1,0 +1,9 @@
+[Unit]
+Description=Warn when the box is overloaded or leaked fleet processes pile up (board C31-R3)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/fleet-check
+# a warning is exit 1; that is the check working, not the unit failing
+SuccessExitStatus=1
+Nice=5

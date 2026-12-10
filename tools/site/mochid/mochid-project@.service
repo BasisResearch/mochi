@@ -9,6 +9,9 @@ Group=mochi
 WorkingDirectory=/srv/projects/%i
 ExecStart=/srv/mochid/bin/mochid-project %i
 Restart=on-failure
+# production first under load (board C31-R3): default weights are 100, fleet.slice has 20
+CPUWeight=1000
+IOWeight=1000
 RestartSec=1
 StandardError=journal
 MemoryMax=16G

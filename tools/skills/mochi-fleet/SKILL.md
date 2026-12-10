@@ -92,6 +92,26 @@ mirror to GitHub.
 - Kiran's rule: no Claude or Co-Authored-By lines in commits, changes or PRs of her FOSS
   repositories, Mochi included. Text in her voice is drafted with the /writelikeme skill.
 
+## Jobs on the box: always through fleet-run
+
+The box that serves mochi.kirancodes.me also runs the fleet's tests and experiments, and
+production misses its time cap when they swamp it (board C31-R3). Lead's rule: run every job
+you start on the box through `fleet-run`, which puts it in `fleet.slice` (low CPU and IO
+weight, a 64 GB memory cap; production mochid has 50 times the weight) at nice 10:
+
+```
+fleet-run lake build                                # foreground, output stays yours
+fleet-run --name storm-a ./storm-test.sh            # the same, as scope fleet-storm-a
+fleet-run --bg c31-cove mochid serve --port 7891 …  # a scratch daemon, in the background
+FLEET_PROPS="-p MemoryMax=40G -p RuntimeMaxSec=4h" fleet-run --bg exp1 ./exp1.sh
+```
+
+Stop a background job with `systemctl stop fleet-NAME`; `systemctl status fleet.slice` lists
+everything running there. Clean up what you start: a shell or test whose launcher has gone
+(parent 1) is a leak, and `fleet-check` (every 2 minutes) writes a journal warning tagged
+`fleet-check` when they pile up or the load passes twice the cores
+(`journalctl -t fleet-check`). Never run a fleet job inside production's units or directories.
+
 ## Rules
 
 1. Kiran's rule: no git for Mochi work. `mochi log`, `mochi show` and the forge answer

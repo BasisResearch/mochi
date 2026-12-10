@@ -1,0 +1,38 @@
+#!/bin/sh
+# fleet-check: warn in the journal (tag fleet-check, priority warning) when the box is
+# overloaded or leaked fleet processes pile up (board C31-R3). Run by fleet-check.timer.
+#   overloaded: the 1-minute load average is above LOAD_FACTOR (default 2) x cores
+#   leaked:     more than ORPHAN_MAX (default 50) processes with parent 1 that are not system
+#               services: fleet.slice jobs whose launcher is gone, and session leftovers
+#               (an ssh shell's children after it closed, such as storm-test shells)
+# The last result is in /run/fleet-check.status. `fleet-check -v` prints it.
+LOAD_FACTOR=${LOAD_FACTOR:-2}; ORPHAN_MAX=${ORPHAN_MAX:-50}
+cores=$(nproc)
+load=$(cut -d' ' -f1 /proc/loadavg)
+over=$(awk -v l="$load" -v c="$cores" -v f="$LOAD_FACTOR" 'BEGIN { print (l > c * f) ? 1 : 0 }')
+tmp=$(mktemp)
+for d in /proc/[0-9]*; do
+  pid=${d#/proc/}
+  # field 4 of stat is the parent (the command name, field 2, is in parentheses)
+  pp=$(sed 's/^.*) //' "$d/stat" 2>/dev/null | cut -d' ' -f2) || continue
+  [ "$pp" = 1 ] || continue
+  cg=$(cut -d: -f3 "$d/cgroup" 2>/dev/null | head -n1)
+  case "$cg" in
+    /fleet.slice/*|/user.slice/*) ;;
+    *) continue ;;
+  esac
+  # a user's systemd --user manager is legitimately a child of 1
+  case "$cg" in */user@*.service/init.scope) continue ;; esac
+  printf '%s %s\n' "$(cat "$d/comm" 2>/dev/null)" "$cg" >> "$tmp"
+done
+orphans=$(wc -l < "$tmp" | tr -d ' ')
+top=$(cut -d' ' -f1 "$tmp" | sort | uniq -c | sort -rn | head -n5 | awk '{printf "%s%s x%s", (NR>1?", ":""), $2, $1}')
+rm -f "$tmp"
+msg="load $load on $cores cores (warn above $(( cores * LOAD_FACTOR ))); $orphans leaked fleet/session processes (warn above $ORPHAN_MAX)${top:+: $top}"
+echo "$(date -Is) $msg" > /run/fleet-check.status 2>/dev/null || true
+[ "$1" = -v ] && echo "$msg"
+if [ "$over" = 1 ] || [ "$orphans" -gt "$ORPHAN_MAX" ]; then
+  logger -p user.warning -t fleet-check "WARNING (board C31-R3): $msg. Find them: systemctl status fleet.slice; ps -eo pid,ppid,etime,pcpu,cmd --sort=-pcpu | head"
+  exit 1
+fi
+exit 0

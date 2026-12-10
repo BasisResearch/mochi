@@ -17,6 +17,9 @@ WorkingDirectory=/srv/mochi
 # plan on the hot state when the runtime checkers pass, planOnG_eq.)
 ExecStart=/srv/mochid/bin/mochid serve --port 7878 --token-file /etc/mochid/token --hot
 Restart=on-failure
+# production first under load (board C31-R3): default weights are 100, fleet.slice has 20
+CPUWeight=1000
+IOWeight=1000
 RestartSec=1
 StandardError=journal
 # backstop above the per-landing cap (8 GiB growth while planning; Limits.landMemBytes)

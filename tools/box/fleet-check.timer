@@ -1,0 +1,10 @@
+[Unit]
+Description=Run fleet-check every 2 minutes (board C31-R3)
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=2min
+AccuracySec=15s
+
+[Install]
+WantedBy=timers.target

@@ -359,6 +359,7 @@ Status: **deployed** (`mochid.service` on the box). `tools/site/mochid/switch-da
 - The accept loop, connection threads, deadlines and the watchdog. This includes reading resident memory from `/proc/self/statm`; on macOS there is no memory watchdog, only the time caps.
 - The single reference holding the current `Snap`.
 - `Std.Async.TCP` (libuv), and systemd (`Restart=on-failure`, a `MemoryMax` backstop above the per-landing cap).
+- Production first on a shared box (board C31-R3): the mochid units have `CPUWeight=1000` and `IOWeight=1000`; fleet jobs run in `fleet.slice` (`CPUWeight=20`, `IOWeight=20`, `MemoryMax=64G`) through `fleet-run`, and `fleet-check.timer` writes a journal warning (`journalctl -t fleet-check`) when the load passes twice the cores or leaked fleet processes pile up (`tools/box/`, installed by `install.sh` through `install-fleet.sh`).
 - They decide only *when* to run what the core plans. The order of system calls stays the proved machine's.
 
 ### Checked by brute force

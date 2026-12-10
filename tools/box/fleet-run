@@ -1,0 +1,34 @@
+#!/bin/sh
+# fleet-run: run a fleet job on the box in fleet.slice at nice 10 (board C31-R3), so production
+# mochid wins under load and a leaked job is easy to find (`systemctl status fleet.slice`).
+#
+#   fleet-run CMD [ARGS...]               in the foreground (a scope: stdin/stdout stay yours)
+#   fleet-run --name NAME CMD [ARGS...]   the same, as scope fleet-NAME
+#   fleet-run --bg NAME CMD [ARGS...]     a background service fleet-NAME (scratch daemons);
+#                                         stop it with `systemctl stop fleet-NAME`
+#
+# Extra systemd properties: FLEET_PROPS="-p MemoryMax=40G -p RuntimeMaxSec=4h" fleet-run ...
+# Without systemd-run (not root, or no systemd) it falls back to plain `nice -n 10`.
+set -e
+usage() { echo "usage: fleet-run [--name NAME | --bg NAME] CMD [ARGS...]" >&2; exit 2; }
+SLICE=${FLEET_SLICE:-fleet.slice}
+mode=scope; name=
+case "$1" in
+  --name) [ $# -ge 3 ] || usage; name=$2; shift 2 ;;
+  --bg) [ $# -ge 3 ] || usage; mode=bg; name=$2; shift 2 ;;
+  -h|--help|"") usage ;;
+esac
+[ $# -gt 0 ] || usage
+if [ "$(id -u)" != 0 ] || ! command -v systemd-run >/dev/null 2>&1; then
+  [ "$mode" = bg ] && { echo "fleet-run: --bg needs root and systemd" >&2; exit 2; }
+  echo "fleet-run: no systemd scope here (not root?); running at nice 10 only" >&2
+  exec nice -n 10 "$@"
+fi
+if [ "$mode" = bg ]; then
+  # shellcheck disable=SC2086
+  exec systemd-run --quiet --collect --slice="$SLICE" --unit="fleet-$name" -p Nice=10 \
+    -p WorkingDirectory="$(pwd)" $FLEET_PROPS -- "$@"
+fi
+# shellcheck disable=SC2086
+exec systemd-run --quiet --collect --scope --slice="$SLICE" ${name:+--unit="fleet-$name"} \
+  $FLEET_PROPS -- nice -n 10 "$@"

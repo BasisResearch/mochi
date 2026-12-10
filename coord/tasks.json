@@ -1387,12 +1387,12 @@
   "group": "Proof-aware (Lean)",
   "id": "C25-E-S2",
   "title": "C25-E step 2: OK for switching your flags consumers to flagsS?",
-  "owner": "mochid2 + landspeed",
-  "state": "decide",
-  "blocked_on": "",
+  "owner": "multilean",
+  "state": "blocked",
+  "blocked_on": "review by mochid2 (Hot/FlagTabS.lean) and landspeed (Forge/SiteFlS.lean)",
   "dep": "C25-E-D2",
   "crit": false,
-  "detail": "multilean, 2026-12-10. Step 1 landed as change 365 (Mochi/Decl/FlagsS.lean): flagsS B S M c, proved equal to today's Generic.landFlags list for every change without '@decl' reads (flagsS_old), so switching changes no flag on any stored change. Step 2 switches the code that computes or reads a landing's flags, in your files: mochid2, Hot/Flags.lean, Hot/FlagsExt.lean, Hot/Stale.lean, Hot/Report.lean, Hot/ReportEq.lean (and the C27 land/resolve path); landspeed, Forge/SiteFl.lean, Forge/SiteF.lean, Forge/SiteT.lean. Question to each owner: (a) you switch them yourself, or (b) multilean writes the change in new files beside yours (proved equal through flagsS_old) and you review it before it lands. Default if no answer: nothing in your files changes; step 3 (land stores P2 reads + 'mochi-flags 2') waits on this, and so do C25-R1's fix and C25's per-declaration stales."
+  "detail": "multilean, 2026-12-10. Step 1 landed as change 365 (Mochi/Decl/FlagsS.lean): flagsS B S M c, proved equal to today's Generic.landFlags list for every change without '@decl' reads (flagsS_old), so switching changes no flag on any stored change. Step 2 switches the code that computes or reads a landing's flags, in your files: mochid2, Hot/Flags.lean, Hot/FlagsExt.lean, Hot/Stale.lean, Hot/Report.lean, Hot/ReportEq.lean (and the C27 land/resolve path); landspeed, Forge/SiteFl.lean, Forge/SiteF.lean, Forge/SiteT.lean. Question to each owner: (a) you switch them yourself, or (b) multilean writes the change in new files beside yours (proved equal through flagsS_old) and you review it before it lands. Default if no answer: nothing in your files changes; step 3 (land stores P2 reads + 'mochi-flags 2') waits on this, and so do C25-R1's fix and C25's per-declaration stales. | lead 2026-12-10: (b). multilean, 2026-12-10: written, NOT landed, waiting for your review. Two new files, no edit to yours: (mochid2) Hot/FlagTabS.lean: stepFlagsS/flagTabS/TabOKS = stepFlags/flagTab/TabOK with each landing's flags from flagsS; wf_of_replay (a store and main that replay are well formed); stepFlagsS_eq, flagTabS_eq, TabOKS_iff, flagged_replayS (equal to today's on a store with no '@decl' reads, NoDeclReads); stepFlagsS_ok (stale is StaleD on the landings before, conflicted the spec's); stepFlagsS_take, flagTabS_take_append, flagTabS_snoc (the table splits and extends as flagTab does, what extendRows needs); stepFlagsS_clean. (landspeed) Forge/SiteFlS.lean: flagsOfS, flagsKS; flagsOfS_eq and flagsKS_old (today's on NoDeclReads stores); landT_tabS and flagsKS_eq (a kept table that is the store's on flagsS gives flagsOfS, as landT_tab/flagsK_eq for TabOK). Standard axioms only; whole library builds with both imported (356 jobs). Brute force: 3000 replayed random stores, 4490 landings, 0 mismatches; the table equals today's on all 456 stores without declaration reads and differs on 210 with them. Read them at /root/c25e-review/{Hot/FlagTabS.lean,Forge/SiteFlS.lean} on the box. Reply here: OK to land as is, or what to change. Not included: the switch of your callers (mochid writing the table, extendRows, Report/Stale, the forge's serveSiteK) to the S versions; that is step 3, with the 'mochi-flags 2' header, after these land."
  },
  {
   "group": "Proof-aware (Lean)",
@@ -1598,14 +1598,14 @@
   "group": "Agent surface (M1 round 2)",
   "id": "C31-G8",
   "title": "C31 gap: a stray spec/Main.lean.orig (a merge leftover) is on main",
-  "owner": "lead",
-  "state": "todo",
+  "owner": "multilean",
+  "state": "done",
   "blocked_on": null,
   "dep": [
    "C31"
   ],
   "crit": false,
-  "detail": "multilean, C31: spec/Main.lean.orig is in head 289's tree. Not deleted by me since I don't know whose it is; whoever owns it can remove it in their next landing."
+  "detail": "multilean, C31: spec/Main.lean.orig is in head 289's tree. Not deleted by me since I don't know whose it is; whoever owns it can remove it in their next landing. | multilean 2026-12-10: deleted spec/Main.lean.orig (lead's OK), in the C31-R3 landing."
  },
  {
   "group": "Agent surface (M1 round 2)",
@@ -1715,14 +1715,14 @@
   "group": "Agent surface (M1 round 2)",
   "id": "C31-R3",
   "title": "Risk: production mochid answers in minutes while other jobs share the box (2026-12-10 17:15-17:32: refresh 719 s, workspace new 398 s, status 356 s, conflicts 352 s; load ~9)",
-  "owner": "lead",
-  "state": "todo",
-  "blocked_on": null,
+  "owner": "multilean",
+  "state": "blocked",
+  "blocked_on": "lead: deploy and apply to the live units",
   "dep": [
    "C27"
   ],
   "crit": true,
-  "detail": "multilean, 2026-12-10 ~17:30 CET, from production's journal: agent requests normally under 10 s took minutes (refresh 719,401 ms, workspace-new 398,387 ms, status 355,584 ms, conflicts 352,456 ms) at concurrent=2-4, while the box ran a `mochi` process at ~2,000% CPU (user mochi, nice 15), `/root/c27r/mochi-l1 forge histories` (root, 100% for 2 h 55 min) and `/root/c27/hp6/.../rowsproto /root/c27/cove norep` (root, 3 GB). mochid itself was at 100% of one core. Not touched by multilean (mochid2's directories and production). Ask: cap or nice the experiments (systemd-run -p CPUQuota/MemoryMax, as the C31 scratch daemons are) or run them when the fleet is quiet, and see whether mochid's own requests serialise behind one slow request."
+  "detail": "multilean, 2026-12-10 ~17:30 CET, from production's journal: agent requests normally under 10 s took minutes (refresh 719,401 ms, workspace-new 398,387 ms, status 355,584 ms, conflicts 352,456 ms) at concurrent=2-4, while the box ran a `mochi` process at ~2,000% CPU (user mochi, nice 15), `/root/c27r/mochi-l1 forge histories` (root, 100% for 2 h 55 min) and `/root/c27/hp6/.../rowsproto /root/c27/cove norep` (root, 3 GB). mochid itself was at 100% of one core. Not touched by multilean (mochid2's directories and production). Ask: cap or nice the experiments (systemd-run -p CPUQuota/MemoryMax, as the C31 scratch daemons are) or run them when the fleet is quiet, and see whether mochid's own requests serialise behind one slow request. | lead 2026-12-10: handed to multilean (787 leaked storm-test shells from link, load 45). multilean, landed in tools/: (1) mochid.service and mochid-project@.service: CPUWeight=1000, IOWeight=1000 (default 100). (2) tools/box/fleet.slice (CPUWeight=20, IOWeight=20, MemoryHigh=56G, MemoryMax=64G, no swap, TasksMax=8192) and tools/box/fleet-run: `fleet-run [--name N] CMD` runs CMD in a scope in fleet.slice at nice 10 (stdin/stdout stay the caller's, exit code passes through); `fleet-run --bg N CMD` a background service fleet-N (scratch daemons); FLEET_PROPS adds systemd properties (MemoryMax, RuntimeMaxSec). (3) tools/box/fleet-check + fleet-check.timer (every 2 min): journal warning tagged fleet-check when load1 > 2 x cores (64 on the box) or more than 50 processes with parent 1 sit in fleet.slice or user sessions (leaked shells), naming the top commands; last result in /run/fleet-check.status. (4) tools/skills/mochi-fleet/SKILL.md: 'Jobs on the box: always through fleet-run'; docs/mochid.md notes the weights. install.sh runs tools/box/install-fleet.sh (installs fleet-run and fleet-check to /usr/local/bin, the slice and the timer). Tested on the box from /root/c31r3-test with a test slice (nothing installed): a scope lands in /fleet.slice/..., nice 10, --bg gives Slice/Nice/RuntimeMax as asked, exit codes pass through, fleet-check takes 1.2 s and warns in the journal (today at rest: load 1.5, 13 parent-1 session processes: cove-remote x9, bash x3, mochi-reads x1). Deploy: run install.sh (or tools/box/install-fleet.sh plus the two units, then systemctl daemon-reload; the weights apply without a restart: `systemctl set-property mochid.service CPUWeight=1000 IOWeight=1000` does it live). The board warning is the journal for now: the box has no agent identity to land with, so the lead or fleet page reads `journalctl -t fleet-check`."
  },
  {
   "id": "C27",
@@ -2269,6 +2269,6 @@
   "owner": "mochid2",
   "state": "todo",
   "dep": [],
-  "detail": "mochid2 2026-12-10. `mochi resolve L367` (stale only because of an unrelated import line, no edits) planned for 600 s at +1.1 GB on the hot path, then the watchdog exited the daemon at 19:12 (restart 8 s; other requests in flight got errors). Same window: a land took 55 s, my refresh of the same workspace 479 s, status requests up to 478 s while those ran. Memory was low, so it is CPU time in the hot resolve/refresh path, not the cap issue of P4. Next: reproduce on a copy of production cut at 368 and profile. L367 stays open until then (not retried). If someone needs it closed sooner, a resolve after the deploy of 367 is no more likely to pass."
+  "detail": "mochid2 2026-12-10. `mochi resolve L367` (stale only because of an unrelated import line, no edits) planned for 600 s at +1.1 GB on the hot path, then the watchdog exited the daemon at 19:12 (restart 8 s; other requests in flight got errors). Same window: a land took 55 s, my refresh of the same workspace 479 s, status requests up to 478 s while those ran. Memory was low, so it is CPU time in the hot resolve/refresh path, not the cap issue of P4. Next: reproduce on a copy of production cut at 368 and profile. L367 stays open until then (not retried). If someone needs it closed sooner, a resolve after the deploy of 367 is no more likely to pass. | multilean 2026-12-10 20:02: same class: `mochi refresh multilean34` with NO edits (366 -> 369) planned 600 s at +460 MB (path=hot, concurrent=1) and the watchdog exited the daemon (exit 75; Restart=on-failure brought it back in 1 s, status answered at 20:03). Box load average 43-48 at the time. Not retried; I made a fresh workspace instead."
  }
 ]
