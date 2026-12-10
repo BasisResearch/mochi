@@ -14,7 +14,7 @@ import Mochi.Forge.Fast
 import Mochi.Shell.Store
 import Mochi.Shell.Disk
 import Mochi.Remote.Server
-import Mochi.Forge.SitePl4
+import Mochi.Forge.SitePl5
 import Std.Time
 import Mochi.Shell.BuildCache
 import Mochi.Shell.Toolchains
@@ -160,9 +160,10 @@ def forge (qs : List String) : IO UInt32 := do
     if ← f.pathExists then pure (some (← IO.FS.readFile f)) else pure none
   if qs == ["site"] || qs == ["site", "--no-flags"] then
     let kept ← readKept
+    -- `siteTextT` is `siteTextD` (`Forge.Site.siteTextT_eq`, the ids before the cursor as a set),
     -- `siteTextD` is `siteText` (`Forge.Site.siteTextD_eq`, cursor placement), which is
     -- `serveSitePS`'s answer as a string (`Forge.Site.serveSitePS_text`)
-    let serve := Mochi.Forge.Site.siteTextD (qs != ["site"]) kept
+    let serve := Mochi.Forge.Site.siteTextT (qs != ["site"]) kept
     unless ← pathExistsR mochiDir do
       (← IO.getStderr).putStr "error: no .mochi here (run `mochi init`)\n"; return 1
     let ck := (← readArr (inStore Mochi.Crash.headF)).toList
@@ -191,11 +192,12 @@ def forge (qs : List String) : IO UInt32 := do
         else pure none
       | none => pure none
     let ck := (← readArr (inStore Mochi.Crash.headF)).toList
-    -- `siteIncTextD` is `siteIncText` (`Forge.Site.siteIncTextD_eq`), which is `serveSiteIncFS`'s
+    -- `siteIncTextT` is `siteIncTextD` (`Forge.Site.siteIncTextT_eq`), which is `siteIncText`
+    -- (`Forge.Site.siteIncTextD_eq`), which is `serveSiteIncFS`'s
     -- answer as a string (`Forge.Site.serveSiteIncFS_text`)
     let text : Bytes → Bytes → Option String × List Action := fun co cl =>
-      let r := match Mochi.Forge.Site.siteIncTextD noFlags kept prev ck cl none with
-        | (none, [.needObjects]) => Mochi.Forge.Site.siteIncTextD noFlags kept prev ck cl (some co)
+      let r := match Mochi.Forge.Site.siteIncTextT noFlags kept prev ck cl none with
+        | (none, [.needObjects]) => Mochi.Forge.Site.siteIncTextT noFlags kept prev ck cl (some co)
         | r => r
       (r.1, r.2.filterMap fun a => match a with | .act x => some x | _ => none)
     return ← runStoreT text

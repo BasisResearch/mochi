@@ -208,6 +208,11 @@ anchors), so an insert is a push after a short cursor move and a delete marks
 one line (`placeD_ok`: the same arrays as `placeB`; `siteTextD_eq`,
 `siteIncTextD_eq`). Kitty 4,000: 303 -> 178 s; Mochi with flags 13 s; outputs
 identical.
+`Forge/SitePl5.lean`: the cursor state with the set of ids before the cursor
+(`CT`), so the down-context test is two set lookups and an anchor is searched
+outward from the cursor (`placeT_ok`, `siteTextT_eq`, `siteIncTextT_eq`).
+Kitty 4,000: 178 -> 81 s; Cove: 1,216 -> 448 s (peak unchanged, 25.4 GB: the
+load and the answer text, not placement); outputs identical.
 
 **Plan: the site answer at any size (C16-R-scale and page-build cost; landspeed,
 2026-12-10).** Measured with the per-part benchmark on scratch copies: Mochi
