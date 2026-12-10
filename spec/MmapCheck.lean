@@ -1,4 +1,7 @@
 import Mochi.Disk.IxFmt
+import Mochi.Disk.ObjB
+import Mochi.Disk.IxSearch
+import Mochi.Disk.DepsTab
 import Mochi.Disk.Reads
 
 /-!
@@ -84,6 +87,19 @@ def checkStore (dir : String) : IO UInt32 := do
     let mut bad := 0
     for i in st.storeOrder do
       if (changeAtM om xm i).map cobjC.enc != st.changes[i]?.map cobjC.enc then bad := bad + 1
+      if (changeAtMB om xm i).map cobjC.enc != st.changes[i]?.map cobjC.enc then bad := bad + 1
+    -- the same through the sorted-magic file and binary search
+    let ixPathS := ixPath ++ ".s"
+    IO.FS.writeBinFile ixPathS (encIx ix)
+    let xs ← Mmap.open ixPathS
+    IO.println s!"index magic sorted: {xs.u64 0 == tabMagicS}"
+    for i in st.storeOrder do
+      if (changeAtMS om xs i).map cobjC.enc != st.changes[i]?.map cobjC.enc then bad := bad + 1
+    for i in [0:3] do
+      if (changeAtMS om xs i).isSome != st.changes[i]?.isSome then bad := bad + 1
+    for i in [st.nextChange : st.nextChange + 50] do
+      if (changeAtMS om xs i).isSome then bad := bad + 1
+    IO.FS.removeFile ixPathS
     -- ids not in the store
     for i in [st.nextChange : st.nextChange + 50] do
       if (changeAtM om xm i).isSome then bad := bad + 1
@@ -114,7 +130,128 @@ def timeStore (dir : String) (ixPath : String) : IO UInt32 := do
     if (changeAtM om xm i).isSome then n := n + 1
   IO.println s!"200 more found: {n}"
   let t5 ← IO.monoNanosNow
+  let bB := changeAtMB om xm first
+  IO.println s!"first change (bytes decoder) found: {bB.isSome}"
+  let t6 ← IO.monoNanosNow
+  let mut nB := 0
+  for k in [0:200] do
+    let i := cellM xm (3 * (rows - 1 - k))
+    if (changeAtMB om xm i).isSome then nB := nB + 1
+  IO.println s!"200 more (bytes decoder) found: {nB}"
+  let t7 ← IO.monoNanosNow
+  IO.println s!"bytes decoder: first change {(t6 - t5) / 1000} us; 200 recent changes {(t7 - t6) / 1000} us; peak RSS {← peakKB} kB"
   IO.println s!"open both {(t1 - t0) / 1000} us; last change (full scan) {(t3 - t2) / 1000} us; first change {(t4 - t3) / 1000} us; 200 recent changes {(t5 - t4) / 1000} us; peak RSS {← peakKB} kB"
+  return 0
+
+/-- Only the bytes decoder, in a fresh process. -/
+def timeStoreB (dir : String) (ixPath : String) : IO UInt32 := do
+  let t0 ← IO.monoNanosNow
+  let om ← Mmap.open s!"{dir}/.mochi/objects"
+  let xm ← Mmap.open ixPath
+  let t1 ← IO.monoNanosNow
+  let rows := xm.u64 8 / 3
+  let first := cellM xm 0
+  let last := cellM xm (3 * (rows - 1))
+  IO.println s!"{rows} changes"
+  let t2 ← IO.monoNanosNow
+  let a := changeAtMS om xm last
+  IO.println s!"last found {a.isSome}"
+  let t3 ← IO.monoNanosNow
+  let b := changeAtMS om xm first
+  IO.println s!"first found {b.isSome}"
+  let t4 ← IO.monoNanosNow
+  let mut n := 0
+  for k in [0:200] do
+    if (changeAtMS om xm (cellM xm (3 * (rows - 1 - k)))).isSome then n := n + 1
+  IO.println s!"200 found {n}"
+  let t5 ← IO.monoNanosNow
+  IO.println s!"bytes only: open {(t1 - t0) / 1000} us; last change (full scan + decode) {(t3 - t2) / 1000} us; first change {(t4 - t3) / 1000} us; 200 recent {(t5 - t4) / 1000} us; peak RSS {← peakKB} kB"
+  return 0
+
+/-- Random indexes (sorted, unsorted, with repeated ids): `lookupM` vs `find?`. -/
+def searchCheck (N : Nat) (dir : String) : IO UInt32 := do
+  let mut r : Rng := ⟨0x9E3779B97F4A7C15⟩
+  let mut bad := 0
+  let mut sorted := 0
+  for k in [0:N] do
+    let (r1, a) := r.next; let (r2, b) := r1.next; r := r2
+    let n := a % 60
+    let ix : List (Nat × Nat × Nat) := (List.range n).map fun j =>
+      let id := match k % 3 with
+        | 0 => j * (1 + b % 5) + b % 7          -- strictly increasing
+        | 1 => (b * (j + 3)) % 97               -- unordered
+        | _ => j / 2                            -- repeated ids
+      (id, (a + j) % 1000, (b + j * j) % 1000)
+    if strictIdsB ix then sorted := sorted + 1
+    let p := s!"{dir}/s{k}"
+    IO.FS.writeBinFile p (encIx ix)
+    let xm ← Mmap.open p
+    for i in [0:130] do
+      if lookupM xm i != (ix.find? (·.1 == i)).map (·.2) then bad := bad + 1
+    IO.FS.removeFile p
+  IO.println s!"search: {N} indexes ({sorted} sorted), {bad} mismatches"
+  return if bad == 0 then 0 else 1
+
+def depsRandom (N : Nat) (dir : String) : IO UInt32 := do
+  let mut r : Rng := ⟨0xD1B54A32D192ED03⟩
+  let mut bad := 0
+  for k in [0:N] do
+    let (r1, a) := r.next; let (r2, b) := r1.next; r := r2
+    let n := a % 40
+    let L : List (Nat × List Nat) := (List.range n).map fun j =>
+      let id := if k % 2 == 0 then j + 1 else (b * (j + 5)) % 23
+      (id, (List.range ((a / (j + 1)) % 6)).map fun q => (b + q * j) % 50)
+    let pd := s!"{dir}/d{k}"; let pe := s!"{dir}/e{k}"
+    IO.FS.writeBinFile pd (encIx (spanRows 0 L))
+    IO.FS.writeBinFile pe (encTM tabMagic (flatDeps L))
+    let dx ← Mmap.open pd; let ex ← Mmap.open pe
+    for i in [0:30] do
+      if depsAtM dx ex i != ((L.find? (·.1 == i)).map (·.2)).getD [] then bad := bad + 1
+    IO.FS.removeFile pd; IO.FS.removeFile pe
+  IO.println s!"deps: {N} random tables, {bad} mismatches"
+  return if bad == 0 then 0 else 1
+
+def depsStore (dir out : String) : IO UInt32 := do
+  let ob ← IO.FS.readBinFile s!"{dir}/.mochi/objects"
+  let lb ← IO.FS.readBinFile s!"{dir}/.mochi/log"
+  let ix := ixL ob lb
+  let L := depsList ob ix
+  IO.FS.writeBinFile s!"{out}.ixs" (encIx ix)
+  IO.FS.writeBinFile s!"{out}.span" (encIx (spanRows 0 L))
+  IO.FS.writeBinFile s!"{out}.deps" (encTM tabMagic (flatDeps L))
+  IO.println s!"tables written: {L.length} changes, {(flatDeps L).length} dependency ids, span sorted {strictIdsB (spanRows 0 L)}"
+  match FState.loadB ob lb with
+  | .error e => IO.println s!"load error {e}"; return 1
+  | .ok st =>
+    let xm ← Mmap.open s!"{out}.ixs"
+    let dx ← Mmap.open s!"{out}.span"; let ex ← Mmap.open s!"{out}.deps"
+    let mut bad := 0
+    for i in st.storeOrder do
+      if depsAtM dx ex i != Agent.depsOf st i then bad := bad + 1
+    if orderM xm != st.storeOrder.toList then bad := bad + 1
+    let ord := st.storeOrder.toList
+    for a in [ord.getLast?.getD 0, ord[ord.length / 2]?.getD 0, ord[0]?.getD 0, 999999] do
+      let p1 := Agent.pastOf (depsAtM dx ex) (orderM xm) a
+      let p2 := Agent.pastOf (Agent.depsOf st) ord a
+      if p1.size != p2.size || p1.toList.any (!p2.contains ·) then bad := bad + 1
+    IO.println s!"deps and pasts through the mapped tables vs the loaded state: {bad} differ ({st.storeOrder.size} changes)"
+    return if bad == 0 then 0 else 1
+
+def pastTime (out : String) : IO UInt32 := do
+  let t0 ← IO.monoNanosNow
+  let xm ← Mmap.open s!"{out}.ixs"
+  let dx ← Mmap.open s!"{out}.span"; let ex ← Mmap.open s!"{out}.deps"
+  let ord := orderM xm
+  IO.println s!"{ord.length} changes"
+  let t1 ← IO.monoNanosNow
+  let a := ord.getLast?.getD 0
+  let p := Agent.pastOf (depsAtM dx ex) ord a
+  IO.println s!"past of the last change: {p.size}"
+  let t2 ← IO.monoNanosNow
+  let d := depsAtM dx ex a
+  IO.println s!"its deps {d}"
+  let t3 ← IO.monoNanosNow
+  IO.println s!"open + order {(t1 - t0) / 1000} us; one change's deps {(t3 - t2) / 1000} us; past of the last change {(t2 - t1) / 1000} us; peak RSS {← peakKB} kB"
   return 0
 
 def mmapMain (args : List String) : IO UInt32 := do
@@ -157,4 +294,14 @@ def mmapMain (args : List String) : IO UInt32 := do
     IO.FS.writeBinFile out (encT (ixCells (ixL ob lb)))
     return 0
   | ["time", dir, ixPath] => timeStore dir ixPath
+  | ["timeb", dir, ixPath] => timeStoreB dir ixPath
+  | ["search", nStr, dir] => searchCheck nStr.toNat! dir
+  | ["deps", nStr, dir] => depsRandom nStr.toNat! dir
+  | ["depsstore", dir, out] => depsStore dir out
+  | ["pasttime", out] => pastTime out
+  | ["write-ixs", dir, out] =>
+    let ob ← IO.FS.readBinFile s!"{dir}/.mochi/objects"
+    let lb ← IO.FS.readBinFile s!"{dir}/.mochi/log"
+    IO.FS.writeBinFile out (encIx (ixL ob lb))
+    return 0
   | _ => IO.println "usage: mmapcheck files F... | random N DIR | store DIR | write-ix DIR OUT | time DIR IX"; return 2
