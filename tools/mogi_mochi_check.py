@@ -12,7 +12,7 @@ Usage: tools/mogi_mochi_check.py [-n N] [--full] [--window K] [--random K] [GIT-
   --random K   also check K randomly generated repositories (renames,
                deletions, binary files, nested directories, merges).
 """
-import os, random, subprocess, sys, tempfile, time
+import json, os, random, subprocess, sys, tempfile, time
 
 here = os.path.dirname(os.path.abspath(__file__))
 bins = os.environ.get("MOGI_BIN_DIR") or os.path.join(here, "..", "spec", ".lake", "build", "bin")
@@ -36,10 +36,17 @@ def check_repo(git, n):
             return f"import failed: {r.stderr.decode(errors='replace').strip()}", 0, dt
         bad = 0
         prev = {}
-        log = run([MOCHI, "log"], cwd=m).decode().splitlines()
-        imported = [l.split(" git ")[1].split()[0] for l in log if " git " in l]
-        if imported != commits:
-            return f"imported {len(imported)} commits, expected the {len(commits)} first-parent ones", 0, dt
+        # Change N is the N-th first-parent commit (a fresh store, landed in order); its agent is
+        # the author's name and its intent the subject, or "git" and "git <hash>" when missing (C22).
+        rows = json.loads(run([MOCHI, "forge", "changes"], cwd=m))["changes"]
+        if [r["id"] for r in rows] != list(range(1, len(commits) + 1)):
+            return f"imported {len(rows)} changes, expected the {len(commits)} first-parent commits", 0, dt
+        for r, c in zip(rows, commits):
+            an, s = run(["git", "-C", git, "log", "-1", "--format=%an%x00%B", c]).decode(errors="replace").split("\0", 1)
+            subj = s.split("\n", 1)[0].strip()
+            want = (an.strip() or "git", subj or f"git {c}")
+            if (r["agent"], r["intent"]) != want:
+                bad += 1; print(f"  change {r['id']} ({c[:10]}): label {(r['agent'], r['intent'])}, git says {want}")
         for i, c in enumerate(commits, 1):
             want = {}
             for line in run(["git", "-C", git, "ls-tree", "-r", "-z", c]).split(b"\0"):

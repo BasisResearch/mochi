@@ -49,6 +49,7 @@ import Mochi.Git.GetPut
 import Mochi.Git.History
 import Mochi.Git.Store
 import Mochi.Git.Mogi
+import Mochi.Git.HistoryL
 import Mochi.Impl.CliIO
 import Mochi.Impl.Fast.Lines
 import Mochi.Impl.Fast.Diff
@@ -105,6 +106,9 @@ import Mochi.Remote.Bix
 import Mochi.Remote.SearchFl
 import Mochi.Remote.SearchOwn
 import Mochi.Remote.SearchG
+import Mochi.Remote.Histories
+import Mochi.Remote.Bundle
+import Mochi.Remote.Raws
 import Mochi.Remote.HeadCk
 import Mochi.Remote.HeadCkW
 import Mochi.Remote.HeadCkS

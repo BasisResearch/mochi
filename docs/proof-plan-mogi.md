@@ -403,3 +403,21 @@ Evidence, old binary vs fixed binary on the same bundle:
 Modes (executable, symlink) and gitlinks remain outside the model, as stated
 under Round 2; the checker compares paths and bytes only, which is that
 model (a symlink is compared as its target's bytes).
+
+## C22: each change labelled by its commit (2026-12-10)
+
+An imported change's agent was the whole `author` header (name, address, time) and its intent
+`git <hash>`. `Mochi.Git.HistoryL` restates the windowed import with the label as a parameter
+(`Label := Headed → Bytes → String × String`): `importDiskL`, `RefOKL`, `StepsOKL`, `refAfterL`,
+`importMemL`, `importMemBL`, `importWindowL`, with `importDisk_twinL`, `importMem_diskL`,
+`importMemB_eqL` and `importWindow_twinL` proved for every label the same way as the originals,
+which are unchanged. `gitLabel` takes the author's name (the `author` header up to ` <`) as agent and
+the message's first line as intent, `"git"` and `git <hash>` when missing; `mogi import --mochi` runs
+`importWindowL gitLabel`. GetPut is untouched (`get_put` still proved).
+
+The store no longer names each change's commit hash. Change N of a fresh import is the N-th commit
+along first parents, so `tools/mogi_mochi_check.py` now matches them by position and also checks
+each change's agent and intent against `git log --format=%an` and the subject. Evidence: the first
+20 kitty commits give the same authors and subjects as `git log`; the check on a 3-commit repository
+(one with an empty message) and 5 random ones: 27 changes, 0 mismatches. Stores imported before this
+(Cove on the server) keep their old labels until they are imported again.

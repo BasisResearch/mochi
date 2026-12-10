@@ -21,6 +21,9 @@ import Mochi.Remote.Bix
 import Mochi.Remote.SearchFl
 import Mochi.Remote.SearchOwn
 import Mochi.Remote.SearchG
+import Mochi.Remote.Histories
+import Mochi.Remote.Bundle
+import Mochi.Remote.Raws
 import Mochi.Remote.HeadCkW
 import Mochi.Remote.HeadCkS
 
@@ -337,6 +340,9 @@ def bixgFor (d : Daemon) (S : Snap) : IO Flat.BixG := do
 /-- A read's reply: from the flattened lines (files, conflicts, tree, raw, blame, one change; `Flat.readFl2_eq`, `Flat.readBl_eq`), the index (change list,
 history) or `planOn` (`Flat.readFl_eq`, `Rix.readIx_eq`, `readFl_other`, `readIx_other`). -/
 def readReply (d : Daemon) (now : Nat) (rt : Http.Route) (req : Req) (S : Snap) : IO ByteArray := do
+  if Flat.usesRw req then return Flat.readRw now rt req S (← flatFor d S)
+  if Flat.usesBd req then return Flat.readBd now rt req S (← flatFor d S) (← bixgFor d S) (← rixFor d S)
+  if Flat.usesHs req then return Flat.readHs now rt req S (← rixFor d S)
   if Flat.usesSr req then return Flat.readSrG now rt req S (← flatFor d S) (← bixgFor d S) (← bixFor d S)
   if Flat.usesBl req then return Flat.readBl now rt req S (← flatFor d S) (← bixFor d S)
   if Flat.usesFl2 req then return Flat.readFl2 now rt req S (← flatFor d S)
