@@ -36,13 +36,13 @@ Four task sets: three Lean and one non-Lean. Each has a mechanical success check
   box, against PFR's 72 s plus Mathlib.
 - *Non-Lean:* STALE-bench was published in 2026-09 (arXiv 2609.25396), also after the cutoff. E1's
   W1 (CooperBench) is not used. Its gold patches are public and older than the cutoff.
-- *Reachability* is closed by the isolation step below (P1). Until P1 is done, no confirmatory run.
+- *Reachability* is closed by the isolation step below (P1). P1 was done on 2026-12-10.
 
 **Why coordination matters.** Four or five agents share one file (Lean) or a few modules (W2), and
 the obligations depend on each other. Claims, races, conflicts and stale reads are all likely.
 
 Built on the box: `/srv/e2/tasks/mochi-{recover,boot,linesorder}` (`task.py build --project mochi`, then
-`prep_task.sh`). Every `check.json` is ok. W2 is not built yet (P4).
+`prep_task.sh`). Every `check.json` is ok. W2 is built too (P4).
 
 ## Arms
 
@@ -104,6 +104,23 @@ Wall time: about 1-1.5 h per run, one run at a time on the box. That is 16-24 h 
 
 ## The account problem
 
+**Update 2026-12-10 16:37 UTC** (dashboard): basis is at **81%** (resets 12-14 22:00 UTC), up 7 points since
+12:08 UTC, so the fleet still uses about 35-40 points a day on it. The other accounts: one gmail account
+at 19% (resets 12-17 03:00 UTC) and three at 98-100%. The box's `evals` user has three logged-in
+profiles: `basis`, `kirang01` (100%, resets 12-16 02:00 UTC) and `second` (100%, resets 12-13 17:00 UTC).
+The 19% account has no profile on the box. Using it would need a login like D9.
+
+The deploy moved again, to build 349 (16:46 CET). The study stays on the frozen build 302 unless Kiran
+asks for a re-freeze, which happens before the first run and never during one.
+
+**No dry run this session.** The brief allowed one of up to 0.5M on basis. Basis is at 81% and the fleet
+needs what is left before the reset. The harness already passed on build 302 (arm C, held-out Lean,
+graded passed). W2 was prepared and graded with no agents on both arms. What a dry run would still
+check is arm A on a held-out Lean task and a W2 run with agents. Both belong on the account and week
+the study runs in, so they are the first step of the schedule.
+
+Earlier figures (12:08 UTC):
+
 Basis was at 73% this morning and is at 74% now (2026-12-10 12:08 UTC). It resets 2026-12-14 22:00
 UTC. Its 7-day history shows the fleet using about 40 points a day (from 0% on 12-07 to 71% on
 12-10). E2 cannot fit on basis alongside the fleet:
@@ -115,8 +132,8 @@ UTC. Its 7-day history shows the fleet using about 40 points a day (from 0% on 1
 
 | When | What | Tokens |
 |---|---|---|
-| now to 12-14 | P1 isolation, P2 fingerprint path, P4 W2 env (no tokens) | 0 |
-| after the account's reset | W2 dry run, arm C (stop at 0.5M) | ≤0.5M |
+| before the reset | P2 fingerprint path (P1 and P4 done; no tokens) | 0 |
+| after the account's reset | dry runs: W2 arm C and `mochi-dry2` arm A (stop at 0.5M together) | ≤0.5M |
 | week 1 | stage 1: 4 pairs (one per task set), random order | ~29M |
 | week 2 | stage 2: 4 pairs | ~29M |
 | end of week 2 | grade, meter, analysis, `docs/e2-results.md` | 0 |
@@ -126,15 +143,7 @@ PREREG says).
 
 ## Prep before any confirmatory run (no tokens)
 
-- **P1 E2-iso: done 2026-12-10 13:38 CET** (`tools/experiment/e2iso`, PREREG amendment "E2-iso"). What is left is board E2-iso-transcripts.
-
-
-- **P1 isolation.** Deny WebFetch and WebSearch in `/etc/mochi-evals/arm-*.json`. Start sessions with
-  no MCP servers: the pilot's agents had Kiran's claude.ai connectors (Docs, Calendar, Nextcloud,
-  artifacts) loaded, which is also a privacy risk. Add an egress allowlist for uid `evals`
-  (Anthropic only). Make held-out copies unreadable to `evals` with ACLs: `/srv/e1`'s and
-  `/srv/e2/gate`'s `spec/`, `/srv/e2/mochi-src`, `/srv/e2/pfr`, `/srv/e2/proofs.jsonl`, and
-  `/var/www/mochi`.
+- **P1 E2-iso: done 2026-12-10 13:38 CET** (`tools/experiment/e2iso`, PREREG amendment "E2-iso"): no web tools, no MCP servers, egress to Anthropic only, held-out copies unreadable to `evals`. E2-iso-transcripts is also done: finished runs' transcripts go to a root-only archive.
 - **P2.** On the held-out tasks the statement check fell back to elaboration (10 s, still correct) with "no
   current base file for the workspace's imports", and `leanfacts promote` failed. Replaying it on a copy
   of the dry run (2026-12-10) reproduces the fallback. After `leanfacts write` a new base file appears
