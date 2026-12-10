@@ -15,7 +15,7 @@ import Mochi.Shell.Store
 import Mochi.Shell.Disk
 import Mochi.Remote.Server
 import Mochi.Remote.ReqB
-import Mochi.Forge.SiteHunk
+import Mochi.Forge.SiteLines
 import Std.Time
 import Mochi.Shell.BuildCache
 import Mochi.Shell.Toolchains
@@ -142,6 +142,44 @@ def runStoreT (text : Bytes → Bytes → Option String × List Action) : IO UIn
     if ← waitLock then return ← runProcT text .bootO
     (← IO.getStderr).putStr busyWrite; return 1
 
+/-- `runProcT`, the answer any value `out` writes (`mochi forge site --lines`: one line at a time,
+`site-inc --lines`: and the cache file). -/
+partial def runProcW {α : Type} (out : α → IO Unit) (text : Bytes → Bytes → Option α × List Action) :
+    Mochi.Crash.Ctl → IO UInt32
+  | c =>
+    match Mochi.Crash.walNext c with
+    | .call x k => do runProcW out text (k (← sys x))
+    | .emit (.recovered _ _) _ => do
+      let some (co, cl) := Mochi.Crash.loadedOf c | return 1
+      match text co cl with
+      | (some a, _) => do out a; return 0
+      | (none, msgs) => return codeOf msgs (← performAll msgs)
+    | .emit (.begin _) k => runProcW out text k
+    | .emit .ack k => runProcW out text k
+    | .recv _ => return 0
+    | .stop => do
+      (← IO.getStderr).putStr "error: a system call failed; the next mochi command will recover the store\n"
+      return 1
+
+/-- `runStoreT`, the answer any value `out` writes. -/
+def runStoreW {α : Type} (out : α → IO Unit) (text : Bytes → Bytes → Option α × List Action) : IO UInt32 := do
+  unless ← storeBusy.get do return ← runProcW out text .bootO
+  let some (co, cl) ← readLockFree 200 | do
+    (← IO.getStderr).putStr ("error: the store is locked by another process and kept changing " ++
+      "while this command read it; try again\n"); return 1
+  match text co cl with
+  | (some a, _) => do out a; return 0
+  | (none, msgs) =>
+    if printsOnly msgs then return codeOf msgs (← performAll msgs)
+    if ← waitLock then return ← runProcW out text .bootO
+    (← IO.getStderr).putStr busyWrite; return 1
+
+/-- Write lines to stdout, each as its UTF-8 bytes, flushing as it goes. -/
+def writeLines (ls : List String) : IO Unit := do
+  let o ← IO.getStdout
+  for l in ls do o.write l.toUTF8
+  o.flush
+
 /-- `mochi forge QUERY`: one read-only process of the store protocol. Its
 `make` runs `Forge.Fast.serveC` as `shellServe` does: through the checkpoint
 `.mochi/head` without the objects first, with them if asked
@@ -159,6 +197,21 @@ def forge (qs : List String) : IO UInt32 := do
   let readKept : IO (Option String) := do
     let f : System.FilePath := ".mochi-flags"
     if ← f.pathExists then pure (some (← IO.FS.readFile f)) else pure none
+  -- `mochi forge site [--no-flags] --lines` (C16-R-pyparse): the answer's head (diffs empty), then one
+  -- line per landed change's diff (`Forge.Site.siteLinesG_eq`; `siteJTH_split`: together the answer),
+  -- so a reader never holds the whole answer
+  if qs == ["site", "--lines"] || qs == ["site", "--no-flags", "--lines"] then
+    let kept ← readKept
+    let serve := Mochi.Forge.Site.siteLinesG (Mochi.Forge.Site.hunkRowsF 3) (qs.contains "--no-flags") kept
+    unless ← pathExistsR mochiDir do
+      (← IO.getStderr).putStr "error: no .mochi here (run `mochi init`)\n"; return 1
+    let ck := (← readArr (inStore Mochi.Crash.headF)).toList
+    let text : Bytes → Bytes → Option (List String) × List Action := fun co cl =>
+      let r := match serve ck cl none with
+        | (none, [.needObjects]) => serve ck cl (some co)
+        | r => r
+      (r.1, r.2.filterMap fun a => match a with | .act x => some x | _ => none)
+    return ← runStoreW writeLines text
   if qs == ["site"] || qs == ["site", "--no-flags"] then
     let kept ← readKept
     -- `siteTextG (hunkRowsF 3)` answers `siteJTH (hunkRows 3)`: each change's diff as hunks with
@@ -197,6 +250,25 @@ def forge (qs : List String) : IO UInt32 := do
         else pure none
       | none => pure none
     let ck := (← readArr (inStore Mochi.Crash.headF)).toList
+    -- `--lines --cache-out OUT` (C16-R-pyparse): the site part as `site --lines` prints it, and the
+    -- cache written to OUT (through OUT.tmp, then renamed), not printed (`Forge.Site.siteIncLinesG_eq`)
+    if rest.contains "--lines" then
+      let some outF := (match rest.dropWhile (· != "--cache-out") with
+        | _ :: f :: _ => some f
+        | _ => none) | do
+        (← IO.getStderr).putStr "error: site-inc --lines needs --cache-out FILE\n"; return 2
+      let serve := Mochi.Forge.Site.siteIncLinesG (Mochi.Forge.Site.hunkRowsF 3) noFlags kept prev
+      let text : Bytes → Bytes → Option (List String × String) × List Action := fun co cl =>
+        let r := match serve ck cl none with
+          | (none, [.needObjects]) => serve ck cl (some co)
+          | r => r
+        (r.1, r.2.filterMap fun a => match a with | .act x => some x | _ => none)
+      let out : List String × String → IO Unit := fun (ls, cache) => do
+        let tmp := outF ++ ".tmp"
+        IO.FS.writeBinFile tmp cache.toUTF8
+        IO.FS.rename tmp outF
+        writeLines ls
+      return ← runStoreW out text
     -- `siteIncTextG (hunkRowsF 3)`: the site part as hunks (`Forge.Site.siteIncTextG_eq`,
     -- `siteIncJFG_eq`); the cache keeps whole rows. Before (b):
     -- `siteIncTextF` is `siteIncTextT` (`Forge.Site.siteIncTextF_eq`), which is `siteIncTextD`

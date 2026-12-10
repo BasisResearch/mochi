@@ -1,4 +1,5 @@
 import CoveLink.Hold
+import CoveLink.Udp
 import Std.Async.UDP
 import Std.Data.HashMap
 
@@ -108,9 +109,19 @@ structure Local where
   queued : IO.Ref Nat
   alive : IO.Ref Bool
   written : IO.Ref Nat
+  /-- The writer task has stopped (it no longer touches `fd`). -/
+  stopped : IO.Ref Bool
 
 def Local.new (fd : UInt32) : IO Local :=
-  return { fd, queue := ← IO.mkRef #[], queued := ← IO.mkRef 0, alive := ← IO.mkRef true, written := ← IO.mkRef 0 }
+  return { fd, queue := ← IO.mkRef #[], queued := ← IO.mkRef 0, alive := ← IO.mkRef true, written := ← IO.mkRef 0,
+           stopped := ← IO.mkRef false }
+
+/-- End a channel's local end from anywhere: its reader wakes with end of file
+and closes the descriptor (`readLocal`). Nothing else closes it, so its number
+is never reused while a task of this channel still uses it. -/
+def Local.stop (l : Local) : IO Unit := do
+  l.alive.set false
+  try fdShutdown l.fd catch _ => pure ()
 
 /-- Hand frames on (as one message, `sess` 0). A writer that has fallen far
 behind loses them, as the network may. -/
@@ -130,6 +141,7 @@ def Local.loop (l : Local) : IO Unit := do
         l.alive.set false
       let _ ← l.queued.modifyGet fun n => ((), n - k)
       let _ ← l.written.modifyGet fun n => ((), n + k)
+  l.stopped.set true
 
 structure Chan where
   id : Nat
@@ -137,6 +149,9 @@ structure Chan where
   /-- Frames toward the peer, from `head`. -/
   q : Array Frame := #[]
   head : Nat := 0
+  /-- Frames read from the local end, and those dropped for a full queue (debug). -/
+  fromLocal : Nat := 0
+  dropped : Nat := 0
   cr : Credit := { win := credWin }
   /-- When credit last moved (or the window last filled). -/
   crAt : Nat := 0
@@ -161,7 +176,8 @@ A deep queue would only delay every retransmission behind it. -/
 def queueMax (rate : Nat) : Nat := max 128 (rate / 10 / 1100)
 
 def Chan.enqueue (c : Chan) (f : Frame) (rate : Nat := 4000000) : Chan :=
-  if c.pending > queueMax rate then c else
+  let c := { c with fromLocal := c.fromLocal + 1 }
+  if c.pending > queueMax rate then { c with dropped := c.dropped + 1 } else
   let c := if c.head > 1024 && c.head * 2 > c.q.size then { c with q := c.q.extract c.head c.q.size, head := 0 } else c
   { c with q := c.q.push (withChan c.id f) }
 
@@ -258,7 +274,7 @@ def LinkSt.onReport (L : LinkSt) (hi count : Nat) : LinkSt :=
 def LinkSt.dump (L : LinkSt) (who : String) : IO Unit := do
   let mut cs := []
   for c in L.chans do
-    cs := cs ++ [s!"[{c.id} q={c.pending} sent={c.cr.sent} acked={c.cr.acked} recvd={c.recvd} granted={c.granted} local={← c.loc.alive.get}/{← c.loc.queued.get}/{← c.loc.written.get}]"]
+    cs := cs ++ [s!"[{c.id} q={c.pending} in={c.fromLocal} drop={c.dropped} sent={c.cr.sent} acked={c.cr.acked} recvd={c.recvd} granted={c.granted} local={← c.loc.alive.get}/{← c.loc.queued.get}/{← c.loc.written.get}]"]
   IO.eprintln s!"{who} rate={L.rate} tok={L.tokens} rtt={L.rtt} seq={L.seq} rx={L.rxCount}/{L.rxHi} {cs}"
 
 /-- Timers: hello, pings, reports, credit grants, the credit timeout, `opn`
@@ -347,7 +363,8 @@ def sendAll (sock : UDP.Socket) (to : SocketAddress) (ds : Array ByteArray) : IO
     if testLoss > 0 && (← IO.rand 0 199) < testLoss then try (sock.send d (some to)).block catch _ => pure ()
 
 /-- A local reader: messages from the channel's socket, onto the link. -/
-def readLocal (st : Std.Mutex LinkSt) (c : Nat) (fd : UInt32) (onEnd : IO Unit) : IO Unit := do
+def readLocal (st : Std.Mutex LinkSt) (c : Nat) (loc : Local) (onEnd : IO Unit) : IO Unit := do
+  let fd := loc.fd
   let mut buf := ByteArray.empty
   repeat
     let b ← try fdRead fd 65536 catch _ => pure ByteArray.empty
@@ -359,6 +376,13 @@ def readLocal (st : Std.Mutex LinkSt) (c : Nat) (fd : UInt32) (onEnd : IO Unit) 
         for f in d.frames do
           if (chanOf f).isSome then modify fun L => L.update c (·.enqueue f L.rate)
   onEnd
+  -- The descriptor's only closer: after the writer has stopped (the shutdown
+  -- makes a write blocked on it fail at once).
+  loc.stop
+  for _ in [0:500] do
+    if ← loc.stopped.get then break
+    IO.sleep 10
+  try fdClose fd catch _ => pure ()
 
 /-! ## Authorization (host) -/
 
@@ -466,8 +490,7 @@ def daemon (bind : String) (port : Nat) (allowAny : Bool) : IO UInt32 := do
           let L ← m.atomically get
           for c in L.chans do
             if debugLink then IO.eprintln s!"daemon: link {lid} idle: closing"
-            c.loc.alive.set false
-            try fdClose c.loc.fd catch _ => pure ()
+            c.loc.stop
           links.atomically (modify (·.erase lid))
   -- The receiver.
   repeat
@@ -509,7 +532,7 @@ def daemon (bind : String) (port : Nat) (allowAny : Bool) : IO UInt32 := do
           else if c != L.peerInc then
             -- A new client incarnation on this link (not the first one heard): its channels are gone.
             if debugLink then IO.eprintln s!"daemon: new client incarnation {c} (was {L.peerInc}): closing {L.chans.size} channels"
-            for ch in L.chans do ch.loc.alive.set false; try fdClose ch.loc.fd catch _ => pure ()
+            for ch in L.chans do ch.loc.stop
             L := { L with chans := #[], peerInc := c }
           L := { L with ctl := L.ctl.push (.hello inc c) }
         | .opn c spec =>
@@ -521,8 +544,7 @@ def daemon (bind : String) (port : Nat) (allowAny : Bool) : IO UInt32 := do
         | .cls c _ =>
           if let some ch := L.find c then
             if debugLink then IO.eprintln s!"daemon: cls from the peer for channel {c}"
-            ch.loc.alive.set false
-            try fdClose ch.loc.fd catch _ => pure ()
+            ch.loc.stop
             L := { L with chans := L.chans.filter (·.id != c) }
         | _ =>
           if (chanOf f).isSome then chanFs := chanFs.push f else L := L.onLink now f
@@ -542,9 +564,14 @@ def daemon (bind : String) (port : Nat) (allowAny : Bool) : IO UInt32 := do
           m.atomically do
             modify fun L => { L with chans := L.chans.push { id := c, loc, crAt := now }, ctl := L.ctl.push (.credit c 0) }
           let _ ← IO.asTask (prio := .dedicated) loc.loop
-          let _ ← IO.asTask (prio := .dedicated) <| readLocal m c fd do
+          let _ ← IO.asTask (prio := .dedicated) <| readLocal m c loc do
+            -- This channel only (by its descriptor, still open here): after a
+            -- client restart the same id may name a new channel.
             m.atomically do
-              modify fun L => { L with chans := L.chans.filter (·.id != c), ctl := L.ctl.push (.cls c (utf8 "the session's holder went away")) }
+              modify fun L =>
+                if L.chans.any (·.loc.fd == fd) then
+                  { L with chans := L.chans.filter (·.loc.fd != fd), ctl := L.ctl.push (.cls c (utf8 "the session's holder went away")) }
+                else L
         | .error e =>
           m.atomically (modify fun L => { L with ctl := L.ctl.push (.cls c (utf8 (toString e))) })
         opening.modify (·.erase (dg.link, c))
@@ -562,6 +589,32 @@ def resolveHost (host : String) : IO IPv4Addr := do
   match ip4 s.trimAscii.toString with
   | some a => return a
   | none => throw (IO.userError s!"no tailnet address for {host}")
+
+/-- Whether HOST's daemon answers (and lets this node in) within `ms`: a
+`hello` from a fresh socket, again every 300 ms, until a `hello` comes back.
+For a caller choosing between the link and another carrier (`cove-remote`). -/
+def reach (host : String) (addr : Option String) (port ms : Nat) : IO UInt32 := do
+  let ip ← match addr with
+    | some a => match ip4 a with | some a => pure a | none => throw (IO.userError s!"bad address {a}")
+    | none => resolveHost host
+  let to : SocketAddress := .v4 ⟨ip, port.toUInt16⟩
+  let sock ← UDP.Socket.mk
+  sock.bind (.v4 ⟨IPv4Addr.ofParts 0 0 0 0, 0⟩)
+  let lid := (← IO.rand 1 (2 ^ 30)) * (2 ^ 32) + (← IO.rand 0 (2 ^ 30))
+  let deadline := (← IO.monoMsNow) + ms
+  let mut seq := 0
+  while (← IO.monoMsNow) < deadline do
+    try sock.send (datagram lid seq [.hello 0 (lid % 1000000007 + 1)]) to |>.block catch _ => pure ()
+    seq := seq + 1
+    let upto := min deadline ((← IO.monoMsNow) + 300)
+    while (← IO.monoMsNow) < upto do
+      match ← Udp.recvBy sock upto with
+      | some d =>
+        if let some dg := Wire.unpack d.data.toList then
+          if dg.link == lid && dg.frames.any (fun f => match f with | .hello .. => true | _ => false) then
+            return 0
+      | none => pure ()
+  return 1
 
 def linkd (host : String) (addr : Option String) (port : Nat) : IO UInt32 := do
   let ip ← match addr with
@@ -667,8 +720,7 @@ def linkd (host : String) (addr : Option String) (port : Nat) : IO UInt32 := do
             for d in msgs do
               for f in d.frames do
                 if (chanOf f).isSome then modify fun L => L.update c (·.enqueue f L.rate)
-          readLocal st c fd do
-            loc.alive.set false
+          readLocal st c loc do
             lastUse.set (← IO.monoMsNow)
             st.atomically do
               modify fun L => { L with chans := L.chans.filter (·.id != c), ctl := L.ctl.push (.cls c (utf8 "detached")) }

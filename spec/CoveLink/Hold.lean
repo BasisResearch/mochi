@@ -212,6 +212,8 @@ structure Client where
   queue : IO.Ref (Array ByteArray)
   queued : IO.Ref Nat
   alive : IO.Ref Bool
+  /-- The writer task has stopped (it no longer touches `fd`). -/
+  stopped : IO.Ref Bool
   -- The out stream to this client (go-back-N).
   ready : Bool := false
   inc : Nat := 0
@@ -271,7 +273,10 @@ def writerLoop (c : Client) : IO Unit := do
         if (← IO.getEnv "COVE_LINK_DEBUG") == some "1" then IO.eprintln s!"holder: write to client {c.id}: {e}"
         c.alive.set false
       let _ ← c.queued.modifyGet fun n => ((), n - b.size)
-  try fdClose c.fd catch _ => pure ()
+  -- Wake the reader (it closes the descriptor: the only closer, so the number
+  -- is never reused under a task of this client).
+  try fdShutdown c.fd catch _ => pure ()
+  c.stopped.set true
 
 /-- Retransmission: `resend` bytes from the client's ack, after `rtxMs`
 without progress or two acks that did not move. The client keeps what
@@ -397,8 +402,9 @@ def hold (sess : String) (cwd : String) (rows cols : UInt16) (argv : Array Strin
       if debug && dumpAt ≤ now then
         dumpAt := now + 1000
         let s ← st.atomically get
-        let cs := s.clients.toList.map fun c =>
-          s!"[{c.id} inc={c.inc} acked={c.acked} sent={c.sent} cwnd={c.cwnd} ss={c.ssthresh} srtt={c.srtt} rec={c.recover} dups={c.dups} rtxIn={c.rtxAt - min c.rtxAt now}]"
+        let mut cs := []
+        for c in s.clients do
+          cs := cs ++ [s!"[{c.id} inc={c.inc} acked={c.acked} sent={c.sent} cwnd={c.cwnd} ss={c.ssthresh} srtt={c.srtt} rec={c.recover} dups={c.dups} rtxIn={c.rtxAt - min c.rtxAt now} alive={← c.alive.get} q={← c.queued.get}]"]
         IO.FS.withFile (dir / "debug.log") .append fun h =>
           h.putStrLn s!"{now} lo={s.tx.lo} hi={s.tx.hi} {cs}"
   -- Clients.
@@ -407,6 +413,7 @@ def hold (sess : String) (cwd : String) (rows cols : UInt16) (argv : Array Strin
       let (fd, uid) ← try unixAccept lfd catch _ => break
       if uid != me then fdClose fd; continue
       let c : Client := { id := 0, fd, queue := ← IO.mkRef #[], queued := ← IO.mkRef 0, alive := ← IO.mkRef true,
+                          stopped := ← IO.mkRef false,
                           }
       let c ← st.atomically do
         let s ← get
@@ -469,6 +476,11 @@ def hold (sess : String) (cwd : String) (rows cols : UInt16) (argv : Array Strin
               | _ => pure ()
         c.alive.set false
         st.atomically do modify fun s => { s with clients := s.clients.filter (·.id != c.id) }
+        try fdShutdown c.fd catch _ => pure ()
+        for _ in [0:500] do
+          if ← c.stopped.get then break
+          IO.sleep 10
+        try fdClose c.fd catch _ => pure ()
   -- Stay while the program runs, or while anyone is attached after it exits.
   repeat
     IO.sleep 200
@@ -576,7 +588,7 @@ def attachWith (sess : String) (connect : IO UInt32) (first : List Wire.Frame :=
           try sendRaw [.ack 0 streamOut inc (← get).next] catch _ => pure ()
         ackAt := now + 500
   -- Output, and reconnecting when the connection drops.
-  let _ ← IO.asTask (prio := .dedicated) do
+  let reader ← IO.asTask (prio := .dedicated) do
     let mut rx : Reasm.RS := { rx := { inc } }
     let mut buf := ByteArray.empty
     repeat
@@ -649,6 +661,13 @@ def attachWith (sess : String) (connect : IO UInt32) (first : List Wire.Frame :=
     IO.sleep 20
     if (← done.get).isSome then break
   restore
+  -- Wake the output task (on Linux a `close` does not end a blocked `read`,
+  -- and the process lasts as long as its tasks), then close.
+  let fd ← st.atomically (return (← get).fd)
+  try fdShutdown fd catch _ => pure ()
+  for _ in [0:200] do
+    if ← IO.hasFinished reader then break
+    IO.sleep 10
   try fdClose (← st.atomically (return (← get).fd)) catch _ => pure ()
   return ((← done.get).getD 0).toUInt32
 

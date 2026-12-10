@@ -229,6 +229,13 @@ box prototypes on Mochi, kitty 1k/4k and Cove; every change page identical in
 Firefox (the viewer draws no kept line). Cove: answer 3.6 GB -> 718 MB, cold
 362 -> 298 s, peak 25.4 -> 20.5 GB. Next: the hidden lines on demand
 (C16-R-fileat).
+`Forge/SiteLines.lean` (C16-R-pyparse): `mochi forge site --lines` prints the
+answer's head (its `diffs` empty), then one line per landed change's diff
+(`siteLinesG_eq`), which put back are the answer (`siteJTH_split`);
+`site-inc --lines --cache-out FILE` writes the cache to FILE instead of printing
+it (`siteIncLinesG_eq`). `tools/forge_site.py` writes mochi's answer to a file
+and reads it one line at a time, so Python never holds the whole answer; Mochi
+and kitty 1k sites byte-identical to before (cached and not).
 
 **Plan: the site answer at any size (C16-R-scale and page-build cost; landspeed,
 2026-12-10).** Measured with the per-part benchmark on scratch copies: Mochi

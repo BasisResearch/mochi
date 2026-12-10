@@ -520,7 +520,7 @@ def cmdSend (sess text : String) (id? : Option Nat) : IO Unit := do
 
 
 def usage : String :=
-  "usage: cove-link hook <Event> [--harness codex] | codex start|delete <session> [<cwd>] | watch <session> | probe <session> | send <session> <text> [--id N] | status <session> <id> | fail <session> <id> | expire <session> <seconds> | hold <session> [--cwd D] [--size RxC] -- <cmd...> | attach <session> | attach --host H [--addr IP] [--port N] [--cwd D] [--create] <session> [-- cmd...] | daemon [--bind IP] [--port N] | linkd H [--addr IP] [--port N] | ls"
+  "usage: cove-link hook <Event> [--harness codex] | codex start|delete <session> [<cwd>] | watch <session> | probe <session> | send <session> <text> [--id N] | status <session> <id> | fail <session> <id> | expire <session> <seconds> | hold <session> [--cwd D] [--size RxC] -- <cmd...> | attach <session> | attach --host H [--addr IP] [--port N] [--cwd D] [--create] <session> [-- cmd...] | daemon [--bind IP] [--port N] | linkd H [--addr IP] [--port N] | reach --host H [--addr IP] [--port N] [--ms N] | ls"
 
 end CoveLink
 
@@ -595,6 +595,16 @@ def main (args : List String) : IO UInt32 := do
       | _ => none
     match lopts none Link.defaultPort rest with
     | some (addr, port) => return (← Link.linkd host addr port)
+    | none => die usage
+  | "reach" :: "--host" :: host :: rest =>
+    let rec ropts (addr : Option String) (port ms : Nat) : List String → Option (Option String × Nat × Nat)
+      | "--addr" :: a :: t => ropts (some a) port ms t
+      | "--port" :: p :: t => p.toNat?.bind fun p => ropts addr p ms t
+      | "--ms" :: m :: t => m.toNat?.bind fun m => ropts addr port m t
+      | [] => some (addr, port, ms)
+      | _ => none
+    match ropts none Link.defaultPort 3000 rest with
+    | some (addr, port, ms) => return (← try Link.reach host addr port ms catch _ => pure 1)
     | none => die usage
   | ["ls"] => Hold.ls; return 0
   | ["selftest", "relay", sock, listen, loss] => return (← TestRelay.run sock listen (loss.toNat?.getD 0))

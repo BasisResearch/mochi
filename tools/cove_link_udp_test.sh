@@ -13,13 +13,24 @@
 set -eu
 BIN=${COVE_LINK_BIN:-$(cd "$(dirname "$0")/.." && pwd)/spec/.lake/build/bin/cove-link}
 LOSS=${LOSS:-10}
+# Two network namespaces (tools/cove_link_netns.sh sets them up): the daemon in
+# HOSTNS, bound to BIND; attach (and linkd) in CLIENTNS.
+BIND=${BIND:-127.0.0.1}
+HOSTNS=${HOSTNS:-}
+CLIENTNS=${CLIENTNS:-}
 PORT=${PORT:-$((20000 + $$ % 10000))}
 H=t$$
 export COVE_LINK_DIR=$(mktemp -d /tmp/cove-udp-test.XXXXXX)
 D=$COVE_LINK_DIR
 export COVE_LINK_TEST=1 COVE_LINK_TEST_LOSS=$LOSS
+# As root, no inner sudo: its use_pty would put a pty between the test and attach.
+if [ "$(id -u)" = 0 ]; then ASME=""; else ASME="sudo -n -u $(id -un)"; fi
+inns() { ns=$1; shift; if [ -n "$ns" ]; then sudo -n ip netns exec "$ns" $ASME env HOME="$HOME" PATH="$PATH" \
+  COVE_LINK_DIR="$COVE_LINK_DIR" COVE_LINK_TEST=1 COVE_LINK_TEST_LOSS="$LOSS" COVE_LINK_DEBUG="${COVE_LINK_DEBUG:-}" TERM="${TERM:-xterm}" "$@"; else "$@"; fi; }
 cleanup() {
-  pkill -9 -f "cove-link daemon --bind 127.0.0.1 --port $PORT" 2>/dev/null || true
+  # Attaches first: one still running would start another linkd.
+  pkill -9 -f "cove-link attach --host $H " 2>/dev/null || true
+  pkill -9 -f "cove-link daemon --bind $BIND --port $PORT" 2>/dev/null || true
   pkill -9 -f "cove-link linkd $H" 2>/dev/null || true
   pkill -9 -f "cove-udp-test-prog" 2>/dev/null || true
   pkill -9 -f "cove-link hold u.-$$" 2>/dev/null || true
@@ -29,8 +40,8 @@ cleanup() {
 trap cleanup EXIT
 fail() { echo "FAIL $*"; exit 1; }
 ok() { echo "ok   $*"; }
-daemon() { "$BIN" daemon --bind 127.0.0.1 --port $PORT --allow-any >> "$D/daemon.log" 2>&1 & }
-att() { "$BIN" attach --host $H --addr 127.0.0.1 --port $PORT "$@"; }
+daemon() { inns "$HOSTNS" "$BIN" daemon --bind $BIND --port $PORT --allow-any >> "$D/daemon.log" 2>&1 & }
+att() { inns "$CLIENTNS" "$BIN" attach --host $H --addr $BIND --port $PORT "$@"; }
 nums() { tr -d '\r' < "$1" | grep -E '^[0-9]+$' || true; }
 
 daemon
@@ -50,12 +61,12 @@ i=0; while ! grep -q done2 "$D/2.out" 2>/dev/null; do i=$((i+1)); [ $i -gt 600 ]
 T1=$(date +%s)
 kill $A 2>/dev/null || true
 nums "$D/2.out" > "$D/2.nums"
-seq 1 300000 | cmp -s - "$D/2.nums" || fail "2: lines not 1..300000 once in order ($(wc -l < "$D/2.nums"))"
+seq 1 300000 | cmp -s - "$D/2.nums" || { [ -n "${KEEP:-}" ] && cp -r "$D" /tmp/udp-keep && cp "$HOME/.cache/cove-link/l/$H.log" /tmp/udp-keep/linkd.log; fail "2: lines not 1..300000 once in order ($(wc -l < "$D/2.nums"))"; }
 ok "bulk: 300000 lines (2 MB) in order, once, in $((T1 - T0)) s ($LOSS% loss)"
 
 # 3
-{ sleep 1.5; printf 'one\r'; sleep 2; pkill -9 -f "cove-link daemon --bind 127.0.0.1 --port $PORT"; sleep 1;
-  "$BIN" daemon --bind 127.0.0.1 --port $PORT --allow-any >> "$D/daemon.log" 2>&1 & sleep 3; printf 'two\r'; sleep 4; printf '\035d'; } |
+{ sleep 1.5; printf 'one\r'; sleep 2; pkill -9 -f "cove-link daemon --bind $BIND --port $PORT"; sleep 1;
+  daemon; sleep 3; printf 'two\r'; sleep 4; printf '\035d'; } |
   att --create u3-$$ -- sh -c ': cove-udp-test-prog; while read l; do echo "got:$l"; done' > "$D/3.out" 2>&1 || true
 G=$(tr -d '\r' < "$D/3.out" | grep '^got:' | tr '\n' ' ')
 [ "$G" = "got:one got:two " ] || fail "3: got [$G]"

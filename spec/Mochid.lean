@@ -8,6 +8,7 @@ import Mochi.Hot.PlanT
 import Mochi.Hot.PlanI
 import Mochi.Remote.PlanB
 import Mochi.Remote.PlanBR
+import Mochi.Hot.RefreshR
 import Mochi.Remote.PlanX
 import Mochi.Remote.PlanXH
 import Mochi.Remote.Limits
@@ -227,6 +228,16 @@ def reqKind : Req → String
   | .forge q => "forge:" ++ queryKind q
   | .search .. => "search"
 
+/-- The refusal for a request stopped at a cap: a landing "was not landed"; any
+other request (a refresh, `conflicts`, `workspace new`) is named, since an agent
+that asked for a list should not read that a landing failed (C31-G2). -/
+def capRefusal (req : Req) (what : String) : String :=
+  match req with
+  | .agent (.land ..) _ | .agent (.resolve ..) _ =>
+    s!"the landing exceeded the server's {what} cap; it was not landed\n"
+  | .agent c _ => s!"this request (mochi {(cmdKind c).replace "-" " "}) exceeded the server's {what} cap; nothing was written\n"
+  | r => s!"this request ({reqKind r}) exceeded the server's {what} cap; nothing was written\n"
+
 /-- The engine path of a request before the worker says otherwise (C27-G): the worker
 sets `hot` or `history` for a landing, refresh or resolve from the gate (`gateOn`), and
 `bytes` or `merge` for `workspace new`. -/
@@ -355,9 +366,11 @@ commands whose kept table it is, the plan from the head source), else without it
 (`planOnBH`); `planOnBH_eq`: the plan from the head source on the snapshot it
 stands for. Each with a retried landing answered with its first reply's extra
 and refresh's sides (`planOnX`, C15c-R2; `planOnX_planOn`: the same batch), the
-retry on the hot reply under the gate (`planOnXH`, C27-P3; `planOnXH_eq`). -/
+retry on the hot reply under the gate (`planOnXH`, C27-P3; `planOnXH_eq`). With
+the table, a refresh across several heads reads the merged state's open landings
+from the table extended by the merge (`planOnBRR`, C27-P4; `planOnBRR_eq`: `planOnBR`'s plan). -/
 def mkOf (prov : Bool) : Option (List (ChangeId × List Flag)) → Nat → Req → SnapB → Plan
-  | some rows => planOnXH prov (some rows) (planOnBR prov rows)
+  | some rows => planOnXH prov (some rows) (planOnBRR prov rows)
   | none => planOnXH prov none (planOnBH prov)
 
 /-- Interpret the daemon machine on the worker thread. `cur` is the landing
@@ -411,7 +424,7 @@ partial def worker (d : Daemon) (mk : Option (List (ChangeId × List Flag)) → 
     if (← IO.monoMsNow) - t0 > d.L.landHardMs then
       -- planned past the cap (the watchdog stops a plan still running; this
       -- one ended): refuse it, as if it never arrived; nothing was written
-      job.answer.resolve (renderB job.rt (.fail "the landing exceeded the server's time cap; it was not landed\n"))
+      job.answer.resolve (renderB job.rt (.fail (capRefusal job.req "time")))
       worker d mk s none
     else worker d mk s' (some job)
   | .publish S k =>
@@ -624,9 +637,8 @@ partial def watchdog (d : Daemon) : IO Unit := do
       | some a, some b => b > a + d.L.landMemBytes
       | _, _ => false
     if now - t0 > d.L.landHardMs || over then
-      job.answer.resolve (renderB job.rt (.fail
-        s!"the landing exceeded the server's {if over then "memory" else "time"} cap; it was not landed\n"))
-      logD s!"a landing exceeded the {if over then "memory" else "time"} cap while being planned; exiting (nothing of it was written)"
+      job.answer.resolve (renderB job.rt (.fail (capRefusal job.req (if over then "memory" else "time"))))
+      logD s!"a request ({reqKind job.req}) exceeded the {if over then "memory" else "time"} cap while being planned; exiting (nothing of it was written)"
       IO.sleep 500
       IO.Process.exit 75
   -- C27: each request's peak, and the memory cap over a whole read

@@ -167,6 +167,15 @@ LEAN_EXPORT lean_obj_res cove_fd_close(uint32_t fd, lean_obj_arg w) {
   return lean_io_result_mk_ok(lean_box(0));
 }
 
+/* cove_fd_shutdown: shutdown(SHUT_RDWR) on a socket, which wakes a thread
+   blocked reading it (it reads end of file) without releasing the descriptor:
+   the reader's owner closes it, so the number is never reused under the reader.
+   Not a socket or not connected (ENOTSOCK, ENOTCONN) is not an error. */
+LEAN_EXPORT lean_obj_res cove_fd_shutdown(uint32_t fd, lean_obj_arg w) {
+  if (shutdown((int)fd, SHUT_RDWR) != 0 && errno != ENOTCONN && errno != ENOTSOCK) return io_errno();
+  return lean_io_result_mk_ok(lean_box(0));
+}
+
 /* cove_term_raw: put the terminal on fd in raw mode; returns the previous settings to restore. */
 LEAN_EXPORT lean_obj_res cove_term_raw(uint32_t fd, lean_obj_arg w) {
   struct termios t;

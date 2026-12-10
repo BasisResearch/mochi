@@ -977,7 +977,27 @@
   "state": "active",
   "dep": [],
   "crit": true,
-  "detail": "mochid2 2026-12-10. My refresh of a workspace (base 289) whose coord/tasks.json edit conflicted with main's 290 was refused on production: 'the landing exceeded the server's memory cap; it was not landed' (nothing written; the server kept answering). refreshOn's conflicted branch (your edits conflict with main) builds its report with reportData and srcOfF on the full store (reportHunks), not on the hot index, so it costs what a history-path landing does (+6-8 GB on production's store). The hot paths cover land, resolve, workspace new and refresh without conflicting edits (C27-P2), not this branch. Until it is fixed: do not refresh a workspace whose edits touch a file main changed since its base (the board above all); land it and resolve, or start a workspace on head and copy the edits in. Plan: the conflicted refresh's report on the loaded state (afterOn + reportDataOnH, sidesT, the thin store), proved equal as landWithOnH_eq is, as the next step after C27-P3-D's (E). | lead 2026-12-10: do P4 BEFORE B: two cap exits on production today (12:49, 13:17; the 13:17 one a refresh at +7.8 GB, path=hot, 6 requests running), each 502s everyone's in-flight requests; on Cove (C31-G1/G2) a read-only conflicts and a refresh each grow +8.7 GB and kill the daemon, a conflicting land times out at 600 s without recording a conflict, and the refusal is worded as a 'landing'. Fix in full: thin-store conflict report for refresh and conflicts, proved equal, at Cove's sizes. Also: how far C27's done-when ('an over-cap request fails without stopping the daemon') is from true, folded in if cheap. | mochid2: taking it now."
+  "detail": "mochid2 2026-12-10. My refresh of a workspace (base 289) whose coord/tasks.json edit conflicted with main's 290 was refused on production: 'the landing exceeded the server's memory cap; it was not landed' (nothing written; the server kept answering). refreshOn's conflicted branch (your edits conflict with main) builds its report with reportData and srcOfF on the full store (reportHunks), not on the hot index, so it costs what a history-path landing does (+6-8 GB on production's store). The hot paths cover land, resolve, workspace new and refresh without conflicting edits (C27-P2), not this branch. Until it is fixed: do not refresh a workspace whose edits touch a file main changed since its base (the board above all); land it and resolve, or start a workspace on head and copy the edits in. Plan: the conflicted refresh's report on the loaded state (afterOn + reportDataOnH, sidesT, the thin store), proved equal as landWithOnH_eq is, as the next step after C27-P3-D's (E). | lead 2026-12-10: do P4 BEFORE B: two cap exits on production today (12:49, 13:17; the 13:17 one a refresh at +7.8 GB, path=hot, 6 requests running), each 502s everyone's in-flight requests; on Cove (C31-G1/G2) a read-only conflicts and a refresh each grow +8.7 GB and kill the daemon, a conflicting land times out at 600 s without recording a conflict, and the refusal is worded as a 'landing'. Fix in full: thin-store conflict report for refresh and conflicts, proved equal, at Cove's sizes. Also: how far C27's done-when ('an over-cap request fails without stopping the daemon') is from true, folded in if cheap. | mochid2: taking it now. | mochid2 2026-12-10, landed 333 (resolve 335). CAUSE of both production exits, reproduced on a copy cut at 291 with production's binary (the refresh of p3h right after its landing: two heads, +8.2 GB, 30 s, refused, exit; my note above guessed the wrong branch): a refresh on a main with several heads merges them and then refreshed with refreshOnFH, whose clean branch lists the workspace's open landings with openOf, that is items on the whole state, a replay of every landing. At 13:17, 309 and 310 had left two heads: the same path. FIX (333): after the merge, the open landings come from the kept table extended by the merge, on the thin store (Hot/RefreshR.lean: tabOK_mergeHeads, refreshMergeOnRK_eq, planOnBRR_eq and planOnBRR_H; the daemon plans with planOnBRR). The same probe with 333: answered at +1.8 GB (was an exit at +8.2 GB). Statements: 0 changed. remote_test (both modes), retry, daemon_crash and limits pass (limits has an old flake, C27-R-limits-flake). A refusal at a cap now names the request ('this request (mochi conflicts) exceeded the server's memory cap; nothing was written'); it says landing only for land and resolve (C31-G2's wording). NEEDS A DEPLOY. LEFT, P4 part 2 (Cove): `mochi conflicts` (and refresh, resolve) with no kept table replays the whole table (bootRows, the reference replay). On the Cove copy that is +8.4 GB in 1.7 s, then the exit (C31-G2); a compiled probe of the replay alone was OOM-killed at a 60 GB cap (as C31-G3). So on Cove the table cannot be made by replay at all, inside a request or outside one. PLAN: make the table during the hot boot load, a row per landing from the landing report on the state at that landing (lastRow, as the per-landing extension does now), with the hot index (HotIx) extended per landing instead of rebuilt (rebuilding is a scan of the store, so quadratic). Proof: the extended index answers every lookup as HotIx.build does, so reportDataOnH is unchanged. C27 needs this anyway: the HotIx rebuild is 1-1.7 s of every Cove landing. Then C31-G1 (a conflicting land on Cove: 600 s at 8.3 GB), profiled on the same copy. Estimate: 2-3 days for the table; G1 after its profile."
+ },
+ {
+  "group": "Proof-aware (Lean)",
+  "id": "C27-D-overcap",
+  "title": "How far C27's done-when ('an over-cap request fails without stopping the daemon') is from true",
+  "owner": "mochid2",
+  "state": "todo",
+  "dep": [
+   "C27-P4"
+  ],
+  "detail": "mochid2 2026-12-10 (lead asked with C27-P4). NOT TRUE TODAY. Any request over a cap (a landing, refresh, resolve or conflicts being planned in the worker, or a read) stops the daemon: it exits with 75 and systemd restarts it (about 5 s on Mochi's store, about 65 s on Cove). A plan is a pure Lean computation that cannot be interrupted from outside, so exiting is the watchdog's only lever. The refused request gets its reply; every other request in flight gets a 502. Done in 333: the cause of today's two production exits is removed (C27-P4), and the refusal names the request. Closing the gap needs one of: (a) a small front process that holds the connections and runs the daemon as a child; when the child exits at a cap, the front answers the capped request with the refusal and the others with a retryable 'restarting' reply instead of a 502, and restarts the child. Requests still wait out the restart (65 s on Cove). About 2 days, no new proofs: the child is today's daemon. (b) the same with a second, warm child that takes over at once: no wait, but a second resting copy (1.4 GB here, 5.3 GB on Cove), about 3-4 days. (c) planners with a step budget, proved equal to today's when the budget suffices: every planner changes, weeks. Not cheap, so not folded into P4. Recommendation: (b), after P4 part 2 and C27-P3-D (B); meanwhile P4 removes the causes one by one. Default if no answer: that order."
+ },
+ {
+  "group": "Proof-aware (Lean)",
+  "id": "C27-R-limits-flake",
+  "title": "tools/remote/limits_test.sh fails about 1 run in 3: its 1 ms time-cap step lands instead of being refused",
+  "owner": "mochid2",
+  "state": "todo",
+  "dep": [],
+  "detail": "mochid2 2026-12-10, seen while testing 333. The first time-cap step (--land-hard-ms 1) expects a one-file landing's plan to take more than 1 ms. On head (334) it often takes 1 ms or less and lands ('change 3 submitted'), so the test fails about 1 run in 3, with or without 333 (on the box, 2 of 5 runs failed, across both builds). Fix: make that landing big, as the second step already does (6000 files). Mine, with P4 part 2."
  },
  {
   "group": "Proof-aware (Lean)",
@@ -989,7 +1009,7 @@
    "C27-P4"
   ],
   "crit": true,
-  "detail": "lead 2026-12-10: landspeed's 285, 287 and 294 are still listed as open stale flags on production although each mochi resolve reported 'flags: clean' (resolves 286, 288, 297). Check whether the kept flags table or resolve's extension of it misses resolves of import-graph stale flags; report the cause. mochid2: first check: compare the kept .mochi-flags with a fresh `mochid flags-table` replay on a copy of production. If they differ, the fault is the extension (extendRows, since 270). If they agree, the reference items leave them open, and the gap is in how a resolve of a build-graph stale flag is recorded or read. | mochid2: my L291 shows the same (resolved by 293, 'flags: clean', still listed open)."
+  "detail": "lead 2026-12-10: landspeed's 285, 287 and 294 are still listed as open stale flags on production although each mochi resolve reported 'flags: clean' (resolves 286, 288, 297). Check whether the kept flags table or resolve's extension of it misses resolves of import-graph stale flags; report the cause. mochid2: first check: compare the kept .mochi-flags with a fresh `mochid flags-table` replay on a copy of production. If they differ, the fault is the extension (extendRows, since 270). If they agree, the reference items leave them open, and the gap is in how a resolve of a build-graph stale flag is recorded or read. | mochid2: my L291 shows the same (resolved by 293, 'flags: clean', still listed open). | mochid2 2026-12-10: the same on L333. Resolve 335 (no edits; the workspace was on head 334, which has every stale writer) said 'flags: clean', and multilean's new hint says the item is still open. Hypothesis to check first: a stale flag is closed by a later landing that read the stale paths after their writers; a resolve with no edits sends no reads (the events of 293 and 297 have 'reads': []), so it can never close a stale or import-graph flag. landspeed's three and my two were all resolves without edits."
  },
  {
   "group": "Evaluation",
@@ -1180,7 +1200,7 @@
   ],
   "crit": true,
   "done_when": "replaces cove-remote for one host; Spec §1-2 hold of the implementation",
-  "evidence": "so far: proved wire codec (Wire.lean: decode_encode, unpack_pack, group_fits) and engine refinement (Impl.lean: write/recvAck/resend/recvData refine the model; recvData_chunks = in-order burst reassembly); UDP carrier self-test (cove-link selftest udp) passes 0-60% loss with duplicates. Next: out-of-order reassembly (proved), adaptive rto/AIMD, rings as files, mux, daemon. C shim landed per D6 (c/cove_link.c, TCB.md contracts, linkshim_test all 18 checks). Clocks stay out of C: Linux hosts lose suspended time on the timers (one rto late after resume, never early loss); wall-clock jump detection is a follow-up. hold/attach/ls on one host (CoveLink/Hold.lean, frames resize/exit, takeMsg_frameMsg proved), tools/cove_hold_test.sh passes (reattach replays 20000 lines in order once). Next: ring as a file, daemon + UDP remote attach, mux. Ring.lean (proved, standard axioms): BTx, the ByteArray engine, refines ITx (write'_toI, recvAck_toI); ring slices are model send frames (slice_sendable); a burst in order is its one frame (burst_recv); lo = hi - cap in every reachable state (lo_eq), so only bytes go on disk; segment files read back give written.drop lo (recover_held) and recover is the model's daemonRestart state (recover_rel). Plan (2026-12-10): holder and attach keep rtx timers (relays are the network), ring as segment files, reassembly, open frame, host daemon + Mac linkd (UDP, mux via Mux.schedule/Credit, whois+allowlist), Cove flag with ssh fallback; two-host tests in netns on the box, tailnet acceptance on a second node deployed by the lead."
+  "evidence": "so far: proved wire codec (Wire.lean: decode_encode, unpack_pack, group_fits) and engine refinement (Impl.lean: write/recvAck/resend/recvData refine the model; recvData_chunks = in-order burst reassembly); UDP carrier self-test (cove-link selftest udp) passes 0-60% loss with duplicates. Next: out-of-order reassembly (proved), adaptive rto/AIMD, rings as files, mux, daemon. C shim landed per D6 (c/cove_link.c, TCB.md contracts, linkshim_test all 18 checks). Clocks stay out of C: Linux hosts lose suspended time on the timers (one rto late after resume, never early loss); wall-clock jump detection is a follow-up. hold/attach/ls on one host (CoveLink/Hold.lean, frames resize/exit, takeMsg_frameMsg proved), tools/cove_hold_test.sh passes (reattach replays 20000 lines in order once). Next: ring as a file, daemon + UDP remote attach, mux. Ring.lean (proved, standard axioms): BTx, the ByteArray engine, refines ITx (write'_toI, recvAck_toI); ring slices are model send frames (slice_sendable); a burst in order is its one frame (burst_recv); lo = hi - cap in every reachable state (lo_eq), so only bytes go on disk; segment files read back give written.drop lo (recover_held) and recover is the model's daemonRestart state (recover_rel). Plan (2026-12-10): holder and attach keep rtx timers (relays are the network), ring as segment files, reassembly, open frame, host daemon + Mac linkd (UDP, mux via Mux.schedule/Credit, whois+allowlist), Cove flag with ssh fallback; two-host tests in netns on the box, tailnet acceptance on a second node deployed by the lead. 2026-12-10, changes 332 and 340: the link over UDP. cove-link daemon (host) and linkd (Mac, on demand) relay channel frames and hold no stream state, so they are the model's network; mux turns are Mux.pick under the Credit guard (grants by frame index, new mark frame); reassembly of out-of-order frames proved (Reasm.lean: push_frames, stash_ahead; standard axioms); new frames opn/cls/rpt/mark with the codec proofs unchanged; Reno/NewReno at the holder, short queues, AIMD pacing; whois + allowlist; cove-link reach for fallback. Tests: tools/cove_link_udp_test.sh passes on the MBP (loopback, 10% loss: 2 MB in 6-13 s, daemon kill -9 and restart, linkd kill, 10 sessions) and between two network namespaces on the box (tools/cove_link_netns.sh, 10 ms and 1% netem each way; 0% and 10% injected loss); ring, hold and shim tests pass. Fixed on the way: one closer per descriptor (new shim call cove_fd_shutdown, TCB.md), since a close from another task fed a reused fd's bytes to a dead channel's reader. Cove flag: kitty link-l2 7775aeb90, cove-remote attach execs cove-link attach --host for hosts in COVE_LINK_HOSTS, else ssh (unreachable daemon in 3 s, sessions that started on ssh, viewers, hot upgrades); tested end to end on loopback, both ways. Nothing deployed. Left for done: one real tailnet host (D16), then the storm test."
  },
  {
   "group": "Cove link",
@@ -1854,6 +1874,22 @@
   "accepted_at": "2026-12-10"
  },
  {
+  "group": "Cove link",
+  "id": "D16",
+  "title": "Decide (lead, deploy with Kiran's OK): a second tailnet node running the new cove-link, for L3's acceptance and the link-vs-ssh storm test",
+  "owner": "lead",
+  "state": "decide",
+  "dep": [
+   "L3"
+  ],
+  "stages": [
+   18
+  ],
+  "crit": true,
+  "done_when": "a node is chosen and the lead has installed the new cove-link there and on the MBP (not the live Cove), or the netns-only default stands",
+  "evidence": "L3 now works between two network namespaces on the box; the done_when (replaces cove-remote's ssh for one host) needs a real tailnet pair, and only the lead deploys. Recommendation: aws-dev (Ubuntu 26.04 with glibc 2.43, the same as the box, so the box's build runs there; on the tailnet as kiran@, which the daemon allows by default). Steps for the lead: copy the box's cove-link build (link2, change 340) to aws-dev ~/.local/bin; run cove-link daemon there under a user systemd unit with KillMode=process (so holders outlive a daemon restart); install the same build on the MBP somewhere other than the live ~/.local/bin/cove-link (e.g. ~/.local/bin/cove-link-l3, used through COVE_LINK_BIN); then COVE_LINK_HOSTS=aws-dev for a test cove-remote. MacBook Air pairs instead would need 'node <air name>' in ~/.config/cove-link/allow on the host, because the Air is a tagged node. Default if no answer: I run the storm test (40 sessions, drop and restore the network, link vs ssh) between the box's namespaces with a private sshd for the ssh side, and report it as the netns result; the tailnet acceptance waits for this."
+ },
+ {
   "id": "C28",
   "group": "Agent surface (M1 round 2)",
   "state": "done",
@@ -2100,7 +2136,7 @@
   "crit": false,
   "done_when": "a Cove page build's peak measured end to end within the site unit's cap",
   "accepted_at": null,
-  "evidence": "box measurements 2026-12-10 (landspeed): hcheck.py json.load of the Cove answers, 34.4 GB peak. DECISION (lead 2026-12-10): landspeed's call on the fix, provided Python never holds the whole answer, the Mochi site's pages stay byte-identical, and any encoder change is proved equal; before C16-R-load. Chosen (landspeed): `mochi forge site`/`site-inc` gain a JSON Lines form: the answer without its diffs on the first line, then one line per landed change's diff (and the cache rows, one per line), proved to reassemble to the answer; forge_site.py reads it line by line and writes each change/<id>.json as it goes."
+  "evidence": "box measurements 2026-12-10 (landspeed): hcheck.py json.load of the Cove answers, 34.4 GB peak. DECISION (lead 2026-12-10): landspeed's call on the fix, provided Python never holds the whole answer, the Mochi site's pages stay byte-identical, and any encoder change is proved equal; before C16-R-load. Chosen (landspeed): `mochi forge site`/`site-inc` gain a JSON Lines form: the answer without its diffs on the first line, then one line per landed change's diff (and the cache rows, one per line), proved to reassemble to the answer; forge_site.py reads it line by line and writes each change/<id>.json as it goes. landspeed: Forge/SiteLines.lean, `site --lines` / `site-inc --lines --cache-out` (siteLinesG_eq, siteIncLinesG_eq, siteJTH_split); forge_site.py reads the answer from a file one line at a time; Mochi and kitty 1k sites byte-identical to before, cached and not."
  },
  {
   "group": "Agent surface (M1 round 2)",
@@ -2152,5 +2188,21 @@
   "done_when": "history of a re-created path lists every landed change that wrote that path, proved; coord/tasks.json on a copy of production shows its full history",
   "accepted_at": null,
   "evidence": "lead 2026-12-10, from multilean's C31-G6; queued by landspeed after C16-R-scale step (1)."
+ },
+ {
+  "group": "Agent surface (M1 round 2)",
+  "id": "C16-R-follow-q",
+  "title": "Decide: how C16-R-follow changes what `history` answers. Views.history (landed spec, used by Api.answer and the serveR/answer theorems) is the inode's history; making it follow the path changes a spec definition, which C27 forbids without approval. Options: (a) change Views.history itself (spec change, the lead approves the new statement); (b) DEFAULT after 10 min: a new spec definition Views.historyP (landed changes writing any file inode that had a path at or under p in the tree after some prefix of the tree ops: delete and re-create, and renames, followed), served as a new field `historiesP` / query `history-path`, proved equal by fast versions; the viewer switches to it; `history` stays as is.",
+  "owner": "lead",
+  "state": "decide",
+  "blocked_on": "",
+  "dep": [
+   "C16-R-follow"
+  ],
+  "stages": [],
+  "crit": false,
+  "done_when": "the lead picks (a) or (b); default (b) at 10 min",
+  "accepted_at": null,
+  "evidence": "landspeed 2026-12-10: Views.history filters on the live inodes' keys (filesUnder of the head tree), so a removed inode's changes drop out."
  }
 ]

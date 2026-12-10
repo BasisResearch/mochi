@@ -81,7 +81,21 @@ def main : IO UInt32 := do
   check "unix: bytes both ways" (got == "ping".toUTF8 && back == "pong".toUTF8)
   fdClose c
   check "unix: end of file when the peer closes" ((← fdRead s 16).isEmpty)
-  fdClose s; fdClose l
+  fdClose s
+  -- cove_fd_shutdown: wakes a reader blocked on the socket, and the descriptor stays ours.
+  let acc2 ← IO.asTask (prio := .dedicated) (unixAccept l)
+  let c2 ← unixConnect path
+  let (s2, _) ← IO.ofExcept acc2.get
+  let rd ← IO.asTask (prio := .dedicated) (fdRead s2 16)
+  IO.sleep 200
+  fdShutdown s2
+  let mut woke := false
+  for _ in [0:50] do
+    if ← IO.hasFinished rd then woke := true; break
+    IO.sleep 20
+  check "fd_shutdown: a blocked reader wakes with end of file" (woke && (match rd.get with | .ok b => b.isEmpty | .error _ => false))
+  check "fd_shutdown: again is not an error (the descriptor is still ours)" ((← (fdShutdown s2).toBaseIO) matches .ok _)
+  fdClose s2; fdClose c2; fdClose l
   let noProg ← (ptySpawn #["/no/such/program"] "" #[] 24 80).toBaseIO
   check "pty_spawn: a missing program is an error" (match noProg with | .error _ => true | .ok _ => false)
   let bad ← (unixConnect (tmp ++ "/nope.sock")).toBaseIO

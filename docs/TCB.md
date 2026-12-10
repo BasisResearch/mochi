@@ -446,6 +446,7 @@ The lead decided D6 (2026-12-09): the C shim is trusted, limited to pty creation
 | `cove_fd_read` (`fdRead`) | Up to `n` bytes from a shim descriptor. Empty means end of file; `EIO` on a pty master whose child is gone also counts as end of file. |
 | `cove_fd_write` (`fdWrite`) | All the bytes; a partial `write` continues after what it wrote. |
 | `cove_fd_close` (`fdClose`) | `close` (not retried on `EINTR`: the descriptor is released). |
+| `cove_fd_shutdown` (`fdShutdown`) | `shutdown(SHUT_RDWR)`: a thread blocked reading the socket wakes with end of file, and the descriptor is not released (its reader's owner closes it, so the number cannot be reused under a reader). `ENOTCONN` and `ENOTSOCK` are not errors. Tested in `LinkShimTest.lean`. |
 | `cove_term_raw` (`termRaw`) | `cfmakeraw` on the terminal at `fd`; returns the previous `termios`, to restore. |
 | `cove_term_restore` (`termRestore`) | Puts back the `termios` that `cove_term_raw` returned (rejects anything else by size). |
 | `cove_term_size` (`termSize`) | `TIOCGWINSZ`: rows and columns. |

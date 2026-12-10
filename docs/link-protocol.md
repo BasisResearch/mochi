@@ -342,7 +342,10 @@ Both sides use the link's frames over the socket, each message a 4-byte length p
   - 10 sessions at once on one link, each exact.
 
   At 2% loss the 2 MB arrive in under 4 s; without loss, in about 1 s.
+- **Two hosts:** the same tests pass between two network namespaces on the box (`tools/cove_link_netns.sh`: veth, netem 10 ms each way and 1% loss, `BIND=10.77.0.1 HOSTNS=covehost CLIENTNS=coveclient`), at 0% and at 10% injected loss (2 MB in 2 s and 16 s).
+- **Descriptors have one closer.** A channel's (and a holder client's) socket is closed only by its reader task, after its writer has stopped; anyone else ends it with `shutdown` (`cove_fd_shutdown`, in `docs/TCB.md`). A `close` from another task would let the number be reused under a blocked reader, which then reads a new channel's bytes. On Linux a `close` also does not wake that reader.
+- **Cove** (`cove-remote attach`, kitty branch `link-l2`): for a host in `COVE_LINK_HOSTS`, attach execs `cove-link attach --host`. It stays on ssh when `cove-link reach` gets no answer from the host's daemon in 3 s, for a session that already ran over ssh, for viewers and hot upgrades, or without `cove-link`.
 
 Not yet:
 - **A second client takes over the acks.** The newest incarnation's acks trim the ring; every client gets its own stream, so an older client still receives everything the ring holds.
-- **Two hosts** (network namespaces on the box, then the tailnet), the Cove flag, and the storm test.
+- **Two tailnet hosts** (needs `cove-link` on a second node, deployed by the lead), and the storm test against ssh.

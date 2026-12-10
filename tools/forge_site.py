@@ -74,6 +74,8 @@ import forge_hl  # noqa: E402
 
 MOCHI = os.environ.get("MOCHI_BIN") or os.path.join(HERE, "..", "spec", ".lake", "build", "bin", "mochi")
 VIEWER = os.path.join(HERE, "..", "viewer", "forge.html")
+# where `mochi forge site --lines` writes its answer while the build reads it (removed after)
+TMPDIR = os.environ.get("FORGE_TMP") or __import__("tempfile").gettempdir()
 PLACEHOLDER = '<script id="forge-data" type="application/json">null</script>'
 MARKDOWN = re.compile(r"\.(md|markdown)$", re.I)
 README_NAMES = ("README.md", "Readme.md", "readme.md", "README", "README.markdown")
@@ -149,27 +151,51 @@ def readme_desc(blame):
     return ""
 
 
-def site_answer(repo, flags, cache):
-    """`mochi forge site` (or `site-inc` with a cache file): the answer, or None if it failed."""
+class Diffs:
+    """The answer's diffs, one JSON line per landed change in a file mochi wrote
+    (`mochi forge site --lines`): read one line at a time, never all at once."""
+
+    def __init__(self, path):
+        self.path = path
+        self.keep = None                     # the change ids to write, or None for all
+        self.ids = []
+        with open(path, encoding="utf-8") as f:
+            f.readline()                     # the head
+            for line in f:
+                self.ids.append(str(json.loads(line)["change"]))
+
+    def __len__(self):
+        return len(self.ids) if self.keep is None else len(self.keep)
+
+    def items(self):
+        with open(self.path, encoding="utf-8") as f:
+            f.readline()
+            for line in f:
+                d = json.loads(line)
+                cid = str(d["change"])
+                if self.keep is None or cid in self.keep:
+                    yield cid, d
+
+
+def site_answer(repo, flags, cache, tmp):
+    """`mochi forge site --lines` (or `site-inc --lines` with a cache file) into the file `tmp`:
+    the answer's head, with the diffs left in `tmp` (`Diffs`), or None if it failed."""
     q = ["site"] if cache is None else ["site-inc"]
     if not flags:
         q.append("--no-flags")
-    if cache is not None and os.path.exists(cache):
-        q += ["--cache", os.path.abspath(cache)]
-    out = subprocess.run([MOCHI, "forge", *q], cwd=repo, capture_output=True, text=True)
-    if out.returncode != 0:
-        return None, out.returncode
-    a = json.loads(out.stdout)
-    if cache is None:
-        return a, 0
-    # Each landed change's diff lines, for the next build (`Forge/SiteI.lean`); written as
-    # mochi prints JSON (no spaces), so it reads back as computed (`prev_cache`)
-    if a["cache"] is not None:
-        tmp = cache + ".tmp"
-        with open(tmp, "w") as f:
-            json.dump(a["cache"], f, separators=(",", ":"))
-        os.replace(tmp, cache)
-    return a["site"], 0
+    q.append("--lines")
+    if cache is not None:
+        if os.path.exists(cache):
+            q += ["--cache", os.path.abspath(cache)]
+        # mochi writes the next build's cache itself (`Forge/SiteLines.lean`), through cache.tmp
+        q += ["--cache-out", os.path.abspath(cache)]
+    with open(tmp, "wb") as out:
+        r = subprocess.run([MOCHI, "forge", *q], cwd=repo, stdout=out, stderr=subprocess.PIPE)
+    if r.returncode != 0:
+        return None, r.returncode
+    with open(tmp, encoding="utf-8") as f:
+        head = json.loads(f.readline())
+    return head, 0
 
 
 def gather(repo, name, change_cap=-1, keep_blame=True, keep_raw=True, daemon=None, cache=None):
@@ -177,9 +203,10 @@ def gather(repo, name, change_cap=-1, keep_blame=True, keep_raw=True, daemon=Non
     notes = []
     # The landing flags replay the full store (every op with its past); where that does not fit
     # (it fails, or is killed under the unit's memory cap), the thin answer without flags
-    s, code = site_answer(repo, True, cache)
+    tmp = os.path.join(TMPDIR, f"site-{os.getpid()}-{name}.jsonl")
+    s, code = site_answer(repo, True, cache, tmp)
     if s is None:
-        s, code2 = site_answer(repo, False, cache)
+        s, code2 = site_answer(repo, False, cache, tmp)
         if s is None:
             sys.exit(f"mochi forge site in {repo} failed (exit {code2})")
         notes.append("landing flags not computed: the full-store replay failed or did not fit "
@@ -203,12 +230,12 @@ def gather(repo, name, change_cap=-1, keep_blame=True, keep_raw=True, daemon=Non
                  for h in ask("histories")["histories"]}
 
     # what each change edited, one file each
-    diffs = {str(d["change"]): d for d in s["diffs"]}
+    diffs = Diffs(tmp)
     if change_cap >= 0 and len(diffs) > change_cap:
-        keep = sorted(diffs, key=lambda k: -int(k))[:change_cap]
+        keep = sorted(diffs.ids, key=lambda k: -int(k))[:change_cap]
         notes.append(f"{len(diffs)} changes > --changes {change_cap}: "
                      f"older change pages show written keys only")
-        diffs = {k: diffs[k] for k in keep}
+        diffs.keep = set(keep)
 
     # declarations, grouped by the file they live in
     outline = {}
@@ -390,6 +417,7 @@ def main(argv):
         got = gather(repo, name, change_cap, keep_blame, keep_raw, daemons.get(name), caches.get(name))
         here = os.path.join(out_dir, name)
         stats = write_files(here, got)
+        os.remove(got["diffs"].path)
         # every workspace the store knows and which are stale (docs/disk.md): the
         # server's event log, as `mochi workspace list --json` reads it
         ws = subprocess.run([MOCHI, "workspace", "list", "--json"], cwd=repo, capture_output=True, text=True)

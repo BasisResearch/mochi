@@ -15,6 +15,8 @@ namespace CoveLink.Sys
 @[extern "cove_fd_read"] opaque fdRead (fd : UInt32) (n : UInt32) : IO ByteArray
 @[extern "cove_fd_write"] opaque fdWrite (fd : UInt32) (data : @& ByteArray) : IO Unit
 @[extern "cove_fd_close"] opaque fdClose (fd : UInt32) : IO Unit
+/-- Wake a reader blocked on a socket (it reads end of file); the reader's owner closes it. -/
+@[extern "cove_fd_shutdown"] opaque fdShutdown (fd : UInt32) : IO Unit
 @[extern "cove_term_raw"] opaque termRaw (fd : UInt32) : IO ByteArray
 @[extern "cove_term_restore"] opaque termRestore (fd : UInt32) (saved : @& ByteArray) : IO Unit
 @[extern "cove_term_size"] opaque termSizeRaw (fd : UInt32) : IO UInt32
