@@ -12,6 +12,13 @@
 # REMOTE_DIR on HOST holds bin/cove-remote, shape.sh (tools/cove_link_tailnet_shape.sh)
 # and daemon.log (the daemon's log). NETEM="delay 150ms loss 2%" and RATE=1mbit
 # (optional) shape the test ports, both ways, for the run (ARMS: default "ssh link").
+# OUTAGE=restart: the storm's outage restarts HOST's link daemon (the systemd
+# user unit DAEMON_UNIT, default cove-link-d16) instead of cutting the network;
+# the holders, and so the sessions, should carry on (only the link arm).
+# OUTAGE=stop: the outage stops this machine's side (SIGSTOP to the arm's
+# attach, linkd and ssh processes; SIGCONT after): a stand-in for the Mac
+# sleeping, flagged as such in results (the network stays up, the kernel's
+# sockets still take packets).
 set -eu
 HOST=$1; HIP=$2; CR=$3; CL=$4; RD=$5; MODE=${6:-storm}; shift 6 || shift $#
 N=${1:-40}; DROP=${2:-20}; ARGS="$*"
@@ -23,7 +30,14 @@ TH=$(mktemp -d /tmp/cst.XXXXXX)
 cat > "$W/shape.sh" <<SH
 #!/bin/sh
 # shape DELAY LOSS: LOSS 100 drops the test ports on $HOST, anything else restores.
-if [ "\$3" = 100 ]; then
+CLIENTS='(attach --session (storm|echo)-|attach --host stormhost|linkd stormhost|$W/ssh_config)'
+if [ "\$3" = 100 ] && [ "${OUTAGE:-cut}" = stop ]; then
+  pkill -STOP -f "\$CLIENTS"
+elif [ "${OUTAGE:-cut}" = stop ]; then
+  pkill -CONT -f "\$CLIENTS" || true
+elif [ "\$3" = 100 ] && [ "${OUTAGE:-cut}" = restart ]; then
+  $R 'systemctl --user restart ${DAEMON_UNIT:-cove-link-d16}'
+elif [ "\$3" = 100 ]; then
   $R 'sudo -n sh -c "iptables -N COVESTORM_IN; iptables -N COVESTORM_OUT; iptables -A COVESTORM_IN -p udp --dport 7767 -j DROP; iptables -A COVESTORM_IN -p tcp --dport 2222 -j DROP; iptables -A COVESTORM_OUT -p udp --sport 7767 -j DROP; iptables -A COVESTORM_OUT -p tcp --sport 2222 -j DROP; iptables -I INPUT 1 -i tailscale0 -j COVESTORM_IN; iptables -I OUTPUT 1 -o tailscale0 -j COVESTORM_OUT"'
 else
   $R 'sudo -n sh -c "iptables -D INPUT -i tailscale0 -j COVESTORM_IN; iptables -D OUTPUT -o tailscale0 -j COVESTORM_OUT; iptables -F COVESTORM_IN; iptables -F COVESTORM_OUT; iptables -X COVESTORM_IN; iptables -X COVESTORM_OUT" 2>/dev/null || true'
@@ -33,13 +47,16 @@ cleanup() {
   $R "sh $RD/shape.sh clear" || true
   rm -rf "$TH"
   sh "$W/shape.sh" shape 0 0 || true
-  pkill -f "$CR attach --session storm-" 2>/dev/null || true
+  pkill -f "$CR attach --session (storm|echo)-" 2>/dev/null || true
   pkill -f "$CL attach --host stormhost" 2>/dev/null || true
   pkill -f "$CL linkd stormhost" 2>/dev/null || true
+  pkill -f "$CR link --remote-bin $RD/bin/cove-remote stormhost" 2>/dev/null || true
   # Bracketed patterns: they do not match this command's own shell.
   # Only this test's processes: its own cove-remote (not a live Cove's), its
   # holders, its marked session programs; never the remote shell running this.
-  $R "[ -f $RD/storm/sshd.pid ] && kill \$(cat $RD/storm/sshd.pid); for p in \$(pgrep -f '$RD/bin/cove-remote serve') \$(pgrep -f '[c]ove-link hold storm-') \$(pgrep -f '[:] cove-storm-prog'); do [ \$p = \$\$ ] || kill -KILL \$p; done; true" || true
+  # The processes show REMOTE_DIR resolved (a home behind a symlink: matched
+  # as given, 47 ssh-arm sessions were left on aws-dev).
+  $R "[ -f $RD/storm/sshd.pid ] && kill \$(cat $RD/storm/sshd.pid); for p in \$(pgrep -f \"\$(readlink -f $RD)/bin/cove-remote serve\") \$(pgrep -f '[c]ove-link hold (storm|echo)-') \$(pgrep -f '[:] cove-storm-prog'); do [ \$p = \$\$ ] || kill -KILL \$p; done; true" || true
 }
 trap cleanup EXIT
 trap 'exit 130' INT TERM HUP
