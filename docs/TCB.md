@@ -28,6 +28,7 @@ spec/LeanFacts.lean
 spec/MochiWasm.lean
 spec/Mochi/Shell/
 spec/Mochi/Crash/FS.lean
+spec/Mochi/Disk/IxWrite.lean
 spec/c/
 tools/linux/mochi-reads.c
 tools/wasm/uv_stubs.c
@@ -494,7 +495,11 @@ shim is trusted to keep this contract:
 
 * `mochi_mmap_open path`: maps the file read-only (`PROT_READ`, `MAP_SHARED`);
   `model` of the result is the file's bytes at open, and the size is fixed then.
-  An empty file maps nothing. Errors are `IO` errors naming the path.
+  The first 16 bytes (a table's header: magic and count) are copied at open and
+  every accessor reads them from that copy (C27-S1-R1): a landing rewrites the
+  count in place, and a `MAP_SHARED` mapping would otherwise see the new count
+  under its old size. An empty file maps nothing. Errors are `IO` errors naming
+  the path.
 * `size m` = `model.size`; `u8 m i` = byte `i`, 0 past the end; `u64 m i` = the
   little-endian u64 at `i` when `[i, i+8)` is inside, else 0; `slice m i n` =
   `model.extract i (i+n)` (bounds clamped; the only copy out of a mapping);
@@ -503,10 +508,15 @@ shim is trusted to keep this contract:
 * A `Nat` offset or length that is not a machine word is treated as past the end
   of any file (`UINT64_MAX`), which is what the bodies say.
 * The mapping lives as long as the Lean object; the finalizer unmaps it.
-* Assumption on the files: they are append-only while mapped, so the bytes
-  under the size do not change. Truncation (`mochi recover` cutting a torn tail)
-  happens only under the store lock before any mapping of that file is opened;
-  truncating a mapped file would make a later read past the new end a SIGBUS.
+* Assumptions on the files: past the first 16 bytes they are append-only while
+  mapped, so those bytes under the size do not change; the first 16 may be
+  rewritten, but not while a mapping of the file is being opened (writers and
+  `open` run under the store lock). A landing appends at the end of the file,
+  never over a torn tail a mapping may already cover. Truncation (recovery
+  cutting a torn tail) happens only under the store lock before any mapping of
+  that file is opened; truncating a mapped file would make a later read past the
+  new end a SIGBUS. No tool replaces a table in place (`cp` onto it truncates
+  first); copies and restores write a new file and rename it.
 
 Tests: `mmapcheck` compares every accessor with its Lean body (through
 `sliceRef`, proved equal to the body, because Lean's runtime `ByteArray.extract`
@@ -514,7 +524,23 @@ panics on offsets that are not machine words) on random, truncated and
 bit-flipped files and on the stores' files, and `changeAtM` with the loaded
 state for every change of Cove and Mochi; mutating the shim's bounds makes it
 fail. `tools/mmap/mmap_asan.sh` builds the shim with AddressSanitizer and
-UndefinedBehaviorSanitizer and drives every entry point over the same files.
+UndefinedBehaviorSanitizer and drives every entry point over the same files,
+and over 200 mappings whose file then has its header rewritten and bytes
+appended (`live`: every read must still give the bytes at open; the shim before
+the header copy fails it).
+
+The per-landing writer (`spec/Mochi/Disk/IxWrite.lean`, C27 S1 M7) is shell,
+unverified like `Mochi/Shell/Store.lean`, and uses only that shell's calls
+(`writePath`, `fsyncPath`, `truncatePath`). The protocol it follows is proved in
+`Mochi/Disk/TabCrash.lean` in the crash model (`pinv_step`, `pinv_crash`,
+`pinv_recover`): it appends the right cells at the end, `fsync`s, writes the
+header keeping the magic, `fsync`s; after any failure it never writes that file
+again and rebuilds it into a new file renamed over it; recovery, under the store
+lock before any mapping, keeps the whole rows present. Trusted: that its calls
+are these (the model's `Step`s), and that the cells it appends are the next
+cells of the tables rebuilt from the store (`mmapcheck writer` compares the
+files with the rebuilt tables after random landings and injected crashes on
+Cove and Mochi).
 
 ## Test drivers (not shipped)
 

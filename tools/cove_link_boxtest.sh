@@ -53,7 +53,7 @@ start)
 mark)
   date +%s > "$W/mark.time"
   ssh "$SSHH" "cat /proc/sys/kernel/random/boot_id; for s in $SESS; do printf '%s ' \$s; cat $HDIR/\$s/ring/reserved; done" > "$W/mark.host"
-  for s in $SESS; do clean $s | grep -c '' > "$W/$s.marklines"; done
+  for s in $SESS; do clean $s | grep -c '^\[cove-link: session restarted\]$' > "$W/$s.markrestarts" || true; done
   cat "$W/mark.host"
   ;;
 simreboot)
@@ -86,8 +86,8 @@ check)
     pid=$(cat "$W/$s.pid")
     kill -0 "$pid" 2>/dev/null && ok "$s: the attach on this Mac never ended (pid $pid)" || bad "$s: the attach ended: $(clean $s | tail -2 | tr '\n' ' ')"
     grep -q "^hold $s [0-9]" "$W/check.host" && ok "$s: a holder on the host" || bad "$s: no holder on the host"
-    n=$(clean $s | grep -c '^\[cove-link: session restarted\]$' || true)
-    [ "$n" -ge 1 ] && ok "$s: '[cove-link: session restarted]' seen $n time(s)" || bad "$s: no restart marker"
+    n=$(clean $s | grep -c '^\[cove-link: session restarted\]$' || true); m=$(cat "$W/$s.markrestarts" 2>/dev/null || echo 0)
+    [ "$n" -gt "$m" ] && ok "$s: '[cove-link: session restarted]' since the mark ($m before, $n now)" || bad "$s: no new restart marker since the mark ($m before, $n now)"
     old=$(grep "^$s " "$W/mark.host" 2>/dev/null | awk '{print $2}'); new=$(sed -n "s/^res $s //p" "$W/check.host" | awk '{print $1}')
     [ -n "$old" ] && [ "${new:-0}" -ge "$old" ] && ok "$s: ring reservation $old then $new (no offset reused)" || bad "$s: reservation $old then $new"
   done

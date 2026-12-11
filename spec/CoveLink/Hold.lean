@@ -486,6 +486,9 @@ def hold (sess : String) (cwd : String) (rows cols : UInt16) (argv : Array Strin
   let me ← getUid
   let st ← Std.Mutex.new ({ tx := tx0 } : State)
   let run := (← IO.monoNanosNow) / 1000 + 1
+  -- Tests only: a given run id (a reboot restarts the monotonic clock, so a new run's id can be lower).
+  let run ← if (← IO.getEnv "COVE_LINK_TEST") == some "1" then
+      pure (((← IO.getEnv "COVE_LINK_TEST_RUN").bind String.toNat?).getD run) else pure run
   -- The pty: output into the ring (and its files), then out to the clients; EOF is the exit.
   let _ ← IO.asTask (prio := .dedicated) do
     let mut first := true
@@ -593,6 +596,12 @@ def hold (sess : String) (cwd : String) (rows cols : UInt16) (argv : Array Strin
                       if !x.ready || x.inc < inc then
                         -- A new incarnation: start from where it is (a gap first if it is behind `lo`).
                         x := { x with ready := true, inc, acked := next, sent := next, rtxAt := now, exitAt := 0 }
+                        -- And tell it this run's input position at once: an attach that
+                        -- typed into an earlier run (before a reboot) starts its input
+                        -- afresh now, not at its first keystroke here, which it would
+                        -- take for the old run's and drop (tools/cove_link_reboot_sim.sh).
+                        let r := s0.inRxs.getD inc { rx := { inc := run } }
+                        x := { x with owed := some (r.rx.inc, r.rx.next, now) }
                       else if x.inc == inc && x.acked < next && next ≤ tx.hi then
                         -- A round-trip sample, if this ack covers the timed offset.
                         if let some (o, t) := x.probe then

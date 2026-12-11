@@ -392,11 +392,11 @@ the table, a refresh across several heads reads the merged state's open landings
 from the table extended by the merge (`planOnBRR`, C27-P4; `planOnBRR_eq`: `planOnBR`'s plan).
 A retry's state before its landing is taken from `kept`, the snapshot before the
 last landing with that landing's batch, when it is that landing's (`planOnXK`,
-C27-P3-D; `planOnXK_eq`: `planOnXH`'s plan, as `kept` describes the snapshot: the
+C27-P3-D; a P4 retry recognised from it too, `planOnXKP_eq`; `planOnXK_eq`: `planOnXH`'s plan, as `kept` describes the snapshot: the
 daemon's next snapshot is `S0.after p`, `daemon_snaps`, and `PreK.ofSnap_ok`). -/
 def mkOf (prov : Bool) : Option (List (ChangeId × List Flag)) → Option PreK → Nat → Req → SnapB → Plan
-  | some rows, kept => planOnXK prov (some rows) kept (planOnBRR prov rows)
-  | none, kept => planOnXK prov none kept (planOnBH prov)
+  | some rows, kept => planOnXKP prov (some rows) kept (planOnBRR prov rows)
+  | none, kept => planOnXKP prov none kept (planOnBH prov)
 
 /-- Interpret the daemon machine on the worker thread. `cur` is the landing
 being answered. A landing is planned with `mk rows`, `rows` the table of the

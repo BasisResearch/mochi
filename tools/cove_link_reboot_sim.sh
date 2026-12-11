@@ -30,7 +30,7 @@ D=$COVE_LINK_DIR
 export COVE_LINK_TEST=1 COVE_LINK_TEST_LOSS=$LOSS
 if [ "$(id -u)" = 0 ]; then ASME=""; else ASME="sudo -n -u $(id -un)"; fi
 inns() { ns=$1; shift; if [ -n "$ns" ]; then sudo -n ip netns exec "$ns" $ASME env HOME="$HOME" PATH="$PATH" \
-  COVE_LINK_DIR="$COVE_LINK_DIR" COVE_LINK_TEST=1 COVE_LINK_TEST_LOSS="$LOSS" TERM="${TERM:-xterm}" "$@"; else "$@"; fi; }
+  COVE_LINK_DIR="$COVE_LINK_DIR" COVE_LINK_TEST=1 COVE_LINK_TEST_LOSS="$LOSS" COVE_LINK_TEST_RUN="${COVE_LINK_TEST_RUN:-}" TERM="${TERM:-xterm}" "$@"; else "$@"; fi; }
 cleanup() {
   [ -n "${W:-}" ] && kill $W 2>/dev/null || true
   pkill -9 -f "cove-link attach --host $H " 2>/dev/null || true
@@ -49,11 +49,13 @@ daemon() { inns "$HOSTNS" "$BIN" daemon --bind $BIND --port $PORT --allow-any >>
 att() { inns "$CLIENTNS" "$BIN" attach --host $H --addr $BIND --port $PORT "$@"; }
 now_ms() { python3 -c 'import time; print(int(time.time()*1000))'; }
 
+[ -n "${RUNDOWN:-}" ] && export COVE_LINK_TEST_RUN=900000000000
 daemon
+unset COVE_LINK_TEST_RUN
 sleep 0.3
 # An agent-like program: a numbered line every 0.1 s, and what is typed, echoed.
 PROG=": cove-reboot-prog-$$; trap 'kill 0' EXIT HUP TERM; (i=1; while echo n:\$i; do i=\$((i+1)); sleep 0.1; done) & while read l; do echo got:\$l; done"
-{ sleep 4
+{ sleep 2; printf 'before1\r'; sleep 1; printf 'before2\r'; sleep 1
   # The "reboot": everything on the host side at once, -9.
   # (The program by its holder: its pty session. By its text, the pattern
   # matched the attach too, whose command line carries it.)
@@ -71,8 +73,11 @@ PROG=": cove-reboot-prog-$$; trap 'kill 0' EXIT HUP TERM; (i=1; while echo n:\$i
   read res bootid < "$R/reserved"; echo "$res simulated-earlier-boot" > "$R/reserved"
   sleep $DOWN
   now_ms > "$D/up"
+  # RUNDOWN=1: the new holder's run id lower than the old one's, as after a real
+  # reboot (the monotonic clock starts again); the first holder had a high one.
+  [ -n "${RUNDOWN:-}" ] && export COVE_LINK_TEST_RUN=1000
   daemon
-  sleep 8; printf 'after\r'; sleep 3; printf '\035d'; sleep 1; } |
+  sleep 4; printf 'first\r'; sleep 4; printf 'after\r'; sleep 3; printf '\035d'; sleep 1; } |
   att --create $S -- sh -c "$PROG" > "$D/out" 2>&1 &
 A=$!
 # How long from the daemon's start to the session back at the client (the marker).
@@ -92,7 +97,8 @@ nb=$(wc -l < "$D/before"); na=$(wc -l < "$D/after")
 [ "$na" -gt 10 ] && seq 1 "$na" | cmp -s - "$D/after" || fail "2: new output not 1..n once in order ($na lines): $(head -3 "$D/after" | tr '\n' ' ')"
 ok "2: old output 1..$nb once, in order; then the marker; the new program's 1..$na once, in order"
 [ "$(grep -c '^got:after$' "$D/clean")" = 1 ] || fail "3: keystroke after the restart: $(grep -c '^got:after$' "$D/clean") times"
-ok "3: a keystroke typed after the restart reached the new program, once"
+[ "$(grep -c '^got:first$' "$D/clean")" = 1 ] || fail "3: the first line typed after the restart: $(grep -c '^got:first$' "$D/clean") times"
+ok "3: the first line typed after the restart, and a later one, each reached the new program once"
 kill $W 2>/dev/null || true
 ok "4: back at the client $(cat "$D/rec" 2>/dev/null || echo '?') ms after the daemon started again"
 echo "cove-link reboot (simulated): all checks passed"

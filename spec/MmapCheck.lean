@@ -4,6 +4,7 @@ import Mochi.Disk.IxSearch
 import Mochi.Disk.DepsTab
 import Mochi.Disk.Reads
 import Mochi.Disk.KeyTab
+import Mochi.Disk.IxWrite
 
 /-!
 `mmapcheck`: the mmap shim's differential test (test driver, not shipped).
@@ -322,6 +323,106 @@ def keysTime (out : String) (path : String) : IO UInt32 := do
   IO.println s!"open {(t1 - t0) / 1000} us; writers of one path {(t2 - t1) / 1000} us; peak RSS {← peakKB} kB"
   return 0
 
+/-- Memory of this process: peak, resident, anonymous and file-backed resident (kB). -/
+def memLine : IO String := do
+  let s ← IO.FS.readFile "/proc/self/status" <|> pure ""
+  let get := fun (k : String) => Id.run do
+    for l in s.splitOn "\n" do
+      if l.startsWith k then return ((l.drop k.length).trim.takeWhile Char.isDigit).toString
+    return "?"
+  return s!"peak {get "VmHWM:"} rss {get "VmRSS:"} anon {get "RssAnon:"} file {get "RssFile:"} kB"
+
+/-- One change shown, with memory after each stage. -/
+def showMem (dir ixPath : String) (which : String) : IO UInt32 := do
+  IO.println s!"start: {← memLine}"
+  let om ← Mmap.open s!"{dir}/.mochi/objects"
+  let xm ← Mmap.open ixPath
+  IO.println s!"opened: {← memLine}"
+  let rows := xm.u64 8 / 3
+  let i := if which == "first" then cellM xm 0 else cellM xm (3 * (rows - 1))
+  match lookupM xm i with
+  | none => IO.println "not found"; return 1
+  | some (off, len) =>
+    IO.println s!"change {i}: payload {len} bytes at {off}; looked up: {← memLine}"
+    let sl := om.slice off len
+    IO.println s!"sliced {sl.size}: {← memLine}"
+    match decodeB cobjB sl with
+    | none => IO.println "undecodable"; return 1
+    | some o =>
+      IO.println s!"decoded ({o.deps.length} deps): {← memLine}"
+      return 0
+
+/-- A crash during a landing: each table cut at a random byte within what that
+landing appended (from `before`), its count bytes scrambled (`PInv`: a prefix of
+the right bytes, any count). -/
+def crashTabs (t : IxTabs) (before : List Nat) (r : Rng) : IO Rng := do
+  let mut r := r
+  for (p, lo) in [t.ix, t.span, t.deps].zip before do
+    let b ← IO.FS.readBinFile p
+    let (r1, a) := r.next; let (r2, c) := r1.next; r := r2
+    let keep := lo + a % (b.size - lo + 1)
+    let _ ← truncatePath p keep.toUInt64
+    let _ ← writePath p ((b.extract 0 8) ++ (u64s c).toByteArray) 0
+  return r
+
+/-- Simulated landings on a store's tables, with crashes and recoveries between them. -/
+def writerTest (dir out : String) (seed : Nat) : IO UInt32 := do
+  let ob ← IO.FS.readBinFile s!"{dir}/.mochi/objects"
+  let lb ← IO.FS.readBinFile s!"{dir}/.mochi/log"
+  let ix := ixL ob lb
+  let L := depsList ob ix
+  let mut r : Rng := ⟨(seed.toUInt64 + 1) * 0x9E3779B97F4A7C15⟩
+  for _ in [0:8] do r := r.next.1
+  let (r1, a) := r.next; r := r1
+  -- start somewhere in the last 600 changes (Cove) or anywhere (smaller stores)
+  let span := min ix.length 600
+  let cut0 := ix.length - a % (span + 1)
+  let some t0 ← buildTabs out (ix.take cut0) (L.take cut0) | IO.println "build failed"; return 1
+  let mut t := t0
+  let mut landings := 0
+  let mut crashes := 0
+  let mut rebuilds := 0
+  let t0n ← IO.monoNanosNow
+  while t.rows < ix.length do
+    let (r2, b) := r.next; r := r2
+    if b % 5 == 0 then
+      let before ← [t.ix, t.span, t.deps].mapM fun (p : String) => do return (← IO.FS.readBinFile p).size
+      let k := 1 + (b / 7) % 6
+      if let some t' ← extendTabs t ((ix.drop t.rows).take k) ((L.drop t.rows).take k) then t := t'
+      r ← crashTabs t before r
+      crashes := crashes + 1
+      match ← recoverTabs out with
+      | some t' => t := t'
+      | none =>
+        rebuilds := rebuilds + 1
+        let some t' ← buildTabs out (ix.take t.rows) (L.take t.rows) | return 1
+        t := t'
+    else
+      let k := 1 + (b / 7) % 6
+      let nix := (ix.drop t.rows).take k
+      let nL := (L.drop t.rows).take k
+      match ← extendTabs t nix nL with
+      | some t' => t := t'; landings := landings + 1
+      | none =>
+        rebuilds := rebuilds + 1
+        let some t' ← buildTabs out (ix.take (t.rows + nix.length)) (L.take (t.rows + nix.length)) | return 1
+        t := t'
+  let t1n ← IO.monoNanosNow
+  let ok1 := (← IO.FS.readBinFile t.ix) == encIx ix
+  let ok2 := (← IO.FS.readBinFile t.span) == encIx (spanRows 0 L)
+  let ok3 := (← IO.FS.readBinFile t.deps) == encTM tabMagic (flatDeps L)
+  let xm ← Mmap.open t.ix; let om ← Mmap.open s!"{dir}/.mochi/objects"
+  let dx ← Mmap.open t.span; let ex ← Mmap.open t.deps
+  let mut bad := 0
+  match FState.loadB ob lb with
+  | .error _ => bad := bad + 1
+  | .ok st =>
+    for i in st.storeOrder.toList.take 300 ++ st.storeOrder.toList.reverse.take 300 do
+      if (changeAtMS om xm i).map (·.id) != st.changes[i]?.map (·.id) then bad := bad + 1
+      if depsAtM dx ex i != Agent.depsOf st i then bad := bad + 1
+  IO.println s!"writer: start {cut0}/{ix.length} changes, {landings} landings, {crashes} crashes recovered, {rebuilds} rebuilds; files = rebuilt tables: {ok1} {ok2} {ok3}; 600 reads vs loaded state: {bad} differ; {(t1n - t0n) / 1000000} ms"
+  return if ok1 && ok2 && ok3 && bad == 0 then 0 else 1
+
 def mmapMain (args : List String) : IO UInt32 := do
   match args with
   | "files" :: fs =>
@@ -370,6 +471,8 @@ def mmapMain (args : List String) : IO UInt32 := do
   | ["keys", nStr, dir] => keysRandom nStr.toNat! dir
   | ["keystore", dir, out] => keysStore dir out
   | ["keytime", out, p] => keysTime out p
+  | ["showmem", dir, ix, which] => showMem dir ix which
+  | ["writer", dir, out, seed] => writerTest dir out seed.toNat!
   | ["write-ixs", dir, out] =>
     let ob ← IO.FS.readBinFile s!"{dir}/.mochi/objects"
     let lb ← IO.FS.readBinFile s!"{dir}/.mochi/log"

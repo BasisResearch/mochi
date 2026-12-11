@@ -128,4 +128,31 @@ theorem priorLandingW_hint {o l : Bytes} {st st2 : FState} (hl : FState.load o l
   unfold priorLanding priorLandingW
   simp only [p4LandedOn_hint hl he]
 
+/-- The hint is the replay, or the state before the landing, which the replay is
+with its objects. -/
+theorem preHint_cases {o l : Bytes} {st st2 : FState} (hl : FState.load o l = .ok st)
+    {xs ys : List Bytes} (he : st.extend xs ys = .ok st2) (cid i : ChangeId) :
+    preHint st st2 cid i = preSt st2 i ∨
+      (preHint st st2 cid i = some st ∧ preSt st2 i = some { st with objs := st2.objs }) := by
+  unfold preHint
+  split
+  · next x y hd =>
+    split
+    · next hc =>
+      simp only [Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true'] at hc
+      obtain ⟨⟨rfl, hn⟩, hy, hx⟩ := hc
+      exact .inr ⟨rfl, preSt_hint hl he hn hd hy hx⟩
+    · exact .inl rfl
+  · exact .inl (by simp)
+
+/-- The theorems P4 restored, for a retry's reply, from the hint: the same. -/
+theorem p4Dropped_hint {o l : Bytes} {st st2 : FState} (hl : FState.load o l = .ok st)
+    {xs ys : List Bytes} (he : st.extend xs ys = .ok st2) (cid : ChangeId)
+    (files : List (List String × Bytes)) (b : Base) (c : ChangeId) :
+    p4Dropped st2 (preHint st st2 cid) files b c = p4Dropped st2 (preSt st2) files b c := by
+  unfold p4Dropped
+  rcases preHint_cases hl he cid c with h | ⟨h1, h2⟩
+  · rw [h]
+  · rw [h1, h2]; rfl
+
 end Mochi.Impl.Agent

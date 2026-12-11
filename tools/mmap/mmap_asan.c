@@ -101,10 +101,54 @@ static long check(const char *p) {
   return bad;
 }
 
+/* C27-S1-R1: a mapping opened before a landing rewrites the header in place
+   (and appends) still reads the header, and everything else, as at open. */
+#include <fcntl.h>
+#include <unistd.h>
+static long live(const char *dir) {
+  char p[4096]; snprintf(p, sizeof p, "%s/live", dir);
+  long bad = 0;
+  for (int t = 0; t < 200; t++) {
+    uint64_t n = next() % 64;
+    unsigned char B[64]; for (uint64_t j = 0; j < n; j++) B[j] = (unsigned char)next();
+    FILE *f = fopen(p, "wb"); fwrite(B, 1, n, f); fclose(f);
+    lean_object *path = lean_mk_string(p);
+    lean_object *r = mochi_mmap_open(path, lean_io_mk_world());
+    lean_object *m = lean_io_result_get_value(r); lean_inc(m); lean_dec(r);
+    int fd = open(p, O_WRONLY);
+    unsigned char junk[24]; for (int j = 0; j < 24; j++) junk[j] = (unsigned char)next();
+    if (pwrite(fd, junk, n < 16 ? n : 16, 0) < 0) bad++;
+    if (pwrite(fd, junk, 24, (off_t)n) < 0) bad++;
+    close(fd);
+    for (uint64_t i = 0; i < n + 9; i++) {
+      lean_object *ni = nat(i);
+      if (mochi_mmap_u8(m, ni) != (i < n ? B[i] : 0)) bad++;
+      uint64_t v = natv(mochi_mmap_u64(m, ni)), ref = 0;
+      if (n >= 8 && i <= n - 8) for (int k = 7; k >= 0; k--) ref = (ref << 8) | B[i + k];
+      if (v != ref) bad++;
+      for (uint64_t l = 0; l < 20; l += 3) {
+        lean_object *nl = nat(l);
+        lean_object *s = mochi_mmap_slice(m, ni, nl);
+        uint64_t st, len; clampref(n, i, l, &st, &len);
+        if (lean_sarray_size(s) != len || (len && memcmp(lean_sarray_cptr(s), B + st, len))) bad++;
+        if (!mochi_mmap_eq(m, ni, nl, s)) bad++;
+        lean_dec(s); lean_dec(nl);
+      }
+      lean_dec(ni);
+    }
+    if (natv(mochi_mmap_size(m)) != n) bad++;
+    lean_dec(m); lean_dec(path); remove(p);
+  }
+  printf("live: 200 mappings with the header rewritten and bytes appended after open, %ld mismatches\n", bad);
+  return bad;
+}
+
 int main(int argc, char **argv) {
   lean_initialize_runtime_module();
   long bad = 0;
-  if (argc >= 4 && strcmp(argv[1], "random") == 0) {
+  if (argc >= 3 && strcmp(argv[1], "live") == 0) {
+    bad += live(argv[2]);
+  } else if (argc >= 4 && strcmp(argv[1], "random") == 0) {
     int N = atoi(argv[2]);
     char p[4096];
     for (int k = 0; k < N; k++) {

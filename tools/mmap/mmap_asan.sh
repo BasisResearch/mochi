@@ -11,4 +11,5 @@ $cc -O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-re
   -L "$lean/lib/lean" -lleanshared -Wl,-rpath,"$lean/lib/lean" -o "$out/mmap_asan"
 mkdir -p "$out/rnd"
 "$out/mmap_asan" random 2000 "$out/rnd"
+"$out/mmap_asan" live "$out/rnd"
 [ $# -eq 0 ] || "$out/mmap_asan" "$@"

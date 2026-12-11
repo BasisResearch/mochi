@@ -1,6 +1,7 @@
 import Mochi.Impl.Agent.RetryR
 import Mochi.Hot.RetryH
 import Mochi.Impl.Fast.LoadAppend
+import Mochi.Impl.Agent.PreHint
 
 /-!
 # C27-P3-D (B): the state before a landing, from the snapshot before it
@@ -166,5 +167,100 @@ theorem retryFixK_eq {kept : Option PreK} {o l : Bytes} (hK : PreOK kept o l) (h
   unfold retryFixK retryFixH
   simp only [hp, retryFields_W]
   cases hot <;> cases cmd <;> (try cases rows) <;> rfl
+
+/-! ## A P4 retry's check from the kept state (D17 follow-up)
+
+Recognising a retried landing that P4 rewrote needs the state before that
+landing (`priorLandingW`, `p4Dropped`), which `preSt` gets by replaying the log.
+When the landing is the kept batch's, that state is the kept one (`preHint`,
+`priorLandingW_hint`, `p4Dropped_hint`); `retryFixKP` takes it from there, and
+`retryFixKP_eq`: whenever the kept state describes the store and `st` is its
+load, it is `retryFixK`. -/
+
+/-- The id the log's last record lands (0 when it is not a landing). -/
+def lastLand (st : FState) : ChangeId :=
+  match st.log.getLast? with
+  | some (.land c) => c
+  | _ => 0
+
+/-- The state before a landing, for the retry check: from the kept state
+(`preHint`, which itself falls back to the replay) or the replay (`preSt`). -/
+def preKH (kept : Option PreK) (st : FState) : ChangeId → Option FState :=
+  match kept with
+  | some k => preHint k.st0 st (lastLand st)
+  | none => preSt st
+
+/-- `retryActsH` with the state before the landing from `pre`. -/
+def retryActsHW (pre : ChangeId → Option FState) (inp : Input) (json : Bool) (ws dir : String) (o l : Bytes)
+    (st : FState) (b : Base) (c : ChangeId) (extraH extra : Extra) : List Action :=
+  if (storePrefix o l c).2 == l then
+    (if json then [] else match b with
+      | .change _ => [say s!"change {c} submitted\n", say s!"change {c} landed\n"]
+      | .head _ => [say s!"change {c} landed\n"]) ++
+    landReplyOfO inp json ws dir c extraH (p4Dropped st pre inp.files b c) true
+      (reportDataOnH st (HotIx.build st) c)
+  else retryActs inp json ws dir o l b c extra
+
+def retryFixKP (hot : Bool) (rows : Option (List (ChangeId × List Flag))) (kept : Option PreK) (cmd : ACmd)
+    (inp : Input) (o l : Thunk Bytes) (st : FState) : Option (List Action) :=
+  if !hot then retryFix cmd inp o l st else
+  let json := cmd.json
+  let pre := preKH kept st
+  match cmd with
+  | .land ws ag it rd _ =>
+    let dir := wsDir ws
+    if (splitPath dir).contains ".mochi" then none else
+    match Base.parse inp.base with
+    | none => none
+    | some b =>
+      (priorLandingW st pre (ag.getD (wsId ws)) it b inp.files).map fun c =>
+        let ex := retryFieldsW inp json (preK kept o l c) b rd fun _ _ _ _ => ([], [], exitOk)
+        retryActsHW pre inp json (wsId ws) dir o.get l.get st b c ex ex
+  | .resolve ids ws it rd _ =>
+    match rows with
+    | none => retryFix cmd inp o l st
+    | some rows =>
+    let dir := wsDir ws
+    if (splitPath dir).contains ".mochi" then none else
+    match Base.parse inp.base with
+    | none => none
+    | some b =>
+      let rit := (if it.isEmpty then "" else it ++ "; ") ++ "resolve " ++ " ".intercalate ids
+      (priorLandingW st pre (wsId ws) rit b inp.files).map fun c =>
+        let pk := preK kept o l c
+        retryActsHW pre inp json (wsId ws) dir o.get l.get st b c
+          (retryFieldsW inp json pk b rd (resolveExtraR rows inp.now (wsId ws) ids))
+          (retryFieldsW inp json pk b rd (resolveExtra inp.now (wsId ws) ids))
+  | _ => none
+
+theorem preKH_ok {kept : Option PreK} {o l : Bytes} {st : FState} (hK : PreOK kept o l)
+    (hl : FState.load o l = .ok st) :
+    (∀ ag it b files, priorLandingW st (preKH kept st) ag it b files = priorLanding st ag it b files) ∧
+    (∀ files b c, p4Dropped st (preKH kept st) files b c = p4Dropped st (preSt st) files b c) := by
+  cases kept with
+  | none => exact ⟨fun _ _ _ _ => rfl, fun _ _ _ => rfl⟩
+  | some k =>
+    obtain ⟨o0, h0, ho, hl'⟩ := hK k rfl
+    have he : k.st0.extend k.xs k.ys = .ok st := by
+      have := load_append h0 k.xs k.ys
+      rw [← ho, ← hl', hl] at this; exact this.symm
+    exact ⟨fun ag it b files => priorLandingW_hint h0 he _ ag it b files,
+      fun files b c => p4Dropped_hint h0 he _ files b c⟩
+
+theorem retryActsHW_eq {pre : ChangeId → Option FState} {st : FState}
+    (h : ∀ files b c, p4Dropped st pre files b c = p4Dropped st (preSt st) files b c)
+    (inp : Input) (json : Bool) (ws dir : String) (o l : Bytes) (b : Base) (c : ChangeId) (extraH extra : Extra) :
+    retryActsHW pre inp json ws dir o l st b c extraH extra = retryActsH inp json ws dir o l st b c extraH extra := by
+  unfold retryActsHW retryActsH; rw [h]; rfl
+
+/-- **With a kept state that describes the store, and `st` its load, it is `retryFixK`.** -/
+theorem retryFixKP_eq {kept : Option PreK} {o l : Bytes} {st : FState} (hK : PreOK kept o l)
+    (hl : FState.load o l = .ok st) (hot : Bool) (rows : Option (List (ChangeId × List Flag)))
+    (cmd : ACmd) (inp : Input) :
+    retryFixKP hot rows kept cmd inp (Thunk.pure o) (Thunk.pure l) st =
+      retryFixK hot rows kept cmd inp (Thunk.pure o) (Thunk.pure l) st := by
+  obtain ⟨h1, h2⟩ := preKH_ok hK hl
+  unfold retryFixKP retryFixK
+  simp only [h1, retryActsHW_eq h2]
 
 end Mochi.Impl.Agent

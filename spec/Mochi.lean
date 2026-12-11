@@ -192,6 +192,8 @@ import Mochi.Hot.BootRows
 import Mochi.Hot.RetryK
 import Mochi.Remote.PlanXK
 import Mochi.Impl.Agent.PreHint
+import Mochi.Hot.KeyEnv
+import Mochi.Hot.SnapC
 import Mochi.Impl.Fast.LoadB
 import Mochi.Hot.BootRowsB
 import Mochi.Disk.ChangeIx
