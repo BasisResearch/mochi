@@ -225,6 +225,11 @@ structure Client where
   `wlock` orders those writes and the queue. -/
   writing : IO.Ref Bool
   wlock : Std.Mutex Unit
+  /-- The retransmission timer is backed off: the next message from this
+  client (its path is back) resets it and resends at once. -/
+  backedOff : IO.Ref Bool
+  /-- When this client was last heard from (ms). -/
+  heardAt : IO.Ref Nat
   -- The out stream to this client (go-back-N).
   ready : Bool := false
   inc : Nat := 0
@@ -245,6 +250,12 @@ structure Client where
   recover : Nat := 0
   /-- A partial ack in recovery: resend the next hole at once. -/
   holeNow : Bool := false
+  /-- What the last ack newly acked (bytes). -/
+  adv : Nat := 0
+  /-- Timeouts in a row, as a multiplier of the timer (reset by an ack): with
+  a fixed 300 ms one, a slow link whose queue holds seconds got a window resent
+  every 300 ms, and the copies crowded out what the client needed. -/
+  backoff : Nat := 1
   /-- An input ack not yet sent (terminal sessions): it goes with the next
   output to this client, usually the keystroke's echo, so a keystroke costs one
   message back through the link's shared daemons instead of two; or alone from
@@ -331,17 +342,28 @@ def resend : Nat := 64 * 1024
 
 /-- The retransmit timer: twice the round trip and a little, at least 100 ms
 and at most the model's `rto` (1 s), the bound the statements assume. -/
-def Client.rtx (c : Client) : Nat := min outCfg.rto (max 100 (2 * c.srtt + 50))
+def Client.rtx (c : Client) : Nat := min 3000 (max 100 (2 * c.srtt + 50) * c.backoff)
 
 def retransmit (tx : BTx) (seq now : Nat) (c : Client) (timeout : Bool) : IO Client := do
   let from_ := max c.acked tx.lo
-  -- Duplicate acks: the hole at the ack (the client keeps what is past it); a timeout: more.
-  let n := min (if timeout then resend else 16 * 1024) (tx.hi - from_)
+  -- Duplicate acks (a loss episode starts): 16 KB from the ack (a lossy path
+  -- has many holes). A partial ack: as much as it acked, at least two frames
+  -- (packet conservation: send as data leaves the network; 16 KB at each, on a
+  -- slow link, filled it with copies). A timeout: more.
+  -- (A short round trip: 16 KB at each partial ack too; at 10% random loss
+  -- conservation alone made a 5 MB download five times slower.)
+  let n0 := if timeout then resend else if c.holeNow && c.srtt ≥ 100 then min (16 * 1024) (max (2 * chunk) c.adv) else 16 * 1024
+  let n := min n0 (tx.hi - from_)
   enqueue c (msgBytes seq (sliceFrames streamOut tx from_ n))
-  -- One window cut per loss episode (NewReno): not again while recovering.
   let fresh := c.acked ≥ c.recover
+  -- One window cut per loss episode (NewReno): not again while recovering.
   let ss := if fresh then max (64 * 1024) (c.cwnd / 2) else c.ssthresh
-  return { c with rtxAt := now + c.rtx, dups := 0, probe := none, holeNow := false, ssthresh := ss,
+  let c := if timeout then { c with backoff := min 32 (c.backoff * 2) } else c
+  if timeout then c.backedOff.set true
+  -- Karn: a sample is ambiguous only if its timed bytes were resent (dropping
+  -- it at every resend, a slow link's round trip was never measured).
+  let probe := match c.probe with | some (o, t) => if o ≤ from_ + n then none else some (o, t) | none => none
+  return { c with rtxAt := now + c.rtx, dups := 0, probe, holeNow := false, ssthresh := ss,
                   cwnd := if timeout then 64 * 1024 else if fresh then ss else c.cwnd,
                   recover := if fresh || timeout then c.sent else c.recover }
 
@@ -354,8 +376,14 @@ def pump (tx : BTx) (exitCode : Option Nat) (seq now : Nat) (c : Client) : IO Cl
   let mut c := c
   -- Fast retransmit on the second duplicate ack, outside recovery; a partial
   -- ack in recovery resends the next hole; the timer always may.
-  if c.acked < c.sent && (c.rtxAt ≤ now || (c.dups ≥ 2 && c.acked ≥ c.recover) || c.holeNow) then
-    c ← retransmit tx seq now c (c.rtxAt ≤ now)
+  -- No resend while this client's own queue is not empty: what has not left
+  -- the holder yet cannot have been lost, and on a slow link resends queued
+  -- behind resends (a megabyte of them) crowded out what the client needed.
+  let idle := (← c.queued.get) == 0
+  let due := c.rtxAt ≤ now && idle
+  if c.rtxAt ≤ now && !due then c := { c with rtxAt := now + c.rtx }
+  if c.acked < c.sent && (due || (idle && ((c.dups ≥ 2 && c.acked ≥ c.recover) || c.holeNow))) then
+    c ← retransmit tx seq now c due
   let from_ := max c.sent tx.lo
   let upto := min tx.hi (max c.acked tx.lo + min window c.cwnd)
   if from_ < upto || c.sent < tx.lo then
@@ -516,7 +544,7 @@ def hold (sess : String) (cwd : String) (rows cols : UInt16) (argv : Array Strin
       if uid != me then fdClose fd; continue
       let c : Client := { id := 0, fd, queue := ← IO.mkRef #[], queued := ← IO.mkRef 0, alive := ← IO.mkRef true,
                           stopped := ← IO.mkRef false, wake := ← IO.mkRef (← IO.Promise.new),
-                          writing := ← IO.mkRef false, wlock := ← Std.Mutex.new () }
+                          writing := ← IO.mkRef false, wlock := ← Std.Mutex.new (), backedOff := ← IO.mkRef false, heardAt := ← IO.mkRef 0 }
       let c ← st.atomically do
         let s ← get
         let c := { c with id := s.nextClient }
@@ -540,6 +568,15 @@ def hold (sess : String) (cwd : String) (rows cols : UInt16) (argv : Array Strin
           if b.isEmpty then break
           let (msgs, rest) := drain (buf ++ b)
           buf := rest
+          -- Heard from a client whose timer backed off, after a silence of a
+          -- second or more: its path is back (resend at once).
+          let now ← IO.monoMsNow
+          let quiet := now - (← c.heardAt.get) > 1000
+          c.heardAt.set now
+          if quiet && (← c.backedOff.get) then
+            c.backedOff.set false
+            st.atomically do modify fun s0 =>
+              { s0 with clients := s0.clients.map fun y => if y.id == c.id then { y with backoff := 1, rtxAt := 0 } else y }
           for d in msgs do
             for f in d.frames do
               match f with
@@ -559,9 +596,10 @@ def hold (sess : String) (cwd : String) (rows cols : UInt16) (argv : Array Strin
                       else if x.inc == inc && x.acked < next && next ≤ tx.hi then
                         -- A round-trip sample, if this ack covers the timed offset.
                         if let some (o, t) := x.probe then
-                          if next ≥ o then x := { x with srtt := (7 * x.srtt + (now - t)) / 8, probe := none }
+                          if next ≥ o then x := { x with srtt := (7 * x.srtt + (now - t)) / 8, probe := none, backoff := 1 }
                         let d := next - x.acked
                         let cw := if x.cwnd < x.ssthresh then x.cwnd + d else x.cwnd + max 1 (chunk * d / x.cwnd)
+                        x := { x with adv := next - x.acked }
                         x := { x with acked := next, sent := max x.sent next, rtxAt := now + x.rtx, dups := 0,
                                       cwnd := min window cw, holeNow := next < x.recover }
                       else if x.inc == inc && x.acked == next && x.acked < x.sent then

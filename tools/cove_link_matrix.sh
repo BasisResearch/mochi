@@ -32,8 +32,9 @@ for part in $PARTS; do
     done; done ;;
   rate)
     for rate in 256kbit 1mbit; do
-      # 5 MB as base64 is 6.7 MB: about 210 s at 256 kbit/s, 55 s at 1 Mbit/s.
-      secs=120; [ $rate = 256kbit ] && secs=330
+      # 5 MB as base64 is 6.7 MB: about 210 s at 256 kbit/s, 55 s at 1 Mbit/s at
+      # best; the windows leave room for a slower sender to finish.
+      secs=200; [ $rate = 256kbit ] && secs=600
       run "rate=$rate burst=5MB" env NETEM="delay 10ms" RATE=$rate sh "$T" "$HOST" "$HIP" "$CR" "$CL" "$RD" echo 4 $secs off 5000000 8
     done ;;
   esac

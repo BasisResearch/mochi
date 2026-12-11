@@ -378,6 +378,33 @@ That closed 2.9 of the 3 ms on the box (both ends share its cores, which the lin
 
 **Local echo prediction** (`CoveLink/Predict.lean`; `cove-link attach --predict auto|on|off|force`, passed on by `cove-remote --predict`). `cove-remote`'s mosh-style predictor, ported to Lean: typed characters are shown at once through kitty's pre-edit overlay (OSC 7766) and dropped as the real echo arrives. With `auto` it shows once three predictions were confirmed and the echo takes 20 ms or more. Until the first echo is timed, a prediction waits up to 5 s for it (with 300 ms, as first ported, a link of 800 ms round trip never confirmed one). Keystrokes are sent before they are predicted, so prediction never delays one. Proved: `wrap_output` (the host's output passes through unchanged and whole, with at most an overlay before and one after it) and `wrap_at_ground` (an overlay is only written between escape sequences). Over the tailnet at 150 ms each way: perceived echo 0.1 ms median, real echo 341 ms (ssh 349 ms).
 
+**Kiran's cases, link against ssh, over the real tailnet** (2026-12-10; `tools/cove_link_matrix.sh`; MBP to aws-dev, `netem` on aws-dev's tailnet interface both ways; ssh is `cove-remote`'s ssh carrier to the same host). Echo: one session typing 5 keys a second for 30 s, median / p95 ms; "perceived" is with `--predict force` (the overlay shows the key at once). Recovery: 10 sessions, the network cut for 20 s, then time until every session echoes again.
+
+| each way, loss | ssh echo | link echo | link perceived | ssh recovery | link recovery |
+|---|---|---|---|---|---|
+| 150 ms, 0% | 361 / 555 | 329 / 411 | 0.2 | 6.7 s | 0.31 s |
+| 150 ms, 2% | 898 / 2731 | 337 / 450 | 0.2 / 0.3 | 8.2 s (810 keys lost) | 0.47 s |
+| 150 ms, 5% | 1536 / 3859 | 347 / 721 | 0.1 / 0.2 | 10.7 s (1409 lost) | 0.40 s |
+| 400 ms, 0% | 1227 / 4071 | 868 / 1625 | 0.2 / 0.3 | 12.4 s | 0.54 s |
+| 400 ms, 2% | 1868 / 4019 | 852 / 1715 | 0.2 / 0.3 | 16.3 s (1968 lost) | 0.36 s |
+| 400 ms, 5% | 2425 / 4473 (23 never answered) | 859 / 1521 | 0.1 / 0.3 | 14.6 s (2077 lost) | 0.73 s |
+
+The link lost and repeated no keystroke in any row, and needed no new handshake after a cut; ssh needed one each time, and dropped what was typed during the cut. ssh's own predictor (`cove-remote --predict`) shows its overlay too, but at 400 ms and 5% loss it stalled with the connection (perceived 2427 ms).
+
+**Slow links** (`RATE` caps on both ways plus 10 ms each way; 4 sessions typing, one of them printing 5 MB as base64, 6.7 MB, 8 s in): how long the burst takes, and the echo in the other three sessions meanwhile, median / p95 ms.
+
+| cap | ssh burst | link burst | ssh echo, other sessions | link echo, other sessions |
+|---|---|---|---|---|
+| 1 Mbit/s | 58.5 s | 148 s | 4292 / 4642 | 235 / 927 |
+| 256 kbit/s | 253 s | not done in 600 s | 2397 / 4480 | (no burst window: 575 / 2130 over the run, ssh 91 / 1566) |
+
+Typing next to a burst stays responsive on the link at 1 Mbit/s; over ssh they wait behind the burst. The burst itself is slower on the link at 1 Mbit/s, and at 256 kbit/s it does not finish: a risk on the board (L3), with its plan. Before the fixes below, the link finished neither (it stalled for good once the burst began).
+
+Fixed to get there (none of it in a proof; the daemons are relays and the holder's timing is not modelled):
+- **Pacing.** The least rate was 2 Mbit/s, above both links, so the sender overflowed the network's queue for good. Now: 32 kbit/s at least; pings every 250 ms; a back-off when the round trip grows past twice its least plus 100 ms; loss is taken for congestion only with the round trip up (a queue overflows full), so random loss does not hold the rate at its floor; one cut per window; and reports are judged over at least 10 datagrams (at a slow rate one report covered one datagram, and the rate never moved).
+- **No drops in the daemons.** A channel's queue past half its limit pauses reading its local end, which then waits in its socket's buffer, dropped, most of a burst and its retransmissions were lost, and the stream stalled behind its first hole with the keystrokes' echoes in it.
+- **The holder's retransmission.** No resend while the client's own queue is not empty (it cannot have been lost); the timer backs off until a round trip is measured, and a client heard from after a second's silence (its path is back) resets it; Karn's rule drops a round-trip sample only if its own bytes were resent (dropping it at every resend, a slow link's round trip was never measured); a partial ack resends 16 KB on a short round trip and as much as it acked on a long one (packet conservation); the timer may grow to 3 s. At 10% loss on one machine this also made a 2 MB bulk 1 to 6 s (was 12 to 16 s) and a forwarded 5 MB download 7 s (was 36 s).
+
 **Forwarded connections** (L4's transport; `CoveLink/Link.lean`, `CoveLink/Hold.lean`): `cove-link forward --host H --listen PORT --to ADDR:PORT` listens on 127.0.0.1:PORT. Each connection to it is a session on the host (`tcp` in the `opn` spec) whose holder connects to ADDR:PORT there. The connection's bytes are its program's input and output:
 - **Output is reliable, not graced.** The ring holds the server back instead of dropping. A gap would be an error (exit 253), and there is none.
 - **Input ends with an `eof` frame** (new: `eof sess n`, codec proved by the same `decode_encode`). The holder half-closes the connection once its input has arrived up to `n`.

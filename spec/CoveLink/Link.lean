@@ -240,6 +240,13 @@ structure LinkSt where
   rptHi : Nat := 0
   rptCount : Nat := 0
   rtt : Nat := 200
+  /-- The last round trip measured, and the least lately (it creeps up toward
+  later samples, so a longer path is learnt): their gap is the queue the link
+  is building in the network. -/
+  lastRtt : Nat := 0
+  minRtt : Nat := 0
+  /-- The sequence number when the rate was last cut. -/
+  cutSeq : Nat := 0
   pingAt : Nat := 0
   rptAt : Nat := 0
   helloAt : Nat := 0
@@ -266,7 +273,7 @@ def LinkSt.turns (L : LinkSt) (now : Nat) : LinkSt × Array ByteArray := Id.run 
   let mut L := L
   -- Refill the token bucket.
   let dt := now - L.fillAt
-  L := { L with tokens := min (L.tokens + (L.rate * dt / 1000 : Nat)) (max 64000 (L.rate / 20) : Nat), fillAt := now }
+  L := { L with tokens := min (L.tokens + (L.rate * dt / 1000 : Nat)) (max 4000 (L.rate / 20) : Nat), fillAt := now }
   let mut out : Array ByteArray := #[]
   let mut cur : Array Frame := #[]
   let mut curLen := 0
@@ -305,22 +312,43 @@ def LinkSt.turns (L : LinkSt) (now : Nat) : LinkSt × Array ByteArray := Id.run 
   (L, out) := flush L cur out
   return ({ L with limited := limited || L.limited }, out)
 
-/-- AIMD on a report from the peer. -/
+/-- The least pacing rate, bytes per second (32 kbit/s): below any link a
+terminal is used over. (It was 250000, 2 Mbit/s: on a 1 Mbit/s or 256 kbit/s
+link the sender overflowed the network's queue for good, and most of a burst
+was lost and resent.) -/
+def rateMin : Nat := 4000
+
+/-- AIMD on a report from the peer, and a back-off on a queue building. -/
 def LinkSt.onReport (L : LinkSt) (hi count : Nat) : LinkSt :=
   let sent := hi - L.rptHi
   let got := count - L.rptCount
+  -- Judged over at least 10 datagrams: fewer are left to add up with the
+  -- next report (judging and forgetting them, a slow link's rate never moved).
+  if sent < 10 then L else
   let L := { L with rptHi := max L.rptHi hi, rptCount := max L.rptCount count }
-  if sent < 10 then L
-  else if got * 100 < sent * 95 then { L with rate := max 250000 (L.rate * 6 / 10), limited := false }
-  else if L.limited then { L with rate := min 200000000 (L.rate + max 250000 (L.rate / 8)), limited := false }
-  else L
+  -- One cut per window: none again until the reports cover datagrams sent
+  -- after it (a queue drains slowly, and every report meanwhile would cut).
+  let canCut := hi ≥ L.cutSeq
+  -- Loss is taken for congestion only with a queue building (the round trip
+  -- past its least): an overflowing queue is full first. Random loss on a
+  -- lossy path is not (cut for it, 10% loss held the rate at its floor).
+  let queued := L.minRtt == 0 || L.lastRtt > L.minRtt * 3 / 2 + 30
+  if canCut && queued && got * 100 < sent * 95 then { L with rate := max rateMin (L.rate * 6 / 10), limited := false, cutSeq := L.seq }
+  -- A queue building in the network (the round trip well past its least):
+  -- back off before the queue overflows. A slow link's queue holds seconds.
+  else if canCut && L.minRtt > 0 && L.lastRtt > 2 * L.minRtt + 100 then
+    { L with rate := max rateMin (L.rate * 8 / 10), limited := false, cutSeq := L.seq }
+  else if !canCut then { L with limited := false }
+  else if L.limited && (L.minRtt == 0 || L.lastRtt ≤ L.minRtt * 3 / 2 + 30) then
+    { L with rate := min 200000000 (L.rate + max rateMin (L.rate / 8)), limited := false }
+  else { L with limited := false }
 
 
 def LinkSt.dump (L : LinkSt) (who : String) : IO Unit := do
   let mut cs := []
   for c in L.chans do
     cs := cs ++ [s!"[{c.id} q={c.pending} in={c.fromLocal} drop={c.dropped} sent={c.cr.sent} acked={c.cr.acked} recvd={c.recvd} granted={c.granted} local={← c.loc.alive.get}/{← c.loc.queued.get}/{← c.loc.written.get}]"]
-  IO.eprintln s!"{who} rate={L.rate} tok={L.tokens} rtt={L.rtt} seq={L.seq} rx={L.rxCount}/{L.rxHi} {cs}"
+  IO.eprintln s!"{who} rate={L.rate} tok={L.tokens} rtt={L.rtt} last={L.lastRtt} min={L.minRtt} seq={L.seq} rx={L.rxCount}/{L.rxHi} {cs}"
 
 /-- Timers: hello, pings, reports, credit grants, the credit timeout, `opn`
 repeats. -/
@@ -330,8 +358,10 @@ def LinkSt.tick (L : LinkSt) (now : Nat) (mac : Bool) : IO LinkSt := do
     L.dump (if mac then "linkd" else "daemon")
     L := { L with dumpAt := now + 1000 }
   if L.helloAt ≤ now then
-    L := { L with ctl := (if mac then L.ctl.push (.hello L.peerInc L.myInc) else L.ctl) |>.push (.ping now),
-                  helloAt := now + 1000 }
+    L := { L with ctl := if mac then L.ctl.push (.hello L.peerInc L.myInc) else L.ctl, helloAt := now + 1000 }
+  -- Pings every 250 ms: pacing watches the round trip for a queue building.
+  if L.pingAt ≤ now then
+    L := { L with ctl := L.ctl.push (.ping now), pingAt := now + 250 }
   if L.rptAt ≤ now then
     L := { L with ctl := L.ctl.push (.rpt L.rxHi L.rxCount), rptAt := now + 100 }
   let mut cs := #[]
@@ -357,7 +387,11 @@ def LinkSt.tick (L : LinkSt) (now : Nat) (mac : Bool) : IO LinkSt := do
 def LinkSt.onLink (L : LinkSt) (now : Nat) (f : Frame) : LinkSt :=
   match f with
   | .ping t => { L with ctl := L.ctl.push (.pong t) }
-  | .pong t => { L with rtt := if now ≥ t then max 1 ((L.rtt * 7 + (now - t)) / 8) else L.rtt }
+  | .pong t =>
+    if now < t then L else
+    let r := max 1 (now - t)
+    let m := if L.minRtt == 0 || r < L.minRtt then r else L.minRtt + (r - L.minRtt) / 64
+    { L with rtt := max 1 ((L.rtt * 7 + r) / 8), lastRtt := r, minRtt := m }
   | .rpt h c => L.onReport h c
   | .credit c n => L.update c fun x =>
       if n ≤ x.cr.sent && n > x.cr.acked then { x with cr := { x.cr with acked := n }, crAt := now } else x
@@ -527,6 +561,16 @@ structure Reader where
   to : Option SocketAddress
   /-- The local end is gone (after its last messages were taken). -/
   onEnd : IO Unit
+  /-- Not read while its channel's queue is full: the local end waits (its
+  socket's buffer fills, its writes block) instead of its frames being dropped.
+  Dropped, a slow link lost most of a burst, retransmissions with it, and the
+  stream stalled behind its first hole. -/
+  paused : IO.Ref Bool
+
+/-- A channel's queue past half its limit: its reader pauses (the next read,
+at most 64 KB, still fits); under a quarter: it reads again. -/
+def Chan.full (c : Chan) (rate : Nat) : Bool := c.pending * 2 ≥ queueMax rate
+def Chan.roomy (c : Chan) (rate : Nat) : Bool := c.pending * 4 < queueMax rate
 
 structure Poller where
   readers : IO.Ref (Array Reader)
@@ -560,8 +604,17 @@ def le32 (xs : Array UInt32) : ByteArray := Id.run do
 
 def Poller.run (P : Poller) : IO Unit := do
   repeat
-    let rs ← P.readers.get
-    let ready ← try pollRaw (le32 (#[P.wakeR] ++ rs.map (·.fd))) 0xFFFFFFFF
+    let all ← P.readers.get
+    -- Paused readers whose queue has drained read again.
+    let mut rs := #[]
+    for r in all do
+      if ← r.paused.get then
+        let roomy ← r.st.atomically do
+          let L ← get
+          return (L.find r.c).all (·.roomy L.rate)
+        if roomy then r.paused.set false; rs := rs.push r
+      else rs := rs.push r
+    let ready ← try pollRaw (le32 (#[P.wakeR] ++ rs.map (·.fd))) (if rs.size < all.size then 20 else 0xFFFFFFFF)
       catch _ => IO.sleep 5; continue
     if ready[0]?.getD 0 != 0 then
       let _ ← try fdRead P.wakeR 4096 catch _ => pure ByteArray.empty
@@ -592,16 +645,19 @@ def Poller.run (P : Poller) : IO Unit := do
       done := done.push r0.link
       let mine := got.filter (·.1.link == r0.link)
       let now ← IO.monoMsNow
-      let (to, ds) ← r0.st.atomically do
+      let (to, ds, full) ← r0.st.atomically do
         let mut L ← takeSt
         for (r, fs, _) in mine do
           for f in fs do L := L.update r.c (·.enqueue f L.rate)
+        let full := mine.filterMap fun (r, _, _) => if (L.find r.c).any (·.full L.rate) then some r.fd else none
         if mine.any (·.2.2) then
           let (L', ds) := L.turns now
           set L'
-          return (r0.to.orElse fun _ => L'.peer, ds)
+          return (r0.to.orElse fun _ => L'.peer, ds, full)
         set L
-        return (none, #[])
+        return (none, #[], full)
+      for (r, _, _) in mine do
+        if full.contains r.fd then r.paused.set true
       if let some to := to then sendAll r0.sock to ds
 
 /-- `ways` pollers, each with its own thread; a channel goes to one by its descriptor. -/
@@ -827,7 +883,7 @@ def daemon (bind : String) (port : Nat) (allowAny : Bool) : IO UInt32 := do
               else L
           let buf ← IO.mkRef ByteArray.empty
           let link := dg.link
-          poller.add { fd, link, st := m, c, loc, buf, sock, to := none, onEnd }
+          poller.add { fd, link, st := m, c, loc, buf, sock, to := none, onEnd, paused := ← IO.mkRef false }
         | .error e =>
           m.atomically (modify fun L => { L with ctl := L.ctl.push (.cls c (utf8 (toString e))) })
         opening.modify (·.erase (dg.link, c))
@@ -996,7 +1052,7 @@ def linkd (host : String) (addr : Option String) (port : Nat) : IO UInt32 := do
             st.atomically do
               modify fun L => { L with chans := L.chans.filter (·.id != c), ctl := L.ctl.push (.cls c (utf8 "detached")) }
           let bufR ← IO.mkRef rest
-          poller.add { fd, link := 0, st, c, loc, buf := bufR, sock, to := some to, onEnd }
+          poller.add { fd, link := 0, st, c, loc, buf := bufR, sock, to := some to, onEnd, paused := ← IO.mkRef false }
   -- Stay while anything is attached, and a minute after.
   repeat
     IO.sleep 1000
