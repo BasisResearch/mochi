@@ -943,6 +943,9 @@ def reach (host : String) (addr : Option String) (port ms : Nat) : IO UInt32 := 
       | none => pure ()
   return 1
 
+/-- `linkd`'s lock on its host (see `linkd`), held until the process ends. -/
+initialize linkdLock : IO.Ref (Option IO.FS.Handle) ← IO.mkRef none
+
 def linkd (host : String) (addr : Option String) (port : Nat) : IO UInt32 := do
   let ip ← match addr with
     | some a => match ip4 a with | some a => pure a | none => throw (IO.userError s!"bad address {a}")
@@ -950,8 +953,17 @@ def linkd (host : String) (addr : Option String) (port : Nat) : IO UInt32 := do
   let to : SocketAddress := .v4 ⟨ip, port.toUInt16⟩
   let path ← linkSock host
   IO.FS.createDirAll path.parent.get!
+  -- One linkd per host: an exclusive lock, held for the process's life, says
+  -- one is running (or starting). Without it, attaches started together each
+  -- found no socket and each started a linkd, which listened in turn on the
+  -- same path (40 at once: 3 linkds, the sessions split over 3 links).
+  let lockH ← IO.FS.Handle.mk (path.withExtension "lock") .append
+  unless ← lockH.tryLock (exclusive := true) do
+    IO.eprintln s!"cove-link linkd: {host} already has a link"; return 2
+  linkdLock.set (some lockH)   -- kept, so never closed (and unlocked) before exit
   if (← (unixConnect path.toString).toBaseIO) matches .ok _ then
     IO.eprintln s!"cove-link linkd: {host} already has a link"; return 2
+  -- Under the lock, a socket file no one answers on is a dead linkd's.
   try IO.FS.removeFile path catch _ => pure ()
   let lfd ← unixListen path.toString
   let me ← getUid

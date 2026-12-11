@@ -39,6 +39,8 @@ import Mochi.Remote.Bundle
 import Mochi.Remote.Raws
 import Mochi.Remote.HeadCkW
 import Mochi.Remote.HeadCkS
+import Mochi.Remote.PlanTab
+import Mochi.Remote.PlanTabI
 
 /-!
 # The `mochid` executable: the I/O shell (C18)
@@ -218,6 +220,11 @@ structure Daemon where
   /-- the snapshot before the last landing and that landing's batch (C27-P3-D, `PreK.ofSnap`):
   a retry of that landing takes its field report's state from it (`planOnXK`) -/
   kept : IO.Ref (Option PreK)
+  /-- each file's line ids in the last landed change's view, for the current snapshot
+  (C27-S4, `TabI`): built at a publish (`TabI.build_ok`), moved along at each delivered
+  batch (`TabI.OK_extend`, the frame, then `TabI.step_ok`); a landing on any base
+  compares its workspace against it (`mkOfG_eq`) -/
+  tab : IO.Ref (Option Mochi.Impl.Fast.TabI)
 
 def wallMs : IO Nat := return (← Std.Time.Timestamp.now).toMillisecondsSinceUnixEpoch.toInt.toNat
 
@@ -402,15 +409,40 @@ def mkOf (prov : Bool) : Option (List (ChangeId × List Flag)) → Option PreK �
   | some rows, kept => planOnXKP prov (some rows) kept (planOnBRR prov rows)
   | none, kept => planOnXKP prov none kept (planOnBH prov)
 
+/-- Build the line-id table of `S`'s last landed change (`TabI.build`, OK by `TabI.build_ok`). -/
+def setTab (d : Daemon) (S : SnapB) : IO Unit := do
+  if !d.prov then return
+  let .ok st := S.st | return
+  let some c := st.main.back? | return
+  let t0 ← IO.monoMsNow
+  let t := Mochi.Impl.Fast.TabI.build st c
+  d.tab.set (some t)
+  logD s!"tab: built for change {c}, {t.m.size} files, {(← IO.monoMsNow) - t0} ms"
+
+/-- Move the table `t` (OK for the previous snapshot's state) to `S`'s last landed change:
+still OK for `S`'s state (`TabI.OK_extend`), then moved (`TabI.step_ok`). -/
+def stepTab (d : Daemon) (t : Option Mochi.Impl.Fast.TabI) (S : SnapB) : IO Unit := do
+  match t with
+  | none => setTab d S
+  | some t =>
+    if !d.prov then return
+    let .ok st := S.st | return
+    let some c := st.main.back? | return
+    if c == t.c then d.tab.set (some t); return
+    let t0 ← IO.monoMsNow
+    let t' := t.step st c
+    d.tab.set (some t')
+    logD s!"tab: moved to change {c}, {t'.m.size} files, {(← IO.monoMsNow) - t0} ms"
+
 /-- Interpret the daemon machine on the worker thread, its requests `ReqB`s
 (`dNextR`; `drunR_drunB`: its runs are `dNextB`'s, planned with `mkOf`, since
 `mkOfB_some`/`mkOfB_none` plan each as `mkOf` plans `r.toReq`). `cur` is the landing
 being answered. A landing is planned with `mk rows`, `rows` the table of the
 snapshot it is planned on (`rowsFor`); every other step does not plan
 (`dNext_congr`). -/
-partial def worker (d : Daemon) (mk : Option (List (ChangeId × List Flag)) → Option PreK → Nat → ReqB → SnapB → Plan) (s : DStateB)
+partial def worker (d : Daemon) (mk : Option (List (ChangeId × List Flag)) → Option PreK → Option Mochi.Impl.Fast.TabI → Nat → ReqB → SnapB → Plan) (s : DStateB)
     (cur : Option Job) : IO Unit := do
-  match dNextR (mk none none) s with
+  match dNextR (mk none none none) s with
   | .call x k => worker d mk (k (← sys x)) cur
   | .emit _ k => worker d mk k cur
   | .recv _ k => worker d mk k cur
@@ -445,7 +477,7 @@ partial def worker (d : Daemon) (mk : Option (List (ChangeId × List Flag)) → 
         | some S => rowsFor d S true
         | none => pure none
       else pure none
-    let k := match dNextR (mk rows (← d.kept.get)) s with
+    let k := match dNextR (mk rows (← d.kept.get) (← d.tab.get)) s with
       | .wait k' => k'
       | _ => k
     -- the plan is computed by this task, while `planning` is set (the caps apply)
@@ -471,8 +503,10 @@ partial def worker (d : Daemon) (mk : Option (List (ChangeId × List Flag)) → 
       worker d mk s none
     else worker d mk s' (some job)
   | .publish S k =>
+    d.tab.set none
     d.snap.set (some S)
     d.kept.set none
+    setTab d S
     -- the flags table from `.mochi-flags`, if it is there (`rowsFor`; no replay at boot)
     discard <| rowsFor d S false
     worker d mk k cur
@@ -481,8 +515,12 @@ partial def worker (d : Daemon) (mk : Option (List (ChangeId × List Flag)) → 
     -- the snapshot before this landing and its batch (`PreK.ofSnap`, as `ofSnapL` holds it: `ofSnapL_eq`); no batch: `S` is the same snapshot
     if let some b := p.batch then
       d.kept.set (match ← d.snap.get with | some S0 => PreK.ofSnapL S0 b | none => none)
+    let t0 ← d.tab.get
+    d.tab.set none
     d.snap.set (some S)
     if let some j := cur then j.answer.resolve (renderB j.rt p.reply)
+    -- the line-id table moved to the new snapshot, after the answer (`TabI.step`)
+    stepTab d t0 S
     -- bring the flags table up to the new snapshot, after the answer, if no replay is needed (`rowsFor`)
     discard <| rowsFor d S false
     worker d mk k none
@@ -782,8 +820,9 @@ def serve (args : List String) : IO UInt32 := do
   let bixg ← IO.mkRef (none : Option Flat.BixG)
   let flags ← IO.mkRef (none : Option FlagsKept)
   let kept ← IO.mkRef (none : Option PreK)
-  let d : Daemon := { L := limitsOf args, tok := tok, load, snap, jobs, planning, reading, nextId, active, rix, flat, bix, bixg, prov := args.contains "--hot", flags, kept }
-  let _ ← IO.asTask (prio := .dedicated) (worker d (mkOfB d.prov) dInitB none)
+  let tab ← IO.mkRef (none : Option Mochi.Impl.Fast.TabI)
+  let d : Daemon := { L := limitsOf args, tok := tok, load, snap, jobs, planning, reading, nextId, active, rix, flat, bix, bixg, prov := args.contains "--hot", flags, kept, tab }
+  let _ ← IO.asTask (prio := .dedicated) (worker d (fun rows kept tab => mkOfG d.prov rows kept tab) dInitB none)
   -- boot (recovery) runs on the worker; serve once the first snapshot is published
   let mut waited := 0
   while (← d.snap.get).isNone do

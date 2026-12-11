@@ -28,12 +28,12 @@ def handshakes():
     # Only this client's (the daemon there serves other peers too).
     me = os.environ.get("STORM_CLIENT_IP", "")
     if host:
-        sel = f"grep '{pat}' {path} | grep -c 'from {me} '" if me else f"grep -c '{pat}' {path}"
+        sel = f"grep '{pat}' {path} | grep -cE 'from {me}( |$)'" if me else f"grep -c '{pat}' {path}"
         r = subprocess.run(["ssh", "-o", "BatchMode=yes", host, f"{sel} || true"],
                            capture_output=True, text=True, env={k: v for k, v in os.environ.items() if k != "PATH"} | {"PATH": "/usr/bin:/bin"})
         return int((r.stdout.strip() or "0").splitlines()[-1])
     try:
-        return sum(1 for l in open(path, errors="replace") if pat in l and (not me or f"from {me} " in l))
+        return sum(1 for l in open(path, errors="replace") if pat in l and (not me or f"from {me} " in l or l.rstrip().endswith(f"from {me}")))
     except OSError:
         return 0
 

@@ -109,7 +109,7 @@ run() { arm=$1; shift
     COVE_LINK_CARRIER_DIR="$W/carrier-$arm" "$@"; }
 [ -n "${NETEM:-}" ] && $R "sh $RD/shape.sh set '$NETEM' ${RATE:-}"
 echo "conditions: ${NETEM:-none} ${RATE:-}"
-for arm in ${ARMS:-ssh link}; do
+one_arm() { arm=$1
   if [ "$MODE" = echo ]; then drv="python3 $HERE/cove_link_echo.py $arm $ARGS"
   else drv="python3 $HERE/cove_link_storm.py $arm $N 20 $DROP 40"; fi
   if [ $arm = link ]; then
@@ -118,6 +118,15 @@ for arm in ${ARMS:-ssh link}; do
     run ssh $drv
   fi
   pkill -f "$CR attach --session storm-$arm" 2>/dev/null || true
-  sleep 3
-done
+}
+# PARALLEL=1: both arms at once (their sessions typing at the same instants, the
+# outage cutting both together), so drift in the path between one arm's run and
+# the other's does not enter the comparison. Each arm's JSON line is printed whole.
+if [ "${PARALLEL:-}" = 1 ]; then
+  for arm in ${ARMS:-ssh link}; do one_arm $arm > "$W/arm-$arm.out" 2>&1 & done
+  wait
+  for arm in ${ARMS:-ssh link}; do cat "$W/arm-$arm.out"; done
+else
+  for arm in ${ARMS:-ssh link}; do one_arm $arm; sleep 3; done
+fi
 echo "logs: $W"

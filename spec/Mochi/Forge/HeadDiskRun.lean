@@ -3,6 +3,7 @@ import Mochi.Forge.HeadTreeD
 import Mochi.Hot.AncBits
 import Mochi.Forge.DiffDiskRun
 import Mochi.Forge.HeadDiskG
+import Mochi.Forge.BlameF
 
 /-!
 # C16-R-disk S2: the site's head line from the store's files
@@ -113,24 +114,14 @@ def fileStep (H : HeadV) (V : Mochi.Forge.Site.DiskV) (mt : ChangeId → Meta) (
   let b := blameH mt tx E doc
   ⟨c, a.clean.insert f doc.isSome, a.blames.push (Json.encF (Wire.blameJ (Mochi.Impl.Cli.pathStr path, f, b)) "")⟩
 
-/-- The conflicted keys when the tree itself is conflicted: every file key a main change
-wrote below `nid` whose document is conflicted, ascending. -/
-def confKeys (H : HeadV) (V : Mochi.Forge.Site.DiskV) (cap : Nat) (keys : List Nat) (c0 : Mochi.Forge.Site.CacheS) :
-    List Nat :=
-  (keys.foldl (fun (acc : Mochi.Forge.Site.CacheS × Array Nat) f =>
-    let W := mainW H (fileKey f)
-    let c := W.foldl (Mochi.Forge.Site.fillStep V cap) acc.1
-    let (_, doc) := docH H (HeadDisk.getG c.g H.get "f" [toString f]) f W
-    (c, if doc.isNone then acc.2.push f else acc.2)) (c0, #[])).2.toList
-
 /-- One pass over the store: each change's meta, the merges, and `nidOf`. -/
 def scanD (get : ChangeId → Option CObj) (L : List ChangeId) :
     Std.HashMap ChangeId Meta × Array ChangeId × Nat :=
   L.foldl (fun (a : Std.HashMap ChangeId Meta × Array ChangeId × Nat) i =>
     match get i with
     | some o => (a.1.insert i o.info, if isMergeO o then a.2.1.push o.id else a.2.1,
-        max a.2.2 (BuiltBase.nidOf [Forge.Thin.expandT o]))
-    | none => a) ({}, #[], 1)
+        o.edits.foldl BlameF.editMax a.2.2)
+    | none => a) ({}, #[], 0)
 
 /-- Everything `head-disk` reads besides the store: the merges, edges, metas and `nidOf`. -/
 structure HeadIn where
@@ -144,8 +135,32 @@ structure HeadIn where
 /-- `head-disk`'s inputs from the store's reads. -/
 def headIn (get : ChangeId → Option CObj) (L : List ChangeId) (deps : List (ChangeId × List ChangeId))
     (main : List ChangeId) (wkeys : List Path) : HeadIn :=
-  let (m, ms, nid) := scanD get L
-  ⟨ms.toList, deps.flatMap fun (i, ds) => ds.map (i, ·), Std.HashSet.ofList main, fun i => m.getD i ⟨"", ""⟩, nid, wkeys⟩
+  let (m, ms, mx) := scanD get L
+  ⟨ms.toList, deps.flatMap fun (i, ds) => ds.map (i, ·), Std.HashSet.ofList main, fun i => m.getD i ⟨"", ""⟩, mx + 1, wkeys⟩
+
+/-- `Repo.conflicts` with each path (as `BlameF.conflictsF`): the inodes below `nidOf` whose
+document is conflicted, among the live files when the tree is clean; a key no change wrote has
+the document of no ops. -/
+def confD (H : HeadV) (X : HeadIn) (fsO : Option (List (Nat × List String))) (clean : Std.HashMap Nat Bool) :
+    List (Nat × Option (List String)) :=
+  match fsO with
+  | some fs =>
+    let live := Std.HashSet.ofList (fs.map (·.1))
+    (BlameF.rangeFilter (fun f => live.contains f && !(clean.getD f true)) X.nid []).map
+      fun f => (f, fs.lookup f)
+  | none =>
+    let wk : Std.HashSet Path := Std.HashSet.ofList X.wkeys
+    let e0 := (HeadDisk.docAtB H.get H.pb [] []).isNone
+    (BlameF.rangeFilter (fun f => if wk.contains (fileKey f) then
+      (HeadDisk.docAtB H.get H.pb (fileKey f) (mainW H (fileKey f))).isNone else e0) X.nid []).map (·, none)
+
+/-- `headIn` with each change's deps read per change (the mapped deps table): the edges come
+from the store order. -/
+def headInD (get : ChangeId → Option CObj) (L : List ChangeId) (deps : ChangeId → List ChangeId)
+    (main : List ChangeId) (wkeys : List Path) : HeadIn :=
+  let (m, ms, mx) := scanD get L
+  ⟨ms.toList, L.flatMap (fun i => (deps i).map (i, ·)), Std.HashSet.ofList main, fun i => m.getD i ⟨"", ""⟩,
+    mx + 1, wkeys⟩
 
 /-- **The head line up to its diffs**, as `head-disk` prints it. -/
 def headStrD (H : HeadV) (V : Mochi.Forge.Site.DiskV) (X : HeadIn) (cap capT : Nat) : String :=
@@ -155,14 +170,7 @@ def headStrD (H : HeadV) (V : Mochi.Forge.Site.DiskV) (X : HeadIn) (cap capT : N
   let fs := fsO.getD []
   let A := fs.foldl (fileStep H V X.mt cap capT) ⟨⟨{}, {}, 0, {}⟩, {}, #[]⟩
   let src0 : Src := ⟨[], [], fun f => if A.clean.getD f true then some [] else none, T, fun _ => none⟩
-  let conf : List (Nat × Option (List String)) := match fsO with
-    | some fs => (((fs.filter fun (f, _) => !(A.clean.getD f true)).map (·.1)).mergeSort (· ≤ ·)).map
-        fun f => (f, fs.lookup f)
-    | none =>
-      let ks := (X.wkeys.filterMap fun p => match p with
-        | ["f", n] => n.toNat?.bind fun f => if f < X.nid && toString f == n then some f else none
-        | _ => none).mergeSort (· ≤ ·)
-      (confKeys H V cap ks A.c).map (·, none)
+  let conf := confD H X fsO A.clean
   let hist := fs.map fun (f, p) => Json.J.obj [("inode", .num f), ("path", Mochi.Forge.Site.strsJ p),
     ("changes", .arr ((mainW H (fileKey f)).map .num))]
   "{\"bundle\":{\"changes\":" ++ Json.encF (.arr (chs.map Wire.changeJ)) "" ++

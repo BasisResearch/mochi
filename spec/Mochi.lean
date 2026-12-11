@@ -196,6 +196,12 @@ import Mochi.Hot.KeyEnv
 import Mochi.Hot.SnapC
 import Mochi.Impl.Fast.SnapshotBA
 import Mochi.Impl.Fast.SnapshotT
+import Mochi.Hot.TabK
+import Mochi.Remote.PlanTab
+import Mochi.Hot.TabStable
+import Mochi.Hot.TabI
+import Mochi.Hot.ViewFilesA
+import Mochi.Remote.PlanTabI
 import Mochi.Hot.LandB
 import Mochi.Hot.DeclReadsV
 import Mochi.Hot.LandHB
@@ -219,6 +225,12 @@ import Mochi.Hot.AncBits
 import Mochi.Forge.HeadDiskG
 import Mochi.Forge.HeadDiskRun
 import Mochi.Forge.HeadDiskEq
+import Mochi.Forge.HeadDiskEq5
+import Mochi.Forge.HeadDiskM
+import Mochi.Forge.HistDisk
+import Mochi.Forge.HeadDiskEq4
+import Mochi.Forge.HeadDiskEq3
+import Mochi.Forge.HeadDiskEq2
 import Mochi.Impl.Agent.RetryR
 import Mochi.Remote.PlanX
 import Mochi.Hot.RetryH

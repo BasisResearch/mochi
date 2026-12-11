@@ -9,6 +9,8 @@ import Mochi.Disk.KeyWrite
 import Mochi.Disk.Mirror
 import Mochi.Disk.HeadAt
 import Mochi.Disk.MirrorH
+import Mochi.Disk.Guard
+import Mochi.Disk.RTabBuild
 
 /-!
 `mmapcheck`: the mmap shim's differential test (test driver, not shipped).
@@ -617,15 +619,45 @@ def mirrorHTest (file : String) (seed : Nat) : IO UInt32 := do
   IO.println s!"mirrorh {file}: {srv.size} bytes, {syncs} syncs; {refusedRep} damaged replies refused, {refusedCopy} damaged copies refused; copy = server: {loc == srv}; resumed hash = whole-file hash: {fhOk}; server hashing {hashMs} ms in all; {bad} bad"
   return if bad == 0 && loc == srv && fhOk then 0 else 1
 
-/-- The Lean reads in `mread dump`'s form (C27-T-K's differential test). -/
+/-- The guarded Lean reads in `mread dump`'s form (C27-T-K's differential
+test): on a damaged table, what was printed so far, then `DAMAGED`. -/
 def dumpReads (dir : String) : IO UInt32 := do
   let xm ← Mmap.open s!"{dir}/changes"; let dx ← Mmap.open s!"{dir}/spans"; let ex ← Mmap.open s!"{dir}/deps"
   let out ← IO.getStdout
-  for id in orderM xm do
-    let p := match lookupM xm id with
-      | some (a, b) => s!"{a} {b}"
-      | none => "none"
-    out.putStrLn s!"{id} {p}: {" ".intercalate ((depsAtM dx ex id).map toString)}"
+  let some ids := orderMG xm | out.putStrLn "DAMAGED"; return 0
+  for id in ids do
+    out.putStr s!"{id}"
+    let some l := lookupMG xm id | out.putStrLn "DAMAGED"; return 0
+    out.putStr (match l with | some (a, b) => s!" {a} {b}: " | none => " none: ")
+    let some ds := depsAtMG dx ex id | out.putStrLn "DAMAGED"; return 0
+    out.putStrLn (" ".intercalate (ds.map toString))
+  return 0
+
+/-- Build the rendered tables of a store (offline, as the mirror will). -/
+def rtabsOf (dir out : String) : IO UInt32 := do
+  let ob ← IO.FS.readBinFile s!"{dir}/.mochi/objects"
+  let lb ← IO.FS.readBinFile s!"{dir}/.mochi/log"
+  match FState.loadB ob lb with
+  | .error e => IO.println s!"load failed: {e}"; return 1
+  | .ok st =>
+    let t0 ← IO.monoMsNow
+    let ok ← writeRTabs out st
+    IO.println s!"rtabs {dir}: {ok}; {(← IO.monoMsNow) - t0} ms"
+    return if ok then 0 else 1
+
+/-- Every key of a rendered table, one per line. -/
+def rtKeys (dir : String) : IO UInt32 := do
+  let t ← Mmap.open s!"{dir}/rt"; let b ← Mmap.open s!"{dir}/rt.blob"
+  for r in List.range (t.u64 8 / 4) do
+    IO.println (String.fromUTF8! (b.slice (cellM t (4 * r)) (cellM t (4 * r + 1))))
+  return 0
+
+/-- The Lean read of one key: its value's bytes, or `ABSENT`. -/
+def rtGet (dir key : String) : IO UInt32 := do
+  let t ← Mmap.open s!"{dir}/rt"; let b ← Mmap.open s!"{dir}/rt.blob"
+  match rtFind t b key.toUTF8 with
+  | some (o, n) => (← IO.getStdout).write (b.slice o n)
+  | none => IO.println "ABSENT"
   return 0
 
 /-- One lookup and deps, in `mread lookup`/`deps` form. -/
@@ -697,6 +729,9 @@ def mmapMain (args : List String) : IO UInt32 := do
   | ["showmem", dir, ix, which] => showMem dir ix which
   | ["writer", dir, out, seed] => writerTest dir out seed.toNat!
   | ["dumpreads", dir] => dumpReads dir
+  | ["rtabs", dir, out] => rtabsOf dir out
+  | ["rtkeys", dir] => rtKeys dir
+  | ["rtget", dir, key] => rtGet dir key
   | ["lookupone", dir, id] => lookupOne dir id.toNat!
   | ["buildtabs", dir, out] => buildTabsOf dir out
   | ["mirrorh", file, seed] => mirrorHTest file seed.toNat!

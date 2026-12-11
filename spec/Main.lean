@@ -1,7 +1,9 @@
 import Mochi.Remote.HeadCkW
 import Mochi.Forge.DiffDiskM
 import Mochi.Forge.HeadDiskRun
+import Mochi.Forge.HistDisk
 import Mochi.Disk.MirrorCli
+import Mochi.Forge.CliText
 import Mochi.Impl.Agent.ResolveReads
 import Mochi.Remote.HeadCkS
 import Mochi.Impl.Fast.CkptB
@@ -248,8 +250,10 @@ def diffsDisk (pmf : String) : IO UInt32 := do
   return 0
 
 /-- `mochi forge head-disk` (C16-R-disk S2): the site's head line up to its diffs, read from the
-store's files a key at a time (`Forge.HeadRun`), never loading the store. -/
-def headDisk : IO UInt32 := do
+store's files a key at a time (`Forge.HeadRun`), never loading the store: what it prints starts
+`site --lines`' first line (`Forge.HeadRun.headDisk_prefix`). With `hist`, `histories-path-disk`
+(S3): `histories-path`'s answer from the same reads (`Forge.HeadRun.histDisk_eq`). -/
+def headDiskM (hist : Bool) : IO UInt32 := do
   let err (m : String) : IO UInt32 := do (← IO.getStderr).putStr s!"error: {m}\n"; return 1
   unless ← pathExistsR mochiDir do return ← err "no .mochi here (run `mochi init`)"
   let objF : System.FilePath := System.FilePath.mk mochiDir / "objects"
@@ -279,24 +283,34 @@ def headDisk : IO UInt32 := do
     return ← err "the store order or the text order check failed"
   let t0 ← IO.monoMsNow
   let L := Mochi.Disk.orderM xm
-  let dm : Std.HashMap Mochi.ChangeId (List Mochi.ChangeId) := P.deps.foldl (fun m (i, ds) => m.insert i ds) {}
   let pos := Mochi.Impl.Agent.posMap L
-  let A := Mochi.Impl.Agent.ancRows (fun c => dm.getD c []) (fun d => pos[d]?) L
+  let A := Mochi.Impl.Agent.ancRows (Mochi.Disk.depsAtM dx ex) (fun d => pos[d]?) L
   let pb := Mochi.Impl.Agent.pastBits A (fun d => pos[d]?)
   let get := Mochi.Disk.changeAtMS om xm
   let H : Mochi.Forge.HeadRun.HeadV := ⟨get, L, P.main, fun p => P.W.getD p [], pb, P.own.rows⟩
   let errS ← IO.getStderr
   errS.putStr s!"head-disk: ancestry {(← IO.monoMsNow) - t0} ms\n"
   let V := Mochi.Forge.Site.diskV om xm dx ex P.W P.own.rows
-  let X := Mochi.Forge.HeadRun.headIn get L P.deps P.main (P.W.toList.map (·.1))
+  let X := Mochi.Forge.HeadRun.headInD get L (Mochi.Disk.depsAtM dx ex) P.main (P.W.toList.map (·.1))
+  if hist then
+    -- `Forge.HeadRun.histPD`: `histories-path`'s answer (`HeadRun.histDisk_eq`)
+    let out ← IO.getStdout
+    out.putStr (Mochi.Forge.HeadRun.histPD H X)
+    out.flush
+    errS.putStr s!"histories-path-disk: done {(← IO.monoMsNow) - t0} ms\n"
+    return 0
   let cap := ((← IO.getEnv "MOCHI_DISK_CACHE").bind String.toNat?).getD 4000
   let capT := ((← IO.getEnv "MOCHI_DISK_TEXTS").bind String.toNat?).getD 500000
-  -- `Forge.HeadRun.headStrD`: the head line up to its diffs (`HeadRun.headStrD_prefix`)
+  -- `Forge.HeadRun.headStrD`: the start of `site --lines`' head line (`HeadRun.headDisk_prefix`, with
+  -- `prepB_eq`; its one open hypothesis is C27-S3's `headFold_eq` at line keys)
   let out ← IO.getStdout
   out.putStr (Mochi.Forge.HeadRun.headStrD H V X cap capT)
   out.flush
   errS.putStr s!"head-disk: done {(← IO.monoMsNow) - t0} ms\n"
   return 0
+
+
+def headDisk : IO UInt32 := headDiskM false
 
 /-- `mochi forge QUERY`: one read-only process of the store protocol. Its
 `make` runs `Forge.Fast.serveC` as `shellServe` does: through the checkpoint
@@ -319,6 +333,9 @@ def forge (qs : List String) : IO UInt32 := do
   -- across delete and re-create (`Remote.HistoriesPR.text_eq`: `Views.historiesP`)
   if let ["diffs-disk", pmf] := qs then return ← diffsDisk pmf
   if qs == ["head-disk"] then return ← headDisk
+  -- `mochi forge histories-path-disk` (C16-R-disk S3): `histories-path`'s answer from the store's
+  -- files, never loading the store (`Forge.HeadRun.histDisk_eq`)
+  if qs == ["histories-path-disk"] then return ← headDiskM true
   if qs == ["histories-path"] then
     unless ← pathExistsR mochiDir do
       (← IO.getStderr).putStr "error: no .mochi here (run `mochi init`)\n"; return 1
@@ -629,21 +646,9 @@ def urlPath (p : String) : String :=
   String.join (p.toList.map enc)
 
 namespace ForgeCli
-open Mochi.Forge.Json
-def field (j : J) (k : String) : Option J := match j with
-  | .obj kvs => (kvs.find? (·.1 == k)).map (·.2) | _ => none
-def str (j : J) (k : String) : String := match field j k with | some (.str s) => s | some (.num n) => toString n | _ => ""
-def arr (j : J) (k : String) : List J := match field j k with | some (.arr xs) => xs | _ => []
-/-- An agent as one word: imported git authors ("Name <mail> ts tz") become their name. -/
-def who (a : String) : String := ((a.splitOn " <").headD a).trimAscii.toString
-def pad (n : Nat) (s : String) : String := s ++ String.mk (List.replicate (n - s.length) ' ')
-def lpad (n : Nat) (s : String) : String := String.mk (List.replicate (n - s.length) ' ') ++ s
-/-- One change per line, as `mochi log` prints: `N agent: intent`. -/
-def changeLine (c : J) : String :=
-  let i := (str c "intent").replace "\n" " "
-  s!"{lpad 5 (str c "id")} {pad 14 (who (str c "agent"))} {if i.length > 160 then (i.take 157).toString ++ "..." else i}"
-def blameText (j : J) : String := String.join <| (arr j "hunks").flatMap fun h =>
-  (arr h "lines").map fun l => s!"{lpad 5 (str h "change")} {pad 14 (who (str h "agent"))} | {str l "text"}\n"
+-- The text functions live in `Mochi.Forge.CliText`, which also renders the local
+-- reader's tables (`mread`), so both print the same bytes by construction.
+export Mochi.Forge.CliText (field str arr who pad lpad changeLine blameText logLines historyText)
 end ForgeCli
 
 /-- `mochi blame PATH | history PATH | log [-n N] --remote URL` (each with `--json`): the forge's
@@ -670,9 +675,8 @@ def remoteRead (url : String) (args : List String) : IO (Option UInt32) := do
       (← IO.getStderr).putStr s!"error: no file {f} on main\n"; return some 1
     let out := match args with
       | "blame" :: _ => ForgeCli.blameText j
-      | "history" :: _ => String.join (((ForgeCli.arr j "changes").reverse).map (ForgeCli.changeLine · ++ "\n"))
-      | _ => String.join ((((ForgeCli.arr j "changes").filter fun c =>
-          (match ForgeCli.field c "landed" with | some (.bool false) => false | _ => true)).reverse.take n).map (ForgeCli.changeLine · ++ "\n"))
+      | "history" :: _ => ForgeCli.historyText j
+      | _ => String.join ((ForgeCli.logLines j).take n)
     (← IO.getStdout).putStr (if out.isEmpty then "no changes\n" else out)
     return some 0
 

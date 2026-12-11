@@ -31,6 +31,8 @@ spec/Mochi/Crash/FS.lean
 spec/Mochi/Disk/IxWrite.lean
 spec/Mochi/Disk/KeyWrite.lean
 spec/Mochi/Disk/MirrorCli.lean
+spec/Mochi/Disk/RTabBuild.lean
+tools/mread/mread.c
 spec/c/
 tools/linux/mochi-reads.c
 tools/wasm/uv_stubs.c
@@ -564,6 +566,23 @@ checked the same way. Trusted: that order, and that the state file names the
 copy it was written with (a crash between the append and the state leaves an
 old state, which the next sync's file hash then refuses, and the file is fetched
 whole).
+
+The local reader's rendered tables (`spec/Mochi/Disk/RTabBuild.lean`, C27-T-D1)
+are written by shell: each answer is the forge's own answer (`Api.answer`,
+`Wire.toJ`) printed by the client's own text functions (`Forge.CliText`, which
+`mochi log/history/blame --remote` also use), stored by `rtBuild`. Trusted: that
+this file asks the forge the same questions the client does (tested byte for byte
+against the client on a scratch daemon). The table format and its read are proved
+(`Mochi/Disk/RTab.lean`: `rtFind_eq`, `rtFind_build`).
+
+`tools/mread/mread.c` (C27-T-D1) is listed until Kraken proves its compiled
+binary against the Lean reads (C27-T-K): `lookupMG`/`orderMG`/`depsAtMG`
+(`Mochi/Disk/Guard.lean`) and `rtFind`. Two places differ from the Lean text for
+speed: `rt_find` binary-searches the rows `rtFind` scans (equal when the rows are
+sorted by key bytes with distinct keys, as `rtSort` writes them), and the libc-free
+build makes five system calls (openat, fstat, mmap, write, exit_group) directly.
+Until then it is checked by a differential test against the Lean reads on every
+row of Mochi and Cove and on damaged tables, under ASan and UBSan.
 
 ## Test drivers (not shipped)
 
