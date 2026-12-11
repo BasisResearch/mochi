@@ -29,6 +29,8 @@ spec/MochiWasm.lean
 spec/Mochi/Shell/
 spec/Mochi/Crash/FS.lean
 spec/Mochi/Disk/IxWrite.lean
+spec/Mochi/Disk/KeyWrite.lean
+spec/Mochi/Disk/MirrorCli.lean
 spec/c/
 tools/linux/mochi-reads.c
 tools/wasm/uv_stubs.c
@@ -541,6 +543,27 @@ are these (the model's `Step`s), and that the cells it appends are the next
 cells of the tables rebuilt from the store (`mmapcheck writer` compares the
 files with the rebuilt tables after random landings and injected crashes on
 Cove and Mochi).
+
+The writer tables' base (`spec/Mochi/Disk/KeyWrite.lean`, C27 S1 M8) is shell
+the same way. A landing writes nothing there; the changes after the base are
+read through the mapped index (`writersLsm`, proved equal to `writersIx` in
+`Mochi/Disk/KeyLsm.lean`). Every K landings it writes a new base into a new
+directory, each file by `replaceTable` (new file, `fsync`, rename, `fsync` of
+the directory), and only then replaces the one-line pointer file the same way,
+so a crash leaves the old base or the new one. Trusted: that order, and that the
+map it writes from is `mergeMap` of the mapped base and the delta (proved to be
+the writers of the first b + d changes: `nextBase_getD`, `baseMap_getD`).
+`mmapcheck keylsm` checks it with rebases crashed half way on Cove and Mochi.
+
+`mochi mirror` (`spec/Mochi/Disk/MirrorCli.lean`, C27-T-D1) is shell the same
+way: it fetches `GET /api/mirror` with curl, keeps each copied file's hash state
+in `<file>.hstate`, and appends a reply's suffix (append, `fsync`, then the state
+by `replaceTable`) only when `syncTakeH` accepts it (`Mochi/Disk/MirrorH.lean`:
+`syncTakeH_some`, `syncH_ok`); a refused reply is followed by a whole fetch
+checked the same way. Trusted: that order, and that the state file names the
+copy it was written with (a crash between the append and the state leaves an
+old state, which the next sync's file hash then refuses, and the file is fetched
+whole).
 
 ## Test drivers (not shipped)
 

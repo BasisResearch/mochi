@@ -7,6 +7,8 @@
 #   - a private sshd on its tailnet address, port 2222, for the ssh arm.
 # The outage drops only those two ports on HOST's tailscale0, both ways
 # (iptables, its own chains, removed afterwards), so control ssh stays up.
+# HOST must resolve without this machine's ssh aliases (the arms use their own
+# ssh config): a tailnet name, e.g. root@mochi-box.
 #   cove_link_tailnet.sh HOST HOSTIP COVE_REMOTE COVE_LINK REMOTE_DIR storm [N] [DROP_S]
 #   cove_link_tailnet.sh HOST HOSTIP COVE_REMOTE COVE_LINK REMOTE_DIR echo N SECS PREDICT [BURST]
 # REMOTE_DIR on HOST holds bin/cove-remote, shape.sh (tools/cove_link_tailnet_shape.sh)
@@ -63,6 +65,7 @@ trap 'exit 130' INT TERM HUP
 renice -n 10 -p $$ >/dev/null 2>&1 || true
 
 # The ssh arm: a private sshd on HOST, key login only.
+RU=$($R id -un)   # the user the sessions run as there (root on the box)
 ssh-keygen -q -t ed25519 -N '' -f "$W/userkey"
 $R "rm -rf $RD/storm && mkdir -p $RD/storm && cd $RD/storm && ssh-keygen -q -t ed25519 -N '' -f hostkey && cat > authorized_keys && cat > sshd_config <<C
 ListenAddress $HIP
@@ -82,6 +85,7 @@ cat > "$W/ssh_config" <<EOF2
 Host stormhost
   HostName $HIP
   Port 2222
+  User $RU
   IdentityFile $W/userkey
   IdentitiesOnly yes
   IdentityAgent none

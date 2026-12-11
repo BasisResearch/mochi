@@ -1,4 +1,6 @@
 import Mochi.Remote.HeadCkW
+import Mochi.Forge.DiffDiskM
+import Mochi.Disk.MirrorCli
 import Mochi.Impl.Agent.ResolveReads
 import Mochi.Remote.HeadCkS
 import Mochi.Impl.Fast.CkptB
@@ -183,6 +185,67 @@ def writeLines (ls : List String) : IO Unit := do
   for l in ls do o.write l.toUTF8
   o.flush
 
+/-- `mochi forge diffs-disk PATHS` (C16-R-disk S1): the site's diffs, one landed change per line,
+without loading the store. One read of the store's bytes (`Forge.Site.prep`) gives the change
+index, each key's writers, the dependencies and the text owners; the index and dependency
+tables go to files that are then mapped, the bytes are dropped, and each change's entry reads
+only the maps (`Forge.Site.diffsM_eq`, `diffsDC_eq`: the lines `site --lines` prints after its first, given
+PATHS, the live files' paths: `none`, or one `inode<TAB>segment<TAB>...` line per file). -/
+def diffsDisk (pmf : String) : IO UInt32 := do
+  let err (m : String) : IO UInt32 := do (← IO.getStderr).putStr s!"error: {m}\n"; return 1
+  unless ← pathExistsR mochiDir do return ← err "no .mochi here (run `mochi init`)"
+  let pmText ← IO.FS.readFile pmf
+  let pm : Option (Std.HashMap Nat (List String)) :=
+    if pmText.trimAscii.toString == "none" then none else
+    some (Mochi.Forge.Site.pathMap ((pmText.splitOn "\n").filterMap fun l =>
+      match l.splitOn "\t" with
+      | i :: segs => i.toNat?.map (·, segs)
+      | [] => none))
+  let objF : System.FilePath := System.FilePath.mk mochiDir / "objects"
+  let tmp ← IO.FS.createTempDir
+  let prepIO : IO (Option (Mochi.Forge.Site.Prep × Nat)) := do
+    let lb ← IO.FS.readBinFile (System.FilePath.mk mochiDir / "log")
+    let ob ← IO.FS.readBinFile objF
+    -- `prepB` is `prep`, decoding without lists (`Forge.Site.prepB_eq`)
+    let P := Mochi.Forge.Site.prepB ob lb
+    let sp := Mochi.Disk.spanRows 0 P.deps
+    let fd := Mochi.Disk.flatDeps P.deps
+    let ok := Mochi.Forge.Site.fitsB (Mochi.Disk.ixCells P.ix) && decide ((Mochi.Disk.ixCells P.ix).length < 256 ^ 8) &&
+      Mochi.Forge.Site.fitsB (Mochi.Disk.ixCells sp) && decide ((Mochi.Disk.ixCells sp).length < 256 ^ 8) &&
+      Mochi.Forge.Site.fitsB fd
+    unless ok do return none
+    IO.FS.writeBinFile (tmp / "ix") (Mochi.Disk.encIx P.ix)
+    IO.FS.writeBinFile (tmp / "dx") (Mochi.Disk.encIx sp)
+    IO.FS.writeBinFile (tmp / "ex") (Mochi.Disk.encTM Mochi.Disk.tabMagic fd)
+    return some (P, ob.size)
+  let some (P, osz) ← prepIO | do IO.FS.removeDirAll tmp; err "a table cell does not fit in 64 bits"
+  let om ← Mochi.Disk.Mmap.open objF.toString
+  let xm ← Mochi.Disk.Mmap.open (tmp / "ix").toString
+  let dx ← Mochi.Disk.Mmap.open (tmp / "dx").toString
+  let ex ← Mochi.Disk.Mmap.open (tmp / "ex").toString
+  IO.FS.removeDirAll tmp
+  unless om.size == osz do return ← err "the store changed while it was read; run again"
+  unless Mochi.Forge.Site.checksOK P xm dx ex do
+    return ← err "the store order or the text order check failed"
+  let V := Mochi.Forge.Site.diskV om xm dx ex P.W P.own.rows
+  let isMain := (Std.HashSet.ofList P.main).contains
+  -- pages share their writers' decoded line ops (at most `cap` changes) and their owners' texts
+  -- (emptied past `capT` texts) through caches, and each file's placed state (at most `capP` files)
+  -- (`Forge.Site.diffsDC_eq`: the same pages)
+  let cap := ((← IO.getEnv "MOCHI_DISK_CACHE").bind String.toNat?).getD 4000
+  let capT := ((← IO.getEnv "MOCHI_DISK_TEXTS").bind String.toNat?).getD 500000
+  let capP := ((← IO.getEnv "MOCHI_DISK_FILES").bind String.toNat?).getD 4000
+  let out ← IO.getStdout
+  let mut c : Mochi.Forge.Site.CacheS := ⟨{}, {}, 0, {}⟩
+  for i in Mochi.Disk.orderM xm do
+    if isMain i then
+      let r := Mochi.Forge.Site.step V pm cap capT capP c i
+      c := r.1
+      if let some j := r.2 then
+        out.write (Mochi.Forge.Site.lineSF j).toUTF8
+  out.flush
+  return 0
+
 /-- `mochi forge QUERY`: one read-only process of the store protocol. Its
 `make` runs `Forge.Fast.serveC` as `shellServe` does: through the checkpoint
 `.mochi/head` without the objects first, with them if asked
@@ -202,6 +265,7 @@ def forge (qs : List String) : IO UInt32 := do
     if ← f.pathExists then pure (some (← IO.FS.readFile f)) else pure none
   -- `mochi forge histories-path` (C16-R-follow): every live path's full history, following the path
   -- across delete and re-create (`Remote.HistoriesPR.text_eq`: `Views.historiesP`)
+  if let ["diffs-disk", pmf] := qs then return ← diffsDisk pmf
   if qs == ["histories-path"] then
     unless ← pathExistsR mochiDir do
       (← IO.getStderr).putStr "error: no .mochi here (run `mochi init`)\n"; return 1
@@ -1073,6 +1137,8 @@ def run (args : List String) : IO UInt32 := do
   runStore make
 
 def main (args : List String) : IO UInt32 := do
+  -- a local copy of the store's files (C27-T-D1); touches nothing else, takes no lock
+  if let "mirror" :: rest := args then return ← Mochi.Disk.mirrorMain rest
   ReadHook.registerPid   -- Linux read-set capture: mochi's own reads are not the agent's (docs/linux.md)
   let cwd ← IO.currentDir
   -- started inside a workspace `ws/NAME` (it has `.mochi/base`): run from the store's

@@ -13,6 +13,7 @@ import Mochi.Hot.BootRows
 import Mochi.Remote.PlanX
 import Mochi.Remote.PlanXH
 import Mochi.Remote.PlanXK
+import Mochi.Remote.PlanXKB
 import Mochi.Remote.Limits
 import Mochi.Remote.Projects
 import Mochi.Shell.Store
@@ -153,7 +154,10 @@ open Mochi.Impl.Agent (mainOf extendRows bootRows loadRows PreK)
 
 structure Job where
   now : Nat
+  /-- the request without its files (`ReqB.light`): its kind, cap refusal and table use -/
   req : Req
+  /-- the request as decoded, its files byte arrays (`decodeReqB`) -/
+  reqB : ReqB
   rt : Http.Route
   answer : IO.Promise ByteArray
   /-- the engine path the worker took, for the journal line -/
@@ -398,13 +402,15 @@ def mkOf (prov : Bool) : Option (List (ChangeId × List Flag)) → Option PreK �
   | some rows, kept => planOnXKP prov (some rows) kept (planOnBRR prov rows)
   | none, kept => planOnXKP prov none kept (planOnBH prov)
 
-/-- Interpret the daemon machine on the worker thread. `cur` is the landing
+/-- Interpret the daemon machine on the worker thread, its requests `ReqB`s
+(`dNextR`; `drunR_drunB`: its runs are `dNextB`'s, planned with `mkOf`, since
+`mkOfB_some`/`mkOfB_none` plan each as `mkOf` plans `r.toReq`). `cur` is the landing
 being answered. A landing is planned with `mk rows`, `rows` the table of the
 snapshot it is planned on (`rowsFor`); every other step does not plan
 (`dNext_congr`). -/
-partial def worker (d : Daemon) (mk : Option (List (ChangeId × List Flag)) → Option PreK → Nat → Req → SnapB → Plan) (s : DStateB)
+partial def worker (d : Daemon) (mk : Option (List (ChangeId × List Flag)) → Option PreK → Nat → ReqB → SnapB → Plan) (s : DStateB)
     (cur : Option Job) : IO Unit := do
-  match dNextB (mk none none) s with
+  match dNextR (mk none none) s with
   | .call x k => worker d mk (k (← sys x)) cur
   | .emit _ k => worker d mk k cur
   | .recv _ k => worker d mk k cur
@@ -418,7 +424,7 @@ partial def worker (d : Daemon) (mk : Option (List (ChangeId × List Flag)) → 
     if let .agent (.wsNew ..) _ := job.req then
       if let some S ← d.snap.get then
         d.planning.set (some (← IO.monoMsNow, ← residentBytes, job))
-        let r ← IO.wait (Task.spawn (prio := .dedicated) fun _ => wsNewOnB job.now job.rt job.req S)
+        let r ← IO.wait (Task.spawn (prio := .dedicated) fun _ => wsNewOnB job.now job.rt job.reqB.toReq S)
         d.planning.set none
         if let some (srv, bytes) := r then
           job.path.set "bytes"
@@ -439,22 +445,22 @@ partial def worker (d : Daemon) (mk : Option (List (ChangeId × List Flag)) → 
         | some S => rowsFor d S true
         | none => pure none
       else pure none
-    let k := match dNextB (mk rows (← d.kept.get)) s with
+    let k := match dNextR (mk rows (← d.kept.get)) s with
       | .wait k' => k'
       | _ => k
     -- the plan is computed by this task, while `planning` is set (the caps apply)
     let t0 ← IO.monoMsNow
     -- a resolve reads again what the landings it names read (`Agent.flagReads`,
     -- C27-R-resolve-noread): as if its author had passed those paths with --read
-    let req ← match job.req with
-      | .agent cmd inp =>
+    let req ← match job.reqB with
+      | .agent cmd i =>
         match cmd with
         | .resolve .. => match ← d.snap.get with
           | some S => match S.st with
-            | .ok st => pure (Req.agent (Mochi.Impl.Agent.ACmd.withFlagReads st inp cmd) inp)
-            | .error _ => pure job.req
-          | none => pure job.req
-        | _ => pure job.req
+            | .ok st => let inp := i.toInput; pure (ReqB.other (Req.agent (Mochi.Impl.Agent.ACmd.withFlagReads st inp cmd) inp))
+            | .error _ => pure job.reqB
+          | none => pure job.reqB
+        | _ => pure job.reqB
       | r => pure r
     let s' ← IO.wait (Task.spawn (prio := .dedicated) fun _ => k (job.now, req))
     d.planning.set none
@@ -472,9 +478,9 @@ partial def worker (d : Daemon) (mk : Option (List (ChangeId × List Flag)) → 
     worker d mk k cur
   | .deliver p S k =>
     discard <| performAll p.server
-    -- the snapshot before this landing and its batch (`PreK.ofSnap`); no batch: `S` is the same snapshot
+    -- the snapshot before this landing and its batch (`PreK.ofSnap`, as `ofSnapL` holds it: `ofSnapL_eq`); no batch: `S` is the same snapshot
     if let some b := p.batch then
-      d.kept.set (match ← d.snap.get with | some S0 => PreK.ofSnap S0 b | none => none)
+      d.kept.set (match ← d.snap.get with | some S0 => PreK.ofSnapL S0 b | none => none)
     d.snap.set (some S)
     if let some j := cur then j.answer.resolve (renderB j.rt p.reply)
     -- bring the flags table up to the new snapshot, after the answer, if no replay is needed (`rowsFor`)
@@ -662,23 +668,26 @@ def handle (d : Daemon) (c : TCP.Socket.Client) : IO Unit := do
         sendCloseB c (HeadCk.ckReplyB S.hollow fl)
         endReq d rid "/api/headck" "answered"
         return
-      let rt := Http.route h body.toList
-      match Http.reqOf rt with
+      -- the body is decoded in place (`IntakeB.reqOfB_eq`: `Http.reqOf (Http.route h body)`'s
+      -- request); the route keeps the body's version byte, all a reply reads (`renderB_take`)
+      let rt := routeB h body
+      match reqOfB h body with
       | none => sendClose c (Http.render rt (.fail ""))
       | some (.error m) => sendClose c (Http.render rt (.fail m))
-      | some (.ok req) =>
-        match cls, req with
+      | some (.ok reqB) =>
+        let req := reqB.light
+        match cls, reqB with
         | .land, .agent .. =>
           let rid ← beginReq d (reqKind req) false
           let p ← IO.Promise.new
           let pathRef ← IO.mkRef (reqPath req)
-          let job : Job := ⟨← wallMs, req, rt, p, pathRef⟩
+          let job : Job := ⟨← wallMs, req, reqB, rt, p, pathRef⟩
           let _ ← d.jobs.send job
           sendCloseB c (← IO.wait p.result!)
           endReq d rid (← pathRef.get) "answered"
         | _, _ =>
           let rid ← beginReq d (reqKind req) true
-          serveRead d c rt req
+          serveRead d c rt reqB.toReq
           endReq d rid (reqPath req) "answered"
     if !ran then sendClose c (busy (if cls == .land then "too many landings queued; retry\n" else "busy; retry\n"))
 
@@ -774,7 +783,7 @@ def serve (args : List String) : IO UInt32 := do
   let flags ← IO.mkRef (none : Option FlagsKept)
   let kept ← IO.mkRef (none : Option PreK)
   let d : Daemon := { L := limitsOf args, tok := tok, load, snap, jobs, planning, reading, nextId, active, rix, flat, bix, bixg, prov := args.contains "--hot", flags, kept }
-  let _ ← IO.asTask (prio := .dedicated) (worker d (mkOf d.prov) dInitB none)
+  let _ ← IO.asTask (prio := .dedicated) (worker d (mkOfB d.prov) dInitB none)
   -- boot (recovery) runs on the worker; serve once the first snapshot is published
   let mut waited := 0
   while (← d.snap.get).isNone do

@@ -407,6 +407,20 @@ Fixed to get there (none of it in a proof; the daemons are relays and the holder
 
 **The box as a real host** (D18, 2026-12-11): the box joined the tailnet (mochi-box); `cove-link-l3.service` runs the daemon on its tailnet address only, port 7767, enabled at boot, `KillMode=process` so holders outlive a daemon restart, rings under `/var/lib/cove-link/holders`. Who may connect: `~/.config/cove-link/allow`, Kiran's login (her untagged nodes) and her tagged Air by its short name; `cove-link allowed IP` answers as the daemon would, and `tools/cove_link_allow_test.sh` checks the rules against a stand-in `tailscale` (the node rule used to accept a name prefix, `m.`, so `m.evil…` got in; now the short name exactly). A dress rehearsal of the reboot on the real service, with live sessions from the MBP (`tools/cove_link_boxtest.sh`: two agent-like sessions that resume from a count file, a shell): the unit's whole cgroup killed -9, the rings' tails cut, the boot id changed, 30 s down, the unit started: every attach stayed up, each session came back with the restart marker, no ring offset reused, output in order once per run, typed lines once. The real reboot (14:41 UTC, the lead): the service came up on its own (systemd retried the bind until tailscaled had the address); every attach on the MBP stayed up through it; each session came back with the restart marker 6 s after the daemon (98 s after its last line before), the agents resumed their counts exactly, no ring offset was reused. One failure, fixed: the first line typed after the reboot was lost. The attach learned of the new holder run only from its first input ack, and dropped its input as the old run's, that line included; the holder now sends a new client its run and input position as soon as the client is ready. The simulation missed it (nothing typed before its cut); it now types before the cut and checks the first line after, and can lower the run id as a reboot does.
 
+**A sleeping Mac** (SIGSTOP of the Mac side, a stand-in, flagged; against the box): a link silent for two minutes is closed by the host daemon, and set up again on the next datagram; each new link state has its own incarnation in its `hello`, so linkd sees the change and opens its channels again (before, the incarnation was the daemon's, unchanged, and the sessions never came back). `tools/cove_link_udp_test.sh` check 6 covers it with a test idle limit of 3 s. The 10-minute stop is not yet passing; see the board.
+
+**40 sessions between two machines** (MBP to the box over the tailnet, direct path, ~115 ms; 40 sessions typing; 20 s outage; 6 runs, 2026-12-11):
+
+| | link | ssh |
+|---|---|---|
+| echo median before the outage | 120.7-122.2 ms (mean 121.5) | 118.4-123.0 ms (mean 120.3) |
+| echo median after it | 119.3-130.2 ms | 117.4-125.1 ms |
+| echo p95 before | 193-206 ms | 197-403 ms |
+| recovery (median per run) | 0.03-0.20 s, no new handshake | 2.95-4.50 s, a new login |
+| lost / repeated | 0 / 0 | 0 / 0 |
+
+The link's median is ~1.2 ms behind ssh's before the outage (5 of 6 runs) and on the same value in most runs, as if a fixed step were in its path: a risk on the board, with a plan (per-hop timestamps on both ends, then remove the fixed part).
+
 **The wire codec on byte arrays** (40-session gap, step 2): `Mochi/Link/WireBytes.lean` writes datagrams and local messages straight into one `ByteArray` and reads them by position, and proves both equal to `Wire.lean`'s list codec (`packB_eq`, `frameMsgB_eq`, `unpackB_eq`), so every theorem about `pack`/`unpack` holds of the bytes sent and read; a frame's size is counted, not encoded (`frameSize_eq`). Encoding a keystroke's datagram went from 490 to 86 ns. Box, 40 sessions typing: link 20.86-20.90 ms vs ssh 20.62-20.63 ms (was 21.0-21.1 vs 20.6-20.8); recovery 0.14 s vs 1.0-1.1 s.
 
 **Restarts, a sleeping client, a reboot** (2026-12-10/11):

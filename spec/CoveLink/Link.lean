@@ -765,6 +765,9 @@ def daemon (bind : String) (port : Nat) (allowAny : Bool) : IO UInt32 := do
   let wpool ← WritePool.new
   let allow ← loadAllow
   let inc := (← IO.monoNanosNow) / 1000 + (← IO.rand 0 1000000)
+  -- A link silent this long is closed (two minutes; tests may set it lower).
+  let idleMs ← if (← IO.getEnv "COVE_LINK_TEST") == some "1" then
+      pure (((← IO.getEnv "COVE_LINK_TEST_IDLE_MS").bind String.toNat?).getD 120000) else pure 120000
   IO.eprintln s!"cove-link daemon: {bind}:{port}, incarnation {inc}, allow users {allow.users} nodes {allow.nodes}"
   let links ← Std.Mutex.new (({} : Std.HashMap Nat (Std.Mutex LinkSt)))
   let authz ← IO.mkRef (({} : Std.HashMap String (Bool × Nat)))
@@ -785,7 +788,7 @@ def daemon (bind : String) (port : Nat) (allowAny : Bool) : IO UInt32 := do
           let L ← L.tick now false
           let (L, ds) := L.turns now
           set L
-          return (L.peer, ds, decide (now - L.lastRx > 120000))
+          return (L.peer, ds, decide (now - L.lastRx > idleMs))
         if let some to := to then sendAll sock to ds
         if idle then
           -- A link silent for two minutes is gone (its client restarted elsewhere): close its channels.
@@ -823,7 +826,12 @@ def daemon (bind : String) (port : Nat) (allowAny : Bool) : IO UInt32 := do
       match (← get).get? dg.link with
       | some m => return m
       | none =>
-        let m ← Std.Mutex.new ({ id := dg.link, myInc := inc, fillAt := now, lastRx := now } : LinkSt)
+        -- Its own incarnation, new for every link state: a link closed while
+        -- silent (a Mac asleep over two minutes) and set up again on its next
+        -- datagram has none of its channels, and linkd learns that from the
+        -- changed incarnation, as after a daemon restart, and opens them again.
+        let linc := (← IO.monoNanosNow) / 1000 + (← IO.rand 0 1000000)
+        let m ← Std.Mutex.new ({ id := dg.link, myInc := linc, fillAt := now, lastRx := now } : LinkSt)
         modify (·.insert dg.link m)
         -- The link's one setup (the counterpart of an ssh handshake): logged.
         IO.eprintln s!"cove-link daemon: new link {dg.link} from {ip}"
@@ -842,7 +850,7 @@ def daemon (bind : String) (port : Nat) (allowAny : Bool) : IO UInt32 := do
             if debugLink then IO.eprintln s!"daemon: new client incarnation {c} (was {L.peerInc}): closing {L.chans.size} channels"
             for ch in L.chans do ch.loc.stop
             L := { L with chans := #[], peerInc := c }
-          L := { L with ctl := L.ctl.push (.hello inc c) }
+          L := { L with ctl := L.ctl.push (.hello L.myInc c) }
         | .opn c spec =>
           match L.find c with
           | some ch =>

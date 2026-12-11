@@ -5,6 +5,10 @@ import Mochi.Disk.DepsTab
 import Mochi.Disk.Reads
 import Mochi.Disk.KeyTab
 import Mochi.Disk.IxWrite
+import Mochi.Disk.KeyWrite
+import Mochi.Disk.Mirror
+import Mochi.Disk.HeadAt
+import Mochi.Disk.MirrorH
 
 /-!
 `mmapcheck`: the mmap shim's differential test (test driver, not shipped).
@@ -423,6 +427,196 @@ def writerTest (dir out : String) (seed : Nat) : IO UInt32 := do
   IO.println s!"writer: start {cut0}/{ix.length} changes, {landings} landings, {crashes} crashes recovered, {rebuilds} rebuilds; files = rebuilt tables: {ok1} {ok2} {ok3}; 600 reads vs loaded state: {bad} differ; {(t1n - t0n) / 1000000} ms"
   return if ok1 && ok2 && ok3 && bad == 0 then 0 else 1
 
+/-- Landings over the writer tables' base + delta, rebasing every `K`, with
+crashes during rebases (a next base half written, its pointer not moved). -/
+def keyLsmTest (dir out : String) (K seed : Nat) : IO UInt32 := do
+  let ob ← IO.FS.readBinFile s!"{dir}/.mochi/objects"
+  let lb ← IO.FS.readBinFile s!"{dir}/.mochi/log"
+  let ix := ixL ob lb
+  let ids := orderD ix
+  IO.FS.writeBinFile s!"{out}.ix" (encIx ix)
+  let om ← Mmap.open s!"{dir}/.mochi/objects"; let xm ← Mmap.open s!"{out}.ix"
+  let mut r : Rng := ⟨(seed.toUInt64 + 1) * 0x9E3779B97F4A7C15⟩
+  for _ in [0:8] do r := r.next.1
+  let (r1, a) := r.next; r := r1
+  let b0 := ids.length - a % (min ids.length 600 + 1)
+  IO.FS.createDirAll out
+  if !(← writeBase out (baseW ob ix b0) b0) then IO.println "base failed"; return 1
+  let mut pos := b0
+  let mut rebases := 0
+  let mut crashes := 0
+  let mut lastRebase := b0
+  while pos < ids.length do
+    let (r2, x) := r.next; r := r2
+    pos := min ids.length (pos + 1 + x % 6)
+    if pos - lastRebase ≥ K || pos == ids.length then
+      let some base ← openBase out | IO.println "open failed"; return 1
+      let delta := (ids.drop base.b).take (pos - base.b)
+      if x % 4 == 0 then
+        -- crash mid-rebase: next base's files partly written, pointer unchanged
+        let d := s!"{out}/keys.{pos}"
+        IO.FS.createDirAll d
+        IO.FS.writeBinFile s!"{d}/kc" (ByteArray.mk #[1, 2, 3])
+        crashes := crashes + 1
+      else
+        if !(← rebase out base om xm delta) then IO.println "rebase failed"; return 1
+        rebases := rebases + 1
+        lastRebase := pos
+  let some base ← openBase out | return 1
+  let delta := ids.drop base.b
+  let mut bad := 0
+  match FState.loadB ob lb with
+  | .error _ => bad := 1
+  | .ok st =>
+    let Ws := Agent.writersIx st
+    for (p, ws) in Ws.toList do
+      if writersLsm base.cm base.kb base.dx base.ex om xm delta p != ws then
+        bad := bad + 1; IO.println s!"differs: {p}"
+    for p in [["no", "such"], []] do
+      if writersLsm base.cm base.kb base.dx base.ex om xm delta p != Ws.getD p [] then
+        bad := bad + 1; IO.println s!"absent differs: {p}"
+    -- the base files are those written from scratch for the same changes
+    let (kc, kbl, sp, wc) := writersTabsF (baseW ob ix base.b) (max 1 (baseW ob ix base.b).size)
+    let d := s!"{out}/keys.{base.b}"
+    if (← IO.FS.readBinFile s!"{d}/kc") != encTM tabMagic kc || (← IO.FS.readBinFile s!"{d}/kb") != kbl.toByteArray ||
+       (← IO.FS.readBinFile s!"{d}/ws") != encIx sp || (← IO.FS.readBinFile s!"{d}/wc") != encTM tabMagic wc then
+      IO.println "base files differ from the rebuilt ones"; bad := bad + 1
+    IO.println s!"keylsm: start {b0}/{ids.length}, {rebases} rebases, {crashes} crashed rebases, base {base.b} + delta {delta.length}; {Ws.size} keys' writers vs loaded state: {bad} differ"
+  return if bad == 0 then 0 else 1
+
+/-- Time one key's writers through base + delta. -/
+def keyLsmTime (dir out : String) (p : String) : IO UInt32 := do
+  let t0 ← IO.monoNanosNow
+  let some base ← openBase out | return 1
+  let om ← Mmap.open s!"{dir}/.mochi/objects"; let xm ← Mmap.open s!"{out}.ix"
+  let delta := (orderM xm).drop base.b
+  let t1 ← IO.monoNanosNow
+  let ws := writersLsm base.cm base.kb base.dx base.ex om xm delta (p.splitOn "/")
+  IO.println s!"{p}: {ws.length} writers (delta {delta.length})"
+  let t2 ← IO.monoNanosNow
+  IO.println s!"open {(t1 - t0) / 1000} us; writers {(t2 - t1) / 1000} us; {← memLine}"
+  return 0
+
+/-- The mirror sync over a store file: the server's committed size grows by
+random steps, the copy syncs (through the mapped reply), sometimes its tail is
+damaged (the check must refuse; the copy is fetched whole), and random damage to
+replies must never make the check pass with a wrong length. -/
+def mirrorTest (file out : String) (seed : Nat) : IO UInt32 := do
+  let srv ← IO.FS.readBinFile file
+  let m ← Mmap.open file
+  let mut r : Rng := ⟨(seed.toUInt64 + 1) * 0x9E3779B97F4A7C15⟩
+  for _ in [0:8] do r := r.next.1
+  let mut loc : ByteArray := .empty
+  let mut lim := 0
+  let mut syncs := 0
+  let mut refused := 0
+  let mut bad := 0
+  let mut fuzzPass := 0
+  while lim < srv.size do
+    let (r1, x) := r.next; r := r1
+    lim := min srv.size (lim + 1 + x % (srv.size / 40 + 2))
+    let n := loc.size
+    let rep := syncReplyM m lim n
+    if rep != syncReply (srv.extract 0 lim) n then bad := bad + 1
+    let (r2, y) := r.next; r := r2
+    let mut cur := loc
+    if y % 7 == 0 && n > 0 then
+      -- damage the copy's tail
+      let i := n - 1 - (y / 7) % (min n tailN)
+      cur := cur.set! i (cur.get! i + 1)
+    match syncTake n (tailOf cur n) rep with
+    | some suf =>
+      if cur != loc then bad := bad + 1  -- a damaged copy must be refused
+      loc := loc ++ suf; syncs := syncs + 1
+    | none =>
+      if cur == loc then bad := bad + 1
+      refused := refused + 1
+      loc := srv.extract 0 lim  -- fetched whole
+    if loc != srv.extract 0 lim then bad := bad + 1
+    -- damage a reply at random: if the check still passes, the length must be the announced one
+    for _ in [0:4] do
+      let (r3, z) := r.next; r := r3
+      if rep.size > 0 then
+        let i := z % rep.size
+        let rep2 := rep.set! i (rep.get! i ^^^ (1 + ((z / 4294967296) % 255).toUInt8))
+        match syncTake n (tailOf loc n) rep2 with
+        | some s2 => fuzzPass := fuzzPass + 1; if s2.size != rdU64 rep2 0 - n then bad := bad + 1
+        | none => pure ()
+  IO.println s!"mirror {file}: {srv.size} bytes, {syncs} syncs, {refused} refused (damaged copy, fetched whole), {fuzzPass} damaged replies passed (suffix bytes only); copy = server: {loc == srv}; {bad} bad"
+  let _ := out
+  return if bad == 0 && loc == srv then 0 else 1
+
+/-- Compare `headFold` with the loaded head at every key (op ids, in order). -/
+def headFoldTest (dir : String) : IO UInt32 := do
+  let ob ← IO.FS.readBinFile s!"{dir}/.mochi/objects"
+  let lb ← IO.FS.readBinFile s!"{dir}/.mochi/log"
+  match FState.loadB ob lb with
+  | .error e => IO.println s!"load failed: {e}"; return 1
+  | .ok st =>
+    let t0 ← IO.monoMsNow
+    let mut bad := 0
+    let mut n := 0
+    let keys := st.head.toList.map (·.1)
+    for p in keys ++ [["no", "such"]] do
+      n := n + 1
+      let a := (st.head.get p).ids
+      let b := (headFold st p).ids
+      let ta := match st.head.get p with | .tree _ h => h.size | _ => 0
+      let tb := match headFold st p with | .tree _ h => h.size | _ => 0
+      if a != b || ta != tb then
+        bad := bad + 1
+        if bad ≤ 5 then IO.println s!"differs at {p}: {a.size} vs {b.size} ops"
+    IO.println s!"headfold {dir}: {n} keys ({st.main.size} landed), {bad} differ; {(← IO.monoMsNow) - t0} ms"
+    return if bad == 0 then 0 else 1
+
+/-- The checked sync: as `mirror`, with hashes. Every damaged reply must be
+refused; damage to the copy's bytes after its last whole chunk must be refused. -/
+def mirrorHTest (file : String) (seed : Nat) : IO UInt32 := do
+  let srv ← IO.FS.readBinFile file
+  let m ← Mmap.open file
+  let mut r : Rng := ⟨(seed.toUInt64 + 1) * 0x9E3779B97F4A7C15⟩
+  for _ in [0:8] do r := r.next.1
+  let z : HState := ⟨0, zero32⟩
+  let mut loc : ByteArray := .empty
+  let mut hc : HState := z
+  let mut hsv : HState := z
+  let mut lim := 0
+  let (syncs, refusedCopy, refusedRep, bad) := (0, 0, 0, 0)
+  let mut syncs := syncs
+  let mut refusedCopy := refusedCopy
+  let mut refusedRep := refusedRep
+  let mut bad := bad
+  let mut hashMs := 0
+  while lim < srv.size do
+    let (r1, x) := r.next; r := r1
+    lim := min srv.size (lim + 1 + x % (srv.size / 40 + 2))
+    let n := loc.size
+    let t0 ← IO.monoMsNow
+    let (rep, hsv2) := syncReplyHM m lim n hsv
+    hashMs := hashMs + ((← IO.monoMsNow) - t0)
+    hsv := hsv2
+    if rep != syncReplyH (srv.extract 0 lim) n then bad := bad + 1
+    let own := loc.extract (CH * hc.k) loc.size
+    -- damaged replies: all refused
+    for _ in [0:3] do
+      let (r3, w) := r.next; r := r3
+      let i := w % rep.size
+      let rep2 := rep.set! i (rep.get! i ^^^ (1 + ((w / 4294967296) % 255).toUInt8))
+      if (syncTakeH n (tailOf loc n) hc own rep2).isSome then bad := bad + 1 else refusedRep := refusedRep + 1
+    -- a damaged copy (after its last whole chunk): refused
+    let (r2, y) := r.next; r := r2
+    if y % 5 == 0 && own.size > 0 then
+      let j := (y / 5) % own.size
+      let own2 := own.set! j (own.get! j + 1)
+      if (syncTakeH n (tailOf loc n) hc own2 rep).isSome then bad := bad + 1 else refusedCopy := refusedCopy + 1
+    match syncTakeH n (tailOf loc n) hc own rep with
+    | some (suf, h') => loc := loc ++ suf; hc := h'; syncs := syncs + 1
+    | none => bad := bad + 1; loc := srv.extract 0 lim; hc := (resume z loc).2
+    if loc != srv.extract 0 lim then bad := bad + 1
+  let fhOk := (resume z srv).1 == fileHash srv
+  IO.println s!"mirrorh {file}: {srv.size} bytes, {syncs} syncs; {refusedRep} damaged replies refused, {refusedCopy} damaged copies refused; copy = server: {loc == srv}; resumed hash = whole-file hash: {fhOk}; server hashing {hashMs} ms in all; {bad} bad"
+  return if bad == 0 && loc == srv && fhOk then 0 else 1
+
 def mmapMain (args : List String) : IO UInt32 := do
   match args with
   | "files" :: fs =>
@@ -473,6 +667,11 @@ def mmapMain (args : List String) : IO UInt32 := do
   | ["keytime", out, p] => keysTime out p
   | ["showmem", dir, ix, which] => showMem dir ix which
   | ["writer", dir, out, seed] => writerTest dir out seed.toNat!
+  | ["mirrorh", file, seed] => mirrorHTest file seed.toNat!
+  | ["headfold", dir] => headFoldTest dir
+  | ["mirror", file, out, seed] => mirrorTest file out seed.toNat!
+  | ["keylsm", dir, out, k, seed] => keyLsmTest dir out k.toNat! seed.toNat!
+  | ["keylsmtime", dir, out, p] => keyLsmTime dir out p
   | ["write-ixs", dir, out] =>
     let ob ← IO.FS.readBinFile s!"{dir}/.mochi/objects"
     let lb ← IO.FS.readBinFile s!"{dir}/.mochi/log"

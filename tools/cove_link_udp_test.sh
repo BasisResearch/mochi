@@ -9,7 +9,10 @@
 #  3. the host daemon killed (-9) and started again mid-session: the session
 #     carries on, nothing twice, nothing lost;
 #  4. linkd killed: attach starts a new one and carries on;
-#  5. 10 sessions at once on the one link, each exact.
+#  5. 10 sessions at once on the one link, each exact;
+#  6. the client side stopped (SIGSTOP, as a Mac asleep) longer than the daemon
+#     keeps a silent link (6 s against a test limit of 3 s; two minutes in use):
+#     the link is set up again and the session carries on, each line once.
 set -eu
 BIN=${COVE_LINK_BIN:-$(cd "$(dirname "$0")/.." && pwd)/spec/.lake/build/bin/cove-link}
 LOSS=${LOSS:-10}
@@ -22,11 +25,11 @@ PORT=${PORT:-$((20000 + $$ % 10000))}
 H=t$$
 export COVE_LINK_DIR=$(mktemp -d /tmp/cove-udp-test.XXXXXX)
 D=$COVE_LINK_DIR
-export COVE_LINK_TEST=1 COVE_LINK_TEST_LOSS=$LOSS
+export COVE_LINK_TEST=1 COVE_LINK_TEST_LOSS=$LOSS COVE_LINK_TEST_IDLE_MS=3000
 # As root, no inner sudo: its use_pty would put a pty between the test and attach.
 if [ "$(id -u)" = 0 ]; then ASME=""; else ASME="sudo -n -u $(id -un)"; fi
 inns() { ns=$1; shift; if [ -n "$ns" ]; then sudo -n ip netns exec "$ns" $ASME env HOME="$HOME" PATH="$PATH" \
-  COVE_LINK_DIR="$COVE_LINK_DIR" COVE_LINK_TEST=1 COVE_LINK_TEST_LOSS="$LOSS" COVE_LINK_DEBUG="${COVE_LINK_DEBUG:-}" TERM="${TERM:-xterm}" "$@"; else "$@"; fi; }
+  COVE_LINK_DIR="$COVE_LINK_DIR" COVE_LINK_TEST=1 COVE_LINK_TEST_LOSS="$LOSS" COVE_LINK_TEST_IDLE_MS=3000 COVE_LINK_DEBUG="${COVE_LINK_DEBUG:-}" TERM="${TERM:-xterm}" "$@"; else "$@"; fi; }
 cleanup() {
   # Attaches first: one still running would start another linkd.
   pkill -9 -f "cove-link attach --host $H " 2>/dev/null || true
@@ -90,4 +93,13 @@ for k in 0 1 2 3 4 5 6 7 8 9; do
   seq 1 30000 | cmp -s - "$D/5.$k.nums" || fail "5: session $k: $(wc -l < "$D/5.$k.nums") lines"
 done
 ok "10 sessions at once on one link, each exact"
+
+# 6
+{ sleep 1.5; printf 'one\r'; sleep 1.5
+  P=$(pgrep -f "cove-link (attach --host $H |linkd $H)" | tr '\n' ' '); kill -STOP $P; sleep 6; kill -CONT $P
+  sleep 4; printf 'two\r'; sleep 4; printf '\035d'; } |
+  att --create u6-$$ -- sh -c ': cove-udp-test-prog; while read l; do echo "got:$l"; done' > "$D/6.out" 2>&1 || true
+G=$(tr -d '\r' < "$D/6.out" | grep '^got:' | tr '\n' ' ')
+[ "$G" = "got:one got:two " ] || fail "6: got [$G]"
+ok "client stopped past the daemon's idle limit: the link is set up again, each line once"
 echo "cove-link udp: all checks passed"
