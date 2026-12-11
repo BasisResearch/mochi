@@ -31,12 +31,20 @@ target mochiMmap pkg : System.FilePath := do
     (traceArgs := #["-O2", "-fPIC", "-Wall"])
   buildStaticLib (pkg.staticLibDir / nameToStaticLib "mochimmap") #[obj]
 
+/-- C27-T-M2: `mochi log|history|blame|show --remote URL` answered by `mread` from a
+current local mirror, chosen before the Lean runtime starts (`c/mochi_dispatch.c`, a
+constructor; linked as an object so it is kept). Trusted; in `docs/TCB.md`. -/
+target mochiDispatch pkg : System.FilePath := do
+  let src ← inputTextFile <| pkg.dir / "c" / "mochi_dispatch.c"
+  buildO (pkg.buildDir / "c" / "mochi_dispatch.o") src
+    (traceArgs := #["-O2", "-fPIC", "-Wall"])
+
 /-- The mmap-backed index (C27 S1). Its own library: a module with `@[extern]`
 accessors needs `mochiMmap` linked, so `Mochi` (imported by every executable)
 does not import it until the daemon does. -/
 @[default_target]
 lean_lib MochiDisk where
-  roots := #[`Mochi.Disk.Mmap, `Mochi.Disk.IxFmt, `Mochi.Disk.ObjB, `Mochi.Disk.IxSearch, `Mochi.Disk.DepsTab, `Mochi.Disk.KeyTab, `Mochi.Disk.TabCrash, `Mochi.Disk.IxWrite, `Mochi.Disk.KeyLsm, `Mochi.Disk.KeyWrite, `Mochi.Disk.Mirror, `Mochi.Disk.HeadAt, `Mochi.Forge.DiffDiskM, `Mochi.Disk.MirrorH, `Mochi.Disk.MirrorCli, `Mochi.Disk.Guard, `Mochi.Disk.RTab, `Mochi.Disk.RTabBuild]
+  roots := #[`Mochi.Disk.Mmap, `Mochi.Disk.IxFmt, `Mochi.Disk.ObjB, `Mochi.Disk.IxSearch, `Mochi.Disk.DepsTab, `Mochi.Disk.KeyTab, `Mochi.Disk.TabCrash, `Mochi.Disk.IxWrite, `Mochi.Disk.KeyLsm, `Mochi.Disk.KeyWrite, `Mochi.Disk.Mirror, `Mochi.Disk.HeadAt, `Mochi.Forge.DiffDiskM, `Mochi.Disk.MirrorH, `Mochi.Disk.MirrorCli, `Mochi.Disk.Guard, `Mochi.Disk.RTab, `Mochi.Disk.RTabBuild, `Mochi.Disk.CellsA, `Mochi.Disk.RTab2, `Mochi.Disk.RTab2Run, `Mochi.Disk.RdDisk]
 
 /-- The mmap shim's differential test (test driver, not shipped). -/
 lean_lib MmapCheckLib where
@@ -48,7 +56,7 @@ lean_exe mmapcheck where
 
 lean_exe mochi where
   root := `Main
-  moreLinkObjs := #[mochiFs, mochiMmap]
+  moreLinkObjs := #[mochiFs, mochiMmap, mochiDispatch]
 
 /-- The server (C18): one HTTP request per process, behind Caddy. -/
 lean_exe mochid where
@@ -141,3 +149,43 @@ lean_exe «cove-link» where
 /-- Development profiler for `mochi conflicts`; not shipped (TCB.md, test drivers). -/
 lean_exe confprof where
   root := `ConfProf
+
+/-- C27-S4-P1's check on a Cove copy (test driver, not shipped). -/
+lean_exe footcheck_p1 where
+  root := `Mochi.Foot.Check.P1
+  moreLinkObjs := #[mochiFs, mochiMmap]
+
+/-- C27-S4-P2's check on a Cove copy (test driver, not shipped). -/
+lean_exe footcheck_p2 where
+  root := `Mochi.Foot.Check.P2
+  moreLinkObjs := #[mochiFs, mochiMmap]
+
+/-- C27-S4-P3's check on a Cove copy (test driver, not shipped). -/
+lean_exe footcheck_p3 where
+  root := `Mochi.Foot.Check.P3
+  moreLinkObjs := #[mochiFs, mochiMmap]
+
+/-- C27-S4-P4's check on a Cove copy (test driver, not shipped). -/
+lean_exe footcheck_p4 where
+  root := `Mochi.Foot.Check.P4
+  moreLinkObjs := #[mochiFs, mochiMmap]
+
+/-- C27-S4-P5's check on a Cove copy (test driver, not shipped). -/
+lean_exe footcheck_p5 where
+  root := `Mochi.Foot.Check.P5
+  moreLinkObjs := #[mochiFs, mochiMmap]
+
+/-- C27-S4-P6's check on a Cove copy (test driver, not shipped). -/
+lean_exe footcheck_p6 where
+  root := `Mochi.Foot.Check.P6
+  moreLinkObjs := #[mochiFs, mochiMmap]
+
+/-- C27-S4-P7's check on a Cove copy (test driver, not shipped). -/
+lean_exe footcheck_p7 where
+  root := `Mochi.Foot.Check.P7
+  moreLinkObjs := #[mochiFs, mochiMmap]
+
+/-- C27-S4-P8's check on a Cove copy (test driver, not shipped). -/
+lean_exe footcheck_p8 where
+  root := `Mochi.Foot.Check.P8
+  moreLinkObjs := #[mochiFs, mochiMmap]

@@ -32,6 +32,9 @@ spec/Mochi/Disk/IxWrite.lean
 spec/Mochi/Disk/KeyWrite.lean
 spec/Mochi/Disk/MirrorCli.lean
 spec/Mochi/Disk/RTabBuild.lean
+spec/Mochi/Disk/RTab2.lean
+spec/Mochi/Disk/RTab2Run.lean
+spec/c/mochi_dispatch.c
 tools/mread/mread.c
 spec/c/
 tools/linux/mochi-reads.c
@@ -39,6 +42,19 @@ tools/wasm/uv_stubs.c
 tools/lake_imports.py
 tools/site/mochid/publish-clients.sh
 tools/site/mochid/deploy.sh
+machine/kraken/MochiMmap/Decode.lean
+machine/kraken/MochiMmap/DecodeC.lean
+machine/kraken/MochiMmap/Machine.lean
+machine/kraken/MochiMmap/Execute.lean
+machine/kraken/MochiMmap/Rules.lean
+machine/kraken/MochiMmap/U8Spec.lean
+machine/kraken/MochiMmap/U64Loop.lean
+machine/kraken/MochiMmap/Rel32.lean
+vendor/kraken/Kraken/X64/Syntax.lean
+vendor/kraken/Kraken/X64/Semantics.lean
+vendor/kraken/Kraken/X64/OmniSemantics.lean
+vendor/kraken/Kraken/Mem.lean
+vendor/kraken/Kraken/ToBytes.lean
 vendor/lean-zip/c/
 vendor/lean-zip-common/c/
 ```
@@ -545,9 +561,49 @@ model fetches code from any linked symbol address and uses Kraken's
 `Effects.All`; access-request
 nodes assume readable ordinary RAM and executable code, and CET enforcement
 is disabled. The u8 refinement requires a valid Lean Nat argument, a live
-external object with tag 254, a readable return address, and file size below
+external object with tag 254, a valid executable return address stored on a
+readable stack, and file size below
 2^63. The other shim functions and runtime/OS call contracts remain proof
 obligations.
+
+The u64 preparation in `MochiMmap/WordRef.lean` proves the backward eight-byte
+assembly and C bounds check equal `rdU64`, with a 64-bit bound and an exact
+shift-and-OR lemma. `DecodeC` preserves every existing decoder result and
+listing while adding byte TEST and OR forms. Its 134-byte u64 prefix is checked
+against the linked ELF and 38 objdump instructions, including 136 changed
+branch conditions. The eight-byte instruction loop is now proved by `u64_word_refines`, including
+all words with bit 63 set. `u64_scalar_refines` proves the complete compiled
+return for every index whose Lean result is below 2^63, with its exact scalar
+Nat tag, a 128-instruction bound, and memory/callee-saved preservation.
+The larger-word runtime conversion remains open.
+
+`u64_large_refines` also proves the compiled u64 accessor for every non-scalar
+Nat offset: it returns the Lean body's zero with the correct scalar tag, with
+an instruction bound and preservation of memory and callee-saved registers.
+`Execute` parameterises fetch and execution by a decoder, with equality proofs
+to the original fetch and execution predicates. This supplies the selected
+byte-TEST and OR semantics for the remaining u64 loop proof.
+`u64_bad_refines` covers every short-file and past-end read, including all scalar
+offsets, with the same representation, finite-bound and preservation guarantees.
+The complete gate now audits 39 named results using only standard axioms and
+checks 77 objdump instructions, 242 changed branch conditions and a changed byte.
+`u64_big_refines` proves every high-bit-set word reaches the linked
+`lean_big_uint64_to_nat` routine with the exact Lean value in RDI and the
+caller's original stack and callee-saved registers, within 123 instructions.
+The near-jump proof quantifies over its four displacement bytes. The gate
+extracts those bytes from the executable segment and checks their target
+against the runtime symbol or its PLT entry, then cross-checks the instruction
+in Lean. It rejects a changed displacement and a different runtime symbol.
+Runtime conversion, allocation, dynamic symbol resolution and the resulting
+heap Nat representation still require explicit runtime contracts.
+
+The listed Kraken and `MochiMmap` model files define the assumed x86-64
+instruction, RAM and Lean runtime representation model. Their associated
+proofs are kernel-checked. Execution describes one thread over its stable,
+readable owned RAM and executable code, with CET enforcement disabled. The
+environment preserves the represented mapping bytes, runtime object fields
+and return stack throughout a call. The covered accessor proofs rely on the
+emitted instruction bytes and this hardware/runtime model.
 
 The per-landing writer (`spec/Mochi/Disk/IxWrite.lean`, C27 S1 M7) is shell,
 unverified like `Mochi/Shell/Store.lean`, and uses only that shell's calls
@@ -591,6 +647,22 @@ this file asks the forge the same questions the client does (tested byte for byt
 against the client on a scratch daemon). The table format and its read are proved
 (`Mochi/Disk/RTab.lean`: `rtFind_eq`, `rtFind_build`).
 
+The reader's tables kept per landing (`spec/Mochi/Disk/RTab2.lean`,
+`spec/Mochi/Disk/RTab2Run.lean`, C27-T-M2) are **tested, not yet proved**: each
+answer is built from reads that are proved (the mapped index, `changeAtMS_eq`;
+landspeed's per-file document and blame, `HeadDisk.docAtB_eq` with its `ordOK`
+check; `Forge/CliText.lean`'s text), but the tables' layout, the per-landing update
+and its recovery to `r/state` are only checked: against format 1 on every key of
+Mochi and Cove, against the client on a scratch daemon, and per landing against a
+full build (board C27-T-M2 has the numbers and the proof plan).
+
+`spec/c/mochi_dispatch.c` (C27-T-M2) is a constructor in the `mochi` binary: for
+`log`, `history`, `blame` and `show` with `--remote URL` (no `--json`, no `--fresh`)
+it execs `mread` on the local mirror when the mirror's `synced` file names URL and
+is at most `MOCHI_MIRROR_MAX_AGE` seconds old (60). Trusted: that choice, and that
+the mirror then answers what the server would have (the age bound is the
+staleness accepted; `--fresh` asks the server).
+
 `tools/mread/mread.c` (C27-T-D1) is listed until Kraken proves its compiled
 binary against the Lean reads (C27-T-K): `lookupMG`/`orderMG`/`depsAtMG`
 (`Mochi/Disk/Guard.lean`) and `rtFind`. Two places differ from the Lean text for
@@ -613,6 +685,14 @@ read set), `spec/MogiProf.lean` (`mogiprof`, import timings), `spec/HistDump.lea
 (`linkshim_test`, the Cove link shim's tests) and `spec/MmapCheck.lean` with
 `spec/MmapCheckMain.lean` (`mmapcheck`, the mmap shim's differential tests, with `tools/mmap/`) read files and print results; they
 are evidence, not part of any binary.
+
+`spec/Mochi/Foot/Check/P1.lean`, `spec/Mochi/Foot/Check/P2.lean`,
+`spec/Mochi/Foot/Check/P3.lean`, `spec/Mochi/Foot/Check/P4.lean`,
+`spec/Mochi/Foot/Check/P5.lean`, `spec/Mochi/Foot/Check/P6.lean`,
+`spec/Mochi/Foot/Check/P7.lean` and `spec/Mochi/Foot/Check/P8.lean`
+are the C27-S4 footprint comparison drivers (`footcheck_p1` through
+`footcheck_p8`). They compare footprint plans with the loaded-state plans.
+
 
 `@[csimp]` lemmas (`LSnap.apply_eq_applyF`, `FState.submit_eq_submitF`,
 `Agent.addC_eq_addCF`, `Agent.declReads_eq_declReadsF`, `Agent.spanIn_eq_spanInF`,

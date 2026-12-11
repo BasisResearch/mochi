@@ -170,7 +170,7 @@ def usageA : String :=
   "land [--agent A] [--intent I] [--read PATH]... WS | conflicts [--all] | " ++
   "resolve ID... --workspace WS [--intent I] [--read PATH]... | obligations | " ++
   "claim O --workspace WS | release O --workspace WS | refresh WS | workspace status WS   (each with --json) | " ++
-  "search WORDS... | blame PATH | history PATH | log [-n N] (these four with --remote; the tree is the forge's: GET URL/api/forge/tree/DIR)\n"
+  "search WORDS... | blame PATH | history PATH | log [-n N] | show N|PATH (these five with --remote; the tree is the forge's: GET URL/api/forge/tree/DIR)\n"
 
 /-! ## Exit codes -/
 

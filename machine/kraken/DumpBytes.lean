@@ -8,3 +8,4 @@ def main (args : List String) : IO Unit := do
   IO.FS.writeBinFile (dir / "foreach.bin") ⟨foreachBytes.toArray⟩
   IO.FS.writeBinFile (dir / "u8.bin") ⟨u8Bytes.toArray⟩
   IO.FS.writeBinFile (dir / "size.bin") ⟨sizeBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "u64.bin") ⟨u64Bytes.toArray⟩

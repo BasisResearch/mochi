@@ -11,6 +11,7 @@ import Mochi.Disk.HeadAt
 import Mochi.Disk.MirrorH
 import Mochi.Disk.Guard
 import Mochi.Disk.RTabBuild
+import Mochi.Disk.RTab2Run
 
 /-!
 `mmapcheck`: the mmap shim's differential test (test driver, not shipped).
@@ -645,6 +646,61 @@ def rtabsOf (dir out : String) : IO UInt32 := do
     IO.println s!"rtabs {dir}: {ok}; {(← IO.monoMsNow) - t0} ms"
     return if ok then 0 else 1
 
+/-- Op statistics of a store through its mapped tables (C27-T-M2 sizing). -/
+def opStats (obj tabs : String) : IO UInt32 := do
+  let om ← Mmap.open obj; let xm ← Mmap.open s!"{tabs}/changes"
+  let mut ins := 0; let mut dels := 0; let mut tree := 0; let mut tb := 0; let mut nt := 0
+  let mut lastMax := 0; let mut mono := true; let mut chg := 0
+  for i in orderM xm do
+    match changeAtMS om xm i with
+    | none => pure ()
+    | some o =>
+      chg := chg + 1
+      let mut mx := 0
+      for e in o.edits do
+        mx := max mx e.id
+        match e with
+        | .tree .. => tree := tree + 1
+        | .line _ _ _ (.ins _ _) => ins := ins + 1
+        | .line _ _ _ (.del _) => dels := dels + 1
+      for (_, b) in o.texts do
+        nt := nt + 1; tb := tb + b.size
+      if o.edits.length > 0 then
+        if (o.edits.map (·.id)).any (· ≤ lastMax) && lastMax > 0 then mono := false
+        lastMax := max lastMax mx
+  IO.println s!"changes {chg}; line ins {ins}, line del {dels}, tree ops {tree}; texts {nt}, {tb} bytes; op ids increase in store order: {mono}"
+  return 0
+
+/-- C27-T-M2: every text span of every change equals the decoded text. -/
+def spanCheck (obj tabs : String) : IO UInt32 := do
+  let om ← Mmap.open obj; let xm ← Mmap.open s!"{tabs}/changes"
+  let mut n := 0; let mut bad := 0
+  for i in orderM xm do
+    let some (p, k) := lookupM xm i | bad := bad + 1
+    let some o := changeAtMS om xm i | bad := bad + 1
+    let arr := om.slice p k
+    match R2.textSpans arr with
+    | none => bad := bad + 1
+    | some sp =>
+      if sp.length != o.texts.length then bad := bad + 1
+      for ((x, off, len), (y, b)) in sp.zip o.texts do
+        n := n + 1
+        if x != y || om.slice (p + off) len != b then bad := bad + 1
+  IO.println s!"text spans: {n} compared, {bad} differ"
+  return if bad == 0 then 0 else 1
+
+/-- C27-T-M2: bring a mirror directory's tables up to its store (as `mochi mirror`). -/
+def r2Refresh (dir : String) : IO UInt32 := do
+  match ← R2.refresh dir with
+  | .error e => IO.eprintln e; return 1
+  | .ok (n, m) => IO.println s!"{n} changes; {m}"; return 0
+
+def r2Build (dir : String) : IO UInt32 := do
+  let t0 ← IO.monoMsNow
+  match ← R2.build dir with
+  | some e => IO.eprintln e; return 1
+  | none => IO.println s!"built in {(← IO.monoMsNow) - t0} ms"; return 0
+
 /-- Every key of a rendered table, one per line. -/
 def rtKeys (dir : String) : IO UInt32 := do
   let t ← Mmap.open s!"{dir}/rt"; let b ← Mmap.open s!"{dir}/rt.blob"
@@ -731,6 +787,10 @@ def mmapMain (args : List String) : IO UInt32 := do
   | ["dumpreads", dir] => dumpReads dir
   | ["rtabs", dir, out] => rtabsOf dir out
   | ["rtkeys", dir] => rtKeys dir
+  | ["opstats", obj, tabs] => opStats obj tabs
+  | ["spancheck", obj, tabs] => spanCheck obj tabs
+  | ["r2refresh", dir] => r2Refresh dir
+  | ["r2build", dir] => r2Build dir
   | ["rtget", dir, key] => rtGet dir key
   | ["lookupone", dir, id] => lookupOne dir id.toNat!
   | ["buildtabs", dir, out] => buildTabsOf dir out

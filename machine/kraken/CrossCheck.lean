@@ -1,4 +1,4 @@
-import MochiMmap.Bytes
+import MochiMmap.U64Code
 import Kraken.X64.Parser.Basic
 import Lean.Data.Json
 open Lean Mochi.Machine.Mmap Encoding
@@ -44,13 +44,23 @@ def compareOne (item : Int64 × Decoded) (row : Row) : Except String Unit := do
       | _ => throw s!"instruction parse mismatch at {row.pc}"
 
 def main (args : List String) : IO Unit := do
-  let [symbol, path] := args | throw (IO.userError "expected symbol and objdump JSON")
+  let (symbol, path, tailDump) ← match args with
+    | [symbol, path] => pure (symbol, path, none)
+    | ["mochi_mmap_u64_tail", path, dump] => pure ("mochi_mmap_u64_tail", path, some dump)
+    | _ => throw (IO.userError "expected symbol, objdump JSON, and optional tail bytes")
   let bytes ← match symbol with
     | "map_foreach" => pure foreachBytes
     | "mochi_mmap_u8" => pure u8Bytes
     | "mochi_mmap_size" => pure sizeBytes
+    | "mochi_mmap_u64" => pure u64Bytes
+    | "mochi_mmap_u64_tail" => do
+        let some dump := tailDump | throw (IO.userError "tail bytes required")
+        let bytes := (← IO.FS.readBinFile dump).toList
+        unless bytes.length == 5 && bytes.head? == some 0xe9 do
+          throw (IO.userError "expected an E9 jump and four displacement bytes")
+        pure bytes
     | _ => throw (IO.userError s!"unknown symbol {symbol}")
-  let some listing := Encoding.scan bytes.length 0 bytes
+  let some listing := Encoding.scanC bytes.length 0 bytes
     | throw (IO.userError "decoder rejected the quoted bytes")
   let rows : Array Row ← IO.ofExcept <| fromJson? (← IO.ofExcept <| Json.parse (← IO.FS.readFile path))
   unless rows.size == listing.length do throw (IO.userError "instruction count differs")

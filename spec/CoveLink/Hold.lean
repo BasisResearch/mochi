@@ -54,6 +54,37 @@ The session directory is `$COVE_LINK_DIR/<session>` (default
 running | exited, code}`), `ring/`.
 -/
 
+namespace CoveLink
+
+/-- A wake-up for one waiting thread: `notify` is remembered until the next
+`wait` returns, so a notify between a waiter's look for work and its wait is
+not lost. (On its own condition variable: waiting on a promise (`IO.wait`)
+waits on the runtime's one condition variable for every task, which any
+promise resolved anywhere wakes: with a writer per channel, each 2 ms tick and
+keystroke woke every waiting thread in the process (40 sessions: ~3.5 cores,
+traced on Linux; the keystroke echo ~0.8 ms behind ssh there).) -/
+structure Signal where
+  m : Std.BaseMutex
+  cv : Std.Condvar
+  set : IO.Ref Bool
+
+def Signal.new : BaseIO Signal := do
+  return { m := ← Std.BaseMutex.new, cv := ← Std.Condvar.new, set := ← IO.mkRef false }
+
+def Signal.notify (s : Signal) : BaseIO Unit := do
+  s.m.lock
+  s.set.set true
+  s.cv.notifyOne
+  s.m.unlock
+
+def Signal.wait (s : Signal) : BaseIO Unit := do
+  s.m.lock
+  while !(← s.set.get) do s.cv.wait s.m
+  s.set.set false
+  s.m.unlock
+
+end CoveLink
+
 namespace CoveLink.Hold
 
 open Lean Mochi.Link Mochi.Link.Impl Mochi.Link.Ring CoveLink.Sys
@@ -234,8 +265,8 @@ structure Client where
   alive : IO.Ref Bool
   /-- The writer task has stopped (it no longer touches `fd`). -/
   stopped : IO.Ref Bool
-  /-- Resolved to wake the writer (bytes queued, or stopping). -/
-  wake : IO.Ref (IO.Promise Unit)
+  /-- Wakes the writer (bytes queued, or stopping). -/
+  wake : Signal
   /-- The writer owns the socket's output: set whenever anything is queued,
   cleared by the writer (under `wlock`) once the queue is empty. While it is
   clear, `enqueue` writes directly (no hand-off to the writer's thread);
@@ -309,7 +340,7 @@ def enqueue (c : Client) (b : ByteArray) : IO Unit := do
   if q > maxQueued then
     if (← IO.getEnv "COVE_LINK_DEBUG") == some "1" then IO.eprintln s!"holder: client {c.id} queue {q} past the limit: dropped"
     c.alive.set false
-    (← c.wake.get).resolve ()
+    c.wake.notify
   else
     -- Written here when the writer is idle; what the socket does not take at
     -- once is queued behind it, in order.
@@ -323,23 +354,19 @@ def enqueue (c : Client) (b : ByteArray) : IO Unit := do
     -- What was written here is no longer queued (the writer counts the rest).
     let _ ← c.queued.modifyGet fun n => ((), n - off)
     if off == b.size then trace "H.tx" b.size
-    else (← c.wake.get).resolve ()
+    else c.wake.notify
 
 def writerLoop (c : Client) : IO Unit := do
   while ← c.alive.get do
-    -- A new promise before looking, so an enqueue after the look wakes the wait.
-    let p ← IO.Promise.new
-    c.wake.set p
-    -- Again after the new promise is in place: a stop between the loop's look
-    -- and here resolved the old one, and waiting on `p` would never end.
-    unless ← c.alive.get do break
+    -- An enqueue or stop after this look is remembered by `wake` (the wait
+    -- below returns at once).
     let batch ← c.queue.modifyGet fun q => (q, #[])
     if batch.isEmpty then
       -- Nothing left: hand the socket back to direct writes (under the lock, so
       -- nothing is queued between the look and the hand-back).
       let idle ← c.wlock.atomically do
         if (← c.queue.get).isEmpty then c.writing.set false; return true else return false
-      if idle then let _ ← IO.wait p.result?
+      if idle then c.wake.wait
       continue
     for b in batch do
       try fdWrite c.fd b catch e => do
@@ -569,7 +596,7 @@ def hold (sess : String) (cwd : String) (rows cols : UInt16) (argv : Array Strin
       let (fd, uid) ← try unixAccept lfd catch _ => break
       if uid != me then fdClose fd; continue
       let c : Client := { id := 0, fd, queue := ← IO.mkRef #[], queued := ← IO.mkRef 0, alive := ← IO.mkRef true,
-                          stopped := ← IO.mkRef false, wake := ← IO.mkRef (← IO.Promise.new),
+                          stopped := ← IO.mkRef false, wake := ← Signal.new,
                           writing := ← IO.mkRef false, wlock := ← Std.Mutex.new (), backedOff := ← IO.mkRef false, heardAt := ← IO.mkRef 0 }
       let c ← st.atomically do
         let s ← get
@@ -670,7 +697,7 @@ def hold (sess : String) (cwd : String) (rows cols : UInt16) (argv : Array Strin
               | .resize _ r k => try prog.resize r.toUInt16 k.toUInt16 catch _ => pure ()
               | _ => pure ()
         c.alive.set false
-        (← c.wake.get).resolve ()
+        c.wake.notify
         st.atomically do modify fun s => { s with clients := s.clients.filter (·.id != c.id) }
         try fdShutdown c.fd catch _ => pure ()
         for _ in [0:500] do

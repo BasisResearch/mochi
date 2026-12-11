@@ -694,17 +694,20 @@ namespace ForgeCli
 export Mochi.Forge.CliText (field str arr who pad lpad changeLine blameText logLines historyText)
 end ForgeCli
 
-/-- `mochi blame PATH | history PATH | log [-n N] --remote URL` (each with `--json`): the forge's
-read endpoints as commands, C31-G6. -/
+/-- `mochi blame PATH | history PATH | log [-n N] | show N|PATH --remote URL` (each with `--json`):
+the forge's read endpoints as commands, C31-G6 and C27-T-M2. -/
 def remoteRead (url : String) (args : List String) : IO (Option UInt32) := do
   let json := args.contains "--json"
-  let args := args.filter (· != "--json")
+  let args := args.filter fun a => a != "--json" && a != "--fresh"
   let base := if url.endsWith "/" then (url.dropEnd 1).toString else url
   let q : Option (String × Nat) := match args with
     | ["blame", p] => some (s!"blame/{urlPath p}", 0)
     | ["history", p] => some (s!"history/{urlPath p}", 0)
     | ["log"] => some ("changes", 20)
     | ["log", "-n", n] => n.toNat?.map fun k => ("changes", k)
+    | ["show", x] => match Mochi.Forge.CliText.showArg x with
+      | .inl c => some (s!"change/{c}", 0)
+      | .inr p => some (s!"raw/{urlPath p}", 0)
     | _ => none
   let some (path, n) := q | return none
   match ← forgeGet s!"{base}/api/forge/{path}" with
@@ -716,6 +719,15 @@ def remoteRead (url : String) (args : List String) : IO (Option UInt32) := do
     if let some (.str e) := ForgeCli.field j "error" then (← IO.getStderr).putStr s!"error: {e}\n"; return some 1
     if let some (.str f) := ForgeCli.field j "noFile" then
       (← IO.getStderr).putStr s!"error: no file {f} on main\n"; return some 1
+    if let "show" :: x :: _ := args then
+      match Mochi.Forge.CliText.showArg x with
+      | .inl c =>
+        let t := Mochi.Forge.CliText.changeText j
+        if t.isEmpty then (← IO.getStderr).putStr s!"error: no change {c}\n"; return some 1
+        (← IO.getStdout).putStr t; return some 0
+      | .inr p => match Mochi.Forge.CliText.rawBytes j with
+        | some b => (← IO.getStdout).write b; return some 0
+        | none => (← IO.getStderr).putStr s!"error: {p} is conflicted on main\n"; return some 1
     let out := match args with
       | "blame" :: _ => ForgeCli.blameText j
       | "history" :: _ => ForgeCli.historyText j

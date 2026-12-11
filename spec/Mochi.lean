@@ -242,3 +242,14 @@ import Mochi.Impl.Agent.RetryR
 import Mochi.Remote.PlanX
 import Mochi.Hot.RetryH
 import Mochi.Remote.PlanXH
+import Mochi.Foot.Iface
+import Mochi.Foot.Derived
+import Mochi.Foot.Build
+import Mochi.Foot.Land
+import Mochi.Foot.Reply
+import Mochi.Foot.Refresh
+import Mochi.Foot.Reads
+import Mochi.Foot.After
+import Mochi.Hot.ReplyF
+import Mochi.Remote.DaemonF
+import Mochi.Foot.Wire

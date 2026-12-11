@@ -1,4 +1,5 @@
 import Mochi.Disk.MirrorH
+import Mochi.Disk.RTab2Run
 import Mochi.Disk.IxWrite
 import Mochi.Disk.DepsTab
 import Mochi.Disk.Reads
@@ -115,14 +116,16 @@ def mirrorMain (args : List String) : IO UInt32 := do
   let some go1 ← syncFile url dir "objects" | return 1
   let some go2 ← syncFile url dir "log" | return 1
   let t1 ← IO.monoMsNow
-  if go1 || go2 || !(← System.FilePath.pathExists s!"{dir}/tabs/changes") then
-    let ob ← IO.FS.readBinFile s!"{dir}/objects"
-    let lb ← IO.FS.readBinFile s!"{dir}/log"
-    let ix := ixL ob lb
-    let some _ ← buildTabs s!"{dir}/tabs" ix (depsList ob ix) | IO.eprintln "mirror: writing the tables failed"; return 1
-    IO.println s!"mirror: {← fileSize s!"{dir}/objects"} + {← fileSize s!"{dir}/log"} bytes, {ix.length} changes; sync {t1 - t0} ms, tables {(← IO.monoMsNow) - t1} ms"
+  if go1 || go2 || !(← System.FilePath.pathExists s!"{dir}/tabs/changes") ||
+      !(← System.FilePath.pathExists s!"{dir}/r/state") then
+    match ← R2.refresh dir with
+    | .error e => IO.eprintln s!"mirror: {e}"; return 1
+    | .ok (n, msg) =>
+      IO.println s!"mirror: {← fileSize s!"{dir}/objects"} + {← fileSize s!"{dir}/log"} bytes, {n} changes; sync {t1 - t0} ms, {msg}"
   else
     IO.println s!"mirror: up to date ({t1 - t0} ms)"
+  -- the reads may use the mirror (c/mochi_dispatch.c): it names the server it is current with
+  if !(← replaceTable s!"{dir}/synced" s!"{url}\n".toUTF8) then IO.eprintln "mirror: writing synced failed"; return 1
   return 0
 
 end Mochi.Disk

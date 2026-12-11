@@ -6,8 +6,8 @@
  * Proved against the Lean reads by Kraken (C27-T-K). Each function names the
  * Lean definition it mirrors; Lean `Nat` arithmetic is kept exact by explicit
  * bounds checks. Where speed and one-to-one mirroring differ it says so
- * (rt_find: binary search where the Lean read `rtFind` scans the same sorted
- * rows).
+ * (file_row: binary search over the path-sorted file table; history: two
+ * fixed bitmaps).
  *
  * Build without libc (Linux x86-64 or AArch64; raw syscalls, tiny static
  * binary; openat, fstat, mmap, madvise, write, exit_group):
@@ -15,10 +15,12 @@
  *            -fno-stack-protector -o mread mread.c
  * or with libc (tests, ASan, macOS):  cc -O2 -o mread mread.c
  *
+ * DIR is a `mochi mirror` directory: `objects`, `log`, the index in `tabs/`,
+ * the reader's tables in `r/` (format 2, Mochi/Disk/RTab2.lean).
  *   mread log DIR [-n N]       `mochi log [-n N]` (default 20)
  *   mread history DIR PATH     `mochi history PATH`
  *   mread blame DIR PATH       `mochi blame PATH`
- *   mread show DIR PATH        the file's lines at the head
+ *   mread show DIR N|PATH      `mochi show`: a change, or a file's bytes on main
  *   mread lookup|deps DIR ID   a change's payload / dependencies
  *   mread order|dump DIR       the store order / every row (tests)
  *
@@ -230,32 +232,6 @@ static void put_deps(const struct map *dx, const struct map *ex, uint64_t i, cha
   }
 }
 
-/* ---------------- the rendered tables ---------------- */
-
-/* rtFind t b k (RTab.lean) over rows sorted by key bytes: binary search (the
- * Lean read scans; equal on sorted rows with distinct keys, C27-T-K). */
-static struct opt2 rt_find(const struct map *t, const struct map *b, const uint8_t *k, uint64_t kn) {
-  struct opt2 r = {0, 0, 0};
-  need_count(t);
-  uint64_t lo = 0, hi = rd_u64(t, 8u) / 4u;
-  while (lo < hi) {
-    uint64_t mid = lo + (hi - lo) / 2u;
-    uint64_t ko = cell(t, 4u * mid), kl = cell(t, 4u * mid + 1u);
-    if (kl > b->n || ko > b->n - kl) damaged();
-    const uint8_t *p = b->b + ko;
-    uint64_t n = kl < kn ? kl : kn, j = 0;
-    while (j < n && p[j] == k[j]) j++;
-    int c = j < n ? (p[j] < k[j] ? -1 : 1) : (kl < kn ? -1 : (kl > kn ? 1 : 0));
-    if (c == 0) {
-      r.some = 1; r.a = cell(t, 4u * mid + 2u); r.b = cell(t, 4u * mid + 3u);
-      if (r.b > b->n || r.a > b->n - r.b) damaged();
-      return r;
-    }
-    if (c < 0) lo = mid + 1u; else hi = mid;
-  }
-  return r;
-}
-
 /* ---------------- files and arguments ---------------- */
 
 static char pbuf[4096];
@@ -296,49 +272,248 @@ static int same(const char *a, const char *b) {
   return *a == *b;
 }
 
-/* "PREFIX/PATH" as the key bytes. */
-static uint8_t kbuf[4096];
-static uint64_t make_key(const char *prefix, const char *path) {
-  uint64_t k = 0;
-  for (; *prefix != 0; prefix++) kbuf[k++] = (uint8_t)*prefix;
-  for (; *path != 0; path++) { if (k + 1u >= sizeof kbuf) die("mread: path too long", 0, 2); kbuf[k++] = (uint8_t)*path; }
-  return k;
-}
-
 static void need(int ok) { if (!ok) die("mread: cannot map the tables in DIR (run `mochi mirror DIR`)", 0, 2); }
 
-static int run(int argc, char **argv) {
-  if (argc < 3) die("usage: mread log DIR [-n N] | history|blame|show DIR PATH | lookup|deps DIR ID | order|dump DIR", 0, 2);
-  const char *cmd = argv[1], *dir = argv[2];
-  if (same(cmd, "log") || same(cmd, "history") || same(cmd, "blame") || same(cmd, "show")) {
-    struct map t, b;
-    need(open_map(dir, "rt", &t) && open_map(dir, "rt.blob", &b));
-    if (same(cmd, "log")) {
-      uint64_t n = 20;
-      if (argc == 5 && same(argv[3], "-n")) { if (!parse_u64(argv[4], &n)) die("mread: N must be a number", 0, 2); }
-      else if (argc != 3) die("usage: mread log DIR [-n N]", 0, 2);
-      struct map e;
-      need(open_map(dir, "logends", &e));
-      need_count(&e);
-      struct opt2 v = rt_find(&t, &b, (const uint8_t *)"log", 3u);
-      uint64_t lines = rd_u64(&e, 8u), len = 0;
-      if (v.some && n > 0u && lines > 0u) len = cell(&e, (n < lines ? n : lines) - 1u);
-      if (!v.some || len > v.b) damaged();
-      if (len == 0u) put_str("no changes\n"); else put_bytes(b.b + v.a, len);
-    } else {
-      if (argc != 4) die("usage: mread history|blame|show DIR PATH", 0, 2);
-      const char *pre = same(cmd, "history") ? "history/" : same(cmd, "blame") ? "blame/" : "show/";
-      uint64_t kn = make_key(pre, argv[3]);
-      struct opt2 v = rt_find(&t, &b, kbuf, kn);
-      if (!v.some) {
-        if (same(cmd, "history")) put_str("no changes\n");
-        else die3("error: no file ", argv[3], " on main", 1);
-      } else if (v.b == 0u && !same(cmd, "show")) put_str("no changes\n");
-      else put_bytes(b.b + v.a, v.b);
+/* ---------------- format 2: the tables kept per landing (Mochi/Disk/RTab2.lean) ---------------- */
+
+static struct map m_obj, m_lines, m_lossy, m_ekeys, m_chg, m_pairs, m_ed, m_el, m_fl, m_hk, m_files, m_fpaths, m_fino;
+static const char *rdir;
+
+static void open_r(const char *name, struct map *m) {
+  static char nb[64];
+  uint64_t k = 0;
+  const char *p = "r/";
+  while (*p) nb[k++] = *p++;
+  while (*name && k + 1 < sizeof nb) nb[k++] = *name++;
+  nb[k] = 0;
+  need(open_map(rdir, nb, m));
+}
+
+/* Rows of a table of width w, its count checked (countOk). */
+static uint64_t rows(const struct map *t, uint64_t w) { need_count(t); return rd_u64(t, 8u) / w; }
+
+/* Bytes [o, o+n) of m, written; damaged if outside it. */
+static void put_slice(const struct map *m, uint64_t o, uint64_t n) {
+  if (n > m->n || o > m->n - n) damaged();
+  put_bytes(m->b + o, n);
+}
+
+#define FLAG ((uint64_t)1 << 63)
+
+/* A text span: in the objects, or (bit 63) in `lossy`. */
+static void put_text(uint64_t o, uint64_t n) {
+  if (n & FLAG) put_slice(&m_lossy, o, n & ~FLAG); else put_slice(&m_obj, o, n);
+}
+
+/* Change row k's line in `lines`: [start, end). */
+static void line_of(uint64_t k, uint64_t *st, uint64_t *en) {
+  *st = k == 0u ? 0u : cell(&m_chg, 5u * (k - 1u));
+  *en = cell(&m_chg, 5u * k);
+  if (*st > *en) damaged();
+}
+
+static int is_digits(const char *s) {
+  if (*s == 0) return 0;
+  for (; *s; s++) if (*s < '0' || *s > '9') return 0;
+  return 1;
+}
+static uint64_t slen(const char *s) { uint64_t n = 0; while (s[n]) n++; return n; }
+
+/* Compare file row r's path with p (n bytes): <0, 0, >0. */
+static int path_cmp(uint64_t r, const char *p, uint64_t n) {
+  uint64_t o = cell(&m_files, 8u * r), l = cell(&m_files, 8u * r + 1u);
+  if (l > m_fpaths.n || o > m_fpaths.n - l) damaged();
+  const uint8_t *q = m_fpaths.b + o;
+  uint64_t m = l < n ? l : n, j = 0;
+  while (j < m && q[j] == (uint8_t)p[j]) j++;
+  if (j < m) return q[j] < (uint8_t)p[j] ? -1 : 1;
+  return l < n ? -1 : (l > n ? 1 : 0);
+}
+
+/* The files row of path p, or -1. */
+static int64_t file_row(const char *p) {
+  uint64_t n = slen(p), lo = 0, hi = rows(&m_files, 8u);
+  while (lo < hi) {
+    uint64_t mid = lo + (hi - lo) / 2u;
+    int c = path_cmp(mid, p, n);
+    if (c == 0) return (int64_t)mid;
+    if (c < 0) lo = mid + 1u; else hi = mid;
+  }
+  return -1;
+}
+
+/* `mochi log [-n N]`: the last N lines, newest first. */
+static void cmd_log(uint64_t n) {
+  open_r("chg", &m_chg); open_r("lines", &m_lines);
+  uint64_t r = rows(&m_chg, 5u);
+  if (r == 0u || n == 0u) { put_str("no changes\n"); return; }
+  for (uint64_t i = 0; i < n && i < r; i++) {
+    uint64_t st, en;
+    line_of(r - 1u - i, &st, &en);
+    put_slice(&m_lines, st, en - st);
+  }
+}
+
+/* `mochi history P`: the changes that wrote a live file at or under P, newest first. */
+#define BITS (1u << 23)
+static uint64_t ino_bits[BITS / 64], chg_bits[BITS / 64];
+static void cmd_history(const char *p) {
+  open_r("chg", &m_chg); open_r("lines", &m_lines); open_r("pairs", &m_pairs);
+  open_r("files", &m_files); open_r("fpaths", &m_fpaths);
+  uint64_t n = slen(p), nf = rows(&m_files, 8u), any = 0;
+  for (uint64_t r = 0; r < nf; r++) {
+    uint64_t o = cell(&m_files, 8u * r), l = cell(&m_files, 8u * r + 1u), f = cell(&m_files, 8u * r + 2u);
+    if (l > m_fpaths.n || o > m_fpaths.n - l) damaged();
+    const uint8_t *q = m_fpaths.b + o;
+    int under = n == 0u;
+    if (!under && l >= n) {
+      uint64_t j = 0;
+      while (j < n && q[j] == (uint8_t)p[j]) j++;
+      under = j == n && (l == n || q[n] == '/');
     }
+    if (under) {
+      if (f >= BITS) die("mread: an inode is past this reader's limit", 0, 2);
+      ino_bits[f / 64u] |= (uint64_t)1 << (f % 64u);
+      any = 1;
+    }
+  }
+  uint64_t np = rows(&m_pairs, 2u), nc = rows(&m_chg, 5u), top = 0, hit = 0;
+  if (any)
+    for (uint64_t i = 0; i < np; i++) {
+      uint64_t f = cell(&m_pairs, 2u * i), k = cell(&m_pairs, 2u * i + 1u);
+      if (f < BITS && (ino_bits[f / 64u] >> (f % 64u) & 1u)) {
+        if (k >= nc) damaged();
+        chg_bits[k / 64u] |= (uint64_t)1 << (k % 64u);
+        if (k + 1u > top) top = k + 1u;
+        hit = 1;
+      }
+    }
+  if (!hit) { put_str("no changes\n"); return; }
+  for (uint64_t k = top; k-- > 0u;)
+    if (chg_bits[k / 64u] >> (k % 64u) & 1u) {
+      uint64_t st, en;
+      line_of(k, &st, &en);
+      put_slice(&m_lines, st, en - st);
+    }
+}
+
+/* `mochi blame P`. */
+static void cmd_blame(const char *p) {
+  open_r("files", &m_files); open_r("fpaths", &m_fpaths); open_r("hk", &m_hk); open_r("fl", &m_fl);
+  open_r("chg", &m_chg); open_r("lines", &m_lines); open_r("lossy", &m_lossy);
+  need(open_map(rdir, "objects", &m_obj));
+  int64_t r = file_row(p);
+  if (r < 0) die3("error: no file ", p, " on main", 1);
+  uint64_t st = cell(&m_files, 8u * (uint64_t)r + 3u), hs = cell(&m_files, 8u * (uint64_t)r + 6u),
+           hn = cell(&m_files, 8u * (uint64_t)r + 7u);
+  uint64_t nh = rows(&m_hk, 3u), nl = rows(&m_fl, 4u), nc = rows(&m_chg, 5u);
+  if ((st & 1u) || hn == 0u) { put_str("no changes\n"); return; }
+  if (hn > nh || hs > nh - hn) damaged();
+  for (uint64_t h = hs; h < hs + hn; h++) {
+    uint64_t l0 = cell(&m_hk, 3u * h), lc = cell(&m_hk, 3u * h + 1u), k = cell(&m_hk, 3u * h + 2u);
+    if (k >= nc || lc > nl || l0 > nl - lc) damaged();
+    uint64_t ls, le, pl = cell(&m_chg, 5u * k + 1u);
+    line_of(k, &ls, &le);
+    if (pl > le - ls) damaged();
+    for (uint64_t l = l0; l < l0 + lc; l++) {
+      put_slice(&m_lines, ls, pl);
+      put_ch('|'); put_ch(' ');
+      put_text(cell(&m_fl, 4u * l + 2u), cell(&m_fl, 4u * l + 3u));
+      put_ch('\n');
+    }
+  }
+}
+
+/* `mochi show PATH`: the file's bytes on main. */
+static void cmd_show_file(const char *p) {
+  open_r("files", &m_files); open_r("fpaths", &m_fpaths); open_r("fl", &m_fl);
+  need(open_map(rdir, "objects", &m_obj));
+  int64_t r = file_row(p);
+  if (r < 0) die3("error: no file ", p, " on main", 1);
+  uint64_t st = cell(&m_files, 8u * (uint64_t)r + 3u), ls = cell(&m_files, 8u * (uint64_t)r + 4u),
+           ln = cell(&m_files, 8u * (uint64_t)r + 5u), nl = rows(&m_fl, 4u);
+  if (st & 2u) die3("error: ", p, " is conflicted on main", 1);
+  if (ln > nl || ls > nl - ln) damaged();
+  for (uint64_t l = ls; l < ls + ln; l++) {
+    if (l > ls) put_ch('\n');
+    put_slice(&m_obj, cell(&m_fl, 4u * l), cell(&m_fl, 4u * l + 1u));
+  }
+}
+
+/* `mochi show N`: a change's line and edits (CliText.changeText). */
+static int miss_code = 1; /* `--miss C`: the exit code when the mirror lacks the change */
+static void cmd_show_change(uint64_t id, const char *arg) {
+  open_r("chg", &m_chg); open_r("lines", &m_lines); open_r("ed", &m_ed); open_r("el", &m_el);
+  open_r("ekeys", &m_ekeys); open_r("lossy", &m_lossy); open_r("files", &m_files);
+  open_r("fpaths", &m_fpaths); open_r("fino", &m_fino);
+  need(open_map(rdir, "objects", &m_obj));
+  uint64_t nc = rows(&m_chg, 5u), k = 0;
+  while (k < nc && cell(&m_chg, 5u * k + 2u) != id) k++;
+  if (k == nc) {
+    if (miss_code != 1) { flush_out(); os_exit(miss_code); }
+    die3("error: no change ", arg, " in the mirror (it holds the changes landed on main)", 1);
+  }
+  uint64_t ls, le, e0 = cell(&m_chg, 5u * k + 3u), en = cell(&m_chg, 5u * k + 4u);
+  uint64_t ne = rows(&m_ed, 6u), nl = rows(&m_el, 2u), nf = rows(&m_files, 8u), ni = rows(&m_fino, 2u);
+  line_of(k, &ls, &le);
+  put_slice(&m_lines, ls, le - ls);
+  if (en > ne || e0 > ne - en) damaged();
+  for (uint64_t e = e0; e < e0 + en; e++) {
+    uint64_t ino = cell(&m_ed, 6u * e), lo = cell(&m_ed, 6u * e + 1u), ll = cell(&m_ed, 6u * e + 2u),
+             l0 = cell(&m_ed, 6u * e + 3u), nd = cell(&m_ed, 6u * e + 4u), nn = cell(&m_ed, 6u * e + 5u);
+    put_str("--- ");
+    int64_t fr = -1;
+    if (ino > 0u) { /* the file's path on main, through fino (sorted by inode) */
+      uint64_t lo2 = 0, hi2 = ni;
+      while (lo2 < hi2) {
+        uint64_t mid = lo2 + (hi2 - lo2) / 2u, v = cell(&m_fino, 2u * mid);
+        if (v == ino - 1u) { fr = (int64_t)cell(&m_fino, 2u * mid + 1u); break; }
+        if (v < ino - 1u) lo2 = mid + 1u; else hi2 = mid;
+      }
+    }
+    if (fr >= 0) {
+      if ((uint64_t)fr >= nf) damaged();
+      put_slice(&m_fpaths, cell(&m_files, 8u * (uint64_t)fr), cell(&m_files, 8u * (uint64_t)fr + 1u));
+    } else put_slice(&m_ekeys, lo, ll);
+    put_ch('\n');
+    if (nd > nl || nn > nl - nd || l0 > nl - nd - nn) damaged();
+    for (uint64_t l = l0; l < l0 + nd + nn; l++) {
+      put_ch(l < l0 + nd ? '-' : '+');
+      put_text(cell(&m_el, 2u * l), cell(&m_el, 2u * l + 1u));
+      put_ch('\n');
+    }
+  }
+}
+
+static int run(int argc, char **argv) {
+  if (argc < 3) die("usage: mread log DIR [-n N] | history|blame DIR PATH | show DIR N|PATH | lookup|deps DIR ID | order|dump DIR", 0, 2);
+  const char *cmd = argv[1], *dir = argv[2];
+  rdir = dir;
+  if (same(cmd, "log")) {
+    uint64_t n = 20;
+    if (argc == 5 && same(argv[3], "-n")) { if (!parse_u64(argv[4], &n)) die("mread: N must be a number", 0, 2); }
+    else if (argc != 3) die("usage: mread log DIR [-n N]", 0, 2);
+    cmd_log(n);
+  } else if (same(cmd, "history") || same(cmd, "blame") || same(cmd, "show")) {
+    if (argc == 6 && same(cmd, "show") && same(argv[4], "--miss")) {
+      uint64_t c;
+      if (!parse_u64(argv[5], &c) || c > 125u) die("mread: --miss takes an exit code", 0, 2);
+      miss_code = (int)c;
+      argc = 4;
+    }
+    if (argc != 4) die("usage: mread history|blame DIR PATH | show DIR N|PATH [--miss C]", 0, 2);
+    const char *p = argv[3];
+    if (same(cmd, "history")) cmd_history(p);
+    else if (same(cmd, "blame")) cmd_blame(p);
+    else if (p[0] == '.' && p[1] == '/') cmd_show_file(p + 2);
+    else if (is_digits(p)) {
+      uint64_t id;
+      if (!parse_u64(p, &id)) die("mread: N must be a number", 0, 2);
+      cmd_show_change(id, p);
+    } else cmd_show_file(p);
   } else {
     struct map ix, dx, ex;
-    need(open_map(dir, "changes", &ix) && open_map(dir, "spans", &dx) && open_map(dir, "deps", &ex));
+    need(open_map(dir, "tabs/changes", &ix) && open_map(dir, "tabs/spans", &dx) && open_map(dir, "tabs/deps", &ex));
     if (same(cmd, "lookup") || same(cmd, "deps")) {
       uint64_t id;
       if (argc != 4 || !parse_u64(argv[3], &id)) die("mread: ID must be a number", 0, 2);
@@ -348,9 +523,9 @@ static int run(int argc, char **argv) {
       } else { put_deps(&dx, &ex, id, '\n'); put_ch('\n'); }
     } else if (same(cmd, "order") || same(cmd, "dump")) {
       need_count(&ix); /* orderMG */
-      uint64_t rows = rd_u64(&ix, 8u) / 3u;
+      uint64_t nr = rd_u64(&ix, 8u) / 3u;
       int dump = same(cmd, "dump");
-      for (uint64_t k = 0; k < rows; k++) {
+      for (uint64_t k = 0; k < nr; k++) {
         uint64_t id = cell(&ix, 3u * k);
         put_u64(id);
         if (dump) {

@@ -120,8 +120,8 @@ structure Local where
   written : IO.Ref Nat
   /-- The writer task has stopped (it no longer touches `fd`). -/
   stopped : IO.Ref Bool
-  /-- Resolved to wake the writer (frames queued, or stopping). -/
-  wake : IO.Ref (IO.Promise Unit)
+  /-- Wakes the writer (frames queued, or stopping). -/
+  wake : Signal
   /-- The writer owns the socket's output: set whenever anything is queued,
   cleared by the writer (under `lock`) once the queue is empty. While it is
   clear, `push` writes directly; `lock` orders those writes and the queue. -/
@@ -130,7 +130,7 @@ structure Local where
 
 def Local.new (fd : UInt32) : IO Local :=
   return { fd, queue := ← IO.mkRef #[], queued := ← IO.mkRef 0, alive := ← IO.mkRef true, written := ← IO.mkRef 0,
-           stopped := ← IO.mkRef false, wake := ← IO.mkRef (← IO.Promise.new), writing := ← IO.mkRef false,
+           stopped := ← IO.mkRef false, wake := ← Signal.new, writing := ← IO.mkRef false,
            lock := ← Std.Mutex.new () }
 
 /-- End a channel's local end from anywhere: its reader wakes with end of file
@@ -138,7 +138,7 @@ and closes the descriptor (`Reader.finish`). Nothing else closes it, so its numb
 is never reused while a task of this channel still uses it. -/
 def Local.stop (l : Local) : IO Unit := do
   l.alive.set false
-  (← l.wake.get).resolve ()
+  l.wake.notify
   try fdShutdown l.fd catch _ => pure ()
 
 /-- Hand frames on (as one message, `sess` 0). A writer that has fallen far
@@ -161,23 +161,19 @@ def Local.push (l : Local) (fs : List Frame) (direct : Bool := true) : IO Unit :
   if direct then
     trace "L.wr" b.size
     let _ ← l.written.modifyGet fun n => ((), n + k)
-  else (← l.wake.get).resolve ()
+  else l.wake.notify
 
 def Local.loop (l : Local) : IO Unit := do
   while ← l.alive.get do
-    -- A new promise before looking, so a push after the look wakes the wait.
-    let p ← IO.Promise.new
-    l.wake.set p
-    -- Again after the new promise is in place: a stop between the loop's look
-    -- and here resolved the old one, and waiting on `p` would never end.
-    unless ← l.alive.get do break
+    -- A push or stop after this look is remembered by `wake` (the wait below
+    -- returns at once).
     let batch ← l.queue.modifyGet fun q => (q, #[])
     if batch.isEmpty then
       -- Nothing left: hand the socket back to direct writes (under the lock, so
       -- nothing is queued between the look and the hand-back).
       let idle ← l.lock.atomically do
         if (← l.queue.get).isEmpty then l.writing.set false; return true else return false
-      if idle then let _ ← IO.wait p.result?
+      if idle then l.wake.wait
       continue
     for (b, k) in batch do
       try fdWrite l.fd b catch e => do
@@ -434,22 +430,20 @@ def ways : Nat := 4
 /-- Write workers for ways `1 .. ways-1` (way 0 is the receiving thread itself). -/
 structure WritePool where
   qs : Array (IO.Ref (Array (Local × List Frame)))
-  wakes : Array (IO.Ref (IO.Promise Unit))
+  wakes : Array Signal
 
 def WritePool.new : IO WritePool := do
   let mut qs := #[]
   let mut wakes := #[]
   for _ in [1:ways] do
     let q ← IO.mkRef #[]
-    let w ← IO.mkRef (← IO.Promise.new)
+    let w ← Signal.new
     qs := qs.push q; wakes := wakes.push w
     let _ ← IO.asTask (prio := .dedicated) do
       repeat
-        -- A new promise before looking, so a hand-off after the look wakes the wait.
-        let p ← IO.Promise.new
-        w.set p
+        -- A hand-off after this look is remembered by `w`.
         let batch ← q.modifyGet fun b => (b, #[])
-        if batch.isEmpty then let _ ← IO.wait p.result?; continue
+        if batch.isEmpty then w.wait; continue
         for (l, fs) in batch do try l.push fs catch _ => pure ()
   return { qs, wakes }
 
@@ -467,7 +461,7 @@ def WritePool.out (P : WritePool) (outs : Array (Local × List Frame)) : IO Unit
     unless b.isEmpty do
       if let some q := P.qs[j - 1]? then
         q.modify (· ++ b)
-        if let some w := P.wakes[j - 1]? then (← w.get).resolve ()
+        if let some w := P.wakes[j - 1]? then w.notify
   for (l, fs) in buckets[0]?.getD #[] do l.push fs
 
 /-- Group a datagram's channel frames by channel, keeping their order. -/
@@ -533,17 +527,13 @@ def sendAll (sock : USock) (to : SocketAddress) (ds : Array ByteArray) : IO Unit
 
 /-- Wakes a sender loop at once (frames to send) instead of at its next tick. -/
 structure Kick where
-  cur : IO.Ref (IO.Promise Unit)
+  sig : Signal
 
-def Kick.new : IO Kick := return { cur := ← IO.mkRef (← IO.Promise.new) }
-def Kick.wake (k : Kick) : IO Unit := do (← k.cur.get).resolve ()
-
-/-- Wait for a wake or `ms`, whichever is first; `arm` before looking for work,
-so a wake after the look is not lost. -/
-def Kick.arm (k : Kick) : IO (IO.Promise Unit) := do
-  let p ← IO.Promise.new
-  k.cur.set p
-  return p
+def Kick.new : IO Kick := return { sig := ← Signal.new }
+def Kick.wake (k : Kick) : IO Unit := k.sig.notify
+/-- Until a wake (or the ticker's) since the last return: one made while the
+sender was busy is not lost. -/
+def Kick.wait (k : Kick) : IO Unit := k.sig.wait
 
 /-- A ticker that wakes `k` every `ms` (the timers' clock). -/
 def Kick.ticker (k : Kick) (ms : UInt32) : IO Unit := do
@@ -791,7 +781,6 @@ def daemon (bind : String) (port : Nat) (allowAny : Bool) : IO UInt32 := do
   kick.ticker 2
   let _ ← IO.asTask (prio := .dedicated) do
     repeat
-      let p ← kick.arm
       trace "L.pass0" 0
       let now ← IO.monoMsNow
       let ls ← links.atomically (return (← get).toList)
@@ -811,7 +800,7 @@ def daemon (bind : String) (port : Nat) (allowAny : Bool) : IO UInt32 := do
             c.loc.stop
           links.atomically (modify (·.erase lid))
       trace "L.pass1" 0
-      let _ ← IO.wait p.result?
+      kick.wait
   -- The receiver.
   repeat
     trace "L.rxw" 0
@@ -989,7 +978,6 @@ def linkd (host : String) (addr : Option String) (port : Nat) : IO UInt32 := do
   kick.ticker 2
   let _ ← IO.asTask (prio := .dedicated) do
     repeat
-      let p ← kick.arm
       trace "L.pass0" 0
       let now ← IO.monoMsNow
       let ds ← st.atomically do
@@ -1000,7 +988,7 @@ def linkd (host : String) (addr : Option String) (port : Nat) : IO UInt32 := do
         return ds
       sendAll sock to ds
       trace "L.pass1" 0
-      let _ ← IO.wait p.result?
+      kick.wait
   -- The receiver.
   let lastHeard ← IO.mkRef (0 : Nat)
   let _ ← IO.asTask (prio := .dedicated) do
