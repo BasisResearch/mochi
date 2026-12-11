@@ -1,0 +1,9 @@
+{
+  "source": "buzzsaw local checkout supplied for C27-T-K",
+  "files": {
+    "FizzBuzz/NpElf/Decoder.lean": "a280da5a1dfafe59f104956b1743205b18cc6f0dadc490449706621b8e573aab",
+    "FizzBuzz/PrefixEncoding.lean": "008d384f74d3523f784c189382d9692114c17053f4cab5d5fbdce10cdfe19eb2",
+    "FizzBuzz/NpCode/Instr.lean": "148d5eafbf36b6a29c5dc6a40c18d18a4df9a30254e19ec690bfa754daeece3d",
+    "machine/np-elf/CrossCheck.lean": "819fb5f95bed2ab0bb6062a3c0c441967358b68652d16044e90177f9750ad40e"
+  }
+}

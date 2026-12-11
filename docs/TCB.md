@@ -533,6 +533,22 @@ and over 200 mappings whose file then has its header rewritten and bytes
 appended (`live`: every read must still give the bytes at open; the shim before
 the header copy fails it).
 
+C27-T-K's current machine-proof checkpoint is `machine/kraken/check.sh`. It
+checks the compiled foreach callback, the first 80 bytes of `mochi_mmap_u8`,
+and the first 29 bytes of `mochi_mmap_size`
+against Lean constants, with objdump boundaries, ASTs and branch targets, 90
+changed-condition checks, and a standard-axiom audit. Proved with the pinned
+Kraken semantics: `foreach_loads`, `foreach_correct_at`, `size_refines`, `boxed_size`, and `u8_refines_at`
+(the existing Lean `Mmap.u8` body for every Nat index, with a live map memory
+representation including both the saved header and mapped payload). The current
+model fetches code from any linked symbol address and uses Kraken's
+`Effects.All`; access-request
+nodes assume readable ordinary RAM and executable code, and CET enforcement
+is disabled. The u8 refinement requires a valid Lean Nat argument, a live
+external object with tag 254, a readable return address, and file size below
+2^63. The other shim functions and runtime/OS call contracts remain proof
+obligations.
+
 The per-landing writer (`spec/Mochi/Disk/IxWrite.lean`, C27 S1 M7) is shell,
 unverified like `Mochi/Shell/Store.lean`, and uses only that shell's calls
 (`writePath`, `fsyncPath`, `truncatePath`). The protocol it follows is proved in

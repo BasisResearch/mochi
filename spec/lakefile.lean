@@ -53,7 +53,7 @@ lean_exe mochi where
 /-- The server (C18): one HTTP request per process, behind Caddy. -/
 lean_exe mochid where
   root := `Mochid
-  moreLinkObjs := #[mochiFs]
+  moreLinkObjs := #[mochiFs, mochiMmap]
 
 lean_exe readcheck where
   root := `ReadCheck

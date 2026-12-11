@@ -514,7 +514,16 @@ def USock.recv (s : USock) (n : Nat) : IO (ByteArray × Option SocketAddress) :=
   let port := (b[4]!.toUInt16 <<< 8) ||| b[5]!.toUInt16
   return (b.extract 6 b.size, some (.v4 ⟨ip, port⟩))
 
+/-- Tests only (`COVE_LINK_TEST=1`, `COVE_LINK_TEST_CUT=FILE`): while FILE
+exists every datagram sent is dropped, as in a network outage (a stopped
+process instead answers late, which no outage does). -/
+initialize testCut : Option String ← do
+  if (← IO.getEnv "COVE_LINK_TEST") != some "1" then return none
+  return (← IO.getEnv "COVE_LINK_TEST_CUT")
+
 def sendAll (sock : USock) (to : SocketAddress) (ds : Array ByteArray) : IO Unit := do
+  if let some f := testCut then
+    if ← System.FilePath.pathExists f then return
   for d in ds do
     if testLoss > 0 && (← IO.rand 0 99) < testLoss then continue
     trace "L.tx0" d.size

@@ -202,6 +202,8 @@ import Mochi.Hot.TabStable
 import Mochi.Hot.TabI
 import Mochi.Hot.ViewFilesA
 import Mochi.Remote.PlanTabI
+import Mochi.Remote.DaemonT
+import Mochi.Remote.PlanT
 import Mochi.Hot.LandB
 import Mochi.Hot.DeclReadsV
 import Mochi.Hot.LandHB
@@ -228,6 +230,11 @@ import Mochi.Forge.HeadDiskEq
 import Mochi.Forge.HeadDiskEq5
 import Mochi.Forge.HeadDiskM
 import Mochi.Forge.HistDisk
+import Mochi.Forge.RestDisk
+import Mochi.Forge.RestDiskEq
+import Mochi.Forge.LandDisk
+import Mochi.Forge.LandDiskEq
+import Mochi.Forge.SiteDiskM
 import Mochi.Forge.HeadDiskEq4
 import Mochi.Forge.HeadDiskEq3
 import Mochi.Forge.HeadDiskEq2

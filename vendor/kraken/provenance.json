@@ -1,0 +1,18 @@
+{
+  "upstream": "https://github.com/sgraf812/kraken",
+  "revision": "ba12834902fd19e837c97d0e5ea585d41348ee7e",
+  "copied_from": "buzzsaw pinned Kraken dependency",
+  "files": {
+    "Kraken/Attribute.lean": "439c425422b47e584f34ff913bb8cce129f38d6cc12e6e838055a3fd64b10f1b",
+    "Kraken/Layout.lean": "e4c041572afb03dd8c83935bb8a8df68d019111fda80b8b429de186a4d60a00b",
+    "Kraken/Mem.lean": "c6bde62bd625558579c62a5b8a569251f82fc7b97717f9138073421afe3f5c3e",
+    "Kraken/ToBytes.lean": "27a606d299e0dd9ebda0667aeae619e6492c287226d3715951aa7c1efea3fc79",
+    "Kraken/OmniSemantics.lean": "87e19661dcc00b0149c10e77f1c1e5bb75ecbb0e29a69046b8ab0fcae50d60d6",
+    "Kraken/X64/Syntax.lean": "e48e0a08e1abafa240163552932cc664798b02f5ab12c413ca4acc4ce01a0ef6",
+    "Kraken/X64/Semantics.lean": "2d737c2eb2cefc55f2d5031858efdc231664ec71d00bbec7197edf4ee37ac75f",
+    "Kraken/X64/OmniSemantics.lean": "ebc38906f936005d28eb8c41804bea803c7206bec3e4d502fc985d271db399f1",
+    "LICENSE": "0e3e62d7f0b2b143566acac81f7ba64e2b44e0f7f2064f5f264d3dbed533cf2f",
+    "Kraken/X64/Registers.lean": "44e574789c1cc91c3f98c57c519dc495d747c82156bd919bcdaa1c9513e67d71",
+    "Kraken/X64/Parser/Basic.lean": "2fd1d6101b1baf6748dac68aaf694ad82b791dd2f86dc8ad48b4bac9886d4f8e"
+  }
+}

@@ -2,6 +2,7 @@
 """Compare a Lean byte dump with one linked Linux x86-64 ELF function."""
 
 import argparse
+import json
 import re
 import struct
 import subprocess
@@ -51,22 +52,30 @@ def symbol_range(binary, symbol):
     return address, size
 
 
-def disassembled_bytes(binary, address, size):
+def disassembled_rows(binary, address, size):
     listing = tool_output(
         "objdump", "-d", "-z", "--insn-width=16",
         f"--start-address={address:#x}", f"--stop-address={address + size:#x}",
         "--", binary,
     )
     result = bytearray()
+    rows = []
     for row in listing.splitlines():
         match = re.match(r"^\s*([0-9a-fA-F]+):\s*((?:[0-9a-fA-F]{2}(?:\s|$))+)", row)
         if match:
             if int(match[1], 16) != address + len(result):
                 raise ValueError("objdump addresses are discontinuous")
-            result.extend(bytes.fromhex(match[2]))
+            encoded = bytes.fromhex(match[2])
+            result.extend(encoded)
+            asm = row[match.end():].split("#")[0].strip()
+            target = None
+            branch = re.match(r"(?:j\w+|call)\s+([0-9a-fA-F]+)(?:\s|$)", asm)
+            if branch:
+                target = int(branch[1], 16) - address
+            rows.append(dict(pc=int(match[1], 16) - address, size=len(encoded), text=asm, target=target))
     if len(result) != size:
         raise ValueError(f"objdump showed {len(result)} bytes, expected {size}")
-    return result
+    return result, rows
 
 
 def main():
@@ -74,16 +83,26 @@ def main():
     parser.add_argument("elf", type=Path)
     parser.add_argument("symbol")
     parser.add_argument("lean_dump", type=Path, help="raw bytes emitted from the Lean proof constant")
+    parser.add_argument("--prefix", action="store_true", help="check the nonempty prefix in the dump")
+    parser.add_argument("--objdump-json", type=Path, help="write normalised instruction rows for the AST cross-check")
     args = parser.parse_args()
     try:
         address, size = symbol_range(args.elf, args.symbol)
+        expected = args.lean_dump.read_bytes()
+        if args.prefix:
+            if not 0 < len(expected) <= size:
+                raise ValueError("prefix length must lie within the sized symbol")
+            size = len(expected)
         raw = linked_bytes(args.elf.read_bytes(), address, size)
-        if disassembled_bytes(args.elf, address, size) != raw:
+        decoded, rows = disassembled_rows(args.elf, address, size)
+        if decoded != raw:
             raise ValueError("objdump bytes differ from the executable load segment")
-        if args.lean_dump.read_bytes() != raw:
+        if expected != raw:
             raise ValueError("Lean dump differs from the executable load segment")
     except (OSError, ValueError, struct.error, subprocess.CalledProcessError) as error:
         parser.exit(1, f"{args.symbol}: {error}\n")
+    if args.objdump_json is not None:
+        args.objdump_json.write_text(json.dumps(rows) + "\n")
     print(f"{args.symbol}: Lean dump, linked ELF, and objdump agree ({size} bytes at {address:#x})")
 
 

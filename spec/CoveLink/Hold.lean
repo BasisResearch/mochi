@@ -115,6 +115,10 @@ structure Disk where
   /-- Segments below this index are deleted. -/
   first : IO.Ref Nat
   reserved : IO.Ref Nat
+  /-- Reservations one at a time (so the durable value only grows). -/
+  rlock : Std.Mutex Unit
+  /-- A reservation ahead of need is being taken. -/
+  ahead : IO.Ref Bool
 
 def segPath (dir : System.FilePath) (k : Nat) : System.FilePath := dir / toString k
 
@@ -154,13 +158,24 @@ def Disk.trim (d : Disk) (lo : Nat) : IO Unit := do
 /-- Make sure offsets below `upto` are reserved (durably) before they are sent. -/
 def Disk.reserve (d : Disk) (upto : Nat) : IO Unit := do
   if upto ≤ (← d.reserved.get) then return
-  let r := upto + reserveStep
-  let p := d.dir / "reserved"
-  IO.FS.writeFile (d.dir / "reserved.tmp") s!"{r} {d.boot}\n"
-  IO.FS.rename (d.dir / "reserved.tmp") p
-  let _ ← fsyncPath p.toString
-  let _ ← fsyncPath d.dir.toString
-  d.reserved.set r
+  d.rlock.atomically do
+    if upto ≤ (← d.reserved.get) then return
+    let r := upto + reserveStep
+    let p := d.dir / "reserved"
+    IO.FS.writeFile (d.dir / "reserved.tmp") s!"{r} {d.boot}\n"
+    IO.FS.rename (d.dir / "reserved.tmp") p
+    let _ ← fsyncPath p.toString
+    let _ ← fsyncPath d.dir.toString
+    d.reserved.set r
+
+/-- Past the middle of the reservation (output now at `hi`): take the next in
+the background, so output reaching the end seldom waits for a sync. Sending
+still checks with `reserve` (which waits for this one if it is not done). -/
+def Disk.reserveAhead (d : Disk) (hi : Nat) : IO Unit := do
+  if hi + reserveStep / 2 ≤ (← d.reserved.get) then return
+  if ← d.ahead.modifyGet (fun a => (a, true)) then return
+  let _ ← IO.asTask (prio := .dedicated) do
+    try d.reserve (hi + reserveStep / 2) finally d.ahead.set false
 
 /-- Open the ring's files, reading back what an earlier holder left: the bytes
 `[lo, hi)` (`lo = hi - cap`, as `Ring.lo_eq`), after padding with NULs to the
@@ -176,7 +191,9 @@ def Disk.load (dir : System.FilePath) (cap : Nat) : IO (Disk × ByteArray × Nat
   let reserved := (rf[0]?.bind String.toNat?).getD 0
   -- Same boot: the files hold every byte written (the page cache), so nothing is padded.
   let sameBoot := rf[1]? == some boot
-  let d : Disk := { dir, boot, cur := ← IO.mkRef none, first := ← IO.mkRef 0, reserved := ← IO.mkRef reserved }
+  let rlock ← Std.Mutex.new ()
+  let ahead ← IO.mkRef false
+  let d : Disk := { dir, boot, cur := ← IO.mkRef none, first := ← IO.mkRef 0, reserved := ← IO.mkRef reserved, rlock, ahead }
   if ks.isEmpty then
     d.first.set (reserved / segBytes)
     -- Every segment is gone but offsets were reserved: start past them.
@@ -472,6 +489,11 @@ def hold (sess : String) (cwd : String) (rows cols : UInt16) (argv : Array Strin
   let tx0 := recover outCfg.cap (← IO.monoMsNow) held hi
   -- A new run of the session: the scrollback continues after a marker.
   let mark := if hi > 0 && !pipe then "\r\n[cove-link: session restarted]\r\n".toUTF8 else .empty
+  -- The first reservation now, before the program runs or a client can come:
+  -- taken on the first output instead, it held that output (a keystroke's echo)
+  -- behind a durable sync, and syncs queue across the machine (40 sessions
+  -- started together: first echoes 50-220 ms late, locally).
+  disk.reserve (tx0.hi + mark.size + 1)
   let envAll := env.filter (fun (k, _) => k != "COVE_SESSION") ++ [("COVE_SESSION", sess), ("COVE", "1")]
   let prog ← match tcp with
     | some t => try tcpProg t catch e => do IO.eprintln s!"cove-link: {t}: {e}"; return 1
@@ -516,6 +538,7 @@ def hold (sess : String) (cwd : String) (rows cols : UInt16) (argv : Array Strin
         if taken == 0 then IO.sleep 20   -- the ring is full and a client is acking: hold the program back
         else
           disk.append hi0 (pending.extract 0 taken)
+          disk.reserveAhead (hi0 + taken)
           disk.trim lo
           pending := pending.extract taken pending.size
     let code ← prog.wait

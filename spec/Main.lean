@@ -2,6 +2,8 @@ import Mochi.Remote.HeadCkW
 import Mochi.Forge.DiffDiskM
 import Mochi.Forge.HeadDiskRun
 import Mochi.Forge.HistDisk
+import Mochi.Forge.RestDisk
+import Mochi.Forge.LandDisk
 import Mochi.Disk.MirrorCli
 import Mochi.Forge.CliText
 import Mochi.Impl.Agent.ResolveReads
@@ -252,8 +254,11 @@ def diffsDisk (pmf : String) : IO UInt32 := do
 /-- `mochi forge head-disk` (C16-R-disk S2): the site's head line up to its diffs, read from the
 store's files a key at a time (`Forge.HeadRun`), never loading the store: what it prints starts
 `site --lines`' first line (`Forge.HeadRun.headDisk_prefix`). With `hist`, `histories-path-disk`
-(S3): `histories-path`'s answer from the same reads (`Forge.HeadRun.histDisk_eq`). -/
-def headDiskM (hist : Bool) : IO UInt32 := do
+(S3): `histories-path`'s answer from the same reads (`Forge.HeadRun.histDisk_eq`). With `site`,
+`site-disk --no-flags --lines` (S4): all of `site --no-flags --lines`, the head line from
+`Forge.HeadRun.headAll` (`headAll_line`) and then each landed change's diff as `diffs-disk` prints
+them, with the live files' paths from the head tree (`diffsM_eq`). -/
+def headDiskM (hist : Bool) (site : Bool := false) (noFlags : Bool := true) : IO UInt32 := do
   let err (m : String) : IO UInt32 := do (← IO.getStderr).putStr s!"error: {m}\n"; return 1
   unless ← pathExistsR mochiDir do return ← err "no .mochi here (run `mochi init`)"
   let objF : System.FilePath := System.FilePath.mk mochiDir / "objects"
@@ -301,6 +306,40 @@ def headDiskM (hist : Bool) : IO UInt32 := do
     return 0
   let cap := ((← IO.getEnv "MOCHI_DISK_CACHE").bind String.toNat?).getD 4000
   let capT := ((← IO.getEnv "MOCHI_DISK_TEXTS").bind String.toNat?).getD 500000
+  if site then
+    -- the landings' flags as `flagsK` gives them: the kept table if it is this store's
+    -- (`Forge.HeadRun.tabFor_M`), else none with --no-flags; never the replay
+    let kept ← do
+      let f : System.FilePath := ".mochi-flags"
+      if ← f.pathExists then pure (some (← IO.FS.readFile f)) else pure none
+    let lb ← IO.FS.readBinFile (System.FilePath.mk mochiDir / "log")
+    let fl ← match Mochi.Forge.HeadRun.tabForM lb.toList P.main kept with
+      | some rows => pure (some (Mochi.Forge.Site.landT P.main rows))
+      | none =>
+        if noFlags then pure none
+        else return ← err "no kept flags table for this store (.mochi-flags); use --no-flags"
+    let T := Mochi.Forge.HeadTree.treeDB H.get H.pb (Mochi.Forge.HeadRun.mainW H [])
+    let pm := ((Mochi.Impl.TreeK.flatten ⟨T⟩).map (Mochi.Impl.liveFiles T)).map Mochi.Forge.Site.pathMap
+    -- `Forge.HeadRun.headAll`: the head line, its landings from `tlD` (`HeadRun.siteDisk_head`)
+    let some line := Mochi.Forge.HeadRun.headAll H V X cap capT (Mochi.Forge.HeadRun.tlD H T pm fl)
+      | return ← err "a live file is conflicted, and site-disk does not print conflicted files' sides; use `mochi forge site`"
+    let out ← IO.getStdout
+    out.putStr line
+    errS.putStr s!"site-disk: head line {(← IO.monoMsNow) - t0} ms\n"
+    -- the diffs, as `diffs-disk` prints them (`Forge.Site.diffsM_eq`, `diffsDC_eq`), with the live
+    -- files' paths from the head tree (`Forge.HeadRun.files_treeH`: `Repo.files`)
+    let capP := ((← IO.getEnv "MOCHI_DISK_FILES").bind String.toNat?).getD 4000
+    let isMain := (Std.HashSet.ofList P.main).contains
+    let mut c : Mochi.Forge.Site.CacheS := ⟨{}, {}, 0, {}⟩
+    for i in L do
+      if isMain i then
+        let r := Mochi.Forge.Site.step V pm cap capT capP c i
+        c := r.1
+        if let some j := r.2 then
+          out.write (Mochi.Forge.Site.lineSF j).toUTF8
+    out.flush
+    errS.putStr s!"site-disk: done {(← IO.monoMsNow) - t0} ms\n"
+    return 0
   -- `Forge.HeadRun.headStrD`: the start of `site --lines`' head line (`HeadRun.headDisk_prefix`, with
   -- `prepB_eq`; its one open hypothesis is C27-S3's `headFold_eq` at line keys)
   let out ← IO.getStdout
@@ -336,6 +375,10 @@ def forge (qs : List String) : IO UInt32 := do
   -- `mochi forge histories-path-disk` (C16-R-disk S3): `histories-path`'s answer from the store's
   -- files, never loading the store (`Forge.HeadRun.histDisk_eq`)
   if qs == ["histories-path-disk"] then return ← headDiskM true
+  -- `mochi forge site-disk [--no-flags] --lines` (C16-R-disk S4): `site [--no-flags] --lines` from the
+  -- store's files, never loading the store (`Forge.HeadRun.headAll_line`, `Forge.Site.diffsM_eq`)
+  if qs == ["site-disk", "--no-flags", "--lines"] then return ← headDiskM false true true
+  if qs == ["site-disk", "--lines"] then return ← headDiskM false true false
   if qs == ["histories-path"] then
     unless ← pathExistsR mochiDir do
       (← IO.getStderr).putStr "error: no .mochi here (run `mochi init`)\n"; return 1

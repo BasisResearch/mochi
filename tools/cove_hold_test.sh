@@ -32,4 +32,12 @@ grep -q "exited (3)" "$COVE_LINK_DIR/a3.out" || fail "exit code: $(tail -c 200 "
 i=0; while kill -0 $HOLD 2>/dev/null; do i=$((i+1)); [ $i -gt 100 ] && fail "holder did not stop"; sleep 0.05; done
 ok "holder stops once the program exited and nobody is attached"
 "$BIN" ls | grep -q "^$S	exited" || fail "ls: $("$BIN" ls)"; ok "ls: exited"
+# The first reservation is taken when the holder starts, before any output (a
+# first echo once waited behind that durable sync, and syncs queue machine-wide).
+Q=quiet$$
+"$BIN" hold $Q -- sh -c 'read x; echo $x' >/dev/null 2>&1 & QH=$!
+i=0; while [ ! -S "$COVE_LINK_DIR/$Q/sock" ]; do i=$((i+1)); [ $i -gt 100 ] && fail "quiet: no socket"; sleep 0.05; done
+r=$(cut -d' ' -f1 "$COVE_LINK_DIR/$Q/ring/reserved" 2>/dev/null || echo 0)
+[ "${r:-0}" -gt 0 ] || fail "no reservation before the first output"
+kill $QH 2>/dev/null; wait $QH 2>/dev/null || true; ok "the first reservation is taken at start, before any output"
 echo "cove-link hold: all checks passed"

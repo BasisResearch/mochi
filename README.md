@@ -34,6 +34,12 @@ lake build mochi mogi   # the two binaries
 
 The binaries land in `spec/.lake/build/bin/`. A full build takes about three minutes on a 16-core machine. [`docs/linux.md`](docs/linux.md) has a scripted build for a fresh Ubuntu machine.
 
+The compiled mmap proof gate runs with `machine/kraken/check.sh`, using its own
+pinned Lean toolchain and vendored Kraken model. It checks the completed machine
+proofs, their axioms, and the compiler output against Lean byte constants and
+objdump. Pass a linked ELF path to check its covered symbols too. Current
+coverage and assumptions are in `machine/kraken/README.md` and `docs/TCB.md`.
+
 Keep repositories on ext4 (Linux) or APFS (macOS). The crash proofs assume those file systems' `fsync` behaviour, and a tmpfs does not provide it.
 
 ## Using it
