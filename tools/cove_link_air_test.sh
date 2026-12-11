@@ -59,7 +59,7 @@ class Arm:
             if i >= 0 and l[i+4:].isdigit():
                 n = int(l[i+4:]); s.got[n] = s.got.get(n, 0) + 1
                 if n in s.sent and n not in s.rtt: s.rtt[n] = now - s.sent[n]
-                if s.last_echo and now - s.last_echo > 1.0 and now < t0 + dur: s.gaps.append((s.last_echo - t0, now - s.last_echo))
+                if s.last_echo and now - s.last_echo > 1.0 and now < t0 + dur: s.gaps.append((s.last_echo - t0, now - s.last_echo, now))
                 s.last_echo = now
         return True
 t0 = time.time()
@@ -100,12 +100,27 @@ for a in arms:
     lost = [k for k in sent if k not in a.got]
     rt = sorted(a.rtt.values())
     res[a.name] = {"sessions_started": a.starts, "lines_sent": len(sent), "lost": len(lost), "seen_twice": sum(1 for v in a.got.values() if v > 1),
-                   "longest_without_echo_s": round(max([g for _, g in a.gaps] or [0]), 2),
-                   "gaps_over_1s": [[round(t), round(g, 1)] for t, g in a.gaps],
+                   "longest_without_echo_s": round(max([g for _, g, _ in a.gaps] or [0]), 2),
+                   "gaps_over_1s": [[round(t), round(g, 1)] for t, g, _ in a.gaps],
                    "echo_ms_median": round(1000 * rt[len(rt)//2]) if rt else None}
     try: os.killpg(a.p.pid, signal.SIGTERM)
     except Exception: pass
+# Each link gap split: until linkd heard from the host again (the path back,
+# from its 250 ms pings), and from then until the session echoed (the link's own).
+heard = []
+try:
+    for l in open(os.path.expanduser("~/.cache/cove-link/l/mochi-box-air.log"), errors="replace"):
+        if "heard from the host again" in l and "epoch ms" in l:
+            heard.append(int(l.rsplit(" ", 1)[1]) / 1000)
+except OSError: pass
+split = []
+for t, g, end in arms[0].gaps:
+    h = [x for x in heard if end - g - 1 <= x <= end]
+    if h: split.append({"gap_s": round(g, 2), "path_back_after_s": round(h[-1] - (end - g), 2), "then_echo_after_s": round(end - h[-1], 2)})
+    else: split.append({"gap_s": round(g, 2), "path_back_after_s": None, "then_echo_after_s": None})
+res_split = split
 print("\nResult (send this to the lead):")
+res["link_gaps_split"] = res_split
 print(json.dumps(res, indent=1))
 open(os.path.join(d, tag + ".json"), "w").write(json.dumps(res))
 PY

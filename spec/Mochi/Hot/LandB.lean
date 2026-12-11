@@ -1,5 +1,6 @@
 import Mochi.Impl.Agent.Cli
 import Mochi.Impl.Fast.SnapshotB
+import Mochi.Impl.Fast.SnapshotBA
 import Mochi.Impl.ByteArr
 
 /-!

@@ -47,6 +47,8 @@ fi
 SH
 cleanup() {
   $R "sh $RD/shape.sh clear" || true
+  # KEEP=DIR: linkd's log (COVE_LINK_DEBUG=1 for its per-second state) kept there.
+  [ -n "${KEEP:-}" ] && mkdir -p "$KEEP" && cp "$TH"/.cache/cove-link/l/*.log "$KEEP"/ 2>/dev/null
   rm -rf "$TH"
   sh "$W/shape.sh" shape 0 0 || true
   pkill -f "$CR attach --session (storm|echo)-" 2>/dev/null || true
@@ -65,7 +67,9 @@ trap 'exit 130' INT TERM HUP
 renice -n 10 -p $$ >/dev/null 2>&1 || true
 
 # The ssh arm: a private sshd on HOST, key login only.
-RU=$($R id -un)   # the user the sessions run as there (root on the box)
+RU=$($R id -un)
+# This machine's tailnet address: handshakes are counted for it only.
+ME=$(for t in /Applications/Tailscale.app/Contents/MacOS/Tailscale tailscale; do "$t" ip -4 2>/dev/null && break; done | head -1)   # the user the sessions run as there (root on the box)
 ssh-keygen -q -t ed25519 -N '' -f "$W/userkey"
 $R "rm -rf $RD/storm && mkdir -p $RD/storm && cd $RD/storm && ssh-keygen -q -t ed25519 -N '' -f hostkey && cat > authorized_keys && cat > sshd_config <<C
 ListenAddress $HIP
@@ -99,7 +103,7 @@ $R "grep -q 'new link' $RD/daemon.log" || true
 run() { arm=$1; shift
   # HOME is the test's own (as in the netns run): nothing touches this machine's
   # Cove state. ssh reads its config from the passwd home, so control ssh works.
-  env PATH="$W/bin:$PATH" HOME="$TH" TMPDIR="$W/tmp" TERM=xterm STORM_LOG_HOST="$HOST" \
+  env PATH="$W/bin:$PATH" HOME="$TH" TMPDIR="$W/tmp" TERM=xterm STORM_LOG_HOST="$HOST" STORM_CLIENT_IP="$ME" \
     STORM_REMOTE_BIN="$RD/bin/cove-remote" STORM_COVE_REMOTE="$CR" STORM_SHAPE="$W/shape.sh" STORM_DELAY=0 \
     STORM_SSHD_LOG="$RD/storm/sshd.log" STORM_DAEMON_LOG="$RD/daemon.log" \
     COVE_LINK_CARRIER_DIR="$W/carrier-$arm" "$@"; }

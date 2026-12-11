@@ -617,6 +617,35 @@ def mirrorHTest (file : String) (seed : Nat) : IO UInt32 := do
   IO.println s!"mirrorh {file}: {srv.size} bytes, {syncs} syncs; {refusedRep} damaged replies refused, {refusedCopy} damaged copies refused; copy = server: {loc == srv}; resumed hash = whole-file hash: {fhOk}; server hashing {hashMs} ms in all; {bad} bad"
   return if bad == 0 && loc == srv && fhOk then 0 else 1
 
+/-- The Lean reads in `mread dump`'s form (C27-T-K's differential test). -/
+def dumpReads (dir : String) : IO UInt32 := do
+  let xm ← Mmap.open s!"{dir}/changes"; let dx ← Mmap.open s!"{dir}/spans"; let ex ← Mmap.open s!"{dir}/deps"
+  let out ← IO.getStdout
+  for id in orderM xm do
+    let p := match lookupM xm id with
+      | some (a, b) => s!"{a} {b}"
+      | none => "none"
+    out.putStrLn s!"{id} {p}: {" ".intercalate ((depsAtM dx ex id).map toString)}"
+  return 0
+
+/-- One lookup and deps, in `mread lookup`/`deps` form. -/
+def lookupOne (dir : String) (id : Nat) : IO UInt32 := do
+  let xm ← Mmap.open s!"{dir}/changes"; let dx ← Mmap.open s!"{dir}/spans"; let ex ← Mmap.open s!"{dir}/deps"
+  match lookupM xm id with
+  | some (a, b) => IO.println s!"{a} {b}"
+  | none => IO.println "none"
+  IO.println ("\n".intercalate ((depsAtM dx ex id).map toString))
+  return 0
+
+/-- Build the tables of a store (as `mochi mirror` does). -/
+def buildTabsOf (dir out : String) : IO UInt32 := do
+  let ob ← IO.FS.readBinFile s!"{dir}/.mochi/objects"
+  let lb ← IO.FS.readBinFile s!"{dir}/.mochi/log"
+  let ix := ixL ob lb
+  let some _ ← buildTabs out ix (depsList ob ix) | return 1
+  IO.println s!"{ix.length} changes"
+  return 0
+
 def mmapMain (args : List String) : IO UInt32 := do
   match args with
   | "files" :: fs =>
@@ -667,6 +696,9 @@ def mmapMain (args : List String) : IO UInt32 := do
   | ["keytime", out, p] => keysTime out p
   | ["showmem", dir, ix, which] => showMem dir ix which
   | ["writer", dir, out, seed] => writerTest dir out seed.toNat!
+  | ["dumpreads", dir] => dumpReads dir
+  | ["lookupone", dir, id] => lookupOne dir id.toNat!
+  | ["buildtabs", dir, out] => buildTabsOf dir out
   | ["mirrorh", file, seed] => mirrorHTest file seed.toNat!
   | ["headfold", dir] => headFoldTest dir
   | ["mirror", file, out, seed] => mirrorTest file out seed.toNat!

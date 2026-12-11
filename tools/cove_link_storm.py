@@ -25,12 +25,15 @@ def handshakes():
     """sshd's accepted logins, or the link daemon's new links (link setups)."""
     path, pat = (os.environ["STORM_SSHD_LOG"], "Accepted publickey") if arm == "ssh" else (os.environ["STORM_DAEMON_LOG"], "new link")
     host = os.environ.get("STORM_LOG_HOST")   # logs on another machine (the tailnet run)
+    # Only this client's (the daemon there serves other peers too).
+    me = os.environ.get("STORM_CLIENT_IP", "")
     if host:
-        r = subprocess.run(["ssh", "-o", "BatchMode=yes", host, f"grep -c '{pat}' {path} || true"],
+        sel = f"grep '{pat}' {path} | grep -c 'from {me} '" if me else f"grep -c '{pat}' {path}"
+        r = subprocess.run(["ssh", "-o", "BatchMode=yes", host, f"{sel} || true"],
                            capture_output=True, text=True, env={k: v for k, v in os.environ.items() if k != "PATH"} | {"PATH": "/usr/bin:/bin"})
         return int((r.stdout.strip() or "0").splitlines()[-1])
     try:
-        return sum(1 for l in open(path, errors="replace") if pat in l)
+        return sum(1 for l in open(path, errors="replace") if pat in l and (not me or f"from {me} " in l))
     except OSError:
         return 0
 

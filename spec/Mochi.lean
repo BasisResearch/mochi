@@ -194,6 +194,8 @@ import Mochi.Remote.PlanXK
 import Mochi.Impl.Agent.PreHint
 import Mochi.Hot.KeyEnv
 import Mochi.Hot.SnapC
+import Mochi.Impl.Fast.SnapshotBA
+import Mochi.Impl.Fast.SnapshotT
 import Mochi.Hot.LandB
 import Mochi.Hot.DeclReadsV
 import Mochi.Hot.LandHB
@@ -213,6 +215,10 @@ import Mochi.Forge.DiffDiskRun
 import Mochi.Forge.HeadDisk
 import Mochi.Forge.HeadTree
 import Mochi.Forge.HeadTreeD
+import Mochi.Hot.AncBits
+import Mochi.Forge.HeadDiskG
+import Mochi.Forge.HeadDiskRun
+import Mochi.Forge.HeadDiskEq
 import Mochi.Impl.Agent.RetryR
 import Mochi.Remote.PlanX
 import Mochi.Hot.RetryH

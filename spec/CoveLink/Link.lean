@@ -64,6 +64,10 @@ def credWin : Nat := 512
 /-- Frames a channel's local writer may hold before credit stops. -/
 def localMax : Nat := 256
 
+/-- The wall clock in milliseconds since 1970 (for logs set beside another program's). -/
+def epochMs : IO Nat := do
+  return (← Std.Time.Timestamp.now).toMillisecondsSinceUnixEpoch.toInt.toNat
+
 def tailscaleBin : IO String := do
   -- Tests only: a stand-in that answers `whois` for made-up peers.
   if (← IO.getEnv "COVE_LINK_TEST") == some "1" then
@@ -977,6 +981,7 @@ def linkd (host : String) (addr : Option String) (port : Nat) : IO UInt32 := do
       trace "L.pass1" 0
       let _ ← IO.wait p.result?
   -- The receiver.
+  let lastHeard ← IO.mkRef (0 : Nat)
   let _ ← IO.asTask (prio := .dedicated) do
     repeat
       trace "L.rxw" 0
@@ -987,6 +992,11 @@ def linkd (host : String) (addr : Option String) (port : Nat) : IO UInt32 := do
       let some dg := Wire.unpackB d | continue
       if dg.link != lid then continue
       let now ← IO.monoMsNow
+      -- After a silence (pings go every 250 ms): when the path came back, in
+      -- wall-clock time, to set against when the sessions echo again.
+      let heard ← lastHeard.modifyGet fun t => (t, now)
+      if heard != 0 && now - heard ≥ 1000 then
+        IO.eprintln s!"cove-link linkd: heard from the host again after {now - heard} ms, at epoch ms {← epochMs}"
       let outs ← st.atomically do
         let mut L ← takeSt
         L := L.counted dg.seq now

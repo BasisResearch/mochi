@@ -407,6 +407,27 @@ Fixed to get there (none of it in a proof; the daemons are relays and the holder
 
 **The box as a real host** (D18, 2026-12-11): the box joined the tailnet (mochi-box); `cove-link-l3.service` runs the daemon on its tailnet address only, port 7767, enabled at boot, `KillMode=process` so holders outlive a daemon restart, rings under `/var/lib/cove-link/holders`. Who may connect: `~/.config/cove-link/allow`, Kiran's login (her untagged nodes) and her tagged Air by its short name; `cove-link allowed IP` answers as the daemon would, and `tools/cove_link_allow_test.sh` checks the rules against a stand-in `tailscale` (the node rule used to accept a name prefix, `m.`, so `m.evil…` got in; now the short name exactly). A dress rehearsal of the reboot on the real service, with live sessions from the MBP (`tools/cove_link_boxtest.sh`: two agent-like sessions that resume from a count file, a shell): the unit's whole cgroup killed -9, the rings' tails cut, the boot id changed, 30 s down, the unit started: every attach stayed up, each session came back with the restart marker, no ring offset reused, output in order once per run, typed lines once. The real reboot (14:41 UTC, the lead): the service came up on its own (systemd retried the bind until tailscaled had the address); every attach on the MBP stayed up through it; each session came back with the restart marker 6 s after the daemon (98 s after its last line before), the agents resumed their counts exactly, no ring offset was reused. One failure, fixed: the first line typed after the reboot was lost. The attach learned of the new holder run only from its first input ack, and dropped its input as the old run's, that line included; the holder now sends a new client its run and input position as soon as the client is ready. The simulation missed it (nothing typed before its cut); it now types before the cut and checks the first line after, and can lower the run id as a reboot does.
 
+**A real network change** (case 3, Kiran's Air at home, `tools/cove_link_air_test.sh`, a line every 200 ms on each arm, both over the tailnet; Wi-Fi off about 35 s, then on):
+
+| | link | ssh |
+|---|---|---|
+| longest gap without echo | 37.15 s | 45.62 s |
+| echoing again (from the start of the run) | t = 40 s, as Wi-Fi returned | t = 49 s |
+| lines lost / twice | 0 / 0 of 1180 | 0 / 0 of 1180 |
+| session restarted | no | no (the outage was shorter than ssh's keepalive timeout) |
+| median echo | 131 ms | 142 ms |
+
+A switch to a phone hotspot and back (300 s; home Wi-Fi to the hotspot at about t = 14 s, back at about t = 86 s):
+
+| | link | ssh |
+|---|---|---|
+| gaps without echo (each switch) | 5.2 s, 5.4 s | 6.8 s, 6.8 s |
+| lines lost / twice | 0 / 0 of 1480 | 0 / 0 of 1480 |
+| session restarted | no | no |
+| median echo | 132 ms | 143 ms |
+
+ssh survives too: over the tailnet both arms keep the same 100.x address across the switch, and WireGuard moves the path under them.
+
 **A sleeping Mac** (SIGSTOP of the Mac side, a stand-in, flagged; against the box): a link silent for two minutes is closed by the host daemon, and set up again on the next datagram; each new link state has its own incarnation in its `hello`, so linkd sees the change and opens its channels again (before, the incarnation was the daemon's, unchanged, and the sessions never came back). `tools/cove_link_udp_test.sh` check 6 covers it with a test idle limit of 3 s. The 10-minute stop is not yet passing; see the board.
 
 **40 sessions between two machines** (MBP to the box over the tailnet, direct path, ~115 ms; 40 sessions typing; 20 s outage; 6 runs, 2026-12-11):

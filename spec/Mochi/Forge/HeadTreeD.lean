@@ -484,4 +484,171 @@ theorem files_treeD (hk : ordOK st = true) {get : ChangeId → Option CObj} (hg 
 
 end
 
+/-! ## With each past as a function (`AncBits.pastBits`) -/
+
+/-- Whether entry `t` is beforeB the `j`-th tree edit of `c`. -/
+def beforeB (pb : ChangeId → ChangeId → Bool) (c : ChangeId) (j : Nat) (t : TEnt) : Bool :=
+  pb c t.2.1 || (t.2.1 == c && decide (t.2.2.1 < j))
+
+/-- The cut pb of entry `t`: the ids beforeB it on its inode. -/
+def cutPastB (pb : ChangeId → ChangeId → Bool) (G : Std.HashMap Tree.Inode (List TEnt)) (t : TEnt) : List Nat :=
+  ((G.getD (ino t.2.2.2) []).filter (beforeB pb t.2.1 t.2.2.1)).map (·.1)
+
+/-- The cut pasts of every tree edit of `W`, by id. -/
+def cutMapB (get : ChangeId → Option CObj) (pb : ChangeId → ChangeId → Bool) (W : List ChangeId) :
+    Std.HashMap Nat (List Nat) :=
+  let ts := tentsOf get W
+  let G := groupIno ts
+  ts.foldl (fun m t => m.insert t.1 (cutPastB pb G t)) {}
+
+/-- **The head tree from its writers `W`**, with pasts cut to one inode. -/
+def treeDB (get : ChangeId → Option CObj) (pb : ChangeId → ChangeId → Bool) (W : List ChangeId) :
+    List Tree.Op :=
+  (treeFold (opsD get (cutMapB get pb W)) W).treeOps.toList
+
+section
+variable {st : FState} (I : st.Inv)
+include I
+
+/-- **The cut pb of each tree edit, by id.** -/
+theorem cutMapB_get {get : ChangeId → Option CObj} (hg : ∀ i, get i = st.changes[i]?)
+    (pb : ChangeId → ChangeId → Bool) {W : List ChangeId} {t : TEnt} (ht : t ∈ tentsOf get W) :
+    (cutMapB get pb W).getD t.1 [] = cutPastB pb (groupIno (tentsOf get W)) t := by
+  unfold cutMapB
+  simp only
+  have hfm : ((tentsOf get W).foldl (fun m t => m.insert t.1 (cutPastB pb (groupIno (tentsOf get W)) t))
+      ({} : Std.HashMap Nat (List Nat))) =
+      (((tentsOf get W).map fun t => (t.1, cutPastB pb (groupIno (tentsOf get W)) t)).foldl
+        (fun (m : Std.HashMap Nat (List Nat)) e => m.insert e.1 e.2) {}) := by
+    rw [List.foldl_map]
+  rw [hfm, Std.HashMap.getD_eq_getD_getElem?]
+  let f : Nat → Option (List Nat) := fun x =>
+    ((tentsOf get W).find? (·.1 == x)).map (cutPastB pb (groupIno (tentsOf get W)))
+  have hf : ∀ u ∈ tentsOf get W, f u.1 = some (cutPastB pb (groupIno (tentsOf get W)) u) := by
+    intro u hu
+    show Option.map _ _ = _
+    cases hfd : (tentsOf get W).find? (·.1 == u.1) with
+    | none =>
+      have := List.find?_eq_none.1 hfd u hu
+      simp at this
+    | some u' =>
+      have hu' := List.mem_of_find?_eq_some hfd
+      have he := List.find?_some hfd
+      simp only [beq_iff_eq] at he
+      rw [tents_uniq I hg hu' hu he]; rfl
+  rw [insF_mem f (fun e he => by
+      obtain ⟨u, hu, rfl⟩ := List.mem_map.1 he; exact hf u hu)
+    (List.mem_map.2 ⟨_, List.mem_map.2 ⟨t, ht, rfl⟩, rfl⟩), hf t ht]
+  rfl
+
+/-- An ancestor's tree op is in the base exactly when its change is an ancestor. -/
+theorem baseB_iff (hk : ordOK st = true) {pb : ChangeId → ChangeId → Bool}
+    (hp : ∀ a ∈ st.storeOrder.toList, pb a = (pastOf (depsOf st) st.storeOrder.toList a).contains)
+    {c : ChangeId} (hcs : c ∈ st.storeOrder.toList) {ca : ChangeId} {oa : CObj} (hoa : st.changes[ca]? = some oa)
+    {ja : Nat} (hja : ja < (atKey oa.edits []).length) :
+    (atKey oa.edits [])[ja].id ∈ st.base c [] ↔ pb c ca = true := by
+  have hea : (atKey oa.edits [])[ja] ∈ oa.edits := (atKey_sub (List.getElem_mem hja)).1
+  rw [hp c hcs, ← anc_iff I hk hcs]
+  show _ ∈ sortIds _ ↔ _
+  rw [mem_sortIds, List.mem_flatMap]
+  constructor
+  · rintro ⟨d, hd, hx⟩
+    have hd' : d ∈ st.env.anc.getD c {} := Std.TreeSet.mem_toList.1 hd
+    obtain ⟨od, hod⟩ := FState.get_of_contains (I.ancReg c d hd')
+    rw [I.treeIds d od hod] at hx
+    obtain ⟨e, he, hid⟩ := List.mem_map.1 hx
+    obtain ⟨hdc, -⟩ := I.uniq hod hoa (atKey_sub he).1 hea hid
+    subst hdc
+    exact Std.TreeSet.mem_iff_contains.1 hd'
+  · intro h
+    refine ⟨ca, Std.TreeSet.mem_toList.2 (Std.TreeSet.mem_iff_contains.2 h), ?_⟩
+    rw [I.treeIds ca oa hoa]
+    exact List.mem_map.2 ⟨_, List.getElem_mem hja, rfl⟩
+
+/-- **A cut pb answers happens-beforeB as the full pb does**, for an op on the same inode. -/
+theorem cutB_contains (hk : ordOK st = true) {get : ChangeId → Option CObj} (hg : ∀ i, get i = st.changes[i]?)
+    {pb : ChangeId → ChangeId → Bool}
+    (hp : ∀ a ∈ st.storeOrder.toList, pb a = (pastOf (depsOf st) st.storeOrder.toList a).contains)
+    {W : List ChangeId}
+    {c : ChangeId} {o : CObj} (ho : st.changes[c]? = some o) {j : Nat} (hj : j < (atKey o.edits []).length)
+    {ca : ChangeId} (hcaW : ca ∈ W) {oa : CObj} (hoa : st.changes[ca]? = some oa) {ja : Nat}
+    (hja : ja < (atKey oa.edits []).length)
+    (hino : ino (atKey oa.edits [])[ja] = ino (atKey o.edits [])[j]) :
+    (cutPastB pb (groupIno (tentsOf get W)) ((atKey o.edits [])[j].id, c, j, (atKey o.edits [])[j])).contains
+        (atKey oa.edits [])[ja].id =
+      (st.base c [] ++ ((atKey o.edits []).take j).map (·.id)).contains (atKey oa.edits [])[ja].id := by
+  have hcs : c ∈ st.storeOrder.toList := (I.ordMem c).2 (I.contains_of ho)
+  have hta := tent_mem hg hcaW hoa hja
+  apply Bool.eq_iff_iff.2
+  rw [List.contains_iff_mem, List.contains_iff_mem, List.mem_append, baseB_iff I hk hp hcs hoa hja,
+    take_iff I ho hoa hja]
+  unfold cutPastB
+  simp only [List.mem_map, List.mem_filter, mem_groupIno]
+  constructor
+  · rintro ⟨t, ⟨⟨ht, -⟩, hb⟩, hid⟩
+    have := tents_uniq I hg ht hta hid
+    subst this
+    simpa [beforeB] using hb
+  · intro h
+    refine ⟨_, ⟨⟨hta, hino⟩, ?_⟩, rfl⟩
+    simp only [beforeB, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq]
+    exact h
+
+/-- **The head tree from its writers is the head's with each pb cut.** -/
+theorem treeDB_eq {get : ChangeId → Option CObj} (hg : ∀ i, get i = st.changes[i]?)
+    (pb : ChangeId → ChangeId → Bool)
+    (HF : st.head.get [] = Mochi.Disk.headFold st [])
+    {W : List ChangeId} (hW : W = st.main.toList.filter fun i => decide ([] ∈ st.writesOf i)) :
+    treeDB get pb W = (st.head.get []).treeOps.toList.map (cut (cutMapB get pb W)) := by
+  unfold treeDB
+  rw [HF, headFold_tree, ← hW]
+  apply treeFold_cut
+  intro c hc
+  have hcm : c ∈ st.main.toList := by rw [hW] at hc; exact (List.mem_filter.1 hc).1
+  obtain ⟨o, ho⟩ := FState.get_of_contains (I.mainReg c hcm)
+  unfold opsD
+  rw [hg c, ho]
+  apply Array.ext'
+  rw [Array.toList_map, I.treeOps c o ho, treeExp_cut]
+
+/-- **The cut keepsB happens-beforeB on each inode.** -/
+theorem keepsB (hk : ordOK st = true) {get : ChangeId → Option CObj} (hg : ∀ i, get i = st.changes[i]?)
+    {pb : ChangeId → ChangeId → Bool}
+    (hp : ∀ a ∈ st.storeOrder.toList, pb a = (pastOf (depsOf st) st.storeOrder.toList a).contains)
+    (HF : st.head.get [] = Mochi.Disk.headFold st [])
+    {W : List ChangeId} (hW : W = st.main.toList.filter fun i => decide ([] ∈ st.writesOf i)) :
+    Keeps (st.head.get []).treeOps.toList (cut (cutMapB get pb W)) := by
+  refine ⟨fun _ => rfl, fun _ => rfl, ?_⟩
+  have shape : ∀ x ∈ (st.head.get []).treeOps.toList, ∃ c ∈ W, ∃ o, st.changes[c]? = some o ∧
+      ∃ j, ∃ h : j < (atKey o.edits []).length, x = ⟨(atKey o.edits [])[j].id, (atKey o.edits [])[j].traw,
+        st.base c [] ++ ((atKey o.edits []).take j).map (·.id)⟩ := by
+    intro x hx
+    rw [HF, headFold_tree, ← hW] at hx
+    rcases treeFold_mem _ W #[] {} x hx with h | ⟨c, hc, hxc⟩
+    · simp at h
+    · have hcm : c ∈ st.main.toList := by rw [hW] at hc; exact (List.mem_filter.1 hc).1
+      obtain ⟨o, ho⟩ := FState.get_of_contains (I.mainReg c hcm)
+      exact ⟨c, hc, o, ho, treeOp_shape I ho hxc⟩
+  intro a ha b hb hab
+  obtain ⟨ca, hcaW, oa, hoa, ja, hja, rfl⟩ := shape a ha
+  obtain ⟨c, hcW, o, ho, j, hj, rfl⟩ := shape b hb
+  show ((cutMapB get pb W).getD _ []).contains _ = List.contains _ _
+  rw [cutMapB_get I hg pb (tent_mem hg hcW ho hj)]
+  exact cutB_contains I hk hg hp ho hj hcaW hoa hja (by rw [← inode_ino, ← inode_ino]; exact hab)
+
+/-- **The site's files, from the head tree's writers.** -/
+theorem files_treeDB (hk : ordOK st = true) {get : ChangeId → Option CObj} (hg : ∀ i, get i = st.changes[i]?)
+    {pb : ChangeId → ChangeId → Bool}
+    (hp : ∀ a ∈ st.storeOrder.toList, pb a = (pastOf (depsOf st) st.storeOrder.toList a).contains)
+    (HF : st.head.get [] = Mochi.Disk.headFold st [])
+    {W : List ChangeId} (hW : W = st.main.toList.filter fun i => decide ([] ∈ st.writesOf i))
+    (src : Mochi.Forge.Repo.Src) (hs : src.tree = (st.head.get []).treeOps.toList) :
+    Mochi.Forge.Repo.files src = Mochi.Forge.Repo.files { src with tree := treeDB get pb W } := by
+  unfold Mochi.Forge.Repo.files
+  simp only
+  rw [treeDB_eq I hg pb HF hW, flatten_map (keepsB I hk hg hp HF hW), hs]
+  simp only [liveFiles_map (g := cut (cutMapB get pb W)) (fun _ => rfl) (fun _ => rfl)]
+
+end
+
 end Mochi.Forge.HeadTree

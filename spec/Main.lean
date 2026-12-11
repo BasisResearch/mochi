@@ -1,5 +1,6 @@
 import Mochi.Remote.HeadCkW
 import Mochi.Forge.DiffDiskM
+import Mochi.Forge.HeadDiskRun
 import Mochi.Disk.MirrorCli
 import Mochi.Impl.Agent.ResolveReads
 import Mochi.Remote.HeadCkS
@@ -246,6 +247,57 @@ def diffsDisk (pmf : String) : IO UInt32 := do
   out.flush
   return 0
 
+/-- `mochi forge head-disk` (C16-R-disk S2): the site's head line up to its diffs, read from the
+store's files a key at a time (`Forge.HeadRun`), never loading the store. -/
+def headDisk : IO UInt32 := do
+  let err (m : String) : IO UInt32 := do (← IO.getStderr).putStr s!"error: {m}\n"; return 1
+  unless ← pathExistsR mochiDir do return ← err "no .mochi here (run `mochi init`)"
+  let objF : System.FilePath := System.FilePath.mk mochiDir / "objects"
+  let tmp ← IO.FS.createTempDir
+  let prepIO : IO (Option (Mochi.Forge.Site.Prep × Nat)) := do
+    let lb ← IO.FS.readBinFile (System.FilePath.mk mochiDir / "log")
+    let ob ← IO.FS.readBinFile objF
+    let P := Mochi.Forge.Site.prepB ob lb
+    let sp := Mochi.Disk.spanRows 0 P.deps
+    let fd := Mochi.Disk.flatDeps P.deps
+    let ok := Mochi.Forge.Site.fitsB (Mochi.Disk.ixCells P.ix) && decide ((Mochi.Disk.ixCells P.ix).length < 256 ^ 8) &&
+      Mochi.Forge.Site.fitsB (Mochi.Disk.ixCells sp) && decide ((Mochi.Disk.ixCells sp).length < 256 ^ 8) &&
+      Mochi.Forge.Site.fitsB fd
+    unless ok do return none
+    IO.FS.writeBinFile (tmp / "ix") (Mochi.Disk.encIx P.ix)
+    IO.FS.writeBinFile (tmp / "dx") (Mochi.Disk.encIx sp)
+    IO.FS.writeBinFile (tmp / "ex") (Mochi.Disk.encTM Mochi.Disk.tabMagic fd)
+    return some (P, ob.size)
+  let some (P, osz) ← prepIO | do IO.FS.removeDirAll tmp; err "a table cell does not fit in 64 bits"
+  let om ← Mochi.Disk.Mmap.open objF.toString
+  let xm ← Mochi.Disk.Mmap.open (tmp / "ix").toString
+  let dx ← Mochi.Disk.Mmap.open (tmp / "dx").toString
+  let ex ← Mochi.Disk.Mmap.open (tmp / "ex").toString
+  IO.FS.removeDirAll tmp
+  unless om.size == osz do return ← err "the store changed while it was read; run again"
+  unless Mochi.Forge.Site.checksOK P xm dx ex do
+    return ← err "the store order or the text order check failed"
+  let t0 ← IO.monoMsNow
+  let L := Mochi.Disk.orderM xm
+  let dm : Std.HashMap Mochi.ChangeId (List Mochi.ChangeId) := P.deps.foldl (fun m (i, ds) => m.insert i ds) {}
+  let pos := Mochi.Impl.Agent.posMap L
+  let A := Mochi.Impl.Agent.ancRows (fun c => dm.getD c []) (fun d => pos[d]?) L
+  let pb := Mochi.Impl.Agent.pastBits A (fun d => pos[d]?)
+  let get := Mochi.Disk.changeAtMS om xm
+  let H : Mochi.Forge.HeadRun.HeadV := ⟨get, L, P.main, fun p => P.W.getD p [], pb, P.own.rows⟩
+  let errS ← IO.getStderr
+  errS.putStr s!"head-disk: ancestry {(← IO.monoMsNow) - t0} ms\n"
+  let V := Mochi.Forge.Site.diskV om xm dx ex P.W P.own.rows
+  let X := Mochi.Forge.HeadRun.headIn get L P.deps P.main (P.W.toList.map (·.1))
+  let cap := ((← IO.getEnv "MOCHI_DISK_CACHE").bind String.toNat?).getD 4000
+  let capT := ((← IO.getEnv "MOCHI_DISK_TEXTS").bind String.toNat?).getD 500000
+  -- `Forge.HeadRun.headStrD`: the head line up to its diffs (`HeadRun.headStrD_prefix`)
+  let out ← IO.getStdout
+  out.putStr (Mochi.Forge.HeadRun.headStrD H V X cap capT)
+  out.flush
+  errS.putStr s!"head-disk: done {(← IO.monoMsNow) - t0} ms\n"
+  return 0
+
 /-- `mochi forge QUERY`: one read-only process of the store protocol. Its
 `make` runs `Forge.Fast.serveC` as `shellServe` does: through the checkpoint
 `.mochi/head` without the objects first, with them if asked
@@ -266,6 +318,7 @@ def forge (qs : List String) : IO UInt32 := do
   -- `mochi forge histories-path` (C16-R-follow): every live path's full history, following the path
   -- across delete and re-create (`Remote.HistoriesPR.text_eq`: `Views.historiesP`)
   if let ["diffs-disk", pmf] := qs then return ← diffsDisk pmf
+  if qs == ["head-disk"] then return ← headDisk
   if qs == ["histories-path"] then
     unless ← pathExistsR mochiDir do
       (← IO.getStderr).putStr "error: no .mochi here (run `mochi init`)\n"; return 1

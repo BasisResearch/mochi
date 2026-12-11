@@ -344,4 +344,72 @@ theorem docAt_eq (hk : ordOK st = true) {get : ChangeId → Option CObj} (hg : �
 
 end
 
+/-! ## With each past as a function (`AncBits.pastBits`) -/
+
+/-- The environment of a key's writers `W`: their ops there, and which of them
+are in each one's past. -/
+def envOfB (get : ChangeId → Option CObj) (pb : ChangeId → ChangeId → Bool) (p : Path)
+    (W : List ChangeId) : Env :=
+  ⟨insAll {} (entsOf get p W), KeyEnv.buildMap (fun c => some (keepIn W (pb c))) W⟩
+
+/-- **The document at line key `p`**, from its writers on main `W`. -/
+def docAtB (get : ChangeId → Option CObj) (pb : ChangeId → ChangeId → Bool) (p : Path)
+    (W : List ChangeId) : Option Lines.Doc :=
+  let E := envOfB get pb p W
+  FL.flatten E (FL.apply E (idsOf get p W) FL.empty)
+
+section
+variable {st : FState} (I : st.Inv)
+include I
+
+/-- **The writers' environment agrees with the store's on their ops.** -/
+theorem envOfB_agree (hk : ordOK st = true) {get : ChangeId → Option CObj} (hg : ∀ i, get i = st.changes[i]?)
+    {pb : ChangeId → ChangeId → Bool}
+    (hp : ∀ a ∈ st.storeOrder.toList, pb a = (pastOf (depsOf st) st.storeOrder.toList a).contains)
+    {k : String} {ks : List String} {W : List ChangeId} (hW : ∀ c ∈ W, c ∈ st.main.toList) :
+    KeyEnv.Agree (· ∈ idsOf get (k :: ks) W) st.env (envOfB get pb (k :: ks) W) := by
+  have hall : ∀ e ∈ entsOf get (k :: ks) W, st.env.ops[e.1]? = some e.2 :=
+    fun e he => (ents_ok I hg (x := e.1) (v := e.2) he).1
+  have hops : ∀ i, i ∈ idsOf get (k :: ks) W → st.env.ops[i]? = (envOfB get pb (k :: ks) W).ops[i]? := by
+    intro i hi
+    rw [← fst_entsOf] at hi
+    exact (insAll_get (fun x => st.env.ops[x]?) hall hi).symm
+  have hchg : ∀ i a, i ∈ idsOf get (k :: ks) W → st.env.ops[i]? = some a → a.chg ∈ W := by
+    intro i a hi ha
+    rw [← fst_entsOf] at hi
+    obtain ⟨⟨x, v⟩, he, rfl⟩ := List.mem_map.1 hi
+    obtain ⟨h1, h2⟩ := ents_ok I hg he
+    rw [h1] at ha; cases ha; exact h2
+  refine ⟨hops, fun i o hi ho => (I.envWF i o ho) ▸ hi, ?_⟩
+  intro i j a b hi hj ha hb
+  have hca := hchg i a hi ha
+  have hcb := hchg j b hj hb
+  have hbs : b.chg ∈ st.storeOrder.toList := (I.ordMem _).2 (I.mainReg _ (hW _ hcb))
+  unfold Env.hb
+  congr 1
+  show (st.env.anc.getD b.chg {}).contains a.chg =
+    ((KeyEnv.buildMap (fun c => some (keepIn W (pb c))) W).getD b.chg {}).contains a.chg
+  have hm : (KeyEnv.buildMap (fun c => some (keepIn W (pb c))) W).getD b.chg ∅ =
+      keepIn W (pb b.chg) := by
+    rw [Std.HashMap.getD_eq_getD_getElem?, KeyEnv.buildMap_mem _ hcb]; rfl
+  rw [hm, keepIn_contains, List.contains_iff_mem.2 hca, Bool.true_and, anc_iff I hk hbs, hp _ hbs]
+
+/-- **The document at a line key, from its writers on main, is the site's**,
+given that the head there is its writers' ops applied in landing order
+(`Disk.headFold`, C27-S3 r4's `headFold_eq`). -/
+theorem docAtB_eq (hk : ordOK st = true) {get : ChangeId → Option CObj} (hg : ∀ i, get i = st.changes[i]?)
+    {pb : ChangeId → ChangeId → Bool}
+    (hp : ∀ a ∈ st.storeOrder.toList, pb a = (pastOf (depsOf st) st.storeOrder.toList a).contains)
+    {k : String} {ks : List String} (HF : st.head.get (k :: ks) = Mochi.Disk.headFold st (k :: ks))
+    {W : List ChangeId} (hW : W = st.main.toList.filter fun i => decide ((k :: ks) ∈ st.writesOf i)) :
+    docAtB get pb (k :: ks) W = FL.flatten st.env (st.head.get (k :: ks)).asLines := by
+  have hWm : ∀ c ∈ W, c ∈ st.main.toList := fun c hc => by
+    rw [hW] at hc; exact (List.mem_filter.1 hc).1
+  have A := envOfB_agree I hk hg hp (k := k) (ks := ks) hWm
+  obtain ⟨e, hinv⟩ := KeyEnv.apply_agree A (idsOf get (k :: ks) W) (fun _ hi => hi) (KeyEnv.empty_inv _)
+  rw [HF, headFold_lines, ← hW, ← idsOf_eq I hg hWm, KeyEnv.flatten_agree A hinv, e]
+  rfl
+
+end
+
 end Mochi.Forge.HeadDisk
