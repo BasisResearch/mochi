@@ -1,4 +1,5 @@
 import Mochi.Remote.HeadCkW
+import Mochi.Impl.Agent.ResolveReads
 import Mochi.Remote.HeadCkS
 import Mochi.Impl.Fast.CkptB
 import Mochi.Crash.Cli
@@ -415,12 +416,13 @@ def agentInputB (cmd : Mochi.Impl.Agent.ACmd) : IO Mochi.Remote.InputB := do
 /-- The agent commands (C13): one process of the store protocol with `make` =
 `batchOf` of `Agent.runAR` (`runA` with a retry answered with its first
 reply's extra and refresh's sides; `runAR_batch`: the same batch) and no
-checkpoint. The shell walks the command's
+checkpoint. A resolve reads again what the landings it names read
+(`runARW_eq`, `Agent.flagReads`, as the daemon does). The shell walks the command's
 directory (`ACmd.dir?`) if it exists, reads its `.mochi/base` and `.mochi/reads`
 (empty if absent) and the clock; the core decides everything else. -/
 def agent (cmd : Mochi.Impl.Agent.ACmd) : IO UInt32 := do
   let inp' ← agentInput cmd
-  runStore (fun co cl => let (b, m) := Mochi.Crash.batchOf (Mochi.Impl.Agent.runAR cmd inp' co cl); (b, m, []))
+  runStore (fun co cl => let (b, m) := Mochi.Crash.batchOf (Mochi.Impl.Agent.runARW cmd inp' co cl); (b, m, []))
 
 /-! ## Remote commands (C18)
 

@@ -759,7 +759,7 @@ def cmdSend (sess text : String) (id? : Option Nat) : IO Unit := do
 
 
 def usage : String :=
-  "usage: cove-link hook <Event> [--harness codex] | codex start|delete <session> [<cwd>] | opencode start|delete <session> [<cwd>] | watch <session> | probe <session> | send <session> <text> [--id N] | status <session> <id> | fail <session> <id> | expire <session> <seconds> | hold <session> [--cwd D] [--size RxC] [--tcp ADDR:PORT] -- <cmd...> | attach <session> | attach --host H [--addr IP] [--port N] [--cwd D] [--create] [--predict auto|on|off|force] <session> [-- cmd...] | daemon [--bind IP] [--port N] | linkd H [--addr IP] [--port N] | reach --host H [--addr IP] [--port N] [--ms N] | forward --host H [--addr IP] [--port N] --listen PORT --to ADDR:PORT | ls"
+  "usage: cove-link hook <Event> [--harness codex] | codex start|delete <session> [<cwd>] | opencode start|delete <session> [<cwd>] | watch <session> | probe <session> | send <session> <text> [--id N] | status <session> <id> | fail <session> <id> | expire <session> <seconds> | hold <session> [--cwd D] [--size RxC] [--tcp ADDR:PORT] -- <cmd...> | attach <session> | attach --host H [--addr IP] [--port N] [--cwd D] [--create] [--predict auto|on|off|force] <session> [-- cmd...] | daemon [--bind IP] [--port N] | linkd H [--addr IP] [--port N] | allowed <tailnet-ip> | reach --host H [--addr IP] [--port N] [--ms N] | forward --host H [--addr IP] [--port N] --listen PORT --to ADDR:PORT | ls"
 
 end CoveLink
 
@@ -865,6 +865,11 @@ def main (args : List String) : IO UInt32 := do
     match lopts none Link.defaultPort rest with
     | some (addr, port) => return (← Link.linkd host addr port)
     | none => die usage
+  | ["allowed", ip] =>
+    -- Would the host daemon admit this peer? (`~/.config/cove-link/allow`, `tailscale whois`.)
+    let ok ← Link.authorize (← Link.loadAllow) ip
+    IO.println (if ok then s!"allowed {ip}" else s!"refused {ip}")
+    return if ok then 0 else 1
   | "reach" :: "--host" :: host :: rest =>
     let rec ropts (addr : Option String) (port ms : Nat) : List String → Option (Option String × Nat × Nat)
       | "--addr" :: a :: t => ropts (some a) port ms t

@@ -78,6 +78,23 @@ o=$(cd C && $M history lib.py --remote $URL) || fail "history: $o"
 echo "$o" | grep -q "^ *[0-9][0-9]* res  *resolve F1 L3 L5" || fail "history lib.py: $o"
 o=$(cd C && $M blame lib.py --remote $URL) || fail "blame: $o"
 echo "$o" | grep -q "| *return 10" || fail "blame lib.py: $o"
+# C27-R-resolve-noread: a resolve with no edits and no --read closes the stale flag it names
+both workspace new nr0 --base head
+edit nr0 "printf 'one\n' > doc.txt"
+both land nr0
+both workspace new nr1 --base head
+both workspace new nr2 --base head
+edit nr1 "printf 'two\n' > doc.txt"
+edit nr2 "printf 'doc.txt\n' > .mochi/reads && printf 'x\n' > extra.txt"
+both land nr1
+both land nr2                                   # stale: it read doc.txt, which nr1 wrote unseen
+L=$(cd C && $M conflicts --json --remote $URL | python3 -c "import sys,json; d=json.load(sys.stdin); print(next(i['id'] for i in (d if isinstance(d,list) else d['items']) if i.get('workspace')=='nr2' and i.get('open')))")
+both workspace new nrr --base head
+both resolve $L --workspace nrr --json          # no edits, no reads: resolved (exit 0)
+both conflicts --json
+o=$(cd C && $M conflicts --json --remote $URL)
+echo "$o" | python3 -c "import sys,json; d=json.load(sys.stdin); it=[i for i in (d if isinstance(d,list) else d['items']) if i['id']=='$L']; sys.exit(0 if it and not it[0]['open'] and it[0]['resolved_by'] else 1)" || fail "resolve $L with no edits left it open: $o"
+both refresh res                                # the clone tests below land res on the head
 set +e; o=$(cd C && $M blame no/such --remote $URL 2>&1); rc=$?; set -e
 [ "$rc" = 1 ] && echo "$o" | grep -q "no file no/such" || fail "blame of a missing file: $rc $o"
 both obligations --json

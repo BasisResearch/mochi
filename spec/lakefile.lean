@@ -36,7 +36,7 @@ accessors needs `mochiMmap` linked, so `Mochi` (imported by every executable)
 does not import it until the daemon does. -/
 @[default_target]
 lean_lib MochiDisk where
-  roots := #[`Mochi.Disk.Mmap, `Mochi.Disk.IxFmt, `Mochi.Disk.ObjB, `Mochi.Disk.IxSearch, `Mochi.Disk.DepsTab]
+  roots := #[`Mochi.Disk.Mmap, `Mochi.Disk.IxFmt, `Mochi.Disk.ObjB, `Mochi.Disk.IxSearch, `Mochi.Disk.DepsTab, `Mochi.Disk.KeyTab]
 
 /-- The mmap shim's differential test (test driver, not shipped). -/
 lean_lib MmapCheckLib where
@@ -113,7 +113,7 @@ lean_exe landprof where
 /-- The Cove link's model, statements and proofs (`docs/link-protocol.md`).
 Not imported by `Mochi`: the link is its own program. `lake build MochiLinkSpec`. -/
 lean_lib MochiLinkSpec where
-  roots := #[`Mochi.Link.Spec, `Mochi.Link.Adapter, `Mochi.Link.Wire, `Mochi.Link.Impl, `Mochi.Link.Ring, `Mochi.Link.Reasm]
+  roots := #[`Mochi.Link.Spec, `Mochi.Link.Adapter, `Mochi.Link.Wire, `Mochi.Link.WireBytes, `Mochi.Link.Impl, `Mochi.Link.Ring, `Mochi.Link.Reasm]
 
 /-- The Cove link's C shim (D6; `docs/TCB.md`, "cove-link"): pty creation, raw
 termios, Unix sockets. -/

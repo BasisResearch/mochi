@@ -3,6 +3,7 @@ import Mochi.Disk.ObjB
 import Mochi.Disk.IxSearch
 import Mochi.Disk.DepsTab
 import Mochi.Disk.Reads
+import Mochi.Disk.KeyTab
 
 /-!
 `mmapcheck`: the mmap shim's differential test (test driver, not shipped).
@@ -254,6 +255,73 @@ def pastTime (out : String) : IO UInt32 := do
   IO.println s!"open + order {(t1 - t0) / 1000} us; one change's deps {(t3 - t2) / 1000} us; past of the last change {(t2 - t1) / 1000} us; peak RSS {← peakKB} kB"
   return 0
 
+/-- Write the four writer tables of `W` with `B` buckets to `out.{kc,kb,ws,wc}`;
+whether every cell fits a u64. -/
+def writeKeyTabs (W : Std.HashMap Path (List ChangeId)) (B : Nat) (out : String) : IO Bool := do
+  let (kc, kbl, sp, wc) := writersTabsF W B
+  IO.FS.writeBinFile s!"{out}.kc" (encTM tabMagic kc)
+  IO.FS.writeBinFile s!"{out}.kb" kbl.toByteArray
+  IO.FS.writeBinFile s!"{out}.ws" (encIx sp)
+  IO.FS.writeBinFile s!"{out}.wc" (encTM tabMagic wc)
+  let fit := fun (l : List Nat) => l.all (· < 2 ^ 64)
+  return fit kc && fit (ixCells sp) && fit wc
+
+def openKeyTabs (out : String) : IO (Mmap × Mmap × Mmap × Mmap) := do
+  return (← Mmap.open s!"{out}.kc", ← Mmap.open s!"{out}.kb", ← Mmap.open s!"{out}.ws", ← Mmap.open s!"{out}.wc")
+
+def keysRandom (N : Nat) (dir : String) : IO UInt32 := do
+  let mut r : Rng := ⟨0x9E3779B97F4A7C15⟩
+  let mut bad := 0
+  let mut found := 0
+  for k in [0:N] do
+    let (r1, a) := r.next; let (r2, b) := r1.next; r := r2
+    let n := a % 30
+    let names := ["a", "b", "src", "Ünï", "", "x.lean", "coord"]
+    let path := fun (j : Nat) => (List.range (j % 3 + (if j % 7 == 0 then 0 else 1))).map fun q => names[(j * 5 + q * b) % names.length]!
+    let W : Std.HashMap Path (List ChangeId) := (List.range n).foldl (fun m j =>
+      m.insert (path (j + b)) ((List.range ((a / (j + 1)) % 5)).map fun q => (b + q * j) % 1000)) {}
+    let B := 1 + (b % 4) * (if k % 3 == 0 then 0 else n)
+    let out := s!"{dir}/k{k}"
+    if !(← writeKeyTabs W B out) then bad := bad + 1
+    let (cm, kb, dx, ex) ← openKeyTabs out
+    for j in [0:60] do
+      let p := path (j + b)
+      if writersM cm kb dx ex p != W.getD p [] then bad := bad + 1
+      if W.contains p then found := found + 1
+    for e in ["kc", "kb", "ws", "wc"] do IO.FS.removeFile s!"{out}.{e}"
+  IO.println s!"keys: {N} random writer maps, {found} present lookups, {bad} mismatches"
+  return if bad == 0 then 0 else 1
+
+def keysStore (dir out : String) : IO UInt32 := do
+  let ob ← IO.FS.readBinFile s!"{dir}/.mochi/objects"
+  let lb ← IO.FS.readBinFile s!"{dir}/.mochi/log"
+  match FState.loadB ob lb with
+  | .error e => IO.println s!"load error {e}"; return 1
+  | .ok st =>
+    let W := writersD ob (ixL ob lb)
+    let B := max 1 W.size
+    let ok ← writeKeyTabs W B out
+    let (cm, kb, dx, ex) ← openKeyTabs out
+    let Ws := Agent.writersIx st
+    let mut bad := if ok then 0 else 1
+    for (p, ws) in Ws.toList do
+      if writersM cm kb dx ex p != ws then bad := bad + 1
+    for p in [["no", "such", "path"], [], ["spec"]] do
+      if writersM cm kb dx ex p != Ws.getD p [] then bad := bad + 1
+    IO.println s!"writers through the mapped key tables vs the loaded state: {bad} differ ({Ws.size} keys, {B} buckets)"
+    return if bad == 0 then 0 else 1
+
+def keysTime (out : String) (path : String) : IO UInt32 := do
+  let p : Path := path.splitOn "/"
+  let t0 ← IO.monoNanosNow
+  let (cm, kb, dx, ex) ← openKeyTabs out
+  let t1 ← IO.monoNanosNow
+  let ws := writersM cm kb dx ex p
+  IO.println s!"{path}: {ws.length} writers, last {ws.getLast?}"
+  let t2 ← IO.monoNanosNow
+  IO.println s!"open {(t1 - t0) / 1000} us; writers of one path {(t2 - t1) / 1000} us; peak RSS {← peakKB} kB"
+  return 0
+
 def mmapMain (args : List String) : IO UInt32 := do
   match args with
   | "files" :: fs =>
@@ -299,6 +367,9 @@ def mmapMain (args : List String) : IO UInt32 := do
   | ["deps", nStr, dir] => depsRandom nStr.toNat! dir
   | ["depsstore", dir, out] => depsStore dir out
   | ["pasttime", out] => pastTime out
+  | ["keys", nStr, dir] => keysRandom nStr.toNat! dir
+  | ["keystore", dir, out] => keysStore dir out
+  | ["keytime", out, p] => keysTime out p
   | ["write-ixs", dir, out] =>
     let ob ← IO.FS.readBinFile s!"{dir}/.mochi/objects"
     let lb ← IO.FS.readBinFile s!"{dir}/.mochi/log"

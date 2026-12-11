@@ -1,4 +1,4 @@
-import Mochi.Link.Wire
+import Mochi.Link.WireBytes
 import Mochi.Link.Ring
 import Mochi.Link.Reasm
 import CoveLink.Sys
@@ -71,7 +71,7 @@ def baseDir : IO System.FilePath := do
 def sessDir (sess : String) : IO System.FilePath := return (← baseDir) / sess
 
 def msgBytes (seq : Nat) (fs : List Wire.Frame) : ByteArray :=
-  ⟨(Wire.frameMsg (Wire.pack { link := 0, seq, frames := fs })).toArray⟩
+  Wire.frameMsgB (Wire.packB { link := 0, seq, frames := fs })
 
 /-- Bytes `[o, o + n)` of the ring as data frames of at most `chunk` bytes,
 consecutive (a burst: `Ring.burst_recv`); `n = 0` is one empty frame, which
@@ -89,10 +89,10 @@ def sliceFrames (stream : Nat) (t : BTx) (o n : Nat) : List Wire.Frame := Id.run
 /-- Split a byte buffer into whole messages (decoded) and the rest. -/
 partial def drain (buf : ByteArray) (acc : Array Wire.Datagram := #[]) : Array Wire.Datagram × ByteArray :=
   if buf.size < 4 then (acc, buf) else
-  let n := Wire.unle (buf.extract 0 4).data.toList   -- the length `Wire.frameMsg` wrote
+  let n := Wire.unleAt buf 0 4   -- the length `Wire.frameMsg` wrote
   if buf.size < 4 + n then (acc, buf) else
   let rest := buf.extract (4 + n) buf.size
-  match Wire.unpack (buf.extract 4 (4 + n)).data.toList with
+  match Wire.unpackB (buf.extract 4 (4 + n)) with
   | some d => drain rest (acc.push d)
   | none => drain rest acc   -- tolerated: a garbled message is skipped
 

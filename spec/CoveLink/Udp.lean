@@ -1,4 +1,4 @@
-import Mochi.Link.Wire
+import Mochi.Link.WireBytes
 import Mochi.Link.Impl
 import Std.Async.UDP
 import Std.Async.Timer
@@ -43,7 +43,7 @@ def lossy (s : UDP.Socket) (to : SocketAddress) (loss : Nat) (b : ByteArray) : I
   if (← IO.rand 0 99) < loss / 2 then (s.send b (some to)).block
 
 def datagram (link seq : Nat) (fs : List Wire.Frame) : ByteArray :=
-  ⟨(Wire.pack { link, seq, frames := fs }).toArray⟩
+  Wire.packB { link, seq, frames := fs }
 
 /-- The engine's resend, as data frames of at most `chunkBytes` each, in
 order (the burst `recvData_chunks` is about). -/
@@ -105,7 +105,7 @@ def run (size loss : Nat) (timeoutMs : Nat := 60000) : IO Result := do
       match ← recvBy b ((← IO.monoMsNow) + 1) with
       | none => break
       | some d =>
-        match Wire.unpack d.toList with
+        match Wire.unpackB d with
         | some dg =>
           if dg.link == link then
             for f in dg.frames do
@@ -122,7 +122,7 @@ def run (size loss : Nat) (timeoutMs : Nat := 60000) : IO Result := do
       match ← recvBy a ((← IO.monoMsNow) + 1) with
       | none => break
       | some d =>
-        if let some dg := Wire.unpack d.toList then
+        if let some dg := Wire.unpackB d then
           for f in dg.frames do
             if let .ack _ _ inc n := f then tx := tx.recvAck (← IO.monoMsNow) inc n
   let ms := (← IO.monoMsNow) - t0

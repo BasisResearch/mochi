@@ -32,6 +32,7 @@ import Mochi.Remote.SearchOwn
 import Mochi.Remote.SearchG
 import Mochi.Remote.FileAtR
 import Mochi.Remote.HistoriesP
+import Mochi.Impl.Agent.ResolveReads
 import Mochi.Remote.Histories
 import Mochi.Remote.Bundle
 import Mochi.Remote.Raws
@@ -121,7 +122,14 @@ def oneShot : IO UInt32 := do
       let lock ← lockStore
       let ck := (← readArr (inStore Mochi.Crash.headF)).toList
       let now := (← Std.Time.Timestamp.now).toMillisecondsSinceUnixEpoch.toInt.toNat
-      let code ← interp (fun co cl => planR now ck req co cl) rt pInit
+      -- a resolve reads again what the landings it names read (C27-R-resolve-noread), as
+      -- `serve` does: from the state of the bytes the plan is made on
+      let flagged (co cl : Bytes) : Req := match req with
+        | .agent cmd@(.resolve ..) inp => match Mochi.Impl.Fast.FState.load co cl with
+          | .ok st => .agent (Mochi.Impl.Agent.ACmd.withFlagReads st inp cmd) inp
+          | .error _ => req
+        | r => r
+      let code ← interp (fun co cl => planR now ck (flagged co cl) co cl) rt pInit
       if let some l := lock then unlockStore l
       return code
 
@@ -436,7 +444,19 @@ partial def worker (d : Daemon) (mk : Option (List (ChangeId × List Flag)) → 
       | _ => k
     -- the plan is computed by this task, while `planning` is set (the caps apply)
     let t0 ← IO.monoMsNow
-    let s' ← IO.wait (Task.spawn (prio := .dedicated) fun _ => k (job.now, job.req))
+    -- a resolve reads again what the landings it names read (`Agent.flagReads`,
+    -- C27-R-resolve-noread): as if its author had passed those paths with --read
+    let req ← match job.req with
+      | .agent cmd inp =>
+        match cmd with
+        | .resolve .. => match ← d.snap.get with
+          | some S => match S.st with
+            | .ok st => pure (Req.agent (Mochi.Impl.Agent.ACmd.withFlagReads st inp cmd) inp)
+            | .error _ => pure job.req
+          | none => pure job.req
+        | _ => pure job.req
+      | r => pure r
+    let s' ← IO.wait (Task.spawn (prio := .dedicated) fun _ => k (job.now, req))
     d.planning.set none
     if (← IO.monoMsNow) - t0 > d.L.landHardMs then
       -- planned past the cap (the watchdog stops a plan still running; this

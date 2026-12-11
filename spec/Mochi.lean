@@ -139,6 +139,7 @@ import Mochi.Forge.FileAt
 import Mochi.Remote.FileAtR
 import Mochi.Forge.Follow
 import Mochi.Remote.HistoriesP
+import Mochi.Impl.Agent.ResolveReads
 import Mochi.Impl.Agent.ReachF
 import Mochi.BuildCache.Core
 import Mochi.BuildCache.Proof

@@ -65,6 +65,9 @@ def credWin : Nat := 512
 def localMax : Nat := 256
 
 def tailscaleBin : IO String := do
+  -- Tests only: a stand-in that answers `whois` for made-up peers.
+  if (← IO.getEnv "COVE_LINK_TEST") == some "1" then
+    if let some t ← IO.getEnv "COVE_LINK_TAILSCALE" then return t
   for p in ["/Applications/Tailscale.app/Contents/MacOS/Tailscale", "/usr/bin/tailscale", "/usr/local/bin/tailscale",
             "/opt/homebrew/bin/tailscale"] do
     if ← System.FilePath.pathExists p then return p
@@ -98,7 +101,7 @@ def withChan (c : Nat) : Frame → Frame
   | .eof _ a => .eof c a
   | f => f
 
-def frameLen (f : Frame) : Nat := (Wire.encode f).length
+def frameLen (f : Frame) : Nat := Wire.frameSize f   -- `= (Wire.encode f).length`: `Wire.frameSize_eq`
 
 def utf8 (s : String) : List UInt8 := s.toUTF8.toList
 def ofUtf8 (b : List UInt8) : String := String.fromUTF8! ⟨b.toArray⟩
@@ -264,7 +267,7 @@ Nothing between a take and its `set` may throw. -/
 def takeSt : Std.AtomicT LinkSt IO LinkSt := modifyGet fun L => (L, { id := L.id, myInc := L.myInc })
 
 def datagram (link seq : Nat) (fs : List Frame) : ByteArray :=
-  ⟨(Wire.pack { link, seq, frames := fs }).toArray⟩
+  Wire.packB { link, seq, frames := fs }   -- `= ⟨(Wire.pack _).toArray⟩`: `Wire.packB_eq`
 
 /-- The sender's turns, until no channel is ready or the pacing budget is
 spent: link frames first, then one frame per turn from the channel `Mux.pick`
@@ -708,10 +711,10 @@ def authorize (a : Allow) (ip : String) : IO Bool := do
   let some j := (Json.parse s).toOption | return false
   let user := ((j.getObjValD "UserProfile").getObjValAs? String "LoginName").toOption
   let node := ((j.getObjValD "Node").getObjValAs? String "ComputedName").toOption
-  let name := ((j.getObjValD "Node").getObjValAs? String "Name").toOption
   let tagged := match (j.getObjValD "Node").getObjVal? "Tags" with | .ok (.arr t) => !t.isEmpty | _ => false
-  return (user.any (a.users.contains ·) && !tagged) || node.any (a.nodes.contains ·) ||
-    name.any fun n => a.nodes.any fun m => n.startsWith (m ++ ".")
+  -- A node by its short name, exactly. (Not by its full name: a prefix test,
+  -- `m.`, admitted `m.evil.…`, tools/cove_link_allow_test.sh.)
+  return (user.any (a.users.contains ·) && !tagged) || node.any (a.nodes.contains ·)
 
 /-! ## The host daemon -/
 
@@ -815,7 +818,7 @@ def daemon (bind : String) (port : Nat) (allowAny : Bool) : IO UInt32 := do
             checking.modify (·.erase ip)
         pure false
     unless ok do continue
-    let some dg := Wire.unpack d.data.toList | continue
+    let some dg := Wire.unpackB d | continue
     let m ← links.atomically do
       match (← get).get? dg.link with
       | some m => return m
@@ -922,7 +925,7 @@ def reach (host : String) (addr : Option String) (port ms : Nat) : IO UInt32 := 
     while (← IO.monoMsNow) < upto do
       match ← Udp.recvBy sock upto with
       | some d =>
-        if let some dg := Wire.unpack d.data.toList then
+        if let some dg := Wire.unpackB d then
           if dg.link == lid && dg.frames.any (fun f => match f with | .hello .. => true | _ => false) then
             return 0
       | none => pure ()
@@ -973,7 +976,7 @@ def linkd (host : String) (addr : Option String) (port : Nat) : IO UInt32 := do
       trace "L.rx" d.size
       -- Only the host answers.
       unless from_.map addrIp == some (addrIp to) do continue
-      let some dg := Wire.unpack d.data.toList | continue
+      let some dg := Wire.unpackB d | continue
       if dg.link != lid then continue
       let now ← IO.monoMsNow
       let outs ← st.atomically do
