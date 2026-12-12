@@ -1,4 +1,5 @@
 import Mochi.Foot.ReplyScan
+import Mochi.Impl.Agent.TopWriters
 import Mochi.Hot.BootIx
 
 /-! Ordered per-key writers for the reply's spans and conflict sides. -/
@@ -55,6 +56,20 @@ theorem sidesW_eq {R2 : Rd} {st : FState} (h : R2.Agrees st) (f : Nat) :
   unfold sidesW sidesScan
   simp only [writerChanges_eq h, idsWhere_eq, List.filter_filter]
 
+
+/-- Writer pasts are cached as data once, rather than searched for each pair. -/
+def sidesCached (R : Rd) (f : Nat) : List (ChangeId × Bytes) :=
+  let ws := ((writerChanges R (fileKey f)).filter fun c => decide (c.id ∈ R.main.toList)).map (·.id)
+  let es := edges R
+  let top := topWritersF es (R.storeOrder.size + 1) ws
+  top.filterMap fun i => ((view R (some i)).lines f).map fun ls => (i, joinLines (ls.map (·.2)))
+
+theorem sidesCached_eq (R : Rd) (f : Nat) : sidesCached R f = sidesW R f := by
+  simp only [sidesCached, sidesW, topWritersF_eq]
+
+@[csimp] theorem sidesW_eq_cached : @sidesW = @sidesCached := by
+  funext R f
+  exact (sidesCached_eq R f).symm
 
 def reportHunksW (R : Rd) (src : Mochi.Forge.Repo.Src) (c : Change Mochi.Impl.R) (r : Report) :
     List (List String × String) × List (List String × ChangeId × String) :=

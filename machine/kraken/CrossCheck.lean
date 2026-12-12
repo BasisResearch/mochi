@@ -1,3 +1,4 @@
+import MochiMmap.InitCode
 import MochiMmap.SlicePayloadCode
 import MochiMmap.FinalizeCode
 import MochiMmap.SliceSetupCode
@@ -144,6 +145,10 @@ def main (args : List String) : IO Unit := do
     | ["mochi_mmap_eq_call", path, dump] => pure ("mochi_mmap_eq_call", path, some dump)
     | ["slice_memcpy_call", path, dump] => pure ("slice_memcpy_call", path, some dump)
     | ["slice_alloc_call", path, dump] => pure ("slice_alloc_call", path, some dump)
+    | ["init_rip_foreach", path, dump] => pure ("init_rip_foreach", path, some dump)
+    | ["init_rip_finalizer", path, dump] => pure ("init_rip_finalizer", path, some dump)
+    | ["init_rip_class", path, dump] => pure ("init_rip_class", path, some dump)
+    | ["init_register_call", path, dump] => pure ("init_register_call", path, some dump)
     | ["finalize_munmap_call", path, dump] => pure ("finalize_munmap_call", path, some dump)
     | ["finalize_free_empty", path, dump] => pure ("finalize_free_empty", path, some dump)
     | ["finalize_free_nonempty", path, dump] => pure ("finalize_free_nonempty", path, some dump)
@@ -160,6 +165,23 @@ def main (args : List String) : IO Unit := do
     | "slice_legacy_setup" => pure sliceLegacySetupBytes
     | "slice_payload_prefix" => pure slicePayloadPrefixBytes
     | "slice_payload_reload" => pure slicePayloadReloadBytes
+    | "init_prefix" => pure initPrefixBytes
+    | "init_return" => pure initReturnBytes
+    | "init_foreach" => pure initForeachBytes
+    | "init_finalizer" => pure initFinalizerBytes
+    | "init_rip_foreach" | "init_rip_finalizer" | "init_rip_class" => do
+        let some dump := tailDump | throw (IO.userError "RIP-relative bytes required")
+        let header : List UInt8 := match symbol with
+          | "init_rip_foreach" => [0x48,0x8d,0x35]
+          | "init_rip_finalizer" => [0x48,0x8d,0x3d]
+          | _ => [0x48,0x89,0x05]
+        let bytes := (← IO.FS.readBinFile dump).toList
+        unless bytes.length == 7 && bytes.take 3 == header do
+          throw (IO.userError "RIP-relative opcode or register fields differ")
+        pure bytes
+    | "init_class_client" => pure initClassClientBytes
+    | "init_class_local" => pure initClassLocalBytes
+    | "init_class_legacy" => pure initClassLegacyBytes
     | "finalize_prefix" => pure finalizePrefixBytes
     | "finalize_prepare" => pure finalizePrepareBytes
     | "finalize_reload" => pure finalizeReloadBytes
@@ -179,7 +201,7 @@ def main (args : List String) : IO Unit := do
     | "mochi_mmap_eq_suffix" => pure eqSuffixBytes
     | "mochi_mmap_eq_false" => pure eqFalseBytes
     | "mochi_mmap_u64" => pure u64Bytes
-    | "mochi_mmap_eq_call" | "slice_alloc_call" | "slice_memcpy_call" | "finalize_munmap_call" => do
+    | "mochi_mmap_eq_call" | "slice_alloc_call" | "slice_memcpy_call" | "finalize_munmap_call" | "init_register_call" => do
         let some dump := tailDump | throw (IO.userError "call bytes required")
         let bytes := (← IO.FS.readBinFile dump).toList
         unless bytes.length == 5 && bytes.head? == some 0xe8 do

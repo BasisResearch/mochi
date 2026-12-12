@@ -179,6 +179,26 @@ theorem written_eq (R2 : Rd) (q : Nat → Bool) :
   simp only [src]
   exact congrArg Agent.dedupH (flatMap_filter_ite _ _ _)
 
+/-- Deduplicate before applying the request predicate; each inode is tested once. -/
+def writtenLate (R : Rd) (q : Nat → Bool) : List Nat :=
+  let ms := Std.HashSet.ofList R.main.toList
+  (dedupH (flatScan R fun c => if ms.contains c.id then c.writes.filterMap keyInode else [])).filter q
+
+theorem writtenLate_eq (R : Rd) (q : Nat → Bool) : writtenLate R q = written R q := by
+  have htrue (xs : List Nat) : xs.filter (fun _ => true) = xs := by
+    induction xs <;> simp_all
+  have ht : writtenLate R q = (written R (fun _ => true)).filter q := by
+    simp only [writtenLate, written, htrue]
+  rw [ht, written_eq, ← writtenInodesF_eq]
+  simp only [htrue]
+  rw [writtenInodesF_eq]
+  exact (written_eq R q).symm
+
+
+@[csimp] theorem written_eq_late : @written = @writtenLate := by
+  funext R q
+  exact (writtenLate_eq R q).symm
+
 def settled (R2 : Rd) (f : Nat) (c : Change Mochi.Impl.R) : Bool :=
   let ms := Std.HashSet.ofList R2.main.toList
   let es := edges R2
@@ -224,6 +244,38 @@ theorem droppedBy_eq (R2 : Rd) (f : Nat) :
         simp only [ha, hb, hc, Bool.and_true, Bool.true_and, Bool.and_false, Bool.false_and, ite_true, ite_false, Bool.false_eq_true, true_and, and_true, false_and, and_false]
       · simp only [ha, hb, Bool.and_true, Bool.true_and, Bool.and_false, Bool.false_and, ite_true, ite_false, Bool.false_eq_true, Bool.not_eq_true, true_and, and_true, false_and, and_false]
     · simp only [ha, Bool.and_true, Bool.true_and, Bool.and_false, Bool.false_and, ite_true, ite_false, Bool.false_eq_true, Bool.not_eq_true, true_and, and_true, false_and, and_false]
+
+/-- Cache each possible removal/resolution past as data outside the writer scan. -/
+def droppedQueries (R : Rd) (f : Nat) : List (Nat × Option (Std.HashSet Nat)) :=
+  let ms := Std.HashSet.ofList R.main.toList
+  let es := edges R
+  let ids := scan R fun d => if ms.contains d.id && (removesB d f || (resolvedIds d).contains s!"F{f}")
+    then some d.id else none
+  let adj := adjOf es
+  ids.map (sidePast adj (R.storeOrder.size+1))
+
+theorem droppedQueries_any (R : Rd) (f : Nat) (c : Change Mochi.Impl.R) :
+    ((droppedQueries R f).any fun q => sideHas (edges R) q c.id) = settled R f c := by
+  simp only [droppedQueries, settled, List.any_map, Function.comp_def, sideHas_eq, reachA_eq,
+    scan_eq, List.any_filterMap, anyScan_eq]
+  apply congrArg (fun p => (store R).any p)
+  funext d
+  cases hm : (Std.HashSet.ofList R.main.toList).contains d.id <;>
+    cases hh : (removesB d f || (resolvedIds d).contains s!"F{f}") <;> simp [hm,hh]
+
+def droppedByCached (R : Rd) (f : Nat) : List ChangeId :=
+  let ms := Std.HashSet.ofList R.main.toList
+  let qs := droppedQueries R f
+  let es := edges R
+  scan R fun c => if ms.contains c.id && decide (fileKey f ∈ c.writes) &&
+    !(qs.any fun q => sideHas es q c.id) then some c.id else none
+
+theorem droppedByCached_eq (R : Rd) (f : Nat) : droppedByCached R f = droppedBy R f := by
+  simp only [droppedByCached, droppedBy, droppedQueries_any]
+
+@[csimp] theorem droppedBy_eq_cached : @droppedBy = @droppedByCached := by
+  funext R f
+  exact (droppedByCached_eq R f).symm
 
 def droppedOn (R2 : Rd) (q : Nat → Bool) : List (Nat × List ChangeId) :=
   (written R2 q).filterMap fun f =>

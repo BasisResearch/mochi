@@ -1,3 +1,4 @@
+import MochiMmap.InitCode
 import MochiMmap.SlicePayloadBytes
 import MochiMmap.SliceSetupBytes
 import MochiMmap.SliceCopyBytes
@@ -45,3 +46,10 @@ def main (args : List String) : IO Unit := do
   IO.FS.writeBinFile (dir / "finalize-prefix.bin") ⟨finalizePrefixBytes.toArray⟩
   IO.FS.writeBinFile (dir / "finalize-prepare.bin") ⟨finalizePrepareBytes.toArray⟩
   IO.FS.writeBinFile (dir / "finalize-reload.bin") ⟨finalizeReloadBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "init-prefix.bin") ⟨initPrefixBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "init-return.bin") ⟨initReturnBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "init-foreach.bin") ⟨initForeachBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "init-finalizer.bin") ⟨initFinalizerBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "init-class-local.bin") ⟨initClassLocalBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "init-class-legacy.bin") ⟨initClassLegacyBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "init-class-client.bin") ⟨initClassClientBytes.toArray⟩

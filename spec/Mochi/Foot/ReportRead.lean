@@ -113,6 +113,26 @@ theorem staleF_eq (R : Rd) (M : List ChangeId) (c : Change Mochi.Impl.R) :
     staleF R M c = staleByF (ReplyRd.store R) M c := by
   simp only [staleF, ReplyRd.edges_eq, ReplyRd.scan_eq, staleByF, List.filterMap_filter]
 
+def staleFCached (R : Rd) (M : List ChangeId) (c : Change Mochi.Impl.R) : List (ChangeId × List Path) :=
+  let es := ReplyRd.edges R
+  let q := sidePast (adjOf es) (R.storeOrder.size + 1) c.id
+  let main := Std.HashSet.ofList M
+  ReplyRd.scan R fun d => if main.contains d.id then
+    if c.reads.filter (· ∈ d.writes) ≠ [] ∧ d.id ≠ c.id ∧ sideHas es q d.id = false then
+      some (d.id, c.reads.filter (· ∈ d.writes))
+    else none
+  else none
+
+theorem staleFCached_eq (R : Rd) (M : List ChangeId) (c : Change Mochi.Impl.R) :
+    staleFCached R M c = staleF R M c := by
+  have hm (i : Nat) : (Std.HashSet.ofList M).contains i = decide (i ∈ M) := by
+    rw [Std.HashSet.contains_ofList]
+    exact Bool.eq_iff_iff.2 (by simp)
+  simp only [staleFCached, staleF, hm, sideHas_eq, reachA_eq]
+@[csimp] theorem staleF_eq_cached : @staleF = @staleFCached := by
+  funext R M c
+  exact (staleFCached_eq R M c).symm
+
 def stale (R : Rd) (c : Change Mochi.Impl.R) : List (ChangeId × List Path) :=
   let X := index R
   let M := R.main.toList.dropLast

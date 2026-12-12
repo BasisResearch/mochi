@@ -1,6 +1,7 @@
 import Mochi.Foot.LandRead
 import Mochi.Foot.LandAfter
 import Mochi.Foot.RefreshRead
+import Mochi.Foot.Refresh
 import Mochi.Foot.ReportRead
 import Mochi.Foot.PreviewRead
 import Mochi.Foot.SnapshotPlan
@@ -9,9 +10,9 @@ import Mochi.Foot.Reply
 import Mochi.Foot.RetryRead
 import Mochi.Impl.Fast.Proof.CliIOF
 
-/-! P4's incremental differential check. This currently checks the proved
-read-driven routing, file-line reads, and snapshot objects; the complete
-`land_part` plan/retry comparison is still pending. -/
+/-! P6's differential checks: complete streamed refresh and stale-resolve
+plans, together with snapshot, P4, read-overlay and reply component checks.
+The planner retains explicit compatibility paths for deferred cases. -/
 open Mochi Mochi.Impl Mochi.Impl.Cli Mochi.Impl.Fast Mochi.Impl.Agent Mochi.Foot
 
 namespace LandReadCheck
@@ -111,6 +112,9 @@ def actionData : Action → Nat × String × Bytes × Nat
   | .rmtree p => (6, p, [], 0)
   | .exit n => (7, "", [], n)
 
+def planData (p : Mochi.Remote.Plan) :=
+  (p.batch.map fun b => (b.objs, b.recs), p.server.map actionData, Mochi.Remote.encodeResp p.reply)
+
 def resultData : Except String (List Action) → Option String × List (Nat × String × Bytes × Nat)
   | .error e => (some e, [])
   | .ok acts => (none, acts.map actionData)
@@ -155,6 +159,59 @@ def checkAfter (st : FState) (o : CObj) : IO Nat := do
     bad := bad + (← note "unit updated writers" (A.writers p == (writersIx landed).getD p []))
     for i in landed.main.toList do
       bad := bad + (← note "unit preserved snapshot" (sameRC (A.snap i p) (landed.snapAt i p)))
+  return bad
+
+/-- Exercise all read refresh routes on a small state, including unchanged and edited bases. -/
+def refreshRouteChecks (st : FState) : IO Nat := do
+  let R := Rd.ofState st
+  let mut bad := 0
+  for n in st.main.toList do
+    let W := RefreshRd.viewFilesAnyB R (some n)
+    let changed := W ++ [(["new-route-check.txt"], "new file\n".toUTF8)]
+    for files in [W, changed] do
+      for json in [false, true] do
+        let inp : Mochi.Remote.InputB := { files, base := (Base.change n).render.toUTF8 }
+        let some got := RefreshRd.tryPlan R [] 99 "unit-routes" json inp
+          | throw (IO.userError s!"refresh route unexpectedly deferred at base {n}")
+        let req := Mochi.Remote.ReqB.agent (.refresh "unit-routes" json) inp
+        let want := daemonPlan true (some []) 99 req ⟨ByteArray.empty,ByteArray.empty,.ok st⟩
+        bad := bad + (← note "complete refresh route plan" (planData got == planData want))
+  return bad
+
+/-- Two landings on one base read each other's distinct file. The second
+landing is stale, and the resolve reads both files on the merged head. -/
+def staleResolveChecks : IO Nat := do
+  let base : WorkspaceB := [(["a.txt"], "a0\n".toUTF8), (["b.txt"], "b0\n".toUTF8)]
+  let .ok (s0, _) := (default : FState).doSnapshotB base none "base" "base" []
+    | throw (IO.userError "stale fixture base failed")
+  let n := s0.main.back!
+  let wa := base.map fun (p,b) => (p, if p == ["a.txt"] then "a1\n".toUTF8 else b)
+  let ca := s0.nextChange
+  let .ok (sa0, _) := s0.doSnapshotB wa (some n) "writer-a" "edit a" [["b.txt"]]
+    | throw (IO.userError "stale fixture first submit failed")
+  let .ok sa := sa0.extend [] [(Record.codec Codec.bytes).enc (.land ca)]
+    | throw (IO.userError "stale fixture first land failed")
+  let wb := base.map fun (p,b) => (p, if p == ["b.txt"] then "b1\n".toUTF8 else b)
+  let cb := sa.nextChange
+  let .ok (sb0, _) := sa.doSnapshotB wb (some n) "writer-b" "edit b" [["a.txt"]]
+    | throw (IO.userError "stale fixture second submit failed")
+  let .ok sb := sb0.extend [] [(Record.codec Codec.bytes).enc (.land cb)]
+    | throw (IO.userError "stale fixture second land failed")
+  let .ok (_,_,r) := hotRep sb cb | throw (IO.userError "stale fixture report failed")
+  let mut bad ← note "two-base landings are stale" (r.flags.contains .stale)
+  let R := Rd.ofState sb
+  let rows := rowOf cb r.flags
+  bad := bad + (← refreshRouteChecks sb)
+  let files := RefreshRd.viewFilesAnyB R none
+  for json in [false,true] do
+    let inp : Mochi.Remote.InputB := { files, base := (Base.head sb.frontier).render.toUTF8 }
+    let req := Mochi.Remote.ReqB.agent (.resolve [s!"L{cb}"] "resolve-reads" "" [["a.txt"],["b.txt"]] json) inp
+    let some got := rrActions true (some rows) 99 R req
+      | throw (IO.userError "stale resolve unexpectedly deferred")
+    let want := daemonPlan true (some rows) 99 req ⟨ByteArray.empty,ByteArray.empty,.ok sb⟩
+    let plan := actionsPlan got
+    bad := bad + (← note "complete streamed stale resolve plan" (planData plan == planData want))
+    bad := bad + (← note "streamed resolve lands a batch" plan.batch.isSome)
   return bad
 
 def unitChecks : IO Nat := do
@@ -204,6 +261,11 @@ def unitChecks : IO Nat := do
   let some conflicted := fork.land s2.nextChange | throw (IO.userError "unit fork landing failed")
   bad := bad + (← note "unit conflicted byte-array checkout" ((RefreshRd.viewFilesAnyB (Rd.ofState conflicted) none).toW ==
     viewFilesAny conflicted conflicted.headView))
+  bad := bad + (← refreshRouteChecks s2)
+  bad := bad + (← refreshRouteChecks conflicted)
+  let .ok (mergedConflict, _) := conflicted.doMergeHeads "unit" "merged conflict"
+    | throw (IO.userError "unit conflict merge failed")
+  bad := bad + (← refreshRouteChecks mergedConflict)
   for ag in ["unit", "missing"] do
     for it in ["base", "main", "missing"] do
       let got := RetryRd.find R ag it (.head []) base
@@ -214,6 +276,26 @@ def unitChecks : IO Nat := do
     let got := PreviewRd.landActions obj on
     let want := landStoreOnKB (Thunk.pure []) (Thunk.pure []) s2 mine "unit" "unit" "snapshot-plan" [] on s2.nextChange
     bad := bad + (← note "unit complete snapshot/land actions" (got.map actionData == want.map actionData))
+  for cmd in [ACmd.refresh "demo" false, .refresh ".mochi/no" true,
+      .resolve ["L2"] "demo" "intent" [] false, .resolve [] ".mochi/no" "" [] true] do
+    for base in [ByteArray.empty, (Base.head []).render.toUTF8, (Base.change 999).render.toUTF8] do
+      let inp : Mochi.Remote.InputB := { files := mine, base := base }
+      for rows in [none, some []] do
+        for prov in [false, true] do
+          let some acts := RefreshRd.early R cmd base.toList | continue
+          let want := daemonPlan prov rows 99 (.agent cmd inp) ⟨ByteArray.empty,ByteArray.empty,.ok s2⟩
+          bad := bad + (← note "unit early planner actions" (planData (actionsPlan acts) == planData want))
+  for json in [false, true] do
+    let inp : Mochi.Remote.InputB := { files := base, base := (Base.change 1).render.toUTF8 }
+    let req := Mochi.Remote.ReqB.agent (.refresh "unit-refresh" json) inp
+    let some acts := rrActions true (some []) 99 R req
+      | throw (IO.userError "unit clean refresh unexpectedly deferred")
+    let want := daemonPlan true (some []) 99 req ⟨ByteArray.empty, ByteArray.empty, .ok s2⟩
+    bad := bad + (← note "unit complete streamed refresh plan" (planData (actionsPlan acts) == planData want))
+  let uv := ReplyRd.view R (some 1)
+  let vv := ReplyRd.view R (some 2)
+  bad := bad + (← note "unit cached path comparison" (RefreshRd.changedIndexed uv vv == RefreshRd.changedPaths uv vv))
+  bad := bad + (← staleResolveChecks)
   let overrides : CObj := ⟨99, [1], [], ⟨"unit", "overrides"⟩,
     [.tree 100 (.rm 1), .line "f" ["1"] 2 (.ins .start .stop), .line "f" ["1"] 2 (.del 2),
      .line "f" ["2"] 2 (.ins .start .stop)],
@@ -221,8 +303,75 @@ def unitChecks : IO Nat := do
   bad := bad + (← checkAfter s2 overrides)
   return bad
 
+/- Diagnostic timing for the complete refresh continuation; no fixture writes. -/
+def timed {α : Type} (label : String) (f : Unit → α) : IO α := do
+  IO.println s!"begin {label}"
+  (← IO.getStdout).flush
+  let start ← IO.monoMsNow
+  let ref ← IO.mkRef (f ())
+  let a ← ref.get
+  IO.println s!"{label}: {(← IO.monoMsNow) - start} ms"
+  (← IO.getStdout).flush
+  return a
+
+/-- Cove's real files and history, with two virtual landings on its old tip.
+No object, log or workspace file on disk is changed. -/
+def coveResolveChecks (st : FState) (R : Rd) (ob lb : ByteArray) (W : WorkspaceB)
+    (pa pb : List String) : IO Nat := do
+  IO.println "building Cove stale-resolve fixture"
+  (← IO.getStdout).flush
+  let n := R.main.back!
+  let wa := W.map fun (p,b) => (p, if p == pa then b ++ "footcheck_p6 stale a\n".toUTF8 else b)
+  let ca := st.nextChange
+  let oa := snapshotObjRd R (mkWorkspaceB wa) (some n) "footcheck_p6_a" "stale a" [pb]
+  let .ok (sa0, _) := st.doSnapshotB wa (some n) "footcheck_p6_a" "stale a" [pb]
+    | throw (IO.userError "Cove first stale submit failed")
+  let .ok sa := sa0.extend [] [(Record.codec Codec.bytes).enc (.land ca)]
+    | throw (IO.userError "Cove first stale land failed")
+  let A := PreviewRd.result R oa
+  let wb := W.map fun (p,b) => (p, if p == pb then b ++ "footcheck_p6 stale b\n".toUTF8 else b)
+  let cb := sa.nextChange
+  let ob_ := snapshotObjRd A (mkWorkspaceB wb) (some n) "footcheck_p6_b" "stale b" [pa]
+  let .ok (sb0, _) := sa.doSnapshotB wb (some n) "footcheck_p6_b" "stale b" [pa]
+    | throw (IO.userError "Cove second stale submit failed")
+  let .ok sb := sb0.extend [] [(Record.codec Codec.bytes).enc (.land cb)]
+    | throw (IO.userError "Cove second stale land failed")
+  let B := PreviewRd.result A ob_
+  let .ok (_,r) := ReportRd.report B cb | throw (IO.userError "Cove stale report failed")
+  let mut bad ← note "Cove two-base landings are stale" (r.flags.contains .stale)
+  let rows := rowOf cb r.flags
+  let files := RefreshRd.viewFilesAnyB B none
+  let ob2 := ob ++ (frames [cobjC.enc oa,cobjC.enc ob_]).toByteArray
+  let lb2 := lb ++ (writeRecords Codec.bytes
+    [.submit (objHash (cobjC.enc oa)), .land ca, .submit (objHash (cobjC.enc ob_)), .land cb]).toByteArray
+  for json in [false,true] do
+    let inp : Mochi.Remote.InputB := { files, base := (Base.head (frontierRd B)).render.toUTF8 }
+    let req := Mochi.Remote.ReqB.agent (.resolve [s!"L{cb}"] "footcheck_p6_resolve" "" [pa,pb] json) inp
+    IO.println s!"checking complete streamed stale resolve json={json}"
+    (← IO.getStdout).flush
+    let (got, growth, ms) ← measureActions fun _ =>
+      (rrActions true (some rows) 123 B req).getD [.err "read resolve unexpectedly deferred\n"]
+    IO.println s!"complete streamed stale resolve json={json}: {ms} ms; sampled peak resident increment {growth} kB (Rd.ofState sharing)"
+    (← IO.getStdout).flush
+    IO.println s!"checking reference stale resolve json={json}"
+    (← IO.getStdout).flush
+    let want := daemonPlan true (some rows) 123 req ⟨ob2,lb2,.ok sb⟩
+    let plan := actionsPlan got
+    bad := bad + (← note "Cove complete streamed stale resolve plan" (planData plan == planData want))
+    bad := bad + (← note "Cove streamed resolve lands a batch" plan.batch.isSome)
+  for json in [false,true] do
+    let inp : Mochi.Remote.InputB := { files := W, base := (Base.change n).render.toUTF8 }
+    let ws := "footcheck_p6_multi"
+    IO.println s!"checking complete streamed multihead refresh json={json}"
+    (← IO.getStdout).flush
+    let got ← timed "Cove multihead refresh" fun _ => RefreshRd.tryPlan B rows 123 ws json inp
+    let some got := got | throw (IO.userError "Cove multihead refresh unexpectedly deferred")
+    let want := daemonPlan true (some rows) 123 (.agent (.refresh ws json) inp) ⟨ob2,lb2,.ok sb⟩
+    bad := bad + (← note "Cove complete streamed multihead refresh plan" (planData got == planData want))
+  return bad
+
 def run (dir ws : String) : IO UInt32 := do
-  IO.println "footcheck_p6: landing/refresh read components only; full refresh/resolve planner pending"
+  IO.println "footcheck_p6: streamed refresh and stale-resolve plans, plus read components"
   let ob ← IO.FS.readBinFile s!"{dir}/.mochi/objects"
   let lb ← IO.FS.readBinFile s!"{dir}/.mochi/log"
   let .ok st := FState.loadB ob lb | throw (IO.userError "store load failed")
@@ -303,6 +452,19 @@ def run (dir ws : String) : IO UInt32 := do
     (← IO.getStdout).flush
     let wantReply := landReplyOfO ({} : Input) json "footcheck_p6" "footcheck_p6" headObj.id noExtra [] false (.ok (st2, c, r))
     bad := bad + (← note "Cove virtual footprint reply" (gotReply.map actionData == wantReply.map actionData))
+  for json in [false, true] do
+    let inp : Mochi.Remote.InputB := { files := W, base := (Base.change R.main.back!).render.toUTF8 }
+    let req := Mochi.Remote.ReqB.agent (.refresh "footcheck_p6" json) inp
+    IO.println s!"checking complete streamed refresh json={json}"
+    (← IO.getStdout).flush
+    let (acts, growth, ms) ← measureActions fun _ =>
+      (rrActions true (some []) 123 A req).getD [.err "read refresh unexpectedly deferred\n"]
+    IO.println s!"complete streamed refresh json={json}: {ms} ms; sampled peak resident increment {growth} kB (Rd.ofState sharing)"
+    (← IO.getStdout).flush
+    IO.println s!"checking reference refresh json={json}"
+    (← IO.getStdout).flush
+    let want := daemonPlan true (some []) 123 req ⟨ByteArray.empty, ByteArray.empty, .ok st2⟩
+    bad := bad + (← note "Cove complete streamed refresh plan" (planData (actionsPlan acts) == planData want))
   IO.println "virtual footprint reply checked"
   (← IO.getStdout).flush
   let pre := fun j => if j == st.nextChange then some st else none
@@ -312,13 +474,49 @@ def run (dir ws : String) : IO UInt32 := do
   let want := priorLandingWB st2 pre "footcheck_p4" "one-line edit" base changed
   bad := bad + (← note "retry candidate equality" (got == want))
   bad := bad + (← note "retry recognizes first landing" (got == some st.nextChange))
+  let some other := W.find? (fun x => x.1 != edited.1 && !(x.1.getLast?.getD "").endsWith ".lean" &&
+      (let e := x.1.getLast?.getD ""; e.endsWith ".md" || e.endsWith ".txt" || e.endsWith ".c" || e.endsWith ".ml" || e.endsWith ".mli"))
+    | throw (IO.userError "need a second untyped Cove file for stale resolve")
+  bad := bad + (← coveResolveChecks st R ob lb W edited.1 other.1)
   IO.println s!"process peak {(← memoryKB "VmHWM:")} kB"
-  IO.println s!"read-component mismatches {bad} (full refresh/resolve planner pending)"
+  IO.println s!"mismatches {bad} (streamed refresh and stale resolve; explicit fallbacks remain)"
   return if bad == 0 then 0 else 1
+
+def profileRefresh (dir ws : String) : IO UInt32 := do
+  let ob ← IO.FS.readBinFile s!"{dir}/.mochi/objects"
+  let lb ← IO.FS.readBinFile s!"{dir}/.mochi/log"
+  let .ok st := FState.loadB ob lb | throw (IO.userError "store load failed")
+  let R := Rd.ofState st
+  let W := mkWorkspaceB (← walkB (System.FilePath.mk ws) [])
+  let some edited := W.find? fun x => (x.1.getLast?.getD "").endsWith ".md"
+    | throw (IO.userError "need Markdown file")
+  IO.println s!"loaded {R.storeOrder.size}; nextId {R.nextId}; files {W.length}"
+  (← IO.getStdout).flush
+  let changed := W.map fun (p,b) => (p, if p == edited.1 then b ++ "footcheck_p4 read-driven snapshot\n".toUTF8 else b)
+  let o ← timed "head object" fun _ => snapshotObjRd R (mkWorkspaceB changed) none "footcheck_p4" "one-line edit" []
+  IO.println s!"head edits {o.edits.length}; texts {o.texts.length}"
+  let A ← timed "head overlay" fun _ => PreviewRd.result R o
+  let n := R.main.back!
+  let h := o.id
+  let _ ← timed "read gate" fun _ => readGate A
+  let _ ← timed "frontier" fun _ => frontierRd A
+  let _ ← timed "base undecided" fun _ => undecidedRd A (some n) []
+  let _ ← timed "head undecided" fun _ => undecidedRd A (some h) []
+  let o2 ← timed "refresh object" fun _ => snapshotObjRd A (mkWorkspaceB W) (some n) "footcheck_p6" "refresh" []
+  IO.println s!"refresh edits {o2.edits.length}; texts {o2.texts.length}"
+  let B ← timed "refresh overlay" fun _ => PreviewRd.result A o2
+  let _ ← timed "refresh report" fun _ => ReportRd.report B o2.id
+  let files ← timed "checkout" fun _ => RefreshRd.viewFilesAnyB B none
+  let _ ← timed "conflicts" fun _ => RefreshRd.conflictFilesRead B
+  let _ ← timed "changed paths" fun _ => RefreshRd.changedIndexed (ReplyRd.view A (some n)) (ReplyRd.view A (some h))
+  let _ ← timed "sync actions" fun _ => RefreshRd.syncActsB "ws/footcheck_p6" W files
+  let _ ← timed "open hints" fun _ => RefreshRd.openItems A [] "footcheck_p6"
+  return 0
 
 end LandReadCheck
 
 def LandReadCheck.main (args : List String) : IO UInt32 := do
   match args with
+  | [dir, ws, "--profile-refresh"] => LandReadCheck.profileRefresh dir ws
   | [dir, ws] => LandReadCheck.run dir ws
   | _ => IO.eprintln "usage: footcheck_p6 STORE WORKSPACE"; return 1

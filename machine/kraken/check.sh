@@ -14,12 +14,31 @@ if [[ -z ${MOCHI_LEAN_PREFIX:-} ]]; then
   MOCHI_LEAN_PREFIX=$($mochi_lean --print-prefix)
 fi
 export LEAN_NUM_THREADS=${LEAN_NUM_THREADS:-4}
+export PYTHONDONTWRITEBYTECODE=1
 if (( LEAN_NUM_THREADS > 8 )); then
   echo 'LEAN_NUM_THREADS must be at most 8' >&2
   exit 2
 fi
 out=$(mktemp -d "${TMPDIR:-/tmp}/mochi-kraken.XXXXXX")
 trap 'rm -rf -- "$out"' EXIT
+
+
+linked_elf=
+if (( $# == 1 )); then
+  linked_source=$1
+  [[ $linked_source == /* ]] || linked_source="$invocation_dir/$linked_source"
+  linked_elf="$out/linked.elf"
+  python3 - "$linked_source" "$linked_elf" <<'PY'
+import hashlib
+import shutil
+import sys
+from pathlib import Path
+source, target = map(Path, sys.argv[1:])
+with source.open('rb') as src, target.open('wb') as dst:
+    shutil.copyfileobj(src, dst)
+print(f'Linked ELF snapshot SHA-256 {hashlib.sha256(target.read_bytes()).hexdigest()}')
+PY
+fi
 
 python3 - "$repo" <<'PY'
 import hashlib
@@ -591,6 +610,41 @@ expected = {
     'Mochi.Machine.Mmap.finalize_release_loaded',
     'Mochi.Machine.Mmap.finalize_all_loaded',
     'Mochi.Machine.Mmap.finalize_refines',
+    'Mochi.Machine.Mmap.init_prefix_decodes',
+    'Mochi.Machine.Mmap.init_return_decodes',
+    'Mochi.Machine.Mmap.init_fetch_0',
+    'Mochi.Machine.Mmap.init_fetch_4',
+    'Mochi.Machine.Mmap.init_foreach_fixed_fetch',
+    'Mochi.Machine.Mmap.init_finalizer_fixed_fetch',
+    'Mochi.Machine.Mmap.init_class_local_fetch',
+    'Mochi.Machine.Mmap.init_class_legacy_fetch',
+    'Mochi.Machine.Mmap.init_class_client_fetch',
+    'Mochi.Machine.Mmap.ExternalClassMemory.frame',
+    'Mochi.Machine.Mmap.register_class_call_loaded',
+    'Mochi.Machine.Mmap.Encoding.memory_rip_of_unsigned',
+    'Mochi.Machine.Mmap.Encoding.raw_rip_lea_rsi_of_memory',
+    'Mochi.Machine.Mmap.Encoding.decodeF_rip_lea_rsi',
+    'Mochi.Machine.Mmap.Encoding.raw_rip_lea_rdi_of_memory',
+    'Mochi.Machine.Mmap.Encoding.decodeF_rip_lea_rdi',
+    'Mochi.Machine.Mmap.Encoding.raw_rip_mov_rax_of_memory',
+    'Mochi.Machine.Mmap.Encoding.decodeF_rip_mov_rax',
+    'Mochi.Machine.Mmap.fetchWith_seven',
+    'Mochi.Machine.Mmap.rip_lea_rsi_fetch',
+    'Mochi.Machine.Mmap.rip_lea_rdi_fetch',
+    'Mochi.Machine.Mmap.rip_mov_rax_fetch',
+    'Mochi.Machine.Mmap.init_prepare_relocated',
+    'Mochi.Machine.Mmap.mov64_rax_all_ram',
+    'Mochi.Machine.Mmap.load_stored_u64',
+    'Mochi.Machine.Mmap.init_store_loaded',
+    'Mochi.Machine.Mmap.init_return_loaded',
+    'Mochi.Machine.Mmap.init_publish_loaded',
+    'Mochi.Machine.Mmap.init_all_loaded',
+    'Mochi.Machine.Mmap.init_refines_runtime',
+    'Mochi.Machine.Mmap.init_return_fetch_0',
+    'Mochi.Machine.Mmap.init_return_fetch_4',
+    'Mochi.Machine.Mmap.rip_address',
+    'Mochi.Machine.Mmap.lea64_all',
+    'Mochi.Machine.Mmap.init_prepare_callbacks',
 }
 if {name for name, _ in reports} != expected:
     raise SystemExit('axiom audit did not report every required theorem')
@@ -675,6 +729,23 @@ check_elf() {
       --offset "$offset" --prefix --objdump-json "$out/finalize-$stem.json"
     nice "$lake" env lean --run CrossCheck.lean "finalize_$stem" "$out/finalize-$stem.json"
   done
+  for entry in 'prefix 0' 'return 34'; do
+    read -r stem offset <<< "$entry"
+    python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" map_init "$out/init-$stem.bin" \
+      --offset "$offset" --prefix --objdump-json "$out/init-$stem.json"
+    nice "$lake" env lean --run CrossCheck.lean "init_$stem" "$out/init-$stem.json"
+  done
+  for reference in 'foreach 8 map_foreach' 'finalizer 15 map_finalize' 'class 27 map_class'; do
+    read -r kind offset target <<< "$reference"
+    python3 "$repo/tools/check_elf_rip.py" "$elf" map_init "$offset" "$kind" "$target" \
+      "$out/init-$kind-linked.bin" "$out/init-$kind.json"
+    nice "$lake" env lean --run CrossCheck.lean "init_rip_$kind" \
+      "$out/init-$kind.json" "$out/init-$kind-linked.bin"
+  done
+  python3 "$repo/tools/check_elf_rel32.py" "$elf" map_init 22 lean_register_external_class \
+    "$out/init-register-call.bin" "$out/init-register-call.json" --call
+  nice "$lake" env lean --run CrossCheck.lean init_register_call \
+    "$out/init-register-call.json" "$out/init-register-call.bin"
   python3 "$repo/tools/check_elf_rel32.py" "$elf" map_finalize 36 munmap \
     "$out/finalize-munmap-call.bin" "$out/finalize-munmap-call.json" --call
   nice "$lake" env lean --run CrossCheck.lean finalize_munmap_call \
@@ -736,9 +807,43 @@ check_elf() {
 }
 check_elf "$out/mochi_mmap.so"
 if (( $# == 1 )); then
-  linked_elf=$1
-  [[ $linked_elf == /* ]] || linked_elf="$invocation_dir/$linked_elf"
   check_elf "$linked_elf"
+fi
+python3 - "$repo" "$out" <<'PY'
+import struct
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(sys.argv[1]) / 'tools'))
+from check_elf_symbol_bytes import symbol_range
+out = Path(sys.argv[2])
+elf = bytearray((out / 'mochi_mmap.so').read_bytes())
+address, _ = symbol_range(out / 'mochi_mmap.so', 'map_init')
+address += 8
+header = struct.unpack_from('<16sHHIQQQIHHHHHH', elf)
+for index in range(header[10]):
+    segment = struct.unpack_from('<IIQQQQQQ', elf, header[5] + index * header[9])
+    kind, _, offset, start, _, length, _, _ = segment
+    if kind == 1 and start <= address < start + length:
+        elf[offset + address - start + 3] ^= 1
+        break
+else:
+    raise SystemExit('initializer instruction has no file-backed segment')
+(out / 'init-rip-mutant.so').write_bytes(elf)
+PY
+if python3 "$repo/tools/check_elf_rip.py" "$out/mochi_mmap.so" map_init 8 foreach map_finalize \
+    "$out/wrong-rip.bin" "$out/wrong-rip.json" > "$out/rip-target.log" 2>&1; then
+  echo 'wrong RIP-relative callback target was accepted' >&2
+  exit 1
+fi
+if python3 "$repo/tools/check_elf_rip.py" "$out/mochi_mmap.so" map_init 8 finalizer map_foreach \
+    "$out/wrong-rip.bin" "$out/wrong-rip.json" > "$out/rip-register.log" 2>&1; then
+  echo 'wrong RIP-relative destination register was accepted' >&2
+  exit 1
+fi
+if python3 "$repo/tools/check_elf_rip.py" "$out/init-rip-mutant.so" map_init 8 foreach map_foreach \
+    "$out/wrong-rip.bin" "$out/wrong-rip.json" > "$out/rip-displacement.log" 2>&1; then
+  echo 'changed RIP-relative displacement was accepted' >&2
+  exit 1
 fi
 python3 - "$out" <<'PY'
 import json

@@ -1,5 +1,5 @@
 import Mochi.Foot.Check.LandRead
 
-/-! P6's component checks. Full planner equality remains pending and the
-output explicitly distinguishes these checks from the required full test. -/
+/-! P6's complete-plan and component differential checks. The planner
+keeps explicit compatibility paths for deferred cases. -/
 def main (args : List String) : IO UInt32 := LandReadCheck.main args

@@ -279,6 +279,29 @@ def own (R : Rd) (o : CObj) (p : Path) (X : FRC) : FRC :=
   | _ :: _ => .lines (apply (opsAfter R.op o) (ancAfter R.anc o.id o.deps)
       ((atKey o.edits p).map (·.id)) X.asLines)
 
+/-- Do not build a new change's ancestor set at an untouched line key. -/
+def ownFast (R : Rd) (o : CObj) (p : Path) (X : FRC) : FRC :=
+  match p with
+  | [] => FRC.applyTree (treeOps R o) X
+  | _ :: _ =>
+    let ids := (atKey o.edits p).map (·.id)
+    if ids.isEmpty then .lines X.asLines
+    else .lines (apply (opsAfter R.op o) (ancAfter R.anc o.id o.deps) ids X.asLines)
+
+theorem ownFast_eq (R : Rd) (o : CObj) (p : Path) (X : FRC) : ownFast R o p X = own R o p X := by
+  cases p with
+  | nil => rfl
+  | cons k ks =>
+    unfold ownFast own
+    cases he : (atKey o.edits (k :: ks)).map (·.id) with
+    | nil => rfl
+    | cons x xs => rfl
+
+
+@[csimp] theorem own_eq_fast : @own = @ownFast := by
+  funext R o p X
+  exact (ownFast_eq R o p X).symm
+
 theorem own_submit_eq {ob lb : ByteArray} {s t : FState}
     (hl : FState.loadB ob lb = .ok s) {R : Rd} (hR : R.Agrees s)
     {o : CObj} (hs : s.submit o = some t) (p : Path) (X : FRC) :
@@ -535,4 +558,65 @@ theorem headIs_submit_objs_eq {s t : FState} {R : Rd} (hR : R.Agrees s)
     rw [FState.landMap_objs, FState.landHead_objs]
     exact headIs_submit_eq hR ho
 
+
+/-- Finite maps contain only this new change; the older store remains a callback. -/
+def fromOpMap (m : Std.HashMap Nat COp) (old : OpRead) : OpRead :=
+  fun x => match m[x]? with | some o => some o | none => old x
+
+def addOpMap (cid : Nat) (ops : List (Nat × Raw)) (pos : Nat) (m : Std.HashMap Nat COp) : Std.HashMap Nat COp :=
+  (ops.foldl (fun (m,j) (i,r) => (m.insert i (⟨i,r,cid,j⟩ : COp), j+1)) (m,pos)).1
+
+theorem addOpMap_eq (cid : Nat) : ∀ (ops : List (Nat × Raw)) (pos : Nat)
+    (m : Std.HashMap Nat COp) (old : OpRead) (x : Nat),
+    fromOpMap (addOpMap cid ops pos m) old x = register cid ops pos (fromOpMap m old) x
+  | [], _, _, _, _ => rfl
+  | (i,r)::ops, pos, m, old, x => by
+    simp only [addOpMap, List.foldl_cons, register]
+    have hf : fromOpMap (m.insert i (⟨i,r,cid,pos⟩ : COp)) old =
+        (fun y => if i == y then some ⟨i,r,cid,pos⟩ else fromOpMap m old y) := by
+      funext y
+      simp only [fromOpMap, Std.HashMap.getElem?_insert]
+      cases hb : i == y <;> simp [hb]
+    exact (addOpMap_eq cid ops (pos+1) (m.insert i ⟨i,r,cid,pos⟩) old x).trans (congrArg
+      (fun f => register cid ops (pos+1) f x) hf)
+
+def newOpMap (o : CObj) : Std.HashMap Nat COp :=
+  (keysOf o).foldl (fun m p => addOpMap o.id (lopsOf o p) 0 m) {}
+
+theorem keysOpMap_eq (o : CObj) : ∀ (keys : List Path) (m : Std.HashMap Nat COp) (old : OpRead) (x : Nat),
+    fromOpMap (keys.foldl (fun m p => addOpMap o.id (lopsOf o p) 0 m) m) old x =
+      (keys.foldl (fun f p => register o.id (lopsOf o p) 0 f) (fromOpMap m old)) x
+  | [], _, _, _ => rfl
+  | p::ps, m, old, x => by
+    simp only [List.foldl_cons]
+    rw [keysOpMap_eq]
+    have hf : fromOpMap (addOpMap o.id (lopsOf o p) 0 m) old =
+        register o.id (lopsOf o p) 0 (fromOpMap m old) := funext (addOpMap_eq o.id _ _ m old)
+    rw [hf]
+
+theorem newOpMap_eq (o : CObj) (old : OpRead) (x : Nat) :
+    fromOpMap (newOpMap o) old x = opsAfter old o x := by
+  unfold newOpMap opsAfter
+  rw [keysOpMap_eq]
+  have hf : fromOpMap ({} : Std.HashMap Nat COp) old = old := by
+    funext x
+    simp [fromOpMap]
+  rw [hf]
+
+def fromTextMap (m : Std.HashMap Nat ByteArray) (old : Nat → Option ByteArray) : Nat → Option ByteArray :=
+  fun x => match m[x]? with | some b => some b | none => old x
+
+def newTextMap (texts : List (Nat × ByteArray)) : Std.HashMap Nat ByteArray :=
+  texts.foldr (fun (i,b) m => m.insert i b) {}
+
+theorem newTextMap_eq : ∀ (ts : List (Nat × ByteArray)) (old : Nat → Option ByteArray) (x : Nat),
+    fromTextMap (newTextMap ts) old x = (ts.foldr (fun (i,b) f => fun y => if i == y then some b else f y) old) x
+  | [], _, _ => by simp [fromTextMap, newTextMap]
+  | (i,b)::ts, old, x => by
+    simp only [newTextMap, List.foldr_cons, fromTextMap, Std.HashMap.getElem?_insert]
+    cases hb : i == x with
+    | false =>
+      simp only [hb, Bool.false_eq_true, ite_false]
+      exact newTextMap_eq ts old x
+    | true => simp only [hb, ite_true]
 end Mochi.Foot.LandState

@@ -239,6 +239,53 @@ theorem resolvedByR_eq (src : Repo.Src) (S : List (Change R)) (M : List ChangeId
   rw [rereadBQ_eq, List.head?_map, List.head?_filter]
   simp only [Bool.and_assoc]
 
+def staleByRFiltered (S : List (Change R)) (M : List ChangeId) (c : Change R) (q : ChangeId → Bool) :
+    List (ChangeId × List Path) :=
+  let main := Std.HashSet.ofList M
+  (S.filter fun d => main.contains d.id).filterMap fun d =>
+    if c.reads.filter (· ∈ d.writes) ≠ [] ∧ d.id ≠ c.id ∧ q d.id = false then
+      some (d.id, c.reads.filter (· ∈ d.writes))
+    else none
+
+theorem staleByRFiltered_eq (S : List (Change R)) (M : List ChangeId) (c : Change R) (q : ChangeId → Bool) :
+    staleByRFiltered S M c q = staleByR S M c q := by
+  have hm (i : Nat) : (Std.HashSet.ofList M).contains i = decide (i ∈ M) := by
+    rw [Std.HashSet.contains_ofList]
+    exact Bool.eq_iff_iff.2 (by simp)
+  simp only [staleByRFiltered, staleByR, hm, and_assoc, and_comm, and_left_comm]
+
+@[csimp] theorem staleByR_eq_filtered : @staleByR = @staleByRFiltered := by
+  funext S M c q
+  exact (staleByRFiltered_eq S M c q).symm
+
+def resolvedByRFiltered (src : Repo.Src) (fo : Option (List (Nat × List String))) (S : List (Change R))
+    (M : List ChangeId) (c : Change R) (wit : List (ChangeId × List Path))
+    (reach : ChangeId → ChangeId → Bool) : Option ChangeId :=
+  let main := Std.HashSet.ofList M
+  (S.find? fun r => main.contains r.id &&
+    (wit.all fun (_, ps) => ps.all (rereadBQ src fo r.reads)) &&
+    (let q := reach r.id
+     q c.id && wit.all fun (j, _) => q j)).map (·.id)
+
+theorem resolvedByRFiltered_eq (src : Repo.Src) (fo : Option (List (Nat × List String))) (S : List (Change R))
+    (M : List ChangeId) (c : Change R) (wit : List (ChangeId × List Path))
+    (reach : ChangeId → ChangeId → Bool) :
+    resolvedByRFiltered src fo S M c wit reach = resolvedByR src fo S M c wit reach := by
+  have hm (i : Nat) : (Std.HashSet.ofList M).contains i = decide (i ∈ M) := by
+    rw [Std.HashSet.contains_ofList]
+    exact Bool.eq_iff_iff.2 (by simp)
+  simp only [resolvedByRFiltered, resolvedByR, hm]
+  congr 2
+  funext r
+  have hand (p q : ChangeId × List Path → Bool) :
+      (wit.all fun x => p x && q x) = (wit.all p && wit.all q) := by
+    apply Bool.eq_iff_iff.2
+    simp only [List.all_eq_true, Bool.and_eq_true, forall_and]
+  simp only [hand, Bool.and_assoc, Bool.and_comm, Bool.and_left_comm]
+@[csimp] theorem resolvedByR_eq_filtered : @resolvedByR = @resolvedByRFiltered := by
+  funext src fo S M c wit reach
+  exact (resolvedByRFiltered_eq src fo S M c wit reach).symm
+
 /-- `landingItemOnD` with the live files and reachability given (`landingItemOnQ_eq`). -/
 def landingItemOnQ (src : Repo.Src) (fo : Option (List (Nat × List String))) (cf : List (Nat × List String))
     (dr : List (Nat × List ChangeId)) (S : List (Change R)) (M : List ChangeId)

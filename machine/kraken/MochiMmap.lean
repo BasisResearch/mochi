@@ -1,3 +1,5 @@
+import MochiMmap.InitAddress
+import MochiMmap.InitCode
 import MochiMmap.Foreach
 import MochiMmap.U8Spec
 import MochiMmap.Size
@@ -140,3 +142,13 @@ import MochiMmap.ReleaseCall
 import MochiMmap.FinalizeRelease
 import MochiMmap.FinalizeAll
 import MochiMmap.FinalizeRefines
+import MochiMmap.Lea
+import MochiMmap.InitPrepare
+import MochiMmap.ClassRuntime
+import MochiMmap.ClassCall
+import MochiMmap.RipCode
+import MochiMmap.StoreWord
+import MochiMmap.InitStore
+import MochiMmap.InitReturn
+import MochiMmap.InitPublish
+import MochiMmap.InitAll

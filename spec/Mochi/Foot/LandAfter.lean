@@ -65,6 +65,82 @@ def afterLand (R : Rd) (o : CObj) (has : Cli.Hash → Bool)
     anc := ancAfter R.anc o.id o.deps
     text := textAfter R.text o }
 
+def ownCached (R : Rd) (o : CObj) (op : OpRead) (anc : AncRead) (p : Path) (X : FRC) : FRC :=
+  match p with
+  | [] => FRC.applyTree (treeOps R o) X
+  | _ :: _ => .lines (apply op anc ((atKey o.edits p).map (·.id)) X.asLines)
+
+/-- Cache the new ancestor set as data once, before constructing any of the
+per-key read closures. The old reads remain the backing for every old entry. -/
+@[noinline] def afterLandCached (R : Rd) (o : CObj) (has : Cli.Hash → Bool)
+    (log : List (Record Cli.Hash)) : Rd :=
+  let op := opsAfter R.op o
+  let a := ancOf R.anc o.deps
+  let anc := fun x => if o.id == x then some a else R.anc x
+  let sn := fun p => ownCached R o op anc p (merge op anc p (fun d => R.snap d p) o.deps)
+  let use := useSnapshot R o
+  let written := writes R o
+  { main := R.main.push o.id
+    storeOrder := R.storeOrder.push o.id
+    nextId := (FState.idsOf o).foldl max (R.nextId - 1) + 1
+    nextChange := max R.nextChange (o.id + 1)
+    headIs := headIs R o
+    log := log
+    obj := objAfter R.obj o
+    hasObj := has
+    writers := writersAfter R o
+    head := fun p => if use then sn p else if p ∈ written then ownCached R o op anc p (R.head p) else R.head p
+    snap := fun i p => if o.id == i then sn p else R.snap i p
+    op := op
+    anc := anc
+    text := textAfter R.text o }
+
+theorem afterLandCached_eq (R : Rd) (o : CObj) (has : Cli.Hash → Bool) (log : List (Record Cli.Hash)) :
+    afterLandCached R o has log = afterLand R o has log := by
+  rfl
+
+@[noinline] def afterLandMapped (R : Rd) (o : CObj) (has : Cli.Hash → Bool)
+    (log : List (Record Cli.Hash)) : Rd :=
+  let freshOps := newOpMap o
+  let freshTexts := newTextMap o.texts
+  let op := fromOpMap freshOps R.op
+  let a := ancOf R.anc o.deps
+  let anc := fun x => if o.id == x then some a else R.anc x
+  let sn := fun p => ownCached R o op anc p (merge op anc p (fun d => R.snap d p) o.deps)
+  let use := useSnapshot R o
+  let written := writes R o
+  { main := R.main.push o.id
+    storeOrder := R.storeOrder.push o.id
+    nextId := (FState.idsOf o).foldl max (R.nextId - 1) + 1
+    nextChange := max R.nextChange (o.id + 1)
+    headIs := headIs R o
+    log := log
+    obj := objAfter R.obj o
+    hasObj := has
+    writers := writersAfter R o
+    head := fun p => if use then sn p else if p ∈ written then ownCached R o op anc p (R.head p) else R.head p
+    snap := fun i p => if o.id == i then sn p else R.snap i p
+    op := op
+    anc := anc
+    text := fromTextMap freshTexts R.text }
+
+theorem afterLandMapped_eq (R : Rd) (o : CObj) (has : Cli.Hash → Bool) (log : List (Record Cli.Hash)) :
+    afterLandMapped R o has log = afterLandCached R o has log := by
+  have hop : fromOpMap (newOpMap o) R.op = opsAfter R.op o := funext (newOpMap_eq o R.op)
+  have ht : fromTextMap (newTextMap o.texts) R.text = textAfter R.text o := funext (newTextMap_eq o.texts R.text)
+  dsimp only [afterLandMapped]
+  rw [hop, ht]
+  rfl
+
+@[csimp] theorem afterLandCached_eq_mapped : @afterLandCached = @afterLandMapped := by
+  funext R o has log
+  exact (afterLandMapped_eq R o has log).symm
+
+@[csimp] theorem afterLand_eq_cached : @afterLand = @afterLandCached := by
+  funext R o has log
+  exact (afterLandCached_eq R o has log).symm
+
+
 /-- The functional overlay agrees with the real submit-and-land result at
 all reads, including unchanged snapshots and writers in their original order. -/
 theorem afterLand_agrees {ob lb : ByteArray} {s t u : FState}

@@ -71,6 +71,7 @@ machine/kraken/MochiMmap/AllocRuntime.lean
 machine/kraken/MochiMmap/AllocAbiRuntime.lean
 machine/kraken/MochiMmap/MemcpyRuntime.lean
 machine/kraken/MochiMmap/ReleaseRuntime.lean
+machine/kraken/MochiMmap/ClassRuntime.lean
 machine/kraken/MochiMmap/RuntimeEngine.lean
 machine/kraken/MochiMmap/EqCallMemory.lean
 machine/kraken/MochiMmap/Rules.lean
@@ -607,8 +608,8 @@ prefix and relocated tail jump, and eqAt's 211-byte prefix, relocated memcmp
 call, 10-byte suffix and seven-byte header-mismatch block. The gate also checks the helper's 53-byte scalar prefix, allocator CALL and
 three header-vector fragments, four scalar header instructions and both
 fourteen-byte return blocks, complete SIMD header/setup blobs, the saved-header
-copy loop and payload argument/spill/reload blocks. It audits 543 named results using only standard
-axioms and cross-checks 240 objdump instruction boundaries/ASTs and every
+copy loop and payload argument/spill/reload blocks. It audits 578 named results using only standard
+axioms and cross-checks 248 objdump instruction boundaries/ASTs and every
 branch and call target per ELF. It rejects 577
 changed branch conditions, changed prefix bytes and displacement fields,
 incorrect linked targets, a CALL interpreted as a jump, and incorrect symbol
@@ -632,9 +633,16 @@ the revoked mapping access. `FreeContract` assumes valid allocation ownership,
 finite execution and the same complete caller ABI, while supplying an explicit
 allocator-release predicate for the exact pointer argument. Allocator internal
 release metadata and both runtime implementations remain trusted. These are
-conditional effects-tree contracts and introduce no axioms. Their actual C
-CALL/tail-jump composition proves the complete supplied runtime effects and
-caller frame in two instruction/summary steps each.
+conditional effects-tree contracts and introduce no axioms. The actual CALL
+and tail-jump proofs compose each supplied runtime contract and its caller
+frame in two instruction/summary steps.
+
+The unmap availability predicate must also ensure a page-aligned
+mapping start and separation of selected caller/code/stack resources from the
+complete page-rounded unmap span. Linux removes every page intersecting the
+requested span. The theorem observes revocation of the represented file bytes
+and the supplied caller frame. [Linux mmap and munmap manual](https://man7.org/linux/man-pages/man2/munmap.2.html).
+
 
 `finalize_refines` now composes the complete fetched finalizer in fourteen
 instruction/summary steps. It frees the original map allocation in both size
@@ -927,7 +935,7 @@ They derive the copied bytes from the existing mapped representation and prove
 the original Lean slice, full scalar-array header and original caller frame.
 Their bounds are at most 168 and 188 instruction/summary steps respectively,
 including the actual allocator CALL and supplied successful runtime summary.
-Both Linux header encodings are covered. Initialization/open and
+Both Linux header encodings are covered. Open and
 actual production mochid confirmation remain pending. The whole C shim
 remains listed in this inventory.
 
@@ -968,7 +976,7 @@ remain supplied runtime contracts, each counted as one summary step. Their
 successful availability/termination, complete ordinary RAM resources, fresh
 heap separation, live CALL/spill words, System V ABI and the initial runtime
 private-header metadata remain assumptions. The copied source bytes follow
-from the existing stable mapped representation. Initialization/open proofs,
+from the existing stable mapped representation. Open proofs,
 runtime ABI instantiation and actual production
 mochid confirmation remain pending, and the whole C shim remains listed.
 
@@ -980,7 +988,65 @@ steps. `slice_whole` proves the helper's full slice equals the unchanged opaque
 model. Scalar-input/offset lemmas account for the helper's raw file-size
 argument under the existing size-below-2^63 representation. The same explicit
 successful allocator/libc contracts and live mapped-source/RAM/ABI assumptions
-apply. The constructor/open and class-initialization obligations remain.
+apply. The constructor/open obligations remain.
+
+
+The initializer gate checks all eight compiled instructions, including both
+RIP-relative callback addresses, the relocated registration CALL, the global
+class-pointer store and the stack/return suffix. ELF symbols and independent
+objdump references establish each linked target. The global slot occupies
+eight writable data bytes. The loaded-byte fetch proofs cover every signed 32-bit RIP displacement.
+They retain the original decoder and all earlier fixed-byte specializations.
+The gate snapshots its linked ELF and prints its SHA-256 before running checks.
+Wrong targets, register fields and a changed displacement are rejected.
+`init_prepare_callbacks` proves the four fetched entry instructions reserve
+the stack and pass the exact foreach/finalizer addresses, preserving RAM,
+vectors and the other registers. `lea64_all` factors the existing instruction
+effects so signed address arithmetic stays explicit in composition. The
+registration runtime implementation remains a supplied contract.
+
+
+`RegisterClassContract` states the successful standard Lean registry boundary.
+It returns a nonnull aligned sixteen-byte class whose two callback words equal
+the exact entry arguments. The class bytes are separate from the selected
+caller resources. Ordinary RAM, successful finite allocation/registration,
+class lifetime, the full return word and System V alignment/frame are supplied
+runtime assumptions. `ExternalClassMemory.frame` proves preservation through
+byte frames. `register_class_call_loaded` composes the actual CALL and the
+complete supplied runtime effects in two instruction/summary steps. These
+contracts introduce no axioms. Global publication and the complete initializer
+are proved below.
+
+
+`init_prepare_relocated` proves the four fetched preparation instructions
+with arbitrary linked callback displacements. The earlier fixed-byte
+preparation statement follows as a corollary. `init_store_loaded` proves the
+actual RIP-relative global store writes every class-pointer bit and preserves
+selected disjoint RAM. `load_stored_u64` proves exact unsigned reconstruction
+for every 64-bit word. `init_return_loaded` proves the real stack restoration
+and RET preserve the full class pointer and original caller frame through
+every saved return-address bit. The complete initializer proof below composes these blocks.
+
+
+`init_publish_loaded` composes the actual global store, stack restoration
+and RET in three instruction steps. It preserves the registered class bytes,
+publishes the exact complete class pointer and restores the selected caller
+frame. The class, continuation code and saved return word have explicit
+ownership and separation from the global slot. The complete initializer proof below includes entry and registration.
+
+
+`init_refines_runtime` proves the complete fetched initializer in nine
+instruction/summary steps. It reserves the call stack, passes both exact
+linked callback pointers, executes the registration CALL and supplied runtime
+effects, publishes the complete returned class pointer, restores the stack
+and returns through every saved return-address bit. The selected original
+caller memory and callee-saved GPRs are preserved. The resulting live class
+contains the finalizer and foreach pointers in their pinned ABI fields.
+The registered class is disjoint from the selected caller and global-slot
+resources. Successful finite registration/allocation, the runtime heap/ABI
+interpretation, ordinary separated RAM and the standard runtime implementation
+remain explicit assumptions. Constructor/open and actual production mochid
+confirmation remain pending.
 
 The listed Kraken and `MochiMmap` model files define the assumed x86-64
 instruction, RAM and Lean runtime representation model. Their associated

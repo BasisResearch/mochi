@@ -12,6 +12,7 @@ import Mochi.Fields.Three
 import Mochi.Fields.Lake
 import Mochi.Impl.Agent.BuildGraph
 import Mochi.Forge.Thin
+import Mochi.Impl.Agent.TopWriters
 
 /-!
 # C13: the agent workflow commands, as a pure function
@@ -308,6 +309,25 @@ def staleByF (S : List (Change R)) (M : List ChangeId) (c : Change R) : List (Ch
       some (c'.id, c.reads.filter (· ∈ c'.writes))
     else none
 
+def staleByFCached (S : List (Change R)) (M : List ChangeId) (c : Change R) : List (ChangeId × List Path) :=
+  let es := depPairs S
+  let q := sidePast (adjOf es) (S.length + 1) c.id
+  let main := Std.HashSet.ofList M
+  (S.filter fun d => main.contains d.id).filterMap fun d =>
+    if c.reads.filter (· ∈ d.writes) ≠ [] ∧ d.id ≠ c.id ∧ sideHas es q d.id = false then
+      some (d.id, c.reads.filter (· ∈ d.writes))
+    else none
+
+theorem staleByFCached_eq (S : List (Change R)) (M : List ChangeId) (c : Change R) :
+    staleByFCached S M c = staleByF S M c := by
+  have hm (i : Nat) : (Std.HashSet.ofList M).contains i = decide (i ∈ M) := by
+    rw [Std.HashSet.contains_ofList]
+    exact Bool.eq_iff_iff.2 (by simp)
+  simp only [staleByFCached, staleByF, hm, sideHas_eq, reachA_eq]
+@[csimp] theorem staleByF_eq_cached : @staleByF = @staleByFCached := by
+  funext S M c
+  exact (staleByFCached_eq S M c).symm
+
 /-- The flags of a landing, as the engine lists them (`Landing.flags`). -/
 def flagList (stale conflicted : Bool) : List Flag :=
   (if stale then [.stale] else []) ++ (if conflicted then [.conflicted] else []) ++
@@ -431,6 +451,20 @@ theorem depPairs_map_thin (S : List (Change R)) : depPairs (S.map Forge.Thin.thi
   rw [Forge.Thin.storeOfT_eq]
   simp only [depPairs_map_thin, List.filter_map, List.map_map, Function.comp_def, Forge.Thin.writes_thin]
   rfl
+
+/-- Cache writer reachability once before selecting the same ordered sides. -/
+def sidesTCached (st : FState) (f : Tree.Inode) : List (ChangeId × Bytes) :=
+  let S := Forge.Thin.storeOfT st
+  let ws := (S.filter fun c => decide (c.id ∈ mainOf st) && decide (fileKey f ∈ c.writes)).map (·.id)
+  let top := topWritersF (depPairs S) (S.length + 1) ws
+  top.filterMap fun i => ((st.changeView i).fileLines f).map fun ls => (i, joinLines (ls.map (·.2)))
+
+theorem sidesTCached_eq (st : FState) (f : Tree.Inode) : sidesTCached st f = sidesT st f := by
+  simp only [sidesTCached, sidesT, topWritersF_eq]
+
+@[csimp] theorem sidesT_eq_cached : @sidesT = @sidesTCached := by
+  funext st f
+  exact (sidesTCached_eq st f).symm
 
 /-- The writes for one live file: its text, or (conflicted) one side, with
 every side under `.mochi/conflicts/`. -/

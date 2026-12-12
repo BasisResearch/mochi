@@ -106,8 +106,8 @@ The vector engine preserves the original fetchE instruction effects for other
 initial opcodes. CPU/OS AVX enablement and valid full-width RAM accesses are
 explicit model assumptions for the VEX sequence. Legacy SSE register writes
 preserve the upper destination bits. The full gate passed on the locally
-compiled ELF and installed Linux client with 543 named standard-axiom audits,
-240 checked instructions and 577 rejected branch-condition mutants per ELF.
+compiled ELF and installed Linux client with 578 named standard-axiom audits,
+248 checked instructions and 577 rejected branch-condition mutants per ELF.
 `slice_prepare_correct` now proves the mixed fetched engine executes the
 seventeen-instruction saved-register/clamp prefix and reaches the allocator
 CALL with the original Lean slice bounds for every Nat argument. The proof
@@ -271,7 +271,60 @@ assumes CET enforcement is disabled. The u8 refinement assumes valid Lean
 argument representations, a live external object with tag 254, a valid executable return
 address stored on a readable stack and a file size below 2^63.
 
-The remaining shim proof covers runtime ABI instantiation, initialization and
-open. Open additionally needs contracts for
+The remaining shim proof covers runtime ABI instantiation and open. Open additionally needs contracts for
 the Lean runtime, allocation, pthread_once, libc and Linux file mappings. The
 existing mapping contract in `docs/TCB.md` applies throughout this work.
+
+
+The initializer gate checks all eight compiled instructions, including both
+RIP-relative callback addresses, the relocated registration CALL, the global
+class-pointer store and the stack/return suffix. ELF symbols and independent
+objdump references establish each linked target. The global slot occupies
+eight writable data bytes. The loaded-byte fetch proofs cover every signed 32-bit RIP displacement.
+They retain the original decoder and all earlier fixed-byte specializations.
+The gate snapshots its linked ELF and prints its SHA-256 before running checks.
+Wrong targets, register fields and a changed displacement are rejected.
+`init_prepare_callbacks` proves the four fetched entry instructions reserve
+the stack and pass the exact foreach/finalizer addresses, preserving RAM,
+vectors and the other registers. `lea64_all` factors the existing instruction
+effects so signed address arithmetic stays explicit in composition. The
+registration runtime implementation remains a supplied contract.
+
+`RegisterClassContract` states the successful standard Lean registry boundary.
+It returns a nonnull aligned sixteen-byte class whose two callback words equal
+the exact entry arguments. The class bytes are separate from the selected
+caller resources. Ordinary RAM, successful finite allocation/registration,
+class lifetime, the full return word and System V alignment/frame are supplied
+runtime assumptions. `ExternalClassMemory.frame` proves preservation through
+byte frames. `register_class_call_loaded` composes the actual CALL and the
+complete supplied runtime effects in two instruction/summary steps. These
+contracts introduce no axioms. Global publication and the complete initializer
+are proved below.
+
+`init_prepare_relocated` proves the four fetched preparation instructions
+with arbitrary linked callback displacements. The earlier fixed-byte
+preparation statement follows as a corollary. `init_store_loaded` proves the
+actual RIP-relative global store writes every class-pointer bit and preserves
+selected disjoint RAM. `load_stored_u64` proves exact unsigned reconstruction
+for every 64-bit word. `init_return_loaded` proves the real stack restoration
+and RET preserve the full class pointer and original caller frame through
+every saved return-address bit. The complete initializer proof below composes these blocks.
+
+`init_publish_loaded` composes the actual global store, stack restoration
+and RET in three instruction steps. It preserves the registered class bytes,
+publishes the exact complete class pointer and restores the selected caller
+frame. The class, continuation code and saved return word have explicit
+ownership and separation from the global slot. The complete initializer proof below includes entry and registration.
+
+`init_refines_runtime` proves the complete fetched initializer in nine
+instruction/summary steps. It reserves the call stack, passes both exact
+linked callback pointers, executes the registration CALL and supplied runtime
+effects, publishes the complete returned class pointer, restores the stack
+and returns through every saved return-address bit. The selected original
+caller memory and callee-saved GPRs are preserved. The resulting live class
+contains the finalizer and foreach pointers in their pinned ABI fields.
+The registered class is disjoint from the selected caller and global-slot
+resources. Successful finite registration/allocation, the runtime heap/ABI
+interpretation, ordinary separated RAM and the standard runtime implementation
+remain explicit assumptions. Constructor/open and actual production mochid
+confirmation remain pending.
