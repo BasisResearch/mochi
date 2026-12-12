@@ -67,6 +67,57 @@ text = Path(sys.argv[1]).read_text()
 reports = re.findall(r"^'([^']+)' depends on axioms: \[([^\]]*)\]$", text, re.M)
 reports += [(name, '') for name in re.findall(r"^'([^']+)' does not depend on any axioms$", text, re.M)]
 expected = {
+    'Mochi.Machine.Mmap.open_prologue_save_bytes',
+    'Mochi.Machine.Mmap.open_prologue_prepare_bytes',
+    'Mochi.Machine.Mmap.open_saved_canary_address',
+    'Mochi.Machine.Mmap.open_prologue_loaded',
+
+    'Mochi.Machine.Mmap.open_prepare_fetch_0',
+    'Mochi.Machine.Mmap.open_prepare_fetch_9',
+    'Mochi.Machine.Mmap.open_prepare_fetch_17',
+    'Mochi.Machine.Mmap.open_prepare_fetch_20',
+    'Mochi.Machine.Mmap.mov64_rbp_all_ram',
+    'Mochi.Machine.Mmap.open_prepare_loaded',
+
+    'Mochi.Machine.Mmap.open_saved_memory',
+    'Mochi.Machine.Mmap.open_saved_stack',
+    'Mochi.Machine.Mmap.OpenReturnStack.saved',
+    'Mochi.Machine.Mmap.OpenReturnStack.frame',
+
+    'Mochi.Machine.Mmap.open_save_fetch_0',
+    'Mochi.Machine.Mmap.open_save_fetch_4',
+    'Mochi.Machine.Mmap.open_save_fetch_6',
+    'Mochi.Machine.Mmap.open_save_fetch_13',
+    'Mochi.Machine.Mmap.open_save_fetch_15',
+    'Mochi.Machine.Mmap.open_save_fetch_16',
+    'Mochi.Machine.Mmap.open_save_fetch_17',
+    'Mochi.Machine.Mmap.open_save_loaded',
+
+    'Mochi.Machine.Mmap.canary_raw_non_fs',
+    'Mochi.Machine.Mmap.decodeG_non_fs',
+    'Mochi.Machine.Mmap.exactG_non_fs',
+    'Mochi.Machine.Mmap.fetchAuxG_non_fs',
+    'Mochi.Machine.Mmap.fetchG_non_fs',
+
+    'Mochi.Machine.Mmap.open_epilogue_small_decodes',
+    'Mochi.Machine.Mmap.open_epilogue_large_decodes',
+
+    'Mochi.Machine.Mmap.open_epilogue_check_bytes',
+    'Mochi.Machine.Mmap.open_epilogue_return_bytes',
+    'Mochi.Machine.Mmap.open_epilogue_fetch_0',
+    'Mochi.Machine.Mmap.open_epilogue_loaded',
+
+    'Mochi.Machine.Mmap.canary_check_fetch_0',
+    'Mochi.Machine.Mmap.canary_check_fetch_9',
+    'Mochi.Machine.Mmap.canary_check_loaded',
+    'Mochi.Machine.Mmap.open_return_fetch_0',
+    'Mochi.Machine.Mmap.open_return_fetch_7',
+    'Mochi.Machine.Mmap.open_return_fetch_8',
+    'Mochi.Machine.Mmap.open_return_fetch_9',
+    'Mochi.Machine.Mmap.open_return_fetch_11',
+    'Mochi.Machine.Mmap.open_return_fetch_13',
+    'Mochi.Machine.Mmap.open_return_loaded',
+
     'Mochi.Machine.Mmap.canary_load_loaded',
     'Mochi.Machine.Mmap.canary_equal_loaded',
 
@@ -748,10 +799,19 @@ check_elf() {
     nice "$lake" env lean --run CrossCheck.lean "init_$stem" "$out/init-$stem.json"
   done
   python3 "$repo/tools/check_elf_canary.py" "$elf" "$out/canary-load.bin" \
-    "$out/canary-sub.bin" "$out"
+    "$out/canary-sub.bin" "$out" --small-epilogue "$out/open-epilogue-small.bin" \
+    --large-epilogue "$out/open-epilogue-large.bin" --small-prologue "$out/open-prologue-small.bin" \
+    --large-prologue "$out/open-prologue-large.bin"
   for kind in load sub; do
     nice "$lake" env lean --run CrossCheck.lean "open_canary_$kind" "$out/canary-$kind.json"
   done
+  epilogue_variant=$(< "$out/open-epilogue.variant")
+  nice "$lake" env lean --run CrossCheck.lean "open_epilogue_$epilogue_variant" "$out/open-epilogue.json"
+  prologue_variant=$(< "$out/open-prologue.variant")
+  nice "$lake" env lean --run CrossCheck.lean "open_prologue_$prologue_variant" \
+    "$out/open-prologue.json" "$out/open-prologue.bin"
+  nice "$lake" env lean --run CrossCheck.lean init_rip_foreach "$out/open-init.json" "$out/open-init.bin"
+  nice "$lake" env lean --run CrossCheck.lean init_rip_finalizer "$out/open-once.json" "$out/open-once.bin"
   for reference in 'foreach 8 map_foreach' 'finalizer 15 map_finalize' 'class 27 map_class'; do
     read -r kind offset target <<< "$reference"
     python3 "$repo/tools/check_elf_rip.py" "$elf" map_init "$offset" "$kind" "$target" \
@@ -833,19 +893,24 @@ from pathlib import Path
 sys.path.insert(0, str(Path(sys.argv[1]) / 'tools'))
 from check_elf_symbol_bytes import symbol_range
 out = Path(sys.argv[2])
-elf = bytearray((out / 'mochi_mmap.so').read_bytes())
-address, _ = symbol_range(out / 'mochi_mmap.so', 'map_init')
-address += 8
-header = struct.unpack_from('<16sHHIQQQIHHHHHH', elf)
-for index in range(header[10]):
-    segment = struct.unpack_from('<IIQQQQQQ', elf, header[5] + index * header[9])
-    kind, _, offset, start, _, length, _, _ = segment
-    if kind == 1 and start <= address < start + length:
-        elf[offset + address - start + 3] ^= 1
-        break
-else:
-    raise SystemExit('initializer instruction has no file-backed segment')
-(out / 'init-rip-mutant.so').write_bytes(elf)
+image = (out / 'mochi_mmap.so').read_bytes()
+header = struct.unpack_from('<16sHHIQQQIHHHHHH', image)
+def mutate_reference(symbol, instruction_offset, output_name):
+    elf = bytearray(image)
+    address, _ = symbol_range(out / 'mochi_mmap.so', symbol)
+    address += instruction_offset
+    for index in range(header[10]):
+        segment = struct.unpack_from('<IIQQQQQQ', elf, header[5] + index * header[9])
+        kind, _, offset, start, _, length, _, _ = segment
+        if kind == 1 and start <= address < start + length:
+            elf[offset + address - start + 3] ^= 1
+            break
+    else:
+        raise SystemExit('RIP-relative instruction has no file-backed segment')
+    (out / output_name).write_bytes(elf)
+mutate_reference('map_init', 8, 'init-rip-mutant.so')
+mutate_reference('mochi_mmap_open', 6, 'open-init-mutant.so')
+mutate_reference('mochi_mmap_open', 44, 'open-once-mutant.so')
 PY
 if python3 "$repo/tools/check_elf_rip.py" "$out/mochi_mmap.so" map_init 8 foreach map_finalize \
     "$out/wrong-rip.bin" "$out/wrong-rip.json" > "$out/rip-target.log" 2>&1; then
@@ -994,4 +1059,38 @@ for kind in load sub; do
     fi
   done
 done
+python3 - "$out" <<'PY'
+import sys
+from pathlib import Path
+out = Path(sys.argv[1])
+for field, offset in [('saved-canary', 4), ('stack-frame', 26), ('condition', 18)]:
+    for variant in ['small', 'large']:
+        changed = bytearray((out / f'open-epilogue-{variant}.bin').read_bytes())
+        changed[offset] ^= 1
+        (out / f'open-epilogue-{variant}-{field}.bin').write_bytes(changed)
+PY
+for field in saved-canary stack-frame condition; do
+  if python3 "$repo/tools/check_elf_canary.py" "$out/mochi_mmap.so" \
+      "$out/canary-load.bin" "$out/canary-sub.bin" "$out" \
+      --small-epilogue "$out/open-epilogue-small-$field.bin" \
+      --large-epilogue "$out/open-epilogue-large-$field.bin" \
+      > "$out/epilogue-mutant.log" 2>&1; then
+    echo "changed epilogue $field was accepted" >&2
+    exit 1
+  fi
+done
+for reference in init once; do
+  if python3 "$repo/tools/check_elf_canary.py" "$out/open-$reference-mutant.so" \
+      "$out/canary-load.bin" "$out/canary-sub.bin" "$out" \
+      --small-prologue "$out/open-prologue-small.bin" --large-prologue "$out/open-prologue-large.bin" \
+      > "$out/prologue-rip-mutant.log" 2>&1; then
+    echo "changed constructor $reference displacement was accepted" >&2
+    exit 1
+  fi
+done
+if python3 "$repo/tools/check_elf_rip.py" "$out/mochi_mmap.so" mochi_mmap_open 44 once map_class \
+    "$out/wrong-once.bin" "$out/wrong-once.json" > "$out/once-target-mutant.log" 2>&1; then
+  echo 'wrong constructor once-control target was accepted' >&2
+  exit 1
+fi
 echo 'Lean proofs, axiom audit, ELF bytes, objdump ASTs, and mutation checks passed'

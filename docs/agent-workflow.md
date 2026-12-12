@@ -130,6 +130,8 @@ A `flag` event with `"flag":"decl-stale"` carries `decl_stale`, and one with `"f
 
 With a policy in `.mochi/pinned` and the elaborated facts in `.mochi/facts` and `WS/.mochi/facts`, `land` and `resolve` also run P1-P3 of `spec/Mochi/Spec/Facts.lean` over the facts Lean's elaborator reports: a landing that weakens a pinned statement, gains an axiom (`sorryAx` included) or loses a theorem is **flagged** — exit 3, a `gate` event and a `flag` event — and still lands, like any other flag.
 
+The facts gate sees only what Lean elaborates: a `sorry` that never runs (such as `all_goals sorry` after the goals are closed) uses no axiom, so Lean reports nothing and the gate passes it (change 484 carried one in `snapshotB_core` until it was removed). Kiran's rule is about the text, so before every `land` or `resolve` that touches Lean files also run `python3 tools/no_sorry_text.py spec` (exit 0 clean, 1 found): it drops comments and strings and reports any `sorry`, tactic `admit` or `native_decide` left in code.
+
 ```
 .mochi/pinned     pin NAME      the statement of NAME may not change
                   approve NAME  NAME may change or lose its proof

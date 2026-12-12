@@ -338,3 +338,23 @@ in TCB.md. An equal saved word makes the actual subtraction set ZF. The gate
 checks both complete nine-byte instructions against ELF segments and objdump,
 then compares their scalar operands through the independent assembly parser.
 Segment, displacement, register and operation mutants must be rejected.
+
+`open_epilogue_loaded` proves the constructor's complete nine-instruction
+normal return for both emitted stack-frame sizes. It reloads and checks the
+saved TLS canary, follows the actual JNE, restores all four saved registers
+and returns the unchanged complete IO result pointer through the full saved
+return word. The live caller stack and saved/live canary equality are explicit
+resources. The gate checks the entire thirty-seven-byte suffix, every scalar
+operand and branch target, both frame encodings and changed branch conditions.
+Constructor-body and error-path composition remain pending.
+
+`open_prologue_loaded` proves all eleven entry instructions before the
+`pthread_once` call for both emitted local frames. The actual saves establish
+the complete caller-return resource. The copied canary, retained path, exact
+linked initializer and once-control arguments, selected caller RAM and live
+TLS word are preserved through the proved block. All signed 32-bit RIP
+displacements are covered. The gate checks its complete fifty-one-byte entry,
+every instruction AST, both linked RIP targets and the once-control symbol's
+four-byte aligned writable zero-initialized ELF image. Entry and return use
+the same checked frame size. Constructor calls and body composition remain
+pending.

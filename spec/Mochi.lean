@@ -186,6 +186,7 @@ import Mochi.Hot.ThunkedI
 import Mochi.Remote.PlanB
 import Mochi.Hot.PostTab
 import Mochi.Hot.ResolveH
+import Mochi.Hot.ResolveS
 import Mochi.Remote.PlanBR
 import Mochi.Hot.RefreshR
 import Mochi.Hot.BootRows

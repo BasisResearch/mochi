@@ -1,0 +1,290 @@
+{
+ "production_reported": [
+  {
+   "id": 123,
+   "box_time": "07:52",
+   "elapsed_s": 750,
+   "concurrent": 9,
+   "alone_s": 342,
+   "approximate": true
+  },
+  {
+   "id": 481,
+   "box_time": "10:39",
+   "elapsed_s": 1553,
+   "concurrent": 5,
+   "reported_peak_gb": 4.8
+  },
+  {
+   "id": 10,
+   "box_time": "12:31",
+   "elapsed_s": 3602,
+   "concurrent": 10,
+   "planning_cap_s": 1800
+  }
+ ],
+ "replica_source_change": 642,
+ "replica_seed_main": 653,
+ "resolve_alone": {
+  "flag": "L641",
+  "journal_ms": 673816,
+  "peak_mib": 3222,
+  "concurrent": 1,
+  "outcome": "clean",
+  "scratch_land": 654,
+  "active_sample": {
+   "samples": 1345,
+   "elapsed_s": 676.229,
+   "cpu_s": 626.09,
+   "cpu_cores": 0.9259,
+   "runqueue_s": 9.711,
+   "disk_read_bytes": 94208,
+   "disk_write_bytes": 0,
+   "major_faults": 4,
+   "peak_rss_mb": 3221
+  }
+ },
+ "queue_cap_test": {
+  "planning_cap_ms": 5000,
+  "all_answers_identical": true,
+  "store_unchanged": true,
+  "results": [
+   {
+    "client": 6,
+    "elapsed_s": 1.990336548537016,
+    "status": 200,
+    "bytes": 16693436,
+    "sha256": "423b066292c64c2ddd1a5fdb3ceb59cf4910b4e0a82b6015edce350e92bfb69a",
+    "response_prefix": [
+     3,
+     0
+    ]
+   },
+   {
+    "client": 3,
+    "elapsed_s": 4.079011543653905,
+    "status": 200,
+    "bytes": 16693436,
+    "sha256": "423b066292c64c2ddd1a5fdb3ceb59cf4910b4e0a82b6015edce350e92bfb69a",
+    "response_prefix": [
+     3,
+     0
+    ]
+   },
+   {
+    "client": 0,
+    "elapsed_s": 5.990739620290697,
+    "status": 200,
+    "bytes": 16693436,
+    "sha256": "423b066292c64c2ddd1a5fdb3ceb59cf4910b4e0a82b6015edce350e92bfb69a",
+    "response_prefix": [
+     3,
+     0
+    ]
+   },
+   {
+    "client": 7,
+    "elapsed_s": 7.949560889042914,
+    "status": 200,
+    "bytes": 16693436,
+    "sha256": "423b066292c64c2ddd1a5fdb3ceb59cf4910b4e0a82b6015edce350e92bfb69a",
+    "response_prefix": [
+     3,
+     0
+    ]
+   },
+   {
+    "client": 4,
+    "elapsed_s": 10.234395422041416,
+    "status": 200,
+    "bytes": 16693436,
+    "sha256": "423b066292c64c2ddd1a5fdb3ceb59cf4910b4e0a82b6015edce350e92bfb69a",
+    "response_prefix": [
+     3,
+     0
+    ]
+   },
+   {
+    "client": 1,
+    "elapsed_s": 12.015831401571631,
+    "status": 200,
+    "bytes": 16693436,
+    "sha256": "423b066292c64c2ddd1a5fdb3ceb59cf4910b4e0a82b6015edce350e92bfb69a",
+    "response_prefix": [
+     3,
+     0
+    ]
+   },
+   {
+    "client": 8,
+    "elapsed_s": 13.615612857975066,
+    "status": 200,
+    "bytes": 16693436,
+    "sha256": "423b066292c64c2ddd1a5fdb3ceb59cf4910b4e0a82b6015edce350e92bfb69a",
+    "response_prefix": [
+     3,
+     0
+    ]
+   },
+   {
+    "client": 5,
+    "elapsed_s": 15.699956047348678,
+    "status": 200,
+    "bytes": 16693436,
+    "sha256": "423b066292c64c2ddd1a5fdb3ceb59cf4910b4e0a82b6015edce350e92bfb69a",
+    "response_prefix": [
+     3,
+     0
+    ]
+   },
+   {
+    "client": 2,
+    "elapsed_s": 17.99856225028634,
+    "status": 200,
+    "bytes": 16693436,
+    "sha256": "423b066292c64c2ddd1a5fdb3ceb59cf4910b4e0a82b6015edce350e92bfb69a",
+    "response_prefix": [
+     3,
+     0
+    ]
+   }
+  ]
+ },
+ "enforcement_control": {
+  "planning_cap_ms": 5000,
+  "capped_request_refused": true,
+  "daemon_still_serving": true,
+  "store_unchanged": true,
+  "results": [
+   {
+    "client": 0,
+    "elapsed_s": 5.123280070722103,
+    "status": 200,
+    "bytes": 112,
+    "sha256": "7fc0a3f5408b639ceef150477a2231d6c8c6bd3920a67d9baea10d9fed66a60c",
+    "response_prefix": [
+     3,
+     2
+    ]
+   }
+  ]
+ },
+ "production_journal_independently_verified": false,
+ "production_changed": false,
+ "core_functions_changed": false,
+ "remaining": "Production scheduler integration, per-attempt caps/cancellation and runtime bundle-generation invariant remain separate; exact historical production journal split was not verified.",
+ "parallel_planning": {
+  "serial": {
+   "cases": {
+    "serial": {
+     "elapsed_ms": 12729,
+     "sampled_cpu_s": 12.63,
+     "sampled_peak_rss_kb": 2026744,
+     "max_running_threads": 1,
+     "disk_read_bytes": 0
+    }
+   },
+   "store_unchanged": true,
+   "before": {
+    "objects": "a54d2faa04c37e1f1a843ce7259b1d4fa336eaacd812f66f72f6663d0e680aca",
+    "log": "d498ef7a2c71e46b22aa063bb5fd71985e28f1176c710f2187e50927e810f030"
+   },
+   "mismatches": 0,
+   "official_request_sha256": "4670b37538b727fba1351f295ecf1ac8dd8aff1a2be60b5a003ff58ef3581e1b",
+   "reply_sha256": "b7b31eaa724d967f13a4b2df0e6aa9758c1024c3f238defa545c2328bfeb7b03",
+   "body_sha256": "423b066292c64c2ddd1a5fdb3ceb59cf4910b4e0a82b6015edce350e92bfb69a",
+   "events_sha256": "dc0000028c4df5283afb121e24b9cdfa155c6cd2b3b93290b6fc199cae07f2ac",
+   "note": "No transport; exact captured request, existing wsNewOnBT planner and serial performAll; current generation unchanged."
+  },
+  "parallel": {
+   "cases": {
+    "parallel": {
+     "elapsed_ms": 3729,
+     "sampled_cpu_s": 18.38,
+     "sampled_peak_rss_kb": 2162232,
+     "max_running_threads": 9,
+     "disk_read_bytes": 0
+    }
+   },
+   "store_unchanged": true,
+   "before": {
+    "objects": "a54d2faa04c37e1f1a843ce7259b1d4fa336eaacd812f66f72f6663d0e680aca",
+    "log": "d498ef7a2c71e46b22aa063bb5fd71985e28f1176c710f2187e50927e810f030"
+   },
+   "mismatches": 0,
+   "official_request_sha256": "4670b37538b727fba1351f295ecf1ac8dd8aff1a2be60b5a003ff58ef3581e1b",
+   "reply_sha256": "b7b31eaa724d967f13a4b2df0e6aa9758c1024c3f238defa545c2328bfeb7b03",
+   "body_sha256": "423b066292c64c2ddd1a5fdb3ceb59cf4910b4e0a82b6015edce350e92bfb69a",
+   "events_sha256": "dc0000028c4df5283afb121e24b9cdfa155c6cd2b3b93290b6fc199cae07f2ac",
+   "note": "No transport; exact captured request, existing wsNewOnBT planner and serial performAll; current generation unchanged."
+  },
+  "ninth_reply_ready_ms": {
+   "serial": 11702,
+   "parallel": 2668
+  },
+  "whole_round_speedup": 3.4135156878519712,
+  "ninth_reply_speedup": 4.386056971514243,
+  "proofs": [
+   "capture_eq",
+   "recheck_eq",
+   "runFIFO_eq_serial",
+   "validatedWait_eq",
+   "nine_stale_candidates"
+  ],
+  "axioms": "Only propext, Classical.choice, Quot.sound; capture/recheck/writer-control use no axioms.",
+  "scope": "Proved pure selector and FIFO fold, existing durable wait-step equality; prototype nine batchless requests. Production scheduler and invariant maintenance are not implemented."
+ },
+ "final_workspace_verification": {
+  "base": 668,
+  "existing_lean_source_count": 555,
+  "changed_existing_lean_sources": 0,
+  "no_sorry_text_count": 0,
+  "axiom_audit": "capture_eq/recheck_eq/nine_stale_candidates: none; runFIFO_eq_serial: propext, Quot.sound; validatedWait_eq: propext, Classical.choice, Quot.sound",
+  "reproducer_build_jobs": 551,
+  "parallel_smoke": {
+   "cases": {
+    "parallel": {
+     "elapsed_ms": 4631,
+     "sampled_cpu_s": 19.68,
+     "sampled_peak_rss_kb": 2091572,
+     "max_running_threads": 9,
+     "disk_read_bytes": 0
+    }
+   },
+   "store_unchanged": true,
+   "before": {
+    "objects": "a54d2faa04c37e1f1a843ce7259b1d4fa336eaacd812f66f72f6663d0e680aca",
+    "log": "d498ef7a2c71e46b22aa063bb5fd71985e28f1176c710f2187e50927e810f030"
+   },
+   "mismatches": 0,
+   "official_request_sha256": "4670b37538b727fba1351f295ecf1ac8dd8aff1a2be60b5a003ff58ef3581e1b",
+   "reply_sha256": "b7b31eaa724d967f13a4b2df0e6aa9758c1024c3f238defa545c2328bfeb7b03",
+   "body_sha256": "423b066292c64c2ddd1a5fdb3ceb59cf4910b4e0a82b6015edce350e92bfb69a",
+   "events_sha256": "dc0000028c4df5283afb121e24b9cdfa155c6cd2b3b93290b6fc199cae07f2ac",
+   "note": "No transport; exact captured request, existing wsNewOnBT planner and serial performAll; current generation unchanged."
+  },
+  "smoke_is_not_part_of_timing_comparison": true,
+  "statement_gate": {
+   "old_source": 642,
+   "new_base": 668,
+   "theorems": 6909,
+   "spec_defs": 173,
+   "statements_changed": [],
+   "spec_defs_changed": [],
+   "ok": true,
+   "meaning_exact": true
+  },
+  "full_spec_build_jobs": 497
+ },
+ "admission_attempts": [
+  {
+   "base": 668,
+   "file_conflict": "F451460",
+   "result": "503 too many landings queued",
+   "status_followup": "503 too many landings queued",
+   "retry_policy": "back off, no retry loop; refresh from current head before resolving if it advances",
+   "refusal_log_mtime_utc": "2026-12-12T20:00:50.426760+00:00",
+   "admitted": false
+  }
+ ]
+}

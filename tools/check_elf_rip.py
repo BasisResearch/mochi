@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check map_init's linked RIP-relative callback and class-slot references."""
+"""Check linked RIP-relative code and writable-data references."""
 
 import argparse
 import json
@@ -15,24 +15,30 @@ FORMS = {
     "foreach": bytes.fromhex("48 8d 35"),
     "finalizer": bytes.fromhex("48 8d 3d"),
     "class": bytes.fromhex("48 89 05"),
+    "once": bytes.fromhex("48 8d 3d"),
 }
+
+DATA_WIDTHS = {"class": 8, "once": 4}
 
 
 def reference_address(binary, symbol, kind):
-    if kind != "class":
+    if kind not in DATA_WIDTHS:
         address, _ = symbol_range(binary, symbol)
         linked_bytes(binary.read_bytes(), address, 1)
         return address
+    width = DATA_WIDTHS[kind]
     matches = set()
     for row in tool_output("nm", "--defined-only", "-P", "-S", "--", binary).splitlines():
         fields = row.split()
         if len(fields) == 4 and fields[0] == symbol and fields[1] in ("B", "b", "D", "d"):
             matches.add((int(fields[2], 16), int(fields[3], 16)))
     if len(matches) != 1:
-        raise ValueError("expected one sized writable class-slot symbol")
+        raise ValueError(f"expected one sized writable {kind} symbol")
     address, size = matches.pop()
-    if size != 8:
-        raise ValueError("class slot must have exactly eight bytes")
+    if size != width:
+        raise ValueError(f"{kind} symbol must have exactly {width} bytes")
+    if kind == "once" and address % 4:
+        raise ValueError("once control must have four-byte alignment")
     elf = binary.read_bytes()
     # linked_bytes validates the ELF header before this routine is called.
     header = struct.unpack_from("<16sHHIQQQIHHHHHH", elf)
@@ -40,14 +46,43 @@ def reference_address(binary, symbol, kind):
     segments = 0
     for index in range(phnum):
         segment = struct.unpack_from("<IIQQQQQQ", elf, phoff + index * phentsize)
-        segment_kind, flags, _, start, _, _, length, _ = segment
+        segment_kind, flags, offset, start, _, filesz, length, _ = segment
         if segment_kind == 1 and start <= address < start + length:
-            if flags & 7 != 6 or address + 8 > start + length:
-                raise ValueError("class slot must fit readable writable data memory")
+            if flags & 7 != 6 or address + width > start + length:
+                raise ValueError(f"{kind} symbol must fit readable writable data memory")
+            if filesz > length or offset + filesz > len(elf):
+                raise ValueError("invalid writable load segment")
+            if kind == "once":
+                initial = [elf[offset + address + i - start]
+                           if address + i < start + filesz else 0 for i in range(width)]
+                if any(initial):
+                    raise ValueError("once control must have an initial zero ELF image")
             segments += 1
     if segments != 1:
-        raise ValueError("expected exactly one load segment for the class slot")
+        raise ValueError(f"expected exactly one load segment for the {kind} symbol")
     return address
+
+
+def check_reference(binary, symbol, offset, kind, target_symbol):
+    address, size = symbol_range(binary, symbol)
+    if not 0 <= offset <= size - 7:
+        raise ValueError("RIP-relative instruction extends beyond the sized symbol")
+    address += offset
+    raw = linked_bytes(binary.read_bytes(), address, 7)
+    if raw[:3] != FORMS[kind]:
+        raise ValueError("RIP-relative opcode or register fields differ")
+    target = (address + 7 + struct.unpack_from("<i", raw, 3)[0]) % (1 << 64)
+    if target != reference_address(binary, target_symbol, kind):
+        raise ValueError("RIP-relative displacement reaches a different symbol")
+    decoded, rows = disassembled_rows(binary, address, 7)
+    if decoded != raw or len(rows) != 1 or rows[0]["target"] is not None:
+        raise ValueError("objdump disagrees with the RIP-relative instruction bytes")
+    listing = tool_output("objdump", "-d", f"--start-address={address:#x}",
+                          f"--stop-address={address + 7:#x}", "--", binary)
+    references = re.findall(r"#\s*([0-9a-fA-F]+) <([^>]+)>", listing)
+    if [(int(value, 16), label) for value, label in references] != [(target, target_symbol)]:
+        raise ValueError("objdump disagrees with the linked RIP-relative symbol")
+    return raw, rows, target
 
 
 def main():
@@ -61,24 +96,7 @@ def main():
     parser.add_argument("objdump_out", type=Path)
     args = parser.parse_args()
     try:
-        address, size = symbol_range(args.elf, args.symbol)
-        if not 0 <= args.offset <= size - 7:
-            raise ValueError("RIP-relative instruction extends beyond the sized symbol")
-        address += args.offset
-        raw = linked_bytes(args.elf.read_bytes(), address, 7)
-        if raw[:3] != FORMS[args.kind]:
-            raise ValueError("RIP-relative opcode or register fields differ")
-        target = (address + 7 + struct.unpack_from("<i", raw, 3)[0]) % (1 << 64)
-        if target != reference_address(args.elf, args.target, args.kind):
-            raise ValueError("RIP-relative displacement reaches a different symbol")
-        decoded, rows = disassembled_rows(args.elf, address, 7)
-        if decoded != raw or len(rows) != 1 or rows[0]["target"] is not None:
-            raise ValueError("objdump disagrees with the RIP-relative instruction bytes")
-        listing = tool_output("objdump", "-d", f"--start-address={address:#x}",
-                              f"--stop-address={address + 7:#x}", "--", args.elf)
-        references = re.findall(r"#\s*([0-9a-fA-F]+) <([^>]+)>", listing)
-        if [(int(value, 16), label) for value, label in references] != [(target, args.target)]:
-            raise ValueError("objdump disagrees with the linked RIP-relative symbol")
+        raw, rows, target = check_reference(args.elf, args.symbol, args.offset, args.kind, args.target)
     except (OSError, ValueError, struct.error, subprocess.CalledProcessError) as error:
         parser.exit(1, f"{args.symbol}+{args.offset}: {error}\n")
     args.bytes_out.write_bytes(raw)

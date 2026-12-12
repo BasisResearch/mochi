@@ -91,7 +91,7 @@ theorem snapshotB_core (v : FView) (W : WorkspaceB) (cid : ChangeId) (deps : Lis
       | rfl
       | (funext b e; rcases e with ⟨f, p, k, _ | old⟩ <;> dsimp only <;> cases (firstMap W)[p]? <;> rfl)
       | congr 1)
-  all_goals sorry
+
 
 /-- The entries with their lines mapped by `g`. -/
 def convE {α β : Type} (g : α → β) (e : Tree.Inode × List String × Bool × Option α) :

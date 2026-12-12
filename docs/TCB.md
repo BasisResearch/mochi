@@ -205,7 +205,22 @@ reads, which is why the read set counts opens.
 | `readRequest` | Reads one HTTP request from stdin: byte by byte until `Http.headEnd` finds the blank line (at most 64 KiB), `Http.parseHead` for the head, then exactly `Content-Length` bytes (at most 1 GiB). Malformed, oversized or short requests get a 400/413 response. |
 | `send` | Writes response bytes to stdout and flushes. |
 | `interp` | Interprets the proved machine `Remote.pNext`: `call` → `sys`; `emit`/`recv` → continue; `deliver p` → `performAll p.server`, then `send (Http.render route p.reply)`; `fail r` → send `r`, exit 1; `done` → exit 0. It decides nothing: when to reply (only after `ack` for a batch, `deliver_acked`) is the machine's. |
-| `main` | `readRequest`; `Http.route`; for routes without a request, sends the response at once; refuses if there is no `.mochi`; otherwise takes the store lock (`lockStore`), reads the checkpoint `.mochi/head` and the clock, runs `interp` with `mk` = `Remote.plan now ck req` from `Remote.pInit`, and releases the lock. |
+| `main` | `readRequest`; `Http.route`; for routes without a request, sends the response at once; rejects land/resolve files through the proved `Remote.TextGate.refusal` before taking the store lock or entering the store protocol; refuses if there is no `.mochi`; otherwise takes the store lock (`lockStore`), reads the checkpoint `.mochi/head` and the clock, runs `interp` with `mk` = `Remote.plan now ck req` from `Remote.pInit`, and releases the lock. |
+
+The source-text admission rule is pure Lean in `Mochi/Search/NoSorryText.lean`
+and `Mochi/Remote/TextGate.lean`. `fileCheck_eq_scriptFileRule` equates the
+accumulator implementation with the recursive transcription of
+`tools/no_sorry_text.py`, including universal newlines, comment/string erasure,
+Unicode token boundaries, first-match search, and the script's admit-identifier
+exception. `fileFinding_utf8` connects decoded bytes to that rule;
+`findingB_eq` and `refusalB_eq` cover both request representations.
+`guard_rejected` gives no batch, no server actions and the refusal reply.
+The shell's early return before invoking the protocol remains trusted shell
+control flow, exercised by `tools/no_sorry_text_server_test.py` in both modes.
+Unicode word/space ranges are pinned to CPython Unicode 16.0.0 and checked
+at every code point by `tools/no_sorry_text_test.py`; Python itself is not
+part of the Lean proof. Invalid UTF-8 Lean source is refused explicitly
+(the script reads invalid bytes with replacement instead).
 
 Trusted around it: systemd socket activation (one process per connection,
 the connection as stdin/stdout, cwd `/srv/mochi`, user `mochi`), Caddy (TLS
@@ -220,7 +235,7 @@ forge page). `tools/remote/inetd.py` is a test harness, not shipped.
 | Function | What it does |
 | --- | --- |
 | `worker` | Interprets the proved daemon machine `Remote.dNext` with `mk = Remote.planOn` on one thread. `call` → `sys`; `emit`/`recv` → continue; `wait` → take the next landing job from the queue, set `planning` (start time, resident memory), compute the next state (which computes the plan) on its own task, then clear `planning`. For a landing (`planSnapT` names its state) the plan is computed in a forked child under its own caps (below) and the machine is stepped with it as a constant planner (`waitStep_const`); `--plan-in-process` plans in the daemon as before. If that took longer than `landHardMs`, it answers "not landed" and stays at the waiting state, which is the machine without that step. `publish S` → set the snapshot reference; `deliver p S` → `performAll p.server`, set the snapshot, answer the job with `Http.render`; `refuse r` → answer the job with `r`; `done` → answer, exit 1 (systemd restarts; boot recovers). It never chooses when to reply: replies come from `deliver`, after `ack` for a batch (`daemon_acked`). |
-| `handle` | One connection. Reads the head with `recvBy` (by `headMs`, at most `headBytes`), `Http.parseHead`, `checkHead` (411/401/413 before any body byte), `admit` (503 when the class is full), then reads exactly `Content-Length` body bytes by a deadline (`bodyGraceMs` + length / `bodyRate`). `Http.route`/`reqOf`, then: an agent request on the landing route goes to the worker's queue and waits for its answer; anything else is `serveRead`. |
+| `handle` | One connection. Reads the head with `recvBy` (by `headMs`, at most `headBytes`), `Http.parseHead`, `checkHead` (411/401/413 before any body byte), `admit` (503 when the class is full), then reads exactly `Content-Length` body bytes by a deadline (`bodyGraceMs` + length / `bodyRate`). `Http.route`/`reqOf`, then `Remote.TextGate.refusalB` checks supplied land/resolve source bytes before queueing or planning; an accepted agent request on the landing route goes to the worker's queue and waits for its answer; anything else is `serveRead`. |
 | `serveRead` | Takes the current snapshot, computes `Http.render rt (planOn now req S).reply` on its own task, answers it, or `503` at `readSoftMs`. The read slot is held until the computation ends. |
 | `watchdog` | Every 100 ms. A landing still being planned in the daemon (in-process: `--plan-in-process`, or no child could be forked) past `landHardMs`, or whose resident memory grew by more than `landMemBytes` (Linux `/proc/self/statm`; none on macOS), is answered "not landed", and the daemon exits 75. Such a landing has had no system call of its own: the cap applies only while `planning` is set, before the machine is stepped on the plan. A read running past `readHardMs` also makes it exit 75. A stop is a crash for T10 (`daemon_run`), so acknowledged landings survive and the restart rebuilds the cache (`daemon_snaps`, `restart_extends`; checked by `daemon_crash_test.sh`). |
 | `acceptLoop`, `serve` | Takes the store lock for the daemon's life, reads the token file, starts the worker and waits for the first published snapshot (boot and recovery), starts the watchdog, listens on 127.0.0.1 (`Std.Async.TCP`, libuv), and admits connections (`admitConn`, else 503 at once). `limitsOf` reads overrides of `Limits` from the command line. |
@@ -1060,6 +1075,28 @@ load/subtraction effects are kernel-checked. Equality with the saved canary
 sets ZF and clears the subtraction result. The byte gate locates both quoted
 instructions within the constructor and checks their complete instruction
 boundaries, segment, operand address and registers against objdump.
+
+`open_epilogue_loaded` proves all nine normal-return instructions in both
+emitted Linux frame layouts. They load the saved canary, execute its TLS
+subtraction and conditional branch, restore the complete stack and four saved
+registers and return the unchanged full IO result pointer through the complete
+saved return word. `OpenReturnStack` states the live original caller words.
+The saved and live canary words must agree. The complete thirty-seven-byte
+suffix and every instruction AST are cross-checked against each ELF. The
+constructor body and its error paths still require composition with this
+return theorem and the Linux/runtime contracts.
+
+`open_prologue_loaded` proves all eleven fetched constructor entry instructions
+before `pthread_once`, for both frame sizes and arbitrary signed 32-bit linked
+displacements. The four actual saves provide `OpenReturnStack`. Selected
+caller RAM, code and TLS bytes survive the writes under the explicit frame
+separation conditions. The entry copies the live canary to its actual stack
+slot, retains the path in RBP and passes the exact linked `map_init` and
+`map_once` pointers. The complete fifty-one-byte entry is cross-checked with
+its two independently verified RIP targets. The once-control symbol occupies
+four aligned writable bytes with an initial zero ELF image. The entry and
+return gates require the same frame size. The library call, constructor body,
+error paths and final whole-function composition remain pending.
 
 The listed Kraken and `MochiMmap` model files define the assumed x86-64
 instruction, RAM and Lean runtime representation model. Their associated

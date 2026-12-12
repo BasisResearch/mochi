@@ -1,3 +1,5 @@
+import MochiMmap.OpenPrologue
+import MochiMmap.OpenEpilogue
 import MochiMmap.Canary
 import MochiMmap.InitCode
 import MochiMmap.SlicePayloadCode
@@ -137,6 +139,11 @@ def compareOne (item : Int64 × Decoded) (row : Row) : Except String Unit := do
             throw s!"AST mismatch at {row.pc}\nexpected {repr instruction}\nobjdump {repr actual}"
       | _ => throw s!"instruction parse mismatch at {row.pc}"
 
+def compareFs (item : Int64 × Decoded) (row : Row) : Except String Unit := do
+  unless (row.text.splitOn "%fs:").length == 2 do
+    throw "expected exactly one FS segment override"
+  compareOne item { row with text := row.text.replace "%fs:" "" }
+
 def main (args : List String) : IO Unit := do
   let (symbol, path, tailDump) ← match args with
     | [symbol, path] => pure (symbol, path, none)
@@ -150,11 +157,24 @@ def main (args : List String) : IO Unit := do
     | ["init_rip_finalizer", path, dump] => pure ("init_rip_finalizer", path, some dump)
     | ["init_rip_class", path, dump] => pure ("init_rip_class", path, some dump)
     | ["init_register_call", path, dump] => pure ("init_register_call", path, some dump)
+    | ["open_prologue_small", path, dump] => pure ("open_prologue_small", path, some dump)
+    | ["open_prologue_large", path, dump] => pure ("open_prologue_large", path, some dump)
     | ["finalize_munmap_call", path, dump] => pure ("finalize_munmap_call", path, some dump)
     | ["finalize_free_empty", path, dump] => pure ("finalize_free_empty", path, some dump)
     | ["finalize_free_nonempty", path, dump] => pure ("finalize_free_nonempty", path, some dump)
     | _ => throw (IO.userError "expected symbol, objdump JSON, and optional relocated bytes")
   let bytes ← match symbol with
+    | "open_prologue_small" | "open_prologue_large" => do
+        let some dump := tailDump | throw (IO.userError "constructor prologue bytes required")
+        let bytes := (← IO.FS.readBinFile dump).toList
+        unless bytes.length == 51 do throw (IO.userError "constructor prologue length differs")
+        let [ia,ib,ic,iz] := (bytes.drop 9).take 4 | throw (IO.userError "init displacement bytes missing")
+        let [oa,ob,oc,oz] := (bytes.drop 47).take 4 | throw (IO.userError "once displacement bytes missing")
+        unless bytes == openPrologueBytes (symbol == "open_prologue_large") ia ib ic iz oa ob oc oz do
+          throw (IO.userError "constructor prologue opcode or operand fields differ")
+        pure bytes
+    | "open_epilogue_small" => pure (openEpilogueBytes false)
+    | "open_epilogue_large" => pure (openEpilogueBytes true)
     | "open_canary_load" => pure canaryLoadBytes
     | "open_canary_sub" => pure canarySubBytes
     | "slice_vmovq" => pure vectorMovqBytes
@@ -223,9 +243,7 @@ def main (args : List String) : IO Unit := do
     let some (decoded,[]) := Encoding.decodeG 0 0 bytes
       | throw (IO.userError "canary decoder rejected the quoted bytes")
     let #[row] := rows | throw (IO.userError "canary instruction count differs")
-    unless (row.text.splitOn "%fs:").length == 2 do
-      throw (IO.userError "expected exactly one FS segment override")
-    IO.ofExcept (compareOne (0,decoded) { row with text := row.text.replace "%fs:" "" })
+    IO.ofExcept (compareFs (0,decoded) row)
     IO.println s!"{symbol}: objdump boundary, FS segment and scalar operands agree"
     return
   if symbol == "slice_vmovq" || symbol == "slice_vpunpcklqdq" || symbol == "slice_vmovdqu" then
@@ -242,12 +260,19 @@ def main (args : List String) : IO Unit := do
     IO.ofExcept (compareLegacyVector decoded row)
     IO.println s!"{symbol}: objdump boundary and legacy vector operands agree"
     return
-  let some listing := Encoding.scanF bytes.length 0 bytes
+  let epilogue := symbol == "open_epilogue_small" || symbol == "open_epilogue_large"
+  let prologue := symbol == "open_prologue_small" || symbol == "open_prologue_large"
+  let tlsOffset : Option Int64 := match symbol with
+    | "open_epilogue_small" | "open_epilogue_large" => some 8
+    | "open_prologue_small" | "open_prologue_large" => some 24
+    | _ => none
+  let some listing := (if epilogue || prologue then Encoding.scanG 0 bytes.length 0 bytes
+      else Encoding.scanF bytes.length 0 bytes)
     | throw (IO.userError "decoder rejected the quoted bytes")
   unless rows.size == listing.length do throw (IO.userError "instruction count differs")
   let mut mutants := 0
   for (item, row) in listing.zip rows.toList do
-    IO.ofExcept (compareOne item row)
+    IO.ofExcept (if tlsOffset == some item.1 then compareFs item row else compareOne item row)
     if let .branch condition target := item.2.kind then
       for cc in [CondCode.o, .no, .c, .nc, .z, .nz, .be, .a, .s, .ns, .p, .np, .l, .ge, .le, .g] do
         if condition != some cc then

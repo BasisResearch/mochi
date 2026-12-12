@@ -1,4 +1,5 @@
 import Mochi.Remote.Http
+import Mochi.Remote.TextGate
 import Mochi.Remote.Proc
 import Mochi.Remote.Daemon
 import Mochi.Remote.HotPlan
@@ -123,6 +124,10 @@ def oneShot : IO UInt32 := do
     | none => send (Http.render rt (.fail "")); return 0
     | some (.error m) => send (Http.render rt (.fail m)); return 1
     | some (.ok req) =>
+      -- The proved source-text rule runs before entering the store protocol.
+      if let some reply := Mochi.Remote.TextGate.refusal req then
+        send (Http.render rt reply)
+        return 1
       unless ← (mochiDir : System.FilePath).isDir do
         send (Http.render rt (.fail "the server has no store\n")); return 1
       let lock ← lockStore
@@ -790,6 +795,11 @@ def handle (d : Daemon) (c : TCP.Socket.Client) : IO Unit := do
       | none => sendClose c (Http.render rt (.fail ""))
       | some (.error m) => sendClose c (Http.render rt (.fail m))
       | some (.ok reqB) =>
+        -- Inspect the supplied bytes before queueing land or resolve. In particular,
+        -- this also applies with absent/stale elaborated facts and to dead tactics.
+        if let some reply := Mochi.Remote.TextGate.refusalB reqB then
+          sendClose c (Http.render rt reply)
+          return
         let req := reqB.light
         match cls, reqB with
         | .land, .agent .. =>

@@ -1,3 +1,5 @@
+import MochiMmap.OpenPrologue
+import MochiMmap.OpenEpilogue
 import MochiMmap.Canary
 import MochiMmap.InitCode
 import MochiMmap.SlicePayloadBytes
@@ -56,3 +58,7 @@ def main (args : List String) : IO Unit := do
   IO.FS.writeBinFile (dir / "init-class-client.bin") ⟨initClassClientBytes.toArray⟩
   IO.FS.writeBinFile (dir / "canary-load.bin") ⟨canaryLoadBytes.toArray⟩
   IO.FS.writeBinFile (dir / "canary-sub.bin") ⟨canarySubBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "open-epilogue-small.bin") ⟨(openEpilogueBytes false).toArray⟩
+  IO.FS.writeBinFile (dir / "open-epilogue-large.bin") ⟨(openEpilogueBytes true).toArray⟩
+  IO.FS.writeBinFile (dir / "open-prologue-small.bin") ⟨(openPrologueBytes false 0 0 0 0 0 0 0 0).toArray⟩
+  IO.FS.writeBinFile (dir / "open-prologue-large.bin") ⟨(openPrologueBytes true 0 0 0 0 0 0 0 0).toArray⟩

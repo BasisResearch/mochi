@@ -1,6 +1,7 @@
 import Mochi.Remote.DaemonT
 import Mochi.Remote.PlanTabI
 import Mochi.Hot.RefreshR
+import Mochi.Hot.ResolveS
 
 /-!
 # C27-S4: the daemon's planners on the lazy-objects snapshot

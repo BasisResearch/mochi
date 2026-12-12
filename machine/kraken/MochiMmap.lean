@@ -154,3 +154,11 @@ import MochiMmap.InitPublish
 import MochiMmap.InitAll
 
 import MochiMmap.Canary
+import MochiMmap.CanaryCheck
+import MochiMmap.OpenReturn
+import MochiMmap.OpenEpilogue
+import MochiMmap.CanaryBase
+import MochiMmap.OpenSave
+import MochiMmap.OpenSavedStack
+import MochiMmap.OpenPrepare
+import MochiMmap.OpenPrologue
