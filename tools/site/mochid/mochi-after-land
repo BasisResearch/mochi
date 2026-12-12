@@ -27,6 +27,10 @@ CDIR=${MOCHI_SITE_CACHE:-/var/cache/mochi-site}; CACHE=
 [ -d "$CDIR" ] && [ -w "$CDIR" ] && CACHE="--cache $NAME=$CDIR/$NAME.json"
 # mochi's page carries every change file; a big imported history (cove: 16,900 changes) the last 500
 CAP=-1; [ "$NAME" = mochi ] || CAP=500
+# a big imported history is built from the store's mapped tables (forge_site.py --disk,
+# `mochi forge site-disk`, C16-R-disk): Cove under 1 GB, where loading the store needs 20 GB.
+# mochi keeps its diff cache (site-inc), which recomputes only new changes
+DISK=; [ "$NAME" = mochi ] || DISK="--disk $NAME"
 stamp() { stat -c '%s %Y' "$STORE/.mochi/log"; }
 exec 9>>"$WWW/.site-lock"; flock 9
 while :; do
@@ -46,7 +50,7 @@ while :; do
   # each mochi call capped below the unit's MemoryMax (24G), so one that outgrows it fails alone
   if (cd "$S" && MOCHI_BIN=$SITEBIN MOCHI_CALL_CAP=${MOCHI_CALL_CAP:-20G} python3 "$SRC/tools/forge_site.py" "$B" $specs \
       --title "Mochi forge" --clone "$NAME=$URL" --api "$NAME=$URL" --changes $CAP \
-      --daemon "$NAME=http://127.0.0.1:$PORT" $CACHE >/dev/null); then
+      --daemon "$NAME=http://127.0.0.1:$PORT" $CACHE $DISK >/dev/null); then
     if [ "$NAME" = mochi ]; then cat > "$B/forge.html" <<'HTML'
 <!doctype html>
 <meta charset="utf-8">

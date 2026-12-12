@@ -1,5 +1,6 @@
 import Mochi.Impl.Fast.Ckpt
 import Mochi.Impl.BCodec
+import Mochi.Impl.BCodecF
 
 /-!
 # The checkpoint over `ByteArray`

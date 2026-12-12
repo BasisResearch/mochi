@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check a linked near-jump field against its runtime symbol and objdump."""
+"""Check a linked E8/E9 field against its target symbol and objdump."""
 
 import argparse
 import json
@@ -36,26 +36,29 @@ def main():
     parser.add_argument("target")
     parser.add_argument("bytes_out", type=Path)
     parser.add_argument("objdump_out", type=Path)
+    parser.add_argument("--call", action="store_true", help="check an E8 call")
     args = parser.parse_args()
     try:
+        kind = "call" if args.call else "jump"
         address, size = symbol_range(args.elf, args.symbol)
         if not 0 <= args.offset <= size - 5:
-            raise ValueError("near jump extends beyond the sized symbol")
+            raise ValueError(f"near {kind} extends beyond the sized symbol")
         address += args.offset
         raw = linked_bytes(args.elf.read_bytes(), address, 5)
-        if raw[0] != 0xe9:
-            raise ValueError("expected an unprefixed E9 near jump")
+        opcode = 0xe8 if args.call else 0xe9
+        if raw[0] != opcode:
+            raise ValueError(f"expected unprefixed opcode {opcode:02x}")
         target = (address + 5 + struct.unpack_from("<i", raw, 1)[0]) % (1 << 64)
         if target not in target_addresses(args.elf, args.target, target):
-            raise ValueError(f"near jump does not target {args.target} or its PLT entry")
+            raise ValueError(f"near {kind} does not target {args.target} or its PLT entry")
         decoded, rows = disassembled_rows(args.elf, address, 5)
         if decoded != raw or len(rows) != 1 or rows[0]["target"] != target - address:
-            raise ValueError("objdump disagrees with the near-jump bytes or target")
+            raise ValueError(f"objdump disagrees with the near-{kind} bytes or target")
     except (OSError, ValueError, struct.error, subprocess.CalledProcessError) as error:
         parser.exit(1, f"{args.symbol}+{args.offset}: {error}\n")
     args.bytes_out.write_bytes(raw)
     args.objdump_out.write_text(json.dumps(rows) + "\n")
-    print(f"{args.symbol}+{args.offset}: linked near jump and objdump target {args.target} at {target:#x}")
+    print(f"{args.symbol}+{args.offset}: linked near {kind} and objdump target {args.target} at {target:#x}")
 
 
 if __name__ == "__main__":

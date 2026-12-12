@@ -210,9 +210,13 @@ has "$out" '"dropped":\[{"id":"'"$F"'","path":"F.txt","changes":\[5\]}\]'
 run $M conflicts; code 4; has "$out" "$F dropped edits: F.txt"; has "$out" "+ a3"
 run $M workspace new s --base head; code 0
 printf 'a123\nb\n' > ws/s/F.txt
-run $M resolve L5 L6 --workspace s --json; code 5; has "$out" '"open":\["L5","L6"\]'          # nothing read
+# nothing read by s, but a resolve reads what the landings it names read (C27-R-resolve-noread):
+# L6 closes; L5 stays open on its dropped edits, and the reply says so (C27-R-open-why)
+run $M resolve L5 L6 --workspace s --json; code 5; has "$out" '"resolved":\["L6"\],"open":\["L5"\]'
+has "$out" '"open_by":{"L5":\["'"$F"'"\]}'
 echo F.txt > ws/s/.mochi/reads
-run $M resolve L5 L6 --workspace s --json; code 5; has "$out" '"open":\["L5"\]'     # 5's edits: still dropped
+run $M resolve L5 --workspace s; code 5; has "$out" "still open: L5 (on $F)"     # 5's edits: still dropped
+run $M conflicts; has "$out" "  open on: $F (name each F id with L5 in one mochi resolve)"
 run $M resolve "$F" L5 --workspace s --json; code 0; has "$out" '"resolved":\["'"$F"'","L5"\]'
 run $M conflicts; code 0      # s saw 5 and named F: the dropped edits are decided
 # the re-created file's old inode stays conflicted but is not in main's tree:

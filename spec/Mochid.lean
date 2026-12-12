@@ -807,7 +807,8 @@ def limitsOf (args : List String) : Limits :=
     headMs := (flagNat args "--head-ms").getD L.headMs
     readSoftMs := (flagNat args "--read-soft-ms").getD L.readSoftMs
     readHardMs := (flagNat args "--read-hard-ms").getD L.readHardMs
-    landHardMs := (flagNat args "--land-hard-ms").getD L.landHardMs }
+    landHardMs := (flagNat args "--land-hard-ms").getD L.landHardMs
+    landMemBytes := ((flagNat args "--land-mem-mb").map (· * 1024 * 1024)).getD L.landMemBytes }
 
 def tokenFile (args : List String) : Option String :=
   match args.dropWhile (· != "--token-file") with

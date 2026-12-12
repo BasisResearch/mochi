@@ -1,0 +1,164 @@
+import Mochi.Foot.LandRead
+import Mochi.Foot.ReplyScan
+import Mochi.Hot.StaleG
+
+/-! Landing report through mapped reads. Equality is to the existing
+hot report for any invariant state with the loader cache shape; it does
+not require a reference-store witness. Fallback scans discard each compact
+change after producing its metadata or witness. -/
+namespace Mochi.Foot.ReportRd
+open Mochi Mochi.Impl Mochi.Impl.Cli Mochi.Impl.Fast Mochi.Impl.Agent
+
+def ids (R : Rd) (i : ChangeId) (p : Path) : List Nat :=
+  ((R.obj i).map fun o => (atKey o.edits p).map (·.id)).getD []
+
+theorem treeIds_eq {R : Rd} {st : FState} (hR : R.Agrees st) (C : CacheShape st)
+    (i : ChangeId) : ids R i [] = st.treeIds.getD i [] := by
+  rw [Std.HashMap.getD_eq_getD_getElem?, C.treeIds]
+  simp only [ids, hR.obj]
+  rfl
+
+theorem lineIds_eq {R : Rd} {st : FState} (hR : R.Agrees st) (I : st.Inv) (C : CacheShape st)
+    (i : ChangeId) (k : String) (ks : List String) : ids R i (k :: ks) = st.lineIds i (k :: ks) := by
+  unfold ids
+  rw [hR.obj]
+  cases ho : st.changes[i]? with
+  | some o => exact (I.lineIds i o ho k ks).symm
+  | none =>
+    have hc := C.lineOps i
+    rw [ho] at hc
+    simp only [Option.map_none] at hc
+    unfold FState.lineIds
+    rw [Std.HashMap.getD_eq_getD_getElem?, hc]
+    rfl
+
+def base (R : Rd) (i : ChangeId) (p : Path) : List Nat :=
+  sortIds (((R.anc i).getD {}).toList.flatMap fun c => ids R c p)
+
+theorem base_eq {R : Rd} {st : FState} (hR : R.Agrees st) (I : st.Inv) (C : CacheShape st)
+    (i : ChangeId) : base R i = st.base i := by
+  have ha : (R.anc i).getD {} = st.env.anc.getD i {} := by
+    rw [hR.anc, Std.HashMap.getD_eq_getD_getElem?]
+  funext p
+  unfold base FState.base
+  rw [ha]
+  cases p with
+  | nil => simp only [treeIds_eq hR C]
+  | cons k ks => simp only [lineIds_eq hR I C]
+
+def expand (R : Rd) (o : CObj) : Change Mochi.Impl.R :=
+  ⟨o.id, o.deps, expandEditsF (base R o.id) ∅ o.edits, o.reads, o.info⟩
+
+theorem expand_eq {R : Rd} {st : FState} (hR : R.Agrees st) (I : st.Inv) (C : CacheShape st)
+    (o : CObj) : expand R o = expandF st o := by
+  simp only [expand, expandF, base_eq hR I C]
+
+def change (R : Rd) (cid : ChangeId) : Option (Change Mochi.Impl.R) :=
+  (R.obj cid).map (expand R)
+
+theorem change_lookup {st : FState} (I : st.Inv) (cid : ChangeId) :
+    changeOf st cid = st.changes[cid]?.map (expandF st) := by
+  cases ho : st.changes[cid]? with
+  | some o => exact changeOf_some I ho
+  | none =>
+    cases hc : changeOf st cid with
+    | none => rfl
+    | some c =>
+      have hm := (I.ordMem cid).1 (changeOf_mem I hc).1
+      rw [Std.HashMap.contains_eq_isSome_getElem?, ho] at hm
+      cases hm
+
+theorem change_eq {R : Rd} {st : FState} (hR : R.Agrees st) (I : st.Inv) (C : CacheShape st)
+    (cid : ChangeId) : change R cid = changeOf st cid := by
+  rw [change_lookup I]
+  simp only [change, hR.obj]
+  rw [show expand R = expandF st from funext (expand_eq hR I C)]
+
+def clean (R : Rd) : Path → Bool
+  | [] => (TreeK.flatten ⟨(R.head treePath).treeOps.toList⟩).isSome
+  | p@(_ :: _) => (ReplyRd.flat R (R.head p).asLines).isSome
+
+theorem clean_eq {R : Rd} {st : FState} (hR : R.Agrees st) : clean R = headClean st := by
+  funext p
+  cases p <;> simp only [clean, headClean, hR.head, ReplyRd.flat_eq hR]
+
+def lin (R : Rd) : Array Bool :=
+  (R.main.toList.foldl (fun (p : List ChangeId × Array Bool) i =>
+    (i :: p.1.filter (fun h => !(depsRd R i).contains h),
+     p.2.push (p.1.all fun h => (depsRd R i).contains h))) ([], #[])).2
+
+theorem lin_eq {R : Rd} {st : FState} (hR : R.Agrees st) : lin R = linBits st := by
+  simp only [lin, linBits, hR.main, depsRd_eq hR]
+
+def index (R : Rd) : HotL :=
+  let spos := (R.storeOrder.toList.zipIdx).foldl (fun m (i, k) => m.insert i k)
+    ({} : Std.HashMap ChangeId Nat)
+  let mpos := (R.main.toList.zipIdx).foldl (fun m (i, k) => m.insert i k)
+    ({} : Std.HashMap ChangeId Nat)
+  ⟨R.writers, fun i => spos.getD i 0, fun i => mpos.getD i 0, lin R⟩
+
+theorem index_agrees {R : Rd} {st : FState} (hR : R.Agrees st) : (index R).Agree st := by
+  exact ⟨hR.writers, fun i => by simp only [index, hR.storeOrder]; rfl,
+    fun i => by simp only [index, hR.main]; rfl, lin_eq hR⟩
+
+def staleF (R : Rd) (M : List ChangeId) (c : Change Mochi.Impl.R) : List (ChangeId × List Path) :=
+  let es := ReplyRd.edges R
+  ReplyRd.scan R fun d => if decide (d.id ∈ M) then
+    if c.reads.filter (· ∈ d.writes) ≠ [] ∧ d.id ≠ c.id ∧ reachB es c.id d.id = false then
+      some (d.id, c.reads.filter (· ∈ d.writes))
+    else none
+  else none
+
+theorem staleF_eq (R : Rd) (M : List ChangeId) (c : Change Mochi.Impl.R) :
+    staleF R M c = staleByF (ReplyRd.store R) M c := by
+  simp only [staleF, ReplyRd.edges_eq, ReplyRd.scan_eq, staleByF, List.filterMap_filter]
+
+def stale (R : Rd) (c : Change Mochi.Impl.R) : List (ChangeId × List Path) :=
+  let X := index R
+  let M := R.main.toList.dropLast
+  match c.deps with
+  | [f] =>
+    let k := X.mpos f
+    if M[k]? = some f ∧ X.lin[k]? = some true then
+      staleByH (fun i => (R.obj i).map Mochi.Forge.Thin.expandT) R.writers
+        (fun i => if i = c.id then none else some (X.mpos i)) X.spos (k + 1) (Mochi.Forge.Thin.thin c)
+    else staleF R M (Mochi.Forge.Thin.thin c)
+  | _ => staleF R M (Mochi.Forge.Thin.thin c)
+
+theorem stale_eq {R : Rd} {st : FState} (hR : R.Agrees st) (c : Change Mochi.Impl.R) :
+    stale R c = staleH st (HotIx.build st) c := by
+  have X := index_agrees hR
+  have hget : (fun i => (R.obj i).map Mochi.Forge.Thin.expandT) = ixGet st := by
+    funext i
+    simp only [hR.obj, ixGet]
+  have hw : R.writers = fun p => (HotIx.build st).ix.getD p [] := funext X.ix
+  have hsp := funext X.spos
+  unfold stale staleH
+  dsimp only
+  rw [hsp]
+  simp only [hR.main, mainOf, X.mpos, X.lin, hw, hget,
+    staleF_eq, ReplyRd.store_eq hR]
+  rcases hd : c.deps with _ | ⟨f, _ | ⟨g, ds⟩⟩ <;> rfl
+
+def report (R : Rd) (cid : ChangeId) : Except String (Change Mochi.Impl.R × Report) :=
+  if R.main.toList.getLast? ≠ some cid then .error s!"change {cid} is not the last landing" else
+  match change R cid with
+  | none => .error s!"change {cid} is missing"
+  | some c =>
+    let sb := stale R c
+    let cf := (keys c).filter fun p => !clean R p
+    .ok (c, ⟨flagList (!sb.isEmpty) (!cf.isEmpty), sb, cf⟩)
+
+theorem report_eq {R : Rd} {st : FState} (hR : R.Agrees st) (I : st.Inv) (C : CacheShape st)
+    (cid : ChangeId) : report R cid = (hotRep st cid).map (fun (_, c, r) => (c, r)) := by
+  have hm : R.main.toList = mainOf st := congrArg Array.toList hR.main
+  have hc : change R = changeOf st := funext (change_eq hR I C)
+  have hs : stale R = staleH st (HotIx.build st) := funext (stale_eq hR)
+  unfold report hotRep reportDataOnH
+  rw [hm, hc, hs, clean_eq hR]
+  dsimp only
+  split
+  · rfl
+  · cases changeOf st cid <;> rfl
+
+end Mochi.Foot.ReportRd

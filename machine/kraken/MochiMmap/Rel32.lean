@@ -1,6 +1,7 @@
 module
 
 public import MochiMmap.U64
+public import MochiMmap.DecodeD
 
 @[expose] public section
 namespace Mochi.Machine.Mmap
@@ -26,5 +27,15 @@ theorem rel32_fetch {m : DataMem} (pc : Int64) (a b c d : UInt8)
         ((([a,b,c,d].take 4).mapIdx (fun i b => b.toNat * 256^i)).sum)))⟩ : Decoded) = _
     simp only [Int64.add_zero]
   simpa only [fetchC, show Int64.ofNat 0 = 0 by rfl, Int64.add_zero] using (fetchWith_of_loaded_at decodeC hc 0 (by simp) h)
+
+/-- A relocated direct CALL decoded from its five loaded bytes. -/
+theorem rel32_call_fetch {mem : DataMem} (pc : Int64) (a b c d : UInt8)
+    (hc : BytesAt mem pc.toBitVec [0xe8,a,b,c,d]) :
+    fetchD mem pc = some ⟨5, regular .W64 (.call (.rel (.int64 (rel32Offset a b c d))))⟩ := by
+  have h : fetchAuxWith decodeD (fun i => ([0xe8,a,b,c,d].drop 0)[i]?)
+      (pc+0) 15 [] = some ⟨5, regular .W64 (.call (.rel (.int64 (rel32Offset a b c d))))⟩ := by
+    rfl
+  simpa only [fetchD, show Int64.ofNat 0 = 0 by rfl, Int64.add_zero] using
+    (fetchWith_of_loaded_at decodeD hc 0 (by simp) h)
 
 end Mochi.Machine.Mmap

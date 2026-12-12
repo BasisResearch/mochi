@@ -83,12 +83,18 @@ def main():
     parser.add_argument("elf", type=Path)
     parser.add_argument("symbol")
     parser.add_argument("lean_dump", type=Path, help="raw bytes emitted from the Lean proof constant")
+    parser.add_argument("--offset", type=lambda value: int(value, 0), default=0,
+                        help="start at this byte offset within the sized symbol")
     parser.add_argument("--prefix", action="store_true", help="check the nonempty prefix in the dump")
     parser.add_argument("--objdump-json", type=Path, help="write normalised instruction rows for the AST cross-check")
     args = parser.parse_args()
     try:
         address, size = symbol_range(args.elf, args.symbol)
         expected = args.lean_dump.read_bytes()
+        if not 0 <= args.offset < size:
+            raise ValueError("offset must lie within the sized symbol")
+        address += args.offset
+        size -= args.offset
         if args.prefix:
             if not 0 < len(expected) <= size:
                 raise ValueError("prefix length must lie within the sized symbol")

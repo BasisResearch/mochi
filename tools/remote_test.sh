@@ -41,6 +41,20 @@ both() {
 local:  $lo
 remote: $ro"
 }
+# both5 CMD...: `both` for a resolve that leaves items open (exit 5), where the remote client
+# also prints its hint (stderr) after the reply
+both5() {
+  n=$((n + 1))
+  set +e
+  lo=$(cd L && $M "$@" 2>&1); lrc=$?
+  ro=$(cd C && $M "$@" --remote $URL 2>&1); rrc=$?
+  ro=$(printf '%s\n' "$ro" | grep -v "^hint: the change landed, but the items you named are still open")
+  set -e
+  [ "$lrc" = 5 ] && [ "$rrc" = 5 ] || fail "step $n ($*): exit local $lrc, remote $rrc, expected 5: $lo"
+  [ "$lo" = "$ro" ] || fail "step $n ($*): output differs:
+local:  $lo
+remote: $ro"
+}
 # edit WS: the same edit in both workspaces
 edit() { ws=$1; shift; (cd L/ws/$ws && sh -c "$*"); (cd C/ws/$ws && sh -c "$*"); }
 
@@ -94,6 +108,30 @@ both resolve $L --workspace nrr --json          # no edits, no reads: resolved (
 both conflicts --json
 o=$(cd C && $M conflicts --json --remote $URL)
 echo "$o" | python3 -c "import sys,json; d=json.load(sys.stdin); it=[i for i in (d if isinstance(d,list) else d['items']) if i['id']=='$L']; sys.exit(0 if it and not it[0]['open'] and it[0]['resolved_by'] else 1)" || fail "resolve $L with no edits left it open: $o"
+# C27-R-open-why: a landing whose edits a re-creation dropped stays open after a resolve
+# that names only it, and the reply says which F id keeps it open; naming that id closes it
+both workspace new dq0 --base head
+edit dq0 "printf 'a\nb\n' > dq.txt"
+both land dq0
+for w in dq1 dq2 dq3; do both workspace new $w --base head; done
+edit dq1 "printf 'a1\nb\n' > dq.txt"
+edit dq2 "printf 'a2\nb\n' > dq.txt && echo dq.txt > .mochi/reads"
+both land dq1
+both land dq2                                   # stale and conflicted
+both workspace new dqr --base head
+edit dq3 "printf 'a3\nb\n' > dq.txt && echo dq.txt > .mochi/reads"
+both land dq3                                   # stale and conflicted
+ids() { cd C && $M conflicts --json --remote $URL | python3 -c "import sys,json; d=json.load(sys.stdin); its=d if isinstance(d,list) else d['items']; print(next(i['id'] for i in its if i.get('kind')=='file' and i.get('path')=='dq.txt'), *[i['id'] for i in its if i.get('workspace') in ('dq2','dq3') and i.get('open')])"; }
+set -- $(ids); FQ=$1; L2=$2; L3=$3
+edit dqr "printf 'a12\nb\n' > dq.txt && echo dq.txt > .mochi/reads"
+both5 resolve $FQ $L2 --workspace dqr            # re-creates dq.txt without dq3's edits: dropped
+both workspace new dqs --base head
+edit dqs "printf 'a123\nb\n' > dq.txt && echo dq.txt > .mochi/reads"
+both5 resolve $L3 --workspace dqs                # open on the dropped edits, and it says so
+echo "$ro" | grep -q "still open: $L3 (on $FQ)" || fail "resolve $L3 did not say why it is open: $ro"
+both conflicts --json
+both resolve $FQ $L3 --workspace dqs --json      # names the F id too: closed
+[ "$rrc" = 0 ] || fail "resolve $FQ $L3: exit $rrc: $ro"
 both refresh res                                # the clone tests below land res on the head
 set +e; o=$(cd C && $M blame no/such --remote $URL 2>&1); rc=$?; set -e
 [ "$rc" = 1 ] && echo "$o" | grep -q "no file no/such" || fail "blame of a missing file: $rc $o"

@@ -4,6 +4,8 @@ import Mochi.Forge.HeadDiskRun
 import Mochi.Forge.HistDisk
 import Mochi.Forge.RestDisk
 import Mochi.Forge.LandDisk
+import Mochi.Forge.DiffDiskB
+import Mochi.Forge.PrepP
 import Mochi.Disk.MirrorCli
 import Mochi.Forge.CliText
 import Mochi.Impl.Agent.ResolveReads
@@ -266,7 +268,9 @@ def headDiskM (hist : Bool) (site : Bool := false) (noFlags : Bool := true) : IO
   let prepIO : IO (Option (Mochi.Forge.Site.Prep × Nat)) := do
     let lb ← IO.FS.readBinFile (System.FilePath.mk mochiDir / "log")
     let ob ← IO.FS.readBinFile objF
-    let P := Mochi.Forge.Site.prepB ob lb
+    -- `prepP` is `prep` with its hashing and decoding in parts side by side (`Forge.Site.prepP_eq`)
+    let np := ((← IO.getEnv "MOCHI_DISK_PREP").bind String.toNat?).getD 8
+    let P := Mochi.Forge.Site.prepP np ob lb
     let sp := Mochi.Disk.spanRows 0 P.deps
     let fd := Mochi.Disk.flatDeps P.deps
     let ok := Mochi.Forge.Site.fitsB (Mochi.Disk.ixCells P.ix) && decide ((Mochi.Disk.ixCells P.ix).length < 256 ^ 8) &&
@@ -330,13 +334,39 @@ def headDiskM (hist : Bool) (site : Bool := false) (noFlags : Bool := true) : IO
     -- files' paths from the head tree (`Forge.HeadRun.files_treeH`: `Repo.files`)
     let capP := ((← IO.getEnv "MOCHI_DISK_FILES").bind String.toNat?).getD 4000
     let isMain := (Std.HashSet.ofList P.main).contains
-    let mut c : Mochi.Forge.Site.CacheS := ⟨{}, {}, 0, {}⟩
-    for i in L do
-      if isMain i then
-        let r := Mochi.Forge.Site.step V pm cap capT capP c i
+    -- (`Forge.Site.diffsDCP_eq`: the past as the ancestor bits, one lookup, not a fold per change,
+    -- and each page's change decoded once).
+    -- The main changes are cut into `MOCHI_DISK_JOBS` parts (`cutN_flatten`), each written by its
+    -- own worker from empty caches to a file, and the files copied out in the parts' order: the
+    -- pages are the whole pass's (`Forge.Site.diffsDCP_split`).
+    let jobs := ((← IO.getEnv "MOCHI_DISK_JOBS").bind String.toNat?).getD 1
+    let part (l : List Mochi.ChangeId) (h : IO.FS.Stream) : IO Unit := do
+      let mut c : Mochi.Forge.Site.CacheS := ⟨{}, {}, 0, {}⟩
+      for i in l do
+        let r := Mochi.Forge.Site.stepP V H.pb pm cap capT capP c i
         c := r.1
         if let some j := r.2 then
-          out.write (Mochi.Forge.Site.lineSF j).toUTF8
+          h.write (Mochi.Forge.Site.lineSF j).toUTF8
+    let parts := Mochi.Forge.Site.cutN (max jobs 1) (L.filter isMain)
+    if parts.length ≤ 1 then
+      part (L.filter isMain) out
+    else
+      let dir ← IO.FS.createTempDir
+      try
+        let ts ← parts.zipIdx.mapM fun (l, k) => IO.asTask (prio := .dedicated) do
+          let f := dir / s!"part{k}"
+          IO.FS.withFile f .write fun h => part l (IO.FS.Stream.ofHandle h)
+          pure f
+        for t in ts do
+          let f ← IO.ofExcept (← IO.wait t)
+          IO.FS.withFile f .read fun h => do
+            repeat
+              let b ← h.read (1048576 : USize)
+              if b.isEmpty then break
+              out.write b
+          IO.FS.removeFile f
+      finally
+        IO.FS.removeDirAll dir
     out.flush
     errS.putStr s!"site-disk: done {(← IO.monoMsNow) - t0} ms\n"
     return 0

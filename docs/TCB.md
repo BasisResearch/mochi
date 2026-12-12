@@ -44,8 +44,14 @@ tools/site/mochid/publish-clients.sh
 tools/site/mochid/deploy.sh
 machine/kraken/MochiMmap/Decode.lean
 machine/kraken/MochiMmap/DecodeC.lean
+machine/kraken/MochiMmap/DecodeD.lean
 machine/kraken/MochiMmap/Machine.lean
 machine/kraken/MochiMmap/Execute.lean
+machine/kraken/MochiMmap/Executor.lean
+machine/kraken/MochiMmap/U64Executor.lean
+machine/kraken/MochiMmap/NatRuntime.lean
+machine/kraken/MochiMmap/ByteArrayABI.lean
+machine/kraken/MochiMmap/ByteReturn.lean
 machine/kraken/MochiMmap/Rules.lean
 machine/kraken/MochiMmap/U8Spec.lean
 machine/kraken/MochiMmap/U64Loop.lean
@@ -549,53 +555,66 @@ and over 200 mappings whose file then has its header rewritten and bytes
 appended (`live`: every read must still give the bytes at open; the shim before
 the header copy fails it).
 
-C27-T-K's current machine-proof checkpoint is `machine/kraken/check.sh`. It
-checks the compiled foreach callback, the first 80 bytes of `mochi_mmap_u8`,
-and the first 29 bytes of `mochi_mmap_size`
-against Lean constants, with objdump boundaries, ASTs and branch targets, 90
-changed-condition checks, and a standard-axiom audit. Proved with the pinned
-Kraken semantics: `foreach_loads`, `foreach_correct_at`, `size_refines`, `boxed_size`, and `u8_refines_at`
-(the existing Lean `Mmap.u8` body for every Nat index, with a live map memory
-representation including both the saved header and mapped payload). The current
-model fetches code from any linked symbol address and uses Kraken's
-`Effects.All`; access-request
-nodes assume readable ordinary RAM and executable code, and CET enforcement
-is disabled. The u8 refinement requires a valid Lean Nat argument, a live
-external object with tag 254, a valid executable return address stored on a
-readable stack, and file size below
-2^63. The other shim functions and runtime/OS call contracts remain proof
-obligations.
+C27-T-K's current machine-proof gate is `machine/kraken/check.sh`. It checks
+the callback, u8's 80-byte prefix, size's 29-byte prefix, u64's 134-byte prefix
+and relocated tail jump, and eqAt's 211-byte prefix, relocated memcmp call,
+10-byte suffix and seven-byte header-mismatch block. The gate audits 93 named
+results using only standard axioms and cross-checks 140 objdump instruction
+boundaries/ASTs and every branch and call target. It rejects 393 changed branch
+conditions, changed prefix bytes and displacement fields, incorrect linked
+targets, a CALL interpreted as a jump, and incorrect symbol offsets.
 
-The u64 preparation in `MochiMmap/WordRef.lean` proves the backward eight-byte
-assembly and C bounds check equal `rdU64`, with a 64-bit bound and an exact
-shift-and-OR lemma. `DecodeC` preserves every existing decoder result and
-listing while adding byte TEST and OR forms. Its 134-byte u64 prefix is checked
-against the linked ELF and 38 objdump instructions, including 136 changed
-branch conditions. The eight-byte instruction loop is now proved by `u64_word_refines`, including
-all words with bit 63 set. `u64_scalar_refines` proves the complete compiled
-return for every index whose Lean result is below 2^63, with its exact scalar
-Nat tag, a 128-instruction bound, and memory/callee-saved preservation.
-The larger-word runtime conversion remains open.
+Proved with the pinned Kraken semantics, `foreach_loads` supplies a loaded-state
+witness, and `foreach_correct_at`, `size_refines`, `boxed_size` and
+`u8_refines_at` prove finite total correctness at arbitrary linked addresses.
+The u8 result equals the existing Lean body for every Nat index, using the
+saved header and mapped payload in the supplied live-map representation.
+The u64 reference assembly equals `rdU64`, each assembled word fits 64 bits,
+and the compiled loop produces the exact value. `u64_scalar_refines` proves
+complete return for every scalar-valued result. `u64_big_refines` proves the
+larger-word path reaches the linked `lean_big_uint64_to_nat` with its exact
+unsigned input and original caller frame. Its relocated jump is proved for
+all four displacement bytes and checked against the runtime symbol or PLT.
 
-`u64_large_refines` also proves the compiled u64 accessor for every non-scalar
-Nat offset: it returns the Lean body's zero with the correct scalar tag, with
-an instruction bound and preservation of memory and callee-saved registers.
-`Execute` parameterises fetch and execution by a decoder, with equality proofs
-to the original fetch and execution predicates. This supplies the selected
-byte-TEST and OR semantics for the remaining u64 loop proof.
-`u64_bad_refines` covers every short-file and past-end read, including all scalar
-offsets, with the same representation, finite-bound and preservation guarantees.
-The complete gate now audits 39 named results using only standard axioms and
-checks 77 objdump instructions, 242 changed branch conditions and a changed byte.
-`u64_big_refines` proves every high-bit-set word reaches the linked
-`lean_big_uint64_to_nat` routine with the exact Lean value in RDI and the
-caller's original stack and callee-saved registers, within 123 instructions.
-The near-jump proof quantifies over its four displacement bytes. The gate
-extracts those bytes from the executable segment and checks their target
-against the runtime symbol or its PLT entry, then cross-checks the instruction
-in Lean. It rejects a changed displacement and a different runtime symbol.
-Runtime conversion, allocation, dynamic symbol resolution and the resulting
-heap Nat representation still require explicit runtime contracts.
+`u64_refines_runtime` proves return of the existing Lean body for every Nat
+index and every 64-bit word under `Uint64NatContract`. `runsWith_base` proves
+that the runtime-aware executor specialises exactly to the previous engine.
+Eight existing machine theorem statements were preserved verbatim. The
+128-step bound counts C instructions and a runtime invocation as one summary
+step. The runtime's internal execution is covered by the supplied contract.
+
+`NatRuntime.lean` states the supplied runtime ABI. `NatABI.value` denotes the
+actual Lean Nat in the result heap, has a unique value, agrees with the scalar
+tag below 2^63, and requires live MPZ tag 250 for larger values.
+`Uint64NatContract` requires the linked runtime routine to return the exact
+unsigned input, preserve selected caller-owned memory and System V
+callee-saved registers, and pop the readable return address. Its preconditions
+include entry-stack alignment and the caller's allocation-resource predicate.
+The actual runtime must satisfy this contract, heap interpretation, allocation
+progress and dynamic symbol resolution. These supplied assumptions remain
+trusted.
+
+`eq_clamp_refines` proves that eqAt's compiled clamp reaches offset 90 within
+32 instructions and selects exactly the existing Lean `Mmap.slice` body for
+every Nat offset and length. `eq_mismatch_refines` proves complete false return
+when the array length differs from that slice's length, within 40 instructions.
+`eq_empty_refines` proves complete true return when both are empty, within
+44 instructions. Both equal the existing `Mmap.eqAt` body and preserve RAM,
+vector registers and callee-saved registers while restoring the caller's stack.
+`ByteArrayABI.lean` supplies the live scalar-array header with tag 248, a size
+below 2^64, its eight-byte size field and payload starting at offset 24. It preserves memory, the vector and callee-saved
+registers, the array pointer, and the map pointer, with its 40-byte stack
+reservation accounted for. `DecodeD` preserves every earlier decode and listing
+while adding byte CMP, SETcc and legal prefixed NOP forms. `eq_suffix_returns` proves the four instructions after memcmp return the
+Boolean determined by its low 32 result bits, with the System V caller frame.
+`ByteReturn` observes the low eight RAX bits specified for the C uint8_t result
+and preserves selected caller-owned memory and callee-saved GPRs. The suffix
+sets AL and may retain other RAX bits from memcmp. `eq_false_returns` proves
+the header-byte mismatch block returns a full zero and restores the stack.
+`rel32_call_fetch` proves E8 decoding for every displacement, and the gate
+checks the target against memcmp or its PLT entry. The header-comparison loop,
+CALL execution, libc contract and complete nonempty eqAt path remain active
+proof obligations.
 
 The listed Kraken and `MochiMmap` model files define the assumed x86-64
 instruction, RAM and Lean runtime representation model. Their associated
@@ -654,7 +673,11 @@ landspeed's per-file document and blame, `HeadDisk.docAtB_eq` with its `ordOK`
 check; `Forge/CliText.lean`'s text), but the tables' layout, the per-landing update
 and its recovery to `r/state` are only checked: against format 1 on every key of
 Mochi and Cove, against the client on a scratch daemon, and per landing against a
-full build (board C27-T-M2 has the numbers and the proof plan).
+full build (board C27-T-M2 has the numbers and the proof plan). Proved: a packed
+text cell decodes to its span and "not UTF-8" flag (`R2.Read.spanOf_cellOf`), and
+the tables written from arrays are the bytes of the list encoders
+(`Mochi/Disk/CellsA.lean`). The statements still to prove are written down as
+`R2.Read.ReadsOK` and `R2.Read.UpdateOK` (`spec/Mochi/Disk/RTab2Read.lean`).
 
 `spec/c/mochi_dispatch.c` (C27-T-M2) is a constructor in the `mochi` binary: for
 `log`, `history`, `blame` and `show` with `--remote URL` (no `--json`, no `--fresh`)
@@ -665,12 +688,17 @@ staleness accepted; `--fresh` asks the server).
 
 `tools/mread/mread.c` (C27-T-D1) is listed until Kraken proves its compiled
 binary against the Lean reads (C27-T-K): `lookupMG`/`orderMG`/`depsAtMG`
-(`Mochi/Disk/Guard.lean`) and `rtFind`. Two places differ from the Lean text for
-speed: `rt_find` binary-searches the rows `rtFind` scans (equal when the rows are
-sorted by key bytes with distinct keys, as `rtSort` writes them), and the libc-free
-build makes five system calls (openat, fstat, mmap, write, exit_group) directly.
-Until then it is checked by a differential test against the Lean reads on every
-row of Mochi and Cove and on damaged tables, under ASan and UBSan.
+(`Mochi/Disk/Guard.lean`) for the index, and for the reader's tables the commands
+of `R2.Read` (`spec/Mochi/Disk/RTab2Read.lean`: `log`, `history`, `blame`,
+`showFile`, `showChange`, one step per C statement, with the same output and exit
+codes). Places that differ from the Lean text for speed or memory: the libc-free
+build makes its system calls (openat, fstat, mmap, madvise, write, exit_group)
+directly; `history` keeps its sets as two fixed bitmaps; every 256 KB read from
+the mappings it drops their pages (madvise MADV_DONTNEED: advice, no effect on the
+bytes read), so peak memory does not grow with the answer; large values are
+written straight from the mapping. Until then it is checked by a differential test
+against `R2.Read` on every key of Mochi and Cove and on damaged tables, and built
+under ASan and UBSan.
 
 ## Test drivers (not shipped)
 

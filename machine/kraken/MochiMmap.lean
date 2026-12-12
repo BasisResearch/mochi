@@ -11,3 +11,12 @@ import MochiMmap.U64Small
 import MochiMmap.U64Ready
 import MochiMmap.Rel32
 import MochiMmap.U64Big
+import MochiMmap.NatRuntime
+import MochiMmap.U64Runtime
+import MochiMmap.EqCode
+import MochiMmap.Clamp
+import MochiMmap.EqFetch
+import MochiMmap.EqClamp
+import MochiMmap.EqCases
+import MochiMmap.EqReturn
+import MochiMmap.EqFalse

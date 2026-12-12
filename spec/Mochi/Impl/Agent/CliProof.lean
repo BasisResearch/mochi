@@ -237,8 +237,12 @@ theorem withBuildReads_all (json : Bool) (gr : List (List String))
   cases extra st S c r with
   | mk ev rest =>
     intro hev
-    simp only [List.all_append, hev, Bool.true_and]
-    split <;> simp [say, neutralB]
+    have hs : ∀ xj, (stillOpenLines xj).all neutralB = true := by
+      intro xj; unfold stillOpenLines; split
+      · split <;> simp [say, neutralB]
+      · rfl
+    simp only [List.all_append, hev, Bool.true_and, hs, Bool.and_true]
+    split <;> split <;> simp [say, neutralB, hs]
 
 /-- C15c: the typed field report says and records, and never writes to the
 store. -/

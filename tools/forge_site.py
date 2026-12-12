@@ -56,6 +56,12 @@ Usage:
                        (`mochi forge site-inc`): a build recomputes only new changes' diffs
     --no-blame         no blame files: no file view, no line search
     --no-raw           no raw files: a README's images will not load
+    --disk NAME        build the project's answer with `mochi forge site-disk` (C16-R-disk): from
+                       the store's mapped tables instead of loading it, so its memory follows
+                       the largest file's history (Cove: under 1 GB, where loading needs 20 GB).
+                       It prints the same bytes as `site --lines`; for a store it refuses (a
+                       conflicted live file, or flags asked for without a kept table) the
+                       build falls back to `site` / `site-inc`, and the page says so
     --replay-flags     with no flags table for all of main, compute the landings' flags by
                        replaying the whole store (default: the page then shows no landing
                        timeline; Cove's replay needs over 40 GB)
@@ -207,14 +213,19 @@ class Diffs:
                     yield cid, d
 
 
-def site_answer(repo, flags, cache, tmp):
-    """`mochi forge site --lines` (or `site-inc --lines` with a cache file) into the file `tmp`:
-    the answer's head, with the diffs left in `tmp` (`Diffs`), or None if it failed."""
-    q = ["site"] if cache is None else ["site-inc"]
-    if not flags:
+def site_answer(repo, flags, cache, tmp, disk=False):
+    """`mochi forge site --lines` (or `site-inc --lines` with a cache file, or `site-disk --lines`
+    with `disk`) into the file `tmp`: the answer's head, with the diffs left in `tmp` (`Diffs`),
+    or None if it failed."""
+    if disk:
+        q = ["site-disk"] + ([] if flags else ["--no-flags"]) + ["--lines"]
+    else:
+        q = ["site"] if cache is None else ["site-inc"]
+    if not disk and not flags:
         q.append("--no-flags")
-    q.append("--lines")
-    if cache is not None:
+    if not disk:
+        q.append("--lines")
+    if cache is not None and not disk:
         if os.path.exists(cache):
             q += ["--cache", os.path.abspath(cache)]
         # mochi writes the next build's cache itself (`Forge/SiteLines.lean`), through cache.tmp
@@ -229,7 +240,7 @@ def site_answer(repo, flags, cache, tmp):
 
 
 def gather(repo, name, change_cap=-1, keep_blame=True, keep_raw=True, daemon=None, cache=None,
-           replay=False):
+           replay=False, disk=False):
     """Every answer one project needs, and a note of anything skipped."""
     notes = []
     # The landings' flags come from mochid's kept table (.mochi-flags) when it is for all of
@@ -239,7 +250,12 @@ def gather(repo, name, change_cap=-1, keep_blame=True, keep_raw=True, daemon=Non
     tmp = os.path.join(TMPDIR, f"site-{os.getpid()}-{name}.jsonl")
     code = None
     s = None
-    if replay:
+    if disk:
+        # `site-disk` takes the flags from the kept table as `site --no-flags` does
+        s, code = site_answer(repo, False, None, tmp, disk=True)
+        if s is None:
+            notes.append(f"mochi forge site-disk refused this store (exit {code}); built by loading it")
+    if s is None and replay:
         s, code = site_answer(repo, True, cache, tmp)
     if s is None:
         s, code2 = site_answer(repo, False, cache, tmp)
@@ -268,8 +284,11 @@ def gather(repo, name, change_cap=-1, keep_blame=True, keep_raw=True, daemon=Non
                if r["raw"] is not None}
     else:
         notes.append("--no-raw: no raw files, so README images will not load")
+    # with --disk and no daemon at the snapshot's state, from the mapped tables too
+    # (`histories-path-disk`: the same bytes, C16-R-disk S3)
+    hq = "histories-path-disk" if disk and not served else "histories-path"
     histories = {path_str(h["path"]): h["changes"]
-                 for h in ask("histories-path")["histories"]}
+                 for h in (served["histories-path"] if served else forge(repo, hq))["histories"]}
 
     # what each change edited, one file each
     diffs = Diffs(tmp)
@@ -397,7 +416,7 @@ NOT_FOUND = """<!doctype html>
 def main(argv):
     out_dir, specs, title, descs, api = None, [], "Mochi forge", {}, None
     change_cap, keep_blame, keep_raw, clone, replay = -1, True, True, None, False
-    clones, front, daemons, caches, apis = {}, "mochi", {}, {}, {}
+    clones, front, daemons, caches, apis, disks = {}, "mochi", {}, {}, {}, set()
     i = 0
     while i < len(argv):
         a = argv[i]
@@ -438,6 +457,8 @@ def main(argv):
             keep_raw = False; i += 1
         elif a == "--replay-flags":
             replay = True; i += 1
+        elif a == "--disk":
+            disks.add(argv[i + 1]); i += 2
         elif a.startswith("-"):
             sys.exit(__doc__)
         elif out_dir is None:
@@ -464,7 +485,7 @@ def main(argv):
         if not repo:
             name, repo = os.path.basename(os.path.abspath(name)), name
         got = gather(repo, name, change_cap, keep_blame, keep_raw, daemons.get(name), caches.get(name),
-                     replay)
+                     replay, name in disks)
         here = os.path.join(out_dir, name)
         stats = write_files(here, got)
         os.remove(got["diffs"].path)

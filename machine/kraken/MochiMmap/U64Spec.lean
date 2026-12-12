@@ -41,14 +41,15 @@ theorem u64_large_refines (m : Mochi.Disk.Mmap) (i : Nat)
 
 /-- The compiled bounds checks return the existing Lean body's zero for every
 short file or offset past its last complete word. -/
-theorem u64_bad_refines (m : Mochi.Disk.Mmap) (i : Nat)
+theorem u64_bad_refines_exec (execute : MachineState → Effects) (m : Mochi.Disk.Mmap) (i : Nat)
     (d : MachineData) (base stop : Int64) (map payload : UInt64)
+    (hexec : U64Executor execute base)
     (hc : BytesAt d.dmem base.toBitVec u64Bytes)
     (hs : ∀ pc : Nat, pc < 134 → base + .ofNat pc ≠ stop)
     (hm : Represents m d map payload) (ha : NatArgument i d.regs.rsi)
     (hbad : m.model.size < 8 ∨ m.model.size - 8 < i)
     (hret : Mem.loadInt d.dmem d.regs.rsp.toBitVec 8 = some stop.toInt) :
-    returnsWith fetchC stop
+    runsWith execute stop
       (U8Result d ((m.u64 i).toUInt64 + (m.u64 i).toUInt64 + 1)) 40 ⟨d, base⟩ := by
   have hbody : m.u64 i = 0 := by
     rw [u64_body]
@@ -60,31 +61,46 @@ theorem u64_bad_refines (m : Mochi.Disk.Mmap) (i : Nat)
     have hn : m.model.size.toUInt64.toNat = m.model.size := by
       simp [Nat.toUInt64, Nat.mod_eq_of_lt (show m.model.size < 2^64 by omega)]
     have hindex := (ha.scalar hi).2
-    apply u64_bad_returns d base stop map payload m.model.size.toUInt64
-      (fun j => m.model[j.toNat]?.getD 0) hc hs hm.2 (ha.odd8 hi)
+    apply u64_bad_returns_exec execute d base stop map payload m.model.size.toUInt64
+      (fun j => m.model[j.toNat]?.getD 0) hexec hc hs hm.2 (ha.odd8 hi)
     · simpa only [hn] using hm.1
     · simpa only [hn, hindex] using hbad
     · exact hret
-  · have hr := u64_even_returns d base stop hc hs hm.2.tag (ha.even8 (by omega)) hret
-    exact returnsWith_fuel_mono (by decide : 16 ≤ 40) hr
+  · have hr := u64_even_returns_exec execute d base stop hexec hc hs hm.2.tag (ha.even8 (by omega)) hret
+    exact runsWith_fuel_mono (by decide : 16 ≤ 40) hr
+
+
+theorem u64_bad_refines (m : Mochi.Disk.Mmap) (i : Nat)
+    (d : MachineData) (base stop : Int64) (map payload : UInt64)
+    (hc : BytesAt d.dmem base.toBitVec u64Bytes)
+    (hs : ∀ pc : Nat, pc < 134 → base + .ofNat pc ≠ stop)
+    (hm : Represents m d map payload) (ha : NatArgument i d.regs.rsi)
+    (hbad : m.model.size < 8 ∨ m.model.size - 8 < i)
+    (hret : Mem.loadInt d.dmem d.regs.rsp.toBitVec 8 = some stop.toInt) :
+    returnsWith fetchC stop
+      (U8Result d ((m.u64 i).toUInt64 + (m.u64 i).toUInt64 + 1)) 40 ⟨d, base⟩ := by
+  simpa only [runsWith_base] using
+    u64_bad_refines_exec (stepWith fetchC) m i d base stop map payload
+      (U64Executor.base base) hc hs hm ha hbad hret
 
 /-- Every scalar-valued word read returns the existing Lean body with its exact
 scalar Nat tag. This includes valid reads and all rejected offsets. -/
-theorem u64_scalar_refines (m : Mochi.Disk.Mmap) (i : Nat)
+theorem u64_scalar_refines_exec (execute : MachineState → Effects) (m : Mochi.Disk.Mmap) (i : Nat)
     (d : MachineData) (base stop : Int64) (map payload : UInt64)
+    (hexec : U64Executor execute base)
     (hc : BytesAt d.dmem base.toBitVec u64Bytes)
     (hs : ∀ pc : Nat, pc < 134 → base + .ofNat pc ≠ stop)
     (hm : Represents m d map payload) (ha : NatArgument i d.regs.rsi)
     (hv : m.u64 i < 2^63)
     (hret : Mem.loadInt d.dmem d.regs.rsp.toBitVec 8 = some stop.toInt) :
-    returnsWith fetchC stop
+    runsWith execute stop
       (U8Result d ((m.u64 i).toUInt64 + (m.u64 i).toUInt64 + 1)) 128 ⟨d, base⟩ := by
   by_cases hin : i + 8 ≤ m.model.size
   · have hn : m.model.size.toUInt64.toNat = m.model.size := by
       have hsize := hm.1
       simp [Nat.toUInt64, Nat.mod_eq_of_lt (show m.model.size < 2^64 by omega)]
     have hi : i < 2^63 := by have hsize := hm.1; omega
-    apply u64_word_returns (map := map) (payload := payload) (size := m.model.size.toUInt64)
+    apply u64_word_returns_exec (execute := execute) (hexec := hexec) (map := map) (payload := payload) (size := m.model.size.toUInt64)
       (byte := fun k => m.model[k.toNat]?.getD 0) (i := i) (fuel := 8)
     · exact hc
     · intro pc hp
@@ -105,11 +121,25 @@ theorem u64_scalar_refines (m : Mochi.Disk.Mmap) (i : Nat)
       have hcode : BytesAt e.dmem base.toBitVec u64Bytes := by simpa only [hf.memory] using hc
       have hstack : Mem.loadInt e.dmem e.regs.rsp.toBitVec 8 = some stop.toInt := by
         simpa only [hf.memory, hf.stack] using hret
-      apply returnsWith_post_mono (h := u64_small_returns e base stop hcode hs heval hstack)
+      apply runsWith_post_mono (h := u64_small_returns_exec execute e base stop hexec hcode hs heval hstack)
       intro t ht
       rw [he] at ht
       exact hf.result ht
-  · exact returnsWith_fuel_mono (by decide : 40 ≤ 128)
-      (u64_bad_refines m i d base stop map payload hc hs hm ha (by omega) hret)
+  · exact runsWith_fuel_mono (by decide : 40 ≤ 128)
+      (u64_bad_refines_exec execute m i d base stop map payload hexec hc hs hm ha (by omega) hret)
+
+
+theorem u64_scalar_refines (m : Mochi.Disk.Mmap) (i : Nat)
+    (d : MachineData) (base stop : Int64) (map payload : UInt64)
+    (hc : BytesAt d.dmem base.toBitVec u64Bytes)
+    (hs : ∀ pc : Nat, pc < 134 → base + .ofNat pc ≠ stop)
+    (hm : Represents m d map payload) (ha : NatArgument i d.regs.rsi)
+    (hv : m.u64 i < 2^63)
+    (hret : Mem.loadInt d.dmem d.regs.rsp.toBitVec 8 = some stop.toInt) :
+    returnsWith fetchC stop
+      (U8Result d ((m.u64 i).toUInt64 + (m.u64 i).toUInt64 + 1)) 128 ⟨d, base⟩ := by
+  simpa only [runsWith_base] using
+    u64_scalar_refines_exec (stepWith fetchC) m i d base stop map payload
+      (U64Executor.base base) hc hs hm ha hv hret
 
 end Mochi.Machine.Mmap

@@ -12,6 +12,7 @@ import Mochi.Disk.MirrorH
 import Mochi.Disk.Guard
 import Mochi.Disk.RTabBuild
 import Mochi.Disk.RTab2Run
+import Mochi.Disk.RTab2Read
 
 /-!
 `mmapcheck`: the mmap shim's differential test (test driver, not shipped).
@@ -689,6 +690,140 @@ def spanCheck (obj tabs : String) : IO UInt32 := do
   IO.println s!"text spans: {n} compared, {bad} differ"
   return if bad == 0 then 0 else 1
 
+/-- C27-T-M2 disk: what the objects hold (texts vs the rest), and how much of the
+text is distinct. `out`: the distinct texts, one per line, for compression tests. -/
+def textStats (obj tabs out : String) : IO UInt32 := do
+  let om ← Mmap.open obj; let xm ← Mmap.open s!"{tabs}/changes"
+  let mut n := 0; let mut tb := 0; let mut ob := 0
+  let mut seen : Std.HashSet UInt64 := {}
+  let mut ub := 0; let mut un := 0
+  let h ← IO.FS.Handle.mk out .write
+  for i in orderM xm do
+    let some (p, k) := lookupM xm i | continue
+    ob := ob + k
+    let some sp := R2.textSpans (om.slice p k) | continue
+    for (_, off, len) in sp do
+      n := n + 1; tb := tb + len
+      let b := om.slice (p + off) len
+      let hv := hash b
+      if !seen.contains hv then
+        seen := seen.insert hv; ub := ub + len; un := un + 1
+        h.write b; h.write "\n".toUTF8
+  IO.println s!"objects (payloads) {ob} bytes; texts {n}, {tb} bytes; distinct texts {un}, {ub} bytes (64-bit hash)"
+  return 0
+
+/-- C27-T-M2: the Lean reads (`R2.Read`) of a list of commands (`CMD<TAB>ARG` per
+line), each one's output to `out/K.out` and its exit code and message to `out/K.err`. -/
+def r2Read (dir cmds out : String) : IO UInt32 := do
+  let rd (n : String) : IO ByteArray := do
+    try IO.FS.readBinFile s!"{dir}/r/{n}" catch _ => return .empty
+  let t : R2.Read.T := ⟨← IO.FS.readBinFile s!"{dir}/objects", ← rd "lines", ← rd "ekeys", ← rd "big",
+    ← rd "chg", ← rd "pairs", ← rd "ed", ← rd "el", ← rd "fl", ← rd "hk", ← rd "files", ← rd "fpaths",
+    ← rd "fino"⟩
+  IO.FS.createDirAll out
+  let ls ← IO.FS.lines cmds
+  for (l, k) in ls.toList.zipIdx do
+    let (c, a) := match l.splitOn "\t" with | [c, a] => (c, a) | _ => (l, "")
+    let m : R2.Read.RM Unit := match c with
+      | "log" => R2.Read.log t (a.toNat?.getD 20)
+      | "history" => R2.Read.history t a.toUTF8
+      | "blame" => R2.Read.blame t a
+      | "show" => R2.Read.showFile t a
+      | "showc" => R2.Read.showChange t (a.toNat?.getD 0) a
+      | _ => throw (9, "unknown")
+    let (o, e) := R2.Read.run m
+    IO.FS.writeBinFile s!"{out}/{k}.out" o
+    IO.FS.writeFile s!"{out}/{k}.err" (match e with | none => "0\n" | some (x, msg) => s!"{x}\n{msg}\n")
+  return 0
+
+/-- C27-T-M2-R1 measurement: the bytes of each part of the change objects as
+stored, and a tighter encoding of the same information written to `out` (ids as
+deltas, anchors relative to the op, keys and agents by index into dictionaries,
+an edit's key once per run of edits on it, a text's op id implied by its insert). -/
+def structStats (obj tabs out : String) : IO UInt32 := do
+  let om ← Mmap.open obj; let xm ← Mmap.open s!"{tabs}/changes"
+  let vz (n : Nat) : ByteArray → ByteArray := BCodec.encNatB n
+  let zz (a b : Nat) : Nat := if a ≥ b then 2 * (a - b) else 2 * (b - a) - 1
+  let mut cur : Array Nat := #[0, 0, 0, 0, 0, 0, 0, 0, 0] -- id+deps, reads, meta, ins, del, tree, text framing, text bytes, frame overhead
+  let mut tight : ByteArray := .empty
+  let mut paths : Std.HashMap Path Nat := {}
+  let mut agents : Std.HashMap String Nat := {}
+  let mut prevId := 0
+  let mut miss := 0
+  let h ← IO.FS.Handle.mk out .write
+  for i in orderM xm do
+    let some (_, k) := lookupM xm i | continue
+    let some o := changeAtMS om xm i | continue
+    let hd := (BCodec.list BCodec.nat).enc o.deps (BCodec.nat.enc o.id .empty)
+    let rd := (BCodec.list pathB).enc o.reads .empty
+    let mt := metaB.enc o.info .empty
+    let mut ins := 0; let mut del := 0; let mut tre := 0
+    for e in o.edits do
+      let n := (ceditB.enc e .empty).size
+      match e with
+      | .line _ _ _ (.ins _ _) => ins := ins + n
+      | .line _ _ _ (.del _) => del := del + n
+      | .tree .. => tre := tre + n
+    let tx := (BCodec.list (BCodec.prod BCodec.nat BCodec.barr)).enc o.texts .empty
+    let tb := o.texts.foldl (fun a (_, b) => a + b.size) 0
+    let edl := ((BCodec.list ceditB).enc o.edits .empty).size - ins - del - tre
+    cur := #[cur[0]! + hd.size + edl, cur[1]! + rd.size, cur[2]! + mt.size, cur[3]! + ins, cur[4]! + del,
+      cur[5]! + tre, cur[6]! + tx.size - tb, cur[7]! + tb, cur[8]! + (k - hd.size - rd.size - mt.size - edl - ins - del - tre - tx.size)]
+    -- the tighter encoding
+    let mut b := vz (zz o.id prevId) .empty
+    prevId := o.id
+    b := vz o.deps.length b
+    for d in o.deps do b := vz (zz o.id d) b
+    b := vz o.reads.length b
+    for p in o.reads do
+      match paths[p]? with
+      | some x => b := vz (x + 1) b
+      | none => b := (pathB.enc p (vz 0 b)); paths := paths.insert p paths.size
+    match agents[o.info.agent]? with
+    | some x => b := vz (x + 1) b
+    | none => b := BCodec.string.enc o.info.agent (vz 0 b); agents := agents.insert o.info.agent agents.size
+    b := BCodec.string.enc o.info.intent b
+    -- runs of edits on one key
+    let runs := o.edits.splitBy fun x y => x.key == y.key
+    b := vz runs.length b
+    let mut last := o.id
+    let mut lastDel := 0
+    let mut insIds : Array Nat := #[]
+    for run in runs do
+      let key := (run.head?.map CEdit.key).getD []
+      let tree := run.any fun e => match e with | .tree .. => true | _ => false
+      match paths[key]? with
+      | some x => b := vz (x + 1) b
+      | none => b := (pathB.enc key (vz 0 b)); paths := paths.insert key paths.size
+      b := vz (2 * run.length + (if tree then 1 else 0)) b
+      for e in run do
+        match e with
+        | .tree id r => b := trawB.enc r (vz id b)
+        | .line _ _ id (.ins u v) =>
+          let an (a : Mochi.Lines.Anchor) : Nat := match a with
+            | .start => 0 | .stop => 1 | .atom x => 2 + zz x id
+          b := vz (an v) (vz (an u) (vz (2 * zz id last) b))
+          last := id; insIds := insIds.push id
+        | .line _ _ id (.del x) =>
+          b := vz (zz x lastDel) (vz (2 * zz id last + 1) b)
+          last := id; lastDel := x
+    -- texts: length only when they follow the inserts in order
+    let inOrder := o.texts.map (·.1) == insIds.toList
+    if !inOrder then miss := miss + 1
+    b := vz (if inOrder then 0 else 1) b
+    for (x, t) in o.texts do
+      if !inOrder then b := vz x b
+      b := vz t.size b
+    tight := tight ++ b
+    if tight.size > 1 <<< 22 then h.write tight; tight := .empty
+  h.write tight
+  let names := ["id+deps+edit list", "reads", "meta", "line inserts", "line deletes", "tree edits",
+    "text framing (op id + length)", "text bytes", "other"]
+  for (n, v) in names.zip cur.toList do IO.println s!"  {n}: {v}"
+  IO.println s!"  structure (all but text bytes): {cur.foldl (· + ·) 0 - cur[7]!}"
+  IO.println s!"  changes whose texts are not in insert order: {miss}; dictionary: {paths.size} keys, {agents.size} agents"
+  return 0
+
 /-- C27-T-M2: bring a mirror directory's tables up to its store (as `mochi mirror`). -/
 def r2Refresh (dir : String) : IO UInt32 := do
   match ← R2.refresh dir with
@@ -791,6 +926,9 @@ def mmapMain (args : List String) : IO UInt32 := do
   | ["spancheck", obj, tabs] => spanCheck obj tabs
   | ["r2refresh", dir] => r2Refresh dir
   | ["r2build", dir] => r2Build dir
+  | ["textstats", obj, tabs, out] => textStats obj tabs out
+  | ["structstats", obj, tabs, out] => structStats obj tabs out
+  | ["r2read", dir, cmds, out] => r2Read dir cmds out
   | ["rtget", dir, key] => rtGet dir key
   | ["lookupone", dir, id] => lookupOne dir id.toNat!
   | ["buildtabs", dir, out] => buildTabsOf dir out

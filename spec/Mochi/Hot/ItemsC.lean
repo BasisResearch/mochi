@@ -2,6 +2,7 @@ import Mochi.Hot.PlanT
 import Mochi.Hot.Reply
 import Mochi.Hot.ReplyH
 import Mochi.Impl.Agent.ReachF
+import Mochi.Hot.DroppedQ
 
 /-!
 # C27-M (c): the conflicts list on the thin store, with the dropped edits once
@@ -73,6 +74,7 @@ theorem landingItemOn_thin (src : Repo.Src) (cf : List (Nat × List String)) (S 
   | none => rfl
   | some c =>
     simp only [Option.map_some, Option.bind_eq_bind, Option.bind_some]
+    rw [openBy_congr _ _ _ _ _ (writes_thin c) rfl]
     rw [staleBy_thin, resolvedBy_thin, dropped_thin, writes_thin, staleJ_thin, changeLabel_thin']
     rfl
 
@@ -89,13 +91,15 @@ def landingItemOnD (src : Repo.Src) (cf : List (Nat × List String)) (dr : List 
     dr.any (fun (f, cs) => decide (fileKey f ∈ c.writes) && cs.contains c.id) ||
     (decide (treePath ∈ c.writes) && !(treeConflicts src.tree).isEmpty))
   let isOpen := staleOpen || confOpen
+  let ob := openBy fs staleOpen cf dr (treeConflicts src.tree) c
   pure ⟨s!"L{i}", isOpen,
     .obj [("id", .str s!"L{i}"), ("kind", .str "landing"), ("change", .num i),
       ("workspace", .str c.info.agent), ("flags", .arr (fs.map fun f => .str (flagName f))),
       ("stale", staleJ src S wit), ("open", .bool isOpen),
-      ("resolved_by", match res with | some r => .num r | none => .null)],
+      ("resolved_by", match res with | some r => .num r | none => .null), ("open_by", .arr (ob.map .str))],
     [s!"L{i} flagged: {changeLabel S i}: {showFlags fs}; " ++
       (if isOpen then "open" else match res with | some r => s!"resolved by change {r}" | none => "resolved")] ++
+    openByLine i ob ++
     wit.map fun (j, qs) => s!"  stale: {changeLabel S j} wrote {", ".intercalate (qs.map (showKey src))} unseen"⟩
 
 theorem landingItemOnD_eq (src : Repo.Src) (cf : List (Nat × List String)) (S : List (Change R))
@@ -247,13 +251,15 @@ def landingItemOnQ (src : Repo.Src) (fo : Option (List (Nat × List String))) (c
     dr.any (fun (f, cs) => decide (fileKey f ∈ c.writes) && cs.contains c.id) ||
     (decide (treePath ∈ c.writes) && !(treeConflicts src.tree).isEmpty))
   let isOpen := staleOpen || confOpen
+  let ob := openBy fs staleOpen cf dr (treeConflicts src.tree) c
   pure ⟨s!"L{i}", isOpen,
     .obj [("id", .str s!"L{i}"), ("kind", .str "landing"), ("change", .num i),
       ("workspace", .str c.info.agent), ("flags", .arr (fs.map fun f => .str (flagName f))),
       ("stale", staleJQ src fo S wit), ("open", .bool isOpen),
-      ("resolved_by", match res with | some r => .num r | none => .null)],
+      ("resolved_by", match res with | some r => .num r | none => .null), ("open_by", .arr (ob.map .str))],
     [s!"L{i} flagged: {changeLabel S i}: {showFlags fs}; " ++
       (if isOpen then "open" else match res with | some r => s!"resolved by change {r}" | none => "resolved")] ++
+    openByLine i ob ++
     wit.map fun (j, qs) => s!"  stale: {changeLabel S j} wrote {", ".intercalate (qs.map (showKeyQ src fo))} unseen"⟩
 
 theorem landingItemOnQ_eq (src : Repo.Src) (cf : List (Nat × List String)) (dr : List (Nat × List ChangeId))

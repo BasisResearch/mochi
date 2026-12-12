@@ -24,9 +24,13 @@ In `DIR/r` (all cell tables are `encTM tabMagic`, rows of fixed width):
 * `ed` (6 cells, appended): per edit of a change (`Views.editsOf` order): inode + 1
   (0: not a file key), label span in `ekeys` (`(tree)` or `(key)`, printed when
   the file is not live), first row in `el`, deleted count, inserted count.
-* `el`, `fl` (2 and 4 cells, appended): a line's text span: in `objects`, or with
-  bit 63 of the length set, in `lossy` (the forge's `lineText` of bytes that are
-  not UTF-8). `fl` rows are a head line: raw span, then blame span.
+* `el`, `fl` (1 cell each, appended): a line's text as one cell (`cellOf`): its
+  span in `objects` (bits 0-36 offset, 37-61 length) and bit 63 when the bytes are
+  not UTF-8, so the reader prints them as the forge's `lineText` does (each byte
+  the character of that code point); a span that does not fit has bit 62 and the
+  row of `big` (2 cells: offset, length with bit 63). No text is stored twice.
+  `el`: the deleted then inserted lines of each edit; `fl`: each head line of each
+  live file (its raw bytes for `show PATH`, its text for `blame`).
 * `hk` (3 cells, appended): a blame hunk: first `fl` row, line count, `chg` row.
 * `files` (8 cells, rewritten) sorted by path bytes, paths in `fpaths`: path span,
   inode, state (bit 0: no blame, bit 1: no bytes), first `fl` row, line count,
@@ -117,7 +121,7 @@ def prefixLen (i : ChangeId) (m : Meta) : Nat :=
 
 structure Acc where
   lines : ByteArray
-  lossy : ByteArray
+  big : Array Nat
   ekeys : ByteArray
   chg : Array Nat
   pairs : Array Nat
@@ -126,24 +130,33 @@ structure Acc where
   fl : Array Nat
   hk : Array Nat
   /-- what is already on disk before this run -/
-  base : Array Nat  -- lines, lossy, ekeys, chg rows, ed rows, el rows, fl rows, hk rows
+  base : Array Nat  -- lines, big rows, ekeys, chg rows, ed rows, el rows, fl rows, hk rows
 
-def Acc.empty (base : Array Nat) : Acc := ⟨.empty, .empty, .empty, #[], #[], #[], #[], #[], #[], base⟩
+def Acc.empty (base : Array Nat) : Acc := ⟨.empty, #[], .empty, #[], #[], #[], #[], #[], #[], base⟩
 
 def Acc.linesEnd (a : Acc) : Nat := a.base[0]! + a.lines.size
 def Acc.chgRows (a : Acc) : Nat := a.base[3]! + a.chg.size / 5
 def Acc.edRows (a : Acc) : Nat := a.base[4]! + a.ed.size / 6
-def Acc.elRows (a : Acc) : Nat := a.base[5]! + a.el.size / 2
-def Acc.flRows (a : Acc) : Nat := a.base[6]! + a.fl.size / 4
+def Acc.elRows (a : Acc) : Nat := a.base[5]! + a.el.size
+def Acc.flRows (a : Acc) : Nat := a.base[6]! + a.fl.size
+def Acc.bigRows (a : Acc) : Nat := a.base[1]! + a.big.size / 2
 def Acc.hkRows (a : Acc) : Nat := a.base[7]! + a.hk.size / 3
 
-/-- A text span's cells, its forge text in `lossy` when it is not UTF-8. -/
-def Acc.span (a : Acc) (om : Mmap) (s : Option (Nat × Nat)) : Acc × Nat × Nat :=
+def esc : Nat := 2 ^ 62
+
+/-- A span's cell when it fits: offset, length, and whether the bytes are not UTF-8. -/
+def cellOf (o n : Nat) (lat : Bool) : Option Nat :=
+  if o < 2 ^ 37 ∧ n < 2 ^ 25 then some (o + n * 2 ^ 37 + lat.toNat * flag) else none
+
+/-- A text span's cell (a row of `big` when it does not fit one cell). -/
+def Acc.span (a : Acc) (om : Mmap) (s : Option (Nat × Nat)) : Acc × Nat :=
   match s with
-  | none => (a, 0, 0)
-  | some (o, n) => match lossyOf (om.slice o n) with
-    | none => (a, o, n)
-    | some b => ({ a with lossy := a.lossy ++ b }, a.base[1]! + a.lossy.size, b.size + flag)
+  | none => (a, 0)
+  | some (o, n) =>
+    let lat := (String.fromUTF8? (om.slice o n)).isNone
+    match cellOf o n lat with
+    | some c => (a, c)
+    | none => ({ a with big := a.big.push o |>.push (n + lat.toNat * flag) }, esc + a.bigRows)
 
 /-! ## One change -/
 
@@ -166,9 +179,9 @@ def Acc.addChange (a : Acc) (S : Src) (opSpan : Nat → Option (Nat × Nat)) (o 
     a := { a with ekeys := a.ekeys ++ lab }
     let elStart := a.elRows
     for x in dels do
-      let (a', s, n) := a.span S.om (opSpan x); a := { a' with el := a'.el.push s |>.push n }
+      let (a', c) := a.span S.om (opSpan x); a := { a' with el := a'.el.push c }
     for x in ins do
-      let (a', s, n) := a.span S.om own[x]?; a := { a' with el := a'.el.push s |>.push n }
+      let (a', c) := a.span S.om own[x]?; a := { a' with el := a'.el.push c }
     let ino := inodeOf p
     a := { a with ed := a.ed ++ #[(ino.map (· + 1)).getD 0, lo, lab.size, elStart, dels.length, ins.length] }
     if let some f := ino then a := { a with pairs := a.pairs.push f |>.push k }
@@ -204,9 +217,8 @@ def Acc.addFile (a : Acc) (S : Src) (H : HeadRun.HeadV) (chgOf : ChangeId → Op
     if let some c := ow then
       if !cache.contains c then cache := cache.insert c (S.texts c)
     if sp.isNone then noText := true
-    let (raw0, raw1) := sp.getD (0, 0)
-    let (a', s, n) := a.span S.om sp
-    a := { a' with fl := a'.fl ++ #[raw0, raw1, s, n] }
+    let (a', c) := a.span S.om sp
+    a := { a' with fl := a'.fl.push c }
   let noBlame := owners.any (·.isNone)
   let hkStart := a.hkRows
   let mut nh := 0

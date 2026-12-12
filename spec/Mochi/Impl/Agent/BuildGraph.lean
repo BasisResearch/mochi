@@ -126,6 +126,14 @@ def gIdx (g : IGraph) (p : List String) : Nat := (gNodes g).idxOf p
 def gAdj (g : IGraph) : Array (List Nat) :=
   ((gNodes g).map fun a => ((g.filter (·.1 == a)).flatMap (·.2)).map (gIdx g)).toArray
 
+/-- `gAdj` with the node list computed once, not once per edge (`gIdx`); C27-R-resolve-reads. -/
+def gAdjF (g : IGraph) : Array (List Nat) :=
+  let ns := gNodes g
+  (ns.map fun a => ((g.filter (·.1 == a)).flatMap (·.2)).map fun p => ns.idxOf p).toArray
+
+@[csimp] theorem gAdj_eq_F : @gAdj = @gAdjF := by
+  funext g; rfl
+
 theorem gIdx_lt {g : IGraph} {p : List String} (h : p ∈ gNodes g) : gIdx g p < (gNodes g).length :=
   List.idxOf_lt_length_of_mem h
 
@@ -206,6 +214,15 @@ def importClosure (g : IGraph) (roots : List (List String)) : List (List String)
   let ns := gNodes g
   let adj := gAdj g
   roots.flatMap fun r => r :: (Search.reach adj (gIdx g r)).filterMap fun j => ns[j]?
+
+/-- `importClosure` with each root's number found in the node list computed once. -/
+def importClosureF (g : IGraph) (roots : List (List String)) : List (List String) :=
+  let ns := gNodes g
+  let adj := gAdj g
+  roots.flatMap fun r => r :: (Search.reach adj (ns.idxOf r)).filterMap fun j => ns[j]?
+
+@[csimp] theorem importClosure_eq_F : @importClosure = @importClosureF := by
+  funext g roots; rfl
 
 /-- **The closure is reachability in Lake's graph.** -/
 theorem mem_importClosure (g : IGraph) (roots : List (List String)) (q : List String) :

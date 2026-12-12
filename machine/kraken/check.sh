@@ -47,7 +47,7 @@ from pathlib import Path
 text = Path(sys.argv[1]).read_text()
 reports = re.findall(r"^'([^']+)' depends on axioms: \[([^\]]*)\]$", text, re.M)
 reports += [(name, '') for name in re.findall(r"^'([^']+)' does not depend on any axioms$", text, re.M)]
-expected = {'foreach_loads', 'foreach_correct', 'u8_even_returns', 'u8_large_refines', 'u8_odd_returns', 'u8_refines', 'u8_refines_at', 'foreach_correct_at', 'size_refines', 'boxed_size', 'u64Ref_eq', 'wordLoop_eight_bound', 'shift8_or_byte', 'decodeC_eq_of_some', 'scanC_eq_of_some', 'u64_prefix_decodes', 'fetchAuxWith_base', 'fetchWith_base', 'returnsWith_base', 'u64_even_returns', 'u64_large_refines', 'returnsWith_fuel_mono', 'u64_bad_returns', 'u64_bad_refines', 'returnsWith_post_mono', 'u64_read_iteration', 'u64_word_loop', 'shift8_or_byte_ofNat', 'wordBits_eq', 'wordBits_rdU64', 'u64_word_returns', 'u64_small_returns', 'u64_scalar_refines', 'rdU64_bound', 'u64_word_refines', 'rel32_fetch', 'u64_runtime_fetch', 'u64_big_tail', 'u64_big_refines'}
+expected = {'foreach_loads', 'foreach_correct', 'u8_even_returns', 'u8_large_refines', 'u8_odd_returns', 'u8_refines', 'u8_refines_at', 'foreach_correct_at', 'size_refines', 'boxed_size', 'u64Ref_eq', 'wordLoop_eight_bound', 'shift8_or_byte', 'decodeC_eq_of_some', 'scanC_eq_of_some', 'u64_prefix_decodes', 'fetchAuxWith_base', 'fetchWith_base', 'returnsWith_base', 'u64_even_returns', 'u64_large_refines', 'returnsWith_fuel_mono', 'u64_bad_returns', 'u64_bad_refines', 'returnsWith_post_mono', 'u64_read_iteration', 'u64_word_loop', 'shift8_or_byte_ofNat', 'wordBits_eq', 'wordBits_rdU64', 'u64_word_returns', 'u64_small_returns', 'u64_scalar_refines', 'rdU64_bound', 'u64_word_refines', 'rel32_fetch', 'u64_runtime_fetch', 'u64_big_tail', 'u64_big_refines', 'runsWith_base', 'runsWith_fuel_mono', 'runsWith_post_mono', 'runtime', 'u64_read_iteration_exec', 'u64_word_loop_exec', 'u64_word_returns_exec', 'u64_even_returns_exec', 'u64_bad_returns_exec', 'u64_small_returns_exec', 'u64_bad_refines_exec', 'u64_scalar_refines_exec', 'scalar_eq', 'ofScalar', 'frame', 'u64_big_convert', 'u64_refines_runtime', 'decodeD_eq_of_some', 'scanD_eq_of_some', 'eq_prefix_decodes', 'eq_suffix_decodes', 'offsetWord_min_eq', 'clampWords_toNat', 'clamp_slice_eq', 'eq_clamp_returns', 'eq_clamp_refines', 'eq_clamp_continue', 'natSize', 'eq_mismatch_tail', 'eq_empty_tail', 'slice_length', 'eqAt_size_false', 'eqAt_empty_true', 'returnFrame', 'lengthNat', 'eq_mismatch_refines', 'eq_empty_refines', 'rel32_call_fetch', 'ofWord', 'frame', 'boolWord_byte', 'eq_false_decodes', 'eq_suffix_fetch_216', 'eq_suffix_fetch_218', 'eq_suffix_fetch_221', 'eq_suffix_fetch_225', 'lowByte_replace', 'eq_suffix_returns', 'eq_false_fetch_376', 'eq_false_fetch_378', 'eq_false_returns', 'withRuntimeUsing_base', 'withRuntimeUsing_code', 'withRuntimeUsing_call'}
 if {name.rsplit('.', 1)[-1] for name, _ in reports} != expected:
     raise SystemExit('axiom audit did not report every required theorem')
 for name, report in reports:
@@ -81,12 +81,57 @@ check_elf() {
     "$out/u64-tail.bin" "$out/u64-tail.json"
   nice "$lake" env lean --run CrossCheck.lean mochi_mmap_u64_tail \
     "$out/u64-tail.json" "$out/u64-tail.bin"
+  python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" mochi_mmap_eq "$out/eq-prefix.bin" \
+    --prefix --objdump-json "$out/eq-prefix.json"
+  nice "$lake" env lean --run CrossCheck.lean mochi_mmap_eq_prefix "$out/eq-prefix.json"
+  python3 "$repo/tools/check_elf_rel32.py" "$elf" mochi_mmap_eq 211 memcmp \
+    "$out/eq-call.bin" "$out/eq-call.json" --call
+  nice "$lake" env lean --run CrossCheck.lean mochi_mmap_eq_call \
+    "$out/eq-call.json" "$out/eq-call.bin"
+  python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" mochi_mmap_eq "$out/eq-suffix.bin" \
+    --offset 216 --prefix --objdump-json "$out/eq-suffix.json"
+  nice "$lake" env lean --run CrossCheck.lean mochi_mmap_eq_suffix "$out/eq-suffix.json"
+  python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" mochi_mmap_eq "$out/eq-false.bin" \
+    --offset 376 --prefix --objdump-json "$out/eq-false.json"
+  nice "$lake" env lean --run CrossCheck.lean mochi_mmap_eq_false "$out/eq-false.json"
 }
 check_elf "$out/mochi_mmap.so"
 if (( $# == 1 )); then
   linked_elf=$1
   [[ $linked_elf == /* ]] || linked_elf="$invocation_dir/$linked_elf"
   check_elf "$linked_elf"
+fi
+python3 - "$out/eq-call.bin" "$out/changed-call.bin" <<'PY'
+import sys
+from pathlib import Path
+value = bytearray(Path(sys.argv[1]).read_bytes())
+value[1] ^= 1
+Path(sys.argv[2]).write_bytes(value)
+PY
+if nice "$lake" env lean --run CrossCheck.lean mochi_mmap_eq_call \
+    "$out/eq-call.json" "$out/changed-call.bin" > "$out/call-mutant.log" 2>&1; then
+  echo 'changed call displacement was accepted' >&2
+  exit 1
+fi
+if python3 "$repo/tools/check_elf_rel32.py" "$out/mochi_mmap.so" mochi_mmap_eq 211 \
+    mochi_mmap_u8 "$out/wrong-call.bin" "$out/wrong-call.json" --call > "$out/call-target.log" 2>&1; then
+  echo 'wrong call target was accepted' >&2
+  exit 1
+fi
+if python3 "$repo/tools/check_elf_rel32.py" "$out/mochi_mmap.so" mochi_mmap_eq 211 \
+    memcmp "$out/wrong-opcode.bin" "$out/wrong-opcode.json" > "$out/call-opcode.log" 2>&1; then
+  echo 'CALL accepted as an E9 jump' >&2
+  exit 1
+fi
+if python3 "$repo/tools/check_elf_symbol_bytes.py" "$out/mochi_mmap.so" \
+    mochi_mmap_eq "$out/eq-suffix.bin" --offset 215 --prefix > "$out/offset-mutant.log" 2>&1; then
+  echo 'wrong symbol offset was accepted' >&2
+  exit 1
+fi
+if python3 "$repo/tools/check_elf_symbol_bytes.py" "$out/mochi_mmap.so" \
+    mochi_mmap_eq "$out/eq-suffix.bin" --offset -1 --prefix > "$out/offset-invalid.log" 2>&1; then
+  echo 'negative symbol offset was accepted' >&2
+  exit 1
 fi
 python3 - "$out/u64-tail.bin" "$out/changed-tail.bin" <<'PY'
 import sys

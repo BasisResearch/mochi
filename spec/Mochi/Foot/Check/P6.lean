@@ -1,7 +1,5 @@
-import Mochi.Foot.Refresh
+import Mochi.Foot.Check.LandRead
 
-/-! C27-S4-P6's check on a Cove copy (board: C27-S4-P6): replace this `main`. -/
-
-def main (_args : List String) : IO UInt32 := do
-  IO.println "footcheck_p6: not written yet"
-  return 1
+/-! P6's component checks. Full planner equality remains pending and the
+output explicitly distinguishes these checks from the required full test. -/
+def main (args : List String) : IO UInt32 := LandReadCheck.main args

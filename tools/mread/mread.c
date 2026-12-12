@@ -95,6 +95,9 @@ static const uint8_t *os_map(int fd, uint64_t n) {
   return (const uint8_t *)r;
 }
 static long os_write(int fd, const void *b, uint64_t n) { return sys3(SYS_WRITE, fd, (long)b, (long)n); }
+/* MADV_DONTNEED on a read-only file mapping: its pages leave this process (a later
+ * read faults them in again from the page cache). Advice only; result ignored. */
+static void os_drop(const uint8_t *p, uint64_t n) { sys3(SYS_MADVISE, (long)p, (long)n, 4); }
 static void os_exit(int code) {
   sys3(SYS_EXIT, code, 0, 0);
   for (;;) {}
@@ -119,6 +122,7 @@ static const uint8_t *os_map(int fd, uint64_t n) {
   return (const uint8_t *)p;
 }
 static long os_write(int fd, const void *b, uint64_t n) { return (long)write(fd, b, (size_t)n); }
+static void os_drop(const uint8_t *p, uint64_t n) { madvise((void *)p, (size_t)n, MADV_DONTNEED); }
 static void os_exit(int code) { _exit(code); }
 #endif
 
@@ -148,10 +152,35 @@ static void put_u64(uint64_t v) {
   do { d[k] = (char)('0' + (int)(v % 10u)); v = v / 10u; k = k + 1; } while (v != 0u);
   while (k > 0) { k = k - 1; put_ch(d[k]); }
 }
+/* Every mapping opened, and the bytes read from them since they were last dropped:
+ * past 256 KB all are dropped, so peak memory does not grow with the answer. */
+struct map;
+static void tick(uint64_t n);
+
 /* Bytes of a mapping: straight from it (large values skip the buffer). */
 static void put_bytes(const uint8_t *b, uint64_t n) {
+  if (n >= (1u << 18)) { /* a large value: written and dropped 256 KB at a time */
+    flush_out();
+    while (n > 0u) {
+      uint64_t k = n < (1u << 18) ? n : (1u << 18);
+      write_all(1, b, k);
+      tick(k);
+      b += k;
+      n -= k;
+    }
+    return;
+  }
+  tick(n);
   if (n >= sizeof obuf / 2) { flush_out(); write_all(1, b, n); return; }
-  for (uint64_t i = 0; i < n; i++) put_ch((char)b[i]);
+  while (n > 0u) { /* copied into the buffer in runs, not a call per byte */
+    if (olen == sizeof obuf) flush_out();
+    uint64_t k = sizeof obuf - olen;
+    if (k > n) k = n;
+    for (uint64_t i = 0; i < k; i++) obuf[olen + i] = (char)b[i];
+    olen += k;
+    b += k;
+    n -= k;
+  }
 }
 
 static void die3(const char *a, const char *b, const char *c, int code) {
@@ -169,6 +198,15 @@ static void damaged(void) { die("mread: table damaged; run `mochi mirror DIR --v
 /* ---------------- mappings and cells ---------------- */
 
 struct map { const uint8_t *b; uint64_t n; };
+
+static const struct map *opened[24];
+static uint64_t nopened = 0, touched = 0;
+static void tick(uint64_t n) {
+  touched += n;
+  if (touched < (1u << 18)) return;
+  for (uint64_t i = 0; i < nopened; i++) os_drop(opened[i]->b, opened[i]->n);
+  touched = 0;
+}
 
 /* rdU64 B i (Mochi/Disk/Mmap.lean). */
 static uint64_t rd_u64(const struct map *m, uint64_t i) {
@@ -253,6 +291,7 @@ static int open_map(const char *dir, const char *name, struct map *m) {
   m->n = (uint64_t)n;
   if (m->n == 0u) { m->b = no_bytes; return 1; }
   m->b = os_map(fd, m->n);
+  if (m->b != 0 && nopened < sizeof opened / sizeof opened[0]) opened[nopened++] = m;
   return m->b != 0;
 }
 static int parse_u64(const char *s, uint64_t *out) {
@@ -276,7 +315,7 @@ static void need(int ok) { if (!ok) die("mread: cannot map the tables in DIR (ru
 
 /* ---------------- format 2: the tables kept per landing (Mochi/Disk/RTab2.lean) ---------------- */
 
-static struct map m_obj, m_lines, m_lossy, m_ekeys, m_chg, m_pairs, m_ed, m_el, m_fl, m_hk, m_files, m_fpaths, m_fino;
+static struct map m_obj, m_lines, m_big, m_ekeys, m_chg, m_pairs, m_ed, m_el, m_fl, m_hk, m_files, m_fpaths, m_fino;
 static const char *rdir;
 
 static void open_r(const char *name, struct map *m) {
@@ -299,10 +338,44 @@ static void put_slice(const struct map *m, uint64_t o, uint64_t n) {
 }
 
 #define FLAG ((uint64_t)1 << 63)
+#define ESC ((uint64_t)1 << 62)
 
-/* A text span: in the objects, or (bit 63) in `lossy`. */
-static void put_text(uint64_t o, uint64_t n) {
-  if (n & FLAG) put_slice(&m_lossy, o, n & ~FLAG); else put_slice(&m_obj, o, n);
+/* A text cell (RTab2.cellOf): bits 0-36 the offset in the objects, 37-61 the
+ * length, 63 "not UTF-8"; or, with bit 62, the row of `big` holding (offset,
+ * length | bit 63). Sets *o, *n; returns the "not UTF-8" bit. */
+static int span_of(uint64_t c, uint64_t *o, uint64_t *n) {
+  if (c & ESC) {
+    uint64_t r = c & (ESC - 1u);
+    if (r >= rows(&m_big, 2u)) damaged();
+    *o = cell(&m_big, 2u * r);
+    uint64_t l = cell(&m_big, 2u * r + 1u);
+    *n = l & ~FLAG;
+    return (l & FLAG) != 0u;
+  }
+  *o = c & (((uint64_t)1 << 37) - 1u);
+  *n = (c >> 37) & (((uint64_t)1 << 25) - 1u);
+  return (c & FLAG) != 0u;
+}
+
+/* The forge's text of a line (Views.lineText): its bytes, or when they are not
+ * UTF-8, each byte as the character of that code point (Latin-1), UTF-8 encoded. */
+static void put_text(uint64_t c) {
+  uint64_t o, n;
+  if (!span_of(c, &o, &n)) { put_slice(&m_obj, o, n); return; }
+  if (n > m_obj.n || o > m_obj.n - n) damaged();
+  tick(n);
+  for (const uint8_t *p = m_obj.b + o, *e = p + n; p < e; p++) {
+    if (olen + 2u > sizeof obuf) flush_out();
+    if (*p < 0x80u) obuf[olen++] = (char)*p;
+    else { obuf[olen++] = (char)(0xC0u | (*p >> 6)); obuf[olen++] = (char)(0x80u | (*p & 0x3Fu)); }
+  }
+}
+
+/* A line's raw bytes (show PATH). */
+static void put_raw(uint64_t c) {
+  uint64_t o, n;
+  span_of(c, &o, &n);
+  put_slice(&m_obj, o, n);
 }
 
 /* Change row k's line in `lines`: [start, end). */
@@ -400,13 +473,13 @@ static void cmd_history(const char *p) {
 /* `mochi blame P`. */
 static void cmd_blame(const char *p) {
   open_r("files", &m_files); open_r("fpaths", &m_fpaths); open_r("hk", &m_hk); open_r("fl", &m_fl);
-  open_r("chg", &m_chg); open_r("lines", &m_lines); open_r("lossy", &m_lossy);
+  open_r("chg", &m_chg); open_r("lines", &m_lines); open_r("big", &m_big);
   need(open_map(rdir, "objects", &m_obj));
   int64_t r = file_row(p);
   if (r < 0) die3("error: no file ", p, " on main", 1);
   uint64_t st = cell(&m_files, 8u * (uint64_t)r + 3u), hs = cell(&m_files, 8u * (uint64_t)r + 6u),
            hn = cell(&m_files, 8u * (uint64_t)r + 7u);
-  uint64_t nh = rows(&m_hk, 3u), nl = rows(&m_fl, 4u), nc = rows(&m_chg, 5u);
+  uint64_t nh = rows(&m_hk, 3u), nl = rows(&m_fl, 1u), nc = rows(&m_chg, 5u);
   if ((st & 1u) || hn == 0u) { put_str("no changes\n"); return; }
   if (hn > nh || hs > nh - hn) damaged();
   for (uint64_t h = hs; h < hs + hn; h++) {
@@ -418,7 +491,8 @@ static void cmd_blame(const char *p) {
     for (uint64_t l = l0; l < l0 + lc; l++) {
       put_slice(&m_lines, ls, pl);
       put_ch('|'); put_ch(' ');
-      put_text(cell(&m_fl, 4u * l + 2u), cell(&m_fl, 4u * l + 3u));
+      tick(8u);
+      put_text(cell(&m_fl, l));
       put_ch('\n');
     }
   }
@@ -426,17 +500,18 @@ static void cmd_blame(const char *p) {
 
 /* `mochi show PATH`: the file's bytes on main. */
 static void cmd_show_file(const char *p) {
-  open_r("files", &m_files); open_r("fpaths", &m_fpaths); open_r("fl", &m_fl);
+  open_r("files", &m_files); open_r("fpaths", &m_fpaths); open_r("fl", &m_fl); open_r("big", &m_big);
   need(open_map(rdir, "objects", &m_obj));
   int64_t r = file_row(p);
   if (r < 0) die3("error: no file ", p, " on main", 1);
   uint64_t st = cell(&m_files, 8u * (uint64_t)r + 3u), ls = cell(&m_files, 8u * (uint64_t)r + 4u),
-           ln = cell(&m_files, 8u * (uint64_t)r + 5u), nl = rows(&m_fl, 4u);
+           ln = cell(&m_files, 8u * (uint64_t)r + 5u), nl = rows(&m_fl, 1u);
   if (st & 2u) die3("error: ", p, " is conflicted on main", 1);
   if (ln > nl || ls > nl - ln) damaged();
   for (uint64_t l = ls; l < ls + ln; l++) {
     if (l > ls) put_ch('\n');
-    put_slice(&m_obj, cell(&m_fl, 4u * l), cell(&m_fl, 4u * l + 1u));
+    tick(8u);
+    put_raw(cell(&m_fl, l));
   }
 }
 
@@ -444,7 +519,7 @@ static void cmd_show_file(const char *p) {
 static int miss_code = 1; /* `--miss C`: the exit code when the mirror lacks the change */
 static void cmd_show_change(uint64_t id, const char *arg) {
   open_r("chg", &m_chg); open_r("lines", &m_lines); open_r("ed", &m_ed); open_r("el", &m_el);
-  open_r("ekeys", &m_ekeys); open_r("lossy", &m_lossy); open_r("files", &m_files);
+  open_r("ekeys", &m_ekeys); open_r("big", &m_big); open_r("files", &m_files);
   open_r("fpaths", &m_fpaths); open_r("fino", &m_fino);
   need(open_map(rdir, "objects", &m_obj));
   uint64_t nc = rows(&m_chg, 5u), k = 0;
@@ -454,7 +529,7 @@ static void cmd_show_change(uint64_t id, const char *arg) {
     die3("error: no change ", arg, " in the mirror (it holds the changes landed on main)", 1);
   }
   uint64_t ls, le, e0 = cell(&m_chg, 5u * k + 3u), en = cell(&m_chg, 5u * k + 4u);
-  uint64_t ne = rows(&m_ed, 6u), nl = rows(&m_el, 2u), nf = rows(&m_files, 8u), ni = rows(&m_fino, 2u);
+  uint64_t ne = rows(&m_ed, 6u), nl = rows(&m_el, 1u), nf = rows(&m_files, 8u), ni = rows(&m_fino, 2u);
   line_of(k, &ls, &le);
   put_slice(&m_lines, ls, le - ls);
   if (en > ne || e0 > ne - en) damaged();
@@ -479,7 +554,8 @@ static void cmd_show_change(uint64_t id, const char *arg) {
     if (nd > nl || nn > nl - nd || l0 > nl - nd - nn) damaged();
     for (uint64_t l = l0; l < l0 + nd + nn; l++) {
       put_ch(l < l0 + nd ? '-' : '+');
-      put_text(cell(&m_el, 2u * l), cell(&m_el, 2u * l + 1u));
+      tick(8u);
+      put_text(cell(&m_el, l));
       put_ch('\n');
     }
   }

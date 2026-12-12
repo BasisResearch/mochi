@@ -316,4 +316,250 @@ def dInitF : DStateF := .wal .bootO none none false
 
 theorem dInitF_rel : RelS dInitF dInitT := .wal .none
 
+/-! ## Version 2: the store invariant where it is used
+
+`RelF` asks every related state to have the store invariant (`st.Inv`), so
+`FOk.after` would need it after any batch, which does not hold. `RelF2` asks
+only that the reads stand for the state (`Foot.ReadsFor`: agree, or the same
+error) and that the bytes load to it; the invariant (`InvSnap`) is required of
+a snapshot only to plan on it (`FOk2.plan`), as every part's `PartSound2`
+requires. **`drunF_drunT2`**: every run of the machine over reads is matched by
+a run of `dNextT` with related events until, if ever, `dNextT` publishes or
+delivers a snapshot without the invariant (a store not built by `mochi`
+commands); the matched run ends there (`Sim2.badPub`, `Sim2.badDel`). -/
+
+/-- The snapshot's state, if it loaded, has the store invariant. -/
+def InvSnap (S : SnapT) : Prop := ∀ st, S.st = .ok st → st.Inv
+
+/-- The snapshot's state, if it loaded, is what its bytes load to. -/
+def LoadsTo (S : SnapT) : Prop := ∀ st, S.st = .ok st → FState.loadB S.bytes S.l = .ok st
+
+def RelF2 (F : SnapF) (S : SnapT) : Prop :=
+  F.o = S.o ∧ F.ot = S.ot ∧ F.l = S.l ∧ Foot.ReadsFor F.rd S.st ∧ LoadsTo S
+
+/-- What the machine's operations must do (C27-S4-P8 and the planner parts). -/
+structure FOk2 (F : FOps) (mkT : Nat → ReqB → SnapT → Plan) : Prop where
+  boot : Foot.BootSound F.boot
+  after : ∀ (R : Foot.Rd) (st : FState) (ob lb : ByteArray) (b : Batch),
+    FState.loadB ob lb = .ok st → st.Inv → R.Agrees st → Foot.ReadsFor (F.after R b) (st.extend b.objs b.recs)
+  plan : ∀ now req S S', RelF2 S S' → InvSnap S' → F.plan now req S = mkT now req S'
+
+theorem relF2_boot {F : FOps} {mkT} (h : FOk2 F mkT) (co cl : Bytes) :
+    RelF2 (SnapF.boot F co cl) (SnapT.boot co cl) := by
+  have hl : FState.loadB co.toByteArray cl.toByteArray = FState.load co cl := by
+    rw [loadB_eq, Mochi.Impl.BA.toList_toByteArray, Mochi.Impl.BA.toList_toByteArray]
+  refine ⟨rfl, rfl, rfl, ?_, ?_⟩
+  · have := h.boot co.toByteArray cl.toByteArray
+    rw [hl] at this
+    exact this
+  · intro st hst
+    have hb : (SnapT.boot co cl).bytes = co.toByteArray := ba_append_empty _
+    rw [hb]
+    show FState.loadB co.toByteArray cl.toByteArray = .ok st
+    rw [hl]; exact hst
+
+theorem relF2_ext {F : FOps} {mkT} (h : FOk2 F mkT) {S : SnapF} {S' : SnapT} (hr : RelF2 S S')
+    (hi : InvSnap S') (b : Batch) : RelF2 (S.extendBy F b) (S'.extendBy b) := by
+  obtain ⟨ho, hot, hl, hR, hL⟩ := hr
+  refine ⟨ho, by simp only [SnapF.extendBy, SnapT.extendBy, hot], by simp only [SnapF.extendBy, SnapT.extendBy, hl], ?_, ?_⟩
+  · simp only [SnapF.extendBy, SnapT.extendBy]
+    unfold Foot.ReadsFor at hR
+    cases hr1 : S.rd with
+    | ok R =>
+      cases hs : S'.st with
+      | ok st =>
+        rw [hr1, hs] at hR
+        exact h.after R st _ _ b (hL st hs) (hi st hs) hR
+      | error e => rw [hr1, hs] at hR; exact hR.elim
+    | error e =>
+      cases hs : S'.st with
+      | ok st => rw [hr1, hs] at hR; exact hR.elim
+      | error e' => rw [hr1, hs] at hR; exact hR
+  · intro st2 hst2
+    simp only [SnapT.extendBy] at hst2
+    cases hs : S'.st with
+    | error e => rw [hs] at hst2; cases hst2
+    | ok st =>
+      rw [hs] at hst2
+      have hl0 := hL st hs
+      simp only [SnapT.extendBy, SnapT.bytes]
+      rw [← ba_append_assoc, loadB_eq]
+      simp only [ba_toList_append, Mochi.Impl.BA.toList_toByteArray]
+      rw [loadB_eq] at hl0
+      simp only [SnapT.bytes, ba_toList_append] at hl0
+      rw [← hst2]
+      exact load_append hl0 b.objs b.recs
+
+theorem relF2_after {F : FOps} {mkT} (h : FOk2 F mkT) {S : SnapF} {S' : SnapT} (hr : RelF2 S S')
+    (hi : InvSnap S') (p : Plan) : RelF2 (S.after F p) (S'.after p) := by
+  unfold SnapF.after SnapT.after
+  cases p.batch with
+  | none => exact hr
+  | some b => exact relF2_ext h hr hi b
+
+inductive RelOpt2 : Option SnapF → Option SnapT → Prop
+  | none : RelOpt2 none none
+  | some {F S} : RelF2 F S → InvSnap S → RelOpt2 (some F) (some S)
+
+inductive RelS2 : DStateF → DStateT → Prop
+  | wal {c S S' pend begun} : RelOpt2 S S' → RelS2 (.wal c S pend begun) (.wal c S' pend begun)
+  | pub {S S' k k'} : RelF2 S S' → (InvSnap S' → RelS2 k k') → RelS2 (.pub S k) (.pub S' k')
+  | reply {p S S' k k'} : RelF2 S S' → (InvSnap S' → RelS2 k k') → RelS2 (.reply p S k) (.reply p S' k')
+  | refuse {r k k'} : RelS2 k k' → RelS2 (.refuse r k) (.refuse r k')
+  | stopped {r} : RelS2 (.stopped r) (.stopped r)
+
+inductive RelA2 : DActF → DActT → Prop
+  | call {x k k'} : (∀ r, RelS2 (k r) (k' r)) → RelA2 (.call x k) (.call x k')
+  | emit {o k k'} : RelS2 k k' → RelA2 (.emit o k) (.emit o k')
+  | recv {b k k'} : RelS2 k k' → RelA2 (.recv b k) (.recv b k')
+  | wait {k k'} : (∀ x, RelS2 (k x) (k' x)) → RelA2 (.wait k) (.wait k')
+  | publish {S S' k k'} : RelF2 S S' → (InvSnap S' → RelS2 k k') → RelA2 (.publish S k) (.publish S' k')
+  | deliver {p S S' k k'} : RelF2 S S' → (InvSnap S' → RelS2 k k') → RelA2 (.deliver p S k) (.deliver p S' k')
+  | refuse {r k k'} : RelS2 k k' → RelA2 (.refuse r k) (.refuse r k')
+  | done {r} : RelA2 (.done r) (.done r)
+
+theorem dNextF_rel2 {F : FOps} {mkT} (h : FOk2 F mkT) {s : DStateF} {t : DStateT} (hs : RelS2 s t) :
+    RelA2 (dNextF F s) (dNextT mkT t) := by
+  cases hs with
+  | pub hS hk => exact .publish hS hk
+  | reply hS hk => exact .deliver hS hk
+  | refuse hk => exact .refuse hk
+  | stopped => exact .done
+  | @wal c S S' pend begun ho =>
+    simp only [dNextF, dNextT]
+    cases walNext c with
+    | call x k => exact .call fun r => .wal ho
+    | emit o k =>
+      cases o with
+      | recovered o r =>
+        dsimp only
+        cases loadedOf c with
+        | none => exact .emit .stopped
+        | some x =>
+          obtain ⟨co, cl⟩ := x
+          exact .emit (.pub (relF2_boot h co cl) fun hI => .wal (.some (relF2_boot h co cl) hI))
+      | «begin» b => exact .emit (.wal ho)
+      | ack =>
+        dsimp only
+        cases ho with
+        | none => cases pend <;> exact .emit (.wal .none)
+        | some hr hi =>
+          cases pend with
+          | none => exact .emit (.wal (.some hr hi))
+          | some p =>
+            exact .emit (.reply (relF2_after h hr hi p) fun hI => .wal (.some (relF2_after h hr hi p) hI))
+    | recv k =>
+      dsimp only
+      cases ho with
+      | none => exact .done
+      | @some S0 S0' hr hi =>
+        cases pend with
+        | none =>
+          refine .wait fun x => ?_
+          rw [h.plan x.1 x.2 S0 S0' hr hi]
+          cases (mkT x.1 x.2 S0').batch with
+          | none => exact .reply hr fun _ => .wal (.some hr hi)
+          | some _ => exact .wal (.some hr hi)
+        | some p =>
+          cases begun with
+          | false =>
+            dsimp only
+            cases p.batch with
+            | some b => exact .recv (.wal (.some hr hi))
+            | none => exact .done
+          | true => exact .refuse (.wal (.some hr hi))
+    | stop => exact .done
+
+inductive RelEv2 : DEvF → DEvT → Prop
+  | obs {o} : RelEv2 (.obs o) (.obs o)
+  | publish {S S'} : RelF2 S S' → RelEv2 (.publish S) (.publish S')
+  | deliver {p S S'} : RelF2 S S' → RelEv2 (.deliver p S) (.deliver p S')
+  | refuse {r} : RelEv2 (.refuse r) (.refuse r)
+  | done {r} : RelEv2 (.done r) (.done r)
+
+/-- The events of the two runs, related one for one, until `dNextT` publishes or
+delivers a snapshot without the store invariant (`badPub`, `badDel`: its run
+ends there; nothing is claimed after). -/
+inductive Sim2 : List DEvF → List DEvT → Prop
+  | nil : Sim2 [] []
+  | cons {e e' l l'} : RelEv2 e e' → Sim2 l l' → Sim2 (e :: l) (e' :: l')
+  | badPub {S S' l} : RelF2 S S' → ¬ InvSnap S' → Sim2 (.publish S :: l) [.publish S']
+  | badDel {p S S' l} : RelF2 S S' → ¬ InvSnap S' → Sim2 (.deliver p S :: l) [.deliver p S']
+
+/-- **Every run of the machine over reads is matched by a run of `dNextT`**, from a
+related state, event for event, until `dNextT` reaches a store without the
+invariant (`Sim2`). -/
+theorem drunF_drunT2 {F : FOps} {mkT} (h : FOk2 F mkT) {s fs evs} (hr : DRunF F s fs evs) :
+    ∀ t, RelS2 s t → ∃ evs', DRunT mkT t fs evs' ∧ Sim2 evs evs' := by
+  induction hr with
+  | call hn hs _ ih =>
+    intro t ht
+    have ha := dNextF_rel2 h ht
+    rw [hn] at ha
+    cases ha' : dNextT mkT t <;> rw [ha'] at ha <;> try cases ha
+    rename_i k' hk
+    obtain ⟨evs', hrun, hev⟩ := ih _ (hk _)
+    exact ⟨evs', .call ha' hs hrun, hev⟩
+  | emit hn _ ih =>
+    intro t ht
+    have ha := dNextF_rel2 h ht
+    rw [hn] at ha
+    cases ha' : dNextT mkT t <;> rw [ha'] at ha <;> try cases ha
+    rename_i k' hk
+    obtain ⟨evs', hrun, hev⟩ := ih _ hk
+    exact ⟨_, .emit ha' hrun, .cons .obs hev⟩
+  | recv hn _ ih =>
+    intro t ht
+    have ha := dNextF_rel2 h ht
+    rw [hn] at ha
+    cases ha' : dNextT mkT t <;> rw [ha'] at ha <;> try cases ha
+    rename_i k' hk
+    obtain ⟨evs', hrun, hev⟩ := ih _ hk
+    exact ⟨evs', .recv ha' hrun, hev⟩
+  | wait x hn _ ih =>
+    intro t ht
+    have ha := dNextF_rel2 h ht
+    rw [hn] at ha
+    cases ha' : dNextT mkT t <;> rw [ha'] at ha <;> try cases ha
+    rename_i k' hk
+    obtain ⟨evs', hrun, hev⟩ := ih _ (hk x)
+    exact ⟨evs', .wait x ha' hrun, hev⟩
+  | publish hn _ ih =>
+    intro t ht
+    have ha := dNextF_rel2 h ht
+    rw [hn] at ha
+    cases ha' : dNextT mkT t <;> rw [ha'] at ha <;> try cases ha
+    rename_i S' k' hS hk
+    by_cases hI : InvSnap S'
+    · obtain ⟨evs', hrun, hev⟩ := ih _ (hk hI)
+      exact ⟨_, .publish ha' hrun, .cons (.publish hS) hev⟩
+    · exact ⟨_, .publish ha' .cut, .badPub hS hI⟩
+  | deliver hn _ ih =>
+    intro t ht
+    have ha := dNextF_rel2 h ht
+    rw [hn] at ha
+    cases ha' : dNextT mkT t <;> rw [ha'] at ha <;> try cases ha
+    rename_i S' k' hS hk
+    by_cases hI : InvSnap S'
+    · obtain ⟨evs', hrun, hev⟩ := ih _ (hk hI)
+      exact ⟨_, .deliver ha' hrun, .cons (.deliver hS) hev⟩
+    · exact ⟨_, .deliver ha' .cut, .badDel hS hI⟩
+  | refuse hn _ ih =>
+    intro t ht
+    have ha := dNextF_rel2 h ht
+    rw [hn] at ha
+    cases ha' : dNextT mkT t <;> rw [ha'] at ha <;> try cases ha
+    rename_i k' hk
+    obtain ⟨evs', hrun, hev⟩ := ih _ hk
+    exact ⟨_, .refuse ha' hrun, .cons .refuse hev⟩
+  | done hn =>
+    intro t ht
+    have ha := dNextF_rel2 h ht
+    rw [hn] at ha
+    cases ha' : dNextT mkT t <;> rw [ha'] at ha <;> try cases ha
+    exact ⟨_, .done ha', .cons .done .nil⟩
+  | cut => intro t _; exact ⟨[], .cut, .nil⟩
+
+theorem dInitF_rel2 : RelS2 dInitF dInitT := .wal .none
+
 end Mochi.Remote

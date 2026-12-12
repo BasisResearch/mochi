@@ -2,6 +2,7 @@ module
 
 public import MochiMmap.U64Code
 public import MochiMmap.Execute
+public import MochiMmap.U64Executor
 public import MochiMmap.U8At
 
 @[expose] public section
@@ -145,13 +146,14 @@ theorem u64_fetch_133 {m : DataMem} (base : Int64) (hc : BytesAt m base.toBitVec
 
 /-- The non-scalar offset path returns the runtime's scalar zero without
 reading a map size or payload. -/
-theorem u64_even_returns (d : MachineData) (base stop : Int64)
+theorem u64_even_returns_exec (execute : MachineState → Effects) (d : MachineData) (base stop : Int64)
+    (hexec : U64Executor execute base)
     (hc : BytesAt d.dmem base.toBitVec u64Bytes)
     (hs : ∀ pc : Nat, pc < 134 → base + .ofNat pc ≠ stop)
     (htag : Mem.loadInt d.dmem (d.regs.rdi.toBitVec + 7#64) 1 = some 254)
     (heven : (d.regs.rsi.toBitVec.take 8 &&& 1#8) = 0#8)
     (hret : Mem.loadInt d.dmem d.regs.rsp.toBitVec 8 = some stop.toInt) :
-    returnsWith fetchC stop (U8Result d 1) 16 ⟨d, base⟩ := by
+    runsWith execute stop (U8Result d 1) 16 ⟨d, base⟩ := by
   have h0 : base ≠ stop := by simpa using hs 0 (by decide)
   have h4 := hs 4 (by decide)
   have h7 := hs 7 (by decide)
@@ -160,25 +162,35 @@ theorem u64_even_returns (d : MachineData) (base stop : Int64)
   have h21 := hs 21 (by decide)
   have h128 := hs 128 (by decide)
   have h133 := hs 133 (by decide)
-  refine returnsWith_step h0 (u64_fetch_0 base hc) ?_
+  refine runsWith_step (hexec.start d) h0 (u64_fetch_0 base hc) ?_
   simp_mmap_at
-  refine returnsWith_step h4 (u64_fetch_4 base hc) ?_
+  refine runsWith_step (hexec.code _ 4 (by decide)) h4 (u64_fetch_4 base hc) ?_
   simp_mmap_at
-  refine returnsWith_step h7 (u64_fetch_7 base hc) ?_
+  refine runsWith_step (hexec.code _ 7 (by decide)) h7 (u64_fetch_7 base hc) ?_
   simp_mmap_at
   simp [htag, Effects.All]
-  refine returnsWith_step h11 (u64_fetch_11 base hc) ?_
+  refine runsWith_step (hexec.code _ 11 (by decide)) h11 (u64_fetch_11 base hc) ?_
   simp_mmap_at
-  refine returnsWith_step h17 (u64_fetch_17 base hc) ?_
+  refine runsWith_step (hexec.code _ 17 (by decide)) h17 (u64_fetch_17 base hc) ?_
   simp_mmap_at
   simp [-Bool.forall_bool, Reg64s.get_low_W8, heven, Effects.All, StatusFlags.from_result]
   intro af
-  refine returnsWith_step h21 (u64_fetch_21 base hc) ?_
+  refine runsWith_step (hexec.code _ 21 (by decide)) h21 (u64_fetch_21 base hc) ?_
   simp_mmap_at
-  refine returnsWith_step h128 (u64_fetch_128 base hc) ?_
+  refine runsWith_step (hexec.code _ 128 (by decide)) h128 (u64_fetch_128 base hc) ?_
   simp_mmap_at
-  refine returnsWith_step h133 (u64_fetch_133 base hc) ?_
+  refine runsWith_step (hexec.code _ 133 (by decide)) h133 (u64_fetch_133 base hc) ?_
   simp_mmap_at
-  simp [hret, Effects.All, returnsWith, U8Result, BitVec.take]
+  simp [hret, Effects.All, runsWith, U8Result, BitVec.take]
+
+theorem u64_even_returns (d : MachineData) (base stop : Int64)
+    (hc : BytesAt d.dmem base.toBitVec u64Bytes)
+    (hs : ∀ pc : Nat, pc < 134 → base + .ofNat pc ≠ stop)
+    (htag : Mem.loadInt d.dmem (d.regs.rdi.toBitVec + 7#64) 1 = some 254)
+    (heven : (d.regs.rsi.toBitVec.take 8 &&& 1#8) = 0#8)
+    (hret : Mem.loadInt d.dmem d.regs.rsp.toBitVec 8 = some stop.toInt) :
+    returnsWith fetchC stop (U8Result d 1) 16 ⟨d, base⟩ := by
+  simpa only [runsWith_base] using
+    u64_even_returns_exec (stepWith fetchC) d base stop (U64Executor.base base) hc hs htag heven hret
 
 end Mochi.Machine.Mmap

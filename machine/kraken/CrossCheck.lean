@@ -1,4 +1,5 @@
 import MochiMmap.U64Code
+import MochiMmap.EqCode
 import Kraken.X64.Parser.Basic
 import Lean.Data.Json
 open Lean Mochi.Machine.Mmap Encoding
@@ -32,8 +33,15 @@ def compareOne (item : Int64 × Decoded) (row : Row) : Except String Unit := do
       | [.instr (.regular _ _ (.jmp _))] =>
           unless condition == none do throw s!"branch condition mismatch at {row.pc}"
       | _ => throw s!"branch parse mismatch at {row.pc}"
+  | .instruction (.regular _ _ (.call (.rel (.int64 displacement)))) =>
+      let target := item.1 + .ofNat item.2.size + displacement
+      unless row.target == some target.toInt do throw s!"call target mismatch at {row.pc}"
+      match ← Kraken.X64.Parser.parse s!"{mnemonic} L" with
+      | [.instr (.regular _ _ (.call _))] => pure ()
+      | _ => throw s!"call parse mismatch at {row.pc}"
   | .instruction (.regular _ _ (.nop _)) =>
-      unless mnemonic.startsWith "nop" || row.text == "xchg   %ax,%ax" ||
+      let nopMnemonic := (text.dropWhile (fun word => word == "data16" || word == "cs")).headD ""
+      unless nopMnemonic.startsWith "nop" || row.text == "xchg   %ax,%ax" ||
           " ".intercalate text == "xchg %ax,%ax" do
         throw s!"NOP mismatch at {row.pc}"
   | .instruction instruction =>
@@ -47,12 +55,22 @@ def main (args : List String) : IO Unit := do
   let (symbol, path, tailDump) ← match args with
     | [symbol, path] => pure (symbol, path, none)
     | ["mochi_mmap_u64_tail", path, dump] => pure ("mochi_mmap_u64_tail", path, some dump)
-    | _ => throw (IO.userError "expected symbol, objdump JSON, and optional tail bytes")
+    | ["mochi_mmap_eq_call", path, dump] => pure ("mochi_mmap_eq_call", path, some dump)
+    | _ => throw (IO.userError "expected symbol, objdump JSON, and optional relocated bytes")
   let bytes ← match symbol with
     | "map_foreach" => pure foreachBytes
     | "mochi_mmap_u8" => pure u8Bytes
     | "mochi_mmap_size" => pure sizeBytes
+    | "mochi_mmap_eq_prefix" => pure eqPrefixBytes
+    | "mochi_mmap_eq_suffix" => pure eqSuffixBytes
+    | "mochi_mmap_eq_false" => pure eqFalseBytes
     | "mochi_mmap_u64" => pure u64Bytes
+    | "mochi_mmap_eq_call" => do
+        let some dump := tailDump | throw (IO.userError "call bytes required")
+        let bytes := (← IO.FS.readBinFile dump).toList
+        unless bytes.length == 5 && bytes.head? == some 0xe8 do
+          throw (IO.userError "expected an E8 call and four displacement bytes")
+        pure bytes
     | "mochi_mmap_u64_tail" => do
         let some dump := tailDump | throw (IO.userError "tail bytes required")
         let bytes := (← IO.FS.readBinFile dump).toList
@@ -60,7 +78,7 @@ def main (args : List String) : IO Unit := do
           throw (IO.userError "expected an E9 jump and four displacement bytes")
         pure bytes
     | _ => throw (IO.userError s!"unknown symbol {symbol}")
-  let some listing := Encoding.scanC bytes.length 0 bytes
+  let some listing := Encoding.scanD bytes.length 0 bytes
     | throw (IO.userError "decoder rejected the quoted bytes")
   let rows : Array Row ← IO.ofExcept <| fromJson? (← IO.ofExcept <| Json.parse (← IO.FS.readFile path))
   unless rows.size == listing.length do throw (IO.userError "instruction count differs")

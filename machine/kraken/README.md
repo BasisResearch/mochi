@@ -36,13 +36,35 @@ read, including all scalar offsets. Both return the Lean body's zero with the
 correct scalar tag. `u64_word_refines` proves every valid eight-byte machine loop reaches Nat
 conversion with the exact Lean result, including values with bit 63 set.
 `u64_scalar_refines` proves complete return for every index whose Lean result
-is below 2^63, in 128 instructions, with the exact scalar Nat tag. Conversion
-of larger words through the Lean runtime remains a proof obligation.
+is below 2^63, in 128 instructions, with the exact scalar Nat tag. `u64_refines_runtime` proves return for all word values and all Nat indices
+under `Uint64NatContract`, with a 128-step bound counting the runtime invocation
+as one summary step. The supplied `NatABI` must interpret the actual Lean heap,
+and the standard runtime contract assumes exact unsigned conversion, allocation
+progress, caller-owned memory and register preservation, and a valid return
+stack aligned for System V. The runtime's internal instruction count is outside
+this bound. `runsWith_base` proves exact specialisation to the previous engine.
 `u64_big_refines` proves the larger-word path reaches
 `lean_big_uint64_to_nat` with the exact Lean value and the original caller
 frame, including the relocated tail jump. The gate checks its E9 opcode,
 four displacement bytes and runtime target in each linked ELF, with an
 independent objdump/Lean check and negative displacement/target tests.
+
+`eq_clamp_refines` proves the compiled eqAt clamp selects exactly the existing
+Lean slice body for every Nat offset and length, in 32 instructions. It retains
+the map and array pointers, memory, vector registers and callee-saved registers,
+with the 40-byte stack reservation. Its 211-byte prefix and 10-byte suffix add
+60 checked instructions and 135 branch-condition mutants. `eq_mismatch_refines` and `eq_empty_refines` prove complete Boolean return
+for length mismatches and empty comparisons, within 40 and 44 instructions,
+including restored stack, RAM/vector/callee-saved preservation and equality
+with the existing Lean body. The supplied ByteArray metadata describes its
+live tag and size fields. `eq_suffix_returns` proves the memcmp-result suffix returns its equality
+Boolean in AL and restores the caller frame. `eq_false_returns` proves the
+header-byte mismatch block's full-zero return. The gate checks the relocated
+E8 CALL against memcmp, including negative target, displacement and opcode
+checks. The suffix uses the C uint8_t result convention represented by
+`ByteReturn`. The nonempty comparison loop, CALL execution and libc contract
+are the next proof obligations. `DecodeD` retains earlier
+decodes and adds byte CMP, SETcc and prefixed NOP forms.
 
 The execution theorems `u8_refines_at`, `size_refines`, and `foreach_correct_at` quantify over
 the linked symbol address and fetch bytes from that address in current memory.
@@ -54,7 +76,7 @@ assumes CET enforcement is disabled. The u8 refinement assumes valid Lean
 argument representations, a live external object with tag 254, a valid executable return
 address stored on a readable stack and a file size below 2^63.
 
-The remaining shim proof covers u64, slice, eqAt, model,
+The remaining shim proof covers the runtime ABI instantiation, slice, eqAt, model,
 open and finalisation. Open additionally needs contracts for
 the Lean runtime, allocation, pthread_once, libc and Linux file mappings. The
 existing mapping contract in `docs/TCB.md` applies throughout this work.

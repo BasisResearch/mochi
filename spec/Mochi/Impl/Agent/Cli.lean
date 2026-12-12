@@ -555,6 +555,57 @@ def fileItem (f : Nat) (p : List String) : Item :=
   ⟨s!"F{f}", true, .obj [("id", .str s!"F{f}"), ("kind", .str "file"), ("path", .str (pathStr p)),
     ("open", .bool true)], [s!"F{f} conflicted file: {pathStr p}"]⟩
 
+/-- What keeps a flagged landing open (C27-R-open-why): `stale` while its stale flag
+is unresolved, then, if it is flagged conflicted, the ids of the conflicted files
+it wrote (`cf`), of the dropped edits on files it wrote that include its own
+(`dr`), and of the tree conflicts (`tc`) if it wrote the tree. A resolve must
+name each `F` id to close it (`openBy_isEmpty`: it is open exactly when this is
+not empty). -/
+def openBy (fs : List Flag) (staleOpen : Bool) (cf : List (Nat × List String))
+    (dr : List (Nat × List ChangeId)) (tc : List Nat) (c : Change R) : List String :=
+  (if staleOpen then ["stale"] else []) ++
+  (if Flag.conflicted ∈ fs then
+    (cf.filter (fun (f, _) => fileKey f ∈ c.writes)).map (fun x => s!"F{x.1}") ++
+    (dr.filter (fun (f, cs) => decide (fileKey f ∈ c.writes) && cs.contains c.id)).map (fun x => s!"F{x.1}") ++
+    (if treePath ∈ c.writes then tc.eraseDups.map (fun f => s!"F{f}") else [])
+  else [])
+
+theorem eraseDups_eq_nil' (l : List Nat) : l.eraseDups = [] ↔ l = [] := by
+  cases l with
+  | nil => simp
+  | cons a t => simp [List.eraseDups_cons]
+
+/-- **A landing is open exactly when something keeps it open**: `openBy` is empty
+iff neither the stale nor the conflicted half of the item's `isOpen` holds. -/
+theorem openBy_isEmpty (fs : List Flag) (staleOpen : Bool) (cf : List (Nat × List String))
+    (dr : List (Nat × List ChangeId)) (tc : List Nat) (c : Change R) :
+    (openBy fs staleOpen cf dr tc c).isEmpty =
+      !(staleOpen || (Flag.conflicted ∈ fs && (cf.any (fun (f, _) => fileKey f ∈ c.writes) ||
+        dr.any (fun (f, cs) => decide (fileKey f ∈ c.writes) && cs.contains c.id) ||
+        (decide (treePath ∈ c.writes) && !tc.isEmpty)))) := by
+  rw [Bool.eq_iff_iff]
+  cases staleOpen <;> by_cases hc : Flag.conflicted ∈ fs <;> by_cases ht : treePath ∈ c.writes <;>
+    simp [openBy, hc, ht, List.isEmpty_iff, List.filter_eq_nil_iff, eraseDups_eq_nil', and_assoc]
+
+theorem openBy_congr (fs : List Flag) (so : Bool) (cf : List (Nat × List String))
+    (dr : List (Nat × List ChangeId)) (tc : List Nat) {c c' : Change R} (hw : c.writes = c'.writes)
+    (hi : c.id = c'.id) : openBy fs so cf dr tc c = openBy fs so cf dr tc c' := by
+  unfold openBy; rw [hw, hi]
+
+/-- The ids an item lists as keeping it open (`open_by`; none for an item without it). -/
+def itemOpenBy (it : Item) : List String :=
+  match it.json with
+  | .obj kv => match kv.lookup "open_by" with
+    | some (.arr xs) => xs.filterMap (fun | .str s => some s | _ => none)
+    | _ => []
+  | _ => []
+
+/-- The text line saying what keeps a landing open. -/
+def openByLine (i : ChangeId) (ob : List String) : List String :=
+  if ob.isEmpty then [] else
+    [s!"  open on: {", ".intercalate ob}" ++
+      (if ob.any (· != "stale") then s!" (name each F id with L{i} in one mochi resolve)" else "")]
+
 /-- A flagged landing: open while its stale flag is unresolved or a file it
 wrote is still conflicted on `main`. -/
 def landingItem (st : FState) (S : List (Change R)) (M : List ChangeId) (i : ChangeId) (fs : List Flag) :
@@ -569,13 +620,15 @@ def landingItem (st : FState) (S : List (Change R)) (M : List ChangeId) (i : Cha
     (decide (treePath ∈ c.writes) && !(treeConflicts src0.tree).isEmpty))
   let isOpen := staleOpen || confOpen
   let src := srcOfF st
+  let ob := openBy fs staleOpen (conflictFiles st ++ conflictFilesLenient st) (dropped src0) (treeConflicts src0.tree) c
   pure ⟨s!"L{i}", isOpen,
     .obj [("id", .str s!"L{i}"), ("kind", .str "landing"), ("change", .num i),
       ("workspace", .str c.info.agent), ("flags", .arr (fs.map fun f => .str (flagName f))),
       ("stale", staleJ src S wit), ("open", .bool isOpen),
-      ("resolved_by", match res with | some r => .num r | none => .null)],
+      ("resolved_by", match res with | some r => .num r | none => .null), ("open_by", .arr (ob.map .str))],
     [s!"L{i} flagged: {changeLabel S i}: {showFlags fs}; " ++
       (if isOpen then "open" else match res with | some r => s!"resolved by change {r}" | none => "resolved")] ++
+    openByLine i ob ++
     wit.map fun (j, qs) => s!"  stale: {changeLabel S j} wrote {", ".intercalate (qs.map (showKey src))} unseen"⟩
 
 /-- The text of the lines change `i` inserted into file inode `f` (at most 40). -/
@@ -659,13 +712,15 @@ def landingItemOn (src : Repo.Src) (cf : List (Nat × List String)) (S : List (C
     (dropped src).any (fun (f, cs) => decide (fileKey f ∈ c.writes) && cs.contains c.id) ||
     (decide (treePath ∈ c.writes) && !(treeConflicts src.tree).isEmpty))
   let isOpen := staleOpen || confOpen
+  let ob := openBy fs staleOpen cf (dropped src) (treeConflicts src.tree) c
   pure ⟨s!"L{i}", isOpen,
     .obj [("id", .str s!"L{i}"), ("kind", .str "landing"), ("change", .num i),
       ("workspace", .str c.info.agent), ("flags", .arr (fs.map fun f => .str (flagName f))),
       ("stale", staleJ src S wit), ("open", .bool isOpen),
-      ("resolved_by", match res with | some r => .num r | none => .null)],
+      ("resolved_by", match res with | some r => .num r | none => .null), ("open_by", .arr (ob.map .str))],
     [s!"L{i} flagged: {changeLabel S i}: {showFlags fs}; " ++
       (if isOpen then "open" else match res with | some r => s!"resolved by change {r}" | none => "resolved")] ++
+    openByLine i ob ++
     wit.map fun (j, qs) => s!"  stale: {changeLabel S j} wrote {", ".intercalate (qs.map (showKey src))} unseen"⟩
 
 /-- `items` on the store `S` already expanded (`itemsWith_eq`: `S = storeOf st`). -/
@@ -1400,6 +1455,19 @@ def buildReads (inp : Input) (st : FState) (on : Option ChangeId) (rd : List (Li
   let v := match on with | some n => st.changeView n | none => st.headView
   graphReads (parseGraph inp.imports) (builtRoots (fileAt v) inp.files) rd
 
+/-- A resolve's text reply: the named ids still open, each with what keeps it open
+(the `open` and `open_by` fields `resolveExtra` gives; none for other commands). -/
+def stillOpenLines (xj : List (String × J)) : List Action :=
+  let strs (xs : List J) : List String := xs.filterMap (fun | .str s => some s | _ => none)
+  match xj.lookup "open" with
+  | some (.arr ids) =>
+    if ids.isEmpty then [] else
+    let ob := match xj.lookup "open_by" with | some (.obj kv) => kv | _ => []
+    [say ("still open: " ++ ", ".intercalate ((strs ids).map fun id => match ob.lookup id with
+      | some (.arr w) => if w.isEmpty then id else s!"{id} (on {", ".intercalate (strs w)})"
+      | _ => id) ++ "; mochi conflicts lists each\n")]
+  | _ => []
+
 /-- The landing's reply with the build-graph reads `gr` reported (`build_reads`). -/
 def withBuildReads (json : Bool) (gr : List (List String))
     (extra : FState → List (Change R) → Change R → Report → List Action × List (String × J) × Nat) :
@@ -1407,7 +1475,8 @@ def withBuildReads (json : Bool) (gr : List (List String))
   fun st S c r =>
     let (ev, xj, code) := extra st S c r
     (ev ++ (if json || gr.isEmpty then [] else
-        [say s!"build graph: {gr.length} imported file(s) added to the read set\n"]),
+        [say s!"build graph: {gr.length} imported file(s) added to the read set\n"]) ++
+      (if json then [] else stillOpenLines xj),
      xj ++ [("build_reads", .arr (gr.map fun p => .str (pathStr p)))], code)
 
 /-! ## C15c: the typed field merge of `lean-toolchain` and `lake-manifest.json`
@@ -1632,7 +1701,8 @@ def resolveExtra (now : Nat) (ws : String) (ids : List String) (st : FState) (S 
   let done := ids.filter (· ∉ still)
   ([event now "resolve" [("workspace", .str ws), ("change", .num c.id), ("ids", .arr (ids.map .str)),
       ("resolved", .arr (done.map .str)), ("open", .arr (still.map .str))]],
-   [("resolved", .arr (done.map .str)), ("open", .arr (still.map .str))],
+   [("resolved", .arr (done.map .str)), ("open", .arr (still.map .str)),
+    ("open_by", .obj (still.map fun id => (id, .arr (((its.find? (·.id == id)).map itemOpenBy).getD [] |>.map .str))))],
    if still.isEmpty then exitOk else exitUnresolved)
 
 /-! ## Running a command -/

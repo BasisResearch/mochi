@@ -159,7 +159,7 @@ theorem declReadsV_eq (st : FState) (v : FView) (c : Change R) (span : List Stri
       wsf (M'.getLast?) wsBase r.flags
     let gv := Facts.withFp gv0 fpf wsBase
     let gvF := gv.fields ++ [("fingerprint", .bool (Facts.fpApplies gv0 fpf wsBase).isSome)]
-    let lost := (droppedOn src (ownInode c)).filter fun (f, cs) => removesB c f || cs.contains c.id
+    let lost := (droppedOwn src c).filter fun (f, cs) => removesB c f || cs.contains c.id
     let treeBad := decide (treePath ∈ c.writes) && !(treeConflicts src.tree).isEmpty
     let code := max (max (max (max (landExit r) xcode) (if dstale then exitFlagged else exitOk))
       (if gv.flagged then exitFlagged else exitOk)) (if lost.isEmpty && !treeBad then exitOk else exitFlagged)

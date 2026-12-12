@@ -17,11 +17,12 @@ namespace Mochi.Disk.R2
 
 open Mochi Mochi.Impl Mochi.Impl.Fast Mochi.Forge Mochi.Disk
 
-def blobs : List String := ["lines", "lossy", "ekeys"]
-def tabs : List (String × Nat) := [("chg", 5), ("pairs", 2), ("ed", 6), ("el", 2), ("fl", 4), ("hk", 3)]
+def blobs : List String := ["lines", "ekeys"]
+/-- The appended tables, with `big` in slot 2 of the state's sizes and these in 3-8. -/
+def tabs : List (String × Nat) := [("chg", 5), ("pairs", 2), ("ed", 6), ("el", 1), ("fl", 1), ("hk", 3)]
 
 /-- The state file: store rows covered, the base of the writer lists, then the
-three blob sizes and the six tables' cells. -/
+two blob sizes (lines, ekeys), the cells of `big`, and the six tables' cells. -/
 structure State where
   covered : Nat
   keysBase : Nat
@@ -47,6 +48,8 @@ def recover (r : String) (s : State) : IO Bool := do
   for (n, i) in blobs.zipIdx do
     if (← blobSize s!"{r}/{n}") < s.sizes[i]! then return false
     if !(← truncatePath s!"{r}/{n}" s.sizes[i]!.toUInt64) then return false
+  let some (_, cb) ← recoverTable s!"{r}/big" 2 (fun _ => s.sizes[2]!) | return false
+  if cb != s.sizes[2]! then return false
   for ((n, w), i) in tabs.zipIdx do
     let some (_, c) ← recoverTable s!"{r}/{n}" w (fun _ => s.sizes[3 + i]!) | return false
     if c != s.sizes[3 + i]! then return false
@@ -83,22 +86,23 @@ def appendBlob (path : String) (b : ByteArray) : IO Bool := do
 /-- Write the run's rows after `s`, then the file table, then the new state. -/
 def commit (r : String) (s : State) (a : Acc) (covered kb : Nat)
     (fileT : ByteArray × ByteArray × ByteArray) : IO Bool := do
-  for (n, b) in [("lines", a.lines), ("lossy", a.lossy), ("ekeys", a.ekeys)] do
+  for (n, b) in [("lines", a.lines), ("ekeys", a.ekeys)] do
     if !(← appendBlob s!"{r}/{n}" b) then return false
+  if !(← appendCellsA s!"{r}/big" tabMagic s.sizes[2]! a.big) then return false
   for ((n, _), (cs, i)) in tabs.zip [(a.chg, 3), (a.pairs, 4), (a.ed, 5), (a.el, 6), (a.fl, 7), (a.hk, 8)] do
     if !(← appendCellsA s!"{r}/{n}" tabMagic s.sizes[i]! cs) then return false
   let (ft, fp, fi) := fileT
   if !(← replaceTable s!"{r}/fpaths" fp) then return false
   if !(← replaceTable s!"{r}/fino" fi) then return false
   if !(← replaceTable s!"{r}/files" ft) then return false
-  let sizes := #[s.sizes[0]! + a.lines.size, s.sizes[1]! + a.lossy.size, s.sizes[2]! + a.ekeys.size,
+  let sizes := #[s.sizes[0]! + a.lines.size, s.sizes[1]! + a.ekeys.size, s.sizes[2]! + a.big.size,
     s.sizes[3]! + a.chg.size, s.sizes[4]! + a.pairs.size, s.sizes[5]! + a.ed.size, s.sizes[6]! + a.el.size,
     s.sizes[7]! + a.fl.size, s.sizes[8]! + a.hk.size]
   replaceTable s!"{r}/state" (State.enc ⟨covered, kb, sizes⟩).toUTF8
 
 def accOf (s : State) : Acc :=
-  Acc.empty #[s.sizes[0]!, s.sizes[1]!, s.sizes[2]!, s.sizes[3]! / 5, s.sizes[5]! / 6, s.sizes[6]! / 2,
-    s.sizes[7]! / 4, s.sizes[8]! / 3]
+  Acc.empty #[s.sizes[0]!, s.sizes[2]! / 2, s.sizes[1]!, s.sizes[3]! / 5, s.sizes[5]! / 6, s.sizes[6]!,
+    s.sizes[7]!, s.sizes[8]! / 3]
 
 /-- The text spans of every op so far, for the deletes (op ids rise in store order,
 so a packed sorted table searched by halves; any id out of order goes in `extra`). -/
@@ -187,7 +191,7 @@ def build (dir : String) : IO (Option String) := do
     a := a'
     fc := fc'
     rows := rows.push (p, f, st, ls, ln, hs, hn)
-  for n in blobs ++ tabs.map (·.1) do
+  for n in blobs ++ "big" :: tabs.map (·.1) do
     if !(← replaceTable s!"{r}/{n}" (if blobs.contains n then .empty else encTM tabMagic [])) then
       return some s!"writing {n} failed"
   if !(← writeBase r W S.order.size) then return some "writing the writer lists failed"

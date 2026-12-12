@@ -1,5 +1,6 @@
 import Mochi.Hot.ReplyH
 import Mochi.Hot.Dedup
+import Mochi.Impl.Agent.ReachF
 
 /-!
 # C27-S4: the landing reply's two store-wide passes, without them
@@ -92,6 +93,55 @@ theorem droppedByF_eq (src : Mochi.Forge.Repo.Src) (f : Nat) : droppedByF src f 
   unfold droppedByF droppedByH
   rw [landedF_eq]
 
+/-- A reach test from one search (`reachA`'s body with the search done once). -/
+def reachOfS (es : List (Nat × Nat)) (a : Nat) (p : Option (Std.HashSet Nat)) (b : Nat) : Bool :=
+  match p with
+  | some s => s.contains b
+  | none => reachB es a b
+
+theorem reachOfS_eq (es : List (Nat × Nat)) (n a b : Nat) :
+    reachOfS es a (pastF (adjOf es) n a) b = reachB es a b := by
+  rw [← reachA_eq (es := es) n a]
+  unfold reachOfS reachA
+  cases pastF (adjOf es) n a <;> rfl
+
+/-- `droppedByF` with the changes that settle `f` found first and the dependency graph
+searched once from each, not the list closure `reachB` per pair (C27-R-resolve-reads:
+the resolve reply's own-file check). -/
+def droppedByQ (src : Mochi.Forge.Repo.Src) (f : Nat) : List ChangeId :=
+  let L := landedF src
+  let es := depPairs src.store
+  let adj := adjOf es
+  let n := src.store.length + 1
+  let ss := (L.filter fun r => removesB r f || (resolvedIds r).contains s!"F{f}").map
+    fun r => (r.id, pastF adj n r.id)
+  (L.filter fun c => decide (fileKey f ∈ c.writes) &&
+    !ss.any fun (a, p) => reachOfS es a p c.id).map (·.id)
+
+theorem settlers_any (src : Mochi.Forge.Repo.Src) (f : Nat) (c : Change R) : ∀ L : List (Change R),
+    ((L.filter fun r => removesB r f || (resolvedIds r).contains s!"F{f}").map
+      fun r => (r.id, pastF (adjOf (depPairs src.store)) (src.store.length + 1) r.id)).any
+        (fun (a, p) => reachOfS (depPairs src.store) a p c.id) =
+      L.any (settlesH src f c)
+  | [] => rfl
+  | r :: L => by
+    have ih := settlers_any src f c L
+    simp only [List.filter_cons, List.any_cons]
+    unfold settlesH
+    cases (removesB r f || (resolvedIds r).contains s!"F{f}")
+    · simp only [Bool.false_eq_true, if_false, Bool.false_and, Bool.false_or]; exact ih
+    · simp only [if_true, List.map_cons, List.any_cons, Bool.true_and]
+      rw [reachOfS_eq, ih]; rfl
+
+@[csimp] theorem droppedByF_eq_Q : @droppedByF = @droppedByQ := by
+  funext src f
+  unfold droppedByF droppedByQ
+  dsimp only
+  congr 1
+  apply List.filter_congr
+  intro c _
+  rw [settlers_any]
+
 /-- `droppedOn` with the hash-set membership and the own files kept first. -/
 def droppedOnF (src : Mochi.Forge.Repo.Src) (q : Nat → Bool) : List (Nat × List ChangeId) :=
   (writtenInodesF src q).filterMap fun f =>
@@ -176,5 +226,62 @@ theorem span_past (S : List (Change R)) (c : Change R) (P : ChangeId → Bool) (
   cases o
   · rfl
   · simp only [span_past]
+
+/-! ## The reply's own-file test, with the change's writes and removals as sets
+(C27-R-resolve-reads: `ownInode c f` rebuilt `c.writes` and `c`'s tree ops for every
+written inode on `main`; a resolve rewriting a large file planned for minutes and
+past the memory cap) -/
+
+/-- The inodes `c` removes. -/
+def rmInodes (c : Change R) : List Nat :=
+  (c.opsAt treePath).filterMap fun (o : Tree.Op) => match o.raw with
+    | .rm f => some f
+    | _ => none
+
+theorem any_rm_eq (f : Nat) : ∀ os : List Tree.Op,
+    (os.any fun o => o.raw == .rm f) =
+      (os.filterMap fun o => match o.raw with | .rm g => some g | _ => none).contains f
+  | [] => rfl
+  | ⟨id, raw, past⟩ :: os => by
+    have ih := any_rm_eq f os
+    cases raw with
+    | rm g =>
+      simp only [List.any_cons, List.filterMap_cons, List.contains_cons, ih]
+      by_cases h : f = g
+      · subst h; simp
+      · have h1 : (Tree.Raw.rm g == Tree.Raw.rm f) = false := by
+          rw [beq_eq_false_iff_ne]; intro e; cases e; exact h rfl
+        have h2 : (f == g) = false := by rw [beq_eq_false_iff_ne]; exact h
+        rw [h1, h2]
+    | mk p n k => simp only [List.any_cons, List.filterMap_cons, ih]; simp
+    | mv g p n => simp only [List.any_cons, List.filterMap_cons, ih]; simp
+
+theorem removesB_eq_rm (c : Change R) (f : Nat) : removesB c f = (rmInodes c).contains f :=
+  any_rm_eq f (c.opsAt treePath)
+
+/-- The reply's dropped-file check on `c`'s own files (`droppedOn src (ownInode c)`, as
+`landReplyOfO` writes it). -/
+@[reducible] def droppedOwn (src : Mochi.Forge.Repo.Src) (c : Change R) : List (Nat × List ChangeId) :=
+  droppedOn src (ownInode c)
+
+/-- `droppedOwn` with `c`'s writes and removals put in hash sets once per reply (not
+once per written inode on `main`, as `ownInode c f` does). -/
+def droppedOwnS (src : Mochi.Forge.Repo.Src) (c : Change R) : List (Nat × List ChangeId) :=
+  let w : Std.HashSet Path := Std.HashSet.ofList c.writes
+  let rm : Std.HashSet Nat := Std.HashSet.ofList (rmInodes c)
+  droppedOnF src fun f => w.contains (fileKey f) || rm.contains f
+
+theorem ownInode_sets (c : Change R) :
+    ownInode c = fun f => (Std.HashSet.ofList c.writes : Std.HashSet Path).contains (fileKey f) ||
+      (Std.HashSet.ofList (rmInodes c) : Std.HashSet Nat).contains f := by
+  funext f
+  unfold ownInode
+  simp only [Std.HashSet.contains_ofList, removesB_eq_rm]
+  simp
+
+@[csimp] theorem droppedOwn_eq_S : @droppedOwn = @droppedOwnS := by
+  funext src c
+  unfold droppedOwn droppedOwnS
+  rw [droppedOn_eq_F, ownInode_sets]
 
 end Mochi.Impl.Agent

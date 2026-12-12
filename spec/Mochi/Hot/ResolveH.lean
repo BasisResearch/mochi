@@ -119,7 +119,8 @@ def resolveExtraOf (now : Nat) (ws : String) (ids : List String) (r : Except Str
   let done := ids.filter (· ∉ still)
   ([event now "resolve" [("workspace", .str ws), ("change", .num c.id), ("ids", .arr (ids.map .str)),
       ("resolved", .arr (done.map .str)), ("open", .arr (still.map .str))]],
-   [("resolved", .arr (done.map .str)), ("open", .arr (still.map .str))],
+   [("resolved", .arr (done.map .str)), ("open", .arr (still.map .str)),
+    ("open_by", .obj (still.map fun id => (id, .arr (((its.find? (·.id == id)).map itemOpenBy).getD [] |>.map .str))))],
    if still.isEmpty then exitOk else exitUnresolved)
 
 theorem resolveExtra_of (now : Nat) (ws : String) (ids : List String) (st : FState) (S : List (Change R))
@@ -215,5 +216,206 @@ theorem runAOnGRK_eq (hF : NoCollisionF) (hR : NoCollisionR) {o l : Bytes} {st :
     | _ =>
       simp only [runAOnGRK, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
       exact runAOnGIK_eq true (its := itemsC rows) _ inp o l st
+
+/-! ## The last row's flags from the reply's own report (C27)
+
+`resolveExtraT` extends the table by the last landing's row with `lastRow`, which
+builds the hot index of the state after the landing (`hotRep`) a second time: the
+reply that calls the extra has already built that report, for the same change, on
+the same state. `runAOnGRKR` passes the extra that report's flags on that branch
+(`resolveExtraRF`), and it plans as `runAOnGRK` on every input (`runAOnGRK_eq_R`,
+a `csimp` lemma). -/
+
+/-- `extendRows` with the last landing's row given (`fl`). -/
+def extendRowsR (st : FState) (m : Nat) (rows : List (ChangeId × List Flag)) (fl : List Flag) :
+    List (ChangeId × List Flag) :=
+  rows ++ (((mainOf st).drop m).zipIdx m).flatMap fun (i, k) =>
+    rowOf i (if k + 1 = (mainOf st).length then fl else stepFlags (storeOf st) (mainOf st) k)
+
+theorem extendRowsR_eq (st : FState) (m : Nat) (rows : List (ChangeId × List Flag)) (fl : List Flag)
+    (h : ∀ k, k + 1 = (mainOf st).length → lastRow st k = fl) :
+    extendRowsR st m rows fl = extendRows st m rows := by
+  unfold extendRowsR extendRows
+  congr 1
+  apply flatMap_congr'
+  intro ⟨i, k⟩ _
+  dsimp only
+  split
+  · rename_i hk; rw [h k hk]
+  · rfl
+
+theorem reportDataOnH_state {st2 st : FState} {X : HotIx} {cid : ChangeId} {c : Change R} {r : Report}
+    (hr : reportDataOnH st2 X cid = .ok (st, c, r)) : st = st2 := by
+  unfold reportDataOnH at hr
+  dsimp only at hr
+  split at hr
+  · cases hr
+  · split at hr
+    · cases hr
+    · cases hr; rfl
+
+/-- The hot report's flags are `lastRow`'s for `main`'s last landing. -/
+theorem lastRow_of_hot {st2 st : FState} {cid : ChangeId} {c : Change R} {r : Report}
+    (hr : reportDataOnH st2 (HotIx.build st2) cid = .ok (st, c, r)) {k : Nat}
+    (hk : k + 1 = (mainOf st2).length) : lastRow st2 k = r.flags := by
+  have hlast : (mainOf st2).getLast? = some cid := by
+    by_cases hne : (mainOf st2).getLast? = some cid
+    · exact hne
+    · simp [reportDataOnH, hne] at hr
+  have hm : (mainOf st2)[k]? = some cid := by
+    rw [List.getLast?_eq_getElem?, show (mainOf st2).length - 1 = k by omega] at hlast
+    exact hlast
+  unfold lastRow
+  rw [hm]
+  dsimp only
+  unfold hotRep
+  rw [hr]
+
+/-- `resolveExtraT` with the last row's flags from the report it is given. -/
+def resolveExtraRF (rows : List (ChangeId × List Flag)) (m : Nat) (now : Nat) (ws : String) (ids : List String) :
+    Extra :=
+  fun st2 _ c r => resolveExtraOf now ws ids (itemsC (extendRowsR st2 m rows r.flags) st2) c
+
+theorem resolveExtraRF_hot (rows : List (ChangeId × List Flag)) (m now : Nat) (w : String) (ids : List String)
+    {st2 st : FState} {cid : ChangeId} {c : Change R} {r : Report}
+    (hr : reportDataOnH st2 (HotIx.build st2) cid = .ok (st, c, r)) (S : List (Change R)) :
+    resolveExtraRF rows m now w ids st S c r = resolveExtraT rows m now w ids st S c r := by
+  have e := reportDataOnH_state hr
+  subst e
+  unfold resolveExtraRF resolveExtraT
+  rw [extendRowsR_eq st m rows r.flags (fun k hk => lastRow_of_hot hr hk)]
+
+theorem landReplyOfO_congrX (inp : Input) (json : Bool) (ws dir : String) (cid : ChangeId) (extra extra' : Extra)
+    (dropped : List (List String × String)) (retry : Bool) (rep : Except String (FState × Change R × Report))
+    (hx : ∀ st c r, rep = .ok (st, c, r) → ∀ S, extra' st S c r = extra st S c r) :
+    landReplyOfO inp json ws dir cid extra' dropped retry rep =
+      landReplyOfO inp json ws dir cid extra dropped retry rep := by
+  cases rep with
+  | error e => rfl
+  | ok v =>
+    obtain ⟨st, c, r⟩ := v
+    have h := hx st c r rfl
+    unfold landReplyOfO
+    simp only [h]
+
+/-- `landWithOnHK` with the extra `extraH` on the hot report's branch. -/
+def landWithOnHKR (inp : Input) (json : Bool) (ws : String) (o l : Thunk Bytes) (st : FState) (dir ag it : String)
+    (rd : List (List String)) (on : Option ChangeId) (cid : ChangeId) (extra extraH : Extra)
+    (pr : List (List String × Bytes) × List (List String × String)) : List Action :=
+  let sa := landStoreOnK o l st pr.1 dir ag it rd on cid
+  if !snapAppends (sa.take 3) then noOut json sa ++ failA json (errText sa) else
+  match afterOn st sa with
+  | some (.ok st2) => noOut json sa ++ landReplyOfO inp json ws dir cid extraH pr.2 false
+      (reportDataOnH st2 (HotIx.build st2) cid)
+  | some (.error e) => noOut json sa ++ landReplyOf inp json ws dir cid extra pr.2 false (.error e)
+  | none =>
+    let d2 := (⟨o.get, l.get⟩ : Disk).performAll sa
+    noOut json sa ++ landReply inp json ws dir cid extra pr.2 false d2.objs d2.log
+
+theorem landWithOnHKR_eq (inp : Input) (json : Bool) (ws : String) (o l : Thunk Bytes) (st : FState)
+    (dir ag it : String) (rd : List (List String)) (on : Option ChangeId) (cid : ChangeId) (extra extraH : Extra)
+    (pr : List (List String × Bytes) × List (List String × String))
+    (hx : ∀ st2 st' c r, reportDataOnH st2 (HotIx.build st2) cid = .ok (st', c, r) →
+      ∀ S, extraH st' S c r = extra st' S c r) :
+    landWithOnHKR inp json ws o l st dir ag it rd on cid extra extraH pr =
+      landWithOnHK inp json ws o l st dir ag it rd on cid extra pr := by
+  unfold landWithOnHKR landWithOnHK
+  dsimp only
+  split
+  · rfl
+  · split
+    · rename_i st2 heq
+      rw [heq]
+      dsimp only
+      rw [landReplyOfO_congrX inp json ws dir cid extra extraH pr.2 false _ (fun st' c r h => hx st2 st' c r h)]
+    · rename_i heq; rw [heq]
+    · rename_i heq; rw [heq]
+
+/-- `landCheckedOnHK` with `landWithOnHKR`. -/
+def landCheckedOnHKR (inp : Input) (json : Bool) (ws : String) (o l : Thunk Bytes) (st : FState) (dir ag it : String)
+    (rd : List (List String)) (b : Base) (on : Option ChangeId) (cid : ChangeId) (extra extraH : Extra) :
+    List Action :=
+  let pr := p4FilesOn st inp.files on
+  let acts := landWithOnHKR inp json ws o l st dir ag it rd on cid extra extraH pr
+  let x := appendedTo objFile acts
+  let y := appendedTo logFile acts
+  if x.isEmpty && y.isEmpty then acts else
+  match st.extend (readLog x) (readLog y) with
+  | .ok st2 =>
+    if priorLandingW st2 (preHint st st2 cid) ag it b inp.files = some cid then acts
+    else failA json "internal error: a retry would not recognise this landing; nothing was changed"
+  | .error e => failA json s!"internal error: the landing does not load ({e}); nothing was changed"
+
+theorem landCheckedOnHKR_eq (inp : Input) (json : Bool) (ws : String) (o l : Thunk Bytes) (st : FState)
+    (dir ag it : String) (rd : List (List String)) (b : Base) (on : Option ChangeId) (cid : ChangeId)
+    (extra extraH : Extra)
+    (hx : ∀ st2 st' c r, reportDataOnH st2 (HotIx.build st2) cid = .ok (st', c, r) →
+      ∀ S, extraH st' S c r = extra st' S c r) :
+    landCheckedOnHKR inp json ws o l st dir ag it rd b on cid extra extraH =
+      landCheckedOnHK inp json ws o l st dir ag it rd b on cid extra := by
+  unfold landCheckedOnHKR landCheckedOnHK
+  simp only [landWithOnHKR_eq inp json ws o l st dir ag it rd on cid extra extraH _ hx]
+  rfl
+
+/-- **The resolve landing with the report's flags is the resolve landing**, on every input. -/
+theorem landCheckedOnHKR_resolve (inp : Input) (json : Bool) (ws : String) (o l : Thunk Bytes) (st : FState)
+    (dir ag it : String) (rd : List (List String)) (b : Base) (on : Option ChangeId) (cid : ChangeId)
+    (gr : List (List String)) fc un mg (rows : List (ChangeId × List Flag)) (m now : Nat) (w : String)
+    (ids : List String) :
+    landCheckedOnHKR inp json ws o l st dir ag it rd b on cid
+        (withBuildReads json gr (withFields inp json fc un mg (resolveExtraT rows m now w ids)))
+        (withBuildReads json gr (withFields inp json fc un mg (resolveExtraRF rows m now w ids))) =
+      landCheckedOnHK inp json ws o l st dir ag it rd b on cid
+        (withBuildReads json gr (withFields inp json fc un mg (resolveExtraT rows m now w ids))) := by
+  apply landCheckedOnHKR_eq
+  intro st2 st' c r hr S
+  have h := resolveExtraRF_hot rows m now w ids hr
+  simp only [withBuildReads, withFields, h]
+
+/-- `runAOnGRK` with `resolve`'s last row from its reply's report (`runAOnGRK_eq_R`). -/
+def runAOnGRKR (hot : Bool) (rows : List (ChangeId × List Flag)) (cmd : ACmd) (inp : Input) (o l : Thunk Bytes)
+    (st : FState) : List Action :=
+  if !hot then runAOnGIK hot (itemsC rows) cmd inp o l st else
+  let json := cmd.json
+    match cmd with
+    | .resolve ids ws it rd _ =>
+      let dir := wsDir ws
+      if (splitPath dir).contains ".mochi" then failA json "a workspace cannot be inside .mochi" else
+      match Base.parse inp.base with
+      | none => failA json s!"{ws} is not a workspace (no {baseFile dir}; use mochi workspace new)"
+      | some b =>
+        let rit := (if it.isEmpty then "" else it ++ "; ") ++ "resolve " ++ " ".intercalate ids
+        -- a retry first: the conflicts it resolved may be gone
+        match priorLanding st (wsId ws) rit b inp.files with
+        | some c => retryActs inp json (wsId ws) dir o.get l.get b c (resolveExtra inp.now (wsId ws) ids)
+        | none =>
+        match itemsC rows st with
+        | .error e => failA json e
+        | .ok its =>
+        match ids.find? fun id => !its.any (·.id == id) with
+        | some id => failA json s!"unknown conflict {id} (see mochi conflicts)"
+        | none =>
+        if !(baseOn st b).2 then
+          failA json "main has moved since this workspace was checked out from the head; make a new workspace"
+        else
+          let rd := rd ++ parseReads inp.reads
+          let gr := buildReads inp st (baseOn st b).1 rd
+          let fs := fieldStatus st (baseOn st b).1 inp.files
+          let us := undecided st (baseOn st b).1 ids
+          if !us.isEmpty then failA json (undecidedMsg us) else
+          landCheckedOnHKR inp json (wsId ws) o l st dir (wsId ws) rit
+            (rd ++ gr) b (baseOn st b).1 st.nextChange
+            (withBuildReads json gr (withFields inp json fs.1 fs.2.1 fs.2.2
+              (resolveExtraT rows (mainOf st).length inp.now (wsId ws) ids)))
+            (withBuildReads json gr (withFields inp json fs.1 fs.2.1 fs.2.2
+              (resolveExtraRF rows (mainOf st).length inp.now (wsId ws) ids)))
+    | cmd => runAOnGIK hot (itemsC rows) cmd inp o l st
+
+/-- **`runAOnGRKR` is `runAOnGRK`**, as functions: the compiled planner builds the
+post-landing hot index once. -/
+@[csimp] theorem runAOnGRK_eq_R : @runAOnGRK = @runAOnGRKR := by
+  funext hot rows cmd inp o l st
+  unfold runAOnGRK runAOnGRKR
+  simp only [landCheckedOnHKR_resolve]
 
 end Mochi.Impl.Agent

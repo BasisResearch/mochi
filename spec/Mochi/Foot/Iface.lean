@@ -60,7 +60,7 @@ structure Rd where
   head : Path → FRC
   /-- a change's snapshot at a key, for changes on main (P3) -/
   snap : ChangeId → Path → FRC
-  /-- a line op by id, and its ancestors at its key (P2) -/
+  /-- a line op by id, and a change's ancestor changes (`env.anc` is indexed by change id) (P2) -/
   op : Nat → Option COp
   anc : Nat → Option NSet
   /-- a line text by id (P1: `Disk/TextOwn`) -/
@@ -217,5 +217,65 @@ theorem ofState_agrees (st : FState) : (Rd.ofState st).Agrees st where
   op _ := rfl
   anc _ := rfl
   text _ := rfl
+
+/-! ## Version 2 (C27-S4, 2026-12-11): what the tasks prove
+
+Two corrections, under new names (the definitions above stay as landed):
+
+* `FootOK.anc` asks for ancestors at line-op ids, but `env.anc` is indexed by
+  **change** id (`Inv.ancEq`: a change's ancestor changes). `FootOK2` adds the
+  ancestors of every needed change.
+* A snapshot's reads must follow the store's errors as well as its states:
+  `BootSound` and `AfterSound` say the reads at boot and after a batch fail
+  exactly when loading or extending does, with the same message, and otherwise
+  agree with the state; the store invariant is assumed where it holds, not
+  required of every batch (`DaemonF`'s `drunF_drunT2`). -/
+
+/-- `FootOK`, with the ancestor changes of every needed change. -/
+structure FootOK2 (F st : FState) (N : Need) : Prop extends FootOK F st N where
+  ancC : ∀ i ∈ N.changes, F.env.anc[i]? = st.env.anc[i]?
+
+/-- `PartSound` over `FootOK2`. -/
+def PartSound2 (on : ReqB → Bool) (need : Rd → ReqB → Need)
+    (planF : Bool → Option (List (ChangeId × List Flag)) → Nat → Rd → ReqB → SnapB → Plan) : Prop :=
+  ∀ (prov : Bool) (rows : Option (List (ChangeId × List Flag))) (now : Nat)
+    (R : Rd) (st F : FState) (o l : ByteArray) (req : ReqB),
+    on req = true → FState.loadB o l = .ok st → st.Inv → R.Agrees st → FootOK2 F st (need R req) →
+      planF prov rows now R req ⟨o, l, .ok F⟩ = daemonPlan prov rows now req ⟨o, l, .ok st⟩
+
+/-- `ReplySound` over `FootOK2`. -/
+def ReplySound2 (needR : Rd → ChangeId → Need)
+    (replyF : Rd → Input → Bool → String → String → ChangeId →
+      (FState → List (Change R) → Change R → Report → List Action × List (String × Forge.Json.J) × Nat) →
+      List (List String × String) → Bool → Except String (FState × Change R × Report) → List Action) : Prop :=
+  ∀ (R2 : Rd) (st2 F2 : FState) (inp : Input) (json : Bool) (ws dir : String) (cid : ChangeId)
+    extra dropped retry (c : Change R) (r : Report),
+    st2.Inv → R2.Agrees st2 → FootOK2 F2 st2 (needR R2 c.id) →
+    (∀ st S c r, extra st S c r = extra st (Forge.Thin.storeOfT st) c r) →
+      replyF R2 inp json ws dir cid extra dropped retry (.ok (F2, c, r)) =
+        Agent.landReplyOfO inp json ws dir cid extra dropped retry (.ok (st2, c, r))
+
+/-- The reads stand for the state, or both are the same error. -/
+def ReadsFor : Except String Rd → Except String FState → Prop
+  | .ok R, .ok st => R.Agrees st
+  | .error e, .error e' => e = e'
+  | _, _ => False
+
+/-- **The reads at boot** (C27-S4-P8): for any store bytes, what loading gives. -/
+def BootSound (boot : ByteArray → ByteArray → Except String Rd) : Prop :=
+  ∀ ob lb, ReadsFor (boot ob lb) (FState.loadB ob lb)
+
+/-- **The reads after a batch** (C27-S4-P8): for reads of a loaded state with the
+store invariant, what extending it gives (its objects and records, as
+`FState.extend` takes them). -/
+def AfterSound (after : Rd → List Bytes → List Bytes → Except String Rd) : Prop :=
+  ∀ (R : Rd) (st : FState) (ob lb : ByteArray) (xs ys : List Bytes),
+    FState.loadB ob lb = .ok st → st.Inv → R.Agrees st →
+      ReadsFor (after R xs ys) (st.extend xs ys)
+
+/-- The builder's property over `FootOK2` (C27-S4-P3). -/
+def BuildSound2 (build : Rd → Need → FState) : Prop :=
+  ∀ {ob lb : ByteArray} {st : FState}, FState.loadB ob lb = .ok st → st.Inv →
+    ∀ R : Rd, R.Agrees st → ∀ N, FootOK2 (build R N) st N
 
 end Mochi.Foot
