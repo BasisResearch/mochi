@@ -28,6 +28,7 @@ import Mochi.Remote.Rix
 import Mochi.Remote.Flat
 import Mochi.Remote.FlatReads
 import Mochi.Remote.Bix
+import Mochi.Remote.PlanChild
 import Mochi.Remote.SearchFl
 import Mochi.Remote.SearchOwn
 import Mochi.Remote.SearchG
@@ -199,6 +200,11 @@ structure Daemon where
   jobs : Std.CloseableChannel Job
   /-- the landing being planned: when it started (monotonic ms), resident memory then, its job -/
   planning : IO.Ref (Option (Nat × Option Nat × Job))
+  /-- C27-D-overcap: the plan is being computed in a child (`planChild`), which has its
+  own caps: the watchdog does not stop the daemon for it -/
+  inChild : IO.Ref Bool
+  /-- plan in a child (default; `--plan-in-process` turns it off) -/
+  child : Bool
   /-- reads being computed: id ↦ when they started (monotonic ms) -/
   reading : IO.Ref (Std.HashMap Nat Nat)
   nextId : IO.Ref Nat
@@ -459,6 +465,34 @@ def withSnapD (S : SnapT) : DStateT → DStateT
   | .wal c (some _) pend begun => .wal c (some S) pend begun
   | s => s
 
+/-- C27-D-overcap (`c/mochid_fork.c`, trusted, `docs/TCB.md`): `f ()` computed in a
+forked child with `cap` more bytes of address space and `ms` milliseconds. `(0, its
+bytes)`; `1` past the time; `2` the child ended otherwise (out of memory, a crash);
+`3` no child (the caller plans in-process). -/
+@[extern "mochid_plan_child"]
+opaque planChildRaw (f : Unit → ByteArray) (cap : UInt64) (ms : UInt32) : IO (UInt8 × ByteArray)
+
+/-- A request's plan computed in a child (`Remote.PlanChild`): the machine's next state
+from waiting state `s` (snapshot `S0`, `planSnapT`), stepped with the child's plan as a
+constant planner (`waitStep_const`: the state `planner` reaches; the plan decoded is the
+child's, `decodePlan_encodePlan`). `.error what` when the child passed a cap (`what` is
+"memory" or "time"); `none` when there was no child. -/
+def planChild (d : Daemon) (planner : Nat → ReqB → SnapT → Plan) (s : DStateT) (S0 : SnapT)
+    (now : Nat) (req : ReqB) : IO (Option (Except String DStateT)) := do
+  let (st, out) ← planChildRaw (fun _ => ⟨(encodePlan (planner now req S0)).toArray⟩)
+    d.L.landMemBytes.toUInt64 (min d.L.landHardMs 4000000000).toUInt32
+  match st with
+  | 0 =>
+    match decodePlan out.toList with
+    | some p =>
+      match waitStep (dNextT (fun _ _ _ => p) s) (now, req) with
+      | some s' => return some (.ok s')
+      | none => return none
+    | none => return some (.error "memory")
+  | 1 => return some (.error "time")
+  | 3 => return none
+  | _ => return some (.error "memory")
+
 /-- Interpret the daemon machine on the worker thread, its requests `ReqB`s
 (`dNextT`; `drunR_drunB`: its runs are `dNextB`'s, planned with `mkOf`, since
 `mkOfB_some`/`mkOfB_none` plan each as `mkOf` plans `r.toReq`). `cur` is the landing
@@ -502,7 +536,8 @@ partial def worker (d : Daemon) (mk : Option (List (ChangeId × List Flag)) → 
         | some S => rowsFor d S true
         | none => pure none
       else pure none
-    let k := match dNextT (mk rows (← d.kept.get) (← d.tab.get)) s with
+    let planner := mk rows (← d.kept.get) (← d.tab.get)
+    let k := match dNextT planner s with
       | .wait k' => k'
       | _ => k
     -- the plan is computed by this task, while `planning` is set (the caps apply)
@@ -519,7 +554,22 @@ partial def worker (d : Daemon) (mk : Option (List (ChangeId × List Flag)) → 
           | none => pure job.reqB
         | _ => pure job.reqB
       | r => pure r
-    let s' ← IO.wait (Task.spawn (prio := .dedicated) fun _ => k (job.now, req))
+    -- C27-D-overcap: planned in a child, so a plan past a cap ends the child alone
+    let viaChild ← match d.child, planSnapT s with
+      | true, some S0 => do
+        d.inChild.set true
+        let r ← planChild d planner s S0 job.now req
+        d.inChild.set false
+        pure r
+      | _, _ => pure none
+    if let some (.error what) := viaChild then
+      d.planning.set none
+      logD s!"a request ({reqKind job.req}) exceeded the {what} cap while being planned (in a child); refused, nothing of it was written"
+      job.answer.resolve (renderB job.rt (.fail (capRefusal job.req what ++ "(the server kept running)\n")))
+      return ← worker d mk s none
+    let s' ← match viaChild with
+      | some (.ok s') => pure s'
+      | _ => IO.wait (Task.spawn (prio := .dedicated) fun _ => k (job.now, req))
     d.planning.set none
     if (← IO.monoMsNow) - t0 > d.L.landHardMs then
       -- planned past the cap (the watchdog stops a plan still running; this
@@ -761,7 +811,8 @@ growing memory too far, or a read running past its hard cap, stops the daemon. -
 partial def watchdog (d : Daemon) : IO Unit := do
   IO.sleep 100
   let now ← IO.monoMsNow
-  if let some (t0, rss0, job) ← d.planning.get then
+  -- a plan in a child has its own caps (`planChild`): the daemon is not stopped for it
+  if let some (t0, rss0, job) ← (do if ← d.inChild.get then pure none else d.planning.get) then
     let rss ← residentBytes
     let over := match rss0, rss with
       | some a, some b => b > a + d.L.landMemBytes
@@ -809,7 +860,6 @@ def limitsOf (args : List String) : Limits :=
     readHardMs := (flagNat args "--read-hard-ms").getD L.readHardMs
     landHardMs := (flagNat args "--land-hard-ms").getD L.landHardMs
     landMemBytes := ((flagNat args "--land-mem-mb").map (· * 1024 * 1024)).getD L.landMemBytes }
-
 def tokenFile (args : List String) : Option String :=
   match args.dropWhile (· != "--token-file") with
   | _ :: v :: _ => some v
@@ -839,6 +889,7 @@ def serve (args : List String) : IO UInt32 := do
   let snap ← IO.mkRef (none : Option SnapT)
   let jobs ← Std.CloseableChannel.new (α := Job)
   let planning ← IO.mkRef (none : Option (Nat × Option Nat × Job))
+  let inChild ← IO.mkRef false
   let reading ← IO.mkRef ({} : Std.HashMap Nat Nat)
   let nextId ← IO.mkRef 0
   let active ← IO.mkRef ({} : Std.HashMap Nat ReqRec)
@@ -849,7 +900,7 @@ def serve (args : List String) : IO UInt32 := do
   let flags ← IO.mkRef (none : Option FlagsKept)
   let kept ← IO.mkRef (none : Option PreK)
   let tab ← IO.mkRef (none : Option Mochi.Impl.Fast.TabI)
-  let d : Daemon := { L := limitsOf args, tok := tok, load, snap, jobs, planning, reading, nextId, active, rix, flat, bix, bixg, prov := args.contains "--hot", flags, kept, tab }
+  let d : Daemon := { L := limitsOf args, tok := tok, load, snap, jobs, planning, inChild, child := !args.contains "--plan-in-process", reading, nextId, active, rix, flat, bix, bixg, prov := args.contains "--hot", flags, kept, tab }
   let _ ← IO.asTask (prio := .dedicated) (worker d (fun rows kept tab => mkOfGT d.prov rows kept tab) dInitT none)
   -- boot (recovery) runs on the worker; serve once the first snapshot is published
   let mut waited := 0

@@ -1,3 +1,4 @@
+import MochiMmap.EqExecutor
 import MochiMmap.Clamp
 import MochiMmap.EqFetch
 import MochiMmap.U64Ready
@@ -67,6 +68,84 @@ structure EqClampResult (d : MachineData) (map size : UInt64) (t : MachineState)
   start : t.data.regs.r8 = (clampWords size d.regs.rsi d.regs.rdx).1
   length : t.data.regs.rcx = (clampWords size d.regs.rsi d.regs.rdx).2
 
+theorem eq_clamp_continue_exec (execute : MachineState → Effects) (d : MachineData) (base stop : Int64) (map size : UInt64)
+    (fuel : Nat) (post : MachineState → Prop)
+    (hexec : EqExecutor execute base)
+    (hc : BytesAt d.dmem base.toBitVec eqPrefixBytes)
+    (hs : ∀ pc : Nat, pc < 90 → base + .ofNat pc ≠ stop)
+    (htag : Mem.loadInt d.dmem (d.regs.rdi.toBitVec+7#64) 1 = some 254)
+    (hp : Mem.loadInt d.dmem (d.regs.rdi.toBitVec+16#64) 8 = some map.toNat)
+    (hn : Mem.loadInt d.dmem (map.toBitVec+8#64) 8 = some size.toNat)
+    (cont : ∀ e : MachineData, EqClampResult d map size ⟨e,base+90⟩ →
+      runsWith execute stop post fuel ⟨e,base+90⟩) :
+    runsWith execute stop post (fuel+24) ⟨d,base⟩ := by
+  have h0 : base ≠ stop := by simpa using hs 0 (by decide)
+  refine runsWith_step (by simpa using hexec.code d 0 (by decide)) h0 (eq_fetch_0 base hc) ?_
+  simp_mmap_at
+  refine runsWith_step (hexec.code _ 4 (by decide)) (hs 4 (by decide)) (eq_fetch_4 base hc) ?_
+  simp_mmap_at
+  refine runsWith_step (hexec.code _ 8 (by decide)) (hs 8 (by decide)) (eq_fetch_8 base hc) ?_
+  simp_mmap_at
+  refine runsWith_step (hexec.code _ 11 (by decide)) (hs 11 (by decide)) (eq_fetch_11 base hc) ?_
+  simp_mmap_at
+  refine runsWith_step (hexec.code _ 14 (by decide)) (hs 14 (by decide)) (eq_fetch_14 base hc) ?_
+  simp_mmap_at
+  refine runsWith_step (hexec.code _ 17 (by decide)) (hs 17 (by decide)) (eq_fetch_17 base hc) ?_
+  simp_mmap_at
+  refine runsWith_step (hexec.code _ 20 (by decide)) (hs 20 (by decide)) (eq_fetch_20 base hc) ?_
+  simp_mmap_at
+  simp [htag, Effects.All]
+  refine runsWith_step (hexec.code _ 24 (by decide)) (hs 24 (by decide)) (eq_fetch_24 base hc) ?_
+  simp_mmap_at
+  refine runsWith_step (hexec.code _ 30 (by decide)) (hs 30 (by decide)) (eq_fetch_30 base hc) ?_
+  simp_mmap_at
+  simp [hp, Effects.All]
+  refine runsWith_step (hexec.code _ 34 (by decide)) (hs 34 (by decide)) (eq_fetch_34 base hc) ?_
+  simp_mmap_at
+  refine runsWith_step (hexec.code _ 37 (by decide)) (hs 37 (by decide)) (eq_fetch_37 base hc) ?_
+  simp_mmap_at
+  refine runsWith_step (hexec.code _ 44 (by decide)) (hs 44 (by decide)) (eq_fetch_44 base hc) ?_
+  simp_mmap_at
+  simp [-Bool.forall_bool, BitVec.take, Effects.All]
+  intro af44
+  refine runsWith_step (hexec.code _ 47 (by decide)) (hs 47 (by decide)) (eq_fetch_47 base hc) ?_
+  simp_mmap_at
+  intro af47
+  refine runsWith_step (hexec.code _ 51 (by decide)) (hs 51 (by decide)) (eq_fetch_51 base hc) ?_
+  simp_mmap_at
+  refine runsWith_step (hexec.code _ 54 (by decide)) (hs 54 (by decide)) (eq_fetch_54 base hc) ?_
+  simp_mmap_at
+  simp only [offsetWord_bits]
+  refine runsWith_step (hexec.code _ 58 (by decide)) (hs 58 (by decide)) (eq_fetch_58 base hc) ?_
+  simp_mmap_at
+  simp [-Bool.forall_bool, BitVec.take, Effects.All]
+  intro af58
+  refine runsWith_step (hexec.code _ 61 (by decide)) (hs 61 (by decide)) (eq_fetch_61 base hc) ?_
+  simp_mmap_at
+  intro af61
+  refine runsWith_step (hexec.code _ 65 (by decide)) (hs 65 (by decide)) (eq_fetch_65 base hc) ?_
+  simp_mmap_at
+  simp [hn, Effects.All]
+  refine runsWith_step (hexec.code _ 69 (by decide)) (hs 69 (by decide)) (eq_fetch_69 base hc) ?_
+  simp_mmap_at
+  simp only [offsetWord_bits]
+  refine runsWith_step (hexec.code _ 73 (by decide)) (hs 73 (by decide)) (eq_fetch_73 base hc) ?_
+  simp_mmap_at
+  refine runsWith_step (hexec.code _ 76 (by decide)) (hs 76 (by decide)) (eq_fetch_76 base hc) ?_
+  simp_mmap_at
+  simp only [minWord_bits_be]
+  refine runsWith_step (hexec.code _ 80 (by decide)) (hs 80 (by decide)) (eq_fetch_80 base hc) ?_
+  simp_mmap_at
+  refine runsWith_step (hexec.code _ 83 (by decide)) (hs 83 (by decide)) (eq_fetch_83 base hc) ?_
+  simp_mmap_at
+  refine runsWith_step (hexec.code _ 86 (by decide)) (hs 86 (by decide)) (eq_fetch_86 base hc) ?_
+  simp_mmap_at
+  simp only [minWord_sub_bits_a]
+  change runsWith execute stop post fuel ⟨_,base+90⟩
+  apply cont
+  refine ⟨?_, rfl, rfl, rfl, rfl⟩
+  constructor <;> rfl
+
 theorem eq_clamp_continue (d : MachineData) (base stop : Int64) (map size : UInt64)
     (fuel : Nat) (post : MachineState → Prop)
     (hc : BytesAt d.dmem base.toBitVec eqPrefixBytes)
@@ -77,72 +156,9 @@ theorem eq_clamp_continue (d : MachineData) (base stop : Int64) (map size : UInt
     (cont : ∀ e : MachineData, EqClampResult d map size ⟨e,base+90⟩ →
       returnsWith fetchD stop post fuel ⟨e,base+90⟩) :
     returnsWith fetchD stop post (fuel+24) ⟨d,base⟩ := by
-  have h0 : base ≠ stop := by simpa using hs 0 (by decide)
-  refine returnsWith_step h0 (eq_fetch_0 base hc) ?_
-  simp_mmap_at
-  refine returnsWith_step (hs 4 (by decide)) (eq_fetch_4 base hc) ?_
-  simp_mmap_at
-  refine returnsWith_step (hs 8 (by decide)) (eq_fetch_8 base hc) ?_
-  simp_mmap_at
-  refine returnsWith_step (hs 11 (by decide)) (eq_fetch_11 base hc) ?_
-  simp_mmap_at
-  refine returnsWith_step (hs 14 (by decide)) (eq_fetch_14 base hc) ?_
-  simp_mmap_at
-  refine returnsWith_step (hs 17 (by decide)) (eq_fetch_17 base hc) ?_
-  simp_mmap_at
-  refine returnsWith_step (hs 20 (by decide)) (eq_fetch_20 base hc) ?_
-  simp_mmap_at
-  simp [htag, Effects.All]
-  refine returnsWith_step (hs 24 (by decide)) (eq_fetch_24 base hc) ?_
-  simp_mmap_at
-  refine returnsWith_step (hs 30 (by decide)) (eq_fetch_30 base hc) ?_
-  simp_mmap_at
-  simp [hp, Effects.All]
-  refine returnsWith_step (hs 34 (by decide)) (eq_fetch_34 base hc) ?_
-  simp_mmap_at
-  refine returnsWith_step (hs 37 (by decide)) (eq_fetch_37 base hc) ?_
-  simp_mmap_at
-  refine returnsWith_step (hs 44 (by decide)) (eq_fetch_44 base hc) ?_
-  simp_mmap_at
-  simp [-Bool.forall_bool, BitVec.take, Effects.All]
-  intro af44
-  refine returnsWith_step (hs 47 (by decide)) (eq_fetch_47 base hc) ?_
-  simp_mmap_at
-  intro af47
-  refine returnsWith_step (hs 51 (by decide)) (eq_fetch_51 base hc) ?_
-  simp_mmap_at
-  refine returnsWith_step (hs 54 (by decide)) (eq_fetch_54 base hc) ?_
-  simp_mmap_at
-  simp only [offsetWord_bits]
-  refine returnsWith_step (hs 58 (by decide)) (eq_fetch_58 base hc) ?_
-  simp_mmap_at
-  simp [-Bool.forall_bool, BitVec.take, Effects.All]
-  intro af58
-  refine returnsWith_step (hs 61 (by decide)) (eq_fetch_61 base hc) ?_
-  simp_mmap_at
-  intro af61
-  refine returnsWith_step (hs 65 (by decide)) (eq_fetch_65 base hc) ?_
-  simp_mmap_at
-  simp [hn, Effects.All]
-  refine returnsWith_step (hs 69 (by decide)) (eq_fetch_69 base hc) ?_
-  simp_mmap_at
-  simp only [offsetWord_bits]
-  refine returnsWith_step (hs 73 (by decide)) (eq_fetch_73 base hc) ?_
-  simp_mmap_at
-  refine returnsWith_step (hs 76 (by decide)) (eq_fetch_76 base hc) ?_
-  simp_mmap_at
-  simp only [minWord_bits_be]
-  refine returnsWith_step (hs 80 (by decide)) (eq_fetch_80 base hc) ?_
-  simp_mmap_at
-  refine returnsWith_step (hs 83 (by decide)) (eq_fetch_83 base hc) ?_
-  simp_mmap_at
-  refine returnsWith_step (hs 86 (by decide)) (eq_fetch_86 base hc) ?_
-  simp_mmap_at
-  simp only [minWord_sub_bits_a]
-  change returnsWith fetchD stop post fuel ⟨_,base+90⟩
-  apply cont
-  refine ⟨?_, rfl, rfl, rfl, rfl⟩
-  constructor <;> rfl
+  simpa only [runsWith_base] using
+    eq_clamp_continue_exec (stepWith fetchD) d base stop map size fuel post (EqExecutor.base base) hc hs htag hp hn
+      (fun e he => by simpa only [runsWith_base] using cont e he)
 
 
 theorem eq_clamp_returns (d : MachineData) (base : Int64) (map size : UInt64)

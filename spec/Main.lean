@@ -335,15 +335,17 @@ def headDiskM (hist : Bool) (site : Bool := false) (noFlags : Bool := true) : IO
     let capP := ((← IO.getEnv "MOCHI_DISK_FILES").bind String.toNat?).getD 4000
     let isMain := (Std.HashSet.ofList P.main).contains
     -- (`Forge.Site.diffsDCP_eq`: the past as the ancestor bits, one lookup, not a fold per change,
-    -- and each page's change decoded once).
+    -- and each page's change decoded once; `stepH_eq`: each file's hunk rows in two passes;
+    -- `diffsDCG_eq`: the owners' texts kept in two generations, the old one read before decoding).
     -- The main changes are cut into `MOCHI_DISK_JOBS` parts (`cutN_flatten`), each written by its
     -- own worker from empty caches to a file, and the files copied out in the parts' order: the
     -- pages are the whole pass's (`Forge.Site.diffsDCP_split`).
     let jobs := ((← IO.getEnv "MOCHI_DISK_JOBS").bind String.toNat?).getD 1
     let part (l : List Mochi.ChangeId) (h : IO.FS.Stream) : IO Unit := do
-      let mut c : Mochi.Forge.Site.CacheS := ⟨{}, {}, 0, {}⟩
+      let mut c : Mochi.Forge.Site.CacheS × Std.HashMap Mochi.ChangeId (Std.HashMap Nat ByteArray) :=
+        (⟨{}, {}, 0, {}⟩, {})
       for i in l do
-        let r := Mochi.Forge.Site.stepP V H.pb pm cap capT capP c i
+        let r := Mochi.Forge.Site.stepG V H.pb pm cap capT capP c i
         c := r.1
         if let some j := r.2 then
           h.write (Mochi.Forge.Site.lineSF j).toUTF8
@@ -661,14 +663,17 @@ def unreachableHint (err : String) : String :=
     "through) and `mochi conflicts --remote URL`.\n"
   else ""
 
-/-- C31: the daemon refuses a request that is still being planned at its time or memory cap,
-then restarts. Nothing was landed; the same request will most likely hit the cap again. -/
+/-- C31: the daemon refuses a request that is still being planned at its time or memory cap.
+Planned in a child (C27-D-overcap) it keeps serving and says so; planned in-process it
+restarts. Nothing was landed; the same request will most likely hit the cap again. -/
 def timeCapHint (reply : ByteArray) : String :=
   match String.fromUTF8? reply with
   | some s => if (s.splitOn "exceeded the server's time cap").length > 1 ||
         (s.splitOn "exceeded the server's memory cap").length > 1 then
-      "hint: nothing was landed and your workspace is unchanged. The server restarts after this " ++
-      "(about a minute on a big store). Sending the same request again will most likely hit the cap " ++
+      let kept := (s.splitOn "the server kept running").length > 1
+      "hint: nothing was landed and your workspace is unchanged. " ++
+      (if kept then "" else "The server restarts after this (about a minute on a big store). ") ++
+      "Sending the same request again will most likely hit the cap " ++
       "again: tell the lead (a request too big for the server) rather than retrying.\n"
     else ""
   | none => ""

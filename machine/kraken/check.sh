@@ -47,8 +47,552 @@ from pathlib import Path
 text = Path(sys.argv[1]).read_text()
 reports = re.findall(r"^'([^']+)' depends on axioms: \[([^\]]*)\]$", text, re.M)
 reports += [(name, '') for name in re.findall(r"^'([^']+)' does not depend on any axioms$", text, re.M)]
-expected = {'foreach_loads', 'foreach_correct', 'u8_even_returns', 'u8_large_refines', 'u8_odd_returns', 'u8_refines', 'u8_refines_at', 'foreach_correct_at', 'size_refines', 'boxed_size', 'u64Ref_eq', 'wordLoop_eight_bound', 'shift8_or_byte', 'decodeC_eq_of_some', 'scanC_eq_of_some', 'u64_prefix_decodes', 'fetchAuxWith_base', 'fetchWith_base', 'returnsWith_base', 'u64_even_returns', 'u64_large_refines', 'returnsWith_fuel_mono', 'u64_bad_returns', 'u64_bad_refines', 'returnsWith_post_mono', 'u64_read_iteration', 'u64_word_loop', 'shift8_or_byte_ofNat', 'wordBits_eq', 'wordBits_rdU64', 'u64_word_returns', 'u64_small_returns', 'u64_scalar_refines', 'rdU64_bound', 'u64_word_refines', 'rel32_fetch', 'u64_runtime_fetch', 'u64_big_tail', 'u64_big_refines', 'runsWith_base', 'runsWith_fuel_mono', 'runsWith_post_mono', 'runtime', 'u64_read_iteration_exec', 'u64_word_loop_exec', 'u64_word_returns_exec', 'u64_even_returns_exec', 'u64_bad_returns_exec', 'u64_small_returns_exec', 'u64_bad_refines_exec', 'u64_scalar_refines_exec', 'scalar_eq', 'ofScalar', 'frame', 'u64_big_convert', 'u64_refines_runtime', 'decodeD_eq_of_some', 'scanD_eq_of_some', 'eq_prefix_decodes', 'eq_suffix_decodes', 'offsetWord_min_eq', 'clampWords_toNat', 'clamp_slice_eq', 'eq_clamp_returns', 'eq_clamp_refines', 'eq_clamp_continue', 'natSize', 'eq_mismatch_tail', 'eq_empty_tail', 'slice_length', 'eqAt_size_false', 'eqAt_empty_true', 'returnFrame', 'lengthNat', 'eq_mismatch_refines', 'eq_empty_refines', 'rel32_call_fetch', 'ofWord', 'frame', 'boolWord_byte', 'eq_false_decodes', 'eq_suffix_fetch_216', 'eq_suffix_fetch_218', 'eq_suffix_fetch_221', 'eq_suffix_fetch_225', 'lowByte_replace', 'eq_suffix_returns', 'eq_false_fetch_376', 'eq_false_fetch_378', 'eq_false_returns', 'withRuntimeUsing_base', 'withRuntimeUsing_code', 'withRuntimeUsing_call'}
-if {name.rsplit('.', 1)[-1] for name, _ in reports} != expected:
+expected = {
+    'Mochi.Machine.Mmap.ByteArrayMeta.natSize',
+    'Mochi.Machine.Mmap.ByteReturn.callFrame',
+    'Mochi.Machine.Mmap.ByteReturn.frame',
+    'Mochi.Machine.Mmap.ByteReturn.ofWord',
+    'Mochi.Machine.Mmap.Encoding.decodeC_eq_of_some',
+    'Mochi.Machine.Mmap.Encoding.decodeD_eq_of_some',
+    'Mochi.Machine.Mmap.Encoding.decodeE_eq_of_some',
+    'Mochi.Machine.Mmap.Encoding.decodeF_eq_of_some',
+    'Mochi.Machine.Mmap.Encoding.legacy_movq_decodes',
+    'Mochi.Machine.Mmap.Encoding.legacy_store_decodes',
+    'Mochi.Machine.Mmap.Encoding.legacy_unpack_decodes',
+    'Mochi.Machine.Mmap.Encoding.scanC_eq_of_some',
+    'Mochi.Machine.Mmap.Encoding.scanD_eq_of_some',
+    'Mochi.Machine.Mmap.Encoding.scanE_eq_of_some',
+    'Mochi.Machine.Mmap.Encoding.scanF_eq_of_some',
+    'Mochi.Machine.Mmap.Encoding.vector_movq_decodes',
+    'Mochi.Machine.Mmap.Encoding.vector_store_decodes',
+    'Mochi.Machine.Mmap.Encoding.vector_unpack_decodes',
+    'Mochi.Machine.Mmap.EqCallMemory.frame',
+    'Mochi.Machine.Mmap.EqClampResult.lengthNat',
+    'Mochi.Machine.Mmap.EqClampResult.returnFrame',
+    'Mochi.Machine.Mmap.EqExecutor.base',
+    'Mochi.Machine.Mmap.EqExecutor.runtime',
+    'Mochi.Machine.Mmap.EqLoopFrame.trans',
+    'Mochi.Machine.Mmap.MemcmpReturn.finish',
+    'Mochi.Machine.Mmap.NatABI.scalar_eq',
+    'Mochi.Machine.Mmap.NatReturn.frame',
+    'Mochi.Machine.Mmap.NatReturn.ofScalar',
+    'Mochi.Machine.Mmap.SliceReturnStack.frame',
+    'Mochi.Machine.Mmap.SliceReturnStack.saved',
+    'Mochi.Machine.Mmap.U64Executor.runtime',
+    'Mochi.Machine.Mmap.WordFrame.addStack',
+    'Mochi.Machine.Mmap.boolWord_byte',
+    'Mochi.Machine.Mmap.boxed_size',
+    'Mochi.Machine.Mmap.bytesAt_frame',
+    'Mochi.Machine.Mmap.clampWords_toNat',
+    'Mochi.Machine.Mmap.clamp_slice_eq',
+    'Mochi.Machine.Mmap.duplicate_high_bytes',
+    'Mochi.Machine.Mmap.duplicate_low_bytes',
+    'Mochi.Machine.Mmap.duplicate_store_capacity',
+    'Mochi.Machine.Mmap.duplicate_store_size',
+    'Mochi.Machine.Mmap.eqAt_bytes_iff',
+    'Mochi.Machine.Mmap.eqAt_empty_true',
+    'Mochi.Machine.Mmap.eqAt_size_false',
+    'Mochi.Machine.Mmap.eqCallData.memory',
+    'Mochi.Machine.Mmap.eqCallData.returnPC',
+    'Mochi.Machine.Mmap.eqCallData.returnStack',
+    'Mochi.Machine.Mmap.eq_begin_loop',
+    'Mochi.Machine.Mmap.eq_call_continue',
+    'Mochi.Machine.Mmap.eq_clamp_continue',
+    'Mochi.Machine.Mmap.eq_clamp_continue_exec',
+    'Mochi.Machine.Mmap.eq_clamp_refines',
+    'Mochi.Machine.Mmap.eq_clamp_returns',
+    'Mochi.Machine.Mmap.eq_empty_refines',
+    'Mochi.Machine.Mmap.eq_empty_refines_exec',
+    'Mochi.Machine.Mmap.eq_empty_tail',
+    'Mochi.Machine.Mmap.eq_empty_tail_exec',
+    'Mochi.Machine.Mmap.eq_false_decodes',
+    'Mochi.Machine.Mmap.eq_false_fetch_376',
+    'Mochi.Machine.Mmap.eq_false_fetch_378',
+    'Mochi.Machine.Mmap.eq_false_returns',
+    'Mochi.Machine.Mmap.eq_false_returns_exec',
+    'Mochi.Machine.Mmap.eq_header_all_refines',
+    'Mochi.Machine.Mmap.eq_header_bound',
+    'Mochi.Machine.Mmap.eq_header_iteration',
+    'Mochi.Machine.Mmap.eq_header_loop',
+    'Mochi.Machine.Mmap.eq_header_refines',
+    'Mochi.Machine.Mmap.eq_memcmp_call',
+    'Mochi.Machine.Mmap.eq_memcmp_suffix',
+    'Mochi.Machine.Mmap.eq_mismatch_refines',
+    'Mochi.Machine.Mmap.eq_mismatch_refines_exec',
+    'Mochi.Machine.Mmap.eq_mismatch_tail',
+    'Mochi.Machine.Mmap.eq_mismatch_tail_exec',
+    'Mochi.Machine.Mmap.eq_nonempty_refines_runtime',
+    'Mochi.Machine.Mmap.eq_payload_complete',
+    'Mochi.Machine.Mmap.eq_payload_entry',
+    'Mochi.Machine.Mmap.eq_payload_prepare',
+    'Mochi.Machine.Mmap.eq_payload_refines',
+    'Mochi.Machine.Mmap.eq_prefix_decodes',
+    'Mochi.Machine.Mmap.eq_refines_runtime',
+    'Mochi.Machine.Mmap.eq_suffix_decodes',
+    'Mochi.Machine.Mmap.eq_suffix_fetch_216',
+    'Mochi.Machine.Mmap.eq_suffix_fetch_218',
+    'Mochi.Machine.Mmap.eq_suffix_fetch_221',
+    'Mochi.Machine.Mmap.eq_suffix_fetch_225',
+    'Mochi.Machine.Mmap.eq_suffix_returns',
+    'Mochi.Machine.Mmap.eq_suffix_returns_exec',
+    'Mochi.Machine.Mmap.eq_true_returns_exec',
+    'Mochi.Machine.Mmap.extract_eq_bytes',
+    'Mochi.Machine.Mmap.fetchAuxWith_base',
+    'Mochi.Machine.Mmap.fetchWith_base',
+    'Mochi.Machine.Mmap.forall_range_split',
+    'Mochi.Machine.Mmap.forall_range_suffix',
+    'Mochi.Machine.Mmap.foreach_correct',
+    'Mochi.Machine.Mmap.foreach_correct_at',
+    'Mochi.Machine.Mmap.foreach_loads',
+    'Mochi.Machine.Mmap.header_count_decodes',
+    'Mochi.Machine.Mmap.header_count_effect',
+    'Mochi.Machine.Mmap.header_count_fetch',
+    'Mochi.Machine.Mmap.header_count_scalar',
+    'Mochi.Machine.Mmap.header_pointer_decodes',
+    'Mochi.Machine.Mmap.header_pointer_effect',
+    'Mochi.Machine.Mmap.header_pointer_fetch',
+    'Mochi.Machine.Mmap.header_pointer_scalar',
+    'Mochi.Machine.Mmap.header_store_protected',
+    'Mochi.Machine.Mmap.header_tag_store_decodes',
+    'Mochi.Machine.Mmap.header_tag_store_effect',
+    'Mochi.Machine.Mmap.header_tag_store_fetch',
+    'Mochi.Machine.Mmap.header_tag_store_scalar',
+    'Mochi.Machine.Mmap.header_tag_value_decodes',
+    'Mochi.Machine.Mmap.header_tag_value_effect',
+    'Mochi.Machine.Mmap.header_tag_value_fetch',
+    'Mochi.Machine.Mmap.header_tag_value_scalar',
+    'Mochi.Machine.Mmap.initialized_header_layout',
+    'Mochi.Machine.Mmap.initialized_header_meta',
+    'Mochi.Machine.Mmap.legacy_aux_reject',
+    'Mochi.Machine.Mmap.legacy_fetch_mov16',
+    'Mochi.Machine.Mmap.legacy_fetch_nonprefix',
+    'Mochi.Machine.Mmap.legacy_fetch_nonstore',
+    'Mochi.Machine.Mmap.legacy_header_dup',
+    'Mochi.Machine.Mmap.legacy_moved_low',
+    'Mochi.Machine.Mmap.legacy_movq_effect',
+    'Mochi.Machine.Mmap.legacy_movq_fetch',
+    'Mochi.Machine.Mmap.legacy_store_effect',
+    'Mochi.Machine.Mmap.legacy_store_eq',
+    'Mochi.Machine.Mmap.legacy_store_fetch',
+    'Mochi.Machine.Mmap.legacy_unpack_effect',
+    'Mochi.Machine.Mmap.legacy_unpack_fetch',
+    'Mochi.Machine.Mmap.legacy_xmm0_set',
+    'Mochi.Machine.Mmap.loadInt_frame',
+    'Mochi.Machine.Mmap.load_byte_frame',
+    'Mochi.Machine.Mmap.load_store_offsets_disjoint',
+    'Mochi.Machine.Mmap.lowByte_replace',
+    'Mochi.Machine.Mmap.low_tag8_32',
+    'Mochi.Machine.Mmap.minWord_comm',
+    'Mochi.Machine.Mmap.model_entry_decodes',
+    'Mochi.Machine.Mmap.model_entry_handoff',
+    'Mochi.Machine.Mmap.model_fetch_0',
+    'Mochi.Machine.Mmap.model_fetch_10',
+    'Mochi.Machine.Mmap.model_fetch_14',
+    'Mochi.Machine.Mmap.model_fetch_16',
+    'Mochi.Machine.Mmap.model_fetch_4',
+    'Mochi.Machine.Mmap.model_fetch_8',
+    'Mochi.Machine.Mmap.mov16_not_legacy',
+    'Mochi.Machine.Mmap.nearCallData_eq',
+    'Mochi.Machine.Mmap.nearCallData_memory',
+    'Mochi.Machine.Mmap.nearCallData_returnPC',
+    'Mochi.Machine.Mmap.near_call_concrete',
+    'Mochi.Machine.Mmap.near_call_continue',
+    'Mochi.Machine.Mmap.offsetWord_bits8',
+    'Mochi.Machine.Mmap.offsetWord_min_eq',
+    'Mochi.Machine.Mmap.offset_address_ne',
+    'Mochi.Machine.Mmap.pop_continue',
+    'Mochi.Machine.Mmap.pop_effect',
+    'Mochi.Machine.Mmap.push_continue',
+    'Mochi.Machine.Mmap.push_effect',
+    'Mochi.Machine.Mmap.push_pop_registers',
+    'Mochi.Machine.Mmap.pushedData_lower_slot',
+    'Mochi.Machine.Mmap.pushedData_protected',
+    'Mochi.Machine.Mmap.pushedData_saved',
+    'Mochi.Machine.Mmap.rdU64_bound',
+    'Mochi.Machine.Mmap.rel32_call_fetch',
+    'Mochi.Machine.Mmap.rel32_call_fetchF',
+    'Mochi.Machine.Mmap.rel32_fetch',
+    'Mochi.Machine.Mmap.rel32_jump_fetchE',
+    'Mochi.Machine.Mmap.returnsWith_base',
+    'Mochi.Machine.Mmap.returnsWith_fuel_mono',
+    'Mochi.Machine.Mmap.returnsWith_post_mono',
+    'Mochi.Machine.Mmap.runsWith_base',
+    'Mochi.Machine.Mmap.runsWith_fuel_mono',
+    'Mochi.Machine.Mmap.runsWith_post_mono',
+    'Mochi.Machine.Mmap.shift8_or_byte',
+    'Mochi.Machine.Mmap.shift8_or_byte_ofNat',
+    'Mochi.Machine.Mmap.size_refines',
+    'Mochi.Machine.Mmap.slice_body_fetch_0',
+    'Mochi.Machine.Mmap.slice_body_fetch_13',
+    'Mochi.Machine.Mmap.slice_body_fetch_17',
+    'Mochi.Machine.Mmap.slice_body_fetch_2',
+    'Mochi.Machine.Mmap.slice_body_fetch_20',
+    'Mochi.Machine.Mmap.slice_body_fetch_24',
+    'Mochi.Machine.Mmap.slice_body_fetch_27',
+    'Mochi.Machine.Mmap.slice_body_fetch_30',
+    'Mochi.Machine.Mmap.slice_body_fetch_34',
+    'Mochi.Machine.Mmap.slice_body_fetch_37',
+    'Mochi.Machine.Mmap.slice_body_fetch_41',
+    'Mochi.Machine.Mmap.slice_body_fetch_47',
+    'Mochi.Machine.Mmap.slice_body_fetch_5',
+    'Mochi.Machine.Mmap.slice_body_fetch_50',
+    'Mochi.Machine.Mmap.slice_body_fetch_7',
+    'Mochi.Machine.Mmap.slice_body_fetch_8',
+    'Mochi.Machine.Mmap.slice_body_fetch_9',
+    'Mochi.Machine.Mmap.slice_body_prefix_decodes',
+    'Mochi.Machine.Mmap.slice_clamp_continue',
+    'Mochi.Machine.Mmap.slice_clamp_loaded',
+    'Mochi.Machine.Mmap.slice_entry_decodes',
+    'Mochi.Machine.Mmap.slice_entry_handoff',
+    'Mochi.Machine.Mmap.slice_entry_spec',
+    'Mochi.Machine.Mmap.slice_fetch_0',
+    'Mochi.Machine.Mmap.slice_fetch_14',
+    'Mochi.Machine.Mmap.slice_fetch_17',
+    'Mochi.Machine.Mmap.slice_fetch_20',
+    'Mochi.Machine.Mmap.slice_fetch_22',
+    'Mochi.Machine.Mmap.slice_fetch_25',
+    'Mochi.Machine.Mmap.slice_fetch_29',
+    'Mochi.Machine.Mmap.slice_fetch_32',
+    'Mochi.Machine.Mmap.slice_fetch_35',
+    'Mochi.Machine.Mmap.slice_fetch_39',
+    'Mochi.Machine.Mmap.slice_fetch_4',
+    'Mochi.Machine.Mmap.slice_fetch_43',
+    'Mochi.Machine.Mmap.slice_fetch_45',
+    'Mochi.Machine.Mmap.slice_fetch_49',
+    'Mochi.Machine.Mmap.slice_fetch_52',
+    'Mochi.Machine.Mmap.slice_fetch_7',
+    'Mochi.Machine.Mmap.slice_helper_clamp_eq',
+    'Mochi.Machine.Mmap.slice_length',
+    'Mochi.Machine.Mmap.slice_payload_return_decodes',
+    'Mochi.Machine.Mmap.slice_payload_return_fetch_211',
+    'Mochi.Machine.Mmap.slice_payload_return_fetch_215',
+    'Mochi.Machine.Mmap.slice_payload_return_fetch_216',
+    'Mochi.Machine.Mmap.slice_payload_return_fetch_217',
+    'Mochi.Machine.Mmap.slice_payload_return_fetch_220',
+    'Mochi.Machine.Mmap.slice_payload_return_fetch_222',
+    'Mochi.Machine.Mmap.slice_payload_return_fetch_224',
+    'Mochi.Machine.Mmap.slice_payload_return_scalar',
+    'Mochi.Machine.Mmap.slice_payload_returns',
+    'Mochi.Machine.Mmap.slice_payload_returns_concrete',
+    'Mochi.Machine.Mmap.slice_prefix_no_vector',
+    'Mochi.Machine.Mmap.slice_prefix_scalar',
+    'Mochi.Machine.Mmap.slice_prepare_correct',
+    'Mochi.Machine.Mmap.slice_prepare_loaded',
+    'Mochi.Machine.Mmap.slice_prepare_refines',
+    'Mochi.Machine.Mmap.slice_save_continue',
+    'Mochi.Machine.Mmap.slice_save_loaded',
+    'Mochi.Machine.Mmap.slice_short_return_decodes',
+    'Mochi.Machine.Mmap.slice_short_return_fetch_156',
+    'Mochi.Machine.Mmap.slice_short_return_fetch_160',
+    'Mochi.Machine.Mmap.slice_short_return_fetch_163',
+    'Mochi.Machine.Mmap.slice_short_return_fetch_164',
+    'Mochi.Machine.Mmap.slice_short_return_fetch_165',
+    'Mochi.Machine.Mmap.slice_short_return_fetch_167',
+    'Mochi.Machine.Mmap.slice_short_return_fetch_169',
+    'Mochi.Machine.Mmap.slice_short_return_scalar',
+    'Mochi.Machine.Mmap.slice_short_returns',
+    'Mochi.Machine.Mmap.slice_short_returns_concrete',
+    'Mochi.Machine.Mmap.stack_store_other',
+    'Mochi.Machine.Mmap.stack_words_disjoint',
+    'Mochi.Machine.Mmap.stepLegacyVectorUsing_base',
+    'Mochi.Machine.Mmap.stepLegacyVectorUsing_legacy',
+    'Mochi.Machine.Mmap.stepLegacy_nonprefix',
+    'Mochi.Machine.Mmap.stepLegacy_scalar_byte',
+    'Mochi.Machine.Mmap.stepMixed_mov16',
+    'Mochi.Machine.Mmap.stepMixed_vex',
+    'Mochi.Machine.Mmap.stepVectorUsing_base',
+    'Mochi.Machine.Mmap.stepVectorUsing_scalar',
+    'Mochi.Machine.Mmap.stepVector_base',
+    'Mochi.Machine.Mmap.stepVector_vex',
+    'Mochi.Machine.Mmap.stored_byte',
+    'Mochi.Machine.Mmap.stored_word',
+    'Mochi.Machine.Mmap.toBytes_drop_chunk',
+    'Mochi.Machine.Mmap.toBytes_take_prefix',
+    'Mochi.Machine.Mmap.u64Ref_eq',
+    'Mochi.Machine.Mmap.u64_bad_refines',
+    'Mochi.Machine.Mmap.u64_bad_refines_exec',
+    'Mochi.Machine.Mmap.u64_bad_returns',
+    'Mochi.Machine.Mmap.u64_bad_returns_exec',
+    'Mochi.Machine.Mmap.u64_big_convert',
+    'Mochi.Machine.Mmap.u64_big_refines',
+    'Mochi.Machine.Mmap.u64_big_tail',
+    'Mochi.Machine.Mmap.u64_even_returns',
+    'Mochi.Machine.Mmap.u64_even_returns_exec',
+    'Mochi.Machine.Mmap.u64_large_refines',
+    'Mochi.Machine.Mmap.u64_prefix_decodes',
+    'Mochi.Machine.Mmap.u64_read_iteration',
+    'Mochi.Machine.Mmap.u64_read_iteration_exec',
+    'Mochi.Machine.Mmap.u64_refines_runtime',
+    'Mochi.Machine.Mmap.u64_runtime_fetch',
+    'Mochi.Machine.Mmap.u64_scalar_refines',
+    'Mochi.Machine.Mmap.u64_scalar_refines_exec',
+    'Mochi.Machine.Mmap.u64_small_returns',
+    'Mochi.Machine.Mmap.u64_small_returns_exec',
+    'Mochi.Machine.Mmap.u64_word_loop',
+    'Mochi.Machine.Mmap.u64_word_loop_exec',
+    'Mochi.Machine.Mmap.u64_word_refines',
+    'Mochi.Machine.Mmap.u64_word_returns',
+    'Mochi.Machine.Mmap.u64_word_returns_exec',
+    'Mochi.Machine.Mmap.u8_even_returns',
+    'Mochi.Machine.Mmap.u8_large_refines',
+    'Mochi.Machine.Mmap.u8_odd_returns',
+    'Mochi.Machine.Mmap.u8_refines',
+    'Mochi.Machine.Mmap.u8_refines_at',
+    'Mochi.Machine.Mmap.vector_movq_fetch',
+    'Mochi.Machine.Mmap.vector_store_eq',
+    'Mochi.Machine.Mmap.vector_store_fetch',
+    'Mochi.Machine.Mmap.vector_unpack_fetch',
+    'Mochi.Machine.Mmap.vex_header_dup',
+    'Mochi.Machine.Mmap.vex_moved_low',
+    'Mochi.Machine.Mmap.vex_movq_effect',
+    'Mochi.Machine.Mmap.vex_store_effect',
+    'Mochi.Machine.Mmap.vex_unpack_effect',
+    'Mochi.Machine.Mmap.vex_xmm0_set',
+    'Mochi.Machine.Mmap.withRuntimeUsing_base',
+    'Mochi.Machine.Mmap.withRuntimeUsing_call',
+    'Mochi.Machine.Mmap.withRuntimeUsing_code',
+    'Mochi.Machine.Mmap.wordBits_eq',
+    'Mochi.Machine.Mmap.wordBits_rdU64',
+    'Mochi.Machine.Mmap.wordLoop_eight_bound',
+    'Mochi.Machine.Mmap.bytesAt_fragment',
+    'Mochi.Machine.Mmap.bytesAt_fragment_at',
+    'Mochi.Machine.Mmap.vex_header_parts',
+    'Mochi.Machine.Mmap.legacy_header_parts',
+    'Mochi.Machine.Mmap.runsWith_next',
+    'Mochi.Machine.Mmap.header_count_step',
+    'Mochi.Machine.Mmap.header_pointer_step',
+    'Mochi.Machine.Mmap.header_tag_value_step',
+    'Mochi.Machine.Mmap.header_tag_store_step',
+    'Mochi.Machine.Mmap.vex_header_move_step',
+    'Mochi.Machine.Mmap.vex_header_unpack_step',
+    'Mochi.Machine.Mmap.vex_header_store_step',
+    'Mochi.Machine.Mmap.legacy_header_move_step',
+    'Mochi.Machine.Mmap.legacy_header_unpack_step',
+    'Mochi.Machine.Mmap.legacy_header_store_step',
+    'Mochi.Machine.Mmap.header_write_frame',
+    'Mochi.Machine.Mmap.initialized_header_frame',
+    'Mochi.Machine.Mmap.vex_header_continue',
+    'Mochi.Machine.Mmap.legacy_header_continue',
+    'Mochi.Machine.Mmap.vex_header_correct',
+    'Mochi.Machine.Mmap.legacy_header_correct',
+    'Mochi.Machine.Mmap.slice_copy_loop_decodes',
+    'Mochi.Machine.Mmap.slice_copy_fetch_128',
+    'Mochi.Machine.Mmap.slice_copy_fetch_132',
+    'Mochi.Machine.Mmap.slice_copy_fetch_136',
+    'Mochi.Machine.Mmap.slice_copy_fetch_138',
+    'Mochi.Machine.Mmap.slice_copy_fetch_143',
+    'Mochi.Machine.Mmap.slice_copy_fetch_147',
+    'Mochi.Machine.Mmap.slice_copy_fetch_151',
+    'Mochi.Machine.Mmap.slice_copy_fetch_154',
+    'Mochi.Machine.Mmap.slice_copy_no_vector',
+    'Mochi.Machine.Mmap.slice_copy_scalar',
+    'Mochi.Machine.Mmap.byte_toBytes',
+    'Mochi.Machine.Mmap.load_stored_byte',
+    'Mochi.Machine.Mmap.SliceCopyFrame.trans',
+    'Mochi.Machine.Mmap.SliceCopyFrame.reg',
+    'Mochi.Machine.Mmap.SliceCopyFrame.of_step',
+    'Mochi.Machine.Mmap.slice_copy_iteration',
+    'Mochi.Machine.Mmap.payload_address_offset',
+    'Mochi.Machine.Mmap.payload_address_ne',
+    'Mochi.Machine.Mmap.load_store_byte_other',
+    'Mochi.Machine.Mmap.slice_copy_header_loop',
+    'Mochi.Machine.Mmap.slice_copy_payload_entry',
+    'Mochi.Machine.Mmap.slice_copy_prefix_loop',
+    'Mochi.Machine.Mmap.ByteArrayMeta.frame',
+    'Mochi.Machine.Mmap.slice_copy_header_correct',
+    'Mochi.Machine.Mmap.slice_copy_prefix_bound',
+    'Mochi.Machine.Mmap.slice_vex_setup_decodes',
+    'Mochi.Machine.Mmap.slice_legacy_setup_decodes',
+    'Mochi.Machine.Mmap.double66_not_legacy',
+    'Mochi.Machine.Mmap.legacy_fetch_double66',
+    'Mochi.Machine.Mmap.stepMixed_double66',
+    'Mochi.Machine.Mmap.slice_vex_setup_fetch_90',
+    'Mochi.Machine.Mmap.slice_vex_setup_fetch_95',
+    'Mochi.Machine.Mmap.slice_vex_setup_fetch_98',
+    'Mochi.Machine.Mmap.slice_vex_setup_fetch_103',
+    'Mochi.Machine.Mmap.slice_vex_setup_fetch_106',
+    'Mochi.Machine.Mmap.slice_vex_setup_fetch_117',
+    'Mochi.Machine.Mmap.slice_vex_setup_fetch_93',
+    'Mochi.Machine.Mmap.slice_legacy_setup_fetch_89',
+    'Mochi.Machine.Mmap.slice_legacy_setup_fetch_94',
+    'Mochi.Machine.Mmap.slice_legacy_setup_fetch_97',
+    'Mochi.Machine.Mmap.slice_legacy_setup_fetch_102',
+    'Mochi.Machine.Mmap.slice_legacy_setup_fetch_106',
+    'Mochi.Machine.Mmap.slice_legacy_setup_fetch_117',
+    'Mochi.Machine.Mmap.slice_legacy_setup_fetch_92',
+    'Mochi.Machine.Mmap.slice_vex_setup_nonempty',
+    'Mochi.Machine.Mmap.slice_vex_setup_empty',
+    'Mochi.Machine.Mmap.slice_legacy_setup_nonempty',
+    'Mochi.Machine.Mmap.slice_legacy_setup_empty',
+    'Mochi.Machine.Mmap.slice_vex_setup_scalar',
+    'Mochi.Machine.Mmap.slice_legacy_setup_scalar',
+    'Mochi.Machine.Mmap.slice_vex_setup_correct',
+    'Mochi.Machine.Mmap.slice_legacy_setup_correct',
+    'Mochi.Machine.Mmap.slice_payload_prefix_decodes',
+    'Mochi.Machine.Mmap.slice_payload_reload_decodes',
+    'Mochi.Machine.Mmap.slice_payload_fetch_176',
+    'Mochi.Machine.Mmap.slice_payload_fetch_181',
+    'Mochi.Machine.Mmap.slice_payload_fetch_184',
+    'Mochi.Machine.Mmap.slice_payload_fetch_189',
+    'Mochi.Machine.Mmap.slice_payload_fetch_193',
+    'Mochi.Machine.Mmap.slice_payload_fetch_198',
+    'Mochi.Machine.Mmap.slice_payload_fetch_206',
+    'Mochi.Machine.Mmap.slice_payload_fetch_179',
+    'Mochi.Machine.Mmap.slice_payload_prepare',
+    'Mochi.Machine.Mmap.slice_payload_reload',
+    'Mochi.Machine.Mmap.slice_payload_prefix_no_vector',
+    'Mochi.Machine.Mmap.slice_payload_prefix_scalar',
+    'Mochi.Machine.Mmap.slice_payload_reload_scalar',
+    'Mochi.Machine.Mmap.slice_payload_prepare_correct',
+    'Mochi.Machine.Mmap.slice_payload_reload_correct',
+    'Mochi.Machine.Mmap.runtimeEngine_using',
+    'Mochi.Machine.Mmap.runtimeEngine_code',
+    'Mochi.Machine.Mmap.runtimeEngine_call',
+    'Mochi.Machine.Mmap.memcpy_summary',
+    'Mochi.Machine.Mmap.MemcpyReturn.rcx_frame',
+    'Mochi.Machine.Mmap.memcpy_array_complete',
+    'Mochi.Machine.Mmap.slice_memcpy_continue',
+    'Mochi.Machine.Mmap.AllocReturn.header_slots',
+    'Mochi.Machine.Mmap.AllocReturn.fresh_header',
+    'Mochi.Machine.Mmap.slice_alloc_continue',
+    'Mochi.Machine.Mmap.alloc_call_loaded',
+    'Mochi.Machine.Mmap.ArrayReturn.of_result',
+    'Mochi.Machine.Mmap.ArrayReturn.rebase',
+    'Mochi.Machine.Mmap.slice_vex_zero_returns',
+    'Mochi.Machine.Mmap.slice_legacy_zero_returns',
+    'Mochi.Machine.Mmap.slice_zero_body',
+    'Mochi.Machine.Mmap.slice_vex_zero_correct',
+    'Mochi.Machine.Mmap.slice_legacy_zero_correct',
+    'Mochi.Machine.Mmap.slice_saved_call_slot',
+    'Mochi.Machine.Mmap.slice_saved_call_rsp',
+    'Mochi.Machine.Mmap.stack_align_sub64',
+    'Mochi.Machine.Mmap.slice_vex_alloc_zero',
+    'Mochi.Machine.Mmap.slice_legacy_alloc_zero',
+    'Mochi.Machine.Mmap.slice_vex_zero_helper',
+    'Mochi.Machine.Mmap.slice_legacy_zero_helper',
+    'Mochi.Machine.Mmap.rel32_jump_fetchF',
+    'Mochi.Machine.Mmap.slice_fetchF_0',
+    'Mochi.Machine.Mmap.slice_fetchF_4',
+    'Mochi.Machine.Mmap.slice_fetchF_7',
+    'Mochi.Machine.Mmap.slice_fetchF_14',
+    'Mochi.Machine.Mmap.slice_fetchF_17',
+    'Mochi.Machine.Mmap.slice_fetchF_20',
+    'Mochi.Machine.Mmap.slice_fetchF_22',
+    'Mochi.Machine.Mmap.slice_fetchF_25',
+    'Mochi.Machine.Mmap.slice_fetchF_29',
+    'Mochi.Machine.Mmap.slice_fetchF_32',
+    'Mochi.Machine.Mmap.slice_fetchF_35',
+    'Mochi.Machine.Mmap.slice_fetchF_39',
+    'Mochi.Machine.Mmap.slice_fetchF_43',
+    'Mochi.Machine.Mmap.slice_fetchF_45',
+    'Mochi.Machine.Mmap.slice_fetchF_49',
+    'Mochi.Machine.Mmap.slice_fetchF_52',
+    'Mochi.Machine.Mmap.model_fetchF_0',
+    'Mochi.Machine.Mmap.model_fetchF_4',
+    'Mochi.Machine.Mmap.model_fetchF_8',
+    'Mochi.Machine.Mmap.model_fetchF_10',
+    'Mochi.Machine.Mmap.model_fetchF_14',
+    'Mochi.Machine.Mmap.model_fetchF_16',
+    'Mochi.Machine.Mmap.slice_entry_loaded',
+    'Mochi.Machine.Mmap.model_entry_loaded',
+    'Mochi.Machine.Mmap.slice_entry_no_vector',
+    'Mochi.Machine.Mmap.slice_entry_scalar',
+    'Mochi.Machine.Mmap.model_entry_no_vector',
+    'Mochi.Machine.Mmap.model_entry_scalar',
+    'Mochi.Machine.Mmap.slice_tail_scalar',
+    'Mochi.Machine.Mmap.NatArgument.zero_word',
+    'Mochi.Machine.Mmap.WordFrame.slice_saved_memory',
+    'Mochi.Machine.Mmap.WordFrame.slice_saved_rsp',
+    'Mochi.Machine.Mmap.ArrayReturn.word_frame',
+    'Mochi.Machine.Mmap.slice_vex_zero_entry',
+    'Mochi.Machine.Mmap.slice_legacy_zero_entry',
+    'Mochi.Machine.Mmap.initialized_header_payload',
+    'Mochi.Machine.Mmap.slice_vex_header_copy_returns',
+    'Mochi.Machine.Mmap.slice_legacy_header_copy_returns',
+    'Mochi.Machine.Mmap.slice_vex_header_copy_correct',
+    'Mochi.Machine.Mmap.slice_legacy_header_copy_correct',
+    'Mochi.Machine.Mmap.slice_vex_alloc_header_copy',
+    'Mochi.Machine.Mmap.slice_legacy_alloc_header_copy',
+    'Mochi.Machine.Mmap.slice_size',
+    'Mochi.Machine.Mmap.slice_byte',
+    'Mochi.Machine.Mmap.slice_vex_header_helper',
+    'Mochi.Machine.Mmap.slice_legacy_header_helper',
+    'Mochi.Machine.Mmap.slice_vex_header_entry',
+    'Mochi.Machine.Mmap.slice_legacy_header_entry',
+    'Mochi.Machine.Mmap.slice_vex_header_copy_at',
+    'Mochi.Machine.Mmap.slice_legacy_header_copy_at',
+    'Mochi.Machine.Mmap.slice_vex_zero_at',
+    'Mochi.Machine.Mmap.slice_legacy_zero_at',
+    'Mochi.Machine.Mmap.initialized_header_runtime_meta',
+    'Mochi.Machine.Mmap.AllocAbiContract.to_base',
+    'Mochi.Machine.Mmap.AllocAbiReturn.object_word',
+    'Mochi.Machine.Mmap.alloc_abi_call_loaded',
+    'Mochi.Machine.Mmap.call_spill_disjoint',
+    'Mochi.Machine.Mmap.AllocAbiReturn.fresh_scratch',
+    'Mochi.Machine.Mmap.prefix_tail_disjoint',
+    'Mochi.Machine.Mmap.runtime_owner_call_separate',
+    'Mochi.Machine.Mmap.slice_copy_prefix_framed',
+    'Mochi.Machine.Mmap.slice_memcpy_loaded',
+    'Mochi.Machine.Mmap.slice_memcpy_returns',
+    'Mochi.Machine.Mmap.slice_payload_complete',
+    'Mochi.Machine.Mmap.slice_copy_complete',
+    'Mochi.Machine.Mmap.slice_copy_complete_bound',
+    'Mochi.Machine.Mmap.slice_copy_complete_concrete',
+    'Mochi.Machine.Mmap.slice_vex_nonempty_at',
+    'Mochi.Machine.Mmap.slice_legacy_nonempty_at',
+    'Mochi.Machine.Mmap.slice_nonempty_complete_bound',
+    'Mochi.Machine.Mmap.slice_vex_alloc_nonempty',
+    'Mochi.Machine.Mmap.slice_legacy_alloc_nonempty',
+    'Mochi.Machine.Mmap.slice_alloc_nonempty_bound',
+    'Mochi.Machine.Mmap.slice_header_source',
+    'Mochi.Machine.Mmap.slice_payload_source',
+    'Mochi.Machine.Mmap.slice_vex_all_at',
+    'Mochi.Machine.Mmap.slice_legacy_all_at',
+    'Mochi.Machine.Mmap.slice_vex_alloc_all',
+    'Mochi.Machine.Mmap.slice_legacy_alloc_all',
+    'Mochi.Machine.Mmap.slice_vex_helper_all',
+    'Mochi.Machine.Mmap.slice_legacy_helper_all',
+    'Mochi.Machine.Mmap.slice_helper_all_bound',
+    'Mochi.Machine.Mmap.slice_vex_helper_concrete',
+    'Mochi.Machine.Mmap.slice_legacy_helper_concrete',
+    'Mochi.Machine.Mmap.slice_vex_entry_all',
+    'Mochi.Machine.Mmap.slice_legacy_entry_all',
+    'Mochi.Machine.Mmap.slice_entry_all_bound',
+    'Mochi.Machine.Mmap.slice_whole',
+    'Mochi.Machine.Mmap.NatArgument.scalar_input',
+    'Mochi.Machine.Mmap.NatArgument.scalar_offset',
+    'Mochi.Machine.Mmap.model_vex_entry_all',
+    'Mochi.Machine.Mmap.model_legacy_entry_all',
+    'Mochi.Machine.Mmap.model_entry_all_bound',
+    'Mochi.Machine.Mmap.finalize_prefix_decodes',
+    'Mochi.Machine.Mmap.finalize_prepare_decodes',
+    'Mochi.Machine.Mmap.finalize_reload_decodes',
+    'Mochi.Machine.Mmap.finalize_fetch_0',
+    'Mochi.Machine.Mmap.finalize_fetch_4',
+    'Mochi.Machine.Mmap.finalize_fetch_8',
+    'Mochi.Machine.Mmap.finalize_fetch_11',
+    'Mochi.Machine.Mmap.finalize_fetch_24',
+    'Mochi.Machine.Mmap.finalize_fetch_28',
+    'Mochi.Machine.Mmap.finalize_fetch_31',
+    'Mochi.Machine.Mmap.finalize_fetch_41',
+    'Mochi.Machine.Mmap.finalize_fetch_46',
+    'Mochi.Machine.Mmap.finalize_fetch_14',
+    'Mochi.Machine.Mmap.finalize_prefix_loaded',
+    'Mochi.Machine.Mmap.finalize_prepare_loaded',
+    'Mochi.Machine.Mmap.finalize_reload_loaded',
+    'Mochi.Machine.Mmap.finalize_prefix_scalar',
+    'Mochi.Machine.Mmap.finalize_prepare_scalar',
+    'Mochi.Machine.Mmap.finalize_reload_scalar',
+    'Mochi.Machine.Mmap.finalize_prefix_correct',
+    'Mochi.Machine.Mmap.finalize_prepare_correct',
+    'Mochi.Machine.Mmap.finalize_reload_correct',
+    'Mochi.Machine.Mmap.free_tail_loaded',
+    'Mochi.Machine.Mmap.munmap_call_loaded',
+    'Mochi.Machine.Mmap.finalize_release_loaded',
+    'Mochi.Machine.Mmap.finalize_all_loaded',
+    'Mochi.Machine.Mmap.finalize_refines',
+}
+if {name for name, _ in reports} != expected:
     raise SystemExit('axiom audit did not report every required theorem')
 for name, report in reports:
     used = {axiom.strip() for axiom in report.split(',') if axiom.strip()}
@@ -94,6 +638,101 @@ check_elf() {
   python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" mochi_mmap_eq "$out/eq-false.bin" \
     --offset 376 --prefix --objdump-json "$out/eq-false.json"
   nice "$lake" env lean --run CrossCheck.lean mochi_mmap_eq_false "$out/eq-false.json"
+  python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" mochi_mmap_slice "$out/slice-entry.bin" \
+    --prefix --objdump-json "$out/slice-entry.json"
+  nice "$lake" env lean --run CrossCheck.lean mochi_mmap_slice "$out/slice-entry.json"
+  python3 "$repo/tools/check_elf_rel32.py" "$elf" mochi_mmap_slice 55 slice \
+    "$out/slice-tail.bin" "$out/slice-tail.json"
+  nice "$lake" env lean --run CrossCheck.lean mochi_mmap_slice_tail \
+    "$out/slice-tail.json" "$out/slice-tail.bin"
+  python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" mochi_mmap_model "$out/model-entry.bin" \
+    --prefix --objdump-json "$out/model-entry.json"
+  nice "$lake" env lean --run CrossCheck.lean mochi_mmap_model "$out/model-entry.json"
+  python3 "$repo/tools/check_elf_rel32.py" "$elf" mochi_mmap_model 20 slice \
+    "$out/model-tail.bin" "$out/model-tail.json"
+  nice "$lake" env lean --run CrossCheck.lean mochi_mmap_model_tail \
+    "$out/model-tail.json" "$out/model-tail.bin"
+  python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" slice "$out/slice-body-prefix.bin" \
+    --prefix --objdump-json "$out/slice-body-prefix.json"
+  nice "$lake" env lean --run CrossCheck.lean slice_body_prefix "$out/slice-body-prefix.json"
+  python3 "$repo/tools/check_elf_rel32.py" "$elf" slice 53 lean_alloc_object \
+    "$out/slice-alloc-call.bin" "$out/slice-alloc-call.json" --call
+  nice "$lake" env lean --run CrossCheck.lean slice_alloc_call \
+    "$out/slice-alloc-call.json" "$out/slice-alloc-call.bin"
+  python3 "$repo/tools/check_elf_rel32.py" "$elf" slice 201 memcpy \
+    "$out/slice-memcpy-call.bin" "$out/slice-memcpy-call.json" --call
+  nice "$lake" env lean --run CrossCheck.lean slice_memcpy_call \
+    "$out/slice-memcpy-call.json" "$out/slice-memcpy-call.bin"
+  python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" slice "$out/slice-payload-prefix.bin" \
+    --offset 176 --prefix --objdump-json "$out/slice-payload-prefix.json"
+  nice "$lake" env lean --run CrossCheck.lean slice_payload_prefix "$out/slice-payload-prefix.json"
+  python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" slice "$out/slice-payload-reload.bin" \
+    --offset 206 --prefix --objdump-json "$out/slice-payload-reload.json"
+  nice "$lake" env lean --run CrossCheck.lean slice_payload_reload "$out/slice-payload-reload.json"
+  for block in 'prefix 0' 'prepare 24' 'reload 41'; do
+    read -r stem offset <<< "$block"
+    python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" map_finalize "$out/finalize-$stem.bin" \
+      --offset "$offset" --prefix --objdump-json "$out/finalize-$stem.json"
+    nice "$lake" env lean --run CrossCheck.lean "finalize_$stem" "$out/finalize-$stem.json"
+  done
+  python3 "$repo/tools/check_elf_rel32.py" "$elf" map_finalize 36 munmap \
+    "$out/finalize-munmap-call.bin" "$out/finalize-munmap-call.json" --call
+  nice "$lake" env lean --run CrossCheck.lean finalize_munmap_call \
+    "$out/finalize-munmap-call.json" "$out/finalize-munmap-call.bin"
+  python3 "$repo/tools/check_elf_rel32.py" "$elf" map_finalize 16 free \
+    "$out/finalize-free-empty.bin" "$out/finalize-free-empty.json"
+  nice "$lake" env lean --run CrossCheck.lean finalize_free_empty \
+    "$out/finalize-free-empty.json" "$out/finalize-free-empty.bin"
+  python3 "$repo/tools/check_elf_rel32.py" "$elf" map_finalize 50 free \
+    "$out/finalize-free-nonempty.bin" "$out/finalize-free-nonempty.json"
+  nice "$lake" env lean --run CrossCheck.lean finalize_free_nonempty \
+    "$out/finalize-free-nonempty.json" "$out/finalize-free-nonempty.bin"
+  for header in 'count count 63' 'pointer pointer 69' 'tag-value tag_value 76' 'tag-store tag_store 81'; do
+    read -r stem mode offset <<< "$header"
+    python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" slice "$out/header-$stem.bin" \
+      --offset "$offset" --prefix --objdump-json "$out/header-$stem.json"
+    nice "$lake" env lean --run CrossCheck.lean "slice_header_$mode" "$out/header-$stem.json"
+  done
+  python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" slice "$out/slice-copy-loop.bin" \
+    --offset 128 --prefix --objdump-json "$out/slice-copy-loop.json"
+  nice "$lake" env lean --run CrossCheck.lean slice_copy_loop "$out/slice-copy-loop.json"
+  python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" slice "$out/slice-short-return.bin" \
+    --offset 156 --prefix --objdump-json "$out/slice-short-return.json"
+  nice "$lake" env lean --run CrossCheck.lean slice_short_return "$out/slice-short-return.json"
+  python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" slice "$out/slice-payload-return.bin" \
+    --offset 211 --prefix --objdump-json "$out/slice-payload-return.json"
+  nice "$lake" env lean --run CrossCheck.lean slice_payload_return "$out/slice-payload-return.json"
+  if python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" slice "$out/vector-movq.bin" \
+      --offset 58 --prefix --objdump-json "$out/vector-movq.json" > "$out/vector-family.log" 2>&1; then
+    cat "$out/vector-family.log"
+    nice "$lake" env lean --run CrossCheck.lean slice_vmovq "$out/vector-movq.json"
+    python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" slice "$out/slice-vex-setup.bin" \
+      --offset 90 --prefix --objdump-json "$out/slice-vex-setup.json"
+    nice "$lake" env lean --run CrossCheck.lean slice_vex_setup "$out/slice-vex-setup.json"
+    python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" slice "$out/vex-header.bin" \
+      --offset 58 --prefix
+    python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" slice "$out/vector-unpack.bin" \
+      --offset 72 --prefix --objdump-json "$out/vector-unpack.json"
+    nice "$lake" env lean --run CrossCheck.lean slice_vpunpcklqdq "$out/vector-unpack.json"
+    python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" slice "$out/vector-store.bin" \
+      --offset 85 --prefix --objdump-json "$out/vector-store.json"
+    nice "$lake" env lean --run CrossCheck.lean slice_vmovdqu "$out/vector-store.json"
+  else
+    python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" slice "$out/legacy-movq.bin" \
+      --offset 58 --prefix --objdump-json "$out/legacy-movq.json"
+    nice "$lake" env lean --run CrossCheck.lean slice_movq "$out/legacy-movq.json"
+    python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" slice "$out/slice-legacy-setup.bin" \
+      --offset 89 --prefix --objdump-json "$out/slice-legacy-setup.json"
+    nice "$lake" env lean --run CrossCheck.lean slice_legacy_setup "$out/slice-legacy-setup.json"
+    python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" slice "$out/legacy-header.bin" \
+      --offset 58 --prefix
+    python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" slice "$out/legacy-unpack.bin" \
+      --offset 72 --prefix --objdump-json "$out/legacy-unpack.json"
+    nice "$lake" env lean --run CrossCheck.lean slice_punpcklqdq "$out/legacy-unpack.json"
+    python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" slice "$out/legacy-store.bin" \
+      --offset 85 --prefix --objdump-json "$out/legacy-store.json"
+    nice "$lake" env lean --run CrossCheck.lean slice_movups "$out/legacy-store.json"
+  fi
 }
 check_elf "$out/mochi_mmap.so"
 if (( $# == 1 )); then
@@ -101,6 +740,52 @@ if (( $# == 1 )); then
   [[ $linked_elf == /* ]] || linked_elf="$invocation_dir/$linked_elf"
   check_elf "$linked_elf"
 fi
+python3 - "$out" <<'PY'
+import json
+import sys
+from pathlib import Path
+out = Path(sys.argv[1])
+for family, register in [('vector', '%xmm1'), ('legacy', '%xmm0')]:
+    if not (out / f'{family}-movq.json').exists():
+        continue
+    for stem, old, new in [('movq', register, '%xmm2'),
+                           ('unpack', register, '%xmm2'),
+                           ('store', '0x8', '0x9')]:
+        rows = json.loads((out / f'{family}-{stem}.json').read_text())
+        changed = rows[0]['text'].replace(old, new, 1)
+        if changed == rows[0]['text']:
+            raise SystemExit(f'vector operand mutation missed {family} {stem}')
+        rows[0]['text'] = changed
+        (out / f'{family}-{stem}-operand.json').write_text(json.dumps(rows))
+        rows[0]['text'] = 'nop'
+        (out / f'{family}-{stem}-mnemonic.json').write_text(json.dumps(rows))
+PY
+for vector in 'vector movq vmovq' 'vector unpack vpunpcklqdq' 'vector store vmovdqu' \
+              'legacy movq movq' 'legacy unpack punpcklqdq' 'legacy store movups'; do
+  read -r family stem mnemonic <<< "$vector"
+  [[ -f "$out/$family-$stem.json" ]] || continue
+  for field in operand mnemonic; do
+    if nice "$lake" env lean --run CrossCheck.lean "slice_$mnemonic" \
+        "$out/$family-$stem-$field.json" > "$out/$family-$stem-$field.log" 2>&1; then
+      echo "changed $family vector $field was accepted for $stem" >&2
+      exit 1
+    fi
+  done
+done
+for symbol in slice model; do
+  python3 - "$out/$symbol-tail.bin" "$out/changed-$symbol-tail.bin" <<'PY'
+import sys
+from pathlib import Path
+value = bytearray(Path(sys.argv[1]).read_bytes())
+value[1] ^= 1
+Path(sys.argv[2]).write_bytes(value)
+PY
+  if nice "$lake" env lean --run CrossCheck.lean "mochi_mmap_${symbol}_tail" \
+      "$out/$symbol-tail.json" "$out/changed-$symbol-tail.bin" > "$out/$symbol-mutant.log" 2>&1; then
+    echo "changed $symbol displacement was accepted" >&2
+    exit 1
+  fi
+done
 python3 - "$out/eq-call.bin" "$out/changed-call.bin" <<'PY'
 import sys
 from pathlib import Path

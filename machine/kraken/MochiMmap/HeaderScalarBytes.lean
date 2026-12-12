@@ -1,0 +1,11 @@
+module
+
+@[expose] public section
+namespace Mochi.Machine.Mmap
+
+def headerCountBytes : List UInt8 := [0xc7,0x00,0x01,0x00,0x00,0x00]
+def headerPointerBytes : List UInt8 := [0x48,0x89,0xc1]
+def headerTagValueBytes : List UInt8 := [0xb8,0x01,0xf8,0xff,0xff]
+def headerTagStoreBytes : List UInt8 := [0x66,0x89,0x41,0x06]
+
+end Mochi.Machine.Mmap

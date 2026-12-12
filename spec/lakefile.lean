@@ -31,6 +31,15 @@ target mochiMmap pkg : System.FilePath := do
     (traceArgs := #["-O2", "-fPIC", "-Wall"])
   buildStaticLib (pkg.staticLibDir / nameToStaticLib "mochimmap") #[obj]
 
+/-- C27-D-overcap: a plan computed in a forked child under its own memory and time
+caps (`c/mochid_fork.c`, `Mochi/Remote/PlanChild.lean`). Trusted; in `docs/TCB.md`. -/
+target mochidFork pkg : System.FilePath := do
+  let src ← inputTextFile <| pkg.dir / "c" / "mochid_fork.c"
+  let obj ← buildO (pkg.buildDir / "c" / "mochid_fork.o") src
+    (weakArgs := #["-I", (← getLeanIncludeDir).toString])
+    (traceArgs := #["-O2", "-fPIC", "-Wall"])
+  buildStaticLib (pkg.staticLibDir / nameToStaticLib "mochidfork") #[obj]
+
 /-- C27-T-M2: `mochi log|history|blame|show --remote URL` answered by `mread` from a
 current local mirror, chosen before the Lean runtime starts (`c/mochi_dispatch.c`, a
 constructor; linked as an object so it is kept). Trusted; in `docs/TCB.md`. -/
@@ -61,7 +70,7 @@ lean_exe mochi where
 /-- The server (C18): one HTTP request per process, behind Caddy. -/
 lean_exe mochid where
   root := `Mochid
-  moreLinkObjs := #[mochiFs, mochiMmap]
+  moreLinkObjs := #[mochiFs, mochiMmap, mochidFork]
 
 lean_exe readcheck where
   root := `ReadCheck

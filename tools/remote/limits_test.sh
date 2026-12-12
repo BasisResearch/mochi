@@ -1,8 +1,10 @@
 #!/bin/sh
 # The daemon's limits (C18 daemon, Remote/Limits.lean): the token, size caps,
 # slow heads, bounded reads with landings still admitted, the read soft cap,
-# and the landing time cap (the daemon stops; nothing is landed; it restarts
-# with the same state).
+# and the landing time and memory caps (C27-D-overcap: the plan is computed in
+# a child, stopped alone at a cap; the landing is refused, nothing is written,
+# the daemon keeps serving; with --plan-in-process the daemon stops instead
+# and restarts with the same state).
 # Usage: tools/remote/limits_test.sh   (after `lake build mochi mochid`)
 set -e
 R=$(cd "$(dirname "$0")/../.." && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi
@@ -70,17 +72,48 @@ set +e; out=$(cd C && $M land w --remote $URL 2>&1); set -e
 case "$out" in *"exceeded the server's time cap"*) ;; *) fail "landing cap reply: $out" ;; esac
 cmp -s log.before S/.mochi/log || fail "a capped landing wrote to the log"
 kill -9 $DPID 2>/dev/null || true
-# big enough to still be planning at the watchdog's first look past the cap
-# (it looks every 100 ms), however fast the landing path gets
+# big enough to still be planning past the cap however fast the landing path gets
 for i in $(seq 6000); do printf 'def g():\n    return %s\n' $i > C/ws/w/big$i.py; done
+# C27-D-overcap: the plan is computed in a child, which is stopped at the cap
+# alone: the landing is refused, nothing is written, the daemon keeps serving
 start --land-hard-ms 150
 set +e; out=$(cd C && $M land w --remote $URL 2>&1); set -e
 case "$out" in *"exceeded the server's time cap"*) ;; *) fail "big landing cap reply: $out" ;; esac
+# the reply says the server kept running, and does not promise a restart
+case "$out" in *"the server kept running"*) ;; *) fail "the child cap reply does not say the server kept running: $out" ;; esac
+case "$out" in *"restarts after this"*) fail "the child cap reply promises a restart: $out" ;; esac
 sleep 1
-kill -0 $DPID 2>/dev/null && fail "the daemon did not stop with a plan running past the cap"
-grep -q "exceeded the time cap while being planned" daemon.log || fail "no log of the stop"
+kill -0 $DPID 2>/dev/null || fail "the daemon stopped for a plan past the time cap (planned in a child)"
+grep -q "exceeded the time cap while being planned (in a child); refused" daemon.log || fail "no log of the refusal"
+cmp -s log.before S/.mochi/log || fail "a capped landing wrote to the log"
+(cd C && $M workspace new w2 --base head --remote $URL >/dev/null) || fail "the daemon did not serve after a capped plan"
+echo "landing time cap (child): refused, nothing written, the daemon still serving"
+kill -9 $DPID; DPID=
+# the memory cap, the same way (Linux: the child's address space is limited)
+if [ "$(uname)" = Linux ]; then
+  start --land-mem-mb 16
+  set +e; out=$(cd C && $M land w --remote $URL 2>&1); set -e
+  case "$out" in *"exceeded the server's memory cap"*) ;; *) fail "landing memory cap reply: $out" ;; esac
+  sleep 1
+  kill -0 $DPID 2>/dev/null || fail "the daemon stopped for a plan past the memory cap (planned in a child)"
+  grep -q "exceeded the memory cap while being planned (in a child); refused" daemon.log || fail "no log of the memory refusal"
+  cmp -s log.before S/.mochi/log || fail "a landing past the memory cap wrote to the log"
+  (cd C && $M workspace new w3 --base head --remote $URL >/dev/null) || fail "the daemon did not serve after a plan past the memory cap"
+  echo "landing memory cap (child): refused, nothing written, the daemon still serving"
+  kill -9 $DPID; DPID=
+else
+  echo "landing memory cap (child): skipped (RLIMIT_AS is Linux's)"
+fi
+# planned in-process (--plan-in-process): a plan still running at the cap stops
+# the daemon (it cannot be interrupted), after the same reply
+start --land-hard-ms 150 --plan-in-process
+set +e; out=$(cd C && $M land w --remote $URL 2>&1); set -e
+case "$out" in *"exceeded the server's time cap"*) ;; *) fail "big landing cap reply (in-process): $out" ;; esac
+sleep 1
+kill -0 $DPID 2>/dev/null && fail "the daemon did not stop with a plan running past the cap (in-process)"
+grep -q "exceeded the time cap while being planned; exiting" daemon.log || fail "no log of the stop"
 cmp -s log.before S/.mochi/log || fail "a capped landing wrote to the log"
 start
 (cd C && $M land w --remote $URL >/dev/null) || fail "landing after the restart"
-echo "landing time cap: refused when the plan ended late; stopped the daemon when still planning; nothing written either way; the restarted daemon lands it"
+echo "landing time cap (in-process): stopped the daemon when still planning; nothing written; the restarted daemon lands it"
 echo PASS

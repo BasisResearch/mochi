@@ -1,9 +1,45 @@
+import MochiMmap.EqExecutor
 import MochiMmap.EqClamp
 import MochiMmap.ByteArrayABI
 
 namespace Mochi.Machine.Mmap
 set_option maxRecDepth 8192
 set_option maxHeartbeats 2000000
+
+theorem eq_mismatch_tail_exec (execute : MachineState → Effects) (d : MachineData) (base stop : Int64) (size : UInt64)
+    (hexec : EqExecutor execute base)
+    (hc : BytesAt d.dmem base.toBitVec eqPrefixBytes)
+    (hs : ∀ pc : Nat, pc < 211 → base + .ofNat pc ≠ stop)
+    (htag : Mem.loadInt d.dmem (d.regs.r9.toBitVec+7#64) 1 = some 248)
+    (hsize : Mem.loadInt d.dmem (d.regs.r9.toBitVec+8#64) 8 = some size.toNat)
+    (hne : size.toNat ≠ d.regs.rcx.toNat)
+    (hret : Mem.loadInt d.dmem (d.regs.rsp+40).toBitVec 8 = some stop.toInt) :
+    runsWith execute stop
+      (U8Result { d with regs := { d.regs with rsp := d.regs.rsp+40 } } 0) 16
+      ⟨d,base+90⟩ := by
+  refine runsWith_step (hexec.code _ 90 (by decide)) (hs 90 (by decide)) (eq_fetch_90 base hc) ?_
+  simp_mmap_at
+  simp [htag, Effects.All]
+  refine runsWith_step (hexec.code _ 95 (by decide)) (hs 95 (by decide)) (eq_fetch_95 base hc) ?_
+  simp_mmap_at
+  refine runsWith_step (hexec.code _ 101 (by decide)) (hs 101 (by decide)) (eq_fetch_101 base hc) ?_
+  simp_mmap_at
+  intro af
+  refine runsWith_step (hexec.code _ 103 (by decide)) (hs 103 (by decide)) (eq_fetch_103 base hc) ?_
+  simp_mmap_at
+  simp [hsize, Effects.All]
+  refine runsWith_step (hexec.code _ 107 (by decide)) (hs 107 (by decide)) (eq_fetch_107 base hc) ?_
+  simp_mmap_at
+  simp only [bv_sub_zero_nat, UInt64.toNat_toBitVec, hne, ↓reduceIte, Effects.All]
+  refine runsWith_step (hexec.code _ 184 (by decide)) (hs 184 (by decide)) (eq_fetch_184 base hc) ?_
+  simp_mmap_at
+  refine runsWith_step (hexec.code _ 188 (by decide)) (hs 188 (by decide)) (eq_fetch_188 base hc) ?_
+  simp_mmap_at
+  have hstack : Mem.loadInt d.dmem (40#64+d.regs.rsp.toBitVec) 8 = some stop.toInt := by
+    simpa only [UInt64.toBitVec_add, show (40 : UInt64).toBitVec = 40#64 by rfl,
+      BitVec.add_comm] using hret
+  rw [hstack]
+  simp [Effects.All, runsWith, U8Result, BitVec.add_comm]
 
 theorem eq_mismatch_tail (d : MachineData) (base stop : Int64) (size : UInt64)
     (hc : BytesAt d.dmem base.toBitVec eqPrefixBytes)
@@ -15,30 +51,51 @@ theorem eq_mismatch_tail (d : MachineData) (base stop : Int64) (size : UInt64)
     returnsWith fetchD stop
       (U8Result { d with regs := { d.regs with rsp := d.regs.rsp+40 } } 0) 16
       ⟨d,base+90⟩ := by
-  refine returnsWith_step (hs 90 (by decide)) (eq_fetch_90 base hc) ?_
+  simpa only [runsWith_base] using
+    eq_mismatch_tail_exec (stepWith fetchD) d base stop size (EqExecutor.base base) hc hs htag hsize hne hret
+
+
+theorem eq_empty_tail_exec (execute : MachineState → Effects) (d : MachineData) (base stop : Int64)
+    (hexec : EqExecutor execute base)
+    (hc : BytesAt d.dmem base.toBitVec eqPrefixBytes)
+    (hs : ∀ pc : Nat, pc < 211 → base + .ofNat pc ≠ stop)
+    (htag : Mem.loadInt d.dmem (d.regs.r9.toBitVec+7#64) 1 = some 248)
+    (hsize : Mem.loadInt d.dmem (d.regs.r9.toBitVec+8#64) 8 = some 0)
+    (hlen : d.regs.rcx = 0)
+    (hret : Mem.loadInt d.dmem (d.regs.rsp+40).toBitVec 8 = some stop.toInt) :
+    runsWith execute stop
+      (U8Result { d with regs := { d.regs with rsp := d.regs.rsp+40 } } 1) 20
+      ⟨d,base+90⟩ := by
+  refine runsWith_step (hexec.code _ 90 (by decide)) (hs 90 (by decide)) (eq_fetch_90 base hc) ?_
   simp_mmap_at
   simp [htag, Effects.All]
-  refine returnsWith_step (hs 95 (by decide)) (eq_fetch_95 base hc) ?_
+  refine runsWith_step (hexec.code _ 95 (by decide)) (hs 95 (by decide)) (eq_fetch_95 base hc) ?_
   simp_mmap_at
-  refine returnsWith_step (hs 101 (by decide)) (eq_fetch_101 base hc) ?_
+  refine runsWith_step (hexec.code _ 101 (by decide)) (hs 101 (by decide)) (eq_fetch_101 base hc) ?_
   simp_mmap_at
   intro af
-  refine returnsWith_step (hs 103 (by decide)) (eq_fetch_103 base hc) ?_
+  refine runsWith_step (hexec.code _ 103 (by decide)) (hs 103 (by decide)) (eq_fetch_103 base hc) ?_
   simp_mmap_at
-  simp [hsize, Effects.All]
-  refine returnsWith_step (hs 107 (by decide)) (eq_fetch_107 base hc) ?_
+  simp [hsize, hlen, Effects.All]
+  refine runsWith_step (hexec.code _ 107 (by decide)) (hs 107 (by decide)) (eq_fetch_107 base hc) ?_
   simp_mmap_at
-  simp only [bv_sub_zero_nat, UInt64.toNat_toBitVec, hne, ↓reduceIte, Effects.All]
-  refine returnsWith_step (hs 184 (by decide)) (eq_fetch_184 base hc) ?_
+  refine runsWith_step (hexec.code _ 109 (by decide)) (hs 109 (by decide)) (eq_fetch_109 base hc) ?_
   simp_mmap_at
-  refine returnsWith_step (hs 188 (by decide)) (eq_fetch_188 base hc) ?_
+  simp [-Bool.forall_bool, hlen, Effects.All]
+  intro test_af
+  refine runsWith_step (hexec.code _ 112 (by decide)) (hs 112 (by decide)) (eq_fetch_112 base hc) ?_
+  simp_mmap_at
+  refine runsWith_step (hexec.code _ 179 (by decide)) (hs 179 (by decide)) (eq_fetch_179 base hc) ?_
+  simp_mmap_at
+  refine runsWith_step (hexec.code _ 184 (by decide)) (hs 184 (by decide)) (eq_fetch_184 base hc) ?_
+  simp_mmap_at
+  refine runsWith_step (hexec.code _ 188 (by decide)) (hs 188 (by decide)) (eq_fetch_188 base hc) ?_
   simp_mmap_at
   have hstack : Mem.loadInt d.dmem (40#64+d.regs.rsp.toBitVec) 8 = some stop.toInt := by
     simpa only [UInt64.toBitVec_add, show (40 : UInt64).toBitVec = 40#64 by rfl,
       BitVec.add_comm] using hret
   rw [hstack]
-  simp [Effects.All, returnsWith, U8Result, BitVec.add_comm]
-
+  simp [Effects.All, runsWith, U8Result, BitVec.add_comm]
 
 theorem eq_empty_tail (d : MachineData) (base stop : Int64)
     (hc : BytesAt d.dmem base.toBitVec eqPrefixBytes)
@@ -50,36 +107,8 @@ theorem eq_empty_tail (d : MachineData) (base stop : Int64)
     returnsWith fetchD stop
       (U8Result { d with regs := { d.regs with rsp := d.regs.rsp+40 } } 1) 20
       ⟨d,base+90⟩ := by
-  refine returnsWith_step (hs 90 (by decide)) (eq_fetch_90 base hc) ?_
-  simp_mmap_at
-  simp [htag, Effects.All]
-  refine returnsWith_step (hs 95 (by decide)) (eq_fetch_95 base hc) ?_
-  simp_mmap_at
-  refine returnsWith_step (hs 101 (by decide)) (eq_fetch_101 base hc) ?_
-  simp_mmap_at
-  intro af
-  refine returnsWith_step (hs 103 (by decide)) (eq_fetch_103 base hc) ?_
-  simp_mmap_at
-  simp [hsize, hlen, Effects.All]
-  refine returnsWith_step (hs 107 (by decide)) (eq_fetch_107 base hc) ?_
-  simp_mmap_at
-  refine returnsWith_step (hs 109 (by decide)) (eq_fetch_109 base hc) ?_
-  simp_mmap_at
-  simp [-Bool.forall_bool, hlen, Effects.All]
-  intro test_af
-  refine returnsWith_step (hs 112 (by decide)) (eq_fetch_112 base hc) ?_
-  simp_mmap_at
-  refine returnsWith_step (hs 179 (by decide)) (eq_fetch_179 base hc) ?_
-  simp_mmap_at
-  refine returnsWith_step (hs 184 (by decide)) (eq_fetch_184 base hc) ?_
-  simp_mmap_at
-  refine returnsWith_step (hs 188 (by decide)) (eq_fetch_188 base hc) ?_
-  simp_mmap_at
-  have hstack : Mem.loadInt d.dmem (40#64+d.regs.rsp.toBitVec) 8 = some stop.toInt := by
-    simpa only [UInt64.toBitVec_add, show (40 : UInt64).toBitVec = 40#64 by rfl,
-      BitVec.add_comm] using hret
-  rw [hstack]
-  simp [Effects.All, returnsWith, U8Result, BitVec.add_comm]
+  simpa only [runsWith_base] using
+    eq_empty_tail_exec (stepWith fetchD) d base stop (EqExecutor.base base) hc hs htag hsize hlen hret
 
 
 theorem slice_length (B : ByteArray) (i n : Nat) :
@@ -129,18 +158,19 @@ theorem EqClampResult.lengthNat (m : Mochi.Disk.Mmap) (d : MachineData)
   simpa only [hsize] using hmath.2
 
 /-- The length-mismatch path returns exactly the existing Lean Boolean body. -/
-theorem eq_mismatch_refines (m : Mochi.Disk.Mmap) (i n : Nat) (B : ByteArray)
+theorem eq_mismatch_refines_exec (execute : MachineState → Effects) (m : Mochi.Disk.Mmap) (i n : Nat) (B : ByteArray)
     (d : MachineData) (base stop : Int64) (map payload : UInt64)
+    (hexec : EqExecutor execute base)
     (hc : BytesAt d.dmem base.toBitVec eqPrefixBytes)
     (hs : ∀ pc : Nat, pc < 211 → base + .ofNat pc ≠ stop)
     (hm : Represents m d map payload) (hb : ByteArrayMeta d.dmem d.regs.rcx B)
     (hi : NatArgument i d.regs.rsi) (hn : NatArgument n d.regs.rdx)
     (hne : B.size ≠ min n (m.model.size-min i m.model.size))
     (hret : Mem.loadInt d.dmem d.regs.rsp.toBitVec 8 = some stop.toInt) :
-    returnsWith fetchD stop (U8Result d (m.eqAt i n B).toNat.toUInt64) 40 ⟨d,base⟩ := by
+    runsWith execute stop (U8Result d (m.eqAt i n B).toNat.toUInt64) 40 ⟨d,base⟩ := by
   rw [eqAt_size_false m i n B hne]
-  apply eq_clamp_continue (d := d) (base := base) (stop := stop) (map := map)
-    (size := m.model.size.toUInt64) (fuel := 16) (post := U8Result d 0) hc
+  apply eq_clamp_continue_exec (execute := execute) (d := d) (base := base) (stop := stop) (map := map)
+    (size := m.model.size.toUInt64) (fuel := 16) (post := U8Result d 0) hexec hc
   · intro pc hp
     exact hs pc (by omega)
   · exact hm.2.tag
@@ -161,24 +191,39 @@ theorem eq_mismatch_refines (m : Mochi.Disk.Mmap) (i n : Nat) (B : ByteArray)
       simpa only [hb.natSize, hlen] using hne
     have hr : Mem.loadInt e.dmem (e.regs.rsp+40).toBitVec 8 = some stop.toInt := by
       simpa only [hmem, hstack] using hret
-    apply returnsWith_post_mono (h := eq_mismatch_tail e base stop B.size.toUInt64
-      hcode hs htag hsize hne' hr)
+    apply runsWith_post_mono (h := eq_mismatch_tail_exec execute e base stop B.size.toUInt64
+      hexec hcode hs htag hsize hne' hr)
     intro t ht
     exact he.returnFrame.result ht
 
-/-- The empty-slice/empty-array path returns the existing Lean true value. -/
-theorem eq_empty_refines (m : Mochi.Disk.Mmap) (i n : Nat) (B : ByteArray)
+theorem eq_mismatch_refines (m : Mochi.Disk.Mmap) (i n : Nat) (B : ByteArray)
     (d : MachineData) (base stop : Int64) (map payload : UInt64)
+    (hc : BytesAt d.dmem base.toBitVec eqPrefixBytes)
+    (hs : ∀ pc : Nat, pc < 211 → base + .ofNat pc ≠ stop)
+    (hm : Represents m d map payload) (hb : ByteArrayMeta d.dmem d.regs.rcx B)
+    (hi : NatArgument i d.regs.rsi) (hn : NatArgument n d.regs.rdx)
+    (hne : B.size ≠ min n (m.model.size-min i m.model.size))
+    (hret : Mem.loadInt d.dmem d.regs.rsp.toBitVec 8 = some stop.toInt) :
+    returnsWith fetchD stop (U8Result d (m.eqAt i n B).toNat.toUInt64) 40 ⟨d,base⟩ := by
+  simpa only [runsWith_base] using
+    eq_mismatch_refines_exec (stepWith fetchD) m i n B d base stop map payload
+      (EqExecutor.base base) hc hs hm hb hi hn hne hret
+
+
+/-- The empty-slice/empty-array path returns the existing Lean true value. -/
+theorem eq_empty_refines_exec (execute : MachineState → Effects) (m : Mochi.Disk.Mmap) (i n : Nat) (B : ByteArray)
+    (d : MachineData) (base stop : Int64) (map payload : UInt64)
+    (hexec : EqExecutor execute base)
     (hc : BytesAt d.dmem base.toBitVec eqPrefixBytes)
     (hs : ∀ pc : Nat, pc < 211 → base + .ofNat pc ≠ stop)
     (hm : Represents m d map payload) (hb : ByteArrayMeta d.dmem d.regs.rcx B)
     (hi : NatArgument i d.regs.rsi) (hn : NatArgument n d.regs.rdx)
     (hlen : min n (m.model.size-min i m.model.size) = 0) (hb0 : B.size = 0)
     (hret : Mem.loadInt d.dmem d.regs.rsp.toBitVec 8 = some stop.toInt) :
-    returnsWith fetchD stop (U8Result d (m.eqAt i n B).toNat.toUInt64) 44 ⟨d,base⟩ := by
+    runsWith execute stop (U8Result d (m.eqAt i n B).toNat.toUInt64) 44 ⟨d,base⟩ := by
   rw [eqAt_empty_true m i n B hlen hb0]
-  apply eq_clamp_continue (d := d) (base := base) (stop := stop) (map := map)
-    (size := m.model.size.toUInt64) (fuel := 20) (post := U8Result d 1) hc
+  apply eq_clamp_continue_exec (execute := execute) (d := d) (base := base) (stop := stop) (map := map)
+    (size := m.model.size.toUInt64) (fuel := 20) (post := U8Result d 1) hexec hc
   · intro pc hp
     exact hs pc (by omega)
   · exact hm.2.tag
@@ -200,8 +245,22 @@ theorem eq_empty_refines (m : Mochi.Disk.Mmap) (i n : Nat) (B : ByteArray)
       simpa only [hlen, show (0 : UInt64).toNat = 0 by rfl] using hlen'
     have hr : Mem.loadInt e.dmem (e.regs.rsp+40).toBitVec 8 = some stop.toInt := by
       simpa only [hmem, hstack] using hret
-    apply returnsWith_post_mono (h := eq_empty_tail e base stop hcode hs htag hsize hzero hr)
+    apply runsWith_post_mono (h := eq_empty_tail_exec execute e base stop hexec hcode hs htag hsize hzero hr)
     intro t ht
     exact he.returnFrame.result ht
+
+theorem eq_empty_refines (m : Mochi.Disk.Mmap) (i n : Nat) (B : ByteArray)
+    (d : MachineData) (base stop : Int64) (map payload : UInt64)
+    (hc : BytesAt d.dmem base.toBitVec eqPrefixBytes)
+    (hs : ∀ pc : Nat, pc < 211 → base + .ofNat pc ≠ stop)
+    (hm : Represents m d map payload) (hb : ByteArrayMeta d.dmem d.regs.rcx B)
+    (hi : NatArgument i d.regs.rsi) (hn : NatArgument n d.regs.rdx)
+    (hlen : min n (m.model.size-min i m.model.size) = 0) (hb0 : B.size = 0)
+    (hret : Mem.loadInt d.dmem d.regs.rsp.toBitVec 8 = some stop.toInt) :
+    returnsWith fetchD stop (U8Result d (m.eqAt i n B).toNat.toUInt64) 44 ⟨d,base⟩ := by
+  simpa only [runsWith_base] using
+    eq_empty_refines_exec (stepWith fetchD) m i n B d base stop map payload
+      (EqExecutor.base base) hc hs hm hb hi hn hlen hb0 hret
+
 
 end Mochi.Machine.Mmap

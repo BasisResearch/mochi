@@ -1,4 +1,12 @@
+import MochiMmap.SlicePayloadBytes
+import MochiMmap.SliceSetupBytes
+import MochiMmap.SliceCopyBytes
+import MochiMmap.HeaderBytes
 import MochiMmap.EqBytes
+import MochiMmap.SliceBytes
+import MochiMmap.VectorBytes
+import MochiMmap.HeaderScalarBytes
+import MochiMmap.FinalizeBytes
 open Mochi.Machine.Mmap
 
 def main (args : List String) : IO Unit := do
@@ -12,3 +20,28 @@ def main (args : List String) : IO Unit := do
   IO.FS.writeBinFile (dir / "eq-prefix.bin") ⟨eqPrefixBytes.toArray⟩
   IO.FS.writeBinFile (dir / "eq-suffix.bin") ⟨eqSuffixBytes.toArray⟩
   IO.FS.writeBinFile (dir / "eq-false.bin") ⟨eqFalseBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "slice-entry.bin") ⟨sliceEntryBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "model-entry.bin") ⟨modelEntryBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "vector-movq.bin") ⟨vectorMovqBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "vector-unpack.bin") ⟨vectorUnpackBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "vector-store.bin") ⟨vectorStoreBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "legacy-movq.bin") ⟨legacyMovqBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "legacy-unpack.bin") ⟨legacyUnpackBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "legacy-store.bin") ⟨legacyStoreBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "slice-body-prefix.bin") ⟨sliceBodyPrefixBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "slice-short-return.bin") ⟨sliceShortReturnBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "slice-payload-return.bin") ⟨slicePayloadReturnBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "header-count.bin") ⟨headerCountBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "header-pointer.bin") ⟨headerPointerBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "header-tag-value.bin") ⟨headerTagValueBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "header-tag-store.bin") ⟨headerTagStoreBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "vex-header.bin") ⟨vexHeaderBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "legacy-header.bin") ⟨legacyHeaderBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "slice-copy-loop.bin") ⟨sliceCopyLoopBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "slice-vex-setup.bin") ⟨sliceVexSetupBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "slice-legacy-setup.bin") ⟨sliceLegacySetupBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "slice-payload-prefix.bin") ⟨slicePayloadPrefixBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "slice-payload-reload.bin") ⟨slicePayloadReloadBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "finalize-prefix.bin") ⟨finalizePrefixBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "finalize-prepare.bin") ⟨finalizePrepareBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "finalize-reload.bin") ⟨finalizeReloadBytes.toArray⟩

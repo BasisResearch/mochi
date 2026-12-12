@@ -45,6 +45,16 @@ tools/site/mochid/deploy.sh
 machine/kraken/MochiMmap/Decode.lean
 machine/kraken/MochiMmap/DecodeC.lean
 machine/kraken/MochiMmap/DecodeD.lean
+machine/kraken/MochiMmap/DecodeE.lean
+machine/kraken/MochiMmap/DecodeF.lean
+machine/kraken/MochiMmap/Vector.lean
+machine/kraken/MochiMmap/VectorDecode.lean
+machine/kraken/MochiMmap/VectorFetch.lean
+machine/kraken/MochiMmap/LegacyVector.lean
+machine/kraken/MochiMmap/LegacyVectorFetch.lean
+machine/kraken/MochiMmap/Stack.lean
+machine/kraken/MochiMmap/SliceSave.lean
+machine/kraken/MochiMmap/SliceReturn.lean
 machine/kraken/MochiMmap/Machine.lean
 machine/kraken/MochiMmap/Execute.lean
 machine/kraken/MochiMmap/Executor.lean
@@ -52,6 +62,17 @@ machine/kraken/MochiMmap/U64Executor.lean
 machine/kraken/MochiMmap/NatRuntime.lean
 machine/kraken/MochiMmap/ByteArrayABI.lean
 machine/kraken/MochiMmap/ByteReturn.lean
+machine/kraken/MochiMmap/ArrayReturn.lean
+machine/kraken/MochiMmap/EqExecutor.lean
+machine/kraken/MochiMmap/EqCall.lean
+machine/kraken/MochiMmap/NearCall.lean
+machine/kraken/MochiMmap/MemcmpRuntime.lean
+machine/kraken/MochiMmap/AllocRuntime.lean
+machine/kraken/MochiMmap/AllocAbiRuntime.lean
+machine/kraken/MochiMmap/MemcpyRuntime.lean
+machine/kraken/MochiMmap/ReleaseRuntime.lean
+machine/kraken/MochiMmap/RuntimeEngine.lean
+machine/kraken/MochiMmap/EqCallMemory.lean
 machine/kraken/MochiMmap/Rules.lean
 machine/kraken/MochiMmap/U8Spec.lean
 machine/kraken/MochiMmap/U64Loop.lean
@@ -196,10 +217,10 @@ forge page). `tools/remote/inetd.py` is a test harness, not shipped.
 
 | Function | What it does |
 | --- | --- |
-| `worker` | Interprets the proved daemon machine `Remote.dNext` with `mk = Remote.planOn` on one thread. `call` → `sys`; `emit`/`recv` → continue; `wait` → take the next landing job from the queue, set `planning` (start time, resident memory), compute the next state (which computes the plan) on its own task, then clear `planning`. If that took longer than `landHardMs`, it answers "not landed" and stays at the waiting state, which is the machine without that step. `publish S` → set the snapshot reference; `deliver p S` → `performAll p.server`, set the snapshot, answer the job with `Http.render`; `refuse r` → answer the job with `r`; `done` → answer, exit 1 (systemd restarts; boot recovers). It never chooses when to reply: replies come from `deliver`, after `ack` for a batch (`daemon_acked`). |
+| `worker` | Interprets the proved daemon machine `Remote.dNext` with `mk = Remote.planOn` on one thread. `call` → `sys`; `emit`/`recv` → continue; `wait` → take the next landing job from the queue, set `planning` (start time, resident memory), compute the next state (which computes the plan) on its own task, then clear `planning`. For a landing (`planSnapT` names its state) the plan is computed in a forked child under its own caps (below) and the machine is stepped with it as a constant planner (`waitStep_const`); `--plan-in-process` plans in the daemon as before. If that took longer than `landHardMs`, it answers "not landed" and stays at the waiting state, which is the machine without that step. `publish S` → set the snapshot reference; `deliver p S` → `performAll p.server`, set the snapshot, answer the job with `Http.render`; `refuse r` → answer the job with `r`; `done` → answer, exit 1 (systemd restarts; boot recovers). It never chooses when to reply: replies come from `deliver`, after `ack` for a batch (`daemon_acked`). |
 | `handle` | One connection. Reads the head with `recvBy` (by `headMs`, at most `headBytes`), `Http.parseHead`, `checkHead` (411/401/413 before any body byte), `admit` (503 when the class is full), then reads exactly `Content-Length` body bytes by a deadline (`bodyGraceMs` + length / `bodyRate`). `Http.route`/`reqOf`, then: an agent request on the landing route goes to the worker's queue and waits for its answer; anything else is `serveRead`. |
 | `serveRead` | Takes the current snapshot, computes `Http.render rt (planOn now req S).reply` on its own task, answers it, or `503` at `readSoftMs`. The read slot is held until the computation ends. |
-| `watchdog` | Every 100 ms. A landing still being planned past `landHardMs`, or whose resident memory grew by more than `landMemBytes` (Linux `/proc/self/statm`; none on macOS), is answered "not landed", and the daemon exits 75. Such a landing has had no system call of its own: the cap applies only while `planning` is set, before the machine is stepped on the plan. A read running past `readHardMs` also makes it exit 75. A stop is a crash for T10 (`daemon_run`), so acknowledged landings survive and the restart rebuilds the cache (`daemon_snaps`, `restart_extends`; checked by `daemon_crash_test.sh`). |
+| `watchdog` | Every 100 ms. A landing still being planned in the daemon (in-process: `--plan-in-process`, or no child could be forked) past `landHardMs`, or whose resident memory grew by more than `landMemBytes` (Linux `/proc/self/statm`; none on macOS), is answered "not landed", and the daemon exits 75. Such a landing has had no system call of its own: the cap applies only while `planning` is set, before the machine is stepped on the plan. A read running past `readHardMs` also makes it exit 75. A stop is a crash for T10 (`daemon_run`), so acknowledged landings survive and the restart rebuilds the cache (`daemon_snaps`, `restart_extends`; checked by `daemon_crash_test.sh`). |
 | `acceptLoop`, `serve` | Takes the store lock for the daemon's life, reads the token file, starts the worker and waits for the first published snapshot (boot and recovery), starts the watchdog, listens on 127.0.0.1 (`Std.Async.TCP`, libuv), and admits connections (`admitConn`, else 503 at once). `limitsOf` reads overrides of `Limits` from the command line. |
 | `recvBy`, `readHeadBy`, `readBodyBy`, `sendClose` | Receive with a deadline (`Selectable.one` of the socket and a timer), accumulate a head or body, send and shut down. |
 
@@ -209,6 +230,31 @@ one whole snapshot. Also trusted: systemd (`mochid.service`: `Restart=on-failure
 `MemoryMax` as a backstop), and Caddy as above, including its own header
 timeouts in front of the daemon's. Token comparison is plain string
 equality.
+
+### `mochid serve`: plans in a forked child (C27-D-overcap; `spec/c/mochid_fork.c`)
+
+A landing whose plan goes over the time or memory cap fails alone: the request
+is refused with the cap reply ("the server kept running"), nothing of it is
+written, and the daemon keeps serving. Before this, the watchdog stopped the
+whole daemon (exit 75, back in about 30 s).
+
+| Function | What it does |
+| --- | --- |
+| `mochid_plan_child(f, cap, ms)` (`spec/c/mochid_fork.c`; `planChildRaw` in `Mochid.lean`) | `fflush`, `pipe`, `fork`. The child limits its address space to its current size plus `cap` (`RLIMIT_AS`, Linux; its size read from `/proc/self/statm` with `open`/`read`, no stdio), applies `f : Unit → ByteArray`, writes `[8-byte little-endian length][bytes]` to the pipe and `_exit`s. The parent `poll`s the pipe until EOF or `ms` after the fork, `SIGKILL`s the child past `ms`, reaps it (`waitpid`, made again on `EINTR`), and returns status 0 with the bytes only when the child exited 0 having written exactly the announced length; 1 past the time cap; 2 when it died otherwise (over its address space, a crash); 3 when no child could be started (the daemon then plans in-process, as before). |
+| `planChild` (`Mochid.lean`) | Sets `inChild` (the watchdog leaves the planning cap to the child meanwhile), calls `planChildRaw` with `f = encodePlan (mk now req S0)`, decodes status 0's bytes with `decodePlan`; a status 1 or 2, or bytes that do not decode, is the cap refusal and the machine stays at its waiting state, which is the machine without that step. |
+
+Trusted: (1) the child computes `f ()` as the parent would: `fork` copies the
+parent's values; the child runs one thread and the plan needs no task, lock or
+descriptor another thread holds (a child that blocks anyway is stopped at `ms`);
+(2) the pipe carries the bytes unchanged. Proved on top
+(`spec/Mochi/Remote/PlanChild.lean`): `decodePlan_encodePlan` (the parent gets
+back exactly the plan the child computed) and `waitStep_const` (stepping
+`dNextT` with that plan as a constant planner equals stepping it with the
+planner), so the daemon machine's theorems hold unchanged. Cost: the fork
+(page tables of the daemon's mapping; pages either side writes while the child
+runs are copied) and encoding the plan; measured in `docs/mochid.md`.
+Checked by `tools/remote/limits_test.sh` (time cap; memory cap on Linux; the
+in-process stop still there with `--plan-in-process`).
 
 ## `mogi` (`spec/Mogi.lean`)
 
@@ -556,25 +602,61 @@ appended (`live`: every read must still give the bytes at open; the shim before
 the header copy fails it).
 
 C27-T-K's current machine-proof gate is `machine/kraken/check.sh`. It checks
-the callback, u8's 80-byte prefix, size's 29-byte prefix, u64's 134-byte prefix
-and relocated tail jump, and eqAt's 211-byte prefix, relocated memcmp call,
-10-byte suffix and seven-byte header-mismatch block. The gate audits 93 named
-results using only standard axioms and cross-checks 140 objdump instruction
-boundaries/ASTs and every branch and call target. It rejects 393 changed branch
-conditions, changed prefix bytes and displacement fields, incorrect linked
-targets, a CALL interpreted as a jump, and incorrect symbol offsets.
+the callback, u8's 80-byte prefix, size's 29-byte prefix, u64's 134-byte
+prefix and relocated tail jump, and eqAt's 211-byte prefix, relocated memcmp
+call, 10-byte suffix and seven-byte header-mismatch block. The gate also checks the helper's 53-byte scalar prefix, allocator CALL and
+three header-vector fragments, four scalar header instructions and both
+fourteen-byte return blocks, complete SIMD header/setup blobs, the saved-header
+copy loop and payload argument/spill/reload blocks. It audits 543 named results using only standard
+axioms and cross-checks 240 objdump instruction boundaries/ASTs and every
+branch and call target per ELF. It rejects 577
+changed branch conditions, changed prefix bytes and displacement fields,
+incorrect linked targets, a CALL interpreted as a jump, and incorrect symbol
+offsets.
 
-Proved with the pinned Kraken semantics, `foreach_loads` supplies a loaded-state
-witness, and `foreach_correct_at`, `size_refines`, `boxed_size` and
+The gate additionally checks the complete finalizer size guard,
+stack/map-pointer preparation and reload blocks, its actual munmap CALL and
+both free tail targets. The fetched five-instruction guard preserves the full
+size and map pointer while selecting the empty/nonempty branch. The three
+preparation and two reload instructions preserve the selected caller frame
+around the full-width map-pointer spill and restore the original stack.
+Complete valid source/spill RAM and disjoint selected code/caller bytes are
+supplied resources. The complete release composition is proved below.
+
+`ReleaseRuntime.lean` states the supplied Linux munmap and standard allocator
+free boundaries. `MunmapContract` assumes a valid successful finite unmap,
+ordinary return-stack RAM, the full encoded return word and System V alignment.
+It preserves the selected frame outside the removed range and removes every
+represented payload byte from the machine's ordinary RAM map. This models
+the revoked mapping access. `FreeContract` assumes valid allocation ownership,
+finite execution and the same complete caller ABI, while supplying an explicit
+allocator-release predicate for the exact pointer argument. Allocator internal
+release metadata and both runtime implementations remain trusted. These are
+conditional effects-tree contracts and introduce no axioms. Their actual C
+CALL/tail-jump composition proves the complete supplied runtime effects and
+caller frame in two instruction/summary steps each.
+
+`finalize_refines` now composes the complete fetched finalizer in fourteen
+instruction/summary steps. It frees the original map allocation in both size
+branches, retains the exact allocator release effect, revokes every represented
+payload byte and preserves the original selected caller-memory/stack/callee-saved
+GPR frame. A larger resource frame retains the allocation/heap metadata through
+munmap and supplies free availability with the proved resource-frame and revoked
+payload facts. The empty branch uses the direct free tail, with its unmap
+availability guarded by a nonzero size. Runtime release behavior, valid live
+ownership and successful finite availability remain explicit assumptions.
+
+Proved with the pinned Kraken semantics, `foreach_loads` supplies a loaded-
+state witness, and `foreach_correct_at`, `size_refines`, `boxed_size` and
 `u8_refines_at` prove finite total correctness at arbitrary linked addresses.
 The u8 result equals the existing Lean body for every Nat index, using the
-saved header and mapped payload in the supplied live-map representation.
-The u64 reference assembly equals `rdU64`, each assembled word fits 64 bits,
-and the compiled loop produces the exact value. `u64_scalar_refines` proves
+saved header and mapped payload in the supplied live-map representation. The
+u64 reference assembly equals `rdU64`, each assembled word fits 64 bits, and
+the compiled loop produces the exact value. `u64_scalar_refines` proves
 complete return for every scalar-valued result. `u64_big_refines` proves the
 larger-word path reaches the linked `lean_big_uint64_to_nat` with its exact
-unsigned input and original caller frame. Its relocated jump is proved for
-all four displacement bytes and checked against the runtime symbol or PLT.
+unsigned input and original caller frame. Its relocated jump is proved for all
+four displacement bytes and checked against the runtime symbol or PLT.
 
 `u64_refines_runtime` proves return of the existing Lean body for every Nat
 index and every 64-bit word under `Uint64NatContract`. `runsWith_base` proves
@@ -587,8 +669,8 @@ step. The runtime's internal execution is covered by the supplied contract.
 actual Lean Nat in the result heap, has a unique value, agrees with the scalar
 tag below 2^63, and requires live MPZ tag 250 for larger values.
 `Uint64NatContract` requires the linked runtime routine to return the exact
-unsigned input, preserve selected caller-owned memory and System V
-callee-saved registers, and pop the readable return address. Its preconditions
+unsigned input, preserve selected caller-owned memory and System V callee-
+saved registers, and pop the readable return address. Its preconditions
 include entry-stack alignment and the caller's allocation-resource predicate.
 The actual runtime must satisfy this contract, heap interpretation, allocation
 progress and dynamic symbol resolution. These supplied assumptions remain
@@ -596,25 +678,309 @@ trusted.
 
 `eq_clamp_refines` proves that eqAt's compiled clamp reaches offset 90 within
 32 instructions and selects exactly the existing Lean `Mmap.slice` body for
-every Nat offset and length. `eq_mismatch_refines` proves complete false return
-when the array length differs from that slice's length, within 40 instructions.
-`eq_empty_refines` proves complete true return when both are empty, within
-44 instructions. Both equal the existing `Mmap.eqAt` body and preserve RAM,
-vector registers and callee-saved registers while restoring the caller's stack.
-`ByteArrayABI.lean` supplies the live scalar-array header with tag 248, a size
-below 2^64, its eight-byte size field and payload starting at offset 24. It preserves memory, the vector and callee-saved
-registers, the array pointer, and the map pointer, with its 40-byte stack
-reservation accounted for. `DecodeD` preserves every earlier decode and listing
-while adding byte CMP, SETcc and legal prefixed NOP forms. `eq_suffix_returns` proves the four instructions after memcmp return the
-Boolean determined by its low 32 result bits, with the System V caller frame.
-`ByteReturn` observes the low eight RAX bits specified for the C uint8_t result
-and preserves selected caller-owned memory and callee-saved GPRs. The suffix
-sets AL and may retain other RAX bits from memcmp. `eq_false_returns` proves
-the header-byte mismatch block returns a full zero and restores the stack.
-`rel32_call_fetch` proves E8 decoding for every displacement, and the gate
-checks the target against memcmp or its PLT entry. The header-comparison loop,
-CALL execution, libc contract and complete nonempty eqAt path remain active
-proof obligations.
+every Nat offset and length. `eq_mismatch_refines` proves complete false
+return when the array length differs from that slice's length, within 40
+instructions. `eq_empty_refines` proves complete true return when both are
+empty, within 44 instructions. Both equal the existing `Mmap.eqAt` body and
+preserve RAM, vector registers and callee-saved registers while restoring the
+caller's stack. `ByteArrayABI.lean` supplies the live scalar-array header with
+tag 248, a size below 2^64, its eight-byte size field and payload starting at
+offset 24. `DecodeD` preserves every earlier decode and listing while adding
+byte CMP, SETcc and legal prefixed NOP forms. `eq_suffix_returns` proves the
+four instructions after memcmp return the Boolean determined by its low 32
+result bits, with the System V caller frame. `ByteReturn` observes the low
+eight RAX bits specified for the C uint8_t result and preserves selected
+caller-owned memory and callee-saved GPRs. The suffix sets AL and may retain
+other RAX bits from memcmp. `eq_false_returns` proves the header-byte mismatch
+block returns a full zero and restores the stack. `rel32_call_fetch` proves E8
+decoding for every displacement, and the gate checks the target against memcmp
+or its PLT entry. `eq_header_iteration` proves each saved-header comparison,
+including its mismatch branch, increment and completion test. `eq_header_loop`
+composes these instructions into finite execution with an equal-prefix
+invariant and exact payload-entry offset. Its bound is at most 147
+instructions before a selected continuation. `eq_call_continue` proves the
+relocated CALL executes one instruction, pushes the exact eight-byte return
+address and reaches its linked entry. The stack slot must already be RAM.
+`eqCallData.returnPC` checks the pushed bytes and `eqCallData.memory`
+preserves every selected byte outside that slot. `EqExecutor` requires the
+shim's own PCs to retain fetched Kraken instruction semantics when a separate
+runtime entry uses a summary. Its base instance is the ordinary engine, and
+its runtime instance follows from explicit address separation. `eq_begin_loop`
+proves the nonempty equal-length guards initialise this loop, and
+`eq_payload_prepare` proves its exact memcmp pointers and remaining length.
+`eqAt_bytes_iff` relates equal-length byte comparison to the existing Lean
+`Mmap.eqAt` body. `eq_header_refines` proves complete equality with the
+existing Lean eqAt body for every nonempty clamped comparison contained in the
+sixteen saved header bytes. It covers arbitrary Nat offsets and lengths, both
+matching and differing bytes, and all header-loop return paths, within 192
+instructions. `eq_header_all_refines` includes the length-mismatch and empty
+cases under the same saved-header bound. These proofs preserve RAM, ZMM
+registers, callee-saved GPRs and the caller's stack frame. Seven earlier
+fetched-engine theorem statements remain unchanged and now follow from
+runtime-aware versions by `runsWith_base`.
+
+`eq_memcmp_call` composes the actual CALL, the supplied libc summary and the
+compiled return suffix in ten instruction/summary steps. `MemcmpContract`
+specifies equality of two concrete readable RAM ranges through memcmp's low 32
+result bits, finite return, selected caller-owned memory, callee-saved GPRs
+and the System V stack frame. Its preconditions include an available-runtime
+predicate and entry-stack alignment. The proof checks the pushed return word,
+protects the suffix bytes and caller's return address, and excludes the pushed
+slot from caller-owned memory. The linked libc implementation must satisfy
+this contract and dynamic symbol resolution must reach it. Libc's internal
+instruction count remains outside the summary bound. `eq_payload_refines`
+composes the payload block with its proved equal prefix. Under the
+physical-byte, owned-memory and ABI premises, it returns equality of the
+entire selected range in sixteen instruction/summary steps.
+
+`eq_refines_runtime` composes the complete compiled entry point for every Nat
+offset and length and every represented ByteArray. It equals the existing Lean
+`Mmap.eqAt` body in AL within 200 instruction/summary steps, including all
+length-mismatch, empty, header-only and payload-reaching cases. It preserves
+selected caller-owned memory, System V callee-saved GPRs and the caller's
+return frame. Libc may use caller-saved registers and vector registers.
+`EqCallMemory` states the existing RAM slot for the pushed word, its
+disjointness from selected memory, runtime availability, entry alignment and
+ownership of suffix code and the caller return address. Its source state
+accounts for the shim's forty-byte stack reservation. The theorem additionally
+requires selected ownership of mapped payload and array bytes, valid live
+object layouts, the loaded instruction bytes and linked memcmp target, and
+separation of runtime, shim and return PCs. The supplied libc contract and
+mapping/environment assumptions remain trusted.
+
+`slice_entry_handoff` and `model_entry_handoff` prove the exported wrappers
+reach the linked private slice helper, with exact argument words and unchanged
+RAM, ZMM, stack and callee-saved GPRs. Their bounds are twenty and ten
+instructions. `slice_entry_spec` proves that the passed offsets select the
+existing Lean slice under the callee clamp, for every Nat offset and length.
+The gate checks the 55-byte slice and 20-byte model entry prefixes, their
+relocated E9 jumps and the private slice target. `DecodeE` adds the emitted A8
+byte TEST form while retaining every earlier successful decode and listing.
+The complete helper refinements below compose these handoffs with allocation,
+initialization, copying and return.
+
+The initial VEX.128 model in `Vector.lean` defines the emitted VMOVQ,
+VPUNPCKLQDQ and VMOVDQU store operations over Kraken's existing register and
+RAM state. VEX register writes clear the upper destination bits. The
+unaligned integer store is proved equal to the pinned VMOVUPS bit-copy store
+effects. `VectorDecode.lean` decodes the emitted register/memory fields and
+kernel-checks all three instruction samples. Execution assumes CPU and OS
+AVX support enabled, including the required extended-register state, and
+valid readable/writable RAM for the complete access. Architectural reference
+sections are MOVD/MOVQ, PUNPCKLQDQ and MOVDQU in Intel Volume 2B. `VectorFetch.lean` adds bounded incremental VEX fetching and dispatch.
+`stepVector_base` proves exact equality to the existing fetchE engine for
+other initial opcodes. The three loaded-vector fetch facts are kernel checked,
+and the gate compares their actual private-slice ELF bytes and independent
+Kraken-parsed operands. Changed vector operands and mnemonics are rejected.
+The complete helper results below establish its output-array representation. [Intel instruction reference](https://www.intel.com/content/dam/www/public/us/en/documents/manuals/64-ia-32-architectures-software-developer-vol-2b-manual.pdf).
+
+`DecodeF` conservatively adds register PUSH/POP. The private helper's
+53-byte saved-register and clamp prefix has seventeen loaded-byte fetch proofs,
+and its allocator CALL uses the same generic E8 rule. `Stack.lean` proves the
+pinned PUSH effects, eight-byte saved-word round trips and disjoint caller-memory
+preservation. The complete helper execution below reuses these facts.
+
+`slice_prepare_correct` instantiates the mixed scalar/SSE/VEX fetched engine
+and proves all seventeen prefix instructions reach the allocator CALL with the
+existing Lean slice bounds for every Nat argument. The proof accounts for the
+four caller-register saves, 56-byte total stack reservation, allocation size
+and zero byte-copy counter. Supplied resources give readable/writable save
+slots disjoint from selected caller/code/map bytes. The loaded-code versions
+of the continuation proofs retain their earlier statements as corollaries.
+`NearCall.lean` reuses the existing CALL state through a proved return-address
+translation and proves actual E8 execution and saved return-word/frame effects
+in the same mixed engine. Allocation and copying remain active obligations.
+
+Both helper epilogues now have seven-instruction mixed-engine return proofs,
+`slice_short_returns_concrete` and `slice_payload_returns_concrete`. They return
+the complete object pointer, restore all System V callee-saved GPRs and the
+caller stack, and preserve the epilogue's entry RAM and vectors. The supplied
+`SliceReturnStack` resource gives the four saved words, encoded return PC,
+stack relation and untouched r14/r15. Saved register values use explicit
+64-bit reconstruction equalities. The POP semantics and a PUSH/POP register
+round trip are kernel proved for every general-purpose register, including
+RSP. The gate checks both fourteen-byte return blocks in each ELF.
+
+`SliceReturnStack.saved` derives the full saved-word resource from the exact
+four-PUSH snapshot, starting with the caller's readable encoded return word.
+The argument covers all saved 64-bit register values. `stack_store_other`
+proves disjoint stack-word loads survive stores, and `SliceReturnStack.frame`
+transports the resource across writes preserving those selected bytes and the
+stack/r14/r15 fields. These proofs connect the prologue snapshot to the later
+return blocks through concrete saved-word loads and PUSH/POP effects.
+
+The installed Linux client uses legacy MOVQ, PUNPCKLQDQ and MOVUPS header
+instructions. This box's GCC defaults to x86-64-v3 and emits VEX forms with the
+same production flags. `LegacyVector.lean` defines the legacy register writes
+using Kraken's existing upper-bit-preserving update and decodes their fields.
+Its MOVUPS store is proved equal to the pinned legacy store semantics.
+`LegacyVectorFetch.lean` adds bounded fetch and falls through to the existing
+VEX/scalar executor when its decoder rejects. The gate accepts either complete
+quoted header sequence and cross-checks each byte and operand against the ELF
+and independent assembly parser. Legacy execution assumes CPU/OS SSE2 support
+and valid full-width RAM accesses. The VEX sequence retains its explicit AVX
+support assumption. The production daemon artifact still requires confirmation.
+
+The vector-header effects now prove that either emitted move/unpack sequence
+constructs the same two complete copies of the size word in XMM0. Their
+six individual instruction effects include the sixteen-byte output store,
+with a supplied valid full-width RAM slot. `header_store_protected` proves
+selected disjoint bytes survive that store. `stepMixed_vex` connects a loaded
+VEX decode to the mixed engine's instruction effects. The remaining complete
+header proof includes its scalar stores and ByteArray metadata interpretation.
+
+The duplicated sixteen-byte store now has proved eight-byte size and
+capacity loads, including the unsigned interpretation of every 64-bit word.
+`initialized_header_meta` proves the reference stores establish the existing
+`ByteArrayMeta` predicate. `initialized_header_layout` also proves reference
+count one, one-byte elements and capacity equal to size. The disjoint-range
+load lemma accounts for preservation between these stores. These memory
+results support the complete compiled header sequence below.
+
+The scalar header instructions have exact loaded-byte fetch and effect
+proofs for the count store, returned-pointer copy, tag-value preparation and
+tag store. Their four fragments pass the ELF/objdump AST checks in both Linux
+artifacts. The sixteen-bit MOV prefix is proved to fall through the legacy
+vector decoder to the existing scalar decoder. The signed sixteen-bit store
+value is proved to encode the same two bytes as the reference header word.
+Composition of these scalar/vector effects into the complete initialiser
+remains active work.
+
+The complete seven-instruction header sequences now have loaded-code-scoped
+continuation proofs and concrete mixed-engine correctness proofs for both the
+32-byte VEX and 31-byte legacy blocks. They establish `ByteArrayMeta`, reference
+count one, byte-sized elements and exact capacity, preserve the other GPRs and
+flags, and preserve selected bytes disjoint from the fresh 24-byte header.
+The byte gate checks both complete blobs and all seven instruction ASTs.
+
+The common eight-instruction saved-header copy iteration has exact read,
+write, counter and branch-edge proofs. The bounded loop copies at most sixteen
+bytes before its return or payload handoff, with at most 131 instruction steps.
+`slice_copy_header_correct` establishes the existing `ByteArrayMemory` for a
+nonempty slice contained in the saved header, with at most 128 concrete copy
+instructions. Its resources include the already-initialized metadata, valid
+source/output slots and disjoint selected code, metadata, source and caller
+bytes. The whole slice helper, allocation and memcpy runtime composition,
+open/finalization and production mochid artifact confirmation remain pending.
+The complete C shim remains listed in this inventory.
+
+`runtimeEngine` supplies one runtime entry around the selected fetched engine.
+Its scalar instantiation is proved equal to the existing `withRuntimeUsing`.
+`MemcpyContract` explicitly assumes the linked libc routine terminates with the
+standard copied bytes, destination result pointer and System V callee-saved
+GPR/stack behavior. It requires ABI stack alignment, a complete encoded return
+word, valid source/destination RAM, separate source and destination ranges and
+separation of the destination from selected protected bytes. The availability
+predicate supplies executable runtime code, writable RAM and termination.
+`slice_memcpy_continue` composes the actual CALL, this supplied effects summary
+and the actual spill reload. `memcpy_array_complete` proves the protected
+saved-header prefix and copied suffix establish the existing `ByteArrayMemory`.
+The libc implementation and availability assumptions remain trusted.
+
+`AllocContract` explicitly assumes successful `lean_alloc_object` execution,
+with ordinary writable heap RAM for the requested raw block, separation from
+selected pre-existing bytes and the System V callee-saved GPR/stack return
+behavior. Availability includes allocation success, termination, executable
+runtime code and valid stack. The return word and ABI alignment are supplied.
+`AllocReturn.header_slots` derives all complete header-write slots from that
+block. `slice_alloc_continue` composes the actual allocation CALL and supplied
+summary. `alloc_call_loaded` supplies this same composition in an engine with
+multiple runtime entries. The allocator implementation and its stated
+availability assumptions remain trusted.
+
+`ArrayReturn` combines the existing `ByteArrayMemory` with selected caller
+memory, the stack return and callee-saved GPRs. Both complete zero-length
+post-allocation paths now return the original `m.slice i 0` representation,
+including header initialization, the zero-length branch and all POP/RET effects,
+in sixteen actual instruction steps. Their premises supply the fresh complete
+header slots, separated selected code/stack bytes and saved return resources.
+
+Both complete private-helper zero-length proofs now execute the real save
+and clamp prefix, allocation CALL and supplied successful allocator summary,
+header initializer, zero-length branch and full return in 35 instruction/summary
+steps. The saved-register snapshot yields the caller return resource, the
+unchanged allocator CALL slot and the System V alignment. The results retain
+the explicit allocator availability/success contract and valid separated code,
+map-size and stack resources.
+
+Both exported `mochi_mmap_slice` zero-length refinements now execute through
+the normal entry, argument conversion, linked tail jump and complete helper,
+returning the original `m.slice i 0` within 55 instruction/summary steps.
+They carry the existing live-map representation and zero-Nat argument ABI,
+valid separated code/stack/map-size resources and the successful allocator
+contract. The original caller's selected memory, stack and callee-saved GPRs
+are preserved. New loaded-code-scoped slice/model wrapper continuations use
+fetchF while all earlier theorem statements remain intact.
+
+Both nonempty saved-header allocation/copy/return paths now return the exact
+existing array representation, reference count one, byte element width and
+exact capacity, while restoring the caller frame and selected memory. Their
+bound is 23+8 times the byte count, at most 151 instruction/summary steps from
+the allocation CALL boundary. Their resources supply the successful allocator,
+valid fresh block, original source bytes and the clamped requested array.
+`slice_size` and `slice_byte` connect those bytes to the unchanged Lean slice
+body.
+
+The complete private-helper and exported-entry refinements now cover every
+Nat offset/length whose nonempty clamped slice lies inside the saved header.
+They derive the copied bytes from the existing mapped representation and prove
+the original Lean slice, full scalar-array header and original caller frame.
+Their bounds are at most 168 and 188 instruction/summary steps respectively,
+including the actual allocator CALL and supplied successful runtime summary.
+Both Linux header encodings are covered. Initialization/open and
+actual production mochid confirmation remain pending. The whole C shim
+remains listed in this inventory.
+
+`AllocAbiContract` supplies the additional successful-allocation ABI
+resources needed for the payload path. Its returned object is nonnull and
+eight-byte aligned. The later CALL and output-pointer spill slots remain
+readable/writable ordinary RAM and are separate from the complete fresh heap
+block. Availability, termination and the earlier raw allocation/frame contract
+remain supplied runtime assumptions. Its proved projection implies the
+unchanged `AllocContract`, and `alloc_abi_call_loaded` composes its complete
+effects tree with the actual CALL in a selected execution engine.
+
+The stronger zero/header-copy return theorems expose the complete allocated
+pointer and prove preservation of its allocator-owned header word at offsets
+four/five. The pinned Lean runtime uses this word for size-class/deallocation
+metadata. Its initial correctness belongs to the trusted allocator/runtime ABI.
+The C initialization, copying and return preserve its value. The earlier return
+theorem statements remain intact as proved corollaries.
+
+The general saved-header prefix-loop proof now permits a selected frame over
+untouched output-tail bytes and supplies the strict remaining-length fact at
+its payload handoff. Heap-prefix/tail separation, preservation around both
+scratch stack words and the real CALL return-word write have proved resource
+lemmas. `slice_memcpy_loaded` supports a selected execution engine with several
+runtime entries. The earlier loop and memcpy theorem statements are retained
+verbatim as corollaries.
+
+The complete private-helper and exported `mochi_mmap_slice` proofs now cover
+every Nat offset and length in both Linux instruction encodings, including
+empty, saved-header-only and payload-reaching results. They execute the real
+argument conversions, tail jump, saves/clamps, allocator CALL, header/setup,
+copy loop, memcpy argument/CALL/reload block and full return. The resulting
+ByteArray has the exact unchanged Lean slice bytes, reference count one, byte
+element width, capacity, aligned nonnull object pointer and original selected
+caller-memory/stack/callee-saved-register frame. Bounds are at most 181 and
+201 instruction/summary steps respectively. The allocator and libc implementations
+remain supplied runtime contracts, each counted as one summary step. Their
+successful availability/termination, complete ordinary RAM resources, fresh
+heap separation, live CALL/spill words, System V ABI and the initial runtime
+private-header metadata remain assumptions. The copied source bytes follow
+from the existing stable mapped representation. Initialization/open proofs,
+runtime ABI instantiation and actual production
+mochid confirmation remain pending, and the whole C shim remains listed.
+
+Both complete exported `mochi_mmap_model` refinements now return the exact
+existing opaque model ByteArray with its full scalar-array header, aligned
+nonnull pointer and original caller frame. They execute the actual ten-step
+wrapper and complete private slice helper in at most 191 instruction/summary
+steps. `slice_whole` proves the helper's full slice equals the unchanged opaque
+model. Scalar-input/offset lemmas account for the helper's raw file-size
+argument under the existing size-below-2^63 representation. The same explicit
+successful allocator/libc contracts and live mapped-source/RAM/ABI assumptions
+apply. The constructor/open and class-initialization obligations remain.
 
 The listed Kraken and `MochiMmap` model files define the assumed x86-64
 instruction, RAM and Lean runtime representation model. Their associated

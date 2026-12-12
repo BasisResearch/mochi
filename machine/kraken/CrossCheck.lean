@@ -1,5 +1,16 @@
+import MochiMmap.SlicePayloadCode
+import MochiMmap.FinalizeCode
+import MochiMmap.SliceSetupCode
+import MochiMmap.SliceCopyCode
 import MochiMmap.U64Code
 import MochiMmap.EqCode
+import MochiMmap.SliceCode
+import MochiMmap.SliceBodyCode
+import MochiMmap.SliceReturnCode
+import MochiMmap.HeaderScalarCode
+import MochiMmap.VectorDecode
+import MochiMmap.LegacyVector
+import MochiMmap.VectorBytes
 import Kraken.X64.Parser.Basic
 import Lean.Data.Json
 open Lean Mochi.Machine.Mmap Encoding
@@ -16,6 +27,79 @@ def normalise : Instr → Instr
   | .regular aw .W8 (.cmp dst (.imm (.int64 c))) =>
       .regular aw .W8 (.cmp dst (.imm (.int64 (.ofNat (c.toBitVec.toNat % 256)))))
   | i => i
+
+def parseGpr64 (operand : String) : Except String Reg64 := do
+  match ← Kraken.X64.Parser.parse s!"mov {operand}, %rax" with
+  | [.instr (.regular _ .W64 (.mov _ (.regOrMem (.reg (.low register .W64)))))] => pure register
+  | _ => throw "expected a 64-bit general-purpose register"
+
+def parseXmm (operand : String) : Except String RegMm := do
+  match ← Kraken.X64.Parser.parse s!"vmovups {operand}, %xmm0" with
+  | [.instr (.avx _ .W128 (.vmovups _ (.avx (.xmm register))))] => pure register
+  | _ => throw "expected an XMM register"
+
+/-- VEX operands use the independent Kraken assembly parser. The integer store
+is checked through the bit-copy operation whose effect equality is proved. -/
+def compareVector (decoded : VectorDecoded) (row : Row) : Except String Unit := do
+  unless row.pc == 0 && row.size == decoded.size && row.target == none do
+    throw "vector boundary mismatch"
+  let words := (row.text.splitOn " ").filter (· != "")
+  let mnemonic := words.headD ""
+  let operands := " ".intercalate (words.drop 1)
+  let fields := (operands.splitOn ",").map (·.trimAscii.toString)
+  match decoded.operation with
+  | .movq destination source =>
+      unless mnemonic == "vmovq" do throw "VMOVQ mnemonic mismatch"
+      let [src,dst] := fields | throw "VMOVQ operand count differs"
+      let actualSource ← parseGpr64 src
+      let actualDestination ← parseXmm dst
+      unless actualSource == source && actualDestination == destination do
+        throw "VMOVQ operands differ"
+  | .unpackLowQ destination first second =>
+      unless mnemonic == "vpunpcklqdq" do throw "VPUNPCKLQDQ mnemonic mismatch"
+      let [src2,src1,dst] := fields | throw "VPUNPCKLQDQ operand count differs"
+      let actualFirst ← parseXmm src1
+      let actualSecond ← parseXmm src2
+      let actualDestination ← parseXmm dst
+      unless actualFirst == first && actualSecond == second && actualDestination == destination do
+        throw "VPUNPCKLQDQ operands differ"
+  | .store128 destination source =>
+      unless mnemonic == "vmovdqu" do throw "VMOVDQU mnemonic mismatch"
+      match ← Kraken.X64.Parser.parse s!"vmovups {operands}" with
+      | [.instr (.avx _ .W128 (.vmovups (.mem actualDestination) (.avx (.xmm actualSource))))] =>
+          unless actualDestination == destination && actualSource == source do
+            throw "VMOVDQU operands differ"
+      | _ => throw "VMOVDQU operand parse failed"
+
+def compareLegacyVector (decoded : VectorDecoded) (row : Row) : Except String Unit := do
+  unless row.pc == 0 && row.size == decoded.size && row.target == none do
+    throw "legacy vector boundary mismatch"
+  let words := (row.text.splitOn " ").filter (· != "")
+  let mnemonic := words.headD ""
+  let operands := " ".intercalate (words.drop 1)
+  let fields := (operands.splitOn ",").map (·.trimAscii.toString)
+  match decoded.operation with
+  | .movq destination source =>
+      unless mnemonic == "movq" do throw "MOVQ mnemonic mismatch"
+      let [src,dst] := fields | throw "MOVQ operand count differs"
+      let actualSource ← parseGpr64 src
+      let actualDestination ← parseXmm dst
+      unless actualSource == source && actualDestination == destination do
+        throw "MOVQ operands differ"
+  | .unpackLowQ destination first second =>
+      unless mnemonic == "punpcklqdq" do throw "PUNPCKLQDQ mnemonic mismatch"
+      let [src,dst] := fields | throw "PUNPCKLQDQ operand count differs"
+      let actualSource ← parseXmm src
+      let actualDestination ← parseXmm dst
+      unless actualSource == second && actualDestination == first && actualDestination == destination do
+        throw "PUNPCKLQDQ operands differ"
+  | .store128 destination source =>
+      unless mnemonic == "movups" do throw "MOVUPS mnemonic mismatch"
+      match ← Kraken.X64.Parser.parse row.text with
+      | [.instr (.avx _ .W128 (.movups (.mem actualDestination) (.avx (.xmm actualSource))))] =>
+          unless actualDestination == destination && actualSource == source do
+            throw "MOVUPS operands differ"
+      | _ => throw "MOVUPS operand parse failed"
 
 def compareOne (item : Int64 × Decoded) (row : Row) : Except String Unit := do
   if item.1.toInt != row.pc || item.2.size != row.size then
@@ -55,32 +139,77 @@ def main (args : List String) : IO Unit := do
   let (symbol, path, tailDump) ← match args with
     | [symbol, path] => pure (symbol, path, none)
     | ["mochi_mmap_u64_tail", path, dump] => pure ("mochi_mmap_u64_tail", path, some dump)
+    | ["mochi_mmap_slice_tail", path, dump] => pure ("mochi_mmap_slice_tail", path, some dump)
+    | ["mochi_mmap_model_tail", path, dump] => pure ("mochi_mmap_model_tail", path, some dump)
     | ["mochi_mmap_eq_call", path, dump] => pure ("mochi_mmap_eq_call", path, some dump)
+    | ["slice_memcpy_call", path, dump] => pure ("slice_memcpy_call", path, some dump)
+    | ["slice_alloc_call", path, dump] => pure ("slice_alloc_call", path, some dump)
+    | ["finalize_munmap_call", path, dump] => pure ("finalize_munmap_call", path, some dump)
+    | ["finalize_free_empty", path, dump] => pure ("finalize_free_empty", path, some dump)
+    | ["finalize_free_nonempty", path, dump] => pure ("finalize_free_nonempty", path, some dump)
     | _ => throw (IO.userError "expected symbol, objdump JSON, and optional relocated bytes")
   let bytes ← match symbol with
+    | "slice_vmovq" => pure vectorMovqBytes
+    | "slice_vpunpcklqdq" => pure vectorUnpackBytes
+    | "slice_vmovdqu" => pure vectorStoreBytes
+    | "slice_movq" => pure legacyMovqBytes
+    | "slice_punpcklqdq" => pure legacyUnpackBytes
+    | "slice_movups" => pure legacyStoreBytes
+    | "slice_copy_loop" => pure sliceCopyLoopBytes
+    | "slice_vex_setup" => pure sliceVexSetupBytes
+    | "slice_legacy_setup" => pure sliceLegacySetupBytes
+    | "slice_payload_prefix" => pure slicePayloadPrefixBytes
+    | "slice_payload_reload" => pure slicePayloadReloadBytes
+    | "finalize_prefix" => pure finalizePrefixBytes
+    | "finalize_prepare" => pure finalizePrepareBytes
+    | "finalize_reload" => pure finalizeReloadBytes
+    | "slice_body_prefix" => pure sliceBodyPrefixBytes
+    | "slice_short_return" => pure sliceShortReturnBytes
+    | "slice_payload_return" => pure slicePayloadReturnBytes
+    | "slice_header_count" => pure headerCountBytes
+    | "slice_header_pointer" => pure headerPointerBytes
+    | "slice_header_tag_value" => pure headerTagValueBytes
+    | "slice_header_tag_store" => pure headerTagStoreBytes
     | "map_foreach" => pure foreachBytes
     | "mochi_mmap_u8" => pure u8Bytes
     | "mochi_mmap_size" => pure sizeBytes
+    | "mochi_mmap_slice" => pure sliceEntryBytes
+    | "mochi_mmap_model" => pure modelEntryBytes
     | "mochi_mmap_eq_prefix" => pure eqPrefixBytes
     | "mochi_mmap_eq_suffix" => pure eqSuffixBytes
     | "mochi_mmap_eq_false" => pure eqFalseBytes
     | "mochi_mmap_u64" => pure u64Bytes
-    | "mochi_mmap_eq_call" => do
+    | "mochi_mmap_eq_call" | "slice_alloc_call" | "slice_memcpy_call" | "finalize_munmap_call" => do
         let some dump := tailDump | throw (IO.userError "call bytes required")
         let bytes := (← IO.FS.readBinFile dump).toList
         unless bytes.length == 5 && bytes.head? == some 0xe8 do
           throw (IO.userError "expected an E8 call and four displacement bytes")
         pure bytes
-    | "mochi_mmap_u64_tail" => do
+    | "mochi_mmap_u64_tail" | "mochi_mmap_slice_tail" | "mochi_mmap_model_tail"
+      | "finalize_free_empty" | "finalize_free_nonempty" => do
         let some dump := tailDump | throw (IO.userError "tail bytes required")
         let bytes := (← IO.FS.readBinFile dump).toList
         unless bytes.length == 5 && bytes.head? == some 0xe9 do
           throw (IO.userError "expected an E9 jump and four displacement bytes")
         pure bytes
     | _ => throw (IO.userError s!"unknown symbol {symbol}")
-  let some listing := Encoding.scanD bytes.length 0 bytes
-    | throw (IO.userError "decoder rejected the quoted bytes")
   let rows : Array Row ← IO.ofExcept <| fromJson? (← IO.ofExcept <| Json.parse (← IO.FS.readFile path))
+  if symbol == "slice_vmovq" || symbol == "slice_vpunpcklqdq" || symbol == "slice_vmovdqu" then
+    let some (decoded,[]) := Encoding.decodeVector bytes
+      | throw (IO.userError "vector decoder rejected the quoted bytes")
+    let #[row] := rows | throw (IO.userError "vector instruction count differs")
+    IO.ofExcept (compareVector decoded row)
+    IO.println s!"{symbol}: objdump boundary and vector operands agree"
+    return
+  if symbol == "slice_movq" || symbol == "slice_punpcklqdq" || symbol == "slice_movups" then
+    let some (decoded,[]) := Encoding.decodeLegacyVector bytes
+      | throw (IO.userError "legacy vector decoder rejected the quoted bytes")
+    let #[row] := rows | throw (IO.userError "legacy vector instruction count differs")
+    IO.ofExcept (compareLegacyVector decoded row)
+    IO.println s!"{symbol}: objdump boundary and legacy vector operands agree"
+    return
+  let some listing := Encoding.scanF bytes.length 0 bytes
+    | throw (IO.userError "decoder rejected the quoted bytes")
   unless rows.size == listing.length do throw (IO.userError "instruction count differs")
   let mut mutants := 0
   for (item, row) in listing.zip rows.toList do

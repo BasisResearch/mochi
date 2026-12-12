@@ -1,3 +1,4 @@
+import MochiMmap.EqExecutor
 import MochiMmap.EqCases
 import MochiMmap.ByteReturn
 
@@ -31,28 +32,29 @@ theorem lowByte_replace (x : BitVec 64) (v : BitVec 8) :
   change (x.replaceLow v).take 8 = v
   exact BitVec.take_replaceLow_8 x v
 
-theorem eq_suffix_returns (owned : BitVec 64 → Prop) (d : MachineData) (base stop : Int64)
+theorem eq_suffix_returns_exec (execute : MachineState → Effects) (owned : BitVec 64 → Prop) (d : MachineData) (base stop : Int64)
+    (hexec : EqExecutor execute base)
     (hc : BytesAt d.dmem (base+216).toBitVec eqSuffixBytes)
     (hs : ∀ pc : Nat, 216 ≤ pc → pc < 226 → base+.ofNat pc ≠ stop)
     (hret : Mem.loadInt d.dmem (d.regs.rsp+40).toBitVec 8 = some stop.toInt) :
-    returnsWith fetchD stop
+    runsWith execute stop
       (ByteReturn owned { d with regs := { d.regs with rsp := d.regs.rsp+40 } }
         (if d.regs.rax.toBitVec.take 32 = 0#32 then 1 else 0)) 8 ⟨d,base+216⟩ := by
-  refine returnsWith_step (hs 216 (by decide) (by decide)) (eq_suffix_fetch_216 base hc) ?_
+  refine runsWith_step (hexec.code _ 216 (by decide)) (hs 216 (by decide) (by decide)) (eq_suffix_fetch_216 base hc) ?_
   simp_mmap_at
   intro af
-  refine returnsWith_step (hs 218 (by decide) (by decide)) (eq_suffix_fetch_218 base hc) ?_
+  refine runsWith_step (hexec.code _ 218 (by decide)) (hs 218 (by decide) (by decide)) (eq_suffix_fetch_218 base hc) ?_
   simp_mmap_at
   simp only [Reg64s.set_low_W8, Reg64s.set64]
-  refine returnsWith_step (hs 221 (by decide) (by decide)) (eq_suffix_fetch_221 base hc) ?_
+  refine runsWith_step (hexec.code _ 221 (by decide)) (hs 221 (by decide) (by decide)) (eq_suffix_fetch_221 base hc) ?_
   simp_mmap_at
-  refine returnsWith_step (hs 225 (by decide) (by decide)) (eq_suffix_fetch_225 base hc) ?_
+  refine runsWith_step (hexec.code _ 225 (by decide)) (hs 225 (by decide) (by decide)) (eq_suffix_fetch_225 base hc) ?_
   simp_mmap_at
   have hstack : Mem.loadInt d.dmem (40#64+d.regs.rsp.toBitVec) 8 = some stop.toInt := by
     simpa only [UInt64.toBitVec_add, show (40 : UInt64).toBitVec = 40#64 by rfl,
       BitVec.add_comm] using hret
   rw [hstack]
-  simp [Effects.All, returnsWith]
+  simp [Effects.All, runsWith]
   refine ⟨?_, ?_, ?_, rfl, rfl, rfl, rfl, rfl, rfl⟩
   · apply UInt8.toBitVec_inj.mp
     rw [lowByte_replace]
@@ -63,5 +65,16 @@ theorem eq_suffix_returns (owned : BitVec 64 → Prop) (d : MachineData) (base s
   · intro p _
     rfl
   · simp [BitVec.add_comm]
+
+theorem eq_suffix_returns (owned : BitVec 64 → Prop) (d : MachineData) (base stop : Int64)
+    (hc : BytesAt d.dmem (base+216).toBitVec eqSuffixBytes)
+    (hs : ∀ pc : Nat, 216 ≤ pc → pc < 226 → base+.ofNat pc ≠ stop)
+    (hret : Mem.loadInt d.dmem (d.regs.rsp+40).toBitVec 8 = some stop.toInt) :
+    returnsWith fetchD stop
+      (ByteReturn owned { d with regs := { d.regs with rsp := d.regs.rsp+40 } }
+        (if d.regs.rax.toBitVec.take 32 = 0#32 then 1 else 0)) 8 ⟨d,base+216⟩ := by
+  simpa only [runsWith_base] using
+    eq_suffix_returns_exec (stepWith fetchD) owned d base stop (EqExecutor.base base) hc hs hret
+
 
 end Mochi.Machine.Mmap
