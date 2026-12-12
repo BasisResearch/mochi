@@ -340,6 +340,7 @@ def coveResolveChecks (st : FState) (R : Rd) (ob lb : ByteArray) (W : WorkspaceB
   let .ok (_,r) := ReportRd.report B cb | throw (IO.userError "Cove stale report failed")
   let mut bad ← note "Cove two-base landings are stale" (r.flags.contains .stale)
   let rows := rowOf cb r.flags
+  IO.println s!"Cove dependency IDs descending {descendingEdges (ReplyRd.edges B)}"
   let files := RefreshRd.viewFilesAnyB B none
   let ob2 := ob ++ (frames [cobjC.enc oa,cobjC.enc ob_]).toByteArray
   let lb2 := lb ++ (writeRecords Codec.bytes

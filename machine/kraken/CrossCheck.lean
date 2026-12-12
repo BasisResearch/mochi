@@ -1,3 +1,4 @@
+import MochiMmap.Canary
 import MochiMmap.InitCode
 import MochiMmap.SlicePayloadCode
 import MochiMmap.FinalizeCode
@@ -154,6 +155,8 @@ def main (args : List String) : IO Unit := do
     | ["finalize_free_nonempty", path, dump] => pure ("finalize_free_nonempty", path, some dump)
     | _ => throw (IO.userError "expected symbol, objdump JSON, and optional relocated bytes")
   let bytes ← match symbol with
+    | "open_canary_load" => pure canaryLoadBytes
+    | "open_canary_sub" => pure canarySubBytes
     | "slice_vmovq" => pure vectorMovqBytes
     | "slice_vpunpcklqdq" => pure vectorUnpackBytes
     | "slice_vmovdqu" => pure vectorStoreBytes
@@ -216,6 +219,15 @@ def main (args : List String) : IO Unit := do
         pure bytes
     | _ => throw (IO.userError s!"unknown symbol {symbol}")
   let rows : Array Row ← IO.ofExcept <| fromJson? (← IO.ofExcept <| Json.parse (← IO.FS.readFile path))
+  if symbol == "open_canary_load" || symbol == "open_canary_sub" then
+    let some (decoded,[]) := Encoding.decodeG 0 0 bytes
+      | throw (IO.userError "canary decoder rejected the quoted bytes")
+    let #[row] := rows | throw (IO.userError "canary instruction count differs")
+    unless (row.text.splitOn "%fs:").length == 2 do
+      throw (IO.userError "expected exactly one FS segment override")
+    IO.ofExcept (compareOne (0,decoded) { row with text := row.text.replace "%fs:" "" })
+    IO.println s!"{symbol}: objdump boundary, FS segment and scalar operands agree"
+    return
   if symbol == "slice_vmovq" || symbol == "slice_vpunpcklqdq" || symbol == "slice_vmovdqu" then
     let some (decoded,[]) := Encoding.decodeVector bytes
       | throw (IO.userError "vector decoder rejected the quoted bytes")

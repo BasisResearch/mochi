@@ -338,6 +338,66 @@ theorem itemsWithQ_eq (rows : List (ChangeId × List Flag)) (st : FState) (S : L
   unfold itemsWithQ itemsWithC
   simp only [hR, landingItemOnQ_eq]
 
+/-- Reject impossible forward-ID searches only after checking every edge. -/
+def descendingEdges (es : List (Nat × Nat)) : Bool := es.all fun e => decide (e.2 < e.1)
+
+theorem descending_path {es : List (Nat × Nat)} (hd : descendingEdges es = true)
+    {a b : Nat} (hp : Path' es a b) : b < a := by
+  induction hp with
+  | edge he =>
+    have h := List.all_eq_true.1 hd _ he
+    exact of_decide_eq_true h
+  | trans _ _ ih1 ih2 => exact Nat.lt_trans ih2 ih1
+
+theorem descending_not_reach {es : List (Nat × Nat)} (hd : descendingEdges es = true)
+    (a b : Nat) (hab : a ≤ b) : reachB es a b = false := by
+  apply Bool.eq_false_iff.2
+  intro h
+  have hh := descending_path hd ((reachB_iff es a b).1 h)
+  omega
+
+@[noinline] def checkedReach (es : List (Nat × Nat)) (adj : Std.HashMap Nat (List Nat))
+    (n : Nat) (descending : Bool) (a b : Nat) : Bool :=
+  if descending && decide (a ≤ b) then false else reachA adj n es a b
+
+theorem checkedReach_eq (es : List (Nat × Nat)) (n a b : Nat) :
+    checkedReach es (adjOf es) n (descendingEdges es) a b = reachB es a b := by
+  unfold checkedReach
+  split
+  · next h =>
+    have hh : descendingEdges es = true ∧ a ≤ b := by
+      simpa only [Bool.and_eq_true, decide_eq_true_eq] using h
+    exact (descending_not_reach hh.1 a b hh.2).symm
+  · exact congrFun (reachA_eq es n a) b
+
+def itemsWithOrdered (rows : List (ChangeId × List Flag)) (st : FState) (S : List (Change R)) :
+    Except String (List Item) :=
+  let M := mainOf st
+  let src := srcWith st S
+  let fo := Repo.files src
+  let es := depPairs S
+  let descending := descendingEdges es
+  let adj := adjOf es
+  let reach := checkedReach es adj (S.length + 1) descending
+  let cf := conflictFilesOn src ++ conflictFilesLenientOn src
+  let dr := droppedH src
+  .ok (cf.map (fun (f, p) => fileItem f p) ++
+    (treeConflicts src.tree).eraseDups.map (treeItem src) ++
+    dr.map (fun (f, cs) => droppedItem src f cs) ++
+    rows.filterMap fun (i, fs) => landingItemOnQ src fo cf dr S M reach i fs)
+
+theorem itemsWithOrdered_eq (rows : List (ChangeId × List Flag)) (st : FState) (S : List (Change R)) :
+    itemsWithOrdered rows st S = itemsWithQ rows st S := by
+  have he : checkedReach (depPairs S) (adjOf (depPairs S)) (S.length + 1) (descendingEdges (depPairs S)) =
+      reachA (adjOf (depPairs S)) (S.length + 1) (depPairs S) := by
+    funext a b
+    rw [checkedReach_eq, reachA_eq]
+  simp only [itemsWithOrdered, itemsWithQ, he]
+
+@[csimp] theorem itemsWithQ_eq_ordered : @itemsWithQ = @itemsWithOrdered := by
+  funext rows st S
+  exact (itemsWithOrdered_eq rows st S).symm
+
 /-- The conflicts list the daemon answers from (`itemsQ_eq`). -/
 def itemsQ (rows : List (ChangeId × List Flag)) (st : FState) : Except String (List Item) :=
   itemsWithQ rows st (Forge.Thin.storeOfT st)

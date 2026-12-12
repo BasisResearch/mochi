@@ -328,3 +328,13 @@ resources. Successful finite registration/allocation, the runtime heap/ABI
 interpretation, ordinary separated RAM and the standard runtime implementation
 remain explicit assumptions. Constructor/open and actual production mochid
 confirmation remain pending.
+
+The constructor's emitted FS-relative canary load and subtraction have exact
+loaded-byte and scalar-effect proofs in `Canary.lean`. `decodeG` preserves
+every successful earlier scalar decode and translates the two emitted forms
+through the pinned semantics at `fsBase + 0x28`. The FS base and live TLS word
+are stable thread-local inputs under the explicit OS and hardware assumptions
+in TCB.md. An equal saved word makes the actual subtraction set ZF. The gate
+checks both complete nine-byte instructions against ELF segments and objdump,
+then compares their scalar operands through the independent assembly parser.
+Segment, displacement, register and operation mutants must be rejected.

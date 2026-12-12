@@ -606,3 +606,13 @@ import MochiMmap
 #print axioms Mochi.Machine.Mmap.init_publish_loaded
 #print axioms Mochi.Machine.Mmap.init_all_loaded
 #print axioms Mochi.Machine.Mmap.init_refines_runtime
+#print axioms Mochi.Machine.Mmap.canary_address
+#print axioms Mochi.Machine.Mmap.Encoding.decodeG_eq_of_some
+#print axioms Mochi.Machine.Mmap.Encoding.canary_load_decodes
+#print axioms Mochi.Machine.Mmap.Encoding.canary_sub_decodes
+#print axioms Mochi.Machine.Mmap.canary_load_fetch
+#print axioms Mochi.Machine.Mmap.canary_sub_fetch
+#print axioms Mochi.Machine.Mmap.canary_load_all
+#print axioms Mochi.Machine.Mmap.canary_sub_equal_all
+#print axioms Mochi.Machine.Mmap.canary_load_loaded
+#print axioms Mochi.Machine.Mmap.canary_equal_loaded

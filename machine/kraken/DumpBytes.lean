@@ -1,3 +1,4 @@
+import MochiMmap.Canary
 import MochiMmap.InitCode
 import MochiMmap.SlicePayloadBytes
 import MochiMmap.SliceSetupBytes
@@ -53,3 +54,5 @@ def main (args : List String) : IO Unit := do
   IO.FS.writeBinFile (dir / "init-class-local.bin") ⟨initClassLocalBytes.toArray⟩
   IO.FS.writeBinFile (dir / "init-class-legacy.bin") ⟨initClassLegacyBytes.toArray⟩
   IO.FS.writeBinFile (dir / "init-class-client.bin") ⟨initClassClientBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "canary-load.bin") ⟨canaryLoadBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "canary-sub.bin") ⟨canarySubBytes.toArray⟩

@@ -67,6 +67,18 @@ text = Path(sys.argv[1]).read_text()
 reports = re.findall(r"^'([^']+)' depends on axioms: \[([^\]]*)\]$", text, re.M)
 reports += [(name, '') for name in re.findall(r"^'([^']+)' does not depend on any axioms$", text, re.M)]
 expected = {
+    'Mochi.Machine.Mmap.canary_load_loaded',
+    'Mochi.Machine.Mmap.canary_equal_loaded',
+
+    'Mochi.Machine.Mmap.canary_address',
+    'Mochi.Machine.Mmap.Encoding.decodeG_eq_of_some',
+    'Mochi.Machine.Mmap.Encoding.canary_load_decodes',
+    'Mochi.Machine.Mmap.Encoding.canary_sub_decodes',
+    'Mochi.Machine.Mmap.canary_load_fetch',
+    'Mochi.Machine.Mmap.canary_sub_fetch',
+    'Mochi.Machine.Mmap.canary_load_all',
+    'Mochi.Machine.Mmap.canary_sub_equal_all',
+
     'Mochi.Machine.Mmap.ByteArrayMeta.natSize',
     'Mochi.Machine.Mmap.ByteReturn.callFrame',
     'Mochi.Machine.Mmap.ByteReturn.frame',
@@ -735,6 +747,11 @@ check_elf() {
       --offset "$offset" --prefix --objdump-json "$out/init-$stem.json"
     nice "$lake" env lean --run CrossCheck.lean "init_$stem" "$out/init-$stem.json"
   done
+  python3 "$repo/tools/check_elf_canary.py" "$elf" "$out/canary-load.bin" \
+    "$out/canary-sub.bin" "$out"
+  for kind in load sub; do
+    nice "$lake" env lean --run CrossCheck.lean "open_canary_$kind" "$out/canary-$kind.json"
+  done
   for reference in 'foreach 8 map_foreach' 'finalizer 15 map_finalize' 'class 27 map_class'; do
     read -r kind offset target <<< "$reference"
     python3 "$repo/tools/check_elf_rip.py" "$elf" map_init "$offset" "$kind" "$target" \
@@ -952,4 +969,29 @@ if python3 "$repo/tools/check_elf_symbol_bytes.py" "$out/mochi_mmap.so" \
   echo 'FAIL: a changed proof byte passed the gate' >&2
   exit 1
 fi
+python3 - "$out" <<'PY'
+import json
+import sys
+from pathlib import Path
+out = Path(sys.argv[1])
+for kind in ['load', 'sub']:
+    row, = json.loads((out / f'canary-{kind}.json').read_text())
+    changes = {
+        'segment': row['text'].replace('%fs:', '%gs:'),
+        'offset': row['text'].replace('0x28', '0x30'),
+        'register': row['text'].replace('%rbp', '%rbx').replace('%rdx', '%rbx'),
+        'operation': row['text'].replace('mov', 'add').replace('sub', 'add'),
+    }
+    for field, text in changes.items():
+        (out / f'canary-{kind}-{field}.json').write_text(json.dumps([dict(row, text=text)]) + '\n')
+PY
+for kind in load sub; do
+  for field in segment offset register operation; do
+    if nice "$lake" env lean --run CrossCheck.lean "open_canary_$kind" \
+        "$out/canary-$kind-$field.json" > "$out/canary-mutant.log" 2>&1; then
+      echo "changed canary $field was accepted" >&2
+      exit 1
+    fi
+  done
+done
 echo 'Lean proofs, axiom audit, ELF bytes, objdump ASTs, and mutation checks passed'

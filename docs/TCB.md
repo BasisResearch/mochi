@@ -72,6 +72,7 @@ machine/kraken/MochiMmap/AllocAbiRuntime.lean
 machine/kraken/MochiMmap/MemcpyRuntime.lean
 machine/kraken/MochiMmap/ReleaseRuntime.lean
 machine/kraken/MochiMmap/ClassRuntime.lean
+machine/kraken/MochiMmap/Canary.lean
 machine/kraken/MochiMmap/RuntimeEngine.lean
 machine/kraken/MochiMmap/EqCallMemory.lean
 machine/kraken/MochiMmap/Rules.lean
@@ -1047,6 +1048,18 @@ resources. Successful finite registration/allocation, the runtime heap/ABI
 interpretation, ordinary separated RAM and the standard runtime implementation
 remain explicit assumptions. Constructor/open and actual production mochid
 confirmation remain pending.
+
+The Linux constructor's two FS-relative canary instructions use the
+conservative `decodeG` extension in `Canary.lean`. Every successful existing
+scalar decode is preserved. The added forms translate to the pinned scalar
+load and subtraction effects at the 64-bit linear address `fsBase + 0x28`.
+The actual FS base is a stable thread-local parameter. Its agreement with the
+CPU, the live ordinary TLS word and preservation of that word across runtime
+calls remain hardware and OS ABI assumptions. Loaded-byte fetch and exact
+load/subtraction effects are kernel-checked. Equality with the saved canary
+sets ZF and clears the subtraction result. The byte gate locates both quoted
+instructions within the constructor and checks their complete instruction
+boundaries, segment, operand address and registers against objdump.
 
 The listed Kraken and `MochiMmap` model files define the assumed x86-64
 instruction, RAM and Lean runtime representation model. Their associated

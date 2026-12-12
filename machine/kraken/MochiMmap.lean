@@ -152,3 +152,5 @@ import MochiMmap.InitStore
 import MochiMmap.InitReturn
 import MochiMmap.InitPublish
 import MochiMmap.InitAll
+
+import MochiMmap.Canary
