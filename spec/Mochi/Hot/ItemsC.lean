@@ -623,6 +623,155 @@ def itemsWithV (rows : List (ChangeId × List Flag)) (st : FState) (S : List (Ch
   funext rows st S
   simp only [itemsWithV, itemsWithW, conflictFilesV_eq, conflictFilesLenientV_eq]
 
+/-! ## The reachability search, done once per row (C27-R-itemscost, step 2)
+
+Step 1 hoisted the shared context, and that is not where the time goes. Timed
+term by term on a production copy (664 changes, 664 on main, 1,223 files),
+`Repo.files`, `Repo.conflicts`, `conflictFilesV`, `droppedHW` and
+`treeConflicts` are each under a second, against 13.6 s for `itemsC rows st`.
+
+What costs is the per-row pass, and almost all of it is one question:
+`q c'.id`, asked for every change on main's prefix before the row. Timed inside
+the closure, a row's queries over the prefix cost **3,816 ms** over 664 rows,
+while walking the same prefix without asking costs **3 ms**.
+
+`reachA` is built so that cannot happen: it runs `pastF`'s search once per
+source and answers the rest from the set. `checkedReach` -- 657's guarded
+wrapper -- takes the target as an explicit parameter, so
+`checkedReach es adj n d a` is a closure that re-enters `reachA`, and therefore
+re-runs the search, on **every** query. `staleByW` and `resolvedByR` both use it
+that way (`let q := reach c.id`, then `q c'.id` per change on the prefix).
+
+`ancOf` is that search as a value and `reachAt` is `checkedReach` with the
+search already done, so a row computes it once: `anc c.id` is an *argument*, so
+it is evaluated where the row binds it whatever the compiler does with arities.
+Giving `checkedReach` `reachA`'s own shape instead -- match on `pastF`, then
+return the closure -- does not work, and the reason is worth keeping: the
+`descending && a ≤ b` guard answers a query with no search at all, and the two
+call sites have opposite query shapes. `staleByW` asks `reach c.id c'.id` with
+`c'.id < c.id`, so the guard never fires and the set is always wanted;
+`resolvedByR` asks `reach r.id c.id` with `r.id < c.id` for most candidates, so
+the guard fires and a search would be pure waste -- 664 of them per row. Forcing
+the search ahead of the guard pays for the hotter loop to learn nothing and
+measures worse than head. So only `staleByW`'s site is given the set, and
+`resolvedByR` keeps the guard-first `checkedReach`.
+
+Measured by alternating two binaries on the same production copy, three passes
+each, taking each arm's minimum, with the host's load average recorded beside
+every reading (it is shared with the rest of the fleet, and under load the
+arms converge because both become dominated by contention):
+
+| | `itemsC rows st`, 664 rows flagged both ways |
+| --- | ---: |
+| head (811) | **13,603 ms** (13,603 / 13,652 / 13,834) |
+| this change | **9,935 ms** (9,935 / 10,454 / 10,623) |
+
+The 3.7 s saved is the 3,816 ms of prefix queries above, which is the check that
+the mechanism is the one claimed. The two binaries also agree at run time, not
+only by `landingItemOnY_eq`: `itemsprof` digests every item's id and text and
+both report n=3367.
+
+Two things this item's history says to do were written, proved and measured, and
+**neither pays**; they are not here, and the board item has the numbers.
+Indexing the written paths so `staleByW` stops scanning the prefix's write keys
+buys nothing because `WS.keys` dedups to about six paths per change (3,981
+distinct writes over the whole store), so that scan was never the cost. Giving
+`resolvedByR` each change's reads as a set and each flagged path's standing once
+per row buys nothing either, measured against this same fixture. Attribution
+came from building each variant and alternating it against head, after a
+per-term breakdown gave three different wrong answers: Lean's `let` is strict,
+so a term bound outside the clock has already been paid, and the compiler shares
+a repeated expression with the `let` it came from, which makes a hoisted term
+read 0 ms whether or not it is cheap.
+-/
+
+/-- `reachA`'s search as a value, so one row computes it once (`reachAt_eq`). -/
+def ancOf (adj : Std.HashMap Nat (List Nat)) (n : Nat) (a : Nat) : Option (Std.HashSet Nat) :=
+  pastF adj n a
+
+/-- `checkedReach es adj n descending a` with that search already done. The
+guard stays in front of it, so a guarded query still asks nothing. -/
+def reachAt (es : List (Nat × Nat)) (descending : Bool) (a : Nat)
+    (anc : Option (Std.HashSet Nat)) (b : Nat) : Bool :=
+  if descending && decide (a ≤ b) then false else
+    match anc with
+    | some s => s.contains b
+    | none => reachB es a b
+
+theorem reachAt_eq (es : List (Nat × Nat)) (adj : Std.HashMap Nat (List Nat))
+    (n : Nat) (descending : Bool) (a : Nat) :
+    reachAt es descending a (ancOf adj n a) = checkedReach es adj n descending a := by
+  funext b
+  unfold reachAt ancOf checkedReach reachA
+  cases pastF adj n a <;> rfl
+
+/-- `landingItemOnW` with the row's reachability search given
+(`landingItemOnY_eq`). -/
+def landingItemOnY (src : Repo.Src) (fo : Option (List (Nat × List String))) (cf : List (Nat × List String))
+    (dr : List (Nat × List ChangeId)) (S : List (Change R)) (SW : List (Change R × WS))
+    (M : List ChangeId) (es : List (Nat × Nat)) (descending : Bool)
+    (anc : ChangeId → Option (Std.HashSet Nat))
+    (reach : ChangeId → ChangeId → Bool) (tc : List Nat) (i : ChangeId) (fs : List Flag) : Option Item := do
+  let c ← S.find? (·.id == i)
+  let wit := staleByW SW (Std.HashSet.ofList (M.takeWhile (· != i))) c (Std.HashSet.ofList c.reads)
+    (reachAt es descending c.id (anc c.id))
+  let res := if Flag.stale ∈ fs then resolvedByR src fo S M c wit reach else none
+  let res := if Flag.stale ∈ fs then resolvedByR src fo S M c wit reach else none
+  let staleOpen := Flag.stale ∈ fs && res.isNone
+  let confOpen := Flag.conflicted ∈ fs && (cf.any (fun (f, _) => fileKey f ∈ c.writes) ||
+    dr.any (fun (f, cs) => decide (fileKey f ∈ c.writes) && cs.contains c.id) ||
+    (decide (treePath ∈ c.writes) && !tc.isEmpty))
+  let isOpen := staleOpen || confOpen
+  let ob := openBy fs staleOpen cf dr tc c
+  pure ⟨s!"L{i}", isOpen,
+    .obj [("id", .str s!"L{i}"), ("kind", .str "landing"), ("change", .num i),
+      ("workspace", .str c.info.agent), ("flags", .arr (fs.map fun f => .str (flagName f))),
+      ("stale", staleJQ src fo S wit), ("open", .bool isOpen),
+      ("resolved_by", match res with | some r => .num r | none => .null), ("open_by", .arr (ob.map .str))],
+    [s!"L{i} flagged: {changeLabel S i}: {showFlags fs}; " ++
+      (if isOpen then "open" else match res with | some r => s!"resolved by change {r}" | none => "resolved")] ++
+    openByLine i ob ++
+    wit.map fun (j, qs) => s!"  stale: {changeLabel S j} wrote {", ".intercalate (qs.map (showKeyQ src fo))} unseen"⟩
+
+theorem landingItemOnY_eq (src : Repo.Src) (fo : Option (List (Nat × List String)))
+    (cf : List (Nat × List String)) (dr : List (Nat × List ChangeId)) (S : List (Change R))
+    (SW : List (Change R × WS)) (M : List ChangeId) (es : List (Nat × Nat))
+    (adj : Std.HashMap Nat (List Nat)) (n : Nat) (descending : Bool)
+    (tc : List Nat) (i : ChangeId) (fs : List Flag) :
+    landingItemOnY src fo cf dr S SW M es descending (ancOf adj n)
+        (checkedReach es adj n descending) tc i fs =
+      landingItemOnW src fo cf dr S SW M (checkedReach es adj n descending) tc i fs := by
+  unfold landingItemOnY landingItemOnW
+  simp only [reachAt_eq]
+
+/-- `itemsWithV` with each row's reachability search done once. -/
+def itemsWithY (rows : List (ChangeId × List Flag)) (st : FState) (S : List (Change R)) :
+    Except String (List Item) :=
+  let M := mainOf st
+  let src := srcWith st S
+  let fo := Repo.files src
+  let cs := Repo.conflicts src
+  let es := depPairs S
+  let descending := descendingEdges es
+  let adj := adjOf es
+  let reach := checkedReach es adj (S.length + 1) descending
+  let anc := ancOf adj (S.length + 1)
+  let cf := conflictFilesV fo cs ++ conflictFilesLenientV fo src.tree cs
+  let dr := droppedHW src
+  let SW := S.map fun c' => (c', wsOf c')
+  let tc := treeConflicts src.tree
+  .ok (cf.map (fun (f, p) => fileItem f p) ++
+    tc.eraseDups.map (treeItem src) ++
+    dr.map (fun (f, cs) => droppedItem src f cs) ++
+    rows.filterMap fun (i, fs) =>
+      landingItemOnY src fo cf dr S SW M es descending anc reach tc i fs)
+
+/-- **It is `itemsWithV`**, so `itemsWithW`'s, `itemsC`'s and `itemsW`'s
+statements still hold. -/
+@[csimp] theorem itemsWithV_eq_Y : @itemsWithV = @itemsWithY := by
+  funext rows st S
+  simp only [itemsWithV, itemsWithY, landingItemOnY_eq]
+
 /-- The conflicts list, with the write sets (`itemsW_eq`). -/
 def itemsW (rows : List (ChangeId × List Flag)) (st : FState) : Except String (List Item) :=
   itemsWithW rows st (Forge.Thin.storeOfT st)

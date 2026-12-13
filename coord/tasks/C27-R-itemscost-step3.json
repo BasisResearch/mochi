@@ -1,0 +1,20 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-itemscost-step3",
+  "title": "itemsC is still ~9.9 s on the 664-row upper bound after step 2: find the rest with the variant method, not per-term timing",
+  "owner": "itemsc",
+  "state": "active",
+  "blocked_on": "",
+  "dep": [
+   "C27-R-itemscost"
+  ],
+  "crit": false,
+  "done_when": "the remaining per-row cost of itemsC on a production copy is attributed by a measurement that survives this host, and either fixed with a proved equal replacement or recorded as irreducible.",
+  "detail": "itemsc 2026-12-13, handing over what step 2 did not reach. After 858 `itemsC rows st` on ~/c27s4/prod is 9,935 ms over 664 rows flagged both ways (head was 13,603 ms); the 3.7 s step 2 removed is accounted for exactly by the reachability queries it stopped repeating. The untested candidates for the remaining ~9.9 s are `resolvedByR`'s per-candidate work other than the reread test, and the item and JSON construction per row. READ THIS BEFORE MEASURING. Three per-term breakdowns on C27-R-itemscost, mine included, gave three different wrong answers, and all three had the same causes: (a) the host is shared with the fleet and under load an A/B ratio COLLAPSES TOWARD 1 instead of scattering, so contention hides an effect rather than adding noise -- the identical binary and row set gave 1,482 ms and 10,587 ms for the same term across load 3 to 30; (b) Lean's `let` is strict, so a term bound outside the clock has already been paid when the clock starts; (c) the compiler shares a repeated expression with the `let` it came from, so timing `wIndex SW` where `let idx := wIndex SW` exists reads 0 ms whether or not it is cheap. What works: build one variant per hypothesis, alternate it against a head binary on the same store three passes each, take each arm's MINIMUM, gate the run on load average and record the load beside every reading. Nothing else on this machine is worth trusting. Also already written, proved and measured flat, with numbers on C27-R-itemscost, so do not redo them: a written-path index for staleByW, the resolver's reread question hoisted, and giving checkedReach reachA's own shape. || itemsc 2026-12-13: taken, at the lead's direction, by the agent that landed 858 -- same context and the method below is the one that worked. Starting from the fact that the 3.7 s step 2 removed is accounted for exactly by the reachability queries it stopped repeating, so the remaining ~9.9 s is elsewhere and none of this item's earlier per-term figures should be trusted to find it.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "",
+  "ord": 2255
+ }
+]

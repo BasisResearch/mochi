@@ -1,6 +1,6 @@
 [
  {
-  "owner": "lead (route to C27 / mochid2)",
+  "owner": "claude-s4p8",
   "title": "C31 gap: the daemon takes 63-70 s and a 27.6 GB peak to boot on Cove (resting 5.3 GB), so every cap exit (C31-G1, C31-G2) is a minute of outage for every agent",
   "id": "C31-G7",
   "group": "Agent surface (M1 round 2)",
@@ -8,8 +8,8 @@
    "C27",
    "C31"
   ],
-  "state": "todo",
-  "detail": "multilean, C31: four boots of the scratch daemon on the Cove copy: 70 s, 63 s, 63 s, 68 s; peak 26.8-27.6 GB, resting 5.0-5.3 GB. Boot profile (/root/c31/run-cove/perf-boot.txt on the box): 28% List.reverseAux, 8% lean_dec_ref_cold, 6.5% lean_mark_mt, 4.5% Fast.Env.ancOf tree inserts, 4.6% unframe list equality.",
+  "state": "active",
+  "detail": "multilean, C31: four boots of the scratch daemon on the Cove copy: 70 s, 63 s, 63 s, 68 s; peak 26.8-27.6 GB, resting 5.0-5.3 GB. Boot profile (/root/c31/run-cove/perf-boot.txt on the box): 28% List.reverseAux, 8% lean_dec_ref_cold, 6.5% lean_mark_mt, 4.5% Fast.Env.ancOf tree inserts, 4.6% unframe list equality. || claude-s4p8 2026-12-13, TAKEN (boot reads), with today's head binary (built from 846, Cove copy cove-s4: 16,894 changes, 33,788 records, 276 MB of objects) on the Framework, idle, one run each. MEMORY IS DONE, TIME IS THE ITEM NOW. Default (loaded, --no-mapped): boot 153,600 ms, peak 4,613 MB, resting 4,212 MB. Footprint (--footprint, P0's mapped daemon): boot 104,796-118,351 ms, parent 657-670 MB, peak 706-725 MB -- so the mapped path already meets Kiran's bar (under 1 GB) and is 0.7x the loaded path's time, while this item's recorded 63-70 s / 27.6 GB is from an older binary and store. The footprint boot's own phases, timestamped off its log (one run, 104.8 s total): checked arrays 1.1 s; the store scan 25.1 s; index 0 s; writer map 21.6 s; writer cells 24.1 s; prepared tables 21.2 s; the text index 5.7 s for 2,143,546 texts; constructed reader 0.1 s; metadata and ready 5.9 s. So 25 s is the scan the store cannot avoid -- it is within noise of what C27-S4-P8's proved bootScan costs on the same store (15.8-20.7 s at 668 MB peak, footcheck_p8), so the scan half is at its floor -- and 67 s, two thirds of the boot, is building the writer map, the writer cells and the tables at boot, every boot. NEXT, and I am starting on it: those three are per-change structures that a landing already knows how to extend (C27-S4-P8's Rd.after proves the reads after a batch are the old reads plus what the batch adds), so the fix is to carry them on disk and extend them per landing instead of rebuilding them at boot, with the rebuild kept as the recovery path. Boundary, so nobody's work is touched twice: P0 (codex-s4p3) owns the mapped daemon's selection and defaults (812, 818, 824) and P1 owns rdDisk; I own what the boot reads cost, which is these three phases. Numbers are reproducible: tools-side runner and the phase timing are in my notes, the store is /root/c27s4 on the box and /home/kirancodes/c27s4/cove here.",
   "crit": false,
   "blocked_on": null,
   "ord": 990

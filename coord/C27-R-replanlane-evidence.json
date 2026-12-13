@@ -224,5 +224,205 @@
     "latency_claim": false
   },
   "memory_measurement": "Maximum individual-process VmHWM over parent and its planning children. Not aggregate PSS; no memory saving claim.",
-  "timing_interpretation": "ABBA order; all arms preserved. Mean replan28.147s\u219221.4305s (23.86%). Mean B end-to-end58.489s\u219251.7825s (11.47%). Does not measure the original107s/646s incidents."
+  "timing_interpretation": "ABBA order; all arms preserved. Mean replan28.147s\u219221.4305s (23.86%). Mean B end-to-end58.489s\u219251.7825s (11.47%). Does not measure the original107s/646s incidents.",
+  "integration_843": {
+    "source_base": 843,
+    "daemon_sha256": "fb02a5a6e210af84b5e551203ed83bd70cc8e9f999a1fcea8620a8aae5a51f12",
+    "driver_sha256": "a2d77e5020a9b4c099d8e740a9089d1f1eb98cf1acf258cf5656d6cd7b92c220",
+    "statement_gate": {
+      "theorems_added": [],
+      "theorems": 7715,
+      "statements_changed": [],
+      "spec_defs_changed": [],
+      "spec_defs": 173,
+      "ok": true,
+      "meaning_exact": true,
+      "meaning_changed": [],
+      "approved_changed": []
+    },
+    "quiet_pair": {
+      "arms": [
+        {
+          "arm": "/tmp/replan-p5-integrated843-retain-quiet",
+          "discard": false,
+          "binary_sha256": "fb02a5a6e210af84b5e551203ed83bd70cc8e9f999a1fcea8620a8aae5a51f12",
+          "plan_ms": 36488,
+          "replan_ms": 24187,
+          "B_seconds": 62.422,
+          "peak_kib": 9323120
+        },
+        {
+          "arm": "/tmp/replan-p5-integrated843-discard-quiet",
+          "discard": true,
+          "binary_sha256": "fb02a5a6e210af84b5e551203ed83bd70cc8e9f999a1fcea8620a8aae5a51f12",
+          "plan_ms": 36452,
+          "replan_ms": 32578,
+          "B_seconds": 70.612,
+          "peak_kib": 9332676
+        }
+      ],
+      "mismatches": 0,
+      "byte_identical": [
+        "A reply",
+        "B reply",
+        "whole objects",
+        "whole log"
+      ],
+      "events": "identical except ts",
+      "discard": {
+        "mean_replan_ms": 32578,
+        "median_replan_ms": 32578,
+        "mean_B_seconds": 70.612,
+        "peak_kib": 9332676
+      },
+      "retained": {
+        "mean_replan_ms": 24187,
+        "median_replan_ms": 24187,
+        "mean_B_seconds": 62.422,
+        "peak_kib": 9323120
+      }
+    },
+    "all_arms": {
+      "arms": [
+        {
+          "arm": "/tmp/replan-p5-integrated843-discard",
+          "discard": true,
+          "binary_sha256": "fb02a5a6e210af84b5e551203ed83bd70cc8e9f999a1fcea8620a8aae5a51f12",
+          "plan_ms": 30490,
+          "replan_ms": 30792,
+          "B_seconds": 63.019,
+          "peak_kib": 9342784
+        },
+        {
+          "arm": "/tmp/replan-p5-integrated843-retain",
+          "discard": false,
+          "binary_sha256": "fb02a5a6e210af84b5e551203ed83bd70cc8e9f999a1fcea8620a8aae5a51f12",
+          "plan_ms": 37215,
+          "replan_ms": 28721,
+          "B_seconds": 67.795,
+          "peak_kib": 9337992
+        },
+        {
+          "arm": "/tmp/replan-p5-integrated843-retain-quiet",
+          "discard": false,
+          "binary_sha256": "fb02a5a6e210af84b5e551203ed83bd70cc8e9f999a1fcea8620a8aae5a51f12",
+          "plan_ms": 36488,
+          "replan_ms": 24187,
+          "B_seconds": 62.422,
+          "peak_kib": 9323120
+        },
+        {
+          "arm": "/tmp/replan-p5-integrated843-discard-quiet",
+          "discard": true,
+          "binary_sha256": "fb02a5a6e210af84b5e551203ed83bd70cc8e9f999a1fcea8620a8aae5a51f12",
+          "plan_ms": 36452,
+          "replan_ms": 32578,
+          "B_seconds": 70.612,
+          "peak_kib": 9332676
+        }
+      ],
+      "mismatches": 0,
+      "byte_identical": [
+        "A reply",
+        "B reply",
+        "whole objects",
+        "whole log"
+      ],
+      "events": "identical except ts",
+      "discard": {
+        "mean_replan_ms": 31685,
+        "median_replan_ms": 31685.0,
+        "mean_B_seconds": 66.8155,
+        "peak_kib": 9342784
+      },
+      "retained": {
+        "mean_replan_ms": 26454,
+        "median_replan_ms": 26454.0,
+        "mean_B_seconds": 65.10849999999999,
+        "peak_kib": 9337992
+      }
+    },
+    "timing_note": "First pair overlapped statement checking; quiet reverse pair was started after the gate completed. Both pairs retained in all_arms.",
+    "captured795": {
+      "mismatches": 0,
+      "peak_kib": 5162164,
+      "elapsed_s": 166.259,
+      "raw_bytes": 246755,
+      "fresh_change": 796,
+      "fresh_operation_floor": 1533723
+    },
+    "runtime_suites": "all four pass; text0; TCB74/92"
+  },
+  "publication": {
+    "implementation": 841,
+    "board_restored_by_peer": 844,
+    "refreshes": [
+      843,
+      853
+    ],
+    "original_dropped_file_flag": "F1518033 restored and resolved by peer844; no longer open",
+    "board_layout": "per-item; combined coord/tasks.json remains removed",
+    "aux_board_repair": "Unpublished duplicate repair was reverted; tests849 and P2/852 own the published repair.",
+    "acknowledgment_target": "L841 after final853 integration"
+  },
+  "final_integration_853": {
+    "source_base": 853,
+    "daemon_sha256": "b823037a193e51443864b0db0e52158af4470dbd335dfc4834cdfbe613b4bc32",
+    "driver_sha256": "33bc1aaf94c637f2f27a0bf6dabe0b7e813183f69521e2e8f584e04c2f3c95d3",
+    "native_build_jobs": 965,
+    "statement_gate": {
+      "theorems_added": [
+        "Mochi.Impl.Agent.lastPathM_eq",
+        "Mochi.Impl.Agent.treeConflictPaths_eq",
+        "Mochi.Impl.Agent.conflictFilesLenientH_files",
+        "Mochi.Impl.Agent.lastLoc_fold_get",
+        "Mochi.Impl.Agent.lastLocMap_get",
+        "Mochi.Impl.Agent.conflictFilesH_files",
+        "Mochi.Impl.Agent.lastLocStep_get",
+        "Mochi.Impl.Agent.headConflictPaths_eq",
+        "Mochi.Impl.Agent.lastPathOfM_eq",
+        "Mochi.Impl.Agent.conflictsHFiles_eq",
+        "Mochi.Impl.Agent.refreshOnFIKReads_eq_shared",
+        "Mochi.Impl.Agent.refreshOnFHKM_eq_shared_reads",
+        "Mochi.Impl.Agent.refreshOnFHKReads_eq_shared",
+        "Mochi.Impl.Agent.refreshOnFIKM_eq_shared_reads",
+        "Mochi.Impl.Agent.refreshOnFHK_eq_shared_reads",
+        "Mochi.Impl.Agent.refreshOnFIK_eq_shared_reads",
+        "Mochi.Impl.Agent.refreshOnFHKM_eq_shared",
+        "Mochi.Impl.Agent.refreshOnFIKV_eq_shared",
+        "Mochi.Impl.Agent.refreshOnFIK_eq_shared",
+        "Mochi.Impl.Agent.refreshOnFIKM_eq_shared",
+        "Mochi.Impl.Agent.refreshOnFHK_eq_shared",
+        "Mochi.Impl.Agent.refreshOnFHKV_eq_shared"
+      ],
+      "theorems": 7715,
+      "statements_changed": [],
+      "spec_defs_changed": [],
+      "spec_defs": 173,
+      "ok": true,
+      "meaning_exact": true,
+      "meaning_changed": [],
+      "approved_changed": []
+    },
+    "runtime_suites": "all four pass",
+    "no_sorry_text": 0,
+    "tcb_entries": 74,
+    "tcb_files": 92,
+    "board_items": 235,
+    "captured795": {
+      "mismatches": 0,
+      "raw_plan_bytes": 246755,
+      "guarded_plan_bytes": 1308,
+      "initial_plan_bytes": 240121,
+      "packet_roundtrip": true,
+      "overlap_control": true,
+      "fresh_change": 796,
+      "fresh_edit_count": 2590,
+      "minimum_fresh_operation": 1533723,
+      "memo_entries": 0,
+      "peak_kib": 5125480,
+      "elapsed_s": 220.296
+    },
+    "performance_note": "No new timing claim for this binary. Timings in integration_843 and comparison label their own exact binaries;853 adds the subsequent refresh enumeration and independent machine proof changes."
+  }
 }

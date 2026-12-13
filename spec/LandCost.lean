@@ -8,9 +8,12 @@ import Mochi.Impl.Fast.LoadB
 import Mochi.Shell.Store
 import Mochi.Impl.Agent.HeaderGraph
 import Mochi.Remote.PlanT
+import Mochi.Remote.ReplanMemo
+import Mochi.Hot.BootRowsB
 
 /-! Read-only loaded-state landing phase profiler. No workspace walk and no writes to the input store. -/
 open Mochi Mochi.Impl Mochi.Impl.Cli Mochi.Impl.Fast Mochi.Impl.Agent
+open Mochi.Remote
 
 def timed {α : Type} (label : String) (f : Unit → IO α) : IO α := do
   IO.println s!"START {label}"
@@ -20,6 +23,137 @@ def timed {α : Type} (label : String) (f : Unit → IO α) : IO α := do
   IO.println s!"PHASE {label} {(← IO.monoMsNow)-start} ms"
   (← IO.getStdout).flush
   return result
+
+/-- A reconstructed request, not a recording of the original RPC. Force whole
+plan/packet encodings inside the timer, including the server's tree guard. -/
+def whole (args : List String) (mode : String) (o l : ByteArray) (st : FState)
+    (c : CObj) (files : WorkspaceB) (imports : Bytes) : IO Unit := do
+  let out := args.getD 4 "/tmp/c27-land-whole"
+  let resolve := mode.contains "resolve"
+  let tops := ((st.changeView (c.deps.headD 0)).get treePath).treeOps.toList
+  let some tree := TreeK.flatten ⟨tops⟩ | throw (IO.userError "base tree does not flatten")
+  let tm := firstMap tree
+  let reads := c.reads.filterMap fun k => match k with
+    | ["f", n] => n.toNat?.bind fun f => pathOfM tm (tree.length+1) (.inode f)
+    | _ => none
+  unless readKeysIndexed tops reads == c.reads do
+    throw (IO.userError "stored read keys do not reconstruct exactly")
+  let graph := if mode.contains "stored" then ByteArray.empty else imports.toByteArray
+  let i : InputB := { files := files, base := (Base.render (.change (c.deps.headD 0))).toUTF8, imports := graph, now := 1729 }
+  let it := c.info.intent ++ "; reconstructed whole-planner profile"
+  let cmd := if resolve then ACmd.resolve ((args.getD 5 "L778").splitOn ",") c.info.agent it reads true
+    else ACmd.land c.info.agent (some c.info.agent) it reads true
+  let req0 := ReqB.agent cmd i
+  IO.FS.writeBinFile (out++".original.cobj") (cobjC.enc c).toByteArray
+  IO.FS.writeBinFile (out++".request.bin") (encodeAgentB cmd i)
+  IO.FS.writeBinFile (out++".resolve.bin") (encodeAgentB
+    (.resolve ((args.getD 5 "L778").splitOn ",") c.info.agent it reads true) i)
+  IO.println s!"RECONSTRUCTED kind={if resolve then "resolve" else "land"} base={c.deps.headD 0} files={files.length} restored_reads={reads.length}; facts/policy/pending absent; graph={if graph.isEmpty then "absent" else "regenerated"}"
+  if mode.startsWith "capture" then return
+  let rows ← if resolve then timed "flags table (setup)" fun _ => do
+      let (_, rows) ← IO.ofExcept (loadRowsB o l)
+      IO.println s!"rows={rows.length}"
+      let lh := l.foldl (fun r a => mixHash r (hash a)) 7
+      let body := String.join (rows.map fun (n, fs) => s!"{n} {String.join (fs.map fun f => match f with | .clean => "k" | .conflicted => "c" | .stale => "s")}\n")
+      IO.FS.writeFile (out++".flags") (s!"mochi-flags 1 {l.size} {lh} {st.main.size}\n"++body)
+      return some rows
+    else pure none
+  let S : SnapT := ⟨Thunk.pure o, .empty, l, .ok st⟩
+  let req ← timed "prepReq" fun _ => do
+    let req := match cmd with
+      | .resolve .. => ReqB.agent (ACmd.withFlagReads st i.meta cmd) i
+      | _ => req0
+    let bytes := match req with
+      | .agent a inp => encodeAgentB a inp
+      | _ => ByteArray.empty
+    IO.println s!"prepared bytes={bytes.size}"
+    return req
+  let _ ← timed "hot gate" fun _ => IO.println s!"hot={hotGate st}"
+  let tab ← timed "TabI.build (setup)" fun _ => do
+    let t := st.main.back?.map (TabI.build st)
+    IO.println s!"tab entries={(t.map (·.m.size)).getD 0}"
+    return t
+  if mode == "whole-land-parts" then
+    let inp := i.meta
+    let on := c.deps.head?
+    let ws := c.info.agent
+    let dir := wsDir ws
+    let _ ← timed "retry/precheck" fun _ => do
+      let r := retryLandKPB true none ws (some ws) it reads true inp files
+        ⟨fun _ => o.toList⟩ ⟨fun _ => l.toList⟩ st
+      IO.println s!"retry={r.isSome}"
+      return r
+    let gr ← timed "buildReadsB" fun _ => do
+      let r := buildReadsB inp files st on reads
+      IO.println s!"graph reads={r.length}"
+      return r
+    let fs ← timed "fieldStatusB" fun _ => do
+      let r := fieldStatusB st on files
+      IO.println s!"fields={r.1.length}/{r.2.1.length}/{r.2.2.length}"
+      return r
+    let _ ← timed "undecided" fun _ => IO.println s!"undecided={(undecided st on []).length}"
+    let pr ← timed "p4OnB" fun _ => do
+      let r := p4OnB st files on
+      IO.println s!"files={r.1.length} dropped={r.2.length}"
+      return r
+    let sa ← timed "landStoreOnKG (with TabI)" fun _ => do
+      let r := landStoreOnKG tab ⟨fun _ => o.toList⟩ ⟨fun _ => l.toList⟩ st pr.1 dir ws it
+        (reads ++ gr) on st.nextChange
+      IO.println s!"store actions={r.length} bytes={((Codec.list C.action).enc r).length}"
+      return r
+    let st2 ← timed "afterOn" fun _ => do
+      let some (.ok r) := afterOn st sa | throw (IO.userError "afterOn")
+      IO.println s!"post main={r.main.size}"
+      return r
+    let report ← timed "reportDataOnH" fun _ => do
+      let r ← IO.ofExcept (reportDataOnH st2 (HotIx.build st2) st.nextChange)
+      IO.println s!"flags={r.2.2.flags.length}"
+      return r
+    let extra := withBuildReads true gr (withFieldsB inp files true fs.1 fs.2.1 fs.2.2
+      fun _ _ _ _ => ([], [], exitOk))
+    let _ ← timed "extra callback + encode" fun _ => do
+      let r := extra report.1 [] report.2.1 report.2.2
+      let b := encodePlan (ReplanMemo.actsPlan (r.1 ++ [outJ (.obj r.2.1), .exit r.2.2]))
+      IO.println s!"extra bytes={b.length}"
+    let acts ← timed "whole reply (with extra) + encode" fun _ => do
+      let r := noOut true sa ++ landReplyOfO inp true ws dir st.nextChange extra pr.2 false (.ok report)
+      IO.println s!"reply actions={r.length} bytes={((Codec.list C.action).enc r).length}"
+      return r
+    let _ ← timed "post-landing extend and retry guard" fun _ => do
+      let r ← IO.ofExcept (st.extend (readLog (appendedTo objFile acts)) (readLog (appendedTo logFile acts)))
+      IO.println s!"recognised={priorLandingWB r (preHint st r st.nextChange) ws it (.change (c.deps.headD 0)) files}"
+    let p ← timed "Crash.batchOf + encode" fun _ => do
+      let p := ReplanMemo.actsPlan acts
+      let b := (encodePlan p).toByteArray
+      IO.FS.writeBinFile (out++".raw.plan") b
+      IO.println s!"plan bytes={b.size}"
+      return p
+    let _ ← timed "repair guard + encode" fun _ => do
+      let b := (encodePlan (RepairGate.guardB req S p)).toByteArray
+      IO.FS.writeBinFile (out++".guard.plan") b
+      IO.println s!"guard bytes={b.size}"
+    return
+  if mode.contains "memo" then
+    let _ ← timed "whole guarded memo planner + packet encode" fun _ => do
+      let res := ReplanMemo.guarded [] true rows none tab 1729 req S
+      let bytes := (ReplanAlign.packetCodec.enc res).toByteArray
+      IO.FS.writeBinFile (out++".packet.bin") bytes
+      IO.println s!"packet bytes={bytes.size} batch={res.1.batch.isSome} memo={res.2.length}"
+      return bytes
+    return
+  let p ← timed "whole raw planner + plan encode" fun _ => do
+    let p := mkOfResolveCT true rows none tab 1729 req S
+    let bytes := (encodePlan p).toByteArray
+    IO.FS.writeBinFile (out++".raw.plan") bytes
+    IO.println s!"plan bytes={bytes.size} batch={p.batch.isSome}"
+    return p
+  let _ ← timed "repair guard + plan encode" fun _ => do
+    let p := RepairGate.guardB req S p
+    let bytes := (encodePlan p).toByteArray
+    IO.FS.writeBinFile (out++".guard.plan") bytes
+    IO.println s!"plan bytes={bytes.size} batch={p.batch.isSome}"
+    return bytes
+  return
 
 def forceFiles (w : WorkspaceB) : IO Unit :=
   IO.println s!"files={w.length} bytes={w.foldl (fun n f => n+f.2.size) 0}"
@@ -37,6 +171,14 @@ def main (args : List String) : IO Unit := do
   let mode := args.getD 2 "inspect"
   let o ← IO.FS.readBinFile (dir++"/.mochi/objects")
   let l ← IO.FS.readBinFile (dir++"/.mochi/log")
+  if mode == "flags" then
+    let _ ← timed "flags table (setup only)" fun _ => do
+      let (s, rows) ← IO.ofExcept (loadRowsB o l)
+      let lh := l.foldl (fun r a => mixHash r (hash a)) 7
+      let body := String.join (rows.map fun (n, fs) => s!"{n} {String.join (fs.map fun f => match f with | .clean => "k" | .conflicted => "c" | .stale => "s")}\n")
+      IO.FS.writeFile (args.getD 4 "/tmp/c27-land-whole.flags") (s!"mochi-flags 1 {l.size} {lh} {s.main.size}\n"++body)
+      IO.println s!"main={s.main.size} rows={rows.length}"
+    return
   let st ← timed "load (setup)" fun _ => do
     let s ← IO.ofExcept (FState.loadB o l)
     IO.println s!"main={s.main.size} next={s.nextChange} frontier={s.frontier}"
@@ -59,6 +201,22 @@ def main (args : List String) : IO Unit := do
     IO.println s!"graph bytes={g.length}"
     return g
   let inp : Input := { base := (Base.render (.change (on.getD 0))).toUTF8.toList, imports := imports }
+  if mode.startsWith "whole" || mode.startsWith "capture" then
+    if mode.endsWith "mt" then
+      let task ← timed "publish inputs to dedicated task (setup)" fun _ =>
+        IO.asTask (prio := .dedicated) (whole args mode o l st c files imports)
+      IO.ofExcept (← IO.wait task)
+    else whole args mode o l st c files imports
+    return
+  let tops := ((st.changeView (on.getD 0)).get treePath).treeOps.toList
+  let some tree := TreeK.flatten ⟨tops⟩ | throw (IO.userError "base tree does not flatten")
+  let tm := firstMap tree
+  let reads := c.reads.filterMap fun k => match k with
+    | ["f", n] => n.toNat?.bind fun f => pathOfM tm (tree.length+1) (.inode f)
+    | _ => none
+  unless readKeysIndexed tops reads == c.reads do
+    throw (IO.userError "stored read keys do not reconstruct exactly")
+  IO.println s!"restored stored reads={reads.length}; partial phases omit graph reads and extra callback"
   let _ ← timed "priorLandingWB" fun _ => do
     let r := priorLandingWB st (preSt st) "profile-kraken" "reconstructed kraken-land7" (.change (on.getD 0)) files
     IO.println s!"prior={r}"
@@ -82,7 +240,7 @@ def main (args : List String) : IO Unit := do
     return pr
   let sa ← timed "landStoreOnKB snapshot+merge" fun _ => do
     let sa := landStoreOnKB (Thunk.mk fun _ => o.toList) (Thunk.mk fun _ => l.toList) st pr.1
-      "ws/prof" "profile-kraken" "reconstructed kraken-land7" c.reads on st.nextChange
+      "ws/prof" "profile-kraken" "reconstructed kraken-land7" reads on st.nextChange
     forceActs sa
     return sa
   let st2 ← timed "afterOn" fun _ => do

@@ -5,7 +5,9 @@ build mochid replancheck`. The driver only reads its input store. Each replay
 arm creates a separate reflink copy, binds loopback, starts its own daemon, then
 cleans up that process group. Run one heavy experiment at a time.
 
-Generate the frozen requests with:
+The built-in generator targets a production prefix before the per-item board
+split (the evidence uses prefix794). It refuses a seed without the combined
+board; newer layouts need a supplied frozen A/B request pair. Generate with:
 
 ```
 replancheck capture /path/to/production-copy /tmp/replan-requests

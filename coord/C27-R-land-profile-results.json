@@ -55,7 +55,10 @@
     "log_sha256": "05b8a8b6211dff2c3600f07597916dc49344605785a0f7752e34aee21ba236bd",
     "direct_request_reads_unknown": true,
     "itemsC_omitted_owned_by_tests": true,
-    "outer_admission_guards_omitted": true
+    "outer_admission_guards_omitted": true,
+    "stage3_correction": "Legacy driver passed internal [f,inode] keys as workspace read names. Snapshot readKeys discarded them; earlier timings did not preserve the original450 explicit keys. The action/reader equivalence checks remain valid for that reduced-read microbenchmark, not an original RPC replay.",
+    "actual_explicit_read_keys_in_legacy_snapshot": 0,
+    "stored_original_read_keys": 450
   },
   "standard_axioms": [
     "propext",
@@ -222,6 +225,7 @@
       "read_again": "spec/Mochi/Impl/Agent/Cli.lean",
       "shared_F1518033_not_named": true,
       "own_record_restored": true
-    }
+    },
+    "fixture_correction": "Same reduced-read legacy microbenchmark. See stage3 correction on fixture and coord/C27-R-land-gap.md for corrected whole RPCs."
   }
 }

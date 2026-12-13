@@ -123,6 +123,55 @@ def readFl (now : Nat) (rt : Http.Route) (req : Req) (S : Snap) (fl : Flat) : By
   | .forge .conflicts, .ok _ => sayB rt (encode (.conflicts fl.conflicts) ++ "\n").toUTF8
   | _, _ => renderB rt (planOn now req S).reply
 
+/-! ## A main with no flattening has no answer to give, on the wire too
+
+`mochi forge` fails instead of answering null or `[]` when main has no
+flattening (`Forge.Fast.serveStE`, C27-R-forge-files-null), and production
+serves the forge over HTTP, so the same has to hold there. Every reader here
+answers from the flattened lines, and `fl.fs` is `Repo.files (srcH st)`
+(`Flat.of`), so one test ahead of all of them covers all of them:
+`noTreeReply` is the reply when there is no flattening and `none` when there is
+(`noTreeReply_none`: nothing else changes), and what it replies renders as a
+500 with the reason as its body (`Http.forgeResponse_err`).
+-/
+
+/-- The reply to a forge query read off main's flattened tree when main has no
+flattening; `none` when main has one, or the query does not read it. -/
+def noTreeReply (rt : Http.Route) (req : Req) (S : Snap) (fl : Flat) : Option ByteArray :=
+  match req, S.st with
+  | .forge q, .ok _ =>
+    if Mochi.Forge.Fast.needsTree q && fl.fs.isNone then
+      some (renderB rt (.acts [.err Mochi.Forge.Fast.noTreeMsg]))
+    else none
+  | _, _ => none
+
+/-- **Nothing else changes.** A query that does not read main's tree, and any
+query at all on a main that flattens, is left to the readers below. -/
+theorem noTreeReply_none (rt : Http.Route) (q : Query) (S : Snap) (fl : Flat)
+    (h : Mochi.Forge.Fast.needsTree q = false ∨ fl.fs.isSome = true) :
+    noTreeReply rt (.forge q) S fl = none := by
+  unfold noTreeReply
+  cases hs : S.st with
+  | error _ => simp [hs]
+  | ok _ =>
+    rcases h with hq | hf
+    · simp [hs, hq]
+    · cases hfs : fl.fs with
+      | none => simp [hfs] at hf
+      | some _ => simp [hs, hfs]
+
+/-- And it leaves everything that is not a forge query alone. -/
+theorem noTreeReply_not_forge (rt : Http.Route) (req : Req) (S : Snap) (fl : Flat)
+    (h : ∀ q, req ≠ .forge q) : noTreeReply rt req S fl = none := by
+  cases req <;> simp_all [noTreeReply]
+
+/-- And a query that does read it is refused when there is no flattening. -/
+theorem noTreeReply_eq (rt : Http.Route) (q : Query) (S : Snap) (fl : Flat) (st : FState)
+    (hst : S.st = .ok st) (hq : Mochi.Forge.Fast.needsTree q = true) (hf : fl.fs = none) :
+    noTreeReply rt (.forge q) S fl =
+      some (renderB rt (.acts [.err Mochi.Forge.Fast.noTreeMsg])) := by
+  simp [noTreeReply, hst, hq, hf]
+
 /-- The requests `readFl` answers from the flattened lines. -/
 def usesFl : Req → Bool
   | .forge .files | .forge .conflicts => true

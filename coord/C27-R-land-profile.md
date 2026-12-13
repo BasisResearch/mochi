@@ -32,8 +32,13 @@ The raw RPC is unavailable. `landcost` reconstructs change795 (agent
 `kraken-land7`, deps793) using its canonical change-view files (1,523 files,
 19,806,272 bytes), regenerates header imports, and retains the stored change's
 read set for the snapshot. Original direct request reads and client metadata
-are unavailable. A unique profiling agent/intent bypasses already-landed retry
-recognition. The reconstructed landing conflicts with seven keys on804.
+are unavailable. **Correction (stage3):** the earlier driver passed the stored
+internal read keys as workspace filenames. Snapshot construction discarded them,
+so the old timings below have zero explicit read keys, rather than the original
+450. Their equality checks remain valid for that reduced-read microbenchmark.
+The corrected driver restores names and checks the complete key list. See
+`C27-R-land-gap.md` for full RPC measurements. A unique profiling agent/intent
+bypasses already-landed retry recognition. The reconstructed landing conflicts with seven keys on804.
 This profiles the core landing phases; it does not replay the original RPC,
 its outer admission guards or `itemsC` callback. It does not reproduce or claim
 to explain all of production's reported760 seconds.

@@ -404,6 +404,75 @@ def landEvents (now : Nat) (ws : String) (src : Repo.Src) (S : List (Change R)) 
   r.conflicts.map fun p => event now "conflict"
     [("workspace", .str ws), ("change", .num c.id), ("path", .str (showKey src p))]
 
+/-! These substitutions must precede the reply callers in this module. The hot
+`ReportPaths` module is imported after those callers (and after LandHB), so its
+equalities cannot update their compiled calls. Keep the existing report bodies
+and statements intact; bind the same live-file enumeration once per report. -/
+namespace ReportEarly
+
+def showWith (src : Repo.Src) (fo : Option (List (Nat × List String))) : Path → String
+  | [] => "(the directory tree)"
+  | ["f", n] => match n.toNat? with
+    | some f => match fo.bind (fun fs => fs.lookup f) with
+      | some p => pathStr p
+      | none => match lastPath src.tree (src.tree.length + 1) f with
+        | some p => pathStr p
+        | none => s!"(file {f})"
+    | none => "/".intercalate ["f", n]
+  | p => "/".intercalate p
+
+theorem showWith_eq (src : Repo.Src) : showWith src (Repo.files src) = showKey src := by
+  funext p
+  unfold showWith showKey Api.pathOf
+  rfl
+
+def staleWith (src : Repo.Src) (fo : Option (List (Nat × List String)))
+    (S : List (Change R)) (wit : List (ChangeId × List Path)) : J :=
+  .arr (wit.map fun (i, ps) => .obj [("change", .num i), ("workspace", .str (agentOf S i)),
+    ("paths", .arr (ps.map fun p => .str (showWith src fo p)))])
+
+theorem staleWith_eq (src : Repo.Src) (S : List (Change R)) (wit : List (ChangeId × List Path)) :
+    staleWith src (Repo.files src) S wit = staleJ src S wit := by
+  simp only [staleWith, staleJ, showWith_eq]
+
+def reportWith (src : Repo.Src) (fo : Option (List (Nat × List String)))
+    (S : List (Change R)) (c : Change R) (r : Report) : List (String × J) :=
+  [("change", .num c.id), ("flags", .arr (r.flags.map fun f => .str (flagName f))),
+   ("stale", staleWith src fo S r.staleBy),
+   ("conflicts", .arr (r.conflicts.map fun p => .str (showWith src fo p))),
+   ("reads", .arr (c.reads.map fun p => .str (showWith src fo p)))]
+
+theorem reportWith_eq (src : Repo.Src) (S : List (Change R)) (c : Change R) (r : Report) :
+    reportWith src (Repo.files src) S c r = reportJ src S c r := by
+  simp only [reportWith, reportJ, staleWith_eq, showWith_eq]
+
+def report (src : Repo.Src) (S : List (Change R)) (c : Change R) (r : Report) : List (String × J) :=
+  reportWith src (Repo.files src) S c r
+
+def events (now : Nat) (ws : String) (src : Repo.Src) (S : List (Change R)) (c : Change R) (r : Report) :
+    List Action :=
+  let fo := Repo.files src
+  [event now "land" (("workspace", .str ws) :: reportWith src fo S c r)] ++
+  (r.flags.filter (· != .clean)).map (fun f => event now "flag"
+    [("workspace", .str ws), ("change", .num c.id), ("flag", .str (flagName f)),
+     ("stale", if f == .stale then staleWith src fo S r.staleBy else .arr [])]) ++
+  r.conflicts.map fun p => event now "conflict"
+    [("workspace", .str ws), ("change", .num c.id), ("path", .str (showWith src fo p))]
+
+end ReportEarly
+
+@[csimp] theorem reportJ_eq_early : @reportJ = @ReportEarly.report := by
+  funext src S c r
+  exact (ReportEarly.reportWith_eq src S c r).symm
+
+@[csimp] theorem landEvents_eq_early : @landEvents = @ReportEarly.events := by
+  funext now ws src S c r
+  simp only [ReportEarly.events, landEvents, ReportEarly.reportWith_eq,
+    ReportEarly.staleWith_eq, ReportEarly.showWith_eq]
+
+#print axioms reportJ_eq_early
+#print axioms landEvents_eq_early
+
 def landExit (r : Report) : Nat := if r.flags == [.clean] then exitOk else exitFlagged
 
 /-- The three actions of a successful snapshot (both appends, then the message). -/

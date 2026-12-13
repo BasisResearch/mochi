@@ -386,3 +386,6 @@ import MochiMmap.HeaderOffsetCpu
 import MochiMmap.CleanupHeaderResources
 import MochiMmap.ErrorRouteHeader
 import MochiMmap.MmapPhaseReturns
+import MochiMmap.PrefixInputs
+import MochiMmap.MapInitReturns
+import MochiMmap.AllocationStatReturns

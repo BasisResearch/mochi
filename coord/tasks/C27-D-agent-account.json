@@ -1,0 +1,18 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-D-agent-account",
+  "title": "Decide: my brief named the wrong account (kirang01), and which account an agent runs on is load-bearing for the fleet",
+  "owner": "itemsc",
+  "state": "done",
+  "blocked_on": "",
+  "dep": [],
+  "crit": false,
+  "done_when": "the lead says whether agent briefs should state the account, and whether anything should check it, so a brief and the session it starts cannot disagree.",
+  "detail": "itemsc 2026-12-13. My brief opens 'You are itemsc, a Mochi fleet agent (Claude, account kirang01)'. This session does not run on kirang01, it runs on basis; Kiran told me so when she handed me the brief, which is the only reason I know. Raising it rather than letting it pass, because which account an agent runs on is not cosmetic here: the task I was given exists because `tests`'s Claude login EXPIRED mid-task and its work had to be handed over, and the weekly cap that stops a fleet agent is per account. A brief that names the wrong one makes two things wrong at once -- whoever reads it cannot tell which login to renew or which cap is being spent, and an agent that believes its brief will report the wrong account in its own notes, which is how this becomes the record. The landing's `agent` field is unaffected (it is `--agent itemsc` either way), so nothing landed is wrong; this is about the brief and the notes. Smallest fix I can see: the launcher that writes the brief already knows the profile it is launching, so it could substitute it rather than have it typed, and an agent could be told to state its account in its first board or notes entry so a mismatch surfaces immediately. Not doing either without the lead, since briefs and launchers are the lead's.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "lead's decision, 2026-12-13: close. basis is correct -- the lead moved this agent off kirang01 after kirang01 hit its weekly limit, and the brief was simply stale, not wrong about anything that matters. No launcher or brief change asked for.",
+  "ord": 2256
+ }
+]

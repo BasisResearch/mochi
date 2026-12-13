@@ -1032,8 +1032,22 @@ partial def drainJobs (d : Daemon) (acc : List Job) : IO (List Job) := do
 partial def firstReadyBatchless : List Job → IO (Option (Job × List Job))
   | [] => pure none
   | j :: rest => do
-    if (← j.cand.isResolved) && (← IO.wait j.cand.result!).appendsNothing then
-      return some (j, rest)
+    if ← j.cand.isResolved then
+      let c ← IO.wait j.cand.result!
+      if c.appendsNothing then
+        return some (j, rest)
+      else
+        -- C27-R-refreshlane: say why a request that is READY still waits. A plan with
+        -- a batch cannot be brought forward -- the store is an append-only log, so two
+        -- appending commits in either order give the changes swapped ids. Without this
+        -- line there is no way to tell from the journal whether a queued request was
+        -- waiting for its own plan or was ineligible. A refresh is the case that
+        -- prompted it: `Agent.refresh_store` says its store effect is identity or one
+        -- `merge-heads`, and only the second carries a batch. Logged at most once per
+        -- job, by its empty phase.
+        if (← j.phase.get).isEmpty then
+          j.phase.set s!" lane=ready-with-batch cand={c.name}"
+          logD s!"a request ({reqKind j.req}) has its plan but it writes ({c.name}), so it keeps its place in the commit order (C27-R-refreshlane)"
     match ← firstReadyBatchless rest with
     | some (x, rest') => return some (x, j :: rest')
     | none => return none
@@ -1209,6 +1223,7 @@ partial def worker (d : Daemon) (s : DStateT) (cur : Option Job)
     worker d k cur pend
   | .deliver p S k =>
     discard <| performAll p.server
+    let snapBefore ← d.snap.get
     -- the snapshot before this landing and its batch (`PreK.ofSnap`, as `ofSnapL` holds it: `ofSnapL_eq`); no batch: `S` is the same snapshot
     if let some b := p.batch then
       d.kept.set (match ← d.snap.get with | some S0 => PreK.ofSnapLT S0 b | none => none)
@@ -1224,6 +1239,15 @@ partial def worker (d : Daemon) (s : DStateT) (cur : Option Job)
     -- were, so the installed bundle still describes them: keep its generation, and
     -- the candidates planned on it stay valid (C27-R-concurrency: "for a batchless
     -- plan ... keep the store generation unchanged").
+    -- C27-R-refreshlane: a publish installs a new bundle and so invalidates every
+    -- candidate planned on the old one. This line says whether the commit that
+    -- published actually moved the snapshot, which is what `agrees` identifies a
+    -- bundle by (its log size). Measured with it on a production copy: of eight
+    -- commits, the six batchless ones published nothing and the two with a batch both
+    -- grew the log, so there was no publish to avoid -- which is why the publishing
+    -- rule below is left exactly as it is.
+    if let some S0 := snapBefore then
+      logD s!"commit batch={if p.batch.isSome then "some" else "none"} log_before={S0.l.size} log_after={S.l.size} published={p.batch.isSome}"
     if p.batch.isSome then publishPub d S rows
     worker d k none pend
   | .refuse r k =>
@@ -1289,6 +1313,13 @@ def readReply (d : Daemon) (now : Nat) (rt : Http.Route) (req : Req) (S : SnapT)
   -- same on the snapshot with no bytes (`planOn_hollow`), so they are given `S.hollow`;
   -- anything else is `readB`, the plan on the snapshot `S` stands for (`readB_eq`)
   let H := S.hollow
+  -- C27-R-forge-files-null: a forge query read off main's flattened tree has no
+  -- answer when main has no flattening, and must not reply null or `[]` as a
+  -- readable main would. One test ahead of every reader below covers them all;
+  -- `Flat.noTreeReply_none` is that nothing else changes, and
+  -- `Http.forgeResponse_err` that what it replies is a 500, not a 200.
+  if (match req with | .forge q => Mochi.Forge.Fast.needsTree q | _ => false) then
+    if let some b := Flat.noTreeReply rt req H (← flatFor d S) then return b
   if Flat.usesRw req then return Flat.readRw now rt req H (← flatFor d S)
   if Flat.usesBd req then return Flat.readBd now rt req H (← flatFor d S) (← bixgFor d S) (← rixFor d S)
   if Flat.usesHs req then return Flat.readHs now rt req H (← rixFor d S)

@@ -1006,6 +1006,36 @@ Whole-constructor prefix composition and the opaque FFI interpretation remain
 pending. Tests cover the exact-flags shared shim and recorded local 795 daemon.
 A deployed binary has not been captured. The shim stays in the TCB.
 
+`PrefixInputs.lean` preserves the original physical fstat, malloc and map-storage
+input records across the composed CPU. Their ELF factories derive the unchanged
+prefix and native-entry effects. `MapInitReturns.lean` joins the actual size load,
+zero pointer store, size store and branch to physical empty-file close or the
+complete mmap phase. The image theorem proves the original initialized-map
+result for both file sizes, every-prefix safety and final-state witnesses.
+Current Linux images require 387 artifact reports.
+
+The physical continuation carriers contain native ABI/binding facts and selected
+storage resources. They use the existing Effects universe. Native contracts,
+finite availability, selected RAM/protected text, caller stack/TLS and error
+footprint stability remain explicit. Allocation/fstat/open/once composition and
+the opaque FFI interpretation remain pending. Images cover the exact-flags shared
+shim and recorded local 795 daemon, with no deployed capture. The shim stays in
+the TCB.
+
+`AllocationStatReturns.lean` joins native malloc and fstat outcomes with physical
+continuations. The actual ELF instances execute the null-allocation ENOMEM close
+path, successful allocation/storage initialization, fstat-error cleanup and the
+successful mapping path. Both phases retain the original represented mapping or
+error result, caller memory and external world, with every-prefix safety and
+final-state witnesses. Current Linux images require 401 artifact reports.
+
+Continuation carriers hold physical storage resources and native ABI/address
+facts. Native contracts and finite availability, selected RAM/protected text,
+caller stack/TLS and error-footprint stability remain explicit. Argument setup,
+open/once/entry composition and the opaque FFI interpretation remain pending.
+Only the exact-flags shared shim and recorded local 795 daemon are captured.
+The shim stays in the TCB.
+
 `IOSuccess.lean` collects the existing IO suffix code, standard runtime,
 caller and live-resource premises in `IOFinishInputs`. Its completion proof
 instantiates the earlier twenty-step suffix with the existing selected-memory

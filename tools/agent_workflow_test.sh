@@ -288,6 +288,22 @@ run $M show a.txt; code 1
 e=$($M show a.txt 2>&1 >/dev/null) || true   # it exits 1 now, which is the point
 case "$e" in *"CONFLICT in the tree"*) ;; *) fail "show did not say why on stderr: $e" ;; esac
 run $M show; code 1           # the file listing cannot be answered either
+# and neither can the forge's reads: every query read off main's flattened tree
+# fails and says why, instead of answering null, [] or "noFile" as a readable
+# main would (C27-R-forge-files-null; Fast.serveStE)
+for fq in files conflicts tree histories raws bundle; do
+  run $M forge $fq; code 1
+  [ -z "$out" ] || fail "forge $fq wrote '$out' to stdout for a main with no flattening"
+done
+run $M forge blame a.txt; code 1   # not "noFile" for a path that IS on main
+run $M forge raw a.txt; code 1
+run $M forge history a.txt; code 1
+run $M forge search base; code 1
+e=$($M forge files 2>&1 >/dev/null) || true
+case "$e" in *"no flattening"*) ;; *) fail "forge files did not say why on stderr: $e" ;; esac
+# the two queries that do not read the tree still answer (serveStE is serveSt there)
+run $M forge changes; code 0; has "$out" '"changes":'
+run $M forge change 1; code 0; has "$out" '"change":1'
 # and it is recoverable: keep one entry, resolve, main reads again
 run $M workspace new fix --base head; code 0
 ls ws/fix | grep -q '^x.txt~F' || fail "no second entry for the tree conflict"
@@ -297,6 +313,12 @@ run $M resolve $ids --workspace fix; code 0
 run $M conflicts; code 0
 run $M show a.txt; code 0; has "$out" "base"
 run $M show x.txt; code 0; has "$out" "hello"
+# the forge answers again, and an empty conflicts list means what it says: this
+# main is readable and has no conflicted file, which is the answer the test
+# above (`forge conflicts` after a re-created inode, Repo.mem_conflicts and
+# conflicts_nil) relies on and which the guard must not have taken away
+run $M forge files; code 0; has "$out" '"files":\['
+run $M forge conflicts; code 0; has "$out" '"conflicts":\[\]'
 cd ..
 echo "tree conflict: main unreadable, said loudly, recoverable: ok"
 

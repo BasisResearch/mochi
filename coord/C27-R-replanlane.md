@@ -125,3 +125,35 @@ The generated formatting workload is not a reproduction of the reported107s or
 with no retained entries and no speedup claim. Cheap diffs and current-state
 allocation, merge, policy and reply checks still run; the retained analysis skips
 only expensive document pairs whose entire encoded inputs match.
+
+
+Integration at843 includes the board migration, the shared mapped land loader,
+indexed declaration-read imports and loud show errors. All7,715 existing theorem
+statements and173 specs are unchanged (`meaning_exact=true`), with standard
+axioms and all four runtime suites passing. Current daemon SHA256
+`fb02a5a6e210af84b5e551203ed83bd70cc8e9f999a1fcea8620a8aae5a51f12` was checked on
+the same frozen production copy. The first timing pair overlapped statement
+checking; its data remains in the evidence. The subsequent quiet reverse pair
+has matched initial B plans36.488/36.452s, retained replan24.187s versus full
+32.578s (25.76% less), and end-to-end62.422s versus70.612s. Complete replies,
+objects/log bytes and nonclock events match. Individual-process peaks9323120KiB
+retained and9332676KiB discarded. Captured795 still reports `mismatches 0`,
+with fresh allocation and a5162164KiB peak.
+
+841 published the implementation;844 restored its board update into the new
+per-item file and resolved the obsolete dropped combined-board flag. The
+workspace refresh853 includes the subsequent refresh-enumeration optimization
+and the other agents' board repairs. A separate resolution acknowledges L841 after final integration. Its checks are
+recorded separately from the823 and843 timing artifacts, so their timings are
+not attributed to a different binary.
+
+
+Final853 integration: native965 jobs pass;7,715 old theorem statements and173
+specs are unchanged with `meaning_exact=true`; all four runtime suites pass;
+text gate0, TCB74/92, board235 items valid. Current daemon SHA256
+`b823037a193e51443864b0db0e52158af4470dbd335dfc4834cdfbe613b4bc32` again matches
+all initial/raw/guarded Plans on captured795, including packet round trip,
+changed-input control and fresh allocation. `mismatches 0`, peak5125480KiB.
+The new refresh enumeration and independent machine proofs are integrated;
+no new timing claim is made for this binary. The per-item board repair belongs
+to its published owners; the duplicate local repair was discarded.

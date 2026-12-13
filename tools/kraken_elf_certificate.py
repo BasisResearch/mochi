@@ -3409,6 +3409,581 @@ def mmap_phase_header_certificate_lines(data,hints):
     return lines+['end'],['mmap_phase_header_success_base','mmap_phase_header_failure_base','mmap_phase_header_complete_loaded','mmap_phase_header_safe_loaded','mmap_phase_header_witness_loaded']
 
 
+def prefix_header_certificate_lines(data,hints):
+    hint=hints['mochi_mmap_open']
+    file_offset,address,size,*_=hint['placement']
+    body=data[file_offset:file_offset+size]
+    if body[20] == 0xb8:
+        return [], []
+    dispatch=body.index(bytes.fromhex('4183fc080f83'))
+    header_base=f'(Int64.ofNat (bias+{address}+{dispatch}))'
+    selector=f'(initializerScalar (Int64.ofNat (bias+{hints["map_init"]["placement"][1]})))'
+    record='⟨'+','.join(map(str,hint['placement']))+'⟩'
+    indexes=f"{hint['symtab']} {hint['symbol']} {hint['load']}"
+    stat_offset=body.index(bytes.fromhex('4889e689c7'))+5
+    malloc_offset=body.index(bytes.fromhex('bf20000000'))
+    map_offset=body.index(bytes.fromhex('4c8b64243048c70000000000'))
+    lines=['section','attribute [local irreducible] headerCpu headerOrdinary headerTiny']
+    reports=[]
+    for stem,function,offset,count,args,inputs_args in [
+        ('map_init_block',map_init_certificate_lines,map_offset,21,
+         'fsBase isExternal native d bias hText hExternalCode hNativeCode owned size resources',
+         'owned false fsBase d BASE size'),
+        ('stat_call',stat_certificate_lines,stat_offset,13,
+         'fsBase isExternal native d bias hText hExternalCode hNativeCode owned size fd resources hEntry hEntryExternal hEntryNative',
+         'owned false fsBase d BASE size fd'),
+        ('malloc_block',malloc_certificate_lines,malloc_offset,22,
+         'fsBase isExternal native d bias hText hExternalCode hNativeCode owned resources hEntry hEntryExternal hEntryNative',
+         'owned false fsBase d BASE'),
+    ]:
+        original,_=function(data,hints)
+        first=original.index('noncomputable def '+stem+'_inputs')+1
+        last=next(i for i in range(first,len(original)) if original[i].startswith('    : '))
+        parameters=original[first:last]
+        window_name=stem+'_header_window'
+        window,_,cpu,old_cpu=header_window_lines(data,hints,offset,count,window_name)
+        lines.extend(window)
+        reports.append(window_name)
+        base=f'(Int64.ofNat (bias+{address}+{offset}))'
+        arguments=inputs_args.replace('BASE',base)
+        declaration=original[last].split(' := by')[0].replace(old_cpu,cpu)+' := by'
+        lines.extend([
+            'noncomputable def '+stem+'_header_inputs',*parameters,declaration,
+            f'  let inputs := {stem}_inputs {args}',
+            f'  refine inputs.retarget {old_cpu} {cpu} {arguments}',
+            f'    ({window_name} bias fsBase isExternal native)'+(' ?_' if stem!='map_init_block' else ''),
+        ])
+        if stem!='map_init_block':
+            state=(f'⟨nearCallData d ({base}+5),resources.entry⟩' if stem=='stat_call' else
+                   f'⟨nearCallData {{d with regs := {{d.regs with rdi := 32}}}} (({base}+5)+5),resources.entry⟩')
+            lines.extend([
+                f"  exact headerCpu_native_preserved image {list(b'mochi_mmap_open')} {indexes} {record} bias {dispatch}",
+                f'    {header_base} fsBase {selector} isExternal native (by decide) mochi_mmap_open_placement rfl (by decide)',
+                f'    hNativeCode {state} (by rw [hEntryNative]; simp)',
+            ])
+        reports.append(stem+'_header_inputs')
+        start=original.index('theorem '+stem+'_complete_loaded {World : Type}')
+        text='\n'.join(original[start:])
+        text=text.replace(stem+'_inputs',stem+'_header_inputs')
+        for suffix in ['complete_loaded','safe_loaded','witness_loaded']:
+            text=text.replace(stem+'_'+suffix,stem+'_header_'+suffix)
+            reports.append(stem+'_header_'+suffix)
+        text=text.replace(old_cpu,cpu)
+        lines.extend(text.splitlines())
+    return lines+['end'],reports
+
+
+def mmap_phase_bundle_certificate_lines(data,hints):
+    hint=hints['mochi_mmap_open']
+    file_offset,address,size,*_=hint['placement']
+    body=data[file_offset:file_offset+size]
+    if body[20] == 0xb8:
+        return [], []
+    import re
+    phase,_=mmap_phase_header_certificate_lines(data,hints)
+    start=phase.index('theorem mmap_phase_header_complete_loaded {World : Type}')+1
+    end=next(i for i in range(start,len(phase)) if phase[i].startswith('    (external :'))
+    text='\n'.join(phase[start:end])
+    blocks=dict(re.findall(r'^    \((\w+) : ([\s\S]*?)\)(?=\n    \(|\Z)',text,re.M))
+    selected=['resources','hEntry','hExternalEntry','hNativeEntry','success','failure']
+    assert set(selected)<=set(blocks),set(blocks)
+    globals=['hText','hTextOwned','hExternalCode','hNativeCode','hStop']
+    dispatch=body.index(bytes.fromhex('4183fc080f83'))
+    args=body.index(bytes.fromhex('4531c931ff4189d8b901000000ba010000004c89e6'))
+    base=f'(Int64.ofNat (bias+{address}+{args}))'
+    header_base=f'(Int64.ofNat (bias+{address}+{dispatch}))'
+    selector=f'(initializerScalar (Int64.ofNat (bias+{hints["map_init"]["placement"][1]})))'
+    cpu=f'(headerCpu fsBase (headerOrdinary false {header_base}) (headerTiny false {header_base}) {selector} isExternal native)'
+    context=[
+        '    (bias : Nat) (fsBase : BitVec 64) (isExternal : Int64 → Bool) (native : Int64 → Option (MachineState → Effects))',
+        '    (owned : BitVec 64 → Prop) (d caller : MachineData) (stop : Int64)',
+        '    (bytes : ByteArray) (fd : UInt32) (classPointer : UInt64)',
+        '    (rep : DataMem → UInt64 → UInt32 → UInt64 → Prop) (path : UInt64)',
+    ]
+    application='bias fsBase isExternal native owned d caller stop bytes fd classPointer rep path'
+    values={}
+    for name in selected:
+        value=re.sub(r'\bresources\b','call',blocks[name])
+        value=value.replace('∀ af t,','∀ (af : Bool) (t : MachineState),').replace('∀ af t (number : UInt32),','∀ (af : Bool) (t : MachineState) (number : UInt32),')
+        values[name]=value
+    lines=['section','attribute [local irreducible] headerCpu headerOrdinary headerTiny',
+           'def MmapHeaderPhaseResources',*context,'    : Type _ :=']
+    for name in ['resources','hEntry','hExternalEntry','hNativeEntry']:
+        lines.append("  Σ' ("+('call' if name=='resources' else name)+' : '+values[name]+'),')
+    lines.append('  ('+values['success']+') × ('+values['failure']+')')
+    post='(fun final => final.cpu.pc=stop ∧ MmapPhaseResult owned d.dmem caller classPointer d.regs.r13 d.regs.r12 bytes rep path final.cpu ∧ final.world=world)'
+    lines.extend([
+        'theorem MmapHeaderPhaseResources.complete {World : Type}',*context,
+        f'    (resources : MmapHeaderPhaseResources {application})',
+        *['    ('+name+' : '+blocks[name]+')' for name in globals],
+        '    (external : WorldState World → (WorldState World → Prop) → Prop) (world : World) :',
+        f'    Eventually (worldWithCpu {cpu} external) {post} ⟨⟨d,{base}⟩,world⟩ := by',
+        '  rcases resources with ⟨call,hEntry,hExternalEntry,hNativeEntry,success,failure⟩',
+        '  exact mmap_phase_header_complete_loaded fsBase isExternal native owned d bias bytes fd call',
+        '    hEntry hText hExternalCode hNativeCode hExternalEntry hNativeEntry',
+        '    caller stop classPointer rep path hTextOwned hStop success failure external world',
+        'end',
+    ])
+    return lines,['MmapHeaderPhaseResources.complete']
+
+
+def close_header_bundle_certificate_lines(data,hints):
+    hint=hints['mochi_mmap_open']
+    file_offset,address,size,*_=hint['placement']
+    body=data[file_offset:file_offset+size]
+    if body[20] == 0xb8:
+        return [], []
+    import re
+    original,_=close_header_certificate_lines(data,hints)
+    start=original.index('noncomputable def close_header_inputs')+1
+    end=next(i for i in range(start,len(original)) if original[i].startswith('    : CloseVexInputs'))
+    parameters=original[start:end]
+    first_proof=next(i for i,p in enumerate(parameters) if p.startswith('    (h'))
+    data_parameters=parameters[:first_proof]
+    resource_type=next(p[17:-1] for p in data_parameters if p.startswith('    (resources :'))
+    context=[p for p in data_parameters if not p.startswith('    (resources :')]
+    fields=[]
+    globals=[]
+    for parameter in parameters[first_proof:]:
+        name,statement=parameter[5:-1].split(' : ',1)
+        (fields if 'resources' in statement else globals).append((name,statement))
+    application='bias fsBase isExternal native owned d caller classPointer mapped size byte stop'
+    lines=['section','attribute [local irreducible] headerCpu headerOrdinary headerTiny',
+           'structure CloseHeaderBindings',*data_parameters,'    : Prop where']
+    lines.extend('  '+name+' : '+statement for name,statement in fields)
+    lines.extend([
+        'def CloseHeaderPhaseResources',*context,'    : Type _ :=',
+        '  { resources : '+resource_type+' // CloseHeaderBindings '+application+' resources }',
+        'theorem CloseHeaderPhaseResources.runs',*context,
+        '    (resources : CloseHeaderPhaseResources '+application+')',
+        *['    ('+name+' : '+statement+')' for name,statement in globals],
+    ])
+    dispatch=body.index(bytes.fromhex('4183fc080f83'))
+    base=f'(Int64.ofNat (bias+{address}+{dispatch+39}))'
+    header_base=f'(Int64.ofNat (bias+{address}+{dispatch}))'
+    selector=f'(initializerScalar (Int64.ofNat (bias+{hints["map_init"]["placement"][1]})))'
+    cpu=f'(headerCpu fsBase (headerOrdinary false {header_base}) (headerTiny false {header_base}) {selector} isExternal native)'
+    proof_arguments=' '.join('bindings.'+name if 'resources' in statement else name for name,statement in
+                             (p[5:-1].split(' : ',1) for p in parameters[first_proof:]))
+    lines.extend([
+        '    : runsWith (optionalCpuEngine '+cpu+') stop',
+        '        (fun final => ∃ object, MappedIOObjectReturn owned d.dmem caller object classPointer d.regs.r13 mapped size byte final)',
+        '        37 ⟨d,'+base+'⟩ := by',
+        '  rcases resources with ⟨chosen,bindings⟩',
+        '  have inputs := close_header_inputs '+application+' chosen',
+        '    '+proof_arguments,
+        '  exact inputs.complete (optionalCpuEngine '+cpu+') owned fsBase d caller classPointer mapped size byte '+base+' stop',
+        'end',
+    ])
+    return lines,['CloseHeaderPhaseResources.runs']
+
+
+def map_init_header_phase_certificate_lines(data,hints):
+    hint=hints['mochi_mmap_open']
+    file_offset,address,size,*_=hint['placement']
+    body=data[file_offset:file_offset+size]
+    if body[20] == 0xb8:
+        return [], []
+    offset=body.index(bytes.fromhex('4c8b64243048c70000000000'))
+    dispatch=body.index(bytes.fromhex('4183fc080f83'))
+    base=f'(Int64.ofNat (bias+{address}+{offset}))'
+    mmap_base=f'(Int64.ofNat (bias+{address}+{offset+21}))'
+    close_base=f'(Int64.ofNat (bias+{address}+{dispatch+39}))'
+    header_base=f'(Int64.ofNat (bias+{address}+{dispatch}))'
+    selector=f'(initializerScalar (Int64.ofNat (bias+{hints["map_init"]["placement"][1]})))'
+    cpu=f'(headerCpu fsBase (headerOrdinary false {header_base}) (headerTiny false {header_base}) {selector} isExternal native)'
+    original,_=map_init_certificate_lines(data,hints)
+    start=original.index('noncomputable def map_init_block_inputs')+1
+    end=next(i for i in range(start,len(original)) if original[i].startswith('    : MapInitInputs'))
+    parameters=original[start:end]+[
+        '    (caller : MachineData) (stop : Int64) (bytes : ByteArray) (fd : UInt32) (classPointer : UInt64)',
+        '    (rep : DataMem → UInt64 → UInt32 → UInt64 → Prop) (path : UInt64)',
+        f'    (hTextOwned : ∀ index, index < {hint["placement"][6]} → owned (BitVec.ofNat 64 (bias+{hint["placement"][5]}+index)))',
+        '    (hStop : ¬ShimAddress image bias stop)',
+        '    (empty : ∀ (af : Bool), size.toBitVec=0#64 →',
+        '      (∀ p, owned p → (mapAllocatedData d size af).dmem.get? p=d.dmem.get? p) →',
+        '      CloseHeaderPhaseResources bias fsBase isExternal native owned (mapAllocatedData d size af) caller',
+        '        classPointer 0 size (fun i => bytes[i.toNat]?.getD 0) stop)',
+        '    (mapped : ∀ (af : Bool), size.toBitVec ≠ 0#64 →',
+        '      (∀ p, owned p → (mapAllocatedData d size af).dmem.get? p=d.dmem.get? p) →',
+        '      MmapHeaderPhaseResources bias fsBase isExternal native owned (mapAllocatedData d size af) caller',
+        '        stop bytes fd classPointer rep path)',
+    ]
+    application='fsBase isExternal native d bias hText hExternalCode hNativeCode owned size resources caller stop bytes fd classPointer rep path hTextOwned hStop empty mapped'
+    post='(fun final => final.cpu.pc=stop ∧ MmapPhaseResult owned d.dmem caller classPointer d.regs.r13 size bytes rep path final.cpu ∧ final.world=world)'
+    lines=[
+        'section','attribute [local irreducible] headerCpu headerOrdinary headerTiny',
+        f'theorem map_init_header_empty_base (bias : Nat) : mapAllocInitTarget false {base}={close_base} := by',
+        '  simp only [mapAllocInitTarget,Bool.false_eq_true,ite_false,Int64.ofNat_add,Int64.add_assoc]',
+        '  rfl',
+        f'theorem map_init_header_mapped_base (bias : Nat) : {base}+21={mmap_base} := by',
+        '  simp only [Int64.ofNat_add,Int64.add_assoc]',
+        '  rfl',
+        'theorem map_init_header_phase_complete_loaded {World : Type}',*parameters,
+        '    (external : WorldState World → (WorldState World → Prop) → Prop) (world : World) :',
+        f'    Eventually (worldWithCpu {cpu} external) {post} ⟨⟨d,{base}⟩,world⟩ := by',
+        '  let inputs := map_init_block_header_inputs fsBase isExternal native d bias hText hExternalCode hNativeCode owned size resources',
+        f'  refine inputs.complete_with_returns {cpu} owned owned fsBase d caller {base} stop size bytes classPointer rep path',
+        '    (fun _ selected => selected) external world ?_ ?_',
+        '  · intro af zero frame',
+        f'    have currentText := TextLoaded.frame image {hint["placement"][4]} {hint["placement"][5]} {hint["placement"][6]} bias owned d.dmem (mapAllocatedData d size af).dmem hText hTextOwned frame',
+        '    rw [map_init_header_empty_base bias]',
+        '    exact CloseHeaderPhaseResources.runs bias fsBase isExternal native owned (mapAllocatedData d size af) caller',
+        '      classPointer 0 size (fun i => bytes[i.toNat]?.getD 0) stop (empty af zero frame)',
+        '      currentText hTextOwned hExternalCode hNativeCode hStop',
+        '  · intro af nonzero frame',
+        f'    have currentText := TextLoaded.frame image {hint["placement"][4]} {hint["placement"][5]} {hint["placement"][6]} bias owned d.dmem (mapAllocatedData d size af).dmem hText hTextOwned frame',
+        '    have completed := MmapHeaderPhaseResources.complete bias fsBase isExternal native owned (mapAllocatedData d size af)',
+        '      caller stop bytes fd classPointer rep path (mapped af nonzero frame)',
+        '      currentText hTextOwned hExternalCode hNativeCode hStop external world',
+        '    rw [←map_init_header_mapped_base bias] at completed',
+        '    exact completed',
+        'theorem map_init_header_phase_safe_loaded {World : Type}',*parameters,
+        '    (external : WorldState World → (WorldState World → Prop) → Prop) (world : World) :',
+        f'    ∀ count, safePrefix (worldWithCpu {cpu} external) {post} count ⟨⟨d,{base}⟩,world⟩ := by',
+        f'  exact eventually_safe_prefixes (map_init_header_phase_complete_loaded {application} external world)',
+        'theorem map_init_header_phase_witness_loaded',*parameters,
+        '    : ∃ final : WorldState Unit, final.cpu.pc=stop ∧',
+        '        MmapPhaseResult owned d.dmem caller classPointer d.regs.r13 size bytes rep path final.cpu ∧ final.world=() := by',
+        f'  have completed := map_init_header_phase_complete_loaded (World := Unit) {application} (fun _ _ => False) ()',
+        f'  exact eventually_world_witness {cpu}',
+        '    (fun (_ : WorldState Unit) _ => False) (by intro state post impossible; exact False.elim impossible) _ _ completed',
+        'end',
+    ]
+    return lines,['map_init_header_empty_base','map_init_header_mapped_base','map_init_header_phase_complete_loaded','map_init_header_phase_safe_loaded','map_init_header_phase_witness_loaded']
+
+
+def map_init_bundle_certificate_lines(data,hints):
+    open_file_offset=hints["mochi_mmap_open"]["placement"][0]
+    if data[open_file_offset+20] == 0xb8:
+        return [], []
+    import re
+    original,_=map_init_header_phase_certificate_lines(data,hints)
+    start=original.index('theorem map_init_header_phase_complete_loaded {World : Type}')+1
+    end=next(i for i in range(start,len(original)) if original[i].startswith('    (external :'))
+    parameters='\n'.join(original[start:end])
+    fields=dict(re.findall(r'^    \((\w+) : ([\s\S]*?)\)(?=\n    \(|\Z)',parameters,re.M))
+    context=[
+        '    (bias : Nat) (fsBase : BitVec 64) (isExternal : Int64 → Bool) (native : Int64 → Option (MachineState → Effects))',
+        '    (owned : BitVec 64 → Prop) (d caller : MachineData) (stop : Int64) (size : UInt64)',
+        '    (bytes : ByteArray) (fd : UInt32) (classPointer : UInt64)',
+        '    (rep : DataMem → UInt64 → UInt32 → UInt64 → Prop) (path : UInt64)',
+    ]
+    application='bias fsBase isExternal native owned d caller stop size bytes fd classPointer rep path'
+    hint=hints['mochi_mmap_open']
+    file_offset,address,size,*_=hint['placement']
+    body=data[file_offset:file_offset+size]
+    offset=body.index(bytes.fromhex('4c8b64243048c70000000000'))
+    dispatch=body.index(bytes.fromhex('4183fc080f83'))
+    base=f'(Int64.ofNat (bias+{address}+{offset}))'
+    header_base=f'(Int64.ofNat (bias+{address}+{dispatch}))'
+    selector=f'(initializerScalar (Int64.ofNat (bias+{hints["map_init"]["placement"][1]})))'
+    cpu=f'(headerCpu fsBase (headerOrdinary false {header_base}) (headerTiny false {header_base}) {selector} isExternal native)'
+    lines=[
+        'section','attribute [local irreducible] headerCpu headerOrdinary headerTiny',
+        'def MapInitHeaderPhaseResources',*context,'    : Type _ :=',
+        "  Σ' (initial : "+fields['resources']+'),',
+        '  ('+fields['empty']+') × ('+fields['mapped']+')',
+        'theorem MapInitHeaderPhaseResources.complete {World : Type}',*context,
+        '    (resources : MapInitHeaderPhaseResources '+application+')',
+        *['    ('+name+' : '+fields[name]+')' for name in ['hText','hTextOwned','hExternalCode','hNativeCode','hStop']],
+        '    (external : WorldState World → (WorldState World → Prop) → Prop) (world : World) :',
+        '    Eventually (worldWithCpu '+cpu+' external)',
+        '      (fun final => final.cpu.pc=stop ∧ MmapPhaseResult owned d.dmem caller classPointer d.regs.r13 size bytes rep path final.cpu ∧ final.world=world)',
+        '      ⟨⟨d,'+base+'⟩,world⟩ := by',
+        '  rcases resources with ⟨initial,empty,mapped⟩',
+        '  exact map_init_header_phase_complete_loaded fsBase isExternal native d bias hText hExternalCode hNativeCode',
+        '    owned size initial caller stop bytes fd classPointer rep path hTextOwned hStop empty mapped external world',
+        'end',
+    ]
+    return lines,['MapInitHeaderPhaseResources.complete']
+
+
+def no_memory_bundle_certificate_lines(data,hints):
+    open_file_offset=hints["mochi_mmap_open"]["placement"][0]
+    if data[open_file_offset+20] == 0xb8:
+        return [], []
+    original,_=cleanup_header_certificate_lines(data,hints)
+    start=original.index('theorem no_memory_cleanup_header_runs')+1
+    end=next(i for i in range(start,len(original)) if original[i].startswith('    : runsWith'))
+    parameters=original[start:end]
+    first_proof=next(i for i,p in enumerate(parameters) if p.startswith('    (h'))
+    data_parameters=parameters[:first_proof]
+    context=[p for p in data_parameters if not p.startswith('    (resources :')]
+    resource_type=next(p[17:-1] for p in data_parameters if p.startswith('    (resources :'))
+    fields=[]
+    globals=[]
+    for parameter in parameters[first_proof:]:
+        label,statement=parameter[5:-1].split(' : ',1)
+        (fields if 'resources' in statement else globals).append((label,statement))
+    application='bias fsBase isExternal native owned d caller stop rep path'
+    lines=['section','attribute [local irreducible] headerCpu headerOrdinary headerTiny',
+           'structure NoMemoryHeaderBindings',*data_parameters,'    : Prop where']
+    lines.extend('  '+label+' : '+statement for label,statement in fields)
+    lines.extend([
+        'def NoMemoryHeaderPhaseResources',*context,'    : Type _ :=',
+        '  { resources : '+resource_type+' // NoMemoryHeaderBindings '+application+' resources }',
+        'theorem NoMemoryHeaderPhaseResources.runs',*context,
+        '    (resources : NoMemoryHeaderPhaseResources '+application+')',
+        *['    ('+label+' : '+statement+')' for label,statement in globals],
+        original[end],
+        '  rcases resources with ⟨chosen,bindings⟩',
+        '  exact no_memory_cleanup_header_runs '+application+' chosen',
+        '    '+' '.join('bindings.'+label if 'resources' in statement else label for label,statement in
+                       (p[5:-1].split(' : ',1) for p in parameters[first_proof:])),
+        'end',
+    ])
+    return lines,['NoMemoryHeaderPhaseResources.runs']
+
+
+def malloc_header_phase_certificate_lines(data,hints):
+    open_file_offset=hints["mochi_mmap_open"]["placement"][0]
+    if data[open_file_offset+20] == 0xb8:
+        return [], []
+    hint=hints['mochi_mmap_open']
+    file_offset,address,length,*_=hint['placement']
+    body=data[file_offset:file_offset+length]
+    offset=body.index(bytes.fromhex('bf20000000'))
+    dispatch=body.index(bytes.fromhex('4183fc080f83'))
+    map_offset=body.index(bytes.fromhex('4c8b64243048c70000000000'))
+    no_memory_offset=body.index(bytes.fromhex('4889eebf0c000000e9e7feffff'))-7
+    base=f'(Int64.ofNat (bias+{address}+{offset}))'
+    map_base=f'(Int64.ofNat (bias+{address}+{map_offset}))'
+    no_memory_base=f'(Int64.ofNat (bias+{address}+{no_memory_offset}))'
+    header_base=f'(Int64.ofNat (bias+{address}+{dispatch}))'
+    selector=f'(initializerScalar (Int64.ofNat (bias+{hints["map_init"]["placement"][1]})))'
+    cpu=f'(headerCpu fsBase (headerOrdinary false {header_base}) (headerTiny false {header_base}) {selector} isExternal native)'
+    original,_=malloc_certificate_lines(data,hints)
+    start=original.index('noncomputable def malloc_block_inputs')+1
+    end=next(i for i in range(start,len(original)) if original[i].startswith('    : MallocWorldInputs'))
+    returned=f'MallocReturn owned resources.live (nearCallData {{d with regs := {{d.regs with rdi := 32}}}} (({base}+5)+5)) ⟨e,({base}+5)+5⟩'
+    frame='(∀ p, owned p → (mallocDecisionData e af).dmem.get? p=d.dmem.get? p)'
+    parameters=original[start:end]+[
+        '    (caller : MachineData) (stop : Int64) (size : UInt64) (bytes : ByteArray) (fd : UInt32) (classPointer : UInt64)',
+        '    (rep : DataMem → UInt64 → UInt32 → UInt64 → Prop) (path : UInt64)',
+        f'    (hTextOwned : ∀ index, index < {hint["placement"][6]} → owned (BitVec.ofNat 64 (bias+{hint["placement"][5]}+index)))',
+        '    (hStop : ¬ShimAddress image bias stop)',
+        f'    (allocated : ∀ (e : MachineData) (af : Bool), {returned} → e.regs.rax ≠ 0 → {frame} →',
+        '      MapInitHeaderPhaseResources bias fsBase isExternal native owned (mallocDecisionData e af) caller',
+        '        stop size bytes fd classPointer rep path)',
+        f'    (failed : ∀ (e : MachineData) (af : Bool), {returned} → e.regs.rax=0 → {frame} →',
+        '      NoMemoryHeaderPhaseResources bias fsBase isExternal native owned (mallocDecisionData e af) caller stop rep path)',
+    ]
+    application='fsBase isExternal native d bias hText hExternalCode hNativeCode owned resources hEntry hEntryExternal hEntryNative caller stop size bytes fd classPointer rep path hTextOwned hStop allocated failed'
+    post='(fun final => final.cpu.pc=stop ∧ (∃ map, MmapPhaseResult owned d.dmem caller classPointer map size bytes rep path final.cpu) ∧ final.world=world)'
+    lines=[
+        'section','attribute [local irreducible] headerCpu headerOrdinary headerTiny',
+        f'theorem malloc_header_allocated_base (bias : Nat) : (({base}+5)+5)+12={map_base} := by',
+        '  simp only [Int64.ofNat_add,Int64.add_assoc]',
+        '  rfl',
+        f'theorem malloc_header_failed_base (bias : Nat) : mallocResultTarget false (({base}+5)+5)={no_memory_base} := by',
+        '  simp only [mallocResultTarget,Bool.false_eq_true,ite_false,Int64.ofNat_add,Int64.add_assoc]',
+        '  rfl',
+        'theorem malloc_header_phase_complete_loaded {World : Type}',*parameters,
+        '    (external : WorldState World → (WorldState World → Prop) → Prop) (world : World) :',
+        f'    Eventually (worldWithCpu {cpu} external) {post} ⟨⟨d,{base}⟩,world⟩ := by',
+        '  let inputs := malloc_block_header_inputs fsBase isExternal native d bias hText hExternalCode hNativeCode owned resources hEntry hEntryExternal hEntryNative',
+        '  have hLive : inputs.live=resources.live := rfl',
+        f'  refine inputs.complete_with_returns {cpu} owned owned fsBase d caller {base} stop size bytes classPointer rep path',
+        '    (fun _ selected => selected) external world ?_ ?_',
+        '  · intro e af returned nonzero',
+        '    rw [hLive] at returned',
+        f'    have nearFrame := nearCallData_memory owned {{d with regs := {{d.regs with rdi := 32}}}} (({base}+5)+5) resources.separate',
+        '    have frame : ∀ p, owned p → (mallocDecisionData e af).dmem.get? p=d.dmem.get? p :=',
+        '      fun p selected => (returned.memory p selected).trans (nearFrame p selected)',
+        f'    have currentText := TextLoaded.frame image {hint["placement"][4]} {hint["placement"][5]} {hint["placement"][6]} bias owned d.dmem (mallocDecisionData e af).dmem hText hTextOwned frame',
+        '    rw [malloc_header_allocated_base bias]',
+        '    exact MapInitHeaderPhaseResources.complete bias fsBase isExternal native owned (mallocDecisionData e af) caller',
+        '      stop size bytes fd classPointer rep path (allocated e af returned nonzero frame)',
+        '      currentText hTextOwned hExternalCode hNativeCode hStop external world',
+        '  · intro e af returned zero',
+        '    rw [hLive] at returned',
+        f'    have nearFrame := nearCallData_memory owned {{d with regs := {{d.regs with rdi := 32}}}} (({base}+5)+5) resources.separate',
+        '    have frame : ∀ p, owned p → (mallocDecisionData e af).dmem.get? p=d.dmem.get? p :=',
+        '      fun p selected => (returned.memory p selected).trans (nearFrame p selected)',
+        f'    have currentText := TextLoaded.frame image {hint["placement"][4]} {hint["placement"][5]} {hint["placement"][6]} bias owned d.dmem (mallocDecisionData e af).dmem hText hTextOwned frame',
+        '    rw [malloc_header_failed_base bias]',
+        '    exact NoMemoryHeaderPhaseResources.runs bias fsBase isExternal native owned (mallocDecisionData e af) caller',
+        '      stop rep path (failed e af returned zero frame) currentText hTextOwned hExternalCode hNativeCode hStop',
+        'theorem malloc_header_phase_safe_loaded {World : Type}',*parameters,
+        '    (external : WorldState World → (WorldState World → Prop) → Prop) (world : World) :',
+        f'    ∀ count, safePrefix (worldWithCpu {cpu} external) {post} count ⟨⟨d,{base}⟩,world⟩ := by',
+        f'  exact eventually_safe_prefixes (malloc_header_phase_complete_loaded {application} external world)',
+        'theorem malloc_header_phase_witness_loaded',*parameters,
+        '    : ∃ final : WorldState Unit, final.cpu.pc=stop ∧',
+        '        (∃ map, MmapPhaseResult owned d.dmem caller classPointer map size bytes rep path final.cpu) ∧ final.world=() := by',
+        f'  have completed := malloc_header_phase_complete_loaded (World := Unit) {application} (fun _ _ => False) ()',
+        f'  exact eventually_world_witness {cpu}',
+        '    (fun (_ : WorldState Unit) _ => False) (by intro state post impossible; exact False.elim impossible) _ _ completed',
+        'end',
+    ]
+    return lines,['malloc_header_allocated_base','malloc_header_failed_base','malloc_header_phase_complete_loaded','malloc_header_phase_safe_loaded','malloc_header_phase_witness_loaded']
+
+
+def malloc_bundle_certificate_lines(data,hints):
+    open_file_offset=hints["mochi_mmap_open"]["placement"][0]
+    if data[open_file_offset+20] == 0xb8:
+        return [], []
+    import re
+    original,_=malloc_header_phase_certificate_lines(data,hints)
+    start=original.index('theorem malloc_header_phase_complete_loaded {World : Type}')+1
+    end=next(i for i in range(start,len(original)) if original[i].startswith('    (external :'))
+    fields=dict(re.findall(r'^    \((\w+) : ([\s\S]*?)\)(?=\n    \(|\Z)','\n'.join(original[start:end]),re.M))
+    context=[
+        '    (bias : Nat) (fsBase : BitVec 64) (isExternal : Int64 → Bool) (native : Int64 → Option (MachineState → Effects))',
+        '    (owned : BitVec 64 → Prop) (d caller : MachineData) (stop : Int64) (size : UInt64)',
+        '    (bytes : ByteArray) (fd : UInt32) (classPointer : UInt64)',
+        '    (rep : DataMem → UInt64 → UInt32 → UInt64 → Prop) (path : UInt64)',
+    ]
+    application='bias fsBase isExternal native owned d caller stop size bytes fd classPointer rep path'
+    lines=['section','attribute [local irreducible] headerCpu headerOrdinary headerTiny',
+           'def MallocHeaderPhaseResources',*context,'    : Type _ :=']
+    for name in ['resources','hEntry','hEntryExternal','hEntryNative']:
+        value=re.sub(r'\bresources\b','call',fields[name])
+        lines.append("  Σ' ("+('call' if name=='resources' else name)+' : '+value+'),')
+    lines.append('  ('+re.sub(r'\bresources\b','call',fields['allocated'])+') × ('+re.sub(r'\bresources\b','call',fields['failed'])+')')
+    lines.extend([
+        'theorem MallocHeaderPhaseResources.complete {World : Type}',*context,
+        '    (resources : MallocHeaderPhaseResources '+application+')',
+        *['    ('+name+' : '+fields[name]+')' for name in ['hText','hTextOwned','hExternalCode','hNativeCode','hStop']],
+        '    (external : WorldState World → (WorldState World → Prop) → Prop) (world : World) :',
+        next(line for line in original[end:] if line.startswith('    Eventually ')),
+        '  rcases resources with ⟨call,hEntry,hEntryExternal,hEntryNative,allocated,failed⟩',
+        '  exact malloc_header_phase_complete_loaded fsBase isExternal native d bias hText hExternalCode hNativeCode',
+        '    owned call hEntry hEntryExternal hEntryNative caller stop size bytes fd classPointer rep path',
+        '    hTextOwned hStop allocated failed external world',
+        'end',
+    ])
+    return lines,['MallocHeaderPhaseResources.complete']
+
+
+def stat_cleanup_bundle_certificate_lines(data,hints):
+    open_file_offset=hints["mochi_mmap_open"]["placement"][0]
+    if data[open_file_offset+20] == 0xb8:
+        return [], []
+    original,_=cleanup_header_certificate_lines(data,hints)
+    start=original.index('theorem stat_cleanup_header_runs')+1
+    end=next(i for i in range(start,len(original)) if original[i].startswith('    : runsWith'))
+    parameters=original[start:end]
+    first_proof=next(i for i,p in enumerate(parameters) if p.startswith('    (h'))
+    data_parameters=parameters[:first_proof]
+    context=[p for p in data_parameters if not p.startswith('    (resources :')]
+    resource_type=next(p[17:-1] for p in data_parameters if p.startswith('    (resources :'))
+    fields=[]
+    globals=[]
+    for parameter in parameters[first_proof:]:
+        name,statement=parameter[5:-1].split(' : ',1)
+        (fields if 'resources' in statement else globals).append((name,statement))
+    application='bias fsBase isExternal native owned d caller stop rep fd number path'
+    lines=['section','attribute [local irreducible] headerCpu headerOrdinary headerTiny',
+           'structure StatCleanupHeaderBindings',*data_parameters,'    : Prop where']
+    lines.extend('  '+name+' : '+statement for name,statement in fields)
+    lines.extend([
+        'def StatCleanupHeaderPhaseResources',*context,'    : Type _ :=',
+        '  { resources : '+resource_type+' // StatCleanupHeaderBindings '+application+' resources }',
+        'theorem StatCleanupHeaderPhaseResources.runs',*context,
+        '    (resources : StatCleanupHeaderPhaseResources '+application+')',
+        *['    ('+name+' : '+statement+')' for name,statement in globals],
+        original[end],
+        '  rcases resources with ⟨chosen,bindings⟩',
+        '  exact stat_cleanup_header_runs '+application+' chosen',
+        '    '+' '.join('bindings.'+name if 'resources' in statement else name for name,statement in
+                       (p[5:-1].split(' : ',1) for p in parameters[first_proof:])),
+        'end',
+    ])
+    return lines,['StatCleanupHeaderPhaseResources.runs']
+
+
+def fstat_header_phase_certificate_lines(data,hints):
+    open_file_offset=hints["mochi_mmap_open"]["placement"][0]
+    if data[open_file_offset+20] == 0xb8:
+        return [], []
+    hint=hints['mochi_mmap_open']
+    file_offset,address,length,*_=hint['placement']
+    body=data[file_offset:file_offset+length]
+    offset=body.index(bytes.fromhex('4889e689c7'))+5
+    malloc_offset=body.index(bytes.fromhex('bf20000000'))
+    error_offset=body.index(bytes.fromhex('89df448b20'))-5
+    dispatch=body.index(bytes.fromhex('4183fc080f83'))
+    base=f'(Int64.ofNat (bias+{address}+{offset}))'
+    malloc_base=f'(Int64.ofNat (bias+{address}+{malloc_offset}))'
+    error_base=f'(Int64.ofNat (bias+{address}+{error_offset}))'
+    header_base=f'(Int64.ofNat (bias+{address}+{dispatch}))'
+    selector=f'(initializerScalar (Int64.ofNat (bias+{hints["map_init"]["placement"][1]})))'
+    cpu=f'(headerCpu fsBase (headerOrdinary false {header_base}) (headerTiny false {header_base}) {selector} isExternal native)'
+    original,_=stat_certificate_lines(data,hints)
+    start=original.index('noncomputable def stat_call_inputs')+1
+    end=next(i for i in range(start,len(original)) if original[i].startswith('    : FstatWorldInputs'))
+    returned=f'FstatReturn owned resources.live resources.errnoAddress size (nearCallData d ({base}+5)) ⟨e,{base}+5⟩'
+    frame='(∀ p, owned p → (statDecisionData e af).dmem.get? p=d.dmem.get? p)'
+    size_word=f'Mem.loadInt e.dmem ((nearCallData d ({base}+5)).regs.rsi.toBitVec+48#64) 8=some (size.toNat : Int)'
+    parameters=original[start:end]+[
+        '    (caller : MachineData) (stop : Int64) (bytes : ByteArray) (classPointer : UInt64)',
+        '    (rep : DataMem → UInt64 → UInt32 → UInt64 → Prop) (path : UInt64)',
+        f'    (hTextOwned : ∀ index, index < {hint["placement"][6]} → owned (BitVec.ofNat 64 (bias+{hint["placement"][5]}+index)))',
+        '    (hStop : ¬ShimAddress image bias stop)',
+        f'    (succeeded : ∀ (e : MachineData) (af : Bool), {returned} → e.regs.rax.toBitVec.take 32=0#32 → {size_word} → {frame} →',
+        '      MallocHeaderPhaseResources bias fsBase isExternal native owned (statDecisionData e af) caller',
+        '        stop size bytes fd classPointer rep path)',
+        f'    (failed : ∀ (e : MachineData) (af : Bool) (number : UInt32), {returned} → e.regs.rax.toBitVec.take 32=0xffffffff#32 →',
+        '      0 < number.toNat → number.toNat < 2^31 → Mem.loadInt e.dmem resources.errnoAddress.toBitVec 4=some (number.toNat : Int) →',
+        '      '+frame+' → StatCleanupHeaderPhaseResources bias fsBase isExternal native owned (statDecisionData e af) caller',
+        '        stop rep fd number path)',
+    ]
+    application='fsBase isExternal native d bias hText hExternalCode hNativeCode owned size fd resources hEntry hEntryExternal hEntryNative caller stop bytes classPointer rep path hTextOwned hStop succeeded failed'
+    post='(fun final => final.cpu.pc=stop ∧ (∃ map, MmapPhaseResult owned d.dmem caller classPointer map size bytes rep path final.cpu) ∧ final.world=world)'
+    lines=[
+        'section','attribute [local irreducible] headerCpu headerOrdinary headerTiny',
+        f'theorem fstat_header_succeeded_base (bias : Nat) : ({base}+5)+8={malloc_base} := by',
+        '  simp only [Int64.ofNat_add,Int64.add_assoc]',
+        '  rfl',
+        f'theorem fstat_header_failed_base (bias : Nat) : statResultTarget false ({base}+5)={error_base} := by',
+        '  simp only [statResultTarget,Bool.false_eq_true,ite_false,Int64.ofNat_add,Int64.add_assoc]',
+        '  rfl',
+        'theorem fstat_header_phase_complete_loaded {World : Type}',*parameters,
+        '    (external : WorldState World → (WorldState World → Prop) → Prop) (world : World) :',
+        f'    Eventually (worldWithCpu {cpu} external) {post} ⟨⟨d,{base}⟩,world⟩ := by',
+        '  let inputs := stat_call_header_inputs fsBase isExternal native d bias hText hExternalCode hNativeCode owned size fd resources hEntry hEntryExternal hEntryNative',
+        '  have hLive : inputs.live=resources.live := rfl',
+        '  have hErrno : inputs.errnoAddress=resources.errnoAddress := rfl',
+        f'  refine inputs.complete_with_returns {cpu} owned owned fsBase d caller {base} stop size bytes fd classPointer rep path',
+        '    (fun _ selected => selected) external world ?_ ?_',
+        '  · intro e af returned zero sizeWord',
+        '    rw [hLive,hErrno] at returned',
+        f'    have nearFrame := nearCallData_memory owned d ({base}+5) resources.separate',
+        '    have frame : ∀ p, owned p → (statDecisionData e af).dmem.get? p=d.dmem.get? p :=',
+        '      fun p selected => (returned.frame.memory p selected).trans (nearFrame p selected)',
+        f'    have currentText := TextLoaded.frame image {hint["placement"][4]} {hint["placement"][5]} {hint["placement"][6]} bias owned d.dmem (statDecisionData e af).dmem hText hTextOwned frame',
+        '    rw [fstat_header_succeeded_base bias]',
+        '    exact MallocHeaderPhaseResources.complete bias fsBase isExternal native owned (statDecisionData e af) caller',
+        '      stop size bytes fd classPointer rep path (succeeded e af returned zero sizeWord frame)',
+        '      currentText hTextOwned hExternalCode hNativeCode hStop external world',
+        '  · intro e af number returned failedReturn positive signed errno',
+        '    rw [hLive,hErrno] at returned',
+        '    rw [hErrno] at errno',
+        f'    have nearFrame := nearCallData_memory owned d ({base}+5) resources.separate',
+        '    have frame : ∀ p, owned p → (statDecisionData e af).dmem.get? p=d.dmem.get? p :=',
+        '      fun p selected => (returned.frame.memory p selected).trans (nearFrame p selected)',
+        f'    have currentText := TextLoaded.frame image {hint["placement"][4]} {hint["placement"][5]} {hint["placement"][6]} bias owned d.dmem (statDecisionData e af).dmem hText hTextOwned frame',
+        '    rw [fstat_header_failed_base bias]',
+        '    exact StatCleanupHeaderPhaseResources.runs bias fsBase isExternal native owned (statDecisionData e af) caller',
+        '      stop rep fd number path (failed e af number returned failedReturn positive signed errno frame)',
+        '      currentText hTextOwned hExternalCode hNativeCode hStop',
+        'theorem fstat_header_phase_safe_loaded {World : Type}',*parameters,
+        '    (external : WorldState World → (WorldState World → Prop) → Prop) (world : World) :',
+        f'    ∀ count, safePrefix (worldWithCpu {cpu} external) {post} count ⟨⟨d,{base}⟩,world⟩ := by',
+        f'  exact eventually_safe_prefixes (fstat_header_phase_complete_loaded {application} external world)',
+        'theorem fstat_header_phase_witness_loaded',*parameters,
+        '    : ∃ final : WorldState Unit, final.cpu.pc=stop ∧',
+        '        (∃ map, MmapPhaseResult owned d.dmem caller classPointer map size bytes rep path final.cpu) ∧ final.world=() := by',
+        f'  have completed := fstat_header_phase_complete_loaded (World := Unit) {application} (fun _ _ => False) ()',
+        f'  exact eventually_world_witness {cpu}',
+        '    (fun (_ : WorldState Unit) _ => False) (by intro state post impossible; exact False.elim impossible) _ _ completed',
+        'end',
+    ]
+    return lines,['fstat_header_succeeded_base','fstat_header_failed_base','fstat_header_phase_complete_loaded','fstat_header_phase_safe_loaded','fstat_header_phase_witness_loaded']
+
+
 def lean_certificate(path, data, hints, phnum):
     lines = [
         "import MochiMmap.ElfAccessor",
@@ -3448,6 +4023,9 @@ def lean_certificate(path, data, hints, phnum):
         "import MochiMmap.CleanupHeaderResources",
         "import MochiMmap.ErrorRouteHeader",
         "import MochiMmap.MmapPhaseReturns",
+        "import MochiMmap.PrefixInputs",
+        "import MochiMmap.MapInitReturns",
+        "import MochiMmap.AllocationStatReturns",
         "import MochiMmap.OpenSafety",
         "import MochiMmap.WorldWitness",
         "import MochiMmap.PrefixSafety",
@@ -3708,6 +4286,36 @@ def lean_certificate(path, data, hints, phnum):
     mmap_phase_header_lines, mmap_phase_header_reports = mmap_phase_header_certificate_lines(data, hints)
     lines.extend(mmap_phase_header_lines)
     reports.extend(mmap_phase_header_reports)
+    prefix_header_lines, prefix_header_reports = prefix_header_certificate_lines(data, hints)
+    lines.extend(prefix_header_lines)
+    reports.extend(prefix_header_reports)
+    mmap_phase_bundle_lines, mmap_phase_bundle_reports = mmap_phase_bundle_certificate_lines(data, hints)
+    lines.extend(mmap_phase_bundle_lines)
+    reports.extend(mmap_phase_bundle_reports)
+    close_header_bundle_lines, close_header_bundle_reports = close_header_bundle_certificate_lines(data, hints)
+    lines.extend(close_header_bundle_lines)
+    reports.extend(close_header_bundle_reports)
+    map_init_header_phase_lines, map_init_header_phase_reports = map_init_header_phase_certificate_lines(data, hints)
+    lines.extend(map_init_header_phase_lines)
+    reports.extend(map_init_header_phase_reports)
+    map_init_bundle_lines, map_init_bundle_reports = map_init_bundle_certificate_lines(data, hints)
+    lines.extend(map_init_bundle_lines)
+    reports.extend(map_init_bundle_reports)
+    no_memory_bundle_lines, no_memory_bundle_reports = no_memory_bundle_certificate_lines(data, hints)
+    lines.extend(no_memory_bundle_lines)
+    reports.extend(no_memory_bundle_reports)
+    malloc_header_phase_lines, malloc_header_phase_reports = malloc_header_phase_certificate_lines(data, hints)
+    lines.extend(malloc_header_phase_lines)
+    reports.extend(malloc_header_phase_reports)
+    malloc_bundle_lines, malloc_bundle_reports = malloc_bundle_certificate_lines(data, hints)
+    lines.extend(malloc_bundle_lines)
+    reports.extend(malloc_bundle_reports)
+    stat_cleanup_bundle_lines, stat_cleanup_bundle_reports = stat_cleanup_bundle_certificate_lines(data, hints)
+    lines.extend(stat_cleanup_bundle_lines)
+    reports.extend(stat_cleanup_bundle_reports)
+    fstat_header_phase_lines, fstat_header_phase_reports = fstat_header_phase_certificate_lines(data, hints)
+    lines.extend(fstat_header_phase_lines)
+    reports.extend(fstat_header_phase_reports)
     lines.append("end Mochi.Machine.Mmap.Elf.Artifact")
     lines.extend(f"#print axioms Mochi.Machine.Mmap.Elf.Artifact.{name}" for name in reports)
     return "\n".join(lines) + "\n"

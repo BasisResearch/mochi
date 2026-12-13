@@ -1369,3 +1369,9 @@ import MochiMmap
 #print axioms Mochi.Machine.Mmap.no_memory_error_route_header_from_elf
 #print axioms Mochi.Machine.Mmap.prepared_error_args_header_from_elf
 #print axioms Mochi.Machine.Mmap.MmapWorldInputs.complete_with_returns
+#print axioms Mochi.Machine.Mmap.MapInitInputs.retarget
+#print axioms Mochi.Machine.Mmap.FstatWorldInputs.retarget
+#print axioms Mochi.Machine.Mmap.MallocWorldInputs.retarget
+#print axioms Mochi.Machine.Mmap.MapInitInputs.complete_with_returns
+#print axioms Mochi.Machine.Mmap.MallocWorldInputs.complete_with_returns
+#print axioms Mochi.Machine.Mmap.FstatWorldInputs.complete_with_returns

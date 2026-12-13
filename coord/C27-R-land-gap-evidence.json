@@ -1,0 +1,311 @@
+{
+  "task": "C27-R-land-profile",
+  "stage": 3,
+  "host": "Vibux Framework; locally rebuilt native executables, not published box binaries",
+  "historical_production_journal_available": false,
+  "historical_request_ids_identified": false,
+  "fixture": {
+    "original_change": 795,
+    "original_operation": "resolve L778",
+    "base": 793,
+    "rpc_state_prefix": 794,
+    "legacy_native_prefix": 804,
+    "files": 1523,
+    "file_bytes": 19806272,
+    "edits": 2590,
+    "ordered_read_keys": 450,
+    "original_cobj_bytes": 220798,
+    "exact_original_edit_text_bytes_sha256": "8123e59617f584f9e121328eaa671b05f780a12349b8d5e537248735a4756026",
+    "rpc_is_reconstruction": true,
+    "intent_retagged_to_avoid_retry": true,
+    "graph_facts_policy_pending_absent": true,
+    "original_read_names_restored_and_roundtrip_checked": true
+  },
+  "earlier_benchmark_correction": "Stored internal read keys were passed as filenames and discarded by snapshot readKeys. Prior reply timings had zero explicit read keys and an empty extra callback, omitted full planning/guard/transport, used804 rather than794, and reconstructed a land although795 was a resolve. Those were valid reduced-read equality microbenchmarks, not the original RPC.",
+  "full_rpc": {
+    "source804-land794": {
+      "binary_sha256": "77af46b0a077f7e461bfa7294704ee53fe0d023f8d042deb4755771fb422d566",
+      "request_sha256": "4f0df68fd087f553ea8c74b0cafe60d5f092da44e8dc3f034a6bf2288874af91",
+      "seed_sha256": {
+        "objects": "8db3346e21509350a47c70f63740cc8d36926edda90e16bba4877f0f00915648",
+        "log": "0c4cc38aa51db2fd4a4abd6dddcffeab5bb209733ae7ce0f1af29dd6b9fafcf6"
+      },
+      "plan_ms": 1200239,
+      "http_seconds": 1201.0981257921085,
+      "reply_bytes": 19317,
+      "reply_sha256": "85a6b978c2e58cb4678a0ff22d53359253f3cc9aaff782e2f1d60c52b967dece",
+      "final_sha256": {
+        "objects": "3a987520006bd3589525f46243821ca04a13dbf5d51b39a8dc8160d09325135f",
+        "log": "5d21cb7264d28d52ec55af31028d14362d4d4ceb607b8a7dccd5f10da70b20a7"
+      },
+      "processes": {
+        "6": {
+          "cpu_s": 274.16,
+          "major_faults": 0,
+          "rss_kib": 4655796,
+          "private_kib": 4653304
+        },
+        "20": {
+          "cpu_s": 1192.16,
+          "major_faults": 0,
+          "rss_kib": 5037644,
+          "private_kib": 1386548
+        }
+      },
+      "boot_s": 50.52851351676509,
+      "journal": [
+        "mochid: attempt kind=agent:land ws=kraken-land7 gen=0 gate_ms=1 rows_ms=0 prep_ms=0 plan_ms=1200239 branch=- where=child",
+        "mochid: request id=0 kind=agent:land ws=kraken-land7 ms=1200372 rss_start_mb=4451 peak_mb=4535 grow_mb=83 concurrent=1 path=hot queue_ms=1200242 plan_ms=1200240 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+      ],
+      "pool": 1,
+      "clients": 1,
+      "land_memory_cap_mib": 8192,
+      "hard_ms": 1800000,
+      "receipt": {
+        "ok": true,
+        "change": 795,
+        "flags": [
+          "clean"
+        ],
+        "exit": 0
+      }
+    },
+    "source804-resolve794": {
+      "binary_sha256": "77af46b0a077f7e461bfa7294704ee53fe0d023f8d042deb4755771fb422d566",
+      "request_sha256": "29f032ba5f254fe6363ebf4c306bcc761ef1f5fd9b86cdbc52a85def3846eb1a",
+      "seed_sha256": {
+        "objects": "8db3346e21509350a47c70f63740cc8d36926edda90e16bba4877f0f00915648",
+        "log": "0c4cc38aa51db2fd4a4abd6dddcffeab5bb209733ae7ce0f1af29dd6b9fafcf6"
+      },
+      "plan_ms": 35776,
+      "http_seconds": 36.70540925813839,
+      "reply_bytes": 19360,
+      "reply_sha256": "c675a9c2769aae0e26c844e3d3a89f81919dcf66adb7bc53e42d0cf3f1589f5e",
+      "final_sha256": {
+        "objects": "f796b39ae9551b64b190f1bbb9b194248bab6211192c22d51afff467291e05db",
+        "log": "d71e68d938dc4024010e2a5d66355e4394fbe8fe03558238c30df5c1e83abeab"
+      },
+      "processes": {
+        "6": {
+          "cpu_s": 61.06,
+          "major_faults": 0,
+          "rss_kib": 4636760,
+          "private_kib": 4634944
+        },
+        "19": {
+          "cpu_s": 35.1,
+          "major_faults": 0,
+          "rss_kib": 5023108,
+          "private_kib": 1373912
+        }
+      },
+      "boot_s": 53.43964878190309,
+      "journal": [
+        "mochid: attempt kind=agent:resolve ws=kraken-land7 gen=0 gate_ms=1 rows_ms=0 prep_ms=0 plan_ms=35776 branch=- where=child",
+        "mochid: request id=0 kind=agent:resolve ws=kraken-land7 ms=35919 rss_start_mb=4448 peak_mb=4526 grow_mb=77 concurrent=1 path=hot queue_ms=35780 plan_ms=35777 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+      ],
+      "pool": 1,
+      "clients": 1,
+      "land_memory_cap_mib": 8192,
+      "hard_ms": 1800000,
+      "receipt": {
+        "ok": true,
+        "change": 795,
+        "flags": [
+          "clean"
+        ],
+        "exit": 0,
+        "resolved": [
+          "L778"
+        ],
+        "open": []
+      }
+    },
+    "rpc794": {
+      "binary_sha256": "175b349e15dc4d32b6cd121d8969865d82c7d7253c53f48944becae7c926ea2b",
+      "request_sha256": "4f0df68fd087f553ea8c74b0cafe60d5f092da44e8dc3f034a6bf2288874af91",
+      "seed_sha256": {
+        "objects": "8db3346e21509350a47c70f63740cc8d36926edda90e16bba4877f0f00915648",
+        "log": "0c4cc38aa51db2fd4a4abd6dddcffeab5bb209733ae7ce0f1af29dd6b9fafcf6"
+      },
+      "plan_ms": 17818,
+      "http_seconds": 18.749769678805023,
+      "reply_bytes": 19317,
+      "reply_sha256": "85a6b978c2e58cb4678a0ff22d53359253f3cc9aaff782e2f1d60c52b967dece",
+      "final_sha256": {
+        "objects": "3a987520006bd3589525f46243821ca04a13dbf5d51b39a8dc8160d09325135f",
+        "log": "5d21cb7264d28d52ec55af31028d14362d4d4ceb607b8a7dccd5f10da70b20a7"
+      },
+      "processes": {
+        "6": {
+          "cpu_s": 48.21,
+          "major_faults": 0,
+          "rss_kib": 4634508,
+          "private_kib": 4616628
+        },
+        "19": {
+          "cpu_s": 17.46,
+          "major_faults": 0,
+          "rss_kib": 5076408,
+          "private_kib": 1425648
+        }
+      },
+      "boot_s": 44.50795453507453,
+      "journal": [
+        "mochid: attempt kind=agent:land ws=kraken-land7 gen=0 gate_ms=1 rows_ms=0 prep_ms=0 plan_ms=17818 branch=- memo_in=0 memo_out=0 memo_common_keys=0 where=child",
+        "mochid: request id=0 kind=agent:land ws=kraken-land7 ms=17958 rss_start_mb=4446 peak_mb=4525 grow_mb=78 concurrent=1 path=hot queue_ms=17821 plan_ms=17819 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+      ],
+      "pool": 1,
+      "clients": 1,
+      "land_memory_cap_mib": 8192,
+      "hard_ms": 1800000,
+      "receipt": {
+        "ok": true,
+        "change": 795,
+        "flags": [
+          "clean"
+        ],
+        "exit": 0
+      }
+    },
+    "resolve794": {
+      "binary_sha256": "175b349e15dc4d32b6cd121d8969865d82c7d7253c53f48944becae7c926ea2b",
+      "request_sha256": "29f032ba5f254fe6363ebf4c306bcc761ef1f5fd9b86cdbc52a85def3846eb1a",
+      "seed_sha256": {
+        "objects": "8db3346e21509350a47c70f63740cc8d36926edda90e16bba4877f0f00915648",
+        "log": "0c4cc38aa51db2fd4a4abd6dddcffeab5bb209733ae7ce0f1af29dd6b9fafcf6"
+      },
+      "plan_ms": 27636,
+      "http_seconds": 28.87660276889801,
+      "reply_bytes": 19360,
+      "reply_sha256": "c675a9c2769aae0e26c844e3d3a89f81919dcf66adb7bc53e42d0cf3f1589f5e",
+      "final_sha256": {
+        "objects": "f796b39ae9551b64b190f1bbb9b194248bab6211192c22d51afff467291e05db",
+        "log": "d71e68d938dc4024010e2a5d66355e4394fbe8fe03558238c30df5c1e83abeab"
+      },
+      "processes": {
+        "6": {
+          "cpu_s": 72.69,
+          "major_faults": 0,
+          "rss_kib": 4636904,
+          "private_kib": 4618596
+        },
+        "19": {
+          "cpu_s": 26.09,
+          "major_faults": 0,
+          "rss_kib": 5027948,
+          "private_kib": 1380960
+        }
+      },
+      "boot_s": 67.03446072572842,
+      "journal": [
+        "mochid: attempt kind=agent:resolve ws=kraken-land7 gen=0 gate_ms=1 rows_ms=0 prep_ms=0 plan_ms=27636 branch=- memo_in=0 memo_out=0 memo_common_keys=0 where=child",
+        "mochid: request id=0 kind=agent:resolve ws=kraken-land7 ms=27838 rss_start_mb=4446 peak_mb=4526 grow_mb=80 concurrent=1 path=hot queue_ms=27647 plan_ms=27637 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+      ],
+      "pool": 1,
+      "clients": 1,
+      "land_memory_cap_mib": 8192,
+      "hard_ms": 1800000,
+      "receipt": {
+        "ok": true,
+        "change": 795,
+        "flags": [
+          "clean"
+        ],
+        "exit": 0,
+        "resolved": [
+          "L778"
+        ],
+        "open": []
+      }
+    }
+  },
+  "full_rpc_reply_objects_log_mismatches": 0,
+  "legacy_isolated_843_plus_only_early_helpers": {
+    "before": {
+      "binary_sha256": "3cc0d97d18759ddbc6c5149a7f7df16ff7acb966bb3e2c0758864e285f437409",
+      "seconds": 167.5213954532519,
+      "phases_ms": {
+        "load (setup)": 45398,
+        "viewFilesB target (setup)": 645,
+        "header graph (setup)": 269,
+        "prepReq": 6,
+        "hot gate": 0,
+        "TabI.build (setup)": 276,
+        "whole raw planner + plan encode": 116634,
+        "repair guard + plan encode": 4008
+      },
+      "peak_rss_kib": 5186476
+    },
+    "after": {
+      "binary_sha256": "839e5b71d700fb563a527478ed0718fd8b3e46d487865f26648160e9eebcae4a",
+      "seconds": 80.17603588523343,
+      "phases_ms": {
+        "load (setup)": 52364,
+        "viewFilesB target (setup)": 645,
+        "header graph (setup)": 276,
+        "prepReq": 6,
+        "hot gate": 0,
+        "TabI.build (setup)": 256,
+        "whole raw planner + plan encode": 22054,
+        "repair guard + plan encode": 4288
+      },
+      "peak_rss_kib": 5190396
+    },
+    ".raw.plan": {
+      "bytes": 278673,
+      "sha256": "5dddd6864c6fb6c1da57879621fcd9ee0f21ddaccdb62afda3ee467fe7954972"
+    },
+    ".guard.plan": {
+      "bytes": 1308,
+      "sha256": "60440873cb60a18cade77fe1a18ae1cd625eeeafc320ff93a5227a7c32382415"
+    },
+    "mismatches": 0,
+    "raw_plan_speedup": 5.288564432755963,
+    "raw_plan_reduction_percent": 81.09127698612755,
+    "guard_reason": "Replayed added files would introduce directory-tree conflicts on later main804; the same1308-byte refusal in both arms."
+  },
+  "new_proofs": [
+    "ReportEarly.showWith_eq",
+    "ReportEarly.staleWith_eq",
+    "ReportEarly.reportWith_eq",
+    "reportJ_eq_early",
+    "landEvents_eq_early"
+  ],
+  "axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+  ],
+  "new_assumptions": [],
+  "existing_statement_and_spec_definition_edits": 0,
+  "source_audit": "Cli843 bytes reconstruct exactly after deleting only the new helper block. No other existing Mochi core source edited; new helpers enter compiler substitution before old callers.",
+  "gates861": {
+    "native_jobs": 954,
+    "default_jobs": 515,
+    "profiler_jobs": 637,
+    "remote_commands": 42,
+    "retry": "PASS",
+    "crash": "60 edits,62 attempts,3 daemon kills,6 quiet checks, no duplicate/missing acknowledged landing",
+    "limits": "PASS",
+    "no_sorry_text": 0,
+    "no_sorry_scope": [
+      "spec",
+      "machine",
+      "tools",
+      "viewer"
+    ],
+    "tcb_entries": 74,
+    "tcb_files": 92,
+    "linked_call_check": "fixed PASS; frozen843 expected FAIL",
+    "board_items": 235
+  },
+  "concurrency_control_decision": "The full804 single-child land already takes1200.239s of planning with1192.16 sampled child CPU seconds and0 replans. Concurrency is unnecessary to reproduce the gap; do not spend shared-machine resources on11 heavy children just to explain a reduced-read benchmark. Historical concurrency can still contribute; it was not measured.",
+  "publication_base": 874,
+  "final_refresh": {
+    "from": 861,
+    "to": 874,
+    "changed_only_peer_board_items": true,
+    "gated_core_entrypoint_tcb_test_hashes_unchanged": true
+  }
+}

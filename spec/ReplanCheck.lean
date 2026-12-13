@@ -125,6 +125,8 @@ def capture (store out : String) : IO UInt32 := do
   let .ok st := FState.loadB ob lb | throw (IO.userError "capture load")
   let some base := st.main.back? | throw (IO.userError "capture empty main")
   let some files := viewFilesB st.headView | throw (IO.userError "capture files")
+  unless files.any (fun f => f.1 == ["coord", "tasks.json"]) do
+    throw (IO.userError "capture needs a production prefix before the per-item board split; supply frozen requests for newer stores")
   IO.FS.createDirAll out
   let baseBytes := (Base.change base).render.toUTF8
   let aFiles := files.map fun (p, b) =>

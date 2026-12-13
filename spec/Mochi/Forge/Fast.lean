@@ -172,6 +172,73 @@ def serveSt (q : Query) (st : FState) : List Action :=
   let src := Thin.srcOfT st
   [say (encode (if usesIx q then answerIx src (ownerIx src) q else answer src q) ++ "\n")]
 
+/-! ## A main with no flattening has no answer to give (C27-R-forge-files-null)
+
+`answer` is total, so every query gets a value even when `main`'s tree has no
+flattening -- and the values it then gives are indistinguishable from real ones.
+Measured on head, 2026-12-13, with one tree conflict on `main` (699's shape):
+`files` answers `null`, `conflicts` and `raws` answer `[]`, `tree` answers null
+entries, `histories` one empty entry, `history p` an empty history, and
+`blame p` and `raw p` answer `noFile` for a path that IS on main -- every one
+of them with **exit 0**. So a consumer that checks the exit code, or that reads
+`[]` as "nothing to do", is silently wrong for as long as the conflict is open;
+on 2026-12-13 that was hours. `changes` and `change i` do not read the tree and
+answer the same either way.
+
+`answer` and `serveSt` are what the forge's equalities are stated about
+(`answer_files`, `answer_conflicts`, `serveSt_eq`, `serveF_eq`, `serveC_eq`), so
+none of them moves: `serveStE` is a new function that is `serveSt` wherever
+`main` flattens (`serveStE_eq_serveSt`) and an error where it does not
+(`serveStE_err`). The answers that are legitimately empty -- `conflicts` on a
+main whose re-created inode is no longer in its tree (`Repo.mem_conflicts`,
+`conflicts_nil`) -- flatten, so they are unaffected, and the error is a
+different action from any answer, so it cannot be read as one
+(`serveStE_ne_of_files_nil`).
+-/
+
+/-- The queries whose answer is read off `main`'s flattened tree. -/
+def needsTree : Query → Bool
+  | .changes | .change _ => false
+  | _ => true
+
+/-- What a query that needs the tree answers when `main` has no flattening. -/
+def noTreeMsg : String :=
+  "error: main's tree has no flattening, so this cannot be answered: a path has two " ++
+    "entries, a file has no single place, or a removed directory still has live files " ++
+    "under it (`mochi conflicts` names them)\n"
+
+/-- `serveSt`, except that a query read off the tree fails when `main` has no
+flattening, instead of answering null or empty as if it did. -/
+def serveStE (q : Query) (st : FState) : List Action :=
+  if needsTree q && (files (Thin.srcOfT st)).isNone then [.err noTreeMsg] else serveSt q st
+
+/-- **Nothing else moves.** Where `main` flattens, or the query does not read the
+tree, `serveStE` is `serveSt`, so every answer that is legitimately empty or null
+is exactly the answer it was before. -/
+theorem serveStE_eq_serveSt (q : Query) (st : FState)
+    (h : needsTree q = false ∨ (files (Thin.srcOfT st)).isSome = true) :
+    serveStE q st = serveSt q st := by
+  unfold serveStE
+  rcases h with h | h
+  · simp [h]
+  · cases hf : files (Thin.srcOfT st) with
+    | none => simp [hf] at h
+    | some _ => simp [hf]
+
+/-- And a query that needs the tree fails when there is no flattening. -/
+theorem serveStE_err (q : Query) (st : FState) (hq : needsTree q = true)
+    (hf : files (Thin.srcOfT st) = none) : serveStE q st = [.err noTreeMsg] := by
+  simp [serveStE, hq, hf]
+
+/-- The failure is **not** one of the answers: a `main` with no flattening and a
+`main` with no files do not reply alike, because the first replies with an error
+action and the second with the `files` answer. -/
+theorem serveStE_ne_of_files_nil (st su : FState)
+    (hst : files (Thin.srcOfT st) = none) (hsu : (files (Thin.srcOfT su)).isSome = true) :
+    serveStE .files st ≠ serveStE .files su := by
+  rw [serveStE_err .files st rfl hst, serveStE_eq_serveSt .files su (Or.inr hsu)]
+  simp [serveSt, say]
+
 /-- With the whole objects file and log: `Api.serve`, fast (`serveF_eq`). -/
 def serveF (q : Query) (o l : Bytes) : List Action :=
   match FState.load o l with
@@ -202,6 +269,23 @@ def shellServe (q : Query) (d : CDisk) : List CAct :=
   match serveC q d.head d.log none with
   | [.needObjects] => serveC q d.head d.log (some d.objs)
   | acts => acts
+
+/-- `serveC` through the same guard (`serveCE_eq_serveC` where `main` flattens). -/
+def serveCE (q : Query) (ck log : Bytes) (objs : Option Bytes) : List CAct :=
+  match loadC ck log objs with
+  | .needObjects => [.needObjects]
+  | .err e => [.act (.err (e ++ "\n"))]
+  | .ok st _ _ => (serveStE q st).map .act
+
+theorem serveCE_eq_serveC (q : Query) (ck log : Bytes) (objs : Option Bytes)
+    (h : ∀ st t u, loadC ck log objs = .ok st t u →
+      needsTree q = false ∨ (files (Thin.srcOfT st)).isSome = true) :
+    serveCE q ck log objs = serveC q ck log objs := by
+  unfold serveCE serveC
+  split
+  · rfl
+  · rfl
+  · next st t u he => rw [serveStE_eq_serveSt q st (h st t u he)]
 
 /-! ### A checkpointed state reads as the same source -/
 

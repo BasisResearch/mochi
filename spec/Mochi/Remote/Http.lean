@@ -141,6 +141,14 @@ def forgeResponse : Resp → Bytes
   | .fail m => response 500 "text/plain; charset=utf-8" m.toUTF8.toList
   | .store .. => response 500 "text/plain; charset=utf-8" []
 
+/-- **An error action is an error status**: a reply of one `.err` renders as a
+500 whose body is the reason. What makes a forge query that cannot be answered
+an error on the wire and not a 200 with null or `[]` in it
+(C27-R-forge-files-null, `Flat.noTreeReply`). -/
+theorem forgeResponse_err (m : String) :
+    forgeResponse (.acts [.err m]) = response 500 "text/plain; charset=utf-8" m.toUTF8.toList := by
+  simp [forgeResponse]
+
 /-- The HTTP response for a route's reply. -/
 def render : Route → Resp → Bytes
   -- in the request's version byte: `encodeResp r` for a request of this version

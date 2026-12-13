@@ -513,8 +513,11 @@ def forge (qs : List String) : IO UInt32 := do
     (← IO.getStderr).putStr "error: no .mochi here (run `mochi init`)\n"; return 1
   let ck := (← readArr (inStore Mochi.Crash.headF)).toList
   let make : Bytes → Bytes → Option Mochi.Crash.Batch × List Action × List ByteArray := fun co cl =>
-    let acts := match Mochi.Forge.Fast.serveC q ck cl none with
-      | [.needObjects] => Mochi.Forge.Fast.serveC q ck cl (some co)
+    -- `serveCE`, not `serveC`: a query read off main's flattened tree fails when
+    -- main has no flattening, instead of answering null or empty as if it did
+    -- (`Forge.Fast.serveCE_eq_serveC`: it is `serveC` wherever main flattens).
+    let acts := match Mochi.Forge.Fast.serveCE q ck cl none with
+      | [.needObjects] => Mochi.Forge.Fast.serveCE q ck cl (some co)
       | acts => acts
     let plain := acts.filterMap fun a => match a with | .act x => some x | _ => none
     let (b, m) := Mochi.Crash.batchOf plain

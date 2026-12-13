@@ -11,7 +11,8 @@
 set -e
 R=$(cd "$(dirname "$0")/.." && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi
 T=$(mktemp -d); cd "$T"
-PID=; trap '[ -n "$PID" ] && kill $PID; rm -rf "$T"' EXIT
+PID=; TCPID=
+trap '[ -n "$PID" ] && kill $PID; [ -n "$TCPID" ] && kill -9 $TCPID 2>/dev/null; rm -rf "$T"' EXIT
 fail() { echo "FAIL: $1"; exit 1; }
 PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT
 
@@ -205,6 +206,38 @@ wait $VPID 2>/dev/null || true
 [ $rc = 1 ] || fail "newer-server reply exit $rc: $o"
 case "$o" in *"upgrade your mochi client"*) ;; *) fail "a client behind the server is not told to upgrade: $o" ;; esac
 echo "protocol versions: old clients and old servers are told which side to upgrade"
+# C27-R-forge-files-null: a main with no flattening has no answer to give over
+# HTTP either. mochid refuses to *create* one -- the pre-WAL flattenability
+# guard (C27-R-tree-dup) answers "this change would introduce directory-tree
+# conflicts ... nothing was changed" -- so this serves a store already in that
+# state, which is what production was for hours on 2026-12-13, and checks the
+# forge replies with an error status instead of null, [] or "noFile" and a 200.
+mkdir -p TC/src
+printf 'base\n' > TC/src/a.txt
+(cd TC && $M init >/dev/null && $M snapshot --agent setup src >/dev/null)
+(cd TC && $M workspace new A --base 1 >/dev/null && $M workspace new B --base 1 >/dev/null)
+printf 'hello\n' > TC/ws/A/x.txt
+(cd TC && $M land A >/dev/null)
+cp TC/ws/A/x.txt TC/ws/B/x.txt        # the rule this breaks: never byte-copy between workspaces
+set +e; (cd TC && $M land B >/dev/null 2>&1); set -e
+(cd TC && $M conflicts) | grep -q "tree conflict" || fail "no tree conflict to serve"
+TCPORT=$((PORT + 1)); TCURL=http://127.0.0.1:$TCPORT
+(cd TC && exec "$B/mochid" serve --port $TCPORT) > tc.log 2>&1 & TCPID=$!
+for i in $(seq 100); do curl -s -o /dev/null $TCURL/api 2>/dev/null && break; sleep 0.1; done
+for q in files conflicts tree histories raws bundle blame/a.txt raw/a.txt history/a.txt search/base; do
+  c=$(curl -s -o /dev/null -w '%{http_code}' "$TCURL/api/forge/$q")
+  [ "$c" = 500 ] || fail "forge $q on a main with no flattening answered $c, expected 500"
+done
+curl -s "$TCURL/api/forge/files" | grep -q "no flattening" || fail "the 500 does not say why"
+# the two queries that do not read the tree still answer
+for q in changes change/1; do
+  c=$(curl -s -o /dev/null -w '%{http_code}' "$TCURL/api/forge/$q")
+  [ "$c" = 200 ] || fail "forge $q answered $c, expected 200"
+done
+curl -sf "$TCURL/api/forge/changes" | grep -q '"changes"' || fail "forge changes over HTTP"
+kill -9 $TCPID 2>/dev/null; TCPID=
+echo "forge over HTTP: a main with no flattening is an error status that says why, not a 200 with null"
+
 # client upgrades (mochi upgrade, MOCHI_AUTO_UPGRADE): once, not per daemon mode
 [ -n "$DAEMON" ] || sh "$R/tools/remote/upgrade_test.sh" | sed 's/^PASS$/client upgrades: ok/'
 [ -n "$DAEMON" ] || sh "$R/tools/remote/keepmodes_test.sh" | sed 's/^PASS$/mirror keeps modes: ok/'
