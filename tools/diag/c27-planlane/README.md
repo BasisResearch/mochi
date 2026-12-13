@@ -53,3 +53,34 @@ lines.
 
 Both scripts start the daemon in `OUT` on port 7999 (`7998` for the probe);
 `PORT=` overrides. Give `OUT` a new directory each time.
+
+## Choosing `--plan-pool`
+
+```sh
+tools/diag/c27-planlane/poolsweep.sh BINARY seed OUT [POOLS...]     # default 4 8 12 16
+```
+
+It runs the same rounds at each pool size and prints one table: round time, the
+round's `memory.current` high-water mark (shared pages counted once — what the
+service's `MemoryMax` actually enforces), the summed RSS of the daemon and its
+planning children (an upper bound that double-counts what a fork shares), the
+daemon's own `peak_mb`, how many candidates were replanned, and whether the store
+bytes moved. Each round runs in its own cgroup, so its figures are its own rather
+than a running maximum, and the sampling starts after `mochid flags-table` has
+exited so the one-off table build is not counted.
+
+**Read the rounds for what they measure.** `wsnew9` and `wsnew20` are *throughput*:
+a `workspace new` on a single head is answered from the head texts without the
+machine and **without forking a planner child** (`wsNewOnB_eq`), so those rounds say
+nothing at all about what a pool costs in memory. `conflicts:N` is the memory round:
+`conflicts` is the cheapest request that does fork, so N of them concurrently is N
+planning children at once. `poolsweep.sh` writes `conflicts:pool` as "as many as the
+pool allows", which saturates it. `mixed9` shows head-of-line blocking and is
+dominated by the expensive request's cap, so it is near-useless for pool sizing —
+it is in the default set for completeness, not for the decision.
+
+Useful knobs: `MEMMAX` (each round's scope limit), `MIXCAP` (`--land-hard-ms` for
+the rounds with an expensive request; the request does not finish on today's store
+either way, so a short cap gives the same shape in a tenth of the time — set
+`600000` for production's default), `ROUNDS`, and `POOLS`. A 20-request round needs
+the admission limit raised past `Limits.lands`, which the sweep does with `--lands`.

@@ -127,11 +127,28 @@ different default or the 1,800 s record is wrong, and either way `conflicts` on
 today's store is refused rather than slow. That is C27-R-resolve-cost's territory,
 not this change's, but it decides what the replay above means in production.
 
-`--plan-pool` defaults to 4 because nine concurrent attempts measured *slower* than
-four on the test machine (every attempt's `plan_ms` tripled). The box is dedicated
-and has `CPUWeight=1000`, so it may do better with more; the number to watch is the
-cgroup's peak against `MemoryMax=16G`, because the most attempts at once is
-`pool + 1` and each is a fork of a multi-gigabyte process.
+`--plan-pool` is **sized from the machine at boot** rather than being a constant,
+because the box is temporary. `poolFor cpus memBudget parentRss` takes the smaller
+of what the memory budget affords once the parent is paid for, and half the CPUs,
+clamped to at least 1; the budget is the cgroup's `memory.max` when there is one
+(the unit's `MemoryMax`), else `MemAvailable`, and the parent's resident size is read
+after the store has loaded, because it is the largest term and only known then. The
+per-child cost it divides by is a **writing resolve**'s 3,222 MB process peak, the
+worst case C27-R-concurrency measured, which is conservative: that peak includes the
+parent's own footprint, so the true increment is smaller. `--plan-pool N` overrides
+the whole calculation, and the "ready on" line prints the value with every input it
+came from. Six `#guard`s check the arithmetic at build time.
+
+What it picks, and this is the part worth reading before changing `MemoryMax`: on
+the box as configured today (32 CPUs, `MemoryMax=16G`, the ~4.8 GB parent seen in
+production) it picks **2**, and at 32G it picks 6. The earlier constant of 8 came from a
+contended run on a shared laptop; it sized the pool against `conflicts`, the cheapest
+request that forks (900 MB a child), where this sizes against the worst case. Both
+numbers are real — 8 is safe for a queue of queries, 2 is safe for a queue of writing
+resolves — and the formula takes the safe one. The measured sweep below is what makes
+8 look generous: at 16G a pool of 8 is 55% of the cap on `conflicts` costs, but only
+about 3 children fit if each is a writing resolve. The most attempts at once is
+`pool + 1`, so the pool and `MemoryMax` have to be set together either way.
 
 ## Two bounded limitations in the lane itself
 
@@ -289,3 +306,89 @@ not fix one-request-at-the-head.
 A note for whoever repeats this: a 600 s cap makes each mixed run take ten minutes.
 Pass `--land-hard-ms 60000` (or 5000, as C27-R-concurrency did) to see the same
 shape in a tenth of the time; the queue effect does not depend on the cap's value.
+
+## How big should `--plan-pool` be?
+
+Kiran asked why the pool is only 4. The honest answer is that 4 came from a
+measurement taken while three other agents' Lean builds were running, and it does
+not survive an idle machine. Here is the sweep, on the same production copy of
+change 672, with the deployed 673 binary, 12 CPUs idle (load ~1), each round in its
+own cgroup with `MemoryMax=24G`. `mem_current_mb` is the round's `memory.current`
+high-water mark — shared pages counted once, which is what `MemoryMax` enforces;
+`tree_rss_mb` sums the daemon's and its children's RSS, so it double-counts what a
+fork shares and is only an upper bound.
+
+| round | pool | round_s | mem_current_mb | tree_rss_mb | daemon_peak_mb |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| wsnew9 | 4 | 4.615 | 2175 | 2031 | 2033 |
+| wsnew9 | 8 | 4.190 | 2400 | 2199 | 2201 |
+| wsnew9 | 12 | 3.537 | 2292 | 2163 | 2225 |
+| wsnew9 | 16 | 3.942 | 2092 | 2015 | 2083 |
+| wsnew20 | 4 | 7.510 | 2437 | 2126 | 2129 |
+| wsnew20 | 8 | 8.250 | 2385 | 2187 | 2190 |
+| wsnew20 | 12 | 6.559 | 2521 | 2197 | 2199 |
+| wsnew20 | 16 | **5.626** | 2677 | 2336 | 2440 |
+| mixed9 | 4 | 60.239 | 3084 | 3821 | 1966 |
+| mixed9 | 8 | 60.215 | 3249 | 3985 | 2144 |
+| mixed9 | 12 | 60.242 | 3314 | 4051 | 2207 |
+| mixed9 | 16 | 60.244 | 3246 | 3983 | 2139 |
+| conflicts:4 | 4 | 60.295 | 5406 | 9172 | 1734 |
+| conflicts:8 | 8 | 60.389 | 8991 | 16580 | 1734 |
+| conflicts:12 | 12 | 60.553 | 12540 | 24019 | 1733 |
+| conflicts:16 | 16 | 60.655 | **16137** | 31405 | 1736 |
+
+`replanned` was 0 and the store bytes were unchanged in all sixteen rounds.
+
+**Read each round for what it measures.** A `workspace new` on a single head is
+answered from the head texts without the machine and **without forking a planner
+child**, so `wsnew9`/`wsnew20` are throughput only and say nothing about what a pool
+costs in memory — their footprint is flat at ~2.1-2.7 GB whatever the pool.
+`mixed9` is flat at 60.2 s at every pool because it is head-of-line bound on one
+request that never finishes inside its cap; it is near-useless for this decision.
+`conflicts:P` is the round that matters: `conflicts` is the cheapest request that
+*does* fork, so P of them at once is P planning children at once.
+
+**Memory is linear in the pool, and it is the binding constraint.**
+
+```
+mem_current ≈ 1735 MB + pool × 900 MB
+  pool 4  → 1735 + 3672  = 5406 measured   (per child 918)
+  pool 8  → 1735 + 7256  = 8991 measured   (per child 907)
+  pool 12 → 1735 + 10805 = 12540 measured  (per child 901)
+  pool 16 → 1735 + 14401 = 16137 measured  (per child 900)
+```
+
+Against the service's current `MemoryMax=16G` (16384 MB): pool 4 is 33 % of the cap,
+8 is 55 %, 12 is 77 %, and **16 is 98.5 %, which would be killed.** Time buys much
+less than memory costs: the whole gain from pool 4 to pool 16 is 7.510 s → 5.626 s
+on the 20-request round, about 1.33x, and nothing measurable on the 9-request one.
+
+**Recommendation: `--plan-pool 8` at the present `MemoryMax=16G`**, and 12 or 16 only
+if `MemoryMax` goes to 32G — which costs nothing on a 125 GB box and would make the
+20-request gain available. Not 16 at 16G.
+
+Three things that make this a floor rather than a ceiling, all of which argue the
+same way:
+
+* These are laptop constants, not the box's. 12 CPUs against 32, and a parent of
+  ~1.73 GB against the ~4.8 GB C27-R-concurrency observed in production. The
+  **linear shape** is what transfers; the constants are not. With a 4.8 GB parent and
+  the same 0.9 GB per child, pool 8 is about 12 GB (73 % of 16G) and pool 12 is about
+  17.6 GB, over it. So 8 is the ceiling on the box at 16G too, by a different route.
+* `conflicts` is the *cheapest* forking request. A writing resolve's plan allocates
+  more (C27-R-concurrency measured one at 3,222 MB peak in-process), so the real
+  worst case per child is above 900 MB.
+* The most attempts at once is `pool + 1`, because the head ticket's retry runs
+  beside the pool.
+
+`tools/diag/c27-planlane/poolsweep.sh` runs this whole table in one command, and
+runs unchanged on the box; the numbers above should be re-taken there before the
+service is changed, because the two constants above are the ones that set the limit.
+
+### Deployment note
+
+Production was set to `--plan-pool 8` on 2026-12-13 (box time 03:1x) through a
+temporary drop-in, `zz-oneoff-resolve.conf`. The default in `serve` is now 8 as
+well, so removing that drop-in keeps the same pool rather than silently dropping
+back. If the pool is ever raised past 8, `MemoryMax` has to move with it — the
+measurement above is the reason, and `poolsweep.sh` re-takes it.

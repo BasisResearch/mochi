@@ -295,9 +295,10 @@ structure Daemon where
   /-- ids for planning attempts, kept apart from `nextId` so the journal's request
   ids still count requests -/
   nextAttempt : IO.Ref Nat
-  /-- planning attempts allowed at once: `--plan-pool` (the children are forks of a
-  multi-gigabyte process, so this, not `Limits.lands`, bounds planning memory) -/
-  pool : Nat
+  /-- planning attempts allowed at once. A ref, not a field, because it is sized at
+  boot from the machine (`poolFor`) once the parent's resident size is known, which
+  is only after the store has loaded. `--plan-pool N` sets it before boot instead. -/
+  pool : IO.Ref Nat
   /-- planning attempts started and not yet finished, for `pool` -/
   running : Std.Mutex Nat
   /-- the planner family the worker used to interpret the machine (`mkOfResolveCT d.prov`),
@@ -607,11 +608,115 @@ def stepWith (s : DStateT) (now : Nat) (req : ReqB) (p : Plan) : Option DStateT 
 
 /-! ### Planning attempts off the commit lane -/
 
+/-! ### Sizing the planning pool from the machine (C27-R-planlane)
+
+The box this daemon runs on is temporary, so the pool is not a constant: it is
+computed at boot from the CPUs and the memory this process may actually use, against
+costs measured on a production copy. `--plan-pool N` overrides the whole calculation,
+and the "ready on" line prints the value and every input it came from. -/
+
+/-- Bytes one planning child may add, worst case. C27-R-concurrency measured a
+**writing resolve**'s plan at a 3,222 MiB process peak, and this takes that whole
+peak as the per-child increment. That is deliberately conservative — the peak
+includes the parent's own footprint, so the true increment is smaller — and
+conservative is the direction to be wrong in when the consequence is the cgroup
+killing the daemon. For scale, the cheapest request that forks at all, `conflicts`,
+measured 900 MB per child. -/
+def planChildBytes : Nat := 3222 * 1048576
+
+/-- The percentage of the memory budget the parent and its planning children may
+take between them. The rest is for the read path, whose indexes (`Rix`, `Flat`,
+`Bix`, `BixG`) are built on demand and are not in the parent's resident size at
+boot, and for slack. -/
+def planMemPct : Nat := 80
+
+/-- The pool to use when `--plan-pool` is absent: the smaller of what the memory
+budget affords once the parent is paid for, and half the CPUs — the commit lane, the
+read tasks and the watchdog need the other half. At least 1, so a machine too small
+for even one speculative plan still serves (that one attempt is the request's own
+plan, which the serial worker would have computed anyway).
+
+`Nat` subtraction truncating at zero is load-bearing: on a machine whose budget the
+parent alone exceeds, `byMem` is 0 and the clamp gives 1. -/
+def poolFor (cpus memBudget parentRss : Nat) : Nat :=
+  let forPlanning := memBudget * planMemPct / 100
+  let byMem := (forPlanning - parentRss) / planChildBytes
+  max 1 (min byMem (cpus / 2))
+
+-- The box today: 32 CPUs, the service's `MemoryMax=16G`, and the ~4.8 GB parent
+-- C27-R-concurrency observed in production. The worst-case per-child cost is what
+-- makes this small; at 32G it is 6.
+#guard poolFor 32 (16 * 1073741824) (4800 * 1048576) == 2
+#guard poolFor 32 (32 * 1073741824) (4800 * 1048576) == 6
+-- Half the CPUs is deliberate on an SMT machine: `/proc/cpuinfo` counts logical
+-- CPUs, so half of them is about the physical core count, and a planning child is
+-- CPU-bound. 12 here stands for a 12-logical-CPU machine under a 24G limit.
+#guard poolFor 12 (24 * 1073741824) (1735 * 1048576) == 5
+-- Half the CPUs binds on a large-memory machine.
+#guard poolFor 64 (512 * 1073741824) (5000 * 1048576) == 32
+-- A machine whose budget the parent alone exceeds still serves, with one attempt.
+#guard poolFor 2 (2 * 1073741824) (1735 * 1048576) == 1
+#guard poolFor 1 (64 * 1073741824) (1000 * 1048576) == 1
+
+/-- This process's cgroup v2 path (the `0::` line of `/proc/self/cgroup`). -/
+def cgroupPath : IO (Option String) := do
+  try
+    let s ← IO.FS.readFile "/proc/self/cgroup"
+    for l in s.splitOn "\n" do
+      match l.splitOn ":" with
+      | ["0", "", p] => return some p.trimAscii.toString
+      | _ => pure ()
+    return none
+  catch _ => return none
+
+/-- A `/sys/fs/cgroup` file of this cgroup, as a number; none when it is absent,
+unreadable or the literal `max`. -/
+def cgroupNat (name : String) : IO (Option Nat) := do
+  let some cg ← cgroupPath | return none
+  try
+    return (← IO.FS.readFile s!"/sys/fs/cgroup{cg}/{name}").trimAscii.toString.toNat?
+  catch _ => return none
+
+/-- The memory this process may use, and where the number came from: the cgroup's
+`memory.max` (the unit's `MemoryMax`) when there is one, else `MemAvailable`. -/
+def memBudget : IO (Option (Nat × String)) := do
+  if let some n ← cgroupNat "memory.max" then
+    return some (n, "cgroup memory.max")
+  try
+    let s ← IO.FS.readFile "/proc/meminfo"
+    for l in s.splitOn "\n" do
+      if l.startsWith "MemAvailable:" then
+        if let some kb := ((l.splitOn " ").filter (· != ""))[1]?.bind String.toNat? then
+          return some (kb * 1024, "MemAvailable")
+  catch _ => pure ()
+  return none
+
+/-- The CPUs this process may use, and where from: the cgroup's `cpu.max` quota
+(`QUOTA PERIOD`, rounded up) when there is one, else the `processor` lines of
+`/proc/cpuinfo`. -/
+def cpuCount : IO (Nat × String) := do
+  if let some cg ← cgroupPath then
+    try
+      let t := (← IO.FS.readFile s!"/sys/fs/cgroup{cg}/cpu.max").trimAscii.toString
+      match (t.splitOn " ").filter (· != "") with
+      | [q, p] =>
+        if let (some q, some p) := (q.toNat?, p.toNat?) then
+          if p > 0 then return (max 1 ((q + p - 1) / p), "cgroup cpu.max")
+      | _ => pure ()
+    catch _ => pure ()
+  try
+    let s ← IO.FS.readFile "/proc/cpuinfo"
+    let n := (s.splitOn "\n").countP (·.startsWith "processor")
+    if n > 0 then return (n, "/proc/cpuinfo")
+  catch _ => pure ()
+  return (1, "unknown")
+
 /-- Take a slot of the planning pool, waiting for one. -/
 partial def poolTake (d : Daemon) : IO Unit := do
+  let cap ← d.pool.get
   let got ← d.running.atomically (m := IO) (β := Bool) do
     let n ← get
-    if n < d.pool then set (n + 1); pure true else pure false
+    if n < cap then set (n + 1); pure true else pure false
   if got then return
   IO.sleep 5
   poolTake d
@@ -1249,7 +1354,13 @@ def serve (args : List String) : IO UInt32 := do
   -- multi-gigabyte process, so this, not `Limits.lands`, is what bounds planning
   -- memory; the head ticket's retry may run beside them, so the most at once is
   -- `pool + 1`.
-  let pool := max 1 ((flagNat args "--plan-pool").getD 4)
+  --
+  -- `--plan-pool N` fixes it. Without one it is sized from the machine after boot
+  -- (`sizePool`, below the boot wait), because the box is temporary and because the
+  -- parent's resident size -- the largest term -- is only known once the store has
+  -- loaded.
+  let fixedPool := flagNat args "--plan-pool"
+  let pool ← IO.mkRef (max 1 (fixedPool.getD 1))
   let plan := fun rows kept tab => mkOfResolveCT prov rows kept tab
   let d : Daemon := { L := limitsOf args, tok := tok, load, snap, jobs, attempts, child, pub, nextGen, rowsAt, rowsM, nextAttempt, pool, running, plan, reading, nextId, active, rix, flat, bix, bixg, prov, flags, kept, tab }
   let _ ← IO.asTask (prio := .dedicated) (worker d dInitT none)
@@ -1261,11 +1372,28 @@ def serve (args : List String) : IO UInt32 := do
   let mut waited := 0
   while (← d.pub.get).isNone do
     IO.sleep 20; waited := waited + 20
+  -- The store is loaded, so the parent's resident size is known: size the planning
+  -- pool from this machine (`poolFor`) unless `--plan-pool` fixed it. Every input is
+  -- logged, so the "ready on" line says where the number came from.
+  let parentRss := (← residentBytes).getD 0
+  let (cpus, cpuSrc) ← cpuCount
+  let budget ← memBudget
+  let poolWhy ← match fixedPool with
+    | some n => pure s!"{max 1 n} (--plan-pool)"
+    | none =>
+      match budget with
+      | some (mem, memSrc) =>
+        let n := poolFor cpus mem parentRss
+        d.pool.set n
+        pure s!"{n} (sized: {cpus} cpus from {cpuSrc}, {mb mem} MB from {memSrc}, parent {mb parentRss} MB, {planMemPct}% of it for planning, {mb planChildBytes} MB per child)"
+      | none =>
+        -- nothing to size against: one attempt, which is the request's own plan
+        pure s!"1 (sized: no memory budget readable, {cpus} cpus from {cpuSrc})"
   let _ ← IO.asTask (prio := .dedicated) (watchdog d)
   let srv ← TCP.Socket.Server.mk
   srv.bind (.v4 ⟨IPv4Addr.ofParts 127 0 0 1, (parsePort args).toUInt16⟩)
   srv.listen 1024
-  logD s!"ready on 127.0.0.1:{parsePort args} (boot {waited} ms; hot paths {if d.prov then "on behind the runtime checkers (--hot)" else "off: provenance not verified"}; planning {if d.child then "in children" else "in process"}, pool {d.pool}, commit serial)"
+  logD s!"ready on 127.0.0.1:{parsePort args} (boot {waited} ms; hot paths {if d.prov then "on behind the runtime checkers (--hot)" else "off: provenance not verified"}; planning {if d.child then "in children" else "in process"}, pool {poolWhy}, commit serial)"
   acceptLoop d srv
   unlockStore lock
   return 0

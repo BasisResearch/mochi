@@ -23,6 +23,10 @@ echo "== flags-table ==" >> "$OUT/run.log"
 { time "$BIN" flags-table ; } >> "$OUT/run.log" 2>&1 \
   || { echo "replay: flags-table failed" >&2; tail -5 "$OUT/run.log" >&2; exit 1; }
 
+# flags-table has exited; start the round's peak from here so the number is
+# the daemon plus its planning children, not the one-off table build
+CG0=$(awk -F: '$1=="0"{print $3}' /proc/self/cgroup 2>/dev/null)
+echo 0 > "/sys/fs/cgroup${CG0}/memory.peak" 2>/dev/null || true
 "$BIN" serve --port "$PORT" --hot "$@" > "$OUT/daemon.out" 2> "$OUT/journal.log" &
 DPID=$!
 trap 'kill -TERM $DPID 2>/dev/null' EXIT
@@ -52,17 +56,51 @@ fire_conflicts() { local i=$1 t0 t1 code
     "$(awk -v a="$t0" -v b="$t1" 'BEGIN{printf "%.3f", b-a}')" >> "$OUT/client.log"
 }
 
+# Sample the round's real footprint while it runs: the cgroup's memory.current
+# (shared pages counted once, which is what MemoryMax enforces) and the summed
+# RSS of the daemon and its planning children (an upper bound that double-counts
+# what a fork shares). No reset needed: this only looks at the round itself.
+CGD=$(awk -F: '$1=="0"{print $3}' /proc/self/cgroup 2>/dev/null)
+( maxcur=0; maxrss=0
+  while kill -0 $DPID 2>/dev/null; do
+    cur=$(cat "/sys/fs/cgroup${CGD}/memory.current" 2>/dev/null || echo 0)
+    [ "$cur" -gt "$maxcur" ] 2>/dev/null && maxcur=$cur
+    rss=$(( $(awk '{print $24}' /proc/$DPID/stat 2>/dev/null || echo 0) ))
+    for t in /proc/$DPID/task/*/children; do
+      [ -r "$t" ] || continue
+      for cp in $(cat "$t" 2>/dev/null); do
+        case "$cp" in ''|*[!0-9]*) continue;; esac
+        rss=$(( rss + $(awk '{print $24}' /proc/$cp/stat 2>/dev/null || echo 0) ))
+      done
+    done
+    [ "$rss" -gt "$maxrss" ] 2>/dev/null && maxrss=$rss
+    echo "$maxcur $maxrss" > "$OUT/.mem"
+    sleep 0.1
+  done ) &
+MEMSAMP=$!
 START=$(date +%s.%N)
 PIDS=()
 case "$MIX" in
   wsnew9) for i in $(seq 0 8); do fire_wsnew "$i" & PIDS+=($!); done ;;
   mixed9) fire_conflicts 0 & PIDS+=($!); sleep 0.3; for i in $(seq 1 8); do fire_wsnew "$i" & PIDS+=($!); done ;;
   mixed9last) for i in $(seq 1 8); do fire_wsnew "$i" & PIDS+=($!); done; sleep 0.3; fire_conflicts 0 & PIDS+=($!) ;;
+  wsnew20) for i in $(seq 0 19); do fire_wsnew "$i" & PIDS+=($!); done ;;
+  conflicts:*) # N concurrent `conflicts`, the cheapest request that actually
+    # forks a planner child, so this is the round that shows what a pool of
+    # P costs in memory: P children planning at once
+    for i in $(seq 1 "${MIX#conflicts:}"); do fire_conflicts "$i" & PIDS+=($!); done ;;
   *) echo "replay: unknown mix $MIX" >&2; exit 2 ;;
 esac
 wait "${PIDS[@]}"
 END=$(date +%s.%N)
 ROUND=$(awk -v a="$START" -v b="$END" 'BEGIN{printf "%.3f", b-a}')
+# the whole round's footprint, parent plus every planning child, as the
+# service's MemoryMax sees it (cgroup v2 memory.peak; - when not in one)
+CG=$(awk -F: '$1=="0"{print $3}' /proc/self/cgroup 2>/dev/null)
+CGPEAK=$(awk '{printf "%d", $1/1048576}' "/sys/fs/cgroup${CG}/memory.peak" 2>/dev/null || echo -)
+read MAXCUR MAXRSS < "$OUT/.mem" 2>/dev/null || { MAXCUR=0; MAXRSS=0; }
+kill -KILL $MEMSAMP 2>/dev/null || true
+[ -n "$CGPEAK" ] || CGPEAK=-
 
 sleep 2
 kill -KILL $DPID 2>/dev/null || true
@@ -73,6 +111,9 @@ after_l=$(sha256sum < "$OUT/.mochi/log" | cut -d' ' -f1)
 {
   echo "mix $MIX"
   echo "round_s $ROUND"
+  echo "round_mem_current_mb $(( MAXCUR / 1048576 ))"
+  echo "round_tree_rss_mb $(( MAXRSS * 4096 / 1048576 ))"
+  echo "cgroup_peak_mb $CGPEAK"
   echo "store_unchanged $([ "$before_o" = "$after_o" ] && [ "$before_l" = "$after_l" ] && echo yes || echo NO)"
   echo "objects_sha256 $after_o"
   echo "log_sha256 $after_l"
