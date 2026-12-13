@@ -45,6 +45,26 @@ def measure (f : Unit → Plan) : IO (Encoded × Nat × Nat) := do
   let .ok () ← IO.wait sampler | throw (IO.userError "memory sampler failed")
   return (p, max after (← peak.get) - before, elapsed)
 
+def measureEncoded (f : Unit → Encoded) : IO (Encoded × Nat × Nat) := do
+  let before ← memoryKB "VmRSS:"
+  let peak ← IO.mkRef before
+  let active ← IO.mkRef true
+  let sampler ← IO.asTask (do
+    while ← active.get do
+      peak.set (max (← peak.get) (← memoryKB "VmRSS:"))
+      IO.sleep 1) .dedicated
+  let start ← IO.monoMsNow
+  let result ← IO.mkRef (f ())
+  let p ← result.get
+  let after ← memoryKB "VmRSS:"
+  let elapsed := (← IO.monoMsNow) - start
+  active.set false
+  let .ok () ← IO.wait sampler | throw (IO.userError "memory sampler failed")
+  return (p, max after (← peak.get) - before, elapsed)
+
+theorem measureEncoded_freeze (f : Unit → Plan) :
+    measureEncoded (fun _ => freeze (f ())) = measure f := rfl
+
 partial def walkB (root : System.FilePath) (rel : List String := []) : IO (List (List String × ByteArray)) := do
   let mut files := []
   for e in ← (rel.foldl (· / ·) root).readDir do
@@ -109,13 +129,33 @@ theorem referencePlan_eq (prov : Bool) (rows : Option (List (ChangeId × List Fl
           simp only [restActions, hg, ↓reduceIte, loadedItems_eq, itemsActs_eq]
         · simp only [referencePlan, hg, Bool.false_eq_true, ↓reduceIte]
 
+
+def freezeDispatchB (prov : Bool) (rows : Option (List (ChangeId × List Flag))) (now : Nat)
+    (R : Rd) (r : ReqB) (s : SnapB) : Encoded :=
+  if isAgentRead r then freeze (planReadF prov rows now R r s)
+  else if isWs r then freeze (planWsF prov rows now R r s)
+  else
+    let p := planOtherWireF prov rows now R r s
+    ⟨p.1.map (fun b => (b.objs, b.recs)), respForB version (.acts p.2.1), p.2.2⟩
+
+theorem freezeDispatchB_eq (prov : Bool) (rows : Option (List (ChangeId × List Flag))) (now : Nat)
+    (R : Rd) (r : ReqB) (s : SnapB) :
+    freezeDispatchB prov rows now R r s = freeze (dispatch prov rows now R r s) := by
+  simp only [freezeDispatchB, dispatch]
+  split
+  · rfl
+  · split
+    · rfl
+    · rw [planOtherWireF_eq]; rfl
+
+
 /-- A deliberately empty retained state: the streamed planners must obtain
 their observations from Rd, not accidentally from the reference snapshot. -/
 def checkOne (label : String) (prov : Bool) (rows : Option (List (ChangeId × List Flag)))
     (o l : ByteArray) (st : FState) (r : ReqB) : IO (Nat × Nat) := do
   let R := Rd.ofState st
   let now := 270407
-  let (got, peak, elapsed) ← measure fun _ => dispatch prov rows now R r ⟨o, l, .ok default⟩
+  let (got, peak, elapsed) ← measureEncoded fun _ => freezeDispatchB prov rows now R r ⟨o, l, .ok default⟩
   if label.startsWith "cove/" then
     IO.println s!"{label}: streamed plan ready in {elapsed} ms; peak increase {peak} kB; comparing loaded-state reference"
     (← IO.getStdout).flush

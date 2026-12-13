@@ -1,3 +1,22 @@
+import MochiMmap.ConstructorVector
+import MochiMmap.IOResultWords
+import MochiMmap.CloseRuntime
+import MochiMmap.MapHeaderSmall
+import MochiMmap.MapHeaderTiny
+import MochiMmap.MapHeaderDispatch
+import MochiMmap.MapHeaderBulkCode
+import MochiMmap.OpenInitial
+import MochiMmap.MapHeaderPrepare
+import MochiMmap.MapHeaderWords
+import MochiMmap.MmapCode
+import MochiMmap.MallocCode
+import MochiMmap.MapAllocInit
+import MochiMmap.StatResult
+import MochiMmap.StatPrepare
+import MochiMmap.OpenTag
+import MochiMmap.OpenArgs
+import MochiMmap.OpenErrno
+import MochiMmap.OpenResult
 import MochiMmap.OpenPrologue
 import MochiMmap.OpenEpilogue
 import MochiMmap.Canary
@@ -62,3 +81,45 @@ def main (args : List String) : IO Unit := do
   IO.FS.writeBinFile (dir / "open-epilogue-large.bin") ⟨(openEpilogueBytes true).toArray⟩
   IO.FS.writeBinFile (dir / "open-prologue-small.bin") ⟨(openPrologueBytes false 0 0 0 0 0 0 0 0).toArray⟩
   IO.FS.writeBinFile (dir / "open-prologue-large.bin") ⟨(openPrologueBytes true 0 0 0 0 0 0 0 0).toArray⟩
+  IO.FS.writeBinFile (dir / "open-result-small.bin") ⟨(openResultBytes false).toArray⟩
+  IO.FS.writeBinFile (dir / "open-result-large.bin") ⟨(openResultBytes true).toArray⟩
+  IO.FS.writeBinFile (dir / "open-errno-template.bin") ⟨(openErrnoBytes 0 0 0 0).toArray⟩
+  IO.FS.writeBinFile (dir / "open-args-small.bin") ⟨(openArgsBytes false).toArray⟩
+  IO.FS.writeBinFile (dir / "open-args-large.bin") ⟨(openArgsBytes true).toArray⟩
+  IO.FS.writeBinFile (dir / "open-tag-small.bin") ⟨(openTagBytes false).toArray⟩
+  IO.FS.writeBinFile (dir / "open-tag-large.bin") ⟨(openTagBytes true).toArray⟩
+  IO.FS.writeBinFile (dir / "stat-prepare-small.bin") ⟨(statPrepareBytes false).toArray⟩
+  IO.FS.writeBinFile (dir / "stat-prepare-large.bin") ⟨(statPrepareBytes true).toArray⟩
+  IO.FS.writeBinFile (dir / "stat-result-small.bin") ⟨(statResultBytes false).toArray⟩
+  IO.FS.writeBinFile (dir / "stat-result-large.bin") ⟨(statResultBytes true).toArray⟩
+
+  IO.FS.writeBinFile (dir / "malloc-args.bin") ⟨mallocArgsBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "malloc-result-small.bin") ⟨(mallocResultBytes false).toArray⟩
+  IO.FS.writeBinFile (dir / "malloc-result-large.bin") ⟨(mallocResultBytes true).toArray⟩
+  IO.FS.writeBinFile (dir / "map-alloc-init-small.bin") ⟨(mapAllocInitBytes false).toArray⟩
+  IO.FS.writeBinFile (dir / "map-alloc-init-large.bin") ⟨(mapAllocInitBytes true).toArray⟩
+  IO.FS.writeBinFile (dir / "mmap-args.bin") ⟨mmapArgsBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "mmap-result-small.bin") ⟨(mmapResultBytes false).toArray⟩
+  IO.FS.writeBinFile (dir / "mmap-result-large.bin") ⟨(mmapResultBytes true).toArray⟩
+  IO.FS.writeBinFile (dir / "map-header-prepare.bin") ⟨mapHeaderPrepareBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "map-header-last-word.bin") ⟨mapHeaderLastWordBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "map-header-first-word.bin") ⟨mapHeaderFirstWordBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "map-header-bulk-small.bin") ⟨(mapHeaderBulkBytes false).toArray⟩
+  IO.FS.writeBinFile (dir / "map-header-bulk-large.bin") ⟨(mapHeaderBulkBytes true).toArray⟩
+  IO.FS.writeBinFile (dir / "open-initial-small.bin") ⟨(openInitialBytes false).toArray⟩
+  IO.FS.writeBinFile (dir / "open-initial-large.bin") ⟨(openInitialBytes true).toArray⟩
+  IO.FS.writeBinFile (dir / "map-header-dispatch-small.bin") ⟨(mapHeaderDispatchBytes false).toArray⟩
+  IO.FS.writeBinFile (dir / "map-header-dispatch-large.bin") ⟨(mapHeaderDispatchBytes true).toArray⟩
+  IO.FS.writeBinFile (dir / "map-header-four-small.bin") ⟨(mapHeaderFourBytes false).toArray⟩
+  IO.FS.writeBinFile (dir / "map-header-four-large.bin") ⟨(mapHeaderFourBytes true).toArray⟩
+  IO.FS.writeBinFile (dir / "map-header-nonzero-small.bin") ⟨(mapHeaderNonzeroBytes false).toArray⟩
+  IO.FS.writeBinFile (dir / "map-header-nonzero-large.bin") ⟨(mapHeaderNonzeroBytes true).toArray⟩
+  IO.FS.writeBinFile (dir / "map-header-small-small.bin") ⟨(mapHeaderSmallBytes false).toArray⟩
+  IO.FS.writeBinFile (dir / "map-header-small-large.bin") ⟨(mapHeaderSmallBytes true).toArray⟩
+  IO.FS.writeBinFile (dir / "map-header-tiny-small.bin") ⟨(mapHeaderTinyBytes false).toArray⟩
+  IO.FS.writeBinFile (dir / "map-header-tiny-large.bin") ⟨(mapHeaderTinyBytes true).toArray⟩
+  IO.FS.writeBinFile (dir / "close-args.bin") ⟨closeArgsBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "io-result-ok.bin") ⟨(ioResultWordsBytes false).toArray⟩
+  IO.FS.writeBinFile (dir / "io-result-error.bin") ⟨(ioResultWordsBytes true).toArray⟩
+  IO.FS.writeBinFile (dir / "constructor-insert.bin") ⟨constructorInsertBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "constructor-load.bin") ⟨constructorLoadBytes.toArray⟩

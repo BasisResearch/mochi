@@ -1,4 +1,5 @@
 import Mochi.Foot.Iface
+import Mochi.Remote.PullB
 
 /-!
 # C27-S4-P7: streamed reads and workspaces
@@ -860,5 +861,36 @@ theorem other_part : PartSound2 isOther needOther planOtherF := by
     cases r with
     | pull n h log => cases rows <;> rfl
     | _ => exact reloadPlan_eq hl prov rows now _ F
+
+
+/-- All plan observations, retaining the reply as native wire bytes. -/
+abbrev WirePlan := Option Mochi.Crash.Batch × List Action × ByteArray
+
+def wirePlan (p : Plan) : WirePlan :=
+  (p.batch, p.server, respForB version p.reply)
+
+def planOtherWireF (prov : Bool) (rows : Option (List (ChangeId × List Flag))) (now : Nat)
+    (R : Rd) (req : ReqB) (S : SnapB) : WirePlan :=
+  match req with
+  | .other (.pull n h log) => (none, [], PullB.reply version n h log S.o S.l)
+  | _ => wirePlan (planOtherF prov rows now R req S)
+
+theorem planOtherWireF_eq (prov : Bool) (rows : Option (List (ChangeId × List Flag))) (now : Nat)
+    (R : Rd) (req : ReqB) (S : SnapB) :
+    planOtherWireF prov rows now R req S = wirePlan (planOtherF prov rows now R req S) := by
+  cases req with
+  | agent c i => rfl
+  | other r =>
+    cases r <;> try rfl
+    case pull n h log => simp [planOtherWireF, wirePlan, planOtherF, PullB.reply_eq]
+
+theorem other_wire_part (prov : Bool) (rows : Option (List (ChangeId × List Flag))) (now : Nat)
+    (R : Rd) (st F : FState) (o l : ByteArray) (req : ReqB)
+    (hon : isOther req = true) (hl : FState.loadB o l = .ok st) (hi : st.Inv)
+    (hR : R.Agrees st) (hF : FootOK2 F st (needOther R req)) :
+    planOtherWireF prov rows now R req ⟨o, l, .ok F⟩ =
+      wirePlan (daemonPlan prov rows now req ⟨o, l, .ok st⟩) := by
+  rw [planOtherWireF_eq]
+  exact congrArg wirePlan (other_part prov rows now R st F o l req hon hl hi hR hF)
 
 end Mochi.Foot

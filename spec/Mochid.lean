@@ -1,3 +1,4 @@
+import Mochi.Remote.PullB
 import Mochi.Remote.Http
 import Mochi.Remote.TextGate
 import Mochi.Remote.Proc
@@ -44,6 +45,7 @@ import Mochi.Remote.HeadCkS
 import Mochi.Remote.PlanTab
 import Mochi.Remote.PlanTabI
 import Mochi.Remote.ResolveC
+import Mochi.Remote.ReadLane
 import Mochi.Remote.PlanT
 import Mochi.Disk.Mmap
 
@@ -1076,6 +1078,7 @@ def bixgFor (d : Daemon) (S : SnapT) : IO Flat.BixG := do
 /-- A read's reply: from the flattened lines (files, conflicts, tree, raw, blame, one change; `Flat.readFl2_eq`, `Flat.readBl_eq`), the index (change list,
 history) or `planOn` (`Flat.readFl_eq`, `Rix.readIx_eq`, `readFl_other`, `readIx_other`). -/
 def readReply (d : Daemon) (now : Nat) (rt : Http.Route) (req : Req) (S : SnapT) : IO ByteArray := do
+  if let some wire := PullB.onT rt req S then return wire
   -- the reads from an index answer only forge queries (`uses_stateOnly`), which plan the
   -- same on the snapshot with no bytes (`planOn_hollow`), so they are given `S.hollow`;
   -- anything else is `readB`, the plan on the snapshot `S` stands for (`readB_eq`)
@@ -1153,6 +1156,53 @@ def withSlot (d : Daemon) (cls : Class) (act : IO Unit) : IO Bool := do
   try act finally d.load.atomically (m := IO) (β := Unit) (modify fun ld => release ld cls)
   return true
 
+/-! ### Requests that need no place in the commit order (C27-R-readlane)
+
+`Mochi.Remote.ReadLane` proves that a request whose answer leaves the generation
+where it found it **commutes** with the commit order: taking it out changes no other
+request's answer and no generation, and its own answer is the one the serial order
+gives it on the generation it read (`readOnly_outside_commit`). So such a request can
+be answered from the bundle it pinned without taking a ticket. -/
+
+/-- The agent commands whose plan is their reply and nothing else. `conflictsActs`,
+`obligationsActs` and `statusActs` are `outJ`/`say` and an exit code: no batch, no
+`event`, no file written, nothing appended. They are `ReadLane.ReadOnly`.
+
+`workspace new` is deliberately **not** here even though it has no batch: it appends
+an audit event (`event ... "workspace_new"`, an `appendAfter`), so where it sits in
+the order is observable, and 671's acceptance includes the ordered event log. It
+keeps its ticket; it no longer waits behind a `conflicts`, which is what mattered. -/
+def readOnlyCmd : Req → Bool
+  | .agent (.conflicts ..) _ | .agent (.obligations ..) _ | .agent (.status ..) _ => true
+  | _ => false
+
+/-- Answer a read-only request off the commit lane, from the bundle published when it
+was admitted. Returns false when it could not be answered that way, and the caller
+then gives it a ticket as before: no bundle yet, no child to plan in, or — the check
+worth having — a plan that writes after all. The kind says it writes nothing and
+`ReadLane.ReadOnly` is what licenses skipping the order, so the plan is tested before
+it is acted on rather than trusted; a misclassification costs a slow request its
+place in the queue, never a lost write. It takes a pool slot and a row in
+`d.attempts`, so the caps apply to it exactly as to a ticketed plan. -/
+def readOnly (d : Daemon) (c : TCP.Socket.Client) (job : Job) : IO Bool := do
+  let some P ← d.pub.get | return false
+  let (cv, ms) ← attemptIn d P job true
+  match cv with
+  | .plan _ _ p =>
+    if p.batch.isNone && p.server.isEmpty then
+      job.phase.set s!" read_ms={ms} lane=read"
+      sendCloseB c (renderB job.rt p.reply)
+      return true
+    else
+      logD s!"a request ({reqKind job.req}) was taken for read-only but its plan writes; it takes the commit lane instead"
+      return false
+  | .capped what =>
+    logD s!"a request ({reqKind job.req}) exceeded the {what} cap while being planned (in a child); refused, nothing of it was written"
+    job.phase.set s!" read_ms={ms} lane=read"
+    sendCloseB c (renderB job.rt (.fail (capRefusal job.req what ++ "(the server kept running)\n")))
+    return true
+  | _ => return false
+
 /-- One connection. -/
 def handle (d : Daemon) (c : TCP.Socket.Client) : IO Unit := do
   let L := d.L
@@ -1222,24 +1272,31 @@ def handle (d : Daemon) (c : TCP.Socket.Client) : IO Unit := do
           let planMs ← IO.mkRef (0 : Nat)
           let phase ← IO.mkRef ""
           let job : Job := ⟨← wallMs, req, reqB, rt, ← IO.monoMsNow, p, pathRef, cand, planMs, phase⟩
-          -- C27-R-planlane: admission fixes the ticket (the channel's order) and the
-          -- request's `now`; the plan is computed here and now, on the bundle
-          -- published at this moment, while the tickets before it are committing.
-          discard <| IO.asTask (prio := .dedicated) do
-            -- the lane waits on `cand`, so it must be resolved on every path: an
-            -- attempt that throws leaves the request to the lane's own serial path
-            try
-              match ← d.pub.get with
-              | some P =>
-                let (cv, ms) ← attemptIn d P job true
-                planMs.set ms
-                cand.resolve cv
-              | none => cand.resolve .unplanned
-            catch e =>
-              logD s!"a planning attempt ({reqKind job.req}) failed ({e}); it is planned on the commit lane instead"
-              cand.resolve .unplanned
-          let _ ← d.jobs.send job
-          sendCloseB c (← IO.wait p.result!)
+          -- C27-R-readlane: a request that writes nothing commutes with the commit
+          -- order (`ReadLane.readOnly_outside_commit`), so it is answered from the
+          -- bundle it pinned and never takes a ticket. This is what stops a
+          -- ten-minute `conflicts` holding up the landings behind it, which is what
+          -- production did between 04:05 and 04:16 on 2026-12-13.
+          let answered ← if readOnlyCmd req then readOnly d c job else pure false
+          unless answered do
+            -- C27-R-planlane: admission fixes the ticket (the channel's order) and the
+            -- request's `now`; the plan is computed here and now, on the bundle
+            -- published at this moment, while the tickets before it are committing.
+            discard <| IO.asTask (prio := .dedicated) do
+              -- the lane waits on `cand`, so it must be resolved on every path: an
+              -- attempt that throws leaves the request to the lane's own serial path
+              try
+                match ← d.pub.get with
+                | some P =>
+                  let (cv, ms) ← attemptIn d P job true
+                  planMs.set ms
+                  cand.resolve cv
+                | none => cand.resolve .unplanned
+              catch e =>
+                logD s!"a planning attempt ({reqKind job.req}) failed ({e}); it is planned on the commit lane instead"
+                cand.resolve .unplanned
+            let _ ← d.jobs.send job
+            sendCloseB c (← IO.wait p.result!)
           endReq d rid (← pathRef.get) "answered" (← phase.get)
         | _, _ =>
           let rid ← beginReq d (reqKind req) true

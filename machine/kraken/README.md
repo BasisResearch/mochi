@@ -1,6 +1,6 @@
 # C27 compiled mmap proofs
 
-Run `machine/kraken/check.sh` from the repository to build the proofs, audit
+Run `bash machine/kraken/check.sh` from the repository to build the proofs, audit
 axioms, compile `spec/c/mochi_mmap.c`, compare the Lean constants with executable
 ELF bytes, and cross-check instruction boundaries, ASTs and branch targets with
 GNU objdump and Kraken's independent AT&T parser. A linked `mochi` or `mochid`
@@ -358,3 +358,237 @@ every instruction AST, both linked RIP targets and the once-control symbol's
 four-byte aligned writable zero-initialized ELF image. Entry and return use
 the same checked frame size. Constructor calls and body composition remain
 pending.
+
+The entry proof also has an explicit checkpoint at its actual `pthread_once`
+CALL. `open_prologue_continuation` separates that execution boundary from the
+original caller return PC. The earlier `open_prologue_loaded` statement is
+retained verbatim as a corollary. `open_prologue_boundary` derives every
+saved-stack and canary resource at that checkpoint. `open_prologue_world`
+and the general `runsWith_optional_world` lifting proof retain external state
+through the fetched CPU block in Kraken's `Eventually` semantics.
+
+`LinuxOpenStream` permits arbitrary response streams, including permanent
+EINTR. Its `InterruptedPrefix` supplies a finite completion measure when the
+OS eventually returns a descriptor or terminal error. The retry composition
+uses Kraken's existing decreasing-loop theorem, with each fetched iteration
+and terminal continuation as separate obligations. `LibcOpenContract` records
+the supplied finite standard-libc behavior, valid path/errno/stack resources,
+read-only/CLOEXEC flags, variadic ABI and complete selected caller frame.
+The machine result proof uses only the low signed 32-bit libc return value
+and allows every upper-RAX bit pattern. `open_result_loaded` proves both
+emitted MOV/TEST/JNS blocks, including descriptor/error control flow, exact
+zero-extension into RBX, RAM/vector preservation and all undefined AF choices.
+The ELF gate checks the six bytes, three boundaries, signed branch operands
+and exact descriptor continuation. It rejects changed result registers,
+operand width, test operands, conditions and targets. The constructor body,
+verified retry iterations and OS/runtime instantiation remain pending.
+
+`open_errno_loaded` proves the actual three-instruction errno load/CMP/JNE
+block for every 32-bit number and linked signed displacement. It reads the
+live ordinary four-byte errno word, zero-extends it into RDI and preserves
+all RAM, vectors and other registers. Exactly errno four reaches the retry
+continuation. The incremental near-JNE fetch proof explicitly rejects each
+incomplete prefix through the unchanged decoder. The ELF/objdump gate checks
+all eleven block bytes, the decoded displacement and terminal-error target,
+and rejects changed width/register/errno/condition fields and a changed
+linked branch displacement. This extends the checked blocks used by the
+pending complete retry iteration.
+
+`open_tag_loaded` proves a live Lean string tag takes the actual retry branch
+and leaves the assertion path unreachable. `open_args_loaded` proves all
+three argument-preparation instructions for both layouts. It supplies exact
+read-only/CLOEXEC flags, the object-plus-32 C-string pointer and zero variadic
+vector count, preserving RAM, vectors and other registers. The small layout
+uses its earlier saved C-string pointer as an explicit input resource.
+`libc_open_call_world` composes the real fetched CALL, its full saved return
+address and the supplied finite libc action. Exactly one OS response is
+consumed and the resulting errno/int return and caller frame are established.
+The ELF gate checks both blocks and the linked open, errno-location and
+pthread-once CALL targets. It rejects changed path/flags/vector-count,
+string-tag/branch fields and each linked CALL displacement.
+
+The production Lake package exposes `lake script run kraken-check [LINKED_ELF]`.
+Its default artifact is that package's built `.lake/build/bin/mochid`. The
+script propagates the gate's status and streams its output. The independent
+proof toolchain remains pinned in this package. Whole-constructor proof and
+direct deployed-daemon confirmation remain pending.
+
+`open_errno_path_loaded` composes the real errno-location CALL, the complete
+supplied standard locator and the fetched load/CMP/JNE in five steps. The
+full pointer, exact errno, retry/error PC and selected caller resources are
+proved together. Ordinary live thread/stack RAM remains a supplied invariant.
+`libc_open_call_world_with` retains arbitrary proved complete library effects
+through the actual open CALL. The earlier `libc_open_call_world` statement is
+retained verbatim and follows from its explicit standard-libc contract.
+
+`open_attempt_result_world` composes the actual open CALL, supplied complete
+libc effects and all three fetched result instructions. It consumes exactly
+one response and establishes the descriptor or errno-query continuation.
+The returned CPU state retains the complete library-result witness and is
+exactly the proved RBX/flag update. Ambient live-resource properties can be
+carried alongside the functional library result. `effects_all_conj` combines
+such complete-effect properties. `effects_all_witness` and `runsWith_witness`
+prove that complete effects and total finite blocks have inhabited final
+postconditions. Initial whole-image loading remains an open obligation.
+
+`open_errno_retry_loaded` composes the errno-location CALL, supplied locator,
+errno decision and valid-string tag branch in seven steps. EINTR reaches the
+argument-preparation entry and terminal errno reaches the error continuation.
+The selected caller frame and live thread resources survive both paths.
+`open_attempt_arguments_world` composes argument preparation, the open CALL,
+complete supplied libc effects and result test. It derives the actual libc
+flags/vector count, retains the result/ambient-resource witness and consumes
+one response. Both layouts reach the same descriptor continuation. The full
+loop invariant and constructor continuations remain pending.
+
+`OpenLoopFrame` and its proved composition rules retain selected caller RAM,
+the exact stack/path pointers and the unchanged loop registers through real
+CALL/return frames and the argument/result instructions. `open_attempt_frame_world`
+combines the full attempted open with that frame, ambient live RAM, exact
+descriptor bits and the observed errno word. These resource conclusions feed
+the pending loop invariant and constructor stages.
+
+`stat_prepare_loaded` proves both emitted two-instruction fstat preparation
+blocks. The exact low descriptor bits reach EDI and the stat buffer reaches
+RSI at the layout's stack offset. RAM, vectors, flags and all remaining GPRs
+are retained. Their bytes and instruction ASTs are checked at the shared
+constructor success continuation. The fstat runtime and subsequent constructor
+stages remain pending.
+
+`open_interrupted_attempt_world` proves a complete fetched EINTR iteration.
+It prepares the arguments, executes the real open CALL and result test,
+executes the errno-location CALL and decision, checks the live string tag and
+returns to the exact argument entry. The response cursor advances once.
+Selected original caller RAM, stack/path pointers, loop registers and live
+thread resources survive. Code separation, standard libc contracts, ordinary
+errno/stack RAM and the ambient resource invariant remain explicit inputs.
+The complete-loop invariant and terminal constructor continuations remain
+pending.
+
+`FstatContract` records the supplied Linux native stat ABI, descriptor/file
+association, ordinary writable stat/errno/stack RAM and finite library result.
+`fstat_call_loaded` proves the fetched CALL and complete supplied effects in
+two steps. `stat_result_loaded` proves both emitted TEST/JNE blocks for every
+32-bit status, with arbitrary upper RAX bits, unchanged RAM/vectors/GPRs and
+all undefined AF choices. The gate checks the linked fstat target, both
+status blocks and changed status/condition/target/CALL-displacement fields.
+Constructor composition and allocation remain pending.
+
+`fstat_path_loaded` composes the real CALL, supplied runtime and result
+TEST/JNE in four steps, retaining the exact size/errno outcome and selected
+caller resources. `MallocContract` admits null results and gives the existing
+writable-block/freshness frame for nonnull results. `malloc_call_loaded`
+proves the actual CALL and finite standard effects. The fetched argument
+passes the thirty-two-byte struct size and the three-instruction result
+block retains all pointer bits in R13 while selecting null failure.
+`map_alloc_init_loaded` proves the following five instructions initialize
+NULL/size fields and choose empty-file or mmap control flow. Both initialized
+words load back exactly and selected caller RAM is preserved. These proofs
+use explicit runtime, writable heap/stat/stack and code-separation resources.
+The gate covers their actual bytes, instruction ASTs, linked malloc target
+and operand/branch mutations. The complete constructor remains pending.
+
+`mmap_prepared_path_loaded` composes all six fetched libc arguments, the
+actual CALL, complete supplied Linux effect and full-width MAP_FAILED
+comparison/branch in ten steps. Arguments carry exact length, descriptor,
+NULL address, PROT_READ, MAP_SHARED and zero offset. The supplied standard
+contract covers both failure/errno and successful file-byte RAM, preserving
+selected caller bytes and live thread resources. The complete return word
+is retained through the result test. Runtime/OS interpretation, descriptor
+association, stable snapshot and ordinary separated RAM remain explicit.
+The gate checks both emitted result layouts, all argument fields, the linked
+mmap target and corresponding mutations. Header dispatch, short copy, close, wrapping, once
+integration and the complete constructor statement remain pending.
+
+`map_header_prepare_loaded` proves the actual four instructions publish the
+complete mmap pointer into the struct and select min(file size, sixteen)
+for the saved header. It preserves selected caller RAM and the full pointer
+loads back exactly. The two emitted qword copy pairs also have loaded-byte
+proofs. They copy the exact source lists into the header and preserve flags,
+vectors, remaining registers and selected bytes outside the destination.
+Generic byte/word lemmas connect scalar reads to complete little-endian
+loads and signed-register stores back to every original byte. The gate
+checks these real instruction blocks at both layouts' locations and rejects
+changed limit, clamp condition, register, index and displacement fields.
+`map_header_bulk_loaded` composes the complete 57-byte bulk path in at most
+fifteen fetched CPU instructions for header counts eight through sixteen.
+Eight bytes take the first close branch. Larger counts take one first-word
+iteration and the final close jump. Its exact two-store memory description
+and `map_header_qword_memory_bytes` prove every copied byte, including
+possibly overlapping first/last words. Selected bytes outside the header
+survive. Code and source bytes must be owned separately from the writable
+sixteen-byte header. The new count/alignment and branch lemmas preserve
+arbitrary signed code relocation and both emitted layouts. The initial
+post-once jump and string-tag check also have loaded-instruction proofs.
+The gate checks the whole bulk block and initial entry in each ELF and
+mutates their control conditions, registers, indices, stride and targets.
+The three dispatch compare/test-and-branch blocks now have loaded proofs,
+with exact register/RAM preservation and every undefined auxiliary flag.
+`map_header_small_loaded` proves the complete four-through-seven-byte path
+in six instructions, including both possibly overlapping four-byte stores.
+`map_header_tiny_loaded` proves the one-through-three-byte path in at most
+eight instructions. The one-byte case requires no halfword source access.
+The remaining cases read and store the final two bytes. Both paths retain
+selected caller bytes and vectors and reach the common close block. Their
+pure memory lemmas prove each saved byte for the corresponding count range.
+`WordZeroExtend.lean` adds the emitted MOVZX r32/r64, r/m16 form through the
+existing prefix, ModRM and scalar models. Every successful earlier decoder
+and disassembly scan result is preserved by proved equality. The gate
+independently checks every new instruction boundary, width, operand and
+branch target against objdump in both layouts, plus byte-field mutations.
+`header_window_load` derives each required first/last word directly from
+the represented individual file bytes. `header_dispatch_all_loaded`
+composes the complete positive-count selector in at most six instructions.
+The three `HeaderCopyWords` loaded theorems retain the descriptor, path,
+stack, native map pointer, R14/R15, vectors and selected RAM, while proving
+every saved byte. `header_copy_all_loaded` composes this selector and all
+copy cases for counts one through sixteen, reaching the same close block
+with a uniform twenty-one-instruction bound. It includes overlapping stores
+and the one-byte case without an extra source access. Every code block is
+checked against each ELF by the existing byte/AST/target gates. `header_publish_copy_loaded` also composes pointer publication and the
+min(size, sixteen) clamp with every copy path in twenty-five steps. Its
+postcondition retains the complete published pointer, original native size
+word, every saved byte and selected caller resources. The proof protects
+the new pointer/size prefix separately from the adjacent header, derives
+writable header windows from the thirty-two-byte native allocation and
+retains the exact represented file bytes across publication.
+`header_snapshot_mapMemory` assembles the existing accessor `MapMemory`
+representation from this header result and the external object's tag/data
+fields. Close, wrapping, once integration, errors, the complete retry loop
+and the full constructor statement remain pending.
+
+
+`close_prepared_call_loaded` proves descriptor preparation, the fetched CALL
+and supplied finite Linux libc close effects in three steps. The complete
+saved return word is used. `LibcCloseReturn.prepared_frame` retains the
+original selected RAM, descriptor register, saved registers, exact stack
+pointer and live thread resources. The libc availability/postcondition
+supplies standard descriptor effects and executable runtime/kernel behavior.
+The gate checks all four constructor close CALL targets and argument blocks
+in each ELF and rejects changed argument widths/registers, displacements
+and an incorrect close target. Integration with the full constructor remains
+pending.
+
+
+`io_result_words_loaded` proves the actual MOVABS and two stores installing
+the sixteen-byte success/error result in three instructions.
+`io_result_words_fields` establishes both complete stored words and the
+constructor tag byte. The stores retain every selected outside byte.
+Ordinary readable allocation words and separation from code and caller
+resources are explicit inputs. The gate checks both result blocks in each
+ELF and rejects altered reference counts, object counts, tags, payload
+registers/offsets and header registers/widths. Runtime allocation and the
+interpretation of these fields as Lean IO remain supplied boundaries.
+Composition with the constructor and normal return remains pending.
+
+
+`ConstructorVector.lean` models and proves the fetched constructor VPINSRQ
+and memory-to-XMM MOVQ forms. The insertion places the native map pointer
+and class pointer in the exact two qword lanes. The load uses the existing
+ordinary scalar load effects and legacy vector write. One-step total
+correctness includes the fetched bytes and exact next PC. Rejected prefixes
+select the existing mixed engine through equality theorems. Both forms
+remain part of the supplied hardware interpretation, with AVX or SSE2 support
+as applicable. The byte/objdump gate checks the emitted form in each ELF
+and rejects six independent changed instruction fields. Constructor wrapping
+and allocation composition remain pending.

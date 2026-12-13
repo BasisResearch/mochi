@@ -392,3 +392,86 @@ temporary drop-in, `zz-oneoff-resolve.conf`. The default in `serve` is now 8 as
 well, so removing that drop-in keeps the same pool rather than silently dropping
 back. If the pool is ever raised past 8, `MemoryMax` has to move with it — the
 measurement above is the reason, and `poolsweep.sh` re-takes it.
+
+## C27-R-readlane: a read-only request needs no place in the commit order
+
+The lane as landed in 673 kept **every** request in the commit order, and production
+showed what that costs. Between 04:05 and 04:16 box time on 2026-12-13, on 673 with
+pool 8, one `conflicts` planned for 585 s (`wait_ms=585411`) and everything admitted
+after it waited behind it with its own plan already finished:
+
+| request | `queue_ms` | `plan_ms` |
+| --- | ---: | ---: |
+| land | 547,134 | 107,878 |
+| workspace new | 550,772 | under 1,000 |
+| workspace new | 558,112 | under 1,000 |
+| workspace new | 537,099 | under 1,000 |
+| refresh | 486,156 | 4,110 |
+
+They all answered within a second of the `conflicts`. The queue was held for about
+nine minutes by a request that writes nothing.
+
+### What is proved
+
+`spec/Mochi/Remote/ReadLane.lean` imports 671's `ParallelPlan` and changes nothing in
+it. The definition that carries the weight is
+
+```
+ReadOnly old advance q  :=  ∀ g, advance g (old g q) = g
+```
+
+— `advance` is the commit's next generation, so this says the request's answer leaves
+the generation where it found it, i.e. it wrote nothing. On that hypothesis:
+
+* `gen_drop_readOnly` — taking the request out of the order leaves the generation
+  every other request runs on, and the final generation, exactly as they were.
+* `vals_drop_readOnly` — so every other request's answer is unchanged, and the
+  request's own answer is `old` applied to the generation it read, which is the answer
+  the serial order gives it at that point.
+* `readOnly_outside_commit` — the three facts together, which is what the shell
+  relies on: answering it from the bundle it pinned **is** a serial FIFO answer,
+  linearised at that snapshot's generation.
+* `serial_eq` — `gen`/`vals` are the very fold `ParallelPlan.runFIFO_eq_serial`
+  reduces `runFIFO` to, so these theorems are about the same serial order 671's are
+  rather than a new model.
+* `head_read_does_not_block` — the incident as a closed `decide`d control: a
+  read-only request at the head, three writes behind it, same answers and same final
+  generation with the read in the order or out of it.
+* `gen_all_readOnly` — a queue of reads in any order never moves the generation.
+
+Axioms: `propext` for the six proofs, and `head_read_does_not_block` depends on none.
+
+### What changed in the shell
+
+`readOnlyCmd` names the commands whose plan is their reply and nothing else:
+**`conflicts`, `obligations`, `status`**. `conflictsActs`, `obligationsActs` and
+`statusActs` are `outJ`/`say` and an exit code — no batch, no `event`, no file
+written, nothing appended — so they are `ReadOnly`. `handle` sends those to
+`readOnly`, which plans on the pinned bundle and replies, taking a pool slot and a
+row in `d.attempts` so the caps apply exactly as to a ticketed plan, and **never a
+ticket**.
+
+`workspace new` is deliberately not in that set even though it has no batch: it
+appends an audit event, so where it sits is observable and 671's acceptance includes
+the ordered event log. It keeps its ticket — it just no longer waits behind a
+`conflicts`, which is what the incident was.
+
+The classification is by kind, so `readOnly` **tests the plan before acting on it**:
+if `p.batch` is not `none` or `p.server` is not empty it logs and hands the request to
+the commit lane instead. A misclassification therefore costs a slow request its place
+in the queue, never a lost write.
+
+### Reproduced, then fixed
+
+`mixed9` (one `conflicts`, then eight `workspace new` 0.3 s later) with
+`--land-hard-ms 60000 --plan-pool 8`, same copy of change 672, two binaries:
+
+| | `conflicts` | the eight `workspace new` | their `queue_ms` |
+| --- | ---: | ---: | ---: |
+| before (673's lane) | ERR 60.233 s | 59.935 - 59.943 s | ~59,900 with `plan_ms` 1,230-3,380 |
+| after | ERR 60.235 s | **3.306 - 3.668 s** | 0 - 3,283 |
+
+**18x on the writes behind a slow read**, and the before run reproduces production's
+signature exactly: fully planned, waiting on the queue. The `conflicts` still takes
+its own 60 s and is still refused at its cap — now journalled `read_ms=60221
+lane=read` — and the store bytes were unchanged in both runs.

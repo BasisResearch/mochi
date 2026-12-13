@@ -3,6 +3,20 @@ open Lake DSL
 
 package mochi
 
+/-- Check the mmap machine proofs and covered bytes in the built Linux daemon. -/
+script «kraken-check» (args) do
+  if args.length > 1 then
+    (← IO.getStderr).putStrLn "usage: lake script run kraken-check [LINKED_ELF]"
+    return 2
+  let pkg ← getRootPackage
+  let elf := args.head?.getD (pkg.buildDir / "bin" / "mochid").toString
+  let child ← IO.Process.spawn {
+    cmd := "bash"
+    args := #[(pkg.dir / ".." / "machine" / "kraken" / "check.sh").toString, elf]
+  }
+  child.wait
+
+
 @[default_target]
 lean_lib Mochi
 
@@ -202,3 +216,6 @@ lean_exe footcheck_p8 where
 /-- Resolve cost and array planner differential driver, not shipped. -/
 lean_exe resolvecostcheck where
   root := `ResolveCostCheck
+
+lean_exe footcheck_p7b where
+  root := `Mochi.Foot.Check.P7b

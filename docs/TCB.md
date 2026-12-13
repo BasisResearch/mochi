@@ -73,6 +73,13 @@ machine/kraken/MochiMmap/MemcpyRuntime.lean
 machine/kraken/MochiMmap/ReleaseRuntime.lean
 machine/kraken/MochiMmap/ClassRuntime.lean
 machine/kraken/MochiMmap/Canary.lean
+machine/kraken/MochiMmap/World.lean
+machine/kraken/MochiMmap/LinuxOpen.lean
+machine/kraken/MochiMmap/LinuxOpenAbi.lean
+machine/kraken/MochiMmap/ErrnoLocation.lean
+machine/kraken/MochiMmap/StatRuntime.lean
+machine/kraken/MochiMmap/MallocRuntime.lean
+machine/kraken/MochiMmap/MmapRuntime.lean
 machine/kraken/MochiMmap/RuntimeEngine.lean
 machine/kraken/MochiMmap/EqCallMemory.lean
 machine/kraken/MochiMmap/Rules.lean
@@ -1098,6 +1105,163 @@ four aligned writable bytes with an initial zero ELF image. The entry and
 return gates require the same frame size. The library call, constructor body,
 error paths and final whole-function composition remain pending.
 
+The constructor composition uses explicit external state alongside the CPU.
+`World.lean` preserves the original CPU effect trees on supported instructions
+and delegates external boundaries to a supplied world transition.
+`runsWith_optional_world` proves that each finite CPU block retains that
+external state in Kraken's `Eventually` semantics. `open_prologue_boundary`
+reaches the actual `pthread_once` CALL while retaining the original caller
+return address and the saved caller and canary resources.
+
+`LinuxOpen.lean` models the response of each completed Linux libc `open` call.
+Descriptors fit nonnegative signed 32-bit integers. Failure returns low EAX
+bits equal to minus one and supplies positive errno. EINTR is exactly errno
+four. The stream includes permanent interruption. Completion composition
+requires a finite interruption prefix and separately proved fetched iterations.
+The stream's agreement with actual OS responses and finite libc execution
+remain environmental assumptions. `LinuxOpenAbi.lean` states those supplied
+runtime effects, valid C path and ordinary errno/stack resources, exact
+read-only/CLOEXEC flags, System V call alignment and selected caller frame.
+Its result contract constrains the low 32 RAX bits. Caller-saved upper bits
+may vary. Failure makes the ordinary four-byte errno word readable with the
+returned number. `open_result_loaded` proves the actual three-instruction
+MOV/TEST/JNS sequence classifies that value and preserves the complete RAX
+word, RAM and vectors for both emitted layouts. `open_errno_loaded` proves
+the actual ordinary errno load, comparison and near branch, with exact
+zero-extension into RDI and preservation of the other registers, RAM and
+vectors. Exactly errno four reaches its retry continuation. The generic
+near-JNE fetch proof rejects every incomplete instruction prefix through the
+unchanged decoder. The rest of the constructor,
+all iteration obligations and the final loads/safety/completion statement
+remain open. These contracts add no axioms. `ErrnoLocation.lean` states the finite
+standard libc errno-pointer query, with exact full RAX pointer, selected
+System V caller frame and ambient live thread/stack RAM. Its availability
+predicate is supplied at the standard-runtime boundary.
+`open_errno_path_loaded` composes the actual CALL, complete locator effects
+and all three fetched decision instructions in five steps. It retains exact
+errno in RDI, the thread-local pointer, selected original caller RAM and saved
+registers, and distinguishes the retry checkpoint from the error branch.
+The ambient availability predicate must depend on the preserved RAM and SP.
+The complete constructor and loop invariants remain pending.
+
+`StatRuntime.lean` states the finite Linux x86-64 fstat boundary. The
+available descriptor identifies the file model and nonnegative size. The
+caller supplies its writable 144-byte native stat buffer, with the size word
+at byte offset forty-eight, ordinary errno/return-stack RAM and System V
+alignment. Success returns low EAX zero and the exact size word. Failure
+returns minus one and positive errno. The selected memory outside the
+buffer/errno destinations and the caller's saved frame survive, with ambient
+thread RAM supplied as a postcondition. `fstat_call_loaded` composes the
+actual CALL and complete supplied effects. `stat_result_loaded` proves the
+actual int TEST/JNE for both emitted layouts, reaching allocation for zero
+and the error continuation for every nonzero low int value.
+
+`fstat_path_loaded` composes the actual CALL, supplied effect and both
+result instructions in four steps. It preserves the size/errno outcome,
+selected caller frame and live thread resources through the status test.
+
+`MallocRuntime.lean` supplies finite standard C malloc effects for the full
+requested byte count. Null and successful results are both represented.
+Every nonnull result provides the existing `AllocReturn` writable-block,
+freshness and caller-frame contract with eight-byte alignment. The selected
+caller bytes, saved registers and ambient thread resources survive both
+outcomes. This boundary supplies ordinary runtime/heap/return-stack RAM.
+`malloc_call_loaded` proves the actual CALL and supplied effects in two steps.
+The actual argument instruction passes thirty-two bytes. The fetched result
+block copies the pointer into R13 and selects failure exactly for null.
+`map_alloc_init_loaded` proves the five subsequent instructions read the
+native file size, write exact NULL/size words into the two struct fields and
+select the empty-file continuation exactly for zero. Writable separated heap
+and stat-buffer RAM are explicit inputs. Caller-selected bytes survive.
+
+`MmapRuntime.lean` supplies finite Linux libc mmap effects. Availability
+associates the descriptor and requested length with the exact file byte
+model, supplies the stable file snapshot and ordinary errno/return-stack
+resources, and accounts for executable runtime/kernel behavior. Failure
+returns the complete MAP_FAILED word and positive errno. Success supplies
+ordinary readable RAM for every modeled file byte, separate from selected
+caller resources. `mmap_prepared_path_loaded` proves all six actual libc
+argument instructions, the fetched CALL, complete supplied effect and the
+full-width comparison and branch in ten steps. It retains the mapping/errno
+outcome, selected caller frame and live thread resources. Snapshot stability,
+OS/ABI interpretation and RAM separation remain supplied contracts. The
+constructor's close, object wrapping and complete statement still require composition.
+
+`map_header_prepare_loaded` proves the actual pointer publication and
+min(size, sixteen) computation. `map_header_bulk_loaded` proves the complete
+fetched bulk-copy path for counts eight through sixteen in at most fifteen
+CPU instructions. The exact first/last word stores recover every header
+byte, including overlap, and preserve selected bytes outside the header.
+Readable mapped source words, writable header words and separation of source,
+code and selected caller RAM from the sixteen-byte destination are supplied
+resources. The proof derives the second destination's readability after the
+possibly overlapping first write. The initial post-once entry and string-tag
+check also have actual loaded-instruction proofs. Both emitted layouts have
+byte/AST/target and mutation checks. The complete constructor still requires close and object-wrapping
+composition.
+
+`map_header_small_loaded` and `map_header_tiny_loaded` prove all fetched
+instructions of the four-through-seven-byte and one-through-three-byte
+header paths, with bounds six and eight. The one-byte path requires no
+halfword access. The exact first/last word writes recover every byte in
+their bounded count range, including overlap, and retain selected outside
+RAM. Three header-dispatch blocks have exact fetched comparison/test and
+branch proofs. `WordZeroExtend.lean` adds the emitted MOVZX r32/r64, r/m16
+encoding through the existing REX, ModRM and scalar zero-extension models.
+Equality proofs preserve all earlier successful decoder and scan results.
+These definitions share the assumed hardware interpretation of the listed
+machine model. The emitted bytes, instruction ASTs and targets are checked
+against each ELF and independent objdump output. `header_window_load` derives the required word loads from the represented
+individual file bytes. `header_dispatch_all_loaded` composes the complete
+positive-count selector. The three `HeaderCopyWords` theorems prove every
+copied byte and preserve the descriptor, path, stack, native map pointer,
+R14/R15, vectors and selected RAM. `header_copy_all_loaded` composes dispatch
+and all copy paths for counts one through sixteen, with a uniform
+21-instruction bound and the same close continuation. Ordinary source-byte
+RAM, writable header windows, code/selected-resource separation and the
+standard hardware interpretation remain explicit inputs. `header_publish_copy_loaded` composes pointer publication and count
+clamping with all copy paths in twenty-five steps. It retains the complete
+published pointer, original native size word, every saved byte and selected
+caller RAM. The native pointer/size prefix is proved separate from the saved
+header. Writable header windows follow from the supplied thirty-two-byte
+native allocation. Selected original code and represented file bytes survive
+pointer publication. `header_snapshot_mapMemory` connects the copied bytes,
+retained mapping and external object tag/data fields to the existing
+accessor `MapMemory` representation. External-object construction, close,
+once integration, errors, the complete retry loop and the final constructor
+statement remain open.
+
+`CloseRuntime.lean` supplies finite Linux libc close effects for the exact
+low descriptor bits, ordinary errno/return-stack RAM and the System V caller
+frame. Availability/postconditions supply the standard external descriptor
+effects and retained live thread resources. The int return is carried through
+the frame and its C caller ignores it. `close_prepared_call_loaded` composes
+the actual descriptor instruction, CALL and complete supplied effects in
+three steps. `LibcCloseReturn.prepared_frame` proves the exact original SP,
+selected RAM, descriptor and saved registers survive. Every constructor close
+CALL target and argument block is independently checked in both emitted
+layouts, with operand and CALL-displacement/target negatives. Constructor
+integration remains pending.
+
+`IOResultWords.lean` proves the exact three emitted instructions for both
+success and error IO-result headers, the payload pointer, the full stored
+words and the constructor tag byte. It preserves selected old RAM using
+ordinary readable allocation words and separation. Both blocks are
+independently checked against each ELF and objdump, with header-field,
+payload-operand and width negatives. Allocation, Lean runtime header
+interpretation and constructor-level composition remain supplied or pending.
+
+`ConstructorVector.lean` adds the two emitted constructor SIMD forms,
+VEX.128 VPINSRQ and legacy memory-to-XMM MOVQ. Its fetch, effects and
+one-step completion proofs are kernel checked. Prefix rejection proves
+equality with the earlier mixed engine on the unaffected cases. The
+hardware interpretation assumes the relevant AVX/SSE2 support, the
+architectural qword selector, legacy upper-bit preservation and VEX
+upper-bit clearing. The ordinary memory load and vector writes reuse
+Kraken operations. Each ELF's emitted form is independently byte/operand
+checked, with six changed-field negatives. These instruction assumptions
+follow Intel's MOVQ and PINSRB/PINSRD/PINSRQ descriptions. [Intel SDM volume 2B](https://cdrdv2-public.intel.com/858447/253667-088-sdm-vol-2b.pdf)
+
 The listed Kraken and `MochiMmap` model files define the assumed x86-64
 instruction, RAM and Lean runtime representation model. Their associated
 proofs are kernel-checked. Execution describes one thread over its stable,
@@ -1200,6 +1364,7 @@ are evidence, not part of any binary.
 `spec/Mochi/Foot/Check/P3.lean`, `spec/Mochi/Foot/Check/P4.lean`,
 `spec/Mochi/Foot/Check/P5.lean`, `spec/Mochi/Foot/Check/P6.lean`,
 `spec/Mochi/Foot/Check/P7.lean` and `spec/Mochi/Foot/Check/P8.lean`
+along with `spec/Mochi/Foot/Check/P7b.lean` (`footcheck_p7b`)
 are the C27-S4 footprint comparison drivers (`footcheck_p1` through
 `footcheck_p8`). They compare footprint plans with the loaded-state plans.
 

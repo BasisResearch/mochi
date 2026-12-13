@@ -1,3 +1,22 @@
+import MochiMmap.ConstructorVector
+import MochiMmap.IOResultWords
+import MochiMmap.CloseRuntime
+import MochiMmap.MapHeaderSmall
+import MochiMmap.MapHeaderTiny
+import MochiMmap.MapHeaderDispatch
+import MochiMmap.MapHeaderBulkCode
+import MochiMmap.OpenInitial
+import MochiMmap.MapHeaderPrepare
+import MochiMmap.MapHeaderWords
+import MochiMmap.MmapCode
+import MochiMmap.MallocCode
+import MochiMmap.MapAllocInit
+import MochiMmap.StatResult
+import MochiMmap.StatPrepare
+import MochiMmap.OpenTag
+import MochiMmap.OpenArgs
+import MochiMmap.OpenErrno
+import MochiMmap.OpenResult
 import MochiMmap.OpenPrologue
 import MochiMmap.OpenEpilogue
 import MochiMmap.Canary
@@ -26,10 +45,12 @@ structure Row where
   target : Option Int
   deriving FromJson
 
-/-- Byte immediates are compared at their encoded operand width. -/
+/-- Scalar immediates are compared at the modeled operand width. -/
 def normalise : Instr → Instr
   | .regular aw .W8 (.cmp dst (.imm (.int64 c))) =>
       .regular aw .W8 (.cmp dst (.imm (.int64 (.ofNat (c.toBitVec.toNat % 256)))))
+  | .regular aw .W32 (.and dst (.imm (.int64 c))) =>
+      .regular aw .W32 (.and dst (.imm (.int64 (.ofNat (c.toBitVec.toNat % 4294967296)))))
   | i => i
 
 def parseGpr64 (operand : String) : Except String Reg64 := do
@@ -105,6 +126,39 @@ def compareLegacyVector (decoded : VectorDecoded) (row : Row) : Except String Un
             throw "MOVUPS operands differ"
       | _ => throw "MOVUPS operand parse failed"
 
+/-- Operand fields are independently parsed from objdump using the pinned
+assembly parser, including the qword-insertion selector and load address. -/
+def compareConstructorVector (decoded : ConstructorVectorDecoded) (row : Row) : Except String Unit := do
+  unless row.pc == 0 && row.size == decoded.size && row.target == none do
+    throw "constructor vector boundary mismatch"
+  let words := (row.text.splitOn " ").filter (· != "")
+  let mnemonic := words.headD ""
+  let operands := " ".intercalate (words.drop 1)
+  let fields := (operands.splitOn ",").map (·.trimAscii.toString)
+  match decoded.operation with
+  | .insertQ destination first source high =>
+      unless mnemonic == "vpinsrq" do throw "VPINSRQ mnemonic mismatch"
+      let [selector,src,old,dst] := fields | throw "VPINSRQ operand count differs"
+      let actualSource ← parseGpr64 src
+      let actualFirst ← parseXmm old
+      let actualDestination ← parseXmm dst
+      let immediate ← match ← Kraken.X64.Parser.parse s!"mov {selector}, %rax" with
+        | [.instr (.regular _ .W64 (.mov _ (.imm (.int64 value))))] => pure value
+        | _ => throw "VPINSRQ selector parse failed"
+      unless actualSource == source && actualFirst == first && actualDestination == destination &&
+          (immediate.toBitVec.toNat % 2 == 1) == high do
+        throw "VPINSRQ operands differ"
+  | .loadQ destination source =>
+      unless mnemonic == "movq" do throw "MOVQ load mnemonic mismatch"
+      let dst :: reversedSource := fields.reverse | throw "MOVQ load destination missing"
+      let sourceText := ",".intercalate reversedSource.reverse
+      let actualSource ← match ← Kraken.X64.Parser.parse s!"movq {sourceText}, %rax" with
+        | [.instr (.regular _ .W64 (.mov _ (.regOrMem (.mem address))))] => pure address
+        | _ => throw "MOVQ load address parse failed"
+      let actualDestination ← parseXmm dst
+      unless actualSource == source && actualDestination == destination do
+        throw "MOVQ load operands differ"
+
 def compareOne (item : Int64 × Decoded) (row : Row) : Except String Unit := do
   if item.1.toInt != row.pc || item.2.size != row.size then
     throw s!"boundary mismatch at {row.pc}"
@@ -147,6 +201,7 @@ def compareFs (item : Int64 × Decoded) (row : Row) : Except String Unit := do
 def main (args : List String) : IO Unit := do
   let (symbol, path, tailDump) ← match args with
     | [symbol, path] => pure (symbol, path, none)
+    | ["close_call", path, dump] => pure ("close_call", path, some dump)
     | ["mochi_mmap_u64_tail", path, dump] => pure ("mochi_mmap_u64_tail", path, some dump)
     | ["mochi_mmap_slice_tail", path, dump] => pure ("mochi_mmap_slice_tail", path, some dump)
     | ["mochi_mmap_model_tail", path, dump] => pure ("mochi_mmap_model_tail", path, some dump)
@@ -157,6 +212,13 @@ def main (args : List String) : IO Unit := do
     | ["init_rip_finalizer", path, dump] => pure ("init_rip_finalizer", path, some dump)
     | ["init_rip_class", path, dump] => pure ("init_rip_class", path, some dump)
     | ["init_register_call", path, dump] => pure ("init_register_call", path, some dump)
+    | ["mmap_call", path, dump] => pure ("mmap_call", path, some dump)
+    | ["malloc_call", path, dump] => pure ("malloc_call", path, some dump)
+    | ["stat_call", path, dump] => pure ("stat_call", path, some dump)
+    | ["open_call", path, dump] => pure ("open_call", path, some dump)
+    | ["open_errno_call", path, dump] => pure ("open_errno_call", path, some dump)
+    | ["open_once_call", path, dump] => pure ("open_once_call", path, some dump)
+    | ["open_errno", path, dump] => pure ("open_errno", path, some dump)
     | ["open_prologue_small", path, dump] => pure ("open_prologue_small", path, some dump)
     | ["open_prologue_large", path, dump] => pure ("open_prologue_large", path, some dump)
     | ["finalize_munmap_call", path, dump] => pure ("finalize_munmap_call", path, some dump)
@@ -164,6 +226,13 @@ def main (args : List String) : IO Unit := do
     | ["finalize_free_nonempty", path, dump] => pure ("finalize_free_nonempty", path, some dump)
     | _ => throw (IO.userError "expected symbol, objdump JSON, and optional relocated bytes")
   let bytes ← match symbol with
+    | "open_errno" => do
+        let some dump := tailDump | throw (IO.userError "constructor errno bytes required")
+        let bytes := (← IO.FS.readBinFile dump).toList
+        let [a,b,c,z] := bytes.drop 7 | throw (IO.userError "errno displacement bytes missing")
+        unless bytes == openErrnoBytes a b c z do
+          throw (IO.userError "constructor errno opcode or operand fields differ")
+        pure bytes
     | "open_prologue_small" | "open_prologue_large" => do
         let some dump := tailDump | throw (IO.userError "constructor prologue bytes required")
         let bytes := (← IO.FS.readBinFile dump).toList
@@ -173,6 +242,46 @@ def main (args : List String) : IO Unit := do
         unless bytes == openPrologueBytes (symbol == "open_prologue_large") ia ib ic iz oa ob oc oz do
           throw (IO.userError "constructor prologue opcode or operand fields differ")
         pure bytes
+    | "map_header_dispatch_small" => pure (mapHeaderDispatchBytes false)
+    | "map_header_dispatch_large" => pure (mapHeaderDispatchBytes true)
+    | "map_header_four_small" => pure (mapHeaderFourBytes false)
+    | "map_header_four_large" => pure (mapHeaderFourBytes true)
+    | "map_header_nonzero_small" => pure (mapHeaderNonzeroBytes false)
+    | "map_header_nonzero_large" => pure (mapHeaderNonzeroBytes true)
+    | "map_header_small_small" => pure (mapHeaderSmallBytes false)
+    | "map_header_small_large" => pure (mapHeaderSmallBytes true)
+    | "map_header_tiny_small" => pure (mapHeaderTinyBytes false)
+    | "map_header_tiny_large" => pure (mapHeaderTinyBytes true)
+    | "map_header_bulk_small" => pure (mapHeaderBulkBytes false)
+    | "map_header_bulk_large" => pure (mapHeaderBulkBytes true)
+    | "open_initial_small" => pure (openInitialBytes false)
+    | "open_initial_large" => pure (openInitialBytes true)
+    | "close_args" => pure closeArgsBytes
+    | "constructor_insert" => pure constructorInsertBytes
+    | "constructor_load" => pure constructorLoadBytes
+    | "io_result_ok" => pure (ioResultWordsBytes false)
+    | "io_result_error" => pure (ioResultWordsBytes true)
+    | "map_header_prepare" => pure mapHeaderPrepareBytes
+    | "map_header_last_word" => pure mapHeaderLastWordBytes
+    | "map_header_first_word" => pure mapHeaderFirstWordBytes
+    | "mmap_args" => pure mmapArgsBytes
+    | "mmap_result_small" => pure (mmapResultBytes false)
+    | "mmap_result_large" => pure (mmapResultBytes true)
+    | "malloc_args" => pure mallocArgsBytes
+    | "malloc_result_small" => pure (mallocResultBytes false)
+    | "malloc_result_large" => pure (mallocResultBytes true)
+    | "map_alloc_init_small" => pure (mapAllocInitBytes false)
+    | "map_alloc_init_large" => pure (mapAllocInitBytes true)
+    | "stat_result_small" => pure (statResultBytes false)
+    | "stat_result_large" => pure (statResultBytes true)
+    | "stat_prepare_small" => pure (statPrepareBytes false)
+    | "stat_prepare_large" => pure (statPrepareBytes true)
+    | "open_tag_small" => pure (openTagBytes false)
+    | "open_tag_large" => pure (openTagBytes true)
+    | "open_args_small" => pure (openArgsBytes false)
+    | "open_args_large" => pure (openArgsBytes true)
+    | "open_result_small" => pure (openResultBytes false)
+    | "open_result_large" => pure (openResultBytes true)
     | "open_epilogue_small" => pure (openEpilogueBytes false)
     | "open_epilogue_large" => pure (openEpilogueBytes true)
     | "open_canary_load" => pure canaryLoadBytes
@@ -224,7 +333,7 @@ def main (args : List String) : IO Unit := do
     | "mochi_mmap_eq_suffix" => pure eqSuffixBytes
     | "mochi_mmap_eq_false" => pure eqFalseBytes
     | "mochi_mmap_u64" => pure u64Bytes
-    | "mochi_mmap_eq_call" | "slice_alloc_call" | "slice_memcpy_call" | "finalize_munmap_call" | "init_register_call" => do
+    | "mochi_mmap_eq_call" | "slice_alloc_call" | "slice_memcpy_call" | "finalize_munmap_call" | "init_register_call" | "open_call" | "open_errno_call" | "open_once_call" | "stat_call" | "malloc_call" | "mmap_call" | "close_call" => do
         let some dump := tailDump | throw (IO.userError "call bytes required")
         let bytes := (← IO.FS.readBinFile dump).toList
         unless bytes.length == 5 && bytes.head? == some 0xe8 do
@@ -239,6 +348,13 @@ def main (args : List String) : IO Unit := do
         pure bytes
     | _ => throw (IO.userError s!"unknown symbol {symbol}")
   let rows : Array Row ← IO.ofExcept <| fromJson? (← IO.ofExcept <| Json.parse (← IO.FS.readFile path))
+  if symbol == "constructor_insert" || symbol == "constructor_load" then
+    let some (decoded,[]) := Encoding.decodeConstructorVector bytes
+      | throw (IO.userError "constructor vector decoder rejected the quoted bytes")
+    let #[row] := rows | throw (IO.userError "constructor vector instruction count differs")
+    IO.ofExcept (compareConstructorVector decoded row)
+    IO.println s!"{symbol}: objdump boundary and vector operands agree"
+    return
   if symbol == "open_canary_load" || symbol == "open_canary_sub" then
     let some (decoded,[]) := Encoding.decodeG 0 0 bytes
       | throw (IO.userError "canary decoder rejected the quoted bytes")
@@ -266,7 +382,9 @@ def main (args : List String) : IO Unit := do
     | "open_epilogue_small" | "open_epilogue_large" => some 8
     | "open_prologue_small" | "open_prologue_large" => some 24
     | _ => none
-  let some listing := (if epilogue || prologue then Encoding.scanG 0 bytes.length 0 bytes
+  let tiny := symbol == "map_header_tiny_small" || symbol == "map_header_tiny_large"
+  let some listing := (if tiny then Encoding.scanH 0 bytes.length 0 bytes
+      else if epilogue || prologue then Encoding.scanG 0 bytes.length 0 bytes
       else Encoding.scanF bytes.length 0 bytes)
     | throw (IO.userError "decoder rejected the quoted bytes")
   unless rows.size == listing.length do throw (IO.userError "instruction count differs")

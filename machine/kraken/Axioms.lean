@@ -1,5 +1,92 @@
 import MochiMmap
 
+#print axioms Mochi.Machine.Mmap.stat_result_fetch_0
+#print axioms Mochi.Machine.Mmap.stat_result_fetch_2
+#print axioms Mochi.Machine.Mmap.stat_result_loaded
+#print axioms Mochi.Machine.Mmap.fstat_call_loaded
+
+#print axioms Mochi.Machine.Mmap.open_interrupted_attempt_world
+
+#print axioms Mochi.Machine.Mmap.open_retry_query_point
+#print axioms Mochi.Machine.Mmap.open_retry_point_ne
+#print axioms Mochi.Machine.Mmap.open_retry_tag_target
+
+#print axioms Mochi.Machine.Mmap.stat_prepare_fetch_0
+#print axioms Mochi.Machine.Mmap.stat_prepare_fetch_fd
+#print axioms Mochi.Machine.Mmap.stat_prepare_loaded
+
+#print axioms Mochi.Machine.Mmap.open_attempt_frame_world
+
+#print axioms Mochi.Machine.Mmap.OpenLoopFrame.refl
+#print axioms Mochi.Machine.Mmap.OpenLoopFrame.trans
+#print axioms Mochi.Machine.Mmap.OpenLoopFrame.mono
+#print axioms Mochi.Machine.Mmap.ByteReturn.nearLoopFrame
+#print axioms Mochi.Machine.Mmap.open_args_frame
+#print axioms Mochi.Machine.Mmap.open_result_frame
+#print axioms Mochi.Machine.Mmap.open_attempt_result_frame
+
+#print axioms Mochi.Machine.Mmap.open_errno_retry_loaded
+#print axioms Mochi.Machine.Mmap.open_result_after_arguments_target
+#print axioms Mochi.Machine.Mmap.open_attempt_arguments_world
+
+#print axioms Mochi.Machine.Mmap.effects_all_conj
+#print axioms Mochi.Machine.Mmap.effects_all_witness
+#print axioms Mochi.Machine.Mmap.runsWith_witness
+#print axioms Mochi.Machine.Mmap.open_result_data_eq
+#print axioms Mochi.Machine.Mmap.open_attempt_result_world
+
+#print axioms Mochi.Machine.Mmap.libc_open_call_world_with
+#print axioms Mochi.Machine.Mmap.errno_location_call_loaded
+#print axioms Mochi.Machine.Mmap.open_errno_path_loaded
+
+#print axioms Mochi.Machine.Mmap.open_tag_fetch_0
+#print axioms Mochi.Machine.Mmap.open_tag_fetch_4
+#print axioms Mochi.Machine.Mmap.open_tag_loaded
+#print axioms Mochi.Machine.Mmap.open_args_fetch_0
+#print axioms Mochi.Machine.Mmap.open_args_fetch_5
+#print axioms Mochi.Machine.Mmap.open_args_fetch_xor
+#print axioms Mochi.Machine.Mmap.open_args_loaded
+#print axioms Mochi.Machine.Mmap.libc_open_call_world
+
+#print axioms Mochi.Machine.Mmap.open_errno_fetch_0
+#print axioms Mochi.Machine.Mmap.open_errno_fetch_2
+#print axioms Mochi.Machine.Mmap.open_errno_fetch_5
+#print axioms Mochi.Machine.Mmap.open_errno_loaded
+
+#print axioms Mochi.Machine.Mmap.cpuWorldTransition_cpu
+#print axioms Mochi.Machine.Mmap.runsWith_world
+#print axioms Mochi.Machine.Mmap.optionalCpuEngine_some
+#print axioms Mochi.Machine.Mmap.worldWithCpu_step
+#print axioms Mochi.Machine.Mmap.runsWith_optional_world
+#print axioms Mochi.Machine.Mmap.code_offset_ne
+#print axioms Mochi.Machine.Mmap.open_prologue_continuation
+#print axioms Mochi.Machine.Mmap.open_prologue_boundary
+#print axioms Mochi.Machine.Mmap.open_prologue_world
+#print axioms Mochi.Machine.Mmap.LinuxOpenReply.result_sign
+#print axioms Mochi.Machine.Mmap.LinuxOpenReply.retry_iff
+#print axioms Mochi.Machine.Mmap.LinuxOpenStream.skip_zero
+#print axioms Mochi.Machine.Mmap.LinuxOpenStream.skip_succ
+#print axioms Mochi.Machine.Mmap.LinuxOpenStream.advance_skip
+#print axioms Mochi.Machine.Mmap.LinuxOpenStream.prefix_zero
+#print axioms Mochi.Machine.Mmap.LinuxOpenStream.prefix_succ
+#print axioms Mochi.Machine.Mmap.LinuxOpenStream.prefix_unique
+#print axioms Mochi.Machine.Mmap.LinuxOpenStream.prefix_or_terminal
+#print axioms Mochi.Machine.Mmap.LinuxOpenStream.interrupted_not_responsive
+#print axioms Mochi.Machine.Mmap.libc_open_external_return
+#print axioms Mochi.Machine.Mmap.LibcOpenReturn.sign
+#print axioms Mochi.Machine.Mmap.linux_open_retry_eventually
+#print axioms Mochi.Machine.Mmap.open_result_fetch_0
+#print axioms Mochi.Machine.Mmap.open_result_fetch_2
+#print axioms Mochi.Machine.Mmap.open_result_fetch_4
+#print axioms Mochi.Machine.Mmap.open_result_loaded
+#print axioms Mochi.Machine.Mmap.twoByte_nz_none
+#print axioms Mochi.Machine.Mmap.raw_nz_partial
+#print axioms Mochi.Machine.Mmap.decodeG_nz_3
+#print axioms Mochi.Machine.Mmap.decodeG_nz_4
+#print axioms Mochi.Machine.Mmap.decodeG_nz_5
+#print axioms Mochi.Machine.Mmap.decodeG_nz_6
+#print axioms Mochi.Machine.Mmap.rel32_nz_fetchG
+
 #print axioms Mochi.Machine.Mmap.foreach_loads
 #print axioms Mochi.Machine.Mmap.foreach_correct
 #print axioms Mochi.Machine.Mmap.u8_even_returns
@@ -659,3 +746,181 @@ import MochiMmap
 #print axioms Mochi.Machine.Mmap.open_prologue_prepare_bytes
 #print axioms Mochi.Machine.Mmap.open_saved_canary_address
 #print axioms Mochi.Machine.Mmap.open_prologue_loaded
+
+#print axioms Mochi.Machine.Mmap.fstat_path_loaded
+#print axioms Mochi.Machine.Mmap.malloc_args_fetch
+#print axioms Mochi.Machine.Mmap.malloc_args_loaded
+#print axioms Mochi.Machine.Mmap.malloc_result_fetch_0
+#print axioms Mochi.Machine.Mmap.malloc_result_fetch_3
+#print axioms Mochi.Machine.Mmap.malloc_result_fetch_6
+#print axioms Mochi.Machine.Mmap.malloc_result_loaded
+#print axioms Mochi.Machine.Mmap.malloc_call_loaded
+
+#print axioms Mochi.Machine.Mmap.map_alloc_init_fetch_0
+#print axioms Mochi.Machine.Mmap.map_alloc_init_fetch_5
+#print axioms Mochi.Machine.Mmap.map_alloc_init_fetch_12
+#print axioms Mochi.Machine.Mmap.map_alloc_init_fetch_16
+#print axioms Mochi.Machine.Mmap.map_alloc_init_fetch_19
+#print axioms Mochi.Machine.Mmap.map_heap_words_disjoint
+#print axioms Mochi.Machine.Mmap.map_allocated_words
+#print axioms Mochi.Machine.Mmap.map_alloc_init_loaded
+
+#print axioms Mochi.Machine.Mmap.mmap_args_fetch_0
+#print axioms Mochi.Machine.Mmap.mmap_args_fetch_3
+#print axioms Mochi.Machine.Mmap.mmap_args_fetch_5
+#print axioms Mochi.Machine.Mmap.mmap_args_fetch_8
+#print axioms Mochi.Machine.Mmap.mmap_args_fetch_13
+#print axioms Mochi.Machine.Mmap.mmap_args_fetch_18
+#print axioms Mochi.Machine.Mmap.mmap_args_loaded
+#print axioms Mochi.Machine.Mmap.mmap_result_fetch_0
+#print axioms Mochi.Machine.Mmap.mmap_result_fetch_4
+#print axioms Mochi.Machine.Mmap.mmap_result_loaded
+#print axioms Mochi.Machine.Mmap.mmap_call_loaded
+#print axioms Mochi.Machine.Mmap.mmap_path_loaded
+#print axioms Mochi.Machine.Mmap.mmap_prepared_path_loaded
+
+#print axioms Mochi.Machine.Mmap.map_header_prepare_fetch_0
+#print axioms Mochi.Machine.Mmap.map_header_prepare_fetch_5
+#print axioms Mochi.Machine.Mmap.map_header_prepare_fetch_9
+#print axioms Mochi.Machine.Mmap.map_header_prepare_fetch_12
+#print axioms Mochi.Machine.Mmap.map_header_prepare_loaded
+#print axioms Mochi.Machine.Mmap.loaded_word_bytes
+#print axioms Mochi.Machine.Mmap.store_loaded_word_bytes
+#print axioms Mochi.Machine.Mmap.get_of_load_byte
+#print axioms Mochi.Machine.Mmap.load_bytes_of_byte_reads
+#print axioms Mochi.Machine.Mmap.load_int_of_byte_reads
+#print axioms Mochi.Machine.Mmap.get_of_load_bytes
+#print axioms Mochi.Machine.Mmap.map_header_last_word_fetch_0
+#print axioms Mochi.Machine.Mmap.map_header_last_word_fetch_5
+#print axioms Mochi.Machine.Mmap.map_header_last_word_loaded
+#print axioms Mochi.Machine.Mmap.map_header_first_word_fetch_0
+#print axioms Mochi.Machine.Mmap.map_header_first_word_fetch_4
+#print axioms Mochi.Machine.Mmap.map_header_first_word_loaded
+
+#print axioms Mochi.Machine.Mmap.map_header_count_fetch_0
+#print axioms Mochi.Machine.Mmap.map_header_count_fetch_3
+#print axioms Mochi.Machine.Mmap.map_header_count_loaded
+#print axioms Mochi.Machine.Mmap.header_count_low32
+#print axioms Mochi.Machine.Mmap.header_count_sub_one
+#print axioms Mochi.Machine.Mmap.header_count_aligned
+#print axioms Mochi.Machine.Mmap.map_header_align_fetch_0
+#print axioms Mochi.Machine.Mmap.map_header_align_fetch_4
+#print axioms Mochi.Machine.Mmap.map_header_align_loaded
+#print axioms Mochi.Machine.Mmap.map_header_advance_fetch_0
+#print axioms Mochi.Machine.Mmap.map_header_advance_fetch_2
+#print axioms Mochi.Machine.Mmap.map_header_advance_loaded
+#print axioms Mochi.Machine.Mmap.map_header_eight_fetch_0
+#print axioms Mochi.Machine.Mmap.map_header_eight_fetch_4
+#print axioms Mochi.Machine.Mmap.map_header_eight_loaded
+#print axioms Mochi.Machine.Mmap.map_header_finish_fetch_0
+#print axioms Mochi.Machine.Mmap.map_header_finish_fetch_3
+#print axioms Mochi.Machine.Mmap.map_header_finish_loaded
+#print axioms Mochi.Machine.Mmap.rel32_jump_fetchG
+#print axioms Mochi.Machine.Mmap.map_header_done_fetch
+#print axioms Mochi.Machine.Mmap.map_header_done_loaded
+#print axioms Mochi.Machine.Mmap.open_initial_fetch_0
+#print axioms Mochi.Machine.Mmap.open_initial_fetch_4
+#print axioms Mochi.Machine.Mmap.open_initial_tag_target
+#print axioms Mochi.Machine.Mmap.open_initial_loaded
+#print axioms Mochi.Machine.Mmap.store_int_readable_byte
+#print axioms Mochi.Machine.Mmap.load_bytes_of_readable
+#print axioms Mochi.Machine.Mmap.store_int_readable_word
+
+#print axioms Mochi.Machine.Mmap.load_byte_of_load_bytes
+#print axioms Mochi.Machine.Mmap.map_header_qword_memory_bytes
+#print axioms Mochi.Machine.Mmap.map_header_qword_memory_frame
+#print axioms Mochi.Machine.Mmap.map_header_bulk_length
+#print axioms Mochi.Machine.Mmap.map_header_bulk_fragments
+#print axioms Mochi.Machine.Mmap.map_header_bulk_eight_target
+#print axioms Mochi.Machine.Mmap.map_header_bulk_done_target
+
+#print axioms Mochi.Machine.Mmap.map_header_bulk_loaded
+
+#print axioms Mochi.Machine.Mmap.map_header_small_fetch_0
+#print axioms Mochi.Machine.Mmap.map_header_small_fetch_2
+#print axioms Mochi.Machine.Mmap.map_header_small_fetch_5
+#print axioms Mochi.Machine.Mmap.map_header_small_fetch_9
+#print axioms Mochi.Machine.Mmap.map_header_small_fetch_14
+#print axioms Mochi.Machine.Mmap.map_header_small_fetch_19
+#print axioms Mochi.Machine.Mmap.map_header_small_loaded
+#print axioms Mochi.Machine.Mmap.map_header_dword_memory_bytes
+#print axioms Mochi.Machine.Mmap.map_header_dword_memory_frame
+#print axioms Mochi.Machine.Mmap.Encoding.decodeH_eq_of_some
+#print axioms Mochi.Machine.Mmap.Encoding.scanH_eq_of_some
+#print axioms Mochi.Machine.Mmap.map_header_tiny_fetch_0
+#print axioms Mochi.Machine.Mmap.map_header_tiny_fetch_3
+#print axioms Mochi.Machine.Mmap.map_header_tiny_fetch_7
+#print axioms Mochi.Machine.Mmap.map_header_tiny_fetch_11
+#print axioms Mochi.Machine.Mmap.map_header_tiny_fetch_17
+#print axioms Mochi.Machine.Mmap.map_header_tiny_fetch_20
+#print axioms Mochi.Machine.Mmap.map_header_tiny_fetch_26
+#print axioms Mochi.Machine.Mmap.map_header_tiny_fetch_32
+#print axioms Mochi.Machine.Mmap.map_header_tiny_loaded
+#print axioms Mochi.Machine.Mmap.map_header_dispatch_fetch_0
+#print axioms Mochi.Machine.Mmap.map_header_dispatch_fetch_4
+#print axioms Mochi.Machine.Mmap.map_header_dispatch_loaded
+#print axioms Mochi.Machine.Mmap.map_header_four_fetch_0
+#print axioms Mochi.Machine.Mmap.map_header_four_fetch_4
+#print axioms Mochi.Machine.Mmap.map_header_four_loaded
+#print axioms Mochi.Machine.Mmap.map_header_nonzero_fetch_0
+#print axioms Mochi.Machine.Mmap.map_header_nonzero_fetch_3
+#print axioms Mochi.Machine.Mmap.map_header_nonzero_loaded
+#print axioms Mochi.Machine.Mmap.map_header_tiny_memory_bytes
+#print axioms Mochi.Machine.Mmap.map_header_tiny_memory_frame
+
+#print axioms Mochi.Machine.Mmap.header_window_length
+#print axioms Mochi.Machine.Mmap.header_window_get
+#print axioms Mochi.Machine.Mmap.header_window_load
+#print axioms Mochi.Machine.Mmap.header_suffix_address
+#print axioms Mochi.Machine.Mmap.header_source_suffix_address
+#print axioms Mochi.Machine.Mmap.header_count_four_iff
+#print axioms Mochi.Machine.Mmap.header_dispatch_length
+#print axioms Mochi.Machine.Mmap.header_dispatch_fragments
+#print axioms Mochi.Machine.Mmap.header_dispatch_all_loaded
+#print axioms Mochi.Machine.Mmap.header_qwords_copy_loaded
+#print axioms Mochi.Machine.Mmap.header_dwords_copy_loaded
+#print axioms Mochi.Machine.Mmap.header_tiny_copy_loaded
+
+#print axioms Mochi.Machine.Mmap.header_copy_targets
+#print axioms Mochi.Machine.Mmap.HeaderCopyResult.of_status
+#print axioms Mochi.Machine.Mmap.header_copy_all_loaded
+
+#print axioms Mochi.Machine.Mmap.native_prefix_header_disjoint
+#print axioms Mochi.Machine.Mmap.native_pointer_store_load
+#print axioms Mochi.Machine.Mmap.header_published_storage
+#print axioms Mochi.Machine.Mmap.HeaderCopyCode.frame
+#print axioms Mochi.Machine.Mmap.header_publish_copy_loaded
+#print axioms Mochi.Machine.Mmap.header_snapshot_mapMemory
+
+#print axioms Mochi.Machine.Mmap.close_call_loaded
+#print axioms Mochi.Machine.Mmap.close_args_fetch
+#print axioms Mochi.Machine.Mmap.close_args_fd
+#print axioms Mochi.Machine.Mmap.close_args_loaded
+#print axioms Mochi.Machine.Mmap.close_prepared_call_loaded
+#print axioms Mochi.Machine.Mmap.close_args_frame
+#print axioms Mochi.Machine.Mmap.LibcCloseReturn.prepared_frame
+
+#print axioms Mochi.Machine.Mmap.io_result_header_bytes
+#print axioms Mochi.Machine.Mmap.io_result_words_fetch_0
+#print axioms Mochi.Machine.Mmap.io_result_words_fetch_10
+#print axioms Mochi.Machine.Mmap.io_result_words_fetch_14
+#print axioms Mochi.Machine.Mmap.io_result_words_fields
+#print axioms Mochi.Machine.Mmap.io_result_words_loaded
+
+#print axioms Mochi.Machine.Mmap.stepConstructorVectorUsing_base
+#print axioms Mochi.Machine.Mmap.stepConstructorVectorUsing_constructor
+#print axioms Mochi.Machine.Mmap.constructor_insert_decodes
+#print axioms Mochi.Machine.Mmap.constructor_load_decodes
+#print axioms Mochi.Machine.Mmap.constructor_insert_effect
+#print axioms Mochi.Machine.Mmap.constructor_load_effect
+#print axioms Mochi.Machine.Mmap.constructor_insert_fetch
+#print axioms Mochi.Machine.Mmap.constructor_load_fetch
+#print axioms Mochi.Machine.Mmap.constructor_vector_aux_reject
+#print axioms Mochi.Machine.Mmap.constructor_vector_fetch_nonprefix
+#print axioms Mochi.Machine.Mmap.stepConstructorVectorUsing_nonprefix
+#print axioms Mochi.Machine.Mmap.constructor_insert_fields
+#print axioms Mochi.Machine.Mmap.constructor_load_fields
+#print axioms Mochi.Machine.Mmap.constructor_insert_loaded
+#print axioms Mochi.Machine.Mmap.constructor_load_loaded
+#print axioms Mochi.Machine.Mmap.constructor_vector_fetch_noninsert
+#print axioms Mochi.Machine.Mmap.constructor_vector_fetch_nonload

@@ -2961,5 +2961,22 @@
   ],
   "crit": true,
   "detail": "Lead assigned2026-12-13 after parallel planning went live. Fresh head677. Measure boot-ready, request enqueue, pool wait, gate, rows, prep, fork entry/child appearance and planning separately on a production copy; compare against the reported60.51s parent-to-child gap and link14s. Default: preserve FIFO semantics, planner pool sizing and all existing theorem/spec statements; no new axioms/externs/sorry/native_decide. Start with existing instrumentation and a small diagnostic harness. Prove any new pure optimization equal to its existing function, build with6 Lean threads, compare exact replies/events/store bytes and startup time/peak memory, run standard-axiom/statement/no_sorry_text gates, land from current head. Coordinate via C27-R-planlane before editing shared Mochid.lean lines."
+ },
+ {
+  "group": "C27",
+  "id": "C27-S4-P7b",
+  "title": "Pull: native file suffixes and wire encoding under 1 GiB on Cove",
+  "owner": "codex-s4p7b",
+  "state": "done",
+  "blocked_on": "",
+  "dep": [
+   "C27-S4-P7"
+  ],
+  "crit": true,
+  "done_when": "New pure functions proved equal to old pull/HTTP and complete plan observations; standard axioms; no existing theorem or spec definition changed; nice build (6 threads), no_sorry_text 0, Cove mismatches 0, isolated native RSS measured, landed from head.",
+  "detail": "codex-s4p7b 2026-12-12 ACTIVE, assigned directly by lead after P7 measured pull growth8653428kB (8.25GiB). Pull already avoided FState but encoded whole raw files through byte lists. Chosen additive native answer and encoded WirePlan API: check the same prefix/hash/length, share zero/full slices, encode complete wire/HTTP reply in one buffer; prove all batch/server/reply observations equal the old functions, preserving every existing definition and theorem statement. Core equalities unconditional; soundness corollary keeps the existing load/Inv/reader-agreement/FootOK2 premises. Standard axioms only; no new foreign implementation or trust assumptions. Implement daemon early pull path and proof-linked P7 sampler; small binary/version/boundary/refusal fixtures, separate isolated Cove memory and full HTTP oracle, full footcheck_p7. Evidence and contracts: coord/C27-S4-P7b.md. Default operational decision: a stale conflicted base is never resolved; port the additive patch into a fresh current-head workspace and land normally. || DONE, verified on fresh head678: PullB.answer_eq/reply_eq/renderReply_eq/onT_eq are unconditional old-response equalities; Foot.planOtherWireF_eq preserves all plan observations; other_wire_part retains original PartSound2 premises; P7Check.freezeDispatchB_eq and measureEncoded_freeze connect the driver. All eight capstones use only propext/Classical.choice/Quot.sound. Nice6 full build954jobs; no_sorry_text.py spec=0; TCB65entries82files; statement gate7265existing theorems/173specdefs unchanged, exactmeaningtrue. All six isolated Cove cases peak below1GB, max640196kB (625.2MiB); clone growth286812kB (280.1MiB) versus original8.25GiB. Complete HTTP oracle and full footcheck_p7 both mismatches0. Raw input291350845B, HTTP reply291350985B. Loaded-oracle process residency is separate from native measurements. Details and reproducible tests: coord/C27-S4-P7b.md. Land code and board normally from clean currenthead, no old F resolution.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "head678; 17 new equality theorems; std3 only; nice6 build954; text0; statement changes0; Cove HTTP and P7 mismatches0; native max640196kB=625.2MiB; coord/C27-S4-P7b.md"
  }
 ]

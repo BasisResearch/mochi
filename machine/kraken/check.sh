@@ -67,6 +67,260 @@ text = Path(sys.argv[1]).read_text()
 reports = re.findall(r"^'([^']+)' depends on axioms: \[([^\]]*)\]$", text, re.M)
 reports += [(name, '') for name in re.findall(r"^'([^']+)' does not depend on any axioms$", text, re.M)]
 expected = {
+    'Mochi.Machine.Mmap.stepConstructorVectorUsing_base',
+    'Mochi.Machine.Mmap.stepConstructorVectorUsing_constructor',
+    'Mochi.Machine.Mmap.constructor_insert_decodes',
+    'Mochi.Machine.Mmap.constructor_load_decodes',
+    'Mochi.Machine.Mmap.constructor_insert_effect',
+    'Mochi.Machine.Mmap.constructor_load_effect',
+    'Mochi.Machine.Mmap.constructor_insert_fetch',
+    'Mochi.Machine.Mmap.constructor_load_fetch',
+    'Mochi.Machine.Mmap.constructor_vector_aux_reject',
+    'Mochi.Machine.Mmap.constructor_vector_fetch_nonprefix',
+    'Mochi.Machine.Mmap.stepConstructorVectorUsing_nonprefix',
+    'Mochi.Machine.Mmap.constructor_insert_fields',
+    'Mochi.Machine.Mmap.constructor_load_fields',
+    'Mochi.Machine.Mmap.constructor_insert_loaded',
+    'Mochi.Machine.Mmap.constructor_load_loaded',
+    'Mochi.Machine.Mmap.constructor_vector_fetch_noninsert',
+    'Mochi.Machine.Mmap.constructor_vector_fetch_nonload',
+    'Mochi.Machine.Mmap.io_result_header_bytes',
+    'Mochi.Machine.Mmap.io_result_words_fetch_0',
+    'Mochi.Machine.Mmap.io_result_words_fetch_10',
+    'Mochi.Machine.Mmap.io_result_words_fetch_14',
+    'Mochi.Machine.Mmap.io_result_words_fields',
+    'Mochi.Machine.Mmap.io_result_words_loaded',
+    'Mochi.Machine.Mmap.close_call_loaded',
+    'Mochi.Machine.Mmap.close_args_fetch',
+    'Mochi.Machine.Mmap.close_args_fd',
+    'Mochi.Machine.Mmap.close_args_loaded',
+    'Mochi.Machine.Mmap.close_prepared_call_loaded',
+    'Mochi.Machine.Mmap.close_args_frame',
+    'Mochi.Machine.Mmap.LibcCloseReturn.prepared_frame',
+    'Mochi.Machine.Mmap.native_prefix_header_disjoint',
+    'Mochi.Machine.Mmap.native_pointer_store_load',
+    'Mochi.Machine.Mmap.header_published_storage',
+    'Mochi.Machine.Mmap.HeaderCopyCode.frame',
+    'Mochi.Machine.Mmap.header_publish_copy_loaded',
+    'Mochi.Machine.Mmap.header_snapshot_mapMemory',
+    'Mochi.Machine.Mmap.header_copy_targets',
+    'Mochi.Machine.Mmap.HeaderCopyResult.of_status',
+    'Mochi.Machine.Mmap.header_copy_all_loaded',
+    'Mochi.Machine.Mmap.header_window_length',
+    'Mochi.Machine.Mmap.header_window_get',
+    'Mochi.Machine.Mmap.header_window_load',
+    'Mochi.Machine.Mmap.header_suffix_address',
+    'Mochi.Machine.Mmap.header_source_suffix_address',
+    'Mochi.Machine.Mmap.header_count_four_iff',
+    'Mochi.Machine.Mmap.header_dispatch_length',
+    'Mochi.Machine.Mmap.header_dispatch_fragments',
+    'Mochi.Machine.Mmap.header_dispatch_all_loaded',
+    'Mochi.Machine.Mmap.header_qwords_copy_loaded',
+    'Mochi.Machine.Mmap.header_dwords_copy_loaded',
+    'Mochi.Machine.Mmap.header_tiny_copy_loaded',
+    'Mochi.Machine.Mmap.map_header_small_fetch_0',
+    'Mochi.Machine.Mmap.map_header_small_fetch_2',
+    'Mochi.Machine.Mmap.map_header_small_fetch_5',
+    'Mochi.Machine.Mmap.map_header_small_fetch_9',
+    'Mochi.Machine.Mmap.map_header_small_fetch_14',
+    'Mochi.Machine.Mmap.map_header_small_fetch_19',
+    'Mochi.Machine.Mmap.map_header_small_loaded',
+    'Mochi.Machine.Mmap.map_header_dword_memory_bytes',
+    'Mochi.Machine.Mmap.map_header_dword_memory_frame',
+    'Mochi.Machine.Mmap.Encoding.decodeH_eq_of_some',
+    'Mochi.Machine.Mmap.Encoding.scanH_eq_of_some',
+    'Mochi.Machine.Mmap.map_header_tiny_fetch_0',
+    'Mochi.Machine.Mmap.map_header_tiny_fetch_3',
+    'Mochi.Machine.Mmap.map_header_tiny_fetch_7',
+    'Mochi.Machine.Mmap.map_header_tiny_fetch_11',
+    'Mochi.Machine.Mmap.map_header_tiny_fetch_17',
+    'Mochi.Machine.Mmap.map_header_tiny_fetch_20',
+    'Mochi.Machine.Mmap.map_header_tiny_fetch_26',
+    'Mochi.Machine.Mmap.map_header_tiny_fetch_32',
+    'Mochi.Machine.Mmap.map_header_tiny_loaded',
+    'Mochi.Machine.Mmap.map_header_dispatch_fetch_0',
+    'Mochi.Machine.Mmap.map_header_dispatch_fetch_4',
+    'Mochi.Machine.Mmap.map_header_dispatch_loaded',
+    'Mochi.Machine.Mmap.map_header_four_fetch_0',
+    'Mochi.Machine.Mmap.map_header_four_fetch_4',
+    'Mochi.Machine.Mmap.map_header_four_loaded',
+    'Mochi.Machine.Mmap.map_header_nonzero_fetch_0',
+    'Mochi.Machine.Mmap.map_header_nonzero_fetch_3',
+    'Mochi.Machine.Mmap.map_header_nonzero_loaded',
+    'Mochi.Machine.Mmap.map_header_tiny_memory_bytes',
+    'Mochi.Machine.Mmap.map_header_tiny_memory_frame',
+    'Mochi.Machine.Mmap.map_header_bulk_loaded',
+    'Mochi.Machine.Mmap.load_byte_of_load_bytes',
+    'Mochi.Machine.Mmap.map_header_qword_memory_bytes',
+    'Mochi.Machine.Mmap.map_header_qword_memory_frame',
+    'Mochi.Machine.Mmap.map_header_bulk_length',
+    'Mochi.Machine.Mmap.map_header_bulk_fragments',
+    'Mochi.Machine.Mmap.map_header_bulk_eight_target',
+    'Mochi.Machine.Mmap.map_header_bulk_done_target',
+
+    'Mochi.Machine.Mmap.map_header_count_fetch_0',
+    'Mochi.Machine.Mmap.map_header_count_fetch_3',
+    'Mochi.Machine.Mmap.map_header_count_loaded',
+    'Mochi.Machine.Mmap.header_count_low32',
+    'Mochi.Machine.Mmap.header_count_sub_one',
+    'Mochi.Machine.Mmap.header_count_aligned',
+    'Mochi.Machine.Mmap.map_header_align_fetch_0',
+    'Mochi.Machine.Mmap.map_header_align_fetch_4',
+    'Mochi.Machine.Mmap.map_header_align_loaded',
+    'Mochi.Machine.Mmap.map_header_advance_fetch_0',
+    'Mochi.Machine.Mmap.map_header_advance_fetch_2',
+    'Mochi.Machine.Mmap.map_header_advance_loaded',
+    'Mochi.Machine.Mmap.map_header_eight_fetch_0',
+    'Mochi.Machine.Mmap.map_header_eight_fetch_4',
+    'Mochi.Machine.Mmap.map_header_eight_loaded',
+    'Mochi.Machine.Mmap.map_header_finish_fetch_0',
+    'Mochi.Machine.Mmap.map_header_finish_fetch_3',
+    'Mochi.Machine.Mmap.map_header_finish_loaded',
+    'Mochi.Machine.Mmap.rel32_jump_fetchG',
+    'Mochi.Machine.Mmap.map_header_done_fetch',
+    'Mochi.Machine.Mmap.map_header_done_loaded',
+    'Mochi.Machine.Mmap.open_initial_fetch_0',
+    'Mochi.Machine.Mmap.open_initial_fetch_4',
+    'Mochi.Machine.Mmap.open_initial_tag_target',
+    'Mochi.Machine.Mmap.open_initial_loaded',
+    'Mochi.Machine.Mmap.store_int_readable_byte',
+    'Mochi.Machine.Mmap.load_bytes_of_readable',
+    'Mochi.Machine.Mmap.store_int_readable_word',
+
+    'Mochi.Machine.Mmap.map_header_prepare_fetch_0',
+    'Mochi.Machine.Mmap.map_header_prepare_fetch_5',
+    'Mochi.Machine.Mmap.map_header_prepare_fetch_9',
+    'Mochi.Machine.Mmap.map_header_prepare_fetch_12',
+    'Mochi.Machine.Mmap.map_header_prepare_loaded',
+    'Mochi.Machine.Mmap.loaded_word_bytes',
+    'Mochi.Machine.Mmap.store_loaded_word_bytes',
+    'Mochi.Machine.Mmap.get_of_load_byte',
+    'Mochi.Machine.Mmap.load_bytes_of_byte_reads',
+    'Mochi.Machine.Mmap.load_int_of_byte_reads',
+    'Mochi.Machine.Mmap.get_of_load_bytes',
+    'Mochi.Machine.Mmap.map_header_last_word_fetch_0',
+    'Mochi.Machine.Mmap.map_header_last_word_fetch_5',
+    'Mochi.Machine.Mmap.map_header_last_word_loaded',
+    'Mochi.Machine.Mmap.map_header_first_word_fetch_0',
+    'Mochi.Machine.Mmap.map_header_first_word_fetch_4',
+    'Mochi.Machine.Mmap.map_header_first_word_loaded',
+
+    'Mochi.Machine.Mmap.mmap_args_fetch_0',
+    'Mochi.Machine.Mmap.mmap_args_fetch_3',
+    'Mochi.Machine.Mmap.mmap_args_fetch_5',
+    'Mochi.Machine.Mmap.mmap_args_fetch_8',
+    'Mochi.Machine.Mmap.mmap_args_fetch_13',
+    'Mochi.Machine.Mmap.mmap_args_fetch_18',
+    'Mochi.Machine.Mmap.mmap_args_loaded',
+    'Mochi.Machine.Mmap.mmap_result_fetch_0',
+    'Mochi.Machine.Mmap.mmap_result_fetch_4',
+    'Mochi.Machine.Mmap.mmap_result_loaded',
+    'Mochi.Machine.Mmap.mmap_call_loaded',
+    'Mochi.Machine.Mmap.mmap_path_loaded',
+    'Mochi.Machine.Mmap.mmap_prepared_path_loaded',
+
+    'Mochi.Machine.Mmap.fstat_path_loaded',
+    'Mochi.Machine.Mmap.malloc_args_fetch',
+    'Mochi.Machine.Mmap.malloc_args_loaded',
+    'Mochi.Machine.Mmap.malloc_result_fetch_0',
+    'Mochi.Machine.Mmap.malloc_result_fetch_3',
+    'Mochi.Machine.Mmap.malloc_result_fetch_6',
+    'Mochi.Machine.Mmap.malloc_result_loaded',
+    'Mochi.Machine.Mmap.malloc_call_loaded',
+    'Mochi.Machine.Mmap.map_alloc_init_fetch_0',
+    'Mochi.Machine.Mmap.map_alloc_init_fetch_5',
+    'Mochi.Machine.Mmap.map_alloc_init_fetch_12',
+    'Mochi.Machine.Mmap.map_alloc_init_fetch_16',
+    'Mochi.Machine.Mmap.map_alloc_init_fetch_19',
+    'Mochi.Machine.Mmap.map_heap_words_disjoint',
+    'Mochi.Machine.Mmap.map_allocated_words',
+    'Mochi.Machine.Mmap.map_alloc_init_loaded',
+
+    'Mochi.Machine.Mmap.stat_result_fetch_0',
+    'Mochi.Machine.Mmap.stat_result_fetch_2',
+    'Mochi.Machine.Mmap.stat_result_loaded',
+    'Mochi.Machine.Mmap.fstat_call_loaded',
+
+    'Mochi.Machine.Mmap.open_interrupted_attempt_world',
+    'Mochi.Machine.Mmap.open_retry_query_point',
+    'Mochi.Machine.Mmap.open_retry_point_ne',
+    'Mochi.Machine.Mmap.open_retry_tag_target',
+
+    'Mochi.Machine.Mmap.stat_prepare_fetch_0',
+    'Mochi.Machine.Mmap.stat_prepare_fetch_fd',
+    'Mochi.Machine.Mmap.stat_prepare_loaded',
+
+    'Mochi.Machine.Mmap.open_attempt_frame_world',
+    'Mochi.Machine.Mmap.OpenLoopFrame.refl',
+    'Mochi.Machine.Mmap.OpenLoopFrame.trans',
+    'Mochi.Machine.Mmap.OpenLoopFrame.mono',
+    'Mochi.Machine.Mmap.ByteReturn.nearLoopFrame',
+    'Mochi.Machine.Mmap.open_args_frame',
+    'Mochi.Machine.Mmap.open_result_frame',
+    'Mochi.Machine.Mmap.open_attempt_result_frame',
+
+    'Mochi.Machine.Mmap.open_errno_retry_loaded',
+    'Mochi.Machine.Mmap.open_result_after_arguments_target',
+    'Mochi.Machine.Mmap.open_attempt_arguments_world',
+
+    'Mochi.Machine.Mmap.effects_all_conj',
+    'Mochi.Machine.Mmap.effects_all_witness',
+    'Mochi.Machine.Mmap.runsWith_witness',
+    'Mochi.Machine.Mmap.open_result_data_eq',
+    'Mochi.Machine.Mmap.open_attempt_result_world',
+
+    'Mochi.Machine.Mmap.libc_open_call_world_with',
+    'Mochi.Machine.Mmap.errno_location_call_loaded',
+    'Mochi.Machine.Mmap.open_errno_path_loaded',
+
+    'Mochi.Machine.Mmap.open_tag_fetch_0',
+    'Mochi.Machine.Mmap.open_tag_fetch_4',
+    'Mochi.Machine.Mmap.open_tag_loaded',
+    'Mochi.Machine.Mmap.open_args_fetch_0',
+    'Mochi.Machine.Mmap.open_args_fetch_5',
+    'Mochi.Machine.Mmap.open_args_fetch_xor',
+    'Mochi.Machine.Mmap.open_args_loaded',
+    'Mochi.Machine.Mmap.libc_open_call_world',
+
+    'Mochi.Machine.Mmap.open_errno_fetch_0',
+    'Mochi.Machine.Mmap.open_errno_fetch_2',
+    'Mochi.Machine.Mmap.open_errno_fetch_5',
+    'Mochi.Machine.Mmap.open_errno_loaded',
+
+    'Mochi.Machine.Mmap.cpuWorldTransition_cpu',
+    'Mochi.Machine.Mmap.runsWith_world',
+    'Mochi.Machine.Mmap.optionalCpuEngine_some',
+    'Mochi.Machine.Mmap.worldWithCpu_step',
+    'Mochi.Machine.Mmap.runsWith_optional_world',
+    'Mochi.Machine.Mmap.code_offset_ne',
+    'Mochi.Machine.Mmap.open_prologue_continuation',
+    'Mochi.Machine.Mmap.open_prologue_boundary',
+    'Mochi.Machine.Mmap.open_prologue_world',
+    'Mochi.Machine.Mmap.LinuxOpenReply.result_sign',
+    'Mochi.Machine.Mmap.LinuxOpenReply.retry_iff',
+    'Mochi.Machine.Mmap.LinuxOpenStream.skip_zero',
+    'Mochi.Machine.Mmap.LinuxOpenStream.skip_succ',
+    'Mochi.Machine.Mmap.LinuxOpenStream.advance_skip',
+    'Mochi.Machine.Mmap.LinuxOpenStream.prefix_zero',
+    'Mochi.Machine.Mmap.LinuxOpenStream.prefix_succ',
+    'Mochi.Machine.Mmap.LinuxOpenStream.prefix_unique',
+    'Mochi.Machine.Mmap.LinuxOpenStream.prefix_or_terminal',
+    'Mochi.Machine.Mmap.LinuxOpenStream.interrupted_not_responsive',
+    'Mochi.Machine.Mmap.libc_open_external_return',
+    'Mochi.Machine.Mmap.LibcOpenReturn.sign',
+    'Mochi.Machine.Mmap.linux_open_retry_eventually',
+    'Mochi.Machine.Mmap.open_result_fetch_0',
+    'Mochi.Machine.Mmap.open_result_fetch_2',
+    'Mochi.Machine.Mmap.open_result_fetch_4',
+    'Mochi.Machine.Mmap.open_result_loaded',
+    'Mochi.Machine.Mmap.twoByte_nz_none',
+    'Mochi.Machine.Mmap.raw_nz_partial',
+    'Mochi.Machine.Mmap.decodeG_nz_3',
+    'Mochi.Machine.Mmap.decodeG_nz_4',
+    'Mochi.Machine.Mmap.decodeG_nz_5',
+    'Mochi.Machine.Mmap.decodeG_nz_6',
+    'Mochi.Machine.Mmap.rel32_nz_fetchG',
+
     'Mochi.Machine.Mmap.open_prologue_save_bytes',
     'Mochi.Machine.Mmap.open_prologue_prepare_bytes',
     'Mochi.Machine.Mmap.open_saved_canary_address',
@@ -801,10 +1055,14 @@ check_elf() {
   python3 "$repo/tools/check_elf_canary.py" "$elf" "$out/canary-load.bin" \
     "$out/canary-sub.bin" "$out" --small-epilogue "$out/open-epilogue-small.bin" \
     --large-epilogue "$out/open-epilogue-large.bin" --small-prologue "$out/open-prologue-small.bin" \
-    --large-prologue "$out/open-prologue-large.bin"
+    --large-prologue "$out/open-prologue-large.bin" --small-result "$out/open-result-small.bin" \
+    --large-result "$out/open-result-large.bin" --errno "$out/open-errno-template.bin"
   for kind in load sub; do
     nice "$lake" env lean --run CrossCheck.lean "open_canary_$kind" "$out/canary-$kind.json"
   done
+  nice "$lake" env lean --run CrossCheck.lean open_errno "$out/open-errno.json" "$out/open-errno.bin"
+  result_variant=$(< "$out/open-result.variant")
+  nice "$lake" env lean --run CrossCheck.lean "open_result_$result_variant" "$out/open-result.json"
   epilogue_variant=$(< "$out/open-epilogue.variant")
   nice "$lake" env lean --run CrossCheck.lean "open_epilogue_$epilogue_variant" "$out/open-epilogue.json"
   prologue_variant=$(< "$out/open-prologue.variant")
@@ -812,6 +1070,172 @@ check_elf() {
     "$out/open-prologue.json" "$out/open-prologue.bin"
   nice "$lake" env lean --run CrossCheck.lean init_rip_foreach "$out/open-init.json" "$out/open-init.bin"
   nice "$lake" env lean --run CrossCheck.lean init_rip_finalizer "$out/open-once.json" "$out/open-once.bin"
+  if [[ "$prologue_variant" == large ]]; then
+    tag_offset=102
+    open_call_offset=75
+    errno_call_offset=86
+    stat_call_offset=175
+    malloc_args_offset=188
+    malloc_call_offset=193
+    malloc_result_offset=198
+    map_alloc_init_offset=210
+    mmap_args_offset=231
+    mmap_call_offset=252
+    mmap_result_offset=257
+    map_header_prepare_offset=267
+    map_header_bulk_offset=568
+    map_header_dispatch_offset=283
+    map_header_four_offset=293
+    map_header_nonzero_offset=303
+    map_header_small_offset=696
+    map_header_tiny_offset=625
+    map_header_last_word_offset=575
+    map_header_first_word_offset=606
+    stat_result_offset=180
+    io_result_ok_offset=424
+    io_result_error_offset=501
+    close_stat_args_offset=453
+    close_mmap_args_offset=667
+    close_malloc_args_offset=730
+  else
+    tag_offset=101
+    open_call_offset=74
+    errno_call_offset=85
+    stat_call_offset=173
+    malloc_args_offset=186
+    malloc_call_offset=191
+    malloc_result_offset=196
+    map_alloc_init_offset=208
+    mmap_args_offset=229
+    mmap_call_offset=250
+    mmap_result_offset=255
+    map_header_prepare_offset=265
+    map_header_bulk_offset=560
+    map_header_dispatch_offset=281
+    map_header_four_offset=291
+    map_header_nonzero_offset=301
+    map_header_small_offset=688
+    map_header_tiny_offset=617
+    map_header_last_word_offset=567
+    map_header_first_word_offset=598
+    stat_result_offset=178
+    io_result_ok_offset=414
+    io_result_error_offset=493
+    close_stat_args_offset=445
+    close_mmap_args_offset=659
+    close_malloc_args_offset=722
+  fi
+  if [[ "$prologue_variant" == large ]]; then
+    constructor_vector_kind=load
+    constructor_vector_offset=368
+  else
+    constructor_vector_kind=insert
+    constructor_vector_offset=379
+  fi
+  python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" mochi_mmap_open \
+    "$out/constructor-$constructor_vector_kind.bin" --offset "$constructor_vector_offset" \
+    --prefix --objdump-json "$out/constructor-vector.json"
+  nice "$lake" env lean --run CrossCheck.lean "constructor_$constructor_vector_kind" "$out/constructor-vector.json"
+  python3 - "$out" "$constructor_vector_kind" <<'PYNEG'
+import sys
+from pathlib import Path
+out = Path(sys.argv[1])
+kind = sys.argv[2]
+original = (out / f'constructor-{kind}.bin').read_bytes()
+fields = [(0, 1), (1, 1), (2, 8), (3, 1), (4, 8), (5, 1)]
+for index, (offset, mask) in enumerate(fields):
+    changed = bytearray(original)
+    changed[offset] ^= mask
+    (out / f'constructor-vector-{index}.bin').write_bytes(changed)
+PYNEG
+  for index in 0 1 2 3 4 5; do
+    if python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" mochi_mmap_open \
+        "$out/constructor-vector-$index.bin" --offset "$constructor_vector_offset" \
+        --prefix > "$out/constructor-vector-mutant.log" 2>&1; then
+      echo "changed constructor $constructor_vector_kind byte $index was accepted" >&2
+      exit 1
+    fi
+  done
+  for invocation in "ok $io_result_ok_offset" "error $io_result_error_offset"; do
+    read -r kind offset <<< "$invocation"
+    python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" mochi_mmap_open \
+      "$out/io-result-$kind.bin" --offset "$offset" --prefix --objdump-json "$out/io-result-$kind.json"
+    nice "$lake" env lean --run CrossCheck.lean "io_result_$kind" "$out/io-result-$kind.json"
+  done
+  for invocation in 'success 320 2' "stat $close_stat_args_offset 5" \
+      "mmap $close_mmap_args_offset 5" "malloc $close_malloc_args_offset 2"; do
+    read -r stem args_offset distance <<< "$invocation"
+    call_offset=$((args_offset + distance))
+    python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" mochi_mmap_open "$out/close-args.bin" \
+      --offset "$args_offset" --prefix --objdump-json "$out/close-$stem-args.json"
+    nice "$lake" env lean --run CrossCheck.lean close_args "$out/close-$stem-args.json"
+    python3 "$repo/tools/check_elf_rel32.py" "$elf" mochi_mmap_open "$call_offset" close \
+      "$out/close-$stem-call.bin" "$out/close-$stem-call.json" --call
+    nice "$lake" env lean --run CrossCheck.lean close_call "$out/close-$stem-call.json" "$out/close-$stem-call.bin"
+  done
+  for invocation in "map-header-dispatch map_header_dispatch $map_header_dispatch_offset" \
+      "map-header-four map_header_four $map_header_four_offset" \
+      "map-header-nonzero map_header_nonzero $map_header_nonzero_offset" \
+      "map-header-small map_header_small $map_header_small_offset" \
+      "map-header-tiny map_header_tiny $map_header_tiny_offset" \
+      "open-initial open_initial 56" "map-header-bulk map_header_bulk $map_header_bulk_offset"; do
+    read -r stem mode offset <<< "$invocation"
+    python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" mochi_mmap_open \
+      "$out/$stem-$prologue_variant.bin" --offset "$offset" --prefix --objdump-json "$out/$stem.json"
+    nice "$lake" env lean --run CrossCheck.lean "${mode}_$prologue_variant" "$out/$stem.json"
+  done
+  python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" mochi_mmap_open \
+    "$out/open-args-$prologue_variant.bin" --offset 64 --prefix --objdump-json "$out/open-args.json"
+  nice "$lake" env lean --run CrossCheck.lean "open_args_$prologue_variant" "$out/open-args.json"
+  python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" mochi_mmap_open \
+    "$out/open-tag-$prologue_variant.bin" --offset "$tag_offset" --prefix --objdump-json "$out/open-tag.json"
+  nice "$lake" env lean --run CrossCheck.lean "open_tag_$prologue_variant" "$out/open-tag.json"
+  python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" mochi_mmap_open \
+    "$out/stat-prepare-$prologue_variant.bin" --offset 168 --prefix --objdump-json "$out/stat-prepare.json"
+  nice "$lake" env lean --run CrossCheck.lean "stat_prepare_$prologue_variant" "$out/stat-prepare.json"
+  python3 "$repo/tools/check_elf_rel32.py" "$elf" mochi_mmap_open "$stat_call_offset" fstat \
+    "$out/stat-call.bin" "$out/stat-call.json" --call
+  nice "$lake" env lean --run CrossCheck.lean stat_call "$out/stat-call.json" "$out/stat-call.bin"
+  python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" mochi_mmap_open \
+    "$out/stat-result-$prologue_variant.bin" --offset "$stat_result_offset" --prefix --objdump-json "$out/stat-result.json"
+  nice "$lake" env lean --run CrossCheck.lean "stat_result_$prologue_variant" "$out/stat-result.json"
+  python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" mochi_mmap_open \
+    "$out/malloc-args.bin" --offset "$malloc_args_offset" --prefix --objdump-json "$out/malloc-args.json"
+  nice "$lake" env lean --run CrossCheck.lean malloc_args "$out/malloc-args.json"
+  for invocation in "malloc-result malloc_result $malloc_result_offset" \
+      "map-alloc-init map_alloc_init $map_alloc_init_offset"; do
+    read -r stem mode offset <<< "$invocation"
+    python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" mochi_mmap_open \
+      "$out/$stem-$prologue_variant.bin" --offset "$offset" --prefix --objdump-json "$out/$stem.json"
+    nice "$lake" env lean --run CrossCheck.lean "${mode}_$prologue_variant" "$out/$stem.json"
+  done
+  python3 "$repo/tools/check_elf_rel32.py" "$elf" mochi_mmap_open "$malloc_call_offset" malloc \
+    "$out/malloc-call.bin" "$out/malloc-call.json" --call
+  nice "$lake" env lean --run CrossCheck.lean malloc_call "$out/malloc-call.json" "$out/malloc-call.bin"
+  python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" mochi_mmap_open \
+    "$out/mmap-args.bin" --offset "$mmap_args_offset" --prefix --objdump-json "$out/mmap-args.json"
+  nice "$lake" env lean --run CrossCheck.lean mmap_args "$out/mmap-args.json"
+  python3 "$repo/tools/check_elf_rel32.py" "$elf" mochi_mmap_open "$mmap_call_offset" mmap \
+    "$out/mmap-call.bin" "$out/mmap-call.json" --call
+  nice "$lake" env lean --run CrossCheck.lean mmap_call "$out/mmap-call.json" "$out/mmap-call.bin"
+  python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" mochi_mmap_open \
+    "$out/mmap-result-$prologue_variant.bin" --offset "$mmap_result_offset" --prefix --objdump-json "$out/mmap-result.json"
+  nice "$lake" env lean --run CrossCheck.lean "mmap_result_$prologue_variant" "$out/mmap-result.json"
+  for invocation in "map-header-prepare map_header_prepare $map_header_prepare_offset" \
+      "map-header-last-word map_header_last_word $map_header_last_word_offset" \
+      "map-header-first-word map_header_first_word $map_header_first_word_offset"; do
+    read -r stem mode offset <<< "$invocation"
+    python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" mochi_mmap_open \
+      "$out/$stem.bin" --offset "$offset" --prefix --objdump-json "$out/$stem.json"
+    nice "$lake" env lean --run CrossCheck.lean "$mode" "$out/$stem.json"
+  done
+  for invocation in 'open_once_call 51 pthread_once' "open_call $open_call_offset open" \
+      "open_errno_call $errno_call_offset __errno_location"; do
+    read -r mode offset target <<< "$invocation"
+    python3 "$repo/tools/check_elf_rel32.py" "$elf" mochi_mmap_open "$offset" "$target" \
+      "$out/$mode.bin" "$out/$mode.json" --call
+    nice "$lake" env lean --run CrossCheck.lean "$mode" "$out/$mode.json" "$out/$mode.bin"
+  done
   for reference in 'foreach 8 map_foreach' 'finalizer 15 map_finalize' 'class 27 map_class'; do
     read -r kind offset target <<< "$reference"
     python3 "$repo/tools/check_elf_rip.py" "$elf" map_init "$offset" "$kind" "$target" \
@@ -895,7 +1319,7 @@ from check_elf_symbol_bytes import symbol_range
 out = Path(sys.argv[2])
 image = (out / 'mochi_mmap.so').read_bytes()
 header = struct.unpack_from('<16sHHIQQQIHHHHHH', image)
-def mutate_reference(symbol, instruction_offset, output_name):
+def mutate_reference(symbol, instruction_offset, output_name, field_offset=3):
     elf = bytearray(image)
     address, _ = symbol_range(out / 'mochi_mmap.so', symbol)
     address += instruction_offset
@@ -903,7 +1327,7 @@ def mutate_reference(symbol, instruction_offset, output_name):
         segment = struct.unpack_from('<IIQQQQQQ', elf, header[5] + index * header[9])
         kind, _, offset, start, _, length, _, _ = segment
         if kind == 1 and start <= address < start + length:
-            elf[offset + address - start + 3] ^= 1
+            elf[offset + address - start + field_offset] ^= 1
             break
     else:
         raise SystemExit('RIP-relative instruction has no file-backed segment')
@@ -911,6 +1335,17 @@ def mutate_reference(symbol, instruction_offset, output_name):
 mutate_reference('map_init', 8, 'init-rip-mutant.so')
 mutate_reference('mochi_mmap_open', 6, 'open-init-mutant.so')
 mutate_reference('mochi_mmap_open', 44, 'open-once-mutant.so')
+mutate_reference('mochi_mmap_open', 95, 'open-errno-mutant.so', 2)
+mutate_reference('mochi_mmap_open', 51, 'open-once-call-mutant.so', 1)
+mutate_reference('mochi_mmap_open', 74, 'open-call-mutant.so', 1)
+mutate_reference('mochi_mmap_open', 85, 'open-errno-call-mutant.so', 1)
+mutate_reference('mochi_mmap_open', 173, 'stat-call-mutant.so', 1)
+mutate_reference('mochi_mmap_open', 191, 'malloc-call-mutant.so', 1)
+mutate_reference('mochi_mmap_open', 250, 'mmap-call-mutant.so', 1)
+mutate_reference('mochi_mmap_open', 322, 'close-success-call-mutant.so', 1)
+mutate_reference('mochi_mmap_open', 450, 'close-stat-call-mutant.so', 1)
+mutate_reference('mochi_mmap_open', 664, 'close-mmap-call-mutant.so', 1)
+mutate_reference('mochi_mmap_open', 724, 'close-malloc-call-mutant.so', 1)
 PY
 if python3 "$repo/tools/check_elf_rip.py" "$out/mochi_mmap.so" map_init 8 foreach map_finalize \
     "$out/wrong-rip.bin" "$out/wrong-rip.json" > "$out/rip-target.log" 2>&1; then
@@ -1093,4 +1528,248 @@ if python3 "$repo/tools/check_elf_rip.py" "$out/mochi_mmap.so" mochi_mmap_open 4
   echo 'wrong constructor once-control target was accepted' >&2
   exit 1
 fi
+python3 - "$out" <<'PYNEG'
+import sys
+from pathlib import Path
+out = Path(sys.argv[1])
+for field, offset in [('result-register', 1), ('result-width', 0), ('test-operand', 3),
+                      ('condition', 4), ('target', 5)]:
+    for variant in ['small', 'large']:
+        changed = bytearray((out / f'open-result-{variant}.bin').read_bytes())
+        changed[offset] ^= 1
+        (out / f'open-result-{variant}-{field}.bin').write_bytes(changed)
+PYNEG
+for field in result-register result-width test-operand condition target; do
+  if python3 "$repo/tools/check_elf_canary.py" "$out/mochi_mmap.so" \
+      "$out/canary-load.bin" "$out/canary-sub.bin" "$out" \
+      --small-result "$out/open-result-small-$field.bin" \
+      --large-result "$out/open-result-large-$field.bin" \
+      > "$out/open-result-mutant.log" 2>&1; then
+    echo "changed open-result $field was accepted" >&2
+    exit 1
+  fi
+done
+python3 - "$out" <<'PYNEG'
+import sys
+from pathlib import Path
+out = Path(sys.argv[1])
+for field, offset in [('destination', 1), ('width', 0), ('errno-value', 4), ('condition', 6)]:
+    changed = bytearray((out / 'open-errno-template.bin').read_bytes())
+    changed[offset] ^= 1
+    (out / f'open-errno-{field}.bin').write_bytes(changed)
+PYNEG
+for field in destination width errno-value condition; do
+  if python3 "$repo/tools/check_elf_canary.py" "$out/mochi_mmap.so" \
+      "$out/canary-load.bin" "$out/canary-sub.bin" "$out" --errno "$out/open-errno-$field.bin" \
+      > "$out/open-errno-mutant.log" 2>&1; then
+    echo "changed errno $field was accepted" >&2
+    exit 1
+  fi
+done
+if python3 "$repo/tools/check_elf_canary.py" "$out/open-errno-mutant.so" \
+    "$out/canary-load.bin" "$out/canary-sub.bin" "$out" --errno "$out/open-errno-template.bin" \
+    > "$out/open-errno-target-mutant.log" 2>&1; then
+  echo 'changed errno branch displacement was accepted' >&2
+  exit 1
+fi
+python3 - "$out" <<'PYNEG'
+import sys
+from pathlib import Path
+out = Path(sys.argv[1])
+for stem, fields in [('args', [('flags', 3), ('path', 7), ('varargs', -1)]),
+                     ('tag', [('tag-offset', 2), ('tag-value', 3), ('condition', 4), ('target', 5)])]:
+    for field, offset in fields:
+        changed = bytearray((out / f'open-{stem}-small.bin').read_bytes())
+        changed[offset] ^= 1
+        (out / f'open-{stem}-{field}.bin').write_bytes(changed)
+PYNEG
+for field in flags path varargs; do
+  if python3 "$repo/tools/check_elf_symbol_bytes.py" "$out/mochi_mmap.so" mochi_mmap_open \
+      "$out/open-args-$field.bin" --offset 64 --prefix > "$out/open-args-mutant.log" 2>&1; then
+    echo "changed open argument $field was accepted" >&2
+    exit 1
+  fi
+done
+for field in tag-offset tag-value condition target; do
+  if python3 "$repo/tools/check_elf_symbol_bytes.py" "$out/mochi_mmap.so" mochi_mmap_open \
+      "$out/open-tag-$field.bin" --offset 101 --prefix > "$out/open-tag-mutant.log" 2>&1; then
+    echo "changed string-tag $field was accepted" >&2
+    exit 1
+  fi
+done
+for invocation in 'open-once-call 51 pthread_once' 'open-call 74 open' 'open-errno-call 85 __errno_location'; do
+  read -r stem offset target <<< "$invocation"
+  if python3 "$repo/tools/check_elf_rel32.py" "$out/$stem-mutant.so" mochi_mmap_open "$offset" "$target" \
+      "$out/rejected-call.bin" "$out/rejected-call.json" --call > "$out/open-call-mutant.log" 2>&1; then
+    echo "changed $stem displacement was accepted" >&2
+    exit 1
+  fi
+done
+python3 - "$out" <<'PYNEG'
+import sys
+from pathlib import Path
+out = Path(sys.argv[1])
+for field, offset in [('buffer-register', 2), ('descriptor-register', 4)]:
+    changed = bytearray((out / 'stat-prepare-small.bin').read_bytes())
+    changed[offset] ^= 1
+    (out / f'stat-prepare-{field}.bin').write_bytes(changed)
+PYNEG
+for field in buffer-register descriptor-register; do
+  if python3 "$repo/tools/check_elf_symbol_bytes.py" "$out/mochi_mmap.so" mochi_mmap_open \
+      "$out/stat-prepare-$field.bin" --offset 168 --prefix > "$out/stat-prepare-mutant.log" 2>&1; then
+    echo "changed stat preparation $field was accepted" >&2
+    exit 1
+  fi
+done
+python3 - "$out" <<'PYNEG'
+import sys
+from pathlib import Path
+out = Path(sys.argv[1])
+for field, offset in [('result-register', 1), ('width', 0), ('condition', 3), ('target', 4)]:
+    changed = bytearray((out / 'stat-result-small.bin').read_bytes())
+    changed[offset] ^= 1
+    (out / f'stat-result-{field}.bin').write_bytes(changed)
+PYNEG
+for field in result-register width condition target; do
+  if python3 "$repo/tools/check_elf_symbol_bytes.py" "$out/mochi_mmap.so" mochi_mmap_open \
+      "$out/stat-result-$field.bin" --offset 178 --prefix > "$out/stat-result-mutant.log" 2>&1; then
+    echo "changed stat result $field was accepted" >&2
+    exit 1
+  fi
+done
+if python3 "$repo/tools/check_elf_rel32.py" "$out/stat-call-mutant.so" mochi_mmap_open 173 fstat \
+    "$out/rejected-stat-call.bin" "$out/rejected-stat-call.json" --call > "$out/stat-call-mutant.log" 2>&1; then
+  echo 'changed fstat CALL displacement was accepted' >&2
+  exit 1
+fi
+python3 - "$out" <<'PYNEG'
+import sys
+from pathlib import Path
+out = Path(sys.argv[1])
+fields = {
+    'map-header-dispatch-small': [('count-register', 2), ('threshold', 3), ('condition', 5), ('target', 6)],
+    'map-header-four-small': [('count-register', 2), ('bit', 3), ('condition', 5), ('target', 6)],
+    'map-header-nonzero-small': [('count-register', 2), ('condition', 4), ('target', 5)],
+    'map-header-small-small': [('first-source', 1), ('count-register', 4), ('first-destination', 7),
+        ('last-index', 12), ('last-source-offset', 13), ('last-destination', 16),
+        ('last-destination-offset', 18), ('exit-target', 20)],
+    'map-header-tiny-small': [('byte-width', 1), ('byte-source', 2), ('byte-destination', 5),
+        ('count-bit', 10), ('condition', 12), ('branch-target', 13), ('count-register', 19),
+        ('halfword-width', 22), ('last-index', 24), ('last-source-offset', 25),
+        ('last-destination', 29), ('last-destination-offset', 31), ('exit-target', 33)],
+    'open-initial-small': [('string-register', 2), ('string-offset', 3), ('entry-jump', 5)],
+    'map-header-bulk-small': [('count-register', 2), ('last-index', 10), ('last-offset', 11),
+        ('eight-limit', 20), ('eight-condition', 22), ('eight-target', 23),
+        ('alignment-mask', 30), ('counter-register', 32), ('stride', 37),
+        ('first-index', 41), ('first-offset', 46), ('finish-register', 49),
+        ('loop-condition', 50), ('loop-target', 51), ('exit-target', 53)],
+    'map-header-prepare': [('header-limit', 1), ('pointer-store', 7), ('condition', 14), ('clamp-register', 15)],
+    'map-header-last-word': [('source-index', 3), ('source-offset', 4), ('destination-register', 7), ('destination-offset', 9)],
+    'map-header-first-word': [('source-register', 2), ('source-index', 3), ('destination-register', 6), ('destination-offset', 8)],
+    'mmap-args': [('offset-register', 2), ('address-register', 4), ('descriptor-register', 7),
+                  ('flags', 9), ('protection', 14), ('length-register', 20)],
+    'mmap-result-small': [('width', 0), ('register', 2), ('failed-value', 3), ('condition', 5), ('target', 6)],
+    'malloc-args': [('size', 1), ('register', 0)],
+    'malloc-result-small': [('saved-pointer', 2), ('width', 3), ('condition', 7), ('target', 8)],
+    'map-alloc-init-small': [('stat-offset', 4), ('pointer-store', 7), ('size-store', 14),
+                            ('condition', 19), ('target', 20)],
+}
+for stem, changes in fields.items():
+    original = (out / f'{stem}.bin').read_bytes()
+    for field, offset in changes:
+        changed = bytearray(original)
+        changed[offset] ^= 1
+        (out / f'{stem}-{field}.bin').write_bytes(changed)
+PYNEG
+for invocation in 'map-header-dispatch-small 281 count-register threshold condition target' \
+    'map-header-four-small 291 count-register bit condition target' \
+    'map-header-nonzero-small 301 count-register condition target' \
+    'map-header-small-small 688 first-source count-register first-destination last-index last-source-offset last-destination last-destination-offset exit-target' \
+    'map-header-tiny-small 617 byte-width byte-source byte-destination count-bit condition branch-target count-register halfword-width last-index last-source-offset last-destination last-destination-offset exit-target' \
+    'open-initial-small 56 string-register string-offset entry-jump' \
+    'map-header-bulk-small 560 count-register last-index last-offset eight-limit eight-condition eight-target alignment-mask counter-register stride first-index first-offset finish-register loop-condition loop-target exit-target' \
+    'map-header-prepare 265 header-limit pointer-store condition clamp-register' \
+    'map-header-last-word 567 source-index source-offset destination-register destination-offset' \
+    'map-header-first-word 598 source-register source-index destination-register destination-offset' \
+    'mmap-args 229 offset-register address-register descriptor-register flags protection length-register' \
+    'mmap-result-small 255 width register failed-value condition target' \
+    'malloc-args 186 size register' \
+    'malloc-result-small 196 saved-pointer width condition target' \
+    'map-alloc-init-small 208 stat-offset pointer-store size-store condition target'; do
+  read -r -a mutation <<< "$invocation"
+  stem=${mutation[0]}
+  offset=${mutation[1]}
+  for field in "${mutation[@]:2}"; do
+    if python3 "$repo/tools/check_elf_symbol_bytes.py" "$out/mochi_mmap.so" mochi_mmap_open \
+        "$out/$stem-$field.bin" --offset "$offset" --prefix > "$out/malloc-mutant.log" 2>&1; then
+      echo "changed $stem $field was accepted" >&2
+      exit 1
+    fi
+  done
+done
+if python3 "$repo/tools/check_elf_rel32.py" "$out/malloc-call-mutant.so" mochi_mmap_open 191 malloc \
+    "$out/rejected-malloc-call.bin" "$out/rejected-malloc-call.json" --call > "$out/malloc-call-mutant.log" 2>&1; then
+  echo 'changed malloc CALL displacement was accepted' >&2
+  exit 1
+fi
+if python3 "$repo/tools/check_elf_rel32.py" "$out/mmap-call-mutant.so" mochi_mmap_open 250 mmap \
+    "$out/rejected-mmap-call.bin" "$out/rejected-mmap-call.json" --call > "$out/mmap-call-mutant.log" 2>&1; then
+  echo 'changed mmap CALL displacement was accepted' >&2
+  exit 1
+fi
+python3 - "$out" <<'PYNEG'
+import sys
+from pathlib import Path
+out = Path(sys.argv[1])
+original = (out / 'close-args.bin').read_bytes()
+for field, offset, mask in [('width', 0, 1), ('destination', 1, 1), ('source', 1, 8)]:
+    changed = bytearray(original)
+    changed[offset] ^= mask
+    (out / f'close-args-{field}.bin').write_bytes(changed)
+PYNEG
+for field in width destination source; do
+  if python3 "$repo/tools/check_elf_symbol_bytes.py" "$out/mochi_mmap.so" mochi_mmap_open \
+      "$out/close-args-$field.bin" --offset 320 --prefix > "$out/close-mutant.log" 2>&1; then
+    echo "changed close argument $field was accepted" >&2
+    exit 1
+  fi
+done
+for invocation in 'success 322' 'stat 450' 'mmap 664' 'malloc 724'; do
+  read -r stem offset <<< "$invocation"
+  if python3 "$repo/tools/check_elf_rel32.py" "$out/close-$stem-call-mutant.so" mochi_mmap_open "$offset" close \
+      "$out/rejected-close.bin" "$out/rejected-close.json" --call > "$out/close-call-mutant.log" 2>&1; then
+    echo "changed $stem close CALL displacement was accepted" >&2
+    exit 1
+  fi
+done
+if python3 "$repo/tools/check_elf_rel32.py" "$out/mochi_mmap.so" mochi_mmap_open 322 free \
+    "$out/rejected-close.bin" "$out/rejected-close.json" --call > "$out/close-target-mutant.log" 2>&1; then
+  echo 'wrong close CALL target was accepted' >&2
+  exit 1
+fi
+python3 - "$out" <<'PYNEG'
+import sys
+from pathlib import Path
+out = Path(sys.argv[1])
+for kind in ['ok', 'error']:
+    original = (out / f'io-result-{kind}.bin').read_bytes()
+    for field, offset, mask in [
+        ('refcount', 2, 1), ('object-count', 8, 1), ('tag', 9, 1),
+        ('payload-register', 12, 8), ('payload-offset', 13, 1),
+        ('header-register', 16, 8), ('header-width', 14, 8),
+    ]:
+        changed = bytearray(original)
+        changed[offset] ^= mask
+        (out / f'io-result-{kind}-{field}.bin').write_bytes(changed)
+PYNEG
+for invocation in 'ok 414' 'error 493'; do
+  read -r kind offset <<< "$invocation"
+  for field in refcount object-count tag payload-register payload-offset header-register header-width; do
+    if python3 "$repo/tools/check_elf_symbol_bytes.py" "$out/mochi_mmap.so" mochi_mmap_open \
+        "$out/io-result-$kind-$field.bin" --offset "$offset" --prefix > "$out/io-result-mutant.log" 2>&1; then
+      echo "changed IO $kind $field was accepted" >&2
+      exit 1
+    fi
+  done
+done
 echo 'Lean proofs, axiom audit, ELF bytes, objdump ASTs, and mutation checks passed'
