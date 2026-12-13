@@ -852,6 +852,46 @@ these blocks. Their original specifications and theorem statements are
 preserved. Full constructor composition, later error/return factories and the
 opaque FFI interpretation remain pending. The shim stays in the TCB.
 
+`IOEngine.lean` and `IOResources.lean` derive every compiled instruction in the
+successful IO-return suffix from the complete ELF. The native allocation and
+heartbeat contracts, wrapped-object representation, saved caller stack, TLS
+canary, live memory, code ownership and finite availability form the physical
+premises. The builder derives the argument, CALL, guard, full result-header and
+payload stores, jump, canary check and caller return. It also derives all C-step
+equations, linked native targets and C/native separation. Each image has a
+checked twenty-step completion to the represented IO object and original caller,
+every-prefix safety and an inhabited final-state witness. Whole-constructor
+resource composition, later error factories and the opaque FFI interpretation
+remain pending. The shim stays in the TCB.
+
+`ExternalEngine.lean` and `ExternalResources.lean` derive the emitted VEX
+external-object allocation and wrapping prefix and compose it with the fetched
+IO-return factory. The physical continuation supplies native IO resources for
+each represented wrapped object. Full-text preservation follows from its
+selected caller-memory frame and text ownership. Every C argument, CALL,
+guard, header/class/map store, packed vector operation and later IO instruction
+comes from the checked ELF. Native bindings and availability, class/mapping
+representation, selected ownership, saved stack and TLS remain explicit.
+The current Linux images require 161 artifact reports, including thirty-one-step
+completion from external allocation through the represented caller return,
+every-prefix safety and a final-state witness. The 149-report legacy-layout
+checks remain available while its external wrapping factory is pending.
+Whole-constructor resource composition, later error factories and the opaque
+FFI interpretation remain pending. The shim stays in the TCB.
+
+`HeartbeatVexResources.lean`, `ClassVexResources.lean` and
+`CloseVexResources.lean` realize the remaining successful close/class/heartbeat
+prefix in the same fetched CPU. The scalar class load is checked against the
+initializer's registered class slot. Native close preserves that word and the
+full loaded text through selected ownership. Physical heartbeat and allocation
+continuations feed the fetched external-object and IO-return builders. The
+current Linux images require 181 artifact reports, including thirty-seven-step
+completion from descriptor preparation through the represented IO object and
+original caller return, every-prefix safety and a final-state witness. Native
+ABI/bindings, live mapping/class memory, caller stack/TLS and ownership remain
+explicit. Whole-constructor resource composition, error factories and the opaque
+FFI interpretation remain pending. The shim stays in the TCB.
+
 `IOSuccess.lean` collects the existing IO suffix code, standard runtime,
 caller and live-resource premises in `IOFinishInputs`. Its completion proof
 instantiates the earlier twenty-step suffix with the existing selected-memory
@@ -1011,7 +1051,7 @@ ownership and engine premises. The actual bytes and linked initializer/control
 targets are checked separately. Entry completion and prefix safety follow.
 `ConstructorDispatch.lean` proves that the complete mixed SIMD engine retains
 ordinary scalar, branch, ENDBR64, scalar word-store and near-CALL effects.
-The gate audits 134 artifact reports per image. Whole-constructor
+The gate audits at least 149 artifact reports per image. Whole-constructor
 physical factory and native ABI realization and the opaque FFI connection
 remain pending. The shim stays in the TCB.
 
@@ -1062,7 +1102,7 @@ ABI, physical callback resources, code preservation and finite native
 availability remain assumptions. Both complete images have checked completion,
 every-prefix safety and final-state witnesses for the entry, mmap and once
 blocks. Once's witness requires inhabited external actions. The gate audits
-134 artifact reports per image. Remaining constructor resource
+at least 149 artifact reports per image. Remaining constructor resource
 factories, native ABI/runtime representation and opaque FFI interpretation
 remain pending. The shim stays in the TCB.
 
@@ -1091,6 +1131,6 @@ consumed-response index and original selected frame. Every finite execution
 prefix remains safe for arbitrary streams, including infinite EINTR.
 The existing external-effects semantics supplies an actual final-state witness
 for responsive completion. The first-attempt preparation also has an inhabited
-CPU-state witness. The gate requires 134 artifact reports per complete image.
+CPU-state witness. The gate requires at least 149 artifact reports per complete image.
 Later constructor resource factories and the opaque FFI interpretation remain
 pending. The shim stays in the TCB.

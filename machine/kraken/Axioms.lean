@@ -1287,3 +1287,17 @@ import MochiMmap
 #print axioms Mochi.Machine.Mmap.MallocRuntimeResources.from_elf
 #print axioms Mochi.Machine.Mmap.map_init_constructor_engine
 #print axioms Mochi.Machine.Mmap.MapInitRuntimeResources.from_elf
+#print axioms Mochi.Machine.Mmap.object_args_constructor_engine
+#print axioms Mochi.Machine.Mmap.io_guard_constructor_engine
+#print axioms Mochi.Machine.Mmap.io_words_constructor_engine
+#print axioms Mochi.Machine.Mmap.io_jump_constructor_engine
+#print axioms Mochi.Machine.Mmap.open_load_constructor_engine
+#print axioms Mochi.Machine.Mmap.canary_check_constructor_engine
+#print axioms Mochi.Machine.Mmap.open_return_constructor_engine
+#print axioms Mochi.Machine.Mmap.IOFinishRuntimeResources.from_elf
+#print axioms Mochi.Machine.Mmap.external_guard_constructor_engine
+#print axioms Mochi.Machine.Mmap.external_wrap_constructor_engine
+#print axioms Mochi.Machine.Mmap.ExternalVexRuntimeResources.from_elf
+#print axioms Mochi.Machine.Mmap.HeartbeatVexRuntimeResources.from_elf
+#print axioms Mochi.Machine.Mmap.ClassVexInputs.from_elf
+#print axioms Mochi.Machine.Mmap.CloseVexRuntimeResources.from_elf

@@ -1349,6 +1349,26 @@ expected.update({
     'Mochi.Machine.Mmap.map_init_constructor_engine',
     'Mochi.Machine.Mmap.MapInitRuntimeResources.from_elf',
 })
+expected.update({
+    'Mochi.Machine.Mmap.object_args_constructor_engine',
+    'Mochi.Machine.Mmap.io_guard_constructor_engine',
+    'Mochi.Machine.Mmap.io_words_constructor_engine',
+    'Mochi.Machine.Mmap.io_jump_constructor_engine',
+    'Mochi.Machine.Mmap.open_load_constructor_engine',
+    'Mochi.Machine.Mmap.canary_check_constructor_engine',
+    'Mochi.Machine.Mmap.open_return_constructor_engine',
+    'Mochi.Machine.Mmap.IOFinishRuntimeResources.from_elf',
+})
+expected.update({
+    'Mochi.Machine.Mmap.external_guard_constructor_engine',
+    'Mochi.Machine.Mmap.external_wrap_constructor_engine',
+    'Mochi.Machine.Mmap.ExternalVexRuntimeResources.from_elf',
+})
+expected.update({
+    'Mochi.Machine.Mmap.HeartbeatVexRuntimeResources.from_elf',
+    'Mochi.Machine.Mmap.ClassVexInputs.from_elf',
+    'Mochi.Machine.Mmap.CloseVexRuntimeResources.from_elf',
+})
 if {name for name, _ in reports} != expected:
     raise SystemExit('axiom audit did not report every required theorem')
 for name, report in reports:
@@ -1371,7 +1391,7 @@ check_elf() {
     cat "$out/elf-certificate.log"
     return 1
   }
-  python3 - "$out/elf-certificate.log" <<'PYELF'
+  python3 - "$out/elf-certificate.log" "$elf" "$repo/tools" <<'PYELF'
 import re
 import sys
 from pathlib import Path
@@ -1449,6 +1469,63 @@ expected |= {
     'map_init_block_safe_loaded',
     'map_init_block_witness_loaded',
 }
+expected |= {
+    'io_success_before',
+    'io_success_count',
+    'io_success_args_code',
+    'io_success_call_code',
+    'io_success_guard_code',
+    'io_success_words_code',
+    'io_success_jump_code',
+    'io_success_epilogue_code',
+    'io_success_heartbeat_code',
+    'io_success_alloc_target',
+    'io_success_heartbeat_target',
+    'io_success_inputs',
+    'io_success_complete_loaded',
+    'io_success_safe_loaded',
+    'io_success_witness_loaded',
+}
+sys.path.insert(0, sys.argv[3])
+from kraken_elf_certificate import search_hints
+elf_bytes = Path(sys.argv[2]).read_bytes()
+hints, _ = search_hints(elf_bytes)
+open_offset = hints['mochi_mmap_open']['placement'][0]
+if elf_bytes[open_offset + 20] != 0xb8:
+    expected |= {
+        'class_block_count',
+        'class_scalar_code',
+        'class_heartbeat_code',
+        'class_slot_is_registered',
+        'class_slot_target',
+        'class_heartbeat_target',
+        'class_external_base',
+        'class_block_inputs',
+        'class_block_complete_loaded',
+        'class_block_safe_loaded',
+        'class_block_witness_loaded',
+        'close_block_count',
+        'close_args_code',
+        'close_call_code',
+        'close_native_target',
+        'close_class_base',
+        'close_block_inputs',
+        'close_block_complete_loaded',
+        'close_block_safe_loaded',
+        'close_block_witness_loaded',
+        'external_block_count',
+        'external_args_code',
+        'external_call_code',
+        'external_guard_code',
+        'external_wrap_code',
+        'external_native_target',
+        'external_io_base',
+        'external_heartbeat_base',
+        'external_block_inputs',
+        'external_block_complete_loaded',
+        'external_block_safe_loaded',
+        'external_block_witness_loaded',
+    }
 expected = {'Mochi.Machine.Mmap.Elf.Artifact.' + name for name in expected}
 if len(reports) != len(expected) or {name for name, _ in reports} != expected:
     raise SystemExit('whole-ELF audit did not report every required certificate')

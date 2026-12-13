@@ -343,3 +343,10 @@ import MochiMmap.ElfOpenInitial
 import MochiMmap.ElfFstat
 import MochiMmap.ElfMalloc
 import MochiMmap.ElfMapInit
+import MochiMmap.IOEngine
+import MochiMmap.IOResources
+import MochiMmap.ExternalEngine
+import MochiMmap.ExternalResources
+import MochiMmap.HeartbeatVexResources
+import MochiMmap.ClassVexResources
+import MochiMmap.CloseVexResources

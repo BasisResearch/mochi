@@ -1157,6 +1157,512 @@ def map_init_certificate_lines(data, hints):
     return lines, reports
 
 
+def io_certificate_lines(data, hints):
+    hint = hints["mochi_mmap_open"]
+    file_offset, address, size, _, text_offset, text_address, text_size, *_ = hint["placement"]
+    body = data[file_offset:file_offset + size]
+    is_large = body[20] == 0xb8
+    large = "true" if is_large else "false"
+    words = bytes.fromhex("48b9010000001000010048895808488908")
+    assert body.count(words) == 1
+    args_offset = body.index(words)-19
+    heartbeat_offset = args_offset-5
+    epilogue_relative = 19+(94 if is_large else 96)
+    assert body[args_offset:args_offset+5] == bytes.fromhex("bf10000000")
+    assert body[args_offset+5] == body[heartbeat_offset] == 0xe8
+    allocation_bytes = list(body[args_offset+6:args_offset+10])
+    heartbeat_bytes = list(body[heartbeat_offset+1:heartbeat_offset+5])
+    allocation_arguments = " ".join(map(str,allocation_bytes))
+    heartbeat_arguments = " ".join(map(str,heartbeat_bytes))
+    allocation_address = address+args_offset+10+struct.unpack("<i",bytes(allocation_bytes))[0]
+    heartbeat_address = address+heartbeat_offset+5+struct.unpack("<i",bytes(heartbeat_bytes))[0]
+    init_address = hints["map_init"]["placement"][1]
+    base = f"(Int64.ofNat (bias+{address}+{args_offset}))"
+    heartbeat = f"(Int64.ofNat (bias+{address}+{heartbeat_offset}))"
+    selector = f"(initializerScalar (Int64.ofNat (bias+{init_address})))"
+    cpu = f"(shimCpu fsBase {selector} isExternal native)"
+    record = "⟨" + ",".join(map(str, hint["placement"])) + "⟩"
+    indexes = f"{hint['symtab']} {hint['symbol']} {hint['load']}"
+    lines = [
+        f"theorem io_success_before : 5 ≤ {args_offset} := by decide",
+        f"theorem io_success_count : {args_offset}+{epilogue_relative}+37 ≤ {size} := by decide",
+    ]
+    reports = ["io_success_before", "io_success_count"]
+    for label, relative, count, code in [
+        ("args",0,5,"objectAllocArgsBytes false"),
+        ("call",5,5,"[232,"+','.join(map(str,allocation_bytes))+"]"),
+        ("guard",10,9,"ioAllocGuardBytes "+large),
+        ("words",19,17,"ioResultWordsBytes false"),
+        ("jump",36,2,"ioSuccessJumpBytes "+large),
+        ("epilogue",epilogue_relative,37,"openEpilogueBytes "+large),
+        ("heartbeat",-5,5,"[232,"+','.join(map(str,heartbeat_bytes))+"]"),
+    ]:
+        lines.append(f"theorem io_success_{label}_code : image.slice ({file_offset}+{args_offset+relative}) {count}={code} := by decide")
+        reports.append("io_success_"+label+"_code")
+    for label, target, point, relative, following, raw in [
+        ("alloc",allocation_address,base,args_offset,"5+5",allocation_arguments),
+        ("heartbeat",heartbeat_address,heartbeat,heartbeat_offset,"5",heartbeat_arguments),
+    ]:
+        lines.extend([
+            f"theorem io_success_{label}_target (bias : Nat) :",
+            f"    Int64.ofNat (bias+{target})={point}+{following}+rel32Offset {raw} := by",
+            f"  have h : Int64.ofNat {target}=Int64.ofNat ({address}+{relative})+{following}+rel32Offset {raw} := by decide",
+            "  simpa only [Int64.ofNat_add,Int64.add_assoc] using",
+            "    congrArg (fun x : Int64 => Int64.ofNat bias+x) h",
+        ])
+        reports.append("io_success_"+label+"_target")
+    parameters = [
+        "    (bias : Nat) (fsBase : BitVec 64) (isExternal : Int64 → Bool) (native : Int64 → Option (MachineState → Effects))",
+        "    (owned : BitVec 64 → Prop) (before d caller : MachineData) (classPointer map mapped size : UInt64)",
+        "    (byte : BitVec 64 → UInt8) (stop : Int64)",
+        f"    (resources : IOFinishRuntimeResources owned {large} fsBase before d caller classPointer map mapped size byte stop {heartbeat} {base})",
+        f"    (hFields : resources.entry=Int64.ofNat (bias+{allocation_address}) ∧ resources.heartbeatEntry=Int64.ofNat (bias+{heartbeat_address}))",
+        f"    (hText : TextLoaded image {text_offset} {text_address} {text_size} bias d.dmem)",
+        "    (hExternalCode : ∀ pc, ShimAddress image bias pc → isExternal pc=false)",
+        "    (hNativeCode : ∀ pc, ShimAddress image bias pc → native pc=none)",
+        "    (hStop : ¬ShimAddress image bias stop)",
+        "    (hEntryExternal : isExternal resources.entry=false)",
+        "    (hEntryNative : native resources.entry=some resources.runtime)",
+        "    (hHeartbeatExternal : isExternal resources.heartbeatEntry=false)",
+        "    (hHeartbeatNative : native resources.heartbeatEntry=some resources.heartbeatRuntime)",
+    ]
+    application = ("bias fsBase isExternal native owned before d caller classPointer map mapped size byte stop resources "
+                   "hFields hText hExternalCode hNativeCode hStop hEntryExternal hEntryNative hHeartbeatExternal hHeartbeatNative")
+    lines.extend([
+        "noncomputable def io_success_inputs", *parameters,
+        f"    : IOFinishInputs (optionalCpuEngine {cpu}) owned {large} fsBase before d caller classPointer map mapped size byte stop {heartbeat} := by",
+        "  rcases hFields with ⟨hEntry,hHeartbeat⟩",
+        f"  apply IOFinishRuntimeResources.from_elf image {list(b'mochi_mmap_open')} {indexes} {record} bias {args_offset}",
+        f"    {selector} isExternal native owned {large} fsBase before d caller classPointer map mapped size byte stop {heartbeat} {base}",
+        f"    resources {allocation_arguments} {heartbeat_arguments} (by decide) mochi_mmap_open_placement rfl rfl",
+        "    io_success_before hText io_success_count io_success_args_code io_success_call_code io_success_guard_code",
+        "    io_success_words_code io_success_jump_code io_success_epilogue_code io_success_heartbeat_code",
+        "    _ _ _ _ hExternalCode hNativeCode hStop hEntryExternal hEntryNative hHeartbeatExternal hHeartbeatNative",
+        "  · simpa only [hEntry] using io_success_alloc_target bias",
+        "  · simpa only [hHeartbeat] using io_success_heartbeat_target bias",
+        "  · intro offset hOffset",
+        f"    have hSmall : offset < {epilogue_relative+37} := by simpa using hOffset",
+        f"    have h := constructor_scalar_excluded bias ({args_offset}+offset) (by omega)",
+        "    simpa only [Int64.ofNat_add,Int64.add_assoc] using h",
+        f"  · simpa only [Int64.ofNat_add,Int64.add_assoc] using constructor_scalar_excluded bias {heartbeat_offset} (by decide)",
+    ])
+    reports.append("io_success_inputs")
+    post = (
+        "(fun final => final.cpu.pc=stop ∧\n"
+        "        MappedIOObjectReturn owned before.dmem caller d.regs.rbx classPointer map mapped size byte final.cpu ∧ final.world=world)"
+    )
+    lines.extend([
+        "theorem io_success_complete_loaded {World : Type}", *parameters,
+        "    (hExternal : ExternalMapResources owned before classPointer map mapped size byte d)",
+        "    (external : WorldState World → (WorldState World → Prop) → Prop) (world : World) :",
+        f"    Eventually (worldWithCpu {cpu} external) {post} ⟨⟨d,{heartbeat}⟩,world⟩ := by",
+        f"  let inputs := io_success_inputs {application}",
+        f"  exact runsWith_optional_world {cpu} external stop _ 20 ⟨d,{heartbeat}⟩ world",
+        f"    (inputs.complete (optionalCpuEngine {cpu}) owned {large} fsBase before d caller classPointer map mapped size byte stop {heartbeat} hExternal)",
+        "theorem io_success_safe_loaded {World : Type}", *parameters,
+        "    (hExternal : ExternalMapResources owned before classPointer map mapped size byte d)",
+        "    (external : WorldState World → (WorldState World → Prop) → Prop) (world : World) :",
+        f"    ∀ count, safePrefix (worldWithCpu {cpu} external) {post} count ⟨⟨d,{heartbeat}⟩,world⟩ := by",
+        f"  exact eventually_safe_prefixes (io_success_complete_loaded {application} hExternal external world)",
+        "theorem io_success_witness_loaded", *parameters,
+        "    (hExternal : ExternalMapResources owned before classPointer map mapped size byte d)",
+        "    : ∃ final : WorldState Unit, final.cpu.pc=stop ∧",
+        "        MappedIOObjectReturn owned before.dmem caller d.regs.rbx classPointer map mapped size byte final.cpu ∧ final.world=() := by",
+        f"  have hComplete := io_success_complete_loaded (World := Unit) {application} hExternal (fun _ _ => False) ()",
+        f"  exact eventually_world_witness {cpu}",
+        "    (fun (_ : WorldState Unit) _ => False) (by intro state post h; exact False.elim h) _ _ hComplete",
+    ])
+    reports.extend(["io_success_complete_loaded", "io_success_safe_loaded", "io_success_witness_loaded"])
+    return lines, reports
+
+
+def external_certificate_lines(data, hints):
+    hint = hints["mochi_mmap_open"]
+    file_offset, address, size, _, text_offset, text_address, text_size, *_ = hint["placement"]
+    body = data[file_offset:file_offset + size]
+    if body[20] == 0xb8:
+        return [], []
+    arguments = bytes.fromhex("bf18000000")
+    assert body.count(arguments) == 1
+    args_offset = body.index(arguments)
+    words = bytes.fromhex("48b9010000001000010048895808488908")
+    assert body.count(words) == 1 and body.index(words)-19 == args_offset+56
+    allocation_bytes = list(body[args_offset+6:args_offset+10])
+    io_bytes = list(body[args_offset+62:args_offset+66])
+    heartbeat_bytes = list(body[args_offset+52:args_offset+56])
+    allocation_arguments = " ".join(map(str,allocation_bytes))
+    io_arguments = " ".join(map(str,io_bytes))
+    heartbeat_arguments = " ".join(map(str,heartbeat_bytes))
+    allocation_address = address+args_offset+10+struct.unpack("<i",bytes(allocation_bytes))[0]
+    io_address = address+args_offset+66+struct.unpack("<i",bytes(io_bytes))[0]
+    heartbeat_address = address+args_offset+56+struct.unpack("<i",bytes(heartbeat_bytes))[0]
+    init_address = hints["map_init"]["placement"][1]
+    base = f"(Int64.ofNat (bias+{address}+{args_offset}))"
+    io_base = f"(Int64.ofNat (bias+{address}+{args_offset+56}))"
+    heartbeat = f"(Int64.ofNat (bias+{address}+{args_offset+51}))"
+    selector = f"(initializerScalar (Int64.ofNat (bias+{init_address})))"
+    cpu = f"(shimCpu fsBase {selector} isExternal native)"
+    record = "⟨" + ",".join(map(str, hint["placement"])) + "⟩"
+    indexes = f"{hint['symtab']} {hint['symbol']} {hint['load']}"
+    lines = [
+        f"theorem external_block_count : {args_offset}+208 ≤ {size} := by decide",
+        f"theorem external_args_code : image.slice ({file_offset}+{args_offset}) 5=objectAllocArgsBytes true := by decide",
+        f"theorem external_call_code : image.slice ({file_offset}+({args_offset}+5)) 5=[232,{','.join(map(str,allocation_bytes))}] := by decide",
+        f"theorem external_guard_code : image.slice ({file_offset}+({args_offset}+10)) 12=externalAllocGuardBytes false := by decide",
+        f"theorem external_wrap_code : image.slice ({file_offset}+({args_offset}+22)) 29=externalVexWrapBytes := by decide",
+        "theorem external_native_target (bias : Nat) :",
+        f"    Int64.ofNat (bias+{allocation_address})={base}+5+5+rel32Offset {allocation_arguments} := by",
+        f"  have h : Int64.ofNat {allocation_address}=Int64.ofNat ({address}+{args_offset})+5+5+rel32Offset {allocation_arguments} := by decide",
+        "  simpa only [Int64.ofNat_add,Int64.add_assoc] using",
+        "    congrArg (fun x : Int64 => Int64.ofNat bias+x) h",
+    ]
+    reports = ["external_block_count","external_args_code","external_call_code","external_guard_code","external_wrap_code","external_native_target"]
+    for label, point, relative in [("io",io_base,56),("heartbeat",heartbeat,51)]:
+        lines.extend([
+            f"theorem external_{label}_base (bias : Nat) : {point}={base}+{relative} := by",
+            f"  have h : Int64.ofNat ({address}+{args_offset+relative})=Int64.ofNat ({address}+{args_offset})+{relative} := by decide",
+            "  simpa only [Int64.ofNat_add,Int64.add_assoc] using",
+            "    congrArg (fun x : Int64 => Int64.ofNat bias+x) h",
+        ])
+        reports.append("external_"+label+"_base")
+    parameters = [
+        "    (bias : Nat) (fsBase : BitVec 64) (isExternal : Int64 → Bool) (native : Int64 → Option (MachineState → Effects))",
+        "    (owned : BitVec 64 → Prop) (d caller : MachineData) (classPointer mapped size : UInt64)",
+        "    (byte : BitVec 64 → UInt8) (stop : Int64)",
+        f"    (resources : ExternalVexRuntimeResources owned fsBase d caller classPointer mapped size byte {base} stop)",
+        f"    (hEntry : resources.entry=Int64.ofNat (bias+{allocation_address}))",
+        f"    (hIOFields : ∀ e hReady, (resources.contexts e hReady).entry=Int64.ofNat (bias+{io_address}) ∧ (resources.contexts e hReady).heartbeatEntry=Int64.ofNat (bias+{heartbeat_address}))",
+        f"    (hText : TextLoaded image {text_offset} {text_address} {text_size} bias d.dmem)",
+        f"    (hTextOwned : ∀ index, index < {text_size} → owned (BitVec.ofNat 64 (bias+{text_address}+index)))",
+        "    (hExternalCode : ∀ pc, ShimAddress image bias pc → isExternal pc=false)",
+        "    (hNativeCode : ∀ pc, ShimAddress image bias pc → native pc=none)",
+        "    (hStop : ¬ShimAddress image bias stop)",
+        "    (hEntryExternal : isExternal resources.entry=false)",
+        "    (hEntryNative : native resources.entry=some resources.runtime)",
+        "    (hIOExternal : ∀ e hReady, isExternal (resources.contexts e hReady).entry=false)",
+        "    (hIONative : ∀ e hReady, native (resources.contexts e hReady).entry=some (resources.contexts e hReady).runtime)",
+        "    (hIOHeartbeatExternal : ∀ e hReady, isExternal (resources.contexts e hReady).heartbeatEntry=false)",
+        "    (hIOHeartbeatNative : ∀ e hReady, native (resources.contexts e hReady).heartbeatEntry=some (resources.contexts e hReady).heartbeatRuntime)",
+    ]
+    application = ("bias fsBase isExternal native owned d caller classPointer mapped size byte stop resources hEntry hIOFields "
+                   "hText hTextOwned hExternalCode hNativeCode hStop hEntryExternal hEntryNative hIOExternal hIONative hIOHeartbeatExternal hIOHeartbeatNative")
+    lines.extend([
+        "noncomputable def external_block_inputs", *parameters,
+        f"    : ExternalVexInputs (optionalCpuEngine {cpu}) owned fsBase d caller classPointer mapped size byte {base} stop := by",
+        f"  apply ExternalVexRuntimeResources.from_elf image {list(b'mochi_mmap_open')} {indexes} {record} bias {args_offset}",
+        f"    {selector} isExternal native owned fsBase d caller classPointer mapped size byte {base} stop resources",
+        f"    {allocation_arguments} {io_arguments} {heartbeat_arguments} (by decide) mochi_mmap_open_placement rfl hText hTextOwned external_block_count",
+        "    external_args_code external_call_code external_guard_code external_wrap_code",
+        "    io_success_args_code io_success_call_code io_success_guard_code io_success_words_code",
+        "    io_success_jump_code io_success_epilogue_code io_success_heartbeat_code",
+        "    _ _ _ _ hExternalCode hNativeCode hStop hEntryExternal hEntryNative hIOExternal hIONative hIOHeartbeatExternal hIOHeartbeatNative",
+        "  · simpa only [hEntry] using external_native_target bias",
+        "  · intro e hReady",
+        "    have h := io_success_alloc_target bias",
+        "    rw [external_io_base bias] at h",
+        "    exact (hIOFields e hReady).1.trans h",
+        "  · intro e hReady",
+        "    have h := io_success_heartbeat_target bias",
+        "    rw [external_heartbeat_base bias] at h",
+        "    exact (hIOFields e hReady).2.trans h",
+        "  · intro offset hOffset",
+        f"    have h := constructor_scalar_excluded bias ({args_offset}+offset) (by omega)",
+        "    simpa only [Int64.ofNat_add,Int64.add_assoc] using h",
+    ])
+    reports.append("external_block_inputs")
+    post = (
+        "(fun final => final.cpu.pc=stop ∧\n"
+        "        (∃ object, MappedIOObjectReturn owned d.dmem caller object classPointer d.regs.r13 mapped size byte final.cpu) ∧ final.world=world)"
+    )
+    lines.extend([
+        "theorem external_block_complete_loaded {World : Type}", *parameters,
+        "    (hClass : d.regs.rbp=classPointer)",
+        "    (external : WorldState World → (WorldState World → Prop) → Prop) (world : World) :",
+        f"    Eventually (worldWithCpu {cpu} external) {post} ⟨⟨d,{base}⟩,world⟩ := by",
+        f"  let inputs := external_block_inputs {application}",
+        f"  exact runsWith_optional_world {cpu} external stop _ 31 ⟨d,{base}⟩ world",
+        f"    (inputs.complete (optionalCpuEngine {cpu}) owned fsBase d caller classPointer mapped size byte {base} stop hClass)",
+        "theorem external_block_safe_loaded {World : Type}", *parameters,
+        "    (hClass : d.regs.rbp=classPointer)",
+        "    (external : WorldState World → (WorldState World → Prop) → Prop) (world : World) :",
+        f"    ∀ count, safePrefix (worldWithCpu {cpu} external) {post} count ⟨⟨d,{base}⟩,world⟩ := by",
+        f"  exact eventually_safe_prefixes (external_block_complete_loaded {application} hClass external world)",
+        "theorem external_block_witness_loaded", *parameters,
+        "    (hClass : d.regs.rbp=classPointer)",
+        "    : ∃ final : WorldState Unit, final.cpu.pc=stop ∧",
+        "        (∃ object, MappedIOObjectReturn owned d.dmem caller object classPointer d.regs.r13 mapped size byte final.cpu) ∧ final.world=() := by",
+        f"  have hComplete := external_block_complete_loaded (World := Unit) {application} hClass (fun _ _ => False) ()",
+        f"  exact eventually_world_witness {cpu}",
+        "    (fun (_ : WorldState Unit) _ => False) (by intro state post h; exact False.elim h) _ _ hComplete",
+    ])
+    reports.extend(["external_block_complete_loaded","external_block_safe_loaded","external_block_witness_loaded"])
+    return lines, reports
+
+
+def class_vex_certificate_lines(data, hints):
+    hint = hints["mochi_mmap_open"]
+    file_offset, address, size, _, text_offset, text_address, text_size, *_ = hint["placement"]
+    body = data[file_offset:file_offset+size]
+    if body[20] == 0xb8:
+        return [], []
+    external_offset = body.index(bytes.fromhex("bf18000000"))
+    class_offset = external_offset-12
+    assert body[class_offset:class_offset+3] == bytes.fromhex("488b2d")
+    assert body[class_offset+7] == 0xe8
+    class_bytes = list(body[class_offset+3:class_offset+7])
+    heartbeat_bytes = list(body[class_offset+8:class_offset+12])
+    external_bytes = list(body[external_offset+6:external_offset+10])
+    io_bytes = list(body[external_offset+62:external_offset+66])
+    io_heartbeat_bytes = list(body[external_offset+52:external_offset+56])
+    all_arguments = " ".join(map(str,heartbeat_bytes+external_bytes+io_bytes+io_heartbeat_bytes))
+    class_arguments = " ".join(map(str,class_bytes))
+    heartbeat_arguments = " ".join(map(str,heartbeat_bytes))
+    slot_address = address+class_offset+7+struct.unpack("<i",bytes(class_bytes))[0]
+    heartbeat_address = address+class_offset+12+struct.unpack("<i",bytes(heartbeat_bytes))[0]
+    external_address = address+external_offset+10+struct.unpack("<i",bytes(external_bytes))[0]
+    io_address = address+external_offset+66+struct.unpack("<i",bytes(io_bytes))[0]
+    io_heartbeat_address = address+external_offset+56+struct.unpack("<i",bytes(io_heartbeat_bytes))[0]
+    init_offset, init_address, *_ = hints["map_init"]["placement"]
+    init_slot_arguments = " ".join(map(str,data[init_offset+30:init_offset+34]))
+    base = f"(Int64.ofNat (bias+{address}+{class_offset}))"
+    external_base = f"(Int64.ofNat (bias+{address}+{external_offset}))"
+    slot = f"(Int64.ofNat (bias+{slot_address}))"
+    selector = f"(initializerScalar (Int64.ofNat (bias+{init_address})))"
+    cpu = f"(shimCpu fsBase {selector} isExternal native)"
+    record = "⟨" + ",".join(map(str,hint["placement"])) + "⟩"
+    indexes = f"{hint['symtab']} {hint['symbol']} {hint['load']}"
+    lines = [
+        f"theorem class_block_count : {class_offset}+7+213 ≤ {size} := by decide",
+        f"theorem class_scalar_code : image.slice ({file_offset}+{class_offset}) 7=classScalarLoadBytes {class_arguments} := by decide",
+        f"theorem class_heartbeat_code : image.slice ({file_offset}+({class_offset}+7)) 5=[232,{','.join(map(str,heartbeat_bytes))}] := by decide",
+        "theorem class_slot_is_registered (bias : Nat) :",
+        f"    {slot}=Int64.ofNat (bias+{init_address})+34+rel32Offset {init_slot_arguments} := by",
+        "  exact init_class_target bias",
+    ]
+    reports = ["class_block_count","class_scalar_code","class_heartbeat_code","class_slot_is_registered"]
+    for label,target,following,raw in [
+        ("slot",slot_address,"7",class_arguments),
+        ("heartbeat",heartbeat_address,"7+5",heartbeat_arguments),
+    ]:
+        lines.extend([
+            f"theorem class_{label}_target (bias : Nat) :",
+            f"    Int64.ofNat (bias+{target})={base}+{following}+rel32Offset {raw} := by",
+            f"  have h : Int64.ofNat {target}=Int64.ofNat ({address}+{class_offset})+{following}+rel32Offset {raw} := by decide",
+            "  simpa only [Int64.ofNat_add,Int64.add_assoc] using",
+            "    congrArg (fun x : Int64 => Int64.ofNat bias+x) h",
+        ])
+        reports.append("class_"+label+"_target")
+    lines.extend([
+        f"theorem class_external_base (bias : Nat) : {external_base}=({base}+7)+5 := by",
+        f"  have h : Int64.ofNat ({address}+{external_offset})=(Int64.ofNat ({address}+{class_offset})+7)+5 := by decide",
+        "  simpa only [Int64.ofNat_add,Int64.add_assoc] using",
+        "    congrArg (fun x : Int64 => Int64.ofNat bias+x) h",
+    ])
+    reports.append("class_external_base")
+    prepared="({d with regs := {d.regs with rbp := classPointer}})"
+    parameters = [
+        "    (bias : Nat) (fsBase : BitVec 64) (isExternal : Int64 → Bool) (native : Int64 → Option (MachineState → Effects))",
+        "    (owned : BitVec 64 → Prop) (d caller : MachineData) (classPointer mapped size : UInt64)",
+        "    (byte : BitVec 64 → UInt8) (stop : Int64)",
+        f"    (resources : HeartbeatVexRuntimeResources owned fsBase {prepared} caller classPointer mapped size byte ({base}+7) stop)",
+        f"    (hEntry : resources.entry=Int64.ofNat (bias+{heartbeat_address}))",
+        f"    (hExternalFields : ∀ e frame live, (resources.contexts e frame live).entry=Int64.ofNat (bias+{external_address}))",
+        f"    (hIOFields : ∀ e frame live after ready, ((resources.contexts e frame live).contexts after ready).entry=Int64.ofNat (bias+{io_address}) ∧ ((resources.contexts e frame live).contexts after ready).heartbeatEntry=Int64.ofNat (bias+{io_heartbeat_address}))",
+        f"    (hText : TextLoaded image {text_offset} {text_address} {text_size} bias d.dmem)",
+        f"    (hTextOwned : ∀ index, index < {text_size} → owned (BitVec.ofNat 64 (bias+{text_address}+index)))",
+        f"    (hClassWord : Mem.loadInt d.dmem {slot}.toBitVec 8=some (classPointer.toNat : Int))",
+        "    (hExternalCode : ∀ pc, ShimAddress image bias pc → isExternal pc=false)",
+        "    (hNativeCode : ∀ pc, ShimAddress image bias pc → native pc=none)",
+        "    (hStop : ¬ShimAddress image bias stop)",
+        "    (hEntryExternal : isExternal resources.entry=false)",
+        "    (hEntryNative : native resources.entry=some resources.runtime)",
+        "    (hExternalExternal : ∀ e frame live, isExternal (resources.contexts e frame live).entry=false)",
+        "    (hExternalNative : ∀ e frame live, native (resources.contexts e frame live).entry=some (resources.contexts e frame live).runtime)",
+        "    (hIOExternal : ∀ e frame live after ready, isExternal ((resources.contexts e frame live).contexts after ready).entry=false)",
+        "    (hIONative : ∀ e frame live after ready, native ((resources.contexts e frame live).contexts after ready).entry=some ((resources.contexts e frame live).contexts after ready).runtime)",
+        "    (hIOHeartbeatExternal : ∀ e frame live after ready, isExternal ((resources.contexts e frame live).contexts after ready).heartbeatEntry=false)",
+        "    (hIOHeartbeatNative : ∀ e frame live after ready, native ((resources.contexts e frame live).contexts after ready).heartbeatEntry=some ((resources.contexts e frame live).contexts after ready).heartbeatRuntime)",
+    ]
+    application=("bias fsBase isExternal native owned d caller classPointer mapped size byte stop resources hEntry hExternalFields "
+                 "hIOFields hText hTextOwned hClassWord hExternalCode hNativeCode hStop hEntryExternal hEntryNative hExternalExternal "
+                 "hExternalNative hIOExternal hIONative hIOHeartbeatExternal hIOHeartbeatNative")
+    lines.extend([
+        "noncomputable def class_block_inputs", *parameters,
+        f"    : ClassVexInputs (optionalCpuEngine {cpu}) owned fsBase d caller classPointer mapped size byte {base} stop := by",
+        f"  apply ClassVexInputs.from_elf image {list(b'mochi_mmap_open')} {indexes} {record} bias {class_offset}",
+        f"    {selector} isExternal native owned fsBase d caller classPointer mapped size byte {base} stop {slot}",
+        f"    {class_arguments} rfl class_scalar_code (class_slot_target bias) hClassWord resources {all_arguments}",
+        "    (by decide) mochi_mmap_open_placement hText hTextOwned class_block_count class_heartbeat_code",
+        "    external_args_code external_call_code external_guard_code external_wrap_code",
+        "    io_success_args_code io_success_call_code io_success_guard_code io_success_words_code io_success_jump_code io_success_epilogue_code io_success_heartbeat_code",
+        "    _ _ _ _ _ hExternalCode hNativeCode hStop hEntryExternal hEntryNative hExternalExternal hExternalNative hIOExternal hIONative hIOHeartbeatExternal hIOHeartbeatNative",
+        "  · simpa only [hEntry] using class_heartbeat_target bias",
+        "  · intro e frame live",
+        "    have h := external_native_target bias",
+        "    rw [class_external_base bias] at h",
+        "    exact (hExternalFields e frame live).trans h",
+        "  · intro e frame live after ready",
+        "    have h := io_success_alloc_target bias",
+        "    rw [external_io_base bias,class_external_base bias] at h",
+        "    exact (hIOFields e frame live after ready).1.trans h",
+        "  · intro e frame live after ready",
+        "    have h := io_success_heartbeat_target bias",
+        "    rw [external_heartbeat_base bias,class_external_base bias] at h",
+        "    exact (hIOFields e frame live after ready).2.trans h",
+        "  · intro offset hOffset",
+        f"    have h := constructor_scalar_excluded bias ({class_offset}+offset) (by omega)",
+        "    simpa only [Int64.ofNat_add,Int64.add_assoc] using h",
+    ])
+    reports.append("class_block_inputs")
+    post="(fun final => final.cpu.pc=stop ∧ (∃ object, MappedIOObjectReturn owned d.dmem caller object classPointer d.regs.r13 mapped size byte final.cpu) ∧ final.world=world)"
+    lines.extend([
+        "theorem class_block_complete_loaded {World : Type}", *parameters,
+        "    (external : WorldState World → (WorldState World → Prop) → Prop) (world : World) :",
+        f"    Eventually (worldWithCpu {cpu} external) {post} ⟨⟨d,{base}⟩,world⟩ := by",
+        f"  let inputs := class_block_inputs {application}",
+        f"  exact runsWith_optional_world {cpu} external stop _ 34 ⟨d,{base}⟩ world",
+        f"    (inputs.complete (optionalCpuEngine {cpu}) owned fsBase d caller classPointer mapped size byte {base} stop)",
+        "theorem class_block_safe_loaded {World : Type}", *parameters,
+        "    (external : WorldState World → (WorldState World → Prop) → Prop) (world : World) :",
+        f"    ∀ count, safePrefix (worldWithCpu {cpu} external) {post} count ⟨⟨d,{base}⟩,world⟩ := by",
+        f"  exact eventually_safe_prefixes (class_block_complete_loaded {application} external world)",
+        "theorem class_block_witness_loaded", *parameters,
+        "    : ∃ final : WorldState Unit, final.cpu.pc=stop ∧",
+        "        (∃ object, MappedIOObjectReturn owned d.dmem caller object classPointer d.regs.r13 mapped size byte final.cpu) ∧ final.world=() := by",
+        f"  have hComplete := class_block_complete_loaded (World := Unit) {application} (fun _ _ => False) ()",
+        f"  exact eventually_world_witness {cpu}",
+        "    (fun (_ : WorldState Unit) _ => False) (by intro state post h; exact False.elim h) _ _ hComplete",
+    ])
+    reports.extend(["class_block_complete_loaded","class_block_safe_loaded","class_block_witness_loaded"])
+    return lines,reports
+
+
+def close_vex_certificate_lines(data,hints):
+    hint=hints['mochi_mmap_open']
+    file_offset,address,size,_,text_offset,text_address,text_size,*_=hint['placement']
+    body=data[file_offset:file_offset+size]
+    if body[20] == 0xb8:
+        return [], []
+    external_offset=body.index(bytes.fromhex('bf18000000'))
+    class_offset=external_offset-12
+    close_offset=class_offset-7
+    assert body[close_offset:close_offset+3]==bytes.fromhex('89dfe8')
+    close_bytes=list(body[close_offset+3:close_offset+7])
+    class_bytes=list(body[class_offset+3:class_offset+7])
+    heartbeat_bytes=list(body[class_offset+8:class_offset+12])
+    external_bytes=list(body[external_offset+6:external_offset+10])
+    io_bytes=list(body[external_offset+62:external_offset+66])
+    io_heartbeat_bytes=list(body[external_offset+52:external_offset+56])
+    close_arguments=' '.join(map(str,close_bytes))
+    class_arguments=' '.join(map(str,class_bytes))
+    other_arguments=' '.join(map(str,heartbeat_bytes+external_bytes+io_bytes+io_heartbeat_bytes))
+    close_address=address+close_offset+7+struct.unpack('<i',bytes(close_bytes))[0]
+    slot_address=address+class_offset+7+struct.unpack('<i',bytes(class_bytes))[0]
+    init_address=hints['map_init']['placement'][1]
+    base=f'(Int64.ofNat (bias+{address}+{close_offset}))'
+    class_base=f'(Int64.ofNat (bias+{address}+{class_offset}))'
+    slot=f'(Int64.ofNat (bias+{slot_address}))'
+    selector=f'(initializerScalar (Int64.ofNat (bias+{init_address})))'
+    cpu=f'(shimCpu fsBase {selector} isExternal native)'
+    record='⟨'+','.join(map(str,hint['placement']))+'⟩'
+    indexes=f"{hint['symtab']} {hint['symbol']} {hint['load']}"
+    lines=[
+        f'theorem close_block_count : (({close_offset}+7)+7)+213 ≤ {size} := by decide',
+        f'theorem close_args_code : image.slice ({file_offset}+{close_offset}) 2=closeArgsBytes := by decide',
+        f"theorem close_call_code : image.slice ({file_offset}+({close_offset}+2)) 5=[232,{','.join(map(str,close_bytes))}] := by decide",
+        'theorem close_native_target (bias : Nat) :',
+        f'    Int64.ofNat (bias+{close_address})=({base}+2)+5+rel32Offset {close_arguments} := by',
+        f'  have h : Int64.ofNat {close_address}=(Int64.ofNat ({address}+{close_offset})+2)+5+rel32Offset {close_arguments} := by decide',
+        '  simpa only [Int64.ofNat_add,Int64.add_assoc] using',
+        '    congrArg (fun x : Int64 => Int64.ofNat bias+x) h',
+        f'theorem close_class_base (bias : Nat) : {class_base}={base}+7 := by',
+        f'  have h : Int64.ofNat ({address}+{class_offset})=Int64.ofNat ({address}+{close_offset})+7 := by decide',
+        '  simpa only [Int64.ofNat_add,Int64.add_assoc] using',
+        '    congrArg (fun x : Int64 => Int64.ofNat bias+x) h',
+    ]
+    reports=['close_block_count','close_args_code','close_call_code','close_native_target','close_class_base']
+    class_lines,_=class_vex_certificate_lines(data,hints)
+    first=class_lines.index('noncomputable def class_block_inputs')+1
+    last=next(index for index in range(first,len(class_lines)) if class_lines[index].startswith('    : ClassVexInputs'))
+    original=class_lines[first:last]
+    parameters=[]
+    for parameter in original:
+        if parameter.startswith('    (resources :'):
+            parameter=f'    (resources : CloseVexRuntimeResources owned fsBase d caller classPointer mapped size byte {base} {slot} stop)'
+        elif parameter.startswith('    (hClassWord :'):
+            continue
+        elif 'resources' in parameter:
+            name,statement=parameter[5:-1].split(' : ',1)
+            statement=statement.replace('resources','(resources.contexts afterClose closeFrame closeLive)')
+            parameter='    ('+name+' : ∀ afterClose closeFrame closeLive, '+statement+')'
+        parameters.append(parameter)
+    extra=[
+        f'    (hCloseEntry : resources.entry=Int64.ofNat (bias+{close_address}))',
+        '    (hCloseEntryExternal : isExternal resources.entry=false)',
+        '    (hCloseEntryNative : native resources.entry=some resources.runtime)',
+    ]
+    parameters+=extra
+    application=('bias fsBase isExternal native owned d caller classPointer mapped size byte stop resources hEntry hExternalFields '
+                 'hIOFields hText hTextOwned hExternalCode hNativeCode hStop hEntryExternal hEntryNative hExternalExternal '
+                 'hExternalNative hIOExternal hIONative hIOHeartbeatExternal hIOHeartbeatNative hCloseEntry hCloseEntryExternal hCloseEntryNative')
+    lines.extend([
+        'noncomputable def close_block_inputs',*parameters,
+        f'    : CloseVexInputs (optionalCpuEngine {cpu}) owned fsBase d caller classPointer mapped size byte {base} stop := by',
+        f"  apply CloseVexRuntimeResources.from_elf image {list(b'mochi_mmap_open')} {indexes} {record} bias {close_offset}",
+        f'    {selector} isExternal native owned fsBase d caller classPointer mapped size byte {base} stop {slot}',
+        f'    resources {close_arguments} rfl close_args_code close_call_code _ hCloseEntryExternal hCloseEntryNative',
+        f'    {class_arguments} class_scalar_code _ {other_arguments} (by decide) mochi_mmap_open_placement hText hTextOwned close_block_count',
+        '    class_heartbeat_code external_args_code external_call_code external_guard_code external_wrap_code',
+        '    io_success_args_code io_success_call_code io_success_guard_code io_success_words_code io_success_jump_code io_success_epilogue_code io_success_heartbeat_code',
+        '    _ _ _ _ _ hExternalCode hNativeCode hStop hEntryExternal hEntryNative hExternalExternal hExternalNative hIOExternal hIONative hIOHeartbeatExternal hIOHeartbeatNative',
+        '  · simpa only [hCloseEntry] using close_native_target bias',
+        '  · have h := class_slot_target bias',
+        '    rw [close_class_base bias] at h',
+        '    exact h',
+        '  · intro afterClose closeFrame closeLive',
+        '    have h := class_heartbeat_target bias',
+        '    rw [close_class_base bias] at h',
+        '    exact (hEntry afterClose closeFrame closeLive).trans h',
+        '  · intro afterClose closeFrame closeLive e frame live',
+        '    have h := external_native_target bias',
+        '    rw [class_external_base bias,close_class_base bias] at h',
+        '    exact (hExternalFields afterClose closeFrame closeLive e frame live).trans h',
+        '  · intro afterClose closeFrame closeLive e frame live after ready',
+        '    have h := io_success_alloc_target bias',
+        '    rw [external_io_base bias,class_external_base bias,close_class_base bias] at h',
+        '    exact (hIOFields afterClose closeFrame closeLive e frame live after ready).1.trans h',
+        '  · intro afterClose closeFrame closeLive e frame live after ready',
+        '    have h := io_success_heartbeat_target bias',
+        '    rw [external_heartbeat_base bias,class_external_base bias,close_class_base bias] at h',
+        '    exact (hIOFields afterClose closeFrame closeLive e frame live after ready).2.trans h',
+        '  · intro offset hOffset',
+        f'    have h := constructor_scalar_excluded bias ({close_offset}+offset) (by omega)',
+        '    simpa only [Int64.ofNat_add,Int64.add_assoc] using h',
+    ])
+    reports.append('close_block_inputs')
+    post='(fun final => final.cpu.pc=stop ∧ (∃ object, MappedIOObjectReturn owned d.dmem caller object classPointer d.regs.r13 mapped size byte final.cpu) ∧ final.world=world)'
+    lines.extend([
+        'theorem close_block_complete_loaded {World : Type}',*parameters,
+        '    (external : WorldState World → (WorldState World → Prop) → Prop) (world : World) :',
+        f'    Eventually (worldWithCpu {cpu} external) {post} ⟨⟨d,{base}⟩,world⟩ := by',
+        f'  let inputs := close_block_inputs {application}',
+        f'  exact runsWith_optional_world {cpu} external stop _ 37 ⟨d,{base}⟩ world',
+        f'    (inputs.complete (optionalCpuEngine {cpu}) owned fsBase d caller classPointer mapped size byte {base} stop)',
+        'theorem close_block_safe_loaded {World : Type}',*parameters,
+        '    (external : WorldState World → (WorldState World → Prop) → Prop) (world : World) :',
+        f'    ∀ count, safePrefix (worldWithCpu {cpu} external) {post} count ⟨⟨d,{base}⟩,world⟩ := by',
+        f'  exact eventually_safe_prefixes (close_block_complete_loaded {application} external world)',
+        'theorem close_block_witness_loaded',*parameters,
+        '    : ∃ final : WorldState Unit, final.cpu.pc=stop ∧',
+        '        (∃ object, MappedIOObjectReturn owned d.dmem caller object classPointer d.regs.r13 mapped size byte final.cpu) ∧ final.world=() := by',
+        f'  have hComplete := close_block_complete_loaded (World := Unit) {application} (fun _ _ => False) ()',
+        f'  exact eventually_world_witness {cpu}',
+        '    (fun (_ : WorldState Unit) _ => False) (by intro state post h; exact False.elim h) _ _ hComplete',
+    ])
+    reports.extend(['close_block_complete_loaded','close_block_safe_loaded','close_block_witness_loaded'])
+    return lines,reports
+
+
 def lean_certificate(path, data, hints, phnum):
     lines = [
         "import MochiMmap.ElfAccessor",
@@ -1177,6 +1683,9 @@ def lean_certificate(path, data, hints, phnum):
         "import MochiMmap.ElfFstat",
         "import MochiMmap.ElfMalloc",
         "import MochiMmap.ElfMapInit",
+        "import MochiMmap.IOResources",
+        "import MochiMmap.ExternalResources",
+        "import MochiMmap.CloseVexResources",
         "import MochiMmap.OpenSafety",
         "import MochiMmap.WorldWitness",
         "import MochiMmap.PrefixSafety",
@@ -1371,6 +1880,18 @@ def lean_certificate(path, data, hints, phnum):
     map_lines, map_reports = map_init_certificate_lines(data, hints)
     lines.extend(map_lines)
     reports.extend(map_reports)
+    io_lines, io_reports = io_certificate_lines(data, hints)
+    lines.extend(io_lines)
+    reports.extend(io_reports)
+    external_lines, external_reports = external_certificate_lines(data, hints)
+    lines.extend(external_lines)
+    reports.extend(external_reports)
+    class_lines, class_reports = class_vex_certificate_lines(data, hints)
+    lines.extend(class_lines)
+    reports.extend(class_reports)
+    close_lines, close_reports = close_vex_certificate_lines(data, hints)
+    lines.extend(close_lines)
+    reports.extend(close_reports)
     lines.append("end Mochi.Machine.Mmap.Elf.Artifact")
     lines.extend(f"#print axioms Mochi.Machine.Mmap.Elf.Artifact.{name}" for name in reports)
     return "\n".join(lines) + "\n"
