@@ -261,3 +261,5 @@ import Mochi.Hot.ReplyF
 import Mochi.Hot.DroppedQ
 import Mochi.Remote.DaemonF
 import Mochi.Foot.Wire
+
+import Mochi.Foot.Daemon

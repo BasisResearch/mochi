@@ -105,10 +105,54 @@ already planned on it stays valid. Nothing is replanned.
 A candidate carrying a batch is never brought forward, which is the append-only-log
 finding above.
 
-## Reproduced
+## Reproduced, and the outcome: the shell change was dropped
 
-`tools/diag/c27-writelane/replay-writelane.sh` is the fixture: on a production copy,
-a real `mochi refresh` of a workspace with an edit (slow, and it takes the commit
-lane) and then three captured `workspace new` requests 0.3 s later, with
-`--land-hard-ms 60000` so the round costs a minute instead of twenty. Numbers are in
-the board item C27-R-writelane.
+`tools/diag/c27-writelane/replay-writelane.sh` is the fixture: on a production copy, a
+slow head (a real `mochi resolve`, the only lane request that plans slowly on a clone)
+and three `workspace new` behind it, with `--land-hard-ms 600000`. `FOLLOWER=client`
+generates the followers fresh so their base is the store's current head;
+`FOLLOWER=hex` replays the captured request instead, whose base is old and which
+therefore always takes the merge path.
+
+**The lane change in `spec/Mochid.lean` was written, proved, compiled and measured, and
+then dropped, because it never earned its place.** Four A/B pairs on one binary with
+`--no-write-lane` off and on, including one on a copy whose heads were merged first and
+whose followers were generated fresh at `--base head`:
+
+| | three `workspace new` | replanned |
+| --- | --- | --- |
+| strict admission order | 26.7 / 36.8 / 17.0 s | 3 of 3 |
+| write lane on | 36.8 / 17.0 / 26.4 s | 3 of 3 |
+
+The same three values in both arms. The mechanism does fire — the journal carries
+`a request (agent:workspace-new) appends nothing and its plan is ready, so it commits
+ahead of 3 request(s) still being planned` — but only once, and only after the head had
+already committed. The lead's acceptance test was "the followers answered while the head
+is still planning"; they were not.
+
+### Why, and what the next lever is
+
+A clone cannot reproduce production's shape, and the reason is worth writing down:
+
+* **The followers are not cheap here.** Production's waiting `workspace new` requests
+  had under 3.1 s of work each. On a clone a `workspace new` plans in 5-6 s whatever is
+  done to the store — merging main's heads first does not change it, and neither does
+  generating the request fresh at `--base head`. So the followers' own plan time is the
+  same order as the slow head a clone can produce (a resolve at about 19 s; a refresh
+  plans in about 3 s here and a land in about 4 s, so neither can hold the queue).
+  Production's ratio of head to follower is about 300:1; the clone's is about 4:1.
+* **The dominant cost is not the wait, it is the replan.** In every arm the head's
+  commit advances the generation, which invalidates the three candidates planned on the
+  old bundle; each then replans, and the replans run **on the commit lane, one at a
+  time** (`attemptIn d P job false` deliberately skips the pool so the eligible ticket
+  is not held behind speculation). That is `replan_ms` about 10 s each, about 30 s for
+  three, which is exactly the 17/26/36 s staircase both arms show. A run whose head was
+  *refused*, so the generation never moved, gave **7.59 / 7.59 / 7.59 s with
+  `replanned=0`** — the followers were never blocked behind the head at all.
+
+So the lever for whoever takes head-of-line blocking next is **the serialized replan**,
+not the commit order: three followers pay about 30 s of replanning on the lane where
+the pool could do it in about 10 s. That is a change to where a replan runs, not to what
+order things commit in, so none of this module's theorems are needed for it — and the
+theorems here stay true and stay useful for the day a store exists whose updates commute.
+

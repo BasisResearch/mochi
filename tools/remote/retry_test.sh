@@ -91,7 +91,11 @@ echo "P4 retry: ok"
 # remotely, through mochid
 mkdir S C; cp -R L/.mochi S/.mochi; SD=S
 PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT
-python3 "$R/tools/remote/inetd.py" "$B/mochid" "$T/S" $PORT > inetd.log 2>&1 & PID=$!
+if [ -n "$DAEMON" ]; then
+  (cd "$T/S" && exec "$B/mochid" serve --port $PORT) > inetd.log 2>&1 & PID=$!
+else
+  python3 "$R/tools/remote/inetd.py" "$B/mochid" "$T/S" $PORT > inetd.log 2>&1 & PID=$!
+fi
 for i in $(seq 50); do grep -q ready inetd.log 2>/dev/null && break; sleep 0.1; done
 (cd C && $M workspace new dave --base head --remote $URL >/dev/null)
 echo '# dave' >> C/ws/dave/main.py
@@ -100,7 +104,11 @@ echo "remote retry: ok"
 # a landing P4 rewrote, retried through mochid (D17)
 kill $PID; PID=
 SD=P4R; PORT=$((PORT + 1)); URL=http://127.0.0.1:$PORT
-python3 "$R/tools/remote/inetd.py" "$B/mochid" "$T/P4R" $PORT > inetd2.log 2>&1 & PID=$!
+if [ -n "$DAEMON" ]; then
+  (cd "$T/P4R" && exec "$B/mochid" serve --port $PORT) > inetd2.log 2>&1 & PID=$!
+else
+  python3 "$R/tools/remote/inetd.py" "$B/mochid" "$T/P4R" $PORT > inetd2.log 2>&1 & PID=$!
+fi
 for i in $(seq 50); do grep -q ready inetd2.log 2>/dev/null && break; sleep 0.1; done
 mkdir C2; (cd C2 && $M workspace new q --base 1 --remote $URL >/dev/null)
 p4proof C2/ws/q/D.lean q 0,1

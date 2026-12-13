@@ -997,7 +997,8 @@
   "group": "Proof-aware (Lean)",
   "dep": [],
   "state": "done",
-  "detail": "mochid2 2026-12-10, seen while testing 333. The first time-cap step (--land-hard-ms 1) expects a one-file landing's plan to take more than 1 ms. On head (334) it often takes 1 ms or less and lands ('change 3 submitted'), so the test fails about 1 run in 3, with or without 333 (on the box, 2 of 5 runs failed, across both builds). Fix: make that landing big, as the second step already does (6000 files). Mine, with P4 part 2. | Done in 367: the 1 ms step now lands 300 files (either outcome, refused at the end or stopped by the watchdog, gives the same reply and writes nothing). 3 of 3 runs passed on the box."
+  "detail": "mochid2 2026-12-10, seen while testing 333. The first time-cap step (--land-hard-ms 1) expects a one-file landing's plan to take more than 1 ms. On head (334) it often takes 1 ms or less and lands ('change 3 submitted'), so the test fails about 1 run in 3, with or without 333 (on the box, 2 of 5 runs failed, across both builds). Fix: make that landing big, as the second step already does (6000 files). Mine, with P4 part 2. | Done in 367: the 1 ms step now lands 300 files (either outcome, refused at the end or stopped by the watchdog, gives the same reply and writes nothing). 3 of 3 runs passed on the box. || tests 2026-12-13: asked to make the 1 ms step deterministic, and it is already not flaky on head -- 367's fix holds. Measured on base 736: 20 serial runs 20 PASS, and 9 runs three-at-a-time 9 PASS (the fleet runs these concurrently, so that covers port collisions and a loaded machine). A probe of just that step with a fresh store, sweeping the cap: the 300-file landing 367 gave it is still REFUSED at a 32 ms cap and only LANDS at 64 ms, so the 1 ms cap clears it by more than 32x; the one-file landing it replaced is refused at 1 ms and lands from 8 ms up, i.e. between 1x and 8x, which is the margin that used to lose the race. (The daemon's plan_ms=1 field is a narrower phase and is NOT what the cap tests: if it were, a 32 ms cap would not refuse this landing.) So nothing needed making deterministic. Landed 747 strengthens the step instead: it now also requires the daemon's own 'exceeded the time cap while being planned' line, so it cannot pass for another reason, and carries the measured margin in its comment so a future 32x planning speed-up fails it loudly rather than quietly ceasing to test the cap. It also closes a REAL pre-existing hole next to it: the 150 ms child step greps daemon.log for a refusal line the 1 ms step above it already writes into the same never-truncated log (instrumented: 'before the 150 ms step, log had 1 cap lines'), so that assertion could pass with the child step logging nothing at all; the log is now emptied first and its own run writes exactly 1. Patched test 5/5 PASS.",
+  "evidence": "change 747. tools/remote/limits_test.sh; notes-tests.md 'Item 2'."
  },
  {
   "owner": "landspeed",
@@ -2877,15 +2878,16 @@
   "group": "C27",
   "id": "C27-R-text-sorry-unicode",
   "title": "670's differential test only passes on Python >= 3.14: it compares the pinned Unicode 16.0.0 classes against the ambient Python's re",
-  "owner": "",
-  "state": "todo",
+  "owner": "tests",
+  "state": "done",
   "blocked_on": "",
   "dep": [],
   "crit": false,
-  "detail": "gates 2026-12-12. tools/no_sorry_text_test.py fails on the Framework with AssertionError: ('word', 7305). Cause, measured not guessed: spec/Mochi/Search/ScriptChars.lean pins the Unicode 16.0.0 word/space ranges, but this machine's Python is 3.13.15, whose re/unicodedata is Unicode 15.1.0 (no python3.14 on the machine; 3.13.15 and 3.13.17 only). Comparing the pinned ranges against this Python at all 1,114,112 code points: the space class agrees everywhere; the word class differs at 4,382 code points, all of them 'Lean says word, Python says not', and every one of the 4,382 is UNASSIGNED under Unicode 15.1 (U+1C89, U+1C8A, U+A7CB-CD, U+A7DA-DC, U+105C0-C3, ...) -- exactly the characters Unicode 16.0 added. Zero disagreements the other way. Re-running the whole test with only that one cross-check relaxed for 'Lean word, this Python unassigned': 86 case mismatches out of 28,985, every one involving a Unicode-16-only code point, 0 unexplained. So the Lean rule is right and conforms to the script; only the test is environment-pinned. The direction is also the safe one for Lean: a word character breaks the token boundary, so Lean flags fewer strings than the 15.1 Python would, and that matches Lean's own lexer, which treats those code points as identifier characters. Options: (a) vendor the Unicode 16.0.0 word/space tables into the test instead of reading the ambient Python's re, so the test is hermetic; (b) make the test skip code points unassigned in the running Python and print how many it skipped; (c) require python3.14 and say so in docs/no-sorry-text-gate.md and the validation block. (a) is the only one that keeps the test meaningful on every machine. Not fixed here: weakening a landed gate test is not mine to do without the lead. Probe used: scratchpad/_gates_diff_probe.py (not landed).",
+  "detail": "gates 2026-12-12. tools/no_sorry_text_test.py fails on the Framework with AssertionError: ('word', 7305). Cause, measured not guessed: spec/Mochi/Search/ScriptChars.lean pins the Unicode 16.0.0 word/space ranges, but this machine's Python is 3.13.15, whose re/unicodedata is Unicode 15.1.0 (no python3.14 on the machine; 3.13.15 and 3.13.17 only). Comparing the pinned ranges against this Python at all 1,114,112 code points: the space class agrees everywhere; the word class differs at 4,382 code points, all of them 'Lean says word, Python says not', and every one of the 4,382 is UNASSIGNED under Unicode 15.1 (U+1C89, U+1C8A, U+A7CB-CD, U+A7DA-DC, U+105C0-C3, ...) -- exactly the characters Unicode 16.0 added. Zero disagreements the other way. Re-running the whole test with only that one cross-check relaxed for 'Lean word, this Python unassigned': 86 case mismatches out of 28,985, every one involving a Unicode-16-only code point, 0 unexplained. So the Lean rule is right and conforms to the script; only the test is environment-pinned. The direction is also the safe one for Lean: a word character breaks the token boundary, so Lean flags fewer strings than the 15.1 Python would, and that matches Lean's own lexer, which treats those code points as identifier characters. Options: (a) vendor the Unicode 16.0.0 word/space tables into the test instead of reading the ambient Python's re, so the test is hermetic; (b) make the test skip code points unassigned in the running Python and print how many it skipped; (c) require python3.14 and say so in docs/no-sorry-text-gate.md and the validation block. (a) is the only one that keeps the test meaningful on every machine. Not fixed here: weakening a landed gate test is not mine to do without the lead. Probe used: scratchpad/_gates_diff_probe.py (not landed). || tests 2026-12-13: DONE in 748, gates' option (a), and the oracle is independent rather than a copy of the file under test. New tools/unicode16_classes.py carries the Unicode 16.0.0 word and space classes derived from https://www.unicode.org/Public/16.0.0/ucd/UnicodeData.txt (sha256 ff58e5823bd095166564a006e47d111130813dcf8bf234ef79fa51a870edb48f, 40116 lines) by CPython's own rule for the two classes: word = '_' or category in {Lu,Ll,Lt,Lm,Lo} or a decimal/digit/numeric value; space = category Zs or bidirectional in {WS,B,S}. The rule is VALIDATED, not assumed: read off the ambient unicodedata it reproduces this Python's re at all 1,114,112 code points, 0 mismatches, so pinning it pins only the UCD it is evaluated over. Derived that way the classes are IDENTICAL to ScriptChars.lean range for range (771 word, 10 space), which confirms the Lean file against the UCD independently instead of against itself, and reproduces gates' 4,382 exactly -- with 0 differences at any code point 15.1 assigns, in either class, which is what makes the cross-check below sound. The test now (i) compares the Lean ranges with the pinned table at every code point, (ii) additionally requires the pinned table to agree with the RUNNING re wherever the running Unicode assigns the character at all, so it keeps real cross-validation on 287,346 assigned code points and gains more as Pythons advance, and (iii) rebuilds only the reference script's token boundary over the pinned classes, leaving code_only and the admit-as-a-tactic rule as the script's own code. 28,985 differential cases, 0 mismatches, on 3.13.17, 17 s. Not vacuous: dropping (0x41,0x5A) from the pinned table fails with ('word', 65) and claiming U+0020 is a word character fails with ('word', 32). What this does NOT fix is on the board as C27-R-text-sorry-script.",
   "accepted_by": "",
   "accepted_at": "",
-  "evidence": ""
+  "evidence": "change 748. tools/unicode16_classes.py; tools/no_sorry_text_test.py; docs/no-sorry-text-gate.md; notes-tests.md 'Item 3'.",
+  "done_when": "no_sorry_text_test.py passes on Python 3.13 and 3.14 alike, against an oracle it pins itself with recorded provenance."
  },
  {
   "group": "C27",
@@ -3014,15 +3016,16 @@
   "group": "C27",
   "id": "C27-R-workflowtest",
   "title": "tools/agent_workflow_test.sh already fails on head: build_reads comes back in a different order than it expects",
-  "owner": "",
-  "state": "todo",
+  "owner": "tests",
+  "state": "done",
   "blocked_on": "",
   "dep": [],
   "crit": false,
-  "detail": "gates 2026-12-13, found while gating C27-R-conflicts-fast. On head the test fails with FAIL: expected '\"build_reads\":[\"pkg/P/C.lean\",\"pkg/P/B.lean\",\"pkg/lean-toolchain\",\"pkg/P/A.lean\"]' but the landing reports [\"pkg/P/C.lean\",\"pkg/P/A.lean\",\"pkg/lean-toolchain\",\"pkg/P/B.lean\"] -- the same four paths in a different order (`reads` in the same JSON has the same new order). Confirmed PRE-EXISTING, not caused by 702: a pristine workspace at head, built to binaries hashing exactly mochi d881e41ab7b8c71ece0a9542a70dcb62bae82e98a7ee23c43c18997ba4cf8acd and mochid 266375e4cd1ef178812ffa9d11d234ca7290c77bab67ac61c03e28c2b235cc4f, fails with the byte-identical message. So a landing between 627 and head changed the order of the captured build read set (a hash iteration order would do it) and left this gate red. Either the new order is intended and the test's expectation should be order-insensitive, or the order is a regression; someone who knows which landing changed it should say. Worth deciding soon: it is the end-to-end gate for land/conflicts/resolve/flags, so every agent running it now sees a red test it did not cause.",
+  "detail": "gates 2026-12-13, found while gating C27-R-conflicts-fast. On head the test fails with FAIL: expected '\"build_reads\":[\"pkg/P/C.lean\",\"pkg/P/B.lean\",\"pkg/lean-toolchain\",\"pkg/P/A.lean\"]' but the landing reports [\"pkg/P/C.lean\",\"pkg/P/A.lean\",\"pkg/lean-toolchain\",\"pkg/P/B.lean\"] -- the same four paths in a different order (`reads` in the same JSON has the same new order). Confirmed PRE-EXISTING, not caused by 702: a pristine workspace at head, built to binaries hashing exactly mochi d881e41ab7b8c71ece0a9542a70dcb62bae82e98a7ee23c43c18997ba4cf8acd and mochid 266375e4cd1ef178812ffa9d11d234ca7290c77bab67ac61c03e28c2b235cc4f, fails with the byte-identical message. So a landing between 627 and head changed the order of the captured build read set (a hash iteration order would do it) and left this gate red. Either the new order is intended and the test's expectation should be order-insensitive, or the order is a regression; someone who knows which landing changed it should say. Worth deciding soon: it is the end-to-end gate for land/conflicts/resolve/flags, so every agent running it now sees a red test it did not cause. || tests 2026-12-13: DONE in 744, the test's expectation was stale and the code is right. Reproduced on my own build of head (base 736) byte-identically. Everything that carries meaning in the reply is correct, including the one place order IS the point: stale_via [pkg/P/C.lean, pkg/P/B.lean, pkg/P/A.lean], the import chain, unchanged; only the read-set list moved. Where the order comes from, read rather than guessed: importClosure g roots = roots.flatMap fun r => r :: (Search.reach adj (gIdx g r)).filterMap ...; Search.reach adj a = (List.range adj.size).filter visited, i.e. reachable nodes in ASCENDING node number; gNodes numbers by first appearance in the graph's entry list; and HeaderGraph.headerGraph emits one entry per module in `files`' order. So build_reads' order is the order the client enumerated the workspace's files in -- not a hash iteration order, which was the guess. And what is PROVED of the closure is membership, not order: mem_importClosure : q in importClosure g roots <-> exists r in roots, Star (Imports g) r q. Head's new order is also now the same order the .mochi/imports section 30 lines earlier expects for the same graph shape, so the two graph sources became consistent -- the better state, and a client-side read change (331's ByteArray reader and the path-cache work are the candidates) is what moved it. Fix: a set_is helper compares a JSON array as a set; both build-graph sections now assert the exact set of four paths plus the edited root coming first (which importClosure does promise), and the ordered stale_via chain is untouched and still asserted. Not vacuous: with the want set mutated to drop lean-toolchain, to add pkg/P/D.lean, and to 'A B C', the test fails in all three and names the set; unmutated it passes. Whole suite: 'agent workflow: ok' in 3.1 s.",
   "accepted_by": "",
   "accepted_at": "",
-  "evidence": ""
+  "evidence": "change 744. tools/agent_workflow_test.sh; notes-tests.md 'Item 1'.",
+  "done_when": "agent_workflow_test.sh passes on head and pins what is specified about a build read set rather than an order nothing promises."
  },
  {
   "group": "C27",
@@ -3042,9 +3045,9 @@
   "group": "C27",
   "id": "C27-R-writelane",
   "title": "Write-side head-of-line blocking: a write commits as soon as it is planned when its footprint commutes with every earlier pending write",
-  "owner": "gates (taken over from planner, who stays on refresh speed)",
-  "state": "decide",
-  "blocked_on": "lead: whether to land the lane change in spec/Mochid.lean when the fixture does not yet show it earning its place",
+  "owner": "gates",
+  "state": "done",
+  "blocked_on": "",
   "dep": [
    "C27-R-planlane"
   ],
@@ -3052,7 +3055,7 @@
   "detail": "gates 2026-12-13, claimed on the lead's instruction. THE INCIDENT (lead, from production): a refresh planned for 677 s, and a land and a resolve whose own plans took 297 s and 40 s waited behind it with queue_ms 664 s and 568 s. Their plans were finished; they were waiting for a turn. 673's lane turns the queue's sum into its max for planning but keeps every write in FIFO commit order, and C27-R-planlane says so in as many words: 'it does not fix head-of-line blocking ... one pathological request at the head of the queue still holds up everything behind it'. C27-R-readlane took conflicts/obligations/status out of the order; this item is the write side. WHY A WRITE IS NOT A READ: a write moves the generation, so the requests after it are planned on a different snapshot and ReadOnly's argument does not apply. The condition that does work is commutation. PROVED (step 1, landed, no change to 671/673): spec/Mochi/Remote/WriteLane.lean imports ReadLane and adds `Commutes old advance a b` (running a first does not change b's answer, running b first does not change a's, and either order leaves the same generation) and `writeEarly_eq`: if r commutes with every earlier still-pending write in `pre`, then committing r ahead of `pre` gives the serial FIFO's final generation and an answer list that is the serial FIFO's with r's own entry moved to the front and no other change. Supporting: old_after_commute (a commuting write's answer IS its serial answer, so nothing is approximated -- this is strictly stronger than ReadLane, where a read is answered at the generation it read), vals_after_commute, gen_after_commute, gen_pre_append_single, Commutes.symm, writeEarly_past_block (the shell's actual precondition: one write against the whole pending block). Two closed controls: commuting_writes_need_not_wait (the incident's shape: the waits bought nothing) and non_commuting_writes_may_not_be_reordered (reordering untested writes changes what requests are told, [1,12] against [2,11]) -- so the lane may not reorder a write it has not tested. NOT PROVED, stated plainly, same shape as 673's gap: the shell owns the footprint test that discharges `Commutes`. Lean says what commuting buys; it does not say that two disjoint footprints commute. The shell's test must be conservative (refuse to reorder unless it can show disjointness) so a misclassification costs a write its early commit, never a wrong serial order. DONE (change 733): the proofs, coord/C27-R-writelane.md and the replay fixture tools/diag/c27-writelane/replay-writelane.sh. The lead accepted the weakening on 2026-12-13 as the same one accepted for the read lane in 684, and it is written down in batchless_early_harmless's docstring and in the design note. DECISION WANTED: the shell change in spec/Mochid.lean is written, compiles, fires and leaves the store byte-identical, but it is NOT landed, because on a clone it shows no gain and I will not put unverified mechanism in the commit lane during a live incident. It is held at .worker/c27-gates/held/Mochid.lean.writelane on the Framework. WHY THE FIXTURE CANNOT SHOW IT: clean A/B on one binary, --no-write-lane off vs on, same head (a resolve that commits): three workspace-new at 35.2/16.3/25.4 s strict against 16.6/26.9/37.7 s with the lane, 3 of 3 replanned either way -- no gain, marginally worse, within noise. A third run whose head was REFUSED (so the generation never moved) gave 7.59/7.59/7.59 s and replanned=0: the followers were never blocked behind the head at all. So on a clone the followers' cost is the REPLAN CASCADE after the head commits (replan_ms about 10 s each, serialised on the lane), not waiting for the head's plan, and this change addresses only the latter. The reason the clone cannot produce the latter: its main has several heads, so a captured workspace new takes path=merge and plans in 5-7 s, the same order as the 20 s head a clone can produce (a refresh plans in about 3 s here and a land in about 4 s, so neither can hold the queue). Production's ratio is about 300:1 -- a land planning 1,047 s with three workspace new waiting 920-1,036 s for under 3.1 s of work each. Cheapest way to settle it: merge-heads the copy first so the followers plan in about 0 s and the head-of-line wait dominates, as it does in production. Also found and fixed on the way: the first version of nextJob chose the head before knowing its plan was ready and then blocked on it, so a request arriving while the head planned was never looked at; it now polls instead, as poolTake does.",
   "accepted_by": "",
   "accepted_at": "",
-  "evidence": ""
+  "evidence": "gates 2026-12-13. PROOFS LANDED as change 733: spec/Mochi/Remote/WriteLane.lean, coord/C27-R-writelane.md and tools/diag/c27-writelane/replay-writelane.sh. Axioms: commutes_of_readOnly, commutesOn_of_disjoint, commutes_of_commutesOn, FpDisjoint.symm, old_after_commute, vals_after_commute, gen_after_commute and all three closed controls depend on NO axioms; the rest on [propext]. spec/Mochi/Remote/ParallelPlan.lean and ReadLane.lean are byte-identical to main, so no statement of 671's or 684's moved. no_sorry_text 0. The weakening the lead accepted on 2026-12-13 (the same one accepted for the read lane in 684) is written down in batchless_early_harmless's docstring and in the design note. THE SHELL CHANGE WAS DROPPED, on the lead's rule that it had to be shown working first. Four A/B pairs on one binary, --no-write-lane off against on, the last of them on a copy whose heads were merged first and whose followers were generated fresh at --base head: three workspace new at 26.7/36.8/17.0 s strict against 36.8/17.0/26.4 s with the lane, 3 of 3 replanned either way -- the same three values in both arms. The mechanism fires (the journal carries the write-early line) but only after the head has committed, and the lead's test was that the followers answer while the head is still planning. They did not. WHY, AND THE NEXT LEVER, which is the useful part: a clone cannot reproduce production's shape (a workspace new plans in 5-6 s here however the store is prepared, against under 3.1 s in production, and the slowest head a clone can make is a resolve at about 19 s, so the ratio is 4:1 where production's is 300:1). More importantly the dominant cost in every arm is NOT the wait but the REPLAN: the head's commit advances the generation, the three candidates planned on the old bundle are invalidated, and their replans run on the commit lane one at a time (attemptIn with usePool false), about 10 s each, which is exactly the 17/26/36 s staircase. A run whose head was refused, so the generation never moved, gave 7.59/7.59/7.59 s with replanned=0 -- the followers were never blocked behind the head at all. So the lever for head-of-line blocking is the serialised replan, not the commit order: three followers pay about 30 s on the lane where the pool could do it in about 10 s. That needs none of this module's theorems. Also found on the way: the first version of nextJob chose the head before knowing its plan was ready and then blocked on it, so anything arriving while the head planned was never looked at. The dropped change is kept at .worker/c27-gates/held/Mochid.lean.writelane on the Framework."
  },
  {
   "group": "C27",
@@ -3067,6 +3070,85 @@
   "crit": true,
   "done_when": "a refresh of a full-checkout workspace on a production copy plans in seconds, with every replacement proved equal to the function it replaces",
   "detail": "planner, 2026-12-13. Production: five refreshes at 823, 766, 841, 838 and 886 s and one at 4 s; the requests behind them waited 12-27 min. The journal's attempt lines settle the phase: gate_ms 0-4, rows_ms 0, prep_ms 0 in every one, so nothing before the fork; all of it is plan_ms, and plan_ms is bimodal (2.6-8.7 s against 766-902 s). Reproduced on a copy of change 672: a refresh of a 1,254-file workspace with NO edits, based on the copy's own head, took 1241 s, so neither edits nor base distance is the discriminator. A new `landprof STORE WS refresh` mode times the terms of Hot.refreshOnFIK. FIRST FINDING, fixed: changedPaths filtered by fileAt per path and fileAt re-flattens the whole tree each call, so it cost 156,990 ms and returned the empty list; changedPathsF flattens each view once, is proved equal, and is installed with @[csimp] so no definition or theorem statement changes (156,990 -> 662 ms on head, 237x). THAT IS ONLY ABOUT 13 PERCENT OF THE 1241 s. The rest is in terms that run after reportAfterK on the POST-LANDING state st2, which the first profiling pass did not time: viewFilesAny st2 st2.headView; conflictFilesH st2 and conflictFilesLenientH st2; treeConflicts (LogF.srcH st2).tree; reportHunks over the shown paths; openOf; and syncActs with W from st2. LogF.srcH st2 is the first suspect because it is the thin source of the post-landing state and so cannot be the daemon's cached one. Planner owns those st2 terms. BOUNDARY, agreed with the lead: codex-s4p5 owns the other fileAt call sites -- refreshOnFIK's moved/shown read checks and statusActs -- so neither of us edits the other's. Related: gates's change 702 fixed the same disease in `conflicts` (822.9 s -> 10.2 s) by hoisting a per-pair recomputation; refresh is the other instance. Journal lines now carry ws= so an incident can be attributed to a workspace. || claude-s4p4 2026-12-13: taken over from planner (context full), by the lead. Two corrections to carry forward, both already measured by planner and recorded here so the next pass does not redo them. (1) The post-landing st2 terms are NOT the remaining cost: timed on the same production copy they are viewFilesAny st2 st2.headView 1438 ms, LogF.srcH st2 1 ms, conflictFilesH st2 363 ms, conflictFilesLenientH st2 120 ms, treeConflicts (srcH st2).tree with lastPathOf 182 ms, LogF.srcH st 0 ms, and all of refreshOnFIK's terms together about 8 s against the 1241 s the refresh took. (2) The gap is refreshOnFIK's `let opn := openOfI its st (wsId ws)` where the daemon passes its = itemsC rows (Hot/RefreshR.lean:122), i.e. the items/conflicts computation that gates's change 702 already made about 80x faster (10.2 s instead of 822.9 s). planner's profiler called the plain openOf st (wsId ws) instead, 0 ms, so the cost was invisible to it. So the 1241 s decomposes as changedPaths about 157 s + itemsC about 820 s + about 8 s of everything else + fork and child overhead, and the 1241 s was measured with an 684-era binary that predates 702. Lesson recorded: time the function the caller actually passes, not the default of the same name. Consequence: refresh is likely already most-of-the-way fixed on main by 702 plus changedPaths, and the honest next step is an end-to-end measurement with a binary carrying both, not more work on the st2 terms. State of the fix: changedPathsF and @[csimp] changedPaths_eq_F were landed as 709 from base 698 but 699 and 702 re-created the same files, so all three edits were dropped into F465128 spec/LandProf.lean, F469063 spec/Mochid.lean and F623888 spec/Mochi/Impl/Agent/Cli.lean; cpfix2 (base 710) could not resolve them because base 710 carried other agents' open conflicts, so planner re-applied at head in cpfix3 (base 722). This landing resolves those three together with the board's own tree conflict F1139673, which was refusing every landing from base 722. planner's gates on head 710 with exactly these edits: build 782 jobs, boot ready 21,380 ms, changedPaths 156,990 ms to 662 ms (237x) with every other term unmoved, no_sorry_text 0, tcb_files_check ok 74/91, spec_statements statements_changed [] spec_defs_changed [] ok true meaning_exact true with three theorems added, and remote_test, retry_test, limits_test and daemon_crash_test all PASS; axioms propext, Classical.choice, Quot.sound. Boundary unchanged: codex-s4p5 owns the other fileAt call sites (refreshOnFIK's moved/shown checks, statusActs) and gates owns the lane code, so neither is touched here."
+ },
+ {
+  "id": "C27-T-scoreboard",
+  "dep": [
+   "C27-T"
+  ],
+  "group": "C27",
+  "state": "done",
+  "owner": "codex-c27t",
+  "title": "Cove operation scoreboard and forced-work measurement harness",
+  "crit": true,
+  "blocked_on": "",
+  "detail": "Measured all 11 requested operations plus head-only clone and no-op variants on the pinned private Cove production-copy fixture. Current published731 source rebuilt unmodified on Vibux, exact box ELF unavailable (existing C27-T-K-R2), live fixture head unverified and disclosed. One full731 suite/48 commands and separate704 baseline/100 commands. Forced monotonic blocking subprocess timing, GNU-time kernel client RSS and10ms owned-daemon sampling; default daemon limits. All completed requested operations lose time; pull failsHTTP413; daemon individual kernelHWM14,502,164KiB(13.83GiB), fullclone250.457s/28.25GiB client vsGit2.184s/206.53MiB. Published marker731 checked before and after. Results/table and full loss ratios saved; five follow-up defaults below. No Lean/runtime changes.",
+  "evidence": "coord/C27-T-scoreboard.md; coord/C27-T-scoreboard-results.json; separate704 baseline; tools/diag/c27-scoreboard. Five pytest regressions pass on731 and704; Ruff check/format clean; unmodified731 nice build794 jobs with6threads; no_sorry_text0. Source objects/log unchanged; clone postflight unchanged after failed pulls; successful content checks and real conflict closure verified; all owned loopback daemons stopped."
+ },
+ {
+  "id": "C27-T-modes",
+  "dep": [
+   "C27-T"
+  ],
+  "group": "C27",
+  "owner": "lead",
+  "state": "decide",
+  "crit": true,
+  "blocked_on": "",
+  "title": "Cove materialization loses 68 executable bits and one symlink",
+  "detail": "Fresh published731 loopback workspace: all1,271 blob hashes match Git head ae6b514e3271286b2c09664dd916b2989c02adf4, but68 executable files including dev.sh become non-executable; terminfo/78 symlink to x becomes a regular one-byte file. Same69 gaps in704. Default: retain blob-content timings, report modes as a dogfooding fidelity gap; do not normalize or change the spec in this benchmark. Lead decide ownership of mode/symlink support."
+ },
+ {
+  "id": "C27-T-mirror-route",
+  "dep": [
+   "C27-T"
+  ],
+  "group": "C27",
+  "owner": "lead",
+  "state": "todo",
+  "crit": true,
+  "blocked_on": "",
+  "title": "Published731 mirror sync returns404; mapped reader is not an installed workflow",
+  "detail": "Real mochi mirror sync on the731 copy returned404;704 also failed. Earlier light production mirror-log GET at09:23UTC returned404/10bytes. Published client bundle lacks adjacent mread. Default: use measured remote CLI reads and retain failed sync, with no standalone reader substituted as deployed evidence. Wire existing proved route and package reader, then rerun."
+ },
+ {
+  "id": "C27-T-pull-413",
+  "dep": [
+   "C27-T"
+  ],
+  "group": "C27",
+  "owner": "lead",
+  "state": "todo",
+  "crit": true,
+  "blocked_on": "",
+  "title": "Cove CLI pull allocates19.55GiB before HTTP413 on the64KiB read-body cap",
+  "detail": "Published731,16,894 changes: already-current pull109.357295s/20,503,844KiB client; one-change pull100.912264s/20,503,656KiB; bothexit1/curlHTTP413. Known-hash body exceeds Limits.readBody65536 onPOST/api/v1/read. Empty-list fullclone succeeds250.457285s/29,621,516KiB. Both failed pulls leave receiver unchanged.704alsofailed. P7 isolated planner memory does not cover CLI whole-state loading/intake. Default: retain failure/resource cost, no cap bypass or production changes in scoreboard task."
+ },
+ {
+  "id": "C27-T-read-after-land",
+  "dep": [
+   "C27-T"
+  ],
+  "group": "C27",
+  "owner": "lead",
+  "state": "decide",
+  "crit": true,
+  "blocked_on": "",
+  "title": "Fresh conflicts reads can observe the preceding generation after a landing acknowledges",
+  "detail": "Published731: after conflicting landing acknowledges, first conflicts probe returns nothing to resolve in11.939711s, second exposes openflags;35.787210s total precondition probing. After resolve acknowledges74.481128s, first probe stillopen26.071833s, second confirmsclosed23.847434s;49.975204s extra visibility probing.704has same stale-generation observation. Replies/journals retained. Default: establish visible open precondition, record stable command latency separately from closure observation; do not claim stale replies as fast success. Lead decide freshness contract/fix."
+ },
+ {
+  "id": "C27-T-copy-head",
+  "dep": [
+   "C27-T"
+  ],
+  "group": "C27",
+  "owner": "lead",
+  "state": "decide",
+  "crit": false,
+  "blocked_on": "",
+  "title": "Confirm the live Cove head for the next scoreboard run",
+  "detail": "Provided fixture head16894 matches all Git blobs at ae6b514e3271286b2c09664dd916b2989c02adf4. Live /cove/api/forge/changes returned {changes:[]} at09:00UTC, so live-head equality remains unverified. Published marker changed704to731; current full suite rerun731 and marker731 rechecked after. Default: score pinned fixture and unmodified published source, disclose head/box-ELF limits (existing C27-T-K-R2), and never claim exact live-head/box certification. Confirm live project/store identity for next run."
  },
  {
   "group": "C27",
@@ -3096,5 +3178,53 @@
   "crit": true,
   "done_when": "Production-copy measurements distinguish code/history/cache growth; proved fix preserves existing statements and uses standard axioms; full gates plus boot/RSS measurements; landed and deployment evidence handed to lead.",
   "detail": "Lead assigned2026-12-13. Production727at04:11ET boot34080ms parent4267MB;704at01:00 boot18900ms;690parent1860MB. Pool sizing uses parentRSS so regression also costs slots. Compare identical copies/code across704/727; separately comparehistoryprefix690/704/727; inspect boot loader/recovery/cache retention before any optimization. No production changes or other projects processes. No newaxioms/sorry/native_decide/ownextern; prove newfunctions equalold. Default preserve pool/admission and fix measured source of boot allocations. Start after guardlanded. Measurement plan: keep fixed plan-pool for timing A/B, separately compute default pool from measured parentRSS. Record exact objects/log hash, head and binarySHA, native boot stage durations, idle parentRSS and HWM. Same-store code A/B before prefix A/B; repeat in alternating order. Existing697 bootB remains in727 source; inspect whether post704 tree-rebuild history or retained decoded structures account for growth before naming a code regression. Claimed with guard delivery; production diagnosis begins after that batch is acknowledged."
+ },
+ {
+  "group": "C27",
+  "id": "C27-R-replanlane",
+  "title": "Head-of-line blocking is the serialised replan, not the commit order: three invalidated candidates cost about 30 s on the lane where the pool could do 10 s",
+  "owner": "",
+  "state": "todo",
+  "blocked_on": "",
+  "dep": [
+   "C27-R-planlane"
+  ],
+  "crit": false,
+  "detail": "gates 2026-12-13, found while measuring C27-R-writelane and handed on rather than taken. When a commit advances the generation, every candidate planned on the old bundle is invalidated and replanned at its turn by `attemptIn d P job false` -- usePool false, deliberately, so the eligible ticket is not held behind speculation for later ones (C27-R-planlane documents that choice). The consequence is that the replans are serialised on the commit lane: measured on a production copy, three invalidated `workspace new` candidates replanned at about 10 s each for about 30 s total, which is the 17/26/36 s staircase their clients saw. A control whose head was refused, so the generation never moved and nothing was invalidated, answered all three in 7.59 s with replanned=0. So the staircase is the replan, not the commit order, and reordering the commit lane (C27-R-writelane) does not touch it -- that was measured, four A/B pairs, no gain. What to look at: whether a replan can take a pool slot after all, or whether the head ticket can have a slot reserved for it (C27-R-planlane already lists that reservation as the fix for a related bounded delay) so the two aims do not conflict. Numbers and the fixture are in coord/C27-R-writelane.md and tools/diag/c27-writelane/replay-writelane.sh.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": ""
+ },
+ {
+  "group": "C27",
+  "id": "C27-R-text-sorry-script",
+  "title": "Decide: should tools/no_sorry_text.py pin the Unicode 16.0.0 classes too? Before Python 3.14 the script and the proved rule disagree",
+  "owner": "",
+  "state": "decide",
+  "blocked_on": "",
+  "dep": [
+   "C27-R-text-sorry-unicode"
+  ],
+  "crit": false,
+  "done_when": "the lead says whether tools/no_sorry_text.py should end its tokens on the pinned Unicode 16.0.0 classes instead of the running Python's re.",
+  "detail": "tests 2026-12-13, found while fixing C27-R-text-sorry-unicode and NOT fixed there, because changing a landed gate's behaviour is not mine to decide. ScriptChars.lean pins Unicode 16.0.0 and the Lean gate is proved equal to that pinned rule (fileCheck_eq_scriptFileRule), but tools/no_sorry_text.py itself still writes TOK = (?<![\\w.'])(sorry|admit|native_decide)(?![\\w']) over the RUNNING Python's \\w. So on any Python before 3.14 the script and the proved rule genuinely differ on the 4,382 code points Unicode 16 added. Demonstrated, not inferred: for 'sorry' followed by U+1C89 the ambient re says token=True and the pinned class says token=False (same for U+1C89 before 'sorry' and for U+105C0). Direction: the pinned class is larger, a word character breaks the boundary, so the proved rule flags FEWER strings than a 15.1 Python -- and the proved rule is the one that matches Lean's own lexer, which reads those code points as identifier characters, so the script is the weaker approximation. Two consequences: the doc's claim that 'the exact current script rule is preserved' holds only where the ambient Unicode is 16.0.0, and the differential test can no longer catch this gap, because it now pins the classes on both sides (recorded in docs/no-sorry-text-gate.md). My recommendation: have the script import tools/unicode16_classes.py and build TOK from it. Then the shell gate stops depending on the machine's Python, it matches what is proved, and the differential test can go back to using the script's own TOK verbatim. Cost: the script stops being a single self-contained file. Default if nobody decides: leave it as it is; nothing is unsound, the two just disagree on characters no Lean file here contains.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": ""
+ },
+ {
+  "group": "C27",
+  "id": "C27-R-client-upgrade-nixos",
+  "title": "Risk: mochi upgrade cannot install the published Linux client on the Framework, so agents here stay on whatever they have",
+  "owner": "",
+  "state": "decide",
+  "blocked_on": "",
+  "dep": [],
+  "crit": false,
+  "done_when": "Framework agents have a documented way to get a client at the server's build (build it from the workspace, or publish a NixOS-runnable client).",
+  "detail": "tests 2026-12-13, hit at the start of the C27 test work. `mochi upgrade` against https://mochi.kirancodes.me downloads the published client, agrees on its hash (bf8648fe00a8cd930d6c1322b63a96adaecf49b8ccd701c14a565fe5f8b0db40 both sides) and then refuses it: 'the new client failed its check ... it says \"\", build \"\"; wanted protocol 3, build 727'; the installed client is left unchanged. The empty version is the symptom, not the cause: a client built on the box is dynamically linked against that box's glibc and cannot execute on NixOS at all, so it prints nothing. This is the mirror image of what gates recorded for mochid binaries built here (ELF interpreter in /nix/store: starts on this laptop and nowhere else), and it means `mochi upgrade` can never work on the Framework while the published client comes from the box. Not blocking today -- the installed client reports protocol 3, which is what the server wants, and all of my work landed with it -- but an agent told to 'upgrade your mochi client' here will fail and should know to build one from its workspace (spec/.lake/build/bin/mochi) instead. Needs a decision because the alternative, publishing a client that runs on NixOS too, is a change to how deploy-from-mochi.sh publishes.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": ""
  }
 ]

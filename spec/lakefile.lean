@@ -67,7 +67,7 @@ accessors needs `mochiMmap` linked, so `Mochi` (imported by every executable)
 does not import it until the daemon does. -/
 @[default_target]
 lean_lib MochiDisk where
-  roots := #[`Mochi.Disk.Mmap, `Mochi.Disk.IxFmt, `Mochi.Disk.ObjB, `Mochi.Disk.IxSearch, `Mochi.Disk.DepsTab, `Mochi.Disk.KeyTab, `Mochi.Disk.TabCrash, `Mochi.Disk.IxWrite, `Mochi.Disk.KeyLsm, `Mochi.Disk.KeyWrite, `Mochi.Disk.Mirror, `Mochi.Disk.HeadAt, `Mochi.Forge.DiffDiskM, `Mochi.Disk.MirrorH, `Mochi.Disk.MirrorCli, `Mochi.Disk.Guard, `Mochi.Disk.RTab, `Mochi.Disk.RTabBuild, `Mochi.Disk.CellsA, `Mochi.Disk.RTab2, `Mochi.Disk.RTab2Run, `Mochi.Disk.RdDisk]
+  roots := #[`Mochi.Disk.Mmap, `Mochi.Disk.IxFmt, `Mochi.Disk.ObjB, `Mochi.Disk.IxSearch, `Mochi.Disk.DepsTab, `Mochi.Disk.KeyTab, `Mochi.Disk.TabCrash, `Mochi.Disk.IxWrite, `Mochi.Disk.KeyLsm, `Mochi.Disk.KeyWrite, `Mochi.Disk.Mirror, `Mochi.Disk.HeadAt, `Mochi.Forge.DiffDiskM, `Mochi.Disk.MirrorH, `Mochi.Disk.MirrorCli, `Mochi.Disk.Guard, `Mochi.Disk.RTab, `Mochi.Disk.RTabBuild, `Mochi.Disk.CellsA, `Mochi.Disk.RTab2, `Mochi.Disk.RTab2Run, `Mochi.Disk.RdDisk, `Mochi.Disk.StoreRd]
 
 /-- The mmap shim's differential test (test driver, not shipped). -/
 lean_lib MmapCheckLib where

@@ -83,6 +83,36 @@ def stateConflicted (st : FState) (inp : Input) (json : Bool) (ws : String)
        uh.map fun (_,p) => say s!"conflicted on main: {pathStr p} (mochi conflicts)\n") ++
     [event inp.now "refresh" [("workspace",.str (wsId ws)),("from",.num n),("base",.num h)],.exit exitOk]
 
+/-- Reuse each view's lazy path/content index across the loop. -/
+def stateConflictedM (st : FState) (inp : Input) (json : Bool) (ws : String)
+    (n h : Nat) (us uh : List (Nat × List String)) : List Action :=
+  let nc := Agent.fileCache (st.changeView n)
+  let hc := Agent.fileCache (st.changeView h)
+  let dir := wsDir ws
+  let mine := mkWorkspace (inp.files.filter fun (p,_) => !p.contains ".mochi")
+  if mine != Agent.viewFilesAny st (st.changeView n) then
+    if us.isEmpty then refuseOpen json (wsId ws) uh else
+    failA json (s!"refresh refused: your base (change {n}) has conflicts (" ++
+      ", ".intercalate (us.map fun (f,p) => s!"F{f} {pathStr p}") ++
+      ") and your workspace has edits on it. Resolve them (write what all sides meant, then mochi resolve F<n> ... --workspace " ++
+      wsId ws ++ "), or make a workspace on main (mochi workspace new NAME --base head) and copy your edits into it")
+  else if !((parseReads inp.reads).filter fun p => nc.lookup p != hc.lookup p).isEmpty then
+    failA json "refresh refused: since your last landing you read files main has changed; make a workspace on main"
+  else
+    syncActs dir inp.files (Agent.viewFilesAny st (st.changeView h)) ++
+    [safeWrite (baseFile dir) (Base.change h).render.toUTF8.toList] ++
+    (if json then [outJ (.obj [("ok",.bool true),("workspace",.str (wsId ws)),("from",.num n),
+      ("base",.num h),("conflicted",.arr (uh.map fun (_,p) => .str (pathStr p))),("exit",.num exitOk)])]
+     else [say s!"workspace {wsId ws} moved from change {n} to change {h} (it had no edits)\n"] ++
+       uh.map fun (_,p) => say s!"conflicted on main: {pathStr p} (mochi conflicts)\n") ++
+    [event inp.now "refresh" [("workspace",.str (wsId ws)),("from",.num n),("base",.num h)],.exit exitOk]
+
+@[csimp] theorem stateConflicted_eq_M : @stateConflicted = @stateConflictedM := by
+  funext st inp json ws n h us uh
+  unfold stateConflictedM
+  simp only [Agent.fileCache_lookup] <;> rfl
+
+
 theorem readConflicted_eq {R : Rd} {st : FState} (hR : R.Agrees st) (I : st.Inv)
     (inp : Input) (files : WorkspaceB) (hfiles : files.toW = inp.files)
     (json : Bool) (ws : String) (n h : Nat) (us uh : List (Nat × List String)) :

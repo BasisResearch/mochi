@@ -1,3 +1,16 @@
+import Mochi.Foot.Guarded
+import Mochi.Remote.RdStart
+import Mochi.Disk.IndexB
+import Mochi.Impl.Fast.FrameCheck
+import Mochi.Foot.TipRead
+import Mochi.Foot.KeyRead
+import Mochi.Foot.WsReadB
+import Mochi.Foot.Mapped
+import Mochi.Disk.TextMap
+import Mochi.Disk.CellsA
+import Mochi.Disk.StoreRd
+import Mochi.Disk.KeyWrite
+import Mochi.Foot.Daemon
 import Mochi.Remote.PullB
 import Mochi.Remote.Http
 import Mochi.Remote.TextGate
@@ -1570,9 +1583,485 @@ def flagsTable : IO UInt32 := do
     unlockStore lock
     return 0
 
-def main (args : List String) : IO UInt32 :=
+
+def footprintPhase (label : String) : IO Unit := do
+  try
+    let mut peak := 0
+    for line in (← IO.FS.readFile "/proc/self/status").splitOn "\n" do
+      if line.startsWith "VmHWM:" then peak := ((line.drop 6).trimAscii.toString.takeWhile Char.isDigit).toNat!
+    logD s!"footprint phase {label}: rss_kB={(← residentBytes).getD 0 / 1024} peak_kB={peak}"
+  catch _ => pure ()
+
+/-- Writer metadata from raw edits, avoiding a transient expanded change. -/
+def footprintWriterStep (get : Nat → Option Mochi.Impl.Fast.CObj) (i : Nat)
+    (m : Std.HashMap (List String) (List Nat)) : Std.HashMap (List String) (List Nat) :=
+  match get i with
+  | none => m
+  | some o => (o.edits.map (·.key)).eraseDups.foldl (fun m p => m.insert p (i :: m.getD p [])) m
+
+theorem footprintWriterStep_eq (get : Nat → Option Mochi.Impl.Fast.CObj) (i : Nat)
+    (m : Std.HashMap (List String) (List Nat)) :
+    footprintWriterStep get i m = Mochi.Disk.stepG get i m := by
+  cases ho : get i with
+  | none => simp only [footprintWriterStep, Mochi.Disk.stepG, ho]
+  | some o =>
+    have hw : (Mochi.Forge.Thin.expandT o).writes = o.edits.map Mochi.Impl.Fast.CEdit.key := by
+      simp only [Mochi.Forge.Thin.expandT, Mochi.Change.writes, List.map_map]
+      congr 1
+      funext e
+      cases e <;> rfl
+    simp only [footprintWriterStep, Mochi.Disk.stepG, ho, hw]
+
+/-- Recover the store protocol without constructing a loaded snapshot. -/
+partial def recoverFootprint (c : Mochi.Crash.Ctl) : IO Bool := do
+  match Mochi.Crash.walNext c with
+  | .call x k => recoverFootprint (k (← sys x))
+  | .emit (.recovered ..) _ => return true
+  | .emit _ k => recoverFootprint k
+  | _ => return false
+
+/-- The same clean-boot condition as fastOKB, using arrays for the large files.
+A pending or torn batch takes the unchanged recovery program. -/
+def bootFootprintArrays : IO (ByteArray × ByteArray) := do
+  let canRead ← try
+    let ob ← IO.FS.readBinFile objFile
+    let lb ← IO.FS.readBinFile logFile
+    match ← sys (.read Mochi.Crash.dirtyF) with
+    | .enoent =>
+      if Mochi.Impl.Fast.validB ob && Mochi.Impl.Fast.validB lb then pure (some (ob,lb))
+      else pure none
+    | _ => pure none
+   catch _ => pure none
+  if let some bytes := canRead then return bytes
+  unless ← recoverFootprint .bootO do throw (IO.userError "the store protocol stopped during recovery")
+  return (← IO.FS.readBinFile objFile, ← IO.FS.readBinFile logFile)
+
+/-- The auxiliary files are canonical mapped tables. They may be rebuilt at
+startup; all durable store changes still go through the WAL machine. -/
+def prepareFootprint (ob lb : ByteArray) : IO Mochi.Disk.RdTables := do
+  footprintPhase "before scan"
+  let small ← match Mochi.Foot.bootScan ob lb with
+    | .ok s => pure s
+    | .error e => throw (IO.userError e)
+  footprintPhase "after scan"
+  let dir := ".mochi/footprint"
+  IO.FS.createDirAll dir
+  let ix := Mochi.Disk.ixLB ob lb
+  footprintPhase "after index"
+  unless ← Mochi.Disk.replaceTable s!"{dir}/index" (Mochi.Disk.encIx ix) do
+    throw (IO.userError "could not write footprint index")
+  let om ← Mochi.Disk.Mmap.open objFile
+  let xm ← Mochi.Disk.Mmap.open s!"{dir}/index"
+  let get := Mochi.Disk.changeAtMS om xm
+  let order := small.storeOrder.toList
+  let W := order.foldr (footprintWriterStep get) {}
+  footprintPhase "after writer map"
+  let (kc,kb,wi,wc) := Mochi.Disk.writersTabsF W 4096
+  footprintPhase "after writer cells"
+  for (name,bytes) in [("kc",Mochi.Disk.encTM Mochi.Disk.tabMagic kc),
+      ("kb",kb.toByteArray),("wi",Mochi.Disk.encIx wi),
+      ("wc",Mochi.Disk.encTM Mochi.Disk.tabMagic wc)] do
+    unless ← Mochi.Disk.replaceTable s!"{dir}/{name}" bytes do
+      throw (IO.userError s!"could not write footprint table {name}")
+  return {
+    objects := om, index := xm
+    keyCells := ← Mochi.Disk.Mmap.open s!"{dir}/kc"
+    keyBytes := ← Mochi.Disk.Mmap.open s!"{dir}/kb"
+    writerIndex := ← Mochi.Disk.Mmap.open s!"{dir}/wi"
+    writerCells := ← Mochi.Disk.Mmap.open s!"{dir}/wc"
+    buckets := 4096, base := small.storeOrder.size, small
+    locs := Mochi.Disk.objLocs ob
+    owners := Mochi.Disk.ownRowsScan get order
+    mono := Mochi.Disk.monoTexts get order }
+
+/-- The text index contains checked spans of the immutable object prefix.
+Only one decoded object and its numeric rows are live while it is written. -/
+def prepareFootTexts (D : Mochi.Disk.RdTables) : IO (Option Mochi.Disk.Mmap) := do
+  let path := ".mochi/footprint/text-index"
+  unless ← Mochi.Disk.replaceTable path (Mochi.Disk.encIx []) do return none
+  let mut count := 0
+  let mut scan : Bool × Option Nat := (true,none)
+  let mut changes := 0
+  for c in D.small.storeOrder do
+    let rows := Mochi.Disk.checkedTextSpans D c
+    let cells := Mochi.Disk.ixCells rows
+    if !(cells.all (· < 256^8)) || count+cells.length >= 256^8 then return none
+    unless cells.isEmpty do
+      if (← writePath path (Mochi.Disk.cellsBA cells.toArray) 1) != 0 then return none
+    count := count+cells.length
+    scan := rows.foldl Mochi.Disk.textOrderStep scan
+    changes := changes+1
+    if changes % 4000 == 0 then logD s!"footprint text index {changes}/{D.small.storeOrder.size} changes; {count/3} texts"
+  let magic := if scan.1 then Mochi.Disk.tabMagicS else Mochi.Disk.tabMagic
+  if (← writePath path (Mochi.Disk.hdrB magic count) 0) != 0 then return none
+  unless ← fsyncPath path do return none
+  return some (← Mochi.Disk.Mmap.open path)
+
+#print axioms footprintWriterStep_eq
+
+
+
+abbrev FootSnapshot := Mochi.Remote.RdMachine.SnapF
+abbrev FootState := Mochi.Remote.RdMachine.DStateF
+abbrev FootOps := Mochi.Remote.RdMachine.FOps
+
+/-- One atomic publication: readers pin matching reads and flag rows. -/
+structure FootPublication where
+  snapshot : FootSnapshot
+  rows : Option (List (Mochi.ChangeId × List Mochi.Flag))
+
+structure FootRuntime where
+  pub : IO.Ref (Option FootPublication)
+
+/-- The request transformation is the existing withFlagReads, via its new
+read-side equality. It is performed on the snapshot used for planning. -/
+def prepareFootReq (S : FootSnapshot) (req : ReqB) : ReqB :=
+  match S.rd, req with
+  | .ok D, .agent cmd inp => .agent (Mochi.Foot.withFlagReadsRd D.reads inp.meta cmd) inp
+  | _, _ => req
+
+/-- A kept exact-prefix table, or its one new report row. Cold/historical
+compatibility remains behind the existing planner caps. -/
+def rowsFoot (d : Daemon) (S : FootSnapshot) : IO (Option (List (Mochi.ChangeId × List Mochi.Flag))) := do
+  unless d.prov do return none
+  let .ok D := S.rd | return none
+  let kept ← match ← d.flags.get with
+    | some k => pure (some k)
+    | none => loadKept S.l
+  let some k := kept | return none
+  let count := D.reads.main.size
+  if k.m == count then
+    d.flags.set (some k)
+    return some k.rows
+  if count == k.m + 1 then
+    if let some cid := D.reads.main.back? then
+      if let .ok (_,report) := Mochi.Foot.ReportRd.report D.reads cid then
+        let rows := k.rows ++ Mochi.Impl.Agent.rowOf cid report.flags
+        let next : FlagsKept := ⟨S.l.size,logHash S.l,count,rows⟩
+        d.flags.set (some next)
+        saveKept next
+        return some rows
+  return none
+
+inductive FootCandidate where
+  | ws (server : List Action) (bytes : ByteArray)
+  | plan (req : ReqB) (p : Plan)
+
+/-- The existing bounded transport, with a proved native checkout envelope. -/
+def wsFootAttempt (d : Daemon) (S : FootSnapshot) (job : Job) :
+    IO (Except String (Option (List Action × ByteArray))) := do
+  let compute := fun (_ : Unit) => match S.rd with
+    | .ok D => Mochi.Foot.wsNewRd job.now job.rt job.reqB.toReq D.reads
+    | .error _ => none
+  if d.child then
+    let (code,bytes) ← planChildRaw (fun _ => Mochi.Foot.wsEncode (compute ()))
+      d.L.landMemBytes.toUInt64 (min d.L.landHardMs 4000000000).toUInt32
+    match code with
+    | 0 => match Mochi.Foot.wsDecode bytes with
+      | some result => return .ok result
+      | none => return .error "memory"
+    | 1 => return .error "time"
+    | 3 => return .ok none
+    | _ => return .error "memory"
+  return .ok (compute ())
+
+/-- A single bounded attempt, using the existing child process transport.
+No request is committed here. -/
+def planFoot (d : Daemon) (S : FootSnapshot) (rows : Option (List (Mochi.ChangeId × List Mochi.Flag)))
+    (job : Job) : IO (Except String FootCandidate) := do
+  let aid ← d.nextAttempt.modifyGet fun n => (n,n+1)
+  let t0 ← IO.monoMsNow
+  d.attempts.modify (·.insert aid (t0, ← residentBytes, job, d.child))
+  try
+    if let .agent (.wsNew _ none _) _ := job.reqB then
+      match ← wsFootAttempt d S job with
+      | .error e => return .error e
+      | .ok (some (server,bytes)) =>
+        job.planMs.set ((← IO.monoMsNow)-t0)
+        if (← IO.monoMsNow)-t0 > d.L.landHardMs then return .error "time"
+        return .ok (.ws server bytes)
+      | .ok none => pure ()
+    let req := prepareFootReq S job.reqB
+    let plan := fun (_ : Unit) => Mochi.Remote.RdMachine.planGuarded d.prov rows job.now req S
+    let found ← if d.child then planIn d plan else pure none
+    let result ← match found with
+      | some r => pure r
+      | none => do
+        d.attempts.modify (·.insert aid (t0, ← residentBytes, job, false))
+        pure (.ok (← IO.wait (Task.spawn (prio := .dedicated) plan)))
+    job.planMs.set ((← IO.monoMsNow)-t0)
+    if (← IO.monoMsNow)-t0 > d.L.landHardMs then return .error "time"
+    return result.map (FootCandidate.plan req ·)
+  finally d.attempts.modify (·.erase aid)
+
+/-- The new snapshot machine uses exactly the old WAL calls and durability
+boundaries. A child plan enters via the proved constant-planner step. -/
+partial def workerFoot (d : Daemon) (f : FootRuntime) (F : FootOps)
+    (s : FootState) (cur : Option Job) : IO Unit := do
+  match Mochi.Remote.RdMachine.dNextF F s with
+  | .call x k => workerFoot d f F (k (← sys x)) cur
+  | .emit _ k => workerFoot d f F k cur
+  | .recv _ k => workerFoot d f F k cur
+  | .wait _ =>
+    let some job ← IO.wait (← d.jobs.recv) | return
+    let some S := Mochi.Remote.RdMachine.planSnap s | throw (IO.userError "footprint wait has no snapshot")
+    let rows ← if usesRows job.req then
+      match ← f.pub.get with | some P => pure P.rows | none => pure none
+      else pure none
+    match ← planFoot d S rows job with
+    | .error what =>
+      logD s!"a request ({reqKind job.req}) exceeded the {what} cap while being planned (in a child); refused, nothing of it was written"
+      job.answer.resolve (renderB job.rt (.fail (capRefusal job.req what ++ "(the server kept running)\n")))
+      workerFoot d f F s none
+    | .ok (.ws server bytes) =>
+      discard <| performAll server
+      job.answer.resolve bytes
+      workerFoot d f F s none
+    | .ok (.plan req p) =>
+      let constant := {F with plan := fun _ _ _ => p}
+      match Mochi.Remote.RdMachine.dNextF constant s with
+      | .wait k => workerFoot d f F (k (job.now,req)) (some job)
+      | _ => throw (IO.userError "footprint machine stopped waiting before its plan")
+  | .publish S k =>
+    let rows ← rowsFoot d S
+    f.pub.set (some ⟨S,rows⟩)
+    workerFoot d f F k cur
+  | .deliver p S k =>
+    discard <| performAll p.server
+    let rows ← rowsFoot d S
+    f.pub.set (some ⟨S,rows⟩)
+    if let some job := cur then job.answer.resolve (renderB job.rt p.reply)
+    workerFoot d f F k none
+  | .refuse r k =>
+    if let some job := cur then job.answer.resolve (renderB job.rt r)
+    workerFoot d f F k none
+  | .done r =>
+    if let some job := cur then job.answer.resolve (renderB job.rt (r.getD stopResp))
+    logD "the footprint store protocol stopped; exiting for recovery"
+    IO.Process.exit 1
+
+
+/-- Compatibility for the existing specialized GET routes. Loaded states
+exist only in the bounded child that computes this reply. -/
+def specialFootReply (h : Http.Head) (S : FootSnapshot) : ByteArray :=
+  let st := Mochi.Impl.Fast.FState.loadB S.bytes S.l
+  let H : Snap := ⟨[],[],st⟩
+  if HeadCk.isCkStream h then
+    let fl := match st with | .ok s => Flat.Flat.of s | .error _ => Flat.Flat.none
+    HeadCk.ckStreamReplyB H fl
+  else if HistoriesPR.isGet h then
+    let ix := match st with | .ok s => Rix.Rix.of s | .error _ => Rix.Rix.none
+    HistoriesPR.reply st ix
+  else match FileAtR.parse h with
+    | some (cid,f,fr,to) =>
+      let bg := match st with | .ok s => Flat.BixG.of s | .error _ => Flat.BixG.none
+      FileAtR.reply st bg cid f fr to
+    | none =>
+      let fl := match st with | .ok s => Flat.Flat.of s | .error _ => Flat.Flat.none
+      HeadCk.ckReplyB H fl
+
+def specialFoot (h : Http.Head) : Bool :=
+  HeadCk.isCkStream h || HistoriesPR.isGet h || (FileAtR.parse h).isSome || HeadCk.isCkGet h
+
+/-- The existing fork's byte transport also bounds pure read replies. -/
+def wireFoot (d : Daemon) (f : Unit → ByteArray) : IO (Except String ByteArray) := do
+  poolTake d
+  try
+    if d.child then
+      let (code,bytes) ← planChildRaw f d.L.landMemBytes.toUInt64
+        (min (min d.L.readHardMs d.L.landHardMs) 4000000000).toUInt32
+      match code with
+      | 0 => return .ok bytes
+      | 1 => return .error "time"
+      | 3 => pure ()
+      | _ => return .error "memory"
+    return .ok (← IO.wait (Task.spawn (prio := .dedicated) f))
+  finally poolDrop d
+
+/-- The soft deadline answers early; its admission slot lasts until the
+bounded computation ends, as in the existing serveRead. -/
+def serveFootWire (d : Daemon) (c : TCP.Socket.Client) (f : Unit → ByteArray) : IO Unit := do
+  let task ← IO.asTask (prio := .dedicated) do
+    match ← wireFoot d f with
+    | .ok bytes => pure bytes
+    | .error what => pure (busy s!"the read exceeded its {what} cap\n").toByteArray
+  let timer ← IO.asTask (IO.sleep d.L.readSoftMs.toUInt32)
+  let result ← IO.waitAny [task.map some, timer.map fun _ => none]
+  match result with
+  | some (.ok bytes) => sendCloseB c bytes
+  | some (.error e) => sendClose c (busy s!"{e}\n")
+  | none => sendClose c (busy "the read took too long\n")
+  discard <| IO.wait task
+
+def newFootJob (reqB : ReqB) (rt : Http.Route) : IO Job := do
+  let answer ← IO.Promise.new
+  let cand ← IO.Promise.new
+  cand.resolve .unplanned
+  return ⟨← wallMs, reqB.light, reqB, rt, ← IO.monoMsNow, answer,
+    ← IO.mkRef "footprint", cand, ← IO.mkRef 0, ← IO.mkRef ""⟩
+
+/-- HTTP parsing, authorization, admission and text rejection reuse the
+production shell's existing functions. -/
+def handleFoot (d : Daemon) (f : FootRuntime) (c : TCP.Socket.Client) : IO Unit := do
+  let t0 ← IO.monoMsNow
+  let some (n,acc) ← readHeadBy d.L c (t0+d.L.headMs) .empty
+    | sendClose c (Http.response 400 "text/plain" "bad or slow request head\n".toUTF8.toList)
+  let some h := Http.parseHead (acc.extract 0 n).toList
+    | sendClose c (Http.response 400 "text/plain" "bad request\n".toUTF8.toList)
+  match checkHead d.L d.tok h with
+  | .error (code,msg) => sendClose c (Http.response code "text/plain" msg.toUTF8.toList)
+  | .ok cls =>
+    let ran ← withSlot d cls do
+      let now ← IO.monoMsNow
+      let deadline := now+d.L.bodyGraceMs+h.contentLength*1000/d.L.bodyRate
+      let some body ← readBodyBy c h.contentLength deadline (acc.extract n acc.size)
+        | sendClose c (Http.response 400 "text/plain" "short or slow body\n".toUTF8.toList)
+      let some P ← f.pub.get | sendClose c (busy "the store is not loaded yet\n")
+      if specialFoot h then
+        let rid ← beginReq d "footprint-special" true
+        serveFootWire d c (fun _ => specialFootReply h P.snapshot)
+        endReq d rid h.target "answered"
+        return
+      let rt := routeB h body
+      match reqOfB h body with
+      | none => sendClose c (Http.render rt (.fail ""))
+      | some (.error msg) => sendClose c (Http.render rt (.fail msg))
+      | some (.ok reqB) =>
+        if let some reply := Mochi.Remote.TextGate.refusalB reqB then
+          sendClose c (Http.render rt reply)
+          return
+        let rid ← beginReq d (reqKind reqB.light) (cls != .land) (reqWs reqB.light)
+        match reqB with
+        | .other (.pull n hash log) =>
+          serveFootWire d c (fun _ => PullB.render rt (PullB.answer n hash log P.snapshot.bytes P.snapshot.l))
+        | _ =>
+          if cls == .land then
+            let job ← newFootJob reqB rt
+            let mut answered := false
+            if readOnlyCmd reqB.light then
+              poolTake d
+              let result ← try planFoot d P.snapshot P.rows job finally poolDrop d
+              match result with
+              | .ok (.ws ..) => pure ()
+              | .ok (.plan _ plan) =>
+                if plan.batch.isNone && plan.server.isEmpty then
+                  sendCloseB c (renderB rt plan.reply)
+                  answered := true
+              | .error what =>
+                sendCloseB c (renderB rt (.fail (capRefusal reqB.light what ++ "(the server kept running)\n")))
+                answered := true
+            unless answered do
+              discard <| d.jobs.send job
+              sendCloseB c (← IO.wait job.answer.result!)
+          else
+            let requestTime ← wallMs
+            serveFootWire d c (fun _ => renderB rt
+              (Mochi.Remote.RdMachine.planKey d.prov P.rows requestTime reqB P.snapshot).reply)
+        endReq d rid h.target "answered"
+    unless ran do sendClose c (busy (if cls == .land then "too many landings queued; retry\n" else "busy; retry\n"))
+
+partial def acceptFoot (d : Daemon) (f : FootRuntime) (server : TCP.Socket.Server) : IO Unit := do
+  let c ← server.accept.block
+  let ok ← d.load.atomically (m := IO) (β := Bool) do
+    match admitConn d.L (← get) with
+    | some ld => set ld; pure true
+    | none => pure false
+  if ok then
+    discard <| IO.asTask (prio := .dedicated) do
+      try handleFoot d f c catch e => logD s!"footprint connection: {e}"
+      d.load.atomically (m := IO) (β := Unit) (modify fun ld => {ld with conns := ld.conns-1})
+  else discard <| IO.asTask (prio := .dedicated) (sendClose c (busy "too many connections; retry\n"))
+  acceptFoot d f server
+
+
+/-- The original shell resources, without booting its loaded snapshot. -/
+def newFootDaemon (args : List String) : IO Daemon := do
+  let tok ← match tokenFile args with
+    | some f => pure (some (← IO.FS.readFile f).trimAscii.toString)
+    | none => pure none
+  let load ← Std.Mutex.new ({} : Load)
+  let snap ← IO.mkRef (none : Option SnapT)
+  let jobs ← Std.CloseableChannel.new (α := Job)
+  let attempts ← IO.mkRef ({} : Std.HashMap Nat (Nat × Option Nat × Job × Bool))
+  let pub ← IO.mkRef (none : Option Pub)
+  let nextGen ← IO.mkRef 0
+  let rowsAt ← IO.mkRef (none : Option (Nat × Option (List (ChangeId × List Flag))))
+  let rowsM ← Std.Mutex.new ()
+  let nextAttempt ← IO.mkRef 0
+  let running ← Std.Mutex.new 0
+  let reading ← IO.mkRef ({} : Std.HashMap Nat Nat)
+  let nextId ← IO.mkRef 0
+  let active ← IO.mkRef ({} : Std.HashMap Nat ReqRec)
+  let rix ← IO.mkRef (none : Option Rix.Rix)
+  let flat ← IO.mkRef (none : Option Flat.Flat)
+  let bix ← IO.mkRef (none : Option Flat.Bix)
+  let bixg ← IO.mkRef (none : Option Flat.BixG)
+  let flags ← IO.mkRef (none : Option FlagsKept)
+  let kept ← IO.mkRef (none : Option PreK)
+  let tab ← IO.mkRef (none : Option Mochi.Impl.Fast.TabI)
+  let prov := args.contains "--hot"
+  let child := !args.contains "--plan-in-process"
+  -- C27-R-planlane: planning attempts allowed at once. A child is a fork of a
+  -- multi-gigabyte process, so this, not `Limits.lands`, is what bounds planning
+  -- memory; the head ticket's retry may run beside them, so the most at once is
+  -- `pool + 1`.
+  --
+  -- `--plan-pool N` fixes it. Without one it is sized from the machine after boot
+  -- (`sizePool`, below the boot wait), because the box is temporary and because the
+  -- parent's resident size -- the largest term -- is only known once the store has
+  -- loaded.
+  let fixedPool := flagNat args "--plan-pool"
+  let pool ← IO.mkRef (max 1 (fixedPool.getD 1))
+  let plan := fun rows kept tab now req S =>
+    Mochi.Remote.TreeGate.guardB req S (mkOfResolveCT prov rows kept tab now req S)
+  let d : Daemon := { L := limitsOf args, tok := tok, load, snap, jobs, attempts, child, pub, nextGen, rowsAt, rowsM, nextAttempt, pool, running, plan, reading, nextId, active, rix, flat, bix, bixg, prov, flags, kept, tab }
+  return {d with L := limitsForPool args (← pool.get)}
+
+/-- Opt-in mapped daemon. Recovery precedes every mapping, and the store
+lock remains held throughout the service lifetime. -/
+def serveFoot (args : List String) : IO UInt32 := do
+  unless ← (mochiDir : System.FilePath).isDir do logD "no .mochi here"; return 1
+  let some lock ← lockStore | logD "the store is locked by another process"; return 1
+  try
+    let t0 ← IO.monoMsNow
+    let (ob,lb) ← bootFootprintArrays
+    footprintPhase "checked arrays"
+    let D ← prepareFootprint ob lb
+    footprintPhase "prepared tables"
+    let om := D.objects
+    let size := om.size
+    let objects := Thunk.mk fun _ => om.slice 0 size
+    let textIndex ← prepareFootTexts D
+    footprintPhase "prepared text index"
+    let reads := Mochi.Foot.preparedStore D textIndex
+    footprintPhase "constructed reader"
+    logD s!"footprint metadata main={D.small.main.size} headIs={repr D.small.headIs} textIndex={textIndex.isSome}"
+    let d ← newFootDaemon args
+    let f : FootRuntime := ⟨← IO.mkRef none⟩
+    let F := Mochi.Remote.RdMachine.opsGuarded d.prov none objects lb reads
+    let state := Mochi.Remote.RdMachine.ready objects size lb reads
+    discard <| IO.asTask (prio := .dedicated) (workerFoot d f F state none)
+    while (← f.pub.get).isNone do IO.sleep 20
+    let parentRss := (← residentBytes).getD 0
+    if (flagNat args "--plan-pool").isNone then
+      let (cpus,_) ← cpuCount
+      if let some (budget,_) ← memBudget then d.pool.set (poolFor cpus budget parentRss)
+    let d := {d with L := limitsForPool args (← d.pool.get)}
+    discard <| IO.asTask (prio := .dedicated) (watchdog d)
+    let server ← TCP.Socket.Server.mk
+    server.bind (.v4 ⟨IPv4Addr.ofParts 127 0 0 1, (parsePort args).toUInt16⟩)
+    server.listen 1024
+    logD s!"ready on 127.0.0.1:{parsePort args} (footprint; boot {(← IO.monoMsNow)-t0} ms; parent {mb parentRss} MB; pool {← d.pool.get}; commit serial)"
+    acceptFoot d f server
+    return 0
+  catch e => logD s!"footprint startup: {e}"; return 1
+  finally unlockStore lock
+
+def main (args : List String) : IO UInt32 := do
   match args with
-  | "serve" :: rest => serve rest
+  | "serve" :: rest =>
+    if rest.contains "--footprint" || (← IO.getEnv "MOCHID_FOOTPRINT") == some "1" then serveFoot rest
+    else serve rest
   | ["flags-table"] => flagsTable
   | "projects" :: rest => projects rest
   | _ => oneShot

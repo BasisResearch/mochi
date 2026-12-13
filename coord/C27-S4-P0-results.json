@@ -1,0 +1,623 @@
+{
+  "task": "C27-S4-P0",
+  "source_base": 734,
+  "mode": "opt-in guarded mapped daemon; original serve stays default",
+  "reference": {
+    "mode": "loaded",
+    "binary": "/data/home/kirancodes/Documents/code/mochi-ws/ws/s4p0/.lake/p0-head734-bench/bin/mochid",
+    "requests": [
+      {
+        "args": [
+          "workspace",
+          "new",
+          "bench",
+          "--base",
+          "head"
+        ],
+        "seconds": 5.673,
+        "exit": 0,
+        "output_bytes": 58,
+        "memory_kB": {
+          "VmHWM": 14392668,
+          "VmRSS": 4905896
+        }
+      },
+      {
+        "args": [
+          "workspace",
+          "status",
+          "bench"
+        ],
+        "seconds": 4.86,
+        "exit": 0,
+        "output_bytes": 55,
+        "memory_kB": {
+          "VmHWM": 14392668,
+          "VmRSS": 4837948
+        }
+      },
+      {
+        "args": [
+          "land",
+          "--agent",
+          "c27-s4-p0-bench",
+          "--intent",
+          "scratch Cove timing",
+          "bench"
+        ],
+        "seconds": 14.578,
+        "exit": 0,
+        "output_bytes": 56,
+        "memory_kB": {
+          "VmHWM": 14392668,
+          "VmRSS": 4990320
+        }
+      },
+      {
+        "args": [
+          "workspace",
+          "status",
+          "bench"
+        ],
+        "seconds": 6.449,
+        "exit": 0,
+        "output_bytes": 55,
+        "memory_kB": {
+          "VmHWM": 14392668,
+          "VmRSS": 4981592
+        }
+      }
+    ],
+    "boot_seconds": 130.352,
+    "boot_memory_kB": {
+      "VmHWM": 14392668,
+      "VmRSS": 4787756
+    },
+    "edit": "3rdparty/base64/README.md",
+    "final_memory_kB": {
+      "VmHWM": 14392668,
+      "VmRSS": 4981592
+    }
+  },
+  "mapped": {
+    "mode": "footprint",
+    "binary": "/data/home/kirancodes/Documents/code/mochi-ws/ws/s4p0/.lake/p0-guarded734-bench/bin/mochid",
+    "requests": [
+      {
+        "args": [
+          "workspace",
+          "new",
+          "bench",
+          "--base",
+          "head"
+        ],
+        "seconds": 352.478,
+        "exit": 0,
+        "output_bytes": 58,
+        "memory_kB": {
+          "VmHWM": 734892,
+          "VmRSS": 411868
+        }
+      },
+      {
+        "args": [
+          "workspace",
+          "status",
+          "bench"
+        ],
+        "seconds": 326.088,
+        "exit": 0,
+        "output_bytes": 55,
+        "memory_kB": {
+          "VmHWM": 734892,
+          "VmRSS": 345496
+        }
+      },
+      {
+        "args": [
+          "land",
+          "--agent",
+          "c27-s4-p0-bench",
+          "--intent",
+          "scratch Cove timing",
+          "bench"
+        ],
+        "seconds": 209.222,
+        "exit": 0,
+        "output_bytes": 56,
+        "memory_kB": {
+          "VmHWM": 734892,
+          "VmRSS": 276008
+        }
+      },
+      {
+        "args": [
+          "workspace",
+          "status",
+          "bench"
+        ],
+        "seconds": 351.977,
+        "exit": 0,
+        "output_bytes": 55,
+        "memory_kB": {
+          "VmHWM": 734892,
+          "VmRSS": 295512
+        }
+      }
+    ],
+    "boot_seconds": 104.51,
+    "boot_memory_kB": {
+      "VmHWM": 734892,
+      "VmRSS": 453868
+    },
+    "edit": "3rdparty/base64/README.md",
+    "final_memory_kB": {
+      "VmHWM": 734892,
+      "VmRSS": 295512
+    }
+  },
+  "reference_memory": {
+    "peaks": {
+      "15": {
+        "PPid": 12,
+        "parent": true,
+        "VmRSS": 14389868,
+        "VmHWM": 14392668,
+        "Pss": 14386912
+      },
+      "37": {
+        "PPid": 15,
+        "parent": false,
+        "VmRSS": 6845556,
+        "VmHWM": 6845556,
+        "Pss": 5152159
+      },
+      "46": {
+        "PPid": 15,
+        "parent": false,
+        "VmRSS": 5455496,
+        "VmHWM": 5455496,
+        "Pss": 4275603
+      },
+      "54": {
+        "PPid": 15,
+        "parent": false,
+        "VmRSS": 6960220,
+        "VmHWM": 6962352,
+        "Pss": 5194039
+      }
+    },
+    "aggregate_RSS_peak_kB": 14389868,
+    "aggregate_PSS_peak_kB": 14386912
+  },
+  "mapped_memory": {
+    "peaks": {
+      "58": {
+        "PPid": 55,
+        "parent": true,
+        "VmRSS": 734332,
+        "VmHWM": 734892,
+        "Pss": 732370
+      },
+      "74": {
+        "PPid": 58,
+        "parent": false,
+        "VmRSS": 728148,
+        "VmHWM": 728148,
+        "Pss": 565221
+      },
+      "81": {
+        "PPid": 58,
+        "parent": false,
+        "VmRSS": 638076,
+        "VmHWM": 639596,
+        "Pss": 479163
+      },
+      "88": {
+        "PPid": 58,
+        "parent": false,
+        "VmRSS": 5958520,
+        "VmHWM": 5962252,
+        "Pss": 5805705
+      },
+      "95": {
+        "PPid": 58,
+        "parent": false,
+        "VmRSS": 699368,
+        "VmHWM": 699616,
+        "Pss": 566857
+      }
+    },
+    "aggregate_RSS_peak_kB": 6275872,
+    "aggregate_PSS_peak_kB": 5969269
+  },
+  "differential": {
+    "checks": 1281,
+    "mismatches": 0,
+    "differences": []
+  },
+  "binary_sha256": {
+    "p0-head734-bench": {
+      "mochi": "099363f71e6434f4bc2e7e586ff512d32047c3a27c23ffd5ac6db61129740e33",
+      "mochid": "a3df0adcdcd2b0ebcbc8a0ee6b43cea7ff04f6fff29693a190f45b7332f5adcf"
+    },
+    "p0-guarded734-bench": {
+      "mochi": "099363f71e6434f4bc2e7e586ff512d32047c3a27c23ffd5ac6db61129740e33",
+      "mochid": "2c3aef61372d0d8a179cb91dd681a9ef67c7f32393de9fe84262df3d07dc51be"
+    }
+  },
+  "assumptions": [
+    "successful load",
+    "FState.Inv",
+    "RdTables.Written",
+    "TextIndexWritten",
+    "matching planner inputs including resolve rows",
+    "existing IO/mmap and cache-provenance TCB"
+  ],
+  "gates": {
+    "base": 743,
+    "native_jobs": 904,
+    "LEAN_NUM_THREADS": 6,
+    "tests_seconds": {
+      "remote": 33.425,
+      "retry": 1.275,
+      "daemon_crash_default60": 11.302,
+      "limits": 54.993,
+      "tree_admission": 0.578,
+      "text_admission": 2.075
+    },
+    "all_tests_exit": 0,
+    "no_sorry_text": 0,
+    "TCB_entries": 74,
+    "TCB_files": 91,
+    "binary_sha256": {
+      "mochi": "6061cedfaaa89d00e3f5fc9557ee11b7f1cebd3534693600ea5112725257fda8",
+      "mochid": "9169aa3f15231ad53d88cb02be6f9877b0cece01ebf0b4afc91129bd53adbc4a"
+    },
+    "statement_gate": {
+      "theorems_added": [
+        "Mochi.Remote.RdMachine.ready_fastRec",
+        "Mochi.Remote.RdMachine.thunk_eq_of_get",
+        "Mochi.Remote.RdMachine.waitStep_const",
+        "Mochi.Remote.RdMachine.ready_rel",
+        "Mochi.Impl.Fast.frameChunks_eq",
+        "Mochi.Impl.Fast.chunksEqual_eq",
+        "Mochi.Impl.Fast.validB_eq_parts",
+        "Mochi.Foot.preparedStore_agrees",
+        "Mochi.Foot.preparedStore_eq",
+        "Mochi.Foot.opsPrepared_sound",
+        "Mochi.Remote.RdMachine.opsKey_sound",
+        "Mochi.Foot.readViewKey_eq",
+        "Mochi.Foot.keyReads_eq",
+        "Mochi.Foot.readFilesKeyB_eq",
+        "Mochi.Remote.RdMachine.planKey_sound",
+        "Mochi.Foot.statusKeyB_eq",
+        "Mochi.Remote.RdMachine.planWsCached_sound",
+        "Mochi.Remote.RdMachine.planWsKey_eq",
+        "Mochi.Remote.RdMachine.guardState_eq",
+        "Mochi.Remote.RdMachine.planGuarded_sound",
+        "Mochi.Remote.RdMachine.opsPreparedGuarded_sound",
+        "Mochi.Remote.RdMachine.opsGuarded_sound",
+        "Mochi.Foot.tipRead_agrees",
+        "Mochi.Foot.tipRead_eq",
+        "Mochi.Remote.RdMachine.planRd_eq_lazy",
+        "Mochi.Remote.RdMachine.planWsLazy_eq",
+        "Mochi.Foot.wsNewBytesRd_eq",
+        "Mochi.Foot.checkoutItemsRd_eq",
+        "Mochi.Foot.checkoutItemsOnce_eq",
+        "Mochi.Foot.fileItemsRd_eq",
+        "Mochi.Foot.wsDecode_encode",
+        "Mochi.Foot.fileTextsRd_eq",
+        "Mochi.Foot.checkoutItemsRd_eq_once",
+        "Mochi.Foot.wsNewRd_eq",
+        "Mochi.Disk.lookupM_eq_rows",
+        "Mochi.Disk.mappedTextRd_eq",
+        "Mochi.Disk.storeRdMappedTexts_eq",
+        "Mochi.Disk.textOrderScan",
+        "Mochi.Disk.textOrderScan_eq",
+        "Mochi.Disk.lookup_of_unique_keys",
+        "Mochi.Disk.checkedTextSpans_sound",
+        "Mochi.Disk.ixWithB_eq",
+        "Mochi.Disk.ixLB_eq",
+        "Mochi.Disk.objAtB_eq"
+      ],
+      "theorems": 7459,
+      "statements_changed": [],
+      "spec_defs_changed": [],
+      "spec_defs": 173,
+      "ok": true,
+      "meaning_exact": true,
+      "meaning_changed": [],
+      "approved_changed": []
+    }
+  },
+  "limitations": [
+    "Read latency regresses substantially; mode remains opt-in.",
+    "Land keeps the independently owned P4 compatibility byte reload in a capped child; no whole-workflow sub-1-GB claim.",
+    "Tree admission validates against the actual pinned state; the lazy load is in the capped write child, never resident in the parent.",
+    "Cold/historical and specialized legacy GET compatibility branches remain explicit.",
+    "Simulation stops at a reference publication/delivery without Inv, as in the existing v2 statement."
+  ],
+  "fixture_edit": "3rdparty/base64/README.md",
+  "historical_head729": {
+    "task": "C27-S4-P0",
+    "source_base": 729,
+    "mode": "opt-in mapped daemon; default serve unchanged",
+    "reference": {
+      "source": "head729 default loaded daemon, unchanged closure plus API proof imports",
+      "binary": "/data/home/kirancodes/Documents/code/mochi-ws/ws/s4p0/.lake/p0-head729-bench/bin/mochid",
+      "requests": [
+        {
+          "args": [
+            "workspace",
+            "new",
+            "bench",
+            "--base",
+            "head"
+          ],
+          "seconds": 5.818,
+          "exit": 0,
+          "output_bytes": 58,
+          "memory_kB": {
+            "VmHWM": 14401720,
+            "VmRSS": 4921368
+          }
+        },
+        {
+          "args": [
+            "workspace",
+            "status",
+            "bench"
+          ],
+          "seconds": 6.058,
+          "exit": 0,
+          "output_bytes": 55,
+          "memory_kB": {
+            "VmHWM": 14401720,
+            "VmRSS": 4850100
+          }
+        },
+        {
+          "args": [
+            "land",
+            "--agent",
+            "c27-s4-p0-bench",
+            "--intent",
+            "scratch Cove timing",
+            "bench"
+          ],
+          "seconds": 13.697,
+          "exit": 0,
+          "output_bytes": 56,
+          "memory_kB": {
+            "VmHWM": 14401720,
+            "VmRSS": 4985024
+          }
+        },
+        {
+          "args": [
+            "workspace",
+            "status",
+            "bench"
+          ],
+          "seconds": 5.315,
+          "exit": 0,
+          "output_bytes": 55,
+          "memory_kB": {
+            "VmHWM": 14401720,
+            "VmRSS": 4985552
+          }
+        }
+      ],
+      "boot_seconds": 129.154,
+      "boot_memory_kB": {
+        "VmHWM": 14401720,
+        "VmRSS": 4795284
+      },
+      "edit": "README.md",
+      "final_memory_kB": {
+        "VmHWM": 14401720,
+        "VmRSS": 4985552
+      }
+    },
+    "mapped": {
+      "source": "mapped checked text-span index, single-pass native checkout, actual head729 core and shell",
+      "binary": "/data/home/kirancodes/Documents/code/mochi-ws/ws/s4p0/.lake/p0-foot-bench-map/bin/mochid",
+      "requests": [
+        {
+          "args": [
+            "workspace",
+            "new",
+            "bench",
+            "--base",
+            "head"
+          ],
+          "seconds": 357.466,
+          "exit": 0,
+          "output_bytes": 58,
+          "memory_kB": {
+            "VmHWM": 745608,
+            "VmRSS": 302396
+          }
+        },
+        {
+          "args": [
+            "workspace",
+            "status",
+            "bench"
+          ],
+          "seconds": 295.269,
+          "exit": 0,
+          "output_bytes": 55,
+          "memory_kB": {
+            "VmHWM": 745608,
+            "VmRSS": 288252
+          }
+        },
+        {
+          "args": [
+            "land",
+            "--agent",
+            "c27-s4-p0-bench",
+            "--intent",
+            "scratch Cove timing",
+            "bench"
+          ],
+          "seconds": 100.713,
+          "exit": 0,
+          "output_bytes": 56,
+          "memory_kB": {
+            "VmHWM": 745608,
+            "VmRSS": 300084
+          }
+        },
+        {
+          "args": [
+            "workspace",
+            "status",
+            "bench"
+          ],
+          "seconds": 279.663,
+          "exit": 0,
+          "output_bytes": 55,
+          "memory_kB": {
+            "VmHWM": 745608,
+            "VmRSS": 309384
+          }
+        }
+      ],
+      "boot_seconds": 101.321,
+      "boot_memory_kB": {
+        "VmHWM": 745608,
+        "VmRSS": 466932
+      },
+      "edit": "README.md",
+      "final_memory_kB": {
+        "VmHWM": 745608,
+        "VmRSS": 309384
+      }
+    },
+    "reference_memory": {
+      "peaks": {
+        "5": {
+          "PPid": 2,
+          "parent": true,
+          "VmRSS": 14399572,
+          "VmHWM": 14401720,
+          "Pss": 14397561
+        },
+        "28": {
+          "PPid": 5,
+          "parent": false,
+          "VmRSS": 6829404,
+          "VmHWM": 6829936,
+          "Pss": 5131617
+        },
+        "36": {
+          "PPid": 5,
+          "parent": false,
+          "VmRSS": 5451164,
+          "VmHWM": 5451164,
+          "Pss": 4273595
+        },
+        "43": {
+          "PPid": 5,
+          "parent": false,
+          "VmRSS": 6971276,
+          "VmHWM": 6971276,
+          "Pss": 5204897
+        }
+      },
+      "aggregate_RSS_peak_kB": 14399572,
+      "aggregate_PSS_peak_kB": 14397561
+    },
+    "mapped_memory": {
+      "peaks": {
+        "5": {
+          "PPid": 2,
+          "parent": true,
+          "VmRSS": 746688,
+          "VmHWM": 746688,
+          "Pss": 744710
+        },
+        "21": {
+          "PPid": 5,
+          "parent": false,
+          "VmRSS": 694568,
+          "VmHWM": 694568,
+          "Pss": 587568
+        },
+        "28": {
+          "PPid": 5,
+          "parent": false,
+          "VmRSS": 680328,
+          "VmHWM": 680328,
+          "Pss": 551794
+        },
+        "35": {
+          "PPid": 5,
+          "parent": false,
+          "VmRSS": 6026320,
+          "VmHWM": 6029124,
+          "Pss": 5886846
+        },
+        "42": {
+          "PPid": 5,
+          "parent": false,
+          "VmRSS": 679120,
+          "VmHWM": 680004,
+          "Pss": 541266
+        }
+      },
+      "aggregate_RSS_peak_kB": 6316852,
+      "aggregate_PSS_peak_kB": 6036808
+    },
+    "differential": {
+      "checks": 1281,
+      "mismatches": 0,
+      "differences": []
+    },
+    "limitations": [
+      "P4 land compatibility child peaked at6029124kB; overall workflow is not under1GB",
+      "Mapped checkout/status replay remains much slower than loaded head",
+      "Each mapping certificate is an existing-style IO/layout premise; v2 invariant boundary unchanged"
+    ],
+    "final_gates": "7413 existing API theorems/173Specdefs unchanged meaning_exact; standard3; text0; final quartet2.055/.615/9.212/27.000 allpass (retry throughserve); TCB74/91",
+    "binary_note": "Cove binary uses inline preparedStore body; final proof factory factors that same body once atboot, with no per-request planner/IO change",
+    "final_binary_sha": {
+      "mochi": "099363f71e6434f4bc2e7e586ff512d32047c3a27c23ffd5ac6db61129740e33",
+      "mochid": "a100cdded2bca714c53f8b37a4031fc5c8a80fd31ecf9912ac632b8c6b8e1e44"
+    }
+  },
+  "land_source_base": 746,
+  "final_binaries": {
+    "mochi": "6061cedfaaa89d00e3f5fc9557ee11b7f1cebd3534693600ea5112725257fda8",
+    "mochid": "9169aa3f15231ad53d88cb02be6f9877b0cece01ebf0b4afc91129bd53adbc4a"
+  },
+  "binary_note": "Measured frozen base734 binaries; actualhead743 adds concurrent738 unconditional refresh cache implementations. Mochid and all ten new runtime modules are byte-identical to measured sources. Final743 binaries are separately identified and pass full gates.",
+  "land_workspace": "s4p0-ready",
+  "clean_head_provenance": "Fresh CLI checkout746: entire spec byte-identical to frozenAPI743 baseline. Runtime spec and four integration scripts identical to gated743 candidate. Board217tasks repaired bywl3/746, untouched byP0. ResolvesonlyL739.",
+  "clean_head_four_tests": [
+    {
+      "test": "remote",
+      "exit": 0,
+      "seconds": 31.98
+    },
+    {
+      "test": "retry",
+      "exit": 0,
+      "seconds": 0.608
+    },
+    {
+      "test": "daemon-crash",
+      "exit": 0,
+      "seconds": 8.988
+    },
+    {
+      "test": "limits",
+      "exit": 0,
+      "seconds": 51.552
+    }
+  ],
+  "clean_head_native_jobs": 889
+}

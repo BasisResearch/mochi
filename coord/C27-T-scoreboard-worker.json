@@ -1,0 +1,89 @@
+{
+  "worker": "codex-c27t",
+  "date": "2026-12-13",
+  "board": "coord/tasks.json",
+  "pending_reason": "",
+  "items": [
+    {
+      "id": "C27-T-scoreboard",
+      "dep": [
+        "C27-T"
+      ],
+      "group": "C27",
+      "state": "done",
+      "owner": "codex-c27t",
+      "title": "Cove operation scoreboard and forced-work measurement harness",
+      "crit": true,
+      "blocked_on": "",
+      "detail": "Measured all 11 requested operations plus head-only clone and no-op variants on the pinned private Cove production-copy fixture. Current published731 source rebuilt unmodified on Vibux, exact box ELF unavailable (existing C27-T-K-R2), live fixture head unverified and disclosed. One full731 suite/48 commands and separate704 baseline/100 commands. Forced monotonic blocking subprocess timing, GNU-time kernel client RSS and10ms owned-daemon sampling; default daemon limits. All completed requested operations lose time; pull failsHTTP413; daemon individual kernelHWM14,502,164KiB(13.83GiB), fullclone250.457s/28.25GiB client vsGit2.184s/206.53MiB. Published marker731 checked before and after. Results/table and full loss ratios saved; five follow-up defaults below. No Lean/runtime changes.",
+      "evidence": "coord/C27-T-scoreboard.md; coord/C27-T-scoreboard-results.json; separate704 baseline; tools/diag/c27-scoreboard. Five pytest regressions pass on731 and704; Ruff check/format clean; unmodified731 nice build794 jobs with6threads; no_sorry_text0. Source objects/log unchanged; clone postflight unchanged after failed pulls; successful content checks and real conflict closure verified; all owned loopback daemons stopped."
+    },
+    {
+      "id": "C27-T-modes",
+      "dep": [
+        "C27-T"
+      ],
+      "group": "C27",
+      "owner": "lead",
+      "state": "decide",
+      "crit": true,
+      "blocked_on": "",
+      "title": "Cove materialization loses 68 executable bits and one symlink",
+      "detail": "Fresh published731 loopback workspace: all1,271 blob hashes match Git head ae6b514e3271286b2c09664dd916b2989c02adf4, but68 executable files including dev.sh become non-executable; terminfo/78 symlink to x becomes a regular one-byte file. Same69 gaps in704. Default: retain blob-content timings, report modes as a dogfooding fidelity gap; do not normalize or change the spec in this benchmark. Lead decide ownership of mode/symlink support."
+    },
+    {
+      "id": "C27-T-mirror-route",
+      "dep": [
+        "C27-T"
+      ],
+      "group": "C27",
+      "owner": "lead",
+      "state": "todo",
+      "crit": true,
+      "blocked_on": "",
+      "title": "Published731 mirror sync returns404; mapped reader is not an installed workflow",
+      "detail": "Real mochi mirror sync on the731 copy returned404;704 also failed. Earlier light production mirror-log GET at09:23UTC returned404/10bytes. Published client bundle lacks adjacent mread. Default: use measured remote CLI reads and retain failed sync, with no standalone reader substituted as deployed evidence. Wire existing proved route and package reader, then rerun."
+    },
+    {
+      "id": "C27-T-pull-413",
+      "dep": [
+        "C27-T"
+      ],
+      "group": "C27",
+      "owner": "lead",
+      "state": "todo",
+      "crit": true,
+      "blocked_on": "",
+      "title": "Cove CLI pull allocates19.55GiB before HTTP413 on the64KiB read-body cap",
+      "detail": "Published731,16,894 changes: already-current pull109.357295s/20,503,844KiB client; one-change pull100.912264s/20,503,656KiB; bothexit1/curlHTTP413. Known-hash body exceeds Limits.readBody65536 onPOST/api/v1/read. Empty-list fullclone succeeds250.457285s/29,621,516KiB. Both failed pulls leave receiver unchanged.704alsofailed. P7 isolated planner memory does not cover CLI whole-state loading/intake. Default: retain failure/resource cost, no cap bypass or production changes in scoreboard task."
+    },
+    {
+      "id": "C27-T-read-after-land",
+      "dep": [
+        "C27-T"
+      ],
+      "group": "C27",
+      "owner": "lead",
+      "state": "decide",
+      "crit": true,
+      "blocked_on": "",
+      "title": "Fresh conflicts reads can observe the preceding generation after a landing acknowledges",
+      "detail": "Published731: after conflicting landing acknowledges, first conflicts probe returns nothing to resolve in11.939711s, second exposes openflags;35.787210s total precondition probing. After resolve acknowledges74.481128s, first probe stillopen26.071833s, second confirmsclosed23.847434s;49.975204s extra visibility probing.704has same stale-generation observation. Replies/journals retained. Default: establish visible open precondition, record stable command latency separately from closure observation; do not claim stale replies as fast success. Lead decide freshness contract/fix."
+    },
+    {
+      "id": "C27-T-copy-head",
+      "dep": [
+        "C27-T"
+      ],
+      "group": "C27",
+      "owner": "lead",
+      "state": "decide",
+      "crit": false,
+      "blocked_on": "",
+      "title": "Confirm the live Cove head for the next scoreboard run",
+      "detail": "Provided fixture head16894 matches all Git blobs at ae6b514e3271286b2c09664dd916b2989c02adf4. Live /cove/api/forge/changes returned {changes:[]} at09:00UTC, so live-head equality remains unverified. Published marker changed704to731; current full suite rerun731 and marker731 rechecked after. Default: score pinned fixture and unmodified published source, disclose head/box-ELF limits (existing C27-T-K-R2), and never claim exact live-head/box certification. Confirm live project/store identity for next run."
+    }
+  ],
+  "updated_date": "2026-12-13",
+  "reason": "Canonical board updated after real no-edits Mochi refresh from725 to731. Only five never-landed new files were temporarily renamed into metadata and restored within this same workspace; no files crossed workspaces and no base metadata was edited manually."
+}

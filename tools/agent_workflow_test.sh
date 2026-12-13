@@ -12,6 +12,19 @@ has() { printf '%s\n' "$1" | grep -q -- "$2" || fail "expected '$2' in: $1"; }
 # run a command, capture stdout in $out and the exit code in $rc
 run() { set +e; out=$("$@" 2>/dev/null); rc=$?; set -e; }
 code() { [ "$rc" = "$1" ] || fail "exit $rc, expected $1: $out"; }
+# the JSON array $2 of $1 holds exactly the paths $3, in any order. A read set's
+# order is the order the client enumerated the workspace's files in, carried
+# through the build graph's node numbering (`HeaderGraph.headerGraph` keeps
+# `files`' order, `Search.reach` returns ascending node numbers), and nothing
+# promises it: what is proved of the closure is membership
+# (`BuildGraph.mem_importClosure`). So pin the set here and the root below --
+# C27-R-workflowtest is what pinning the order cost.
+set_is() {
+  got=$(printf '%s\n' "$1" | grep -o "\"$2\":\[[^]]*\]" | head -1 |
+    sed 's/^[^[]*\[//; s/\]$//' | tr -d '"' | tr ',' '\n' | sort | tr '\n' ' ')
+  want=$(printf '%s\n' $3 | sort | tr '\n' ' ')
+  [ "$got" = "$want" ] || fail "$2 is [$got], expected the set [$want] in: $1"
+}
 
 mkdir src
 printf 'def a():\n    return 1\n\n\ndef b():\n    return 2\n' > src/lib.py
@@ -396,7 +409,8 @@ run $M land x --json; code 0; has "$out" '"build_reads":\[\]'
 printf 'import B\ndef c := b + 1\n' > ws/y/pkg/C.lean; printf "$GRAPH" > ws/y/.mochi/imports
 run $M land y --json; code 3; has "$out" '"flags":\["stale"\]'
 has "$out" '"paths":\["pkg/A.lean"\]'
-has "$out" '"build_reads":\["pkg/C.lean","pkg/A.lean","pkg/lean-toolchain","pkg/B.lean"\]'
+has "$out" '"build_reads":\["pkg/C.lean"'   # the edited root comes first
+set_is "$out" build_reads "pkg/A.lean pkg/B.lean pkg/C.lean pkg/lean-toolchain"
 # a module importing A without naming anything of it (an instance, a simp set,
 # notation): C14's declaration reads see nothing, and without the graph
 # nothing is read, so nothing is stale
@@ -423,7 +437,8 @@ printf 'def a := 2\n' > ws/x/pkg/P/A.lean
 run $M land x; code 0
 printf 'module\n\npublic import P.B\ndef c := b + 1\n' > ws/y/pkg/P/C.lean
 run $M land y --json; code 3; has "$out" '"flags":\["stale"\]'; has "$out" '"paths":\["pkg/P/A.lean"\]'
-has "$out" '"build_reads":\["pkg/P/C.lean","pkg/P/B.lean","pkg/lean-toolchain","pkg/P/A.lean"\]'
+has "$out" '"build_reads":\["pkg/P/C.lean"'
+set_is "$out" build_reads "pkg/P/A.lean pkg/P/B.lean pkg/P/C.lean pkg/lean-toolchain"
 has "$out" '"stale_via":\[{"path":"pkg/P/A.lean","via":\["pkg/P/C.lean","pkg/P/B.lean","pkg/P/A.lean"\]}\]'
 #   the text report names the import chain (C15b-D1)
 printf 'module\n\npublic import P.B\ndef c := b + 2\n' > ws/y/pkg/P/C.lean

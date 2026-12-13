@@ -2088,6 +2088,18 @@ def syncActs (dir : String) (have_ W : List (List String × Bytes)) : List Actio
   (W.flatMap fun (p, b) => if have_.lookup p == some b then [] else [mkParent dir p, safeWrite (underDir dir p) b]) ++
   (have_.filterMap fun (p, _) => if (W.lookup p).isSome then none else some (.rmtree (underDir dir p)))
 
+def changedCaches (u v : FileCache) : List (List String) :=
+  let ps := fun (c : FileCache) => (c.paths.get.filter fun (_, p) => !p.contains ".mochi").map (·.2)
+  ((ps u ++ ps v).eraseDups).filter fun p => u.lookup p != v.lookup p
+
+theorem changedCaches_eq (u v : FView) : changedCaches (fileCache u) (fileCache v) = changedPaths u v := by
+  unfold changedCaches
+  rw [fileCache_lookup, fileCache_lookup]
+  simp only [changedPaths, fileCache, Thunk.get]
+  cases TreeK.flatten ⟨(u.get treePath).treeOps.toList⟩ <;>
+    cases TreeK.flatten ⟨(v.get treePath).treeOps.toList⟩ <;> rfl
+
+
 /-- The open flagged landings of workspace `w`. -/
 def openOf (st : FState) (w : String) : List String :=
   match items st with
@@ -2201,6 +2213,97 @@ def refreshOn (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (st : FSta
       (if opn.isEmpty then [] else
         [say s!"next: run your tests here, then mochi resolve {" ".intercalate opn} --workspace {wsId ws}\n"])) ++
     [event inp.now "refresh" [("workspace", .str (wsId ws)), ("from", .num n), ("base", .num h)], .exit exitOk]
+
+/-- The same plan with one shared path/content cache per view. -/
+def refreshOnM (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (st : FState) (n h : ChangeId) :
+    List Action :=
+  let nc := fileCache (st.changeView n)
+  let hc := fileCache (st.changeView h)
+  let dir := wsDir ws
+  let cid := st.nextChange
+  -- conflicts on the base or on main (`undecided`): replaying the workspace's edits on a
+  -- conflicted base would re-create each conflicted file from the workspace's side, and moving
+  -- a workspace with edits onto a conflicted main would leave them unlandable until it is
+  -- resolved; so a workspace with edits is refused, one with none moves by sync
+  let us := undecided st (some n) []
+  let uh := undecided st (some h) []
+  if !us.isEmpty || !uh.isEmpty then
+    let mine := mkWorkspace (inp.files.filter fun (p, _) => !p.contains ".mochi")
+    if mine != viewFilesAny st (st.changeView n) then
+      if us.isEmpty then refuseOpen json (wsId ws) uh else
+      failA json (s!"refresh refused: your base (change {n}) has conflicts (" ++
+        ", ".intercalate (us.map fun (f, p) => s!"F{f} {pathStr p}") ++
+        ") and your workspace has edits on it. Resolve them (write what all sides meant, then mochi resolve F<n> ... --workspace " ++
+        wsId ws ++ "), or make a workspace on main (mochi workspace new NAME --base head) and copy your edits into it")
+    else if !((parseReads inp.reads).filter fun p => nc.lookup p != hc.lookup p).isEmpty then
+      failA json "refresh refused: since your last landing you read files main has changed; make a workspace on main"
+    else
+      syncActs dir inp.files (viewFilesAny st (st.changeView h)) ++
+      [safeWrite (baseFile dir) (Base.change h).render.toUTF8.toList] ++
+      (if json then [outJ (.obj [("ok", .bool true), ("workspace", .str (wsId ws)), ("from", .num n),
+          ("base", .num h), ("conflicted", .arr (uh.map fun (_, p) => .str (pathStr p))), ("exit", .num exitOk)])]
+       else [say s!"workspace {wsId ws} moved from change {n} to change {h} (it had no edits)\n"] ++
+         uh.map fun (_, p) => say s!"conflicted on main: {pathStr p} (mochi conflicts)\n") ++
+      [event inp.now "refresh" [("workspace", .str (wsId ws)), ("from", .num n), ("base", .num h)], .exit exitOk]
+  else
+  let sa := landStore o l inp.files dir (wsId ws) "refresh" [] (some n) cid
+  if !snapAppends (sa.take 3) then failA json (errText sa) else
+  let d2 := (⟨o, l⟩ : Disk).performAll sa
+  match reportData d2.objs d2.log cid with
+  | .error e => failA json e
+  | .ok (st2, c, r) =>
+    if !r.conflicts.isEmpty then
+      let src2 := srcOfF st2
+      let (_, sds) := reportHunks st2 src2 c r
+      let cs := r.conflicts.map (showKey src2)
+      (if json then [outJ (.obj [("ok", .bool false), ("workspace", .str (wsId ws)),
+          ("error", .str "your edits conflict with main; land them (mochi land), then resolve"),
+          ("conflicts", .arr (cs.map .str)),
+          ("sides", .arr (sds.map fun (p, i, d) => .obj [("path", .str (pathStr p)), ("change", .num i),
+            ("workspace", .str (agentOf (storeOf st2) i)), ("diff", .str d)])), ("exit", .num exitFlagged)])]
+       else [.err s!"refresh refused: your edits conflict with main in {", ".intercalate cs}; land them (mochi land), then resolve\n"] ++
+        sds.map fun (p, i, d) => say s!"--- {pathStr p}: conflict, your side -> {changeLabel (storeOf st2) i}'s side\n{d}\n") ++
+      [.exit exitFlagged]
+    else
+    -- `main` may be conflicted (a file, or the tree): the workspace gets `viewFilesAny`
+    -- (a conflicted file as its first side, a second entry at one path as NAME~F<inode>)
+    let W := viewFilesAny st2 st2.headView
+    let hconf := (conflictFiles st2 ++ conflictFilesLenient st2).map (·.2) ++ ((treeConflicts (srcOfF st2).tree).eraseDups.filterMap
+      fun f => lastPathOf (srcOfF st2) f)
+    let moved := (parseReads inp.reads).filter fun p => nc.lookup p != hc.lookup p
+    if !moved.isEmpty then
+      failA json s!"refresh refused: since your last landing you read {", ".intercalate (moved.map pathStr)}, which main has changed; land first (mochi land), then refresh"
+    else
+    let S := storeOf st
+    let src := srcOfF st
+    let based := ((S.find? (·.id == n)).map fun c0 =>
+      if c0.info.agent == wsId ws then c0.reads.filterMap (keyPath src) else []).getD []
+    let ch := changedCaches nc hc
+    let shown := ch.filter (· ∈ based)
+    let others := ch.filter (· ∉ based)
+    let hs := shown.map fun p => (p, Report.hunks ((nc.lookup p).getD []) ((hc.lookup p).getD []))
+    let opn := openOf st (wsId ws)
+    syncActs dir inp.files W ++
+    [safeWrite (baseFile dir) (Base.change h).render.toUTF8.toList] ++
+    (if json then [outJ (.obj [("ok", .bool true), ("workspace", .str (wsId ws)), ("from", .num n),
+        ("base", .num h),
+        ("changed", .arr (hs.map fun (p, d) => .obj [("path", .str (pathStr p)), ("diff", .str d)])),
+        ("also_changed", .arr (others.map fun p => .str (pathStr p))),
+        ("open", .arr (opn.map .str)), ("conflicted", .arr (hconf.map fun p => .str (pathStr p))),
+        ("exit", .num exitOk)])]
+     else [say s!"workspace {wsId ws} moved from change {n} to change {h}, keeping its edits\n"] ++
+      hconf.map (fun p => say s!"conflicted on main: {pathStr p} (your workspace has one side; mochi conflicts)\n") ++
+      hs.map (fun (p, d) => say s!"--- {pathStr p}: changed (your last read -> main)\n{d}\n") ++
+      (if others.isEmpty then [] else [say s!"also changed: {", ".intercalate (others.map pathStr)}\n"]) ++
+      (if opn.isEmpty then [] else
+        [say s!"next: run your tests here, then mochi resolve {" ".intercalate opn} --workspace {wsId ws}\n"])) ++
+    [event inp.now "refresh" [("workspace", .str (wsId ws)), ("from", .num n), ("base", .num h)], .exit exitOk]
+
+@[csimp] theorem refreshOn_eq_M : @refreshOn = @refreshOnM := by
+  funext inp json ws o l st n h
+  unfold refreshOnM
+  simp only [fileCache_lookup, changedCaches_eq] <;> rfl
+
 
 /-- `mochi refresh WS`. -/
 def refreshActs (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (st : FState) : List Action :=

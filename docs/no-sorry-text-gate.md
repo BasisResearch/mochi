@@ -27,13 +27,32 @@ compare it with the Python implementation. No new axioms or compiler overrides.
 Validation after `cd spec && lake build mochi mochid`:
 
 ```
+python3 tools/unicode16_classes.py
 python3 tools/no_sorry_text_test.py
 python3 tools/no_sorry_text_server_test.py
 ```
 
 The differential test checks all 1,114,112 Unicode code points for each
-character class and 28,985 fixed, seeded-random and boundary cases. The
-server test uses temporary local stores and real native clients in both
+character class and 28,985 fixed, seeded-random and boundary cases. Its
+two classes are pinned rather than read from the running Python:
+`tools/unicode16_classes.py` carries the Unicode 16.0.0 word and space
+classes derived from
+`https://www.unicode.org/Public/16.0.0/ucd/UnicodeData.txt` (sha256
+ff58e582..., in full in the module) by CPython's own rule for them;
+running the module checks that rule against the running `re` at every
+one of those code points, and the pinned table against it wherever the
+running Unicode assigns the character at all. Up to Python 3.13 the
+ambient `re` is Unicode 15.1.0 and has none of the 4,382 code points
+Unicode 16 added, so a test that read it disagreed with the proved rule
+on exactly those (C27-R-text-sorry-unicode); pinned, it agrees on every
+Python. `tools/no_sorry_text.py` itself still ends its tokens on the
+running Python's `\w`, so before 3.14 the script flags `sorry` followed
+by U+1C89 where the proved rule does not -- the proved rule being the
+one that matches Lean's own lexer, which reads those code points as
+identifier characters. Whether the script should pin the classes too is
+a board question.
+
+The server test uses temporary local stores and real native clients in both
 serving modes. It attempts land and resolve with dead `all_goals sorry`,
 a dead standalone `admit`, and dead `all_goals native_decide`; all 12
 requests must fail without modifying log, objects or checkpoint. Four clean

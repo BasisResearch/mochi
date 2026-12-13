@@ -1667,3 +1667,52 @@ Selected batched requests also refuse when no current state can be validated
 (`missing_state_has_no_effects`). A future state-free shell must supply a
 proved tree-only admission adapter, rather than use an absent state to skip
 the policy. Batchless plans and unselected requests retain their old values.
+
+### Opt-in mapped daemon (`--footprint`, C27-S4-P0)
+
+`serveFoot` holds the existing store lock throughout its lifetime and uses the
+existing WAL recovery interpreter and syscalls before opening any mapping. Its
+clean recovered continuation is related to `dNextT` by `ready_fastRec`.
+`preparedStore_eq` and `opsPrepared_sound` supply the concrete read bundle and
+boot/after/plan obligations. The premises are successful load, `FState.Inv`,
+`RdTables.Written`, and `TextIndexWritten` (the mapped file has exactly its
+canonical index bytes, with the checked numeric bounds). As in the existing v2
+machine, `drunF_drunT2` matches the run until the reference publishes a state
+without `Inv`. Full states occur in these proof premises, not in the parent.
+
+`prepareFootprint` and `prepareFootTexts` rebuild private auxiliary tables while
+holding that lock. Their writes and mappings are trusted to establish the two
+byte-layout certificates, as for the pre-existing change and writer tables.
+The text writer keeps one decoded object and its numeric cells at a time.
+`checkedTextSpans_sound` does not trust the old span parser: each proposed slice
+list is compared with the decoded object's complete text list before its rows
+are used. A nonmonotone list or failed check supplies no hint; an owner mismatch
+also takes the original text lookup. `mappedTextRd_eq` preserves every lookup.
+`textOrderScan_eq` gives exactly the existing index format's sorted header test;
+cell and count bounds are checked before mapping. The index covers the immutable
+object prefix; P8's per-key/raw-object overlay handles subsequent batches. No new
+foreign primitive or axiom is introduced.
+
+`workerFoot` interprets the read machine, using the existing bounded child
+transport and `waitStep_const`; publication pins an atomic snapshot/flag-row pair.
+The pure planner equalities hold at matching planner inputs, including row data.
+Cache provenance, selecting those inputs, queue/admission control, the transport,
+and performing OS calls remain trusted shell responsibilities, as in the old
+shell. Server actions and replies retain their order; the native checkout keeps
+its audit event on the commit lane (`wsNewRd_eq`, `wsDecode_encode`).
+HTTP parsing, token admission, deadlines, text rejection and resource caps reuse
+the existing functions. A capped plan never enters the WAL. The four integration
+checks and the daemon-mode retry check exercise both this path and recovery.
+
+The mapped parent retains metadata, mapped tables and an unforced object thunk.
+The separately owned P4 land planner is still incomplete, so land uses the
+explicit, capped byte-reload compatibility path in a child. Cold provenance,
+some refresh/resolve continuations and specialized legacy GETs likewise keep
+explicit bounded compatibility branches. This mode has no resident loaded store
+in its parent; it does not promise sub-1-GB memory for those compatibility
+children. The original serve path remains the default. The opt-in is
+`mochid serve --footprint` (or `MOCHID_FOOTPRINT=1` for test suites).
+
+The head734 admission wrapper uses `guardState_eq`, `planGuarded_sound` and
+`opsPreparedGuarded_sound` to preserve TreeGate on the actual pinned state.
+The state load stays lazy and runs only inside the capped write child.

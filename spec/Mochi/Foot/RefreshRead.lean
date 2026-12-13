@@ -15,12 +15,37 @@ def paths (v : ReplyRd.View) : List (List String) :=
 def changedPaths (u v : ReplyRd.View) : List (List String) :=
   ((paths u ++ paths v).eraseDups).filter fun p => ReplyRd.fileAt u p != ReplyRd.fileAt v p
 
+theorem changedReplyCaches_eq (u v : ReplyRd.View) :
+    Agent.changedCaches (ReplyRd.replyCache u) (ReplyRd.replyCache v) = changedPaths u v := by
+  unfold Agent.changedCaches
+  rw [ReplyRd.replyCache_lookup, ReplyRd.replyCache_lookup]
+  simp only [changedPaths, paths, ReplyRd.replyCache, Thunk.get]
+  cases TreeK.flatten ⟨u.tree⟩ <;> cases TreeK.flatten ⟨v.tree⟩ <;> rfl
+
+theorem changedLazyCaches_eq (u v : Thunk ReplyRd.View) :
+    Agent.changedCaches (ReplyRd.lazyCache u) (ReplyRd.lazyCache v) = changedPaths u.get v.get := by
+  exact changedReplyCaches_eq u.get v.get
+
+
 theorem changedPaths_ofView (u v : FView) :
     changedPaths (ReplyRd.ofView u) (ReplyRd.ofView v) = Agent.changedPaths u v := rfl
 
 def moved (R : Rd) (n h : ChangeId) (reads : Bytes) : List (List String) :=
   (parseReads reads).filter fun p =>
     ReplyRd.fileAt (ReplyRd.view R (some n)) p != ReplyRd.fileAt (ReplyRd.view R (some h)) p
+
+/-- Reuse each view's lazy path/content index across the loop. -/
+def movedM (R : Rd) (n h : ChangeId) (reads : Bytes) : List (List String) :=
+  let nc := ReplyRd.lazyCache (Thunk.mk fun _ => ReplyRd.view R (some n))
+  let hc := ReplyRd.lazyCache (Thunk.mk fun _ => ReplyRd.view R (some h))
+  (parseReads reads).filter fun p =>
+    nc.lookup p != hc.lookup p
+
+@[csimp] theorem moved_eq_M : @moved = @movedM := by
+  funext R n h reads
+  unfold movedM
+  simp only [ReplyRd.lazyCache_lookup, Thunk.get] <;> rfl
+
 
 theorem moved_eq {R : Rd} {st : FState} (hR : R.Agrees st) (I : st.Inv)
     (n h : ChangeId) (reads : Bytes) : moved R n h reads =

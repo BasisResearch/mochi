@@ -23,7 +23,8 @@ def makeRequests (args : List String) : IO UInt32 := do
     files := files.map fun (p, b) => (p, b.toByteArray)
     base := (Base.change h).render.toUTF8
     now := 1729 }
-  let pending := ("\n".intercalate (files.map fun x => pathStr x.1) ++ "\n").toUTF8
+  let readCount := min files.length ((args[2]?.bind String.toNat?).getD files.length)
+  let pending := ("\n".intercalate ((files.take readCount).map fun x => pathStr x.1) ++ "\n").toUTF8
   IO.FS.createDirAll out
   IO.FS.writeBinFile (out ++ "/refresh-empty-text.bin")
     (encodeAgentB (.refresh "ws/pathmap-probe" false) inp)
@@ -31,7 +32,7 @@ def makeRequests (args : List String) : IO UInt32 := do
     (encodeAgentB (.refresh "ws/pathmap-probe" true) {inp with reads := pending})
   IO.FS.writeBinFile (out ++ "/status-json.bin")
     (encodeAgentB (.status "ws/pathmap-probe" true) inp)
-  IO.println s!"head={h} files={files.length} content_bytes={files.foldl (fun n x => n + x.2.length) 0}"
+  IO.println s!"head={h} files={files.length} pending_reads={readCount} content_bytes={files.foldl (fun n x => n + x.2.length) 0}"
   return 0
 
 
@@ -84,7 +85,7 @@ def main (args : List String) : IO UInt32 := do
   if let ["resolve-replay", store, ws, intentFile, out] := args then
     return ← resolveReplay store ws intentFile out
   if args.length < 2 then
-    throw (IO.userError "usage: pathcacherequests STORE OUTPUT_DIR | resolve-replay STORE WS INTENT OUT | verify[-refusal] RESPONSE...")
+    throw (IO.userError "usage: pathcacherequests STORE OUTPUT_DIR [READ_COUNT] | resolve-replay STORE WS INTENT OUT | verify[-refusal] RESPONSE...")
   if args.head? == some "verify-refusal" then
     for name in args.drop 1 do
       let bytes ← IO.FS.readBinFile name

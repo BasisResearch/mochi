@@ -65,17 +65,28 @@ start --land-hard-ms 1
 cp S/.mochi/log log.before
 echo '# capped' >> C/ws/w/m2.py
 # big enough that planning it takes longer than 1 ms however fast the landing
-# path gets (a one-file landing often plans in under 1 ms and lands); a plan
-# still running at the watchdog's look gives the same reply and writes nothing
+# path gets (a one-file landing often plans in under 1 ms and lands, which is
+# how this step used to flake); a plan still running at the watchdog's look
+# gives the same reply and writes nothing. The margin is measured rather than
+# hoped for (C27-R-limits-flake): on the Framework at change 736 this landing is
+# still refused at a 32 ms cap and only lands at 64 ms, so 1 ms clears it by
+# more than 32x, where the one-file landing it replaced lands from 8 ms up.
 for i in $(seq 300); do printf 'def h():\n    return %s\n' $i > C/ws/w/cap$i.py; done
 set +e; out=$(cd C && $M land w --remote $URL 2>&1); set -e
 case "$out" in *"exceeded the server's time cap"*) ;; *) fail "landing cap reply: $out" ;; esac
+# and the server's own record that it refused this one at the cap, so the step
+# cannot pass for some other reason: a plan that comes in under the cap lands
+# instead and writes no such line.
+grep -q "exceeded the time cap while being planned" daemon.log || fail "no log of the refusal at the 1 ms cap"
 cmp -s log.before S/.mochi/log || fail "a capped landing wrote to the log"
 kill -9 $DPID 2>/dev/null || true
 # big enough to still be planning past the cap however fast the landing path gets
 for i in $(seq 6000); do printf 'def g():\n    return %s\n' $i > C/ws/w/big$i.py; done
 # C27-D-overcap: the plan is computed in a child, which is stopped at the cap
-# alone: the landing is refused, nothing is written, the daemon keeps serving
+# alone: the landing is refused, nothing is written, the daemon keeps serving.
+# From an empty log, so the refusal grepped for below is this step's own and not
+# the 1 ms step's, which writes the same line.
+: > daemon.log
 start --land-hard-ms 150
 set +e; out=$(cd C && $M land w --remote $URL 2>&1); set -e
 case "$out" in *"exceeded the server's time cap"*) ;; *) fail "big landing cap reply: $out" ;; esac
