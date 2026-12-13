@@ -1002,3 +1002,16 @@ import MochiMmap
 #print axioms Mochi.Machine.Mmap.io_success_finish_loaded
 
 #print axioms Mochi.Machine.Mmap.io_error_finish_loaded
+
+#print axioms Mochi.Machine.Mmap.io_alloc_ready_loaded
+#print axioms Mochi.Machine.Mmap.external_alloc_ready_loaded
+
+#print axioms Mochi.Machine.Mmap.error_alloc_guard_fetch_0
+#print axioms Mochi.Machine.Mmap.error_alloc_guard_fetch_3
+#print axioms Mochi.Machine.Mmap.error_alloc_guard_loaded
+#print axioms Mochi.Machine.Mmap.error_object_move_fetch
+#print axioms Mochi.Machine.Mmap.error_object_move_loaded
+#print axioms Mochi.Machine.Mmap.error_alloc_guard_return
+#print axioms Mochi.Machine.Mmap.error_alloc_ready_loaded
+
+#print axioms Mochi.Machine.Mmap.MapMemory.frame_tail

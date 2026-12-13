@@ -47,9 +47,10 @@ tools/diag/c27-planlane/landprobe.sh BINARY seed OUT [mochid args...]
 Starts a daemon on a copy, makes a workspace against it, edits one file, then
 refreshes and lands it. While that runs it samples the daemon's forked children and
 records when each appeared, from `/proc/<pid>/stat` field 22 against the daemon's
-own (`forks.log`), so the gap between a request arriving and its child running is
-measured rather than inferred. `summary.txt` collects that with the `attempt` phase
-lines.
+own (`forks.log`). This interval includes boot and earlier commands; it does not
+measure request-to-child or fork latency. Use `../c27-child-start/probe.py` to
+anchor child starts to client commands and measure readiness separately.
+`summary.txt` collects the process-start intervals with the `attempt` phase lines.
 
 Both scripts start the daemon in `OUT` on port 7999 (`7998` for the probe);
 `PORT=` overrides. Give `OUT` a new directory each time.

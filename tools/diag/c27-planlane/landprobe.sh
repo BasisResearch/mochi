@@ -22,8 +22,9 @@ for _ in $(seq 1 900); do
 done
 grep -m1 "^mochid: ready" "$OUT/journal.log"
 # Sample the daemon's forked planner children: when each appeared, from
-# /proc starttime (ticks since boot), against the daemon's own. This is how
-# the gap between the parent beginning a plan and its child running is measured.
+# /proc starttime (ticks since boot), against the daemon's own. This includes
+# boot and earlier commands; it is not a request-to-child or fork latency.
+# ../c27-child-start/probe.py also records the client command's start.
 HZ=$(getconf CLK_TCK)
 DSTART=$(awk '{print $22}' /proc/$DPID/stat)
 echo "daemon pid=$DPID starttime_ticks=$DSTART hz=$HZ" > "$OUT/forks.log"

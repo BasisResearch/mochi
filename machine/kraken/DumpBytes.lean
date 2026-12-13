@@ -1,3 +1,4 @@
+import MochiMmap.ErrorAlloc
 import MochiMmap.IOFinish
 import MochiMmap.ObjectAllocCode
 import MochiMmap.ClassLoad
@@ -144,3 +145,5 @@ def main (args : List String) : IO Unit := do
   IO.FS.writeBinFile (dir / "io-alloc-guard-large.bin") ⟨(ioAllocGuardBytes true).toArray⟩
   IO.FS.writeBinFile (dir / "io-success-jump-small.bin") ⟨(ioSuccessJumpBytes false).toArray⟩
   IO.FS.writeBinFile (dir / "io-success-jump-large.bin") ⟨(ioSuccessJumpBytes true).toArray⟩
+  IO.FS.writeBinFile (dir / "error-alloc-guard.bin") ⟨errorAllocGuardBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "error-object-move.bin") ⟨errorObjectMoveBytes.toArray⟩

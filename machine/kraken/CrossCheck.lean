@@ -1,3 +1,4 @@
+import MochiMmap.ErrorAlloc
 import MochiMmap.IOFinish
 import MochiMmap.ObjectAllocCode
 import MochiMmap.ClassLoad
@@ -248,6 +249,8 @@ def main (args : List String) : IO Unit := do
     | ["finalize_free_nonempty", path, dump] => pure ("finalize_free_nonempty", path, some dump)
     | _ => throw (IO.userError "expected symbol, objdump JSON, and optional relocated bytes")
   let bytes ← match symbol with
+    | "error_alloc_guard" => pure errorAllocGuardBytes
+    | "error_object_move" => pure errorObjectMoveBytes
     | "io_success_jump_small" => pure (ioSuccessJumpBytes false)
     | "io_success_jump_large" => pure (ioSuccessJumpBytes true)
     | "object_alloc_args_external" => pure (objectAllocArgsBytes true)

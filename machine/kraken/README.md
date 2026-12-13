@@ -656,3 +656,26 @@ error-result stores and direct normal epilogue. It retains tag one, the
 full error payload pointer and the exact final RAM while restoring the
 caller. It reuses the existing fetched stores, saved-stack frame and
 canary/return proofs and their byte gates.
+
+
+`external_alloc_ready_loaded` and `io_alloc_ready_loaded` compose the
+complete size/CALL/runtime/guard prefixes in six and five steps. They
+derive the exact writable object words, fresh-heap separation and retained
+caller RAM from the existing allocator ABI and actual CALL store. The
+external path also publishes every pointer bit into RBX. These prefixes
+are ready for composition with the proved wrapping and return suffixes.
+
+
+`ErrorAlloc.lean` proves the full error-word move into RBX and the error
+allocation's own guard displacement. `error_alloc_ready_loaded` composes
+its five-step size/CALL/runtime/guard prefix and derives both writable IO
+words, fresh-heap separation and retained caller bytes from the existing
+allocator contract. The gate checks the third heartbeat/allocation sites,
+all block bytes, operands and guard branches in both layouts. The earlier
+error decoder and close/free paths remain pending.
+
+
+`MapMemory.frame_tail` preserves the accessor representation using the
+native header copy and mapped bytes from offset sixteen. It permits later
+rewrites of the original mapped header. The earlier all-byte frame keeps
+its statement and follows as a corollary.

@@ -250,6 +250,15 @@ forge page). `tools/remote/inetd.py` is a test harness, not shipped.
 | `acceptLoop`, `serve` | Takes the store lock for the daemon's life, reads the token file, starts the worker and waits for the first published snapshot (boot and recovery), starts the watchdog, listens on 127.0.0.1 (`Std.Async.TCP`, libuv), and admits connections (`admitConn`, else 503 at once). `limitsOf` reads overrides of `Limits` from the command line. |
 | `recvBy`, `readHeadBy`, `readBodyBy`, `sendClose` | Receive with a deadline (`Selectable.one` of the socket and a timer), accumulate a head or body, send and shut down. |
 
+C27-R-child-start: `Mochi.Remote.BootT` supplies proved-equal array-based
+boot transitions (`dNextT_eq_bootT`, `SnapT.boot_eq_bootB`);
+`Mochi.Crash.walBootNext_eq` preserves every WAL call, continuation
+and observation. The worker may take the clean-boot continuation directly
+(`fastBootNext_sound`): its existing `emit` branch discards that internal
+observation, so the frame lists need not be allocated. This does not skip
+audit events or any syscall. No new foreign primitive or runtime assumption
+is introduced.
+
 Trusted around it: `Std.Async.TCP` and libuv, Lean's tasks, `Std.Mutex` and
 `IO.Ref`. The snapshot reference holds an immutable value, so a reader sees
 one whole snapshot. Also trusted: systemd (`mochid.service`: `Restart=on-failure` (D5: back after a crash or a reboot, not after a deliberate stop),
@@ -1265,7 +1274,11 @@ checked, with six changed-field negatives. These instruction assumptions
 follow Intel's MOVQ and PINSRB/PINSRD/PINSRQ descriptions. [Intel SDM volume 2B](https://cdrdv2-public.intel.com/858447/253667-088-sdm-vol-2b.pdf)
 
 `ConstructorFrames.lean` proves that retained external/native/mapped byte
-windows preserve the existing accessor `MapMemory`. The existing
+windows preserve the existing accessor `MapMemory`. Its tail-only frame
+requires mapped-byte preservation from offset sixteen, so the original
+mapped header may be rewritten after its native copy has been saved.
+The earlier all-byte frame remains a corollary with its original statement.
+The existing
 `OpenSavedStack.lean` frame transports the saved return resources.
 `IOFinish.lean` composes the complete thirteen-instruction success suffix.
 It installs both IO-result words, takes the emitted short jump, checks the
@@ -1279,6 +1292,27 @@ changed bytes, alongside the already-gated stores and full epilogue.
 Writable IO storage, separation, the valid caller return frame, matching
 TLS canary, executable code and hardware/runtime interpretation remain
 supplied. Allocation and whole-constructor composition remain pending.
+
+`ErrorAlloc.lean` proves the emitted full-word error-value move to RBX,
+the fixed error-result allocator guard, and its complete five-step
+size/CALL/runtime/guard prefix. It derives both writable IO words, fresh
+heap separation and retained caller RAM from the existing allocator
+contract. The error guard has its own quoted branch displacement.
+The gate checks these emitted blocks and all three heartbeat and raw
+object-allocation CALL sites in each image, with exact runtime targets,
+all changed argument/guard/publication bytes and alternate guard branch
+conditions rejected. Error decoding and the preceding error-specific
+close/free paths still require composition.
+
+`ObjectAllocReady.lean` composes the complete external and IO allocation
+prefixes in six and five steps. Each includes its fetched size argument,
+CALL, finite standard allocation and all guard instructions. The existing
+allocator contract supplies nonnull pointers and ordinary writable words.
+The proof derives the external header and paired-pointer storage, both IO
+words, heap separation and retained caller RAM through the actual CALL
+store and allocator frames. No new runtime or instruction contract is
+introduced. Connecting these complete prefixes to wrapping and final
+constructor return remains pending.
 
 `ObjectAllocCode.lean` proves the actual 24-byte external and 16-byte IO
 allocation arguments, each fetched guard, and the size-move/CALL/runtime

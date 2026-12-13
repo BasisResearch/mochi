@@ -3,6 +3,7 @@ import Mochi.Remote.Http
 import Mochi.Remote.TextGate
 import Mochi.Remote.Proc
 import Mochi.Remote.Daemon
+import Mochi.Remote.BootT
 import Mochi.Remote.HotPlan
 import Mochi.Hot.Gate
 import Mochi.Hot.RefreshH
@@ -901,6 +902,8 @@ planner's plan on the current generation either way, and whose `runFIFO_eq_seria
 says the whole ordered round is the serial fold's. Validation, the durable commit,
 publication and the reply stay here, in admission order, as before. -/
 partial def worker (d : Daemon) (s : DStateT) (cur : Option Job) : IO Unit := do
+  -- The old `.emit _ k` branch discards this observation (`fastBootNext_sound`).
+  if let some k := fastBootNext s then return ← worker d k cur
   match dNextT (d.plan none none none) s with
   | .call x k => worker d (k (← sys x)) cur
   | .emit _ k => worker d k cur

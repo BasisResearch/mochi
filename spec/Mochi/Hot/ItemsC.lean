@@ -3,6 +3,7 @@ import Mochi.Hot.Reply
 import Mochi.Hot.ReplyH
 import Mochi.Impl.Agent.ReachF
 import Mochi.Hot.DroppedQ
+import Mochi.Hot.DroppedW
 
 /-!
 # C27-M (c): the conflicts list on the thin store, with the dropped edits once
@@ -406,9 +407,166 @@ def itemsQ (rows : List (ChangeId × List Flag)) (st : FState) : Except String (
 theorem itemsQ_eq (rows : List (ChangeId × List Flag)) (st : FState) : itemsQ rows st = itemsC rows st := by
   unfold itemsQ itemsC; rw [itemsWithQ_eq]
 
-/-- The compiled code runs `itemsC` as `itemsQ` (the daemon's planners, refresh,
-resolve and the retry check all take `itemsC`). -/
-@[csimp] theorem itemsC_eq_itemsQ : @itemsC = @itemsQ := by
+theorem itemsC_eq_itemsQ : @itemsC = @itemsQ := by
   funext rows st; exact (itemsQ_eq rows st).symm
+
+/-!
+# `mochi conflicts` with every change's write sets computed once (multilean, C27)
+
+Measured by multilean on production (build 624, 627 changes): `conflicts` took 32 s
+alone and 4-6 minutes beside other requests; on a copy, 135-160 s. The profile put
+almost all of it in `staleByR`'s `c.reads.filter (· ∈ c'.writes)`, for every flagged
+landing `c` and every earlier change `c'` on `main`: `Change.writes` is one path per
+edit and is rebuilt on each call, a landing's reads are hundreds of paths (its build
+graph), and membership is a list scan comparing paths string by string. A second cost
+was `treeConflicts src.tree` (~150 ms on Mochi's tree ops), computed twice per flagged
+landing.
+
+`itemsWithW` asks the same questions with, per request, each change's writes as a hash
+set and its distinct writes as a list (`WS`), each landing's reads as a hash set, the
+prefix of `main` as a hash set, and the tree's conflicts computed once (`tc`). A pair is
+looked at only when one of `c'`'s distinct writes is among `c`'s reads (a handful of
+lookups); then the witness paths are `c.reads` filtered by the write set, the same list
+in the same order. `droppedHW` (in `Hot/DroppedW.lean`) does the same for the dropped
+edits.
+
+Rebased onto head by gates: `itemsWithW` keeps 657's checked graph-order pruning
+(`checkedReach`/`descendingEdges`, as `itemsWithOrdered` does), so neither
+optimisation is lost. `staleByW_eq`, `landingItemOnW_eq` and `itemsWithW_eq` prove it
+equal to `staleByR`, `landingItemOnQ` and `itemsWithQ`; `itemsW_eq` to `itemsQ`, so (by
+`itemsQ_eq`) to `itemsC`, and to `items` whenever `rows` is the flags table.
+-/
+
+/-- A change's writes: as a set, and as a list of its distinct paths. -/
+structure WS where
+  set : Std.HashSet Path
+  keys : List Path
+
+def wsOf (c : Change R) : WS :=
+  let s := Std.HashSet.ofList c.writes
+  ⟨s, s.toList⟩
+
+theorem wsOf_set (c : Change R) (p : Path) : (wsOf c).set.contains p = decide (p ∈ c.writes) := by
+  simp [wsOf, Std.HashSet.contains_ofList]
+
+theorem wsOf_keys (c : Change R) (p : Path) : p ∈ (wsOf c).keys ↔ p ∈ c.writes := by
+  simp [wsOf, Std.HashSet.mem_toList, Std.HashSet.mem_ofList]
+
+/-- `staleByR` with the write sets, the reads' set and `main`'s prefix as a set given. -/
+def staleByW (SW : List (Change R × WS)) (Mset : Std.HashSet ChangeId) (c : Change R)
+    (rset : Std.HashSet Path) (q : ChangeId → Bool) : List (ChangeId × List Path) :=
+  (SW.filter fun (c', _) => Mset.contains c'.id).filterMap fun (c', w) =>
+    if c'.id ≠ c.id ∧ q c'.id = false ∧ w.keys.any (rset.contains ·) then
+      some (c'.id, c.reads.filter (w.set.contains ·))
+    else none
+
+theorem filter_ne_nil_iff (c c' : Change R) :
+    c.reads.filter (· ∈ c'.writes) ≠ [] ↔ (wsOf c').keys.any ((Std.HashSet.ofList c.reads).contains ·) = true := by
+  rw [List.any_eq_true]
+  constructor
+  · intro h
+    obtain ⟨p, hp⟩ := List.exists_mem_of_ne_nil _ h
+    rw [List.mem_filter] at hp
+    refine ⟨p, (wsOf_keys c' p).mpr (of_decide_eq_true hp.2), ?_⟩
+    simp [Std.HashSet.contains_ofList, hp.1]
+  · rintro ⟨p, hw, hr⟩ h
+    have hr' : p ∈ c.reads := by simpa [Std.HashSet.contains_ofList] using hr
+    have : p ∈ c.reads.filter (· ∈ c'.writes) :=
+      List.mem_filter.mpr ⟨hr', decide_eq_true ((wsOf_keys c' p).mp hw)⟩
+    rw [h] at this; exact List.not_mem_nil this
+
+theorem staleByW_eq (S : List (Change R)) (M : List ChangeId) (c : Change R) (q : ChangeId → Bool) :
+    staleByW (S.map fun c' => (c', wsOf c')) (Std.HashSet.ofList M) c (Std.HashSet.ofList c.reads) q =
+      staleByR S M c q := by
+  unfold staleByW staleByR
+  rw [List.filter_map, List.filterMap_map]
+  have hf : ((fun (x : Change R × WS) => (Std.HashSet.ofList M).contains x.1.id) ∘ fun c' => (c', wsOf c')) =
+      fun c' => decide (c'.id ∈ M) := by
+    funext c'; simp [Std.HashSet.contains_ofList]
+  simp only [hf]
+  congr 1
+  funext c'
+  simp only [Function.comp]
+  have hset : (c.reads.filter fun p => (wsOf c').set.contains p) = c.reads.filter (· ∈ c'.writes) := by
+    congr 1; funext p; rw [wsOf_set]
+  by_cases h : c'.id ≠ c.id ∧ q c'.id = false ∧ c.reads.filter (· ∈ c'.writes) ≠ []
+  · have h' : c'.id ≠ c.id ∧ q c'.id = false ∧ (wsOf c').keys.any ((Std.HashSet.ofList c.reads).contains ·) = true :=
+      ⟨h.1, h.2.1, (filter_ne_nil_iff c c').mp h.2.2⟩
+    rw [if_pos h', if_pos h, hset]
+  · have h' : ¬ (c'.id ≠ c.id ∧ q c'.id = false ∧ (wsOf c').keys.any ((Std.HashSet.ofList c.reads).contains ·) = true) := by
+      intro hh; exact h ⟨hh.1, hh.2.1, (filter_ne_nil_iff c c').mpr hh.2.2⟩
+    rw [if_neg h', if_neg h]
+
+/-- `landingItemOnQ` with the write sets and the tree's conflicts given (`landingItemOnW_eq`). -/
+def landingItemOnW (src : Repo.Src) (fo : Option (List (Nat × List String))) (cf : List (Nat × List String))
+    (dr : List (Nat × List ChangeId)) (S : List (Change R)) (SW : List (Change R × WS)) (M : List ChangeId)
+    (reach : ChangeId → ChangeId → Bool) (tc : List Nat) (i : ChangeId) (fs : List Flag) : Option Item := do
+  let c ← S.find? (·.id == i)
+  let wit := staleByW SW (Std.HashSet.ofList (M.takeWhile (· != i))) c (Std.HashSet.ofList c.reads) (reach c.id)
+  let res := if Flag.stale ∈ fs then resolvedByR src fo S M c wit reach else none
+  let staleOpen := Flag.stale ∈ fs && res.isNone
+  let confOpen := Flag.conflicted ∈ fs && (cf.any (fun (f, _) => fileKey f ∈ c.writes) ||
+    dr.any (fun (f, cs) => decide (fileKey f ∈ c.writes) && cs.contains c.id) ||
+    (decide (treePath ∈ c.writes) && !tc.isEmpty))
+  let isOpen := staleOpen || confOpen
+  let ob := openBy fs staleOpen cf dr tc c
+  pure ⟨s!"L{i}", isOpen,
+    .obj [("id", .str s!"L{i}"), ("kind", .str "landing"), ("change", .num i),
+      ("workspace", .str c.info.agent), ("flags", .arr (fs.map fun f => .str (flagName f))),
+      ("stale", staleJQ src fo S wit), ("open", .bool isOpen),
+      ("resolved_by", match res with | some r => .num r | none => .null), ("open_by", .arr (ob.map .str))],
+    [s!"L{i} flagged: {changeLabel S i}: {showFlags fs}; " ++
+      (if isOpen then "open" else match res with | some r => s!"resolved by change {r}" | none => "resolved")] ++
+    openByLine i ob ++
+    wit.map fun (j, qs) => s!"  stale: {changeLabel S j} wrote {", ".intercalate (qs.map (showKeyQ src fo))} unseen"⟩
+
+theorem landingItemOnW_eq (src : Repo.Src) (fo : Option (List (Nat × List String))) (cf : List (Nat × List String))
+    (dr : List (Nat × List ChangeId)) (S : List (Change R)) (M : List ChangeId)
+    (reach : ChangeId → ChangeId → Bool) (i : ChangeId) (fs : List Flag) :
+    landingItemOnW src fo cf dr S (S.map fun c' => (c', wsOf c')) M reach (treeConflicts src.tree) i fs =
+      landingItemOnQ src fo cf dr S M reach i fs := by
+  unfold landingItemOnW landingItemOnQ
+  simp only [staleByW_eq]
+
+/-- `itemsWithOrdered` with every change's writes as a set, once per request, and the
+tree's conflicts computed once. Keeps 657's checked graph-order pruning. -/
+def itemsWithW (rows : List (ChangeId × List Flag)) (st : FState) (S : List (Change R)) :
+    Except String (List Item) :=
+  let M := mainOf st
+  let src := srcWith st S
+  let fo := Repo.files src
+  let es := depPairs S
+  let descending := descendingEdges es
+  let adj := adjOf es
+  let reach := checkedReach es adj (S.length + 1) descending
+  let cf := conflictFilesOn src ++ conflictFilesLenientOn src
+  let dr := droppedHW src
+  let SW := S.map fun c' => (c', wsOf c')
+  let tc := treeConflicts src.tree
+  .ok (cf.map (fun (f, p) => fileItem f p) ++
+    tc.eraseDups.map (treeItem src) ++
+    dr.map (fun (f, cs) => droppedItem src f cs) ++
+    rows.filterMap fun (i, fs) => landingItemOnW src fo cf dr S SW M reach tc i fs)
+
+theorem itemsWithW_eq (rows : List (ChangeId × List Flag)) (st : FState) (S : List (Change R)) :
+    itemsWithW rows st S = itemsWithQ rows st S := by
+  have he : checkedReach (depPairs S) (adjOf (depPairs S)) (S.length + 1) (descendingEdges (depPairs S)) =
+      reachA (adjOf (depPairs S)) (S.length + 1) (depPairs S) := by
+    funext a b
+    rw [checkedReach_eq, reachA_eq]
+  simp only [itemsWithW, itemsWithQ, he, landingItemOnW_eq, ← droppedHQ_eq_W, ← droppedH_eq_Q]
+
+/-- The conflicts list, with the write sets (`itemsW_eq`). -/
+def itemsW (rows : List (ChangeId × List Flag)) (st : FState) : Except String (List Item) :=
+  itemsWithW rows st (Forge.Thin.storeOfT st)
+
+/-- **It is `itemsQ`**, so `itemsC` (`itemsQ_eq`), so `items` whenever `rows` is the table. -/
+theorem itemsW_eq (rows : List (ChangeId × List Flag)) (st : FState) : itemsW rows st = itemsQ rows st := by
+  unfold itemsW itemsQ; rw [itemsWithW_eq]
+
+/-- The compiled code runs `itemsC` as `itemsW` (the daemon's planners, refresh,
+resolve and the retry check all take `itemsC`). -/
+@[csimp] theorem itemsC_eq_itemsW : @itemsC = @itemsW := by
+  funext rows st; rw [itemsW_eq, itemsQ_eq]
 
 end Mochi.Impl.Agent

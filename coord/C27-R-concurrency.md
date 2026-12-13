@@ -284,3 +284,22 @@ The final default `env LEAN_NUM_THREADS=6 nice lake build` also passes
 (497 jobs). A remote resolution submission at 20:00 UTC was refused with
 HTTP 503, "too many landings queued"; its workspace-status follow-up was
 also refused. This records an unadmitted attempt, not a landed change.
+
+
+## Follow-up correction, 2026-12-13
+
+The lead reports that planner's673 and P5's674 are deployed: production now
+plans in a pool of8 and keeps FIFO commits. The original report describes the
+671 design/prototype, before that runtime work.
+
+The later60.51-second observation is a gap between process start timestamps,
+not a measurement of a request's fork delay. The daemon started22:15:11 CET and
+its sampled child started about22:16:11.51; this worker's resubmission log was
+created22:18:25 UTC+1. That child therefore predates this resubmission. Journal
+access was denied, so neither its request id nor its admission time was known.
+C27-R-child-start measures readiness and each client command separately on a
+production copy. Do not attribute the parent-to-child gap to fork or a request.
+
+Link's14-second measurement (docs/mochid.md, change641) was the difference
+between mean full planning times in a child47.4s and in-process33.2s, not fork
+startup latency. It cannot be compared with the60.51-second process-start gap.

@@ -13,6 +13,8 @@ import Mochi.Disk.Guard
 import Mochi.Disk.RTabBuild
 import Mochi.Disk.RTab2Run
 import Mochi.Disk.RTab2Read
+import Mochi.Hot.ItemsC
+import Mochi.Forge.SiteFl
 
 /-!
 `mmapcheck`: the mmap shim's differential test (test driver, not shipped).
@@ -869,6 +871,60 @@ def buildTabsOf (dir out : String) : IO UInt32 := do
   IO.println s!"{ix.length} changes"
   return 0
 
+
+section ConfTime
+open Mochi Mochi.Impl Mochi.Impl.Fast Mochi.Impl.Agent Mochi.Forge Mochi.Impl.Cli
+
+def tm {α} (lbl : String) (f : Unit → α) (sz : α → Nat) : IO α := do
+  let t0 ← IO.monoNanosNow
+  let a := f ()
+  let n := sz a
+  IO.println s!"{lbl}: {((← IO.monoNanosNow) - t0) / 1000000} ms ({n})"
+  return a
+
+def confTime (dir flags : String) : IO Unit := do
+  let o := (← IO.FS.readBinFile (dir ++ "/objects")).toList
+  let l := (← IO.FS.readBinFile (dir ++ "/log")).toList
+  let some (_, _, _, rows) := Mochi.Forge.Site.parseKeptS (← IO.FS.readFile flags) | throw (IO.userError "flags")
+  let st ← match FState.load o l with | .ok st => pure st | .error e => throw (IO.userError e)
+  let S ← tm "storeOfT" (fun _ => Forge.Thin.storeOfT st) (·.length)
+  let M := mainOf st
+  let src ← tm "srcWith" (fun _ => srcWith st S) (fun s => s.tree.length)
+  let fo ← tm "files" (fun _ => Repo.files src) (fun o => (o.getD []).length)
+  let es := depPairs S
+  let reach := reachA (adjOf es) (S.length + 1) es
+  let cf ← tm "conflictFiles" (fun _ => conflictFilesOn src ++ conflictFilesLenientOn src) (·.length)
+  let dr ← tm "droppedHW" (fun _ => droppedHW src) (·.length)
+  let _ ← tm "droppedHQ" (fun _ => droppedHQ src) (·.length)
+  let _ ← tm "tree items" (fun _ => (treeConflicts src.tree).eraseDups.map (treeItem src)) (·.length)
+  let _ ← tm "dropped items" (fun _ => dr.map (fun (f, cs) => droppedItem src f cs)) (·.length)
+  let SW := S.map fun c' => (c', wsOf c')
+  let tc ← tm "treeConflicts" (fun _ => treeConflicts src.tree) (·.length)
+  let mut tw := 0
+  let mut tr := 0
+  let mut tl := 0
+  for (i, fs) in rows do
+    let some c := S.find? (·.id == i) | continue
+    let t0 ← IO.monoNanosNow
+    let wit := staleByW SW (Std.HashSet.ofList (M.takeWhile (· != i))) c (Std.HashSet.ofList c.reads) (reach c.id)
+    let n1 := wit.length
+    let t1 ← IO.monoNanosNow
+    let res := if Flag.stale ∈ fs then resolvedByR src fo S M c wit reach else none
+    let n2 := res.getD 0
+    let t2 ← IO.monoNanosNow
+    let it := landingItemOnW src fo cf dr S SW M reach tc i fs
+    let n3 := (it.map (·.text.length)).getD 0
+    let t3 ← IO.monoNanosNow
+    tw := tw + (t1 - t0)
+    tr := tr + (t2 - t1)
+    tl := tl + (t3 - t2)
+    if (t3 - t0) > 300000000 then
+      IO.println s!"  L{i}: wit {n1} ({(t1-t0)/1000000} ms) res {n2} ({(t2-t1)/1000000} ms) item {n3} ({(t3-t2)/1000000} ms) reads {c.reads.length}"
+  IO.println s!"landings {rows.length}: staleByW {tw/1000000} ms, resolvedByR {tr/1000000} ms, whole items {tl/1000000} ms"
+  let _ ← tm "itemsW" (fun _ => itemsW rows st) (fun r => match r with | .ok xs => xs.length | .error _ => 0)
+
+end ConfTime
+
 def mmapMain (args : List String) : IO UInt32 := do
   match args with
   | "files" :: fs =>
@@ -903,6 +959,7 @@ def mmapMain (args : List String) : IO UInt32 := do
     IO.println s!"random: {N} files, {bad} mismatches"
     return if bad == 0 then 0 else 1
   | ["store", dir] => checkStore dir
+  | ["conftime", dir, flags] => do confTime dir flags; return 0
   | ["write-ix", dir, out] =>
     let ob ← IO.FS.readBinFile s!"{dir}/.mochi/objects"
     let lb ← IO.FS.readBinFile s!"{dir}/.mochi/log"

@@ -270,3 +270,7 @@ import MochiMmap.ConstructorFrames
 import MochiMmap.IOFinish
 
 import MochiMmap.IOErrorFinish
+
+import MochiMmap.ObjectAllocReady
+
+import MochiMmap.ErrorAlloc

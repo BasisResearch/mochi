@@ -215,8 +215,11 @@ four: the attempts contend and the round gets *slower*. Hence the default of 4.
 
 ## Where a planner child's time goes
 
-C27-R-concurrency asked why a landing's planner child starts about 60 s after the
-parent (60.51 s measured there) rather than the 14 s link measured for change 641.
+C27-R-concurrency observed a 60.51-second gap between daemon and child process
+starts. This includes boot, idle time and earlier requests; it does not measure
+request-to-child latency. Link's change-641 measurement in `docs/mochid.md` is
+14 seconds of extra total planning time in a child versus in-process, a separate
+quantity. C27-R-child-start records command starts and readiness independently.
 Every step between the dequeue and the fork is now timed on its own — `gate_ms` for
 the hot gate, `rows_ms` for the flags table, `prep_ms` for a resolve's
 `withFlagReads` — and `landprobe.sh` samples when each forked child actually
@@ -227,8 +230,8 @@ read-only box script did. For `conflicts` on a copy of change 672:
 mochid: attempt kind=agent:conflicts gen=0 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=600259 where=child
 ```
 
-Everything before the fork is zero, and the sampler agrees: that child appeared
-1.7 s after its request arrived. All of the time is inside the child computing the
+The phase counters before the fork are zero. The original process-start sampler
+does not independently measure arrival-to-child time. The measured plan time is inside the child computing the
 plan, so on this store there is no pre-fork gap for a query. Three candidates are
 ruled out with reasons, not only with timings:
 

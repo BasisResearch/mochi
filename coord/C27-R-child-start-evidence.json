@@ -1,0 +1,386 @@
+{
+  "task": "C27-R-child-start",
+  "owner": "codex-s4p2",
+  "date": "2026-12-13",
+  "source_baseline_main": 677,
+  "claim_change": 678,
+  "correction": {
+    "historical_60_51_s": "parent process start to child start; the child predates this worker request; not request fork latency",
+    "link_14_s": "full forked plan overhead (47.4s versus 33.2s), not launch latency"
+  },
+  "copy": {
+    "source_main": 677,
+    "objects_bytes": 66513176,
+    "log_bytes": 37108,
+    "sha256": {
+      "objects": "084f0a29a97ccdf5bb4ed31dcc844075c7ca43c008688618abcd73fd84400fc3",
+      "log": "fc6016665296c2dd6321f7da5e2c55c5ebf3b163ce8d2d933ff041c5a519154f"
+    },
+    "kept_sha256": "ab933a64c0f4a87b39ba772ecae3428e2bf43a73fd54604bf4575c9d4344d51a"
+  },
+  "platform": "aws-dev Linux; fresh local production copies, nice 10, one daemon at a time, pool 8",
+  "binaries_sha256": {
+    "baseline": "1d7e3b7ed1fdb251c69e4ec2cec2ed0edee7bd7e232439519904e19494b073ad",
+    "final": "48104d6f7f9ef9dde84bd0b4898860db71b399f40cc2d124b190e20ade714aef"
+  },
+  "startup_method": "Alternating baseline/final/baseline/final; CLOCK_BOOTTIME and /proc start ticks; kernel VmHWM; 3-second capped local conflicts plan",
+  "startup": {
+    "baseline": {
+      "boot_ms": [
+        44412.78542485088,
+        52230.445741675794
+      ],
+      "mean_boot_ms": 48321.61558326334,
+      "cpu_s": [
+        44.13,
+        51.71
+      ],
+      "mean_cpu_s": 47.92,
+      "parent_peak_kib": 6448872,
+      "child_start_after_client_ms": [
+        52.62249335646629,
+        26.214538142085075
+      ]
+    },
+    "final": {
+      "boot_ms": [
+        27437.816109508276,
+        31815.814891830087
+      ],
+      "mean_boot_ms": 29626.81550066918,
+      "cpu_s": [
+        27.2,
+        31.67
+      ],
+      "mean_cpu_s": 29.435000000000002,
+      "parent_peak_kib": 3963144,
+      "child_start_after_client_ms": [
+        32.122076489031315,
+        128.19589022547007
+      ]
+    }
+  },
+  "startup_reduction_fraction": 0.3868827616158861,
+  "controlled_runs": [
+    {
+      "binary_sha256": "1d7e3b7ed1fdb251c69e4ec2cec2ed0edee7bd7e232439519904e19494b073ad",
+      "before": {
+        "objects": "084f0a29a97ccdf5bb4ed31dcc844075c7ca43c008688618abcd73fd84400fc3",
+        "log": "fc6016665296c2dd6321f7da5e2c55c5ebf3b163ce8d2d933ff041c5a519154f"
+      },
+      "kept_sha256": "ab933a64c0f4a87b39ba772ecae3428e2bf43a73fd54604bf4575c9d4344d51a",
+      "boot_ready_ms": 44412.78542485088,
+      "boot_ready_process": {
+        "start": 6932736.27,
+        "cpu": 44.13,
+        "rss_kib": 1792316,
+        "hwm_kib": 6441508
+      },
+      "after": {
+        "objects": "084f0a29a97ccdf5bb4ed31dcc844075c7ca43c008688618abcd73fd84400fc3",
+        "log": "fc6016665296c2dd6321f7da5e2c55c5ebf3b163ce8d2d933ff041c5a519154f"
+      },
+      "peak": {
+        "parent_rss_kib": 6441508,
+        "child_rss_kib": 1922740
+      },
+      "attempts": [
+        "mochid: attempt kind=agent:conflicts gen=0 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=3086 where=child"
+      ]
+    },
+    {
+      "binary_sha256": "48104d6f7f9ef9dde84bd0b4898860db71b399f40cc2d124b190e20ade714aef",
+      "before": {
+        "objects": "084f0a29a97ccdf5bb4ed31dcc844075c7ca43c008688618abcd73fd84400fc3",
+        "log": "fc6016665296c2dd6321f7da5e2c55c5ebf3b163ce8d2d933ff041c5a519154f"
+      },
+      "kept_sha256": "ab933a64c0f4a87b39ba772ecae3428e2bf43a73fd54604bf4575c9d4344d51a",
+      "boot_ready_ms": 27437.816109508276,
+      "boot_ready_process": {
+        "start": 6932784.47,
+        "cpu": 27.2,
+        "rss_kib": 1805548,
+        "hwm_kib": 3963144
+      },
+      "after": {
+        "objects": "084f0a29a97ccdf5bb4ed31dcc844075c7ca43c008688618abcd73fd84400fc3",
+        "log": "fc6016665296c2dd6321f7da5e2c55c5ebf3b163ce8d2d933ff041c5a519154f"
+      },
+      "peak": {
+        "parent_rss_kib": 3963144,
+        "child_rss_kib": 1940296
+      },
+      "attempts": [
+        "mochid: attempt kind=agent:conflicts gen=0 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=3140 where=child"
+      ]
+    },
+    {
+      "binary_sha256": "1d7e3b7ed1fdb251c69e4ec2cec2ed0edee7bd7e232439519904e19494b073ad",
+      "before": {
+        "objects": "084f0a29a97ccdf5bb4ed31dcc844075c7ca43c008688618abcd73fd84400fc3",
+        "log": "fc6016665296c2dd6321f7da5e2c55c5ebf3b163ce8d2d933ff041c5a519154f"
+      },
+      "kept_sha256": "ab933a64c0f4a87b39ba772ecae3428e2bf43a73fd54604bf4575c9d4344d51a",
+      "boot_ready_ms": 52230.445741675794,
+      "boot_ready_process": {
+        "start": 6932815.51,
+        "cpu": 51.71,
+        "rss_kib": 1799624,
+        "hwm_kib": 6448872
+      },
+      "after": {
+        "objects": "084f0a29a97ccdf5bb4ed31dcc844075c7ca43c008688618abcd73fd84400fc3",
+        "log": "fc6016665296c2dd6321f7da5e2c55c5ebf3b163ce8d2d933ff041c5a519154f"
+      },
+      "peak": {
+        "parent_rss_kib": 6448872,
+        "child_rss_kib": 1927136
+      },
+      "attempts": [
+        "mochid: attempt kind=agent:conflicts gen=0 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=3099 where=child"
+      ]
+    },
+    {
+      "binary_sha256": "48104d6f7f9ef9dde84bd0b4898860db71b399f40cc2d124b190e20ade714aef",
+      "before": {
+        "objects": "084f0a29a97ccdf5bb4ed31dcc844075c7ca43c008688618abcd73fd84400fc3",
+        "log": "fc6016665296c2dd6321f7da5e2c55c5ebf3b163ce8d2d933ff041c5a519154f"
+      },
+      "kept_sha256": "ab933a64c0f4a87b39ba772ecae3428e2bf43a73fd54604bf4575c9d4344d51a",
+      "boot_ready_ms": 31815.814891830087,
+      "boot_ready_process": {
+        "start": 6932871.18,
+        "cpu": 31.67,
+        "rss_kib": 1775120,
+        "hwm_kib": 3934220
+      },
+      "after": {
+        "objects": "084f0a29a97ccdf5bb4ed31dcc844075c7ca43c008688618abcd73fd84400fc3",
+        "log": "fc6016665296c2dd6321f7da5e2c55c5ebf3b163ce8d2d933ff041c5a519154f"
+      },
+      "peak": {
+        "parent_rss_kib": 3934220,
+        "child_rss_kib": 1901096
+      },
+      "attempts": [
+        "mochid: attempt kind=agent:conflicts gen=0 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=3138 where=child"
+      ]
+    }
+  ],
+  "components_ms": {
+    "validation": {
+      "list": 7923,
+      "array": 1429
+    },
+    "frame_payloads": {
+      "list": 3213,
+      "array": 2513
+    },
+    "loaded_state": {
+      "list": 22142,
+      "array": 20355
+    },
+    "equal_results": true,
+    "caveat": "Isolated probes include temporary-result release; not additive daemon phases."
+  },
+  "successful_land": {
+    "comparison": {
+      "checks": {
+        "objects": true,
+        "log": true,
+        "workspace.log": true,
+        "probe.log": true,
+        "ordered_events_except_ts": true,
+        "workspace_paths": true,
+        "workspace_bytes": true,
+        "workspace_state_metadata": true
+      },
+      "workspace_file_count": 1271,
+      "workspace_metadata_file_count": 4,
+      "different_workspace_files": [],
+      "mismatches": 0
+    },
+    "result_sha256": {
+      "objects": "900462b5776c39291e58a515f10bb7b83395f2e81ac150e27eeb77b56aa8103e",
+      "log": "7c89c269930a2591aa371df6cb8c1ea9c46314139c51759deeddb1d062f378e3"
+    },
+    "baseline_attempts": [
+      "mochid: attempt kind=agent:land gen=0 gate_ms=1 rows_ms=0 prep_ms=0 plan_ms=92525 where=child"
+    ],
+    "final_attempts": [
+      "mochid: attempt kind=agent:land gen=0 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=93134 where=child"
+    ],
+    "audit_normalization": "Only ts removed; order preserved",
+    "workspace_files": 1271,
+    "comparison_reproducer": "tools/diag/c27-child-start/compare.py BASELINE FINAL --json comparison.json",
+    "comparison_reproduced": true,
+    "original_comparison": {
+      "checks": {
+        "objects": true,
+        "log": true,
+        "workspace.log": true,
+        "probe.log": true,
+        "ordered_events_except_ts": true,
+        "workspace_paths": true,
+        "workspace_bytes": true
+      },
+      "workspace_file_count": 1271,
+      "different_workspace_files": [],
+      "mismatches": 0
+    },
+    "workspace_remote_normalization": "Each URL must match that case daemon ready address; ephemeral ports differ."
+  },
+  "proofs": [
+    "Mochi.Crash.bootFrames_eq",
+    "Mochi.Crash.bootValid_toList",
+    "Mochi.Crash.bootValid_size",
+    "Mochi.Crash.fastOKB_eq",
+    "Mochi.Crash.walBootNext_eq",
+    "Mochi.Remote.SnapT.boot_eq_bootB",
+    "Mochi.Remote.dNextT_eq_bootT",
+    "Mochi.Remote.fastBootNext_eq",
+    "Mochi.Remote.fastBootNext_sound"
+  ],
+  "assumptions_added": [],
+  "axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+  ],
+  "gates": {
+    "statements": {
+      "theorems": 7066,
+      "statements_changed": [],
+      "spec_defs_changed": [],
+      "spec_defs": 173,
+      "ok": true,
+      "meaning_exact": true,
+      "meaning_changed": [],
+      "approved_changed": []
+    },
+    "no_sorry_text": 0,
+    "tcb": {
+      "entries": 65,
+      "files": 82,
+      "ok": true
+    },
+    "builds": {
+      "mochid_jobs": 647,
+      "client_facts_jobs": 658,
+      "default_jobs": 499
+    },
+    "remote": {
+      "pass": true,
+      "commands": 42
+    },
+    "limits": {
+      "pass": true
+    },
+    "crash_stress": {
+      "pass": true,
+      "edits": 60,
+      "attempts": 386,
+      "daemon_kills": 370,
+      "original_change_retries": 10,
+      "quiet_point_checks": 6,
+      "method": "Existing crash test with delay shortened from 0.2+r/50000 to 0.02+r/2000000 to exercise kills; test source unchanged."
+    }
+  },
+  "scope": "Mochid import plus proved clean-boot continuation guard; no planning pool/admission/commit changes",
+  "production": "Box diagnostics read-only; all benchmarks on copies. No deployment, service restart or direct box filesystem change. Workspace, board and landing operations use authorised Mochi requests.",
+  "limitations": [
+    "Loaded state remains above 1 GB",
+    "Does not reduce the separately measured full forked-plan overhead",
+    "Timing on a shared host; two alternating pairs",
+    "Client-to-child interval includes client and transport, not an exact fork syscall measurement"
+  ],
+  "final_integration": {
+    "workspace": "s4-child-start-head",
+    "base": 691,
+    "binary_sha256": "dcb3bbe3ba05a5c70892c9352d2d783d6570eee11c72ab9be3b20682802d4b26",
+    "source_audit": {
+      "checkpoint_label": 689,
+      "workspace_base": 691,
+      "only_changed_spec_source": "Mochid.lean",
+      "all_Mochi_module_hashes_equal": true,
+      "current_shell_reconstructed_exactly": true,
+      "hashes_checked": 580
+    },
+    "gates": {
+      "build_jobs": 794,
+      "default_build_jobs": 500,
+      "standard_axioms_only": true,
+      "no_sorry_text": 0,
+      "TCB": {
+        "entries": 74,
+        "files": 91,
+        "ok": true
+      },
+      "remote_commands": 42,
+      "remote_pass": true,
+      "limits_pass": true,
+      "statements": {
+        "theorems": 7066,
+        "statements_changed": [],
+        "spec_defs_changed": [],
+        "spec_defs": 173,
+        "ok": true,
+        "meaning_exact": true,
+        "meaning_changed": [],
+        "approved_changed": []
+      }
+    },
+    "successful_land": {
+      "comparison": {
+        "checks": {
+          "objects": true,
+          "log": true,
+          "workspace.log": true,
+          "probe.log": true,
+          "ordered_events_except_ts": true,
+          "workspace_paths": true,
+          "workspace_bytes": true,
+          "workspace_state_metadata": true
+        },
+        "workspace_file_count": 1271,
+        "workspace_metadata_file_count": 4,
+        "different_workspace_files": [],
+        "mismatches": 0
+      },
+      "binary_sha256": "dcb3bbe3ba05a5c70892c9352d2d783d6570eee11c72ab9be3b20682802d4b26",
+      "boot_ready_ms": 38189.0014000237,
+      "boot_ready_process": {
+        "start": 6939016.91,
+        "cpu": 37.54,
+        "rss_kib": 1796196,
+        "hwm_kib": 3950124
+      },
+      "peak": {
+        "parent_rss_kib": 3950124,
+        "child_rss_kib": 2135600
+      },
+      "attempts": [
+        "mochid: attempt kind=agent:land gen=0 gate_ms=1 rows_ms=0 prep_ms=0 plan_ms=111639 where=child"
+      ],
+      "children": [
+        {
+          "pid": 37,
+          "start": 6939062.68,
+          "cpu": 0.0,
+          "rss_kib": 1883308,
+          "hwm_kib": 1883596,
+          "after_parent_ms": 45769.999999552965,
+          "after_client_ms": [
+            7578.442873433232,
+            2150.1810336485505
+          ]
+        }
+      ],
+      "result_store_sha256": {
+        "objects": "900462b5776c39291e58a515f10bb7b83395f2e81ac150e27eeb77b56aa8103e",
+        "log": "7c89c269930a2591aa371df6cb8c1ea9c46314139c51759deeddb1d062f378e3"
+      }
+    },
+    "measured_binary_matches_current_build": true
+  }
+}

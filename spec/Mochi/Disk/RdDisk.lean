@@ -1,4 +1,5 @@
 import Mochi.Disk.RdFacts
+import Mochi.Disk.HeadCompact
 /-! C27-S4-P1: mapped-table reads with only per-change metadata retained. -/
 namespace Mochi.Disk
 open Mochi Mochi.Impl Mochi.Impl.Cli Mochi.Impl.Fast Mochi.Impl.Agent Mochi.Foot
@@ -152,4 +153,60 @@ theorem prepareDiskAt_rdDisk (D : RdTables) (key : Option Nat)
     prepareDiskAt D (rdDisk D op anc snap) key = rdDisk D op anc snap := by
   apply prepareDiskAt_eq
   rfl
+end Mochi.Disk
+
+namespace Mochi.Disk
+open Mochi Mochi.Impl Mochi.Impl.Cli Mochi.Impl.Fast Mochi.Impl.Agent Mochi.Foot
+
+/-- Reuse the stored hash rather than retaining an equal decoded hash. -/
+def shareHash (pool : Std.HashSet Cli.Hash) (h : Cli.Hash) : Cli.Hash :=
+  (pool.get? h).getD h
+
+theorem shareHash_eq (pool : Std.HashSet Cli.Hash) (h : Cli.Hash) : shareHash pool h = h := by
+  by_cases hm : h ∈ pool
+  · simp only [shareHash,Std.HashSet.get?_eq_some hm,Option.getD_some]
+  · simp only [shareHash,Std.HashSet.get?_eq_none hm,Option.getD_none]
+
+def shareRecord (pool : Std.HashSet Cli.Hash) : Record Cli.Hash → Record Cli.Hash
+  | .submit h => .submit (shareHash pool h)
+  | .land c => .land c
+
+theorem shareRecord_eq (pool : Std.HashSet Cli.Hash) (r : Record Cli.Hash) : shareRecord pool r = r := by
+  cases r <;> simp only [shareRecord,shareHash_eq]
+
+def shareLog (pool : Std.HashSet Cli.Hash) (rs : List (Record Cli.Hash)) : List (Record Cli.Hash) :=
+  rs.map (shareRecord pool)
+
+theorem shareLog_eq (pool : Std.HashSet Cli.Hash) (rs : List (Record Cli.Hash)) : shareLog pool rs = rs := by
+  have h : shareRecord pool = id := funext (shareRecord_eq pool)
+  simp only [shareLog,h,List.map_id_fun]
+  rfl
+
+@[noinline] def rdDiskShared (D : RdTables) (op : Nat → Option COp) (anc : Nat → Option NSet)
+    (snap : ChangeId → Path → FRC) : Rd :=
+  let get := readObjectCache (changeAtMS D.objects D.index) (makeObjectCache (changeAtMS D.objects D.index) D.small.storeOrder.toList.head?)
+  let hashes := hashSet D.locs
+  let order := D.small.storeOrder.toList
+  let delta := order.drop D.base
+  let sorted := ownerSorted D.owners
+  let base := D.small.toRd {
+    obj := get
+    hasObj := hashes.contains
+    writers := writersLsm D.keyCells D.keyBytes D.writerIndex D.writerCells D.objects D.index delta
+    head := FRC.empty
+    snap, op, anc
+    text := textRead get order D.owners D.mono sorted }
+  let base := {base with log := shareLog hashes base.log}
+  {base with head := headFast base}
+
+theorem rdDiskShared_eq (D : RdTables) (op : Nat → Option COp) (anc : Nat → Option NSet)
+    (snap : ChangeId → Path → FRC) : rdDiskShared D op anc snap = rdDisk D op anc snap := by
+  simp only [rdDiskShared,rdDisk,shareLog_eq]
+
+@[csimp] theorem rdDisk_eq_shared : @rdDisk = @rdDiskShared := by
+  funext D op anc snap
+  exact (rdDiskShared_eq D op anc snap).symm
+
+#print axioms rdDiskShared_eq
+#print axioms rdDisk_eq_shared
 end Mochi.Disk

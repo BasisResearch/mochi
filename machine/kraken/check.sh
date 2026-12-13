@@ -67,6 +67,16 @@ text = Path(sys.argv[1]).read_text()
 reports = re.findall(r"^'([^']+)' depends on axioms: \[([^\]]*)\]$", text, re.M)
 reports += [(name, '') for name in re.findall(r"^'([^']+)' does not depend on any axioms$", text, re.M)]
 expected = {
+    'Mochi.Machine.Mmap.MapMemory.frame_tail',
+    'Mochi.Machine.Mmap.error_alloc_guard_fetch_0',
+    'Mochi.Machine.Mmap.error_alloc_guard_fetch_3',
+    'Mochi.Machine.Mmap.error_alloc_guard_loaded',
+    'Mochi.Machine.Mmap.error_object_move_fetch',
+    'Mochi.Machine.Mmap.error_object_move_loaded',
+    'Mochi.Machine.Mmap.error_alloc_guard_return',
+    'Mochi.Machine.Mmap.error_alloc_ready_loaded',
+    'Mochi.Machine.Mmap.io_alloc_ready_loaded',
+    'Mochi.Machine.Mmap.external_alloc_ready_loaded',
     'Mochi.Machine.Mmap.io_error_finish_loaded',
     'Mochi.Machine.Mmap.loadInt_window_frame',
     'Mochi.Machine.Mmap.MapMemory.frame',
@@ -1223,14 +1233,38 @@ PYNEG
     fi
   done
   if [[ "$prologue_variant" == large ]]; then
-    object_alloc_sites='external 346 351 356
-io 405 410 415'
-    heartbeat_sites='341 400'
+    object_alloc_sites="external external external-alloc-guard-large external_alloc_guard_large 346 351 356
+io io io-alloc-guard-large io_alloc_guard_large 405 410 415
+error io error-alloc-guard error_alloc_guard 482 487 492"
+    heartbeat_sites='341 400 477'
+    error_object_move_offset=474
   else
-    object_alloc_sites='external 339 344 349
-io 395 400 405'
-    heartbeat_sites='334 390'
+    object_alloc_sites="external external external-alloc-guard-small external_alloc_guard_small 339 344 349
+io io io-alloc-guard-small io_alloc_guard_small 395 400 405
+error io error-alloc-guard error_alloc_guard 474 479 484"
+    heartbeat_sites='334 390 469'
+    error_object_move_offset=466
   fi
+  python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" mochi_mmap_open \
+    "$out/error-object-move.bin" --offset "$error_object_move_offset" --prefix --objdump-json "$out/error-object-move.json"
+  nice "$lake" env lean --run CrossCheck.lean error_object_move "$out/error-object-move.json"
+  python3 - "$out" <<'PYNEG'
+import sys
+from pathlib import Path
+out = Path(sys.argv[1])
+original = (out / 'error-object-move.bin').read_bytes()
+for index in range(len(original)):
+    changed = bytearray(original)
+    changed[index] ^= 1
+    (out / f'error-object-move-byte-{index}.bin').write_bytes(changed)
+PYNEG
+  for changed in "$out"/error-object-move-byte-*.bin; do
+    if python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" mochi_mmap_open "$changed" \
+        --offset "$error_object_move_offset" --prefix > "$out/error-object-move-negative.log" 2>&1; then
+      echo 'changed decoded-error publication byte was accepted' >&2
+      exit 1
+    fi
+  done
   for offset in $heartbeat_sites; do
     python3 "$repo/tools/check_elf_rel32.py" "$elf" mochi_mmap_open "$offset" lean_inc_heartbeat \
       "$out/heartbeat-call.bin" "$out/heartbeat-call.json" --call
@@ -1242,17 +1276,10 @@ io 395 400 405'
       exit 1
     fi
   done
-  while read -r kind args_offset call_offset guard_offset; do
-    if [[ "$kind" == external ]]; then
-      guard_stem=external-alloc-guard
-      guard_mode=external_alloc_guard
-    else
-      guard_stem=io-alloc-guard
-      guard_mode=io_alloc_guard
-    fi
+  while read -r kind args_kind guard_stem guard_mode args_offset call_offset guard_offset; do
     python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" mochi_mmap_open \
-      "$out/object-alloc-args-$kind.bin" --offset "$args_offset" --prefix --objdump-json "$out/object-args.json"
-    nice "$lake" env lean --run CrossCheck.lean "object_alloc_args_$kind" "$out/object-args.json"
+      "$out/object-alloc-args-$args_kind.bin" --offset "$args_offset" --prefix --objdump-json "$out/object-args.json"
+    nice "$lake" env lean --run CrossCheck.lean "object_alloc_args_$args_kind" "$out/object-args.json"
     python3 "$repo/tools/check_elf_rel32.py" "$elf" mochi_mmap_open "$call_offset" mi_malloc_small \
       "$out/object-alloc-call.bin" "$out/object-alloc-call.json" --call
     nice "$lake" env lean --run CrossCheck.lean object_alloc_call "$out/object-alloc-call.json" "$out/object-alloc-call.bin"
@@ -1263,14 +1290,14 @@ io 395 400 405'
       exit 1
     fi
     python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" mochi_mmap_open \
-      "$out/$guard_stem-$prologue_variant.bin" --offset "$guard_offset" --prefix --objdump-json "$out/object-guard.json"
-    nice "$lake" env lean --run CrossCheck.lean "${guard_mode}_$prologue_variant" "$out/object-guard.json"
-    python3 - "$out" "$kind" "$guard_stem" "$prologue_variant" <<'PYNEG'
+      "$out/$guard_stem.bin" --offset "$guard_offset" --prefix --objdump-json "$out/object-guard.json"
+    nice "$lake" env lean --run CrossCheck.lean "$guard_mode" "$out/object-guard.json"
+    python3 - "$out" "$kind" "$args_kind" "$guard_stem" <<'PYNEG'
 import sys
 from pathlib import Path
 out = Path(sys.argv[1])
-kind, guard_stem, variant = sys.argv[2:]
-for category, name in [('args', f'object-alloc-args-{kind}'), ('guard', f'{guard_stem}-{variant}')]:
+kind, args_kind, guard_stem = sys.argv[2:]
+for category, name in [('args', f'object-alloc-args-{args_kind}'), ('guard', guard_stem)]:
     original = (out / f'{name}.bin').read_bytes()
     for index in range(len(original)):
         changed = bytearray(original)
