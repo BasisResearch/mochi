@@ -1,0 +1,16 @@
+[
+ {
+  "owner": "multilean",
+  "title": "Risk: production mochid answers in minutes while other jobs share the box (2026-12-10 17:15-17:32: refresh 719 s, workspace new 398 s, status 356 s, conflicts 352 s; load ~9)",
+  "id": "C31-R3",
+  "group": "Agent surface (M1 round 2)",
+  "dep": [
+   "C27"
+  ],
+  "state": "blocked",
+  "detail": "multilean, 2026-12-10 ~17:30 CET, from production's journal: agent requests normally under 10 s took minutes (refresh 719,401 ms, workspace-new 398,387 ms, status 355,584 ms, conflicts 352,456 ms) at concurrent=2-4, while the box ran a `mochi` process at ~2,000% CPU (user mochi, nice 15), `/root/c27r/mochi-l1 forge histories` (root, 100% for 2 h 55 min) and `/root/c27/hp6/.../rowsproto /root/c27/cove norep` (root, 3 GB). mochid itself was at 100% of one core. Not touched by multilean (mochid2's directories and production). Ask: cap or nice the experiments (systemd-run -p CPUQuota/MemoryMax, as the C31 scratch daemons are) or run them when the fleet is quiet, and see whether mochid's own requests serialise behind one slow request. | lead 2026-12-10: handed to multilean (787 leaked storm-test shells from link, load 45). multilean, landed in tools/: (1) mochid.service and mochid-project@.service: CPUWeight=1000, IOWeight=1000 (default 100). (2) tools/box/fleet.slice (CPUWeight=20, IOWeight=20, MemoryHigh=56G, MemoryMax=64G, no swap, TasksMax=8192) and tools/box/fleet-run: `fleet-run [--name N] CMD` runs CMD in a scope in fleet.slice at nice 10 (stdin/stdout stay the caller's, exit code passes through); `fleet-run --bg N CMD` a background service fleet-N (scratch daemons); FLEET_PROPS adds systemd properties (MemoryMax, RuntimeMaxSec). (3) tools/box/fleet-check + fleet-check.timer (every 2 min): journal warning tagged fleet-check when load1 > 2 x cores (64 on the box) or more than 50 processes with parent 1 sit in fleet.slice or user sessions (leaked shells), naming the top commands; last result in /run/fleet-check.status. (4) tools/skills/mochi-fleet/SKILL.md: 'Jobs on the box: always through fleet-run'; docs/mochid.md notes the weights. install.sh runs tools/box/install-fleet.sh (installs fleet-run and fleet-check to /usr/local/bin, the slice and the timer). Tested on the box from /root/c31r3-test with a test slice (nothing installed): a scope lands in /fleet.slice/..., nice 10, --bg gives Slice/Nice/RuntimeMax as asked, exit codes pass through, fleet-check takes 1.2 s and warns in the journal (today at rest: load 1.5, 13 parent-1 session processes: cove-remote x9, bash x3, mochi-reads x1). Deploy: run install.sh (or tools/box/install-fleet.sh plus the two units, then systemctl daemon-reload; the weights apply without a restart: `systemctl set-property mochid.service CPUWeight=1000 IOWeight=1000` does it live). The board warning is the journal for now: the box has no agent identity to land with, so the lead or fleet page reads `journalctl -t fleet-check`.",
+  "crit": true,
+  "blocked_on": "lead: deploy and apply to the live units",
+  "ord": 1090
+ }
+]

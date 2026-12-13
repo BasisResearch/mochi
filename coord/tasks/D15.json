@@ -1,0 +1,17 @@
+[
+ {
+  "owner": "Kiran",
+  "title": "Decide: E2 full git-vs-Mochi run: scope, account, schedule",
+  "id": "D15",
+  "done_when": "Kiran picks (a), (b) or (c), the account(s) and its weekly share, and whether to re-freeze on a newer build",
+  "group": "Evaluation",
+  "dep": [
+   "E2",
+   "E2-iso"
+  ],
+  "state": "decide",
+  "detail": "e2-pfr, updated 2026-12-10 16:40 UTC (docs/e2-plan.md; PREREG amendment 2026-12-10, proposed). Tasks (held out, mechanical checks): 3 Lean slices of Mochi spec/ written after the model's cutoff (mochi-recover, mochi-boot, mochi-linesorder; 6 dependent proofs each in one file, 4 agents; graded: main builds, no sorry, statements unchanged, standard axioms) + E1's W2-k5 (STALE-bench on Django, published after the cutoff, 5 agents; graded by oracle + module tests, silent faults counted). PFR is dropped (public proofs). Isolation is in place (E2-iso, E2-iso-transcripts: no web tools, no MCP, egress to Anthropic only, held-out copies and old transcripts unreadable). Arms: A git vs C Mochi, build 302 frozen in /opt/e2-env-1210 (the brief said 286; the deploy moved to 302 at 13:03 CET and is now 349; re-freeze only before the first run, if Kiran wants). Caps 7M weighted tokens and 75 min per run. Test: paired log(C/A), 95% t CI and Wilcoxon, both p<0.05; minimum 6 pairs (12 runs), all pointing the same way. Cost 2.5-5M per run (~6-12 basis points at 0.4M/point), ~1-1.5 h per run. Options: (a) 2 pairs per task set, 16 runs, 40-80M (mid 58M, caps 112M), detects >=25% token difference, 1-2 account-weeks; (b) 1 pair per task set, 8 runs, 20-40M, effect size only, no claim; (c) 3 pairs per task set, 24 runs, 60-120M, detects >=20%, 1.5-3 account-weeks. Accounts now (dashboard 16:37 UTC): basis 81% (resets 12-14 22:00 UTC, fleet uses ~35-40 points/day, so E2 at a 30%/week share takes 5-6 weeks for (a)); one gmail account at 19% (resets 12-17, no profile on the box yet: needs a login like D9); kirang01 and second at 100%. Recommendation: (a) on a dedicated account at up to 75% a week, two weekly stages of 4 pairs (~29M each), starting after that account's reset, preceded by dry runs (W2 arm C + held-out Lean arm A, <=0.5M together) on that account. No dry run was spent today: basis is at 81% and harness already passed on 302 (arm C held-out Lean graded passed; W2 prepared and graded on both arms without agents). Default if no answer by 12-14: prep only (P2 fingerprint path), no runs.",
+  "crit": true,
+  "ord": 290
+ }
+]

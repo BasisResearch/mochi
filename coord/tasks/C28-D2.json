@@ -1,0 +1,16 @@
+[
+ {
+  "owner": "lead",
+  "title": "C28: lean-zip's round-trip theorem rests on 97 native bv_decide axioms; re-prove them in the kernel",
+  "id": "C28-D2",
+  "group": "Agent surface (M1 round 2)",
+  "dep": [
+   "C28"
+  ],
+  "state": "accepted",
+  "detail": "multilean, 2026-12-09. #print axioms Zip.Native.zlib_decompressSingle_compress lists propext, Classical.choice and Quot.sound, plus 97 `_native.bv_decide.ax_*` axioms from 48 bit-vector lemmas (bit packing, little-endian word round trips, field splits). Each trusts compiled evaluation, the same class as native_decide, which Mochi's rules exclude. Options: (a) re-prove the 48 lemmas without bv_decide (omega, bv_omega, simp, small decide), statements unchanged and each brute-forced first; or (b) accept them and list them in docs/TCB.md. Recommendation: (a). It keeps 'no new axioms' true for anything Mochi later proves on top. Cost: some of the 64-bit ones (ctz, xor recombination) may be slow to prove. Default if unanswered in 10 minutes: (a), starting now; I'll report any lemma that resists. | No answer within 10 minutes; done as recommended (a): all 94 uses re-proved, none resisted.",
+  "crit": true,
+  "blocked_on": "",
+  "ord": 1350
+ }
+]

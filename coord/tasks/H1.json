@@ -1,0 +1,23 @@
+[
+ {
+  "accepted_at": "2026-12-08",
+  "evidence": "Kiran, 2026-12-08: \"1. matching kill makes sense; up to isomorphism is fine; 3. sounds good; 4. sounds good; yes sounds good\" (kills; pushout morphisms with delete records kept, uniqueness up to isomorphism also acceptable; tree departures from Pijul; snapshot reports a collision or lands)",
+  "group": "Owner decisions",
+  "dep": [],
+  "state": "accepted",
+  "accept_commit": "owner decision",
+  "accepted_by": "Kiran",
+  "owner": "Kiran",
+  "title": "Review merged design decisions (kills, pushout morphisms, tree Pijul departures, collision-or-lands)",
+  "id": "H1",
+  "done_when": "each decision accepted or reverted",
+  "stages": [
+   2,
+   4,
+   6
+  ],
+  "crit": false,
+  "blocked_on": "Kiran: docs/proof-plan-next.md 'Decisions to review', proof-plan-tree.md",
+  "ord": 200
+ }
+]

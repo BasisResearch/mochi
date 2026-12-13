@@ -1,0 +1,15 @@
+[
+ {
+  "group": "Agent surface (M1 round 2)",
+  "dep": "C27",
+  "state": "accepted",
+  "accepted_by": "lead",
+  "owner": "lead",
+  "title": "Kiran's bar for Cove: strictly better than git on every operation, mochid under 1 GB, memory per request flat across 1k/4k/16.9k",
+  "id": "C27-T",
+  "detail": "lead 2026-12-10, Kiran's words: \"aim to be better than git, less than 1gb\"; lead's correction: strictly better than git on every op (git on Cove: commit and push 0.02 s/17 MB, clone 0.13 s/45 MB, log 0.12 s/27 MB, file log 0.13 s/80 MB, show 6 MB, blame 0.07 s/39 MB), daemon under 1 GB on Cove, memory per request flat across Cove prefixes 1k/4k/16.9k (C27 S5). No feature or guarantee cuts. Consequence: the store cannot be held in memory (loaded Cove state is ~3.6 GB, C16-R-load), so C27 S1-S4 (on-disk index, reads proved equal to the loaded store, bounded cache) is the path.",
+  "crit": true,
+  "blocked_on": "",
+  "ord": 1110
+ }
+]

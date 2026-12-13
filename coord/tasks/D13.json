@@ -1,0 +1,14 @@
+[
+ {
+  "owner": "mochid2",
+  "title": "Decide: Cove imports correctly but mochid cannot serve it yet: planning a one-line landing needs more than 8 GB (over 100 GB for full history)",
+  "id": "D13",
+  "dep": [
+   "C27"
+  ],
+  "detail": "mochid2, 2026-12-08. The full-history import is done: 16,894 changes, 290 MB of objects, on the MBP in ~/mochi-import/cove (4.5 h). mogi export gives the cove tip's contents exactly. Mochi keeps no exec bits or symlinks (68 executables and 1 symlink in Cove), so the mirror now restores the parent's mode for unchanged files (keepmodes, landed with this item); with it the export tree is the tip tree 945c789f and the first mirror run pushes nothing. Measured on the box with the unframe fix in this landing (a scratch daemon, not the live unit): boot 64 s, 22 GB resident at idle (mochid-project@.service has MemoryMax=16G), workspace new 192 s, a one-line README landing over the 8 GB planning cap in 10 s. With the cap raised it grew to 106 GB and the kernel OOM-killed it (production was not touched). A 200-commit store (50 MB) is no better: boot 7.7 s, workspace 70 s, the same landing still over 8 GB. The cost is the daemon holding bytes as List UInt8 and planning over the whole store, not history length. /srv/projects/cove is still empty and serving. Options: (a) daemon work so memory scales with the change, not the store (ByteArray-backed objects, a plan that does not copy the store), then load the full-history store; (b) leave cove empty until then; (c) put Cove's 1271-file tree in a tip-only store now (also expected to exceed the cap, from the 200-commit result). Recommend (a), as its own task. The store is ready to copy when it lands.",
+  "state": "active",
+  "blocked_on": "",
+  "ord": 800
+ }
+]

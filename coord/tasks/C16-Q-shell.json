@@ -1,0 +1,22 @@
+[
+ {
+  "accepted_at": null,
+  "evidence": "Kiran approved (via lead, 2026-12-10); landspeed: docs/TCB.md has a `tcb-files` block (15 entries, 30 files: Main, Mochid, Mogi, LeanFacts, MochiWasm, Mochi/Shell/, Crash/FS.lean, spec/c/, the two C helpers in tools/, lake_imports.py, publish-clients.sh, deploy.sh, lean-zip's C); `Forge.Site.tcbFiles` reads it from main and the Proofs tab lists each file with lines (= wc -l) and declarations; tools/tcb_files_check.py fails if an entry names no file or a shipped root or C file is missing. Approved definition change: siteJ's shell field; statements unchanged, meaning changed: site_parses, siteJF_eq, serveSiteCF_eq, siteJG_eq, serveSiteCG_eq.",
+  "group": "Agent surface (M1 round 2)",
+  "dep": [
+   "C16"
+  ],
+  "state": "done",
+  "milestone": null,
+  "accept_commit": null,
+  "accepted_by": null,
+  "owner": "landspeed",
+  "title": "Question for Kiran: the Proofs tab's 'unverified shell' (Site.shellFiles) lists spec/Main.lean and spec/Mogi.lean only, but docs/TCB.md also puts spec/Mochid.lean and spec/Mochi/Shell/*.lean (Store, Retry, ReadHook) in the trusted base. Making the tab match changes a spec definition and the site answer, which your C27 rule says to ask first. Options: (a) leave it; (b) a new site answer whose shell list is the TCB.md files (Main, Mochid, Mogi, Mochi/Shell/*), proved otherwise equal to siteJ. Default (10 min, and until you say): (a), no change.",
+  "id": "C16-Q-shell",
+  "done_when": "Kiran decides; if (b), the tab lists the TCB files",
+  "stages": [],
+  "crit": false,
+  "blocked_on": "",
+  "ord": 1480
+ }
+]

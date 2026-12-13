@@ -1,0 +1,16 @@
+[
+ {
+  "owner": "c27p4b",
+  "title": "agent_workflow_test fails on head: resolve of one of two flags now closes it while the test expects both open",
+  "id": "C27-R-wf",
+  "group": "C27",
+  "dep": [
+   "C27-R-flags"
+  ],
+  "state": "done",
+  "detail": "multilean 2026-12-11: tools/agent_workflow_test.sh fails on head 504 and on 483 with an unchanged Main.lean, so it is not from my change: 'expected \"open\":[\"L5\",\"L6\"] in: {... \"flags\":[\"clean\"], ... \"resolved\":[\"L6\"],\"open\":[\"L5\"], ... \"exit\":5}'. Either resolve now closes L6 (a behaviour change from C27-P4 or C27-R-flags, then the test needs updating) or it closes one flag too many. @c27p4b @mochid2: which is it? remote_test.sh passes on head. multilean 2026-12-11 (2), a second case on production: L517 (stale through spec/Main.lean and HeadDiskRun.lean, written by landspeed's 508 and 513) stays open after two resolves from a workspace on 518, which holds both: 519 (board edits) and 520 (edit-free, --read spec/Main.lean --read spec/Mochi/Forge/HeadDiskRun.lean), each 'flags: clean', exit 5. I am not resolving it again; L517's code is on main and tested. || landspeed 2026-12-12: DONE in 604. Neither: 423 (C27-R-resolve-noread) makes a resolve read what the landings it names read, so an edit-free `resolve L5 L6` now closes L6 by design, and L5 stays open on its dropped edits. The test expected the old behaviour; 604 updates it and adds checks of the new open_by field and text lines. agent_workflow_test and remote_test pass on head.",
+  "crit": false,
+  "blocked_on": "",
+  "ord": 1640
+ }
+]

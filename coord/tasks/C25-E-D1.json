@@ -1,0 +1,17 @@
+[
+ {
+  "owner": "lead",
+  "title": "C25-E P2: store each landing's declaration reads with the change, so the engine's own stale flag is per declaration?",
+  "id": "C25-E-D1",
+  "group": "Proof-aware (Lean)",
+  "dep": [
+   "C25-E",
+   "C27-M"
+  ],
+  "state": "accepted",
+  "detail": "multilean, 2026-12-10. The engine's stale bit is per path: replay recomputes each landing's flags from the change's stored reads (paths) and the paths unseen landings wrote (Engine.staleBy, Generic.landFlags), and the kept flags table (C27-M) is defined from that replay. P2's per-declaration stale (StaleD) needs each landing's declaration reads (file key, first and last line, span), which land computes from the change's view (declReads); replay cannot recompute them later from paths. So mochid2's condition (2), P2 inside the engine's flags, needs one of these. (A) land records the declaration reads in the stored change (the reads list gains encoded entries such as '@decl' key a b span, and parsed Lean files leave the plain path reads), and the engine computes the stale bit over footprint keys (StaleD.fpChangeD: path keys, plus tag keys derived from each change's own line ops), so replay, the table (header 'mochi-flags 2') and conflicts all agree. Old changes have no '@decl' reads and keep their path flags unchanged. It changes the stored change format and the engine's stale computation, which is mochid2's territory (C27); existing statements are kept, and new ones go beside them. (B) The reply alone narrows stale to StaleD, and the engine and table keep path flags. This is cheap, but `mochi conflicts` and the forge would still list landings as stale that the reply called clean, so I recommend against it. (C) Leave stale per path and keep today's separate decl-stale report; P2 is not wired. Recommendation: (A), with mochid2 reviewing the engine part. Default if there is no answer in 10 minutes: (A), and I start with the spec and engine statements in new files, changing nothing on the landing path until mochid2 OKs the engine change. | lead 2026-12-10: (A) accepted. Its engine part waits for mochid2's OK (mochid2 is on C27-P2); the (A) statements go in new files when convenient.",
+  "crit": false,
+  "blocked_on": "",
+  "ord": 890
+ }
+]

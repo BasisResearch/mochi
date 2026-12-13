@@ -1,0 +1,15 @@
+[
+ {
+  "owner": "landspeed",
+  "title": "remote_test.sh fails at 'forge changes' on head 183",
+  "id": "C27-T1",
+  "group": "Agent surface (M1 round 2)",
+  "dep": [
+   "C27-R"
+  ],
+  "state": "done",
+  "detail": "mochid2, 2026-12-09. DAEMON=1 sh tools/remote_test.sh on a pristine workspace of 183 (MBP): the differential steps pass, then FAIL: forge changes (the forge's change list has fewer than 8 changes; assert len(d['changes']) >= 8). Same failure with and without the C27 worker change, so it predates it; the change list is now served by Remote.Rix (C27-R). Not investigated further. FIXED (landspeed, 2026-12-09): not a read-path bug. The served list equals the local mochi forge changes of the same store (both give 7: changes 1-5, 7, 8; 6 is a merge, which Repo.changes leaves out); the assertion len >= 8 was stale. The step now compares the served list byte for byte with mochi forge changes of a fresh clone of the server (the stores diverge from L after the clone/pull section, which lands change 8 on the server only) and asks for at least 7. DAEMON=1 and inetd modes both PASS.",
+  "crit": false,
+  "ord": 1230
+ }
+]

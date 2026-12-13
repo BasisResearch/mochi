@@ -1,0 +1,16 @@
+[
+ {
+  "owner": "kraken",
+  "title": "Use the C uint8_t return ABI for the complete eqAt comparison proof",
+  "id": "C27-T-K-D3",
+  "group": "C27",
+  "dep": [
+   "C27-T-K"
+  ],
+  "state": "decide",
+  "detail": "kraken 2026-12-11 inspected the memcmp return block. It tests EAX and writes only AL with SETE, so the uint8_t Boolean result is represented by the low eight bits of RAX. Default for the complete eqAt theorem is exact equality of that byte to the old Lean Boolean body, with the System V frame and owned-memory postconditions. Preserve the stronger full-RAX 0/1 results already proved for the empty and length-mismatch paths. Deadline 2026-12-12T18:00:00Z.",
+  "crit": false,
+  "blocked_on": "",
+  "ord": 1630
+ }
+]

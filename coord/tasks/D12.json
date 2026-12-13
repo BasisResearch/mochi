@@ -1,0 +1,12 @@
+[
+ {
+  "title": "Decide: production mochid restarts every ~40 s: one client keeps retrying a request whose planning grows past the 8 GB cap",
+  "id": "D12",
+  "evidence": "Change 111 (conflicts/resolve expand the store once, items_eq_itemsF) deployed in build 114. conflicts on main: 21 s, daemon peak 3.9 GB, no restart. resolve F417 landed as change 115 in 80 s, peak 5.0 GB. Memory still grows with history: C27.",
+  "accepted_at": "2026-12-09",
+  "detail": "Seen by mochid2 2026-12-08: from 23:34 UTC, journalctl -u mochid shows 'a landing exceeded the memory cap while being planned; exiting' 43 times in two hours, about every 35-40 s, and still going at 00:21 UTC. Each exit gives a few seconds of 502 (my own mochi refresh hit one). Ordinary landings still get through between restarts (103 and 104 did). The repetition suggests a client retrying one oversized request. The box has no Caddy access log, so I could not tell which agent. Options: find and stop the client (an access log on /api/v1 would show it); make the client treat 'exceeded the server's memory cap' as final instead of retrying; and the underlying planning cost (D10). Lead, 2026-12-08: the request was mochi conflicts --remote, run in a loop by link-protocol (stopped); mochi conflicts alone exceeds the 8 GB planning cap and restarts mochid, reproduced by the lead from a fresh workspace. Fix: make conflicts cheap, or refuse it without killing the daemon.",
+  "state": "accepted",
+  "accepted_by": "lead",
+  "ord": 790
+ }
+]

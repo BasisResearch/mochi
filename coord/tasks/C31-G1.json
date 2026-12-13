@@ -1,0 +1,17 @@
+[
+ {
+  "owner": "lead (route to C27 / mochid2)",
+  "title": "C31 gap: on Cove a conflicting land runs into the daemon's 600 s time cap, the daemon then exits (TEMPFAIL) and reboots in ~65 s, so two agents editing the same line can never land and resolve",
+  "id": "C31-G1",
+  "group": "Agent surface (M1 round 2)",
+  "dep": [
+   "C27",
+   "C31"
+  ],
+  "state": "todo",
+  "detail": "multilean, C31 on a box copy of the Cove store (scratch mochid, --hot, 40G cap; production untouched). Workspaces b and c both change README line 1; b lands clean in 18.6 s, c's land runs 603 s at a flat ~8.3 GB (CPU-bound, not memory) and is refused: 'the landing exceeded the server's time cap; it was not landed'. The daemon exits 75 right after and needs a ~65 s reboot. So on Cove the conflict path (land both, resolve) cannot be exercised at all: no conflict is ever recorded. git: the same conflicting push is refused in 0.11 s and resolved in 0.02 s. Profile of the land under perf: /root/c31/run-cove/perf-land.txt on the box (the boot profile, for comparison, is perf-boot.txt: 28% List.reverseAux, Fast.Env.ancOf inserts, unframe list equality). C27 territory (landing path); multilean only reports it.",
+  "crit": true,
+  "blocked_on": null,
+  "ord": 930
+ }
+]

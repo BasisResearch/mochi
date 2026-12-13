@@ -1,0 +1,24 @@
+[
+ {
+  "accepted_at": "2026-12-03T11:00",
+  "evidence": "ac5f8dc",
+  "group": "Executable core (M1)",
+  "dep": [
+   "C2"
+  ],
+  "state": "accepted",
+  "milestone": "M1: base Mochi, dogfoodable (2026-12-08)",
+  "accept_commit": "ac5f8dc",
+  "accepted_by": "lead (integrator): full lake build on main + #print axioms",
+  "owner": "m1-core",
+  "title": "Proved fast layer: one-line edit to 6,000-line file in 50–70 ms",
+  "id": "C3",
+  "done_when": "twin_outputs proved; mochi runs the fast layer; <100 ms measured",
+  "stages": [
+   6
+  ],
+  "crit": true,
+  "blocked_on": "",
+  "ord": 70
+ }
+]

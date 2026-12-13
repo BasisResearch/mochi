@@ -79,7 +79,7 @@ mogi export path/to/git-repo --branch main      # Mochi's main as a git commit
 |-- tools/           brute-force testers, sweeps, experiment harness
 |-- viewer/          static forge viewer (one page, every view a forge answer)
 |-- assets/          logo, and its line-art version for the forge header
-`-- coord/           the project board and its dashboard
+`-- coord/           the project board (one file per item, `coord/tasks/<ID>.json`) and its dashboard
 ```
 
 | Directory | Description |

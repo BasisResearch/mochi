@@ -1,0 +1,17 @@
+[
+ {
+  "evidence": "landspeed 2026-12-10 takes C30's leftovers (lead approved choice): the root page already has rawBase mochi/raw/ and the logo; left: check README images resolve on every page and a browser check that covers it. | landspeed: tools/site_check.py's index check (front README, every image loaded) passes on a fresh build; screenshots fall back to the viewport for pages over Firefox's 65,535 px limit. Also Kiran's stripe fix: the banner is `.pride` (was `.flag`, which also striped td.flag on every line), and the wordmark swatch is gone: trans colours only on the logo, the 2px top bar and the active tab.",
+  "group": "Agent surface (M1 round 2)",
+  "dep": [
+   "C16"
+  ],
+  "state": "done",
+  "owner": "landspeed",
+  "title": "Forge landing page lost the README and logo",
+  "id": "C30",
+  "done_when": "mochi.kirancodes.me/ shows the mochi README with its logo (assets/mochi-logo.svg via mochi/raw/) above the project list; README images resolve on every page; a browser check covers it",
+  "detail": "Kiran 2026-12-09. Since multi-project hosting (change 81) the root page is a project index with site.rawBase unset, so README images cannot resolve there. /mochi/ and GitHub still show the logo.",
+  "crit": false,
+  "ord": 1440
+ }
+]

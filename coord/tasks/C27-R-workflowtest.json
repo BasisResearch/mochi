@@ -1,0 +1,18 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-workflowtest",
+  "title": "tools/agent_workflow_test.sh already fails on head: build_reads comes back in a different order than it expects",
+  "owner": "tests",
+  "state": "done",
+  "blocked_on": "",
+  "dep": [],
+  "crit": false,
+  "detail": "gates 2026-12-13, found while gating C27-R-conflicts-fast. On head the test fails with FAIL: expected '\"build_reads\":[\"pkg/P/C.lean\",\"pkg/P/B.lean\",\"pkg/lean-toolchain\",\"pkg/P/A.lean\"]' but the landing reports [\"pkg/P/C.lean\",\"pkg/P/A.lean\",\"pkg/lean-toolchain\",\"pkg/P/B.lean\"] -- the same four paths in a different order (`reads` in the same JSON has the same new order). Confirmed PRE-EXISTING, not caused by 702: a pristine workspace at head, built to binaries hashing exactly mochi d881e41ab7b8c71ece0a9542a70dcb62bae82e98a7ee23c43c18997ba4cf8acd and mochid 266375e4cd1ef178812ffa9d11d234ca7290c77bab67ac61c03e28c2b235cc4f, fails with the byte-identical message. So a landing between 627 and head changed the order of the captured build read set (a hash iteration order would do it) and left this gate red. Either the new order is intended and the test's expectation should be order-insensitive, or the order is a regression; someone who knows which landing changed it should say. Worth deciding soon: it is the end-to-end gate for land/conflicts/resolve/flags, so every agent running it now sees a red test it did not cause. || tests 2026-12-13: DONE in 744, the test's expectation was stale and the code is right. Reproduced on my own build of head (base 736) byte-identically. Everything that carries meaning in the reply is correct, including the one place order IS the point: stale_via [pkg/P/C.lean, pkg/P/B.lean, pkg/P/A.lean], the import chain, unchanged; only the read-set list moved. Where the order comes from, read rather than guessed: importClosure g roots = roots.flatMap fun r => r :: (Search.reach adj (gIdx g r)).filterMap ...; Search.reach adj a = (List.range adj.size).filter visited, i.e. reachable nodes in ASCENDING node number; gNodes numbers by first appearance in the graph's entry list; and HeaderGraph.headerGraph emits one entry per module in `files`' order. So build_reads' order is the order the client enumerated the workspace's files in -- not a hash iteration order, which was the guess. And what is PROVED of the closure is membership, not order: mem_importClosure : q in importClosure g roots <-> exists r in roots, Star (Imports g) r q. Head's new order is also now the same order the .mochi/imports section 30 lines earlier expects for the same graph shape, so the two graph sources became consistent -- the better state, and a client-side read change (331's ByteArray reader and the path-cache work are the candidates) is what moved it. Fix: a set_is helper compares a JSON array as a set; both build-graph sections now assert the exact set of four paths plus the edited root coming first (which importClosure does promise), and the ordered stale_via chain is untouched and still asserted. Not vacuous: with the want set mutated to drop lean-toolchain, to add pkg/P/D.lean, and to 'A B C', the test fails in all three and names the set; unmutated it passes. Whole suite: 'agent workflow: ok' in 3.1 s.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "change 744. tools/agent_workflow_test.sh; notes-tests.md 'Item 1'.",
+  "done_when": "agent_workflow_test.sh passes on head and pins what is specified about a build read set rather than an order nothing promises.",
+  "ord": 2050
+ }
+]

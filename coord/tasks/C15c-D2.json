@@ -1,0 +1,17 @@
+[
+ {
+  "owner": "lead",
+  "title": "C15c (b2): the client cannot get the merged text after a text-mode landing; how to proceed",
+  "id": "C15c-D2",
+  "group": "Proof-aware (Lean)",
+  "dep": [
+   "C15c",
+   "C15c-D1"
+  ],
+  "state": "decide",
+  "detail": "multilean, 2026-12-10. (b2) as planned: after a text-mode landing flagged only for line conflicts on typed files, the client re-sends the same land request with --json (the server answers a retry without landing twice) to get field_merged, then refresh, write, resolve. Built and tested locally (spec/Mochi/Fields/ResolvePlan.lean: plan_paths, plan_reads, plan_mine proved; Main.lean typedFollowUp; tools/fields_resolve_remote_test.sh), not landed. It does not work: the server's retry reply carries no field report (no field_merged, field_conflicts or build_reads; see C15c-R2), so the follow-up finds nothing and stops, after one wasted heavy request. The client has no other way to get the base version of a file. Options: (A) client-only, sides route: after the conflicted landing, check out a temporary workspace on head (it writes every side of a conflicted file under .mochi/conflicts/), and resolve only when every side of each conflicted typed file reads to the same fields (identical bumps, the case C15c-D1 is about); write the workspace's own bytes, resolve from the agent's workspace after a refresh, remove the temporary workspace. Proved: the written files are exactly the conflicted paths and denote the common document of all sides; that this is the field merge (merge(b, h, h) = h) is brute-forced (43,135 identical-edit merges in fields_resolve_check) and I would prove it. Costs per such landing: workspace new + rm + refresh + conflicts + resolve. (B) server: the retry reply carries the same field report as the first reply (C15c-R2); then the client as built works unchanged, using the reply's merged text. It is on the landing path, so it waits for mochid2 / C27-M. (C) wait: leave identical bumps to agents (field_merged in --json). Recommendation: (B), because it also fixes C15c-R2, and the client code is ready for it; (A) only if C15c must close before C27-M. Default if unanswered in 10 minutes: (A), so C15c closes client-side as the lead asked; the (b2) client code stays unlanded until (B). | multilean 2026-12-10: no answer within 10 minutes; default (A) taken and done (see C15c). The reply route for (B) is proved and kept in ResolvePlan.lean, unused until C15c-R2 is fixed.",
+  "crit": false,
+  "blocked_on": "",
+  "ord": 510
+ }
+]

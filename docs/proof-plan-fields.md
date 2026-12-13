@@ -421,3 +421,46 @@ The server now adds the newline before reading a board (`boardNL` in `Impl/Agent
 in `typedFields` and the merge's texts), so the statements above apply to the normalized
 texts and the merged board gets its newline back; `readBoard` and its statements are
 unchanged. `tools/board_land_test.sh` case `nonl` (fails on the previous binaries).
+
+### One file per item (C27-R-boardsplit, claude-s4p8, 2026-12-11)
+
+Root cause of the evening's freeze: every agent edits the board, so
+`coord/tasks.json` was the one path the whole fleet wrote. The typed merge
+above handles concurrent *line* edits, but a landing that re-creates the file
+from an old base leaves a **tree** conflict on it, and one unresolved conflict
+on a base refuses every later landing (`Agent.undecided`) — for hours, for
+everyone.
+
+The board is now **one file per item**, `coord/tasks/<ID>.json`, each holding
+one task **in the board's own layout** (`json.dumps([task], indent=1,
+ensure_ascii=False) + "\n"`, `tools/board.py`). Nothing in `Fields/Board.lean`
+changes: a one-task board is a board, so every item file is read per task and
+per field, with the same statements. The only change in `spec/` is the path
+test `Impl.Agent.Cli.isBoard`, which now also matches `coord/tasks/*.json`
+(a definition, no theorem mentions it; the hot and footprint paths and
+`Fields.ResolvePlan.isTyped` take it from there, and all of them build
+unchanged).
+
+- **Order**: each item file carries an `"ord"` integer, written last so the
+  task's own fields keep their bytes. `assemble` sorts by `(ord, id)` and drops
+  `ord`, so the assembled board is byte-for-byte the board the dashboard, the
+  renderer and the forge already read. A shared order file would be a hot file
+  again; two agents picking the same number is harmless (ties break by id).
+- **Never stored assembled**: Mochi lands every file in a workspace
+  (`Impl.Cli.skipDir` skips only `.mochi`, `.git`, `.lake`), so `coord/render.sh`
+  assembles into a temporary directory and `coord/tracker.py` calls
+  `board.assemble`.
+- **Checks**: `tools/board_split_test.sh` — the migration is lossless
+  (185 items, assembled byte for byte) and idempotent, the order survives, a
+  new item lands by its `ord`, `check` catches a misnamed file, a repeated id,
+  another layout, two tasks in one file and a missing `ord`, and the rendered
+  fleet page is identical (109,526 bytes). `tools/board_land_test.sh` — its
+  six single-file cases still pass, plus four per-item cases on a local
+  mochid: two agents on different items and two agents *adding* items are
+  clean (what froze the fleet), two appends to one item's `detail` are
+  field-merged in that item's own file, and the same field of one item on both
+  sides is a field conflict naming the task and the field.
+- **Not fixed by this**: `undecided` still refuses a landing whose base
+  carries any conflict it does not name, so a tree conflict on one item file
+  would still block the fleet (one file, not the board). That rule is
+  C31-G11's, not this change's.

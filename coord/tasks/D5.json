@@ -1,0 +1,20 @@
+[
+ {
+  "evidence": "docs/link-protocol.md rev 2",
+  "group": "Cove link",
+  "dep": [],
+  "state": "accepted",
+  "accepted_by": "lead",
+  "owner": "Kiran",
+  "title": "Decide: when a session's program is killed (pkill) or exits while the host is up, restart it automatically, or wait for a click / `cove restart`? (proposal: wait; agents auto-resume only after a host reboot)",
+  "id": "D5",
+  "done_when": "Kiran picks; Spec §5 `auto` applies to kills too or not",
+  "stages": [
+   18
+  ],
+  "detail": "Kiran, 2026-12-10 (accepted_by lead): mochid restarts after crashes and reboots, not after deliberate stops. The lead set Restart=on-failure in the installed /etc/systemd/system/mochid.service and mochid-project@.service; multilean landed the same in tools/site/mochid/ (Restart=always -> Restart=on-failure; both units keep WantedBy=multi-user.target, so they start at boot) with TCB.md and mochid.md, so the next deploy keeps it. A cap exit (status 75) is a failure, so it still restarts.",
+  "crit": false,
+  "blocked_on": "",
+  "ord": 660
+ }
+]

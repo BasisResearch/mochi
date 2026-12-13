@@ -1,0 +1,13 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-kraken752-stale",
+  "title": "Diagnose Kraken752 stale exit after edited-resolve formatting fix758",
+  "owner": "codex-s4p5",
+  "state": "done",
+  "dep": [],
+  "detail": "Lead requested review after758 deployment. Expected staleness: original752 has sole base734 and reads405 keys;738 writes spec/PathCacheRequests.lean,739 writes spec/lakefile.lean,749 writes docs/TCB.md and spec/Mochid.lean, all unseen. Response carries nonempty main/read diffs. Resolve event closes requested L730 (resolved=[L730],open=[]), while new752 is independently stale. Frozen production-copy before/after758 agree exactly on reply/coreobjects/log; exit3,13 actions,no error actions,3 matching audit events except clock. No stale rule changed and no production flag/workspace altered. Owner should refresh, reread/retest, then resolve L752. Reconstruction supplies original explicit reads and regenerates exact CObj; absent original pending/graph/facts/policy inputs are not claimed captured. See coord/C27-R-kraken752-stale.md. Next task: select largest remaining planner term from post758 production journal lines (requested from lead).",
+  "evidence": "coord/C27-R-kraken752-stale.md; Framework pathcache-evidence/stale752 and restore752",
+  "ord": 2200
+ }
+]

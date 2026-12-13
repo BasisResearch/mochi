@@ -1,0 +1,27 @@
+[
+ {
+  "evidence": "compaction theorems proved; merged fb65df3; open: head size bound, twin restated after C12",
+  "accepted_at": "2026-12-05T15:46",
+  "group": "Executable core (M1)",
+  "dep": [
+   "C4",
+   "H2"
+  ],
+  "state": "accepted",
+  "milestone": "M1: base Mochi, dogfoodable (2026-12-08)",
+  "accept_commit": "05e778c",
+  "accepted_by": "lead (integrator): full lake build on main",
+  "owner": "m1-core",
+  "title": "Tombstone compaction behind a horizon; changes older than it must rebase",
+  "id": "C11",
+  "done_when": "spec: horizon = oldest base among open changes/workspaces; land refuses older bases with a rebase error; graggle_iff_spec and head_eq_content restated for compacted heads and proved; head size proportional to live file + open-change context",
+  "stages": [
+   1,
+   2,
+   6
+  ],
+  "crit": false,
+  "blocked_on": "",
+  "ord": 90
+ }
+]

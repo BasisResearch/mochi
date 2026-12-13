@@ -1,0 +1,18 @@
+[
+ {
+  "group": "Proof-aware (Lean)",
+  "dep": [
+   "C25-E",
+   "C27-M"
+  ],
+  "state": "accepted",
+  "accepted_by": "lead",
+  "owner": "mochid2 + landspeed (lead decides)",
+  "title": "C25-E: where P2's stale bit enters: (A) a new flags function beside the engine (stale from the engine run on S.map fpOfS, conflicted from the real store), and every flag consumer switched to it, or (B) change State.staleB itself",
+  "id": "C25-E-D2",
+  "detail": "multilean, 2026-12-10. Found while scoping C25-E's engine part. Storing P2's '@decl' reads with a landing is unsafe on its own: today's State.staleB (Impl/Landing.lean) is path-level, so a '@decl…' read path is one nobody writes and a declaration edit would never make its reader stale (under-flagging). So the stale bit must change in the same landing. (B) Changing State.staleB to footprint keys would break the existing statements that tie the engine's stale to the path-level Stale (spec rule: no statement changes). (A) keeps every statement: a new `flagsS` beside the engine, stale from Generic.landFlags on the stored footprints (Decl/Stored.lean storedFlags, proved FlagsOK and stale iff StaleD) and conflicted from the real store, with a theorem that on stores without '@decl' reads (every store so far) it equals today's flags (from staleS_old), so switching a consumer changes nothing until the first P2 landing. Cost: every flag consumer switches in the same landing. staleB uses by file: Impl/Agent Engine 15, CliProof 12, Cli 12, FastReport 5, ReachF 1; Impl Landing 9, LandingIndexed 3; Hot (mochid2) Stale 11, Report 8, ReportEq 4, ItemsC 2, Index 2, ReplayOk 1, FlagsExt 1; Forge (landspeed) SiteF 7, SiteT 5, Engine 3, Site 2, SiteI/SiteG/SiteEnc 1 each. Default (A), done in steps that each keep everything true: (1, multilean, no consumer changes) flagsS and its theorems (FlagsOK, stale iff StaleD, equal to today's flags when no change has '@decl' reads), brute force first; (2) consumers switched one owner at a time, each proving its copy equal through step 1's equality, still a no-op on today's stores; (3) land stores P2's read set plus the 'mochi-flags 2' header and the deploy note. Step 3 is the only one that changes behaviour. multilean starts (1) now; (2) needs mochid2's and landspeed's OK for their files. | Accepted by the lead 2026-12-10 (default (A), go ahead with step 1). Step 1 done, own files only: spec/Mochi/Decl/FlagsS.lean, flagsS B S M c (stale from storedFlags on S.map fpOfS, conflicted from Generic.landFlags B). Proved, standard axioms: flagsS_ok (stale iff StaleD for reads P ++ D.map drEnc, conflicted iff Conflicted <S,M> c, clean iff neither); flagsS_old (a change with no '@decl' reads gets exactly today's landFlags list); flagsS_isOk (succeeds on a well-formed store); landFlags_flags, flags_ext. Brute force: 3000 random stores with line ops and declaration reads, 0 mismatches (437 stale, 1842 conflicted, 188 where a declaration read makes flagsS stale and today's flags are not). No consumer changed. Steps 2 (consumers: Hot/* mochid2's, Forge/Site* landspeed's) and 3 (land stores P2 reads + 'mochi-flags 2' header) need their owners' OK; see C25-E.",
+  "crit": false,
+  "blocked_on": null,
+  "ord": 830
+ }
+]

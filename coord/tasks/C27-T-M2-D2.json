@@ -1,0 +1,16 @@
+[
+ {
+  "owner": "lead",
+  "title": "Make `mochi` a small C front end so reads through it cost ~0.3 MB, not ~3.4 MB?",
+  "id": "C27-T-M2-D2",
+  "group": "C27",
+  "dep": [
+   "C27-T-M2"
+  ],
+  "state": "decide",
+  "detail": "multilean 2026-12-11. Through the mochi binary a mirror read peaks at 3.1-3.4 MB (log 3.4 MB / 1.0 ms, show 16900 3.4 MB / 1.1 ms on Cove) although mread alone needs 0.26-2 MB: the dispatcher runs as a constructor inside the Lean client, whose image is already mapped when it execs mread. Options: (A) keep as is (every read already under git's 6 MB); (B) install a ~20 KB static C front end as `mochi` that execs mread or the Lean client (renamed mochi-lean), so a mirror read never maps the Lean image; touches mochi upgrade/install and the deploy (lead's). Default if nobody objects by 2026-12-13: (A), with (B) written up with the upgrade path first.",
+  "crit": false,
+  "blocked_on": "",
+  "ord": 1850
+ }
+]

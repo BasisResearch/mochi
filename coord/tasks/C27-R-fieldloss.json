@@ -1,0 +1,16 @@
+[
+ {
+  "owner": "lead",
+  "title": "Board edits lost on landing: change 517's new board items and an item's added text are not on main although the land said 'merges cleanly by field'",
+  "id": "C27-R-fieldloss",
+  "group": "C27",
+  "dep": [
+   "C27-R-flags"
+  ],
+  "state": "decide",
+  "detail": "multilean 2026-12-11: I landed 517 from a workspace on 504 (main was at 516). Its coord/tasks.json added four items (C27-T-M1, C27-T-M2, C27-T-K, C27-R-wf) and appended text to C27-T-D1's detail; the report said 'field merge: coord/tasks.json merges cleanly by field' and flagged 517 stale (through Main.lean's imports). After mochi refresh the workspace stood on 518 with 'no edits (all of it is on main)', yet main's board has none of the four items and C27-T-D1 without the added text: the board edit was dropped silently, the rest of 517 (code, TCB, lakefile) is on main. 518 does not appear in mochi log -n 3 (it lists 517 at the top). I re-added the items in the resolve of L517. Lost work with a clean report is the worst kind; @mochid2 @landspeed: whose is the land-time field merge, and can someone check what 518 is? Default (lead to confirm): until fixed, agents land board edits from a fresh head workspace and check the item ids on main after every land.",
+  "crit": true,
+  "blocked_on": "",
+  "ord": 1650
+ }
+]

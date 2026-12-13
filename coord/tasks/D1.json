@@ -1,0 +1,22 @@
+[
+ {
+  "evidence": "Kiran chose option (a): PREREG amendment, runs so far are the pilot, fresh comparison on the fixed version",
+  "accepted_at": "2026-12-08",
+  "group": "Evaluation",
+  "dep": [],
+  "state": "accepted",
+  "accept_commit": "owner decision",
+  "accepted_by": "Kiran",
+  "owner": "Kiran",
+  "title": "Decide: change 84 alters arm C's tools mid-experiment (plain lands refused on a conflicted base, dropped items listed in conflicts, new refresh rules). PREREG note and re-run arm C?",
+  "id": "D1",
+  "done_when": "Kiran decides; e1 writes the PREREG amendment",
+  "stages": [
+   16,
+   8
+  ],
+  "crit": true,
+  "blocked_on": "",
+  "ord": 590
+ }
+]

@@ -1,0 +1,15 @@
+[
+ {
+  "evidence": "Step 1 landed as change 113: PFR statement check 112-148 s down to 8.3 s, facts byte-identical. Step 2 landed as change 118: olean fingerprints, proved complete and exact, 4-5 ms on PFR; a weakened definition with the statement's text unchanged is flagged (the elaborated gate missed it). Step 3 lands with this entry: mochi land runs `leanfacts statements` (fallback `write-all` on exit 4), P2/P3 facts from the same .olean files (factscheck olean: 526/526 equal on PFR), fingerprint flags added to P1 (withFp, proved never weaker); E2 arm C reads only a harness-owned build (PREREG amendment 2026-12-09). PFR one-lemma landing: mochi land 110 s before, 6.3 s now (P1 check 4 ms, P1-P3 5.6 s) plus a 5 s harness build. Deploy of leanfacts and mochi to the E2 env is between runs only.",
+  "group": "Agent surface (M1 round 2)",
+  "dep": [],
+  "state": "active",
+  "owner": "landspeed (MBP)",
+  "title": "Landings blazing fast: per-declaration statement fingerprints from .olean, every landing step timed",
+  "id": "C26",
+  "done_when": "proof-only landing statement check in milliseconds with soundness proved; timing for every landing step before and after",
+  "detail": "Kiran 2026-12-08.",
+  "crit": true,
+  "ord": 900
+ }
+]

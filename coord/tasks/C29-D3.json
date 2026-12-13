@@ -1,0 +1,17 @@
+[
+ {
+  "group": "Proof-aware (Lean)",
+  "dep": [
+   "C29"
+  ],
+  "state": "accepted",
+  "accepted_by": "lead",
+  "owner": "Kiran",
+  "title": "C29: move Mochi's Lean pin from v4.34.1 to v4.35.0?",
+  "id": "C29-D3",
+  "detail": "multilean, 2026-12-09. Mochi's spec builds with every exe, impl_check passing and no sorry on v4.34.1, v4.35.0 (MBP) and v4.37.0-rc1 (box); the fixes that make it build on all three have landed. Moving the pin is one landing (docs/lean-bump.md), plus leanfacts for the new Lean (tools/leanfacts_for.sh) and the server toolchain (C29-D2). Recommendation: not yet; move when a hosted project needs it, so the server's cache and statement check don't change twice. Default: the pin stays at v4.34.1. | Lead 2026-12-09: asking Kiran; the default stays v4.34.1. | Kiran, 2026-12-10 (accepted_by lead): stay on Lean v4.34.1 for now; move the pin when a hosted project needs it (docs/lean-bump.md).",
+  "crit": false,
+  "blocked_on": "",
+  "ord": 1430
+ }
+]

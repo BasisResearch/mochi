@@ -1,0 +1,17 @@
+[
+ {
+  "owner": "lead (route to C27 / mochid2)",
+  "title": "C31 gap: the daemon takes 63-70 s and a 27.6 GB peak to boot on Cove (resting 5.3 GB), so every cap exit (C31-G1, C31-G2) is a minute of outage for every agent",
+  "id": "C31-G7",
+  "group": "Agent surface (M1 round 2)",
+  "dep": [
+   "C27",
+   "C31"
+  ],
+  "state": "todo",
+  "detail": "multilean, C31: four boots of the scratch daemon on the Cove copy: 70 s, 63 s, 63 s, 68 s; peak 26.8-27.6 GB, resting 5.0-5.3 GB. Boot profile (/root/c31/run-cove/perf-boot.txt on the box): 28% List.reverseAux, 8% lean_dec_ref_cold, 6.5% lean_mark_mt, 4.5% Fast.Env.ancOf tree inserts, 4.6% unframe list equality.",
+  "crit": false,
+  "blocked_on": null,
+  "ord": 990
+ }
+]

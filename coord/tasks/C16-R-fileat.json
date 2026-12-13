@@ -1,0 +1,22 @@
+[
+ {
+  "accepted_at": null,
+  "evidence": "landspeed 2026-12-10, from the (b) prototype: the page renders identically with hunks (1000 kitty change pages, Firefox), so nothing visible needs it now. Scheduled by the lead 2026-12-10 as step (2) of C16-R-scale (b): a read-only mochid endpoint giving a file's lines at a change (or a line range), proved equal to the file in that change's snapshot, bounded in memory on Cove; plus the viewer's expand-context buttons; checked in Firefox on Mochi and kitty 1k. landspeed: GET /api/forge/file-at/C/F[?from=A&to=B] (Forge/FileAt.lean, Remote/FileAtR.lean): file F in change C's own snapshot, from the daemon's grouped writers of that one file (fileAtJF_eq, reply_ok); the diff's non-removed rows are those lines (diffOf_new). Mochi copy: 300 files equal to the full diff (103,163 lines); Cove copy: 65 files equal, 20 ms median, daemon +115 MB over 65 requests. Viewer: hunks with their context, 'Show context' then per gap down 20 / up 20 / Show all; in Firefox, expanding every gap gives the full diff on every listed page of a 40-change Mochi sample (30 pages, 259 files, 130,487 rows) and of all 40 sampled kitty 1k pages (77 files, 21,381 rows); a gap click redraws only its file, so a 74,656-row change (Mochi 192) expands in under a minute instead of re-rendering the page per click. forge_site.py --api NAME=URL; mochi-after-land passes each project's URL. Caveat: production's Cove daemon must first load Cove (over 24 GB, C16-R-load).",
+  "group": "Agent surface (M1 round 2)",
+  "dep": [
+   "C16-R-scale"
+  ],
+  "state": "done",
+  "milestone": null,
+  "accept_commit": null,
+  "accepted_by": null,
+  "owner": "landspeed",
+  "title": "Later: a mochid endpoint for a file as it was at a given change, so a change page with hunk diffs (C16-R-scale (b)) can expand context or show the whole file at that change. Today's raws give only each live file's current bytes and histories only which changes touched it. Not needed for today's page, which never shows kept lines. Not to be built until the lead schedules it.",
+  "id": "C16-R-fileat",
+  "done_when": "mochid answers a file's lines at a change, proved equal to that change's snapshot of the file, and the change page can fetch them",
+  "stages": [],
+  "crit": false,
+  "blocked_on": "",
+  "ord": 1520
+ }
+]

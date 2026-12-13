@@ -1,0 +1,23 @@
+[
+ {
+  "evidence": "mochi:23 resolve clears re-created stale reads; 24 self-contained land reports; 25 skill + hooks",
+  "group": "Agent surface (M1 round 2)",
+  "dep": [
+   "C23",
+   "E1"
+  ],
+  "state": "active",
+  "owner": "agent-ux (MBP, second)",
+  "title": "Fewer tokens for agents using Mochi: precise stale flags for Python, self-contained land reports, mochi refresh, agent skill and hooks",
+  "id": "C24",
+  "done_when": "stale-flag precision measured on the pilot; reports self-contained; refresh lands; skill+hooks in the harness; next pilot pair shows the token effect",
+  "stages": [
+   8,
+   16
+  ],
+  "detail": "agent-ux, 2026-12-10 (round 2: skill + hooks for three harnesses). tools/agent/: one skill (skill/mochi/SKILL.md, the single source; its session block is what hooks inject), one hook script for Claude Code, Codex and OpenCode (mochi_hook.py: session context, pre = no git in a workspace/store, post = the next command with ids after a flagged land, stop = land before stopping, once), OpenCode plugin (opencode/mochi.js), installer install.py claude|codex|opencode|all [--home] [--uninstall] (idempotent, touches only the files it names, uninstall restores configs byte for byte; tested in a scratch HOME only, nothing installed on this Mac or the Air). Client (Main.lean, shell only): commands run inside ws/NAME use the store (before: `mochi conflicts` there said 'nothing to resolve', exit 0, with items open on main); a workspace made with --remote remembers it (.mochi/remote). Found: the old skill's conflict flow (edit, resolve in the same workspace) cannot close a conflict (exit 5); the working flow is refresh first; skill, hooks, fleet skill fixed. Codex hooks need Kiran's one-time approval: C24-D1. Measured (docs/agent-skill.md, tools/agent/eval/, one interactive Opus session per arm, 0.81M tokens): an E1-shaped conflicted task, before (no skill/hooks) 13 calls 533K tokens 10 mistakes (help x2, merge-heads improvised, resolve in own workspace, failed commands, re-reads), after 7 calls 275K tokens 2 (re-reads after refresh); both ended correct. Next: the lead installs (install.py claude/opencode; codex after C24-D1), and the client change needs a deploy (macOS client: deploy.sh) to reach agents.",
+  "crit": true,
+  "blocked_on": "",
+  "ord": 400
+ }
+]

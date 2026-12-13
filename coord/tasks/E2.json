@@ -1,0 +1,21 @@
+[
+ {
+  "evidence": "2026-12-10 e2-pfr: pilot (pfr-hard3) not usable for a claim (PFR proofs public and readable on the box, 2 agents, arm A cut by cap). Held-out task set built: mochi-recover, mochi-boot, mochi-linesorder (Mochi spec/, post-cutoff, 6 proofs, k=4) + W2-k5-s00 (STALE, post-cutoff; env not built). Dry runs on build 302: e1-dry-C-W4-k1-s10-r2 claimed, proved, landed clean, graded passed (0.20M); r1 budget-stopped at startup (0.27M). Plan and sizing docs/e2-plan.md; PREREG amendment 2026-12-10 (proposed). Update 16:40 UTC: plan refreshed (deploy now 349, study stays on 302; basis 81%); no dry run spent (basis near its limit); decision D15.",
+  "group": "Evaluation",
+  "dep": [
+   "E1",
+   "C14"
+  ],
+  "state": "active",
+  "owner": "e2-pfr (MBP; runs on basis, stop at 30%)",
+  "title": "Workload 4: parallel autoformalization (sorried blueprint project), after software workloads",
+  "id": "E2",
+  "done_when": "preregistered like E1; pilot run and reported",
+  "stages": [
+   17
+  ],
+  "crit": false,
+  "blocked_on": "D15 (Kiran: scope, account, schedule); E2-iso before any confirmatory run",
+  "ord": 280
+ }
+]

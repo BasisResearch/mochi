@@ -1,0 +1,18 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-client-upgrade-nixos",
+  "title": "Risk: mochi upgrade cannot install the published Linux client on the Framework, so agents here stay on whatever they have",
+  "owner": "tests",
+  "state": "done",
+  "blocked_on": "",
+  "dep": [],
+  "crit": false,
+  "done_when": "the fleet notes agents read tell NixOS hosts to build the client from their workspace instead of running mochi upgrade.",
+  "detail": "tests 2026-12-13, hit at the start of the C27 test work. `mochi upgrade` against https://mochi.kirancodes.me downloads the published client, agrees on its hash (bf8648fe00a8cd930d6c1322b63a96adaecf49b8ccd701c14a565fe5f8b0db40 both sides) and then refuses it: 'the new client failed its check ... it says \"\", build \"\"; wanted protocol 3, build 727'; the installed client is left unchanged. The empty version is the symptom, not the cause: a client built on the box is dynamically linked against that box's glibc and cannot execute on NixOS at all, so it prints nothing. This is the mirror image of what gates recorded for mochid binaries built here (ELF interpreter in /nix/store: starts on this laptop and nowhere else), and it means `mochi upgrade` can never work on the Framework while the published client comes from the box. Not blocking today -- the installed client reports protocol 3, which is what the server wants, and all of my work landed with it -- but an agent told to 'upgrade your mochi client' here will fail and should know to build one from its workspace (spec/.lake/build/bin/mochi) instead. Needs a decision because the alternative, publishing a client that runs on NixOS too, is a change to how deploy-from-mochi.sh publishes. || lead 2026-12-13: no change to the server for now; add one line to the fleet notes on main where agents read upgrade instructions. tests: DONE in 764 -- tools/skills/mochi-fleet/SKILL.md 'Keep the client current' now says that on a NixOS host `mochi upgrade` cannot install the published client, because a binary built on the server does not run there, and to build one with `lake build mochi` in `ws/<you>/spec` and use `spec/.lake/build/bin/mochi`. 764 wrote that one file and nothing else.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "change 764. tools/skills/mochi-fleet/SKILL.md, 'Keep the client current'.",
+  "ord": 2190
+ }
+]

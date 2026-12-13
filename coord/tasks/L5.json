@@ -1,0 +1,20 @@
+[
+ {
+  "evidence": "docs/link-protocol.md rev 2",
+  "group": "Cove link",
+  "dep": [],
+  "state": "done",
+  "accepted_by": "lead",
+  "owner": "Kiran",
+  "title": "Turn on Tailnet Lock (`tailscale lock init` with Kiran's signing nodes)",
+  "id": "L5",
+  "done_when": "`tailscale lock status` shows lock enabled on every Cove host",
+  "stages": [
+   18
+  ],
+  "detail": "Kiran, 2026-12-10 (accepted_by lead): closed, not done: Tailnet Lock is not available on Kiran's Tailscale plan.",
+  "crit": false,
+  "blocked_on": "",
+  "ord": 720
+ }
+]

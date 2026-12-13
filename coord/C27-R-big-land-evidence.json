@@ -1,0 +1,211 @@
+{
+  "task": "C27-R-big-land",
+  "owner": "codex-s4p2",
+  "state": "complete",
+  "fixture": {
+    "head": 804,
+    "change_set": 782,
+    "base": 774,
+    "reads": 415,
+    "files": 1486,
+    "objects_bytes": 126586513,
+    "log_bytes": 44093,
+    "objects_sha256": "3e4d79c06e6ead94498ab6d457a2c0124ffc297576c5464a54928cb09f3e4497",
+    "log_sha256": "05b8a8b6211dff2c3600f07597916dc49344605785a0f7752e34aee21ba236bd"
+  },
+  "baseline_http": {
+    "outcome": "worker_stopped_after_lower_bound",
+    "completed": false,
+    "client_seconds_lower_bound": 755,
+    "head": 804,
+    "base": 774,
+    "source_change": 782,
+    "reads": 415,
+    "binary": ".worker/c27-tree-dup/mochid.repair705-head801",
+    "binary_sha256": "5df1dc9678ad82a034405d31c86048e8c6272aa3d2d7fe86d7f4eadb9362bb1b",
+    "peak_memory": "not recorded; tool interruption prevented sampler finalization",
+    "store_unchanged": true,
+    "stop_reason": "Private baseline exceeded production380-650s windows; whole legacy enumeration measured4043-4094ms per call versus352-357ms candidate, with415 reads. Run candidate to completion; no claim baseline completed or hit server cap."
+  },
+  "candidate_http": {
+    "binary": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-big-land/mochid.indexed811",
+    "sha256": "012913fcb4e1b48920619c585e1450c686572fde95b86d25e9f221f84bc852c0",
+    "head": 804,
+    "source_change": 782,
+    "base": 774,
+    "reads": 415,
+    "url": "http://127.0.0.1:58183",
+    "client_seconds": 364.87425309047103,
+    "client_exit": 3,
+    "parent_rss_kb": 4664652,
+    "child_rss_kb": 5011408,
+    "parent_private_kb": 4642960,
+    "child_private_kb": 1394680,
+    "receipt": {
+      "ok": true,
+      "change": 805,
+      "flags": [
+        "stale",
+        "conflicted"
+      ],
+      "exit": 3
+    },
+    "receipt_counts": {
+      "reads": 415,
+      "stale": 8,
+      "conflicts": 4,
+      "changed": 5,
+      "sides": 9,
+      "build_reads": 0
+    },
+    "store_after": {
+      "objects": "881c056845760ede95d82b6b758a8dcf448a7c9bb174fa94d0a2c69ab7081388",
+      "log": "f8c5833a787cc1411aee2db0245e2f8ff7542fe497032c5fb3352888b2acf6a4"
+    }
+  },
+  "server_plan_ms": 358568,
+  "server_request_ms": 358931,
+  "native_phases_ms": {
+    "load": 116086,
+    "flatten:774": 373,
+    "live_old:774:0": 404,
+    "live_new:774:0": 15,
+    "live_old:774:1": 265,
+    "live_new:774:1": 13,
+    "live_old:774:2": 254,
+    "live_new:774:2": 14,
+    "read_old:0": 8199,
+    "read_new:0": 304,
+    "read_old:1": 7504,
+    "read_new:1": 322,
+    "read_old:2": 7871,
+    "read_new:2": 330,
+    "flatten:782": 324,
+    "live_old:782:0": 249,
+    "live_new:782:0": 12,
+    "live_old:782:1": 268,
+    "live_new:782:1": 14,
+    "live_old:782:2": 269,
+    "live_new:782:2": 10,
+    "flatten:804": 304,
+    "files_old:0": 4048,
+    "files_new:0": 352,
+    "files_old:1": 4043,
+    "files_new:1": 352,
+    "files_old:2": 4094,
+    "files_new:2": 357,
+    "live_old:804:0": 292,
+    "live_new:804:0": 12,
+    "live_old:804:1": 230,
+    "live_new:804:1": 10,
+    "live_old:804:2": 240,
+    "live_new:804:2": 11
+  },
+  "native_mismatches": 0,
+  "native_peak_rss_kb": 4594176,
+  "compiled_path_check": {
+    "baseline_expected_failure": true,
+    "candidate_pass": true
+  },
+  "proofs": [
+    "Mochi.Impl.Fast.lookup_named",
+    "Mochi.Impl.Fast.readKeysIndexed_eq",
+    "Mochi.Impl.Fast.readKeys_eq_indexed",
+    "Mochi.Impl.Fast.liveFilesIndexed_eq",
+    "Mochi.Impl.Fast.liveFiles_eq_indexed"
+  ],
+  "axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+  ],
+  "new_assumptions": [],
+  "gates811": [
+    "native",
+    "default",
+    "statements",
+    "text",
+    "tcb",
+    "remote",
+    "retry",
+    "limits",
+    "daemon-crash"
+  ],
+  "statement_check": {
+    "baseline_source": 671,
+    "theorems": 7066,
+    "spec_definitions": 173,
+    "statements_changed": [],
+    "spec_defs_changed": [],
+    "meaning_exact": true
+  },
+  "source_audit801": {
+    "existing_modules": 586,
+    "existing_module_changes": [
+      "Mochi/Forge/Repo.lean: import only",
+      "Mochi/Impl/Fast/SnapshotB.lean: import only"
+    ],
+    "statements_text_unchanged": true,
+    "spec_definitions_byte_identical": true
+  },
+  "final_integration_head": 820,
+  "gates817": [
+    "native",
+    "default",
+    "statements",
+    "text",
+    "tcb",
+    "remote",
+    "retry",
+    "limits",
+    "daemon-crash"
+  ],
+  "published_fixture_reproduction": {
+    "files": 1489,
+    "mismatches": 0,
+    "exact": true
+  },
+  "concurrent_preserved_changes": [
+    818,
+    819
+  ],
+  "owned_existing_files_hashes_unchanged_after_refresh": true,
+  "final_semantic_gate_reuse": "Full semantic check passed on817; owned Core source hashes unchanged after820 refresh. Concurrent ReplyOwn change819 has its independently landed equality proofs.",
+  "gates820": [
+    "native",
+    "default",
+    "axioms",
+    "text",
+    "tcb",
+    "calls",
+    "remote",
+    "retry",
+    "limits",
+    "daemon-crash"
+  ],
+  "final_binary": {
+    "path": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-big-land/mochid.head820",
+    "sha256": "9b4dfbd44b028f2cc67216c921f084562d0e5ddd1da5ddc62194c5dde5c1e68e",
+    "default": "loaded, preserving818",
+    "source_base": 820
+  },
+  "source_landing": {
+    "change": 821,
+    "exit": 0,
+    "flags": [
+      "clean"
+    ],
+    "automatic_import_reads": 280
+  },
+  "post_source_workspace_status": {
+    "ok": true,
+    "workspace": "s4-big-land",
+    "base": 821,
+    "clean": true,
+    "changed": [],
+    "added": [],
+    "removed": [],
+    "base_conflicted": [],
+    "exit": 0
+  }
+}

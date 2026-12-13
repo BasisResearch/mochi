@@ -1,0 +1,18 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-pycache",
+  "title": "Compiled Python bytecode was being landed: tools/__pycache__ removed, the cause fixed, and __pycache__ added to the workspace walk's skip list",
+  "owner": "tests",
+  "state": "done",
+  "blocked_on": "",
+  "dep": [],
+  "crit": false,
+  "done_when": "no .pyc under tools/ on main, the scripts that import by path no longer write bytecode, and the workspace walk does not enter __pycache__.",
+  "detail": "tests 2026-12-13, found by reading `mochi show 761` to check what that landing actually wrote. Four compiled files were on main: tools/__pycache__/no_sorry_text.cpython-313.pyc (mine, 747 and again 761), unicode16_classes.cpython-313.pyc (mine, 748 and again 761), check_elf_symbol_bytes.cpython-314.pyc (711, s4p1b-repair) and board_merge_check.cpython-314.pyc (755, codex-s4p3). Cause: importing a module by path writes its bytecode, so running a tools/ script or its test inside a workspace leaves tools/__pycache__ for `land` to sweep up; the two 3.14 ones show it predates me. Lead's decision: remove all four, including the ones that are not mine, because compiled bytecode never belongs in the tree. Done in 776: three of the four removed -- board_merge_check.cpython-314.pyc was already off main by 773, checked with `mochi show` and `mochi history`, so 776 removes the other three; tools/no_sorry_text.py's `pinned` and tools/no_sorry_text_test.py's `load` now save and restore sys.dont_write_bytecode around the import, so a gate does not write into the tree it gates (checked: after removing tools/__pycache__ and running the gate, the module's self-check and the differential test, it does not come back); and Mochi.Impl.Cli.skipDir, the list of directories the workspace walk does not enter (.mochi, .git, .lake), gains __pycache__. skipDir is an Impl definition with no proof surface -- no theorem mentions it, and docs/TCB.md lists the `walk` that uses it as trusted shell, with wording that stays true -- so spec_statements.sh reports no changed theorem statement and no changed Spec definition. Note on reach: skipDir is compiled into the client, so it only takes effect for clients built after this lands; an agent on an older client can still re-add bytecode until the lead deploys.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "change 776. spec/Mochi/Impl/Cli.lean; tools/no_sorry_text.py; tools/no_sorry_text_test.py; notes-tests.md.",
+  "ord": 2220
+ }
+]

@@ -1,0 +1,15 @@
+[
+ {
+  "evidence": "Applied 2026-12-10 13:38 CET (tools/experiment/e2iso, backup + restore.sh in /root/e2iso-backup-20261210). As evals: api.anthropic.com 404, claude.ai 403, platform.claude.com 200 (reachable); github.com, pypi.org, mochi.kirancodes.me, 127.0.0.1:7878 mochid, :2019 Caddy admin refused; mcp list: none (was 6 claude.ai connectors); PFR proofs, Mochi copies (/srv/mochi, /srv/mochi-src, /var/www/mochi, /srv/e1/spec, ...), task orig/store-orig, STALE/CooperBench data, finished runs: denied; Lean task builds and Django tests still pass as evals. Services: forge 200, a pull from head ok, no failed unit or warning from mochid/Caddy/mochi-* since; nft tables mochi_dos and the others unchanged. W2 oracles sealed out of run.json (prepare + grade checked).",
+  "group": "Evaluation",
+  "dep": [],
+  "state": "done",
+  "owner": "e2-pfr",
+  "title": "Risk: eval agents can reach held-out sources, the web, and Kiran's claude.ai connectors",
+  "id": "E2-iso",
+  "done_when": "all four in place on the box and a scripted check (as evals) shows each path and the web unreachable",
+  "detail": "Found 2026-12-10. Eval sessions run as `evals` via `agent-profile run basis` with open egress, WebFetch/WebSearch allowed and the profile's MCP servers loaded (claude.ai Docs, Calendar, Nextcloud, artifacts: Kiran's data in reach of eval agents). `evals` can read PFR's proofs (/srv/e2/pfr, /srv/e2/proofs.jsonl) and Mochi spec copies (/srv/e1, /srv/e2/gate, /srv/e2/mochi-src, /var/www/mochi), and STALE-bench's oracles and CooperBench's hidden tests (tools/experiment/data under /srv/e1 and /srv/e2/harness). Pilot transcripts show no such access. Fix: deny WebFetch/WebSearch in arm-*.json, launch with no MCP servers, egress allowlist for uid evals (Anthropic only), ACLs denying evals on held-out copies; then a check that an eval session cannot reach any of them.",
+  "crit": true,
+  "ord": 300
+ }
+]

@@ -1,0 +1,24 @@
+[
+ {
+  "accepted_at": "2026-11-28T14:30",
+  "evidence": "b9ee9c1",
+  "group": "Executable core (M1)",
+  "dep": [
+   "Q4"
+  ],
+  "state": "accepted",
+  "milestone": "M1: base Mochi, dogfoodable (2026-12-08)",
+  "accept_commit": "b9ee9c1",
+  "accepted_by": "lead (integrator): full lake build on main + #print axioms",
+  "owner": "m1-core",
+  "title": "Core store + mochi CLI, all theorems proved, SHA-256 objects",
+  "id": "C2",
+  "done_when": "no sorry; TCB = I/O only",
+  "stages": [
+   6
+  ],
+  "crit": true,
+  "blocked_on": "",
+  "ord": 60
+ }
+]

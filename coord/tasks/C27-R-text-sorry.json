@@ -1,0 +1,17 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-text-sorry",
+  "title": "The facts gate passes a sorry that never runs; land/resolve should also flag sorry/admit/native_decide in the text",
+  "owner": "mochid2 -> implemented by s4p6-head2 in 670; verified by gates",
+  "state": "done",
+  "blocked_on": "",
+  "dep": [],
+  "crit": true,
+  "detail": "mochid2 2026-12-12: Kiran found `all_goals sorry` in spec/Mochi/Impl/Fast/SnapshotBA.lean (snapshotB_core), landed by mochid2 in 484 (blame showed 627 because the combined resolve rewrote the file). The goals were already closed, so the line never ran: #print axioms snapshotB_core = [propext, Classical.choice, Quot.sound], and the facts gate (P1-P3 over elaborated axioms, run by land AND resolve) correctly saw no sorryAx. The hole is text: Lean reports nothing for an unused sorry. Fixed: the line removed; tools/no_sorry_text.py (comments and strings dropped) reports 0 on head; Lean's collectAxioms over all 35485 theorems/defs of the Mochi library: 0 non-standard. Agent rule added to docs/agent-workflow.md. TODO (server side): make land/resolve flag a landing whose Lean files gain a text `sorry` token, using the proved text reader that already exists (Search.HasSorry, `mochi search sorries`), as the facts gate flags sorryAx.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "gates 2026-12-12: change 670 implements the server-side TODO (TextGate before the store protocol in oneshot and before the worker queue in serve, for land AND resolve). Verified at head 677 on the Framework. (a) tools/no_sorry_text.py over the tree: 'no_sorry_text: 0 found'. (b) lake build mochi mochid: 769 jobs, exit 0. (c) #print axioms on all nine gate theorems: fileCheck_eq_scriptFileRule, check_eq_scriptRule, fileFinding_utf8, findingB_eq, refusalB_eq, guard_rejected = [propext, Classical.choice, Quot.sound]; eraseAcc_eq, firstToken_eq, newlinesAcc_eq = [propext]. No new axioms. (d) 670's spec/Mochid.lean diff is purely additive (one import + two early returns), so no existing statement or spec definition changed. (e) tools/no_sorry_text_server_test.py exit 0: 12 refusals + 4 clean commands, land and resolve x {sorry, admit, native_decide}, in both oneshot and serve, store unchanged on each refusal; it also shows the dead 'all_goals sorry' elaborating with no sorryAx, which is why the facts gate missed 484. (f) On a production copy (mochi clone at 22:02, 1354 records, main 677, objects sha256 084f0a29a97ccdf5bb4ed31dcc844075c7ca43c008688618abcd73fd84400fc3, reflink copy; production untouched, remote pointer removed from the copy): a landing appending a dead 'all_goals sorry' to the real spec/Mochi/Hot/Dedup.lean was refused in 1.749 s with 'Lean text gate: spec/Mochi/Hot/Dedup.lean contains a token forbidden by tools/no_sorry_text.py', and objects+log were byte-identical before and after; the same landing with only a comment appended was admitted by the gate and entered planning (gate_ms=0, plan_ms=68323). Harnesses: .worker/c27-gates/bin/gateprod.sh, gateprod-b.sh. Notes: mochi-ws/notes-gates.md. Caveat on the differential test: see C27-R-text-sorry-unicode.",
+  "ord": 1940
+ }
+]

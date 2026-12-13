@@ -1,0 +1,22 @@
+[
+ {
+  "evidence": "daemon live with DoS limits; idempotent landing; open: deploys add merge-heads changes, local CLI blocks on the daemon lock, protocol version check",
+  "group": "Agent surface (M1 round 2)",
+  "dep": [
+   "C13",
+   "C16"
+  ],
+  "state": "active",
+  "owner": "mochid2 (MBP, second)",
+  "title": "mochid + remote: canonical Mochi store served at mochi.kirancodes.me; mochi clone/pull and remote land/conflicts/resolve over HTTPS through the proved landing engine and store protocol; GitHub becomes a mogi-export mirror; then develop Mochi in Mochi",
+  "id": "C18",
+  "done_when": "remote landing = local landing (proved), acked remote landings survive a server crash (reuses t10/t10_stable), wire format round-trip proved; mochid live on the box; GitHub mirror updated by mogi export after each landing; agents land Mochi's own development through it",
+  "stages": [
+   11,
+   13
+  ],
+  "crit": true,
+  "blocked_on": "",
+  "ord": 340
+ }
+]

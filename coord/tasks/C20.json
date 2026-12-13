@@ -1,0 +1,25 @@
+[
+ {
+  "evidence": "mochi:7 (read sets sliced from the workspace base, proved)",
+  "accepted_at": "2026-12-07",
+  "group": "Agent surface (M1 round 2)",
+  "dep": [
+   "C13"
+  ],
+  "state": "accepted",
+  "milestone": "M1: base Mochi, dogfoodable (2026-12-08)",
+  "accept_commit": "mochi:7 (read sets sliced from the workspace base, proved)",
+  "accepted_by": "lead: full build + impl_check on MBP, deployed",
+  "owner": "read-slice (MBP, second)",
+  "title": "Read set sliced from the workspace base (sound and precise), slicing moved into Lean",
+  "id": "C20",
+  "done_when": "read set = exactly the paths read since the workspace was created or last landed, proved; stress test with a twice-landing workspace",
+  "stages": [
+   7,
+   8
+  ],
+  "crit": false,
+  "blocked_on": "",
+  "ord": 360
+ }
+]

@@ -1,0 +1,18 @@
+[
+ {
+  "owner": "lead (route to C27 / mochid2)",
+  "title": "C31 gap: on Cove, `mochi refresh` (+8.7 GB) and even `mochi conflicts` (a read, +8.7 GB) exceed the daemon's memory cap and make it exit; the reply says 'the landing exceeded the server's memory cap' for requests that are not landings",
+  "id": "C31-G2",
+  "group": "Agent surface (M1 round 2)",
+  "dep": [
+   "C27",
+   "C27-R-refresh-loop",
+   "C31"
+  ],
+  "state": "todo",
+  "detail": "multilean, C31 scratch daemon on the Cove copy (resting 5.3 GB). journal: kind=agent:conflicts ms=1629 grow_mb=8672 then 'a landing exceeded the memory cap while being planned; exiting'; kind=agent:refresh ms=9934 grow_mb=8720, same. Each costs every client a ~65 s outage (boot). The read-only conflicts list should not plan anything; the wording 'landing' confuses an agent that only asked for a list. Client side (multilean, landed with this item): the client now prints a hint after a time- or memory-cap reply (nothing landed, tell the lead, do not retry) and after a dropped connection (server may be restarting; check workspace status and conflicts before rerunning). Related: C27-R-refresh-loop (refresh refused at the cap exits production's daemon). | mochid2 2026-12-10: with 367 deployed, running `mochid flags-table` on the store before starting the daemon gives conflicts/refresh/resolve their table without a replay. Without it, the first such request builds the table by loading the store again (about +10 GB on Cove), still over the cap.",
+  "crit": true,
+  "blocked_on": null,
+  "ord": 940
+ }
+]

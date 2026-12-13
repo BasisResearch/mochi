@@ -1,0 +1,21 @@
+[
+ {
+  "evidence": "Kiran approved the plan with answers: timers/grace/real-time bounds, client and host restarts, tailnet lock, UDP from the start, lifecycle cases, hooks, account switching, order of work",
+  "accepted_at": "2026-12-08",
+  "group": "Evaluation",
+  "dep": [],
+  "state": "accepted",
+  "accept_commit": "owner decision",
+  "accepted_by": "Kiran",
+  "owner": "Kiran",
+  "title": "Review the Cove link protocol spec (docs/link-protocol.md, mochi:80) and its open questions",
+  "id": "D2",
+  "done_when": "Kiran approves or edits the spec before anything is built",
+  "stages": [
+   18
+  ],
+  "crit": true,
+  "blocked_on": "",
+  "ord": 630
+ }
+]

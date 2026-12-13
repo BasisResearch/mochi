@@ -1,0 +1,17 @@
+[
+ {
+  "owner": "lead (route to C27 / mochid2)",
+  "title": "C31 gap: a conflicting land costs 138 s and +7.7 GB on Mochi's own 20 MB store (a clean land: 28-36 s, +0.3-1.5 GB)",
+  "id": "C31-G12",
+  "group": "Agent surface (M1 round 2)",
+  "dep": [
+   "C27",
+   "C31"
+  ],
+  "state": "todo",
+  "detail": "multilean, C31 on a scratch copy of Mochi's store: land_m2 (manifest bump conflicting with m1) 138 s, daemon 1.9 -> 9.6 GB; resolve 68-83 s. Same shape as C31-G1 on Cove, at a size where production runs today.",
+  "crit": false,
+  "blocked_on": null,
+  "ord": 1040
+ }
+]

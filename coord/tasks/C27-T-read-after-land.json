@@ -1,0 +1,16 @@
+[
+ {
+  "id": "C27-T-read-after-land",
+  "dep": [
+   "C27-T"
+  ],
+  "group": "C27",
+  "owner": "lead",
+  "state": "decide",
+  "crit": true,
+  "blocked_on": "",
+  "title": "Fresh conflicts reads can observe the preceding generation after a landing acknowledges",
+  "detail": "Published731: after conflicting landing acknowledges, first conflicts probe returns nothing to resolve in11.939711s, second exposes openflags;35.787210s total precondition probing. After resolve acknowledges74.481128s, first probe stillopen26.071833s, second confirmsclosed23.847434s;49.975204s extra visibility probing.704has same stale-generation observation. Replies/journals retained. Default: establish visible open precondition, record stable command latency separately from closure observation; do not claim stale replies as fast success. Lead decide freshness contract/fix.",
+  "ord": 2130
+ }
+]

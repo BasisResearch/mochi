@@ -1,0 +1,16 @@
+[
+ {
+  "owner": "multilean",
+  "title": "C31 gap: on a conflicted head, `workspace status` fails ('change N has a conflicted file or tree, so its files are not known') and `workspace new` silently writes one side of the conflicted file, so an agent editing it drops the other side",
+  "id": "C31-G11",
+  "group": "Agent surface (M1 round 2)",
+  "dep": [
+   "C31"
+  ],
+  "state": "done",
+  "detail": "multilean, seen on production 2026-12-10: main's coord/tasks.json conflicted (301 vs 304, then 309/310); a workspace new on head got 301's side (109 items, 18 fewer than the merge) with only 'conflicted: coord/tasks.json (sides in …/.mochi/conflicts/)' as warning; status on it then refuses. On scratch, status after refresh onto a conflicted head fails the same way. Fix: status lists the files and marks the conflicted one; workspace new writes conflict markers or no file for a conflicted path (not one side), and says which change to resolve. | multilean, done: `workspace status` on a base with a conflicted file no longer fails: it compares the workspace with what `workspace new` wrote (viewFilesAny, the first side), lists each conflicted file ('conflicted on main: P (this workspace has its first side; …)', JSON base_conflicted) and is never clean, so `workspace gc` keeps such a workspace; statusActs_all (status only prints) re-proved, statement unchanged. `workspace new` on a conflicted head now says under each conflicted path that the workspace has its first side only and that a landing writing it replaces every side (checkoutOut text; WsNewB's proofs unchanged). Tests: agent_workflow_test.sh C31-G11, remote_test.sh both modes, disk_test.sh. Not changed: writing one side rather than markers (it keeps lake and JSON files parseable); revisit if agents still drop sides.",
+  "crit": false,
+  "blocked_on": null,
+  "ord": 1030
+ }
+]

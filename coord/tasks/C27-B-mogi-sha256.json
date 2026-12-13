@@ -1,0 +1,15 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-B-mogi-sha256",
+  "title": "mogi does not build at head on Lean 4.34.1, so agent_workflow_test.sh cannot run",
+  "owner": "",
+  "state": "open",
+  "blocked_on": "",
+  "dep": [],
+  "crit": false,
+  "done_when": "lake build mogi succeeds at head and tools/agent_workflow_test.sh runs to completion",
+  "detail": "planner, 2026-12-12, found while running the suites for C27-R-planlane. `lake build mogi` at head 672 with the pinned toolchain (leanprover/lean4:v4.34.1) fails with three errors, all in spec/Mochi/Git/Hash/Sha256/Spec.lean: 108:42 unknown constant `Nat.or_two_pow_eq_add_of_lt`; 106:43 unsolved goals; 158:47 unknown identifier `ite_eq_left` (the deprecation warnings elsewhere in the tree say `if_pos`/`if_neg` are now `ite_eq_left`/`ite_eq_right`, so this looks like the same stdlib rename landing half-done). Consequence: tools/agent_workflow_test.sh stops at its first `mogi export` (line 86) with exit 127 and the 437-line test never reaches its parallel-landing steps; everything before line 86 passes. Not caused by any current change: spec/Mogi.lean does not import Mochid, that Sha256 file has the identical sha256 3b9d13296d6d38585be5e86f56fc654774d0718189ab6256fb50f08eee45f91f in all 34 workspaces under ws/ on this machine (so nobody has edited it), and no workspace here has a built mogi binary. `lake build mochi mochid` is clean (737 jobs). Risk: a 437-line end-to-end agent-workflow test has been silently unrunnable, so nothing has been checking its parallel-landing steps; and `mogi export` to git is broken at head.",
+  "ord": 2000
+ }
+]

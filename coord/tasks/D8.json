@@ -1,0 +1,10 @@
+[
+ {
+  "title": "Decide: the eval budget leaves out 3 dry runs, which puts spend at about 42.8% against the 40% cap",
+  "id": "D8",
+  "detail": "Checked by the lead 2026-12-08: /root/e1-status.json counts 10 runs (25.31M raw, 21.13M weighted = 37.29%). The runs directory has 13 runs that spent tokens; the 3 left out are e1-dry-C-W0 r1 (2.20M), r2 (0.69M) and e1-dry-C-W4 r1 (0.87M), 3.76M raw, about 3.1M weighted. Counted, spend is about 24.3M weighted, about 42.8%. The fresh git run e1-0933-A (about 2M, 3.5 points) is held until Kiran decides: count dry runs and raise the cap, or stop E1 runs until the reset on 2026-12-13.",
+  "state": "accepted",
+  "decision": "Kiran, 2026-12-08: \"skip the git run yeah; and write up E1 yeah\". The fresh git run e1-0933-A is cancelled; E1 spending stops at about 42.8% (dry runs counted); E1 is written up against the pilot git runs r0, r3, r4.",
+  "ord": 740
+ }
+]

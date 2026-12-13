@@ -1,0 +1,17 @@
+[
+ {
+  "id": "C27-T-scoreboard",
+  "dep": [
+   "C27-T"
+  ],
+  "group": "C27",
+  "state": "done",
+  "owner": "codex-c27t",
+  "title": "Cove operation scoreboard and forced-work measurement harness",
+  "crit": true,
+  "blocked_on": "",
+  "detail": "Measured all 11 requested operations plus head-only clone and no-op variants on the pinned private Cove production-copy fixture. Current published731 source rebuilt unmodified on Vibux, exact box ELF unavailable (existing C27-T-K-R2), live fixture head unverified and disclosed. One full731 suite/48 commands and separate704 baseline/100 commands. Forced monotonic blocking subprocess timing, GNU-time kernel client RSS and10ms owned-daemon sampling; default daemon limits. All completed requested operations lose time; pull failsHTTP413; daemon individual kernelHWM14,502,164KiB(13.83GiB), fullclone250.457s/28.25GiB client vsGit2.184s/206.53MiB. Published marker731 checked before and after. Results/table and full loss ratios saved; five follow-up defaults below. No Lean/runtime changes. || Lead-requested759 follow-up complete 2026-12-13: unmodified published source locally rebuilt, same Cove/Git fixture, forced blocking clock, serial heavy lock. Five paired rows all still lose: conflicts6281.87x,resolve1416.08x,refresh1024.05x,land104.16x,show673.88x. Raw commands/identities/peaks/checks in coord/C27-T-scoreboard-759-results.json; table in coord/C27-T-scoreboard-759.md. Exact box ELF remains unavailable; no full-dogfood claim. Client413/memory fix tracked separately on C27-T-pull-413. || Lead-requested782 rerun complete2026-12-13: EXACT published782 Linux client via unchanged ELF and host glibc loader; checksum-verified782 source daemon rebuilt locally, box daemon ELF unavailable. Same pinnedCove/Git content, forced blocking clock/GNU-time RSS, serial private copies at nice10, legacy --hot/default limits. All five wall pairs still lose: conflicts5551.24x,resolve1060.32x,refresh810.37x,land120.90x,show681.87x. Updated primarycoord/C27-T-scoreboard.md and782 follow-up/raw results. FullCove782clone/noop/delta mismatches0; separate actualproductionCoveclone proves remote is empty, so no production-sized success claim. No Lean edits; peer board bytes preserved.",
+  "evidence": "coord/C27-T-scoreboard.md; coord/C27-T-scoreboard-results.json; separate704 baseline; tools/diag/c27-scoreboard. Five pytest regressions pass on731 and704; Ruff check/format clean; unmodified731 nice build794 jobs with6threads; no_sorry_text0. Source objects/log unchanged; clone postflight unchanged after failed pulls; successful content checks and real conflict closure verified; all owned loopback daemons stopped.",
+  "ord": 2090
+ }
+]

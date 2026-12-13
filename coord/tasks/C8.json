@@ -1,0 +1,25 @@
+[
+ {
+  "accepted_at": "2026-12-04T21:59",
+  "evidence": "c847ccd queries proved; bd6c15f mochi forge JSON round trip + read-only proved, HTML viewer; merged acbd1bb",
+  "group": "Agent surface (M1 round 2)",
+  "dep": [
+   "C1",
+   "C2"
+  ],
+  "state": "accepted",
+  "milestone": "M1: base Mochi, dogfoodable (2026-12-08)",
+  "accept_commit": "c847ccd",
+  "accepted_by": "lead (integrator): full lake build on main + #print axioms",
+  "owner": "m1-forge (MBP)",
+  "title": "Forge API for agents: changes, conflicts, stale flags, provenance, obligations",
+  "id": "C8",
+  "done_when": "typed query API over the proved core; UI is a client",
+  "stages": [
+   12
+  ],
+  "crit": true,
+  "blocked_on": "",
+  "ord": 180
+ }
+]

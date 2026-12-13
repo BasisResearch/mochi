@@ -1,0 +1,19 @@
+[
+ {
+  "evidence": "mochi:84 (No silent drops), deployed build 85",
+  "group": "Evaluation",
+  "dep": [],
+  "state": "accepted",
+  "owner": "agent-ux",
+  "title": "Resolve semantics: 'resolution means seen, not survived' (a resolve could drop another change's code). Raised by agent-ux on Dec 7, dropped by the lead, hit by the E1 pilot C-r3",
+  "id": "D3",
+  "done_when": "no landing or resolve drops another change's edit silently; conflicted main lists what to resolve; fresh/refresh work on it",
+  "stages": [
+   8,
+   16
+  ],
+  "crit": true,
+  "blocked_on": "",
+  "ord": 640
+ }
+]

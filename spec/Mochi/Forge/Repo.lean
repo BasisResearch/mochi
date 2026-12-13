@@ -1,5 +1,6 @@
 import Mochi.Impl.CliInv
 import Mochi.Forge.Fold
+import Mochi.Impl.Fast.ReadKeys
 
 /-!
 # Forge API over the `mochi` repository (C8)

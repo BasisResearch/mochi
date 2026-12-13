@@ -1,0 +1,22 @@
+[
+ {
+  "evidence": "1cbaf09 parts 2/4/5 merged; 8a9ee89 mochi merge-heads proved at every layer (Built/good_mergeHeads, load_mergeHeads, mhStep in twinStep, fgood_mergeHeads/mh_ok in runC_refines): head workspaces never refused when main moves",
+  "group": "Evaluation",
+  "dep": [
+   "C1",
+   "C8"
+  ],
+  "state": "active",
+  "owner": "m1-forge (MBP): CLI, event log, export; prove-tree (Air): Linux build, read-set capture, stress test",
+  "title": "Agent workflow CLI for the Hetzner experiment (docs/c13-spec.md)",
+  "id": "C13",
+  "done_when": "arm C runs end to end through the proved landing engine, on Ubuntu 26.04 ext4 (Hetzner box): workspace new/rm, land, conflicts, resolve with --json + stable exit codes; read sets from real file opens; JSONL event log; mogi export of main; 3/5/8-workspace concurrent landing stress test passes",
+  "stages": [
+   8,
+   11
+  ],
+  "crit": true,
+  "blocked_on": "",
+  "ord": 230
+ }
+]

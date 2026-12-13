@@ -1,0 +1,24 @@
+[
+ {
+  "evidence": "checkpoint format v2 + ByteArray codec, runC_refines proved; merged 18e5ecb",
+  "accepted_at": "2026-12-05T15:40",
+  "group": "Executable core (M1)",
+  "dep": [
+   "C3"
+  ],
+  "state": "accepted",
+  "milestone": "M1: base Mochi, dogfoodable (2026-12-08)",
+  "accept_commit": "18e5ecb",
+  "accepted_by": "lead (integrator): full lake build on main",
+  "owner": "m1-core",
+  "title": "Core: head checkpoint so load doesn't replay the log",
+  "id": "C4",
+  "done_when": "load cost independent of history length, refinement proved",
+  "stages": [
+   6
+  ],
+  "crit": false,
+  "blocked_on": "",
+  "ord": 80
+ }
+]

@@ -1,0 +1,16 @@
+[
+ {
+  "id": "C27-T-pull-413",
+  "dep": [
+   "C27-T"
+  ],
+  "group": "C27",
+  "owner": "codex-c27t-client",
+  "state": "done",
+  "crit": true,
+  "blocked_on": "",
+  "title": "Full-history pull/clone client: bounded request and proved array WAL",
+  "detail": "Lead assigned 2026-12-13. Root cause: pullReq sends the entire raw local log (corrects the earlier known-hashes label),929597bytes on Cove versus65536read cap; client list boot/decode and full FState replay account for20-28GiB. Existing empty-log request now returns full server log for exact client prefix check:41byte Cove request, no protocol/server/limit change. New PullClientB exchange_eq/answer_eq_empty/checkLoad_eq/apply_eq/makeChecked_eq/exchange_apply_eq; FrameStream.validStream_eq; ArrayWal.nextB_eq/loaded_eq/runB_refines. Standard3 axioms only; existing core files unchanged, four new modules, Main IO wiring. Real refresh766->773->774; no copies between workspaces. Native build737, default nice lake build509,20 regressions, text0, TCB74/92 pass. Cove finalV4 transfer against unmodified published759 rebuilt daemon: mismatches0, clone907220KiB, noop690156KiB, delta787796KiB; all below1e9bytes. Two final same-ELF Cove transfer runs both mismatches0. Maximum client peaks clone907276KiB(929050624bytes),noop690156KiB(706719744bytes),delta795196KiB(814280704bytes),all below1e9. Later-run wall28.951/29.501/48.173s; all raw timings retained. First timing overlapped an unrelated cold audit. Generic whole-tree statement script cancelled because it executes untouched Search.Check run300; authoritative Mochi source audit at774 shows zero changed/deleted existing spec/Mochi files (all existing theorem/spec bytes preserved), all new proofs kernel checked. Evidence coord/C27-T-client-pull.md/results.json, notes /tmp/c27t-client-NOTES.md. Default: publish checked client and precise audit scope, preserving all peer board bytes. || Ready to land from actual refreshed774; source and ELF hashes archived,20 tests/text0/native737/default509/TCB74-92/Ruff clean. No new axioms/externs or changed existing core files. Client upgrade required after publication. All five759 pairs also complete, raw data and tables linked in the main scoreboard. || Fix accepted781 and deployed782. Fresh realrefresh781->793 succeeded, cleanstatus/no file or tree conflicts. Main+4newpullmodules+Cli dependency byte-identical to published782. Exactpublished782 client15boundedHTTPregressionsPASS9.51s; published-source782 native905jobssixthreads/text0/TCB74-92. FullCove782 loopback transfer mismatches0, clone905100KiB926822400bytes/noop691760KiB708362240bytes/delta792252KiB811266048bytes. Production /cove currentlyEMPTY:clone/noopsucceed~15MiB, populatedfixturepullrefusesnonprefix20.629s690328KiB,receiverunchanged,no413. OwnL781 stale776 is revalidated for closure with this report; no tree IDs touched. Evidencecoord/C27-T-scoreboard-782.md/results.json.",
+  "ord": 2120
+ }
+]

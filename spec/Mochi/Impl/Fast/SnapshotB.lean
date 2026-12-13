@@ -1,5 +1,6 @@
 import Mochi.Impl.Fast.Cli
 import Mochi.Impl.Fast.ByteLines
+import Mochi.Impl.Fast.ReadKeys
 
 /-!
 # The fast snapshot over `ByteArray` workspaces

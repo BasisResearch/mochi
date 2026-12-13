@@ -1,0 +1,17 @@
+[
+ {
+  "owner": "lead (route to C27 / mochid2)",
+  "title": "C31 gap: `mochid flags-table` on the Cove store is killed at a 40G cap (OOM after 65 s)",
+  "id": "C31-G3",
+  "group": "Agent surface (M1 round 2)",
+  "dep": [
+   "C27",
+   "C31"
+  ],
+  "state": "todo",
+  "detail": "multilean, C31: `mochid flags-table` run under systemd-run --scope -p MemoryMax=40G on the Cove copy exits 137 after 65.3 s. The daemon's own boot peaks at 27.6 GB on the same store, so flags-table holds more than the daemon does. Not needed for the agent day; an operator tool that cannot run on the largest store. | mochid2 2026-12-10: fixed by 367 (after deploy): flags-table builds the table while loading (loadRows); on the Cove copy 292 s at a 9.9 GB peak.",
+  "crit": false,
+  "blocked_on": null,
+  "ord": 950
+ }
+]

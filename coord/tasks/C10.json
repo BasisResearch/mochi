@@ -1,0 +1,21 @@
+[
+ {
+  "group": "Back burner",
+  "dep": [
+   "C4",
+   "C6",
+   "Q5"
+  ],
+  "state": "blocked",
+  "owner": "—",
+  "title": "Binary level: L fork, x86 (Kraken) + Arm (GDM) + Mach-O",
+  "id": "C10",
+  "done_when": "mochid/mochi/mogi binaries proved against the Lean core",
+  "stages": [
+   19
+  ],
+  "crit": false,
+  "blocked_on": "later: after M1 (owner's ordering)",
+  "ord": 210
+ }
+]

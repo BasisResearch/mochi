@@ -1,0 +1,16 @@
+[
+ {
+  "owner": "lead",
+  "title": "C31: Cove has no Lean (a kitty fork: Python, Go, C; no .lean files, no lakefile), so the Lean steps cannot run on it",
+  "id": "C31-D1",
+  "group": "Agent surface (M1 round 2)",
+  "dep": [
+   "C31"
+  ],
+  "state": "decide",
+  "detail": "multilean, 2026-12-10. The rehearsal's build-cache get, lake build, Lean edit and lake-manifest bump need a Lake package. Default (acting on it now): every other step on the Cove copy (non-Lean edit, conflicting edits, resolve, refresh, conflicts, search, blame, history), with the git baseline on a Cove clone. The Lean steps run on a box copy of Mochi's own store, the fleet's real Lean project, with the box's build cache, and the git baseline on a Mochi git clone. Alternatives: (b) add a small Lake package to the Cove copy (synthetic); (c) pick another Lean-heavy import (for example a Mathlib-dependent project), which needs an import first.",
+  "crit": false,
+  "blocked_on": null,
+  "ord": 1060
+ }
+]

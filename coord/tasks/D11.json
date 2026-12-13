@@ -1,0 +1,20 @@
+[
+ {
+  "evidence": "Codex 0.174 gates new hooks behind a trust review (a trusted_hash per hook in config.toml). I will not write the hash myself: that would bypass the review. Without the hooks, the Codex typed send rests on the turn/start reply plus a history check (docs/link-protocol.md §4), which trusts that a turn/start on a dead connection either shows up within the wait or never runs. With them, the UserPromptSubmit hook blocks failed messages exactly as for Claude Code.",
+  "accepted_at": "2026-12-10",
+  "group": "Cove link",
+  "dep": [],
+  "state": "accepted",
+  "decision": "Kiran, 2026-12-10 (via the lead): yes. Install only where cove-link is installed; Kiran approves the hooks in Codex's hooks review (no trusted_hash written by us). State on the MBP (2026-12-10): ~/.codex/config.toml already registers ~/.codex/hooks/cove-link-hook.sh for SessionStart, UserPromptSubmit, Stop (added 2026-12-08), with no trusted_hash, so Codex has not run them yet; ~/.local/bin/cove-link is the L2/L6 build of 2026-12-08. Script for other homes/hosts: kitty link-l2 5e9f76d8d cove/hooks/install-cove-link-codex.sh [--remove] [CODEX_HOME...] (idempotent, backs up config.toml, never writes trusted hashes).",
+  "accepted_by": "Kiran (via the lead)",
+  "owner": "Kiran",
+  "title": "Decide (Kiran): Codex hooks need your one-time trust approval. OK to add the cove-link hooks to ~/.codex/config.toml (and each account CODEX_HOME), then approve them in the hooks review screen when Codex asks?",
+  "id": "D11",
+  "done_when": "Kiran says yes or no; if yes, the hooks are installed and she approves them once per CODEX_HOME",
+  "stages": [
+   18
+  ],
+  "crit": false,
+  "ord": 1290
+ }
+]

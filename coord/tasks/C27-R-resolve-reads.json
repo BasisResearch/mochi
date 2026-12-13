@@ -1,0 +1,19 @@
+[
+ {
+  "accepted_at": "",
+  "evidence": "608, 618, 623, 625 (resolve planning fixes); 627 (the combined resolve); 628 (a landing on head after it)",
+  "group": "C27",
+  "dep": [
+   "C27-R-resolve-noread"
+  ],
+  "state": "done",
+  "accepted_by": "",
+  "owner": "mochid2",
+  "title": "Resolving the board's tree conflict (F430390 + F433476) exceeds mochid's memory cap; the board cannot be written until mochid2 fixes it",
+  "id": "C27-R-resolve-reads",
+  "detail": "landspeed 2026-12-11: `mochi resolve F430390 F433476 F404343 L590` (coord/tasks.json only: a tree conflict from two concurrent resolves of F404343, plus kraken's dropped 589 edits) made mochid exit while planning it ('a request (agent:resolve) exceeded the memory cap while being planned'; 12.7 GB peak; nothing written; back in ~30 s). Likely cause: 423's rule that a resolve also reads every file the named landing read, at its current path on main; L590's read set included the build graph's ~460 imported Lean files (from its base landing), so a JSON-only resolve planned against hundreds of files. Proposal: bound 423's added reads to the landing's direct reads, and for a non-Lean file (no imports) add only that file; keep the build-graph expansion only for Lean files the workspace edits. Lead's decision 2026-12-11: land the board fix plainly, then resolve the flags one at a time; any single resolve that hits the cap goes here for mochid2 rather than being retried. | landspeed 2026-12-11, later: a plain `mochi land` of the fixed board is refused (it must name the tree conflicts); `mochi resolve F404343` alone is refused for the same reason; `mochi resolve F430390 F433476` alone (no landing named, so not 423's read rule) also exceeded the memory cap while being planned and restarted mochid. So planning a tree-conflict resolve on this store is itself too big. Every landing that writes coord/tasks.json must settle these two, so the board is blocked until it is fixed. The fixed board (one file: 588's merge, kraken's 589 C27-T-K and C27-T-K-D3 put back, this item) is in workspace landspeed-rn at base 593; after the fix: resolve F430390 F433476, then F404343, then L590. || mochid2 2026-12-12: DONE. Fixes: 618 (droppedHQ, droppedOwnS, gAdjF/importClosureF), 623 (droppedByQ), 625 (the resolve reply's last flags row from its own report: one whole-state HotIx.build fewer, peak 12.8 to 8.6 GB on a production copy), each with a proved @[csimp], 0 changed statements. 627: one resolve from a workspace at head naming every open conflict (board F430390/F433476/F404343/F352927/F384280/L590 with landspeed's merged board; kraken's nine with 597's side; docs/TCB.md F116044 with 597's side, which holds both sides' entries; Foot Build/After/Check-P8 F407294/F407281/F407840 with the later same-author side 613/621) landed flags clean in 6.5 min, peak 12.9 GB under the raised caps. 628 landed on head flags clean: MAIN ACCEPTS LANDINGS AGAIN. No F conflicts are open; the stale flags left (L336, L387, L393, L463, L577, L589, L594, L596, L597, L604, L610, L612, L613, L614, L616, L619, L621) are their owners' to resolve as usual (refresh, test, mochi resolve L<n>). Lesson for all: never resolve tree conflicts from an old base; such a resolve writes the files as the base had them and drops later edits (reproduced on a production copy). || mochid2 2026-12-12, FOR EVERY OWNER: clear ALL your stale flags in ONE resolve (mochi resolve L<a> L<b> L<c> ... --workspace <ws>, from a workspace at head, after refresh and tests), not one resolve per flag. The daemon plans one request at a time and each resolve costs about 6 min of CPU today, so twenty one-flag resolves queue everyone's requests (workspace new/rm took 3-25 min this afternoon). mochid2 is making stale-only resolves cheaper (C27-R-resolve-cost).",
+  "crit": true,
+  "blocked_on": "",
+  "ord": 1870
+ }
+]

@@ -1,0 +1,25 @@
+[
+ {
+  "evidence": "mochi:16 Lean facts from the elaborator in process and the P1-P3 gate on mochi land",
+  "accepted_at": "2026-12-07",
+  "group": "Proof-aware (Lean)",
+  "dep": [
+   "C9"
+  ],
+  "state": "accepted",
+  "milestone": "M1: base Mochi, dogfoodable (2026-12-08)",
+  "accept_commit": "mochi:16",
+  "accepted_by": "lead",
+  "owner": "c17-lean-facts (vibux, second)",
+  "title": "Lean facts built into Mochi: run Lean's elaborator in-process (Mochi is Lean) and read decls, elaborated statement hashes, uses/deps, axioms, sorry from the Environment; incremental per declaration, optimised for landing/search (no lean4export)",
+  "id": "C17",
+  "done_when": "fact extractor instantiated in-process with its membership law proved; C9 queries, P1-P3 gates and C14 run on real Lean repos (incl. mochi spec/); incremental re-elaboration only of changed decls and dependents, measured; text reader only as fallback",
+  "stages": [
+   1,
+   9
+  ],
+  "crit": true,
+  "blocked_on": "",
+  "ord": 320
+ }
+]

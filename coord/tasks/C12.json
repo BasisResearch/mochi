@@ -1,0 +1,21 @@
+[
+ {
+  "evidence": "a3a783a workspace as ByteArray proved; emacs blocked on FState/ObjStore ByteArray (m1-core); sweep resuming on repos that fit",
+  "group": "mogi (git)",
+  "dep": [
+   "C3"
+  ],
+  "state": "active",
+  "owner": "m1-mogi",
+  "title": "Incremental fast snapshot (only changed files, no full re-flatten), Twin proof kept",
+  "id": "C12",
+  "done_when": "Twin refinement proved for the incremental snapshot; emacs (116k commits) imports in practical time",
+  "stages": [
+   6,
+   15
+  ],
+  "crit": true,
+  "blocked_on": "",
+  "ord": 120
+ }
+]

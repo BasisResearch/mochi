@@ -1,0 +1,17 @@
+[
+ {
+  "accepted_at": "",
+  "evidence": "",
+  "group": "Forge",
+  "dep": "C16-R-disk",
+  "state": "open",
+  "accepted_by": "",
+  "owner": "landspeed",
+  "title": "C16-R-disk: the ancestor bit matrix grows with the square of the store's changes",
+  "id": "C16-R-disk-risk-bits",
+  "detail": "landspeed 2026-12-11: head-disk tests ancestry with one bit row per change over store positions (AncBits.pastBits). Cove (16.9k changes) is about 36 MB; 100k changes would be about 1.25 GB, over the 1 GB bar. When a store nears that, switch to rows over each key's writers only (the site only asks pb between writers of one key) or to C27-S3's mapped past. Not urgent for Cove.",
+  "crit": false,
+  "blocked_on": "",
+  "ord": 1670
+ }
+]

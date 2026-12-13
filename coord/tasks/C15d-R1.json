@@ -1,0 +1,16 @@
+[
+ {
+  "owner": "multilean (MBP)",
+  "title": "C15d risk: an editor that drops the board's final newline turns its typed merge off for every later landing",
+  "id": "C15d-R1",
+  "group": "Proof-aware (Lean)",
+  "dep": [
+   "C15d"
+  ],
+  "state": "done",
+  "detail": "multilean, 2026-12-10. Found from 262's land report ('coord/tasks.json did not parse as a typed file; merged as lines'). Change 260 wrote coord/tasks.json without its final newline; otherwise it was exactly json.dumps(indent=1). The typed reader reads exactly that layout, so from 260 on main's board never read and every board landing fell back to the line merge (concurrent appends conflict again, which is the several-heads risk C15d was for). Fixed in the server: the board's text gets its newline before reading (boardNL, Impl/Agent/Cli.lean); readBoard and its statements are unchanged, and the merged board is printed with the newline. Test: board_land_test.sh case nonl, which fails on the previous binaries. This landing also restores the newline on main. Needs a deploy. Board writers should keep using json.dumps(d,indent=1,ensure_ascii=False)+'\\n' (with the newline).",
+  "crit": false,
+  "blocked_on": null,
+  "ord": 610
+ }
+]

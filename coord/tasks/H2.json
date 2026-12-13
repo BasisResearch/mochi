@@ -1,0 +1,25 @@
+[
+ {
+  "accepted_at": "2026-12-04T18:45",
+  "evidence": "Kiran: \"let's do 2 then? (is 3 faster?, worry abotu proliferation of conflicts)\"",
+  "group": "Owner decisions",
+  "dep": [
+   "C4"
+  ],
+  "state": "accepted",
+  "milestone": "M1: base Mochi, dogfoodable (2026-12-08)",
+  "accept_commit": "88443d4",
+  "accepted_by": "lead (integrator): full lake build on main + #print axioms",
+  "owner": "Kiran",
+  "title": "Tombstone GC decided: option 2 (compact behind a horizon; older changes must rebase)",
+  "id": "H2",
+  "done_when": "spec-level decision recorded",
+  "stages": [
+   2,
+   6
+  ],
+  "crit": false,
+  "blocked_on": "",
+  "ord": 220
+ }
+]

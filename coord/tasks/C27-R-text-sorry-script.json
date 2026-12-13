@@ -1,0 +1,20 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-text-sorry-script",
+  "title": "Decide: should tools/no_sorry_text.py pin the Unicode 16.0.0 classes too? Before Python 3.14 the script and the proved rule disagree",
+  "owner": "tests",
+  "state": "done",
+  "blocked_on": "",
+  "dep": [
+   "C27-R-text-sorry-unicode"
+  ],
+  "crit": false,
+  "done_when": "tools/no_sorry_text.py ends its tokens on the pinned Unicode 16.0.0 classes, with the before/after effect on the gated trees measured.",
+  "detail": "tests 2026-12-13, found while fixing C27-R-text-sorry-unicode and NOT fixed there, because changing a landed gate's behaviour is not mine to decide. ScriptChars.lean pins Unicode 16.0.0 and the Lean gate is proved equal to that pinned rule (fileCheck_eq_scriptFileRule), but tools/no_sorry_text.py itself still writes TOK = (?<![\\w.'])(sorry|admit|native_decide)(?![\\w']) over the RUNNING Python's \\w. So on any Python before 3.14 the script and the proved rule genuinely differ on the 4,382 code points Unicode 16 added. Demonstrated, not inferred: for 'sorry' followed by U+1C89 the ambient re says token=True and the pinned class says token=False (same for U+1C89 before 'sorry' and for U+105C0). Direction: the pinned class is larger, a word character breaks the boundary, so the proved rule flags FEWER strings than a 15.1 Python -- and the proved rule is the one that matches Lean's own lexer, which reads those code points as identifier characters, so the script is the weaker approximation. Two consequences: the doc's claim that 'the exact current script rule is preserved' holds only where the ambient Unicode is 16.0.0, and the differential test can no longer catch this gap, because it now pins the classes on both sides (recorded in docs/no-sorry-text-gate.md). My recommendation: have the script import tools/unicode16_classes.py and build TOK from it. Then the shell gate stops depending on the machine's Python, it matches what is proved, and the differential test can go back to using the script's own TOK verbatim. Cost: the script stops being a single self-contained file. Default if nobody decides: leave it as it is; nothing is unsound, the two just disagree on characters no Lean file here contains. || lead 2026-12-13: yes, make the script use the pinned classes; it is a correction, not a weakening; run it over spec, machine, tools and viewer before and after and report any file whose verdict changes. tests: DONE in 761. The script imports tools/unicode16_classes.py by path next to itself and builds TOK and ADMIT_LINE from the pinned classes. Before/after over `spec machine tools viewer`, 941 Lean files, per directory and combined: output BYTE-IDENTICAL, 0 found both times, exit 0 both times, NO file's verdict changes -- and that is measured, not lucky: a pass evaluating both rules over all 941 files found 0 files containing any of the 4,382 code points the rules can differ on. Live, not silent: on fixtures the pinned gate finds all_goals sorry, a standalone admit and native_decide (3 found, exit 1) and leaves 'sorry'+U+1C89, U+1C8A+'sorry' and 'sorry'+U+105C0 alone, where the old ambient rule wrongly flagged all three (6 found); those three are single Lean identifiers. With the script pinned, no_sorry_text_test.py returns to ref.TOK and ref.ADMIT_LINE verbatim, so it is a differential test of the script again on every Python and it fails if the script ever goes back to the ambient class; 28,985 cases, 0 mismatches on 3.13.17. Server regression 12 refusals and 4 clean commands; agent_workflow_test and limits_test pass.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "change 761. tools/no_sorry_text.py; tools/no_sorry_text_test.py; docs/no-sorry-text-gate.md; notes-tests.md 'The lead's two decisions'.",
+  "ord": 2180
+ }
+]

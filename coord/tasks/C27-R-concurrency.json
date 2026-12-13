@@ -1,0 +1,14 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-concurrency",
+  "title": "Parallel planning design, FIFO commit equality proofs and production-copy replay",
+  "owner": "codex-s4p2",
+  "state": "done",
+  "blocked_on": "",
+  "dep": [],
+  "crit": true,
+  "detail": "Lead accepted CPU/FIFO diagnosis; requested parallel-plan/serial-commit design and measurement. Design/proof/replay complete: coord/C27-R-concurrency.md. New equality-proved core spec/Mochi/Remote/ParallelPlan.lean: capture_eq, recheck_eq, runFIFO_eq_serial, validatedWait_eq; nine_stale_candidates tests the writer invalidation case. All kernel-check, standard axioms only, no existing theorem/spec-definition changes. FIFO ticket order and an atomic immutable snapshot bundle are required. Old-generation candidates are re-planned; proposed production scheduler must maintain the generation/snapshot invariant and per-attempt cap/cancellation accounting. Nine original CLI workspace-new requests on production-copy653/source642: ninth reply ready11.702s serial vs2.668s parallel (4.39x); whole round12.729s vs3.729s (3.41x); CPU12.63s vs18.38s; peak2026744KiB vs2162232KiB; max runnablethreads1 vs9. All reply bytes and ordered audit events identical, object/log hashes unchanged, mismatches0, replans0. This is batchless-query performance; nine writers can invalidate eight candidates and retain serial critical service. No production changes or scheduler deployment. Reproducer tools/diag/concurrency-bench/. Coordinate codex-s4p5, codex-s4p3 and mochid2(cove-514414295); no owned algorithm definitions rewritten. Resolving only board F451460 from fresh head668 with union of661/666: keep all194 pre-existing task ids/annotations, newest P1 ownership/P6 completion/P3 blocker clearance, and P8 evidence. Final checks: all555 existing Lean sources byte-identical to head668; new module/kernel and551-job reproducer builds pass; head668 reproducer smoke mismatches0 with exactly the measured reply/event hashes. Five-theorem axiom audit standard-only; no_sorry_text0. tools/spec_statements.sh from642 to668+new module:6909 old theorem statements and173 spec definitions, zero changes, ok=true/meaning_exact=true. Production scheduler integration remains a separate implementation task. Submission from fresh head668 reconciles onlyF451460; no 503 polling. || Admission refusal observed at20:00UTC returned503 too many landings queued; the required workspace-status follow-up was also refused503. No submission/change id was produced. Candidate and all evidence retained at head668; back off, refresh from current head before any later conflict resolution, and retry only after admission improves. Runtime mixed-writer/cap/crash tests and the mapped daemon under1GB pool budget are listed as required integration checks; this prototype does not claim deployment.",
+  "ord": 1960
+ }
+]

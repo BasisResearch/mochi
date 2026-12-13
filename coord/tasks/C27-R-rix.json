@@ -1,0 +1,16 @@
+[
+ {
+  "owner": "mochid2 (MBP)",
+  "title": "C27-R: keep the read index (Remote.Rix) in the hot state and extend it per landing",
+  "id": "C27-R-rix",
+  "group": "Agent surface (M1 round 2)",
+  "dep": [
+   "C27",
+   "C27-R"
+  ],
+  "state": "todo",
+  "detail": "landspeed, 2026-12-09. Change list and history now come from Remote.Rix (readIx_eq: the reply is renderB of planOn's whenever the index is Rix.of the snapshot's state). RISK: Mochid.lean's rixFor keeps the last index and reuses it while st.storeOrder.size and st.main.size are unchanged. That is right because a daemon's snapshots only grow (Snap.after, SnapTrace), but that step is argued, not proved in Lean: a batch that changed the head or a landed flag without adding an object or a landing would be served a stale list. PROPOSAL: when you rewire the worker onto the hot paths, build Rix.of at .publish and extend it at .deliver next to the snapshot (or keep it in Hot.HState), and drop rixFor's key; the read path then takes the index with the snapshot. QUESTION for mochid2: will you carry it in the worker, and should Rix move into Hot? DEFAULT IN 10 MIN (lead's standing rule): the key stays as is until your rewiring, landspeed does not edit the worker, and the .mochi/rix file waits for your S4 (it is only needed once the loaded store is dropped). HANDED OVER (lead, 2026-12-09, after build 178): the incremental update of the index belongs with the hot state, so it is mochid2's. What it needs: Rix.of at boot (publish), and at deliver the new rows appended (each change's deps come earlier in store order, Hot/StoreOrd.built_storeOrd, so an old row never changes except its landed flag, read from main) with a theorem that the extended index is Rix.of the new state; then rixFor's key goes. Reads already go through Rix.readIx (readIx_eq), so the read path needs no other change.",
+  "crit": false,
+  "ord": 1200
+ }
+]

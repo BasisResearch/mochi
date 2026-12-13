@@ -1,0 +1,18 @@
+[
+ {
+  "evidence": "all Spec statements proved, standard axioms only (lake build MochiLinkSpec; #print axioms); link_check.py all passes 2026-12-10, rechecked on head (change 358): lake build MochiLinkSpec clean, no sorry in the six roots (Spec, Adapter, Wire, Impl, Ring, Reasm); all 680 Mochi.Link theorems use only propext, Classical.choice, Quot.sound (collectAxioms over the environment); tools/link_check.py all: good ok, every broken variant rejected.",
+  "group": "Cove link",
+  "dep": [],
+  "state": "done",
+  "owner": "link",
+  "title": "Prove the link statements: Spec §1 stream (timed), §3 send, §5 lifecycle, §2 mux; no sorry left in spec/Mochi/Link/Spec.lean",
+  "id": "L1",
+  "done_when": "lake build MochiLinkSpec with no sorry; #print axioms standard; link_check.py all passes",
+  "stages": [
+   18
+  ],
+  "crit": true,
+  "blocked_on": "lead: accept",
+  "ord": 680
+ }
+]

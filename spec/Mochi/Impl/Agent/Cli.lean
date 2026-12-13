@@ -1694,9 +1694,27 @@ def typedKind (p : List String) : Option Bool :=
 
 def bytesStr (b : Bytes) : Option String := String.fromUTF8? ⟨b.toArray⟩
 
-/-- C15d: the coordination board, `coord/tasks.json`, read per task and field
-(`Fields/Board.lean`: key `[id]` its presence, `[id, name]` its value's text). -/
-def isBoard (p : List String) : Bool := p == ["coord", "tasks.json"]
+/-- C15d: the coordination board, read per task and field (`Fields/Board.lean`:
+key `[id]` its presence, `[id, name]` its value's text).
+
+The board is one file per item, `coord/tasks/<ID>.json`, each holding one task
+in the board's own layout (`tools/board.py`), so every item file is read per
+field: two agents appending to one item's `detail` merge, and the same field
+changed on both sides is a conflict naming the task and the field. The whole
+board at `coord/tasks.json` is still read the same way -- it is what the
+layout was written for, and what `tools/board_land_test.sh` checks -- so a
+project that keeps one file keeps its typed merge. -/
+def isBoard (p : List String) : Bool :=
+  p == ["coord", "tasks.json"] ||
+    match p with
+    | ["coord", "tasks", f] => f.endsWith ".json"
+    | _ => false
+
+#guard isBoard ["coord", "tasks.json"]
+#guard isBoard ["coord", "tasks", "C27-S4-P8.json"]
+#guard !isBoard ["coord", "tasks", "notes.md"]
+#guard !isBoard ["tasks.json"]
+#guard !isBoard ["coord", "tasks", "sub", "C1.json"]
 
 /-- The board's text with its final newline: an editor that drops it (change 260
 did) would otherwise make the board's typed merge decline every landing after it.

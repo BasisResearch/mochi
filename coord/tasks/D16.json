@@ -1,0 +1,19 @@
+[
+ {
+  "evidence": "L3 now works between two network namespaces on the box; the done_when (replaces cove-remote's ssh for one host) needs a real tailnet pair, and only the lead deploys. Recommendation: aws-dev (Ubuntu 26.04 with glibc 2.43, the same as the box, so the box's build runs there; on the tailnet as kiran@, which the daemon allows by default). Steps for the lead: copy the box's cove-link build (link2, change 340) to aws-dev ~/.local/bin; run cove-link daemon there under a user systemd unit with KillMode=process (so holders outlive a daemon restart); install the same build on the MBP somewhere other than the live ~/.local/bin/cove-link (e.g. ~/.local/bin/cove-link-l3, used through COVE_LINK_BIN); then COVE_LINK_HOSTS=aws-dev for a test cove-remote. MacBook Air pairs instead would need 'node <air name>' in ~/.config/cove-link/allow on the host, because the Air is a tagged node. Default if no answer: I run the storm test (40 sessions, drop and restore the network, link vs ssh) between the box's namespaces with a private sshd for the ssh side, and report it as the netns result; the tailnet acceptance waits for this.",
+  "group": "Cove link",
+  "dep": [
+   "L3"
+  ],
+  "state": "decide",
+  "owner": "lead",
+  "title": "Decide (lead, deploy with Kiran's OK): a second tailnet node running the new cove-link, for L3's acceptance and the link-vs-ssh storm test",
+  "id": "D16",
+  "done_when": "a node is chosen and the lead has installed the new cove-link there and on the MBP (not the live Cove), or the netns-only default stands",
+  "stages": [
+   18
+  ],
+  "crit": true,
+  "ord": 1300
+ }
+]

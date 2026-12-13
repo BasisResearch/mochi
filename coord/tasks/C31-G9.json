@@ -1,0 +1,16 @@
+[
+ {
+  "owner": "multilean",
+  "title": "C31 gap: a lake-manifest bump on both sides (each adds a package) is flagged conflicted although the report says 'field merge: merges cleanly by field'; and a resolve sent before refresh lands an empty change, says 'flags: clean' and leaves the conflict open",
+  "id": "C31-G9",
+  "group": "Agent surface (M1 round 2)",
+  "dep": [
+   "C31"
+  ],
+  "state": "done",
+  "detail": "multilean, C31 on a scratch copy of Mochi's store (box, 40G cap). m1 and m2 each append a package to spec/lake-manifest.json; m1 lands clean (28 s), m2 lands conflicted (138 s, daemon +7.7 GB) with 'field merge: spec/lake-manifest.json merges cleanly by field' in the same report. Resolve with both packages, sent without a refresh: MOCHI_TYPED_RESOLVE=0 lands 305, conflicted again against 302 (exit 5); typed resolve lands 306 with no edits, prints 'flags: clean', exits 5, and F5047 L303 L305 stay open. After `mochi refresh m2` (which itself lands a 'merge heads' change 307 by m2) the same typed resolve lands 308 clean and closes them. Fixes to look at: (1) apply the field merge on the land when it merges cleanly, (2) a resolve from a workspace behind the conflict should say 'refresh first' instead of 'flags: clean', (3) refresh should not land a merge in the agent's name without saying so. | multilean, rerun with head binaries (build 320) on the same scratch store, typed resolve on: p1 and p2 each add a package; p2's land (exit 0, 277 s, daemon +7.6 GB) printed 'merge cleanly by field … resolving: refresh, write the field merge, resolve', landed 310 conflicted, refreshed (311, merge heads), wrote the field merge and resolved in 312 clean; p2's status then 'no edits'. So (1) works on head; the rehearsal's failure came from its build-272 binaries, before C15c-R2 (282). On production it stays off until C27-P3 (MOCHI_TYPED_RESOLVE=0), and its cost (277 s, +7.6 GB) is C27's (C31-G12). (2) done client-side: a text resolve that exits 5 now prints a hint (items still open, `mochi conflicts` says why, refresh / check / test / resolve again); checked on scratch. resolveExtra itself (the landing path's extra, C27) is unchanged. (3) refresh landing 'merge heads' in the agent's name is headWorkspace's documented design (one change with no content of its own on all heads); left as is.",
+  "crit": false,
+  "blocked_on": null,
+  "ord": 1010
+ }
+]

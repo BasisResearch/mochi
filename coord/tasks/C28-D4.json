@@ -1,0 +1,17 @@
+[
+ {
+  "owner": "lead",
+  "title": "C28: compression level for cold history: 6 when writing, 9 when recompressing in the background?",
+  "id": "C28-D4",
+  "group": "Agent surface (M1 round 2)",
+  "dep": [
+   "C28",
+   "C27"
+  ],
+  "state": "accepted",
+  "detail": "multilean, 2026-12-09 (docs/history-compression.md). On Cove, lean-zip at level 9 is 8% smaller than level 6 (56.0 against 60.8 MB, smaller than git's aggressive pack), but it compresses at 4.6 MB/s against 49, about 60 s for Cove's history. Level 1 is 7–17% larger. Decoding speed is the same at every level. Recommendation: level 6 for any write a client or landing waits on; level 9 for a background pass over segments that no longer change, if C27's format lets a segment be replaced (each replacement verified by decompress-and-compare, C28-R1). Please pass this to mochid2 with C28-R1. Default if unanswered in 10 minutes: the docs record this recommendation; nothing is wired until C27's format exists. | Lead, 2026-12-09: approved as proposed. Level 6 for writes anyone waits on; level 9 for background recompression of sealed segments; the writer's decompress-and-compare check (C28-R1) always on.",
+  "crit": false,
+  "blocked_on": "",
+  "ord": 1380
+ }
+]

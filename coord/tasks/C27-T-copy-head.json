@@ -1,0 +1,16 @@
+[
+ {
+  "id": "C27-T-copy-head",
+  "dep": [
+   "C27-T"
+  ],
+  "group": "C27",
+  "owner": "lead",
+  "state": "decide",
+  "crit": false,
+  "blocked_on": "",
+  "title": "Confirm the live Cove head for the next scoreboard run",
+  "detail": "Provided fixture head16894 matches all Git blobs at ae6b514e3271286b2c09664dd916b2989c02adf4. Live /cove/api/forge/changes returned {changes:[]} at09:00UTC, so live-head equality remains unverified. Published marker changed704to731; current full suite rerun731 and marker731 rechecked after. Default: score pinned fixture and unmodified published source, disclose head/box-ELF limits (existing C27-T-K-R2), and never claim exact live-head/box certification. Confirm live project/store identity for next run. || Confirmed again2026-12-13 14:20UTC with exactpublished782 client: registered https://mochi.kirancodes.me/cove clone produces ZERO-byte objects/log and forge/staticpage alsoempty. Already-current empty-store pull succeeds; populated16894-changefixture pull correctlyrefusesnonprefix,receiverunchanged. This prevents production-sized Cove clone/pull certification; not a413. Default: retain private fullCovefixture benchmark, report production empty identity separately, no production writes/reset/reimport, lead confirms/restores populated endpoint. Raw replies/hashes incoord/C27-T-scoreboard-782-results.json.",
+  "ord": 2140
+ }
+]

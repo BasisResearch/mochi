@@ -1,0 +1,22 @@
+[
+ {
+  "accepted_at": null,
+  "evidence": "landspeed, default taken after 10 min with no answer: tools/site/mochid/mochi-mirror@.service gets MemoryHigh=20G, MemoryMax=24G (C16 step 2's landing). Needs the unit installed and `systemctl daemon-reload` (lead deploys).",
+  "group": "Agent surface (M1 round 2)",
+  "dep": [
+   "C16"
+  ],
+  "state": "active",
+  "milestone": null,
+  "accept_commit": null,
+  "accepted_by": null,
+  "owner": "landspeed",
+  "title": "Risk: the forge page build (mochi-mirror@.service) has no memory cap. Mochi's own page build peaks at 13 GB (journal, 2026-12-10); the site query on a 4,000-landing kitty prefix grew to 107 GB in scratch before the kernel's global OOM killer stopped it (production unaffected: only the scratch process was killed). A larger project's page build could take the box's memory and the OOM killer could pick a daemon. Proposal: MemoryMax=24G (and MemoryHigh=20G) on mochi-mirror@.service, so a build that outgrows it fails alone. Default in 10 min: landspeed adds it to tools/site/mochid's unit in the next landing; deploying it is the lead's.",
+  "id": "C16-R-mem",
+  "done_when": "the page build unit has a memory cap, deployed",
+  "stages": [],
+  "crit": false,
+  "blocked_on": "deploy",
+  "ord": 1470
+ }
+]

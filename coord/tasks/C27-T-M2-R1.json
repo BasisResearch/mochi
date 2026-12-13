@@ -1,0 +1,16 @@
+[
+ {
+  "owner": "lead",
+  "title": "Mirror disk on Cove: 335 MB against git's 78 MB; zero-parse reads cannot reach 78 MB",
+  "id": "C27-T-M2-R1",
+  "group": "C27",
+  "dep": [
+   "C27-T-M2"
+  ],
+  "state": "decide",
+  "detail": "multilean 2026-12-11. Kiran's bar asks for better than git; on disk the mirror loses by 5.8x. The objects file is 290 MB of the 451 (Mochi stores each change's texts uncompressed; git packs with zlib and deltas). Options: (A) mine, no format change for others: drop the lossy blob (72.5 MB; mread converts non-UTF-8 lines to Latin-1 at read time, as Views.lineText does) and use 32-bit cells for spans (saves ~39 MB): reader tables 158 -> ~47 MB, total ~340 MB; (B) also compress the mirror's copy of the objects per frame (zstd) with a frame index, decompressing only the frames a read touches: est. 80-110 MB total, but reads then pay decompression and the C reader needs a decompressor (TCB or Kraken scope grows); (C) compressed objects in the store itself: mochid2's storage (C27), larger change. Default if nobody objects by 2026-12-12: (A) now, and I write up (B) with measured sizes and read costs before anything is built. | multilean 2026-12-11, measured on Cove after (A) landed in 577 (335 MB): line texts 194.9 MB in 2,293,398 ops, of which 912,135 distinct texts hold 101.8 MB. Compressed: distinct texts gzip -9 35.4 MB, zstd -19 23.7 MB, xz -9 22.3 MB; the whole objects file gzip 70.6, zstd 46.0, xz 34.0 MB. So reads that use the bytes as stored (Kiran's zero-parse direction) need at least the 102 MB of distinct text, more than git's 78 MB packed, before any table. Options: (B) zero-parse floor: reads from a deduplicated text file (102 MB) plus the tables (43), the objects kept only for the builder and compressed (46): ~190 MB, all reads stay in place; (C) texts in independently compressed blocks (zstd, ~64 KB, est. 30-40 MB) plus tables (43) plus compressed objects (46): ~120-130 MB; a read decompresses only the blocks it touches (est. tens of µs per block), mread gains a decompressor (TCB, and Kraken scope); (D) (C) without the builder's copy of the objects (fetched from the server when a landing needs an old change): ~75-85 MB, about git; per-landing updates then need the network. Default if nobody objects by 2026-12-13: nothing more is built; this needs Kiran's call between zero-parse reads and beating git on disk.",
+  "crit": false,
+  "blocked_on": "",
+  "ord": 1820
+ }
+]

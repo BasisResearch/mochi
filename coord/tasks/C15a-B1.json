@@ -1,0 +1,16 @@
+[
+ {
+  "owner": "multilean (MBP)",
+  "title": "build-cache get on the MBP: '2145 records, 0 valid', so the shared cache places nothing off the box",
+  "id": "C15a-B1",
+  "group": "Proof-aware (Lean)",
+  "dep": [
+   "C15a"
+  ],
+  "state": "done",
+  "detail": "multilean, 2026-12-10, lead asked to fix it next. On Kirans-MacBook-Pro, in fresh workspaces (multilean7, 9, 11), mochi build-cache get prints '2145 records, 0 valid; 0 files planned' and places nothing, so every workspace builds from scratch: the dogfooding case off the box. To check: whether a record's validity depends on the absolute workspace path or the toolchain path (the box's Lean is /opt/mochi-lean/..., the MBP's is under ~/.elan), or on the platform (records built on Linux for a Mac). | multilean 2026-12-10, found and fixed. Cause: the MBP's ~/.local/bin/mochi was build 124 (2026-12-09 08:45), from before C29. Every entry on the server now records @toolchain, which that client's workspace lacks, so it matched none, as C29-R1 foresaw. Validity does not depend on the absolute path or where Lean is installed: on the same checkout, head's client gets 356 valid entries (all records under v4.34.1 for this platform and these sources). The rest of the 2,173 differ on @platform (Linux object units: macOS builds its own .c.o) or on sources (other changes). It stayed stale for two reasons: no macOS client is published for build 242 (https://mochi.kirancodes.me/dl/v3/mochi-darwin-arm64 is a 404, so `mochi upgrade` built it from source), and nothing told a same-protocol client it was old (auto-upgrade fires only on a protocol refusal). After `mochi upgrade` (now build 242), a fresh workspace on head: get placed 3,032 files in 16 s, then `lake build` of the library took 1 s and of `mochi` 7 s (object files only). Fix landed: when get finds no valid entry it says which inputs differ, by class (@toolchain, @platform, pins, lake files, sources), and a published client older than the remote's published build says so and names `mochi upgrade` (BuildCache.Multi.missCounts with #guards; Shell/BuildCache.get). tools/build_cache_test.sh and build_cache_check.py pass. For the lead: deploy.sh adds the macOS client; please run it (or publish-clients.sh --add) for build 242 so Macs get a binary instead of a source build. | lead 2026-12-10: published dl/v3/mochi-darwin-arm64 (build 250); asked that a later box deploy not leave Macs offered a stale binary. multilean: without a fix a Mac would not loop, but every `mochi upgrade` would fail, because acceptBuild refuses a 250 binary when head says 251, and upgrade does not fall back to source. Fix landed: publish-clients.sh, on publishing a new build, drops the other platforms' clients (and their .sha256) before writing head, so upgrade on a Mac builds from the published source until deploy.sh adds the darwin client again. Checked with a stub box layout: the darwin binary is dropped, then head says 251. Takes effect at the next deploy (the script runs on the box from the deployed source).",
+  "crit": false,
+  "blocked_on": "",
+  "ord": 460
+ }
+]

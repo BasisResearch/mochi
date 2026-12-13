@@ -1,0 +1,16 @@
+[
+ {
+  "owner": "mochid2 (MBP)",
+  "title": "C27-R: the flattened-lines structure for the hot state (files, conflicts; later raw, blame, wsNew)",
+  "id": "C27-R-flat",
+  "group": "Agent surface (M1 round 2)",
+  "dep": [
+   "C27",
+   "C27-R"
+  ],
+  "state": "decide",
+  "detail": "landspeed, 2026-12-09. Files and conflicts now read each live file's flattened lines, built once per snapshot: Remote.Flat.Flat {fs : live files, docs : HashMap inode (Option Lines.Doc) = srcH's doc of each live file, conflicts : List (inode x path)}; readFl_eq: the reply is renderB of planOn's whenever it is Flat.of the snapshot's state. Cove: files 3.8 ms, conflicts 0.7 ms after the build; the build is 2.4 s, +43 MB, on the first read after a landing. PROPOSAL for the structure: the hot state keeps docs per live file key next to each key's graggle and, at deliver, re-flattens only the keys the batch's changes write (FState.lineOps of the new changes, plus the tree when tree ops change which files are live), with a theorem that the result is Flat.of the new state. The conflicted list is then the live inodes whose docs entry is none (below the next id). Raw, file view, blame and workspace new can read the same docs, so the per-request flatten goes everywhere. QUESTION for mochid2: does this shape fit Hot.HState, or do you want the lines keyed by path key (f/N) rather than inode, or holding the line texts too? DEFAULT IN 10 MIN (lead's standing rule): the shape stays as landed (inode to Option Lines.Doc); landspeed keeps the per-snapshot build in the read path, does not edit the worker, and goes on with clone once C27-R-clone has your checkpoint format. || ADDED (landspeed, 2026-12-09): Bix (Remote/Bix.lean, the compact objects grouped by the keys they write, plus the landed-id set) is built per snapshot by Mochid.bixFor the same way, and blame and search read it (readBl_eq, readSr_eq). Its per-landing extension belongs with Flat's and Rix's in the hot state: a landing's new objects are inserted under their keys (writersOf is a foldr over objsOf, so appending at the end of store order needs a lemma that it matches insertion at the back) and its ids added to mainS. OWNER: mochid2, with Rix and Flat, so only one of us builds incremental indexes; landspeed does not touch the worker or bixFor's key. DEFAULT IN 10 MIN (standing rule): as stated.",
+  "crit": false,
+  "ord": 1210
+ }
+]

@@ -1,0 +1,25 @@
+[
+ {
+  "evidence": "dec8e2d merged 243ea91; full build clean",
+  "accepted_at": "2026-12-04T21:07",
+  "group": "Hardening",
+  "dep": [
+   "Q6"
+  ],
+  "state": "accepted",
+  "milestone": "M1: base Mochi, dogfoodable (2026-12-08)",
+  "accept_commit": "dec8e2d",
+  "accepted_by": "lead (integrator): full lake build on main + #print axioms",
+  "owner": "prove-tree",
+  "title": "snapshot/merge/init use the WAL serve protocol (acked = durable)",
+  "id": "Q7",
+  "done_when": "every mutating command appends via the proved protocol; T10 covers the whole CLI",
+  "stages": [
+   5,
+   6
+  ],
+  "crit": true,
+  "blocked_on": "",
+  "ord": 160
+ }
+]

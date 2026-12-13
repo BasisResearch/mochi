@@ -1,0 +1,20 @@
+[
+ {
+  "evidence": "landspeed 2026-12-10: Mochi/Git/HistoryL.lean, the windowed import with the change label a parameter, every theorem restated and proved for any label (importWindow_twinL, importMemB_eqL, importMem_diskL, importDisk_twinL); existing definitions unchanged; gitLabel = (author name, commit subject), 'git' / 'git <hash>' when missing; mogi import --mochi uses it. get_put still proved (axioms propext, Classical.choice, Quot.sound). kitty's first 20 commits: authors and subjects as git log; tools/mogi_mochi_check.py (now also checks labels, matches changes by position): 27 changes, 0 mismatches.",
+  "group": "Agent surface (M1 round 2)",
+  "dep": [
+   "C6"
+  ],
+  "state": "done",
+  "owner": "landspeed",
+  "title": "mogi import keeps the commit subject as intent and the author name as agent",
+  "id": "C22",
+  "done_when": "imported changes show the commit subject and author name in the forge; GetPut still proved",
+  "stages": [
+   15
+  ],
+  "crit": false,
+  "blocked_on": "",
+  "ord": 380
+ }
+]

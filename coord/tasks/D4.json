@@ -1,0 +1,18 @@
+[
+ {
+  "evidence": "raised by agent-ux, 2026-12-08",
+  "group": "Evaluation",
+  "dep": [],
+  "state": "canstart",
+  "owner": "agent-ux",
+  "title": "Arm C skill (tools/agent/skill/mochi/SKILL.md) does not describe the new refusal and the dropped items",
+  "id": "D4",
+  "done_when": "skill updated after D1 is decided",
+  "stages": [
+   16
+  ],
+  "crit": true,
+  "blocked_on": "",
+  "ord": 650
+ }
+]

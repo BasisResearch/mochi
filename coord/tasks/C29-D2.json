@@ -1,0 +1,16 @@
+[
+ {
+  "owner": "lead",
+  "title": "C29: the box keeps a second copy of Lean v4.34.1 (3.0 GB) for the statement check",
+  "id": "C29-D2",
+  "group": "Proof-aware (Lean)",
+  "dep": [
+   "C29"
+  ],
+  "state": "accepted",
+  "detail": "multilean, 2026-12-09. mochi-statement-check builds with /opt/mochi-lean/leanprover--lean4---v4.34.1 (3.0 GB), next to elan's identical /root/.elan/toolchains/leanprover--lean4---v4.34.1. Every bump adds another copy, and `mochi toolchain gc` doesn't see /opt/mochi-lean. Proposal: make the check use elan's toolchain directory (or make /opt/mochi-lean/<tc> a symlink to it). That's a deploy change, so I have described it rather than doing it. Default if unanswered in 10 minutes: leave as is (3 GB per pinned Lean on a 1.4 TB-free disk). | Lead 2026-12-09: keep the /opt/mochi-lean copy (isolation is worth 3 GB on a 1.5 TB box). The nightly check uses /opt/mochi-lean too.",
+  "crit": false,
+  "blocked_on": "",
+  "ord": 1420
+ }
+]

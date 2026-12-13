@@ -1,0 +1,17 @@
+[
+ {
+  "accepted_at": null,
+  "evidence": "604; remote_test (inetd and daemon) and agent_workflow_test pass",
+  "group": "C27",
+  "dep": [],
+  "state": "done",
+  "accepted_by": null,
+  "owner": "landspeed",
+  "title": "A landing that stays open says why: open_by in mochi conflicts and in a resolve's reply (change 604)",
+  "id": "C27-R-open-why",
+  "detail": "landspeed 2026-12-12. L517 and L577 (multilean) stayed open after clean resolves (519, 520, 580). Cause: each landing's own edits to a file main had already re-created went to the dead inode and were reported dropped at landing time (F352927 coord/tasks.json, F340832 spec/lakefile.lean); a resolve must name that F id, and every resolve named only the L id. In text mode the reply showed only 'flags: clean' and exit 5. 604: every landing item lists open_by (stale, and the F ids of conflicted files it wrote, of dropped edits that include its own, of tree conflicts if it wrote the tree), proved empty exactly when the item is not open (openBy_isEmpty); mochi conflicts prints '  open on: ...' under each open landing; a resolve's reply prints 'still open: L577 (on F340832)' and has open_by in --json. remote_test has a step for it; agent_workflow_test checks it.",
+  "crit": false,
+  "blocked_on": null,
+  "ord": 1880
+ }
+]

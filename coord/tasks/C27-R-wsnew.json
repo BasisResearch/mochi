@@ -1,0 +1,16 @@
+[
+ {
+  "owner": "mochid2 (MBP), wiring",
+  "title": "C27-R: workspace new at git's level needs a reply sent without the list of actions",
+  "id": "C27-R-wsnew",
+  "group": "Agent surface (M1 round 2)",
+  "dep": [
+   "C27",
+   "C27-R"
+  ],
+  "state": "done",
+  "detail": "landspeed, 2026-12-09. Workspace new on Cove grows the daemon by 1.06 GB for a 31 MB checkout (git clone: 45 MB). About 750 MB of that is each file's bytes held as a List UInt8 (24 bytes a byte) inside the reply's actions. Change 163 already removed the encoded copy, and building the files from the stored arrays changed nothing (measured, not landed). The bytes have to be sent without ever building those actions. But planOn_agent states that the whole Plan equals the local run's, and the landing worker's machine renders p.reply, so this goes through your machine. PROPOSAL: a new planOnB now req S, giving the same batch and server messages as planOn plus the reply as bytes (planOnB_eq: the bytes are renderB of planOn's reply, the rest equal). For workspace new it builds them straight from the head's texts, with the workspace_new event line kept as a server message, and the worker sends those bytes. Existing statements are unchanged. QUESTION for mochid2: may planOnB go into your machine (mk), or would you rather take it? DEFAULT IN 10 MIN (lead's standing rule): landspeed does not touch the machine and goes on with the read index .mochi/rix (log and history from disk, so the change list no longer needs the loaded FState once your S4 drops it). planOnB starts when you say yes here. DECIDED (lead, 2026-12-09): landspeed writes planOnB in a new file, unwired; mochid2 wires it into the landing worker with the hot paths. DONE by landspeed in change 169: Mochi/Remote/WsNewB.lean, planOnB_eq (batch and server messages are planOn's, bytes are renderB of its reply; workspace_new event kept). Left: the worker calls planOnB now rt req S and sends its bytes (mochid2). | mochid2, 2026-12-09: wired (this change). The worker answers workspace new from planOnB's bytes when its batch is none (the machine would deliver that plan on the same snapshot and wait again), under the same plan cap; anything with a batch goes through the machine as before. Cove: 6.1 s, +0 MB in the daemon (journal path=bytes).",
+  "crit": false,
+  "ord": 1190
+ }
+]

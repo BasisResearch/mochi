@@ -1,0 +1,10 @@
+[
+ {
+  "title": "Decide: E2 (PFR) first real pair: scope and timing",
+  "id": "D7",
+  "detail": "e2-pfr (change 83) proposes pfr-s1 (32 blueprint nodes, 41 theorems, 486 proof lines): about 8-20M tokens per run, 14-35% of the week per run, so a pair will not fit before the reset on 2026-12-13. A smaller slice of 8-10 easy obligations costs about 3-5M (5-9%) per run. Also open: run arm A dry run (~0.9M, ~1.5%) after the reset; whether the protocol says claim one obligation at a time (in the dry run a1 claimed all three). Leakage: PFR proofs are public, recorded in every task file.",
+  "state": "accepted",
+  "decision": "Kiran, 2026-12-08: \"let us pick a slice of 3 hard lemmas? git vs mochi. use one of the other profiles <10% usage cap. idk about the choice for protocol say claim one lemma at a time - realistic of agents using mochi\". Lead reading: one pair (git arm A, Mochi arm C) on 3 hard PFR lemmas, run on a different account from E1 with a 10% cap of that account; no claim-one-at-a-time rule, agents use the queue as they would.",
+  "ord": 730
+ }
+]

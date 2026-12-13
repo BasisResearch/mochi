@@ -1,0 +1,22 @@
+[
+ {
+  "accepted_at": "2026-11-15T19:30",
+  "evidence": "d7f034a",
+  "group": "Merge theory (proved)",
+  "dep": [],
+  "state": "accepted",
+  "milestone": "M1: base Mochi, dogfoodable (2026-12-08)",
+  "accept_commit": "d7f034a",
+  "accepted_by": "lead (integrator): full lake build on main + #print axioms",
+  "owner": "prove-* team",
+  "title": "Lines: graggle ⇔ serial spec (graggle_iff_spec)",
+  "id": "Q1",
+  "done_when": "no sorry, std axioms, 111k brute-force histories agree",
+  "stages": [
+   2
+  ],
+  "crit": true,
+  "blocked_on": "",
+  "ord": 10
+ }
+]

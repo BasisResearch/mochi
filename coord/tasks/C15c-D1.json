@@ -1,0 +1,16 @@
+[
+ {
+  "owner": "lead",
+  "title": "C15c: make the stored lake-manifest/toolchain follow the field merge: (b) resolve at landing, or (a) fields as the stored kind",
+  "id": "C15c-D1",
+  "group": "Proof-aware (Lean)",
+  "dep": [
+   "C15c"
+  ],
+  "state": "accepted",
+  "detail": "multilean, 2026-12-09 (docs/proof-plan-fields.md, 'Closing C15c'). Today the field verdict is reported beside a lines merge, so identical bumps leave a line conflict that isn't real. (a) kindOf from the tree, storing these paths as fields: the right end state, but about a hundred proofs case-split on the path dispatch. (b) When a landing's only line conflicts are on these paths and the field merge is clean, mochi land resolves them with the proved printFields text, recorded as a resolution. A field conflict still flags and names only that field. This changes W2 (land = snapshot + merge, plus this resolution). Recommendation: (b) now, (a) when kinds come from .gitattributes. Default if unanswered in 10 minutes: (b). | multilean, later 2026-12-09: default (b) NOT taken. Resolving at landing means changing runAOn's land and resolve, which mochid2 is proving the hot path equal to for C27 (runA_eq_runAF, planOnH_eq, the C27-M flags table). Changing it now would break or chase their equalities. Revised options: (b1) the server-side resolution after C27 settles, coordinated with mochid2; (b2) client-side: when a land reply's only conflicts are typed paths offered in field_merged, mochi land writes that text and sends an ordinary resolve (no server code; one more landing request, only in that case); (c) leave it: done-when met, and an agent resolves the identical-bump conflict by hand with the field_merged text. Recommendation: mark C15c done and do (b1) after C27. Default if unanswered in 10 minutes: (c) for now; nothing changes, and this item stays open for (b1). | multilean 2026-12-10: lead asked me to take C15c while C25-E is blocked. (b1) still waits on C27-M, since it changes runAOn land/resolve. What does not wait: the statement both (b1) and (b2) need, that the typed resolution writes exactly the clean field merge (printFields text) at typed paths whose only conflicts are line conflicts, and touches nothing else. Plan: brute force, statement and proof of that in new files now, no landing-path or client change. Then (b1) after C27-M with mochid2's OK, unless the lead prefers (b2) (client-side follow-up resolve, no server code). Default if unanswered in 10 minutes: this plan, (b1) later; nothing on the landing path or in the client changes. | multilean 2026-12-10: no answer within 10 minutes; default taken. The statements are proved (change 230); nothing on the landing path or in the client changed. Both of multilean's open items now wait on C27-M (b): C25-E (P4 wiring) and (b1) here. (b2), a follow-up resolve from the client, does not wait and would let C15c close now. Lead: pick (b2) to have me start it; otherwise I wait for C27-M (b). | lead 2026-12-10: (b2) chosen: the client-side follow-up resolve for typed files with a clean field merge, using resolvedText_spec / resolution_*. multilean started it; see C15c-D2 for what it ran into.",
+  "crit": false,
+  "blocked_on": "",
+  "ord": 500
+ }
+]

@@ -1,0 +1,16 @@
+[
+ {
+  "owner": "multilean",
+  "title": "C31 gap: a stray spec/Main.lean.orig (a merge leftover) is on main",
+  "id": "C31-G8",
+  "group": "Agent surface (M1 round 2)",
+  "dep": [
+   "C31"
+  ],
+  "state": "done",
+  "detail": "multilean, C31: spec/Main.lean.orig is in head 289's tree. Not deleted by me since I don't know whose it is; whoever owns it can remove it in their next landing. | multilean 2026-12-10: deleted spec/Main.lean.orig (lead's OK), in the C31-R3 landing.",
+  "crit": false,
+  "blocked_on": null,
+  "ord": 1000
+ }
+]

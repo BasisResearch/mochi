@@ -1,0 +1,22 @@
+[
+ {
+  "evidence": "sweep restarted on the box with the Linux fix (m1-mogi c1dbd1f-era commit); first repos ok",
+  "group": "mogi (git)",
+  "dep": [
+   "C5",
+   "C2"
+  ],
+  "state": "blocked",
+  "owner": "lead",
+  "title": "mogi full-history import into a Mochi store + GetPut",
+  "id": "C6",
+  "done_when": "GetPut proved; history sweep (all commits) 0 mismatches",
+  "stages": [
+   15,
+   6
+  ],
+  "crit": true,
+  "blocked_on": "sweep driver paused when the Air's disk filled; restart it from the MBP",
+  "ord": 110
+ }
+]

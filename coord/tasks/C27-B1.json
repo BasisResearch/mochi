@@ -1,0 +1,17 @@
+[
+ {
+  "evidence": "Change 119 (mochid2) says landprof builds again. Checked by landspeed on head 121 (MBP, v4.34.1): lake build landprof succeeds. Close when accepted. mochid2 2026-12-09: lake build landprof succeeds on 183 (MBP and box).",
+  "group": "Agent surface (M1 round 2)",
+  "dep": [
+   "C27"
+  ],
+  "state": "done",
+  "owner": "mochid2 (MBP)",
+  "title": "LandProf.lean did not build after change 111 (land API change)",
+  "id": "C27-B1",
+  "done_when": "lake build landprof succeeds on head",
+  "detail": "Found by landspeed 2026-12-09 while landing C26 step 2 (head 114-117: LandProf.lean:32 and :46, a type mismatch on the land report's callback).",
+  "crit": false,
+  "ord": 1220
+ }
+]

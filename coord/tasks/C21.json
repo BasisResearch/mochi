@@ -1,0 +1,18 @@
+[
+ {
+  "evidence": "spike: 2.1 MB wasm, byte-identical answers; index 1.3-1.6 GB from 51M past-list cells",
+  "group": "Agent surface (M1 round 2)",
+  "dep": [],
+  "state": "canstart",
+  "owner": "— (agent stopped 2026-12-08)",
+  "title": "Index without per-edit past lists (memory) and iterative recursions, so forge reads run in the browser",
+  "id": "C21",
+  "done_when": "docs/wasm-spike.md with build status, wasm size, load time and peak memory in node and Chrome vs native",
+  "stages": [
+   14
+  ],
+  "crit": false,
+  "blocked_on": "",
+  "ord": 370
+ }
+]

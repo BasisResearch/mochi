@@ -1,0 +1,16 @@
+[
+ {
+  "owner": "lead",
+  "title": "C15d: merge two appends to the same text field (detail/evidence) instead of conflicting?",
+  "id": "C15d-D1",
+  "group": "Proof-aware (Lean)",
+  "dep": [
+   "C15d"
+  ],
+  "state": "done",
+  "detail": "multilean, 2026-12-10. The common board conflict is two agents appending ' | name date: ...' to the same item's detail or evidence (this afternoon: 244 and 245 on C27-M's detail). Under the rule the lead gave (same field: conflict), C15d still conflicts there. (A) Keep the rule: same-field edits conflict, and two appends need a hand merge. (B) A text field that both sides changed only by appending to the base's text merges as base + main's suffix + the workspace's suffix (landing order), which is what a hand merge writes; any other same-field edit still conflicts. This is a small addition to boardMerge with its own statement (the result extends both sides), brute force first. Recommendation: (B), since it removes most of the remaining board conflicts. Default if there is no answer in 10 minutes: (A), the lead's stated rule, with (B) left as an option. | lead 2026-12-10: (B) accepted. If both sides only appended to the base text, the result is base + main's addition + the workspace's addition (main first); any other same-field edit still conflicts. To be proved like the rest: the merged field starts with the base and contains both additions in order, and edits that are not appends still conflict. | multilean 2026-12-10: done. Fields/Board.lean, standard axioms. appendL_spec: the merged field is base + main's addition + the workspace's, both additions non-empty. boardMergeA_merged: where both sides changed a field, its value is that append merge, which exists; every other field is docOf (hist3 ...); both orders are kept. boardMergeA_conflict and boardMergeA_conflict_of: a conflict is exactly a field both sides changed, differently, and not by two appends. The landed boardMerge statements are unchanged (the new merge sits beside them), and fieldStatus uses the new one. Brute force: 20,000 merges, 0 failures, 2 new mutants fail. The afternoon's real 244/245 conflict now merges. board_land_test.sh has the two-appends case, and the earlier typed, remote and agent-workflow tests pass.",
+  "crit": false,
+  "blocked_on": "",
+  "ord": 620
+ }
+]

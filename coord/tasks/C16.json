@@ -1,0 +1,22 @@
+[
+ {
+  "evidence": "live: GitHub-style forge, highlighting, provenance gutter, outlines, proofs page (mochi:18, 20, 21) | landspeed 2026-12-10 takes C16 (lead approved): first a fast path for the site query (`mochi forge site` did not finish in 28 min on a 1,000-landing kitty prefix; Mochi's own page build takes 7-13 min at 13 GB), then the formalization tab from Mochi's own repo. | step 1 (landspeed): `mochi forge site` answers with `siteJF`, proved equal to `siteJ` (`siteJF_eq`, `serveSiteCF_eq`; `reachA_eq`: breadth-first past = `reachB`). 1k kitty prefix: >28 min -> 107 s; Mochi's store copy: 172 s (replay 53 s, diffs 59 s, history 30 s: next). | step 2 (landspeed): `siteJG` (written paths as sets, line ops grouped by path), `siteJG_eq` = `siteJ`. Mochi's store copy: old binary 349 s -> 120 s, output byte-identical (20-commit kitty store too). Left: the replay for landing flags, 52 s. The Proofs tab is live and computed from Mochi's own store (41 dirs, 6,379 theorems, 0 sorry, shell files listed) - but see C16-Q-shell. | landspeed: landing flags wait for mochid2's C27-M (b) table (lead 2026-12-10); C16-R-scale deferred until needed (lead).",
+  "group": "Agent surface (M1 round 2)",
+  "dep": [
+   "C8",
+   "C17"
+  ],
+  "state": "active",
+  "owner": "landspeed",
+  "title": "mochi.kirancodes.me as the forge: live forge views of Mochi repos, plus tabs for experiment progress and formalization progress (Mochi's own repo imported via mogi: theorems, sorries, deps, TCB from forge/C9 queries)",
+  "id": "C16",
+  "done_when": "site serves forge answers for live repos; formalization tab computed by Mochi from its own repo (dogfood), not hand-maintained",
+  "stages": [
+   12,
+   13
+  ],
+  "crit": false,
+  "blocked_on": "",
+  "ord": 330
+ }
+]

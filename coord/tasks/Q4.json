@@ -1,0 +1,24 @@
+[
+ {
+  "accepted_at": "2026-11-15T21:20",
+  "evidence": "18f44e6",
+  "group": "Merge theory (proved)",
+  "dep": [
+   "Q1"
+  ],
+  "state": "accepted",
+  "milestone": "M1: base Mochi, dogfoodable (2026-12-08)",
+  "accept_commit": "18f44e6",
+  "accepted_by": "lead (integrator): full lake build on main + #print axioms",
+  "owner": "prove-store",
+  "title": "Store: pushouts + snapshot refinement (head_eq_content)",
+  "id": "Q4",
+  "done_when": "union_isPushout, head_eq_content proved",
+  "stages": [
+   4
+  ],
+  "crit": true,
+  "blocked_on": "",
+  "ord": 40
+ }
+]

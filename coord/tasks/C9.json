@@ -1,0 +1,24 @@
+[
+ {
+  "evidence": "051e032 index = f(log) proved; d351054 routed through store protocol; merged 12-05, full build clean",
+  "accepted_at": "2026-12-04T22:33",
+  "group": "Agent surface (M1 round 2)",
+  "dep": [
+   "C2"
+  ],
+  "state": "accepted",
+  "milestone": "M1: base Mochi, dogfoodable (2026-12-08)",
+  "accept_commit": "051e032",
+  "accepted_by": "lead (integrator): full lake build on main + #print axioms",
+  "owner": "m1-search (MBP)",
+  "title": "Search beyond the filesystem: decls, provenance, proof deps",
+  "id": "C9",
+  "done_when": "index = f(log) theorem; queries answered from the index",
+  "stages": [
+   14
+  ],
+  "crit": false,
+  "blocked_on": "",
+  "ord": 190
+ }
+]

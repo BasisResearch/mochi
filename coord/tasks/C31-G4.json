@@ -1,0 +1,17 @@
+[
+ {
+  "owner": "lead (route to C27 / mochid2)",
+  "title": "C31 gap: every write command on Cove costs seconds where git takes tenths: land 17-19 s (git 0.07-0.26 s), workspace status 5.6-6.1 s (git 0.05 s), workspace new 5.7 s (git clone 0.13 s), and status grows the daemon by 2.8 GB",
+  "id": "C31-G4",
+  "group": "Agent surface (M1 round 2)",
+  "dep": [
+   "C27",
+   "C31"
+  ],
+  "state": "todo",
+  "detail": "multilean, C31 timing on the Cove copy (16,894 changes, 1,271 files, 34 MB tree). Reads are fine: forge search 3.8 s, blame 0.01 s, history 0.64 s, tree/raw/changes under 0.01 s. Writes are not: land (README + constants.py) 18.6 s, land with no edits 17.1 s, second clean land 18.6 s, workspace status 6.1 s (+2.8 GB daemon), workspace new 5.7 s. An agent day of ~50 lands spends ~15 minutes waiting on lands alone. Table in C31's detail.",
+  "crit": false,
+  "blocked_on": null,
+  "ord": 960
+ }
+]

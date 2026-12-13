@@ -1,0 +1,21 @@
+[
+ {
+  "evidence": "",
+  "group": "Proof-aware (Lean)",
+  "dep": [
+   "C15"
+  ],
+  "state": "done",
+  "owner": "multilean (MBP)",
+  "title": "Build-graph read sets: a change's read set includes the modules its built files import (from Lake's dependency graph), so a stale flag fires when an imported module changed",
+  "id": "C15b",
+  "done_when": "land records module imports from lake as reads; a change whose imported module changed on main is flagged, proved sound against the import graph; tested on Mochi's spec/",
+  "stages": [
+   8
+  ],
+  "detail": "multilean 2026-12-10: everything but the graph source was done (change 43: closure, graph_flagged, land_graph_sound), but the graph came only from tools/lake_imports.py, which nobody ran and Cove's agents do not have. Now land/resolve read it from the headers when there is no .mochi/imports (Agent/HeaderGraph.lean; headerGraph_cover). On spec/ it matches Lake's graph exactly (1,653 edges, header_graph_check.sh), and graph_reads_spec_test gives the same 246-file read set. Needs a deploy (client side). Decision C15b-D1. | 2026-12-10: the land report names the import chain behind a stale build read (stale_via; importChain_sound). | 2026-12-10 done: the header graph client is deployed (build 349); production lands report it, e.g. change 365: 'build graph: 354 imported file(s) added to the read set'. Narrowing the extra stales is C25-E.",
+  "crit": false,
+  "blocked_on": "",
+  "ord": 470
+ }
+]

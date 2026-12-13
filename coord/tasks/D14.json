@@ -1,0 +1,19 @@
+[
+ {
+  "accepted_at": "2026-12-09",
+  "group": "Evaluation",
+  "dep": [
+   "E2"
+  ],
+  "state": "accepted",
+  "decision": "Kiran, 2026-12-09: \"let's run arm c please I approve\". Option (a): arm C at the same 2.25M cap; basis may reach about 34%.",
+  "accepted_by": "lead",
+  "owner": "Kiran",
+  "title": "Decide: E2 arm C would take basis past the 30% stop",
+  "id": "D14",
+  "done_when": "Kiran picks (a), (b) or (c)",
+  "detail": "Arm A ran on basis: stopped at its 2.25M token cap with 2 of 3 PFR lemmas closed (chain_rule′ still sorry). The pair has spent 2.77M; basis went from about 21% to 28% (dashboard 2026-12-09 06:43 UTC), about 0.4M tokens a point. Arm C at the same 2.25M cap would take basis to about 33-34%. Options: (a) run arm C at 2.25M and accept about 34%; (b) stop the pair here and report arm A only; (c) rerun both arms later with a cap that lets them finish (4-6M each, about 12-15 points each) on kirang01 or after basis resets on Dec 14.",
+  "crit": true,
+  "ord": 1280
+ }
+]

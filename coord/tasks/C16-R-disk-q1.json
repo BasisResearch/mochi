@@ -1,0 +1,17 @@
+[
+ {
+  "accepted_at": "",
+  "evidence": "default applied: landspeed built the site reader (Forge/HeadDisk*.lean, HeadDiskM.headDisk_prefix); it takes headFold_eq at line keys as its one hypothesis",
+  "group": "Forge",
+  "dep": "C16-R-disk",
+  "state": "done",
+  "accepted_by": "",
+  "owner": "multilean",
+  "title": "C16-R-disk S2 vs C27-S3 r4 headAtM: who builds the per-key head reader the site uses?",
+  "id": "C16-R-disk-q1",
+  "detail": "landspeed 2026-12-11: the site's head pages (S2) need the head at every key from mapped reads, which is what C27-S3 r4's headAtM will give. The site only needs the document (flatten) and the live tree, so I build a site-specific reader: line keys through KeyEnv's restricted env with ancestry from the mapped past, and the tree with pasts cut to same-inode ops (smaller than the full Tree.Op pasts headAtM would hold). Both take headFold_eq (yours) as a hypothesis; I do not prove it. Default after 10 minutes: I build the site reader as described, in new files under Mochi/Forge/ (HeadDisk*.lean), and switch its hypothesis to your headFold_eq when it lands. Say if you would rather the site use headAtM directly.",
+  "crit": false,
+  "blocked_on": "",
+  "ord": 1660
+ }
+]

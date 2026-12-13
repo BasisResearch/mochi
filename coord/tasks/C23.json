@@ -1,0 +1,22 @@
+[
+ {
+  "evidence": "agents land their own work in Mochi: e1-claude 10, 22; m1-search 16; c16 18-21; agent-ux 23-25; lead 8-14; box deploys from Mochi head; clients rebuilt from Mochi head",
+  "group": "Agent surface (M1 round 2)",
+  "dep": [
+   "C18",
+   "C19"
+  ],
+  "state": "active",
+  "owner": "lead",
+  "title": "The fleet develops in Mochi: every agent works in a Mochi workspace from mochi.kirancodes.me and lands with mochi land --remote; no git merges",
+  "id": "C23",
+  "done_when": "every new agent task starts from mochi workspace new --remote and lands through mochid; per-agent landings, stale flags and conflicts show in the forge; GitHub only receives the hourly mirror",
+  "stages": [
+   11,
+   13
+  ],
+  "crit": true,
+  "blocked_on": "",
+  "ord": 390
+ }
+]

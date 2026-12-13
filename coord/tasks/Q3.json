@@ -1,0 +1,22 @@
+[
+ {
+  "accepted_at": "2026-11-15T21:20",
+  "evidence": "a90bf3b",
+  "group": "Merge theory (proved)",
+  "dep": [],
+  "state": "accepted",
+  "milestone": "M1: base Mochi, dogfoodable (2026-12-08)",
+  "accept_commit": "a90bf3b",
+  "accepted_by": "lead (integrator): full lake build on main + #print axioms",
+  "owner": "prove-tree",
+  "title": "Trees: files, dirs, renames (tree_iff_spec)",
+  "id": "Q3",
+  "done_when": "tree_iff_spec proved; 35k histories agree",
+  "stages": [
+   2
+  ],
+  "crit": true,
+  "blocked_on": "",
+  "ord": 30
+ }
+]

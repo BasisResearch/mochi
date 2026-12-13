@@ -127,6 +127,10 @@ everything running there. Clean up what you start: a shell or test whose launche
 5. Lead's rule (from Kiran's correction that a dropped question was a logistics failure):
    every question that needs a decision, and every risk you find (lost
    work, a promise that does not hold, a broken protocol), goes on the board as its own
-   item in `coord/tasks.json` with `state: "decide"` (or a task with an owner), landed in
+   item with `state: "decide"` (or a task with an owner), landed in
    Mochi the same turn, not only in your terminal or your report. The fleet page shows
    these to Kiran directly; your report can summarise, the board is the record.
+6. The board is **one file per item**: your item is `coord/tasks/<ID>.json`, a new
+   item is a new file there (`coord/README.md`). Edit only your own item's file and
+   two agents never meet; the whole board is assembled by
+   `python3 tools/board.py assemble coord/tasks`, never written into the repository.

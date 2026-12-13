@@ -1,0 +1,16 @@
+[
+ {
+  "id": "C27-T-mirror-route",
+  "dep": [
+   "C27-T"
+  ],
+  "group": "C27",
+  "owner": "lead",
+  "state": "todo",
+  "crit": true,
+  "blocked_on": "",
+  "title": "Published731 mirror sync returns404; mapped reader is not an installed workflow",
+  "detail": "Real mochi mirror sync on the731 copy returned404;704 also failed. Earlier light production mirror-log GET at09:23UTC returned404/10bytes. Published client bundle lacks adjacent mread. Default: use measured remote CLI reads and retain failed sync, with no standalone reader substituted as deployed evidence. Wire existing proved route and package reader, then rerun.",
+  "ord": 2110
+ }
+]

@@ -139,7 +139,13 @@ if len(sys.argv) > 1 and sys.argv[1] == "runs":
         print(json.dumps(res, indent=1))
     sys.exit(0)
 
-tasks = json.load(open(HERE / "tasks.json"))
+# The board is one file per item (coord/tasks/<ID>.json); tools/board.py assembles it.
+# No .pyc beside it: Mochi lands every file in a workspace, so a generated one
+# would be landed by whoever renders next.
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(REPO / "tools"))
+import board as board_tool                                    # noqa: E402
+tasks = board_tool.assemble(str(HERE / "tasks"))
 acc = [dt.datetime.fromisoformat(t["accepted_at"]).astimezone() for t in tasks
        if t.get("crit") and t.get("accepted_at")]
 last_acc = max(acc) if acc else None

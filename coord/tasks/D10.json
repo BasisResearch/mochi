@@ -1,0 +1,16 @@
+[
+ {
+  "accepted_at": "2026-12-09",
+  "group": "Evaluation",
+  "state": "accepted",
+  "decision": "Kiran, 2026-12-08: the E2 risks are fine, except slow landings: \"Mochi should be blazing fast\". That became C26.",
+  "accepted_by": "lead",
+  "owner": "Kiran",
+  "title": "Decide: risks of the E2 pair (D7) to accept or change before it runs",
+  "id": "D10",
+  "done_when": "Kiran accepts or changes (1)-(5)",
+  "detail": "(1) Tokens per week-% on the second account are unknown until measured; on E1's account 1% = about 0.57M weighted. e2-pfr stops at 9 points above the week figure at the start (the status line's figure is coarse and lags) and at 5.5M weighted tokens, whichever comes first. (2) Leakage: PFR's proofs are public and the dry run's agent reproduced three in two minutes; recorded in every task and outcome. (3) Arm C's W4 landing runs `mochi refresh` before the facts gate (as arm A's land rebases); without it a merged landing shows false theorems_lost/new_axioms flags. This is a harness choice not in PREREG; accept as an amendment or say to drop it. (4) Each arm C landing spends about 2.5 min elaborating (leanfacts), which arm A does not; it counts in wall time. (5) Arm A's dry run (about 0.9M) runs first only if the pair's estimate still fits the 10%.",
+  "crit": false,
+  "ord": 760
+ }
+]

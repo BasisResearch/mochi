@@ -1,0 +1,27 @@
+[
+ {
+  "evidence": "mochi:7 (P4, P5 DeclS1Span + both assumptions closed, P6 sorry queue)",
+  "accepted_at": "2026-12-07",
+  "group": "Proof-aware (Lean)",
+  "dep": [
+   "C1",
+   "C9"
+  ],
+  "state": "accepted",
+  "milestone": "M1: base Mochi, dogfoodable (2026-12-08)",
+  "accept_commit": "mochi:7 (P4, P5 DeclS1Span + both assumptions closed, P6 sorry queue)",
+  "accepted_by": "lead: full build + impl_check on MBP, deployed",
+  "owner": "m1-forge (MBP)",
+  "title": "P4 proof-irrelevant merge, P5 declaration-level read sets, P6 sorry obligations as a claimable work queue (agents claim/release obligations), through the landing engine",
+  "id": "C14",
+  "done_when": "each property proved against the spec and exposed via land/forge; brute-force evidence first",
+  "stages": [
+   1,
+   8,
+   9
+  ],
+  "crit": true,
+  "blocked_on": "",
+  "ord": 260
+ }
+]

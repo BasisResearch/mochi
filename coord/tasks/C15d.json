@@ -1,0 +1,17 @@
+[
+ {
+  "owner": "multilean (MBP)",
+  "title": "Typed field merge for coord/tasks.json: a per-task-id merge, so concurrent board edits by different agents land clean",
+  "id": "C15d",
+  "group": "Proof-aware (Lean)",
+  "dep": [
+   "C15c",
+   "C27-P2"
+  ],
+  "state": "done",
+  "detail": "lead 2026-12-10: coord/tasks.json conflicts on most busy afternoons, which leaves main with several heads; that is now production's main memory risk (mochid2's C27-P2). Reuse C15c's fields machinery (Fields kind: Op key val past, docOf, cleanB, conflictKeys; the typed land path and printFields). Plan: tasks.json as a typed file whose keys are (task id, field) and whose order is the list order. Edits to different tasks, or to different fields of one task, merge clean; two edits to the same field of the same task still conflict. Added tasks keep their writer's position. Printing keeps the board format (json.dumps indent=1, ensure_ascii=False, trailing newline), so the merged bytes are what a hand merge would write. Brute force first over random concurrent board edits, then the proofs (docOf_hist3 gives the per-key merge), then the land-path wiring and an end-to-end test with two agents editing the board. | lead 2026-12-10: take it now, before C25-E. | multilean 2026-12-10: server and client done, see docs/proof-plan-fields.md (C15d). Fields/Board.lean, standard axioms: readBoard_print (a read board prints back byte for byte; other layouts are merged as lines), boardMerge_merged (the merge reads back; its fields are docOf (hist3 ...) at every key; both sides' task orders are kept as sublists, main's new tasks first), boardMerge_conflict and boardMerge_conflict_of (a conflict is exactly a field both sides changed, differently). Wired with no signature changes: typedFields reads the board; fieldStatus takes it when both sides changed it and adds the merge to field_merged; text replies say 'field merge: coord/tasks.json merges cleanly by field'. Client: the reply route of typedFollowUp (retry as --json, plan, refresh, write, resolve). Brute force: board_merge_check.py, 20,000 merges, 0 failures, 3 mutants fail, and the Lean merge agrees on 300 cases. tools/board_land_test.sh and the earlier typed, remote and agent-workflow tests pass. A merged landing on a copy of the real board took 0.6 s. Left: the client's automatic resolve needs C15c-R2 (the retried reply's field report). Until then a board conflict stays open as today, though the reply says it merges and --json carries the merge. With R2 simulated in a throwaway copy, the end-to-end test resolves by itself. Needs a deploy (server and clients). | multilean 2026-12-10: done. With C15c-R2 (282) the client's automatic resolve works: board_land_test.sh's two-new-tasks case is 'resolved by the reply route' and main's board is the field merge (head 351, change 352). On production it is off until C27-P3 (MOCHI_TYPED_RESOLVE=0).",
+  "crit": false,
+  "blocked_on": "",
+  "ord": 600
+ }
+]

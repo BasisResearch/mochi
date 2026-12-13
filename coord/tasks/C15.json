@@ -1,0 +1,19 @@
+[
+ {
+  "group": "Proof-aware (Lean)",
+  "dep": [
+   "C2"
+  ],
+  "state": "active",
+  "owner": "lead (split into C15a-c)",
+  "title": "Shared Lake build cache (.olean etc.) as derived data keyed by input hashes",
+  "id": "C15",
+  "done_when": "cache = f(log) theorem; agents' workspaces reuse builds; measured speedup on a Lean repo",
+  "stages": [
+   10
+  ],
+  "crit": false,
+  "blocked_on": "",
+  "ord": 270
+ }
+]

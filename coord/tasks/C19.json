@@ -1,0 +1,24 @@
+[
+ {
+  "evidence": "mochi:7 (a 20,723-edit landing in 26 s through mochid, was >10 min)",
+  "accepted_at": "2026-12-07",
+  "group": "Agent surface (M1 round 2)",
+  "dep": [
+   "C18"
+  ],
+  "state": "accepted",
+  "milestone": "M1: base Mochi, dogfoodable (2026-12-08)",
+  "accept_commit": "mochi:7 (a 20,723-edit landing in 26 s through mochid, was >10 min)",
+  "accepted_by": "lead: full build + impl_check on MBP, deployed",
+  "owner": "land-perf (MBP, second)",
+  "title": "land-perf: large landings in seconds (fast span table, @[csimp] decl reads), refinement kept",
+  "id": "C19",
+  "done_when": "landing main 3ba20be on the live store < 30 s; full build + impl_check + agent_workflow_test + remote_test green; merged with m1-mochid, m1-forge, read-slice",
+  "stages": [
+   7
+  ],
+  "crit": false,
+  "blocked_on": "",
+  "ord": 350
+ }
+]

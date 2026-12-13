@@ -1,0 +1,15 @@
+[
+ {
+  "owner": "Kiran",
+  "title": "C27: may the daemon's landing reply be proved a refinement on built stores rather than equal to runA?",
+  "id": "C27-D",
+  "group": "Agent surface (M1 round 2)",
+  "dep": [
+   "C27"
+  ],
+  "state": "decide",
+  "detail": "mochid2, 2026-12-09. The landing report without the replay (reportDataF) agrees with the engine's only on stores built by mochi commands (the Twin invariant: the fast head is faithful to the reference content), not on every FState. So it cannot be swapped in with @[csimp] under runA_eq_runAF and runAOnF_eq, which are unconditional equalities. Using it needs a new path (landReplyOfF, landCheckedOnF, runAOnF2, agentOn on it) with new theorems: its replies equal runA's whenever Twin holds (reportDataF_spec + reportData_spec), and the daemon keeps Twin. No existing statement changes, but what the deployed binary is proved to do moves from 'equal to runA on every input' to 'equal to runA on stores built by mochi commands', which is every store mochid serves. The alternative (keep the unconditional equality) keeps the replay, which does not fit Cove (more than 54 GB). Recommendation: allow the refinement. Waiting on Kiran before wiring it in.",
+  "crit": true,
+  "ord": 910
+ }
+]

@@ -1,0 +1,17 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-childcap",
+  "title": "The planning child's memory cap is on address space, not memory used: a child that reserves is refused like one that uses, and the daemon reserves about 5x its RSS",
+  "owner": "gates",
+  "state": "done",
+  "blocked_on": "",
+  "dep": [],
+  "crit": true,
+  "detail": "gates 2026-12-13, from the lead's 05:59 refusal of a wl2 land (--land-mem-mb 40000, 'exceeded the memory cap while being planned (in a child)', while the request line says path=hot rss_start_mb=5635 peak_mb=6846 grow_mb=1210: the parent grew only 1.2 GB). HOW THE CAP IS MEASURED, read from spec/c/mochid_fork.c: limit_as() opens /proc/self/statm in the forked child, parses the FIRST field and sets RLIMIT_AS to that plus --land-mem-mb. Field 1 of statm is `size`, the total program size, i.e. VmSize -- NOT field 2, `resident`. So the lead's first hypothesis is ruled out: it is not counting pages shared with the parent as the child's, and the growth is measured correctly from the fork point. BUT IT IS STILL THE WRONG QUANTITY: RLIMIT_AS caps ADDRESS SPACE, which on this workload runs about five times the memory actually used. Measured on a production copy while a landing planned and then replanned, sampling /proc/<pid>/status for the daemon and every planning child every 0.5 s: parent peak VmSize 23,430 MB against peak VmRSS 4,624 MB; child peak VmSize 23,430 MB against peak VmRSS 4,837 MB; and the widest single child sample was VmSize 23,430 MB with VmRSS 4,401 MB, i.e. 19,030 MB reserved and never touched. So a child refused at 40 GB has reserved 40 GB of address space, which on this ratio is roughly 8 GB of real use -- and the parent growing 1.2 GB during the 05:59 replan is consistent with exactly that. A refusal at this cap is therefore not evidence that a plan needed 40 GB of memory. WHAT I DID NOT SHOW: I did not reproduce the refusal (my copy's replan did not trip 40 GB), so the above is the mechanism and the ratio, not the incident itself. The cheap way to close it is one log line: record the child's VmSize and VmRSS when the cap trips, which the journal does not carry today. DECISION WANTED: cap on something that tracks memory used rather than reserved. The repo already has the right metric elsewhere -- planner's poolsweep measures the round's cgroup memory.current and says so explicitly ('shared pages counted once, which is what MemoryMax enforces'). Options: put each planning child in its own cgroup with memory.max; or keep RLIMIT_AS but set it from a measured reserve-to-use ratio rather than treating it as a memory budget; or watchdog the child's RSS. Whichever is chosen, --land-mem-mb's name and docs/mochid.md should stop calling it a memory cap while it is an address-space cap, because that is what made the 05:59 line hard to read.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "",
+  "ord": 2210
+ }
+]

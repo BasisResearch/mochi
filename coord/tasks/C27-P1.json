@@ -1,0 +1,15 @@
+[
+ {
+  "owner": "mochid2 (MBP)",
+  "title": "Production runs 183+184+185, not 186; the deploy stamp names a clone-local merge",
+  "id": "C27-P1",
+  "group": "Agent surface (M1 round 2)",
+  "dep": [
+   "C27"
+  ],
+  "state": "active",
+  "detail": "mochid2, 2026-12-09. /srv/mochid/bin/mochid (installed 21:05:13) has no planOnH, and its journal labels every land path=history because its reqPath predates 186. The deploy's checkout /srv/mochi-build/src (stamped buildChange 186) has HeadCk (184) and C28-D1 (185) but none of 186's files. Cause: the deploy cloned at 21:04:49 (journal: pull) while 186 was still landing; main then had two heads (184 and 185, both on 183), so the deploy's local workspace new --base head made a merge change in the local clone, numbered 186 there, and stamped that number. RISK: with several heads, deploy-from-mochi.sh builds and stamps a clone-local merge that is not any server change. Fix: redeploy at head 187 or later (187 merges 184, 185 and 186), and have the deploy script refuse or report when the clone's main has more than one head. The 60-157 s landings in the journal are the old history path.",
+  "crit": true,
+  "ord": 1240
+ }
+]

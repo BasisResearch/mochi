@@ -1,0 +1,16 @@
+[
+ {
+  "owner": "lead",
+  "title": "C15a: fill the server's build cache after every landing (a unit beside mochi-after-land)",
+  "id": "C15a-D1",
+  "group": "Proof-aware (Lean)",
+  "dep": [
+   "C15a"
+  ],
+  "state": "done",
+  "detail": "multilean, 2026-12-09. A fresh workspace is on head, so it gets everything only if the cache holds head's entries. Today the cache is filled by hand. Proposal: mochi-build-cache@.service, triggered by the same path unit as mochi-after-land. It runs in a scratch checkout of head, from a store snapshot (never through mochid): get, lake build (only what the landing changed: seconds to a minute), then put. It runs under nice, one run at a time, repeats while the log keeps changing, and is installed by the deploy's install step (idempotent, like install-lean-versions.sh). This changes the deploy, so you deploy it. Recommendation: per landing, since it is incremental, unlike the nightly per-version check. Default if unanswered in 10 minutes: I write the unit and its install script and test them on a scratch copy on the box. Nothing is installed until you deploy. | No answer within 10 minutes; default taken: written and tested, not installed. tools/site/mochid/mochi-build-cache-fill, mochi-build-cache@.path/.service and install-build-cache.sh, hooked into deploy-from-mochi.sh and install.sh (idempotent; never touches mochid). Box test as mochi, scratch cache: cold 89 s, then 15 s with nothing new; a fresh workspace at 204 got 612 entries and compiled 0 modules. The install chowns /var/www/mochi/build-cache to mochi. Deploying installs it. | lead 2026-12-10: installed (mochi-build-cache@mochi.path active, cache owned by mochi), and the deploy runs install-build-cache.sh after install-statements.sh.",
+  "crit": false,
+  "blocked_on": "",
+  "ord": 440
+ }
+]

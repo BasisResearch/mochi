@@ -1,0 +1,24 @@
+[
+ {
+  "evidence": "2772e51 t10/t10_stable for swap protocol on ext4 and macOS; merged 18e5ecb",
+  "accepted_at": "2026-12-05T14:47",
+  "group": "Hardening",
+  "dep": [
+   "Q7"
+  ],
+  "state": "accepted",
+  "milestone": "M1: base Mochi, dogfoodable (2026-12-08)",
+  "accept_commit": "2772e51",
+  "accepted_by": "lead (integrator): full lake build on main + #print axioms",
+  "owner": "prove-tree",
+  "title": "Store creation sound on ext4 AND macOS (directory swap, failed parent fsync may drop)",
+  "id": "Q8",
+  "done_when": "T10 for the swap protocol on both platform models; brute force matrix 0 violations",
+  "stages": [
+   5
+  ],
+  "crit": true,
+  "blocked_on": "",
+  "ord": 170
+ }
+]

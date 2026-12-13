@@ -1,0 +1,22 @@
+[
+ {
+  "accepted_at": "2026-11-28T14:00",
+  "evidence": "0f153ab",
+  "group": "mogi (git)",
+  "dep": [],
+  "state": "accepted",
+  "milestone": "M1: base Mochi, dogfoodable (2026-12-08)",
+  "accept_commit": "0f153ab",
+  "accepted_by": "lead (integrator): full lake build on main + #print axioms",
+  "owner": "m1-mogi",
+  "title": "mogi HEAD import/export, SHA-1 28 MB/s, 173 repos 0 mismatches",
+  "id": "C5",
+  "done_when": "put_get proved; sweep over ~/Documents/code 0 mismatches",
+  "stages": [
+   15
+  ],
+  "crit": true,
+  "blocked_on": "",
+  "ord": 100
+ }
+]

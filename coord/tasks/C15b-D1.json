@@ -1,0 +1,16 @@
+[
+ {
+  "owner": "lead",
+  "title": "C15b: build-graph reads on by default for every Lean landing (read from the headers), or opt-in?",
+  "id": "C15b-D1",
+  "group": "Proof-aware (Lean)",
+  "dep": [
+   "C15b"
+  ],
+  "state": "done",
+  "detail": "multilean, 2026-12-10. With the header graph, every Lean landing reads the import closure of the files it edits (a Main.lean edit reads 246 files of spec/). So a landing whose imports changed on main since its base is stale (exit 3: refresh, rebuild, resolve) even if it never opened them. That is sound, and the build needs that rebuild anyway, but the fleet will see more exit 3s on busy afternoons. (A) on by default (landed with this item); an agent opts out per workspace with a .mochi/imports holding 'off'. (B) opt-in: only with .mochi/imports present, i.e. the header graph is written by a command such as `mochi imports WS`. Default: (A), in effect once clients upgrade after the deploy; switching to (B) is a one-line change in Main.agentInput. | lead 2026-12-10: (A) on by default, accepted; the report says which import made it stale. multilean: done. Text 'stale through imports: A → B → … → changed file'; JSON stale_via [{path, via}]. importChain (BuildGraph.lean) is a checked shortest chain (importChain_sound). C25-E's per-declaration narrowing is the follow-up that cuts the extra stales.",
+  "crit": false,
+  "blocked_on": null,
+  "ord": 480
+ }
+]

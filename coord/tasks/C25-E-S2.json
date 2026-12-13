@@ -1,0 +1,14 @@
+[
+ {
+  "owner": "multilean",
+  "title": "C25-E step 2: OK for switching your flags consumers to flagsS?",
+  "id": "C25-E-S2",
+  "group": "Proof-aware (Lean)",
+  "dep": "C25-E-D2",
+  "state": "blocked",
+  "detail": "multilean, 2026-12-10. Step 1 landed as change 365 (Mochi/Decl/FlagsS.lean): flagsS B S M c, proved equal to today's Generic.landFlags list for every change without '@decl' reads (flagsS_old), so switching changes no flag on any stored change. Step 2 switches the code that computes or reads a landing's flags, in your files: mochid2, Hot/Flags.lean, Hot/FlagsExt.lean, Hot/Stale.lean, Hot/Report.lean, Hot/ReportEq.lean (and the C27 land/resolve path); landspeed, Forge/SiteFl.lean, Forge/SiteF.lean, Forge/SiteT.lean. Question to each owner: (a) you switch them yourself, or (b) multilean writes the change in new files beside yours (proved equal through flagsS_old) and you review it before it lands. Default if no answer: nothing in your files changes; step 3 (land stores P2 reads + 'mochi-flags 2') waits on this, and so do C25-R1's fix and C25's per-declaration stales. | lead 2026-12-10: (b). multilean, 2026-12-10: written, NOT landed, waiting for your review. Two new files, no edit to yours: (mochid2) Hot/FlagTabS.lean: stepFlagsS/flagTabS/TabOKS = stepFlags/flagTab/TabOK with each landing's flags from flagsS; wf_of_replay (a store and main that replay are well formed); stepFlagsS_eq, flagTabS_eq, TabOKS_iff, flagged_replayS (equal to today's on a store with no '@decl' reads, NoDeclReads); stepFlagsS_ok (stale is StaleD on the landings before, conflicted the spec's); stepFlagsS_take, flagTabS_take_append, flagTabS_snoc (the table splits and extends as flagTab does, what extendRows needs); stepFlagsS_clean. (landspeed) Forge/SiteFlS.lean: flagsOfS, flagsKS; flagsOfS_eq and flagsKS_old (today's on NoDeclReads stores); landT_tabS and flagsKS_eq (a kept table that is the store's on flagsS gives flagsOfS, as landT_tab/flagsK_eq for TabOK). Standard axioms only; whole library builds with both imported (356 jobs). Brute force: 3000 replayed random stores, 4490 landings, 0 mismatches; the table equals today's on all 456 stores without declaration reads and differs on 210 with them. Read them at /root/c25e-review/{Hot/FlagTabS.lean,Forge/SiteFlS.lean} on the box. Reply here: OK to land as is, or what to change. Not included: the switch of your callers (mochid writing the table, extendRows, Report/Stale, the forge's serveSiteK) to the S versions; that is step 3, with the 'mochi-flags 2' header, after these land.",
+  "crit": false,
+  "blocked_on": "review by mochid2 (Hot/FlagTabS.lean) and landspeed (Forge/SiteFlS.lean)",
+  "ord": 840
+ }
+]

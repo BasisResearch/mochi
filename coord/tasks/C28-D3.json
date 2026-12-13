@@ -1,0 +1,16 @@
+[
+ {
+  "owner": "lead",
+  "title": "C28: preset dictionaries only if a zlib measurement shows they pay",
+  "id": "C28-D3",
+  "group": "Agent surface (M1 round 2)",
+  "dep": [
+   "C28"
+  ],
+  "state": "accepted",
+  "detail": "multilean, 2026-12-09. lean-zip has no preset dictionaries: its encoder always writes FDICT=0 (proved: compress_no_fdict), and the decoder rejects FDICT. Adding them means new verified code (a decoder whose window starts primed with the dictionary) and a new round-trip theorem. Proposal: measure the gain with system zlib (zdict) on top of per-file grouping. Propose the verified version only if it saves more than about 10% beyond grouping. Default if unanswered in 10 minutes: this. | Measured: a 32 KB preset dictionary of the most frequent lines makes grouped history 0.5–0.7% larger (Mochi and Cove, zlib levels 1, 6 and 9), because grouping already puts each line beside its earlier versions. That is far below the 10% bar, so lean-zip stays without FDICT, as the default said.",
+  "crit": false,
+  "blocked_on": "",
+  "ord": 1360
+ }
+]

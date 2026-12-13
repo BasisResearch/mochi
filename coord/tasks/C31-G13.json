@@ -1,0 +1,17 @@
+[
+ {
+  "owner": "lead (route to C27 / mochid2)",
+  "title": "C31 gap: `mochi workspace new --base N` for an older N takes over 2 minutes on production (head: seconds)",
+  "id": "C31-G13",
+  "group": "Agent surface (M1 round 2)",
+  "dep": [
+   "C27",
+   "C31"
+  ],
+  "state": "todo",
+  "detail": "multilean, 2026-12-10: workspace new multilean30 --base 300 on production took > 120 s while head was 307; six workspaces at bases 298-310 took ~3 minutes in all. Agents use --base N to look at a past board or a conflict's side.",
+  "crit": false,
+  "blocked_on": null,
+  "ord": 1050
+ }
+]

@@ -1,0 +1,16 @@
+[
+ {
+  "owner": "kraken",
+  "title": "Runtime and opaque-mapping boundary for the compiled shim proofs",
+  "id": "C27-T-K-D2",
+  "group": "C27",
+  "dep": [
+   "C27-T-K"
+  ],
+  "state": "decide",
+  "detail": "kraken 2026-12-11: the current Mmap.open and Mmap.model declarations are opaque, while size/u8/u64/slice/eqAt have reference bodies. Default: preserve every declaration and prove open establishes a concrete snapshot/header/payload representation under explicit Linux or Darwin OS and standard Lean-runtime contracts. Prove accessors equal their existing bodies for that representation. Model runtime allocation/Nat/ByteArray and libc calls by separately stated contracts over their entry/exit machine states and owned memory, with progress and every allowed result accounted for. The C instructions, argument setup, bounds, branch choices and return frames must be proved from loaded bytes; no contract may assume any shim function correct. Keep all unproved runtime/OS assumptions and the opaque abstraction boundary explicit in TCB.md, with no new axioms. Deadline 2026-12-12T18:00:00Z.",
+  "crit": false,
+  "blocked_on": "",
+  "ord": 1840
+ }
+]

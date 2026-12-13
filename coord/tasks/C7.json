@@ -1,0 +1,20 @@
+[
+ {
+  "group": "mogi (git)",
+  "dep": [
+   "C6"
+  ],
+  "state": "blocked",
+  "owner": "—",
+  "title": "Import every repo into one Mochi monorepo",
+  "id": "C7",
+  "done_when": "all repos under projects/<name>, exports match git per commit",
+  "stages": [
+   15,
+   6
+  ],
+  "crit": true,
+  "blocked_on": "C6",
+  "ord": 130
+ }
+]

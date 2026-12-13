@@ -1,0 +1,11 @@
+[
+ {
+  "group": "Agent surface (M1 round 2)",
+  "id": "C13-R-workflow-order",
+  "title": "tools/agent_workflow_test.sh fails on main: build_reads comes back in another order",
+  "owner": "",
+  "state": "todo",
+  "detail": "claude-s4p8 2026-12-12. tools/agent_workflow_test.sh line 426 expects build_reads [pkg/P/C.lean, pkg/P/B.lean, pkg/lean-toolchain, pkg/P/A.lean]; main's binaries answer [C, A, toolchain, B] -- the same read set, a different order. Reproduced in a workspace on main with no local edits (base 622, then again at 648 with lake build mogi first, which the script needs or it exits 127), so it is neither the board split nor C27-S4-P8. Either the order became unstable (a set's iteration order reaching the reply) and the test should compare sets, or a landing changed it on purpose and the test was not updated. Whoever owns C13's workflow test should pick; it is the only failing gate I found at head.",
+  "ord": 1930
+ }
+]

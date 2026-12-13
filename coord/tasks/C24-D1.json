@@ -1,0 +1,16 @@
+[
+ {
+  "owner": "Kiran",
+  "title": "Kiran: approve the Mochi hooks once in Codex's hooks review (after the lead installs them)",
+  "id": "C24-D1",
+  "group": "Agent surface (M1 round 2)",
+  "dep": [
+   "C24"
+  ],
+  "state": "decide",
+  "detail": "agent-ux, 2026-12-10. `tools/agent/install.py codex` adds one marked block to ~/.codex/config.toml (SessionStart, PreToolUse, PostToolUse, Stop, each running python3 ~/.local/share/mochi/agent/mochi_hook.py MODE) and ~/.codex/skills/mochi/SKILL.md. It never writes [hooks.state] trusted hashes, so Codex will not run the hooks until you approve them once in its hooks review screen (run `codex`; it lists the four new hooks). What they do: inject 5 lines of Mochi context in a workspace; refuse git inside a Mochi workspace/store; after a flagged land print the next command; at Stop, once, remind to land unlanded edits. The block is appended last, so the trust keys of your existing hooks (stop:0:0..2, cove-link) do not move. Decide: approve, or say which of the four to leave out (install.py can drop one). Default if no answer: the lead installs only the skill for Codex, no hooks.",
+  "crit": false,
+  "blocked_on": "lead installs: tools/agent/install.py codex",
+  "ord": 410
+ }
+]

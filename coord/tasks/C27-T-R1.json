@@ -1,0 +1,14 @@
+[
+ {
+  "owner": "multilean",
+  "title": "C27-T: a fresh Lean process starts at 9.2 MB RSS, above git show's 6 MB",
+  "id": "C27-T-R1",
+  "group": "Agent surface (M1 round 2)",
+  "dep": "C27-T",
+  "state": "todo",
+  "detail": "multilean 2026-12-11. Measured on the box (mmapcheck showmem, /proc VmHWM/RssAnon/RssFile): showing one Cove change through the mapped index and objects peaks at 10.1 MB (the newest change, 98-byte payload) to 12.2 MB (the largest, change 1, 47 KB payload: +2 MB anonymous for its decoded edits). The process floor is the Lean runtime: a bare Lean exe built with the project's toolchain peaks at 9.2 MB (4.5 MB anonymous, 4.7 MB file-backed). The 45 MB reported earlier was the old timing loop (200 decodes and, before M3, a full index scan), not one show. So per request a show costs 0.1-3 MB over the floor (in the daemon: that increment only), but a fresh client process cannot get under git's 6 MB while it is a Lean exe with the default runtime. Options: (a) compare the daemon's per-request increment and the client separately, and make the client smaller (fewer imports so fewer module initialisers, a smaller heap reservation); (b) a tiny client in C for read commands; (c) accept the floor. Default (a): multilean measures the real mochi client's RSS for show/log/blame on Cove once mochid serves them from the tables (S3/S4), and what an import-trimmed client saves. | multilean 2026-12-11, measured the real client (box, /usr/bin/time, peak RSS of the process and its children): `mochi log -n 1` and `-n 50` over https 20.3 MB in 0.02-0.09 s; `mochi --version` (no network) 11.7 MB; bare Lean exe 8.8 MB; curl alone (the client spawns it) 15.9 MB. A minimal C probe doing one request: plain HTTP to the daemon's local port 1.9 MB, https with OpenSSL 10.0 MB (TLS library and CA store). Reading: git's show/log figures are local reads of its own store; a Mochi workspace has no local store, so every show/log is a network round trip and TLS alone costs more than git's 6 MB. And a Lean exe's floor (8.8-9.2 MB) is over 6 MB whatever it imports. So 'strictly better than git' for show/log/blame needs reads that are local and not in a Lean process. See C27-T-D1.",
+  "crit": false,
+  "blocked_on": "",
+  "ord": 1140
+ }
+]

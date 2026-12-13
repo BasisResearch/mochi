@@ -1,0 +1,16 @@
+[
+ {
+  "accepted_at": "2026-12-09",
+  "group": "Evaluation",
+  "state": "accepted",
+  "decision": "Kiran logged the box into the basis account (2026-12-08). E2 runs on basis with a hard stop at 30% of the week.",
+  "accepted_by": "lead",
+  "owner": "Kiran",
+  "title": "Decide/do: log the box's eval user into the second Claude account, so the E2 pair (D7) can run off E1's account",
+  "id": "D9",
+  "done_when": "`agent-profile list` as evals shows e2 logged in to the non-E1 account; e2-pfr then runs D7's pair",
+  "detail": "Blocks D7. On the box, the eval user (evals) has one logged-in agent-profile, `second`, which is E1's account (over its cap, D8). The other account (the MBP's other logged-in profile, not `second`) has no login there. As root on the box, type:\n  su - evals -c 'agent-profile add e2 && agent-profile login e2'\nIn the Claude session that opens: /login, choose the Claude subscription, sign in in the browser with the other account (not the one E1 uses), paste the code back, then /exit. Check with: su - evals -c 'agent-profile list' (shows `e2  logged in'). e2-pfr then runs the pair with --profile e2, metered on its own (E1's budget bar now counts only `second` runs, change in this landing) with a hard stop at 10 points of that account's week (status-line seven_day) and a token cap.",
+  "crit": true,
+  "ord": 750
+ }
+]

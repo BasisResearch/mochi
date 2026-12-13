@@ -1,0 +1,19 @@
+[
+ {
+  "accepted_at": null,
+  "evidence": "lead 2026-12-10, from multilean's C31-G6; queued by landspeed after C16-R-scale step (1). Decided (b) (C16-R-follow-q). landspeed: Views.historyP (Forge/Follow.lean): the landed changes that wrote a file ever given a path at or under p (each place a mk or mv op put it, under each path its parent was ever given); history_sub_historyP. mochi forge histories-path and GET /api/forge/histories-path (Remote/HistoriesP.lean, historiesPIx_eq, text_eq); forge_site.py reads it, the viewer's caption says so. Mochi copy: coord/tasks.json 15 -> 89 changes, every old history within the new, 13 paths gained; daemon answer byte-identical to the CLI's. Cove copy: 1.36 s through the daemon (0.78 s again; histories 0.70 s), +15 MB.",
+  "group": "Agent surface (M1 round 2)",
+  "dep": [
+   "C16"
+  ],
+  "state": "done",
+  "owner": "landspeed",
+  "title": "`mochi forge history` follows a file's inode, so a file a landing removed and re-created loses its earlier history (production's coord/tasks.json shows only 7 changes). History should follow the path across delete and re-create (at least same-path re-creation, as git log --follow), with a proof that the result is the full path history.",
+  "id": "C16-R-follow",
+  "done_when": "history of a re-created path lists every landed change that wrote that path, proved; coord/tasks.json on a copy of production shows its full history",
+  "stages": [],
+  "crit": false,
+  "blocked_on": "",
+  "ord": 1530
+ }
+]

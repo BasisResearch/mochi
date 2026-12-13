@@ -1,0 +1,20 @@
+[
+ {
+  "evidence": "host side landed: cove-link hook/send/status/expire (spec/CoveLink.lean) over the proved table core Mochi.Link.Adapter (deliver_step, hook_step, expire_step); tools/cove_link_test.sh passes incl. 8 concurrent hooks submitting once. Cove side: kitty branch link-l2 (e65fb2fa9): cove-remote local-send is the typed send (submitted / failed / typed), hooks/install-cove-link.sh; go test passes; harness versions (Kiran): unknown events typed unknown and never fatal, a SessionStart probe with pty fallback (adapter/degraded), tools/adapter_contract.sh claude passes on 2.1.340",
+  "group": "Cove link",
+  "dep": [
+   "L1"
+  ],
+  "state": "active",
+  "owner": "link",
+  "title": "Claude Code adapter in Lean (cove-link hook: typed events, UserPromptSubmit commit point with the durable msg table) over the current ssh carrier",
+  "id": "L2",
+  "done_when": "vanished/unsubmitted messages end as submitted or failed; checked against Spec §3",
+  "stages": [
+   18
+  ],
+  "crit": true,
+  "blocked_on": "lead: accept; Kiran: run hooks/install-cove-link.sh on the Mac and hosts (not done for her)",
+  "ord": 690
+ }
+]

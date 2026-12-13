@@ -1,0 +1,16 @@
+[
+ {
+  "owner": "lead",
+  "title": "C25 P3: how land orders two new declarations at one place: (A) rebase the workspace onto main's new blocks before landing, or (B) an automatic resolution change after it",
+  "id": "C25-D3",
+  "group": "Proof-aware (Lean)",
+  "dep": [
+   "C25"
+  ],
+  "state": "decide",
+  "detail": "multilean, 2026-12-09 (docs/proof-plan-c25.md, P3). Two inserts at the same place are unordered in the graggle, and only a change whose past holds the other block's lines can order them. (A) Before landing, when main gained new whole declarations at a place where the workspace adds its own, land snapshots the workspace with main's blocks spliced in before its own, on a base that includes the changes that added them (extra deps). The landing is clean and line ids are stable. Limits: it applies only when those changes made nothing but whole-declaration additions (otherwise splicing their other edits is a full refresh), and the flags are computed on the workspace's original deps, so adding deps hides no staleness (StaleD is evaluated on the change as the agent made it). (B) The landing conflicts as today, and in the same landing mochi lands a resolution that deletes the workspace's block and re-inserts it after main's. Simpler preconditions, but the landing is reported conflicted-then-resolved, the moved lines get new ids, and each such landing makes two changes (more for C27-M's table). Recommendation: (A); it meets the done-when (lands without conflict). Default if unanswered in 10 minutes: (A) for the brute force, statement and proof; land wiring stays with C25-E. | No answer within 10 minutes; default (A) taken for the brute force (done: 120,721 histories, 0 failures). The precondition also excludes blocks with attributes or environment-changing commands (instance, @[simp], notation, macro, open, set_option, section/namespace/variable): those can change how another block elaborates without naming it.",
+  "crit": false,
+  "blocked_on": "",
+  "ord": 880
+ }
+]

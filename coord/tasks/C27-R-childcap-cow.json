@@ -1,0 +1,20 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-childcap-cow",
+  "title": "Count actual private COW pages for the planning child cap; statm resident-shared counts inherited anonymous pages",
+  "owner": "codex-s4p3",
+  "state": "done",
+  "blocked_on": "",
+  "dep": [
+   "C27-R-childcap"
+  ],
+  "crit": true,
+  "done_when": "Existing Linux sampler counts Private_Clean+Private_Dirty; unchanged fork/cap policy and ABI; direct inherited64MiB/COW test and all four integration suites in default and footprint modes pass; no new foreign primitive or axiom; land from refreshed head.",
+  "detail": "2026-12-13 discovered while gating S4-P0. Unchanged main786 fails footprint limits_test.sh: after the expected large1MiB refusal, the tiny workspace-new keepalive is also refused. statm shared excludes inherited anonymous sharing, so resident-shared counts the parent heap as private and fails to track COW. Direct actual-C sampler test: old reports67207168B both before/after writing inherited64MiB; correction reports28672B then67137536B. Default: preserve the cap, fork protocol, statuses, address-space guard and fail-open unavailable-proc behavior; read smaps_rollup Private_Clean+Private_Dirty instead. Existing TCB helper only, no new Lean extern. Private exact-head786 baseline correction passes all8 integrations; P0 corrected candidate also passes all8. Code/evidence will land with the measured P0 step, preserving other owners source. || FINAL source ready on actual793/claim794: real C helper regression28672->67137536B passes; old helper67207168B constant fails. Bounded parser uses complete Private_Clean/Dirty fields. TCB metric updated preserving every entry; all8 final-native integrations pass, full statement/axiom/text gates clean. C and OS semantics remain the existing TCB, not a Lean theorem. tools/remote/cow_cap_test.sh reproduces the real sampler test. Fix lands with the P0 source step. || LANDED CLEAN797; current native Linux binary91e66f8b includes the fix and all gates pass. Direct real-C sampler regression is permanent in tools/remote/cow_cap_test.sh.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "coord/C27-R-childcap-cow.md; private s4p0-tcb-now/.lake/p0-cap-baseline and p0-fixed786",
+  "ord": 2270
+ }
+]

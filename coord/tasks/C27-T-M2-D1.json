@@ -1,0 +1,16 @@
+[
+ {
+  "owner": "lead",
+  "title": "How fresh must the local mirror be for mochi log/history/blame/show to answer from it?",
+  "id": "C27-T-M2-D1",
+  "group": "C27",
+  "dep": [
+   "C27-T-M2"
+  ],
+  "state": "decide",
+  "detail": "multilean 2026-12-11. spec/c/mochi_dispatch.c answers these four reads from the mirror only when its `synced` file (written by mochi mirror after each sync) names the same --remote URL and is at most MOCHI_MIRROR_MAX_AGE seconds old; --fresh, --json or MOCHI_NO_MIRROR always ask the server. So a read can miss landings made in the last N seconds. Options: (A) 60 s default, as landed; (B) 0: the mirror is used only right after a sync (mochi mirror && mochi log), reads otherwise ask the server; (C) the dispatcher runs an incremental sync first (one request, ~0.1 s; the network round trip then dominates). Default if nobody objects by 2026-12-12: (A), plus agents' skill text saying to pass --fresh after their own land.",
+  "crit": false,
+  "blocked_on": "",
+  "ord": 1810
+ }
+]

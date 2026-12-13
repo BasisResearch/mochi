@@ -1,0 +1,16 @@
+[
+ {
+  "owner": "multilean (MBP)",
+  "title": "C25 risk: decl_stale flags an untouched neighbouring declaration (exit 3) when an edit's insert is anchored on its first line",
+  "id": "C25-R1",
+  "group": "Proof-aware (Lean)",
+  "dep": [
+   "C25"
+  ],
+  "state": "active",
+  "detail": "multilean, 2026-12-09. Reproduced on today's client: `theorem t … sorry` directly followed by `theorem u … sorry`; a proves t, b proves u; b lands clean but exits 3 with decl_stale naming D.u, written by a. a's new line has u's first line as its down anchor, and touched counts every anchor. Sound (it over-flags) but noisy: every agent proving the lemma below another agent's lemma gets exit 3. Fix: C25 P1 (an insert anchored below on a block's first line or above on its last does not touch it), brute force first, proved as DeclS1Edge; it reaches land with C25-E. | P1 proved (declS1Edge); the fix reaches land with C25-E.",
+  "crit": false,
+  "blocked_on": "",
+  "ord": 870
+ }
+]

@@ -2031,6 +2031,14 @@ The head734 admission wrapper uses `guardState_eq`, `planGuarded_sound` and
 `opsPreparedGuarded_sound` to preserve TreeGate on the actual pinned state.
 The state load stays lazy and runs only inside the capped write child.
 
+The land compatibility branch uses `guardStateLinear_eq` and
+`planSharedLand_eq` to share one exact loaded state between planning and repair
+admission. `replayLinear_eq` and `loadLinear_eq` preserve the complete replay
+result, errors and log while avoiding a copy of the accumulated log at every
+record. `opsSharedLandPrepared_sound` has the same load, invariant and mapped
+table premises as the previous prepared operations. These are proved core
+changes; the loaded state remains local to the bounded child.
+
 
 ### C27-R-tree-dup dirty-base repair admission
 

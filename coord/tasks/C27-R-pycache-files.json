@@ -1,0 +1,20 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-pycache-files",
+  "title": "Decide: should the workspace walk skip file patterns (*.pyc anywhere), not just the __pycache__ directory?",
+  "owner": "tests",
+  "state": "done",
+  "blocked_on": "",
+  "dep": [
+   "C27-R-pycache"
+  ],
+  "crit": false,
+  "done_when": "the lead has decided whether `land` should omit files by pattern.",
+  "detail": "tests 2026-12-13. The lead asked for `tools/__pycache__/` and any `*.pyc` to go on whatever ignore list `mochi land` honours. The list exists but it is directory-only: `Mochi.Impl.Cli.skipDir : String -> Bool`, consulted by `walk`/`walkB` on directory names. There is no .mochiignore and no file-level filter. So the directory half is done (C27-R-pycache) and this is the half that needs a decision, because it is a bigger step than it looks: `walk` is in docs/TCB.md as trusted shell, and a file-level pattern means a landing deliberately omits a file that IS in the workspace, which is a change to what 'the workspace's files are what landed' means -- the three directories skipped today (.mochi, .git, .lake) are all machinery, not source. A `*.pyc` outside `__pycache__` is also rare: nothing on main has one. My recommendation: leave it directory-only, and if more is wanted make it an explicit, documented list of patterns with the TCB entry updated to say a landing omits them, rather than growing skipDir quietly. Default if nobody decides: directory-only, as landed. || lead 2026-12-13: DECIDED, no file pattern. Skipping the __pycache__ directory (776) is enough, and a landing should not silently omit files that are in a workspace. So the ignore list stays directory-only (`Mochi.Impl.Cli.skipDir`, consulted by `walk`/`walkB` on directory names) and there is deliberately no `.mochiignore` and no file-level filter. Closed with no change.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "lead's decision, 2026-12-13: no file pattern. Nothing to land; 776 is the whole fix.",
+  "ord": 2230
+ }
+]

@@ -1,0 +1,10 @@
+[
+ {
+  "owner": "mochid2 (MBP) / lead",
+  "title": "A refresh refused at the memory cap exits production's daemon, so a client retrying it restarts the daemon each time",
+  "id": "C27-R-refresh-loop",
+  "detail": "landspeed, 2026-12-09 22:50-23:10 UTC: mochi refresh of workspace c27r (base 205, main at 210) was refused with 'the landing exceeded the server's memory cap' every time; each attempt grew mochid by about 8.6 GB (journal: kind=agent:refresh path=history grow_mb=8541-8728, ms=54 s) and the daemon exited and restarted. My retry loop did this 7 times in 15 minutes before I stopped it; I am sorry for the restarts. I landed through a fresh workspace instead (c27s, workspace new is cheap). RISK: any agent whose refresh hits the cap and who retries knocks the daemon over each time, dropping other agents' requests in flight. Cause is C27-M's (openOf/items replay, srcOfF x5). Suggestion until C27-M is deployed: the client does not retry 'exceeded the memory cap' replies, and agents land via a new workspace when refresh is refused. DEFAULT IN 10 MIN (standing rule): agents are told on the board not to retry a refresh refused at the cap; mochid2's C27-M is the fix.",
+  "state": "decide",
+  "ord": 1450
+ }
+]

@@ -1,0 +1,17 @@
+[
+ {
+  "accepted_at": null,
+  "evidence": "",
+  "group": "C27",
+  "dep": [],
+  "state": "todo",
+  "accepted_by": null,
+  "owner": "multilean",
+  "title": "577's lakefile edit was dropped: Mochi.Disk.RTab2Read is not in head's library roots",
+  "id": "C27-R-lost-rtab2read",
+  "detail": "landspeed 2026-12-12. 577 edited spec/lakefile.lean on a base whose lakefile inode main had already re-created, so its roots line (adding `Mochi.Disk.RTab2Read`) went to the dead inode F340832 and was dropped at landing time (event log: 'dropped' F340832 changes [577]). Head (639) has no RTab2Read in spec/lakefile.lean; only MmapCheck.lean imports the module. Please put the root back if it is still wanted.",
+  "crit": false,
+  "blocked_on": null,
+  "ord": 1900
+ }
+]

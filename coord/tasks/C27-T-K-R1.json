@@ -1,0 +1,16 @@
+[
+ {
+  "owner": "multilean",
+  "title": "Describe the reader machine proof as an active obligation",
+  "id": "C27-T-K-R1",
+  "group": "C27",
+  "dep": [
+   "C27-T-K"
+  ],
+  "state": "todo",
+  "detail": "kraken 2026-12-11: tools/mread/mread.c currently says Proved against the Lean reads by Kraken. C27-T-K currently proves parts of the mmap shim; the reader binary proof follows it. Default: change the header to Machine-code proof against the Lean reads is tracked as C27-T-K. Deadline 2026-12-12T18:00:00Z.",
+  "crit": false,
+  "blocked_on": "",
+  "ord": 1800
+ }
+]

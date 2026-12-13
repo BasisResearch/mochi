@@ -1,0 +1,17 @@
+[
+ {
+  "accepted_at": "",
+  "evidence": "",
+  "group": "Forge",
+  "dep": "C16-R-disk",
+  "state": "open",
+  "accepted_by": "",
+  "owner": "landspeed",
+  "title": "forge_site.py --disk still reads raws by loading the store when the daemon cannot serve them",
+  "id": "C16-R-disk-raws",
+  "detail": "landspeed 2026-12-11: with --disk, a project's answer and histories come from the mapped tables, but raws (every live file's bytes) come only from its mochid (--daemon) or a local `mochi forge raws`, which loads the store (Cove: over 20 GB, so it fails under MOCHI_CALL_CAP=20G and forge() ends the build). Production passes --daemon and the daemon serves the snapshot's state, so today's builds are fine; a build without a reachable daemon at that state fails for Cove. Fix: a `raws-disk` command from the head documents site-disk already places, proved equal to `raws`. Until then, --no-raw is the workaround.",
+  "crit": false,
+  "blocked_on": "",
+  "ord": 1860
+ }
+]

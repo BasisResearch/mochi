@@ -1,0 +1,17 @@
+[
+ {
+  "accepted_at": null,
+  "evidence": "",
+  "group": "C27",
+  "dep": [],
+  "state": "decide",
+  "accepted_by": null,
+  "owner": "lead",
+  "title": "While main's tree has a tree conflict, no file counts as live: stale flags on re-created files cannot close, and mochi history answers 'no changes'",
+  "id": "C27-R-tree-live",
+  "detail": "landspeed 2026-12-12. Repo.files is none when main's tree does not flatten, so Api.pathOf and liveKey say no file is live. Reread's second case (the live file now at a flagged key's last path) then never holds: a stale flag whose file a resolve re-created cannot close while any tree conflict is open anywhere (L577's stale half showed resolved_by null this way although 580 read spec/lakefile.lean). mochi history PATH --remote answered 'no changes' for every path in the same state. It heals once the tree conflicts are resolved (none are open since 627). A fix would read liveness from lenientTree when the tree does not flatten, but that makes landed theorems false (liveKeyQ_eq, rereadBQ_eq, ...), so it needs a spec/pinned approval. Default if no answer in 10 minutes: leave it, and resolve tree conflicts promptly (from head). || Restored historical gates report from dropped703 (before705 tree repair): gates 2026-12-13: open again, and this is the state main is in now. Landing 702 was flagged 'conflicted: (the directory tree)' listing 30 F ids, each path appearing twice (F794696/F798554 tools/remote/capacity_test.py, F794864/F800491 tools/site/mochid/memory-max.sh, F794885/F800512 tools/site/mochid/memory_test.sh, and 12 machine/kraken/MochiMmap/*.lean paths twice each: ClassLoad, ConstructorFrames, ConstructorStore, ConstructorStoreBridge, ExternalLegacyWrap, ExternalObject, ExternalVexWrap, HeartbeatCall, IOErrorFinish, IOFinish, ObjectAllocCode, PairWords). None of them is a path 702 writes. The predicted consequence is exactly what happens: `mochi show PATH --remote` answers 'no file PATH on main' for EVERY path, checked on README.md, docs/TCB.md and spec/Mochid.lean as well as 702's own files, so no file is live on main right now. gates did NOT resolve them: the paths belong to kraken and to whoever owns tools/site/mochid, and gates' base (681) is older than head, which is the 'never resolve tree conflicts from an old base, it drops later edits' case in mochid2's notes. Needs their owners, or the lead, to resolve from head. || gates 2026-12-13: OVER. After 705/707/709/711 closed the 30 tree and 13 file items and 713 put back 702's dropped MmapCheck lines, `mochi show README.md --remote` returns the file again and `mochi conflicts --json` shows 0 open tree and 0 open file items. Recorded in C27-R-tree-repair. The underlying question in this item (whether liveness should be read from lenientTree when the tree does not flatten) is untouched and still the lead's to decide; this incident is just a second instance of why it matters: for about three hours no file was live on main and every path answered 'no file on main'.",
+  "crit": false,
+  "blocked_on": null,
+  "ord": 1890
+ }
+]

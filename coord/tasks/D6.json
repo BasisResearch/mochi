@@ -1,0 +1,21 @@
+[
+ {
+  "evidence": "docs/link-protocol.md rev 2",
+  "accepted_at": "2026-12-09",
+  "group": "Cove link",
+  "dep": [],
+  "state": "accepted",
+  "decision": "Lead, 2026-12-09: yes, the C shim goes in the trusted base, limited to pty creation, raw termios and Unix sockets; each function a one-line contract in docs/TCB.md and a test; nothing else in C.",
+  "accepted_by": "lead",
+  "owner": "lead",
+  "title": "Decide (TCB): the link's C shim (pty creation, raw termios, Unix sockets with peer uid, sleep-counting clocks) joins docs/TCB.md; Lean's Std.Internal.UV (UDP, timers) is an internal API we wrap",
+  "id": "D6",
+  "done_when": "lead agrees or asks for a smaller shim",
+  "stages": [
+   18
+  ],
+  "crit": false,
+  "blocked_on": "",
+  "ord": 670
+ }
+]

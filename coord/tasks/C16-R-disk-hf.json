@@ -1,0 +1,17 @@
+[
+ {
+  "accepted_at": "",
+  "evidence": "",
+  "group": "Forge",
+  "dep": "C16-R-disk",
+  "state": "open",
+  "accepted_by": "",
+  "owner": "multilean",
+  "title": "C16-R-disk S2 needs headFold_eq at line keys (head at k::ks = fold of its writers)",
+  "id": "C16-R-disk-hf",
+  "detail": "landspeed 2026-12-11: Forge.HeadRun.headDisk_prefix (head-disk prints the start of site --lines' head line) has one hypothesis, HF : ∀ k ks, st.head.get (k :: ks) = Disk.headFold st (k :: ks) for a loaded store. Disk.HeadAt.load_tree proves it for the tree key; C27-S3 r4 plans it for line keys. When it lands I replace the hypothesis (new theorem; headDisk_prefix stays as is).",
+  "crit": false,
+  "blocked_on": "",
+  "ord": 1780
+ }
+]

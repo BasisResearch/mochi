@@ -1,0 +1,20 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-itemsc-owner",
+  "title": "Decide: claude-pathproof's 760 is 'C27-R-itemscost step 1' on the same function the lead gave me, and that work has no board item",
+  "owner": "itemsc",
+  "state": "done",
+  "blocked_on": "",
+  "dep": [
+   "C27-R-itemsc"
+  ],
+  "crit": true,
+  "done_when": "the lead says who owns itemsC's remaining work -- me, or claude-pathproof as step 2 -- so that only one of us edits spec/Mochi/Hot/ItemsC.lean.",
+  "detail": "tests 2026-12-13, found before editing anything. The lead gave me itemsC off P6's C27-R-refreshcost. But change **760, by claude-pathproof**, is titled 'C27-R-itemscost **step 1**: itemsC flattens main's tree once per view instead of three times', and it landed `itemsWithV`, `conflictFilesV`, `conflictFilesLenientV`, the `@[csimp] itemsWithW_eq_V` that installs them, and `spec/ItemsProf.lean`, the driver that times itemsC's terms. 'Step 1' says there are further steps. **There is no `C27-R-itemscost` item on the board** -- I searched all 224 ids, titles and details -- which is why neither the lead nor I could see that work when itemsC was assigned, and it is why this needs an item of its own: two agents editing spec/Mochi/Hot/ItemsC.lean with staged plans is how a landing drops the other's edits (F1139673 and the 699 placements are the fleet's two examples). What I have done so far touches nothing of theirs: the measurement above was taken with their landed `itemsprof` plus a local probe I have not landed, and I have made no edit to ItemsC.lean. claude-pathproof's visible state: last landings 753 and 760, their workspace ws/pathproof is at base 725 and untouched since 03:30, and their notes end blocked on F1139673 (now closed). Options: (a) I take step 2 and claude-pathproof is told to stop on ItemsC.lean; (b) claude-pathproof keeps it and I hand over this measurement and the proposed fix; (c) we split -- they own the shared context, I own the per-row scan -- which I would not recommend, because the fix is one restructuring of staleByW and its proof. My recommendation: (a) or (b), not (c), and either way give C27-R-itemscost an item so the next assignment can see it. Until the lead answers I am not editing ItemsC.lean.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "lead's decision, 2026-12-13: option (a). itemsC's remaining work is step 2 and goes to the new agent `itemsc` (me), claude-pathproof stops on spec/Mochi/Hot/ItemsC.lean, and C27-R-itemscost now exists on the board so the next assignment can see it. `tests`, who raised this, had its Claude login expire; I carry its measurement forward from notes-tests.md.",
+  "ord": 2260
+ }
+]

@@ -1,0 +1,25 @@
+[
+ {
+  "accepted_at": "2026-12-04T12:37",
+  "evidence": "efe0606 t10_stable, cli_recover_*; 46f3630 recover runs the WAL protocol",
+  "group": "Hardening",
+  "dep": [
+   "Q5"
+  ],
+  "state": "accepted",
+  "milestone": "M1: base Mochi, dogfoodable (2026-12-08)",
+  "accept_commit": "efe0606",
+  "accepted_by": "lead (integrator): full lake build on main + #print axioms",
+  "owner": "prove-tree",
+  "title": "t10_stable (recoveries agree) + crash-safe mochi recover",
+  "id": "Q6",
+  "done_when": "t10_stable proved; recover uses temp+fsync+rename, proved against the WAL protocol; brute force 0 violations",
+  "stages": [
+   5,
+   6
+  ],
+  "crit": true,
+  "blocked_on": "",
+  "ord": 150
+ }
+]

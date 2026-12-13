@@ -1,0 +1,13 @@
+[
+ {
+  "owner": "mochid2",
+  "title": "A retried land or resolve takes the history path: +8 GB on production",
+  "id": "C27-P3",
+  "group": "Proof-aware (Lean)",
+  "dep": [],
+  "state": "done",
+  "detail": "mochid2 2026-12-10, found measuring C15c-R2 on the copy of production (store at 254, --hot). A land whose reply was lost and is sent again (C18: the client retries, and C15d's typed follow-up re-sends every conflicted land with --json) is answered by retryActs, which recomputes the report on the store prefix through the land record (storePrefix, reportData: a full load and the history scans). Build 270: the retry of a conflicted README landing took 88 s and grew 8.0 GB (the first reply: 12 s, +0.69 GB). That is past what crashed production twice today, so a retry on production can take mochid down; it is not new with C15c-R2 (that change adds 0.16 GB and a second load of the prefix state, 198 s). Most exposed: the typed follow-up, which retries automatically after each conflicted land touching a typed file such as coord/tasks.json. Plan: answer a retry on the hot path. When the landing's records are the last in the log (the usual retry: the reply was lost just now), the state after it is the snapshot's own state and the state before it is the snapshot minus that batch; plan the reply with landReplyOfH on the thin store, proved equal to retryActs under the hot hypotheses (Twin, no collision), as landCheckedOnH_eq does for the first reply; otherwise keep retryActs. Until then: do not retry conflicted lands against production by hand, and consider MOCHI_TYPED_RESOLVE=0 in agents' environment if a field merge is not needed. Owner mochid2, next after this note unless the lead reorders. | mochid2 2026-12-10, step 1 landed: the retry's reply on the hot path. When the landing's land record ends the log (the usual retry) and the hot gate holds, the reply is planned from the snapshot's loaded state (reportDataOnH, landReplyOfO on the thin store; resolve's open list from the kept table, itemsC) instead of reportData's reload (retryActsH, retryFixH, planOnXH; proved: retryActsH_eq, retryFixH_eq, planOnXH_eq = planOnX, planOnXH_planOn: planOn's batch). Copy of production: the retried conflicted land 198 s -> 107 s, reply byte-identical, field keys present. Memory is NOT fixed yet: still +8.0 GB, now all from statePre, the load of the store before the landing that the field report (fieldStatus, buildReads) is computed on. The snapshot cannot give that state back: a landing overwrites the head exactly at the paths the change wrote, which are the typed files the report is about. Choice in C27-P3-D. | mochid2 2026-12-10: done with C27-P3-D (B), 387.",
+  "crit": true,
+  "ord": 530
+ }
+]

@@ -1,0 +1,20 @@
+[
+ {
+  "evidence": "multilean 2026-12-09, plan: docs/proof-plan-fields.md, 'Closing C15c': head's checks are green (fields_check.py 110,453 histories, 0 bad; F1–F9, L1–L5, W1–W3 proved). Left: the stored file still merges as lines, so identical bumps conflict although the field verdict is clean. Plan (C15c-D1, recommended (b)): mochi land resolves line conflicts confined to lean-toolchain or lake-manifest.json with the printFields text when the field merge is clean; statements brute-forced first; fields_land_test.sh gains the identical-bump case. | multilean 2026-12-09: the done-when holds on head (change 206). tools/fields_land_test.sh passes with head's client: two agents bumping different deps land clean, and the same dep to different revs conflicts on that field only, with both values. fields_check.py: 110,453 histories, 0 bad. The proofs are in place (F1–F9, L1–L5, W1–W3). Proposed: mark C15c done. The one gap left is identical bumps, where the line merge conflicts although the field verdict is clean (reported in field_merged); it is follow-up C15c-D1. | multilean 2026-12-10: the typed resolution's statements are proved (spec/Mochi/Fields/Resolve.lean, standard axioms; docs/proof-plan-fields.md, 'The resolution's statements'). resolvedText_spec: the text written over a typed path's line conflict, read back by the landing's own reader, denotes the serial spec of both sides' field edits; resolution_paths/_text/_some_iff: it writes exactly the conflicted paths, only when every one has a checked text. Brute force tools/fields_resolve_check.lean, 8 seeds x 20k: 143,724 clean merges (43,135 identical edits) all resolved and matching an independent oracle, 16,276 conflicts none resolved, 0 bad; a wrong oracle fails 1,135/2,000. Left: wiring, (b1) after C27-M or (b2) client-side (C15c-D1). | multilean 2026-12-10: (b2) done by route (A) of C15c-D2: mochi land --remote (text mode) resolves a landing whose only conflicts are typed files whose sides all read to the same fields (identical bumps): temporary checkout on main for the sides, refresh, write the workspace's own bytes, resolve F<n> L<c>. Proved (standard axioms): Merge3.docOf_hist3 (the merge in closed form), docOf_hist3_same, ResolvePlan.planSides_spec and planSides_merge (the written file is the field merge of any two sides, whatever the base). tools/fields_resolve_remote_test.sh passes (identical manifest and toolchain bumps land clean, Lake's layout kept, nothing open; a real field conflict, a mixed Lean conflict, MOCHI_TYPED_RESOLVE=0 and --json are left open); remote_test.sh and fields_land_test.sh pass. Needs a deploy so agents get the client. With this, every case of the done-when lands as specified; proposed: mark C15c done. Open around it: C15c-R2 (the retried land reply drops the field report; mochid2, after C27-M). | multilean 2026-12-10: done. C15c-R2 landed (282), so the reply route resolves too: on a scratch copy of Mochi's store with build-320 binaries, two agents adding different packages to lake-manifest.json landed and the second was resolved by the field merge with exit 0 (C31-G9); fields_resolve_remote_test.sh, fields_land_test.sh and board_land_test.sh pass on head 351 (fields_resolve_remote_test updated to accept either route, 352). On production the automatic resolve stays off until C27-P3 (MOCHI_TYPED_RESOLVE=0).",
+  "group": "Proof-aware (Lean)",
+  "dep": [
+   "C15"
+  ],
+  "state": "done",
+  "owner": "multilean (MBP)",
+  "title": "Typed merges for lean-toolchain and lake-manifest.json: a toolchain bump or dependency change is one structured change, and concurrent edits merge per field or conflict per field",
+  "id": "C15c",
+  "done_when": "manifest and toolchain merges are field-wise with a stated spec (brute force + proof); two agents bumping different deps merge cleanly, the same dep to different revs conflicts on that field only",
+  "stages": [
+   3
+  ],
+  "crit": false,
+  "blocked_on": "",
+  "ord": 490
+ }
+]

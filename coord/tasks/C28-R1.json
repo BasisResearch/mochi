@@ -1,0 +1,16 @@
+[
+ {
+  "owner": "lead",
+  "title": "C28: lean-zip's compiled encoder runs three unproved functions; a writer must decompress and compare",
+  "id": "C28-R1",
+  "group": "Agent surface (M1 round 2)",
+  "dep": [
+   "C28"
+  ],
+  "state": "accepted",
+  "detail": "multilean, 2026-12-09. The round-trip theorem is about lean-zip's reference functions. Compiled code runs three @[implemented_by] substitutes on the encoder's side (distCodeWord by a byte-table lookup; the lazy LZ77 matchers lz77ChainLazyIterPMergedH3/NoH3 by native loops), checked upstream only by differential tests. The decoder has no such substitution. So for the cold log (mochid2's format, C27): every segment written must be decompressed with the proved decoder and compared with its input before it replaces anything; on a mismatch, keep it uncompressed (or stored). Then those gaps can cost compression but never data, and Mochi's theorem about reading a segment holds for what is on disk. Recommendation: make verify-on-write part of the format's contract (cost: one decompression per write, cheap next to compression). Please pass this to mochid2 with the format question. Default if unanswered in 10 minutes: I build the benchmark with verify-on-write and count its cost. | Lead, 2026-12-09 (with C28-D4): the writer's decompress-and-compare check is always on. To be carried into C27's cold log format.",
+  "crit": true,
+  "blocked_on": "",
+  "ord": 1370
+ }
+]

@@ -1,0 +1,20 @@
+[
+ {
+  "evidence": "mochi build-cache get/put (docs/build-cache.md). Proved (spec/Mochi/BuildCache/Proof.lean): valid_recorded + get_sound (an entry is used only when its recorded input hashes, transitively, equal the workspace's; any index text), plan_nodup, plan_good_iff, put_valid/put_ordered/put_get. Brute force tools/build_cache_check.py; e2e tools/build_cache_test.sh; Lake trace hashing, olean portability, import scanner in TCB.md. Box: cold 46.8 s vs get 1.5 s + build 1.5 s = 2.9 s (16x); MBP: cold 48.6 s vs local --dir cache 5.4 s. Cache live at https://mochi.kirancodes.me/build-cache (filled by hand; after-land hook is the lead's call). | multilean 2026-12-09, plan: docs/build-cache.md, 'Closing C15a': (1) a fresh workspace at head with an empty machine cache must compile no module after get (the last check rebuilt 3 because head had moved since the fill); (2) fill the server cache after landings (C15a-D1); (3) spec/Mochi/BuildCache/Log.lean: cacheOf_sound, cacheOf_complete, cacheOf_snoc, Lake as a parameter whose records name only the tree's inputs (TCB); brute force first; (4) cold vs cached build of head measured on the box. | multilean 2026-12-09, done but for the deploy (docs/build-cache.md, 'Closing C15a', Results). (1) In a fresh workspace at head with an empty machine cache, get placed 3,675 files from 612 valid entries, and Lake compiled 0 modules for the default targets and all 15 executables. The fill must build every lean_exe: put records only what was built, and the first try missed the exe root Mochid. (2) Proved, at standard axioms only: spec/Mochi/BuildCache/Log.lean cacheOf_complete (every tree the cache was filled from gets all its records), cacheOf_sound, cacheOf_snoc. Brute force first: build_cache_check.py --log, 40,000 logs; a misrecording build breaks it. (3) Box, change 202: cold 61.8 s; get 2.1 s (warm machine cache) or 15.4 s (empty) + 2.2 s of linking. (4) The fill after landings (C15a-D1) is written and tested on the box against a scratch cache: 89 s cold, 15 s with nothing new, and a fresh workspace at 204 then compiled 0 modules. It waits for the lead's deploy. | multilean 2026-12-10, closed after the deploy (C15a-D1): the first production fill (change 226, 76 s) left 18 modules recompiling in a fresh workspace, because some .olean files embed their source's absolute path and the cache keeps the first record per inputs (an earlier hand fill's); modules the fill rebuilt were recorded against its own copies. Fixed: the fill runs `mochi build-cache get --dir $CACHE` before lake build; the 34 bad records removed under the cache lock (backup kept), good ones recorded. Verified on the box: a fresh workspace at 226 with an empty machine cache, get 28.6 s (3,820 files, 637 records), lake build of the default targets and all 15 executables 2.3 s, 0 Lean modules compiled. docs/build-cache.md, 'The first fill on production'. The fixed script needs a deploy (C15a-R1).",
+  "group": "Proof-aware (Lean)",
+  "dep": [
+   "C15"
+  ],
+  "state": "done",
+  "owner": "multilean (MBP)",
+  "title": "Lake build outputs as derived data: .olean/.ilean/traces addressed by input hashes, built once and shared by every workspace (mochi build-cache)",
+  "id": "C15a",
+  "done_when": "a fresh workspace of Mochi's own repo gets every olean from the shared cache with no rebuild; a cache entry is used only when its input hashes match (stated and proved over the cache model; Lake's trace hashing in the TCB); measured cold vs cached build time on the box",
+  "stages": [
+   10
+  ],
+  "crit": false,
+  "blocked_on": "",
+  "ord": 430
+ }
+]

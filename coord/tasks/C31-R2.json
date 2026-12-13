@@ -1,0 +1,16 @@
+[
+ {
+  "owner": "lead",
+  "title": "Enable a Caddy access log for /api/v1 POSTs (landings), so a leaked token's use can be audited",
+  "id": "C31-R2",
+  "group": "Agent surface (M1 round 2)",
+  "dep": [
+   "C31-R1"
+  ],
+  "state": "todo",
+  "detail": "lead, 2026-12-10, from C31-R1's audit: Caddy keeps no access log, so whether anyone used the leaked token could only be checked against the store's authors, not against requests. Log at least time, client address, method, path, status and response size for POST /api/v1 and /api/v1/read. Never log the Authorization header (Caddy's default log redacts it; keep that). Rotate the log, and say in docs/ where it is and for how long it is kept.",
+  "crit": false,
+  "blocked_on": null,
+  "ord": 1080
+ }
+]

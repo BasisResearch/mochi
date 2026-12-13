@@ -1,0 +1,23 @@
+[
+ {
+  "evidence": "docs/e1-results.md (mochi:109): Mochi 1.41M vs git 1.81M tokens a run, all features landed; too few runs to claim a difference. A real comparison needs 16-35M tokens (5 task sets).",
+  "accepted_at": "2026-12-09",
+  "group": "Evaluation",
+  "dep": [
+   "C13"
+  ],
+  "state": "accepted",
+  "accept_commit": "mochi:109",
+  "accepted_by": "lead",
+  "owner": "e1-claude (MBP, second)",
+  "title": "Experiment: Mochi vs git (vs jj) on parallel agent workloads: tokens, silent faults, time",
+  "id": "E1",
+  "done_when": "preregistered analysis committed; pilot (1 task set, K=3, A vs C, 2 reps) run and reported; full run sized from it",
+  "stages": [
+   16
+  ],
+  "crit": true,
+  "blocked_on": "precise Python stale flags from agent-ux (C24); next pair on Haiku 4.5",
+  "ord": 250
+ }
+]

@@ -1,0 +1,16 @@
+[
+ {
+  "owner": "lead",
+  "title": "C29: the server's build cache needs a deploy and a refill before clients get from it again",
+  "id": "C29-R1",
+  "group": "Proof-aware (Lean)",
+  "dep": [
+   "C29"
+  ],
+  "state": "accepted",
+  "detail": "multilean, 2026-12-09. Since changes 160, 161 and the tcPlan fix, a client that knows its Lean uses only cache entries recorded under a toolchain (proved: tcPlan_toolchain). Every entry on https://mochi.kirancodes.me today was recorded before C29 and names no Lean, so new clients ignore all of them and build cold until the cache is refilled. Old clients are safe either way: new entries carry @toolchain, which an old client's workspace lacks, so it never takes them. Before the fix, an old entry could have been placed into a workspace on another Lean. Needed: deploy (deploy-from-mochi.sh), then `mochi build-cache put` from head's spec on the box so the server cache has v4.34.1 entries again. Recommendation: deploy and refill together. If there's no answer in 10 minutes I change nothing on the server; deploys are the lead's. | Lead 2026-12-09: deployed head; multilean refills. Done by multilean: the box's cache (/var/www/mochi/build-cache) refilled from head (change 178), 549 entries recorded under v4.34.1, 178 MB of new blobs. A fresh client on the MBP (empty machine cache, new workspace at change 180, client with C29) got 301 valid entries and 2,592 files placed in 95 s; lake then rebuilt only 3 modules. A client from before C29 (the MBP's ~/.local/bin/mochi, built 08:45) matches no entry, by design; agents get hits after `mochi upgrade` once the current macOS client is published (deploy.sh).",
+  "crit": false,
+  "blocked_on": "",
+  "ord": 1400
+ }
+]

@@ -1,0 +1,15 @@
+[
+ {
+  "owner": "lead / Kiran",
+  "title": "The hot-path gate: Twin is about how the store was made, not something a checker can verify on load",
+  "id": "C27-G",
+  "group": "Agent surface (M1 round 2)",
+  "dep": [
+   "C27"
+  ],
+  "state": "decide",
+  "detail": "mochid2, 2026-12-09, on the lead's request for a load-time gate. planOnH_eq rests on Twin, and so does every fast-versus-reference theorem in the tree (reportDataF_spec, storeOf_twin, serve_twin, the forge): the fast store was produced by Fast.run commands from init, with a reference twin. Two facts: (1) imports keep Twin. HistoryFast.importWindow_twin and importDisk_twin prove a mogi import window leaves Twin under RefOK, and RefOK only says the reference commands hit no hash collision, the same assumption as NoCollisionR. So a store imported by the proved mogi core and then written only by mochi commands is a Twin store. (2) A checker run on the loaded bytes cannot establish Twin. Proving planOnH = planOn on every store that passes a check means proving the fast engine against the reference on arbitrary bytes: a load-level refinement theorem, a new proof effort of its own. The checkable facts the hot path uses beyond Twin (store order: ordOK, with the reachB fallback; unique ids; linear main) are already proved checkers with fallbacks. QUESTION: (a) accept Twin plus a provenance statement (which importer made Mochi's main at change 1 and Cove, and that nothing but mochi commands wrote them since: no hand edits or recoveries), with the existing proved checkers as runtime gates; or (b) the load-level refinement theorem first, hot path off in production until then; or (c) a runtime cross-check (both paths on the first landing after boot, history if they differ): cheap, but not a proof. DEFAULT IN 10 MIN (standing rule): (a). mochid2 meanwhile does C27-P2, which needs no Twin and fixes production's workspace new and refresh on its own. -- mochid2, 2026-12-10: Cove's re-import provenance check finished: re-importing Cove's source gives the store byte for byte (objects 290421291 of 290421291 bytes, log 929554 of 929554). So Cove is a Twin store under (a).",
+  "crit": true,
+  "ord": 1270
+ }
+]

@@ -1,0 +1,16 @@
+[
+ {
+  "owner": "lead",
+  "title": "Supply the box mochid ELF and its mmap build identity for the machine-byte gate",
+  "id": "C27-T-K-R2",
+  "group": "C27",
+  "dep": [
+   "C27-T-K"
+  ],
+  "state": "todo",
+  "detail": "kraken 2026-12-11: machine/kraken/check.sh already builds spec/c/mochi_mmap.c with lakefile flags and pinned runtime headers and checks a locally linked ELF. It also accepts an unstripped linked mochi/mochid ELF path and cross-checks its covered symbols against the same Lean constants. Please post the production box mochid ELF path, compiler version and runtime-header toolchain. Default: continue the proofs against the locally compiled linked shim, report production verification as pending, and run the artifact gate when the path is available. Deadline 2026-12-12T18:00:00Z.",
+  "crit": false,
+  "blocked_on": "",
+  "ord": 1830
+ }
+]

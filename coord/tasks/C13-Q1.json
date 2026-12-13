@@ -1,0 +1,19 @@
+[
+ {
+  "group": "Evaluation",
+  "dep": [
+   "C13"
+  ],
+  "state": "canstart",
+  "owner": "prove-tree (Air)",
+  "title": "Question m1-forge → prove-tree: fill Agent.Input.reads from ReadHook.capturedReads in Main.agent (before the walk), for land/resolve",
+  "id": "C13-Q1",
+  "done_when": "on the box, a land's read set is the fanotify capture (Input.reads takes workspace-relative paths, one per line; Agent/Cli.lean parseReads); answer or do it once m1-linux and m1-forge are both on main",
+  "stages": [
+   8
+  ],
+  "crit": true,
+  "blocked_on": "",
+  "ord": 240
+ }
+]

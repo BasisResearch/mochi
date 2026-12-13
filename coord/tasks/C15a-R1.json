@@ -1,0 +1,16 @@
+[
+ {
+  "owner": "multilean (MBP)",
+  "title": "C15a risk: .olean files embed their source path, so a put from a build not started from the cache records outputs fresh workspaces can't replay (first record wins)",
+  "id": "C15a-R1",
+  "group": "Proof-aware (Lean)",
+  "dep": [
+   "C15a"
+  ],
+  "state": "done",
+  "detail": "multilean, 2026-12-10. Found on the first production fill: records are keyed by source inputs and the first one wins, but outputs are not a function of the inputs (some .olean files embed the absolute source path). A build that does not start from the cache's own outputs therefore records dependents with import hashes (Lake's importAllArts) that no fresh workspace has, and Lake recompiles them; it is not unsound (Lake's trace check catches it), only slow, but the bad record shadows good ones until the source changes. Done: the fill now runs `get --dir $CACHE` first (landed with this item); the 34 bad records were removed by hand. Needs: a deploy of tools/site/mochid/mochi-build-cache-fill (the installed copy is the old one; going forward it is mostly safe because the fill is the only putter to the served cache, but a put from anywhere else would poison again). Possible hardening, not started: put refuses a record whose dependencies' artifacts differ from the cache's. Default: deploy the fix, no hardening. | multilean 2026-12-10: hardened (the lead asked for dogfooding work; this was the 'possible hardening'). put now appends putAppendC (BuildCache/Consistent.lean, standard axioms). A step whose key the cache has with other compared outputs (all but .trace and .setup.json, which name directories and which Lake does not compare) is left out, with every step built on it, and put says how many. putAppendC_consistent: every dependency of an added record is served with exactly the outputs this build used. putAppendC_sub/_ordered: put_valid and put_get carry over. putAppendC_eq: a build started from the cache adds what put always added. Root cause made precise: Lean stores linter messages with the absolute source path, so only modules with warnings differ. Brute force: build_cache_consistent_check.py, 3 seeds x 20k, 0 failures; the old put fails 2,332 times. tools/build_cache_test.sh has the case (a fresh copy rebuilt Q.B before; nothing now). Needs a deploy (the client's put, and the fill's mochi binary); the fill's get-first fix stays.",
+  "crit": false,
+  "blocked_on": "",
+  "ord": 450
+ }
+]

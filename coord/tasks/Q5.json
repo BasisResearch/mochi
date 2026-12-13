@@ -1,0 +1,24 @@
+[
+ {
+  "accepted_at": "2026-12-03T13:18",
+  "evidence": "59ee20b t10 proved (std axioms); merged 12-04",
+  "group": "Hardening",
+  "dep": [
+   "C2"
+  ],
+  "state": "accepted",
+  "milestone": "M1: base Mochi, dogfoodable (2026-12-08)",
+  "accept_commit": "59ee20b",
+  "accepted_by": "lead (integrator): full lake build on main + #print axioms",
+  "owner": "prove-tree",
+  "title": "Crash safety T10: crashfs-style model + WAL recovery theorem",
+  "id": "Q5",
+  "done_when": "recovery = acked prefix, under Ferrite-style fsync model; brute-force crash injection agrees",
+  "stages": [
+   5
+  ],
+  "crit": true,
+  "blocked_on": "",
+  "ord": 140
+ }
+]

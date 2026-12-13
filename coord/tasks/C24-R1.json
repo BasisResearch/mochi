@@ -1,0 +1,16 @@
+[
+ {
+  "owner": "lead",
+  "title": "`mochi conflicts` lists every item ever flagged: 18 KB (~4.5K tokens) per call on the real store",
+  "id": "C24-R1",
+  "group": "Agent surface (M1 round 2)",
+  "dep": [
+   "C24"
+  ],
+  "state": "todo",
+  "detail": "agent-ux, 2026-12-10. On mochi.kirancodes.me, `mochi conflicts` prints 50 lines/18 KB, 5 of them open. Agents call it after each flagged landing. The skill teaches `| grep '; open'`; a `--open` flag (or listing resolved items only with --all) would be the real fix, but it changes output that Remote.remote_eq_local covers and needs a server deploy, so it is not in C24's change. Also: the land report does not carry the F ids of its conflicts, so the agent needs that call at all; the post hook does the lookup for it.",
+  "crit": false,
+  "blocked_on": "",
+  "ord": 420
+ }
+]

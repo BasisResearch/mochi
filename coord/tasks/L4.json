@@ -1,0 +1,22 @@
+[
+ {
+  "evidence": "docs/link-protocol.md rev 2 2026-12-10, change 353: transport done. cove-link forward --host H --listen PORT --to ADDR:PORT carries mochid's HTTP connection as a host session whose holder connects to ADDR:PORT, so mochi land --remote http://127.0.0.1:PORT runs over the link with no mochi change. Pipe sessions: reliable output, eof frame (codec proved), holder keeps output until acked, reconnects never create (no duplicate request), 30 s no-answer limit. Fixed: linkd lost a partial message arriving with opn; holder input now via the proved Reasm.RS. Tests: tools/cove_link_forward_test.sh and tools/cove_link_mochi_test.sh at 10% loss (land through the link; host daemon killed mid-landing: lands once; retried landing: not landed again, same reply). Box netns: a landing across a 20 s blackhole landed once, finished 0.25 s after restore, no new handshake. Remaining: the Idem.Lawful instance for the landing depends on D17 (land_twice's P4 exception, owner mochid2); not proved in a restricted form. Not deployed.",
+  "group": "Cove link",
+  "dep": [
+   "D17",
+   "L3"
+  ],
+  "state": "active",
+  "owner": "link",
+  "title": "mochid over the link: `mochi land --remote` as a ctl request; land_twice shown an instance of Idem.Lawful",
+  "id": "L4",
+  "done_when": "retries over the link land once",
+  "stages": [
+   18,
+   11
+  ],
+  "crit": false,
+  "blocked_on": "",
+  "ord": 710
+ }
+]

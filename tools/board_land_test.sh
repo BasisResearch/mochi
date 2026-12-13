@@ -1,7 +1,8 @@
 #!/bin/sh
 # End-to-end check of C15d (spec/Mochi/Fields/Board.lean; Cli.lean fieldStatus,
-# withFields; Main.lean typedFollowUp) on a local mochid: coord/tasks.json is
-# merged per task and field.
+# withFields; Main.lean typedFollowUp) on a local mochid: the board is merged
+# per task and field, whether it is one file (coord/tasks.json) or one file per
+# item (coord/tasks/<ID>.json, tools/board.py).
 #
 #   * two agents add a task at the same place (a line conflict): the reply says the
 #     board merges cleanly by field and --json carries the merge (both tasks, main's
@@ -13,8 +14,15 @@
 #     conflict naming the task and field, left open;
 #   * edits to different tasks that lines already merge: clean, no field lines.
 #
+# Then the same board as one file per item: two agents on different items are
+# clean (so are two agents adding items, which is what froze the fleet on
+# 2026-12-11), two appends to one item's detail are field-merged in that item's
+# own file, and the same field of one item on both sides is a field conflict
+# naming the task and the field.
+#
 # Usage: tools/board_land_test.sh (after `lake build mochi mochid`).
 set -e
+export PYTHONDONTWRITEBYTECODE=1   # no .pyc in the tree: Mochi would land it
 R=$(cd "$(dirname "$0")/.." && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi
 T=$(mktemp -d)
 PID=; trap '[ -n "$PID" ] && kill $PID; rm -rf "$T"' EXIT
@@ -135,4 +143,113 @@ run $M land two
 [ "$rc" = 0 ] || fail "apart: exit $rc: $out"
 has "$out" 'flags: clean'
 printf '%s\n' "$out" | grep -q 'field\|did not parse' && fail "apart: unexpected field lines: $out"
+
 echo "board typed merge: ok"
+
+# ---------------------------------------------------------------------------
+# The board as one file per item (coord/tasks/<ID>.json, tools/board.py): the
+# same typed merge per item file, and two agents on different items never meet.
+# ---------------------------------------------------------------------------
+
+# items DIR [python statements on d]: the same three tasks, one file each
+items() {
+  dir=$1; shift
+  python3 - "$R/tools" "$dir" "$@" <<'PY'
+import json, os, sys
+sys.path.insert(0, sys.argv[1])
+b = __import__("board")
+dir = sys.argv[2]
+d = [{"group": "G", "id": "A", "title": "a", "state": "todo", "dep": [], "crit": False, "detail": "a"},
+     {"group": "G", "id": "B", "title": "b", "state": "todo", "dep": ["A"], "crit": False, "detail": "b"},
+     {"group": "G", "id": "C", "title": "c", "state": "todo", "dep": [], "crit": True, "detail": "c"}]
+for s in sys.argv[3:]: exec(s)
+os.makedirs(dir, exist_ok=True)
+for i, t in enumerate(d):
+    t = dict(t); t["ord"] = (i + 1) * 10
+    open(os.path.join(dir, t["id"] + ".json"), "w", encoding="utf-8").write(b.item_bytes(t))
+PY
+}
+
+# want_item FILE ID [statements]: the bytes one item file should hold
+want_item() {
+  f=$1; id=$2; shift 2
+  python3 - "$R/tools" "$f" "$id" "$@" <<'PY'
+import json, os, sys
+sys.path.insert(0, sys.argv[1])
+b = __import__("board")
+f, want = sys.argv[2], sys.argv[3]
+d = [{"group": "G", "id": "A", "title": "a", "state": "todo", "dep": [], "crit": False, "detail": "a"},
+     {"group": "G", "id": "B", "title": "b", "state": "todo", "dep": ["A"], "crit": False, "detail": "b"},
+     {"group": "G", "id": "C", "title": "c", "state": "todo", "dep": [], "crit": True, "detail": "c"}]
+for s in sys.argv[4:]: exec(s)
+t = next(dict(t, ord=(i + 1) * 10) for i, t in enumerate(d) if t["id"] == want)
+open(f, "w", encoding="utf-8").write(b.item_bytes(t))
+PY
+}
+
+serveI() {
+  [ -n "$PID" ] && kill $PID && wait $PID 2>/dev/null || true
+  PORT=$((PORT + 1)); URL=http://127.0.0.1:$PORT
+  rm -rf "$T/$1"; mkdir -p "$T/$1/S" "$T/$1/C" "$T/$1/src/coord/tasks"; cd "$T/$1"
+  items src/coord/tasks
+  (cd S && $M init >/dev/null && $M snapshot --agent setup ../src >/dev/null)
+  python3 "$R/tools/remote/inetd.py" "$B/mochid" "$T/$1/S" $PORT > inetd.log 2>&1 & PID=$!
+  for i in $(seq 100); do grep -q ready inetd.log 2>/dev/null && break; sleep 0.1; done
+  cd C
+  $M workspace new one --base 1 --remote $URL >/dev/null
+  $M workspace new two --base 1 --remote $URL >/dev/null
+}
+
+# ---- different items: the case that froze the fleet, now two paths ----
+serveI apartitems
+items ws/one/coord/tasks 'd[0]["title"] = "a2"'
+items ws/two/coord/tasks 'd[2]["title"] = "c2"'
+run $M land one; [ "$rc" = 0 ] || fail "apartitems one: exit $rc: $out"
+run $M land two
+[ "$rc" = 0 ] || fail "apartitems: exit $rc: $out"
+has "$out" 'flags: clean'
+printf '%s\n' "$out" | grep -q 'field\|did not parse\|conflict' && fail "apartitems: not clean: $out"
+echo "different items: clean, nothing to merge"
+
+# ---- two new items: different files, so no conflict at all ----
+serveI newitems
+items ws/one/coord/tasks 'd.append({"group": "G", "id": "M", "title": "m", "state": "todo", "dep": [], "crit": False, "detail": "from one"})'
+items ws/two/coord/tasks 'd.append({"group": "G", "id": "N", "title": "n", "state": "decide", "dep": ["C"], "crit": False, "detail": "from two"})'
+run $M land one; [ "$rc" = 0 ] || fail "newitems one: exit $rc: $out"
+run $M land two
+[ "$rc" = 0 ] || fail "newitems: exit $rc: $out (two agents adding items must not conflict)"
+has "$out" 'flags: clean'
+mainshow coord/tasks/M.json; [ -n "$out" ] || fail "newitems: M is not on main"
+mainshow coord/tasks/N.json; [ -n "$out" ] || fail "newitems: N is not on main"
+echo "two new items: clean, both on main"
+
+# ---- one item's detail appended on both sides: the typed merge, per item file ----
+serveI appenditem
+items ws/one/coord/tasks 'd[1]["detail"] += " | one: done \"x\""'
+items ws/two/coord/tasks 'd[1]["detail"] += " | two: café"'
+run $M land one; [ "$rc" = 0 ] || fail "appenditem one: exit $rc: $out"
+want_item "$T/wantB.json" B 'd[1]["detail"] += " | one: done \"x\" | two: café"'
+run $M land two --json
+[ "$rc" = 3 ] || fail "appenditem: exit $rc: $out"
+printf '%s' "$out" | python3 -c "
+import json, sys
+j = json.loads(sys.stdin.read())
+ms = [m for m in j['field_merged'] if m['path'] == 'coord/tasks/B.json']
+assert len(ms) == 1, j['field_merged']
+assert ms[0]['text'] == open('$T/wantB.json').read(), ms[0]['text']
+assert j['field_conflicts'] == [] and j['field_unparsed'] == [], j
+" || fail "appenditem: the item file is not field-merged: $out"
+echo "one item, two appends: merged per field in its own file"
+
+# ---- the same field of one item on both sides: a conflict naming it ----
+serveI samefielditem
+items ws/one/coord/tasks 'd[1]["state"] = "active"'
+items ws/two/coord/tasks 'd[1]["state"] = "done"'
+run $M land one; [ "$rc" = 0 ] || fail "samefielditem one: exit $rc: $out"
+run $M land two
+[ "$rc" = 3 ] || fail "samefielditem: exit $rc: $out"
+has "$out" 'field conflict: coord/tasks/B.json task "B" field "state" (changed on both sides)'
+[ "$(open_items)" != 0 ] || fail "samefielditem: nothing open"
+echo "one item, one field, both sides: a field conflict naming the task and field"
+
+echo "board per item: ok"

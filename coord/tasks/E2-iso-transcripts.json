@@ -1,0 +1,17 @@
+[
+ {
+  "evidence": "2026-12-10: finish_run.sh (one finish for E1 and E2) archives a run's transcripts (all of evals' profiles) and Claude scratch to /root/eval-transcripts (root 700) after the agents stop; meter.py reads the archive too. Backfill: 23 finished runs, 128 items moved; per-run token totals identical before/after (basis 5 runs 5.01M, second 13 runs 29.07M); no run transcript left in any evals profile; evals cannot read the archive. E1's harness copy patched with the same oracle sealing, grader and meter (e2iso/patch_e1.py); prepare+finish of a W2 run checked on both copies, arms A and C: oracles sealed, graded rc 0, metered, locked.",
+  "group": "Evaluation",
+  "dep": [
+   "E2-iso"
+  ],
+  "state": "done",
+  "owner": "e2-pfr",
+  "title": "Risk: eval agents can read their own profile's transcripts of earlier runs (earlier proofs and solutions)",
+  "id": "E2-iso-transcripts",
+  "done_when": "finished runs' transcripts are unreadable to evals and meter still counts them",
+  "detail": "Found 2026-12-10. Every eval session writes its transcript under evals' agent-profile (…/agent-profiles/claude/basis/projects), which evals owns, so a later run's agent could grep an earlier run's proofs. meter.py reads those transcripts by path. Fix: after metering, finish moves the run's transcript folders to a root-only archive and meter reads them there; or one profile per run.",
+  "crit": false,
+  "ord": 310
+ }
+]

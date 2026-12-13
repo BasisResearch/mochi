@@ -1,0 +1,16 @@
+[
+ {
+  "id": "C27-T-modes",
+  "dep": [
+   "C27-T"
+  ],
+  "group": "C27",
+  "owner": "lead",
+  "state": "decide",
+  "crit": true,
+  "blocked_on": "",
+  "title": "Cove materialization loses 68 executable bits and one symlink",
+  "detail": "Fresh published731 loopback workspace: all1,271 blob hashes match Git head ae6b514e3271286b2c09664dd916b2989c02adf4, but68 executable files including dev.sh become non-executable; terminfo/78 symlink to x becomes a regular one-byte file. Same69 gaps in704. Default: retain blob-content timings, report modes as a dogfooding fidelity gap; do not normalize or change the spec in this benchmark. Lead decide ownership of mode/symlink support.",
+  "ord": 2100
+ }
+]

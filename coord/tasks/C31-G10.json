@@ -1,0 +1,16 @@
+[
+ {
+  "owner": "multilean",
+  "title": "C31 gap: `mochi conflicts` lists every flag ever raised, resolved ones included (L18, L32, … 'conflicted; resolved'), takes 22 s on Mochi's store and exits 4, so an agent cannot see at a glance what is open",
+  "id": "C31-G10",
+  "group": "Agent surface (M1 round 2)",
+  "dep": [
+   "C31"
+  ],
+  "state": "done",
+  "detail": "multilean, C31. Scratch copy of Mochi's store: conflicts 21.7 s with one open conflict among dozens of resolved lines; production prints the same history. Proposal: show open flags only by default (`--all` for history), one line each, and exit 0 when nothing is open. | multilean, done (client side, no daemon change: conflictsActs has proved hot twins in C27's Hot/): with --remote the text shows open items and 'N resolved flag(s) hidden; `mochi conflicts --all` shows them'; --all prints what the store prints; --json and the exit code unchanged (Main.hideResolved; remote_test.sh case C31-G10, both modes). Production now: 3 open lines plus 20 hidden instead of 23 items. The 22 s is server time and stays with C31-G4.",
+  "crit": false,
+  "blocked_on": null,
+  "ord": 1020
+ }
+]

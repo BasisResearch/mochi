@@ -1,0 +1,16 @@
+[
+ {
+  "owner": "lead",
+  "title": "C28: vendor lean-zip as its own package under vendor/, not as a dependency of spec/ (yet)",
+  "id": "C28-D1",
+  "group": "Agent surface (M1 round 2)",
+  "dep": [
+   "C28"
+  ],
+  "state": "accepted",
+  "detail": "multilean, 2026-12-09. lean-zip is about 74k lines and takes 4 min 20 s to build on the MBP. As a dependency of spec/ it would add that to every workspace's build (the build cache doesn't cover path packages). Proposal: vendor/lean-zip and vendor/lean-zip-common as their own Lake packages, plus the benchmark vendor/zipbench, which requires spec and lean-zip by path. spec/ requires lean-zip only when the cold log is wired in (after mochid2's format). Default if unanswered in 10 minutes: this. | No answer within 10 minutes; done as proposed (vendor/, not a dependency of spec/).",
+  "crit": false,
+  "blocked_on": "",
+  "ord": 1340
+ }
+]

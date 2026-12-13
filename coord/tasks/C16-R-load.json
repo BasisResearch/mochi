@@ -1,0 +1,20 @@
+[
+ {
+  "accepted_at": null,
+  "evidence": "siteprof on the box: load 46 s, 18.7 GB; reading the objects as a list alone 9.46 GB.",
+  "group": "Agent surface (M1 round 2)",
+  "dep": [
+   "C16-R-scale"
+  ],
+  "state": "active",
+  "owner": "multilean (lead 2026-12-10; was landspeed)",
+  "title": "Cove's page-build peak (25 GB) is now the store load, not the site: the crash walker reads .mochi/objects (290 MB) into a byte list (9.5 GB alone, 32 B per byte), and decoding makes a second copy (18.7 GB peak at load). Every mochi command on a large store pays this. Fix: a ByteArray path through the walker and FState.load, proved equal (BCodec already covers the checkpoint). Next forge speed item for landspeed unless the lead says otherwise.",
+  "id": "C16-R-load",
+  "done_when": "Cove load peak well under 10 GB with identical state; gates passed",
+  "stages": [],
+  "detail": "multilean 2026-12-10 (lead handed it over; @mochid2 @landspeed): profiled on the Cove copy (box, fleet.slice scope, /root/c16load/probe-*.txt), stage by stage as the daemon boots: files as ByteArray 0.3 GB; the crash walker's List UInt8 copy 9.4 GB; fastOK (valid co = co: re-frame and re-encode as lists) peak 20.5 GB; FState.load 44 s, frames as lists again; loadRows (first conflicts/refresh) 256 s. The loaded state itself is ~3.6 GB. Landed (new files, no consumer switched): Impl/Fast/LoadB.lean: unframeB/readFramesB (= unframe/readFrames on the bytes from a position, readFramesB_eq), validB (= decide (Crash.valid c = c), validB_iff, one re-encoded ByteArray compared by memcmp), FObjs.putB (= put, putB_eq), FState.loadB (= FState.load o.toList l.toList, loadB_eq); Hot/BootRowsB.lean: loadRowsB = loadRows (loadRowsB_eq). Standard axioms; brute force 6000 random/corrupt/non-canonical/torn inputs, 0 mismatches. Cove with the bytes path: validB 1.5 GB peak, loadB 5.1 GB (46 s), loadRowsB 9.5 GB peak (it loads a second state) vs 20.5 GB on lists. To use it the daemon's boot must carry ByteArray: Crash.walNext's Ret.data and Ctl hold Bytes (Shell .read does readBinFile then toList) and Obs.recovered emits readFrames co; that is mochid2's machine (DaemonB, T10 proofs) and a reviewed change: a walker on ByteArray proved to simulate walNext under toList, SnapB.boot from loadB, rowsFor from loadRowsB (no S.o.toList). Expected boot ~5 GB, i.e. only an interim: Kiran's bar (C27-T) is under 1 GB, which needs C27 S1-S4, so I am not pushing the walker switch unless mochid2 wants it as a stopgap.",
+  "crit": false,
+  "blocked_on": "",
+  "ord": 1510
+ }
+]

@@ -1,0 +1,12 @@
+[
+ {
+  "owner": "mochid2",
+  "title": "Production: a resolve with no edits (L367) ran into the 600 s time cap on the hot path and restarted the daemon",
+  "id": "C27-R-slow-resolve",
+  "group": "Proof-aware (Lean)",
+  "dep": [],
+  "state": "done",
+  "detail": "mochid2 2026-12-10. `mochi resolve L367` (stale only because of an unrelated import line, no edits) planned for 600 s at +1.1 GB on the hot path, then the watchdog exited the daemon at 19:12 (restart 8 s; other requests in flight got errors). Same window: a land took 55 s, my refresh of the same workspace 479 s, status requests up to 478 s while those ran. Memory was low, so it is CPU time in the hot resolve/refresh path, not the cap issue of P4. Next: reproduce on a copy of production cut at 368 and profile. L367 stays open until then (not retried). If someone needs it closed sooner, a resolve after the deploy of 367 is no more likely to pass. | multilean 2026-12-10 20:02: same class: `mochi refresh multilean34` with NO edits (366 -> 369) planned 600 s at +460 MB (path=hot, concurrent=1) and the watchdog exited the daemon (exit 75; Restart=on-failure brought it back in 1 s, status answered at 20:03). Box load average 43-48 at the time. Not retried; I made a fresh workspace instead. | mochid2 2026-12-10: cause and fix landed as 375 (needs a deploy). Reproduced on a copy cut at 368 with production's binary: `conflicts` 520 s and the resolve 600 s (cap, exit), both at almost no memory. Profile: half in reachB's closure, rebuilt for every pair (staleBy once per change on main, resolvedBy once per candidate and witness, for each of the 27 flagged landings), most of the rest flattening main's tree again for every key (Api.pathOf in rereadB/showKey). 375: itemsQ (one reachA search per start, live files once, find? for the first resolver), proved equal to itemsC and swapped in by @[csimp] itemsC_eq_itemsQ, so conflicts, resolve, refresh and the retry check all use it. Same copy: conflicts 3.6 s, resolve 33 s (clean). The remaining 33 s is the ordinary landing path (search index, tree lookups), C31-G4. Note: that resolve landed but left L367 open (exit 5): see C27-R-flags. Do not resolve L367 on production expecting it to close.",
+  "ord": 1550
+ }
+]

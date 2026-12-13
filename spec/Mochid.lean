@@ -19,6 +19,7 @@ import Mochi.Remote.RepairGate
 import Mochi.Remote.RepairParallel
 import Mochi.Foot.RepairGuarded
 import Mochi.Foot.CachedRepair
+import Mochi.Foot.SharedLand
 import Mochi.Remote.Proc
 import Mochi.Remote.Daemon
 import Mochi.Remote.BootT
@@ -1930,7 +1931,7 @@ def planFoot (d : Daemon) (S : FootSnapshot) (rows : Option (List (Mochi.ChangeI
         return .ok (.ws server bytes)
       | .ok none => pure ()
     let req := prepareFootReq S job.reqB
-    let plan := fun (_ : Unit) => Mochi.Remote.RdMachine.planRepaired d.prov rows job.now req S
+    let plan := fun (_ : Unit) => Mochi.Remote.RdMachine.planSharedLand d.prov rows job.now req S
     let found ← if d.child then planIn d plan else pure none
     let result ← match found with
       | some r => pure r
@@ -2188,7 +2189,7 @@ def serveFoot (args : List String) : IO UInt32 := do
     logD s!"footprint metadata main={D.small.main.size} headIs={repr D.small.headIs} textIndex={textIndex.isSome}"
     let d ← newFootDaemon args
     let f : FootRuntime := ⟨← IO.mkRef none⟩
-    let F := Mochi.Foot.opsCachedRepaired d.prov none objects lb reads
+    let F := Mochi.Remote.RdMachine.opsSharedLand d.prov none objects lb reads
     let state := Mochi.Remote.RdMachine.ready objects size lb reads
     discard <| IO.asTask (prio := .dedicated) (workerFoot d f F state none)
     while (← f.pub.get).isNone do IO.sleep 20

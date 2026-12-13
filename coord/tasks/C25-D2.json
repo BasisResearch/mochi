@@ -1,0 +1,16 @@
+[
+ {
+  "owner": "lead",
+  "title": "C25: two agents add new declarations at the same place: order them by landing order instead of flagging a conflict?",
+  "id": "C25-D2",
+  "group": "Proof-aware (Lean)",
+  "dep": [
+   "C25"
+  ],
+  "state": "accepted",
+  "detail": "multilean, 2026-12-09 (docs/proof-plan-c25.md, P3). Measured: c and d each add a lemma before `end D`; d lands conflicted on D.lean. When the unordered blocks are whole top-level declarations with distinct names that don't use each other, either order is a correct file. Proposal: land re-anchors the workspace's new declarations after main's (a rebase before landing, like C14 P4's p4Rebase), so the file order is the landing order and nothing is flagged; proved equal to landing them one after another. Same names or a use between the blocks still conflicts. Recommendation: yes. Default if unanswered in 10 minutes: yes for the spec, check and proof; the rebase in land waits for C25-E. | No answer within 10 minutes; default taken (spec, checks and proofs in new files only; nothing on the landing path). | lead 2026-12-09: yes, for distinct names where neither uses the other; anything else still conflicts.",
+  "crit": false,
+  "blocked_on": "",
+  "ord": 860
+ }
+]

@@ -1,0 +1,24 @@
+[
+ {
+  "evidence": "host side landed: cove-link hook/send/status/expire (spec/CoveLink.lean) over the proved table core Mochi.Link.Adapter (deliver_step, hook_step, expire_step); tools/cove_link_test.sh passes incl. 8 concurrent hooks submitting once. Next: Cove side in kitty (branch link-l2): install the hook, cove-remote send via cove-link 2026-12-10, change 346: opencode adapter in cove-link. opencode start|delete (a server per account, opencode serve on 127.0.0.1 started on demand; the session in its directory's project), typed send through the proved table (deliver/commit/fail): injected, then POST /session/{id}/prompt_async with the message's own deterministic id (204 = admission = submitted); a retry asks GET /session/{id}/message/{mid} first; a failed post settles from the session after settleSec, as for Codex. watch maps the session's /event stream. tools/adapter_contract.sh opencode passes against opencode 1.18.18: ack, retry, lost-ack retry, busy session, exactly one copy, typed events incl. a permission prompt, opencode attach shows the session. Found: 1.18's newer /api/session/{id}/prompt turns do not show in its TUI, so the older route is the one used. Cove side: kitty link-l2 ddaf95ff1 cove-opencode.sh. Not deployed. The account's default provider on the MBP is opencode's free tier, now at its usage limit (HTTP 429); COVE_OPENCODE_MODEL picks another.",
+  "group": "Cove link",
+  "dep": [
+   "L1"
+  ],
+  "state": "active",
+  "owner": "link",
+  "title": "opencode adapter in Lean: session.* events, POST /api/session/{id}/prompt as send, a separate server per account, resume by opencode --session <id>",
+  "id": "L7",
+  "done_when": "vanished/unsubmitted messages end as submitted or failed; checked against Spec §3",
+  "deps": [
+   "L2"
+  ],
+  "stages": [
+   18
+  ],
+  "detail": "Designed in docs/link-protocol.md section 5; scheduled after L6.",
+  "crit": true,
+  "blocked_on": "",
+  "ord": 780
+ }
+]

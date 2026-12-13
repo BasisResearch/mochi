@@ -1,0 +1,16 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-big-land",
+  "title": "Compile tree naming through proved indexes: 4.05s to352ms per enumeration on production804 copy",
+  "owner": "codex-s4p2",
+  "state": "done",
+  "blocked_on": "",
+  "dep": [],
+  "crit": true,
+  "done_when": "Exact capfix782/415-read replay on private804, proved equal replacements, clean gates, landed from head with clean workspace.",
+  "detail": "ROOT CAUSE: shipped Repo.files compiled before TreeFast csimp and calls the reference flatten; preserved baseline ELF confirms actual call. Lean-file import closure makes capfix782 record415 reads (c27t-client781364), each named through Repo.files in reply/events. New Impl/Fast/ReadKeys.lean defines liveFilesIndexed/readKeysIndexed with five unconditional equality/support lemmas, standard3 axioms only; two existing library files gain only an import, installing fast flatten and indexed kind/parent/path scans. No old statement/Spec definition/admission rule change, no new axiom/FFI. Scope complements P6 per-path callsite hoisting; no P6 callsite, tests ItemsC or P7 resolve-algorithm file edited. Archived804 exact hashes recorded in coord/C27-R-big-land-evidence.json. Native actual reference enum4048/4043/4094ms ->352/352/357ms (median11.5x); exact415 read-set8199/7504/7871->304/322/330ms. Native mismatches0 on774/782/804+415keys, peak4594176KiB. Full HTTP copy candidate accepts805 with expected old-base stale/file flags and zero tree conflicts: server plan358568ms, server request358931ms, CLI364.874s; baseline stopped after>755s CLIENT lower bound, NOT completed/capped, store unchanged, baseline peak unavailable. Sampled candidate childRSS5011408KiB/private1394680KiB. All full gates passed811 and817: native/default, semantic7066 old statements/173Spec unchanged meaning_exact, text0, TCB, remote/retry/limits/60-edit daemon-crash. Source audit801 covers586 old Core modules, only2import diffs. Final refreshed820 preserves default restoration818 and declaration-span cache819; owned source hashes unchanged; ALL final820 gates PASS: native/default, five standard-axiom reports, text0, TCB, ELF calls and four current-default integration suites including60-edit daemon crash. SOURCE LANDED CLEAN821 from actual head820; post821 status clean, changed/added/removed/conflicted all empty. Source receipt retains280 automatic import reads. Published exporter reproduces1489 fixture files/metadata byte-identically; native check and ELF regression pass, baseline ELF check fails as expected. See coord/C27-R-big-land.md and evidence JSON. || COMPLETE: integrated820 native/default/axioms/text0/TCB/ELF and all4 current-default suites pass; source821 clean and workspace verified. Frozen Linux integrated binary .worker/c27-big-land/mochid.head820 SHA9b4dfbd44b028f2cc67216c921f084562d0e5ddd1da5ddc62194c5dde5c1e68e. Report/evidence updated with exact receipt; published exporter reproduces1489 files/metadata with0 mismatches. Standard3 only, no new assumptions.",
+  "evidence": "coord/C27-R-big-land.md; coord/C27-R-big-land-evidence.json",
+  "ord": 2280
+ }
+]

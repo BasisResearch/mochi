@@ -1,0 +1,16 @@
+[
+ {
+  "owner": "lead",
+  "title": "C25: for a Lean file the provider parses, does the stale flag become per declaration (replacing the path-level stale on that file)?",
+  "id": "C25-D1",
+  "group": "Proof-aware (Lean)",
+  "dep": [
+   "C25"
+  ],
+  "state": "accepted",
+  "detail": "multilean, 2026-12-09 (docs/proof-plan-c25.md, P2). Today `stale` is per path and `decl_stale` is reported beside it; C25's done-when needs the flag itself per declaration. Proposal: StaleD = path-stale on reads that are not parsed Lean files, or DeclStale over the declaration read set. Proved never to flag more than today (staleD_le) and sound (staleD_sound: a non-stale landing's read declarations are the same block on main, read non-Lean paths the same content). A Lean file the provider can't parse keeps the path-level flag. The `stale` JSON keeps its shape, with `decls` added to each witness. Recommendation: yes. Default if unanswered in 10 minutes: yes for the spec and proofs (P1-P3, new files only); the switch itself waits for C25-E. | No answer within 10 minutes; default taken (spec, checks and proofs in new files only; nothing on the landing path). | lead 2026-12-09: yes. Per-declaration stale for Lean files the parser handles; per-file stays the fallback.",
+  "crit": false,
+  "blocked_on": "",
+  "ord": 850
+ }
+]

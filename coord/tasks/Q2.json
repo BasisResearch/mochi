@@ -1,0 +1,24 @@
+[
+ {
+  "accepted_at": "2026-11-15T21:20",
+  "evidence": "664f2a9",
+  "group": "Merge theory (proved)",
+  "dep": [
+   "Q1"
+  ],
+  "state": "accepted",
+  "milestone": "M1: base Mochi, dogfoodable (2026-12-08)",
+  "accept_commit": "664f2a9",
+  "accepted_by": "lead (integrator): full lake build on main + #print axioms",
+  "owner": "prove-incr",
+  "title": "Incremental graggles: commute, adequacy, unrecord",
+  "id": "Q2",
+  "done_when": "commute + adequacy + unrecord proved",
+  "stages": [
+   2
+  ],
+  "crit": true,
+  "blocked_on": "",
+  "ord": 20
+ }
+]

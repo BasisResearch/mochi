@@ -1,0 +1,12 @@
+[
+ {
+  "owner": "lead",
+  "title": "Until 387 is deployed, every retried land on production exits mochid at the memory cap (+8.2 GB)",
+  "id": "C27-R-retry-cap",
+  "group": "Proof-aware (Lean)",
+  "dep": [],
+  "state": "todo",
+  "detail": "mochid2 2026-12-10, measured on a fixed copy of production (at 379) with /srv/mochid/bin/mochid: land a one-line change, put the workspace's base and reads back, land again (the client's retry after a lost reply, as retry_test.sh does): the retry grows 8.2 GB in 7 s and the daemon exits at the memory cap (reply: 'exceeded the server's memory cap'), about a minute of restart. Agents' clients retry automatically after a dropped connection (C18), so one lost reply can turn into an outage. Fixed by 387 (C27-P3-D): the same retry +0.9 GB, 20 s, identical reply. Action: deploy head. Close when deployed.",
+  "ord": 1570
+ }
+]

@@ -1,0 +1,19 @@
+[
+ {
+  "accepted_at": null,
+  "evidence": "box measurements 2026-12-10 (landspeed): hcheck.py json.load of the Cove answers, 34.4 GB peak. DECISION (lead 2026-12-10): landspeed's call on the fix, provided Python never holds the whole answer, the Mochi site's pages stay byte-identical, and any encoder change is proved equal; before C16-R-load. Chosen (landspeed): `mochi forge site`/`site-inc` gain a JSON Lines form: the answer without its diffs on the first line, then one line per landed change's diff (and the cache rows, one per line), proved to reassemble to the answer; forge_site.py reads it line by line and writes each change/<id>.json as it goes. landspeed: Forge/SiteLines.lean, `site --lines` / `site-inc --lines --cache-out` (siteLinesG_eq, siteIncLinesG_eq, siteJTH_split); forge_site.py reads the answer from a file one line at a time; Mochi and kitty 1k sites byte-identical to before, cached and not. Then (lead 2026-12-10): forge_site.py passes --no-flags unless --replay-flags (the kept table when it is for all of main, never the replay; Cove's replay needs over 40 GB and killed the whole build's scope), and each mochi call runs under MOCHI_CALL_CAP (address space; mochi-after-land sets 20G, the unit's MemoryMax is 24G), so a call that outgrows it fails alone. Mochi (table) and kitty 1k (--replay-flags) sites byte-identical; a 300M cap fails the call alone. Note: Cove's no-flags site build peaks at 20.5 GB, over the 20G call cap and the unit's 24G with Python, so production's Cove pages still fail until C16-R-load.",
+  "group": "Agent surface (M1 round 2)",
+  "dep": [
+   "C16-R-scale"
+  ],
+  "state": "active",
+  "owner": "landspeed",
+  "title": "Risk: tools/forge_site.py reads `mochi forge site` / `site-inc` output with json.loads. On Cove that output is 3.6 GB (site-inc 4.1 GB); parsing a 3.6 GB answer in Python took 34 GB peak on the box (hcheck), above mochi's own 25 GB. A Cove page build would likely fail or crowd production mochid on the server even though mochi now finishes. Options: (1) mochi writes the split files itself (proved answers, no Python parse), (2) the script streams the answer, (3) hunks (C16-R-scale (b)) cut it ~5x. Default (10 min): landspeed does not touch the deployed script; the lead decides who takes it.",
+  "id": "C16-R-pyparse",
+  "done_when": "a Cove page build's peak measured end to end within the site unit's cap",
+  "stages": [],
+  "crit": false,
+  "blocked_on": "",
+  "ord": 1500
+ }
+]

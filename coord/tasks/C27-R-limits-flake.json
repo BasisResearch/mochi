@@ -1,0 +1,13 @@
+[
+ {
+  "owner": "mochid2",
+  "title": "tools/remote/limits_test.sh fails about 1 run in 3: its 1 ms time-cap step lands instead of being refused",
+  "id": "C27-R-limits-flake",
+  "group": "Proof-aware (Lean)",
+  "dep": [],
+  "state": "done",
+  "detail": "mochid2 2026-12-10, seen while testing 333. The first time-cap step (--land-hard-ms 1) expects a one-file landing's plan to take more than 1 ms. On head (334) it often takes 1 ms or less and lands ('change 3 submitted'), so the test fails about 1 run in 3, with or without 333 (on the box, 2 of 5 runs failed, across both builds). Fix: make that landing big, as the second step already does (6000 files). Mine, with P4 part 2. | Done in 367: the 1 ms step now lands 300 files (either outcome, refused at the end or stopped by the watchdog, gives the same reply and writes nothing). 3 of 3 runs passed on the box. || tests 2026-12-13: asked to make the 1 ms step deterministic, and it is already not flaky on head -- 367's fix holds. Measured on base 736: 20 serial runs 20 PASS, and 9 runs three-at-a-time 9 PASS (the fleet runs these concurrently, so that covers port collisions and a loaded machine). A probe of just that step with a fresh store, sweeping the cap: the 300-file landing 367 gave it is still REFUSED at a 32 ms cap and only LANDS at 64 ms, so the 1 ms cap clears it by more than 32x; the one-file landing it replaced is refused at 1 ms and lands from 8 ms up, i.e. between 1x and 8x, which is the margin that used to lose the race. (The daemon's plan_ms=1 field is a narrower phase and is NOT what the cap tests: if it were, a 32 ms cap would not refuse this landing.) So nothing needed making deterministic. Landed 747 strengthens the step instead: it now also requires the daemon's own 'exceeded the time cap while being planned' line, so it cannot pass for another reason, and carries the measured margin in its comment so a future 32x planning speed-up fails it loudly rather than quietly ceasing to test the cap. It also closes a REAL pre-existing hole next to it: the 150 ms child step greps daemon.log for a refusal line the 1 ms step above it already writes into the same never-truncated log (instrumented: 'before the 150 ms step, log had 1 cap lines'), so that assertion could pass with the child step logging nothing at all; the log is now emptied first and its own run writes exactly 1. Patched test 5/5 PASS.",
+  "evidence": "change 747. tools/remote/limits_test.sh; notes-tests.md 'Item 2'.",
+  "ord": 570
+ }
+]

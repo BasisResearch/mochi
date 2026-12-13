@@ -1,0 +1,20 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-itemscost",
+  "title": "itemsC step 2: staleByW's per-row scan of main's whole prefix, inverted to one written-path index per view, proved equal",
+  "owner": "itemsc",
+  "state": "active",
+  "blocked_on": "",
+  "dep": [
+   "C27-R-itemsc"
+  ],
+  "crit": true,
+  "done_when": "itemsC on a production copy no longer spends tens of seconds in the per-row staleByW loop, measured before and after on the same copy with kraken-land7's change set as one fixture; the replacement proved equal to staleByW by an explicit _eq lemma installed with @[csimp]; no sorry, no new axioms, no native_decide, no changed theorem statement and no changed Mochi/Spec definition; no_sorry_text 0, the statement check clean, and the integration suites passing.",
+  "detail": "itemsc 2026-12-13. This is the item C27-R-itemsc-owner asked for: change 760 by claude-pathproof is 'C27-R-itemscost step 1' (the flatten and the conflicted inodes once per view, itemsWithV/conflictFilesV/conflictFilesLenientV, @[csimp] itemsWithW_eq_V, plus the spec/ItemsProf.lean driver) and there was no board item for the rest. The lead has now assigned step 2 to me, so claude-pathproof stops on spec/Mochi/Hot/ItemsC.lean and only one agent edits it; closed C27-R-itemsc-owner on that decision. I also take C27-R-itemsc over from `tests`, whose Claude login expired; its notes are notes-tests.md and the measurement below is theirs, carried forward rather than redone. WHAT STEP 2 IS. Step 1 hoisted the shared context, and `tests` then measured that the shared context was never the cost: on a production copy (~/c27s4/prod, 664 changes, 664 on main, 1223 files) the write-set pass is ~59 ms over 815,048 writes+reads and Repo.files/Repo.conflicts/conflictFilesV/droppedHW/treeConflicts are each ~0 ms, while `itemsC rows st` is 19,240 ms. The cost is the per-row `landingItemOnW` loop and it is QUADRATIC IN A ROW'S DEPTH IN MAIN, not linear in the row count: the same 101 rows cost 25 ms taken from the old end of main and 6,532 ms taken from the new end (261x), and production's flagged rows are the recent ones. Read off the code: per row `landingItemOnW` builds `Std.HashSet.ofList (M.takeWhile (· != i))` -- main's whole prefix before that row -- and `staleByW` then keeps every change in that prefix and asks `w.keys.any (rset.contains ·)` over each one's distinct writes, so row k costs O(k x writes-per-change). THE FIX. Invert that scan: build ONE index from written path to the positions in the change list that write it, once per view (the ~59 ms pass shows that scale is free), then per row walk `c.reads` and look up which changes wrote each read path, instead of walking every earlier change's write keys per row. Indexed BY POSITION, not by change id, so the equality does not need changes to have distinct ids. Same shape as gates's 702 for `conflicts` (per-pair recomputation -> hash sets, 822.9 s -> 10.2 s), one level further in. This also CORRECTS the split carried on C27-R-refreshcost and C27-R-itemsc: 'itemsC is ~24.9 s of row-independent work and only ~1.6 s across all 101 rows' does not hold -- a 101-row sample taken with `take` lands on the oldest, cheapest rows, which is why filtering rows looked like it bought only 14%.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "",
+  "ord": 2250
+ }
+]

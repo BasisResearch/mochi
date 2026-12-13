@@ -1,0 +1,16 @@
+[
+ {
+  "owner": "multilean",
+  "title": "C31 gap: no CLI for remote blame, history or log; agents must curl the forge's GET endpoints",
+  "id": "C31-G6",
+  "group": "Agent surface (M1 round 2)",
+  "dep": [
+   "C31"
+  ],
+  "state": "done",
+  "detail": "multilean, C31: `mochi search WORDS --remote URL` exists, but blame, history and the change log have no remote command (`mochi log --remote` prints the usage). The forge answers them fast (blame 0.01 s, history 0.64 s on Cove) at GET URL/api/forge/blame|history|tree|raw/PATH and /api/forge/changes. Interim (landed with this item): the usage line now names search and the forge endpoints. Next: `mochi blame|history|log --remote URL` as thin GET wrappers. | multilean, done: `mochi blame PATH`, `mochi history PATH`, `mochi log [-n N]` with --remote (and --json), thin GETs of the forge's endpoints (Main.remoteRead), no token needed; a missing file exits 1. remote_test.sh case C31-G6, both modes. Seen while testing: the forge's history follows a file's inode, so coord/tasks.json (removed and re-created by a landing) shows only 7 changes on production; docs/agent-workflow.md says so. Whether history should follow the path across re-creation is a forge question (landspeed / C16).",
+  "crit": false,
+  "blocked_on": null,
+  "ord": 980
+ }
+]

@@ -1,0 +1,18 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-boot727",
+  "title": "Diagnose and fix 704 to727 boot time and parent RSS regression",
+  "owner": "codex-s4p2",
+  "state": "done",
+  "blocked_on": "",
+  "dep": [
+   "C27-R-tree-dup"
+  ],
+  "crit": true,
+  "done_when": "Production-copy measurements distinguish code/history/cache growth; proved fix preserves existing statements and uses standard axioms; full gates plus boot/RSS measurements; landed and deployment evidence handed to lead.",
+  "detail": "Landed754, deployed with759. Follow-up comparison from exact759 raw production prefix: baseline77.910s/8251MiB peak/4350MiB ready parent; fixed54.348s/4429MiB peak/4290MiB ready parent, mismatches0 and unchanged hashes. Production lead reports33.177s/4309MiB at759 versus39.620s/4323MiB at745: the copy agrees on steady RSS; original7.90=>4.24GiB described transient peak, not a small parent. Auto-sizing copy ready line reports4271MiB parent, pool10,56.223s external; still no planning slots or under1GB claim. Expanded legacy FState history remains; P0 owns the opt-in mapped daemon749 and fallback costs. Exact8 equality/soundness lemmas standard3, old statements/spec unchanged, text0, TCB74/91; all9 runtime suites passed on actual759. Runtime fixtures use scoped MOCHI_DISK_FLOOR=1G because the shared disk default10GB floor refused and /tmp hit EDQUOT; time/memory caps unchanged. Actual fresh head762 incorporates760/761; merge all intended TCB changes749/752/754/760 before resolving F1142904/L754. Root readonly SSH batch could not execute (configured-key auth refused); production figures are lead observations, binary/switches/cgroup/journal not independently captured. Default: do not alter deployment mode or another owner definitions; keep705 stronger gate proposal separate awaiting lead review. Full report and evidence coord/C27-R-boot727.md and coord/C27-R-boot727-evidence.json. Final actual762 native/default build and all14gate steps pass, including both default60-edit crash suites, std3/text0/unchanged statements; TCB merge preserves all4writers. Resolution is submitted from fresh762, with no changes to core code. The762 resolution was safely refused before WAL after763 recreated TCB. P0/P5 then restored the same ItemsProf entry in766/767; both sides are byte-identical. Publish from actual768, whose all1066Lean plus C/header/assembly sources equal fully gated762; resolve currentF1513756 andL754, preserve TCB side exactly. OriginalF1142904 already closed763.",
+  "evidence": "754 deployed759; paired exact759 private boots and all14gates on762; fresh768 source-byte equality and identical766/767TCB; coord/C27-R-boot727.md; coord/C27-R-boot727-evidence.json.",
+  "ord": 2160
+ }
+]

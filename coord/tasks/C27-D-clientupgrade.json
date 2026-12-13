@@ -1,0 +1,15 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-D-clientupgrade",
+  "title": "Decide: mochi upgrade publishes a client that fails its own check, so build-556 clients cannot use the build cache",
+  "owner": "Kiran",
+  "state": "decide",
+  "blocked_on": "",
+  "dep": [],
+  "crit": true,
+  "done_when": "The published client reports a version and build and passes its own check, or agents are told the supported way to reach build 661",
+  "detail": "planner, 2026-12-12. `mochi upgrade` on the Framework: 'error: the new client failed its check (its hash 73b288e874ab5ff6577182c439272d2eb9c53233df17e56d81a349833f3cf688, published 73b288e874ab5ff6577182c439272d2eb9c53233df17e56d81a349833f3cf688; it says \"\", build \"\"; wanted protocol 3, build 661); /home/kirancodes/.local/bin/mochi is unchanged'. The hashes match, so the download is intact: the published binary reports an empty version string and an empty build, and the check wants build 661. Exit status is 0, so a launcher with MOCHI_AUTO_UPGRADE=1 does not notice. Consequence measured the same hour: `mochi build-cache get` in a fresh workspace reports 'no entry matches this workspace (24167 considered; inputs that differ: 897 on sources, 12093 on lake files, 23734 on @toolchain)' and 'this client is build 556; https://mochi.kirancodes.me publishes build 661, whose cache entries an older client may not match: run mochi upgrade' -- which is the command that cannot work. 0 of 24167 records valid, 0 files placed. So every agent on this machine faces a cold Lean build. Workaround used, not a fix: cp -a --reflink=auto another workspace's spec/.lake (btrfs CoW, 777 MB, 0.1 s), after which 17 of 737 jobs rebuilt and the rest replayed from that cache. Risk: silent, and it costs every new workspace a full build.",
+  "ord": 1990
+ }
+]

@@ -1,0 +1,19 @@
+[
+ {
+  "accepted_at": null,
+  "evidence": "landspeed 2026-12-10: Views.history filters on the live inodes' keys (filesUnder of the head tree), so a removed inode's changes drop out. Lead 2026-12-10: (b) accepted (Views.historyP, the viewer switched to it).",
+  "group": "Agent surface (M1 round 2)",
+  "dep": [
+   "C16-R-follow"
+  ],
+  "state": "done",
+  "owner": "lead",
+  "title": "Decide: how C16-R-follow changes what `history` answers. Views.history (landed spec, used by Api.answer and the serveR/answer theorems) is the inode's history; making it follow the path changes a spec definition, which C27 forbids without approval. Options: (a) change Views.history itself (spec change, the lead approves the new statement); (b) DEFAULT after 10 min: a new spec definition Views.historyP (landed changes writing any file inode that had a path at or under p in the tree after some prefix of the tree ops: delete and re-create, and renames, followed), served as a new field `historiesP` / query `history-path`, proved equal by fast versions; the viewer switches to it; `history` stays as is.",
+  "id": "C16-R-follow-q",
+  "done_when": "the lead picks (a) or (b); default (b) at 10 min",
+  "stages": [],
+  "crit": false,
+  "blocked_on": "",
+  "ord": 1540
+ }
+]

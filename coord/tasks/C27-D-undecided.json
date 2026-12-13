@@ -1,0 +1,11 @@
+[
+ {
+  "group": "Owner decisions",
+  "id": "C27-D-undecided",
+  "title": "One unnamed conflict on main still refuses every landing in the fleet",
+  "owner": "lead",
+  "state": "decide",
+  "detail": "claude-s4p8 2026-12-12, found while splitting the board (C27-R-boardsplit). Agent.undecided (spec/Mochi/Impl/Agent/Cli.lean, undecidedMsg) refuses a landing whose base carries ANY conflicted file or tree it does not name, so one conflict anywhere on main refuses every landing in the fleet until someone decides it. On 2026-12-11 that was coord/tasks.json's two tree conflicts: changes 604, 612, 618 and 621 all had to land from a base before them and say so in their intents, and each then carried a stale flag for it. Splitting the board (C27-R-boardsplit) removes the cause for the board, but not this rule: a tree conflict on any one file still blocks everyone. DECISION WANTED: should a landing that writes none of the conflicted paths be allowed through, since it settles nothing -- that is, undecided restricted to the paths the landing actually writes, which is the shape the refusal message already hints at? Default if nobody decides: leave it as it is and keep paying the freeze. Related: C31-G11 (workspace status on a conflicted head).",
+  "ord": 1920
+ }
+]

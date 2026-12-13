@@ -1,0 +1,17 @@
+[
+ {
+  "owner": "multilean",
+  "title": "Local reads against git on Cove: log, history, blame and show at 0.4 ms and 2.1-4.2 MB",
+  "id": "C27-T-M1",
+  "group": "C27",
+  "dep": [
+   "C27-T-D1",
+   "C27-T"
+  ],
+  "state": "done",
+  "detail": "Measured on the box (Linux x86-64), multilean 2026-12-11. The git figures are the lead's (C27-T); Mochi's are tools/mread/mread.c, static, no libc, 13,496 bytes (git: 4,551,864 bytes plus shared libraries), reading a mirror's rendered tables in place. Peak RSS is the best of 5 runs (/usr/bin/time %M); wall time is the mean of 100 runs.\nCove (16,900 changes):\n- log -n 20: 0.41 ms, 4.2 MB (git log: 120 ms, 27 MB)\n- log, all 16,900 lines (1.1 MB of text): 0.40 ms, 2.2 MB\n- history of a directory (kitty, 554 KB of text): 0.38 ms, 2.1 MB (git file log: 130 ms, 80 MB)\n- history of the root (1.0 MB of text): 0.39 ms, 2.1 MB\n- blame of the largest file (kitty_tests/iosevka-regular.ttf, 6.0 MB of text): 0.41 ms, 2.1 MB (git blame: 70 ms, 39 MB)\n- show of that file (4.5 MB): 0.39 ms, 2.1 MB (git show: 6 MB)\nMochi's own store: every one of the same reads 0.38-0.43 ms and 2.1-4.2 MB.\nFor comparison, the same commands through the Lean client against a daemon on the same box (Mochi store): log -n 20 10 ms/18 MB, history 20 ms/16 MB, blame 120 ms/73 MB.\nChecked: every rendered key, read by the C reader (ASan and UBSan build) and by the Lean read, byte for byte (Mochi 2,440 keys, Cove 3,969: 0 differ); the C reader against the Lean client on a scratch daemon (Mochi copy): log -n 1/5/20/1000 and log, history and blame of every live file and directory, and of an absent path: 1,659 commands, 0 differ; show of every live file against the files of a checkout from that daemon: 787, 0 differ.\nProved (standard axioms only, no sorry, no native_decide): Mochi/Disk/RTab.lean rtFind_eq and rtFind_build (the read over what the builder writes is the first row with that key, and finds nothing when no row has it), rtEncA_eq (the byte-array writer writes the specification's cells, keys and values); Mochi/Disk/RTabBuild.lean histFrom_eq (a path's history from the change list computed once, file keys in a hash set, is LogF.historyF, so the forge's answer); blame through Fast.blameIx (blameIx_eq) over the thin source (Thin.answer_srcOfT). The text is the client's own (Mochi/Forge/CliText.lean, which Main.lean's ForgeCli now exports), so the two print the same bytes by construction.\nWhat this does not cover yet (C27-T-M2): the tables are built offline from the loaded state (Cove 69 s, 5.1 GB peak, nearly all of it loading the store; Mochi 6.9 s, 0.6 GB), not yet by mochi mirror and not per landing; and mochi log/history/blame do not call mread yet. git show prints a commit (its diff); mread show prints a file at the head, like git show HEAD:PATH. Showing a change is the next read.",
+  "crit": true,
+  "blocked_on": "",
+  "ord": 1600
+ }
+]

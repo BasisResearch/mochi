@@ -1,0 +1,24 @@
+[
+ {
+  "evidence": "cove-link codex start/watch and the typed send through Codex app-server (turn/start with clientUserMessageId; reply = ack; history check after a 5 s settle on retry or lost reply), proved commit_step; tools/adapter_contract.sh codex passes on 0.174 (exactly one user message after a lost-ack retry; send into a busy thread; codex resume shows the thread). Cove side: kitty link-l2 0d77cff4e (hooks/cove-codex.sh, local-send answers). Hooks for Codex wait on D11.",
+  "group": "Cove link",
+  "dep": [
+   "L1"
+  ],
+  "state": "active",
+  "owner": "link",
+  "title": "Codex adapter in Lean: typed events from the Codex app-server (turn/started, turn/completed, thread/status/changed, rate_limits), typed send via turn/start or turn/steer with the reply as the ack, CODEX_HOME account switching, resume by codex resume <id>",
+  "id": "L6",
+  "done_when": "vanished/unsubmitted messages end as submitted or failed; checked against Spec §3",
+  "deps": [
+   "L2"
+  ],
+  "stages": [
+   18
+  ],
+  "detail": "Designed in docs/link-protocol.md section 5 (event table and send) but had no board item until Kiran asked, 2026-12-08. Same exactly-once statement as L2: each SEND is submitted at most once and acknowledged. Many of Kiran s aws-dev termlings run codex.",
+  "crit": true,
+  "blocked_on": "",
+  "ord": 770
+ }
+]

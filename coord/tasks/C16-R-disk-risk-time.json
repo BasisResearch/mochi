@@ -1,0 +1,17 @@
+[
+ {
+  "accepted_at": "",
+  "evidence": " 639: Cove 77.9 s / 985 MB, byte-identical to site --lines; git 79.9-83.7 s.",
+  "group": "Forge",
+  "dep": "C16-R-disk",
+  "state": "done",
+  "accepted_by": "",
+  "owner": "landspeed",
+  "title": "site-disk on Cove now ties git: 77.9-81 s at 970-985 MB against git's 79.9-83.7 s on the same box (change 639)",
+  "id": "C16-R-disk-risk-time",
+  "detail": "landspeed 2026-12-11: memory is down 21x, but the diff phase is slower than the store-loading site on Cove and the peak sits within 50 MB of Kiran's 1 GB line. S5 works on both (cache caps, the diff pass's per-change decode) before forge_site.py switches; the bar is better than git on time and under 1 GB with margin. | landspeed 2026-12-11 S5 part 1: Cove site-disk 114-128 s (box under production load), peak 956-990 MB: memory still within ~50 MB of the line. git on the same box back to back (upstream kitty at Cove's 16,910 first-parent commits, gitpage.sh): 83 s, 244 MB (log 0.4 s, log -p 5.2 s, blame-all 77 s). Mochi's head line (every file's blame included) is 22-24 s, 3x faster than git's blame-all; its diff pass is 82-92 s against git's 5 s, so the diff pass is the whole gap. With MOCHI_DISK_JOBS=3 Cove takes 69 s but 1.68 GB (each worker places its own files). Next in S5: per-page work in proportion to the whole file (labelsOf/toA over every line, the writers filter) and decoding owners' whole changes for their texts. || landspeed 2026-12-12: DONE in 639. The diff pass: each file's hunk rows in two passes over the gap buffer (stepH_eq), the page's change expanded once per page instead of once per file, and the owners' texts in two generations, so emptying the cache no longer decodes the same owners again (stepG_out, diffsDCG_eq: the pages are diffsDCP's). Cove site-disk 77.9-81 s at 970-985 MB; git on the same box, back to back (the history with paths, every commit's diff, and a blame of every file at K=16910): 79.9-83.7 s at 250 MB, blame-all 75-78 s. Byte-identical on kitty 1k, Mochi and Cove; remote_test passes. Times vary with box load (98.5 s for the same build while landings queued after the reopening). Tried and dropped: grouping a page's inserted/removed ids by file (no gain, more memory). Remaining cost: change decoding through the generic codec (fillT's owner decodes ~10%), JSON ~9%.",
+  "crit": false,
+  "blocked_on": "",
+  "ord": 1790
+ }
+]
