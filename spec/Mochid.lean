@@ -260,6 +260,8 @@ structure ReqRec where
   peak : Nat
   concurrent : Nat
   capped : Bool
+  /-- the workspace it names, for attributing an incident to one (C27-R-refreshcost) -/
+  ws : String := ""
 
 /-- The flagged landings of `main`'s first `m` landings (`Agent.flagTab`), kept
 for the snapshot whose log had `ll` bytes hashing to `lh`. The daemon keeps one
@@ -354,6 +356,22 @@ def cmdKind : Mochi.Impl.Agent.ACmd → String
   | .resolve .. => "resolve" | .conflicts .. => "conflicts" | .obligations .. => "obligations"
   | .claim .. => "claim" | .release .. => "release" | .refresh .. => "refresh" | .status .. => "status"
 
+/-- The workspace a command names, for its journal line (C27-R-refreshcost: the
+refresh incidents could not be attributed to a workspace from the log, because the
+line said only the kind). Empty for the commands that name none.
+
+Not `Remote.cmdWs`, which names only `land` and `resolve` because it exists for the
+idempotence proofs; this is for the journal and wants every command that has one. -/
+def logWs : Mochi.Impl.Agent.ACmd → String
+  | .wsNew n .. | .wsRm n _ => n
+  | .land ws .. | .resolve _ ws .. | .refresh ws _ | .status ws _ => ws
+  | .claim _ ws _ | .release _ ws _ => ws
+  | .conflicts _ | .obligations _ => ""
+
+def reqWs : Req → String
+  | .agent c _ => logWs c
+  | _ => ""
+
 def queryKind : Mochi.Forge.Api.Query → String
   | .changes => "changes" | .files => "files" | .conflicts => "conflicts" | .blame .. => "blame"
   | .bundle => "bundle" | .tree .. => "tree" | .history .. => "history" | .change .. => "change"
@@ -381,12 +399,12 @@ sets `hot` or `history` for a landing, refresh or resolve from the gate (`gateOn
 def reqPath : Req → String
   | _ => "-"
 
-def beginReq (d : Daemon) (kind : String) (capped : Bool) : IO Nat := do
+def beginReq (d : Daemon) (kind : String) (capped : Bool) (ws : String := "") : IO Nat := do
   let id ← d.nextId.modifyGet fun n => (n, n + 1)
   let rss := (← residentBytes).getD 0
   let t0 ← IO.monoMsNow
   d.active.modify fun m =>
-    let m := m.insert id ⟨kind, t0, rss, rss, 1, capped⟩
+    let m := m.insert id ⟨kind, t0, rss, rss, 1, capped, ws⟩
     m.fold (fun acc k r => acc.insert k { r with concurrent := max r.concurrent m.size }) m
   return id
 
@@ -402,7 +420,7 @@ def endReq (d : Daemon) (id : Nat) (path outcome : String) (phase : String := ""
   d.active.modify (·.erase id)
   let rss := (← residentBytes).getD 0
   let peak := max r.peak rss
-  logD s!"request id={id} kind={r.kind} ms={(← IO.monoMsNow) - r.t0} rss_start_mb={mb r.rss0} peak_mb={mb peak} grow_mb={mb (peak - r.rss0)} concurrent={r.concurrent} path={path}{phase} outcome={outcome}"
+  logD s!"request id={id} kind={r.kind} ws={r.ws} ms={(← IO.monoMsNow) - r.t0} rss_start_mb={mb r.rss0} peak_mb={mb peak} grow_mb={mb (peak - r.rss0)} concurrent={r.concurrent} path={path}{phase} outcome={outcome}"
 
 /-! ## The flags table (C27-M (b))
 
@@ -811,7 +829,7 @@ def attemptOn (d : Daemon) (P : Pub) (job : Job) : IO Cand := do
     else
       pure (Cand.plan P.gen req (f ()))
   let a4 ← IO.monoMsNow
-  logD s!"attempt kind={reqKind job.req} gen={P.gen} gate_ms={a1 - a0} rows_ms={a2 - a1} prep_ms={a3 - a2} plan_ms={a4 - a3} where={if d.child then "child" else "process"}"
+  logD s!"attempt kind={reqKind job.req} ws={reqWs job.req} gen={P.gen} gate_ms={a1 - a0} rows_ms={a2 - a1} prep_ms={a3 - a2} plan_ms={a4 - a3} where={if d.child then "child" else "process"}"
   return r
 
 /-- `attemptOn` with its row in `d.attempts`, so the watchdog's time and memory caps
@@ -1268,7 +1286,7 @@ def handle (d : Daemon) (c : TCP.Socket.Client) : IO Unit := do
         let req := reqB.light
         match cls, reqB with
         | .land, .agent .. =>
-          let rid ← beginReq d (reqKind req) false
+          let rid ← beginReq d (reqKind req) false (reqWs req)
           let p ← IO.Promise.new
           let pathRef ← IO.mkRef (reqPath req)
           let cand : IO.Promise Cand ← IO.Promise.new
@@ -1302,7 +1320,7 @@ def handle (d : Daemon) (c : TCP.Socket.Client) : IO Unit := do
             sendCloseB c (← IO.wait p.result!)
           endReq d rid (← pathRef.get) "answered" (← phase.get)
         | _, _ =>
-          let rid ← beginReq d (reqKind req) true
+          let rid ← beginReq d (reqKind req) true (reqWs req)
           serveRead d c rt reqB.toReq
           endReq d rid (reqPath req) "answered"
     if !ran then sendClose c (busy (if cls == .land then "too many landings queued; retry\n" else "busy; retry\n"))

@@ -647,8 +647,8 @@ final RAM. Its future code, canary and stack loads follow from the proved
 store frame and supplied owned windows. `ConstructorFrames.lean`
 preserves the existing `MapMemory` across retained RAM. The return proof
 reuses `OpenSavedStack.lean` to transport the saved caller resources. The gate checks both short jumps and their epilogue targets
-and rejects every changed jump byte. The allocator connection and the
-complete constructor remain pending.
+and rejects every changed jump byte. Whole-constructor completion
+remains pending.
 
 
 `io_error_finish_loaded` proves the corresponding twelve-instruction
@@ -662,8 +662,9 @@ canary/return proofs and their byte gates.
 complete size/CALL/runtime/guard prefixes in six and five steps. They
 derive the exact writable object words, fresh-heap separation and retained
 caller RAM from the existing allocator ABI and actual CALL store. The
-external path also publishes every pointer bit into RBX. These prefixes
-are ready for composition with the proved wrapping and return suffixes.
+external path also publishes every pointer bit into RBX. ExternalReady
+and IOAllocFinish connect these prefixes to the existing wrapping and
+normal return suffixes.
 
 
 `ErrorAlloc.lean` proves the full error-word move into RBX and the error
@@ -679,3 +680,110 @@ error decoder and close/free paths remain pending.
 native header copy and mapped bytes from offset sixteen. It permits later
 rewrites of the original mapped header. The earlier all-byte frame keeps
 its statement and follows as a corollary.
+
+
+`ExternalReady.lean` composes the complete external allocation and
+wrapping paths in eleven VEX or twelve legacy steps. It derives the new
+object's complete header/class words, existing accessor `MapMemory` and
+retained caller resources from the allocator and stored native snapshot.
+Its publication lemma uses separation of the mapped tail from offset
+sixteen and the complete native struct.
+
+`IOAllocFinish.lean` connects each complete IO allocation prefix to its
+proved stores and full normal return in eighteen success or seventeen
+error steps. `IOObjectReturn` records the nonnull full result word, exact
+header and payload, tag, restored caller and selected pre-existing RAM.
+Allocation supplies both writable words and fresh-heap separation. Future
+code, saved caller words and matching TLS canary follow from the CALL,
+allocator and store frames. Its mapping frame retains the existing
+`MapMemory` using the saved native header and mapped tail.
+
+`DecodeError.lean` proves both actual error-number/path argument moves,
+the decoder CALL and full error-word publication into RBX in five steps.
+The standard Lean runtime decoder's finite return, availability and
+error-value FFI representation remain explicit supplied contracts.
+The gate checks both emitted argument blocks, the precise decoder CALL
+target and all argument-byte mutants, and rejects a wrong runtime target.
+The earlier error-specific close/free paths, heartbeat connections, once,
+retry and whole-constructor composition remain pending. The C shim stays
+in the TCB until that completion and the FFI connection are established.
+
+
+`ErrorClose.lean` proves the actual errno capture before close and the
+complete descriptor move, capture, CALL and libc return in four steps.
+The saved low-int error number survives in R12D through the existing
+callee-saved ABI. `ErrorFree.lean` reuses the earlier `FreeContract` to
+prove the native pointer move, actual CALL and finite release in three
+steps, retaining the selected caller and saved error resources. The gate
+checks both emitted captures and the constructor free argument and CALL,
+rejecting every changed capture/argument byte and a wrong free target.
+Standard close/free availability and external effects remain supplied.
+The earlier error locator, decoder continuation and full constructor
+still need composition.
+
+`ErrorRoute.lean` proves the three failure entries into the common
+decoder CALL, including the full saved path, actual ENOMEM twelve and
+the precise short or near jumps. Every emitted route byte and branch
+condition is cross-checked.
+
+
+`OpenLoopBytes.lean` proves the contiguous argument/CALL/result/errno/retry
+window has forty-three or forty-four bytes and supplies every fetched
+fragment and owned continuation from that single window. Retry frames
+retain it across both standard library actions. `OpenRetryContext.lean`
+collects the existing hardware, runtime and live-resource premises and
+composes the fetched complete iterations. `complete` proves any finite
+EINTR prefix reaches its first terminal open result, retaining the exact
+response index, descriptor/error bits, errno and original caller frame.
+`permanent_interruption` proves every finite prefix of an everywhere-EINTR
+stream returns to the next loaded argument boundary with the same frame.
+The context requires finite standard libc/locator effects, availability
+along the selected stream, a valid borrowed string, readable owned code,
+ordinary separate call slots and the original selected caller resources.
+The gate checks the whole contiguous window, both linked CALL targets,
+every instruction boundary/operand and branch target, and rejects every
+changed byte and alternate condition. Whole-entry constructor composition
+and the opaque open/model FFI interpretation remain pending. The shim
+stays in the TCB.
+
+
+`OpenTerminal.lean` connects the finite retry proof to both concrete next
+stages. A descriptor reaches the exact fstat-preparation entry. A terminal
+error executes the actual errno locator CALL and decision, reaching the
+error-path argument block with its exact positive errno. The original
+selected caller frame and precise response index survive both outcomes.
+`ErrorDecodeCall.lean` proves the shared decoder CALL/publication in three
+steps and the complete open, mmap and ENOMEM routes in five/six/six steps.
+Their final full error word has the supplied decoder's exact representation
+for the original path and number. `ErrorLocateClose.lean` connects the
+locator, descriptor move, capture and close in six steps, retaining the
+zero-extended saved errno even when close changes its own errno result.
+`HeartbeatIOFinish.lean` connects each actual heartbeat CALL with allocation
+through complete error/success normal returns in nineteen/twenty steps.
+The success theorem retains the saved-header mapping. Every future code,
+TLS and saved-stack load follows from the heartbeat/allocator/store frames.
+These reuse the existing standard library/runtime contracts, availability,
+ordinary separated call slots and logical error representation. The gate
+uses the already-checked emitted windows and adds each new theorem to its
+standard-axiom audit. Whole-entry constructor composition, dynamic selected
+heap resources and the opaque open/model FFI interpretation remain pending.
+The shim stays in the TCB.
+
+
+`ExternalMapResources` retains the existing complete allocation/wrapping
+result together with its readable next CALL word and fresh object/stack
+separation. Both stronger wrapping proofs derive these from the existing
+`AllocAbiReturn` and preserve them through every actual object store.
+The earlier wrapping theorem statements remain verbatim and use the
+stronger results through projections. `call_separate` permits the selected
+memory set to grow by the new object's complete twenty-four bytes.
+`ExternalIOFinish.lean` uses that enlarged selection for the next actual
+heartbeat and IO allocator. It derives the first pushed-word availability
+and separation from the wrapped result. The complete twenty-step success
+suffix returns `MappedIOObjectReturn`, including the exact IO object,
+nonnull external payload, complete external header/class words, saved file
+bytes and original constructor caller frame. Standard runtime contracts
+and finite allocation availability are instantiated for the grown set.
+No instruction or runtime contract changes. Whole-entry completion, the
+remaining constructor resource composition and opaque open/model FFI
+interpretation remain pending. The C shim stays in the TCB.

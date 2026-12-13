@@ -4,6 +4,9 @@ import Mochi.Forge.Thin
 import Mochi.Hot.Report
 import Mochi.Hot.ReplyHot
 import Mochi.Hot.ReplyOwn
+import Mochi.Hot.ThunkedK
+import Mochi.Hot.ThunkedI
+import Mochi.Hot.Gate
 
 /-! Development profiler for `mochi land` (not shipped; TCB.md, test drivers):
 the phases of `Agent.landWith`, timed one by one on a store and a workspace.
@@ -122,11 +125,59 @@ def mainOn (dir ws : String) (fast : Bool := false) : IO Unit := do
     let acts := landReplyOf {} false "p" ws cid (fun _ _ _ _ => ([], [], exitOk)) [] false (reportDataOn st2 cid)
     IO.println acts.length
 
+/-- `landprof STORE WS refresh`: the terms of a hot single-head `refresh`
+(`Hot.refreshOnFIK`), timed one by one, to find which of them costs the 766-902 s
+production sees. Every term here is read off that function in order. -/
+def mainRefresh (dir ws : String) : IO Unit := do
+  let o := (← IO.FS.readBinFile (dir ++ "/.mochi/objects")).toList
+  let l := (← IO.FS.readBinFile (dir ++ "/.mochi/log")).toList
+  let files ← time "walk (the workspace's files)" fun _ => do
+    let f ← walk ws []; IO.println s!"{f.length} files"; return f
+  let st ← time "load (the daemon pays this once at boot, not per request)" fun _ => do
+    match FState.load o l with
+    | .ok st => IO.println s!"main {st.main.size}"; return st
+    | .error e => throw (IO.userError e)
+  let base := (← IO.FS.readBinFile (ws ++ "/.mochi/base")).toList
+  let n := match Base.parse base with
+    | some (.change i) => i
+    | _ => (st.main.toList.getLast?).getD 0
+  let h := (st.frontier.head?).getD n
+  IO.println s!"base change {n}, head {h}, frontier {st.frontier.length}"
+  -- the two `undecided` calls at the top of refreshOnFIK, before any branch
+  let vn ← time "st.changeView n" fun _ => do let v := st.changeView n; IO.println (v.get treePath).treeOps.size; return v
+  let vh ← time "st.changeView h" fun _ => do let v := st.changeView h; IO.println (v.get treePath).treeOps.size; return v
+  let us ← time "undecided st (some n)" fun _ => do let u := undecided st (some n) []; IO.println u.length; return u
+  let uh ← time "undecided st (some h)" fun _ => do let u := undecided st (some h) []; IO.println u.length; return u
+  IO.println s!"us {us.length} uh {uh.length} -> {if us.isEmpty && uh.isEmpty then "the landStore branch" else "the sync/refuse branch"}"
+  -- the view materialisations
+  let _ ← time "viewFilesAny st (changeView n)" fun _ => do
+    let w := viewFilesAny st vn; IO.println s!"{w.length} files, {w.foldl (fun a (_, b) => a + b.length) 0} bytes"
+  let W ← time "viewFilesAny st (changeView h)" fun _ => do
+    let w := viewFilesAny st vh; IO.println s!"{w.length} files"; return w
+  let _ ← time "mkWorkspace (the workspace's own files)" fun _ => do
+    IO.println (mkWorkspace (files.filter fun (p, _) => !p.contains ".mochi")).length
+  let _ ← time "changedPaths (base view -> head view)" fun _ => do
+    IO.println (changedPaths vn vh).length
+  let _ ← time "syncActs (workspace vs head view)" fun _ => do
+    IO.println (syncActs (wsDir ws) files W).length
+  -- the landStore branch, taken when nothing is undecided: this is what the slow
+  -- refreshes run, and `undecided`/`viewFilesAny` above are not in it
+  let cid := st.nextChange
+  let sa ← time "landStoreOnK (the synthetic refresh landing)" fun _ => do
+    let a := landStoreOnK (Thunk.pure o) (Thunk.pure l) st files (wsDir ws) (wsId ws) "refresh" [] (some n) cid
+    IO.println s!"{a.length} actions, appends {snapAppends (a.take 3)}"; return a
+  let _ ← time "reportAfterK hotRep (the report on it)" fun _ => do
+    match reportAfterK hotRep (Thunk.pure o) (Thunk.pure l) st sa cid with
+    | .ok (_, _, r) => IO.println s!"flags {r.flags.length} stale {r.staleBy.length} conflicts {r.conflicts.length}"
+    | .error e => IO.println s!"error {e}"
+  return
+
 def main (args : List String) : IO Unit := do
   let dir := args.getD 0 "."
   let ws := args.getD 1 "ws"
   if args.getD 2 "" == "on" then mainOn dir ws; return
   if args.getD 2 "" == "fast" then mainOn dir ws true; return
+  if args.getD 2 "" == "refresh" then mainRefresh dir ws; return
   let o := (← IO.FS.readBinFile (dir ++ "/.mochi/objects")).toList
   let l := (← IO.FS.readBinFile (dir ++ "/.mochi/log")).toList
   let files ← time "walk" fun _ => walk ws []

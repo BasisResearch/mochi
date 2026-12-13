@@ -1,0 +1,262 @@
+{
+  "task": "C27-R-tree-dup",
+  "owner": "codex-s4p2",
+  "time_utc": "2026-12-13T06:29:38.119971+00:00",
+  "raw_copy_main": 702,
+  "replayed_object": 699,
+  "rebuilt_cobjC_encoding_equal": true,
+  "base": 694,
+  "base_own_files": 1332,
+  "candidate_own_files": 1347,
+  "actual_main_before_files": 1358,
+  "actual_main_after_files": null,
+  "baseOn_change694_allowed": true,
+  "recorded_flags": [
+    "stale",
+    "conflicted"
+  ],
+  "new_files": [
+    {
+      "path": "tools/remote/capacity_test.py",
+      "existing_inode": 794696,
+      "new_inode": 798554,
+      "bytes_equal": true
+    },
+    {
+      "path": "machine/kraken/MochiMmap/ClassLoad.lean",
+      "existing_inode": 795003,
+      "new_inode": 798722,
+      "bytes_equal": true
+    },
+    {
+      "path": "machine/kraken/MochiMmap/ConstructorFrames.lean",
+      "existing_inode": 795231,
+      "new_inode": 798950,
+      "bytes_equal": true
+    },
+    {
+      "path": "machine/kraken/MochiMmap/ConstructorStore.lean",
+      "existing_inode": 795279,
+      "new_inode": 798998,
+      "bytes_equal": true
+    },
+    {
+      "path": "machine/kraken/MochiMmap/ConstructorStoreBridge.lean",
+      "existing_inode": 795468,
+      "new_inode": 799187,
+      "bytes_equal": true
+    },
+    {
+      "path": "machine/kraken/MochiMmap/ExternalLegacyWrap.lean",
+      "existing_inode": 795636,
+      "new_inode": 799355,
+      "bytes_equal": true
+    },
+    {
+      "path": "machine/kraken/MochiMmap/ExternalObject.lean",
+      "existing_inode": 795881,
+      "new_inode": 799600,
+      "bytes_equal": true
+    },
+    {
+      "path": "machine/kraken/MochiMmap/ExternalVexWrap.lean",
+      "existing_inode": 796006,
+      "new_inode": 799725,
+      "bytes_equal": true
+    },
+    {
+      "path": "machine/kraken/MochiMmap/HeartbeatCall.lean",
+      "existing_inode": 796204,
+      "new_inode": 799923,
+      "bytes_equal": true
+    },
+    {
+      "path": "machine/kraken/MochiMmap/IOErrorFinish.lean",
+      "existing_inode": 796253,
+      "new_inode": 799972,
+      "bytes_equal": true
+    },
+    {
+      "path": "machine/kraken/MochiMmap/IOFinish.lean",
+      "existing_inode": 796327,
+      "new_inode": 800046,
+      "bytes_equal": true
+    },
+    {
+      "path": "machine/kraken/MochiMmap/ObjectAllocCode.lean",
+      "existing_inode": 796448,
+      "new_inode": 800167,
+      "bytes_equal": true
+    },
+    {
+      "path": "machine/kraken/MochiMmap/PairWords.lean",
+      "existing_inode": 796696,
+      "new_inode": 800415,
+      "bytes_equal": true
+    },
+    {
+      "path": "tools/site/mochid/memory-max.sh",
+      "existing_inode": 794864,
+      "new_inode": 800491,
+      "bytes_equal": true
+    },
+    {
+      "path": "tools/site/mochid/memory_test.sh",
+      "existing_inode": 794885,
+      "new_inode": 800512,
+      "bytes_equal": true
+    }
+  ],
+  "measurements": {
+    "first_flatten_ms_mean": {
+      "before": 70.35,
+      "after": 65.3
+    },
+    "second_flatten_ms_mean": {
+      "before": 71.8,
+      "after": 77.35
+    },
+    "candidate_extend_and_after_flatten_ms": 284,
+    "expected_generic_wrapper_ms_approx": 356,
+    "qualification": "Incremental in-memory batch replay, not full store loading; shared aws-dev host; no integrated server gate benchmark yet."
+  },
+  "policy_prototype": {
+    "proofs": 7,
+    "axioms": [
+      "propext"
+    ],
+    "guards": 9,
+    "no_sorry_text": 0,
+    "integrated": false,
+    "landed": false,
+    "global_equality_to_old_planner": false,
+    "compatibility": "Exact complete Plan equality when admission condition holds; rejected inputs intentionally change policy."
+  },
+  "command_sequence": {
+    "confirmed": "Exact P7 transcript supplied; base694 retained while27files copiedfrom693. Nativefullcobj699reconstructionequal. Clientwalkreturnsrelativepaths+bytesonly; serverchangeView694.snapshotBcreates15absentpaths; existing12pathsuseexistinginodekeys.",
+    "pending": null
+  },
+  "current_source_hashes_identical_to_trace_build_dependency": {
+    "Mochi/Impl/Agent/Cli.lean": "f3f7f9f5d20c17e5dedbecc0e5b3ec52544d6658d48014c4346ed99b1743ec48",
+    "Mochi/Impl/Fast/Store.lean": "384f0ae251f47bcf2fbc15c53dd81bdb7b5befbb12fc40b29c7ee7c025078221",
+    "Mochi/Impl/Fast/SnapshotB.lean": "c07d4e9e03e735a7f2fc5b6114f2ffbcaab30bc7d994b99c79dec5da8ae93efc",
+    "Mochi/Hot/LandB.lean": "f25786cf7e1f1818763c5b888313f6ace698fdd70f79f64b3ee08593db7c22dd",
+    "Mochi/Remote/ResolveC.lean": "d0e9d339fbc6bc19453589f0a2c3995b540495bbf192c8e60b49c3ba87e15454",
+    "Mochi/Foot/ResolveThin.lean": "84e537e7dbc8c3ba69117dc4d02250b821ccdc3e28aa102ecaeef286175d8236",
+    "Mochi/Hot/ResolvePost.lean": "40a22a76731512f804a65df412e282a2e681db0f294ee3d660b64a46807cde28",
+    "Mochi/Impl/WorkspaceDefs.lean": "8dc69c31aba7fe4d83e872ef9d5dd0b6f6cdb51315a84e8062787520dfb77742"
+  },
+  "local_controls": [
+    {
+      "mode": "copy_into_old",
+      "base": "3",
+      "exit": 5,
+      "tree_conflicts": 30,
+      "broken": true
+    },
+    {
+      "mode": "unchanged_old",
+      "base": "3",
+      "exit": 5,
+      "tree_conflicts": 0,
+      "broken": false
+    },
+    {
+      "mode": "fresh_head",
+      "base": "4",
+      "exit": 0,
+      "tree_conflicts": 0,
+      "broken": false
+    }
+  ],
+  "board_publication": {
+    "workspace": "s4-tree-dup",
+    "base": 706,
+    "state": "active locally",
+    "landed": false,
+    "reason": "Fresh-head board claim refused: unrelated base conflict F801705 spec/Mochi/Hot/DroppedW.lean. No attempt to settle it.",
+    "latest_read": "GET board returned no file, later503 read timeout; no retry spin.",
+    "freeze": true,
+    "standalone_active_item": ".worker/c27-tree-dup/board-item-C27-R-tree-dup.json"
+  },
+  "diagnostic_source_sha256": {
+    "Trace.lean": "cc4c638531033e915948d1dbc736e51bd1beeecf75cba5c9b08e702bfe712cfe",
+    "Policy.lean": "b7f117356cfdbf48382fcc3ea456163c289acc923fc3ec7dd0d54ec08556f960"
+  },
+  "p7_account": {
+    "path": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-tree-dup/p7-report-699.md",
+    "sha256": "2130fcf916e55b648b24df2bad7344dcda3e7b359c3f3eb5b7e1b599ec0a0695",
+    "sequence": "actualrefresh682to689; resolveL682 lands694; bytecopy27files fromseparatebase693 intoWSbase694 excludingmetadata; separateboardrewrite; firstresolveL694returns502; changed-intent retryfrombase694lands699exit5; actualrefresh699to701; repairresolvefrom701lands705beforefreeze",
+    "new_paths": 15,
+    "existing_file_replacements": 12,
+    "separate_board_rewrite": true,
+    "metadata_modified": false
+  },
+  "repair705": {
+    "base": 701,
+    "base_tree_conflicted": true,
+    "tree_mk": 1462,
+    "tree_rm": 1477,
+    "tree_mv": 0,
+    "line_keys": 1360,
+    "line_ops": 330062,
+    "includes_690_692_697": true,
+    "includes_702_703": false,
+    "orphan801705": {
+      "created_by": 702,
+      "parent": 487955,
+      "parent_removed_by705": true,
+      "file_removed_by705": false,
+      "same_name_made_by705": false
+    },
+    "dropped": [
+      {
+        "inode": 467433,
+        "writer": 702
+      },
+      {
+        "inode": 568086,
+        "writer": 702
+      },
+      {
+        "inode": 778955,
+        "writer": 703
+      }
+    ],
+    "policy_limitation": "The proposed valid-main monotone predicate would reject699 but not705, since currentmain was alreadyinvalid.",
+    "orphaned_children": [
+      {
+        "inode": 801705,
+        "name": "DroppedW.lean",
+        "created_by": 702,
+        "parent_removed": 487955
+      },
+      {
+        "inode": 1135024,
+        "name": "C27-S4-P1b.md",
+        "created_by": 707,
+        "parent_removed": 450736
+      },
+      {
+        "inode": 1135111,
+        "name": "HeadCompact.lean",
+        "created_by": 707,
+        "parent_removed": 487949
+      }
+    ]
+  },
+  "freeze": "No further land/resolve requests. Active board/report publication prepared for current-head reconciliation owner.",
+  "last_updated_utc": "2026-12-13T06:43:31.658353+00:00",
+  "client_or_server": "Server pure snapshot chooses new inodes; client scan only relative path+ByteArray, with separate base694. Fifteen paths are absent in694, not present; twelve existing copies keepidentities. Dirtybase701 causesintentionalglobalrecreation in705.",
+  "current_copy": {
+    "objects": "96bb551df899d2110642c71d1c574961787237a5129b82c8ecf63f53fba3bce9",
+    "log": "50f7925a4feeb8d0deccd2f6b2ee8efcdb8876998c4eddbc9b623f789125869c",
+    "records": 1420
+  },
+  "source_hashes": {
+    "p7-report-699.md": "2130fcf916e55b648b24df2bad7344dcda3e7b359c3f3eb5b7e1b599ec0a0695",
+    "ObjectCausality.lean": "27ba71d1ea89b6b6b5f7edc6c040797a317ca0c461fe6f7398c6a1abb84cad85",
+    "object-causality-final.log": "cefcd41fc76d049df0996fdfad0092f1c00ba8924faaf2a39c1d62d2ba2b6cff"
+  },
+  "object_only_trace": "object-causality-final.log; existing cobjB/readFramesB codecs; metadata/ops inspection without full line env"
+}

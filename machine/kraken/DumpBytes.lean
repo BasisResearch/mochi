@@ -1,3 +1,7 @@
+import MochiMmap.ErrorRoute
+import MochiMmap.ErrorClose
+import MochiMmap.ErrorFree
+import MochiMmap.DecodeError
 import MochiMmap.ErrorAlloc
 import MochiMmap.IOFinish
 import MochiMmap.ObjectAllocCode
@@ -41,6 +45,14 @@ def main (args : List String) : IO Unit := do
   let [dir] := args | throw (IO.userError "expected an output directory")
   let dir := System.FilePath.mk dir
   IO.FS.createDirAll dir
+  IO.FS.writeBinFile (dir / "error-path.bin") ⟨errorPathBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "no-memory-args.bin") ⟨noMemoryArgsBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "open-error-jump.bin") ⟨openErrorJumpBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "mmap-error-jump.bin") ⟨mmapErrorJumpBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "no-memory-error-jump.bin") ⟨noMemoryErrorJumpBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "error-saved-errno.bin") ⟨savedErrnoBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "error-free-args.bin") ⟨errorFreeArgsBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "decode-error-args.bin") ⟨decodeErrorArgsBytes.toArray⟩
   IO.FS.writeBinFile (dir / "foreach.bin") ⟨foreachBytes.toArray⟩
   IO.FS.writeBinFile (dir / "u8.bin") ⟨u8Bytes.toArray⟩
   IO.FS.writeBinFile (dir / "size.bin") ⟨sizeBytes.toArray⟩

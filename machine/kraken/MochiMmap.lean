@@ -1,3 +1,15 @@
+import MochiMmap.ExternalIOFinish
+import MochiMmap.ErrorDecodeCall
+import MochiMmap.ErrorLocateClose
+import MochiMmap.OpenTerminal
+import MochiMmap.HeartbeatIOFinish
+import MochiMmap.OpenRetryContext
+import MochiMmap.ErrorRoute
+import MochiMmap.ErrorClose
+import MochiMmap.ErrorFree
+import MochiMmap.ExternalReady
+import MochiMmap.IOAllocFinish
+import MochiMmap.DecodeError
 import MochiMmap.InitAddress
 import MochiMmap.InitCode
 import MochiMmap.Foreach

@@ -1155,6 +1155,57 @@ registers, and distinguishes the retry checkpoint from the error branch.
 The ambient availability predicate must depend on the preserved RAM and SP.
 The complete constructor and loop invariants remain pending.
 
+`OpenLoopBytes.lean` retains the entire forty-three- or forty-four-byte open loop
+window and derives every fetched fragment and owned continuation.
+`OpenRetryContext.lean` composes the actual argument moves, open CALL,
+result classification, errno locator/decision and valid-string retry
+branch over every finite EINTR prefix. Its final state has the exact
+response index, descriptor/error bits, ordinary errno and original caller
+frame. Each finite prefix of permanent interruption also reaches its next
+loaded argument boundary. Completion assumes a finite interruption prefix.
+The context collects the existing finite libc/locator contracts, selected
+response-stream availability, valid borrowed string, hardware/code effects,
+ordinary separate call slots and live selected caller resources. It adds
+no runtime contract or axiom. The gate checks the entire contiguous window
+with both linked CALL targets, objdump instruction operands/boundaries and
+branch targets, and rejects every changed byte and alternate condition.
+Whole-entry constructor composition and the opaque open/model FFI
+interpretation remain pending. The shim stays in the TCB.
+
+`OpenTerminal.lean` connects the concrete finite retry loop to its exact
+fstat-preparation entry or terminal-error path. The error outcome executes
+the actual errno locator CALL and decision and retains the exact positive
+number, response index and original caller frame. `ErrorDecodeCall.lean`
+connects the common decoder CALL/publication and all three failure routes
+with the supplied error-value representation and saved path. The ENOMEM
+route uses actual twelve. `ErrorLocateClose.lean` composes errno lookup,
+capture and descriptor close in six steps and preserves the original
+zero-extended number through close. `HeartbeatIOFinish.lean` composes the
+actual heartbeat CALL with complete error/success IO allocation and normal
+return in nineteen/twenty steps. Success retains the saved-header mapping.
+All subsequent code, TLS and saved-stack loads follow from retained frames.
+These introduce no runtime contract or axiom. Existing finite runtime
+availability, ordinary separated call slots and logical error-value FFI
+interpretation remain supplied. The gate retains the same checked byte
+windows and audits all new statements. Whole-entry constructor composition,
+dynamic selected heap resources and the opaque open/model FFI connection
+remain pending. The shim stays in the TCB.
+
+`ExternalMapResources` retains the allocator's readable next CALL word and
+fresh heap/stack separation across the complete actual object wrapping.
+Both original wrapping theorem statements remain verbatim and project
+from the stronger results. Their selected memory set can then grow to
+include the new external object's twenty-four bytes. `ExternalIOFinish.lean`
+uses that enlarged set for the actual heartbeat/IO allocator, derives the
+first pushed-word availability and separation, and executes the complete
+twenty-step success suffix. `MappedIOObjectReturn` includes the exact IO
+object, nonnull external payload, complete external header/class words,
+saved file-byte mapping and original constructor caller frame. The same
+standard finite runtime/allocator ABI contracts are instantiated for the
+grown set. No new instruction or runtime contract is introduced. Whole-entry
+completion, remaining constructor resource composition and opaque FFI
+interpretation remain pending. The C shim stays in the TCB.
+
 `StatRuntime.lean` states the finite Linux x86-64 fstat boundary. The
 available descriptor identifies the file model and nonnegative size. The
 caller supplies its writable 144-byte native stat buffer, with the size word
@@ -1291,7 +1342,48 @@ The gate checks both short jumps, their precise epilogue targets and
 changed bytes, alongside the already-gated stores and full epilogue.
 Writable IO storage, separation, the valid caller return frame, matching
 TLS canary, executable code and hardware/runtime interpretation remain
-supplied. Allocation and whole-constructor composition remain pending.
+supplied. Whole-constructor composition remains pending.
+
+`ExternalReady.lean` proves the complete external allocation and wrapping
+paths in eleven VEX or twelve legacy steps. The existing allocator
+contract supplies writable words and fresh-heap separation. The proof
+establishes the exact external header and class word, the existing
+accessor `MapMemory` and selected caller resources. Its publication
+lemma needs separation of the complete native struct and mapped tail
+from offset sixteen. It adds no instruction or runtime contract.
+
+`IOAllocFinish.lean` proves the complete IO allocation, stores and normal
+return in eighteen success or seventeen error steps. The existing aligned
+allocator contract supplies ordinary writable storage and fresh-heap
+separation. The proof derives all future code, saved-stack and canary
+loads through the CALL, allocator and store frames. `IOObjectReturn`
+records the full nonnull result pointer, exact object header and payload,
+constructor tag, restored System V caller and selected pre-existing RAM.
+Its mapping frame retains the existing accessor `MapMemory` using the
+native header snapshot and mapped bytes from offset sixteen.
+
+`DecodeError.lean` proves the actual saved-path and low-int error-number
+moves, decoder CALL and full-word result publication in five steps.
+The standard Lean runtime decoder is supplied as a finite available
+System V contract, with an explicit relation between its physical error
+value, actual error number and borrowed path. This relation is part of
+the logical FFI interpretation. The gate cross-checks both emitted
+argument blocks and the decoder CALL target, rejects all changed argument
+bytes and a wrong runtime target. Error-specific close/free branches,
+heartbeat/once/retry composition and whole-entry completion remain
+pending. The C shim remains in the TCB.
+
+`ErrorClose.lean` proves the emitted errno capture before close and the
+complete descriptor-move/capture/CALL/runtime path in four steps. The
+original low-int number remains in callee-saved R12D through close.
+`ErrorFree.lean` reuses the existing standard `FreeContract` to prove the
+native map argument, actual CALL and finite release in three steps,
+retaining the selected caller and saved error resources. The gate checks
+both capture sites and constructor free arguments/target, rejects every
+changed capture/argument byte and a wrong free target. The existing
+standard close/free availability and external-effect assumptions remain
+supplied. Connecting the locator, error decoder and full constructor is
+pending. No new instruction or runtime contract is introduced.
 
 `ErrorAlloc.lean` proves the emitted full-word error-value move to RBX,
 the fixed error-result allocator guard, and its complete five-step
@@ -1311,8 +1403,7 @@ allocator contract supplies nonnull pointers and ordinary writable words.
 The proof derives the external header and paired-pointer storage, both IO
 words, heap separation and retained caller RAM through the actual CALL
 store and allocator frames. No new runtime or instruction contract is
-introduced. Connecting these complete prefixes to wrapping and final
-constructor return remains pending.
+introduced. Whole-entry constructor composition remains pending.
 
 `ObjectAllocCode.lean` proves the actual 24-byte external and 16-byte IO
 allocation arguments, each fetched guard, and the size-move/CALL/runtime
@@ -1327,8 +1418,7 @@ each ELF, both argument moves, both guard blocks and their branch targets,
 with wrong-runtime targets, every changed argument/guard byte and alternate
 branch conditions rejected. Standard runtime allocation and heartbeat
 availability, ordinary stack RAM and hardware/loader interpretation remain
-supplied. Full wrapping/IO/return composition and whole-entry completion
-remain pending.
+supplied. Whole-entry completion remains pending.
 
 `ConstructorStore.lean` extends the mixed engine with the emitted SSE2
 XMM-to-memory MOVQ. The instruction writes the low qword through Kraken's
@@ -1507,3 +1597,9 @@ landing admission is selected after pool sizing in the already listed
 are unchanged. Its configuration equalities are kernel-checked, with no new
 assumptions. Memory/unit fixtures and scratch-daemon admission comparisons test
 the wiring.
+
+`ErrorRoute.lean` proves the actual path and ENOMEM argument moves and
+the open, mmap and native malloc failure jumps into the common decoder.
+The gate checks each complete route block and rejects every changed byte
+and alternate branch condition. These use the existing decoder and
+instruction semantics. Whole error-branch composition remains pending.

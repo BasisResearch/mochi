@@ -1,3 +1,8 @@
+import MochiMmap.OpenLoopBytes
+import MochiMmap.ErrorRoute
+import MochiMmap.ErrorClose
+import MochiMmap.ErrorFree
+import MochiMmap.DecodeError
 import MochiMmap.ErrorAlloc
 import MochiMmap.IOFinish
 import MochiMmap.ObjectAllocCode
@@ -223,6 +228,8 @@ def main (args : List String) : IO Unit := do
     | ["class_scalar_load", path, dump] => pure ("class_scalar_load", path, some dump)
     | ["class_vector_load", path, dump] => pure ("class_vector_load", path, some dump)
     | ["object_alloc_call", path, dump] => pure ("object_alloc_call", path, some dump)
+    | ["error_free_call", path, dump] => pure ("error_free_call", path, some dump)
+    | ["decode_error_call", path, dump] => pure ("decode_error_call", path, some dump)
     | ["heartbeat_call", path, dump] => pure ("heartbeat_call", path, some dump)
     | ["close_call", path, dump] => pure ("close_call", path, some dump)
     | ["mochi_mmap_u64_tail", path, dump] => pure ("mochi_mmap_u64_tail", path, some dump)
@@ -241,6 +248,8 @@ def main (args : List String) : IO Unit := do
     | ["open_call", path, dump] => pure ("open_call", path, some dump)
     | ["open_errno_call", path, dump] => pure ("open_errno_call", path, some dump)
     | ["open_once_call", path, dump] => pure ("open_once_call", path, some dump)
+    | ["open_loop_small", path, dump] => pure ("open_loop_small", path, some dump)
+    | ["open_loop_large", path, dump] => pure ("open_loop_large", path, some dump)
     | ["open_errno", path, dump] => pure ("open_errno", path, some dump)
     | ["open_prologue_small", path, dump] => pure ("open_prologue_small", path, some dump)
     | ["open_prologue_large", path, dump] => pure ("open_prologue_large", path, some dump)
@@ -249,6 +258,14 @@ def main (args : List String) : IO Unit := do
     | ["finalize_free_nonempty", path, dump] => pure ("finalize_free_nonempty", path, some dump)
     | _ => throw (IO.userError "expected symbol, objdump JSON, and optional relocated bytes")
   let bytes ← match symbol with
+    | "error_path" => pure errorPathBytes
+    | "no_memory_args" => pure noMemoryArgsBytes
+    | "open_error_jump" => pure openErrorJumpBytes
+    | "mmap_error_jump" => pure mmapErrorJumpBytes
+    | "no_memory_error_jump" => pure noMemoryErrorJumpBytes
+    | "error_saved_errno" => pure savedErrnoBytes
+    | "error_free_args" => pure errorFreeArgsBytes
+    | "decode_error_args" => pure decodeErrorArgsBytes
     | "error_alloc_guard" => pure errorAllocGuardBytes
     | "error_object_move" => pure errorObjectMoveBytes
     | "io_success_jump_small" => pure (ioSuccessJumpBytes false)
@@ -269,6 +286,20 @@ def main (args : List String) : IO Unit := do
         unless bytes == expected do throw (IO.userError "class load opcode or operand fields differ")
         pure bytes
     | "constructor_class_spill" => pure constructorClassSpillBytes
+    | "open_loop_small" | "open_loop_large" => do
+        let some dump := tailDump | throw (IO.userError "complete open loop bytes required")
+        let bytes := (← IO.FS.readBinFile dump).toList
+        let large := symbol == "open_loop_large"
+        let callOffset := if large then 11 else 10
+        let [a,b,c,z] := (bytes.drop (callOffset+1)).take 4
+          | throw (IO.userError "open CALL displacement bytes missing")
+        let [qa,qb,qc,qz] := (bytes.drop (callOffset+12)).take 4
+          | throw (IO.userError "errno CALL displacement bytes missing")
+        let [ea,eb,ec,ez] := (bytes.drop (callOffset+23)).take 4
+          | throw (IO.userError "terminal errno displacement bytes missing")
+        unless bytes == openLoopBytes large a b c z qa qb qc qz ea eb ec ez do
+          throw (IO.userError "complete open loop opcode or operand fields differ")
+        pure bytes
     | "open_errno" => do
         let some dump := tailDump | throw (IO.userError "constructor errno bytes required")
         let bytes := (← IO.FS.readBinFile dump).toList
@@ -383,7 +414,7 @@ def main (args : List String) : IO Unit := do
     | "mochi_mmap_eq_suffix" => pure eqSuffixBytes
     | "mochi_mmap_eq_false" => pure eqFalseBytes
     | "mochi_mmap_u64" => pure u64Bytes
-    | "mochi_mmap_eq_call" | "slice_alloc_call" | "slice_memcpy_call" | "finalize_munmap_call" | "init_register_call" | "open_call" | "open_errno_call" | "open_once_call" | "stat_call" | "malloc_call" | "mmap_call" | "close_call" | "object_alloc_call" | "heartbeat_call" => do
+    | "mochi_mmap_eq_call" | "slice_alloc_call" | "slice_memcpy_call" | "finalize_munmap_call" | "init_register_call" | "open_call" | "open_errno_call" | "open_once_call" | "stat_call" | "malloc_call" | "mmap_call" | "close_call" | "object_alloc_call" | "heartbeat_call" | "decode_error_call" | "error_free_call" => do
         let some dump := tailDump | throw (IO.userError "call bytes required")
         let bytes := (← IO.FS.readBinFile dump).toList
         unless bytes.length == 5 && bytes.head? == some 0xe8 do

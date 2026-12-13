@@ -67,6 +67,79 @@ text = Path(sys.argv[1]).read_text()
 reports = re.findall(r"^'([^']+)' depends on axioms: \[([^\]]*)\]$", text, re.M)
 reports += [(name, '') for name in re.findall(r"^'([^']+)' does not depend on any axioms$", text, re.M)]
 expected = {
+    'Mochi.Machine.Mmap.external_map_resources_of_memory',
+    'Mochi.Machine.Mmap.ExternalMapResources.call_separate',
+    'Mochi.Machine.Mmap.external_vex_alloc_wrap_resources_loaded',
+    'Mochi.Machine.Mmap.external_legacy_alloc_wrap_resources_loaded',
+    'Mochi.Machine.Mmap.IOObjectReturn.mono',
+    'Mochi.Machine.Mmap.ExternalMapResources.io_object_return',
+    'Mochi.Machine.Mmap.ExternalMapResources.io_return',
+    'Mochi.Machine.Mmap.external_io_finish_object_loaded',
+    'Mochi.Machine.Mmap.external_io_finish_loaded',
+
+    'Mochi.Machine.Mmap.DecodeErrorReturn.call_frame',
+    'Mochi.Machine.Mmap.decode_error_call_published_loaded',
+    'Mochi.Machine.Mmap.open_error_decode_loaded',
+    'Mochi.Machine.Mmap.mmap_error_decode_loaded',
+    'Mochi.Machine.Mmap.no_memory_error_decode_loaded',
+    'Mochi.Machine.Mmap.LibcCloseReturn.saved_errno_frame',
+    'Mochi.Machine.Mmap.error_locate_close_loaded',
+    'Mochi.Machine.Mmap.OpenRetryContext.terminal_errno',
+    'Mochi.Machine.Mmap.OpenRetryContext.terminal_complete',
+    'Mochi.Machine.Mmap.IOObjectReturn.memory_frame',
+    'Mochi.Machine.Mmap.heartbeat_error_finish_loaded',
+    'Mochi.Machine.Mmap.heartbeat_io_finish_loaded',
+
+    'Mochi.Machine.Mmap.open_loop_bytes_length',
+    'Mochi.Machine.Mmap.open_loop_bytes_fields',
+    'Mochi.Machine.Mmap.OpenLoopFrame.code',
+    'Mochi.Machine.Mmap.open_loop_owned_fields',
+    'Mochi.Machine.Mmap.OpenRetryContext.loaded',
+    'Mochi.Machine.Mmap.OpenRetryContext.attempt',
+    'Mochi.Machine.Mmap.OpenRetryContext.interrupted',
+    'Mochi.Machine.Mmap.OpenRetryContext.finite_prefix',
+    'Mochi.Machine.Mmap.OpenRetryContext.complete',
+    'Mochi.Machine.Mmap.OpenRetryContext.interrupted_prefix',
+    'Mochi.Machine.Mmap.OpenRetryContext.permanent_interruption',
+
+    'Mochi.Machine.Mmap.saved_errno_fetch',
+    'Mochi.Machine.Mmap.saved_errno_number',
+    'Mochi.Machine.Mmap.saved_errno_loaded',
+    'Mochi.Machine.Mmap.error_close_loaded',
+    'Mochi.Machine.Mmap.free_call_loaded',
+    'Mochi.Machine.Mmap.error_free_args_fetch',
+    'Mochi.Machine.Mmap.error_free_args_loaded',
+    'Mochi.Machine.Mmap.error_free_prepared_call_loaded',
+    'Mochi.Machine.Mmap.error_free_return_frame',
+    'Mochi.Machine.Mmap.error_path_fetch',
+    'Mochi.Machine.Mmap.error_path_loaded',
+    'Mochi.Machine.Mmap.no_memory_args_fetch_0',
+    'Mochi.Machine.Mmap.no_memory_args_fetch_3',
+    'Mochi.Machine.Mmap.no_memory_args_loaded',
+    'Mochi.Machine.Mmap.no_memory_args_number',
+    'Mochi.Machine.Mmap.open_error_jump_fetch',
+    'Mochi.Machine.Mmap.open_error_jump_loaded',
+    'Mochi.Machine.Mmap.error_near_jump_loaded',
+    'Mochi.Machine.Mmap.open_error_route_loaded',
+    'Mochi.Machine.Mmap.mmap_error_route_loaded',
+    'Mochi.Machine.Mmap.no_memory_error_route_loaded',
+
+    'Mochi.Machine.Mmap.io_object_return_of_words',
+    'Mochi.Machine.Mmap.IOObjectReturn.mapMemory',
+    'Mochi.Machine.Mmap.error_alloc_finish_loaded',
+    'Mochi.Machine.Mmap.io_alloc_finish_loaded',
+    'Mochi.Machine.Mmap.decode_error_call_loaded',
+    'Mochi.Machine.Mmap.decode_error_args_fetch_0',
+    'Mochi.Machine.Mmap.decode_error_args_fetch_3',
+    'Mochi.Machine.Mmap.decode_error_args_number',
+    'Mochi.Machine.Mmap.decode_error_args_loaded',
+    'Mochi.Machine.Mmap.decode_error_prepared_call_loaded',
+    'Mochi.Machine.Mmap.DecodeErrorReturn.prepared_frame',
+    'Mochi.Machine.Mmap.decode_error_published_loaded',
+    'Mochi.Machine.Mmap.external_object_mapMemory_tail',
+    'Mochi.Machine.Mmap.external_vex_alloc_wrap_loaded',
+    'Mochi.Machine.Mmap.external_legacy_alloc_wrap_loaded',
+
     'Mochi.Machine.Mmap.MapMemory.frame_tail',
     'Mochi.Machine.Mmap.error_alloc_guard_fetch_0',
     'Mochi.Machine.Mmap.error_alloc_guard_fetch_3',
@@ -1238,12 +1311,32 @@ io io io-alloc-guard-large io_alloc_guard_large 405 410 415
 error io error-alloc-guard error_alloc_guard 482 487 492"
     heartbeat_sites='341 400 477'
     error_object_move_offset=474
+    decode_error_args_sites='463 685'
+    decode_error_call_offset=469
+    saved_errno_sites='455 669'
+    error_free_args_offset=677
+    error_free_call_offset=680
+    error_route_sites="error-path error_path 560
+no-memory-args no_memory_args 737
+open-error-jump open_error_jump 563
+mmap-error-jump mmap_error_jump 691
+no-memory-error-jump no_memory_error_jump 745"
   else
     object_alloc_sites="external external external-alloc-guard-small external_alloc_guard_small 339 344 349
 io io io-alloc-guard-small io_alloc_guard_small 395 400 405
 error io error-alloc-guard error_alloc_guard 474 479 484"
     heartbeat_sites='334 390 469'
     error_object_move_offset=466
+    decode_error_args_sites='455 677'
+    decode_error_call_offset=461
+    saved_errno_sites='447 661'
+    error_free_args_offset=669
+    error_free_call_offset=672
+    error_route_sites="error-path error_path 552
+no-memory-args no_memory_args 729
+open-error-jump open_error_jump 555
+mmap-error-jump mmap_error_jump 683
+no-memory-error-jump no_memory_error_jump 737"
   fi
   python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" mochi_mmap_open \
     "$out/error-object-move.bin" --offset "$error_object_move_offset" --prefix --objdump-json "$out/error-object-move.json"
@@ -1264,6 +1357,106 @@ PYNEG
       echo 'changed decoded-error publication byte was accepted' >&2
       exit 1
     fi
+  done
+  while read -r stem mode offset; do
+    python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" mochi_mmap_open \
+      "$out/$stem.bin" --offset "$offset" --prefix --objdump-json "$out/$stem.json"
+    nice "$lake" env lean --run CrossCheck.lean "$mode" "$out/$stem.json"
+    python3 - "$out" "$stem" <<'PYROUTE'
+import sys
+from pathlib import Path
+out = Path(sys.argv[1])
+stem = sys.argv[2]
+original = (out / f'{stem}.bin').read_bytes()
+for index in range(len(original)):
+    changed = bytearray(original)
+    changed[index] ^= 1
+    (out / f'{stem}-byte-{index}.bin').write_bytes(changed)
+PYROUTE
+    for changed in "$out/$stem"-byte-*.bin; do
+      if python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" mochi_mmap_open "$changed" \
+          --offset "$offset" --prefix > "$out/error-route-negative.log" 2>&1; then
+        echo 'changed error route byte was accepted' >&2
+        exit 1
+      fi
+    done
+  done <<< "$error_route_sites"
+  for offset in $saved_errno_sites; do
+    python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" mochi_mmap_open \
+      "$out/error-saved-errno.bin" --offset "$offset" --prefix --objdump-json "$out/error-saved-errno.json"
+    nice "$lake" env lean --run CrossCheck.lean error_saved_errno "$out/error-saved-errno.json"
+  done
+  python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" mochi_mmap_open \
+    "$out/error-free-args.bin" --offset "$error_free_args_offset" --prefix --objdump-json "$out/error-free-args.json"
+  nice "$lake" env lean --run CrossCheck.lean error_free_args "$out/error-free-args.json"
+  python3 "$repo/tools/check_elf_rel32.py" "$elf" mochi_mmap_open "$error_free_call_offset" free \
+    "$out/error-free-call.bin" "$out/error-free-call.json" --call
+  nice "$lake" env lean --run CrossCheck.lean error_free_call "$out/error-free-call.json" "$out/error-free-call.bin"
+  if python3 "$repo/tools/check_elf_rel32.py" "$elf" mochi_mmap_open "$error_free_call_offset" close \
+      "$out/wrong-error-free-call.bin" "$out/wrong-error-free-call.json" --call \
+      > "$out/error-free-target-negative.log" 2>&1; then
+    echo 'wrong constructor free target was accepted' >&2
+    exit 1
+  fi
+  python3 - "$out" <<'PYNEG'
+import sys
+from pathlib import Path
+out = Path(sys.argv[1])
+for stem in ['error-saved-errno', 'error-free-args']:
+    original = (out / f'{stem}.bin').read_bytes()
+    for index in range(len(original)):
+        changed = bytearray(original)
+        changed[index] ^= 1
+        (out / f'{stem}-byte-{index}.bin').write_bytes(changed)
+PYNEG
+  for offset in $saved_errno_sites; do
+    for changed in "$out"/error-saved-errno-byte-*.bin; do
+      if python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" mochi_mmap_open "$changed" \
+          --offset "$offset" --prefix > "$out/error-saved-errno-negative.log" 2>&1; then
+        echo 'changed saved errno instruction byte was accepted' >&2
+        exit 1
+      fi
+    done
+  done
+  for changed in "$out"/error-free-args-byte-*.bin; do
+    if python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" mochi_mmap_open "$changed" \
+        --offset "$error_free_args_offset" --prefix > "$out/error-free-args-negative.log" 2>&1; then
+      echo 'changed constructor free argument byte was accepted' >&2
+      exit 1
+    fi
+  done
+  for offset in $decode_error_args_sites; do
+    python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" mochi_mmap_open \
+      "$out/decode-error-args.bin" --offset "$offset" --prefix --objdump-json "$out/decode-error-args.json"
+    nice "$lake" env lean --run CrossCheck.lean decode_error_args "$out/decode-error-args.json"
+  done
+  python3 "$repo/tools/check_elf_rel32.py" "$elf" mochi_mmap_open "$decode_error_call_offset" lean_decode_io_error \
+    "$out/decode-error-call.bin" "$out/decode-error-call.json" --call
+  nice "$lake" env lean --run CrossCheck.lean decode_error_call "$out/decode-error-call.json" "$out/decode-error-call.bin"
+  if python3 "$repo/tools/check_elf_rel32.py" "$elf" mochi_mmap_open "$decode_error_call_offset" lean_inc_heartbeat \
+      "$out/wrong-decode-error-call.bin" "$out/wrong-decode-error-call.json" --call \
+      > "$out/decode-error-target-negative.log" 2>&1; then
+    echo 'wrong error decoder target was accepted' >&2
+    exit 1
+  fi
+  python3 - "$out" <<'PYNEG'
+import sys
+from pathlib import Path
+out = Path(sys.argv[1])
+original = (out / 'decode-error-args.bin').read_bytes()
+for index in range(len(original)):
+    changed = bytearray(original)
+    changed[index] ^= 1
+    (out / f'decode-error-args-byte-{index}.bin').write_bytes(changed)
+PYNEG
+  for offset in $decode_error_args_sites; do
+    for changed in "$out"/decode-error-args-byte-*.bin; do
+      if python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" mochi_mmap_open "$changed" \
+          --offset "$offset" --prefix > "$out/decode-error-args-negative.log" 2>&1; then
+        echo 'changed error decoder argument byte was accepted' >&2
+        exit 1
+      fi
+    done
   done
   for offset in $heartbeat_sites; do
     python3 "$repo/tools/check_elf_rel32.py" "$elf" mochi_mmap_open "$offset" lean_inc_heartbeat \
@@ -1558,6 +1751,34 @@ PYNEG
     python3 "$repo/tools/check_elf_rel32.py" "$elf" mochi_mmap_open "$offset" "$target" \
       "$out/$mode.bin" "$out/$mode.json" --call
     nice "$lake" env lean --run CrossCheck.lean "$mode" "$out/$mode.json" "$out/$mode.bin"
+  done
+  python3 - "$out" "$prologue_variant" <<'PYOPEN'
+import sys
+from pathlib import Path
+out = Path(sys.argv[1])
+variant = sys.argv[2]
+parts = [f'open-args-{variant}.bin', 'open_call.bin', f'open-result-{variant}.bin',
+         'open_errno_call.bin', 'open-errno.bin', f'open-tag-{variant}.bin']
+quoted = b''.join((out / part).read_bytes() for part in parts)
+expected_length = 44 if variant == 'large' else 43
+if len(quoted) != expected_length:
+    raise SystemExit('complete quoted open loop length differs')
+(out / 'open-loop.bin').write_bytes(quoted)
+for index in range(len(quoted)):
+    changed = bytearray(quoted)
+    changed[index] ^= 1
+    (out / f'open-loop-byte-{index}.bin').write_bytes(changed)
+PYOPEN
+  python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" mochi_mmap_open \
+    "$out/open-loop.bin" --offset 64 --prefix --objdump-json "$out/open-loop.json"
+  nice "$lake" env lean --run CrossCheck.lean "open_loop_$prologue_variant" \
+    "$out/open-loop.json" "$out/open-loop.bin"
+  for changed in "$out"/open-loop-byte-*.bin; do
+    if python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" mochi_mmap_open "$changed" \
+        --offset 64 --prefix > "$out/open-loop-negative.log" 2>&1; then
+      echo 'changed complete open loop byte was accepted' >&2
+      exit 1
+    fi
   done
   for reference in 'foreach 8 map_foreach' 'finalizer 15 map_finalize' 'class 27 map_class'; do
     read -r kind offset target <<< "$reference"

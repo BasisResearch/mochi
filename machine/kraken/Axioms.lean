@@ -1015,3 +1015,76 @@ import MochiMmap
 #print axioms Mochi.Machine.Mmap.error_alloc_ready_loaded
 
 #print axioms Mochi.Machine.Mmap.MapMemory.frame_tail
+
+#print axioms Mochi.Machine.Mmap.io_object_return_of_words
+#print axioms Mochi.Machine.Mmap.IOObjectReturn.mapMemory
+#print axioms Mochi.Machine.Mmap.error_alloc_finish_loaded
+#print axioms Mochi.Machine.Mmap.io_alloc_finish_loaded
+#print axioms Mochi.Machine.Mmap.decode_error_call_loaded
+#print axioms Mochi.Machine.Mmap.decode_error_args_fetch_0
+#print axioms Mochi.Machine.Mmap.decode_error_args_fetch_3
+#print axioms Mochi.Machine.Mmap.decode_error_args_number
+#print axioms Mochi.Machine.Mmap.decode_error_args_loaded
+#print axioms Mochi.Machine.Mmap.decode_error_prepared_call_loaded
+#print axioms Mochi.Machine.Mmap.DecodeErrorReturn.prepared_frame
+#print axioms Mochi.Machine.Mmap.decode_error_published_loaded
+#print axioms Mochi.Machine.Mmap.external_object_mapMemory_tail
+#print axioms Mochi.Machine.Mmap.external_vex_alloc_wrap_loaded
+#print axioms Mochi.Machine.Mmap.external_legacy_alloc_wrap_loaded
+
+#print axioms Mochi.Machine.Mmap.saved_errno_fetch
+#print axioms Mochi.Machine.Mmap.saved_errno_number
+#print axioms Mochi.Machine.Mmap.saved_errno_loaded
+#print axioms Mochi.Machine.Mmap.error_close_loaded
+#print axioms Mochi.Machine.Mmap.free_call_loaded
+#print axioms Mochi.Machine.Mmap.error_free_args_fetch
+#print axioms Mochi.Machine.Mmap.error_free_args_loaded
+#print axioms Mochi.Machine.Mmap.error_free_prepared_call_loaded
+#print axioms Mochi.Machine.Mmap.error_free_return_frame
+#print axioms Mochi.Machine.Mmap.error_path_fetch
+#print axioms Mochi.Machine.Mmap.error_path_loaded
+#print axioms Mochi.Machine.Mmap.no_memory_args_fetch_0
+#print axioms Mochi.Machine.Mmap.no_memory_args_fetch_3
+#print axioms Mochi.Machine.Mmap.no_memory_args_loaded
+#print axioms Mochi.Machine.Mmap.no_memory_args_number
+#print axioms Mochi.Machine.Mmap.open_error_jump_fetch
+#print axioms Mochi.Machine.Mmap.open_error_jump_loaded
+#print axioms Mochi.Machine.Mmap.error_near_jump_loaded
+#print axioms Mochi.Machine.Mmap.open_error_route_loaded
+#print axioms Mochi.Machine.Mmap.mmap_error_route_loaded
+#print axioms Mochi.Machine.Mmap.no_memory_error_route_loaded
+
+#print axioms Mochi.Machine.Mmap.open_loop_bytes_length
+#print axioms Mochi.Machine.Mmap.open_loop_bytes_fields
+#print axioms Mochi.Machine.Mmap.OpenLoopFrame.code
+#print axioms Mochi.Machine.Mmap.open_loop_owned_fields
+#print axioms Mochi.Machine.Mmap.OpenRetryContext.loaded
+#print axioms Mochi.Machine.Mmap.OpenRetryContext.attempt
+#print axioms Mochi.Machine.Mmap.OpenRetryContext.interrupted
+#print axioms Mochi.Machine.Mmap.OpenRetryContext.finite_prefix
+#print axioms Mochi.Machine.Mmap.OpenRetryContext.complete
+#print axioms Mochi.Machine.Mmap.OpenRetryContext.interrupted_prefix
+#print axioms Mochi.Machine.Mmap.OpenRetryContext.permanent_interruption
+
+#print axioms Mochi.Machine.Mmap.DecodeErrorReturn.call_frame
+#print axioms Mochi.Machine.Mmap.decode_error_call_published_loaded
+#print axioms Mochi.Machine.Mmap.open_error_decode_loaded
+#print axioms Mochi.Machine.Mmap.mmap_error_decode_loaded
+#print axioms Mochi.Machine.Mmap.no_memory_error_decode_loaded
+#print axioms Mochi.Machine.Mmap.LibcCloseReturn.saved_errno_frame
+#print axioms Mochi.Machine.Mmap.error_locate_close_loaded
+#print axioms Mochi.Machine.Mmap.OpenRetryContext.terminal_errno
+#print axioms Mochi.Machine.Mmap.OpenRetryContext.terminal_complete
+#print axioms Mochi.Machine.Mmap.IOObjectReturn.memory_frame
+#print axioms Mochi.Machine.Mmap.heartbeat_error_finish_loaded
+#print axioms Mochi.Machine.Mmap.heartbeat_io_finish_loaded
+
+#print axioms Mochi.Machine.Mmap.external_map_resources_of_memory
+#print axioms Mochi.Machine.Mmap.ExternalMapResources.call_separate
+#print axioms Mochi.Machine.Mmap.external_vex_alloc_wrap_resources_loaded
+#print axioms Mochi.Machine.Mmap.external_legacy_alloc_wrap_resources_loaded
+#print axioms Mochi.Machine.Mmap.IOObjectReturn.mono
+#print axioms Mochi.Machine.Mmap.ExternalMapResources.io_object_return
+#print axioms Mochi.Machine.Mmap.ExternalMapResources.io_return
+#print axioms Mochi.Machine.Mmap.external_io_finish_object_loaded
+#print axioms Mochi.Machine.Mmap.external_io_finish_loaded

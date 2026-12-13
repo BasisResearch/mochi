@@ -1844,6 +1844,78 @@ def changedPaths (u v : FView) : List (List String) :=
     | some t => ((liveFiles tops t).filter fun (_, p) => !p.contains ".mochi").map (·.2)
   ((paths u ++ paths v).eraseDups).filter fun p => fileAt u p != fileAt v p
 
+/-! ### C27-R-refreshcost: `changedPaths` without a tree flatten per path
+
+`changedPaths` above filters by `fileAt u p != fileAt v p`, and `fileAt w p`
+(line 845) re-reads `w`'s tree ops, re-flattens the whole tree (`TreeK.flatten`),
+re-enumerates every live file and searches that list for `p` before reading the one
+file. So the filter costs a whole-tree flatten per path.
+
+Measured with `landprof STORE WS refresh` on a copy of change 672: a refresh of a
+1,254-file workspace spent **156,990 ms** in `changedPaths`, which returned the empty
+list (the two views were identical), while every other term of that plan was about
+1.5 s -- `undecided` 693/816 ms, `viewFilesAny` 1,116/1,000 ms, `landStoreOnK`
+1,520 ms, `reportAfterK` 1,591 ms. In production this call is the 766-902 s of a
+refresh, against 2.6-8.7 s for one on a small workspace.
+
+`changedPathsF` flattens each tree once and reuses that list for every path. It is
+the shape `Foot.RefreshRd.changedIndexed` already uses for the footprint view
+(`changedIndexed_eq`); this is the `FView` the daemon's planners use.
+
+The `@[csimp]` lemma replaces `changedPaths` in compiled code, as
+`Sha1.hashWith_eq_fast` and `addC_eq_addCF` do for theirs, so **no definition and no
+theorem statement changes and every proof about `changedPaths` still applies**. That
+matters here: `refreshOn` below, and `refreshOnFIK`, `refreshOnFI`, `refreshMergeOn`,
+`PlanI`, `PlanT` and `MergeOn` all call it, and several theorems unfold them. It sits
+beside the definition rather than in its own module because the compiler applies a
+`csimp` lemma only where it is in scope, and `refreshOn` is in this file.
+
+Still quadratic, and left alone deliberately: the per-path search of the flattened
+list, and `eraseDups` over both views' paths. Both are cheap beside a tree flatten,
+and keeping the structure identical to `changedIndexed` keeps the proof two lines.
+-/
+
+/-- `w`'s live files, flattened once. -/
+def pathIndexF (w : FView) : Option (List (Tree.Inode × List String)) :=
+  (TreeK.flatten ⟨(w.get treePath).treeOps.toList⟩).map (liveFiles (w.get treePath).treeOps.toList)
+
+/-- `fileAt` against an already-flattened index. -/
+def indexedFileF (w : FView) (ix : Option (List (Tree.Inode × List String)))
+    (p : List String) : Option (List Bytes) :=
+  match ix with
+  | none => none
+  | some fs => match fs.find? (·.2 == p) with
+    | none => none
+    | some (f, _) => (w.fileLines f).map (·.map (·.2))
+
+theorem indexedFileF_eq (w : FView) (p : List String) :
+    indexedFileF w (pathIndexF w) p = fileAt w p := by
+  simp only [indexedFileF, pathIndexF, fileAt]
+  cases h : TreeK.flatten ⟨(w.get treePath).treeOps.toList⟩ <;> simp only [h, Option.map_some, Option.map_none] <;> rfl
+
+theorem indexedPathsF_eq (w : FView) :
+    (((pathIndexF w).getD []).filter fun (_, p) => !p.contains ".mochi").map (·.2)
+      = (match TreeK.flatten ⟨(w.get treePath).treeOps.toList⟩ with
+         | none => []
+         | some t => ((liveFiles (w.get treePath).treeOps.toList t).filter
+             fun (_, p) => !p.contains ".mochi").map (·.2)) := by
+  unfold pathIndexF
+  cases h : TreeK.flatten ⟨(w.get treePath).treeOps.toList⟩
+  · simp [h]
+  · rfl
+
+/-- `changedPaths` with each tree flattened once instead of once per path. -/
+def changedPathsF (u v : FView) : List (List String) :=
+  let ui := pathIndexF u
+  let vi := pathIndexF v
+  let ps := fun ix => (((ix : Option (List (Tree.Inode × List String))).getD []).filter
+    fun (_, p) => !p.contains ".mochi").map (·.2)
+  ((ps ui ++ ps vi).eraseDups).filter fun p => indexedFileF u ui p != indexedFileF v vi p
+
+@[csimp] theorem changedPaths_eq_F : @changedPaths = @changedPathsF := by
+  funext u v
+  simp only [changedPathsF, indexedPathsF_eq, indexedFileF_eq, changedPaths]
+
 /-- The workspace's writes to become `W`: changed or new files, and files `W` does not have removed. -/
 def syncActs (dir : String) (have_ W : List (List String × Bytes)) : List Action :=
   (W.flatMap fun (p, b) => if have_.lookup p == some b then [] else [mkParent dir p, safeWrite (underDir dir p) b]) ++
