@@ -162,6 +162,66 @@ open Std.Async Std.Net
 open Mochi (Flag ChangeId)
 open Mochi.Impl.Agent (mainOf extendRows bootRows loadRows PreK)
 
+/-! ## The planning lane (C27-R-planlane)
+
+Requests are planned concurrently on an immutable published bundle and committed
+in one FIFO lane, which is `worker` as before. `Mochi.Remote.ParallelPlan` proves
+this gives the serial FIFO's answers: `recheck_eq` for one request and
+`runFIFO_eq_serial` for the whole ordered round, and `validatedWait_eq` for the
+daemon state a validated plan enters. The shell's part of that is the publication
+invariant those proofs assume, and it is the reason `Pub` exists:
+
+* a bundle is **installed through this one reference**, after the machine has
+  published its snapshot, and never edited afterwards;
+* `gen` counts those installations, so it is monotone and (as the commit lane is
+  the only writer) it names the whole bundle: `gen` equal means bundle equal,
+  which is what `recheck`'s generation test needs;
+* a plan reads nothing mutable: every input it has comes out of its pinned
+  bundle, so the generation test covers all of them.
+
+This is the `snapshots : Nat → SnapT` of `validatedWait_eq`, pinned rather than
+ghostly: a candidate holds the bundle it planned on, so its plan stays the old
+planner's plan on that generation however long it waited. -/
+
+/-- An immutable published bundle: everything a plan is computed from, for one
+publication generation. `rows`, `kept` and `tab` are the values the serial worker
+read out of `d.flags`/`d.kept`/`d.tab` at the moment it planned; `S` is the
+snapshot `planSnapT` of the machine state waiting at that moment. -/
+structure Pub where
+  gen : Nat
+  S : SnapT
+  /-- the flags table of `S` if it was already to hand (`rowsFor` with no replay);
+  `none` means a request that needs it computes it (`withRows`, once per bundle) -/
+  rows : Option (List (ChangeId × List Flag))
+  kept : Option PreK
+  tab : Option Mochi.Impl.Fast.TabI
+
+/-- What a planning attempt produced for one request. `ws` is the `workspace new`
+reply the worker answers without the machine (`wsNewOnB_eq`); `plan` is the plan
+for the machine, with the request as prepared for it (a resolve's `withFlagReads`).
+`capped` is an attempt its own child ended at a cap. `unplanned` means the lane
+must plan it itself, exactly as before this change (no bundle yet, or a shape the
+speculator does not handle). -/
+inductive Cand where
+  | ws (gen : Nat) (srv : List Action) (bytes : ByteArray)
+  | plan (gen : Nat) (req : ReqB) (p : Plan)
+  | capped (what : String)
+  | unplanned
+
+instance : Nonempty Cand := ⟨.unplanned⟩
+
+/-- For the journal line. -/
+def Cand.name : Cand → String
+  | .ws .. => "ws"
+  | .plan .. => "plan"
+  | .capped what => "capped-" ++ what
+  | .unplanned => "none"
+
+def Cand.gen? : Cand → Option Nat
+  | .ws g .. => some g
+  | .plan g .. => some g
+  | _ => none
+
 structure Job where
   now : Nat
   /-- the request without its files (`ReqB.light`): its kind, cap refusal and table use -/
@@ -169,9 +229,20 @@ structure Job where
   /-- the request as decoded, its files byte arrays (`decodeReqB`) -/
   reqB : ReqB
   rt : Http.Route
+  /-- when it was admitted (monotonic ms): its FIFO ticket's start, so the lane can
+  say how much of its time was the queue (C27-R-concurrency: the journal `ms`
+  includes that wait, and the planning cap excludes it) -/
+  adm : Nat
   answer : IO.Promise ByteArray
   /-- the engine path the worker took, for the journal line -/
   path : IO.Ref String
+  /-- C27-R-planlane: the speculative plan, computed on the bundle published when
+  this request was admitted, while earlier tickets are still committing -/
+  cand : IO.Promise Cand
+  /-- how long that attempt took; written by the attempt before it resolves `cand` -/
+  planMs : IO.Ref Nat
+  /-- the commit lane's own phase times for the journal line (`queue_ms` and the rest) -/
+  phase : IO.Ref String
 
 /-- A request in flight, for its journal line (C27): its kind, when it started
 (monotonic ms), resident memory then and the most seen since (bytes, sampled
@@ -203,13 +274,35 @@ structure Daemon where
   load : Std.Mutex Load
   snap : IO.Ref (Option SnapT)
   jobs : Std.CloseableChannel Job
-  /-- the landing being planned: when it started (monotonic ms), resident memory then, its job -/
-  planning : IO.Ref (Option (Nat × Option Nat × Job))
-  /-- C27-D-overcap: the plan is being computed in a child (`planChild`), which has its
-  own caps: the watchdog does not stop the daemon for it -/
-  inChild : IO.Ref Bool
+  /-- C27-R-planlane: the planning attempts running now, id ↦ when it started
+  (monotonic ms), resident memory then, its job, and whether it is in a child.
+  This replaces the single `planning` slot, which could only describe one attempt
+  (C27-R-concurrency: "per-attempt accounting"). An attempt in a child has its own
+  caps (`planChild`), so the watchdog does not stop the daemon for it. -/
+  attempts : IO.Ref (Std.HashMap Nat (Nat × Option Nat × Job × Bool))
   /-- plan in a child (default; `--plan-in-process` turns it off) -/
   child : Bool
+  /-- C27-R-planlane: the published bundle every plan is computed on (`Pub`) -/
+  pub : IO.Ref (Option Pub)
+  /-- the generation of the next bundle to install -/
+  nextGen : IO.Ref Nat
+  /-- the flags table computed for one bundle, so the planning attempts of a
+  generation replay the store at most once between them: generation ↦ its table -/
+  rowsAt : IO.Ref (Option (Nat × Option (List (ChangeId × List Flag))))
+  /-- held while a table is being computed, so only one attempt replays -/
+  rowsM : Std.Mutex Unit
+  /-- ids for planning attempts, kept apart from `nextId` so the journal's request
+  ids still count requests -/
+  nextAttempt : IO.Ref Nat
+  /-- planning attempts allowed at once: `--plan-pool` (the children are forks of a
+  multi-gigabyte process, so this, not `Limits.lands`, bounds planning memory) -/
+  pool : Nat
+  /-- planning attempts started and not yet finished, for `pool` -/
+  running : Std.Mutex Nat
+  /-- the planner family the worker used to interpret the machine (`mkOfGT d.prov`),
+  held here so a planning attempt computes the very same plan off the lane -/
+  plan : Option (List (ChangeId × List Flag)) → Option PreK → Option Mochi.Impl.Fast.TabI →
+    Nat → ReqB → SnapT → Plan
   /-- reads being computed: id ↦ when they started (monotonic ms) -/
   reading : IO.Ref (Std.HashMap Nat Nat)
   nextId : IO.Ref Nat
@@ -294,13 +387,17 @@ def beginReq (d : Daemon) (kind : String) (capped : Bool) : IO Nat := do
 
 def mb (b : Nat) : Nat := b / 1048576
 
-/-- The journal line of a finished request (C27, one per request). -/
-def endReq (d : Daemon) (id : Nat) (path outcome : String) : IO Unit := do
+/-- The journal line of a finished request (C27, one per request). `phase` is the
+lane's own split of that time (C27-R-planlane): `queue_ms` waiting for its FIFO
+turn, `plan_ms` the speculative attempt, `wait_ms` the turn spent waiting for that
+attempt, `replan_ms` an attempt made again because the bundle moved, `commit_ms`
+the machine's own step. The total `ms` is the whole request as before. -/
+def endReq (d : Daemon) (id : Nat) (path outcome : String) (phase : String := "") : IO Unit := do
   let some r := (← d.active.get).get? id | return
   d.active.modify (·.erase id)
   let rss := (← residentBytes).getD 0
   let peak := max r.peak rss
-  logD s!"request id={id} kind={r.kind} ms={(← IO.monoMsNow) - r.t0} rss_start_mb={mb r.rss0} peak_mb={mb peak} grow_mb={mb (peak - r.rss0)} concurrent={r.concurrent} path={path} outcome={outcome}"
+  logD s!"request id={id} kind={r.kind} ms={(← IO.monoMsNow) - r.t0} rss_start_mb={mb r.rss0} peak_mb={mb peak} grow_mb={mb (peak - r.rss0)} concurrent={r.concurrent} path={path}{phase} outcome={outcome}"
 
 /-! ## The flags table (C27-M (b))
 
@@ -477,111 +574,312 @@ bytes)`; `1` past the time; `2` the child ended otherwise (out of memory, a cras
 @[extern "mochid_plan_child"]
 opaque planChildRaw (f : Unit → ByteArray) (cap : UInt64) (ms : UInt32) : IO (UInt8 × ByteArray)
 
-/-- A request's plan computed in a child (`Remote.PlanChild`): the machine's next state
-from waiting state `s` (snapshot `S0`, `planSnapT`), stepped with the child's plan as a
-constant planner (`waitStep_const`: the state `planner` reaches; the plan decoded is the
-child's, `decodePlan_encodePlan`). `.error what` when the child passed a cap (`what` is
-"memory" or "time"); `none` when there was no child. -/
-def planChild (d : Daemon) (planner : Nat → ReqB → SnapT → Plan) (s : DStateT) (S0 : SnapT)
-    (now : Nat) (req : ReqB) : IO (Option (Except String DStateT)) := do
-  let (st, out) ← planChildRaw (fun _ => ⟨(encodePlan (planner now req S0)).toArray⟩)
+/-- A plan computed in a child (`Remote.PlanChild`): the plan decoded is the
+child's (`decodePlan_encodePlan`). `.error what` when the child passed a cap (`what`
+is "memory" or "time"); `none` when there was no child, so the caller plans
+in-process as before. The plan alone crosses the pipe: stepping the machine with it
+is the commit lane's work (`stepWith`), which is what lets a plan be computed
+before its turn. -/
+def planIn (d : Daemon) (f : Unit → Plan) : IO (Option (Except String Plan)) := do
+  let (st, out) ← planChildRaw (fun _ => ⟨(encodePlan (f ())).toArray⟩)
     d.L.landMemBytes.toUInt64 (min d.L.landHardMs 4000000000).toUInt32
   match st with
   | 0 =>
     match decodePlan out.toList with
-    | some p =>
-      match waitStep (dNextT (fun _ _ _ => p) s) (now, req) with
-      | some s' => return some (.ok s')
-      | none => return none
+    | some p => return some (.ok p)
     | none => return some (.error "memory")
   | 1 => return some (.error "time")
   | 3 => return none
   | _ => return some (.error "memory")
 
+/-- The machine's next state from waiting state `s`, stepped with a plan already
+computed as a constant planner. This is `ParallelPlan.validatedWait`, and
+`validatedWait_eq` (from `waitStep_const`) says it is the state the real planner
+`old` reaches, **given** `planSnapT s` is the snapshot that plan was computed on.
+The commit lane supplies that hypothesis by validating the candidate's generation
+against the installed bundle before calling this: the bundle's `S` is the snapshot
+the machine published, and a generation names its whole bundle. So the state this
+enters, its WAL calls, begin/ack, resulting snapshot and reply are the serial
+worker's, and the existing proofs about them carry over unchanged. -/
+def stepWith (s : DStateT) (now : Nat) (req : ReqB) (p : Plan) : Option DStateT :=
+  waitStep (dNextT (fun _ _ _ => p) s) (now, req)
+
+/-! ### Planning attempts off the commit lane -/
+
+/-- Take a slot of the planning pool, waiting for one. -/
+partial def poolTake (d : Daemon) : IO Unit := do
+  let got ← d.running.atomically (m := IO) (β := Bool) do
+    let n ← get
+    if n < d.pool then set (n + 1); pure true else pure false
+  if got then return
+  IO.sleep 5
+  poolTake d
+
+def poolDrop (d : Daemon) : IO Unit :=
+  d.running.atomically (m := IO) (β := Unit) (modify fun n => n - 1)
+
+/-- The flags table of a bundle. `rowsFor`'s value is a function of the snapshot,
+so the table one attempt computes is the table every attempt of that generation
+wants: it is computed at most once per bundle, and only one attempt at a time
+replays the store for it (the replay is minutes of CPU, C27-M (b)). Bundles
+published after a landing carry their table already (`extendRows`), so this path
+is for a cold table or a merge of several heads. -/
+def withRows (d : Daemon) (P : Pub) : IO (Option (List (ChangeId × List Flag))) := do
+  if P.rows.isSome then return P.rows
+  if let some (g, r) ← d.rowsAt.get then
+    if g == P.gen then return r
+  d.rowsM.atomically (m := IO) (β := Option (List (ChangeId × List Flag))) do
+    let seen ← (d.rowsAt.get : IO (Option (Nat × Option (List (ChangeId × List Flag)))))
+    if let some (g, r) := seen then
+      if g == P.gen then return r
+    let r ← (rowsFor d P.S true : IO (Option (List (ChangeId × List Flag))))
+    (d.rowsAt.set (some (P.gen, r)) : IO Unit)
+    return r
+
+/-- A request as the serial worker prepared it on the snapshot it planned on: a
+resolve reads again what the landings it names read (`Agent.flagReads`,
+C27-R-resolve-noread), as if its author had passed those paths with `--read`.
+Pure, and a function of the bundle's snapshot alone, so the prepared request is
+part of what the generation test covers. -/
+def prepReq (S : SnapT) (reqB : ReqB) : ReqB :=
+  match reqB with
+  | .agent cmd i =>
+    match cmd with
+    | .resolve .. =>
+      match S.st with
+      | .ok st => let inp := i.toInput
+        ReqB.other (Req.agent (Mochi.Impl.Agent.ACmd.withFlagReads st inp cmd) inp)
+      | .error _ => reqB
+    | _ => reqB
+  | r => r
+
+/-- The engine path of a request on bundle `P`, for its journal line (C27-G). -/
+def setPath (d : Daemon) (P : Pub) (job : Job) : IO Unit := do
+  if let .agent cmd _ := job.req then
+    match cmd with
+    | .land .. | .refresh .. | .resolve .. =>
+      job.path.set (if gateOn d.prov P.S.hollow then "hot" else "history")
+    | .wsNew .. => job.path.set "merge"
+    | _ => pure ()
+
+/-- One planning attempt for `job` on bundle `P`: exactly the value the serial
+worker computed, from the same planner family (`d.plan`) and the same three inputs
+(`rows`, `kept`, `tab`) it read from the refs — here read out of the pinned bundle
+instead. It performs **no** server action, append, event write or reply: planning
+only, so running it before its turn cannot be observed. -/
+def attemptOn (d : Daemon) (P : Pub) (job : Job) : IO Cand := do
+  -- `workspace new` on a single head: its reply as bytes from the head texts
+  -- (`wsNewOnB_eq`: no batch, and the server messages and bytes of `planOn`'s plan
+  -- on the snapshot it stands for). With no batch the machine would deliver that
+  -- plan on the same snapshot and wait again (`dNextB`, batch `none`), so the lane
+  -- answers it without the machine.
+  if let .agent (.wsNew ..) _ := job.req then
+    if let some (srv, bytes) := wsNewOnBT job.now job.rt job.reqB.toReq P.S then
+      job.path.set "bytes"
+      return .ws P.gen srv bytes
+  -- Each step before the child is forked is timed on its own, because every one of
+  -- them used to run on the commit lane and none of them was in the journal: this is
+  -- what the planner child's start waits for (C27-R-concurrency: the child starting
+  -- long after the parent).
+  let a0 ← IO.monoMsNow
+  setPath d P job
+  let a1 ← IO.monoMsNow
+  -- `conflicts`, `resolve` and refresh read the snapshot's flags table (`planOnGI_itemsC`)
+  let rows ← if usesRows job.req then withRows d P else pure none
+  let a2 ← IO.monoMsNow
+  let planner := d.plan rows P.kept P.tab
+  let req := prepReq P.S job.reqB
+  let a3 ← IO.monoMsNow
+  let f := fun (_ : Unit) => planner job.now req P.S
+  let r ← if d.child then
+      -- C27-D-overcap: planned in a child, so a plan past a cap ends the child alone
+      match ← planIn d f with
+      | some (.ok p) => pure (Cand.plan P.gen req p)
+      | some (.error what) => pure (Cand.capped what)
+      | none => pure Cand.unplanned
+    else
+      pure (Cand.plan P.gen req (f ()))
+  let a4 ← IO.monoMsNow
+  logD s!"attempt kind={reqKind job.req} gen={P.gen} gate_ms={a1 - a0} rows_ms={a2 - a1} prep_ms={a3 - a2} plan_ms={a4 - a3} where={if d.child then "child" else "process"}"
+  return r
+
+/-- `attemptOn` with its row in `d.attempts`, so the watchdog's time and memory caps
+apply to it, and (unless it is the head ticket's retry, which must run) a slot of
+the planning pool. Returns the candidate and how long the attempt took. -/
+def attemptIn (d : Daemon) (P : Pub) (job : Job) (usePool : Bool) : IO (Cand × Nat) := do
+  if usePool then poolTake d
+  let aid ← d.nextAttempt.modifyGet fun n => (n, n + 1)
+  let t0 ← IO.monoMsNow
+  d.attempts.modify (·.insert aid (t0, ← residentBytes, job, d.child))
+  let c ← try
+      attemptOn d P job
+    finally
+      d.attempts.modify (·.erase aid)
+      if usePool then poolDrop d
+  return (c, (← IO.monoMsNow) - t0)
+
+/-- Install the bundle every plan is computed on (C27-R-planlane), after the machine
+has published snapshot `S` and the lane has brought `tab` and the flags table to it.
+`gen` counts installations, so it is monotone, and because this is called only from
+the commit lane there is exactly one writer and one order — the machine's. That is
+what makes the generation test enough: a generation names its whole bundle. -/
+def publishPub (d : Daemon) (S : SnapT) (rows : Option (List (ChangeId × List Flag))) : IO Unit := do
+  let g ← d.nextGen.modifyGet fun n => (n, n + 1)
+  d.pub.set (some ⟨g, S, rows, ← d.kept.get, ← d.tab.get⟩)
+
+/-- How the lane's own attempt ended: the machine moved and this job is the one it
+will answer; or the job is already answered (or refused) and the machine did not. -/
+inductive Laned where
+  | step (s : DStateT)
+  | answered
+
+/-- The serial path, as the worker did it before C27-R-planlane: the lane plans the
+request itself, with the table of the snapshot it is planned on (`rowsFor`), and
+steps the machine. The lane takes this path when there is no bundle to plan on, when
+the installed bundle does not describe the state the machine is waiting on, and when
+there was no child to plan in. -/
+def planHere (d : Daemon) (s : DStateT) (k : Nat × ReqB → DStateT) (job : Job) :
+    IO Laned := do
+  let aid ← d.nextAttempt.modifyGet fun n => (n, n + 1)
+  let t0 ← IO.monoMsNow
+  d.attempts.modify (·.insert aid (t0, ← residentBytes, job, false))
+  -- `workspace new` on a single head is still answered from the head texts without
+  -- the machine (`wsNewOnB_eq`), as it was before the lane
+  if let .agent (.wsNew ..) _ := job.req then
+    if let some S ← d.snap.get then
+      if let some (srv, bytes) := wsNewOnBT job.now job.rt job.reqB.toReq S then
+        job.path.set "bytes"
+        discard <| performAll srv
+        job.answer.resolve bytes
+        d.attempts.modify (·.erase aid)
+        return .answered
+  -- `conflicts`, `resolve` and refresh read the snapshot's flags table (`planOnGI_itemsC`)
+  let rows ← if usesRows job.req then
+      match ← d.snap.get with
+      | some S => rowsFor d S true
+      | none => pure none
+    else pure none
+  let planner := d.plan rows (← d.kept.get) (← d.tab.get)
+  -- the continuation of the machine under *this* planner, not the rows-free one the
+  -- loop matched on
+  let k := match dNextT planner s with
+    | .wait k' => k'
+    | _ => k
+  let req := match ← d.snap.get with
+    | some S => prepReq S job.reqB
+    | none => job.reqB
+  let s' ← IO.wait (Task.spawn (prio := .dedicated) fun _ => k (job.now, req))
+  d.attempts.modify (·.erase aid)
+  if (← IO.monoMsNow) - t0 > d.L.landHardMs then
+    -- planned past the cap (the watchdog stops a plan still running; this one
+    -- ended): refuse it, as if it never arrived; nothing was written
+    job.answer.resolve (renderB job.rt (.fail (capRefusal job.req "time")))
+    return .answered
+  return .step s'
+
 /-- Interpret the daemon machine on the worker thread, its requests `ReqB`s
 (`dNextT`; `drunR_drunB`: its runs are `dNextB`'s, planned with `mkOf`, since
 `mkOfB_some`/`mkOfB_none` plan each as `mkOf` plans `r.toReq`). `cur` is the landing
-being answered. A landing is planned with `mk rows`, `rows` the table of the
-snapshot it is planned on (`rowsFor`); every other step does not plan
-(`dNext_congr`). -/
-partial def worker (d : Daemon) (mk : Option (List (ChangeId × List Flag)) → Option PreK → Option Mochi.Impl.Fast.TabI → Nat → ReqB → SnapT → Plan) (s : DStateT)
-    (cur : Option Job) : IO Unit := do
-  match dNextT (mk none none none) s with
-  | .call x k => worker d mk (k (← sys x)) cur
-  | .emit _ k => worker d mk k cur
-  | .recv _ k => worker d mk k cur
+being answered. Every other step does not plan (`dNext_congr`).
+
+C27-R-planlane: this is now the **commit lane** alone. A request's plan is computed
+off this thread, on the bundle published when it was admitted (`attemptIn` from
+`handle`); at its FIFO turn the lane validates that candidate's generation against
+the installed bundle and either accepts it or plans it again on the current one —
+`ParallelPlan.recheck`, whose `recheck_eq` says the accepted plan is the old
+planner's plan on the current generation either way, and whose `runFIFO_eq_serial`
+says the whole ordered round is the serial fold's. Validation, the durable commit,
+publication and the reply stay here, in admission order, as before. -/
+partial def worker (d : Daemon) (s : DStateT) (cur : Option Job) : IO Unit := do
+  match dNextT (d.plan none none none) s with
+  | .call x k => worker d (k (← sys x)) cur
+  | .emit _ k => worker d k cur
+  | .recv _ k => worker d k cur
   | .wait k =>
     let some job ← IO.wait (← d.jobs.recv) | return
-    -- `workspace new` on a single head: its reply as bytes from the head texts
-    -- (`wsNewOnB_eq`: no batch, and the server messages and bytes of `planOn`'s plan
-    -- on the snapshot it stands for). With no batch the machine would deliver that
-    -- plan on the same snapshot and wait again (`dNextB`, batch `none`), so it is
-    -- answered here without the machine.
-    if let .agent (.wsNew ..) _ := job.req then
-      if let some S ← d.snap.get then
-        d.planning.set (some (← IO.monoMsNow, ← residentBytes, job))
-        let r ← IO.wait (Task.spawn (prio := .dedicated) fun _ => wsNewOnBT job.now job.rt job.reqB.toReq S)
-        d.planning.set none
-        if let some (srv, bytes) := r then
-          job.path.set "bytes"
-          discard <| performAll srv
-          job.answer.resolve bytes
-          return ← worker d mk s none
-    d.planning.set (some (← IO.monoMsNow, ← residentBytes, job))
-    if let .agent cmd _ := job.req then
-      match cmd with
-      | .land .. | .refresh .. | .resolve .. =>
-        let g := match ← d.snap.get with | some S => gateOn d.prov S.hollow | none => false
-        job.path.set (if g then "hot" else "history")
-      | .wsNew .. => job.path.set "merge"
-      | _ => pure ()
-    -- `conflicts`, `resolve` and refresh read the snapshot's flags table (`planOnGI_itemsC`)
-    let rows ← if usesRows job.req then
-        match ← d.snap.get with
-        | some S => rowsFor d S true
-        | none => pure none
-      else pure none
-    let planner := mk rows (← d.kept.get) (← d.tab.get)
-    let k := match dNextT planner s with
-      | .wait k' => k'
-      | _ => k
-    -- the plan is computed by this task, while `planning` is set (the caps apply)
-    let t0 ← IO.monoMsNow
-    -- a resolve reads again what the landings it names read (`Agent.flagReads`,
-    -- C27-R-resolve-noread): as if its author had passed those paths with --read
-    let req ← match job.reqB with
-      | .agent cmd i =>
-        match cmd with
-        | .resolve .. => match ← d.snap.get with
-          | some S => match S.st with
-            | .ok st => let inp := i.toInput; pure (ReqB.other (Req.agent (Mochi.Impl.Agent.ACmd.withFlagReads st inp cmd) inp))
-            | .error _ => pure job.reqB
-          | none => pure job.reqB
-        | _ => pure job.reqB
-      | r => pure r
-    -- C27-D-overcap: planned in a child, so a plan past a cap ends the child alone
-    let viaChild ← match d.child, planSnapT s with
-      | true, some S0 => do
-        d.inChild.set true
-        let r ← planChild d planner s S0 job.now req
-        d.inChild.set false
-        pure r
-      | _, _ => pure none
-    if let some (.error what) := viaChild then
-      d.planning.set none
+    -- its FIFO turn: what it spent queued is everything up to here
+    let turn ← IO.monoMsNow
+    let cand0 ← IO.wait job.cand.result!
+    let waitMs := (← IO.monoMsNow) - turn
+    let planMs ← job.planMs.get
+    let here ← d.pub.get
+    -- The snapshot the machine is waiting on. The old serial worker planned in a
+    -- child only when this was `some` (otherwise in-process), and the lane keeps
+    -- that: with no snapshot to pin a plan to, the request takes the serial path.
+    let mSnap := planSnapT s
+    -- `ParallelPlan.recheck`: the candidate if it was planned on the bundle this
+    -- lane holds, else the plan on that bundle, computed now. The retry keeps the
+    -- same request and the same frozen `now`, and skips the pool, so the eligible
+    -- ticket is never held behind speculation for later ones.
+    --
+    -- Two things are tested, not one. The generation says the bundle is the one
+    -- installed now; the log size says that bundle's snapshot is the snapshot this
+    -- machine state is waiting on, which is `validatedWait_eq`'s hypothesis
+    -- `planSnapT s = some (snapshots current)`. The daemon's snapshots only grow
+    -- (`daemon_snaps`: each is `S0.after p`), so an equal log size identifies the
+    -- same snapshot — the same kind of witness `rixFor` uses for a kept index and
+    -- `loadKept` for a kept flags table. So the hypothesis is checked here rather
+    -- than assumed of the scheduler.
+    let agrees := match here, mSnap with
+      | some P, some S0 => S0.l.size == P.S.l.size
+      | _, _ => false
+    -- the candidate was planned on that same bundle
+    let fresh := agrees && match here, cand0.gen? with
+      | some P, some g => g == P.gen
+      | _, _ => false
+    let (cand, replanMs) ←
+      match cand0 with
+      -- An attempt its own child ended at a cap is a **refusal**, not a stale plan.
+      -- It carries no generation, so the freshness test below would call it stale
+      -- and plan it again — spending the cap a second time and doubling the very
+      -- wait this change exists to remove. The serial worker refused such a plan
+      -- outright, and so does this.
+      | .capped _ => pure (cand0, 0)
+      | _ =>
+        if fresh then pure (cand0, 0)
+        else match here, agrees with
+          -- the retry plans on the bundle the machine agrees with. Nothing can move
+          -- it meanwhile: the commit lane is `d.pub`'s only writer and it is here.
+          | some P, true => attemptIn d P job false
+          -- no bundle, or one that does not describe this state: the serial path
+          | _, _ => pure (Cand.unplanned, 0)
+    let tookMs := if fresh then planMs else replanMs
+    -- `replanned=1` means there *was* a plan and the bundle had moved under it, so
+    -- the speculation went to waste. `cand=` says what the attempt actually gave,
+    -- so "no candidate at all" and "a candidate the cap ended" do not both read as
+    -- a wasted replan.
+    let had := cand0.gen?.isSome
+    job.phase.set s!" queue_ms={turn - job.adm} plan_ms={planMs} wait_ms={waitMs} replan_ms={replanMs} replanned={if fresh || !had then 0 else 1} cand={cand0.name}"
+    match cand with
+    | .capped what =>
       logD s!"a request ({reqKind job.req}) exceeded the {what} cap while being planned (in a child); refused, nothing of it was written"
       job.answer.resolve (renderB job.rt (.fail (capRefusal job.req what ++ "(the server kept running)\n")))
-      return ← worker d mk s none
-    let s' ← match viaChild with
-      | some (.ok s') => pure s'
-      | _ => IO.wait (Task.spawn (prio := .dedicated) fun _ => k (job.now, req))
-    d.planning.set none
-    if (← IO.monoMsNow) - t0 > d.L.landHardMs then
-      -- planned past the cap (the watchdog stops a plan still running; this
-      -- one ended): refuse it, as if it never arrived; nothing was written
-      job.answer.resolve (renderB job.rt (.fail (capRefusal job.req "time")))
-      worker d mk s none
-    else worker d mk s' (some job)
+      worker d s none
+    | .ws _ srv bytes =>
+      -- the `workspace new` reply the machine would deliver on this same snapshot
+      -- before waiting again (`wsNewOnB_eq`): its server messages, then its bytes
+      discard <| performAll srv
+      job.answer.resolve bytes
+      worker d s none
+    | .plan _ req p =>
+      if tookMs > d.L.landHardMs then
+        -- planned past the cap (the watchdog stops a plan still running; this one
+        -- ended): refuse it, as if it never arrived; nothing was written
+        job.answer.resolve (renderB job.rt (.fail (capRefusal job.req "time")))
+        worker d s none
+      else match stepWith s job.now req p with
+        | some s' => worker d s' (some job)
+        | none =>
+          -- the machine was not waiting for this plan after all (`waitStep_const`
+          -- says it is, given the snapshot test above, so this is a guard): plan it
+          -- on the lane instead, exactly as before this change
+          match ← planHere d s k job with
+          | .step s' => worker d s' (some job)
+          | .answered => worker d s none
+    | .unplanned =>
+      match ← planHere d s k job with
+      | .step s' => worker d s' (some job)
+      | .answered => worker d s none
   | .publish S0 k =>
     let S ← mapObjs S0
     let k := withSnapD S k
@@ -590,8 +888,9 @@ partial def worker (d : Daemon) (mk : Option (List (ChangeId × List Flag)) → 
     d.kept.set none
     setTab d S
     -- the flags table from `.mochi-flags`, if it is there (`rowsFor`; no replay at boot)
-    discard <| rowsFor d S false
-    worker d mk k cur
+    let rows ← rowsFor d S false
+    publishPub d S rows
+    worker d k cur
   | .deliver p S k =>
     discard <| performAll p.server
     -- the snapshot before this landing and its batch (`PreK.ofSnap`, as `ofSnapL` holds it: `ofSnapL_eq`); no batch: `S` is the same snapshot
@@ -604,11 +903,16 @@ partial def worker (d : Daemon) (mk : Option (List (ChangeId × List Flag)) → 
     -- the line-id table moved to the new snapshot, after the answer (`TabI.step`)
     stepTab d t0 S
     -- bring the flags table up to the new snapshot, after the answer, if no replay is needed (`rowsFor`)
-    discard <| rowsFor d S false
-    worker d mk k none
+    let rows ← rowsFor d S false
+    -- A batchless plan leaves the snapshot, the kept state and the table as they
+    -- were, so the installed bundle still describes them: keep its generation, and
+    -- the candidates planned on it stay valid (C27-R-concurrency: "for a batchless
+    -- plan ... keep the store generation unchanged").
+    if p.batch.isSome then publishPub d S rows
+    worker d k none
   | .refuse r k =>
     if let some j := cur then j.answer.resolve (renderB j.rt r)
-    worker d mk k none
+    worker d k none
   | .done r =>
     if let some j := cur then j.answer.resolve (renderB j.rt (r.getD stopResp))
     logD "the store protocol stopped (a system call failed); exiting so the next start recovers"
@@ -806,10 +1110,29 @@ def handle (d : Daemon) (c : TCP.Socket.Client) : IO Unit := do
           let rid ← beginReq d (reqKind req) false
           let p ← IO.Promise.new
           let pathRef ← IO.mkRef (reqPath req)
-          let job : Job := ⟨← wallMs, req, reqB, rt, p, pathRef⟩
+          let cand : IO.Promise Cand ← IO.Promise.new
+          let planMs ← IO.mkRef (0 : Nat)
+          let phase ← IO.mkRef ""
+          let job : Job := ⟨← wallMs, req, reqB, rt, ← IO.monoMsNow, p, pathRef, cand, planMs, phase⟩
+          -- C27-R-planlane: admission fixes the ticket (the channel's order) and the
+          -- request's `now`; the plan is computed here and now, on the bundle
+          -- published at this moment, while the tickets before it are committing.
+          discard <| IO.asTask (prio := .dedicated) do
+            -- the lane waits on `cand`, so it must be resolved on every path: an
+            -- attempt that throws leaves the request to the lane's own serial path
+            try
+              match ← d.pub.get with
+              | some P =>
+                let (cv, ms) ← attemptIn d P job true
+                planMs.set ms
+                cand.resolve cv
+              | none => cand.resolve .unplanned
+            catch e =>
+              logD s!"a planning attempt ({reqKind job.req}) failed ({e}); it is planned on the commit lane instead"
+              cand.resolve .unplanned
           let _ ← d.jobs.send job
           sendCloseB c (← IO.wait p.result!)
-          endReq d rid (← pathRef.get) "answered"
+          endReq d rid (← pathRef.get) "answered" (← phase.get)
         | _, _ =>
           let rid ← beginReq d (reqKind req) true
           serveRead d c rt reqB.toReq
@@ -821,22 +1144,24 @@ growing memory too far, or a read running past its hard cap, stops the daemon. -
 partial def watchdog (d : Daemon) : IO Unit := do
   IO.sleep 100
   let now ← IO.monoMsNow
-  -- a plan in a child has its own caps (`planChild`): the daemon is not stopped for it
-  if let some (t0, rss0, job) ← (do if ← d.inChild.get then pure none else d.planning.get) then
-    let rss ← residentBytes
-    let over := match rss0, rss with
-      | some a, some b => b > a + d.L.landMemBytes
-      | _, _ => false
-    if now - t0 > d.L.landHardMs || over then
-      job.answer.resolve (renderB job.rt (.fail (capRefusal job.req (if over then "memory" else "time"))))
-      logD s!"a request ({reqKind job.req}) exceeded the {if over then "memory" else "time"} cap while being planned; exiting (nothing of it was written)"
-      IO.sleep 500
-      IO.Process.exit 75
+  -- C27-R-planlane: every planning attempt running now, not just one. An attempt in
+  -- a child has its own caps (`planIn`): the daemon is not stopped for it.
+  for (_, (t0, rss0, job, inChild)) in ← d.attempts.get do
+    unless inChild do
+      let rss ← residentBytes
+      let over := match rss0, rss with
+        | some a, some b => b > a + d.L.landMemBytes
+        | _, _ => false
+      if now - t0 > d.L.landHardMs || over then
+        job.answer.resolve (renderB job.rt (.fail (capRefusal job.req (if over then "memory" else "time"))))
+        logD s!"a request ({reqKind job.req}) exceeded the {if over then "memory" else "time"} cap while being planned; exiting (nothing of it was written)"
+        IO.sleep 500
+        IO.Process.exit 75
   -- C27: each request's peak, and the memory cap over a whole read
   if let some rss ← residentBytes then
     d.active.modify fun m => m.fold (fun acc k r => acc.insert k { r with peak := max r.peak rss }) m
     -- a landing past its plan may be writing its batch: never exit then
-    let writing := (← d.planning.get).isNone && (← d.active.get).fold (fun b _ r => b || !r.capped) false
+    let writing := (← d.attempts.get).isEmpty && (← d.active.get).fold (fun b _ r => b || !r.capped) false
     for (id, r) in ← d.active.get do
       if r.capped && !writing && rss > r.rss0 + d.L.landMemBytes then
         logD s!"request id={id} kind={r.kind} grew resident memory by {mb (rss - r.rss0)} MB, past the {mb d.L.landMemBytes} MB cap; exiting (a read writes nothing)"
@@ -898,8 +1223,13 @@ def serve (args : List String) : IO UInt32 := do
   let load ← Std.Mutex.new ({} : Load)
   let snap ← IO.mkRef (none : Option SnapT)
   let jobs ← Std.CloseableChannel.new (α := Job)
-  let planning ← IO.mkRef (none : Option (Nat × Option Nat × Job))
-  let inChild ← IO.mkRef false
+  let attempts ← IO.mkRef ({} : Std.HashMap Nat (Nat × Option Nat × Job × Bool))
+  let pub ← IO.mkRef (none : Option Pub)
+  let nextGen ← IO.mkRef 0
+  let rowsAt ← IO.mkRef (none : Option (Nat × Option (List (ChangeId × List Flag))))
+  let rowsM ← Std.Mutex.new ()
+  let nextAttempt ← IO.mkRef 0
+  let running ← Std.Mutex.new 0
   let reading ← IO.mkRef ({} : Std.HashMap Nat Nat)
   let nextId ← IO.mkRef 0
   let active ← IO.mkRef ({} : Std.HashMap Nat ReqRec)
@@ -910,17 +1240,29 @@ def serve (args : List String) : IO UInt32 := do
   let flags ← IO.mkRef (none : Option FlagsKept)
   let kept ← IO.mkRef (none : Option PreK)
   let tab ← IO.mkRef (none : Option Mochi.Impl.Fast.TabI)
-  let d : Daemon := { L := limitsOf args, tok := tok, load, snap, jobs, planning, inChild, child := !args.contains "--plan-in-process", reading, nextId, active, rix, flat, bix, bixg, prov := args.contains "--hot", flags, kept, tab }
-  let _ ← IO.asTask (prio := .dedicated) (worker d (fun rows kept tab => mkOfGT d.prov rows kept tab) dInitT none)
+  let prov := args.contains "--hot"
+  let child := !args.contains "--plan-in-process"
+  -- C27-R-planlane: planning attempts allowed at once. A child is a fork of a
+  -- multi-gigabyte process, so this, not `Limits.lands`, is what bounds planning
+  -- memory; the head ticket's retry may run beside them, so the most at once is
+  -- `pool + 1`.
+  let pool := max 1 ((flagNat args "--plan-pool").getD 4)
+  let plan := fun rows kept tab => mkOfGT prov rows kept tab
+  let d : Daemon := { L := limitsOf args, tok := tok, load, snap, jobs, attempts, child, pub, nextGen, rowsAt, rowsM, nextAttempt, pool, running, plan, reading, nextId, active, rix, flat, bix, bixg, prov, flags, kept, tab }
+  let _ ← IO.asTask (prio := .dedicated) (worker d dInitT none)
   -- boot (recovery) runs on the worker; serve once the first snapshot is published
+  -- *and* its bundle is installed. `d.snap` is set a little earlier in the same
+  -- `.publish` step, before `setTab` and the flags table, so waiting on `d.snap`
+  -- alone would admit requests with no bundle to plan on; they would be correct
+  -- (the lane plans them itself) but would lose the point of the change.
   let mut waited := 0
-  while (← d.snap.get).isNone do
+  while (← d.pub.get).isNone do
     IO.sleep 20; waited := waited + 20
   let _ ← IO.asTask (prio := .dedicated) (watchdog d)
   let srv ← TCP.Socket.Server.mk
   srv.bind (.v4 ⟨IPv4Addr.ofParts 127 0 0 1, (parsePort args).toUInt16⟩)
   srv.listen 1024
-  logD s!"ready on 127.0.0.1:{parsePort args} (boot {waited} ms; hot paths {if d.prov then "on behind the runtime checkers (--hot)" else "off: provenance not verified"})"
+  logD s!"ready on 127.0.0.1:{parsePort args} (boot {waited} ms; hot paths {if d.prov then "on behind the runtime checkers (--hot)" else "off: provenance not verified"}; planning {if d.child then "in children" else "in process"}, pool {d.pool}, commit serial)"
   acceptLoop d srv
   unlockStore lock
   return 0
