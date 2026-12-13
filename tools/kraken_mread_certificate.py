@@ -1,0 +1,144 @@
+#!/usr/bin/env python3
+"""Emit a Lean-checked whole-ELF certificate for the first mread helpers."""
+
+import argparse
+import hashlib
+import json
+from pathlib import Path
+
+from kraken_elf_certificate import search_hints
+
+
+SYMBOLS = {"word": ("rd_u64.part.0.isra.0", 5, "readWordBytes"),
+           "cell": ("cell.part.0", 35, "cellPartBytes")}
+REPORTS = ["image_size", "image_storage"] + [
+    f"{stem}_{suffix}"
+    for stem in SYMBOLS
+    for suffix in ("placement", "code", "loads", "complete_loaded", "safe_loaded",
+                   "witness_loaded", "refines_loaded", "refines_safe_loaded",
+                   "refines_witness_loaded", "reject_symbol", "reject_load", "reject_byte")
+]
+
+
+def execution_lines(names, parameters, arguments, post, steps, base, body):
+    complete, safe, witness = names
+    return [
+        f"theorem {complete}", *parameters,
+        f"    : returns stop {post} {steps} ⟨d,{base}⟩ := by", *body,
+        f"theorem {safe}", *parameters,
+        f"    : ∀ count, safeForWith step stop count ⟨d,{base}⟩ := by",
+        f"  exact returns_safeFor stop {post} {steps} ⟨d,{base}⟩",
+        f"    ({complete} {arguments})",
+        f"theorem {witness}", *parameters,
+        f"    : ∃ final, final.pc=stop ∧ {post} final := by",
+        f"  exact returns_witness stop {post} {steps} ⟨d,{base}⟩",
+        f"    ({complete} {arguments})",
+    ]
+
+
+def symbol_lines(stem, hint, program_count, data):
+    symbol, length, constant = SYMBOLS[stem]
+    placement = hint["placement"]
+    offset, address, _, _, text_offset, text_address, text_size, *_ = placement
+    record = "⟨" + ",".join(map(str, placement)) + "⟩"
+    indexes = f"{hint['symtab']} {hint['symbol']} {hint['load']}"
+    name = str(list(symbol.encode("ascii")))
+    base = f"(Int64.ofNat (bias+{address}))"
+    text = f"    (text : TextLoaded image {text_offset} {text_address} {text_size} bias d.dmem)"
+    if stem == "word":
+        outside = f"    (outside : {base} ≠ stop ∧ {base}+4 ≠ stop)"
+    else:
+        outside = ("    (outside : ∀ offset : Nat, offset ∈ [0,4,8,32,34] → "
+                   f"{base}+.ofNat offset ≠ stop)")
+    return_word = "    (returnWord : Mem.loadInt d.dmem d.regs.rsp.toBitVec 8=some stop.toInt)"
+    loaded_code = [
+        f"  have loaded := symbol_prefix_loaded image {name} {indexes} {record} bias {length}",
+        f"    d.dmem {stem}_placement text (by decide)",
+        f"  have code : BytesAt d.dmem {base}.toBitVec {constant} := by",
+        f"    simpa only [Int64.toBitVec_ofNat',{stem}_code] using loaded",
+    ]
+    lines = [
+        f"theorem {stem}_placement : locateSymbol image {name} {indexes}=some {record} := by decide",
+        f"theorem {stem}_code : image.slice {offset} {length}={constant} := by decide",
+        f"theorem {stem}_loads (bias : Nat) (env : DataMem) : ∃ mem,",
+        f"    TextLoaded image {text_offset} {text_address} {text_size} bias mem ∧",
+        f"    BytesAt mem (BitVec.ofNat 64 (bias+{address})) {constant} := by",
+        f"  have loaded := symbol_loads image {name} {indexes} {record} bias env {stem}_placement",
+        f"  simpa only [{stem}_code] using loaded",
+    ]
+    if stem == "word":
+        parameters = ["    (bias : Nat) (d : MachineData) (stop : Int64) (value : Int)", text, outside,
+                      "    (readable : Mem.loadInt d.dmem (d.regs.rdi.toBitVec+d.regs.rsi.toBitVec) 8=some value)",
+                      return_word]
+        arguments = "bias d stop value text outside readable returnWord"
+        post = "(U8Result d (UInt64.ofBitVec (BitVec.ofInt 64 value)))"
+        body = loaded_code + [f"  exact read_word_returns d {base} stop value code outside readable returnWord"]
+        reference_parameters = ["    (bytes : ByteArray) (bias : Nat) (d : MachineData) (stop : Int64)",
+                                text, outside,
+                                "    (bounded : d.regs.rsi.toNat+8 ≤ bytes.size)",
+                                "    (readable : ∀ index, index < 8 →",
+                                "      Mem.loadInt d.dmem (d.regs.rdi.toBitVec+d.regs.rsi.toBitVec+BitVec.ofNat 64 index) 1=",
+                                "        some ((bytes[d.regs.rsi.toNat+index]?.getD 0).toNat : Int))", return_word]
+        reference_arguments = "bytes bias d stop text outside bounded readable returnWord"
+        reference_post = "(U8Result d (Mochi.Disk.rdU64 bytes d.regs.rsi.toNat).toUInt64)"
+        reference_body = loaded_code + [f"  exact read_word_refines bytes d {base} stop code outside bounded readable returnWord"]
+        steps = 2
+    else:
+        parameters = ["    (bias : Nat) (d : MachineData) (stop : Int64) (size : UInt64)", text, outside,
+                      "    (sizeWord : Mem.loadInt d.dmem (d.regs.rdi.toBitVec+8#64) 8=some (size.toNat : Int))",
+                      "    (short : size.toNat ≤ 7)", return_word]
+        arguments = "bias d stop size text outside sizeWord short returnWord"
+        post = "(U8Result d 0)"
+        body = loaded_code + [f"  exact cell_part_short_returns d {base} stop size code outside sizeWord short returnWord"]
+        reference_parameters = ["    (bytes : ByteArray) (bias : Nat) (d : MachineData) (stop : Int64) (payload : UInt64)",
+                                "    (mapped : MappedBuffer d.dmem d.regs.rdi payload bytes)", text, outside,
+                                "    (short : bytes.size ≤ 7)", return_word]
+        reference_arguments = "bytes bias d stop payload mapped text outside short returnWord"
+        reference_post = "(U8Result d (Mochi.Disk.R2.Read.cell bytes d.regs.rsi.toNat).toUInt64)"
+        reference_body = loaded_code + [
+            f"  exact cell_part_short_refines bytes d payload mapped {base} stop code outside short returnWord"]
+        steps = 5
+    names = (f"{stem}_complete_loaded", f"{stem}_safe_loaded", f"{stem}_witness_loaded")
+    lines += execution_lines(names, parameters, arguments, post, steps, base, body)
+    names = (f"{stem}_refines_loaded", f"{stem}_refines_safe_loaded", f"{stem}_refines_witness_loaded")
+    lines += execution_lines(names, reference_parameters, reference_arguments,
+                             reference_post, steps, base, reference_body)
+    changed = list(data[offset:offset + length])
+    changed[-1] ^= 1
+    lines += [
+        f"theorem {stem}_reject_symbol : locateSymbol image {name} {hint['symtab']} 0 {hint['load']}=none := by decide",
+        f"theorem {stem}_reject_load : locateSymbol image {name} {hint['symtab']} {hint['symbol']} {program_count}=none := by decide",
+        f"theorem {stem}_reject_byte : image.slice {offset} {length} ≠ {changed} := by decide",
+    ]
+    return lines
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("elf", type=Path)
+    parser.add_argument("output", type=Path)
+    args = parser.parse_args()
+    image = args.elf.resolve()
+    data = image.read_bytes()
+    hints, program_count = search_hints(data, [symbol for symbol, _, _ in SYMBOLS.values()])
+    lines = [
+        "import MochiMread", "import MochiMmap.ElfText", "import MochiMmap.Safety", "",
+        "namespace Mochi.Machine.Mread.Artifact",
+        "open Mochi.Machine.Mmap Mochi.Machine.Mmap.Elf",
+        "set_option maxRecDepth 32768", "set_option maxHeartbeats 2000000",
+        "attribute [local irreducible] returns safeForWith",
+        f"noncomputable def image : Input := elfInput({json.dumps(str(image))})",
+        f"theorem image_size : image.size={len(data)} := rfl",
+        "theorem image_storage : image.Valid := by constructor <;> decide",
+    ]
+    for stem, (symbol, _, _) in SYMBOLS.items():
+        lines += symbol_lines(stem, hints[symbol], program_count, data)
+    lines += ["end Mochi.Machine.Mread.Artifact", ""]
+    lines += ["#print axioms Mochi.Machine.Mread.Artifact." + name for name in REPORTS]
+    args.output.write_text("\n".join(lines) + "\n")
+    print(f"Reader ELF SHA-256 {hashlib.sha256(data).hexdigest()}")
+    print(f"Prepared {len(REPORTS)} whole-ELF reader reports")
+
+
+if __name__ == "__main__":
+    main()

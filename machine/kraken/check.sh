@@ -53,7 +53,7 @@ for path, expected in manifest['files'].items():
 print('Pinned Kraken source hashes agree')
 PY
 
-nice "$lake" build MochiMmap Kraken.X64.Parser.Basic > "$out/build.log" 2>&1 || {
+nice "$lake" build MochiMmap MochiMread Kraken.X64.Parser.Basic > "$out/build.log" 2>&1 || {
   cat "$out/build.log"
   exit 1
 }
@@ -3093,4 +3093,5 @@ for invocation in 'ok 414' 'error 493'; do
     fi
   done
 done
+bash "$PWD/check_mread.sh"
 echo 'Lean proofs, axiom audit, ELF bytes, objdump ASTs, and mutation checks passed'

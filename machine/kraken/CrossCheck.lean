@@ -46,6 +46,7 @@ import MochiMmap.LegacyVector
 import MochiMmap.VectorBytes
 import Kraken.X64.Parser.Basic
 import Lean.Data.Json
+import MochiMread.Bytes
 open Lean Mochi.Machine.Mmap Encoding
 
 structure Row where
@@ -183,6 +184,21 @@ def compareConstructorStore (decoded : ConstructorStoreDecoded) (row : Row) : Ex
   unless actualSource == decoded.source && actualDestination == decoded.destination do
     throw "MOVQ store operands differ"
 
+/-- The pinned assembly parser requires a base register inside parentheses.
+For index-only LEA, parse a temporary explicit base and retain the original
+omitted base in the independently parsed address. -/
+def parseInstructionRow (text : String) : Except String Program := do
+  if !(text.contains "(,") then
+    return ← Kraken.X64.Parser.parse text
+  let [before, after] := text.splitOn "(,"
+    | throw "expected one index-only LEA operand"
+  match ← Kraken.X64.Parser.parse (before ++ "(%rax," ++ after) with
+  | [.instr (.regular aw width (.lea destination address))] =>
+      unless address.base == some (.reg .rax) do
+        throw "index-only LEA temporary base differs"
+      pure [.instr (.regular aw width (.lea destination { address with base := none }))]
+  | _ => throw "expected index-only LEA"
+
 def compareOne (item : Int64 × Decoded) (row : Row) : Except String Unit := do
   if item.1.toInt != row.pc || item.2.size != row.size then
     throw s!"boundary mismatch at {row.pc}"
@@ -211,7 +227,7 @@ def compareOne (item : Int64 × Decoded) (row : Row) : Except String Unit := do
           " ".intercalate text == "xchg %ax,%ax" do
         throw s!"NOP mismatch at {row.pc}"
   | .instruction instruction =>
-      match ← Kraken.X64.Parser.parse row.text with
+      match ← parseInstructionRow row.text with
       | [.instr actual] =>
           unless normalise instruction == normalise actual do
             throw s!"AST mismatch at {row.pc}\nexpected {repr instruction}\nobjdump {repr actual}"
@@ -258,6 +274,8 @@ def main (args : List String) : IO Unit := do
     | ["finalize_free_nonempty", path, dump] => pure ("finalize_free_nonempty", path, some dump)
     | _ => throw (IO.userError "expected symbol, objdump JSON, and optional relocated bytes")
   let bytes ← match symbol with
+    | "mread_word" => pure Mochi.Machine.Mread.readWordBytes
+    | "mread_cell" => pure Mochi.Machine.Mread.cellPartBytes
     | "error_path" => pure errorPathBytes
     | "no_memory_args" => pure noMemoryArgsBytes
     | "open_error_jump" => pure openErrorJumpBytes

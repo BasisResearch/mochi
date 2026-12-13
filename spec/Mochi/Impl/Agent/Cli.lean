@@ -2,6 +2,7 @@ import Mochi.Impl.Agent.PathCache
 import Mochi.Fields.Board
 import Mochi.Impl.Agent.Engine
 import Mochi.Impl.Agent.Dropped
+import Mochi.Impl.Agent.TreeReportsFast
 import Mochi.Impl.Agent.Expand
 import Mochi.Impl.Agent.Queue
 import Mochi.Impl.Agent.Decls

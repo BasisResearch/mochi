@@ -1,0 +1,20 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-refusal-journal",
+  "title": "Rejected HTTP requests were never journalled, so a day of agents hitting 400s left production's journal with two memory caps in it",
+  "owner": "tests",
+  "state": "done",
+  "blocked_on": "",
+  "dep": [
+   "C27-R-resolve-read-400"
+  ],
+  "crit": false,
+  "done_when": "every non-2xx answer writes a `request id=` line with its kind, workspace, status, reason and ms, with a test for each class.",
+  "detail": "lead 2026-12-13: pulled the day's production journal and it showed almost nothing to fix -- the only refusals since 00:00 ET were the two memory-cap ones (fixed by 782/797) -- because requests rejected at the HTTP layer are not logged at all, so we are blind to what agents hit. Cause: those are refused before `beginReq`, so they were answered and forgotten -- the token, the size caps, a chunked body, a bad or slow head, a body that did not arrive, an unknown query, a daemon that cannot take the request. Done in 930 (file conflict on Mochid.lean resolved by 932). `journalRefusal`, `refuse` and `refuseBusy` write the same `request id=...` line an answered request gets, with `status=` and `reason=` where `endReq` already puts the lane's phase, in both handlers. Verified on a local daemon, all seven classes: `status=401 reason=no-token`, `413 too-large`, `411 chunked-body`, `404 unknown-route`, `400 slow-head`, `400 short-body` and `408 body-stalled`; a 200 still logs `outcome=answered` with its kind, unchanged. **The ms is the request's own time, not zero**: `beginReq` takes an optional start, so a line written at the end of a refused request carries how long it really took -- the slow head reads `ms=702` against its 700 ms head deadline and the stalled body `ms=401` against its 400 ms idle bound, which is the part worth seeing. Said rather than implied, two gaps: `ws=` is empty on these lines because a refusal before the body is read cannot know the workspace, and the 503s inside `serveRead` and 929's new `serveCliRead` keep the plain form -- neither has the head or the start in scope, and both are already inside a request that `beginReq`/`endReq` journal, so they appear on that request's line as `outcome=answered`. Tests go where the refusals already happen: limits_test asserts a line for each of the token, size, chunked and slow-head refusals and that the slow head carries its time; remote_test asserts the short-body and body-stalled lines beside the messages it already checks. Against head without the change limits_test fails with 'no journal line for status=401 reason=no-token (0 refusal lines in all)', which is the blindness itself. Only spec/Mochid.lean and the two tests changed; Mochid.lean is a root module outside spec_statements.sh's set (it builds Mochi and Mochi/**), so no theorem or definition is touched. no_sorry_text 0, tcb_files_check ok, board.py check ok, all five integration suites pass -- and again on the merged tree after the conflict.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "changes 930 + 932. spec/Mochid.lean (journalRefusal, refuse, refuseBusy, headReason, beginReq's since); tools/remote/limits_test.sh; tools/remote_test.sh; notes-tests.md.",
+  "ord": 2360
+ }
+]

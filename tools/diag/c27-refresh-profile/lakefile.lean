@@ -11,3 +11,9 @@ lean_exe open_projection_check where
 
 lean_exe cold_flags_check where
   root := `ColdFlagsCheck
+
+lean_exe refresh_rows_hash_profile where
+  root := `RowsHashProfile
+
+lean_exe tree_reports_check where
+  root := `TreeReportsCheck

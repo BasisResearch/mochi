@@ -98,6 +98,30 @@ vendor/lean-zip-common/c/
 ```
 ## `mochi` (`spec/Main.lean`, with the store shell in `spec/Mochi/Shell/Store.lean`)
 
+Loaded everyday reads (C27-R-loaded-reads) add no trusted files, axioms or FFI.
+`Main.statusInputB` walks the same files and reads the same base as `agentInputB`,
+without reading metadata unused by status (`Remote.StatusInput.status_eq`).
+`httpPost` suppresses curl's `Expect: 100-continue` wait; `forgeGet` and
+`forgeGetB` negotiate content decoding with curl, and the latter reads stdout as
+bytes, including invalid UTF-8. `remoteRead` tries the additive `/api/cli/*`
+endpoints for text output and falls back to the existing JSON route on failure;
+`--json` retains that route. These transport and fallback choices remain shell
+logic. `Remote.CliRead.body_eq` proves success bytes equal the old CLI renderer.
+
+`Mochid.serveCliRead` pins `d.pub` and uses the existing read admission, soft
+deadline and hard watchdog. Its loaded-loop-private path cache starts empty;
+each entry is computed from the pinned snapshot and reused only for that exact
+monotonic published generation (`CliRead.replyPaths_eq`'s agreement premise).
+Snapshot pinning, generation identity and cache maintenance remain trusted I/O
+shell responsibilities. Log does not need this cache. Only the loaded planner
+uses `LoadedStatus.cached`; `cached_eq` preserves the entire old plan and both
+replan cache components for every input, without a new cache-soundness premise.
+The two loaded read handlers use `Std.Async.sleep` deadlines rather than
+blocking `IO.sleep` tasks; the millisecond budget retains the old UInt32
+conversion. Native async timers leave shared workers available after a read
+wins. Scheduling and timeouts remain shell responsibilities. Mapped-mode
+planners, timers and admission are unchanged by this work.
+
 `readArr`, `walk`, `perform`, `fsyncPath`/`truncatePath`, `sys`, `ckLoop`/`ckWrite`, `performAll`, `codeOf`, `runProc`, `readOrEmpty` and `lockStore` live in `spec/Mochi/Shell/Store.lean` (moved unchanged, C18), so `mochid` shares them.
 
 | Function | What it does |
@@ -2041,6 +2065,24 @@ written straight from the mapping. Until then it is checked by a differential te
 against `R2.Read` on every key of Mochi and Cove and on damaged tables, and built
 under ASan and UBSan.
 
+The first reader binary proofs cover the compiled five-byte inner word helper
+and the five-instruction `cell.part.0` short-file branch. `MochiMread` proves
+their equality with the existing `rdU64` and guarded `R2.Read.cell` reads,
+and proves guarded cell equality with `cellM` under a signed file-size bound.
+Its physical `MappedBuffer` relation describes the two-word raw C mapping
+structure and its stable payload bytes. Calls require System V arguments,
+a readable return stack, stable executable text and the specified readable
+RAM. The inner word helper additionally requires the caller's complete
+eight-byte bounds check.
+
+The normal Kraken gate compiles the documented raw-syscall static build,
+quotes its whole ELF into Lean, checks symbol placements and bytes, and proves
+loaded-memory completion, safety and result witnesses for those paths.
+It requires 18 standard-axiom library reports and 26 ELF reports, plus independent
+objdump checks and byte, operand and branch-condition rejection checks.
+The remaining cell paths, command algorithms, system calls and inflate remain
+pending. `tools/mread/mread.c` stays in the TCB.
+
 ## Test drivers (not shipped)
 
 `spec/ReplanCheck.lean` (`replancheck`) compares complete encoded plans with
@@ -2066,7 +2108,9 @@ a private store copy, and verifies responses with the original protocol decoder.
 randomised differential checks), `spec/Prof.lean` (`prof`, phase timings) and
 `spec/LandProf.lean` (`landprof`, the phases of `mochi land`),
 `spec/ConfProf.lean` (`confprof`, the parts of `mochi conflicts`),
-`spec/ItemsProf.lean` (`itemsprof`, the terms of `itemsC` on a loaded state) and
+`spec/ItemsProf.lean` (`itemsprof`, the terms of `itemsC` on a loaded state),
+`spec/LoadedReadCost.lean` (`loadedreadcost`, forced whole-output comparisons
+and phase timings for the loaded everyday CLI reads),
 `spec/FactsCheck.lean` (`factscheck`, C17's axiom, text-reader and
 incrementality checks), `spec/ReadCheck.lean` (`readcheck`, the capture hook's
 read set), `spec/MogiProf.lean` (`mogiprof`, import timings), `spec/HistDump.lean`

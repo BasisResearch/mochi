@@ -1,4 +1,5 @@
 import Mochi.Remote.RepairGate
+import Mochi.Remote.TreeOpEq
 
 /-! Exact directory-graph validation retained between attempts. A new landing
 that leaves a view's directory graph unchanged requires only the exact-key

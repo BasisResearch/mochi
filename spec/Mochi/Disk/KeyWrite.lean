@@ -1,3 +1,4 @@
+import Mochi.Compat.StringTrim
 import Mochi.Disk.KeyLsm
 import Mochi.Disk.IxWrite
 

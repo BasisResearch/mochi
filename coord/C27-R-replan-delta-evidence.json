@@ -602,5 +602,219 @@
       "packet_and_overlap_controls": "PASS"
     },
     "scope": "Integration with tests body-read898/901 and P0 native-read proof main changes. All own pure planner source hashes match890; Mochid changed with upstream. Main905 copy sample is separate from890 paired timing arms."
+  },
+  "view_cache_936": {
+    "source_base": 936,
+    "workspace": "replan-views-p5-final",
+    "controlled_base": 922,
+    "controlled_comparison": {
+      "arms": [
+        {
+          "arm": "/tmp/replan-delta-base922-retain7",
+          "discard": false,
+          "binary_sha256": "e5e7fb236405b65e52e291cfa345f09057fc7d21de298e9eafd6b92fc95359fa",
+          "plan_ms": 12736,
+          "replan_ms": 9776,
+          "B_seconds": 23.543,
+          "peak_kib": 7684100
+        },
+        {
+          "arm": "/tmp/replan-delta-role922-retain1",
+          "discard": false,
+          "binary_sha256": "2acc6d4c1318f9aa17ff5214e2385d732f0e5b89785220d8e0693aba3ffb39f8",
+          "plan_ms": 12060,
+          "replan_ms": 6350,
+          "B_seconds": 19.616,
+          "peak_kib": 7692100
+        },
+        {
+          "arm": "/tmp/replan-delta-role922-retain2",
+          "discard": false,
+          "binary_sha256": "2acc6d4c1318f9aa17ff5214e2385d732f0e5b89785220d8e0693aba3ffb39f8",
+          "plan_ms": 14516,
+          "replan_ms": 6506,
+          "B_seconds": 22.605,
+          "peak_kib": 7680496
+        },
+        {
+          "arm": "/tmp/replan-delta-base922-retain8",
+          "discard": false,
+          "binary_sha256": "e5e7fb236405b65e52e291cfa345f09057fc7d21de298e9eafd6b92fc95359fa",
+          "plan_ms": 14305,
+          "replan_ms": 9841,
+          "B_seconds": 25.423,
+          "peak_kib": 7682752
+        }
+      ],
+      "mismatches": 0,
+      "byte_identical": [
+        "A reply",
+        "B reply",
+        "whole objects",
+        "whole log"
+      ],
+      "events": "identical except ts",
+      "groups": [
+        {
+          "binary_sha256": "2acc6d4c1318f9aa17ff5214e2385d732f0e5b89785220d8e0693aba3ffb39f8",
+          "discard": false,
+          "runs": 2,
+          "mean_replan_ms": 6428,
+          "median_replan_ms": 6428.0,
+          "mean_B_seconds": 21.110500000000002,
+          "peak_kib": 7692100
+        },
+        {
+          "binary_sha256": "e5e7fb236405b65e52e291cfa345f09057fc7d21de298e9eafd6b92fc95359fa",
+          "discard": false,
+          "runs": 2,
+          "mean_replan_ms": 9808.5,
+          "median_replan_ms": 9808.5,
+          "mean_B_seconds": 24.482999999999997,
+          "peak_kib": 7684100
+        }
+      ]
+    },
+    "integrated_comparison": {
+      "arms": [
+        {
+          "arm": "/tmp/replan-delta-base922-retain7",
+          "discard": false,
+          "binary_sha256": "e5e7fb236405b65e52e291cfa345f09057fc7d21de298e9eafd6b92fc95359fa",
+          "plan_ms": 12736,
+          "replan_ms": 9776,
+          "B_seconds": 23.543,
+          "peak_kib": 7684100
+        },
+        {
+          "arm": "/tmp/replan-delta-role922-retain1",
+          "discard": false,
+          "binary_sha256": "2acc6d4c1318f9aa17ff5214e2385d732f0e5b89785220d8e0693aba3ffb39f8",
+          "plan_ms": 12060,
+          "replan_ms": 6350,
+          "B_seconds": 19.616,
+          "peak_kib": 7692100
+        },
+        {
+          "arm": "/tmp/replan-delta-role922-retain2",
+          "discard": false,
+          "binary_sha256": "2acc6d4c1318f9aa17ff5214e2385d732f0e5b89785220d8e0693aba3ffb39f8",
+          "plan_ms": 14516,
+          "replan_ms": 6506,
+          "B_seconds": 22.605,
+          "peak_kib": 7680496
+        },
+        {
+          "arm": "/tmp/replan-delta-base922-retain8",
+          "discard": false,
+          "binary_sha256": "e5e7fb236405b65e52e291cfa345f09057fc7d21de298e9eafd6b92fc95359fa",
+          "plan_ms": 14305,
+          "replan_ms": 9841,
+          "B_seconds": 25.423,
+          "peak_kib": 7682752
+        },
+        {
+          "arm": "/tmp/replan-delta-final936-retain1",
+          "discard": false,
+          "binary_sha256": "97cbe84b03c3591c80cbd21511c72eff1d33612a6281a87bcf963d24edb8ba9b",
+          "plan_ms": 13837,
+          "replan_ms": 7032,
+          "B_seconds": 22.338,
+          "peak_kib": 7686212
+        }
+      ],
+      "mismatches": 0,
+      "byte_identical": [
+        "A reply",
+        "B reply",
+        "whole objects",
+        "whole log"
+      ],
+      "events": "identical except ts",
+      "groups": [
+        {
+          "binary_sha256": "2acc6d4c1318f9aa17ff5214e2385d732f0e5b89785220d8e0693aba3ffb39f8",
+          "discard": false,
+          "runs": 2,
+          "mean_replan_ms": 6428,
+          "median_replan_ms": 6428.0,
+          "mean_B_seconds": 21.110500000000002,
+          "peak_kib": 7692100
+        },
+        {
+          "binary_sha256": "97cbe84b03c3591c80cbd21511c72eff1d33612a6281a87bcf963d24edb8ba9b",
+          "discard": false,
+          "runs": 1,
+          "mean_replan_ms": 7032,
+          "median_replan_ms": 7032,
+          "mean_B_seconds": 22.338,
+          "peak_kib": 7686212
+        },
+        {
+          "binary_sha256": "e5e7fb236405b65e52e291cfa345f09057fc7d21de298e9eafd6b92fc95359fa",
+          "discard": false,
+          "runs": 2,
+          "mean_replan_ms": 9808.5,
+          "median_replan_ms": 9808.5,
+          "mean_B_seconds": 24.482999999999997,
+          "peak_kib": 7684100
+        }
+      ]
+    },
+    "binary_sha256": "97cbe84b03c3591c80cbd21511c72eff1d33612a6281a87bcf963d24edb8ba9b",
+    "proofs": [
+      "ReplanPrepared.guarded_eq",
+      "TreeScene.readers_good",
+      "ReplanViews.guarded_eq",
+      "ReplanViews.after_landings_eq",
+      "ReplanViews.packet_roundtrip",
+      "ReplanViews.restored_sound",
+      "ReplanViewsLoaded.guarded_eq",
+      "DeclSkipVerts.reads_eq",
+      "P4Shared.run_eq",
+      "ReadyPrepare.fieldStatus_eq"
+    ],
+    "assumptions": "Internal memo Sound follows from empty, guarded_sound and restored_sound. No new Inv, hash, footprint or axiom premise. Existing daemon OS/transport TCB unchanged.",
+    "axioms": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "native_jobs": 1069,
+    "default_jobs": 520,
+    "protected_theorems": 8012,
+    "protected_spec_definitions": 173,
+    "statements_changed": [],
+    "spec_defs_changed": [],
+    "meaning_exact": true,
+    "mochid_root_statement_unchanged": true,
+    "captured_795": {
+      "mismatches": 0,
+      "fresh_change": 796,
+      "edits": 2590,
+      "min_op_id": 1533723,
+      "peak_kib": 5163044,
+      "elapsed_s": 218.637,
+      "timing_use": "functional only; concurrent gate CPU",
+      "preserves_original_post_delta_tree_refusal": true
+    },
+    "gates_pending": [],
+    "remaining": "P4 still searches the retained path lists once per Lean file; a proved path map refinement is being prepared as the next small step.",
+    "runtime_required": {
+      "remote_daemon": true,
+      "retry": true,
+      "daemon_crash": true,
+      "limits": true
+    },
+    "extra_workflow": {
+      "Mochi_sections": "pass",
+      "bridge": "not completed; optional mogi binary absent; remaining sections rerun without bridge"
+    },
+    "no_sorry_text": 0,
+    "tcb": {
+      "entries": 74,
+      "files": 92
+    },
+    "board_valid": true
   }
 }

@@ -1,4 +1,5 @@
 import MochiMmap.ErrorRoute
+import MochiMread.Bytes
 import MochiMmap.ErrorClose
 import MochiMmap.ErrorFree
 import MochiMmap.DecodeError
@@ -159,3 +160,5 @@ def main (args : List String) : IO Unit := do
   IO.FS.writeBinFile (dir / "io-success-jump-large.bin") ⟨(ioSuccessJumpBytes true).toArray⟩
   IO.FS.writeBinFile (dir / "error-alloc-guard.bin") ⟨errorAllocGuardBytes.toArray⟩
   IO.FS.writeBinFile (dir / "error-object-move.bin") ⟨errorObjectMoveBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "mread-word.bin") ⟨Mochi.Machine.Mread.readWordBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "mread-cell.bin") ⟨Mochi.Machine.Mread.cellPartBytes.toArray⟩

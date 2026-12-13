@@ -1,5 +1,7 @@
 import Mochi.Remote.ReplanMemo
 import Mochi.Hot.Presence
+import Mochi.Hot.ReadyPrepare
+import Mochi.Hot.BaseScan
 import Mochi.Hot.ReplanReplyFast
 
 /-! Land replies use the same compact candidate contract already proved for

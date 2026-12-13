@@ -63,3 +63,70 @@ include complete plans and the private fork/packet transport. Peak RSS is the
 maximum individual process, including fork-shared pages, not aggregate PSS.
 
 Integration at905 passes native1016/default519, all four runtime suites, text0, TCB74/92 and7753 old theorem statements/173 Spec definitions unchanged. A separate integrated copy sample plans initially in15.973s and replans in11.654s, with identical responses and complete object/log bytes. The repeated full-plan795 control reports mismatches0, fresh change796 and2590 operations at or above1533723; peak5,160,780KiB. The integration does not replace the separately labeled890 paired timing record.
+
+## Retaining preparation, follow-up at base 922
+
+`TreeScene` retains the path index, the base's lenient live files, and the
+base's tree-conflict paths. The head needs only the clean path index; its
+lenient conflict analysis is not computed. Four entries are retained, keyed
+by exact immutable directory-op arrays. Line and declaration data remain
+current. A newly landed change with the same directory graph therefore reuses
+these directory analyses.
+
+`ReplanPrepared` parameterizes the original land/resolve pipeline over three
+readers. Its `Good` contract requires exactly the original field-status,
+undecided-conflict and P4 results. `TreeScene.readers_good` discharges the
+contract from cache Sound, for every state. `ReplanViews.guarded_eq` and
+`after_landings_eq` give the old complete Plan, including fresh allocation and
+WAL actions. No new invariant, hash-collision, or footprint assumption is used.
+
+The capped private child packet pins graph keys in the parent and sends only
+analysis values. Unknown keys are dropped on restoration. Cached alignment
+keys and pairs already in the captured parent are referenced by index, saving
+serialization and decoding on subsequent attempts. Packet roundtrip and
+restored Sound are proved. Standard axioms only; existing statements and Spec
+definitions are unchanged.
+
+The other exact refinements avoid file rendering during declaration-id touch
+checks, reuse typed file lookups within field checks, compare unchanged Lean
+file graphs before P4 rendering, and share base tree analysis. Equality checks
+retain exact structural fallbacks. Retry and unavailable-base exits stay ahead
+of view preparation; non-hot planning does not warm these caches.
+
+Measurement uses the frozen production prefix794 and generated README/board
+formatting requests described above. It is not a capture of the140–630s
+incidents. Baseline922 includes915. All binary versions and paired timings are
+kept distinct. The all-projection cache prototype was rejected for making cold
+plans slower; the final design computes only each view's required projections.
+
+Remaining work is measured, not assumed away: line validity, current candidate
+construction and validation, and reports still run as required by the original
+semantics. This change does not accept an allocated stale batch.
+
+The matched922 ABBA result is9.8085→6.428s per replan (-34.47%), with total
+B request24.483→21.1105s (-13.77%). Complete A/B replies, objects and log are
+byte identical, with identical events after removing timestamps. Peak process
+RSS is7,684,100→7,692,100KiB (+7.81MiB); this is the loaded-mode production
+copy, not mapped-mode memory. Shared-machine timing is not labelled quiet.
+The cached directory-analysis warm check is1ms. The role-aware cold plan also
+improves: the first B plan12.060s against12.736s for its control.
+
+Integrated936 is recorded separately: replan7.032s, B22.338s, peak7,686,212KiB,
+with the same complete reply/store bytes. Its native driver replays actual
+production object795 between attempts, preserves fresh allocation796 and
+operation IDs>=1533723, and reports mismatches0 for raw and guarded Plans,
+cache transport, and reference/new alignment controls. It reproduces the old
+post-delta tree refusal rather than counting that refusal as a successful land.
+Native1069 and default520 jobs pass. The8012 existing theorem statements and
+173 Spec definitions are unchanged (meaning_exact=true, no approved changes);
+the Mochid root theorem statement was checked separately and is unchanged.
+All four required runtime suites pass, including the new refusal journal cases.
+The additional workflow Mochi sections pass; its optional bridge was excluded
+after stopping at the absent mogi binary. Text0, TCB74/92 and board check pass.
+Full results are in the adjacent evidence JSON.
+
+The new ReplanViewsLoaded wrapper preserves929's loaded status specialization
+and proves equality of the whole result, including both cache components.
+The integration also retains930's refusal journal and933's mapped-boot reuse.
+Task stays active for the remaining P4 repeated path-list lookup; this view-cache
+step is landed as soon as its gates finish.

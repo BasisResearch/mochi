@@ -310,8 +310,13 @@ o=$( (printf "$BH"; for i in 1 2 3 4 5; do printf '%0.sx' $(seq 200); sleep 0.2;
   nc -w 10 127.0.0.1 $BPORT | tr -d '\r')
 case "$o" in "HTTP/1.1 200 OK"*) ;;
   *) fail "a body arriving in 200 ms steps was refused: $(printf '%s' "$o" | head -1)" ;; esac
+# and both are in the journal, with the status and reason that tell them apart
+grep -q "status=400 reason=short-body outcome=refused" bb.log ||
+  fail "no journal line for the short body: $(grep -c 'outcome=refused' bb.log) refusal lines"
+grep -q "status=408 reason=body-stalled outcome=refused" bb.log ||
+  fail "no journal line for the stalled body: $(grep -c 'outcome=refused' bb.log) refusal lines"
 kill -9 $BPID 2>/dev/null; BPID=
-echo "request bodies: a short one and a stalled one answer differently, and a slow one is not refused"
+echo "request bodies: a short one and a stalled one answer differently and are journalled, and a slow one is not refused"
 
 # client upgrades (mochi upgrade, MOCHI_AUTO_UPGRADE): once, not per daemon mode
 [ -n "$DAEMON" ] || sh "$R/tools/remote/upgrade_test.sh" | sed 's/^PASS$/client upgrades: ok/'

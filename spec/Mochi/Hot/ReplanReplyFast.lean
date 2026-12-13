@@ -1,3 +1,4 @@
+import Mochi.Hot.DeclSkipVerts
 import Mochi.Hot.DeclSkip
 import Mochi.Hot.ReplanAlign
 import Mochi.Hot.ResolveOwnS

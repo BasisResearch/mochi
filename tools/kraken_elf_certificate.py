@@ -17,8 +17,9 @@ SYMBOLS = {
 GLOBAL_SYMBOLS = {"map_class": 8, "map_once": 4}
 
 
-def search_hints(data):
+def search_hints(data, symbols=None):
     """Search metadata only. Every proposed fact is checked by locateSymbol."""
+    symbols = SYMBOLS if symbols is None else set(symbols)
     header = struct.unpack_from("<16sHHIQQQIHHHHHH", data)
     ident, kind, machine, _, _, phoff, shoff = header[:7]
     phentsize, phnum, shentsize, shnum = header[9:13]
@@ -44,7 +45,7 @@ def search_hints(data):
             start = strings[4] + name_offset
             end = data.index(b"\0", start, strings[4] + strings[5])
             name = data[start:end].decode("ascii", errors="replace")
-            if name not in SYMBOLS:
+            if name not in symbols:
                 continue
             if name in found or info not in (2, 18) or other != 0:
                 raise ValueError(f"expected one ordinary local/global function for {name}")
@@ -61,8 +62,8 @@ def search_hints(data):
                               text_index, text[4], text[3], text[5],
                               segment[2], segment[3], segment[5]],
             }
-    if set(found) != SYMBOLS:
-        raise ValueError(f"missing function symbols {sorted(SYMBOLS - set(found))}")
+    if set(found) != symbols:
+        raise ValueError(f"missing function symbols {sorted(symbols - set(found))}")
     return found, phnum
 
 

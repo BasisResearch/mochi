@@ -1,0 +1,494 @@
+{
+  "task": "C27-R-loaded-reads",
+  "date": "2026-12-13",
+  "source_base": 928,
+  "provenance": {
+    "production_profile": "deployed loaded build882 and native locally rebuilt source882 CLI; one request each; direct domain TLS route, not box jobs",
+    "private_control": "native source894 before changes",
+    "private_after": "native source928 plus this unlanded change, including nonblocking loaded read timers; loopback loaded --no-mapped --hot --plan-pool1",
+    "data": "private production-store prefix897, advanced through normal Mochi pull; original files untouched",
+    "measurement": "complete subprocess perf_counter_ns + GNU time client RSS + curl timings; boot/setup excluded; single samples, shared host, not controlled ratios across builds",
+    "private_intermediate925": "native source925 plus change before the nonblocking timer fix"
+  },
+  "production": {
+    "show": {
+      "wall_s": 3.260467,
+      "http_s": 3.202271,
+      "ttfb_s": 1.086903,
+      "wire_bytes": 511048,
+      "stdout_bytes": 144872,
+      "client_peak_kib": 46356
+    },
+    "log20": {
+      "wall_s": 3.042781,
+      "http_s": 2.983439,
+      "ttfb_s": 1.399018,
+      "wire_bytes": 378716,
+      "stdout_bytes": 3472,
+      "client_peak_kib": 32488
+    },
+    "diff795": {
+      "wall_s": 0.996524,
+      "http_s": 0.956479,
+      "ttfb_s": 0.442077,
+      "wire_bytes": 218291,
+      "stdout_bytes": 155843,
+      "client_peak_kib": 31036
+    },
+    "status": {
+      "wall_s": 52.343347,
+      "http_s": 51.371954,
+      "uploaded_bytes": 15105806,
+      "client_peak_kib": 85912,
+      "http_code": 400,
+      "outcome": "short or slow body; failed; no retry"
+    }
+  },
+  "private_before": {
+    "binary_sha256": {
+      "mochi": "2490c54cd3fbfed75f64d9757483300b95cc4871394e51c9298022847221b8cc",
+      "mochid": "b49cecd8370df0b078ddfbe5ab1ba820ef797ce141c5506db3da44b8501dcd7a"
+    },
+    "seed_sha256": {
+      "objects": "49464a11d239e0b6922e0723a6dd725b77d4deef8809f9b7cf8cf826e00a5949",
+      "log": "62368bf2f11dd3642a1b38c3fd675923bec2e4f63f8688a7bae66e96d6f2884e"
+    },
+    "mode": "loaded --no-mapped --hot --plan-pool 1",
+    "reads": [
+      {
+        "name": "setup",
+        "command": [
+          "workspace",
+          "new",
+          "baseline",
+          "--base",
+          "head",
+          "--json"
+        ],
+        "seconds": 4.873526209,
+        "exit": 0,
+        "client_peak_kib": 98224,
+        "bytes": 105,
+        "sha256": "ea5eaf3cfb9d2349264204cf2d2b21dcf135e97da76a426c3710d811406ab60f"
+      },
+      {
+        "name": "show",
+        "command": [
+          "show",
+          "spec/Mochi/Impl/Agent/Cli.lean"
+        ],
+        "seconds": 0.565295802,
+        "exit": 0,
+        "client_peak_kib": 46620,
+        "bytes": 144872,
+        "sha256": "a604f8ad5093a20eb3f17b22f63116be9896717ba7ba39fa2ee44adfb6e3f74d"
+      },
+      {
+        "name": "log",
+        "command": [
+          "log",
+          "-n",
+          "20"
+        ],
+        "seconds": 0.464717717,
+        "exit": 0,
+        "client_peak_kib": 32968,
+        "bytes": 3421,
+        "sha256": "99601bc5793c4f3543c98110ca43309cddbec2e2413e863323684c9a951535cf"
+      },
+      {
+        "name": "diff",
+        "command": [
+          "show",
+          "795"
+        ],
+        "seconds": 0.06396162,
+        "exit": 0,
+        "client_peak_kib": 31084,
+        "bytes": 155843,
+        "sha256": "c8f3a073f5a614a448cdf60135f108b6b86abc8c867022caea4d0c0884ebd5b8"
+      },
+      {
+        "name": "status",
+        "command": [
+          "workspace",
+          "status",
+          "baseline",
+          "--json"
+        ],
+        "seconds": 2.76928351,
+        "exit": 0,
+        "client_peak_kib": 86320,
+        "bytes": 126,
+        "sha256": "1ebe577fce2eeb811460ddda6dcad258e38f10f02ff7a00a804b4c3a07f5d9ef"
+      },
+      {
+        "name": "status-dirty",
+        "command": [
+          "workspace",
+          "status",
+          "baseline",
+          "--json"
+        ],
+        "seconds": 2.668899236,
+        "exit": 0,
+        "client_peak_kib": 85852,
+        "bytes": 208,
+        "sha256": "4fa5a7279bc864df2639100378b68158379e43b45b93e7d31e2ab51e2e609396"
+      }
+    ],
+    "boot_seconds": 27.96941947331652,
+    "final_sha256": {
+      "objects": "49464a11d239e0b6922e0723a6dd725b77d4deef8809f9b7cf8cf826e00a5949",
+      "log": "62368bf2f11dd3642a1b38c3fd675923bec2e4f63f8688a7bae66e96d6f2884e"
+    },
+    "ok": true,
+    "journal": [
+      "mochid: request id=0 kind=agent:workspace-new ws=baseline ms=4105 rss_start_mb=4638 peak_mb=4720 grow_mb=82 concurrent=1 path=bytes queue_ms=4097 plan_ms=4091 wait_ms=0 replan_ms=0 replanned=0 cand=ws outcome=answered",
+      "mochid: request id=1 kind=forge:raw ws= ms=489 rss_start_mb=4720 peak_mb=4720 grow_mb=0 concurrent=1 path=- outcome=answered",
+      "mochid: request id=3 kind=forge:changes ws= ms=417 rss_start_mb=4668 peak_mb=4686 grow_mb=18 concurrent=1 path=- outcome=answered",
+      "mochid: request id=5 kind=forge:change ws= ms=23 rss_start_mb=4686 peak_mb=4686 grow_mb=0 concurrent=1 path=- outcome=answered",
+      "mochid: attempt kind=agent:status ws=baseline gen=0 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=1183 branch=- memo_in=0 memo_out=0 memo_common_keys=0 where=child",
+      "mochid: request id=7 kind=agent:status ws=baseline ms=1193 rss_start_mb=4778 peak_mb=4781 grow_mb=3 concurrent=1 path=- read_ms=1188 lane=read outcome=answered",
+      "mochid: attempt kind=agent:status ws=baseline gen=0 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=1159 branch=- memo_in=0 memo_out=0 memo_common_keys=0 where=child",
+      "mochid: request id=8 kind=agent:status ws=baseline ms=1167 rss_start_mb=4769 peak_mb=4769 grow_mb=0 concurrent=1 path=- read_ms=1162 lane=read outcome=answered"
+    ]
+  },
+  "private_after": {
+    "binary_sha256": {
+      "mochi": "c9ea2a99e8de5db7df0b8311a7b9e48a5b7d7ebf9da5a50c5faff353261ea135",
+      "mochid": "e42de8f4070d38a96d1a5aa2b7865e53a876bed02d53094232b9dfced8b69286"
+    },
+    "seed_sha256": {
+      "objects": "49464a11d239e0b6922e0723a6dd725b77d4deef8809f9b7cf8cf826e00a5949",
+      "log": "62368bf2f11dd3642a1b38c3fd675923bec2e4f63f8688a7bae66e96d6f2884e"
+    },
+    "mode": "loaded --no-mapped --hot --plan-pool 1",
+    "reads": [
+      {
+        "name": "setup",
+        "command": [
+          "workspace",
+          "new",
+          "baseline",
+          "--base",
+          "head",
+          "--json"
+        ],
+        "seconds": 5.678794726,
+        "exit": 0,
+        "client_peak_kib": 98288,
+        "client_user_seconds": 1.51,
+        "client_sys_seconds": 0.11,
+        "http_timings": "200 4.016987 4.002743 0.000256 28 21397475\n",
+        "bytes": 105,
+        "sha256": "ea5eaf3cfb9d2349264204cf2d2b21dcf135e97da76a426c3710d811406ab60f"
+      },
+      {
+        "name": "show",
+        "command": [
+          "show",
+          "spec/Mochi/Impl/Agent/Cli.lean"
+        ],
+        "seconds": 0.265399217,
+        "exit": 0,
+        "client_peak_kib": 16476,
+        "client_user_seconds": 0.03,
+        "client_sys_seconds": 0.01,
+        "http_timings": "200 0.173956 0.173605 0.000277 0 144872\n",
+        "bytes": 144872,
+        "sha256": "a604f8ad5093a20eb3f17b22f63116be9896717ba7ba39fa2ee44adfb6e3f74d"
+      },
+      {
+        "name": "log",
+        "command": [
+          "log",
+          "-n",
+          "20"
+        ],
+        "seconds": 0.032681114,
+        "exit": 0,
+        "client_peak_kib": 12076,
+        "client_user_seconds": 0.01,
+        "client_sys_seconds": 0.01,
+        "http_timings": "200 0.002187 0.002082 0.000230 0 3421\n",
+        "bytes": 3421,
+        "sha256": "99601bc5793c4f3543c98110ca43309cddbec2e2413e863323684c9a951535cf"
+      },
+      {
+        "name": "diff",
+        "command": [
+          "show",
+          "795"
+        ],
+        "seconds": 0.115119706,
+        "exit": 0,
+        "client_peak_kib": 16184,
+        "client_user_seconds": 0.03,
+        "client_sys_seconds": 0.01,
+        "http_timings": "200 0.022619 0.022292 0.000295 0 155843\n",
+        "bytes": 155843,
+        "sha256": "c8f3a073f5a614a448cdf60135f108b6b86abc8c867022caea4d0c0884ebd5b8"
+      },
+      {
+        "name": "status",
+        "command": [
+          "workspace",
+          "status",
+          "baseline",
+          "--json"
+        ],
+        "seconds": 1.317605075,
+        "exit": 0,
+        "client_peak_kib": 77756,
+        "client_user_seconds": 0.07,
+        "client_sys_seconds": 0.09,
+        "http_timings": "200 1.009063 1.008955 0.000335 21315069 133\n",
+        "bytes": 126,
+        "sha256": "1ebe577fce2eeb811460ddda6dcad258e38f10f02ff7a00a804b4c3a07f5d9ef"
+      },
+      {
+        "name": "status-expect-control",
+        "command": [
+          "workspace",
+          "status",
+          "baseline",
+          "--json"
+        ],
+        "seconds": 2.221426569,
+        "exit": 0,
+        "client_peak_kib": 77796,
+        "client_user_seconds": 0.04,
+        "client_sys_seconds": 0.07,
+        "http_timings": "200 2.098737 2.098524 0.000246 21315069 133\n",
+        "bytes": 126,
+        "sha256": "1ebe577fce2eeb811460ddda6dcad258e38f10f02ff7a00a804b4c3a07f5d9ef"
+      },
+      {
+        "name": "status-dirty",
+        "command": [
+          "workspace",
+          "status",
+          "baseline",
+          "--json"
+        ],
+        "seconds": 1.118768421,
+        "exit": 0,
+        "client_peak_kib": 77692,
+        "client_user_seconds": 0.04,
+        "client_sys_seconds": 0.06,
+        "http_timings": "200 0.980778 0.980687 0.000305 21307818 216\n",
+        "bytes": 208,
+        "sha256": "4fa5a7279bc864df2639100378b68158379e43b45b93e7d31e2ab51e2e609396"
+      }
+    ],
+    "boot_seconds": 34.693804289679974,
+    "final_sha256": {
+      "objects": "49464a11d239e0b6922e0723a6dd725b77d4deef8809f9b7cf8cf826e00a5949",
+      "log": "62368bf2f11dd3642a1b38c3fd675923bec2e4f63f8688a7bae66e96d6f2884e"
+    },
+    "ok": true,
+    "journal": [
+      "mochid: request id=0 kind=agent:workspace-new ws=baseline ms=4015 rss_start_mb=4637 peak_mb=4720 grow_mb=82 concurrent=1 path=bytes queue_ms=4001 plan_ms=3997 wait_ms=0 replan_ms=0 replanned=0 cand=ws outcome=answered",
+      "mochid: request id=1 kind=cli ws= ms=173 rss_start_mb=4720 peak_mb=4720 grow_mb=0 concurrent=1 path=cli-read outcome=answered",
+      "mochid: request id=3 kind=cli ws= ms=1 rss_start_mb=4653 peak_mb=4653 grow_mb=0 concurrent=1 path=cli-read outcome=answered",
+      "mochid: request id=5 kind=cli ws= ms=21 rss_start_mb=4653 peak_mb=4653 grow_mb=0 concurrent=1 path=cli-read outcome=answered",
+      "mochid: attempt kind=agent:status ws=baseline gen=0 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=973 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=0 tree_common_keys=0 where=child",
+      "mochid: request id=7 kind=agent:status ws=baseline ms=977 rss_start_mb=4714 peak_mb=4714 grow_mb=0 concurrent=1 path=- read_ms=974 lane=read outcome=answered",
+      "mochid: attempt kind=agent:status ws=baseline gen=0 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=1053 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=0 tree_common_keys=0 where=child",
+      "mochid: request id=8 kind=agent:status ws=baseline ms=1057 rss_start_mb=4726 peak_mb=4726 grow_mb=0 concurrent=1 path=- read_ms=1054 lane=read outcome=answered",
+      "mochid: attempt kind=agent:status ws=baseline gen=0 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=944 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=0 tree_common_keys=0 where=child",
+      "mochid: request id=9 kind=agent:status ws=baseline ms=948 rss_start_mb=4731 peak_mb=4731 grow_mb=0 concurrent=1 path=- read_ms=945 lane=read outcome=answered"
+    ]
+  },
+  "forced_phase_log": "START load setup\nmain=897 next=898 frontier=[897]\nPHASE load setup 25904 ms\nSTART Flat.of cold\nfiles=1916 docs=1916 conflicts=0\nPHASE Flat.of cold 395 ms\nSTART Rix.of cold\nrows=661 encoded=378942\nPHASE Rix.of cold 302 ms\nSTART log client typed text\nbytes=3421\nPHASE log client typed text 10 ms\nSTART raw file plus JSON\nbytes=511047\nPHASE raw file plus JSON 12 ms\nSTART change diff plus JSON\nbytes=218290\nPHASE change diff plus JSON 23 ms\nSTART viewFilesBA setup\nfiles=1916 bytes=21244241\nPHASE viewFilesBA setup 322 ms\nSTART status complete planner\nbytes=140 batch=false\nPHASE status complete planner 863 ms\nSTART status array planner\nbytes=140 batch=false mismatches 0\nPHASE status array planner 324 ms\nSTART show direct output\nbytes=144872\nPHASE show direct output 115 ms\nSTART show existing text reference\nbytes=144872\nPHASE show existing text reference 121 ms\nshow mismatches 0\nSTART log direct output\nbytes=3421\nPHASE log direct output 0 ms\nSTART log existing text reference\nbytes=3421\nPHASE log existing text reference 175 ms\nlog mismatches 0\nSTART diff direct output\nbytes=155843\nPHASE diff direct output 122 ms\nSTART diff existing text reference\nbytes=155843\nPHASE diff existing text reference 390 ms\ndiff mismatches 0\n",
+  "final_status_ingress": [
+    "mochid: status ingress bytes=21315069 files=1916 body_ms=26 decode_ms=6",
+    "mochid: status ingress bytes=21315069 files=1916 body_ms=1033 decode_ms=10",
+    "mochid: status ingress bytes=21307818 files=1917 body_ms=27 decode_ms=6"
+  ],
+  "checks": {
+    "whole_cli_outputs_mismatches": 0,
+    "objects_and_log_unchanged": true,
+    "focused": {
+      "cases": 13,
+      "arms": 3,
+      "new_read_max_s": 0.03146887803450227,
+      "burst_reads": 15,
+      "old_server_fallback_preserved": true,
+      "mismatches": 0,
+      "binary_bytes_preserved": true,
+      "json_preserved": true,
+      "error_codes_stdout_stderr_preserved": true,
+      "generation_cache_invalidated": true
+    },
+    "gates": {
+      "native": "lake build mochi mochid loadedreadcost: PASS,1032jobs",
+      "default": "lake build: PASS",
+      "remote": "DAEMON=1 tools/remote_test.sh: PASS",
+      "retry": "tools/remote/retry_test.sh: PASS",
+      "crash": "tools/remote/daemon_crash_test.sh: PASS",
+      "limits": "tools/remote/limits_test.sh: PASS",
+      "text": "no_sorry_text:0found",
+      "tcb": "74entries,92files",
+      "board": "245items; own item valid; peer ord notes unchanged",
+      "core_statement_preservation": "Only six new modules under spec/Mochi; no existing core module edited by this task."
+    }
+  },
+  "limitations": [
+    "After timings are on the private copy, not deployed production.",
+    "Production status initially failed; this landing is not evidence of a deployed status success.",
+    "Status still transmits exact workspace bytes; slow links can dominate latency.",
+    "Loaded parent stays approximately4.7GB; this task makes no under1GB memory claim.",
+    "Old/new private native comparison includes peer changes894..925; only same-process pure phases and forced Expect control isolate individual terms.",
+    "Earlier appended-header Expect shim did not force Expect and is excluded from evidence.",
+    "Status goal is not met consistently: intermediate925 status0.715s, final928 status1.318s and dirty1.119s. Both samples are retained; no quiet-run substitution."
+  ],
+  "private_intermediate925": {
+    "binary_sha256": {
+      "mochi": "c9ea2a99e8de5db7df0b8311a7b9e48a5b7d7ebf9da5a50c5faff353261ea135",
+      "mochid": "332dc4a72584aa0e99097bc2937e365ee865279dbf057a0e0694a4be9b8a63b8"
+    },
+    "seed_sha256": {
+      "objects": "49464a11d239e0b6922e0723a6dd725b77d4deef8809f9b7cf8cf826e00a5949",
+      "log": "62368bf2f11dd3642a1b38c3fd675923bec2e4f63f8688a7bae66e96d6f2884e"
+    },
+    "mode": "loaded --no-mapped --hot --plan-pool 1",
+    "reads": [
+      {
+        "name": "setup",
+        "command": [
+          "workspace",
+          "new",
+          "baseline",
+          "--base",
+          "head",
+          "--json"
+        ],
+        "seconds": 4.172773461,
+        "exit": 0,
+        "client_peak_kib": 98196,
+        "client_user_seconds": 0.92,
+        "client_sys_seconds": 0.06,
+        "http_timings": "200 3.142697 3.131595 0.000253 28 21397475\n",
+        "bytes": 105,
+        "sha256": "ea5eaf3cfb9d2349264204cf2d2b21dcf135e97da76a426c3710d811406ab60f"
+      },
+      {
+        "name": "show",
+        "command": [
+          "show",
+          "spec/Mochi/Impl/Agent/Cli.lean"
+        ],
+        "seconds": 0.214490404,
+        "exit": 0,
+        "client_peak_kib": 16096,
+        "client_user_seconds": 0.01,
+        "client_sys_seconds": 0.01,
+        "http_timings": "200 0.156723 0.156423 0.000163 0 144872\n",
+        "bytes": 144872,
+        "sha256": "a604f8ad5093a20eb3f17b22f63116be9896717ba7ba39fa2ee44adfb6e3f74d"
+      },
+      {
+        "name": "log",
+        "command": [
+          "log",
+          "-n",
+          "20"
+        ],
+        "seconds": 0.031956882,
+        "exit": 0,
+        "client_peak_kib": 11996,
+        "client_user_seconds": 0.01,
+        "client_sys_seconds": 0.0,
+        "http_timings": "200 0.001983 0.001899 0.000172 0 3421\n",
+        "bytes": 3421,
+        "sha256": "99601bc5793c4f3543c98110ca43309cddbec2e2413e863323684c9a951535cf"
+      },
+      {
+        "name": "diff",
+        "command": [
+          "show",
+          "795"
+        ],
+        "seconds": 0.064046655,
+        "exit": 0,
+        "client_peak_kib": 16024,
+        "client_user_seconds": 0.01,
+        "client_sys_seconds": 0.01,
+        "http_timings": "200 0.015553 0.015307 0.000133 0 155843\n",
+        "bytes": 155843,
+        "sha256": "c8f3a073f5a614a448cdf60135f108b6b86abc8c867022caea4d0c0884ebd5b8"
+      },
+      {
+        "name": "status",
+        "command": [
+          "workspace",
+          "status",
+          "baseline",
+          "--json"
+        ],
+        "seconds": 0.715292824,
+        "exit": 0,
+        "client_peak_kib": 77820,
+        "client_user_seconds": 0.02,
+        "client_sys_seconds": 0.05,
+        "http_timings": "200 0.503031 0.502919 0.000199 21315069 133\n",
+        "bytes": 126,
+        "sha256": "1ebe577fce2eeb811460ddda6dcad258e38f10f02ff7a00a804b4c3a07f5d9ef"
+      },
+      {
+        "name": "status-expect-control",
+        "command": [
+          "workspace",
+          "status",
+          "baseline",
+          "--json"
+        ],
+        "seconds": 1.617262085,
+        "exit": 0,
+        "client_peak_kib": 77692,
+        "client_user_seconds": 0.02,
+        "client_sys_seconds": 0.04,
+        "http_timings": "200 1.543791 1.543655 0.000200 21315069 133\n",
+        "bytes": 126,
+        "sha256": "1ebe577fce2eeb811460ddda6dcad258e38f10f02ff7a00a804b4c3a07f5d9ef"
+      },
+      {
+        "name": "status-dirty",
+        "command": [
+          "workspace",
+          "status",
+          "baseline",
+          "--json"
+        ],
+        "seconds": 0.66514212,
+        "exit": 0,
+        "client_peak_kib": 77628,
+        "client_user_seconds": 0.02,
+        "client_sys_seconds": 0.03,
+        "http_timings": "200 0.593424 0.586921 0.000232 21307818 216\n",
+        "bytes": 208,
+        "sha256": "4fa5a7279bc864df2639100378b68158379e43b45b93e7d31e2ab51e2e609396"
+      }
+    ],
+    "boot_seconds": 26.35900449892506,
+    "final_sha256": {
+      "objects": "49464a11d239e0b6922e0723a6dd725b77d4deef8809f9b7cf8cf826e00a5949",
+      "log": "62368bf2f11dd3642a1b38c3fd675923bec2e4f63f8688a7bae66e96d6f2884e"
+    },
+    "ok": true,
+    "journal": [
+      "mochid: request id=0 kind=agent:workspace-new ws=baseline ms=3141 rss_start_mb=4636 peak_mb=4719 grow_mb=82 concurrent=1 path=bytes queue_ms=3131 plan_ms=3128 wait_ms=0 replan_ms=0 replanned=0 cand=ws outcome=answered",
+      "mochid: request id=1 kind=cli ws= ms=156 rss_start_mb=4719 peak_mb=4719 grow_mb=0 concurrent=1 path=cli-read outcome=answered",
+      "mochid: request id=3 kind=cli ws= ms=1 rss_start_mb=4649 peak_mb=4649 grow_mb=0 concurrent=1 path=cli-read outcome=answered",
+      "mochid: request id=5 kind=cli ws= ms=15 rss_start_mb=4649 peak_mb=4653 grow_mb=4 concurrent=1 path=cli-read outcome=answered",
+      "mochid: attempt kind=agent:status ws=baseline gen=0 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=489 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=0 tree_common_keys=0 where=child",
+      "mochid: request id=7 kind=agent:status ws=baseline ms=491 rss_start_mb=4721 peak_mb=4721 grow_mb=0 concurrent=1 path=- read_ms=489 lane=read outcome=answered",
+      "mochid: attempt kind=agent:status ws=baseline gen=0 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=525 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=0 tree_common_keys=0 where=child",
+      "mochid: request id=8 kind=agent:status ws=baseline ms=528 rss_start_mb=4735 peak_mb=4735 grow_mb=0 concurrent=1 path=- read_ms=526 lane=read outcome=answered",
+      "mochid: attempt kind=agent:status ws=baseline gen=0 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=570 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=0 tree_common_keys=0 where=child",
+      "mochid: request id=9 kind=agent:status ws=baseline ms=573 rss_start_mb=4773 peak_mb=4773 grow_mb=0 concurrent=1 path=- read_ms=570 lane=read outcome=answered"
+    ]
+  }
+}

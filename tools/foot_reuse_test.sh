@@ -1,0 +1,139 @@
+#!/bin/sh
+# C31-G7: the footprint tables kept from a previous boot answer exactly as
+# tables rebuilt from the store do.
+#
+# The mapped daemon writes its writer tables into .mochi/footprint with a stamp
+# saying which store files they were written from (Mochi/Disk/FootStamp.lean).
+# A later boot of the same store keeps them and reads the changes after their
+# base as the delta. `Disk.reuse_written` proves the kept tables are the tables
+# a rebuild would write; this checks the daemon end to end: every read a client
+# can ask for must come back byte for byte the same from
+#   1. a boot that rebuilt the tables,
+#   2. a boot that kept them (the stamp matched, no landing in between),
+#   3. a boot that kept them with landings in between (a non-empty delta),
+# and the third is also compared with a boot of the same store whose footprint
+# directory was deleted, i.e. a rebuild from nothing.
+# Usage: tools/foot_reuse_test.sh   (after `lake build mochi mochid`)
+set -eu
+R=$(cd "$(dirname "$0")/.." && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi; D=$B/mochid
+T=$(mktemp -d); PID=
+cleanup() { [ -n "$PID" ] && kill "$PID" 2>/dev/null; rm -rf "$T"; }
+trap cleanup EXIT
+fail() { echo "FAIL: $1"; exit 1; }
+PORT=$((26000 + $$ % 9000))
+
+# a store with a handful of changes over a few files
+mkdir -p "$T/S" "$T/src/a" "$T/src/b"
+for i in 1 2 3 4 5 6; do
+  printf 'line %s\n' "$i" > "$T/src/a/f$i.txt"
+  printf 'other %s\n' "$i" > "$T/src/b/g$i.txt"
+  (cd "$T/S" && [ -d .mochi ] || $M init > /dev/null)
+  (cd "$T/S" && $M snapshot --agent "a$i" --intent "change $i" ../src > /dev/null)
+done
+
+serve() {                      # serve LABEL: boot the mapped daemon, wait for ready
+  PORT=$((PORT + 1)); URL=http://127.0.0.1:$PORT
+  rm -f "$T/$1.log"
+  # `exec`, so `$!` is the daemon itself: killing a shell around it would leave
+  # the daemon holding the store and the next boot waiting for the lock.
+  (cd "$T/S" && exec $D serve --port $PORT --footprint > "$T/$1.log" 2>&1) &
+  PID=$!
+  i=0
+  while [ $i -lt 900 ]; do grep -q "ready on" "$T/$1.log" 2>/dev/null && break; sleep 0.1; i=$((i+1)); done
+  grep -q "ready on" "$T/$1.log" || {
+    echo "--- $1: pid $PID alive: $(kill -0 "$PID" 2>/dev/null && echo yes || echo no)"
+    cat "$T/$1.log" 2>/dev/null
+    fail "$1: the daemon did not come up (port $PORT)"
+  }
+}
+stop() {                       # stop it and wait until it has let the store go
+  [ -n "$PID" ] || return 0
+  kill "$PID" 2>/dev/null || true
+  i=0
+  while [ $i -lt 400 ]; do kill -0 "$PID" 2>/dev/null || break; sleep 0.05; i=$((i+1)); done
+  kill -9 "$PID" 2>/dev/null || true
+  wait "$PID" 2>/dev/null || true
+  PID=
+}
+
+answers() {                    # answers FILE: every read a client can ask for
+  f=$1
+  : > "$f"
+  for q in changes files conflicts bundle histories raws; do
+    printf '== %s\n' "$q" >> "$f"
+    curl -sS --max-time 60 "$URL/api/forge/$q" >> "$f" || fail "$q failed"
+    printf '\n' >> "$f"
+  done
+  for p in a/f1.txt a/f6.txt b/g3.txt; do
+    printf '== blame %s\n' "$p" >> "$f"
+    curl -sS --max-time 60 "$URL/api/forge/blame/$p" >> "$f" || fail "blame $p failed"
+    printf '\n== raw %s\n' "$p" >> "$f"
+    curl -sS --max-time 60 "$URL/api/forge/raw/$p" >> "$f" || fail "raw $p failed"
+    printf '\n== history %s\n' "$p" >> "$f"
+    curl -sS --max-time 60 "$URL/api/forge/history/$p" >> "$f" || fail "history $p failed"
+    printf '\n' >> "$f"
+  done
+  for c in 1 3 6; do
+    printf '== change %s\n' "$c" >> "$f"
+    curl -sS --max-time 60 "$URL/api/forge/change/$c" >> "$f" || fail "change $c failed"
+    printf '\n' >> "$f"
+  done
+  printf '== tree\n' >> "$f"
+  curl -sS --max-time 60 "$URL/api/forge/tree/a" >> "$f" || fail "tree failed"
+}
+
+# ---- 1. the tables are rebuilt and stamped ----
+rm -rf "$T/S/.mochi/footprint"
+serve first
+grep -q "footprint phase stamped tables" "$T/first.log" ||
+  grep -q "stamped tables" "$T/first.log" || true
+[ -f "$T/S/.mochi/footprint/stamp" ] || fail "no stamp was written"
+answers "$T/one.txt"
+stop
+echo "rebuilt: the tables are written and stamped"
+
+# ---- 2. the next boot keeps them, and answers the same ----
+serve second
+grep -q "kept the stamped base" "$T/second.log" ||
+  fail "the second boot did not keep the tables: $(grep footprint "$T/second.log" | head -3)"
+answers "$T/two.txt"
+stop
+cmp -s "$T/one.txt" "$T/two.txt" || fail "kept tables answer differently from rebuilt ones"
+echo "kept: the stamp matched and every read is byte for byte the rebuilt one's"
+
+# ---- 3. with landings in between: the delta ----
+for i in 7 8; do
+  printf 'line %s\n' "$i" > "$T/src/a/f$i.txt"
+  printf 'appended %s\n' "$i" >> "$T/src/b/g1.txt"
+  (cd "$T/S" && $M snapshot --agent "a$i" --intent "change $i" ../src > /dev/null)
+done
+serve third
+grep -q "kept the stamped base" "$T/third.log" ||
+  fail "the boot after two landings did not keep the tables: $(grep footprint "$T/third.log" | head -3)"
+grep -q "in the delta" "$T/third.log" || fail "no delta was reported"
+answers "$T/three.txt"
+stop
+echo "delta: two landings later the tables are still kept"
+
+# ---- 4. ... and that is what a rebuild from nothing answers ----
+rm -rf "$T/S/.mochi/footprint"
+serve fourth
+grep -q "kept the stamped base" "$T/fourth.log" && fail "a deleted footprint directory was 'kept'"
+answers "$T/four.txt"
+stop
+cmp -s "$T/three.txt" "$T/four.txt" ||
+  fail "kept tables with a delta answer differently from a full rebuild"
+echo "delta vs rebuild: every read is byte for byte the same"
+
+# ---- 5. a stamp that does not describe the store is refused ----
+serve fifth                                   # stamps again
+stop
+printf 'rubbish' > "$T/S/.mochi/footprint/stamp"
+serve sixth
+grep -q "kept the stamped base" "$T/sixth.log" && fail "a damaged stamp was accepted"
+answers "$T/six.txt"
+stop
+cmp -s "$T/four.txt" "$T/six.txt" || fail "the rebuild after a damaged stamp answers differently"
+echo "damaged stamp: rebuilt, and the answers are unchanged"
+
+echo "footprint reuse: ok"

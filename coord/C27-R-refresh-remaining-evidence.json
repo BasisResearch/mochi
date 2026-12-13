@@ -1,0 +1,342 @@
+{
+ "task": "C27-R-refresh-remaining",
+ "owner": "codex-s4p2",
+ "claim_change": 937,
+ "baseline_source": 936,
+ "fresh_source_base": 941,
+ "implementation": "group operations by inode and entries by location for lenientTree and treeConflicts, with exact hashed root membership; installed before callers by one import",
+ "proofs": [
+  "Mochi.Impl.Agent.locationGroups_get",
+  "Mochi.Impl.Agent.locationGroups_any",
+  "Mochi.Impl.Agent.lenientPlacesG_eq",
+  "Mochi.Impl.Agent.treeConflictsG_eq",
+  "Mochi.Impl.Agent.lenientTreeG_eq",
+  "Mochi.Impl.Agent.treeConflicts_eq_G",
+  "Mochi.Impl.Agent.lenientTree_eq_G"
+ ],
+ "axioms": [
+  "propext",
+  "Classical.choice",
+  "Quot.sound"
+ ],
+ "equality_assumptions": [],
+ "source_audit": {
+  "baseline": 936,
+  "existing_lean_files_identical": 673,
+  "changed_existing": [
+   "Mochi/Impl/Agent/Cli.lean"
+  ],
+  "only_change": "one import before callers; no existing definition/theorem text changed",
+  "new_library": [
+   "Mochi/Impl/Agent/TreeReportsFast.lean"
+  ],
+  "new_binary_sha256": "93b72ed6605edea4c82b538cfc8b869751d244a5d29e6fa4a5a5c7a69c5ad2c0",
+  "old_binary_sha256": "1c0993f8405743210348bd584d0b28450785c5936a5e343f5539459d21792063"
+ },
+ "integration_changes": {
+  "fresh_base": 941,
+  "all_prior_mochi_source_identical": false,
+  "modules": 640,
+  "existing_source_differences": [
+   "Hot/LandHB.lean",
+   "Hot/ReplanReplyFast.lean",
+   "Remote/ReplanDelta.lean",
+   "Remote/TreeGuardMemo.lean"
+  ],
+  "new_modules_in_head": [
+   "Hot/FileCacheMemo.lean",
+   "Hot/BaseScan.lean",
+   "Hot/ReadyPrepare.lean",
+   "Hot/P4Shared.lean",
+   "Hot/DeclSkipVerts.lean",
+   "Remote/ReplanWire.lean",
+   "Remote/TreeOpEq.lean",
+   "Remote/ReplanViews.lean",
+   "Remote/ReplanViewsLoaded.lean",
+   "Remote/TreeScene.lean",
+   "Remote/ReplanPrepared.lean"
+  ],
+  "changes_outside_mochi": [
+   "ReplanCheck.lean",
+   "Mochid.lean",
+   "Mochi/Hot/ReplanReplyFast.lean",
+   "Mochi/Hot/LandHB.lean",
+   "Mochi/Remote/TreeGuardMemo.lean",
+   "Mochi/Remote/ReplanDelta.lean"
+  ],
+  "toolchain_equal": true
+ },
+ "fresh_source_audit": {
+  "fresh_base": 941,
+  "existing_lean_sources_identical": 684,
+  "changed_existing": [
+   "Mochi/Impl/Agent/Cli.lean"
+  ],
+  "sole_change": "one import before callers; all existing definition/theorem bodies unchanged",
+  "new_library": "Mochi/Impl/Agent/TreeReportsFast.lean",
+  "preserves_P5_P3_P6": true
+ },
+ "proof_closure941": {
+  "modules": 117,
+  "all_bytes_equal": true
+ },
+ "cold_generated_c": [
+  {
+   "module": "Mochi/Hot/BootRowsFast",
+   "identical": true,
+   "old_sha256": "567b006c71d742ff4fcd2e33abf9fb44e5ae096739907e77400d0520a235ea12",
+   "new_sha256": "567b006c71d742ff4fcd2e33abf9fb44e5ae096739907e77400d0520a235ea12"
+  },
+  {
+   "module": "Mochi/Hot/BootRows",
+   "identical": true,
+   "old_sha256": "def2e0cf42240da1944e60ad7af67f2c99ea4c50c4910ff1ce0c44f278571a1a",
+   "new_sha256": "def2e0cf42240da1944e60ad7af67f2c99ea4c50c4910ff1ce0c44f278571a1a"
+  },
+  {
+   "module": "Mochi/Hot/StaleG",
+   "identical": true,
+   "old_sha256": "41889b15997b757eafaa08d355538724bb8a0aa642bf237b38aa7f8e4ce873ef",
+   "new_sha256": "41889b15997b757eafaa08d355538724bb8a0aa642bf237b38aa7f8e4ce873ef"
+  },
+  {
+   "module": "Mochi/Impl/Fast/ReplayHash",
+   "identical": true,
+   "old_sha256": "74758e5a3e141762477c925f6fb7bedb3c19d4427b3aa2f55337f26edade2350",
+   "new_sha256": "74758e5a3e141762477c925f6fb7bedb3c19d4427b3aa2f55337f26edade2350"
+  },
+  {
+   "module": "Mochi/Impl/Fast/Store",
+   "identical": true,
+   "old_sha256": "9e16613f0ea35d6a3cb0fb682d4c784ab7236bd37f4a172c5c993296a4c421cf",
+   "new_sha256": "9e16613f0ea35d6a3cb0fb682d4c784ab7236bd37f4a172c5c993296a4c421cf"
+  },
+  {
+   "module": "Mochi/Impl/Fast/Lines",
+   "identical": true,
+   "old_sha256": "21efd715f868fe4c91cf270f96f7dc279930a8e32dcad14c92b165b3030c1063",
+   "new_sha256": "21efd715f868fe4c91cf270f96f7dc279930a8e32dcad14c92b165b3030c1063"
+  },
+  {
+   "module": "Mochi/Impl/Fast/TreeFast",
+   "identical": true,
+   "old_sha256": "010943b62c59dc5fa45be5ddf759a32759d79fde9448f83dc8d89fabe24528a1",
+   "new_sha256": "010943b62c59dc5fa45be5ddf759a32759d79fde9448f83dc8d89fabe24528a1"
+  }
+ ],
+ "native_cases": 2000,
+ "dirty_cases": 271,
+ "cold_cases": 328,
+ "mismatches": 0,
+ "no_sorry_text": 0,
+ "statement_gate": {
+  "theorems_added": [
+   "Mochi.Impl.Agent.lenientTreeG_eq",
+   "Mochi.Impl.Agent.lenientTree_eq_G",
+   "Mochi.Impl.Agent.treeConflicts_eq_G",
+   "Mochi.Impl.Agent.lenientPlacesG_eq",
+   "Mochi.Impl.Agent.treeConflictsG_eq",
+   "Mochi.Impl.Agent.locationGroups_get",
+   "Mochi.Impl.Agent.locationGroups_any"
+  ],
+  "theorems": 8093,
+  "statements_changed": [],
+  "spec_defs_changed": [],
+  "spec_defs": 173,
+  "ok": true,
+  "meaning_exact": true,
+  "meaning_changed": [],
+  "approved_changed": []
+ },
+ "samples": [
+  {
+   "run": "baseline936",
+   "binary_sha256": "1c0993f8405743210348bd584d0b28450785c5936a5e343f5539459d21792063",
+   "boot_ms": 48762,
+   "cold_flags_ms": 61126,
+   "child_plan_ms": 50620,
+   "request_ms": 111779,
+   "client_seconds": 114.05268983356655,
+   "parent_peak_kib": 9230308,
+   "child_peak_kib": 6900564,
+   "parent_private_peak_kib": 9223692,
+   "child_private_peak_kib": 2665020,
+   "reply_sha256": "9343ecd91fab323bbb0d35a24000ac3ded1d7eb8fbeecdc1782a777a110394a0",
+   "flags_sha256": "241b736777053fa86a35691168dfdba704374109da9fa894d598969ffec59177",
+   "store_after": {
+    "objects": "3e4d79c06e6ead94498ab6d457a2c0124ffc297576c5464a54928cb09f3e4497",
+    "log": "05b8a8b6211dff2c3600f07597916dc49344605785a0f7752e34aee21ba236bd"
+   }
+  },
+  {
+   "run": "tree936",
+   "binary_sha256": "93b72ed6605edea4c82b538cfc8b869751d244a5d29e6fa4a5a5c7a69c5ad2c0",
+   "boot_ms": 36791,
+   "cold_flags_ms": 85075,
+   "child_plan_ms": 23363,
+   "request_ms": 108460,
+   "client_seconds": 110.24274362903088,
+   "parent_peak_kib": 9257880,
+   "child_peak_kib": 6929792,
+   "parent_private_peak_kib": 9252352,
+   "child_private_peak_kib": 2677440,
+   "reply_sha256": "9343ecd91fab323bbb0d35a24000ac3ded1d7eb8fbeecdc1782a777a110394a0",
+   "flags_sha256": "241b736777053fa86a35691168dfdba704374109da9fa894d598969ffec59177",
+   "store_after": {
+    "objects": "3e4d79c06e6ead94498ab6d457a2c0124ffc297576c5464a54928cb09f3e4497",
+    "log": "05b8a8b6211dff2c3600f07597916dc49344605785a0f7752e34aee21ba236bd"
+   }
+  },
+  {
+   "run": "tree936-repeat",
+   "binary_sha256": "93b72ed6605edea4c82b538cfc8b869751d244a5d29e6fa4a5a5c7a69c5ad2c0",
+   "boot_ms": 41929,
+   "cold_flags_ms": 71634,
+   "child_plan_ms": 25052,
+   "request_ms": 96705,
+   "client_seconds": 97.57283461745828,
+   "parent_peak_kib": 9269224,
+   "child_peak_kib": 7049868,
+   "parent_private_peak_kib": 9264692,
+   "child_private_peak_kib": 2653396,
+   "reply_sha256": "9343ecd91fab323bbb0d35a24000ac3ded1d7eb8fbeecdc1782a777a110394a0",
+   "flags_sha256": "241b736777053fa86a35691168dfdba704374109da9fa894d598969ffec59177",
+   "store_after": {
+    "objects": "3e4d79c06e6ead94498ab6d457a2c0124ffc297576c5464a54928cb09f3e4497",
+    "log": "05b8a8b6211dff2c3600f07597916dc49344605785a0f7752e34aee21ba236bd"
+   }
+  },
+  {
+   "run": "baseline936-repeat",
+   "binary_sha256": "1c0993f8405743210348bd584d0b28450785c5936a5e343f5539459d21792063",
+   "boot_ms": 41137,
+   "cold_flags_ms": 65369,
+   "child_plan_ms": 45959,
+   "request_ms": 111352,
+   "client_seconds": 112.27771998010576,
+   "parent_peak_kib": 9275252,
+   "child_peak_kib": 7065160,
+   "parent_private_peak_kib": 9269476,
+   "child_private_peak_kib": 2677244,
+   "reply_sha256": "9343ecd91fab323bbb0d35a24000ac3ded1d7eb8fbeecdc1782a777a110394a0",
+   "flags_sha256": "241b736777053fa86a35691168dfdba704374109da9fa894d598969ffec59177",
+   "store_after": {
+    "objects": "3e4d79c06e6ead94498ab6d457a2c0124ffc297576c5464a54928cb09f3e4497",
+    "log": "05b8a8b6211dff2c3600f07597916dc49344605785a0f7752e34aee21ba236bd"
+   }
+  },
+  {
+   "run": "merged941",
+   "binary_sha256": "d0e5133d31c62baa4977646f6754205df0856efc4e5946537dd74ab9169a9371",
+   "boot_ms": 39926,
+   "cold_flags_ms": 59341,
+   "child_plan_ms": 20913,
+   "request_ms": 80276,
+   "client_seconds": 81.09301002137363,
+   "parent_peak_kib": 9258700,
+   "child_peak_kib": 7040928,
+   "parent_private_peak_kib": 9254124,
+   "child_private_peak_kib": 2677516,
+   "reply_sha256": "9343ecd91fab323bbb0d35a24000ac3ded1d7eb8fbeecdc1782a777a110394a0",
+   "flags_sha256": "241b736777053fa86a35691168dfdba704374109da9fa894d598969ffec59177",
+   "store_after": {
+    "objects": "3e4d79c06e6ead94498ab6d457a2c0124ffc297576c5464a54928cb09f3e4497",
+    "log": "05b8a8b6211dff2c3600f07597916dc49344605785a0f7752e34aee21ba236bd"
+   }
+  }
+ ],
+ "component_ms": {
+  "reference": [
+   4816,
+   4826
+  ],
+  "indexed": [
+   883,
+   827
+  ]
+ },
+ "gates_passed": [
+  "default",
+  "statements",
+  "axioms",
+  "text",
+  "tcb",
+  "board",
+  "tree-calls",
+  "cold-calls",
+  "prior-calls",
+  "remote",
+  "retry",
+  "limits",
+  "crash",
+  "native-build",
+  "tree-cases",
+  "cold-cases"
+ ],
+ "fresh941_gates_passed": [
+  "default",
+  "statements",
+  "axioms",
+  "text",
+  "tcb",
+  "board",
+  "tree-calls",
+  "cold-calls",
+  "prior-calls",
+  "remote",
+  "retry",
+  "limits",
+  "crash",
+  "native-build",
+  "tree-cases",
+  "cold-cases",
+  "native",
+  "merged-copy"
+ ],
+ "binary_path": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-refresh-remaining/mochid.head941",
+ "binary_sha256": "d0e5133d31c62baa4977646f6754205df0856efc4e5946537dd74ab9169a9371",
+ "evidence_notes": "matched936 ABBA binaries differ only by new module and one import. Final941 preserves new P5 and P3 changes, full statement/runtime gates repeated; merged941 is integration evidence and not an isolated timing attribution. Arms sequential; no memory-heavy own build/proof gate/other replay overlaps them, small static checks during boot. Fleet host load uncontrolled. Diagnostic IO phase profile separate and not added to HTTP. Parent/child RSS share pages, never sum them. No mapped-memory, footprint-table, ItemsC, replan or commit-lane change.",
+ "workspace_checks": [
+  {
+   "run": "baseline936",
+   "files": 1534,
+   "mismatches": 0,
+   "manifest_sha256": "dd0a6dc42b2fce0698b9ffc1a017a392ce4a1fd55e312496045a677027abe11c"
+  },
+  {
+   "run": "tree936",
+   "files": 1534,
+   "mismatches": 0,
+   "manifest_sha256": "dd0a6dc42b2fce0698b9ffc1a017a392ce4a1fd55e312496045a677027abe11c"
+  },
+  {
+   "run": "tree936-repeat",
+   "files": 1534,
+   "mismatches": 0,
+   "manifest_sha256": "dd0a6dc42b2fce0698b9ffc1a017a392ce4a1fd55e312496045a677027abe11c"
+  },
+  {
+   "run": "baseline936-repeat",
+   "files": 1534,
+   "mismatches": 0,
+   "manifest_sha256": "dd0a6dc42b2fce0698b9ffc1a017a392ce4a1fd55e312496045a677027abe11c"
+  },
+  {
+   "run": "merged941",
+   "files": 1534,
+   "mismatches": 0,
+   "manifest_sha256": "dd0a6dc42b2fce0698b9ffc1a017a392ce4a1fd55e312496045a677027abe11c"
+  }
+ ],
+ "tcb": {
+  "entries": 74,
+  "files": 92
+ },
+ "final_crash": {
+  "edits": 60,
+  "attempts": 65,
+  "kills": 6,
+  "quiet_checks": 6,
+  "all_acknowledged_exactly_once": true
+ }
+}

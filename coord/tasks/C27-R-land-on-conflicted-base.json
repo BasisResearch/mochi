@@ -1,0 +1,20 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-land-on-conflicted-base",
+  "title": "Decide (Kiran): a landing that does not touch a conflict's paths may land from a conflicted head -- needs snapshot to stop re-creating conflicted files, not just a looser gate",
+  "owner": "",
+  "state": "decide",
+  "blocked_on": "",
+  "dep": [
+   "C27-R-show-conflict"
+  ],
+  "crit": true,
+  "done_when": "Kiran accepts or rejects changing Mochi.Foot.stateConflicted_first's statement and teaching the snapshot to leave an untouched conflicted file alone.",
+  "detail": "lead 2026-12-13: the rule I would accept is that a landing whose paths do not overlap any open conflict's paths may land from a conflicted head, and the conflict stays open and untouched; write it up, and if it needs a Spec definition or a theorem statement, stop and send the proposal with the exact statement diff. tests: **it needs both, and more than a gate change** -- the write-up is coord/C27-R-land-on-conflicted-base.md. (1) The admission decision is asserted in a theorem statement: Mochi.Foot.stateConflicted_first (RefreshConflict.lean:189) concludes that whenever `undecided` is non-empty on the base or the head, the answer IS `stateConflicted`, the refusal. The rule denies exactly that, so the statement has to move; the exact diff is in the doc. No Mochi/Spec definition is touched (undecided is Mochi/Impl, refreshOnFIK and stateConflicted are Mochi/Foot and Mochi/Hot), so the gate would report spec_defs_changed empty and statements_changed [stateConflicted_first]. (2) The bigger one, and the reason I stopped rather than implementing: `undecided` is not being cautious, it is reporting a mechanism. Its own docstring -- and Resolve.lean independently, and fileActs's conflicted branch -- say that `snapshot` re-creates ANY conflicted file of its base from the workspace's text, because the lines theory cannot write against a document with no single content. So a landing from a conflicted base writes that path whether or not the agent touched it. Relax the gate alone and the landing either settles the conflict by keeping whichever side the workspace holds, or puts a third entry at the path -- which is the 699 shape, the one C27-R-show-conflict's regression test now exists for. My recommendation is option (A) in the doc: teach the snapshot to emit nothing for a conflicted base file whose workspace bytes equal the side it was checked out with, proved equal to today's snapshot wherever no such file exists, and only then relax the gate to overlap-only. That is the only option under which 'the conflict stays open and untouched' is literally true. Verified by reading: undecided, both docstrings, fileActs's conflicted branch, and stateConflicted_first. NOT verified, and the question for Kiran: whether emitting no edit at all for an untouched conflicted file is representable in the landing's edit computation.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "coord/C27-R-land-on-conflicted-base.md (the rule, the exact statement diff, three options and the shape of the work if (A) is approved). Nothing implemented.",
+  "ord": 2370
+ }
+]

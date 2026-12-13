@@ -1,4 +1,6 @@
 import Mochi.Remote.ReplanCache
+import Mochi.Remote.ReplanViews
+import Mochi.Remote.ReplanWire
 import Mochi.Remote.ReqDecB
 import Mochi.Impl.Fast.LoadB
 
@@ -246,7 +248,114 @@ def profileLand (store request : String) : IO UInt32 := do
     return v
   return 0
 
+def profilePrepare (store request : String) : IO UInt32 := do
+  let ob ← IO.FS.readBinFile s!"{store}/.mochi/objects"
+  let lb ← IO.FS.readBinFile s!"{store}/.mochi/log"
+  let .ok st ← timed "load" (fun _ => pure (FState.loadB ob lb)) | throw (IO.userError "load")
+  let some (.agent (.land ws ag it rd j) i) := decodeReqB (← IO.FS.readBinFile request)
+    | throw (IO.userError "land request")
+  let inp : Input := {i.meta with now := 1729}
+  let some b := Base.parse inp.base | throw (IO.userError "base")
+  let on := (baseOn st b).1
+  let rd := rd ++ parseReads inp.reads
+  let _ ← timed "hotGate" fun _ => do
+    let r := hotGate st
+    IO.println s!"hot={r}"
+    return r
+  let _ ← timed "retryLandKPB" fun _ => do
+    let r := retryLandKPB true none ws ag it rd j inp i.files ⟨fun _ => ob.toList⟩ ⟨fun _ => lb.toList⟩ st
+    IO.println s!"retry_acts={(r.map List.length)}"
+    return r
+  let _ ← timed "priorLandingWB" fun _ => do
+    let r := priorLandingWB st (preSt st) (ag.getD (wsId ws)) it b i.files
+    IO.println s!"prior={r}"
+    return r
+  let gr ← timed "buildReadsB" fun _ => do
+    let v := buildReadsB inp i.files st on rd
+    IO.println s!"reads={v.length}"
+    return v
+  let headTyped := (ReadyPrepare.headPaths st.headView).filter ReadyPrepare.isTyped
+  let workTyped := (i.files.map Prod.fst).filter ReadyPrepare.isTyped
+  let missing := headTyped.filter fun p => !workTyped.contains p
+  IO.println s!"typed_head={headTyped.length} typed_workspace={workTyped.length} missing={missing.map pathStr}"
+  let req := ReqB.agent (.land ws ag it rd j) i
+  let snap : SnapT := ⟨Thunk.pure ob, .empty, lb, .ok st⟩
+  let views ← timed "view-analyses-cold" fun _ => do
+    let m := ReplanViews.warm [] (ReplanViews.keys req snap)
+    IO.println s!"views={m.length} live={m.map fun e => (e.data.live.getD []).length}"
+    return m
+  let _ ← timed "view-analyses-warm" fun _ => do
+    let m := ReplanViews.warm views (ReplanViews.keys req snap)
+    IO.println s!"views={m.length}"
+    return m
+  let prep := TreeScene.readers views
+  let fs ← timed "fieldStatusB" fun _ => do
+    let v := prep.fieldStatus st on i.files
+    IO.println s!"fields={v.1.length} undecided={v.2.1.length} merged={v.2.2.length}"
+    return v
+  let _ ← timed "undecided" fun _ => do
+    let v := prep.undecided st on []
+    IO.println s!"undecided={v.length}"
+    return v
+  let pr ← timed "p4OnB" fun _ => do
+    let v := prep.p4 st i.files on
+    IO.println s!"files={v.1.length} dropped={v.2.length} bytes={v.1.foldl (fun n f => n + f.2.size) 0}"
+    return v
+  let tab := st.main.back?.map (TabI.build st)
+  let (sa, memo) ← timed "landStoreG-cold" fun _ => do
+    let v := SnapshotMemo.landStoreG [] tab ⟨fun _ => ob.toList⟩ ⟨fun _ => lb.toList⟩ st pr.1 (wsDir ws)
+      (ag.getD (wsId ws)) it (rd ++ gr) on st.nextChange
+    IO.println s!"bytes={(encodePlan (ReplanMemo.actsPlan v.1)).length} memo={v.2.length}"
+    return v
+  let _ ← timed "landStoreG-warm" fun _ => do
+    let v := SnapshotMemo.landStoreG memo tab ⟨fun _ => ob.toList⟩ ⟨fun _ => lb.toList⟩ st pr.1 (wsDir ws)
+      (ag.getD (wsId ws)) it (rd ++ gr) on st.nextChange
+    IO.println s!"bytes={(encodePlan (ReplanMemo.actsPlan v.1)).length} memo={v.2.length}"
+    return v
+  let some (.ok st2) ← timed "afterOn" (fun _ => pure (afterOn st sa))
+    | throw (IO.userError "poststate")
+  let rep ← timed "reportData" fun _ => do
+    let v := Agent.ResolveThin.report st2 st.nextChange
+    let .ok (_, c, r) := v | throw (IO.userError "report")
+    IO.println s!"edits={c.edits.length} reads={c.reads.length} flags={r.flags.length}"
+    return v
+  let .ok (_, c, _) := rep | throw (IO.userError "report")
+  let src := srcWith st2 (Forge.Thin.storeOfT st2)
+  let _ ← timed "declReadsCheap" fun _ => do
+    let rs := DeclSkip.reads (st2.changeView c.id) c
+      (spanWith (ResolveOwn.groupedSpans st2 src.store c (inPastQ st2 c.id (pastQ st2 (ordOK st2) c.id))))
+    IO.println s!"decl_reads={rs.length}"
+    return rs
+  let _ ← timed "ownCheap" fun _ => do
+    let rs := ResolveOwn.ownCheap src c
+    IO.println s!"lost={rs.length}"
+    return rs
+  let extra := withBuildReads j gr (withFieldsB inp i.files j fs.1 fs.2.1 fs.2.2 fun _ _ _ _ => ([], [], exitOk))
+  let acts ← timed "reply" fun _ => do
+    let v := ReplanReplyFast.reply memo inp j (wsId ws) (wsDir ws) st.nextChange extra pr.2 false rep
+    IO.println s!"bytes={(encodePlan (ReplanMemo.actsPlan v.1)).length}"
+    return noOut j sa ++ v.1
+  let _ ← timed "extend-retry" fun _ => do
+    let .ok s := st.extend (readLog (appendedTo objFile acts)) (readLog (appendedTo logFile acts))
+      | throw (IO.userError "extend")
+    let v := priorLandingWB s (preHint st s st.nextChange) (ag.getD (wsId ws)) it b i.files
+    IO.println s!"retry={v}"
+    return v
+  let S : SnapT := ⟨Thunk.pure ob, .empty, lb, .ok st⟩
+  let m ← timed "guard-cold" fun _ => do
+    let r := TreeGuardMemo.guard [] (TreeGate.checkedReqB (.agent (.land ws ag it rd j) i))
+      (some b) S.st (ReplanMemo.actsPlan acts)
+    IO.println s!"guard_bytes={(encodePlan r.1).length} keys={r.2.length}"
+    return r.2
+  let _ ← timed "guard-warm" fun _ => do
+    let r := TreeGuardMemo.guard m (TreeGate.checkedReqB (.agent (.land ws ag it rd j) i))
+      (some b) S.st (ReplanMemo.actsPlan acts)
+    IO.println s!"guard_bytes={(encodePlan r.1).length} keys={r.2.length}"
+    return r.1
+  return 0
+
 def main (args : List String) : IO UInt32 := do
+  if let ["profile-prepare", store, request] := args then return ← profilePrepare store request
   if let ["profile-land", store, request] := args then return ← profileLand store request
   if let ["capture", store, out] := args then return ← capture store out
   if let ["profile", store, request] := args then return ← profile store request
@@ -285,7 +394,22 @@ def main (args : List String) : IO UInt32 := do
         (ReplanCache.encode (ReplanCache.context ReplanCache.empty req S) (p, m))
       | throw (IO.userError "tree packet decode")
     IO.println s!"tree_cache_entries={md.trees.length} tree_answer_bytes={((Codec.list (Codec.option Codec.bool)).enc (TreeGuardMemo.answers md.trees (ReplanCache.context ReplanCache.empty req S))).length}"
-    return md
+    let ctx := ReplanCache.context ReplanCache.empty req S
+    let some (wp, wm) := ReplanWire.decode ReplanCache.empty ctx
+        (ReplanWire.encode ReplanCache.empty ctx (p, m))
+      | throw (IO.userError "delta-wire initial decode")
+    checkEq old (← encoded out "delta-wire-initial" wp) "delta-wire-initial"
+    return wm
+  let retainedViews ← timed "view-cache-initial" fun _ => do
+    let (p, m) := ReplanViews.guarded ReplanViews.empty true (some rows) none tab 1729 req S
+    checkEq old (← encoded out "view-cache-initial" p) "view-cache-initial"
+    let ctx := ReplanViews.context ReplanViews.empty req S
+    let packet := ReplanViews.encode ReplanViews.empty ctx (p, m)
+    let some (rp, rm) := ReplanViews.decode ReplanViews.empty ctx packet
+      | throw (IO.userError "view-cache initial packet")
+    checkEq old (← encoded out "view-cache-initial-packet" rp) "view-cache-initial-packet"
+    IO.println s!"view_entries={rm.views.length} packet_bytes={packet.length}"
+    return rm
   let (cold, memo) ← timed "memo_initial" fun _ => do
     let r := ReplanDelta.mk [] true (some rows) none tab 1729 req S
     let raw ← encoded out "memo-initial-raw" r.1
@@ -334,6 +458,20 @@ def main (args : List String) : IO UInt32 := do
     let (p, m) := ReplanCache.guarded retained true (some rows2) none tab2 1729 req2 S2
     checkEq full (← encoded out "tree-cache-after-delta" p) "tree-cache-after-delta"
     IO.println s!"tree_cache_after_entries={m.trees.length}"
+    let ctx := ReplanCache.context retained req2 S2
+    let some (wp, _) := ReplanWire.decode retained ctx (ReplanWire.encode retained ctx (p, m))
+      | throw (IO.userError "delta-wire replan decode")
+    checkEq full (← encoded out "delta-wire-after-delta" wp) "delta-wire-after-delta"
+    return p
+  let _ ← timed "view-cache-after-delta" fun _ => do
+    let (p, m) := ReplanViews.guarded retainedViews true (some rows2) none tab2 1729 req2 S2
+    checkEq full (← encoded out "view-cache-after-delta" p) "view-cache-after-delta"
+    let ctx := ReplanViews.context retainedViews req2 S2
+    let packet := ReplanViews.encode retainedViews ctx (p, m)
+    let some (rp, _) := ReplanViews.decode retainedViews ctx packet
+      | throw (IO.userError "view-cache replan packet")
+    checkEq full (← encoded out "view-cache-after-delta-packet" rp) "view-cache-after-delta-packet"
+    IO.println s!"view_after_entries={m.views.length} packet_bytes={packet.length}"
     return p
   let fresh ← timed "memo_cold_after_delta" fun _ => do
     let r := ReplanDelta.mk [] true (some rows2) none tab2 1729 req2 S2
@@ -365,5 +503,21 @@ def main (args : List String) : IO UInt32 := do
   let e : Entry := ⟨key a b, lcsPairs a b⟩
   unless (ReplanAlign.hunk [e] a b).1 == Report.hunks a b &&
       (ReplanAlign.hunk [e] a d).1 == Report.hunks a d do throw (IO.userError "hunk overlap control")
+  -- Referenced entries come from the captured parent; new keys stay inline.
+  let e2 : Entry := ⟨key a d, lcsPairs a d⟩
+  let parent : ReplanCache.Memo := ⟨[e], []⟩
+  let changed : ReplanCache.Memo := ⟨[e, e2], []⟩
+  let pp : Plan := ⟨none, [], .acts []⟩
+  let ctx : List (Array Tree.Op) := []
+  let fullPacket := ReplanCache.encode ctx (pp, changed)
+  let deltaPacket := ReplanWire.encode parent ctx (pp, changed)
+  let some (rp, restored) := ReplanWire.decode parent ctx deltaPacket
+    | throw (IO.userError "delta-wire mixed decode")
+  checkEq (encodePlan pp).toByteArray (encodePlan rp).toByteArray "delta-wire mixed plan"
+  unless (ReplanAlign.hunk restored.align a b).1 == Report.hunks a b &&
+      (ReplanAlign.hunk restored.align a d).1 == Report.hunks a d do
+    throw (IO.userError "delta-wire referenced/new key control")
+  unless deltaPacket.length < fullPacket.length do throw (IO.userError "delta-wire did not reduce packet")
+  IO.println s!"wire_mixed_full={fullPacket.length} delta={deltaPacket.length} entries={restored.align.length}"
   IO.println "mismatches 0"
   return 0

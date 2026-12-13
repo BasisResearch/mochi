@@ -1,6 +1,6 @@
 name = "MochiMachine"
 version = "0.1.0"
-defaultTargets = ["MochiMmap"]
+defaultTargets = ["MochiMmap", "MochiMread"]
 
 [[require]]
 name = "Kraken"
@@ -15,3 +15,7 @@ name = "MochiSpec"
 srcDir = "../../spec"
 roots = ["Mochi.Disk.Mmap"]
 globs = ["Mochi.*"]
+
+[[lean_lib]]
+name = "MochiMread"
+globs = ["MochiMread.*"]

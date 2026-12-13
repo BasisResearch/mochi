@@ -1,8 +1,12 @@
-import Mochi.Remote.ReplanCache
+import Mochi.Remote.ReplanViews
+import Mochi.Remote.ReplanViewsLoaded
+import Mochi.Remote.LoadedStatus
+import Mochi.Remote.CliRead
 import Mochi.Remote.ReplanReuse
 import Mochi.Foot.Guarded
 import Mochi.Remote.RdStart
 import Mochi.Disk.IndexB
+import Mochi.Disk.FootStamp
 import Mochi.Impl.Fast.FrameCheck
 import Mochi.Foot.TipRead
 import Mochi.Foot.KeyRead
@@ -277,7 +281,7 @@ structure Job where
   /-- the commit lane's own phase times for the journal line (`queue_ms` and the rest) -/
   phase : IO.Ref String
   /-- Request-local analysis; populated only by this job's capped planning child. -/
-  memo : IO.Ref Mochi.Remote.ReplanCache.Memo
+  memo : IO.Ref Mochi.Remote.ReplanViews.Memo
 
 /-- A request in flight, for its journal line (C27): its kind, when it started
 (monotonic ms), resident memory then and the most seen since (bytes, sampled
@@ -347,10 +351,10 @@ structure Daemon where
   held here so a planning attempt computes the very same plan off the lane -/
   plan : Option (List (ChangeId × List Flag)) → Option PreK → Option Mochi.Impl.Fast.TabI →
     Nat → ReqB → SnapT → Plan
-  /-- The same planner with exact-key retained analysis (`ReplanCache.guarded_eq`). -/
-  planMemo : Mochi.Remote.ReplanCache.Memo →
+  /-- The same planner with exact-key retained analysis (`ReplanViews.guarded_eq`). -/
+  planMemo : Mochi.Remote.ReplanViews.Memo →
     Option (List (ChangeId × List Flag)) → Option PreK → Option Mochi.Impl.Fast.TabI →
-    Nat → ReqB → SnapT → Plan × Mochi.Remote.ReplanCache.Memo
+    Nat → ReqB → SnapT → Plan × Mochi.Remote.ReplanViews.Memo
   /-- Diagnostic control: keep the same planner, but discard analysis after each attempt. -/
   keepMemo : Bool
   /-- reads being computed: id ↦ when they started (monotonic ms) -/
@@ -459,16 +463,40 @@ sets `hot` or `history` for a landing, refresh or resolve from the gate (`gateOn
 def reqPath : Req → String
   | _ => "-"
 
-def beginReq (d : Daemon) (kind : String) (capped : Bool) (ws : String := "") : IO Nat := do
+def beginReq (d : Daemon) (kind : String) (capped : Bool) (ws : String := "")
+    (since : Option Nat := none) : IO Nat := do
   let id ← d.nextId.modifyGet fun n => (n, n + 1)
   let rss := (← residentBytes).getD 0
-  let t0 ← IO.monoMsNow
+  -- `since` is when the request actually started, for a line written at the end
+  -- of one that was refused: without it a refusal reads `ms=0`, and the time it
+  -- really took -- a head that used the whole head deadline, a body that stalled
+  -- for the idle bound -- is exactly what we wanted to see.
+  let t0 ← match since with | some t => pure t | none => IO.monoMsNow
   d.active.modify fun m =>
     let m := m.insert id ⟨kind, t0, rss, rss, 1, capped, ws⟩
     m.fold (fun acc k r => acc.insert k { r with concurrent := max r.concurrent m.size }) m
   return id
 
 def mb (b : Nat) : Nat := b / 1048576
+
+/-! ## Refused requests get a journal line too (C27-R-refusal-journal)
+
+A request refused before `beginReq` -- the token, the size caps, a chunked body,
+a bad or slow head, a body that did not arrive, an unknown query, a daemon that
+cannot take it -- was answered and forgotten: no journal line at all. So a day in
+which agents hit 400s all over the fleet left a production journal with nothing
+in it but two memory caps, and we could not see what they were hitting. These
+log the same `request id=...` line an answered request gets, with the status and
+a reason added where `endReq` puts the lane's phase.
+-/
+
+/-- A short reason for the statuses `checkHead` refuses with. -/
+def headReason : Nat → String
+  | 401 => "no-token"
+  | 411 => "chunked-body"
+  | 413 => "too-large"
+  | _ => "refused-head"
+
 
 /-- The journal line of a finished request (C27, one per request). `phase` is the
 lane's own split of that time (C27-R-planlane): `queue_ms` waiting for its FIFO
@@ -691,16 +719,16 @@ def planIn (d : Daemon) (f : Unit → Plan) : IO (Option (Except String Plan)) :
     return some (.error "memory")
 
 /-- The existing capped transport, extended by a request-local analysis packet.
-`ReplanCache.packet_roundtrip` preserves both components. Cache soundness comes
-from the empty constructor and `ReplanCache.guarded_sound`, not from client data. -/
-def planInMemo (d : Daemon) (ctx : List (Array Mochi.Tree.Op)) (f : Unit → Plan × Mochi.Remote.ReplanCache.Memo) :
-    IO (Option (Except String (Plan × Mochi.Remote.ReplanCache.Memo))) := do
+`ReplanViews.packet_roundtrip` preserves the Plan and restores sound caches. Cache soundness comes
+from the empty constructor and `ReplanViews.guarded_sound`, not from client data. -/
+def planInMemo (d : Daemon) (old : Mochi.Remote.ReplanViews.Memo) (ctx : List (Array Mochi.Tree.Op)) (f : Unit → Plan × Mochi.Remote.ReplanViews.Memo) :
+    IO (Option (Except String (Plan × Mochi.Remote.ReplanViews.Memo))) := do
   let (st, out) ← planChildRaw (fun _ =>
-    (Mochi.Remote.ReplanCache.encode ctx (f ())).toByteArray)
+    (Mochi.Remote.ReplanViews.encode old ctx (f ())).toByteArray)
     d.L.landMemBytes.toUInt64 (min d.L.landHardMs 4000000000).toUInt32
   match st with
   | 0 =>
-    match Mochi.Remote.ReplanCache.decode ctx out.toList with
+    match Mochi.Remote.ReplanViews.decode old ctx out.toList with
     | some p => return some (.ok p)
     | none =>
       logD "the planning child exited cleanly but its analysis packet did not decode; refused (not the memory cap)"
@@ -917,30 +945,31 @@ def attemptOn (d : Daemon) (P : Pub) (job : Job) : IO Cand := do
   let planner := d.planMemo memo rows P.kept P.tab
   let req := prepReq P.S job.reqB
   let a3 ← IO.monoMsNow
-  let ctx := Mochi.Remote.ReplanCache.context memo req P.S
+  let ctx := Mochi.Remote.ReplanViews.context memo req P.S
   let f := fun (_ : Unit) => planner job.now req P.S
   let r ← if d.child then
       -- C27-D-overcap: planned in a child, so a plan past a cap ends the child alone
-      match ← planInMemo d ctx f with
+      match ← planInMemo d memo ctx f with
       | some (.ok (p, m)) =>
-        job.memo.set (if d.keepMemo then m else Mochi.Remote.ReplanCache.empty)
+        job.memo.set (if d.keepMemo then m else Mochi.Remote.ReplanViews.empty)
         pure (Cand.plan P.gen req p)
       | some (.error what) => pure (Cand.capped what)
       | none => pure Cand.unplanned
     else
       let (p, m) := f ()
-      job.memo.set (if d.keepMemo then m else Mochi.Remote.ReplanCache.empty)
+      job.memo.set (if d.keepMemo then m else Mochi.Remote.ReplanViews.empty)
       pure (Cand.plan P.gen req p)
   let memoOut ← job.memo.get
-  let memoHits := memoOut.align.countP fun e => memo.align.any fun q => decide (e.input = q.input)
-  let treeCommon := memoOut.trees.countP fun e => memo.trees.any fun q => Mochi.Remote.TreeGuardMemo.same e.ops q.ops
+  let memoHits := memoOut.old.align.countP fun e => memo.old.align.any fun q => decide (e.input = q.input)
+  let viewCommon := memoOut.views.countP fun e => memo.views.any fun q => Mochi.Remote.TreeGuardMemo.same e.ops q.ops
+  let treeCommon := memoOut.old.trees.countP fun e => memo.old.trees.any fun q => Mochi.Remote.TreeGuardMemo.same e.ops q.ops
   let a4 ← IO.monoMsNow
   -- C27-R-itemscost: which branch a refresh took, so a slow one is readable
   -- (`Remote.refreshBranch`); `-` for every other kind of request.
   let branch := match r with
     | .plan _ _ p => if reqKind job.req == "agent:refresh" then Mochi.Remote.refreshBranch p else "-"
     | _ => "-"
-  logD s!"attempt kind={reqKind job.req} ws={reqWs job.req} gen={P.gen} gate_ms={a1 - a0} rows_ms={a2 - a1} prep_ms={a3 - a2} plan_ms={a4 - a3} branch={branch} memo_in={memo.align.length} memo_out={memoOut.align.length} memo_common_keys={memoHits} tree_keys_in={memo.trees.length} tree_keys_out={memoOut.trees.length} tree_common_keys={treeCommon} where={if d.child then "child" else "process"}"
+  logD s!"attempt kind={reqKind job.req} ws={reqWs job.req} gen={P.gen} gate_ms={a1 - a0} rows_ms={a2 - a1} prep_ms={a3 - a2} plan_ms={a4 - a3} branch={branch} memo_in={memo.old.align.length} memo_out={memoOut.old.align.length} memo_common_keys={memoHits} tree_keys_in={memo.old.trees.length} tree_keys_out={memoOut.old.trees.length} tree_common_keys={treeCommon} view_keys_in={memo.views.length} view_keys_out={memoOut.views.length} view_common_keys={viewCommon} where={if d.child then "child" else "process"}"
   return r
 
 /-- `attemptOn` with its row in `d.attempts`, so the watchdog's time and memory caps
@@ -1368,17 +1397,6 @@ partial def readBodyIdle (c : TCP.Socket.Client) (len idleMs hard : Nat) (acc : 
   if chunk.isEmpty then return .error (.short acc.size len)
   readBodyIdle c len idleMs hard (acc ++ chunk)
 
-/-- Read a body, and if it cannot be read answer the refusal that says which of
-the two happened (`Remote.bodyRefusal`): a 408 for a stall, which may be sent
-again, a 400 for a body that ended early, which may not. -/
-def readBodyOr (c : TCP.Socket.Client) (len idleMs hard : Nat) (acc : ByteArray) :
-    IO (Option ByteArray) := do
-  match ← readBodyIdle c len idleMs hard acc with
-  | .ok b => return some b
-  | .error bad =>
-    let (code, msg) := Mochi.Remote.bodyRefusal bad
-    sendClose c (Http.response code "text/plain" msg.toUTF8.toList)
-    return none
 
 /-- `sendClose` of bytes already in an array: a reply from `renderB` (`renderB_eq`: the
 bytes `Http.render` renders), with no list of them (C27-R). -/
@@ -1387,6 +1405,38 @@ def sendCloseB (c : TCP.Socket.Client) (b : ByteArray) : IO Unit := do
 
 def busy (m : String) : Bytes :=
   Http.response 503 "text/plain" m.toUTF8.toList
+
+/-- Journal a refused request in the same shape as an answered one, with its
+status and reason, and answer it (`headReason`, C27-R-refusal-journal). -/
+def journalRefusal (d : Daemon) (kind target reason : String) (code : Nat)
+    (since : Option Nat := none) (ws : String := "") : IO Unit := do
+  let id ← beginReq d kind false ws since
+  endReq d id target "refused" s!" status={code} reason={reason}"
+
+def refuse (d : Daemon) (c : TCP.Socket.Client) (kind target reason : String) (code : Nat)
+    (msg : String) (since : Option Nat := none) (ws : String := "") : IO Unit := do
+  journalRefusal d kind target reason code since ws
+  sendClose c (Http.response code "text/plain" msg.toUTF8.toList)
+
+/-- `refuse` for the 503s: the daemon is up but cannot take this request. -/
+def refuseBusy (d : Daemon) (c : TCP.Socket.Client) (kind target reason msg : String)
+    (since : Option Nat := none) (ws : String := "") : IO Unit := do
+  let id ← beginReq d kind false ws since
+  endReq d id target "refused" s!" status=503 reason={reason}"
+  sendClose c (busy msg)
+
+/-- Read a body, and if it cannot be read answer the refusal that says which of
+the two happened (`Remote.bodyRefusal`): a 408 for a stall, which may be sent
+again, a 400 for a body that ended early, which may not. -/
+def readBodyOr (d : Daemon) (c : TCP.Socket.Client) (target : String)
+    (len idleMs hard : Nat) (acc : ByteArray) (since : Nat) : IO (Option ByteArray) := do
+  match ← readBodyIdle c len idleMs hard acc with
+  | .ok b => return some b
+  | .error bad =>
+    let (code, msg) := Mochi.Remote.bodyRefusal bad
+    refuse d c "http" target (match bad with | .stalled .. => "body-stalled" | .short .. => "short-body")
+      code msg (since := since)
+    return none
 
 /-- Read a head (up to the head limit, by its deadline): the head's length and the bytes read. -/
 partial def readHeadBy (L : Limits) (c : TCP.Socket.Client) (deadline : Nat) (acc : ByteArray) :
@@ -1415,12 +1465,54 @@ def serveRead (d : Daemon) (c : TCP.Socket.Client) (rt : Http.Route) (req : Req)
   let t := rT.map (prio := .dedicated) fun r => match r with
     | .ok b => b
     | .error e => renderB rt (.fail s!"{e}\n")
-  let tmo ← IO.asTask (IO.sleep d.L.readSoftMs.toUInt32)
-  let r ← IO.waitAny [t.map some, tmo.map fun _ => none]
+  -- A sleeping IO task occupies a shared worker for 30 seconds even after
+  -- the read wins. A burst can fill every worker and delay a tiny reply until
+  -- an old timer wakes. The UV timer has the same deadline without a worker.
+  let tmo ← (Std.Async.sleep (.ofNat d.L.readSoftMs.toUInt32.toNat)).toIO
+  let r ← IO.waitAny [t.map some (sync := true), Task.map (x := tmo) (sync := true) (fun _ => none)]
   match r with
   | some b => sendCloseB c b
   | none => sendClose c (busy "the read took too long\n")
   -- the slot and the hard cap last until the computation ends
+  discard <| IO.mapTask (fun _ => d.reading.modify (·.erase id)) t
+  discard <| IO.wait t
+
+/-- The additive CLI replies use the same read slots, deadlines and snapshot
+pinning as other forge reads. Only the output representation differs. -/
+abbrev CliPaths := IO.Ref (Option (Nat × Option (List (Nat × List String))))
+
+def serveCliRead (d : Daemon) (paths : CliPaths) (c : TCP.Socket.Client) (target : CliRead.Target) : IO Unit := do
+  let some P ← d.pub.get | sendClose c (busy "the store is not loaded yet\n"); return
+  let id ← d.nextId.modifyGet fun n => (n, n + 1)
+  d.reading.modify (·.insert id (← IO.monoMsNow))
+  let rT ← IO.asTask (prio := .dedicated) do
+    if let .log _ := target then return CliRead.reply P.S.st target
+    match P.S.st with
+    | .error _ => return CliRead.reply P.S.st target
+    | .ok st =>
+      -- A generation identifies this exact immutable published snapshot. The
+      -- cache is private to the loaded accept loop and starts empty; entries
+      -- are made only from that generation's live files (`replyPaths_eq`).
+      let fs ← match ← paths.get with
+        | some (gen, fs) =>
+          if gen == P.gen then pure fs else do
+            let fs := Mochi.Forge.Repo.files (Mochi.Forge.LogF.srcH st)
+            paths.set (some (P.gen, fs)); pure fs
+        | none => do
+          let fs := Mochi.Forge.Repo.files (Mochi.Forge.LogF.srcH st)
+          paths.set (some (P.gen, fs)); pure fs
+      return CliRead.replyPaths P.S.st target fs
+  let t := rT.map (prio := .dedicated) fun r => match r with
+    | .ok b => b
+    | .error e => responseB 500 "text/plain" s!"{e}\n".toUTF8
+  -- A sleeping IO task occupies a shared worker for 30 seconds even after
+  -- the read wins. A burst can fill every worker and delay a tiny reply until
+  -- an old timer wakes. The UV timer has the same deadline without a worker.
+  let tmo ← (Std.Async.sleep (.ofNat d.L.readSoftMs.toUInt32.toNat)).toIO
+  let r ← IO.waitAny [t.map some (sync := true), Task.map (x := tmo) (sync := true) (fun _ => none)]
+  match r with
+  | some b => sendCloseB c b
+  | none => sendClose c (busy "the read took too long\n")
   discard <| IO.mapTask (fun _ => d.reading.modify (·.erase id)) t
   discard <| IO.wait t
 
@@ -1481,24 +1573,31 @@ def readOnly (d : Daemon) (c : TCP.Socket.Client) (job : Job) : IO Bool := do
   | _ => return false
 
 /-- One connection. -/
-def handle (d : Daemon) (c : TCP.Socket.Client) : IO Unit := do
+def handle (d : Daemon) (paths : CliPaths) (c : TCP.Socket.Client) : IO Unit := do
   let L := d.L
   let t0 ← IO.monoMsNow
   let some (n, acc) ← readHeadBy L c (t0 + L.headMs) ByteArray.empty
-    | sendClose c (Http.response 400 "text/plain" "bad or slow request head\n".toUTF8.toList)
+    | refuse d c "http" "-" "slow-head" 400 "bad or slow request head\n" (since := t0)
   let some h := Http.parseHead (acc.extract 0 n).toList
-    | sendClose c (Http.response 400 "text/plain" "bad request\n".toUTF8.toList)
+    | refuse d c "http" "-" "bad-head" 400 "bad request\n" (since := t0)
   match checkHead L d.tok h with
-  | .error (code, m) => sendClose c (Http.response code "text/plain" m.toUTF8.toList)
+  | .error (code, m) => refuse d c "http" h.target (headReason code) code m (since := t0)
   | .ok cls =>
     let ran ← withSlot d cls do
       let t1 ← IO.monoMsNow
       let hard := t1 + L.bodyGraceMs + h.contentLength * 1000 / L.bodyRate
-      let some body ← readBodyOr c h.contentLength L.bodyIdleMs hard (acc.extract n acc.size)
-        | pure ()                       -- readBodyOr has answered the refusal
+      let some body ← readBodyOr d c h.target h.contentLength L.bodyIdleMs hard
+          (acc.extract n acc.size) t0
+        | pure ()                       -- readBodyOr has answered and journalled it
+      let receivedAt ← IO.monoMsNow
+      if let some target := CliRead.parse h then
+        let rid ← beginReq d "cli" true
+        serveCliRead d paths c target
+        endReq d rid "cli-read" "answered"
+        return
       if HeadCk.isCkStream h then
         -- a head clone, as a stream of files (`HeadCk.streamFiles_eq`)
-        let some S ← d.snap.get | sendClose c (busy "the store is not loaded yet\n")
+        let some S ← d.snap.get | refuseBusy d c "http" h.target "store-not-loaded" "the store is not loaded yet\n" (since := t0)
         let rid ← beginReq d "headck" true
         let fl ← flatFor d S
         sendCloseB c (HeadCk.ckStreamReplyB S.hollow fl)
@@ -1506,7 +1605,7 @@ def handle (d : Daemon) (c : TCP.Socket.Client) : IO Unit := do
         return
       if HistoriesPR.isGet h then
         -- every live path's full history (`HistoriesPR.text_eq`: `Views.historiesP`), from the index
-        let some S ← d.snap.get | sendClose c (busy "the store is not loaded yet\n")
+        let some S ← d.snap.get | refuseBusy d c "http" h.target "store-not-loaded" "the store is not loaded yet\n" (since := t0)
         let rid ← beginReq d "historiesP" true
         sendCloseB c (HistoriesPR.reply S.st (← rixFor d S))
         endReq d rid "/api/forge/histories-path" "answered"
@@ -1514,14 +1613,14 @@ def handle (d : Daemon) (c : TCP.Socket.Client) : IO Unit := do
       if let some (cid, f, fr, to) := FileAtR.parse h then
         -- a file's lines at a change, for the viewer's expand context (`FileAtR.reply_ok`:
         -- `Forge.Site.fileAtJ`, from the grouped writers of that one file)
-        let some S ← d.snap.get | sendClose c (busy "the store is not loaded yet\n")
+        let some S ← d.snap.get | refuseBusy d c "http" h.target "store-not-loaded" "the store is not loaded yet\n" (since := t0)
         let rid ← beginReq d "fileat" true
         sendCloseB c (FileAtR.reply S.st (← bixgFor d S) cid f fr to)
         endReq d rid "/api/forge/file-at" "answered"
         return
       if HeadCk.isCkGet h then
         -- a head clone: main's checkpoint, from the flattened lines (`HeadCk.ckBody_ok`)
-        let some S ← d.snap.get | sendClose c (busy "the store is not loaded yet\n")
+        let some S ← d.snap.get | refuseBusy d c "http" h.target "store-not-loaded" "the store is not loaded yet\n" (since := t0)
         let rid ← beginReq d "headck" true
         let fl ← flatFor d S
         sendCloseB c (HeadCk.ckReplyB S.hollow fl)
@@ -1531,9 +1630,17 @@ def handle (d : Daemon) (c : TCP.Socket.Client) : IO Unit := do
       -- request); the route keeps the body's version byte, all a reply reads (`renderB_take`)
       let rt := routeB h body
       match reqOfB h body with
-      | none => sendClose c (Http.render rt (.fail ""))
+      | none =>
+        -- a `.now` route answers its own status: the usage line (200), or an
+        -- unknown query (404). The refusals among them get a line too.
+        if let .now code _ _ := rt then
+          if code ≥ 300 then journalRefusal d "http" h.target "unknown-route" code (since := t0)
+        sendClose c (Http.render rt (.fail ""))
       | some (.error m) => sendClose c (Http.render rt (.fail m))
       | some (.ok reqB) =>
+        let decodedAt ← IO.monoMsNow
+        if let .agent (.status ..) inp := reqB then
+          logD s!"status ingress bytes={body.size} files={inp.files.length} body_ms={receivedAt-t1} decode_ms={decodedAt-receivedAt}"
         -- Inspect the supplied bytes before queueing land or resolve. In particular,
         -- this also applies with absent/stale elaborated facts and to dead tactics.
         if let some reply := Mochi.Remote.TextGate.refusalB reqB then
@@ -1548,7 +1655,7 @@ def handle (d : Daemon) (c : TCP.Socket.Client) : IO Unit := do
           let cand : IO.Promise Cand ← IO.Promise.new
           let planMs ← IO.mkRef (0 : Nat)
           let phase ← IO.mkRef ""
-          let memo ← IO.mkRef Mochi.Remote.ReplanCache.empty
+          let memo ← IO.mkRef Mochi.Remote.ReplanViews.empty
           let job : Job := ⟨← wallMs, req, reqB, rt, ← IO.monoMsNow, p, pathRef, cand, planMs, phase, memo⟩
           -- C27-R-readlane: a request that writes nothing commutes with the commit
           -- order (`ReadLane.readOnly_outside_commit`), so it is answered from the
@@ -1580,7 +1687,10 @@ def handle (d : Daemon) (c : TCP.Socket.Client) : IO Unit := do
           let rid ← beginReq d (reqKind req) true (reqWs req)
           serveRead d c rt reqB.toReq
           endReq d rid (reqPath req) "answered"
-    if !ran then sendClose c (busy (if cls == .land then "too many landings queued; retry\n" else "busy; retry\n"))
+    if !ran then
+      refuseBusy d c "http" h.target (if cls == .land then "land-queue-full" else "read-slots-full")
+        (if cls == .land then "too many landings queued; retry\n" else "busy; retry\n")
+        (since := t0)
 
 /-- Enforce the caps the shell alone can: a landing planned too long or
 growing memory too far, or a read running past its hard cap, stops the daemon. -/
@@ -1683,7 +1793,7 @@ def tokenFile (args : List String) : Option String :=
   | _ :: v :: _ => some v
   | _ => none
 
-partial def acceptLoop (d : Daemon) (srv : TCP.Socket.Server) : IO Unit := do
+partial def acceptLoop (d : Daemon) (paths : CliPaths) (srv : TCP.Socket.Server) : IO Unit := do
   let c ← (srv.accept).block
   let ok ← d.load.atomically (m := IO) (β := Bool) do
     match admitConn d.L (← get) with
@@ -1691,11 +1801,11 @@ partial def acceptLoop (d : Daemon) (srv : TCP.Socket.Server) : IO Unit := do
     | none => pure false
   if ok then
     discard <| IO.asTask (prio := .dedicated) do
-      try handle d c catch e => logD s!"connection: {e}"
+      try handle d paths c catch e => logD s!"connection: {e}"
       d.load.atomically (m := IO) (β := Unit) (modify fun ld => { ld with conns := ld.conns - 1 })
   else
     discard <| IO.asTask (prio := .dedicated) (sendClose c (busy "too many connections; retry\n"))
-  acceptLoop d srv
+  acceptLoop d paths srv
 
 /-- Read the clean-boot files as arrays while the store lock is held. The
 pure continuation is the old one (`fastBootArrays_follows`); all failures and
@@ -1756,7 +1866,7 @@ def serve (args : List String) : IO UInt32 := do
   let plan := fun rows kept tab now req S =>
     Mochi.Remote.RepairGate.guardB req S (mkOfResolveCT prov rows kept tab now req S)
   let planMemo := fun memo rows kept tab now req S =>
-    Mochi.Remote.ReplanCache.guarded memo prov rows kept tab now req S
+    Mochi.Remote.ReplanViewsLoaded.guarded memo prov rows kept tab now req S
   let keepMemo := !args.contains "--no-replan-reuse"
   let d : Daemon := { repairRefusals, L := limitsOf args, tok := tok, load, snap, jobs, attempts, child, pub, nextGen, rowsAt, rowsM, nextAttempt, pool, running, plan, planMemo, keepMemo, reading, nextId, active, rix, flat, bix, bixg, prov, flags, kept, tab, writeLane }
   let bootStart ← IO.monoMsNow
@@ -1796,7 +1906,8 @@ def serve (args : List String) : IO UInt32 := do
   srv.bind (.v4 ⟨IPv4Addr.ofParts 127 0 0 1, (parsePort args).toUInt16⟩)
   srv.listen 1024
   logD s!"ready on 127.0.0.1:{parsePort args} (boot {bootMs} ms; hot paths {if d.prov then "on behind the runtime checkers (--hot)" else "off: provenance not verified"}; planning {if d.child then "in children" else "in process"}, pool {poolWhy}, lands {d.L.lands}, commit serial{if d.writeLane then ", a ready batchless candidate may commit ahead of requests still planning (C27-R-writelane)" else ", strict admission order (--no-write-lane)"})"
-  acceptLoop d srv
+  let paths ← IO.mkRef none
+  acceptLoop d paths srv
   unlockStore lock
   return 0
 
@@ -1909,7 +2020,7 @@ def prepareFootprint (ob lb : ByteArray) : IO Mochi.Disk.RdTables := do
   footprintPhase "after scan"
   let dir := ".mochi/footprint"
   IO.FS.createDirAll dir
-  let ix := Mochi.Disk.ixLB ob lb
+  let (locsP, ix) := Mochi.Disk.locsIx ob lb
   footprintPhase "after index"
   unless ← Mochi.Disk.replaceTable s!"{dir}/index" (Mochi.Disk.encIx ix) do
     throw (IO.userError "could not write footprint index")
@@ -1926,6 +2037,20 @@ def prepareFootprint (ob lb : ByteArray) : IO Mochi.Disk.RdTables := do
       ("wc",Mochi.Disk.encTM Mochi.Disk.tabMagic wc)] do
     unless ← Mochi.Disk.replaceTable s!"{dir}/{name}" bytes do
       throw (IO.userError s!"could not write footprint table {name}")
+  let ownersP := Mochi.Disk.ownRowsScan get order
+  let monoSt := Mochi.Disk.monoState get order (true,none)
+  let base := small.storeOrder.size
+  -- the stamp beside the tables: which files they were written from, so the
+  -- next boot opens them instead of folding every change again (`FootStamp`)
+  let st : Mochi.Disk.FootStamp :=
+    { objLen := ob.size, objH := (logHash ob).toNat
+      logLen := lb.size, logH := (logHash lb).toNat
+      ixH := (logHash (Mochi.Disk.encIx (ix.take base))).toNat
+      base := base, buckets := 4096
+      monoB := monoSt.1, monoPrev := monoSt.2, owners := ownersP.toList }
+  unless ← Mochi.Disk.replaceTable s!"{dir}/stamp" (Mochi.Disk.stampB.enc st ByteArray.empty) do
+    throw (IO.userError "could not write the footprint stamp")
+  footprintPhase "stamped tables"
   return {
     objects := om, index := xm
     keyCells := ← Mochi.Disk.Mmap.open s!"{dir}/kc"
@@ -1933,9 +2058,76 @@ def prepareFootprint (ob lb : ByteArray) : IO Mochi.Disk.RdTables := do
     writerIndex := ← Mochi.Disk.Mmap.open s!"{dir}/wi"
     writerCells := ← Mochi.Disk.Mmap.open s!"{dir}/wc"
     buckets := 4096, base := small.storeOrder.size, small
-    locs := Mochi.Disk.objLocs ob
-    owners := Mochi.Disk.ownRowsScan get order
-    mono := Mochi.Disk.monoTexts get order }
+    locs := locsP
+    owners := ownersP
+    mono := monoSt.1 }
+
+/-- How many changes past the base a boot will read as the delta before it
+rebuilds instead: the reads of those changes go through the mapped index one
+change at a time, so the base is rewritten once the tail is this long. -/
+def footDeltaMax : Nat := 4096
+
+/-- **Keep the tables a previous boot wrote** (C31-G7). The stamp beside them
+says which files they were written from; the store files only grow, so when its
+lengths and hashes are still a prefix of these ones, and the index's first
+`base` entries hash as they did and point inside that objects prefix, the
+tables are the writers of the first `base` changes of *this* store
+(`Disk.reuse_written`), and the changes after them are the delta the reads
+already handle (`KeyLsm.writers_split`). The owners rows and the text-order
+state come from the stamp and are extended over the tail only
+(`ownRowsScan_split`, `monoState_split`). Anything that does not match, or a
+tail longer than `footDeltaMax`, answers `none`: the caller rebuilds. -/
+def reuseFootprint (ob lb : ByteArray) : IO (Option Mochi.Disk.RdTables) := do
+  let dir := ".mochi/footprint"
+  try
+    let raw ← IO.FS.readBinFile s!"{dir}/stamp"
+    let some st := Mochi.Disk.stampB.decode raw | return none
+    unless st.covers (fun b => (logHash b).toNat) ob lb do return none
+    footprintPhase "stamp checked"
+    let small ← match Mochi.Foot.bootScan ob lb with
+      | .ok s => pure s
+      | .error e => throw (IO.userError e)
+    footprintPhase "after scan"
+    let order := small.storeOrder.toList
+    if order.length < st.base then return none
+    if order.length - st.base > footDeltaMax then
+      logD s!"footprint tables: {order.length - st.base} changes past their base, over {footDeltaMax}; rebuilding"
+      return none
+    let (locs, ix) := Mochi.Disk.locsIx ob lb
+    unless (logHash (Mochi.Disk.encIx (ix.take st.base))).toNat == st.ixH do
+      logD "footprint tables: the index's covered entries are not the stamped ones; rebuilding"
+      return none
+    unless (ix.take st.base).all (fun x => x.2.1 + x.2.2 ≤ st.objLen) do
+      logD "footprint tables: a covered entry points past the stamped objects; rebuilding"
+      return none
+    unless ← Mochi.Disk.replaceTable s!"{dir}/index" (Mochi.Disk.encIx ix) do return none
+    let om ← Mochi.Disk.Mmap.open objFile
+    let xm ← Mochi.Disk.Mmap.open s!"{dir}/index"
+    let get := Mochi.Disk.changeAtMS om xm
+    let tail := order.drop st.base
+    let owners := (st.owners ++ (Mochi.Disk.ownRowsScan get tail).toList).toArray
+    let monoSt := Mochi.Disk.monoState get tail (st.monoB, st.monoPrev)
+    footprintPhase "extended over the tail"
+    return some {
+      objects := om, index := xm
+      keyCells := ← Mochi.Disk.Mmap.open s!"{dir}/kc"
+      keyBytes := ← Mochi.Disk.Mmap.open s!"{dir}/kb"
+      writerIndex := ← Mochi.Disk.Mmap.open s!"{dir}/wi"
+      writerCells := ← Mochi.Disk.Mmap.open s!"{dir}/wc"
+      buckets := st.buckets, base := st.base, small
+      locs := locs
+      owners := owners
+      mono := monoSt.1 }
+  catch _ => return none
+
+/-- The tables for this boot: the stamped ones when they still describe these
+files, else written again. -/
+def footprintTables (ob lb : ByteArray) : IO Mochi.Disk.RdTables := do
+  match ← reuseFootprint ob lb with
+  | some D =>
+    logD s!"footprint tables: kept the stamped base of {D.base} change(s), {D.small.storeOrder.size - D.base} in the delta"
+    return D
+  | none => prepareFootprint ob lb
 
 /-- The text index contains checked spans of the immutable object prefix.
 Only one decoded object and its numeric rows are live while it is written. -/
@@ -2171,25 +2363,26 @@ def newFootJob (reqB : ReqB) (rt : Http.Route) : IO Job := do
   let cand ← IO.Promise.new
   cand.resolve .unplanned
   return ⟨← wallMs, reqB.light, reqB, rt, ← IO.monoMsNow, answer,
-    ← IO.mkRef "footprint", cand, ← IO.mkRef 0, ← IO.mkRef "", ← IO.mkRef Mochi.Remote.ReplanCache.empty⟩
+    ← IO.mkRef "footprint", cand, ← IO.mkRef 0, ← IO.mkRef "", ← IO.mkRef Mochi.Remote.ReplanViews.empty⟩
 
 /-- HTTP parsing, authorization, admission and text rejection reuse the
 production shell's existing functions. -/
 def handleFoot (d : Daemon) (f : FootRuntime) (c : TCP.Socket.Client) : IO Unit := do
   let t0 ← IO.monoMsNow
   let some (n,acc) ← readHeadBy d.L c (t0+d.L.headMs) .empty
-    | sendClose c (Http.response 400 "text/plain" "bad or slow request head\n".toUTF8.toList)
+    | refuse d c "http" "-" "slow-head" 400 "bad or slow request head\n" (since := t0)
   let some h := Http.parseHead (acc.extract 0 n).toList
-    | sendClose c (Http.response 400 "text/plain" "bad request\n".toUTF8.toList)
+    | refuse d c "http" "-" "bad-head" 400 "bad request\n" (since := t0)
   match checkHead d.L d.tok h with
-  | .error (code,msg) => sendClose c (Http.response code "text/plain" msg.toUTF8.toList)
+  | .error (code,msg) => refuse d c "http" h.target (headReason code) code msg (since := t0)
   | .ok cls =>
     let ran ← withSlot d cls do
       let now ← IO.monoMsNow
       let hard := now+d.L.bodyGraceMs+h.contentLength*1000/d.L.bodyRate
-      let some body ← readBodyOr c h.contentLength d.L.bodyIdleMs hard (acc.extract n acc.size)
-        | pure ()                       -- readBodyOr has answered the refusal
-      let some P ← f.pub.get | sendClose c (busy "the store is not loaded yet\n")
+      let some body ← readBodyOr d c h.target h.contentLength d.L.bodyIdleMs hard
+          (acc.extract n acc.size) t0
+        | pure ()                       -- readBodyOr has answered and journalled it
+      let some P ← f.pub.get | refuseBusy d c "http" h.target "store-not-loaded" "the store is not loaded yet\n" (since := t0)
       if specialFoot h then
         let rid ← beginReq d "footprint-special" true
         serveFootWire d c (fun _ => specialFootReply h P.snapshot)
@@ -2197,7 +2390,12 @@ def handleFoot (d : Daemon) (f : FootRuntime) (c : TCP.Socket.Client) : IO Unit 
         return
       let rt := routeB h body
       match reqOfB h body with
-      | none => sendClose c (Http.render rt (.fail ""))
+      | none =>
+        -- a `.now` route answers its own status: the usage line (200), or an
+        -- unknown query (404). The refusals among them get a line too.
+        if let .now code _ _ := rt then
+          if code ≥ 300 then journalRefusal d "http" h.target "unknown-route" code (since := t0)
+        sendClose c (Http.render rt (.fail ""))
       | some (.error msg) => sendClose c (Http.render rt (.fail msg))
       | some (.ok reqB) =>
         if let some reply := Mochi.Remote.TextGate.refusalB reqB then
@@ -2237,7 +2435,10 @@ def handleFoot (d : Daemon) (f : FootRuntime) (c : TCP.Socket.Client) : IO Unit 
               | none => renderB rt
                 (Mochi.Remote.RdMachine.planKey d.prov P.rows requestTime reqB P.snapshot).reply)
         endReq d rid h.target "answered"
-    unless ran do sendClose c (busy (if cls == .land then "too many landings queued; retry\n" else "busy; retry\n"))
+    unless ran do
+      refuseBusy d c "http" h.target (if cls == .land then "land-queue-full" else "read-slots-full")
+        (if cls == .land then "too many landings queued; retry\n" else "busy; retry\n")
+        (since := t0)
 
 partial def acceptFoot (d : Daemon) (f : FootRuntime) (server : TCP.Socket.Server) : IO Unit := do
   let c ← server.accept.block
@@ -2296,7 +2497,7 @@ def newFootDaemon (args : List String) : IO Daemon := do
   let plan := fun rows kept tab now req S =>
     Mochi.Remote.RepairGate.guardB req S (mkOfResolveCT prov rows kept tab now req S)
   let planMemo := fun memo rows kept tab now req S =>
-    Mochi.Remote.ReplanCache.guarded memo prov rows kept tab now req S
+    Mochi.Remote.ReplanViews.guarded memo prov rows kept tab now req S
   let keepMemo := !args.contains "--no-replan-reuse"
   let d : Daemon := { repairRefusals, L := limitsOf args, tok := tok, load, snap, jobs, attempts, child, pub, nextGen, rowsAt, rowsM, nextAttempt, pool, running, plan, planMemo, keepMemo, reading, nextId, active, rix, flat, bix, bixg, prov, flags, kept, tab, writeLane }
   return {d with L := limitsForPool args (← pool.get)}
@@ -2310,7 +2511,7 @@ def serveFoot (args : List String) : IO UInt32 := do
     let t0 ← IO.monoMsNow
     let (ob,lb) ← bootFootprintArrays
     footprintPhase "checked arrays"
-    let D ← prepareFootprint ob lb
+    let D ← footprintTables ob lb
     footprintPhase "prepared tables"
     let om := D.objects
     let size := om.size
@@ -2390,3 +2591,4 @@ def main (args : List String) : IO UInt32 := do
   | ["flags-table"] => flagsTable
   | "projects" :: rest => projects rest
   | _ => oneShot
+

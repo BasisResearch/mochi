@@ -55,3 +55,26 @@ LEAN_NUM_THREADS=6 nice lake build cold_flags_check
 ```
 
 After building the daemon, `python3 check_cold_calls.py ../../../spec/.lake/build/bin/mochid` verifies both cold-loader shell callers and the linked byte-array/hash replay chain.
+
+## Remaining refresh terms (C27-R-refresh-remaining)
+
+`refresh_rows_hash_profile STORE` decomposes the current byte-array/hash cold
+loader, including separate tree and line cleanliness checks. Its IO boundaries
+change sharing and retention, so its phase totals are diagnostic and are not
+added to the daemon's HTTP measurements.
+
+`tree_reports_check [STORE]` compares the indexed lenient tree and tree-conflict
+list against the original function bodies, including arbitrary malformed op
+sets, duplicate ids, self references, cycles, orphan parents and clashing names.
+The original bodies have separate names so the public csimp replacements cannot
+turn the native differential into two calls to the new code. With a store, it
+also compares the complete head's lists in both execution orders.
+
+```sh
+LEAN_NUM_THREADS=6 nice lake build tree_reports_check refresh_rows_hash_profile
+.lake/build/bin/tree_reports_check /path/to/private/production-copy
+python3 check_tree_calls.py ../../../spec/.lake/build/bin/mochid
+```
+
+See `coord/C27-R-refresh-remaining.md` for the ranked profile, matched HTTP
+replay, proof assumptions and gate results.

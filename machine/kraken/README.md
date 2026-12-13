@@ -1,5 +1,41 @@
 # C27 compiled mmap proofs
 
+## Raw reader foundation
+
+The normal `kraken-check` gate also runs `check_mread.sh`. Run that script
+directly with an optional reader ELF to check another captured build. Its
+default build uses the raw-syscall static flags documented in
+`tools/mread/mread.c`. The reader library imports the existing guarded reads
+from `Mochi.Disk.RTab2Read`.
+
+`read_word_refines` proves the five-byte compiled inner
+word helper returns the existing `rdU64` value in two instructions, given
+eight readable bytes, their bounds and a valid return stack. `MappedBuffer`
+relates the reader's two-word C structure to stable file bytes and has a
+frame theorem. `reader_cell_eq` proves the guarded reader cell agrees with
+the existing mapped-table `cellM` under the signed file-size bound.
+`cell_part_short_refines` proves the five-instruction short-file branch
+returns that guarded cell value for every machine-word index.
+
+The whole-ELF quotation checks both symbol placements and instruction bytes,
+constructs loaded memories, and proves completion, safety and result witnesses
+for these paths. The gate requires 18 library axiom reports and 26 ELF reports,
+all limited to the three standard axioms. It independently checks 40 quoted
+bytes, 13 objdump instruction rows and 46 alternate branch conditions. Negative
+checks also alter bytes, instructions and all index-only LEA address fields.
+The assembly-parser adaptation checks that omitted-base LEA through a parsed
+temporary base, then restores the original absence of a base register.
+
+The pinned proof nightly removed `String.trim`. A compatibility module adds
+the exact existing production definition when the declaration is absent and
+proves its equality with `trimAscii.copy`. `KeyWrite` imports that module.
+Every existing definition and theorem statement is retained.
+
+The checked reader paths assume System V argument and return conventions,
+readable selected RAM and stable executable text. The full bounds-checked
+cell entry, remaining table algorithms, commands, syscalls and inflate remain
+pending. The reader stays in the TCB.
+
 Run `bash machine/kraken/check.sh` from the repository to build the proofs, audit
 axioms, compile `spec/c/mochi_mmap.c`, compare the Lean constants with executable
 ELF bytes, and cross-check instruction boundaries, ASTs and branch targets with

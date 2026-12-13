@@ -312,6 +312,37 @@ required. Its ready line contains `(footprint;`. `--hot` is independent.
 The measurements and remaining compatibility-child costs are recorded in
 `coord/C27-S4-P0-default.md`; its default-on deployment instructions are historical.
 
+**The tables are stamped, and a boot keeps them** (C31-G7). Beside the tables,
+`prepareFootprint` writes `.mochi/footprint/stamp`: the two store files' lengths
+and hashes, how many changes of the store order the tables hold (`base`), the
+bucket count, and the owners rows and text-order state over those changes
+(`Mochi/Disk/FootStamp.lean`). The next boot (`reuseFootprint`) keeps the tables
+when all of that still describes the store: the lengths are still there and the
+covered log and objects prefixes still hash the same, the index's first `base`
+entries hash as they did, and each of those entries points inside the covered
+objects prefix — the last one is checked outright, not assumed. Then
+`Disk.reuse_written` says the kept tables are the tables a rebuild would write
+now, the changes after `base` are read as the delta (`Disk.KeyLsm`), and the
+owners rows and text-order state are extended over those changes only
+(`ownRowsScan_split`, `monoState_split`). Anything that does not match, a tail
+longer than `footDeltaMax` (4,096 changes), or a damaged stamp: the tables are
+rebuilt and stamped again, as before. A damaged *table* is still refused by the
+reader's bounds checks (`Disk.Guard`).
+
+On the Cove copy (16,894 changes, 276 MB of objects) the mapped boot was 104.8 s
+before this: 25 s store scan, 21 s writer map, 24 s writer cells, 21 s locator,
+owners and text order, 6 s text index, 6 s to publish and listen. Two changes:
+the locator and the index now come from one pass over the objects file
+(`Disk.locsIx`; they hashed it twice), which takes a **rebuild** to 82.1 s, and
+a **kept** boot to 63.1 s at 694 MB — the scan, the locator and the index, and
+the text index. The parent stays under Kiran's 1 GB bar throughout. What is left
+to keep: the locator and the index (21 s), which needs the locator's own
+extension lemma, and the text index (8 s), which needs the same stamp treatment
+for `TextIndexWritten`. `tools/foot_reuse_test.sh` checks the daemon end to end:
+every forge read a client can ask for comes back byte for byte the same from a
+rebuilt boot, a kept boot, a kept boot with landings in between, and a boot whose
+footprint directory was deleted.
+
 ### Shape
 
 - **One process.** `mochid serve` listens on 127.0.0.1:7878 (`Std.Async.TCP`; Caddy still terminates TLS and proxies `/api/*`). systemd runs it as `Type=simple` with `Restart=on-failure`, replacing the per-connection socket units. It holds the store lock for its whole life, so no other process writes the store.

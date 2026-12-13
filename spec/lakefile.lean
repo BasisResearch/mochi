@@ -243,3 +243,7 @@ lean_exe itemsprof where
 
 lean_exe replancheck where
   root := `ReplanCheck
+
+/-- Loaded everyday-read phase profiler; forces complete outputs. Not shipped. -/
+lean_exe loadedreadcost where
+  root := `LoadedReadCost

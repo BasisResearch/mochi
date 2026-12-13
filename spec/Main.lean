@@ -1,4 +1,5 @@
 import Mochi.Remote.HeadCkW
+import Mochi.Remote.StatusInput
 import Mochi.Forge.DiffDiskM
 import Mochi.Forge.HeadDiskRun
 import Mochi.Forge.HistDisk
@@ -627,6 +628,15 @@ def agentInputB (cmd : Mochi.Impl.Agent.ACmd) : IO Mochi.Remote.InputB := do
   let now ← Std.Time.Timestamp.now
   return { inp with now := now.toMillisecondsSinceUnixEpoch.toInt.toNat }
 
+/-- Status needs the exact files and base, without constructing the import
+graph or reading gate/capture metadata (`StatusInput.status_eq`). -/
+def statusInputB (ws : String) : IO Mochi.Remote.InputB := do
+  let dir := Mochi.Impl.Agent.wsDir ws
+  unless ← isDirR dir do return {}
+  let base ← readArr (Mochi.Impl.Agent.baseFile dir)
+  let files ← walkB dir []
+  return Mochi.Remote.StatusInput.make files base
+
 /-- The agent commands (C13): one process of the store protocol with `make` =
 `batchOf` of `Agent.runAR` (`runA` with a retry answered with its first
 reply's extra and refresh's sides; `runAR_batch`: the same batch) and no
@@ -715,7 +725,9 @@ def httpPost (url : String) (body : ByteArray) : IO (Except String ByteArray) :=
       h.putStr s!"Authorization: Bearer {t.trimAscii}\n"; h.flush
       pure (some p)
     | none => pure none
-  let args := #["-sS", "--fail-with-body", "-X", "POST", "-H", "Content-Type: application/octet-stream",
+  -- mochid reads the declared body before answering. Do not make curl wait
+  -- for a 100-continue response that this HTTP server does not emit.
+  let args := #["-sS", "--fail-with-body", "-X", "POST", "-H", "Expect:", "-H", "Content-Type: application/octet-stream",
     "--data-binary", "@-"] ++ (match hdr with | some p => #["-H", s!"@{p}"] | none => #[]) ++ #[url]
   try
     let child ← IO.Process.spawn { cmd := "curl", args, stdin := .piped, stdout := .piped, stderr := .piped }
@@ -735,10 +747,23 @@ def httpPost (url : String) (body : ByteArray) : IO (Except String ByteArray) :=
 /-- C31-G6: GET a forge read (`URL/api/forge/Q`) with curl; the body, or an error. Reads need no token. -/
 def forgeGet (url : String) : IO (Except String ByteArray) := do
   try
-    let out ← IO.Process.output { cmd := "curl", args := #["-sS", "--fail-with-body", url] }
+    let out ← IO.Process.output { cmd := "curl", args := #["-sS", "--compressed", "--fail-with-body", url] }
     if out.exitCode = 0 then return .ok out.stdout.toUTF8
     return .error (s!"error: the remote refused or could not be reached ({out.stderr.trimAscii}) {out.stdout.trimAscii}\n" ++
       unreachableHint out.stderr)
+  catch e => return .error s!"error: {e}\n"
+
+/-- The CLI read endpoints can return arbitrary file bytes. Keep stdout binary;
+curl's negotiated HTTP content decoding does not change the response body. -/
+def forgeGetB (url : String) : IO (Except String ByteArray) := do
+  try
+    let child ← IO.Process.spawn { cmd := "curl", args := #["-sS", "--compressed", "--fail-with-body", url], stdout := .piped, stderr := .piped }
+    let errTask ← IO.asTask child.stderr.readToEnd
+    let out ← child.stdout.readBinToEnd
+    let err ← IO.ofExcept errTask.get
+    let code ← child.wait
+    if code == 0 then return .ok out
+    return .error s!"error: the remote refused or could not be reached ({err.trimAscii})\n"
   catch e => return .error s!"error: {e}\n"
 
 /-- A path for a URL: each segment percent-encoded except unreserved characters. -/
@@ -771,6 +796,20 @@ def remoteRead (url : String) (args : List String) : IO (Option UInt32) := do
       | .inr p => some (s!"raw/{urlPath p}", 0)
     | _ => none
   let some (path, n) := q | return none
+  -- Additive endpoints return exactly the existing renderer's output
+  -- (`CliRead.body_eq`). Old servers and unsuccessful reads retain the old
+  -- JSON/error path; --json continues to use that path as well.
+  if !json then
+    let direct := match args with
+      | ["log"] | ["log", "-n", _] => some s!"log/{n}"
+      | ["show", x] => match Mochi.Forge.CliText.showArg x with
+        | .inl c => some s!"change/{c}"
+        | .inr p => some s!"raw/{urlPath p}"
+      | _ => none
+    if let some direct := direct then
+      match ← forgeGetB s!"{base}/api/cli/{direct}" with
+      | .ok b => (← IO.getStdout).write b; return some 0
+      | .error _ => pure ()
   match ← forgeGet s!"{base}/api/forge/{path}" with
   | .error e => (← IO.getStderr).putStr e; return some 1
   | .ok b =>
@@ -983,7 +1022,9 @@ def performAllB (acts : List Mochi.Remote.ActionB) : IO Bool := do
 def remoteAgent (url : String) (cmd : Mochi.Impl.Agent.ACmd) (showAll : Bool := false) : IO UInt32 := do
   -- C31-G5: files as byte arrays and the request written into one buffer
   -- (`encodeAgentB_eq`: the bytes of `encodeReq (.agent cmd inp.toInput)`)
-  let inp ← agentInputB cmd
+  let inp ← match cmd with
+    | .status ws _ => statusInputB ws
+    | _ => agentInputB cmd
   match ← httpPost (Mochi.Remote.endpoint url) (Mochi.Remote.encodeAgentB cmd inp) with
   | .error e => (← IO.getStderr).putStr e; return 1
   | .ok b =>

@@ -42,7 +42,19 @@ case "$s" in *413*) ;; *) fail "landing cap: $s" ;; esac
 # a slow head is cut off at the head deadline
 s=$( (printf 'GET /api HTTP/1.1\r\n'; sleep 2) | nc -w 4 127.0.0.1 $PORT | head -1)
 case "$s" in *400*) ;; *) fail "slow head: $s" ;; esac
-echo "token, size caps, chunked and slow heads: refused"
+# C27-R-refusal-journal: each of those refusals is in the journal, with its
+# status and reason, in the same `request id=` shape an answered request gets.
+# They used to be answered and forgotten, which is why a day of agents hitting
+# 400s left production's journal with nothing in it but two memory caps.
+for want in "status=401 reason=no-token" "status=413 reason=too-large" \
+            "status=411 reason=chunked-body" "status=400 reason=slow-head"; do
+  grep -q "request id=.*$want outcome=refused" daemon.log ||
+    fail "no journal line for '$want' ($(grep -c 'outcome=refused' daemon.log) refusal lines in all)"
+done
+# and the time is the request's own, not zero: the slow head took the head deadline
+grep -qE "request id=.*ms=[1-9][0-9]{2,}.*status=400 reason=slow-head" daemon.log ||
+  fail "the slow head's journal line does not carry how long it took: $(grep 'reason=slow-head' daemon.log)"
+echo "token, size caps, chunked and slow heads: refused, each with a journal line"
 
 # reads beyond the bound get 503, while a landing is still admitted and lands
 pids=
