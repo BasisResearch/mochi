@@ -350,6 +350,38 @@ def reportHunksScan (R : Rd) (src : Mochi.Forge.Repo.Src) (c : Change Mochi.Impl
     | _, _ => []
   (changed, sideH)
 
+/-- Reuse each view's lazy path/content index across the loop. -/
+def reportHunksScanM (R : Rd) (src : Mochi.Forge.Repo.Src) (c : Change Mochi.Impl.R) (r : Report) :
+    List (List String × String) × List (List String × ChangeId × String) :=
+  let wv := view R (some c.id)
+  let wc := lazyCache (Thunk.mk fun _ => wv)
+  let hc := lazyCache (Thunk.mk fun _ => view R none)
+  let confPaths := (r.conflicts.filterMap (keyPath src)).eraseDups
+  let stalePaths := ((r.staleBy.flatMap (·.2)).filterMap (keyPath src)).eraseDups.filter (· ∉ confPaths)
+  let changed := stalePaths.filterMap fun p => do
+    let a ← wc.lookup p
+    let b ← hc.lookup p
+    if a == b then none else some (p, Report.hunks a b)
+  let sideH := r.conflicts.flatMap fun k => match k, keyPath src k with
+    | ["f", n], some p => match n.toNat? with
+      | some f =>
+        let sd := sidesScan R f
+        let own := match sd.find? (·.1 == c.id) with
+          | some (_, b) => some (splitLines b)
+          | none => wc.lookup p
+        match own with
+        | some a => (sd.filter (·.1 != c.id)).map fun (i, b) => (p, i, Report.hunks a (splitLines b))
+        | none => []
+      | none => []
+    | _, _ => []
+  (changed, sideH)
+
+@[csimp] theorem reportHunksScan_eq_M : @reportHunksScan = @reportHunksScanM := by
+  funext R src c r
+  unfold reportHunksScanM
+  simp only [lazyCache_lookup, Thunk.get] <;> rfl
+
+
 
 
 theorem reportHunksScan_eq (R2 : Rd) (c : Change Mochi.Impl.R) (r : Report) :

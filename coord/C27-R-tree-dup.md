@@ -1,6 +1,6 @@
 # C27-R-tree-dup: resolve 699 and admission of an invalid merged tree
 
-codex-s4p2, 2026-12-13. Investigation and proposed policy; **no server gate is integrated or landed**. Lead must receive the acceptance change before a gate landing. Gates/P7 own reconciliation of the existing duplicates from current head.
+codex-s4p2, 2026-12-13. Lead approved the pre-WAL flattenability guard after Gates repaired main. The guard is implemented in `spec/Mochi/Remote/TreeGate.lean` and wired into both HTTP server modes in `spec/Mochid.lean`; validation and landing evidence follows below. The stronger dirty-base repair rule for705 remains a separate proposal requiring lead review.
 
 ## Finding
 
@@ -112,7 +112,7 @@ inode 801705, and creates no replacement named `DroppedW.lean`. This leaves
 801705 as an orphan under a removed directory, explaining that remaining tree
 conflict; it is not another pair from the original fifteen duplicate locations.
 
-The current three tree items have the same removed-parent explanation:
+The three tree items captured during the incident had the same removed-parent explanation:
 
 | Child | Created by | Old parent removed by 705 | Child removed by 705 |
 | --- | ---: | ---: | --- |
@@ -136,9 +136,8 @@ The reported dropped edits follow the same identity replacement:
 
 The line ops of the unseen writer remain in history on their old inode. The
 repair's replacement file uses a new inode, so those old edits no longer appear
-in a live file. The freeze and a fresh complete head are necessary for the
-current reconciliation. No repair or landing was attempted by this worker
-after receiving the freeze context.
+in a live file. Gates subsequently verified the repair and restored dropped edits; the lead
+lifted the freeze. This worker sent no land or resolve during the freeze.
 
 The narrow admission policy below prevents the first valid -> invalid event
 699. It **would not reject 705** while current main was already invalid. It
@@ -162,7 +161,7 @@ All controls report `mismatches 0`. The dangerous case's pre-resolve status alre
 
 The 502 and changed-intent retry did not generate the `.mk` decisions: the same base/file pairing reproduces the object without HTTP. Changing the intent affects retry recognition, but is not needed to explain the fifteen creations.
 
-## Recommended fix: explicit server admission policy
+## Approved fix: explicit server admission policy
 
 Apply the following rule to the **actual merged main tree before the candidate** and the **merged main tree after its entire planned batch**:
 
@@ -172,11 +171,11 @@ allow := !flatten(before).isSome || flatten(after).isSome
 
 If main flattened and the candidate makes flatten fail, return a refusal with **no batch, no server actions and no client workspace writes**. Refuse the entire batch before WAL begin; do not persist even its submit record. Keep the existing planner, snapshot, landing, tree and spec definitions unchanged.
 
-Use a new pure planner wrapper: compute the existing Plan; for a batch replay its objects/records incrementally with `FState.extend` on the supplied snapshot, then apply the tree rule. A batchless plan returns unchanged. Apply the wrapper to all head-changing daemon batches, not just a client's resolve path. Do not check only the candidate's own snapshot: 699's own snapshot passed.
+The approved pure planner wrapper: compute the existing Plan; for a batch replay its objects/records incrementally with `FState.extend` on the supplied snapshot, then apply the tree rule. A batchless plan returns unchanged. Apply the wrapper to land and resolve requests in both HTTP server modes, as authorized by the lead. Other commands retain their existing behavior. Do not check only the candidate's own snapshot: 699's own snapshot passed.
 
 Compute this inside the planner child. Existing publication-generation validation must cover the checked candidate, and stale candidates must be replanned through the same wrapper. Thus the serial commit uses a policy decision about its actual current snapshot. Do not put a long history replay or a new global lock in the commit lane.
 
-A first implementation can replay the small batch generically. A subsequent proved optimization can reuse the post-state already held by the landing planner. The production-copy trace measured twenty before checks in 1,436 ms and twenty after checks in 1,547 ms (about 149 ms combined per pair). One incremental replay of 699's batch plus its after check took 284 ms. Expect roughly **0.36 s** extra for the generic wrapper on this copy, or about **0.15 s** if the post-state is reused. These are shared-host component measurements, not an integrated gate benchmark; measure the integrated wrapper before deployment. No full store load is required per check.
+A first implementation can replay the small batch generically. A subsequent proved optimization can reuse the post-state already held by the landing planner. The production-copy trace measured twenty before checks in 1,436 ms and twenty after checks in 1,547 ms (about 149 ms combined per pair). One incremental replay of 699's batch plus its after check took 284 ms. Expect roughly **0.36 s** extra for the generic wrapper on this copy, or about **0.15 s** if the post-state is reused. These were initial shared-host component estimates; the final compiled guard measurement is recorded below. No full store load is required per check.
 
 Acceptance changes deliberately:
 
@@ -188,9 +187,9 @@ Acceptance changes deliberately:
 
 A client-only precheck is weaker because old clients remain able to trigger this behavior. The client should show the stale base and conflicting new paths in the refusal and direct the worker to a fresh main workspace. Do not silently add unseen changes to dependencies, switch the ancestor under the snapshot, or rewrite metadata: those affect provenance, stale flags, and retry recognition.
 
-## Proof obligations and review-only prototype
+## Policy proof and earlier review prototype
 
-The new policy cannot equal the old planner on **all** inputs: it is intended to reject 699, which the old planner accepts. Do not claim global old-planner equivalence. Existing theorem statements and spec definitions stay unchanged; the policy change needs the lead's explicit review.
+The new policy cannot equal the old planner on **all** inputs: it is intended to reject 699, which the old planner accepts. Do not claim global old-planner equivalence. Existing theorem statements and spec definitions stay unchanged; the lead explicitly approved this acceptance change before integration.
 
 An unintegrated diagnostic `TreeAdmissionDesign` prototype kernel-checks seven lemmas:
 
@@ -202,10 +201,123 @@ An unintegrated diagnostic `TreeAdmissionDesign` prototype kernel-checks seven l
 - `broken_base_permitted`: repair paths are not blocked merely because main is already broken.
 - `identical_tree_permitted`: unchanged tree results pass.
 
-Nine reduction checks cover clean own snapshots whose union conflicts, disjoint additions, repair, unchanged valid trees and unchanged broken trees. The seven lemmas use only `propext`; `no_sorry_text` reports 0. Before landing an implementation, connect its before/after values to `FState.head` and `FState.extend`, prove its full permitted-input Plan equality, prove rejection happens before WAL begin, and retain generation revalidation. Then run the complete daemon/remote/limits gates and compare a production-copy replay. None of that integration is claimed done here.
+Nine reduction checks cover clean own snapshots whose union conflicts, disjoint additions, repair, unchanged valid trees and unchanged broken trees. The seven lemmas use only `propext`; `no_sorry_text` reports 0. The implementation below connects before/after to `FState.head` and `FState.extend`, proves full permitted-input Plan equality and pre-WAL rejection, and retains generation revalidation. Its production-copy replay and integration gates are recorded separately from this earlier prototype.
 
-## Coordination and publication
+## Implementation and validation
 
-C27-R-tree-dup is active as codex-s4p2 in workspace `s4-tree-dup`, created from head 706. The board entry includes the P7 command-sequence request and the decision to report any acceptance-changing gate before landing. Its board-only landing was refused because base 706 has the unrelated conflict `F801705 spec/Mochi/Hot/DroppedW.lean`. No attempt was made to settle another worker's file. The prepared update must be ported onto a fresh usable head and published when that conflict is closed. A later board read returned 503; no retry loop was started. The subsequent one-off conflicts query still lists tree items F801705, F1135024 and F1135111. No land/resolve is being sent during the freeze; the active task object is also saved separately for the reconciliation owner to include in the repaired board.
+The production wrapper `TreeGate.guard` incrementally extends the same
+`FState` held by the supplied snapshot with the complete planned batch. Its
+before/after predicates use the actual merged `headView` and `TreeK.flatten`.
+`guardB` avoids converting workspace byte arrays to lists merely to identify
+the command. The `serve` planner family is wrapped once at construction, so
+forked planning, in-process fallback and stale-generation re-planning use the
+same policy. The one-shot server wraps its existing `planR` before the proved
+process machine receives the plan. No pool sizing, FIFO, admission limits,
+snapshot definition, existing theorem statement or spec definition is edited.
 
-Raw input is the unchanged private production copy `.worker/c27-child-start/integrity-store` (objects SHA256 `cfdd591f08f590d14da60bbcfae45f8ec2cd5ebc4d620c8ecbda804480f1b522`, log `9618bb71e69c3d2cc42ecfdb0d76cceaac0292fced1d38df60ef34780d215d51`). Evidence is in `.worker/c27-tree-dup/evidence.json`, `production-trace-exact.log`, `controls/`, `trace/Trace.lean`, and `trace/Policy.lean`. Runtime sources used by the trace are hash-identical to fresh head 706; the only Mochi-module difference between the cached build and 706 is P7b's diagnostic driver. Only normal Mochi reads/workspace/board operations were used; no direct box file, service or process changes and no gate deployment.
+Refusal names every implicated inode and its last known path, with the
+before-tree path as a fallback, requests **Refresh**, and says nothing was
+changed. A replay failure also fails closed. Already invalid actual main is
+permitted by the narrow policy; this does not certify a dirty-base repair.
+
+Nineteen kernel-checked lemmas include:
+
+- `allows_iff`, `check_eq_old`, `guard_eq_old`: the precise policy and full old
+  Plan equality on admitted inputs.
+- `guard_rejects`, `rejected_has_no_effects`: the entire candidate batch is
+  removed; no submit record, event or workspace action survives.
+- `accepted_preserves_tree`, `after_state`, `guardB_preserves_tree`: an
+  accepted batch from a flattenable main publishes a flattenable result using
+  the daemon's exact `SnapT.after` transition.
+- `rejected_wait`: a batchless refusal takes the reply branch before WAL recv
+  or begin. Existing parallel-plan generation validation is retained.
+- `clashes_nonempty`: an invalid post-tree has implicated inodes to report.
+
+`guardLazy_eq` proves that the legacy wrapper may defer its store load until
+a selected command has a batch, preserving the exact guard value. Reads,
+batchless retries and old refusals avoid that extra load.
+
+The remaining lemmas cover unselected commands, no-batch plans, the original
+broken-main policy, and equivalence of array/request command classification.
+Only `propext`, `Classical.choice` and `Quot.sound` are used. No new assumptions
+are added. The old remote/local equivalence theorems remain exactly as stated
+for the old planners; the new intentionally restrictive wrapper claims exact
+equality only on admitted inputs.
+
+## Final validation on fresh head 729
+
+The approved nineteen-lemma implementation is integrated on acknowledged
+workspace `s4-tree-guard-727`, base729. All554 pre-existing `spec/Mochi`
+modules are byte-identical to that checkout. The only shared shell edits are
+the new import and wrappers at legacy one-shot planning and the central
+serve planner construction. This preserves726's refresh/journal fixes and
+728's proved path caches. Pool sizing, admission and serial commit are unchanged.
+
+Selected batched requests fail closed when current state is unavailable
+(`missing_state_has_no_effects`). P0 owner codex-s4p3 must retain actual state
+for mutations or supply a proved mapped-tree admission adapter; an absent
+`S.st` must not bypass this policy. No-batch plans and reads retain their values.
+
+| Gate or replay | Final result |
+| --- | --- |
+| `nice lake build mochi mochid mogi leanfacts`; default build | PASS,869 and502 jobs |
+| Existing theorem statements / Spec definitions | 7,066 /173 unchanged; meaning_exact=true |
+| Guard axioms | All19 lemmas use only propext, Classical.choice, Quot.sound; no new assumptions |
+| no_sorry_text / TCB | 0;74 entries/91 files clean |
+| Workflow, typed field land, typed board land | PASS |
+| Remote daemon and one-shot | Each42commands, exact stores/events/workspaces/output |
+| Typed resolve; limits | PASS |
+| Daemon default60-edit crash | PASS,63attempts,4randomkills,6quiet cache/restart checks |
+| One-shot default60-edit crash | PASS,129attempts,69kills,5idempotent retries |
+| Both-mode small guard HTTP |16commands, land and resolve refused without effects; normal resolve passes; mismatches0 |
+| Exact persisted699 native replay | Refused all15paths/30inodes; no batch/events/workspace actions; mismatches0 |
+| Fresh-main production-copy HTTP landing | Clean flags; objects/log/base advance; all4checks/mismatches0 |
+
+Exact699 admission took **501ms**, including path diagnostics. Fixture
+preparation plus replay took26.23s wall/24.30s user CPU, peak1,977,496KiB
+(**1.89GiB**, GNU time). The unchanged private source contains original699;
+only a new private output is written. Its before-main is flattenable, its
+candidate own tree is valid, and its old merged result is unflattenable.
+
+The final binary's normal pre699 production-copy HTTP run booted in25.602s;
+landing took8.302s server/10.392s client. Linux wait4 reports largest-process
+peak4,034,756KiB (**3.85GiB**). The all-thread descendant sampler recorded
+4,205,965,312bytes summed RSS; shared pages count separately in each process.
+These are absolute shared-host figures, not a guard speedup claim. The change
+from the preceding111s normal run comes from728's path caches, retained here.
+
+An additional full workspace HTTP699 replay on the initial guard passed all
+14checks: both resolve and land refused all15paths without any object/log/WAL/
+event/workspace changes, then a normal landing passed. Resolve took551.047s
+server and land581.204s, dominated by the old planner and cold flags work.
+The final guard has the same loaded-valid-state policy; it was rechecked via
+the exact699 native batch, both HTTP transports, full-copy normal landing,
+and every integration suite above. The initial optional non-hot replay hit
+existing resource caps and is not counted as a guard success.
+
+## Publication, assumptions and handoff
+
+Claim723 landed on an already conflicted board; its two-space format also
+failed the typed parser.726 repaired the board under a new inode and dropped
+our row. We did not resolve from that old base. The final workspace was
+created from actual head729; only our done row and the new boot-regression
+claim were appended, preserving all208 other task blocks byte-for-byte.
+Lean's actual `readBoard` accepts the210-task result. This landing clears only
+our droppedF1139673 andL723; other owners' flags are left to them.
+
+The shell still relies on its existing trusted I/O and generation-validation
+wiring. The policy's valid-before and replay premises are runtime checks,
+not extra axioms. It intentionally leaves an already-invalid main unchanged
+by this narrow rule. The stronger705 dirty-base/frontier rule is a separate,
+unimplemented proposal for lead review; it is not included in this landing.
+
+Final Linux deployment binary (lead deploys):
+`/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-tree-dup/mochid.tree-guard`
+
+SHA256: `a3df0adcdcd2b0ebcbc8a0ee6b43cea7ff04f6fff29693a190f45b7332f5adcf`.
+
+It is byte-identical to `ws/s4-tree-guard-727/spec/.lake/build/bin/mochid`.
+Portable diagnostics are in `tools/diag/c27-tree-dup`; private raw-copy logs
+and JSON results are under `.worker/c27-tree-dup` (`guard729-*` and
+`guard-727-*`). No production file, service or process changes are performed.
+The next task is C27-R-boot727: diagnose704→727 boot/RSS growth on a copy.

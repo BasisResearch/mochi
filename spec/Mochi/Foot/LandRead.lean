@@ -382,6 +382,20 @@ theorem priorLandingRd_eq {R : Rd} {st : FState} (hR : R.Agrees st)
 def fileAtRd (R : Rd) (get : Path → FRC) (p : List String) : Option (List Bytes) :=
   (linesAtLRd R get (viewLiveRd get) p).map (·.map (·.2))
 
+def readCache (R : Rd) (get : Path → FRC) : FileCache :=
+  let fs := Thunk.mk fun _ => (viewLiveRd get).getD []
+  ⟨fs, PathCache.contents fs (fun f => ((fileLinesARd R (get (fileKey f))).map (·.map BA.entL)).map (·.map (·.2)))⟩
+
+theorem readCache_lookup (R : Rd) (get : Path → FRC) : (readCache R get).lookup = fileAtRd R get := by
+  funext p
+  simp only [readCache, FileCache.lookup, PathCache.contents_eq, Thunk.get, fileAtRd, linesAtLRd]
+  cases viewLiveRd get with
+  | none => rfl
+  | some fs =>
+    simp only [Option.getD_some, Option.bind_some]
+    cases fs.find? (·.2 == p) <;> rfl
+
+
 theorem fileAtRd_eq {R : Rd} {st : FState} (hR : R.Agrees st)
     (v : FView) (hv : v.env = st.env) (ht : v.texts = st.texts) (p : List String) :
     fileAtRd R v.get p = fileAt v p := by
@@ -398,6 +412,13 @@ theorem fileAtRd_eq {R : Rd} {st : FState} (hR : R.Agrees st)
 def viewBytesRd (R : Rd) (get : Path → FRC) (p : List String) : Option Bytes :=
   (fileAtRd R get p).map joinLines
 
+theorem readCacheBytes_eq (R : Rd) (get : Path → FRC) :
+    Agent.cacheBytes (readCache R get) = viewBytesRd R get := by
+  funext p
+  unfold Agent.cacheBytes viewBytesRd
+  rw [readCache_lookup]
+
+
 theorem viewBytesRd_eq {R : Rd} {st : FState} (hR : R.Agrees st)
     (v : FView) (hv : v.env = st.env) (ht : v.texts = st.texts) (p : List String) :
     viewBytesRd R v.get p = viewBytes v p := by
@@ -408,6 +429,13 @@ def viewFieldsRd (R : Rd) (get : Path → FRC) (p : List String) : Option Fields
   match fileAtRd R get p with
   | none => some []
   | some ls => typedFields p (joinLines ls)
+
+theorem readCacheFields_eq (R : Rd) (get : Path → FRC) :
+    Agent.cacheFields (readCache R get) = viewFieldsRd R get := by
+  funext p
+  unfold Agent.cacheFields viewFieldsRd
+  rw [readCache_lookup] <;> rfl
+
 
 theorem viewFieldsRd_eq {R : Rd} {st : FState} (hR : R.Agrees st)
     (v : FView) (hv : v.env = st.env) (ht : v.texts = st.texts) (p : List String) :
@@ -466,6 +494,56 @@ def fieldStatusWithRd (R : Rd) (base main : Path → FRC) (files : WorkspaceB) :
        else if !(Fields.conflictKeys ops).isEmpty then none
        else (mergedText p ops).map (p, ·)
      | none => none)
+
+/-- Reuse each view's lazy path/content index across the loop. -/
+def fieldStatusWithRdM (R : Rd) (base main : Path → FRC) (files : WorkspaceB) :
+    List (List String × List (Fields.Key × Option Fields.Val × Option Fields.Val)) ×
+      List (List String) × List (List String × String) :=
+  -- the board only when both sides changed it: what could conflict (and it is large)
+  let bc := readCache R base
+  let hc := readCache R main
+  let both := fun (p : List String) =>
+    let bb := Agent.cacheBytes bc p
+    (files.lookup p).map ByteArray.toList != bb && Agent.cacheBytes hc p != bb
+  let ps := (typedPathsRd R main files).filter fun p => !isBoard p || both p
+  let opsAt := fun (p : List String) =>
+    match Agent.cacheFields bc p, Agent.cacheFields hc p,
+        (match (files.lookup p).map ByteArray.toList with | none => some [] | some b => typedFields p b) with
+    | some fb, some fh, some fn => some (fb, fh, fn, Fields.hist3 fb fh fn)
+    | _, _, _ => none
+  -- C15d: the board's merge, with two appends to one field merged (C15d-D1 (B):
+  -- `boardMergeA_merged`, `boardMergeA_conflict`, `appendL_spec`)
+  let txt := fun (o : Option Bytes) => boardNL ((o.bind bytesStr).getD "")
+  let boardV := fun (p : List String) =>
+    Fields.Board.boardMergeAText (txt (Agent.cacheBytes bc p)) (txt (Agent.cacheBytes hc p)) (txt ((files.lookup p).map ByteArray.toList))
+  let step := fun (p : List String) =>
+    match opsAt p with
+    | some (_, fh, fn, ops) =>
+      let ks := if isBoard p then
+          (match boardV p with | .conflict ks => ks | _ => []) else Fields.conflictKeys ops
+      if ks.isEmpty then none else some (p, ks.map fun k => (k, Fields.dOf fh k, Fields.dOf fn k))
+    | none => none
+  (ps.filterMap step,
+   ps.filter fun p => (opsAt p).isNone,
+   ps.filterMap fun p =>
+     match opsAt p with
+     | some (fb, fh, fn, ops) =>
+       -- only a path some side changed, and only when its fields merge cleanly
+       if (Fields.diffKeys fb fh).isEmpty && (Fields.diffKeys fb fn).isEmpty then none
+       else if isBoard p then
+         -- the board's merge keeps both sides' orders (`boardMergeA_merged`)
+         match boardV p with
+         | .merged out => some (p, Fields.Board.printBoard out)
+         | _ => none
+       else if !(Fields.conflictKeys ops).isEmpty then none
+       else (mergedText p ops).map (p, ·)
+     | none => none)
+
+@[csimp] theorem fieldStatusWithRd_eq_M : @fieldStatusWithRd = @fieldStatusWithRdM := by
+  funext R base main files
+  unfold fieldStatusWithRdM
+  simp only [readCacheBytes_eq, readCacheFields_eq] <;> rfl
+
 
 set_option maxHeartbeats 2000000 in
 theorem fieldStatusWithRd_eq {R : Rd} {st : FState} (hR : R.Agrees st)
@@ -542,6 +620,19 @@ def buildReadsRd (R : Rd) (inp : Input) (files : WorkspaceB) (on : Option Change
     (rd : List (List String)) : List (List String) :=
   if inp.imports.isEmpty then [] else
   graphReads (parseGraph inp.imports) (builtRootsB (fileAtRd R (baseGetRd R on)) files) rd
+
+/-- Reuse each view's lazy path/content index across the loop. -/
+def buildReadsRdM (R : Rd) (inp : Input) (files : WorkspaceB) (on : Option ChangeId)
+    (rd : List (List String)) : List (List String) :=
+  if inp.imports.isEmpty then [] else
+  let vc := readCache R (baseGetRd R on)
+  graphReads (parseGraph inp.imports) (builtRootsB vc.lookup files) rd
+
+@[csimp] theorem buildReadsRd_eq_M : @buildReadsRd = @buildReadsRdM := by
+  funext R inp files on rd
+  unfold buildReadsRdM
+  simp only [readCache_lookup] <;> rfl
+
 
 theorem buildReadsRd_eq {R : Rd} {st : FState} (hR : R.Agrees st) (hi : st.Inv)
     (inp : Input) (files : WorkspaceB) (on : Option ChangeId) (rd : List (List String)) :

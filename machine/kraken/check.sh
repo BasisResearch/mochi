@@ -67,6 +67,34 @@ text = Path(sys.argv[1]).read_text()
 reports = re.findall(r"^'([^']+)' depends on axioms: \[([^\]]*)\]$", text, re.M)
 reports += [(name, '') for name in re.findall(r"^'([^']+)' does not depend on any axioms$", text, re.M)]
 expected = {
+    'Mochi.Machine.Mmap.externalSelected_iff',
+    'Mochi.Machine.Mmap.IOFinishInputs.complete',
+    'Mochi.Machine.Mmap.external_vex_alloc_io_loaded',
+    'Mochi.Machine.Mmap.external_legacy_alloc_io_loaded',
+    'Mochi.Machine.Mmap.Elf.size_refines_elf',
+    'Mochi.Machine.Mmap.runsWith_safeFor',
+    'Mochi.Machine.Mmap.returns_safeFor',
+    'Mochi.Machine.Mmap.returns_witness',
+    'Mochi.Machine.Mmap.Elf.numeralBytes_get',
+    'Mochi.Machine.Mmap.Elf.numeral_leaf_eq',
+    'Mochi.Machine.Mmap.Elf.numeralBytes_size',
+    'Mochi.Machine.Mmap.Elf.read_some',
+    'Mochi.Machine.Mmap.Elf.read_none',
+    'Mochi.Machine.Mmap.Elf.slice_read',
+    'Mochi.Machine.Mmap.Elf.slice_append',
+    'Mochi.Machine.Mmap.Elf.packed_stored',
+    'Mochi.Machine.Mmap.Elf.valid_stored',
+    'Mochi.Machine.Mmap.Elf.readSlice_length',
+    'Mochi.Machine.Mmap.Elf.readSlice_storage',
+    'Mochi.Machine.Mmap.Elf.locateSymbol_bounds',
+    'Mochi.Machine.Mmap.Elf.headerOK_size',
+    'Mochi.Machine.Mmap.Elf.bytesAt_store',
+    'Mochi.Machine.Mmap.Elf.textMemory_loaded',
+    'Mochi.Machine.Mmap.Elf.symbol_loaded',
+    'Mochi.Machine.Mmap.Elf.symbol_prefix_loaded',
+    'Mochi.Machine.Mmap.Elf.symbol_loads',
+    'Mochi.Machine.Mmap.Elf.u8_refines_elf',
+
     'Mochi.Machine.Mmap.external_map_resources_of_memory',
     'Mochi.Machine.Mmap.ExternalMapResources.call_separate',
     'Mochi.Machine.Mmap.external_vex_alloc_wrap_resources_loaded',
@@ -1135,6 +1163,39 @@ nice "$cc" -shared "$out/mochi_mmap.o" -o "$out/mochi_mmap.so"
 
 check_elf() {
   local elf=$1
+  python3 "$repo/tools/kraken_elf_certificate.py" "$elf" "$out/ElfCertificate.lean"
+  nice "$lake" env lean "$out/ElfCertificate.lean" > "$out/elf-certificate.log" 2>&1 || {
+    cat "$out/elf-certificate.log"
+    return 1
+  }
+  python3 - "$out/elf-certificate.log" <<'PYELF'
+import re
+import sys
+from pathlib import Path
+log = Path(sys.argv[1]).read_text()
+reports = re.findall(r"^'([^']+)' depends on axioms: \[([^\]]*)\]$", log, re.M)
+reports += [(name, '') for name in re.findall(
+    r"^'([^']+)' does not depend on any axioms$", log, re.M)]
+symbols = {
+    'map_foreach', 'map_init', 'map_finalize', 'slice', 'mochi_mmap_open',
+    'mochi_mmap_size', 'mochi_mmap_u8', 'mochi_mmap_u64',
+    'mochi_mmap_slice', 'mochi_mmap_eq', 'mochi_mmap_model',
+}
+expected = {'image_size', 'image_storage', 'u8_count', 'u8_code',
+            'reject_symbol', 'reject_segment', 'reject_offset', 'u8_refines_loaded',
+            'size_count', 'size_code', 'size_refines_loaded',
+            'u8_code_loads', 'u8_safe_loaded', 'u8_complete_loaded',
+            'size_code_loads', 'size_safe_loaded', 'size_complete_loaded'}
+expected |= {name + '_placement' for name in symbols}
+expected = {'Mochi.Machine.Mmap.Elf.Artifact.' + name for name in expected}
+if len(reports) != len(expected) or {name for name, _ in reports} != expected:
+    raise SystemExit('whole-ELF audit did not report every required certificate')
+for name, report in reports:
+    used = {axiom.strip() for axiom in report.split(',') if axiom.strip()}
+    if used - {'propext', 'Classical.choice', 'Quot.sound'}:
+        raise SystemExit(f'unapproved axioms in {name}: {used}')
+print(f'Whole-ELF accessor certificate audit passed ({len(reports)} reports)')
+PYELF
   python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" map_foreach "$out/foreach.bin" \
     --objdump-json "$out/foreach.json"
   nice "$lake" env lean --run CrossCheck.lean map_foreach "$out/foreach.json"

@@ -402,6 +402,58 @@ def fieldStatusB (st : FState) (on : Option ChangeId) (files : WorkspaceB) :
        else (mergedText p ops).map (p, ·)
      | none => none)
 
+/-- The same plan with one shared path/content cache per view. -/
+def fieldStatusBM (st : FState) (on : Option ChangeId) (files : WorkspaceB) :
+    List (List String × List (Fields.Key × Option Fields.Val × Option Fields.Val)) ×
+      List (List String) × List (List String × String) :=
+  let bv := match on with | some n => st.changeView n | none => st.headView
+  let hv := st.headView
+  let bc := fileCache bv
+  let hc := fileCache hv
+  -- the board only when both sides changed it: what could conflict (and it is large)
+  let both := fun (p : List String) =>
+    let bb := cacheBytes bc p
+    (files.lookup p).map ByteArray.toList != bb && cacheBytes hc p != bb
+  let ps := (typedPathsB hv files).filter fun p => !isBoard p || both p
+  let opsAt := fun (p : List String) =>
+    match cacheFields bc p, cacheFields hc p,
+        (match (files.lookup p).map ByteArray.toList with | none => some [] | some b => typedFields p b) with
+    | some fb, some fh, some fn => some (fb, fh, fn, Fields.hist3 fb fh fn)
+    | _, _, _ => none
+  -- C15d: the board's merge, with two appends to one field merged (C15d-D1 (B):
+  -- `boardMergeA_merged`, `boardMergeA_conflict`, `appendL_spec`)
+  let txt := fun (o : Option Bytes) => boardNL ((o.bind bytesStr).getD "")
+  let boardV := fun (p : List String) =>
+    Fields.Board.boardMergeAText (txt (cacheBytes bc p)) (txt (cacheBytes hc p)) (txt ((files.lookup p).map ByteArray.toList))
+  let step := fun (p : List String) =>
+    match opsAt p with
+    | some (_, fh, fn, ops) =>
+      let ks := if isBoard p then
+          (match boardV p with | .conflict ks => ks | _ => []) else Fields.conflictKeys ops
+      if ks.isEmpty then none else some (p, ks.map fun k => (k, Fields.dOf fh k, Fields.dOf fn k))
+    | none => none
+  (ps.filterMap step,
+   ps.filter fun p => (opsAt p).isNone,
+   ps.filterMap fun p =>
+     match opsAt p with
+     | some (fb, fh, fn, ops) =>
+       -- only a path some side changed, and only when its fields merge cleanly
+       if (Fields.diffKeys fb fh).isEmpty && (Fields.diffKeys fb fn).isEmpty then none
+       else if isBoard p then
+         -- the board's merge keeps both sides' orders (`boardMergeA_merged`)
+         match boardV p with
+         | .merged out => some (p, Fields.Board.printBoard out)
+         | _ => none
+       else if !(Fields.conflictKeys ops).isEmpty then none
+       else (mergedText p ops).map (p, ·)
+     | none => none)
+
+@[csimp] theorem fieldStatusB_eq_M : @fieldStatusB = @fieldStatusBM := by
+  funext st on files
+  unfold fieldStatusBM
+  simp only [cacheBytes_eq, cacheFields_eq] <;> rfl
+
+
 theorem fieldStatusB_eq (st : FState) (on : Option ChangeId) (files : WorkspaceB) :
     fieldStatusB st on files = fieldStatus st on files.toW := by
   unfold fieldStatusB fieldStatus

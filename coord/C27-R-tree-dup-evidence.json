@@ -169,16 +169,7 @@
       "broken": false
     }
   ],
-  "board_publication": {
-    "workspace": "s4-tree-dup",
-    "base": 706,
-    "state": "active locally",
-    "landed": false,
-    "reason": "Fresh-head board claim refused: unrelated base conflict F801705 spec/Mochi/Hot/DroppedW.lean. No attempt to settle it.",
-    "latest_read": "GET board returned no file, later503 read timeout; no retry spin.",
-    "freeze": true,
-    "standalone_active_item": ".worker/c27-tree-dup/board-item-C27-R-tree-dup.json"
-  },
+  "board_publication": "Final staged from acknowledged fresh729. All208 other task blocks byte-identical; own done row restored plus boot regression claim, typed readBoard210tasks accepted. Resolves only own droppedF1139673 andL723; no old-base resolution.",
   "diagnostic_source_sha256": {
     "Trace.lean": "cc4c638531033e915948d1dbc736e51bd1beeecf75cba5c9b08e702bfe712cfe",
     "Policy.lean": "b7f117356cfdbf48382fcc3ea456163c289acc923fc3ec7dd0d54ec08556f960"
@@ -245,8 +236,8 @@
       }
     ]
   },
-  "freeze": "No further land/resolve requests. Active board/report publication prepared for current-head reconciliation owner.",
-  "last_updated_utc": "2026-12-13T06:43:31.658353+00:00",
+  "freeze": "Lifted by lead after repair.",
+  "last_updated_utc": "2026-12-13",
   "client_or_server": "Server pure snapshot chooses new inodes; client scan only relative path+ByteArray, with separate base694. Fifteen paths are absent in694, not present; twelve existing copies keepidentities. Dirtybase701 causesintentionalglobalrecreation in705.",
   "current_copy": {
     "objects": "96bb551df899d2110642c71d1c574961787237a5129b82c8ecf63f53fba3bce9",
@@ -258,5 +249,427 @@
     "ObjectCausality.lean": "27ba71d1ea89b6b6b5f7edc6c040797a317ca0c461fe6f7398c6a1abb84cad85",
     "object-causality-final.log": "cefcd41fc76d049df0996fdfad0092f1c00ba8924faaf2a39c1d62d2ba2b6cff"
   },
-  "object_only_trace": "object-causality-final.log; existing cobjB/readFramesB codecs; metadata/ops inspection without full line env"
+  "object_only_trace": "object-causality-final.log; existing cobjB/readFramesB codecs; metadata/ops inspection without full line env",
+  "approval": "Lead explicitly authorized land/resolve pre-WAL preservation guard after Gates repaired main; stronger705policy requires separate review.",
+  "implementation": {
+    "module": "spec/Mochi/Remote/TreeGate.lean",
+    "lemmas": 19,
+    "axioms": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "existing_Mochi_modules_unchanged": 552,
+    "shared_shell_scope": [
+      "import",
+      "legacy oneShot guardLazy",
+      "central serve planner guardB"
+    ],
+    "pool_commit_or_admission_edits": false,
+    "intentional_acceptance_change": "valid actual main -> invalid merged main refused before WAL; invalid actual main unchanged by narrow rule",
+    "missing_state": "selectedbatchedmutationsrefuse; proof missing_state_has_no_effects; P0 must supply actual tree adapter"
+  },
+  "compiled_exact_699_guard": {
+    "mismatches": 0,
+    "guard_ms": 501,
+    "wall_seconds": 26.23,
+    "user_seconds": 24.3,
+    "peak_rss_KiB": 1977496,
+    "before_valid": true,
+    "candidate_own_valid": true,
+    "after_old_batch_valid": false,
+    "guarded_batch": null,
+    "server_events": 0,
+    "workspace_actions": 0,
+    "clashing_paths": 15,
+    "clashing_inodes": 30,
+    "log": ".worker/c27-tree-dup/guard729-exact.log"
+  },
+  "small_http": {
+    "modes": [
+      "daemon",
+      "oneshot"
+    ],
+    "commands": 16,
+    "land_refused": true,
+    "resolve_refused": true,
+    "normal_resolve_passed": true,
+    "no_store_WAL_event_or_workspace_effect_on_refusal": true,
+    "mismatches": 0
+  },
+  "gates": {
+    "base": 729,
+    "existing_Mochi_modules_byte_identical": 554,
+    "build_jobs": 869,
+    "default_build_jobs": 502,
+    "theorem_statements_compared": 7066,
+    "spec_defs_compared": 173,
+    "statements_changed": [],
+    "spec_defs_changed": [],
+    "meaning_exact": true,
+    "guard_lemmas": 19,
+    "axioms": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "new_assumptions": [],
+    "no_sorry_text": 0,
+    "TCB": {
+      "entries": 74,
+      "files": 91
+    },
+    "runtime_suites": [
+      "workflow",
+      "fields-land",
+      "board-land",
+      "remote-daemon",
+      "remote-oneshot",
+      "fields-resolve",
+      "limits",
+      "daemon-crash-default60",
+      "oneshot-crash-default60"
+    ],
+    "binary": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-tree-dup/mochid.tree-guard",
+    "sha256": "a3df0adcdcd2b0ebcbc8a0ee6b43cea7ff04f6fff29693a190f45b7332f5adcf"
+  },
+  "normal_production_copy_http": {
+    "checks": {
+      "normal_workspace": true,
+      "normal_landing": true,
+      "normal_log_advanced": true,
+      "normal_workspace_advanced": true
+    },
+    "mismatches": 0,
+    "clashing_paths": 0,
+    "boot_seconds": 28.646756668575108,
+    "peak_daemon_descendant_rss_bytes": 4110381056,
+    "commands": [
+      {
+        "args": [
+          "workspace",
+          "new",
+          "normal",
+          "--base",
+          "head"
+        ],
+        "exit": 0,
+        "stdout": "workspace normal at ws/normal with 1358 files (base: 698)\n",
+        "stderr": "",
+        "seconds": 3.1390365352854133
+      },
+      {
+        "args": [
+          "land",
+          "--intent",
+          "normal guarded landing",
+          "normal"
+        ],
+        "exit": 0,
+        "stdout": "change 699 submitted\nchange 699 landed\nflags: clean\n",
+        "stderr": "",
+        "seconds": 113.8506591366604
+      }
+    ],
+    "rss_note": "Original sampler follows main-thread children only; sample is a lower bound. Corrected final repeat pending. Native exact699 /usr/bin/time peak is accurate."
+  },
+  "full_http_resolve699": {
+    "checks": {
+      "refused": true,
+      "all15paths": true,
+      "refresh_hint": true,
+      "objects_unchanged": true,
+      "log_unchanged": true,
+      "events_absent": true,
+      "wal_absent_or_empty": true,
+      "workspace_unchanged": true
+    },
+    "mismatches": 0,
+    "client_seconds": 553.5516583584249,
+    "plan_ms": 496804,
+    "cold_flags_ms": 54223,
+    "request_ms": 551047,
+    "binary_sha256": "b22c36e40c6e9286dd0b2778b2150767e5942c7e25dbedebf92adf04180421bd",
+    "final_binary_note": "The final binary changes only the legacy lazy-load wrapper; serve policy unchanged. Final binary tested on native exact699 guard, both-mode small HTTP regression, normal production-copy HTTP land, and all integration suites."
+  },
+  "full_http_land_resolve_normal": {
+    "checks": {
+      "resolve699_refused": true,
+      "resolve699_refresh_hint": true,
+      "resolve699_all_clashing_paths": true,
+      "resolve699_store_unchanged": true,
+      "resolve699_workspace_unchanged": true,
+      "land699_refused": true,
+      "land699_refresh_hint": true,
+      "land699_all_clashing_paths": true,
+      "land699_store_unchanged": true,
+      "land699_workspace_unchanged": true,
+      "normal_workspace": true,
+      "normal_landing": true,
+      "normal_log_advanced": true,
+      "normal_workspace_advanced": true
+    },
+    "mismatches": 0,
+    "clashing_paths": 15,
+    "boot_seconds": 33.370029877871275,
+    "peak_daemon_descendant_rss_bytes": 4992045056,
+    "commands": [
+      {
+        "args": [
+          "resolve",
+          "L694",
+          "--workspace",
+          "replay",
+          "--intent",
+          "guard replay699"
+        ],
+        "exit": 1,
+        "stdout": "",
+        "stderr": "refused: this change would introduce directory-tree conflicts: F794696 tools/remote/capacity_test.py, F794864 tools/site/mochid/memory-max.sh, F794885 tools/site/mochid/memory_test.sh, F795003 machine/kraken/MochiMmap/ClassLoad.lean, F795231 machine/kraken/MochiMmap/ConstructorFrames.lean, F795279 machine/kraken/MochiMmap/ConstructorStore.lean, F795468 machine/kraken/MochiMmap/ConstructorStoreBridge.lean, F795636 machine/kraken/MochiMmap/ExternalLegacyWrap.lean, F795881 machine/kraken/MochiMmap/ExternalObject.lean, F796006 machine/kraken/MochiMmap/ExternalVexWrap.lean, F796204 machine/kraken/MochiMmap/HeartbeatCall.lean, F796253 machine/kraken/MochiMmap/IOErrorFinish.lean, F796327 machine/kraken/MochiMmap/IOFinish.lean, F796448 machine/kraken/MochiMmap/ObjectAllocCode.lean, F796696 machine/kraken/MochiMmap/PairWords.lean, F798554 tools/remote/capacity_test.py, F798722 machine/kraken/MochiMmap/ClassLoad.lean, F798950 machine/kraken/MochiMmap/ConstructorFrames.lean, F798998 machine/kraken/MochiMmap/ConstructorStore.lean, F799187 machine/kraken/MochiMmap/ConstructorStoreBridge.lean, F799355 machine/kraken/MochiMmap/ExternalLegacyWrap.lean, F799600 machine/kraken/MochiMmap/ExternalObject.lean, F799725 machine/kraken/MochiMmap/ExternalVexWrap.lean, F799923 machine/kraken/MochiMmap/HeartbeatCall.lean, F799972 machine/kraken/MochiMmap/IOErrorFinish.lean, F800046 machine/kraken/MochiMmap/IOFinish.lean, F800167 machine/kraken/MochiMmap/ObjectAllocCode.lean, F800415 machine/kraken/MochiMmap/PairWords.lean, F800491 tools/site/mochid/memory-max.sh, F800512 tools/site/mochid/memory_test.sh. Refresh this workspace on current main and retry; nothing was changed\n",
+        "seconds": 553.5516583584249
+      },
+      {
+        "args": [
+          "land",
+          "--intent",
+          "guard replay699 land",
+          "replay"
+        ],
+        "exit": 1,
+        "stdout": "",
+        "stderr": "refused: this change would introduce directory-tree conflicts: F794696 tools/remote/capacity_test.py, F794864 tools/site/mochid/memory-max.sh, F794885 tools/site/mochid/memory_test.sh, F795003 machine/kraken/MochiMmap/ClassLoad.lean, F795231 machine/kraken/MochiMmap/ConstructorFrames.lean, F795279 machine/kraken/MochiMmap/ConstructorStore.lean, F795468 machine/kraken/MochiMmap/ConstructorStoreBridge.lean, F795636 machine/kraken/MochiMmap/ExternalLegacyWrap.lean, F795881 machine/kraken/MochiMmap/ExternalObject.lean, F796006 machine/kraken/MochiMmap/ExternalVexWrap.lean, F796204 machine/kraken/MochiMmap/HeartbeatCall.lean, F796253 machine/kraken/MochiMmap/IOErrorFinish.lean, F796327 machine/kraken/MochiMmap/IOFinish.lean, F796448 machine/kraken/MochiMmap/ObjectAllocCode.lean, F796696 machine/kraken/MochiMmap/PairWords.lean, F798554 tools/remote/capacity_test.py, F798722 machine/kraken/MochiMmap/ClassLoad.lean, F798950 machine/kraken/MochiMmap/ConstructorFrames.lean, F798998 machine/kraken/MochiMmap/ConstructorStore.lean, F799187 machine/kraken/MochiMmap/ConstructorStoreBridge.lean, F799355 machine/kraken/MochiMmap/ExternalLegacyWrap.lean, F799600 machine/kraken/MochiMmap/ExternalObject.lean, F799725 machine/kraken/MochiMmap/ExternalVexWrap.lean, F799923 machine/kraken/MochiMmap/HeartbeatCall.lean, F799972 machine/kraken/MochiMmap/IOErrorFinish.lean, F800046 machine/kraken/MochiMmap/IOFinish.lean, F800167 machine/kraken/MochiMmap/ObjectAllocCode.lean, F800415 machine/kraken/MochiMmap/PairWords.lean, F800491 tools/site/mochid/memory-max.sh, F800512 tools/site/mochid/memory_test.sh. Refresh this workspace on current main and retry; nothing was changed\n",
+        "seconds": 584.1029746606946
+      },
+      {
+        "args": [
+          "workspace",
+          "new",
+          "normal",
+          "--base",
+          "head"
+        ],
+        "exit": 0,
+        "stdout": "workspace normal at ws/normal with 1358 files (base: 698)\n",
+        "stderr": "",
+        "seconds": 3.767493676394224
+      },
+      {
+        "args": [
+          "land",
+          "--intent",
+          "normal guarded landing",
+          "normal"
+        ],
+        "exit": 0,
+        "stdout": "change 699 submitted\nchange 699 landed\nflags: clean\n",
+        "stderr": "",
+        "seconds": 115.84970665629953
+      }
+    ],
+    "rss_note": "Original sampler follows only main-thread children: the reported sum is a partial lower bound, not a complete process-tree peak. Sampler corrected to scan all threads; final normal-copy run repeated with wait4 process HWM."
+  },
+  "normal_final_memory_corrected": {
+    "checks": {
+      "normal_workspace": true,
+      "normal_landing": true,
+      "normal_log_advanced": true,
+      "normal_workspace_advanced": true
+    },
+    "mismatches": 0,
+    "clashing_paths": 0,
+    "boot_seconds": 28.646116487681866,
+    "peak_daemon_descendant_rss_bytes": 4180602880,
+    "commands": [
+      {
+        "args": [
+          "workspace",
+          "new",
+          "normal",
+          "--base",
+          "head"
+        ],
+        "exit": 0,
+        "stdout": "workspace normal at ws/normal with 1358 files (base: 698)\n",
+        "stderr": "",
+        "seconds": 2.9906424898654222
+      },
+      {
+        "args": [
+          "land",
+          "--intent",
+          "normal guarded landing",
+          "normal"
+        ],
+        "exit": 0,
+        "stdout": "change 699 submitted\nchange 699 landed\nflags: clean\n",
+        "stderr": "",
+        "seconds": 122.91449303273112
+      }
+    ],
+    "peak_process_wait4_rss_KiB": 4032672
+  },
+  "board_merge_plan": {
+    "base": 717,
+    "changes_applied": {
+      "718": "exact new C27-R-writelane task, no deletions",
+      "720": [
+        {
+          "task": "C27-S4-P7",
+          "field": "evidence",
+          "writer": 720
+        },
+        {
+          "task": "C27-S4-P7",
+          "field": "detail",
+          "writer": 720
+        },
+        {
+          "task": "C27-S4-P7b",
+          "field": "detail",
+          "writer": 720
+        },
+        {
+          "task": "C27-S4-P7b",
+          "field": "evidence",
+          "writer": 720
+        }
+      ],
+      "723": "own task; staged own implementation completion updates retained"
+    },
+    "tasks": 208,
+    "other_base_task_fields_unchanged": true,
+    "method": "Apply exact forge ins/del deltas; no arbitrary choice between board sides; compare to fresh-head sides before final write."
+  },
+  "v19_exact": {
+    "guard_ms": 521,
+    "wall_seconds": 24.28,
+    "user_seconds": 23.32,
+    "peak_KiB": 1970108,
+    "mismatches": 0
+  },
+  "v19_normal": {
+    "checks": {
+      "normal_workspace": true,
+      "normal_landing": true,
+      "normal_log_advanced": true,
+      "normal_workspace_advanced": true
+    },
+    "mismatches": 0,
+    "clashing_paths": 0,
+    "boot_seconds": 26.008474146015942,
+    "peak_daemon_descendant_rss_bytes": 4211646464,
+    "commands": [
+      {
+        "args": [
+          "workspace",
+          "new",
+          "normal",
+          "--base",
+          "head"
+        ],
+        "exit": 0,
+        "stdout": "workspace normal at ws/normal with 1358 files (base: 698)\n",
+        "stderr": "",
+        "seconds": 2.6487025003880262
+      },
+      {
+        "args": [
+          "land",
+          "--intent",
+          "normal guarded landing",
+          "normal"
+        ],
+        "exit": 0,
+        "stdout": "change 699 submitted\nchange 699 landed\nflags: clean\n",
+        "stderr": "",
+        "seconds": 109.93051992170513
+      }
+    ],
+    "peak_process_wait4_rss_KiB": 4039516
+  },
+  "v19_runtime": {
+    "workflow": "agent workflow: ok",
+    "fields-land": "typed field merges: ok",
+    "board-land": "board typed merge: ok",
+    "remote-daemon": "PASS",
+    "remote-oneshot": "PASS",
+    "fields-resolve": "typed follow-up resolve: ok",
+    "limits": "PASS",
+    "daemon-crash": "PASS: 60 edits, 63 attempts, 4 daemon kills, 0 retries answered with the original change, 6 quiet-point checks (cache = fresh replay; restart = same state); every acknowledged landing present, none twice",
+    "oneshot-crash": "PASS: 60 edits, 132 attempts, 75 mochid processes killed, 6 retries answered with the original change; every acknowledged landing is on the server, none twice"
+  },
+  "concurrent726": "Preserved current729 tree and all554existingMochimodules, including726 refresh/journal and728pathcache; no file recreation from725.",
+  "historical_pre729_gates": {
+    "build": "798jobs passed",
+    "default_build": "502jobs passed",
+    "theorem_statements_compared": 7066,
+    "spec_defs_compared": 173,
+    "statements_changed": [],
+    "spec_defs_changed": [],
+    "meaning_exact": true,
+    "head717_Mochi_modules_byte_identical": 552,
+    "guard_lemmas": 18,
+    "axioms": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "no_sorry_text": 0,
+    "TCB": {
+      "entries": 74,
+      "files": 91
+    },
+    "suites": {
+      "remote_daemon": "42commands, identical stores/workspaces/events/output",
+      "remote_oneshot": "42commands, identical stores/workspaces/events/output",
+      "fields_resolve_remote": "PASS",
+      "limits": "PASS",
+      "daemon_crash": "tools/remote/daemon_crash_test.sh: 104: cannot open kills: No such file\nPASS: 20 edits, 20 attempts, 0 daemon kills, 0 retries answered with the original change, 2 quiet-point checks (cache = fresh replay; restart = same state); every acknowledged landing present, none twice",
+      "oneshot_crash": "PASS: 10 edits, 16 attempts, 6 mochid processes killed, 2 retries answered with the original change; every acknowledged landing is on the server, none twice",
+      "daemon_crash_default": "PASS: 60 edits, 61 attempts, 5 daemon kills, 0 retries answered with the original change, 6 quiet-point checks (cache = fresh replay; restart = same state); every acknowledged landing present, none twice",
+      "oneshot_crash_default": "PASS: 60 edits, 195 attempts, 139 mochid processes killed, 4 retries answered with the original change; every acknowledged landing is on the server, none twice"
+    },
+    "binary": "/data/home/kirancodes/Documents/code/mochi-ws/ws/s4-tree-guard/spec/.lake/build/bin/mochid",
+    "sha256": "a64730145fb7fc71ae474e2d71f8cc3c14808179700544184617895354b31905"
+  },
+  "normal_final729": {
+    "checks": {
+      "normal_workspace": true,
+      "normal_landing": true,
+      "normal_log_advanced": true,
+      "normal_workspace_advanced": true
+    },
+    "mismatches": 0,
+    "clashing_paths": 0,
+    "boot_seconds": 25.601559514179826,
+    "peak_daemon_descendant_rss_bytes": 4205965312,
+    "commands": [
+      {
+        "args": [
+          "workspace",
+          "new",
+          "normal",
+          "--base",
+          "head"
+        ],
+        "exit": 0,
+        "stdout": "workspace normal at ws/normal with 1358 files (base: 698)\n",
+        "stderr": "",
+        "seconds": 2.47615709528327
+      },
+      {
+        "args": [
+          "land",
+          "--intent",
+          "normal guarded landing",
+          "normal"
+        ],
+        "exit": 0,
+        "stdout": "change 699 submitted\nchange 699 landed\nflags: clean\n",
+        "stderr": "",
+        "seconds": 10.392045146785676
+      }
+    ],
+    "peak_process_wait4_rss_KiB": 4034756
+  }
 }

@@ -787,3 +787,57 @@ and finite allocation availability are instantiated for the grown set.
 No instruction or runtime contract changes. Whole-entry completion, the
 remaining constructor resource composition and opaque open/model FFI
 interpretation remain pending. The C shim stays in the TCB.
+
+
+`ElfInput.lean`, `ElfSymbol.lean` and `ElfText.lean` adapt buzzsaw's MIT-licensed
+whole-file byte input and ELF placement method. The input elaborator quotes
+every raw file byte in balanced storage. Each compact leaf holds a
+little-endian numeral. Its checked equality to the original byte-array
+leaf covers every byte and the outside-leaf fallback. Closed kernel certificates check
+its complete storage shape and length, all eleven C function placements,
+section and string-table bounds, and correspondence with the executable
+file-backed PT_LOAD. Python proposes search indexes. Lean checks every
+placement against the same complete input. Attribution and source hashes
+are in LICENSE-buzzsaw and buzzsaw-provenance.json.
+
+`symbol_loads` constructs a finite current-text memory witness.
+`symbol_prefix_loaded` supplies a checked instruction prefix from any current
+text image with the certified placement. `u8_refines_elf` and `size_refines_elf`
+connect that image to the existing total u8 and size refinements at their
+actual relocated symbol addresses. Its map/model representation, Nat ABI, valid
+caller return and current text relation remain explicit. Native loader
+permissions, relocation and runtime symbol binding remain part of the
+hardware/loader interpretation. Whole-entry constructor loading, completion
+and opaque open/model FFI interpretation remain pending.
+
+The gate creates a fresh whole-ELF Lean certificate after compiling the
+exact-flags shared shim and for the captured linked ELF. Each certificate
+checks twenty-eight named standard-axiom reports, including complete literal
+storage, all function placements, exact u8/size bytes, their relocated
+refinements, finite code-loading witnesses, safety for every execution prefix
+and final-state completion witnesses. It also checks rejection of incorrect
+symbol indexes, load indexes and file offsets.
+The existing objdump, target and mutation checks also run on those images.
+The C shim stays in the TCB.
+
+
+`Safety.lean` derives admitted effects for every prefix from each existing
+finite total-correctness proof. It also derives an inhabited final state at
+the caller return through the existing effects witness. The artifact's u8
+and size statements provide code-loading witnesses and pair these safety
+and completion consequences with the exact Lean accessor result. Their
+bounds are twenty-eight and sixteen decoded instructions. Complete constructor
+loading and the opaque open/model FFI connection remain pending.
+
+
+`IOSuccess.lean` collects the existing IO suffix code, standard runtime,
+caller and live-resource premises in `IOFinishInputs`. Its completion proof
+instantiates the earlier twenty-step suffix with the existing selected-memory
+handoff. The selected predicate has a checked equality to that earlier
+inline predicate. Both compiled external allocation/wrapping paths then
+continue through the actual heartbeat, IO allocation and normal return in
+thirty-one VEX or thirty-two legacy C/runtime steps. The result contains
+the nonnull external object, complete header/class words, saved file mapping
+and original caller frame. The supplied per-result inputs contain physical
+code/resource/ABI premises. Whole constructor entry/loading and the opaque
+open/model FFI interpretation remain pending.

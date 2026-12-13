@@ -1,3 +1,4 @@
+import Mochi.Impl.Agent.PathCache
 import Mochi.Fields.Board
 import Mochi.Impl.Agent.Engine
 import Mochi.Impl.Agent.Dropped
@@ -851,6 +852,32 @@ def fileAt (v : FView) (p : List String) : Option (List Bytes) :=
     | none => none
     | some (f, _) => (v.fileLines f).map (·.map (·.2))
 
+/-- Shared lazy path index and contents for a single view. -/
+structure FileCache where
+  paths : Thunk (List (Tree.Inode × List String))
+  values : Thunk (Std.HashMap (List String) (Unit → Option (List Bytes)))
+
+def FileCache.lookup (c : FileCache) (p : List String) : Option (List Bytes) :=
+  PathCache.lookup c.values p
+
+def fileCache (v : FView) : FileCache :=
+  let fs := Thunk.mk fun _ =>
+    let tops := (v.get treePath).treeOps.toList
+    match TreeK.flatten ⟨tops⟩ with
+    | none => []
+    | some t => liveFiles tops t
+  ⟨fs, PathCache.contents fs (fun f => (v.fileLines f).map (·.map (·.2)))⟩
+
+theorem fileCache_lookup (v : FView) : (fileCache v).lookup = fileAt v := by
+  funext p
+  simp only [fileCache, FileCache.lookup, PathCache.contents_eq, Thunk.get, fileAt]
+  cases hf : TreeK.flatten ⟨(v.get treePath).treeOps.toList⟩ with
+  | none => rfl
+  | some t =>
+    dsimp only
+    cases (liveFiles (v.get treePath).treeOps.toList t).find? (·.2 == p) <;> rfl
+
+
 /-- The report's hunks (`Agent/Report.lean`). `changed`: for each stale file
 the landing read that is not conflicted, the hunks from the agent's file to
 `main`'s. `sides`: for each conflicted file, the hunks from the agent's side
@@ -877,6 +904,38 @@ def reportHunks (st : FState) (src : Repo.Src) (c : Change R) (r : Report) :
       | none => []
     | _, _ => []
   (changed, sideH)
+
+/-- The same plan with one shared path/content cache per view. -/
+def reportHunksM (st : FState) (src : Repo.Src) (c : Change R) (r : Report) :
+    List (List String × String) × List (List String × ChangeId × String) :=
+  let wv := st.changeView c.id
+  let wc := fileCache wv
+  let hc := fileCache st.headView
+  let confPaths := (r.conflicts.filterMap (keyPath src)).eraseDups
+  let stalePaths := ((r.staleBy.flatMap (·.2)).filterMap (keyPath src)).eraseDups.filter (· ∉ confPaths)
+  let changed := stalePaths.filterMap fun p => do
+    let a ← wc.lookup p
+    let b ← hc.lookup p
+    if a == b then none else some (p, Report.hunks a b)
+  let sideH := r.conflicts.flatMap fun k => match k, keyPath src k with
+    | ["f", n], some p => match n.toNat? with
+      | some f =>
+        let sd := sides st f
+        let own := match sd.find? (·.1 == c.id) with
+          | some (_, b) => some (splitLines b)
+          | none => wc.lookup p
+        match own with
+        | some a => (sd.filter (·.1 != c.id)).map fun (i, b) => (p, i, Report.hunks a (splitLines b))
+        | none => []
+      | none => []
+    | _, _ => []
+  (changed, sideH)
+
+@[csimp] theorem reportHunks_eq_M : @reportHunks = @reportHunksM := by
+  funext st src c r
+  unfold reportHunksM
+  simp only [fileCache_lookup] <;> rfl
+
 
 /-- The line ops at a key of a grouped change (`lopsAt`). -/
 def lopsIn (g : EMap) : Path → List Lines.Op
@@ -1489,6 +1548,20 @@ def buildReads (inp : Input) (st : FState) (on : Option ChangeId) (rd : List (Li
   let v := match on with | some n => st.changeView n | none => st.headView
   graphReads (parseGraph inp.imports) (builtRoots (fileAt v) inp.files) rd
 
+/-- The same plan with one shared path/content cache per view. -/
+def buildReadsM (inp : Input) (st : FState) (on : Option ChangeId) (rd : List (List String)) :
+    List (List String) :=
+  if inp.imports.isEmpty then [] else
+  let v := match on with | some n => st.changeView n | none => st.headView
+  let vc := fileCache v
+  graphReads (parseGraph inp.imports) (builtRoots vc.lookup inp.files) rd
+
+@[csimp] theorem buildReads_eq_M : @buildReads = @buildReadsM := by
+  funext inp st on rd
+  unfold buildReadsM
+  simp only [fileCache_lookup] <;> rfl
+
+
 /-- A resolve's text reply: the named ids still open, each with what keeps it open
 (the `open` and `open_by` fields `resolveExtra` gives; none for other commands). -/
 def stillOpenLines (xj : List (String × J)) : List Action :=
@@ -1569,6 +1642,17 @@ def viewFields (v : FView) (p : List String) : Option Fields.Fs :=
   | none => some []
   | some ls => typedFields p (joinLines ls)
 
+def cacheFields (c : FileCache) (p : List String) : Option Fields.Fs :=
+  match c.lookup p with
+  | none => some []
+  | some ls => typedFields p (joinLines ls)
+
+theorem cacheFields_eq (v : FView) : cacheFields (fileCache v) = viewFields v := by
+  funext p
+  unfold cacheFields viewFields
+  rw [fileCache_lookup] <;> rfl
+
+
 /-- The typed paths of a landing: those of the workspace and of `main`. -/
 def typedPaths (hv : FView) (files : List (List String × Bytes)) : List (List String) :=
   ((files.map (·.1) ++ ((viewFiles hv).getD []).map (·.1)).filter
@@ -1576,6 +1660,14 @@ def typedPaths (hv : FView) (files : List (List String × Bytes)) : List (List S
 
 /-- A view's bytes at a path (none if the file is not there). -/
 def viewBytes (v : FView) (p : List String) : Option Bytes := (fileAt v p).map joinLines
+
+def cacheBytes (c : FileCache) (p : List String) : Option Bytes := (c.lookup p).map joinLines
+
+theorem cacheBytes_eq (v : FView) : cacheBytes (fileCache v) = viewBytes v := by
+  funext p
+  unfold cacheBytes viewBytes
+  rw [fileCache_lookup]
+
 
 /-- The text of a typed path's merged document, when the typed merge is clean:
 what a resolver has to write. `Lake.printFields` prints the manifest and checks
@@ -1633,6 +1725,58 @@ def fieldStatus (st : FState) (on : Option ChangeId) (files : List (List String 
        else (mergedText p ops).map (p, ·)
      | none => none)
 
+/-- The same plan with one shared path/content cache per view. -/
+def fieldStatusM (st : FState) (on : Option ChangeId) (files : List (List String × Bytes)) :
+    List (List String × List (Fields.Key × Option Fields.Val × Option Fields.Val)) ×
+      List (List String) × List (List String × String) :=
+  let bv := match on with | some n => st.changeView n | none => st.headView
+  let hv := st.headView
+  let bc := fileCache bv
+  let hc := fileCache hv
+  -- the board only when both sides changed it: what could conflict (and it is large)
+  let both := fun (p : List String) =>
+    let bb := cacheBytes bc p
+    files.lookup p != bb && cacheBytes hc p != bb
+  let ps := (typedPaths hv files).filter fun p => !isBoard p || both p
+  let opsAt := fun (p : List String) =>
+    match cacheFields bc p, cacheFields hc p,
+        (match files.lookup p with | none => some [] | some b => typedFields p b) with
+    | some fb, some fh, some fn => some (fb, fh, fn, Fields.hist3 fb fh fn)
+    | _, _, _ => none
+  -- C15d: the board's merge, with two appends to one field merged (C15d-D1 (B):
+  -- `boardMergeA_merged`, `boardMergeA_conflict`, `appendL_spec`)
+  let txt := fun (o : Option Bytes) => boardNL ((o.bind bytesStr).getD "")
+  let boardV := fun (p : List String) =>
+    Fields.Board.boardMergeAText (txt (cacheBytes bc p)) (txt (cacheBytes hc p)) (txt (files.lookup p))
+  let step := fun (p : List String) =>
+    match opsAt p with
+    | some (_, fh, fn, ops) =>
+      let ks := if isBoard p then
+          (match boardV p with | .conflict ks => ks | _ => []) else Fields.conflictKeys ops
+      if ks.isEmpty then none else some (p, ks.map fun k => (k, Fields.dOf fh k, Fields.dOf fn k))
+    | none => none
+  (ps.filterMap step,
+   ps.filter fun p => (opsAt p).isNone,
+   ps.filterMap fun p =>
+     match opsAt p with
+     | some (fb, fh, fn, ops) =>
+       -- only a path some side changed, and only when its fields merge cleanly
+       if (Fields.diffKeys fb fh).isEmpty && (Fields.diffKeys fb fn).isEmpty then none
+       else if isBoard p then
+         -- the board's merge keeps both sides' orders (`boardMergeA_merged`)
+         match boardV p with
+         | .merged out => some (p, Fields.Board.printBoard out)
+         | _ => none
+       else if !(Fields.conflictKeys ops).isEmpty then none
+       else (mergedText p ops).map (p, ·)
+     | none => none)
+
+@[csimp] theorem fieldStatus_eq_M : @fieldStatus = @fieldStatusM := by
+  funext st on files
+  unfold fieldStatusM
+  simp only [cacheBytes_eq, cacheFields_eq] <;> rfl
+
+
 /-- C15b-D1: why a landing is stale on a file it never opened: for each stale path the
 change reached only through imports, a checked import chain from a file it writes
 (`importChain_sound`). -/
@@ -1650,6 +1794,29 @@ def staleVia (inp : Input) (st : FState) (r : Report) : List (List String × Lis
     let qs := (r.staleBy.flatMap (·.2)).eraseDups.filterMap (keyPath src)
     (qs.filter fun q => !roots.contains q && !direct.contains q).filterMap
       fun q => (importChain g roots q).map (q, ·)
+
+/-- The same plan with one shared path/content cache per view. -/
+def staleViaM (inp : Input) (st : FState) (r : Report) : List (List String × List (List String)) :=
+  if inp.imports.isEmpty || Flag.stale ∉ r.flags then [] else
+  match Base.parse inp.base with
+  | none => []
+  | some b =>
+    let v := match (baseOn st b).1 with | some n => st.changeView n | none => st.headView
+    let vc := fileCache v
+    let roots := builtRoots vc.lookup inp.files
+    let direct := parseReads inp.reads
+    let g := parseGraph inp.imports
+    -- the stale keys as paths, from the head's tree only (not the store: `landExtra_thin`)
+    let src := srcWith st []
+    let qs := (r.staleBy.flatMap (·.2)).eraseDups.filterMap (keyPath src)
+    (qs.filter fun q => !roots.contains q && !direct.contains q).filterMap
+      fun q => (importChain g roots q).map (q, ·)
+
+@[csimp] theorem staleVia_eq_M : @staleVia = @staleViaM := by
+  funext inp st r
+  unfold staleViaM
+  simp only [fileCache_lookup] <;> rfl
+
 
 /-- The landing's reply with C15c's typed field verdict reported: the
 conflicted fields per typed path, with both sides' values, as data in the
@@ -2063,6 +2230,19 @@ def wsDiff (mine base : List (List String × Bytes)) : List (List String) × Lis
   ((mine.filter fun (p, b) => match base.lookup p with | some b' => b != b' | none => false).map (·.1),
    (mine.filter fun (p, _) => (base.lookup p).isNone).map (·.1),
    (base.filter fun (p, _) => (mine.lookup p).isNone).map (·.1))
+
+def wsDiffM (mine base : List (List String × Bytes)) : List (List String) × List (List String) × List (List String) :=
+  let mi := PathCache.firstMap mine
+  let bi := PathCache.firstMap base
+  ((mine.filter fun (p, b) => match bi[p]? with | some b' => b != b' | none => false).map (·.1),
+   (mine.filter fun (p, _) => (bi[p]?).isNone).map (·.1),
+   (base.filter fun (p, _) => (mi[p]?).isNone).map (·.1))
+
+@[csimp] theorem wsDiff_eq_M : @wsDiff = @wsDiffM := by
+  funext mine base
+  unfold wsDiffM
+  simp only [PathCache.firstMap_get] <;> rfl
+
 
 /-- `mochi workspace status WS`: the workspace's edits against its base change.
 Prints only (`statusActs_all`). `clean` is true exactly when the files are the

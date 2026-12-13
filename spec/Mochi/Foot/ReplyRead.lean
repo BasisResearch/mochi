@@ -145,6 +145,34 @@ def fileAt (v : View) (p : List String) : Option (List Bytes) :=
     | none => none
     | some (f, _) => (v.lines f).map (·.map (·.2))
 
+def contentLines (lines : Nat → Option (List (Nat × Bytes))) (f : Nat) : Option (List Bytes) :=
+  (lines f).map (·.map (·.2))
+
+def replyCache (v : View) : FileCache :=
+  let fs := Thunk.mk fun _ => match TreeK.flatten ⟨v.tree⟩ with
+    | none => []
+    | some t => liveFiles v.tree t
+  ⟨fs, PathCache.contents fs (contentLines v.lines)⟩
+
+theorem replyCache_lookup (v : View) : (replyCache v).lookup = fileAt v := by
+  funext p
+  simp only [replyCache, FileCache.lookup, PathCache.contents_eq, Thunk.get, fileAt, contentLines]
+  cases TreeK.flatten ⟨v.tree⟩ with
+  | none => rfl
+  | some t =>
+    dsimp only
+    cases (liveFiles v.tree t).find? (·.2 == p) <;> rfl
+
+def lazyCache (v : Thunk View) : FileCache :=
+  let c := Thunk.mk fun _ => replyCache v.get
+  ⟨Thunk.mk (fun _ => c.get.paths.get), Thunk.mk (fun _ => c.get.values.get)⟩
+
+theorem lazyCache_lookup (v : Thunk View) : (lazyCache v).lookup = fileAt v.get := by
+  unfold lazyCache FileCache.lookup PathCache.lookup
+  simp only [Thunk.get]
+  exact replyCache_lookup v.get
+
+
 theorem fileAt_ofView (v : FView) (p : List String) :
     fileAt (ofView v) p = Agent.fileAt v p := rfl
 
@@ -242,6 +270,38 @@ def reportHunks (R : Rd) (src : Mochi.Forge.Repo.Src) (c : Change Mochi.Impl.R) 
       | none => []
     | _, _ => []
   (changed, sideH)
+
+/-- Reuse each view's lazy path/content index across the loop. -/
+def reportHunksM (R : Rd) (src : Mochi.Forge.Repo.Src) (c : Change Mochi.Impl.R) (r : Report) :
+    List (List String × String) × List (List String × ChangeId × String) :=
+  let wv := view R (some c.id)
+  let wc := lazyCache (Thunk.mk fun _ => wv)
+  let hc := lazyCache (Thunk.mk fun _ => view R none)
+  let confPaths := (r.conflicts.filterMap (keyPath src)).eraseDups
+  let stalePaths := ((r.staleBy.flatMap (·.2)).filterMap (keyPath src)).eraseDups.filter (· ∉ confPaths)
+  let changed := stalePaths.filterMap fun p => do
+    let a ← wc.lookup p
+    let b ← hc.lookup p
+    if a == b then none else some (p, Report.hunks a b)
+  let sideH := r.conflicts.flatMap fun k => match k, keyPath src k with
+    | ["f", n], some p => match n.toNat? with
+      | some f =>
+        let sd := sides R f
+        let own := match sd.find? (·.1 == c.id) with
+          | some (_, b) => some (splitLines b)
+          | none => wc.lookup p
+        match own with
+        | some a => (sd.filter (·.1 != c.id)).map fun (i, b) => (p, i, Report.hunks a (splitLines b))
+        | none => []
+      | none => []
+    | _, _ => []
+  (changed, sideH)
+
+@[csimp] theorem reportHunks_eq_M : @reportHunks = @reportHunksM := by
+  funext R src c r
+  unfold reportHunksM
+  simp only [lazyCache_lookup, Thunk.get] <;> rfl
+
 
 
 theorem reportHunks_eq {R : Rd} {st : FState} (h : R.Agrees st) (I : st.Inv)

@@ -286,3 +286,9 @@ import MochiMmap.IOErrorFinish
 import MochiMmap.ObjectAllocReady
 
 import MochiMmap.ErrorAlloc
+
+import MochiMmap.ElfAccessor
+
+import MochiMmap.Safety
+
+import MochiMmap.IOSuccess

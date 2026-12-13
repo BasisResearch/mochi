@@ -47,6 +47,28 @@ def staleViaRead (R : Rd) (inp : Input) (files : WorkspaceB) (r : Report) :
     (qs.filter fun q => !roots.contains q && !direct.contains q).filterMap
       fun q => (importChain g roots q).map (q, ·)
 
+/-- Reuse each view's lazy path/content index across the loop. -/
+def staleViaReadM (R : Rd) (inp : Input) (files : WorkspaceB) (r : Report) :
+    List (List String × List (List String)) :=
+  if inp.imports.isEmpty || Flag.stale ∉ r.flags then [] else
+  match Base.parse inp.base with
+  | none => []
+  | some b =>
+    let v := ReplyRd.view R (baseOnRd R b).1
+    let vc := ReplyRd.lazyCache (Thunk.mk fun _ => v)
+    let roots := builtRootsB vc.lookup files
+    let direct := parseReads inp.reads
+    let g := parseGraph inp.imports
+    let qs := (r.staleBy.flatMap (·.2)).eraseDups.filterMap (keyPath (ReplyRd.src R []))
+    (qs.filter fun q => !roots.contains q && !direct.contains q).filterMap
+      fun q => (importChain g roots q).map (q, ·)
+
+@[csimp] theorem staleViaRead_eq_M : @staleViaRead = @staleViaReadM := by
+  funext R inp files r
+  unfold staleViaReadM
+  simp only [ReplyRd.lazyCache_lookup, Thunk.get] <;> rfl
+
+
 theorem staleViaRead_eq {R : Rd} {s : FState} (hR : R.Agrees s) (I : s.Inv)
     (inp : Input) (files : WorkspaceB) (r : Report) :
     staleViaRead R inp files r = staleViaB inp files s r := by

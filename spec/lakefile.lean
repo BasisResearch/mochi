@@ -219,3 +219,11 @@ lean_exe resolvecostcheck where
 
 lean_exe footcheck_p7b where
   root := `Mochi.Foot.Check.P7b
+
+/-- Path-cache native differential driver, not shipped. -/
+lean_exe pathcachecheck where
+  root := `PathCacheCheck
+
+/-- Fixed production-copy requests and response verification, not shipped. -/
+lean_exe pathcacherequests where
+  root := `PathCacheRequests

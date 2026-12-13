@@ -23,6 +23,20 @@ def buildReadsB (inp : Input) (files : WorkspaceB) (st : FState) (on : Option Ch
   let v := match on with | some n => st.changeView n | none => st.headView
   graphReads (parseGraph inp.imports) (builtRootsB (fileAt v) files) rd
 
+/-- The same plan with one shared path/content cache per view. -/
+def buildReadsBM (inp : Input) (files : WorkspaceB) (st : FState) (on : Option ChangeId) (rd : List (List String)) :
+    List (List String) :=
+  if inp.imports.isEmpty then [] else
+  let v := match on with | some n => st.changeView n | none => st.headView
+  let vc := fileCache v
+  graphReads (parseGraph inp.imports) (builtRootsB vc.lookup files) rd
+
+@[csimp] theorem buildReadsB_eq_M : @buildReadsB = @buildReadsBM := by
+  funext inp files st on rd
+  unfold buildReadsBM
+  simp only [fileCache_lookup] <;> rfl
+
+
 theorem buildReadsB_eq (inp : Input) (files : WorkspaceB) (st : FState) (on : Option ChangeId)
     (rd : List (List String)) : buildReadsB inp files st on rd = buildReads { inp with files := files.toW } st on rd := by
   unfold buildReadsB buildReads
@@ -164,6 +178,29 @@ def staleViaB (inp : Input) (files : WorkspaceB) (st : FState) (r : Report) : Li
     let qs := (r.staleBy.flatMap (·.2)).eraseDups.filterMap (keyPath src)
     (qs.filter fun q => !roots.contains q && !direct.contains q).filterMap
       fun q => (importChain g roots q).map (q, ·)
+
+/-- The same plan with one shared path/content cache per view. -/
+def staleViaBM (inp : Input) (files : WorkspaceB) (st : FState) (r : Report) : List (List String × List (List String)) :=
+  if inp.imports.isEmpty || Flag.stale ∉ r.flags then [] else
+  match Base.parse inp.base with
+  | none => []
+  | some b =>
+    let v := match (baseOn st b).1 with | some n => st.changeView n | none => st.headView
+    let vc := fileCache v
+    let roots := builtRootsB vc.lookup files
+    let direct := parseReads inp.reads
+    let g := parseGraph inp.imports
+    -- the stale keys as paths, from the head's tree only (not the store: `landExtra_thin`)
+    let src := srcWith st []
+    let qs := (r.staleBy.flatMap (·.2)).eraseDups.filterMap (keyPath src)
+    (qs.filter fun q => !roots.contains q && !direct.contains q).filterMap
+      fun q => (importChain g roots q).map (q, ·)
+
+@[csimp] theorem staleViaB_eq_M : @staleViaB = @staleViaBM := by
+  funext inp files st r
+  unfold staleViaBM
+  simp only [fileCache_lookup] <;> rfl
+
 
 theorem staleViaB_eq (inp : Input) (files : WorkspaceB) (st : FState) (r : Report) :
     staleViaB inp files st r = staleVia { inp with files := files.toW } st r := by

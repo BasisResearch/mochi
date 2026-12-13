@@ -1,0 +1,15 @@
+{
+  "source": "fastest-fizzbuzz-gh local checkout, read-only on 2026-12-13",
+  "license": "MIT, Copyright (c) 2026 Kiran Gopinathan",
+  "files": {
+    "FizzBuzz/X64Encoding.lean": "b1ee539183317b7945144dd302f303bf8cfa26890a03c9fd2c3450dba6045afe",
+    "FizzBuzz/StaticELFInput.lean": "fb2c235c4899db826282e9b989d9a26b6a6358560e8e2cb43fa8a13d3119d76b",
+    "FizzBuzz/CarryBytes.lean": "dd2c2a1c72f2879b48aeadf941baedd0d0f67c8fa4f7ec624b5cbe03df978be9",
+    "LICENSE": "d476b6712869c53a243d67d4c2b98b8233846121d9a347a01cb72928f10b73b6"
+  },
+  "adaptations": [
+    "Variable-depth balanced whole-ELF input and bounded stored-byte proofs from X64Encoding and StaticELFInput.",
+    "ELF symbol, section and load-segment checks from CarryBytes, extended for local symbols and ET_DYN.",
+    "Current-text memory witnesses and symbol-to-machine-code loading proofs are new Mochi code."
+  ]
+}

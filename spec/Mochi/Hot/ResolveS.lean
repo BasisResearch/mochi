@@ -562,6 +562,20 @@ def buildReadsS (inp : Input) (st : FState) (on : Option ChangeId) (rd : List (L
   let o := liveOfV v
   graphReads (parseGraph inp.imports) (builtRoots (fileAtL v o) inp.files) rd
 
+/-- The same plan with one shared path/content cache per view. -/
+def buildReadsSM (inp : Input) (st : FState) (on : Option ChangeId) (rd : List (List String)) :
+    List (List String) :=
+  if inp.imports.isEmpty then [] else
+  let v := match on with | some n => st.changeView n | none => st.headView
+  let vc := fileCache v
+  graphReads (parseGraph inp.imports) (builtRoots vc.lookup inp.files) rd
+
+@[csimp] theorem buildReadsS_eq_M : @buildReadsS = @buildReadsSM := by
+  funext inp st on rd
+  unfold buildReadsSM buildReadsS
+  simp only [fileCache_lookup, fileAtL_eq] <;> rfl
+
+
 theorem buildReadsS_eq : @buildReadsS = @buildReads := by
   funext inp st on rd
   unfold buildReadsS buildReads

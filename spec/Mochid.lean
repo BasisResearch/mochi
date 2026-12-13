@@ -1,6 +1,7 @@
 import Mochi.Remote.PullB
 import Mochi.Remote.Http
 import Mochi.Remote.TextGate
+import Mochi.Remote.TreeGate
 import Mochi.Remote.Proc
 import Mochi.Remote.Daemon
 import Mochi.Remote.BootT
@@ -144,7 +145,10 @@ def oneShot : IO UInt32 := do
           | .ok st => .agent (Mochi.Impl.Agent.ACmd.withFlagReads st inp cmd) inp
           | .error _ => req
         | r => r
-      let code ← interp (fun co cl => planR now ck (flagged co cl) co cl) rt pInit
+      let code ← interp (fun co cl =>
+        let r := flagged co cl
+        Mochi.Remote.TreeGate.guardLazy (Mochi.Remote.TreeGate.checkedReq r)
+          ⟨fun _ => Mochi.Impl.Fast.FState.load co cl⟩ (planR now ck r co cl)) rt pInit
       if let some l := lock then unlockStore l
       return code
 
@@ -1478,7 +1482,8 @@ def serve (args : List String) : IO UInt32 := do
   -- loaded.
   let fixedPool := flagNat args "--plan-pool"
   let pool ← IO.mkRef (max 1 (fixedPool.getD 1))
-  let plan := fun rows kept tab => mkOfResolveCT prov rows kept tab
+  let plan := fun rows kept tab now req S =>
+    Mochi.Remote.TreeGate.guardB req S (mkOfResolveCT prov rows kept tab now req S)
   let d : Daemon := { L := limitsOf args, tok := tok, load, snap, jobs, attempts, child, pub, nextGen, rowsAt, rowsM, nextAttempt, pool, running, plan, reading, nextId, active, rix, flat, bix, bixg, prov, flags, kept, tab }
   let _ ← IO.asTask (prio := .dedicated) (worker d dInitT none)
   -- boot (recovery) runs on the worker; serve once the first snapshot is published

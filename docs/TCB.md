@@ -1155,6 +1155,30 @@ registers, and distinguishes the retry checkpoint from the error branch.
 The ambient availability predicate must depend on the preserved RAM and SP.
 The complete constructor and loop invariants remain pending.
 
+`ElfInput.lean` quotes the complete captured ELF bytes. The balanced
+input's stored-byte and bounded-read proofs exclude traversal fallback
+for admitted file positions. Numeral leaves retain the original byte-array
+interpretation through a kernel-checked equality for every index. `ElfSymbol.lean` checks the ELF64 x86-64
+header, bounded symbol/string/section tables, sized function placement
+and executable file-backed PT_LOAD correspondence. Python supplies search
+indexes whose facts are checked in closed Lean certificates. The raw-byte
+quotation and external capture/cross-check remain part of the build-input
+interpretation. MIT attribution and source hashes record the adapted
+buzzsaw infrastructure. `ElfText.lean` constructs a finite code-memory
+witness and derives loaded symbol prefixes from the current text image.
+`ElfAccessor.lean` connects the actual relocated u8 and size entries with
+their existing Lean bodies, including every natural u8 index. `Safety.lean`
+derives admitted effects for every execution prefix and an inhabited final
+state from each finite total-correctness proof. The supplied premises include the
+current text relation, map/model representation, Nat ABI and caller return.
+Native executable permissions, relocation and runtime symbol binding
+remain explicit hardware/loader assumptions. The gate checks twenty-eight
+closed certificate/refinement reports per image with standard axioms,
+including finite code-memory witnesses, explicit safety/completion and
+rejection of incorrect symbol/load indexes and file offsets.
+Whole constructor loads, safety, completion and opaque open/model FFI
+interpretation remain pending. The shim stays in the TCB.
+
 `OpenLoopBytes.lean` retains the entire forty-three- or forty-four-byte open loop
 window and derives every fetched fragment and owned continuation.
 `OpenRetryContext.lean` composes the actual argument moves, open CALL,
@@ -1190,6 +1214,18 @@ interpretation remain supplied. The gate retains the same checked byte
 windows and audits all new statements. Whole-entry constructor composition,
 dynamic selected heap resources and the opaque open/model FFI connection
 remain pending. The shim stays in the TCB.
+
+`IOSuccess.lean` packages the existing IO code, standard runtime, caller
+and live-resource premises as `IOFinishInputs`. Its completion proof uses
+the earlier twenty-step result with the original selected-memory predicate.
+Both complete external allocation/wrapping paths continue through heartbeat,
+IO allocation and normal caller return in thirty-one VEX or thirty-two
+legacy C/runtime steps. The result retains the nonnull external payload,
+complete header/class words, saved file-byte mapping and original caller
+frame. The per-result inputs contain physical code/resource/ABI premises
+and inherit the earlier runtime contracts. Whole constructor entry/loading,
+remaining branch composition and opaque FFI interpretation remain pending.
+The shim stays in the TCB.
 
 `ExternalMapResources` retains the allocator's readable next CALL word and
 fresh heap/stack separation across the complete actual object wrapping.
@@ -1541,6 +1577,12 @@ under ASan and UBSan.
 
 ## Test drivers (not shipped)
 
+`spec/PathCacheCheck.lean` (`pathcachecheck`) compares the original file lookup
+with the shared caches, including the footprint adapters, and checks duplicate,
+missing and empty paths. `spec/PathCacheRequests.lean` (`pathcacherequests`)
+generates fixed refresh/status requests and a replay of the cpfix2 resolve from
+a private store copy, and verifies responses with the original protocol decoder. Both are evidence and do not ship.
+
 `spec/GitTest.lean` (`gittest`), `spec/ImplCheck.lean` (`impl_check`, the
 randomised differential checks), `spec/Prof.lean` (`prof`, phase timings) and
 `spec/LandProf.lean` (`landprof`, the phases of `mochi land`),
@@ -1603,3 +1645,25 @@ the open, mmap and native malloc failure jumps into the common decoder.
 The gate checks each complete route block and rejects every changed byte
 and alternate branch condition. These use the existing decoder and
 instruction semantics. Whole error-branch composition remains pending.
+
+
+## Tree admission (C27-R-tree-dup)
+
+`Mochi/Remote/TreeGate.lean` is kernel-checked policy, not a new trusted
+implementation. Before land or resolve enters WAL, the server's existing
+planner is wrapped with a check of actual main before and after the complete
+batch. A valid main may not become unflattenable. Accepted plans are exactly
+the old plans (`guard_eq_old`); `guardB_preserves_tree` connects accepted
+batches to `SnapT.after`. Refusals have no batch, events or client writes
+(`rejected_has_no_effects`) and take the pre-WAL reply branch (`rejected_wait`).
+The existing shell must use this wrapper both at `oneShot` and at `serve`'s
+central planner construction, including child/fallback/replan paths. The
+existing generation validation still protects the snapshot used for admission.
+No new axioms or foreign functions are introduced. Already broken main is
+outside this narrow preservation rule; stronger dirty-base repair admission
+requires separate review.
+
+Selected batched requests also refuse when no current state can be validated
+(`missing_state_has_no_effects`). A future state-free shell must supply a
+proved tree-only admission adapter, rather than use an absent state to skip
+the policy. Batchless plans and unselected requests retain their old values.
