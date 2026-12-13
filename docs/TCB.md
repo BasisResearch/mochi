@@ -1642,6 +1642,45 @@ open/once/entry composition and the opaque FFI interpretation remain pending.
 Only the exact-flags shared shim and recorded local 795 daemon are captured.
 The shim stays in the TCB.
 
+`StatPrepareRetarget.lean` transports the original two argument moves across the
+composed CPU. The image theorem executes the actual descriptor/stat-buffer
+preparation before the complete fstat, allocation, storage initialization and
+mapping/error return. It retains the original represented result, caller memory
+and external world, with every-prefix safety and final-state witnesses. Current
+Linux images require 410 artifact reports.
+
+The physical continuation carrier contains native ABI/address facts and selected
+storage resources. Native contracts, finite availability, selected RAM/protected
+text, caller stack/TLS and error-footprint stability remain explicit. Open/retry,
+once/entry and the opaque FFI interpretation remain pending. Captures cover the
+exact-flags shared shim and recorded local 795 daemon. The shim stays in the TCB.
+
+`OpenRetarget.lean`, `OpenReturns.lean` and `EntryHeaderInputs.lean` compose the
+whole fetched VEX constructor in one CPU. The ELF instance executes the entry,
+warm/cold once outcomes, compiled initializer, string-tag preparation, open/EINTR
+loop, fstat, malloc, empty/nonempty mapping and represented mapping/error IO
+return. It preserves the selected original caller memory and the exact consumed
+open-response index. Safety covers every reply stream. Completion and a final
+state witness require a finite EINTR prefix. The normal gate requires 450
+standard-axiom artifact reports for each current Linux image.
+
+Continuation carriers contain selected physical/native resources. The checker
+derives all C bytes, C targets and C-step equations. Once dispatch and resumption
+retain their original native-only transition because the CPU is equal outside
+the checked shim spans. Native ABI contracts, finite native availability, chosen
+RAM, protected text, stack/TLS, error-footprint stability and mapping snapshot
+conditions remain explicit. Runtime representation realization and the opaque
+FFI interpretation remain pending. Captures cover the exact-flags shared shim
+and recorded local 795 daemon. The C shim stays in the TCB.
+
+`ConstructorRepresentation.lean` derives the existing accessor `Represents`
+relation from a successful physical constructor return, logical snapshot equality,
+descriptor-length agreement and the Linux signed-size bound. The representation
+survives later writes that retain the external object, native storage and mapped
+payload bytes. This supplies the constructor-to-accessor memory connection.
+The logical interpretation of the opaque FFI value remains an explicit pending
+boundary, and the C shim stays in the TCB.
+
 `IOSuccess.lean` packages the existing IO code, standard runtime, caller
 and live-resource premises as `IOFinishInputs`. Its completion proof uses
 the earlier twenty-step result with the original selected-memory predicate.
@@ -2251,3 +2290,8 @@ optimization; it introduces no additional trusted assumption.
 `noTreeReplyRd_eq` identifies the mapped forge HTTP root guard with the loaded
 `Flat.noTreeReply` under the existing reader agreement. Both shells reject the
 same tree-dependent forge queries when main has no flattening.
+
+`checkedSharedKeys_eq` is an unconditional equality to the existing native
+landing certificate path. It constructs one snapshot object and virtual result
+and reuses them in the unchanged action, append and retry checks; it does not
+remove a check or add a trusted assumption.

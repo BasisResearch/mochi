@@ -39,3 +39,19 @@ and unchanged objects/log SHA256s. Do not add component times from separate
 profiled runs, count `queue_ms` as FIFO waiting, or count boot as request time.
 See `coord/C27-R-refresh-planterms.md` and its machine evidence for the exact
 binaries, inputs, results and remaining scope.
+
+
+The cold flags follow-up is [C27-R-refresh-coldflags](../../../coord/C27-R-refresh-coldflags.md). `cold_flags_check`
+compares the original and byte-array/hash loaders on valid concurrent edits,
+duplicate objects/records, missing objects, undecodable frames and every byte
+truncation of a small store (errors, flags, checkpoint encoding and record log).
+The unconditional `loadRowsHashB_eq` additionally covers all internal state
+fields, errors, byte strings and row ordering. Run:
+
+```sh
+cd tools/diag/c27-refresh-profile
+LEAN_NUM_THREADS=6 nice lake build cold_flags_check
+.lake/build/bin/cold_flags_check
+```
+
+After building the daemon, `python3 check_cold_calls.py ../../../spec/.lake/build/bin/mochid` verifies both cold-loader shell callers and the linked byte-array/hash replay chain.

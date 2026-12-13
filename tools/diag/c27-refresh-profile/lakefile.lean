@@ -8,3 +8,6 @@ lean_exe snapshot_keys_profile where
   root := `SnapshotKeys
 lean_exe open_projection_check where
   root := `OpenCheck
+
+lean_exe cold_flags_check where
+  root := `ColdFlagsCheck

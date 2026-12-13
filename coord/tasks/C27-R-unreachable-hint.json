@@ -1,0 +1,20 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-unreachable-hint",
+  "title": "An unreachable server sent agents to investigate by hand what the retry protocol already guarantees: 26 mentions of 502 in one day's notes",
+  "owner": "tests",
+  "state": "done",
+  "blocked_on": "",
+  "dep": [
+   "C27-R-resolve-read-400"
+  ],
+  "crit": false,
+  "done_when": "the hint after an unreachable remote says which of the two happened and that the same command can simply be run again, with a test for each.",
+  "detail": "tests 2026-12-13, picked by counting rather than guessing: across every agent's notes for the day, `502` appears **26 times**, against 6 for the body refusal of C27-R-resolve-read-400, so it is the client-facing error the fleet hits most. The old hint said the server may be restarting and then told the agent to check `workspace status` and `conflicts` to work out whether a landing had gone through -- and the notes show them doing exactly that, by hand, every time: 'Read only mochi log after 502', 'No-edit L728 request failed HTTP 502; checked workspace', 'Latest preland status main WS got 502 likely restart', and one warning 'do NOT blindly retry land'. But `tools/remote/retry_test.sh` already guarantees the opposite: a landing whose reply was lost, retried with the workspace as it was, **lands nothing, prints the original reply and exits with the original code**, remotely through mochid included. What was lost is the reply, not the workspace. Done in 918 (stale flag closed by 921): the hint says that, and tells the two situations apart, because they are not the same -- a server that never answered (curl (7), or 502/503/504 from Caddy while mochid restarts) almost certainly did not apply the request, while a connection that dropped mid-exchange (curl (52) 'Empty reply from server', (56)) may have. Both end with run it again, it is an idempotent retry, and both keep the lead's rule in view: a reply that ARRIVED saying conflicted or stale is not this case and is settled with `mochi refresh` and `mochi resolve`, never by sending the same request again -- which is how 848 came to be landed twice. Verified on all three: nothing listening, a stub answering 502, and a stub that closes without replying. New remote_test assertions for each, extending the unreachable-remote check that previously asserted only the exit code; against head without the change it fails with 'no server, hint:' and the old text. Only spec/Main.lean and the test change -- Main.lean is the shell and sits outside spec_statements.sh's module set (it builds Mochi and Mochi/**), so there is nothing for it to compare and no theorem or definition is touched. no_sorry_text 0, tcb_files_check ok, board.py check ok, and remote_test, limits_test, retry_test, daemon_crash_test and agent_workflow_test all pass.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "changes 918 + 921. spec/Main.lean (unreachableHint); tools/remote_test.sh; notes-tests.md.",
+  "ord": 2350
+ }
+]

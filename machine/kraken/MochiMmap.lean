@@ -389,3 +389,8 @@ import MochiMmap.MmapPhaseReturns
 import MochiMmap.PrefixInputs
 import MochiMmap.MapInitReturns
 import MochiMmap.AllocationStatReturns
+import MochiMmap.StatPrepareRetarget
+import MochiMmap.OpenRetarget
+import MochiMmap.OpenReturns
+import MochiMmap.EntryHeaderInputs
+import MochiMmap.ConstructorRepresentation

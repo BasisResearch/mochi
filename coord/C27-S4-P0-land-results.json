@@ -1,0 +1,342 @@
+{
+  "source_base": 897,
+  "binary_sha256": "52e451e7d6052fda1b31a45aea19197921b4ff60a9dc331af7cb05252914a69a",
+  "binary_path": "/data/home/kirancodes/Documents/code/mochi-ws/ws/s4p0-speed/.lake/shared-next/bin/mochid",
+  "default": "loaded",
+  "primary_four_rows_gate_met": true,
+  "default_ready": false,
+  "comparisons": {
+    "checks": 3827,
+    "mismatches": 0,
+    "differences": []
+  },
+  "requests": [
+    {
+      "args": [
+        "workspace",
+        "new",
+        "bench",
+        "--base",
+        "head"
+      ],
+      "loaded_seconds": 5.031,
+      "mapped_seconds": 3.471,
+      "ratio": 0.6899,
+      "loaded_parent_peak_kB": 4746512,
+      "mapped_parent_peak_kB": 902236
+    },
+    {
+      "args": [
+        "workspace",
+        "status",
+        "bench"
+      ],
+      "loaded_seconds": 12.678,
+      "mapped_seconds": 5.504,
+      "ratio": 0.4341,
+      "loaded_parent_peak_kB": 4746512,
+      "mapped_parent_peak_kB": 922836
+    },
+    {
+      "args": [
+        "land",
+        "--agent",
+        "c27-s4-p0-bench",
+        "--intent",
+        "scratch Cove timing",
+        "bench"
+      ],
+      "loaded_seconds": 18.532,
+      "mapped_seconds": 13.312,
+      "ratio": 0.7183,
+      "loaded_parent_peak_kB": 4746512,
+      "mapped_parent_peak_kB": 936344
+    },
+    {
+      "args": [
+        "workspace",
+        "status",
+        "bench"
+      ],
+      "loaded_seconds": 12.47,
+      "mapped_seconds": 6.201,
+      "ratio": 0.4973,
+      "loaded_parent_peak_kB": 4746512,
+      "mapped_parent_peak_kB": 954940
+    },
+    {
+      "args": [
+        "workspace",
+        "new",
+        "after",
+        "--base",
+        "head"
+      ],
+      "loaded_seconds": 5.002,
+      "mapped_seconds": 8.119,
+      "ratio": 1.6232,
+      "loaded_parent_peak_kB": 4746512,
+      "mapped_parent_peak_kB": 954940
+    },
+    {
+      "args": [
+        "workspace",
+        "new",
+        "stale",
+        "--base",
+        "16894"
+      ],
+      "loaded_seconds": 41.332,
+      "mapped_seconds": 17.173,
+      "ratio": 0.4155,
+      "loaded_parent_peak_kB": 5706176,
+      "mapped_parent_peak_kB": 1929152
+    }
+  ],
+  "primary_parent_peak_kB": {
+    "loaded": 4746512,
+    "mapped": 954940
+  },
+  "six_requests_parent_peak_kB": {
+    "loaded": 5706176,
+    "mapped": 1929152
+  },
+  "cold_refresh": {
+    "completed": false,
+    "only_loaded_arm_attempted": true,
+    "stopped_owned_scratch_daemon": true,
+    "parent_peak_kB": 14718704,
+    "cause": "No .mochi-flags in source copy; rowsFor calls list-byte loadRows in parent before planner child.",
+    "note": "No seven-request success or warm refresh timing claim. Owned by codex-s4p2 under C27-R-refresh-coldflags."
+  },
+  "integration": [
+    {
+      "mode": "default",
+      "test": "remote",
+      "exit": 0,
+      "seconds": 2.515
+    },
+    {
+      "mode": "default",
+      "test": "retry",
+      "exit": 0,
+      "seconds": 0.656
+    },
+    {
+      "mode": "default",
+      "test": "crash60",
+      "exit": 0,
+      "seconds": 8.492
+    },
+    {
+      "mode": "default",
+      "test": "limits",
+      "exit": 0,
+      "seconds": 18.545
+    },
+    {
+      "mode": "footprint",
+      "test": "remote",
+      "exit": 0,
+      "seconds": 2.225
+    },
+    {
+      "mode": "footprint",
+      "test": "retry",
+      "exit": 0,
+      "seconds": 0.597
+    },
+    {
+      "mode": "footprint",
+      "test": "crash60",
+      "exit": 0,
+      "seconds": 8.731
+    },
+    {
+      "mode": "footprint",
+      "test": "limits",
+      "exit": 0,
+      "seconds": 20.638
+    },
+    {
+      "mode": "default-hot",
+      "test": "remote",
+      "exit": 0,
+      "seconds": 2.496
+    },
+    {
+      "mode": "default-hot",
+      "test": "retry",
+      "exit": 0,
+      "seconds": 0.651
+    },
+    {
+      "mode": "default-hot",
+      "test": "crash60",
+      "exit": 0,
+      "seconds": 7.86
+    },
+    {
+      "mode": "default-hot",
+      "test": "limits",
+      "exit": 0,
+      "seconds": 17.629
+    },
+    {
+      "mode": "footprint-hot",
+      "test": "remote",
+      "exit": 0,
+      "seconds": 2.246
+    },
+    {
+      "mode": "footprint-hot",
+      "test": "retry",
+      "exit": 0,
+      "seconds": 0.619
+    },
+    {
+      "mode": "footprint-hot",
+      "test": "crash60",
+      "exit": 0,
+      "seconds": 7.826
+    },
+    {
+      "mode": "footprint-hot",
+      "test": "limits",
+      "exit": 0,
+      "seconds": 23.54
+    }
+  ],
+  "statement_gate": {
+    "theorems_added": 2,
+    "theorems": 7894,
+    "statements_changed": 0,
+    "spec_defs_changed": 0,
+    "spec_defs": 173,
+    "ok": true,
+    "meaning_exact": true,
+    "meaning_changed": 0,
+    "approved_changed": 0
+  },
+  "axiom_capstones": 39,
+  "text_found": 0,
+  "tcb": {
+    "entries": 74,
+    "files": 92
+  },
+  "limitations": [
+    "Shared-host single pair, own proof/test jobs finished first.",
+    "Post-land head checkout ratio1.6232 and old-tip mapped parent1929152kB block default; gates owns the read follow-up.",
+    "Only the first six requests completed; the seventh cold-flags loaded refresh was stopped.",
+    "Bounded request children excluded from parent peaks."
+  ],
+  "head_revalidation": {
+    "head": 905,
+    "binary_path": "/data/home/kirancodes/Documents/code/mochi-ws/ws/s4p0-speed/.lake/shared-next/head905/bin/mochid",
+    "binary_sha256": "9e665ed38fb5bbb20cac08a2a73cdc954189ff3fe08c60e1cd1c781e5d5165d1",
+    "native_jobs": 999,
+    "integration": [
+      {
+        "mode": "default",
+        "test": "remote",
+        "exit": 0,
+        "seconds": 8.402
+      },
+      {
+        "mode": "default",
+        "test": "retry",
+        "exit": 0,
+        "seconds": 1.37
+      },
+      {
+        "mode": "default",
+        "test": "crash60",
+        "exit": 0,
+        "seconds": 9.525
+      },
+      {
+        "mode": "default",
+        "test": "limits",
+        "exit": 0,
+        "seconds": 17.994
+      },
+      {
+        "mode": "footprint",
+        "test": "remote",
+        "exit": 0,
+        "seconds": 5.494
+      },
+      {
+        "mode": "footprint",
+        "test": "retry",
+        "exit": 0,
+        "seconds": 0.619
+      },
+      {
+        "mode": "footprint",
+        "test": "crash60",
+        "exit": 0,
+        "seconds": 8.907
+      },
+      {
+        "mode": "footprint",
+        "test": "limits",
+        "exit": 0,
+        "seconds": 19.078
+      },
+      {
+        "mode": "default-hot",
+        "test": "remote",
+        "exit": 0,
+        "seconds": 5.674
+      },
+      {
+        "mode": "default-hot",
+        "test": "retry",
+        "exit": 0,
+        "seconds": 0.669
+      },
+      {
+        "mode": "default-hot",
+        "test": "crash60",
+        "exit": 0,
+        "seconds": 8.084
+      },
+      {
+        "mode": "default-hot",
+        "test": "limits",
+        "exit": 0,
+        "seconds": 17.861
+      },
+      {
+        "mode": "footprint-hot",
+        "test": "remote",
+        "exit": 0,
+        "seconds": 5.438
+      },
+      {
+        "mode": "footprint-hot",
+        "test": "retry",
+        "exit": 0,
+        "seconds": 0.609
+      },
+      {
+        "mode": "footprint-hot",
+        "test": "crash60",
+        "exit": 0,
+        "seconds": 8.063
+      },
+      {
+        "mode": "footprint-hot",
+        "test": "limits",
+        "exit": 0,
+        "seconds": 28.134
+      }
+    ],
+    "axiom_capstones": 39,
+    "text_found": 0,
+    "tcb_entries": 74,
+    "tcb_files": 92,
+    "note": "CSE source/proofs unchanged from7894/173 full node comparison; upstream HTTP progress/body-refusal policy received and both-mode tests rerun. No timing assigned to rebuilt binary."
+  }
+}

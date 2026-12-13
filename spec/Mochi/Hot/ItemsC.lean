@@ -705,6 +705,91 @@ theorem reachAt_eq (es : List (Nat × Nat)) (adj : Std.HashMap Nat (List Nat))
   unfold reachAt ancOf checkedReach reachA
   cases pastF adj n a <;> rfl
 
+theorem contains_ofList' {α} [BEq α] [Hashable α] [LawfulBEq α] (l : List α) (a : α) :
+    (Std.HashSet.ofList l).contains a = decide (a ∈ l) := by
+  rw [Std.HashSet.contains_ofList]
+  exact Bool.eq_iff_iff.2 (by simp)
+
+/-- A change's reads: as a set, and as the set of live files they name. -/
+structure RS where
+  set : Std.HashSet Path
+  live : Std.HashSet (List String)
+
+/-- Both sets for one change, built once per view. -/
+def rsOf (src : Repo.Src) (fo : Option (List (Nat × List String))) (r : Change R) : RS :=
+  ⟨Std.HashSet.ofList r.reads,
+   Std.HashSet.ofList (r.reads.filterMap fun q => if liveKeyQ fo q then keyPathQ src fo q else none)⟩
+
+theorem contains_liveOf (src : Repo.Src) (fo : Option (List (Nat × List String)))
+    (reads : List Path) (p : List String) :
+    (Std.HashSet.ofList
+        (reads.filterMap fun q => if liveKeyQ fo q then keyPathQ src fo q else none)).contains p =
+      reads.any fun q => liveKeyQ fo q && keyPathQ src fo q == some p := by
+  rw [contains_ofList', Bool.eq_iff_iff]
+  simp only [List.mem_filterMap, List.any_eq_true, decide_eq_true_eq, Bool.and_eq_true, beq_iff_eq]
+  constructor
+  · rintro ⟨q, hq, hk⟩
+    split at hk
+    · exact ⟨q, hq, by assumption, hk⟩
+    · exact absurd hk (by simp)
+  · rintro ⟨q, hq, hl, hk⟩
+    refine ⟨q, hq, ?_⟩
+    split
+    · exact hk
+    · exact absurd hl (by assumption)
+
+/-- A flagged path with its liveness and the file it names. `resolvedByR` asks
+both for every candidate resolver; neither depends on the candidate. -/
+def keyOf (src : Repo.Src) (fo : Option (List (Nat × List String))) (k : Path) :
+    Path × Bool × Option (List String) :=
+  (k, liveKeyQ fo k, keyPathQ src fo k)
+
+/-- `rereadBQ` with the path's standing and the change's reads given. -/
+def rereadBY (rs : RS) (x : Path × Bool × Option (List String)) : Bool :=
+  rs.set.contains x.1 || (!x.2.1 && match x.2.2 with
+    | some p => rs.live.contains p
+    | none => false)
+
+theorem rereadBY_eq (src : Repo.Src) (fo : Option (List (Nat × List String)))
+    (r : Change R) (k : Path) :
+    rereadBY (rsOf src fo r) (keyOf src fo k) = rereadBQ src fo r.reads k := by
+  unfold rereadBY rereadBQ rsOf keyOf
+  rw [contains_ofList']
+  cases h : keyPathQ src fo k with
+  | none => simp
+  | some p => simp only [contains_liveOf]
+
+/-- The same as functions, so it rewrites under `List.all`. -/
+theorem rereadBY_eq' (src : Repo.Src) (fo : Option (List (Nat × List String))) (r : Change R) :
+    (fun k => rereadBY (rsOf src fo r) (keyOf src fo k)) = rereadBQ src fo r.reads := by
+  funext k; exact rereadBY_eq src fo r k
+
+/-- The stale witnesses with each flagged path's standing computed once per row. -/
+def witInfo (src : Repo.Src) (fo : Option (List (Nat × List String)))
+    (wit : List (ChangeId × List Path)) :
+    List (ChangeId × List (Path × Bool × Option (List String))) :=
+  wit.map fun (j, ps) => (j, ps.map (keyOf src fo))
+
+/-- `resolvedByR` with every change's reads as sets and `main` as a set, both
+built once per view, and each flagged path's standing given (`resolvedByY_eq`). -/
+def resolvedByY (SR : List (Change R × RS)) (Mset : Std.HashSet ChangeId) (c : Change R)
+    (witI : List (ChangeId × List (Path × Bool × Option (List String))))
+    (reach : ChangeId → ChangeId → Bool) : Option ChangeId :=
+  (SR.find? fun x => Mset.contains x.1.id &&
+    (witI.all fun (_, ps) => ps.all (rereadBY x.2)) &&
+    (let q := reach x.1.id
+     q c.id && witI.all fun (j, _) => q j)).map (·.1.id)
+
+theorem resolvedByY_eq (src : Repo.Src) (fo : Option (List (Nat × List String)))
+    (S : List (Change R)) (M : List ChangeId) (c : Change R)
+    (wit : List (ChangeId × List Path)) (reach : ChangeId → ChangeId → Bool) :
+    resolvedByY (S.map fun r => (r, rsOf src fo r)) (Std.HashSet.ofList M) c
+        (witInfo src fo wit) reach = resolvedByR src fo S M c wit reach := by
+  rw [← resolvedByRFiltered_eq]
+  unfold resolvedByY resolvedByRFiltered witInfo
+  rw [List.find?_map, Option.map_map]
+  simp only [Function.comp_def, List.all_map, rereadBY_eq', contains_ofList']
+
 /-- `landingItemOnW` with the row's reachability search given
 (`landingItemOnY_eq`). -/
 def landingItemOnY (src : Repo.Src) (fo : Option (List (Nat × List String))) (cf : List (Nat × List String))
@@ -743,6 +828,52 @@ theorem landingItemOnY_eq (src : Repo.Src) (fo : Option (List (Nat × List Strin
   unfold landingItemOnY landingItemOnW
   simp only [reachAt_eq]
 
+
+/-- `landingItemOnY` with the resolver's reread question given as well: each
+change's reads as sets once per view (`SR`), `main` as a set, and each flagged
+path's standing once per row (`landingItemOnZ_eq`).
+
+Kept as a layer of its own rather than extra parameters on `landingItemOnY`,
+because that theorem landed in 858 and `tools/spec_statements.sh` refuses a
+changed statement -- it refused exactly this edit when I first wrote it as a
+signature change. -/
+def landingItemOnZ (src : Repo.Src) (fo : Option (List (Nat × List String))) (cf : List (Nat × List String))
+    (dr : List (Nat × List ChangeId)) (S : List (Change R)) (SW : List (Change R × WS))
+    (SR : List (Change R × RS)) (Mmain : Std.HashSet ChangeId)
+    (M : List ChangeId) (es : List (Nat × Nat)) (descending : Bool)
+    (anc : ChangeId → Option (Std.HashSet Nat))
+    (reach : ChangeId → ChangeId → Bool) (tc : List Nat) (i : ChangeId) (fs : List Flag) : Option Item := do
+  let c ← S.find? (·.id == i)
+  let wit := staleByW SW (Std.HashSet.ofList (M.takeWhile (· != i))) c (Std.HashSet.ofList c.reads)
+    (reachAt es descending c.id (anc c.id))
+  let res := if Flag.stale ∈ fs then resolvedByY SR Mmain c (witInfo src fo wit) reach else none
+  let staleOpen := Flag.stale ∈ fs && res.isNone
+  let confOpen := Flag.conflicted ∈ fs && (cf.any (fun (f, _) => fileKey f ∈ c.writes) ||
+    dr.any (fun (f, cs) => decide (fileKey f ∈ c.writes) && cs.contains c.id) ||
+    (decide (treePath ∈ c.writes) && !tc.isEmpty))
+  let isOpen := staleOpen || confOpen
+  let ob := openBy fs staleOpen cf dr tc c
+  pure ⟨s!"L{i}", isOpen,
+    .obj [("id", .str s!"L{i}"), ("kind", .str "landing"), ("change", .num i),
+      ("workspace", .str c.info.agent), ("flags", .arr (fs.map fun f => .str (flagName f))),
+      ("stale", staleJQ src fo S wit), ("open", .bool isOpen),
+      ("resolved_by", match res with | some r => .num r | none => .null), ("open_by", .arr (ob.map .str))],
+    [s!"L{i} flagged: {changeLabel S i}: {showFlags fs}; " ++
+      (if isOpen then "open" else match res with | some r => s!"resolved by change {r}" | none => "resolved")] ++
+    openByLine i ob ++
+    wit.map fun (j, qs) => s!"  stale: {changeLabel S j} wrote {", ".intercalate (qs.map (showKeyQ src fo))} unseen"⟩
+
+theorem landingItemOnZ_eq (src : Repo.Src) (fo : Option (List (Nat × List String)))
+    (cf : List (Nat × List String)) (dr : List (Nat × List ChangeId)) (S : List (Change R))
+    (SW : List (Change R × WS)) (M : List ChangeId) (es : List (Nat × Nat))
+    (adj : Std.HashMap Nat (List Nat)) (n : Nat) (descending : Bool)
+    (tc : List Nat) (i : ChangeId) (fs : List Flag) :
+    landingItemOnZ src fo cf dr S SW (S.map fun r => (r, rsOf src fo r)) (Std.HashSet.ofList M)
+        M es descending (ancOf adj n) (checkedReach es adj n descending) tc i fs =
+      landingItemOnW src fo cf dr S SW M (checkedReach es adj n descending) tc i fs := by
+  unfold landingItemOnZ landingItemOnW
+  simp only [reachAt_eq, resolvedByY_eq]
+
 /-- `itemsWithV` with each row's reachability search done once. -/
 def itemsWithY (rows : List (ChangeId × List Flag)) (st : FState) (S : List (Change R)) :
     Except String (List Item) :=
@@ -758,18 +889,20 @@ def itemsWithY (rows : List (ChangeId × List Flag)) (st : FState) (S : List (Ch
   let cf := conflictFilesV fo cs ++ conflictFilesLenientV fo src.tree cs
   let dr := droppedHW src
   let SW := S.map fun c' => (c', wsOf c')
+  let SR := S.map fun r => (r, rsOf src fo r)
+  let Mmain := Std.HashSet.ofList M
   let tc := treeConflicts src.tree
   .ok (cf.map (fun (f, p) => fileItem f p) ++
     tc.eraseDups.map (treeItem src) ++
     dr.map (fun (f, cs) => droppedItem src f cs) ++
     rows.filterMap fun (i, fs) =>
-      landingItemOnY src fo cf dr S SW M es descending anc reach tc i fs)
+      landingItemOnZ src fo cf dr S SW SR Mmain M es descending anc reach tc i fs)
 
 /-- **It is `itemsWithV`**, so `itemsWithW`'s, `itemsC`'s and `itemsW`'s
 statements still hold. -/
 @[csimp] theorem itemsWithV_eq_Y : @itemsWithV = @itemsWithY := by
   funext rows st S
-  simp only [itemsWithV, itemsWithY, landingItemOnY_eq]
+  simp only [itemsWithV, itemsWithY, landingItemOnZ_eq]
 
 /-- The conflicts list, with the write sets (`itemsW_eq`). -/
 def itemsW (rows : List (ChangeId × List Flag)) (st : FState) : Except String (List Item) :=

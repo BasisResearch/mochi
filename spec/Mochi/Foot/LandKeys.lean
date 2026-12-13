@@ -56,6 +56,45 @@ theorem checkedKeys_eq (cache : KeyCache) (R : Rd) (h : cache.Valid R) (inp json
     checkedKeys cache R inp json ws dir files b on ag it rd extra = checked R inp json ws dir files b on ag it rd extra := by
   have H (o : CObj) := RetryRd.findKeys_eq (cache.add o) (result R o) (cache.add_result_valid R h o)
   simp only [checkedKeys,checked,H,landWithKeys_eq cache R h]
+/-- Render the existing fresh-land reply from its already computed object and result. -/
+def landResultKeys (cache : KeyCache) (A : Rd) (o : CObj) (inp : Input)
+    (json : Bool) (ws dir : String) (on : Option ChangeId)
+    (dropped : List (List String × String)) (extra : ReadCallback) : List Action :=
+  noOut json (landActions o on) ++
+    (match ReportRd.reportKeys cache A o.id with
+     | .error e => failA json e
+     | .ok (c,r) => replyDirectKeys cache A inp json ws dir o.id (extra A) dropped false c r)
+
+/-- One snapshot object and one virtual result serve all existing certificates. -/
+def checkedSharedKeys (cache : KeyCache) (R : Rd) (inp : Input) (json : Bool) (ws dir : String) (files : WorkspaceB)
+    (b : Base) (on : Option ChangeId) (ag it : String) (rd : List (List String))
+    (extra : ReadCallback) : Option (List Action) :=
+  let pr := p4OnRd R files on
+  if !wfB (mkWorkspaceB pr.1).paths then none else
+  if on.any (fun i => !R.main.contains i) then none else
+  let o := snapshotObjRd R (mkWorkspaceB pr.1) on ag it rd
+  if R.hasObj (objHash (cobjC.enc o)) then none else
+  let A := result R o
+  let added := cache.add o
+  let acts := landResultKeys added A o inp json ws dir on pr.2 extra
+  let xs := appendedTo objFile acts
+  let ys := appendedTo logFile acts
+  let xr := frames [cobjC.enc o]
+  let yr := frames ([Record.submit (objHash (cobjC.enc o)), Record.land o.id].map (Record.codec Codec.bytes).enc)
+  if xs == xr && ys == yr then
+    if RetryRd.findKeys added A ag it b files == some (some o.id) then some acts else none
+  else none
+
+theorem checkedSharedKeys_eq (cache : KeyCache) (R : Rd) (inp json ws dir files b on ag it rd extra) :
+    checkedSharedKeys cache R inp json ws dir files b on ag it rd extra =
+      checkedKeys cache R inp json ws dir files b on ag it rd extra := by
+  rfl
+
+@[csimp] theorem checkedKeys_eq_shared : @checkedKeys = @checkedSharedKeys := by
+  funext cache R inp json ws dir files b on ag it rd extra
+  exact (checkedSharedKeys_eq cache R inp json ws dir files b on ag it rd extra).symm
+#print axioms checkedSharedKeys_eq
+
 end Mochi.Foot.PreviewRd
 namespace Mochi.Foot.NativeLand
 open Mochi Mochi.Impl Mochi.Impl.Cli Mochi.Impl.Fast Mochi.Impl.Agent Mochi.Remote

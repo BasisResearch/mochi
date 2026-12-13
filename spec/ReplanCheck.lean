@@ -1,4 +1,4 @@
-import Mochi.Remote.ReplanMemo
+import Mochi.Remote.ReplanCache
 import Mochi.Remote.ReqDecB
 import Mochi.Impl.Fast.LoadB
 
@@ -143,7 +143,111 @@ def capture (store out : String) : IO UInt32 := do
   IO.println s!"capture base={base} files={files.length} generated=true board_formatting=true"
   return 0
 
+def profileLand (store request : String) : IO UInt32 := do
+  let ob ← IO.FS.readBinFile s!"{store}/.mochi/objects"
+  let lb ← IO.FS.readBinFile s!"{store}/.mochi/log"
+  let .ok st ← timed "load" (fun _ => pure (FState.loadB ob lb)) | throw (IO.userError "load")
+  let some (.agent (.land ws ag it rd j) i) := decodeReqB (← IO.FS.readBinFile request)
+    | throw (IO.userError "land request")
+  let inp : Input := {i.meta with now := 1729}
+  let some b := Base.parse inp.base | throw (IO.userError "base")
+  let on := (baseOn st b).1
+  let rd := rd ++ parseReads inp.reads
+  let gr ← timed "buildReadsB" fun _ => do
+    let v := buildReadsB inp i.files st on rd
+    IO.println s!"reads={v.length}"
+    return v
+  let fs ← timed "fieldStatusB" fun _ => do
+    let v := fieldStatusB st on i.files
+    IO.println s!"fields={v.1.length} undecided={v.2.1.length} merged={v.2.2.length}"
+    return v
+  let _ ← timed "undecided" fun _ => do
+    let v := undecided st on []
+    IO.println s!"undecided={v.length}"
+    return v
+  let pr ← timed "p4OnB" fun _ => do
+    let v := p4OnB st i.files on
+    IO.println s!"files={v.1.length} dropped={v.2.length} bytes={v.1.foldl (fun n f => n + f.2.size) 0}"
+    return v
+  let tab := st.main.back?.map (TabI.build st)
+  let (sa, memo) ← timed "landStoreG-cold" fun _ => do
+    let v := SnapshotMemo.landStoreG [] tab ⟨fun _ => ob.toList⟩ ⟨fun _ => lb.toList⟩ st pr.1 (wsDir ws)
+      (ag.getD (wsId ws)) it (rd ++ gr) on st.nextChange
+    IO.println s!"bytes={(encodePlan (ReplanMemo.actsPlan v.1)).length} memo={v.2.length}"
+    return v
+  let _ ← timed "landStoreG-warm" fun _ => do
+    let v := SnapshotMemo.landStoreG memo tab ⟨fun _ => ob.toList⟩ ⟨fun _ => lb.toList⟩ st pr.1 (wsDir ws)
+      (ag.getD (wsId ws)) it (rd ++ gr) on st.nextChange
+    IO.println s!"bytes={(encodePlan (ReplanMemo.actsPlan v.1)).length} memo={v.2.length}"
+    return v
+  let some (.ok st2) ← timed "afterOn" (fun _ => pure (afterOn st sa))
+    | throw (IO.userError "poststate")
+  let _ ← timed "HotIx.build" fun _ => do
+    let x := HotIx.build st2
+    IO.println s!"ix={x.ix.size} mainpos={x.mpos.size} storepos={x.spos.size} lin={x.lin.size}"
+    return x
+  let _ ← timed "changeOf-headClean" fun _ => do
+    let some c := changeOf st2 st.nextChange | throw (IO.userError "change")
+    let cf := (keys c).filter fun p => !headClean st2 p
+    IO.println s!"clean_conflicts={cf.length}"
+    return cf
+  let some cc := changeOf st2 st.nextChange | throw (IO.userError "change")
+  let fl := (st2.head.get ((keys cc).headD ["f", "0"])).asLines
+  let _ ← timed "flatten-zombie" fun _ => do
+    let v := FL.zombie fl
+    IO.println s!"zombie={v} ops={fl.ops.length}"
+    return v
+  let some ord ← timed "flatten-order" (fun _ => pure (FL.order st2.env fl))
+    | throw (IO.userError "order")
+  let rank ← timed "flatten-rank" fun _ => do
+    let r := FL.rankList ord.toList 1 {}
+    IO.println s!"rank={r.size}"
+    return r
+  let live := FL.liveOf fl ord
+  let _ ← timed "flatten-rankedOK" fun _ => do
+    let v := FL.rankedOK fl rank ord.size && (fl.verts.toList.all fun x => rank.contains x)
+    IO.println s!"ranked={v}"
+    return v
+  let _ ← timed "flatten-chain" fun _ => do
+    let v := FL.chainF fl ord live
+    IO.println s!"chain={v} live={live.size}"
+    return v
+  let rep ← timed "reportData" fun _ => do
+    let v := reportDataOnH st2 (HotIx.build st2) st.nextChange
+    let .ok (_, c, r) := v | throw (IO.userError "report")
+    IO.println s!"edits={c.edits.length} reads={c.reads.length} flags={r.flags.length}"
+    return v
+  let .ok (_, c, _) := rep | throw (IO.userError "report")
+  let src := srcWith st2 (Forge.Thin.storeOfT st2)
+  let _ ← timed "declReadsCheap" fun _ => do
+    let rs := ResolveOwn.declReadsCheap (st2.changeView c.id) c
+      (spanWith (ResolveOwn.groupedSpans st2 src.store c (inPastQ st2 c.id (pastQ st2 (ordOK st2) c.id))))
+    IO.println s!"decl_reads={rs.length}"
+    return rs
+  let _ ← timed "ownCheap" fun _ => do
+    let rs := ResolveOwn.ownCheap src c
+    IO.println s!"lost={rs.length}"
+    return rs
+  let extra := withBuildReads j gr (withFieldsB inp i.files j fs.1 fs.2.1 fs.2.2 fun _ _ _ _ => ([], [], exitOk))
+  let acts ← timed "reply" fun _ => do
+    let v := ReplanReply.reply memo inp j (wsId ws) (wsDir ws) st.nextChange extra pr.2 false rep
+    IO.println s!"bytes={(encodePlan (ReplanMemo.actsPlan v.1)).length}"
+    return noOut j sa ++ v.1
+  let _ ← timed "extend-retry" fun _ => do
+    let .ok s := st.extend (readLog (appendedTo objFile acts)) (readLog (appendedTo logFile acts))
+      | throw (IO.userError "extend")
+    let v := priorLandingWB s (preHint st s st.nextChange) (ag.getD (wsId ws)) it b i.files
+    IO.println s!"retry={v}"
+    return v
+  let _ ← timed "guard" fun _ => do
+    let S : SnapT := ⟨Thunk.pure ob, .empty, lb, .ok st⟩
+    let v := RepairGate.guardB (.agent (.land ws ag it rd j) i) S (ReplanMemo.actsPlan acts)
+    IO.println s!"guard_bytes={(encodePlan v).length}"
+    return v
+  return 0
+
 def main (args : List String) : IO UInt32 := do
+  if let ["profile-land", store, request] := args then return ← profileLand store request
   if let ["capture", store, out] := args then return ← capture store out
   if let ["profile", store, request] := args then return ← profile store request
   let [store, request, out] := args | throw (IO.userError "replancheck STORE REQUEST OUT")
@@ -174,8 +278,16 @@ def main (args : List String) : IO UInt32 := do
     let raw ← encoded out "old-initial-raw" p
     rawBefore.set raw
     encoded out "old-initial" (RepairGate.guardB req S p)
+  let retained ← timed "tree-cache-initial" fun _ => do
+    let (p, m) := ReplanCache.guarded ReplanCache.empty true (some rows) none tab 1729 req S
+    checkEq old (← encoded out "tree-cache-initial" p) "tree-cache-initial"
+    let some (_, md) := ReplanCache.decode (ReplanCache.context ReplanCache.empty req S)
+        (ReplanCache.encode (ReplanCache.context ReplanCache.empty req S) (p, m))
+      | throw (IO.userError "tree packet decode")
+    IO.println s!"tree_cache_entries={md.trees.length} tree_answer_bytes={((Codec.list (Codec.option Codec.bool)).enc (TreeGuardMemo.answers md.trees (ReplanCache.context ReplanCache.empty req S))).length}"
+    return md
   let (cold, memo) ← timed "memo_initial" fun _ => do
-    let r := ReplanMemo.mk [] true (some rows) none tab 1729 req S
+    let r := ReplanDelta.mk [] true (some rows) none tab 1729 req S
     let raw ← encoded out "memo-initial-raw" r.1
     checkEq (← rawBefore.get) raw "initial-raw"
     let guarded := (RepairGate.guardB req S r.1, r.2)
@@ -218,14 +330,19 @@ def main (args : List String) : IO UInt32 := do
     let raw ← encoded out "old-after-delta-raw" p
     rawAfter.set raw
     encoded out "old-after-delta" (RepairGate.guardB req2 S2 p)
+  let _ ← timed "tree-cache-after-delta" fun _ => do
+    let (p, m) := ReplanCache.guarded retained true (some rows2) none tab2 1729 req2 S2
+    checkEq full (← encoded out "tree-cache-after-delta" p) "tree-cache-after-delta"
+    IO.println s!"tree_cache_after_entries={m.trees.length}"
+    return p
   let fresh ← timed "memo_cold_after_delta" fun _ => do
-    let r := ReplanMemo.mk [] true (some rows2) none tab2 1729 req2 S2
+    let r := ReplanDelta.mk [] true (some rows2) none tab2 1729 req2 S2
     let raw ← encoded out "memo-cold-after-delta-raw" r.1
     checkEq (← rawAfter.get) raw "cold-after-delta-raw"
     encoded out "memo-cold-after-delta" (RepairGate.guardB req2 S2 r.1)
   checkEq full fresh "cold-after-delta"
   let warm ← timed "memo_warm_after_delta" fun _ => do
-    let res := ReplanMemo.mk memo true (some rows2) none tab2 1729 req2 S2
+    let res := ReplanDelta.mk memo true (some rows2) none tab2 1729 req2 S2
     let raw ← encoded out "memo-warm-after-delta-raw" res.1
     checkEq (← rawAfter.get) raw "warm-after-delta-raw"
     if let some batch := res.1.batch then

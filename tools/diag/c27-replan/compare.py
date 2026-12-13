@@ -6,7 +6,8 @@ import re
 import statistics
 import sys
 
-arms = [Path(p) for p in sys.argv[1:]]
+allow_versions = "--versions" in sys.argv[1:]
+arms = [Path(p) for p in sys.argv[1:] if p != "--versions"]
 assert len(arms) >= 2, 'compare.py ARM...'
 reference = arms[0]
 rows = []
@@ -30,16 +31,21 @@ for root in arms:
                  'plan_ms': times[0], 'replan_ms': times[1],
                  'B_seconds': result['requests']['B']['seconds'],
                  'peak_kib': result['peak_kib']})
-assert len({r['binary_sha256'] for r in rows}) == 1, 'different binaries'
+assert allow_versions or len({r['binary_sha256'] for r in rows}) == 1, 'different binaries; use --versions for a documented source-controlled comparison'
 summary = {'arms': rows, 'mismatches': 0,
            'byte_identical': ['A reply', 'B reply', 'whole objects', 'whole log'],
            'events': 'identical except ts'}
-for discard in (True, False):
-    group = [r for r in rows if r['discard'] == discard]
-    if group:
-        summary['discard' if discard else 'retained'] = {
-            'mean_replan_ms': statistics.mean(r['replan_ms'] for r in group),
-            'median_replan_ms': statistics.median(r['replan_ms'] for r in group),
-            'mean_B_seconds': statistics.mean(r['B_seconds'] for r in group),
-            'peak_kib': max(r['peak_kib'] for r in group)}
+groups = sorted({(r['binary_sha256'], r['discard']) for r in rows})
+summary['groups'] = []
+for binary, discard in groups:
+    group = [r for r in rows if (r['binary_sha256'], r['discard']) == (binary, discard)]
+    summary['groups'].append({
+        'binary_sha256': binary, 'discard': discard, 'runs': len(group),
+        'mean_replan_ms': statistics.mean(r['replan_ms'] for r in group),
+        'median_replan_ms': statistics.median(r['replan_ms'] for r in group),
+        'mean_B_seconds': statistics.mean(r['B_seconds'] for r in group),
+        'peak_kib': max(r['peak_kib'] for r in group)})
+if len({r['binary_sha256'] for r in rows}) == 1:
+    for g in summary['groups']:
+        summary['discard' if g['discard'] else 'retained'] = g
 print(json.dumps(summary, indent=2))

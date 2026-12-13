@@ -1,0 +1,17 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-refresh-coldflags",
+  "title": "Remove the remaining cold flags replay cost before refresh planning",
+  "owner": "codex-s4p2",
+  "state": "done",
+  "blocked_on": "",
+  "dep": [
+   "C27-R-refresh-planterms"
+  ],
+  "crit": true,
+  "ord": 2082,
+  "done_when": "production-copy exact804 cold refresh improves with proved-equal flags construction; all original statements and Spec definitions preserved",
+  "detail": "codex-s4p2 2026-12-13, lead-directed after889 deployed in898. Checked fresh head904 board: P6 stamped footprint-table reuse owns prepareFootprint/prepareFootTexts, writer maps/cells/prepared RdTables and mapped boot. This item owns the DIFFERENT loaded-engine flags table (.mochi-flags), rowsFor cold loadRows/bootStep before planner-child start. Existing table reuse/one-row extension remain. DEFAULT: do not touch mapped boot/table stamps, ItemsC (itemsc), replan (P5), lane/generation (gates), or P3 mapped land/refresh integration. Profile current post889 cold path before selecting a change; compare exact full reply/134 flags/store bytes on immutable804 copy. Questions/decisions live here, default proceed only on independent flags code. || First matched904 copy: cold108595->62279ms; request152255->110720ms, no replan/wait, byte-identical reply/134 flags/store. Five new equality lemmas standard3; top loadRowsHashB_eq unconditional for all bytes/errors/full states. 328 native edge cases mismatches0; rejected flag-only and per-inode indexing trials kept out. Fresh910 integration preserves906/907/909; final gates and quiet repeats in progress. Report coord/C27-R-refresh-coldflags.md. || DONE in this source landing from fresh910: isolated quiet804 cold105996->62017ms (41.49%), whole150854->112845ms (25.20%); final910 copy124890ms/cold67095ms, no waits/replans, full reply/134 flags/store bytes identical. Five unconditional-top-level/constructor-discharged-cache equalities, standard axioms only;7904 old statements/173 Spec definitions unchanged,meaning_exact true,text0,TCB74/92. Native/default,linked callers,remote DAEMON=1,retry,limits,crash and328 native edge cases allPASS,0 mismatches. Offline flags-table75.59s/4.42GiB samebytes; final process peak8.85GiB, no under1GB claim. Binary55418edd71cf927ad3f74883a17aed2b569de1801e7a7f60e224056c2e43f96a. Report/evidence coord/C27-R-refresh-coldflags.md and coord/C27-R-refresh-coldflags-evidence.json. Parent remains active: cold62-67s/child44-58s; mapped P6 boot stamps and all other owner code preserved. || Source926 landed, only L926 stale through concurrent915 Daemon/main read, no code/field/tree conflicts. Fresh927 has both. All625 old Mochi files and217 loader proof imports are byte-identical to passed7904/173 statement gate; no loader source change. Native1101/default, five standard axioms,text0,TCB74/92,linked calls,four integrations and328 edge cases0 pass again; crash60/60/2kills/6quiet allacks once. Exact804 merged copy cold57871/request103807ms, fullreply134flagsstore identical, no wait/replan/batch. Current Linux binary .worker/c27-coldflags/mochid.revalidated927 SHA f63fc9d09bcd2f56bcbed67a52c42b129f596b3af84183af715c16516cac3b83. This receipt resolves L926 from fresh927; source and other owners preserved. Quiet labels describe this worker only; fleet load uncontrolled."
+ }
+]

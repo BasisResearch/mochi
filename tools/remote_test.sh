@@ -182,7 +182,47 @@ curl -sf $URL/api/forge/blame/lib.py | grep -q '"hunks"' || fail "forge blame"
 [ "$(curl -s -o /dev/null -w '%{http_code}' -X POST --data-binary 'junk' $URL/api/v1)" = 200 ] || fail "junk"
 set +e; o=$(cd C && printf 'x' | $M conflicts --remote http://127.0.0.1:1 2>&1); rc=$?; set -e
 [ $rc = 1 ] || fail "unreachable remote exit $rc"
-echo "forge over HTTP, malformed requests and unreachable remotes: ok"
+# C27-R-unreachable-hint: the hint says WHICH of the two happened and that the
+# workspace is untouched, so the command can just be run again -- the retry is
+# idempotent (tools/remote/retry_test.sh). It used to send the agent to
+# `workspace status` and `conflicts` to work that out by hand, which is what the
+# fleet's notes show them doing, 26 mentions of it on 2026-12-13.
+case "$o" in *"did not answer"*) ;; *) fail "no server, hint: $o" ;; esac
+case "$o" in *"almost certainly not applied"*) ;; *) fail "no server does not say so: $o" ;; esac
+case "$o" in *"idempotent retry"*) ;; *) fail "no server does not say to run it again: $o" ;; esac
+# a 502, which is what Caddy answers while mochid restarts: the same situation
+NP=$((PORT + 3))
+python3 -c '
+import socketserver, sys
+class H(socketserver.StreamRequestHandler):
+    def handle(self):
+        self.rfile.read(1)
+        self.wfile.write(b"HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+socketserver.TCPServer.allow_reuse_address = True
+socketserver.TCPServer(("127.0.0.1", int(sys.argv[1])), H).serve_forever()
+' $NP & NPID=$!
+sleep 0.5
+set +e; o=$(cd C && $M conflicts --remote http://127.0.0.1:$NP 2>&1); rc=$?; set -e
+kill -9 $NPID 2>/dev/null
+[ $rc = 1 ] || fail "502 exit $rc"
+case "$o" in *"did not answer"*) ;; *) fail "502 hint: $o" ;; esac
+case "$o" in *"idempotent retry"*) ;; *) fail "502 does not say to run it again: $o" ;; esac
+# a connection that drops mid-exchange is NOT the same: it may have been applied
+python3 -c '
+import socketserver, sys
+class H(socketserver.StreamRequestHandler):
+    def handle(self):
+        self.rfile.read(1); self.connection.close()
+socketserver.TCPServer.allow_reuse_address = True
+socketserver.TCPServer(("127.0.0.1", int(sys.argv[1])), H).serve_forever()
+' $((NP + 1)) & NPID2=$!
+sleep 0.5
+set +e; o=$(cd C && $M conflicts --remote http://127.0.0.1:$((NP + 1)) 2>&1); rc=$?; set -e
+kill -9 $NPID2 2>/dev/null
+case "$o" in *"may or may not have been applied"*) ;;
+  *) fail "a dropped connection is not told apart from a server that never answered: $o" ;; esac
+case "$o" in *"idempotent retry"*) ;; *) fail "dropped connection does not say to run it again: $o" ;; esac
+echo "forge over HTTP, malformed requests and unreachable remotes: ok (and the hint says which)"
 # protocol versions: a client of another version is told to upgrade, in a reply it can decode
 V=$(sed -n 's/^def version : UInt8 := \([0-9]*\).*/\1/p' "$R/spec/Mochi/Remote/Wire.lean")
 OLD=$((V - 1))

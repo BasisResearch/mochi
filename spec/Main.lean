@@ -656,16 +656,37 @@ def remoteToken (url : String) : IO (Option String) := do
     if ← pathExistsR f then return some (← retryIntr (IO.FS.readFile f))
   return none
 
-/-- C31: what to do after the remote could not answer. The server may be restarting (a
-big store boots in about a minute, and a landing past the time cap restarts it); a land
-may have gone through before the connection dropped, so the agent checks before running
-anything again (lead's rule: never retry a conflicted land by hand). -/
+/-- C31: what to do after the remote could not answer -- the error agents hit most
+(26 mentions across the fleet's notes on 2026-12-13, against 6 for the body refusal
+this replaced the hint of). The old hint sent them to `workspace status` and
+`conflicts` to work out whether a landing had gone through, and that is what they
+then did, by hand, every time; one set of notes even warns "do NOT blindly retry
+land". The protocol already answers it: what was lost is the reply, not the
+workspace, so its base marker and captured reads are as they were, and running the
+same command again is an idempotent retry -- if it did land, the retry lands nothing,
+prints the original reply and exits with the original code
+(`tools/remote/retry_test.sh`). So say that, and say which of the two happened,
+because they are not the same situation: a server that never answered almost
+certainly did not apply the request, while a connection that dropped mid-exchange
+may have. This is about a LOST REPLY only. A reply that arrived and said
+`conflicted` or `stale` is settled with `mochi refresh` and `mochi resolve`, never
+by sending the same request again -- that is the lead's rule, and it is how change
+848 came to be landed twice. -/
 def unreachableHint (err : String) : String :=
-  let down := ["(52)", "(56)", "(7)", "returned error: 502", "returned error: 503", "returned error: 504"]
-  if down.any (fun k => (err.splitOn k).length > 1) then
-    "hint: the server may be restarting (a big store takes about a minute to boot). Before running " ++
-    "this again, check what happened: `mochi workspace status WS --remote URL` (a land may have gone " ++
-    "through) and `mochi conflicts --remote URL`.\n"
+  let gone := ["(7)", "returned error: 502", "returned error: 503", "returned error: 504"]
+  let dropped := ["(52)", "(56)"]
+  let again :=
+    "Run the same command again: your workspace is untouched, so it is an idempotent retry -- " ++
+    "if it did land, the retry lands nothing and prints the original reply and exit code " ++
+    "(tools/remote/retry_test.sh). A reply that arrived and said conflicted or stale is not " ++
+    "this: settle those with `mochi refresh` and `mochi resolve`, never by sending it again.\n"
+  if gone.any (fun k => (err.splitOn k).length > 1) then
+    "hint: the server did not answer, so it is most likely down or restarting (a big store takes " ++
+    "about a minute to boot, and a landing past the time cap restarts it); this request was " ++
+    "almost certainly not applied. " ++ again
+  else if dropped.any (fun k => (err.splitOn k).length > 1) then
+    "hint: the connection dropped before the reply arrived, so this request may or may not have " ++
+    "been applied. " ++ again
   else ""
 
 /-- C31: the daemon refuses a request that is still being planned at its time or memory cap.

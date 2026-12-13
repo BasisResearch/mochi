@@ -1,0 +1,200 @@
+{
+ "task": "C27-R-refresh-coldflags",
+ "owner": "codex-s4p2",
+ "base": 910,
+ "implementation": "byte-array framing and exact shared content-addressed lookup cache for the loaded cold flags table; both daemon and offline flags-table command",
+ "different_from_P6": "mapped prepareFootprint/prepareFootTexts index/key/writer/text tables; their code unchanged",
+ "proofs": [
+  "Mochi.Impl.Agent.bootHashStep_eq",
+  "Mochi.Impl.Agent.bootStep_objs",
+  "Mochi.Impl.Agent.bootHashFold_eq",
+  "Mochi.Impl.Agent.loadRowsHashB_eq_B",
+  "Mochi.Impl.Agent.loadRowsHashB_eq"
+ ],
+ "axioms": [
+  "propext",
+  "Classical.choice",
+  "Quot.sound"
+ ],
+ "final_equality_assumptions": [],
+ "native_cases": 328,
+ "mismatches": 0,
+ "no_sorry_text": 0,
+ "tcb": {
+  "entries": 74,
+  "files": 92
+ },
+ "statement_gate": {
+  "theorems_added": [
+   "Mochi.Impl.Agent.bootHashStep_eq",
+   "Mochi.Impl.Agent.bootStep_objs",
+   "Mochi.Impl.Agent.bootHashFold_eq",
+   "Mochi.Impl.Agent.loadRowsHashB_eq",
+   "Mochi.Impl.Agent.loadRowsHashB_eq_B"
+  ],
+  "theorems": 7904,
+  "statements_changed": [],
+  "spec_defs_changed": [],
+  "spec_defs": 173,
+  "ok": true,
+  "meaning_exact": true,
+  "meaning_changed": [],
+  "approved_changed": []
+ },
+ "samples": [
+  {
+   "run": "http-baseline904",
+   "binary_sha256": "e5b0e0aa6711df20b71d247d26521bab0819364d6da9bba512a29c41468943b3",
+   "boot_ms": 43439,
+   "cold_flags_ms": 108595,
+   "child_plan_ms": 43596,
+   "request_ms": 152255,
+   "client_seconds": 153.7691598404199,
+   "parent_peak_kib": 9736140,
+   "child_peak_kib": 8192328,
+   "reply_sha256": "9343ecd91fab323bbb0d35a24000ac3ded1d7eb8fbeecdc1782a777a110394a0",
+   "flags_sha256": "241b736777053fa86a35691168dfdba704374109da9fa894d598969ffec59177",
+   "store_after": {
+    "objects": "3e4d79c06e6ead94498ab6d457a2c0124ffc297576c5464a54928cb09f3e4497",
+    "log": "05b8a8b6211dff2c3600f07597916dc49344605785a0f7752e34aee21ba236bd"
+   }
+  },
+  {
+   "run": "http-hash904",
+   "binary_sha256": "c15de96229b6afb461335dc3292f98e52ed0bb2e7c0b17a36307e2b7c2179549",
+   "boot_ms": 36731,
+   "cold_flags_ms": 62279,
+   "child_plan_ms": 48412,
+   "request_ms": 110720,
+   "client_seconds": 113.63276645634323,
+   "parent_peak_kib": 9252448,
+   "child_peak_kib": 7084764,
+   "reply_sha256": "9343ecd91fab323bbb0d35a24000ac3ded1d7eb8fbeecdc1782a777a110394a0",
+   "flags_sha256": "241b736777053fa86a35691168dfdba704374109da9fa894d598969ffec59177",
+   "store_after": {
+    "objects": "3e4d79c06e6ead94498ab6d457a2c0124ffc297576c5464a54928cb09f3e4497",
+    "log": "05b8a8b6211dff2c3600f07597916dc49344605785a0f7752e34aee21ba236bd"
+   }
+  },
+  {
+   "run": "http-baseline904-quiet",
+   "binary_sha256": "e5b0e0aa6711df20b71d247d26521bab0819364d6da9bba512a29c41468943b3",
+   "boot_ms": 39209,
+   "cold_flags_ms": 105996,
+   "child_plan_ms": 44577,
+   "request_ms": 150854,
+   "client_seconds": 152.78909903299063,
+   "parent_peak_kib": 9702100,
+   "child_peak_kib": 8117076,
+   "reply_sha256": "9343ecd91fab323bbb0d35a24000ac3ded1d7eb8fbeecdc1782a777a110394a0",
+   "flags_sha256": "241b736777053fa86a35691168dfdba704374109da9fa894d598969ffec59177",
+   "store_after": {
+    "objects": "3e4d79c06e6ead94498ab6d457a2c0124ffc297576c5464a54928cb09f3e4497",
+    "log": "05b8a8b6211dff2c3600f07597916dc49344605785a0f7752e34aee21ba236bd"
+   }
+  },
+  {
+   "run": "http-hash904-quiet",
+   "binary_sha256": "c15de96229b6afb461335dc3292f98e52ed0bb2e7c0b17a36307e2b7c2179549",
+   "boot_ms": 34099,
+   "cold_flags_ms": 62017,
+   "child_plan_ms": 50808,
+   "request_ms": 112845,
+   "client_seconds": 114.59569947607815,
+   "parent_peak_kib": 9281288,
+   "child_peak_kib": 6942048,
+   "reply_sha256": "9343ecd91fab323bbb0d35a24000ac3ded1d7eb8fbeecdc1782a777a110394a0",
+   "flags_sha256": "241b736777053fa86a35691168dfdba704374109da9fa894d598969ffec59177",
+   "store_after": {
+    "objects": "3e4d79c06e6ead94498ab6d457a2c0124ffc297576c5464a54928cb09f3e4497",
+    "log": "05b8a8b6211dff2c3600f07597916dc49344605785a0f7752e34aee21ba236bd"
+   }
+  },
+  {
+   "run": "http-integrated910",
+   "binary_sha256": "55418edd71cf927ad3f74883a17aed2b569de1801e7a7f60e224056c2e43f96a",
+   "boot_ms": 40753,
+   "cold_flags_ms": 67095,
+   "child_plan_ms": 57778,
+   "request_ms": 124890,
+   "client_seconds": 126.90566257759929,
+   "parent_peak_kib": 9277232,
+   "child_peak_kib": 7564296,
+   "reply_sha256": "9343ecd91fab323bbb0d35a24000ac3ded1d7eb8fbeecdc1782a777a110394a0",
+   "flags_sha256": "241b736777053fa86a35691168dfdba704374109da9fa894d598969ffec59177",
+   "store_after": {
+    "objects": "3e4d79c06e6ead94498ab6d457a2c0124ffc297576c5464a54928cb09f3e4497",
+    "log": "05b8a8b6211dff2c3600f07597916dc49344605785a0f7752e34aee21ba236bd"
+   }
+  }
+ ],
+ "gates_passed": [
+  "integrated HTTP PASS",
+  "offline flags/store bytes PASS",
+  "statements PASS",
+  "board PASS",
+  "remote PASS",
+  "retry PASS",
+  "limits PASS",
+  "crash PASS",
+  "check PASS"
+ ],
+ "native_default_axioms_text_tcb_linked_call_checks": "PASS",
+ "binary_path": "spec/.lake/build/bin/mochid",
+ "binary_sha256": "f63fc9d09bcd2f56bcbed67a52c42b129f596b3af84183af715c16516cac3b83",
+ "remaining": "cold rebuild still62-67s and child44-58s on this fixture; parent refreshcost stays active; no mapped-memory/default change",
+ "evidence_notes": "Copy jobs of this worker ran one at a time. Quiet arms had no concurrent memory-heavy proof gate or another copy job of this worker; small checks ended during boot. Host-wide fleet load is uncontrolled. Child samples varied; no child-speed claim. Do not sum shared RSS.",
+ "integration_details": {
+  "remote": "remote = local: 42 commands, identical stores, events, workspaces and output\nclone/pull: byte-identical to the server; diverged pull refused\nforge over HTTP, malformed requests and unreachable remotes: ok\nprotocol versions: old clients and old servers are told which side to upgrade\nforge over HTTP: a main with no flattening is an error status that says why, not a 200 with null\nrequest bodies: a short one and a stalled one answer differently, and a slow one is not refused\nPASS",
+  "retry": "local retries: 4, none landed again, replies identical (8 changes)\nP4 retry: ok\nremote retry: ok\nremote P4 retry: ok\nPASS",
+  "limits": "token, size caps, chunked and slow heads: refused\n60 parallel reads with 1 slot: 15 answered, 45 refused (503); the landing landed meanwhile\nlanding time cap (child): refused, nothing written, the daemon still serving\nlanding memory cap (child): refused, nothing written, the daemon still serving\nlanding time cap (in-process): stopped the daemon when still planning; nothing written; the restarted daemon lands it\nPASS",
+  "crash": "PASS: 60 edits, 63 attempts, 7 daemon kills, 0 retries answered with the original change, 6 quiet-point checks (cache = fresh replay; restart = same state); every acknowledged landing present, none twice",
+  "check": "cases 328; flagged 1; mismatches 0"
+ },
+ "source_landing": 926,
+ "original_binary_sha256": "55418edd71cf927ad3f74883a17aed2b569de1801e7a7f60e224056c2e43f96a",
+ "revalidation": {
+  "base": 927,
+  "stale_item": "L926",
+  "witness": 915,
+  "source_changes": false,
+  "old_Mochi_files_byte_identical": 625,
+  "unchanged_proof_closure_modules": 217,
+  "statement_gate_reused_by_exact_source_preservation": true,
+  "gates_passed": [
+   "default",
+   "axioms",
+   "text",
+   "tcb",
+   "calls",
+   "previous-calls",
+   "remote",
+   "retry",
+   "limits",
+   "crash",
+   "check",
+   "http-integrated"
+  ],
+  "integration_details": {
+   "remote": "remote = local: 42 commands, identical stores, events, workspaces and output\nclone/pull: byte-identical to the server; diverged pull refused\nforge over HTTP, malformed requests and unreachable remotes: ok (and the hint says which)\nprotocol versions: old clients and old servers are told which side to upgrade\nforge over HTTP: a main with no flattening is an error status that says why, not a 200 with null\nrequest bodies: a short one and a stalled one answer differently, and a slow one is not refused\nPASS",
+   "retry": "local retries: 4, none landed again, replies identical (8 changes)\nP4 retry: ok\nremote retry: ok\nremote P4 retry: ok\nPASS",
+   "limits": "token, size caps, chunked and slow heads: refused\n60 parallel reads with 1 slot: 2 answered, 58 refused (503); the landing landed meanwhile\nlanding time cap (child): refused, nothing written, the daemon still serving\nlanding memory cap (child): refused, nothing written, the daemon still serving\nlanding time cap (in-process): stopped the daemon when still planning; nothing written; the restarted daemon lands it\nPASS",
+   "crash": "PASS: 60 edits, 60 attempts, 2 daemon kills, 0 retries answered with the original change, 6 quiet-point checks (cache = fresh replay; restart = same state); every acknowledged landing present, none twice",
+   "check": "cases 328; flagged 1; mismatches 0"
+  },
+  "boot_ms": 36507,
+  "cold_flags_ms": 57871,
+  "child_plan_ms": 45903,
+  "request_ms": 103807,
+  "parent_peak_kib": 9256232,
+  "child_peak_kib": 6749892,
+  "binary_sha256": "f63fc9d09bcd2f56bcbed67a52c42b129f596b3af84183af715c16516cac3b83",
+  "stable_binary": ".worker/c27-coldflags/mochid.revalidated927",
+  "reply_sha256": "9343ecd91fab323bbb0d35a24000ac3ded1d7eb8fbeecdc1782a777a110394a0",
+  "flags_sha256": "241b736777053fa86a35691168dfdba704374109da9fa894d598969ffec59177",
+  "store_after": {
+   "objects": "3e4d79c06e6ead94498ab6d457a2c0124ffc297576c5464a54928cb09f3e4497",
+   "log": "05b8a8b6211dff2c3600f07597916dc49344605785a0f7752e34aee21ba236bd"
+  }
+ }
+}

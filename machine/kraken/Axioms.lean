@@ -1375,3 +1375,17 @@ import MochiMmap
 #print axioms Mochi.Machine.Mmap.MapInitInputs.complete_with_returns
 #print axioms Mochi.Machine.Mmap.MallocWorldInputs.complete_with_returns
 #print axioms Mochi.Machine.Mmap.FstatWorldInputs.complete_with_returns
+#print axioms Mochi.Machine.Mmap.StatPrepareInputs.retarget
+#print axioms Mochi.Machine.Mmap.OpenRetryContext.retarget
+#print axioms Mochi.Machine.Mmap.OpenInitialInputs.retarget
+#print axioms Mochi.Machine.Mmap.OpenReturnInputs.finish
+#print axioms Mochi.Machine.Mmap.OpenReturnInputs.complete
+#print axioms Mochi.Machine.Mmap.OpenReturnInputs.safe
+#print axioms Mochi.Machine.Mmap.nativeTransition_retarget
+#print axioms Mochi.Machine.Mmap.InitInputs.retarget
+#print axioms Mochi.Machine.Mmap.OnceNativeInputs.retarget
+#print axioms Mochi.Machine.Mmap.headerCpu_outside_shim
+#print axioms Mochi.Machine.Mmap.OpenPrologueResources.retarget
+#print axioms Mochi.Machine.Mmap.PrologueRuntimeResources.header_from_elf
+#print axioms Mochi.Machine.Mmap.OnceRuntimeResources.header_from_elf
+#print axioms Mochi.Machine.Mmap.MappedIOObjectReturn.accessor_representation
