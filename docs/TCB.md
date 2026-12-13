@@ -1203,6 +1203,10 @@ are evidence, not part of any binary.
 are the C27-S4 footprint comparison drivers (`footcheck_p1` through
 `footcheck_p8`). They compare footprint plans with the loaded-state plans.
 
+`spec/ResolveCostCheck.lean` (`resolvecostcheck`) compares complete resolve
+plans with the original and a proved-equal reference, including retries and
+refusals, and records Cove timing and memory. It does not ship.
+
 
 `@[csimp]` lemmas (`LSnap.apply_eq_applyF`, `FState.submit_eq_submitF`,
 `Agent.addC_eq_addCF`, `Agent.declReads_eq_declReadsF`, `Agent.spanIn_eq_spanInF`,

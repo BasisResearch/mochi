@@ -43,6 +43,7 @@ import Mochi.Remote.HeadCkW
 import Mochi.Remote.HeadCkS
 import Mochi.Remote.PlanTab
 import Mochi.Remote.PlanTabI
+import Mochi.Remote.ResolveC
 import Mochi.Remote.PlanT
 import Mochi.Disk.Mmap
 
@@ -299,7 +300,7 @@ structure Daemon where
   pool : Nat
   /-- planning attempts started and not yet finished, for `pool` -/
   running : Std.Mutex Nat
-  /-- the planner family the worker used to interpret the machine (`mkOfGT d.prov`),
+  /-- the planner family the worker used to interpret the machine (`mkOfResolveCT d.prov`),
   held here so a planning attempt computes the very same plan off the lane -/
   plan : Option (List (ChangeId × List Flag)) → Option PreK → Option Mochi.Impl.Fast.TabI →
     Nat → ReqB → SnapT → Plan
@@ -493,7 +494,7 @@ def rowsFor (d : Daemon) (S : SnapT) (replay : Bool) : IO (Option (List (ChangeI
     | .ok (_, rows) => (rows, "loaded")
     | .error _ => (bootRows (Mochi.Impl.Agent.storeOf st) M, "replayed")
   let (rows, how) := match kept with
-    | some k => if ext then (extendRows st k.m k.rows, "extended") else load ()
+    | some k => if ext then (Mochi.Impl.Agent.ResolveThin.extendRows st k.m k.rows, "extended") else load ()
     | none => load ()
   let k : FlagsKept := ⟨S.l.size, logHash S.l, M.length, rows⟩
   d.flags.set (some k)
@@ -647,8 +648,10 @@ def prepReq (S : SnapT) (reqB : ReqB) : ReqB :=
     match cmd with
     | .resolve .. =>
       match S.st with
-      | .ok st => let inp := i.toInput
-        ReqB.other (Req.agent (Mochi.Impl.Agent.ACmd.withFlagReads st inp cmd) inp)
+      -- C27-R-resolve-cost keeps the request a `ReqB.agent` with its own files, so
+      -- the complete-plan planner reads the reply per key instead of rebuilding an
+      -- `Input` (`mkOfResolveCT_eq`); `i.meta` is that input without its files.
+      | .ok st => ReqB.agent (Mochi.Impl.Agent.ACmd.withFlagReads st i.meta cmd) i
       | .error _ => reqB
     | _ => reqB
   | r => r
@@ -1247,7 +1250,7 @@ def serve (args : List String) : IO UInt32 := do
   -- memory; the head ticket's retry may run beside them, so the most at once is
   -- `pool + 1`.
   let pool := max 1 ((flagNat args "--plan-pool").getD 4)
-  let plan := fun rows kept tab => mkOfGT prov rows kept tab
+  let plan := fun rows kept tab => mkOfResolveCT prov rows kept tab
   let d : Daemon := { L := limitsOf args, tok := tok, load, snap, jobs, attempts, child, pub, nextGen, rowsAt, rowsM, nextAttempt, pool, running, plan, reading, nextId, active, rix, flat, bix, bixg, prov, flags, kept, tab }
   let _ ← IO.asTask (prio := .dedicated) (worker d dInitT none)
   -- boot (recovery) runs on the worker; serve once the first snapshot is published

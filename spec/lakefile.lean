@@ -198,3 +198,7 @@ lean_exe footcheck_p7 where
 lean_exe footcheck_p8 where
   root := `Mochi.Foot.Check.P8
   moreLinkObjs := #[mochiFs, mochiMmap]
+
+/-- Resolve cost and array planner differential driver, not shipped. -/
+lean_exe resolvecostcheck where
+  root := `ResolveCostCheck
