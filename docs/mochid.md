@@ -299,16 +299,29 @@ cgroup. Before landing, `tools/spec_statements.sh MAIN_SPEC YOUR_SPEC` runs the 
 
 Status: **deployed** (`mochid.service` on the box). `tools/site/mochid/switch-daemon.sh` made the switch.
 
+`mochid serve` uses the loaded parent by default. Mapped mode remains opt-in
+with `--footprint` or `MOCHID_FOOTPRINT=1`; `--no-mapped` overrides either.
+The lower mapped parent memory is measured, but its request latency is currently
+5–11 times the loaded reference on Cove. The default will stay loaded until a
+matched request-table comparison puts mapped within about1.2 times loaded.
+The service command needs no change to preserve the loaded path at head.
+
+Mapped boot performs WAL recovery, rebuilds its auxiliary tables under
+`.mochi/footprint`, then maps them before listening. No manual prebuild is
+required. Its ready line contains `(footprint;`. `--hot` is independent.
+The measurements and remaining compatibility-child costs are recorded in
+`coord/C27-S4-P0-default.md`; its default-on deployment instructions are historical.
+
 ### Shape
 
 - **One process.** `mochid serve` listens on 127.0.0.1:7878 (`Std.Async.TCP`; Caddy still terminates TLS and proxies `/api/*`). systemd runs it as `Type=simple` with `Restart=on-failure`, replacing the per-connection socket units. It holds the store lock for its whole life, so no other process writes the store.
-- **Boot** is the store protocol's boot, unchanged (`Crash.walNext` from `bootO`). Recovery reports the objects and records. The daemon loads them with `FState.load` and builds the read indexes before it accepts connections.
-- **The cache** is a value `Snap` = the objects bytes `o`, the log bytes `l`, `st = FState.load o l`, the forge source `srcOfF st` with its blame index, and the search index. The current `Snap` sits in one reference. A reader takes the value and never sees a half-updated one.
-- **Reads** (pull/clone, forge, search) are pure functions of a `Snap` and run in parallel with each other and with a landing.
+- **Boot** is the store protocol's boot, unchanged (`Crash.walNext` from `bootO`). Recovery reports the objects and records. The default loads `FState.load` and builds read indexes before listening; opt-in mapped mode prepares tables and `Rd` without retaining the loaded store.
+- **The cache** in opt-in mapped mode is an `RdMachine` snapshot with mapped reads; `opsCachedRepairedPrepared_sound` connects its operations to the loaded semantics under the documented load, invariant and table-writing premises. In loaded mode the cache is a value `Snap` = the objects bytes `o`, the log bytes `l`, `st = FState.load o l`, the forge source `srcOfF st` with its blame index, and the search index. The current snapshot sits in one reference. A reader takes the value and never sees a half-updated one.
+- **Reads** (pull/clone, forge, search) use a pinned snapshot and run in parallel with each other and with a landing. The default supplies a loaded `Snap`; mapped mode supplies `Rd` reads.
 - **Landings** go through a single landing worker, in arrival order. For each, the worker:
-  1. computes the plan from the current `Snap` with the proved engine (`runA`, split into loading plus `runAOn st`);
+  1. computes the plan from the current snapshot with the proved engine (`runAOn st` by default; mapped `RdMachine` operations with the opt-in);
   2. hands its batch to the protocol's serve loop (`begin`, append objects, `fsync`, append records, `fsync`, `ack`), the same steps `walNext` already takes for many batches after one boot;
-  3. after `ack` only, builds the next `Snap` by extending the old one with the batch, publishes it, and sends the reply.
+  3. after `ack` only, extends and publishes the snapshot and sends the reply (`FState.extend` by default, a mapped per-key overlay with the opt-in).
   A failed append or repair stops the daemon, as it stops a process today. systemd restarts it and boot recovers.
 
 ### What is proved (no `sorry` or `native_decide`; standard axioms only)

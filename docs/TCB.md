@@ -1860,6 +1860,10 @@ under ASan and UBSan.
 
 ## Test drivers (not shipped)
 
+`spec/LandCost.lean` (`landcost`) profiles a reconstructed landing on a loaded
+private production copy, forcing each result before its clock read. It does not
+modify the input store or walk a source workspace.
+
 `spec/PathCacheCheck.lean` (`pathcachecheck`) compares the original file lookup
 with the shared caches, including the footprint adapters, and checks duplicate,
 missing and empty paths. `spec/PathCacheRequests.lean` (`pathcacherequests`)
@@ -2014,8 +2018,14 @@ explicit, capped byte-reload compatibility path in a child. Cold provenance,
 some refresh/resolve continuations and specialized legacy GETs likewise keep
 explicit bounded compatibility branches. This mode has no resident loaded store
 in its parent; it does not promise sub-1-GB memory for those compatibility
-children. The original serve path remains the default. The opt-in is
-`mochid serve --footprint` (or `MOCHID_FOOTPRINT=1` for test suites).
+children. Bare `mochid serve` selects the original loaded path while mapped
+request latency is being improved. `--footprint` or `MOCHID_FOOTPRINT=1` selects
+mapped mode; `--no-mapped` overrides either opt-in. `mappedServeOptIn_eq` and
+`mappedServeOptIn_default` prove the restored selection policy. The former
+`mappedServe` selector and all four of its policy theorems remain unchanged.
+This changes shell selection only; engine statements and assumptions are unchanged.
+Tables are rebuilt at boot, so no manual prebuild is needed. Required-table
+failure stops startup rather than falling back to a resident loaded store.
 
 The head734 admission wrapper uses `guardState_eq`, `planGuarded_sound` and
 `opsPreparedGuarded_sound` to preserve TreeGate on the actual pinned state.

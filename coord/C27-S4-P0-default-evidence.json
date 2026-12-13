@@ -1,0 +1,413 @@
+{
+  "deployment": "Default-enabled build. Production deployment and observation are owned by the lead.",
+  "source_base": 805,
+  "binary": {
+    "path": "/data/home/kirancodes/Documents/code/mochi-ws/ws/s4p0-cap-note/.lake/p0-default805/bin/mochid",
+    "sha256": "bda8534d1f6b1227f1c8f299fd00e91c542dc4cffc6d59d197f7b792a41cb27f"
+  },
+  "source_hashes": {
+    "spec/Mochid.lean": "a5190f55ac8fb4a5c7869a4d81e42b152fd042dae66f8adb3fc2496ef32a816f",
+    "tools/remote/mapped_default_test.py": "14fa4578a1d4f86b3872db08a7ccfb87189a611b840302a5a2cd1da5054061b7",
+    "tools/remote/footprint_bench.py": "91ddbb8cac69e02b1b513131cdc68b2a7267e36e98ac3b0a89ffca83dd5f1345",
+    "tools/diag/c27-tree-dup/repair_http_test.py": "a788d827ac7e17d3e1bac6d15755296f1650c6fe19c90029c054e82bcc127afc"
+  },
+  "selection": {
+    "default": "mapped",
+    "escape": "--no-mapped wins over all opt-ins",
+    "environment": "exact MOCHID_FOOTPRINT=0 selects loaded unless explicit --footprint; other/absent values select mapped",
+    "boot": "WAL recovery then auxiliary table rebuild; no manual prebuild; required table failures stop startup"
+  },
+  "gates": {
+    "native": "nice lake build mochi mochid, LEAN_NUM_THREADS=6;921 jobs",
+    "statements": {
+      "theorems_added": [],
+      "theorems": 7611,
+      "statements_changed": [],
+      "spec_defs_changed": [],
+      "spec_defs": 173,
+      "ok": true,
+      "meaning_exact": true,
+      "meaning_changed": [],
+      "approved_changed": []
+    },
+    "axioms": [
+      "'mappedServe_default' does not depend on any axioms",
+      "'mappedServe_escape' depends on axioms: [propext]",
+      "'mappedServe_envOptOut' depends on axioms: [propext]",
+      "'mappedServe_legacyOptIn' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "'Mochi.Foot.opsCachedRepairedPrepared_sound' depends on axioms: [propext, Classical.choice, Quot.sound]"
+    ],
+    "text": "no_sorry_text:0",
+    "tcb": "74 entries,92 files",
+    "integration": [
+      {
+        "mode": "default",
+        "test": "remote",
+        "exit": 0,
+        "seconds": 6.0
+      },
+      {
+        "mode": "default",
+        "test": "retry",
+        "exit": 0,
+        "seconds": 1.658
+      },
+      {
+        "mode": "default",
+        "test": "crash60",
+        "exit": 0,
+        "seconds": 12.189
+      },
+      {
+        "mode": "default",
+        "test": "limits",
+        "exit": 0,
+        "seconds": 31.262
+      },
+      {
+        "mode": "escape",
+        "test": "remote",
+        "exit": 0,
+        "seconds": 4.425
+      },
+      {
+        "mode": "escape",
+        "test": "retry",
+        "exit": 0,
+        "seconds": 1.151
+      },
+      {
+        "mode": "escape",
+        "test": "crash60",
+        "exit": 0,
+        "seconds": 11.761
+      },
+      {
+        "mode": "escape",
+        "test": "limits",
+        "exit": 0,
+        "seconds": 29.794
+      }
+    ],
+    "startup_selection": {
+      "cases": 10,
+      "checks": 70,
+      "mismatches": 0
+    },
+    "repair_http": [
+      {
+        "mode": "daemon",
+        "commands": 10,
+        "stale_refusals": 3,
+        "second_refusal_explicit": true,
+        "head_repair": true,
+        "later_child_retained": true,
+        "batched_refresh_retains_count": true,
+        "mismatches": 0
+      },
+      {
+        "mode": "footprint",
+        "commands": 10,
+        "stale_refusals": 3,
+        "second_refusal_explicit": true,
+        "head_repair": true,
+        "later_child_retained": true,
+        "batched_refresh_retains_count": true,
+        "mismatches": 0
+      },
+      {
+        "mode": "oneshot",
+        "commands": 10,
+        "stale_refusals": 3,
+        "second_refusal_explicit": false,
+        "head_repair": true,
+        "later_child_retained": true,
+        "batched_refresh_retains_count": false,
+        "mismatches": 0
+      }
+    ],
+    "cow": {
+      "private_before_bytes": 40960,
+      "private_after_bytes": 67141632,
+      "cow_bytes": 67108864
+    }
+  },
+  "measurement_protocol": "Same frozen rebuilt805+default daemon in both arms, --hot --plan-pool1, pinned f78212 client in both arms for fixture bytecode compatibility; current client independently used in all8integration suites. Immutable Cove fixture, private fresh copies, shared large-run lock. Linux kB=1024B. Parent peak maximum kernel VmHWM, with200ms child/PSS samples. No production measurement assigned to this binary.",
+  "landing_base": 810,
+  "refresh_note": "Actual refreshes through810 preserved runtime/test hashes; only concurrent board edits changed. Runtime source baseline is still805.",
+  "cases": {
+    "loaded": {
+      "report": {
+        "mode": "loaded",
+        "binary": "/data/home/kirancodes/Documents/code/mochi-ws/ws/s4p0-cap-note/.lake/p0-default805/cove-loaded/bin/mochid",
+        "serve_args": [
+          "serve",
+          "--hot",
+          "--plan-pool",
+          "1",
+          "--port",
+          "46305",
+          "--no-mapped"
+        ],
+        "MOCHID_FOOTPRINT": "0",
+        "requests": [
+          {
+            "args": [
+              "workspace",
+              "new",
+              "bench",
+              "--base",
+              "head"
+            ],
+            "seconds": 6.55,
+            "exit": 0,
+            "output_bytes": 58,
+            "memory_kB": {
+              "VmHWM": 4742932,
+              "VmRSS": 4465172
+            }
+          },
+          {
+            "args": [
+              "workspace",
+              "status",
+              "bench"
+            ],
+            "seconds": 10.917,
+            "exit": 0,
+            "output_bytes": 55,
+            "memory_kB": {
+              "VmHWM": 4742932,
+              "VmRSS": 4389472
+            }
+          },
+          {
+            "args": [
+              "land",
+              "--agent",
+              "c27-s4-p0-bench",
+              "--intent",
+              "scratch Cove timing",
+              "bench"
+            ],
+            "seconds": 20.725,
+            "exit": 0,
+            "output_bytes": 56,
+            "memory_kB": {
+              "VmHWM": 4742932,
+              "VmRSS": 4502352
+            }
+          },
+          {
+            "args": [
+              "workspace",
+              "status",
+              "bench"
+            ],
+            "seconds": 9.777,
+            "exit": 0,
+            "output_bytes": 55,
+            "memory_kB": {
+              "VmHWM": 4742932,
+              "VmRSS": 4524856
+            }
+          }
+        ],
+        "boot_seconds": 114.824,
+        "boot_memory_kB": {
+          "VmHWM": 4742932,
+          "VmRSS": 4361252
+        },
+        "edit": "3rdparty/base64/README.md",
+        "final_memory_kB": {
+          "VmHWM": 4742932,
+          "VmRSS": 4524856
+        }
+      },
+      "memory": {
+        "peaks": {
+          "15": {
+            "PPid": 12,
+            "parent": true,
+            "VmRSS": 4672960,
+            "VmHWM": 4742932,
+            "Pss": 4670939
+          },
+          "39": {
+            "PPid": 15,
+            "parent": false,
+            "VmRSS": 6376636,
+            "VmHWM": 6379076,
+            "Pss": 4657567
+          },
+          "47": {
+            "PPid": 15,
+            "parent": false,
+            "VmRSS": 4993268,
+            "VmHWM": 4994904,
+            "Pss": 3782873
+          },
+          "54": {
+            "PPid": 15,
+            "parent": false,
+            "VmRSS": 6502536,
+            "VmHWM": 6504836,
+            "Pss": 4716059
+          }
+        },
+        "aggregate_RSS_peak_kB": 11104324,
+        "aggregate_PSS_peak_kB": 9026685
+      },
+      "parent_peak_kB": 4742932
+    },
+    "default": {
+      "report": {
+        "mode": "default",
+        "binary": "/data/home/kirancodes/Documents/code/mochi-ws/ws/s4p0-cap-note/.lake/p0-default805/cove-default/bin/mochid",
+        "serve_args": [
+          "serve",
+          "--hot",
+          "--plan-pool",
+          "1",
+          "--port",
+          "56053"
+        ],
+        "MOCHID_FOOTPRINT": null,
+        "requests": [
+          {
+            "args": [
+              "workspace",
+              "new",
+              "bench",
+              "--base",
+              "head"
+            ],
+            "seconds": 66.517,
+            "exit": 0,
+            "output_bytes": 58,
+            "memory_kB": {
+              "VmHWM": 733676,
+              "VmRSS": 517680
+            }
+          },
+          {
+            "args": [
+              "workspace",
+              "status",
+              "bench"
+            ],
+            "seconds": 53.048,
+            "exit": 0,
+            "output_bytes": 55,
+            "memory_kB": {
+              "VmHWM": 733676,
+              "VmRSS": 513584
+            }
+          },
+          {
+            "args": [
+              "land",
+              "--agent",
+              "c27-s4-p0-bench",
+              "--intent",
+              "scratch Cove timing",
+              "bench"
+            ],
+            "seconds": 232.923,
+            "exit": 0,
+            "output_bytes": 56,
+            "memory_kB": {
+              "VmHWM": 733676,
+              "VmRSS": 503784
+            }
+          },
+          {
+            "args": [
+              "workspace",
+              "status",
+              "bench"
+            ],
+            "seconds": 124.517,
+            "exit": 0,
+            "output_bytes": 55,
+            "memory_kB": {
+              "VmHWM": 733676,
+              "VmRSS": 494000
+            }
+          }
+        ],
+        "boot_seconds": 131.377,
+        "boot_memory_kB": {
+          "VmHWM": 733676,
+          "VmRSS": 713008
+        },
+        "edit": "3rdparty/base64/README.md",
+        "final_memory_kB": {
+          "VmHWM": 733676,
+          "VmRSS": 494000
+        }
+      },
+      "memory": {
+        "peaks": {
+          "15": {
+            "PPid": 12,
+            "parent": true,
+            "VmRSS": 731128,
+            "VmHWM": 733676,
+            "Pss": 729196
+          },
+          "31": {
+            "PPid": 15,
+            "parent": false,
+            "VmRSS": 895316,
+            "VmHWM": 896796,
+            "Pss": 733014
+          },
+          "38": {
+            "PPid": 15,
+            "parent": false,
+            "VmRSS": 858964,
+            "VmHWM": 862544,
+            "Pss": 712572
+          },
+          "45": {
+            "PPid": 15,
+            "parent": false,
+            "VmRSS": 6188596,
+            "VmHWM": 6191260,
+            "Pss": 5936735
+          },
+          "52": {
+            "PPid": 15,
+            "parent": false,
+            "VmRSS": 849372,
+            "VmHWM": 850660,
+            "Pss": 704027
+          }
+        },
+        "aggregate_RSS_peak_kB": 6752316,
+        "aggregate_PSS_peak_kB": 6247458
+      },
+      "parent_peak_kB": 733676
+    }
+  },
+  "differential": {
+    "checks": 1281,
+    "mismatches": 0,
+    "differences": []
+  },
+  "fixture": {
+    "objects": {
+      "bytes": 290421291,
+      "sha256": "0f227d7a3e94678fbb65f64092b2173c85fe06fe2a1345591be9daadcd816fb5"
+    },
+    "log": {
+      "bytes": 929554,
+      "sha256": "5f5a6580c547aec826ca5e8465cf887a0541463e8eea434f270f68031c3f7abf"
+    }
+  },
+  "source_change": 812,
+  "source_flags": "clean",
+  "post_source_workspace_status": "s4p0-cap-note: no edits on change 812 (all of it is on main)",
+  "receipt_note_base": 814
+}

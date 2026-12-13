@@ -141,6 +141,10 @@ lean_exe landprof where
   root := `LandProf
   moreLinkObjs := #[mochiFs]
 
+lean_exe landcost where
+  root := `LandCost
+  moreLinkObjs := #[mochiFs]
+
 /-- The Cove link's model, statements and proofs (`docs/link-protocol.md`).
 Not imported by `Mochi`: the link is its own program. `lake build MochiLinkSpec`. -/
 lean_lib MochiLinkSpec where

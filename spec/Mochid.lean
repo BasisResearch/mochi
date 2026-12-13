@@ -2207,10 +2207,50 @@ def serveFoot (args : List String) : IO UInt32 := do
   catch e => logD s!"footprint startup: {e}"; return 1
   finally unlockStore lock
 
+/-- Select the mapped parent by default. The explicit loaded escape wins even
+over an inherited opt-in; the old positive flag still overrides an environment
+opt-out. Only the exact environment value `0` opts out. -/
+def mappedServe (args : List String) (footprintEnv : Option String) : Bool :=
+  !args.contains "--no-mapped" &&
+    (args.contains "--footprint" || footprintEnv != some "0")
+
+theorem mappedServe_default : mappedServe [] none = true := rfl
+
+theorem mappedServe_escape (args : List String) (env : Option String)
+    (h : args.contains "--no-mapped" = true) : mappedServe args env = false := by
+  simp only [mappedServe, h, Bool.not_true, Bool.false_and]
+
+theorem mappedServe_envOptOut (args : List String)
+    (h : args.contains "--footprint" = false) : mappedServe args (some "0") = false := by
+  simp only [mappedServe, h, Bool.false_or]
+  simp
+
+theorem mappedServe_legacyOptIn (args : List String) (env : Option String)
+    (escape : args.contains "--no-mapped" = false)
+    (optIn : (args.contains "--footprint" || env == some "1") = true) :
+    mappedServe args env = true := by
+  simp only [Bool.or_eq_true] at optIn
+  rcases optIn with flag | envOne
+  · simp only [mappedServe, escape, flag, Bool.not_false, Bool.true_or, Bool.true_and]
+  · have h : env = some "1" := by simpa only [beq_iff_eq] using envOne
+    simp only [mappedServe, escape, h]
+    simp
+
+/-- Deployment policy while mapped request latency is being improved. Keep the
+former selector and its proofs intact; require an explicit opt-in at startup. -/
+def mappedServeOptIn (args : List String) (env : Option String) : Bool :=
+  !args.contains "--no-mapped" && (args.contains "--footprint" || env == some "1")
+
+theorem mappedServeOptIn_eq (args : List String) (env : Option String) :
+    mappedServeOptIn args env =
+      (!args.contains "--no-mapped" && (args.contains "--footprint" || env == some "1")) := rfl
+
+theorem mappedServeOptIn_default : mappedServeOptIn [] none = false := rfl
+
 def main (args : List String) : IO UInt32 := do
   match args with
   | "serve" :: rest =>
-    if rest.contains "--footprint" || (← IO.getEnv "MOCHID_FOOTPRINT") == some "1" then serveFoot rest
+    if mappedServeOptIn rest (← IO.getEnv "MOCHID_FOOTPRINT") then serveFoot rest
     else serve rest
   | ["flags-table"] => flagsTable
   | "projects" :: rest => projects rest

@@ -1,0 +1,199 @@
+import Mochi.Hot.LandHB
+import Mochi.Hot.ThunkedI
+import Mochi.Hot.ThunkedK
+import Mochi.Impl.Fast.SnapshotBA
+import Mochi.Impl.Fast.LoadB
+import Mochi.Shell.Store
+import Mochi.Impl.Agent.HeaderGraph
+import Mochi.Remote.PlanT
+
+/-! Read-only loaded-state landing phase profiler. No workspace walk and no writes to the input store. -/
+open Mochi Mochi.Impl Mochi.Impl.Cli Mochi.Impl.Fast Mochi.Impl.Agent
+
+def timed {α : Type} (label : String) (f : Unit → IO α) : IO α := do
+  IO.println s!"START {label}"
+  (← IO.getStdout).flush
+  let start ← IO.monoMsNow
+  let result ← f ()
+  IO.println s!"PHASE {label} {(← IO.monoMsNow)-start} ms"
+  (← IO.getStdout).flush
+  return result
+
+def forceFiles (w : WorkspaceB) : IO Unit :=
+  IO.println s!"files={w.length} bytes={w.foldl (fun n f => n+f.2.size) 0}"
+
+def forceActs (acts : List Action) : IO Unit := do
+  let bytes := acts.foldl (fun n a => n + match a with
+    | .append _ b | .appendAfter _ b | .write _ b | .out b => b.length
+    | .err s | .mkdir s | .rmtree s => s.length
+    | .exit n => n) 0
+  IO.println s!"actions={acts.length} forced-bytes={bytes}"
+
+def main (args : List String) : IO Unit := do
+  let dir := args.getD 0 "."
+  let target := (args.getD 1 "805").toNat!
+  let mode := args.getD 2 "inspect"
+  let o ← IO.FS.readBinFile (dir++"/.mochi/objects")
+  let l ← IO.FS.readBinFile (dir++"/.mochi/log")
+  let st ← timed "load (setup)" fun _ => do
+    let s ← IO.ofExcept (FState.loadB o l)
+    IO.println s!"main={s.main.size} next={s.nextChange} frontier={s.frontier}"
+    return s
+  let source ← if st.changes.contains target then pure st else do
+    let sl ← IO.FS.readBinFile ((args.getD 3 dir)++"/.mochi/log")
+    IO.ofExcept (FState.loadB o sl)
+  let some obj := source.changes[target]? | throw (IO.userError "missing target")
+  let c := obj
+  IO.println s!"target={target} deps={c.deps} agent={c.info.agent} edits={c.edits.length} reads={c.reads.length}"
+  IO.println s!"change-object-bytes={(cobjC.enc obj).length}"
+  if mode == "inspect" then return
+  let files ← timed "viewFilesB target (setup)" fun _ => do
+    let some w := viewFilesB (source.changeView target) | throw (IO.userError "target view is conflicted")
+    forceFiles w
+    return w
+  let on := c.deps.head?
+  let imports ← timed "header graph (setup)" fun _ => do
+    let g := HeaderGraph.render (HeaderGraph.headerGraphB files)
+    IO.println s!"graph bytes={g.length}"
+    return g
+  let inp : Input := { base := (Base.render (.change (on.getD 0))).toUTF8.toList, imports := imports }
+  let _ ← timed "priorLandingWB" fun _ => do
+    let r := priorLandingWB st (preSt st) "profile-kraken" "reconstructed kraken-land7" (.change (on.getD 0)) files
+    IO.println s!"prior={r}"
+    return r
+  let _ ← timed "buildReadsB" fun _ => do
+    let r := buildReadsB inp files st on []
+    IO.println s!"build reads={r.length}"
+    return r
+  let _ ← timed "fieldStatusB" fun _ => do
+    let r := fieldStatusB st on files
+    IO.println s!"field conflicts={r.1.length} unparsed={r.2.1.length} merged={r.2.2.length}"
+    return r
+  let _ ← timed "undecided" fun _ => do
+    let r := undecided st on []
+    IO.println s!"undecided={r.length}"
+    return r
+  let pr ← timed "p4OnB" fun _ => do
+    let pr := p4OnB st files on
+    forceFiles pr.1
+    IO.println s!"dropped={pr.2.length}"
+    return pr
+  let sa ← timed "landStoreOnKB snapshot+merge" fun _ => do
+    let sa := landStoreOnKB (Thunk.mk fun _ => o.toList) (Thunk.mk fun _ => l.toList) st pr.1
+      "ws/prof" "profile-kraken" "reconstructed kraken-land7" c.reads on st.nextChange
+    forceActs sa
+    return sa
+  let st2 ← timed "afterOn" fun _ => do
+    let some r := afterOn st sa | throw (IO.userError "afterOn absent")
+    let st2 ← IO.ofExcept r
+    IO.println s!"main={st2.main.size} changes={st2.storeOrder.size}"
+    return st2
+  let ix ← timed "HotIx.build" fun _ => do
+    let ix := HotIx.build st2
+    IO.println s!"positions={ix.lin.size}"
+    return ix
+  let report ← timed "reportDataOnH" fun _ => do
+    let r ← IO.ofExcept (reportDataOnH st2 ix st.nextChange)
+    IO.println s!"flags={r.2.2.flags.length} stale={r.2.2.staleBy.length} conflicts={r.2.2.conflicts.length}"
+    return r
+  if mode == "replyparts" || mode == "declparts" || mode == "spanparts" then
+    let c := report.2.1
+    let r := report.2.2
+    let S ← timed "reply: thin store" fun _ => do
+      let S := Mochi.Forge.Thin.storeOfT st2
+      IO.println s!"changes={S.length}"
+      return S
+    let src := srcWith st2 S
+    let P ← timed "reply: past" fun _ => do
+      let P := inPastQ st2 c.id (pastQ st2 (ordOK st2) c.id)
+      IO.println s!"past={(S.filter fun d => P d.id).length}"
+      return P
+    let sp ← timed "reply: spanTabH" fun _ => do
+      let sp := spanTabH st2 S c P
+      IO.println s!"spans={sp.length}"
+      return sp
+    let ds ← timed "reply: declarations" fun _ => do
+      let ds := declsV (st2.changeView c.id)
+      IO.println s!"decls={ds.length}"
+      return ds
+    if mode == "declparts" || mode == "spanparts" then
+      let da := ds.toArray
+      let t := Std.HashSet.ofList (touched c)
+      let written ← timed "decl: written" fun _ => do
+        let w := (List.range ds.length).filter fun i =>
+          ((da[i]?).map fun d => d.ids.any t.contains).getD false
+        IO.println s!"written={w.length}"
+        return w
+      let used ← timed "decl: uses" fun _ => do
+        let byLast := Mochi.Search.groupByLast da
+        let w := Std.HashSet.ofList written
+        let u := (Mochi.Impl.Agent.dedupH (written.flatMap (Mochi.Search.Index.usesIn da byLast))).filter fun j => !w.contains j
+        IO.println s!"used={u.length}"
+        return u
+      let _ ← timed "decl: written spans" fun _ => do
+        let r := (written.filterMap fun i => da[i]?.map fun d => (spanWith sp d.path d.ids).map (·, nameStr d.name)).flatten
+        IO.println s!"read atoms={r.length}"
+      let uids ← timed "decl: used statement ids" fun _ => do
+        let r := used.filterMap fun j => da[j]?.map fun e =>
+          (e.path, if isThmKind e.kind then stmtIds (linesOfV (st2.changeView c.id) e.path) e else e.ids)
+        IO.println s!"used ids={r.foldl (fun n x => n+x.2.length) 0}"
+        return r
+      if mode == "spanparts" then
+        let v := st2.changeView c.id
+        let fs := livePairs v
+        let past := (S.filter fun d => d.id == c.id || P d.id).map fun d => groupEdits d.edits
+        for p in (uids.map (·.1)).eraseDups do
+          let some (f,_) := fs.find? (·.2 == p) | continue
+          let ops ← timed "span: select ops" fun _ => do
+            let ops := past.flatMap fun g => lopsIn g (fileKey f)
+            IO.println s!"selected ops={ops.length}"
+            return ops
+          IO.println s!"FILE {pathStr p} ops={ops.length}"
+          let sr ← timed "span: placeRun" fun _ => do
+            let sr := LinesS.placeRun ops []
+            IO.println s!"serial={sr.map List.length}"
+            return sr
+          if let some state := sr then
+            let _ ← timed "span: fwdOK" fun _ => do
+              IO.println s!"forward={fwdOK ops (state.map (·.1))}"
+          if let some (_,th) := sp.find? (·.1 == p) then
+            let pr ← timed "span: actual thunk" fun _ => do
+              let pr := th.get
+              IO.println s!"prepared={pr.1.map List.length}, fallback={pr.2.length}"
+              return pr
+            let _ ← timed "span: use" fun _ => do
+              let r := (uids.filter (·.1 == p)).flatMap fun (_,ids) => spanUse pr ids
+              IO.println s!"atoms={r.length}"
+        return
+      let _ ← timed "decl: used spans" fun _ => do
+        let r := uids.flatMap fun (p, ids) => spanWith sp p ids
+        IO.println s!"read atoms={r.length}"
+      return
+    let rs ← timed "reply: declReadsV" fun _ => do
+      let rs := declReadsV (st2.changeView c.id) c (spanWith sp)
+      IO.println s!"reads={rs.length}"
+      return rs
+    let _ ← timed "reply: witnesses" fun _ => do
+      IO.println s!"witnesses={(declWitnessesH S (inMainBut st2 c.id) c P rs).length}"
+    let _ ← timed "reply: droppedOwn" fun _ => do
+      IO.println s!"dropped={(droppedOwn src c).length}"
+    let _ ← timed "reply: hunks" fun _ => do
+      let (a,b) := reportHunks st2 src c r
+      IO.println s!"hunks={a.length}+{b.length} bytes={a.foldl (fun n x => n+x.2.utf8ByteSize) 0 + b.foldl (fun n x => n+x.2.2.utf8ByteSize) 0}"
+    let _ ← timed "reply: reportJ+events" fun _ => do
+      IO.println s!"fields={(reportJ src S c r).length}"
+      forceActs (landEvents 0 "profile" src S c r)
+    return
+  let reply ← timed "landReplyOfO" fun _ => do
+    let acts := landReplyOfO inp true "profile" "ws/prof" st.nextChange
+      (fun _ _ _ _ => ([],[],exitOk)) pr.2 false (.ok report)
+    forceActs acts
+    return acts
+  if let some out := args[4]? then
+    IO.FS.writeBinFile (System.FilePath.mk out) ((Codec.list Mochi.Remote.C.action).enc (sa ++ reply)).toByteArray
+  let _ ← timed "post-landing retry guard" fun _ => do
+    let r := priorLandingWB st2 (preHint st st2 st.nextChange)
+      "profile-kraken" "reconstructed kraken-land7" (.change (on.getD 0)) files
+    IO.println s!"recognised={r}"
+    return r
+  IO.println "profile completed"

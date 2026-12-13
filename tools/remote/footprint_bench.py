@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run loaded first, then footprint with --compare REF; fixtures remain unchanged.
+"""Run loaded first, then default/footprint with --compare REF; fixtures unchanged.
 Linux-only: reports RSS/HWM and sampled PSS. STOP in OUT terminates only this run.
 The land path can still use the explicit P4 compatibility loader.
 """
@@ -9,7 +9,7 @@ parser=argparse.ArgumentParser(description='Cove daemon A/B: frozen binaries, se
 parser.add_argument('--bin',required=True,type=pathlib.Path,help='directory containing mochi and mochid')
 parser.add_argument('--fixture',required=True,type=pathlib.Path,help='store directory containing .mochi/objects and .mochi/log')
 parser.add_argument('--out',required=True,type=pathlib.Path,help='new output directory; existing results are never overwritten')
-parser.add_argument('--mode',choices=['loaded','footprint'],required=True)
+parser.add_argument('--mode',choices=['loaded','footprint','default'],required=True)
 parser.add_argument('--compare',type=pathlib.Path,help='completed reference output directory')
 parser.add_argument('--port',type=int,default=0)
 parser.add_argument('--lock',type=pathlib.Path,default=pathlib.Path('/tmp/mochi-footcheck.lock'))
@@ -29,9 +29,13 @@ if not port:
  with socket.socket() as reserve:
   reserve.bind(('127.0.0.1',0));port=reserve.getsockname()[1]
 url=f'http://127.0.0.1:{port}'
-env={**os.environ,'MOCHID_FOOTPRINT':'1' if args.mode=='footprint' else '0','MOCHI_TYPED_RESOLVE':'0'}
+env={**os.environ,'MOCHI_TYPED_RESOLVE':'0'}
+if args.mode=='default':env.pop('MOCHID_FOOTPRINT',None)
+else:env['MOCHID_FOOTPRINT']='1' if args.mode=='footprint' else '0'
+serve_args=['serve','--hot','--plan-pool','1','--port',str(port)]
+if args.mode=='loaded':serve_args+=['--no-mapped']
 log=(out/'daemon.log').open('w');timer=time.monotonic()
-p=subprocess.Popen([str(bin/'mochid'),'serve','--hot','--plan-pool','1','--port',str(port)],cwd=store,env=env,stdout=log,stderr=log,start_new_session=True)
+p=subprocess.Popen([str(bin/'mochid'),*serve_args],cwd=store,env=env,stdout=log,stderr=log,start_new_session=True)
 def mem():
  d={}
  for line in pathlib.Path(f'/proc/{p.pid}/status').read_text().splitlines():
@@ -71,7 +75,8 @@ def sample():
   out.joinpath('sampled-memory.json').write_text(json.dumps({'peaks':peaks,'aggregate_RSS_peak_kB':aggregate_peak,'aggregate_PSS_peak_kB':pss_peak},indent=2)+'\n')
   stop.wait(.2)
 watcher=threading.Thread(target=sample,daemon=True);watcher.start()
-report={'mode':args.mode,'binary':str(bin/'mochid'),'requests':[]}
+report={'mode':args.mode,'binary':str(bin/'mochid'),'serve_args':serve_args,
+        'MOCHID_FOOTPRINT':env.get('MOCHID_FOOTPRINT'),'requests':[]}
 
 def cli(args):
  start=time.monotonic()
@@ -87,6 +92,8 @@ try:
   if 'ready on' in (out/'daemon.log').read_text():break
   time.sleep(0.2)
  else:raise RuntimeError('boot timeout')
+ if ('(footprint;' in (out/'daemon.log').read_text()) != (args.mode=='footprint'):
+  raise RuntimeError('startup selected the wrong daemon mode')
  report['boot_seconds']=round(time.monotonic()-timer,3);report['boot_memory_kB']=mem();print(json.dumps({k:v for k,v in report.items() if k!='requests'}),flush=True)
  r=cli(['workspace','new','bench','--base','head'])
  if r.returncode!=0:raise RuntimeError('workspace new failed')

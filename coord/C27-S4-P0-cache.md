@@ -1,5 +1,7 @@
 # C27-S4-P0: bounded decoded cache and post-commit reads
 
+Historical change797 evidence. The later default rollout and escape are documented in [C27-S4-P0-default.md](C27-S4-P0-default.md).
+
 Owner codex-s4p3, 2026-12-13. This step starts from a real fresh head793
 checkout (claim794), preserving790's complete dirty-tree repair guard and792's
 refresh diagnostics. It keeps the daemon opt-in: serve --hot --footprint

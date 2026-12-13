@@ -1,0 +1,93 @@
+{
+  "before": {
+    "phases_ms": {
+      "load (setup)": 44837,
+      "viewFilesB target (setup)": 730,
+      "header graph (setup)": 265,
+      "priorLandingWB": 1,
+      "buildReadsB": 1915,
+      "fieldStatusB": 1005,
+      "undecided": 2711,
+      "p4OnB": 899,
+      "landStoreOnKB snapshot+merge": 7083,
+      "afterOn": 47,
+      "HotIx.build": 240,
+      "reportDataOnH": 154,
+      "landReplyOfO": 51678,
+      "post-landing retry guard": 2314
+    },
+    "actions_bytes": 234113,
+    "actions_sha256": "1ba1e06686f2a9821b8d5b0b9995b32659070af3bdf7041add22ed1fe101111e",
+    "peak_rss_kib": 5024548,
+    "total_wall_s": 113.93
+  },
+  "after": {
+    "phases_ms": {
+      "load (setup)": 46102,
+      "viewFilesB target (setup)": 778,
+      "header graph (setup)": 284,
+      "priorLandingWB": 1,
+      "buildReadsB": 2157,
+      "fieldStatusB": 991,
+      "undecided": 2714,
+      "p4OnB": 914,
+      "landStoreOnKB snapshot+merge": 7531,
+      "afterOn": 49,
+      "HotIx.build": 252,
+      "reportDataOnH": 154,
+      "landReplyOfO": 37529,
+      "post-landing retry guard": 2126
+    },
+    "actions_bytes": 234113,
+    "actions_sha256": "1ba1e06686f2a9821b8d5b0b9995b32659070af3bdf7041add22ed1fe101111e",
+    "peak_rss_kib": 5024160,
+    "total_wall_s": 101.62
+  },
+  "fixture": {
+    "software": "published804 core, locally built; base805 only BuildInfo differs",
+    "state_main": 804,
+    "target": 795,
+    "target_base": 793,
+    "reconstructed_not_raw_rpc": true,
+    "object_bytes": 126750457,
+    "object_sha256": "8db3346e21509350a47c70f63740cc8d36926edda90e16bba4877f0f00915648",
+    "log_bytes": 44093,
+    "log_sha256": "05b8a8b6211dff2c3600f07597916dc49344605785a0f7752e34aee21ba236bd",
+    "direct_request_reads_unknown": true,
+    "itemsC_omitted_owned_by_tests": true,
+    "outer_admission_guards_omitted": true
+  },
+  "standard_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+  ],
+  "gates": {
+    "default_build": true,
+    "native_build": true,
+    "no_sorry_text": 0,
+    "tcb": true,
+    "remote_daemon": true,
+    "retry": true,
+    "daemon_crash": true,
+    "limits": true,
+    "old_core_source_edits_except_import_and_buildinfo": 0
+  },
+  "span_probe": {
+    "files": 60,
+    "before_thunks_ms": 13227,
+    "after_thunks_ms": 310,
+    "after_table_ms": 257
+  },
+  "final_base": 817,
+  "final_gates": {
+    "default_build_jobs": 511,
+    "native_build_jobs": 926,
+    "no_sorry_text": 0,
+    "tcb_entries": 74,
+    "tcb_files": 92,
+    "old_core_source_declaration_changes": 0,
+    "four_integrations": "PASS",
+    "workspace_no_removals_or_base_conflicts": true
+  }
+}

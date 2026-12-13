@@ -26,14 +26,14 @@ def exercise(repo, root, mode, seed):
     clients.mkdir()
     mochi, mochid = [str(repo/'spec/.lake/build/bin'/n) for n in ('mochi','mochid')]
     env = dict(os.environ, MOCHI_TYPED_RESOLVE='0', LEAN_NUM_THREADS='6', MOCHI_DISK_FLOOR='1G')
-    for key in ('MOCHI_REMOTE','MOCHI_TOKEN','MOCHI_LEANFACTS'):
+    for key in ('MOCHI_REMOTE','MOCHI_TOKEN','MOCHI_LEANFACTS','MOCHID_FOOTPRINT'):
         env.pop(key, None)
     with socket.socket() as s:
         s.bind(('127.0.0.1',0))
         port=s.getsockname()[1]
     url=f'http://127.0.0.1:{port}'
     cmd = ([mochid,'serve','--port',str(port),'--hot','--plan-pool','2'] +
-           (['--footprint'] if mode=='footprint' else []) if mode!='oneshot' else
+           ([] if mode=='footprint' else ['--no-mapped']) if mode!='oneshot' else
            ['python3',str(repo/'tools/remote/inetd.py'),mochid,str(store),str(port)])
     commands=[]
     with (root/'daemon.log').open('wb') as log:
