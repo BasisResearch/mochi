@@ -1,0 +1,543 @@
+{
+  "workspace_base": 774,
+  "client_build": "Final application files built after refresh773; refresh774 changed only machine proofs/docs, with no application changes. BuildInfo0 for workspace build. Measured executable hashes checked against current files.",
+  "daemon_build": "Unmodified published759 source rebuilt locally; exact production box ELF unavailable.",
+  "daemon_source_archive_sha256": "ff08d73d14552d13e428c0483e6b5c4e1200bdb34fca57478f52ee0c4cbfb583",
+  "application_sha256": {
+    "spec/Main.lean": "d7d552f33d64f84574e4e227211219961aad240d150437232f295bd34cccab18",
+    "spec/Mochi/Remote/PullClientB.lean": "e31d83d1d50ce98699bf34269928a1bd9d0ba28101d01aee7a4ebec0eefa4fe7",
+    "spec/Mochi/Crash/WalArray.lean": "b5244abc8b6bf3c92ee9d744d9e1a60a84981a4d5ed4cef2ac0e396fb04a6690",
+    "spec/Mochi/Impl/Fast/FrameStream.lean": "34fcb474131e60806d26948aa7bfd6971540d1d88a76efd5333c61964dcb001f",
+    "spec/Mochi/Shell/PullStore.lean": "d92ee2eb16a5f8f5e2654011e95d44914fb11b617aa11d36905d9447a7161a8b"
+  },
+  "metrics": {
+    "clone": {
+      "max_client_peak_kib": 907276,
+      "max_client_peak_bytes": 929050624,
+      "wall_samples_s": [
+        27.29949141,
+        28.950624922
+      ]
+    },
+    "pull-clean": {
+      "max_client_peak_kib": 690156,
+      "max_client_peak_bytes": 706719744,
+      "wall_samples_s": [
+        48.269343306,
+        29.501065535
+      ]
+    },
+    "pull": {
+      "max_client_peak_kib": 795196,
+      "max_client_peak_bytes": 814280704,
+      "wall_samples_s": [
+        128.310128785,
+        48.173171588
+      ]
+    }
+  },
+  "wire_request": {
+    "legacy_cove_pull_bytes": 929597,
+    "new_cove_pull_bytes": 41,
+    "new_clone_bytes": 37,
+    "read_body_cap_bytes": 65536,
+    "basis": "Exact existing wire encoder, request_eq,32-byte SHA256 and fixture lengths; independent HTTP-peer test captures empty-log requests and enforces the unchanged64KiB cap."
+  },
+  "gates": {
+    "native_build_jobs": 737,
+    "nice_default_build_jobs": 509,
+    "lean_num_threads": 6,
+    "pytest_passed": 20,
+    "no_sorry_text": 0,
+    "tcb_entries": 74,
+    "tcb_files": 92,
+    "ruff_check": "pass",
+    "ruff_format": "pass",
+    "axioms": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "source_preservation": {
+      "ok": true,
+      "workspace": "c27t-client",
+      "base": 774,
+      "clean": false,
+      "changed": [
+        "coord/C27-T-scoreboard.md",
+        "coord/tasks.json",
+        "docs/TCB.md",
+        "spec/Main.lean",
+        "tools/diag/c27-scoreboard/README.md"
+      ],
+      "added": [
+        "coord/C27-T-client-pull-results.json",
+        "coord/C27-T-client-pull.md",
+        "coord/C27-T-scoreboard-759-results.json",
+        "coord/C27-T-scoreboard-759.md",
+        "spec/Mochi/Crash/WalArray.lean",
+        "spec/Mochi/Impl/Fast/FrameStream.lean",
+        "spec/Mochi/Remote/PullClientB.lean",
+        "spec/Mochi/Shell/PullStore.lean",
+        "tools/diag/c27-scoreboard/transfer.py",
+        "tools/remote/test_pull_client.py"
+      ],
+      "removed": [],
+      "base_conflicted": [],
+      "exit": 0
+    },
+    "whole_tree_statement_script": "Cancelled: it executes untouched Search.Check run300. Not reported as a passing catalog audit. The authoritative Mochi source diff proves every existing core file unchanged; all new modules kernel checked."
+  },
+  "runs": [
+    {
+      "directory": "/tmp/c27t-cove-client-final",
+      "timing_context": "overlapped unrelated cold statement-audit computation",
+      "identity": {
+        "started_utc": "2026-12-13T13:20:22.829571+00:00",
+        "mochi_sha256": "ac13678a4241e85bb5a5d77f4a010a8f33969edd56dccb93c070010200a542b7",
+        "mochid_sha256": "c250818cc5dd4e3903013ddd05dfe99d23f85bd24c7a8546b89a4076b96a266f",
+        "harness_sha256": "24b1904f8c844c2f3f54e6e423813caa58e3f0833ffbd124dc200a1b794670ce",
+        "seed": {
+          "objects": "0f227d7a3e94678fbb65f64092b2173c85fe06fe2a1345591be9daadcd816fb5",
+          "log": "5f5a6580c547aec826ca5e8465cf887a0541463e8eea434f270f68031c3f7abf"
+        },
+        "daemon_args": [
+          "--hot"
+        ],
+        "clock": "perf_counter_ns around GNU-time subprocess; blocking wait; regular-file stdout"
+      },
+      "samples": [
+        {
+          "operation": "clone",
+          "system": "mochi",
+          "phase": "measure",
+          "command": [
+            "/home/kirancodes/Documents/code/mochi-ws/ws/c27t-client/spec/.lake/build/bin/mochi",
+            "clone",
+            "http://127.0.0.1:35419",
+            "/tmp/c27t-cove-client-final/clients/clone"
+          ],
+          "cwd": "/tmp/c27t-cove-client-final/clients",
+          "wall_s": 27.29949141,
+          "client_peak_kib": 907220,
+          "returncode": 0,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 21,
+          "stdout_sha256": "a31c23883ab9e406d9da7727ad8cc9a82326deb4f4eec3822ebb8c3d70c88a9e",
+          "stdout": "commands/001-mochi-clone.out",
+          "stderr": "commands/001-mochi-clone.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4407896,
+            "tree_peak_rss_kib": 5266552,
+            "single_peak_rss_kib": 5266552,
+            "process_hwm_kib": 5266552,
+            "samples": 2555
+          }
+        },
+        {
+          "operation": "pull-clean",
+          "system": "mochi",
+          "phase": "measure",
+          "command": [
+            "/home/kirancodes/Documents/code/mochi-ws/ws/c27t-client/spec/.lake/build/bin/mochi",
+            "pull",
+            "http://127.0.0.1:35419"
+          ],
+          "cwd": "/tmp/c27t-cove-client-final/clients/clone",
+          "wall_s": 48.269343306,
+          "client_peak_kib": 690156,
+          "returncode": 0,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 19,
+          "stdout_sha256": "f4b223e33d7f6c33e958409e6d0919527c62957717e57a9b76880aca8677abd2",
+          "stdout": "commands/002-mochi-pull-clean.out",
+          "stderr": "commands/002-mochi-pull-clean.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 5266552,
+            "tree_peak_rss_kib": 5270308,
+            "single_peak_rss_kib": 5270308,
+            "process_hwm_kib": 5270308,
+            "samples": 4427
+          }
+        },
+        {
+          "operation": "workspace-delta",
+          "system": "mochi",
+          "phase": "setup",
+          "command": [
+            "/home/kirancodes/Documents/code/mochi-ws/ws/c27t-client/spec/.lake/build/bin/mochi",
+            "workspace",
+            "new",
+            "delta",
+            "--base",
+            "head",
+            "--remote",
+            "http://127.0.0.1:35419"
+          ],
+          "cwd": "/tmp/c27t-cove-client-final/clients",
+          "wall_s": 8.119934968,
+          "client_peak_kib": 116860,
+          "returncode": 0,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 58,
+          "stdout_sha256": "25a785492d1b1e3d3f31c89b25b7207e3b2f92e33e68c5d0801dcce97bf8d391",
+          "stdout": "commands/003-mochi-workspace-delta.out",
+          "stderr": "commands/003-mochi-workspace-delta.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 5259428,
+            "tree_peak_rss_kib": 5259428,
+            "single_peak_rss_kib": 5259428,
+            "process_hwm_kib": 5269452,
+            "samples": 748
+          }
+        },
+        {
+          "operation": "land-delta",
+          "system": "mochi",
+          "phase": "setup",
+          "command": [
+            "/home/kirancodes/Documents/code/mochi-ws/ws/c27t-client/spec/.lake/build/bin/mochi",
+            "land",
+            "--agent",
+            "c27-transfer",
+            "--intent",
+            "C27 transfer delta",
+            "delta",
+            "--remote",
+            "http://127.0.0.1:35419"
+          ],
+          "cwd": "/tmp/c27t-cove-client-final/clients",
+          "wall_s": 28.935053839,
+          "client_peak_kib": 98148,
+          "returncode": 0,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 56,
+          "stdout_sha256": "06cfc64d08dcd26ff6fc1b495bcd593a6e41a58e103c26986a4b20da5a3fefea",
+          "stdout": "commands/004-mochi-land-delta.out",
+          "stderr": "commands/004-mochi-land-delta.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4823236,
+            "tree_peak_rss_kib": 10150884,
+            "single_peak_rss_kib": 5352672,
+            "process_hwm_kib": 5352672,
+            "samples": 2476
+          }
+        },
+        {
+          "operation": "pull",
+          "system": "mochi",
+          "phase": "measure",
+          "command": [
+            "/home/kirancodes/Documents/code/mochi-ws/ws/c27t-client/spec/.lake/build/bin/mochi",
+            "pull",
+            "http://127.0.0.1:35419"
+          ],
+          "cwd": "/tmp/c27t-cove-client-final/clients/clone",
+          "wall_s": 128.310128785,
+          "client_peak_kib": 787796,
+          "returncode": 0,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 17,
+          "stdout_sha256": "1f92a193f7cffb03baa5e13d388f7d2041c9ee22772c19bc1b9bc60664c3c29a",
+          "stdout": "commands/005-mochi-pull.out",
+          "stderr": "commands/005-mochi-pull.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4897628,
+            "tree_peak_rss_kib": 5689848,
+            "single_peak_rss_kib": 5689848,
+            "process_hwm_kib": 5689848,
+            "samples": 11185
+          }
+        }
+      ],
+      "result": {
+        "mismatches": 0,
+        "checks": [
+          "clone: objects: identical SHA256",
+          "clone: log: identical SHA256",
+          "no-op pull: objects: identical SHA256",
+          "no-op pull: log: identical SHA256",
+          "delta pull: objects: identical SHA256",
+          "delta pull: log: identical SHA256",
+          "no dirty marker after acknowledged delta",
+          "read-only seed unchanged: True"
+        ],
+        "config": {
+          "mochi": "/home/kirancodes/Documents/code/mochi-ws/ws/c27t-client/spec/.lake/build/bin/mochi",
+          "mochid": "/tmp/c27t-deployed759/spec/.lake/build/bin/mochid",
+          "seed": "/tmp/c27t-cove-measure/store",
+          "git_seed": "/tmp/c27t-cove-measure/store",
+          "out": "/tmp/c27t-cove-client-final",
+          "gnu_time": "/nix/store/q58l2ypy2xv1hf95ph1jvj4k1g87i8qi-time-1.10/bin/time",
+          "repeats": 1,
+          "timeout": 1900,
+          "daemon_args": [
+            "--hot"
+          ],
+          "warm_mirror": false,
+          "stage": "transfer",
+          "skip": "frozenset()"
+        }
+      },
+      "boot": {
+        "wall_s": 67.038875586,
+        "memory": {
+          "baseline_rss_kib": 0,
+          "tree_peak_rss_kib": 4782512,
+          "single_peak_rss_kib": 4782512,
+          "process_hwm_kib": 4786504,
+          "samples": 6394
+        },
+        "url": "http://127.0.0.1:35419",
+        "ready": "mochid: ready on 127.0.0.1:35419 (boot 67024 ms; hot paths on behind the runtime checkers (--hot); planning in children, pool 12 (sized: 24 cpus from /proc/cpuinfo, 65672 MB from MemAvailable, parent 4304 MB, 80% of it for planning, 3222 MB per child), lands 48, commit serial)"
+      },
+      "daemon_peak": {
+        "baseline_rss_kib": 0,
+        "tree_peak_rss_kib": 10150884,
+        "single_peak_rss_kib": 5689848,
+        "process_hwm_kib": 5689848,
+        "samples": 27946
+      },
+      "final_store_sha256": {
+        "store": {
+          "objects": "980b6fee7caaacd5001553bdb609b06b05b7889b85be9dca497b23300768db9d",
+          "log": "e15cff96b7a19f6ca0eeff06580a936d7f2d0356065a93fb6a23976c22499333"
+        },
+        "clients/clone": {
+          "objects": "980b6fee7caaacd5001553bdb609b06b05b7889b85be9dca497b23300768db9d",
+          "log": "e15cff96b7a19f6ca0eeff06580a936d7f2d0356065a93fb6a23976c22499333"
+        }
+      }
+    },
+    {
+      "directory": "/tmp/c27t-cove-client-final-repeat",
+      "timing_context": "no concurrent audit/build started by this worker; shared host",
+      "identity": {
+        "started_utc": "2026-12-13T13:29:55.752926+00:00",
+        "mochi_sha256": "ac13678a4241e85bb5a5d77f4a010a8f33969edd56dccb93c070010200a542b7",
+        "mochid_sha256": "c250818cc5dd4e3903013ddd05dfe99d23f85bd24c7a8546b89a4076b96a266f",
+        "harness_sha256": "24b1904f8c844c2f3f54e6e423813caa58e3f0833ffbd124dc200a1b794670ce",
+        "seed": {
+          "objects": "0f227d7a3e94678fbb65f64092b2173c85fe06fe2a1345591be9daadcd816fb5",
+          "log": "5f5a6580c547aec826ca5e8465cf887a0541463e8eea434f270f68031c3f7abf"
+        },
+        "daemon_args": [
+          "--hot"
+        ],
+        "clock": "perf_counter_ns around GNU-time subprocess; blocking wait; regular-file stdout"
+      },
+      "samples": [
+        {
+          "operation": "clone",
+          "system": "mochi",
+          "phase": "measure",
+          "command": [
+            "/home/kirancodes/Documents/code/mochi-ws/ws/c27t-client/spec/.lake/build/bin/mochi",
+            "clone",
+            "http://127.0.0.1:45693",
+            "/tmp/c27t-cove-client-final-repeat/clients/clone"
+          ],
+          "cwd": "/tmp/c27t-cove-client-final-repeat/clients",
+          "wall_s": 28.950624922,
+          "client_peak_kib": 907276,
+          "returncode": 0,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 21,
+          "stdout_sha256": "a31c23883ab9e406d9da7727ad8cc9a82326deb4f4eec3822ebb8c3d70c88a9e",
+          "stdout": "commands/001-mochi-clone.out",
+          "stderr": "commands/001-mochi-clone.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4409360,
+            "tree_peak_rss_kib": 5267648,
+            "single_peak_rss_kib": 5267648,
+            "process_hwm_kib": 5267648,
+            "samples": 2746
+          }
+        },
+        {
+          "operation": "pull-clean",
+          "system": "mochi",
+          "phase": "measure",
+          "command": [
+            "/home/kirancodes/Documents/code/mochi-ws/ws/c27t-client/spec/.lake/build/bin/mochi",
+            "pull",
+            "http://127.0.0.1:45693"
+          ],
+          "cwd": "/tmp/c27t-cove-client-final-repeat/clients/clone",
+          "wall_s": 29.501065535,
+          "client_peak_kib": 684432,
+          "returncode": 0,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 19,
+          "stdout_sha256": "f4b223e33d7f6c33e958409e6d0919527c62957717e57a9b76880aca8677abd2",
+          "stdout": "commands/002-mochi-pull-clean.out",
+          "stderr": "commands/002-mochi-pull-clean.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4682684,
+            "tree_peak_rss_kib": 5250736,
+            "single_peak_rss_kib": 5250736,
+            "process_hwm_kib": 5267036,
+            "samples": 2775
+          }
+        },
+        {
+          "operation": "workspace-delta",
+          "system": "mochi",
+          "phase": "setup",
+          "command": [
+            "/home/kirancodes/Documents/code/mochi-ws/ws/c27t-client/spec/.lake/build/bin/mochi",
+            "workspace",
+            "new",
+            "delta",
+            "--base",
+            "head",
+            "--remote",
+            "http://127.0.0.1:45693"
+          ],
+          "cwd": "/tmp/c27t-cove-client-final-repeat/clients",
+          "wall_s": 4.727053863,
+          "client_peak_kib": 116704,
+          "returncode": 0,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 58,
+          "stdout_sha256": "25a785492d1b1e3d3f31c89b25b7207e3b2f92e33e68c5d0801dcce97bf8d391",
+          "stdout": "commands/003-mochi-workspace-delta.out",
+          "stderr": "commands/003-mochi-workspace-delta.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 5250736,
+            "tree_peak_rss_kib": 5250736,
+            "single_peak_rss_kib": 5250736,
+            "process_hwm_kib": 5267036,
+            "samples": 447
+          }
+        },
+        {
+          "operation": "land-delta",
+          "system": "mochi",
+          "phase": "setup",
+          "command": [
+            "/home/kirancodes/Documents/code/mochi-ws/ws/c27t-client/spec/.lake/build/bin/mochi",
+            "land",
+            "--agent",
+            "c27-transfer",
+            "--intent",
+            "C27 transfer delta",
+            "delta",
+            "--remote",
+            "http://127.0.0.1:45693"
+          ],
+          "cwd": "/tmp/c27t-cove-client-final-repeat/clients",
+          "wall_s": 12.387144102,
+          "client_peak_kib": 98200,
+          "returncode": 0,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 56,
+          "stdout_sha256": "06cfc64d08dcd26ff6fc1b495bcd593a6e41a58e103c26986a4b20da5a3fefea",
+          "stdout": "commands/004-mochi-land-delta.out",
+          "stderr": "commands/004-mochi-land-delta.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4787760,
+            "tree_peak_rss_kib": 10147568,
+            "single_peak_rss_kib": 5359788,
+            "process_hwm_kib": 5359788,
+            "samples": 1167
+          }
+        },
+        {
+          "operation": "pull",
+          "system": "mochi",
+          "phase": "measure",
+          "command": [
+            "/home/kirancodes/Documents/code/mochi-ws/ws/c27t-client/spec/.lake/build/bin/mochi",
+            "pull",
+            "http://127.0.0.1:45693"
+          ],
+          "cwd": "/tmp/c27t-cove-client-final-repeat/clients/clone",
+          "wall_s": 48.173171588,
+          "client_peak_kib": 795196,
+          "returncode": 0,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 17,
+          "stdout_sha256": "1f92a193f7cffb03baa5e13d388f7d2041c9ee22772c19bc1b9bc60664c3c29a",
+          "stdout": "commands/005-mochi-pull.out",
+          "stderr": "commands/005-mochi-pull.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4889424,
+            "tree_peak_rss_kib": 5682216,
+            "single_peak_rss_kib": 5682216,
+            "process_hwm_kib": 5682216,
+            "samples": 4549
+          }
+        }
+      ],
+      "result": {
+        "mismatches": 0,
+        "checks": [
+          "clone: objects: identical SHA256",
+          "clone: log: identical SHA256",
+          "no-op pull: objects: identical SHA256",
+          "no-op pull: log: identical SHA256",
+          "delta pull: objects: identical SHA256",
+          "delta pull: log: identical SHA256",
+          "no dirty marker after acknowledged delta",
+          "read-only seed unchanged: True"
+        ],
+        "config": {
+          "mochi": "/home/kirancodes/Documents/code/mochi-ws/ws/c27t-client/spec/.lake/build/bin/mochi",
+          "mochid": "/tmp/c27t-deployed759/spec/.lake/build/bin/mochid",
+          "seed": "/tmp/c27t-cove-measure/store",
+          "git_seed": "/tmp/c27t-cove-measure/store",
+          "out": "/tmp/c27t-cove-client-final-repeat",
+          "gnu_time": "/nix/store/q58l2ypy2xv1hf95ph1jvj4k1g87i8qi-time-1.10/bin/time",
+          "repeats": 1,
+          "timeout": 1900,
+          "daemon_args": [
+            "--hot"
+          ],
+          "warm_mirror": false,
+          "stage": "transfer",
+          "skip": "frozenset()"
+        }
+      },
+      "boot": {
+        "wall_s": 59.090692623,
+        "memory": {
+          "baseline_rss_kib": 0,
+          "tree_peak_rss_kib": 4776344,
+          "single_peak_rss_kib": 4776344,
+          "process_hwm_kib": 4788108,
+          "samples": 5586
+        },
+        "url": "http://127.0.0.1:45693",
+        "ready": "mochid: ready on 127.0.0.1:45693 (boot 59067 ms; hot paths on behind the runtime checkers (--hot); planning in children, pool 8 (sized: 24 cpus from /proc/cpuinfo, 40569 MB from MemAvailable, parent 4305 MB, 80% of it for planning, 3222 MB per child), lands 32, commit serial)"
+      },
+      "daemon_peak": {
+        "baseline_rss_kib": 0,
+        "tree_peak_rss_kib": 10147568,
+        "single_peak_rss_kib": 5682216,
+        "process_hwm_kib": 5682216,
+        "samples": 17403
+      },
+      "final_store_sha256": {
+        "store": {
+          "objects": "980b6fee7caaacd5001553bdb609b06b05b7889b85be9dca497b23300768db9d",
+          "log": "e15cff96b7a19f6ca0eeff06580a936d7f2d0356065a93fb6a23976c22499333"
+        },
+        "clients/clone": {
+          "objects": "980b6fee7caaacd5001553bdb609b06b05b7889b85be9dca497b23300768db9d",
+          "log": "e15cff96b7a19f6ca0eeff06580a936d7f2d0356065a93fb6a23976c22499333"
+        }
+      }
+    }
+  ]
+}

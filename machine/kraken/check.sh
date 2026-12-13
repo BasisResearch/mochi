@@ -1282,6 +1282,34 @@ expected.update({
     'Mochi.Machine.Mmap.OpenPrologueResources.boundary',
     'Mochi.Machine.Mmap.Elf.prologue_from_elf',
 })
+expected.update({
+    'Mochi.Machine.Mmap.constructorCpu_code',
+    'Mochi.Machine.Mmap.constructorCpu_native',
+    'Mochi.Machine.Mmap.constructorCpu_external',
+    'Mochi.Machine.Mmap.constructorCpu_shim',
+    'Mochi.Machine.Mmap.constructor_scalar_at',
+    'Mochi.Machine.Mmap.mmap_args_constructor_engine',
+    'Mochi.Machine.Mmap.mmap_result_constructor_engine',
+    'Mochi.Machine.Mmap.MmapResources.inputs',
+    'Mochi.Machine.Mmap.MmapResources.classify',
+    'Mochi.Machine.Mmap.Elf.symbol_fragment_loaded',
+    'Mochi.Machine.Mmap.MmapRuntimeResources.from_elf',
+})
+expected.update({
+    'Mochi.Machine.Mmap.shimCpu_scalar',
+    'Mochi.Machine.Mmap.shimCpu_mixed',
+    'Mochi.Machine.Mmap.shimCpu_native',
+    'Mochi.Machine.Mmap.shimCpu_external',
+    'Mochi.Machine.Mmap.shimCpu_initializer',
+    'Mochi.Machine.Mmap.shimCpu_constructor',
+    'Mochi.Machine.Mmap.InitRuntimeResources.inputs',
+    'Mochi.Machine.Mmap.InitRuntimeResources.from_elf',
+})
+expected.update({
+    'Mochi.Machine.Mmap.initializerScalar_inside',
+    'Mochi.Machine.Mmap.initializerScalar_outside',
+    'Mochi.Machine.Mmap.initializerScalar_constructor',
+})
 if {name for name, _ in reports} != expected:
     raise SystemExit('axiom audit did not report every required theorem')
 for name, report in reports:
@@ -1332,6 +1360,12 @@ expected |= {name + '_placement' for name in symbols}
 expected |= {name + '_shim_span' for name in symbols}
 expected |= {'prologue_count', 'prologue_code', 'prologue_init_target',
              'prologue_once_target', 'prologue_complete_loaded', 'prologue_safe_loaded'}
+expected |= {'mmap_span', 'mmap_args_code', 'mmap_call_code', 'mmap_result_code',
+             'mmap_native_target', 'mmap_complete_loaded', 'mmap_safe_loaded',
+             'mmap_witness_loaded'}
+expected |= {'decoder_ranges_order', 'decoder_ranges_bound', 'initializer_scalar_selected',
+             'constructor_scalar_excluded', 'init_fetched_complete_loaded',
+             'init_fetched_safe_loaded', 'init_fetched_witness_loaded'}
 expected = {'Mochi.Machine.Mmap.Elf.Artifact.' + name for name in expected}
 if len(reports) != len(expected) or {name for name, _ in reports} != expected:
     raise SystemExit('whole-ELF audit did not report every required certificate')

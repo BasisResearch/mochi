@@ -129,3 +129,20 @@ pytest -q -p no:cacheprovider tools/diag/c27-scoreboard/test_scoreboard.py
 This regression builds a three-change data fixture, runs every operation in both
 systems, creates and closes a real conflict, and checks input immutability. All
 daemon process groups started by the harness are stopped in `finally` cleanup.
+
+For a transfer-only reproduction of the client fix, `transfer.py` uses the
+same blocking clock, GNU-time RSS recorder and private loopback daemon, then
+checks exact objects/log SHA256 after full clone, no-op pull and one-change
+pull. It prints `mismatches 0` only after the complete workflow succeeds:
+
+```sh
+python3 tools/diag/c27-scoreboard/transfer.py \
+  --mochi /absolute/path/to/mochi --mochid /absolute/path/to/mochid \
+  --seed /absolute/path/to/cove --out /absolute/path/to/new-transfer-run \
+  --gnu-time /absolute/path/to/GNU-time --daemon-arg=--hot
+```
+
+Use the shared heavy-test lock as above. This diagnostic never invokes Git.
+`tools/remote/test_pull_client.py` exercises the client against an independent
+64 KiB-capped HTTP peer, including a valid 1,500-change log over that cap,
+divergence, malformed stores, interrupted recovery and upgrade replies.

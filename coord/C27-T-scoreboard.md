@@ -1,5 +1,10 @@
 # C27-T — Cove dogfooding scoreboard
 
+Update 2026-12-13: the [five-operation follow-up on 759](C27-T-scoreboard-759.md)
+still loses all five wall-time comparisons. The [proved client correction](C27-T-client-pull.md)
+fixes the full-history pull 413 and reduces clone/pull client memory. The 731
+baseline below retains its original measurements and failures.
+
 **The bar is not met.** Published build **731** loses the wall-time comparison
 on every completed requested operation; pull fails HTTP 413. The daemon's largest
 observed individual-process kernel peak is **13.83 GiB** (14,502,164 KiB), above
@@ -109,8 +114,8 @@ The functional gaps also block dogfooding:
 - **Pull fails with default intake limits.** The no-op attempt took
   109.357295 s and 20,503,844 KiB client RSS; the one-change attempt took
   100.912264 s and 20,503,656 KiB. Both exited 1 with HTTP 413. The client's
-  known-hash list for 16,894 changes exceeds `Limits.readBody = 65536` on
-  `POST /api/v1/read`; clone's empty known list passes. These are costs to failure,
+  entire 929,554-byte local log exceeds `Limits.readBody = 65536` on
+  `POST /api/v1/read`; clone's empty log passes. These are costs to failure,
   with no successful time ratio. Postflight hashing confirms both failed pulls
   left their full-clone receiver equal to the initial input.
 - **Read-after-land visibility lags.** The first conflicts probe after the

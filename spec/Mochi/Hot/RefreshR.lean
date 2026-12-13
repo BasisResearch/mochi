@@ -1,4 +1,5 @@
 import Mochi.Remote.PlanBR
+import Mochi.Hot.RefreshReads
 
 /-!
 # C27-P4: refresh across several heads, with the kept flags table
@@ -106,6 +107,28 @@ def refreshMergeOnRK (rows : List (ChangeId × List Flag))
     match FState.load d1.objs d1.log with
     | .error e => noOut json a1 ++ failA json e
     | .ok st1 => noOut json a1 ++ refreshOnFHK rep inp json ws (Thunk.pure d1.objs) (Thunk.pure d1.log) st1 n (st1.nextChange - 1)
+
+/-- Keep the original object bytes lazy when the append-only state update
+succeeds. The fallback still performs and loads the same disk actions. -/
+def refreshMergeOnRKL (rows : List (ChangeId × List Flag))
+    (rep : FState → ChangeId → Except String (FState × Change R × Report))
+    (inp : Input) (json : Bool) (ws : String) (o l : Thunk Bytes) (st : FState) (n : ChangeId) : List Action :=
+  let a1 := mergeHeadsOn st (wsId ws) "merge heads"
+  if !snapAppends a1 then noOut json a1 ++ failA json (errText a1) else
+  let d1 := Thunk.mk fun _ => (⟨o.get, l.get⟩ : Disk).performAll a1
+  match afterOn st a1 with
+  | some (.ok st1) => noOut json a1 ++ refreshOnFIK (itemsC (extendRows st1 (mainOf st).length rows)) rep inp json ws
+      (Thunk.mk fun _ => d1.get.objs) (Thunk.mk fun _ => d1.get.log) st1 n (st1.nextChange - 1)
+  | some (.error e) => noOut json a1 ++ failA json e
+  | none =>
+    match FState.load d1.get.objs d1.get.log with
+    | .error e => noOut json a1 ++ failA json e
+    | .ok st1 => noOut json a1 ++ refreshOnFHK rep inp json ws
+        (Thunk.mk fun _ => d1.get.objs) (Thunk.mk fun _ => d1.get.log) st1 n (st1.nextChange - 1)
+
+@[csimp] theorem refreshMergeOnRK_eq_lazy : @refreshMergeOnRK = @refreshMergeOnRKL := by
+  rfl
+
 
 /-- `refreshActsOnIK (itemsC rows)` with the merge step on the table (`refreshActsOnRK_eq`). -/
 def refreshActsOnRK (rows : List (ChangeId × List Flag))

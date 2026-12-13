@@ -989,6 +989,38 @@ ownership and engine premises. The actual bytes and linked initializer/control
 targets are checked separately. Entry completion and prefix safety follow.
 `ConstructorDispatch.lean` proves that the complete mixed SIMD engine retains
 ordinary scalar, branch, ENDBR64, scalar word-store and near-CALL effects.
-The gate audits sixty-two artifact reports per image. Whole-constructor
+The gate audits seventy-seven artifact reports per image. Whole-constructor
 physical factory and native ABI realization and the opaque FFI connection
 remain pending. The shim stays in the TCB.
+
+
+`ConstructorCpu.lean` binds the existing fetched engine, native effects and
+external dispatcher. Its code equations derive from checked ELF C spans and
+native selectors outside those spans. `MmapResources.lean` derives every
+mmap C-step equation from that fixed instruction model. `ElfFragment.lean`
+loads bounded internal instruction windows from each checked full-ELF symbol.
+`ElfMmap.lean` derives all mmap argument/CALL/result bytes, linked target and
+C-step equations from the complete ELF. It also derives native-entry/return
+separation from the selector bindings. The supplied physical resources contain
+native ABI contracts, available RAM/ownership/alignment and the descriptor's
+byte model. They contain no C-byte, C-target or C-step equation premise.
+Whole-constructor factory and runtime representation realization and the
+opaque FFI connection remain pending. The shim stays in the TCB.
+
+
+`ShimCpu.lean` binds the existing partial scalar decoder to the checked
+thirty-nine-byte initializer window and the mixed scalar/SIMD decoder to
+constructor code. `DecoderRanges.lean` proves the initializer selection and
+relocation-preserving separation of the two code ranges. Both full-ELF
+certificates check the concrete range ordering and bounds.
+`InitResources.lean` derives the old initializer code equations from this
+fixed dispatcher and the checked ELF scope. Its resources retain the native
+class-registration contract, caller stack and class-slot RAM, ownership,
+alignment and allocation availability. The new loaded initializer completion,
+safety and final-state witness use these physical resources with every C byte,
+linked target and C-step equation derived by the checker. Existing theorem
+statements and spec definitions are preserved. The gate audits seventy-seven
+artifact reports per complete image, including the fetched mmap argument,
+CALL and both result branches. Whole-constructor factory realization, native
+ABI/runtime representation and the opaque FFI interpretation remain pending.
+The shim stays in the TCB.

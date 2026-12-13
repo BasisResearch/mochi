@@ -128,7 +128,8 @@ vendor/lean-zip-common/c/
 | `remoteToken`, `httpPost` | C18: the bearer token (`MOCHI_TOKEN`, else `~/.config/mochi/token`); POST bytes to a URL with `curl` (token through a temporary 0600 header file) and return the response body, or an error if curl exits non-zero. Only curl's exit status is trusted; the body is decoded and checked by the core. |
 | `remoteAgent` | `CMD --remote URL` (`Remote.takeRemote`): reads the input as `agent` does, POSTs `Remote.encodeReq (.agent cmd inp)` to `Remote.endpoint URL`, first refuses a reply in another protocol version with `Remote.versionError` (proved: never for a reply of its own version, `versionError_encodeResp`; `pull` and `search --remote` do the same), then performs `Remote.clientActs cmd (decodeResp body)` (proved: exactly the local command's client messages, `client_performs`, if they stay in the workspace; otherwise a refusal), exit code by `codeOf`. |
 | `bootRead` | Follows `walNext` from boot until it reports, performing each call with `sys`; returns `loadedOf`. A process of the protocol with no batch. |
-| `pull` | `mochi pull [URL]` (URL from the argument or `.mochi/remote`): `bootRead`, POST `Remote.pullReq` to `Remote.readEndpoint`, then `runProc` with `make` = `Remote.pullMake` (the core checks the store is unchanged, the reply's frames and that the result loads, `pullApply_batch`). |
+| `pull` | `mochi pull [URL]`: array `PullStore.boot`, POST the existing empty-log pull request to `readEndpoint`, decode once with `decodeRespB`, then check the exact local log prefix with `PullClientB.finish` (`answer_eq_empty`, `exchange_eq`). A second array boot and `checkedStore` preserve the unchanged-store guard; its array buffers are released before validation (`makeChecked_eq`, `checkedStore_sizes`). `apply_eq` preserves the old frame checks, load errors, batch and messages through `Foot.bootScan` (`checkLoad_eq`). Append the accepted canonical framed arrays through `PullStore.commit`. The protocol version, endpoint and body cap are unchanged. |
+| `PullStore.sysB`, `boot`, `commit` (`Mochi/Shell/PullStore.lean`) | The same syscall contract as `sys`, with read/write/append payloads kept as arrays; other calls delegate to `sys`. Boot/recovery and commit follow `Crash.ArrayWal.nextB`, whose calls and continuations equal `walNext` (`nextB_eq`, `runB_refines`). `loaded_eq` preserves the bytes reported at boot; commit supplies one batch and prints only after acknowledgement, as `runProc` does. Accepted batch canonicality certificates are erased; raw append bytes equal the original batch encoding. Existing lock, compiler/runtime, filesystem, retry, write and fsync assumptions apply; no new primitive. |
 | `clone` | `mochi clone URL [DIR]`: refuses a `DIR` with a store, creates `DIR`, changes into it, runs `pull` (the boot creates the store), and on success writes `URL` to `.mochi/remote`. On failure it removes the store it made (and `DIR`, if it made it), so the same clone can run again. |
 | `savedRemote` | Reads `.mochi/remote`. |
 | `run` (C18 part) | Sends `clone`/`pull` to the functions above; if the arguments contain `--remote URL`, parses the rest with `Agent.parseA` and calls `remoteAgent`. `version` prints `Remote.versionLine`; `upgrade` calls `Shell.Upgrade.upgrade` (URL from `--remote`, else `.mochi/remote`, else `MOCHI_REMOTE`, else the canonical server). |
@@ -275,8 +276,8 @@ whole daemon (exit 75, back in about 30 s).
 
 | Function | What it does |
 | --- | --- |
-| `mochid_plan_child(f, cap, ms)` (`spec/c/mochid_fork.c`; `planChildRaw` in `Mochid.lean`) | `fflush`, `pipe`, `fork`. The child limits its address space to its current size plus `cap` (`RLIMIT_AS`, Linux; its size read from `/proc/self/statm` with `open`/`read`, no stdio), applies `f : Unit → ByteArray`, writes `[8-byte little-endian length][bytes]` to the pipe and `_exit`s. The parent `poll`s the pipe until EOF or `ms` after the fork, `SIGKILL`s the child past `ms`, reaps it (`waitpid`, made again on `EINTR`), and returns status 0 with the bytes only when the child exited 0 having written exactly the announced length; 1 past the time cap; 2 when it died otherwise (over its address space, a crash); 3 when no child could be started (the daemon then plans in-process, as before). |
-| `planChild` (`Mochid.lean`) | Sets `inChild` (the watchdog leaves the planning cap to the child meanwhile), calls `planChildRaw` with `f = encodePlan (mk now req S0)`, decodes status 0's bytes with `decodePlan`; a status 1 or 2, or bytes that do not decode, is the cap refusal and the machine stays at its waiting state, which is the machine without that step. |
+| `mochid_plan_child(f, cap, ms)` (`spec/c/mochid_fork.c`; `planChildRaw` in `Mochid.lean`) | `fflush`, `pipe`, `fork`. The child applies `f : Unit → ByteArray`, writes `[8-byte little-endian length][bytes]` to the pipe and `_exit`s (`_exit 4` if a write fails). **The memory cap is what the child has used, not what it has reserved** (C27-R-childcap): the parent reads the child's private resident memory from `/proc/PID/statm` (field 2 `resident` minus field 3 `shared`, times the page size, with `open`/`read`, no stdio) every 100 ms while it `poll`s, and `SIGKILL`s it past `cap`. `RLIMIT_AS` is still set in the child, at its size now plus **eight times** `cap`, as a loose guard against a runaway reservation only — it used to be the cap itself, which refused children for reserving: the daemon and its planning children were measured at 23,430 MB of address space against 4,533 MB resident. The parent `poll`s until EOF or `ms` after the fork, `SIGKILL`s the child past `ms`, reaps it (`waitpid`, made again on `EINTR`), and returns status 0 with the bytes only when the child exited 0 having written exactly the announced length; 1 past the time cap; **5 past the memory cap**; 2 when it ended otherwise — a crash, a non-zero exit or a short write, **which is not the cap** and which the old code reported as the cap; 3 when no child could be started (the daemon then plans in-process, as before). |
+| `planChild` (`Mochid.lean`) | Sets `inChild` (the watchdog leaves the planning cap to the child meanwhile), calls `planChildRaw` with `f = encodePlan (mk now req S0)`, decodes status 0's bytes with `decodePlan`; a status 1, 2 or 5, or bytes that do not decode, is a refusal and the machine stays at its waiting state, which is the machine without that step. Status 2 and undecodable bytes are logged as what they are rather than as the memory cap (C27-R-childcap). |
 
 Trusted: (1) the child computes `f ()` as the parent would: `fork` copies the
 parent's values; the child runs one thread and the plan needs no task, lock or
@@ -1356,9 +1357,39 @@ ownership and engine premises. The actual bytes and linked initializer/control
 targets are checked separately. Entry completion and prefix safety follow.
 `ConstructorDispatch.lean` proves that the complete mixed SIMD engine retains
 ordinary scalar, branch, ENDBR64, scalar word-store and near-CALL effects.
-The gate audits sixty-two artifact reports per image. Whole-constructor
+The gate audits seventy-seven artifact reports per image. Whole-constructor
 physical factory and native ABI realization and the opaque FFI connection
 remain pending. The shim stays in the TCB.
+
+`ConstructorCpu.lean` binds the existing fetched engine, native effects and
+external dispatcher. Its code equations derive from checked ELF C spans and
+native selectors outside those spans. `MmapResources.lean` derives every
+mmap C-step equation from that fixed instruction model. `ElfFragment.lean`
+loads bounded internal instruction windows from each checked full-ELF symbol.
+`ElfMmap.lean` derives all mmap argument/CALL/result bytes, linked target and
+C-step equations from the complete ELF. It also derives native-entry/return
+separation from the selector bindings. The supplied physical resources contain
+native ABI contracts, available RAM/ownership/alignment and the descriptor's
+byte model. They contain no C-byte, C-target or C-step equation premise.
+Whole-constructor factory and runtime representation realization and the
+opaque FFI connection remain pending. The shim stays in the TCB.
+
+`ShimCpu.lean` binds the existing partial scalar decoder to the checked
+thirty-nine-byte initializer window and the mixed scalar/SIMD decoder to
+constructor code. `DecoderRanges.lean` proves the initializer selection and
+relocation-preserving separation of the two code ranges. Both full-ELF
+certificates check the concrete range ordering and bounds.
+`InitResources.lean` derives the old initializer code equations from this
+fixed dispatcher and the checked ELF scope. Its resources retain the native
+class-registration contract, caller stack and class-slot RAM, ownership,
+alignment and allocation availability. The new loaded initializer completion,
+safety and final-state witness use these physical resources with every C byte,
+linked target and C-step equation derived by the checker. Existing theorem
+statements and spec definitions are preserved. The gate audits seventy-seven
+artifact reports per complete image, including the fetched mmap argument,
+CALL and both result branches. Whole-constructor factory realization, native
+ABI/runtime representation and the opaque FFI interpretation remain pending.
+The shim stays in the TCB.
 
 `IOSuccess.lean` packages the existing IO code, standard runtime, caller
 and live-resource premises as `IOFinishInputs`. Its completion proof uses

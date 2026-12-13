@@ -23,6 +23,8 @@ import Mochi.Impl.Agent.HeaderGraph
 import Mochi.Forge.Fast
 import Mochi.Shell.Store
 import Mochi.Shell.Disk
+import Mochi.Remote.PullClientB
+import Mochi.Shell.PullStore
 import Mochi.Remote.Server
 import Mochi.Remote.ReqB
 import Mochi.Remote.RespB
@@ -1001,16 +1003,28 @@ partial def bootRead (c : Mochi.Crash.Ctl) : IO (Option (Bytes × Bytes)) :=
 one batch of the store protocol. -/
 def pull (url : String) : IO UInt32 := do
   unless ← waitLock do (← IO.getStderr).putStr busyWrite; return 1
-  let some (co, cl) ← bootRead .bootO | do
+  let some (co, cl) ← Mochi.Shell.PullStore.boot | do
     (← IO.getStderr).putStr "error: a system call failed; the next mochi command will recover the store\n"; return 1
-  match ← httpPost (Mochi.Remote.readEndpoint url) (Mochi.Remote.encodeReq (Mochi.Remote.pullReq co cl)).toByteArray with
+  match ← httpPost (Mochi.Remote.readEndpoint url) (Mochi.Remote.PullClientB.request co) with
   | .error e => (← IO.getStderr).putStr e; return 1
   | .ok b =>
-    if let some c ← refusedOld url b then return c
-    if let some m := Mochi.Remote.versionError b.toList then (← IO.getStderr).putStr ("error: " ++ m); return 1
-    let some r := Mochi.Remote.decodeResp b.toList | do
+    let decoded := Mochi.Remote.decodeRespB b
+    if Mochi.Remote.PullClientB.upgradeDecoded b decoded then
+      if let some c ← refusedOld url b then return c
+    if let some m := Mochi.Remote.versionErrorB b then (← IO.getStderr).putStr ("error: " ++ m); return 1
+    let some r := decoded | do
       (← IO.getStderr).putStr "error: malformed reply from the remote\n"; return 1
-    runProc (fun co' cl' => let (b, m) := Mochi.Remote.pullMake co cl r co' cl'; (b, m, [])) .bootO (none, [], []) false
+    let r := Mochi.Remote.PullClientB.finish cl r
+    let some (co', cl') ← Mochi.Shell.PullStore.boot | do
+      (← IO.getStderr).putStr "error: a system call failed; the next mochi command will recover the store\n"; return 1
+    match Mochi.Remote.PullClientB.checkedStore co cl co' cl' with
+    | .error msgs => return codeOf msgs (← performAll msgs)
+    | .ok (objectSize, logSize) =>
+      let (batch, msgs) := Mochi.Remote.PullClientB.apply co cl r
+      match batch with
+      | none => return codeOf msgs (← performAll msgs)
+      | some batch =>
+        Mochi.Shell.PullStore.commit (.serve objectSize logSize) batch msgs
 
 /-- `mochi clone URL [DIR]`: a new store in `DIR` holding the remote's. -/
 def clone (url dir : String) : IO UInt32 := do

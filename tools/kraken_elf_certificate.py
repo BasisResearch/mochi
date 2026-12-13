@@ -181,6 +181,67 @@ def init_certificate_lines(data, hints, globals_found):
         f"    (init_complete_loaded {arguments})",
     ])
     reports.extend(["init_complete_loaded", "init_safe_loaded", "init_witness_loaded"])
+    open_address, open_size = hints["mochi_mmap_open"]["placement"][1:3]
+    open_base = f"(Int64.ofNat (bias+{open_address}+index))"
+    lines.extend([
+        f"theorem decoder_ranges_order : {address}+39 ≤ {open_address} := by decide",
+        f"theorem decoder_ranges_bound : {open_address}+{open_size} ≤ 2^64 := by decide",
+        "theorem initializer_scalar_selected (bias index : Nat) (hIndex : index < 39) :",
+        f"    initializerScalar {init} ({init}+.ofNat index)=true := by",
+        f"  exact initializerScalar_inside {init} index hIndex",
+        f"theorem constructor_scalar_excluded (bias index : Nat) (hIndex : index < {open_size}) :",
+        f"    initializerScalar {init} {open_base}=false := by",
+        f"  exact initializerScalar_constructor bias {address} {open_address} {open_size} index",
+        "    decoder_ranges_order decoder_ranges_bound hIndex",
+    ])
+    reports.extend([
+        "decoder_ranges_order", "decoder_ranges_bound", "initializer_scalar_selected",
+        "constructor_scalar_excluded",
+    ])
+    fixed_cpu = f"(shimCpu fsBase (initializerScalar {init}) isExternal native)"
+    fixed_engine = f"(optionalCpuEngine {fixed_cpu})"
+    fetched_parameters = [
+        "    (fsBase : BitVec 64) (isExternal : Int64 → Bool) (native : Int64 → Option (MachineState → Effects))",
+        "    (callerOwned preserved preResources : BitVec 64 → Prop) (available : MachineData → Prop)",
+        "    (runtime : MachineState → Effects) (d : MachineData) (bias : Nat) (stop : Int64)",
+        "    (resources : InitRuntimeResources callerOwned preserved preResources available runtime d",
+        f"      {init} {foreach} {finalizer} {entry} {slot} stop)",
+        f"    (hText : TextLoaded image {text_offset} {text_address} {text_size} bias d.dmem)",
+        "    (hExternalCode : ∀ pc, ShimAddress image bias pc → isExternal pc=false)",
+        "    (hNativeCode : ∀ pc, ShimAddress image bias pc → native pc=none)",
+        f"    (hExternalEntry : isExternal {entry}=false)",
+        f"    (hNativeEntry : native {entry}=some runtime)",
+    ]
+    fetched_arguments = (
+        "fsBase isExternal native callerOwned preserved preResources available runtime d bias stop "
+        "resources hText hExternalCode hNativeCode hExternalEntry hNativeEntry"
+    )
+    lines.extend([
+        "theorem init_fetched_complete_loaded",
+        *fetched_parameters,
+        f"    : runsWith {fixed_engine} stop {post} 9 ⟨d,{init}⟩ := by",
+        f"  exact InitRuntimeResources.from_elf image {encoded} {hint['symtab']} {hint['symbol']} {hint['load']} {record} bias",
+        f"    fsBase (initializerScalar {init}) isExternal native",
+        "    callerOwned preserved preResources available runtime d",
+        f"    {init} {foreach} {finalizer} {entry} {slot} stop resources",
+        f"    {byte_args} (by decide) map_init_placement rfl hText init_count init_code",
+        "    (init_foreach_target bias) (init_finalizer_target bias)",
+        "    (init_registration_target bias) (init_class_target bias)",
+        "    (initializer_scalar_selected bias) hExternalCode hNativeCode hExternalEntry hNativeEntry",
+        "theorem init_fetched_safe_loaded",
+        *fetched_parameters,
+        f"    : ∀ count, safeForWith {fixed_engine} stop count ⟨d,{init}⟩ := by",
+        f"  exact runsWith_safeFor {fixed_engine} stop {post} 9 ⟨d,{init}⟩",
+        f"    (init_fetched_complete_loaded {fetched_arguments})",
+        "theorem init_fetched_witness_loaded",
+        *fetched_parameters,
+        f"    : ∃ t, t.pc=stop ∧ {post} t := by",
+        f"  exact runsWith_witness {fixed_engine} stop {post} 9 ⟨d,{init}⟩",
+        f"    (init_fetched_complete_loaded {fetched_arguments})",
+    ])
+    reports.extend([
+        "init_fetched_complete_loaded", "init_fetched_safe_loaded", "init_fetched_witness_loaded",
+    ])
     return lines, reports
 
 
@@ -281,14 +342,119 @@ def prologue_certificate_lines(data, hints, globals_found):
     return lines, reports
 
 
+def mmap_certificate_lines(data, hints):
+    """Propose the mmap instruction window and emit its checked execution results."""
+    hint = hints["mochi_mmap_open"]
+    placement = hint["placement"]
+    file_offset, address, size, _, text_offset, text_address, text_size, *_ = placement
+    body = data[file_offset:file_offset + size]
+    arguments = bytes([
+        0x45, 0x31, 0xc9, 0x31, 0xff, 0x41, 0x89, 0xd8,
+        0xb9, 1, 0, 0, 0, 0xba, 1, 0, 0, 0, 0x4c, 0x89, 0xe6,
+    ])
+    if body.count(arguments) != 1:
+        raise ValueError("expected one mmap argument instruction window")
+    args_offset = body.index(arguments)
+    if args_offset + 36 > len(body) or body[args_offset + 21] != 0xe8:
+        raise ValueError("incomplete mmap CALL and result window")
+    if body[20] not in (0xa8, 0xb8):
+        raise ValueError("unsupported constructor frame in the mmap result block")
+    large = "true" if body[20] == 0xb8 else "false"
+    encoded = list(body[args_offset + 22:args_offset + 26])
+    target = address + args_offset + 26 + struct.unpack("<i", bytes(encoded))[0]
+    base = f"(Int64.ofNat (bias+{address}+{args_offset}))"
+    entry = f"(Int64.ofNat (bias+{target}))"
+    record = "⟨" + ",".join(map(str, placement)) + "⟩"
+    byte_arguments = " ".join(map(str, encoded))
+    call_bytes = ",".join(map(str, encoded))
+    indexes = f"{hint['symtab']} {hint['symbol']} {hint['load']}"
+    lines = [
+        f"theorem mmap_span : {args_offset}+36 ≤ {size} := by decide",
+        f"theorem mmap_args_code : image.slice ({file_offset}+{args_offset}) 21=mmapArgsBytes := by decide",
+        f"theorem mmap_call_code : image.slice ({file_offset}+({args_offset}+21)) 5=[0xe8,{call_bytes}] := by decide",
+        f"theorem mmap_result_code : image.slice ({file_offset}+({args_offset}+26)) 10=mmapResultBytes {large} := by decide",
+        "theorem mmap_native_target (bias : Nat) :",
+        f"    {entry}={base}+26+rel32Offset {byte_arguments} := by",
+        f"  have h : Int64.ofNat {target}=Int64.ofNat ({address}+{args_offset})+26+rel32Offset {byte_arguments} := by decide",
+        "  simpa only [Int64.ofNat_add,Int64.add_assoc] using",
+        "    congrArg (fun x : Int64 => Int64.ofNat bias+x) h",
+    ]
+    reports = [
+        "mmap_span", "mmap_args_code", "mmap_call_code", "mmap_result_code",
+        "mmap_native_target",
+    ]
+    parameters = [
+        "    (fsBase : BitVec 64) (isExternal : Int64 → Bool) (native : Int64 → Option (MachineState → Effects))",
+        "    (owned : BitVec 64 → Prop) (d : MachineData) (bias : Nat) (bytes : ByteArray) (fd : UInt32)",
+        f"    (resources : MmapRuntimeResources owned d {base} bytes fd)",
+        f"    (hEntry : resources.entry={entry})",
+        f"    (hText : TextLoaded image {text_offset} {text_address} {text_size} bias d.dmem)",
+        "    (hExternalCode : ∀ address, ShimAddress image bias address → isExternal address=false)",
+        "    (hNativeCode : ∀ address, ShimAddress image bias address → native address=none)",
+        "    (hExternalEntry : isExternal resources.entry=false)",
+        "    (hNativeEntry : native resources.entry=some resources.runtime)",
+    ]
+    result_pc = (
+        "(if t.cpu.data.regs.rax.toBitVec == 0xffffffffffffffff#64 "
+        f"then mmapResultTarget {large} ({base}+26) else {base}+36)"
+    )
+    post = (
+        f"(fun t => ∃ af : Bool, t.cpu.pc={result_pc} ∧\n"
+        "        LibcMmapReturn owned resources.live resources.errnoAddress bytes\n"
+        f"          (nearCallData (mmapArgsData d af) ({base}+26)) t.cpu ∧\n"
+        "        t.cpu.data.status.zf=(t.cpu.data.regs.rax.toBitVec == 0xffffffffffffffff#64) ∧\n"
+        "        t.world=world)"
+    )
+    application = (
+        "fsBase isExternal native owned d bias bytes fd resources hEntry hText "
+        "hExternalCode hNativeCode hExternalEntry hNativeEntry"
+    )
+    lines.extend([
+        "theorem mmap_complete_loaded {World : Type}",
+        *parameters,
+        "    (external : WorldState World → (WorldState World → Prop) → Prop) (world : World) :",
+        "    Eventually (worldWithCpu (constructorCpu fsBase isExternal native) external)",
+        f"      {post} ⟨⟨d,{base}⟩,world⟩ := by",
+        f"  apply MmapRuntimeResources.from_elf image {list(b'mochi_mmap_open')} {indexes} {record} bias {args_offset}",
+        f"    fsBase isExternal native owned {large} d {base} bytes fd resources {byte_arguments}",
+        "    (by decide) mochi_mmap_open_placement hText rfl mmap_span mmap_args_code mmap_call_code mmap_result_code",
+        "    _ hExternalCode hNativeCode hExternalEntry hNativeEntry external world",
+        "  simpa only [hEntry] using mmap_native_target bias",
+        "theorem mmap_safe_loaded {World : Type}",
+        *parameters,
+        "    (external : WorldState World → (WorldState World → Prop) → Prop) (world : World) :",
+        "    ∀ count, safePrefix (worldWithCpu (constructorCpu fsBase isExternal native) external)",
+        f"      {post} count ⟨⟨d,{base}⟩,world⟩ := by",
+        f"  exact eventually_safe_prefixes (mmap_complete_loaded {application} external world)",
+        "theorem mmap_witness_loaded",
+        *parameters,
+        "    : ∃ final : MachineState, ∃ af : Bool,",
+        f"      final.pc={result_pc.replace('t.cpu', 'final')} ∧",
+        "      LibcMmapReturn owned resources.live resources.errnoAddress bytes",
+        f"        (nearCallData (mmapArgsData d af) ({base}+26)) final ∧",
+        "      final.data.status.zf=(final.data.regs.rax.toBitVec == 0xffffffffffffffff#64) := by",
+        f"  have hComplete := mmap_complete_loaded (World := Unit) {application} (fun _ _ => False) ()",
+        "  obtain ⟨final,af,hPC,hReturn,hZF,_⟩ := eventually_world_witness",
+        "    (constructorCpu fsBase isExternal native) (fun (_ : WorldState Unit) _ => False)",
+        "    (by intro s post h; exact False.elim h) _ _ hComplete",
+        "  exact ⟨final.cpu,af,hPC,hReturn,hZF⟩",
+    ])
+    reports.extend(["mmap_complete_loaded", "mmap_safe_loaded", "mmap_witness_loaded"])
+    return lines, reports
+
+
 def lean_certificate(path, data, hints, phnum):
     lines = [
         "import MochiMmap.ElfAccessor",
         "import MochiMmap.Safety",
         "import MochiMmap.ElfGlobals",
         "import MochiMmap.ElfInit",
+        "import MochiMmap.InitResources",
+        "import MochiMmap.DecoderRanges",
         "import MochiMmap.ElfShimScope",
         "import MochiMmap.ElfPrologue",
+        "import MochiMmap.ElfMmap",
+        "import MochiMmap.WorldWitness",
         "import MochiMmap.PrefixSafety",
         "namespace Mochi.Machine.Mmap.Elf.Artifact",
         "set_option maxRecDepth 100000",
@@ -457,6 +623,9 @@ def lean_certificate(path, data, hints, phnum):
     prologue_lines, prologue_reports = prologue_certificate_lines(data, hints, globals_found)
     lines.extend(prologue_lines)
     reports.extend(prologue_reports)
+    mmap_lines, mmap_reports = mmap_certificate_lines(data, hints)
+    lines.extend(mmap_lines)
+    reports.extend(mmap_reports)
     lines.append("end Mochi.Machine.Mmap.Elf.Artifact")
     lines.extend(f"#print axioms Mochi.Machine.Mmap.Elf.Artifact.{name}" for name in reports)
     return "\n".join(lines) + "\n"

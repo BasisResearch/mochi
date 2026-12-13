@@ -326,3 +326,9 @@ import MochiMmap.WorldWitness
 import MochiMmap.ConstructorDispatch
 import MochiMmap.ElfShimScope
 import MochiMmap.ElfPrologue
+import MochiMmap.ConstructorCpu
+import MochiMmap.MmapResources
+import MochiMmap.ElfFragment
+import MochiMmap.ElfMmap
+import MochiMmap.InitResources
+import MochiMmap.DecoderRanges

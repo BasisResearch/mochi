@@ -609,7 +609,11 @@ def withSnapD (S : SnapT) : DStateT → DStateT
   | s => s
 
 /-- C27-D-overcap (`c/mochid_fork.c`, trusted, `docs/TCB.md`): `f ()` computed in a
-forked child with `cap` more bytes of address space and `ms` milliseconds. `(0, its
+forked child held to `cap` bytes of **private resident memory** (C27-R-childcap: the
+parent samples `/proc/PID/statm`, resident minus shared, and kills the child past it;
+`RLIMIT_AS` remains only as a loose guard at eight times `cap`) and `ms` milliseconds.
+Status 5 is the memory cap and 2 is a child that ended without a usable plan — a crash,
+a non-zero exit or a short write — which the old code reported as the cap. `(0, its
 bytes)`; `1` past the time; `2` the child ended otherwise (out of memory, a crash);
 `3` no child (the caller plans in-process). -/
 @[extern "mochid_plan_child"]
@@ -628,10 +632,21 @@ def planIn (d : Daemon) (f : Unit → Plan) : IO (Option (Except String Plan)) :
   | 0 =>
     match decodePlan out.toList with
     | some p => return some (.ok p)
-    | none => return some (.error "memory")
+    | none =>
+      -- C27-R-childcap: say what happened. This is not the memory cap.
+      logD "the planning child exited cleanly but its bytes did not decode; refused (not the memory cap)"
+      return some (.error "memory")
   | 1 => return some (.error "time")
   | 3 => return none
-  | _ => return some (.error "memory")
+  -- past the memory cap, measured as private resident memory (C27-R-childcap)
+  | 5 => return some (.error "memory")
+  | _ =>
+    -- The old code reported this as the memory cap, which sent two production
+    -- incidents (05:59 and 07:53 on 2026-12-13) looking for 40 GB that was never
+    -- used. `mochid_fork.c` returns it for a crash, a non-zero exit (the plan
+    -- throwing is `_exit 4`) or a short write.
+    logD "the planning child ended without a usable plan: a crash, a non-zero exit (the plan threw) or a short write; refused (NOT the memory cap, C27-R-childcap)"
+    return some (.error "memory")
 
 /-- The machine's next state from waiting state `s`, stepped with a plan already
 computed as a constant planner. This is `ParallelPlan.validatedWait`, and

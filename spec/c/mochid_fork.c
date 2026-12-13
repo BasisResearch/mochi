@@ -11,9 +11,25 @@
 
    Returns (status, bytes): 0 the child's bytes, whole (it exited 0 and wrote
    exactly the length it announced); 1 past the time cap (killed); 2 the child
-   ended otherwise (out of memory under its limit, or a crash); 3 no child
-   (pipe or fork failed: the caller plans in-process, as before).
-   Every call is made again on EINTR. */
+   ended otherwise (a crash, a non-zero exit, or a short write) -- NOT the
+   memory cap; 3 no child (pipe or fork failed: the caller plans in-process, as
+   before); 5 past the memory cap (killed), measured as the child's private
+   resident memory.
+   Every call is made again on EINTR.
+
+   C27-R-childcap: the memory cap is what the child has actually USED, not what
+   it has reserved. It used to be RLIMIT_AS alone, and that refused children for
+   reserving: measured on a production copy, the daemon and its planning
+   children peak at 23,430 MB of address space against 4,533 MB of resident
+   memory -- one child sample held 19,001 MB reserved and never touched -- so a
+   child refused at a 40 GB RLIMIT_AS had used about a fifth of that. Worse, a
+   status 2 was reported to the operator as the memory cap although it is
+   returned for a crash, a non-zero exit (the Lean closure throwing is _exit 4)
+   or a short write. The parent now samples the child's private resident memory
+   (/proc/PID/statm, resident minus shared) every SAMPLE_MS and kills it past
+   `cap`, so `--land-mem-mb 40000` means 40 GB of memory held. RLIMIT_AS stays
+   only as a loose guard against a runaway reservation, at eight times `cap`,
+   which the 5x reserve-to-use ratio above puts well clear of honest plans. */
 #include <lean/lean.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -58,10 +74,54 @@ static void limit_as(uint64_t cap) {
   for (int i = 0; i < k && buf[i] >= '0' && buf[i] <= '9'; i++) pages = pages * 10 + (uint64_t)(buf[i] - '0');
   if (pages == 0) return;
   uint64_t now = pages * (uint64_t)sysconf(_SC_PAGESIZE);
-  struct rlimit rl = { (rlim_t)(now + cap), (rlim_t)(now + cap) };
+  /* A guard against a runaway reservation only; the real cap is the parent's
+     private-resident sampling. Eight times `cap` clears the measured 5x
+     reserve-to-use ratio (C27-R-childcap). */
+  uint64_t guard = (cap > (uint64_t)-1 / 8) ? (uint64_t)-1 : cap * 8;
+  struct rlimit rl = { (rlim_t)(now + guard), (rlim_t)(now + guard) };
   setrlimit(RLIMIT_AS, &rl);
 #else
   (void)cap;
+#endif
+}
+
+/* The child's private resident memory: /proc/PID/statm field 2 (resident) minus
+   field 3 (shared), in bytes. 0 when it cannot be read (the child has gone, or
+   /proc is not there), which never refuses on its own. No stdio, as above. */
+static uint64_t private_rss(pid_t pid) {
+#ifdef __linux__
+  char path[64], buf[128];
+  int fd, k, i = 0, nf = 0;
+  uint64_t f[3] = { 0, 0, 0 };
+  /* "/proc/" + up to 20 digits + "/statm" fits in 64 */
+  const char *d = "/proc/"; char *q = path;
+  while (*d) *q++ = *d++;
+  {
+    char tmp[24]; int t = 0; unsigned long v = (unsigned long)pid;
+    if (v == 0) tmp[t++] = '0';
+    while (v) { tmp[t++] = (char)('0' + (v % 10)); v /= 10; }
+    while (t) *q++ = tmp[--t];
+  }
+  d = "/statm"; while (*d) *q++ = *d++;
+  *q = 0;
+  do fd = open(path, O_RDONLY | O_CLOEXEC); while (fd < 0 && errno == EINTR);
+  if (fd < 0) return 0;
+  do k = (int)read(fd, buf, sizeof buf - 1); while (k < 0 && errno == EINTR);
+  close(fd);
+  if (k <= 0) return 0;
+  buf[k] = 0;
+  while (i < k && nf < 3) {
+    while (i < k && (buf[i] < '0' || buf[i] > '9')) i++;
+    if (i >= k) break;
+    uint64_t v = 0;
+    while (i < k && buf[i] >= '0' && buf[i] <= '9') { v = v * 10 + (uint64_t)(buf[i] - '0'); i++; }
+    f[nf++] = v;
+  }
+  if (nf < 3) return 0;
+  uint64_t priv = f[1] > f[2] ? f[1] - f[2] : 0;
+  return priv * (uint64_t)sysconf(_SC_PAGESIZE);
+#else
+  (void)pid; return 0;
 #endif
 }
 
@@ -103,14 +163,21 @@ LEAN_EXPORT lean_obj_res mochid_plan_child(lean_obj_arg f, uint64_t cap, uint32_
   uint64_t deadline = mono_ms() + ms;
   size_t cap_buf = 1 << 16, len = 0;
   uint8_t *buf = malloc(cap_buf);
-  int timed_out = 0, read_err = 0;
+  int timed_out = 0, read_err = 0, over_mem = 0;
+  /* Short enough that the cap is enforced promptly, long enough to cost nothing
+     over a plan that runs for minutes. */
+  const int SAMPLE_MS = 100;
   for (;;) {
     uint64_t now = mono_ms();
     if (now >= deadline) { timed_out = 1; break; }
+    if (cap && private_rss(pid) > cap) { over_mem = 1; break; }
+    uint64_t left = deadline - now;
+    int wait_ms = left < (uint64_t)SAMPLE_MS ? (int)left : SAMPLE_MS;
     struct pollfd pf = { fds[0], POLLIN, 0 };
-    int r = poll(&pf, 1, (int)(deadline - now));
+    int r = poll(&pf, 1, wait_ms);
     if (r < 0) { if (errno == EINTR) continue; read_err = 1; break; }
-    if (r == 0) { timed_out = 1; break; }
+    /* a sampling tick, not the time cap: only the deadline above ends the loop */
+    if (r == 0) continue;
     if (len == cap_buf) {
       uint8_t *nb = realloc(buf, cap_buf * 2);
       if (!nb) { read_err = 1; break; }
@@ -123,9 +190,10 @@ LEAN_EXPORT lean_obj_res mochid_plan_child(lean_obj_arg f, uint64_t cap, uint32_
   }
   close(fds[0]);
   int st = 0;
-  if (timed_out || read_err) kill(pid, SIGKILL);
+  if (timed_out || read_err || over_mem) kill(pid, SIGKILL);
   reap(pid, &st);
   if (timed_out) { free(buf); return result(1, lean_alloc_sarray(1, 0, 0)); }
+  if (over_mem) { free(buf); return result(5, lean_alloc_sarray(1, 0, 0)); }
   uint64_t n = 0;
   if (len >= 8) for (int i = 0; i < 8; i++) n |= (uint64_t)buf[i] << (8 * i);
   if (read_err || !WIFEXITED(st) || WEXITSTATUS(st) != 0 || len < 8 || n != len - 8) {
