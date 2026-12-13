@@ -1,0 +1,75 @@
+{
+  "status": "proposal_only_pending_lead_review",
+  "policy_implemented": false,
+  "gate_refusal_test_ran": false,
+  "measurement": "Private native IO diagnostic; existing loader, ancestor sets, frontier, replay and TreeGate.valid only. No new admission wrapper or source change. No requests sent to production.",
+  "input_hashes": {
+    "prefix704": {
+      "objects": {
+        "bytes": 67841617,
+        "sha256": "1e86072e76534d573c950f468d9d5f34679265438325e0328c84408617364cdc"
+      },
+      "log": {
+        "bytes": 38593,
+        "sha256": "c1bedb07f4f567caa2be438d401cfdb9bb5ca3ac64e75e1571b056b99c5a454b"
+      }
+    },
+    "archive731": {
+      "objects": {
+        "bytes": 121815902,
+        "sha256": "6d1f31014a6ac6dd9c4b87a56cb45eefa28ccc57baf2ce7fe5d94e2e2e92200e"
+      },
+      "log": {
+        "bytes": 40078,
+        "sha256": "e69b0f45e3ed87e6ce0fbb1bcd3bb688ab85a87c363d4c5db8649517997ed8e9"
+      }
+    }
+  },
+  "frontier": [
+    704
+  ],
+  "selected_base": 701,
+  "unseen_main": [
+    702,
+    703,
+    704
+  ],
+  "base_flattens": false,
+  "covers_main": false,
+  "persisted705_post_flattens": false,
+  "measurements": {
+    "load704_ms": 21836,
+    "nextChange": 705,
+    "frontier20_ms": 1,
+    "frontier_count": 20,
+    "coverage100000_ms": 3,
+    "accepted": 50000,
+    "base20_ms": 959,
+    "invalid_count": 20,
+    "payload705_bytes": 25545835,
+    "replay705_ms": 4651,
+    "after20_ms": 2906,
+    "retained_pre704_main": 704,
+    "after_main": 705
+  },
+  "derived_ms": {
+    "frontier_mean": 0.05,
+    "base_flatten_mean": 47.95,
+    "post_flatten_mean": 145.3,
+    "generic_replay_plus_post": 4796.3
+  },
+  "process_peak_KiB": 2676824,
+  "inputs_unchanged": true,
+  "mismatches": 0,
+  "timing_scope": "Loops read an IORef each iteration and checksum results before the end clock; 20 tree/frontier checks, 100000 alternating numeric-base coverage checks. The replay is one actual705 object put/submit/land, then post check, not a measured admitted fresh repair or a complete old-planner request. Load time and process RSS are fixture costs, not policy overhead.",
+  "driver_private_path": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-tree-dup/proposal705-cost/Main.lean",
+  "driver_source_sha256": "324fe345b432a29f650e17189daca143edfb650fabba3068c9ebdddd10e4cd09",
+  "driver_binary_sha256": "ee394c52ed7f4102dcca54e81b21885ae186d7fc055b1ca4cf7cdb9dc47f5a30",
+  "unmeasured": [
+    "full admitted fresh repair",
+    "production latency",
+    "mapped-reader costs",
+    "incremental peak memory of a future guard",
+    "refusal diagnostics path enumeration"
+  ]
+}

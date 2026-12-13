@@ -19,11 +19,17 @@ Usage: tools/no_sorry_text.py DIR...  (exit 0 clean, 1 found).
 import importlib.util, os, re, sys
 
 def pinned(name):
-    """A module next to this file, by path, so the cwd does not matter."""
+    """A module next to this file, by path, so the cwd does not matter, and
+    without caching its bytecode: a gate does not write into the tree it gates
+    (tools/__pycache__ was landed by 747, 748 and 761 before this)."""
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), name)
     spec = importlib.util.spec_from_file_location(name.removesuffix(".py"), path)
     mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
+    cached, sys.dont_write_bytecode = sys.dont_write_bytecode, True
+    try:
+        spec.loader.exec_module(mod)
+    finally:
+        sys.dont_write_bytecode = cached
     return mod
 
 U16 = pinned("unicode16_classes.py")

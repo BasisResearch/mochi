@@ -1172,7 +1172,7 @@ derives admitted effects for every execution prefix and an inhabited final
 state from each finite total-correctness proof. The supplied premises include the
 current text relation, map/model representation, Nat ABI and caller return.
 Native executable permissions, relocation and runtime symbol binding
-remain explicit hardware/loader assumptions. The gate checks forty-five
+remain explicit hardware/loader assumptions. The gate checks sixty-two
 closed certificate/refinement reports per image with standard axioms,
 including finite code-memory witnesses, explicit safety/completion and
 rejection of incorrect symbol/load indexes and file offsets.
@@ -1292,6 +1292,73 @@ error, complete IO error object and original selected caller frame. Native
 representation/resource instantiation and whole-entry composition remain
 pending.
 The shim stays in the TCB.
+
+`ErrorCleanupIO.lean` composes saved-errno argument preparation, native free,
+descriptor close and errno capture through represented IO error returns.
+`MmapPhase.lean` composes both actual mmap outcomes through original caller
+return for both compiler layouts, preserving the exact file-byte or logical
+error interpretation and selected caller memory. `MapInitWorld.lean` adds
+the actual size load, NULL pointer store, size store and empty-file decision.
+Empty files execute the complete close and success return. Positive files
+continue through both mmap outcomes. Every native continuation supplies
+physical code, ABI and resource inputs to previously checked C execution
+proofs. Native resource realization, remaining constructor entry/fstat/malloc
+composition and opaque FFI interpretation remain pending.
+The shim stays in the TCB.
+
+`MallocPhase.lean` proves the actual allocation argument, CALL, pointer save
+and null decision, followed by either exact ENOMEM cleanup or the complete
+initialized-map continuation. `FstatWorld.lean`, `FstatPhase.lean` and
+`FstatPrepared.lean` compose the actual descriptor/stat-buffer moves, CALL,
+size/error result decision and both complete return paths. `OpenPhase.lean`
+adds every finite EINTR prefix and both terminal outcomes. Its descriptor
+continuation retains both the saved descriptor and its ABI-significant low
+AX bits. `OpenInitialPhase.lean` adds the first string-tag check and C-string
+pointer preparation. Together these results cover the actual code after
+pthread_once through the original represented IO return in both layouts.
+Native code/resource factories, entry/once integration and the logical FFI
+interpretation remain supplied or pending. The shim stays in the TCB.
+
+`OnceNative.lean` restricts each supplied native dispatch/resumption step
+to an address outside the supplied shim predicate. Its warm path returns a
+represented registered class. Its cold path executes the complete checked
+initializer before native resumption. The actual constructor CALL executes
+in either case. `OpenPrologueInputs.lean` supplies the eleven fetched entry
+instructions from physical stack, TLS and code resources. `Constructor.lean`
+composes the complete entry, both once paths, every finite EINTR prefix and
+all later C branches through the original represented IO return for both
+layouts. These are conditional machine theorems. Actual full-ELF native
+address-predicate and code/resource factory instantiation, logical runtime
+representation and the opaque FFI interpretation remain pending. Native
+pthread/libc effects, allocation progress and stable mapped bytes stay supplied.
+`OpenPhase.lean` and `OpenInitialPhase.lean` additionally prove every finite
+post-once execution prefix safe for every stream, including infinite EINTR.
+The shim stays in the TCB.
+
+`Constructor.lean` also proves whole-entry safety for every finite prefix
+and every response stream, including infinite EINTR. A shared checked entry
+lemma supplies the actual post-once state to completion and safety.
+`WorldWitness.lean` derives an inhabited final state when every supplied
+external action admits a successor for an established postcondition. This
+property follows directly for the existing Linux open dispatcher from the
+pinned effects semantics. The constructor witness retains the exact IO
+mapping/error interpretation, original caller frame and consumed-response
+index. Generic external dispatchers must separately supply the same
+inhabitation property. The full-ELF address/resource realization and opaque
+FFI connection remain pending. The shim stays in the TCB.
+
+`ElfShimScope.lean` defines an ELF-backed exclusion predicate covering all
+bytes of the eleven named shim functions, using the existing independent
+full-ELF symbol checker. Both complete-ELF certificates prove every relocated sized
+symbol span belongs to that predicate. `ElfPrologue.lean` derives all fifty-one
+entry bytes from the loaded complete ELF. Its resources contain stack, TLS,
+ownership and engine premises. The actual bytes and linked initializer/control
+targets are checked separately. Entry completion and prefix safety follow.
+`ConstructorDispatch.lean` proves that the complete mixed SIMD engine retains
+ordinary scalar, branch, ENDBR64, scalar word-store and near-CALL effects.
+The gate audits sixty-two artifact reports per image. Whole-constructor
+physical factory and native ABI realization and the opaque FFI connection
+remain pending. The shim stays in the TCB.
 
 `IOSuccess.lean` packages the existing IO code, standard runtime, caller
 and live-resource premises as `IOFinishInputs`. Its completion proof uses
@@ -1664,7 +1731,8 @@ a private store copy, and verifies responses with the original protocol decoder.
 `spec/GitTest.lean` (`gittest`), `spec/ImplCheck.lean` (`impl_check`, the
 randomised differential checks), `spec/Prof.lean` (`prof`, phase timings) and
 `spec/LandProf.lean` (`landprof`, the phases of `mochi land`),
-`spec/ConfProf.lean` (`confprof`, the parts of `mochi conflicts`) and
+`spec/ConfProf.lean` (`confprof`, the parts of `mochi conflicts`),
+`spec/ItemsProf.lean` (`itemsprof`, the terms of `itemsC` on a loaded state) and
 `spec/FactsCheck.lean` (`factscheck`, C17's axiom, text-reader and
 incrementality checks), `spec/ReadCheck.lean` (`readcheck`, the capture hook's
 read set), `spec/MogiProf.lean` (`mogiprof`, import timings), `spec/HistDump.lean`

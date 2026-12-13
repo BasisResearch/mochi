@@ -1,6 +1,6 @@
 # C27-R-tree-dup: resolve 699 and admission of an invalid merged tree
 
-codex-s4p2, 2026-12-13. Lead approved the pre-WAL flattenability guard after Gates repaired main. The guard is implemented in `spec/Mochi/Remote/TreeGate.lean` and wired into both HTTP server modes in `spec/Mochid.lean`; validation and landing evidence follows below. The stronger dirty-base repair rule for705 remains a separate proposal requiring lead review.
+codex-s4p2, 2026-12-13. Lead approved the pre-WAL flattenability guard after Gates repaired main. The guard is implemented in `spec/Mochi/Remote/TreeGate.lean` and wired into both HTTP server modes in `spec/Mochid.lean`; validation and landing evidence follows below. The stronger dirty-base repair rule for705 is now written up in [the separate705 proposal](C27-R-tree-dup-705-proposal.md), with [component-cost evidence](C27-R-tree-dup-705-proposal-evidence.json). It requires lead review; no stronger gate is implemented or landed.
 
 ## Finding
 

@@ -1206,6 +1206,82 @@ expected = {
     'Mochi.Machine.Mmap.lea64_all',
     'Mochi.Machine.Mmap.init_prepare_callbacks',
 }
+expected.update({
+    'Mochi.Machine.Mmap.PreparedErrorIOInputs.complete',
+    'Mochi.Machine.Mmap.FreeMmapErrorIOInputs.complete',
+    'Mochi.Machine.Mmap.NoMemoryCloseIOInputs.complete',
+    'Mochi.Machine.Mmap.LocateCloseInputs.continue',
+    'Mochi.Machine.Mmap.StatErrorIOInputs.complete',
+    'Mochi.Machine.Mmap.MmapCleanupErrorIOInputs.complete',
+    'Mochi.Machine.Mmap.LibcMmapReturn.args_frame',
+    'Mochi.Machine.Mmap.MmapWorldInputs.classify',
+    'Mochi.Machine.Mmap.MmapVexPhaseInputs.complete',
+    'Mochi.Machine.Mmap.MmapLegacyPhaseInputs.complete',
+    'Mochi.Machine.Mmap.MmapPhaseResult.memory_frame',
+    'Mochi.Machine.Mmap.map_alloc_init_outside',
+    'Mochi.Machine.Mmap.MapInitInputs.initialize',
+    'Mochi.Machine.Mmap.MapInitVexInputs.complete',
+    'Mochi.Machine.Mmap.MapInitLegacyInputs.complete',
+})
+expected.update({
+    'Mochi.Machine.Mmap.malloc_result_outside',
+    'Mochi.Machine.Mmap.MallocWorldInputs.classify',
+    'Mochi.Machine.Mmap.MallocVexInputs.complete',
+    'Mochi.Machine.Mmap.MallocLegacyInputs.complete',
+    'Mochi.Machine.Mmap.stat_result_outside',
+    'Mochi.Machine.Mmap.FstatWorldInputs.classify',
+    'Mochi.Machine.Mmap.FstatVexInputs.complete',
+    'Mochi.Machine.Mmap.FstatLegacyInputs.complete',
+    'Mochi.Machine.Mmap.StatPrepareInputs.prepare',
+    'Mochi.Machine.Mmap.FstatPreparedVexInputs.complete',
+    'Mochi.Machine.Mmap.FstatPreparedLegacyInputs.complete',
+    'Mochi.Machine.Mmap.OpenPhaseVexInputs.complete',
+    'Mochi.Machine.Mmap.OpenPhaseLegacyInputs.complete',
+    'Mochi.Machine.Mmap.OpenInitialInputs.start',
+    'Mochi.Machine.Mmap.OpenInitialVexPhaseInputs.complete',
+    'Mochi.Machine.Mmap.OpenInitialLegacyPhaseInputs.complete',
+})
+expected.update({
+    'Mochi.Machine.Mmap.OpenPhaseVexInputs.finish',
+    'Mochi.Machine.Mmap.OpenPhaseVexInputs.safe',
+    'Mochi.Machine.Mmap.OpenPhaseLegacyInputs.finish',
+    'Mochi.Machine.Mmap.OpenPhaseLegacyInputs.safe',
+})
+expected.update({
+    'Mochi.Machine.Mmap.native_eventually',
+    'Mochi.Machine.Mmap.OnceNativeInputs.complete',
+    'Mochi.Machine.Mmap.OpenPrologueInputs.boundary',
+    'Mochi.Machine.Mmap.ConstructorVexInputs.complete',
+    'Mochi.Machine.Mmap.ConstructorLegacyInputs.complete',
+    'Mochi.Machine.Mmap.OpenInitialVexPhaseInputs.safe',
+    'Mochi.Machine.Mmap.OpenInitialLegacyPhaseInputs.safe',
+})
+expected.update({
+    'Mochi.Machine.Mmap.worldWithCpu_witness',
+    'Mochi.Machine.Mmap.eventually_world_witness',
+    'Mochi.Machine.Mmap.libcOpenExternal_witness',
+})
+expected.update({
+    'Mochi.Machine.Mmap.ConstructorVexInputs.enter',
+    'Mochi.Machine.Mmap.ConstructorVexInputs.safe',
+    'Mochi.Machine.Mmap.ConstructorVexInputs.witness',
+    'Mochi.Machine.Mmap.ConstructorLegacyInputs.enter',
+    'Mochi.Machine.Mmap.ConstructorLegacyInputs.safe',
+    'Mochi.Machine.Mmap.ConstructorLegacyInputs.witness',
+})
+expected.update({
+    'Mochi.Machine.Mmap.constructor_scalar_nonprefix',
+    'Mochi.Machine.Mmap.constructor_scalar_0f',
+    'Mochi.Machine.Mmap.constructor_endbr64',
+    'Mochi.Machine.Mmap.legacy_66_c7_reject',
+    'Mochi.Machine.Mmap.constructor_scalar_66_c7',
+    'Mochi.Machine.Mmap.constructor_call',
+    'Mochi.Machine.Mmap.Elf.shim_symbol_span',
+    'Mochi.Machine.Mmap.Elf.shim_symbol_entry',
+    'Mochi.Machine.Mmap.Elf.native_excludes_shim_symbol',
+    'Mochi.Machine.Mmap.OpenPrologueResources.boundary',
+    'Mochi.Machine.Mmap.Elf.prologue_from_elf',
+})
 if {name for name, _ in reports} != expected:
     raise SystemExit('axiom audit did not report every required theorem')
 for name, report in reports:
@@ -1253,6 +1329,9 @@ expected = {'image_size', 'image_storage', 'u8_count', 'u8_code',
             'init_registration_target', 'init_class_target', 'init_complete_loaded',
             'init_safe_loaded', 'init_witness_loaded'}
 expected |= {name + '_placement' for name in symbols}
+expected |= {name + '_shim_span' for name in symbols}
+expected |= {'prologue_count', 'prologue_code', 'prologue_init_target',
+             'prologue_once_target', 'prologue_complete_loaded', 'prologue_safe_loaded'}
 expected = {'Mochi.Machine.Mmap.Elf.Artifact.' + name for name in expected}
 if len(reports) != len(expected) or {name for name, _ in reports} != expected:
     raise SystemExit('whole-ELF audit did not report every required certificate')

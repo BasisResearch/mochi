@@ -184,12 +184,112 @@ def init_certificate_lines(data, hints, globals_found):
     return lines, reports
 
 
+def shim_scope_certificate_lines(hints):
+    """Propose complete C ranges whose placement is already independently checked."""
+    lines = []
+    reports = []
+    for name, hint in sorted(hints.items()):
+        encoded_name = str(list(name.encode("ascii")))
+        placement = "⟨" + ",".join(map(str, hint["placement"])) + "⟩"
+        address, size = hint["placement"][1:3]
+        indexes = f"{hint['symtab']} {hint['symbol']} {hint['load']}"
+        theorem = name + "_shim_span"
+        lines.extend([
+            f"theorem {theorem} (bias offset : Nat) (hOffset : offset < {size}) :",
+            f"    ShimAddress image bias (Int64.ofNat (bias+{address}+offset)) := by",
+            f"  exact shim_symbol_span image bias {encoded_name} {indexes} {placement}",
+            f"    (by decide) {name}_placement offset hOffset",
+        ])
+        reports.append(theorem)
+    return lines, reports
+
+
+def prologue_certificate_lines(data, hints, globals_found):
+    """Propose the emitted entry bytes and both actual linked LEA targets."""
+    hint = hints["mochi_mmap_open"]
+    offset, address, size, _, text_offset, text_address, text_size, *_ = hint["placement"]
+    if data[offset + 20] not in (0xa8, 0xb8):
+        raise ValueError("unsupported constructor frame in the entry prologue")
+    large = "true" if data[offset + 20] == 0xb8 else "false"
+    initializer_bytes = list(data[offset + 9:offset + 13])
+    control_bytes = list(data[offset + 47:offset + 51])
+    byte_values = initializer_bytes + control_bytes
+    byte_arguments = " ".join(map(str, byte_values))
+    fields = ["ia", "ib", "ic", "iz", "oa", "ob", "oc", "oz"]
+    field_binding = " ∧ ".join(
+        f"resources.{name}={value}" for name, value in zip(fields, byte_values))
+    initializer_address = hints["map_init"]["placement"][1]
+    control_address = globals_found["map_once"]["placement"][0]
+    base = f"(Int64.ofNat (bias+{address}))"
+    initializer = f"(Int64.ofNat (bias+{initializer_address}))"
+    control = f"(Int64.ofNat (bias+{control_address}))"
+    placement = "⟨" + ",".join(map(str, hint["placement"])) + "⟩"
+    lines = [
+        f"theorem prologue_count : 51 ≤ {size} := by decide",
+        f"theorem prologue_code : image.slice {offset} 51 = openPrologueBytes {large} {byte_arguments} := by decide",
+    ]
+    reports = ["prologue_count", "prologue_code"]
+    targets = [
+        ("init", initializer_address, 13, initializer_bytes),
+        ("once", control_address, 51, control_bytes),
+    ]
+    for name, target, following, encoded in targets:
+        relative = "rel32Offset " + " ".join(map(str, encoded))
+        lines.extend([
+            f"theorem prologue_{name}_target (bias : Nat) :",
+            f"    Int64.ofNat (bias+{target}) = {base}+{following}+{relative} := by",
+            f"  have h : Int64.ofNat {target} = (Int64.ofNat {address})+{following}+{relative} := by decide",
+            "  simpa only [Int64.ofNat_add,Int64.add_assoc] using",
+            "    congrArg (fun x : Int64 => Int64.ofNat bias+x) h",
+        ])
+        reports.append("prologue_" + name + "_target")
+    parameters = [
+        "    (cpuStep : MachineState → Option Effects) (callerOwned saveOwned prepareOwned : BitVec 64 → Prop)",
+        "    (fsBase : BitVec 64) (caller : MachineData) (bias : Nat) (stop : Int64) (canary : UInt64)",
+        f"    (resources : OpenPrologueResources cpuStep callerOwned saveOwned prepareOwned {large} fsBase caller {base} stop canary)",
+        f"    (hFields : {field_binding})",
+        f"    (hText : TextLoaded image {text_offset} {text_address} {text_size} bias caller.dmem)",
+        "    (external : WorldState World → (WorldState World → Prop) → Prop) (world : World)",
+    ]
+    post = (
+        f"(fun t => t.cpu.pc={base}+51 ∧\n"
+        f"        OpenEntryReady callerOwned {large} fsBase caller {initializer} {control} stop canary t.cpu.data ∧\n"
+        "        t.world=world)"
+    )
+    lines.extend([
+        "theorem prologue_complete_loaded {World : Type}",
+        *parameters,
+        "    : Eventually (worldWithCpu cpuStep external)",
+        f"      {post} ⟨⟨caller,{base}⟩,world⟩ := by",
+        f"  apply prologue_from_elf image {list(b'mochi_mmap_open')} {hint['symtab']} {hint['symbol']} {hint['load']} {placement} bias",
+        f"    mochi_mmap_open_placement cpuStep callerOwned saveOwned prepareOwned {large} fsBase caller",
+        f"    {base} {initializer} {control} stop canary resources rfl hText prologue_count",
+        "  · rcases hFields with ⟨h0,h1,h2,h3,h4,h5,h6,h7⟩",
+        "    simpa only [h0,h1,h2,h3,h4,h5,h6,h7] using prologue_code",
+        "  · rcases hFields with ⟨h0,h1,h2,h3,h4,h5,h6,h7⟩",
+        "    simpa only [h0,h1,h2,h3] using prologue_init_target bias",
+        "  · rcases hFields with ⟨h0,h1,h2,h3,h4,h5,h6,h7⟩",
+        "    simpa only [h4,h5,h6,h7] using prologue_once_target bias",
+        "theorem prologue_safe_loaded {World : Type}",
+        *parameters,
+        "    : ∀ count, safePrefix (worldWithCpu cpuStep external)",
+        f"      {post} count ⟨⟨caller,{base}⟩,world⟩ := by",
+        "  exact eventually_safe_prefixes (prologue_complete_loaded cpuStep callerOwned saveOwned prepareOwned",
+        "    fsBase caller bias stop canary resources hFields hText external world)",
+    ])
+    reports.extend(["prologue_complete_loaded", "prologue_safe_loaded"])
+    return lines, reports
+
+
 def lean_certificate(path, data, hints, phnum):
     lines = [
         "import MochiMmap.ElfAccessor",
         "import MochiMmap.Safety",
         "import MochiMmap.ElfGlobals",
         "import MochiMmap.ElfInit",
+        "import MochiMmap.ElfShimScope",
+        "import MochiMmap.ElfPrologue",
+        "import MochiMmap.PrefixSafety",
         "namespace Mochi.Machine.Mmap.Elf.Artifact",
         "set_option maxRecDepth 100000",
         "set_option maxHeartbeats 2000000",
@@ -351,6 +451,12 @@ def lean_certificate(path, data, hints, phnum):
     init_lines, init_reports = init_certificate_lines(data, hints, globals_found)
     lines.extend(init_lines)
     reports.extend(init_reports)
+    scope_lines, scope_reports = shim_scope_certificate_lines(hints)
+    lines.extend(scope_lines)
+    reports.extend(scope_reports)
+    prologue_lines, prologue_reports = prologue_certificate_lines(data, hints, globals_found)
+    lines.extend(prologue_lines)
+    reports.extend(prologue_reports)
     lines.append("end Mochi.Machine.Mmap.Elf.Artifact")
     lines.extend(f"#print axioms Mochi.Machine.Mmap.Elf.Artifact.{name}" for name in reports)
     return "\n".join(lines) + "\n"

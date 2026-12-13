@@ -27,8 +27,12 @@ def objFile : String := ".mochi/objects"
 def logFile : String := ".mochi/log"
 def mochiDir : String := ".mochi"
 
-/-- Directories the workspace walk does not enter. -/
-def skipDir (name : String) : Bool := name == ".mochi" || name == ".git" || name == ".lake"
+/-- Directories the workspace walk does not enter. `__pycache__` is here because
+compiled bytecode does not belong in the tree and landings swept it in five
+times (711, 747, 748, 755, 761): importing a tool module by path writes it, so
+running `tools/` scripts inside a workspace left it for `land` to find. -/
+def skipDir (name : String) : Bool :=
+  name == ".mochi" || name == ".git" || name == ".lake" || name == "__pycache__"
 
 /-! ## Repository state -/
 

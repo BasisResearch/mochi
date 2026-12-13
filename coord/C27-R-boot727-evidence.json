@@ -539,7 +539,7 @@
     ],
     "TCB": "Existing filesystem reads and lock ensure the same byte contents; shell wiring remains trusted and explicitly documented"
   },
-  "remaining": "Legacy FState retains about 4.1 GiB steady parent RSS. No extra planning slots claimed. Coordinate with C27-S4-P0 for state-free boot; do not compact or rewrite historical WAL in this fix.",
+  "remaining": "Legacy expanded FState remains about4.2GiB steady at759. 754 saves transient peak/CPU, not planning slots or the under1GB goal. P0 owns opt-in state-free boot and its separately documented fallback/request costs.",
   "refreshed_746_boot": {
     "binary_sha256": "e8e375b9e5c8a91912db557343fc627babe7f010d565667853c6cca3f286c691",
     "input_sha256": {
@@ -663,5 +663,291 @@
     "trace_build": true,
     "guard_modes_mismatches": 0,
     "normal_copy_mismatches": 0
+  },
+  "landed_change": 754,
+  "deployed_with_head": 759,
+  "resolution_base": 768,
+  "matched_759": {
+    "baseline": {
+      "binary_sha256": "5c1a034a936bb2187032f0dfb7068d0e7596dfe95a3f5e580208e0788598278a",
+      "input_sha256": {
+        "objects": "33d620faffb71ed7dac3de8964802a6dd343de22d86e1c38fba012a66969201b",
+        "log": "a6b067b4e8080ecfe4c28f0ec49401e16f47d94ab9eccc6f0cc02a2f7c4bf769"
+      },
+      "input_bytes": {
+        "objects": 124039145,
+        "log": 41618
+      },
+      "boot_seconds": 77.91006309911609,
+      "ready_log": "mochid: ready on 127.0.0.1:36257 (boot 77480 ms; hot paths on behind the runtime checkers (--hot); planning in children, pool 8 (--plan-pool), lands 32, commit serial)",
+      "parent_ready": {
+        "VmRSS_KiB": 4454436,
+        "VmHWM_KiB": 8449012,
+        "RssAnon_KiB": 4445780,
+        "RssFile_KiB": 8656,
+        "cpu_seconds": 77.51
+      },
+      "parent_idle": {
+        "VmRSS_KiB": 4454440,
+        "VmHWM_KiB": 8449012,
+        "RssAnon_KiB": 4445784,
+        "RssFile_KiB": 8656,
+        "cpu_seconds": 77.51
+      },
+      "peak_process_wait4_KiB": 8449012,
+      "after_sha256": {
+        "objects": "33d620faffb71ed7dac3de8964802a6dd343de22d86e1c38fba012a66969201b",
+        "log": "a6b067b4e8080ecfe4c28f0ec49401e16f47d94ab9eccc6f0cc02a2f7c4bf769"
+      },
+      "store_unchanged": true,
+      "matches_clean_seed": true,
+      "dirty_removed": true
+    },
+    "fixed": {
+      "binary_sha256": "0f1a3eedf7c19d7cd79efaa8d173073d7a7f4024e2adb65148a9a5e235283f47",
+      "input_sha256": {
+        "objects": "33d620faffb71ed7dac3de8964802a6dd343de22d86e1c38fba012a66969201b",
+        "log": "a6b067b4e8080ecfe4c28f0ec49401e16f47d94ab9eccc6f0cc02a2f7c4bf769"
+      },
+      "input_bytes": {
+        "objects": 124039145,
+        "log": 41618
+      },
+      "boot_seconds": 54.34829286672175,
+      "ready_log": "mochid: ready on 127.0.0.1:60105 (boot 54329 ms; hot paths on behind the runtime checkers (--hot); planning in children, pool 8 (--plan-pool), lands 32, commit serial)",
+      "parent_ready": {
+        "VmRSS_KiB": 4392636,
+        "VmHWM_KiB": 4534900,
+        "RssAnon_KiB": 4386320,
+        "RssFile_KiB": 6316,
+        "cpu_seconds": 54.2
+      },
+      "parent_idle": {
+        "VmRSS_KiB": 4391288,
+        "VmHWM_KiB": 4534900,
+        "RssAnon_KiB": 4384972,
+        "RssFile_KiB": 6316,
+        "cpu_seconds": 54.2
+      },
+      "peak_process_wait4_KiB": 4534900,
+      "after_sha256": {
+        "objects": "33d620faffb71ed7dac3de8964802a6dd343de22d86e1c38fba012a66969201b",
+        "log": "a6b067b4e8080ecfe4c28f0ec49401e16f47d94ab9eccc6f0cc02a2f7c4bf769"
+      },
+      "store_unchanged": true,
+      "matches_clean_seed": true,
+      "dirty_removed": true
+    },
+    "automatic_pool": {
+      "binary_sha256": "0f1a3eedf7c19d7cd79efaa8d173073d7a7f4024e2adb65148a9a5e235283f47",
+      "input_sha256": {
+        "objects": "33d620faffb71ed7dac3de8964802a6dd343de22d86e1c38fba012a66969201b",
+        "log": "a6b067b4e8080ecfe4c28f0ec49401e16f47d94ab9eccc6f0cc02a2f7c4bf769"
+      },
+      "input_bytes": {
+        "objects": 124039145,
+        "log": 41618
+      },
+      "boot_seconds": 56.22274797409773,
+      "ready_log": "mochid: ready on 127.0.0.1:47475 (boot 56177 ms; hot paths on behind the runtime checkers (--hot); planning in children, pool 10 (sized: 32 cpus from /proc/cpuinfo, 46498 MB from MemAvailable, parent 4271 MB, 80% of it for planning, 3222 MB per child), lands 40, commit serial)",
+      "parent_ready": {
+        "VmRSS_KiB": 4375696,
+        "VmHWM_KiB": 4517848,
+        "RssAnon_KiB": 4367632,
+        "RssFile_KiB": 8064,
+        "cpu_seconds": 56.09
+      },
+      "parent_idle": {
+        "VmRSS_KiB": 4373440,
+        "VmHWM_KiB": 4517848,
+        "RssAnon_KiB": 4365376,
+        "RssFile_KiB": 8064,
+        "cpu_seconds": 56.09
+      },
+      "peak_process_wait4_KiB": 4517848,
+      "after_sha256": {
+        "objects": "33d620faffb71ed7dac3de8964802a6dd343de22d86e1c38fba012a66969201b",
+        "log": "a6b067b4e8080ecfe4c28f0ec49401e16f47d94ab9eccc6f0cc02a2f7c4bf769"
+      },
+      "store_unchanged": true,
+      "matches_clean_seed": true,
+      "dirty_removed": true
+    },
+    "comparison": {
+      "boot-baseline759-matched": {
+        "boot_seconds": 77.91006309911609,
+        "ready_MiB": 4350.03515625,
+        "idle_MiB": 4350.0390625,
+        "peak_MiB": 8250.98828125
+      },
+      "boot-fixed759-matched": {
+        "boot_seconds": 54.34829286672175,
+        "ready_MiB": 4289.68359375,
+        "idle_MiB": 4288.3671875,
+        "peak_MiB": 4428.61328125
+      },
+      "time_reduction_percent": 30.24226819380108,
+      "peak_reduction_percent": 46.32626868088246,
+      "steady_reduction_MiB": 60.3515625
+    },
+    "baseline_source_audit": {
+      "binary": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-boot727/mochid.boot-baseline-759",
+      "sha256": "5c1a034a936bb2187032f0dfb7068d0e7596dfe95a3f5e580208e0788598278a",
+      "base": 759,
+      "baseline_only_never_land": true,
+      "legacy_replay_symbol_present": true,
+      "array_replay_symbol_present": false,
+      "source_diff_files": [
+        "baseline759-Mochid.lean.diff",
+        "baseline759-Mochi-Impl-Fast-LoadB.lean.diff"
+      ],
+      "only_source_differences_verified": true,
+      "all_Lean_source_differences": [
+        "Mochid.lean",
+        "Mochi/Impl/Fast/LoadB.lean"
+      ]
+    },
+    "prefix_driver": "Committed tools/diag/c27-boot727/trace/Main.lean, private native rebuild with wanted=[745,759] instead of [690,704,707,727], absolute local package dependency only; frames and monotonic object IDs verified before cutting. No core definition or theorem changed."
+  },
+  "production_observation": {
+    "source": "lead message; box read-only batch never ran (SSH authentication refused)",
+    "head_745": {
+      "boot_ms": 39620,
+      "parent_MiB": 4323,
+      "clock": "20 ms sleep-iteration counter"
+    },
+    "head_759": {
+      "boot_ms": 33177,
+      "parent_MiB": 4309,
+      "ready_time_ET": "2026-12-13 07:11",
+      "clock": "monotonic elapsed"
+    },
+    "comparison": "Production steady RSS agrees with matching copy within20MiB (forced pool) /38MiB (auto pool). Original7.90=>4.24GiB was transient peak, not steady RSS. Production time comparison is cross-version/cross-history, with changed clock instrumentation; not a controlled ratio.",
+    "not_independently_verified": [
+      "binary hash",
+      "complete ready line",
+      "service runtime switches",
+      "cgroup memory budget",
+      "cache files",
+      "journal"
+    ]
+  },
+  "box_capture_759": {
+    "script": "private .worker/c27-boot727/box-759-readonly.sh",
+    "read_only": true,
+    "executed_on_box": false,
+    "result": "Default SSH rejected system-config ownership; direct and explicit configured-key attempts were rejected by public-key authentication. No remote changes or partial script execution."
+  },
+  "TCB_resolution_762": {
+    "workspace_base": "762",
+    "sides": {
+      "TCB.md.754": "3a4c9bda6e8e479de07982f65960a195a5520d76ff0abb42e6e1bda0a018ad46",
+      "TCB.md.752": "e1975e01397ef07072c92d2c67798d04fbceb2eb2e7bfab39a259b9d3b08c83f",
+      "TCB.md.749": "a4d4ed55db41103ac88afa0950124930007dc5953fa4421ea8d331ce7dda4803",
+      "TCB.md.760": "db658f3d4e260f550813ba570e681e91193900635dd45dd04e6e2a7cc79990bb"
+    },
+    "merge": "Preserve the complete 752 FFI/certificate and tree-guard body, 749 P0 footer and 754 array-boot footer; incorporate the new ItemsProf profiler entry from760. The stale body in760 does not discard the newer sections.",
+    "all_four_intended_changes_preserved": true,
+    "merged_sha256": "d9c072995473b70cf175a38596b675f4eedd0cadd62e9726fa34fbca4c0666be"
+  },
+  "gates_759": {
+    "native_build": true,
+    "default_build": true,
+    "theorems_unchanged": 7066,
+    "Spec_defs_unchanged": 173,
+    "meaning_exact": true,
+    "axioms": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "no_sorry_text": 0,
+    "TCB_entries": 74,
+    "TCB_files": 91,
+    "runtime_suites": [
+      "agent_workflow",
+      "fields_land",
+      "board_land",
+      "remote_daemon",
+      "remote_oneshot",
+      "fields_resolve_remote",
+      "remote_limits",
+      "daemon_crash_60",
+      "oneshot_crash_60"
+    ],
+    "test_environment": "Runtime fixtures only: MOCHI_DISK_FLOOR=1G and own TMPDIR. Default10GB workspace floor refused because shared disk had9.4GB available; /tmp writes hit EDQUOT despite filesystem free space. All9 suites including both default60-edit crash suites pass under the scoped environment; no time/memory caps or production setting changed."
+  },
+  "board_762": {
+    "other_rows_byte_identical": 218,
+    "task": "C27-R-boot727"
+  },
+  "gates_fresh_762": {
+    "base": 762,
+    "passed": [
+      "default-build",
+      "statements",
+      "axioms",
+      "no-sorry",
+      "tcb",
+      "workflow",
+      "fields-land",
+      "board-land",
+      "remote-daemon",
+      "remote-oneshot",
+      "fields",
+      "limits",
+      "daemon-crash",
+      "oneshot-crash"
+    ],
+    "native_targets": [
+      "mochi",
+      "mochid",
+      "mogi",
+      "leanfacts"
+    ],
+    "binary": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-boot727/mochid.boot-fixed-762",
+    "sha256": "3c5f37b7d278492f11aed98e56cf1ac05998f2a78822277468cee2d46b7c14cf",
+    "theorems_unchanged": 7066,
+    "Spec_defs_unchanged": 173,
+    "meaning_exact": true,
+    "axiom_audit": [
+      "'Mochi.Impl.Fast.FObjs.getCObjB_eq' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "'Mochi.Impl.Fast.FState.replayCObjB_eq' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "'Mochi.Impl.Fast.FState.replay_eq_CObjB' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "'Mochi.Remote.SnapT.bootArrays_eq' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "'Mochi.Remote.fastBootArrays_eq' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "'Mochi.Remote.fastBootArrays_sound' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "'Mochi.Remote.fastBootArrays_follows' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "'Mochi.Remote.fastBootArrays_dirty' depends on axioms: [propext, Classical.choice, Quot.sound]"
+    ],
+    "no_sorry_text": 0,
+    "TCB_entries": 74,
+    "TCB_files": 91,
+    "daemon_crash": "PASS: 60 edits, 62 attempts, 3 daemon kills, 0 retries answered with the original change, 6 quiet-point checks (cache = fresh replay; restart = same state); every acknowledged landing present, none twice",
+    "oneshot_crash": "PASS: 60 edits, 152 attempts, 94 mochid processes killed, 5 retries answered with the original change; every acknowledged landing is on the server, none twice",
+    "test_environment": "Only local fixtures: LEAN_NUM_THREADS=6, own TMPDIR and MOCHI_DISK_FLOOR=1G; default60 crash edits and all time/memory caps retained. Shared disk default10GB floor and /tmp EDQUOT observations recorded separately under gates_759."
+  },
+  "resolution_768": {
+    "actual_workspace_base": 768,
+    "all_Lean_files_byte_identical_to_gated_762": true,
+    "Lean_files": 1066,
+    "TCB_766_and_767_byte_identical": true,
+    "TCB_sha256": "b83165124b8b430662520438868eebc79ccde8f43beda97fffbff9034ff5573a",
+    "TCB_local_file_left_unchanged": true,
+    "previous_request": "resolve from762 refused by deployed TreeGate; nothing written",
+    "current_conflict": "F1513756",
+    "original_conflict": "F1142904 closed by763",
+    "current_resolve": [
+      "F1513756",
+      "L754"
+    ],
+    "all_Lean_and_C_assembly_sources_equal_to_gated_762": true,
+    "source_files": 1083
+  },
+  "previous_resolution_refusal": {
+    "base": 762,
+    "exit": 1,
+    "error": "refused: this change would introduce directory-tree conflicts: F1513756 docs/TCB.md, F1515706 docs/TCB.md. Refresh this workspace on current main and retry; nothing was changed",
+    "nothing_written": true
   }
 }

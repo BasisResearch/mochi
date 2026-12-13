@@ -4,14 +4,18 @@ Run after `cd spec && lake build Mochi.Search.NoSorryText`.
 """
 from pathlib import Path
 import argparse
-import importlib.util, io, json, os, random, re, subprocess, unicodedata
+import importlib.util, io, json, os, random, re, subprocess, sys, unicodedata
 parser=argparse.ArgumentParser()
 parser.add_argument('--reference',type=Path)
 args=parser.parse_args()
 root=Path(__file__).resolve().parents[1]
 def load(path,name):
  spec=importlib.util.spec_from_file_location(name,path)
- mod=importlib.util.module_from_spec(spec);spec.loader.exec_module(mod);return mod
+ mod=importlib.util.module_from_spec(spec)
+ cached,sys.dont_write_bytecode=sys.dont_write_bytecode,True   # no tools/__pycache__ in the tree
+ try:spec.loader.exec_module(mod)
+ finally:sys.dont_write_bytecode=cached
+ return mod
 reference_path=args.reference or root/'tools/no_sorry_text.py'
 ref=load(reference_path,'reference')
 # The rule proved in Lean pins Python re's two classes at Unicode 16.0.0

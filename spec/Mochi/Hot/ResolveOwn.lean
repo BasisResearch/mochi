@@ -1,4 +1,5 @@
 import Mochi.Hot.ReportPaths
+import Mochi.Hot.DeclReadsIndex
 import Mochi.Hot.ResolveDrops
 import Mochi.Hot.DeclReadsV
 
