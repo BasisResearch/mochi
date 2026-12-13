@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""No `sorry`, `admit` or `native_decide` in Lean code, as text.
+r"""No `sorry`, `admit` or `native_decide` in Lean code, as text.
 
 The facts gate (`land` and `resolve`, P1-P3 over Lean's elaborated facts) flags a
 declaration whose proof depends on `sorryAx`. It cannot see a `sorry` that never
@@ -7,11 +7,29 @@ runs (for example `all_goals sorry` after the goals are closed), because Lean
 does not report one. Kiran's rule is about the text, so this check reads the
 text: it drops comments (line and nested block) and string literals, then
 reports any remaining `sorry`, `admit` (tactic) or `native_decide` token.
+Token boundaries are the Unicode 16.0.0 word class pinned in
+tools/unicode16_classes.py, not the running Python's `\w`: `re`'s classes
+follow whatever Unicode the interpreter was built with (15.1.0 up to 3.13),
+while the rule proved in Lean pins 16.0.0, so reading the ambient class made
+this script disagree with the proved rule on the 4,382 code points Unicode 16
+added -- exactly the characters Lean's own lexer reads as identifier
+characters (C27-R-text-sorry-script).
 Usage: tools/no_sorry_text.py DIR...  (exit 0 clean, 1 found).
 """
-import os, re, sys
+import importlib.util, os, re, sys
 
-TOK = re.compile(r"(?<![\w.'])(sorry|admit|native_decide)(?![\w'])")
+def pinned(name):
+    """A module next to this file, by path, so the cwd does not matter."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), name)
+    spec = importlib.util.spec_from_file_location(name.removesuffix(".py"), path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+U16 = pinned("unicode16_classes.py")
+WORD, SPACE = U16.charclass(U16.WORD), U16.charclass(U16.SPACE)
+TOK = re.compile(r"(?<![" + WORD + r".'])(sorry|admit|native_decide)(?![" + WORD + r"'])")
+ADMIT_LINE = re.compile("[" + SPACE + "]*admit[" + SPACE + "]*$")
 
 def code_only(src):
     out, i, n, depth = [], 0, len(src), 0
@@ -46,7 +64,7 @@ def main(dirs):
                     if TOK.search(line):
                         # admit as a tactic only: skip identifiers like `admit d.L`
                         m = TOK.search(line)
-                        if m.group(1) == "admit" and not re.match(r"\s*admit\s*$", line): continue
+                        if m.group(1) == "admit" and not ADMIT_LINE.match(line): continue
                         print(f"{p}:{k}: {line.strip()}"); found += 1
     print(f"no_sorry_text: {found} found")
     return 1 if found else 0

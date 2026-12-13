@@ -33,6 +33,9 @@ Both measured binary hashes, command arguments and fixture hashes are in the
 [saved results](C27-T-scoreboard-results.json). These are same-host loopback
 measurements, not production-network latency or an exact-box certification.
 
+Deployment 745 was observed at 11:07 UTC, after the run and during publication.
+The table remains pinned to measured build 731; it does not measure 745.
+
 <!-- BEGIN GENERATED SCOREBOARD -->
 Wall is the median completed subprocess time; RSS is the maximum kernel peak across samples. MiB = 2²⁰ bytes. Ratios are Mochi/Git; values above 1 lose. For mixed outcomes, wall and ratios use successful samples and failed counts stay visible. RSS includes all attempts. Daemon tree RSS is a sampled sum and double-counts shared fork pages.
 
@@ -159,7 +162,8 @@ The harness checks include real tiny-fixture workflows, failed commands never
 counting as wins, mixed outcomes, saved-JSON rendering and symlink blob fidelity.
 
 Board record: C27-T-scoreboard and five concrete follow-ups are in
-[`C27-T-scoreboard-worker.json`](C27-T-scoreboard-worker.json) and appended to
-the canonical board after a real refresh to 731, preserving its 208 existing
-entries. Follow-ups cover pull intake, mirror availability, visibility, modes
-and live-head provenance; the existing C27-T-K-R2 tracks the exact box artifact.
+[`C27-T-scoreboard-worker.json`](C27-T-scoreboard-worker.json) and the canonical
+board. The harness and results landed in 742. Gates merged the 732/741/742 board
+sides in 746, retaining all 217 records and the peer updates; L742 is closed.
+Follow-ups cover pull intake, mirrors, visibility, modes and live-head provenance;
+the existing C27-T-K-R2 tracks the exact box artifact.

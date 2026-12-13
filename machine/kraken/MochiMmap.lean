@@ -292,3 +292,21 @@ import MochiMmap.ElfAccessor
 import MochiMmap.Safety
 
 import MochiMmap.IOSuccess
+import MochiMmap.PrefixSafety
+import MochiMmap.OpenSafety
+import MochiMmap.ElfGlobals
+import MochiMmap.InitInputs
+import MochiMmap.InitBytes
+import MochiMmap.ElfInit
+import MochiMmap.OnceCallback
+import MochiMmap.IOFrame
+import MochiMmap.ExternalAllocInputs
+import MochiMmap.ClassIOSuccess
+import MochiMmap.CloseIOSuccess
+import MochiMmap.HeaderIOSuccess
+import MochiMmap.MapHeaderIOSuccess
+import MochiMmap.MmapWorld
+import MochiMmap.ErrorIOInputs
+import MochiMmap.ErrorFootprint
+import MochiMmap.DecodeErrorIO
+import MochiMmap.ErrorIORoutes

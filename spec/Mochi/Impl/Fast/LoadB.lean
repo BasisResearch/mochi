@@ -1,5 +1,6 @@
 import Mochi.Impl.Fast.CkptB
 import Mochi.Impl.Fast.Cli
+import Mochi.Impl.Fast.ReplayB
 import Mochi.Crash.Wal
 
 /-!

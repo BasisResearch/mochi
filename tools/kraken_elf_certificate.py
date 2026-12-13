@@ -14,6 +14,8 @@ SYMBOLS = {
     "mochi_mmap_slice", "mochi_mmap_eq", "mochi_mmap_model",
 }
 
+GLOBAL_SYMBOLS = {"map_class": 8, "map_once": 4}
+
 
 def search_hints(data):
     """Search metadata only. Every proposed fact is checked by locateSymbol."""
@@ -64,10 +66,130 @@ def search_hints(data):
     return found, phnum
 
 
+def global_hints(data):
+    """Propose BSS object indexes for the independent Lean zero-fill checker."""
+    header = struct.unpack_from("<16sHHIQQQIHHHHHH", data)
+    sections = [struct.unpack_from("<IIQQQQIIQQ", data, header[6] + 64 * i)
+                for i in range(header[12])]
+    segments = [struct.unpack_from("<IIQQQQQQ", data, header[5] + 56 * i)
+                for i in range(header[10])]
+    found = {}
+    for table_index, table in enumerate(sections):
+        if table[1] != 2:
+            continue
+        strings = sections[table[6]]
+        for symbol_index in range(table[5] // 24):
+            name_offset, info, other, section_index, address, size = struct.unpack_from(
+                "<IBBHQQ", data, table[4] + 24 * symbol_index)
+            start = strings[4] + name_offset
+            end = data.index(b"\0", start, strings[4] + strings[5])
+            name = data[start:end].decode("ascii", errors="replace")
+            if name not in GLOBAL_SYMBOLS:
+                continue
+            if name in found or info not in (1, 17) or other != 0 or size != GLOBAL_SYMBOLS[name]:
+                raise ValueError(f"expected one sized local/global object for {name}")
+            zero_section = sections[section_index]
+            loads = [(i, segment) for i, segment in enumerate(segments)
+                     if segment[0] == 1 and segment[3] + segment[5] <= address
+                     and address + size <= segment[3] + segment[6]]
+            if len(loads) != 1:
+                raise ValueError(f"expected one zero-filled load segment for {name}")
+            load_index, segment = loads[0]
+            found[name] = {
+                "symtab": table_index, "symbol": symbol_index, "load": load_index,
+                "placement": [address, size, section_index, zero_section[3], zero_section[5],
+                              segment[3], segment[5], segment[6]],
+            }
+    if set(found) != set(GLOBAL_SYMBOLS):
+        raise ValueError(f"missing global objects {sorted(set(GLOBAL_SYMBOLS) - set(found))}")
+    return found
+
+
+def init_certificate_lines(data, hints, globals_found):
+    '''Emit checked initializer bytes, linked targets and its complete execution.'''
+    hint = hints["map_init"]
+    placement = hint["placement"]
+    offset, address, size, _, text_offset, text_address, text_size, *_ = placement
+    code = data[offset:offset + 39]
+    if len(code) != 39:
+        raise ValueError("incomplete initializer instruction window")
+    displacements = list(code[11:15] + code[18:22] + code[23:27] + code[30:34])
+    byte_args = " ".join(map(str, displacements))
+    init = f"(Int64.ofNat (bias+{address}))"
+    targets = [
+        ("foreach", hints["map_foreach"]["placement"][1], 15, displacements[:4]),
+        ("finalizer", hints["map_finalize"]["placement"][1], 22, displacements[4:8]),
+        ("registration", address + 27 + struct.unpack_from("<i", code, 23)[0],
+         27, displacements[8:12]),
+        ("class", globals_found["map_class"]["placement"][0], 34, displacements[12:]),
+    ]
+    lines = [
+        f"theorem init_count : 39 ≤ {size} := by decide",
+        f"theorem init_code : image.slice {offset} 39 = initBytes {byte_args} := by decide",
+    ]
+    reports = ["init_count", "init_code"]
+    for name, target, following, raw in targets:
+        relative = "rel32Offset " + " ".join(map(str, raw))
+        lines.extend([
+            f"theorem init_{name}_target (bias : Nat) :",
+            f"    Int64.ofNat (bias+{target}) = {init}+{following}+{relative} := by",
+            f"  have h : Int64.ofNat {target} = (Int64.ofNat {address})+{following}+{relative} := by decide",
+            "  simpa only [Int64.ofNat_add,Int64.add_assoc] using",
+            "    congrArg (fun x : Int64 => Int64.ofNat bias+x) h",
+        ])
+        reports.append("init_" + name + "_target")
+    foreach, finalizer, entry, slot = [
+        f"(Int64.ofNat (bias+{target}))" for _, target, _, _ in targets
+    ]
+    parameters = [
+        "    (execute : MachineState → Effects)",
+        "    (callerOwned preserved preResources : BitVec 64 → Prop) (available : MachineData → Prop)",
+        "    (runtime : MachineState → Effects) (d : MachineData) (bias : Nat) (stop : Int64)",
+        "    (inputs : InitInputs execute callerOwned preserved preResources available runtime d",
+        f"      {init} {foreach} {finalizer} {entry} {slot} stop)",
+        f"    (hText : TextLoaded image {text_offset} {text_address} {text_size} bias d.dmem)",
+    ]
+    post = (
+        "(fun t => ∃ classPointer : UInt64,\n"
+        "        ByteReturn callerOwned d classPointer.toUInt8 t ∧ t.data.regs.rax=classPointer ∧\n"
+        f"        Mem.loadInt t.data.dmem {slot}.toBitVec 8=some classPointer.toNat ∧\n"
+        f"        ExternalClassMemory t.data.dmem classPointer {finalizer}.toUInt64 {foreach}.toUInt64)"
+    )
+    encoded = str(list(b"map_init"))
+    record = "⟨" + ",".join(map(str, placement)) + "⟩"
+    arguments = "execute callerOwned preserved preResources available runtime d bias stop inputs hText"
+    lines.extend([
+        "attribute [local irreducible] runsWith",
+        "theorem init_complete_loaded",
+        *parameters,
+        f"    : runsWith execute stop {post} 9 ⟨d,{init}⟩ := by",
+        f"  exact init_from_elf image {encoded} {hint['symtab']} {hint['symbol']} {hint['load']} {record} bias",
+        "    map_init_placement execute callerOwned preserved preResources available runtime d",
+        f"    {init} {foreach} {finalizer} {entry} {slot} stop inputs",
+        f"    {byte_args} rfl hText init_count init_code",
+        "    (init_foreach_target bias) (init_finalizer_target bias)",
+        "    (init_registration_target bias) (init_class_target bias)",
+        "theorem init_safe_loaded",
+        *parameters,
+        f"    : ∀ count, safeForWith execute stop count ⟨d,{init}⟩ := by",
+        f"  exact runsWith_safeFor execute stop {post} 9 ⟨d,{init}⟩",
+        f"    (init_complete_loaded {arguments})",
+        "theorem init_witness_loaded",
+        *parameters,
+        f"    : ∃ t, t.pc=stop ∧ {post} t := by",
+        f"  exact runsWith_witness execute stop {post} 9 ⟨d,{init}⟩",
+        f"    (init_complete_loaded {arguments})",
+    ])
+    reports.extend(["init_complete_loaded", "init_safe_loaded", "init_witness_loaded"])
+    return lines, reports
+
+
 def lean_certificate(path, data, hints, phnum):
     lines = [
         "import MochiMmap.ElfAccessor",
         "import MochiMmap.Safety",
+        "import MochiMmap.ElfGlobals",
+        "import MochiMmap.ElfInit",
         "namespace Mochi.Machine.Mmap.Elf.Artifact",
         "set_option maxRecDepth 100000",
         "set_option maxHeartbeats 2000000",
@@ -83,6 +205,47 @@ def lean_certificate(path, data, hints, phnum):
         theorem = name + "_placement"
         lines.append(f"theorem {theorem} : locateSymbol {args} = some {placement} := by decide")
         reports.append(theorem)
+
+    globals_found = global_hints(data)
+    for name, hint in sorted(globals_found.items()):
+        encoded = str(list(name.encode("ascii")))
+        indexes = f"{hint['symtab']} {hint['symbol']} {hint['load']}"
+        placement = "⟨" + ",".join(map(str, hint["placement"])) + "⟩"
+        address, size, *_ = hint["placement"]
+        lines.extend([
+            f"theorem {name}_placement : locateBss image {encoded} {indexes} = some {placement} := by decide",
+            f"theorem {name}_zero_loaded (bias : Nat) (env : DataMem) :",
+            f"    ∃ mem, Mem.loadInt mem (BitVec.ofNat 64 (bias+{address})) {size} = some 0 := by",
+            f"  exact bss_object_loads image {encoded} {indexes} {placement} bias env {name}_placement",
+        ])
+        reports.extend([name + "_placement", name + "_zero_loaded"])
+
+    once = globals_found["map_once"]
+    klass = globals_found["map_class"]
+    lower = "⟨" + ",".join(map(str, once["placement"])) + "⟩"
+    higher = "⟨" + ",".join(map(str, klass["placement"])) + "⟩"
+    once_address, once_size, *_ = once["placement"]
+    class_address, class_size, *_ = klass["placement"]
+    _, _, _, _, text_offset, text_address, text_size, *_ = hints["mochi_mmap_u8"]["placement"]
+    wrong = list(once["placement"])
+    wrong[0] += 1
+    wrong_placement = "⟨" + ",".join(map(str, wrong)) + "⟩"
+    encoded = str(list(b"map_once"))
+    indexes = f"{once['symtab']} {once['symbol']} {once['load']}"
+    lines.extend([
+        "theorem initial_globals_loads (bias : Nat) (env : DataMem) :",
+        f"    ∃ mem, TextLoaded image {text_offset} {text_address} {text_size} bias mem ∧",
+        f"      Mem.loadInt mem (BitVec.ofNat 64 (bias+{once_address})) {once_size} = some 0 ∧",
+        f"      Mem.loadInt mem (BitVec.ofNat 64 (bias+{class_address})) {class_size} = some 0 := by",
+        f"  exact text_bss_loads image {text_offset} {text_address} {text_size} bias env {lower} {higher}",
+        "    (by rw [image_size]; decide) (by rw [image_size]; decide)",
+        "    (by decide) (by decide) (by decide)",
+        f"theorem reject_global_symbol : locateBss image {encoded} {once['symtab']} 0 {once['load']} = none := by decide",
+        f"theorem reject_global_segment : locateBss image {encoded} {once['symtab']} {once['symbol']} {phnum} = none := by decide",
+        f"theorem reject_global_address : locateBss image {encoded} {indexes} ≠ some {wrong_placement} := by decide",
+    ])
+    reports.extend(["initial_globals_loads", "reject_global_symbol", "reject_global_segment",
+                    "reject_global_address"])
     hint = hints["mochi_mmap_u8"]
     offset, address, length, _, text_offset, text_address, text_size, *_ = hint["placement"]
     encoded = str(list(b"mochi_mmap_u8"))
@@ -185,6 +348,9 @@ def lean_certificate(path, data, hints, phnum):
         reports.extend([accessor + "_code_loads", accessor + "_safe_loaded",
                         accessor + "_complete_loaded"])
 
+    init_lines, init_reports = init_certificate_lines(data, hints, globals_found)
+    lines.extend(init_lines)
+    reports.extend(init_reports)
     lines.append("end Mochi.Machine.Mmap.Elf.Artifact")
     lines.extend(f"#print axioms Mochi.Machine.Mmap.Elf.Artifact.{name}" for name in reports)
     return "\n".join(lines) + "\n"

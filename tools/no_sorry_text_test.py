@@ -15,22 +15,18 @@ def load(path,name):
 reference_path=args.reference or root/'tools/no_sorry_text.py'
 ref=load(reference_path,'reference')
 # The rule proved in Lean pins Python re's two classes at Unicode 16.0.0
-# (spec/Mochi/Search/ScriptChars.lean), so the oracle here is pinned too
-# (tools/unicode16_classes.py) instead of read from the ambient re, which is
-# Unicode 15.1.0 up to Python 3.13 and so has none of the 4,382 code points
-# Unicode 16 added: against it this test failed with ('word', 7305) on any
-# Python before 3.14 (C27-R-text-sorry-unicode). Only the reference script's
-# token boundary is rebuilt over the pinned classes; the rest of it -- comment
-# and string stripping, admit as a tactic only -- is the script's own code.
+# (spec/Mochi/Search/ScriptChars.lean), and since C27-R-text-sorry-script the
+# script ends its tokens on the same pinned classes, so the script's own rule
+# is used here verbatim and this is a differential test on every Python rather
+# than only on 3.14 and later, where reading the ambient re left it failing
+# with ('word', 7305) (C27-R-text-sorry-unicode). Using ref.TOK also means the
+# test notices if the script ever goes back to the ambient class.
 u16=load(root/'tools/unicode16_classes.py','unicode16_classes')
-WORD=u16.charclass(u16.WORD);SPACE=u16.charclass(u16.SPACE)
-TOK=re.compile(r"(?<!["+WORD+r".'])(sorry|admit|native_decide)(?![" +WORD+r"'])")
-ADMIT=re.compile("["+SPACE+"]*admit["+SPACE+"]*$")
 
 def rule(s):
  for line in ref.code_only(s).split('\n'):
-  m=TOK.search(line)
-  if m and (m.group(1)!='admit' or ADMIT.match(line)): return True
+  m=ref.TOK.search(line)
+  if m and (m.group(1)!='admit' or ref.ADMIT_LINE.match(line)): return True
  return False
 
 def read_text(s):

@@ -227,3 +227,8 @@ lean_exe pathcachecheck where
 /-- Fixed production-copy requests and response verification, not shipped. -/
 lean_exe pathcacherequests where
   root := `PathCacheRequests
+
+/-- C27-R-itemscost: the terms of `itemsC` timed on a loaded state (test driver, not shipped). -/
+lean_exe itemsprof where
+  root := `ItemsProf
+  moreLinkObjs := #[mochiFs, mochiMmap]

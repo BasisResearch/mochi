@@ -18,6 +18,7 @@ import Mochi.Remote.TreeGate
 import Mochi.Remote.Proc
 import Mochi.Remote.Daemon
 import Mochi.Remote.BootT
+import Mochi.Remote.BootArrays
 import Mochi.Remote.HotPlan
 import Mochi.Hot.Gate
 import Mochi.Hot.RefreshH
@@ -1456,6 +1457,21 @@ partial def acceptLoop (d : Daemon) (srv : TCP.Socket.Server) : IO Unit := do
     discard <| IO.asTask (prio := .dedicated) (sendClose c (busy "too many connections; retry\n"))
   acceptLoop d srv
 
+/-- Read the clean-boot files as arrays while the store lock is held. The
+pure continuation is the old one (`fastBootArrays_follows`); all failures and
+recovery cases resume the unchanged protocol machine. -/
+def bootArraysFromFiles : IO (Option DStateT) := do
+  try
+    let ob ← IO.FS.readBinFile objFile
+    let lb ← IO.FS.readBinFile logFile
+    let dirty ← sys (.read Mochi.Crash.dirtyF)
+    let initial := Mochi.Remote.fastBootArrays ob lb dirty
+    logD (if initial.isSome then "boot: clean arrays" else "boot: protocol recovery")
+    return initial
+  catch _ =>
+    logD "boot: protocol recovery"
+    return none
+
 def serve (args : List String) : IO UInt32 := do
   unless ← (mochiDir : System.FilePath).isDir do logD "no .mochi here"; return 1
   let some lock ← lockStore | logD "the store is locked by another process"; return 1
@@ -1498,15 +1514,18 @@ def serve (args : List String) : IO UInt32 := do
   let plan := fun rows kept tab now req S =>
     Mochi.Remote.TreeGate.guardB req S (mkOfResolveCT prov rows kept tab now req S)
   let d : Daemon := { L := limitsOf args, tok := tok, load, snap, jobs, attempts, child, pub, nextGen, rowsAt, rowsM, nextAttempt, pool, running, plan, reading, nextId, active, rix, flat, bix, bixg, prov, flags, kept, tab }
-  let _ ← IO.asTask (prio := .dedicated) (worker d dInitT none)
+  let bootStart ← IO.monoMsNow
+  let _ ← IO.asTask (prio := .dedicated) do
+    let initial ← bootArraysFromFiles
+    worker d (initial.getD dInitT) none
   -- boot (recovery) runs on the worker; serve once the first snapshot is published
   -- *and* its bundle is installed. `d.snap` is set a little earlier in the same
   -- `.publish` step, before `setTab` and the flags table, so waiting on `d.snap`
   -- alone would admit requests with no bundle to plan on; they would be correct
   -- (the lane plans them itself) but would lose the point of the change.
-  let mut waited := 0
   while (← d.pub.get).isNone do
-    IO.sleep 20; waited := waited + 20
+    IO.sleep 20
+  let bootMs := (← IO.monoMsNow) - bootStart
   -- The store is loaded, so the parent's resident size is known: size the planning
   -- pool from this machine (`poolFor`) unless `--plan-pool` fixed it. Every input is
   -- logged, so the "ready on" line says where the number came from.
@@ -1531,7 +1550,7 @@ def serve (args : List String) : IO UInt32 := do
   let srv ← TCP.Socket.Server.mk
   srv.bind (.v4 ⟨IPv4Addr.ofParts 127 0 0 1, (parsePort args).toUInt16⟩)
   srv.listen 1024
-  logD s!"ready on 127.0.0.1:{parsePort args} (boot {waited} ms; hot paths {if d.prov then "on behind the runtime checkers (--hot)" else "off: provenance not verified"}; planning {if d.child then "in children" else "in process"}, pool {poolWhy}, lands {d.L.lands}, commit serial)"
+  logD s!"ready on 127.0.0.1:{parsePort args} (boot {bootMs} ms; hot paths {if d.prov then "on behind the runtime checkers (--hot)" else "off: provenance not verified"}; planning {if d.child then "in children" else "in process"}, pool {poolWhy}, lands {d.L.lands}, commit serial)"
   acceptLoop d srv
   unlockStore lock
   return 0

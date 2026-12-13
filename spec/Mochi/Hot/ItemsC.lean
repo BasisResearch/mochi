@@ -556,6 +556,73 @@ theorem itemsWithW_eq (rows : List (ChangeId × List Flag)) (st : FState) (S : L
     rw [checkedReach_eq, reachA_eq]
   simp only [itemsWithW, itemsWithQ, he, landingItemOnW_eq, ← droppedHQ_eq_W, ← droppedH_eq_Q]
 
+/-! ## The flatten and the conflicted inodes, once per view (C27-R-itemscost)
+
+`itemsWithW` already shares `main`'s live files as `fo`, but the conflicted
+files are still found by `conflictFilesOn src ++ conflictFilesLenientOn src`,
+and each of those recomputes what `fo` already holds: `conflictFilesOn` asks
+`Api.pathOf src f` per conflicted inode, and `Api.pathOf` flattens `main`'s
+tree every time, while `conflictFilesLenientOn` flattens it once more to decide
+its first branch. On a copy of production (722 changes, 1,364 files) one
+flatten is 810-957 ms and `Repo.conflicts src` is 2,658 ms, so a clean tree
+pays the flatten three times over and a conflicted one pays `Repo.conflicts`
+twice as well.
+
+`conflictFilesV` and `conflictFilesLenientV` take the live files and the
+conflicted inodes instead of a source, so `itemsWithV` computes each once.
+Nothing else changes: `itemsWithW_eq_V` is unconditional and `@[csimp]`, so this
+is what the compiler emits for `itemsWithW`, and `itemsC`/`itemsW`'s statements
+and proofs are untouched.
+-/
+
+/-- `conflictFilesOn` with `main`'s live files and conflicted inodes given. -/
+def conflictFilesV (fo : Option (List (Nat × List String))) (cs : List Nat) :
+    List (Nat × List String) :=
+  cs.filterMap fun f => (pathOfQ fo f).map (f, ·)
+
+theorem conflictFilesV_eq (src : Repo.Src) :
+    conflictFilesV (Repo.files src) (Repo.conflicts src) = conflictFilesOn src := by
+  unfold conflictFilesV conflictFilesOn
+  simp only [pathOfQ_eq]
+
+/-- `conflictFilesLenientOn` with the same two given, and the tree it flattens. -/
+def conflictFilesLenientV (fo : Option (List (Nat × List String))) (tree : List Tree.Op)
+    (cs : List Nat) : List (Nat × List String) :=
+  match fo with
+  | some _ => []
+  | none =>
+    let t := lenientTree tree
+    cs.filterMap fun f => (Mochi.Impl.pathOf t (t.length + 1) (.inode f)).map (f, ·)
+
+theorem conflictFilesLenientV_eq (src : Repo.Src) :
+    conflictFilesLenientV (Repo.files src) src.tree (Repo.conflicts src) =
+      conflictFilesLenientOn src := rfl
+
+/-- `itemsWithW` with the flatten and the conflicted inodes computed once. -/
+def itemsWithV (rows : List (ChangeId × List Flag)) (st : FState) (S : List (Change R)) :
+    Except String (List Item) :=
+  let M := mainOf st
+  let src := srcWith st S
+  let fo := Repo.files src
+  let cs := Repo.conflicts src
+  let es := depPairs S
+  let descending := descendingEdges es
+  let adj := adjOf es
+  let reach := checkedReach es adj (S.length + 1) descending
+  let cf := conflictFilesV fo cs ++ conflictFilesLenientV fo src.tree cs
+  let dr := droppedHW src
+  let SW := S.map fun c' => (c', wsOf c')
+  let tc := treeConflicts src.tree
+  .ok (cf.map (fun (f, p) => fileItem f p) ++
+    tc.eraseDups.map (treeItem src) ++
+    dr.map (fun (f, cs) => droppedItem src f cs) ++
+    rows.filterMap fun (i, fs) => landingItemOnW src fo cf dr S SW M reach tc i fs)
+
+/-- **It is `itemsWithW`**, so `itemsC`'s and `itemsW`'s statements still hold. -/
+@[csimp] theorem itemsWithW_eq_V : @itemsWithW = @itemsWithV := by
+  funext rows st S
+  simp only [itemsWithV, itemsWithW, conflictFilesV_eq, conflictFilesLenientV_eq]
+
 /-- The conflicts list, with the write sets (`itemsW_eq`). -/
 def itemsW (rows : List (ChangeId × List Flag)) (st : FState) : Except String (List Item) :=
   itemsWithW rows st (Forge.Thin.storeOfT st)

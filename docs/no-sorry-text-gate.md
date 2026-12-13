@@ -45,12 +45,15 @@ running Unicode assigns the character at all. Up to Python 3.13 the
 ambient `re` is Unicode 15.1.0 and has none of the 4,382 code points
 Unicode 16 added, so a test that read it disagreed with the proved rule
 on exactly those (C27-R-text-sorry-unicode); pinned, it agrees on every
-Python. `tools/no_sorry_text.py` itself still ends its tokens on the
-running Python's `\w`, so before 3.14 the script flags `sorry` followed
-by U+1C89 where the proved rule does not -- the proved rule being the
-one that matches Lean's own lexer, which reads those code points as
-identifier characters. Whether the script should pin the classes too is
-a board question.
+Python. `tools/no_sorry_text.py` takes the same two classes from the
+module (C27-R-text-sorry-script), so the script, this test and the
+proved rule agree on every Python: before that it flagged `sorry`
+followed by U+1C89, which the proved rule does not, the proved rule
+being the one that matches Lean's own lexer, which reads those code
+points as identifier characters. That correction changed no verdict on
+the trees the gate runs over -- `spec machine tools viewer`, 941 Lean
+files, byte-identical output and 0 found before and after, none of them
+containing any of the 4,382 code points.
 
 The server test uses temporary local stores and real native clients in both
 serving modes. It attempts land and resolve with dead `all_goals sorry`,

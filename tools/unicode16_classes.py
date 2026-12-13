@@ -2,14 +2,16 @@
 r"""Python `re`'s word and space classes at Unicode 16.0.0, pinned, with the rule
 that derives them from the UCD.
 
-`tools/no_sorry_text.py` ends its tokens on Python `re`'s `\w`, and
+`tools/no_sorry_text.py` ends its tokens on Python `re`'s word class, and
 `spec/Mochi/Search/ScriptChars.lean` pins that class at Unicode 16.0.0 so the
-proved rule does not move with whatever Python a machine happens to have. A test
-that reads the ambient `re` instead only agrees on a Python whose own Unicode is
+proved rule does not move with whatever Python a machine happens to have.
+Reading the ambient `re` instead only agrees on a Python whose own Unicode is
 16.0.0, that is 3.14 and later: under 15.1.0 the word class is missing the 4,382
-code points Unicode 16 added, and `tools/no_sorry_text_test.py` failed with
-`AssertionError: ('word', 7305)` (C27-R-text-sorry-unicode). This module is the
-oracle that test pins instead, so it says the same thing on every Python.
+code points Unicode 16 added, which is why `tools/no_sorry_text_test.py` failed
+with `AssertionError: ('word', 7305)` (C27-R-text-sorry-unicode) and why the
+script itself disagreed with the proved rule on those code points
+(C27-R-text-sorry-script). The gate, its test and the proof now all take the
+two classes from here, so they say the same thing on every Python.
 
 Provenance. WORD and SPACE were derived by `derive` below from
     https://www.unicode.org/Public/16.0.0/ucd/UnicodeData.txt

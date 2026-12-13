@@ -1,0 +1,667 @@
+{
+  "task": "C27-R-boot727",
+  "owner": "codex-s4p2",
+  "date_utc": "2026-12-13",
+  "workspace": "s4-boot727",
+  "original_base": 736,
+  "refreshed_base": 746,
+  "provenance": {
+    "source": "Mochi clone of production through change 731; checked raw prefixes, no replay on production",
+    "box_readonly": "one root SSH batch attempted; authentication failed before the script ran; no journal evidence or box changes"
+  },
+  "prefixes": {
+    "704": {
+      "objects_bytes": 67841617,
+      "log_bytes": 38593,
+      "same_code_load_ms": 20403,
+      "VmRSS_KiB": 1883100
+    },
+    "707": {
+      "objects_bytes": 93425019,
+      "log_bytes": 38758,
+      "same_code_load_ms": 25952,
+      "VmRSS_KiB": 2874520
+    },
+    "727": {
+      "objects_bytes": 121642656,
+      "log_bytes": 39858,
+      "same_code_load_ms": 43876,
+      "VmRSS_KiB": 4452368,
+      "expanded_tree_past_cells": 47491045,
+      "env_ops": 1479325,
+      "texts": 1410959
+    }
+  },
+  "dominant_objects": {
+    "705": {
+      "payload_bytes": 25545835,
+      "tree_ops": 2939,
+      "past_cells": 15656053
+    },
+    "711": {
+      "payload_bytes": 25805070,
+      "tree_ops": 2930,
+      "past_cells": 24214985
+    }
+  },
+  "binary_sha256": {
+    "baseline_736": "a3df0adcdcd2b0ebcbc8a0ee6b43cea7ff04f6fff29693a190f45b7332f5adcf",
+    "decoder_only": "0e9090a683443f81e5849227b74bba4c9e6286aea6e00f6809387ab22859cc28",
+    "combined_736": "fd7b2ad28df3ef6de34c95293dcbd86f65b0db70050e63887471b327e5bc56c7",
+    "combined_refreshed_746": "e8e375b9e5c8a91912db557343fc627babe7f010d565667853c6cca3f286c691"
+  },
+  "measurements": [
+    {
+      "case": "before1",
+      "binary_sha256": "a3df0adcdcd2b0ebcbc8a0ee6b43cea7ff04f6fff29693a190f45b7332f5adcf",
+      "input_sha256": {
+        "objects": "baa9f29996186c003cb332c11657ed104dcd598e3d82b91aa49ab794698def5d",
+        "log": "75f7d40c85a3328e05ebb01a05a1ac615bb7a684025ac0f170d7f3bd807b515c"
+      },
+      "input_bytes": {
+        "objects": 121642656,
+        "log": 39858
+      },
+      "boot_seconds": 57.01486349478364,
+      "ready_log": "mochid: ready on 127.0.0.1:60559 (boot 56760 ms; hot paths on behind the runtime checkers (--hot); planning in children, pool 8 (--plan-pool), lands 32, commit serial)",
+      "parent_ready": {
+        "VmRSS_KiB": 4358120,
+        "VmHWM_KiB": 8277112,
+        "RssAnon_KiB": 4351108,
+        "RssFile_KiB": 7012,
+        "cpu_seconds": 56.82
+      },
+      "parent_idle": {
+        "VmRSS_KiB": 4358124,
+        "VmHWM_KiB": 8277112,
+        "RssAnon_KiB": 4351112,
+        "RssFile_KiB": 7012,
+        "cpu_seconds": 56.82
+      },
+      "peak_process_wait4_KiB": 8277112,
+      "after_sha256": {
+        "objects": "baa9f29996186c003cb332c11657ed104dcd598e3d82b91aa49ab794698def5d",
+        "log": "75f7d40c85a3328e05ebb01a05a1ac615bb7a684025ac0f170d7f3bd807b515c"
+      },
+      "store_unchanged": true
+    },
+    {
+      "case": "after1",
+      "binary_sha256": "0e9090a683443f81e5849227b74bba4c9e6286aea6e00f6809387ab22859cc28",
+      "input_sha256": {
+        "objects": "baa9f29996186c003cb332c11657ed104dcd598e3d82b91aa49ab794698def5d",
+        "log": "75f7d40c85a3328e05ebb01a05a1ac615bb7a684025ac0f170d7f3bd807b515c"
+      },
+      "input_bytes": {
+        "objects": 121642656,
+        "log": 39858
+      },
+      "boot_seconds": 49.875512981787324,
+      "ready_log": "mochid: ready on 127.0.0.1:43535 (boot 49640 ms; hot paths on behind the runtime checkers (--hot); planning in children, pool 8 (--plan-pool), lands 32, commit serial)",
+      "parent_ready": {
+        "VmRSS_KiB": 4315652,
+        "VmHWM_KiB": 8221020,
+        "RssAnon_KiB": 4307964,
+        "RssFile_KiB": 7688,
+        "cpu_seconds": 49.65
+      },
+      "parent_idle": {
+        "VmRSS_KiB": 4315656,
+        "VmHWM_KiB": 8221020,
+        "RssAnon_KiB": 4307968,
+        "RssFile_KiB": 7688,
+        "cpu_seconds": 49.65
+      },
+      "peak_process_wait4_KiB": 8221020,
+      "after_sha256": {
+        "objects": "baa9f29996186c003cb332c11657ed104dcd598e3d82b91aa49ab794698def5d",
+        "log": "75f7d40c85a3328e05ebb01a05a1ac615bb7a684025ac0f170d7f3bd807b515c"
+      },
+      "store_unchanged": true
+    },
+    {
+      "case": "before2",
+      "binary_sha256": "a3df0adcdcd2b0ebcbc8a0ee6b43cea7ff04f6fff29693a190f45b7332f5adcf",
+      "input_sha256": {
+        "objects": "baa9f29996186c003cb332c11657ed104dcd598e3d82b91aa49ab794698def5d",
+        "log": "75f7d40c85a3328e05ebb01a05a1ac615bb7a684025ac0f170d7f3bd807b515c"
+      },
+      "input_bytes": {
+        "objects": 121642656,
+        "log": 39858
+      },
+      "boot_seconds": 61.26819481141865,
+      "ready_log": "mochid: ready on 127.0.0.1:34433 (boot 61020 ms; hot paths on behind the runtime checkers (--hot); planning in children, pool 8 (--plan-pool), lands 32, commit serial)",
+      "parent_ready": {
+        "VmRSS_KiB": 4336728,
+        "VmHWM_KiB": 8255588,
+        "RssAnon_KiB": 4329092,
+        "RssFile_KiB": 7636,
+        "cpu_seconds": 61.09
+      },
+      "parent_idle": {
+        "VmRSS_KiB": 4336732,
+        "VmHWM_KiB": 8255588,
+        "RssAnon_KiB": 4329096,
+        "RssFile_KiB": 7636,
+        "cpu_seconds": 61.09
+      },
+      "peak_process_wait4_KiB": 8255588,
+      "after_sha256": {
+        "objects": "baa9f29996186c003cb332c11657ed104dcd598e3d82b91aa49ab794698def5d",
+        "log": "75f7d40c85a3328e05ebb01a05a1ac615bb7a684025ac0f170d7f3bd807b515c"
+      },
+      "store_unchanged": true
+    },
+    {
+      "case": "after2",
+      "binary_sha256": "0e9090a683443f81e5849227b74bba4c9e6286aea6e00f6809387ab22859cc28",
+      "input_sha256": {
+        "objects": "baa9f29996186c003cb332c11657ed104dcd598e3d82b91aa49ab794698def5d",
+        "log": "75f7d40c85a3328e05ebb01a05a1ac615bb7a684025ac0f170d7f3bd807b515c"
+      },
+      "input_bytes": {
+        "objects": 121642656,
+        "log": 39858
+      },
+      "boot_seconds": 49.066054998897016,
+      "ready_log": "mochid: ready on 127.0.0.1:50287 (boot 48860 ms; hot paths on behind the runtime checkers (--hot); planning in children, pool 8 (--plan-pool), lands 32, commit serial)",
+      "parent_ready": {
+        "VmRSS_KiB": 4313100,
+        "VmHWM_KiB": 8216920,
+        "RssAnon_KiB": 4305984,
+        "RssFile_KiB": 7116,
+        "cpu_seconds": 48.31
+      },
+      "parent_idle": {
+        "VmRSS_KiB": 4313104,
+        "VmHWM_KiB": 8216920,
+        "RssAnon_KiB": 4305988,
+        "RssFile_KiB": 7116,
+        "cpu_seconds": 48.31
+      },
+      "peak_process_wait4_KiB": 8216920,
+      "after_sha256": {
+        "objects": "baa9f29996186c003cb332c11657ed104dcd598e3d82b91aa49ab794698def5d",
+        "log": "75f7d40c85a3328e05ebb01a05a1ac615bb7a684025ac0f170d7f3bd807b515c"
+      },
+      "store_unchanged": true
+    },
+    {
+      "case": "control3",
+      "binary_sha256": "a3df0adcdcd2b0ebcbc8a0ee6b43cea7ff04f6fff29693a190f45b7332f5adcf",
+      "input_sha256": {
+        "objects": "baa9f29996186c003cb332c11657ed104dcd598e3d82b91aa49ab794698def5d",
+        "log": "75f7d40c85a3328e05ebb01a05a1ac615bb7a684025ac0f170d7f3bd807b515c"
+      },
+      "input_bytes": {
+        "objects": 121642656,
+        "log": 39858
+      },
+      "boot_seconds": 54.72356752771884,
+      "ready_log": "mochid: ready on 127.0.0.1:42033 (boot 54500 ms; hot paths on behind the runtime checkers (--hot); planning in children, pool 8 (--plan-pool), lands 32, commit serial)",
+      "parent_ready": {
+        "VmRSS_KiB": 4356380,
+        "VmHWM_KiB": 8277920,
+        "RssAnon_KiB": 4349552,
+        "RssFile_KiB": 6828,
+        "cpu_seconds": 54.5
+      },
+      "parent_idle": {
+        "VmRSS_KiB": 4356384,
+        "VmHWM_KiB": 8277920,
+        "RssAnon_KiB": 4349556,
+        "RssFile_KiB": 6828,
+        "cpu_seconds": 54.5
+      },
+      "peak_process_wait4_KiB": 8277920,
+      "after_sha256": {
+        "objects": "baa9f29996186c003cb332c11657ed104dcd598e3d82b91aa49ab794698def5d",
+        "log": "75f7d40c85a3328e05ebb01a05a1ac615bb7a684025ac0f170d7f3bd807b515c"
+      },
+      "store_unchanged": true,
+      "matches_clean_seed": true,
+      "dirty_removed": true
+    },
+    {
+      "case": "combined1",
+      "binary_sha256": "fd7b2ad28df3ef6de34c95293dcbd86f65b0db70050e63887471b327e5bc56c7",
+      "input_sha256": {
+        "objects": "baa9f29996186c003cb332c11657ed104dcd598e3d82b91aa49ab794698def5d",
+        "log": "75f7d40c85a3328e05ebb01a05a1ac615bb7a684025ac0f170d7f3bd807b515c"
+      },
+      "input_bytes": {
+        "objects": 121642656,
+        "log": 39858
+      },
+      "boot_seconds": 36.09757233038545,
+      "ready_log": "mochid: ready on 127.0.0.1:40923 (boot 36093 ms; hot paths on behind the runtime checkers (--hot); planning in children, pool 8 (--plan-pool), lands 32, commit serial)",
+      "parent_ready": {
+        "VmRSS_KiB": 4309292,
+        "VmHWM_KiB": 4448064,
+        "RssAnon_KiB": 4302756,
+        "RssFile_KiB": 6536,
+        "cpu_seconds": 36.02
+      },
+      "parent_idle": {
+        "VmRSS_KiB": 4309296,
+        "VmHWM_KiB": 4448064,
+        "RssAnon_KiB": 4302760,
+        "RssFile_KiB": 6536,
+        "cpu_seconds": 36.02
+      },
+      "peak_process_wait4_KiB": 4448064,
+      "after_sha256": {
+        "objects": "baa9f29996186c003cb332c11657ed104dcd598e3d82b91aa49ab794698def5d",
+        "log": "75f7d40c85a3328e05ebb01a05a1ac615bb7a684025ac0f170d7f3bd807b515c"
+      },
+      "store_unchanged": true,
+      "matches_clean_seed": true,
+      "dirty_removed": true
+    },
+    {
+      "case": "combined2",
+      "binary_sha256": "fd7b2ad28df3ef6de34c95293dcbd86f65b0db70050e63887471b327e5bc56c7",
+      "input_sha256": {
+        "objects": "baa9f29996186c003cb332c11657ed104dcd598e3d82b91aa49ab794698def5d",
+        "log": "75f7d40c85a3328e05ebb01a05a1ac615bb7a684025ac0f170d7f3bd807b515c"
+      },
+      "input_bytes": {
+        "objects": 121642656,
+        "log": 39858
+      },
+      "boot_seconds": 34.17583318799734,
+      "ready_log": "mochid: ready on 127.0.0.1:49401 (boot 34054 ms; hot paths on behind the runtime checkers (--hot); planning in children, pool 8 (--plan-pool), lands 32, commit serial)",
+      "parent_ready": {
+        "VmRSS_KiB": 4308432,
+        "VmHWM_KiB": 4450744,
+        "RssAnon_KiB": 4301240,
+        "RssFile_KiB": 7192,
+        "cpu_seconds": 34.11
+      },
+      "parent_idle": {
+        "VmRSS_KiB": 4308460,
+        "VmHWM_KiB": 4450744,
+        "RssAnon_KiB": 4301268,
+        "RssFile_KiB": 7192,
+        "cpu_seconds": 34.11
+      },
+      "peak_process_wait4_KiB": 4450744,
+      "after_sha256": {
+        "objects": "baa9f29996186c003cb332c11657ed104dcd598e3d82b91aa49ab794698def5d",
+        "log": "75f7d40c85a3328e05ebb01a05a1ac615bb7a684025ac0f170d7f3bd807b515c"
+      },
+      "store_unchanged": true,
+      "matches_clean_seed": true,
+      "dirty_removed": true
+    }
+  ],
+  "recovery_controls": {
+    "dirty-before": {
+      "binary_sha256": "a3df0adcdcd2b0ebcbc8a0ee6b43cea7ff04f6fff29693a190f45b7332f5adcf",
+      "input_sha256": {
+        "objects": "eb0235c47e7ed2d8b037c8b04ece60722356de8f356da5b20a8b5ca8a7fd1770",
+        "log": "ef285b162c0955b847f8914cf663222021c98d92b8002dff13e07aa2c2c58ea2"
+      },
+      "input_bytes": {
+        "objects": 988,
+        "log": 270
+      },
+      "boot_seconds": 0.04058241005986929,
+      "ready_log": "mochid: ready on 127.0.0.1:33989 (boot 20 ms; hot paths on behind the runtime checkers (--hot); planning in children, pool 8 (--plan-pool), lands 32, commit serial)",
+      "parent_ready": {
+        "VmRSS_KiB": 16100,
+        "VmHWM_KiB": 16100,
+        "RssAnon_KiB": 8808,
+        "RssFile_KiB": 7292,
+        "cpu_seconds": 0.0
+      },
+      "parent_idle": {
+        "VmRSS_KiB": 16168,
+        "VmHWM_KiB": 16168,
+        "RssAnon_KiB": 8812,
+        "RssFile_KiB": 7356,
+        "cpu_seconds": 0.0
+      },
+      "peak_process_wait4_KiB": 21684,
+      "after_sha256": {
+        "objects": "eb0235c47e7ed2d8b037c8b04ece60722356de8f356da5b20a8b5ca8a7fd1770",
+        "log": "ef285b162c0955b847f8914cf663222021c98d92b8002dff13e07aa2c2c58ea2"
+      },
+      "store_unchanged": true,
+      "matches_clean_seed": true,
+      "dirty_removed": true
+    },
+    "dirty-combined": {
+      "binary_sha256": "fd7b2ad28df3ef6de34c95293dcbd86f65b0db70050e63887471b327e5bc56c7",
+      "input_sha256": {
+        "objects": "eb0235c47e7ed2d8b037c8b04ece60722356de8f356da5b20a8b5ca8a7fd1770",
+        "log": "ef285b162c0955b847f8914cf663222021c98d92b8002dff13e07aa2c2c58ea2"
+      },
+      "input_bytes": {
+        "objects": 988,
+        "log": 270
+      },
+      "boot_seconds": 0.040637449361383915,
+      "ready_log": "mochid: ready on 127.0.0.1:59439 (boot 20 ms; hot paths on behind the runtime checkers (--hot); planning in children, pool 8 (--plan-pool), lands 32, commit serial)",
+      "parent_ready": {
+        "VmRSS_KiB": 16360,
+        "VmHWM_KiB": 16360,
+        "RssAnon_KiB": 8812,
+        "RssFile_KiB": 7548,
+        "cpu_seconds": 0.0
+      },
+      "parent_idle": {
+        "VmRSS_KiB": 16364,
+        "VmHWM_KiB": 16364,
+        "RssAnon_KiB": 8816,
+        "RssFile_KiB": 7548,
+        "cpu_seconds": 0.0
+      },
+      "peak_process_wait4_KiB": 21668,
+      "after_sha256": {
+        "objects": "eb0235c47e7ed2d8b037c8b04ece60722356de8f356da5b20a8b5ca8a7fd1770",
+        "log": "ef285b162c0955b847f8914cf663222021c98d92b8002dff13e07aa2c2c58ea2"
+      },
+      "store_unchanged": true,
+      "matches_clean_seed": true,
+      "dirty_removed": true
+    },
+    "torn-before": {
+      "binary_sha256": "a3df0adcdcd2b0ebcbc8a0ee6b43cea7ff04f6fff29693a190f45b7332f5adcf",
+      "input_sha256": {
+        "objects": "8990396cbdca33521eb8cf08da39a1ecfeb7cea35834be7745bfb3cbeeb64154",
+        "log": "ef285b162c0955b847f8914cf663222021c98d92b8002dff13e07aa2c2c58ea2"
+      },
+      "input_bytes": {
+        "objects": 989,
+        "log": 270
+      },
+      "boot_seconds": 0.040746825747191906,
+      "ready_log": "mochid: ready on 127.0.0.1:54609 (boot 20 ms; hot paths on behind the runtime checkers (--hot); planning in children, pool 8 (--plan-pool), lands 32, commit serial)",
+      "parent_ready": {
+        "VmRSS_KiB": 16352,
+        "VmHWM_KiB": 16352,
+        "RssAnon_KiB": 8804,
+        "RssFile_KiB": 7548,
+        "cpu_seconds": 0.0
+      },
+      "parent_idle": {
+        "VmRSS_KiB": 16356,
+        "VmHWM_KiB": 16356,
+        "RssAnon_KiB": 8808,
+        "RssFile_KiB": 7548,
+        "cpu_seconds": 0.0
+      },
+      "peak_process_wait4_KiB": 21600,
+      "after_sha256": {
+        "objects": "eb0235c47e7ed2d8b037c8b04ece60722356de8f356da5b20a8b5ca8a7fd1770",
+        "log": "ef285b162c0955b847f8914cf663222021c98d92b8002dff13e07aa2c2c58ea2"
+      },
+      "store_unchanged": false,
+      "matches_clean_seed": true,
+      "dirty_removed": true
+    },
+    "torn-combined": {
+      "binary_sha256": "fd7b2ad28df3ef6de34c95293dcbd86f65b0db70050e63887471b327e5bc56c7",
+      "input_sha256": {
+        "objects": "8990396cbdca33521eb8cf08da39a1ecfeb7cea35834be7745bfb3cbeeb64154",
+        "log": "ef285b162c0955b847f8914cf663222021c98d92b8002dff13e07aa2c2c58ea2"
+      },
+      "input_bytes": {
+        "objects": 989,
+        "log": 270
+      },
+      "boot_seconds": 0.04061506874859333,
+      "ready_log": "mochid: ready on 127.0.0.1:58463 (boot 20 ms; hot paths on behind the runtime checkers (--hot); planning in children, pool 8 (--plan-pool), lands 32, commit serial)",
+      "parent_ready": {
+        "VmRSS_KiB": 16332,
+        "VmHWM_KiB": 16332,
+        "RssAnon_KiB": 8812,
+        "RssFile_KiB": 7520,
+        "cpu_seconds": 0.0
+      },
+      "parent_idle": {
+        "VmRSS_KiB": 16336,
+        "VmHWM_KiB": 16336,
+        "RssAnon_KiB": 8816,
+        "RssFile_KiB": 7520,
+        "cpu_seconds": 0.0
+      },
+      "peak_process_wait4_KiB": 21620,
+      "after_sha256": {
+        "objects": "eb0235c47e7ed2d8b037c8b04ece60722356de8f356da5b20a8b5ca8a7fd1770",
+        "log": "ef285b162c0955b847f8914cf663222021c98d92b8002dff13e07aa2c2c58ea2"
+      },
+      "store_unchanged": false,
+      "matches_clean_seed": true,
+      "dirty_removed": true
+    }
+  },
+  "normal_landing_727": {
+    "checks": {
+      "normal_workspace": true,
+      "normal_landing": true,
+      "normal_log_advanced": true,
+      "normal_workspace_advanced": true
+    },
+    "mismatches": 0,
+    "clashing_paths": 0,
+    "boot_seconds": 35.0361405024305,
+    "peak_daemon_descendant_rss_bytes": 9378754560,
+    "commands": [
+      {
+        "args": [
+          "workspace",
+          "new",
+          "normal",
+          "--base",
+          "head"
+        ],
+        "exit": 0,
+        "stdout": "workspace normal at ws/normal with 1379 files (base: 727)\n",
+        "stderr": "",
+        "seconds": 6.014652500860393
+      },
+      {
+        "args": [
+          "land",
+          "--intent",
+          "normal guarded landing",
+          "normal"
+        ],
+        "exit": 0,
+        "stdout": "change 728 submitted\nchange 728 landed\nflags: clean\n",
+        "stderr": "",
+        "seconds": 27.156566415913403
+      }
+    ],
+    "peak_process_wait4_rss_KiB": 4772888
+  },
+  "scan_only_727": {
+    "implementation": "existing P8 bootScan; scan only, not a complete daemon or mapped-table measurement",
+    "ms": 7098,
+    "VmRSS_KiB": 419312
+  },
+  "proofs": [
+    "Mochi.Impl.Fast.FObjs.getCObjB_eq",
+    "Mochi.Impl.Fast.FState.replayCObjB_eq",
+    "Mochi.Impl.Fast.FState.replay_eq_CObjB",
+    "Mochi.Remote.SnapT.bootArrays_eq",
+    "Mochi.Remote.fastBootArrays_eq",
+    "Mochi.Remote.fastBootArrays_sound",
+    "Mochi.Remote.fastBootArrays_follows",
+    "Mochi.Remote.fastBootArrays_dirty"
+  ],
+  "axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+  ],
+  "gates_736": {
+    "default_build": true,
+    "native_targets": [
+      "mochi",
+      "mochid",
+      "mogi",
+      "leanfacts"
+    ],
+    "old_theorems_unchanged": 7066,
+    "old_spec_definitions_unchanged": 173,
+    "no_sorry_text": 0,
+    "TCB_entries": 74,
+    "TCB_files": 91,
+    "runtime_suites": [
+      "agent_workflow",
+      "fields_land",
+      "board_land",
+      "remote_daemon",
+      "remote_oneshot",
+      "fields_resolve_remote",
+      "remote_limits",
+      "daemon_crash_60",
+      "oneshot_crash_60"
+    ],
+    "guard_modes_commands": 16,
+    "guard_mismatches": 0
+  },
+  "scope": {
+    "existing_Mochi_module_bodies": "555 baseline modules unchanged; LoadB gains one import; two new modules",
+    "unchanged_shell_definitions": [
+      "poolFor",
+      "limitsForPool",
+      "limitsOf",
+      "worker",
+      "attemptIn",
+      "stepWith",
+      "planHere",
+      "publishPub"
+    ],
+    "TCB": "Existing filesystem reads and lock ensure the same byte contents; shell wiring remains trusted and explicitly documented"
+  },
+  "remaining": "Legacy FState retains about 4.1 GiB steady parent RSS. No extra planning slots claimed. Coordinate with C27-S4-P0 for state-free boot; do not compact or rewrite historical WAL in this fix.",
+  "refreshed_746_boot": {
+    "binary_sha256": "e8e375b9e5c8a91912db557343fc627babe7f010d565667853c6cca3f286c691",
+    "input_sha256": {
+      "objects": "baa9f29996186c003cb332c11657ed104dcd598e3d82b91aa49ab794698def5d",
+      "log": "75f7d40c85a3328e05ebb01a05a1ac615bb7a684025ac0f170d7f3bd807b515c"
+    },
+    "input_bytes": {
+      "objects": 121642656,
+      "log": 39858
+    },
+    "boot_seconds": 43.34082668367773,
+    "ready_log": "mochid: ready on 127.0.0.1:55667 (boot 43327 ms; hot paths on behind the runtime checkers (--hot); planning in children, pool 8 (--plan-pool), lands 32, commit serial)",
+    "parent_ready": {
+      "VmRSS_KiB": 4300004,
+      "VmHWM_KiB": 4442032,
+      "RssAnon_KiB": 4293392,
+      "RssFile_KiB": 6612,
+      "cpu_seconds": 43.15
+    },
+    "parent_idle": {
+      "VmRSS_KiB": 4300008,
+      "VmHWM_KiB": 4442032,
+      "RssAnon_KiB": 4293396,
+      "RssFile_KiB": 6612,
+      "cpu_seconds": 43.15
+    },
+    "peak_process_wait4_KiB": 4442032,
+    "after_sha256": {
+      "objects": "baa9f29996186c003cb332c11657ed104dcd598e3d82b91aa49ab794698def5d",
+      "log": "75f7d40c85a3328e05ebb01a05a1ac615bb7a684025ac0f170d7f3bd807b515c"
+    },
+    "store_unchanged": true,
+    "matches_clean_seed": true,
+    "dirty_removed": true
+  },
+  "refreshed_746_normal_landing": {
+    "checks": {
+      "normal_workspace": true,
+      "normal_landing": true,
+      "normal_log_advanced": true,
+      "normal_workspace_advanced": true
+    },
+    "mismatches": 0,
+    "clashing_paths": 0,
+    "boot_seconds": 33.946406117640436,
+    "peak_daemon_descendant_rss_bytes": 9364013056,
+    "commands": [
+      {
+        "args": [
+          "workspace",
+          "new",
+          "normal",
+          "--base",
+          "head"
+        ],
+        "exit": 0,
+        "stdout": "workspace normal at ws/normal with 1379 files (base: 727)\n",
+        "stderr": "",
+        "seconds": 6.161948385648429
+      },
+      {
+        "args": [
+          "land",
+          "--intent",
+          "normal guarded landing",
+          "normal"
+        ],
+        "exit": 0,
+        "stdout": "change 728 submitted\nchange 728 landed\nflags: clean\n",
+        "stderr": "",
+        "seconds": 25.100848311558366
+      }
+    ],
+    "peak_process_wait4_rss_KiB": 4762768,
+    "server_ms": 22866,
+    "plan_ms": 22675
+  },
+  "refreshed_746_guard_modes": {
+    "commands": 16,
+    "mismatches": 0,
+    "modes": [
+      "daemon",
+      "oneshot"
+    ]
+  },
+  "past_cell_metric": "Sum of stored list lengths, not pointer-distinct heap nodes.",
+  "gates_refreshed_746": {
+    "passed": [
+      "default-build",
+      "statements",
+      "axioms",
+      "no-sorry",
+      "tcb",
+      "workflow",
+      "fields-land",
+      "board-land",
+      "remote-daemon",
+      "remote-oneshot",
+      "fields",
+      "limits",
+      "daemon-crash",
+      "oneshot-crash"
+    ],
+    "theorems_unchanged": 7066,
+    "Spec_defs_unchanged": 173,
+    "meaning_exact": true,
+    "axiom_audit": [
+      "'Mochi.Impl.Fast.FObjs.getCObjB_eq' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "'Mochi.Impl.Fast.FState.replayCObjB_eq' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "'Mochi.Impl.Fast.FState.replay_eq_CObjB' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "'Mochi.Remote.SnapT.bootArrays_eq' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "'Mochi.Remote.fastBootArrays_eq' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "'Mochi.Remote.fastBootArrays_sound' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "'Mochi.Remote.fastBootArrays_follows' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "'Mochi.Remote.fastBootArrays_dirty' depends on axioms: [propext, Classical.choice, Quot.sound]"
+    ],
+    "no_sorry_text": 0,
+    "tcb": "ok: 74 entries, 91 files",
+    "daemon_crash": "PASS: 60 edits, 62 attempts, 4 daemon kills, 1 retries answered with the original change, 6 quiet-point checks (cache = fresh replay; restart = same state); every acknowledged landing present, none twice",
+    "oneshot_crash": "PASS: 60 edits, 147 attempts, 92 mochid processes killed, 3 retries answered with the original change; every acknowledged landing is on the server, none twice",
+    "trace_build": true,
+    "guard_modes_mismatches": 0,
+    "normal_copy_mismatches": 0
+  }
+}

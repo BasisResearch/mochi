@@ -812,7 +812,7 @@ and opaque open/model FFI interpretation remain pending.
 
 The gate creates a fresh whole-ELF Lean certificate after compiling the
 exact-flags shared shim and for the captured linked ELF. Each certificate
-checks twenty-eight named standard-axiom reports, including complete literal
+checks forty-five named standard-axiom reports, including complete literal
 storage, all function placements, exact u8/size bytes, their relocated
 refinements, finite code-loading witnesses, safety for every execution prefix
 and final-state completion witnesses. It also checks rejection of incorrect
@@ -841,3 +841,83 @@ the nonnull external object, complete header/class words, saved file mapping
 and original caller frame. The supplied per-result inputs contain physical
 code/resource/ABI premises. Whole constructor entry/loading and the opaque
 open/model FFI interpretation remain pending.
+
+
+`PrefixSafety.lean` supplies finite-prefix safety for a world transition and
+proves its equality to the existing CPU safety predicate. `OpenSafety.lean`
+uses the checked retry blocks to prove safety for every prefix of every
+Linux response stream. Its cursor proves that each retry takes an admitted
+step. Finite interruption remains the completion condition in the existing
+retry theorem.
+
+`ElfGlobals.lean` checks the sized `map_once` and `map_class` objects against
+the complete ELF symbol/string tables, writable load segment and BSS
+zero-fill ranges. Each generated certificate constructs one finite memory
+containing the entire current text and both initial zero words. The gate
+also rejects incorrect global symbol/load indexes and addresses. Ordinary
+ELF zero-fill behavior remains an explicit loader assumption. Caller stack,
+TLS, heap resources and whole constructor composition remain pending.
+
+
+`InitInputs.lean` collects the existing initializer's physical caller and
+registration-runtime resources. `InitBytes.lean` derives every earlier
+fragment from one complete thirty-nine-byte window and retains the external
+world during the nine-step callback. `ElfInit.lean` supplies that window
+from checked whole-ELF placement. Each artifact certificate checks the exact
+callback, registration and global-store displacements and derives complete
+initializer return, prefix safety and a final-state witness.
+
+`OnceCallback.lean` composes the actual constructor CALL and the compiled
+initializer between supplied native once dispatch and resumption. Native
+pthread_once control/ABI behavior, finite dispatch and resumption, callback
+resources and standard registration availability remain runtime premises.
+Whole constructor entry composition and opaque FFI interpretation remain
+pending. The shim stays in the TCB.
+
+
+`ExternalAllocInputs.lean` retains the existing physical allocation and
+wrapping premises. `ClassIOSuccess.lean` composes the exact linked class
+load with both heartbeats, external wrapping, IO allocation and original
+caller return in thirty-four VEX or thirty-six legacy C/runtime steps.
+The legacy path grows selected ownership after the actual class spill and
+protects that word across both runtime calls. `CloseIOSuccess.lean` adds
+the actual descriptor argument move, CALL and supplied libc effects for
+thirty-seven or thirty-nine steps. `IOFrame.lean` transports the original
+selected caller memory through these stages. The complete result retains
+the physical IO object, nonnull external payload, exact external header/class,
+saved-header mapping and native mapping pointer. Existing finite runtime
+availability and caller/code/resource premises remain explicit. Whole-entry
+constructor composition and opaque FFI interpretation remain pending.
+
+
+`HeaderIOSuccess.lean` composes every positive saved-header count from one
+through sixteen with the complete close/allocation return in fifty-eight
+VEX or sixty legacy C/runtime steps. `MapHeaderIOSuccess.lean` adds the
+actual pointer store and min(size, sixteen) preparation for sixty-two or
+sixty-four steps. Ownership grows after the native pointer and saved-header
+stores, then projects the original caller frame. `MmapWorld.lean` executes
+all six ABI argument moves, the mmap CALL, supplied Linux effects and both
+actual result branches over the external world. Its outcome retains the
+exact file bytes or positive errno, all returned registers and the selected
+caller resources. The native entry is required to differ from the C return
+PC. Existing libc availability and byte-model contracts remain supplied.
+`PrefixSafety.lean` also composes safety through proved intermediate
+boundaries and derives all prefixes from finite world completion.
+Whole constructor entry/branch composition and opaque FFI interpretation
+remain pending.
+
+
+`ErrorIOInputs.lean` packages the existing nineteen-step error heartbeat,
+allocator and caller-return premises. `ErrorFootprint.lean` instantiates the
+existing decoder contract with a live error graph, its representation frame
+proof and separation from the next C return word. Checked projections entail
+the original error interpretation and decoder contract. The native ABI must
+supply that footprint and frame proof. The selected memory set grows to
+protect the graph through the existing heartbeat/allocator contracts.
+`DecodeErrorIO.lean` executes the actual decoder CALL/publication and complete
+error return in twenty-two C/runtime steps. `ErrorIORoutes.lean` adds the
+actual open route for twenty-four steps and the saved-errno or ENOMEM routes
+for twenty-five, with ENOMEM exactly twelve. The result retains the logical
+error, complete IO error object and original selected caller frame. Native
+representation/resource instantiation and whole-entry composition remain
+pending.

@@ -619,5 +619,96 @@
       "seconds": 51.552
     }
   ],
-  "clean_head_native_jobs": 889
+  "clean_head_native_jobs": 889,
+  "closure759": {
+    "program_source_edits": 0,
+    "native_build_jobs": 910,
+    "statement_gate": {
+      "theorems_added": [
+        "Mochi.Impl.Agent.landEvents_eq_Paths",
+        "Mochi.Impl.Agent.reportJ_eq_Paths",
+        "Mochi.Remote.fastBootArrays_follows",
+        "Mochi.Remote.SnapT.bootArrays_eq",
+        "Mochi.Remote.fastBootArrays_sound",
+        "Mochi.Remote.fastBootArrays_eq",
+        "Mochi.Remote.fastBootArrays_dirty",
+        "Mochi.Impl.Fast.FObjs.getCObjB_eq",
+        "Mochi.Impl.Fast.FState.replayCObjB_eq",
+        "Mochi.Impl.Fast.FState.replay_eq_CObjB"
+      ],
+      "theorems": 7503,
+      "statements_changed": [],
+      "spec_defs_changed": [],
+      "spec_defs": 173,
+      "ok": true,
+      "meaning_exact": true,
+      "meaning_changed": [],
+      "approved_changed": []
+    },
+    "no_sorry_text": 0,
+    "TCB_entries": 74,
+    "TCB_files": 91,
+    "tests": [
+      {
+        "footprint": "0",
+        "test": "remote",
+        "exit": 0,
+        "seconds": 32.486
+      },
+      {
+        "footprint": "0",
+        "test": "retry",
+        "exit": 0,
+        "seconds": 0.893
+      },
+      {
+        "footprint": "0",
+        "test": "daemon-crash",
+        "exit": 0,
+        "seconds": 9.622
+      },
+      {
+        "footprint": "0",
+        "test": "limits",
+        "exit": 0,
+        "seconds": 81.323
+      },
+      {
+        "footprint": "1",
+        "test": "remote",
+        "exit": 0,
+        "seconds": 31.995
+      },
+      {
+        "footprint": "1",
+        "test": "retry",
+        "exit": 0,
+        "seconds": 0.638
+      },
+      {
+        "footprint": "1",
+        "test": "daemon-crash",
+        "exit": 0,
+        "seconds": 9.455
+      },
+      {
+        "footprint": "1",
+        "test": "limits",
+        "exit": 0,
+        "seconds": 60.243
+      }
+    ],
+    "frozen_binaries": {
+      "mochi": "f78212ae57b850938f4a525dd20b34fe75793e09fd64cdeda96a619b8d3790c3",
+      "mochid": "0f1a3eedf7c19d7cd79efaa8d173073d7a7f4024e2adb65148a9a5e235283f47"
+    },
+    "TCB_merge_sides": [
+      749,
+      752,
+      754
+    ],
+    "board_tasks_preserved": 219,
+    "file_conflict": "F1142904",
+    "benchmark_note": "Cove reports describe frozen734 binaries; current759 binaries are separately identified, not assigned old timings."
+  }
 }

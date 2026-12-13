@@ -1172,12 +1172,42 @@ derives admitted effects for every execution prefix and an inhabited final
 state from each finite total-correctness proof. The supplied premises include the
 current text relation, map/model representation, Nat ABI and caller return.
 Native executable permissions, relocation and runtime symbol binding
-remain explicit hardware/loader assumptions. The gate checks twenty-eight
+remain explicit hardware/loader assumptions. The gate checks forty-five
 closed certificate/refinement reports per image with standard axioms,
 including finite code-memory witnesses, explicit safety/completion and
 rejection of incorrect symbol/load indexes and file offsets.
 Whole constructor loads, safety, completion and opaque open/model FFI
 interpretation remain pending. The shim stays in the TCB.
+
+`ElfGlobals.lean` checks both sized initial globals against the whole ELF,
+including their BSS section and writable PT_LOAD zero-fill bounds. Its
+loading witness contains the current text, zero `map_once` word and zero
+`map_class` word in one finite memory. Modular relocation preserves their
+separation. Closed certificates reject incorrect global symbol/load indexes
+and addresses. The loader interpretation includes ordinary PT_LOAD
+zero-filling. Caller stack, TLS and heap loading remain supplied.
+
+`PrefixSafety.lean` proves a generic world-transition safety predicate equal
+to the existing CPU safety predicate. `OpenSafety.lean` derives admitted
+effects for every finite prefix of the concrete open retry loop over every
+response stream, including infinite EINTR. The explicit response cursor
+ensures a retry block takes a step before it restores the invariant. These
+results use the existing runtime contracts and availability premises.
+Completion retains the existing finite-interruption assumption.
+
+`InitInputs.lean` packages the existing initializer's physical caller and
+registration-runtime premises. `InitBytes.lean` derives its earlier code
+fragments from one complete thirty-nine-byte window and executes the
+nine-step callback with external state preserved. `ElfInit.lean` obtains
+the window from the checked ELF placement and current text image. Closed
+artifact certificates check its exact callback, registration and global
+publication displacements, complete return, every-prefix safety and final
+state witness. `OnceCallback.lean` composes the actual constructor CALL and
+compiled callback between supplied native pthread_once dispatch and
+resumption. Native control-word/ABI behavior, finite dispatch/resumption,
+callback stack/code resources and registration availability remain explicit
+runtime premises. Whole constructor entry composition and the opaque
+open/model FFI interpretation remain pending. The shim stays in the TCB.
 
 `OpenLoopBytes.lean` retains the entire forty-three- or forty-four-byte open loop
 window and derives every fetched fragment and owned continuation.
@@ -1214,6 +1244,54 @@ interpretation remain supplied. The gate retains the same checked byte
 windows and audits all new statements. Whole-entry constructor composition,
 dynamic selected heap resources and the opaque open/model FFI connection
 remain pending. The shim stays in the TCB.
+
+`ExternalAllocInputs.lean` retains the existing physical allocation and
+wrapping premises. `ClassIOSuccess.lean` composes the exact linked class
+load with both heartbeats, external wrapping, IO allocation and original
+caller return in thirty-four VEX or thirty-six legacy C/runtime steps.
+The legacy path grows selected ownership after the actual class spill and
+protects that word across both runtime calls. `CloseIOSuccess.lean` adds
+the actual descriptor argument move, CALL and supplied libc effects for
+thirty-seven or thirty-nine steps. `IOFrame.lean` transports the original
+selected caller memory through these stages. The complete result retains
+the physical IO object, nonnull external payload, exact external header/class,
+saved-header mapping and native mapping pointer. Existing finite runtime
+availability and caller/code/resource premises remain explicit. Whole-entry
+constructor composition and opaque FFI interpretation remain pending.
+The shim stays in the TCB.
+
+`HeaderIOSuccess.lean` composes every positive saved-header count from one
+through sixteen with the complete close/allocation return in fifty-eight
+VEX or sixty legacy C/runtime steps. `MapHeaderIOSuccess.lean` adds the
+actual pointer store and min(size, sixteen) preparation for sixty-two or
+sixty-four steps. Ownership grows after the native pointer and saved-header
+stores, then projects the original caller frame. `MmapWorld.lean` executes
+all six ABI argument moves, the mmap CALL, supplied Linux effects and both
+actual result branches over the external world. Its outcome retains the
+exact file bytes or positive errno, all returned registers and the selected
+caller resources. The native entry is required to differ from the C return
+PC. Existing libc availability and byte-model contracts remain supplied.
+`PrefixSafety.lean` also composes safety through proved intermediate
+boundaries and derives all prefixes from finite world completion.
+Whole constructor entry/branch composition and opaque FFI interpretation
+remain pending.
+The shim stays in the TCB.
+
+`ErrorIOInputs.lean` packages the existing nineteen-step error heartbeat,
+allocator and caller-return premises. `ErrorFootprint.lean` instantiates the
+existing decoder contract with a live error graph, its representation frame
+proof and separation from the next C return word. Checked projections entail
+the original error interpretation and decoder contract. The native ABI must
+supply that footprint and frame proof. The selected memory set grows to
+protect the graph through the existing heartbeat/allocator contracts.
+`DecodeErrorIO.lean` executes the actual decoder CALL/publication and complete
+error return in twenty-two C/runtime steps. `ErrorIORoutes.lean` adds the
+actual open route for twenty-four steps and the saved-errno or ENOMEM routes
+for twenty-five, with ENOMEM exactly twelve. The result retains the logical
+error, complete IO error object and original selected caller frame. Native
+representation/resource instantiation and whole-entry composition remain
+pending.
+The shim stays in the TCB.
 
 `IOSuccess.lean` packages the existing IO code, standard runtime, caller
 and live-resource premises as `IOFinishInputs`. Its completion proof uses
@@ -1667,6 +1745,26 @@ Selected batched requests also refuse when no current state can be validated
 (`missing_state_has_no_effects`). A future state-free shell must supply a
 proved tree-only admission adapter, rather than use an absent state to skip
 the policy. Batchless plans and unselected requests retain their old values.
+
+
+## Array boot and replay (C27-R-boot727)
+
+`Impl/Fast/ReplayB.lean` is a proved substitution: object replay decodes
+`ByteArray` payloads with `cobjB` instead of converting them to byte lists.
+`replay_eq_CObjB` preserves the entire state, errors and log on every input.
+One import in `LoadB.lean` installs it in the array loader; existing definitions
+and theorem statements are unchanged.
+
+`Remote/BootArrays.lean` proves the clean-array snapshot and continuation
+exactly equal to the existing protocol's clean boot (`bootArrays_eq`,
+`fastBootArrays_eq`, `fastBootArrays_follows`). The existing trusted Mochid
+shell reads objects and log with its standard array filesystem API while its
+store lock is held, reads dirty status with the existing `sys`, and takes this
+continuation only for the same valid-frame/dirty-ENOENT condition. Otherwise
+it runs `dInitT`, including recovery, unchanged. The lock and faithful reads
+remain the existing I/O assumptions; no foreign function or axiom is added.
+Boot timing uses elapsed monotonic time including these reads. Tree admission,
+pool sizing, request planning and commit validation are unchanged.
 
 ### Opt-in mapped daemon (`--footprint`, C27-S4-P0)
 

@@ -73,6 +73,9 @@ never copy it into a file you land.
 
 "upgrade your mochi client" means the server's protocol moved: run `mochi upgrade`.
 Agent launchers set `MOCHI_AUTO_UPGRADE=1`.
+On a NixOS host (the Framework) `mochi upgrade` cannot install the published client, because a
+binary built on the server does not run there, so build your own instead: `lake build mochi` in
+`ws/<you>/spec`, then use `spec/.lake/build/bin/mochi` (C27-R-client-upgrade-nixos).
 
 ## Publishing
 
