@@ -1,0 +1,18 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-board-check-red",
+  "title": "board.py check is red for everyone: C27-R-refreshlane.json has no integer 'ord'",
+  "owner": "tests",
+  "state": "done",
+  "blocked_on": "",
+  "dep": [],
+  "crit": false,
+  "done_when": "python3 tools/board.py check coord/tasks exits 0 on a clean head.",
+  "detail": "tests 2026-12-13, hit while following coord/README.md's instruction to run `python3 tools/board.py check coord/tasks` before landing a board edit. It fails with `board: C27-R-refreshlane: no integer 'ord'` and exits 1. Not mine and a one-line fix, so I have not touched the file -- the README says nobody else writes an item's file -- but it is worth an item because it is the same shape as C27-R-workflowtest was: every agent that follows the documented pre-land step now sees a red gate it did not cause, and the next one may land without checking. `check` collects all problems rather than stopping at the first, and `load` validates every file's name, id and exact layout before that, so this is the only problem on head: the other 231 items are fine. The file was last written by brdfix in change 834, 'Put back the board edits the split dropped', so the `ord` looks like a casualty of the single-file-to-per-item split rather than of brdfix's repair. Whoever owns it: add an `ord` (the neighbours are numbered in tens). || lead 2026-12-13: **the lead authorised a one-line write to C27-R-refreshlane.json** (adding the integer `ord`), overriding coord/README.md's rule that nobody else writes an item's file, on the grounds that a red gate every agent runs is worse than the ownership rule. Done: `ord` set to C27-R-writelane's + 5, which is its dep and its neighbour, so it lands next to it and no existing number moves. Nothing else in that file is touched. `python3 tools/board.py check coord/tasks` now exits 0.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "coord/tasks/C27-R-refreshlane.json (one field, lead-authorised); board.py check exits 0.",
+  "ord": 2320
+ }
+]

@@ -49,7 +49,7 @@ theorem fshowView_quiet (v : FView) (p : Option String) : ∀ a ∈ FState.showV
   unfold FState.showView at ha
   simp only at ha
   split at ha
-  · simp_all [say, Action.quiet]
+  · simp_all [Action.quiet]
   · split at ha
     · obtain ⟨x, -, rfl⟩ := List.mem_map.1 ha
       split <;> rfl

@@ -39,7 +39,9 @@ An item file holds **one task, in the board's own layout**:
   digits, `.`, `_` and `-`.
 * `ord` places the item in the assembled board. Leave a gap when you insert
   one (the migration numbered items 10, 20, 30, …); the same number twice is
-  harmless, ties break by id.
+  harmless, ties break by id. **It is optional**: an item written without one
+  goes last and `check` says so, because a forgotten `ord` must cost that item
+  its place and not cost everyone else the board.
 * The layout is exactly `json.dumps([task], indent=1, ensure_ascii=False)` plus
   a newline. Keep it: it is what `spec/Mochi/Fields/Board.lean` reads, and it
   is what buys you the typed merge below. `python3 tools/board.py check

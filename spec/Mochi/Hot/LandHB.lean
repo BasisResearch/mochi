@@ -1,6 +1,7 @@
 import Mochi.Hot.ThunkedK
 import Mochi.Hot.LandB
 import Mochi.Hot.DeclReadsV
+import Mochi.Hot.LandDeclIndex
 
 /-!
 # The daemon's land handler over byte-array files (C27-S3)

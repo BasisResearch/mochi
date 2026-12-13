@@ -1,0 +1,546 @@
+{
+  "owner": "codex-s4p2",
+  "item": "C27-R-refreshcost",
+  "claim_landing": 823,
+  "state": "complete",
+  "source_base": 823,
+  "baseline_source": 822,
+  "old_binary": {
+    "path": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-big-land/mochid.head820",
+    "sha256": "9b4dfbd44b028f2cc67216c921f084562d0e5ddd1da5ddc62194c5dde5c1e68e"
+  },
+  "candidate_binary": {
+    "path": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-conflict-enum/mochid.base823",
+    "sha256": "c47d5dc3de620a285074bd9299e60a5ce4d48292a5f0fe91f7f20da7371cbefa"
+  },
+  "store": {
+    "main": 804,
+    "files": {
+      "objects": {
+        "bytes": 126586513,
+        "sha256": "3e4d79c06e6ead94498ab6d457a2c0124ffc297576c5464a54928cb09f3e4497"
+      },
+      "log": {
+        "bytes": 44093,
+        "sha256": "05b8a8b6211dff2c3600f07597916dc49344605785a0f7752e34aee21ba236bd"
+      }
+    }
+  },
+  "assumptions": "No new assumptions; unconditional equalities, standard axioms only",
+  "source_audit": {
+    "original_lean_files": 620,
+    "existing_files_changed_by_insertions": [
+      "Mochi/Hot/ThunkedI.lean",
+      "Mochi/Hot/RefreshReads.lean"
+    ],
+    "new_module": "Mochi/Hot/ConflictPaths.lean",
+    "old_definitions_and_statements_preserved": true
+  },
+  "native": {
+    "mismatches": 0,
+    "peak_rss_kib": 4741340,
+    "phases_ms": {
+      "load:699": 39287,
+      "tree_conflicts:699": 948,
+      "report_old:699:0": 6499,
+      "report_new:699:0": 2586,
+      "file_lists_old:699:0": 6116,
+      "file_lists_new:699:0": 1406,
+      "tree_names_old:699:0": 917,
+      "tree_names_new:699:0": 1275,
+      "report_old:699:1": 6550,
+      "report_new:699:1": 2248,
+      "file_lists_old:699:1": 5613,
+      "file_lists_new:699:1": 1595,
+      "tree_names_old:699:1": 1092,
+      "tree_names_new:699:1": 922,
+      "report_old:699:2": 5933,
+      "report_new:699:2": 2133,
+      "file_lists_old:699:2": 5538,
+      "file_lists_new:699:2": 1433,
+      "tree_names_old:699:2": 988,
+      "tree_names_new:699:2": 968,
+      "load:705": 45724,
+      "tree_conflicts:705": 2634,
+      "report_old:705:0": 15034,
+      "report_new:705:0": 5036,
+      "file_lists_old:705:0": 13062,
+      "file_lists_new:705:0": 2525,
+      "tree_names_old:705:0": 2793,
+      "tree_names_new:705:0": 3033,
+      "report_old:705:1": 13765,
+      "report_new:705:1": 5391,
+      "file_lists_old:705:1": 12435,
+      "file_lists_new:705:1": 2768,
+      "tree_names_old:705:1": 2713,
+      "tree_names_new:705:1": 2537,
+      "report_old:705:2": 15195,
+      "report_new:705:2": 5498,
+      "file_lists_old:705:2": 12665,
+      "file_lists_new:705:2": 2395,
+      "tree_names_old:705:2": 2374,
+      "tree_names_new:705:2": 2436,
+      "load:704": 25988,
+      "tree_conflicts:704": 618,
+      "report_old:704:0": 4554,
+      "report_new:704:0": 1481,
+      "file_lists_old:704:0": 3989,
+      "file_lists_new:704:0": 967,
+      "tree_names_old:704:0": 628,
+      "tree_names_new:704:0": 611,
+      "report_old:704:1": 4549,
+      "report_new:704:1": 1461,
+      "file_lists_old:704:1": 4160,
+      "file_lists_new:704:1": 1017,
+      "tree_names_old:704:1": 643,
+      "tree_names_new:704:1": 662,
+      "report_old:704:2": 4851,
+      "report_new:704:2": 1499,
+      "file_lists_old:704:2": 4142,
+      "file_lists_new:704:2": 966,
+      "tree_names_old:704:2": 639,
+      "tree_names_new:704:2": 634,
+      "load:804": 77135,
+      "tree_conflicts:804": 5133,
+      "report_old:804:0": 4892,
+      "report_new:804:0": 4664,
+      "file_lists_old:804:0": 1019,
+      "file_lists_new:804:0": 679,
+      "tree_names_old:804:0": 5128,
+      "tree_names_new:804:0": 5092,
+      "report_old:804:1": 5307,
+      "report_new:804:1": 5134,
+      "file_lists_old:804:1": 1021,
+      "file_lists_new:804:1": 698,
+      "tree_names_old:804:1": 4887,
+      "tree_names_new:804:1": 4899,
+      "report_old:804:2": 5373,
+      "report_new:804:2": 5087,
+      "file_lists_old:804:2": 1054,
+      "file_lists_new:804:2": 726,
+      "tree_names_old:804:2": 5053,
+      "tree_names_new:804:2": 5464
+    },
+    "trees": [
+      {
+        "main": 699,
+        "file_lists": {
+          "old_ms": [
+            6116,
+            5613,
+            5538
+          ],
+          "new_ms": [
+            1406,
+            1595,
+            1433
+          ],
+          "old_median_ms": 5613,
+          "new_median_ms": 1433,
+          "ratio": 3.917
+        },
+        "report": {
+          "old_ms": [
+            6499,
+            6550,
+            5933
+          ],
+          "new_ms": [
+            2586,
+            2248,
+            2133
+          ],
+          "old_median_ms": 6499,
+          "new_median_ms": 2248,
+          "ratio": 2.891
+        },
+        "tree_names": {
+          "old_ms": [
+            917,
+            1092,
+            988
+          ],
+          "new_ms": [
+            1275,
+            922,
+            968
+          ],
+          "old_median_ms": 988,
+          "new_median_ms": 968,
+          "ratio": 1.021
+        }
+      },
+      {
+        "main": 705,
+        "file_lists": {
+          "old_ms": [
+            13062,
+            12435,
+            12665
+          ],
+          "new_ms": [
+            2525,
+            2768,
+            2395
+          ],
+          "old_median_ms": 12665,
+          "new_median_ms": 2525,
+          "ratio": 5.016
+        },
+        "report": {
+          "old_ms": [
+            15034,
+            13765,
+            15195
+          ],
+          "new_ms": [
+            5036,
+            5391,
+            5498
+          ],
+          "old_median_ms": 15034,
+          "new_median_ms": 5391,
+          "ratio": 2.789
+        },
+        "tree_names": {
+          "old_ms": [
+            2793,
+            2713,
+            2374
+          ],
+          "new_ms": [
+            3033,
+            2537,
+            2436
+          ],
+          "old_median_ms": 2713,
+          "new_median_ms": 2537,
+          "ratio": 1.069
+        }
+      },
+      {
+        "main": 704,
+        "file_lists": {
+          "old_ms": [
+            3989,
+            4160,
+            4142
+          ],
+          "new_ms": [
+            967,
+            1017,
+            966
+          ],
+          "old_median_ms": 4142,
+          "new_median_ms": 967,
+          "ratio": 4.283
+        },
+        "report": {
+          "old_ms": [
+            4554,
+            4549,
+            4851
+          ],
+          "new_ms": [
+            1481,
+            1461,
+            1499
+          ],
+          "old_median_ms": 4554,
+          "new_median_ms": 1481,
+          "ratio": 3.075
+        },
+        "tree_names": {
+          "old_ms": [
+            628,
+            643,
+            639
+          ],
+          "new_ms": [
+            611,
+            662,
+            634
+          ],
+          "old_median_ms": 639,
+          "new_median_ms": 634,
+          "ratio": 1.008
+        }
+      },
+      {
+        "main": 804,
+        "file_lists": {
+          "old_ms": [
+            1019,
+            1021,
+            1054
+          ],
+          "new_ms": [
+            679,
+            698,
+            726
+          ],
+          "old_median_ms": 1021,
+          "new_median_ms": 698,
+          "ratio": 1.463
+        },
+        "report": {
+          "old_ms": [
+            4892,
+            5307,
+            5373
+          ],
+          "new_ms": [
+            4664,
+            5134,
+            5087
+          ],
+          "old_median_ms": 5307,
+          "new_median_ms": 5087,
+          "ratio": 1.043
+        },
+        "tree_names": {
+          "old_ms": [
+            5128,
+            4887,
+            5053
+          ],
+          "new_ms": [
+            5092,
+            4899,
+            5464
+          ],
+          "old_median_ms": 5053,
+          "new_median_ms": 5092,
+          "ratio": 0.992
+        }
+      }
+    ]
+  },
+  "http": {
+    "old": {
+      "binary": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-big-land/mochid.head820",
+      "sha256": "9b4dfbd44b028f2cc67216c921f084562d0e5ddd1da5ddc62194c5dde5c1e68e",
+      "head": 804,
+      "base": 804,
+      "reads": 0,
+      "url": "http://127.0.0.1:56671",
+      "client_seconds": 247.90907679963857,
+      "client_exit": 0,
+      "parent_rss_kb": 9729056,
+      "child_rss_kb": 8162536,
+      "parent_private_kb": 9623608,
+      "child_private_kb": 2656296,
+      "receipt": {
+        "ok": true,
+        "from": 804,
+        "base": 804,
+        "exit": 0,
+        "error": null
+      },
+      "receipt_counts": {
+        "changed": 0,
+        "also_changed": 0,
+        "conflicted": 0,
+        "open": 0
+      },
+      "store_after": {
+        "objects": "3e4d79c06e6ead94498ab6d457a2c0124ffc297576c5464a54928cb09f3e4497",
+        "log": "05b8a8b6211dff2c3600f07597916dc49344605785a0f7752e34aee21ba236bd"
+      },
+      "timings_ms": {
+        "gate_ms": 1,
+        "rows_ms": 136419,
+        "prep_ms": 0,
+        "plan_ms": 109463
+      },
+      "request_ms": 245960,
+      "boot_ms": 74481,
+      "reply_sha256": "9343ecd91fab323bbb0d35a24000ac3ded1d7eb8fbeecdc1782a777a110394a0"
+    },
+    "new": {
+      "binary": "/data/home/kirancodes/Documents/code/mochi-ws/ws/s4-big-land/spec/.lake/build/bin/mochid",
+      "sha256": "c47d5dc3de620a285074bd9299e60a5ce4d48292a5f0fe91f7f20da7371cbefa",
+      "head": 804,
+      "base": 804,
+      "reads": 0,
+      "url": "http://127.0.0.1:57743",
+      "client_seconds": 246.66768163442612,
+      "client_exit": 0,
+      "parent_rss_kb": 9749804,
+      "child_rss_kb": 8184632,
+      "parent_private_kb": 9741392,
+      "child_private_kb": 2668240,
+      "receipt": {
+        "ok": true,
+        "from": 804,
+        "base": 804,
+        "exit": 0,
+        "error": null
+      },
+      "receipt_counts": {
+        "changed": 0,
+        "also_changed": 0,
+        "conflicted": 0,
+        "open": 0
+      },
+      "store_after": {
+        "objects": "3e4d79c06e6ead94498ab6d457a2c0124ffc297576c5464a54928cb09f3e4497",
+        "log": "05b8a8b6211dff2c3600f07597916dc49344605785a0f7752e34aee21ba236bd"
+      },
+      "timings_ms": {
+        "gate_ms": 1,
+        "rows_ms": 133269,
+        "prep_ms": 0,
+        "plan_ms": 111927
+      },
+      "request_ms": 245230,
+      "boot_ms": 76334,
+      "reply_sha256": "9343ecd91fab323bbb0d35a24000ac3ded1d7eb8fbeecdc1782a777a110394a0"
+    },
+    "reply_byte_identical": true,
+    "both_stores_unchanged": true,
+    "mismatches": 0
+  },
+  "semantic_gate": {
+    "theorems_added": [
+      "Mochi.Impl.Agent.lastPathM_eq",
+      "Mochi.Impl.Agent.treeConflictPaths_eq",
+      "Mochi.Impl.Agent.conflictFilesLenientH_files",
+      "Mochi.Impl.Agent.lastLoc_fold_get",
+      "Mochi.Impl.Agent.lastLocMap_get",
+      "Mochi.Impl.Agent.conflictFilesH_files",
+      "Mochi.Impl.Agent.lastLocStep_get",
+      "Mochi.Impl.Agent.headConflictPaths_eq",
+      "Mochi.Impl.Agent.lastPathOfM_eq",
+      "Mochi.Impl.Agent.conflictsHFiles_eq",
+      "Mochi.Impl.Agent.refreshOnFIKReads_eq_shared",
+      "Mochi.Impl.Agent.refreshOnFHKM_eq_shared_reads",
+      "Mochi.Impl.Agent.refreshOnFHKReads_eq_shared",
+      "Mochi.Impl.Agent.refreshOnFIKM_eq_shared_reads",
+      "Mochi.Impl.Agent.refreshOnFHK_eq_shared_reads",
+      "Mochi.Impl.Agent.refreshOnFIK_eq_shared_reads",
+      "Mochi.Impl.Agent.refreshOnFHKM_eq_shared",
+      "Mochi.Impl.Agent.refreshOnFIKV_eq_shared",
+      "Mochi.Impl.Agent.refreshOnFIK_eq_shared",
+      "Mochi.Impl.Agent.refreshOnFIKM_eq_shared",
+      "Mochi.Impl.Agent.refreshOnFHK_eq_shared",
+      "Mochi.Impl.Agent.refreshOnFHKV_eq_shared"
+    ],
+    "theorems": 7619,
+    "statements_changed": [],
+    "spec_defs_changed": [],
+    "spec_defs": 173,
+    "ok": true,
+    "meaning_exact": true,
+    "meaning_changed": [],
+    "approved_changed": []
+  },
+  "refreshed_base": 839,
+  "source_integration_preserves": [
+    824,
+    827,
+    831,
+    840,
+    841
+  ],
+  "integrated_binary": {
+    "path": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-conflict-enum/mochid.head843",
+    "sha256": "847a2fe0e445eb99f552f00f98618ed73a00f719fa7beb55a3c6d822a8275e33",
+    "base": 843
+  },
+  "integrated_gates": {
+    "native": "pass",
+    "default": "pass",
+    "axioms": "pass",
+    "text": "pass",
+    "tcb": "pass",
+    "calls": "pass",
+    "board": "pass",
+    "remote": "pass",
+    "retry": "pass",
+    "limits": "pass",
+    "daemon-crash": "pass"
+  },
+  "axiom_reports": 22,
+  "allowed_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+  ],
+  "no_sorry_text": 0,
+  "inherited_board_ord": {
+    "file": "ws/s4-big-land/coord/tasks/C27-R-refreshlane.json",
+    "added_ord": 2300,
+    "all_old_fields_unchanged": true,
+    "assembled_board_byte_identical": true,
+    "assembly_sha256": "a213286941b82c40f141c914cf631cd9716211a6dc795fd9cdc65f703fda779c"
+  },
+  "completed_subitem": "C27-R-refresh-conflictpaths",
+  "broader_refresh_latency_target_met": false,
+  "final_base": 843,
+  "head843_source_audit": {
+    "base": 843,
+    "original_files": 1812,
+    "modified_original_files": [
+      "coord/tasks/C27-R-refreshlane.json",
+      "coord/tasks/C27-R-refreshcost.json",
+      "spec/Mochi/Hot/RefreshReads.lean",
+      "spec/Mochi/Hot/ThunkedI.lean"
+    ],
+    "all_other_original_files_byte_identical": true,
+    "owned_existing_lean_modules_insertion_only": true,
+    "all_original_Spec_files_byte_identical": true
+  },
+  "head843_copy_audit": {
+    "base": 843,
+    "old_owned_modules_match822": true,
+    "concurrent840_841_preserved": true,
+    "ord_fix_needed": true,
+    "ord": 2330
+  },
+  "final_gates": {
+    "native": "pass",
+    "default": "pass",
+    "axioms": "pass",
+    "text": "pass",
+    "tcb": "pass",
+    "calls": "pass",
+    "board": "pass",
+    "remote": "pass",
+    "retry": "pass",
+    "limits": "pass",
+    "daemon-crash": "pass"
+  },
+  "final_crash": {
+    "edits": 60,
+    "attempts": 62,
+    "daemon_kills": 2,
+    "quiet_checks": 6,
+    "acknowledged_landings_preserved_exactly_once": true
+  },
+  "source_landing": 847,
+  "source_flags": [
+    "clean"
+  ],
+  "post_source_workspace_status": {
+    "ok": true,
+    "workspace": "s4-refresh-enum-land",
+    "base": 847,
+    "clean": true,
+    "changed": [],
+    "added": [],
+    "removed": [],
+    "base_conflicted": [],
+    "exit": 0
+  },
+  "ordering_conflict_resolution": {
+    "base": 850,
+    "sides": [
+      847,
+      848
+    ],
+    "only_difference": "ord",
+    "chosen_ord": 2075,
+    "all_non_ordering_fields_identical": true
+  }
+}

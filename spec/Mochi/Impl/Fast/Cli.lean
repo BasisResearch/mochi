@@ -72,7 +72,13 @@ def doMergeHeads (st : FState) (agent intent : String) : Except String (FState �
 def showView (v : FView) (path : Option String) : List Action :=
   let tops := (v.get treePath).treeOps.toList
   match TreeK.flatten ⟨tops⟩ with
-  | none => [say "CONFLICT in the tree\n"]
+  -- main has no single flattening, so no path has content to show: that is a
+  -- failure, like `no file` and `is conflicted` below, not a line of stdout.
+  -- It used to `say` it, so `mochi show PATH` exited 0 and printed
+  -- "CONFLICT in the tree" where a caller reads the file's content -- and one
+  -- tree conflict makes EVERY path on main unreadable, which is how 699 went
+  -- unnoticed while it blocked the fleet (`--remote` already errors here).
+  | none => [.err "CONFLICT in the tree\n"]
   | some t =>
     let files := liveFiles tops t
     match path with

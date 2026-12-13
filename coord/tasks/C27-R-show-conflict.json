@@ -1,0 +1,18 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-show-conflict",
+  "title": "mochi show reported a main with no flattening as success, printing \"CONFLICT in the tree\" where a caller reads the file's bytes",
+  "owner": "tests",
+  "state": "done",
+  "blocked_on": "",
+  "dep": [],
+  "crit": false,
+  "done_when": "show exits non-zero and writes nothing to stdout when main has no flattening, with an end-to-end regression that fails against the old binary.",
+  "detail": "tests 2026-12-13, asked by the lead to find the most valuable check the gates still lack, given the day's three incidents (a .pyc landed, 705's conflicted-base resolve, 699's duplicate placements). Looked for what let them through rather than what caused them, and the answer was the same in all three: the tools reported a broken main as success. Measured, on head's binaries, by rebuilding 699's own shape -- a workspace that never refreshed is handed a file by a byte copy from a newer one, so it creates a second inode at a path main already has: | clean main: `forge files` lists them rc=0, `show a.txt` content rc=0, `conflicts` rc=0 | with the tree conflict: `show a.txt` (an UNRELATED path) prints 'CONFLICT in the tree' and **exits 0**, `forge files` answers {\"files\":null} rc=0, `conflicts` rc=4, `forge conflicts` answers {\"conflicts\":[]} |. The first is the dangerous one and it is plainly a bug, not a design choice: a tree conflict means main has no single flattening, so ONE conflict makes EVERY path unreadable, and anything that reads a file out of main -- the text gates, the site -- got the literal string as the file's content with a success code. Every other thing `show` cannot answer already uses `.err` and exits 1 (`no file q`, `q is conflicted`), and `show PATH --remote` already errors, so the local CLI was the only outlier. Fixed in 840: both `showView`s (Impl/Cli.lean and Impl/Fast/Cli.lean) use `.err`, so stdout stays empty and the exit code is 1. A new section in agent_workflow_test.sh builds 699's shape and asserts the landing is accepted and flagged conflicted, `conflicts` names two entries at the one path (counted, not by inode id, so it is not brittle), `show` on an unrelated path exits 1 with empty stdout and says why on stderr, the file listing cannot be answered either, and that after keeping one entry and resolving, `conflicts` is clean and both paths read again -- the recovery half matters as much as the diagnosis. It is a real regression test: against a binary built before the fix it fails with 'exit 0, expected 1: CONFLICT in the tree'. Gates: statement gate against pristine head at the same base 830 ok, statements_changed and spec_defs_changed both empty, 7,629 theorems, 173 spec definitions, meaning_exact true (the 401 meaning_changed entries are the field's documented informational case -- theorems that mention the changed definition, statements unchanged; nothing proved depended on the old behaviour or the build would have failed). showView_quiet and fshowView_quiet keep their statements, only their first branch's proof adapts, and both are on the standard three axioms. no_sorry_text 0, tcb_files_check ok (74 entries, 92 files), and agent_workflow_test, remote_test, retry_test, limits_test and daemon_crash_test all pass. Related and NOT fixed here: C27-R-forge-files-null.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "change 840. spec/Mochi/Impl/Cli.lean; spec/Mochi/Impl/Fast/Cli.lean; spec/Mochi/Impl/Fast/Proof/CliTwin.lean; tools/agent_workflow_test.sh; notes-tests.md.",
+  "ord": 2300
+ }
+]

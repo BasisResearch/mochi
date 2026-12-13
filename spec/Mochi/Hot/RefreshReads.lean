@@ -104,11 +104,27 @@ def refreshOnFHKReads (rep : FState → ChangeId → Except String (FState × Ch
     [event inp.now "refresh" [("workspace", .str (wsId ws)), ("from", .num n), ("base", .num h)], .exit exitOk]
 
 
+/-- Retain the lazy recorded-read path and use the shared conflict report. -/
+@[csimp] theorem refreshOnFHKReads_eq_shared : @refreshOnFHKReads = @refreshOnFHKShared := by
+  funext rep inp json ws o l st n h
+  unfold refreshOnFHKReads refreshOnFHKShared
+  simp only [readKeyPaths_eq, Thunk.get, keyPathV_eq, reportHunksV_eq, showKeyV_eq, headConflictPaths_eq]
+  rfl
+
+
 @[csimp] theorem refreshOnFHKM_eq_reads : @refreshOnFHKM = @refreshOnFHKReads := by
   funext rep inp json ws o l st n h
   unfold refreshOnFHKReads
   simp only [readKeyPaths_eq]
   rfl
+
+
+/-- Keep the complete substitution after the later lazy-read registration. -/
+@[csimp] theorem refreshOnFHKM_eq_shared_reads : @refreshOnFHKM = @refreshOnFHKShared :=
+  refreshOnFHKM_eq_reads.trans refreshOnFHKReads_eq_shared
+
+@[csimp] theorem refreshOnFHK_eq_shared_reads : @refreshOnFHK = @refreshOnFHKShared :=
+  refreshOnFHK_eq_M.trans refreshOnFHKM_eq_shared_reads
 
 
 def refreshOnFIKReads (its : FState → Except String (List Item)) (rep : FState → ChangeId → Except String (FState × Change R × Report))
@@ -195,11 +211,27 @@ def refreshOnFIKReads (its : FState → Except String (List Item)) (rep : FState
     [event inp.now "refresh" [("workspace", .str (wsId ws)), ("from", .num n), ("base", .num h)], .exit exitOk]
 
 
+/-- Retain the lazy recorded-read path and use the shared conflict report. -/
+@[csimp] theorem refreshOnFIKReads_eq_shared : @refreshOnFIKReads = @refreshOnFIKShared := by
+  funext its rep inp json ws o l st n h
+  unfold refreshOnFIKReads refreshOnFIKShared
+  simp only [readKeyPaths_eq, Thunk.get, keyPathV_eq, reportHunksV_eq, showKeyV_eq, headConflictPaths_eq]
+  rfl
+
+
 @[csimp] theorem refreshOnFIKM_eq_reads : @refreshOnFIKM = @refreshOnFIKReads := by
   funext its rep inp json ws o l st n h
   unfold refreshOnFIKReads
   simp only [readKeyPaths_eq]
   rfl
+
+
+/-- Keep the complete substitution after the later lazy-read registration. -/
+@[csimp] theorem refreshOnFIKM_eq_shared_reads : @refreshOnFIKM = @refreshOnFIKShared :=
+  refreshOnFIKM_eq_reads.trans refreshOnFIKReads_eq_shared
+
+@[csimp] theorem refreshOnFIK_eq_shared_reads : @refreshOnFIK = @refreshOnFIKShared :=
+  refreshOnFIK_eq_M.trans refreshOnFIKM_eq_shared_reads
 
 
 end Mochi.Impl.Agent

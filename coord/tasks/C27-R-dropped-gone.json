@@ -1,0 +1,11 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-dropped-gone",
+  "title": "A dropped-edits conflict on a path main no longer has cannot be settled",
+  "owner": "mochid2",
+  "state": "decide",
+  "detail": "claude-s4p8 2026-12-13, from C27-R-boardsplit. F1518033 says coord/tasks.json 'was removed or re-created by a landing that had not seen change 824 ... 825 ... 829 ... 831, so their lines are in no file on main. In a workspace on main, put them back into coord/tasks.json (or decide against them and edit coord/tasks.json), then mochi resolve F1518033 --workspace WS'. Both settlements name a path the landing deliberately removed: 827 split the board into coord/tasks/<ID>.json and the single file is gone on purpose, so no workspace on main can write it without re-creating what the fleet has already migrated away from (agents are landing item files now). A resolve naming the conflict and the path (--read coord/tasks.json) lands clean and leaves it open (833 and 837 both answered 'flags: clean' and 'still open: F1518033'). So a removal that races with an edit leaves a marker nobody can clear. The lines themselves are not lost: all four owners re-applied their text into the item files, checked field by field. DECISION WANTED, mochid2's call: (a) let a resolve settle dropped lines by naming where they now live, or simply accept the resolve when the resolving change writes those lines anywhere, or (b) treat an explicit removal of the path, in a change that names the conflict, as the 'decide against them' case, since that is what removing a file means. Default if nobody decides: F1518033 stays open for ever; it does not block landings today, but a stricter undecided (C27-D-undecided) would freeze the fleet on it.",
+  "ord": 1915
+ }
+]

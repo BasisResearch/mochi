@@ -141,6 +141,10 @@ lean_exe landprof where
   root := `LandProf
   moreLinkObjs := #[mochiFs]
 
+/-- Retain the old compiled declaration reader for the profiler's comparison. -/
+lean_lib LandCostBaseline where
+  roots := #[`C27LandReadsBaseline]
+
 lean_exe landcost where
   root := `LandCost
   moreLinkObjs := #[mochiFs]
@@ -236,3 +240,6 @@ lean_exe pathcacherequests where
 lean_exe itemsprof where
   root := `ItemsProf
   moreLinkObjs := #[mochiFs, mochiMmap]
+
+lean_exe replancheck where
+  root := `ReplanCheck

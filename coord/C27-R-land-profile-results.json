@@ -79,7 +79,7 @@
     "after_thunks_ms": 310,
     "after_table_ms": 257
   },
-  "final_base": 817,
+  "final_base": 820,
   "final_gates": {
     "default_build_jobs": 511,
     "native_build_jobs": 926,
@@ -87,7 +87,141 @@
     "tcb_entries": 74,
     "tcb_files": 92,
     "old_core_source_declaration_changes": 0,
-    "four_integrations": "PASS",
-    "workspace_no_removals_or_base_conflicts": true
+    "four_integrations": "PASS again after reviewing818",
+    "workspace_no_removals_or_base_conflicts": true,
+    "base": 820
+  },
+  "source_change": 819,
+  "source_engine_flags": "clean",
+  "concurrent_decl_stale_change": 818,
+  "reviewed_change_818": "startup selector and two axiom-free policy proofs; no old Mochi core changes",
+  "refreshed_base_for_ack": 820,
+  "automatic_empty_head_join_confirmed": 817,
+  "acknowledgement": {
+    "attempt": "resolve L819 from820",
+    "result": "unknown conflict; no change",
+    "current_conflicts_has_L819": false,
+    "followup": "Receipt corrections carried into next implementation landing after reviewed818; no L819 action needed."
+  },
+  "receipt_land_http502": {
+    "base": 820,
+    "local_base_unchanged": true,
+    "source819_already_landed": true
+  },
+  "stage2": {
+    "base": 823,
+    "core_includes": 821,
+    "fixture": "same pinned804/795 reconstruction; locally rebuilt, not deployed binary",
+    "reader_comparison": {
+      "original_ms": 15827,
+      "indexed_ms": 8672,
+      "reads": 2336,
+      "mismatches": 0,
+      "fresh_span_table_per_arm": true,
+      "peak_rss_kib": 4915092,
+      "total_wall_s": 99.26
+    },
+    "proofs": [
+      "landDeclReads_eq",
+      "landReplyOfOV_eq_I"
+    ],
+    "assumptions": [],
+    "standard_axioms": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "default_build_jobs": 514,
+    "profiler_build_jobs": 567,
+    "existing_core_modules_audited": 588,
+    "existing_core_declaration_changes": 0,
+    "existing_core_import_only": "Hot/LandHB.lean",
+    "whole_reply_comparison": {
+      "mode": "replycompare, one process, original/indexed/original",
+      "phases_ms": {
+        "load (setup)": 119921,
+        "viewFilesB target (setup)": 1533,
+        "header graph (setup)": 983,
+        "priorLandingWB": 2,
+        "buildReadsB": 4595,
+        "fieldStatusB": 2034,
+        "undecided": 6684,
+        "p4OnB": 1564,
+        "landStoreOnKB snapshot+merge": 3117,
+        "afterOn": 112,
+        "HotIx.build": 592,
+        "reportDataOnH": 377,
+        "reply: original compiled reader": 48106,
+        "reply: indexed reader": 26016,
+        "reply: original compiled reader (repeat)": 45959
+      },
+      "original_reply_ms": 48106,
+      "indexed_reply_ms": 26016,
+      "repeated_original_reply_ms": 45959,
+      "mismatches": 0,
+      "actions_bytes": 234113,
+      "actions_sha256": "1ba1e06686f2a9821b8d5b0b9995b32659070af3bdf7041add22ed1fe101111e",
+      "peak_rss_kib": 4964628,
+      "total_wall_s": 262.24,
+      "peak_includes_loaded_reference": true,
+      "clock": "IO.monoMsNow after forced output traversal",
+      "shared_laptop_load_variable": true,
+      "separate_archived_baseline_identical": true
+    },
+    "integrations": "PASS again after refresh826",
+    "final_base": 826,
+    "final_gates": {
+      "base": 826,
+      "default_build_jobs": 514,
+      "native_build_jobs": 931,
+      "no_sorry_text": 0,
+      "tcb_entries": 74,
+      "tcb_files": 92,
+      "remote_daemon_commands": 42,
+      "retry": "PASS",
+      "daemon_crash": "60 edits,62 attempts,4 kills,1 original-change retry,6 quiet-point checks; PASS",
+      "limits": "PASS",
+      "old_core_declaration_changes": 0,
+      "old_core_modules_byte_audited": 588,
+      "standard_axioms_only": true
+    },
+    "reviewed_upstream_824": "New linear replay and shared compatibility load plus Mochid import; no old declaration-reader or reply body changed. Refreshed normally823->826 and reran all gates.",
+    "source_change": 831,
+    "source_landing_flags": {
+      "stale_change": 827,
+      "path": "spec/Mochi/Impl/Agent/Cli.lean",
+      "own_landing_item": "L831",
+      "shared_dropped_board_item": "F1518033",
+      "shared_dropped_changes": [
+        824,
+        825,
+        829,
+        831
+      ]
+    },
+    "after_landing_refresh": 832,
+    "board_item": "coord/tasks/C27-R-land-profile.json",
+    "shared_dropped_board_default": "Leave F1518033 open for board migration owner; it includes peer edits. Restore only own item, acknowledge only own L831 after review/tests.",
+    "post_landing_validation": {
+      "base": 832,
+      "default_build_jobs": 514,
+      "native_build_jobs": 931,
+      "four_integrations": "PASS",
+      "remote_commands": 42,
+      "crash": "60 edits,63 attempts,7 daemon kills,6 quiet-point checks; PASS",
+      "no_sorry_text": 0,
+      "tcb_entries": 74,
+      "tcb_files": 92,
+      "board_items_valid": 229,
+      "source_831_unchanged": true
+    },
+    "acknowledgement": {
+      "id": "L831",
+      "from_base": 832,
+      "reviewed_change": 827,
+      "read_again": "spec/Mochi/Impl/Agent/Cli.lean",
+      "shared_F1518033_not_named": true,
+      "own_record_restored": true
+    }
   }
 }

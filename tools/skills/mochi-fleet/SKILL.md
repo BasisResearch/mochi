@@ -134,3 +134,7 @@ everything running there. Clean up what you start: a shell or test whose launche
    item is a new file there (`coord/README.md`). Edit only your own item's file and
    two agents never meet; the whole board is assembled by
    `python3 tools/board.py assemble coord/tasks`, never written into the repository.
+   A new file holds one task in the board's own layout
+   (`json.dumps([task], indent=1, ensure_ascii=False)` plus a newline) and takes an
+   `"ord"` integer to place it; without one it goes last. Run
+   `python3 tools/board.py check coord/tasks` before you land.

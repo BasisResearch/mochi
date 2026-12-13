@@ -93,9 +93,31 @@ bad "a file in another layout" \
   "t = b.read_item(os.path.join(d, '$first.json')); open(os.path.join(d, '$first.json'), 'w').write(json.dumps([t]))"
 bad "two tasks in one file" \
   "t = b.read_item(os.path.join(d, '$first.json')); open(os.path.join(d, '$first.json'), 'w').write(b.item_bytes(t)[:-2] + ',' + b.item_bytes(t)[1:])"
-bad "an item with no ord" \
-  "t = b.read_item(os.path.join(d, '$first.json')); t.pop('ord'); open(os.path.join(d, '$first.json'), 'w').write(b.item_bytes(t))"
-echo "check: catches a wrong name, a repeated id, another layout, two tasks in a file, a missing ord"
+echo "check: catches a wrong name, a repeated id, another layout, two tasks in a file"
+
+# ---- an item written with no ord goes last, and nothing else breaks ----
+# (an agent adding an item will forget `ord`; one did on 2026-12-13. That must
+# cost the item its place in the order, not cost everyone else the board.)
+rm -rf "$T/noord"; cp -r "$T/items" "$T/noord"
+python3 - "$R/tools" "$T/noord" "$first" <<'PYNO' || fail "no ord: could not write the item"
+import os, sys
+sys.path.insert(0, sys.argv[1])
+d, first = sys.argv[2], sys.argv[3]
+b = __import__("board")
+t = b.read_item(os.path.join(d, first + ".json"))
+t.pop(b.ORD)
+open(os.path.join(d, first + ".json"), "w").write(b.item_bytes(t))
+PYNO
+py check "$T/noord" > "$T/noord.out" 2>&1 || fail "no ord: check failed: $(cat "$T/noord.out")"
+grep -q "note: $first: no 'ord'" "$T/noord.out" || fail "no ord: check said nothing: $(cat "$T/noord.out")"
+py assemble "$T/noord" "$T/noord.json" || fail "no ord: the board does not assemble"
+python3 - "$T/noord.json" "$first" <<'PYNO' || fail "no ord: the item is not last"
+import json, sys
+t = json.load(open(sys.argv[1], encoding="utf-8"))
+assert t[-1]["id"] == sys.argv[2], "last is %r" % t[-1]["id"]
+assert len(t) == len({x["id"] for x in t}), "ids repeated"
+PYNO
+echo "no ord: the item goes last, check notes it, the board still assembles"
 
 # ---- the rendered board does not change ----
 RM=${RENDER_MAP:-$HOME/.claude/skills/verified-fleet/render_map.py}

@@ -1,0 +1,20 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-forge-files-null",
+  "title": "forge files answers {\"files\":null} with exit 0 when main has no flattening, and forge conflicts answers {\"conflicts\":[]} at the same time",
+  "owner": "",
+  "state": "todo",
+  "blocked_on": "",
+  "dep": [
+   "C27-R-show-conflict"
+  ],
+  "crit": false,
+  "done_when": "the forge's two read commands either answer the question or fail, and do not report an unreadable main as an empty or null one.",
+  "detail": "tests 2026-12-13, found beside C27-R-show-conflict and left for whoever owns the forge, because it is their area and the fix is a judgement about the JSON contract rather than an outright bug like `show`'s was. On a main with a tree conflict, measured on head: `mochi forge files` answers `{\"files\":null}` and exits 0, and `mochi forge conflicts` answers `{\"conflicts\":[]}` while `mochi conflicts` reports the tree conflict and exits 4. So the two forge reads describe a wholly unreadable main as one with no files and no conflicts. `null` is at least structurally distinguishable from a real answer, which is why this is not as sharp as `show` printing a string a caller reads as content, but a consumer that treats null or [] as 'nothing to do' will be silently wrong for as long as the conflict is open -- hours, on 2026-12-13. Note the agent_workflow_test already asserts `forge conflicts` answers `{\"conflicts\":[]}` in a DIFFERENT case (a re-created file's old inode, which is correct by Repo.mem_conflicts and conflicts_nil), so a fix has to keep that case answering [] while the no-flattening case says something else. Not touched here.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "",
+  "ord": 2310
+ }
+]

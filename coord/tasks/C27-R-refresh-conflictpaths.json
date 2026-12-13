@@ -1,0 +1,19 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-refresh-conflictpaths",
+  "title": "P6 remainder: share main files across conflict lists and index historical tree-conflict paths, proved equal",
+  "owner": "codex-s4p2",
+  "state": "done",
+  "blocked_on": "",
+  "dep": [
+   "C27-R-big-land"
+  ],
+  "crit": true,
+  "done_when": "The lead-assigned remaining conflictFilesH/conflictFilesLenientH and lastPathOf work is implemented with equal variants, one linked Repo.files call for the combined report, exact production-copy comparisons, unchanged old statements/Spec, standard axioms, no_sorry_text0, four integration suites passing and implementation included in this landing.",
+  "detail": "Lead-directed takeover from P6. Parent C27-R-refreshcost retains its broader whole-refresh latency goal and stays active. This item records only the completed enumeration fix, avoiding a false broader completion. headConflictPaths shares Repo.files through conflictsHFiles and both existing V helpers; historical lastLocMap/lastPathM preserves moves, removals, duplicates and exact fuel. refreshOnFHKShared/refreshOnFIKShared retain792 and survive later RefreshReads substitutions with direct proved registrations. All22 unconditional equations, standard axioms only; 7619 old theorem statements and173 Spec definitions unchanged, meaning_exact true. Native four actual main prefixes699/705/704/804: mismatches0,4.52GiB peak. Clean804 file lists1021->698ms; dirty6995613->1433ms,70512665->2525ms. Full cold HTTP replies byte-identical and stores unchanged, both exit0, no total planning speedup demonstrated. Actual head839 rebuild/native/default/axioms/text0/TCB/ELF/board and four integrations PASS;60-edit crash suite clean. Integrated binary and exact data in coord/C27-R-refreshcost-evidence.json. No ItemsC.lean edit; concurrent824/827/831 preserved. || Final: fresh landing checkout from head843 preserves840 show-error and841 replan cache as well as824/827/831. All11 final checks PASS: native/default,22 standard-axiom reports, no_sorry_text0, TCB, linked one-Repo.files call, board and four integrations. Crash60 edits/62 attempts/2 kills/6 quiet checks; all acknowledgements present exactly once. Original1812-file manifest audit preserves all Spec files and every non-owned runtime file byte-for-byte. Final binary SHA256 847a2fe0e445eb99f552f00f98618ed73a00f719fa7beb55a3c6d822a8275e33. || Receipt: implementation847 landed CLEAN; source workspace s4-refresh-enum-land base847 verified clean. Documentation receipt only. Concurrent848 refreshlane ord repair resolved from fresh850: both item objects identical exceptord2330/2075; keep848 placement2075 and all evidence unchanged. Runtime source unchanged.",
+  "evidence": "coord/C27-R-refreshcost.md; coord/C27-R-refreshcost-evidence.json; tools/diag/c27-conflict-enum/README.md",
+  "ord": 2081,
+  "source_landing": 847
+ }
+]

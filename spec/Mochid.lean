@@ -1,3 +1,5 @@
+import Mochi.Remote.ReplanMemo
+import Mochi.Remote.ReplanReuse
 import Mochi.Foot.Guarded
 import Mochi.Remote.RdStart
 import Mochi.Disk.IndexB
@@ -271,6 +273,8 @@ structure Job where
   planMs : IO.Ref Nat
   /-- the commit lane's own phase times for the journal line (`queue_ms` and the rest) -/
   phase : IO.Ref String
+  /-- Request-local analysis; populated only by this job's capped planning child. -/
+  memo : IO.Ref Mochi.Impl.Agent.ReplanAlign.Memo
 
 /-- A request in flight, for its journal line (C27): its kind, when it started
 (monotonic ms), resident memory then and the most seen since (bytes, sampled
@@ -340,6 +344,12 @@ structure Daemon where
   held here so a planning attempt computes the very same plan off the lane -/
   plan : Option (List (ChangeId × List Flag)) → Option PreK → Option Mochi.Impl.Fast.TabI →
     Nat → ReqB → SnapT → Plan
+  /-- The same planner with exact-key retained analysis (`ReplanMemo.guarded_eq`). -/
+  planMemo : Mochi.Impl.Agent.ReplanAlign.Memo →
+    Option (List (ChangeId × List Flag)) → Option PreK → Option Mochi.Impl.Fast.TabI →
+    Nat → ReqB → SnapT → Plan × Mochi.Impl.Agent.ReplanAlign.Memo
+  /-- Diagnostic control: keep the same planner, but discard analysis after each attempt. -/
+  keepMemo : Bool
   /-- reads being computed: id ↦ when they started (monotonic ms) -/
   reading : IO.Ref (Std.HashMap Nat Nat)
   nextId : IO.Ref Nat
@@ -677,6 +687,28 @@ def planIn (d : Daemon) (f : Unit → Plan) : IO (Option (Except String Plan)) :
     logD "the planning child ended without a usable plan: a crash, a non-zero exit (the plan threw) or a short write; refused (NOT the memory cap, C27-R-childcap)"
     return some (.error "memory")
 
+/-- The existing capped transport, extended by a request-local analysis packet.
+`ReplanAlign.packet_roundtrip` preserves both components. Cache soundness comes
+from the empty constructor and `ReplanMemo.guarded_sound`, not from client data. -/
+def planInMemo (d : Daemon) (f : Unit → Plan × Mochi.Impl.Agent.ReplanAlign.Memo) :
+    IO (Option (Except String (Plan × Mochi.Impl.Agent.ReplanAlign.Memo))) := do
+  let (st, out) ← planChildRaw (fun _ =>
+    (Mochi.Impl.Agent.ReplanAlign.packetCodec.enc (f ())).toByteArray)
+    d.L.landMemBytes.toUInt64 (min d.L.landHardMs 4000000000).toUInt32
+  match st with
+  | 0 =>
+    match Mochi.Impl.Agent.ReplanAlign.packetCodec.decode out.toList with
+    | some p => return some (.ok p)
+    | none =>
+      logD "the planning child exited cleanly but its analysis packet did not decode; refused (not the memory cap)"
+      return some (.error "memory")
+  | 1 => return some (.error "time")
+  | 3 => return none
+  | 5 => return some (.error "memory")
+  | _ =>
+    logD "the planning child ended without a usable plan: a crash, a non-zero exit (the plan threw) or a short write; refused (NOT the memory cap, C27-R-childcap)"
+    return some (.error "memory")
+
 /-- The machine's next state from waiting state `s`, stepped with a plan already
 computed as a constant planner. This is `ParallelPlan.validatedWait`, and
 `validatedWait_eq` (from `waitStep_const`) says it is the state the real planner
@@ -878,25 +910,32 @@ def attemptOn (d : Daemon) (P : Pub) (job : Job) : IO Cand := do
   -- `conflicts`, `resolve` and refresh read the snapshot's flags table (`planOnGI_itemsC`)
   let rows ← if usesRows job.req then withRows d P else pure none
   let a2 ← IO.monoMsNow
-  let planner := d.plan rows P.kept P.tab
+  let memo ← job.memo.get
+  let planner := d.planMemo memo rows P.kept P.tab
   let req := prepReq P.S job.reqB
   let a3 ← IO.monoMsNow
   let f := fun (_ : Unit) => planner job.now req P.S
   let r ← if d.child then
       -- C27-D-overcap: planned in a child, so a plan past a cap ends the child alone
-      match ← planIn d f with
-      | some (.ok p) => pure (Cand.plan P.gen req p)
+      match ← planInMemo d f with
+      | some (.ok (p, m)) =>
+        job.memo.set (if d.keepMemo then m else [])
+        pure (Cand.plan P.gen req p)
       | some (.error what) => pure (Cand.capped what)
       | none => pure Cand.unplanned
     else
-      pure (Cand.plan P.gen req (f ()))
+      let (p, m) := f ()
+      job.memo.set (if d.keepMemo then m else [])
+      pure (Cand.plan P.gen req p)
+  let memoOut ← job.memo.get
+  let memoHits := memoOut.countP fun e => memo.any fun q => decide (e.input = q.input)
   let a4 ← IO.monoMsNow
   -- C27-R-itemscost: which branch a refresh took, so a slow one is readable
   -- (`Remote.refreshBranch`); `-` for every other kind of request.
   let branch := match r with
     | .plan _ _ p => if reqKind job.req == "agent:refresh" then Mochi.Remote.refreshBranch p else "-"
     | _ => "-"
-  logD s!"attempt kind={reqKind job.req} ws={reqWs job.req} gen={P.gen} gate_ms={a1 - a0} rows_ms={a2 - a1} prep_ms={a3 - a2} plan_ms={a4 - a3} branch={branch} where={if d.child then "child" else "process"}"
+  logD s!"attempt kind={reqKind job.req} ws={reqWs job.req} gen={P.gen} gate_ms={a1 - a0} rows_ms={a2 - a1} prep_ms={a3 - a2} plan_ms={a4 - a3} branch={branch} memo_in={memo.length} memo_out={memoOut.length} memo_common_keys={memoHits} where={if d.child then "child" else "process"}"
   return r
 
 /-- `attemptOn` with its row in `d.attempts`, so the watchdog's time and memory caps
@@ -1438,7 +1477,8 @@ def handle (d : Daemon) (c : TCP.Socket.Client) : IO Unit := do
           let cand : IO.Promise Cand ← IO.Promise.new
           let planMs ← IO.mkRef (0 : Nat)
           let phase ← IO.mkRef ""
-          let job : Job := ⟨← wallMs, req, reqB, rt, ← IO.monoMsNow, p, pathRef, cand, planMs, phase⟩
+          let memo ← IO.mkRef ([] : Mochi.Impl.Agent.ReplanAlign.Memo)
+          let job : Job := ⟨← wallMs, req, reqB, rt, ← IO.monoMsNow, p, pathRef, cand, planMs, phase, memo⟩
           -- C27-R-readlane: a request that writes nothing commutes with the commit
           -- order (`ReadLane.readOnly_outside_commit`), so it is answered from the
           -- bundle it pinned and never takes a ticket. This is what stops a
@@ -1643,7 +1683,10 @@ def serve (args : List String) : IO UInt32 := do
   let pool ← IO.mkRef (max 1 (fixedPool.getD 1))
   let plan := fun rows kept tab now req S =>
     Mochi.Remote.RepairGate.guardB req S (mkOfResolveCT prov rows kept tab now req S)
-  let d : Daemon := { repairRefusals, L := limitsOf args, tok := tok, load, snap, jobs, attempts, child, pub, nextGen, rowsAt, rowsM, nextAttempt, pool, running, plan, reading, nextId, active, rix, flat, bix, bixg, prov, flags, kept, tab, writeLane }
+  let planMemo := fun memo rows kept tab now req S =>
+    Mochi.Remote.ReplanMemo.guarded memo prov rows kept tab now req S
+  let keepMemo := !args.contains "--no-replan-reuse"
+  let d : Daemon := { repairRefusals, L := limitsOf args, tok := tok, load, snap, jobs, attempts, child, pub, nextGen, rowsAt, rowsM, nextAttempt, pool, running, plan, planMemo, keepMemo, reading, nextId, active, rix, flat, bix, bixg, prov, flags, kept, tab, writeLane }
   let bootStart ← IO.monoMsNow
   let _ ← IO.asTask (prio := .dedicated) do
     let initial ← bootArraysFromFiles
@@ -2047,7 +2090,7 @@ def newFootJob (reqB : ReqB) (rt : Http.Route) : IO Job := do
   let cand ← IO.Promise.new
   cand.resolve .unplanned
   return ⟨← wallMs, reqB.light, reqB, rt, ← IO.monoMsNow, answer,
-    ← IO.mkRef "footprint", cand, ← IO.mkRef 0, ← IO.mkRef ""⟩
+    ← IO.mkRef "footprint", cand, ← IO.mkRef 0, ← IO.mkRef "", ← IO.mkRef []⟩
 
 /-- HTTP parsing, authorization, admission and text rejection reuse the
 production shell's existing functions. -/
@@ -2165,7 +2208,10 @@ def newFootDaemon (args : List String) : IO Daemon := do
   let pool ← IO.mkRef (max 1 (fixedPool.getD 1))
   let plan := fun rows kept tab now req S =>
     Mochi.Remote.RepairGate.guardB req S (mkOfResolveCT prov rows kept tab now req S)
-  let d : Daemon := { repairRefusals, L := limitsOf args, tok := tok, load, snap, jobs, attempts, child, pub, nextGen, rowsAt, rowsM, nextAttempt, pool, running, plan, reading, nextId, active, rix, flat, bix, bixg, prov, flags, kept, tab, writeLane }
+  let planMemo := fun memo rows kept tab now req S =>
+    Mochi.Remote.ReplanMemo.guarded memo prov rows kept tab now req S
+  let keepMemo := !args.contains "--no-replan-reuse"
+  let d : Daemon := { repairRefusals, L := limitsOf args, tok := tok, load, snap, jobs, attempts, child, pub, nextGen, rowsAt, rowsM, nextAttempt, pool, running, plan, planMemo, keepMemo, reading, nextId, active, rix, flat, bix, bixg, prov, flags, kept, tab, writeLane }
   return {d with L := limitsForPool args (← pool.get)}
 
 /-- Opt-in mapped daemon. Recovery precedes every mapping, and the store

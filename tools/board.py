@@ -23,7 +23,7 @@ field changed on both sides is a conflict naming the task and the field
 The order. The board's order carries meaning (groups, and "Past milestones"
 last), so each item file keeps an `"ord"` integer, written last so the task's
 own fields keep their order and their bytes. `assemble` sorts by `(ord, id)`
-and drops `ord`, so **the assembled board is byte-for-byte the board the
+and drops `ord`; an item written without one goes last and `check` says so, so **the assembled board is byte-for-byte the board the
 dashboard, the renderer and the forge already read**. A shared order file
 would be a hot file again; `ord` is per item, and two agents choosing the same
 number is harmless (ties break by id).
@@ -143,18 +143,24 @@ def split(board_path, dirpath):
 
 
 def check(dirpath):
-    """What a landing cannot check for us: ids, file names, layout, order, round trip."""
+    """What a landing cannot check for us: ids, file names, layout, order, round trip.
+
+    A missing `ord` is a note, not a problem: the item simply goes last
+    (`load`), and a new item written without one must never stop the board
+    assembling for everyone else.
+    """
     items = load(dirpath)                      # ids unique, names match, layout exact
-    problems = []
+    problems, notes = [], []
     for t in items:
         if not ok_id(t.get("id")):
             problems.append("id %r is not a file name" % t.get("id"))
         if not isinstance(t.get(ORD), int):
-            problems.append("%s: no integer %r" % (t.get("id"), ORD))
+            notes.append("%s: no %r, so it goes last; add one to place it"
+                         % (t.get("id"), ORD))
     b = board_bytes(assemble(dirpath))
     if json.loads(b) != [{k: v for k, v in t.items() if k != ORD} for t in items]:
         problems.append("the assembled board does not read back as its items")
-    return items, problems
+    return items, problems, notes
 
 
 def main(argv):
@@ -176,10 +182,12 @@ def main(argv):
         return 0
     if cmd == "check":
         try:
-            items, problems = check(argv[2])
+            items, problems, notes = check(argv[2])
         except ValueError as e:
             print("board: %s" % e)
             return 1
+        for n in notes:
+            print("board: note: %s" % n)
         for p in problems:
             print("board: %s" % p)
         if problems:

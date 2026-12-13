@@ -1,0 +1,19 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-refreshlane",
+  "title": "Refreshes cannot take the commit lane (a refresh reads main, and its plan carries a batch); the queue behind them is each refresh's commit invalidating the next one's finished plan",
+  "owner": "",
+  "state": "decide",
+  "blocked_on": "",
+  "dep": [
+   "C27-R-writelane"
+  ],
+  "crit": true,
+  "detail": "gates 2026-12-13, answering the lead's question: could refreshes behind a slow land take the lane too, since a refresh writes only its own workspace and not main? NO, ON TWO COUNTS, both measured on a single-head production copy (as production is: 0 merge-heads in its last 60 changes) with the lane on. (a) A REFRESH'S PLAN CARRIES A BATCH. The daemon says so itself now: 'a request (agent:refresh) has its plan but it writes (plan), so it keeps its place in the commit order'. `Agent.refresh_store` proves the refresh's effect on the STORE is either identity or exactly one mergeHeads, but over --remote the server also records the workspace's new base and files, and that is a batch. So `Cand.appendsNothing` is false and the lane will not bring it forward -- correctly. (b) EVEN IF IT WERE BATCHLESS IT WOULD BE UNSOUND BEHIND A LAND. A refresh READS main -- putting main into the workspace is the whole point -- so a land ahead of it writes what it reads: WriteLane.FpDisjoint fails on exactly the clause (`ansR`) that makes an early answer the serial answer. Bringing it forward would hand the agent a refresh against a main that has already moved, and its next resolve would be stale again. Self-defeating, not merely weaker. WHAT THE QUEUE ACTUALLY IS, and this is the useful part. Three refreshes of DIFFERENT workspaces behind a slow land, measured: all three planned in parallel at gen=1 (plan_ms 102.5, 103.9, 107.3 s). r1 committed; its batch advanced the generation to gen=2; r3's and r2's finished candidates were then stale and each REPLANNED at gen=2 (replan_ms 112.0 s and 101.9 s). Totals 105.5, 219.7, 321.9 s -- a staircase of one whole extra plan per refresh. That is the refresh queue the lead sees on production (17 since 11:14 ET, median wait 53.6 s, max 128 s). THE FIX THAT FOLLOWS, and it needs a decision because it touches the lane's publication rule: a refresh's batch writes a workspace record and, in `refresh_store`'s identity case, leaves main's snapshot untouched -- yet `.deliver` publishes a new bundle whenever `p.batch.isSome`, which bumps the generation and invalidates every candidate planned on the old one. A batch that does not change the published snapshot should not advance the generation. The daemon already has the witness it needs: the lane's `agrees` test compares the snapshot's log size, and an unchanged store has an unchanged log size, so such a bundle still describes the waiting state. Expected effect on the measurement above: 219.7 s and 321.9 s fall to about 108 s and 103 s -- each refresh waiting only for its own plan, which is exactly what the write lane achieved for workspace-new. Not implemented: it changes when the daemon publishes, which is the premise of 671's `validatedWait_eq`, so it wants the lead's go and a proof that an unchanged snapshot keeps that premise. Harness: .worker/c27-gates/bin/refreshlane.sh on the Framework.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "",
+  "ord": 2075
+ }
+]

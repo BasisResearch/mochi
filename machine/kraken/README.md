@@ -892,6 +892,120 @@ ABI/bindings, live mapping/class memory, caller stack/TLS and ownership remain
 explicit. Whole-constructor resource composition, error factories and the opaque
 FFI interpretation remain pending. The shim stays in the TCB.
 
+`ErrorIOResources.lean` fetches the error heartbeat, allocation, result header,
+canary and caller return. `ErrorFootprintResources.lean` selects one actual live
+error footprint and retains its representation across those stores. It proves
+the existing `ErrorWithFootprint` interpretation for that witness. The older
+universal-footprint continuation includes footprints that leave no room for a
+fresh nonempty allocation. The fetched physical wrapper carries a selected
+footprint with sufficient allocator resources and proves the original result
+predicate. Existing definitions and theorem statements are preserved.
+
+`DecodeErrorResources.lean` composes the actual decoder CALL, native return,
+error-pointer publication and error IO suffix in twenty-two modeled steps.
+`ErrorRouteResources.lean` fetches the open-error, mmap-error and ENOMEM argument
+moves and backward jumps. Current Linux images require 229 artifact reports,
+including twenty-four-step open-error and twenty-five-step mmap/ENOMEM returns,
+every-prefix safety and final-state witnesses. These instances use the selected
+physical footprint and derive every C instruction equation from the complete
+ELF. Native decoder/allocation/heartbeat ABI and bindings, selected memory and
+stack/TLS, finite availability and represented-error frame stability are explicit.
+Whole-constructor resource composition and the opaque FFI interpretation remain
+pending. The shim stays in the TCB.
+
+`CleanupCallResources.lean`, `LocateCloseResources.lean` and
+`PreparedErrorResources.lean` derive native close/free argument preparation,
+errno location/capture and decoder argument moves from the complete ELF.
+The physical cleanup records select the later decoder footprint. Their actual
+image instances execute descriptor closure and the ENOMEM return in twenty-eight
+modeled steps, fstat-error cleanup in thirty, and mmap-error query/close/free
+cleanup in thirty-four. Map release and its saved errno are also checked in a
+twenty-eight-step suffix. Each path preserves the original represented-error IO
+postcondition, caller frame and external world, with every-prefix safety and a
+final-state witness. Current Linux images require 272 artifact reports.
+
+Native close/free/errno/decoder/heartbeat/allocation ABI and bindings, live
+availability, selected memory/stack/TLS and error-representation frame stability
+remain explicit. Whole-constructor resource composition and the opaque FFI
+interpretation remain pending. The existing tiny-header proof uses the added
+`fetchH` word zero-extension decoder. Joining that header window to the mixed
+fetched CPU is a remaining composition obligation. The shim stays in the TCB.
+
+`HeaderCpu.lean` composes the existing ordinary and word-extension scalar
+decoders at the checked header windows, retaining the previous fetched shim
+CPU elsewhere. `HeaderSelectors.lean` proves the ordinary/tiny windows disjoint.
+`HeaderCopyResources.lean` derives the original bounded header-copy inputs from
+complete ELF slices and nine physical RAM/ownership resources. The current image
+instances execute every positive header count from one through sixteen and reach
+descriptor close in at most twenty-one modeled steps, preserving the exact copied
+bytes and original `HeaderCopyResult` frame. Completion, every-prefix safety and
+final-state witnesses run in that fixed composed CPU. Current Linux images require
+296 artifact reports. The generic adapter reuses the existing copy statement and
+keeps the emitted C instructions as fetched operations.
+
+`HeaderCloseWindow.lean` proves that the existing successful close/IO suffix
+keeps its original fetched CPU effects. `IOTarget.lean` and
+`IOHeaderResources.lean` transport the previously realized physical IO suffix into
+the composed CPU. Linked native allocation and heartbeat entries are proved
+disjoint from every header window under relocation. Its twenty-step represented
+IO-object return has completion, every-prefix safety and a final-state witness
+in that CPU.
+
+Joining the remaining nonheader native/resource builders into this composed CPU,
+completing the whole physical constructor and connecting the opaque FFI
+interpretation remain pending. Native ABI and physical resource assumptions remain explicit. The shim
+stays in the TCB.
+
+`HeaderScope.lean` proves that every selected header point lies in the checked
+ELF constructor symbol. Excluding native overrides on C therefore preserves
+every native action in the composed CPU. The suffix adapters retain the existing
+external-object, heartbeat, class and close inputs, with their original successful
+postconditions. `HeaderVexResources.lean` and `HeaderPrepareResources.lean` carry
+physical pointer/header storage and native continuations. Their image instances
+fetch the pointer store and bounded count, execute every positive header count
+from one through sixteen, and continue through descriptor close, class load,
+heartbeats, allocations, result stores, canary and original caller return. The
+original represented mapping/IO result holds in at most sixty-two modeled steps,
+with every-prefix safety and a final-state witness in the same composed CPU.
+Current Linux images require 312 artifact reports.
+
+Native ABI and finite availability, selected RAM and protected text, caller
+stack/TLS and physical pointer/header resources remain explicit. Joining the
+remaining constructor prefix and error paths into this CPU and connecting the
+opaque FFI interpretation remain pending. The shim stays in the TCB.
+
+`HeaderPrefixCpu.lean` derives unchanged constructor-prefix effects and preserves
+selected external actions in the composed header CPU. `MmapHeaderInputs.lean`
+and `MmapDispatchInputs.lean` derive both actual mmap outcomes from physical
+resources in that CPU. The error adapters preserve allocation and heartbeat
+bindings, original caller stack/TLS and the complete error IO return. The chosen
+error footprint survives decoder publication and the original twenty-two-step
+represented-error return. All three image-level paths have every-prefix safety
+and final-state witnesses. Current Linux images require 324 artifact reports.
+
+The normal gate checks the exact-flags shared shim and the recorded local795
+daemon. Native ABI, finite availability, selected RAM/protected text, caller
+stack/TLS and representation stability remain explicit. Whole-constructor
+resource composition and the opaque FFI interpretation remain pending. A deployed
+binary has not been captured. The shim stays in the TCB.
+
+`HeaderOffsetCpu.lean`, `CleanupHeaderResources.lean` and `ErrorRouteHeader.lean`
+derive unchanged effects for every emitted error route, descriptor close, errno
+query/capture and map release in the composed CPU. Their ELF instances retain
+the original represented-error postconditions in twenty-four through thirty-four
+modeled steps. `MmapPhaseReturns.lean` joins physical continuations with mmap
+classification. Its image-level instance derives the success and failure code
+from the complete ELF and proves the original mapping-or-represented-error phase
+result, every-prefix safety and final-state witnesses. The native binding bundles
+contain ABI/address facts for the physical resources. Current Linux images require
+365 artifact reports.
+
+The code/ABI boundary retains the explicit native contracts, finite availability,
+selected RAM/protected text, caller stack/TLS and error-footprint stability.
+Whole-constructor prefix composition and the opaque FFI interpretation remain
+pending. Tests cover the exact-flags shared shim and recorded local 795 daemon.
+A deployed binary has not been captured. The shim stays in the TCB.
+
 `IOSuccess.lean` collects the existing IO suffix code, standard runtime,
 caller and live-resource premises in `IOFinishInputs`. Its completion proof
 instantiates the earlier twenty-step suffix with the existing selected-memory

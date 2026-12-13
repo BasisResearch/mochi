@@ -423,6 +423,25 @@ texts and the merged board gets its newline back; `readBoard` and its statements
 unchanged. `tools/board_land_test.sh` case `nonl` (fails on the previous binaries).
 
 ### One file per item (C27-R-boardsplit, claude-s4p8, 2026-12-11)
+**2026-12-13: the switch landed as 827, and it raced.** Four board edits
+landed from bases that still had the single file (824 codex-s4p3, 825 and 829
+gates, 831 codex-land-profile). A landing that removes a path it has not seen
+edited drops those lines, so Mochi raised `F1518033 dropped edits`, whose
+settlement -- "put them back into `coord/tasks.json`" -- names a path the
+migration deletes. Changes 833 and 837 put 824's and 825's lines back into the
+item files (the assembled board was then byte for byte the board as 826 left
+it), which does not settle the conflict, and by then 829 and 831 had dropped
+too. The owners have since re-applied all four into the item files themselves
+(`C27-S4-P0`, `C27-R-writelane`, `C27-R-childcap`, `C27-R-land-profile` all
+carry their text on main, re-worded in two cases), so **no board content is
+lost**; what is left is the open marker. A dropped-edits conflict on a path
+that main no longer has cannot be settled by any resolve, because every
+settlement writes that path: that is a daemon gap, and it is on the board as
+`C27-R-dropped-gone` for mochid2. The lesson for the next migration that
+removes a shared file: it needs a window in which no agent holds an unlanded
+edit to it, or a daemon rule that lets the lines be settled under their new
+paths.
+
 
 Root cause of the evening's freeze: every agent edits the board, so
 `coord/tasks.json` was the one path the whole fleet wrote. The typed merge

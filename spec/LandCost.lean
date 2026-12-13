@@ -1,3 +1,5 @@
+import C27LandReadsBaseline
+import Mochi.Hot.DeclReadsIndex
 import Mochi.Hot.LandHB
 import Mochi.Hot.ThunkedI
 import Mochi.Hot.ThunkedK
@@ -96,6 +98,47 @@ def main (args : List String) : IO Unit := do
     let r ← IO.ofExcept (reportDataOnH st2 ix st.nextChange)
     IO.println s!"flags={r.2.2.flags.length} stale={r.2.2.staleBy.length} conflicts={r.2.2.conflicts.length}"
     return r
+  if mode == "replycompare" then
+    let run (label : String) (original : Bool) := timed label fun _ => do
+      let acts := if original then
+        C27LandBaseline.reply inp true "profile" "ws/prof" st.nextChange
+          (fun _ _ _ _ => ([],[],exitOk)) pr.2 false (.ok report)
+        else landReplyOfO inp true "profile" "ws/prof" st.nextChange
+          (fun _ _ _ _ => ([],[],exitOk)) pr.2 false (.ok report)
+      forceActs acts
+      return acts
+    let before ← run "reply: original compiled reader" true
+    let after ← run "reply: indexed reader" false
+    let repeated ← run "reply: original compiled reader (repeat)" true
+    let enc := (Codec.list Mochi.Remote.C.action).enc
+    let b := enc (sa ++ before)
+    let a := enc (sa ++ after)
+    let r := enc (sa ++ repeated)
+    let mismatches := if b == a && b == r then 0 else 1
+    IO.println s!"actions-bytes={a.length} mismatches {mismatches}"
+    unless mismatches == 0 do throw (IO.userError "landing replies differ")
+    if let some out := args[4]? then
+      IO.FS.writeBinFile (System.FilePath.mk out) a.toByteArray
+      IO.FS.writeBinFile (System.FilePath.mk (out++".before")) b.toByteArray
+    return
+  if mode == "readers" then
+    let c := report.2.1
+    let S := Mochi.Forge.Thin.storeOfT st2
+    let P := inPastQ st2 c.id (pastQ st2 (ordOK st2) c.id)
+    let old ← timed "declReads: original compiled reader" fun _ => do
+      let sp := spanTabH st2 S c P
+      let rs := C27LandBaseline.reads (st2.changeView c.id) c (spanWith sp)
+      IO.println s!"reads={rs.length} forced={rs.foldl (fun n x => n+x.1+x.2.utf8ByteSize) 0}"
+      return rs
+    let indexed ← timed "declReads: indexed reader" fun _ => do
+      let sp := spanTabH st2 S c P
+      let rs := declReadsIndexed (st2.changeView c.id) c (spanWith sp)
+      IO.println s!"reads={rs.length} forced={rs.foldl (fun n x => n+x.1+x.2.utf8ByteSize) 0}"
+      return rs
+    let mismatches := if old == indexed then 0 else 1
+    IO.println s!"mismatches {mismatches}"
+    unless mismatches == 0 do throw (IO.userError "declaration readers differ")
+    return
   if mode == "replyparts" || mode == "declparts" || mode == "spanparts" then
     let c := report.2.1
     let r := report.2.2

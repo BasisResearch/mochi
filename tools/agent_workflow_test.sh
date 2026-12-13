@@ -265,6 +265,41 @@ run $M resolve $ids --workspace fresh; code 0
 run $M conflicts; code 0
 run $M show o.py; has "$out" 'def one'; has "$out" 'def two'; has "$out" 'def three'
 cd ..
+# A tree conflict leaves main with no single flattening, so no path has content:
+# `show` must fail and say so, not print it where a caller reads the file's
+# bytes. The shape is 699's, the incident that blocked the fleet: a workspace
+# that never refreshed is handed a file by a byte copy from a newer one, so it
+# creates a second inode at a path main already has -- and ONE such conflict
+# makes EVERY path on main unreadable, which is the damage worth a loud exit.
+mkdir -p "$T/tc/src" && cd "$T/tc"
+printf 'base\n' > src/a.txt
+run $M init; run $M snapshot --agent setup src
+for w in a b; do run $M workspace new $w --base 1; code 0; done
+printf 'hello\n' > ws/a/x.txt; run $M land a; code 0
+cp ws/a/x.txt ws/b/x.txt      # the rule this breaks: never byte-copy between workspaces
+run $M land b; code 3; has "$out" "conflicted: (the directory tree)"
+run $M conflicts; code 4; has "$out" "tree conflict: x.txt"
+# 699's signature: two entries at the one path (ids are inodes, so count them)
+[ "$(printf '%s\n' "$out" | grep -c 'tree conflict: x.txt')" = 2 ] ||
+  fail "expected two entries at x.txt: $out"
+# an unrelated path, the blast radius: the failure is loud and stdout stays empty
+run $M show a.txt; code 1
+[ -z "$out" ] || fail "show wrote '$out' to stdout for a main with no flattening"
+e=$($M show a.txt 2>&1 >/dev/null) || true   # it exits 1 now, which is the point
+case "$e" in *"CONFLICT in the tree"*) ;; *) fail "show did not say why on stderr: $e" ;; esac
+run $M show; code 1           # the file listing cannot be answered either
+# and it is recoverable: keep one entry, resolve, main reads again
+run $M workspace new fix --base head; code 0
+ls ws/fix | grep -q '^x.txt~F' || fail "no second entry for the tree conflict"
+for f in ws/fix/x.txt~F*; do rm -- "$f"; done
+ids=$($M conflicts --json | python3 -c 'import json,sys; print(" ".join(json.load(sys.stdin)["open"]))')
+run $M resolve $ids --workspace fix; code 0
+run $M conflicts; code 0
+run $M show a.txt; code 0; has "$out" "base"
+run $M show x.txt; code 0; has "$out" "hello"
+cd ..
+echo "tree conflict: main unreadable, said loudly, recoverable: ok"
+
 # self-contained reports and `mochi refresh` (a fresh repository)
 mkdir -p "$T/rf/src" && cd "$T/rf"
 printf 'def a():\n    return 1\n\n\ndef b():\n    return 2\n' > src/lib.py
