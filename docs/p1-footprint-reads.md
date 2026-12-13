@@ -13,7 +13,8 @@ checked monotone-text fast path with an exact last-writer fallback.
 `prepareDiskAt_rdDisk` proves equality of the entire prepared reader, so
 per-object text caches used by the exhaustive check preserve every read.
 The reader retains mapped tables, small metadata and decoded-object cache
-data; it does not capture a loaded FState. No new axioms or compiler overrides.
+data; it does not capture a loaded FState. All compilation simplifications
+have proved equality; there are no new axioms or unproved compiler overrides.
 
 Build with at most six Lean threads, then run:
 
@@ -34,11 +35,36 @@ The optional `--query-memory COVE TABLES` diagnostic also materializes all
 full heads in the resident process. It peaked at 1,249,580 kB on Cove and
 fails the budget. Thus P1's field agreement and table-only residency do not
 establish the split's end-to-end daemon/request memory target. Integration
-must still avoid or fuse full root-head expansion; no impossibility claim
-is made about the present interface.
+must still reduce full line-head construction cost; the root-only profile
+peaks at 789,940 kB. No impossibility claim is made about the present interface.
 
 Final Cove validation: `mismatches 0` across 16,894 objects, 1,785 keys
 (including absent), 2,293,393 text reads, 16,894 stored hashes and 1,000
 absent hashes. Table-only resident peak: 708,528 kB. Separate loaded-oracle
 comparison peak: 5,641,120 kB. Statement gate: 7,031 existing theorems and
 173 spec definitions unchanged, meaning exact; standard axioms only.
+
+Fresh-head validation on 677 (2026-12-13) also passes: `mismatches 0`,
+with the same exhaustive counts, table-only peak 749,860 kB, separate oracle
+peak 5,679,252 kB and elapsed 5m33.62s. The checker honors `TMPDIR` for its
+prepared tables, so a full shared `/tmp` quota can be avoided with a private
+temporary directory. L669 was already resolved by 673.
+
+An equality-proved experiment removing the first-object cache still peaked
+at 1,249,520 kB when expanding every head. It was rejected and left out of
+the implementation; this result does not identify an interface limitation.
+
+Precomputing writer line IDs before constructing the line graph has an
+unconditional equality proof, but its native prototype peaked at
+1,285,012 kB. This experiment was also rejected and is not part of the
+reader. The measurements leave full line-head construction as followup
+work for the daemon integration.
+
+An allocator-only diagnostic using the installed jemalloc with zero dirty
+and muzzy decay peaked at 1,250,172 kB (1m40.24s), still over budget.
+No allocator or deployment change is included.
+
+The finishing change was refreshed onto head 683. Its three reader proof
+modules are byte-identical to the exhaustively checked head 677 sources.
+The rebase passes the same 7,265-theorem/173-definition statement gate,
+with exact meaning, plus the text and TCB checks.

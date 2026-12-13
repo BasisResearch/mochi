@@ -22,7 +22,8 @@ CPUWeight=1000
 IOWeight=1000
 RestartSec=1
 StandardError=journal
-# backstop above the per-landing cap (8 GiB growth while planning; Limits.landMemBytes)
+# install.sh replaces this fallback with 40% of box MemTotal, minimum 16 GiB.
+# Backstop above the per-landing cap (Limits.landMemBytes).
 MemoryMax=16G
 NoNewPrivileges=yes
 ProtectSystem=strict

@@ -592,3 +592,67 @@ remain part of the supplied hardware interpretation, with AVX or SSE2 support
 as applicable. The byte/objdump gate checks the emitted form in each ELF
 and rejects six independent changed instruction fields. Constructor wrapping
 and allocation composition remain pending.
+
+
+`external_vex_wrap_loaded` and `external_legacy_wrap_loaded` prove every
+instruction of the respective five- and six-instruction external-object
+wrapping blocks. The legacy form reads its class pointer from the saved
+stack word. Both install the exact reference-count/tag header, class
+pointer and native map pointer and retain selected outside RAM.
+`external_object_mapMemory` establishes the existing accessor `MapMemory`
+predicate from these fields and the retained native mapping and saved bytes.
+The byte gate checks each complete block and each instruction's independent
+objdump operands, including both lane orders, and rejects ten changed fields
+per ELF. Ordinary writable allocation storage, separation, a valid class
+pointer and the earlier mapping representation remain supplied. The
+allocator/heartbeat/guard sequence, IO wrapping composition, error paths,
+retry loop, once integration and whole-constructor statement remain pending.
+
+
+`class_scalar_load_loaded` proves the small layout's complete relocated
+class-pointer load. `class_vector_prefix_loaded` proves both instructions
+of the large layout, including its saved stack word. Both support every
+64-bit pointer and signed RIP displacement. The additional XMM-to-memory
+MOVQ model uses the existing eight-byte store and preserves the previous
+engine on rejection. The gate verifies the linked global and all instruction
+fields, with wrong-global, displacement and byte mutations rejected.
+Readable class-global RAM, writable stack storage and the SSE2 hardware
+interpretation remain supplied. Heartbeat and allocator composition remain
+pending.
+
+
+`object_alloc_call_loaded` composes the real object-size move, CALL and
+existing aligned allocator contract in three steps. The external and IO
+guards consume that contract's nonnull result, deriving their code RAM
+from the CALL and allocator frames. The exact normal guard effects retain
+all pointer bits and account for undefined AF. `heartbeat_call_loaded`
+composes the real CALL with a finite normal runtime return, selected RAM,
+callee-saved registers and live resources. Its RAX is unrestricted.
+The gate checks both heartbeat and allocation CALL targets and both size
+moves and guards in each layout, including every changed byte and branch
+condition. These steps still supply the standard runtime contracts.
+The complete constructor remains in progress.
+
+
+`ConstructorStoreBridge.lean` composes both complete external-object
+wrapping proofs with the engine that also handles the class stack save.
+Its rejection proofs cover every emitted instruction boundary. The earlier
+theorem statements are preserved, and the bridge adds no hardware forms.
+
+
+`io_success_finish_loaded` composes all thirteen instructions from the
+success IO-result stores through the real jump, TLS canary check, saved
+register restoration and return. It returns the full IO pointer and exact
+final RAM. Its future code, canary and stack loads follow from the proved
+store frame and supplied owned windows. `ConstructorFrames.lean`
+preserves the existing `MapMemory` across retained RAM. The return proof
+reuses `OpenSavedStack.lean` to transport the saved caller resources. The gate checks both short jumps and their epilogue targets
+and rejects every changed jump byte. The allocator connection and the
+complete constructor remain pending.
+
+
+`io_error_finish_loaded` proves the corresponding twelve-instruction
+error-result stores and direct normal epilogue. It retains tag one, the
+full error payload pointer and the exact final RAM while restoring the
+caller. It reuses the existing fetched stores, saved-stack frame and
+canary/return proofs and their byte gates.

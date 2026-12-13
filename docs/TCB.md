@@ -42,6 +42,8 @@ tools/wasm/uv_stubs.c
 tools/lake_imports.py
 tools/site/mochid/publish-clients.sh
 tools/site/mochid/deploy.sh
+tools/site/mochid/install.sh
+tools/site/mochid/memory-max.sh
 machine/kraken/MochiMmap/Decode.lean
 machine/kraken/MochiMmap/DecodeC.lean
 machine/kraken/MochiMmap/DecodeD.lean
@@ -1262,6 +1264,73 @@ Kraken operations. Each ELF's emitted form is independently byte/operand
 checked, with six changed-field negatives. These instruction assumptions
 follow Intel's MOVQ and PINSRB/PINSRD/PINSRQ descriptions. [Intel SDM volume 2B](https://cdrdv2-public.intel.com/858447/253667-088-sdm-vol-2b.pdf)
 
+`ConstructorFrames.lean` proves that retained external/native/mapped byte
+windows preserve the existing accessor `MapMemory`. The existing
+`OpenSavedStack.lean` frame transports the saved return resources.
+`IOFinish.lean` composes the complete thirteen-instruction success suffix.
+It installs both IO-result words, takes the emitted short jump, checks the
+saved TLS canary, restores the four saved registers and returns the full
+result pointer. `IOErrorFinish.lean` proves all twelve instructions of
+the corresponding error-result stores and direct normal epilogue, including
+tag one and the full error payload pointer. Every post-store jump,
+epilogue, canary and saved-stack load is derived from the IO store frame and supplied owned resources.
+The gate checks both short jumps, their precise epilogue targets and
+changed bytes, alongside the already-gated stores and full epilogue.
+Writable IO storage, separation, the valid caller return frame, matching
+TLS canary, executable code and hardware/runtime interpretation remain
+supplied. Allocation and whole-constructor composition remain pending.
+
+`ObjectAllocCode.lean` proves the actual 24-byte external and 16-byte IO
+allocation arguments, each fetched guard, and the size-move/CALL/runtime
+composition. The guards consume the existing `AllocAbiReturn` nonnull
+result. Their code RAM follows from the proved CALL store frame and
+allocator preservation of selected caller bytes. Both guards quantify
+over undefined AF and retain every pointer bit. `HeartbeatCall.lean`
+composes the actual CALL with a supplied finite normal heartbeat return,
+its System V frame and caller-selected live resources. RAX is unrestricted.
+The gate independently checks all four runtime CALL sites and targets in
+each ELF, both argument moves, both guard blocks and their branch targets,
+with wrong-runtime targets, every changed argument/guard byte and alternate
+branch conditions rejected. Standard runtime allocation and heartbeat
+availability, ordinary stack RAM and hardware/loader interpretation remain
+supplied. Full wrapping/IO/return composition and whole-entry completion
+remain pending.
+
+`ConstructorStore.lean` extends the mixed engine with the emitted SSE2
+XMM-to-memory MOVQ. The instruction writes the low qword through Kraken's
+ordinary eight-byte store, retaining every register, vector and flag.
+Rejection preserves the earlier engine through equality proofs. The
+hardware interpretation includes this SSE2 form and ordinary unaligned
+writable stack RAM. `ClassLoad.lean` proves both relocated class loads
+for every encoded signed displacement and full 64-bit class pointer. The
+large-layout two-instruction prefix also saves and reads back that exact
+word at RSP+8 while retaining selected outside RAM. The gate checks each
+load's exact map_class symbol, writable global width, ELF bytes, objdump
+boundary and operands, together with the emitted stack store. Wrong
+globals, changed displacements and every changed byte are rejected.
+The represented class word, readable global and writable stack remain
+supplied resources. These MOVQ forms follow Intel's instruction description.
+[Intel SDM volume 2B](https://cdrdv2-public.intel.com/858447/253667-088-sdm-vol-2b.pdf)
+
+`ConstructorStoreBridge.lean` proves rejection at every instruction
+boundary of both previously proved external-object wrappers and composes
+those complete proofs with the engine that also models the class stack
+save. The existing wrapping theorem statements and models are preserved.
+This bridge adds kernel-checked equality and completion proofs.
+
+`ExternalVexWrap.lean` and `ExternalLegacyWrap.lean` prove all five or six
+fetched instructions in the emitted external-object wrapping blocks.
+`PairWords.lean` proves each unsigned lane of the paired store and
+`ExternalObject.lean` proves the exact header, tag 254, class/native pointers
+and selected RAM preservation. Its `external_object_mapMemory` establishes
+the existing accessor representation from the retained native mapping and
+saved header bytes. The legacy class load uses the full saved word. Each
+complete block and every operand is checked against its ELF and objdump,
+with ten changed fields rejected per image. The existing valid writable
+heap, code/resource separation, class registry, stable mapping and hardware
+interpretations remain explicit. Allocation, heartbeat and guard
+composition and the whole constructor remain pending.
+
 The listed Kraken and `MochiMmap` model files define the assumed x86-64
 instruction, RAM and Lean runtime representation model. Their associated
 proofs are kernel-checked. Execution describes one thread over its stable,
@@ -1395,3 +1464,12 @@ proved equation between the two constants, so nothing is added to the TCB.
 | `Disk.floorCheck` | Refuses `workspace new` when `freeBytes` is below `MOCHI_DISK_FLOOR` (default 10 GB); an unreadable free space never refuses. |
 | `Disk.gc` | Per workspace: runs `mochi workspace status --json` (proved: `statusActs`) as a process; removes a clean workspace unused for the grace period with `mochi workspace rm`; for one with edits unused for `--idle` days removes only `.lake` directories, or (with `--discard-unlanded`) the workspace. Never removes one whose status it cannot read. Use is the newest modification time under it. |
 | `Disk.list`, `Disk.status` | Read `.mochi/events.jsonl` (folded by `Workspaces.rows`, pure) or a published `workspaces.json`; sum apparent file sizes. Print only. |
+
+The deploy installer and `tools/site/mochid/memory-max.sh` select the service's
+systemd memory ceiling from the target box's `MemTotal` (40%, at least 16 GiB),
+before reloading units. This OS configuration remains trusted shell. The default
+landing admission is selected after pool sizing in the already listed
+`spec/Mochid.lean`; the original `Limits`, admission and head-check definitions
+are unchanged. Its configuration equalities are kernel-checked, with no new
+assumptions. Memory/unit fixtures and scratch-daemon admission comparisons test
+the wiring.

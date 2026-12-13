@@ -1,3 +1,7 @@
+import MochiMmap.IOFinish
+import MochiMmap.ObjectAllocCode
+import MochiMmap.ClassLoad
+import MochiMmap.ExternalLegacyWrap
 import MochiMmap.ConstructorVector
 import MochiMmap.IOResultWords
 import MochiMmap.CloseRuntime
@@ -123,3 +127,20 @@ def main (args : List String) : IO Unit := do
   IO.FS.writeBinFile (dir / "io-result-error.bin") ⟨(ioResultWordsBytes true).toArray⟩
   IO.FS.writeBinFile (dir / "constructor-insert.bin") ⟨constructorInsertBytes.toArray⟩
   IO.FS.writeBinFile (dir / "constructor-load.bin") ⟨constructorLoadBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "external-header-value.bin") ⟨externalHeaderValueBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "external-header-store.bin") ⟨externalHeaderStoreBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "external-vex-store.bin") ⟨externalVexStoreBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "external-map-move.bin") ⟨externalMapMoveBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "external-unpack.bin") ⟨externalUnpackBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "external-legacy-store.bin") ⟨externalLegacyStoreBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "external-wrap-small.bin") ⟨externalVexWrapBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "external-wrap-large.bin") ⟨externalLegacyWrapBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "constructor-class-spill.bin") ⟨constructorClassSpillBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "object-alloc-args-external.bin") ⟨(objectAllocArgsBytes true).toArray⟩
+  IO.FS.writeBinFile (dir / "object-alloc-args-io.bin") ⟨(objectAllocArgsBytes false).toArray⟩
+  IO.FS.writeBinFile (dir / "external-alloc-guard-small.bin") ⟨(externalAllocGuardBytes false).toArray⟩
+  IO.FS.writeBinFile (dir / "external-alloc-guard-large.bin") ⟨(externalAllocGuardBytes true).toArray⟩
+  IO.FS.writeBinFile (dir / "io-alloc-guard-small.bin") ⟨(ioAllocGuardBytes false).toArray⟩
+  IO.FS.writeBinFile (dir / "io-alloc-guard-large.bin") ⟨(ioAllocGuardBytes true).toArray⟩
+  IO.FS.writeBinFile (dir / "io-success-jump-small.bin") ⟨(ioSuccessJumpBytes false).toArray⟩
+  IO.FS.writeBinFile (dir / "io-success-jump-large.bin") ⟨(ioSuccessJumpBytes true).toArray⟩

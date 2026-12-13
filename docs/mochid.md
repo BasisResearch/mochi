@@ -358,6 +358,32 @@ Status: **deployed** (`mochid.service` on the box). `tools/site/mochid/switch-da
 - **C27 M1: no reload while planning a landing.** A landing used to reload the store from its bytes for the snapshot, the merge, P4 and the report (15-19 GB each on Cove). `Agent.landCheckedOn` plans it on the daemon's loaded state and gets each next state by `FState.extend` of the batch (`afterOn`, checked to be whole frames, by `load_append`). `landCheckedOn_eq` and `runA_eq_runAF`: the same actions as `landChecked` whenever the state is the load of the bytes. The report still expands the store with every op's past, which on Cove passes 54 GB (board C27, M2).
 - **The token.** The daemon also checks the bearer token itself for the landing route, from a file named in the unit, in addition to Caddy. A local process on the box cannot use the reserved landing slots without the token either.
 
+### Capacity at deploy and boot (C27-R-planlane)
+
+`install.sh` (also called by `deploy-from-mochi.sh`) writes `mochid.service`'s
+`MemoryMax` as 40% of the target box's `/proc/meminfo` `MemTotal`, in bytes,
+rounded down, with a 16 GiB minimum. If `MemTotal` cannot be read, it keeps the
+16 GiB fallback. The generated value is logged before `daemon-reload`.
+A temporary `MemoryMax=48G` drop-in can be removed when deploying this change;
+other systemd overrides still take precedence. The source unit keeps its 16 GiB
+fallback for a manual installation.
+
+Once the store has loaded and the effective planning pool has been selected,
+landing admission defaults to `max 9 (4 * pool)`: pool 8 admits 32 landing
+requests, rather than 9. `--lands N` still overrides admission, including zero.
+The planning pool itself, connection/read limits and planning caps are unchanged.
+The ready line prints both pool and landing capacity. Connection admission still
+has its independent `--conns` bound (64 by default).
+
+`limitsForPool_admit` identifies the unchanged admission function with the
+selected limit, `limitsForPool_explicit` proves the old configuration is retained
+for an explicit override, and `limitsForPool_read` / `limitsForPool_head` preserve
+read admission and head checks. `tools/site/mochid/memory_test.sh` checks memory
+sizing and generated units. `tools/remote/capacity_test.py` checks actual HTTP
+admission, excess refusals, independent reads, slot release and explicit overrides;
+its optional `--seed DIR --baseline MOCHID` mode compares full workspace-new
+reply bytes on private copies of a production store.
+
 ### Trusted (TCB additions, `docs/TCB.md`)
 
 - The accept loop, connection threads, deadlines and the watchdog. This includes reading resident memory from `/proc/self/statm`; on macOS there is no memory watchdog, only the time caps.

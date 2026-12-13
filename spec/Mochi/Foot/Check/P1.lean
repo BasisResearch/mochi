@@ -221,7 +221,8 @@ def main (args : List String) : IO UInt32 := do
   | [dir, ws] =>
     unless ← System.FilePath.pathExists ws do throw (IO.userError s!"workspace missing: {ws}")
     let exe := (← IO.appPath).toString
-    let out := s!"/tmp/footcheck-p1-{← IO.monoNanosNow}"
+    let tmp := (← IO.getEnv "TMPDIR").getD "/tmp"
+    let out := s!"{tmp}/footcheck-p1-{← IO.monoNanosNow}"
     try
       for mode in ["--prepare", "--footprint", "--compare"] do
         let child ← IO.Process.spawn {cmd := exe, args := #[mode, dir, out]}

@@ -39,6 +39,11 @@ chgrp mochi /var/www/mochi; chmod g+w /var/www/mochi
 # unit; installing the file does not enable it (the socket mode below stays as it was)
 for u in mochid.service mochid.socket mochid@.service mochid-project@.service mochi-mirror@.path mochi-mirror@.service \
     mochi-github-sync@.service mochi-github-sync@.timer; do install -m 644 "$D/$u" /etc/systemd/system/; done
+# C27-R-planlane: size the base unit here, on the target box, before reload.
+# A deploy calls this installer too; a temporary MemoryMax drop-in is unnecessary.
+memory_max=$(sh "$D/memory-max.sh")
+sed -i "s/^MemoryMax=.*/MemoryMax=$memory_max/" /etc/systemd/system/mochid.service
+echo "mochid.service: MemoryMax=$memory_max bytes (40% MemTotal, minimum 16 GiB)"
 systemctl daemon-reload
 # box hygiene (board C31-R3): fleet.slice, fleet-run, fleet-check.timer
 sh $SRC/tools/box/install-fleet.sh

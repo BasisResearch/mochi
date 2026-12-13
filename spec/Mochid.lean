@@ -1360,6 +1360,45 @@ def limitsOf (args : List String) : Limits :=
     readHardMs := (flagNat args "--read-hard-ms").getD L.readHardMs
     landHardMs := (flagNat args "--land-hard-ms").getD L.landHardMs
     landMemBytes := ((flagNat args "--land-mem-mb").map (· * 1024 * 1024)).getD L.landMemBytes }
+/-- Admission may queue four rounds of planning, with the old nine-slot floor.
+Explicit `--lands` remains an override, including zero. -/
+def limitsForPool (args : List String) (pool : Nat) : Mochi.Remote.Limits :=
+  { limitsOf args with lands := (flagNat args "--lands").getD (max 9 (4 * pool)) }
+
+/-- The original admission function is still used with the selected limit. -/
+theorem limitsForPool_admit (args : List String) (pool : Nat) (ld : Mochi.Remote.Load) :
+    Mochi.Remote.admit (limitsForPool args pool) ld .land =
+      if ld.lands < (flagNat args "--lands").getD (max 9 (4 * pool)) then
+        some { ld with lands := ld.lands + 1 } else none := by
+  rfl
+
+theorem limitsForPool_explicit {args : List String} {pool n : Nat}
+    (h : flagNat args "--lands" = some n) :
+    limitsForPool args pool = limitsOf args := by
+  simp only [limitsForPool, limitsOf, h, Option.getD_some]
+
+theorem limitsForPool_default {args : List String} {pool : Nat}
+    (h : flagNat args "--lands" = none) :
+    (limitsForPool args pool).lands = max 9 (4 * pool) := by
+  simp [limitsForPool, h]
+
+#guard (limitsForPool [] 1).lands == 9
+#guard (limitsForPool [] 2).lands == 9
+#guard (limitsForPool [] 8).lands == 32
+#guard (limitsForPool [] 32).lands == 128
+#guard (limitsForPool ["--lands", "2"] 8).lands == 2
+#guard (limitsForPool ["--lands", "0"] 8).lands == 0
+#guard (limitsForPool ["--conns", "99", "--lands", "2"] 8).conns == 99
+
+theorem limitsForPool_read (args : List String) (pool : Nat) (ld : Load) :
+    admit (limitsForPool args pool) ld .read = admit (limitsOf args) ld .read := by
+  rfl
+
+theorem limitsForPool_head (args : List String) (pool : Nat)
+    (tok : Option String) (h : Http.Head) :
+    checkHead (limitsForPool args pool) tok h = checkHead (limitsOf args) tok h := by
+  rfl
+
 def tokenFile (args : List String) : Option String :=
   match args.dropWhile (· != "--token-file") with
   | _ :: v :: _ => some v
@@ -1446,11 +1485,14 @@ def serve (args : List String) : IO UInt32 := do
       | none =>
         -- nothing to size against: one attempt, which is the request's own plan
         pure s!"1 (sized: no memory budget readable, {cpus} cpus from {cpuSrc})"
+  -- Size admission only after the effective pool is known. The worker keeps its
+  -- original limits: only `lands` differs, which is consumed by the accept loop.
+  let d := { d with L := limitsForPool args (← d.pool.get) }
   let _ ← IO.asTask (prio := .dedicated) (watchdog d)
   let srv ← TCP.Socket.Server.mk
   srv.bind (.v4 ⟨IPv4Addr.ofParts 127 0 0 1, (parsePort args).toUInt16⟩)
   srv.listen 1024
-  logD s!"ready on 127.0.0.1:{parsePort args} (boot {waited} ms; hot paths {if d.prov then "on behind the runtime checkers (--hot)" else "off: provenance not verified"}; planning {if d.child then "in children" else "in process"}, pool {poolWhy}, commit serial)"
+  logD s!"ready on 127.0.0.1:{parsePort args} (boot {waited} ms; hot paths {if d.prov then "on behind the runtime checkers (--hot)" else "off: provenance not verified"}; planning {if d.child then "in children" else "in process"}, pool {poolWhy}, lands {d.L.lands}, commit serial)"
   acceptLoop d srv
   unlockStore lock
   return 0

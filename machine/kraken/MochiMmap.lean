@@ -253,3 +253,20 @@ import MochiMmap.HeaderMapMemory
 import MochiMmap.CloseRuntime
 import MochiMmap.IOResultWords
 import MochiMmap.ConstructorVector
+import MochiMmap.PairWords
+import MochiMmap.ExternalObject
+import MochiMmap.ExternalVexWrap
+import MochiMmap.ExternalLegacyWrap
+
+import MochiMmap.ConstructorStore
+import MochiMmap.ClassLoad
+
+import MochiMmap.ObjectAllocCode
+import MochiMmap.HeartbeatCall
+
+import MochiMmap.ConstructorStoreBridge
+
+import MochiMmap.ConstructorFrames
+import MochiMmap.IOFinish
+
+import MochiMmap.IOErrorFinish

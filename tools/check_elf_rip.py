@@ -16,9 +16,11 @@ FORMS = {
     "finalizer": bytes.fromhex("48 8d 3d"),
     "class": bytes.fromhex("48 89 05"),
     "once": bytes.fromhex("48 8d 3d"),
+    "class-load": bytes.fromhex("48 8b 2d"),
+    "class-vector": bytes.fromhex("f3 0f 7e 05"),
 }
 
-DATA_WIDTHS = {"class": 8, "once": 4}
+DATA_WIDTHS = {"class": 8, "once": 4, "class-load": 8, "class-vector": 8}
 
 
 def reference_address(binary, symbol, kind):
@@ -65,20 +67,22 @@ def reference_address(binary, symbol, kind):
 
 def check_reference(binary, symbol, offset, kind, target_symbol):
     address, size = symbol_range(binary, symbol)
-    if not 0 <= offset <= size - 7:
+    opcode = FORMS[kind]
+    length = len(opcode) + 4
+    if not 0 <= offset <= size - length:
         raise ValueError("RIP-relative instruction extends beyond the sized symbol")
     address += offset
-    raw = linked_bytes(binary.read_bytes(), address, 7)
-    if raw[:3] != FORMS[kind]:
+    raw = linked_bytes(binary.read_bytes(), address, length)
+    if raw[:len(opcode)] != opcode:
         raise ValueError("RIP-relative opcode or register fields differ")
-    target = (address + 7 + struct.unpack_from("<i", raw, 3)[0]) % (1 << 64)
+    target = (address + length + struct.unpack_from("<i", raw, len(opcode))[0]) % (1 << 64)
     if target != reference_address(binary, target_symbol, kind):
         raise ValueError("RIP-relative displacement reaches a different symbol")
-    decoded, rows = disassembled_rows(binary, address, 7)
+    decoded, rows = disassembled_rows(binary, address, length)
     if decoded != raw or len(rows) != 1 or rows[0]["target"] is not None:
         raise ValueError("objdump disagrees with the RIP-relative instruction bytes")
     listing = tool_output("objdump", "-d", f"--start-address={address:#x}",
-                          f"--stop-address={address + 7:#x}", "--", binary)
+                          f"--stop-address={address + length:#x}", "--", binary)
     references = re.findall(r"#\s*([0-9a-fA-F]+) <([^>]+)>", listing)
     if [(int(value, 16), label) for value, label in references] != [(target, target_symbol)]:
         raise ValueError("objdump disagrees with the linked RIP-relative symbol")

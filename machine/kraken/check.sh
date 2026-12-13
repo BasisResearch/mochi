@@ -67,6 +67,78 @@ text = Path(sys.argv[1]).read_text()
 reports = re.findall(r"^'([^']+)' depends on axioms: \[([^\]]*)\]$", text, re.M)
 reports += [(name, '') for name in re.findall(r"^'([^']+)' does not depend on any axioms$", text, re.M)]
 expected = {
+    'Mochi.Machine.Mmap.io_error_finish_loaded',
+    'Mochi.Machine.Mmap.loadInt_window_frame',
+    'Mochi.Machine.Mmap.MapMemory.frame',
+    'Mochi.Machine.Mmap.io_success_jump_fetch',
+    'Mochi.Machine.Mmap.io_success_jump_loaded',
+    'Mochi.Machine.Mmap.io_success_jump_epilogue',
+    'Mochi.Machine.Mmap.io_success_finish_loaded',
+    'Mochi.Machine.Mmap.constructor_store_fetch_nonsecond',
+    'Mochi.Machine.Mmap.external_vex_store_reject',
+    'Mochi.Machine.Mmap.external_legacy_store_reject',
+    'Mochi.Machine.Mmap.external_vex_wrap_store_loaded',
+    'Mochi.Machine.Mmap.external_legacy_wrap_store_loaded',
+    'Mochi.Machine.Mmap.object_alloc_args_fetch',
+    'Mochi.Machine.Mmap.object_alloc_args_loaded',
+    'Mochi.Machine.Mmap.external_alloc_guard_fetch_0',
+    'Mochi.Machine.Mmap.external_alloc_guard_fetch_3',
+    'Mochi.Machine.Mmap.external_alloc_guard_fetch_6',
+    'Mochi.Machine.Mmap.external_alloc_guard_loaded',
+    'Mochi.Machine.Mmap.io_alloc_guard_fetch_0',
+    'Mochi.Machine.Mmap.io_alloc_guard_fetch_3',
+    'Mochi.Machine.Mmap.io_alloc_guard_loaded',
+    'Mochi.Machine.Mmap.object_alloc_call_loaded',
+    'Mochi.Machine.Mmap.AllocAbiReturn.nearCall_memory',
+    'Mochi.Machine.Mmap.AllocAbiReturn.nonnull_bits',
+    'Mochi.Machine.Mmap.external_alloc_guard_return',
+    'Mochi.Machine.Mmap.io_alloc_guard_return',
+    'Mochi.Machine.Mmap.heartbeat_call_loaded',
+    'Mochi.Machine.Mmap.stepConstructorStoreUsing_base',
+    'Mochi.Machine.Mmap.stepConstructorStoreUsing_store',
+    'Mochi.Machine.Mmap.constructor_class_spill_decodes',
+    'Mochi.Machine.Mmap.constructor_class_spill_fetch',
+    'Mochi.Machine.Mmap.constructor_class_spill_effect',
+    'Mochi.Machine.Mmap.constructor_store_aux_reject',
+    'Mochi.Machine.Mmap.constructor_store_fetch_nonprefix',
+    'Mochi.Machine.Mmap.stepConstructorStoreUsing_nonprefix',
+    'Mochi.Machine.Mmap.constructor_store_fetch_nonopcode',
+    'Mochi.Machine.Mmap.constructor_class_spill_loaded',
+    'Mochi.Machine.Mmap.class_vector_load_decodes',
+    'Mochi.Machine.Mmap.class_vector_load_fetch',
+    'Mochi.Machine.Mmap.class_vector_load_effect',
+    'Mochi.Machine.Mmap.class_vector_load_loaded',
+    'Mochi.Machine.Mmap.class_vector_prefix_loaded',
+    'Mochi.Machine.Mmap.class_scalar_load_decodes',
+    'Mochi.Machine.Mmap.class_scalar_load_fetch',
+    'Mochi.Machine.Mmap.class_scalar_load_loaded',
+    'Mochi.Machine.Mmap.pair_low_bytes',
+    'Mochi.Machine.Mmap.pair_high_bytes',
+    'Mochi.Machine.Mmap.pair_store_low',
+    'Mochi.Machine.Mmap.pair_store_high',
+    'Mochi.Machine.Mmap.external_object_header_bytes',
+    'Mochi.Machine.Mmap.external_object_fields',
+    'Mochi.Machine.Mmap.external_object_memory_frame',
+    'Mochi.Machine.Mmap.external_object_mapMemory',
+    'Mochi.Machine.Mmap.external_value_fetch',
+    'Mochi.Machine.Mmap.external_store_fetch',
+    'Mochi.Machine.Mmap.external_vex_store_fetch',
+    'Mochi.Machine.Mmap.external_vex_store_effect',
+    'Mochi.Machine.Mmap.constructor_scalar_48',
+    'Mochi.Machine.Mmap.constructor_existing_vex',
+    'Mochi.Machine.Mmap.external_vex_wrap_loaded',
+    'Mochi.Machine.Mmap.external_legacy_value_fetch',
+    'Mochi.Machine.Mmap.external_legacy_store_fetch',
+    'Mochi.Machine.Mmap.external_map_move_fetch',
+    'Mochi.Machine.Mmap.external_unpack_fetch',
+    'Mochi.Machine.Mmap.external_legacy_vector_store_fetch',
+    'Mochi.Machine.Mmap.external_map_move_effect',
+    'Mochi.Machine.Mmap.external_unpack_effect',
+    'Mochi.Machine.Mmap.external_legacy_store_effect',
+    'Mochi.Machine.Mmap.constructor_existing_legacy',
+    'Mochi.Machine.Mmap.legacy_xmm1_set',
+    'Mochi.Machine.Mmap.widen_take_word',
+    'Mochi.Machine.Mmap.external_legacy_wrap_loaded',
     'Mochi.Machine.Mmap.stepConstructorVectorUsing_base',
     'Mochi.Machine.Mmap.stepConstructorVectorUsing_constructor',
     'Mochi.Machine.Mmap.constructor_insert_decodes',
@@ -1125,6 +1197,230 @@ check_elf() {
     close_mmap_args_offset=659
     close_malloc_args_offset=722
   fi
+  if [[ "$prologue_variant" == large ]]; then
+    io_jump_offset=441
+  else
+    io_jump_offset=431
+  fi
+  python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" mochi_mmap_open \
+    "$out/io-success-jump-$prologue_variant.bin" --offset "$io_jump_offset" --prefix --objdump-json "$out/io-success-jump.json"
+  nice "$lake" env lean --run CrossCheck.lean "io_success_jump_$prologue_variant" "$out/io-success-jump.json"
+  python3 - "$out" "$prologue_variant" <<'PYNEG'
+import sys
+from pathlib import Path
+out = Path(sys.argv[1])
+original = (out / f'io-success-jump-{sys.argv[2]}.bin').read_bytes()
+for index in range(len(original)):
+    changed = bytearray(original)
+    changed[index] ^= 1
+    (out / f'io-success-jump-byte-{index}.bin').write_bytes(changed)
+PYNEG
+  for changed in "$out"/io-success-jump-byte-*.bin; do
+    if python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" mochi_mmap_open "$changed" \
+        --offset "$io_jump_offset" --prefix > "$out/io-success-jump-negative.log" 2>&1; then
+      echo 'changed IO-success jump byte was accepted' >&2
+      exit 1
+    fi
+  done
+  if [[ "$prologue_variant" == large ]]; then
+    object_alloc_sites='external 346 351 356
+io 405 410 415'
+    heartbeat_sites='341 400'
+  else
+    object_alloc_sites='external 339 344 349
+io 395 400 405'
+    heartbeat_sites='334 390'
+  fi
+  for offset in $heartbeat_sites; do
+    python3 "$repo/tools/check_elf_rel32.py" "$elf" mochi_mmap_open "$offset" lean_inc_heartbeat \
+      "$out/heartbeat-call.bin" "$out/heartbeat-call.json" --call
+    nice "$lake" env lean --run CrossCheck.lean heartbeat_call "$out/heartbeat-call.json" "$out/heartbeat-call.bin"
+    if python3 "$repo/tools/check_elf_rel32.py" "$elf" mochi_mmap_open "$offset" mi_malloc_small \
+        "$out/wrong-heartbeat-call.bin" "$out/wrong-heartbeat-call.json" --call \
+        > "$out/heartbeat-target-negative.log" 2>&1; then
+      echo 'heartbeat CALL to the wrong runtime was accepted' >&2
+      exit 1
+    fi
+  done
+  while read -r kind args_offset call_offset guard_offset; do
+    if [[ "$kind" == external ]]; then
+      guard_stem=external-alloc-guard
+      guard_mode=external_alloc_guard
+    else
+      guard_stem=io-alloc-guard
+      guard_mode=io_alloc_guard
+    fi
+    python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" mochi_mmap_open \
+      "$out/object-alloc-args-$kind.bin" --offset "$args_offset" --prefix --objdump-json "$out/object-args.json"
+    nice "$lake" env lean --run CrossCheck.lean "object_alloc_args_$kind" "$out/object-args.json"
+    python3 "$repo/tools/check_elf_rel32.py" "$elf" mochi_mmap_open "$call_offset" mi_malloc_small \
+      "$out/object-alloc-call.bin" "$out/object-alloc-call.json" --call
+    nice "$lake" env lean --run CrossCheck.lean object_alloc_call "$out/object-alloc-call.json" "$out/object-alloc-call.bin"
+    if python3 "$repo/tools/check_elf_rel32.py" "$elf" mochi_mmap_open "$call_offset" lean_inc_heartbeat \
+        "$out/wrong-object-call.bin" "$out/wrong-object-call.json" --call \
+        > "$out/object-call-target-negative.log" 2>&1; then
+      echo 'object allocation CALL to the wrong runtime was accepted' >&2
+      exit 1
+    fi
+    python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" mochi_mmap_open \
+      "$out/$guard_stem-$prologue_variant.bin" --offset "$guard_offset" --prefix --objdump-json "$out/object-guard.json"
+    nice "$lake" env lean --run CrossCheck.lean "${guard_mode}_$prologue_variant" "$out/object-guard.json"
+    python3 - "$out" "$kind" "$guard_stem" "$prologue_variant" <<'PYNEG'
+import sys
+from pathlib import Path
+out = Path(sys.argv[1])
+kind, guard_stem, variant = sys.argv[2:]
+for category, name in [('args', f'object-alloc-args-{kind}'), ('guard', f'{guard_stem}-{variant}')]:
+    original = (out / f'{name}.bin').read_bytes()
+    for index in range(len(original)):
+        changed = bytearray(original)
+        changed[index] ^= 1
+        (out / f'object-{kind}-{category}-byte-{index}.bin').write_bytes(changed)
+PYNEG
+    for changed in "$out"/object-"$kind"-args-byte-*.bin; do
+      if python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" mochi_mmap_open "$changed" \
+          --offset "$args_offset" --prefix > "$out/object-args-negative.log" 2>&1; then
+        echo 'changed raw object allocation argument was accepted' >&2
+        exit 1
+      fi
+    done
+    for changed in "$out"/object-"$kind"-guard-byte-*.bin; do
+      if python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" mochi_mmap_open "$changed" \
+          --offset "$guard_offset" --prefix > "$out/object-guard-negative.log" 2>&1; then
+        echo 'changed raw object allocation guard was accepted' >&2
+        exit 1
+      fi
+    done
+  done <<< "$object_alloc_sites"
+  if [[ "$prologue_variant" == large ]]; then
+    class_kind=class-vector
+    class_mode=class_vector_load
+  else
+    class_kind=class-load
+    class_mode=class_scalar_load
+  fi
+  python3 "$repo/tools/check_elf_rip.py" "$elf" mochi_mmap_open 327 "$class_kind" map_class \
+    "$out/class-load.bin" "$out/class-load.json"
+  nice "$lake" env lean --run CrossCheck.lean "$class_mode" "$out/class-load.json" "$out/class-load.bin"
+  if python3 "$repo/tools/check_elf_rip.py" "$elf" mochi_mmap_open 327 "$class_kind" map_once \
+      "$out/wrong-class-load.bin" "$out/wrong-class-load.json" > "$out/class-target-negative.log" 2>&1; then
+    echo 'class load to the wrong global was accepted' >&2
+    exit 1
+  fi
+  if [[ "$prologue_variant" == large ]]; then
+    python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" mochi_mmap_open \
+      "$out/constructor-class-spill.bin" --offset 335 --prefix --objdump-json "$out/class-spill.json"
+    nice "$lake" env lean --run CrossCheck.lean constructor_class_spill "$out/class-spill.json"
+  fi
+  python3 - "$out" "$elf" "$repo/tools" <<'PYNEG'
+import struct
+import sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[3])
+from check_elf_symbol_bytes import symbol_range
+out, binary = map(Path, sys.argv[1:3])
+original = (out / 'class-load.bin').read_bytes()
+for index in range(len(original)):
+    changed = bytearray(original)
+    changed[index] ^= 1
+    (out / f'class-load-byte-{index}.bin').write_bytes(changed)
+spill = (out / 'constructor-class-spill.bin').read_bytes()
+for index in range(len(spill)):
+    changed = bytearray(spill)
+    changed[index] ^= 1
+    (out / f'class-spill-byte-{index}.bin').write_bytes(changed)
+elf = bytearray(binary.read_bytes())
+address, _ = symbol_range(binary, 'mochi_mmap_open')
+address += 327 + len(original) - 4
+header = struct.unpack_from('<16sHHIQQQIHHHHHH', elf)
+for index in range(header[10]):
+    segment = struct.unpack_from('<IIQQQQQQ', elf, header[5] + index * header[9])
+    kind, flags, offset, start, _, size, _, _ = segment
+    if kind == 1 and flags & 3 == 1 and start <= address < start + size:
+        elf[offset + address - start] ^= 1
+        break
+else:
+    raise SystemExit('class instruction displacement outside executable file bytes')
+(out / 'class-displacement-mutant.elf').write_bytes(elf)
+PYNEG
+  if python3 "$repo/tools/check_elf_rip.py" "$out/class-displacement-mutant.elf" mochi_mmap_open 327 \
+      "$class_kind" map_class "$out/wrong-class-load.bin" "$out/wrong-class-load.json" \
+      > "$out/class-displacement-negative.log" 2>&1; then
+    echo 'changed class-load displacement was accepted' >&2
+    exit 1
+  fi
+  for changed in "$out"/class-load-byte-*.bin; do
+    if python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" mochi_mmap_open "$changed" \
+        --offset 327 --prefix > "$out/class-load-byte-negative.log" 2>&1; then
+      echo 'changed class-load byte was accepted' >&2
+      exit 1
+    fi
+  done
+  if [[ "$prologue_variant" == large ]]; then
+    for changed in "$out"/class-spill-byte-*.bin; do
+      if python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" mochi_mmap_open "$changed" \
+          --offset 335 --prefix > "$out/class-spill-byte-negative.log" 2>&1; then
+        echo 'changed class-spill byte was accepted' >&2
+        exit 1
+      fi
+    done
+  fi
+  if [[ "$prologue_variant" == large ]]; then
+    external_wrap_offset=368
+    external_value_offset=379
+    external_store_offset=389
+    external_vector_blocks='external-map-move external_map_move 374
+external-unpack external_unpack 392
+external-legacy-store external_legacy_store 396'
+  else
+    external_wrap_offset=361
+    external_value_offset=361
+    external_store_offset=376
+    external_vector_blocks='vector-movq external_class_move 371
+external-vex-store external_vex_store 385'
+  fi
+  python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" mochi_mmap_open \
+    "$out/external-wrap-$prologue_variant.bin" --offset "$external_wrap_offset" --prefix
+  for invocation in "external-header-value external_header_value $external_value_offset" \
+      "external-header-store external_header_store $external_store_offset"; do
+    read -r stem mode offset <<< "$invocation"
+    python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" mochi_mmap_open "$out/$stem.bin" \
+      --offset "$offset" --prefix --objdump-json "$out/external-instruction.json"
+    nice "$lake" env lean --run CrossCheck.lean "$mode" "$out/external-instruction.json"
+  done
+  while read -r stem mode offset; do
+    python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" mochi_mmap_open "$out/$stem.bin" \
+      --offset "$offset" --prefix --objdump-json "$out/external-instruction.json"
+    nice "$lake" env lean --run CrossCheck.lean "$mode" "$out/external-instruction.json"
+  done <<< "$external_vector_blocks"
+  python3 - "$out" "$prologue_variant" <<'PYNEG'
+import sys
+from pathlib import Path
+out = Path(sys.argv[1])
+variant = sys.argv[2]
+original = (out / f'external-wrap-{variant}.bin').read_bytes()
+if variant == 'large':
+    value, store, vector_base, vector_disp, map_reg, class_reg, lane = 11, 21, 30, 31, 10, 4, 27
+else:
+    value, store, vector_base, vector_disp, map_reg, class_reg, lane = 0, 15, 27, 28, 22, 14, 23
+fields = [
+    ('refcount', value+2, 1), ('size', value+6, 1), ('tag', value+9, 1),
+    ('header-base', store+2, 1), ('header-source', store+2, 8),
+    ('vector-base', vector_base, 1), ('vector-offset', vector_disp, 1),
+    ('map-register', map_reg, 1), ('class-register', class_reg, 1), ('lane', lane, 1),
+]
+for name, offset, mask in fields:
+    changed = bytearray(original)
+    changed[offset] ^= mask
+    (out / f'external-wrap-{name}.bin').write_bytes(changed)
+PYNEG
+  for field in refcount size tag header-base header-source vector-base vector-offset map-register class-register lane; do
+    if python3 "$repo/tools/check_elf_symbol_bytes.py" "$elf" mochi_mmap_open "$out/external-wrap-$field.bin" \
+        --offset "$external_wrap_offset" --prefix > "$out/external-wrap-mutant.log" 2>&1; then
+      echo "changed external object $prologue_variant $field was accepted" >&2
+      exit 1
+    fi
+  done
   if [[ "$prologue_variant" == large ]]; then
     constructor_vector_kind=load
     constructor_vector_offset=368

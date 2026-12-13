@@ -1,3 +1,7 @@
+import MochiMmap.IOFinish
+import MochiMmap.ObjectAllocCode
+import MochiMmap.ClassLoad
+import MochiMmap.ExternalLegacyWrap
 import MochiMmap.ConstructorVector
 import MochiMmap.IOResultWords
 import MochiMmap.CloseRuntime
@@ -159,6 +163,20 @@ def compareConstructorVector (decoded : ConstructorVectorDecoded) (row : Row) : 
       unless actualSource == source && actualDestination == destination do
         throw "MOVQ load operands differ"
 
+def compareConstructorStore (decoded : ConstructorStoreDecoded) (row : Row) : Except String Unit := do
+  unless row.pc == 0 && row.size == decoded.size && row.target == none do
+    throw "constructor qword store boundary mismatch"
+  let words := (row.text.splitOn " ").filter (· != "")
+  unless words.headD "" == "movq" do throw "MOVQ store mnemonic mismatch"
+  let fields := ((" ".intercalate (words.drop 1)).splitOn ",").map (·.trimAscii.toString)
+  let src :: destination := fields | throw "MOVQ store source missing"
+  let actualSource ← parseXmm src
+  let actualDestination ← match ← Kraken.X64.Parser.parse s!"movq %rax, {",".intercalate destination}" with
+    | [.instr (.regular _ .W64 (.mov (.mem address) _))] => pure address
+    | _ => throw "MOVQ store address parse failed"
+  unless actualSource == decoded.source && actualDestination == decoded.destination do
+    throw "MOVQ store operands differ"
+
 def compareOne (item : Int64 × Decoded) (row : Row) : Except String Unit := do
   if item.1.toInt != row.pc || item.2.size != row.size then
     throw s!"boundary mismatch at {row.pc}"
@@ -201,6 +219,10 @@ def compareFs (item : Int64 × Decoded) (row : Row) : Except String Unit := do
 def main (args : List String) : IO Unit := do
   let (symbol, path, tailDump) ← match args with
     | [symbol, path] => pure (symbol, path, none)
+    | ["class_scalar_load", path, dump] => pure ("class_scalar_load", path, some dump)
+    | ["class_vector_load", path, dump] => pure ("class_vector_load", path, some dump)
+    | ["object_alloc_call", path, dump] => pure ("object_alloc_call", path, some dump)
+    | ["heartbeat_call", path, dump] => pure ("heartbeat_call", path, some dump)
     | ["close_call", path, dump] => pure ("close_call", path, some dump)
     | ["mochi_mmap_u64_tail", path, dump] => pure ("mochi_mmap_u64_tail", path, some dump)
     | ["mochi_mmap_slice_tail", path, dump] => pure ("mochi_mmap_slice_tail", path, some dump)
@@ -226,6 +248,24 @@ def main (args : List String) : IO Unit := do
     | ["finalize_free_nonempty", path, dump] => pure ("finalize_free_nonempty", path, some dump)
     | _ => throw (IO.userError "expected symbol, objdump JSON, and optional relocated bytes")
   let bytes ← match symbol with
+    | "io_success_jump_small" => pure (ioSuccessJumpBytes false)
+    | "io_success_jump_large" => pure (ioSuccessJumpBytes true)
+    | "object_alloc_args_external" => pure (objectAllocArgsBytes true)
+    | "object_alloc_args_io" => pure (objectAllocArgsBytes false)
+    | "external_alloc_guard_small" => pure (externalAllocGuardBytes false)
+    | "external_alloc_guard_large" => pure (externalAllocGuardBytes true)
+    | "io_alloc_guard_small" => pure (ioAllocGuardBytes false)
+    | "io_alloc_guard_large" => pure (ioAllocGuardBytes true)
+    | "class_scalar_load" | "class_vector_load" => do
+        let some dump := tailDump | throw (IO.userError "class load bytes required")
+        let bytes := (← IO.FS.readBinFile dump).toList
+        let count := if symbol == "class_vector_load" then 4 else 3
+        let [a,b,c,z] := bytes.drop count | throw (IO.userError "class displacement bytes missing")
+        let expected := if symbol == "class_vector_load" then classVectorLoadBytes a b c z
+          else classScalarLoadBytes a b c z
+        unless bytes == expected do throw (IO.userError "class load opcode or operand fields differ")
+        pure bytes
+    | "constructor_class_spill" => pure constructorClassSpillBytes
     | "open_errno" => do
         let some dump := tailDump | throw (IO.userError "constructor errno bytes required")
         let bytes := (← IO.FS.readBinFile dump).toList
@@ -257,6 +297,13 @@ def main (args : List String) : IO Unit := do
     | "open_initial_small" => pure (openInitialBytes false)
     | "open_initial_large" => pure (openInitialBytes true)
     | "close_args" => pure closeArgsBytes
+    | "external_header_value" => pure externalHeaderValueBytes
+    | "external_header_store" => pure externalHeaderStoreBytes
+    | "external_vex_store" => pure externalVexStoreBytes
+    | "external_class_move" => pure vectorMovqBytes
+    | "external_map_move" => pure externalMapMoveBytes
+    | "external_unpack" => pure externalUnpackBytes
+    | "external_legacy_store" => pure externalLegacyStoreBytes
     | "constructor_insert" => pure constructorInsertBytes
     | "constructor_load" => pure constructorLoadBytes
     | "io_result_ok" => pure (ioResultWordsBytes false)
@@ -333,7 +380,7 @@ def main (args : List String) : IO Unit := do
     | "mochi_mmap_eq_suffix" => pure eqSuffixBytes
     | "mochi_mmap_eq_false" => pure eqFalseBytes
     | "mochi_mmap_u64" => pure u64Bytes
-    | "mochi_mmap_eq_call" | "slice_alloc_call" | "slice_memcpy_call" | "finalize_munmap_call" | "init_register_call" | "open_call" | "open_errno_call" | "open_once_call" | "stat_call" | "malloc_call" | "mmap_call" | "close_call" => do
+    | "mochi_mmap_eq_call" | "slice_alloc_call" | "slice_memcpy_call" | "finalize_munmap_call" | "init_register_call" | "open_call" | "open_errno_call" | "open_once_call" | "stat_call" | "malloc_call" | "mmap_call" | "close_call" | "object_alloc_call" | "heartbeat_call" => do
         let some dump := tailDump | throw (IO.userError "call bytes required")
         let bytes := (← IO.FS.readBinFile dump).toList
         unless bytes.length == 5 && bytes.head? == some 0xe8 do
@@ -348,7 +395,14 @@ def main (args : List String) : IO Unit := do
         pure bytes
     | _ => throw (IO.userError s!"unknown symbol {symbol}")
   let rows : Array Row ← IO.ofExcept <| fromJson? (← IO.ofExcept <| Json.parse (← IO.FS.readFile path))
-  if symbol == "constructor_insert" || symbol == "constructor_load" then
+  if symbol == "constructor_class_spill" then
+    let some (decoded,[]) := Encoding.decodeConstructorStore bytes
+      | throw (IO.userError "constructor qword store decoder rejected the quoted bytes")
+    let #[row] := rows | throw (IO.userError "constructor qword store instruction count differs")
+    IO.ofExcept (compareConstructorStore decoded row)
+    IO.println s!"{symbol}: objdump boundary and qword store operands agree"
+    return
+  if symbol == "constructor_insert" || symbol == "constructor_load" || symbol == "class_vector_load" then
     let some (decoded,[]) := Encoding.decodeConstructorVector bytes
       | throw (IO.userError "constructor vector decoder rejected the quoted bytes")
     let #[row] := rows | throw (IO.userError "constructor vector instruction count differs")
@@ -362,14 +416,15 @@ def main (args : List String) : IO Unit := do
     IO.ofExcept (compareFs (0,decoded) row)
     IO.println s!"{symbol}: objdump boundary, FS segment and scalar operands agree"
     return
-  if symbol == "slice_vmovq" || symbol == "slice_vpunpcklqdq" || symbol == "slice_vmovdqu" then
+  if symbol == "slice_vmovq" || symbol == "slice_vpunpcklqdq" || symbol == "slice_vmovdqu" || symbol == "external_vex_store" || symbol == "external_class_move" then
     let some (decoded,[]) := Encoding.decodeVector bytes
       | throw (IO.userError "vector decoder rejected the quoted bytes")
     let #[row] := rows | throw (IO.userError "vector instruction count differs")
     IO.ofExcept (compareVector decoded row)
     IO.println s!"{symbol}: objdump boundary and vector operands agree"
     return
-  if symbol == "slice_movq" || symbol == "slice_punpcklqdq" || symbol == "slice_movups" then
+  if symbol == "slice_movq" || symbol == "slice_punpcklqdq" || symbol == "slice_movups" ||
+      symbol == "external_map_move" || symbol == "external_unpack" || symbol == "external_legacy_store" then
     let some (decoded,[]) := Encoding.decodeLegacyVector bytes
       | throw (IO.userError "legacy vector decoder rejected the quoted bytes")
     let #[row] := rows | throw (IO.userError "legacy vector instruction count differs")

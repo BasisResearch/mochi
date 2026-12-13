@@ -35,7 +35,7 @@ def fixtures : IO Nat := do
   for (o, l) in [(ByteArray.empty, ByteArray.empty),
       (⟨#[0, 255, 128, 42]⟩, ⟨#[3, 1, 255]⟩),
       ((List.replicate 300 17).toByteArray, (List.replicate 130 29).toByteArray)] do
-    for n in [0, o.size / 2, o.size, o.size + 1] do
+    for n in [0, 1, o.size / 2, o.size - 1, o.size, o.size + 1] do
       for h in [objHashB (PullB.takeBytes o n), [0]] do
         for log in [[], (l.extract 0 (l.size / 2)).toList, l.toList, [255]] do
           let r := pullReply n h log o.toList l.toList
@@ -51,6 +51,14 @@ def request (kind : String) (o l : ByteArray) : IO (Nat × Bytes × Bytes) := do
   let emptyHash := objHashB .empty
   match kind with
   | "clone" => return (0, emptyHash, [])
+  -- These retain a nearly full copied suffix or hash prefix, plus the full
+  -- request log. Clone/current share a full slice and miss these peaks.
+  | "near-start" =>
+    let n := min 1 o.size
+    return (n, objHashB (PullB.takeBytes o n), l.toList)
+  | "near-end" =>
+    let n := o.size - 1
+    return (n, objHashB (PullB.takeBytes o n), l.toList)
   | "half" =>
     let n := o.size / 2
     return (n, objHashB (PullB.takeBytes o n), (l.extract 0 (l.size / 2)).toList)
@@ -58,7 +66,7 @@ def request (kind : String) (o l : ByteArray) : IO (Nat × Bytes × Bytes) := do
   | "bad-hash" => return (o.size, [0], [])
   | "bad-length" => return (o.size + 1, emptyHash, [])
   | "bad-log" => return (0, emptyHash, [(l.data[0]?.getD 0) + 1])
-  | _ => throw (IO.userError "case: clone|half|current|bad-hash|bad-length|bad-log")
+  | _ => throw (IO.userError "case: clone|near-start|half|near-end|current|bad-hash|bad-length|bad-log")
 
 def run (store kind : String) (oracle : Bool) : IO UInt32 := do
   let mut bad ← fixtures
