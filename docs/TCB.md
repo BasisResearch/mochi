@@ -2218,3 +2218,36 @@ has no cross-process counter. It adds no persistent state and resets on restart.
 
 
 The refusal count survives a refresh that joins multiple heads, and claims/releases. The two-head HTTP regression first reproduced a lost count, then passed with the count retained after refresh and another movement of main. Only a successful batched land/resolve resets it.
+
+The mapped speed adapter retains grouped numeric operation IDs, tree edits,
+change metadata and packed operation rows for the initial immutable prefix.
+`preparedCompact_eq` identifies these reads with the original mapped constructor
+under its existing successful-load, store-invariant and canonical-table premises.
+Unsupported packed values and appended entries use the pinned current reader;
+`packedOp_eq`, `packedStamp_eq` and `KeyCache.valid_extend` certify that policy.
+The numeric checkout table is `TabI.build` over reads (`buildFlatTab_eq`), remains
+correct on extension (`flatPrefix_extend`), and has no retained line texts.
+
+Fresh landings may use the existing virtual submit/land and retry certificates,
+with exact cached metadata and reply equalities. `planMemoKeys_sound` and
+`opsNativePrepared_sound` relate the adapter to the unchanged daemon planner and
+repair admission. Ambiguous retries, present object hashes, dirty bases and other
+unsupported cases retain the bounded compatibility path. `FState.loadHash_eq`
+identifies its indexed loader with the old loader on all inputs, including errors.
+Graph memoization exists only in one bounded planning attempt; `memoHeads_eq`
+is unconditional and `requestStore_eq` uses the existing invariant/agreement.
+The shell keeps prefix caches paired with their initial constructor and successful
+extensions, as certified by the preceding theorems. This adds no foreign primitive,
+axiom, file-format assumption or change to WAL/publication semantics. Loaded remains
+the default until the separately recorded speed and memory rollout gate passes.
+
+The virtual landing overlay shares the new write-key set, grouped op map and
+root snapshot as values before constructing per-key readers. The unconditional
+equalities `newOpMapGrouped_eq`, `writersAfterCached_eq` and `afterLandShared_eq`
+preserve original key order, duplicate-id override order and every root/file
+read, including malformed inputs. This is pure allocation and evaluation-order
+optimization; it introduces no additional trusted assumption.
+
+`noTreeReplyRd_eq` identifies the mapped forge HTTP root guard with the loaded
+`Flat.noTreeReply` under the existing reader agreement. Both shells reject the
+same tree-dependent forge queries when main has no flattening.

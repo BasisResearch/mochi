@@ -1,3 +1,4 @@
+import Mochi.Impl.Fast.FunctionalFlat
 import Mochi.Foot.Iface
 import Mochi.Foot.LandState
 import Mochi.Impl.Fast.Proof.CliIOF
@@ -108,6 +109,17 @@ def fileLinesARd (R : Rd) (r : FRC) : Option (List (Nat × ByteArray)) := do
   let E : Env := { ops := KeyEnv.buildMap R.op s.ops }
   let ids ← FL.flatten E s
   ids.mapM fun x => (R.text x).map fun b => (x, b)
+
+def fileLinesFunctional (R : Rd) (r : FRC) : Option (List (Nat × ByteArray)) := do
+  let ids ← FL.flatRead R.op r.asLines
+  ids.mapM fun x => (R.text x).map fun b => (x,b)
+
+@[csimp] theorem fileLinesARd_eq_functional : @fileLinesARd = @fileLinesFunctional := by
+  funext R r
+  have he := FL.flatRead_eq R.op ({ops := KeyEnv.buildMap R.op r.asLines.ops} : Env) r.asLines
+    (fun i hi => (KeyEnv.buildMap_mem R.op hi).symm)
+  unfold fileLinesARd fileLinesFunctional
+  rw [he]
 
 /-- Exact equality to the existing file-lines read for an agreeing graph.
 This does not assume a second invariant or a prebuilt global environment. -/

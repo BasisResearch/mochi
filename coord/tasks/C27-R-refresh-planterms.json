@@ -1,0 +1,18 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-refresh-planterms",
+  "title": "Remove quadratic merged-snapshot keys and unused refresh item rendering",
+  "owner": "codex-s4p2",
+  "state": "done",
+  "blocked_on": "",
+  "dep": [
+   "C27-R-refreshcost"
+  ],
+  "crit": false,
+  "done_when": "Exact804 full-checkout refresh profiled and largest unowned cost reduced by proved-equal functions; matched copy replies/flags/store identical; existing statements and Spec unchanged; standard axioms, text0 and four integrations pass; landed clean.",
+  "detail": "Head882 integration of measured source855 pair;14 unconditional equalities. landMapD keeps first key order using existing dedupT set; refresh open-id projection matches workspace before stale/conflict work and never renders discarded Item JSON/text. Retain landed itemsc ancestor sharing, and do not edit ItemsC, P5 replan or gates lane/generation. Report coord/C27-R-refresh-planterms.md and machine evidence. Isolated request284.464s ->151.204/142.101s; paired208 key lists39.674s->0.359s,1875 projection cases/450 nonempty,mismatches0; full replies/134 flags/stores byte-identical. Peak max process9.27GiB, no memory reduction claim. Final gates and integrated copy pending. || DONE: final landing checkout was created from actual head887 and preserves883/887, ItemsC/Mochid byte-for-byte. All14 checks PASS;7741 old statements/173 Spec definitions unchanged,meaning_exacttrue,text0,14 standard-axiom proofs. Four runtime suites including crash60 edits/63 attempts/6 kills/6 quiet checks all acknowledgements exactly once. Final804 copy145891ms (cold100193,child45587); full reply,134 flags and store bytes identical,mismatches0. Max process RSS across new runs9.27GiB, no reduction claim. SHA25691847a15ab5aba543949bb58b131ab7847dd127c61429a9717198c45bb8ef8b0. Source ready for this landing; broader refreshcost stays active. || Receipt: implementation889 landed CLEAN; workspace base889 verified clean with no base conflicts. Final crash test was60 edits/63 attempts/6 kills/6 quiet checks; every acknowledgement exactly once. Receipt documentation only; binary/source unchanged.",
+  "ord": 2081,
+  "source_landing": 889
+ }
+]

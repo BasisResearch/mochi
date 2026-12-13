@@ -21,7 +21,9 @@ import Mochi.Remote.RepairGate
 import Mochi.Remote.RepairParallel
 import Mochi.Foot.RepairGuarded
 import Mochi.Foot.CachedRepair
-import Mochi.Foot.SharedLand
+import Mochi.Foot.RequestHeads
+import Mochi.Foot.CheckoutPrefix
+import Mochi.Foot.NoTreeReply
 import Mochi.Remote.Proc
 import Mochi.Remote.Daemon
 import Mochi.Remote.BootT
@@ -1341,6 +1343,40 @@ def recvBy (c : TCP.Socket.Client) (n : Nat) (deadline : Nat) : IO (Option ByteA
 def sendClose (c : TCP.Socket.Client) (b : Bytes) : IO Unit := do
   try (c.send b.toByteArray).block; (c.shutdown).block catch _ => pure ()
 
+/-- Read a body of `len` bytes, allowing `idleMs` between chunks and `hard` for
+the whole thing. The pause, not a rate, is what decides it has stopped coming,
+so a client that keeps making progress is never refused for being slow; `hard`
+is only a backstop against a trickle holding a slot. Says which of the two
+failures happened, because they are not the same answer
+(`Remote.bodyRefusal`, C27-R-resolve-read-400). -/
+partial def readBodyIdle (c : TCP.Socket.Client) (len idleMs hard : Nat) (acc : ByteArray) :
+    IO (Except Mochi.Remote.BodyFail ByteArray) := do
+  if acc.size ≥ len then return .ok (acc.extract 0 len)
+  let now ← IO.monoMsNow
+  let dl := min hard (now + idleMs)
+  let some chunk ← recvBy c (min (len - acc.size) 1048576) dl
+    | do
+      -- `recvBy` answers `none` both at its deadline and at end of stream, which
+      -- is why these two shared one message before: tell them apart by whether
+      -- the deadline has in fact passed. A peer that closed before sending what
+      -- its head declared gives a short body, not a stall.
+      let t ← IO.monoMsNow
+      return .error (if t < dl then .short acc.size len else .stalled acc.size len idleMs)
+  if chunk.isEmpty then return .error (.short acc.size len)
+  readBodyIdle c len idleMs hard (acc ++ chunk)
+
+/-- Read a body, and if it cannot be read answer the refusal that says which of
+the two happened (`Remote.bodyRefusal`): a 408 for a stall, which may be sent
+again, a 400 for a body that ended early, which may not. -/
+def readBodyOr (c : TCP.Socket.Client) (len idleMs hard : Nat) (acc : ByteArray) :
+    IO (Option ByteArray) := do
+  match ← readBodyIdle c len idleMs hard acc with
+  | .ok b => return some b
+  | .error bad =>
+    let (code, msg) := Mochi.Remote.bodyRefusal bad
+    sendClose c (Http.response code "text/plain" msg.toUTF8.toList)
+    return none
+
 /-- `sendClose` of bytes already in an array: a reply from `renderB` (`renderB_eq`: the
 bytes `Http.render` renders), with no list of them (C27-R). -/
 def sendCloseB (c : TCP.Socket.Client) (b : ByteArray) : IO Unit := do
@@ -1363,6 +1399,7 @@ partial def readBodyBy (c : TCP.Socket.Client) (len deadline : Nat) (acc : ByteA
   let some chunk ← recvBy c (min (len - acc.size) 1048576) deadline | return none
   if chunk.isEmpty then return none
   readBodyBy c len deadline (acc ++ chunk)
+
 
 /-- Compute a read's reply on its own task; answer `503` at the soft deadline
 (the slot is held until the computation ends). -/
@@ -1453,9 +1490,9 @@ def handle (d : Daemon) (c : TCP.Socket.Client) : IO Unit := do
   | .ok cls =>
     let ran ← withSlot d cls do
       let t1 ← IO.monoMsNow
-      let deadline := t1 + L.bodyGraceMs + h.contentLength * 1000 / L.bodyRate
-      let some body ← readBodyBy c h.contentLength deadline (acc.extract n acc.size)
-        | sendClose c (Http.response 400 "text/plain" "short or slow body\n".toUTF8.toList)
+      let hard := t1 + L.bodyGraceMs + h.contentLength * 1000 / L.bodyRate
+      let some body ← readBodyOr c h.contentLength L.bodyIdleMs hard (acc.extract n acc.size)
+        | pure ()                       -- readBodyOr has answered the refusal
       if HeadCk.isCkStream h then
         -- a head clone, as a stream of files (`HeadCk.streamFiles_eq`)
         let some S ← d.snap.get | sendClose c (busy "the store is not loaded yet\n")
@@ -1594,6 +1631,7 @@ def limitsOf (args : List String) : Limits :=
     reads := (flagNat args "--reads").getD L.reads
     lands := (flagNat args "--lands").getD L.lands
     headMs := (flagNat args "--head-ms").getD L.headMs
+    bodyIdleMs := (flagNat args "--body-idle-ms").getD L.bodyIdleMs
     readSoftMs := (flagNat args "--read-soft-ms").getD L.readSoftMs
     readHardMs := (flagNat args "--read-hard-ms").getD L.readHardMs
     landHardMs := (flagNat args "--land-hard-ms").getD L.landHardMs
@@ -1935,6 +1973,10 @@ structure FootPublication where
 
 structure FootRuntime where
   pub : IO.Ref (Option FootPublication)
+  /-- Immutable prefix metadata; positive entries remain valid across successful
+  extensions (`KeyCache.valid_extend`). Appended IDs use the pinned reader. -/
+  keys : Mochi.Foot.KeyCache
+  flat : Option Mochi.Impl.Fast.TabI
 
 /-- The request transformation is the existing withFlagReads, via its new
 read-side equality. It is performed on the snapshot used for planning. -/
@@ -1971,10 +2013,10 @@ inductive FootCandidate where
   | plan (req : ReqB) (p : Plan)
 
 /-- The existing bounded transport, with a proved native checkout envelope. -/
-def wsFootAttempt (d : Daemon) (S : FootSnapshot) (job : Job) :
+def wsFootAttempt (d : Daemon) (f : FootRuntime) (S : FootSnapshot) (job : Job) :
     IO (Except String (Option (List Action × ByteArray))) := do
   let compute := fun (_ : Unit) => match S.rd with
-    | .ok D => Mochi.Foot.wsNewRd job.now job.rt job.reqB.toReq D.reads
+    | .ok D => Mochi.Foot.Direct.wsNewPrefix f.flat f.keys job.now job.rt job.reqB.toReq D.reads
     | .error _ => none
   if d.child then
     let (code,bytes) ← planChildRaw (fun _ => Mochi.Foot.wsEncode (compute ()))
@@ -1990,14 +2032,14 @@ def wsFootAttempt (d : Daemon) (S : FootSnapshot) (job : Job) :
 
 /-- A single bounded attempt, using the existing child process transport.
 No request is committed here. -/
-def planFoot (d : Daemon) (S : FootSnapshot) (rows : Option (List (Mochi.ChangeId × List Mochi.Flag)))
+def planFoot (d : Daemon) (f : FootRuntime) (S : FootSnapshot) (rows : Option (List (Mochi.ChangeId × List Mochi.Flag)))
     (job : Job) : IO (Except String FootCandidate) := do
   let aid ← d.nextAttempt.modifyGet fun n => (n,n+1)
   let t0 ← IO.monoMsNow
   d.attempts.modify (·.insert aid (t0, ← residentBytes, job, d.child))
   try
     if let .agent (.wsNew _ none _) _ := job.reqB then
-      match ← wsFootAttempt d S job with
+      match ← wsFootAttempt d f S job with
       | .error e => return .error e
       | .ok (some (server,bytes)) =>
         job.planMs.set ((← IO.monoMsNow)-t0)
@@ -2005,7 +2047,7 @@ def planFoot (d : Daemon) (S : FootSnapshot) (rows : Option (List (Mochi.ChangeI
         return .ok (.ws server bytes)
       | .ok none => pure ()
     let req := prepareFootReq S job.reqB
-    let plan := fun (_ : Unit) => Mochi.Remote.RdMachine.planSharedLand d.prov rows job.now req S
+    let plan := fun (_ : Unit) => Mochi.Remote.RdMachine.planMemoKeys f.keys d.prov rows job.now req S
     let found ← if d.child then planIn d plan else pure none
     let result ← match found with
       | some r => pure r
@@ -2031,7 +2073,7 @@ partial def workerFoot (d : Daemon) (f : FootRuntime) (F : FootOps)
     let rows ← if usesRows job.req then
       match ← f.pub.get with | some P => pure P.rows | none => pure none
       else pure none
-    match ← planFoot d S rows job with
+    match ← planFoot d f S rows job with
     | .error what =>
       logD s!"a request ({reqKind job.req}) exceeded the {what} cap while being planned (in a child); refused, nothing of it was written"
       job.answer.resolve (renderB job.rt (.fail (capRefusal job.req what ++ "(the server kept running)\n")))
@@ -2136,9 +2178,9 @@ def handleFoot (d : Daemon) (f : FootRuntime) (c : TCP.Socket.Client) : IO Unit 
   | .ok cls =>
     let ran ← withSlot d cls do
       let now ← IO.monoMsNow
-      let deadline := now+d.L.bodyGraceMs+h.contentLength*1000/d.L.bodyRate
-      let some body ← readBodyBy c h.contentLength deadline (acc.extract n acc.size)
-        | sendClose c (Http.response 400 "text/plain" "short or slow body\n".toUTF8.toList)
+      let hard := now+d.L.bodyGraceMs+h.contentLength*1000/d.L.bodyRate
+      let some body ← readBodyOr c h.contentLength d.L.bodyIdleMs hard (acc.extract n acc.size)
+        | pure ()                       -- readBodyOr has answered the refusal
       let some P ← f.pub.get | sendClose c (busy "the store is not loaded yet\n")
       if specialFoot h then
         let rid ← beginReq d "footprint-special" true
@@ -2163,7 +2205,7 @@ def handleFoot (d : Daemon) (f : FootRuntime) (c : TCP.Socket.Client) : IO Unit 
             let mut answered := false
             if readOnlyCmd reqB.light then
               poolTake d
-              let result ← try planFoot d P.snapshot P.rows job finally poolDrop d
+              let result ← try planFoot d f P.snapshot P.rows job finally poolDrop d
               match result with
               | .ok (.ws ..) => pure ()
               | .ok (.plan _ plan) =>
@@ -2178,8 +2220,14 @@ def handleFoot (d : Daemon) (f : FootRuntime) (c : TCP.Socket.Client) : IO Unit 
               sendCloseB c (← IO.wait job.answer.result!)
           else
             let requestTime ← wallMs
-            serveFootWire d c (fun _ => renderB rt
-              (Mochi.Remote.RdMachine.planKey d.prov P.rows requestTime reqB P.snapshot).reply)
+            serveFootWire d c (fun _ =>
+              let noTree := match P.snapshot.rd with
+                | .ok D => Mochi.Foot.noTreeReplyRd rt reqB.light D.reads
+                | .error _ => none
+              match noTree with
+              | some bytes => bytes
+              | none => renderB rt
+                (Mochi.Remote.RdMachine.planKey d.prov P.rows requestTime reqB P.snapshot).reply)
         endReq d rid h.target "answered"
     unless ran do sendClose c (busy (if cls == .land then "too many landings queued; retry\n" else "busy; retry\n"))
 
@@ -2261,12 +2309,13 @@ def serveFoot (args : List String) : IO UInt32 := do
     let objects := Thunk.mk fun _ => om.slice 0 size
     let textIndex ← prepareFootTexts D
     footprintPhase "prepared text index"
-    let reads := Mochi.Foot.preparedStoreText D textIndex
+    let prepared := Mochi.Foot.preparedCompactData D textIndex
+    let reads := prepared.store
     footprintPhase "constructed reader"
-    logD s!"footprint metadata main={D.small.main.size} headIs={repr D.small.headIs} textIndex={textIndex.isSome}"
+    logD s!"footprint metadata main={D.small.main.size} headIs={repr D.small.headIs} textIndex={textIndex.isSome} opCache={prepared.opCount} keyChanges={prepared.keys.entries.size}"
     let d ← newFootDaemon args
-    let f : FootRuntime := ⟨← IO.mkRef none⟩
-    let F := Mochi.Remote.RdMachine.opsSharedLand d.prov none objects lb reads
+    let f : FootRuntime := ⟨← IO.mkRef none,prepared.keys,Mochi.Foot.buildFlatPrefix reads.reads⟩
+    let F := Mochi.Remote.RdMachine.opsNative d.prov none objects lb reads
     let state := Mochi.Remote.RdMachine.ready objects size lb reads
     discard <| IO.asTask (prio := .dedicated) (workerFoot d f F state none)
     while (← f.pub.get).isNone do IO.sleep 20

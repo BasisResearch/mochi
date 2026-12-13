@@ -77,12 +77,48 @@ def verify(original, seed, after):
     print('mismatches 0 (only the deliberately retagged intent is excluded)')
 
 
+def json_land(source, output):
+    """Request a machine-readable receipt for ReplanCheck.capture's A.bin.
+
+    Parse the v3 command prefix, replace only its false JSON flag, and retain
+    the complete InputB verbatim. The native daemon validates the result.
+    """
+    if output.exists():
+        raise ValueError('request output must be a new file')
+    data = source.read_bytes()
+    reader = Reader(data)
+    if [reader.nat(), reader.nat(), reader.nat()] != [3, 0, 2]:
+        raise ValueError('expected a v3 agent land request')
+    workspace = reader.text()
+    option = reader.nat()
+    if option == 1:
+        reader.text()
+    elif option != 0:
+        raise ValueError('invalid optional agent')
+    reader.text()  # intent
+    reads = [[reader.text() for _ in range(reader.nat())]
+             for _ in range(reader.nat())]
+    offset = reader.position
+    if reader.nat() != 0 or reader.position != offset + 1:
+        raise ValueError('expected a false JSON flag')
+    result = data[:offset] + b'\x01' + data[offset+1:]
+    if sum(a != b for a, b in zip(data, result)) != 1:
+        raise ValueError('expected exactly one changed byte')
+    output.write_bytes(result)
+    print(json.dumps({'workspace': workspace, 'explicit_reads': len(reads),
+                      'bytes': len(result), 'changed_json_flag_only': True,
+                      'sha256': hashlib.sha256(result).hexdigest()}))
+
+
 if __name__ == '__main__':
     match sys.argv[1:]:
         case ['prefix', source, output, change]:
             prefix(Path(source).resolve(), Path(output).resolve(), int(change))
         case ['verify', original, seed, after]:
             verify(Path(original), Path(seed), Path(after))
+        case ['json-land', source, output]:
+            json_land(Path(source), Path(output))
         case _:
             raise SystemExit('fixture.py prefix SOURCE NEW_PREFIX CHANGE | '
-                             'verify ORIGINAL.cobj SEED REPLAY_OUTPUT')
+                             'verify ORIGINAL.cobj SEED REPLAY_OUTPUT | '
+                             'json-land REQUEST NEW_REQUEST')

@@ -1,0 +1,386 @@
+{
+  "task": "C27-R-land-profile stage4",
+  "measured_source_change": 882,
+  "publication_base": 887,
+  "provenance": "Official Mochi workspace land-profile-882 --base 882, unmodified source, locally rebuilt native binaries; not the production ELF. BuildInfo buildChange=0.",
+  "native_build": "env LEAN_NUM_THREADS=6 nice lake build mochid replancheck; 876 jobs, exit0",
+  "source_manifest_files": 602,
+  "source_manifest_sha256": "631edc7231d357abb707949eee3c6372bb862de304f3073f23eab8be051088f0",
+  "scope": "Private production prefix794; full loopback v3 RPC; loaded hot daemon, pool1, one client, no replans. Big is the corrected plain-land reconstruction of795/base793, all450 ordered reads and2590 edits; original RPC metadata unavailable. Small is a generated head794 README append,2 line insertions,0 explicit reads. Both omit facts/policy/import graph, now1729. Every arm uses a new identical seed copy.",
+  "order": [
+    "big1",
+    "small1",
+    "small2",
+    "big2"
+  ],
+  "means": {
+    "big": {
+      "plan_seconds": 17.701,
+      "http_seconds": 18.687139853602275
+    },
+    "small": {
+      "plan_seconds": 10.935,
+      "http_seconds": 11.778560959966853
+    }
+  },
+  "big_over_small": {
+    "plan_seconds": 1.6187471422039323,
+    "http_seconds": 1.5865384504199114
+  },
+  "metrics": {
+    "big1": {
+      "plan_ms": 17199,
+      "http_seconds": 17.97836741199717,
+      "boot_seconds": 42.49666943214834,
+      "max_individual_process_rss_kib": 5087004,
+      "appended_object": {
+        "id": 795,
+        "deps": [
+          793
+        ],
+        "explicit_reads": 450,
+        "agent": "kraken-land7",
+        "edits": 2590,
+        "bytes": 220835,
+        "sha256": "8d648eb1b035ebe500c99d079393bfd5389dcd0ca7481c30c15ff077de33da92"
+      }
+    },
+    "small1": {
+      "plan_ms": 10738,
+      "http_seconds": 11.468355818185955,
+      "boot_seconds": 47.71155194705352,
+      "max_individual_process_rss_kib": 4959928,
+      "appended_object": {
+        "id": 795,
+        "deps": [
+          794
+        ],
+        "explicit_reads": 0,
+        "agent": "replan-A",
+        "edits": 2,
+        "bytes": 111,
+        "sha256": "eff28df06466955cb2dbff549ce48542d1b9e0538ac5c845bb1501178ee7d79b"
+      }
+    },
+    "small2": {
+      "plan_ms": 11132,
+      "http_seconds": 12.088766101747751,
+      "boot_seconds": 45.71463538892567,
+      "max_individual_process_rss_kib": 4952544,
+      "appended_object": {
+        "id": 795,
+        "deps": [
+          794
+        ],
+        "explicit_reads": 0,
+        "agent": "replan-A",
+        "edits": 2,
+        "bytes": 111,
+        "sha256": "eff28df06466955cb2dbff549ce48542d1b9e0538ac5c845bb1501178ee7d79b"
+      }
+    },
+    "big2": {
+      "plan_ms": 18203,
+      "http_seconds": 19.39591229520738,
+      "boot_seconds": 47.82005802728236,
+      "max_individual_process_rss_kib": 5080740,
+      "appended_object": {
+        "id": 795,
+        "deps": [
+          793
+        ],
+        "explicit_reads": 450,
+        "agent": "kraken-land7",
+        "edits": 2590,
+        "bytes": 220835,
+        "sha256": "8d648eb1b035ebe500c99d079393bfd5389dcd0ca7481c30c15ff077de33da92"
+      }
+    }
+  },
+  "checks": {
+    "all_four_fresh_clean_landings": true,
+    "replans": 0,
+    "ordered_big_reads_and_complete_edits_match_original": true,
+    "big_repeat_reply_objects_log_equal": true,
+    "small_repeat_reply_objects_log_equal": true,
+    "big_reply_objects_log_equal_prior843": true,
+    "mismatches": 0,
+    "json_helper_preserves_complete_InputB": true,
+    "no_core_or_Lean_edits": true,
+    "no_new_theorems_or_assumptions": true,
+    "no_sorry_text": 0,
+    "tcb": "74 entries,92 files",
+    "board": "239 items at refreshed887, PASS; peer missing ord warning left to owner",
+    "linked_early_reports": "PASS on native882"
+  },
+  "runs": {
+    "big1": {
+      "binary_sha256": "764430441828b7bcc1e87739ccc6eb02c193b760cb56d6a32fdb139e3d512880",
+      "request_sha256": "4f0df68fd087f553ea8c74b0cafe60d5f092da44e8dc3f034a6bf2288874af91",
+      "seed_sha256": {
+        "objects": "8db3346e21509350a47c70f63740cc8d36926edda90e16bba4877f0f00915648",
+        "log": "0c4cc38aa51db2fd4a4abd6dddcffeab5bb209733ae7ce0f1af29dd6b9fafcf6"
+      },
+      "command": [
+        "/home/kirancodes/Documents/code/mochi-ws/ws/land-profile-882/spec/.lake/build/bin/mochid",
+        "serve",
+        "--no-mapped",
+        "--hot",
+        "--port",
+        "58169",
+        "--token-file",
+        "/tmp/c27-land-stage4-big1/token",
+        "--plan-pool",
+        "1",
+        "--land-hard-ms",
+        "1800000",
+        "--land-mem-mb",
+        "8192"
+      ],
+      "clients": 1,
+      "processes": {
+        "10": {
+          "cpu_s": 45.8,
+          "major_faults": 0,
+          "rss_kib": 4655012,
+          "private_kib": 4655652
+        },
+        "25": {
+          "cpu_s": 16.93,
+          "major_faults": 0,
+          "rss_kib": 5087004,
+          "private_kib": 1431572
+        }
+      },
+      "requests": {
+        "0": {
+          "http": 200,
+          "seconds": 17.97836741199717,
+          "reply_bytes": 19317,
+          "sha256": "85a6b978c2e58cb4678a0ff22d53359253f3cc9aaff782e2f1d60c52b967dece",
+          "receipt": {
+            "ok": true,
+            "change": 795,
+            "flags": [
+              "clean"
+            ],
+            "exit": 0
+          },
+          "landed_or_retry": true
+        }
+      },
+      "boot_s": 42.49666943214834,
+      "journal": [
+        "mochid: attempt kind=agent:land ws=kraken-land7 gen=0 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=17199 branch=- memo_in=0 memo_out=0 memo_common_keys=0 where=child",
+        "mochid: request id=0 kind=agent:land ws=kraken-land7 ms=17305 rss_start_mb=4453 peak_mb=4532 grow_mb=79 concurrent=1 path=hot queue_ms=17205 plan_ms=17199 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+      ],
+      "ok": true,
+      "elapsed_s": 60.50500891869888,
+      "final_sha256": {
+        "objects": "3a987520006bd3589525f46243821ca04a13dbf5d51b39a8dc8160d09325135f",
+        "log": "5d21cb7264d28d52ec55af31028d14362d4d4ceb607b8a7dccd5f10da70b20a7"
+      }
+    },
+    "small1": {
+      "binary_sha256": "764430441828b7bcc1e87739ccc6eb02c193b760cb56d6a32fdb139e3d512880",
+      "request_sha256": "e91a7352413af2be9faecb9f1c80c90c825db5aed53f7e22bfd1f94b05529ce8",
+      "seed_sha256": {
+        "objects": "8db3346e21509350a47c70f63740cc8d36926edda90e16bba4877f0f00915648",
+        "log": "0c4cc38aa51db2fd4a4abd6dddcffeab5bb209733ae7ce0f1af29dd6b9fafcf6"
+      },
+      "command": [
+        "/home/kirancodes/Documents/code/mochi-ws/ws/land-profile-882/spec/.lake/build/bin/mochid",
+        "serve",
+        "--no-mapped",
+        "--hot",
+        "--port",
+        "42127",
+        "--token-file",
+        "/tmp/c27-land-stage4-small1/token",
+        "--plan-pool",
+        "1",
+        "--land-hard-ms",
+        "1800000",
+        "--land-mem-mb",
+        "8192"
+      ],
+      "clients": 1,
+      "processes": {
+        "29": {
+          "cpu_s": 49.71,
+          "major_faults": 0,
+          "rss_kib": 4634940,
+          "private_kib": 4616496
+        },
+        "42": {
+          "cpu_s": 10.43,
+          "major_faults": 0,
+          "rss_kib": 4959928,
+          "private_kib": 1300252
+        }
+      },
+      "requests": {
+        "0": {
+          "http": 200,
+          "seconds": 11.468355818185955,
+          "reply_bytes": 463,
+          "sha256": "b35b0ecf77da51316629f5ab0660c2b739efd4744e0aa21017497de3d74029e8",
+          "receipt": {
+            "ok": true,
+            "change": 795,
+            "flags": [
+              "clean"
+            ],
+            "exit": 0
+          },
+          "landed_or_retry": true
+        }
+      },
+      "boot_s": 47.71155194705352,
+      "journal": [
+        "mochid: attempt kind=agent:land ws=replan-A gen=0 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=10738 branch=- memo_in=0 memo_out=0 memo_common_keys=0 where=child",
+        "mochid: request id=0 kind=agent:land ws=replan-A ms=10793 rss_start_mb=4449 peak_mb=4508 grow_mb=59 concurrent=1 path=hot queue_ms=10742 plan_ms=10739 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+      ],
+      "ok": true,
+      "elapsed_s": 59.20829889923334,
+      "final_sha256": {
+        "objects": "f94584aec012a067ff30de013d533ddde0ff37a74189b322bd3697c0d8603cbe",
+        "log": "ab8b13c342a076c5067dcb63a5fb849dbe3ed2a121242203b7b8aa681f27d30a"
+      }
+    },
+    "small2": {
+      "binary_sha256": "764430441828b7bcc1e87739ccc6eb02c193b760cb56d6a32fdb139e3d512880",
+      "request_sha256": "e91a7352413af2be9faecb9f1c80c90c825db5aed53f7e22bfd1f94b05529ce8",
+      "seed_sha256": {
+        "objects": "8db3346e21509350a47c70f63740cc8d36926edda90e16bba4877f0f00915648",
+        "log": "0c4cc38aa51db2fd4a4abd6dddcffeab5bb209733ae7ce0f1af29dd6b9fafcf6"
+      },
+      "command": [
+        "/home/kirancodes/Documents/code/mochi-ws/ws/land-profile-882/spec/.lake/build/bin/mochid",
+        "serve",
+        "--no-mapped",
+        "--hot",
+        "--port",
+        "52251",
+        "--token-file",
+        "/tmp/c27-land-stage4-small2/token",
+        "--plan-pool",
+        "1",
+        "--land-hard-ms",
+        "1800000",
+        "--land-mem-mb",
+        "8192"
+      ],
+      "clients": 1,
+      "processes": {
+        "6": {
+          "cpu_s": 47.92,
+          "major_faults": 0,
+          "rss_kib": 4634720,
+          "private_kib": 4616532
+        },
+        "20": {
+          "cpu_s": 10.75,
+          "major_faults": 0,
+          "rss_kib": 4952544,
+          "private_kib": 1301676
+        }
+      },
+      "requests": {
+        "0": {
+          "http": 200,
+          "seconds": 12.088766101747751,
+          "reply_bytes": 463,
+          "sha256": "b35b0ecf77da51316629f5ab0660c2b739efd4744e0aa21017497de3d74029e8",
+          "receipt": {
+            "ok": true,
+            "change": 795,
+            "flags": [
+              "clean"
+            ],
+            "exit": 0
+          },
+          "landed_or_retry": true
+        }
+      },
+      "boot_s": 45.71463538892567,
+      "journal": [
+        "mochid: attempt kind=agent:land ws=replan-A gen=0 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=11132 branch=- memo_in=0 memo_out=0 memo_common_keys=0 where=child",
+        "mochid: request id=0 kind=agent:land ws=replan-A ms=11196 rss_start_mb=4442 peak_mb=4504 grow_mb=61 concurrent=1 path=hot queue_ms=11134 plan_ms=11133 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+      ],
+      "ok": true,
+      "elapsed_s": 57.83216443657875,
+      "final_sha256": {
+        "objects": "f94584aec012a067ff30de013d533ddde0ff37a74189b322bd3697c0d8603cbe",
+        "log": "ab8b13c342a076c5067dcb63a5fb849dbe3ed2a121242203b7b8aa681f27d30a"
+      }
+    },
+    "big2": {
+      "binary_sha256": "764430441828b7bcc1e87739ccc6eb02c193b760cb56d6a32fdb139e3d512880",
+      "request_sha256": "4f0df68fd087f553ea8c74b0cafe60d5f092da44e8dc3f034a6bf2288874af91",
+      "seed_sha256": {
+        "objects": "8db3346e21509350a47c70f63740cc8d36926edda90e16bba4877f0f00915648",
+        "log": "0c4cc38aa51db2fd4a4abd6dddcffeab5bb209733ae7ce0f1af29dd6b9fafcf6"
+      },
+      "command": [
+        "/home/kirancodes/Documents/code/mochi-ws/ws/land-profile-882/spec/.lake/build/bin/mochid",
+        "serve",
+        "--no-mapped",
+        "--hot",
+        "--port",
+        "58573",
+        "--token-file",
+        "/tmp/c27-land-stage4-big2/token",
+        "--plan-pool",
+        "1",
+        "--land-hard-ms",
+        "1800000",
+        "--land-mem-mb",
+        "8192"
+      ],
+      "clients": 1,
+      "processes": {
+        "24": {
+          "cpu_s": 51.67,
+          "major_faults": 0,
+          "rss_kib": 4639768,
+          "private_kib": 4621888
+        },
+        "37": {
+          "cpu_s": 17.86,
+          "major_faults": 0,
+          "rss_kib": 5080740,
+          "private_kib": 1432320
+        }
+      },
+      "requests": {
+        "0": {
+          "http": 200,
+          "seconds": 19.39591229520738,
+          "reply_bytes": 19317,
+          "sha256": "85a6b978c2e58cb4678a0ff22d53359253f3cc9aaff782e2f1d60c52b967dece",
+          "receipt": {
+            "ok": true,
+            "change": 795,
+            "flags": [
+              "clean"
+            ],
+            "exit": 0
+          },
+          "landed_or_retry": true
+        }
+      },
+      "boot_s": 47.82005802728236,
+      "journal": [
+        "mochid: attempt kind=agent:land ws=kraken-land7 gen=0 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=18203 branch=- memo_in=0 memo_out=0 memo_common_keys=0 where=child",
+        "mochid: request id=0 kind=agent:land ws=kraken-land7 ms=18423 rss_start_mb=4449 peak_mb=4524 grow_mb=75 concurrent=1 path=hot queue_ms=18213 plan_ms=18203 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+      ],
+      "ok": true,
+      "elapsed_s": 67.24609575700015,
+      "final_sha256": {
+        "objects": "3a987520006bd3589525f46243821ca04a13dbf5d51b39a8dc8160d09325135f",
+        "log": "5d21cb7264d28d52ec55af31028d14362d4d4ceb607b8a7dccd5f10da70b20a7"
+      }
+    }
+  }
+}

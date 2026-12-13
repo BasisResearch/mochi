@@ -1,5 +1,6 @@
 import Mochi.Foot.Iface
 import Mochi.Remote.PullB
+import Mochi.Impl.Fast.FunctionalFlat
 
 /-!
 # C27-S4-P7: streamed reads and workspaces
@@ -46,6 +47,18 @@ def readFlatOps (R : Rd) (s : FL) : Option (List Nat) :=
 @[csimp] theorem readFlat_eq_ops : @readFlat = @readFlatOps := by
   funext R s
   exact flatten_ops_only _ _ s rfl
+
+/-- Read the operation once in the serial-order loop. The temporary op map
+was observationally redundant even for malformed read bundles. -/
+def readFlatFunctional (R : Rd) (s : FL) : Option (List Nat) := FL.flatRead R.op s
+
+@[csimp] theorem readFlatOps_eq_functional : @readFlatOps = @readFlatFunctional := by
+  funext R s
+  exact (FL.flatRead_eq R.op ⟨KeyEnv.buildMap R.op s.ops,{}⟩ s
+    (fun i hi => (KeyEnv.buildMap_mem R.op hi).symm)).symm
+
+@[csimp] theorem readFlat_eq_functional : @readFlat = @readFlatFunctional :=
+  readFlat_eq_ops.trans readFlatOps_eq_functional
 
 
 theorem readFlat_eq {R : Rd} {st : FState} (hR : R.Agrees st) (hi : st.Inv)

@@ -1,0 +1,41 @@
+# The 246-second refresh: cold table replay and discarded report rendering
+
+Owner: codex-s4p2. Isolated measurement base855; final landing checkout from actual head887 (includes itemsc883). Parent C27-R-refreshcost stays active until the broader seconds-scale target is met. This change leaves ItemsC.lean, staleByW, P5 replanning, and the commit/generation lane unchanged.
+
+The exact fixture is the immutable production main prefix804: objects 126,586,513 bytes, SHA256 `3e4d79c06e6ead94498ab6d457a2c0124ffc297576c5464a54928cb09f3e4497`; log 44,093 bytes, SHA256 `05b8a8b6211dff2c3600f07597916dc49344605785a0f7752e34aee21ba236bd`. The workspace `enum-refresh` contains all 1,534 tracked files, base804, no edits and no reads. Replays run exclusively on fresh local copies, hot loaded engine, one planner, six Lean threads. They make no production request and carry no production credentials. Boot is measured separately.
+
+The original unprofiled request took245,960ms: cold flags136,419ms; child planning109,463ms; gate1ms, preparation0ms, commit wait0ms and replan0ms. The journal queue_ms field contains planning and must not be interpreted as FIFO waiting. The store and full reply were unchanged. Repeating with CPU sampling took293,387ms (rows159,577; child133,672); profiling and shared-host variation preclude treating that number as a rollout comparison.
+
+The cold table loader replays the state it has already loaded. A byte-array diagnostic breakdown, on the exact same records without a workspace walk, measured object frames332ms, objects7,763ms, replay69,787ms, writer index535ms, stale checks12,177ms, and clean checks16,160ms; wall109.10s, peak4,503,500KiB. A second, CPU-sampled decomposition identified landing snapshots as replay's largest term: decoding14,296ms, submitting10,797ms, landing85,995ms. Its leaf samples include list equality18.84%, list membership14.05%, and memcmp7.79%. These diagnostic timings are separate runs and must not be added to the unprofiled246s.
+
+`FState.landMap`'s general dependency branch collected every key of every dependency snapshot and deduplicated them with `eraseDups`. Many dependency snapshots contain the same entire checkout. `landMapD` uses the existing proved `dedupT` set pass instead, preserving first occurrence order. It changes quadratic key comparisons into O(L log U) work, with O(U) transient set entries. It is registered before `land` compiles, so ordinary boot and cold flags replay both benefit.
+
+The child sampled37.81% CPU in historical last-location scans and18.65% freeing values. Refresh constructed the full conflict report and then selected only open L items for one workspace. Rendering dropped F items computes historical paths and inserted-line reports that the selector always discards. `openLandingOnW` matches the workspace before computing the existing stale/conflict openness, then returns only the selected landing id. It never constructs the discarded Item JSON or text, for either F items or L rows. `openOfRows_eq` proves equality to `openOfI (itemsC rows)` unconditionally. The single-head refresh caller uses it; the existing multi-head merge path is preserved. Itemsc's newly landed `ancOf`/`reachAt` sharing is preserved in `openLandingOnY` and `openRowsWithY`; the resolver keeps its guard-first reach function. ItemsC.lean and Mochid.lean are byte-identical to final base887. There is no new stale or resolve algorithm.
+
+Fourteen new proofs use only propext, Classical.choice and Quot.sound (filterFalseRows uses only propext): landMapD_eq, landMap_eq_D, filterFalseRows, fileItem_not_openFor, treeItem_not_openFor, droppedItem_not_openFor, openRowsWith_eq, openOfRows_eq, refreshOnFIKRows_eq, refreshActsOnRK_eq_open, chooseOpenFor_list, openLandingOnW_eq, openLandingOnY_eq, openRowsWith_eq_Y. There are no new premises or axioms; original definitions and theorem statements stay intact. A linked-ELF check verifies both caller chains, including land -> landMapD and runAOnGRR -> refreshActsOnRKOpen -> refreshOnFIKRows -> openRowsWith.
+
+Rejected trials were kept out of the source: a projection that only removed F rendering still rendered every L row (child164.498s), so the final projection matches the workspace and projects the row before any rendering. A byte-array/reverse-log-only trial was rejected as a latency fix: its request291,546ms, flags156,190ms and child135,289ms did not establish a gain. It is not included in this source change. The daemon source is byte-identical to baseline855.
+
+The matched source855 comparison, on the same immutable copy with no other local production-copy job running:
+
+| Server timing | Baseline | Replacement A | Replacement B |
+| --- | ---: | ---: | ---: |
+| Boot (outside request) |110.477s|40.472s|35.738s|
+| Cold flags table |168.686s|104.948s|97.585s|
+| Child plan |115.680s|46.163s|44.409s|
+| Whole request |284.464s|151.204s|142.101s|
+| Replan / commit wait |0 / 0|0 / 0|0 / 0|
+
+Mean replacement request146.653s,48.45% below the matched baseline. The original246s incident fixture is identical; the larger contemporary baseline reflects shared-host variation, so both numbers are retained. The baseline's boot was longer too. The earlier325.916s baseline overlapped artifact checks and is excluded from this comparison. These are samples on a shared host, not a production latency guarantee.
+
+More directly, the paired native key benchmark uses the identical key list for each of208 zero/multiple-dependency cases:39,674ms total for eraseDups versus359ms for dedupT; mismatches0. Change799 has4 dependencies,21,422 collected keys and5,372 distinct keys:1,735ms versus10ms. This comparison isolates the claimed mechanism in one process. Its total wall72.44s includes loading, peak4,586,836KiB.
+
+All three full replies are byte-identical; all complete134-row `.mochi-flags` tables are byte-identical (SHA256 `241b736777053fa86a35691168dfdba704374109da9fa894d598969ffec59177`); objects/log retain the fixture hashes. The native projection differential covers1,875 cases,450 with nonempty output, including concurrent edits, multiple workspace/read/flag combinations, duplicate rows and unknown ids: mismatches0.
+
+Max individual process RSS was9.24GiB baseline and9.27GiB replacement; no memory reduction is claimed. Children inherit shared pages, so their RSS must not be added to the parent's. The loaded parent and the under1GB mapped-daemon work remain P3's scope.
+
+The cold rebuild still costs about100s, and the child about45s on this fixture. A kept table avoids that cold component; the broad seconds-scale refresh goal remains open. The exact equality does not depend on a clean tree, unique change ids, a valid row table, the workspace having no prior landings, or runtime provenance assumptions.
+
+Head882 integrated replay passed at148.977s (cold101.465s, child47.426s), with byte-identical reply/table/store. All14 head882 gates passed, including all four runtime suites. Final head887 gates all PASS: native/default build,14 standard-axiom reports,7,741 original theorem statements and173 original Spec definitions unchanged (`meaning_exact: true`), no_sorry_text0, TCB74/92, linked callers, board, remote/retry/limits/crash and the1,875-case projection differential. Crash60 edits/63 attempts/6 kills/6 quiet checks: every acknowledged landing present exactly once. Final integrated804 replay145.891s (cold100.193s, child45.587s; boot34.206s outside request), with identical full reply/134-row table/unchanged store bytes. Final daemon SHA256 `91847a15ab5aba543949bb58b131ab7847dd127c61429a9717198c45bb8ef8b0`, byte-identical to the head882 measured binary. Source audit preserves all1,874 original head887 files except the two runtime insertions and this owner's board item; all Spec files, ItemsC.lean and Mochid.lean are unchanged. This landing contains implementation, reproduction tools, board and evidence. Machine evidence is in C27-R-refresh-planterms-evidence.json.
+
+Implementation landed CLEAN as change889; post-landing workspace status: base889, clean, no base conflicts. This receipt corrects the final crash-attempt count to63; the machine evidence always retained the complete test output. Runtime source and binary are unchanged.

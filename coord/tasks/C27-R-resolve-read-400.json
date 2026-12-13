@@ -1,0 +1,18 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-resolve-read-400",
+  "title": "A resolve with --read PATH and a long intent was refused twice with `400 short or slow body`; the same resolve without it landed",
+  "owner": "",
+  "state": "todo",
+  "blocked_on": "",
+  "dep": [],
+  "crit": false,
+  "done_when": "either the refusal is explained (a limit the client should respect and say so) or the request goes through.",
+  "detail": "tests 2026-12-13, reproducible twice, recorded because it cost two round trips of 15-20 minutes each and would cost anyone else the same. Closing L878's stale flag, `mochi resolve L878 --workspace tests748 --read spec/Mochi/Impl/Agent/Cli.lean --intent '<about 600 characters>'` was refused with `error: the remote refused or could not be reached (curl: (22) The requested URL returned error: 400) short or slow body`, twice in a row, minutes apart, with the server otherwise healthy (`mochi log` sub-second, head moving, other agents landing). The same resolve with the `--read` dropped and the intent shortened landed clean as 881. I did NOT isolate which of the two mattered, so this is a report, not a diagnosis: candidates are the `--read PATH` flag on a resolve, the intent length, or the combination with a 1,400-file workspace. Worth noting that 423 (C27-R-resolve-noread) made a resolve read what the landings it names read, so `--read` may be redundant on a resolve now; if it is, refusing it with a 400 that names neither the flag nor a limit is the wrong failure. A plain `400 short or slow body` is also what one earlier landing of mine hit and a retry fixed, so the message covers at least two different situations, one retryable and one not.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "",
+  "ord": 2340
+ }
+]

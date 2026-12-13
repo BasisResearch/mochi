@@ -1,0 +1,438 @@
+{
+  "fixture": {
+    "main": 804,
+    "base": 804,
+    "files": 1534,
+    "reads": 0,
+    "object_bytes": 126586513,
+    "log_bytes": 44093,
+    "sha256": {
+      "objects": "3e4d79c06e6ead94498ab6d457a2c0124ffc297576c5464a54928cb09f3e4497",
+      "log": "05b8a8b6211dff2c3600f07597916dc49344605785a0f7752e34aee21ba236bd"
+    }
+  },
+  "isolated_source_base": 855,
+  "isolated_runs": {
+    "baseline855-clean": {
+      "binary": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-refresh-profile/baseline855/spec/.lake/build/bin/mochid",
+      "sha256": "d6ac06d08aaebf57fdfa176626b230aaee48f5f40e4d3ad9180a604a0968aff0",
+      "head": 804,
+      "base": 804,
+      "reads": 0,
+      "url": "http://127.0.0.1:38081",
+      "client_seconds": 287.86108106561005,
+      "client_exit": 0,
+      "parent_rss_kb": 9686492,
+      "child_rss_kb": 7623688,
+      "parent_private_kb": 9675588,
+      "child_private_kb": 2668212,
+      "receipt": {
+        "ok": true,
+        "from": 804,
+        "base": 804,
+        "exit": 0,
+        "error": null
+      },
+      "receipt_counts": {
+        "changed": 0,
+        "also_changed": 0,
+        "conflicted": 0,
+        "open": 0
+      },
+      "store_after": {
+        "objects": "3e4d79c06e6ead94498ab6d457a2c0124ffc297576c5464a54928cb09f3e4497",
+        "log": "05b8a8b6211dff2c3600f07597916dc49344605785a0f7752e34aee21ba236bd"
+      },
+      "boot_ms": 110477,
+      "attempt": {
+        "gate_ms": 0,
+        "rows_ms": 168686,
+        "prep_ms": 0,
+        "plan_ms": 115680,
+        "memo_in": 0,
+        "memo_out": 0
+      },
+      "request": {
+        "ms": 284464,
+        "peak_mb": 9455,
+        "queue_ms": 284450,
+        "plan_ms": 284440,
+        "wait_ms": 0,
+        "replan_ms": 0,
+        "replanned": 0
+      },
+      "reply_sha256": "9343ecd91fab323bbb0d35a24000ac3ded1d7eb8fbeecdc1782a777a110394a0",
+      "flags_sha256": "241b736777053fa86a35691168dfdba704374109da9fa894d598969ffec59177"
+    },
+    "direct855-a": {
+      "binary": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-refresh-profile/mochid.direct855",
+      "sha256": "571d737c3d6972b36e7eb300a922bd14a5810136fafd10cee8a0c5d68e3c35c4",
+      "head": 804,
+      "base": 804,
+      "reads": 0,
+      "url": "http://127.0.0.1:53777",
+      "client_seconds": 152.96638593729585,
+      "client_exit": 0,
+      "parent_rss_kb": 9715140,
+      "child_rss_kb": 8125700,
+      "parent_private_kb": 9607848,
+      "child_private_kb": 2670012,
+      "receipt": {
+        "ok": true,
+        "from": 804,
+        "base": 804,
+        "exit": 0,
+        "error": null
+      },
+      "receipt_counts": {
+        "changed": 0,
+        "also_changed": 0,
+        "conflicted": 0,
+        "open": 0
+      },
+      "store_after": {
+        "objects": "3e4d79c06e6ead94498ab6d457a2c0124ffc297576c5464a54928cb09f3e4497",
+        "log": "05b8a8b6211dff2c3600f07597916dc49344605785a0f7752e34aee21ba236bd"
+      },
+      "boot_ms": 40472,
+      "attempt": {
+        "gate_ms": 1,
+        "rows_ms": 104948,
+        "prep_ms": 0,
+        "plan_ms": 46163,
+        "memo_in": 0,
+        "memo_out": 0
+      },
+      "request": {
+        "ms": 151204,
+        "peak_mb": 9486,
+        "queue_ms": 151190,
+        "plan_ms": 151184,
+        "wait_ms": 0,
+        "replan_ms": 0,
+        "replanned": 0
+      },
+      "reply_sha256": "9343ecd91fab323bbb0d35a24000ac3ded1d7eb8fbeecdc1782a777a110394a0",
+      "flags_sha256": "241b736777053fa86a35691168dfdba704374109da9fa894d598969ffec59177"
+    },
+    "direct855-b": {
+      "binary": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-refresh-profile/mochid.direct855",
+      "sha256": "571d737c3d6972b36e7eb300a922bd14a5810136fafd10cee8a0c5d68e3c35c4",
+      "head": 804,
+      "base": 804,
+      "reads": 0,
+      "url": "http://127.0.0.1:43565",
+      "client_seconds": 143.89963327534497,
+      "client_exit": 0,
+      "parent_rss_kb": 9711388,
+      "child_rss_kb": 7756220,
+      "parent_private_kb": 9707988,
+      "child_private_kb": 2668212,
+      "receipt": {
+        "ok": true,
+        "from": 804,
+        "base": 804,
+        "exit": 0,
+        "error": null
+      },
+      "receipt_counts": {
+        "changed": 0,
+        "also_changed": 0,
+        "conflicted": 0,
+        "open": 0
+      },
+      "store_after": {
+        "objects": "3e4d79c06e6ead94498ab6d457a2c0124ffc297576c5464a54928cb09f3e4497",
+        "log": "05b8a8b6211dff2c3600f07597916dc49344605785a0f7752e34aee21ba236bd"
+      },
+      "boot_ms": 35738,
+      "attempt": {
+        "gate_ms": 0,
+        "rows_ms": 97585,
+        "prep_ms": 0,
+        "plan_ms": 44409,
+        "memo_in": 0,
+        "memo_out": 0
+      },
+      "request": {
+        "ms": 142101,
+        "peak_mb": 9482,
+        "queue_ms": 142093,
+        "plan_ms": 142083,
+        "wait_ms": 0,
+        "replan_ms": 0,
+        "replanned": 0
+      },
+      "reply_sha256": "9343ecd91fab323bbb0d35a24000ac3ded1d7eb8fbeecdc1782a777a110394a0",
+      "flags_sha256": "241b736777053fa86a35691168dfdba704374109da9fa894d598969ffec59177"
+    }
+  },
+  "mean_after_request_ms": 146652.5,
+  "mean_after_child_ms": 45286,
+  "mean_after_cold_rows_ms": 101266.5,
+  "request_reduction_fraction": 0.48446024804544685,
+  "native_keys": {
+    "cases": 208,
+    "old_ms": 39674,
+    "new_ms": 359,
+    "mismatches": 0,
+    "peak_rss_kib": 4586836
+  },
+  "native_projection": {
+    "cases": 1875,
+    "nonempty": 450,
+    "mismatches": 0
+  },
+  "reply_mismatches": 0,
+  "flags_mismatches": 0,
+  "store_mismatches": 0,
+  "axiom_names": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+  ],
+  "isolated_new_proofs": 12,
+  "integrated_base": 887,
+  "integrated_proofs": 14,
+  "integrated_note": "All14 final head887 gates pass; final production-copy replay145891ms, all complete replies/flags/store bytes match, mismatches0; binary also identical to head882 replay.",
+  "integrated_binary_sha256": "91847a15ab5aba543949bb58b131ab7847dd127c61429a9717198c45bb8ef8b0",
+  "integrated_head882": {
+    "binary": "/data/home/kirancodes/Documents/code/mochi-ws/ws/s4-refresh-planterms-land/spec/.lake/build/bin/mochid",
+    "sha256": "91847a15ab5aba543949bb58b131ab7847dd127c61429a9717198c45bb8ef8b0",
+    "head": 804,
+    "base": 804,
+    "reads": 0,
+    "url": "http://127.0.0.1:38611",
+    "client_seconds": 152.01494158711284,
+    "client_exit": 0,
+    "parent_rss_kb": 9708988,
+    "child_rss_kb": 7771124,
+    "parent_private_kb": 9600584,
+    "child_private_kb": 2667816,
+    "receipt": {
+      "ok": true,
+      "from": 804,
+      "base": 804,
+      "exit": 0,
+      "error": null
+    },
+    "receipt_counts": {
+      "changed": 0,
+      "also_changed": 0,
+      "conflicted": 0,
+      "open": 0
+    },
+    "store_after": {
+      "objects": "3e4d79c06e6ead94498ab6d457a2c0124ffc297576c5464a54928cb09f3e4497",
+      "log": "05b8a8b6211dff2c3600f07597916dc49344605785a0f7752e34aee21ba236bd"
+    }
+  },
+  "head887_source_audit": {
+    "base": 887,
+    "original_files": 1874,
+    "changed_original_files": [
+      "coord/tasks/C27-R-refreshcost.json",
+      "spec/Mochi/Hot/RefreshR.lean",
+      "spec/Mochi/Impl/Fast/Store.lean"
+    ],
+    "ItemsC_preserved": true,
+    "Mochid_preserved": true,
+    "Spec_preserved": true,
+    "insertions": {
+      "spec/Mochi/Impl/Fast/Store.lean": [
+        [
+          "insert",
+          442,
+          442,
+          442,
+          464
+        ]
+      ],
+      "spec/Mochi/Hot/RefreshR.lean": [
+        [
+          "insert",
+          2,
+          2,
+          2,
+          3
+        ],
+        [
+          "insert",
+          199,
+          199,
+          200,
+          223
+        ]
+      ]
+    }
+  },
+  "statement_gate": {
+    "theorems": 7741,
+    "statements_changed": [],
+    "spec_defs": 173,
+    "spec_defs_changed": [],
+    "ok": true,
+    "meaning_exact": true,
+    "meaning_changed": []
+  },
+  "proof_axioms": {
+    "Mochi.Impl.Fast.FState.landMapD_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Impl.Fast.FState.landMap_eq_D": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Impl.Agent.filterFalseRows": [
+      "propext"
+    ],
+    "Mochi.Impl.Agent.fileItem_not_openFor": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Impl.Agent.treeItem_not_openFor": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Impl.Agent.droppedItem_not_openFor": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Impl.Agent.openRowsWith_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Impl.Agent.openOfRows_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Impl.Agent.refreshOnFIKRows_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Impl.Agent.refreshActsOnRK_eq_open": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Impl.Agent.chooseOpenFor_list": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Impl.Agent.openLandingOnW_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Impl.Agent.openLandingOnY_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Impl.Agent.openRowsWith_eq_Y": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ]
+  },
+  "gates_passed": [
+    "native",
+    "default",
+    "axioms",
+    "statements",
+    "text",
+    "tcb",
+    "calls",
+    "board",
+    "remote",
+    "retry",
+    "limits",
+    "crash",
+    "open-check",
+    "http-integrated"
+  ],
+  "crash_suite": "PASS: 60 edits, 63 attempts, 6 daemon kills, 0 retries answered with the original change, 6 quiet-point checks (cache = fresh replay; restart = same state); every acknowledged landing present, none twice",
+  "native_projection_integrated": "cases 1875; nonempty 450; mismatches 0",
+  "final_integrated_run": {
+    "binary": "/data/home/kirancodes/Documents/code/mochi-ws/ws/s4-refresh-planterms-final/spec/.lake/build/bin/mochid",
+    "sha256": "91847a15ab5aba543949bb58b131ab7847dd127c61429a9717198c45bb8ef8b0",
+    "head": 804,
+    "base": 804,
+    "reads": 0,
+    "url": "http://127.0.0.1:52563",
+    "client_seconds": 149.34838285297155,
+    "client_exit": 0,
+    "parent_rss_kb": 9719920,
+    "child_rss_kb": 7809300,
+    "parent_private_kb": 9687764,
+    "child_private_kb": 2655968,
+    "receipt": {
+      "ok": true,
+      "from": 804,
+      "base": 804,
+      "exit": 0,
+      "error": null
+    },
+    "receipt_counts": {
+      "changed": 0,
+      "also_changed": 0,
+      "conflicted": 0,
+      "open": 0
+    },
+    "store_after": {
+      "objects": "3e4d79c06e6ead94498ab6d457a2c0124ffc297576c5464a54928cb09f3e4497",
+      "log": "05b8a8b6211dff2c3600f07597916dc49344605785a0f7752e34aee21ba236bd"
+    },
+    "source_base": 887,
+    "request": {
+      "ms": 145891,
+      "peak_mb": 9488,
+      "queue_ms": 145881,
+      "plan_ms": 145869,
+      "wait_ms": 0,
+      "replan_ms": 0,
+      "replanned": 0
+    },
+    "attempt": {
+      "gate_ms": 0,
+      "rows_ms": 100193,
+      "prep_ms": 0,
+      "plan_ms": 45587
+    },
+    "boot_ms": 34206,
+    "reply_sha256": "9343ecd91fab323bbb0d35a24000ac3ded1d7eb8fbeecdc1782a777a110394a0",
+    "flags_sha256": "241b736777053fa86a35691168dfdba704374109da9fa894d598969ffec59177"
+  },
+  "no_sorry_text": "no_sorry_text: 0 found",
+  "status": "complete; implementation889 landed clean and workspace verified clean",
+  "source_landing": 889,
+  "landing_receipt": {
+    "ok": true,
+    "change": 889,
+    "flags": [
+      "clean"
+    ],
+    "exit": 0
+  },
+  "post_source_status": {
+    "ok": true,
+    "workspace": "s4-refresh-planterms-final",
+    "base": 889,
+    "clean": true,
+    "changed": [],
+    "added": [],
+    "removed": [],
+    "base_conflicted": [],
+    "exit": 0
+  }
+}

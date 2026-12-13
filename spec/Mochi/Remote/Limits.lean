@@ -42,8 +42,17 @@ structure Limits where
   readBody : Nat := 65536
   /-- body bytes of a landing request -/
   landBody : Nat := 512 * 1024 * 1024
-  /-- a body must arrive at this many bytes per second after `bodyGraceMs` -/
-  bodyRate : Nat := 1024 * 1024
+  /-- a body may pause this long between chunks before the connection is given
+  up. This, and not a rate, is what decides a body has stopped arriving: a
+  client that keeps making progress is never refused for being slow
+  (C27-R-resolve-read-400). -/
+  bodyIdleMs : Nat := 30000
+  /-- a backstop on the whole body, so a trickle cannot hold a slot for ever:
+  `bodyGraceMs` plus this many bytes per second. It is set from the slowest
+  uplink a real agent might have, not a fast one -- at the 1 MiB/s it used to
+  assume, a 20.34 MiB landing (which is what one of Mochi's own workspaces
+  weighs) had 50 s to arrive and was refused on a domestic connection. -/
+  bodyRate : Nat := 64 * 1024
   bodyGraceMs : Nat := 30000
   /-- a read is answered `503` after this long ... -/
   readSoftMs : Nat := 30000
@@ -54,6 +63,38 @@ structure Limits where
   /-- ... or if its resident memory grows by more than this while planning one -/
   landMemBytes : Nat := 8 * 1024 * 1024 * 1024
   deriving Repr
+
+/-- Why a request body could not be read. The two are not the same failure:
+a stall may be retried, a body that ended early will end early again until the
+client sends what it declared, and before this they shared one message
+("short or slow body"), which told an agent neither which had happened nor
+whether to try again (C27-R-resolve-read-400). -/
+inductive BodyFail where
+  /-- nothing arrived for `idleMs`, with `got` of `len` bytes in -/
+  | stalled (got len idleMs : Nat)
+  /-- the connection ended with `got` of the `len` bytes the head declared -/
+  | short (got len : Nat)
+  deriving Repr, DecidableEq
+
+/-- The status and the text for a body that could not be read: a stall is a 408
+the client may send again, a short body a 400 it has to fix first. -/
+def bodyRefusal : BodyFail → Nat × String
+  | .stalled got len idleMs =>
+    (408, s!"the body stopped arriving: {got} of {len} bytes, then nothing for {idleMs} ms. " ++
+      "Nothing was read and nothing was written, so the same request can be sent again\n")
+  | .short got len =>
+    (400, s!"short body: the head declared {len} bytes and the connection ended after {got}. " ++
+      "Sending it again will not help until the client sends as many bytes as it declares\n")
+
+/-- **The two never answer alike**: whichever happened, the status says which,
+so a client can tell a timeout worth retrying from a refusal that is not. -/
+theorem bodyRefusal_codes (got len idleMs got' len' : Nat) :
+    (bodyRefusal (.stalled got len idleMs)).1 = 408 ∧ (bodyRefusal (.short got' len')).1 = 400 :=
+  ⟨rfl, rfl⟩
+
+theorem bodyRefusal_ne (got len idleMs got' len' : Nat) :
+    bodyRefusal (.stalled got len idleMs) ≠ bodyRefusal (.short got' len') := by
+  simp [bodyRefusal]
 
 inductive Class where
   | read

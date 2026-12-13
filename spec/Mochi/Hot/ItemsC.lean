@@ -716,7 +716,6 @@ def landingItemOnY (src : Repo.Src) (fo : Option (List (Nat × List String))) (c
   let wit := staleByW SW (Std.HashSet.ofList (M.takeWhile (· != i))) c (Std.HashSet.ofList c.reads)
     (reachAt es descending c.id (anc c.id))
   let res := if Flag.stale ∈ fs then resolvedByR src fo S M c wit reach else none
-  let res := if Flag.stale ∈ fs then resolvedByR src fo S M c wit reach else none
   let staleOpen := Flag.stale ∈ fs && res.isNone
   let confOpen := Flag.conflicted ∈ fs && (cf.any (fun (f, _) => fileKey f ∈ c.writes) ||
     dr.any (fun (f, cs) => decide (fileKey f ∈ c.writes) && cs.contains c.id) ||

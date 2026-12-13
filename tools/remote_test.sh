@@ -11,8 +11,9 @@
 set -e
 R=$(cd "$(dirname "$0")/.." && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi
 T=$(mktemp -d); cd "$T"
-PID=; TCPID=
-trap '[ -n "$PID" ] && kill $PID; [ -n "$TCPID" ] && kill -9 $TCPID 2>/dev/null; rm -rf "$T"' EXIT
+PID=; TCPID=; BPID=
+trap '[ -n "$PID" ] && kill $PID; [ -n "$TCPID" ] && kill -9 $TCPID 2>/dev/null;
+      [ -n "$BPID" ] && kill -9 $BPID 2>/dev/null; rm -rf "$T"' EXIT
 fail() { echo "FAIL: $1"; exit 1; }
 PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT
 
@@ -237,6 +238,40 @@ done
 curl -sf "$TCURL/api/forge/changes" | grep -q '"changes"' || fail "forge changes over HTTP"
 kill -9 $TCPID 2>/dev/null; TCPID=
 echo "forge over HTTP: a main with no flattening is an error status that says why, not a 200 with null"
+
+# C27-R-resolve-read-400: a body that cannot be read says WHICH, because the two
+# failures are not the same answer. Both used to be `400 short or slow body`, and
+# the slow half fired on valid landings: the deadline was bodyGraceMs plus the
+# size at an assumed 1 MiB/s, so a 20.34 MiB request (what one of Mochi's own
+# workspaces weighs, measured) had 50 s to arrive and was refused on a domestic
+# uplink. The wait is now per chunk, so a body that keeps arriving is never
+# refused for being slow.
+mkdir -p BB/src
+printf 'a\n' > BB/src/a.txt
+(cd BB && $M init >/dev/null && $M snapshot --agent setup src >/dev/null)
+BPORT=$((PORT + 2))
+echo tok > bb-token
+(cd BB && exec "$B/mochid" serve --port $BPORT --token-file ../bb-token --body-idle-ms 400) > bb.log 2>&1 & BPID=$!
+for i in $(seq 100); do curl -s -o /dev/null http://127.0.0.1:$BPORT/api 2>/dev/null && break; sleep 0.1; done
+BH='POST /api/v1 HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer tok\r\nContent-Length: 1000\r\n\r\n'
+# a body that ends early: sending it again will not help, and the reply says so
+o=$(printf "${BH}short" | nc -N -w 10 127.0.0.1 $BPORT | tr -d '\r')
+case "$o" in "HTTP/1.1 400 Bad Request"*) ;; *) fail "short body: $(printf '%s' "$o" | head -1)" ;; esac
+case "$o" in *"the head declared 1000 bytes and the connection ended after 5"*) ;;
+  *) fail "the short body does not say what arrived: $o" ;; esac
+case "$o" in *"will not help"*) ;; *) fail "the short body does not say retrying will not help: $o" ;; esac
+# a body that stops arriving: a timeout, a different status, and worth retrying
+o=$( (printf "$BH"; sleep 2) | nc -w 10 127.0.0.1 $BPORT | tr -d '\r')
+case "$o" in "HTTP/1.1 408 Request Timeout"*) ;; *) fail "stalled body: $(printf '%s' "$o" | head -1)" ;; esac
+case "$o" in *"stopped arriving"*) ;; *) fail "the stalled body does not say so: $o" ;; esac
+case "$o" in *"can be sent again"*) ;; *) fail "the stalled body does not say it can be retried: $o" ;; esac
+# and a body that keeps arriving is not refused, however slowly it comes
+o=$( (printf "$BH"; for i in 1 2 3 4 5; do printf '%0.sx' $(seq 200); sleep 0.2; done) |
+  nc -w 10 127.0.0.1 $BPORT | tr -d '\r')
+case "$o" in "HTTP/1.1 200 OK"*) ;;
+  *) fail "a body arriving in 200 ms steps was refused: $(printf '%s' "$o" | head -1)" ;; esac
+kill -9 $BPID 2>/dev/null; BPID=
+echo "request bodies: a short one and a stalled one answer differently, and a slow one is not refused"
 
 # client upgrades (mochi upgrade, MOCHI_AUTO_UPGRADE): once, not per daemon mode
 [ -n "$DAEMON" ] || sh "$R/tools/remote/upgrade_test.sh" | sed 's/^PASS$/client upgrades: ok/'

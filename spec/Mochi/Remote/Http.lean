@@ -124,6 +124,7 @@ def route (h : Head) (body : Bytes) : Route :=
 def reason : Nat → String
   | 200 => "OK" | 400 => "Bad Request" | 404 => "Not Found" | 411 => "Length Required"
   | 401 => "Unauthorized" | 413 => "Content Too Large" | 500 => "Internal Server Error" | 503 => "Service Unavailable"
+  | 408 => "Request Timeout"
   | _ => "Status"
 
 def response (code : Nat) (ctype : String) (body : Bytes) : Bytes :=

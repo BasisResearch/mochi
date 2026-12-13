@@ -1,4 +1,5 @@
 import Mochi.Foot.LandState
+import Mochi.Foot.DeltaMaps
 import Mochi.Disk.KeyLsm
 
 /-! Functional reads after a successful submit and landing, without the
@@ -17,6 +18,27 @@ theorem writers_delta (s : FState) (p : Path) :
 /-- Append the new writer only at the keys this change writes. -/
 def writersAfter (R : Rd) (o : CObj) (p : Path) : List ChangeId :=
   R.writers p ++ List.replicate (((Mochi.Forge.Thin.expandT o).writes.eraseDups).count p) o.id
+
+/-- Materialize only the new write-key set once for all subsequent queries. -/
+def writersAfterCached (R : Rd) (o : CObj) : Path → List ChangeId :=
+  let written := Std.HashSet.ofList (o.edits.map (·.key))
+  fun p => R.writers p ++ if written.contains p then [o.id] else []
+
+theorem writersAfterCached_eq (R : Rd) (o : CObj) :
+    writersAfterCached R o = writersAfter R o := by
+  have hw : (Mochi.Forge.Thin.expandT o).writes = o.edits.map (·.key) := by
+    simp only [Mochi.Forge.Thin.expandT, Change.writes, List.map_map]
+    congr 1
+    funext ed
+    cases ed <;> rfl
+  funext p
+  simp only [writersAfterCached, writersAfter, hw, Std.HashSet.contains_ofList,
+    List.Nodup.count (Mochi.Impl.SnapTree.nodup_eraseDups _), List.mem_eraseDups]
+  by_cases hp : p ∈ o.edits.map (·.key) <;> simp [hp]
+
+@[csimp] theorem writersAfter_eq_cached : @writersAfter = @writersAfterCached := by
+  funext R o
+  exact (writersAfterCached_eq R o).symm
 
 theorem writersAfter_submit_eq {s t : FState} (I : s.Inv) {R : Rd} (hR : R.Agrees s)
     {o : CObj} (hs : s.submit o = some t) (p : Path) :

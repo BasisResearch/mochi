@@ -54,6 +54,25 @@ pages and must not be summed as physical memory. Boot is recorded separately.
 agent and the complete encoded edits/texts. Only the deliberate intent retag
 is excluded. The native daemon independently validates the store and codecs.
 
+For the big/small comparison, build `replancheck` in the same pinned source
+checkout. Its `capture` command requires a production prefix from before the
+per-item board split. It generates `A.bin` by appending one README line to the
+head's workspace, with no explicit reads. `B.bin` is an unused second workload.
+Convert only A's JSON flag so the RPC harness can verify a structured receipt:
+
+```sh
+replancheck capture NEW_PREFIX NEW_SMALL_INPUTS
+python3 tools/diag/c27-land-gap/fixture.py json-land \
+  NEW_SMALL_INPUTS/A.bin NEW_SMALL_REQUEST
+python3 tools/diag/c27-land-gap/replay.py MOCHID NEW_PREFIX \
+  NEW_SMALL_REQUEST NEW_SMALL_RESULTS --pool 1
+```
+
+Run big and small serially on fresh copies of the same prefix and the same
+binary, then repeat in reverse order. Compare journal `plan_ms` and complete
+HTTP wall time separately from boot. Inspect both receipts and appended
+objects; a refusal or historical retry is not a fresh-landing comparison.
+
 For a controlled legacy-planner comparison, freeze a before/after native
 `landcost` built from the same source except the early report substitution:
 

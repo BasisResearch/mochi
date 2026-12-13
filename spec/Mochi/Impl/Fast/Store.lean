@@ -440,6 +440,28 @@ def landMap (st : FState) (i : ChangeId) : List ChangeId → PMapF
     let K := (deps.flatMap (fun d => (st.snaps.getD d {}).toList.map (·.1)) ++ st.writesOf i).eraseDups
     K.foldl (fun m p => m.insert p (st.applyOwn i p (st.mergeSnaps p deps))) {}
 
+/-- Preserve first key occurrence while deduplicating merged dependency keys
+with a set. The list implementation scans the growing prefix quadratically. -/
+def landMapD (st : FState) (i : ChangeId) : List ChangeId → PMapF
+  | [d] => (st.writesOf i).foldl (fun m p => m.insert p (st.applyOwn i p (st.snapAt d p))) (st.snaps.getD d {})
+  | deps =>
+    let K := dedupT (deps.flatMap (fun d => (st.snaps.getD d {}).toList.map (·.1)) ++ st.writesOf i) ∅
+    K.foldl (fun m p => m.insert p (st.applyOwn i p (st.mergeSnaps p deps))) {}
+
+theorem landMapD_eq (st : FState) (i : ChangeId) (deps : List ChangeId) :
+    landMapD st i deps = landMap st i deps := by
+  have hk (l : List Path) : dedupT l ∅ = l.eraseDups := by
+    rw [dedupT_eq]
+    simp only [Std.TreeSet.contains_emptyc, Bool.not_false]
+    rw [List.filter_eq_self.2 (by simp)]
+  cases deps with
+  | nil => simp only [landMapD, landMap, hk]
+  | cons d ds => cases ds <;> simp only [landMapD, landMap, hk]
+
+@[csimp] theorem landMap_eq_D : @landMap = @landMapD := by
+  funext st i deps
+  exact (landMapD_eq st i deps).symm
+
 /-- The head with change `i`'s own ops applied. -/
 def headApply (st : FState) (i : ChangeId) : PMapF :=
   (st.writesOf i).foldl (fun hd p => hd.insert p (st.applyOwn i p (st.head.get p))) st.head

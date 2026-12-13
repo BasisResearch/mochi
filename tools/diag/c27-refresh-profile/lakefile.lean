@@ -1,0 +1,10 @@
+import Lake
+open Lake DSL
+package refreshprofile
+require mochi from "../../../spec"
+lean_exe refresh_rows_profile where
+  root := `RowsProfile
+lean_exe snapshot_keys_profile where
+  root := `SnapshotKeys
+lean_exe open_projection_check where
+  root := `OpenCheck

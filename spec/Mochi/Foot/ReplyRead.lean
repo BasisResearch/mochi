@@ -1,5 +1,6 @@
 import Mochi.Foot.Iface
 import Mochi.Hot.DeclReadsV
+import Mochi.Impl.Fast.FunctionalFlat
 
 /-! Read-side primitives for the landing reply. No full state is constructed. -/
 namespace Mochi.Foot.ReplyRd
@@ -27,6 +28,13 @@ theorem flatten_ops_eq (E E' : Env) (s : FL)
 
 def flat (R : Rd) (s : FL) : Option (List Nat) :=
   FL.flatten ⟨KeyEnv.buildMap R.op s.ops, {}⟩ s
+
+def flatFunctional (R : Rd) (s : FL) : Option (List Nat) := FL.flatRead R.op s
+
+@[csimp] theorem flat_eq_functional : @flat = @flatFunctional := by
+  funext R s
+  exact (FL.flatRead_eq R.op ⟨KeyEnv.buildMap R.op s.ops,{}⟩ s
+    (fun i hi => (KeyEnv.buildMap_mem R.op hi).symm)).symm
 
 theorem flat_eq {R : Rd} {st : FState} (h : R.Agrees st) (s : FL) :
     flat R s = FL.flatten st.env s := by

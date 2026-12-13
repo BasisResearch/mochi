@@ -1,5 +1,6 @@
 import Mochi.Remote.PlanBR
 import Mochi.Hot.RefreshReads
+import Mochi.Hot.RefreshOpen
 
 /-!
 # C27-P4: refresh across several heads, with the kept flags table
@@ -196,6 +197,29 @@ theorem refreshActsOnRK_eq (hF : NoCollisionF) (hR : NoCollisionR) {o l : Bytes}
             cases t with
             | nil => rfl
             | cons _ _ => exact refreshMergeOnRK_eq hF hR htw h hT rep inp json ws n
+
+def refreshActsOnRKOpen (rows : List (ChangeId × List Flag))
+    (rep : FState → ChangeId → Except String (FState × Change R × Report))
+    (inp : Input) (json : Bool) (ws : String) (o l : Thunk Bytes) (st : FState) : List Action :=
+  let dir := wsDir ws
+  if (splitPath dir).contains ".mochi" then failA json "a workspace cannot be inside .mochi" else
+  match Base.parse inp.base with
+  | none => failA json s!"{ws} is not a workspace (no {baseFile dir}; use mochi workspace new)"
+  | some (.head _) => failA json "refresh needs a workspace based on a landed change; make a new workspace"
+  | some (.change n) =>
+    if !st.mainSet.contains n then failA json s!"change {n} has not landed" else
+    match st.frontier with
+    | [h] => refreshOnFIKRows rows rep inp json ws o l st n h
+    | _ =>
+      refreshMergeOnRK rows rep inp json ws o l st n
+
+/-- Refresh observes exactly the workspace's open landing ids. The projection
+does not construct rendered file/tree/dropped items that are discarded. -/
+@[csimp] theorem refreshActsOnRK_eq_open : @refreshActsOnRK = @refreshActsOnRKOpen := by
+  funext rows rep inp json ws o l st
+  simp only [refreshActsOnRK, refreshActsOnRKOpen, refreshOnFIKRows_eq,
+    refreshOnFIK_eq_shared_reads]
+
 
 /-- `runAOnGRK` with refresh on the table across several heads (`runAOnGRR_eq`). -/
 def runAOnGRR (hot : Bool) (rows : List (ChangeId × List Flag)) (cmd : ACmd) (inp : Input) (o l : Thunk Bytes)
