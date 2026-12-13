@@ -1310,6 +1310,45 @@ expected.update({
     'Mochi.Machine.Mmap.initializerScalar_outside',
     'Mochi.Machine.Mmap.initializerScalar_constructor',
 })
+expected.update({
+    'Mochi.Machine.Mmap.open_save_constructor_engine',
+    'Mochi.Machine.Mmap.open_prepare_constructor_engine',
+    'Mochi.Machine.Mmap.PrologueRuntimeResources.inputs',
+    'Mochi.Machine.Mmap.PrologueRuntimeResources.from_elf',
+    'Mochi.Machine.Mmap.MmapResources.shimInputs',
+    'Mochi.Machine.Mmap.MmapResources.shimClassify',
+    'Mochi.Machine.Mmap.MmapRuntimeResources.shim_from_elf',
+})
+expected.update({
+    'Mochi.Machine.Mmap.OnceRuntimeResources.inputs',
+    'Mochi.Machine.Mmap.OnceRuntimeResources.from_elf',
+})
+expected.update({
+    'Mochi.Machine.Mmap.Elf.TextLoaded.frame',
+    'Mochi.Machine.Mmap.constructor_entry_from_elf',
+})
+expected.update({
+    'Mochi.Machine.Mmap.open_initial_constructor_engine',
+    'Mochi.Machine.Mmap.open_args_constructor_engine',
+    'Mochi.Machine.Mmap.open_result_constructor_engine',
+    'Mochi.Machine.Mmap.open_tag_constructor_engine',
+    'Mochi.Machine.Mmap.open_errno_constructor_engine',
+    'Mochi.Machine.Mmap.OpenRetryRuntimeResources.context',
+    'Mochi.Machine.Mmap.OpenRetryRuntimeResources.from_elf',
+    'Mochi.Machine.Mmap.OpenInitialInputs.from_elf',
+})
+expected.update({
+    'Mochi.Machine.Mmap.stat_prepare_constructor_engine',
+    'Mochi.Machine.Mmap.stat_result_constructor_engine',
+    'Mochi.Machine.Mmap.FstatRuntimeResources.from_elf',
+    'Mochi.Machine.Mmap.StatPrepareInputs.from_elf',
+})
+expected.update({
+    'Mochi.Machine.Mmap.malloc_result_constructor_engine',
+    'Mochi.Machine.Mmap.MallocRuntimeResources.from_elf',
+    'Mochi.Machine.Mmap.map_init_constructor_engine',
+    'Mochi.Machine.Mmap.MapInitRuntimeResources.from_elf',
+})
 if {name for name, _ in reports} != expected:
     raise SystemExit('axiom audit did not report every required theorem')
 for name, report in reports:
@@ -1366,6 +1405,50 @@ expected |= {'mmap_span', 'mmap_args_code', 'mmap_call_code', 'mmap_result_code'
 expected |= {'decoder_ranges_order', 'decoder_ranges_bound', 'initializer_scalar_selected',
              'constructor_scalar_excluded', 'init_fetched_complete_loaded',
              'init_fetched_safe_loaded', 'init_fetched_witness_loaded'}
+expected |= {'prologue_fetched_complete_loaded', 'prologue_fetched_safe_loaded',
+             'prologue_fetched_witness_loaded', 'mmap_shim_complete_loaded',
+             'mmap_shim_safe_loaded', 'mmap_shim_witness_loaded'}
+expected |= {'once_span', 'once_code', 'once_native_target', 'once_fetched_complete_loaded',
+             'once_fetched_safe_loaded', 'once_fetched_witness_loaded'}
+expected |= {'entry_fetched_complete_loaded', 'entry_fetched_safe_loaded',
+             'entry_fetched_witness_loaded'}
+expected |= {'open_loop_count', 'open_loop_code', 'open_loop_entry_target',
+             'open_loop_query_target', 'open_loop_context', 'open_retry_complete_loaded',
+             'open_retry_safe_loaded', 'open_retry_witness_loaded', 'open_initial_count',
+             'open_initial_code', 'open_initial_tag_code', 'open_initial_complete_loaded',
+             'open_initial_safe_loaded', 'open_initial_witness_loaded'}
+expected |= {
+    'stat_prepare_count',
+    'stat_prepare_code',
+    'stat_call_count',
+    'stat_call_code',
+    'stat_result_code',
+    'stat_native_target',
+    'stat_prepare_complete_loaded',
+    'stat_prepare_safe_loaded',
+    'stat_prepare_witness_loaded',
+    'stat_call_inputs',
+    'stat_call_complete_loaded',
+    'stat_call_safe_loaded',
+    'stat_call_witness_loaded',
+}
+expected |= {
+    'malloc_block_count',
+    'malloc_args_code',
+    'malloc_call_code',
+    'malloc_result_code',
+    'malloc_native_target',
+    'malloc_block_inputs',
+    'malloc_block_complete_loaded',
+    'malloc_block_safe_loaded',
+    'malloc_block_witness_loaded',
+    'map_init_block_count',
+    'map_init_block_code',
+    'map_init_block_inputs',
+    'map_init_block_complete_loaded',
+    'map_init_block_safe_loaded',
+    'map_init_block_witness_loaded',
+}
 expected = {'Mochi.Machine.Mmap.Elf.Artifact.' + name for name in expected}
 if len(reports) != len(expected) or {name for name, _ in reports} != expected:
     raise SystemExit('whole-ELF audit did not report every required certificate')

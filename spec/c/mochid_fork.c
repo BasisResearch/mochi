@@ -26,7 +26,7 @@
    status 2 was reported to the operator as the memory cap although it is
    returned for a crash, a non-zero exit (the Lean closure throwing is _exit 4)
    or a short write. The parent now samples the child's private resident memory
-   (/proc/PID/statm, resident minus shared) every SAMPLE_MS and kills it past
+   (/proc/PID/smaps_rollup, Private_Clean plus Private_Dirty) every SAMPLE_MS and kills it past
    `cap`, so `--land-mem-mb 40000` means 40 GB of memory held. RLIMIT_AS stays
    only as a loose guard against a runaway reservation, at eight times `cap`,
    which the 5x reserve-to-use ratio above puts well clear of honest plans. */
@@ -85,15 +85,16 @@ static void limit_as(uint64_t cap) {
 #endif
 }
 
-/* The child's private resident memory: /proc/PID/statm field 2 (resident) minus
-   field 3 (shared), in bytes. 0 when it cannot be read (the child has gone, or
-   /proc is not there), which never refuses on its own. No stdio, as above. */
+/* The child's private resident memory, including copy-on-write pages. statm's
+   shared count excludes anonymous pages still shared with the parent; use the
+   Private_Clean and Private_Dirty totals from smaps_rollup instead. Return 0
+   when unavailable, which never refuses on its own. No stdio, as above. */
 static uint64_t private_rss(pid_t pid) {
 #ifdef __linux__
-  char path[64], buf[128];
-  int fd, k, i = 0, nf = 0;
-  uint64_t f[3] = { 0, 0, 0 };
-  /* "/proc/" + up to 20 digits + "/statm" fits in 64 */
+  char path[64], buf[4096];
+  int fd, k, i = 0, seen = 0;
+  uint64_t priv = 0;
+  /* "/proc/" + up to 20 digits + "/smaps_rollup" fits in 64. */
   const char *d = "/proc/"; char *q = path;
   while (*d) *q++ = *d++;
   {
@@ -102,7 +103,7 @@ static uint64_t private_rss(pid_t pid) {
     while (v) { tmp[t++] = (char)('0' + (v % 10)); v /= 10; }
     while (t) *q++ = tmp[--t];
   }
-  d = "/statm"; while (*d) *q++ = *d++;
+  d = "/smaps_rollup"; while (*d) *q++ = *d++;
   *q = 0;
   do fd = open(path, O_RDONLY | O_CLOEXEC); while (fd < 0 && errno == EINTR);
   if (fd < 0) return 0;
@@ -110,16 +111,22 @@ static uint64_t private_rss(pid_t pid) {
   close(fd);
   if (k <= 0) return 0;
   buf[k] = 0;
-  while (i < k && nf < 3) {
-    while (i < k && (buf[i] < '0' || buf[i] > '9')) i++;
-    if (i >= k) break;
-    uint64_t v = 0;
-    while (i < k && buf[i] >= '0' && buf[i] <= '9') { v = v * 10 + (uint64_t)(buf[i] - '0'); i++; }
-    f[nf++] = v;
+  while (i < k) {
+    int bit = 0;
+    if (k - i >= 14 && strncmp(buf + i, "Private_Clean:", 14) == 0) bit = 1;
+    if (k - i >= 14 && strncmp(buf + i, "Private_Dirty:", 14) == 0) bit = 2;
+    if (bit && !(seen & bit)) {
+      i += 14;
+      while (i < k && buf[i] == ' ') i++;
+      uint64_t v = 0;
+      while (i < k && buf[i] >= '0' && buf[i] <= '9') { v = v * 10 + (uint64_t)(buf[i] - '0'); i++; }
+      priv += v;
+      seen |= bit;
+    }
+    while (i < k && buf[i] != '\n') i++;
+    if (i < k) i++;
   }
-  if (nf < 3) return 0;
-  uint64_t priv = f[1] > f[2] ? f[1] - f[2] : 0;
-  return priv * (uint64_t)sysconf(_SC_PAGESIZE);
+  return seen == 3 ? priv * 1024 : 0;
 #else
   (void)pid; return 0;
 #endif

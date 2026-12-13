@@ -830,6 +830,28 @@ bounds are twenty-eight and sixteen decoded instructions. Complete constructor
 loading and the opaque open/model FFI connection remain pending.
 
 
+`ElfFstat.lean` derives the descriptor/stat-buffer preparation, native fstat
+CALL and result test from the same loaded whole ELF and fixed fetched CPU.
+Its native resources retain the writable stat buffer, signed descriptor,
+errno address, aligned call stack, selected memory frame and finite native
+fstat contract. The generated image certificates check the preparation and
+CALL/result bytes, linked target and C-span separation. Both native outcomes
+reach their exact size/error branch with every-prefix safety and an inhabited
+final-state witness. Later error/return resource factories and the
+opaque FFI interpretation remain pending. The shim stays in the TCB.
+
+`ElfMalloc.lean` derives the thirty-two-byte allocation argument, actual CALL,
+full pointer save, null test and both successor branches. Its physical inputs
+retain the native allocation contract, availability, call-slot memory, stack
+alignment and protected result instructions. `ElfMapInit.lean` derives all five
+instructions that load st_size, initialize the two map words and select the
+empty/nonempty path. Its physical resources retain readable stat storage,
+writable map words and the selected code/memory separation. Both checked ELF
+images carry completion, every-prefix safety and final-state witnesses for
+these blocks. Their original specifications and theorem statements are
+preserved. Full constructor composition, later error/return factories and the
+opaque FFI interpretation remain pending. The shim stays in the TCB.
+
 `IOSuccess.lean` collects the existing IO suffix code, standard runtime,
 caller and live-resource premises in `IOFinishInputs`. Its completion proof
 instantiates the earlier twenty-step suffix with the existing selected-memory
@@ -989,7 +1011,7 @@ ownership and engine premises. The actual bytes and linked initializer/control
 targets are checked separately. Entry completion and prefix safety follow.
 `ConstructorDispatch.lean` proves that the complete mixed SIMD engine retains
 ordinary scalar, branch, ENDBR64, scalar word-store and near-CALL effects.
-The gate audits seventy-seven artifact reports per image. Whole-constructor
+The gate audits 134 artifact reports per image. Whole-constructor
 physical factory and native ABI realization and the opaque FFI connection
 remain pending. The shim stays in the TCB.
 
@@ -1024,3 +1046,51 @@ artifact reports per complete image, including the fetched mmap argument,
 CALL and both result branches. Whole-constructor factory realization, native
 ABI/runtime representation and the opaque FFI interpretation remain pending.
 The shim stays in the TCB.
+
+
+`PrologueEngine.lean` and `PrologueResources.lean` derive all eleven
+constructor-entry instruction equations from the fixed scalar/mixed CPU and
+loaded complete ELF. Their physical resources contain stack/TLS and ownership
+premises. The old C-byte, C-target and C-step fields are derived separately.
+`MmapShim.lean` executes the mmap argument/CALL/result block in that same CPU.
+`OnceResources.lean` derives the actual once CALL and initializer callback
+bytes and instructions from both checked ELF symbols. Native dispatch and
+resumption start outside all eleven checked C spans. The cold callback executes
+the compiled initializer and stores the represented class. The warm outcome
+retains the registered class. The supplied native once contract, registration
+ABI, physical callback resources, code preservation and finite native
+availability remain assumptions. Both complete images have checked completion,
+every-prefix safety and final-state witnesses for the entry, mmap and once
+blocks. Once's witness requires inhabited external actions. The gate audits
+134 artifact reports per image. Remaining constructor resource
+factories, native ABI/runtime representation and opaque FFI interpretation
+remain pending. The shim stays in the TCB.
+
+
+`ElfConstructorEntry.lean` composes the actual prologue and both native
+once outcomes in the fixed fetched CPU. Full-text preservation after the entry
+stores follows from selected code ownership. The checked prefix reaches the
+post-once boundary at entry+56, retaining the original saved caller, the
+registered class and the external world. Both complete ELF images carry
+completion, every-prefix safety and an inhabited final-state witness. The
+native once and registration ABI, physical callback resources, protected RAM
+and finite native availability remain explicit. Later constructor resource
+factories and the opaque FFI interpretation remain pending. The shim stays in
+the TCB.
+
+
+`OpenEngine.lean`, `ElfOpenRetry.lean` and `ElfOpenInitial.lean` derive the
+post-once string-tag preparation and complete Linux open/EINTR loop from the
+same fetched CPU and checked whole-ELF windows. Physical open/errno resources
+supply native ABI contracts, live readable memory, protected code and path
+bytes, stack alignment and finite native availability. The builders derive
+C bytes, call targets, every C-step equation and call/query separation.
+The dispatcher uses the existing Linux response-stream model. Every finite
+EINTR prefix reaches its precise terminal descriptor/error result with the
+consumed-response index and original selected frame. Every finite execution
+prefix remains safe for arbitrary streams, including infinite EINTR.
+The existing external-effects semantics supplies an actual final-state witness
+for responsive completion. The first-attempt preparation also has an inhabited
+CPU-state witness. The gate requires 134 artifact reports per complete image.
+Later constructor resource factories and the opaque FFI interpretation remain
+pending. The shim stays in the TCB.

@@ -931,11 +931,93 @@ def reportHunksM (st : FState) (src : Repo.Src) (c : Change R) (r : Report) :
     | _, _ => []
   (changed, sideH)
 
+/-- `keyPath` with `main`'s live files given (`keyPathV_eq`). `keyPath` reaches
+them through `Api.pathOf src f`, which flattens `main`'s tree on every call. -/
+def keyPathV (src : Repo.Src) (fo : Option (List (Nat × List String))) : Path → Option (List String)
+  | ["f", n] => match n.toNat? with
+    | some f => match fo.bind (fun fs => fs.lookup f) with
+      | some p => some p
+      | none => lastPath src.tree (src.tree.length + 1) f
+    | none => none
+  | _ => none
+
+theorem keyPathV_eq (src : Repo.Src) : keyPathV src (Repo.files src) = keyPath src := by
+  funext k; unfold keyPathV keyPath; rfl
+
+/-- `showKey` with `main`'s live files given (`showKeyV_eq`): `showKey` reaches
+them through `Api.pathOf src f`, which flattens `main`'s tree per call. -/
+def showKeyV (src : Repo.Src) (fo : Option (List (Nat × List String))) : Path → String
+  | [] => "(the directory tree)"
+  | ["f", n] => match n.toNat? with
+    | some f => match fo.bind (fun fs => fs.lookup f) with
+      | some p => pathStr p
+      | none => match lastPath src.tree (src.tree.length + 1) f with
+        | some p => pathStr p
+        | none => s!"(file {f})"
+    | none => "/".intercalate ["f", n]
+  | p => "/".intercalate p
+
+theorem showKeyV_eq (src : Repo.Src) : showKeyV src (Repo.files src) = showKey src := by
+  funext k; unfold showKeyV showKey; rfl
+
+/-- `reportHunksM` with the flatten done once (C27-R-itemscost).
+
+`reportHunksM` already shares one path/content cache per view, but it still
+names its paths with `keyPath src`, once per conflict and once per stale key,
+and each of those flattens `main`'s tree: 810-957 ms on a copy of production
+with 1,364 files. A refresh whose edits conflict with main pays that per
+conflicted key before any hunk is built, which is what C27-P4 saw as the
+conflicted branch costing "what a history-path landing does". -/
+def reportHunksV (st : FState) (src : Repo.Src) (fo : Option (List (Nat × List String)))
+    (c : Change R) (r : Report) :
+    List (List String × String) × List (List String × ChangeId × String) :=
+  let wv := st.changeView c.id
+  let wc := fileCache wv
+  let hc := fileCache st.headView
+  let kp := keyPathV src fo
+  let confPaths := (r.conflicts.filterMap kp).eraseDups
+  let stalePaths := ((r.staleBy.flatMap (·.2)).filterMap kp).eraseDups.filter (· ∉ confPaths)
+  let changed := stalePaths.filterMap fun p => do
+    let a ← wc.lookup p
+    let b ← hc.lookup p
+    if a == b then none else some (p, Report.hunks a b)
+  let sideH := r.conflicts.flatMap fun k => match k, kp k with
+    | ["f", n], some p => match n.toNat? with
+      | some f =>
+        let sd := sides st f
+        let own := match sd.find? (·.1 == c.id) with
+          | some (_, b) => some (splitLines b)
+          | none => wc.lookup p
+        match own with
+        | some a => (sd.filter (·.1 != c.id)).map fun (i, b) => (p, i, Report.hunks a (splitLines b))
+        | none => []
+      | none => []
+    | _, _ => []
+  (changed, sideH)
+
+/-- `reportHunksV` with the flatten it shares, so it has `reportHunksM`'s type. -/
+def reportHunksW (st : FState) (src : Repo.Src) (c : Change R) (r : Report) :
+    List (List String × String) × List (List String × ChangeId × String) :=
+  reportHunksV st src (Repo.files src) c r
+
+/-- **It is `reportHunksM`**, so `reportHunks_eq_M` and everything proved about
+`reportHunks` still holds. -/
+@[csimp] theorem reportHunksM_eq_W : @reportHunksM = @reportHunksW := by
+  funext st src c r
+  unfold reportHunksW reportHunksV reportHunksM
+  simp only [keyPathV_eq]
+
 @[csimp] theorem reportHunks_eq_M : @reportHunks = @reportHunksM := by
   funext st src c r
   unfold reportHunksM
   simp only [fileCache_lookup] <;> rfl
 
+
+/-- `reportHunksV` with the flatten it shares is the original (for callers that
+already hold `Repo.files src`). -/
+theorem reportHunksV_eq (st : FState) (src : Repo.Src) (c : Change R) (r : Report) :
+    reportHunksV st src (Repo.files src) c r = reportHunks st src c r := by
+  simp only [reportHunks_eq_M, reportHunksM_eq_W, reportHunksW]
 
 /-- The line ops at a key of a grouped change (`lopsAt`). -/
 def lopsIn (g : EMap) : Path → List Lines.Op

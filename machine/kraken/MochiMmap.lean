@@ -332,3 +332,14 @@ import MochiMmap.ElfFragment
 import MochiMmap.ElfMmap
 import MochiMmap.InitResources
 import MochiMmap.DecoderRanges
+import MochiMmap.PrologueEngine
+import MochiMmap.PrologueResources
+import MochiMmap.MmapShim
+import MochiMmap.OnceResources
+import MochiMmap.ElfConstructorEntry
+import MochiMmap.OpenEngine
+import MochiMmap.ElfOpenRetry
+import MochiMmap.ElfOpenInitial
+import MochiMmap.ElfFstat
+import MochiMmap.ElfMalloc
+import MochiMmap.ElfMapInit

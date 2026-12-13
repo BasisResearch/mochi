@@ -339,6 +339,56 @@ def prologue_certificate_lines(data, hints, globals_found):
         "    fsBase caller bias stop canary resources hFields hText external world)",
     ])
     reports.extend(["prologue_complete_loaded", "prologue_safe_loaded"])
+    selector = f"(initializerScalar {initializer})"
+    cpu = f"(shimCpu fsBase {selector} isExternal native)"
+    fetched_parameters = [
+        "    (isExternal : Int64 → Bool) (native : Int64 → Option (MachineState → Effects))",
+        "    (callerOwned saveOwned prepareOwned : BitVec 64 → Prop)",
+        "    (fsBase : BitVec 64) (caller : MachineData) (bias : Nat) (stop : Int64) (canary : UInt64)",
+        f"    (resources : PrologueRuntimeResources callerOwned saveOwned prepareOwned {large} fsBase caller {base} stop canary)",
+        f"    (hText : TextLoaded image {text_offset} {text_address} {text_size} bias caller.dmem)",
+        "    (hExternalCode : ∀ pc, ShimAddress image bias pc → isExternal pc=false)",
+        "    (hNativeCode : ∀ pc, ShimAddress image bias pc → native pc=none)",
+    ]
+    application = (
+        "isExternal native callerOwned saveOwned prepareOwned fsBase caller bias stop canary "
+        "resources hText hExternalCode hNativeCode"
+    )
+    indexes = f"{hint['symtab']} {hint['symbol']} {hint['load']}"
+    lines.extend([
+        "theorem prologue_fetched_complete_loaded {World : Type}",
+        *fetched_parameters,
+        "    (external : WorldState World → (WorldState World → Prop) → Prop) (world : World) :",
+        f"    Eventually (worldWithCpu {cpu} external)",
+        f"      {post} ⟨⟨caller,{base}⟩,world⟩ := by",
+        f"  apply PrologueRuntimeResources.from_elf image {list(b'mochi_mmap_open')} {indexes} {placement} bias",
+        f"    {selector} isExternal native callerOwned saveOwned prepareOwned {large} fsBase caller",
+        f"    {base} stop canary resources {byte_arguments} {initializer} {control}",
+        "    (by decide) mochi_mmap_open_placement rfl hText prologue_count prologue_code",
+        "    (prologue_init_target bias) (prologue_once_target bias) _ hExternalCode hNativeCode external world",
+        "  intro index hIndex",
+        "  have h := constructor_scalar_excluded bias index (by omega)",
+        "  simpa only [Int64.ofNat_add, Int64.add_assoc] using h",
+        "theorem prologue_fetched_safe_loaded {World : Type}",
+        *fetched_parameters,
+        "    (external : WorldState World → (WorldState World → Prop) → Prop) (world : World) :",
+        f"    ∀ count, safePrefix (worldWithCpu {cpu} external)",
+        f"      {post} count ⟨⟨caller,{base}⟩,world⟩ := by",
+        f"  exact eventually_safe_prefixes (prologue_fetched_complete_loaded {application} external world)",
+        "theorem prologue_fetched_witness_loaded",
+        *fetched_parameters,
+        "    : ∃ final : MachineState,",
+        f"      final.pc={base}+51 ∧",
+        f"      OpenEntryReady callerOwned {large} fsBase caller {initializer} {control} stop canary final.data := by",
+        f"  have hComplete := prologue_fetched_complete_loaded (World := Unit) {application} (fun _ _ => False) ()",
+        "  obtain ⟨final,hPC,hReady,_⟩ := eventually_world_witness",
+        f"    {cpu} (fun (_ : WorldState Unit) _ => False)",
+        "    (by intro s post h; exact False.elim h) _ _ hComplete",
+        "  exact ⟨final.cpu,hPC,hReady⟩",
+    ])
+    reports.extend([
+        "prologue_fetched_complete_loaded", "prologue_fetched_safe_loaded", "prologue_fetched_witness_loaded",
+    ])
     return lines, reports
 
 
@@ -409,37 +459,701 @@ def mmap_certificate_lines(data, hints):
         "fsBase isExternal native owned d bias bytes fd resources hEntry hText "
         "hExternalCode hNativeCode hExternalEntry hNativeEntry"
     )
+    initializer_address = hints["map_init"]["placement"][1]
+    selector = f"(initializerScalar (Int64.ofNat (bias+{initializer_address})))"
+    engines = [
+        ("mmap", "(constructorCpu fsBase isExternal native)", "from_elf", "", ""),
+        ("mmap_shim", f"(shimCpu fsBase {selector} isExternal native)",
+         "shim_from_elf", selector + " ", "_ "),
+    ]
+    for prefix, cpu, refinement, scalar_argument, scalar_premise in engines:
+        lines.extend([
+            f"theorem {prefix}_complete_loaded {{World : Type}}",
+            *parameters,
+            "    (external : WorldState World → (WorldState World → Prop) → Prop) (world : World) :",
+            f"    Eventually (worldWithCpu {cpu} external)",
+            f"      {post} ⟨⟨d,{base}⟩,world⟩ := by",
+            f"  apply MmapRuntimeResources.{refinement} image {list(b'mochi_mmap_open')} {indexes} {record} bias {args_offset}",
+            f"    fsBase {scalar_argument}isExternal native owned {large} d {base} bytes fd resources {byte_arguments}",
+            "    (by decide) mochi_mmap_open_placement hText rfl mmap_span mmap_args_code mmap_call_code mmap_result_code",
+            f"    _ hExternalCode hNativeCode {scalar_premise}hExternalEntry hNativeEntry external world",
+        ])
+        if scalar_argument:
+            lines.extend([
+                "  · simpa only [hEntry] using mmap_native_target bias",
+                "  · intro offset hOffset",
+                f"    have h := constructor_scalar_excluded bias ({args_offset}+offset) (by omega)",
+                "    simpa only [Int64.ofNat_add, Int64.add_assoc] using h",
+            ])
+        else:
+            lines.append("  simpa only [hEntry] using mmap_native_target bias")
+        lines.extend([
+            f"theorem {prefix}_safe_loaded {{World : Type}}",
+            *parameters,
+            "    (external : WorldState World → (WorldState World → Prop) → Prop) (world : World) :",
+            f"    ∀ count, safePrefix (worldWithCpu {cpu} external)",
+            f"      {post} count ⟨⟨d,{base}⟩,world⟩ := by",
+            f"  exact eventually_safe_prefixes ({prefix}_complete_loaded {application} external world)",
+            f"theorem {prefix}_witness_loaded",
+            *parameters,
+            "    : ∃ final : MachineState, ∃ af : Bool,",
+            f"      final.pc={result_pc.replace('t.cpu', 'final')} ∧",
+            "      LibcMmapReturn owned resources.live resources.errnoAddress bytes",
+            f"        (nearCallData (mmapArgsData d af) ({base}+26)) final ∧",
+            "      final.data.status.zf=(final.data.regs.rax.toBitVec == 0xffffffffffffffff#64) := by",
+            f"  have hComplete := {prefix}_complete_loaded (World := Unit) {application} (fun _ _ => False) ()",
+            "  obtain ⟨final,af,hPC,hReturn,hZF,_⟩ := eventually_world_witness",
+            f"    {cpu} (fun (_ : WorldState Unit) _ => False)",
+            "    (by intro s post h; exact False.elim h) _ _ hComplete",
+            "  exact ⟨final.cpu,af,hPC,hReturn,hZF⟩",
+        ])
+        reports.extend([prefix + "_complete_loaded", prefix + "_safe_loaded", prefix + "_witness_loaded"])
+    return lines, reports
+
+
+def once_certificate_lines(data, hints, globals_found):
+    """Check the once CALL and execute either native outcome around the fetched callback."""
+    open_hint = hints["mochi_mmap_open"]
+    init_hint = hints["map_init"]
+    file_offset, address, size, _, text_offset, text_address, text_size, *_ = open_hint["placement"]
+    init_offset, init_address, *_ = init_hint["placement"]
+    call_offset = 51
+    call_code = data[file_offset + call_offset:file_offset + call_offset + 5]
+    if len(call_code) != 5 or call_code[0] != 0xe8:
+        raise ValueError("unsupported pthread_once call window")
+    encoded = list(call_code[1:])
+    target = address + call_offset + 5 + struct.unpack("<i", bytes(encoded))[0]
+    init_code = data[init_offset:init_offset + 39]
+    init_bytes = list(init_code[11:15] + init_code[18:22] + init_code[23:27] + init_code[30:34])
+    registration_address = init_address + 27 + struct.unpack_from("<i", init_code, 23)[0]
+    init = f"(Int64.ofNat (bias+{init_address}))"
+    call = f"(Int64.ofNat (bias+{address}+{call_offset}))"
+    entry = f"(Int64.ofNat (bias+{target}))"
+    foreach = f"(Int64.ofNat (bias+{hints['map_foreach']['placement'][1]}))"
+    finalizer = f"(Int64.ofNat (bias+{hints['map_finalize']['placement'][1]}))"
+    registration = f"(Int64.ofNat (bias+{registration_address}))"
+    slot = f"(Int64.ofNat (bias+{globals_found['map_class']['placement'][0]}))"
+    selector = f"(initializerScalar {init})"
+    cpu = f"(shimCpu fsBase {selector} isExternal native)"
+    byte_arguments = " ".join(map(str, encoded))
+    all_bytes = " ".join(map(str, encoded + init_bytes))
+    open_record = "⟨" + ",".join(map(str, open_hint["placement"])) + "⟩"
+    init_record = "⟨" + ",".join(map(str, init_hint["placement"])) + "⟩"
+    open_indexes = f"{open_hint['symtab']} {open_hint['symbol']} {open_hint['load']}"
+    init_indexes = f"{init_hint['symtab']} {init_hint['symbol']} {init_hint['load']}"
+    lines = [
+        f"theorem once_span : {call_offset}+5 ≤ {size} := by decide",
+        f"theorem once_code : image.slice ({file_offset}+{call_offset}) 5=[0xe8,{','.join(map(str, encoded))}] := by decide",
+        "theorem once_native_target (bias : Nat) :",
+        f"    {entry}={call}+5+rel32Offset {byte_arguments} := by",
+        f"  have h : Int64.ofNat {target}=Int64.ofNat ({address}+{call_offset})+5+rel32Offset {byte_arguments} := by decide",
+        "  simpa only [Int64.ofNat_add, Int64.add_assoc] using",
+        "    congrArg (fun x : Int64 => Int64.ofNat bias+x) h",
+    ]
+    reports = ["once_span", "once_code", "once_native_target"]
+    parameters = [
+        "    (fsBase : BitVec 64) (isExternal : Int64 → Bool) (native : Int64 → Option (MachineState → Effects))",
+        "    (external : WorldState World → (WorldState World → Prop) → Prop) (world : World)",
+        "    (owned preserved preResources : BitVec 64 → Prop) (available : MachineData → Prop)",
+        "    (runtime onceRuntime : MachineState → Effects) (d : MachineData) (bias : Nat) (callbackReturn : Int64)",
+        "    (live : MachineData → UInt64 → Prop)",
+        f"    (resources : OnceRuntimeResources {cpu}",
+        f"      external world owned preserved preResources available runtime d {call} {entry}",
+        f"      {init} {foreach} {finalizer} {registration} {slot} callbackReturn live (ShimAddress image bias))",
+        f"    (hText : TextLoaded image {text_offset} {text_address} {text_size} bias d.dmem)",
+        "    (hCallbackText : ∀ e, resources.ready e →",
+        f"      TextLoaded image {init_hint['placement'][4]} {init_hint['placement'][5]} {init_hint['placement'][6]} bias e.dmem)",
+        "    (hExternalCode : ∀ pc, ShimAddress image bias pc → isExternal pc=false)",
+        "    (hNativeCode : ∀ pc, ShimAddress image bias pc → native pc=none)",
+        f"    (hRegisterExternal : isExternal {registration}=false)",
+        f"    (hRegisterNative : native {registration}=some runtime)",
+        f"    (hOnceNative : native {entry}=some onceRuntime)",
+    ]
+    post = (
+        f"(fun final => final.cpu.pc={call}+5 ∧\n"
+        f"        OnceNativeReturn owned d {slot} {foreach} {finalizer} live final.cpu ∧ final.world=world)"
+    )
+    application = (
+        "fsBase isExternal native external world owned preserved preResources available runtime onceRuntime d bias "
+        "callbackReturn live resources hText hCallbackText hExternalCode hNativeCode hRegisterExternal hRegisterNative hOnceNative"
+    )
     lines.extend([
-        "theorem mmap_complete_loaded {World : Type}",
+        "theorem once_fetched_complete_loaded {World : Type}",
         *parameters,
-        "    (external : WorldState World → (WorldState World → Prop) → Prop) (world : World) :",
-        "    Eventually (worldWithCpu (constructorCpu fsBase isExternal native) external)",
-        f"      {post} ⟨⟨d,{base}⟩,world⟩ := by",
-        f"  apply MmapRuntimeResources.from_elf image {list(b'mochi_mmap_open')} {indexes} {record} bias {args_offset}",
-        f"    fsBase isExternal native owned {large} d {base} bytes fd resources {byte_arguments}",
-        "    (by decide) mochi_mmap_open_placement hText rfl mmap_span mmap_args_code mmap_call_code mmap_result_code",
-        "    _ hExternalCode hNativeCode hExternalEntry hNativeEntry external world",
-        "  simpa only [hEntry] using mmap_native_target bias",
-        "theorem mmap_safe_loaded {World : Type}",
+        f"    : Eventually (worldWithCpu {cpu} external) {post} ⟨⟨d,{call}⟩,world⟩ := by",
+        "  apply OnceRuntimeResources.from_elf image bias",
+        f"    {open_indexes} {open_record} {init_indexes} {init_record} {call_offset}",
+        f"    fsBase {selector} isExternal native external world owned preserved preResources available runtime d {call} {entry}",
+        f"    {init} {foreach} {finalizer} {registration} {slot} callbackReturn live resources {all_bytes}",
+        "    mochi_mmap_open_placement map_init_placement rfl rfl hText hCallbackText once_span init_count once_code init_code",
+        "    (once_native_target bias) (init_foreach_target bias) (init_finalizer_target bias)",
+        "    (init_registration_target bias) (init_class_target bias)",
+        "    (initializer_scalar_selected bias) (constructor_scalar_excluded bias 51 (by decide))",
+        "    hExternalCode hNativeCode hRegisterExternal hRegisterNative onceRuntime hOnceNative",
+        "theorem once_fetched_safe_loaded {World : Type}",
         *parameters,
-        "    (external : WorldState World → (WorldState World → Prop) → Prop) (world : World) :",
-        "    ∀ count, safePrefix (worldWithCpu (constructorCpu fsBase isExternal native) external)",
-        f"      {post} count ⟨⟨d,{base}⟩,world⟩ := by",
-        f"  exact eventually_safe_prefixes (mmap_complete_loaded {application} external world)",
-        "theorem mmap_witness_loaded",
+        f"    : ∀ count, safePrefix (worldWithCpu {cpu} external) {post} count ⟨⟨d,{call}⟩,world⟩ := by",
+        f"  exact eventually_safe_prefixes (once_fetched_complete_loaded {application})",
+        "theorem once_fetched_witness_loaded {World : Type}",
         *parameters,
-        "    : ∃ final : MachineState, ∃ af : Bool,",
-        f"      final.pc={result_pc.replace('t.cpu', 'final')} ∧",
-        "      LibcMmapReturn owned resources.live resources.errnoAddress bytes",
-        f"        (nearCallData (mmapArgsData d af) ({base}+26)) final ∧",
-        "      final.data.status.zf=(final.data.regs.rax.toBitVec == 0xffffffffffffffff#64) := by",
-        f"  have hComplete := mmap_complete_loaded (World := Unit) {application} (fun _ _ => False) ()",
-        "  obtain ⟨final,af,hPC,hReturn,hZF,_⟩ := eventually_world_witness",
-        "    (constructorCpu fsBase isExternal native) (fun (_ : WorldState Unit) _ => False)",
-        "    (by intro s post h; exact False.elim h) _ _ hComplete",
-        "  exact ⟨final.cpu,af,hPC,hReturn,hZF⟩",
+        "    (hExternal : ∀ s post, external s post → ∃ t, post t) :",
+        "    ∃ final : MachineState,",
+        f"      final.pc={call}+5 ∧ OnceNativeReturn owned d {slot} {foreach} {finalizer} live final := by",
+        f"  have hComplete := once_fetched_complete_loaded {application}",
+        f"  obtain ⟨final,hPC,hReturn,_⟩ := eventually_world_witness {cpu} external hExternal _ _ hComplete",
+        "  exact ⟨final.cpu,hPC,hReturn⟩",
     ])
-    reports.extend(["mmap_complete_loaded", "mmap_safe_loaded", "mmap_witness_loaded"])
+    reports.extend(["once_fetched_complete_loaded", "once_fetched_safe_loaded", "once_fetched_witness_loaded"])
+    return lines, reports
+
+
+def entry_certificate_lines(data, hints, globals_found):
+    """Compose checked entry instructions with either fetched once outcome."""
+    open_hint = hints["mochi_mmap_open"]
+    init_hint = hints["map_init"]
+    file_offset, address, _, _, text_offset, text_address, text_size, *_ = open_hint["placement"]
+    init_offset, init_address, *_ = init_hint["placement"]
+    body = data[file_offset:file_offset + open_hint["placement"][2]]
+    large = "true" if body[20] == 0xb8 else "false"
+    prologue_bytes = list(body[9:13] + body[47:51])
+    call_bytes = list(body[52:56])
+    once_address = address + 56 + struct.unpack("<i", bytes(call_bytes))[0]
+    init_code = data[init_offset:init_offset + 39]
+    init_bytes = list(init_code[11:15] + init_code[18:22] + init_code[23:27] + init_code[30:34])
+    registration_address = init_address + 27 + struct.unpack_from("<i", init_code, 23)[0]
+    base = f"(Int64.ofNat (bias+{address}))"
+    initializer = f"(Int64.ofNat (bias+{init_address}))"
+    once = f"(Int64.ofNat (bias+{once_address}))"
+    control = f"(Int64.ofNat (bias+{globals_found['map_once']['placement'][0]}))"
+    foreach = f"(Int64.ofNat (bias+{hints['map_foreach']['placement'][1]}))"
+    finalizer = f"(Int64.ofNat (bias+{hints['map_finalize']['placement'][1]}))"
+    registration = f"(Int64.ofNat (bias+{registration_address}))"
+    slot = f"(Int64.ofNat (bias+{globals_found['map_class']['placement'][0]}))"
+    open_record = "⟨" + ",".join(map(str, open_hint["placement"])) + "⟩"
+    init_record = "⟨" + ",".join(map(str, init_hint["placement"])) + "⟩"
+    open_indexes = f"{open_hint['symtab']} {open_hint['symbol']} {open_hint['load']}"
+    init_indexes = f"{init_hint['symtab']} {init_hint['symbol']} {init_hint['load']}"
+    encoded = " ".join(map(str, prologue_bytes + call_bytes + init_bytes))
+    cpu = f"(shimCpu fsBase (initializerScalar {initializer}) isExternal native)"
+    ready = f"OpenEntryReady owned {large} fsBase caller {initializer} {control} stop canary"
+    parameters = [
+        "    (fsBase : BitVec 64) (isExternal : Int64 → Bool) (native : Int64 → Option (MachineState → Effects))",
+        "    (external : WorldState World → (WorldState World → Prop) → Prop) (world : World)",
+        "    (owned saveOwned prepareOwned preserved preResources : BitVec 64 → Prop) (available : MachineData → Prop)",
+        "    (runtime onceRuntime : MachineState → Effects) (caller : MachineData) (bias : Nat)",
+        "    (callbackReturn stop : Int64) (canary : UInt64) (live : MachineData → UInt64 → Prop)",
+        f"    (prologue : PrologueRuntimeResources owned saveOwned prepareOwned {large} fsBase caller {base} stop canary)",
+        f"    (once : ∀ e, {ready} e → OnceRuntimeResources {cpu}",
+        f"      external world owned preserved preResources available runtime e ({base}+51) {once}",
+        f"      {initializer} {foreach} {finalizer} {registration} {slot} callbackReturn live (ShimAddress image bias))",
+        f"    (hText : TextLoaded image {text_offset} {text_address} {text_size} bias caller.dmem)",
+        f"    (hTextOwned : ∀ index, index < {text_size} → owned (BitVec.ofNat 64 (bias+{text_address}+index)))",
+        f"    (hCallbackText : ∀ e (hReady : {ready} e),",
+        "      ∀ callback, (once e hReady).ready callback →",
+        f"      TextLoaded image {init_hint['placement'][4]} {init_hint['placement'][5]} {init_hint['placement'][6]} bias callback.dmem)",
+        "    (hExternalCode : ∀ pc, ShimAddress image bias pc → isExternal pc=false)",
+        "    (hNativeCode : ∀ pc, ShimAddress image bias pc → native pc=none)",
+        f"    (hRegisterExternal : isExternal {registration}=false)",
+        f"    (hRegisterNative : native {registration}=some runtime)",
+        f"    (hOnceNative : native {once}=some onceRuntime)",
+    ]
+    post = (
+        f"(fun final => ∃ saved : MachineData, {ready} saved ∧\n"
+        f"        final.cpu.pc=({base}+51)+5 ∧\n"
+        f"        OnceNativeReturn owned saved {slot} {foreach} {finalizer} live final.cpu ∧ final.world=world)"
+    )
+    application = (
+        "fsBase isExternal native external world owned saveOwned prepareOwned preserved preResources available "
+        "runtime onceRuntime caller bias callbackReturn stop canary live prologue once hText hTextOwned hCallbackText "
+        "hExternalCode hNativeCode hRegisterExternal hRegisterNative hOnceNative"
+    )
+    lines = [
+        "theorem entry_fetched_complete_loaded {World : Type}",
+        *parameters,
+        f"    : Eventually (worldWithCpu {cpu} external) {post} ⟨⟨caller,{base}⟩,world⟩ := by",
+        f"  apply constructor_entry_from_elf image bias {open_indexes} {open_record} {init_indexes} {init_record}",
+        "    fsBase isExternal native external world owned saveOwned prepareOwned preserved preResources",
+        f"    available runtime onceRuntime caller {large} {base} {initializer} {control} {once}",
+        f"    {foreach} {finalizer} {registration} {slot} callbackReturn stop canary live prologue once {encoded}",
+        "    mochi_mmap_open_placement map_init_placement rfl rfl hText hTextOwned hCallbackText once_span init_count",
+        "    prologue_code once_code init_code (prologue_init_target bias) (prologue_once_target bias) _",
+        "    (init_foreach_target bias) (init_finalizer_target bias) (init_registration_target bias) (init_class_target bias)",
+        "    decoder_ranges_order decoder_ranges_bound hExternalCode hNativeCode hRegisterExternal hRegisterNative hOnceNative",
+        "  simpa only [Int64.ofNat_add, show (Int64.ofNat 51 : Int64)=51 by rfl] using once_native_target bias",
+        "theorem entry_fetched_safe_loaded {World : Type}",
+        *parameters,
+        f"    : ∀ count, safePrefix (worldWithCpu {cpu} external) {post} count ⟨⟨caller,{base}⟩,world⟩ := by",
+        f"  exact eventually_safe_prefixes (entry_fetched_complete_loaded {application})",
+        "theorem entry_fetched_witness_loaded {World : Type}",
+        *parameters,
+        "    (hInhabited : ∀ state post, external state post → ∃ next, post next) :",
+        f"    ∃ final : WorldState World, {post} final := by",
+        f"  exact eventually_world_witness {cpu} external hInhabited _ _",
+        f"    (entry_fetched_complete_loaded {application})",
+    ]
+    reports = ["entry_fetched_complete_loaded", "entry_fetched_safe_loaded", "entry_fetched_witness_loaded"]
+    return lines, reports
+
+
+def open_retry_certificate_lines(data, hints):
+    """Check the contiguous open/EINTR loop and its concrete fetched execution."""
+    hint = hints["mochi_mmap_open"]
+    file_offset, address, size, _, text_offset, text_address, text_size, *_ = hint["placement"]
+    body = data[file_offset:file_offset + size]
+    is_large = body[20] == 0xb8
+    large = "true" if is_large else "false"
+    arguments = bytes([0xbe, 0, 0, 8, 0] + ([0x48, 0x8d, 0x7d, 0x20] if is_large else [0x4c, 0x89, 0xe7]) + [0x31, 0xc0])
+    if body.count(arguments) != 1:
+        raise ValueError("expected one open argument window")
+    loop_offset = body.index(arguments)
+    call_offset = loop_offset + len(arguments)
+    query_offset = call_offset + 11
+    decision_offset = query_offset + 5
+    encoded = list(body[call_offset + 1:call_offset + 5])
+    query_bytes = list(body[query_offset + 1:query_offset + 5])
+    error_bytes = list(body[decision_offset + 7:decision_offset + 11])
+    values = encoded + query_bytes + error_bytes
+    byte_arguments = " ".join(map(str, values))
+    length = 44 if is_large else 43
+    entry_address = address + call_offset + 5 + struct.unpack("<i", bytes(encoded))[0]
+    query_address = address + query_offset + 5 + struct.unpack("<i", bytes(query_bytes))[0]
+    init_address = hints["map_init"]["placement"][1]
+    base = f"(Int64.ofNat (bias+{address}+{loop_offset}))"
+    call = f"(Int64.ofNat (bias+{address}+{call_offset}))"
+    entry = f"(Int64.ofNat (bias+{entry_address}))"
+    query = f"(Int64.ofNat (bias+{query_address}))"
+    selector = f"(initializerScalar (Int64.ofNat (bias+{init_address})))"
+    cpu = f"(shimCpu resources.fsBase {selector} isExternal native)"
+    record = "⟨" + ",".join(map(str, hint["placement"])) + "⟩"
+    indexes = f"{hint['symtab']} {hint['symbol']} {hint['load']}"
+    lines = [
+        f"theorem open_loop_count : {loop_offset}+{length} ≤ {size} := by decide",
+        f"theorem open_loop_code : image.slice ({file_offset}+{loop_offset}) {length}=openLoopBytes {large} {byte_arguments} := by decide",
+    ]
+    reports = ["open_loop_count", "open_loop_code"]
+    for name, target, following, raw in [
+        ("entry", entry_address, "5", encoded),
+        ("query", query_address, "11+5", query_bytes),
+    ]:
+        raw_arguments = " ".join(map(str, raw))
+        lines.extend([
+            f"theorem open_loop_{name}_target (bias : Nat) :",
+            f"    Int64.ofNat (bias+{target})={call}+{following}+rel32Offset {raw_arguments} := by",
+            f"  have h : Int64.ofNat {target}=Int64.ofNat ({address}+{call_offset})+{following}+rel32Offset {raw_arguments} := by decide",
+            "  simpa only [Int64.ofNat_add, Int64.add_assoc] using",
+            "    congrArg (fun x : Int64 => Int64.ofNat bias+x) h",
+        ])
+        reports.append("open_loop_" + name + "_target")
+    field_binding = (
+        f"resources.large={large} ∧ resources.pc={base} ∧ resources.callPC={call} ∧ "
+        f"resources.entry={entry} ∧ resources.queryEntry={query}"
+    )
+    parameters = [
+        "    (bias : Nat) (isExternal : Int64 → Bool) (native : Int64 → Option (MachineState → Effects))",
+        "    (resources : OpenRetryRuntimeResources)",
+        f"    (hFields : {field_binding})",
+        f"    (hText : TextLoaded image {text_offset} {text_address} {text_size} bias resources.initial.dmem)",
+        "    (hExternalCode : ∀ pc, ShimAddress image bias pc → isExternal pc=false)",
+        "    (hNativeCode : ∀ pc, ShimAddress image bias pc → native pc=none)",
+        "    (hOpenExternal : isExternal resources.entry=true)",
+        "    (hQueryExternal : isExternal resources.queryEntry=false)",
+        "    (hQueryNative : native resources.queryEntry=some resources.queryRuntime)",
+    ]
+    application = (
+        "bias isExternal native resources hFields hText hExternalCode hNativeCode "
+        "hOpenExternal hQueryExternal hQueryNative"
+    )
+    lines.extend([
+        "noncomputable def open_loop_context",
+        *parameters,
+        "    : OpenRetryContext := by",
+        "  rcases hFields with ⟨hLarge,hPC,hCall,hEntry,hQuery⟩",
+        f"  apply OpenRetryRuntimeResources.from_elf image {list(b'mochi_mmap_open')} {indexes} {record} bias {loop_offset}",
+        f"    {selector} isExternal native resources {byte_arguments}",
+        "    (by decide) mochi_mmap_open_placement hPC hText",
+        "    _ _ _ _ _ _ hExternalCode hNativeCode hOpenExternal hQueryExternal hQueryNative",
+        "  · simpa [hLarge] using open_loop_count",
+        "  · simpa [hLarge] using open_loop_code",
+        f"  · have h : Int64.ofNat ({address}+{call_offset})=Int64.ofNat ({address}+{loop_offset})+.ofNat {len(arguments)} := by decide",
+        "    simpa [hCall,hPC,hLarge,Int64.ofNat_add,Int64.add_assoc] using",
+        "      congrArg (fun x : Int64 => Int64.ofNat bias+x) h",
+        "  · simpa only [hEntry,hCall] using open_loop_entry_target bias",
+        "  · simpa only [hQuery,hCall] using open_loop_query_target bias",
+        "  · intro offset hOffset",
+        f"    have hSmall : offset < {length} := by simpa [hLarge] using hOffset",
+        f"    have h := constructor_scalar_excluded bias ({loop_offset}+offset) (by omega)",
+        "    simpa only [hPC,Int64.ofNat_add,Int64.add_assoc] using h",
+    ])
+    reports.append("open_loop_context")
+    context = f"open_loop_context {application}"
+    lines.extend([
+        "theorem open_retry_complete_loaded",
+        *parameters,
+        "    (n : Nat) (hLive : resources.live resources.initial) (hPrefix : resources.stream.InterruptedPrefix n) :",
+        f"    let ctx := {context}",
+        f"    Eventually (worldWithCpu {cpu} (libcOpenExternal resources.runtime))",
+        "      (fun final => ctx.Result n final ∧ (resources.stream.skip n).current ≠ .interrupted)",
+        "      ⟨⟨resources.initial,resources.pc⟩,resources.stream⟩ := by",
+        f"  let ctx := {context}",
+        "  exact ctx.complete n hLive hPrefix",
+        "theorem open_retry_safe_loaded",
+        *parameters,
+        "    (hLive : resources.live resources.initial) :",
+        f"    let ctx := {context}",
+        f"    ∀ count, safePrefix (worldWithCpu {cpu} (libcOpenExternal resources.runtime)) ctx.Finished count",
+        "      ⟨⟨resources.initial,resources.pc⟩,resources.stream⟩ := by",
+        f"  let ctx := {context}",
+        "  exact ctx.initial_safe hLive",
+        "theorem open_retry_witness_loaded",
+        *parameters,
+        "    (n : Nat) (hLive : resources.live resources.initial) (hPrefix : resources.stream.InterruptedPrefix n) :",
+        f"    let ctx := {context}",
+        "    ∃ final : WorldState LinuxOpenStream, ctx.Result n final ∧ (resources.stream.skip n).current ≠ .interrupted := by",
+        f"  let ctx := {context}",
+        "  exact eventually_world_witness ctx.cpuStep ctx.external",
+        "    (libcOpenExternal_witness resources.runtime) _ _ (ctx.complete n hLive hPrefix)",
+    ])
+    reports.extend(["open_retry_complete_loaded", "open_retry_safe_loaded", "open_retry_witness_loaded"])
+    return lines, reports
+
+
+def open_initial_certificate_lines(data, hints):
+    """Check post-once argument preparation and the live Lean string-tag branch."""
+    hint = hints["mochi_mmap_open"]
+    file_offset, address, size, _, text_offset, text_address, text_size, *_ = hint["placement"]
+    is_large = data[file_offset + 20] == 0xb8
+    large = "true" if is_large else "false"
+    initial_offset = 56
+    tag_offset = 46 if is_large else 45
+    count = 52 if is_large else 51
+    initial_count = 2 if is_large else 6
+    init_address = hints["map_init"]["placement"][1]
+    base = f"(Int64.ofNat (bias+{address}+{initial_offset}))"
+    selector = f"(initializerScalar (Int64.ofNat (bias+{init_address})))"
+    cpu = f"(shimCpu fsBase {selector} isExternal native)"
+    record = "⟨" + ",".join(map(str, hint["placement"])) + "⟩"
+    indexes = f"{hint['symtab']} {hint['symbol']} {hint['load']}"
+    lines = [
+        f"theorem open_initial_count : {initial_offset}+{count} ≤ {size} := by decide",
+        f"theorem open_initial_code : image.slice ({file_offset}+{initial_offset}) {initial_count}=openInitialBytes {large} := by decide",
+        f"theorem open_initial_tag_code : image.slice ({file_offset}+({initial_offset}+{tag_offset})) 6=openTagBytes {large} := by decide",
+    ]
+    reports = ["open_initial_count", "open_initial_code", "open_initial_tag_code"]
+    parameters = [
+        "    (fsBase : BitVec 64) (isExternal : Int64 → Bool) (native : Int64 → Option (MachineState → Effects))",
+        "    (d : MachineData) (bias : Nat)",
+        f"    (hText : TextLoaded image {text_offset} {text_address} {text_size} bias d.dmem)",
+        "    (hExternalCode : ∀ pc, ShimAddress image bias pc → isExternal pc=false)",
+        "    (hNativeCode : ∀ pc, ShimAddress image bias pc → native pc=none)",
+        "    (hStringTag : Mem.loadInt d.dmem (d.regs.rbp.toBitVec+7#64) 1=some 249)",
+    ]
+    post = (
+        f"(fun final => final.cpu.pc={base}+8 ∧\n"
+        f"        final.cpu.data={{openInitialData {large} d with status := ⟨false,true,false,true,false,false⟩}} ∧\n"
+        "        final.world=world)"
+    )
+    application = "fsBase isExternal native d bias hText hExternalCode hNativeCode hStringTag"
+    lines.extend([
+        "theorem open_initial_complete_loaded {World : Type}",
+        *parameters,
+        "    (external : WorldState World → (WorldState World → Prop) → Prop) (world : World) :",
+        f"    Eventually (worldWithCpu {cpu} external) {post} ⟨⟨d,{base}⟩,world⟩ := by",
+        f"  have hMode (offset : Nat) (hOffset : offset < {count}) : {selector} ({base}+.ofNat offset)=false := by",
+        f"    have h := constructor_scalar_excluded bias ({initial_offset}+offset) (by omega)",
+        "    simpa only [Int64.ofNat_add,Int64.add_assoc] using h",
+        f"  let inputs := OpenInitialInputs.from_elf image {list(b'mochi_mmap_open')} {indexes} {record} bias {initial_offset}",
+        f"    {large} fsBase {selector} isExternal native d {base}",
+        "    (by decide) mochi_mmap_open_placement rfl hText open_initial_count open_initial_code open_initial_tag_code",
+        "    hMode hExternalCode hNativeCode hStringTag",
+        f"  exact inputs.start {cpu} {large} fsBase d {base} external world",
+        "theorem open_initial_safe_loaded {World : Type}",
+        *parameters,
+        "    (external : WorldState World → (WorldState World → Prop) → Prop) (world : World) :",
+        f"    ∀ count, safePrefix (worldWithCpu {cpu} external) {post} count ⟨⟨d,{base}⟩,world⟩ := by",
+        f"  exact eventually_safe_prefixes (open_initial_complete_loaded {application} external world)",
+        "theorem open_initial_witness_loaded",
+        *parameters,
+        "    : ∃ final : MachineState,",
+        f"      final.pc={base}+8 ∧ final.data={{openInitialData {large} d with status := ⟨false,true,false,true,false,false⟩}} := by",
+        f"  have hComplete := open_initial_complete_loaded (World := Unit) {application} (fun _ _ => False) ()",
+        f"  obtain ⟨final,hPC,hData,_⟩ := eventually_world_witness {cpu}",
+        "    (fun (_ : WorldState Unit) _ => False) (by intro state post h; exact False.elim h) _ _ hComplete",
+        "  exact ⟨final.cpu,hPC,hData⟩",
+    ])
+    reports.extend(["open_initial_complete_loaded", "open_initial_safe_loaded", "open_initial_witness_loaded"])
+    return lines, reports
+
+
+def stat_certificate_lines(data, hints):
+    hint = hints["mochi_mmap_open"]
+    file_offset, address, size, _, text_offset, text_address, text_size, *_ = hint["placement"]
+    body = data[file_offset:file_offset + size]
+    is_large = body[20] == 0xb8
+    large = "true" if is_large else "false"
+    preparation = bytes.fromhex("488d74241089c7" if is_large else "4889e689c7")
+    assert body.count(preparation) == 1
+    prepare_offset = body.index(preparation)
+    call_offset = prepare_offset + len(preparation)
+    assert body[call_offset] == 0xe8
+    encoded = list(body[call_offset + 1:call_offset + 5])
+    byte_arguments = " ".join(map(str, encoded))
+    entry_address = address + call_offset + 5 + struct.unpack("<i", bytes(encoded))[0]
+    init_address = hints["map_init"]["placement"][1]
+    prepare = f"(Int64.ofNat (bias+{address}+{prepare_offset}))"
+    call = f"(Int64.ofNat (bias+{address}+{call_offset}))"
+    selector = f"(initializerScalar (Int64.ofNat (bias+{init_address})))"
+    cpu = f"(shimCpu fsBase {selector} isExternal native)"
+    record = "⟨" + ",".join(map(str, hint["placement"])) + "⟩"
+    indexes = f"{hint['symtab']} {hint['symbol']} {hint['load']}"
+    lines = [
+        f"theorem stat_prepare_count : {prepare_offset}+{len(preparation)} ≤ {size} := by decide",
+        f"theorem stat_prepare_code : image.slice ({file_offset}+{prepare_offset}) {len(preparation)}=statPrepareBytes {large} := by decide",
+        f"theorem stat_call_count : {call_offset}+13 ≤ {size} := by decide",
+        f"theorem stat_call_code : image.slice ({file_offset}+{call_offset}) 5=[232,{','.join(map(str,encoded))}] := by decide",
+        f"theorem stat_result_code : image.slice ({file_offset}+({call_offset}+5)) 8=statResultBytes {large} := by decide",
+        "theorem stat_native_target (bias : Nat) :",
+        f"    Int64.ofNat (bias+{entry_address})={call}+5+rel32Offset {byte_arguments} := by",
+        f"  have h : Int64.ofNat {entry_address}=Int64.ofNat ({address}+{call_offset})+5+rel32Offset {byte_arguments} := by decide",
+        "  simpa only [Int64.ofNat_add,Int64.add_assoc] using",
+        "    congrArg (fun x : Int64 => Int64.ofNat bias+x) h",
+    ]
+    reports = ["stat_prepare_count", "stat_prepare_code", "stat_call_count", "stat_call_code", "stat_result_code", "stat_native_target"]
+    common = [
+        "    (fsBase : BitVec 64) (isExternal : Int64 → Bool) (native : Int64 → Option (MachineState → Effects))",
+        "    (d : MachineData) (bias : Nat)",
+        f"    (hText : TextLoaded image {text_offset} {text_address} {text_size} bias d.dmem)",
+        "    (hExternalCode : ∀ pc, ShimAddress image bias pc → isExternal pc=false)",
+        "    (hNativeCode : ∀ pc, ShimAddress image bias pc → native pc=none)",
+    ]
+    common_args = "fsBase isExternal native d bias hText hExternalCode hNativeCode"
+    preparation_post = (
+        f"(fun final => final.cpu.pc={prepare}+.ofNat {len(preparation)} ∧\n"
+        f"        final.cpu.data=statPreparedData {large} d ∧ final.world=world)"
+    )
+    lines.extend([
+        "theorem stat_prepare_complete_loaded {World : Type}", *common,
+        "    (external : WorldState World → (WorldState World → Prop) → Prop) (world : World) :",
+        f"    Eventually (worldWithCpu {cpu} external) {preparation_post} ⟨⟨d,{prepare}⟩,world⟩ := by",
+        f"  have hMode (offset : Nat) (hOffset : offset < {len(preparation)}) : {selector} ({prepare}+.ofNat offset)=false := by",
+        f"    have h := constructor_scalar_excluded bias ({prepare_offset}+offset) (by omega)",
+        "    simpa only [Int64.ofNat_add,Int64.add_assoc] using h",
+        f"  let inputs := StatPrepareInputs.from_elf image {list(b'mochi_mmap_open')} {indexes} {record} bias {prepare_offset}",
+        f"    {large} fsBase {selector} isExternal native d {prepare}",
+        "    (by decide) mochi_mmap_open_placement rfl hText stat_prepare_count stat_prepare_code",
+        "    hMode hExternalCode hNativeCode",
+        f"  exact inputs.prepare {cpu} {large} fsBase d {prepare} external world",
+        "theorem stat_prepare_safe_loaded {World : Type}", *common,
+        "    (external : WorldState World → (WorldState World → Prop) → Prop) (world : World) :",
+        f"    ∀ count, safePrefix (worldWithCpu {cpu} external) {preparation_post} count ⟨⟨d,{prepare}⟩,world⟩ := by",
+        f"  exact eventually_safe_prefixes (stat_prepare_complete_loaded {common_args} external world)",
+        "theorem stat_prepare_witness_loaded", *common,
+        f"    : ∃ final : MachineState, final.pc={prepare}+.ofNat {len(preparation)} ∧ final.data=statPreparedData {large} d := by",
+        f"  have hComplete := stat_prepare_complete_loaded (World := Unit) {common_args} (fun _ _ => False) ()",
+        f"  obtain ⟨final,hPC,hData,_⟩ := eventually_world_witness {cpu}",
+        "    (fun (_ : WorldState Unit) _ => False) (by intro state post h; exact False.elim h) _ _ hComplete",
+        "  exact ⟨final.cpu,hPC,hData⟩",
+    ])
+    reports.extend(["stat_prepare_complete_loaded", "stat_prepare_safe_loaded", "stat_prepare_witness_loaded"])
+    parameters = common + [
+        "    (owned : BitVec 64 → Prop) (size : UInt64) (fd : UInt32)",
+        f"    (resources : FstatRuntimeResources owned d {call} size fd)",
+        f"    (hEntry : resources.entry=Int64.ofNat (bias+{entry_address}))",
+        "    (hEntryExternal : isExternal resources.entry=false)",
+        "    (hEntryNative : native resources.entry=some resources.runtime)",
+    ]
+    application = common_args+" owned size fd resources hEntry hEntryExternal hEntryNative"
+    lines.extend([
+        "noncomputable def stat_call_inputs", *parameters,
+        f"    : FstatWorldInputs {cpu} owned {large} fsBase d {call} size fd := by",
+        f"  apply FstatRuntimeResources.from_elf image {list(b'mochi_mmap_open')} {indexes} {record} bias {call_offset}",
+        f"    fsBase {selector} isExternal native owned {large} d {call} size fd resources {byte_arguments}",
+        "    (by decide) mochi_mmap_open_placement rfl hText stat_call_count stat_call_code stat_result_code",
+        "    _ _ hExternalCode hNativeCode hEntryExternal hEntryNative",
+        "  · simpa only [hEntry] using stat_native_target bias",
+        "  · intro offset hOffset",
+        f"    have h := constructor_scalar_excluded bias ({call_offset}+offset) (by omega)",
+        "    simpa only [Int64.ofNat_add,Int64.add_assoc] using h",
+    ])
+    reports.append("stat_call_inputs")
+    core = (
+        "∃ e af, final.cpu.data=statDecisionData e af ∧\n"
+        f"        final.cpu.pc=(if e.regs.rax.toBitVec.take 32 == 0#32 then ({call}+5)+8 else statResultTarget {large} ({call}+5)) ∧\n"
+        f"        FstatReturn owned resources.live resources.errnoAddress size (nearCallData d ({call}+5)) ⟨e,{call}+5⟩ ∧\n"
+        "        (∀ p, owned p → e.dmem.get? p=d.dmem.get? p) ∧ final.world=world"
+    )
+    post = "(fun final => "+core+")"
+    lines.extend([
+        "theorem stat_call_complete_loaded {World : Type}", *parameters,
+        "    (external : WorldState World → (WorldState World → Prop) → Prop) (world : World) :",
+        f"    Eventually (worldWithCpu {cpu} external) {post} ⟨⟨d,{call}⟩,world⟩ := by",
+        f"  let inputs := stat_call_inputs {application}",
+        f"  exact inputs.classify {cpu} owned {large} fsBase d {call} size fd external world",
+        "theorem stat_call_safe_loaded {World : Type}", *parameters,
+        "    (external : WorldState World → (WorldState World → Prop) → Prop) (world : World) :",
+        f"    ∀ count, safePrefix (worldWithCpu {cpu} external) {post} count ⟨⟨d,{call}⟩,world⟩ := by",
+        f"  exact eventually_safe_prefixes (stat_call_complete_loaded {application} external world)",
+    ])
+    lines.extend([
+        "theorem stat_call_witness_loaded", *parameters,
+        f"    : ∃ final : WorldState Unit, {core.replace('final.world=world', 'final.world=()')} := by",
+        f"  have hComplete := stat_call_complete_loaded (World := Unit) {application} (fun _ _ => False) ()",
+        f"  exact eventually_world_witness {cpu}",
+        "    (fun (_ : WorldState Unit) _ => False) (by intro state post h; exact False.elim h) _ _ hComplete",
+    ])
+    reports.extend(["stat_call_complete_loaded", "stat_call_safe_loaded", "stat_call_witness_loaded"])
+    return lines, reports
+
+
+def malloc_certificate_lines(data, hints):
+    hint = hints["mochi_mmap_open"]
+    file_offset, address, size, _, text_offset, text_address, text_size, *_ = hint["placement"]
+    body = data[file_offset:file_offset + size]
+    is_large = body[20] == 0xb8
+    large = "true" if is_large else "false"
+    arguments = bytes.fromhex("bf20000000")
+    assert body.count(arguments) == 1
+    args_offset = body.index(arguments)
+    call_offset = args_offset + 5
+    assert body[call_offset] == 0xe8
+    encoded = list(body[call_offset + 1:call_offset + 5])
+    byte_arguments = " ".join(map(str, encoded))
+    entry_address = address + call_offset + 5 + struct.unpack("<i", bytes(encoded))[0]
+    init_address = hints["map_init"]["placement"][1]
+    base = f"(Int64.ofNat (bias+{address}+{args_offset}))"
+    selector = f"(initializerScalar (Int64.ofNat (bias+{init_address})))"
+    cpu = f"(shimCpu fsBase {selector} isExternal native)"
+    record = "⟨" + ",".join(map(str, hint["placement"])) + "⟩"
+    indexes = f"{hint['symtab']} {hint['symbol']} {hint['load']}"
+    lines = [
+        f"theorem malloc_block_count : {args_offset}+22 ≤ {size} := by decide",
+        f"theorem malloc_args_code : image.slice ({file_offset}+{args_offset}) 5=mallocArgsBytes := by decide",
+        f"theorem malloc_call_code : image.slice ({file_offset}+({args_offset}+5)) 5=[232,{','.join(map(str,encoded))}] := by decide",
+        f"theorem malloc_result_code : image.slice ({file_offset}+({args_offset}+10)) 12=mallocResultBytes {large} := by decide",
+        "theorem malloc_native_target (bias : Nat) :",
+        f"    Int64.ofNat (bias+{entry_address})=({base}+5)+5+rel32Offset {byte_arguments} := by",
+        f"  have h : Int64.ofNat {entry_address}=(Int64.ofNat ({address}+{args_offset})+5)+5+rel32Offset {byte_arguments} := by decide",
+        "  simpa only [Int64.ofNat_add,Int64.add_assoc] using",
+        "    congrArg (fun x : Int64 => Int64.ofNat bias+x) h",
+    ]
+    reports = ["malloc_block_count", "malloc_args_code", "malloc_call_code", "malloc_result_code", "malloc_native_target"]
+    parameters = [
+        "    (fsBase : BitVec 64) (isExternal : Int64 → Bool) (native : Int64 → Option (MachineState → Effects))",
+        "    (d : MachineData) (bias : Nat)",
+        f"    (hText : TextLoaded image {text_offset} {text_address} {text_size} bias d.dmem)",
+        "    (hExternalCode : ∀ pc, ShimAddress image bias pc → isExternal pc=false)",
+        "    (hNativeCode : ∀ pc, ShimAddress image bias pc → native pc=none)",
+        "    (owned : BitVec 64 → Prop)",
+        f"    (resources : MallocRuntimeResources owned d {base})",
+        f"    (hEntry : resources.entry=Int64.ofNat (bias+{entry_address}))",
+        "    (hEntryExternal : isExternal resources.entry=false)",
+        "    (hEntryNative : native resources.entry=some resources.runtime)",
+    ]
+    application = "fsBase isExternal native d bias hText hExternalCode hNativeCode owned resources hEntry hEntryExternal hEntryNative"
+    lines.extend([
+        "noncomputable def malloc_block_inputs", *parameters,
+        f"    : MallocWorldInputs {cpu} owned {large} fsBase d {base} := by",
+        f"  apply MallocRuntimeResources.from_elf image {list(b'mochi_mmap_open')} {indexes} {record} bias {args_offset}",
+        f"    fsBase {selector} isExternal native owned {large} d {base} resources {byte_arguments}",
+        "    (by decide) mochi_mmap_open_placement rfl hText malloc_block_count malloc_args_code malloc_call_code malloc_result_code",
+        "    _ _ hExternalCode hNativeCode hEntryExternal hEntryNative",
+        "  · simpa only [hEntry] using malloc_native_target bias",
+        "  · intro offset hOffset",
+        f"    have h := constructor_scalar_excluded bias ({args_offset}+offset) (by omega)",
+        "    simpa only [Int64.ofNat_add,Int64.add_assoc] using h",
+    ])
+    reports.append("malloc_block_inputs")
+    core = (
+        "∃ e af, final.cpu.data=mallocDecisionData e af ∧\n"
+        f"        final.cpu.pc=(if e.regs.rax.toBitVec == 0#64 then mallocResultTarget {large} (({base}+5)+5) else (({base}+5)+5)+12) ∧\n"
+        f"        MallocReturn owned resources.live (nearCallData {{d with regs := {{d.regs with rdi := 32}}}} (({base}+5)+5)) ⟨e,({base}+5)+5⟩ ∧\n"
+        "        (∀ p, owned p → e.dmem.get? p=d.dmem.get? p) ∧ final.world=world"
+    )
+    post = "(fun final => "+core+")"
+    lines.extend([
+        "theorem malloc_block_complete_loaded {World : Type}", *parameters,
+        "    (external : WorldState World → (WorldState World → Prop) → Prop) (world : World) :",
+        f"    Eventually (worldWithCpu {cpu} external) {post} ⟨⟨d,{base}⟩,world⟩ := by",
+        f"  let inputs := malloc_block_inputs {application}",
+        f"  exact inputs.classify {cpu} owned {large} fsBase d {base} external world",
+        "theorem malloc_block_safe_loaded {World : Type}", *parameters,
+        "    (external : WorldState World → (WorldState World → Prop) → Prop) (world : World) :",
+        f"    ∀ count, safePrefix (worldWithCpu {cpu} external) {post} count ⟨⟨d,{base}⟩,world⟩ := by",
+        f"  exact eventually_safe_prefixes (malloc_block_complete_loaded {application} external world)",
+        "theorem malloc_block_witness_loaded", *parameters,
+        f"    : ∃ final : WorldState Unit, {core.replace('final.world=world', 'final.world=()')} := by",
+        f"  have hComplete := malloc_block_complete_loaded (World := Unit) {application} (fun _ _ => False) ()",
+        f"  exact eventually_world_witness {cpu}",
+        "    (fun (_ : WorldState Unit) _ => False) (by intro state post h; exact False.elim h) _ _ hComplete",
+    ])
+    reports.extend(["malloc_block_complete_loaded", "malloc_block_safe_loaded", "malloc_block_witness_loaded"])
+    return lines, reports
+
+
+def map_init_certificate_lines(data, hints):
+    hint = hints["mochi_mmap_open"]
+    file_offset, address, size, _, text_offset, text_address, text_size, *_ = hint["placement"]
+    body = data[file_offset:file_offset + size]
+    is_large = body[20] == 0xb8
+    large = "true" if is_large else "false"
+    prefix = bytes.fromhex("4c8b64244048c70000000000" if is_large else "4c8b64243048c70000000000")
+    assert body.count(prefix) == 1
+    offset = body.index(prefix)
+    init_address = hints["map_init"]["placement"][1]
+    base = f"(Int64.ofNat (bias+{address}+{offset}))"
+    selector = f"(initializerScalar (Int64.ofNat (bias+{init_address})))"
+    cpu = f"(shimCpu fsBase {selector} isExternal native)"
+    record = "⟨" + ",".join(map(str, hint["placement"])) + "⟩"
+    indexes = f"{hint['symtab']} {hint['symbol']} {hint['load']}"
+    lines = [
+        f"theorem map_init_block_count : {offset}+21 ≤ {size} := by decide",
+        f"theorem map_init_block_code : image.slice ({file_offset}+{offset}) 21=mapAllocInitBytes {large} := by decide",
+    ]
+    reports = ["map_init_block_count", "map_init_block_code"]
+    parameters = [
+        "    (fsBase : BitVec 64) (isExternal : Int64 → Bool) (native : Int64 → Option (MachineState → Effects))",
+        "    (d : MachineData) (bias : Nat)",
+        f"    (hText : TextLoaded image {text_offset} {text_address} {text_size} bias d.dmem)",
+        "    (hExternalCode : ∀ pc, ShimAddress image bias pc → isExternal pc=false)",
+        "    (hNativeCode : ∀ pc, ShimAddress image bias pc → native pc=none)",
+        "    (owned : BitVec 64 → Prop) (size : UInt64)",
+        f"    (resources : MapInitRuntimeResources owned {large} d {base} size)",
+    ]
+    application = "fsBase isExternal native d bias hText hExternalCode hNativeCode owned size resources"
+    lines.extend([
+        "noncomputable def map_init_block_inputs", *parameters,
+        f"    : MapInitInputs {cpu} owned {large} fsBase d {base} size := by",
+        f"  apply MapInitRuntimeResources.from_elf image {list(b'mochi_mmap_open')} {indexes} {record} bias {offset}",
+        f"    fsBase {selector} isExternal native owned {large} d {base} size resources",
+        "    (by decide) mochi_mmap_open_placement rfl hText map_init_block_count map_init_block_code",
+        "    _ hExternalCode hNativeCode",
+        "  intro index hIndex",
+        f"  have h := constructor_scalar_excluded bias ({offset}+index) (by omega)",
+        "  simpa only [Int64.ofNat_add,Int64.add_assoc] using h",
+    ])
+    reports.append("map_init_block_inputs")
+    core = (
+        f"final.cpu.pc=(if size.toBitVec == 0#64 then mapAllocInitTarget {large} {base} else {base}+21) ∧\n"
+        "        (∃ af, final.cpu.data=mapAllocatedData d size af ∧\n"
+        "          ∀ p, owned p → final.cpu.data.dmem.get? p=d.dmem.get? p) ∧ final.world=world"
+    )
+    post = "(fun final => "+core+")"
+    lines.extend([
+        "theorem map_init_block_complete_loaded {World : Type}", *parameters,
+        "    (external : WorldState World → (WorldState World → Prop) → Prop) (world : World) :",
+        f"    Eventually (worldWithCpu {cpu} external) {post} ⟨⟨d,{base}⟩,world⟩ := by",
+        f"  let inputs := map_init_block_inputs {application}",
+        f"  exact inputs.initialize {cpu} owned {large} fsBase d {base} size external world",
+        "theorem map_init_block_safe_loaded {World : Type}", *parameters,
+        "    (external : WorldState World → (WorldState World → Prop) → Prop) (world : World) :",
+        f"    ∀ count, safePrefix (worldWithCpu {cpu} external) {post} count ⟨⟨d,{base}⟩,world⟩ := by",
+        f"  exact eventually_safe_prefixes (map_init_block_complete_loaded {application} external world)",
+        "theorem map_init_block_witness_loaded", *parameters,
+        f"    : ∃ final : WorldState Unit, {core.replace('final.world=world', 'final.world=()')} := by",
+        f"  have hComplete := map_init_block_complete_loaded (World := Unit) {application} (fun _ _ => False) ()",
+        f"  exact eventually_world_witness {cpu}",
+        "    (fun (_ : WorldState Unit) _ => False) (by intro state post h; exact False.elim h) _ _ hComplete",
+    ])
+    reports.extend(["map_init_block_complete_loaded", "map_init_block_safe_loaded", "map_init_block_witness_loaded"])
     return lines, reports
 
 
@@ -453,7 +1167,17 @@ def lean_certificate(path, data, hints, phnum):
         "import MochiMmap.DecoderRanges",
         "import MochiMmap.ElfShimScope",
         "import MochiMmap.ElfPrologue",
+        "import MochiMmap.PrologueResources",
         "import MochiMmap.ElfMmap",
+        "import MochiMmap.MmapShim",
+        "import MochiMmap.OnceResources",
+        "import MochiMmap.ElfConstructorEntry",
+        "import MochiMmap.ElfOpenRetry",
+        "import MochiMmap.ElfOpenInitial",
+        "import MochiMmap.ElfFstat",
+        "import MochiMmap.ElfMalloc",
+        "import MochiMmap.ElfMapInit",
+        "import MochiMmap.OpenSafety",
         "import MochiMmap.WorldWitness",
         "import MochiMmap.PrefixSafety",
         "namespace Mochi.Machine.Mmap.Elf.Artifact",
@@ -626,6 +1350,27 @@ def lean_certificate(path, data, hints, phnum):
     mmap_lines, mmap_reports = mmap_certificate_lines(data, hints)
     lines.extend(mmap_lines)
     reports.extend(mmap_reports)
+    once_lines, once_reports = once_certificate_lines(data, hints, globals_found)
+    lines.extend(once_lines)
+    reports.extend(once_reports)
+    entry_lines, entry_reports = entry_certificate_lines(data, hints, globals_found)
+    lines.extend(entry_lines)
+    reports.extend(entry_reports)
+    retry_lines, retry_reports = open_retry_certificate_lines(data, hints)
+    lines.extend(retry_lines)
+    reports.extend(retry_reports)
+    initial_lines, initial_reports = open_initial_certificate_lines(data, hints)
+    lines.extend(initial_lines)
+    reports.extend(initial_reports)
+    stat_lines, stat_reports = stat_certificate_lines(data, hints)
+    lines.extend(stat_lines)
+    reports.extend(stat_reports)
+    malloc_lines, malloc_reports = malloc_certificate_lines(data, hints)
+    lines.extend(malloc_lines)
+    reports.extend(malloc_reports)
+    map_lines, map_reports = map_init_certificate_lines(data, hints)
+    lines.extend(map_lines)
+    reports.extend(map_reports)
     lines.append("end Mochi.Machine.Mmap.Elf.Artifact")
     lines.extend(f"#print axioms Mochi.Machine.Mmap.Elf.Artifact.{name}" for name in reports)
     return "\n".join(lines) + "\n"

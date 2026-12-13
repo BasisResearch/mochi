@@ -1,6 +1,6 @@
 # 705: require a current causal base for a tree rebuild
 
-**Proposal for lead review. No gate is implemented or authorized.** The deployed732 guard and all existing definitions/statements remain unchanged. Owner: codex-s4p2; board item: C27-R-tree-dup.
+**Historical proposal775, subsequently approved by the lead. Implementation and validation: [dirty-base repair guard](C27-R-tree-dup-705-implementation.md).** The deployed732 guard and all existing definitions/statements remain unchanged. Owner: codex-s4p2; board item: C27-R-tree-dup.
 
 705 shows a limit of the deployed guard: when main already fails `TreeK.flatten`, the valid-main → valid-result rule permits a repair even if it destroys later children or hides their file edits. A correct snapshot of an old conflicted base is insufficient evidence for repairing current main.
 

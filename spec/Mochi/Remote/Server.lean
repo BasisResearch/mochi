@@ -42,6 +42,37 @@ structure Plan where
   server : List Action
   reply : Resp
 
+/-- **Which branch a refresh took**, for the daemon's journal (C27-R-itemscost).
+Read off the plan the daemon already holds, so it costs one walk of the action
+list, needs no change to the planner, and changes no statement.
+
+A refresh never appends to the store: it snapshots the workspace only to build
+its report (`reportAfterK`), and what it emits is writes under the workspace.
+So the branches are told apart by how they end:
+
+* `report` -- its own edits conflict with main, so it printed the sides and
+  exited `exitFlagged` (`Hot.refreshOnFIK`'s `r.conflicts` branch);
+* `moved` -- it wrote the workspace's base file and exited `exitOk`, i.e. it
+  moved the workspace, whether by `syncActs` with no edits or keeping them;
+* `refuse` -- it refused before writing anything (a conflicted base with edits,
+  reads that main has changed, a snapshot that would not append).
+
+`moved` covers both of the moving branches: they differ only in the text and
+JSON keys of their reply, and matching on those from here would couple the
+shell to the reply's shape. The three labels are the three cost regimes: a
+refusal still pays `undecided` at the base and at the head, a move pays those
+and the view renders, and a report pays the snapshot and the per-conflict
+work. -/
+def refreshBranch (p : Plan) : String :=
+  let acts := p.server ++ (match p.reply with | .acts a => a | _ => [])
+  let exits := acts.filterMap fun a => match a with | .exit n => some n | _ => none
+  let wroteBase := acts.any fun a => match a with
+    | .write f _ => (Mochi.Impl.Cli.splitPath f).contains ".mochi"
+    | _ => false
+  if exits.contains Mochi.Impl.Agent.exitFlagged then "report"
+  else if wroteBase && exits.contains Mochi.Impl.Agent.exitOk then "moved"
+  else "refuse"
+
 /-- Messages the server performs itself: the event log lines. -/
 def serverSide : Action → Bool
   | .appendAfter .. => true

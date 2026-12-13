@@ -276,7 +276,7 @@ whole daemon (exit 75, back in about 30 s).
 
 | Function | What it does |
 | --- | --- |
-| `mochid_plan_child(f, cap, ms)` (`spec/c/mochid_fork.c`; `planChildRaw` in `Mochid.lean`) | `fflush`, `pipe`, `fork`. The child applies `f : Unit → ByteArray`, writes `[8-byte little-endian length][bytes]` to the pipe and `_exit`s (`_exit 4` if a write fails). **The memory cap is what the child has used, not what it has reserved** (C27-R-childcap): the parent reads the child's private resident memory from `/proc/PID/statm` (field 2 `resident` minus field 3 `shared`, times the page size, with `open`/`read`, no stdio) every 100 ms while it `poll`s, and `SIGKILL`s it past `cap`. `RLIMIT_AS` is still set in the child, at its size now plus **eight times** `cap`, as a loose guard against a runaway reservation only — it used to be the cap itself, which refused children for reserving: the daemon and its planning children were measured at 23,430 MB of address space against 4,533 MB resident. The parent `poll`s until EOF or `ms` after the fork, `SIGKILL`s the child past `ms`, reaps it (`waitpid`, made again on `EINTR`), and returns status 0 with the bytes only when the child exited 0 having written exactly the announced length; 1 past the time cap; **5 past the memory cap**; 2 when it ended otherwise — a crash, a non-zero exit or a short write, **which is not the cap** and which the old code reported as the cap; 3 when no child could be started (the daemon then plans in-process, as before). |
+| `mochid_plan_child(f, cap, ms)` (`spec/c/mochid_fork.c`; `planChildRaw` in `Mochid.lean`) | `fflush`, `pipe`, `fork`. The child applies `f : Unit → ByteArray`, writes `[8-byte little-endian length][bytes]` to the pipe and `_exit`s (`_exit 4` if a write fails). **The memory cap is what the child has used, not what it has reserved** (C27-R-childcap): the parent reads the child's private resident memory from `/proc/PID/smaps_rollup` (`Private_Clean` plus `Private_Dirty`, times 1024, with `open`/`read`, no stdio; inherited anonymous shared pages are excluded until COW) every 100 ms while it `poll`s, and `SIGKILL`s it past `cap`. `RLIMIT_AS` is still set in the child, at its size now plus **eight times** `cap`, as a loose guard against a runaway reservation only — it used to be the cap itself, which refused children for reserving: the daemon and its planning children were measured at 23,430 MB of address space against 4,533 MB resident. The parent `poll`s until EOF or `ms` after the fork, `SIGKILL`s the child past `ms`, reaps it (`waitpid`, made again on `EINTR`), and returns status 0 with the bytes only when the child exited 0 having written exactly the announced length; 1 past the time cap; **5 past the memory cap**; 2 when it ended otherwise — a crash, a non-zero exit or a short write, **which is not the cap** and which the old code reported as the cap; 3 when no child could be started (the daemon then plans in-process, as before). |
 | `planChild` (`Mochid.lean`) | Sets `inChild` (the watchdog leaves the planning cap to the child meanwhile), calls `planChildRaw` with `f = encodePlan (mk now req S0)`, decodes status 0's bytes with `decodePlan`; a status 1, 2 or 5, or bytes that do not decode, is a refusal and the machine stays at its waiting state, which is the machine without that step. Status 2 and undecodable bytes are logged as what they are rather than as the memory cap (C27-R-childcap). |
 
 Trusted: (1) the child computes `f ()` as the parent would: `fork` copies the
@@ -1357,7 +1357,7 @@ ownership and engine premises. The actual bytes and linked initializer/control
 targets are checked separately. Entry completion and prefix safety follow.
 `ConstructorDispatch.lean` proves that the complete mixed SIMD engine retains
 ordinary scalar, branch, ENDBR64, scalar word-store and near-CALL effects.
-The gate audits seventy-seven artifact reports per image. Whole-constructor
+The gate audits 134 artifact reports per image. Whole-constructor
 physical factory and native ABI realization and the opaque FFI connection
 remain pending. The shim stays in the TCB.
 
@@ -1390,6 +1390,73 @@ artifact reports per complete image, including the fetched mmap argument,
 CALL and both result branches. Whole-constructor factory realization, native
 ABI/runtime representation and the opaque FFI interpretation remain pending.
 The shim stays in the TCB.
+
+`PrologueEngine.lean` and `PrologueResources.lean` derive all eleven
+constructor-entry instruction equations from the fixed scalar/mixed CPU and
+loaded complete ELF. Their physical resources contain stack/TLS and ownership
+premises. The old C-byte, C-target and C-step fields are derived separately.
+`MmapShim.lean` executes the mmap argument/CALL/result block in that same CPU.
+`OnceResources.lean` derives the actual once CALL and initializer callback
+bytes and instructions from both checked ELF symbols. Native dispatch and
+resumption start outside all eleven checked C spans. The cold callback executes
+the compiled initializer and stores the represented class. The warm outcome
+retains the registered class. The supplied native once contract, registration
+ABI, physical callback resources, code preservation and finite native
+availability remain assumptions. Both complete images have checked completion,
+every-prefix safety and final-state witnesses for the entry, mmap and once
+blocks. Once's witness requires inhabited external actions. The gate audits
+134 artifact reports per image. Remaining constructor resource
+factories, native ABI/runtime representation and opaque FFI interpretation
+remain pending. The shim stays in the TCB.
+
+`ElfConstructorEntry.lean` composes the actual prologue and both native
+once outcomes in the fixed fetched CPU. Full-text preservation after the entry
+stores follows from selected code ownership. The checked prefix reaches the
+post-once boundary at entry+56, retaining the original saved caller, the
+registered class and the external world. Both complete ELF images carry
+completion, every-prefix safety and an inhabited final-state witness. The
+native once and registration ABI, physical callback resources, protected RAM
+and finite native availability remain explicit. Later constructor resource
+factories and the opaque FFI interpretation remain pending. The shim stays in
+the TCB.
+
+`OpenEngine.lean`, `ElfOpenRetry.lean` and `ElfOpenInitial.lean` derive the
+post-once string-tag preparation and complete Linux open/EINTR loop from the
+same fetched CPU and checked whole-ELF windows. Physical open/errno resources
+supply native ABI contracts, live readable memory, protected code and path
+bytes, stack alignment and finite native availability. The builders derive
+C bytes, call targets, every C-step equation and call/query separation.
+The dispatcher uses the existing Linux response-stream model. Every finite
+EINTR prefix reaches its precise terminal descriptor/error result with the
+consumed-response index and original selected frame. Every finite execution
+prefix remains safe for arbitrary streams, including infinite EINTR.
+The existing external-effects semantics supplies an actual final-state witness
+for responsive completion. The first-attempt preparation also has an inhabited
+CPU-state witness. The gate requires 134 artifact reports per complete image.
+Later constructor resource factories and the opaque FFI interpretation remain
+pending. The shim stays in the TCB.
+
+`ElfFstat.lean` derives the descriptor/stat-buffer preparation, native fstat
+CALL and result test from the same loaded whole ELF and fixed fetched CPU.
+Its native resources retain the writable stat buffer, signed descriptor,
+errno address, aligned call stack, selected memory frame and finite native
+fstat contract. The generated image certificates check the preparation and
+CALL/result bytes, linked target and C-span separation. Both native outcomes
+reach their exact size/error branch with every-prefix safety and an inhabited
+final-state witness. Later error/return resource factories and the
+opaque FFI interpretation remain pending. The shim stays in the TCB.
+
+`ElfMalloc.lean` derives the thirty-two-byte allocation argument, actual CALL,
+full pointer save, null test and both successor branches. Its physical inputs
+retain the native allocation contract, availability, call-slot memory, stack
+alignment and protected result instructions. `ElfMapInit.lean` derives all five
+instructions that load st_size, initialize the two map words and select the
+empty/nonempty path. Its physical resources retain readable stat storage,
+writable map words and the selected code/memory separation. Both checked ELF
+images carry completion, every-prefix safety and final-state witnesses for
+these blocks. Their original specifications and theorem statements are
+preserved. Full constructor composition, later error/return factories and the
+opaque FFI interpretation remain pending. The shim stays in the TCB.
 
 `IOSuccess.lean` packages the existing IO code, standard runtime, caller
 and live-resource premises as `IOFinishInputs`. Its completion proof uses
@@ -1913,3 +1980,30 @@ children. The original serve path remains the default. The opt-in is
 The head734 admission wrapper uses `guardState_eq`, `planGuarded_sound` and
 `opsPreparedGuarded_sound` to preserve TreeGate on the actual pinned state.
 The state load stays lazy and runs only inside the capped write child.
+
+
+### C27-R-tree-dup dirty-base repair admission
+
+`Mochi/Remote/RepairGate.lean` is proved policy, not an additional trusted
+entry: for batched land/resolve commands whose encoded workspace-base tree does
+not flatten, it scans actual main for self/ancestor coverage and requires the
+complete merged post-tree to flatten. `covers_numbered_iff`, `repair_sound`,
+`guard_eq_old`, `accepted_dirty_base` and `guardB_accepted_dirty` establish the
+check, conditional full-plan identity and published postcondition. Batchless
+outcomes stay unchanged. `Foot/RepairGuarded.lean` proves the mapped adapter
+against the same policy; its state load stays in the existing bounded planner.
+The existing generation recheck runs this planner again on current main before
+commit. Existing store/DAG and pinned-read invariants are unchanged.
+
+The already-trusted `Mochid.lean` shell additionally counts **answered**
+main-moved repair refusals by workspace in an in-memory reference, on the serial
+commit lane. A second or later refusal appends its count and says to refresh to
+head and retry; a successful batched land or resolve for that workspace clears it.
+Speculative attempts do not count. This is diagnostic only: it does not change
+admission, scheduling, priority, batches, WAL calls, server events or client
+actions. `repeatNote_no_actions` proves annotated failures remain failures. The
+counter lasts for a daemon session (loaded and mapped modes); one-shot service
+has no cross-process counter. It adds no persistent state and resets on restart.
+
+
+The refusal count survives a refresh that joins multiple heads, and claims/releases. The two-head HTTP regression first reproduced a lost count, then passed with the count retained after refresh and another movement of main. Only a successful batched land/resolve resets it.

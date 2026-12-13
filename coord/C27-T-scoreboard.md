@@ -1,9 +1,49 @@
 # C27-T — Cove dogfooding scoreboard
 
-Update 2026-12-13: the [five-operation follow-up on 759](C27-T-scoreboard-759.md)
-still loses all five wall-time comparisons. The [proved client correction](C27-T-client-pull.md)
-fixes the full-history pull 413 and reduces clone/pull client memory. The 731
-baseline below retains its original measurements and failures.
+Update 2026-12-13: [build 782 measurements](C27-T-scoreboard-782.md) use
+the **exact published client** and an unmodified published-source daemon rebuilt
+locally. Production Cove currently serves an **empty store**: clone and its
+subsequent pull succeed at 14.82 and
+15.37 MiB client peak, while pulling the
+populated fixture correctly refuses the non-prefix history (no HTTP 413,
+674.15 MiB). Those successes do not certify a
+populated production transfer. On the full private Cove copy, clone, no-op pull
+and one-change pull all succeed with **mismatches 0**:
+
+| Operation | Wall s | Client peak MiB | Result |
+| --- | ---: | ---: | --- |
+| clone | 24.346559 | 883.89 | success |
+| pull-clean | 30.845952 | 675.55 | success |
+| pull | 50.607848 | 773.68 | success |
+
+The five requested 782 pairs still lose every wall-time comparison:
+
+Wall is the median completed subprocess time; RSS is the maximum kernel peak across samples. MiB = 2²⁰ bytes. Ratios are Mochi/Git; values above 1 lose. For mixed outcomes, wall and ratios use successful samples and failed counts stay visible. RSS includes all attempts. Daemon tree RSS is a sampled sum and double-counts shared fork pages.
+
+| Operation | n M/G | Mochi wall s | Git wall s | Time × | Client RSS MiB M/G | RSS × | Daemon tree MiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| show | 1/1 | 2.497859 | 0.003663 | 681.87 | 76.34/6.70 | 11.40 | 4368.60 |
+| land | 1/1 | 13.985605 | 0.115676 | 120.90 | 95.95/10.16 | 9.44 | 9389.40 |
+| refresh | 1/1 | 31.221263 | 0.038527 | 810.37 | 95.84/12.83 | 7.47 | 11716.86 |
+| resolve | 1/1 | 46.536887 | 0.043889 | 1060.32 | 95.98/11.46 | 8.38 | 10480.09 |
+| conflicts | 1/1 | 21.954959 | 0.003955 | 5551.24 | 14.00/5.91 | 2.37 | 9639.77 |
+
+Operations where Mochi loses (equality also fails the strict bar):
+
+- show: time 681.87×, client RSS 11.40×
+- land: time 120.90×, client RSS 9.44×
+- refresh: time 810.37×, client RSS 7.47×
+- resolve: time 1060.32×, client RSS 8.38×
+- conflicts: time 5551.24×, client RSS 2.37×
+
+The five-row daemon individual-process kernel peak is **7,332,812 KiB**,
+above the 1,000,000,000-byte limit. The opt-in footprint daemon was not selected.
+Exact artifacts, production replies, all commands, checks and setup latencies
+are in [782 raw results](C27-T-scoreboard-782-results.json). The
+[759 follow-up](C27-T-scoreboard-759.md) and
+[proved 781 client correction](C27-T-client-pull.md) remain available.
+The remaining table is the original **731 baseline**, retaining its original
+failures and measurements:
 
 **The bar is not met.** Published build **731** loses the wall-time comparison
 on every completed requested operation; pull fails HTTP 413. The daemon's largest

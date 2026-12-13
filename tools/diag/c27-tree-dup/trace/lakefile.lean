@@ -9,3 +9,6 @@ lean_exe tree_dup_objects where
 
 lean_exe tree_dup_replay699 where
   root := `Replay699
+
+lean_exe tree_dup_repaircheck where
+  root := `RepairCheck

@@ -1,0 +1,2382 @@
+{
+  "build": 782,
+  "archived_utc": "2026-12-13T14:54:29.431747+00:00",
+  "source_archive_sha256": "b4baef561f8275d1f140c2602d4dcf4075a043892e7814aba3bc625ddafcccd4",
+  "provenance": "Exact unchanged published Linux client 782, invoked with the host glibc loader on NixOS. Daemon locally rebuilt from checksum-verified unmodified published 782 source, not a retrieved box daemon ELF. Legacy service command serve --hot, default limits, MOCHID_FOOTPRINT=0. All heavy private-copy work serial under the shared lock at nice 10.",
+  "client": {
+    "sha256": "27dff6a4b581e0d0a8b5486cf95f50da60dc017b85696c0cdde23dbfd6a5943e",
+    "published_sha256": "27dff6a4b581e0d0a8b5486cf95f50da60dc017b85696c0cdde23dbfd6a5943e",
+    "url": "https://mochi.kirancodes.me/dl/v3/mochi-linux-x86_64",
+    "version_build": 782,
+    "loader": "/nix/store/dphsh3jff8w6n9p3xbfmkia5krqwv52f-glibc-2.42-103/lib/ld-linux-x86-64.so.2",
+    "wrapper": "#!/bin/sh\nexec /nix/store/dphsh3jff8w6n9p3xbfmkia5krqwv52f-glibc-2.42-103/lib/ld-linux-x86-64.so.2 /tmp/c27t-client782 \"$@\"\n",
+    "wrapper_sha256": "e366d784a5a790d763e9129c5acd50d4aa0084338a0b42e2128e567c4ec7a702",
+    "identity_note": "The raw harness mochi_sha256 hashes this wrapper. The unchanged underlying published ELF hash is recorded above."
+  },
+  "daemon_sha256": "6a9545de822bcd535e5c354a3918894155049f6fa721b9fc16ff5b6996f8fc5b",
+  "published_marker_before": "782",
+  "published_marker_after": "782",
+  "production_cove_changes_after": {
+    "changes": []
+  },
+  "harness_sha256": {
+    "scoreboard.py": "a2b53eb0bd2ae8e0ee601b71cfeb066ce541e6d15a9ee960dc004c770f109c74",
+    "transfer.py": "24b1904f8c844c2f3f54e6e423813caa58e3f0833ffbd124dc200a1b794670ce",
+    "report.py": "21d0c70f93bc2989e60fbd6d430b8ba68791329df35fc51958232cba0fc2a19d"
+  },
+  "selected_operations": [
+    "conflicts",
+    "land",
+    "refresh",
+    "resolve",
+    "show"
+  ],
+  "runs": [
+    {
+      "run": "/tmp/c27t-cove-782-writes",
+      "identity": {
+        "mochi_sha256": "e366d784a5a790d763e9129c5acd50d4aa0084338a0b42e2128e567c4ec7a702",
+        "mochid_sha256": "6a9545de822bcd535e5c354a3918894155049f6fa721b9fc16ff5b6996f8fc5b",
+        "seed_sha256": {
+          "objects": "0f227d7a3e94678fbb65f64092b2173c85fe06fe2a1345591be9daadcd816fb5",
+          "log": "5f5a6580c547aec826ca5e8465cf887a0541463e8eea434f270f68031c3f7abf"
+        },
+        "seed_bytes": {
+          "objects": 290421291,
+          "log": 929554
+        },
+        "daemon_args": [
+          "--hot"
+        ],
+        "stage": "writes",
+        "skip": [
+          "pull"
+        ],
+        "warm_mirror": false,
+        "mread_sha256": null,
+        "started_utc": "2026-12-13T14:25:27.375900+00:00",
+        "repeats": 1,
+        "clock": "perf_counter_ns around GNU time subprocess, wait for exit, stdout regular file",
+        "git_version": "git version 2.54.0",
+        "git_head": "ae6b514e3271286b2c09664dd916b2989c02adf4",
+        "host": {
+          "system": "Linux",
+          "node": "vibux",
+          "release": "7.2.7",
+          "version": "#1-NixOS SMP PREEMPT_DYNAMIC Mon Sep 21 13:09:00 UTC 2026",
+          "machine": "x86_64"
+        }
+      },
+      "boot": {
+        "wall_s": 77.860687343,
+        "memory": {
+          "baseline_rss_kib": 0,
+          "tree_peak_rss_kib": 4772512,
+          "single_peak_rss_kib": 4772512,
+          "process_hwm_kib": 4792928,
+          "samples": 7361
+        },
+        "url": "http://127.0.0.1:47783",
+        "ready": "mochid: ready on 127.0.0.1:47783 (boot 77855 ms; hot paths on behind the runtime checkers (--hot); planning in children, pool 12 (sized: 24 cpus from /proc/cpuinfo, 65512 MB from MemAvailable, parent 4310 MB, 80% of it for planning, 3222 MB per child), lands 48, commit serial)"
+      },
+      "daemon_peak": {
+        "baseline_rss_kib": 0,
+        "tree_peak_rss_kib": 11998060,
+        "single_peak_rss_kib": 7332812,
+        "process_hwm_kib": 7332812,
+        "samples": 36090
+      },
+      "checks": [
+        "initial Cove head: 1271 files, identical SHA256",
+        "initial Cove head: MODE MISMATCH (69): .github/workflows/macos_crash_report.py: regular/executable; 3rdparty/base64/lib/tables/table_enc_12bit.py: regular/executable; autoformat: regular/executable; benchmark.py: regular/executable; build-terminfo: regular/executable; count-lines-of-code: regular/executable; cove/abduco-repaint.py: regular/executable; cove/bin/libcove.macos.template_debug.universal.dylib: regular/executable; cove/build-abduco.sh: regular/executable; cove/census/agent-budget-hook.py: regular/executable; cove/census/agent-census.py: regular/executable; cove/census/hook-snippet.sh: regular/executable; cove/census/install-linux.sh: regular/executable; cove/census/install-macos.sh: regular/executable; cove/cove-autopilot.py: regular/executable; cove/cove-doctor.sh: regular/executable; cove/cove-handoff-capture.sh: regular/executable; cove/cove-handoff-land.sh: regular/executable; cove/cove-reattach.sh: regular/executable; cove/cove-recover.py: regular/executable; cove/cove-refresh.py: regular/executable; cove/cove-relay.sh: regular/executable; cove/cove-remote-auto.sh: regular/executable; cove/cove-remote-start.sh: regular/executable; cove/cove-shell.sh: regular/executable; cove/cove-sleep.py: regular/executable; cove/cove-vibefox-bridge.py: regular/executable; cove/cove-wake.py: regular/executable; cove/cove-watchdog.py: regular/executable; cove/dev.sh: regular/executable; cove/hooks/cove-activity.sh: regular/executable; cove/hooks/cove-focus.sh: regular/executable; cove/hooks/cove-hello.sh: regular/executable; cove/hooks/cove-notify.sh: regular/executable; cove/hooks/post-merge: regular/executable; cove/kitty-stale.sh: regular/executable; cove/reload-kitty.sh: regular/executable; cove/reload.sh: regular/executable; cove/reminders/build.sh: regular/executable; cove/remote/install-linux.sh: regular/executable; cove/run.sh: regular/executable; cove/stop.sh: regular/executable; dev.sh: regular/executable; docs/extract-rst-targets.py: regular/executable; gen/apc_parsers.py: regular/executable; gen/color_names.py: regular/executable; gen/config.py: regular/executable; gen/cursors.py: regular/executable; gen/go_code.py: regular/executable; gen/key_constants.py: regular/executable; gen/srgb_lut.py: regular/executable; gen/wcwidth.py: regular/executable; glad/generate.py: regular/executable; glfw/glfw.py: regular/executable; kittens/hyperlinked_grep/main.py: regular/executable; kitty/shaders/validate_shaders.py: regular/executable; kitty_tests/gr.py: regular/executable; kitty_tests/panels.py: regular/executable; logo/make.py: regular/executable; publish.py: regular/executable; setup.py: regular/executable; shell-integration/ssh/kitten: regular/executable; shell-integration/ssh/kitty: regular/executable; terminfo/78: regular/symlink; test.py: regular/executable; tools/simdstring/benchmark.sh: regular/executable; tools/simdstring/generate.sh: regular/executable; tools/simdstring/test.sh: regular/executable; update-on-ox: regular/executable",
+        "refreshed local edit and remote delta: 1273 files, identical SHA256",
+        "refreshed local edit and remote delta: MODE MISMATCH (69): .github/workflows/macos_crash_report.py: regular/executable; 3rdparty/base64/lib/tables/table_enc_12bit.py: regular/executable; autoformat: regular/executable; benchmark.py: regular/executable; build-terminfo: regular/executable; count-lines-of-code: regular/executable; cove/abduco-repaint.py: regular/executable; cove/bin/libcove.macos.template_debug.universal.dylib: regular/executable; cove/build-abduco.sh: regular/executable; cove/census/agent-budget-hook.py: regular/executable; cove/census/agent-census.py: regular/executable; cove/census/hook-snippet.sh: regular/executable; cove/census/install-linux.sh: regular/executable; cove/census/install-macos.sh: regular/executable; cove/cove-autopilot.py: regular/executable; cove/cove-doctor.sh: regular/executable; cove/cove-handoff-capture.sh: regular/executable; cove/cove-handoff-land.sh: regular/executable; cove/cove-reattach.sh: regular/executable; cove/cove-recover.py: regular/executable; cove/cove-refresh.py: regular/executable; cove/cove-relay.sh: regular/executable; cove/cove-remote-auto.sh: regular/executable; cove/cove-remote-start.sh: regular/executable; cove/cove-shell.sh: regular/executable; cove/cove-sleep.py: regular/executable; cove/cove-vibefox-bridge.py: regular/executable; cove/cove-wake.py: regular/executable; cove/cove-watchdog.py: regular/executable; cove/dev.sh: regular/executable; cove/hooks/cove-activity.sh: regular/executable; cove/hooks/cove-focus.sh: regular/executable; cove/hooks/cove-hello.sh: regular/executable; cove/hooks/cove-notify.sh: regular/executable; cove/hooks/post-merge: regular/executable; cove/kitty-stale.sh: regular/executable; cove/reload-kitty.sh: regular/executable; cove/reload.sh: regular/executable; cove/reminders/build.sh: regular/executable; cove/remote/install-linux.sh: regular/executable; cove/run.sh: regular/executable; cove/stop.sh: regular/executable; dev.sh: regular/executable; docs/extract-rst-targets.py: regular/executable; gen/apc_parsers.py: regular/executable; gen/color_names.py: regular/executable; gen/config.py: regular/executable; gen/cursors.py: regular/executable; gen/go_code.py: regular/executable; gen/key_constants.py: regular/executable; gen/srgb_lut.py: regular/executable; gen/wcwidth.py: regular/executable; glad/generate.py: regular/executable; glfw/glfw.py: regular/executable; kittens/hyperlinked_grep/main.py: regular/executable; kitty/shaders/validate_shaders.py: regular/executable; kitty_tests/gr.py: regular/executable; kitty_tests/panels.py: regular/executable; logo/make.py: regular/executable; publish.py: regular/executable; setup.py: regular/executable; shell-integration/ssh/kitten: regular/executable; shell-integration/ssh/kitty: regular/executable; terminfo/78: regular/symlink; test.py: regular/executable; tools/simdstring/benchmark.sh: regular/executable; tools/simdstring/generate.sh: regular/executable; tools/simdstring/test.sh: regular/executable; update-on-ox: regular/executable",
+        "open-conflict visibility precondition: 31.542613s (outside command timing)",
+        "resolved content: 1272 files, identical SHA256",
+        "resolved content: MODE MISMATCH (69): .github/workflows/macos_crash_report.py: regular/executable; 3rdparty/base64/lib/tables/table_enc_12bit.py: regular/executable; autoformat: regular/executable; benchmark.py: regular/executable; build-terminfo: regular/executable; count-lines-of-code: regular/executable; cove/abduco-repaint.py: regular/executable; cove/bin/libcove.macos.template_debug.universal.dylib: regular/executable; cove/build-abduco.sh: regular/executable; cove/census/agent-budget-hook.py: regular/executable; cove/census/agent-census.py: regular/executable; cove/census/hook-snippet.sh: regular/executable; cove/census/install-linux.sh: regular/executable; cove/census/install-macos.sh: regular/executable; cove/cove-autopilot.py: regular/executable; cove/cove-doctor.sh: regular/executable; cove/cove-handoff-capture.sh: regular/executable; cove/cove-handoff-land.sh: regular/executable; cove/cove-reattach.sh: regular/executable; cove/cove-recover.py: regular/executable; cove/cove-refresh.py: regular/executable; cove/cove-relay.sh: regular/executable; cove/cove-remote-auto.sh: regular/executable; cove/cove-remote-start.sh: regular/executable; cove/cove-shell.sh: regular/executable; cove/cove-sleep.py: regular/executable; cove/cove-vibefox-bridge.py: regular/executable; cove/cove-wake.py: regular/executable; cove/cove-watchdog.py: regular/executable; cove/dev.sh: regular/executable; cove/hooks/cove-activity.sh: regular/executable; cove/hooks/cove-focus.sh: regular/executable; cove/hooks/cove-hello.sh: regular/executable; cove/hooks/cove-notify.sh: regular/executable; cove/hooks/post-merge: regular/executable; cove/kitty-stale.sh: regular/executable; cove/reload-kitty.sh: regular/executable; cove/reload.sh: regular/executable; cove/reminders/build.sh: regular/executable; cove/remote/install-linux.sh: regular/executable; cove/run.sh: regular/executable; cove/stop.sh: regular/executable; dev.sh: regular/executable; docs/extract-rst-targets.py: regular/executable; gen/apc_parsers.py: regular/executable; gen/color_names.py: regular/executable; gen/config.py: regular/executable; gen/cursors.py: regular/executable; gen/go_code.py: regular/executable; gen/key_constants.py: regular/executable; gen/srgb_lut.py: regular/executable; gen/wcwidth.py: regular/executable; glad/generate.py: regular/executable; glfw/glfw.py: regular/executable; kittens/hyperlinked_grep/main.py: regular/executable; kitty/shaders/validate_shaders.py: regular/executable; kitty_tests/gr.py: regular/executable; kitty_tests/panels.py: regular/executable; logo/make.py: regular/executable; publish.py: regular/executable; setup.py: regular/executable; shell-integration/ssh/kitten: regular/executable; shell-integration/ssh/kitty: regular/executable; terminfo/78: regular/symlink; test.py: regular/executable; tools/simdstring/benchmark.sh: regular/executable; tools/simdstring/generate.sh: regular/executable; tools/simdstring/test.sh: regular/executable; update-on-ox: regular/executable",
+        "closed-conflict visibility postcondition: 45.573256s (outside command timing)",
+        "same-line conflict created in both systems, listed, resolved, no open items"
+      ],
+      "samples": [
+        {
+          "operation": "land",
+          "system": "mochi",
+          "phase": "measure",
+          "command": [
+            "/tmp/c27t-client782-run",
+            "land",
+            "--agent",
+            "c27-scoreboard",
+            "--intent",
+            "C27 benchmark delta",
+            "edit",
+            "--remote",
+            "http://127.0.0.1:47783"
+          ],
+          "cwd": "/tmp/c27t-cove-782-writes/clients",
+          "wall_s": 13.985604978,
+          "client_peak_kib": 98256,
+          "returncode": 0,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 56,
+          "stdout_sha256": "06cfc64d08dcd26ff6fc1b495bcd593a6e41a58e103c26986a4b20da5a3fefea",
+          "stdout": "commands/006-mochi-land.out",
+          "stderr": "commands/006-mochi-land.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4521732,
+            "tree_peak_rss_kib": 9614748,
+            "single_peak_rss_kib": 5087464,
+            "process_hwm_kib": 5087464,
+            "samples": 1321
+          }
+        },
+        {
+          "operation": "land",
+          "system": "git",
+          "phase": "measure",
+          "command": [
+            "sh",
+            "-eu",
+            "-c",
+            "git add -- C27-benchmark.txt; git commit -qm \"C27 benchmark delta\"; git push origin HEAD"
+          ],
+          "cwd": "/tmp/c27t-cove-782-writes/clients/git-base",
+          "wall_s": 0.115676125,
+          "client_peak_kib": 10404,
+          "returncode": 0,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 0,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stdout": "commands/007-git-land.out",
+          "stderr": "commands/007-git-land.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4605156,
+            "tree_peak_rss_kib": 4605396,
+            "single_peak_rss_kib": 4605396,
+            "process_hwm_kib": 4792928,
+            "samples": 14
+          }
+        },
+        {
+          "operation": "refresh",
+          "system": "mochi",
+          "phase": "measure",
+          "command": [
+            "/tmp/c27t-client782-run",
+            "refresh",
+            "base",
+            "--remote",
+            "http://127.0.0.1:47783"
+          ],
+          "cwd": "/tmp/c27t-cove-782-writes/clients",
+          "wall_s": 31.221263014,
+          "client_peak_kib": 98140,
+          "returncode": 0,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 106,
+          "stdout_sha256": "b7bf259f329e2f994189d48a972f1fcc21c644e71cf21458fda01173f88865d7",
+          "stdout": "commands/012-mochi-refresh.out",
+          "stderr": "commands/012-mochi-refresh.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4563500,
+            "tree_peak_rss_kib": 11998060,
+            "single_peak_rss_kib": 7332812,
+            "process_hwm_kib": 7332812,
+            "samples": 2964
+          }
+        },
+        {
+          "operation": "refresh",
+          "system": "git",
+          "phase": "measure",
+          "command": [
+            "git",
+            "pull",
+            "--rebase",
+            "origin"
+          ],
+          "cwd": "/tmp/c27t-cove-782-writes/clients/git-pull",
+          "wall_s": 0.038527342,
+          "client_peak_kib": 13136,
+          "returncode": 0,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 0,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stdout": "commands/013-git-refresh.out",
+          "stderr": "commands/013-git-refresh.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4612224,
+            "tree_peak_rss_kib": 4612224,
+            "single_peak_rss_kib": 4612224,
+            "process_hwm_kib": 4792928,
+            "samples": 6
+          }
+        },
+        {
+          "operation": "conflicts",
+          "system": "mochi",
+          "phase": "measure",
+          "command": [
+            "/tmp/c27t-client782-run",
+            "conflicts",
+            "--remote",
+            "http://127.0.0.1:47783"
+          ],
+          "cwd": "/tmp/c27t-cove-782-writes/clients",
+          "wall_s": 21.95495939,
+          "client_peak_kib": 14340,
+          "returncode": 4,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 181,
+          "stdout_sha256": "71c3a6725790b35424b5480bef4fcbbfd0fae307ff5ab32f62f2f35ae55c375a",
+          "stdout": "commands/022-mochi-conflicts.out",
+          "stderr": "commands/022-mochi-conflicts.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4563844,
+            "tree_peak_rss_kib": 9871120,
+            "single_peak_rss_kib": 5307276,
+            "process_hwm_kib": 5307276,
+            "samples": 2076
+          }
+        },
+        {
+          "operation": "conflicts",
+          "system": "git",
+          "phase": "measure",
+          "command": [
+            "git",
+            "diff",
+            "--name-only",
+            "--diff-filter=U"
+          ],
+          "cwd": "/tmp/c27t-cove-782-writes/clients/git-base",
+          "wall_s": 0.003954962,
+          "client_peak_kib": 6052,
+          "returncode": 0,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 18,
+          "stdout_sha256": "e7bd2bb7b05230836586e1699c7cf0e73d6068a69895a760f4f00dcce6cd3304",
+          "stdout": "commands/023-git-conflicts.out",
+          "stderr": "commands/023-git-conflicts.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4563832,
+            "tree_peak_rss_kib": 4563832,
+            "single_peak_rss_kib": 4563832,
+            "process_hwm_kib": 4850088,
+            "samples": 2
+          }
+        },
+        {
+          "operation": "resolve",
+          "system": "mochi",
+          "phase": "measure",
+          "command": [
+            "/tmp/c27t-client782-run",
+            "resolve",
+            "F3832600",
+            "L16897",
+            "--workspace",
+            "res",
+            "--remote",
+            "http://127.0.0.1:47783"
+          ],
+          "cwd": "/tmp/c27t-cove-782-writes/clients",
+          "wall_s": 46.536887295,
+          "client_peak_kib": 98280,
+          "returncode": 0,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 56,
+          "stdout_sha256": "d2c55be798995fde0c9138e180fd0b75c9e767da278208246f489e6617bb512b",
+          "stdout": "commands/026-mochi-resolve.out",
+          "stderr": "commands/026-mochi-resolve.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4573668,
+            "tree_peak_rss_kib": 10731616,
+            "single_peak_rss_kib": 5858376,
+            "process_hwm_kib": 5858376,
+            "samples": 4362
+          }
+        },
+        {
+          "operation": "resolve",
+          "system": "git",
+          "phase": "measure",
+          "command": [
+            "sh",
+            "-eu",
+            "-c",
+            "git add -- C27-benchmark.txt; git commit -qm \"C27 resolve\"; git push origin HEAD"
+          ],
+          "cwd": "/tmp/c27t-cove-782-writes/clients/git-base",
+          "wall_s": 0.043889457,
+          "client_peak_kib": 11732,
+          "returncode": 0,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 0,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stdout": "commands/027-git-resolve.out",
+          "stderr": "commands/027-git-resolve.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4617412,
+            "tree_peak_rss_kib": 4623080,
+            "single_peak_rss_kib": 4623080,
+            "process_hwm_kib": 5846628,
+            "samples": 6
+          }
+        }
+      ],
+      "all_samples": [
+        {
+          "operation": "origin",
+          "system": "git",
+          "phase": "setup",
+          "command": [
+            "git",
+            "clone",
+            "--bare",
+            "--no-local",
+            "/tmp/c27t-cove-origin.git",
+            "/tmp/c27t-cove-782-writes/origin.git"
+          ],
+          "cwd": "/tmp/c27t-cove-782-writes/clients",
+          "wall_s": 2.744787406,
+          "client_peak_kib": 217512,
+          "returncode": 0,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 0,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stdout": "commands/001-git-origin.out",
+          "stderr": "commands/001-git-origin.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4414308,
+            "tree_peak_rss_kib": 4414312,
+            "single_peak_rss_kib": 4414312,
+            "process_hwm_kib": 4792928,
+            "samples": 260
+          }
+        },
+        {
+          "operation": "checkout",
+          "system": "git",
+          "phase": "setup",
+          "command": [
+            "git",
+            "clone",
+            "--no-local",
+            "file:///tmp/c27t-cove-782-writes/origin.git",
+            "/tmp/c27t-cove-782-writes/clients/git-base"
+          ],
+          "cwd": "/tmp/c27t-cove-782-writes/clients",
+          "wall_s": 2.870103277,
+          "client_peak_kib": 202080,
+          "returncode": 0,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 0,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stdout": "commands/002-git-checkout.out",
+          "stderr": "commands/002-git-checkout.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4414312,
+            "tree_peak_rss_kib": 4414320,
+            "single_peak_rss_kib": 4414320,
+            "process_hwm_kib": 4792928,
+            "samples": 271
+          }
+        },
+        {
+          "operation": "workspace-base",
+          "system": "mochi",
+          "phase": "setup",
+          "command": [
+            "/tmp/c27t-client782-run",
+            "workspace",
+            "new",
+            "base",
+            "--base",
+            "head",
+            "--remote",
+            "http://127.0.0.1:47783"
+          ],
+          "cwd": "/tmp/c27t-cove-782-writes/clients",
+          "wall_s": 7.236906181,
+          "client_peak_kib": 116568,
+          "returncode": 0,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 56,
+          "stdout_sha256": "927d5a26f914770c451459b8340ff7d56b3ac637bbea4ef33ed8cc212c72d418",
+          "stdout": "commands/003-mochi-workspace-base.out",
+          "stderr": "commands/003-mochi-workspace-base.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4414320,
+            "tree_peak_rss_kib": 4520832,
+            "single_peak_rss_kib": 4520832,
+            "process_hwm_kib": 4792928,
+            "samples": 678
+          }
+        },
+        {
+          "operation": "clone-receiver",
+          "system": "git",
+          "phase": "setup",
+          "command": [
+            "git",
+            "clone",
+            "--bare",
+            "--no-local",
+            "file:///tmp/c27t-cove-782-writes/origin.git",
+            "/tmp/c27t-cove-782-writes/clients/git-clone0.git"
+          ],
+          "cwd": "/tmp/c27t-cove-782-writes/clients",
+          "wall_s": 3.756480593,
+          "client_peak_kib": 193224,
+          "returncode": 0,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 0,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stdout": "commands/004-git-clone-receiver.out",
+          "stderr": "commands/004-git-clone-receiver.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4520828,
+            "tree_peak_rss_kib": 4522532,
+            "single_peak_rss_kib": 4522532,
+            "process_hwm_kib": 4792928,
+            "samples": 344
+          }
+        },
+        {
+          "operation": "workspace-edit",
+          "system": "mochi",
+          "phase": "setup",
+          "command": [
+            "/tmp/c27t-client782-run",
+            "workspace",
+            "new",
+            "edit",
+            "--base",
+            "head",
+            "--remote",
+            "http://127.0.0.1:47783"
+          ],
+          "cwd": "/tmp/c27t-cove-782-writes/clients",
+          "wall_s": 6.9756668,
+          "client_peak_kib": 116804,
+          "returncode": 0,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 56,
+          "stdout_sha256": "b563425a9d7e65b5bced91430846984a58308bddfa943379355354a7f335bf5a",
+          "stdout": "commands/005-mochi-workspace-edit.out",
+          "stderr": "commands/005-mochi-workspace-edit.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4522532,
+            "tree_peak_rss_kib": 4522532,
+            "single_peak_rss_kib": 4522532,
+            "process_hwm_kib": 4792928,
+            "samples": 655
+          }
+        },
+        {
+          "operation": "land",
+          "system": "mochi",
+          "phase": "measure",
+          "command": [
+            "/tmp/c27t-client782-run",
+            "land",
+            "--agent",
+            "c27-scoreboard",
+            "--intent",
+            "C27 benchmark delta",
+            "edit",
+            "--remote",
+            "http://127.0.0.1:47783"
+          ],
+          "cwd": "/tmp/c27t-cove-782-writes/clients",
+          "wall_s": 13.985604978,
+          "client_peak_kib": 98256,
+          "returncode": 0,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 56,
+          "stdout_sha256": "06cfc64d08dcd26ff6fc1b495bcd593a6e41a58e103c26986a4b20da5a3fefea",
+          "stdout": "commands/006-mochi-land.out",
+          "stderr": "commands/006-mochi-land.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4521732,
+            "tree_peak_rss_kib": 9614748,
+            "single_peak_rss_kib": 5087464,
+            "process_hwm_kib": 5087464,
+            "samples": 1321
+          }
+        },
+        {
+          "operation": "land",
+          "system": "git",
+          "phase": "measure",
+          "command": [
+            "sh",
+            "-eu",
+            "-c",
+            "git add -- C27-benchmark.txt; git commit -qm \"C27 benchmark delta\"; git push origin HEAD"
+          ],
+          "cwd": "/tmp/c27t-cove-782-writes/clients/git-base",
+          "wall_s": 0.115676125,
+          "client_peak_kib": 10404,
+          "returncode": 0,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 0,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stdout": "commands/007-git-land.out",
+          "stderr": "commands/007-git-land.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4605156,
+            "tree_peak_rss_kib": 4605396,
+            "single_peak_rss_kib": 4605396,
+            "process_hwm_kib": 4792928,
+            "samples": 14
+          }
+        },
+        {
+          "operation": "pull-checkout",
+          "system": "git",
+          "phase": "setup",
+          "command": [
+            "git",
+            "clone",
+            "--no-local",
+            "/tmp/c27t-cove-782-writes/clients/git-clone0.git",
+            "/tmp/c27t-cove-782-writes/clients/git-pull"
+          ],
+          "cwd": "/tmp/c27t-cove-782-writes/clients",
+          "wall_s": 2.565677218,
+          "client_peak_kib": 223004,
+          "returncode": 0,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 0,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stdout": "commands/008-git-pull-checkout.out",
+          "stderr": "commands/008-git-pull-checkout.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4605396,
+            "tree_peak_rss_kib": 4607444,
+            "single_peak_rss_kib": 4607444,
+            "process_hwm_kib": 4792928,
+            "samples": 245
+          }
+        },
+        {
+          "operation": "pull-origin",
+          "system": "git",
+          "phase": "setup",
+          "command": [
+            "git",
+            "remote",
+            "set-url",
+            "origin",
+            "file:///tmp/c27t-cove-782-writes/origin.git"
+          ],
+          "cwd": "/tmp/c27t-cove-782-writes/clients/git-pull",
+          "wall_s": 0.002705073,
+          "client_peak_kib": 4684,
+          "returncode": 0,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 0,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stdout": "commands/009-git-pull-origin.out",
+          "stderr": "commands/009-git-pull-origin.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4563500,
+            "tree_peak_rss_kib": 4563500,
+            "single_peak_rss_kib": 4563500,
+            "process_hwm_kib": 4792928,
+            "samples": 2
+          }
+        },
+        {
+          "operation": "pull",
+          "system": "git",
+          "phase": "measure",
+          "command": [
+            "git",
+            "fetch",
+            "origin"
+          ],
+          "cwd": "/tmp/c27t-cove-782-writes/clients/git-pull",
+          "wall_s": 0.027174364,
+          "client_peak_kib": 14896,
+          "returncode": 0,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 0,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stdout": "commands/010-git-pull.out",
+          "stderr": "commands/010-git-pull.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4563500,
+            "tree_peak_rss_kib": 4563500,
+            "single_peak_rss_kib": 4563500,
+            "process_hwm_kib": 4792928,
+            "samples": 5
+          }
+        },
+        {
+          "operation": "local-commit",
+          "system": "git",
+          "phase": "setup",
+          "command": [
+            "sh",
+            "-eu",
+            "-c",
+            "git add -- C27-local.txt; git commit -qm \"C27 local edit\""
+          ],
+          "cwd": "/tmp/c27t-cove-782-writes/clients/git-pull",
+          "wall_s": 0.097909728,
+          "client_peak_kib": 10696,
+          "returncode": 0,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 0,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stdout": "commands/011-git-local-commit.out",
+          "stderr": "commands/011-git-local-commit.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4563500,
+            "tree_peak_rss_kib": 4563500,
+            "single_peak_rss_kib": 4563500,
+            "process_hwm_kib": 4792928,
+            "samples": 11
+          }
+        },
+        {
+          "operation": "refresh",
+          "system": "mochi",
+          "phase": "measure",
+          "command": [
+            "/tmp/c27t-client782-run",
+            "refresh",
+            "base",
+            "--remote",
+            "http://127.0.0.1:47783"
+          ],
+          "cwd": "/tmp/c27t-cove-782-writes/clients",
+          "wall_s": 31.221263014,
+          "client_peak_kib": 98140,
+          "returncode": 0,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 106,
+          "stdout_sha256": "b7bf259f329e2f994189d48a972f1fcc21c644e71cf21458fda01173f88865d7",
+          "stdout": "commands/012-mochi-refresh.out",
+          "stderr": "commands/012-mochi-refresh.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4563500,
+            "tree_peak_rss_kib": 11998060,
+            "single_peak_rss_kib": 7332812,
+            "process_hwm_kib": 7332812,
+            "samples": 2964
+          }
+        },
+        {
+          "operation": "refresh",
+          "system": "git",
+          "phase": "measure",
+          "command": [
+            "git",
+            "pull",
+            "--rebase",
+            "origin"
+          ],
+          "cwd": "/tmp/c27t-cove-782-writes/clients/git-pull",
+          "wall_s": 0.038527342,
+          "client_peak_kib": 13136,
+          "returncode": 0,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 0,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stdout": "commands/013-git-refresh.out",
+          "stderr": "commands/013-git-refresh.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4612224,
+            "tree_peak_rss_kib": 4612224,
+            "single_peak_rss_kib": 4612224,
+            "process_hwm_kib": 4792928,
+            "samples": 6
+          }
+        },
+        {
+          "operation": "conflict-a",
+          "system": "mochi",
+          "phase": "setup",
+          "command": [
+            "/tmp/c27t-client782-run",
+            "workspace",
+            "new",
+            "ca",
+            "--base",
+            "head",
+            "--remote",
+            "http://127.0.0.1:47783"
+          ],
+          "cwd": "/tmp/c27t-cove-782-writes/clients",
+          "wall_s": 5.499938925,
+          "client_peak_kib": 116680,
+          "returncode": 0,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 52,
+          "stdout_sha256": "0ddc7f63a24a32c343efaea73790bc98ed9aa8ccc99fa6535286c2568244633c",
+          "stdout": "commands/014-mochi-conflict-a.out",
+          "stderr": "commands/014-mochi-conflict-a.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4612224,
+            "tree_peak_rss_kib": 4647080,
+            "single_peak_rss_kib": 4647080,
+            "process_hwm_kib": 4792928,
+            "samples": 530
+          }
+        },
+        {
+          "operation": "conflict-b",
+          "system": "mochi",
+          "phase": "setup",
+          "command": [
+            "/tmp/c27t-client782-run",
+            "workspace",
+            "new",
+            "cb",
+            "--base",
+            "head",
+            "--remote",
+            "http://127.0.0.1:47783"
+          ],
+          "cwd": "/tmp/c27t-cove-782-writes/clients",
+          "wall_s": 5.477503182,
+          "client_peak_kib": 116700,
+          "returncode": 0,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 52,
+          "stdout_sha256": "e08fa416bb15f2acdd0e82ecd117d6d339e93a809ae2d9cf66944a1b229a95be",
+          "stdout": "commands/015-mochi-conflict-b.out",
+          "stderr": "commands/015-mochi-conflict-b.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4647072,
+            "tree_peak_rss_kib": 4647080,
+            "single_peak_rss_kib": 4647080,
+            "process_hwm_kib": 4792928,
+            "samples": 529
+          }
+        },
+        {
+          "operation": "conflict-land-a",
+          "system": "mochi",
+          "phase": "setup",
+          "command": [
+            "/tmp/c27t-client782-run",
+            "land",
+            "--intent",
+            "C27 side A",
+            "ca",
+            "--remote",
+            "http://127.0.0.1:47783"
+          ],
+          "cwd": "/tmp/c27t-cove-782-writes/clients",
+          "wall_s": 11.250611949,
+          "client_peak_kib": 98368,
+          "returncode": 0,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 56,
+          "stdout_sha256": "7d97da5ca5eb496730938d8e8a5264b444c5b0b4f7dc48551d6b646575a1e438",
+          "stdout": "commands/016-mochi-conflict-land-a.out",
+          "stderr": "commands/016-mochi-conflict-land-a.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4646476,
+            "tree_peak_rss_kib": 9879232,
+            "single_peak_rss_kib": 5213708,
+            "process_hwm_kib": 5213708,
+            "samples": 1066
+          }
+        },
+        {
+          "operation": "conflict-land-b",
+          "system": "mochi",
+          "phase": "setup",
+          "command": [
+            "/tmp/c27t-client782-run",
+            "land",
+            "--intent",
+            "C27 side B",
+            "cb",
+            "--remote",
+            "http://127.0.0.1:47783"
+          ],
+          "cwd": "/tmp/c27t-cove-782-writes/clients",
+          "wall_s": 26.129299298,
+          "client_peak_kib": 997440,
+          "returncode": 3,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 207,
+          "stdout_sha256": "30b92d9241d9444d6e2bf203959e122f3f7005270a0c45b9a95232b3f2ce0f29",
+          "stdout": "commands/017-mochi-conflict-land-b.out",
+          "stderr": "commands/017-mochi-conflict-land-b.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4716340,
+            "tree_peak_rss_kib": 10397640,
+            "single_peak_rss_kib": 5678688,
+            "process_hwm_kib": 5678688,
+            "samples": 2469
+          }
+        },
+        {
+          "operation": "conflict-branches",
+          "system": "git",
+          "phase": "setup",
+          "command": [
+            "sh",
+            "-eu",
+            "-c",
+            "git checkout -qb side-b; printf \"side B\\n\" > C27-benchmark.txt; git commit -qam \"C27 side B\"; git checkout -; printf \"side A\\n\" > C27-benchmark.txt; git commit -qam \"C27 side A\""
+          ],
+          "cwd": "/tmp/c27t-cove-782-writes/clients/git-base",
+          "wall_s": 0.029309152,
+          "client_peak_kib": 10452,
+          "returncode": 0,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 46,
+          "stdout_sha256": "3215aaf00a5a5a7441c92e23a320013b1548c4fbfebee953fc7d59cdc65d75f9",
+          "stdout": "commands/018-git-conflict-branches.out",
+          "stderr": "commands/018-git-conflict-branches.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4742872,
+            "tree_peak_rss_kib": 4742872,
+            "single_peak_rss_kib": 4742872,
+            "process_hwm_kib": 4850088,
+            "samples": 5
+          }
+        },
+        {
+          "operation": "conflict-merge",
+          "system": "git",
+          "phase": "setup",
+          "command": [
+            "git",
+            "merge",
+            "--no-edit",
+            "side-b"
+          ],
+          "cwd": "/tmp/c27t-cove-782-writes/clients/git-base",
+          "wall_s": 0.012329445,
+          "client_peak_kib": 10580,
+          "returncode": 1,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 153,
+          "stdout_sha256": "0369094613471ae9a125a41a62264bb0568f376b33d87b89a281d95ca0dca8d5",
+          "stdout": "commands/019-git-conflict-merge.out",
+          "stderr": "commands/019-git-conflict-merge.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4742872,
+            "tree_peak_rss_kib": 4742872,
+            "single_peak_rss_kib": 4742872,
+            "process_hwm_kib": 4850088,
+            "samples": 4
+          }
+        },
+        {
+          "operation": "conflict-visible",
+          "system": "mochi",
+          "phase": "setup",
+          "command": [
+            "/tmp/c27t-client782-run",
+            "conflicts",
+            "--json",
+            "--remote",
+            "http://127.0.0.1:47783"
+          ],
+          "cwd": "/tmp/c27t-cove-782-writes/clients",
+          "wall_s": 8.821858886,
+          "client_peak_kib": 11916,
+          "returncode": 0,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 42,
+          "stdout_sha256": "fbce210b4c8a54e9602b83aca5ab541f188430d3614b68887bcf1140c79fffdc",
+          "stdout": "commands/020-mochi-conflict-visible.out",
+          "stderr": "commands/020-mochi-conflict-visible.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4742872,
+            "tree_peak_rss_kib": 10094676,
+            "single_peak_rss_kib": 5423040,
+            "process_hwm_kib": 5423040,
+            "samples": 837
+          }
+        },
+        {
+          "operation": "conflict-visible",
+          "system": "mochi",
+          "phase": "setup",
+          "command": [
+            "/tmp/c27t-client782-run",
+            "conflicts",
+            "--json",
+            "--remote",
+            "http://127.0.0.1:47783"
+          ],
+          "cwd": "/tmp/c27t-cove-782-writes/clients",
+          "wall_s": 22.667072535,
+          "client_peak_kib": 12080,
+          "returncode": 4,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 284,
+          "stdout_sha256": "072770d585830eea9931e28cf7e7ff2fb36c2f2982ff53fd83c969f97ad9e1e1",
+          "stdout": "commands/021-mochi-conflict-visible.out",
+          "stderr": "commands/021-mochi-conflict-visible.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4594460,
+            "tree_peak_rss_kib": 9898052,
+            "single_peak_rss_kib": 5303528,
+            "process_hwm_kib": 5303528,
+            "samples": 2132
+          }
+        },
+        {
+          "operation": "conflicts",
+          "system": "mochi",
+          "phase": "measure",
+          "command": [
+            "/tmp/c27t-client782-run",
+            "conflicts",
+            "--remote",
+            "http://127.0.0.1:47783"
+          ],
+          "cwd": "/tmp/c27t-cove-782-writes/clients",
+          "wall_s": 21.95495939,
+          "client_peak_kib": 14340,
+          "returncode": 4,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 181,
+          "stdout_sha256": "71c3a6725790b35424b5480bef4fcbbfd0fae307ff5ab32f62f2f35ae55c375a",
+          "stdout": "commands/022-mochi-conflicts.out",
+          "stderr": "commands/022-mochi-conflicts.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4563844,
+            "tree_peak_rss_kib": 9871120,
+            "single_peak_rss_kib": 5307276,
+            "process_hwm_kib": 5307276,
+            "samples": 2076
+          }
+        },
+        {
+          "operation": "conflicts",
+          "system": "git",
+          "phase": "measure",
+          "command": [
+            "git",
+            "diff",
+            "--name-only",
+            "--diff-filter=U"
+          ],
+          "cwd": "/tmp/c27t-cove-782-writes/clients/git-base",
+          "wall_s": 0.003954962,
+          "client_peak_kib": 6052,
+          "returncode": 0,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 18,
+          "stdout_sha256": "e7bd2bb7b05230836586e1699c7cf0e73d6068a69895a760f4f00dcce6cd3304",
+          "stdout": "commands/023-git-conflicts.out",
+          "stderr": "commands/023-git-conflicts.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4563832,
+            "tree_peak_rss_kib": 4563832,
+            "single_peak_rss_kib": 4563832,
+            "process_hwm_kib": 4850088,
+            "samples": 2
+          }
+        },
+        {
+          "operation": "conflict-ids",
+          "system": "mochi",
+          "phase": "setup",
+          "command": [
+            "/tmp/c27t-client782-run",
+            "conflicts",
+            "--json",
+            "--remote",
+            "http://127.0.0.1:47783"
+          ],
+          "cwd": "/tmp/c27t-cove-782-writes/clients",
+          "wall_s": 22.301488098,
+          "client_peak_kib": 12272,
+          "returncode": 4,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 284,
+          "stdout_sha256": "072770d585830eea9931e28cf7e7ff2fb36c2f2982ff53fd83c969f97ad9e1e1",
+          "stdout": "commands/024-mochi-conflict-ids.out",
+          "stderr": "commands/024-mochi-conflict-ids.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4563832,
+            "tree_peak_rss_kib": 9876748,
+            "single_peak_rss_kib": 5312912,
+            "process_hwm_kib": 5312912,
+            "samples": 2089
+          }
+        },
+        {
+          "operation": "resolve-workspace",
+          "system": "mochi",
+          "phase": "setup",
+          "command": [
+            "/tmp/c27t-client782-run",
+            "workspace",
+            "new",
+            "res",
+            "--base",
+            "head",
+            "--remote",
+            "http://127.0.0.1:47783"
+          ],
+          "cwd": "/tmp/c27t-cove-782-writes/clients",
+          "wall_s": 15.21053708,
+          "client_peak_kib": 116676,
+          "returncode": 0,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 326,
+          "stdout_sha256": "c3656061eeeedb2875ed9869e07348fb8e1896b55bd0fb3796e05406981a18c0",
+          "stdout": "commands/025-mochi-resolve-workspace.out",
+          "stderr": "commands/025-mochi-resolve-workspace.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4563844,
+            "tree_peak_rss_kib": 10820184,
+            "single_peak_rss_kib": 6253480,
+            "process_hwm_kib": 6253480,
+            "samples": 1429
+          }
+        },
+        {
+          "operation": "resolve",
+          "system": "mochi",
+          "phase": "measure",
+          "command": [
+            "/tmp/c27t-client782-run",
+            "resolve",
+            "F3832600",
+            "L16897",
+            "--workspace",
+            "res",
+            "--remote",
+            "http://127.0.0.1:47783"
+          ],
+          "cwd": "/tmp/c27t-cove-782-writes/clients",
+          "wall_s": 46.536887295,
+          "client_peak_kib": 98280,
+          "returncode": 0,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 56,
+          "stdout_sha256": "d2c55be798995fde0c9138e180fd0b75c9e767da278208246f489e6617bb512b",
+          "stdout": "commands/026-mochi-resolve.out",
+          "stderr": "commands/026-mochi-resolve.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4573668,
+            "tree_peak_rss_kib": 10731616,
+            "single_peak_rss_kib": 5858376,
+            "process_hwm_kib": 5858376,
+            "samples": 4362
+          }
+        },
+        {
+          "operation": "resolve",
+          "system": "git",
+          "phase": "measure",
+          "command": [
+            "sh",
+            "-eu",
+            "-c",
+            "git add -- C27-benchmark.txt; git commit -qm \"C27 resolve\"; git push origin HEAD"
+          ],
+          "cwd": "/tmp/c27t-cove-782-writes/clients/git-base",
+          "wall_s": 0.043889457,
+          "client_peak_kib": 11732,
+          "returncode": 0,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 0,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stdout": "commands/027-git-resolve.out",
+          "stderr": "commands/027-git-resolve.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4617412,
+            "tree_peak_rss_kib": 4623080,
+            "single_peak_rss_kib": 4623080,
+            "process_hwm_kib": 5846628,
+            "samples": 6
+          }
+        },
+        {
+          "operation": "resolved-items",
+          "system": "mochi",
+          "phase": "setup",
+          "command": [
+            "/tmp/c27t-client782-run",
+            "conflicts",
+            "--json",
+            "--remote",
+            "http://127.0.0.1:47783"
+          ],
+          "cwd": "/tmp/c27t-cove-782-writes/clients",
+          "wall_s": 23.389429931,
+          "client_peak_kib": 11980,
+          "returncode": 4,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 284,
+          "stdout_sha256": "072770d585830eea9931e28cf7e7ff2fb36c2f2982ff53fd83c969f97ad9e1e1",
+          "stdout": "commands/028-mochi-resolved-items.out",
+          "stderr": "commands/028-mochi-resolved-items.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4634424,
+            "tree_peak_rss_kib": 9907852,
+            "single_peak_rss_kib": 5327488,
+            "process_hwm_kib": 5846628,
+            "samples": 2188
+          }
+        },
+        {
+          "operation": "resolved-items",
+          "system": "mochi",
+          "phase": "setup",
+          "command": [
+            "/tmp/c27t-client782-run",
+            "conflicts",
+            "--json",
+            "--remote",
+            "http://127.0.0.1:47783"
+          ],
+          "cwd": "/tmp/c27t-cove-782-writes/clients",
+          "wall_s": 22.128027909,
+          "client_peak_kib": 12248,
+          "returncode": 0,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 185,
+          "stdout_sha256": "6ada10dd0a949f4d51990afe244838fe98b807bc789c7d2e675890bbf5791205",
+          "stdout": "commands/029-mochi-resolved-items.out",
+          "stderr": "commands/029-mochi-resolved-items.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4557068,
+            "tree_peak_rss_kib": 9870224,
+            "single_peak_rss_kib": 5313156,
+            "process_hwm_kib": 5846628,
+            "samples": 2110
+          }
+        }
+      ],
+      "daemon_journal": "mochid: boot: clean arrays\nmochid: objects: mapped (276 MB)\nmochid: tab: built for change 16894, 1271 files, 1487 ms\nmochid: flags table: loaded from .mochi-flags for 16894 landings (0 flagged)\nmochid: ready on 127.0.0.1:47783 (boot 77855 ms; hot paths on behind the runtime checkers (--hot); planning in children, pool 12 (sized: 24 cpus from /proc/cpuinfo, 65512 MB from MemAvailable, parent 4310 MB, 80% of it for planning, 3222 MB per child), lands 48, commit serial)\nmochid: request id=0 kind=agent:workspace-new ws=base ms=4811 rss_start_mb=4310 peak_mb=4414 grow_mb=103 concurrent=1 path=bytes queue_ms=0 plan_ms=4788 wait_ms=4788 replan_ms=0 replanned=0 cand=ws outcome=answered\nmochid: request id=1 kind=agent:workspace-new ws=edit ms=4993 rss_start_mb=4416 peak_mb=4416 grow_mb=0 concurrent=1 path=bytes queue_ms=0 plan_ms=4978 wait_ms=4978 replan_ms=0 replanned=0 cand=ws outcome=answered\nmochid: attempt kind=agent:land ws=edit gen=0 gate_ms=7 rows_ms=0 prep_ms=0 plan_ms=12593 where=child\nmochid: request id=2 kind=agent:land ws=edit ms=12790 rss_start_mb=4415 peak_mb=4529 grow_mb=114 concurrent=1 path=hot queue_ms=0 plan_ms=12600 wait_ms=12600 replan_ms=0 replanned=0 cand=plan outcome=answered\nmochid: tab: moved to change 16895, 1271 files, 2 ms\nmochid: flags table: extended to 16895 landings (0 flagged) ms=1450 rss_start_mb=4497 rss_mb=4456\nmochid: attempt kind=agent:refresh ws=base gen=1 gate_ms=7 rows_ms=0 prep_ms=0 plan_ms=30109 where=child\nmochid: request id=3 kind=agent:refresh ws=base ms=30117 rss_start_mb=4555 peak_mb=4555 grow_mb=0 concurrent=1 path=hot queue_ms=0 plan_ms=30116 wait_ms=30116 replan_ms=0 replanned=0 cand=plan outcome=answered\nmochid: request id=4 kind=agent:workspace-new ws=ca ms=3716 rss_start_mb=4504 peak_mb=4538 grow_mb=34 concurrent=1 path=bytes queue_ms=0 plan_ms=3702 wait_ms=3702 replan_ms=0 replanned=0 cand=ws outcome=answered\nmochid: request id=5 kind=agent:workspace-new ws=cb ms=3631 rss_start_mb=4538 peak_mb=4538 grow_mb=0 concurrent=1 path=bytes queue_ms=0 plan_ms=3613 wait_ms=3613 replan_ms=0 replanned=0 cand=ws outcome=answered\nmochid: attempt kind=agent:land ws=ca gen=1 gate_ms=7 rows_ms=0 prep_ms=0 plan_ms=9883 where=child\nmochid: request id=6 kind=agent:land ws=ca ms=10071 rss_start_mb=4556 peak_mb=4652 grow_mb=96 concurrent=1 path=hot queue_ms=0 plan_ms=9890 wait_ms=9890 replan_ms=0 replanned=0 cand=plan outcome=answered\nmochid: tab: moved to change 16896, 1271 files, 1 ms\nmochid: flags table: extended to 16896 landings (0 flagged) ms=1337 rss_start_mb=4605 rss_mb=4677\nmochid: attempt kind=agent:land ws=cb gen=1 gate_ms=6 rows_ms=0 prep_ms=0 plan_ms=10451 where=child\nmochid: attempt kind=agent:land ws=cb gen=2 gate_ms=8 rows_ms=0 prep_ms=0 plan_ms=13888 where=child\nmochid: request id=7 kind=agent:land ws=cb ms=24572 rss_start_mb=4672 peak_mb=4677 grow_mb=4 concurrent=1 path=hot queue_ms=135 plan_ms=10518 wait_ms=10384 replan_ms=13896 replanned=1 cand=plan outcome=answered\nmochid: tab: moved to change 16897, 1271 files, 1 ms\nmochid: flags table: extended to 16897 landings (1 flagged) ms=1143 rss_start_mb=4611 rss_mb=4562\nmochid: attempt kind=agent:conflicts ws= gen=2 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=8749 where=child\nmochid: request id=8 kind=agent:conflicts ws= ms=8807 rss_start_mb=4631 peak_mb=4631 grow_mb=0 concurrent=1 path=- read_ms=8807 lane=read outcome=answered\nmochid: attempt kind=agent:conflicts ws= gen=3 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=22651 where=child\nmochid: request id=9 kind=agent:conflicts ws= ms=22651 rss_start_mb=4486 peak_mb=4492 grow_mb=5 concurrent=1 path=- read_ms=22651 lane=read outcome=answered\nmochid: attempt kind=agent:conflicts ws= gen=3 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=21940 where=child\nmochid: request id=10 kind=agent:conflicts ws= ms=21941 rss_start_mb=4456 peak_mb=4456 grow_mb=0 concurrent=1 path=- read_ms=21940 lane=read outcome=answered\nmochid: attempt kind=agent:conflicts ws= gen=3 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=22284 where=child\nmochid: request id=11 kind=agent:conflicts ws= ms=22284 rss_start_mb=4456 peak_mb=4456 grow_mb=0 concurrent=1 path=- read_ms=22284 lane=read outcome=answered\nmochid: attempt kind=agent:workspace-new ws=res gen=3 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=12240 where=child\nmochid: request id=12 kind=agent:workspace-new ws=res ms=13719 rss_start_mb=4456 peak_mb=5663 grow_mb=1206 concurrent=1 path=merge queue_ms=0 plan_ms=12258 wait_ms=12369 replan_ms=0 replanned=0 cand=plan outcome=answered\nmochid: tab: moved to change 16898, 1271 files, 2516 ms\nmochid: flags table: extended to 16898 landings (1 flagged) ms=2212 rss_start_mb=4465 rss_mb=4980\nmochid: attempt kind=agent:resolve ws=res gen=3 gate_ms=8 rows_ms=0 prep_ms=0 plan_ms=12630 where=child\nmochid: attempt kind=agent:resolve ws=res gen=4 gate_ms=12 rows_ms=0 prep_ms=0 plan_ms=32394 where=child\nmochid: request id=13 kind=agent:resolve ws=res ms=45335 rss_start_mb=4754 peak_mb=4981 grow_mb=227 concurrent=1 path=hot queue_ms=2048 plan_ms=12702 wait_ms=10654 replan_ms=32406 replanned=1 cand=plan outcome=answered\nmochid: tab: moved to change 16899, 1271 files, 2 ms\nmochid: flags table: extended to 16899 landings (1 flagged) ms=1886 rss_start_mb=4509 rss_mb=4473\nmochid: attempt kind=agent:conflicts ws= gen=4 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=23353 where=child\nmochid: request id=14 kind=agent:conflicts ws= ms=23362 rss_start_mb=4525 peak_mb=4529 grow_mb=4 concurrent=1 path=- read_ms=23361 lane=read outcome=answered\nmochid: attempt kind=agent:conflicts ws= gen=5 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=22112 where=child\nmochid: request id=15 kind=agent:conflicts ws= ms=22112 rss_start_mb=4450 peak_mb=4450 grow_mb=0 concurrent=1 path=- read_ms=22112 lane=read outcome=answered\n",
+      "seed_unchanged": {
+        "before": {
+          "objects": "0f227d7a3e94678fbb65f64092b2173c85fe06fe2a1345591be9daadcd816fb5",
+          "log": "5f5a6580c547aec826ca5e8465cf887a0541463e8eea434f270f68031c3f7abf"
+        },
+        "after": {
+          "objects": "0f227d7a3e94678fbb65f64092b2173c85fe06fe2a1345591be9daadcd816fb5",
+          "log": "5f5a6580c547aec826ca5e8465cf887a0541463e8eea434f270f68031c3f7abf"
+        },
+        "unchanged": true
+      }
+    },
+    {
+      "run": "/tmp/c27t-cove-782-reads",
+      "identity": {
+        "mochi_sha256": "e366d784a5a790d763e9129c5acd50d4aa0084338a0b42e2128e567c4ec7a702",
+        "mochid_sha256": "6a9545de822bcd535e5c354a3918894155049f6fa721b9fc16ff5b6996f8fc5b",
+        "seed_sha256": {
+          "objects": "0f227d7a3e94678fbb65f64092b2173c85fe06fe2a1345591be9daadcd816fb5",
+          "log": "5f5a6580c547aec826ca5e8465cf887a0541463e8eea434f270f68031c3f7abf"
+        },
+        "seed_bytes": {
+          "objects": 290421291,
+          "log": 929554
+        },
+        "daemon_args": [
+          "--hot"
+        ],
+        "stage": "reads",
+        "skip": [
+          "clone",
+          "pull-clean"
+        ],
+        "warm_mirror": false,
+        "mread_sha256": null,
+        "started_utc": "2026-12-13T14:31:49.819684+00:00",
+        "repeats": 1,
+        "clock": "perf_counter_ns around GNU time subprocess, wait for exit, stdout regular file",
+        "git_version": "git version 2.54.0",
+        "git_head": "ae6b514e3271286b2c09664dd916b2989c02adf4",
+        "host": {
+          "system": "Linux",
+          "node": "vibux",
+          "release": "7.2.7",
+          "version": "#1-NixOS SMP PREEMPT_DYNAMIC Mon Sep 21 13:09:00 UTC 2026",
+          "machine": "x86_64"
+        }
+      },
+      "boot": {
+        "wall_s": 62.915775899,
+        "memory": {
+          "baseline_rss_kib": 0,
+          "tree_peak_rss_kib": 4778648,
+          "single_peak_rss_kib": 4778648,
+          "process_hwm_kib": 4788552,
+          "samples": 6044
+        },
+        "url": "http://127.0.0.1:48071",
+        "ready": "mochid: ready on 127.0.0.1:48071 (boot 62907 ms; hot paths on behind the runtime checkers (--hot); planning in children, pool 12 (sized: 24 cpus from /proc/cpuinfo, 65134 MB from MemAvailable, parent 4306 MB, 80% of it for planning, 3222 MB per child), lands 48, commit serial)"
+      },
+      "daemon_peak": {
+        "baseline_rss_kib": 0,
+        "tree_peak_rss_kib": 10956584,
+        "single_peak_rss_kib": 6449720,
+        "process_hwm_kib": 6449720,
+        "samples": 9647
+      },
+      "checks": [
+        "initial Cove head: 1271 files, identical SHA256",
+        "initial Cove head: MODE MISMATCH (69): .github/workflows/macos_crash_report.py: regular/executable; 3rdparty/base64/lib/tables/table_enc_12bit.py: regular/executable; autoformat: regular/executable; benchmark.py: regular/executable; build-terminfo: regular/executable; count-lines-of-code: regular/executable; cove/abduco-repaint.py: regular/executable; cove/bin/libcove.macos.template_debug.universal.dylib: regular/executable; cove/build-abduco.sh: regular/executable; cove/census/agent-budget-hook.py: regular/executable; cove/census/agent-census.py: regular/executable; cove/census/hook-snippet.sh: regular/executable; cove/census/install-linux.sh: regular/executable; cove/census/install-macos.sh: regular/executable; cove/cove-autopilot.py: regular/executable; cove/cove-doctor.sh: regular/executable; cove/cove-handoff-capture.sh: regular/executable; cove/cove-handoff-land.sh: regular/executable; cove/cove-reattach.sh: regular/executable; cove/cove-recover.py: regular/executable; cove/cove-refresh.py: regular/executable; cove/cove-relay.sh: regular/executable; cove/cove-remote-auto.sh: regular/executable; cove/cove-remote-start.sh: regular/executable; cove/cove-shell.sh: regular/executable; cove/cove-sleep.py: regular/executable; cove/cove-vibefox-bridge.py: regular/executable; cove/cove-wake.py: regular/executable; cove/cove-watchdog.py: regular/executable; cove/dev.sh: regular/executable; cove/hooks/cove-activity.sh: regular/executable; cove/hooks/cove-focus.sh: regular/executable; cove/hooks/cove-hello.sh: regular/executable; cove/hooks/cove-notify.sh: regular/executable; cove/hooks/post-merge: regular/executable; cove/kitty-stale.sh: regular/executable; cove/reload-kitty.sh: regular/executable; cove/reload.sh: regular/executable; cove/reminders/build.sh: regular/executable; cove/remote/install-linux.sh: regular/executable; cove/run.sh: regular/executable; cove/stop.sh: regular/executable; dev.sh: regular/executable; docs/extract-rst-targets.py: regular/executable; gen/apc_parsers.py: regular/executable; gen/color_names.py: regular/executable; gen/config.py: regular/executable; gen/cursors.py: regular/executable; gen/go_code.py: regular/executable; gen/key_constants.py: regular/executable; gen/srgb_lut.py: regular/executable; gen/wcwidth.py: regular/executable; glad/generate.py: regular/executable; glfw/glfw.py: regular/executable; kittens/hyperlinked_grep/main.py: regular/executable; kitty/shaders/validate_shaders.py: regular/executable; kitty_tests/gr.py: regular/executable; kitty_tests/panels.py: regular/executable; logo/make.py: regular/executable; publish.py: regular/executable; setup.py: regular/executable; shell-integration/ssh/kitten: regular/executable; shell-integration/ssh/kitty: regular/executable; terminfo/78: regular/symlink; test.py: regular/executable; tools/simdstring/benchmark.sh: regular/executable; tools/simdstring/generate.sh: regular/executable; tools/simdstring/test.sh: regular/executable; update-on-ox: regular/executable",
+        "new workspace 0: 1271 files, identical SHA256",
+        "new workspace 0: MODE MISMATCH (69): .github/workflows/macos_crash_report.py: regular/executable; 3rdparty/base64/lib/tables/table_enc_12bit.py: regular/executable; autoformat: regular/executable; benchmark.py: regular/executable; build-terminfo: regular/executable; count-lines-of-code: regular/executable; cove/abduco-repaint.py: regular/executable; cove/bin/libcove.macos.template_debug.universal.dylib: regular/executable; cove/build-abduco.sh: regular/executable; cove/census/agent-budget-hook.py: regular/executable; cove/census/agent-census.py: regular/executable; cove/census/hook-snippet.sh: regular/executable; cove/census/install-linux.sh: regular/executable; cove/census/install-macos.sh: regular/executable; cove/cove-autopilot.py: regular/executable; cove/cove-doctor.sh: regular/executable; cove/cove-handoff-capture.sh: regular/executable; cove/cove-handoff-land.sh: regular/executable; cove/cove-reattach.sh: regular/executable; cove/cove-recover.py: regular/executable; cove/cove-refresh.py: regular/executable; cove/cove-relay.sh: regular/executable; cove/cove-remote-auto.sh: regular/executable; cove/cove-remote-start.sh: regular/executable; cove/cove-shell.sh: regular/executable; cove/cove-sleep.py: regular/executable; cove/cove-vibefox-bridge.py: regular/executable; cove/cove-wake.py: regular/executable; cove/cove-watchdog.py: regular/executable; cove/dev.sh: regular/executable; cove/hooks/cove-activity.sh: regular/executable; cove/hooks/cove-focus.sh: regular/executable; cove/hooks/cove-hello.sh: regular/executable; cove/hooks/cove-notify.sh: regular/executable; cove/hooks/post-merge: regular/executable; cove/kitty-stale.sh: regular/executable; cove/reload-kitty.sh: regular/executable; cove/reload.sh: regular/executable; cove/reminders/build.sh: regular/executable; cove/remote/install-linux.sh: regular/executable; cove/run.sh: regular/executable; cove/stop.sh: regular/executable; dev.sh: regular/executable; docs/extract-rst-targets.py: regular/executable; gen/apc_parsers.py: regular/executable; gen/color_names.py: regular/executable; gen/config.py: regular/executable; gen/cursors.py: regular/executable; gen/go_code.py: regular/executable; gen/key_constants.py: regular/executable; gen/srgb_lut.py: regular/executable; gen/wcwidth.py: regular/executable; glad/generate.py: regular/executable; glfw/glfw.py: regular/executable; kittens/hyperlinked_grep/main.py: regular/executable; kitty/shaders/validate_shaders.py: regular/executable; kitty_tests/gr.py: regular/executable; kitty_tests/panels.py: regular/executable; logo/make.py: regular/executable; publish.py: regular/executable; setup.py: regular/executable; shell-integration/ssh/kitten: regular/executable; shell-integration/ssh/kitty: regular/executable; terminfo/78: regular/symlink; test.py: regular/executable; tools/simdstring/benchmark.sh: regular/executable; tools/simdstring/generate.sh: regular/executable; tools/simdstring/test.sh: regular/executable; update-on-ox: regular/executable",
+        "head-only checkout 0: 1271 files, identical SHA256",
+        "head-only checkout 0: MODE MISMATCH (69): .github/workflows/macos_crash_report.py: regular/executable; 3rdparty/base64/lib/tables/table_enc_12bit.py: regular/executable; autoformat: regular/executable; benchmark.py: regular/executable; build-terminfo: regular/executable; count-lines-of-code: regular/executable; cove/abduco-repaint.py: regular/executable; cove/bin/libcove.macos.template_debug.universal.dylib: regular/executable; cove/build-abduco.sh: regular/executable; cove/census/agent-budget-hook.py: regular/executable; cove/census/agent-census.py: regular/executable; cove/census/hook-snippet.sh: regular/executable; cove/census/install-linux.sh: regular/executable; cove/census/install-macos.sh: regular/executable; cove/cove-autopilot.py: regular/executable; cove/cove-doctor.sh: regular/executable; cove/cove-handoff-capture.sh: regular/executable; cove/cove-handoff-land.sh: regular/executable; cove/cove-reattach.sh: regular/executable; cove/cove-recover.py: regular/executable; cove/cove-refresh.py: regular/executable; cove/cove-relay.sh: regular/executable; cove/cove-remote-auto.sh: regular/executable; cove/cove-remote-start.sh: regular/executable; cove/cove-shell.sh: regular/executable; cove/cove-sleep.py: regular/executable; cove/cove-vibefox-bridge.py: regular/executable; cove/cove-wake.py: regular/executable; cove/cove-watchdog.py: regular/executable; cove/dev.sh: regular/executable; cove/hooks/cove-activity.sh: regular/executable; cove/hooks/cove-focus.sh: regular/executable; cove/hooks/cove-hello.sh: regular/executable; cove/hooks/cove-notify.sh: regular/executable; cove/hooks/post-merge: regular/executable; cove/kitty-stale.sh: regular/executable; cove/reload-kitty.sh: regular/executable; cove/reload.sh: regular/executable; cove/reminders/build.sh: regular/executable; cove/remote/install-linux.sh: regular/executable; cove/run.sh: regular/executable; cove/stop.sh: regular/executable; dev.sh: regular/executable; docs/extract-rst-targets.py: regular/executable; gen/apc_parsers.py: regular/executable; gen/color_names.py: regular/executable; gen/config.py: regular/executable; gen/cursors.py: regular/executable; gen/go_code.py: regular/executable; gen/key_constants.py: regular/executable; gen/srgb_lut.py: regular/executable; gen/wcwidth.py: regular/executable; glad/generate.py: regular/executable; glfw/glfw.py: regular/executable; kittens/hyperlinked_grep/main.py: regular/executable; kitty/shaders/validate_shaders.py: regular/executable; kitty_tests/gr.py: regular/executable; kitty_tests/panels.py: regular/executable; logo/make.py: regular/executable; publish.py: regular/executable; setup.py: regular/executable; shell-integration/ssh/kitten: regular/executable; shell-integration/ssh/kitty: regular/executable; terminfo/78: regular/symlink; test.py: regular/executable; tools/simdstring/benchmark.sh: regular/executable; tools/simdstring/generate.sh: regular/executable; tools/simdstring/test.sh: regular/executable; update-on-ox: regular/executable"
+      ],
+      "samples": [
+        {
+          "operation": "show",
+          "system": "mochi",
+          "phase": "measure",
+          "command": [
+            "/tmp/c27t-client782-run",
+            "show",
+            "kitty/screen.c",
+            "--remote",
+            "http://127.0.0.1:48071"
+          ],
+          "cwd": "/tmp/c27t-cove-782-reads/clients",
+          "wall_s": 2.497858809,
+          "client_peak_kib": 78172,
+          "returncode": 0,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 288476,
+          "stdout_sha256": "e9d5a32f8b3add0e0d2ec18b3211e6fe748d12a77cdc5f074ceaf96cf3600dc3",
+          "stdout": "commands/008-mochi-show.out",
+          "stderr": "commands/008-mochi-show.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4473444,
+            "tree_peak_rss_kib": 4473444,
+            "single_peak_rss_kib": 4473444,
+            "process_hwm_kib": 4788552,
+            "samples": 243
+          }
+        },
+        {
+          "operation": "show",
+          "system": "git",
+          "phase": "measure",
+          "command": [
+            "git",
+            "show",
+            "HEAD:kitty/screen.c"
+          ],
+          "cwd": "/tmp/c27t-cove-782-reads/clients/git-base",
+          "wall_s": 0.003663267,
+          "client_peak_kib": 6856,
+          "returncode": 0,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 288476,
+          "stdout_sha256": "e9d5a32f8b3add0e0d2ec18b3211e6fe748d12a77cdc5f074ceaf96cf3600dc3",
+          "stdout": "commands/009-git-show.out",
+          "stderr": "commands/009-git-show.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4448944,
+            "tree_peak_rss_kib": 4448944,
+            "single_peak_rss_kib": 4448944,
+            "process_hwm_kib": 4788552,
+            "samples": 2
+          }
+        }
+      ],
+      "all_samples": [
+        {
+          "operation": "origin",
+          "system": "git",
+          "phase": "setup",
+          "command": [
+            "git",
+            "clone",
+            "--bare",
+            "--no-local",
+            "/tmp/c27t-cove-origin.git",
+            "/tmp/c27t-cove-782-reads/origin.git"
+          ],
+          "cwd": "/tmp/c27t-cove-782-reads/clients",
+          "wall_s": 2.521484736,
+          "client_peak_kib": 204828,
+          "returncode": 0,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 0,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stdout": "commands/001-git-origin.out",
+          "stderr": "commands/001-git-origin.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4409684,
+            "tree_peak_rss_kib": 4409688,
+            "single_peak_rss_kib": 4409688,
+            "process_hwm_kib": 4788552,
+            "samples": 241
+          }
+        },
+        {
+          "operation": "checkout",
+          "system": "git",
+          "phase": "setup",
+          "command": [
+            "git",
+            "clone",
+            "--no-local",
+            "file:///tmp/c27t-cove-782-reads/origin.git",
+            "/tmp/c27t-cove-782-reads/clients/git-base"
+          ],
+          "cwd": "/tmp/c27t-cove-782-reads/clients",
+          "wall_s": 2.461302284,
+          "client_peak_kib": 205476,
+          "returncode": 0,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 0,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stdout": "commands/002-git-checkout.out",
+          "stderr": "commands/002-git-checkout.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4409688,
+            "tree_peak_rss_kib": 4409688,
+            "single_peak_rss_kib": 4409688,
+            "process_hwm_kib": 4788552,
+            "samples": 235
+          }
+        },
+        {
+          "operation": "workspace-base",
+          "system": "mochi",
+          "phase": "setup",
+          "command": [
+            "/tmp/c27t-client782-run",
+            "workspace",
+            "new",
+            "base",
+            "--base",
+            "head",
+            "--remote",
+            "http://127.0.0.1:48071"
+          ],
+          "cwd": "/tmp/c27t-cove-782-reads/clients",
+          "wall_s": 5.838745173,
+          "client_peak_kib": 116680,
+          "returncode": 0,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 56,
+          "stdout_sha256": "927d5a26f914770c451459b8340ff7d56b3ac637bbea4ef33ed8cc212c72d418",
+          "stdout": "commands/003-mochi-workspace-base.out",
+          "stderr": "commands/003-mochi-workspace-base.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4409688,
+            "tree_peak_rss_kib": 4516480,
+            "single_peak_rss_kib": 4516480,
+            "process_hwm_kib": 4788552,
+            "samples": 552
+          }
+        },
+        {
+          "operation": "status",
+          "system": "mochi",
+          "phase": "measure",
+          "command": [
+            "/tmp/c27t-client782-run",
+            "workspace",
+            "status",
+            "base",
+            "--remote",
+            "http://127.0.0.1:48071"
+          ],
+          "cwd": "/tmp/c27t-cove-782-reads/clients",
+          "wall_s": 5.061996628,
+          "client_peak_kib": 98156,
+          "returncode": 0,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 54,
+          "stdout_sha256": "e9dec75916e092f575ebfdfba16e5b7d128d28e48564d32a35b7c966d74d13db",
+          "stdout": "commands/004-mochi-status.out",
+          "stderr": "commands/004-mochi-status.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4516476,
+            "tree_peak_rss_kib": 10956584,
+            "single_peak_rss_kib": 6449720,
+            "process_hwm_kib": 6449720,
+            "samples": 476
+          }
+        },
+        {
+          "operation": "status",
+          "system": "git",
+          "phase": "measure",
+          "command": [
+            "git",
+            "status",
+            "--porcelain=v1"
+          ],
+          "cwd": "/tmp/c27t-cove-782-reads/clients/git-base",
+          "wall_s": 0.096200677,
+          "client_peak_kib": 9808,
+          "returncode": 0,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 0,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stdout": "commands/005-git-status.out",
+          "stderr": "commands/005-git-status.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4460656,
+            "tree_peak_rss_kib": 4460656,
+            "single_peak_rss_kib": 4460656,
+            "process_hwm_kib": 4788552,
+            "samples": 11
+          }
+        },
+        {
+          "operation": "log",
+          "system": "mochi",
+          "phase": "measure",
+          "command": [
+            "/tmp/c27t-client782-run",
+            "log",
+            "-n",
+            "20",
+            "--remote",
+            "http://127.0.0.1:48071"
+          ],
+          "cwd": "/tmp/c27t-cove-782-reads/clients",
+          "wall_s": 1.117191217,
+          "client_peak_kib": 140800,
+          "returncode": 0,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 1360,
+          "stdout_sha256": "24819da6925ec315e5ae21f70e937b4434cd53a03ba7c79656c98218c993ba40",
+          "stdout": "commands/006-mochi-log.out",
+          "stderr": "commands/006-mochi-log.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4460656,
+            "tree_peak_rss_kib": 4473464,
+            "single_peak_rss_kib": 4473464,
+            "process_hwm_kib": 4788552,
+            "samples": 108
+          }
+        },
+        {
+          "operation": "log",
+          "system": "git",
+          "phase": "measure",
+          "command": [
+            "git",
+            "log",
+            "-n",
+            "20",
+            "--format=%h %an %s"
+          ],
+          "cwd": "/tmp/c27t-cove-782-reads/clients/git-base",
+          "wall_s": 0.002641585,
+          "client_peak_kib": 7992,
+          "returncode": 0,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 1745,
+          "stdout_sha256": "3f8690ee6930312b6ac64a217165344aa7858b2a183e9bf95fcbd94b79f06c81",
+          "stdout": "commands/007-git-log.out",
+          "stderr": "commands/007-git-log.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4473444,
+            "tree_peak_rss_kib": 4473444,
+            "single_peak_rss_kib": 4473444,
+            "process_hwm_kib": 4788552,
+            "samples": 2
+          }
+        },
+        {
+          "operation": "show",
+          "system": "mochi",
+          "phase": "measure",
+          "command": [
+            "/tmp/c27t-client782-run",
+            "show",
+            "kitty/screen.c",
+            "--remote",
+            "http://127.0.0.1:48071"
+          ],
+          "cwd": "/tmp/c27t-cove-782-reads/clients",
+          "wall_s": 2.497858809,
+          "client_peak_kib": 78172,
+          "returncode": 0,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 288476,
+          "stdout_sha256": "e9d5a32f8b3add0e0d2ec18b3211e6fe748d12a77cdc5f074ceaf96cf3600dc3",
+          "stdout": "commands/008-mochi-show.out",
+          "stderr": "commands/008-mochi-show.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4473444,
+            "tree_peak_rss_kib": 4473444,
+            "single_peak_rss_kib": 4473444,
+            "process_hwm_kib": 4788552,
+            "samples": 243
+          }
+        },
+        {
+          "operation": "show",
+          "system": "git",
+          "phase": "measure",
+          "command": [
+            "git",
+            "show",
+            "HEAD:kitty/screen.c"
+          ],
+          "cwd": "/tmp/c27t-cove-782-reads/clients/git-base",
+          "wall_s": 0.003663267,
+          "client_peak_kib": 6856,
+          "returncode": 0,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 288476,
+          "stdout_sha256": "e9d5a32f8b3add0e0d2ec18b3211e6fe748d12a77cdc5f074ceaf96cf3600dc3",
+          "stdout": "commands/009-git-show.out",
+          "stderr": "commands/009-git-show.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4448944,
+            "tree_peak_rss_kib": 4448944,
+            "single_peak_rss_kib": 4448944,
+            "process_hwm_kib": 4788552,
+            "samples": 2
+          }
+        },
+        {
+          "operation": "blame",
+          "system": "mochi",
+          "phase": "measure",
+          "command": [
+            "/tmp/c27t-client782-run",
+            "blame",
+            "kitty/screen.c",
+            "--remote",
+            "http://127.0.0.1:48071"
+          ],
+          "cwd": "/tmp/c27t-cove-782-reads/clients",
+          "wall_s": 0.846212517,
+          "client_peak_kib": 51508,
+          "returncode": 0,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 448657,
+          "stdout_sha256": "7a6dfdf22948c897c32ee0537bb9197af28e47f0f2fee742dd0b401ed9a0d3de",
+          "stdout": "commands/010-mochi-blame.out",
+          "stderr": "commands/010-mochi-blame.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4448944,
+            "tree_peak_rss_kib": 4478792,
+            "single_peak_rss_kib": 4478792,
+            "process_hwm_kib": 4788552,
+            "samples": 84
+          }
+        },
+        {
+          "operation": "blame",
+          "system": "git",
+          "phase": "measure",
+          "command": [
+            "git",
+            "blame",
+            "kitty/screen.c"
+          ],
+          "cwd": "/tmp/c27t-cove-782-reads/clients/git-base",
+          "wall_s": 0.51696129,
+          "client_peak_kib": 132164,
+          "returncode": 0,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 754202,
+          "stdout_sha256": "c7403f46ff64ff5b6563cb81a6f3a679ace03118ed13bfd6756666367e522354",
+          "stdout": "commands/011-git-blame.out",
+          "stderr": "commands/011-git-blame.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4478792,
+            "tree_peak_rss_kib": 4478792,
+            "single_peak_rss_kib": 4478792,
+            "process_hwm_kib": 4788552,
+            "samples": 51
+          }
+        },
+        {
+          "operation": "conflicts-clean",
+          "system": "mochi",
+          "phase": "measure",
+          "command": [
+            "/tmp/c27t-client782-run",
+            "conflicts",
+            "--remote",
+            "http://127.0.0.1:48071"
+          ],
+          "cwd": "/tmp/c27t-cove-782-reads/clients",
+          "wall_s": 10.169641953,
+          "client_peak_kib": 12228,
+          "returncode": 0,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 19,
+          "stdout_sha256": "19b9cab4e16a04ba95aaefd6bc607ab19ea626fd479403cc75b0b0ce570d8b96",
+          "stdout": "commands/012-mochi-conflicts-clean.out",
+          "stderr": "commands/012-mochi-conflicts-clean.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4478792,
+            "tree_peak_rss_kib": 9666004,
+            "single_peak_rss_kib": 5187212,
+            "process_hwm_kib": 5187212,
+            "samples": 959
+          }
+        },
+        {
+          "operation": "conflicts-clean",
+          "system": "git",
+          "phase": "measure",
+          "command": [
+            "git",
+            "diff",
+            "--name-only",
+            "--diff-filter=U"
+          ],
+          "cwd": "/tmp/c27t-cove-782-reads/clients/git-base",
+          "wall_s": 0.004017199,
+          "client_peak_kib": 5508,
+          "returncode": 0,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 0,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stdout": "commands/013-git-conflicts-clean.out",
+          "stderr": "commands/013-git-conflicts-clean.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4437960,
+            "tree_peak_rss_kib": 4437960,
+            "single_peak_rss_kib": 4437960,
+            "process_hwm_kib": 4788552,
+            "samples": 2
+          }
+        },
+        {
+          "operation": "workspace-new",
+          "system": "mochi",
+          "phase": "measure",
+          "command": [
+            "/tmp/c27t-client782-run",
+            "workspace",
+            "new",
+            "new0",
+            "--base",
+            "head",
+            "--remote",
+            "http://127.0.0.1:48071"
+          ],
+          "cwd": "/tmp/c27t-cove-782-reads/clients",
+          "wall_s": 4.712284658,
+          "client_peak_kib": 116660,
+          "returncode": 0,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 56,
+          "stdout_sha256": "5826d446328de359c385222877e643692646af4199964be3bc4c78250820119d",
+          "stdout": "commands/014-mochi-workspace-new.out",
+          "stderr": "commands/014-mochi-workspace-new.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4437960,
+            "tree_peak_rss_kib": 4532260,
+            "single_peak_rss_kib": 4532260,
+            "process_hwm_kib": 4788552,
+            "samples": 445
+          }
+        },
+        {
+          "operation": "workspace-new",
+          "system": "git",
+          "phase": "measure",
+          "command": [
+            "git",
+            "worktree",
+            "add",
+            "--detach",
+            "/tmp/c27t-cove-782-reads/clients/git-new0",
+            "HEAD"
+          ],
+          "cwd": "/tmp/c27t-cove-782-reads/clients/git-base",
+          "wall_s": 0.097440108,
+          "client_peak_kib": 38100,
+          "returncode": 0,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 85,
+          "stdout_sha256": "6cee932f1407c6107e33f7b85528a2f5add7235d227d9f54823e92f3c9b21ab4",
+          "stdout": "commands/015-git-workspace-new.out",
+          "stderr": "commands/015-git-workspace-new.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4532252,
+            "tree_peak_rss_kib": 4532252,
+            "single_peak_rss_kib": 4532252,
+            "process_hwm_kib": 4788552,
+            "samples": 11
+          }
+        },
+        {
+          "operation": "pull-clean",
+          "system": "git",
+          "phase": "measure",
+          "command": [
+            "git",
+            "fetch",
+            "origin"
+          ],
+          "cwd": "/tmp/c27t-cove-782-reads/clients/git-base",
+          "wall_s": 0.012151705,
+          "client_peak_kib": 8376,
+          "returncode": 0,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 0,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stdout": "commands/016-git-pull-clean.out",
+          "stderr": "commands/016-git-pull-clean.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4532252,
+            "tree_peak_rss_kib": 4532252,
+            "single_peak_rss_kib": 4532252,
+            "process_hwm_kib": 4788552,
+            "samples": 3
+          }
+        },
+        {
+          "operation": "clone-head",
+          "system": "mochi",
+          "phase": "measure",
+          "command": [
+            "/tmp/c27t-client782-run",
+            "clone",
+            "--head",
+            "http://127.0.0.1:48071",
+            "/tmp/c27t-cove-782-reads/clients/mochi-head0"
+          ],
+          "cwd": "/tmp/c27t-cove-782-reads/clients",
+          "wall_s": 0.42441064,
+          "client_peak_kib": 34644,
+          "returncode": 0,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 89,
+          "stdout_sha256": "88d490c8d594cba7f606eafa3592d5ded0f8bd781fa8c90b986f3a6f6ac03699",
+          "stdout": "commands/017-mochi-clone-head.out",
+          "stderr": "commands/017-mochi-clone-head.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4532252,
+            "tree_peak_rss_kib": 4588092,
+            "single_peak_rss_kib": 4588092,
+            "process_hwm_kib": 4788552,
+            "samples": 41
+          }
+        },
+        {
+          "operation": "clone-head",
+          "system": "git",
+          "phase": "measure",
+          "command": [
+            "git",
+            "clone",
+            "--depth",
+            "1",
+            "--no-local",
+            "file:///tmp/c27t-cove-782-reads/origin.git",
+            "/tmp/c27t-cove-782-reads/clients/git-shallow0"
+          ],
+          "cwd": "/tmp/c27t-cove-782-reads/clients",
+          "wall_s": 0.414438284,
+          "client_peak_kib": 51476,
+          "returncode": 0,
+          "timed_out": false,
+          "accepted_exit": true,
+          "stdout_bytes": 0,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stdout": "commands/018-git-clone-head.out",
+          "stderr": "commands/018-git-clone-head.err",
+          "daemon_memory": {
+            "baseline_rss_kib": 4588092,
+            "tree_peak_rss_kib": 4588092,
+            "single_peak_rss_kib": 4588092,
+            "process_hwm_kib": 4788552,
+            "samples": 40
+          }
+        }
+      ],
+      "daemon_journal": "mochid: boot: clean arrays\nmochid: objects: mapped (276 MB)\nmochid: tab: built for change 16894, 1271 files, 1259 ms\nmochid: flags table: loaded from .mochi-flags for 16894 landings (0 flagged)\nmochid: ready on 127.0.0.1:48071 (boot 62907 ms; hot paths on behind the runtime checkers (--hot); planning in children, pool 12 (sized: 24 cpus from /proc/cpuinfo, 65134 MB from MemAvailable, parent 4306 MB, 80% of it for planning, 3222 MB per child), lands 48, commit serial)\nmochid: request id=0 kind=agent:workspace-new ws=base ms=3777 rss_start_mb=4306 peak_mb=4410 grow_mb=104 concurrent=1 path=bytes queue_ms=0 plan_ms=3763 wait_ms=3763 replan_ms=0 replanned=0 cand=ws outcome=answered\nmochid: attempt kind=agent:status ws=base gen=0 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=3961 where=child\nmochid: request id=1 kind=agent:status ws=base ms=3963 rss_start_mb=4401 peak_mb=4401 grow_mb=0 concurrent=1 path=- read_ms=3961 lane=read outcome=answered\nmochid: request id=2 kind=forge:changes ws= ms=870 rss_start_mb=4356 peak_mb=4368 grow_mb=12 concurrent=1 path=- outcome=answered\nmochid: request id=4 kind=forge:raw ws= ms=2416 rss_start_mb=4368 peak_mb=4368 grow_mb=0 concurrent=1 path=- outcome=answered\nmochid: request id=6 kind=forge:blame ws= ms=783 rss_start_mb=4344 peak_mb=4373 grow_mb=29 concurrent=1 path=- outcome=answered\nmochid: attempt kind=agent:conflicts ws= gen=0 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=10153 where=child\nmochid: request id=8 kind=agent:conflicts ws= ms=10154 rss_start_mb=4373 peak_mb=4373 grow_mb=0 concurrent=1 path=- read_ms=10153 lane=read outcome=answered\nmochid: request id=9 kind=agent:workspace-new ws=new0 ms=3084 rss_start_mb=4333 peak_mb=4426 grow_mb=92 concurrent=1 path=bytes queue_ms=1 plan_ms=3069 wait_ms=3069 replan_ms=0 replanned=0 cand=ws outcome=answered\nmochid: request id=10 kind=headck ws= ms=397 rss_start_mb=4426 peak_mb=4480 grow_mb=54 concurrent=1 path=/api/headck?stream outcome=answered\n",
+      "seed_unchanged": {
+        "before": {
+          "objects": "0f227d7a3e94678fbb65f64092b2173c85fe06fe2a1345591be9daadcd816fb5",
+          "log": "5f5a6580c547aec826ca5e8465cf887a0541463e8eea434f270f68031c3f7abf"
+        },
+        "after": {
+          "objects": "0f227d7a3e94678fbb65f64092b2173c85fe06fe2a1345591be9daadcd816fb5",
+          "log": "5f5a6580c547aec826ca5e8465cf887a0541463e8eea434f270f68031c3f7abf"
+        },
+        "unchanged": true
+      }
+    }
+  ],
+  "full_cove_transfer": {
+    "run": "/tmp/c27t-cove-client782",
+    "identity": {
+      "started_utc": "2026-12-13T14:22:40.012831+00:00",
+      "mochi_sha256": "e366d784a5a790d763e9129c5acd50d4aa0084338a0b42e2128e567c4ec7a702",
+      "mochid_sha256": "6a9545de822bcd535e5c354a3918894155049f6fa721b9fc16ff5b6996f8fc5b",
+      "harness_sha256": "24b1904f8c844c2f3f54e6e423813caa58e3f0833ffbd124dc200a1b794670ce",
+      "seed": {
+        "objects": "0f227d7a3e94678fbb65f64092b2173c85fe06fe2a1345591be9daadcd816fb5",
+        "log": "5f5a6580c547aec826ca5e8465cf887a0541463e8eea434f270f68031c3f7abf"
+      },
+      "daemon_args": [
+        "--hot"
+      ],
+      "clock": "perf_counter_ns around GNU-time subprocess; blocking wait; regular-file stdout"
+    },
+    "boot": {
+      "wall_s": 43.532526546,
+      "memory": {
+        "baseline_rss_kib": 0,
+        "tree_peak_rss_kib": 4764784,
+        "single_peak_rss_kib": 4764784,
+        "process_hwm_kib": 4794856,
+        "samples": 4180
+      },
+      "url": "http://127.0.0.1:33315",
+      "ready": "mochid: ready on 127.0.0.1:33315 (boot 43521 ms; hot paths on behind the runtime checkers (--hot); planning in children, pool 12 (sized: 24 cpus from /proc/cpuinfo, 68065 MB from MemAvailable, parent 4307 MB, 80% of it for planning, 3222 MB per child), lands 48, commit serial)"
+    },
+    "daemon_peak": {
+      "baseline_rss_kib": 0,
+      "tree_peak_rss_kib": 10163336,
+      "single_peak_rss_kib": 5691772,
+      "process_hwm_kib": 5691772,
+      "samples": 15993
+    },
+    "checks": [
+      "clone: objects: identical SHA256",
+      "clone: log: identical SHA256",
+      "no-op pull: objects: identical SHA256",
+      "no-op pull: log: identical SHA256",
+      "delta pull: objects: identical SHA256",
+      "delta pull: log: identical SHA256",
+      "no dirty marker after acknowledged delta",
+      "read-only seed unchanged: True"
+    ],
+    "samples": [
+      {
+        "operation": "clone",
+        "system": "mochi",
+        "phase": "measure",
+        "command": [
+          "/tmp/c27t-client782-run",
+          "clone",
+          "http://127.0.0.1:33315",
+          "/tmp/c27t-cove-client782/clients/clone"
+        ],
+        "cwd": "/tmp/c27t-cove-client782/clients",
+        "wall_s": 24.346559107,
+        "client_peak_kib": 905100,
+        "returncode": 0,
+        "timed_out": false,
+        "accepted_exit": true,
+        "stdout_bytes": 21,
+        "stdout_sha256": "a31c23883ab9e406d9da7727ad8cc9a82326deb4f4eec3822ebb8c3d70c88a9e",
+        "stdout": "commands/001-mochi-clone.out",
+        "stderr": "commands/001-mochi-clone.err",
+        "daemon_memory": {
+          "baseline_rss_kib": 4411288,
+          "tree_peak_rss_kib": 5271320,
+          "single_peak_rss_kib": 5271320,
+          "process_hwm_kib": 5271320,
+          "samples": 2324
+        }
+      },
+      {
+        "operation": "pull-clean",
+        "system": "mochi",
+        "phase": "measure",
+        "command": [
+          "/tmp/c27t-client782-run",
+          "pull",
+          "http://127.0.0.1:33315"
+        ],
+        "cwd": "/tmp/c27t-cove-client782/clients/clone",
+        "wall_s": 30.845951772,
+        "client_peak_kib": 691760,
+        "returncode": 0,
+        "timed_out": false,
+        "accepted_exit": true,
+        "stdout_bytes": 19,
+        "stdout_sha256": "f4b223e33d7f6c33e958409e6d0919527c62957717e57a9b76880aca8677abd2",
+        "stdout": "commands/002-mochi-pull-clean.out",
+        "stderr": "commands/002-mochi-pull-clean.err",
+        "daemon_memory": {
+          "baseline_rss_kib": 5271320,
+          "tree_peak_rss_kib": 5271320,
+          "single_peak_rss_kib": 5271320,
+          "process_hwm_kib": 5271320,
+          "samples": 2950
+        }
+      },
+      {
+        "operation": "pull",
+        "system": "mochi",
+        "phase": "measure",
+        "command": [
+          "/tmp/c27t-client782-run",
+          "pull",
+          "http://127.0.0.1:33315"
+        ],
+        "cwd": "/tmp/c27t-cove-client782/clients/clone",
+        "wall_s": 50.607847686,
+        "client_peak_kib": 792252,
+        "returncode": 0,
+        "timed_out": false,
+        "accepted_exit": true,
+        "stdout_bytes": 17,
+        "stdout_sha256": "1f92a193f7cffb03baa5e13d388f7d2041c9ee22772c19bc1b9bc60664c3c29a",
+        "stdout": "commands/005-mochi-pull.out",
+        "stderr": "commands/005-mochi-pull.err",
+        "daemon_memory": {
+          "baseline_rss_kib": 4907312,
+          "tree_peak_rss_kib": 5691772,
+          "single_peak_rss_kib": 5691772,
+          "process_hwm_kib": 5691772,
+          "samples": 4860
+        }
+      }
+    ],
+    "all_samples": [
+      {
+        "operation": "clone",
+        "system": "mochi",
+        "phase": "measure",
+        "command": [
+          "/tmp/c27t-client782-run",
+          "clone",
+          "http://127.0.0.1:33315",
+          "/tmp/c27t-cove-client782/clients/clone"
+        ],
+        "cwd": "/tmp/c27t-cove-client782/clients",
+        "wall_s": 24.346559107,
+        "client_peak_kib": 905100,
+        "returncode": 0,
+        "timed_out": false,
+        "accepted_exit": true,
+        "stdout_bytes": 21,
+        "stdout_sha256": "a31c23883ab9e406d9da7727ad8cc9a82326deb4f4eec3822ebb8c3d70c88a9e",
+        "stdout": "commands/001-mochi-clone.out",
+        "stderr": "commands/001-mochi-clone.err",
+        "daemon_memory": {
+          "baseline_rss_kib": 4411288,
+          "tree_peak_rss_kib": 5271320,
+          "single_peak_rss_kib": 5271320,
+          "process_hwm_kib": 5271320,
+          "samples": 2324
+        }
+      },
+      {
+        "operation": "pull-clean",
+        "system": "mochi",
+        "phase": "measure",
+        "command": [
+          "/tmp/c27t-client782-run",
+          "pull",
+          "http://127.0.0.1:33315"
+        ],
+        "cwd": "/tmp/c27t-cove-client782/clients/clone",
+        "wall_s": 30.845951772,
+        "client_peak_kib": 691760,
+        "returncode": 0,
+        "timed_out": false,
+        "accepted_exit": true,
+        "stdout_bytes": 19,
+        "stdout_sha256": "f4b223e33d7f6c33e958409e6d0919527c62957717e57a9b76880aca8677abd2",
+        "stdout": "commands/002-mochi-pull-clean.out",
+        "stderr": "commands/002-mochi-pull-clean.err",
+        "daemon_memory": {
+          "baseline_rss_kib": 5271320,
+          "tree_peak_rss_kib": 5271320,
+          "single_peak_rss_kib": 5271320,
+          "process_hwm_kib": 5271320,
+          "samples": 2950
+        }
+      },
+      {
+        "operation": "workspace-delta",
+        "system": "mochi",
+        "phase": "setup",
+        "command": [
+          "/tmp/c27t-client782-run",
+          "workspace",
+          "new",
+          "delta",
+          "--base",
+          "head",
+          "--remote",
+          "http://127.0.0.1:33315"
+        ],
+        "cwd": "/tmp/c27t-cove-client782/clients",
+        "wall_s": 4.743185365,
+        "client_peak_kib": 116576,
+        "returncode": 0,
+        "timed_out": false,
+        "accepted_exit": true,
+        "stdout_bytes": 58,
+        "stdout_sha256": "25a785492d1b1e3d3f31c89b25b7207e3b2f92e33e68c5d0801dcce97bf8d391",
+        "stdout": "commands/003-mochi-workspace-delta.out",
+        "stderr": "commands/003-mochi-workspace-delta.err",
+        "daemon_memory": {
+          "baseline_rss_kib": 5263900,
+          "tree_peak_rss_kib": 5263900,
+          "single_peak_rss_kib": 5263900,
+          "process_hwm_kib": 5270124,
+          "samples": 455
+        }
+      },
+      {
+        "operation": "land-delta",
+        "system": "mochi",
+        "phase": "setup",
+        "command": [
+          "/tmp/c27t-client782-run",
+          "land",
+          "--agent",
+          "c27-transfer",
+          "--intent",
+          "C27 transfer delta",
+          "delta",
+          "--remote",
+          "http://127.0.0.1:33315"
+        ],
+        "cwd": "/tmp/c27t-cove-client782/clients",
+        "wall_s": 11.69698269,
+        "client_peak_kib": 98200,
+        "returncode": 0,
+        "timed_out": false,
+        "accepted_exit": true,
+        "stdout_bytes": 56,
+        "stdout_sha256": "06cfc64d08dcd26ff6fc1b495bcd593a6e41a58e103c26986a4b20da5a3fefea",
+        "stdout": "commands/004-mochi-land-delta.out",
+        "stderr": "commands/004-mochi-land-delta.err",
+        "daemon_memory": {
+          "baseline_rss_kib": 4825260,
+          "tree_peak_rss_kib": 10163336,
+          "single_peak_rss_kib": 5363864,
+          "process_hwm_kib": 5363864,
+          "samples": 1110
+        }
+      },
+      {
+        "operation": "pull",
+        "system": "mochi",
+        "phase": "measure",
+        "command": [
+          "/tmp/c27t-client782-run",
+          "pull",
+          "http://127.0.0.1:33315"
+        ],
+        "cwd": "/tmp/c27t-cove-client782/clients/clone",
+        "wall_s": 50.607847686,
+        "client_peak_kib": 792252,
+        "returncode": 0,
+        "timed_out": false,
+        "accepted_exit": true,
+        "stdout_bytes": 17,
+        "stdout_sha256": "1f92a193f7cffb03baa5e13d388f7d2041c9ee22772c19bc1b9bc60664c3c29a",
+        "stdout": "commands/005-mochi-pull.out",
+        "stderr": "commands/005-mochi-pull.err",
+        "daemon_memory": {
+          "baseline_rss_kib": 4907312,
+          "tree_peak_rss_kib": 5691772,
+          "single_peak_rss_kib": 5691772,
+          "process_hwm_kib": 5691772,
+          "samples": 4860
+        }
+      }
+    ],
+    "daemon_journal": "mochid: boot: clean arrays\nmochid: objects: mapped (276 MB)\nmochid: tab: built for change 16894, 1271 files, 1192 ms\nmochid: flags table: loaded from .mochi-flags for 16894 landings (0 flagged)\nmochid: ready on 127.0.0.1:33315 (boot 43521 ms; hot paths on behind the runtime checkers (--hot); planning in children, pool 12 (sized: 24 cpus from /proc/cpuinfo, 68065 MB from MemAvailable, parent 4307 MB, 80% of it for planning, 3222 MB per child), lands 48, commit serial)\nmochid: request id=0 kind=pull ws= ms=232 rss_start_mb=4307 peak_mb=5146 grow_mb=838 concurrent=1 path=- outcome=answered\nmochid: request id=2 kind=pull ws= ms=12786 rss_start_mb=5147 peak_mb=5147 grow_mb=0 concurrent=1 path=- outcome=answered\nmochid: request id=4 kind=agent:workspace-new ws=delta ms=3173 rss_start_mb=5140 peak_mb=5140 grow_mb=0 concurrent=1 path=bytes queue_ms=0 plan_ms=3159 wait_ms=3159 replan_ms=0 replanned=0 cand=ws outcome=answered\nmochid: attempt kind=agent:land ws=delta gen=0 gate_ms=6 rows_ms=0 prep_ms=0 plan_ms=10355 where=child\nmochid: request id=5 kind=agent:land ws=delta ms=10505 rss_start_mb=4686 peak_mb=4823 grow_mb=136 concurrent=1 path=hot queue_ms=0 plan_ms=10361 wait_ms=10361 replan_ms=0 replanned=0 cand=plan outcome=answered\nmochid: tab: moved to change 16895, 1271 files, 1 ms\nmochid: flags table: extended to 16895 landings (0 flagged) ms=714 rss_start_mb=4792 rss_mb=4794\nmochid: request id=6 kind=pull ws= ms=14288 rss_start_mb=4794 peak_mb=5558 grow_mb=763 concurrent=1 path=- outcome=answered\n",
+    "result": {
+      "mismatches": 0,
+      "checks": [
+        "clone: objects: identical SHA256",
+        "clone: log: identical SHA256",
+        "no-op pull: objects: identical SHA256",
+        "no-op pull: log: identical SHA256",
+        "delta pull: objects: identical SHA256",
+        "delta pull: log: identical SHA256",
+        "no dirty marker after acknowledged delta",
+        "read-only seed unchanged: True"
+      ],
+      "config": {
+        "mochi": "/tmp/c27t-client782-run",
+        "mochid": "/tmp/c27t-deployed782/spec/.lake/build/bin/mochid",
+        "seed": "/tmp/c27t-cove-measure/store",
+        "git_seed": "/tmp/c27t-cove-measure/store",
+        "out": "/tmp/c27t-cove-client782",
+        "gnu_time": "/nix/store/q58l2ypy2xv1hf95ph1jvj4k1g87i8qi-time-1.10/bin/time",
+        "repeats": 1,
+        "timeout": 1900,
+        "daemon_args": [
+          "--hot"
+        ],
+        "warm_mirror": false,
+        "stage": "transfer",
+        "skip": "frozenset()"
+      }
+    },
+    "final_stores": {
+      "store/.mochi/objects": {
+        "bytes": 290421438,
+        "sha256": "980b6fee7caaacd5001553bdb609b06b05b7889b85be9dca497b23300768db9d"
+      },
+      "store/.mochi/log": {
+        "bytes": 929610,
+        "sha256": "e15cff96b7a19f6ca0eeff06580a936d7f2d0356065a93fb6a23976c22499333"
+      },
+      "clients/clone/.mochi/objects": {
+        "bytes": 290421438,
+        "sha256": "980b6fee7caaacd5001553bdb609b06b05b7889b85be9dca497b23300768db9d"
+      },
+      "clients/clone/.mochi/log": {
+        "bytes": 929610,
+        "sha256": "e15cff96b7a19f6ca0eeff06580a936d7f2d0356065a93fb6a23976c22499333"
+      }
+    }
+  },
+  "production_read_only_transfer": {
+    "identity": {
+      "started_utc": "2026-12-13T14:20:34.858032+00:00",
+      "remote": "https://mochi.kirancodes.me/cove",
+      "client_build": 782,
+      "client_sha256": "27dff6a4b581e0d0a8b5486cf95f50da60dc017b85696c0cdde23dbfd6a5943e",
+      "loader": "/nix/store/dphsh3jff8w6n9p3xbfmkia5krqwv52f-glibc-2.42-103/lib/ld-linux-x86-64.so.2",
+      "wrapper_sha256": "e366d784a5a790d763e9129c5acd50d4aa0084338a0b42e2128e567c4ec7a702",
+      "harness_sha256": "c3a7484a1caaf1376a252eaebc18520ee1d4cdfbef937b856a61c1fdb9d78e3a",
+      "clock": "perf_counter_ns around GNU time; blocking wait; regular-file outputs",
+      "fixture_sha256": {
+        "objects": "0f227d7a3e94678fbb65f64092b2173c85fe06fe2a1345591be9daadcd816fb5",
+        "log": "5f5a6580c547aec826ca5e8465cf887a0541463e8eea434f270f68031c3f7abf"
+      },
+      "forge_changes": {
+        "changes": []
+      }
+    },
+    "samples": [
+      {
+        "operation": "clone",
+        "system": "mochi",
+        "phase": "measure",
+        "command": [
+          "/tmp/c27t-client782-run",
+          "clone",
+          "https://mochi.kirancodes.me/cove",
+          "/tmp/c27t-production782/clone"
+        ],
+        "cwd": "/tmp/c27t-production782",
+        "wall_s": 0.434803385,
+        "client_peak_kib": 15176,
+        "returncode": 0,
+        "timed_out": false,
+        "accepted_exit": true,
+        "stdout_bytes": 19,
+        "stdout_sha256": "f4b223e33d7f6c33e958409e6d0919527c62957717e57a9b76880aca8677abd2",
+        "stdout": "commands/001-mochi-clone.out",
+        "stderr": "commands/001-mochi-clone.err",
+        "daemon_memory": null,
+        "stdout_text": "already up to date\n",
+        "stderr_text": ""
+      },
+      {
+        "operation": "pull-clean",
+        "system": "mochi",
+        "phase": "measure",
+        "command": [
+          "/tmp/c27t-client782-run",
+          "pull",
+          "https://mochi.kirancodes.me/cove"
+        ],
+        "cwd": "/tmp/c27t-production782/clone",
+        "wall_s": 0.444249824,
+        "client_peak_kib": 15740,
+        "returncode": 0,
+        "timed_out": false,
+        "accepted_exit": true,
+        "stdout_bytes": 19,
+        "stdout_sha256": "f4b223e33d7f6c33e958409e6d0919527c62957717e57a9b76880aca8677abd2",
+        "stdout": "commands/002-mochi-pull-clean.out",
+        "stderr": "commands/002-mochi-pull-clean.err",
+        "daemon_memory": null,
+        "stdout_text": "already up to date\n",
+        "stderr_text": ""
+      },
+      {
+        "operation": "pull-populated-fixture",
+        "system": "mochi",
+        "phase": "measure",
+        "command": [
+          "/tmp/c27t-client782-run",
+          "pull",
+          "https://mochi.kirancodes.me/cove"
+        ],
+        "cwd": "/tmp/c27t-production782/populated-fixture",
+        "wall_s": 20.628527478,
+        "client_peak_kib": 690328,
+        "returncode": 1,
+        "timed_out": false,
+        "accepted_exit": false,
+        "stdout_bytes": 0,
+        "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout": "commands/003-mochi-pull-populated-fixture.out",
+        "stderr": "commands/003-mochi-pull-populated-fixture.err",
+        "daemon_memory": null,
+        "stdout_text": "",
+        "stderr_text": "the local store has changes the remote does not (it is not a prefix of the remote's); clone again\n"
+      }
+    ],
+    "clone_store": {
+      "objects": {
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "log": {
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    "clone_matches_populated_cove": false,
+    "fixture_receiver_unchanged": true,
+    "read_only_seed_unchanged": true,
+    "completed_utc": "2026-12-13T14:20:56.899059+00:00"
+  },
+  "production_measurement_harness": "\"\"\"Read-only production transfers; populated fixture identity is checked separately.\"\"\"\nimport sys\nsys.path.insert(0, \"/home/kirancodes/Documents/code/mochi-ws/ws/c27t-client/tools/diag/c27-scoreboard\")\nimport json\nimport os\nfrom datetime import UTC, datetime\nfrom pathlib import Path\nfrom scoreboard import Config, Recorder, copy_store, digest\n\nout = Path(\"/tmp/c27t-production782\")\nout.mkdir(exist_ok=False)\nseed = Path(\"/tmp/c27t-cove-measure/store\")\nclient = Path(\"/tmp/c27t-client782-run\")\nurl = \"https://mochi.kirancodes.me/cove\"\ncfg = Config(client, client, seed, seed, out,\n    Path(\"/nix/store/q58l2ypy2xv1hf95ph1jvj4k1g87i8qi-time-1.10/bin/time\"),\n    1, 1900, (), False, \"production-read-only\", frozenset())\nrec = Recorder(cfg)\nenv = dict(os.environ)\nenv.update(MOCHI_AUTO_UPGRADE=\"0\", MOCHI_NO_MIRROR=\"1\")\noriginal = {n: digest(seed / \".mochi\" / n) for n in (\"objects\", \"log\")}\nidentity = {\"started_utc\": datetime.now(UTC).isoformat(), \"remote\": url,\n    \"client_build\": 782, \"client_sha256\": digest(Path(\"/tmp/c27t-client782\")),\n    \"loader\": \"/nix/store/dphsh3jff8w6n9p3xbfmkia5krqwv52f-glibc-2.42-103/lib/ld-linux-x86-64.so.2\",\n    \"wrapper_sha256\": digest(client), \"harness_sha256\": digest(Path(__file__)),\n    \"clock\": \"perf_counter_ns around GNU time; blocking wait; regular-file outputs\",\n    \"fixture_sha256\": original,\n    \"forge_changes\": json.loads(Path(\"/tmp/c27t-cove-prod-changes.json\").read_text())}\n(out / \"identity.json\").write_text(json.dumps(identity, indent=2)+\"\\n\")\nreceiver = out / \"clone\"\nrec.run(\"clone\", \"mochi\", [str(client), \"clone\", url, str(receiver)], out,\n    env=env, continue_on_failure=True)\nif (receiver / \".mochi\").is_dir():\n    rec.run(\"pull-clean\", \"mochi\", [str(client), \"pull\", url], receiver,\n        env=env, continue_on_failure=True)\n    cloned = {n: {\"bytes\": (receiver / \".mochi\" / n).stat().st_size,\n        \"sha256\": digest(receiver / \".mochi\" / n)} for n in (\"objects\", \"log\")}\nelse:\n    cloned = None\ncopy_store(seed, out / \"populated-fixture\")\nrec.run(\"pull-populated-fixture\", \"mochi\", [str(client), \"pull\", url],\n    out / \"populated-fixture\", env=env, continue_on_failure=True)\nafter = {n: digest(out / \"populated-fixture/.mochi\" / n) for n in (\"objects\", \"log\")}\nresult = {\"identity\": identity, \"samples\": rec.rows, \"clone_store\": cloned,\n    \"clone_matches_populated_cove\": cloned is not None and all(cloned[n][\"sha256\"] == original[n] for n in original),\n    \"fixture_receiver_unchanged\": original == after,\n    \"read_only_seed_unchanged\": original == {n: digest(seed / \".mochi\" / n) for n in original},\n    \"completed_utc\": datetime.now(UTC).isoformat()}\n(out / \"result.json\").write_text(json.dumps(result, indent=2)+\"\\n\")\nprint(json.dumps(result, indent=2))\n",
+  "production_cove_page_headers": "HTTP/2 200 \naccept-ranges: bytes\nalt-svc: h3=\":443\"; ma=2592000\ncontent-type: text/html; charset=utf-8\netag: \"tpzjo62iy8\"\nlast-modified: Sun, 13 Dec 2026 13:19:18 GMT\nserver: Caddy\ncontent-length: 117872\ndate: Sun, 13 Dec 2026 14:19:24 GMT\n\n",
+  "production_cove_page_sha256": "e92b2fa89b46ee0e01c9ebe6341567a4b398868599508e2c45e96b1dcddcde37",
+  "gates": {
+    "published_client_regressions": "...............                                                          [100%]\n15 passed in 9.51s\n",
+    "published_client_harness_regressions": ".....                                                                    [100%]\n5 passed in 2.34s\n",
+    "published_source_build": "nice lake build mochi mochid, LEAN_NUM_THREADS=6: 905 jobs passed",
+    "text": "no_sorry_text: 0 found\n",
+    "tcb": "ok: 74 entries, 92 files\n",
+    "fresh_head_source_revalidation": {
+      "base": 793,
+      "files": {
+        "spec/Main.lean": {
+          "workspace_sha256": "d7d552f33d64f84574e4e227211219961aad240d150437232f295bd34cccab18",
+          "published782_sha256": "d7d552f33d64f84574e4e227211219961aad240d150437232f295bd34cccab18",
+          "equal": true
+        },
+        "spec/Mochi/Impl/Fast/FrameStream.lean": {
+          "workspace_sha256": "34fcb474131e60806d26948aa7bfd6971540d1d88a76efd5333c61964dcb001f",
+          "published782_sha256": "34fcb474131e60806d26948aa7bfd6971540d1d88a76efd5333c61964dcb001f",
+          "equal": true
+        },
+        "spec/Mochi/Crash/WalArray.lean": {
+          "workspace_sha256": "b5244abc8b6bf3c92ee9d744d9e1a60a84981a4d5ed4cef2ac0e396fb04a6690",
+          "published782_sha256": "b5244abc8b6bf3c92ee9d744d9e1a60a84981a4d5ed4cef2ac0e396fb04a6690",
+          "equal": true
+        },
+        "spec/Mochi/Remote/PullClientB.lean": {
+          "workspace_sha256": "e31d83d1d50ce98699bf34269928a1bd9d0ba28101d01aee7a4ebec0eefa4fe7",
+          "published782_sha256": "e31d83d1d50ce98699bf34269928a1bd9d0ba28101d01aee7a4ebec0eefa4fe7",
+          "equal": true
+        },
+        "spec/Mochi/Shell/PullStore.lean": {
+          "workspace_sha256": "d92ee2eb16a5f8f5e2654011e95d44914fb11b617aa11d36905d9447a7161a8b",
+          "published782_sha256": "d92ee2eb16a5f8f5e2654011e95d44914fb11b617aa11d36905d9447a7161a8b",
+          "equal": true
+        },
+        "spec/Mochi/Impl/Cli.lean": {
+          "workspace_sha256": "83dadeccc64f881f5778cbad79d24c17f2027549a7db7248e144f50b47bcec1f",
+          "published782_sha256": "83dadeccc64f881f5778cbad79d24c17f2027549a7db7248e144f50b47bcec1f",
+          "equal": true
+        }
+      }
+    },
+    "post_refresh_workspace_status": {
+      "ok": true,
+      "workspace": "c27t-client",
+      "base": 793,
+      "clean": true,
+      "changed": [],
+      "added": [],
+      "removed": [],
+      "base_conflicted": [],
+      "exit": 0
+    },
+    "fresh_head_text": "no_sorry_text: 0 found\n",
+    "fresh_head_tcb": "ok: 74 entries, 92 files\n",
+    "fresh_head_default_build": "Build completed successfully (510 jobs).",
+    "fresh_head_native_build": "Build completed successfully (739 jobs).",
+    "fresh_head_native_client_regressions": "...............                                                          [100%]\n15 passed in 9.47s\n",
+    "preland_source_preservation": {
+      "ok": true,
+      "workspace": "c27t-client",
+      "base": 793,
+      "clean": false,
+      "changed": [
+        "coord/C27-T-scoreboard.md",
+        "coord/tasks.json"
+      ],
+      "added": [
+        "coord/C27-T-scoreboard-782-results.json",
+        "coord/C27-T-scoreboard-782.md"
+      ],
+      "removed": [],
+      "base_conflicted": [],
+      "exit": 0
+    },
+    "scope": "Measurement/documentation follow-up; no Lean source changes. Original 781 preservation audit and standard-axiom proofs remain in C27-T-client-pull-results.json."
+  }
+}

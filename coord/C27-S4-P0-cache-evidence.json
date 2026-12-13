@@ -1,0 +1,666 @@
+{
+  "source_context": "fresh head793, claim794; full RepairGuarded shell retained",
+  "server_sha256": "91e66f8bea121291477b623b519e7a12dc3210135d9d34577c6a6241d06ca4da",
+  "gates": [
+    {
+      "footprint": "0",
+      "test": "remote",
+      "exit": 0,
+      "seconds": 1.965
+    },
+    {
+      "footprint": "0",
+      "test": "retry",
+      "exit": 0,
+      "seconds": 0.598
+    },
+    {
+      "footprint": "0",
+      "test": "crash60",
+      "exit": 0,
+      "seconds": 8.217
+    },
+    {
+      "footprint": "0",
+      "test": "limits",
+      "exit": 0,
+      "seconds": 17.993
+    },
+    {
+      "footprint": "1",
+      "test": "remote",
+      "exit": 0,
+      "seconds": 2.044
+    },
+    {
+      "footprint": "1",
+      "test": "retry",
+      "exit": 0,
+      "seconds": 0.625
+    },
+    {
+      "footprint": "1",
+      "test": "crash60",
+      "exit": 0,
+      "seconds": 9.308
+    },
+    {
+      "footprint": "1",
+      "test": "limits",
+      "exit": 0,
+      "seconds": 25.056
+    }
+  ],
+  "statements": {
+    "theorems_added": [
+      "Mochi.Foot.opsCachedRepairedPrepared_sound",
+      "Mochi.Foot.opsCachedRepaired_sound",
+      "Mochi.Foot.opsCachedAfterPrepared_sound",
+      "Mochi.Foot.afterAtKey_eq",
+      "Mochi.Foot.keyStore_eq",
+      "Mochi.Foot.afterKeyReads_eq",
+      "Mochi.Foot.opsCachedAfter_sound",
+      "Mochi.Foot.preparedStoreText_eq",
+      "Mochi.Foot.mappedTextSorted_eq",
+      "Mochi.Foot.opsCachedTextPrepared_sound",
+      "Mochi.Foot.opsCachedPreparedGuarded_sound",
+      "Mochi.Foot.cachedDiskReads_eq",
+      "Mochi.Foot.preparedStoreCached_eq",
+      "Mochi.Foot.decodedReader_eq",
+      "Mochi.Foot.decodedEntries_read",
+      "Mochi.Foot.diskReadsFrom_eq"
+    ],
+    "theorems": 7595,
+    "statements_changed": [],
+    "spec_defs_changed": [],
+    "spec_defs": 173,
+    "ok": true,
+    "meaning_exact": true,
+    "meaning_changed": [],
+    "approved_changed": []
+  },
+  "text_gate": "no_sorry_text: 0 found",
+  "tcb_gate": "ok: 74 entries, 92 files",
+  "axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+  ],
+  "repair_http": [
+    {
+      "mode": "daemon",
+      "commands": 6,
+      "stale_refusals": 2,
+      "second_refusal_explicit": true,
+      "head_repair": true,
+      "later_child_retained": true,
+      "mismatches": 0
+    },
+    {
+      "mode": "footprint",
+      "commands": 6,
+      "stale_refusals": 2,
+      "second_refusal_explicit": true,
+      "head_repair": true,
+      "later_child_retained": true,
+      "mismatches": 0
+    },
+    {
+      "mode": "oneshot",
+      "commands": 6,
+      "stale_refusals": 2,
+      "second_refusal_explicit": false,
+      "head_repair": true,
+      "later_child_retained": true,
+      "mismatches": 0
+    }
+  ],
+  "cow_sampler": {
+    "private_before_bytes": 32768,
+    "private_after_bytes": 67141632,
+    "cow_bytes": 67108864
+  },
+  "source_sha256": {
+    "spec/Mochid.lean": "25c526e6bf0103b13bc6576d3a2441d545d50da94b392039fdaf1ff86155923f",
+    "spec/c/mochid_fork.c": "6055e480945077bcbc3d8065c13bc8d92854d84476861478af022dd7ec7e6258",
+    "spec/Mochi/Foot/CachedAfter.lean": "c7f2167fded5c745887f6de7a196f52b0d05150e186286a9307a75029b67949b",
+    "spec/Mochi/Foot/CachedRepair.lean": "d21a03b30830c93d813337d3ad7b19c82afe7e18a7c5bcae2263012fce324e96",
+    "spec/Mochi/Foot/CachedStore.lean": "e9da1be51e7fea17462367232341815bb4906529639a580efd3d46c6cac84300",
+    "spec/Mochi/Foot/CachedText.lean": "21607923de64b688bb6c10b8e89c451b6dacbe7d6ebd4dc7af9b5248163904ca",
+    "tools/remote/cow_cap_test.c": "7751bb8c6bf227e285c256f34bd4807570881e8fa3888d7b7070ccb7a953216d",
+    "tools/remote/cow_cap_test.sh": "8c05e9316d5a9e3956723e4dc3197457171700c27ac7cd8fdc1d012f2289f2e3"
+  },
+  "axiom_reports": [
+    "'Mochi.Foot.opsCachedRepairedPrepared_sound' depends on axioms: [propext, Classical.choice, Quot.sound]",
+    "'Mochi.Foot.opsCachedRepaired_sound' depends on axioms: [propext, Classical.choice, Quot.sound]",
+    "'Mochi.Foot.opsCachedAfterPrepared_sound' depends on axioms: [propext, Classical.choice, Quot.sound]",
+    "'Mochi.Foot.afterAtKey_eq' depends on axioms: [propext, Classical.choice, Quot.sound]",
+    "'Mochi.Foot.keyStore_eq' depends on axioms: [propext, Classical.choice, Quot.sound]",
+    "'Mochi.Foot.afterKeyReads_eq' depends on axioms: [propext, Classical.choice, Quot.sound]",
+    "'Mochi.Foot.opsCachedAfter_sound' depends on axioms: [propext, Classical.choice, Quot.sound]",
+    "'Mochi.Foot.preparedStoreText_eq' depends on axioms: [propext, Classical.choice, Quot.sound]",
+    "'Mochi.Foot.mappedTextSorted_eq' depends on axioms: [propext, Classical.choice, Quot.sound]",
+    "'Mochi.Foot.opsCachedTextPrepared_sound' depends on axioms: [propext, Classical.choice, Quot.sound]",
+    "'Mochi.Foot.opsCachedPreparedGuarded_sound' depends on axioms: [propext, Classical.choice, Quot.sound]",
+    "'Mochi.Foot.cachedDiskReads_eq' depends on axioms: [propext, Classical.choice, Quot.sound]",
+    "'Mochi.Foot.preparedStoreCached_eq' depends on axioms: [propext, Classical.choice, Quot.sound]",
+    "'Mochi.Foot.decodedReader_eq' depends on axioms: [propext, Classical.choice, Quot.sound]",
+    "'Mochi.Foot.decodedEntries_read' depends on axioms: [propext, Classical.choice, Quot.sound]",
+    "'Mochi.Foot.diskReadsFrom_eq' depends on axioms: [propext, Classical.choice, Quot.sound]"
+  ],
+  "source_change": 797,
+  "documentation_head": 799,
+  "documentation_context": "Actual refresh to799 preserved concurrent write-lane/Kraken changes; measurements remain the frozen797 binary, not a rebuild of799.",
+  "binary_path": "/data/home/kirancodes/Documents/code/mochi-ws/ws/s4p0-cap-note/.lake/p0-ready794/bin/mochid",
+  "benchmark_client_sha256": "f78212ae57b850938f4a525dd20b34fe75793e09fd64cdeda96a619b8d3790c3",
+  "gates_client_sha256": "eaf5ee820e8722ffb6bb74a607862e3a2ce38c13022c05993790433a14fa645f",
+  "benchmark_protocol": "Same frozen daemon binary in loaded/footprint modes, --hot --plan-pool 1, fresh copies of each immutable fixture, same frozen client and one README line edit; shared large-run lock. Timings below exclude lock waits. Linux kB=1024 bytes. Child and aggregate memory sampled every200ms; parent peak is max kernel VmHWM across response and sampler observations.",
+  "cases": {
+    "cove-loaded": {
+      "report": {
+        "mode": "loaded",
+        "binary": "/data/home/kirancodes/Documents/code/mochi-ws/ws/s4p0-cap-note/.lake/p0-ready794/cove-loaded/bin/mochid",
+        "requests": [
+          {
+            "args": [
+              "workspace",
+              "new",
+              "bench",
+              "--base",
+              "head"
+            ],
+            "seconds": 4.964,
+            "exit": 0,
+            "output_bytes": 58,
+            "memory_kB": {
+              "VmHWM": 4767428,
+              "VmRSS": 4491724
+            }
+          },
+          {
+            "args": [
+              "workspace",
+              "status",
+              "bench"
+            ],
+            "seconds": 8.992,
+            "exit": 0,
+            "output_bytes": 55,
+            "memory_kB": {
+              "VmHWM": 4767428,
+              "VmRSS": 4429804
+            }
+          },
+          {
+            "args": [
+              "land",
+              "--agent",
+              "c27-s4-p0-bench",
+              "--intent",
+              "scratch Cove timing",
+              "bench"
+            ],
+            "seconds": 13.54,
+            "exit": 0,
+            "output_bytes": 56,
+            "memory_kB": {
+              "VmHWM": 4767428,
+              "VmRSS": 4587868
+            }
+          },
+          {
+            "args": [
+              "workspace",
+              "status",
+              "bench"
+            ],
+            "seconds": 9.181,
+            "exit": 0,
+            "output_bytes": 55,
+            "memory_kB": {
+              "VmHWM": 4767428,
+              "VmRSS": 4581872
+            }
+          }
+        ],
+        "boot_seconds": 69.886,
+        "boot_memory_kB": {
+          "VmHWM": 4767428,
+          "VmRSS": 4384992
+        },
+        "edit": "3rdparty/base64/README.md",
+        "final_memory_kB": {
+          "VmHWM": 4767428,
+          "VmRSS": 4581872
+        }
+      },
+      "sampled-memory": {
+        "peaks": {
+          "16": {
+            "PPid": 13,
+            "parent": true,
+            "VmRSS": 4697840,
+            "VmHWM": 4767428,
+            "Pss": 4695828
+          },
+          "39": {
+            "PPid": 16,
+            "parent": false,
+            "VmRSS": 6413944,
+            "VmHWM": 6414180,
+            "Pss": 4677034
+          },
+          "47": {
+            "PPid": 16,
+            "parent": false,
+            "VmRSS": 5051220,
+            "VmHWM": 5053168,
+            "Pss": 3815218
+          },
+          "54": {
+            "PPid": 16,
+            "parent": false,
+            "VmRSS": 6562620,
+            "VmHWM": 6563988,
+            "Pss": 4750399
+          }
+        },
+        "aggregate_RSS_peak_kB": 11224620,
+        "aggregate_PSS_peak_kB": 7598988
+      },
+      "parent_peak_kB": 4767428
+    },
+    "cove-mapped": {
+      "report": {
+        "mode": "footprint",
+        "binary": "/data/home/kirancodes/Documents/code/mochi-ws/ws/s4p0-cap-note/.lake/p0-ready794/cove-mapped/bin/mochid",
+        "requests": [
+          {
+            "args": [
+              "workspace",
+              "new",
+              "bench",
+              "--base",
+              "head"
+            ],
+            "seconds": 47.8,
+            "exit": 0,
+            "output_bytes": 58,
+            "memory_kB": {
+              "VmHWM": 734968,
+              "VmRSS": 731420
+            }
+          },
+          {
+            "args": [
+              "workspace",
+              "status",
+              "bench"
+            ],
+            "seconds": 43.359,
+            "exit": 0,
+            "output_bytes": 55,
+            "memory_kB": {
+              "VmHWM": 775996,
+              "VmRSS": 727928
+            }
+          },
+          {
+            "args": [
+              "land",
+              "--agent",
+              "c27-s4-p0-bench",
+              "--intent",
+              "scratch Cove timing",
+              "bench"
+            ],
+            "seconds": 155.355,
+            "exit": 0,
+            "output_bytes": 56,
+            "memory_kB": {
+              "VmHWM": 795804,
+              "VmRSS": 667352
+            }
+          },
+          {
+            "args": [
+              "workspace",
+              "status",
+              "bench"
+            ],
+            "seconds": 62.829,
+            "exit": 0,
+            "output_bytes": 55,
+            "memory_kB": {
+              "VmHWM": 795804,
+              "VmRSS": 657120
+            }
+          }
+        ],
+        "boot_seconds": 99.1,
+        "boot_memory_kB": {
+          "VmHWM": 734968,
+          "VmRSS": 701320
+        },
+        "edit": "3rdparty/base64/README.md",
+        "final_memory_kB": {
+          "VmHWM": 795804,
+          "VmRSS": 657120
+        }
+      },
+      "sampled-memory": {
+        "peaks": {
+          "58": {
+            "PPid": 55,
+            "parent": true,
+            "VmRSS": 797208,
+            "VmHWM": 797208,
+            "Pss": 736659
+          },
+          "75": {
+            "PPid": 58,
+            "parent": false,
+            "VmRSS": 935552,
+            "VmHWM": 935624,
+            "Pss": 738445
+          },
+          "82": {
+            "PPid": 58,
+            "parent": false,
+            "VmRSS": 882756,
+            "VmHWM": 882756,
+            "Pss": 659546
+          },
+          "89": {
+            "PPid": 58,
+            "parent": false,
+            "VmRSS": 6203240,
+            "VmHWM": 6206984,
+            "Pss": 5853860
+          },
+          "96": {
+            "PPid": 58,
+            "parent": false,
+            "VmRSS": 884700,
+            "VmHWM": 884884,
+            "Pss": 689229
+          }
+        },
+        "aggregate_RSS_peak_kB": 6958636,
+        "aggregate_PSS_peak_kB": 6258792
+      },
+      "differential": {
+        "checks": 1281,
+        "mismatches": 0,
+        "differences": []
+      },
+      "parent_peak_kB": 797208,
+      "read_child_peak_kB": 935624,
+      "land_child_peak_kB": 6206984
+    },
+    "production-loaded": {
+      "report": {
+        "mode": "loaded",
+        "binary": "/data/home/kirancodes/Documents/code/mochi-ws/ws/s4p0-cap-note/.lake/p0-ready794/production-loaded/bin/mochid",
+        "requests": [
+          {
+            "args": [
+              "workspace",
+              "new",
+              "bench",
+              "--base",
+              "head"
+            ],
+            "seconds": 6.213,
+            "exit": 0,
+            "output_bytes": 56,
+            "memory_kB": {
+              "VmHWM": 4567972,
+              "VmRSS": 4499804
+            }
+          },
+          {
+            "args": [
+              "workspace",
+              "status",
+              "bench"
+            ],
+            "seconds": 6.121,
+            "exit": 0,
+            "output_bytes": 53,
+            "memory_kB": {
+              "VmHWM": 4567972,
+              "VmRSS": 4468300
+            }
+          },
+          {
+            "args": [
+              "land",
+              "--agent",
+              "c27-s4-p0-bench",
+              "--intent",
+              "scratch Cove timing",
+              "bench"
+            ],
+            "seconds": 24.527,
+            "exit": 0,
+            "output_bytes": 52,
+            "memory_kB": {
+              "VmHWM": 4567972,
+              "VmRSS": 4548188
+            }
+          },
+          {
+            "args": [
+              "workspace",
+              "status",
+              "bench"
+            ],
+            "seconds": 5.231,
+            "exit": 0,
+            "output_bytes": 53,
+            "memory_kB": {
+              "VmHWM": 4586200,
+              "VmRSS": 4541816
+            }
+          }
+        ],
+        "boot_seconds": 48.054,
+        "boot_memory_kB": {
+          "VmHWM": 4567972,
+          "VmRSS": 4426120
+        },
+        "edit": "README.md",
+        "final_memory_kB": {
+          "VmHWM": 4586200,
+          "VmRSS": 4541816
+        }
+      },
+      "sampled-memory": {
+        "peaks": {
+          "100": {
+            "PPid": 97,
+            "parent": true,
+            "VmRSS": 4580308,
+            "VmHWM": 4586200,
+            "Pss": 4557815
+          },
+          "123": {
+            "PPid": 100,
+            "parent": false,
+            "VmRSS": 5689032,
+            "VmHWM": 5689032,
+            "Pss": 3582752
+          },
+          "131": {
+            "PPid": 100,
+            "parent": false,
+            "VmRSS": 4888632,
+            "VmHWM": 4892444,
+            "Pss": 3086112
+          },
+          "138": {
+            "PPid": 100,
+            "parent": false,
+            "VmRSS": 5766828,
+            "VmHWM": 5766828,
+            "Pss": 3623608
+          }
+        },
+        "aggregate_RSS_peak_kB": 10344616,
+        "aggregate_PSS_peak_kB": 6057061
+      },
+      "parent_peak_kB": 4586200
+    },
+    "production-mapped": {
+      "report": {
+        "mode": "footprint",
+        "binary": "/data/home/kirancodes/Documents/code/mochi-ws/ws/s4p0-cap-note/.lake/p0-ready794/production-mapped/bin/mochid",
+        "requests": [
+          {
+            "args": [
+              "workspace",
+              "new",
+              "bench",
+              "--base",
+              "head"
+            ],
+            "seconds": 83.739,
+            "exit": 0,
+            "output_bytes": 56,
+            "memory_kB": {
+              "VmHWM": 658128,
+              "VmRSS": 646080
+            }
+          },
+          {
+            "args": [
+              "workspace",
+              "status",
+              "bench"
+            ],
+            "seconds": 81.169,
+            "exit": 0,
+            "output_bytes": 53,
+            "memory_kB": {
+              "VmHWM": 713368,
+              "VmRSS": 681352
+            }
+          },
+          {
+            "args": [
+              "land",
+              "--agent",
+              "c27-s4-p0-bench",
+              "--intent",
+              "scratch Cove timing",
+              "bench"
+            ],
+            "seconds": 122.45,
+            "exit": 0,
+            "output_bytes": 52,
+            "memory_kB": {
+              "VmHWM": 713368,
+              "VmRSS": 665052
+            }
+          },
+          {
+            "args": [
+              "workspace",
+              "status",
+              "bench"
+            ],
+            "seconds": 103.588,
+            "exit": 0,
+            "output_bytes": 53,
+            "memory_kB": {
+              "VmHWM": 727368,
+              "VmRSS": 681544
+            }
+          }
+        ],
+        "boot_seconds": 100.711,
+        "boot_memory_kB": {
+          "VmHWM": 639444,
+          "VmRSS": 635704
+        },
+        "edit": "README.md",
+        "final_memory_kB": {
+          "VmHWM": 727368,
+          "VmRSS": 681544
+        }
+      },
+      "sampled-memory": {
+        "peaks": {
+          "142": {
+            "PPid": 139,
+            "parent": true,
+            "VmRSS": 727064,
+            "VmHWM": 727368,
+            "Pss": 686078
+          },
+          "157": {
+            "PPid": 142,
+            "parent": false,
+            "VmRSS": 2121988,
+            "VmHWM": 2121988,
+            "Pss": 1994231
+          },
+          "166": {
+            "PPid": 142,
+            "parent": false,
+            "VmRSS": 2159920,
+            "VmHWM": 2159920,
+            "Pss": 2003883
+          },
+          "173": {
+            "PPid": 142,
+            "parent": false,
+            "VmRSS": 5726116,
+            "VmHWM": 5726408,
+            "Pss": 5395907
+          },
+          "180": {
+            "PPid": 142,
+            "parent": false,
+            "VmRSS": 2163472,
+            "VmHWM": 2163472,
+            "Pss": 2004305
+          }
+        },
+        "aggregate_RSS_peak_kB": 6412344,
+        "aggregate_PSS_peak_kB": 5751024
+      },
+      "differential": {
+        "checks": 1481,
+        "mismatches": 0,
+        "differences": []
+      },
+      "parent_peak_kB": 727368,
+      "read_child_peak_kB": 2163472,
+      "land_child_peak_kB": 5726408
+    }
+  },
+  "fixtures": {
+    "cove": {
+      "objects": {
+        "bytes": 290421291,
+        "sha256": "0f227d7a3e94678fbb65f64092b2173c85fe06fe2a1345591be9daadcd816fb5"
+      },
+      "log": {
+        "bytes": 929554,
+        "sha256": "5f5a6580c547aec826ca5e8465cf887a0541463e8eea434f270f68031c3f7abf"
+      }
+    },
+    "production-prefix773": {
+      "objects": {
+        "bytes": 125192648,
+        "sha256": "4d9ec8a8bae9b7d6b2ccd32f7b813ca4f48f7b9ee6bf02889b1f05c1bb29a1a0"
+      },
+      "log": {
+        "bytes": 42388,
+        "sha256": "0f88eb4475e6e497a2ecca4e60ade1cbfafe2e95ea85c501bd0f9e80caf80a3f"
+      }
+    }
+  }
+}

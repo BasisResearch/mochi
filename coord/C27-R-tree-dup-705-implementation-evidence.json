@@ -1,0 +1,179 @@
+{
+  "task": "C27-R-tree-dup",
+  "owner": "codex-s4p2",
+  "policy": "approved775 dirty-base whole-main causal coverage plus whole post-main flattenability",
+  "status": "landed790; actual head refresh794; selective counter reset fixed and all gates passed; resolving L790 with this change",
+  "binary_sha256": "6471f56f3e09bc7b7e909f660239ca7c26317de76c51928fd85fbbc62ce622b8",
+  "source_sha256": {
+    "spec/Mochi/Remote/RepairGate.lean": "3a6015a278f11ae3d8eeed3efdd0311f98fd6b5c644c5a7c7585c88812394095",
+    "spec/Mochi/Remote/RepairParallel.lean": "72b253fb778bc7366962407d4d6a43405e069086692226f456dfdbe760c43404",
+    "spec/Mochi/Foot/RepairGuarded.lean": "d9e570c0d133e00f31076755662de98e17e8232ff3bfa1c5d5c9f6c5741ff58e",
+    "spec/Mochid.lean": "14b5166419009c7160738c4feb26096e868264d59400f2424bcb214a7e87c1e6",
+    "tools/diag/c27-tree-dup/trace/RepairCheck.lean": "32459747b437be3514bd2832376736aba68dcbc1c64b0b714107d017faa08ef5",
+    "tools/diag/c27-tree-dup/trace/Replay699.lean": "e8d710fc8db366b129b02b620f4eee21b89aaec930eb3f019856940164a2716e",
+    "tools/diag/c27-tree-dup/repair_http_test.py": "e018f89491564d29401b4ec9d2ad2b4bf209a257104a3f4ba50aea8d5326849c"
+  },
+  "proofs": {
+    "kernel_reports": 30,
+    "new_lemmas": 29,
+    "allowed_axioms": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "new_axioms": 0,
+    "existing_theorems": 7066,
+    "existing_spec_defs": 173,
+    "statements_changed": [],
+    "spec_defs_changed": [],
+    "meaning_exact": true,
+    "no_sorry_text": 0
+  },
+  "replay705": {
+    "mismatches": 0,
+    "selected_base": 701,
+    "current_head": 704,
+    "unseen_main": [
+      702,
+      703,
+      704
+    ],
+    "payload_bytes": 25545835,
+    "refused": true,
+    "batch": null,
+    "server_events": [],
+    "client_actions": [],
+    "DroppedW_801705_retained": true,
+    "edited_inodes_retained": [
+      467433,
+      568086,
+      778955
+    ],
+    "guard_ms": 771,
+    "fixture_peak_kib": 2465572,
+    "fixture_wall_s": "0:22.91"
+  },
+  "same_production_prefix_head_repair": {
+    "selected_base": 704,
+    "relocated_duplicate_inodes": 15,
+    "whole_old_plan_identical": true,
+    "post_flattens": true,
+    "three_edited_histories_unchanged": true,
+    "guard_ms": 84
+  },
+  "replay699": {
+    "mismatches": 0,
+    "refused": true,
+    "clean_base_behavior_identical_to732": true
+  },
+  "http": [
+    {
+      "mode": "daemon",
+      "commands": 10,
+      "stale_refusals": 3,
+      "second_refusal_explicit": true,
+      "head_repair": true,
+      "later_child_retained": true,
+      "batched_refresh_retains_count": true,
+      "mismatches": 0
+    },
+    {
+      "mode": "footprint",
+      "commands": 10,
+      "stale_refusals": 3,
+      "second_refusal_explicit": true,
+      "head_repair": true,
+      "later_child_retained": true,
+      "batched_refresh_retains_count": true,
+      "mismatches": 0
+    },
+    {
+      "mode": "oneshot",
+      "commands": 10,
+      "stale_refusals": 3,
+      "second_refusal_explicit": false,
+      "head_repair": true,
+      "later_child_retained": true,
+      "batched_refresh_retains_count": false,
+      "mismatches": 0
+    }
+  ],
+  "integration_suites": [
+    "remote-daemon",
+    "remote-oneshot",
+    "fields-resolve-remote",
+    "limits",
+    "agent-workflow",
+    "fields-land",
+    "board-land",
+    "daemon-crash-default60",
+    "oneshot-crash-default60"
+  ],
+  "inputs_unchanged": {
+    ".worker/c27-boot727/prefixes731/704/.mochi/objects": "1e86072e76534d573c950f468d9d5f34679265438325e0328c84408617364cdc",
+    ".worker/c27-boot727/prefixes731/704/.mochi/log": "c1bedb07f4f567caa2be438d401cfdb9bb5ca3ac64e75e1571b056b99c5a454b",
+    ".worker/c27-boot727/production-copy/.mochi/objects": "6d1f31014a6ac6dd9c4b87a56cb45eefa28ccc57baf2ce7fe5d94e2e2e92200e",
+    ".worker/c27-boot727/production-copy/.mochi/log": "e69b0f45e3ed87e6ce0fbb1bcd3bb688ab85a87c363d4c5db8649517997ed8e9"
+  },
+  "limits": [
+    "Peak is whole fixture, not incremental guard memory",
+    "Production-copy head repair relocates duplicates; does not infer user-intended merge",
+    "One-shot transport has no cross-process refusal counter; daemon counter resets on restart or successful batched land/resolve",
+    "No priority scheme; any unrelated main landing can invalidate a dirty-base repair",
+    "Ordinary stale valid-tree-base behavior and batchless outcomes retain old policy; conflicted-file726 is outside scope"
+  ],
+  "workspace_base": 794,
+  "prior_gated_binary_775_sha256": "e64c9be7a9a96b69367e8bcd4a85866eedf89a9fe9817fc62b22ced3da09ec21",
+  "binary_path": "/data/home/kirancodes/Documents/code/mochi-ws/ws/s4-tree705-guard/spec/.lake/build/bin/mochid",
+  "integration_preserved_from_head783": [
+    "C27-R-childcap resident-memory sampling and distinct child failure logs",
+    "776 client skipDir bytecode cleanup",
+    "all prior core modules preserved; only three new policy/proof modules"
+  ],
+  "gates_head783": [
+    "native passed",
+    "default passed",
+    "statements passed",
+    "no-sorry passed",
+    "tcb passed",
+    "workflow passed",
+    "fields-land passed",
+    "board-land passed",
+    "daemon-crash passed",
+    "oneshot-crash passed",
+    "remote-daemon passed",
+    "remote-oneshot passed",
+    "fields passed",
+    "limits passed"
+  ],
+  "tcb_check": "ok: 74 entries, 92 files",
+  "initial_landing": 790,
+  "initial_stale_read": {
+    "change": 784,
+    "path": "spec/Mochi/Hot/RefreshR.lean"
+  },
+  "gates_head794": [
+    "native passed",
+    "default passed",
+    "statements passed",
+    "no-sorry passed",
+    "tcb passed",
+    "workflow passed",
+    "fields-land passed",
+    "board-land passed",
+    "daemon-crash passed",
+    "oneshot-crash passed",
+    "remote-daemon passed",
+    "remote-oneshot passed",
+    "fields passed",
+    "limits passed"
+  ],
+  "counter_regression": {
+    "before": "head-joining refresh reset count to1; private regression reproduced failure",
+    "after": "counter retained through refresh and a later main movement; third refusal says count3",
+    "reset_only": "successful batched land/resolve",
+    "loaded_and_mapped": true,
+    "one_shot_cross_process_counter": false
+  },
+  "client_hint_observation": "790 receipt ok and local base790 confirmed commit; client timeCapHint matched merged report text and emitted contradictory nothing-landed advice. Separate client follow-up; no retry of790."
+}

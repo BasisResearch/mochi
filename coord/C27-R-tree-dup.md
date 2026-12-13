@@ -321,3 +321,8 @@ Portable diagnostics are in `tools/diag/c27-tree-dup`; private raw-copy logs
 and JSON results are under `.worker/c27-tree-dup` (`guard729-*` and
 `guard-727-*`). No production file, service or process changes are performed.
 The next task is C27-R-boot727: diagnose704→727 boot/RSS growth on a copy.
+
+
+## Approved705 dirty-base repair follow-up
+
+The lead approved775. The stronger whole-context plus flattenable-result rule, its proof boundary, repeated-refusal diagnostic, exact705/current-head repair tests and gates are recorded in [the implementation report](C27-R-tree-dup-705-implementation.md) and its evidence JSON. Deployed732 remains the clean-base policy; no old statements or Spec definitions change.

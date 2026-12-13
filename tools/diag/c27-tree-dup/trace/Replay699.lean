@@ -1,4 +1,5 @@
-import Mochi.Remote.TreeGate
+import Mochi.Remote.RepairGate
+import Mochi.Remote.PlanChild
 import Mochi.Impl.Fast.LoadB
 import Mochi.Impl.Fast.CkptB
 import Mochi.Hot.LandB
@@ -45,7 +46,9 @@ def main (args : List String) : IO Unit := do
   unless TreeGate.valid before && !TreeGate.valid after do throw (IO.userError "invalid fixture")
   let p : Plan := ⟨some batch, [.appendAfter "events" []], .acts [.write "ws/replay/.mochi/base" [0]]⟩
   let start ← IO.monoMsNow
-  let q := TreeGate.guard true (.ok before) p
+  let q := RepairGate.guard true (some (.change 694)) (.ok before) p
+  unless encodePlan q == encodePlan (TreeGate.guard true (.ok before) p) do
+    throw (IO.userError "clean-base699 policy changed")
   let .fail reason := q.reply | throw (IO.userError "699 must be refused")
   unless q.batch.isNone && q.server.isEmpty do throw (IO.userError "refusal had effects")
   IO.println s!"exact699: refused, batch none, events none, workspace actions none; guard_ms={(← IO.monoMsNow) - start}"

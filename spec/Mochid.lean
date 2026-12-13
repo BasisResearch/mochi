@@ -15,6 +15,10 @@ import Mochi.Remote.PullB
 import Mochi.Remote.Http
 import Mochi.Remote.TextGate
 import Mochi.Remote.TreeGate
+import Mochi.Remote.RepairGate
+import Mochi.Remote.RepairParallel
+import Mochi.Foot.RepairGuarded
+import Mochi.Foot.CachedRepair
 import Mochi.Remote.Proc
 import Mochi.Remote.Daemon
 import Mochi.Remote.BootT
@@ -161,7 +165,8 @@ def oneShot : IO UInt32 := do
         | r => r
       let code ← interp (fun co cl =>
         let r := flagged co cl
-        Mochi.Remote.TreeGate.guardLazy (Mochi.Remote.TreeGate.checkedReq r)
+        Mochi.Remote.RepairGate.guardLazy (Mochi.Remote.TreeGate.checkedReq r)
+          (Mochi.Remote.RepairGate.baseReq r)
           ⟨fun _ => Mochi.Impl.Fast.FState.load co cl⟩ (planR now ck r co cl)) rt pInit
       if let some l := lock then unlockStore l
       return code
@@ -293,6 +298,9 @@ structure FlagsKept where
   deriving BEq
 
 structure Daemon where
+  /-- Diagnostic only: repeated stale dirty-tree repairs in this daemon session.
+  The commit lane is the sole writer; a landed land/resolve clears the count. -/
+  repairRefusals : IO.Ref (Std.HashMap String Nat)
   L : Limits
   tok : Option String
   load : Std.Mutex Load
@@ -306,6 +314,9 @@ structure Daemon where
   attempts : IO.Ref (Std.HashMap Nat (Nat × Option Nat × Job × Bool))
   /-- plan in a child (default; `--plan-in-process` turns it off) -/
   child : Bool
+  /-- C27-R-writelane: let a ready batchless candidate commit ahead of requests
+  still being planned (`nextJob`). `--no-write-lane` turns it off. -/
+  writeLane : Bool
   /-- C27-R-planlane: the published bundle every plan is computed on (`Pub`) -/
   pub : IO.Ref (Option Pub)
   /-- the generation of the next bundle to install -/
@@ -400,6 +411,23 @@ def reqKind : Req → String
   | .pull .. => "pull"
   | .forge q => "forge:" ++ queryKind q
   | .search .. => "search"
+
+/-- Annotate only a committed refusal reply, never a speculative attempt.
+No store or workspace write is performed, and no priority/order changes. -/
+def repairReply (d : Daemon) (job : Job) (p : Plan) : IO Resp := do
+  let ws := reqWs job.req
+  if Mochi.Remote.RepairGate.movedReply p.reply then
+    let n ← d.repairRefusals.modifyGet fun counts =>
+      let n := counts.getD ws 0 + 1
+      (n, counts.insert ws n)
+    logD s!"repair-refused ws={ws} reason=main-moved count={n}"
+    return Mochi.Remote.RepairGate.repeatNote n p.reply
+  if p.batch.isSome then
+    match job.req with
+    | .agent (.land ..) _ | .agent (.resolve ..) _ =>
+      d.repairRefusals.modify (·.erase ws)
+    | _ => pure ()
+  return p.reply
 
 /-- The refusal for a request stopped at a cap: a landing "was not landed"; any
 other request (a refresh, `conflicts`, `workspace new`) is named, since an agent
@@ -610,7 +638,7 @@ def withSnapD (S : SnapT) : DStateT → DStateT
 
 /-- C27-D-overcap (`c/mochid_fork.c`, trusted, `docs/TCB.md`): `f ()` computed in a
 forked child held to `cap` bytes of **private resident memory** (C27-R-childcap: the
-parent samples `/proc/PID/statm`, resident minus shared, and kills the child past it;
+parent samples `/proc/PID/smaps_rollup`, Private_Clean plus Private_Dirty, and kills the child past it;
 `RLIMIT_AS` remains only as a loose guard at eight times `cap`) and `ms` milliseconds.
 Status 5 is the memory cap and 2 is a child that ended without a usable plan — a crash,
 a non-zero exit or a short write — which the old code reported as the cap. `(0, its
@@ -862,7 +890,12 @@ def attemptOn (d : Daemon) (P : Pub) (job : Job) : IO Cand := do
     else
       pure (Cand.plan P.gen req (f ()))
   let a4 ← IO.monoMsNow
-  logD s!"attempt kind={reqKind job.req} ws={reqWs job.req} gen={P.gen} gate_ms={a1 - a0} rows_ms={a2 - a1} prep_ms={a3 - a2} plan_ms={a4 - a3} where={if d.child then "child" else "process"}"
+  -- C27-R-itemscost: which branch a refresh took, so a slow one is readable
+  -- (`Remote.refreshBranch`); `-` for every other kind of request.
+  let branch := match r with
+    | .plan _ _ p => if reqKind job.req == "agent:refresh" then Mochi.Remote.refreshBranch p else "-"
+    | _ => "-"
+  logD s!"attempt kind={reqKind job.req} ws={reqWs job.req} gen={P.gen} gate_ms={a1 - a0} rows_ms={a2 - a1} prep_ms={a3 - a2} plan_ms={a4 - a3} branch={branch} where={if d.child then "child" else "process"}"
   return r
 
 /-- `attemptOn` with its row in `d.attempts`, so the watchdog's time and memory caps
@@ -939,6 +972,82 @@ def planHere (d : Daemon) (s : DStateT) (k : Nat × ReqB → DStateT) (job : Job
     return .answered
   return .step s'
 
+/-- C27-R-writelane: a candidate that appends no change. `.ws` is batchless by
+construction (`workspace new` emits its audit event and its bytes, no batch); a
+planned candidate is batchless when its plan carries none. A capped or unplanned
+candidate is not a candidate to bring forward. -/
+def Cand.appendsNothing : Cand → Bool
+  | .ws .. => true
+  | .plan _ _ p => p.batch.isNone
+  | _ => false
+
+/-- Everything the channel can give right now, appended to what is already held.
+Non-blocking: `tryRecv` is `none` when nothing is waiting. -/
+partial def drainJobs (d : Daemon) (acc : List Job) : IO (List Job) := do
+  match ← d.jobs.tryRecv with
+  | some j => drainJobs d (acc ++ [j])
+  | none => pure acc
+
+/-- The first job whose plan is finished and appends nothing, and the rest in order. -/
+partial def firstReadyBatchless : List Job → IO (Option (Job × List Job))
+  | [] => pure none
+  | j :: rest => do
+    if (← j.cand.isResolved) && (← IO.wait j.cand.result!).appendsNothing then
+      return some (j, rest)
+    match ← firstReadyBatchless rest with
+    | some (x, rest') => return some (x, j :: rest')
+    | none => return none
+
+/-- **C27-R-writelane: the next job to commit.** FIFO, with one exception.
+
+Production: a `workspace new` waited 1,510 s in line at 09:09 on 2026-12-13 behind
+slow landings, for under 3 s of work; earlier the same day a refresh planned for 677 s
+while a land and a resolve whose own plans had finished waited 664 s and 568 s. 673's
+lane plans in parallel but commits in admission order, so the head holds everything.
+
+When the head's plan is **not finished yet**, a later candidate that **appends no
+change** may commit first. `WriteLane.batchless_early_harmless` is why that is safe for
+everyone else: such a plan does not advance the generation (`.deliver` calls
+`publishPub` only when `p.batch.isSome`), so the queue's generation does not move,
+every other request still gets exactly its serial FIFO answer, and the candidates
+already planned on the installed bundle stay valid — nothing is invalidated and nothing
+is replanned.
+
+What it costs, and it is the price `ReadLane` already pays for reads: the request
+brought forward is answered on the generation it was **admitted** on rather than the one
+its turn would have given it, and its audit event takes its place in the log at the
+commit. The lead accepted that on 2026-12-13, as the same weakening accepted for the
+read lane in 684. `WriteLane.writeEarly_noAdvance` is the case where even that is exact;
+`WriteLane.FpDisjoint` is the general condition, which this lane cannot test, because the
+earlier requests are the ones still planning.
+
+A candidate carrying a batch is never brought forward: the store is an append-only log,
+so two appending commits in either order give the two changes swapped ids and do not
+commute at all (`WriteLane.appending_writes_do_not_commute`), whatever their footprints
+say. `--no-write-lane` restores 673's strict admission order. -/
+partial def nextJob (d : Daemon) (pend : List Job) : IO (Option (Job × List Job)) := do
+  let pend ← drainJobs d pend
+  match pend with
+  | [] =>
+    -- nothing held: block for the next arrival, as the lane always did
+    let some j ← IO.wait (← d.jobs.recv) | return none
+    nextJob d [j]
+  | head :: rest =>
+    -- the head's plan is finished, or the lane is off: strict admission order
+    if (← head.cand.isResolved) || !d.writeLane then return some (head, rest)
+    match ← firstReadyBatchless rest with
+    | some (j, rest') =>
+      logD s!"a request ({reqKind j.req}) appends nothing and its plan is ready, so it commits ahead of {rest.length + 1} request(s) still being planned (C27-R-writelane)"
+      j.phase.set s!" lane=write-early ahead_of={rest.length + 1}"
+      return some (j, head :: rest')
+    | none =>
+      -- The head is still planning and nothing behind it is ready yet. Do NOT block on
+      -- the head's own candidate: that is what held the queue, because a request that
+      -- arrives while the head plans would never be looked at. Wait a moment for
+      -- either, as `poolTake` waits for a pool slot, then look again.
+      IO.sleep 10
+      nextJob d pend
+
 /-- Interpret the daemon machine on the worker thread, its requests `ReqB`s
 (`dNextT`; `drunR_drunB`: its runs are `dNextB`'s, planned with `mkOf`, since
 `mkOfB_some`/`mkOfB_none` plan each as `mkOf` plans `r.toReq`). `cur` is the landing
@@ -952,15 +1061,18 @@ the installed bundle and either accepts it or plans it again on the current one 
 planner's plan on the current generation either way, and whose `runFIFO_eq_serial`
 says the whole ordered round is the serial fold's. Validation, the durable commit,
 publication and the reply stay here, in admission order, as before. -/
-partial def worker (d : Daemon) (s : DStateT) (cur : Option Job) : IO Unit := do
+partial def worker (d : Daemon) (s : DStateT) (cur : Option Job)
+    (pend : List Job := []) : IO Unit := do
   -- The old `.emit _ k` branch discards this observation (`fastBootNext_sound`).
-  if let some k := fastBootNext s then return ← worker d k cur
+  if let some k := fastBootNext s then return ← worker d k cur pend
   match dNextT (d.plan none none none) s with
-  | .call x k => worker d (k (← sys x)) cur
-  | .emit _ k => worker d k cur
-  | .recv _ k => worker d k cur
+  | .call x k => worker d (k (← sys x)) cur pend
+  | .emit _ k => worker d k cur pend
+  | .recv _ k => worker d k cur pend
   | .wait k =>
-    let some job ← IO.wait (← d.jobs.recv) | return
+    -- C27-R-writelane: FIFO, unless the head is still planning and a later
+    -- candidate appends nothing (`nextJob`).
+    let some (job, pend) ← nextJob d pend | return
     -- its FIFO turn: what it spent queued is everything up to here
     let turn ← IO.monoMsNow
     let cand0 ← IO.wait job.cand.result!
@@ -1018,32 +1130,32 @@ partial def worker (d : Daemon) (s : DStateT) (cur : Option Job) : IO Unit := do
     | .capped what =>
       logD s!"a request ({reqKind job.req}) exceeded the {what} cap while being planned (in a child); refused, nothing of it was written"
       job.answer.resolve (renderB job.rt (.fail (capRefusal job.req what ++ "(the server kept running)\n")))
-      worker d s none
+      worker d s none pend
     | .ws _ srv bytes =>
       -- the `workspace new` reply the machine would deliver on this same snapshot
       -- before waiting again (`wsNewOnB_eq`): its server messages, then its bytes
       discard <| performAll srv
       job.answer.resolve bytes
-      worker d s none
+      worker d s none pend
     | .plan _ req p =>
       if tookMs > d.L.landHardMs then
         -- planned past the cap (the watchdog stops a plan still running; this one
         -- ended): refuse it, as if it never arrived; nothing was written
         job.answer.resolve (renderB job.rt (.fail (capRefusal job.req "time")))
-        worker d s none
+        worker d s none pend
       else match stepWith s job.now req p with
-        | some s' => worker d s' (some job)
+        | some s' => worker d s' (some job) pend
         | none =>
           -- the machine was not waiting for this plan after all (`waitStep_const`
           -- says it is, given the snapshot test above, so this is a guard): plan it
           -- on the lane instead, exactly as before this change
           match ← planHere d s k job with
-          | .step s' => worker d s' (some job)
-          | .answered => worker d s none
+          | .step s' => worker d s' (some job) pend
+          | .answered => worker d s none pend
     | .unplanned =>
       match ← planHere d s k job with
-      | .step s' => worker d s' (some job)
-      | .answered => worker d s none
+      | .step s' => worker d s' (some job) pend
+      | .answered => worker d s none pend
   | .publish S0 k =>
     let S ← mapObjs S0
     let k := withSnapD S k
@@ -1054,7 +1166,7 @@ partial def worker (d : Daemon) (s : DStateT) (cur : Option Job) : IO Unit := do
     -- the flags table from `.mochi-flags`, if it is there (`rowsFor`; no replay at boot)
     let rows ← rowsFor d S false
     publishPub d S rows
-    worker d k cur
+    worker d k cur pend
   | .deliver p S k =>
     discard <| performAll p.server
     -- the snapshot before this landing and its batch (`PreK.ofSnap`, as `ofSnapL` holds it: `ofSnapL_eq`); no batch: `S` is the same snapshot
@@ -1063,7 +1175,7 @@ partial def worker (d : Daemon) (s : DStateT) (cur : Option Job) : IO Unit := do
     let t0 ← d.tab.get
     d.tab.set none
     d.snap.set (some S)
-    if let some j := cur then j.answer.resolve (renderB j.rt p.reply)
+    if let some j := cur then j.answer.resolve (renderB j.rt (← repairReply d j p))
     -- the line-id table moved to the new snapshot, after the answer (`TabI.step`)
     stepTab d t0 S
     -- bring the flags table up to the new snapshot, after the answer, if no replay is needed (`rowsFor`)
@@ -1073,10 +1185,10 @@ partial def worker (d : Daemon) (s : DStateT) (cur : Option Job) : IO Unit := do
     -- the candidates planned on it stay valid (C27-R-concurrency: "for a batchless
     -- plan ... keep the store generation unchanged").
     if p.batch.isSome then publishPub d S rows
-    worker d k none
+    worker d k none pend
   | .refuse r k =>
     if let some j := cur then j.answer.resolve (renderB j.rt r)
-    worker d k none
+    worker d k none pend
   | .done r =>
     if let some j := cur then j.answer.resolve (renderB j.rt (r.getD stopResp))
     logD "the store protocol stopped (a system call failed); exiting so the next start recovers"
@@ -1493,6 +1605,7 @@ def serve (args : List String) : IO UInt32 := do
   let tok ← match tokenFile args with
     | some f => pure (some (← IO.FS.readFile f).trimAscii.toString)
     | none => pure none
+  let repairRefusals ← IO.mkRef ({} : Std.HashMap String Nat)
   let load ← Std.Mutex.new ({} : Load)
   let snap ← IO.mkRef (none : Option SnapT)
   let jobs ← Std.CloseableChannel.new (α := Job)
@@ -1514,6 +1627,7 @@ def serve (args : List String) : IO UInt32 := do
   let kept ← IO.mkRef (none : Option PreK)
   let tab ← IO.mkRef (none : Option Mochi.Impl.Fast.TabI)
   let prov := args.contains "--hot"
+  let writeLane := !args.contains "--no-write-lane"
   let child := !args.contains "--plan-in-process"
   -- C27-R-planlane: planning attempts allowed at once. A child is a fork of a
   -- multi-gigabyte process, so this, not `Limits.lands`, is what bounds planning
@@ -1527,8 +1641,8 @@ def serve (args : List String) : IO UInt32 := do
   let fixedPool := flagNat args "--plan-pool"
   let pool ← IO.mkRef (max 1 (fixedPool.getD 1))
   let plan := fun rows kept tab now req S =>
-    Mochi.Remote.TreeGate.guardB req S (mkOfResolveCT prov rows kept tab now req S)
-  let d : Daemon := { L := limitsOf args, tok := tok, load, snap, jobs, attempts, child, pub, nextGen, rowsAt, rowsM, nextAttempt, pool, running, plan, reading, nextId, active, rix, flat, bix, bixg, prov, flags, kept, tab }
+    Mochi.Remote.RepairGate.guardB req S (mkOfResolveCT prov rows kept tab now req S)
+  let d : Daemon := { repairRefusals, L := limitsOf args, tok := tok, load, snap, jobs, attempts, child, pub, nextGen, rowsAt, rowsM, nextAttempt, pool, running, plan, reading, nextId, active, rix, flat, bix, bixg, prov, flags, kept, tab, writeLane }
   let bootStart ← IO.monoMsNow
   let _ ← IO.asTask (prio := .dedicated) do
     let initial ← bootArraysFromFiles
@@ -1565,7 +1679,7 @@ def serve (args : List String) : IO UInt32 := do
   let srv ← TCP.Socket.Server.mk
   srv.bind (.v4 ⟨IPv4Addr.ofParts 127 0 0 1, (parsePort args).toUInt16⟩)
   srv.listen 1024
-  logD s!"ready on 127.0.0.1:{parsePort args} (boot {bootMs} ms; hot paths {if d.prov then "on behind the runtime checkers (--hot)" else "off: provenance not verified"}; planning {if d.child then "in children" else "in process"}, pool {poolWhy}, lands {d.L.lands}, commit serial)"
+  logD s!"ready on 127.0.0.1:{parsePort args} (boot {bootMs} ms; hot paths {if d.prov then "on behind the runtime checkers (--hot)" else "off: provenance not verified"}; planning {if d.child then "in children" else "in process"}, pool {poolWhy}, lands {d.L.lands}, commit serial{if d.writeLane then ", a ready batchless candidate may commit ahead of requests still planning (C27-R-writelane)" else ", strict admission order (--no-write-lane)"})"
   acceptLoop d srv
   unlockStore lock
   return 0
@@ -1816,7 +1930,7 @@ def planFoot (d : Daemon) (S : FootSnapshot) (rows : Option (List (Mochi.ChangeI
         return .ok (.ws server bytes)
       | .ok none => pure ()
     let req := prepareFootReq S job.reqB
-    let plan := fun (_ : Unit) => Mochi.Remote.RdMachine.planGuarded d.prov rows job.now req S
+    let plan := fun (_ : Unit) => Mochi.Remote.RdMachine.planRepaired d.prov rows job.now req S
     let found ← if d.child then planIn d plan else pure none
     let result ← match found with
       | some r => pure r
@@ -1864,7 +1978,7 @@ partial def workerFoot (d : Daemon) (f : FootRuntime) (F : FootOps)
     discard <| performAll p.server
     let rows ← rowsFoot d S
     f.pub.set (some ⟨S,rows⟩)
-    if let some job := cur then job.answer.resolve (renderB job.rt p.reply)
+    if let some job := cur then job.answer.resolve (renderB job.rt (← repairReply d job p))
     workerFoot d f F k none
   | .refuse r k =>
     if let some job := cur then job.answer.resolve (renderB job.rt r)
@@ -2013,6 +2127,7 @@ def newFootDaemon (args : List String) : IO Daemon := do
   let tok ← match tokenFile args with
     | some f => pure (some (← IO.FS.readFile f).trimAscii.toString)
     | none => pure none
+  let repairRefusals ← IO.mkRef ({} : Std.HashMap String Nat)
   let load ← Std.Mutex.new ({} : Load)
   let snap ← IO.mkRef (none : Option SnapT)
   let jobs ← Std.CloseableChannel.new (α := Job)
@@ -2034,6 +2149,7 @@ def newFootDaemon (args : List String) : IO Daemon := do
   let kept ← IO.mkRef (none : Option PreK)
   let tab ← IO.mkRef (none : Option Mochi.Impl.Fast.TabI)
   let prov := args.contains "--hot"
+  let writeLane := !args.contains "--no-write-lane"
   let child := !args.contains "--plan-in-process"
   -- C27-R-planlane: planning attempts allowed at once. A child is a fork of a
   -- multi-gigabyte process, so this, not `Limits.lands`, is what bounds planning
@@ -2047,8 +2163,8 @@ def newFootDaemon (args : List String) : IO Daemon := do
   let fixedPool := flagNat args "--plan-pool"
   let pool ← IO.mkRef (max 1 (fixedPool.getD 1))
   let plan := fun rows kept tab now req S =>
-    Mochi.Remote.TreeGate.guardB req S (mkOfResolveCT prov rows kept tab now req S)
-  let d : Daemon := { L := limitsOf args, tok := tok, load, snap, jobs, attempts, child, pub, nextGen, rowsAt, rowsM, nextAttempt, pool, running, plan, reading, nextId, active, rix, flat, bix, bixg, prov, flags, kept, tab }
+    Mochi.Remote.RepairGate.guardB req S (mkOfResolveCT prov rows kept tab now req S)
+  let d : Daemon := { repairRefusals, L := limitsOf args, tok := tok, load, snap, jobs, attempts, child, pub, nextGen, rowsAt, rowsM, nextAttempt, pool, running, plan, reading, nextId, active, rix, flat, bix, bixg, prov, flags, kept, tab, writeLane }
   return {d with L := limitsForPool args (← pool.get)}
 
 /-- Opt-in mapped daemon. Recovery precedes every mapping, and the store
@@ -2067,12 +2183,12 @@ def serveFoot (args : List String) : IO UInt32 := do
     let objects := Thunk.mk fun _ => om.slice 0 size
     let textIndex ← prepareFootTexts D
     footprintPhase "prepared text index"
-    let reads := Mochi.Foot.preparedStore D textIndex
+    let reads := Mochi.Foot.preparedStoreText D textIndex
     footprintPhase "constructed reader"
     logD s!"footprint metadata main={D.small.main.size} headIs={repr D.small.headIs} textIndex={textIndex.isSome}"
     let d ← newFootDaemon args
     let f : FootRuntime := ⟨← IO.mkRef none⟩
-    let F := Mochi.Remote.RdMachine.opsGuarded d.prov none objects lb reads
+    let F := Mochi.Foot.opsCachedRepaired d.prov none objects lb reads
     let state := Mochi.Remote.RdMachine.ready objects size lb reads
     discard <| IO.asTask (prio := .dedicated) (workerFoot d f F state none)
     while (← f.pub.get).isNone do IO.sleep 20
