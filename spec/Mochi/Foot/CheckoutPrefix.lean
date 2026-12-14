@@ -21,6 +21,33 @@ theorem checkoutItemsTab_eq (tab : Option TabI) {R : Rd} {st : FState}
     checkoutItemsTab tab now json ws R i dir marker = checkoutItemsOnce now json ws R i dir marker := by
   simp only [checkoutItemsTab,checkoutItemsOnce,fileTextsTab_eq tab I hR ht]
   rfl
+/-- One side table and one view per checkout rather than one per conflicted
+file. `readSides R` and `readView R i` each carry whole-store work (the store
+decode and the tree snapshot), and the conflicted branch rebuilt both for every
+file; thunked, so a clean checkout, which never reaches that branch, still pays
+nothing and a conflicted one pays once. -/
+def checkoutItemsShared (tab : Option TabI) (now : Nat) (json : Bool) (ws : String) (R : Rd) (i : Nat) (dir : String)
+    (marker : Base) : List WsNewB.Item :=
+  let tops := (readSnap R i treePath).treeOps.toList
+  let t := lenientTree tops
+  let files := (liveFiles tops t).filter fun (_, p) => !p.contains ".mochi"
+  let prepared := files.map fun x => (x,fileTextsTab tab R i x.1)
+  let tc := treeConflicts tops
+  let conflicted := (prepared.filter fun (x,bs) => bs.isNone || tc.contains x.1).map (·.1.2)
+  let sd := Thunk.mk fun _ => sideData R
+  let side := Thunk.mk fun _ => sidesFrom sd.get R
+  let v := Thunk.mk fun _ => readView R i
+  [.act (.mkdir (dir ++ "/.mochi")), .act (safeWrite (dir ++ "/" ++ createdMark) []),
+   .act (safeWrite (startFile dir) (createdMark ++ "\n").toUTF8.toList)] ++ prepared.flatMap (fun (x,bs) => match bs with
+      | some lines => [.act (mkParent dir x.2), .file (underDir dir x.2) lines]
+      | none => (fileActsV side.get v.get dir x).map .act) ++
+    [.act (safeWrite (baseFile dir) marker.render.toUTF8.toList), .act (safeWrite (readsFile dir) [])] ++
+    (checkoutOut json ws dir marker files.length conflicted).map .act ++ [.act (.exit exitOk)]
+
+@[csimp] theorem checkoutItemsTab_eq_shared : @checkoutItemsTab = @checkoutItemsShared := by
+  funext tab now json ws R i dir marker
+  simp only [checkoutItemsTab, checkoutItemsShared, Thunk.get, sidesFrom_eq]
+
 def wsNewBytesTab (tab : Option TabI) (b : Bytes) (now : Nat) (json : Bool) (n : String) (R : Rd) (i : Nat) : ByteArray :=
   let items := checkoutItemsTab tab now json n R i (wsDir n) (.change i)
   responseB 200 "application/octet-stream"
@@ -51,3 +78,4 @@ theorem wsNewPrefix_eq (tab : Option TabI) (cache : KeyCache) {R : Rd} {st : FSt
   rfl
 #print axioms wsNewPrefix_eq
 end Mochi.Foot.Direct
+#print axioms Mochi.Foot.Direct.checkoutItemsTab_eq_shared

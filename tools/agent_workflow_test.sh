@@ -322,6 +322,45 @@ run $M forge conflicts; code 0; has "$out" '"conflicts":\[\]'
 cd ..
 echo "tree conflict: main unreadable, said loudly, recoverable: ok"
 
+# C27-R-land-on-conflicted-base, option D: the move the refusal already asks for
+# ("move your work to a workspace on a main without them"), done by the client
+# instead of by hand. 604 and 618 did it by hand with a file copy, and 699 is
+# what that costs when the copy and the base marker disagree: fifteen paths
+# already on main were submitted as new files and main stopped flattening.
+# `--from` carries exactly what `workspace status` reports, into a checkout the
+# server based itself, so the landing is the ordinary snapshot against the base
+# it names, and the conflict is left alone.
+mkdir -p "$T/mv/src" && cd "$T/mv"
+printf 'base\n' > src/keep.txt; printf 'a\nb\n' > src/f.txt; printf 'bye\n' > src/gone.txt
+run $M init; run $M snapshot --agent setup src
+for w in a b; do run $M workspace new $w --base 1; code 0; done
+printf 'a1\nb\n' > ws/a/f.txt; run $M land a; code 0
+printf 'a2\nb\n' > ws/b/f.txt; run $M land b; code 3
+run $M conflicts; code 4; has "$out" "conflicted file: f.txt"
+# the agent's work, on a base that already carries the conflict
+run $M workspace new mine --base head; code 0
+printf 'MY EDIT\n' > ws/mine/keep.txt
+printf 'my new file\n' > ws/mine/added.txt
+rm ws/mine/gone.txt
+run $M land mine --json; code 1; has "$out" "landing refused: your base has conflicts"
+# the move: one command, nothing copied by hand
+run $M workspace new fresh --base 1 --from mine; code 0
+has "$out" "carried 2 changed or added and 1 removed path(s) from mine into fresh"
+# nothing dropped: every kind of edit arrived
+[ "$(cat ws/fresh/keep.txt)" = "MY EDIT" ] || fail "the move dropped the edit to keep.txt"
+[ "$(cat ws/fresh/added.txt)" = "my new file" ] || fail "the move dropped the added file"
+[ ! -e ws/fresh/gone.txt ] || fail "the move did not carry the removal of gone.txt"
+[ "$(cat ws/fresh/f.txt)" = "a
+b" ] || fail "the move carried something it should not have: f.txt is not the agent's edit"
+run $M land fresh; code 0
+[ "$($M show keep.txt)" = "MY EDIT" ] || fail "keep.txt did not land"
+[ "$($M show added.txt)" = "my new file" ] || fail "added.txt did not land"
+run $M show gone.txt; code 1                      # the removal landed
+# and the conflict is exactly where it was: open, untouched, both sides
+run $M conflicts; code 4; has "$out" "conflicted file: f.txt"
+cd ..
+echo "move to a clean base: every edit carried, nothing else, the conflict untouched: ok"
+
 # self-contained reports and `mochi refresh` (a fresh repository)
 mkdir -p "$T/rf/src" && cd "$T/rf"
 printf 'def a():\n    return 1\n\n\ndef b():\n    return 2\n' > src/lib.py

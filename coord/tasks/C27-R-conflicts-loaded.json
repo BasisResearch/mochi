@@ -1,0 +1,20 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-conflicts-loaded",
+  "title": "mochi conflicts in loaded mode: 16.4 s to 2.3 s already, by 906; the remaining 2.3 s is the shared source terms, rebuilt per request",
+  "owner": "itemsc",
+  "state": "active",
+  "blocked_on": "",
+  "dep": [
+   "C27-R-itemscost-step3"
+  ],
+  "crit": false,
+  "done_when": "mochi conflicts in loaded mode with --hot, on a fixture that has flagged rows, is measured, and the remaining per-request cost is either removed with a proved equal replacement or recorded with what removing it would take.",
+  "detail": "itemsc 2026-12-13, taken at the lead's direction (conflicts measured 24 s on the old scoreboard and 63 s under mapped mode; gates owns mapped, this item is loaded -- which is what tools/site/mochid/mochid.service runs: `mochid serve --port 7878 --token-file ... --hot`, loaded being the default and mapped opt-in via --footprint). FIRST RESULT, AND IT CHANGES THE PRIORITY: 906 already did most of this. `mochi conflicts` is `conflictsActsT rows json st`, and `itemsT rows st` is the whole of its work (Hot/Flags.lean), so it is the itemsC path 858/883/906 fixed. Measured end to end in production configuration -- a private copy of ~/c27s4/prod (664 landings, 97 FLAGGED), `mochid flags-table` first as the service does, then `mochid serve --hot`, client `mochi conflicts --remote`, two binaries alternated three passes each, each arm's minimum, load recorded: BEFORE 906 16,437 ms, AFTER 906 2,319 ms, both printing the identical 27 lines and exit 4. The before arm is ws/itemsc-base at 881, so it carries 858 and 883 and differs from the after arm only in 906. FIXTURE NOTE for whoever reruns this: the pinned Cove copy the scoreboard used has 0 FLAGGED rows of 16,894 landings, so conflicts on it is 14 ms and measures nothing about the per-row work; it also costs 380 s to build its flags table and 52 s to boot. ~/c27s4/prod is the fixture that exercises it. Two harness traps cost me a run each: `mochi conflicts` needs the token, so a bench daemon must be given the client's own token or every timing is a 15 ms 401; and a probe that does not import Mochi.Hot.ItemsC does not get the @[csimp] chain, so it measures the spec-level `items` instead -- mine ran 20 minutes on the wrong code, and the spec-level `flagTab` takes over 890 s on this store where the daemon's own `loadRowsHashB` takes 34 s. WHERE THE REMAINING 2.3 s IS, timed on the loaded state with the 97 real rows: `Repo.conflicts src` 784 ms, `droppedHW src` 531 ms, `treeConflicts src.tree` 311 ms, `Repo.files src` 56 ms, `S.map wsOf` 104 ms -- about 1.79 s of shared source terms, leaving roughly 0.5 s for the rows and the request itself. Every one of them returns EMPTY on this store (no conflicted files, no dropped edits, no tree conflicts) and every one is rebuilt on each request, although they depend only on the store state, which changes only when a landing does. NEXT, and why it is not already landed: the hot variants exist and are proved -- `BlameF.conflictsF_eq : conflictsF st = Repo.conflicts (Thin.srcOfT st)`, and `droppedH` on `LogF.srcH st` measured 0 ms against 307 ms on `srcWith st S`. But `itemsWithY` takes `S` as a parameter and `itemsWithV_eq_Y` is general over `S`, so `conflictsF st` cannot be substituted inside it. The substitution has to be a new layer above `itemsW` -- which has no `@[csimp]` yet, only `itemsW_eq` -- taking the conflicts and the dropped edits as arguments. Contained, worth about 1.6 s of the 2.3 s, and the next thing I do unless the lead redirects.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "",
+  "ord": 2260
+ }
+]

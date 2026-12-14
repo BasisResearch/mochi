@@ -27,6 +27,10 @@ def main() -> None:
     p.add_argument('--time', required=True, type=Path)
     p.add_argument('--expect-control', action='store_true',
                    help='also force curl Expect: 100-continue on an otherwise identical status')
+    p.add_argument('--status-samples', type=int, default=1)
+    p.add_argument('--status-only', action='store_true')
+    p.add_argument('--status-lifecycle', action='store_true')
+    p.add_argument('--clone', action='store_true', help='force default full-history clone, verify both store files')
     a = p.parse_args()
     cli, daemon, seed, out = (x.resolve() for x in (a.mochi, a.mochid, a.seed, a.out))
     if out.exists() or seed == out or seed in out.parents:
@@ -92,8 +96,8 @@ os.execv(''' + repr(curl) + r''', [''' + repr(curl) + r''', "--write-out", metri
                 env['C27_READ_TIMING'] = str(timing)
                 tick = time.perf_counter_ns()
                 with stdout.open('wb') as so, stderr.open('wb') as se:
-                    r = subprocess.run([str(a.time), '-f', '%M\n%U\n%S', '-o', str(rss), str(cli),
-                                        *args, '--remote', url], cwd=out/'client', env=env,
+                    command = [str(cli), *args] + ([] if args[0] == 'clone' else ['--remote', url])
+                    r = subprocess.run([str(a.time), '-f', '%M\n%U\n%S', '-o', str(rss), *command], cwd=out/'client', env=env,
                                        stdout=so, stderr=se, timeout=180)
                 usage = rss.read_text().splitlines()[-3:]
                 row = {'name': label, 'command': args, 'seconds': (time.perf_counter_ns()-tick)/1e9,
@@ -107,12 +111,17 @@ os.execv(''' + repr(curl) + r''', [''' + repr(curl) + r''', "--write-out", metri
                     raise RuntimeError(f'{label} failed; inspect its stderr')
                 return stdout
             run('setup', ['workspace', 'new', 'baseline', '--base', 'head', '--json'])
-            run('show', ['show', 'spec/Mochi/Impl/Agent/Cli.lean'])
-            run('log', ['log', '-n', '20'])
-            run('diff', ['show', '795'])
+            if not a.status_only:
+                run('show', ['show', 'spec/Mochi/Impl/Agent/Cli.lean'])
+                run('log', ['log', '-n', '20'])
+                run('diff', ['show', '795'])
             s = run('status', ['workspace', 'status', 'baseline', '--json'])
             if not json.loads(s.read_text())['clean']:
                 raise RuntimeError('clean status did not say clean')
+            for sample in range(1, a.status_samples):
+                r = run(f'status-{sample}', ['workspace', 'status', 'baseline', '--json'])
+                if r.read_bytes() != s.read_bytes():
+                    raise RuntimeError('repeated status changed the answer')
             if a.expect_control:
                 env['C27_EXPECT_CONTROL'] = '1'
                 control = run('status-expect-control', ['workspace', 'status', 'baseline', '--json'])
@@ -130,9 +139,35 @@ os.execv(''' + repr(curl) + r''', [''' + repr(curl) + r''', "--write-out", metri
             parsed = json.loads(s.read_text())
             if parsed['clean'] or 'README.md' not in parsed['changed'] or 'docs/agent-skill.md' not in parsed['removed']:
                 raise RuntimeError('dirty status lost an edit or removal')
+            for sample in range(1, a.status_samples):
+                r = run(f'status-dirty-{sample}', ['workspace', 'status', 'baseline', '--json'])
+                if r.read_bytes() != s.read_bytes():
+                    raise RuntimeError('repeated dirty status changed the answer')
+            if a.status_lifecycle:
+                run('land', ['land', '--agent', 'status-check', '--intent', 'private status lifecycle', 'baseline', '--json'])
+                for sample in range(a.status_samples):
+                    r = run(f'status-after-land-{sample}', ['workspace', 'status', 'baseline', '--json'])
+                    if not json.loads(r.read_text())['clean']:
+                        raise RuntimeError('post-land status was not clean')
+                run('peer-setup', ['workspace', 'new', 'peer', '--base', 'head', '--json'])
+                (out/'client/ws/peer/status-peer.txt').write_text('private peer edit\n')
+                run('peer-land', ['land', '--agent', 'peer', '--intent', 'private peer edit', 'peer', '--json'])
+                run('refresh', ['refresh', 'baseline', '--json'])
+                for sample in range(a.status_samples):
+                    r = run(f'status-after-refresh-{sample}', ['workspace', 'status', 'baseline', '--json'])
+                    if not json.loads(r.read_text())['clean']:
+                        raise RuntimeError('post-refresh status was not clean')
+            if a.clone:
+                run('clone', ['clone', url, 'full-clone'])
+                copied = {n: digest(out/'client/full-clone/.mochi'/n) for n in ('objects', 'log')}
+                if copied != result['seed_sha256']:
+                    raise RuntimeError('full clone changed canonical store bytes')
+                result['clone_store_sha256'] = copied
             result['final_sha256'] = {n: digest(out/'store/.mochi'/n) for n in ('objects', 'log')}
-            if result['final_sha256'] != result['seed_sha256']:
+            if not a.status_lifecycle and result['final_sha256'] != result['seed_sha256']:
                 raise RuntimeError('read altered the store')
+            if {n: digest(seed/'.mochi'/n) for n in ('objects', 'log')} != result['seed_sha256']:
+                raise RuntimeError('modified the read-only seed')
             result['ok'] = True
         finally:
             try:

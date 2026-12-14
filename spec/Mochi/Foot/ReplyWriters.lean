@@ -71,6 +71,30 @@ theorem sidesCached_eq (R : Rd) (f : Nat) : sidesCached R f = sidesW R f := by
   funext R f
   exact (sidesCached_eq R f).symm
 
+/-- The whole-store part of a side read, as data. `reportHunks` asks for sides
+once per conflicted key and each call rebuilt the dep-edge list (`edges`, a
+whole-store decode) and the main id list, then built a `View` per side whose
+tree field is eager and costs a tree snapshot. Lean eta-expands a definition
+whose body is a lambda, so this has to travel as a parameter rather than a `let`
+above the inode argument (`decodedCache`/`decodedReader` do the same). -/
+structure SidesData where
+  edges : List (ChangeId × ChangeId)
+  mainIds : List ChangeId
+  fuel : Nat
+
+@[noinline] def sidesData (R : Rd) : SidesData :=
+  ⟨edges R, R.main.toList, R.storeOrder.size + 1⟩
+
+@[noinline] def sidesOf (sd : SidesData) (R : Rd) (f : Nat) : List (ChangeId × Bytes) :=
+  let ws := ((writerChanges R (fileKey f)).filter fun c => decide (c.id ∈ sd.mainIds)).map (·.id)
+  let top := topWritersF sd.edges sd.fuel ws
+  top.filterMap fun i => ((view R (some i)).lines f).map fun ls => (i, joinLines (ls.map (·.2)))
+
+theorem sidesOf_eq (R : Rd) : sidesOf (sidesData R) R = sidesCached R := by
+  funext f
+  simp only [sidesOf, sidesData, sidesCached]
+  rfl
+
 def reportHunksW (R : Rd) (src : Mochi.Forge.Repo.Src) (c : Change Mochi.Impl.R) (r : Report) :
     List (List String × String) × List (List String × ChangeId × String) :=
   let wv := view R (some c.id)
@@ -120,6 +144,39 @@ def reportHunksWM (R : Rd) (src : Mochi.Forge.Repo.Src) (c : Change Mochi.Impl.R
     | _, _ => []
   (changed, sideH)
 
+/-- `reportHunksWM` with the whole-store side data bound once for the whole
+report instead of rebuilt for each conflicted key. Thunked, so a report with no
+conflicted file still pays nothing. -/
+def reportHunksShared (R : Rd) (src : Mochi.Forge.Repo.Src) (c : Change Mochi.Impl.R) (r : Report) :
+    List (List String × String) × List (List String × ChangeId × String) :=
+  let wv := view R (some c.id)
+  let wc := lazyCache (Thunk.mk fun _ => wv)
+  let hc := lazyCache (Thunk.mk fun _ => view R none)
+  let sdd := Thunk.mk fun _ => sidesData R
+  let confPaths := (r.conflicts.filterMap (keyPath src)).eraseDups
+  let stalePaths := ((r.staleBy.flatMap (·.2)).filterMap (keyPath src)).eraseDups.filter (· ∉ confPaths)
+  let changed := stalePaths.filterMap fun p => do
+    let a ← wc.lookup p
+    let b ← hc.lookup p
+    if a == b then none else some (p, Report.hunks a b)
+  let sideH := r.conflicts.flatMap fun k => match k, keyPath src k with
+    | ["f", n], some p => match n.toNat? with
+      | some f =>
+        let sd := sidesOf sdd.get R f
+        let own := match sd.find? (·.1 == c.id) with
+          | some (_, b) => some (splitLines b)
+          | none => wc.lookup p
+        match own with
+        | some a => (sd.filter (·.1 != c.id)).map fun (i, b) => (p, i, Report.hunks a (splitLines b))
+        | none => []
+      | none => []
+    | _, _ => []
+  (changed, sideH)
+
+@[csimp] theorem reportHunksWM_eq_shared : @reportHunksWM = @reportHunksShared := by
+  funext R src c r
+  simp only [reportHunksWM, reportHunksShared, Thunk.get, sidesOf_eq, sidesW_eq_cached]
+
 @[csimp] theorem reportHunksW_eq_M : @reportHunksW = @reportHunksWM := by
   funext R src c r
   unfold reportHunksWM
@@ -144,3 +201,5 @@ theorem reportHunksW_src_eq {R2 : Rd} {st : FState} (h : R2.Agrees st) (I : st.I
   exact reportHunksScan_src_eq h I c r
 
 end Mochi.Foot.ReplyRd
+#print axioms Mochi.Foot.ReplyRd.sidesOf_eq
+#print axioms Mochi.Foot.ReplyRd.reportHunksWM_eq_shared

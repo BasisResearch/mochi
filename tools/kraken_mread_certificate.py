@@ -18,6 +18,8 @@ REPORTS = ["image_size", "image_storage"] + [
                    "witness_loaded", "refines_loaded", "refines_safe_loaded",
                    "refines_witness_loaded", "reject_symbol", "reject_load", "reject_byte")
 ]
+REPORTS += ["cell_helper_target", "cell_full_refines_loaded", "cell_full_safe_loaded",
+            "cell_full_witness_loaded"]
 
 
 def execution_lines(names, parameters, arguments, post, steps, base, body):
@@ -113,6 +115,65 @@ def symbol_lines(stem, hint, program_count, data):
     return lines
 
 
+def full_cell_certificate_lines(hints):
+    cell = hints["cell.part.0"]
+    word = hints["rd_u64.part.0.isra.0"]
+    cell_placement = cell["placement"]
+    word_placement = word["placement"]
+    if cell_placement[4:7] != word_placement[4:7]:
+        raise ValueError("expected the cell and word helpers in the same text section")
+    cell_pc = f"(Int64.ofNat (bias+{cell_placement[1]}))"
+    word_pc = f"(Int64.ofNat (bias+{word_placement[1]}))"
+    post = "(U8Result d (Mochi.Disk.R2.Read.cell bytes d.regs.rsi.toNat).toUInt64)"
+    parameters = [
+        "    (bytes : ByteArray) (bias : Nat) (d : MachineData) (stop : Int64) (payload : UInt64)",
+        "    (mapped : MappedBuffer d.dmem d.regs.rdi payload bytes)",
+        f"    (text : TextLoaded image {cell_placement[4]} {cell_placement[5]} {cell_placement[6]} bias d.dmem)",
+        "    (outside : ∀ offset : Nat, offset ∈ [0,4,8,10,18,22,25,27,30,32,34] →",
+        f"      {cell_pc}+.ofNat offset ≠ stop)",
+        f"    (helperOutside : {word_pc} ≠ stop ∧ {word_pc}+4 ≠ stop)",
+        "    (guard : d.regs.rsi.toNat ≤ (2^64-1-16)/8)",
+        "    (returnWord : Mem.loadInt d.dmem d.regs.rsp.toBitVec 8=some stop.toInt)",
+    ]
+    lines = [
+        "theorem cell_helper_target (bias : Nat) :",
+        f"    {word_pc}={cell_pc}+Int64.ofInt (-16) := by",
+        f"  have target : Int64.ofNat {word_placement[1]}=Int64.ofNat {cell_placement[1]}+Int64.ofInt (-16) := by decide",
+        "  simpa only [Int64.ofNat_add,Int64.add_assoc] using",
+        "    congrArg (fun address : Int64 => Int64.ofNat bias+address) target",
+        "theorem cell_full_refines_loaded", *parameters,
+        f"    : returns stop {post} 11 ⟨d,{cell_pc}⟩ := by",
+    ]
+    for stem, hint, placement, length, constant, pc in [
+        ("cell", cell, cell_placement, 35, "cellPartBytes", cell_pc),
+        ("word", word, word_placement, 5, "readWordBytes", word_pc),
+    ]:
+        symbol = SYMBOLS[stem][0]
+        name = str(list(symbol.encode("ascii")))
+        record = "⟨" + ",".join(map(str, placement)) + "⟩"
+        indexes = f"{hint['symtab']} {hint['symbol']} {hint['load']}"
+        lines += [
+            f"  have loaded_{stem} := symbol_prefix_loaded image {name} {indexes} {record} bias {length}",
+            f"    d.dmem {stem}_placement text (by decide)",
+            f"  have code_{stem} : BytesAt d.dmem {pc}.toBitVec {constant} := by",
+            f"    simpa only [Int64.toBitVec_ofNat',{stem}_code] using loaded_{stem}",
+        ]
+    application = "bytes bias d stop payload mapped text outside helperOutside guard returnWord"
+    lines += [
+        f"  exact cell_part_refines bytes d payload mapped {cell_pc} stop {word_pc} code_cell code_word",
+        "    (cell_helper_target bias) outside helperOutside guard returnWord",
+        "theorem cell_full_safe_loaded", *parameters,
+        f"    : ∀ count, safeForWith step stop count ⟨d,{cell_pc}⟩ := by",
+        f"  exact returns_safeFor stop {post} 11 ⟨d,{cell_pc}⟩",
+        f"    (cell_full_refines_loaded {application})",
+        "theorem cell_full_witness_loaded", *parameters,
+        f"    : ∃ final, final.pc=stop ∧ {post} final := by",
+        f"  exact returns_witness stop {post} 11 ⟨d,{cell_pc}⟩",
+        f"    (cell_full_refines_loaded {application})",
+    ]
+    return lines
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("elf", type=Path)
@@ -126,13 +187,14 @@ def main():
         "namespace Mochi.Machine.Mread.Artifact",
         "open Mochi.Machine.Mmap Mochi.Machine.Mmap.Elf",
         "set_option maxRecDepth 32768", "set_option maxHeartbeats 2000000",
-        "attribute [local irreducible] returns safeForWith",
+        "attribute [local irreducible] returns returnsWith safeForWith",
         f"noncomputable def image : Input := elfInput({json.dumps(str(image))})",
         f"theorem image_size : image.size={len(data)} := rfl",
         "theorem image_storage : image.Valid := by constructor <;> decide",
     ]
     for stem, (symbol, _, _) in SYMBOLS.items():
         lines += symbol_lines(stem, hints[symbol], program_count, data)
+    lines += full_cell_certificate_lines(hints)
     lines += ["end Mochi.Machine.Mread.Artifact", ""]
     lines += ["#print axioms Mochi.Machine.Mread.Artifact." + name for name in REPORTS]
     args.output.write_text("\n".join(lines) + "\n")

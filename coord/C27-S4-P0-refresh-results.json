@@ -1,0 +1,158 @@
+{
+  "base": 938,
+  "sha256": "e88b21a4dab2168ecf1678a081b5481cb41b410c5a2a2eafb89157a5cce1070b",
+  "case": "refresh stale16894 on head16895; cold no .mochi-flags; same frozen binary, store, pinned f782 client;boot excluded",
+  "loaded": {
+    "seconds": 245.158,
+    "exit": 0,
+    "complete": true,
+    "profiled_diagnostic": false,
+    "profiles": [],
+    "parent_peak_kB": 9294424,
+    "child_peak_kB": 7653320
+  },
+  "mapped": {
+    "seconds": 29.788,
+    "exit": 0,
+    "complete": true,
+    "profiled_diagnostic": false,
+    "profiles": [],
+    "parent_peak_kB": 929316,
+    "child_peak_kB": 2547512
+  },
+  "comparison": {
+    "workspace_store_checks_per_arm": 1275,
+    "mismatches": 0,
+    "client_output_checks": 2,
+    "client_output_mismatches": 0,
+    "full_wire_reply_comparison": false
+  },
+  "limits": "Shared host single pair. Includes separate loaded cold-flags replay; does not establish warm refresh ratio or default readiness.",
+  "ratio": 0.1215,
+  "fresh_head_gate": {
+    "base": 948,
+    "binary_sha256": "501ebbe778a2240bcdf05d449995aae55ac6caa32bfcbbefec7089a64138274b",
+    "native_jobs": 1202,
+    "axiom_capstones": 74,
+    "statement_gate": {
+      "theorems_added": 130,
+      "theorems": 8012,
+      "statements_changed": 0,
+      "spec_defs_changed": 0,
+      "spec_defs": 173,
+      "ok": true,
+      "meaning_exact": true,
+      "meaning_changed": 0,
+      "approved_changed": 0
+    },
+    "text_found": 0,
+    "tcb_entries": 74,
+    "tcb_files": 92,
+    "integrations": [
+      {
+        "mode": "default",
+        "test": "remote",
+        "exit": 0,
+        "seconds": 9.422
+      },
+      {
+        "mode": "default",
+        "test": "retry",
+        "exit": 0,
+        "seconds": 1.447
+      },
+      {
+        "mode": "default",
+        "test": "crash60",
+        "exit": 0,
+        "seconds": 10.483
+      },
+      {
+        "mode": "default",
+        "test": "limits",
+        "exit": 0,
+        "seconds": 16.852
+      },
+      {
+        "mode": "footprint",
+        "test": "remote",
+        "exit": 0,
+        "seconds": 99.026
+      },
+      {
+        "mode": "footprint",
+        "test": "retry",
+        "exit": 0,
+        "seconds": 1.602
+      },
+      {
+        "mode": "footprint",
+        "test": "crash60",
+        "exit": 0,
+        "seconds": 11.067
+      },
+      {
+        "mode": "footprint",
+        "test": "limits",
+        "exit": 0,
+        "seconds": 46.931
+      },
+      {
+        "mode": "default-hot",
+        "test": "remote",
+        "exit": 0,
+        "seconds": 9.43
+      },
+      {
+        "mode": "default-hot",
+        "test": "retry",
+        "exit": 0,
+        "seconds": 1.445
+      },
+      {
+        "mode": "default-hot",
+        "test": "crash60",
+        "exit": 0,
+        "seconds": 10.288
+      },
+      {
+        "mode": "default-hot",
+        "test": "limits",
+        "exit": 0,
+        "seconds": 16.262
+      },
+      {
+        "mode": "footprint-hot",
+        "test": "remote",
+        "exit": 0,
+        "seconds": 99.191
+      },
+      {
+        "mode": "footprint-hot",
+        "test": "retry",
+        "exit": 0,
+        "seconds": 1.549
+      },
+      {
+        "mode": "footprint-hot",
+        "test": "crash60",
+        "exit": 0,
+        "seconds": 10.846
+      },
+      {
+        "mode": "footprint-hot",
+        "test": "limits",
+        "exit": 0,
+        "seconds": 52.8
+      }
+    ],
+    "note": "938 timing binary is separate from this fresh948 rebuild; all newer peer sources retained.",
+    "refreshed_to": 952,
+    "gated_source_changes_after_refresh": 0,
+    "refresh_runtime": {
+      "checks": 36,
+      "mismatches": 0
+    },
+    "board_items": 249
+  }
+}

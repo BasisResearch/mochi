@@ -1,5 +1,6 @@
 import Mochi.Remote.HeadCkW
 import Mochi.Remote.StatusInput
+import Mochi.Remote.StatusRefs
 import Mochi.Forge.DiffDiskM
 import Mochi.Forge.HeadDiskRun
 import Mochi.Forge.HistDisk
@@ -25,6 +26,7 @@ import Mochi.Forge.Fast
 import Mochi.Shell.Store
 import Mochi.Shell.Disk
 import Mochi.Remote.PullClientB
+import Mochi.Remote.PullHash
 import Mochi.Shell.PullStore
 import Mochi.Remote.Server
 import Mochi.Remote.ReqB
@@ -1018,14 +1020,160 @@ def performAllB (acts : List Mochi.Remote.ActionB) : IO Bool := do
   for a in acts do ok := (← performB a) && ok
   return ok
 
-/-- `mochi CMD --remote URL`: the agent command on the remote's store. -/
+/-- A canonical dictionary learned from the remote, never from hashes or the
+working tree. It can outlive its base marker: numbered changes are immutable.
+The URL prevents accidentally reusing another repository's dictionary. -/
+def readStatusRoot (url ws : String) : IO (Option (Nat × Mochi.Impl.Fast.WorkspaceB)) := do
+  let f : System.FilePath := Mochi.Impl.Agent.wsDir ws ++ "/.mochi/status-basis"
+  try
+    if (← f.metadata).byteSize > 128 * 1024 * 1024 then return none
+    let some (u, n, fs) := Mochi.Remote.StatusRefs.cacheB.decode (← IO.FS.readBinFile f) | return none
+    if u != url then return none
+    return some (n, fs)
+  catch _ => return none
+
+def readStatusBasis (url ws : String) : IO (Option (Nat × Mochi.Impl.Fast.WorkspaceB)) := do
+  let some (origin, fs) ← readStatusRoot url ws | return none
+  try
+    let f : System.FilePath := Mochi.Impl.Agent.wsDir ws ++ "/.mochi/status-tip"
+    if (← f.metadata).byteSize > 1048576 then return some (origin, fs)
+    let some (u, k, n, refs) := Mochi.Remote.StatusRefs.tipB.decode (← IO.FS.readBinFile f)
+      | return some (origin, fs)
+    if u != url || k != origin then return some (origin, fs)
+    let some current := Mochi.Remote.StatusRefs.unpack fs refs | return some (origin, fs)
+    return some (n, current)
+  catch _ => return some (origin, fs)
+
+def writeStatusBasis (url ws : String) (n : Nat) (fs : Mochi.Impl.Fast.WorkspaceB) : IO Unit := do
+  let b := Mochi.Remote.StatusRefs.encode Mochi.Remote.StatusRefs.cacheB (url, n, fs)
+  if b.size > 128 * 1024 * 1024 then return
+  try Mochi.Shell.Cas.writeAtomic (Mochi.Impl.Agent.wsDir ws ++ "/.mochi/status-basis") b
+  catch _ => pure () -- an optional helper; failure keeps the exact old fallback
+
+/-- Keep the full dictionary immutable. A new numbered baseline normally
+changes only a few files; persisting its small exact overlay avoids rewriting
+21 MB on the first status after every land/refresh. -/
+def writeStatusTip (url ws : String) (n : Nat) (fs : Mochi.Impl.Fast.WorkspaceB) : IO Unit := do
+  let some (origin, base) ← readStatusRoot url ws | return
+  let tip := (url, origin, n, Mochi.Remote.StatusRefs.pack base fs)
+  let b := Mochi.Remote.StatusRefs.encode Mochi.Remote.StatusRefs.tipB tip
+  if b.size > 1048576 then return
+  try Mochi.Shell.Cas.writeAtomic (Mochi.Impl.Agent.wsDir ws ++ "/.mochi/status-tip") b
+  catch _ => pure ()
+
+/-- New workspaces learn their dictionary from a canonical server read. We do
+not infer canonicality from checkout filenames, timestamps or conflict output. -/
+def primeStatusBasis (url ws : String) : IO Unit := do
+  let b ← readArr (Mochi.Impl.Agent.baseFile (Mochi.Impl.Agent.wsDir ws))
+  let some (.change n) := Mochi.Impl.Agent.Base.parse b.toList | return
+  let base := if url.endsWith "/" then (url.dropEnd 1).toString else url
+  if let .ok b ← forgeGetB s!"{base}/api/cli/basis/{n}" then
+    if let some (k, fs) := Mochi.Remote.StatusRefs.basisB.decode b then
+      if k == n then writeStatusBasis url ws n fs
+
+/-- Unsupported transports, malformed metadata and unavailable canonical bases
+fall back to the unchanged agent request. Status is read-only, so retrying
+cannot duplicate a write. The returned body is the original response body. -/
+def postStatusRefs (url ws : String) (j : Bool) (inp : Mochi.Remote.InputB) :
+    IO (Option ByteArray) := do
+  let some (.change n) := Mochi.Impl.Agent.Base.parse inp.base.toList | return none
+  -- Discover the feature with a bounded GET before uploading any file bytes.
+  -- An older/mapped server can reject it cheaply; never send two full trees.
+  let mut cached ← readStatusBasis url ws
+  if cached.isNone then
+    primeStatusBasis url ws
+    cached ← readStatusBasis url ws
+  if cached.isNone then return none
+  let (k, fs) := cached.getD (n, [])
+  let req := (ws, j, n, k, Mochi.Remote.StatusRefs.pack fs inp.files)
+  let base := if url.endsWith "/" then (url.dropEnd 1).toString else url
+  let .ok raw ← httpPost (base ++ "/api/cli/status")
+      (Mochi.Remote.StatusRefs.encode Mochi.Remote.StatusRefs.requestB req) | return none
+  let some (body, hint) := Mochi.Remote.StatusRefs.envelopeB.decode raw | return none
+  if let some (m, refs) := hint then
+    if m == n && cached.map (·.1) != some n then
+      if let some canonical := Mochi.Remote.StatusRefs.unpack inp.files refs then
+        writeStatusTip url ws n canonical
+  return some body
+
+/-! ## Carrying a workspace's edits to another base (C27-R-land-on-conflicted-base, option D)
+
+When an open conflict on main refuses a landing, the refusal's own advice is to
+"move your work to a workspace on a main without them", and that is what changes
+604 and 618 did -- by hand, with a file copy. 699 is what that costs when the
+copy and the base marker disagree: fifteen paths already on main were submitted
+as new files, main stopped flattening, and every path on it became unreadable.
+
+`workspace new WS --base N --from OLD` does the move instead of the agent. The
+new workspace is a normal checkout, so the server writes its base marker and the
+file identities that go with it; then exactly the paths `workspace status OLD`
+reports -- `M` and `A` carried over, `D` removed -- are applied on top. Nothing
+is copied that the agent did not change, and no marker is written by hand, so
+the snapshot that lands it is the ordinary proved one against the base it names.
+-/
+
+/-- `--from WS`, taken out of the arguments before `parseA` sees them. -/
+def takeFrom : List String → Option String × List String
+  | "--from" :: ws :: rest => (some ws, rest)
+  | a :: rest => let (f, r) := takeFrom rest; (f, a :: r)
+  | [] => (none, [])
+
+/-- `workspace status WS`'s printed text, read rather than printed. -/
+def statusText (url? : Option String) (ws : String) : IO String := do
+  let cmd := Mochi.Impl.Agent.ACmd.status ws false
+  let acts : List Mochi.Impl.Cli.Action ← match url? with
+    | some url =>
+      let inp ← statusInputB ws
+      match ← httpPost (Mochi.Remote.endpoint url) (Mochi.Remote.encodeAgentB cmd inp) with
+      | .error _ => pure []
+      | .ok b => pure ((Mochi.Remote.clientActsB cmd (Mochi.Remote.decodeRespB b)).map
+          Mochi.Remote.ActionB.toAction)
+    | none =>
+      -- the store's own files: `runStore` reads them through `runProc` when the
+      -- store is not busy, and `readLockFree` answers only when it is
+      let inp ← agentInput cmd
+      let co ← readArr objFile
+      let cl ← readArr logFile
+      pure (Mochi.Impl.Agent.runARW cmd inp co.toList cl.toList)
+  return String.join (acts.filterMap fun a => match a with
+    | .out bs => String.fromUTF8? ⟨bs.toArray⟩
+    | _ => none)
+
+/-- Apply `OLD`'s edits to `NEW`: the paths `status` marks `M` or `A` are copied,
+the ones it marks `D` are removed. Returns how many of each. -/
+def carryEdits (oldWs newWs : String) (text : String) : IO (Nat × Nat) := do
+  let mut copied := 0
+  let mut removed := 0
+  for l in text.splitOn "\n" do
+    let under (ws : String) (p : String) : System.FilePath :=
+      (Mochi.Impl.Agent.wsDir ws : System.FilePath) / (p : System.FilePath)
+    if l.startsWith "  M " || l.startsWith "  A " then
+      let p := (l.drop 4).toString
+      let src := under oldWs p
+      if ← pathExistsR src then
+        let dst := under newWs p
+        if let some d := dst.parent then IO.FS.createDirAll d
+        IO.FS.writeBinFile dst (← retryIntr (IO.FS.readBinFile src))
+        copied := copied + 1
+    else if l.startsWith "  D " then
+      let dst := under newWs (l.drop 4).toString
+      if ← pathExistsR dst then
+        try IO.FS.removeFile dst; removed := removed + 1 catch _ => pure ()
+  return (copied, removed)
+
 def remoteAgent (url : String) (cmd : Mochi.Impl.Agent.ACmd) (showAll : Bool := false) : IO UInt32 := do
   -- C31-G5: files as byte arrays and the request written into one buffer
   -- (`encodeAgentB_eq`: the bytes of `encodeReq (.agent cmd inp.toInput)`)
   let inp ← match cmd with
     | .status ws _ => statusInputB ws
     | _ => agentInputB cmd
-  match ← httpPost (Mochi.Remote.endpoint url) (Mochi.Remote.encodeAgentB cmd inp) with
+  let compact ← match cmd with
+    | .status ws j => postStatusRefs url ws j inp
+    | _ => pure none
+  let reply ← match compact with
+    | some b => pure (.ok b)
+    | none => httpPost (Mochi.Remote.endpoint url) (Mochi.Remote.encodeAgentB cmd inp)
+  match reply with
   | .error e => (← IO.getStderr).putStr e; return 1
   | .ok b =>
     if let some c ← refusedOld url b then return c
@@ -1043,6 +1191,8 @@ def remoteAgent (url : String) (cmd : Mochi.Impl.Agent.ACmd) (showAll : Bool := 
     -- (`exitOfB_eq`: `codeOf` of the same actions)
     let codeA : UInt32 := if hide then codeOf acts ok else
       match Mochi.Remote.exitOfB msB with | some n => n.toUInt32 | none => if ok then 0 else 1
+    if ok && codeA == 0 then
+      if let .wsNew ws .. := cmd then primeStatusBasis url ws
     let h := timeCapHint b
     unless h.isEmpty do (← IO.getStderr).putStr h
     -- C31-G9: a resolve whose items stay open (exit 5) said only "flags: clean" in text
@@ -1266,6 +1416,10 @@ def workspaceRemote (cmd : Mochi.Impl.Agent.ACmd) : IO (Option String) := do
   return (← IO.getEnv "MOCHI_REMOTE").filter (!·.isEmpty)
 
 def run (args : List String) : IO UInt32 := do
+  -- `--from OLD` on `workspace new`: carry OLD's edits into the new workspace
+  -- (C27-R-land-on-conflicted-base, option D). Taken out here so that `parseA`
+  -- sees the command it already knows.
+  let (fromWs, args) := takeFrom args
   -- remote commands (C18)
   match args with
   | ["clone", "--head", url] => return ← cloneHead url "."
@@ -1322,13 +1476,24 @@ def run (args : List String) : IO UInt32 := do
       let d : System.FilePath := (Mochi.Impl.Agent.wsDir n : System.FilePath) / mochiDir
       if code == 0 && (← isDirR d) then
         try retryIntr (IO.FS.writeFile (d / "remote") (url ++ "\n")) catch _ => pure ()
+        if let some old := fromWs then
+          let (cp, rm) ← carryEdits old n (← statusText (some url) old)
+          (← IO.getStdout).putStr
+            s!"carried {cp} changed or added and {rm} removed path(s) from {old} into {n}\n"
     return code
   -- agent workflow commands (C13)
   if let some cmd := Mochi.Impl.Agent.parseA args then
     unless ← pathExistsR mochiDir do
       if let some url ← workspaceRemote cmd then return ← remoteAgent url cmd showAll
       (← IO.getStderr).putStr "error: no .mochi here (run `mochi init`, or give --remote URL for a remote store)\n"; return 1
-    return ← agent cmd
+    let code ← agent cmd
+    if let .wsNew n .. := cmd then
+      if code == 0 then
+        if let some old := fromWs then
+          let (cp, rm) ← carryEdits old n (← statusText none old)
+          (← IO.getStdout).putStr
+            s!"carried {cp} changed or added and {rm} removed path(s) from {old} into {n}\n"
+    return code
   -- `mochi search`: read-only, one process of the protocol with no batch
   if let "search" :: rest := args then
     unless ← pathExistsR mochiDir do

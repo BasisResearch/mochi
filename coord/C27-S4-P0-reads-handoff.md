@@ -46,3 +46,24 @@ match. The primary original-four peak above excludes those later diagnostics.
 
 Loaded stays default. With only about 22,000 kB of primary parent headroom to
 decimal 1 GB, any retained extra cache needs a fresh whole-head peak check.
+
+## Shared compact snapshot helper (P3, fresh948)
+
+P3's helper claim C27-S4-P0-snap now has an implemented API, with final
+fresh948 gates passed and refreshed to952 (board/evidence-only incoming files). SnapshotKeys.snapshotKeysReader replaces R.snap
+from ChangeKeys and the packed R.op/R.anc, preserving the entire Rd under
+successful load, Inv, Rd.Agrees and KeyCache.Valid. Non-main IDs retain the
+original callback. FramedSnapshots.framedSnapshotReader additionally shares
+R.head at the checked immediate parent for paths the last change did not
+write. Its framedSnapshotReader_eq has the same contracts; compute memoHeads
+before framing if head/base values should share request-local graphs.
+
+Only P3 refresh routing consumes it in this step. Gates retains workspace-new,
+status, request routing and byte envelopes. No new tables or TCB primitive.
+Same stopped Cove refresh: compact reader51.720s, checked framing29.788s;
+1275 workspace/base/reads/unchanged-store checks,mismatches0. Framed parent
+929316kB, child2547512kB. These are refresh results, not a fix claim for either
+checkout blocker above. Loaded remains default. See C27-S4-P0-refresh.md;
+native1202,74standard-only capstones,8012old statements/173Spec unchanged,
+16/16 integration runs,36 targeted refresh checks0 are now complete. The
+helper and this handoff land together; no pending test gate remains.

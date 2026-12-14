@@ -122,6 +122,58 @@ conversion. Native async timers leave shared workers available after a read
 wins. Scheduling and timeouts remain shell responsibilities. Mapped-mode
 planners, timers and admission are unchanged by this work.
 
+Loaded compact status (C27-R-status-clone) uses the same trusted shell files.
+`Mochid.statusBasisFor` computes canonical `viewFilesBA` values from its pinned
+published snapshot; its daemon-private cache holds at most four entries
+and 128 MiB of estimated content and path storage. It retains numbered
+dictionaries across publications using immutable-history agreement, checking
+membership in the pinned snapshot before every hit; unrelated landings do not
+make all workspaces cold. `serveStatusRefs` uses the
+existing read slots, soft timer, hard watchdog and memory accounting. Its POST
+retains `/api/v1`'s token and body-cap checks before taking a read slot. Mapped
+handlers and old endpoints are unchanged. `StatusBasis.full_plan_eq` identifies
+the resulting plan with the old planner under explicit snapshot, numbered-base,
+main-membership and canonical-workspace premises.
+
+The client stores an optional canonical dictionary at `.mochi/status-basis`,
+keyed by the exact remote URL and immutable numbered change, through an atomic
+rename. Cache persistence and agreement with bytes previously received from
+that remote are shell invariants, as snapshot identity is for the daemon's
+caches; this is not a Lean axiom or an assumption that equal hashes imply equal
+files. Never populate the dictionary from a working tree. New workspaces prime
+it with the additive canonical-basis GET; existing workspaces bootstrap on their
+first status. Missing, malformed, oversized or wrong-URL helpers are discarded.
+On a base change the old dictionary can still encode exact file references;
+the reply supplies the new canonical dictionary relative to the exact request
+files. `StatusRefs.unpack_pack`, `hint_roundtrip`, `basis_roundtrip` and
+`envelope_roundtrip` prove exact reconstruction and preservation of the old
+response body, without ordering, uniqueness, clean-workspace or hash premises.
+Every reference requires full byte-array equality. A transport/base failure
+falls back to the old status path; unsupported servers are probed with a GET
+before sending file bytes. Arbitrarily edited valid helper metadata is outside
+the cache-agreement invariant, just as editing the store's private indexes is.
+The full dictionary stays immutable between bootstrap reads. Changes to its
+canonical baseline are stored in the at-most-1-MiB `.mochi/status-tip` overlay,
+relative to the full dictionary, and bound to its URL and origin number.
+`tip_roundtrip` proves exact reconstruction. A malformed, oversized or
+mismatched overlay leaves the valid original dictionary usable; interrupted
+root/overlay updates cannot apply an overlay to a different origin. This
+avoids a full helper rewrite on the first status after land or refresh.
+
+Full-history clone/pull validation uses `PullHash.checkLoad_eq_hash` to compile
+the old client check through `Foot.bootScanHash`, and `apply_eq_hash` recompiles
+its caller so the new check is used in native code. `bootScanHash_eq` is an
+unconditional equality for arbitrary object/log bytes, preserving all failures.
+It reuses the existing proved object builder and hash lookup cache; duplicate
+hashes still require exact byte equality. No default clone behavior, wire
+format, loaded-state retention, WAL operation, trusted file or FFI is added.
+`Impl.Fast.Sha256R` carries the eight SHA-256 working words in scalar loop
+arguments, constructing a vector only after the rounds. `rounds_eq`,
+`compressR_eq` and `sha256_eq` identify it with the original vector-based hash
+for every input. The full-history client's builder and bounded pull request
+use it (`build_eq`, `PullHash.request_eq_hash`); no hash-security assumption is
+added and the original hash API and specification definitions are unchanged.
+
 `readArr`, `walk`, `perform`, `fsyncPath`/`truncatePath`, `sys`, `ckLoop`/`ckWrite`, `performAll`, `codeOf`, `runProc`, `readOrEmpty` and `lockStore` live in `spec/Mochi/Shell/Store.lean` (moved unchanged, C18), so `mochid` shares them.
 
 | Function | What it does |
@@ -2065,8 +2117,9 @@ written straight from the mapping. Until then it is checked by a differential te
 against `R2.Read` on every key of Mochi and Cove and on damaged tables, and built
 under ASan and UBSan.
 
-The first reader binary proofs cover the compiled five-byte inner word helper
-and the five-instruction `cell.part.0` short-file branch. `MochiMread` proves
+The reader binary proofs cover the compiled five-byte inner word helper
+and every `cell.part.0` path within 11 actual instructions, under its caller's
+index-overflow check. `MochiMread` proves
 their equality with the existing `rdU64` and guarded `R2.Read.cell` reads,
 and proves guarded cell equality with `cellM` under a signed file-size bound.
 Its physical `MappedBuffer` relation describes the two-word raw C mapping
@@ -2078,9 +2131,9 @@ eight-byte bounds check.
 The normal Kraken gate compiles the documented raw-syscall static build,
 quotes its whole ELF into Lean, checks symbol placements and bytes, and proves
 loaded-memory completion, safety and result witnesses for those paths.
-It requires 18 standard-axiom library reports and 26 ELF reports, plus independent
+It requires 40 standard-axiom library reports and 30 ELF reports, plus independent
 objdump checks and byte, operand and branch-condition rejection checks.
-The remaining cell paths, command algorithms, system calls and inflate remain
+The caller overflow checks, command algorithms, system calls and inflate remain
 pending. `tools/mread/mread.c` stays in the TCB.
 
 ## Test drivers (not shipped)
@@ -2111,6 +2164,7 @@ randomised differential checks), `spec/Prof.lean` (`prof`, phase timings) and
 `spec/ItemsProf.lean` (`itemsprof`, the terms of `itemsC` on a loaded state),
 `spec/LoadedReadCost.lean` (`loadedreadcost`, forced whole-output comparisons
 and phase timings for the loaded everyday CLI reads),
+`spec/CloneCost.lean` (`clonecost`, forced full-history client validation phases),
 `spec/FactsCheck.lean` (`factscheck`, C17's axiom, text-reader and
 incrementality checks), `spec/ReadCheck.lean` (`readcheck`, the capture hook's
 read set), `spec/MogiProf.lean` (`mogiprof`, import timings), `spec/HistDump.lean`
@@ -2130,6 +2184,13 @@ are the C27-S4 footprint comparison drivers (`footcheck_p1` through
 `spec/ResolveCostCheck.lean` (`resolvecostcheck`) compares complete resolve
 plans with the original and a proved-equal reference, including retries and
 refusals, and records Cove timing and memory. It does not ship.
+
+`spec/ResolveProfile.lean` (`resolveprofile`) captures a resolve on a private
+production copy and forces phase outputs before reading the ending clock.
+Its retained pre-optimization body is proved equal to the reference planner;
+small cases compare complete action and memo packets, including retries,
+unknown IDs, duplicate IDs and refusals. It never writes the input store and
+does not ship.
 
 
 `@[csimp]` lemmas (`LSnap.apply_eq_applyF`, `FState.submit_eq_submitF`,

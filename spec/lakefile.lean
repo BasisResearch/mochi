@@ -247,3 +247,10 @@ lean_exe replancheck where
 /-- Loaded everyday-read phase profiler; forces complete outputs. Not shipped. -/
 lean_exe loadedreadcost where
   root := `LoadedReadCost
+
+lean_exe clonecost where
+  root := `CloneCost
+
+/-- Forced private-copy resolve phase profiler, not shipped. -/
+lean_exe resolveprofile where
+  root := `ResolveProfile

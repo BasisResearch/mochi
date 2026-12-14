@@ -78,3 +78,27 @@ python3 check_tree_calls.py ../../../spec/.lake/build/bin/mochid
 
 See `coord/C27-R-refresh-remaining.md` for the ranked profile, matched HTTP
 replay, proof assumptions and gate results.
+
+
+## Certified dependency merges (C27-R-refresh-snapshot)
+
+`shared_join_check` compares native shared-history joins against a separately
+named original merge body. It covers valid left snapshots with arbitrary
+right op lists and inconsistent right indexes. It also compares original and
+new complete cold-loader signatures on corrupt/truncated inputs and duplicate,
+concurrent and multi-dependency tapes. Certificates are erased propositions.
+
+```sh
+LEAN_NUM_THREADS=6 nice lake build shared_join_check
+.lake/build/bin/shared_join_check
+```
+
+See `coord/C27-R-refresh-snapshot.md` for the source ranking, exact whole-loader
+equality and matched production-copy HTTP evidence.
+
+`refresh_land_profile STORE` repeats the baseline cold replay diagnostic with
+separate dependency-map/head-update and single/multi-dependency timings. It
+intentionally calls the original FState.landMap, to reproduce the ranking
+which selected SharedJoin; it does not time the certified candidate.
+`check_shared_calls.py BINARY` verifies the linked certified loader, both shell
+callers, dependency merge chain and original merge fallback.

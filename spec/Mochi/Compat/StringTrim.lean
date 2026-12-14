@@ -1,10 +1,16 @@
-import Lean
+import Init
 
-open Lean Elab Command in
-run_cmd do
-  unless (← getEnv).contains `String.trim do
+-- Checking and declaring this compatibility name needs only Init's macro API.
+-- Importing the command elaborator here also links it into every disk client.
+open Lean in
+local macro "mochi_string_trim_compat" : command => do
+  if ← Macro.hasDecl `String.trim then
+    return ⟨mkNullNode #[]⟩
+  else
     let declaration := mkIdent `String.trim
-    elabCommand (← `(def $declaration:ident (value : String) : String := value.trimAscii.copy))
+    `(def $declaration:ident (value : String) : String := value.trimAscii.copy)
+
+mochi_string_trim_compat
 
 namespace Mochi.Compat
 

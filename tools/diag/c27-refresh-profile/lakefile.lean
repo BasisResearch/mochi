@@ -17,3 +17,9 @@ lean_exe refresh_rows_hash_profile where
 
 lean_exe tree_reports_check where
   root := `TreeReportsCheck
+
+lean_exe shared_join_check where
+  root := `SharedJoinCheck
+
+lean_exe refresh_land_profile where
+  root := `RowsLandProfile

@@ -1,0 +1,18 @@
+[
+ {
+  "id": "C27-R-status-clone",
+  "group": "C27",
+  "dep": [
+   "C27-R-loaded-reads",
+   "C27-R-clone"
+  ],
+  "owner": "codex-loaded-reads",
+  "state": "done",
+  "ord": 2310,
+  "crit": true,
+  "blocked_on": "",
+  "title": "Consistent sub-second loaded status, then full-clone latency",
+  "detail": "Completed in loaded-reads, native source base952 plus owned changes, refreshed through Mochi only. Actual published930 check once: show.966001/log.465226/diff.865605s; production930 status20.553764s uploading21,699,105B. Exact canonical-reference transport and bounded4-entry/128MiB loaded cache; atomic immutable helper plus <=1MiB origin-bound overlay removes21MB per-base helper rewrite (pre-overlay1.266891s outlier retained). Final copy lifecycle20/20 status.114281-.715530s, clean/edit/binary/add/remove/firstafterland/firstafterrefresh;33casesx4nativearms0mismatches including corruptedroot/overlay, basefallback andauth. Old/mappedserverfallback retained; mappedplanner untouched. First upgrade canonical download and cache-agreement shell invariant explicit. Clone SHA scalar loop+proved hashbuilder/small replay: controlled3pairs same936daemon,Cove16,894changes median23.264380->14.568227s, all exact; final952client+server confirms14.814807s841.57MiB,mismatches0. Fullclone/no-op/delta pull exact;15independentclienttests PASS; native/defaultbuild/remote/retry/crash/limits PASS; text0,TCB74/92,board250 PASS. Standard axioms only, SHAequalitiespropext+Quot.sound; no oldspec/theoremstatementchanges/no newaxioms/FFI. Status cache agreement/pinning/immutablehistory assumptions documented docs/TCB.md. Evidence coord/C27-R-status-clone.md and -evidence.json; notes /tmp/c27-status-clone-NOTES.md. Requires client+loaded server deployment for production-status confirmation; clone requires client. Refreshed952->953 preserving peer mapped-refresh work; native/gates rerun at953. Landing/status reports kept in /tmp/c27-status-clone-land.json and /tmp/c27-status-clone-workspace-status.json. Final953 integration native1081/default525 and all4suites PASS; text0,TCB74/92,boardvalid. Ready to land from953.",
+  "done_when": "Production930 read sample recorded; status largest costs fixed with proofs and repeated latency evidence, default clone largest cost fixed with equality proofs and exact-byte/crash gates; land from current head, workspace clean."
+ }
+]

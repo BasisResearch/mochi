@@ -1,0 +1,16 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-compat-cost",
+  "title": "Keep StringTrim elaborator imports out of the shipped daemon",
+  "owner": "codex-s4p5",
+  "state": "done",
+  "blocked_on": "",
+  "dep": [],
+  "crit": false,
+  "ord": 2087,
+  "done_when": "Trace compatibility dependency; matched native size, boot, memory and planning-fork comparison; unchanged statements and all gates; land cleanup.",
+  "detail": "Lead assigned2026-12-13 after replan940. Own workspace compat-cost-p5 at965. P2 report retained on main: KeyWrite -> Compat.StringTrim -> Lean (ELF11.85->127.48MB at946). DEFAULT preserve cross-toolchain shim and string_trim_eq statement/body, separate elaboration-only dependency via module meta import if supported. No changes to P2 algorithms, P6 tables or daemon planner. Measure same-source before/after, boot/RSS/fork on private production copy, all gates before landing. No questions block implementation. || Complete gated head965 fix: Init local macro replaces Lean elaborator import; original string_trim_eq statement/proof identical, no TCB/axiom/spec/runtime planner change. Actual Kraken nightly2026-10-20 old/new compile/output/std3 identical. Native1096/default525/runtime4/8183+173 meaning_exact/text0/TCB74-92 allPASS. Matched frozenproductionprefix794 ABBA full replies/objects/log/non-ts events identical. Startup12 alternatingpairs41.833->4.467ms;123.287->11.670MB ELF; loaded parentRSS summary in evidence. No loadedboot/fork speedup claim. DEFAULT for unrelatedP0reads conflict: use Mochi supported --from move from965 to last clean957, carrying ONLY six changed paths, preserve all peer files/flags, verify mergedmain against tested965+shim. No manual marker edits or wholesale source copies.",
+  "evidence": "Native1096/default525/runtime4 PASS;8183 statements/173 specs unchanged meaning_exact;std3;text0;TCB74/92. Head965 same-source ELF123286976->11670064; startup41.83->4.47ms; loaded parent~45MiB less; 4-arm fullreply/store mismatch0. Fork/loadedboot no clear improvement. Report/evidence coord/C27-R-compat-cost.*"
+ }
+]

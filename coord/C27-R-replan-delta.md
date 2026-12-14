@@ -128,5 +128,36 @@ Full results are in the adjacent evidence JSON.
 The new ReplanViewsLoaded wrapper preserves929's loaded status specialization
 and proves equality of the whole result, including both cache components.
 The integration also retains930's refusal journal and933's mapped-boot reuse.
-Task stays active for the remaining P4 repeated path-list lookup; this view-cache
-step is landed as soon as its gates finish.
+The view-cache step landed as940. Its stale flag came from the concurrent
+stamped-boot restoration938; main was verified to retain both fixes, and the
+workspace refreshed to943 before final revalidation.
+
+## Completed follow-up and rejected experiments
+
+The accepted change is940, with915 retained. The final executable tree was
+restored byte for byte to the943 integration (all685 Lean source files), and
+rebuilt successfully in1071 native jobs. The rebuilt native differential driver
+is byte identical to the936 driver that completed the actual795 comparison
+with mismatches0. No experimental executable source is included in the closing
+metadata update.
+
+Two further proved refinements were tested and excluded. A first-wins P4 path
+map gave943 ABBA6.9895→7.5005s (+7.31%) and did not improve the~0.94s P4 phase.
+Sharing typed-field preparation between its three output passes left the
+profile at~1.36s. Its exploratory ABBA8.133→7.949s overlapped local gates and
+is not accepted speed evidence. With all own gates stopped, a control/new/control
+check gave6.490/6.711/8.718s; the controls varied too much to establish a stable
+win. Every arm preserved whole replies and stores. Both prototypes remain only
+as local experiment artifacts and are not landed.
+
+The accepted measured result remains the matched922 ABBA replan9.8085→6.428s
+(-34.47%), request24.483→21.1105s (-13.77%), +7.81MiB peak process RSS. Directory
+analysis on a retained graph takes1–2ms. Remaining request time includes current
+candidate construction/validation, metadata line reads and reports; no claim is
+made that a complete replan is a no-op. All accepted equality and transport
+proofs retain the old complete Plan and standard axioms, without new external
+state, hash or footprint assumptions.
+
+The restored943 executable passes all four runtime suites again. Text0, TCB74/92,
+and the closing workspace board check (249 items) pass. This closure changes
+only the review, evidence and own board item and resolves onlyL940.

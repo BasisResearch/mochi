@@ -169,7 +169,7 @@ def parseA (args : List String) : Option ACmd :=
   | _ => none
 
 def usageA : String :=
-  "usage: mochi workspace new NAME --base N|head | workspace rm NAME | " ++
+  "usage: mochi workspace new NAME --base N|head [--from WS] | workspace rm NAME | " ++
   "land [--agent A] [--intent I] [--read PATH]... WS | conflicts [--all] | " ++
   "resolve ID... --workspace WS [--intent I] [--read PATH]... | obligations | " ++
   "claim O --workspace WS | release O --workspace WS | refresh WS | workspace status WS   (each with --json) | " ++

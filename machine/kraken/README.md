@@ -17,9 +17,16 @@ the existing mapped-table `cellM` under the signed file-size bound.
 `cell_part_short_refines` proves the five-instruction short-file branch
 returns that guarded cell value for every machine-word index.
 
+`cell_part_refines` covers every short-file, past-end and readable-word path
+of `cell.part.0` within 11 actual instructions. Its index-overflow premise is
+the check made by the C caller before entering the split helper. The proof
+checks the backward jump to the word helper and retains the original caller
+frame. `MappedBuffer.load_word` derives the full word from the mapping's
+physical byte relation.
+
 The whole-ELF quotation checks both symbol placements and instruction bytes,
 constructs loaded memories, and proves completion, safety and result witnesses
-for these paths. The gate requires 18 library axiom reports and 26 ELF reports,
+for these paths. The gate requires 40 library axiom reports and 30 ELF reports,
 all limited to the three standard axioms. It independently checks 40 quoted
 bytes, 13 objdump instruction rows and 46 alternate branch conditions. Negative
 checks also alter bytes, instructions and all index-only LEA address fields.
@@ -32,9 +39,9 @@ proves its equality with `trimAscii.copy`. `KeyWrite` imports that module.
 Every existing definition and theorem statement is retained.
 
 The checked reader paths assume System V argument and return conventions,
-readable selected RAM and stable executable text. The full bounds-checked
-cell entry, remaining table algorithms, commands, syscalls and inflate remain
-pending. The reader stays in the TCB.
+readable selected RAM and stable executable text. The caller overflow checks,
+remaining table algorithms, commands, syscalls and inflate remain pending.
+The reader stays in the TCB.
 
 Run `bash machine/kraken/check.sh` from the repository to build the proofs, audit
 axioms, compile `spec/c/mochi_mmap.c`, compare the Lean constants with executable

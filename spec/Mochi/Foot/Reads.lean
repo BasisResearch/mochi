@@ -152,6 +152,38 @@ theorem readSides_eq {R : Rd} {st : FState} (hR : R.Agrees st) (hi : st.Inv) (f 
   simp only [readSides, sidesT, readStore_eq hR, hR.main, mainOf, readView_eq hR hi, ReadView.of]
   rfl
 
+/-- The whole-store part of a side read, as data. A conflicted checkout asks for
+sides once per file and each call decoded the whole store again (`readStore R`,
+measured at 2.4 s on a 16,894-change store) before looking at one inode. Lean
+eta-expands a definition whose body is a lambda, so moving the work into a `let`
+above `fun f` does not share it — the data has to travel as a parameter, as
+`decodedCache`/`decodedReader` already do for objects. -/
+structure SideData where
+  store : List (Change repoRegistry)
+  mainIds : List ChangeId
+  edges : List (ChangeId × ChangeId)
+  fuel : Nat
+
+@[noinline] def sideData (R : Rd) : SideData :=
+  let S := readStore R
+  ⟨S, R.main.toList, depPairs S, R.storeOrder.size + 1⟩
+
+/-- Sides of one inode from the shared data; the top-writer search also moves
+from a pair-by-pair reachability walk to `topWritersF`'s cached pasts, and the
+lines are read directly rather than through a `ReadView`, whose tree field is
+eager and costs a tree snapshot (1.5 s) per side. -/
+@[noinline] def sidesFrom (sd : SideData) (R : Rd) (f : Nat) : List (ChangeId × Bytes) :=
+  let ws := (sd.store.filter fun c =>
+    decide (c.id ∈ sd.mainIds) && decide (fileKey f ∈ c.writes)).map (·.id)
+  let top := topWritersF sd.edges sd.fuel ws
+  top.filterMap fun i => (readLines R (readSnap R i (fileKey f))).map fun ls => (i, joinLines (ls.map (·.2)))
+
+theorem sidesFrom_eq (R : Rd) : sidesFrom (sideData R) R = readSides R := by
+  funext f
+  simp only [sidesFrom, sideData, readSides, topWritersF_eq, readView]
+  rfl
+
+
 def fileActsV (side : Nat → List (ChangeId × Bytes)) (v : ReadView) (dir : String) (x : Tree.Inode × List String) : List Action :=
   let (f, p) := x
   match v.lines f with
@@ -907,3 +939,4 @@ theorem other_wire_part (prov : Bool) (rows : Option (List (ChangeId × List Fla
   exact congrArg wirePlan (other_part prov rows now R st F o l req hon hl hi hR hF)
 
 end Mochi.Foot
+#print axioms Mochi.Foot.sidesFrom_eq

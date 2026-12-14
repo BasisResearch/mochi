@@ -54,6 +54,15 @@ generic = {
     'cell_part_fetch_0', 'cell_part_fetch_4', 'cell_part_fetch_8',
     'cell_part_fetch_32', 'cell_part_fetch_34', 'cell_part_short_returns',
     'reader_cell_eq', 'reader_cell_short', 'cell_part_short_refines',
+    'read_word_frame_returns',
+    'cell_part_fetch_10', 'cell_part_fetch_18', 'cell_part_fetch_22',
+    'cell_part_fetch_25', 'cell_part_fetch_27', 'cell_part_fetch_30', 'cell_index_address',
+    'cell_position_no_wrap', 'cell_size_sub_no_wrap', 'cell_part_forward_guard',
+    'reader_cell_past_end', 'reader_cell_in_bounds',
+    'cell_part_long_bad_returns', 'cell_part_long_good_returns',
+    'cell_part_long_good_frame_returns', 'cell_part_valid_returns',
+    'MappedBuffer.load_word', 'cell_part_valid_refines', 'cell_part_past_returns',
+    'cell_part_past_refines', 'cell_part_refines',
 }
 generic = {'Mochi.Machine.Mread.' + name for name in generic}
 generic.add('Mochi.Compat.string_trim_eq')

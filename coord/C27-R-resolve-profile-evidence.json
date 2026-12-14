@@ -1,0 +1,594 @@
+{
+  "source_base": 965,
+  "store_head": 965,
+  "provenance": "Locally rebuilt head965, not the production ELF; isolated loaded daemon, no production benchmark writes. Source carried to head966 via Mochi workspace new --from loaded-reads.",
+  "scope": "Resolve last open landing L964 and open file F1562804 using canonical head bytes on a private copy; generated import graph, absent facts/policy/pending metadata; synthetic resolution, not a recording of a production request.",
+  "runs": {
+    "before": {
+      "binary_sha256": "d97d6fec27143799b7492b3483dcf013e193bdb713eb2fdadf3c42355e87290d",
+      "request_sha256": "cb47ef7f54c9ec05c813ab2838578dac2ed3cca928f7b230feb61e00ace67970",
+      "seed_sha256": {
+        "objects": "f8250fdf9200ee7aad01c2f0e02dcc1cce48de272320423dd1d5b40f98223ca8",
+        "log": "1be03cbbe73e2cf0c429e6a678ab0d953f7326d7c5fff8b52c7c4c0f9b02df1a"
+      },
+      "command": [
+        "/tmp/c27-resolve-mochid-before",
+        "serve",
+        "--no-mapped",
+        "--hot",
+        "--port",
+        "37527",
+        "--token-file",
+        "/tmp/c27-resolve965-rpc-before/token",
+        "--plan-pool",
+        "1",
+        "--land-hard-ms",
+        "1800000",
+        "--land-mem-mb",
+        "8192"
+      ],
+      "clients": 1,
+      "processes": {
+        "7": {
+          "cpu_s": 42.67,
+          "major_faults": 1,
+          "rss_kib": 5098784,
+          "private_kib": 5064672
+        },
+        "20": {
+          "cpu_s": 31.89,
+          "major_faults": 0,
+          "rss_kib": 5499460,
+          "private_kib": 1922084
+        }
+      },
+      "requests": {
+        "0": {
+          "http": 200,
+          "seconds": 33.36178432777524,
+          "reply_bytes": 30032,
+          "sha256": "793a0c784afd2faa9c8c7b848b310f0473d547d9045d99942873400e04293e52",
+          "receipt": {
+            "ok": true,
+            "change": 966,
+            "flags": [
+              "clean"
+            ],
+            "exit": 0,
+            "resolved": [
+              "L964",
+              "F1562804"
+            ],
+            "open": []
+          },
+          "landed_or_retry": true
+        }
+      },
+      "boot_s": 35.68200201774016,
+      "journal": [
+        "mochid: attempt kind=agent:resolve ws=resolve-profile gen=0 gate_ms=1 rows_ms=0 prep_ms=0 plan_ms=32499 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+        "mochid: request id=0 kind=agent:resolve ws=resolve-profile ms=32594 rss_start_mb=4873 peak_mb=4969 grow_mb=96 concurrent=1 path=hot queue_ms=32502 plan_ms=32500 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+      ],
+      "ok": true,
+      "elapsed_s": 69.10368829080835,
+      "final_sha256": {
+        "objects": "63d0ab16219fe5651d5525dd90acc9b886eda4fdc4e461e7e454f036b3c99712",
+        "log": "3ec425c5b5cc46002f22691d250af180a3241ee7ec76c009693f10787a1ef09f"
+      }
+    },
+    "after": {
+      "binary_sha256": "0063f9b1ac5f14b83f3a20cde906fe248004715e2ee3cc931cc6e28bf04acd60",
+      "request_sha256": "cb47ef7f54c9ec05c813ab2838578dac2ed3cca928f7b230feb61e00ace67970",
+      "seed_sha256": {
+        "objects": "f8250fdf9200ee7aad01c2f0e02dcc1cce48de272320423dd1d5b40f98223ca8",
+        "log": "1be03cbbe73e2cf0c429e6a678ab0d953f7326d7c5fff8b52c7c4c0f9b02df1a"
+      },
+      "command": [
+        "/home/kirancodes/Documents/code/mochi-ws/ws/loaded-reads/spec/.lake/build/bin/mochid",
+        "serve",
+        "--no-mapped",
+        "--hot",
+        "--port",
+        "40133",
+        "--token-file",
+        "/tmp/c27-resolve965-rpc-after/token",
+        "--plan-pool",
+        "1",
+        "--land-hard-ms",
+        "1800000",
+        "--land-mem-mb",
+        "8192"
+      ],
+      "clients": 1,
+      "processes": {
+        "7": {
+          "cpu_s": 30.89,
+          "major_faults": 0,
+          "rss_kib": 5109976,
+          "private_kib": 5075316
+        },
+        "20": {
+          "cpu_s": 13.65,
+          "major_faults": 0,
+          "rss_kib": 5504232,
+          "private_kib": 1905216
+        }
+      },
+      "requests": {
+        "0": {
+          "http": 200,
+          "seconds": 14.91900025587529,
+          "reply_bytes": 30032,
+          "sha256": "793a0c784afd2faa9c8c7b848b310f0473d547d9045d99942873400e04293e52",
+          "receipt": {
+            "ok": true,
+            "change": 966,
+            "flags": [
+              "clean"
+            ],
+            "exit": 0,
+            "resolved": [
+              "L964",
+              "F1562804"
+            ],
+            "open": []
+          },
+          "landed_or_retry": true
+        }
+      },
+      "boot_s": 27.86626246990636,
+      "journal": [
+        "mochid: attempt kind=agent:resolve ws=resolve-profile gen=0 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=14159 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+        "mochid: request id=0 kind=agent:resolve ws=resolve-profile ms=14233 rss_start_mb=4882 peak_mb=4979 grow_mb=96 concurrent=1 path=hot queue_ms=14162 plan_ms=14160 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+      ],
+      "ok": true,
+      "elapsed_s": 42.817740767262876,
+      "final_sha256": {
+        "objects": "63d0ab16219fe5651d5525dd90acc9b886eda4fdc4e461e7e454f036b3c99712",
+        "log": "3ec425c5b5cc46002f22691d250af180a3241ee7ec76c009693f10787a1ef09f"
+      }
+    },
+    "after2": {
+      "binary_sha256": "0063f9b1ac5f14b83f3a20cde906fe248004715e2ee3cc931cc6e28bf04acd60",
+      "request_sha256": "cb47ef7f54c9ec05c813ab2838578dac2ed3cca928f7b230feb61e00ace67970",
+      "seed_sha256": {
+        "objects": "f8250fdf9200ee7aad01c2f0e02dcc1cce48de272320423dd1d5b40f98223ca8",
+        "log": "1be03cbbe73e2cf0c429e6a678ab0d953f7326d7c5fff8b52c7c4c0f9b02df1a"
+      },
+      "command": [
+        "/home/kirancodes/Documents/code/mochi-ws/ws/loaded-reads/spec/.lake/build/bin/mochid",
+        "serve",
+        "--no-mapped",
+        "--hot",
+        "--port",
+        "49189",
+        "--token-file",
+        "/tmp/c27-resolve965-rpc-after2/token",
+        "--plan-pool",
+        "1",
+        "--land-hard-ms",
+        "1800000",
+        "--land-mem-mb",
+        "8192"
+      ],
+      "clients": 1,
+      "processes": {
+        "7": {
+          "cpu_s": 31.99,
+          "major_faults": 0,
+          "rss_kib": 5107040,
+          "private_kib": 5072516
+        },
+        "21": {
+          "cpu_s": 13.9,
+          "major_faults": 0,
+          "rss_kib": 5510444,
+          "private_kib": 1913788
+        }
+      },
+      "requests": {
+        "0": {
+          "http": 200,
+          "seconds": 15.138481049798429,
+          "reply_bytes": 30032,
+          "sha256": "793a0c784afd2faa9c8c7b848b310f0473d547d9045d99942873400e04293e52",
+          "receipt": {
+            "ok": true,
+            "change": 966,
+            "flags": [
+              "clean"
+            ],
+            "exit": 0,
+            "resolved": [
+              "L964",
+              "F1562804"
+            ],
+            "open": []
+          },
+          "landed_or_retry": true
+        }
+      },
+      "boot_s": 28.86006258521229,
+      "journal": [
+        "mochid: attempt kind=agent:resolve ws=resolve-profile gen=0 gate_ms=1 rows_ms=0 prep_ms=0 plan_ms=14362 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+        "mochid: request id=0 kind=agent:resolve ws=resolve-profile ms=14455 rss_start_mb=4880 peak_mb=4978 grow_mb=97 concurrent=1 path=hot queue_ms=14371 plan_ms=14363 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+      ],
+      "ok": true,
+      "elapsed_s": 44.030335255898535,
+      "final_sha256": {
+        "objects": "63d0ab16219fe5651d5525dd90acc9b886eda4fdc4e461e7e454f036b3c99712",
+        "log": "3ec425c5b5cc46002f22691d250af180a3241ee7ec76c009693f10787a1ef09f"
+      }
+    },
+    "before2": {
+      "binary_sha256": "d97d6fec27143799b7492b3483dcf013e193bdb713eb2fdadf3c42355e87290d",
+      "request_sha256": "cb47ef7f54c9ec05c813ab2838578dac2ed3cca928f7b230feb61e00ace67970",
+      "seed_sha256": {
+        "objects": "f8250fdf9200ee7aad01c2f0e02dcc1cce48de272320423dd1d5b40f98223ca8",
+        "log": "1be03cbbe73e2cf0c429e6a678ab0d953f7326d7c5fff8b52c7c4c0f9b02df1a"
+      },
+      "command": [
+        "/tmp/c27-resolve-mochid-before",
+        "serve",
+        "--no-mapped",
+        "--hot",
+        "--port",
+        "48829",
+        "--token-file",
+        "/tmp/c27-resolve965-rpc-before2/token",
+        "--plan-pool",
+        "1",
+        "--land-hard-ms",
+        "1800000",
+        "--land-mem-mb",
+        "8192"
+      ],
+      "clients": 1,
+      "processes": {
+        "7": {
+          "cpu_s": 33.35,
+          "major_faults": 0,
+          "rss_kib": 5113132,
+          "private_kib": 5062284
+        },
+        "21": {
+          "cpu_s": 25.33,
+          "major_faults": 0,
+          "rss_kib": 5517724,
+          "private_kib": 1926840
+        }
+      },
+      "requests": {
+        "0": {
+          "http": 200,
+          "seconds": 26.979979929048568,
+          "reply_bytes": 30032,
+          "sha256": "793a0c784afd2faa9c8c7b848b310f0473d547d9045d99942873400e04293e52",
+          "receipt": {
+            "ok": true,
+            "change": 966,
+            "flags": [
+              "clean"
+            ],
+            "exit": 0,
+            "resolved": [
+              "L964",
+              "F1562804"
+            ],
+            "open": []
+          },
+          "landed_or_retry": true
+        }
+      },
+      "boot_s": 27.962937471922487,
+      "journal": [
+        "mochid: attempt kind=agent:resolve ws=resolve-profile gen=0 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=25803 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+        "mochid: request id=0 kind=agent:resolve ws=resolve-profile ms=25889 rss_start_mb=4896 peak_mb=5029 grow_mb=133 concurrent=1 path=hot queue_ms=25808 plan_ms=25803 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+      ],
+      "ok": true,
+      "elapsed_s": 54.972929446958005,
+      "final_sha256": {
+        "objects": "63d0ab16219fe5651d5525dd90acc9b886eda4fdc4e461e7e454f036b3c99712",
+        "log": "3ec425c5b5cc46002f22691d250af180a3241ee7ec76c009693f10787a1ef09f"
+      }
+    }
+  },
+  "mismatches": 0,
+  "comparisons": [
+    "complete native reply",
+    "entire object store",
+    "entire log store"
+  ],
+  "proofs": [
+    "ResolveContext.conflicts_eq",
+    "ResolveContext.dropped_eq",
+    "ResolveContext.withStore_eq",
+    "ResolveContext.items_eq",
+    "ResolveContext.find_unknown_filter",
+    "ResolveContext.validate_eq",
+    "ResolveContext.select_eq",
+    "ResolveContext.extra_eq",
+    "ResolveContext.callback_eq",
+    "ReplanPrepared.runResolve_eq_selected"
+  ],
+  "axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+  ],
+  "small_native_comparisons": 416,
+  "small_native_mismatches": 0,
+  "gates_at_source965": [
+    {
+      "gate": "resolvecheck",
+      "exit": 0,
+      "seconds": 0.020774345844984055
+    },
+    {
+      "gate": "remote",
+      "exit": 0,
+      "seconds": 11.106211427599192
+    },
+    {
+      "gate": "retry",
+      "exit": 0,
+      "seconds": 2.180019395891577
+    },
+    {
+      "gate": "crash",
+      "exit": 0,
+      "seconds": 12.952065140940249
+    },
+    {
+      "gate": "limits",
+      "exit": 0,
+      "seconds": 14.061337801627815
+    },
+    {
+      "gate": "text",
+      "exit": 0,
+      "seconds": 3.197450959123671
+    },
+    {
+      "gate": "tcb",
+      "exit": 0,
+      "seconds": 0.04745684424415231
+    },
+    {
+      "gate": "board",
+      "exit": 0,
+      "seconds": 0.060192454140633345
+    }
+  ],
+  "selection_phase": {
+    "source_base": 966,
+    "data_head": 965,
+    "complete_list_ms": 6177,
+    "selected_list_ms": 3693,
+    "complete_items": 162,
+    "selected_items": 2,
+    "selected_vs_filtered_complete_mismatches": 0,
+    "note": "Separate forced native comparison, setup excluded; data and request unchanged."
+  },
+  "source_final_validation_base": 969,
+  "gates_at_source966": [
+    {
+      "gate": "small",
+      "exit": 0,
+      "seconds": 0.029320592992007732
+    },
+    {
+      "gate": "resolvecheck",
+      "exit": 0,
+      "seconds": 0.030890612863004208
+    },
+    {
+      "gate": "remote",
+      "exit": 0,
+      "seconds": 11.18340043304488
+    },
+    {
+      "gate": "retry",
+      "exit": 0,
+      "seconds": 2.1436774688772857
+    },
+    {
+      "gate": "crash",
+      "exit": 0,
+      "seconds": 12.572686551138759
+    },
+    {
+      "gate": "limits",
+      "exit": 0,
+      "seconds": 14.370157221332192
+    },
+    {
+      "gate": "text",
+      "exit": 0,
+      "seconds": 1.982607889920473
+    },
+    {
+      "gate": "tcb",
+      "exit": 0,
+      "seconds": 0.03711717063561082
+    },
+    {
+      "gate": "board",
+      "exit": 0,
+      "seconds": 0.07379102101549506
+    }
+  ],
+  "builds": {
+    "native": "1089 jobs PASS",
+    "default": "525 jobs PASS",
+    "driver": "692 jobs PASS",
+    "local_cache": "Official mochi build-cache put/get; no manual workspace source copies."
+  },
+  "statement_gate": {
+    "old_source": 965,
+    "new_source": 966,
+    "result": {
+      "theorems_added": [
+        "Mochi.Impl.Agent.ResolveContext.conflicts_eq",
+        "Mochi.Impl.Agent.ResolveContext.extra_eq",
+        "Mochi.Impl.Agent.ResolveContext.validate_eq",
+        "Mochi.Impl.Agent.ResolveContext.items_eq",
+        "Mochi.Impl.Agent.ResolveContext.callback_eq",
+        "Mochi.Impl.Agent.ResolveContext.dropped_eq",
+        "Mochi.Impl.Agent.ResolveContext.select_eq",
+        "Mochi.Impl.Agent.ResolveContext.withStore_eq",
+        "Mochi.Impl.Agent.ResolveContext.find_unknown_filter",
+        "Mochi.Remote.ReplanPrepared.runResolve_eq_selected"
+      ],
+      "theorems": 8183,
+      "statements_changed": [],
+      "spec_defs_changed": [],
+      "spec_defs": 173,
+      "ok": true,
+      "meaning_exact": true,
+      "meaning_changed": [],
+      "approved_changed": []
+    }
+  },
+  "refresh": {
+    "old_workspace": "loaded-reads",
+    "old_base": 965,
+    "move_command": "mochi workspace new resolve-profile --base head --from loaded-reads --remote https://mochi.kirancodes.me",
+    "new_base": 966,
+    "carried_changed_added": 6,
+    "carried_removed": 0,
+    "final_refresh_to": 969,
+    "command": "mochi refresh resolve-profile --remote https://mochi.kirancodes.me",
+    "manual_source_copies": false
+  },
+  "gates_at_source969": [
+    {
+      "gate": "small",
+      "exit": 0,
+      "seconds": 0.04053477384150028
+    },
+    {
+      "gate": "resolvecheck",
+      "exit": 0,
+      "seconds": 0.03150401497259736
+    },
+    {
+      "gate": "remote",
+      "exit": 0,
+      "seconds": 7.170029747765511
+    },
+    {
+      "gate": "retry",
+      "exit": 0,
+      "seconds": 0.7393464790657163
+    },
+    {
+      "gate": "crash",
+      "exit": 0,
+      "seconds": 9.489531376864761
+    },
+    {
+      "gate": "limits",
+      "exit": 0,
+      "seconds": 12.38022444723174
+    },
+    {
+      "gate": "text",
+      "exit": 0,
+      "seconds": 1.988119448069483
+    },
+    {
+      "gate": "tcb",
+      "exit": 0,
+      "seconds": 0.04333782196044922
+    },
+    {
+      "gate": "board",
+      "exit": 0,
+      "seconds": 0.03537683608010411
+    }
+  ],
+  "artifact_retention": "Complete responses, exact append bytes, result hashes and sampled traces retained; redundant RPC stores and completed statement-gate checkout removed after full equality checks. Immutable head965 seed retained.",
+  "final_source969_confirmation": {
+    "run": {
+      "binary_sha256": "75f43c17ba7660aeec0a02db36a518a35f9747ebcb5bb377d2becd2df77bb698",
+      "request_sha256": "cb47ef7f54c9ec05c813ab2838578dac2ed3cca928f7b230feb61e00ace67970",
+      "seed_sha256": {
+        "objects": "f8250fdf9200ee7aad01c2f0e02dcc1cce48de272320423dd1d5b40f98223ca8",
+        "log": "1be03cbbe73e2cf0c429e6a678ab0d953f7326d7c5fff8b52c7c4c0f9b02df1a"
+      },
+      "command": [
+        "/home/kirancodes/Documents/code/mochi-ws/ws/resolve-profile/spec/.lake/build/bin/mochid",
+        "serve",
+        "--no-mapped",
+        "--hot",
+        "--port",
+        "41851",
+        "--token-file",
+        "/tmp/c27-resolve969-rpc-final/token",
+        "--plan-pool",
+        "1",
+        "--land-hard-ms",
+        "1800000",
+        "--land-mem-mb",
+        "8192"
+      ],
+      "clients": 1,
+      "processes": {
+        "7": {
+          "cpu_s": 32.64,
+          "major_faults": 0,
+          "rss_kib": 5067816,
+          "private_kib": 5016860
+        },
+        "21": {
+          "cpu_s": 13.68,
+          "major_faults": 0,
+          "rss_kib": 5483884,
+          "private_kib": 1884656
+        }
+      },
+      "requests": {
+        "0": {
+          "http": 200,
+          "seconds": 15.091839625965804,
+          "reply_bytes": 30032,
+          "sha256": "793a0c784afd2faa9c8c7b848b310f0473d547d9045d99942873400e04293e52",
+          "receipt": {
+            "ok": true,
+            "change": 966,
+            "flags": [
+              "clean"
+            ],
+            "exit": 0,
+            "resolved": [
+              "L964",
+              "F1562804"
+            ],
+            "open": []
+          },
+          "landed_or_retry": true
+        }
+      },
+      "boot_s": 29.467070237733424,
+      "journal": [
+        "mochid: attempt kind=agent:resolve ws=resolve-profile gen=0 gate_ms=1 rows_ms=0 prep_ms=0 plan_ms=14110 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+        "mochid: request id=0 kind=agent:resolve ws=resolve-profile ms=14192 rss_start_mb=4839 peak_mb=4960 grow_mb=121 concurrent=1 path=hot queue_ms=14119 plan_ms=14111 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+      ],
+      "ok": true,
+      "elapsed_s": 44.608296911697835,
+      "final_sha256": {
+        "objects": "63d0ab16219fe5651d5525dd90acc9b886eda4fdc4e461e7e454f036b3c99712",
+        "log": "3ec425c5b5cc46002f22691d250af180a3241ee7ec76c009693f10787a1ef09f"
+      }
+    },
+    "equal_to_source965_control": {
+      "objects": true,
+      "append_objects": true,
+      "log": true,
+      "append_log": true,
+      "reply": true
+    },
+    "mismatches": 0
+  }
+}

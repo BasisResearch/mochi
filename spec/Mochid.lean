@@ -2,6 +2,7 @@ import Mochi.Remote.ReplanViews
 import Mochi.Remote.ReplanViewsLoaded
 import Mochi.Remote.LoadedStatus
 import Mochi.Remote.CliRead
+import Mochi.Remote.StatusBasis
 import Mochi.Remote.ReplanReuse
 import Mochi.Foot.Guarded
 import Mochi.Remote.RdStart
@@ -26,6 +27,7 @@ import Mochi.Remote.RepairParallel
 import Mochi.Foot.RepairGuarded
 import Mochi.Foot.CachedRepair
 import Mochi.Foot.RequestHeads
+import Mochi.Foot.RefreshFramed
 import Mochi.Foot.CheckoutPrefix
 import Mochi.Foot.NoTreeReply
 import Mochi.Remote.Proc
@@ -42,6 +44,7 @@ import Mochi.Remote.PlanBR
 import Mochi.Hot.RefreshR
 import Mochi.Hot.BootRows
 import Mochi.Hot.BootRowsFast
+import Mochi.Hot.BootShared
 import Mochi.Remote.PlanX
 import Mochi.Remote.PlanXH
 import Mochi.Remote.PlanXK
@@ -232,6 +235,11 @@ structure Pub where
   rows : Option (List (ChangeId × List Flag))
   kept : Option PreK
   tab : Option Mochi.Impl.Fast.TabI
+  /-- Canonical byte-array workspaces for immutable numbered changes.
+  At most four entries, together at most 128 MiB; never a history-sized cache.
+  This memo is not an input to the speculative commit planner: its changing
+  contents do not change any plan on this generation. -/
+  statusBases : IO.Ref (List (Nat × Mochi.Impl.Fast.WorkspaceB))
 
 /-- What a planning attempt produced for one request. `ws` is the `workspace new`
 reply the worker answers without the machine (`wsNewOnB_eq`); `plan` is the plan
@@ -994,7 +1002,12 @@ the commit lane there is exactly one writer and one order — the machine's. Tha
 what makes the generation test enough: a generation names its whole bundle. -/
 def publishPub (d : Daemon) (S : SnapT) (rows : Option (List (ChangeId × List Flag))) : IO Unit := do
   let g ← d.nextGen.modifyGet fun n => (n, n + 1)
-  d.pub.set (some ⟨g, S, rows, ← d.kept.get, ← d.tab.get⟩)
+  -- Publishing another append does not change an already numbered snapshot.
+  -- Keep the bounded canonical dictionaries when unrelated work lands.
+  let bases ← match ← d.pub.get with
+    | some P => pure P.statusBases
+    | none => IO.mkRef []
+  d.pub.set (some ⟨g, S, rows, ← d.kept.get, ← d.tab.get, bases⟩)
 
 /-- How the lane's own attempt ended: the machine moved and this job is the one it
 will answer; or the job is already answered (or refused) and the machine did not. -/
@@ -1516,6 +1529,66 @@ def serveCliRead (d : Daemon) (paths : CliPaths) (c : TCP.Socket.Client) (target
   discard <| IO.mapTask (fun _ => d.reading.modify (·.erase id)) t
   discard <| IO.wait t
 
+/-- Only values computed from this pinned generation enter the bounded cache.
+No client-supplied file, timestamp or digest is a canonical baseline. -/
+def statusBasisFor (P : Pub) (n : Nat) : IO (Option Mochi.Impl.Fast.WorkspaceB) := do
+  let .ok st := P.S.st | return none
+  unless st.mainSet.contains n do return none
+  if let some (_, fs) := (← P.statusBases.get).find? (·.1 == n) then return some fs
+  let some fs := Mochi.Impl.Agent.viewFilesBA (st.changeView n) | return none
+  let size (w : Mochi.Impl.Fast.WorkspaceB) : Nat := w.foldl (fun z (p,b) =>
+    z + b.size + p.foldl (fun z s => z + s.utf8ByteSize + 32) 64) 0
+  let cap := 128 * 1024 * 1024
+  if size fs > cap then return none
+  P.statusBases.modify fun old =>
+    let xs := (n, fs) :: (old.filter (·.1 != n)).take 3
+    if xs.foldl (fun z x => z + size x.2) 0 ≤ cap then xs else [(n, fs)]
+  return some fs
+
+/-- An additive loaded-mode transport. The old status response body is kept
+verbatim inside an envelope; exact references replace only unchanged bytes.
+`StatusBasis.full_plan_eq`, `StatusRefs.unpack_pack` and `hint_roundtrip`
+give the plan, request and persistent dictionary agreement respectively. -/
+def statusRefsReply (P : Pub) (body : ByteArray) : IO ByteArray := do
+  let some (ws, j, n, k, rs) := StatusRefs.requestB.decode body
+    | return responseB 400 "text/plain" "invalid compact status\n".toUTF8
+  let some canonical ← statusBasisFor P n
+    | return responseB 409 "text/plain" "status needs the original planner\n".toUTF8
+  let old ← if rs.any (·.2.isNone) then statusBasisFor P k else pure (some [])
+  let some old := old | return responseB 409 "text/plain" "reference base unavailable\n".toUTF8
+  let some files := StatusRefs.unpack old rs
+    | return responseB 409 "text/plain" "reference path unavailable\n".toUTF8
+  let p := StatusBasis.plan n canonical j ws files
+  let hint := (n, StatusRefs.pack files canonical)
+  let hint := if (StatusRefs.encode StatusRefs.hintB hint).size ≤ 1048576 then some hint else none
+  return responseB 200 "application/octet-stream"
+    (StatusRefs.encode StatusRefs.envelopeB (respForB version p.reply, hint))
+
+/-- Uses the existing read admission, memory watchdog and both deadlines. A
+soft refusal holds its slot until computation finishes, as other CLI reads do. -/
+def serveStatusRefs (d : Daemon) (c : TCP.Socket.Client) (body : ByteArray)
+    (basis : Option Nat := none) : IO Unit := do
+  let some P ← d.pub.get | sendClose c (busy "the store is not loaded yet\n"); return
+  let id ← d.nextId.modifyGet fun n => (n, n + 1)
+  d.reading.modify (·.insert id (← IO.monoMsNow))
+  let rT ← IO.asTask (prio := .dedicated) do
+    match basis with
+    | none => statusRefsReply P body
+    | some n =>
+      match ← statusBasisFor P n with
+      | none => return responseB 409 "text/plain" "canonical status base unavailable\n".toUTF8
+      | some fs =>
+        return responseB 200 "application/octet-stream" (StatusRefs.encode StatusRefs.basisB (n, fs))
+  let t := rT.map (prio := .dedicated) fun r => match r with
+    | .ok b => b
+    | .error e => responseB 500 "text/plain" s!"{e}\n".toUTF8
+  let tmo ← (Std.Async.sleep (.ofNat d.L.readSoftMs.toUInt32.toNat)).toIO
+  match ← IO.waitAny [t.map some (sync := true), Task.map (x := tmo) (sync := true) (fun _ => none)] with
+  | some b => sendCloseB c b
+  | none => sendClose c (busy "the read took too long\n")
+  discard <| IO.mapTask (fun _ => d.reading.modify (·.erase id)) t
+  discard <| IO.wait t
+
 def withSlot (d : Daemon) (cls : Class) (act : IO Unit) : IO Bool := do
   let ok ← d.load.atomically (m := IO) (β := Bool) do
     match admit d.L (← get) cls with
@@ -1580,9 +1653,13 @@ def handle (d : Daemon) (paths : CliPaths) (c : TCP.Socket.Client) : IO Unit := 
     | refuse d c "http" "-" "slow-head" 400 "bad or slow request head\n" (since := t0)
   let some h := Http.parseHead (acc.extract 0 n).toList
     | refuse d c "http" "-" "bad-head" 400 "bad request\n" (since := t0)
-  match checkHead L d.tok h with
+  -- Compact status retains the original agent authentication and body cap,
+  -- then takes a read slot: its proved plan has no batch or server actions.
+  let compact := h.method == "POST" && h.target == "/api/cli/status"
+  match checkHead L d.tok (if compact then { h with target := "/api/v1" } else h) with
   | .error (code, m) => refuse d c "http" h.target (headReason code) code m (since := t0)
   | .ok cls =>
+    let cls := if compact then Class.read else cls
     let ran ← withSlot d cls do
       let t1 ← IO.monoMsNow
       let hard := t1 + L.bodyGraceMs + h.contentLength * 1000 / L.bodyRate
@@ -1590,6 +1667,16 @@ def handle (d : Daemon) (paths : CliPaths) (c : TCP.Socket.Client) : IO Unit := 
           (acc.extract n acc.size) t0
         | pure ()                       -- readBodyOr has answered and journalled it
       let receivedAt ← IO.monoMsNow
+      let basis := if h.method == "GET" then
+          match Mochi.Impl.Cli.splitPath h.target with
+          | ["api", "cli", "basis", n] => n.toNat?
+          | _ => none
+        else none
+      if compact || basis.isSome then
+        let rid ← beginReq d "status" true
+        serveStatusRefs d c body basis
+        endReq d rid "compact-status" "answered"
+        return
       if let some target := CliRead.parse h then
         let rid ← beginReq d "cli" true
         serveCliRead d paths c target
@@ -2244,7 +2331,9 @@ def planFoot (d : Daemon) (f : FootRuntime) (S : FootSnapshot) (rows : Option (L
         return .ok (.ws server bytes)
       | .ok none => pure ()
     let req := prepareFootReq S job.reqB
-    let plan := fun (_ : Unit) => Mochi.Remote.RdMachine.planMemoKeys f.keys d.prov rows job.now req S
+    -- The request-local compact snapshot reader and refresh caches are
+    -- identified with the same guarded planner by planRefreshFramed_sound.
+    let plan := fun (_ : Unit) => Mochi.Remote.RdMachine.planRefreshFramed f.keys d.prov rows job.now req S
     let found ← if d.child then planIn d plan else pure none
     let result ← match found with
       | some r => pure r

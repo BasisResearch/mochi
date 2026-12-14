@@ -1,0 +1,18 @@
+[
+ {
+  "id": "C27-R-resolve-profile",
+  "group": "C27",
+  "dep": [
+   "C27-R-status-clone"
+  ],
+  "owner": "codex-loaded-reads",
+  "state": "done",
+  "ord": 2350,
+  "crit": false,
+  "blocked_on": "",
+  "title": "Profile and reduce the largest remaining loaded resolve cost on a production copy at head",
+  "detail": "Lead requested resolve next after 955: production resolves 13-125 s. Source refreshed through Mochi from955 to965; peer board conflict C27-S4-P0-reads is not touched. Default: loaded hot planner, private production store updated through bounded Mochi pull, complete encoded replies and append bytes forced inside timers; no production writes from benchmark, no Git comparisons. Compare identical requests and exact results before/after; new functions proved equal to existing definitions/statements, standard axioms only. Notes /tmp/c27-resolve-profile-NOTES.md. Profiled exact source/data head965. Largest preflight builds all flagged items for F IDs: 7.628-7.768s, before the actual landing. New ResolveContext shares tree/conflict context and grouped gone-inode tests; runResolveSelected validates only named items, whole actions+memo equality on arbitrary readers/memos, standard axioms only. Two forced RPC pairs with identical request/flags/store: old33.361784/26.979980s, new14.919000/15.138481s; plans32.499/25.803 ->14.159/14.362s. All4 complete replies and stores identical; both IDs closed, mismatches0. Native old-body comparisons416, mismatches0; first native/default and allusual gates PASS. Refresh refused because old base965 had now-repaired F1562804; carried exactly6 changed/added paths through official mochi workspace new resolve-profile --base head --from loaded-reads, base966. No manual source copies or marker edits. Final build/gates and landing pending in resolve-profile. Completed on officially refreshed head969. Final native1089/default525 plus all9checks PASS; text0,TCB74entries92files,board255valid. Statementgate old965/new966 for this change:8183theorems173Specdefs unchanged, meaning_exacttrue/meaning_changed0, 10theoremsadded. No old statements/definitions/axioms/FFI changed. Final969native confirmation15.091840s, plan14.110s, same exact reply/store/appends and bothIDsclosed. Largest preflight now selected only; later forced comparison all162items6177ms vs2selected3693ms, exactfiltereditemvalues. No production benchmarking writes. Newworkspacebase969 has only3changed+6addedownedpaths and no baseconflicts. Ready for normal landing and mandatory status; receipts/notes remain /tmp/c27-resolve*. Original oldbase workspace will be removed through Mochi after new landing succeeds.",
+  "done_when": "Profile a resolve on a copy at head, fix the largest measured cost with equality proofs, exact replay and usual gates, land from refreshed head and verify clean own workspace.",
+  "evidence": "coord/C27-R-resolve-profile.md and -evidence.json; tools/diag/c27-resolve/README.md; ResolveContext.{dropped_eq,withStore_eq,validate_eq,callback_eq}; ReplanPrepared.runResolve_eq_selected; 2 controlled pairs + head969 confirmation; 416 native comparisons; statement gate 8183/173 unchanged; native/default and remote/retry/crash/limits/text/TCB/board clean."
+ }
+]

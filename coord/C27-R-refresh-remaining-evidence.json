@@ -243,6 +243,26 @@
     "objects": "3e4d79c06e6ead94498ab6d457a2c0124ffc297576c5464a54928cb09f3e4497",
     "log": "05b8a8b6211dff2c3600f07597916dc49344605785a0f7752e34aee21ba236bd"
    }
+  },
+  {
+   "run": "merged946",
+   "binary_sha256": "cb01e579c163f062560e41d4f3bf38d78f2e8da2fc167d7a4848fdf6df77819e",
+   "source_base": 946,
+   "boot_ms": 37102,
+   "cold_flags_ms": 63218,
+   "child_plan_ms": 21454,
+   "request_ms": 84691,
+   "client_seconds": 85.64877694752067,
+   "parent_peak_kib": 9293604,
+   "child_peak_kib": 6780432,
+   "parent_private_peak_kib": 9286948,
+   "child_private_peak_kib": 2669536,
+   "reply_sha256": "9343ecd91fab323bbb0d35a24000ac3ded1d7eb8fbeecdc1782a777a110394a0",
+   "flags_sha256": "241b736777053fa86a35691168dfdba704374109da9fa894d598969ffec59177",
+   "store_after": {
+    "objects": "3e4d79c06e6ead94498ab6d457a2c0124ffc297576c5464a54928cb09f3e4497",
+    "log": "05b8a8b6211dff2c3600f07597916dc49344605785a0f7752e34aee21ba236bd"
+   }
   }
  ],
  "component_ms": {
@@ -293,8 +313,8 @@
   "native",
   "merged-copy"
  ],
- "binary_path": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-refresh-remaining/mochid.head941",
- "binary_sha256": "d0e5133d31c62baa4977646f6754205df0856efc4e5946537dd74ab9169a9371",
+ "binary_path": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-refresh-remaining/mochid.head946",
+ "binary_sha256": "cb01e579c163f062560e41d4f3bf38d78f2e8da2fc167d7a4848fdf6df77819e",
  "evidence_notes": "matched936 ABBA binaries differ only by new module and one import. Final941 preserves new P5 and P3 changes, full statement/runtime gates repeated; merged941 is integration evidence and not an isolated timing attribution. Arms sequential; no memory-heavy own build/proof gate/other replay overlaps them, small static checks during boot. Fleet host load uncontrolled. Diagnostic IO phase profile separate and not added to HTTP. Parent/child RSS share pages, never sum them. No mapped-memory, footprint-table, ItemsC, replan or commit-lane change.",
  "workspace_checks": [
   {
@@ -326,6 +346,12 @@
    "files": 1534,
    "mismatches": 0,
    "manifest_sha256": "dd0a6dc42b2fce0698b9ffc1a017a392ce4a1fd55e312496045a677027abe11c"
+  },
+  {
+   "run": "merged946",
+   "files": 1534,
+   "mismatches": 0,
+   "manifest_sha256": "dd0a6dc42b2fce0698b9ffc1a017a392ce4a1fd55e312496045a677027abe11c"
   }
  ],
  "tcb": {
@@ -338,5 +364,72 @@
   "kills": 6,
   "quiet_checks": 6,
   "all_acknowledged_exactly_once": true
+ },
+ "resolution_from_head946": {
+  "source_landing": 945,
+  "only_flag": "decl_stale main from concurrent944 kraken",
+  "source_audit": {
+   "fresh_base": 946,
+   "unchanged_old_lean_sources": 685,
+   "changed_sources": [
+    "spec/Mochi/Disk/KeyWrite.lean"
+   ],
+   "proof_closure_modules": 117,
+   "proof_closure_byte_identical": true,
+   "toolchain_same": true
+  },
+  "own_source_edits": [],
+  "all_runtime_gates_repeated": [
+   "native",
+   "default",
+   "axioms",
+   "text",
+   "tcb",
+   "board",
+   "tree-calls",
+   "cold-calls",
+   "prior-calls",
+   "remote",
+   "retry",
+   "limits",
+   "crash",
+   "native-build",
+   "tree-cases",
+   "cold-cases",
+   "merged-copy"
+  ],
+  "no_sorry_text": 0,
+  "binary_size_bytes": 127477576,
+  "intervening_dependency": "KeyWrite imports Compat.StringTrim, which imports Lean; ELF11.85->127.48MB. Preserved other owner source; boot37.102s, no boot slowdown observed in this sample. Lead/Kraken/P6 may review the independent dependency cost."
+ },
+ "landing_receipt": {
+  "source_change": 945,
+  "raw_flags": [
+   "clean"
+  ],
+  "stale": [],
+  "conflicts": [],
+  "tree_conflicts": [],
+  "decl_stale": [
+   {
+    "change": 944,
+    "workspace": "kraken",
+    "decls": [
+     "main"
+    ]
+   }
+  ]
+ },
+ "declaration_notice_revalidation": {
+  "fresh_base": 946,
+  "all_source_unchanged": true,
+  "server_open_item_for_L945": false,
+  "resolve_attempt": {
+   "ok": false,
+   "error": "unknown conflict L945 (see mochi conflicts)",
+   "exit": 1
+  },
+  "further_resolve_needed": false,
+  "evidence_receipt_is_documentation_only": true
  }
 }

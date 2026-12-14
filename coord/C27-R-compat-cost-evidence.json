@@ -1,0 +1,555 @@
+{
+  "source_base": 965,
+  "owner": "codex-s4p5",
+  "cause_change": 944,
+  "source_audit": {
+    "lean_files": 700,
+    "changed": [
+      "Mochi/Compat/StringTrim.lean"
+    ],
+    "original_theorem_and_proof_byte_identical": true
+  },
+  "startup": {
+    "binaries": [
+      {
+        "path": "/tmp/compat-cost-base965/bin/mochid",
+        "bytes": 123286976,
+        "sha256": "3cad548555299fc8fce570fc960cabc0059007744f64cb2fcbbf7db56f47c060"
+      },
+      {
+        "path": "/tmp/compat-cost-new965-bin/mochid",
+        "bytes": 11670064,
+        "sha256": "5cab4648cad4b35b257ce47f24950e8dd4963de67ee1e2c54b99adc2852ad771"
+      }
+    ],
+    "rows": [
+      {
+        "arm": 0,
+        "pair": 0,
+        "exit": 1,
+        "elapsed_ms": 108.160291,
+        "peak_kib": 69104,
+        "user_s": 0.037673,
+        "system_s": 0.033632999999999996
+      },
+      {
+        "arm": 1,
+        "pair": 0,
+        "exit": 1,
+        "elapsed_ms": 8.191186,
+        "peak_kib": 20596,
+        "user_s": 0.002865,
+        "system_s": 0.0038299999999999996
+      },
+      {
+        "arm": 1,
+        "pair": 1,
+        "exit": 1,
+        "elapsed_ms": 3.48551,
+        "peak_kib": 20596,
+        "user_s": 0.001121,
+        "system_s": 0.002247
+      },
+      {
+        "arm": 0,
+        "pair": 1,
+        "exit": 1,
+        "elapsed_ms": 42.591131,
+        "peak_kib": 69468,
+        "user_s": 0.034448,
+        "system_s": 0.00787
+      },
+      {
+        "arm": 0,
+        "pair": 2,
+        "exit": 1,
+        "elapsed_ms": 27.929554,
+        "peak_kib": 70312,
+        "user_s": 0.022709,
+        "system_s": 0.0049499999999999995
+      },
+      {
+        "arm": 1,
+        "pair": 2,
+        "exit": 1,
+        "elapsed_ms": 4.525589,
+        "peak_kib": 20596,
+        "user_s": 0.0033179999999999998,
+        "system_s": 0.0011099999999999999
+      },
+      {
+        "arm": 1,
+        "pair": 3,
+        "exit": 1,
+        "elapsed_ms": 4.251184,
+        "peak_kib": 20596,
+        "user_s": 0.003155,
+        "system_s": 0.0010559999999999999
+      },
+      {
+        "arm": 0,
+        "pair": 3,
+        "exit": 1,
+        "elapsed_ms": 42.127753,
+        "peak_kib": 70108,
+        "user_s": 0.033828,
+        "system_s": 0.007943
+      },
+      {
+        "arm": 0,
+        "pair": 4,
+        "exit": 1,
+        "elapsed_ms": 42.548752,
+        "peak_kib": 70432,
+        "user_s": 0.037114,
+        "system_s": 0.0050219999999999996
+      },
+      {
+        "arm": 1,
+        "pair": 4,
+        "exit": 1,
+        "elapsed_ms": 4.82535,
+        "peak_kib": 20596,
+        "user_s": 0.0027159999999999997,
+        "system_s": 0.0018139999999999999
+      },
+      {
+        "arm": 1,
+        "pair": 5,
+        "exit": 1,
+        "elapsed_ms": 4.406796,
+        "peak_kib": 20596,
+        "user_s": 0.004360999999999999,
+        "system_s": 0.0
+      },
+      {
+        "arm": 0,
+        "pair": 5,
+        "exit": 1,
+        "elapsed_ms": 41.785051,
+        "peak_kib": 70220,
+        "user_s": 0.035543,
+        "system_s": 0.005915
+      },
+      {
+        "arm": 0,
+        "pair": 6,
+        "exit": 1,
+        "elapsed_ms": 42.006606,
+        "peak_kib": 69672,
+        "user_s": 0.030854,
+        "system_s": 0.010758
+      },
+      {
+        "arm": 1,
+        "pair": 6,
+        "exit": 1,
+        "elapsed_ms": 4.736915,
+        "peak_kib": 20596,
+        "user_s": 0.002787,
+        "system_s": 0.0018679999999999999
+      },
+      {
+        "arm": 1,
+        "pair": 7,
+        "exit": 1,
+        "elapsed_ms": 4.318912,
+        "peak_kib": 20596,
+        "user_s": 0.004239,
+        "system_s": 0.0
+      },
+      {
+        "arm": 0,
+        "pair": 7,
+        "exit": 1,
+        "elapsed_ms": 41.880269,
+        "peak_kib": 70288,
+        "user_s": 0.034815,
+        "system_s": 0.006784999999999999
+      },
+      {
+        "arm": 0,
+        "pair": 8,
+        "exit": 1,
+        "elapsed_ms": 24.129505,
+        "peak_kib": 69840,
+        "user_s": 0.017868,
+        "system_s": 0.00596
+      },
+      {
+        "arm": 1,
+        "pair": 8,
+        "exit": 1,
+        "elapsed_ms": 3.767208,
+        "peak_kib": 20596,
+        "user_s": 0.00179,
+        "system_s": 0.0017879999999999999
+      },
+      {
+        "arm": 1,
+        "pair": 9,
+        "exit": 1,
+        "elapsed_ms": 4.5,
+        "peak_kib": 20596,
+        "user_s": 0.0034969999999999997,
+        "system_s": 0.0008759999999999999
+      },
+      {
+        "arm": 0,
+        "pair": 9,
+        "exit": 1,
+        "elapsed_ms": 41.433553,
+        "peak_kib": 70788,
+        "user_s": 0.034954,
+        "system_s": 0.006174
+      },
+      {
+        "arm": 0,
+        "pair": 10,
+        "exit": 1,
+        "elapsed_ms": 41.526667,
+        "peak_kib": 69600,
+        "user_s": 0.035343,
+        "system_s": 0.005895999999999999
+      },
+      {
+        "arm": 1,
+        "pair": 10,
+        "exit": 1,
+        "elapsed_ms": 4.624644,
+        "peak_kib": 20596,
+        "user_s": 0.003371,
+        "system_s": 0.001124
+      },
+      {
+        "arm": 1,
+        "pair": 11,
+        "exit": 1,
+        "elapsed_ms": 4.433646,
+        "peak_kib": 20596,
+        "user_s": 0.0026279999999999997,
+        "system_s": 0.001751
+      },
+      {
+        "arm": 0,
+        "pair": 11,
+        "exit": 1,
+        "elapsed_ms": 40.314276,
+        "peak_kib": 69632,
+        "user_s": 0.033950999999999995,
+        "system_s": 0.006006
+      }
+    ],
+    "summary": [
+      {
+        "arm": 0,
+        "median_ms": 41.832660000000004,
+        "median_peak_kib": 69974.0
+      },
+      {
+        "arm": 1,
+        "median_ms": 4.466823,
+        "median_peak_kib": 20596.0
+      }
+    ]
+  },
+  "production_prefix794": {
+    "rows": [
+      {
+        "arm": "old1",
+        "binary_sha256": "3cad548555299fc8fce570fc960cabc0059007744f64cb2fcbbf7db56f47c060",
+        "boot_ready_s": 20.842967221979052,
+        "boot_log_ms": 20747,
+        "ready_status_kib": {
+          "VmHWM": 4681924,
+          "VmRSS": 4539780,
+          "RssAnon": 4482716,
+          "RssFile": 57064,
+          "VmPTE": 9084
+        },
+        "ready_smaps_kib": {
+          "Rss": 4539780,
+          "Pss": 4537408,
+          "Shared_Clean": 2392,
+          "Shared_Dirty": 0,
+          "Private_Clean": 54672,
+          "Private_Dirty": 4482716
+        },
+        "fork_syscall_ms": [
+          3.178,
+          4.822,
+          15.036000000000001
+        ],
+        "peak_individual_rss_kib": 7589464,
+        "seed_sha256": {
+          "objects": "8db3346e21509350a47c70f63740cc8d36926edda90e16bba4877f0f00915648",
+          "log": "0c4cc38aa51db2fd4a4abd6dddcffeab5bb209733ae7ce0f1af29dd6b9fafcf6"
+        },
+        "result_path": "/tmp/compat-cost-old1/result.json",
+        "trace_path": "/tmp/compat-cost-old1/fork.trace",
+        "peak_individual_private_kib": 4830320
+      },
+      {
+        "arm": "new1",
+        "binary_sha256": "5cab4648cad4b35b257ce47f24950e8dd4963de67ee1e2c54b99adc2852ad771",
+        "boot_ready_s": 19.441980690229684,
+        "boot_log_ms": 19332,
+        "ready_status_kib": {
+          "VmHWM": 4636780,
+          "VmRSS": 4493696,
+          "RssAnon": 4484520,
+          "RssFile": 9176,
+          "VmPTE": 8948
+        },
+        "ready_smaps_kib": {
+          "Rss": 4493764,
+          "Pss": 4491444,
+          "Shared_Clean": 2340,
+          "Shared_Dirty": 0,
+          "Private_Clean": 6900,
+          "Private_Dirty": 4484524
+        },
+        "fork_syscall_ms": [
+          2.721,
+          4.535,
+          17.2
+        ],
+        "peak_individual_rss_kib": 7614708,
+        "seed_sha256": {
+          "objects": "8db3346e21509350a47c70f63740cc8d36926edda90e16bba4877f0f00915648",
+          "log": "0c4cc38aa51db2fd4a4abd6dddcffeab5bb209733ae7ce0f1af29dd6b9fafcf6"
+        },
+        "result_path": "/tmp/compat-cost-new1/result.json",
+        "trace_path": "/tmp/compat-cost-new1/fork.trace",
+        "peak_individual_private_kib": 4789456
+      },
+      {
+        "arm": "new2",
+        "binary_sha256": "5cab4648cad4b35b257ce47f24950e8dd4963de67ee1e2c54b99adc2852ad771",
+        "boot_ready_s": 21.444675095845014,
+        "boot_log_ms": 21375,
+        "ready_status_kib": {
+          "VmHWM": 4638780,
+          "VmRSS": 4495940,
+          "RssAnon": 4486956,
+          "RssFile": 8984,
+          "VmPTE": 8956
+        },
+        "ready_smaps_kib": {
+          "Rss": 4495940,
+          "Pss": 4493672,
+          "Shared_Clean": 2288,
+          "Shared_Dirty": 0,
+          "Private_Clean": 6696,
+          "Private_Dirty": 4486956
+        },
+        "fork_syscall_ms": [
+          2.969,
+          8.732,
+          17.386
+        ],
+        "peak_individual_rss_kib": 7612316,
+        "seed_sha256": {
+          "objects": "8db3346e21509350a47c70f63740cc8d36926edda90e16bba4877f0f00915648",
+          "log": "0c4cc38aa51db2fd4a4abd6dddcffeab5bb209733ae7ce0f1af29dd6b9fafcf6"
+        },
+        "result_path": "/tmp/compat-cost-new2/result.json",
+        "trace_path": "/tmp/compat-cost-new2/fork.trace",
+        "peak_individual_private_kib": 4799052
+      },
+      {
+        "arm": "old2",
+        "binary_sha256": "3cad548555299fc8fce570fc960cabc0059007744f64cb2fcbbf7db56f47c060",
+        "boot_ready_s": 19.442705243825912,
+        "boot_log_ms": 19354,
+        "ready_status_kib": {
+          "VmHWM": 4685388,
+          "VmRSS": 4542796,
+          "RssAnon": 4485504,
+          "RssFile": 57292,
+          "VmPTE": 9092
+        },
+        "ready_smaps_kib": {
+          "Rss": 4542796,
+          "Pss": 4540464,
+          "Shared_Clean": 2352,
+          "Shared_Dirty": 0,
+          "Private_Clean": 54940,
+          "Private_Dirty": 4485504
+        },
+        "fork_syscall_ms": [
+          2.342,
+          5.034000000000001,
+          16.194
+        ],
+        "peak_individual_rss_kib": 7623488,
+        "seed_sha256": {
+          "objects": "8db3346e21509350a47c70f63740cc8d36926edda90e16bba4877f0f00915648",
+          "log": "0c4cc38aa51db2fd4a4abd6dddcffeab5bb209733ae7ce0f1af29dd6b9fafcf6"
+        },
+        "result_path": "/tmp/compat-cost-old2/result.json",
+        "trace_path": "/tmp/compat-cost-old2/fork.trace",
+        "peak_individual_private_kib": 4846356
+      }
+    ],
+    "summary": [
+      {
+        "arm": "old",
+        "mean_ready_rss_kib": 4541288,
+        "mean_ready_anon_kib": 4484110,
+        "mean_ready_file_kib": 57178,
+        "mean_boot_ready_s": 20.142836232902482,
+        "fork_syscall_ms_by_position": [
+          [
+            3.178,
+            2.342
+          ],
+          [
+            4.822,
+            5.034000000000001
+          ],
+          [
+            15.036000000000001,
+            16.194
+          ]
+        ]
+      },
+      {
+        "arm": "new",
+        "mean_ready_rss_kib": 4494818,
+        "mean_ready_anon_kib": 4485738,
+        "mean_ready_file_kib": 9080,
+        "mean_boot_ready_s": 20.44332789303735,
+        "fork_syscall_ms_by_position": [
+          [
+            2.721,
+            2.969
+          ],
+          [
+            4.535,
+            8.732
+          ],
+          [
+            17.2,
+            17.386
+          ]
+        ]
+      }
+    ],
+    "comparison": {
+      "arms": [
+        {
+          "arm": "/tmp/compat-cost-old1",
+          "discard": false,
+          "binary_sha256": "3cad548555299fc8fce570fc960cabc0059007744f64cb2fcbbf7db56f47c060",
+          "plan_ms": 14391,
+          "replan_ms": 5924,
+          "B_seconds": 21.742,
+          "peak_kib": 7589464
+        },
+        {
+          "arm": "/tmp/compat-cost-new1",
+          "discard": false,
+          "binary_sha256": "5cab4648cad4b35b257ce47f24950e8dd4963de67ee1e2c54b99adc2852ad771",
+          "plan_ms": 13075,
+          "replan_ms": 5986,
+          "B_seconds": 20.336,
+          "peak_kib": 7614708
+        },
+        {
+          "arm": "/tmp/compat-cost-new2",
+          "discard": false,
+          "binary_sha256": "5cab4648cad4b35b257ce47f24950e8dd4963de67ee1e2c54b99adc2852ad771",
+          "plan_ms": 13433,
+          "replan_ms": 6419,
+          "B_seconds": 21.223,
+          "peak_kib": 7612316
+        },
+        {
+          "arm": "/tmp/compat-cost-old2",
+          "discard": false,
+          "binary_sha256": "3cad548555299fc8fce570fc960cabc0059007744f64cb2fcbbf7db56f47c060",
+          "plan_ms": 12858,
+          "replan_ms": 6042,
+          "B_seconds": 20.033,
+          "peak_kib": 7623488
+        }
+      ],
+      "mismatches": 0,
+      "byte_identical": [
+        "A reply",
+        "B reply",
+        "whole objects",
+        "whole log"
+      ],
+      "events": "identical except ts",
+      "groups": [
+        {
+          "binary_sha256": "3cad548555299fc8fce570fc960cabc0059007744f64cb2fcbbf7db56f47c060",
+          "discard": false,
+          "runs": 2,
+          "mean_replan_ms": 5983,
+          "median_replan_ms": 5983.0,
+          "mean_B_seconds": 20.887500000000003,
+          "peak_kib": 7623488
+        },
+        {
+          "binary_sha256": "5cab4648cad4b35b257ce47f24950e8dd4963de67ee1e2c54b99adc2852ad771",
+          "discard": false,
+          "runs": 2,
+          "mean_replan_ms": 6202.5,
+          "median_replan_ms": 6202.5,
+          "mean_B_seconds": 20.7795,
+          "peak_kib": 7614708
+        }
+      ]
+    },
+    "fixture": "Actual production objects prefix through795, log through794; generated A/B edits; not current live production history.",
+    "interpretation": "Timing arms alternate ABBA, same host/source/toolchain/flags/fixture. No own builds overlap. Other fleet load uncontrolled. strace syscall durations include tracing and scheduling. Loaded boot and fork latency show no clear gain. RSS includes inherited shared pages and must not be summed."
+  },
+  "gates": {
+    "statements": {
+      "theorems_added": [],
+      "theorems": 8183,
+      "statements_changed": [],
+      "spec_defs_changed": [],
+      "spec_defs": 173,
+      "ok": true,
+      "meaning_exact": true,
+      "meaning_changed": [],
+      "approved_changed": []
+    },
+    "native": "1096 jobs PASS",
+    "default": "525 jobs PASS",
+    "runtime": [
+      "DAEMON=1 remote PASS",
+      "retry/P4 PASS",
+      "crash 60 edits/60 attempts/1 kill/6 quiet checks exactly once PASS",
+      "limits/body/refusal journal PASS"
+    ],
+    "axioms": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "no_sorry_text": 0,
+    "tcb": "74 entries/92 files",
+    "board": "253 items, two existing missing-ord notices",
+    "nightly": "Actual nightly2026-10-20 old/new shim compile; identical outputs and standard axioms; production4.34.1 present and missing-name probes also pass"
+  },
+  "elf": {
+    "before_bytes": 123286976,
+    "after_bytes": 11670064,
+    "before_text_data_bss": 87249228,
+    "after_text_data_bss": 8674045,
+    "before_text_section": 71921504,
+    "after_text_section": 6764000,
+    "before_elab_function_symbols": 5710,
+    "after_elab_function_symbols": 0,
+    "client_before_bytes": 121834176,
+    "client_after_bytes": 9801616
+  },
+  "landing": {
+    "default": "Main and base965 have unrelated C27-S4-P0-reads file conflict introduced960. Preserve it and all peer flags. Use supported mochi workspace new --base957 --from compat-cost-p5 to carry only six edited paths from a normal clean checkout. Verify merged main source matches tested965+shim; never hand-write base markers or copy whole trees."
+  }
+}

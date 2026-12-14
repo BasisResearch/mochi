@@ -1,0 +1,37 @@
+{
+  "source": {
+    "base": 948,
+    "refreshed_to": 952,
+    "gated_sources": "712 Lean/integration sources unchanged across948->952; board/docs only",
+    "binary_sha256": "501ebbe778a2240bcdf05d449995aae55ac6caa32bfcbbefec7089a64138274b",
+    "flags": "47-byte exact16895 table produced by completed loaded cold trial, not synthesized; same file in both stores",
+    "store": "same immutable16895 objects/log as cold pair; own existing boot caches reused; clients freshly reset to16894"
+  },
+  "loaded": {
+    "seconds": 36.413,
+    "exit": 0,
+    "complete": true,
+    "profiled_diagnostic": false,
+    "profiles": [],
+    "parent_peak_kB": 4803180,
+    "child_peak_kB": 7121040
+  },
+  "mapped": {
+    "seconds": 36.637,
+    "exit": 0,
+    "complete": true,
+    "profiled_diagnostic": false,
+    "profiles": [],
+    "parent_peak_kB": 992432,
+    "child_peak_kB": 2514788
+  },
+  "ratio": 1.0062,
+  "workspace_store_checks_per_arm": 1275,
+  "mismatches": 0,
+  "client_output_checks": 2,
+  "client_output_mismatches": 0,
+  "full_wire_reply_comparison": false,
+  "landed_change": 953,
+  "decimal_gigabyte_bar_met": false,
+  "reason": "Fresh warm mapped parent992432kB =1016250368bytes, above decimal1GB. Refresh latency ratio1.0062 passes. Loaded stays default; P3 claims parent retention under C27-S4-P0-rss."
+}

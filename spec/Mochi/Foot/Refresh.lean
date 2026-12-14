@@ -1,3 +1,4 @@
+import Mochi.Foot.ReloadHash
 import Mochi.Foot.RefreshEarly
 import Mochi.Foot.RefreshFast
 import Mochi.Foot.RefreshAll

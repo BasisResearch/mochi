@@ -151,3 +151,35 @@ SHA256 `d0e5133d31c62baa4977646f6754205df0856efc4e5946537dd74ab9169a9371`.
 The broad seconds-scale refresh goal remains open. This landing removes the
 largest identified unowned child cost. Cold snapshot replay/strict cleanliness
 remain; mapped footprint tables and itemsC stay with their owners.
+
+## Source landing945 and declaration notice
+
+945 landed without code, field or tree conflicts. It had only L945's stale
+declaration witness `main` through concurrent944 (Kraken). Revalidated from
+fresh head946 without changing any source file. Its117-module proof import
+closure is byte-identical to the passed8093/173 gate. The intervening existing
+library edit is only KeyWrite's compatibility import; daemon C sources and
+Mochid source are unchanged. Native/default,standard axioms,text0,TCB,linked
+callers,all four runtime suites and2328 cases0 pass again.
+
+Final946 native replay: **84.691 s** request,63.218 s cold,21.454 s child,
+37.102 s boot outside the request; complete reply,134 flags,store bytes and
+all1534 checked-out files identical, no wait/replan/batch/publication.
+The binary measured and ready on aws-dev is
+`/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-refresh-remaining/mochid.head946`
+SHA256 `cb01e579c163f062560e41d4f3bf38d78f2e8da2fc167d7a4848fdf6df77819e`.
+
+Independent intervening dependency cost for lead/Kraken/P6: Compat.StringTrim
+imports Lean. The native ELF grew11849912→127477576 bytes. That source is
+retained; the final sample does not show a boot slowdown (37.102 s versus
+39.926 s previously). This size change is not attributed to the tree-report
+patch. See final sample RSS in the evidence; the loaded-memory goal remains
+with P3 and mapped boot tables with P6.
+
+The fresh open-item query confirms **there is no L945 item**, open or closed.
+945's raw flags are clean, with no stale/file/tree/field conflict; the extra
+`decl_stale main` notice caused exit3 but is not an actionable landing item.
+The server refused `resolve L945` as unknown (exit1, nothing written), so no
+repeat is needed. This documentation-only receipt records the fresh946
+revalidation and measured final binary. All946 Lean source hashes remain
+identical, hence this receipt changes no theorem statement or Spec definition.

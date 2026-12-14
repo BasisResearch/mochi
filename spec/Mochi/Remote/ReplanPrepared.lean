@@ -1,4 +1,5 @@
 import Mochi.Remote.ReplanDelta
+import Mochi.Hot.ResolveContext
 
 namespace Mochi.Remote.ReplanPrepared
 open Mochi Mochi.Impl Mochi.Impl.Cli Mochi.Impl.Fast Mochi.Impl.Agent
@@ -184,6 +185,63 @@ open ResolveSelect in
   unfold runResolve
   dsimp only
   repeat first | exact h | dsimp only | apply resolveChecked_sound prep hp h | (split <;> try simp_all only)
+
+
+open ResolveSelect in
+/-- Check only the named items; do not render every historical flagged landing. -/
+def runResolveSelected (prep : Readers) (m : Memo) (rows : List (ChangeId × List Flag)) (ids : List String)
+    (ws it : String) (rd : List (List String)) (json : Bool) (inp : Input)
+    (files : WorkspaceB) (o l : Thunk Bytes) (st : FState) : Result (List Action) :=
+  let dir := wsDir ws
+  if (splitPath dir).contains ".mochi" then (failA json "a workspace cannot be inside .mochi", m) else
+  match Base.parse inp.base with
+  | none => (failA json s!"{ws} is not a workspace (no {baseFile dir}; use mochi workspace new)", m)
+  | some b =>
+    let rit := (if it.isEmpty then "" else it ++ "; ") ++ "resolve " ++ " ".intercalate ids
+    match priorLandingWB st (preSt st) (wsId ws) rit b files with
+    | some c => (retryActsB inp files json (wsId ws) dir o.get l.get b c
+        (resolveExtra inp.now (wsId ws) ids), m)
+    | none =>
+    let finishLand : Unit → Result (List Action) := fun _ =>
+      if !(baseOn st b).2 then
+        (failA json "main has moved since this workspace was checked out from the head; make a new workspace", m)
+      else
+        let rd := rd ++ parseReads inp.reads
+        let gr := buildReads inp files st (baseOn st b).1 rd
+        let fs := prep.fieldStatus st (baseOn st b).1 files
+        let us := prep.undecided st (baseOn st b).1 ids
+        if !us.isEmpty then (failA json (undecidedMsg us), m) else
+        resolveChecked prep m inp files json (wsId ws) o l st dir (wsId ws) rit (rd ++ gr)
+          b (baseOn st b).1 st.nextChange
+          (ResolveContext.callback inp files json gr fs.1 fs.2.1 fs.2.2 rows (mainOf st).length inp.now (wsId ws) ids)
+    if idsKnownL rows (Forge.Thin.storeOfT st) ids then finishLand () else
+    ResolveContext.validate ids (ResolveContext.items ids rows st)
+      (fun e => (failA json e, m)) finishLand
+
+/-- Preserve both the actions and the retained memo, including every refusal. -/
+@[csimp] theorem runResolve_eq_selected : @runResolve = @runResolveSelected := by
+  funext prep m rows ids ws it rd json inp files o l st
+  unfold runResolveSelected runResolve
+  by_cases hd : (splitPath (wsDir ws)).contains ".mochi" = true
+  · simp only [hd, ite_true]
+  · simp only [hd, Bool.false_eq_true, ite_false]
+    cases hb : Base.parse inp.base with
+    | none => rfl
+    | some b =>
+      dsimp only
+      cases hp : priorLandingWB st (preSt st) (wsId ws)
+          ((if it.isEmpty then "" else it ++ "; ") ++ "resolve " ++ " ".intercalate ids) b files with
+      | some c => rfl
+      | none =>
+        dsimp only
+        simp only [ResolveContext.callback_eq]
+        by_cases hk : idsKnownL rows (Forge.Thin.storeOfT st) ids = true
+        · simp only [hk, ite_true]
+        · simp only [hk, Bool.false_eq_true, ite_false]
+          rw [ResolveContext.validate_eq]
+          rfl
+
+#print axioms runResolve_eq_selected
 
 
 def baseLand (prep : Readers) (m : Memo) (tab : Option TabI) (prov : Bool) (now : Nat) (ws : String)

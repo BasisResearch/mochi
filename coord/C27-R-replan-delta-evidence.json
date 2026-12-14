@@ -816,5 +816,258 @@
       "files": 92
     },
     "board_valid": true
+  },
+  "completion": {
+    "feature_land": 940,
+    "prior_feature_land": 915,
+    "prior_ack": 923,
+    "own_flag_to_close": "L940",
+    "closing_update": "metadata only; all experimental executable source removed",
+    "integration_base": 943,
+    "lean_source_files_identical_to_clean_base": 685,
+    "restored_native_jobs": 1071,
+    "restored_driver_byte_identical_to_tested936": true,
+    "protected_theorems": 8093,
+    "protected_spec_definitions": 173,
+    "statements_changed": [],
+    "spec_defs_changed": [],
+    "axioms": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "accepted_result": "view_cache_936.controlled_comparison; timing versions kept separate",
+    "current_main_preservation": [
+      "replan cache",
+      "parent-bound private packet",
+      "loaded status/read refinements",
+      "stamped boot",
+      "refusal journal"
+    ],
+    "restored_runtime_pending": false,
+    "rejected": {
+      "path_maps": {
+        "comparison": {
+          "arms": [
+            {
+              "arm": "/tmp/replan-delta-pathbase943-retain1",
+              "discard": false,
+              "binary_sha256": "ba10a432e0369db9c2d09a472906df0e1e10835219db055f6a213320e5e9259d",
+              "plan_ms": 13896,
+              "replan_ms": 6704,
+              "B_seconds": 21.682,
+              "peak_kib": 7662060
+            },
+            {
+              "arm": "/tmp/replan-delta-path943-retain1",
+              "discard": false,
+              "binary_sha256": "3e6feb94acb8fb86f544c3504956347393ec7307a33d0de9f9340d59da9ea04c",
+              "plan_ms": 13678,
+              "replan_ms": 7133,
+              "B_seconds": 21.891,
+              "peak_kib": 7666096
+            },
+            {
+              "arm": "/tmp/replan-delta-path943-retain2",
+              "discard": false,
+              "binary_sha256": "3e6feb94acb8fb86f544c3504956347393ec7307a33d0de9f9340d59da9ea04c",
+              "plan_ms": 14043,
+              "replan_ms": 7868,
+              "B_seconds": 23.227,
+              "peak_kib": 7664584
+            },
+            {
+              "arm": "/tmp/replan-delta-pathbase943-retain2",
+              "discard": false,
+              "binary_sha256": "ba10a432e0369db9c2d09a472906df0e1e10835219db055f6a213320e5e9259d",
+              "plan_ms": 13260,
+              "replan_ms": 7275,
+              "B_seconds": 21.808,
+              "peak_kib": 7675024
+            }
+          ],
+          "mismatches": 0,
+          "byte_identical": [
+            "A reply",
+            "B reply",
+            "whole objects",
+            "whole log"
+          ],
+          "events": "identical except ts",
+          "groups": [
+            {
+              "binary_sha256": "3e6feb94acb8fb86f544c3504956347393ec7307a33d0de9f9340d59da9ea04c",
+              "discard": false,
+              "runs": 2,
+              "mean_replan_ms": 7500.5,
+              "median_replan_ms": 7500.5,
+              "mean_B_seconds": 22.558999999999997,
+              "peak_kib": 7666096
+            },
+            {
+              "binary_sha256": "ba10a432e0369db9c2d09a472906df0e1e10835219db055f6a213320e5e9259d",
+              "discard": false,
+              "runs": 2,
+              "mean_replan_ms": 6989.5,
+              "median_replan_ms": 6989.5,
+              "mean_B_seconds": 21.744999999999997,
+              "peak_kib": 7675024
+            }
+          ]
+        },
+        "reason": "7.31% slower; phase stayed about0.94s; source never landed"
+      },
+      "field_sharing": {
+        "exploratory_comparison": {
+          "arms": [
+            {
+              "arm": "/tmp/replan-delta-fieldbase943-retain1",
+              "discard": false,
+              "binary_sha256": "ba10a432e0369db9c2d09a472906df0e1e10835219db055f6a213320e5e9259d",
+              "plan_ms": 13697,
+              "replan_ms": 6362,
+              "B_seconds": 21.301,
+              "peak_kib": 7667188
+            },
+            {
+              "arm": "/tmp/replan-delta-fields943-retain1",
+              "discard": false,
+              "binary_sha256": "d9c808cfe33bcd04318cc1a645a328f6f8d69543f1551e0bbf377d48e1ae7b2d",
+              "plan_ms": 13789,
+              "replan_ms": 7349,
+              "B_seconds": 22.476,
+              "peak_kib": 7669080
+            },
+            {
+              "arm": "/tmp/replan-delta-fields943-retain2",
+              "discard": false,
+              "binary_sha256": "d9c808cfe33bcd04318cc1a645a328f6f8d69543f1551e0bbf377d48e1ae7b2d",
+              "plan_ms": 17926,
+              "replan_ms": 8549,
+              "B_seconds": 27.582,
+              "peak_kib": 7601508
+            },
+            {
+              "arm": "/tmp/replan-delta-fieldbase943-retain2",
+              "discard": false,
+              "binary_sha256": "ba10a432e0369db9c2d09a472906df0e1e10835219db055f6a213320e5e9259d",
+              "plan_ms": 21029,
+              "replan_ms": 9904,
+              "B_seconds": 32.616,
+              "peak_kib": 7605144
+            }
+          ],
+          "mismatches": 0,
+          "byte_identical": [
+            "A reply",
+            "B reply",
+            "whole objects",
+            "whole log"
+          ],
+          "events": "identical except ts",
+          "groups": [
+            {
+              "binary_sha256": "ba10a432e0369db9c2d09a472906df0e1e10835219db055f6a213320e5e9259d",
+              "discard": false,
+              "runs": 2,
+              "mean_replan_ms": 8133,
+              "median_replan_ms": 8133.0,
+              "mean_B_seconds": 26.9585,
+              "peak_kib": 7667188
+            },
+            {
+              "binary_sha256": "d9c808cfe33bcd04318cc1a645a328f6f8d69543f1551e0bbf377d48e1ae7b2d",
+              "discard": false,
+              "runs": 2,
+              "mean_replan_ms": 7949,
+              "median_replan_ms": 7949.0,
+              "mean_B_seconds": 25.029,
+              "peak_kib": 7669080
+            }
+          ]
+        },
+        "own_gates_overlap_exploratory": true,
+        "post_gates_comparison": {
+          "arms": [
+            {
+              "arm": "/tmp/replan-delta-fieldfinal943-base1",
+              "discard": false,
+              "binary_sha256": "ba10a432e0369db9c2d09a472906df0e1e10835219db055f6a213320e5e9259d",
+              "plan_ms": 12295,
+              "replan_ms": 6490,
+              "B_seconds": 19.934,
+              "peak_kib": 7666788
+            },
+            {
+              "arm": "/tmp/replan-delta-fieldfinal943-new1",
+              "discard": false,
+              "binary_sha256": "d9c808cfe33bcd04318cc1a645a328f6f8d69543f1551e0bbf377d48e1ae7b2d",
+              "plan_ms": 13400,
+              "replan_ms": 6711,
+              "B_seconds": 21.352,
+              "peak_kib": 7665224
+            },
+            {
+              "arm": "/tmp/replan-delta-fieldfinal943-base2",
+              "discard": false,
+              "binary_sha256": "ba10a432e0369db9c2d09a472906df0e1e10835219db055f6a213320e5e9259d",
+              "plan_ms": 15313,
+              "replan_ms": 8718,
+              "B_seconds": 25.358,
+              "peak_kib": 7655952
+            }
+          ],
+          "mismatches": 0,
+          "byte_identical": [
+            "A reply",
+            "B reply",
+            "whole objects",
+            "whole log"
+          ],
+          "events": "identical except ts",
+          "groups": [
+            {
+              "binary_sha256": "ba10a432e0369db9c2d09a472906df0e1e10835219db055f6a213320e5e9259d",
+              "discard": false,
+              "runs": 2,
+              "mean_replan_ms": 7604,
+              "median_replan_ms": 7604.0,
+              "mean_B_seconds": 22.646,
+              "peak_kib": 7666788
+            },
+            {
+              "binary_sha256": "d9c808cfe33bcd04318cc1a645a328f6f8d69543f1551e0bbf377d48e1ae7b2d",
+              "discard": false,
+              "runs": 1,
+              "mean_replan_ms": 6711,
+              "median_replan_ms": 6711,
+              "mean_B_seconds": 21.352,
+              "peak_kib": 7665224
+            }
+          ]
+        },
+        "post_gates_start": 1797204871,
+        "static_gates_end": 1797204696,
+        "runtime_gates_end": 1797204802,
+        "phase_ms": 1361,
+        "reason": "No measured field-phase improvement; post-gates controls too variable to establish stable whole-plan benefit; source never landed"
+      }
+    },
+    "remaining_cost": "Current candidate construction/validation, metadata line reads and reports still run; retained directory analysis itself takes1–2ms.",
+    "restored_runtime_required": {
+      "remote_daemon": true,
+      "retry_and_P4": true,
+      "daemon_crash": true,
+      "limits": true
+    },
+    "no_sorry_text": 0,
+    "tcb": {
+      "entries": 74,
+      "files": 92
+    },
+    "board": {
+      "valid": true,
+      "items": 249
+    }
   }
 }

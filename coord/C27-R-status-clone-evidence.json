@@ -1,0 +1,1531 @@
+{
+  "source": {
+    "workspace": "loaded-reads",
+    "baseline_source_base": 936,
+    "controlled_client_source_base": 946,
+    "final_source_base": 952,
+    "native_build_number": 0,
+    "published_client_used_for_production_check": 930,
+    "native_copy_builds_are_locally_rebuilt": true,
+    "final_landing_base": 953,
+    "timing_source_base": 952,
+    "integration_note": "Final refresh952->953 retained owned changes and integrated P0 mapped-refresh files. Timings and post-overlay binary identities are from952; native/gates rerun at953. Mochid.lean.orig disappeared through this Mochi refresh, not a local delete."
+  },
+  "production_930": {
+    "sha256": "f51ecf931d781fe8fcf15d00d9cbfe65c8b405adaad13f6eaf6225816ebe109a",
+    "samples": [
+      {
+        "name": "show",
+        "command": [
+          "show",
+          "spec/Mochi/Impl/Agent/Cli.lean"
+        ],
+        "wall_s": 0.96600069,
+        "exit": 0,
+        "client_peak_kib": 16356,
+        "http": "200 0.919151 0.533327 0 144872\n",
+        "stdout_bytes": 144872,
+        "sha256": "a604f8ad5093a20eb3f17b22f63116be9896717ba7ba39fa2ee44adfb6e3f74d"
+      },
+      {
+        "name": "log",
+        "command": [
+          "log",
+          "-n",
+          "20"
+        ],
+        "wall_s": 0.465226026,
+        "exit": 0,
+        "client_peak_kib": 15308,
+        "http": "200 0.399025 0.389785 0 3384\n",
+        "stdout_bytes": 3384,
+        "sha256": "f9fdcf7739580aa7002a7bae305b23c1657f320d01322fb0565d50fc2362d1b4"
+      },
+      {
+        "name": "diff",
+        "command": [
+          "show",
+          "795"
+        ],
+        "wall_s": 0.865604755,
+        "exit": 0,
+        "client_peak_kib": 16132,
+        "http": "200 0.799281 0.409040 0 155843\n",
+        "stdout_bytes": 155843,
+        "sha256": "c8f3a073f5a614a448cdf60135f108b6b86abc8c867022caea4d0c0884ebd5b8"
+      }
+    ],
+    "status_baseline": {
+      "wall_s": 20.55376371415332,
+      "exit": 0,
+      "http": "200 20.450284 20.450184 21699105 176\n",
+      "bytes": 168
+    }
+  },
+  "status": {
+    "fixture": "private production-copy of Mochi prefix897, 1916 files/21244241 content bytes",
+    "results": {
+      "binary_sha256": {
+        "mochi": "372b59e3423230f7e6dc63ab660360f577810e5775cbe4dece75c2fd3b1062b8",
+        "mochid": "17e1dd42fd9531813d7ecce4ace391864d6f19026bd7ffee7a63f45f5d481fe6"
+      },
+      "seed_sha256": {
+        "objects": "49464a11d239e0b6922e0723a6dd725b77d4deef8809f9b7cf8cf826e00a5949",
+        "log": "62368bf2f11dd3642a1b38c3fd675923bec2e4f63f8688a7bae66e96d6f2884e"
+      },
+      "mode": "loaded --no-mapped --hot --plan-pool 1",
+      "reads": [
+        {
+          "name": "setup",
+          "command": [
+            "workspace",
+            "new",
+            "baseline",
+            "--base",
+            "head",
+            "--json"
+          ],
+          "seconds": 2.770096201,
+          "exit": 0,
+          "client_peak_kib": 195048,
+          "client_user_seconds": 1.0,
+          "client_sys_seconds": 0.36,
+          "http_timings": "200 0.902873 0.806545 0.000234 28 21397475\n200 0.651521 0.550460 0.000211 0 21315046\n",
+          "bytes": 105,
+          "sha256": "ea5eaf3cfb9d2349264204cf2d2b21dcf135e97da76a426c3710d811406ab60f"
+        },
+        {
+          "name": "status",
+          "command": [
+            "workspace",
+            "status",
+            "baseline",
+            "--json"
+          ],
+          "seconds": 0.314564777,
+          "exit": 0,
+          "client_peak_kib": 136720,
+          "client_user_seconds": 0.05,
+          "client_sys_seconds": 0.13,
+          "http_timings": "200 0.012909 0.012837 0.000219 68631 68755\n",
+          "bytes": 126,
+          "sha256": "1ebe577fce2eeb811460ddda6dcad258e38f10f02ff7a00a804b4c3a07f5d9ef"
+        },
+        {
+          "name": "status-1",
+          "command": [
+            "workspace",
+            "status",
+            "baseline",
+            "--json"
+          ],
+          "seconds": 0.214397519,
+          "exit": 0,
+          "client_peak_kib": 137032,
+          "client_user_seconds": 0.05,
+          "client_sys_seconds": 0.11,
+          "http_timings": "200 0.013305 0.013217 0.000310 68631 68755\n",
+          "bytes": 126,
+          "sha256": "1ebe577fce2eeb811460ddda6dcad258e38f10f02ff7a00a804b4c3a07f5d9ef"
+        },
+        {
+          "name": "status-2",
+          "command": [
+            "workspace",
+            "status",
+            "baseline",
+            "--json"
+          ],
+          "seconds": 0.214254731,
+          "exit": 0,
+          "client_peak_kib": 140676,
+          "client_user_seconds": 0.05,
+          "client_sys_seconds": 0.13,
+          "http_timings": "200 0.015909 0.015774 0.000324 68631 68755\n",
+          "bytes": 126,
+          "sha256": "1ebe577fce2eeb811460ddda6dcad258e38f10f02ff7a00a804b4c3a07f5d9ef"
+        },
+        {
+          "name": "status-3",
+          "command": [
+            "workspace",
+            "status",
+            "baseline",
+            "--json"
+          ],
+          "seconds": 0.164298265,
+          "exit": 0,
+          "client_peak_kib": 140864,
+          "client_user_seconds": 0.04,
+          "client_sys_seconds": 0.07,
+          "http_timings": "200 0.016336 0.016215 0.000214 68631 68755\n",
+          "bytes": 126,
+          "sha256": "1ebe577fce2eeb811460ddda6dcad258e38f10f02ff7a00a804b4c3a07f5d9ef"
+        },
+        {
+          "name": "status-4",
+          "command": [
+            "workspace",
+            "status",
+            "baseline",
+            "--json"
+          ],
+          "seconds": 0.164278027,
+          "exit": 0,
+          "client_peak_kib": 149508,
+          "client_user_seconds": 0.04,
+          "client_sys_seconds": 0.08,
+          "http_timings": "200 0.012911 0.012820 0.000224 68631 68755\n",
+          "bytes": 126,
+          "sha256": "1ebe577fce2eeb811460ddda6dcad258e38f10f02ff7a00a804b4c3a07f5d9ef"
+        },
+        {
+          "name": "status-dirty",
+          "command": [
+            "workspace",
+            "status",
+            "baseline",
+            "--json"
+          ],
+          "seconds": 0.16418922,
+          "exit": 0,
+          "client_peak_kib": 149320,
+          "client_user_seconds": 0.04,
+          "client_sys_seconds": 0.1,
+          "http_timings": "200 0.014384 0.014229 0.000211 76621 84078\n",
+          "bytes": 208,
+          "sha256": "4fa5a7279bc864df2639100378b68158379e43b45b93e7d31e2ab51e2e609396"
+        },
+        {
+          "name": "status-dirty-1",
+          "command": [
+            "workspace",
+            "status",
+            "baseline",
+            "--json"
+          ],
+          "seconds": 0.214421754,
+          "exit": 0,
+          "client_peak_kib": 149424,
+          "client_user_seconds": 0.05,
+          "client_sys_seconds": 0.12,
+          "http_timings": "200 0.013015 0.012886 0.000200 76621 84078\n",
+          "bytes": 208,
+          "sha256": "4fa5a7279bc864df2639100378b68158379e43b45b93e7d31e2ab51e2e609396"
+        },
+        {
+          "name": "status-dirty-2",
+          "command": [
+            "workspace",
+            "status",
+            "baseline",
+            "--json"
+          ],
+          "seconds": 0.164312362,
+          "exit": 0,
+          "client_peak_kib": 149204,
+          "client_user_seconds": 0.04,
+          "client_sys_seconds": 0.09,
+          "http_timings": "200 0.013405 0.013292 0.000212 76621 84078\n",
+          "bytes": 208,
+          "sha256": "4fa5a7279bc864df2639100378b68158379e43b45b93e7d31e2ab51e2e609396"
+        },
+        {
+          "name": "status-dirty-3",
+          "command": [
+            "workspace",
+            "status",
+            "baseline",
+            "--json"
+          ],
+          "seconds": 0.164177638,
+          "exit": 0,
+          "client_peak_kib": 149084,
+          "client_user_seconds": 0.05,
+          "client_sys_seconds": 0.05,
+          "http_timings": "200 0.014164 0.014031 0.000207 76621 84078\n",
+          "bytes": 208,
+          "sha256": "4fa5a7279bc864df2639100378b68158379e43b45b93e7d31e2ab51e2e609396"
+        },
+        {
+          "name": "status-dirty-4",
+          "command": [
+            "workspace",
+            "status",
+            "baseline",
+            "--json"
+          ],
+          "seconds": 0.214512063,
+          "exit": 0,
+          "client_peak_kib": 149220,
+          "client_user_seconds": 0.05,
+          "client_sys_seconds": 0.1,
+          "http_timings": "200 0.013917 0.013810 0.000193 76621 84078\n",
+          "bytes": 208,
+          "sha256": "4fa5a7279bc864df2639100378b68158379e43b45b93e7d31e2ab51e2e609396"
+        },
+        {
+          "name": "land",
+          "command": [
+            "land",
+            "--agent",
+            "status-check",
+            "--intent",
+            "private status lifecycle",
+            "baseline",
+            "--json"
+          ],
+          "seconds": 12.841339626,
+          "exit": 0,
+          "client_peak_kib": 132324,
+          "client_user_seconds": 0.51,
+          "client_sys_seconds": 0.05,
+          "http_timings": "200 12.231989 12.231861 0.000253 21539925 463\n",
+          "bytes": 398,
+          "sha256": "68efab2e81502103516d4ff126aaa3a852ac372aa23c500cf56f398a3fa7857f"
+        },
+        {
+          "name": "status-after-land-0",
+          "command": [
+            "workspace",
+            "status",
+            "baseline",
+            "--json"
+          ],
+          "seconds": 0.665217857,
+          "exit": 0,
+          "client_peak_kib": 168312,
+          "client_user_seconds": 0.05,
+          "client_sys_seconds": 0.09,
+          "http_timings": "200 0.500811 0.500704 0.000192 76621 68783\n",
+          "bytes": 126,
+          "sha256": "35e5634a6c7ef2cf6e03cc3315cf61d72fd8c87195545786446e463ba3df5ca5"
+        },
+        {
+          "name": "status-after-land-1",
+          "command": [
+            "workspace",
+            "status",
+            "baseline",
+            "--json"
+          ],
+          "seconds": 0.264565658,
+          "exit": 0,
+          "client_peak_kib": 148864,
+          "client_user_seconds": 0.05,
+          "client_sys_seconds": 0.15,
+          "http_timings": "200 0.016537 0.016431 0.000206 68659 68783\n",
+          "bytes": 126,
+          "sha256": "35e5634a6c7ef2cf6e03cc3315cf61d72fd8c87195545786446e463ba3df5ca5"
+        },
+        {
+          "name": "status-after-land-2",
+          "command": [
+            "workspace",
+            "status",
+            "baseline",
+            "--json"
+          ],
+          "seconds": 0.164345001,
+          "exit": 0,
+          "client_peak_kib": 149212,
+          "client_user_seconds": 0.05,
+          "client_sys_seconds": 0.08,
+          "http_timings": "200 0.012822 0.012744 0.000200 68659 68783\n",
+          "bytes": 126,
+          "sha256": "35e5634a6c7ef2cf6e03cc3315cf61d72fd8c87195545786446e463ba3df5ca5"
+        },
+        {
+          "name": "status-after-land-3",
+          "command": [
+            "workspace",
+            "status",
+            "baseline",
+            "--json"
+          ],
+          "seconds": 0.464864346,
+          "exit": 0,
+          "client_peak_kib": 149188,
+          "client_user_seconds": 0.05,
+          "client_sys_seconds": 0.39,
+          "http_timings": "200 0.013647 0.013535 0.000198 68659 68783\n",
+          "bytes": 126,
+          "sha256": "35e5634a6c7ef2cf6e03cc3315cf61d72fd8c87195545786446e463ba3df5ca5"
+        },
+        {
+          "name": "status-after-land-4",
+          "command": [
+            "workspace",
+            "status",
+            "baseline",
+            "--json"
+          ],
+          "seconds": 0.164470086,
+          "exit": 0,
+          "client_peak_kib": 149596,
+          "client_user_seconds": 0.05,
+          "client_sys_seconds": 0.08,
+          "http_timings": "200 0.013104 0.013003 0.000341 68659 68783\n",
+          "bytes": 126,
+          "sha256": "35e5634a6c7ef2cf6e03cc3315cf61d72fd8c87195545786446e463ba3df5ca5"
+        },
+        {
+          "name": "peer-setup",
+          "command": [
+            "workspace",
+            "new",
+            "peer",
+            "--base",
+            "head",
+            "--json"
+          ],
+          "seconds": 2.71946618,
+          "exit": 0,
+          "client_peak_kib": 207244,
+          "client_user_seconds": 1.1,
+          "client_sys_seconds": 0.43,
+          "http_timings": "200 1.169786 1.108555 0.000196 24 21374882\n200 0.245840 0.034650 0.000202 0 21307795\n",
+          "bytes": 97,
+          "sha256": "d875b4ea2c2e4f383bf85e1497fff3f336e5c42db9455d04887281787730fff8"
+        },
+        {
+          "name": "peer-land",
+          "command": [
+            "land",
+            "--agent",
+            "peer",
+            "--intent",
+            "private peer edit",
+            "peer",
+            "--json"
+          ],
+          "seconds": 13.843053157,
+          "exit": 0,
+          "client_peak_kib": 130576,
+          "client_user_seconds": 0.4,
+          "client_sys_seconds": 0.07,
+          "http_timings": "200 13.240599 13.240477 0.000230 21539942 451\n",
+          "bytes": 394,
+          "sha256": "81985ad893d69c7cb81785361ce8d5bd37372097a3f5c444fd2e473fabba5a5a"
+        },
+        {
+          "name": "refresh",
+          "command": [
+            "refresh",
+            "baseline",
+            "--json"
+          ],
+          "seconds": 73.02030159,
+          "exit": 0,
+          "client_peak_kib": 131072,
+          "client_user_seconds": 0.5,
+          "client_sys_seconds": 0.06,
+          "http_timings": "200 72.452999 72.452871 0.000231 21539885 240\n",
+          "bytes": 140,
+          "sha256": "0981ea9b719c91c4a76da71a5a27d728e06344ef45674af4209753e17f718d03"
+        },
+        {
+          "name": "status-after-refresh-0",
+          "command": [
+            "workspace",
+            "status",
+            "baseline",
+            "--json"
+          ],
+          "seconds": 0.715530232,
+          "exit": 0,
+          "client_peak_kib": 163476,
+          "client_user_seconds": 0.06,
+          "client_sys_seconds": 0.13,
+          "http_timings": "200 0.461141 0.461021 0.000299 68696 68801\n",
+          "bytes": 126,
+          "sha256": "bca4f82e73854a57eaccd6fe37909872159b1f37402a703ab809b18463d0350f"
+        },
+        {
+          "name": "status-after-refresh-1",
+          "command": [
+            "workspace",
+            "status",
+            "baseline",
+            "--json"
+          ],
+          "seconds": 0.214490677,
+          "exit": 0,
+          "client_peak_kib": 165792,
+          "client_user_seconds": 0.05,
+          "client_sys_seconds": 0.09,
+          "http_timings": "200 0.021766 0.021658 0.000219 68677 68801\n",
+          "bytes": 126,
+          "sha256": "bca4f82e73854a57eaccd6fe37909872159b1f37402a703ab809b18463d0350f"
+        },
+        {
+          "name": "status-after-refresh-2",
+          "command": [
+            "workspace",
+            "status",
+            "baseline",
+            "--json"
+          ],
+          "seconds": 0.16438762,
+          "exit": 0,
+          "client_peak_kib": 165484,
+          "client_user_seconds": 0.04,
+          "client_sys_seconds": 0.05,
+          "http_timings": "200 0.022885 0.022779 0.000187 68677 68801\n",
+          "bytes": 126,
+          "sha256": "bca4f82e73854a57eaccd6fe37909872159b1f37402a703ab809b18463d0350f"
+        },
+        {
+          "name": "status-after-refresh-3",
+          "command": [
+            "workspace",
+            "status",
+            "baseline",
+            "--json"
+          ],
+          "seconds": 0.164357283,
+          "exit": 0,
+          "client_peak_kib": 165980,
+          "client_user_seconds": 0.07,
+          "client_sys_seconds": 0.03,
+          "http_timings": "200 0.019353 0.019229 0.000166 68677 68801\n",
+          "bytes": 126,
+          "sha256": "bca4f82e73854a57eaccd6fe37909872159b1f37402a703ab809b18463d0350f"
+        },
+        {
+          "name": "status-after-refresh-4",
+          "command": [
+            "workspace",
+            "status",
+            "baseline",
+            "--json"
+          ],
+          "seconds": 0.114280906,
+          "exit": 0,
+          "client_peak_kib": 164960,
+          "client_user_seconds": 0.05,
+          "client_sys_seconds": 0.03,
+          "http_timings": "200 0.014228 0.014120 0.000292 68677 68801\n",
+          "bytes": 126,
+          "sha256": "bca4f82e73854a57eaccd6fe37909872159b1f37402a703ab809b18463d0350f"
+        }
+      ],
+      "boot_seconds": 30.971587305888534,
+      "final_sha256": {
+        "objects": "a5846e750a0553514f7212566543a75c4b2ee33cf55500b430a190df1c529e3f",
+        "log": "d105f0ab806517fda19c17e4915cde9ae9ff42c71c96e94973c17763c9370744"
+      },
+      "ok": true,
+      "journal": [
+        "mochid: request id=0 kind=agent:workspace-new ws=baseline ms=821 rss_start_mb=4652 peak_mb=4739 grow_mb=86 concurrent=1 path=bytes queue_ms=805 plan_ms=804 wait_ms=0 replan_ms=0 replanned=0 cand=ws outcome=answered",
+        "mochid: request id=1 kind=status ws= ms=583 rss_start_mb=4739 peak_mb=4777 grow_mb=38 concurrent=1 path=compact-status outcome=answered",
+        "mochid: request id=3 kind=status ws= ms=11 rss_start_mb=4777 peak_mb=4777 grow_mb=0 concurrent=1 path=compact-status outcome=answered",
+        "mochid: request id=5 kind=status ws= ms=12 rss_start_mb=4761 peak_mb=4762 grow_mb=0 concurrent=1 path=compact-status outcome=answered",
+        "mochid: request id=7 kind=status ws= ms=13 rss_start_mb=4762 peak_mb=4762 grow_mb=0 concurrent=1 path=compact-status outcome=answered",
+        "mochid: request id=9 kind=status ws= ms=12 rss_start_mb=4703 peak_mb=4704 grow_mb=0 concurrent=1 path=compact-status outcome=answered",
+        "mochid: request id=11 kind=status ws= ms=11 rss_start_mb=4704 peak_mb=4704 grow_mb=0 concurrent=1 path=compact-status outcome=answered",
+        "mochid: request id=13 kind=status ws= ms=13 rss_start_mb=4704 peak_mb=4705 grow_mb=0 concurrent=1 path=compact-status outcome=answered",
+        "mochid: request id=15 kind=status ws= ms=11 rss_start_mb=4705 peak_mb=4705 grow_mb=0 concurrent=1 path=compact-status outcome=answered",
+        "mochid: request id=17 kind=status ws= ms=12 rss_start_mb=4705 peak_mb=4705 grow_mb=0 concurrent=1 path=compact-status outcome=answered",
+        "mochid: request id=19 kind=status ws= ms=13 rss_start_mb=4705 peak_mb=4705 grow_mb=0 concurrent=1 path=compact-status outcome=answered",
+        "mochid: request id=21 kind=status ws= ms=12 rss_start_mb=4704 peak_mb=4705 grow_mb=0 concurrent=1 path=compact-status outcome=answered",
+        "mochid: attempt kind=agent:land ws=baseline gen=0 gate_ms=5 rows_ms=0 prep_ms=0 plan_ms=11065 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+        "mochid: request id=23 kind=agent:land ws=baseline ms=11213 rss_start_mb=4752 peak_mb=4804 grow_mb=52 concurrent=1 path=hot queue_ms=11079 plan_ms=11070 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered",
+        "mochid: request id=24 kind=status ws= ms=499 rss_start_mb=4804 peak_mb=4812 grow_mb=8 concurrent=1 path=compact-status outcome=answered",
+        "mochid: request id=26 kind=status ws= ms=14 rss_start_mb=4799 peak_mb=4800 grow_mb=0 concurrent=1 path=compact-status outcome=answered",
+        "mochid: request id=28 kind=status ws= ms=11 rss_start_mb=4800 peak_mb=4800 grow_mb=0 concurrent=1 path=compact-status outcome=answered",
+        "mochid: request id=30 kind=status ws= ms=12 rss_start_mb=4800 peak_mb=4800 grow_mb=0 concurrent=1 path=compact-status outcome=answered",
+        "mochid: request id=32 kind=status ws= ms=12 rss_start_mb=4800 peak_mb=4800 grow_mb=0 concurrent=1 path=compact-status outcome=answered",
+        "mochid: request id=34 kind=agent:workspace-new ws=peer ms=1165 rss_start_mb=4800 peak_mb=4890 grow_mb=89 concurrent=1 path=bytes queue_ms=1107 plan_ms=1103 wait_ms=0 replan_ms=0 replanned=0 cand=ws outcome=answered",
+        "mochid: request id=35 kind=status ws= ms=243 rss_start_mb=4802 peak_mb=4872 grow_mb=70 concurrent=1 path=compact-status outcome=answered",
+        "mochid: attempt kind=agent:land ws=peer gen=1 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=11979 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+        "mochid: request id=37 kind=agent:land ws=peer ms=12167 rss_start_mb=4831 peak_mb=4869 grow_mb=37 concurrent=1 path=hot queue_ms=11990 plan_ms=11980 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered",
+        "mochid: attempt kind=agent:refresh ws=baseline gen=2 gate_ms=0 rows_ms=57339 prep_ms=0 plan_ms=15041 branch=moved memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=0 tree_common_keys=0 view_keys_in=0 view_keys_out=0 view_common_keys=0 where=child",
+        "mochid: request id=38 kind=agent:refresh ws=baseline ms=72396 rss_start_mb=4910 peak_mb=9674 grow_mb=4764 concurrent=1 path=hot queue_ms=72387 plan_ms=72380 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered",
+        "mochid: request id=39 kind=status ws= ms=459 rss_start_mb=4980 peak_mb=5004 grow_mb=24 concurrent=1 path=compact-status outcome=answered",
+        "mochid: request id=41 kind=status ws= ms=20 rss_start_mb=5004 peak_mb=5006 grow_mb=2 concurrent=1 path=compact-status outcome=answered",
+        "mochid: request id=43 kind=status ws= ms=21 rss_start_mb=5006 peak_mb=5006 grow_mb=0 concurrent=1 path=compact-status outcome=answered",
+        "mochid: request id=45 kind=status ws= ms=17 rss_start_mb=4977 peak_mb=4977 grow_mb=0 concurrent=1 path=compact-status outcome=answered",
+        "mochid: request id=47 kind=status ws= ms=12 rss_start_mb=4977 peak_mb=4977 grow_mb=0 concurrent=1 path=compact-status outcome=answered"
+      ]
+    },
+    "samples": [
+      {
+        "name": "status",
+        "command": [
+          "workspace",
+          "status",
+          "baseline",
+          "--json"
+        ],
+        "seconds": 0.314564777,
+        "exit": 0,
+        "client_peak_kib": 136720,
+        "client_user_seconds": 0.05,
+        "client_sys_seconds": 0.13,
+        "http_timings": "200 0.012909 0.012837 0.000219 68631 68755\n",
+        "bytes": 126,
+        "sha256": "1ebe577fce2eeb811460ddda6dcad258e38f10f02ff7a00a804b4c3a07f5d9ef"
+      },
+      {
+        "name": "status-1",
+        "command": [
+          "workspace",
+          "status",
+          "baseline",
+          "--json"
+        ],
+        "seconds": 0.214397519,
+        "exit": 0,
+        "client_peak_kib": 137032,
+        "client_user_seconds": 0.05,
+        "client_sys_seconds": 0.11,
+        "http_timings": "200 0.013305 0.013217 0.000310 68631 68755\n",
+        "bytes": 126,
+        "sha256": "1ebe577fce2eeb811460ddda6dcad258e38f10f02ff7a00a804b4c3a07f5d9ef"
+      },
+      {
+        "name": "status-2",
+        "command": [
+          "workspace",
+          "status",
+          "baseline",
+          "--json"
+        ],
+        "seconds": 0.214254731,
+        "exit": 0,
+        "client_peak_kib": 140676,
+        "client_user_seconds": 0.05,
+        "client_sys_seconds": 0.13,
+        "http_timings": "200 0.015909 0.015774 0.000324 68631 68755\n",
+        "bytes": 126,
+        "sha256": "1ebe577fce2eeb811460ddda6dcad258e38f10f02ff7a00a804b4c3a07f5d9ef"
+      },
+      {
+        "name": "status-3",
+        "command": [
+          "workspace",
+          "status",
+          "baseline",
+          "--json"
+        ],
+        "seconds": 0.164298265,
+        "exit": 0,
+        "client_peak_kib": 140864,
+        "client_user_seconds": 0.04,
+        "client_sys_seconds": 0.07,
+        "http_timings": "200 0.016336 0.016215 0.000214 68631 68755\n",
+        "bytes": 126,
+        "sha256": "1ebe577fce2eeb811460ddda6dcad258e38f10f02ff7a00a804b4c3a07f5d9ef"
+      },
+      {
+        "name": "status-4",
+        "command": [
+          "workspace",
+          "status",
+          "baseline",
+          "--json"
+        ],
+        "seconds": 0.164278027,
+        "exit": 0,
+        "client_peak_kib": 149508,
+        "client_user_seconds": 0.04,
+        "client_sys_seconds": 0.08,
+        "http_timings": "200 0.012911 0.012820 0.000224 68631 68755\n",
+        "bytes": 126,
+        "sha256": "1ebe577fce2eeb811460ddda6dcad258e38f10f02ff7a00a804b4c3a07f5d9ef"
+      },
+      {
+        "name": "status-dirty",
+        "command": [
+          "workspace",
+          "status",
+          "baseline",
+          "--json"
+        ],
+        "seconds": 0.16418922,
+        "exit": 0,
+        "client_peak_kib": 149320,
+        "client_user_seconds": 0.04,
+        "client_sys_seconds": 0.1,
+        "http_timings": "200 0.014384 0.014229 0.000211 76621 84078\n",
+        "bytes": 208,
+        "sha256": "4fa5a7279bc864df2639100378b68158379e43b45b93e7d31e2ab51e2e609396"
+      },
+      {
+        "name": "status-dirty-1",
+        "command": [
+          "workspace",
+          "status",
+          "baseline",
+          "--json"
+        ],
+        "seconds": 0.214421754,
+        "exit": 0,
+        "client_peak_kib": 149424,
+        "client_user_seconds": 0.05,
+        "client_sys_seconds": 0.12,
+        "http_timings": "200 0.013015 0.012886 0.000200 76621 84078\n",
+        "bytes": 208,
+        "sha256": "4fa5a7279bc864df2639100378b68158379e43b45b93e7d31e2ab51e2e609396"
+      },
+      {
+        "name": "status-dirty-2",
+        "command": [
+          "workspace",
+          "status",
+          "baseline",
+          "--json"
+        ],
+        "seconds": 0.164312362,
+        "exit": 0,
+        "client_peak_kib": 149204,
+        "client_user_seconds": 0.04,
+        "client_sys_seconds": 0.09,
+        "http_timings": "200 0.013405 0.013292 0.000212 76621 84078\n",
+        "bytes": 208,
+        "sha256": "4fa5a7279bc864df2639100378b68158379e43b45b93e7d31e2ab51e2e609396"
+      },
+      {
+        "name": "status-dirty-3",
+        "command": [
+          "workspace",
+          "status",
+          "baseline",
+          "--json"
+        ],
+        "seconds": 0.164177638,
+        "exit": 0,
+        "client_peak_kib": 149084,
+        "client_user_seconds": 0.05,
+        "client_sys_seconds": 0.05,
+        "http_timings": "200 0.014164 0.014031 0.000207 76621 84078\n",
+        "bytes": 208,
+        "sha256": "4fa5a7279bc864df2639100378b68158379e43b45b93e7d31e2ab51e2e609396"
+      },
+      {
+        "name": "status-dirty-4",
+        "command": [
+          "workspace",
+          "status",
+          "baseline",
+          "--json"
+        ],
+        "seconds": 0.214512063,
+        "exit": 0,
+        "client_peak_kib": 149220,
+        "client_user_seconds": 0.05,
+        "client_sys_seconds": 0.1,
+        "http_timings": "200 0.013917 0.013810 0.000193 76621 84078\n",
+        "bytes": 208,
+        "sha256": "4fa5a7279bc864df2639100378b68158379e43b45b93e7d31e2ab51e2e609396"
+      },
+      {
+        "name": "status-after-land-0",
+        "command": [
+          "workspace",
+          "status",
+          "baseline",
+          "--json"
+        ],
+        "seconds": 0.665217857,
+        "exit": 0,
+        "client_peak_kib": 168312,
+        "client_user_seconds": 0.05,
+        "client_sys_seconds": 0.09,
+        "http_timings": "200 0.500811 0.500704 0.000192 76621 68783\n",
+        "bytes": 126,
+        "sha256": "35e5634a6c7ef2cf6e03cc3315cf61d72fd8c87195545786446e463ba3df5ca5"
+      },
+      {
+        "name": "status-after-land-1",
+        "command": [
+          "workspace",
+          "status",
+          "baseline",
+          "--json"
+        ],
+        "seconds": 0.264565658,
+        "exit": 0,
+        "client_peak_kib": 148864,
+        "client_user_seconds": 0.05,
+        "client_sys_seconds": 0.15,
+        "http_timings": "200 0.016537 0.016431 0.000206 68659 68783\n",
+        "bytes": 126,
+        "sha256": "35e5634a6c7ef2cf6e03cc3315cf61d72fd8c87195545786446e463ba3df5ca5"
+      },
+      {
+        "name": "status-after-land-2",
+        "command": [
+          "workspace",
+          "status",
+          "baseline",
+          "--json"
+        ],
+        "seconds": 0.164345001,
+        "exit": 0,
+        "client_peak_kib": 149212,
+        "client_user_seconds": 0.05,
+        "client_sys_seconds": 0.08,
+        "http_timings": "200 0.012822 0.012744 0.000200 68659 68783\n",
+        "bytes": 126,
+        "sha256": "35e5634a6c7ef2cf6e03cc3315cf61d72fd8c87195545786446e463ba3df5ca5"
+      },
+      {
+        "name": "status-after-land-3",
+        "command": [
+          "workspace",
+          "status",
+          "baseline",
+          "--json"
+        ],
+        "seconds": 0.464864346,
+        "exit": 0,
+        "client_peak_kib": 149188,
+        "client_user_seconds": 0.05,
+        "client_sys_seconds": 0.39,
+        "http_timings": "200 0.013647 0.013535 0.000198 68659 68783\n",
+        "bytes": 126,
+        "sha256": "35e5634a6c7ef2cf6e03cc3315cf61d72fd8c87195545786446e463ba3df5ca5"
+      },
+      {
+        "name": "status-after-land-4",
+        "command": [
+          "workspace",
+          "status",
+          "baseline",
+          "--json"
+        ],
+        "seconds": 0.164470086,
+        "exit": 0,
+        "client_peak_kib": 149596,
+        "client_user_seconds": 0.05,
+        "client_sys_seconds": 0.08,
+        "http_timings": "200 0.013104 0.013003 0.000341 68659 68783\n",
+        "bytes": 126,
+        "sha256": "35e5634a6c7ef2cf6e03cc3315cf61d72fd8c87195545786446e463ba3df5ca5"
+      },
+      {
+        "name": "status-after-refresh-0",
+        "command": [
+          "workspace",
+          "status",
+          "baseline",
+          "--json"
+        ],
+        "seconds": 0.715530232,
+        "exit": 0,
+        "client_peak_kib": 163476,
+        "client_user_seconds": 0.06,
+        "client_sys_seconds": 0.13,
+        "http_timings": "200 0.461141 0.461021 0.000299 68696 68801\n",
+        "bytes": 126,
+        "sha256": "bca4f82e73854a57eaccd6fe37909872159b1f37402a703ab809b18463d0350f"
+      },
+      {
+        "name": "status-after-refresh-1",
+        "command": [
+          "workspace",
+          "status",
+          "baseline",
+          "--json"
+        ],
+        "seconds": 0.214490677,
+        "exit": 0,
+        "client_peak_kib": 165792,
+        "client_user_seconds": 0.05,
+        "client_sys_seconds": 0.09,
+        "http_timings": "200 0.021766 0.021658 0.000219 68677 68801\n",
+        "bytes": 126,
+        "sha256": "bca4f82e73854a57eaccd6fe37909872159b1f37402a703ab809b18463d0350f"
+      },
+      {
+        "name": "status-after-refresh-2",
+        "command": [
+          "workspace",
+          "status",
+          "baseline",
+          "--json"
+        ],
+        "seconds": 0.16438762,
+        "exit": 0,
+        "client_peak_kib": 165484,
+        "client_user_seconds": 0.04,
+        "client_sys_seconds": 0.05,
+        "http_timings": "200 0.022885 0.022779 0.000187 68677 68801\n",
+        "bytes": 126,
+        "sha256": "bca4f82e73854a57eaccd6fe37909872159b1f37402a703ab809b18463d0350f"
+      },
+      {
+        "name": "status-after-refresh-3",
+        "command": [
+          "workspace",
+          "status",
+          "baseline",
+          "--json"
+        ],
+        "seconds": 0.164357283,
+        "exit": 0,
+        "client_peak_kib": 165980,
+        "client_user_seconds": 0.07,
+        "client_sys_seconds": 0.03,
+        "http_timings": "200 0.019353 0.019229 0.000166 68677 68801\n",
+        "bytes": 126,
+        "sha256": "bca4f82e73854a57eaccd6fe37909872159b1f37402a703ab809b18463d0350f"
+      },
+      {
+        "name": "status-after-refresh-4",
+        "command": [
+          "workspace",
+          "status",
+          "baseline",
+          "--json"
+        ],
+        "seconds": 0.114280906,
+        "exit": 0,
+        "client_peak_kib": 164960,
+        "client_user_seconds": 0.05,
+        "client_sys_seconds": 0.03,
+        "http_timings": "200 0.014228 0.014120 0.000292 68677 68801\n",
+        "bytes": 126,
+        "sha256": "bca4f82e73854a57eaccd6fe37909872159b1f37402a703ab809b18463d0350f"
+      }
+    ],
+    "count": 20,
+    "max_s": 0.715530232,
+    "peak_kib": 168312,
+    "all_subsecond": true,
+    "superseded_full_helper_rewrite_max_s": 1.266890548,
+    "raw": "/tmp/c27-status-tip-final"
+  },
+  "clone": {
+    "fixture": "read-only provided Cove copy, 16894 changes, 290421291 object bytes + 929554 log bytes",
+    "controlled_identity": {
+      "started_utc": "2026-12-13T23:40:56.676586+00:00",
+      "mochi_sha256": "8f45dfbff97390a3fd378a2d19a0e4913250b09bec7a238a752b0c043723839f",
+      "baseline_mochi_sha256": "c9ea2a99e8de5db7df0b8311a7b9e48a5b7d7ebf9da5a50c5faff353261ea135",
+      "mochid_sha256": "e778c6a443dd5165c91cd8f5c7a22dc76871d4559801a25d344c9d9f39176346",
+      "harness_sha256": "db14be446489febd3b892b72ff149d009c729c8e6e5ceea84a6d386afdc776fb",
+      "seed": {
+        "objects": "0f227d7a3e94678fbb65f64092b2173c85fe06fe2a1345591be9daadcd816fb5",
+        "log": "5f5a6580c547aec826ca5e8465cf887a0541463e8eea434f270f68031c3f7abf"
+      },
+      "daemon_args": [
+        "--hot",
+        "--no-mapped",
+        "--plan-pool",
+        "1"
+      ],
+      "clock": "perf_counter_ns around GNU-time subprocess; blocking wait; regular-file stdout"
+    },
+    "controlled": {
+      "before": {
+        "samples": [
+          {
+            "operation": "clone-before-0",
+            "system": "mochi",
+            "phase": "measure",
+            "command": [
+              "/tmp/c27-status-clone-mochi-before",
+              "clone",
+              "http://127.0.0.1:49579",
+              "/tmp/c27-clone-full-final/clients/clone-before-0"
+            ],
+            "cwd": "/tmp/c27-clone-full-final/clients",
+            "wall_s": 24.068414992,
+            "client_peak_kib": 796220,
+            "returncode": 0,
+            "timed_out": false,
+            "accepted_exit": true,
+            "stdout_bytes": 21,
+            "stdout_sha256": "a31c23883ab9e406d9da7727ad8cc9a82326deb4f4eec3822ebb8c3d70c88a9e",
+            "stdout": "commands/002-mochi-clone-before-0.out",
+            "stderr": "commands/002-mochi-clone-before-0.err",
+            "daemon_memory": {
+              "baseline_rss_kib": 4659664,
+              "tree_peak_rss_kib": 5229444,
+              "single_peak_rss_kib": 5229444,
+              "process_hwm_kib": 5235124,
+              "samples": 2281
+            }
+          },
+          {
+            "operation": "clone-before-1",
+            "system": "mochi",
+            "phase": "measure",
+            "command": [
+              "/tmp/c27-status-clone-mochi-before",
+              "clone",
+              "http://127.0.0.1:49579",
+              "/tmp/c27-clone-full-final/clients/clone-before-1"
+            ],
+            "cwd": "/tmp/c27-clone-full-final/clients",
+            "wall_s": 21.516227051,
+            "client_peak_kib": 795248,
+            "returncode": 0,
+            "timed_out": false,
+            "accepted_exit": true,
+            "stdout_bytes": 21,
+            "stdout_sha256": "a31c23883ab9e406d9da7727ad8cc9a82326deb4f4eec3822ebb8c3d70c88a9e",
+            "stdout": "commands/005-mochi-clone-before-1.out",
+            "stderr": "commands/005-mochi-clone-before-1.err",
+            "daemon_memory": {
+              "baseline_rss_kib": 4661320,
+              "tree_peak_rss_kib": 5229520,
+              "single_peak_rss_kib": 5229520,
+              "process_hwm_kib": 5235124,
+              "samples": 2070
+            }
+          },
+          {
+            "operation": "clone-before-2",
+            "system": "mochi",
+            "phase": "measure",
+            "command": [
+              "/tmp/c27-status-clone-mochi-before",
+              "clone",
+              "http://127.0.0.1:49579",
+              "/tmp/c27-clone-full-final/clients/clone-before-2"
+            ],
+            "cwd": "/tmp/c27-clone-full-final/clients",
+            "wall_s": 23.264379711,
+            "client_peak_kib": 796712,
+            "returncode": 0,
+            "timed_out": false,
+            "accepted_exit": true,
+            "stdout_bytes": 21,
+            "stdout_sha256": "a31c23883ab9e406d9da7727ad8cc9a82326deb4f4eec3822ebb8c3d70c88a9e",
+            "stdout": "commands/006-mochi-clone-before-2.out",
+            "stderr": "commands/006-mochi-clone-before-2.err",
+            "daemon_memory": {
+              "baseline_rss_kib": 4661320,
+              "tree_peak_rss_kib": 5229528,
+              "single_peak_rss_kib": 5229528,
+              "process_hwm_kib": 5235124,
+              "samples": 2231
+            }
+          }
+        ],
+        "median_s": 23.264379711,
+        "peak_kib": 796712
+      },
+      "after": {
+        "samples": [
+          {
+            "operation": "clone-after-0",
+            "system": "mochi",
+            "phase": "measure",
+            "command": [
+              "/home/kirancodes/Documents/code/mochi-ws/ws/loaded-reads/spec/.lake/build/bin/mochi",
+              "clone",
+              "http://127.0.0.1:49579",
+              "/tmp/c27-clone-full-final/clients/clone-after-0"
+            ],
+            "cwd": "/tmp/c27-clone-full-final/clients",
+            "wall_s": 17.30705323,
+            "client_peak_kib": 910536,
+            "returncode": 0,
+            "timed_out": false,
+            "accepted_exit": true,
+            "stdout_bytes": 21,
+            "stdout_sha256": "a31c23883ab9e406d9da7727ad8cc9a82326deb4f4eec3822ebb8c3d70c88a9e",
+            "stdout": "commands/003-mochi-clone-after-0.out",
+            "stderr": "commands/003-mochi-clone-after-0.err",
+            "daemon_memory": {
+              "baseline_rss_kib": 4661248,
+              "tree_peak_rss_kib": 5229484,
+              "single_peak_rss_kib": 5229484,
+              "process_hwm_kib": 5235124,
+              "samples": 1649
+            }
+          },
+          {
+            "operation": "clone-after-1",
+            "system": "mochi",
+            "phase": "measure",
+            "command": [
+              "/home/kirancodes/Documents/code/mochi-ws/ws/loaded-reads/spec/.lake/build/bin/mochi",
+              "clone",
+              "http://127.0.0.1:49579",
+              "/tmp/c27-clone-full-final/clients/clone-after-1"
+            ],
+            "cwd": "/tmp/c27-clone-full-final/clients",
+            "wall_s": 14.164283646,
+            "client_peak_kib": 843488,
+            "returncode": 0,
+            "timed_out": false,
+            "accepted_exit": true,
+            "stdout_bytes": 21,
+            "stdout_sha256": "a31c23883ab9e406d9da7727ad8cc9a82326deb4f4eec3822ebb8c3d70c88a9e",
+            "stdout": "commands/004-mochi-clone-after-1.out",
+            "stderr": "commands/004-mochi-clone-after-1.err",
+            "daemon_memory": {
+              "baseline_rss_kib": 4661280,
+              "tree_peak_rss_kib": 5229524,
+              "single_peak_rss_kib": 5229524,
+              "process_hwm_kib": 5235124,
+              "samples": 1355
+            }
+          },
+          {
+            "operation": "clone-after-2",
+            "system": "mochi",
+            "phase": "measure",
+            "command": [
+              "/home/kirancodes/Documents/code/mochi-ws/ws/loaded-reads/spec/.lake/build/bin/mochi",
+              "clone",
+              "http://127.0.0.1:49579",
+              "/tmp/c27-clone-full-final/clients/clone-after-2"
+            ],
+            "cwd": "/tmp/c27-clone-full-final/clients",
+            "wall_s": 14.568226651,
+            "client_peak_kib": 941164,
+            "returncode": 0,
+            "timed_out": false,
+            "accepted_exit": true,
+            "stdout_bytes": 21,
+            "stdout_sha256": "a31c23883ab9e406d9da7727ad8cc9a82326deb4f4eec3822ebb8c3d70c88a9e",
+            "stdout": "commands/007-mochi-clone-after-2.out",
+            "stderr": "commands/007-mochi-clone-after-2.err",
+            "daemon_memory": {
+              "baseline_rss_kib": 4661312,
+              "tree_peak_rss_kib": 5229520,
+              "single_peak_rss_kib": 5229520,
+              "process_hwm_kib": 5235124,
+              "samples": 1386
+            }
+          }
+        ],
+        "median_s": 14.568226651,
+        "peak_kib": 941164
+      }
+    },
+    "controlled_result": {
+      "mismatches": 0,
+      "checks": [
+        "clone: objects: identical SHA256",
+        "clone: log: identical SHA256",
+        "clone-before-0: objects: identical SHA256",
+        "clone-before-0: log: identical SHA256",
+        "clone-after-0: objects: identical SHA256",
+        "clone-after-0: log: identical SHA256",
+        "clone-after-1: objects: identical SHA256",
+        "clone-after-1: log: identical SHA256",
+        "clone-before-1: objects: identical SHA256",
+        "clone-before-1: log: identical SHA256",
+        "clone-before-2: objects: identical SHA256",
+        "clone-before-2: log: identical SHA256",
+        "clone-after-2: objects: identical SHA256",
+        "clone-after-2: log: identical SHA256",
+        "read-only seed unchanged: True"
+      ],
+      "config": {
+        "mochi": "/home/kirancodes/Documents/code/mochi-ws/ws/loaded-reads/spec/.lake/build/bin/mochi",
+        "mochid": "/tmp/c27-status-clone-mochid-before",
+        "seed": "/home/kirancodes/c27s4/cove",
+        "git_seed": "/home/kirancodes/c27s4/cove",
+        "out": "/tmp/c27-clone-full-final",
+        "gnu_time": "/nix/store/q58l2ypy2xv1hf95ph1jvj4k1g87i8qi-time-1.10/bin/time",
+        "repeats": 1,
+        "timeout": 1900,
+        "daemon_args": [
+          "--hot",
+          "--no-mapped",
+          "--plan-pool",
+          "1"
+        ],
+        "warm_mirror": false,
+        "stage": "transfer",
+        "skip": "frozenset()"
+      }
+    },
+    "final_identity": {
+      "started_utc": "2026-12-13T23:52:11.770009+00:00",
+      "mochi_sha256": "372b59e3423230f7e6dc63ab660360f577810e5775cbe4dece75c2fd3b1062b8",
+      "baseline_mochi_sha256": null,
+      "mochid_sha256": "17e1dd42fd9531813d7ecce4ace391864d6f19026bd7ffee7a63f45f5d481fe6",
+      "harness_sha256": "db14be446489febd3b892b72ff149d009c729c8e6e5ceea84a6d386afdc776fb",
+      "seed": {
+        "objects": "0f227d7a3e94678fbb65f64092b2173c85fe06fe2a1345591be9daadcd816fb5",
+        "log": "5f5a6580c547aec826ca5e8465cf887a0541463e8eea434f270f68031c3f7abf"
+      },
+      "daemon_args": [
+        "--hot",
+        "--no-mapped",
+        "--plan-pool",
+        "1"
+      ],
+      "clock": "perf_counter_ns around GNU-time subprocess; blocking wait; regular-file stdout"
+    },
+    "final_confirmation": [
+      {
+        "operation": "clone",
+        "system": "mochi",
+        "phase": "measure",
+        "command": [
+          "/home/kirancodes/Documents/code/mochi-ws/ws/loaded-reads/spec/.lake/build/bin/mochi",
+          "clone",
+          "http://127.0.0.1:48243",
+          "/tmp/c27-clone-tip-confirm/clients/clone"
+        ],
+        "cwd": "/tmp/c27-clone-tip-confirm/clients",
+        "wall_s": 14.814807449,
+        "client_peak_kib": 861764,
+        "returncode": 0,
+        "timed_out": false,
+        "accepted_exit": true,
+        "stdout_bytes": 21,
+        "stdout_sha256": "a31c23883ab9e406d9da7727ad8cc9a82326deb4f4eec3822ebb8c3d70c88a9e",
+        "stdout": "commands/001-mochi-clone.out",
+        "stderr": "commands/001-mochi-clone.err",
+        "daemon_memory": {
+          "baseline_rss_kib": 4444936,
+          "tree_peak_rss_kib": 5290912,
+          "single_peak_rss_kib": 5290912,
+          "process_hwm_kib": 5295692,
+          "samples": 1416
+        }
+      }
+    ],
+    "final_result": {
+      "mismatches": 0,
+      "checks": [
+        "clone: objects: identical SHA256",
+        "clone: log: identical SHA256",
+        "read-only seed unchanged: True"
+      ],
+      "config": {
+        "mochi": "/home/kirancodes/Documents/code/mochi-ws/ws/loaded-reads/spec/.lake/build/bin/mochi",
+        "mochid": "/home/kirancodes/Documents/code/mochi-ws/ws/loaded-reads/spec/.lake/build/bin/mochid",
+        "seed": "/home/kirancodes/c27s4/cove",
+        "git_seed": "/home/kirancodes/c27s4/cove",
+        "out": "/tmp/c27-clone-tip-confirm",
+        "gnu_time": "/nix/store/q58l2ypy2xv1hf95ph1jvj4k1g87i8qi-time-1.10/bin/time",
+        "repeats": 1,
+        "timeout": 1900,
+        "daemon_args": [
+          "--hot",
+          "--no-mapped",
+          "--plan-pool",
+          "1"
+        ],
+        "warm_mirror": false,
+        "stage": "transfer",
+        "skip": "frozenset()"
+      }
+    },
+    "earlier_full_transfer_after": [
+      {
+        "operation": "clone",
+        "system": "mochi",
+        "phase": "measure",
+        "command": [
+          "/home/kirancodes/Documents/code/mochi-ws/ws/loaded-reads/spec/.lake/build/bin/mochi",
+          "clone",
+          "http://127.0.0.1:39123",
+          "/tmp/c27-clone-full-after/clients/clone"
+        ],
+        "cwd": "/tmp/c27-clone-full-after/clients",
+        "wall_s": 15.783228062,
+        "client_peak_kib": 949672,
+        "returncode": 0,
+        "timed_out": false,
+        "accepted_exit": true,
+        "stdout_bytes": 21,
+        "stdout_sha256": "a31c23883ab9e406d9da7727ad8cc9a82326deb4f4eec3822ebb8c3d70c88a9e",
+        "stdout": "commands/001-mochi-clone.out",
+        "stderr": "commands/001-mochi-clone.err",
+        "daemon_memory": {
+          "baseline_rss_kib": 4381216,
+          "tree_peak_rss_kib": 5225184,
+          "single_peak_rss_kib": 5225184,
+          "process_hwm_kib": 5231048,
+          "samples": 1502
+        }
+      },
+      {
+        "operation": "pull-clean",
+        "system": "mochi",
+        "phase": "measure",
+        "command": [
+          "/home/kirancodes/Documents/code/mochi-ws/ws/loaded-reads/spec/.lake/build/bin/mochi",
+          "pull",
+          "http://127.0.0.1:39123"
+        ],
+        "cwd": "/tmp/c27-clone-full-after/clients/clone",
+        "wall_s": 24.322969126,
+        "client_peak_kib": 735648,
+        "returncode": 0,
+        "timed_out": false,
+        "accepted_exit": true,
+        "stdout_bytes": 19,
+        "stdout_sha256": "f4b223e33d7f6c33e958409e6d0919527c62957717e57a9b76880aca8677abd2",
+        "stdout": "commands/002-mochi-pull-clean.out",
+        "stderr": "commands/002-mochi-pull-clean.err",
+        "daemon_memory": {
+          "baseline_rss_kib": 5218428,
+          "tree_peak_rss_kib": 5219604,
+          "single_peak_rss_kib": 5219604,
+          "process_hwm_kib": 5231048,
+          "samples": 2309
+        }
+      },
+      {
+        "operation": "workspace-delta",
+        "system": "mochi",
+        "phase": "setup",
+        "command": [
+          "/home/kirancodes/Documents/code/mochi-ws/ws/loaded-reads/spec/.lake/build/bin/mochi",
+          "workspace",
+          "new",
+          "delta",
+          "--base",
+          "head",
+          "--remote",
+          "http://127.0.0.1:39123"
+        ],
+        "cwd": "/tmp/c27-clone-full-after/clients",
+        "wall_s": 4.958505902,
+        "client_peak_kib": 182428,
+        "returncode": 0,
+        "timed_out": false,
+        "accepted_exit": true,
+        "stdout_bytes": 58,
+        "stdout_sha256": "25a785492d1b1e3d3f31c89b25b7207e3b2f92e33e68c5d0801dcce97bf8d391",
+        "stdout": "commands/003-mochi-workspace-delta.out",
+        "stderr": "commands/003-mochi-workspace-delta.err",
+        "daemon_memory": {
+          "baseline_rss_kib": 5219604,
+          "tree_peak_rss_kib": 5219604,
+          "single_peak_rss_kib": 5219604,
+          "process_hwm_kib": 5231048,
+          "samples": 482
+        }
+      },
+      {
+        "operation": "land-delta",
+        "system": "mochi",
+        "phase": "setup",
+        "command": [
+          "/home/kirancodes/Documents/code/mochi-ws/ws/loaded-reads/spec/.lake/build/bin/mochi",
+          "land",
+          "--agent",
+          "c27-transfer",
+          "--intent",
+          "C27 transfer delta",
+          "delta",
+          "--remote",
+          "http://127.0.0.1:39123"
+        ],
+        "cwd": "/tmp/c27-clone-full-after/clients",
+        "wall_s": 11.068467837,
+        "client_peak_kib": 151172,
+        "returncode": 0,
+        "timed_out": false,
+        "accepted_exit": true,
+        "stdout_bytes": 56,
+        "stdout_sha256": "06cfc64d08dcd26ff6fc1b495bcd593a6e41a58e103c26986a4b20da5a3fefea",
+        "stdout": "commands/004-mochi-land-delta.out",
+        "stderr": "commands/004-mochi-land-delta.err",
+        "daemon_memory": {
+          "baseline_rss_kib": 4651352,
+          "tree_peak_rss_kib": 10085976,
+          "single_peak_rss_kib": 5325072,
+          "process_hwm_kib": 5325072,
+          "samples": 1059
+        }
+      },
+      {
+        "operation": "pull",
+        "system": "mochi",
+        "phase": "measure",
+        "command": [
+          "/home/kirancodes/Documents/code/mochi-ws/ws/loaded-reads/spec/.lake/build/bin/mochi",
+          "pull",
+          "http://127.0.0.1:39123"
+        ],
+        "cwd": "/tmp/c27-clone-full-after/clients/clone",
+        "wall_s": 35.193085975,
+        "client_peak_kib": 822912,
+        "returncode": 0,
+        "timed_out": false,
+        "accepted_exit": true,
+        "stdout_bytes": 17,
+        "stdout_sha256": "1f92a193f7cffb03baa5e13d388f7d2041c9ee22772c19bc1b9bc60664c3c29a",
+        "stdout": "commands/005-mochi-pull.out",
+        "stderr": "commands/005-mochi-pull.err",
+        "daemon_memory": {
+          "baseline_rss_kib": 4860492,
+          "tree_peak_rss_kib": 5646544,
+          "single_peak_rss_kib": 5646544,
+          "process_hwm_kib": 5646544,
+          "samples": 3373
+        }
+      }
+    ],
+    "earlier_full_transfer_result": {
+      "mismatches": 0,
+      "checks": [
+        "clone: objects: identical SHA256",
+        "clone: log: identical SHA256",
+        "no-op pull: objects: identical SHA256",
+        "no-op pull: log: identical SHA256",
+        "delta pull: objects: identical SHA256",
+        "delta pull: log: identical SHA256",
+        "no dirty marker after acknowledged delta",
+        "read-only seed unchanged: True"
+      ],
+      "config": {
+        "mochi": "/home/kirancodes/Documents/code/mochi-ws/ws/loaded-reads/spec/.lake/build/bin/mochi",
+        "mochid": "/tmp/c27-status-clone-mochid-before",
+        "seed": "/home/kirancodes/c27s4/cove",
+        "git_seed": "/home/kirancodes/c27s4/cove",
+        "out": "/tmp/c27-clone-full-after",
+        "gnu_time": "/nix/store/q58l2ypy2xv1hf95ph1jvj4k1g87i8qi-time-1.10/bin/time",
+        "repeats": 1,
+        "timeout": 1900,
+        "daemon_args": [
+          "--hot",
+          "--no-mapped",
+          "--plan-pool",
+          "1"
+        ],
+        "warm_mirror": false,
+        "stage": "transfer",
+        "skip": "frozenset()"
+      }
+    },
+    "raw": [
+      "/tmp/c27-clone-full-final",
+      "/tmp/c27-clone-tip-confirm"
+    ]
+  },
+  "gates": {
+    "default_build": "PASS 522 jobs /tmp/c27-status-tip-build.log",
+    "native_build": "PASS 1067 jobs /tmp/c27-status-tip-native.log",
+    "standard": [
+      {
+        "gate": "remote",
+        "exit": 0,
+        "seconds": 12.817469314
+      },
+      {
+        "gate": "retry",
+        "exit": 0,
+        "seconds": 2.759975886
+      },
+      {
+        "gate": "crash",
+        "exit": 0,
+        "seconds": 14.968636039
+      },
+      {
+        "gate": "limits",
+        "exit": 0,
+        "seconds": 18.499951512
+      }
+    ],
+    "compatibility": {
+      "cases": 33,
+      "arms": 4,
+      "new_read_max_s": 0.049986783880740404,
+      "burst_reads": 15,
+      "old_server_fallback_preserved": true,
+      "mismatches": 0,
+      "binary_bytes_preserved": true,
+      "json_preserved": true,
+      "error_codes_stdout_stderr_preserved": true,
+      "generation_cache_invalidated": true
+    },
+    "pull_client_tests": "15 passed /tmp/c27-status-clone-pull-tests-final.log",
+    "text": "no_sorry_text: 0 found",
+    "tcb": "ok: 74 entries, 92 files",
+    "board": "board: note: C27-R-bootcreep: no 'ord', so it goes last; add one to place it\nboard: note: C27-S4-P0-reads: no 'ord', so it goes last; add one to place it\nboard: 250 item(s), one file each, in the board's layout",
+    "transfer_harness_default_regression": "mochi clone              measure 0.053851s 69788KiB exit=0\nmochi pull-clean         measure 0.040004s 69740KiB exit=0\nmochi workspace-delta    setup   0.057061s 69500KiB exit=0\nmochi land-delta         setup   0.050446s 69088KiB exit=0\nmochi pull               measure 0.041797s 69812KiB exit=0\nmismatches 0",
+    "integration_953": {
+      "native": "PASS 1081 jobs /tmp/c27-status-clone-953-native.log",
+      "default": "PASS 525 jobs /tmp/c27-status-clone-953-build.log",
+      "standard": [
+        {
+          "gate": "remote",
+          "exit": 0,
+          "seconds": 10.574438328
+        },
+        {
+          "gate": "retry",
+          "exit": 0,
+          "seconds": 1.709367402
+        },
+        {
+          "gate": "crash",
+          "exit": 0,
+          "seconds": 11.495029161
+        },
+        {
+          "gate": "limits",
+          "exit": 0,
+          "seconds": 13.416047103
+        }
+      ],
+      "text": "no_sorry_text: 0 found",
+      "tcb": "ok: 74 entries, 92 files",
+      "board": "board: note: C27-R-bootcreep: no 'ord', so it goes last; add one to place it\nboard: note: C27-S4-P0-reads: no 'ord', so it goes last; add one to place it\nboard: 250 item(s), one file each, in the board's layout"
+    }
+  },
+  "proofs": {
+    "StatusRefs": [
+      "unpack_pack_one",
+      "unpack_pack",
+      "decode_encode",
+      "hint_roundtrip",
+      "envelope_roundtrip",
+      "basis_roundtrip",
+      "tip_roundtrip"
+    ],
+    "StatusBasis": [
+      "plan_eq",
+      "full_plan_eq",
+      "request_roundtrip",
+      "referenced_plan_eq"
+    ],
+    "Sha256R": [
+      "big0_eq",
+      "big1_eq",
+      "choose_eq",
+      "majority_eq",
+      "rounds_eq",
+      "compressR_eq",
+      "hashFrom_eq",
+      "sha256_eq",
+      "objHash_eq",
+      "put_eq",
+      "build_eq"
+    ],
+    "Foot": [
+      "hashStep_eq",
+      "hashFold_eq",
+      "bootScanHash_eq"
+    ],
+    "PullHash": [
+      "checkLoad_eq",
+      "request_eq",
+      "request_eq_hash",
+      "checkLoad_eq_hash",
+      "apply_eq",
+      "apply_eq_hash"
+    ]
+  },
+  "assumptions": [
+    "Standard kernel axioms only; SHA round/compression/hash equalities use propext and Quot.sound only.",
+    "Status equality has explicit pinned-snapshot success, parsed numbered base, main membership, canonical viewFilesBA premises.",
+    "The I/O shell pins snapshots and maintains immutable numbered dictionary agreement across publications and atomic client cache/overlay writes, bound to exact remote URL and origin number.",
+    "No hash-injectivity or clean-workspace/order/unique-path premise. Clone scan/apply equalities hold for arbitrary bytes."
+  ],
+  "limits": [
+    "New workspace creation primes a canonical baseline download; existing workspaces bootstrap once on first upgraded status.",
+    "Missing/invalid helpers, unavailable/unflattenable bases and unsupported/mapped servers retain the old transport fallback.",
+    "Copy timings are not post-deployment production timings. Status and reference transport require both new client and loaded server; clone improvement requires the new client.",
+    "Controlled clone timings precede the final status-overlay-only edit; final exact-binary clone confirmation is recorded separately.",
+    "Client RSS is GNU-time maximum, not an aggregate process-tree memory measurement; server was explicitly loaded mode."
+  ]
+}

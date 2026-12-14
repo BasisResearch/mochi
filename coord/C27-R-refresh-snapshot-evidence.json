@@ -1,0 +1,406 @@
+{
+  "source_baseline": 965,
+  "replay_order": [
+    "baseline965",
+    "shared965",
+    "shared965-repeat",
+    "baseline965-repeat"
+  ],
+  "runs": {
+    "baseline965": {
+      "boot_ms": 41068,
+      "rows_ms": 60493,
+      "child_ms": 20756,
+      "request_ms": 81269,
+      "parent_rss_kib": 9305572,
+      "child_rss_kib": 6315280,
+      "parent_private_kib": 9295080,
+      "child_private_kib": 2669492,
+      "client_seconds": 83.33491363096982,
+      "binary_sha256": "c5b91f638b711442ddec20d740b8eb91476dc83fc243db159c28831a39646aa8",
+      "all1534files_reply_flags_equal": true,
+      "store_after": {
+        "objects": "3e4d79c06e6ead94498ab6d457a2c0124ffc297576c5464a54928cb09f3e4497",
+        "log": "05b8a8b6211dff2c3600f07597916dc49344605785a0f7752e34aee21ba236bd"
+      }
+    },
+    "shared965": {
+      "boot_ms": 34152,
+      "rows_ms": 48165,
+      "child_ms": 21096,
+      "request_ms": 69274,
+      "parent_rss_kib": 9350816,
+      "child_rss_kib": 6985168,
+      "parent_private_kib": 9347452,
+      "child_private_kib": 2651356,
+      "client_seconds": 70.15922519098967,
+      "binary_sha256": "bdff2538dff4adb7c414627164bb541444c0f8175ea74ff977ce2b6868da88c8",
+      "all1534files_reply_flags_equal": true,
+      "store_after": {
+        "objects": "3e4d79c06e6ead94498ab6d457a2c0124ffc297576c5464a54928cb09f3e4497",
+        "log": "05b8a8b6211dff2c3600f07597916dc49344605785a0f7752e34aee21ba236bd"
+      }
+    },
+    "shared965-repeat": {
+      "boot_ms": 35414,
+      "rows_ms": 48977,
+      "child_ms": 21565,
+      "request_ms": 70568,
+      "parent_rss_kib": 9364656,
+      "child_rss_kib": 6818156,
+      "parent_private_kib": 9358600,
+      "child_private_kib": 2677068,
+      "client_seconds": 71.42856950964779,
+      "binary_sha256": "bdff2538dff4adb7c414627164bb541444c0f8175ea74ff977ce2b6868da88c8",
+      "all1534files_reply_flags_equal": true,
+      "store_after": {
+        "objects": "3e4d79c06e6ead94498ab6d457a2c0124ffc297576c5464a54928cb09f3e4497",
+        "log": "05b8a8b6211dff2c3600f07597916dc49344605785a0f7752e34aee21ba236bd"
+      }
+    },
+    "baseline965-repeat": {
+      "boot_ms": 37065,
+      "rows_ms": 61424,
+      "child_ms": 21811,
+      "request_ms": 83253,
+      "parent_rss_kib": 9345704,
+      "child_rss_kib": 6645456,
+      "parent_private_kib": 9340832,
+      "child_private_kib": 2669088,
+      "client_seconds": 83.6953382352367,
+      "binary_sha256": "c5b91f638b711442ddec20d740b8eb91476dc83fc243db159c28831a39646aa8",
+      "all1534files_reply_flags_equal": true,
+      "store_after": {
+        "objects": "3e4d79c06e6ead94498ab6d457a2c0124ffc297576c5464a54928cb09f3e4497",
+        "log": "05b8a8b6211dff2c3600f07597916dc49344605785a0f7752e34aee21ba236bd"
+      }
+    }
+  },
+  "mean_control_ms": 82261.0,
+  "mean_new_ms": 69921.0,
+  "request_improvement_percent": 15.001033296458832,
+  "mean_cold_control_ms": 60958.5,
+  "mean_cold_new_ms": 48571.0,
+  "cold_improvement_percent": 20.321202129317484,
+  "mean_child_control_ms": 21283.5,
+  "mean_child_new_ms": 21330.5,
+  "peak_parent_kib": 9364656,
+  "peak_parent_gib": 8.930831909179688,
+  "assumptions": [],
+  "axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+  ],
+  "proof_count": 26,
+  "statement_gate": {
+    "theorems_added": [
+      "Mochi.Impl.Agent.bootSharedStep_eq",
+      "Mochi.Impl.Agent.bootSharedFold_eq",
+      "Mochi.Impl.Agent.replayHashStep_snapsHave",
+      "Mochi.Impl.Agent.loadRowsSharedB_eq_loadRows",
+      "Mochi.Impl.Agent.loadRowsHashB_eq_shared",
+      "Mochi.Impl.Agent.bootHashStep_snapsHave",
+      "Mochi.Impl.Agent.loadRowsSharedB_eq",
+      "Mochi.Impl.Fast.FL.join_hasOK",
+      "Mochi.Impl.Fast.FL.sameHistory_eq",
+      "Mochi.Impl.Fast.FState.landShared_eq",
+      "Mochi.Impl.Fast.FState.mergeShared_eq",
+      "Mochi.Impl.Fast.empty_asLines_has",
+      "Mochi.Impl.Fast.FState.landMapShared_eq",
+      "Mochi.Impl.Fast.mapHas_insert",
+      "Mochi.Impl.Fast.FL.joinShared_eq",
+      "Mochi.Impl.Fast.FL.apply_hasOK",
+      "Mochi.Impl.Fast.FState.mergeSnaps_has",
+      "Mochi.Impl.Fast.FRC.joinShared_eq",
+      "Mochi.Impl.Fast.FState.applyOwn_has",
+      "Mochi.Impl.Fast.FL.apply_present",
+      "Mochi.Impl.Fast.join_asLines_has",
+      "Mochi.Impl.Fast.FState.landMap_has",
+      "Mochi.Impl.Fast.FState.snapsHave_default",
+      "Mochi.Impl.Fast.FState.snapsHave_land",
+      "Mochi.Impl.Fast.FState.snapsHave_submit",
+      "Mochi.Impl.Fast.mapHas_empty"
+    ],
+    "theorems": 8183,
+    "statements_changed": [],
+    "spec_defs_changed": [],
+    "spec_defs": 173,
+    "ok": true,
+    "meaning_exact": true,
+    "meaning_changed": [],
+    "approved_changed": []
+  },
+  "copy_checks": "Every complete CLI JSON reply,134-row flags table,1534file manifest identical; immutable objects/log unchanged; no batch/wait/replan/publication. Boot excluded. One own heavy replay at a time; no proof builds during ABBA. Host fleet load uncontrolled. Small source edits and byte verification occurred during repeats.",
+  "merged_final_pending": false,
+  "merged969": {
+    "binary": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-refresh-snapshot/mochid.head969",
+    "sha256": "130d47e69abb8ae98dc0bd292afba9121ae451d2529d862fbe65061755111acb",
+    "head": 804,
+    "base": 804,
+    "reads": 0,
+    "url": "http://127.0.0.1:38349",
+    "client_seconds": 70.1720974156633,
+    "client_exit": 0,
+    "parent_rss_kb": 9292116,
+    "child_rss_kb": 6840880,
+    "parent_private_kb": 9286836,
+    "child_private_kb": 2676612,
+    "receipt": {
+      "ok": true,
+      "from": 804,
+      "base": 804,
+      "exit": 0,
+      "error": null
+    },
+    "receipt_counts": {
+      "changed": 0,
+      "also_changed": 0,
+      "conflicted": 0,
+      "open": 0
+    },
+    "store_after": {
+      "objects": "3e4d79c06e6ead94498ab6d457a2c0124ffc297576c5464a54928cb09f3e4497",
+      "log": "05b8a8b6211dff2c3600f07597916dc49344605785a0f7752e34aee21ba236bd"
+    },
+    "boot_ms": 41209,
+    "cold_ms": 49232,
+    "child_ms": 20117,
+    "request_ms": 69363,
+    "all1534files_reply_flags_identical": true
+  },
+  "final_native_bytes": 11956024,
+  "final_gates": {
+    "base": 969,
+    "default_native": "PASS",
+    "statement_gate": {
+      "theorems_added": [
+        "Mochi.Impl.Agent.bootSharedStep_eq",
+        "Mochi.Impl.Agent.bootSharedFold_eq",
+        "Mochi.Impl.Agent.replayHashStep_snapsHave",
+        "Mochi.Impl.Agent.loadRowsSharedB_eq_loadRows",
+        "Mochi.Impl.Agent.loadRowsHashB_eq_shared",
+        "Mochi.Impl.Agent.bootHashStep_snapsHave",
+        "Mochi.Impl.Agent.loadRowsSharedB_eq",
+        "Mochi.Impl.Fast.FL.join_hasOK",
+        "Mochi.Impl.Fast.FL.sameHistory_eq",
+        "Mochi.Impl.Fast.FState.landShared_eq",
+        "Mochi.Impl.Fast.FState.mergeShared_eq",
+        "Mochi.Impl.Fast.empty_asLines_has",
+        "Mochi.Impl.Fast.FState.landMapShared_eq",
+        "Mochi.Impl.Fast.mapHas_insert",
+        "Mochi.Impl.Fast.FL.joinShared_eq",
+        "Mochi.Impl.Fast.FL.apply_hasOK",
+        "Mochi.Impl.Fast.FState.mergeSnaps_has",
+        "Mochi.Impl.Fast.FRC.joinShared_eq",
+        "Mochi.Impl.Fast.FState.applyOwn_has",
+        "Mochi.Impl.Fast.FL.apply_present",
+        "Mochi.Impl.Fast.join_asLines_has",
+        "Mochi.Impl.Fast.FState.landMap_has",
+        "Mochi.Impl.Fast.FState.snapsHave_default",
+        "Mochi.Impl.Fast.FState.snapsHave_land",
+        "Mochi.Impl.Fast.FState.snapsHave_submit",
+        "Mochi.Impl.Fast.mapHas_empty"
+      ],
+      "theorems": 8183,
+      "statements_changed": [],
+      "spec_defs_changed": [],
+      "spec_defs": 173,
+      "ok": true,
+      "meaning_exact": true,
+      "meaning_changed": [],
+      "approved_changed": []
+    },
+    "axioms": {
+      "proofs": 26,
+      "allowed": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "unexpected": []
+    },
+    "no_sorry_text": 0,
+    "tcb": {
+      "entries": 74,
+      "files": 92
+    },
+    "board": "PASS",
+    "native_calls_and_negative_control": "PASS",
+    "integration_suites": {
+      "remote": "PASS",
+      "retry": "PASS",
+      "limits": "PASS",
+      "daemon_crash": "PASS"
+    },
+    "crash": {
+      "edits": 60,
+      "attempts": 65,
+      "daemon_kills": 6,
+      "quiet_checks": 6,
+      "acknowledged_once": true
+    },
+    "native_cases": {
+      "joins": 2048,
+      "loaders": 368,
+      "prior_trees": 2000,
+      "prior_cold": 328,
+      "mismatches": 0
+    },
+    "reference_land_profiler_build": "PASS"
+  },
+  "claim_change": 969,
+  "source_landing": 971,
+  "proof_names": [
+    "Mochi.Impl.Fast.FL.apply_hasOK",
+    "Mochi.Impl.Fast.FL.apply_present",
+    "Mochi.Impl.Fast.FL.sameHistory_eq",
+    "Mochi.Impl.Fast.FL.joinShared_eq",
+    "Mochi.Impl.Fast.FL.join_hasOK",
+    "Mochi.Impl.Fast.empty_asLines_has",
+    "Mochi.Impl.Fast.mapHas_empty",
+    "Mochi.Impl.Fast.mapHas_insert",
+    "Mochi.Impl.Fast.join_asLines_has",
+    "Mochi.Impl.Fast.FRC.joinShared_eq",
+    "Mochi.Impl.Fast.FState.snapsHave_default",
+    "Mochi.Impl.Fast.FState.applyOwn_has",
+    "Mochi.Impl.Fast.FState.mergeSnaps_has",
+    "Mochi.Impl.Fast.FState.landMap_has",
+    "Mochi.Impl.Fast.FState.snapsHave_submit",
+    "Mochi.Impl.Fast.FState.snapsHave_land",
+    "Mochi.Impl.Fast.FState.mergeShared_eq",
+    "Mochi.Impl.Fast.FState.landMapShared_eq",
+    "Mochi.Impl.Fast.FState.landShared_eq",
+    "Mochi.Impl.Agent.replayHashStep_snapsHave",
+    "Mochi.Impl.Agent.bootHashStep_snapsHave",
+    "Mochi.Impl.Agent.bootSharedStep_eq",
+    "Mochi.Impl.Agent.bootSharedFold_eq",
+    "Mochi.Impl.Agent.loadRowsSharedB_eq",
+    "Mochi.Impl.Agent.loadRowsSharedB_eq_loadRows",
+    "Mochi.Impl.Agent.loadRowsHashB_eq_shared"
+  ],
+  "immutable_input_sha256": {
+    "objects": "3e4d79c06e6ead94498ab6d457a2c0124ffc297576c5464a54928cb09f3e4497",
+    "log": "05b8a8b6211dff2c3600f07597916dc49344605785a0f7752e34aee21ba236bd"
+  },
+  "reply_sha256": "9343ecd91fab323bbb0d35a24000ac3ded1d7eb8fbeecdc1782a777a110394a0",
+  "flags_sha256": "241b736777053fa86a35691168dfdba704374109da9fa894d598969ffec59177",
+  "fixture_file_count": 1534,
+  "revalidation972": {
+    "base": 972,
+    "reason": "970 changed only resolve selection; cold proof closure220 files and five generatedC files identical",
+    "source_files_unchanged_during_revalidation": 704,
+    "statement_gate": {
+      "theorems_added": [
+        "Mochi.Impl.Agent.ResolveContext.conflicts_eq",
+        "Mochi.Impl.Agent.ResolveContext.extra_eq",
+        "Mochi.Impl.Agent.ResolveContext.validate_eq",
+        "Mochi.Impl.Agent.ResolveContext.items_eq",
+        "Mochi.Impl.Agent.ResolveContext.callback_eq",
+        "Mochi.Impl.Agent.ResolveContext.dropped_eq",
+        "Mochi.Impl.Agent.ResolveContext.select_eq",
+        "Mochi.Impl.Agent.ResolveContext.withStore_eq",
+        "Mochi.Impl.Agent.ResolveContext.find_unknown_filter",
+        "Mochi.Impl.Agent.bootSharedStep_eq",
+        "Mochi.Impl.Agent.bootSharedFold_eq",
+        "Mochi.Impl.Agent.replayHashStep_snapsHave",
+        "Mochi.Impl.Agent.loadRowsSharedB_eq_loadRows",
+        "Mochi.Impl.Agent.loadRowsHashB_eq_shared",
+        "Mochi.Impl.Agent.bootHashStep_snapsHave",
+        "Mochi.Impl.Agent.loadRowsSharedB_eq",
+        "Mochi.Remote.ReplanPrepared.runResolve_eq_selected",
+        "Mochi.Impl.Fast.FL.join_hasOK",
+        "Mochi.Impl.Fast.FL.sameHistory_eq",
+        "Mochi.Impl.Fast.FState.landShared_eq",
+        "Mochi.Impl.Fast.FState.mergeShared_eq",
+        "Mochi.Impl.Fast.empty_asLines_has",
+        "Mochi.Impl.Fast.FState.landMapShared_eq",
+        "Mochi.Impl.Fast.mapHas_insert",
+        "Mochi.Impl.Fast.FL.joinShared_eq",
+        "Mochi.Impl.Fast.FL.apply_hasOK",
+        "Mochi.Impl.Fast.FState.mergeSnaps_has",
+        "Mochi.Impl.Fast.FRC.joinShared_eq",
+        "Mochi.Impl.Fast.FState.applyOwn_has",
+        "Mochi.Impl.Fast.FL.apply_present",
+        "Mochi.Impl.Fast.join_asLines_has",
+        "Mochi.Impl.Fast.FState.landMap_has",
+        "Mochi.Impl.Fast.FState.snapsHave_default",
+        "Mochi.Impl.Fast.FState.snapsHave_land",
+        "Mochi.Impl.Fast.FState.snapsHave_submit",
+        "Mochi.Impl.Fast.mapHas_empty"
+      ],
+      "theorems": 8183,
+      "statements_changed": [],
+      "spec_defs_changed": [],
+      "spec_defs": 173,
+      "ok": true,
+      "meaning_exact": true,
+      "meaning_changed": [],
+      "approved_changed": []
+    },
+    "own_axioms": {
+      "proofs": 26,
+      "allowed": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "unexpected": []
+    },
+    "no_sorry_text": 0,
+    "tcb": {
+      "entries": 74,
+      "files": 92
+    },
+    "default_native": "PASS",
+    "all4integration_suites": "PASS",
+    "native_cases": 4744,
+    "mismatches": 0,
+    "crash": {
+      "edits": 60,
+      "attempts": 66,
+      "kills": 9,
+      "quiet_checks": 6,
+      "acknowledged_once": true
+    },
+    "exact_binary_replay": {
+      "binary": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-refresh-snapshot/mochid.head972",
+      "sha256": "3e2cf6e7c2ca88ee107d3d3981755ed242ea4e36956fe8352181bafc9dc0c046",
+      "head": 804,
+      "base": 804,
+      "reads": 0,
+      "url": "http://127.0.0.1:44705",
+      "client_seconds": 77.88859554938972,
+      "client_exit": 0,
+      "parent_rss_kb": 9281248,
+      "child_rss_kb": 6808496,
+      "parent_private_kb": 9268224,
+      "child_private_kb": 2652864,
+      "receipt": {
+        "ok": true,
+        "from": 804,
+        "base": 804,
+        "exit": 0,
+        "error": null
+      },
+      "receipt_counts": {
+        "changed": 0,
+        "also_changed": 0,
+        "conflicted": 0,
+        "open": 0
+      },
+      "store_after": {
+        "objects": "3e4d79c06e6ead94498ab6d457a2c0124ffc297576c5464a54928cb09f3e4497",
+        "log": "05b8a8b6211dff2c3600f07597916dc49344605785a0f7752e34aee21ba236bd"
+      },
+      "boot_ms": 38035,
+      "cold_ms": 55288,
+      "child_ms": 21485,
+      "request_ms": 76800,
+      "all1534files_reply_flags_identical": true
+    },
+    "frozen_binary_bytes": 11970248,
+    "frozen_binary_executable": true,
+    "frozen_binary_sha256": "3e2cf6e7c2ca88ee107d3d3981755ed242ea4e36956fe8352181bafc9dc0c046"
+  }
+}

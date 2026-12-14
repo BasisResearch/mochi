@@ -1,0 +1,17 @@
+[
+ {
+  "id": "C27-S4-P0-rss",
+  "group": "C27",
+  "owner": "codex-s4p3",
+  "state": "active",
+  "title": "Keep fresh-head mapped parent below decimal1GB through warm refresh and full request table",
+  "dep": [
+   "C27-S4-P0-land",
+   "C27-S4-P0-snap"
+  ],
+  "crit": true,
+  "blocked_on": "",
+  "ord": 1694,
+  "detail": "Claimed before code changes on the lead’s S4-P0 memory/speed task. Shared readers/refresh wrappers953 landed clean, all16integrations+36targeted checks0,8012old statements/173Spec/meaning unchanged,74standard-only,text0,TCB74/92. Matched warm953/501ebbe7 Cove refresh36.413loaded vs36.637mapped=1.0062x;1275workspace/store checks perarm+2client outputs0. Fresh mapped parent992432kB (1016250368bytes), just above decimal1GB (threshold976562.5kB), unlike older938 cold929316kB. Child2514788kB remains bounded. Observed warm parent ready833MiB, request-start928MiB, peak992432kB: trace parent boot/request/byte transport retention and reduce actual retained footprint, with new functions/equality proofs and unchanged existing statements/definitions. DEFAULT: P3 owns shared parent retention/integration only; gates keeps workspace-new/status and read envelopes, P6 stamped boot, P2 loaded flags/tree reports. Do not rewrite those owners’ definitions. First finish updated original-four Cove baseline; profile parent lifetimes and largest caches; make additive proved-equal replacements. Loaded remains default until every timing row<=about1.2x, mismatches0, parent<decimal1GB. No interactive blocking."
+ }
+]
