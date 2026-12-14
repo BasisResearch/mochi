@@ -150,6 +150,73 @@ def openRowsWithY (rows : List (ChangeId × List Flag)) (st : FState) (S : List 
   funext rows st S w
   simp only [openRowsWith, openRowsWithY, openLandingOnY_eq]
 
+
+/-! The conflict side of the projection, forced only when a row that is this
+workspace's is actually conflicted.
+
+`openRowsWithY` binds `Repo.conflicts`, `droppedHW` and `treeConflicts` -- three
+whole-store scans -- before folding the flags table, but `openLandingOnY` reads
+them only inside `Flag.conflicted ∈ fs && (cf.any .. || dr.any .. || (treePath ∈
+c.writes && !tc.isEmpty))`, and only after the row's change matched the
+workspace. On a copy of production at change 1145 those three cost 2,160 ms,
+2,853 ms and 868 ms and all three returned empty.
+
+These live here rather than in a module of their own because `openOfRows` is
+compiled in this file: a `csimp` in a later module cannot rewrite a call site
+already compiled in this one (measured -- with the twin in its own module the
+emitted `openOfRows` still called `openRowsWithY`, and the cut did nothing). -/
+
+/-- `openLandingOnY` with the conflict-side lists behind thunks. -/
+def openLandingOnZ (src : Repo.Src) (fo : Option (List (Nat × List String)))
+    (cf : Thunk (List (Nat × List String))) (dr : Thunk (List (Nat × List ChangeId)))
+    (S : List (Change R)) (SW : List (Change R × WS)) (M : List ChangeId)
+    (es : List (Nat × Nat)) (descending : Bool) (anc : ChangeId → Option (Std.HashSet Nat))
+    (reach : ChangeId → ChangeId → Bool) (tc : Thunk (List Nat)) (w : String) (i : ChangeId)
+    (fs : List Flag) : Option String := do
+  let c ← S.find? (·.id == i)
+  if c.info.agent != w then none else
+  let wit := staleByW SW (Std.HashSet.ofList (M.takeWhile (· != i))) c (Std.HashSet.ofList c.reads) (reachAt es descending c.id (anc c.id))
+  let res := if Flag.stale ∈ fs then resolvedByR src fo S M c wit reach else none
+  let staleOpen := Flag.stale ∈ fs && res.isNone
+  let confOpen := Flag.conflicted ∈ fs && (cf.get.any (fun (f, _) => fileKey f ∈ c.writes) ||
+    dr.get.any (fun (f, cs) => decide (fileKey f ∈ c.writes) && cs.contains c.id) ||
+    (decide (treePath ∈ c.writes) && !tc.get.isEmpty))
+  if (staleOpen || confOpen) && (s!"L{i}").startsWith "L" && c.info.agent == w then some s!"L{i}" else none
+
+theorem openLandingOnZ_eq (src : Repo.Src) (fo : Option (List (Nat × List String)))
+    (cf : List (Nat × List String)) (dr : List (Nat × List ChangeId)) (S : List (Change R))
+    (SW : List (Change R × WS)) (M : List ChangeId) (es : List (Nat × Nat)) (descending : Bool)
+    (anc : ChangeId → Option (Std.HashSet Nat)) (reach : ChangeId → ChangeId → Bool)
+    (tc : List Nat) (w : String) (i : ChangeId) (fs : List Flag) :
+    openLandingOnZ src fo (Thunk.pure cf) (Thunk.pure dr) S SW M es descending anc reach
+        (Thunk.pure tc) w i fs =
+      openLandingOnY src fo cf dr S SW M es descending anc reach tc w i fs := rfl
+
+/-- `openRowsWithY` with the three conflict-side scans kept in thunks. -/
+def openRowsWithZ (rows : List (ChangeId × List Flag)) (st : FState) (S : List (Change R))
+    (w : String) : List String :=
+  let M := mainOf st
+  let src := srcWith st S
+  let fo := Repo.files src
+  let es := depPairs S
+  let descending := descendingEdges es
+  let adj := adjOf es
+  let reach := checkedReach es adj (S.length + 1) descending
+  let anc := ancOf adj (S.length + 1)
+  let cf := Thunk.mk fun _ =>
+    let cs := Repo.conflicts src
+    conflictFilesV fo cs ++ conflictFilesLenientV fo src.tree cs
+  let dr := Thunk.mk fun _ => droppedHW src
+  let SW := S.map fun c' => (c', wsOf c')
+  let tc := Thunk.mk fun _ => treeConflicts src.tree
+  rows.filterMap fun (i, fs) => openLandingOnZ src fo cf dr S SW M es descending anc reach tc w i fs
+
+/-- **The projection's value is unchanged**: the thunks hold exactly the lists
+`openRowsWithY` binds, so the two are definitionally equal. -/
+@[csimp] theorem openRowsWithY_eq_Z : @openRowsWithY = @openRowsWithZ := by
+  funext rows st S w
+  rfl
+
 def openOfRows (rows : List (ChangeId × List Flag)) (st : FState) (w : String) : List String :=
   openRowsWith rows st (Thin.storeOfT st) w
 

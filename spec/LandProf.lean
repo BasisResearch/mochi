@@ -7,6 +7,8 @@ import Mochi.Hot.ReplyOwn
 import Mochi.Hot.ThunkedK
 import Mochi.Hot.ThunkedI
 import Mochi.Hot.Gate
+import Mochi.Hot.BootRows
+import Mochi.Hot.RefreshR
 
 /-! Development profiler for `mochi land` (not shipped; TCB.md, test drivers):
 the phases of `Agent.landWith`, timed one by one on a store and a workspace.
@@ -172,12 +174,182 @@ def mainRefresh (dir ws : String) : IO Unit := do
     | .error e => IO.println s!"error {e}"
   return
 
+
+/-- `landprof STORE WS refreshopen`: the terms of `Agent.refreshOnFIKRows`, the
+single-head refresh the daemon actually plans (`runAOnGRR` -> `refreshActsOnRK`,
+csimp'd to `refreshActsOnRKOpen`), timed one by one in the order the function
+binds them, with the real flags table from `loadRows`. The load and the table are
+the daemon's boot cost, not the request's, and are printed apart. -/
+def mainRefreshOpen (dir ws : String) : IO Unit := do
+  let ob ← IO.FS.readBinFile (dir ++ "/.mochi/objects")
+  let lb ← IO.FS.readBinFile (dir ++ "/.mochi/log")
+  let o := ob.toList
+  let l := lb.toList
+  let files ← time "walk (the workspace's files) [not the request]" fun _ => do
+    let f ← walk ws []; IO.println s!"{f.length} files"; return f
+  let (st, rows) ← time "loadRows (the daemon's boot, NOT the request)" fun _ => do
+    match loadRows o l with
+    | .ok (st, rows) => IO.println s!"main {st.main.size}, rows {rows.length}"; return (st, rows)
+    | .error e => throw (IO.userError e)
+  let readOpt : String → IO Bytes := fun p => do
+    try return (← IO.FS.readBinFile p).toList catch _ => return []
+  let base ← readOpt (ws ++ "/.mochi/base")
+  let reads ← readOpt (ws ++ "/.mochi/reads")
+  let inp : Input :=
+    { files := files.filter (fun (p, _) => !p.contains ".mochi"), base := base, reads := reads,
+      imports := (← readOpt (ws ++ "/.mochi/imports")), wsFacts := (← readOpt (ws ++ "/.mochi/facts")),
+      pinned := (← readOpt (dir ++ "/.mochi/pinned")), facts := (← readOpt (dir ++ "/.mochi/facts")),
+      now := 1765000000 }
+  let n := match Base.parse base with
+    | some (.change i) => i
+    | _ => (st.main.toList.getLast?).getD 0
+  let h := (st.frontier.head?).getD n
+  IO.println s!"base change {n}, head {h}, frontier {st.frontier.length}, reads {(parseReads reads).length}"
+  if st.frontier.length != 1 then
+    IO.println "NOTE: several heads, so the daemon would take refreshMergeOnRK, not this branch"
+  let dirw := wsDir ws
+  let cid := st.nextChange
+  -- the terms, in the order refreshOnFIKRows binds them
+  let nc ← time "nc := fileCache (st.changeView n)" fun _ => do
+    let c := fileCache (st.changeView n); IO.println s!"{c.paths.get.length} paths"; return c
+  let hc ← time "hc := fileCache (st.changeView h)" fun _ => do
+    let c := fileCache (st.changeView h); IO.println s!"{c.paths.get.length} paths"; return c
+  let us ← time "us := undecided st (some n)" fun _ => do
+    let u := undecided st (some n) []; IO.println s!"{u.length}"; return u
+  let uh ← time "uh := undecided st (some h)" fun _ => do
+    let u := undecided st (some h) []; IO.println s!"{u.length}"; return u
+  if !us.isEmpty || !uh.isEmpty then
+    IO.println "NOTE: something is undecided, so the daemon takes the sync/refuse branch"
+  let sa ← time "sa := landStoreOnK (the synthetic refresh landing)" fun _ => do
+    let a := landStoreOnK (Thunk.pure o) (Thunk.pure l) st inp.files dirw (wsId ws) "refresh" [] (some n) cid
+    IO.println s!"{a.length} actions, appends {snapAppends (a.take 3)}"; return a
+  let st2 ← time "reportAfterK hotRep (the report)" fun _ => do
+    match reportAfterK hotRep (Thunk.pure o) (Thunk.pure l) st sa cid with
+    | .ok (st2, c, r) =>
+      IO.println s!"flags {r.flags.length} stale {r.staleBy.length} conflicts {r.conflicts.length}"
+      return some (st2, c, r)
+    | .error e => IO.println s!"error {e}"; return none
+  match st2 with
+  | none => IO.println "the report failed; the remaining terms are not reached"
+  | some (st2, _c, r) =>
+    if !r.conflicts.isEmpty then
+      IO.println "NOTE: the refresh conflicts, so the remaining terms are the conflict reply's"
+    let W ← time "W := viewFilesAny st2 st2.headView" fun _ => do
+      let w := viewFilesAny st2 st2.headView
+      IO.println s!"{w.length} files, {w.foldl (fun a (_, b) => a + b.length) 0} bytes"; return w
+    let _ ← time "hconf := headConflictPaths st2" fun _ => do
+      IO.println s!"{(headConflictPaths st2).length}"
+    let _ ← time "moved := reads whose cache entry changed" fun _ => do
+      IO.println s!"{((parseReads reads).filter fun p => nc.lookup p != hc.lookup p).length}"
+    let src ← time "src := LogF.srcH st" fun _ => do
+      let s := Mochi.Forge.LogF.srcH st; IO.println s!"{s.tree.length} tree ops"; return s
+    let fo ← time "fo := Repo.files src" fun _ => do
+      let f := Mochi.Forge.Repo.files src; IO.println s!"{(f.map (·.length)).getD 0} files"; return f
+    let based ← time "based := the base change's reads mapped to paths (keyPathV)" fun _ => do
+      let b := ((changeOf st n).map fun c0 =>
+        if c0.info.agent == wsId ws then c0.reads.filterMap fun k => keyPathV src fo k else []).getD []
+      IO.println s!"{b.length} paths"; return b
+    let ch ← time "ch := changedCaches nc hc" fun _ => do
+      let c := changedCaches nc hc; IO.println s!"{c.length} changed"; return c
+    let shown ← time "shown := ch.filter (. in based)" fun _ => do
+      let s := ch.filter (· ∈ based); IO.println s!"{s.length}"; return s
+    let _ ← time "others := ch.filter (. not in based)" fun _ => do
+      IO.println s!"{(ch.filter (· ∉ based)).length}"
+    let _ ← time "hs := Report.hunks over the shown paths" fun _ => do
+      IO.println s!"{(shown.map fun p => (p, Report.hunks ((nc.lookup p).getD []) ((hc.lookup p).getD []))).length}"
+    let _ ← time "opn := openOfRows rows st" fun _ => do
+      IO.println s!"{(openOfRows rows st (wsId ws)).length}"
+    let _ ← time "syncActs dir inp.files W (reusing the W above, as the function does)" fun _ => do
+      IO.println s!"{(syncActs dirw inp.files W).length} actions"
+  return
+
+/-- `landprof STORE WS openrows`: the setup terms of `Agent.openRowsWithY` (what
+`openOfRows` runs after `openRowsWith_eq_Y`), timed one by one in binding order,
+then the per-row `openLandingOnY` fold. This splits the single largest term of
+`refreshOnFIKRows` found by `refreshopen`. -/
+def mainOpenRows (dir ws : String) : IO Unit := do
+  let o := (← IO.FS.readBinFile (dir ++ "/.mochi/objects")).toList
+  let l := (← IO.FS.readBinFile (dir ++ "/.mochi/log")).toList
+  let (st, rows) ← time "loadRows (boot, NOT the request)" fun _ => do
+    match loadRows o l with
+    | .ok (st, rows) => IO.println s!"main {st.main.size}, rows {rows.length}"; return (st, rows)
+    | .error e => throw (IO.userError e)
+  let w := wsId ws
+  IO.println s!"workspace id {w}"
+  let S ← time "S := Thin.storeOfT st" fun _ => do
+    let s := Mochi.Forge.Thin.storeOfT st; IO.println s!"{s.length} changes"; return s
+  let M ← time "M := mainOf st" fun _ => do
+    let m := mainOf st; IO.println s!"{m.length}"; return m
+  let src ← time "src := srcWith st S" fun _ => do
+    let s := srcWith st S; IO.println s!"{s.tree.length} tree ops"; return s
+  let fo ← time "fo := Repo.files src" fun _ => do
+    let f := Mochi.Forge.Repo.files src; IO.println s!"{(f.map (·.length)).getD 0} files"; return f
+  let cs ← time "cs := Repo.conflicts src" fun _ => do
+    let c := Mochi.Forge.Repo.conflicts src; IO.println s!"{c.length}"; return c
+  let es ← time "es := depPairs S" fun _ => do
+    let e := depPairs S; IO.println s!"{e.length} edges"; return e
+  let descending ← time "descending := descendingEdges es" fun _ => do
+    let d := descendingEdges es; IO.println s!"{d}"; return d
+  let adj ← time "adj := adjOf es" fun _ => do
+    let a := adjOf es; IO.println s!"{a.size} nodes"; return a
+  let reach := checkedReach es adj (S.length + 1) descending
+  let anc := ancOf adj (S.length + 1)
+  let cf ← time "cf := conflictFilesV ++ conflictFilesLenientV" fun _ => do
+    let c := conflictFilesV fo cs ++ conflictFilesLenientV fo src.tree cs
+    IO.println s!"{c.length}"; return c
+  let dr ← time "dr := droppedHW src" fun _ => do
+    let d := droppedHW src; IO.println s!"{d.length}"; return d
+  let SW ← time "SW := S.map (fun c => (c, wsOf c))" fun _ => do
+    let s := S.map fun c' => (c', wsOf c'); IO.println s!"{s.length}"; return s
+  let tc ← time "tc := treeConflicts src.tree" fun _ => do
+    let t := treeConflicts src.tree; IO.println s!"{t.length}"; return t
+  let mine ← time "rows whose change is this workspace's (the cheap test)" fun _ => do
+    let m := rows.filter fun (i, _) => (S.find? (·.id == i)).any (·.info.agent == w)
+    IO.println s!"{m.length} of {rows.length} rows"; return m
+  let _ ← time "the per-row openLandingOnY fold over ALL rows" fun _ => do
+    IO.println s!"{(rows.filterMap fun (i, fs) => openLandingOnY src fo cf dr S SW M es descending anc reach tc w i fs).length} open"
+  let _ ← time "the same fold over only this workspace's rows" fun _ => do
+    IO.println s!"{(mine.filterMap fun (i, fs) => openLandingOnY src fo cf dr S SW M es descending anc reach tc w i fs).length} open"
+  return
+
+/-- `landprof STORE WS rowflags`: which flags the table's rows carry, and which of
+them belong to one workspace. `openLandingOnY` reads `cf`/`dr`/`tc` only on a row
+with `Flag.conflicted`, and only after the row's change matched the workspace. -/
+def mainRowFlags (dir ws : String) : IO Unit := do
+  let o := (← IO.FS.readBinFile (dir ++ "/.mochi/objects")).toList
+  let l := (← IO.FS.readBinFile (dir ++ "/.mochi/log")).toList
+  let (st, rows) ← time "loadRows (boot)" fun _ => do
+    match loadRows o l with
+    | .ok (st, rows) => return (st, rows)
+    | .error e => throw (IO.userError e)
+  let w := wsId ws
+  let S := Mochi.Forge.Thin.storeOfT st
+  let conflicted := rows.filter fun (_, fs) => Mochi.Flag.conflicted ∈ fs
+  let stale := rows.filter fun (_, fs) => Mochi.Flag.stale ∈ fs
+  let mine := rows.filter fun (i, _) => (S.find? (·.id == i)).any (·.info.agent == w)
+  let mineConf := mine.filter fun (_, fs) => Mochi.Flag.conflicted ∈ fs
+  IO.println s!"rows {rows.length}: stale {stale.length}, conflicted {conflicted.length}"
+  IO.println s!"workspace {w}: rows {mine.length}, of them conflicted {mineConf.length}"
+  IO.println s!"so a lazy cf/dr/tc is forced for this workspace: {!mineConf.isEmpty}"
+  -- how many agents on this store would force it, over every workspace in the table
+  let agents := ((rows.filterMap fun (i, _) => (S.find? (·.id == i)).map (·.info.agent)).eraseDups)
+  let forcing := agents.filter fun a =>
+    !((rows.filter fun (i, fs) => (S.find? (·.id == i)).any (·.info.agent == a) && Mochi.Flag.conflicted ∈ fs).isEmpty)
+  IO.println s!"agents with rows: {agents.length}; agents whose refresh would force it: {forcing.length}"
+  let clean := agents.filter fun a =>
+    ((rows.filter fun (i, fs) => (S.find? (·.id == i)).any (·.info.agent == a) && Mochi.Flag.conflicted ∈ fs).isEmpty)
+  IO.println s!"agents whose refresh would NOT force it: {clean.length}"
+  IO.println s!"  e.g. {String.intercalate ", " (clean.take 8)}"
+  return
 def main (args : List String) : IO Unit := do
   let dir := args.getD 0 "."
   let ws := args.getD 1 "ws"
   if args.getD 2 "" == "on" then mainOn dir ws; return
   if args.getD 2 "" == "fast" then mainOn dir ws true; return
   if args.getD 2 "" == "refresh" then mainRefresh dir ws; return
+  if args.getD 2 "" == "refreshopen" then mainRefreshOpen dir ws; return
+  if args.getD 2 "" == "openrows" then mainOpenRows dir ws; return
+  if args.getD 2 "" == "rowflags" then mainRowFlags dir ws; return
   let o := (← IO.FS.readBinFile (dir ++ "/.mochi/objects")).toList
   let l := (← IO.FS.readBinFile (dir ++ "/.mochi/log")).toList
   let files ← time "walk" fun _ => walk ws []

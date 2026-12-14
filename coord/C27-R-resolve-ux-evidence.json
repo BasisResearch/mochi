@@ -1,0 +1,815 @@
+{
+  "task": "C27-R-resolve-ux",
+  "source_baseline": 1163,
+  "validated_base": 1175,
+  "provenance": "Locally built binaries from official Mochi workspaces; tiny private repositories only.",
+  "reproductions": [
+    {
+      "case": "failed",
+      "resolve_exit": 5,
+      "old_result": "commits change 4, adds L4 while F1/L3 stay open",
+      "new_result": "no objects/log/events/workspace/readmark/base changes"
+    },
+    {
+      "case": "blind",
+      "resolve_exit": 0,
+      "old_result": "chooses empty input, next refresh writes Alice bytes",
+      "new_result": "exit 5, no effects until workspace has seen all landed writers"
+    },
+    {
+      "case": "blind-landing-only",
+      "resolve_exit": 0,
+      "old_result": "same unwanted restoration when F ID is omitted",
+      "new_result": "new candidate edited file keys also checked"
+    }
+  ],
+  "exact_report_9": "Nonempty Bob plus missing a.txt.3 observation unconfirmed on 1163; do not conflate it with the reproduced empty-input variant.",
+  "soundness": "Confirmed failures occur in unchanged reference planner; no optimized/reference divergence established. New admission strengthens the contract.",
+  "regression": {
+    "path": "tools/remote/resolve_atomic_test.py",
+    "modes": [
+      "local",
+      "loaded",
+      "mapped",
+      "socket"
+    ],
+    "variants": [
+      "plain",
+      "binary-nested"
+    ],
+    "checks_per_run": 113,
+    "total_checks": 904,
+    "mismatches": 0,
+    "cases": [
+      "failed",
+      "blind",
+      "blind-landing-only",
+      "sides",
+      "fresh-empty",
+      "retry-sides",
+      "backup-error"
+    ]
+  },
+  "gates": [
+    {
+      "gate": "local",
+      "exit": 0,
+      "seconds": 0.7188593167811632
+    },
+    {
+      "gate": "local-binary-nested",
+      "exit": 0,
+      "seconds": 0.8056586887687445
+    },
+    {
+      "gate": "loaded",
+      "exit": 0,
+      "seconds": 2.389612272847444
+    },
+    {
+      "gate": "loaded-binary-nested",
+      "exit": 0,
+      "seconds": 2.2920113294385374
+    },
+    {
+      "gate": "mapped",
+      "exit": 0,
+      "seconds": 1.8722173399291933
+    },
+    {
+      "gate": "mapped-binary-nested",
+      "exit": 0,
+      "seconds": 1.9406400751322508
+    },
+    {
+      "gate": "socket",
+      "exit": 0,
+      "seconds": 2.104044167790562
+    },
+    {
+      "gate": "socket-binary-nested",
+      "exit": 0,
+      "seconds": 2.1418341668322682
+    },
+    {
+      "gate": "workflow",
+      "exit": 0,
+      "seconds": 34.77877413388342
+    },
+    {
+      "gate": "full-remote",
+      "exit": 0,
+      "seconds": 7.9153441791422665
+    },
+    {
+      "gate": "socket-remote",
+      "exit": 0,
+      "seconds": 17.898798793088645
+    },
+    {
+      "gate": "typed-resolve",
+      "exit": 0,
+      "seconds": 1.729831316974014
+    },
+    {
+      "gate": "retry",
+      "exit": 0,
+      "seconds": 0.8279864527285099
+    },
+    {
+      "gate": "crash",
+      "exit": 0,
+      "seconds": 10.067864432930946
+    },
+    {
+      "gate": "limits",
+      "exit": 0,
+      "seconds": 16.162775724660605
+    },
+    {
+      "gate": "reuse",
+      "exit": 0,
+      "seconds": 54.77374646579847
+    },
+    {
+      "gate": "freshness",
+      "exit": 0,
+      "seconds": 1.3051787842996418
+    },
+    {
+      "gate": "refresh-rows",
+      "exit": 0,
+      "seconds": 0.7952481009997427
+    },
+    {
+      "gate": "text-server",
+      "exit": 0,
+      "seconds": 1.707540879957378
+    },
+    {
+      "gate": "text",
+      "exit": 0,
+      "seconds": 2.7311318670399487
+    },
+    {
+      "gate": "tcb",
+      "exit": 0,
+      "seconds": 0.04875187575817108
+    },
+    {
+      "gate": "board",
+      "exit": 0,
+      "seconds": 0.06272763200104237
+    },
+    {
+      "gate": "default",
+      "exit": 0,
+      "seconds": 0.5065883114002645
+    }
+  ],
+  "workflow_git_export_fixture": false,
+  "axioms": [
+    {
+      "theorem": "Mochi.Remote.ResolveAtomic.makeA_eq",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "Mochi.Remote.ResolveAtomic.guard_success",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "Mochi.Remote.ResolveAtomic.guard_no_batch",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "Mochi.Remote.ResolveAtomic.guard_other",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "Mochi.Remote.ResolveAtomic.failed_no_effects",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "Mochi.Remote.ResolveAtomic.accepted",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "Mochi.Remote.ResolveAtomic.make_success",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "Mochi.Remote.ResolveAtomic.reference_success",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "Mochi.Remote.ResolveSeen.covered_iff",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "Mochi.Remote.ResolveSeen.covered_eq",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "Mochi.Remote.ResolveSeen.targets_named",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "Mochi.Remote.ResolveSeen.targets_written",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "Mochi.Remote.ResolveSeen.coveredUnique_eq",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "Mochi.Remote.ResolveSeen.loadedReads_eq",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "Mochi.Remote.ResolveSeen.guard_eq_old",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "Mochi.Remote.ResolveSeen.guard_no_batch",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "Mochi.Remote.ResolveSeen.guard_agrees",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "Mochi.Remote.ResolveSeen.reads_eq_loaded",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "Mochi.Remote.ResolveSeen.accepted",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "Mochi.Remote.ResolveSeen.rejects_no_effects",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "Mochi.Remote.ResolveSides.lookupB_eq",
+      "axioms": [
+        "propext"
+      ]
+    },
+    {
+      "theorem": "Mochi.Remote.ResolveSides.ownB_eq",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "Mochi.Remote.ResolveSides.own_contains",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "Mochi.Remote.ResolveSides.ownB_contains",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "Mochi.Remote.ResolveSides.appendReply_batch",
+      "axioms": [
+        "propext"
+      ]
+    },
+    {
+      "theorem": "Mochi.Remote.ResolveSides.appendReply_server",
+      "axioms": [
+        "propext"
+      ]
+    },
+    {
+      "theorem": "Mochi.Remote.ResolveSides.appendReply_prefix",
+      "axioms": [
+        "propext"
+      ]
+    },
+    {
+      "theorem": "Mochi.Remote.ResolveSides.appendReply_empty",
+      "axioms": [
+        "propext"
+      ]
+    },
+    {
+      "theorem": "Mochi.Remote.ResolveSides.prependReply_batch",
+      "axioms": [
+        "propext"
+      ]
+    },
+    {
+      "theorem": "Mochi.Remote.ResolveSides.prependReply_server",
+      "axioms": [
+        "propext"
+      ]
+    },
+    {
+      "theorem": "Mochi.Remote.ResolveSides.prependReply_suffix",
+      "axioms": [
+        "propext"
+      ]
+    },
+    {
+      "theorem": "Mochi.Remote.ResolveSides.landHint_batch",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "Mochi.Remote.ResolveSides.landHint_server",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "Mochi.Remote.ResolveSides.conflictsHint_batch",
+      "axioms": [
+        "propext"
+      ]
+    },
+    {
+      "theorem": "Mochi.Remote.ResolveSides.conflictsHint_server",
+      "axioms": [
+        "propext"
+      ]
+    },
+    {
+      "theorem": "Mochi.Remote.ResolveSides.own_notAppend",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "Mochi.Remote.ResolveSides.extras_notAppend",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "Mochi.Remote.ResolveSides.add_batch",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "Mochi.Remote.ResolveSides.add_server",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "Mochi.Remote.ResolveSides.add_resolve",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "Mochi.Remote.ResolveSides.extrasL_eq",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "Mochi.Remote.ResolveSides.addL_eq",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "Mochi.Remote.ResolveSides.forReq_batch",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "Mochi.Remote.ResolveSides.forReq_failed",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "Mochi.Remote.ResolveSides.makeA_eq",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "Mochi.Remote.ResolveSidesRd.conflicts_eq",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "Mochi.Remote.ResolveSidesRd.sideWrites_eq",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "Mochi.Remote.ResolveSidesRd.extras_eq",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "Mochi.Remote.ResolveSidesRd.add_eq",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "Mochi.Remote.ResolveSidesRd.add_batch",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "Mochi.Remote.ResolveSidesRd.add_server",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    }
+  ],
+  "assumptions": [
+    "Existing read agreement and state invariant for mapped/loaded recovery equality; no new state premise.",
+    "Only propext, Classical.choice, Quot.sound across 51 new theorems."
+  ],
+  "statement_audit": {
+    "theorems_added": [
+      "Mochi.Remote.ResolveAtomic.guard_no_batch",
+      "Mochi.Remote.ResolveAtomic.reference_success",
+      "Mochi.Remote.ResolveAtomic.failed_no_effects",
+      "Mochi.Remote.ResolveAtomic.guard_other",
+      "Mochi.Remote.ResolveAtomic.make_success",
+      "Mochi.Remote.ResolveAtomic.accepted",
+      "Mochi.Remote.ResolveAtomic.guard_success",
+      "Mochi.Remote.ResolveAtomic.makeA_eq",
+      "Mochi.Remote.ResolveSides.appendReply_prefix",
+      "Mochi.Remote.ResolveSides.add_server",
+      "Mochi.Remote.ResolveSides.ownB_eq",
+      "Mochi.Remote.ResolveSides.addL_eq",
+      "Mochi.Remote.ResolveSides.ownB_contains",
+      "Mochi.Remote.ResolveSides.prependReply_server",
+      "Mochi.Remote.ResolveSides.prependReply_suffix",
+      "Mochi.Remote.ResolveSides.add_resolve",
+      "Mochi.Remote.ResolveSides.makeA_eq",
+      "Mochi.Remote.ResolveSides.add_batch",
+      "Mochi.Remote.ResolveSides.landHint_batch",
+      "Mochi.Remote.ResolveSides.landHint_server",
+      "Mochi.Remote.ResolveSides.lookupB_eq",
+      "Mochi.Remote.ResolveSides.conflictsHint_batch",
+      "Mochi.Remote.ResolveSides.appendReply_batch",
+      "Mochi.Remote.ResolveSides.forReq_failed",
+      "Mochi.Remote.ResolveSides.appendReply_server",
+      "Mochi.Remote.ResolveSides.extrasL_eq",
+      "Mochi.Remote.ResolveSides.appendReply_empty",
+      "Mochi.Remote.ResolveSides.forReq_batch",
+      "Mochi.Remote.ResolveSides.own_notAppend",
+      "Mochi.Remote.ResolveSides.extras_notAppend",
+      "Mochi.Remote.ResolveSides.own_contains",
+      "Mochi.Remote.ResolveSides.conflictsHint_server",
+      "Mochi.Remote.ResolveSides.prependReply_batch",
+      "Mochi.Remote.ResolveSidesRd.add_server",
+      "Mochi.Remote.ResolveSidesRd.add_eq",
+      "Mochi.Remote.ResolveSidesRd.add_batch",
+      "Mochi.Remote.ResolveSidesRd.conflicts_eq",
+      "Mochi.Remote.ResolveSidesRd.sideWrites_eq",
+      "Mochi.Remote.ResolveSidesRd.extras_eq",
+      "Mochi.Remote.ResolveSeen.guard_eq_old",
+      "Mochi.Remote.ResolveSeen.accepted",
+      "Mochi.Remote.ResolveSeen.covered_eq",
+      "Mochi.Remote.ResolveSeen.coveredUnique_eq",
+      "Mochi.Remote.ResolveSeen.guard_agrees",
+      "Mochi.Remote.ResolveSeen.reads_eq_loaded",
+      "Mochi.Remote.ResolveSeen.rejects_no_effects",
+      "Mochi.Remote.ResolveSeen.loadedReads_eq",
+      "Mochi.Remote.ResolveSeen.guard_no_batch",
+      "Mochi.Remote.ResolveSeen.covered_iff",
+      "Mochi.Remote.ResolveSeen.targets_named",
+      "Mochi.Remote.ResolveSeen.targets_written"
+    ],
+    "theorems": 8701,
+    "statements_changed": [],
+    "spec_defs_changed": [],
+    "spec_defs": 173,
+    "ok": true,
+    "meaning_exact": true,
+    "meaning_changed": [],
+    "approved_changed": []
+  },
+  "pure_source": {
+    "existing_changes": [],
+    "additions": [
+      "spec/Mochi/Remote/ResolveAtomic.lean",
+      "spec/Mochi/Remote/ResolveSeen.lean",
+      "spec/Mochi/Remote/ResolveSides.lean",
+      "spec/Mochi/Remote/ResolveSidesRd.lean"
+    ]
+  },
+  "negative_logs": [
+    {
+      "case": "failed",
+      "sha256": "fb89e37367ca984dc809c2b4bc6d5b1adcac9ac0b2e81dfc23822bc2809856ba",
+      "last_line": "AssertionError: ('failed resolve committed store bytes/events', {'objects': (173, 254, b'H\\x04\\x01\\x03\\x00\\x03bob\\rresolve F1 L3\\x02\\x01\\x01f\\x01\\x011\\x08\\x01\\x07\\x01\\x01f\\x01\\x011\\t\\x00\\x00\\x01\\x03\\x01\\t\\x1abob amended before refresh\\xa0\\xb4\\xae\\xff\\xfb\\x94\\xa1\\xff'), 'log': (162, 216, b'\"\\x00 \\xd1\\xfb\\xdd[c\\x01\\xdc>6g\\xe28\\xc5\\xd0\\xe2\\xa2p\\xf1<M\\xdf\\xee\\x82\\xed\\xc5\\x8eG.x\\xc6\\xb4\\xb3\\xda.X\\x82i\\t\\x99\\xb7\\x02\\x01\\x04\\xf8\\x85\\xe8\\xb4\\x07\\x1e/\\x08'), 'events.jsonl': (580, 1011, b'{\"ts\":1797260308132,\"event\":\"land\",\"workspace\":\"bob\",\"change\":4,\"flags\":[\"conflicted\"],\"stale\":[],\"conflicts\":[\"a.txt\"],\"reads\":[]}\\n{\"ts\":1797260308132,\"event\":\"flag\",\"workspace\":\"bob\",\"change\":4,\"flag\":\"conflicted\",\"stale\":[]}\\n{\"ts\":1797260308132,\"event\":\"conflict\",\"workspace\":\"bob\",\"change\":4,\"path\":\"a.txt\"}\\n{\"ts\":1797260308132,\"event\":\"resolve\",\"workspace\":\"bob\",\"change\":4,\"ids\":[\"F1\",\"L3\"],\"resolved\":[],\"open\":[\"F1\",\"L3\"]}\\n')}, b\"change 4 submitted\\nchange 4 landed\\nflags: conflicted\\nconflicted: a.txt\\n--- a.txt: conflict, your side -> change 2 (by alice: alice side)'s side\\n@@ -1 +1 @@\\n-bob amended before refresh\\n+alice\\n \\nstill open: F1, L3 (on F1); mochi conflicts lists each\\n\", b'')"
+    },
+    {
+      "case": "blind",
+      "sha256": "aa55ac7521b5fd2ae18691ab305ec596b8d946332737f6da04194add025a93e9",
+      "last_line": "AssertionError: ('blind resolve accepted unseen writers', 'chosen', b'', 'after refresh', b'alice\\n', b'change 4 submitted\\nchange 4 landed\\nflags: clean\\n')"
+    },
+    {
+      "case": "blind-landing-only",
+      "sha256": "aa55ac7521b5fd2ae18691ab305ec596b8d946332737f6da04194add025a93e9",
+      "last_line": "AssertionError: ('blind resolve accepted unseen writers', 'chosen', b'', 'after refresh', b'alice\\n', b'change 4 submitted\\nchange 4 landed\\nflags: clean\\n')"
+    }
+  ],
+  "previous_statement_audit_at_1170": {
+    "theorems_added": [
+      "Mochi.Remote.ResolveAtomic.guard_no_batch",
+      "Mochi.Remote.ResolveAtomic.reference_success",
+      "Mochi.Remote.ResolveAtomic.failed_no_effects",
+      "Mochi.Remote.ResolveAtomic.guard_other",
+      "Mochi.Remote.ResolveAtomic.make_success",
+      "Mochi.Remote.ResolveAtomic.accepted",
+      "Mochi.Remote.ResolveAtomic.guard_success",
+      "Mochi.Remote.ResolveSides.appendReply_prefix",
+      "Mochi.Remote.ResolveSides.add_server",
+      "Mochi.Remote.ResolveSides.ownB_eq",
+      "Mochi.Remote.ResolveSides.addL_eq",
+      "Mochi.Remote.ResolveSides.ownB_contains",
+      "Mochi.Remote.ResolveSides.prependReply_server",
+      "Mochi.Remote.ResolveSides.prependReply_suffix",
+      "Mochi.Remote.ResolveSides.add_resolve",
+      "Mochi.Remote.ResolveSides.add_batch",
+      "Mochi.Remote.ResolveSides.landHint_batch",
+      "Mochi.Remote.ResolveSides.landHint_server",
+      "Mochi.Remote.ResolveSides.lookupB_eq",
+      "Mochi.Remote.ResolveSides.conflictsHint_batch",
+      "Mochi.Remote.ResolveSides.appendReply_batch",
+      "Mochi.Remote.ResolveSides.forReq_failed",
+      "Mochi.Remote.ResolveSides.appendReply_server",
+      "Mochi.Remote.ResolveSides.extrasL_eq",
+      "Mochi.Remote.ResolveSides.appendReply_empty",
+      "Mochi.Remote.ResolveSides.forReq_batch",
+      "Mochi.Remote.ResolveSides.own_notAppend",
+      "Mochi.Remote.ResolveSides.extras_notAppend",
+      "Mochi.Remote.ResolveSides.own_contains",
+      "Mochi.Remote.ResolveSides.conflictsHint_server",
+      "Mochi.Remote.ResolveSides.prependReply_batch",
+      "Mochi.Remote.ResolveSidesRd.add_server",
+      "Mochi.Remote.ResolveSidesRd.add_eq",
+      "Mochi.Remote.ResolveSidesRd.add_batch",
+      "Mochi.Remote.ResolveSidesRd.conflicts_eq",
+      "Mochi.Remote.ResolveSidesRd.sideWrites_eq",
+      "Mochi.Remote.ResolveSidesRd.extras_eq",
+      "Mochi.Remote.ResolveSeen.guard_eq_old",
+      "Mochi.Remote.ResolveSeen.accepted",
+      "Mochi.Remote.ResolveSeen.covered_eq",
+      "Mochi.Remote.ResolveSeen.coveredUnique_eq",
+      "Mochi.Remote.ResolveSeen.guard_agrees",
+      "Mochi.Remote.ResolveSeen.reads_eq_loaded",
+      "Mochi.Remote.ResolveSeen.rejects_no_effects",
+      "Mochi.Remote.ResolveSeen.loadedReads_eq",
+      "Mochi.Remote.ResolveSeen.guard_no_batch",
+      "Mochi.Remote.ResolveSeen.covered_iff",
+      "Mochi.Remote.ResolveSeen.targets_named",
+      "Mochi.Remote.ResolveSeen.targets_written"
+    ],
+    "theorems": 8680,
+    "statements_changed": [],
+    "spec_defs_changed": [],
+    "spec_defs": 173,
+    "ok": true,
+    "meaning_exact": true,
+    "meaning_changed": [],
+    "approved_changed": []
+  },
+  "runtime_logs": [
+    {
+      "gate": "local",
+      "sha256": "5f61df8532cdafba9e740802cecebbe286a9ab4bb94c94fb807be0e8d682c3af"
+    },
+    {
+      "gate": "local-binary-nested",
+      "sha256": "5f61df8532cdafba9e740802cecebbe286a9ab4bb94c94fb807be0e8d682c3af"
+    },
+    {
+      "gate": "loaded",
+      "sha256": "ab98bd905b6a0117970e2150fb688aa73d650fe269f6ba356d34b935e30c0868"
+    },
+    {
+      "gate": "loaded-binary-nested",
+      "sha256": "ab98bd905b6a0117970e2150fb688aa73d650fe269f6ba356d34b935e30c0868"
+    },
+    {
+      "gate": "mapped",
+      "sha256": "990c07a9e0b10412ee4f21c3acdebf5b05d37f052da7dc25765c1bdb552f4d05"
+    },
+    {
+      "gate": "mapped-binary-nested",
+      "sha256": "990c07a9e0b10412ee4f21c3acdebf5b05d37f052da7dc25765c1bdb552f4d05"
+    },
+    {
+      "gate": "socket",
+      "sha256": "5a5b02f87b70d3c4838211a31a4edf5acc21b976c629135d9630c854a03851e1"
+    },
+    {
+      "gate": "socket-binary-nested",
+      "sha256": "5a5b02f87b70d3c4838211a31a4edf5acc21b976c629135d9630c854a03851e1"
+    },
+    {
+      "gate": "workflow",
+      "sha256": "b65907f8a8fccc638de75b9e985f47642f341e6268c8045a3f2693ef06e2fc82"
+    },
+    {
+      "gate": "full-remote",
+      "sha256": "b843ce32db93a601b28525f6e490fdd15f7648882ec353e4b458dc4cc0768355"
+    },
+    {
+      "gate": "socket-remote",
+      "sha256": "4ddf6414449ffffbba23f7e4b73e312c9c3744e56603a918991472c398fde096"
+    },
+    {
+      "gate": "typed-resolve",
+      "sha256": "aec7443350fb321f6fce3c217846644eb8384346ad0f3fcc4ab65a020844121a"
+    },
+    {
+      "gate": "retry",
+      "sha256": "61b1d145a4916caf3a17cd79b05d6db6a33fab5a0374b082e5f95c8f5a2c75a5"
+    },
+    {
+      "gate": "crash",
+      "sha256": "cd187449917eefa81179abd0be6630e68071afaa220780307eb98e6f33fc2db6"
+    },
+    {
+      "gate": "limits",
+      "sha256": "619be456000ea937dccb6a0c4e3c18a47852066e6c72cd7e6f92cb6d587f6fc7"
+    },
+    {
+      "gate": "reuse",
+      "sha256": "cb52042d553c4780c7059083bf8827902298967a4297d16f83282367870349b5"
+    },
+    {
+      "gate": "freshness",
+      "sha256": "11e8a0a9198b34d7ea748516088e45874609c543dcce322d61eaf7081ce895af"
+    },
+    {
+      "gate": "refresh-rows",
+      "sha256": "6fca1965246ceb9edf2c29cad4ebdca7d305f47a63bd3472fb26811a66d30bb5"
+    },
+    {
+      "gate": "text-server",
+      "sha256": "548e703a15a4595976d5e87d17bcb3b879afc31e971bc6b9e4e7dc6c934a6906"
+    },
+    {
+      "gate": "text",
+      "sha256": "342547f09c592a543d8be76be812ae90d15f5f6d3f2a7e876a2868ce48a3c734"
+    },
+    {
+      "gate": "tcb",
+      "sha256": "0fa6aba570268a77420256c4b7a0dce1272596a782b646c388fa17b59fdac80b"
+    },
+    {
+      "gate": "board",
+      "sha256": "f0d5bb0f1689467839449c63e74f6c03628434232b5d24ade7772f192e565538"
+    },
+    {
+      "gate": "default",
+      "sha256": "591aada2e218c1c11ec00613318e993c5c0a8d937b98a9ef5dde158cdfc262c8"
+    }
+  ],
+  "binaries": {
+    "negative-1163": {
+      "mochi": "c8467b6c73b10a5ea1bd21950f48aab020162cefc5db5c01dd4e97a51afd9afa",
+      "mochid": "4367c44b42d08c86d7fe5dcaeb8c4f93dc7d85ea77db5bc0b12ec504cf56c7e3"
+    },
+    "fixed-1175": {
+      "mochi": "b3afded69320534294b68e59738a67f1899a8aececdff63c06d9cfe625079117",
+      "mochid": "e7326b266456e2bca52a91bd33632224bb9342af54fd94855a3d5f6111802a67"
+    }
+  }
+}

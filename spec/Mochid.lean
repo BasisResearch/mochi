@@ -1,3 +1,4 @@
+import Mochi.Remote.ResolveSidesRd
 import Mochi.Disk.BootLocated
 import Mochi.Foot.ReaderIxFuse
 import Mochi.Disk.BootVerifyText
@@ -189,16 +190,17 @@ def oneShot : IO UInt32 := do
       let now := (← Std.Time.Timestamp.now).toMillisecondsSinceUnixEpoch.toInt.toNat
       -- a resolve reads again what the landings it names read (C27-R-resolve-noread), as
       -- `serve` does: from the state of the bytes the plan is made on
-      let flagged (co cl : Bytes) : Req := match req with
-        | .agent cmd@(.resolve ..) inp => match Mochi.Impl.Fast.FState.load co cl with
+      let flagged (state : Thunk (Except String Mochi.Impl.Fast.FState)) : Req := match req with
+        | .agent cmd@(.resolve ..) inp => match state.get with
           | .ok st => .agent (Mochi.Impl.Agent.ACmd.withFlagReads st inp cmd) inp
           | .error _ => req
         | r => r
       let code ← interp (fun co cl =>
-        let r := flagged co cl
-        Mochi.Remote.RepairGate.guardLazy (Mochi.Remote.TreeGate.checkedReq r)
-          (Mochi.Remote.RepairGate.baseReq r)
-          ⟨fun _ => Mochi.Impl.Fast.FState.load co cl⟩ (planR now ck r co cl)) rt pInit
+        let state := Thunk.mk fun _ => Mochi.Impl.Fast.FState.load co cl
+        let r := flagged state
+        Mochi.Remote.ResolveSides.forReq r state
+          (Mochi.Remote.RepairGate.guardLazy (Mochi.Remote.TreeGate.checkedReq r)
+            (Mochi.Remote.RepairGate.baseReq r) state (planR now ck r co cl))) rt pInit
       if let some l := lock then unlockStore l
       return code
 
@@ -1494,6 +1496,37 @@ bytes `Http.render` renders), with no list of them (C27-R). -/
 def sendCloseB (c : TCP.Socket.Client) (b : ByteArray) : IO Unit := do
   try (c.send b).block; (c.shutdown).block catch _ => pure ()
 
+/-- Send a checkpoint stream frame by frame: the head with the total the frames come to,
+then each frame built, sent and dropped. Neither the daemon nor the client holds the whole
+reply -- `streamOn` folds it into one array and cost the daemon about a gigabyte a request.
+The bytes are `streamOn`'s (`CkptClone.streamOn_toList`, `payloadsOn_texts`,
+`responseB_split`, `streamOn_size`, `frame_size`); the header is built without the text
+table (`CkptClone.hdrFast_eq`). -/
+def sendCkptStream (c : TCP.Socket.Client) (st : Mochi.Impl.Fast.FState)
+    (p : CkptClone.Parts) : IO Unit := do
+  let e := ByteArray.emptyWithCapacity 0
+  let n := CkptClone.textChunk
+  let hs := CkptClone.toOpt p.hashes
+  let frame (b : ByteArray) : ByteArray := Mochi.Impl.BCodec.barr.enc b e
+  let head := frame (CkptClone.hdrB.enc (CkptClone.hdrFast st hs n) e)
+  let tree := frame (CkptClone.treeB.enc (st.head.get Mochi.Impl.treePath).treeOps.toList e)
+  let docs := frame (CkptClone.docsB.enc p.docs e)
+  let keys := CkptClone.chunk n st.texts.keys
+  -- the total, so the head can carry Content-Length: each text frame is built, measured
+  -- and dropped, which costs the encoding twice and one frame of memory
+  let mut total := head.size + tree.size + docs.size
+  for ks in keys do
+    total := total + (frame (CkptClone.chunkB.enc (CkptClone.textsFrame st ks) e)).size
+  try
+    (c.send (CkptClone.responseHeadB 200 "application/octet-stream" total)).block
+    (c.send head).block
+    (c.send tree).block
+    (c.send docs).block
+    for ks in keys do
+      (c.send (frame (CkptClone.chunkB.enc (CkptClone.textsFrame st ks) e))).block
+    (c.shutdown).block
+  catch _ => pure ()
+
 def busy (m : String) : Bytes :=
   Http.response 503 "text/plain" m.toUTF8.toList
 
@@ -1798,7 +1831,10 @@ def handle (d : Daemon) (paths : CliPaths) (c : TCP.Socket.Client) : IO Unit := 
         -- Checked before the single-body route, whose target match also accepts `?stream`.
         let some S ← d.snap.get | refuseBusy d c "http" h.target "store-not-loaded" "the store is not loaded yet\n" (since := t0)
         let rid ← beginReq d "ckptstream" true
-        sendCloseB c (CkptClone.streamReplyB S.st (← ckptFor d S))
+        let parts ← ckptFor d S
+        match S.st with
+        | .ok st => sendCkptStream c st parts
+        | .error _ => sendCloseB c (CkptClone.streamReplyB S.st parts)
         endReq d rid "/api/ckpt?stream" "answered"
         return
       if CkptClone.isCkptGet h then
@@ -2110,9 +2146,14 @@ def serve (args : List String) : IO UInt32 := do
   let fixedPool := flagNat args "--plan-pool"
   let pool ← IO.mkRef (max 1 (fixedPool.getD 1))
   let plan := fun rows kept tab now req S =>
-    Mochi.Remote.RepairGate.guardB req S (mkOfResolveCTU prov rows kept tab now req S)
+    Mochi.Remote.ResolveSides.addB req (Thunk.mk fun _ => S.st)
+      (Mochi.Remote.ResolveSeen.loaded req (Thunk.mk fun _ => S.st)
+        (Mochi.Remote.ResolveAtomic.guardB req (Mochi.Remote.RepairGate.guardB req S (mkOfResolveCTU prov rows kept tab now req S))))
   let planMemo := fun memo rows kept tab now req S =>
-    Mochi.Remote.ReplanViewsLoaded.guardedU memo prov rows kept tab now req S
+    let r := Mochi.Remote.ReplanViewsLoaded.guardedU memo prov rows kept tab now req S
+    (Mochi.Remote.ResolveSides.addB req (Thunk.mk fun _ => S.st)
+      (Mochi.Remote.ResolveSeen.loaded req (Thunk.mk fun _ => S.st)
+        (Mochi.Remote.ResolveAtomic.guardB req r.1)), r.2)
   let keepMemo := !args.contains "--no-replan-reuse"
   let d : Daemon := { repairRefusals, L := limitsOf args, tok := tok, load, snap, jobs, attempts, child, pub, nextGen, rowsAt, rowsM, nextAttempt, pool, running, plan, planMemo, keepMemo, reading, nextId, active, rix, flat, ckpt, bix, bixg, prov, flags, kept, tab, writeLane }
   let bootStart ← IO.monoMsNow
@@ -2626,7 +2667,10 @@ def planFoot (d : Daemon) (f : FootRuntime) (S : FootSnapshot) (rows : Option (L
     -- The publication's valid flat prefix serves land's line reads. Other
     -- commands keep the framed planner. planTableLandU_sound identifies both
     -- with the same guarded machine under the existing cache invariants.
-    let plan := fun (_ : Unit) => Mochi.Remote.RdMachine.planTableLandU f.flat f.keys d.prov rows job.now req S
+    let plan := fun (_ : Unit) => Mochi.Remote.ResolveSidesRd.addB req S.rd
+      (Mochi.Remote.ResolveSeen.reads req S.rd
+        (Mochi.Remote.ResolveAtomic.guardB req
+          (Mochi.Remote.RdMachine.planTableLandU f.flat f.keys d.prov rows job.now req S)))
     let found ← if d.child then planIn d plan else pure none
     let result ← match found with
       | some r => pure r
@@ -2959,9 +3003,14 @@ def newFootDaemon (args : List String) : IO Daemon := do
   let fixedPool := flagNat args "--plan-pool"
   let pool ← IO.mkRef (max 1 (fixedPool.getD 1))
   let plan := fun rows kept tab now req S =>
-    Mochi.Remote.RepairGate.guardB req S (mkOfResolveCTU prov rows kept tab now req S)
+    Mochi.Remote.ResolveSides.addB req (Thunk.mk fun _ => S.st)
+      (Mochi.Remote.ResolveSeen.loaded req (Thunk.mk fun _ => S.st)
+        (Mochi.Remote.ResolveAtomic.guardB req (Mochi.Remote.RepairGate.guardB req S (mkOfResolveCTU prov rows kept tab now req S))))
   let planMemo := fun memo rows kept tab now req S =>
-    Mochi.Remote.ReplanViews.guarded memo prov rows kept tab now req S
+    let r := Mochi.Remote.ReplanViews.guarded memo prov rows kept tab now req S
+    (Mochi.Remote.ResolveSides.addB req (Thunk.mk fun _ => S.st)
+      (Mochi.Remote.ResolveSeen.loaded req (Thunk.mk fun _ => S.st)
+        (Mochi.Remote.ResolveAtomic.guardB req r.1)), r.2)
   let keepMemo := !args.contains "--no-replan-reuse"
   let d : Daemon := { repairRefusals, L := limitsOf args, tok := tok, load, snap, jobs, attempts, child, pub, nextGen, rowsAt, rowsM, nextAttempt, pool, running, plan, planMemo, keepMemo, reading, nextId, active, rix, flat, ckpt, bix, bixg, prov, flags, kept, tab, writeLane }
   return {d with L := limitsForPool args (← pool.get)}

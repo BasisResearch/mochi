@@ -1,3 +1,4 @@
+import Mochi.Remote.ResolveSides
 import Mochi.Remote.HeadCkW
 import Mochi.Remote.StatusInput
 import Mochi.Remote.StatusRefs
@@ -12,6 +13,8 @@ import Mochi.Disk.MirrorCli
 import Mochi.Forge.CliText
 import Mochi.Impl.Agent.ResolveReads
 import Mochi.Impl.Agent.RunAU
+import Mochi.Impl.Agent.RunAT
+import Mochi.Impl.Fast.CkptA
 import Mochi.Remote.HeadCkS
 import Mochi.Remote.CkptServe
 import Mochi.Remote.CkptStream
@@ -107,6 +110,45 @@ partial def readLockFree (tries : Nat) : IO (Option (Bytes × Bytes)) := do
   IO.sleep 50
   readLockFree (tries - 1)
 
+/-- `sys (.read f)`'s bytes as a `ByteArray`: `none` exactly where `sys`
+answers `.enoent` or `.err`. Trusted as `sys` is (`docs/TCB.md`). -/
+def readStoreArr (f : Mochi.Crash.Name) : IO (Option ByteArray) := do
+  try
+    if ← pathExistsR (inStore f) then return some (← retryIntr (IO.FS.readBinFile (inStore f)))
+    else return none
+  catch _ => return none
+
+/-- `readLockFree` with the files as byte arrays (C27-R-client-ux): the same
+four reads in the same order -- log, objects, marker, log -- and
+`Fast.lockFreeA`, which accepts exactly what `Crash.lockFree` accepts and holds
+its bytes (`lockFreeA_eq`), so `lockFree_clean` applies to it unchanged. The
+objects file is never turned into a list. -/
+partial def readLockFreeA (tries : Nat) : IO (Option (ByteArray × ByteArray)) := do
+  let l1 ← readStoreArr Mochi.Crash.logF
+  let o ← readStoreArr Mochi.Crash.objF
+  let m ← sys (.read Mochi.Crash.dirtyF)
+  let l2 ← readStoreArr Mochi.Crash.logF
+  if let (some a, some b, some c) := (l1, o, l2) then
+    if let some r := Mochi.Impl.Fast.lockFreeA a b m c then return some r
+  if tries = 0 then return none
+  IO.sleep 50
+  readLockFreeA (tries - 1)
+
+/-- The store's two files as byte arrays when the protocol's boot would take
+its fast path: the same three reads `walNext` makes from `.bootO` -- objects,
+log, marker -- in the same order, with `Fast.validB` for `Crash.fastOK`'s
+torn-tail test (`validB_iff`: `Crash.valid c = c`). `none` when a file is
+missing or the marker is there, i.e. exactly when recovery must run, and then
+the caller takes the unchanged protocol. The daemon boots the same way
+(`bootArraysFromFiles`, `fastBootArrays`). Trusted, `docs/TCB.md`. -/
+def cleanArrays : IO (Option (ByteArray × ByteArray)) := do
+  let some ob ← readStoreArr Mochi.Crash.objF | return none
+  let some lb ← readStoreArr Mochi.Crash.logF | return none
+  match ← sys (.read Mochi.Crash.dirtyF) with
+  | .enoent =>
+    if Mochi.Impl.Fast.validB ob && Mochi.Impl.Fast.validB lb then return some (ob, lb) else return none
+  | _ => return none
+
 /-- Messages that only print. -/
 def printsOnly (msgs : List Action) : Bool :=
   msgs.all fun a => match a with | .out _ | .err _ | .exit _ => true | _ => false
@@ -128,6 +170,48 @@ def runStore (make : Bytes → Bytes → Option Mochi.Crash.Batch × List Action
     (← IO.getStderr).putStr busyWrite; return 1
   | (some _, _, _) =>
     if ← waitLock then return ← runProc make .bootO (none, [], []) false
+    (← IO.getStderr).putStr busyWrite; return 1
+
+/-- One `mochi` process on a clean store, from its two files as byte arrays.
+On a clean store `walNext` from `.bootO` reaches `.fastRec co cl`, whose report
+is the bytes `runProc` hands `make` and whose continuation is
+`.serve co.length cl.length`; so `makeA ob lb` stands for
+`make ob.toList lb.toList` and the rest of the protocol is `runProc`'s, entered
+at `.serve` with the command's batch already in hand. `make` is never asked for
+again from there (`walNext` reaches `.recv` only at `.serve`, and this process
+answers it once), so the batch is supplied as a constant. -/
+def runProcA (makeA : ByteArray → ByteArray → Option Mochi.Crash.Batch × List Action × List ByteArray)
+    (ob lb : ByteArray) : IO UInt32 := do
+  match makeA ob lb with
+  | (none, msgs, hs) => do
+    let ok ← performAll msgs
+    ckWrite hs
+    return codeOf msgs ok
+  | (some b, msgs, hs) =>
+    runProc (fun _ _ => (some b, msgs, hs)) (.serve ob.size lb.size) (some b, msgs, hs) false
+
+/-- `runStore` with the store's bytes as byte arrays (C27-R-client-ux item 1):
+`makeA` stands for `make` on the files' bytes -- `runARWUA_eq` for the agent
+commands, `runCA_eq` for the rest -- so this decides nothing `runStore` did not.
+The list path remains for the store that is not clean, which is the store
+recovery has to repair anyway. -/
+def runStoreA (makeA : ByteArray → ByteArray → Option Mochi.Crash.Batch × List Action × List ByteArray)
+    (make : Bytes → Bytes → Option Mochi.Crash.Batch × List Action × List ByteArray) : IO UInt32 := do
+  let locked : IO UInt32 := do
+    match ← cleanArrays with
+    | some (ob, lb) => runProcA makeA ob lb
+    | none => runProc make .bootO (none, [], []) false
+  unless ← storeBusy.get do return ← locked
+  let some (co, cl) ← readLockFreeA 200 | do
+    (← IO.getStderr).putStr ("error: the store is locked by another process and kept changing " ++
+      "while this command read it; try again\n"); return 1
+  match makeA co cl with
+  | (none, msgs, _) =>
+    if printsOnly msgs then return codeOf msgs (← performAll msgs)
+    if ← waitLock then return ← locked
+    (← IO.getStderr).putStr busyWrite; return 1
+  | (some _, _, _) =>
+    if ← waitLock then return ← locked
     (← IO.getStderr).putStr busyWrite; return 1
 
 /-- `runStore` for a read-only command whose answer can be a whole string (`mochi forge site`,
@@ -649,10 +733,17 @@ reply's extra and refresh's sides; `runAR_batch`: the same batch) and no
 checkpoint. A resolve reads again what the landings it names read
 (`runARW_eq`, `Agent.flagReads`, as the daemon does). The shell walks the command's
 directory (`ACmd.dir?`) if it exists, reads its `.mochi/base` and `.mochi/reads`
-(empty if absent) and the clock; the core decides everything else. -/
+(empty if absent) and the clock. ResolveSides checks transactional resolve
+admission and preserves refresh recovery bytes; its makeA_eq proves that the
+byte-array path and the list-byte fallback apply exactly the same policy. -/
 def agent (cmd : Mochi.Impl.Agent.ACmd) : IO UInt32 := do
   let inp' ← agentInput cmd
-  runStore (fun co cl => let (b, m) := Mochi.Crash.batchOf (Mochi.Impl.Agent.runARWU cmd inp' co cl); (b, m, []))
+  -- C27-R-client-ux item 1: the store's bytes as byte arrays (`runARWUA_eq`: the
+  -- same actions as `runARWU` on their bytes), so a clone is not materialised
+  -- as 133 million cons cells before the command is answered
+  runStoreA
+    (fun ob lb => let (b, m) := Mochi.Remote.ResolveSides.makeA cmd inp' ob lb; (b, m, []))
+    (fun co cl => let (b, m) := Mochi.Remote.ResolveSides.make cmd inp' co cl; (b, m, []))
 
 /-! ## Remote commands (C18)
 
@@ -1138,7 +1229,7 @@ def statusText (url? : Option String) (ws : String) : IO String := do
       let inp ← agentInput cmd
       let co ← readArr objFile
       let cl ← readArr logFile
-      pure (Mochi.Impl.Agent.runARWU cmd inp co.toList cl.toList)
+      pure (Mochi.Impl.Agent.runARWUA cmd inp co cl)
   return String.join (acts.filterMap fun a => match a with
     | .out bs => String.fromUTF8? ⟨bs.toArray⟩
     | _ => none)
@@ -1202,7 +1293,7 @@ def remoteAgent (url : String) (cmd : Mochi.Impl.Agent.ACmd) (showAll : Bool := 
     -- C31-G9: a resolve whose items stay open (exit 5) said only "flags: clean" in text
     if let .resolve _ ws .. := cmd then
       if !cmd.json && codeA == 5 then
-        (← IO.getStderr).putStr (s!"hint: the change landed, but the items you named are still open (exit 5; " ++
+        (← IO.getStderr).putStr (s!"hint: the requested resolution is incomplete (exit 5; " ++
           "`mochi conflicts --remote URL` says why). Most often the workspace is behind them: run " ++
           s!"`mochi refresh {ws} --remote URL`, check the files, rerun the tests, then resolve again.\n")
     -- the typed follow-up needs the list form only after a flagged land (exit 3)
@@ -1723,7 +1814,22 @@ def run (args : List String) : IO UInt32 := do
       let hs := acts.filterMap fun a => match a with | .writeHead b => some b | _ => none
       let (b, msgs) := Mochi.Crash.batchOf plain
       (b, msgs, hs)
-  runStore make
+  -- the same, with the two files as byte arrays (`runCA_eq`): `mochi log` and
+  -- `mochi show` on a clone no longer build a list of its objects file
+  let makeA : ByteArray → ByteArray → Option Mochi.Crash.Batch × List Action × List ByteArray :=
+    fun ob lb =>
+    match cmd with
+    | .init => (none, [say "initialised .mochi\n"], [])
+    | .recover => (none, [say "recovered\n"], [])
+    | cmd =>
+      let acts := match Mochi.Impl.Fast.runCA cmd ck lb none files with
+        | [.needObjects] => Mochi.Impl.Fast.runCA cmd ck lb (some ob) files
+        | acts => acts
+      let plain := acts.filterMap fun a => match a with | .act x => some x | _ => none
+      let hs := acts.filterMap fun a => match a with | .writeHead b => some b | _ => none
+      let (b, msgs) := Mochi.Crash.batchOf plain
+      (b, msgs, hs)
+  runStoreA makeA make
 
 def main (args : List String) : IO UInt32 := do
   -- a local copy of the store's files (C27-T-D1); touches nothing else, takes no lock

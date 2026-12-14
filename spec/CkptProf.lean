@@ -1,4 +1,5 @@
 import Mochi.Remote.CkptServe
+import Mochi.Remote.CkptStream
 import Mochi.Impl.Fast.LoadB
 
 /-! C27-R-clone-ckpt: the checkpoint a clone receives, sized and timed on a store.
@@ -131,8 +132,52 @@ def phasesMode (dir : String) : IO Unit := do
     (fun _ => ckptBodyOn st (toOpt (hashesExt st dropped)) (docsF st)) ByteArray.size
   IO.println s!"peak rss: {← peakKB}"
 
+/-- Replay a kept `.mochi/ckpt` stream the way the client reads it -- frame by frame off
+the array, never as a list -- reporting the peak after each stage, so the client's
+remaining peak is attributed rather than guessed. (Reading the whole stream as a `List
+UInt8` to unframe it costs 3.1 GB on a 72 MB stream; the client does not do that, and
+neither does this.) -/
+def streamMode (file : String) : IO Unit := do
+  let arr ← IO.FS.readBinFile file
+  IO.println s!"kept stream: {arr.size} bytes; peak after reading it: {← peakKB}"
+  (← IO.getStdout).flush
+  let mut i : Nat := 0
+  let mut k : Nat := 0
+  let mut hdr : Option Hdr := none
+  let mut tr : List Tree.Op := []
+  let mut ds : List (Path × Option Lines.Doc) := []
+  let mut want : Std.HashSet Nat := ∅
+  let mut keep : List (Nat × Option ByteArray) := []
+  while i < arr.size do
+    match Mochi.Impl.BCodec.barr.dec arr i with
+    | none => break
+    | some (p, j) =>
+      i := j
+      if k == 0 then
+        hdr := hdrB.decode p
+        IO.println s!"header: peak {← peakKB}"
+      else if k == 1 then
+        tr := (treeB.decode p).getD []
+        IO.println s!"tree decoded ({tr.length} ops): peak {← peakKB}"
+      else if k == 2 then
+        ds := (docsB.decode p).getD []
+        want := ds.foldl (fun w q => (q.2.getD []).foldl (fun (w : Std.HashSet Nat) x => w.insert x) w) ∅
+        IO.println s!"docs decoded ({ds.length} keys, {want.size} line ids): peak {← peakKB}"
+      else
+        keep := ((chunkB.decode p).getD []).filter (fun t => want.contains t.1) ++ keep
+      k := k + 1
+    (← IO.getStdout).flush
+  IO.println s!"all {k} frames read, {keep.length} texts kept: peak {← peakKB}"
+  (← IO.getStdout).flush
+  let some h := hdr | throw (IO.userError "no header")
+  let b : CkptB := ⟨h.order, h.main, tr, ds, keep, h.hashes⟩
+  let bytes ← IO.lazyPure fun _ =>
+    (ckptFilesM b).foldl (fun n x => n + (x.2.getD ByteArray.empty).size) 0
+  IO.println s!"files built ({bytes} bytes): peak {← peakKB}"
+
 def main (args : List String) : IO Unit := do
   if let ["--decode", f] := args then return ← decodeMode f
+  if let ["--stream", f] := args then return ← streamMode f
   if let ["--phases", d] := args then return ← phasesMode d
   let dir := args.headD "."
   let ob ← IO.FS.readBinFile (dir ++ "/.mochi/objects")

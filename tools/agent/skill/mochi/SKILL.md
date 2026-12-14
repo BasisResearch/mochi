@@ -33,7 +33,7 @@ mochi workspace rm NAME                      # when the task is over and land wa
 | 0 | `flags: clean` | Done. |
 | 3 | `flags: stale` | `mochi refresh NAME`, rerun tests, `mochi resolve L<c> --workspace NAME`. |
 | 3 | `flags: conflicted` | `mochi refresh NAME`, fix the file (below), rerun tests, `mochi resolve F<n> L<c> --workspace NAME`. |
-| 5 | resolve only, even if it says `flags: clean` | An item you named is still open (often the `F<n>` you left out). `mochi conflicts \| grep '; open'`, then resolve with every id it lists. |
+| 5 | resolve refused; no change landed | The proposed resolution leaves an item or flag open, or its workspace has not seen every landed version. Refresh, inspect the sides, write the intended result, rerun tests, then resolve the appropriate file and landing IDs. |
 | 1 | `error: ...` | Nothing changed. "base has a conflict": resolve its `F<n>` first. A network error: run the same command again (it is idempotent). |
 
 `refresh` exit 3: your edits conflict with main, so land them as they are and resolve the
@@ -72,7 +72,12 @@ Now write `lib.py` so it does what both changes meant (here: import both names).
 report's hunks and `.mochi/conflicts/lib.py.<change>` (each side whole) are the sides; keep
 every line of each side that the other did not replace, and do not paste the two texts
 together. Rerun the tests, then `mochi resolve F7 L42 --workspace NAME` (exit 0).
-Resolving without `refresh` first conflicts again (exit 5).
+Refresh saves the numbered sides, plus `PATH.workspace-N`
+with your exact file before the command. Refresh before resolving so the resolution
+sees both changes; the recovery copies stay available after refresh. A failed
+resolve (exit 5) leaves the store and workspace unchanged.
+If an invalid tree prevents the combined resolution, resolve its file IDs first,
+refresh onto that repair, then resolve the remaining landing IDs.
 
 ## Rules
 

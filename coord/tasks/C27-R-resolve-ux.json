@@ -1,0 +1,16 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-resolve-ux",
+  "title": "Resolve preserves both sides and refuses unsuccessful plans without committing",
+  "owner": "codex-loaded-reads",
+  "state": "done",
+  "blocked_on": "",
+  "dep": [],
+  "crit": true,
+  "detail": "Lead assigned client-ux findings 7–9. Reproduced failed exit5 committing change4/new L4, plus blind empty-file resolution restoring Alice on refresh (with F1 L3 or L3 only). The unchanged reference has both failures; no optimized/reference soundness divergence found. New pure guards reject failed candidates and unseen landed writers before WAL. Refresh saves exact workspace-N input before overwrites; flagged replies explain refresh and side locations, including retries. Local/loaded/mapped/socket paths share the policy. Official refresh to1175 integrated the concurrent byte-array client change, with makeA_eq proofs. Exact nonempty-Bob/missing-a.txt.3 report remains unconfirmed; request exact commands from gates if available, default proceed with confirmed fix and independent recovery guarantee. No source copies or old-base landing. Small-land work remains parked.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "Official refresh1175; native1220jobs PASS; all23 integration/build/hygiene gates PASS. Eight local/loaded/mapped/socket plain/binary nested runs:113checks each,904total,mismatches0. Pristine1163 negatives fail on failed commit and both blind-resolution variants. Exact1175 audit8701 existing theorem statements/173Spec unchanged,51new,meaning_exacttrue; all51 axiom audits standard3 only. Exact nonempty-Bob/missing-a.txt.3 observation remains unconfirmed, stated explicitly. See coord/C27-R-resolve-ux.md and -evidence.json."
+ }
+]

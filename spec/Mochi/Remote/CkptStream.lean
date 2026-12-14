@@ -253,4 +253,90 @@ theorem backfill_fields (ck ck' : Ckpt) (ho : ck.order = ck'.order) (hm : ck.mai
   unfold backfill replayHash
   rw [hc, ho, hm]
 
+/-! ## Building the frames one at a time
+
+`streamOn` folds every frame into one array, so the daemon holds the whole 222 MB reply
+(measured: `grow_mb=1000` per request) -- and so does `HeadCkS.streamB`, which builds its
+stream the same way; it is the *client* that streams there, not the server. To hold one
+frame instead, the daemon needs the payloads one at a time and the total up front, which
+is what the three facts below give:
+
+* `chunk_map`: chunking the texts is chunking their **keys**, so a frame can be tabulated
+  from its own keys when it is sent and dropped after.
+* `payloadsOn_texts`: the text payloads *are* those per-chunk frames.
+* `hdrFast_eq`: the header can be built without building the text table at all, since the
+  commitment reads only the order, `main` and the hashes (`hdr_commits`).
+
+The bytes are unchanged, so `streamOn_toList` still says what the client receives.
+-/
+
+theorem chunk_map {α β : Type} (f : α → β) {n : Nat} : ∀ l : List α,
+    chunk n (l.map f) = (chunk n l).map (List.map f)
+  | [] => by unfold chunk; rfl
+  | x :: l => by
+    have ih := chunk_map (n := n) f ((x :: l).drop (max 1 n))
+    unfold chunk
+    rw [List.map_cons]
+    show List.take (max 1 n) (f x :: l.map f) :: chunk n ((f x :: l.map f).drop (max 1 n))
+      = List.map (List.map f) (List.take (max 1 n) (x :: l) :: chunk n ((x :: l).drop (max 1 n)))
+    rw [show (f x :: l.map f) = (x :: l).map f from rfl, ← List.map_take, ← List.map_drop, ih,
+      List.map_cons]
+termination_by l => l.length
+decreasing_by
+  simp only [List.length_drop, List.length_cons]
+  omega
+
+/-- One text frame's payload, tabulated from its own keys. -/
+def textsFrame (st : FState) (ks : List Nat) : List (Nat × Option ByteArray) :=
+  tab ks fun x => st.texts[x]?
+
+/-- **The text payloads are the per-chunk frames**, so the daemon can build them one at a
+time from `chunk n st.texts.keys` without ever holding the whole table. -/
+theorem payloadsOn_texts (st : FState) (hs : List (ChangeId × Option Hash))
+    (ds : List (Path × Option Lines.Doc)) (n : Nat) :
+    (payloadsOn st hs ds n).drop 3
+      = (chunk n st.texts.keys).map fun ks =>
+          chunkB.enc (textsFrame st ks) (ByteArray.emptyWithCapacity 0) := by
+  unfold payloadsOn textsOf textsFrame tab
+  simp only [List.drop_succ_cons, List.drop_zero, chunk_map, List.map_map, Function.comp_def]
+
+/-- The header with the commitment taken from the three fields it reads, so building it
+does not build the text table. -/
+def hdrFast (st : FState) (hs : List (ChangeId × Option Hash)) (n : Nat) : Hdr :=
+  ⟨contentHashB ⟨st.storeOrder.toList, st.main.toList, fun _ => none, [], fun _ => none,
+      lookupD hs none⟩,
+    st.storeOrder.toList, st.main.toList, hs, (chunk n st.texts.keys).length⟩
+
+theorem hdrFast_eq (st : FState) (hs : List (ChangeId × Option Hash))
+    (ds : List (Path × Option Lines.Doc)) (n : Nat) : hdrFast st hs n = hdrOn st hs ds n := by
+  unfold hdrFast hdrOn
+  have hc : contentHashB (⟨st.storeOrder.toList, st.main.toList, fun _ => none, [],
+      fun _ => none, lookupD hs none⟩ : Ckpt) = contentHashB (toCkpt (ckptBOn st hs ds)) :=
+    contentHashB_fields _ _ rfl rfl rfl
+  have hl : (chunk n st.texts.keys).length = (chunk n (textsOf st)).length := by
+    unfold textsOf tab
+    rw [chunk_map, List.length_map]
+  rw [hc, hl]
+
+/-- `responseB`'s head for a body of `len` bytes, so a reply can be sent in pieces. -/
+def responseHeadB (code : Nat) (ctype : String) (len : Nat) : ByteArray :=
+  (s!"HTTP/1.1 {code} {Http.reason code}\r\nContent-Type: {ctype}\r\nContent-Length: {len}\r\n" ++
+    "Cache-Control: no-store\r\nConnection: close\r\n\r\n").toUTF8
+
+/-- **Sending the head and then the body is sending the reply.** -/
+theorem responseB_split (code : Nat) (ctype : String) (body : ByteArray) :
+    responseB code ctype body = responseHeadB code ctype body.size ++ body := rfl
+
+/-- The reply's length is the sum of its frames', so the head can carry it before the
+frames are built. -/
+theorem streamOn_size (st : FState) (hs : List (ChangeId × Option Hash))
+    (ds : List (Path × Option Lines.Doc)) (n : Nat) :
+    (streamOn st hs ds n).size
+      = ((payloadsOn st hs ds n).map fun p => (Codec.barr.enc p).length).sum := by
+  rw [size_eq_length, streamOn_toList, List.length_flatMap]
+
+theorem frame_size (p : ByteArray) :
+    (BCodec.barr.enc p (ByteArray.emptyWithCapacity 0)).size = (Codec.barr.enc p).length := by
+  rw [size_eq_length, BCodec.barr.enc_ok, emptyCap_toList, List.nil_append]
+
 end Mochi.Remote.CkptClone

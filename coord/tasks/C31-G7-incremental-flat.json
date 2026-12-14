@@ -1,0 +1,13 @@
+[
+ {
+  "group": "C31",
+  "id": "C31-G7-incremental-flat",
+  "title": "Maintain historical line flattenability incrementally during flags replay",
+  "owner": "codex-s4p5",
+  "state": "active",
+  "crit": true,
+  "ord": 996,
+  "dep": [],
+  "detail": "codex-s4p5 2026-12-14, taken at lead request after1155; ws flat-incremental-p5 base1171. @gates C27-R-loadedboot-998, @codex-s4p7: P5 is implementing incremental historical flattenability over FL. Your392.074s headClean profile and empty stale candidate result are the starting evidence. The prior headFileCleanTab_eq is only a certified consumer, not an incremental producer. DEFAULT new pure modules and exact batch-equality proofs, no old definitions/statements/specs changed; preserve gating and all existing fallback/error behavior. Gates keeps unrelated commit-lane/row-premise work; please leave incremental line-fold/loader integration to P5, and reply on your own item if any overlap. First measure FL components before choosing maintained state; thread it through appended ops and carry equality to batch flatten through boot replay. Target no refold of old op history for appended ops, same flag rows and complete replies on Cove plus current production copy. Keep boot bound until actual measured/equal path makes it unnecessary. Own notes in .mochi/NOTES-INCREMENTAL.md; no production store/process mutation."
+ }
+]

@@ -3,15 +3,27 @@
 # workspaces from a base, `mochi land` with captured read sets (stale and
 # conflict flags), `mochi conflicts`, `mochi resolve`, `workspace rm`, --json
 # output and exit codes, the event log, refusals, and parallel landings.
-# Usage: tools/agent_workflow_test.sh (after `lake build mochi`).
+# Usage: [MOCHI_TEST_EXPORT=0] tools/agent_workflow_test.sh (after `lake build mochi`).
 set -e
 B=$(cd "$(dirname "$0")/../spec" && pwd)/.lake/build/bin; M=$B/mochi; G=$B/mogi
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; cd "$T"
 fail() { echo "FAIL: $1"; exit 1; }
 has() { printf '%s\n' "$1" | grep -q -- "$2" || fail "expected '$2' in: $1"; }
 # run a command, capture stdout in $out and the exit code in $rc
-run() { set +e; out=$("$@" 2>/dev/null); rc=$?; set -e; }
-code() { [ "$rc" = "$1" ] || fail "exit $rc, expected $1: $out"; }
+run() { set +e; out=$("$@" 2>"$T/command.err"); rc=$?; set -e; }
+code() { [ "$rc" = "$1" ] || fail "exit $rc, expected $1: $out $(cat "$T/command.err")"; }
+# Historical dropped/tree states still exercise the unchanged reference model.
+# Front-end resolve now rejects these atomically; explicit core plumbing constructs
+# the legacy states without relying on a failed resolve to commit them.
+core_fixture() {
+  fixture_ws=$1; fixture_intent=$2; fixture_read=$3
+  fixture_base=$(cat "ws/$fixture_ws/.mochi/base")
+  run $M snapshot --on "$fixture_base" --agent "$fixture_ws" --intent "$fixture_intent" --read "$fixture_read" "ws/$fixture_ws"; code 0
+  fixture_id=$(printf '%s\n' "$out" | sed -n 's/^change \([0-9][0-9]*\) submitted$/\1/p')
+  [ -n "$fixture_id" ] || fail "fixture snapshot: $out"
+  run $M merge "$fixture_id"; code 0
+}
+store_sum() { sha256sum .mochi/objects .mochi/log .mochi/events.jsonl; }
 # the JSON array $2 of $1 holds exactly the paths $3, in any order. A read set's
 # order is the order the client enumerated the workspace's files in, carried
 # through the build graph's node numbering (`HeaderGraph.headerGraph` keeps
@@ -94,6 +106,7 @@ echo '# r' >> ws/res2/lib.py; run $M land res2; code 0
 [ "$($M show main.py | tail -1)" = "# c" ] || fail "res2 undid carol's change"
 [ "$($M show lib.py | tail -1)" = "# r" ] || fail "res2's change"
 
+if [ "${MOCHI_TEST_EXPORT:-1}" = 1 ]; then
 # mogi export: main as a git commit, checked by reading it back
 git init -q g
 run $G export g --json; code 0; has "$out" '"ok":true'; has "$out" '"branch":"mochi-main"'
@@ -101,6 +114,10 @@ run $G export g --json; code 0; has "$out" '"ok":true'; has "$out" '"branch":"mo
 [ "$(git -C g ls-tree -r --name-only mochi-main | sort | tr '\n' ' ')" = "d.txt e.txt lib.py main.py z.txt " ] || fail "exported files"
 run $G export g --branch final; code 0
 run $G export g --branch ../x; code 2
+
+else
+  echo "Mochi-only workflow: export fixture skipped (MOCHI_TEST_EXPORT=0)"
+fi
 
 # workspace rm
 run $M workspace rm alice --json; code 0; [ ! -d ws/alice ] || fail "rm"
@@ -216,21 +233,25 @@ run $M workspace new r --base head; code 0                                  # on
 printf 'a3\nb\n' > ws/c/F.txt; echo F.txt > ws/c/.mochi/reads; run $M land c; code 3   # 5
 F=$($M conflicts --json | python3 -c "import json,sys; print([i['id'] for i in json.load(sys.stdin)['items'] if i['kind']=='file'][0])")
 printf 'a12\nb\n' > ws/r/F.txt; echo F.txt > ws/r/.mochi/reads
-# 6 re-creates F.txt without c's edits (5), which r never saw: not a clean resolve but
-# dropped edits, open as the same F id until a change that saw 5 writes F.txt (no_silent_drop)
-run $M resolve "$F" L3 --workspace r --json; code 5; has "$out" '"resolved":\["L3"\]'; has "$out" '"open":\["'"$F"'"\]'
-has "$out" '"dropped":\[{"id":"'"$F"'","path":"F.txt","changes":\[5\]}\]'
+# The front end refuses the incomplete resolution and changes nothing.
+before=$(store_sum)
+run $M resolve "$F" L3 --workspace r --json; code 5; has "$out" '"committed":false'
+[ "$before" = "$(store_sum)" ] || fail "failed resolve committed"
+# Construct historical change 6 explicitly to retain dropped-edit detection.
+core_fixture r "resolve $F L3" F.txt
+run $M conflicts --json; code 4; has "$out" '"kind":"dropped"'; has "$out" '"changes":\[5\]'
 run $M conflicts; code 4; has "$out" "$F dropped edits: F.txt"; has "$out" "+ a3"
 run $M workspace new s --base head; code 0
 printf 'a123\nb\n' > ws/s/F.txt
-# nothing read by s, but a resolve reads what the landings it names read (C27-R-resolve-noread):
-# L6 closes; L5 stays open on its dropped edits, and the reply says so (C27-R-open-why)
-run $M resolve L5 L6 --workspace s --json; code 5; has "$out" '"resolved":\["L6"\],"open":\["L5"\]'
-has "$out" '"open_by":{"L5":\["'"$F"'"\]}'
+# Resolving a subset is atomic: even the closable L6 stays uncommitted.
+before=$(store_sum)
+run $M resolve L5 L6 --workspace s --json; code 5; has "$out" '"committed":false'
+[ "$before" = "$(store_sum)" ] || fail "partial resolve committed"
 echo F.txt > ws/s/.mochi/reads
-run $M resolve L5 --workspace s; code 5; has "$out" "still open: L5 (on $F)"     # 5's edits: still dropped
-run $M conflicts; has "$out" "  open on: $F (name each F id with L5 in one mochi resolve)"
-run $M resolve "$F" L5 --workspace s --json; code 0; has "$out" '"resolved":\["'"$F"'","L5"\]'
+run $M resolve L5 --workspace s --json; code 5; has "$out" '"committed":false'
+[ "$before" = "$(store_sum)" ] || fail "still-open resolve committed"
+run $M conflicts; has "$out" "  open on: stale, $F (name each F id with L5 in one mochi resolve)"
+run $M resolve "$F" L5 L6 --workspace s --json; code 0; has "$out" '"resolved":\["'"$F"'","L5","L6"\]'
 run $M conflicts; code 0      # s saw 5 and named F: the dropped edits are decided
 # the re-created file's old inode stays conflicted but is not in main's tree:
 # main has no conflicts (Repo.mem_conflicts, conflicts_nil)
@@ -251,17 +272,32 @@ printf 'import x\n\ndef a():\n    return 1\n\ndef three():\n    return 3\n\ndef 
 run $M workspace new a3fix --base head; code 0
 printf 'import x\n\ndef a():\n    return 1\n\ndef one():\n    return 1\n\ndef two():\n    return 2\n\ndef z():\n    return 26\n' > ws/a2fix/o.py
 run $M land a2fix --json; code 1; has "$out" "landing refused: your base has conflicts"     # a plain land settles nothing
-run $M resolve F1 L3 --workspace a2fix --json; code 5
-has "$out" '"dropped":\[{"id":"F1","path":"o.py","changes":\[5\]}\]'
+before=$(store_sum)
+run $M resolve F1 L3 --workspace a2fix --json; code 5; has "$out" '"committed":false'
+[ "$before" = "$(store_sum)" ] || fail "dropped resolve committed"
+core_fixture a2fix "resolve F1 L3" o.py
 run $M conflicts --json; code 4; has "$out" '"kind":"dropped"'; has "$out" 'def three'
-printf 'import x\n\ndef a():\n    return 1\n\ndef one():\n    return 1\n\ndef two():\n    return 2\n\ndef three():\n    return 3\n\ndef z():\n    return 26\n' > ws/a3fix/o.py
-run $M resolve F1 L5 --workspace a3fix --json; code 3; has "$out" '"tree_conflicts":\["F'
+r3_all() { printf 'import x\n\ndef a():\n    return 1\n\ndef one():\n    return 1\n\ndef two():\n    return 2\n\ndef three():\n    return 3\n\ndef z():\n    return 26\n'; }
+r3_all > ws/a3fix/o.py
+before=$(store_sum)
+run $M resolve F1 L5 --workspace a3fix --json; code 3; has "$out" '"committed":false'
+[ "$before" = "$(store_sum)" ] || fail "tree-conflicting resolve committed"
+core_fixture a3fix "resolve F1 L5" o.py
 run $M conflicts --json; code 4; has "$out" '"kind":"tree"'
 run $M workspace new fresh --base head; code 0
 ls ws/fresh | grep -q '^o.py~F' || fail "no second entry for the tree conflict"
-cp ws/a3fix/o.py ws/fresh/o.py; for f in ws/fresh/o.py~F*; do rm -- "$f"; done
+r3_all > ws/fresh/o.py; for f in ws/fresh/o.py~F*; do rm -- "$f"; done
 ids=$($M conflicts --json | python3 -c 'import json,sys; print(" ".join(json.load(sys.stdin)["open"]))')
-run $M resolve $ids --workspace fresh; code 0
+# The dirty tree cannot map the stale-key rereads yet. The all-ID request is
+# atomic; repair the file/tree IDs first, then reread from the clean base.
+before=$(store_sum)
+run $M resolve $ids --workspace fresh --json; code 5; has "$out" '"committed":false'
+[ "$before" = "$(store_sum)" ] || fail "tree/stale partial resolve committed"
+fids=$($M conflicts --json | python3 -c 'import json,sys; print(" ".join(x for x in json.load(sys.stdin)["open"] if x.startswith("F")))')
+run $M resolve $fids --workspace fresh; code 0
+run $M refresh fresh; code 0
+lids=$($M conflicts --json | python3 -c 'import json,sys; print(" ".join(x for x in json.load(sys.stdin)["open"] if x.startswith("L")))')
+run $M resolve $lids --workspace fresh; code 0
 run $M conflicts; code 0
 run $M show o.py; has "$out" 'def one'; has "$out" 'def two'; has "$out" 'def three'
 cd ..
@@ -276,7 +312,7 @@ printf 'base\n' > src/a.txt
 run $M init; run $M snapshot --agent setup src
 for w in a b; do run $M workspace new $w --base 1; code 0; done
 printf 'hello\n' > ws/a/x.txt; run $M land a; code 0
-cp ws/a/x.txt ws/b/x.txt      # the rule this breaks: never byte-copy between workspaces
+printf 'hello\n' > ws/b/x.txt # independently add the same path from an old base
 run $M land b; code 3; has "$out" "conflicted: (the directory tree)"
 run $M conflicts; code 4; has "$out" "tree conflict: x.txt"
 # 699's signature: two entries at the one path (ids are inodes, so count them)
@@ -562,7 +598,7 @@ set_is "$out" build_reads "pkg/P/A.lean pkg/P/B.lean pkg/P/C.lean pkg/lean-toolc
 has "$out" '"stale_via":\[{"path":"pkg/P/A.lean","via":\["pkg/P/C.lean","pkg/P/B.lean","pkg/P/A.lean"\]}\]'
 #   the text report names the import chain (C15b-D1)
 printf 'module\n\npublic import P.B\ndef c := b + 2\n' > ws/y/pkg/P/C.lean
-run $M workspace new y2 --base 1; code 0; cp ws/y/pkg/P/C.lean ws/y2/pkg/P/C.lean
+run $M workspace new y2 --base 1; code 0; printf 'module\n\npublic import P.B\ndef c := b + 2\n' > ws/y2/pkg/P/C.lean
 run $M land y2; code 3; has "$out" 'stale through imports: pkg/P/C.lean → pkg/P/B.lean → pkg/P/A.lean'
 printf 'import P.A\ndef d := 4\n' > ws/z/pkg/P/D.lean; printf 'off\n' > ws/z/.mochi/imports
 run $M land z --json; code 0; has "$out" '"build_reads":\["pkg/P/D.lean"\]'

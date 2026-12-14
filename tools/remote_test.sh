@@ -22,13 +22,15 @@ printf 'def a():\n    return 1\n\n\ndef b():\n    return 2\n' > src/lib.py
 printf 'from lib import a\nprint(a())\n' > src/main.py
 (cd L && $M init >/dev/null && $M snapshot --agent setup ../src >/dev/null)
 cp -R L/.mochi S/.mochi
-# DAEMON=1: the long-running `mochid serve`; otherwise one process per connection
-if [ -n "$DAEMON" ]; then
-  (cd S && exec "$B/mochid" serve --port $PORT) > inetd.log 2>&1 & PID=$!
-else
-  python3 "$R/tools/remote/inetd.py" "$B/mochid" "$T/S" $PORT > inetd.log 2>&1 & PID=$!
-fi
-for i in $(seq 100); do grep -q ready inetd.log 2>/dev/null && break; sleep 0.1; done
+start_server() {
+  if [ -n "$DAEMON" ]; then
+    (cd S && exec "$B/mochid" serve --port $PORT) > inetd.log 2>&1 & PID=$!
+  else
+    python3 "$R/tools/remote/inetd.py" "$B/mochid" "$T/S" $PORT > inetd.log 2>&1 & PID=$!
+  fi
+  for i in $(seq 100); do grep -q ready inetd.log 2>/dev/null && break; sleep 0.1; done
+}
+start_server
 
 n=0
 # both CMD...: run locally in L and remotely in C; same stdout, same exit code
@@ -46,16 +48,35 @@ remote: $ro"
 # both5 CMD...: `both` for a resolve that leaves items open (exit 5), where the remote client
 # also prints its hint (stderr) after the reply
 both5() {
+  lbefore=$(cd L && sha256sum .mochi/objects .mochi/log .mochi/events.jsonl)
+  rbefore=$(cd S && sha256sum .mochi/objects .mochi/log .mochi/events.jsonl)
   n=$((n + 1))
   set +e
   lo=$(cd L && $M "$@" 2>&1); lrc=$?
   ro=$(cd C && $M "$@" --remote $URL 2>&1); rrc=$?
-  ro=$(printf '%s\n' "$ro" | grep -v "^hint: the change landed, but the items you named are still open")
+  ro=$(printf '%s\n' "$ro" | grep -v "^hint: the requested resolution is incomplete")
   set -e
   [ "$lrc" = 5 ] && [ "$rrc" = 5 ] || fail "step $n ($*): exit local $lrc, remote $rrc, expected 5: $lo"
   [ "$lo" = "$ro" ] || fail "step $n ($*): output differs:
 local:  $lo
 remote: $ro"
+  [ "$lbefore" = "$(cd L && sha256sum .mochi/objects .mochi/log .mochi/events.jsonl)" ] || fail "failed local resolve wrote"
+  [ "$rbefore" = "$(cd S && sha256sum .mochi/objects .mochi/log .mochi/events.jsonl)" ] || fail "failed remote resolve wrote"
+}
+
+# Construct a historical dropped state with the unchanged core commands.
+# The client-facing resolve that used to make it is now an atomic refusal.
+core_fixture_both() {
+  fixture_ws=$1; fixture_intent=$2
+  fixture_base=$(cat "L/ws/$fixture_ws/.mochi/base")
+  kill "$PID"; wait "$PID" 2>/dev/null || true; PID=
+  left=$(cd L && $M snapshot --on "$fixture_base" --agent "$fixture_ws" --intent "$fixture_intent" --read dq.txt "ws/$fixture_ws")
+  right=$(cd S && $M snapshot --on "$fixture_base" --agent "$fixture_ws" --intent "$fixture_intent" --read dq.txt "../C/ws/$fixture_ws")
+  [ "$left" = "$right" ] || fail "fixture snapshots differ"
+  fixture_id=$(printf '%s\n' "$left" | sed -n 's/^change \([0-9][0-9]*\) submitted$/\1/p')
+  (cd L && $M merge "$fixture_id" >/dev/null)
+  (cd S && $M merge "$fixture_id" >/dev/null)
+  start_server
 }
 # edit WS: the same edit in both workspaces
 edit() { ws=$1; shift; (cd L/ws/$ws && sh -c "$*"); (cd C/ws/$ws && sh -c "$*"); }
@@ -126,11 +147,14 @@ both land dq3                                   # stale and conflicted
 ids() { cd C && $M conflicts --json --remote $URL | python3 -c "import sys,json; d=json.load(sys.stdin); its=d if isinstance(d,list) else d['items']; print(next(i['id'] for i in its if i.get('kind')=='file' and i.get('path')=='dq.txt'), *[i['id'] for i in its if i.get('workspace') in ('dq2','dq3') and i.get('open')])"; }
 set -- $(ids); FQ=$1; L2=$2; L3=$3
 edit dqr "printf 'a12\nb\n' > dq.txt && echo dq.txt > .mochi/reads"
-both5 resolve $FQ $L2 --workspace dqr            # re-creates dq.txt without dq3's edits: dropped
+both5 resolve $FQ $L2 --workspace dqr            # atomic refusal, no append
+core_fixture_both dqr "resolve $FQ $L2"         # retain legacy dropped-state coverage
+both conflicts --json
+echo "$ro" | grep -q '"kind":"dropped"' || fail "no historical dropped item"
 both workspace new dqs --base head
 edit dqs "printf 'a123\nb\n' > dq.txt && echo dq.txt > .mochi/reads"
 both5 resolve $L3 --workspace dqs                # open on the dropped edits, and it says so
-echo "$ro" | grep -q "still open: $L3 (on $FQ)" || fail "resolve $L3 did not say why it is open: $ro"
+echo "$ro" | grep -q "no change landed" || fail "resolve $L3 did not report its refusal: $ro"
 both conflicts --json
 both resolve $FQ $L3 --workspace dqs --json      # names the F id too: closed
 [ "$rrc" = 0 ] || fail "resolve $FQ $L3: exit $rrc: $ro"
@@ -259,7 +283,7 @@ printf 'base\n' > TC/src/a.txt
 (cd TC && $M workspace new A --base 1 >/dev/null && $M workspace new B --base 1 >/dev/null)
 printf 'hello\n' > TC/ws/A/x.txt
 (cd TC && $M land A >/dev/null)
-cp TC/ws/A/x.txt TC/ws/B/x.txt        # the rule this breaks: never byte-copy between workspaces
+printf 'hello\n' > TC/ws/B/x.txt      # independently add the same path from an old base
 set +e; (cd TC && $M land B >/dev/null 2>&1); set -e
 (cd TC && $M conflicts) | grep -q "tree conflict" || fail "no tree conflict to serve"
 TCPORT=$((PORT + 1)); TCURL=http://127.0.0.1:$TCPORT
