@@ -103,9 +103,19 @@ def phasesMode (dir : String) : IO Unit := do
   let parts ← phase "  the kept parts (Parts.of: hashes + docs)"
     (fun _ => Parts.of st) (fun p => p.hashes.length + p.docs.length)
   let _ ← phase "whole reply body from kept parts (ckptBodyOn)"
-    (fun _ => ckptBodyOn st parts.hashes parts.docs) ByteArray.size
+    (fun _ => ckptBodyOn st (toOpt parts.hashes) parts.docs) ByteArray.size
   let _ ← phase "whole reply body from kept parts, again (a second clone)"
-    (fun _ => ckptBodyOn st parts.hashes parts.docs) ByteArray.size
+    (fun _ => ckptBodyOn st (toOpt parts.hashes) parts.docs) ByteArray.size
+  let _ ← phase "  extending the kept hashes with nothing new"
+    (fun _ => hashesExt st parts.hashes) List.length
+  -- what a landing actually costs the kept hashes: one change the list does not answer
+  -- for. Dropping the newest id and extending is that, exactly.
+  let newest := st.storeOrder.toList.getLast?.getD 0
+  let dropped ← IO.lazyPure fun _ => parts.hashes.filter fun q => q.1 != newest
+  let _ ← phase s!"  extending after one landing (change {newest} missing from the kept list)"
+    (fun _ => hashesExt st dropped) List.length
+  let _ ← phase "the reply after one landing (extend + rebuild docs + encode)"
+    (fun _ => ckptBodyOn st (toOpt (hashesExt st dropped)) (docsF st)) ByteArray.size
   IO.println s!"peak rss: {← peakKB}"
 
 def main (args : List String) : IO Unit := do

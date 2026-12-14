@@ -202,6 +202,7 @@ import Mochi.Hot.TabK
 import Mochi.Remote.PlanTab
 import Mochi.Hot.TabStable
 import Mochi.Hot.TabI
+import Mochi.Hot.FlatCleanTab
 import Mochi.Hot.ViewFilesA
 import Mochi.Remote.PlanTabI
 import Mochi.Remote.DaemonT

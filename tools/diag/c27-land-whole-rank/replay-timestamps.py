@@ -124,6 +124,8 @@ def main():
     parser.add_argument('--in-process', action='store_true')
     parser.add_argument('--nice', type=int, default=10, choices=range(20),
                         help='private replay nice increment; 0 retains launcher priority, default remains +10')
+    parser.add_argument('--no-private-sample', action='store_true',
+                        help='sample RSS/HWM without extra smaps_rollup reads; avoids perturbing child transport')
     parser.add_argument('--sched', action='store_true',
                         help='sample every owned thread plus host/CPU-cgroup counters')
     parser.add_argument('--wait-flags', action='store_true',
@@ -161,6 +163,7 @@ def main():
               'seed_sha256': {n: sha(seed / '.mochi' / n) for n in ('objects', 'log')},
               'command': command, 'clients': args.clients, 'processes': {}, 'requests': {}}
     result['nice'] = args.nice
+    result['private_rss_sampled'] = not args.no_private_sample
     stop = threading.Event()
     tick = os.sysconf('SC_CLK_TCK')
     log = out / 'daemon.log'
@@ -184,7 +187,7 @@ def main():
                                 continue
                             status = (proc / 'status').read_text()
                             rss = int(re.search(r'^VmHWM:\s+(\d+)', status, re.M)[1])
-                            private = sum(int(line.split()[1]) for line in
+                            private = 0 if args.no_private_sample else sum(int(line.split()[1]) for line in
                                           (proc / 'smaps_rollup').read_text().splitlines()
                                           if line.startswith(('Private_Clean:', 'Private_Dirty:')))
                             row = {'pid': pid, 'elapsed_s': round(time.monotonic()-start, 3),
@@ -192,11 +195,14 @@ def main():
                                    'cpu_s': (int(stat[11]) + int(stat[12])) / tick,
                                    'major_faults': int(stat[9]), 'start_ticks': int(stat[19]), 'rss_kib': rss,
                                    'private_kib': private}
+                            if args.no_private_sample:
+                                row.pop('private_kib')
                             previous = result['processes'].setdefault(str(pid), {})
                             if previous.get('start_ticks', int(stat[19])) != int(stat[19]):
                                 continue
                             for key in ('cpu_s', 'major_faults', 'rss_kib', 'private_kib', 'start_ticks'):
-                                previous[key] = max(previous.get(key, 0), row[key])
+                                if key in row:
+                                    previous[key] = max(previous.get(key, 0), row[key])
                             if args.sched:
                                 row['nice'] = int(stat[16])
                                 row['threads'] = {}

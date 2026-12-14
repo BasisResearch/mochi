@@ -1528,6 +1528,17 @@ def run (args : List String) : IO UInt32 := do
   -- (C27-R-land-on-conflicted-base, option D). Taken out here so that `parseA`
   -- sees the command it already knows.
   let (fromWs, args) := takeFrom args
+  -- `mochi --help`: asked for, so it goes to stdout and succeeds; a parse
+  -- failure still prints usage on stderr with exit 2. The third line names the
+  -- commands the other two do not: a new user otherwise learns `clone` only
+  -- from `pull`'s error message (dogfooding, C27-R-client-ux).
+  if args == ["--help"] || args == ["-h"] || args == ["help"] then
+    let out ← IO.getStdout
+    out.putStr usage
+    out.putStr Mochi.Impl.Agent.usageA
+    out.putStr ("usage: mochi clone [--head|--checkpoint] URL [DIR] | pull [URL] | " ++
+      "fetch-history | upgrade | build-cache ... | forge QUERY\n")
+    return 0
   -- remote commands (C18)
   match args with
   | ["clone", "--head", url] => return ← cloneHead url "."

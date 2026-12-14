@@ -188,18 +188,226 @@ theorem ckptBodyOn_eq (st : FState) {hs : List (ChangeId × Option Hash)}
   rw [ckptBOn_eq st hh hd, contentHashB_eq, toCkpt_ckptBOf]
   rfl
 
-/-- The parts, with the store state they were taken from. -/
+/-! ### Extending the kept hashes a landing at a time
+
+Rebuilding the kept parts after a landing re-hashes every change: 13.8 s of a 17.5 s
+rebuild on Cove, for one new object. A kept list can be carried across a landing
+instead, because a change's object never changes once it is submitted, and the only
+thing the checkpoint needs of the list is that its **lookups** answer what the state
+answers (`HashesAgree`) -- not that it is the list `hashesF` would have built.
+
+ONE CORRECTION to the shape posted on the board, found while proving it. The kept list
+is `List (ChangeId × Hash)`, not `List (ChangeId × Option Hash)`, and soundness is over
+**membership** rather than over `lookup`:
+
+* with `Option` values, `hashesExt` had to drop `none` entries, and dropping the first
+  entry for a key exposes a *later* entry for the same key -- which a `lookup`-shaped
+  soundness premise says nothing about, so the extended list could answer with a hash
+  nothing had constrained;
+* and a `none` entry for a change the store gained since would break
+  `hashesSound_mono`, which is the whole point of the premise.
+
+A list that cannot carry a `none` has neither hazard, and `CkptB.hashes` keeps its
+`Option` type (`toOpt` puts it back), so nothing on the wire or in any landed statement
+moves.
+-/
+
+/-- A kept list as `CkptB.hashes` wants it. -/
+def toOpt (hs : List (ChangeId × Hash)) : List (ChangeId × Option Hash) :=
+  hs.map fun p => (p.1, some p.2)
+
+theorem lookup_toOpt : ∀ (hs : List (ChangeId × Hash)) (i : ChangeId),
+    (toOpt hs).lookup i = (hs.lookup i).map some
+  | [], _ => rfl
+  | p :: hs, i => by
+    show (List.lookup i ((p.1, some p.2) :: toOpt hs)) = _
+    by_cases h : i = p.1
+    · subst h; simp [List.lookup]
+    · have hb : (i == p.1) = false := beq_eq_false_iff_ne.mpr h
+      simp only [List.lookup, hb, lookup_toOpt hs i]
+
+theorem lookup_mem {β : Type} (l : List (ChangeId × β)) {i : ChangeId} {v : β}
+    (h : l.lookup i = some v) : (i, v) ∈ l := by
+  obtain ⟨l₁, l₂, rfl, -⟩ := List.lookup_eq_some_iff.mp h
+  exact List.mem_append_right _ (List.mem_cons_self ..)
+
+theorem lookup_isSome_of_mem {β : Type} : ∀ (l : List (ChangeId × β)) {i : ChangeId} {v : β},
+    (i, v) ∈ l → (l.lookup i).isSome = true
+  | p :: l, i, v, h => by
+    by_cases hx : i = p.1
+    · subst hx; simp [List.lookup]
+    · have hb : (i == p.1) = false := beq_eq_false_iff_ne.mpr hx
+      rcases List.mem_cons.mp h with he | h
+      · exact absurd (congrArg Prod.fst he) hx
+      · simp only [List.lookup, hb]; exact lookup_isSome_of_mem l h
+
+theorem mem_keys_of_get {β : Type} (m : Std.HashMap ChangeId β) {i : ChangeId} {v : β}
+    (h : m[i]? = some v) : i ∈ m.keys := by
+  rw [Std.HashMap.mem_keys]
+  exact Std.HashMap.mem_iff_contains.mpr (by rw [Std.HashMap.contains_eq_isSome_getElem?, h]; rfl)
+
+/-- **Sound**: every hash the list names is this state's hash for that change. It need
+not be complete; `hashesExt` fills in the rest. Stated over membership, so that nothing
+the list holds anywhere can be unsound. -/
+def HashesSound (st : FState) (hs : List (ChangeId × Hash)) : Prop :=
+  ∀ p ∈ hs, (checkpointOf st).hashes p.1 = some p.2
+
+/-- **Agreeing**: what the checkpoint actually needs -- the list answers what the state
+answers, at every change id. -/
+def HashesAgree (st : FState) (hs : List (ChangeId × Option Hash)) : Prop :=
+  ∀ i, lookupD hs none i = (checkpointOf st).hashes i
+
+/-- Extend a kept list with the ids it does not answer for, hashing only those. -/
+def hashesExt (st : FState) (hs : List (ChangeId × Hash)) : List (ChangeId × Hash) :=
+  hs ++ st.changes.keys.filterMap fun i =>
+    if (hs.lookup i).isNone then
+      (st.changes[i]?).map fun o => (i, objHashB (cobjB.enc o (ByteArray.emptyWithCapacity 4096)))
+    else none
+
+theorem hashesExt_sound (st : FState) (hs : List (ChangeId × Hash)) (h : HashesSound st hs) :
+    HashesSound st (hashesExt st hs) := by
+  intro p hp
+  rcases List.mem_append.mp hp with hp | hp
+  · exact h p hp
+  · obtain ⟨i, -, hi⟩ := List.mem_filterMap.mp hp
+    by_cases hc : (hs.lookup i).isNone
+    · simp only [hc, ↓reduceIte, Option.map_eq_some_iff] at hi
+      obtain ⟨o, ho, rfl⟩ := hi
+      simp [checkpointOf, ho, hashB_enc]
+    · simp [hc] at hi
+
+/-- Every change the state has is answered. -/
+theorem hashesExt_covers (st : FState) (hs : List (ChangeId × Hash)) {i : ChangeId} {o : CObj}
+    (ho : st.changes[i]? = some o) : ((hashesExt st hs).lookup i).isSome := by
+  unfold hashesExt
+  rw [List.lookup_append]
+  cases hk : hs.lookup i with
+  | some v => simp [hk]
+  | none =>
+    have hmem : i ∈ st.changes.keys := mem_keys_of_get st.changes ho
+    have hin : (i, objHashB (cobjB.enc o (ByteArray.emptyWithCapacity 4096)))
+        ∈ st.changes.keys.filterMap (fun i => if (hs.lookup i).isNone then
+            (st.changes[i]?).map fun o =>
+              (i, objHashB (cobjB.enc o (ByteArray.emptyWithCapacity 4096))) else none) :=
+      List.mem_filterMap.mpr ⟨i, hmem, by simp [hk, ho]⟩
+    simp [hk, lookup_isSome_of_mem _ hin]
+
+/-- **Extending a sound list makes it agree.** Only the ids it does not already answer
+for are hashed, so a landing costs one hash and not sixteen thousand. -/
+theorem hashesExt_agree (st : FState) (hs : List (ChangeId × Hash)) (h : HashesSound st hs) :
+    HashesAgree st (toOpt (hashesExt st hs)) := by
+  intro i
+  unfold lookupD
+  rw [lookup_toOpt]
+  cases hk : (hashesExt st hs).lookup i with
+  | some v =>
+    simp only [Option.map_some, Option.getD_some]
+    exact (hashesExt_sound st hs h (i, v) (lookup_mem _ hk)).symm
+  | none =>
+    simp only [Option.map_none, Option.getD_none]
+    cases ho : st.changes[i]? with
+    | none => simp [checkpointOf, ho]
+    | some o =>
+      exact absurd (hashesExt_covers st hs ho) (by simp [hk])
+
+/-- **A sound list stays sound as the store grows**, which is all a daemon needs to
+carry one across a landing: a change's object never changes once submitted. -/
+theorem hashesSound_mono (st st' : FState)
+    (hmono : ∀ (i : ChangeId) (o : CObj), st.changes[i]? = some o → st'.changes[i]? = some o)
+    (hs : List (ChangeId × Hash)) (h : HashesSound st hs) : HashesSound st' hs := by
+  intro p hp
+  have hh := h p hp
+  simp only [checkpointOf] at hh ⊢
+  cases ho : st.changes[p.1]? with
+  | none => rw [ho] at hh; cases hh
+  | some o => rw [hmono p.1 o ho]; rw [ho] at hh; exact hh
+
+/-! ### The parts, and the conclusion from agreeing lookups -/
+
+/-- The parts, with the store state they were taken from. The hashes are kept as
+`ChangeId × Hash`, not `× Option Hash`: see the correction above. -/
 structure Parts where
   n : Nat
   m : Nat
-  hashes : List (ChangeId × Option Hash)
+  hashes : List (ChangeId × Hash)
   docs : List (Path × Option Lines.Doc)
 
 def Parts.fits (p : Parts) (st : FState) : Bool :=
   p.n == st.storeOrder.size && p.m == st.main.size
 
-def Parts.of (st : FState) : Parts :=
-  ⟨st.storeOrder.size, st.main.size, hashesF st, docsF st⟩
+/-- Carry the parts onto a new state: hash only the changes the kept list does not
+answer for, and rebuild the docs, which a landing can change at any key it wrote. -/
+def Parts.extend (p : Parts) (st : FState) : Parts :=
+  ⟨st.storeOrder.size, st.main.size, hashesExt st p.hashes, docsF st⟩
+
+/-- The parts from nothing: `extend` of the empty list, which hashes every change. -/
+def Parts.of (st : FState) : Parts := Parts.extend ⟨0, 0, [], []⟩ st
+
+/-- The parts agree with a state when both lookups do. -/
+def PartsAgree (st : FState) (hs : List (ChangeId × Option Hash))
+    (ds : List (Path × Option Lines.Doc)) : Prop :=
+  HashesAgree st hs ∧ ∀ f, lookupD ds (some []) (fileKey f) = (checkpointOf st).doc f
+
+/-- The rebuilt docs agree: off the head's keys the default is right (`head_doc_off`). -/
+theorem docsF_agree (st : FState) (f : Nat) :
+    lookupD (docsF st) (some []) (fileKey f) = (checkpointOf st).doc f :=
+  lookupD_tab _ _ _ _ (head_doc_off st f)
+
+/-- **Extending parts that were sound for this state gives parts that agree with it.**
+An empty kept list is sound for every state, so `Parts.of` is the special case. -/
+theorem extend_agree (st : FState) (p : Parts) (h : HashesSound st p.hashes) :
+    PartsAgree st (toOpt (p.extend st).hashes) (p.extend st).docs :=
+  ⟨hashesExt_agree st p.hashes h, docsF_agree st⟩
+
+theorem of_agree (st : FState) : PartsAgree st (toOpt (Parts.of st).hashes) (Parts.of st).docs :=
+  extend_agree st ⟨0, 0, [], []⟩ (by intro p hp; cases hp)
+
+/-- **The rebuilt checkpoint is the server's checkpoint**, from agreeing lookups alone --
+the premise the kept parts can meet after a landing, with the same conclusion
+`ckptBOn_eq` gives from list equality. -/
+theorem ckptBOn_observes (st : FState) (hs : List (ChangeId × Option Hash))
+    (ds : List (Path × Option Lines.Doc)) (h : PartsAgree st hs ds) :
+    toCkpt (ckptBOn st hs ds) = checkpointOf st := by
+  show Ckpt.mk _ _ _ _ _ _ = Ckpt.mk _ _ _ _ _ _
+  congr 1
+  · funext f; exact h.2 f
+  · funext x
+    exact congrArg (Option.map ByteArray.toList)
+      (lookupD_tab _ _ _ _ fun hk => by rw [getElem?_off st.texts hk])
+  · funext i; exact h.1 i
+
+/-- The served body round-trips, whatever the parts are. **Byte-equality with
+`ckptBody st` is what the weaker premise gives up**: two hash lists with agreeing
+lookups encode to different bytes, so `ckptBody_ok` and `ckptBody_accepted` keep
+governing `ckptBody st` and the served path carries the two below instead -- with the
+same conclusion. -/
+theorem ckptBodyOn_decodes (st : FState) (hs : List (ChangeId × Option Hash))
+    (ds : List (Path × Option Lines.Doc)) :
+    bodyB.decode (ckptBodyOn st hs ds)
+      = some (contentHashB (toCkpt (ckptBOn st hs ds)), ckptBOn st hs ds) := by
+  show bodyB.decode (bodyB.enc (contentHashB (toCkpt (ckptBOn st hs ds)), ckptBOn st hs ds) _) = _
+  rw [BCodec.decode_eq, bodyB.enc_ok, emptyCap_toList, List.nil_append, Codec.decode_encode]
+
+/-- **What a client accepts from the served body is the server's checkpoint.** -/
+theorem ckptBodyOn_accepted (st : FState) (hs : List (ChangeId × Option Hash))
+    (ds : List (Path × Option Lines.Doc)) (h : PartsAgree st hs ds) (claimed : Hash) (b : CkptB)
+    (hb : bodyB.decode (ckptBodyOn st hs ds) = some (claimed, b)) :
+    acceptCkpt (toCkpt b) claimed = .ok (checkpointOf st) := by
+  rw [ckptBodyOn_decodes] at hb
+  obtain ⟨rfl, rfl⟩ := Prod.mk.injEq .. ▸ Option.some.inj hb
+  rw [ckptBOn_observes st hs ds h, contentHashB_eq]
+  exact checkpointOf_commit st
+
+/-- **and every query it answers is the server's answer.** -/
+theorem ckptBodyOn_observes (st : FState) (hs : List (ChangeId × Option Hash))
+    (ds : List (Path × Option Lines.Doc)) (h : PartsAgree st hs ds) (claimed : Hash) (b : CkptB)
+    (hb : bodyB.decode (ckptBodyOn st hs ds) = some (claimed, b))
+    (fetch : ChangeId → Option (Change R)) (hf : FetchAgrees st fetch) (q : Api.Query) :
+    Api.answer (srcOfCkpt (toCkpt b) fetch) q = Api.answer (Thin.srcOfT st) q := by
+  rw [ckptBodyOn_decodes] at hb
+  obtain ⟨-, rfl⟩ := Prod.mk.injEq .. ▸ Option.some.inj hb
+  rw [ckptBOn_observes st hs ds h]
+  exact ckpt_observes st fetch hf q
 
 /-! ## The checkpoint route -/
 
@@ -210,7 +418,7 @@ def isCkptGet (h : Http.Head) : Bool :=
 
 def ckptReplyB (st : Except String FState) (p : Parts) : ByteArray :=
   match st with
-  | .ok st => responseB 200 "application/octet-stream" (ckptBodyOn st p.hashes p.docs)
+  | .ok st => responseB 200 "application/octet-stream" (ckptBodyOn st (toOpt p.hashes) p.docs)
   | .error e => responseB 503 "text/plain; charset=utf-8" (e ++ "\n").toUTF8
 
 /-! ## The object route: the fetch oracle -/

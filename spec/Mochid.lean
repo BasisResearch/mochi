@@ -1396,9 +1396,13 @@ def ckptFor (d : Daemon) (S : SnapT) : IO CkptClone.Parts := do
   match S.st with
   | .error _ => return ⟨0, 0, [], []⟩
   | .ok st =>
-    if let some p ← d.ckpt.get then
+    let old ← d.ckpt.get
+    if let some p := old then
       if p.fits st then return p
-    let p := CkptClone.Parts.of st
+    -- carry the kept hashes across the landing and hash only the changes they do not
+    -- answer for (`CkptClone.extend_agree`); the docs are rebuilt, since a landing can
+    -- change them at any key it wrote.
+    let p := (old.getD ⟨0, 0, [], []⟩).extend st
     d.ckpt.set (some p)
     return p
 

@@ -174,12 +174,27 @@ LEAN_EXPORT lean_obj_res mochid_plan_child(lean_obj_arg f, uint64_t cap, uint32_
   /* Short enough that the cap is enforced promptly, long enough to cost nothing
      over a plan that runs for minutes. */
   const int SAMPLE_MS = 100;
+  uint64_t next_sample = 0;
   for (;;) {
     uint64_t now = mono_ms();
     if (now >= deadline) { timed_out = 1; break; }
-    if (cap && private_rss(pid) > cap) { over_mem = 1; break; }
+    /* A readable pipe can deliver hundreds of chunks without a timeout.
+       Probing smaps_rollup per chunk made a 25 MB reply spend 46 s in probes.
+       Leave SAMPLE_MS between completed probes, as the idle poll already does. */
+    if (cap && now >= next_sample) {
+      uint64_t rss = private_rss(pid);
+      next_sample = mono_ms() + (uint64_t)SAMPLE_MS;
+      if (rss > cap) { over_mem = 1; break; }
+    }
+    /* A probe itself can be slow; do not poll using an expired deadline. */
+    now = mono_ms();
+    if (now >= deadline) { timed_out = 1; break; }
     uint64_t left = deadline - now;
     int wait_ms = left < (uint64_t)SAMPLE_MS ? (int)left : SAMPLE_MS;
+    if (cap) {
+      uint64_t until_sample = next_sample > now ? next_sample - now : 0;
+      if (until_sample < (uint64_t)wait_ms) wait_ms = (int)until_sample;
+    }
     struct pollfd pf = { fds[0], POLLIN, 0 };
     int r = poll(&pf, 1, wait_ms);
     if (r < 0) { if (errno == EINTR) continue; read_err = 1; break; }

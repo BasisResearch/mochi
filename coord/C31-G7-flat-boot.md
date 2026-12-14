@@ -142,7 +142,7 @@ Fresh L-M-M-L medians on the same 794-landing production prefix are
 Cold mapped boot is 38.719 s (1.058x loaded). Both pass <=1.2x
 after incorporating the concurrent loaded-boot optimization. Complete native
 replies and headers in all five production runs, canonical cache/writer-table
-bytes and immutable source hashes all match. Mismatches 0. An extra refreshed Cove warm confirmation is queued behind the shared memory lock. The original paired Cove peaks above pass the bar, and the complete mapped-daemon suffix is unchanged. This additional confirmation does not delay the gated production-prefix fix. All samples
+bytes and immutable source hashes all match. Mismatches 0. The extra refreshed Cove confirmation was cancelled before starting while queued behind the memory-test lock. The original paired Cove peaks above pass the bar; the mapped daemon suffix at 1145 is unchanged. All required production-prefix gates are complete. All samples
 remain serialized under both memory-test locks. The machine-readable
 integration evidence preserves every phase, load/CPU sample and source diff.
 
@@ -153,3 +153,24 @@ integration evidence preserves every phase, load/CPU sample and source diff.
 | mapped794-3 | 27.517 | 27.37 | 3342436 |
 | loaded794-2 | 32.264 | 32.13 | 4688892 |
 | cold794 | 38.719 | 37.11 | 3395020 |
+
+## Final checkpoint-cache integration
+
+1147 resolved 1143 but was itself marked stale by concurrent 1146. Refresh
+1148 preserves that checkpoint-reply cache. The mapped suffix differs from
+1145 solely by allocating an empty checkpoint reference and passing it to
+the daemon constructor; the boot builders, validation, publication and own
+proof modules are unchanged. The source comparison is in the evidence JSON.
+
+The final native binary is `/tmp/boot-flat-final1148-bin/mochid`, SHA256
+`471dfd4be23bb3ff8676555b6f77be022dd11759061e0832b7f5824c313ec69f`.
+Native/client/facts 1202 jobs and default 612 jobs pass. The statement/spec
+gate passes again (8537 statements/173 spec definitions unchanged; the same
+three informational concurrent checkpoint fingerprints). All eight proofs
+remain standard-axiom only, no_sorry_text 0, TCB unchanged. Focused integration
+checks pass in both loaded and mapped modes, plus the 13 nonlinear checkouts.
+The full ten-suite gate, five production-copy comparisons and paired timings
+at 1145 remain the performance evidence for the unchanged boot algorithms.
+The large footcheck binary is unchanged. No extra queued Cove process remains;
+its redundant confirmation was cancelled before any directory or daemon was
+started, and the original warm/cold Cove measurements remain recorded above.

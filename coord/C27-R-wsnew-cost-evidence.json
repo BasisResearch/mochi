@@ -1,0 +1,458 @@
+{
+ "task": "C27-R-wsnew-cost",
+ "owner": "codex-s4p2",
+ "integration_base": 1148,
+ "original_profile_base": 1140,
+ "claim_change": 1141,
+ "production_copy": {
+  "objects": {
+   "bytes": 138057810,
+   "sha256": "7bca82037cb77aae5aa04e8e688739cbebe0133bee8a4c33429fb9bb68a92af2"
+  },
+  "log": {
+   "bytes": 62573,
+   "sha256": "72972e2f14b3ce939e54601dcf4cfc39db4e36e54c0339cc563168c3a3e43f3d"
+  }
+ },
+ "fixture": {
+  "objects": {
+   "bytes": 138057934,
+   "sha256": "a009b6e0362ea5b7a62238f1b5624ffd6834b603b5d1bd2918c42d06a5e27286"
+  },
+  "log": {
+   "bytes": 62683,
+   "sha256": "8d121edbc0b056095423b082f72ce50c8e31a33641b3ea1a4a87147a9f357afd"
+  }
+ },
+ "fixture_note": "two empty sibling records1141/1142 from production base1140; raw store loaded normally by measured native daemons",
+ "final_pair": [
+  {
+   "ok": true,
+   "seconds": 40.7961037075147,
+   "receipt": {
+    "ok": true,
+    "exit": 0
+   },
+   "literal_reference_matches": {},
+   "parent_peak_kib": 6252492,
+   "binary_sha256": "888285adfbaea82a51380a532f50153d128e0a1e0411370af6c0c78ec9208ef8",
+   "private_rss_sampled": false,
+   "generic_land_ok": false,
+   "note": "land-specific ok=false is expected for a workspace receipt without a landing id",
+   "run": "final-control"
+  },
+  {
+   "ok": true,
+   "seconds": 17.14872811641544,
+   "receipt": {
+    "ok": true,
+    "exit": 0
+   },
+   "literal_reference_matches": {
+    "reply-0.bin": true,
+    ".mochi/objects": true,
+    ".mochi/log": true
+   },
+   "parent_peak_kib": 6264604,
+   "binary_sha256": "0bd1cb9ace7363137e12890ae9c90b407f6acc4365eae6394bcd75048b48f76c",
+   "private_rss_sampled": false,
+   "generic_land_ok": false,
+   "note": "land-specific ok=false is expected for a workspace receipt without a landing id",
+   "run": "final-candidate"
+  }
+ ],
+ "speedup": 2.3789579863047137,
+ "elapsed_reduction_percent": 57.96478938439256,
+ "parent_peak_delta_mib": 11.828125,
+ "whole_reply_bytes": 25271276,
+ "final_request_journals": {
+  "final-control": [
+   "mochid: attempt kind=agent:workspace-new ws=wsnew-profile gen=0 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=37179 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=0 tree_common_keys=0 view_keys_in=0 view_keys_out=0 view_common_keys=0 where=child",
+   "mochid: request id=0 kind=agent:workspace-new ws=wsnew-profile ms=40623 rss_start_mb=5123 peak_mb=6107 grow_mb=984 concurrent=1 path=merge queue_ms=37373 plan_ms=37179 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+  ],
+  "final-candidate": [
+   "mochid: attempt kind=agent:workspace-new ws=wsnew-profile gen=0 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=13401 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=0 tree_common_keys=0 view_keys_in=0 view_keys_out=0 view_common_keys=0 where=child",
+   "mochid: request id=0 kind=agent:workspace-new ws=wsnew-profile ms=17091 rss_start_mb=5131 peak_mb=6117 grow_mb=985 concurrent=1 path=merge queue_ms=13594 plan_ms=13402 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+  ]
+ },
+ "old_c_sha256": "6055e480945077bcbc3d8065c13bc8d92854d84476861478af022dd7ec7e6258",
+ "new_c_sha256": "18e04c6e67962cade7030406a5f2aa196d2f1c7850e0b0600202d7bcadec3070",
+ "diagnostic_profile": {
+  "child_eval_ms": 8012,
+  "parent_loop_ms": 49963,
+  "probes": 436,
+  "probe_wall_ms": 45850,
+  "reads": 395,
+  "bytes_with_header": 25271475,
+  "observer_caveat": "preliminary1140 runs included additional smaps probes from the old harness; final1148 pair disables those and uses only RSS/HWM+schedstat counters"
+ },
+ "component_profile_ms": {
+  "planner": 5798,
+  "checkout": 4854,
+  "merge_heads": 261,
+  "afterOn": 256,
+  "changeView": 0,
+  "batchOf": 0,
+  "split": 1,
+  "encode_packet": 4344,
+  "decode_packet": 933,
+  "render_http": 255
+ },
+ "component_plan_and_http_literal_equal": true,
+ "cap_and_byte_controls": {
+  "harness_sha256": "cb73af60bec9196a91d8515e198295ee0f1f5ec98180acb16eb643cfd8e471dc",
+  "toolchain": "/data/home/kirancodes/.elan/toolchains/leanprover--lean4---v4.34.1",
+  "runs": [
+   {
+    "arm": "old",
+    "case": "empty",
+    "args": [
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "exit": 0,
+    "stdout": "status=0 bytes=0 ms=0.828 mismatches=0",
+    "stderr": ""
+   },
+   {
+    "arm": "old",
+    "case": "one-byte",
+    "args": [
+     0,
+     1,
+     0,
+     0,
+     0
+    ],
+    "exit": 0,
+    "stdout": "status=0 bytes=1 ms=0.850 mismatches=0",
+    "stderr": ""
+   },
+   {
+    "arm": "old",
+    "case": "pipe-boundary",
+    "args": [
+     0,
+     8192,
+     0,
+     0,
+     0
+    ],
+    "exit": 0,
+    "stdout": "status=0 bytes=8192 ms=0.935 mismatches=0",
+    "stderr": ""
+   },
+   {
+    "arm": "old",
+    "case": "growth-boundary",
+    "args": [
+     0,
+     65536,
+     0,
+     0,
+     0
+    ],
+    "exit": 0,
+    "stdout": "status=0 bytes=65536 ms=0.943 mismatches=0",
+    "stderr": ""
+   },
+   {
+    "arm": "old",
+    "case": "one-mib",
+    "args": [
+     0,
+     1048576,
+     0,
+     0,
+     0
+    ],
+    "exit": 0,
+    "stdout": "status=0 bytes=1048576 ms=9.783 mismatches=0",
+    "stderr": ""
+   },
+   {
+    "arm": "old",
+    "case": "bulk-with-shared-parent",
+    "args": [
+     536870912,
+     25271456,
+     0,
+     0,
+     0
+    ],
+    "exit": 0,
+    "stdout": "status=0 bytes=25271456 ms=1819.557 mismatches=0",
+    "stderr": ""
+   },
+   {
+    "arm": "old",
+    "case": "time-cap",
+    "args": [
+     0,
+     1,
+     0,
+     200,
+     1
+    ],
+    "exit": 0,
+    "stdout": "status=1 bytes=0 ms=22.356 mismatches=0",
+    "stderr": ""
+   },
+   {
+    "arm": "old",
+    "case": "memory-cap",
+    "args": [
+     0,
+     1,
+     16777216,
+     300,
+     5
+    ],
+    "exit": 0,
+    "stdout": "status=5 bytes=0 ms=103.219 mismatches=0",
+    "stderr": ""
+   },
+   {
+    "arm": "old",
+    "case": "child-failure",
+    "args": [
+     0,
+     0,
+     0,
+     0,
+     2
+    ],
+    "exit": 0,
+    "stdout": "status=2 bytes=0 ms=12.252 mismatches=0",
+    "stderr": ""
+   },
+   {
+    "arm": "new",
+    "case": "empty",
+    "args": [
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "exit": 0,
+    "stdout": "status=0 bytes=0 ms=1.653 mismatches=0",
+    "stderr": ""
+   },
+   {
+    "arm": "new",
+    "case": "one-byte",
+    "args": [
+     0,
+     1,
+     0,
+     0,
+     0
+    ],
+    "exit": 0,
+    "stdout": "status=0 bytes=1 ms=14.149 mismatches=0",
+    "stderr": ""
+   },
+   {
+    "arm": "new",
+    "case": "pipe-boundary",
+    "args": [
+     0,
+     8192,
+     0,
+     0,
+     0
+    ],
+    "exit": 0,
+    "stdout": "status=0 bytes=8192 ms=7.043 mismatches=0",
+    "stderr": ""
+   },
+   {
+    "arm": "new",
+    "case": "growth-boundary",
+    "args": [
+     0,
+     65536,
+     0,
+     0,
+     0
+    ],
+    "exit": 0,
+    "stdout": "status=0 bytes=65536 ms=2.359 mismatches=0",
+    "stderr": ""
+   },
+   {
+    "arm": "new",
+    "case": "one-mib",
+    "args": [
+     0,
+     1048576,
+     0,
+     0,
+     0
+    ],
+    "exit": 0,
+    "stdout": "status=0 bytes=1048576 ms=4.362 mismatches=0",
+    "stderr": ""
+   },
+   {
+    "arm": "new",
+    "case": "bulk-with-shared-parent",
+    "args": [
+     536870912,
+     25271456,
+     0,
+     0,
+     0
+    ],
+    "exit": 0,
+    "stdout": "status=0 bytes=25271456 ms=209.775 mismatches=0",
+    "stderr": ""
+   },
+   {
+    "arm": "new",
+    "case": "time-cap",
+    "args": [
+     0,
+     1,
+     0,
+     200,
+     1
+    ],
+    "exit": 0,
+    "stdout": "status=1 bytes=0 ms=21.019 mismatches=0",
+    "stderr": ""
+   },
+   {
+    "arm": "new",
+    "case": "memory-cap",
+    "args": [
+     0,
+     1,
+     16777216,
+     300,
+     5
+    ],
+    "exit": 0,
+    "stdout": "status=5 bytes=0 ms=109.192 mismatches=0",
+    "stderr": ""
+   },
+   {
+    "arm": "new",
+    "case": "child-failure",
+    "args": [
+     0,
+     0,
+     0,
+     0,
+     2
+    ],
+    "exit": 0,
+    "stdout": "status=2 bytes=0 ms=0.630 mismatches=0",
+    "stderr": ""
+   }
+  ],
+  "old_source_sha256": "6055e480945077bcbc3d8065c13bc8d92854d84476861478af022dd7ec7e6258",
+  "new_source_sha256": "18e04c6e67962cade7030406a5f2aa196d2f1c7850e0b0600202d7bcadec3070",
+  "ok": true
+ },
+ "final_gates": [
+  {
+   "label": "fresh-normal-remote",
+   "state": "passed",
+   "start": 1797255458.424147,
+   "exit": 0,
+   "stop": 1797255470.9339263
+  },
+  {
+   "label": "fresh-normal-retry",
+   "state": "passed",
+   "start": 1797255470.9347577,
+   "exit": 0,
+   "stop": 1797255472.0897737
+  },
+  {
+   "label": "fresh-normal-limits",
+   "state": "passed",
+   "start": 1797255472.0900087,
+   "exit": 0,
+   "stop": 1797255503.6023774
+  },
+  {
+   "label": "fresh-normal-crash",
+   "state": "passed",
+   "start": 1797255503.6032662,
+   "exit": 0,
+   "stop": 1797255517.0894809
+  },
+  {
+   "label": "fresh-hot-suites",
+   "state": "passed",
+   "start": 1797255517.0897527,
+   "exit": 0,
+   "stop": 1797255562.9053512
+  },
+  {
+   "label": "fresh-default-build",
+   "state": "passed",
+   "start": 1797255562.905602,
+   "exit": 0,
+   "stop": 1797255588.4884536
+  },
+  {
+   "label": "fresh-statements",
+   "state": "passed",
+   "start": 1797255588.4887557,
+   "exit": 0,
+   "stop": 1797255801.7786667
+  },
+  {
+   "label": "fresh-no-sorry",
+   "state": "passed",
+   "start": 1797255801.7789357,
+   "exit": 0,
+   "stop": 1797255805.8473585
+  },
+  {
+   "label": "fresh-tcb",
+   "state": "passed",
+   "start": 1797255805.8476014,
+   "exit": 0,
+   "stop": 1797255805.9143054
+  },
+  {
+   "label": "fresh-board",
+   "state": "passed",
+   "start": 1797255805.9145322,
+   "exit": 0,
+   "stop": 1797255806.1529567
+  }
+ ],
+ "statement_and_meaning_gate": {
+  "theorems_added": [
+   "Mochi.Remote.ChildChunks.decodePacket_partition",
+   "Mochi.Remote.ChildChunks.append_toList",
+   "Mochi.Remote.ChildChunks.decodePlan_partition",
+   "Mochi.Remote.ChildChunks.decodePlan_chunks",
+   "Mochi.Remote.ChildChunks.decodePacket_chunks"
+  ],
+  "theorems": 8634,
+  "statements_changed": [],
+  "spec_defs_changed": [],
+  "spec_defs": 173,
+  "ok": true,
+  "meaning_exact": true,
+  "meaning_changed": [],
+  "approved_changed": []
+ },
+ "no_sorry_text": 0,
+ "tcb": {
+  "entries": 83,
+  "files": 101
+ },
+ "proof_boundary": "Only decoder chunk/partition equality is proved; existing C shim, OS clocks/memory observation/fork and byte-preserving pipe remain trusted. No pure implementation function or pre-existing Lean source changed, no new axiom or extern."
+}

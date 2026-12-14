@@ -1,0 +1,640 @@
+{
+  "workspace_base": 1152,
+  "claim_landing": 1153,
+  "source": "fresh full native mochi clone https://mochi.kirancodes.me, not a checkpoint or retained old prefix",
+  "seed": "/tmp/boot-prod-p5-seed",
+  "seed_bytes": {
+    "objects": 138624760,
+    "log": 63178
+  },
+  "trace": {
+    "object_frames": 1151,
+    "landings": 1151,
+    "first_loss": [
+      {
+        "landing": 10,
+        "deps": [
+          7
+        ],
+        "previous_headIs": 9,
+        "main_before": 9
+      }
+    ],
+    "tail": [
+      {
+        "landing": 1147,
+        "deps": [
+          1145
+        ],
+        "headIs": null
+      },
+      {
+        "landing": 1148,
+        "deps": [
+          1146,
+          1147
+        ],
+        "headIs": null
+      },
+      {
+        "landing": 1149,
+        "deps": [
+          1145
+        ],
+        "headIs": null
+      },
+      {
+        "landing": 1150,
+        "deps": [
+          1148
+        ],
+        "headIs": null
+      },
+      {
+        "landing": 1151,
+        "deps": [
+          1148
+        ],
+        "headIs": null
+      }
+    ],
+    "headIs": null,
+    "sha256": {
+      "objects": "bc6348f90b978600b07e04d0fea93bbe567c15ed99593ae1d534ce92a83099de",
+      "log": "9a9d7978227c423d8653aeb36180e6ea7b1ed0e3c37345d182617ef8aa807e68"
+    }
+  },
+  "binary": "/tmp/boot-flat-final1148-bin/mochid",
+  "binary_sha256": "471dfd4be23bb3ff8676555b6f77be022dd11759061e0832b7f5824c313ec69f",
+  "current_1152_build_byte_identical": true,
+  "cases": {
+    "cold": {
+      "result": {
+        "binary": "/tmp/boot-flat-final1148-bin/mochid",
+        "sha256": "471dfd4be23bb3ff8676555b6f77be022dd11759061e0832b7f5824c313ec69f",
+        "mode": "mapped",
+        "store_sha256": {
+          "objects": "bc6348f90b978600b07e04d0fea93bbe567c15ed99593ae1d534ce92a83099de",
+          "log": "9a9d7978227c423d8653aeb36180e6ea7b1ed0e3c37345d182617ef8aa807e68"
+        },
+        "phases": [
+          {
+            "elapsed_s": 0.424,
+            "line": "mochid: footprint phase checked arrays: at_ms=2511704308 rss_kB=389120 peak_kB=389120"
+          },
+          {
+            "elapsed_s": 4.326,
+            "line": "mochid: footprint phase before scan: at_ms=2511708197 rss_kB=192844 peak_kB=390836"
+          },
+          {
+            "elapsed_s": 5.173,
+            "line": "mochid: footprint phase after scan: at_ms=2511709065 rss_kB=454296 peak_kB=454296"
+          },
+          {
+            "elapsed_s": 6.142,
+            "line": "  file: .mochi/footprint/boot-index-stamp-v1; objects=1151 changes=1151 wall_ms=971"
+          },
+          {
+            "elapsed_s": 6.142,
+            "line": "mochid: footprint phase after index: at_ms=2511710037 rss_kB=237556 peak_kB=460300"
+          },
+          {
+            "elapsed_s": 6.142,
+            "line": "mochid: footprint phase after writer map: at_ms=2511710041 rss_kB=237648 peak_kB=460300"
+          },
+          {
+            "elapsed_s": 7.563,
+            "line": "mochid: footprint phase after writer cells: at_ms=2511711460 rss_kB=436120 peak_kB=460300"
+          },
+          {
+            "elapsed_s": 9.56,
+            "line": "mochid: footprint phase stamped tables: at_ms=2511713457 rss_kB=459380 peak_kB=460300"
+          },
+          {
+            "elapsed_s": 9.56,
+            "line": "mochid: footprint phase prepared tables: at_ms=2511713457 rss_kB=459764 peak_kB=460300"
+          },
+          {
+            "elapsed_s": 11.435,
+            "line": "  file: .mochi/footprint/boot-text-stamp-v1; texts=1584995 wall_ms=1872"
+          },
+          {
+            "elapsed_s": 11.435,
+            "line": "mochid: footprint phase prepared text index: at_ms=2511715329 rss_kB=382104 peak_kB=460300"
+          },
+          {
+            "elapsed_s": 11.435,
+            "line": "mochid: footprint phase constructed reader: at_ms=2511715329 rss_kB=382104 peak_kB=460300"
+          },
+          {
+            "elapsed_s": 24.294,
+            "line": "mochid: footprint metadata main=1151 headIs=none textIndex=true opCache=1665932 keyChanges=1151"
+          },
+          {
+            "elapsed_s": 24.294,
+            "line": "mochid: footprint phase reader indexes: at_ms=2511728177 rss_kB=2162980 peak_kB=2162980"
+          },
+          {
+            "elapsed_s": 24.294,
+            "line": "mochid: footprint phase daemon record: at_ms=2511728177 rss_kB=2163044 peak_kB=2163044"
+          },
+          {
+            "elapsed_s": 24.294,
+            "line": "mochid: footprint phase runtime: at_ms=2511728177 rss_kB=2163044 peak_kB=2163044"
+          },
+          {
+            "elapsed_s": 24.294,
+            "line": "mochid: footprint phase machine: at_ms=2511728177 rss_kB=2163044 peak_kB=2163044"
+          },
+          {
+            "elapsed_s": 31.649,
+            "line": "mochid: footprint phase first publish: at_ms=2511735534 rss_kB=2133784 peak_kB=4020392"
+          },
+          {
+            "elapsed_s": 31.649,
+            "line": "mochid: ready on 127.0.0.1:57707 (footprint; boot 31630 ms; parent 2083 MB; pool 2; commit serial)"
+          }
+        ],
+        "queries": {
+          "clone": {
+            "bytes": 138687947,
+            "sha256": "a41d50b2e5700a648049730418a68da679af9c9ae59cf09ed40545709279e09b",
+            "http": 200,
+            "headers": [
+              [
+                "Content-Type",
+                "application/octet-stream"
+              ],
+              [
+                "Content-Length",
+                "138687947"
+              ],
+              [
+                "Cache-Control",
+                "no-store"
+              ],
+              [
+                "Connection",
+                "close"
+              ]
+            ]
+          },
+          "current-prefix-pull": {
+            "bytes": 63184,
+            "sha256": "51f1c345e1c2a01755fd667c1bd82b58946aadc3a6c7aa5a431e5dc3f9b223a9",
+            "http": 200,
+            "headers": [
+              [
+                "Content-Type",
+                "application/octet-stream"
+              ],
+              [
+                "Content-Length",
+                "63184"
+              ],
+              [
+                "Cache-Control",
+                "no-store"
+              ],
+              [
+                "Connection",
+                "close"
+              ]
+            ]
+          },
+          "divergent-pull": {
+            "bytes": 101,
+            "sha256": "784d4d8b7410f7d60b46b14a83c38429a766ea945326a1259a02d345843b9ec6",
+            "http": 200,
+            "headers": [
+              [
+                "Content-Type",
+                "application/octet-stream"
+              ],
+              [
+                "Content-Length",
+                "101"
+              ],
+              [
+                "Cache-Control",
+                "no-store"
+              ],
+              [
+                "Connection",
+                "close"
+              ]
+            ]
+          }
+        },
+        "in_process": true,
+        "ready_timeout_s": 1200.0,
+        "start_loadavg": [
+          "5.27",
+          "7.94",
+          "9.16"
+        ],
+        "boot_ready_s": 31.6492484039627,
+        "ready_loadavg": [
+          "5.07",
+          "7.64",
+          "9.02"
+        ],
+        "boot_cpu_s": 31.41,
+        "ready_kib": {
+          "VmHWM": 4020392,
+          "VmRSS": 2135968,
+          "RssAnon": 2033464,
+          "RssFile": 102504
+        },
+        "ok": true,
+        "cpu_at_stop_s": 43.26,
+        "kib_at_stop": {
+          "VmHWM": 4020392,
+          "VmRSS": 2588120,
+          "RssAnon": 2442136,
+          "RssFile": 145984
+        },
+        "elapsed_s": 43.927041391376406,
+        "after_sha256": {
+          "objects": "bc6348f90b978600b07e04d0fea93bbe567c15ed99593ae1d534ce92a83099de",
+          "log": "9a9d7978227c423d8653aeb36180e6ea7b1ed0e3c37345d182617ef8aa807e68"
+        },
+        "store_unchanged": true
+      },
+      "log": "mochid: footprint phase checked arrays: at_ms=2511704308 rss_kB=389120 peak_kB=389120\nmochid: footprint phase before scan: at_ms=2511708197 rss_kB=192844 peak_kB=390836\nmochid: footprint phase after scan: at_ms=2511709065 rss_kB=454296 peak_kB=454296\nmochid: boot cache locator/index: rebuilt: cache read failed: no such file or directory (error code: 2)\n  file: .mochi/footprint/boot-index-stamp-v1; objects=1151 changes=1151 wall_ms=971\nmochid: footprint phase after index: at_ms=2511710037 rss_kB=237556 peak_kB=460300\nmochid: footprint phase after writer map: at_ms=2511710041 rss_kB=237648 peak_kB=460300\nmochid: footprint phase after writer cells: at_ms=2511711460 rss_kB=436120 peak_kB=460300\nmochid: footprint phase stamped tables: at_ms=2511713457 rss_kB=459380 peak_kB=460300\nmochid: footprint phase prepared tables: at_ms=2511713457 rss_kB=459764 peak_kB=460300\nmochid: boot cache text index: rebuilt: cache read failed: no such file or directory (error code: 2)\n  file: .mochi/footprint/boot-text-stamp-v1; texts=1584995 wall_ms=1872\nmochid: footprint phase prepared text index: at_ms=2511715329 rss_kB=382104 peak_kB=460300\nmochid: footprint phase constructed reader: at_ms=2511715329 rss_kB=382104 peak_kB=460300\nmochid: footprint metadata main=1151 headIs=none textIndex=true opCache=1665932 keyChanges=1151\nmochid: footprint phase reader indexes: at_ms=2511728177 rss_kB=2162980 peak_kB=2162980\nmochid: footprint phase daemon record: at_ms=2511728177 rss_kB=2163044 peak_kB=2163044\nmochid: footprint phase runtime: at_ms=2511728177 rss_kB=2163044 peak_kB=2163044\nmochid: footprint phase machine: at_ms=2511728177 rss_kB=2163044 peak_kB=2163044\nmochid: footprint phase first publish: at_ms=2511735534 rss_kB=2133784 peak_kB=4020392\nmochid: ready on 127.0.0.1:57707 (footprint; boot 31630 ms; parent 2083 MB; pool 2; commit serial)\nmochid: request id=0 kind=pull ws= ms=99 rss_start_mb=2086 peak_mb=2527 grow_mb=441 concurrent=1 path=/api/v1/read outcome=answered\nmochid: request id=1 kind=pull ws= ms=6361 rss_start_mb=2527 peak_mb=2527 grow_mb=0 concurrent=1 path=/api/v1/read outcome=answered\nmochid: request id=2 kind=pull ws= ms=5446 rss_start_mb=2527 peak_mb=2527 grow_mb=0 concurrent=1 path=/api/v1/read outcome=answered\n"
+    },
+    "warm": {
+      "result": {
+        "binary": "/tmp/boot-flat-final1148-bin/mochid",
+        "sha256": "471dfd4be23bb3ff8676555b6f77be022dd11759061e0832b7f5824c313ec69f",
+        "mode": "mapped",
+        "store_sha256": {
+          "objects": "bc6348f90b978600b07e04d0fea93bbe567c15ed99593ae1d534ce92a83099de",
+          "log": "9a9d7978227c423d8653aeb36180e6ea7b1ed0e3c37345d182617ef8aa807e68"
+        },
+        "phases": [
+          {
+            "elapsed_s": 0.424,
+            "line": "mochid: footprint phase checked arrays: at_ms=2511768756 rss_kB=389176 peak_kB=389176"
+          },
+          {
+            "elapsed_s": 5.05,
+            "line": "mochid: footprint phase stamp checked: at_ms=2511773369 rss_kB=328200 peak_kB=390884"
+          },
+          {
+            "elapsed_s": 6.017,
+            "line": "mochid: footprint phase after scan: at_ms=2511774337 rss_kB=471056 peak_kB=471056"
+          },
+          {
+            "elapsed_s": 6.985,
+            "line": "mochid: footprint phase extended over the tail: at_ms=2511775309 rss_kB=326720 peak_kB=470736"
+          },
+          {
+            "elapsed_s": 6.985,
+            "line": "mochid: footprint tables: kept the stamped base of 1151 change(s), 0 in the delta"
+          },
+          {
+            "elapsed_s": 6.985,
+            "line": "mochid: footprint phase prepared tables: at_ms=2511775313 rss_kB=326976 peak_kB=470736"
+          },
+          {
+            "elapsed_s": 8.648,
+            "line": "mochid: footprint phase prepared text index: at_ms=2511776989 rss_kB=411088 peak_kB=470736"
+          },
+          {
+            "elapsed_s": 8.648,
+            "line": "mochid: footprint phase constructed reader: at_ms=2511776989 rss_kB=411088 peak_kB=470736"
+          },
+          {
+            "elapsed_s": 19.387,
+            "line": "mochid: footprint metadata main=1151 headIs=none textIndex=true opCache=1665932 keyChanges=1151"
+          },
+          {
+            "elapsed_s": 19.387,
+            "line": "mochid: footprint phase reader indexes: at_ms=2511787720 rss_kB=2162184 peak_kB=2162184"
+          },
+          {
+            "elapsed_s": 19.387,
+            "line": "mochid: footprint phase daemon record: at_ms=2511787720 rss_kB=2162248 peak_kB=2162248"
+          },
+          {
+            "elapsed_s": 19.387,
+            "line": "mochid: footprint phase runtime: at_ms=2511787720 rss_kB=2162248 peak_kB=2162248"
+          },
+          {
+            "elapsed_s": 19.387,
+            "line": "mochid: footprint phase machine: at_ms=2511787720 rss_kB=2162248 peak_kB=2162248"
+          },
+          {
+            "elapsed_s": 29.74,
+            "line": "mochid: footprint phase first publish: at_ms=2511798066 rss_kB=2042124 peak_kB=3938844"
+          },
+          {
+            "elapsed_s": 29.74,
+            "line": "mochid: ready on 127.0.0.1:53013 (footprint; boot 29716 ms; parent 1994 MB; pool 2; commit serial)"
+          }
+        ],
+        "queries": {
+          "clone": {
+            "bytes": 138687947,
+            "sha256": "a41d50b2e5700a648049730418a68da679af9c9ae59cf09ed40545709279e09b",
+            "http": 200,
+            "headers": [
+              [
+                "Content-Type",
+                "application/octet-stream"
+              ],
+              [
+                "Content-Length",
+                "138687947"
+              ],
+              [
+                "Cache-Control",
+                "no-store"
+              ],
+              [
+                "Connection",
+                "close"
+              ]
+            ]
+          },
+          "current-prefix-pull": {
+            "bytes": 63184,
+            "sha256": "51f1c345e1c2a01755fd667c1bd82b58946aadc3a6c7aa5a431e5dc3f9b223a9",
+            "http": 200,
+            "headers": [
+              [
+                "Content-Type",
+                "application/octet-stream"
+              ],
+              [
+                "Content-Length",
+                "63184"
+              ],
+              [
+                "Cache-Control",
+                "no-store"
+              ],
+              [
+                "Connection",
+                "close"
+              ]
+            ]
+          },
+          "divergent-pull": {
+            "bytes": 101,
+            "sha256": "784d4d8b7410f7d60b46b14a83c38429a766ea945326a1259a02d345843b9ec6",
+            "http": 200,
+            "headers": [
+              [
+                "Content-Type",
+                "application/octet-stream"
+              ],
+              [
+                "Content-Length",
+                "101"
+              ],
+              [
+                "Cache-Control",
+                "no-store"
+              ],
+              [
+                "Connection",
+                "close"
+              ]
+            ]
+          }
+        },
+        "in_process": true,
+        "ready_timeout_s": 1200.0,
+        "start_loadavg": [
+          "4.86",
+          "7.30",
+          "8.85"
+        ],
+        "boot_ready_s": 29.740164760965854,
+        "ready_loadavg": [
+          "4.85",
+          "7.05",
+          "8.72"
+        ],
+        "boot_cpu_s": 29.56,
+        "ready_kib": {
+          "VmHWM": 3938844,
+          "VmRSS": 2044364,
+          "RssAnon": 2031416,
+          "RssFile": 12948
+        },
+        "ok": true,
+        "cpu_at_stop_s": 41.43,
+        "kib_at_stop": {
+          "VmHWM": 3938844,
+          "VmRSS": 2589680,
+          "RssAnon": 2443884,
+          "RssFile": 145796
+        },
+        "elapsed_s": 42.02778902603313,
+        "after_sha256": {
+          "objects": "bc6348f90b978600b07e04d0fea93bbe567c15ed99593ae1d534ce92a83099de",
+          "log": "9a9d7978227c423d8653aeb36180e6ea7b1ed0e3c37345d182617ef8aa807e68"
+        },
+        "store_unchanged": true
+      },
+      "log": "mochid: footprint phase checked arrays: at_ms=2511768756 rss_kB=389176 peak_kB=389176\nmochid: footprint phase stamp checked: at_ms=2511773369 rss_kB=328200 peak_kB=390884\nmochid: footprint phase after scan: at_ms=2511774337 rss_kB=471056 peak_kB=471056\nmochid: boot cache locator/index: reused: saved proposal checked against mandatory scan (exact canonical validation passed); objects=1151 changes=1151 wall_ms=959\nmochid: footprint phase extended over the tail: at_ms=2511775309 rss_kB=326720 peak_kB=470736\nmochid: footprint tables: kept the stamped base of 1151 change(s), 0 in the delta\nmochid: footprint phase prepared tables: at_ms=2511775313 rss_kB=326976 peak_kB=470736\nmochid: boot cache text index: reused: saved proposal checked in place (exact canonical validation passed); texts=1584995 wall_ms=1676\nmochid: footprint phase prepared text index: at_ms=2511776989 rss_kB=411088 peak_kB=470736\nmochid: footprint phase constructed reader: at_ms=2511776989 rss_kB=411088 peak_kB=470736\nmochid: footprint metadata main=1151 headIs=none textIndex=true opCache=1665932 keyChanges=1151\nmochid: footprint phase reader indexes: at_ms=2511787720 rss_kB=2162184 peak_kB=2162184\nmochid: footprint phase daemon record: at_ms=2511787720 rss_kB=2162248 peak_kB=2162248\nmochid: footprint phase runtime: at_ms=2511787720 rss_kB=2162248 peak_kB=2162248\nmochid: footprint phase machine: at_ms=2511787720 rss_kB=2162248 peak_kB=2162248\nmochid: footprint phase first publish: at_ms=2511798066 rss_kB=2042124 peak_kB=3938844\nmochid: ready on 127.0.0.1:53013 (footprint; boot 29716 ms; parent 1994 MB; pool 2; commit serial)\nmochid: request id=0 kind=pull ws= ms=119 rss_start_mb=1996 peak_mb=2528 grow_mb=531 concurrent=1 path=/api/v1/read outcome=answered\nmochid: request id=1 kind=pull ws= ms=6051 rss_start_mb=2528 peak_mb=2528 grow_mb=0 concurrent=1 path=/api/v1/read outcome=answered\nmochid: request id=2 kind=pull ws= ms=5757 rss_start_mb=2528 peak_mb=2528 grow_mb=0 concurrent=1 path=/api/v1/read outcome=answered\n"
+    },
+    "loaded": {
+      "result": {
+        "binary": "/tmp/boot-flat-final1148-bin/mochid",
+        "sha256": "471dfd4be23bb3ff8676555b6f77be022dd11759061e0832b7f5824c313ec69f",
+        "mode": "loaded",
+        "store_sha256": {
+          "objects": "bc6348f90b978600b07e04d0fea93bbe567c15ed99593ae1d534ce92a83099de",
+          "log": "9a9d7978227c423d8653aeb36180e6ea7b1ed0e3c37345d182617ef8aa807e68"
+        },
+        "phases": [
+          {
+            "elapsed_s": 55.267,
+            "line": "mochid: ready on 127.0.0.1:56017 (boot 55249 ms; hot paths on behind the runtime checkers (--hot); planning in process, pool 2 (--plan-pool), lands 9, commit serial, a ready batchless candidate may commit ahead of requests still planning (C27-R-writelane))"
+          }
+        ],
+        "queries": {
+          "clone": {
+            "bytes": 138687947,
+            "sha256": "a41d50b2e5700a648049730418a68da679af9c9ae59cf09ed40545709279e09b",
+            "http": 200,
+            "headers": [
+              [
+                "Content-Type",
+                "application/octet-stream"
+              ],
+              [
+                "Content-Length",
+                "138687947"
+              ],
+              [
+                "Cache-Control",
+                "no-store"
+              ],
+              [
+                "Connection",
+                "close"
+              ]
+            ]
+          },
+          "current-prefix-pull": {
+            "bytes": 63184,
+            "sha256": "51f1c345e1c2a01755fd667c1bd82b58946aadc3a6c7aa5a431e5dc3f9b223a9",
+            "http": 200,
+            "headers": [
+              [
+                "Content-Type",
+                "application/octet-stream"
+              ],
+              [
+                "Content-Length",
+                "63184"
+              ],
+              [
+                "Cache-Control",
+                "no-store"
+              ],
+              [
+                "Connection",
+                "close"
+              ]
+            ]
+          },
+          "divergent-pull": {
+            "bytes": 101,
+            "sha256": "784d4d8b7410f7d60b46b14a83c38429a766ea945326a1259a02d345843b9ec6",
+            "http": 200,
+            "headers": [
+              [
+                "Content-Type",
+                "application/octet-stream"
+              ],
+              [
+                "Content-Length",
+                "101"
+              ],
+              [
+                "Cache-Control",
+                "no-store"
+              ],
+              [
+                "Connection",
+                "close"
+              ]
+            ]
+          }
+        },
+        "in_process": true,
+        "ready_timeout_s": 1200.0,
+        "start_loadavg": [
+          "4.57",
+          "6.77",
+          "8.57"
+        ],
+        "boot_ready_s": 55.26678562024608,
+        "ready_loadavg": [
+          "6.55",
+          "6.95",
+          "8.53"
+        ],
+        "boot_cpu_s": 55.04,
+        "ready_kib": {
+          "VmHWM": 5553628,
+          "VmRSS": 5266828,
+          "RssAnon": 5257072,
+          "RssFile": 9756
+        },
+        "ok": true,
+        "cpu_at_stop_s": 74.89,
+        "kib_at_stop": {
+          "VmHWM": 5673564,
+          "VmRSS": 5673564,
+          "RssAnon": 5663680,
+          "RssFile": 9884
+        },
+        "elapsed_s": 76.41726241726428,
+        "after_sha256": {
+          "objects": "bc6348f90b978600b07e04d0fea93bbe567c15ed99593ae1d534ce92a83099de",
+          "log": "9a9d7978227c423d8653aeb36180e6ea7b1ed0e3c37345d182617ef8aa807e68"
+        },
+        "store_unchanged": true
+      },
+      "log": "mochid: boot cache locator/index: disabled (loaded mode)\nmochid: boot cache text index: disabled (loaded mode)\nmochid: boot: clean arrays, shared rows\nmochid: boot rows: certified at boot for 1151 landings (at or below --boot-rows-max 2000); wall_ms=52048\nmochid: flags table: shared boot replay for 1151 landings (193 flagged)\nmochid: objects: mapped (132 MB)\nmochid: tab: built for change 1151, 2346 files, 778 ms\nmochid: ready on 127.0.0.1:56017 (boot 55249 ms; hot paths on behind the runtime checkers (--hot); planning in process, pool 2 (--plan-pool), lands 9, commit serial, a ready batchless candidate may commit ahead of requests still planning (C27-R-writelane))\nmochid: request id=0 kind=pull ws= ms=316 rss_start_mb=5143 peak_mb=5540 grow_mb=396 concurrent=1 path=- outcome=answered\nmochid: request id=2 kind=pull ws= ms=7592 rss_start_mb=5540 peak_mb=5540 grow_mb=0 concurrent=1 path=- outcome=answered\nmochid: request id=4 kind=pull ws= ms=12225 rss_start_mb=5540 peak_mb=5540 grow_mb=0 concurrent=1 path=- outcome=answered\n"
+    }
+  },
+  "complete_native_replies_and_headers_exact": true,
+  "canonical_caches_cold_warm_exact": {
+    "boot-index-stamp-v1": {
+      "bytes": 44,
+      "sha256": "96ff308ee361ef709ebcb4e21648a6ca3317470657b852f1eeb922f16a130841"
+    },
+    "boot-index-v1": {
+      "bytes": 54206,
+      "sha256": "cfc7b28d30453aa4ac36800edff3f4e8c6bbe87b38b4f86c9ca2f9aaf65e26b8"
+    },
+    "boot-text-stamp-v1": {
+      "bytes": 54,
+      "sha256": "04533360f63197061cc5ed4143c807dd99803bba5a0a66c43c6b810892a0975f"
+    },
+    "index": {
+      "bytes": 27640,
+      "sha256": "38255d5bf622b7de7e7f2d8c536e2416caa3b525c5bf7f2c1cea6077c3c7a986"
+    },
+    "kb": {
+      "bytes": 64366,
+      "sha256": "86015b3ede8c59ab7a7d5d9d74ecb8d5970461dc9f74ac09bb515dca74f1b46e"
+    },
+    "kc": {
+      "bytes": 132112,
+      "sha256": "0a0b8b4855f2333247e350ff8a776e5db11619c53bba4faf6888beffacc3551c"
+    },
+    "stamp": {
+      "bytes": 3760,
+      "sha256": "540b9278284344bae1df5df051e9c4b9452ac70047dd02ef5af3804d58ab2dc4"
+    },
+    "text-index": {
+      "bytes": 38039896,
+      "sha256": "15c8c90939515cd158d50665cc2b143dfb1befc922976d8647a08e78f66722d7"
+    },
+    "wc": {
+      "bytes": 71432,
+      "sha256": "9afabf01a8ca83aa961fc89e7f1b7e572bdf97ef1c5460cb0c48f5e7be6ebb1c"
+    },
+    "wi": {
+      "bytes": 148984,
+      "sha256": "cd443c265110d231cab9ce18630cd74ebe2274b04e8bd23439e65381307cba8a"
+    }
+  },
+  "mismatches": 0,
+  "source_changes": [
+    "spec/Mochi/Hot/FlatCleanTab.lean",
+    "spec/Mochi.lean"
+  ],
+  "gates": {
+    "statement_gate": {
+      "theorems_added": [
+        "Mochi.Impl.Agent.headFileCleanTab_hit",
+        "Mochi.Impl.Agent.headFileCleanTab_eq"
+      ],
+      "theorems": 8634,
+      "statements_changed": [],
+      "spec_defs_changed": [],
+      "spec_defs": 173,
+      "ok": true,
+      "meaning_exact": true,
+      "meaning_changed": [],
+      "approved_changed": []
+    },
+    "no_sorry_text": "no_sorry_text: 0 found\n",
+    "tcb": "ok: 83 entries, 101 files\n",
+    "adapter_build": "\u26a0 [7/192] Replayed Mochi.Lines.Proof.Exists\nwarning: Mochi/Lines/Proof/Exists.lean:205:6: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Lines/Proof/Exists.lean:315:71: This simp argument is unused:\n  List.filterMap_cons\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [State.live, State.ids, List.map_cons, List.filter_cons] at ih \u22a2\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Lines/Proof/Exists.lean:317:17: This simp argument is unused:\n  h\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [h', ih, List.map_cons, List.filterMap_cons, Bool.false_eq_true, ite_false, ite_true, Bool.not_true,\n    Bool.not_false, Bool.and_true, Bool.and_false, Bool.false_and, Bool.true_and, List.filter_cons]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Lines/Proof/Exists.lean:318:80: This simp argument is unused:\n  Bool.false_and\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [h, h', ih, List.map_cons, List.filterMap_cons, Bool.false_eq_true, ite_false, ite_true,\n    Bool.not_true, Bool.not_false, Bool.and_true, Bool.and_false, Bool.true_and, List.filter_cons]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Lines/Proof/Exists.lean:319:8: This simp argument is unused:\n  Bool.true_and\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [h, h', ih, List.map_cons, List.filterMap_cons, Bool.false_eq_true, ite_false, ite_true,\n    Bool.not_true, Bool.not_false, Bool.and_true, Bool.and_false, Bool.false_and, List.filter_cons]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Lines/Proof/Exists.lean:319:23: This simp argument is unused:\n  List.filter_cons\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [h, h', ih, List.map_cons, List.filterMap_cons, Bool.false_eq_true, ite_false, ite_true,\n    Bool.not_true, Bool.not_false, Bool.and_true, Bool.and_false, Bool.false_and, Bool.true_and]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Lines/Proof/Exists.lean:406:82: This simp argument is unused:\n  List.contains_append\n\nHint: Omit it from the simp argument list.\n  [apply] simp [inserted_append, deleted_append, inserted_ins hr, deleted_ins hr, hne]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Lines/Proof/Exists.lean:409:46: This simp argument is unused:\n  List.contains_iff_mem\n\nHint: Omit it from the simp argument list.\n  [apply] simp [deleted_append, deleted_ins hr, hcd]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Lines/Proof/Exists.lean:582:51: This simp argument is unused:\n  List.mem_singleton\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\n\u26a0 [8/192] Replayed Mochi.Lines.Lemmas\nwarning: Mochi/Lines/Lemmas.lean:56:55: Variable name `hz` is not explicitly referenced.\n\nHint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:\n  [apply] _hz\n\nNote: This linter can be disabled with `set_option linter.unusedVariables false`\nwarning: Mochi/Lines/Lemmas.lean:78:36: Variable name `h` is not explicitly referenced.\n\nHint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:\n  [apply] _h\n\nNote: This linter can be disabled with `set_option linter.unusedVariables false`\n\u26a0 [18/192] Replayed Mochi.Impl.LinesFlatten\nwarning: Mochi/Impl/LinesFlatten.lean:96:10: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Impl/LinesFlatten.lean:97:10: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Impl/LinesFlatten.lean:97:10: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Impl/LinesFlatten.lean:106:16: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Impl/LinesFlatten.lean:106:16: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Impl/LinesFlatten.lean:109:16: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Impl/LinesFlatten.lean:114:10: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Impl/LinesFlatten.lean:114:10: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Impl/LinesFlatten.lean:115:10: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Impl/LinesFlatten.lean:142:57: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Impl/LinesFlatten.lean:431:26: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Impl/LinesFlatten.lean:452:8: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Impl/LinesFlatten.lean:453:8: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Impl/LinesFlatten.lean:457:25: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Impl/LinesFlatten.lean:624:6: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Impl/LinesFlatten.lean:626:11: `if_pos` has been deprecated: Use `ite_eq_left` instead\n\u2139 [23/192] Replayed Mochi.Tree.Main\ninfo: Mochi/Tree/Main.lean:96:0: 'Mochi.Tree.tree_iff_spec' depends on axioms: [propext, Classical.choice, Quot.sound]\n\u26a0 [55/192] Replayed Mochi.Impl.Fast.TreeFast\nwarning: Mochi/Impl/Fast/TreeFast.lean:42:38: `if_true` has been deprecated: Use `ite_true` instead\nwarning: Mochi/Impl/Fast/TreeFast.lean:71:18: This simp argument is unused:\n  h\n\nHint: Omit it from the simp argument list.\n  [apply] simp [this, ih]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\n\u26a0 [56/192] Replayed Mochi.Impl.Fast.Snapshot\nwarning: Mochi/Impl/Fast/Snapshot.lean:43:33: Variable name `v` is not explicitly referenced.\n\nHint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:\n  [apply] _v\n\nNote: This linter can be disabled with `set_option linter.unusedVariables false`\n\u26a0 [57/192] Replayed Mochi.Impl.Fast.DiffSame\nwarning: Mochi/Impl/Fast/DiffSame.lean:19:45: This simp argument is unused:\n  List.takeWhile_cons\n\nHint: Omit it from the simp argument list.\n  [apply] simp [List.zip_cons_cons, ih]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Fast/DiffSame.lean:60:21: `if_true` has been deprecated: Use `ite_true` instead\nwarning: Mochi/Impl/Fast/DiffSame.lean:62:14: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Impl/Fast/DiffSame.lean:114:8: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Impl/Fast/DiffSame.lean:125:17: `if_true` has been deprecated: Use `ite_true` instead\n\u26a0 [58/192] Replayed Mochi.Impl.Fast.SnapshotFast\nwarning: Mochi/Impl/Fast/SnapshotFast.lean:60:38: `if_true` has been deprecated: Use `ite_true` instead\nwarning: Mochi/Impl/Fast/SnapshotFast.lean:101:27: This simp argument is unused:\n  Option.bind_some\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [pathOfM_eq t n]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\n\u26a0 [60/192] Replayed Mochi.Impl.Proof.CliIO\nwarning: Mochi/Impl/Proof/CliIO.lean:23:21: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Impl/Proof/CliIO.lean:25:10: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Impl/Proof/CliIO.lean:52:10: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Impl/Proof/CliIO.lean:105:15: This simp argument is unused:\n  bind\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [Except.bind, pure, Except.pure] at h\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Proof/CliIO.lean:105:21: This simp argument is unused:\n  Except.bind\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [bind, pure, Except.pure] at h\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Proof/CliIO.lean:112:15: This simp argument is unused:\n  bind\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [Except.bind, pure, Except.pure] at h\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Proof/CliIO.lean:112:21: This simp argument is unused:\n  Except.bind\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [bind, pure, Except.pure] at h\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Proof/CliIO.lean:131:15: This simp argument is unused:\n  bind\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [Except.bind, pure, Except.pure] at h \u22a2\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Proof/CliIO.lean:131:21: This simp argument is unused:\n  Except.bind\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [bind, pure, Except.pure] at h \u22a2\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Proof/CliIO.lean:146:15: This simp argument is unused:\n  bind\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [Except.bind, pure, Except.pure] at h \u22a2\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Proof/CliIO.lean:146:21: This simp argument is unused:\n  Except.bind\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [bind, pure, Except.pure] at h \u22a2\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Proof/CliIO.lean:189:41: `if_true` has been deprecated: Use `ite_true` instead\nwarning: Mochi/Impl/Proof/CliIO.lean:196:21: `if_true` has been deprecated: Use `ite_true` instead\nwarning: Mochi/Impl/Proof/CliIO.lean:177:32: This simp argument is unused:\n  pure\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [bind, Except.bind, Except.pure] at h\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Proof/CliIO.lean:177:38: This simp argument is unused:\n  Except.pure\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [bind, Except.bind, pure] at h\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Proof/CliIO.lean:210:69: `if_true` has been deprecated: Use `ite_true` instead\nwarning: Mochi/Impl/Proof/CliIO.lean:210:32: This simp argument is unused:\n  pure\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [bind, Except.bind, Except.pure, List.isEmpty_nil, if_true, this]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Proof/CliIO.lean:210:38: This simp argument is unused:\n  Except.pure\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [bind, Except.bind, pure, List.isEmpty_nil, if_true, this]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\n\u26a0 [62/192] Replayed Mochi.Impl.Fast.Proof.LinesApply\nwarning: Mochi/Impl/Fast/Proof/LinesApply.lean:107:10: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Impl/Fast/Proof/LinesApply.lean:110:10: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Impl/Fast/Proof/LinesApply.lean:244:12: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Impl/Fast/Proof/LinesApply.lean:247:12: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Impl/Fast/Proof/LinesApply.lean:249:12: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Impl/Fast/Proof/LinesApply.lean:276:10: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Impl/Fast/Proof/LinesApply.lean:276:46: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Impl/Fast/Proof/LinesApply.lean:281:14: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Impl/Fast/Proof/LinesApply.lean:292:10: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Impl/Fast/Proof/LinesApply.lean:292:20: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Impl/Fast/Proof/LinesApply.lean:294:10: `if_neg` has been deprecated: Use `ite_eq_right` instead\n\u26a0 [63/192] Replayed Mochi.Impl.Fast.Proof.LinesInv\nwarning: Mochi/Impl/Fast/Proof/LinesInv.lean:63:20: This simp argument is unused:\n  nat_map_getD_empty\n\nHint: Omit it from the simp argument list.\n  [apply] simp [FL.empty]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Fast/Proof/LinesInv.lean:64:28: This simp argument is unused:\n  nat_map_getD_empty\n\nHint: Omit it from the simp argument list.\n  [apply] simp [FL.empty, FL.ops]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Fast/Proof/LinesInv.lean:87:10: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Impl/Fast/Proof/LinesInv.lean:298:12: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Impl/Fast/Proof/LinesInv.lean:306:12: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Impl/Fast/Proof/LinesInv.lean:253:56: This simp argument is unused:\n  killIns_dels\n\nHint: Omit it from the simp argument list.\n  [apply] simp [addEdge_dels]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\n\u26a0 [64/192] Replayed Mochi.Impl.Fast.Proof.LinesOrder\nwarning: Mochi/Impl/Fast/Proof/LinesOrder.lean:58:9: Variable name `b` is not explicitly referenced.\n\nHint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:\n  [apply] _b\n\nNote: This linter can be disabled with `set_option linter.unusedVariables false`\nwarning: Mochi/Impl/Fast/Proof/LinesOrder.lean:58:14: Variable name `l` is not explicitly referenced.\n\nHint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:\n  [apply] _l\n\nNote: This linter can be disabled with `set_option linter.unusedVariables false`\nwarning: Mochi/Impl/Fast/Proof/LinesOrder.lean:80:21: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Impl/Fast/Proof/LinesOrder.lean:80:54: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Impl/Fast/Proof/LinesOrder.lean:81:21: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Impl/Fast/Proof/LinesOrder.lean:85:21: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Impl/Fast/Proof/LinesOrder.lean:85:44: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Impl/Fast/Proof/LinesOrder.lean:96:21: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Impl/Fast/Proof/LinesOrder.lean:96:44: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Impl/Fast/Proof/LinesOrder.lean:99:21: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Impl/Fast/Proof/LinesOrder.lean:99:44: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Impl/Fast/Proof/LinesOrder.lean:110:8: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Impl/Fast/Proof/LinesOrder.lean:131:19: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Impl/Fast/Proof/LinesOrder.lean:387:10: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Impl/Fast/Proof/LinesOrder.lean:392:12: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Impl/Fast/Proof/LinesOrder.lean:412:23: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Impl/Fast/Proof/LinesOrder.lean:420:10: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Impl/Fast/Proof/LinesOrder.lean:421:8: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Impl/Fast/Proof/LinesOrder.lean:421:8: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Impl/Fast/Proof/LinesOrder.lean:423:10: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Impl/Fast/Proof/LinesOrder.lean:426:23: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Impl/Fast/Proof/LinesOrder.lean:445:10: `if_pos` has been deprecated: Use `ite_eq_left` instead\n\u26a0 [65/192] Replayed Mochi.Impl.Fast.Proof.LinesFlat\nwarning: Mochi/Impl/Fast/Proof/LinesFlat.lean:191:15: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Impl/Fast/Proof/LinesFlat.lean:293:21: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Impl/Fast/Proof/LinesFlat.lean:307:21: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Impl/Fast/Proof/LinesFlat.lean:313:8: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Impl/Fast/Proof/LinesFlat.lean:359:8: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Impl/Fast/Proof/LinesFlat.lean:366:10: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Impl/Fast/Proof/LinesFlat.lean:366:21: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Impl/Fast/Proof/LinesFlat.lean:369:10: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Impl/Fast/Proof/LinesFlat.lean:369:21: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Impl/Fast/Proof/LinesFlat.lean:381:23: `if_true` has been deprecated: Use `ite_true` instead\nwarning: Mochi/Impl/Fast/Proof/LinesFlat.lean:381:32: `if_false` has been deprecated: Use `ite_false` instead\nwarning: Mochi/Impl/Fast/Proof/LinesFlat.lean:381:23: `if_true` has been deprecated: Use `ite_true` instead\nwarning: Mochi/Impl/Fast/Proof/LinesFlat.lean:381:32: `if_false` has been deprecated: Use `ite_false` instead\nwarning: Mochi/Impl/Fast/Proof/LinesFlat.lean:381:23: `if_true` has been deprecated: Use `ite_true` instead\nwarning: Mochi/Impl/Fast/Proof/LinesFlat.lean:381:32: `if_false` has been deprecated: Use `ite_false` instead\nwarning: Mochi/Impl/Fast/Proof/LinesFlat.lean:381:23: `if_true` has been deprecated: Use `ite_true` instead\nwarning: Mochi/Impl/Fast/Proof/LinesFlat.lean:381:32: `if_false` has been deprecated: Use `ite_false` instead\nwarning: Mochi/Impl/Fast/Proof/LinesFlat.lean:413:10: This simp argument is unused:\n  Function.comp_def\n\nHint: Omit it from the simp argument list.\n  [apply] simp [List.getElem!_cons_succ]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Fast/Proof/LinesFlat.lean:413:29: This simp argument is unused:\n  List.getElem!_cons_succ\n\nHint: Omit it from the simp argument list.\n  [apply] simp [Function.comp_def]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Fast/Proof/LinesFlat.lean:450:8: This simp argument is unused:\n  List.getElem!_eq_getElem?_getD\n\nHint: Omit it from the simp argument list.\n  [apply] simp\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Fast/Proof/LinesFlat.lean:580:55: This simp argument is unused:\n  List.toList_toArray\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [List.size_toArray, List.getElem!_toArray]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Fast/Proof/LinesFlat.lean:644:19: This simp argument is unused:\n  List.toList_toArray\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [List.size_toArray, rankedOK_bad hnd hfe hsub, Bool.false_and, Bool.false_eq_true, ite_false]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Fast/Proof/LinesFlat.lean:651:17: This simp argument is unused:\n  List.toList_toArray\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [List.size_toArray, rankedOK_eq h hnd, vertsOK_eq h hnd, chain_eq h hnd, live_res h]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\n\u26a0 [66/192] Replayed Mochi.Impl.Fast.Proof.DiffEq\nwarning: Mochi/Impl/Fast/Proof/DiffEq.lean:94:71: `if_neg` has been deprecated: Use `ite_eq_right` instead\n\u26a0 [72/192] Replayed Mochi.Impl.Proof.BuiltMain\nwarning: Mochi/Impl/Proof/BuiltMain.lean:145:13: This simp argument is unused:\n  bind\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [Except.bind, pure, Except.pure] at h\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Proof/BuiltMain.lean:145:19: This simp argument is unused:\n  Except.bind\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [bind, pure, Except.pure] at h\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\n\u26a0 [74/192] Replayed Mochi.Impl.CliIO\nwarning: Mochi/Impl/CliIO.lean:123:68: This simp argument is unused:\n  BuiltMain.mhObj\n\nHint: Omit it from the simp argument list.\n  [apply] simp [replay, hg, hs1, hl2, bind, Except.bind, pure, Except.pure]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/CliIO.lean:152:14: This simp argument is unused:\n  say\n\nHint: Omit it from the simp argument list.\n  [apply] simp_all [Action.quiet]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/CliIO.lean:289:19: This simp argument is unused:\n  bind\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [Option.bind] at hF\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/CliIO.lean:289:25: This simp argument is unused:\n  Option.bind\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [bind] at hF\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\n\u26a0 [76/192] Replayed Mochi.Impl.Fast.Proof.StoreBase\nwarning: Mochi/Impl/Fast/Proof/StoreBase.lean:324:10: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Impl/Fast/Proof/StoreBase.lean:329:10: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Impl/Fast/Proof/StoreBase.lean:337:10: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Impl/Fast/Proof/StoreBase.lean:341:10: `if_neg` has been deprecated: Use `ite_eq_right` instead\n\u26a0 [78/192] Replayed Mochi.Impl.Fast.Proof.StoreSubmit\nwarning: Mochi/Impl/Fast/Proof/StoreSubmit.lean:78:21: `if_pos` has been deprecated: Use `ite_eq_left` instead\n\u26a0 [79/192] Replayed Mochi.Impl.Fast.Proof.StoreInv\nwarning: Mochi/Impl/Fast/Proof/StoreInv.lean:139:0: automatically included section variable(s) unused in theorem `Mochi.Impl.Fast.FState.Inv.contains_of`:\n  I\nconsider restructuring your `variable` declarations so that the variables are not in scope or explicitly omit them:\n  omit I in theorem ...\n\nNote: This linter can be disabled with `set_option linter.unusedSectionVars false`\nwarning: Mochi/Impl/Fast/Proof/StoreInv.lean:143:0: automatically included section variable(s) unused in theorem `Mochi.Impl.Fast.FState.Inv.eds_of`:\n  I\nconsider restructuring your `variable` declarations so that the variables are not in scope or explicitly omit them:\n  omit I in theorem ...\n\nNote: This linter can be disabled with `set_option linter.unusedSectionVars false`\n\u26a0 [80/192] Replayed Mochi.Impl.Fast.Proof.StoreAbs\nwarning: Mochi/Impl/Fast/Proof/StoreAbs.lean:188:10: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Impl/Fast/Proof/StoreAbs.lean:196:10: `if_neg` has been deprecated: Use `ite_eq_right` instead\n\u26a0 [81/192] Replayed Mochi.Impl.Fast.Proof.StoreRC\nwarning: Mochi/Impl/Fast/Proof/StoreRC.lean:26:37: This simp argument is unused:\n  FRC.empty\n\nHint: Omit it from the simp argument list.\n  [apply] simp\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Fast/Proof/StoreRC.lean:43:25: Variable name `k` is not explicitly referenced.\n\nHint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:\n  [apply] _k\n\nNote: This linter can be disabled with `set_option linter.unusedVariables false`\nwarning: Mochi/Impl/Fast/Proof/StoreRC.lean:43:38: Variable name `ks` is not explicitly referenced.\n\nHint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:\n  [apply] _ks\n\nNote: This linter can be disabled with `set_option linter.unusedVariables false`\n\u26a0 [83/192] Replayed Mochi.Impl.Fast.Proof.StoreSimSubmit\nwarning: Mochi/Impl/Fast/Proof/StoreSimSubmit.lean:100:28: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Impl/Fast/Proof/StoreSimSubmit.lean:108:81: `if_false` has been deprecated: Use `ite_false` instead\nwarning: Mochi/Impl/Fast/Proof/StoreSimSubmit.lean:112:72: `if_false` has been deprecated: Use `ite_false` instead\nwarning: Mochi/Impl/Fast/Proof/StoreSimSubmit.lean:116:72: `if_false` has been deprecated: Use `ite_false` instead\nwarning: Mochi/Impl/Fast/Proof/StoreSimSubmit.lean:120:72: `if_false` has been deprecated: Use `ite_false` instead\nwarning: Mochi/Impl/Fast/Proof/StoreSimSubmit.lean:153:0: automatically included section variable(s) unused in theorem `Mochi.Impl.Fast.SubmitFacts.old_not_new`:\n  F\nconsider restructuring your `variable` declarations so that the variables are not in scope or explicitly omit them:\n  omit F in theorem ...\n\nNote: This linter can be disabled with `set_option linter.unusedSectionVars false`\nwarning: Mochi/Impl/Fast/Proof/StoreSimSubmit.lean:242:0: automatically included section variable(s) unused in theorem `Mochi.Impl.Fast.SubmitFacts.idsNew`:\n  F\nconsider restructuring your `variable` declarations so that the variables are not in scope or explicitly omit them:\n  omit F in theorem ...\n\nNote: This linter can be disabled with `set_option linter.unusedSectionVars false`\nwarning: Mochi/Impl/Fast/Proof/StoreSimSubmit.lean:249:0: automatically included section variable(s) unused in theorem `Mochi.Impl.Fast.SubmitFacts.keys_cons`:\n  F\nconsider restructuring your `variable` declarations so that the variables are not in scope or explicitly omit them:\n  omit F in theorem ...\n\nNote: This linter can be disabled with `set_option linter.unusedSectionVars false`\nwarning: Mochi/Impl/Fast/Proof/StoreSimSubmit.lean:494:8: `if_neg` has been deprecated: Use `ite_eq_right` instead\n\u26a0 [84/192] Replayed Mochi.Impl.Fast.Proof.StoreSimLand\nwarning: Mochi/Impl/Fast/Proof/StoreSimLand.lean:67:21: `if_false` has been deprecated: Use `ite_false` instead\nwarning: Mochi/Impl/Fast/Proof/StoreSimLand.lean:217:0: automatically included section variable(s) unused in theorem `Mochi.Impl.Fast.FState.Inv.absRC_noIds`:\n  I\nconsider restructuring your `variable` declarations so that the variables are not in scope or explicitly omit them:\n  omit I in theorem ...\n\nNote: This linter can be disabled with `set_option linter.unusedSectionVars false`\nwarning: Mochi/Impl/Fast/Proof/StoreSimLand.lean:295:0: automatically included section variable(s) unused in theorem `Mochi.Impl.Fast.FState.Inv.landHead_is`:\n  I\nconsider restructuring your `variable` declarations so that the variables are not in scope or explicitly omit them:\n  omit I in theorem ...\n\nNote: This linter can be disabled with `set_option linter.unusedSectionVars false`\nwarning: Mochi/Impl/Fast/Proof/StoreSimLand.lean:577:25: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Impl/Fast/Proof/StoreSimLand.lean:581:8: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Impl/Fast/Proof/StoreSimLand.lean:601:12: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Impl/Fast/Proof/StoreSimLand.lean:604:12: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Impl/Fast/Proof/StoreSimLand.lean:614:8: `if_neg` has been deprecated: Use `ite_eq_right` instead\n\u26a0 [86/192] Replayed Mochi.Impl.Agent.Reach\nwarning: Mochi/Impl/Agent/Reach.lean:47:10: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Impl/Agent/Reach.lean:51:10: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Impl/Agent/Reach.lean:54:8: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Impl/Agent/Reach.lean:75:52: This simp argument is unused:\n  List.filter_cons\n\nHint: Omit it from the simp argument list.\n  [apply] simp [hp, hq]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Agent/Reach.lean:80:12: This simp argument is unused:\n  List.filter_cons\n\nHint: Omit it from the simp argument list.\n  [apply] simp [hqx, hpx]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Agent/Reach.lean:82:50: This simp argument is unused:\n  List.filter_cons\n\nHint: Omit it from the simp argument list.\n  [apply] simp [hp, hq]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Agent/Reach.lean:122:10: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Impl/Agent/Reach.lean:129:10: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Impl/Agent/Reach.lean:159:10: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Impl/Agent/Reach.lean:162:10: `if_neg` has been deprecated: Use `ite_eq_right` instead\n\u2139 [88/192] Replayed Mochi.Impl.Fast.ReadKeys\ninfo: Mochi/Impl/Fast/ReadKeys.lean:81:0: 'Mochi.Impl.Fast.liveFilesIndexed_eq' depends on axioms: [propext, Classical.choice, Quot.sound]\ninfo: Mochi/Impl/Fast/ReadKeys.lean:82:0: 'Mochi.Impl.Fast.liveFiles_eq_indexed' depends on axioms: [propext, Classical.choice, Quot.sound]\ninfo: Mochi/Impl/Fast/ReadKeys.lean:83:0: 'Mochi.Impl.Fast.lookup_named' depends on axioms: [propext, Classical.choice, Quot.sound]\ninfo: Mochi/Impl/Fast/ReadKeys.lean:84:0: 'Mochi.Impl.Fast.readKeysIndexed_eq' depends on axioms: [propext, Classical.choice, Quot.sound]\ninfo: Mochi/Impl/Fast/ReadKeys.lean:85:0: 'Mochi.Impl.Fast.readKeys_eq_indexed' depends on axioms: [propext, Classical.choice, Quot.sound]\n\u26a0 [90/192] Replayed Mochi.Forge.Views\nwarning: Mochi/Forge/Views.lean:511:14: This simp argument is unused:\n  hx\n\nHint: Omit it from the simp argument list.\n  [apply] simp [hl, \u2190 ih]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Forge/Views.lean:511:18: This simp argument is unused:\n  hl\n\nHint: Omit it from the simp argument list.\n  [apply] simp [hx, \u2190 ih]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Forge/Views.lean:515:14: This simp argument is unused:\n  hx\n\nHint: Omit it from the simp argument list.\n  [apply] simp [hl, \u2190 ih]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Forge/Views.lean:515:18: This simp argument is unused:\n  hl\n\nHint: Omit it from the simp argument list.\n  [apply] simp [hx, \u2190 ih]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Forge/Views.lean:587:13: This simp argument is unused:\n  Option.bind_eq_bind\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [Option.bind_eq_some_iff, Option.pure_def, Option.some.injEq] at hfx\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\ninfo: Mochi/Forge/Views.lean:675:0: 'Mochi.Forge.Views.mem_entries' depends on axioms: [propext, Quot.sound]\ninfo: Mochi/Forge/Views.lean:676:0: 'Mochi.Forge.Views.entry_file' depends on axioms: [propext, Classical.choice, Quot.sound]\ninfo: Mochi/Forge/Views.lean:677:0: 'Mochi.Forge.Views.entry_dir' depends on axioms: [propext, Quot.sound]\ninfo: Mochi/Forge/Views.lean:678:0: 'Mochi.Forge.Views.entry_complete' depends on axioms: [propext, Quot.sound]\ninfo: Mochi/Forge/Views.lean:679:0: 'Mochi.Forge.Views.mem_dirPaths' depends on axioms: [propext, Quot.sound]\ninfo: Mochi/Forge/Views.lean:680:0: 'Mochi.Forge.Views.history_sound' depends on axioms: [propext, Quot.sound]\ninfo: Mochi/Forge/Views.lean:681:0: 'Mochi.Forge.Views.change_edits_sound' depends on axioms: [propext, Quot.sound]\ninfo: Mochi/Forge/Views.lean:682:0: 'Mochi.Forge.Views.searchLines_sound' depends on axioms: [propext, Classical.choice, Quot.sound]\ninfo: Mochi/Forge/Views.lean:683:0: 'Mochi.Forge.Views.searchLines_complete' depends on axioms: [propext, Classical.choice, Quot.sound]\ninfo: Mochi/Forge/Views.lean:684:0: 'Mochi.Forge.Views.raw_denotes' depends on axioms: [propext, Classical.choice, Quot.sound]\ninfo: Mochi/Forge/Views.lean:685:0: 'Mochi.Forge.Views.raw_conflicted' depends on axioms: [propext, Classical.choice, Quot.sound]\ninfo: Mochi/Forge/Views.lean:686:0: 'Mochi.Forge.Views.checkout_raw' depends on axioms: [propext, Quot.sound]\n\u26a0 [93/192] Replayed Mochi.Impl.Fast.Proof.CliSnap\nwarning: Mochi/Impl/Fast/Proof/CliSnap.lean:50:31: This simp argument is unused:\n  CEdit.id_line\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [CEdit.key_line] at h0 \u22a2\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\n\u26a0 [95/192] Replayed Mochi.Impl.Fast.Proof.CliIOF\nwarning: Mochi/Impl/Fast/Proof/CliIOF.lean:79:15: This simp argument is unused:\n  bind\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [Except.bind, pure, Except.pure] at h\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Fast/Proof/CliIOF.lean:79:21: This simp argument is unused:\n  Except.bind\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [bind, pure, Except.pure] at h\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Fast/Proof/CliIOF.lean:86:15: This simp argument is unused:\n  bind\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [Except.bind, pure, Except.pure] at h\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Fast/Proof/CliIOF.lean:86:21: This simp argument is unused:\n  Except.bind\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [bind, pure, Except.pure] at h\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Fast/Proof/CliIOF.lean:105:15: This simp argument is unused:\n  bind\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [Except.bind, pure, Except.pure] at h \u22a2\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Fast/Proof/CliIOF.lean:105:21: This simp argument is unused:\n  Except.bind\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [bind, pure, Except.pure] at h \u22a2\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Fast/Proof/CliIOF.lean:118:26: This simp argument is unused:\n  hst\n\nHint: Omit it from the simp argument list.\n  [apply] simp at h\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Fast/Proof/CliIOF.lean:121:15: This simp argument is unused:\n  bind\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [Except.bind, pure, Except.pure] at h \u22a2\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Fast/Proof/CliIOF.lean:121:21: This simp argument is unused:\n  Except.bind\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [bind, pure, Except.pure] at h \u22a2\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Fast/Proof/CliIOF.lean:125:24: This simp argument is unused:\n  hst\n\nHint: Omit it from the simp argument list.\n  [apply] simp at h\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Fast/Proof/CliIOF.lean:176:41: `if_true` has been deprecated: Use `ite_true` instead\nwarning: Mochi/Impl/Fast/Proof/CliIOF.lean:183:21: `if_true` has been deprecated: Use `ite_true` instead\nwarning: Mochi/Impl/Fast/Proof/CliIOF.lean:164:32: This simp argument is unused:\n  pure\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [bind, Except.bind, Except.pure] at h\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Fast/Proof/CliIOF.lean:164:38: This simp argument is unused:\n  Except.pure\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [bind, Except.bind, pure] at h\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Fast/Proof/CliIOF.lean:197:69: `if_true` has been deprecated: Use `ite_true` instead\nwarning: Mochi/Impl/Fast/Proof/CliIOF.lean:197:32: This simp argument is unused:\n  pure\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [bind, Except.bind, Except.pure, List.isEmpty_nil, if_true, this]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Fast/Proof/CliIOF.lean:197:38: This simp argument is unused:\n  Except.pure\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [bind, Except.bind, pure, List.isEmpty_nil, if_true, this]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Fast/Proof/CliIOF.lean:293:6: `if_neg` has been deprecated: Use `ite_eq_right` instead\n\u26a0 [96/192] Replayed Mochi.Impl.Fast.Proof.CliTwin\nwarning: Mochi/Impl/Fast/Proof/CliTwin.lean:422:13: This simp argument is unused:\n  bind\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [Except.bind, pure, Except.pure]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Fast/Proof/CliTwin.lean:422:19: This simp argument is unused:\n  Except.bind\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [bind, pure, Except.pure]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Fast/Proof/CliTwin.lean:430:13: This simp argument is unused:\n  bind\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [Except.bind, pure, Except.pure]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Fast/Proof/CliTwin.lean:430:19: This simp argument is unused:\n  Except.bind\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [bind, pure, Except.pure]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Fast/Proof/CliTwin.lean:441:13: This simp argument is unused:\n  bind\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [Except.bind, pure, Except.pure]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Fast/Proof/CliTwin.lean:441:19: This simp argument is unused:\n  Except.bind\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [bind, pure, Except.pure]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Fast/Proof/CliTwin.lean:450:13: This simp argument is unused:\n  bind\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [Except.bind, pure, Except.pure]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Fast/Proof/CliTwin.lean:450:19: This simp argument is unused:\n  Except.bind\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [bind, pure, Except.pure]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\n\u26a0 [97/192] Replayed Mochi.Impl.Fast.CliRefine\nwarning: Mochi/Impl/Fast/CliRefine.lean:65:69: Variable name `hr` is not explicitly referenced.\n\nHint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:\n  [apply] _hr\n\nNote: This linter can be disabled with `set_option linter.unusedVariables false`\nwarning: Mochi/Impl/Fast/CliRefine.lean:69:71: Variable name `hr` is not explicitly referenced.\n\nHint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:\n  [apply] _hr\n\nNote: This linter can be disabled with `set_option linter.unusedVariables false`\n\u26a0 [104/192] Replayed Mochi.Crash.Proof.Inv\nwarning: Mochi/Crash/Proof/Inv.lean:259:12: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Crash/Proof/Inv.lean:261:12: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Crash/Proof/Inv.lean:262:12: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Crash/Proof/Inv.lean:264:14: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Crash/Proof/Inv.lean:265:14: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Crash/Proof/Inv.lean:285:12: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Crash/Proof/Inv.lean:295:10: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Crash/Proof/Inv.lean:296:10: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Crash/Proof/Inv.lean:302:79: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Crash/Proof/Inv.lean:304:64: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Crash/Proof/Inv.lean:309:24: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Crash/Proof/Inv.lean:367:14: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Crash/Proof/Inv.lean:368:14: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Crash/Proof/Inv.lean:372:14: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Crash/Proof/Inv.lean:376:18: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Crash/Proof/Inv.lean:378:18: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Crash/Proof/Inv.lean:430:44: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Crash/Proof/Inv.lean:430:56: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Crash/Proof/Inv.lean:432:32: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Crash/Proof/Inv.lean:438:46: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Crash/Proof/Inv.lean:438:58: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Crash/Proof/Inv.lean:448:30: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Crash/Proof/Inv.lean:464:40: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Crash/Proof/Inv.lean:474:40: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Crash/Proof/Inv.lean:576:24: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Crash/Proof/Inv.lean:576:69: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Crash/Proof/Inv.lean:586:22: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Crash/Proof/Inv.lean:589:24: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Crash/Proof/Inv.lean:592:22: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Crash/Proof/Inv.lean:593:76: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Crash/Proof/Inv.lean:601:22: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Crash/Proof/Inv.lean:603:22: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Crash/Proof/Inv.lean:609:30: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Crash/Proof/Inv.lean:616:30: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Crash/Proof/Inv.lean:655:71: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Crash/Proof/Inv.lean:662:39: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Crash/Proof/Inv.lean:662:50: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Crash/Proof/Inv.lean:674:34: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Crash/Proof/Inv.lean:677:34: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Crash/Proof/Inv.lean:684:6: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Crash/Proof/Inv.lean:689:80: `if_neg` has been deprecated: Use `ite_eq_right` instead\n\u26a0 [105/192] Replayed Mochi.Crash.Proof.Recover\nwarning: Mochi/Crash/Proof/Recover.lean:61:22: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Crash/Proof/Recover.lean:63:6: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Crash/Proof/Recover.lean:65:8: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Crash/Proof/Recover.lean:67:22: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Crash/Proof/Recover.lean:75:30: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Crash/Proof/Recover.lean:75:51: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Crash/Proof/Recover.lean:77:6: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Crash/Proof/Recover.lean:77:27: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Crash/Proof/Recover.lean:79:30: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Crash/Proof/Recover.lean:79:51: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Crash/Proof/Recover.lean:88:30: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Crash/Proof/Recover.lean:89:94: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Crash/Proof/Recover.lean:91:30: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Crash/Proof/Recover.lean:91:52: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Crash/Proof/Recover.lean:186:24: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Crash/Proof/Recover.lean:188:10: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Crash/Proof/Recover.lean:191:10: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Crash/Proof/Recover.lean:231:20: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Crash/Proof/Recover.lean:236:20: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Crash/Proof/Recover.lean:278:8: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Crash/Proof/Recover.lean:281:8: `if_neg` has been deprecated: Use `ite_eq_right` instead\n\u26a0 [106/192] Replayed Mochi.Crash.Proof.Boot\nwarning: Mochi/Crash/Proof/Boot.lean:100:24: `if_pos` has been deprecated: Use `ite_eq_left` instead\n\u26a0 [107/192] Replayed Mochi.Crash.Proof.Serve\nwarning: Mochi/Crash/Proof/Serve.lean:402:24: `if_pos` has been deprecated: Use `ite_eq_left` instead\n\u26a0 [108/192] Replayed Mochi.Crash.Main\nwarning: Mochi/Crash/Main.lean:226:78: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Crash/Main.lean:227:87: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Crash/Main.lean:251:32: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Crash/Main.lean:254:32: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Crash/Main.lean:254:43: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Crash/Main.lean:258:91: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Crash/Main.lean:259:97: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Crash/Main.lean:306:77: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Crash/Main.lean:307:74: `if_neg` has been deprecated: Use `ite_eq_right` instead\n\u26a0 [109/192] Replayed Mochi.Crash.Cli\nwarning: Mochi/Crash/Cli.lean:137:29: This simp argument is unused:\n  cocl\n\nHint: Omit it from the simp argument list.\n  [apply] simp\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Crash/Cli.lean:143:20: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Crash/Cli.lean:148:8: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Crash/Cli.lean:330:26: `if_pos` has been deprecated: Use `ite_eq_left` instead\n\u26a0 [111/192] Replayed Mochi.Impl.Agent.Expand\nwarning: Mochi/Impl/Agent/Expand.lean:89:17: `if_true` has been deprecated: Use `ite_true` instead\nwarning: Mochi/Impl/Agent/Expand.lean:91:10: `if_neg` has been deprecated: Use `ite_eq_right` instead\n\u26a0 [122/192] Replayed Mochi.Impl.Agent.Clean\nwarning: Mochi/Impl/Agent/Clean.lean:204:6: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Impl/Agent/Clean.lean:206:11: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Impl/Agent/Clean.lean:173:45: Variable name `hi` is not explicitly referenced.\n\nHint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:\n  [apply] _hi\n\nNote: This linter can be disabled with `set_option linter.unusedVariables false`\n\u26a0 [126/192] Replayed Mochi.Lines.Proof.Compact\nwarning: Mochi/Lines/Proof/Compact.lean:97:10: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Lines/Proof/Compact.lean:97:21: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Lines/Proof/Compact.lean:98:10: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Lines/Proof/Compact.lean:114:10: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Lines/Proof/Compact.lean:119:12: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Lines/Proof/Compact.lean:129:10: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Lines/Proof/Compact.lean:238:8: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Lines/Proof/Compact.lean:309:0: automatically included section variable(s) unused in theorem `Mochi.Lines.Incr.compact_dead_keep`:\n  hk\nconsider restructuring your `variable` declarations so that the variables are not in scope or explicitly omit them:\n  omit hk in theorem ...\n\nNote: This linter can be disabled with `set_option linter.unusedSectionVars false`\nwarning: Mochi/Lines/Proof/Compact.lean:541:22: This simp argument is unused:\n  List.contains_iff_mem\n\nHint: Omit it from the simp argument list.\n  [apply] simp [G.has, canon]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Lines/Proof/Compact.lean:620:47: This simp argument is unused:\n  List.contains_iff_mem\n\nHint: Omit it from the simp argument list.\n  [apply] simp [G.compact, List.mem_filter]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Lines/Proof/Compact.lean:825:8: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Lines/Proof/Compact.lean:828:8: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Lines/Proof/Compact.lean:835:8: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Lines/Proof/Compact.lean:837:8: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Lines/Proof/Compact.lean:858:10: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Lines/Proof/Compact.lean:979:48: `if_pos` has been deprecated: Use `ite_eq_left` instead\n\u26a0 [130/192] Replayed Mochi.Impl.Landing\nwarning: Mochi/Impl/Landing.lean:566:64: `if_false` has been deprecated: Use `ite_false` instead\nwarning: Mochi/Impl/Landing.lean:576:64: `if_false` has been deprecated: Use `ite_false` instead\n\u26a0 [131/192] Replayed Mochi.Impl.LandingIndexed\nwarning: Mochi/Impl/LandingIndexed.lean:621:50: `if_true` has been deprecated: Use `ite_true` instead\nwarning: Mochi/Impl/LandingIndexed.lean:644:70: `if_false` has been deprecated: Use `ite_false` instead\nwarning: Mochi/Impl/LandingIndexed.lean:674:70: `if_false` has been deprecated: Use `ite_false` instead\nwarning: Mochi/Impl/LandingIndexed.lean:674:80: This simp argument is unused:\n  val_bind\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [absorb, ops_bind, ops_op, hin, Bool.false_eq_true, if_false, val_op, hfind, ops_pure, bump_ops,\n    wsum_cons, idDeps_of_mem hids hcx, idWrites_of_mem hids hcx]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/LandingIndexed.lean:926:8: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Impl/LandingIndexed.lean:930:35: This simp argument is unused:\n  TreeMap.getElem?_emptyc\n\nHint: Omit it from the simp argument list.\n  [apply] simp [IState.init, State.init]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/LandingIndexed.lean:932:23: This simp argument is unused:\n  TreeMap.getElem?_emptyc\n\nHint: Omit it from the simp argument list.\n  [apply] simp [IState.init] at hx\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/LandingIndexed.lean:947:19: `if_true` has been deprecated: Use `ite_true` instead\nwarning: Mochi/Impl/LandingIndexed.lean:949:37: `if_false` has been deprecated: Use `ite_false` instead\nwarning: Mochi/Impl/LandingIndexed.lean:962:10: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Impl/LandingIndexed.lean:968:10: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Impl/LandingIndexed.lean:972:29: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Impl/LandingIndexed.lean:980:10: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Impl/LandingIndexed.lean:986:10: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Impl/LandingIndexed.lean:1023:59: `if_false` has been deprecated: Use `ite_false` instead\nwarning: Mochi/Impl/LandingIndexed.lean:1031:51: `if_false` has been deprecated: Use `ite_false` instead\nwarning: Mochi/Impl/LandingIndexed.lean:1047:36: `if_true` has been deprecated: Use `ite_true` instead\nwarning: Mochi/Impl/LandingIndexed.lean:1049:52: `if_false` has been deprecated: Use `ite_false` instead\nwarning: Mochi/Impl/LandingIndexed.lean:1080:10: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Impl/LandingIndexed.lean:1084:10: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Impl/LandingIndexed.lean:1087:29: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Impl/LandingIndexed.lean:1095:10: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Impl/LandingIndexed.lean:1105:49: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Impl/LandingIndexed.lean:1116:10: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Impl/LandingIndexed.lean:1123:12: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Impl/LandingIndexed.lean:1126:12: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Impl/LandingIndexed.lean:1131:10: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Impl/LandingIndexed.lean:1132:10: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Impl/LandingIndexed.lean:1042:31: This simp argument is unused:\n  val_pure\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [val_bind, val_op, conflictC_val, stale_eq H I hc hdeps hn, H.content]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/LandingIndexed.lean:1153:59: `if_false` has been deprecated: Use `ite_false` instead\nwarning: Mochi/Impl/LandingIndexed.lean:1165:36: `if_true` has been deprecated: Use `ite_true` instead\nwarning: Mochi/Impl/LandingIndexed.lean:1167:52: `if_false` has been deprecated: Use `ite_false` instead\nwarning: Mochi/Impl/LandingIndexed.lean:1175:10: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Impl/LandingIndexed.lean:1179:10: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Impl/LandingIndexed.lean:1182:29: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Impl/LandingIndexed.lean:1146:5: Variable name `I` is not explicitly referenced.\n\nHint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:\n  [apply] _I\n\nNote: This linter can be disabled with `set_option linter.unusedVariables false`\nwarning: Mochi/Impl/LandingIndexed.lean:1204:18: `if_true` has been deprecated: Use `ite_true` instead\nwarning: Mochi/Impl/LandingIndexed.lean:1205:18: `if_false` has been deprecated: Use `ite_false` instead\nwarning: Mochi/Impl/LandingIndexed.lean:1268:53: `if_false` has been deprecated: Use `ite_false` instead\nwarning: Mochi/Impl/LandingIndexed.lean:1271:19: `if_true` has been deprecated: Use `ite_true` instead\nwarning: Mochi/Impl/LandingIndexed.lean:1272:37: `if_false` has been deprecated: Use `ite_false` instead\nwarning: Mochi/Impl/LandingIndexed.lean:1290:54: `if_false` has been deprecated: Use `ite_false` instead\nwarning: Mochi/Impl/LandingIndexed.lean:1293:35: `if_true` has been deprecated: Use `ite_true` instead\nwarning: Mochi/Impl/LandingIndexed.lean:1268:81: This simp argument is unused:\n  val_bind\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [hc0, Bool.not_true, Bool.false_eq_true, if_false, ops_bind, ops_op, val_op, hfind]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/LandingIndexed.lean:1272:57: This simp argument is unused:\n  val_bind\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [hn, Bool.false_eq_true, if_false, ops_bind]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/LandingIndexed.lean:1288:31: This simp argument is unused:\n  val_bind\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [ops_bind, ops_op, val_op]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/LandingIndexed.lean:1290:82: This simp argument is unused:\n  val_bind\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [hg, Bool.not_true, Bool.false_eq_true, if_false, ops_bind, ops_op, val_op, ops_pure, bump_ops]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/LandingIndexed.lean:1353:53: `if_false` has been deprecated: Use `ite_false` instead\nwarning: Mochi/Impl/LandingIndexed.lean:1353:81: This simp argument is unused:\n  val_bind\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [hc0, Bool.not_true, Bool.false_eq_true, if_false, ops_bind, ops_op, val_op]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/LandingIndexed.lean:1366:18: `if_false` has been deprecated: Use `ite_false` instead\n\u26a0 [132/192] Replayed Mochi.Impl.Agent.Backend\nwarning: Mochi/Impl/Agent/Backend.lean:140:8: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Impl/Agent/Backend.lean:140:31: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Impl/Agent/Backend.lean:141:8: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Impl/Agent/Backend.lean:141:46: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Impl/Agent/Backend.lean:170:8: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Impl/Agent/Backend.lean:172:8: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Impl/Agent/Backend.lean:239:41: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Impl/Agent/Backend.lean:261:12: This simp argument is unused:\n  TreeMap.getElem?_emptyc\n\nHint: Omit it from the simp argument list.\n  [apply] simp at h\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\n\u26a0 [135/192] Replayed Mochi.Impl.Agent.Engine\nwarning: Mochi/Impl/Agent/Engine.lean:306:8: `if_pos` has been deprecated: Use `ite_eq_left` instead\n\u26a0 [136/192] Replayed Mochi.Impl.Agent.Dropped\nwarning: Mochi/Impl/Agent/Dropped.lean:151:8: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Impl/Agent/Dropped.lean:325:6: `if_neg` has been deprecated: Use `ite_eq_right` instead\n\u26a0 [142/192] Replayed Mochi.Search.Proof.Prov\nwarning: Mochi/Search/Proof/Prov.lean:29:54: `if_false` has been deprecated: Use `ite_false` instead\nwarning: Mochi/Search/Proof/Prov.lean:25:18: This simp argument is unused:\n  hv\n\nHint: Omit it from the simp argument list.\n  [apply] simp [hm]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Search/Proof/Prov.lean:27:18: This simp argument is unused:\n  this\n\nHint: Omit it from the simp argument list.\n  [apply] simp [hm]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Search/Proof/Prov.lean:39:21: `if_true` has been deprecated: Use `ite_true` instead\nwarning: Mochi/Search/Proof/Prov.lean:41:21: `if_false` has been deprecated: Use `ite_false` instead\nwarning: Mochi/Search/Proof/Prov.lean:59:54: `if_false` has been deprecated: Use `ite_false` instead\nwarning: Mochi/Search/Proof/Prov.lean:56:18: This simp argument is unused:\n  hv\n\nHint: Omit it from the simp argument list.\n  [apply] simp [hm]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Search/Proof/Prov.lean:57:18: This simp argument is unused:\n  Std.HashMap.getElem?_eq_none hm\n\nHint: Omit it from the simp argument list.\n  [apply] simp [hm]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Search/Proof/Prov.lean:63:39: This simp argument is unused:\n  show ({ } : ProvIx).prov = { } from rfl\n\nHint: Omit it from the simp argument list.\n  [apply] simp\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Search/Proof/Prov.lean:67:39: This simp argument is unused:\n  show ({ } : ProvIx).info = { } from rfl\n\nHint: Omit it from the simp argument list.\n  [apply] simp\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\n\u26a0 [144/192] Replayed Mochi.Search.Proof.Decls\nwarning: Mochi/Search/Proof/Decls.lean:45:37: `if_true` has been deprecated: Use `ite_true` instead\nwarning: Mochi/Search/Proof/Decls.lean:56:25: `if_false` has been deprecated: Use `ite_false` instead\nwarning: Mochi/Search/Proof/Decls.lean:56:25: This simp argument is unused:\n  if_false\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [this]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Search/Proof/Decls.lean:195:10: `if_neg` has been deprecated: Use `ite_eq_right` instead\n\u26a0 [145/192] Replayed Mochi.Search.Proof\nwarning: Mochi/Search/Proof.lean:224:24: This simp argument is unused:\n  bind\n\nHint: Omit it from the simp argument list.\n  [apply] simp [ho, Except.bind, throw, throwThe, MonadExceptOf.throw] at h\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Search/Proof.lean:224:30: This simp argument is unused:\n  Except.bind\n\nHint: Omit it from the simp argument list.\n  [apply] simp [ho, bind, throw, throwThe, MonadExceptOf.throw] at h\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Search/Proof.lean:227:30: This simp argument is unused:\n  bind\n\nHint: Omit it from the simp argument list.\n  [apply] simp [ho, hs, Except.bind, throw, throwThe, MonadExceptOf.throw] at h\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Search/Proof.lean:227:36: This simp argument is unused:\n  Except.bind\n\nHint: Omit it from the simp argument list.\n  [apply] simp [ho, hs, bind, throw, throwThe, MonadExceptOf.throw] at h\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Search/Proof.lean:229:27: This simp argument is unused:\n  bind\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [ho, hs, Except.bind, pure, Except.pure, Except.ok.injEq] at h\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Search/Proof.lean:229:33: This simp argument is unused:\n  Except.bind\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [ho, hs, bind, pure, Except.pure, Except.ok.injEq] at h\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Search/Proof.lean:238:24: This simp argument is unused:\n  bind\n\nHint: Omit it from the simp argument list.\n  [apply] simp [hs, Except.bind, throw, throwThe, MonadExceptOf.throw] at h\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Search/Proof.lean:238:30: This simp argument is unused:\n  Except.bind\n\nHint: Omit it from the simp argument list.\n  [apply] simp [hs, bind, throw, throwThe, MonadExceptOf.throw] at h\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Search/Proof.lean:240:21: This simp argument is unused:\n  bind\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [hs, Except.bind, pure, Except.pure, Except.ok.injEq] at h\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Search/Proof.lean:240:27: This simp argument is unused:\n  Except.bind\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [hs, bind, pure, Except.pure, Except.ok.injEq] at h\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Search/Proof.lean:286:32: This simp argument is unused:\n  pure\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [bind, Except.bind, Except.pure]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Search/Proof.lean:286:38: This simp argument is unused:\n  Except.pure\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [bind, Except.bind, pure]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\n\u26a0 [146/192] Replayed Mochi.Impl.Agent.Queue\nwarning: Mochi/Impl/Agent/Queue.lean:111:52: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Impl/Agent/Queue.lean:120:6: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Impl/Agent/Queue.lean:120:19: `if_pos` has been deprecated: Use `ite_eq_left` instead\n\u26a0 [148/192] Replayed Mochi.Impl.Agent.Decls\nwarning: Mochi/Impl/Agent/Decls.lean:118:5: Variable name `hids` is not explicitly referenced.\n\nHint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:\n  [apply] _hids\n\nNote: This linter can be disabled with `set_option linter.unusedVariables false`\nwarning: Mochi/Impl/Agent/Decls.lean:118:35: Variable name `hc` is not explicitly referenced.\n\nHint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:\n  [apply] _hc\n\nNote: This linter can be disabled with `set_option linter.unusedVariables false`\nwarning: Mochi/Impl/Agent/Decls.lean:284:4: try 'simp' instead of 'simpa'\n\nNote: This linter can be disabled with `set_option linter.unnecessarySimpa false`\nwarning: Mochi/Impl/Agent/Decls.lean:307:6: This simp argument is unused:\n  List.map_map\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [List.getD_cons_zero, Function.comp_def, Nat.succ_eq_add_one, List.getD_cons_succ]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\n\u26a0 [150/192] Replayed Mochi.Facts.Graph\nwarning: Mochi/Facts/Graph.lean:192:24: This simp argument is unused:\n  ite_false\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [hne]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\n\u26a0 [152/192] Replayed Mochi.Facts.Proof.Graph\nwarning: Mochi/Facts/Proof/Graph.lean:280:15: `if_neg` has been deprecated: Use `ite_eq_right` instead\n\u26a0 [153/192] Replayed Mochi.Facts.Modules\nwarning: Mochi/Facts/Modules.lean:166:13: This simp argument is unused:\n  List.all_eq_true\n\nHint: Omit it from the simp argument list.\n  [apply] simp only at this\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\n\u26a0 [154/192] Replayed Mochi.Facts.Incr\nwarning: Mochi/Facts/Incr.lean:66:52: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Facts/Incr.lean:64:15: This simp argument is unused:\n  ifaceAt\n\nHint: Omit it from the simp argument list.\n  [apply] simp [h]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Facts/Incr.lean:66:52: This simp argument is unused:\n  if_neg h\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [h', Bool.false_eq_true, ite_false]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Facts/Incr.lean:97:12: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Facts/Incr.lean:104:18: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Facts/Incr.lean:105:12: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Facts/Incr.lean:111:22: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Facts/Incr.lean:113:22: `if_neg` has been deprecated: Use `ite_eq_right` instead\n\u26a0 [161/192] Replayed Mochi.Impl.Agent.ReachF\nwarning: Mochi/Impl/Agent/ReachF.lean:31:35: `if_true` has been deprecated: Use `ite_true` instead\nwarning: Mochi/Impl/Agent/ReachF.lean:33:41: `if_false` has been deprecated: Use `ite_false` instead\nwarning: Mochi/Impl/Agent/ReachF.lean:103:10: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Impl/Agent/ReachF.lean:119:10: `if_neg` has been deprecated: Use `ite_eq_right` instead\n\u26a0 [163/192] Replayed Mochi.Impl.Agent.Cli\ninfo: Mochi/Impl/Agent/Cli.lean:474:0: 'Mochi.Impl.Agent.reportJ_eq_early' depends on axioms: [propext, Classical.choice, Quot.sound]\ninfo: Mochi/Impl/Agent/Cli.lean:475:0: 'Mochi.Impl.Agent.landEvents_eq_early' depends on axioms: [propext, Classical.choice, Quot.sound]\nwarning: Mochi/Impl/Agent/Cli.lean:856:13: This simp argument is unused:\n  srcWith_eq\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [conflictFilesOn_eq, conflictFilesLenientOn_eq, landingItemOn_eq]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Agent/Cli.lean:856:25: This simp argument is unused:\n  conflictFilesOn_eq\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [srcWith_eq, conflictFilesLenientOn_eq, landingItemOn_eq]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Agent/Cli.lean:856:45: This simp argument is unused:\n  conflictFilesLenientOn_eq\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [srcWith_eq, conflictFilesOn_eq, landingItemOn_eq]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Agent/Cli.lean:856:72: This simp argument is unused:\n  landingItemOn_eq\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [srcWith_eq, conflictFilesOn_eq, conflictFilesLenientOn_eq]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Agent/Cli.lean:1523:40: This simp argument is unused:\n  List.filterMap_cons\n\nHint: Omit it from the simp argument list.\n  [apply] simp [Disk.perform, appendedTo, this, List.append_assoc]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Agent/Cli.lean:1527:42: This simp argument is unused:\n  List.filterMap_cons\n\nHint: Omit it from the simp argument list.\n  [apply] simp [Disk.perform, appendedTo, this, List.append_assoc]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Agent/Cli.lean:1528:42: This simp argument is unused:\n  List.filterMap_cons\n\nHint: Omit it from the simp argument list.\n  [apply] simp [Disk.perform, appendedTo, ho, hl]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Agent/Cli.lean:1530:43: This simp argument is unused:\n  List.filterMap_cons\n\nHint: Omit it from the simp argument list.\n  [apply] simp [Disk.perform, appendedTo]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Agent/Cli.lean:1594:82: Variable name `dir` is not explicitly referenced.\n\nHint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:\n  [apply] _dir\n\nNote: This linter can be disabled with `set_option linter.unusedVariables false`\nwarning: Mochi/Impl/Agent/Cli.lean:2231:75: This simp argument is unused:\n  h\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [Option.map_some, Option.map_none]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Agent/Cli.lean:2241:10: This simp argument is unused:\n  h\n\nHint: Omit it from the simp argument list.\n  [apply] simp\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\n\u26a0 [164/192] Replayed Mochi.Impl.Fast.ByteLines\nwarning: Mochi/Impl/Fast/ByteLines.lean:43:35: `if_true` has been deprecated: Use `ite_true` instead\nwarning: Mochi/Impl/Fast/ByteLines.lean:50:41: `if_false` has been deprecated: Use `ite_false` instead\nwarning: Mochi/Impl/Fast/ByteLines.lean:54:36: try 'simp' instead of 'simpa'\n\nNote: This linter can be disabled with `set_option linter.unnecessarySimpa false`\n\u26a0 [169/192] Replayed Mochi.Impl.Agent.FastReport\nwarning: Mochi/Impl/Agent/FastReport.lean:53:8: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Impl/Agent/FastReport.lean:53:25: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Impl/Agent/FastReport.lean:54:8: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Impl/Agent/FastReport.lean:54:40: `if_neg` has been deprecated: Use `ite_eq_right` instead\n\u26a0 [178/192] Replayed Mochi.Hot.ReplyH\nwarning: Mochi/Hot/ReplyH.lean:171:14: This simp argument is unused:\n  List.filter_cons\n\nHint: Omit it from the simp argument list.\n  [apply] simp [hP, ih]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\n\u26a0 [180/192] Replayed Mochi.Impl.Agent.CliProof\nwarning: Mochi/Impl/Agent/CliProof.lean:180:15: This simp argument is unused:\n  reportLines_all\n\nHint: Omit it from the simp argument list.\n  [apply] simp [landEvents_all, hxe]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Agent/CliProof.lean:180:32: This simp argument is unused:\n  landEvents_all\n\nHint: Omit it from the simp argument list.\n  [apply] simp [reportLines_all, hxe]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Agent/CliProof.lean:180:48: This simp argument is unused:\n  hxe\n\nHint: Omit it from the simp argument list.\n  [apply] simp [reportLines_all, landEvents_all]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Agent/CliProof.lean:181:15: This simp argument is unused:\n  reportLines_all\n\nHint: Omit it from the simp argument list.\n  [apply] simp [landEvents_all, hxe, List.all_map, Function.comp_def]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Agent/CliProof.lean:181:32: This simp argument is unused:\n  landEvents_all\n\nHint: Omit it from the simp argument list.\n  [apply] simp [reportLines_all, hxe, List.all_map, Function.comp_def]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Agent/CliProof.lean:181:48: This simp argument is unused:\n  hxe\n\nHint: Omit it from the simp argument list.\n  [apply] simp [reportLines_all, landEvents_all, List.all_map, Function.comp_def]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Agent/CliProof.lean:181:53: This simp argument is unused:\n  List.all_map\n\nHint: Omit it from the simp argument list.\n  [apply] simp [reportLines_all, landEvents_all, hxe, Function.comp_def]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Agent/CliProof.lean:182:58: This simp argument is unused:\n  hxe\n\nHint: Omit it from the simp argument list.\n  [apply] simp [reportLines_all, landEvents_all, List.all_map, Function.comp_def]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Agent/CliProof.lean:184:35: This simp argument is unused:\n  reportLines_all\n\nHint: Omit it from the simp argument list.\n  [apply] simp [landEvents_all, hxe, hx, List.all_map, Function.comp_def]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Agent/CliProof.lean:184:68: This simp argument is unused:\n  hxe\n\nHint: Omit it from the simp argument list.\n  [apply] simp [reportLines_all, landEvents_all, hx, List.all_map, Function.comp_def]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Agent/CliProof.lean:184:77: This simp argument is unused:\n  List.all_map\n\nHint: Omit it from the simp argument list.\n  [apply] simp [reportLines_all, landEvents_all, hxe, hx, Function.comp_def]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Agent/CliProof.lean:184:91: This simp argument is unused:\n  Function.comp_def\n\nHint: Omit it from the simp argument list.\n  [apply] simp [reportLines_all, landEvents_all, hxe, hx, List.all_map]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Agent/CliProof.lean:244:52: This simp argument is unused:\n  hs\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [List.all_append, hev, Bool.true_and, Bool.and_true]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Agent/CliProof.lean:244:56: This simp argument is unused:\n  Bool.and_true\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [List.all_append, hev, Bool.true_and, hs]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: Mochi/Impl/Agent/CliProof.lean:326:8: Variable name `fd` is not explicitly referenced.\n\nHint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:\n  [apply] _fd\n\nNote: This linter can be disabled with `set_option linter.unusedVariables false`\nwarning: Mochi/Impl/Agent/CliProof.lean:327:18: Variable name `fd` is not explicitly referenced.\n\nHint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:\n  [apply] _fd\n\nNote: This linter can be disabled with `set_option linter.unusedVariables false`\nwarning: Mochi/Impl/Agent/CliProof.lean:327:22: Variable name `rd` is not explicitly referenced.\n\nHint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:\n  [apply] _rd\n\nNote: This linter can be disabled with `set_option linter.unusedVariables false`\nwarning: Mochi/Impl/Agent/CliProof.lean:593:8: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Impl/Agent/CliProof.lean:594:6: `if_neg` has been deprecated: Use `ite_eq_right` instead\nwarning: Mochi/Impl/Agent/CliProof.lean:600:10: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Impl/Agent/CliProof.lean:601:8: `if_neg` has been deprecated: Use `ite_eq_right` instead\n\u26a0 [185/192] Replayed Mochi.Hot.ReplyF\nwarning: Mochi/Hot/ReplyF.lean:53:28: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Hot/ReplyF.lean:53:57: `if_pos` has been deprecated: Use `ite_eq_left` instead\nwarning: Mochi/Hot/ReplyF.lean:61:37: `if_false` has been deprecated: Use `ite_false` instead\nwarning: Mochi/Hot/ReplyF.lean:132:37: `if_false` has been deprecated: Use `ite_false` instead\nwarning: Mochi/Hot/ReplyF.lean:133:17: `if_true` has been deprecated: Use `ite_true` instead\nwarning: Mochi/Hot/ReplyF.lean:183:39: `if_true` has been deprecated: Use `ite_true` instead\n\u2139 [186/192] Replayed Mochi.Hot.SpanCached\ninfo: Mochi/Hot/SpanCached.lean:57:0: 'Mochi.Impl.Agent.spanOps_eq' depends on axioms: [propext, Classical.choice, Quot.sound]\ninfo: Mochi/Hot/SpanCached.lean:58:0: 'Mochi.Impl.Agent.spanTabCached_eq' depends on axioms: [propext, Classical.choice, Quot.sound]\ninfo: Mochi/Hot/SpanCached.lean:59:0: 'Mochi.Impl.Agent.spanTabF_eq_cached' depends on axioms: [propext, Classical.choice, Quot.sound]\n\u2139 [192/192] Built Mochi.Hot.FlatCleanTab (577ms)\ninfo: Mochi/Hot/FlatCleanTab.lean:44:0: 'Mochi.Impl.Agent.headFileCleanTab_eq' depends on axioms: [propext, Classical.choice, Quot.sound]\ninfo: Mochi/Hot/FlatCleanTab.lean:45:0: 'Mochi.Impl.Agent.headFileCleanTab_hit' depends on axioms: [propext, Classical.choice, Quot.sound]\nBuild completed successfully (192 jobs).\n",
+    "default_build": "Build completed successfully (613 jobs).",
+    "native_build": "Build completed successfully (1202 jobs)."
+  },
+  "runtime_scope": "The new adapter is a pure handoff; no daemon calls it yet. The native executable is byte-identical to the prior fully gated binary and the baseline1152 build. This task measures that exact program on a fresh production snapshot. Existing ten runtime suites and footcheck_p5 mismatches 0 remain recorded in coord/C31-G7-flat-boot-evidence.json; they are not new runs.",
+  "assumptions": "headFileCleanTab_eq assumes existing st.Inv and TabIFor st tab. No completeness or health of a persisted flat table is assumed; missing entries and nonmatching heads use the unchanged headClean. Both new proofs depend only on propext, Classical.choice, Quot.sound. No old function, theorem statement or spec definition is changed."
+}
