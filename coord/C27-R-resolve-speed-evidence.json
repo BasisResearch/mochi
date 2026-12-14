@@ -1,0 +1,1406 @@
+{
+  "source_head": 1267,
+  "data_head": 1237,
+  "provenance": "Locally rebuilt frozen ELFs; production Mochi history pulled1233 plus real native two-author private edits. Loaded paired controls1253. Final mapped1267 includes peer P3 admission and preserves peer QueueBytes/flat-prefix changes. Not published-binary or full Cove-matrix results.",
+  "profile_before": {
+    "selected_preflight_s": 3.312,
+    "callback_s": 3.584,
+    "complete_reply_includes_callback_s": 5.302,
+    "retry_s": 2.586,
+    "graph_reads_s": 2.283,
+    "snapshot_s": 1.492,
+    "report_s": 0.481,
+    "scenes_s": 0.55,
+    "p4_s": 0.441
+  },
+  "loaded_pairs1253": {
+    "source_head": 1253,
+    "mode": "loaded",
+    "provenance": "Locally rebuilt frozen ELFs. Production history pulled at source head; real two-author private conflict and native client request. No production writes.",
+    "fixture": {
+      "ids": [
+        "F1717547",
+        "L1076",
+        "L1090",
+        "L1236"
+      ],
+      "source_head": 1233,
+      "seed_change": 1234,
+      "conflicting_change": 1236,
+      "files": 2617,
+      "data_main": 1237
+    },
+    "binaries": {
+      "before": "f99cf655a1c59f73b666a032acc5f606bbfef5814def87755bd08d4ad437b9fe",
+      "after": "ef30020ab4e5c676ac5dd4dda4568236ee9b9a35264af5099f0c83da8268b98d"
+    },
+    "seed": {
+      "objects": "370b8111559a0a6ed57ccacd0d484d3f57d4eaf02ee118521c27545b6e986ee8",
+      "log": "b3429524b10c36ba47021402a1d446e469adeff599ccc484fb79076eaa58970b"
+    },
+    "request": "b7d4ac913c9e1a106405f3cd70d5ad0a15b3ecb3e02b81776e971f02e194bb29",
+    "flags": "ce293969a2443570f921a2907ac5d1b69e9330da015ee61144e16f722a947b56",
+    "order": [
+      "1-before",
+      "1-after",
+      "2-after",
+      "2-before",
+      "3-before",
+      "3-after",
+      "4-after",
+      "4-before",
+      "5-before",
+      "5-after"
+    ],
+    "runs": [
+      {
+        "pair": 1,
+        "arm": "before",
+        "http_s": 33.81258998811245,
+        "plan_s": 30.978,
+        "boot_s": 75.01484791375697,
+        "peak_individual_rss_kib": 6281212,
+        "sampled_peak_individual_rss_kib": 6283148,
+        "receipt": {
+          "ok": true,
+          "change": 1238,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0,
+          "resolved": [
+            "F1717547",
+            "L1076",
+            "L1090",
+            "L1236"
+          ],
+          "open": []
+        },
+        "signatures": {
+          "reply": "3dddc5ad4b8618c496b26df8e08ea0da82a7ec7327e9f4efc540f3721805f894",
+          "flags": "42b086de3b9826d73326f2ad723f6f3e87e407dcb904e0b349c15da1701e3ddb",
+          "objects": "e2df7acd0bd85f569e92e26633677ccd0da635fae49ab6f87750066c9f4c59ce",
+          "log": "38ce823242a1744e2e96d7ca32cf4d7694608df573a35ecd180d905adec681e7"
+        },
+        "journal": [
+          "mochid: attempt kind=agent:resolve ws=resolve-bob gen=0 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=30978 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+          "mochid: request id=0 kind=agent:resolve ws=resolve-bob ms=32607 rss_start_mb=5521 peak_mb=5681 grow_mb=159 concurrent=1 path=hot queue_ms=30992 plan_ms=30978 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+        ],
+        "directory": "/tmp/c27-resolve-speed-five1253/1-before"
+      },
+      {
+        "pair": 1,
+        "arm": "after",
+        "http_s": 32.5457800780423,
+        "plan_s": 29.73,
+        "boot_s": 71.40947986207902,
+        "peak_individual_rss_kib": 6255836,
+        "sampled_peak_individual_rss_kib": 6258628,
+        "receipt": {
+          "ok": true,
+          "change": 1238,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0,
+          "resolved": [
+            "F1717547",
+            "L1076",
+            "L1090",
+            "L1236"
+          ],
+          "open": []
+        },
+        "signatures": {
+          "reply": "3dddc5ad4b8618c496b26df8e08ea0da82a7ec7327e9f4efc540f3721805f894",
+          "flags": "42b086de3b9826d73326f2ad723f6f3e87e407dcb904e0b349c15da1701e3ddb",
+          "objects": "e2df7acd0bd85f569e92e26633677ccd0da635fae49ab6f87750066c9f4c59ce",
+          "log": "38ce823242a1744e2e96d7ca32cf4d7694608df573a35ecd180d905adec681e7"
+        },
+        "journal": [
+          "mochid: attempt kind=agent:resolve ws=resolve-bob gen=0 gate_ms=1 rows_ms=0 prep_ms=0 plan_ms=29729 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+          "mochid: request id=0 kind=agent:resolve ws=resolve-bob ms=31069 rss_start_mb=5529 peak_mb=5684 grow_mb=155 concurrent=1 path=hot queue_ms=29740 plan_ms=29730 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+        ],
+        "directory": "/tmp/c27-resolve-speed-five1253/1-after"
+      },
+      {
+        "pair": 2,
+        "arm": "after",
+        "http_s": 24.051045938394964,
+        "plan_s": 21.937,
+        "boot_s": 64.4621816300787,
+        "peak_individual_rss_kib": 6266640,
+        "sampled_peak_individual_rss_kib": 6268804,
+        "receipt": {
+          "ok": true,
+          "change": 1238,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0,
+          "resolved": [
+            "F1717547",
+            "L1076",
+            "L1090",
+            "L1236"
+          ],
+          "open": []
+        },
+        "signatures": {
+          "reply": "3dddc5ad4b8618c496b26df8e08ea0da82a7ec7327e9f4efc540f3721805f894",
+          "flags": "42b086de3b9826d73326f2ad723f6f3e87e407dcb904e0b349c15da1701e3ddb",
+          "objects": "e2df7acd0bd85f569e92e26633677ccd0da635fae49ab6f87750066c9f4c59ce",
+          "log": "38ce823242a1744e2e96d7ca32cf4d7694608df573a35ecd180d905adec681e7"
+        },
+        "journal": [
+          "mochid: attempt kind=agent:resolve ws=resolve-bob gen=0 gate_ms=1 rows_ms=0 prep_ms=0 plan_ms=21936 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+          "mochid: request id=0 kind=agent:resolve ws=resolve-bob ms=22778 rss_start_mb=5525 peak_mb=5702 grow_mb=177 concurrent=1 path=hot queue_ms=21946 plan_ms=21937 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+        ],
+        "directory": "/tmp/c27-resolve-speed-five1253/2-after"
+      },
+      {
+        "pair": 2,
+        "arm": "before",
+        "http_s": 24.728832357097417,
+        "plan_s": 22.89,
+        "boot_s": 51.73720246599987,
+        "peak_individual_rss_kib": 6305584,
+        "sampled_peak_individual_rss_kib": 6307348,
+        "receipt": {
+          "ok": true,
+          "change": 1238,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0,
+          "resolved": [
+            "F1717547",
+            "L1076",
+            "L1090",
+            "L1236"
+          ],
+          "open": []
+        },
+        "signatures": {
+          "reply": "3dddc5ad4b8618c496b26df8e08ea0da82a7ec7327e9f4efc540f3721805f894",
+          "flags": "42b086de3b9826d73326f2ad723f6f3e87e407dcb904e0b349c15da1701e3ddb",
+          "objects": "e2df7acd0bd85f569e92e26633677ccd0da635fae49ab6f87750066c9f4c59ce",
+          "log": "38ce823242a1744e2e96d7ca32cf4d7694608df573a35ecd180d905adec681e7"
+        },
+        "journal": [
+          "mochid: attempt kind=agent:resolve ws=resolve-bob gen=0 gate_ms=1 rows_ms=0 prep_ms=0 plan_ms=22889 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+          "mochid: request id=0 kind=agent:resolve ws=resolve-bob ms=23672 rss_start_mb=5533 peak_mb=5702 grow_mb=168 concurrent=1 path=hot queue_ms=22894 plan_ms=22890 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+        ],
+        "directory": "/tmp/c27-resolve-speed-five1253/2-before"
+      },
+      {
+        "pair": 3,
+        "arm": "before",
+        "http_s": 31.081683220807463,
+        "plan_s": 29.038,
+        "boot_s": 44.41918196808547,
+        "peak_individual_rss_kib": 6332756,
+        "sampled_peak_individual_rss_kib": 6335516,
+        "receipt": {
+          "ok": true,
+          "change": 1238,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0,
+          "resolved": [
+            "F1717547",
+            "L1076",
+            "L1090",
+            "L1236"
+          ],
+          "open": []
+        },
+        "signatures": {
+          "reply": "3dddc5ad4b8618c496b26df8e08ea0da82a7ec7327e9f4efc540f3721805f894",
+          "flags": "42b086de3b9826d73326f2ad723f6f3e87e407dcb904e0b349c15da1701e3ddb",
+          "objects": "e2df7acd0bd85f569e92e26633677ccd0da635fae49ab6f87750066c9f4c59ce",
+          "log": "38ce823242a1744e2e96d7ca32cf4d7694608df573a35ecd180d905adec681e7"
+        },
+        "journal": [
+          "mochid: attempt kind=agent:resolve ws=resolve-bob gen=0 gate_ms=1 rows_ms=0 prep_ms=0 plan_ms=29037 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+          "mochid: request id=0 kind=agent:resolve ws=resolve-bob ms=29876 rss_start_mb=5568 peak_mb=5736 grow_mb=168 concurrent=1 path=hot queue_ms=29050 plan_ms=29038 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+        ],
+        "directory": "/tmp/c27-resolve-speed-five1253/3-before"
+      },
+      {
+        "pair": 3,
+        "arm": "after",
+        "http_s": 22.81022500200197,
+        "plan_s": 20.811,
+        "boot_s": 53.35308464290574,
+        "peak_individual_rss_kib": 6279596,
+        "sampled_peak_individual_rss_kib": 6279596,
+        "receipt": {
+          "ok": true,
+          "change": 1238,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0,
+          "resolved": [
+            "F1717547",
+            "L1076",
+            "L1090",
+            "L1236"
+          ],
+          "open": []
+        },
+        "signatures": {
+          "reply": "3dddc5ad4b8618c496b26df8e08ea0da82a7ec7327e9f4efc540f3721805f894",
+          "flags": "42b086de3b9826d73326f2ad723f6f3e87e407dcb904e0b349c15da1701e3ddb",
+          "objects": "e2df7acd0bd85f569e92e26633677ccd0da635fae49ab6f87750066c9f4c59ce",
+          "log": "38ce823242a1744e2e96d7ca32cf4d7694608df573a35ecd180d905adec681e7"
+        },
+        "journal": [
+          "mochid: attempt kind=agent:resolve ws=resolve-bob gen=0 gate_ms=1 rows_ms=0 prep_ms=0 plan_ms=20810 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+          "mochid: request id=0 kind=agent:resolve ws=resolve-bob ms=21561 rss_start_mb=5544 peak_mb=5712 grow_mb=168 concurrent=1 path=hot queue_ms=20815 plan_ms=20811 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+        ],
+        "directory": "/tmp/c27-resolve-speed-five1253/3-after"
+      },
+      {
+        "pair": 4,
+        "arm": "after",
+        "http_s": 24.434784181881696,
+        "plan_s": 22.117,
+        "boot_s": 53.83640107093379,
+        "peak_individual_rss_kib": 6251208,
+        "sampled_peak_individual_rss_kib": 6253988,
+        "receipt": {
+          "ok": true,
+          "change": 1238,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0,
+          "resolved": [
+            "F1717547",
+            "L1076",
+            "L1090",
+            "L1236"
+          ],
+          "open": []
+        },
+        "signatures": {
+          "reply": "3dddc5ad4b8618c496b26df8e08ea0da82a7ec7327e9f4efc540f3721805f894",
+          "flags": "42b086de3b9826d73326f2ad723f6f3e87e407dcb904e0b349c15da1701e3ddb",
+          "objects": "e2df7acd0bd85f569e92e26633677ccd0da635fae49ab6f87750066c9f4c59ce",
+          "log": "38ce823242a1744e2e96d7ca32cf4d7694608df573a35ecd180d905adec681e7"
+        },
+        "journal": [
+          "mochid: attempt kind=agent:resolve ws=resolve-bob gen=0 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=22117 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+          "mochid: request id=0 kind=agent:resolve ws=resolve-bob ms=23280 rss_start_mb=5522 peak_mb=5688 grow_mb=166 concurrent=1 path=hot queue_ms=22125 plan_ms=22117 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+        ],
+        "directory": "/tmp/c27-resolve-speed-five1253/4-after"
+      },
+      {
+        "pair": 4,
+        "arm": "before",
+        "http_s": 26.21024277433753,
+        "plan_s": 24.534,
+        "boot_s": 53.33418196439743,
+        "peak_individual_rss_kib": 6322992,
+        "sampled_peak_individual_rss_kib": 6325244,
+        "receipt": {
+          "ok": true,
+          "change": 1238,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0,
+          "resolved": [
+            "F1717547",
+            "L1076",
+            "L1090",
+            "L1236"
+          ],
+          "open": []
+        },
+        "signatures": {
+          "reply": "3dddc5ad4b8618c496b26df8e08ea0da82a7ec7327e9f4efc540f3721805f894",
+          "flags": "42b086de3b9826d73326f2ad723f6f3e87e407dcb904e0b349c15da1701e3ddb",
+          "objects": "e2df7acd0bd85f569e92e26633677ccd0da635fae49ab6f87750066c9f4c59ce",
+          "log": "38ce823242a1744e2e96d7ca32cf4d7694608df573a35ecd180d905adec681e7"
+        },
+        "journal": [
+          "mochid: attempt kind=agent:resolve ws=resolve-bob gen=0 gate_ms=1 rows_ms=0 prep_ms=0 plan_ms=24533 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+          "mochid: request id=0 kind=agent:resolve ws=resolve-bob ms=25311 rss_start_mb=5626 peak_mb=5739 grow_mb=112 concurrent=1 path=hot queue_ms=24542 plan_ms=24534 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+        ],
+        "directory": "/tmp/c27-resolve-speed-five1253/4-before"
+      },
+      {
+        "pair": 5,
+        "arm": "before",
+        "http_s": 25.864989812020212,
+        "plan_s": 23.932,
+        "boot_s": 45.320694180205464,
+        "peak_individual_rss_kib": 6313940,
+        "sampled_peak_individual_rss_kib": 6316716,
+        "receipt": {
+          "ok": true,
+          "change": 1238,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0,
+          "resolved": [
+            "F1717547",
+            "L1076",
+            "L1090",
+            "L1236"
+          ],
+          "open": []
+        },
+        "signatures": {
+          "reply": "3dddc5ad4b8618c496b26df8e08ea0da82a7ec7327e9f4efc540f3721805f894",
+          "flags": "42b086de3b9826d73326f2ad723f6f3e87e407dcb904e0b349c15da1701e3ddb",
+          "objects": "e2df7acd0bd85f569e92e26633677ccd0da635fae49ab6f87750066c9f4c59ce",
+          "log": "38ce823242a1744e2e96d7ca32cf4d7694608df573a35ecd180d905adec681e7"
+        },
+        "journal": [
+          "mochid: attempt kind=agent:resolve ws=resolve-bob gen=0 gate_ms=1 rows_ms=0 prep_ms=0 plan_ms=23931 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+          "mochid: request id=0 kind=agent:resolve ws=resolve-bob ms=24690 rss_start_mb=5550 peak_mb=5717 grow_mb=166 concurrent=1 path=hot queue_ms=23942 plan_ms=23932 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+        ],
+        "directory": "/tmp/c27-resolve-speed-five1253/5-before"
+      },
+      {
+        "pair": 5,
+        "arm": "after",
+        "http_s": 27.626313087064773,
+        "plan_s": 25.257,
+        "boot_s": 54.44813622627407,
+        "peak_individual_rss_kib": 6272840,
+        "sampled_peak_individual_rss_kib": 6274400,
+        "receipt": {
+          "ok": true,
+          "change": 1238,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0,
+          "resolved": [
+            "F1717547",
+            "L1076",
+            "L1090",
+            "L1236"
+          ],
+          "open": []
+        },
+        "signatures": {
+          "reply": "3dddc5ad4b8618c496b26df8e08ea0da82a7ec7327e9f4efc540f3721805f894",
+          "flags": "42b086de3b9826d73326f2ad723f6f3e87e407dcb904e0b349c15da1701e3ddb",
+          "objects": "e2df7acd0bd85f569e92e26633677ccd0da635fae49ab6f87750066c9f4c59ce",
+          "log": "38ce823242a1744e2e96d7ca32cf4d7694608df573a35ecd180d905adec681e7"
+        },
+        "journal": [
+          "mochid: attempt kind=agent:resolve ws=resolve-bob gen=0 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=25256 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+          "mochid: request id=0 kind=agent:resolve ws=resolve-bob ms=26225 rss_start_mb=5549 peak_mb=5724 grow_mb=174 concurrent=1 path=hot queue_ms=25262 plan_ms=25257 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+        ],
+        "directory": "/tmp/c27-resolve-speed-five1253/5-after"
+      }
+    ],
+    "pairs": [
+      {
+        "pair": 1,
+        "order": [
+          "before",
+          "after"
+        ],
+        "after_over_before": {
+          "http_s": 0.9625343722407681,
+          "plan_s": 0.9597133449544838
+        }
+      },
+      {
+        "pair": 2,
+        "order": [
+          "after",
+          "before"
+        ],
+        "after_over_before": {
+          "http_s": 0.9725912485913262,
+          "plan_s": 0.9583660987330712
+        }
+      },
+      {
+        "pair": 3,
+        "order": [
+          "before",
+          "after"
+        ],
+        "after_over_before": {
+          "http_s": 0.7338799781194537,
+          "plan_s": 0.7166815896411598
+        }
+      },
+      {
+        "pair": 4,
+        "order": [
+          "after",
+          "before"
+        ],
+        "after_over_before": {
+          "http_s": 0.9322608871752158,
+          "plan_s": 0.9014836553354529
+        }
+      },
+      {
+        "pair": 5,
+        "order": [
+          "before",
+          "after"
+        ],
+        "after_over_before": {
+          "http_s": 1.0680968091557501,
+          "plan_s": 1.055365201403978
+        }
+      }
+    ],
+    "mismatches": 0,
+    "medians": {
+      "before": {
+        "http_s": 26.21024277433753,
+        "plan_s": 24.534,
+        "peak_individual_rss_kib": 6313940
+      },
+      "after": {
+        "http_s": 24.434784181881696,
+        "plan_s": 22.117,
+        "peak_individual_rss_kib": 6266640
+      }
+    }
+  },
+  "initial_loaded_pairs1233": {
+    "source_head": 1233,
+    "mode": "loaded",
+    "provenance": "Locally rebuilt frozen ELFs. Production history pulled at source head; real two-author private conflict and native client request. No production writes.",
+    "fixture": {
+      "ids": [
+        "F1717547",
+        "L1076",
+        "L1090",
+        "L1236"
+      ],
+      "source_head": 1233,
+      "seed_change": 1234,
+      "conflicting_change": 1236,
+      "files": 2617,
+      "data_main": 1237
+    },
+    "binaries": {
+      "before": "02c45b3494f8dcbda2b671408ef3f3624601676113db8da94786f1d2edec8d9b",
+      "after": "defde10d94158b0f15fc29f9115dcea6c04de104744da94366f07cf6155ca3f0"
+    },
+    "seed": {
+      "objects": "370b8111559a0a6ed57ccacd0d484d3f57d4eaf02ee118521c27545b6e986ee8",
+      "log": "b3429524b10c36ba47021402a1d446e469adeff599ccc484fb79076eaa58970b"
+    },
+    "request": "b7d4ac913c9e1a106405f3cd70d5ad0a15b3ecb3e02b81776e971f02e194bb29",
+    "flags": "ce293969a2443570f921a2907ac5d1b69e9330da015ee61144e16f722a947b56",
+    "order": [
+      "1-before",
+      "1-after",
+      "2-after",
+      "2-before",
+      "3-before",
+      "3-after",
+      "4-after",
+      "4-before",
+      "5-before",
+      "5-after"
+    ],
+    "runs": [
+      {
+        "pair": 1,
+        "arm": "before",
+        "http_s": 24.714439321309328,
+        "plan_s": 22.702,
+        "boot_s": 49.02960611786693,
+        "peak_individual_rss_kib": 6272992,
+        "sampled_peak_individual_rss_kib": 6274716,
+        "receipt": {
+          "ok": true,
+          "change": 1238,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0,
+          "resolved": [
+            "F1717547",
+            "L1076",
+            "L1090",
+            "L1236"
+          ],
+          "open": []
+        },
+        "signatures": {
+          "reply": "3dddc5ad4b8618c496b26df8e08ea0da82a7ec7327e9f4efc540f3721805f894",
+          "flags": "42b086de3b9826d73326f2ad723f6f3e87e407dcb904e0b349c15da1701e3ddb",
+          "objects": "e2df7acd0bd85f569e92e26633677ccd0da635fae49ab6f87750066c9f4c59ce",
+          "log": "38ce823242a1744e2e96d7ca32cf4d7694608df573a35ecd180d905adec681e7"
+        },
+        "journal": [
+          "mochid: attempt kind=agent:resolve ws=resolve-bob gen=0 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=22702 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+          "mochid: request id=0 kind=agent:resolve ws=resolve-bob ms=23480 rss_start_mb=5505 peak_mb=5677 grow_mb=172 concurrent=1 path=hot queue_ms=22711 plan_ms=22702 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+        ],
+        "directory": "/tmp/c27-resolve-speed-five/1-before"
+      },
+      {
+        "pair": 1,
+        "arm": "after",
+        "http_s": 26.683607338927686,
+        "plan_s": 24.61,
+        "boot_s": 43.92126927617937,
+        "peak_individual_rss_kib": 6269500,
+        "sampled_peak_individual_rss_kib": 6269500,
+        "receipt": {
+          "ok": true,
+          "change": 1238,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0,
+          "resolved": [
+            "F1717547",
+            "L1076",
+            "L1090",
+            "L1236"
+          ],
+          "open": []
+        },
+        "signatures": {
+          "reply": "3dddc5ad4b8618c496b26df8e08ea0da82a7ec7327e9f4efc540f3721805f894",
+          "flags": "42b086de3b9826d73326f2ad723f6f3e87e407dcb904e0b349c15da1701e3ddb",
+          "objects": "e2df7acd0bd85f569e92e26633677ccd0da635fae49ab6f87750066c9f4c59ce",
+          "log": "38ce823242a1744e2e96d7ca32cf4d7694608df573a35ecd180d905adec681e7"
+        },
+        "journal": [
+          "mochid: attempt kind=agent:resolve ws=resolve-bob gen=0 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=24609 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+          "mochid: request id=0 kind=agent:resolve ws=resolve-bob ms=25350 rss_start_mb=5545 peak_mb=5704 grow_mb=158 concurrent=1 path=hot queue_ms=24616 plan_ms=24610 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+        ],
+        "directory": "/tmp/c27-resolve-speed-five/1-after"
+      },
+      {
+        "pair": 2,
+        "arm": "after",
+        "http_s": 21.25398505013436,
+        "plan_s": 19.528,
+        "boot_s": 43.61333281407133,
+        "peak_individual_rss_kib": 6278952,
+        "sampled_peak_individual_rss_kib": 6280016,
+        "receipt": {
+          "ok": true,
+          "change": 1238,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0,
+          "resolved": [
+            "F1717547",
+            "L1076",
+            "L1090",
+            "L1236"
+          ],
+          "open": []
+        },
+        "signatures": {
+          "reply": "3dddc5ad4b8618c496b26df8e08ea0da82a7ec7327e9f4efc540f3721805f894",
+          "flags": "42b086de3b9826d73326f2ad723f6f3e87e407dcb904e0b349c15da1701e3ddb",
+          "objects": "e2df7acd0bd85f569e92e26633677ccd0da635fae49ab6f87750066c9f4c59ce",
+          "log": "38ce823242a1744e2e96d7ca32cf4d7694608df573a35ecd180d905adec681e7"
+        },
+        "journal": [
+          "mochid: attempt kind=agent:resolve ws=resolve-bob gen=0 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=19528 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+          "mochid: request id=0 kind=agent:resolve ws=resolve-bob ms=20274 rss_start_mb=5559 peak_mb=5707 grow_mb=147 concurrent=1 path=hot queue_ms=19540 plan_ms=19528 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+        ],
+        "directory": "/tmp/c27-resolve-speed-five/2-after"
+      },
+      {
+        "pair": 2,
+        "arm": "before",
+        "http_s": 27.901014373172075,
+        "plan_s": 25.605,
+        "boot_s": 42.211817445699126,
+        "peak_individual_rss_kib": 6269988,
+        "sampled_peak_individual_rss_kib": 6271288,
+        "receipt": {
+          "ok": true,
+          "change": 1238,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0,
+          "resolved": [
+            "F1717547",
+            "L1076",
+            "L1090",
+            "L1236"
+          ],
+          "open": []
+        },
+        "signatures": {
+          "reply": "3dddc5ad4b8618c496b26df8e08ea0da82a7ec7327e9f4efc540f3721805f894",
+          "flags": "42b086de3b9826d73326f2ad723f6f3e87e407dcb904e0b349c15da1701e3ddb",
+          "objects": "e2df7acd0bd85f569e92e26633677ccd0da635fae49ab6f87750066c9f4c59ce",
+          "log": "38ce823242a1744e2e96d7ca32cf4d7694608df573a35ecd180d905adec681e7"
+        },
+        "journal": [
+          "mochid: attempt kind=agent:resolve ws=resolve-bob gen=0 gate_ms=1 rows_ms=0 prep_ms=0 plan_ms=25604 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+          "mochid: request id=0 kind=agent:resolve ws=resolve-bob ms=26671 rss_start_mb=5531 peak_mb=5689 grow_mb=157 concurrent=1 path=hot queue_ms=25612 plan_ms=25605 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+        ],
+        "directory": "/tmp/c27-resolve-speed-five/2-before"
+      },
+      {
+        "pair": 3,
+        "arm": "before",
+        "http_s": 26.258272567298263,
+        "plan_s": 24.347,
+        "boot_s": 41.503716374747455,
+        "peak_individual_rss_kib": 6285320,
+        "sampled_peak_individual_rss_kib": 6286744,
+        "receipt": {
+          "ok": true,
+          "change": 1238,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0,
+          "resolved": [
+            "F1717547",
+            "L1076",
+            "L1090",
+            "L1236"
+          ],
+          "open": []
+        },
+        "signatures": {
+          "reply": "3dddc5ad4b8618c496b26df8e08ea0da82a7ec7327e9f4efc540f3721805f894",
+          "flags": "42b086de3b9826d73326f2ad723f6f3e87e407dcb904e0b349c15da1701e3ddb",
+          "objects": "e2df7acd0bd85f569e92e26633677ccd0da635fae49ab6f87750066c9f4c59ce",
+          "log": "38ce823242a1744e2e96d7ca32cf4d7694608df573a35ecd180d905adec681e7"
+        },
+        "journal": [
+          "mochid: attempt kind=agent:resolve ws=resolve-bob gen=0 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=24347 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+          "mochid: request id=0 kind=agent:resolve ws=resolve-bob ms=25130 rss_start_mb=5531 peak_mb=5697 grow_mb=166 concurrent=1 path=hot queue_ms=24353 plan_ms=24347 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+        ],
+        "directory": "/tmp/c27-resolve-speed-five/3-before"
+      },
+      {
+        "pair": 3,
+        "arm": "after",
+        "http_s": 25.84480836894363,
+        "plan_s": 23.345,
+        "boot_s": 42.30990840308368,
+        "peak_individual_rss_kib": 6277700,
+        "sampled_peak_individual_rss_kib": 6277700,
+        "receipt": {
+          "ok": true,
+          "change": 1238,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0,
+          "resolved": [
+            "F1717547",
+            "L1076",
+            "L1090",
+            "L1236"
+          ],
+          "open": []
+        },
+        "signatures": {
+          "reply": "3dddc5ad4b8618c496b26df8e08ea0da82a7ec7327e9f4efc540f3721805f894",
+          "flags": "42b086de3b9826d73326f2ad723f6f3e87e407dcb904e0b349c15da1701e3ddb",
+          "objects": "e2df7acd0bd85f569e92e26633677ccd0da635fae49ab6f87750066c9f4c59ce",
+          "log": "38ce823242a1744e2e96d7ca32cf4d7694608df573a35ecd180d905adec681e7"
+        },
+        "journal": [
+          "mochid: attempt kind=agent:resolve ws=resolve-bob gen=0 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=23345 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+          "mochid: request id=0 kind=agent:resolve ws=resolve-bob ms=24618 rss_start_mb=5549 peak_mb=5704 grow_mb=154 concurrent=1 path=hot queue_ms=23355 plan_ms=23345 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+        ],
+        "directory": "/tmp/c27-resolve-speed-five/3-after"
+      },
+      {
+        "pair": 4,
+        "arm": "after",
+        "http_s": 24.123560368083417,
+        "plan_s": 21.918,
+        "boot_s": 50.93884707475081,
+        "peak_individual_rss_kib": 6254192,
+        "sampled_peak_individual_rss_kib": 6255436,
+        "receipt": {
+          "ok": true,
+          "change": 1238,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0,
+          "resolved": [
+            "F1717547",
+            "L1076",
+            "L1090",
+            "L1236"
+          ],
+          "open": []
+        },
+        "signatures": {
+          "reply": "3dddc5ad4b8618c496b26df8e08ea0da82a7ec7327e9f4efc540f3721805f894",
+          "flags": "42b086de3b9826d73326f2ad723f6f3e87e407dcb904e0b349c15da1701e3ddb",
+          "objects": "e2df7acd0bd85f569e92e26633677ccd0da635fae49ab6f87750066c9f4c59ce",
+          "log": "38ce823242a1744e2e96d7ca32cf4d7694608df573a35ecd180d905adec681e7"
+        },
+        "journal": [
+          "mochid: attempt kind=agent:resolve ws=resolve-bob gen=0 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=21916 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+          "mochid: request id=0 kind=agent:resolve ws=resolve-bob ms=22844 rss_start_mb=5525 peak_mb=5687 grow_mb=161 concurrent=1 path=hot queue_ms=21926 plan_ms=21918 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+        ],
+        "directory": "/tmp/c27-resolve-speed-five/4-after"
+      },
+      {
+        "pair": 4,
+        "arm": "before",
+        "http_s": 23.3301115706563,
+        "plan_s": 21.47,
+        "boot_s": 46.42295583616942,
+        "peak_individual_rss_kib": 6281752,
+        "sampled_peak_individual_rss_kib": 6281752,
+        "receipt": {
+          "ok": true,
+          "change": 1238,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0,
+          "resolved": [
+            "F1717547",
+            "L1076",
+            "L1090",
+            "L1236"
+          ],
+          "open": []
+        },
+        "signatures": {
+          "reply": "3dddc5ad4b8618c496b26df8e08ea0da82a7ec7327e9f4efc540f3721805f894",
+          "flags": "42b086de3b9826d73326f2ad723f6f3e87e407dcb904e0b349c15da1701e3ddb",
+          "objects": "e2df7acd0bd85f569e92e26633677ccd0da635fae49ab6f87750066c9f4c59ce",
+          "log": "38ce823242a1744e2e96d7ca32cf4d7694608df573a35ecd180d905adec681e7"
+        },
+        "journal": [
+          "mochid: attempt kind=agent:resolve ws=resolve-bob gen=0 gate_ms=1 rows_ms=0 prep_ms=0 plan_ms=21469 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+          "mochid: request id=0 kind=agent:resolve ws=resolve-bob ms=22197 rss_start_mb=5523 peak_mb=5693 grow_mb=170 concurrent=1 path=hot queue_ms=21474 plan_ms=21470 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+        ],
+        "directory": "/tmp/c27-resolve-speed-five/4-before"
+      },
+      {
+        "pair": 5,
+        "arm": "before",
+        "http_s": 23.990092287771404,
+        "plan_s": 22.05,
+        "boot_s": 39.60430373484269,
+        "peak_individual_rss_kib": 6294512,
+        "sampled_peak_individual_rss_kib": 6295064,
+        "receipt": {
+          "ok": true,
+          "change": 1238,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0,
+          "resolved": [
+            "F1717547",
+            "L1076",
+            "L1090",
+            "L1236"
+          ],
+          "open": []
+        },
+        "signatures": {
+          "reply": "3dddc5ad4b8618c496b26df8e08ea0da82a7ec7327e9f4efc540f3721805f894",
+          "flags": "42b086de3b9826d73326f2ad723f6f3e87e407dcb904e0b349c15da1701e3ddb",
+          "objects": "e2df7acd0bd85f569e92e26633677ccd0da635fae49ab6f87750066c9f4c59ce",
+          "log": "38ce823242a1744e2e96d7ca32cf4d7694608df573a35ecd180d905adec681e7"
+        },
+        "journal": [
+          "mochid: attempt kind=agent:resolve ws=resolve-bob gen=0 gate_ms=1 rows_ms=0 prep_ms=0 plan_ms=22049 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+          "mochid: request id=0 kind=agent:resolve ws=resolve-bob ms=22781 rss_start_mb=5542 peak_mb=5704 grow_mb=161 concurrent=1 path=hot queue_ms=22056 plan_ms=22050 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+        ],
+        "directory": "/tmp/c27-resolve-speed-five/5-before"
+      },
+      {
+        "pair": 5,
+        "arm": "after",
+        "http_s": 21.545892876107246,
+        "plan_s": 19.617,
+        "boot_s": 40.899575342889875,
+        "peak_individual_rss_kib": 6271152,
+        "sampled_peak_individual_rss_kib": 6271152,
+        "receipt": {
+          "ok": true,
+          "change": 1238,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0,
+          "resolved": [
+            "F1717547",
+            "L1076",
+            "L1090",
+            "L1236"
+          ],
+          "open": []
+        },
+        "signatures": {
+          "reply": "3dddc5ad4b8618c496b26df8e08ea0da82a7ec7327e9f4efc540f3721805f894",
+          "flags": "42b086de3b9826d73326f2ad723f6f3e87e407dcb904e0b349c15da1701e3ddb",
+          "objects": "e2df7acd0bd85f569e92e26633677ccd0da635fae49ab6f87750066c9f4c59ce",
+          "log": "38ce823242a1744e2e96d7ca32cf4d7694608df573a35ecd180d905adec681e7"
+        },
+        "journal": [
+          "mochid: attempt kind=agent:resolve ws=resolve-bob gen=0 gate_ms=1 rows_ms=0 prep_ms=0 plan_ms=19616 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+          "mochid: request id=0 kind=agent:resolve ws=resolve-bob ms=20385 rss_start_mb=5537 peak_mb=5698 grow_mb=160 concurrent=1 path=hot queue_ms=19629 plan_ms=19617 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+        ],
+        "directory": "/tmp/c27-resolve-speed-five/5-after"
+      }
+    ],
+    "pairs": [
+      {
+        "pair": 1,
+        "order": [
+          "before",
+          "after"
+        ],
+        "after_over_before": {
+          "http_s": 1.0796768234155527,
+          "plan_s": 1.0840454585499073
+        }
+      },
+      {
+        "pair": 2,
+        "order": [
+          "after",
+          "before"
+        ],
+        "after_over_before": {
+          "http_s": 0.7617638830569151,
+          "plan_s": 0.762663542276899
+        }
+      },
+      {
+        "pair": 3,
+        "order": [
+          "before",
+          "after"
+        ],
+        "after_over_before": {
+          "http_s": 0.9842539452168855,
+          "plan_s": 0.9588450322421652
+        }
+      },
+      {
+        "pair": 4,
+        "order": [
+          "after",
+          "before"
+        ],
+        "after_over_before": {
+          "http_s": 1.034009644361285,
+          "plan_s": 1.0208663251047974
+        }
+      },
+      {
+        "pair": 5,
+        "order": [
+          "before",
+          "after"
+        ],
+        "after_over_before": {
+          "http_s": 0.898116298080685,
+          "plan_s": 0.8896598639455783
+        }
+      }
+    ],
+    "mismatches": 0,
+    "medians": {
+      "before": {
+        "http_s": 24.714439321309328,
+        "plan_s": 22.702,
+        "peak_individual_rss_kib": 6281752
+      },
+      "after": {
+        "http_s": 24.123560368083417,
+        "plan_s": 21.918,
+        "peak_individual_rss_kib": 6271152
+      }
+    }
+  },
+  "mapped": {
+    "before1233": {
+      "binary_sha256": "02c45b3494f8dcbda2b671408ef3f3624601676113db8da94786f1d2edec8d9b",
+      "request_sha256": "b7d4ac913c9e1a106405f3cd70d5ad0a15b3ecb3e02b81776e971f02e194bb29",
+      "seed_sha256": {
+        "objects": "370b8111559a0a6ed57ccacd0d484d3f57d4eaf02ee118521c27545b6e986ee8",
+        "log": "b3429524b10c36ba47021402a1d446e469adeff599ccc484fb79076eaa58970b"
+      },
+      "command": [
+        "/tmp/c27-resolve-speed-mochid-before",
+        "serve",
+        "--footprint",
+        "--hot",
+        "--port",
+        "37451",
+        "--token-file",
+        "/tmp/c27-resolve-speed-rpc-mapped-before/token",
+        "--plan-pool",
+        "1",
+        "--land-hard-ms",
+        "600000",
+        "--land-mem-mb",
+        "8192"
+      ],
+      "clients": 1,
+      "processes": {
+        "7": {
+          "cpu_s": 84.02,
+          "major_faults": 0,
+          "rss_kib": 4355452,
+          "start_ticks": 253230095
+        },
+        "19": {
+          "cpu_s": 597.73,
+          "major_faults": 0,
+          "rss_kib": 3250580,
+          "start_ticks": 253232816
+        }
+      },
+      "requests": {
+        "0": {
+          "http": 200,
+          "begin_mono_ns": 2532326841481026,
+          "end_mono_ns": 2532928191224914,
+          "seconds": 601.3497465443797,
+          "reply_bytes": 91,
+          "sha256": "6cebb542c5df22f7865300ec6995bc579d95552d6757d4d1237b276cf1a67ac7",
+          "receipt": {
+            "failure": "the landing exceeded the server's time cap; it was not landed\n(the server kept running)\n"
+          },
+          "landed_or_retry": false
+        }
+      },
+      "nice": 10,
+      "private_rss_sampled": false,
+      "start_mono_ns": 2532300956052718,
+      "mode": "mapped",
+      "boot_s": 25.872032018378377,
+      "journal": [
+        "mochid: request id=0 kind=agent:resolve ws=resolve-bob ms=600312 rss_start_mb=2294 peak_mb=2317 grow_mb=22 concurrent=1 path=/api/v1 outcome=answered"
+      ],
+      "flags_journal": [],
+      "ok": false,
+      "elapsed_s": 627.2538945809938,
+      "final_sha256": {
+        "objects": "370b8111559a0a6ed57ccacd0d484d3f57d4eaf02ee118521c27545b6e986ee8",
+        "log": "b3429524b10c36ba47021402a1d446e469adeff599ccc484fb79076eaa58970b"
+      }
+    },
+    "after1253": {
+      "binary_sha256": "86c9e3e6b8dbe254d55ac2459e7955598453300d7156fd6ce2758e148386a8dc",
+      "request_sha256": "b7d4ac913c9e1a106405f3cd70d5ad0a15b3ecb3e02b81776e971f02e194bb29",
+      "seed_sha256": {
+        "objects": "370b8111559a0a6ed57ccacd0d484d3f57d4eaf02ee118521c27545b6e986ee8",
+        "log": "b3429524b10c36ba47021402a1d446e469adeff599ccc484fb79076eaa58970b"
+      },
+      "command": [
+        "/tmp/c27-resolve-speed-mochid-final2",
+        "serve",
+        "--footprint",
+        "--hot",
+        "--port",
+        "44827",
+        "--token-file",
+        "/tmp/c27-resolve-speed-rpc-mapped-final2/token",
+        "--plan-pool",
+        "1",
+        "--land-hard-ms",
+        "600000",
+        "--land-mem-mb",
+        "8192"
+      ],
+      "clients": 1,
+      "processes": {
+        "9": {
+          "cpu_s": 46.5,
+          "major_faults": 0,
+          "rss_kib": 2599808,
+          "start_ticks": 253747529
+        },
+        "21": {
+          "cpu_s": 116.1,
+          "major_faults": 0,
+          "rss_kib": 8151556,
+          "start_ticks": 253750097
+        },
+        "24": {
+          "cpu_s": 0.8,
+          "major_faults": 0,
+          "rss_kib": 2613440,
+          "start_ticks": 253762297
+        }
+      },
+      "requests": {
+        "0": {
+          "http": 200,
+          "begin_mono_ns": 2537498665534029,
+          "end_mono_ns": 2537622965677019,
+          "seconds": 124.30014515528455,
+          "reply_bytes": 18587,
+          "sha256": "3dddc5ad4b8618c496b26df8e08ea0da82a7ec7327e9f4efc540f3721805f894",
+          "receipt": {
+            "ok": true,
+            "change": 1238,
+            "flags": [
+              "clean"
+            ],
+            "exit": 0,
+            "resolved": [
+              "F1717547",
+              "L1076",
+              "L1090",
+              "L1236"
+            ],
+            "open": []
+          },
+          "landed_or_retry": true
+        }
+      },
+      "nice": 10,
+      "private_rss_sampled": false,
+      "start_mono_ns": 2537475292388163,
+      "mode": "mapped",
+      "boot_s": 23.360240295063704,
+      "publication_verified": true,
+      "flags_synchronized": true,
+      "post_reply_flags_wait_s": 0.8548728497698903,
+      "flags_log_bytes": 67963,
+      "journal": [
+        "mochid: foot: agent:resolve planned by planSharedLand in 117897 ms (child=true)",
+        "mochid: request id=0 kind=agent:resolve ws=resolve-bob ms=123076 rss_start_mb=469 peak_mb=2538 grow_mb=2069 concurrent=1 path=/api/v1 outcome=answered",
+        "mochid: request id=1 kind=cli-read ws= ms=854 rss_start_mb=2491 peak_mb=2491 grow_mb=0 concurrent=1 path=/api/cli/log/1 outcome=answered"
+      ],
+      "flags_journal": [],
+      "ok": true,
+      "waited_peak_rss_kib": 8151556,
+      "elapsed_s": 148.56452480517328,
+      "final_sha256": {
+        "objects": "e2df7acd0bd85f569e92e26633677ccd0da635fae49ab6f87750066c9f4c59ce",
+        "log": "38ce823242a1744e2e96d7ca32cf4d7694608df573a35ecd180d905adec681e7"
+      }
+    },
+    "after1267": {
+      "binary_sha256": "642919acb72c2e1b21ced0ff0697594ca62d27242938d8e565b9caa737c43033",
+      "request_sha256": "b7d4ac913c9e1a106405f3cd70d5ad0a15b3ecb3e02b81776e971f02e194bb29",
+      "seed_sha256": {
+        "objects": "370b8111559a0a6ed57ccacd0d484d3f57d4eaf02ee118521c27545b6e986ee8",
+        "log": "b3429524b10c36ba47021402a1d446e469adeff599ccc484fb79076eaa58970b"
+      },
+      "command": [
+        "/tmp/c27-resolve-speed-mochid-head-final",
+        "serve",
+        "--footprint",
+        "--hot",
+        "--port",
+        "54713",
+        "--token-file",
+        "/tmp/c27-resolve-speed-rpc-mapped-head-final/token",
+        "--plan-pool",
+        "1",
+        "--land-hard-ms",
+        "600000",
+        "--land-mem-mb",
+        "8192"
+      ],
+      "clients": 1,
+      "processes": {
+        "9": {
+          "cpu_s": 38.57,
+          "major_faults": 0,
+          "rss_kib": 2582112,
+          "start_ticks": 253762423
+        },
+        "21": {
+          "cpu_s": 60.77,
+          "major_faults": 0,
+          "rss_kib": 5717972,
+          "start_ticks": 253765055
+        },
+        "24": {
+          "cpu_s": 0.58,
+          "major_faults": 0,
+          "rss_kib": 2596672,
+          "start_ticks": 253771695
+        }
+      },
+      "requests": {
+        "0": {
+          "http": 200,
+          "begin_mono_ns": 2537648218766590,
+          "end_mono_ns": 2537716946042891,
+          "seconds": 68.72727849520743,
+          "reply_bytes": 18587,
+          "sha256": "3dddc5ad4b8618c496b26df8e08ea0da82a7ec7327e9f4efc540f3721805f894",
+          "receipt": {
+            "ok": true,
+            "change": 1238,
+            "flags": [
+              "clean"
+            ],
+            "exit": 0,
+            "resolved": [
+              "F1717547",
+              "L1076",
+              "L1090",
+              "L1236"
+            ],
+            "open": []
+          },
+          "landed_or_retry": true
+        }
+      },
+      "nice": 10,
+      "private_rss_sampled": false,
+      "start_mono_ns": 2537624235343686,
+      "mode": "mapped",
+      "boot_s": 23.964546541217715,
+      "publication_verified": true,
+      "flags_synchronized": true,
+      "post_reply_flags_wait_s": 0.7806065180338919,
+      "flags_log_bytes": 67963,
+      "journal": [
+        "mochid: foot: agent:resolve planned by planSharedLand in 62212 ms (child=true)",
+        "mochid: request id=0 kind=agent:resolve ws=resolve-bob ms=67504 rss_start_mb=454 peak_mb=2521 grow_mb=2067 concurrent=1 path=/api/v1 outcome=answered",
+        "mochid: request id=1 kind=cli-read ws= ms=779 rss_start_mb=2499 peak_mb=2499 grow_mb=0 concurrent=1 path=/api/cli/log/1 outcome=answered"
+      ],
+      "flags_journal": [],
+      "ok": true,
+      "waited_peak_rss_kib": 5716044,
+      "elapsed_s": 93.50983546394855,
+      "final_sha256": {
+        "objects": "e2df7acd0bd85f569e92e26633677ccd0da635fae49ab6f87750066c9f4c59ce",
+        "log": "38ce823242a1744e2e96d7ca32cf4d7694608df573a35ecd180d905adec681e7"
+      }
+    }
+  },
+  "statement_gate": {
+    "theorems_added": [
+      "Mochi.Foot.RefreshRd.conflictsFast_eq_live",
+      "Mochi.Foot.ReportRd.staleF_eq_early",
+      "Mochi.Foot.ReplyRd.landEvents_eq_paths",
+      "Mochi.Foot.ReplyRd.showKeyCached_eq",
+      "Mochi.Foot.ReplyRd.reportLines_eq_paths",
+      "Mochi.Foot.ReplyRd.reportJ_eq_paths",
+      "Mochi.Foot.ReplyRd.staleJ_eq_paths",
+      "Mochi.Foot.ResolveSelected.extra_eq",
+      "Mochi.Foot.ResolveSelected.acts_eq",
+      "Mochi.Foot.ResolveSelected.items_eq",
+      "Mochi.Foot.ResolveSelected.callback_eq",
+      "Mochi.Foot.ResolveSelected.prepared_eq_Q",
+      "Mochi.Foot.ResolveSelected.landing_id",
+      "Mochi.Foot.ResolveSelected.validate_filter",
+      "Mochi.Remote.RdMachine.resolveReaderSnapshot_eq",
+      "Mochi.Remote.RdMachine.planResolveSnapshots_sound",
+      "Mochi.Remote.RdMachine.planResolveSnapshots_admitted_eq",
+      "Mochi.Remote.RdMachine.resolveReadStore_eq",
+      "Mochi.Remote.RdMachine.planResolveSnapshots_eq",
+      "Mochi.Impl.Agent.ResolveContext.conflicts_eq_live",
+      "Mochi.Impl.Agent.LiveConflicts.from_eq",
+      "Mochi.Impl.Agent.LiveConflicts.listed_eq",
+      "Mochi.Impl.Agent.LiveConflicts.bound_eq",
+      "Mochi.Impl.Agent.LiveConflicts.conflicts_eq"
+    ],
+    "theorems": 9088,
+    "statements_changed": [],
+    "spec_defs_changed": [],
+    "spec_defs": 173,
+    "ok": true,
+    "meaning_exact": true,
+    "meaning_changed": [],
+    "approved_changed": []
+  },
+  "axioms": {
+    "Mochi.Foot.RefreshRd.conflictsFast_eq_live": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ReplyRd.landEvents_eq_paths": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ReplyRd.reportJ_eq_paths": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ReplyRd.reportLines_eq_paths": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ReplyRd.showKeyCached_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ReplyRd.staleJ_eq_paths": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ReportRd.staleF_eq_early": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ResolveSelected.acts_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ResolveSelected.callback_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ResolveSelected.extra_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ResolveSelected.items_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ResolveSelected.landing_id": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ResolveSelected.prepared_eq_Q": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ResolveSelected.validate_filter": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Impl.Agent.LiveConflicts.bound_eq": [
+      "propext",
+      "Quot.sound"
+    ],
+    "Mochi.Impl.Agent.LiveConflicts.conflicts_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Impl.Agent.LiveConflicts.from_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Impl.Agent.LiveConflicts.listed_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Impl.Agent.ResolveContext.conflicts_eq_live": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Remote.RdMachine.planResolveSnapshots_admitted_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Remote.RdMachine.planResolveSnapshots_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Remote.RdMachine.planResolveSnapshots_sound": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Remote.RdMachine.resolveReadStore_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Remote.RdMachine.resolveReaderSnapshot_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ]
+  },
+  "gates": {
+    "native": "1268 jobs PASS",
+    "default": "621 jobs PASS",
+    "native_comparisons": {
+      "live_inode": 312,
+      "whole_planner": 416,
+      "mismatches": 0
+    },
+    "atomic_resolve": {
+      "modes": [
+        "local",
+        "loaded",
+        "mapped",
+        "socket"
+      ],
+      "checks_per_mode": 140,
+      "mismatches": 0
+    },
+    "cli_differential": {
+      "checks": 158,
+      "mismatches": 0
+    },
+    "read_after_land": {
+      "checks": 18,
+      "mismatches": 0
+    },
+    "legacy": [
+      "retry PASS",
+      "limits PASS",
+      "daemon_crash PASS"
+    ],
+    "no_sorry_text": 0,
+    "tcb": "91 entries,110 files PASS",
+    "board": "307 tasks PASS"
+  },
+  "focused_comparison": {
+    "complete_reply": true,
+    "complete_objects": true,
+    "complete_log": true,
+    "synchronized_flags": true,
+    "first_read_after_ack": true,
+    "mismatches": 0
+  },
+  "limitations": [
+    "Does not certify P3 full Cove64 mismatch matrix. P3 integration rerun remains required.",
+    "Mapped before/after is cross-head diagnostic, not a same-head speedup attribution.",
+    "Loaded timings vary on shared machine; one of five final pairs regresses.",
+    "Peak memory is maximum individual waited-child high-water mark, not aggregate RSS.",
+    "Final mapped-only changes do not run in paired loaded mode; LiveConflicts/ResolveContext native C is byte-identical."
+  ],
+  "landing_base": 1268,
+  "refresh_code_hashes_unchanged": true,
+  "peer_source_changes_preserved": true
+}

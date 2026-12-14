@@ -56,6 +56,7 @@ import MochiMread.PutCharCode
 import MochiMread.StringCode
 import MochiMread.NumberDecoder
 import MochiMread.SpanCpu
+import MochiMread.ErrorDecoder
 import MochiMread.LineCode
 import MochiMread.NeedCountCode
 open Lean Mochi.Machine.Mmap Encoding
@@ -413,6 +414,47 @@ def checkOutputRows (bytes : List UInt8) (rows : Array Row) : Except String Nat 
               mutants := mutants+1
   return mutants
 
+/-- Decode each emitted diagnostic instruction and compare its independent objdump AST. -/
+def scanErrorRows : Nat → Int64 → List UInt8 → Option (List (Int64 × OutputDecoded))
+  | 0, _, [] => some []
+  | 0, _, _ => none
+  | fuel+1, pc, bytes => do
+      if bytes.isEmpty then return []
+      match Mochi.Machine.Mread.decodeErrorScalar pc bytes with
+      | some (decoded,tail) =>
+          let rest ← scanErrorRows fuel (pc+.ofNat decoded.size) tail
+          return (pc,.scalar decoded)::rest
+      | none =>
+          match Mochi.Machine.Mread.decodeDivide64 bytes with
+          | some (decoded,tail) =>
+              let rest ← scanErrorRows fuel (pc+.ofNat decoded.size) tail
+              return (pc,.divide decoded)::rest
+          | none =>
+              let tail ← Mochi.Machine.Mread.Syscall.decode bytes
+              let rest ← scanErrorRows fuel (pc+2) tail
+              return (pc,.syscall)::rest
+
+def checkErrorRows (bytes : List UInt8) (rows : Array Row) : Except String Nat := do
+  let some listing := scanErrorRows bytes.length 0 bytes | throw "diagnostic decoder rejected bytes"
+  unless rows.size == listing.length do throw "diagnostic instruction count differs"
+  let mut mutants := 0
+  for (item,row) in listing.zip rows.toList do
+    match item.2 with
+    | .syscall =>
+        unless item.1.toInt == row.pc && row.size == 2 && row.target == none &&
+            row.text.trimAscii.toString == "syscall" do
+          throw "syscall boundary, mnemonic or operands differ"
+    | .divide decoded => compareReaderDivide item.1 decoded row
+    | .scalar decoded =>
+        compareOne (item.1,decoded) row
+        if let .branch condition target := decoded.kind then
+          for cc in [CondCode.o, .no, .c, .nc, .z, .nz, .be, .a, .s, .ns, .p, .np, .l, .ge, .le, .g] do
+            if condition != some cc then
+              if (compareOne (item.1,{decoded with kind := .branch (some cc) target}) row).isOk then
+                throw "missed diagnostic branch-condition mutant"
+              mutants := mutants+1
+  return mutants
+
 def checkParserRows (bytes : List UInt8) (rows : Array Row) : Except String Nat := do
   let some listing := Mochi.Machine.Mread.scanParser bytes.length 0 bytes | throw "parser decoder rejected bytes"
   unless rows.size == listing.length do throw "parser instruction count differs"
@@ -499,6 +541,9 @@ def main (args : List String) : IO Unit := do
     | ["finalize_free_nonempty", path, dump] => pure ("finalize_free_nonempty", path, some dump)
     | _ => throw (IO.userError "expected symbol, objdump JSON, and optional relocated bytes")
   let bytes ← match symbol with
+    | "mread_die3" => pure Mochi.Machine.Mread.readerDie3Bytes
+    | "mread_die" => pure Mochi.Machine.Mread.readerDieBytes
+    | "mread_damaged" => pure Mochi.Machine.Mread.readerDamagedBytes
     | "mread_span" => pure Mochi.Machine.Mread.readerSpanBytes
     | "mread_word" => pure Mochi.Machine.Mread.readWordBytes
     | "mread_cell" => pure Mochi.Machine.Mread.cellPartBytes
@@ -683,6 +728,10 @@ def main (args : List String) : IO Unit := do
         pure bytes
     | _ => throw (IO.userError s!"unknown symbol {symbol}")
   let rows : Array Row ← IO.ofExcept <| fromJson? (← IO.ofExcept <| Json.parse (← IO.FS.readFile path))
+  if symbol == "mread_die3" || symbol == "mread_die" || symbol == "mread_damaged" then
+    let mutants ← IO.ofExcept (checkErrorRows bytes rows)
+    IO.println s!"{symbol}: {rows.size} objdump boundaries, instruction ASTs and syscall opcodes agree, {mutants} changed branch conditions rejected"
+    return
   if symbol == "mread_span" then
     let mutants ← IO.ofExcept (checkSpanRows bytes rows)
     IO.println s!"{symbol}: {rows.size} objdump boundaries, instruction ASTs and targets agree; {mutants} changed branch conditions rejected"

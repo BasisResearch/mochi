@@ -59,7 +59,33 @@ def forceActs (xs : List Action) : IO Unit := do
   let bytes := (Codec.list C.action).enc xs
   IO.println s!"actions={xs.length} bytes={bytes.length}"
 
+def checkLive : IO Nat := do
+  let mut count := 0
+  let lists : List (List Nat) := [[], [0], [9,2,9,1,0,2], [100,7,7,3,99], [32,31,30,0], List.range 40]
+  for n in List.range 44 do
+    for fs in lists do
+      let expected := (List.range n).filter (fun f => fs.contains f)
+      unless LiveConflicts.listed n fs == expected do
+        throw (IO.userError s!"live inode order/bound differs: {n}/{fs}")
+      count := count + 1
+  let cs : List CObj := [⟨1, [], [], ⟨"fixture", "sparse inode ids"⟩,
+    [.tree 1 (.mk .root "x" .file), .line "f" ["1"] 31 (.ins .start .stop)], []⟩]
+  let S := cs.map Forge.Thin.expandT
+  for fs in lists do
+    for d in [0,1,2,3] do
+      let src : Forge.Repo.Src := ⟨S, [1], fun f => if f % (d+1) == 0 then none else some [], [], fun _ => none⟩
+      for fo in [none, some (fs.map fun f => (f, [s!"{f}"]))] do
+        let expected := match fo with
+          | none => Forge.Repo.conflictedInodes src
+          | some files => (Forge.Repo.conflictedInodes src).filter (fun f => files.any (·.1 == f))
+        unless LiveConflicts.fromFiles src fo == expected do
+          throw (IO.userError "live conflict list differs on arbitrary source")
+        count := count + 1
+  return count
+
 def checkSmall : IO UInt32 := do
+  let live ← checkLive
+  IO.println s!"live inode comparisons {live}; mismatches 0"
   let mut count := 0
   for conflict in [false, true] do
     let path : Nat := if conflict then 1 else 2
@@ -134,28 +160,32 @@ def main (args : List String) : IO UInt32 := do
     IO.println s!"changes={r.1.storeOrder.size} main={r.1.main.size} rows={r.2.length}"
     return r
   let h := st.main.back?.getD 0
-  let files ← phase "workspace at head (setup)" fun _ => do
-    let fs := (viewFilesAny st st.headView).map fun (p, b) => (p, b.toByteArray)
-    IO.println s!"files={fs.length} content_bytes={fs.foldl (fun n x => n + x.2.size) 0}"
-    return fs
-  let ids ← phase "choose named items (setup)" fun _ => do
-    let its ← IO.ofExcept (ResolveItems.items rows st)
-    -- A head-only private resolution, including every open file item so that
-    -- an unrelated undecided main file cannot turn the benchmark into a refusal.
-    let named := ((its.filter fun it => it.isOpen && it.id.startsWith "L").map (·.id)).getLast?
-    let ids := named.toList ++ ((its.filter fun it => it.isOpen && it.id.startsWith "F").map (·.id)).eraseDups
-    unless !ids.isEmpty do throw (IO.userError "head has no open items to profile")
-    IO.println s!"ids={ids}"
-    return ids
-  let ws := "resolve-profile"
-  let it := "private head resolve profile"
-  let rit := it ++ "; resolve " ++ " ".intercalate ids
-  let i : InputB := {
-    files := files
-    base := (Base.change h).render.toUTF8
-    imports := (HeaderGraph.render (HeaderGraph.headerGraphB files)).toByteArray
-    now := 1729 }
-  let cmd := ACmd.resolve ids ws it [] true
+  let (cmd, i) ← if let some file := rest[1]? then do
+      let body ← IO.FS.readBinFile (System.FilePath.mk file)
+      let some (.agent cmd@(.resolve ..) inp) := decodeReqB body
+        | throw (IO.userError "expected an encoded resolve request")
+      pure (cmd, inp)
+    else do
+      let files ← phase "workspace at head (setup)" fun _ => do
+        let fs := (viewFilesAny st st.headView).map fun (p, b) => (p, b.toByteArray)
+        IO.println s!"files={fs.length} content_bytes={fs.foldl (fun n x => n + x.2.size) 0}"
+        return fs
+      let ids ← phase "choose named items (setup)" fun _ => do
+        let its ← IO.ofExcept (ResolveItems.items rows st)
+        let named := ((its.filter fun it => it.isOpen && it.id.startsWith "L").map (·.id)).getLast?
+        let ids := named.toList ++ ((its.filter fun it => it.isOpen && it.id.startsWith "F").map (·.id)).eraseDups
+        unless !ids.isEmpty do throw (IO.userError "head has no open items to profile")
+        IO.println s!"ids={ids}"
+        return ids
+      let i : InputB := {
+        files := files
+        base := (Base.change h).render.toUTF8
+        imports := (HeaderGraph.render (HeaderGraph.headerGraphB files)).toByteArray
+        now := 1729 }
+      pure (ACmd.resolve ids "resolve-profile" "private head resolve profile" [] true, i)
+  let .resolve ids ws it _ _ := cmd | throw (IO.userError "expected resolve")
+  let files := i.files
+  let rit := (if it.isEmpty then "" else it ++ "; ") ++ "resolve " ++ " ".intercalate ids
   IO.FS.writeBinFile (out ++ ".request.bin") (encodeAgentB cmd i)
   let lh := lb.foldl (fun r a => mixHash r (hash a)) 7
   let body := String.join (rows.map fun (n, fs) => s!"{n} {String.join (fs.map fun f => match f with | .clean => "k" | .conflicted => "c" | .stale => "s")}\n")
@@ -192,6 +222,11 @@ def main (args : List String) : IO UInt32 := do
       IO.FS.writeBinFile (out ++ ".plan") (encodePlan res.1).toByteArray
       IO.println s!"packet_bytes={bytes.size} batch={res.1.batch.isSome}"
     return 0
+  let _ ← phase "selected item preflight" fun _ => do
+    let r ← IO.ofExcept (ResolveContext.items ids rows st)
+    let b := respForB version (.acts (r.map fun i => outJ i.json))
+    IO.FS.writeBinFile (out ++ ".preflight") b
+    IO.println s!"items={r.length} bytes={b.size}"
   let w ← phase "prepare shared tree scenes" fun _ => do
     let ks := ReplanViews.keys req S
     let w := ReplanViews.warm [] ks
@@ -217,7 +252,7 @@ def main (args : List String) : IO UInt32 := do
     let r := prep.p4 st files on
     IO.println s!"files={r.1.length} dropped={r.2.length}"
     return r
-  let extra := ResolveNamed.callback inp files true gr fs.1 fs.2.1 fs.2.2 rows st.main.size 1729 ws ids
+  let extra := ResolveContext.callback inp files true gr fs.1 fs.2.1 fs.2.2 rows st.main.size 1729 ws ids
   let stored ← phase "snapshot and land" fun _ => do
     let r := SnapshotMemo.landResult [] st pr.1 ws rit (rd ++ gr) on st.nextChange
     forceActs r.1.1
@@ -242,12 +277,16 @@ def main (args : List String) : IO UInt32 := do
       let r := Mochi.Forge.Repo.files src
       IO.println s!"files={r.map List.length}"
       return r
-    let cf ← phase "callback conflicted files" fun _ => do
-      let r := conflictFilesOn src ++ conflictFilesLenientOn src
+    let cs ← phase "callback conflicted inode scan" fun _ => do
+      let r := ResolveContext.conflicts src fo
+      IO.println s!"conflicts={r.length}"
+      return r
+    let cf ← phase "callback conflict paths" fun _ => do
+      let r := conflictFilesV fo cs ++ conflictFilesLenientV fo src.tree cs
       IO.println s!"conflicts={r.length}"
       return r
     let dr ← phase "callback dropped files" fun _ => do
-      let r := ResolveDrops.dropped src
+      let r := ResolveContext.dropped src
       IO.println s!"dropped={r.length}"
       return r
     let tc ← phase "callback tree conflicts" fun _ => do
@@ -264,7 +303,7 @@ def main (args : List String) : IO UInt32 := do
       let b := respForB version (.acts (r.map fun i => outJ i.json))
       IO.println s!"rows={r.length} bytes={b.size}"
     let items ← phase "select named items" fun _ => do
-      let r := ResolveNamed.select ids rows2 st2
+      let r := ResolveContext.select ids rows2 st2
       let its ← IO.ofExcept r
       let b := respForB version (.acts (its.flatMap fun i => [outJ i.json]))
       IO.println s!"items={its.length} bytes={b.size}"
@@ -282,7 +321,7 @@ def main (args : List String) : IO UInt32 := do
     let b := respForB version (.acts (r.1 ++ [outJ (.obj r.2.1), .exit r.2.2]))
     IO.println s!"extra_bytes={b.size}"
   let reply ← phase "complete reply" fun _ => do
-    let r := ReplanReply.reply stored.2 inp true ws (wsDir ws) st.nextChange
+    let r := ReplanReplyFast.reply stored.2 inp true ws (wsDir ws) st.nextChange
       (fun st _ c r => extra st c r) pr.2 false (.ok rep)
     forceActs r.1
     return r

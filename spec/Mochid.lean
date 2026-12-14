@@ -46,8 +46,10 @@ import Mochi.Foot.FlatParent
 import Mochi.Foot.LandTable
 import Mochi.Foot.UntouchedPlan
 import Mochi.Foot.UntouchedKeys
+import Mochi.Foot.ResolveSnapshots
 import Mochi.Foot.CheckoutPrefix
 import Mochi.Foot.NoTreeReply
+import Mochi.Foot.QueueBytes
 import Mochi.Remote.Proc
 import Mochi.Remote.Daemon
 import Mochi.Remote.BootT
@@ -73,6 +75,7 @@ import Mochi.Remote.PlanXKB
 import Mochi.Remote.Limits
 import Mochi.Remote.Projects
 import Mochi.Shell.Store
+import Mochi.Shell.FootRead
 import Std.Time
 import Std.Async.TCP
 import Std.Async.Timer
@@ -2173,9 +2176,9 @@ def serve (args : List String) : IO UInt32 := do
   let plan := fun rows kept tab now req S =>
     Mochi.Remote.ResolveSides.addB req (Thunk.mk fun _ => S.st)
       (Mochi.Remote.ResolveSeen.loaded req (Thunk.mk fun _ => S.st)
-        (Mochi.Remote.ResolveAtomic.guardB req (Mochi.Remote.RepairGate.guardB req S (mkOfResolveCTU prov rows kept tab now req S))))
+        (Mochi.Remote.ResolveAtomic.guardB req (Mochi.Remote.RepairGate.guardB req S (Mochi.Foot.QueueBytes.plan prov rows kept tab now req S))))
   let planMemo := fun memo rows kept tab now req S =>
-    let r := Mochi.Remote.ReplanViewsLoaded.guardedU memo prov rows kept tab now req S
+    let r := Mochi.Foot.QueueBytes.memoPlan memo prov rows kept tab now req S
     (Mochi.Remote.ResolveSides.addB req (Thunk.mk fun _ => S.st)
       (Mochi.Remote.ResolveSeen.loaded req (Thunk.mk fun _ => S.st)
         (Mochi.Remote.ResolveAtomic.guardB req r.1)), r.2)
@@ -2690,12 +2693,13 @@ def planFoot (d : Daemon) (f : FootRuntime) (S : FootSnapshot) (rows : Option (L
       | .ok none => pure ()
     let req := prepareFootReq S job.reqB
     -- The publication's valid flat prefix serves land's line reads. Other
-    -- commands keep the framed planner. planTableLandKeysU_sound identifies both
+    -- commands keep the framed planner. Resolve shares the compact historical
+    -- key reader; planResolveSnapshots_sound identifies the result
     -- with the same guarded machine under the existing cache invariants.
     let plan := fun (_ : Unit) => Mochi.Remote.ResolveSidesRd.addB req S.rd
       (Mochi.Remote.ResolveSeen.reads req S.rd
         (Mochi.Remote.ResolveAtomic.guardB req
-          (Mochi.Remote.RdMachine.planTableLandKeysU f.flat f.keys d.prov rows job.now req S)))
+          (Mochi.Remote.RdMachine.planResolveSnapshots f.flat f.keys d.prov rows job.now req S)))
     let found ← if d.child then planIn d plan else pure none
     let result ← match found with
       | some r => pure r
@@ -3057,7 +3061,7 @@ def newFootDaemon (args : List String) : IO Daemon := do
   let plan := fun rows kept tab now req S =>
     Mochi.Remote.ResolveSides.addB req (Thunk.mk fun _ => S.st)
       (Mochi.Remote.ResolveSeen.loaded req (Thunk.mk fun _ => S.st)
-        (Mochi.Remote.ResolveAtomic.guardB req (Mochi.Remote.RepairGate.guardB req S (mkOfResolveCTU prov rows kept tab now req S))))
+        (Mochi.Remote.ResolveAtomic.guardB req (Mochi.Remote.RepairGate.guardB req S (Mochi.Foot.QueueBytes.plan prov rows kept tab now req S))))
   let planMemo := fun memo rows kept tab now req S =>
     let r := Mochi.Remote.ReplanViews.guarded memo prov rows kept tab now req S
     (Mochi.Remote.ResolveSides.addB req (Thunk.mk fun _ => S.st)
@@ -3104,7 +3108,20 @@ def serveFoot (args : List String) : IO UInt32 := do
     footprintPhase "reader indexes"
     let d ← newFootDaemon args
     footprintPhase "daemon record"
-    let flatPrefix := Mochi.Foot.buildFlatPrefix reads.reads
+    -- C31-G7-mapped-indexes: the flat prefix table from `.mochi/footprint` when it is
+    -- stamped for exactly this store, else built and written. Without it the first
+    -- publish's `advanceFlatParent` builds `buildFlatTab R main.back?` over every live
+    -- file: a 1.9 GB peak on a 1,175-landing clone. `Foot.flatTab_ok` and
+    -- `Foot.flatTab_main` give the premises `f.flat` is used under, and a table whose
+    -- change is not on main is refused by the `R.main.contains` check inside.
+    let flatPrefix ← (do
+      -- through the same key-cached reader `advanceFlatParent` builds it through
+      -- (`snapshotKeysReader_eq`: it IS the reader), or every per-file read falls
+      -- back to the uncached path and the build takes minutes instead of seconds
+      match ← Mochi.Shell.FootRead.flatTab false ob lb
+          (Mochi.Foot.snapshotKeysReader prepared.keys reads.reads) with
+      | some t => pure (some t)
+      | none => pure (Mochi.Foot.buildFlatPrefix reads.reads))
     let f : FootRuntime := ⟨← IO.mkRef none,prepared.keys,flatPrefix,← IO.mkRef []⟩
     footprintPhase "runtime"
     let F := Mochi.Remote.RdMachine.opsNative d.prov none objects lb reads

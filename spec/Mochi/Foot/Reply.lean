@@ -1,4 +1,5 @@
 import Mochi.Foot.ReplyWriters
+import Mochi.Foot.ReplyPaths
 
 /-! C27-S4-P5: the reply from reads, with the callback's state locality explicit. -/
 namespace Mochi.Foot

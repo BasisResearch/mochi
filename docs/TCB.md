@@ -8,6 +8,35 @@ model (`spec/Mochi/Crash/`, T10) covers every command: the shell only
 performs the system calls the proved protocol asks for. When the L/syscall work
 lands, these entries go.
 
+Resolve item enumeration uses `Hot/LiveConflicts.lean`: `listed_eq` preserves
+numeric inode order, removes duplicates and applies the original strict bound
+for arbitrary lists. `bound_eq`, `from_eq` and `conflicts_eq` retain the exact
+old conflict list, including the conflicted-tree fallback. Loaded resolve's
+`ResolveContext.conflicts_eq_live` and mapped reads' `conflictsFast_eq_live`
+install these equalities before their callers compile. `Foot/ResolveSelected.lean`
+filters requested IDs before constructing mapped items; `items_eq` proves the
+same filtered old list, and `validate_filter`, `extra_eq`, `callback_eq` and
+`acts_eq` preserve the first unknown-ID error and every action of the old
+resolve planner. All these new equalities are unconditional: arbitrary readers,
+row tables, duplicate IDs and malformed inputs retain their old behavior. No
+state agreement, new axiom, admission shortcut or trusted entry is added.
+`prepared_eq_Q` supplies the same selected landing rows from the existing
+cached write sets and ancestor queries. `ReportRd.staleF_eq_early` preserves
+the entire stale-witness list while rejecting already-seen changes before
+scanning their writes.
+Mapped report JSON, text and events use `Foot/ReplyPaths.lean`, reusing the
+existing `showKeyQ` renderer with one live-file listing per rendering call.
+`showKeyCached_eq`, `staleJ_eq_paths`, `reportJ_eq_paths`, `reportLines_eq_paths` and
+`landEvents_eq_paths` are unconditional whole-function equalities. They retain
+every displayed key and event, including the old invalid-tree fallback.
+`Foot/ResolveSnapshots.lean` extends the existing compact historical key reader
+to resolve. `planResolveSnapshots_eq` and `planResolveSnapshots_sound` use the
+unchanged loaded-state invariant, mapped-reader agreement, valid key cache and
+flat-table certificate. They establish equality to the previous planner and
+the same guarded machine. `planResolveSnapshots_admitted_eq` reuses P3's
+existing read-side admission and its original fallback; no additional cache
+provenance is trusted.
+
 Mapped CLI raw/log replies use `Foot/CliRead.lean`: `source_eq`, `raw_eq`,
 `logText_eq` and `reply_eq` preserve the existing loaded endpoint bytes,
 including binary files, missing/conflicted files and folded log limits. They
@@ -211,6 +240,8 @@ machine/kraken/MochiMread/NumberDecoder.lean
 machine/kraken/MochiMread/NumberMachine.lean
 machine/kraken/MochiMread/SpanBitReset.lean
 machine/kraken/MochiMread/SpanCpu.lean
+machine/kraken/MochiMread/ErrorDecoder.lean
+machine/kraken/MochiMread/ErrorWorld.lean
 vendor/kraken/Kraken/X64/Syntax.lean
 vendor/kraken/Kraken/X64/Semantics.lean
 vendor/kraken/Kraken/X64/OmniSemantics.lean
@@ -2503,15 +2534,59 @@ linked helper target, admitted-row refinement, prefix safety and a final
 witness. All 146 earlier ELF theorem headers are retained. Independent objdump
 checks cover 47 instruction boundaries and reject 105 branch-condition changes
 and 26 changed operand, address, return, target or BTR fields. A changed BTR
-opcode in the whole ELF is rejected by the span byte certificate. The native
-damaged-table handler I/O, complete commands, inflate, Darwin, deployed capture
-and opaque shim FFI interpretation remain pending. Both C components remain
+opcode in the whole ELF is rejected by the span byte certificate. The guarded-span
+call-site composition with the diagnostic handler, complete commands, inflate,
+Darwin, deployed capture and opaque shim FFI interpretation remain pending. Both C components remain
 in the TCB.
+
+### Fixed damaged-table diagnostics
+
+`ErrorDamagedProjection.lean` composes the 19-byte `damaged` wrapper, the
+nine-byte `die` wrapper and the fixed-string path in the 152-byte `die3`. Both wrapper CALLs, all three prologue PUSH instructions and the actual
+flush, string and newline CALLs use their emitted return words. The flush proof
+establishes preservation of R8 from the native instructions, which retains the
+first message pointer across that call. The string proof carries every mapped
+buffer byte through its return, supplying the following newline store.
+
+The stderr loop handles arbitrary positive partial writes. Status-4 completion
+retains logical stdout and writes the exact unchanged `R2.Read.damagedMsg`
+plus a newline. Zero and errno replies exit with status 3 and the exact prefix
+already emitted on stdout or stderr. Every finite CPU/kernel prefix is safe,
+and the complete execution has an inhabited final result. `damaged_native_spec`
+relates a status-4 completion to the unchanged `R2.Read.damaged` action.
+
+Resources declare the original readable/writable stack, selected RAM, initial
+buffer/count relation, byte separation and admitted Linux syscalls. The wrapper
+resource predicate includes the explicit two-CALL return-word stores computed
+from initial RAM. The proof executes both CALLs before using that predicate.
+The prologue resource adapter derives all later resources from the original
+RAM with its deterministic register projection. Discharging the table callers'
+resources into this handler remains pending.
+
+`ErrorDecoder.lean` adds the emitted MOVSXD form to the existing decoder.
+`ErrorWorld.lean` extends explicitly unsupported CPU effects and preserves all
+established successful CPU effects and Linux transitions. PUSH and MOVSXD use
+the pinned Kraken instruction effects. Hardware fidelity, System V and Linux
+ABI behavior, stable ordinary RAM, exclusive stream ownership, finite kernel
+calls and freedom from fatal signals remain explicit assumptions.
+
+The whole-ELF facts check all three sized functions, their linked helper
+addresses and the 54-byte NUL-terminated diagnostic in its file-backed
+read-only segment. Execution statements retain the declared physical resource
+bundles. Independent objdump checks cover 53 additional instructions and reject
+123 alternate branch conditions. Seventy register, address, immediate, target
+and syscall mutations are rejected, together with four whole-ELF mutations.
+The first rejected theorem is checked for each altered code or message quote.
+Rejected files contribute zero axiom reports.
+
+Complete commands, remaining error/syscall cases, inflate, Darwin, deployed
+capture and the opaque shim FFI interpretation remain pending. Both C
+components remain in the TCB.
 
 The normal Kraken gate compiles the documented raw-syscall static build,
 quotes its whole ELF into Lean, checks symbol placements and bytes, and proves
 loaded-memory completion, safety and result witnesses for those paths.
-It requires 1258 standard-axiom library reports and 156 ELF reports, plus independent
+It requires 1493 standard-axiom library reports and 192 ELF reports, plus independent
 objdump checks and byte, operand and branch-condition rejection checks. The
 copy and fill checks also reject altered branch targets and whole-ELF bytes.
 String output checks all forty instructions and both current syscall opcodes,
@@ -2539,7 +2614,7 @@ changes and a whole-ELF changed syscall opcode. Buffered-character output checks
 all 31 instructions, rejects 61 alternate branch conditions, 35 syscall, operand
 and target changes, and a whole-ELF changed function-end syscall. Existing
 scalar effects are reused. Caller cell-index overflow checks, command algorithms, remaining
-error-handler/syscall effects and inflate remain pending. `tools/mread/mread.c` stays in the TCB.
+remaining error-handler/syscall effects and inflate remain pending. `tools/mread/mread.c` stays in the TCB.
 
 ## Test drivers (not shipped)
 

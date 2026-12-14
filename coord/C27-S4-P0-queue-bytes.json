@@ -1,0 +1,403 @@
+{
+  "binaries": {
+    "mochi": "b78adf4af220de6ce4341960751663e6fb4ea354e69713c56fc04b6e48a726ea",
+    "mochid": "ee3fbf47d081847b43d6f9f14fe42d73653ed714980015f982d0074424accfd3"
+  },
+  "fixture": "/data/home/kirancodes/Documents/code/mochi-ws/ws/s4p0-u-ship-parent/.lake/cove-head1203/full-1203/footprint/store",
+  "fixture_before": {
+    "objects": "09d52a4fdbb0e5317148df9e75a3e87cd3c7216db18f95477e83f6c6951cd06b",
+    "log": "83c0654e770e438b07d35e97c86c201fc79f957bc39020123a394ee405cc1707"
+  },
+  "caps": "unchanged daemon defaults",
+  "modes": {
+    "loaded": {
+      "requests": [
+        {
+          "label": "claim",
+          "exit": 1,
+          "seconds": 2.594,
+          "memory_kB": {
+            "parent_VmRSS_kB": 4358352,
+            "parent_VmHWM_kB": 4745700,
+            "parent_Pss_kB": 4355963,
+            "aggregate_RSS_kB": 9178760,
+            "aggregate_PSS_kB": 4853074,
+            "child_VmRSS_kB": 4820408,
+            "child_VmHWM_kB": 4905088,
+            "child_Pss_kB": 2665317
+          },
+          "cap_refusal": null,
+          "canonical": true
+        },
+        {
+          "label": "release",
+          "exit": 1,
+          "seconds": 2.128,
+          "memory_kB": {
+            "parent_VmRSS_kB": 4346212,
+            "parent_VmHWM_kB": 4745700,
+            "parent_Pss_kB": 4344038,
+            "aggregate_RSS_kB": 9251336,
+            "aggregate_PSS_kB": 4922110,
+            "child_VmRSS_kB": 4906136,
+            "child_VmHWM_kB": 4906136,
+            "child_Pss_kB": 2740587
+          },
+          "cap_refusal": null,
+          "canonical": true
+        }
+      ],
+      "passed": true,
+      "boot_seconds": 121.893,
+      "store_before": {
+        "objects": "09d52a4fdbb0e5317148df9e75a3e87cd3c7216db18f95477e83f6c6951cd06b",
+        "log": "83c0654e770e438b07d35e97c86c201fc79f957bc39020123a394ee405cc1707"
+      },
+      "store_after": {
+        "objects": "09d52a4fdbb0e5317148df9e75a3e87cd3c7216db18f95477e83f6c6951cd06b",
+        "log": "83c0654e770e438b07d35e97c86c201fc79f957bc39020123a394ee405cc1707"
+      },
+      "peak_memory_kB": {
+        "parent_VmRSS_kB": 4679364,
+        "parent_VmHWM_kB": 4745700,
+        "parent_Pss_kB": 4677515,
+        "aggregate_RSS_kB": 9251336,
+        "aggregate_PSS_kB": 4922110,
+        "child_VmRSS_kB": 4906136,
+        "child_VmHWM_kB": 4906136,
+        "child_Pss_kB": 2740587
+      },
+      "parent_final_memory_kB": {
+        "VmHWM": 4745700,
+        "VmRSS": 4345640
+      }
+    },
+    "footprint": {
+      "requests": [
+        {
+          "label": "claim",
+          "exit": 1,
+          "seconds": 3.131,
+          "memory_kB": {
+            "child_VmRSS_kB": 1241648,
+            "child_VmHWM_kB": 1242596,
+            "child_Pss_kB": 978786,
+            "parent_VmRSS_kB": 583676,
+            "parent_VmHWM_kB": 779416,
+            "parent_Pss_kB": 576630,
+            "aggregate_RSS_kB": 1823240,
+            "aggregate_PSS_kB": 1296272
+          },
+          "cap_refusal": null,
+          "canonical": true
+        },
+        {
+          "label": "release",
+          "exit": 1,
+          "seconds": 3.377,
+          "memory_kB": {
+            "child_VmRSS_kB": 1243300,
+            "child_VmHWM_kB": 1243300,
+            "child_Pss_kB": 980236,
+            "parent_VmRSS_kB": 578856,
+            "parent_VmHWM_kB": 779416,
+            "parent_Pss_kB": 572334,
+            "aggregate_RSS_kB": 1822156,
+            "aggregate_PSS_kB": 1294948
+          },
+          "cap_refusal": null,
+          "canonical": true
+        }
+      ],
+      "passed": true,
+      "boot_seconds": 67.289,
+      "store_before": {
+        "objects": "09d52a4fdbb0e5317148df9e75a3e87cd3c7216db18f95477e83f6c6951cd06b",
+        "log": "83c0654e770e438b07d35e97c86c201fc79f957bc39020123a394ee405cc1707"
+      },
+      "store_after": {
+        "objects": "09d52a4fdbb0e5317148df9e75a3e87cd3c7216db18f95477e83f6c6951cd06b",
+        "log": "83c0654e770e438b07d35e97c86c201fc79f957bc39020123a394ee405cc1707"
+      },
+      "peak_memory_kB": {
+        "parent_VmRSS_kB": 764724,
+        "parent_VmHWM_kB": 779416,
+        "parent_Pss_kB": 762739,
+        "aggregate_RSS_kB": 1823240,
+        "aggregate_PSS_kB": 1296272,
+        "child_VmRSS_kB": 1243300,
+        "child_VmHWM_kB": 1243300,
+        "child_Pss_kB": 980236
+      },
+      "parent_final_memory_kB": {
+        "VmHWM": 779416,
+        "VmRSS": 574508
+      }
+    }
+  },
+  "passed": true,
+  "fixture_after": {
+    "objects": "09d52a4fdbb0e5317148df9e75a3e87cd3c7216db18f95477e83f6c6951cd06b",
+    "log": "83c0654e770e438b07d35e97c86c201fc79f957bc39020123a394ee405cc1707"
+  },
+  "checks": {
+    "claim/out": true,
+    "claim/err": true,
+    "loaded/claim/canonical": true,
+    "footprint/claim/canonical": true,
+    "release/out": true,
+    "release/err": true,
+    "loaded/release/canonical": true,
+    "footprint/release/canonical": true,
+    "loaded/store-unchanged": true,
+    "footprint/store-unchanged": true,
+    "fixture-unchanged": true
+  },
+  "mismatches": 0,
+  "candidate_base": 1254,
+  "scope": "Exact failed-full1203 mapped prefix (main16900), one store copy per mode, edited resolve workspace copied as bench. Same candidate binary/caps for both arms. Original fixture unchanged. Baseline loaded cap measurements are from full head1203, not this fresh same-prefix binary.",
+  "source_hashes": {
+    "spec/Mochid.lean": "976a393dc5f68271c41634cd8fabef2a56852919c258d5680031c9099478ac7f",
+    "spec/Mochi/Foot/QueueBytes.lean": "491eca0dcce95591fb3d3c07157e237f1a1f7a68324f8f8b582478ca57dffa78",
+    "tools/remote/claim_bytes_test.py": "564364392d710bcca74bef8f2ef3f39320d753aadb65835655d0b137e8acea53"
+  },
+  "baseline_loaded_head1203": {
+    "claim": {
+      "seconds": 18.623,
+      "cap": "memory",
+      "child_peak_kB": 12748644
+    },
+    "release": {
+      "seconds": 20.065,
+      "cap": "memory",
+      "child_peak_kB": 12964080
+    }
+  },
+  "proofs": [
+    "Mochi.Foot.QueueBytes.queueLean_eq",
+    "Mochi.Foot.QueueBytes.claimB_eq",
+    "Mochi.Foot.QueueBytes.releaseB_eq",
+    "Mochi.Foot.QueueBytes.plan_eq",
+    "Mochi.Foot.QueueBytes.memoPlan_eq"
+  ],
+  "assumptions": "None: equalities hold for arbitrary FState, snapshot, request, flags, table, input and memo, including error paths and whole returned memo. Existing native claimQueueB/releaseQueueB equalities and early Lean textFacts filter are reused. Standard axioms only; no existing statement/Spec definition changes.",
+  "gates": {
+    "build_jobs": 1433,
+    "full_build_seconds": 12.642,
+    "default_build_seconds": 0.921,
+    "runtime": [
+      {
+        "mode": "default",
+        "suite": "remote",
+        "exit": 0,
+        "seconds": 11.378
+      },
+      {
+        "mode": "default",
+        "suite": "retry",
+        "exit": 0,
+        "seconds": 1.416
+      },
+      {
+        "mode": "default",
+        "suite": "crash60",
+        "exit": 0,
+        "seconds": 13.369
+      },
+      {
+        "mode": "default",
+        "suite": "limits",
+        "exit": 0,
+        "seconds": 25.272
+      },
+      {
+        "mode": "default",
+        "suite": "workflow",
+        "exit": 0,
+        "seconds": 40.748
+      },
+      {
+        "mode": "loaded-hot",
+        "suite": "remote",
+        "exit": 0,
+        "seconds": 12.904
+      },
+      {
+        "mode": "loaded-hot",
+        "suite": "retry",
+        "exit": 0,
+        "seconds": 2.011
+      },
+      {
+        "mode": "loaded-hot",
+        "suite": "crash60",
+        "exit": 0,
+        "seconds": 19.447
+      },
+      {
+        "mode": "loaded-hot",
+        "suite": "limits",
+        "exit": 0,
+        "seconds": 26.012
+      },
+      {
+        "mode": "footprint-hot",
+        "suite": "remote",
+        "exit": 0,
+        "seconds": 15.636
+      },
+      {
+        "mode": "footprint-hot",
+        "suite": "retry",
+        "exit": 0,
+        "seconds": 4.176
+      },
+      {
+        "mode": "footprint-hot",
+        "suite": "crash60",
+        "exit": 0,
+        "seconds": 17.216
+      },
+      {
+        "mode": "footprint-hot",
+        "suite": "limits",
+        "exit": 0,
+        "seconds": 95.024
+      }
+    ],
+    "old_theorems": 8529,
+    "Spec_definitions": 173,
+    "meaning_exact": true,
+    "statements_changed": [],
+    "Spec_definitions_changed": [],
+    "added_theorems_all_standard": 538,
+    "standard_axioms": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "text": 0,
+    "TCB": true,
+    "board": true,
+    "reuse": true,
+    "P7_routes_checks": 158,
+    "P7_routes_mismatches": 0,
+    "snapshotU_HTTP": true,
+    "snapshotU_native_certificates": 2,
+    "prefix_cases": 6,
+    "prefix_mismatches": 0,
+    "publication_checks": 18,
+    "publication_mismatches": 0,
+    "tiny_requests_per_mode": 51,
+    "tiny_checks": 274,
+    "tiny_mismatches": 0
+  },
+  "limitation": "Focused claim/release checks clear the four baseline cap differences locally; full51row Cove comparison is still pending. Mapped child1243300kB remains above1GB; no full worker memory-bar claim. Loaded default retained.",
+  "raw_evidence": "ws/s4p0-resolve-indexed/.lake/{queue-gates,queue-cove}; queue-cove.log; candidate native source/binary manifest queue-gates/sources.json",
+  "fresh_head_validation": {
+    "base": 1262,
+    "build_jobs": 1436,
+    "full_build_seconds": 17.843,
+    "default_build_seconds": 1.634,
+    "runtime": [
+      {
+        "mode": "default",
+        "suite": "remote",
+        "exit": 0,
+        "seconds": 7.093
+      },
+      {
+        "mode": "default",
+        "suite": "retry",
+        "exit": 0,
+        "seconds": 0.859
+      },
+      {
+        "mode": "default",
+        "suite": "crash60",
+        "exit": 0,
+        "seconds": 10.265
+      },
+      {
+        "mode": "default",
+        "suite": "limits",
+        "exit": 0,
+        "seconds": 27.677
+      },
+      {
+        "mode": "default",
+        "suite": "workflow",
+        "exit": 0,
+        "seconds": 34.77
+      },
+      {
+        "mode": "loaded-hot",
+        "suite": "remote",
+        "exit": 0,
+        "seconds": 8.674
+      },
+      {
+        "mode": "loaded-hot",
+        "suite": "retry",
+        "exit": 0,
+        "seconds": 1.123
+      },
+      {
+        "mode": "loaded-hot",
+        "suite": "crash60",
+        "exit": 0,
+        "seconds": 9.499
+      },
+      {
+        "mode": "loaded-hot",
+        "suite": "limits",
+        "exit": 0,
+        "seconds": 21.204
+      },
+      {
+        "mode": "footprint-hot",
+        "suite": "remote",
+        "exit": 0,
+        "seconds": 11.31
+      },
+      {
+        "mode": "footprint-hot",
+        "suite": "retry",
+        "exit": 0,
+        "seconds": 1.13
+      },
+      {
+        "mode": "footprint-hot",
+        "suite": "crash60",
+        "exit": 0,
+        "seconds": 12.752
+      },
+      {
+        "mode": "footprint-hot",
+        "suite": "limits",
+        "exit": 0,
+        "seconds": 95.734
+      }
+    ],
+    "old_theorems": 8529,
+    "Spec_definitions": 173,
+    "meaning_exact": true,
+    "added_theorems_all_standard": 559,
+    "text": 0,
+    "TCB": true,
+    "board": true,
+    "reuse": true,
+    "P7_routes_checks": 158,
+    "P7_routes_mismatches": 0,
+    "snapshotU_HTTP": true,
+    "snapshotU_native_certificates": 2,
+    "prefix_cases": 6,
+    "publication_checks": 18,
+    "publication_mismatches": 0,
+    "tiny_requests_per_mode": 51,
+    "tiny_checks": 274,
+    "tiny_mismatches": 0,
+    "peer_source_preservation": "Mochid exactly fresh1262 plus QueueBytes import and three proved-equal calls",
+    "validation_adjustments": "Reuse retry on checked-free62000 port block after57464 was occupied; no other process touched. Axiom inspection explicitly imports standalone FlatIncremental. Original diagnostic logs retained; assertions unchanged."
+  }
+}

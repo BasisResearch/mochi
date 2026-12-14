@@ -133,6 +133,33 @@ theorem staleFCached_eq (R : Rd) (M : List ChangeId) (c : Change Mochi.Impl.R) :
   funext R M c
   exact (staleFCached_eq R M c).symm
 
+/-- Reject ancestors before constructing/scanning their writes. Most landed
+changes were seen; their large edit lists cannot contribute a witness. -/
+def staleFEarly (R : Rd) (M : List ChangeId) (c : Change Mochi.Impl.R) : List (ChangeId × List Path) :=
+  let es := ReplyRd.edges R
+  let q := sidePast (adjOf es) (R.storeOrder.size + 1) c.id
+  let main := Std.HashSet.ofList M
+  ReplyRd.scan R fun d => if main.contains d.id then
+    if d.id ≠ c.id ∧ sideHas es q d.id = false then
+      let ps := c.reads.filter (· ∈ d.writes)
+      if ps ≠ [] then some (d.id, ps) else none
+    else none
+  else none
+
+@[csimp] theorem staleF_eq_early : @staleF = @staleFEarly := by
+  funext R M c
+  rw [← staleFCached_eq]
+  unfold staleFCached staleFEarly
+  apply congrArg (ReplyRd.scan R)
+  funext d
+  by_cases hm : (Std.HashSet.ofList M).contains d.id = true
+  · simp only [hm, ite_true]
+    by_cases hd : d.id = c.id <;>
+      by_cases hq : sideHas (ReplyRd.edges R)
+        (sidePast (adjOf (ReplyRd.edges R)) (R.storeOrder.size + 1) c.id) d.id = false <;>
+      by_cases hp : c.reads.filter (· ∈ d.writes) = [] <;> simp [hd, hq, hp]
+  · simp only [hm, Bool.false_eq_true, ite_false]
+
 def stale (R : Rd) (c : Change Mochi.Impl.R) : List (ChangeId × List Path) :=
   let X := index R
   let M := R.main.toList.dropLast

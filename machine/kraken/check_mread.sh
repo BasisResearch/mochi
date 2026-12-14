@@ -1144,6 +1144,243 @@ generic.update({
     'Mochi.Machine.Mread.span_refines_safe',
     'Mochi.Machine.Mread.span_refines_witness',
 })
+generic.update({
+    'Mochi.Machine.Mread.error_number_existing',
+    'Mochi.Machine.Mread.error_status_sign_extend',
+    'Mochi.Machine.Mread.die3_fetch_0',
+    'Mochi.Machine.Mread.die3_fetch_2',
+    'Mochi.Machine.Mread.die3_fetch_5',
+    'Mochi.Machine.Mread.die3_fetch_8',
+    'Mochi.Machine.Mread.die3_fetch_9',
+    'Mochi.Machine.Mread.die3_fetch_11',
+    'Mochi.Machine.Mread.die3_fetch_12',
+    'Mochi.Machine.Mread.die3_fetch_15',
+    'Mochi.Machine.Mread.die3_fetch_20',
+    'Mochi.Machine.Mread.die3_fetch_23',
+    'Mochi.Machine.Mread.die3_fetch_28',
+    'Mochi.Machine.Mread.die3_fetch_31',
+    'Mochi.Machine.Mread.die3_fetch_33',
+    'Mochi.Machine.Mread.die3_fetch_36',
+    'Mochi.Machine.Mread.die3_fetch_41',
+    'Mochi.Machine.Mread.die3_fetch_44',
+    'Mochi.Machine.Mread.die3_fetch_46',
+    'Mochi.Machine.Mread.die3_fetch_49',
+    'Mochi.Machine.Mread.die3_fetch_54',
+    'Mochi.Machine.Mread.die3_fetch_59',
+    'Mochi.Machine.Mread.die3_fetch_64',
+    'Mochi.Machine.Mread.die3_fetch_71',
+    'Mochi.Machine.Mread.die3_fetch_74',
+    'Mochi.Machine.Mread.die3_fetch_76',
+    'Mochi.Machine.Mread.die3_fetch_83',
+    'Mochi.Machine.Mread.die3_fetch_88',
+    'Mochi.Machine.Mread.die3_fetch_90',
+    'Mochi.Machine.Mread.die3_fetch_96',
+    'Mochi.Machine.Mread.die3_fetch_99',
+    'Mochi.Machine.Mread.die3_fetch_102',
+    'Mochi.Machine.Mread.die3_fetch_104',
+    'Mochi.Machine.Mread.die3_fetch_109',
+    'Mochi.Machine.Mread.die3_fetch_111',
+    'Mochi.Machine.Mread.die3_fetch_114',
+    'Mochi.Machine.Mread.die3_fetch_116',
+    'Mochi.Machine.Mread.die3_fetch_118',
+    'Mochi.Machine.Mread.die3_fetch_123',
+    'Mochi.Machine.Mread.die3_fetch_128',
+    'Mochi.Machine.Mread.die3_fetch_131',
+    'Mochi.Machine.Mread.die3_fetch_133',
+    'Mochi.Machine.Mread.die3_fetch_135',
+    'Mochi.Machine.Mread.die3_fetch_137',
+    'Mochi.Machine.Mread.die3_fetch_140',
+    'Mochi.Machine.Mread.die3_fetch_145',
+    'Mochi.Machine.Mread.die3_fetch_148',
+    'Mochi.Machine.Mread.die3_fetch_150',
+    'Mochi.Machine.Mread.die_fetch_0',
+    'Mochi.Machine.Mread.die_fetch_2',
+    'Mochi.Machine.Mread.die_fetch_4',
+    'Mochi.Machine.Mread.damaged_fetch_0',
+    'Mochi.Machine.Mread.damaged_fetch_5',
+    'Mochi.Machine.Mread.damaged_fetch_7',
+    'Mochi.Machine.Mread.damaged_fetch_14',
+    'Mochi.Machine.Mread.die3_scalar_fetch_2',
+    'Mochi.Machine.Mread.die3_scalar_fetch_5',
+    'Mochi.Machine.Mread.die3_scalar_fetch_9',
+    'Mochi.Machine.Mread.die3_scalar_fetch_12',
+    'Mochi.Machine.Mread.die3_scalar_fetch_15',
+    'Mochi.Machine.Mread.die3_scalar_fetch_20',
+    'Mochi.Machine.Mread.die3_scalar_fetch_23',
+    'Mochi.Machine.Mread.die3_scalar_fetch_28',
+    'Mochi.Machine.Mread.die3_scalar_fetch_31',
+    'Mochi.Machine.Mread.die3_scalar_fetch_33',
+    'Mochi.Machine.Mread.die3_scalar_fetch_36',
+    'Mochi.Machine.Mread.die3_scalar_fetch_41',
+    'Mochi.Machine.Mread.die3_scalar_fetch_44',
+    'Mochi.Machine.Mread.die3_scalar_fetch_46',
+    'Mochi.Machine.Mread.die3_scalar_fetch_49',
+    'Mochi.Machine.Mread.die3_scalar_fetch_54',
+    'Mochi.Machine.Mread.die3_scalar_fetch_59',
+    'Mochi.Machine.Mread.die3_scalar_fetch_64',
+    'Mochi.Machine.Mread.die3_scalar_fetch_71',
+    'Mochi.Machine.Mread.die3_scalar_fetch_74',
+    'Mochi.Machine.Mread.die3_scalar_fetch_76',
+    'Mochi.Machine.Mread.die3_scalar_fetch_83',
+    'Mochi.Machine.Mread.die3_scalar_fetch_88',
+    'Mochi.Machine.Mread.die3_scalar_fetch_90',
+    'Mochi.Machine.Mread.die3_scalar_fetch_96',
+    'Mochi.Machine.Mread.die3_scalar_fetch_99',
+    'Mochi.Machine.Mread.die3_scalar_fetch_102',
+    'Mochi.Machine.Mread.die3_scalar_fetch_104',
+    'Mochi.Machine.Mread.die3_scalar_fetch_111',
+    'Mochi.Machine.Mread.die3_scalar_fetch_114',
+    'Mochi.Machine.Mread.die3_scalar_fetch_116',
+    'Mochi.Machine.Mread.die3_scalar_fetch_118',
+    'Mochi.Machine.Mread.die3_scalar_fetch_123',
+    'Mochi.Machine.Mread.die3_scalar_fetch_128',
+    'Mochi.Machine.Mread.die3_scalar_fetch_133',
+    'Mochi.Machine.Mread.die3_scalar_fetch_135',
+    'Mochi.Machine.Mread.die3_scalar_fetch_140',
+    'Mochi.Machine.Mread.die3_scalar_fetch_145',
+    'Mochi.Machine.Mread.die3_scalar_fetch_150',
+    'Mochi.Machine.Mread.die_scalar_fetch_0',
+    'Mochi.Machine.Mread.die_scalar_fetch_2',
+    'Mochi.Machine.Mread.die_scalar_fetch_4',
+    'Mochi.Machine.Mread.damaged_scalar_fetch_0',
+    'Mochi.Machine.Mread.damaged_scalar_fetch_5',
+    'Mochi.Machine.Mread.damaged_scalar_fetch_7',
+    'Mochi.Machine.Mread.damaged_scalar_fetch_14',
+    'Mochi.Machine.Mread.die3_call_15_exec',
+    'Mochi.Machine.Mread.die3_call_23_exec',
+    'Mochi.Machine.Mread.die3_call_36_exec',
+    'Mochi.Machine.Mread.die3_call_49_exec',
+    'Mochi.Machine.Mread.die3_call_59_exec',
+    'Mochi.Machine.Mread.die_call_4_exec',
+    'Mochi.Machine.Mread.damaged_call_14_exec',
+    'Mochi.Machine.Mread.damaged_prepare_exec',
+    'Mochi.Machine.Mread.die_prepare_exec',
+    'Mochi.Machine.Mread.Syscall.unsupported_kernel_eq',
+    'Mochi.Machine.Mread.Syscall.unsupported_cpu_refines',
+    'Mochi.Machine.Mread.Syscall.unsupported_runs',
+    'Mochi.Machine.Mread.Syscall.unsupported_world_refines',
+    'Mochi.Machine.Mread.error_string_step',
+    'Mochi.Machine.Mread.error_string_eventually',
+    'Mochi.Machine.Mread.error_output_step',
+    'Mochi.Machine.Mread.error_output_eventually',
+    'Mochi.Machine.Mread.error_scalar_executor',
+    'Mochi.Machine.Mread.error_cpu_block_world',
+    'Mochi.Machine.Mread.error_string_short_byte_world',
+    'Mochi.Machine.Mread.error_string_byte_world',
+    'Mochi.Machine.Mread.error_string_tail_loop_world',
+    'Mochi.Machine.Mread.error_string_guard_loop_world',
+    'Mochi.Machine.Mread.error_string_pending_return_world',
+    'Mochi.Machine.Mread.error_string_ready_return_world',
+    'Mochi.Machine.Mread.error_string_small_world',
+    'Mochi.Machine.Mread.die3_extra_scalar_rejected',
+    'Mochi.Machine.Mread.die3_extra_divide_rejected',
+    'Mochi.Machine.Mread.die3_extra_string_rejected',
+    'Mochi.Machine.Mread.die3_extra_fallback',
+    'Mochi.Machine.Mread.error_diagnostic_spec',
+    'Mochi.Machine.Mread.error_diagnostic_length',
+    'Mochi.Machine.Mread.error_diagnostic_nonzero',
+    'Mochi.Machine.Mread.error_diagnostic_line_fits',
+    'Mochi.Machine.Mread.error_damaged_spec',
+    'Mochi.Machine.Mread.die3_extra_exec',
+    'Mochi.Machine.Mread.die3_status_exec',
+    'Mochi.Machine.Mread.die3_write_number_exec',
+    'Mochi.Machine.Mread.die3_failure_prepare_exec',
+    'Mochi.Machine.Mread.die3_normal_prepare_exec',
+    'Mochi.Machine.Mread.die3_response_exec',
+    'Mochi.Machine.Mread.die3_retry_exec',
+    'Mochi.Machine.Mread.die3_failure_exit_world',
+    'Mochi.Machine.Mread.die3_failed_write_world',
+    'Mochi.Machine.Mread.die3_normal_exit_world',
+    'Mochi.Machine.Mread.die3_positive_advance_exec',
+    'Mochi.Machine.Mread.die3_exit_status_frame',
+    'Mochi.Machine.Mread.die3_exit_status_four',
+    'Mochi.Machine.Mread.ErrorWriteResources.failure',
+    'Mochi.Machine.Mread.ErrorWriteResources.finish',
+    'Mochi.Machine.Mread.die3_partial_advance_exec',
+    'Mochi.Machine.Mread.error_write_loop_world',
+    'Mochi.Machine.Mread.die3_count_load_exec',
+    'Mochi.Machine.Mread.die3_output_prepare_exec',
+    'Mochi.Machine.Mread.error_write_nonempty_world',
+    'Mochi.Machine.Mread.error_machine_witness',
+    'Mochi.Machine.Mread.error_eventually_witness',
+    'Mochi.Machine.Mread.error_write_nonempty_safe',
+    'Mochi.Machine.Mread.error_write_nonempty_witness',
+    'Mochi.Machine.Mread.flush_return_r8_exec',
+    'Mochi.Machine.Mread.flush_finish_r8_exec',
+    'Mochi.Machine.Mread.flush_empty_r8_exec',
+    'Mochi.Machine.Mread.flush_final_response_r8_exec',
+    'Mochi.Machine.Mread.FlushR8Result.refines',
+    'Mochi.Machine.Mread.flush_r8_failure_world',
+    'Mochi.Machine.Mread.flush_r8_finish_world',
+    'Mochi.Machine.Mread.flush_r8_loop_world',
+    'Mochi.Machine.Mread.flush_r8_complete_world',
+    'Mochi.Machine.Mread.flush_r8_error_world',
+    'Mochi.Machine.Mread.die3_push_r12_exec',
+    'Mochi.Machine.Mread.die3_push_rbp_exec',
+    'Mochi.Machine.Mread.die3_push_rbx_exec',
+    'Mochi.Machine.Mread.die3_message_moves_exec',
+    'Mochi.Machine.Mread.die3_save_status_exec',
+    'Mochi.Machine.Mread.die3_save_third_exec',
+    'Mochi.Machine.Mread.error_stack_window',
+    'Mochi.Machine.Mread.error_stack_slots_ne',
+    'Mochi.Machine.Mread.error_stack_load_frame',
+    'Mochi.Machine.Mread.error_push_lower_load',
+    'Mochi.Machine.Mread.die3_prologue_registers',
+    'Mochi.Machine.Mread.die3_prologue_vectors',
+    'Mochi.Machine.Mread.error_prologue_stack_addresses',
+    'Mochi.Machine.Mread.die3_prologue_exec',
+    'Mochi.Machine.Mread.die3_prologue_memory',
+    'Mochi.Machine.Mread.die3_prologue_memory_frame',
+    'Mochi.Machine.Mread.die3_prologue_call_slot',
+    'Mochi.Machine.Mread.error_call_return_word',
+    'Mochi.Machine.Mread.die3_flush_resources',
+    'Mochi.Machine.Mread.die3_flush_call_world',
+    'Mochi.Machine.Mread.die3_flush_call_safe',
+    'Mochi.Machine.Mread.die3_flush_call_witness',
+    'Mochi.Machine.Mread.die3_prologue_call_address',
+    'Mochi.Machine.Mread.die3_prologue_flush_inputs',
+    'Mochi.Machine.Mread.FlushR8Result.frame',
+    'Mochi.Machine.Mread.die3_entry_flush_world',
+    'Mochi.Machine.Mread.die3_first_message_exec',
+    'Mochi.Machine.Mread.die3_fixed_suffix_exec',
+    'Mochi.Machine.Mread.die3_string_resources',
+    'Mochi.Machine.Mread.die3_string_pending',
+    'Mochi.Machine.Mread.die3_string_call_world',
+    'Mochi.Machine.Mread.die3_byte_call_world',
+    'Mochi.Machine.Mread.ErrorStringMappedResult.refines',
+    'Mochi.Machine.Mread.error_string_pending_return_mapped_world',
+    'Mochi.Machine.Mread.error_string_ready_return_mapped_world',
+    'Mochi.Machine.Mread.error_string_small_mapped_world',
+    'Mochi.Machine.Mread.die3_string_call_mapped_world',
+    'Mochi.Machine.Mread.error_call_return_frame',
+    'Mochi.Machine.Mread.error_call_return_slot',
+    'Mochi.Machine.Mread.ErrorByteInputs.readOnly',
+    'Mochi.Machine.Mread.die3_fixed_suffix_world',
+    'Mochi.Machine.Mread.die3_suffix_write_world',
+    'Mochi.Machine.Mread.die3_string_byte_inputs',
+    'Mochi.Machine.Mread.error_text_write_result',
+    'Mochi.Machine.Mread.die3_string_write_world',
+    'Mochi.Machine.Mread.die3_flush_string_inputs',
+    'Mochi.Machine.Mread.error_fixed_text_result',
+    'Mochi.Machine.Mread.die3_fixed_world',
+    'Mochi.Machine.Mread.die3_prologue_fixed_inputs',
+    'Mochi.Machine.Mread.die3_initial_fixed_world',
+    'Mochi.Machine.Mread.die3_initial_fixed_safe',
+    'Mochi.Machine.Mread.die3_initial_fixed_witness',
+    'Mochi.Machine.Mread.damaged_die3_arguments',
+    'Mochi.Machine.Mread.damaged_die3_vectors',
+    'Mochi.Machine.Mread.damaged_entry_exec',
+    'Mochi.Machine.Mread.ErrorInitialFixedInputs.congr',
+    'Mochi.Machine.Mread.damaged_complete_world',
+    'Mochi.Machine.Mread.damaged_requested_status',
+    'Mochi.Machine.Mread.damaged_fixed_result',
+    'Mochi.Machine.Mread.damaged_world',
+    'Mochi.Machine.Mread.damaged_safe',
+    'Mochi.Machine.Mread.damaged_witness',
+    'Mochi.Machine.Mread.damaged_native_spec',
+    'Mochi.Machine.Mread.error_readonly_loaded',
+    'Mochi.Machine.Mread.error_readonly_loads',
+})
 for path, expected in [(out / 'axioms.log', generic), (out / 'elf.log', artifact)]:
     text = path.read_text()
     reports = re.findall(
@@ -1158,7 +1395,7 @@ for path, expected in [(out / 'axioms.log', generic), (out / 'elf.log', artifact
     print(f'Reader standard-axiom audit passed ({len(reports)} reports in {path.name})')
 PY
 
-for invocation in 'word rd_u64.part.0.isra.0' 'cell cell.part.0' 'memcpy memcpy' 'memset memset' 'rows rows' 'need_count need_count' 'parse parse_u64.part.0' 'line line_of' 'flush flush_out' 'put_char put_ch' 'put_string put_str' 'put_number put_u64' 'span span_of.part.0'; do
+for invocation in 'word rd_u64.part.0.isra.0' 'cell cell.part.0' 'memcpy memcpy' 'memset memset' 'rows rows' 'need_count need_count' 'parse parse_u64.part.0' 'line line_of' 'flush flush_out' 'put_char put_ch' 'put_string put_str' 'put_number put_u64' 'span span_of.part.0' 'die3 die3' 'die die' 'damaged damaged'; do
   read -r stem symbol <<< "$invocation"
   python3 "$repo/tools/check_elf_symbol_bytes.py" "$out/mread.elf" "$symbol" \
     "$out/mread-$stem.bin" --objdump-json "$out/$stem.json"
@@ -1173,7 +1410,7 @@ out = Path(sys.argv[1])
 sys.path.insert(0, sys.argv[2])
 from kraken_elf_certificate import search_hints
 
-for stem in ['word', 'cell', 'memcpy', 'memset', 'rows', 'need_count', 'parse', 'line', 'flush', 'put_char', 'put_string', 'put_number', 'span']:
+for stem in ['word', 'cell', 'memcpy', 'memset', 'rows', 'need_count', 'parse', 'line', 'flush', 'put_char', 'put_string', 'put_number', 'span', 'die3', 'die', 'damaged']:
     changed = bytearray((out / f'mread-{stem}.bin').read_bytes())
     changed[-1] ^= 1
     (out / f'{stem}-changed.bin').write_bytes(changed)
@@ -1585,6 +1822,88 @@ for name, pc, changes in span_mutants:
     (out / f'span-{name}.json').write_text(json.dumps(rows) + '\n')
 (out / 'span-mutants.txt').write_text('\n'.join(name for name, _, _ in span_mutants) + '\n')
 
+import re
+import struct
+
+diagnostic_image = (out / 'mread.elf').read_bytes()
+diagnostic_hints, _ = search_hints(diagnostic_image, {'damaged'})
+diagnostic_address = diagnostic_hints['damaged']['placement'][1]+14992
+header = struct.unpack_from('<16sHHIQQQIHHHHHH', diagnostic_image)
+segments = [struct.unpack_from('<IIQQQQQQ', diagnostic_image, header[5]+56*index)
+            for index in range(header[10])]
+candidates = [segment for segment in segments if segment[0] == 1 and segment[1] == 4
+              and segment[3] <= diagnostic_address and diagnostic_address+54 <= segment[3]+segment[5]]
+if len(candidates) != 1:
+    raise SystemExit('diagnostic requires one file-backed read-only segment')
+segment = candidates[0]
+diagnostic_offset = segment[2]+diagnostic_address-segment[3]
+if diagnostic_offset+54 > len(diagnostic_image):
+    raise SystemExit('diagnostic file range is truncated')
+if (out / 'mread-diagnostic.bin').read_bytes() != diagnostic_image[diagnostic_offset:diagnostic_offset+54]:
+    raise SystemExit('Lean diagnostic bytes differ from the read-only ELF segment')
+print('Diagnostic 54-byte NUL-terminated message agrees with the read-only ELF segment')
+
+error_mutants = []
+error_rows = {stem: json.loads((out / f'{stem}.json').read_text())
+              for stem in ['die3', 'die', 'damaged']}
+register_changes = {
+    'rax': 'rcx', 'rbx': 'rcx', 'rcx': 'rdx', 'rdx': 'rcx',
+    'rsi': 'rdi', 'rdi': 'rsi', 'rbp': 'rbx', 'rsp': 'rbp',
+    'r8': 'r9', 'r12': 'r13', 'rip': 'rax',
+    'eax': 'ecx', 'ebx': 'ecx', 'ecx': 'edx', 'edx': 'ecx',
+    'esi': 'edi', 'edi': 'esi', 'ebp': 'ebx',
+}
+for stem, offsets in [
+    ('die3', [0, 2, 5, 8, 9, 11, 12, 20, 28, 33, 41, 46, 54, 64, 71,
+              76, 83, 96, 99, 104, 111, 116, 118, 123, 128, 135, 137, 140, 145]),
+    ('die', [0, 2]), ('damaged', [5, 7]),
+]:
+    for pc in offsets:
+        row = next(row for row in error_rows[stem] if row['pc'] == pc)
+        register = re.search(r'%([a-z0-9]+)', row['text'])
+        if register is None or register[1] not in register_changes:
+            raise SystemExit(f'diagnostic register mutation missed {stem}+{pc}')
+        changed = row['text'][:register.start()]+'%'+register_changes[register[1]]+row['text'][register.end():]
+        error_mutants.append((stem, f'register-{pc}', pc, {'text': changed}))
+for stem, offsets in [
+    ('die3', [15, 23, 31, 36, 44, 49, 59, 74, 88, 102, 114, 133, 150]),
+    ('die', [4]), ('damaged', [14]),
+]:
+    for pc in offsets:
+        row = next(row for row in error_rows[stem] if row['pc'] == pc)
+        if row['target'] is None:
+            raise SystemExit(f'diagnostic target mutation missed {stem}+{pc}')
+        error_mutants.append((stem, f'target-{pc}', pc, {'target': row['target']+1}))
+for stem, offsets in [('die3', [64, 76]), ('damaged', [7])]:
+    for pc in offsets:
+        row = next(row for row in error_rows[stem] if row['pc'] == pc)
+        displacement = re.search(r'-?0x[0-9a-fA-F]+(?=\()', row['text'])
+        if displacement is None:
+            raise SystemExit(f'diagnostic address mutation missed {stem}+{pc}')
+        changed = row['text'][:displacement.start()]+f'{int(displacement[0], 16)+1:#x}'+row['text'][displacement.end():]
+        error_mutants.append((stem, f'address-{pc}', pc, {'text': changed}))
+for stem, offsets in [('die3', [54, 83, 104, 118, 123, 140]), ('damaged', [0])]:
+    for pc in offsets:
+        row = next(row for row in error_rows[stem] if row['pc'] == pc)
+        immediate = re.search(r'\$0x[0-9a-fA-F]+', row['text'])
+        if immediate is None:
+            raise SystemExit(f'diagnostic immediate mutation missed {stem}+{pc}')
+        changed = row['text'][:immediate.start()]+f'${int(immediate[0][1:], 16)+1:#x}'+row['text'][immediate.end():]
+        error_mutants.append((stem, f'immediate-{pc}', pc, {'text': changed}))
+for pc in [109, 131, 148]:
+    for field, value in [('mnemonic', {'text': 'sysret'}), ('operands', {'text': 'syscall %rax'}),
+                         ('size', {'size': 3}), ('target', {'target': 1})]:
+        error_mutants.append(('die3', f'syscall-{pc}-{field}', pc, value))
+if len(error_mutants) != 70 or len({(stem, name) for stem, name, _, _ in error_mutants}) != 70:
+    raise SystemExit('incomplete diagnostic mutation set')
+for stem, name, pc, changes in error_mutants:
+    rows = [dict(row) for row in error_rows[stem]]
+    row = next(row for row in rows if row['pc'] == pc)
+    row.update(changes)
+    (out / f'error-{stem}-{name}.json').write_text(json.dumps(rows)+'\n')
+(out / 'error-mutants.txt').write_text(''.join(f'{stem} {name}\n' for stem, name, _, _ in error_mutants))
+
+
 image = bytearray((out / 'mread.elf').read_bytes())
 hints, _ = search_hints(image, {'memcpy'})
 image[hints['memcpy']['placement'][0] + 35] ^= 1
@@ -1629,8 +1948,17 @@ image = bytearray((out / 'mread.elf').read_bytes())
 hints, _ = search_hints(image, {'span_of.part.0'})
 image[hints['span_of.part.0']['placement'][0] + 161] ^= 1
 (out / 'mread-span-changed.elf').write_bytes(image)
+
+error_hints, _ = search_hints(diagnostic_image, {'die3', 'die', 'damaged'})
+for stem, relative in [('die3', 138), ('die', 0), ('damaged', 1)]:
+    image = bytearray(diagnostic_image)
+    image[error_hints[stem]['placement'][0]+relative] ^= 1
+    (out / f'mread-error-{stem}-changed.elf').write_bytes(image)
+image = bytearray(diagnostic_image)
+image[diagnostic_offset] ^= 1
+(out / 'mread-error-diagnostic-changed.elf').write_bytes(image)
 PY
-for invocation in 'word rd_u64.part.0.isra.0' 'cell cell.part.0' 'memcpy memcpy' 'memset memset' 'rows rows' 'need_count need_count' 'parse parse_u64.part.0' 'line line_of' 'flush flush_out' 'put_char put_ch' 'put_string put_str' 'put_number put_u64' 'span span_of.part.0'; do
+for invocation in 'word rd_u64.part.0.isra.0' 'cell cell.part.0' 'memcpy memcpy' 'memset memset' 'rows rows' 'need_count need_count' 'parse parse_u64.part.0' 'line line_of' 'flush flush_out' 'put_char put_ch' 'put_string put_str' 'put_number put_u64' 'span span_of.part.0' 'die3 die3' 'die die' 'damaged damaged'; do
   read -r stem symbol <<< "$invocation"
   if python3 "$repo/tools/check_elf_symbol_bytes.py" "$out/mread.elf" "$symbol" \
       "$out/$stem-changed.bin" > "$out/negative-byte.log" 2>&1; then
@@ -1748,6 +2076,27 @@ while IFS= read -r field; do
   fi
 done < "$out/span-mutants.txt"
 echo 'Rejected all 26 escaped-span operand, address, return, target and BTR mutations'
+while read -r stem field; do
+  if nice "$lake" env lean --run CrossCheck.lean "mread_$stem"       "$out/error-$stem-$field.json" > "$out/negative-error-$stem-$field.log" 2>&1; then
+    echo "changed reader diagnostic $stem $field was accepted" >&2
+    exit 1
+  fi
+done < "$out/error-mutants.txt"
+python3 - "$out" <<'PYERRORAST'
+from pathlib import Path
+import re
+import sys
+
+out = Path(sys.argv[1])
+entries = [line.split() for line in (out / 'error-mutants.txt').read_text().splitlines()]
+if len(entries) != len({tuple(entry) for entry in entries}) or len(entries) != 70:
+    raise SystemExit('incomplete diagnostic AST audit')
+for stem, field in entries:
+    text = (out / f'negative-error-{stem}-{field}.log').read_text()
+    if 'uncaught exception:' not in text or re.search(r'^(?:error\b|.*:\d+:\d+:\s+error\b)', text, re.M):
+        raise SystemExit(f'diagnostic rejection requires a verification exception for {stem} {field}')
+print('Rejected all 70 diagnostic register, address, immediate, target and syscall mutations')
+PYERRORAST
 python3 "$repo/tools/kraken_mread_certificate.py" "$out/mread-changed.elf" \
   "$out/ReaderMutantCertificate.lean"
 if nice "$lake" env lean "$out/ReaderMutantCertificate.lean" > "$out/negative-elf.log" 2>&1; then
@@ -1814,4 +2163,33 @@ if nice "$lake" env lean "$out/ReaderSpanMutantCertificate.lean" > "$out/negativ
   echo 'changed whole-ELF reader escaped-span code was accepted' >&2
   exit 1
 fi
+for stem in die3 die damaged diagnostic; do
+  certificate="$out/ReaderError-$stem-MutantCertificate.lean"
+  log="$out/negative-error-$stem-elf.log"
+  python3 "$repo/tools/kraken_mread_certificate.py" "$out/mread-error-$stem-changed.elf" "$certificate"
+  if nice "$lake" env lean "$certificate" > "$log" 2>&1; then
+    echo "changed whole-ELF diagnostic $stem was accepted" >&2
+    exit 1
+  else
+    rejected_status=$?
+  fi
+  if (( rejected_status != 1 )); then
+    echo "diagnostic $stem rejection exited $rejected_status" >&2
+    exit 1
+  fi
+  python3 - "$certificate" "$log" "${stem}_code" <<'PYERRORELF'
+from pathlib import Path
+import re
+import sys
+
+certificate, log, expected = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
+lines = certificate.read_text().splitlines()
+start = next(index+1 for index, line in enumerate(lines) if line.startswith('theorem '+expected+' '))
+end = next((index+1 for index in range(start, len(lines)) if lines[index].startswith('theorem ')), len(lines)+1)
+first = re.search(r'^.*?:(\d+):\d+:\s+error\b', log.read_text(), re.M)
+if first is None or not start <= int(first[1]) < end:
+    raise SystemExit(f'first whole-ELF diagnostic rejection must be {expected}')
+PYERRORELF
+done
+echo 'Rejected all 4 diagnostic whole-ELF mutations at their checked code or message quote'
 echo 'Reader proofs, standard-axiom audits, ELF bytes, objdump ASTs and negative checks passed'

@@ -11,6 +11,8 @@ import MochiMread.PutCharCode
 import MochiMread.StringCode
 import MochiMread.NumberCode
 import MochiMread.SpanCode
+import MochiMread.ErrorCode
+import MochiMread.ErrorSpec
 import MochiMmap.ErrorClose
 import MochiMmap.ErrorFree
 import MochiMmap.DecodeError
@@ -57,6 +59,10 @@ def main (args : List String) : IO Unit := do
   let [dir] := args | throw (IO.userError "expected an output directory")
   let dir := System.FilePath.mk dir
   IO.FS.createDirAll dir
+  IO.FS.writeBinFile (dir / "mread-die3.bin") ⟨Mochi.Machine.Mread.readerDie3Bytes.toArray⟩
+  IO.FS.writeBinFile (dir / "mread-die.bin") ⟨Mochi.Machine.Mread.readerDieBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "mread-damaged.bin") ⟨Mochi.Machine.Mread.readerDamagedBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "mread-diagnostic.bin") ⟨(Mochi.Machine.Mread.errorDiagnosticBytes++[0]).toArray⟩
   IO.FS.writeBinFile (dir / "error-path.bin") ⟨errorPathBytes.toArray⟩
   IO.FS.writeBinFile (dir / "no-memory-args.bin") ⟨noMemoryArgsBytes.toArray⟩
   IO.FS.writeBinFile (dir / "open-error-jump.bin") ⟨openErrorJumpBytes.toArray⟩

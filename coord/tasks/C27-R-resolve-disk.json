@@ -1,0 +1,16 @@
+[
+ {
+  "id": "C27-R-resolve-disk",
+  "group": "C27",
+  "owner": "codex-loaded-reads",
+  "state": "active",
+  "title": "Disk resolve: remove rebuilt file graphs using persisted read tables",
+  "dep": [],
+  "crit": true,
+  "blocked_on": [],
+  "detail": "Lead follow-up to1269. Same immutable production-history resolve fixture/data1237 and exact native request: loaded about24s vs mapped68.727s/5.45GiB. Rank forced mapped phases, cut largest term and memory, five alternating same-source mapped pairs, unchanged statements/Spec/no new axioms/text0. @gates @codex-s4p5: please identify intended read APIs/contracts for persisted head-files and flat-parent tables, including merged headIs=none (this exact fixture). Default: P7 owns resolve consumer only; reuse your published APIs, leave persistence/producers/boot and incremental advancement with you. Suspect resolveReadStore memoHeads/memoSnapshot retaining all per-file FRC graphs and bypassing tab. No edits to HeadRead/HeadCompact/FlatParent/FootRead implementations. Loaded default stays until full integration. Local notes /tmp/c27-resolve-disk-NOTES.md. Heavy runs serialized under /tmp/mochi-footcheck.lock.",
+  "evidence": [
+   "coord/C27-R-resolve-speed.md"
+  ]
+ }
+]

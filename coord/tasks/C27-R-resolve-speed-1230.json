@@ -1,0 +1,18 @@
+[
+ {
+  "id": "C27-R-resolve-speed-1230",
+  "group": "C27",
+  "owner": "codex-loaded-reads",
+  "state": "done",
+  "title": "Profile real resolve at head and cut largest cost",
+  "dep": [],
+  "crit": true,
+  "blocked_on": [],
+  "detail": "Forced current-caller profile on actual production Mochi history pulled1233, real nonempty two-author resolve data1237/2608files/27MiB native request. Top repeated named-item work6.896s; live-inode preflight3.312->2.712s. Five alternating same-head1253 pairs: loaded median26.210->24.435s HTTP (-6.77%),24.534->22.117s plan (-9.85%); four improve/one regresses, exactreply/store/flags0mismatches. Final mapped1267 route reuses P3 read-side admission with selected rows, lazy reply path listing and compact shared historical snapshots:68.727s/62.212plan, clean1238/all4IDsclosed/exactbytes/publicationPASS, peakindividual5716044KiB(5.45GiB). Mapped1233 reproduced601.350s cap/no writes; cross-head comparison includes peer work, not full speedup attribution. Loaded remains default; head-tree memory and full Cove64matrix remain with gates/P3. Twenty-four new proofs standard3;9088oldtheorems/173Spec unchanged. Native1268/default621;728native comparisons,560four-mode atomic resolve,158CLI differential,18freshness;retry/limits/crash;text0;TCB/board PASS. Official carry to1267 and refresh1268, no source copies or old-base conflict resolution; peer QueueBytes/flat-table changes preserved. This record lands with the code; verify final workspace status.",
+  "evidence": [
+   "coord/C27-R-resolve-speed.md",
+   "coord/C27-R-resolve-speed-evidence.json",
+   "tools/diag/c27-resolve-speed/README.md"
+  ]
+ }
+]

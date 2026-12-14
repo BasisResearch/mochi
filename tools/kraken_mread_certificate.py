@@ -4,6 +4,7 @@
 import argparse
 import hashlib
 import json
+import struct
 from pathlib import Path
 
 from kraken_elf_certificate import search_hints
@@ -74,6 +75,45 @@ REPORTS += [f"put_number_{suffix}" for suffix in
 REPORTS += [f"span_{suffix}" for suffix in
             ("placement", "code", "helper_target", "loads", "refines_loaded", "safe_loaded",
              "witness_loaded", "reject_symbol", "reject_load", "reject_byte")]
+
+REPORTS += [
+    'die3_placement',
+    'die3_code',
+    'die3_loads',
+    'die3_reject_symbol',
+    'die3_reject_load',
+    'die3_reject_byte',
+    'die_placement',
+    'die_code',
+    'die_loads',
+    'die_reject_symbol',
+    'die_reject_load',
+    'die_reject_byte',
+    'damaged_placement',
+    'damaged_code',
+    'damaged_loads',
+    'damaged_reject_symbol',
+    'damaged_reject_load',
+    'damaged_reject_byte',
+    'damaged_die_target',
+    'damaged_die3_target',
+    'die3_flush_target',
+    'die3_string_target',
+    'die3_byte_target',
+    'damaged_handler_loads',
+    'diagnostic_segment',
+    'diagnostic_code',
+    'diagnostic_loads',
+    'diagnostic_loaded',
+    'diagnostic_reject_byte',
+    'die3_complete_loaded',
+    'die3_safe_loaded',
+    'die3_witness_loaded',
+    'damaged_complete_loaded',
+    'damaged_safe_loaded',
+    'damaged_witness_loaded',
+    'damaged_refines_loaded',
+]
 
 def execution_lines(names, parameters, arguments, post, steps, base, body):
     complete, safe, witness = names
@@ -1231,6 +1271,165 @@ def parse_certificate_lines(hint, program_count, data):
     return lines
 
 
+def error_certificate_lines(hints, program_count, data):
+    functions = {
+        'die3': ('die3', 152, 'readerDie3Bytes'),
+        'die': ('die', 9, 'readerDieBytes'),
+        'damaged': ('damaged', 19, 'readerDamagedBytes'),
+    }
+    lines = []
+    for stem, (symbol, length, constant) in functions.items():
+        hint = hints[symbol]
+        placement = hint['placement']
+        offset, address, actual_length, _, text_offset, text_address, text_size, *_ = placement
+        if actual_length != length:
+            raise ValueError(f'reader {symbol} symbol size differs')
+        name = str(list(symbol.encode('ascii')))
+        record = '⟨' + ','.join(map(str, placement)) + '⟩'
+        indexes = f"{hint['symtab']} {hint['symbol']} {hint['load']}"
+        base = f'(Int64.ofNat (bias+{address}))'
+        changed = list(data[offset:offset+length])
+        changed[-1] ^= 1
+        lines += [
+            f'theorem {stem}_placement : locateSymbol image {name} {indexes}=some {record} := by decide',
+            f'theorem {stem}_code : image.slice {offset} {length}={constant} := by decide',
+            f'theorem {stem}_loads (bias : Nat) (env : DataMem) : ∃ mem,',
+            f'    TextLoaded image {text_offset} {text_address} {text_size} bias mem ∧',
+            f'    BytesAt mem {base}.toBitVec {constant} := by',
+            f'  obtain ⟨mem,text,loaded⟩ := symbol_loads image {name} {indexes} {record} bias env {stem}_placement',
+            f"  exact ⟨mem,text,by simpa only [Int64.toBitVec_ofNat',{stem}_code] using loaded⟩",
+            f"theorem {stem}_reject_symbol : locateSymbol image {name} {hint['symtab']} 0 {hint['load']}=none := by decide",
+            f"theorem {stem}_reject_load : locateSymbol image {name} {hint['symtab']} {hint['symbol']} {program_count}=none := by decide",
+            f'theorem {stem}_reject_byte : image.slice {offset} {length}≠{changed} := by decide',
+        ]
+
+    for name, source, target, displacement in [
+        ('damaged_die_target', 'damaged', 'die', -16),
+        ('damaged_die3_target', 'damaged', 'die3', -176),
+        ('die3_flush_target', 'die3', 'flush_out', -832),
+        ('die3_string_target', 'die3', 'put_str', -560),
+        ('die3_byte_target', 'die3', 'put_ch', -128),
+    ]:
+        source_address = hints[source]['placement'][1]
+        target_address = hints[target]['placement'][1]
+        lines += [
+            f'theorem {name} (bias : Nat) :',
+            f'    Int64.ofNat (bias+{target_address})=Int64.ofNat (bias+{source_address})+Int64.ofInt ({displacement}) := by',
+            f'  have target : Int64.ofNat {target_address}=Int64.ofNat {source_address}+Int64.ofInt ({displacement}) := by decide',
+            '  simpa only [Int64.ofNat_add,Int64.add_assoc] using',
+            '    congrArg (fun address : Int64 => Int64.ofNat bias+address) target',
+        ]
+
+    damaged = hints['damaged']
+    placement = damaged['placement']
+    _, address, _, _, text_offset, text_address, text_size, *_ = placement
+    base = f'(Int64.ofNat (bias+{address}))'
+    lines += [
+        'theorem damaged_handler_loads (bias : Nat) (env : DataMem) : ∃ mem,',
+        f'    TextLoaded image {text_offset} {text_address} {text_size} bias mem ∧',
+        f'    BytesAt mem {base}.toBitVec readerDamagedBytes ∧',
+        f'    BytesAt mem ({base}+Int64.ofInt (-16)).toBitVec readerDieBytes ∧',
+        f'    BytesAt mem ({base}+Int64.ofInt (-176)).toBitVec readerDie3Bytes := by',
+        '  obtain ⟨mem,text,damaged⟩ := damaged_loads bias env',
+    ]
+    for stem, length, constant, displacement in [
+        ('die', 9, 'readerDieBytes', -16),
+        ('die3', 152, 'readerDie3Bytes', -176),
+    ]:
+        hint = hints[stem]
+        name = str(list(stem.encode('ascii')))
+        record = '⟨' + ','.join(map(str, hint['placement'])) + '⟩'
+        indexes = f"{hint['symtab']} {hint['symbol']} {hint['load']}"
+        lines += [
+            f'  have {stem} := symbol_prefix_loaded image {name} {indexes} {record} bias {length}',
+            f'    mem {stem}_placement text (by decide)',
+        ]
+    lines += [
+        '  refine ⟨mem,text,damaged,?_,?_⟩',
+        '  · rw [←damaged_die_target bias]',
+        "    simpa only [Int64.toBitVec_ofNat',die_code] using die",
+        '  · rw [←damaged_die3_target bias]',
+        "    simpa only [Int64.toBitVec_ofNat',die3_code] using die3",
+    ]
+
+    header = struct.unpack_from('<16sHHIQQQIHHHHHH', data)
+    diagnostic_address = address + 14992
+    segments = [struct.unpack_from('<IIQQQQQQ', data, header[5]+56*index)
+                for index in range(header[10])]
+    candidates = [(index, segment) for index, segment in enumerate(segments)
+                  if segment[0] == 1 and segment[1] == 4 and segment[3] <= diagnostic_address
+                  and diagnostic_address+54 <= segment[3]+segment[5]]
+    if len(candidates) != 1:
+        raise ValueError('expected one file-backed read-only diagnostic segment')
+    index, segment = candidates[0]
+    diagnostic_offset = segment[2]+diagnostic_address-segment[3]
+    ph = header[5]+56*index
+    changed = list(data[diagnostic_offset:diagnostic_offset+54])
+    changed[0] ^= 1
+    lines += [
+        'theorem diagnostic_segment : headerOK image=true ∧',
+        f'    {index}<image.word 56 2 ∧ image.word 32 8={header[5]} ∧',
+        f'    image.word {ph} 4=1 ∧ image.word {ph+4} 4=4 ∧',
+        f'    image.word {ph+8} 8={segment[2]} ∧ image.word {ph+16} 8={segment[3]} ∧',
+        f'    image.word {ph+32} 8={segment[5]} ∧ image.word {ph+40} 8={segment[6]} ∧',
+        f'    {segment[2]}+{segment[5]}≤image.size ∧ {segment[5]}≤{segment[6]} ∧',
+        f'    {segment[3]}+{segment[6]}≤2^64 ∧ {segment[3]}≤{diagnostic_address} ∧',
+        f'    {diagnostic_address}+54≤{segment[3]}+{segment[5]} ∧',
+        f'    {diagnostic_offset}={segment[2]}+({diagnostic_address}-{segment[3]}) := by decide',
+        f'theorem diagnostic_code : image.slice {diagnostic_offset} 54=errorDiagnosticBytes++[0] := by decide',
+        'theorem diagnostic_loads (bias : Nat) (env : DataMem) : ∃ mem,',
+        f'    TextLoaded image {diagnostic_offset} {diagnostic_address} 54 bias mem ∧',
+        f'    BytesAt mem (BitVec.ofNat 64 (bias+{diagnostic_address})) (errorDiagnosticBytes++[0]) := by',
+        f'  obtain ⟨mem,loaded,bytes⟩ := error_readonly_loads image {diagnostic_offset} {diagnostic_address} 54 bias env',
+        '    (by decide) (by decide)',
+        '  exact ⟨mem,loaded,by simpa only [diagnostic_code] using bytes⟩',
+        'theorem diagnostic_loaded (bias : Nat) (mem : DataMem)',
+        f'    (loaded : TextLoaded image {diagnostic_offset} {diagnostic_address} 54 bias mem) :',
+        f'    BytesAt mem (BitVec.ofNat 64 (bias+{diagnostic_address})) (errorDiagnosticBytes++[0]) := by',
+        f'  have bytes := error_readonly_loaded image {diagnostic_offset} {diagnostic_address} 54 bias mem loaded (by decide)',
+        '  simpa only [diagnostic_code] using bytes',
+        f'theorem diagnostic_reject_byte : image.slice {diagnostic_offset} 54≠{changed} := by decide',
+    ]
+
+    for stem, input_type, input_parameters, post, theorem, safe, witness in [
+        ('die3', 'ErrorInitialFixedInputs', 'payload text',
+         '(ErrorFixedResult (die3PrologueData data) initial payload text)',
+         'die3_initial_fixed_world', 'die3_initial_fixed_safe', 'die3_initial_fixed_witness'),
+        ('damaged', 'DamagedResources', 'payload', '(ErrorDamagedResult initial payload)',
+         'damaged_world', 'damaged_safe', 'damaged_witness'),
+    ]:
+        hint = hints[stem]
+        _, address, _, _, text_offset, text_address, text_size, *_ = hint['placement']
+        base = f'(Int64.ofNat (bias+{address}))'
+        parameters = [
+            '    (owned : BitVec 64 → Prop) (data : MachineData) (bias : Nat)',
+            '    (payload : ByteArray) (initial : OutputWorld)' + (' (text : List UInt8)' if stem == 'die3' else ''),
+            f'    (resources : {input_type} owned data {base} {input_parameters})',
+        ]
+        initial_state = f'⟨⟨data,{base}⟩,⟨initial,none⟩⟩'
+        arguments = f'owned data {base} {input_parameters} initial resources'
+        if stem == 'damaged':
+            arguments = f'owned data {base} payload initial resources'
+        for suffix, application, conclusion in [
+            ('complete_loaded', theorem, f'Eventually errorMachine {post} {initial_state}'),
+            ('safe_loaded', safe, f'∀ count, safePrefix errorMachine {post} count {initial_state}'),
+            ('witness_loaded', witness, f'∃ final, {post} final'),
+        ]:
+            lines += [f'theorem {stem}_{suffix}', *parameters, f'    : {conclusion} := by',
+                      f'  exact {application} {arguments}']
+    lines += [
+        'theorem damaged_refines_loaded (α : Type) (initial : OutputWorld) (payload : ByteArray)',
+        '    (final : WorldState ProcessWorld) (result : ErrorDamagedResult initial payload final)',
+        '    (status : final.world.status=some 4) :',
+        '    (Mochi.Disk.R2.Read.damaged (α := α)).run (initial.stdout++payload)=',
+        '      (Except.error (4,Mochi.Disk.R2.Read.damagedMsg),initial.stdout++payload) ∧',
+        '    final.world.output.stdout.toList=(initial.stdout++payload).toList ∧',
+        '    final.world.output.stderr.toList=',
+        '      initial.stderr.toList++(Mochi.Disk.R2.Read.damagedMsg.toUTF8.toList++[10]) :=',
+        '  damaged_native_spec α initial payload final result status',
+    ]
+    return lines
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("elf", type=Path)
@@ -1239,7 +1438,7 @@ def main():
     image = args.elf.resolve()
     data = image.read_bytes()
     symbols = [symbol for symbol, _, _ in SYMBOLS.values()] + [
-        "memcpy", "memset", "rows", "need_count", "parse_u64.part.0", "line_of", "flush_out", "put_ch", "put_str", "put_u64", "span_of.part.0"]
+        "memcpy", "memset", "rows", "need_count", "parse_u64.part.0", "line_of", "flush_out", "put_ch", "put_str", "put_u64", "span_of.part.0", "die3", "die", "damaged"]
     hints, program_count = search_hints(data, symbols)
     lines = [
         "import MochiMread", "import MochiMmap.ElfText", "import MochiMmap.Safety", "",
@@ -1265,6 +1464,7 @@ def main():
     lines += put_string_certificate_lines(hints["put_str"], program_count, data)
     lines += put_number_certificate_lines(hints["put_u64"], program_count, data)
     lines += span_certificate_lines(hints, program_count, data)
+    lines += error_certificate_lines(hints, program_count, data)
     lines += ["end Mochi.Machine.Mread.Artifact", ""]
     lines += ["#print axioms Mochi.Machine.Mread.Artifact." + name for name in REPORTS]
     args.output.write_text("\n".join(lines) + "\n")

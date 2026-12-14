@@ -6,6 +6,7 @@ import Mochi.Disk.FootStamp
 import Mochi.Disk.RdFacts
 import Mochi.Disk.IxWrite
 import Mochi.Disk.HeadCompact
+import Mochi.Foot.FlatStore
 
 /-!
 # C27-R-client-ux item 1, second half: the client's mapped reader
@@ -191,6 +192,66 @@ def headFiles (busy : Bool) (ob lb : ByteArray) (R : Mochi.Foot.Rd) :
           (Mochi.Impl.Fast.frameB (Mochi.Disk.headTreeStampB.enc st ByteArray.empty))
     catch _ => pure ()
   return some fs
+
+/-! ## The flat prefix table, kept beside the tables (C31-G7-mapped-indexes)
+
+`buildFlatTab R main.back?` -- the live files at main's last change and each
+one's flattened line ids -- is what the mapped daemon's first publish builds
+(`advanceFlatParentRaw` with no previous table) and what `workspace status`
+re-derives per file. On a clone of today's production that is a 1.9 GB peak at
+the publish and 33 minutes for a status. So it is kept on disk.
+
+Rows rather than a map: `TabI`'s payload is a `Std.HashMap`, and a round trip
+through bytes cannot be an equality of map values. It does not need to be --
+`Foot.tabOfRows_ok` gets `TabI.OK`, which is all its consumers ask of it, from a
+**per-row** premise, so nothing about hash maps is assumed. `Foot.flatTab_main`
+takes the change being on main, which is the `R.main.contains` check below. -/
+
+def flatTabFile : String := s!"{dir}/flat-parent"
+def flatTabStampFile : String := s!"{dir}/flat-parent-stamp-v1"
+
+/-- The flat prefix table at main's last change: the stamped one when the stamp
+names exactly this store and its change is on main, else built and written.
+`none` when main is empty, and when another process holds the store lock and
+there is nothing usable on disk. -/
+def flatTab (busy : Bool) (ob lb : ByteArray) (R : Mochi.Foot.Rd) :
+    IO (Option Mochi.Impl.Fast.TabI) := do
+  let changes := R.main.toList.length
+  let kept ← try
+      let raw ← IO.FS.readBinFile flatTabStampFile
+      match (Mochi.Impl.Fast.readFramesB raw 0).1 with
+      | [one] =>
+        match Mochi.Disk.headTreeStampB.decode one with
+        | none => pure none
+        | some st =>
+          if st.coversExact (fun b => (tabHash b).toNat) ob lb changes then
+            let data ← IO.FS.readBinFile flatTabFile
+            if (tabHash data).toNat == st.dataH then
+              match Mochi.Foot.flatSavedDataB.decode data with
+              | some (c, rows) =>
+                if R.main.contains c then
+                  pure (some (Mochi.Foot.tabOfRows c (Mochi.Foot.flatRowIds rows)))
+                else pure none
+              | none => pure none
+            else pure none
+          else pure none
+      | _ => pure none
+    catch _ => pure none
+  if let some t := kept then return some t
+  let some fp ← pure (Mochi.Foot.flatSavedOf R) | return none
+  unless busy do
+    try
+      IO.FS.createDirAll dir
+      let data := Mochi.Foot.flatSavedDataB.enc (fp.c, Mochi.Foot.flatRowsOf fp) ByteArray.empty
+      if ← Mochi.Disk.replaceTable flatTabFile data then
+        let st : Mochi.Disk.HeadTreeStamp :=
+          { objLen := ob.size, objH := (tabHash ob).toNat
+            logLen := lb.size, logH := (tabHash lb).toNat
+            dataH := (tabHash data).toNat, base := changes }
+        discard <| Mochi.Disk.replaceTable flatTabStampFile
+          (Mochi.Impl.Fast.frameB (Mochi.Disk.headTreeStampB.enc st ByteArray.empty))
+    catch _ => pure ()
+  return some fp.tab
 
 /-- The reads of this store through the mapped tables, with the objects file
 mapped: what a one-shot command plans on (`Mochi.Foot.clientSnap`). -/

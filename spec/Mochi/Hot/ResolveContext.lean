@@ -1,5 +1,6 @@
 import Mochi.Hot.ResolveNamed
 import Mochi.Impl.Fast.TreeFast
+import Mochi.Hot.LiveConflicts
 
 /-! Resolve's selected items share the live-file listing and conflict scan.
 This preserves the complete item list, including ordering and malformed inputs. -/
@@ -13,6 +14,20 @@ def conflicts (src : Repo.Src) (fo : Option (List (Nat × List String))) : List 
   | none => Repo.conflictedInodes src
 
 theorem conflicts_eq (src : Repo.Src) : conflicts src (Repo.files src) = Repo.conflicts src := rfl
+
+@[csimp] theorem conflicts_eq_live : @conflicts = @LiveConflicts.fromFiles := by
+  funext src fo
+  rw [LiveConflicts.from_eq]
+  cases fo with
+  | none => rfl
+  | some fs =>
+    unfold conflicts
+    apply List.filter_congr
+    intro f _
+    apply List.any_congr rfl
+    intro x
+    apply Bool.eq_iff_iff.2
+    simp only [beq_iff_eq]
 
 /-- Group tree operations once for the gone-inode tests. -/
 def dropped (src : Repo.Src) : List (Nat × List ChangeId) :=

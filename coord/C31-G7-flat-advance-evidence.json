@@ -1,0 +1,313 @@
+{
+  "state": "all_gates_and_copy_differentials_passed",
+  "source_base": 1251,
+  "workspace": "flat-base-p5",
+  "old_statements": {
+    "theorems_added": [
+      "Mochi.Foot.incrementalFlatFile_eq",
+      "Mochi.Foot.buildFlatIncrementalKeys_eq",
+      "Mochi.Foot.flatFilesIncremental_eq",
+      "Mochi.Foot.flatFilesRd_extend",
+      "Mochi.Foot.buildFlatIncremental_eq",
+      "Mochi.Foot.advanceFlatIncremental_ok",
+      "Mochi.Foot.buildFlatIncrementalFiles_eq",
+      "Mochi.Foot.flatSnapshot_extend",
+      "Mochi.Foot.advanceFlatIncremental_eq",
+      "Mochi.Foot.buildFlatIncrementalMemo_eq"
+    ],
+    "theorems": 9049,
+    "statements_changed": [],
+    "spec_defs_changed": [],
+    "spec_defs": 173,
+    "ok": true,
+    "meaning_exact": true,
+    "meaning_changed": [],
+    "approved_changed": []
+  },
+  "native": {
+    "exit": 0,
+    "jobs": 1334,
+    "threads": 6,
+    "log": "/tmp/flat-p5-advance1251-native-build.log"
+  },
+  "default": {
+    "exit": 0,
+    "log": "/tmp/flat-p5-advance1251-default.log"
+  },
+  "text": {
+    "exit": 0,
+    "found": 0,
+    "log": "/tmp/flat-p5-advance1251-text.log"
+  },
+  "tcb": {
+    "exit": 0,
+    "log": "/tmp/flat-p5-advance1251-tcb.log"
+  },
+  "runtime": [
+    {
+      "name": "remote-0",
+      "exit": 0,
+      "wall_s": 7.380586524028331,
+      "fixture": {
+        "original": "tools/remote_test.sh",
+        "sha256": "ad2bb05f28b302b84701a77eb7bb7189df6b90b48aea11a6cfd364e8c9ddb358",
+        "port": 44375,
+        "changes": "private fixture copy: absolute R and reserved ephemeral PORT only",
+        "changed_lines": [
+          [
+            "R=$(cd \"$(dirname \"$0\")/..\" && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi",
+            "R=/home/kirancodes/Documents/code/mochi-ws/ws/flat-base-p5; B=$R/spec/.lake/build/bin; M=$B/mochi"
+          ],
+          [
+            "PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT",
+            "PORT=44375; URL=http://127.0.0.1:$PORT"
+          ]
+        ]
+      },
+      "log": "/tmp/flat-p5-advance1251-gate-remote-0.log"
+    },
+    {
+      "name": "retry-0",
+      "exit": 0,
+      "wall_s": 0.8163800477050245,
+      "fixture": {
+        "original": "tools/remote/retry_test.sh",
+        "sha256": "d297e9e6574b5b1ac3d601f167c25320901dad65ceb25bc70ac64fe99fa02235",
+        "port": 45103,
+        "changes": "private fixture copy: absolute R and reserved ephemeral PORT only",
+        "changed_lines": [
+          [
+            "R=$(cd \"$(dirname \"$0\")/../..\" && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi",
+            "R=/home/kirancodes/Documents/code/mochi-ws/ws/flat-base-p5; B=$R/spec/.lake/build/bin; M=$B/mochi"
+          ],
+          [
+            "PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT",
+            "PORT=45103; URL=http://127.0.0.1:$PORT"
+          ]
+        ]
+      },
+      "log": "/tmp/flat-p5-advance1251-gate-retry-0.log"
+    },
+    {
+      "name": "remote-1",
+      "exit": 0,
+      "wall_s": 7.430287239141762,
+      "fixture": {
+        "original": "tools/remote_test.sh",
+        "sha256": "ad2bb05f28b302b84701a77eb7bb7189df6b90b48aea11a6cfd364e8c9ddb358",
+        "port": 55273,
+        "changes": "private fixture copy: absolute R and reserved ephemeral PORT only",
+        "changed_lines": [
+          [
+            "R=$(cd \"$(dirname \"$0\")/..\" && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi",
+            "R=/home/kirancodes/Documents/code/mochi-ws/ws/flat-base-p5; B=$R/spec/.lake/build/bin; M=$B/mochi"
+          ],
+          [
+            "PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT",
+            "PORT=55273; URL=http://127.0.0.1:$PORT"
+          ]
+        ]
+      },
+      "log": "/tmp/flat-p5-advance1251-gate-remote-1.log"
+    },
+    {
+      "name": "retry-1",
+      "exit": 0,
+      "wall_s": 0.8162090098485351,
+      "fixture": {
+        "original": "tools/remote/retry_test.sh",
+        "sha256": "d297e9e6574b5b1ac3d601f167c25320901dad65ceb25bc70ac64fe99fa02235",
+        "port": 60307,
+        "changes": "private fixture copy: absolute R and reserved ephemeral PORT only",
+        "changed_lines": [
+          [
+            "R=$(cd \"$(dirname \"$0\")/../..\" && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi",
+            "R=/home/kirancodes/Documents/code/mochi-ws/ws/flat-base-p5; B=$R/spec/.lake/build/bin; M=$B/mochi"
+          ],
+          [
+            "PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT",
+            "PORT=60307; URL=http://127.0.0.1:$PORT"
+          ]
+        ]
+      },
+      "log": "/tmp/flat-p5-advance1251-gate-retry-1.log"
+    },
+    {
+      "name": "limits",
+      "exit": 0,
+      "wall_s": 17.35151826031506,
+      "fixture": {
+        "original": "tools/remote/limits_test.sh",
+        "sha256": "de7e115fcb298b6aab8951e7d64c8c0e899f0315e79016190ff2e3166b0cc50e",
+        "port": 51253,
+        "changes": "private fixture copy: absolute R and reserved ephemeral PORT only",
+        "changed_lines": [
+          [
+            "R=$(cd \"$(dirname \"$0\")/../..\" && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi",
+            "R=/home/kirancodes/Documents/code/mochi-ws/ws/flat-base-p5; B=$R/spec/.lake/build/bin; M=$B/mochi"
+          ],
+          [
+            "PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT",
+            "PORT=51253; URL=http://127.0.0.1:$PORT"
+          ]
+        ]
+      },
+      "log": "/tmp/flat-p5-advance1251-gate-limits.log"
+    },
+    {
+      "name": "crash-loaded",
+      "exit": 0,
+      "wall_s": 1.9685370661318302,
+      "fixture": {
+        "original": "tools/remote/daemon_crash_test.sh",
+        "sha256": "d628540f0d1651b4ea2be3ed96be97382eff68c3e41a3509fe51a87914df0d3c",
+        "port": 47035,
+        "changes": "private fixture copy: absolute R and reserved ephemeral PORT only",
+        "changed_lines": [
+          [
+            "R=$(cd \"$(dirname \"$0\")/../..\" && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi",
+            "R=/home/kirancodes/Documents/code/mochi-ws/ws/flat-base-p5; B=$R/spec/.lake/build/bin; M=$B/mochi"
+          ],
+          [
+            "PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT",
+            "PORT=47035; URL=http://127.0.0.1:$PORT"
+          ]
+        ]
+      },
+      "log": "/tmp/flat-p5-advance1251-gate-crash-loaded.log"
+    },
+    {
+      "name": "crash-mapped",
+      "exit": 0,
+      "wall_s": 1.768052231054753,
+      "fixture": {
+        "original": "tools/remote/daemon_crash_test.sh",
+        "sha256": "d628540f0d1651b4ea2be3ed96be97382eff68c3e41a3509fe51a87914df0d3c",
+        "port": 42483,
+        "changes": "private fixture copy: absolute R and reserved ephemeral PORT only",
+        "changed_lines": [
+          [
+            "R=$(cd \"$(dirname \"$0\")/../..\" && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi",
+            "R=/home/kirancodes/Documents/code/mochi-ws/ws/flat-base-p5; B=$R/spec/.lake/build/bin; M=$B/mochi"
+          ],
+          [
+            "PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT",
+            "PORT=42483; URL=http://127.0.0.1:$PORT"
+          ]
+        ]
+      },
+      "log": "/tmp/flat-p5-advance1251-gate-crash-mapped.log"
+    },
+    {
+      "name": "flat-boot",
+      "exit": 0,
+      "wall_s": 0.6153172487393022,
+      "fixture": null,
+      "log": "/tmp/flat-p5-advance1251-gate-flat-boot.log"
+    },
+    {
+      "name": "mapped-selection",
+      "exit": 0,
+      "wall_s": 1.5670418199151754,
+      "fixture": null,
+      "log": "/tmp/flat-p5-advance1251-gate-mapped-selection.log"
+    },
+    {
+      "name": "refresh-rows",
+      "exit": 0,
+      "wall_s": 0.7154838372953236,
+      "fixture": null,
+      "log": "/tmp/flat-p5-advance1251-gate-refresh-rows.log"
+    },
+    {
+      "name": "read-after-land",
+      "exit": 0,
+      "wall_s": 1.316580867394805,
+      "fixture": null,
+      "log": "/tmp/flat-p5-advance1251-gate-read-after-land.log"
+    }
+  ],
+  "native_differential": {
+    "cases": 18,
+    "mismatches": 0,
+    "log": "/tmp/flat-p5-advance1251-tiny.log"
+  },
+  "source_hashes": {
+    "spec/Mochi/Foot/FlatIncremental.lean": "0c1980e4945b42123556e04508c15b656eaabad7d71679b04bc882093c44a31b",
+    "tools/diag/c31-flat-advance/Check.lean": "63edd69dab06809f677d309b0d3dcc21de50809325ded978dbed6b20fb257db0",
+    "tools/diag/c31-flat-advance/build.py": "3634d063a4b215b9be0f2da25f684186ea049fdf8fe348de56f2451c519c69d7"
+  },
+  "integration": "Gates owns persisted table, stamp and shell hook; this additive pure producer is not wired yet",
+  "copies": [
+    {
+      "exit": 0,
+      "elapsed_s": 39.87455600127578,
+      "before": {
+        "objects": "f910155579b46ef4a1bbaf562b77e900c4f4bbb5c7efb126af62678283196909",
+        "log": "3214942111b398ccf99799960c4f5f86a56762202f876eab7516ac1f8187e788"
+      },
+      "after": {
+        "objects": "f910155579b46ef4a1bbaf562b77e900c4f4bbb5c7efb126af62678283196909",
+        "log": "3214942111b398ccf99799960c4f5f86a56762202f876eab7516ac1f8187e788"
+      },
+      "unchanged": true,
+      "seed": "/home/kirancodes/Documents/code/mochi-ws/.worker/c27-gates/map/seed1175",
+      "store_landings": 1175,
+      "mode": "mapped producer differential",
+      "binary_sha256": "3ad0249e093e9f372f2a470512ecd908f3117e828de3e7d123ee2959343828cb",
+      "log": "/tmp/flat-p5-advance1251-production/run.log",
+      "trace": "main=1175 headIs=none child=1175 deps=[1172, 1173, 1174] parent=1174\nold-file-order count=2419\nold-preparation ms=4063 base=1174 files=2419 lines=486414\nbatch ms=5812 base=1175 files=2423 lines=492996\nincremental-lines ms=6442 base=1175 files=2423 lines=492996\nincremental-tree-and-lines ms=6980 base=1175 files=2423 lines=492996\nmismatches 0\n",
+      "time": "\tCommand being timed: \"/tmp/flat-p5-advance1251-check/check /tmp/flat-p5-advance1251-production/store\"\n\tUser time (seconds): 39.06\n\tSystem time (seconds): 0.48\n\tPercent of CPU this job got: 99%\n\tElapsed (wall clock) time (h:mm:ss or m:ss): 0:39.69\n\tAverage shared text size (kbytes): 0\n\tAverage unshared data size (kbytes): 0\n\tAverage stack size (kbytes): 0\n\tAverage total size (kbytes): 0\n\tMaximum resident set size (kbytes): 2379520\n\tAverage resident set size (kbytes): 0\n\tMajor (requiring I/O) page faults: 0\n\tMinor (reclaiming a frame) page faults: 100455\n\tVoluntary context switches: 77\n\tInvoluntary context switches: 362\n\tSwaps: 0\n\tFile system inputs: 0\n\tFile system outputs: 1704\n\tSocket messages sent: 0\n\tSocket messages received: 0\n\tSignals delivered: 0\n\tPage size (bytes): 4096\n\tExit status: 0\n",
+      "peak_kib": 2379520,
+      "mismatches": 0
+    },
+    {
+      "exit": 0,
+      "elapsed_s": 33.93984609236941,
+      "before": {
+        "objects": "f910155579b46ef4a1bbaf562b77e900c4f4bbb5c7efb126af62678283196909",
+        "log": "caced2719fcd23d6e9ae698ad43aa19098281fdd351d4533172dc0a0fe0987a7"
+      },
+      "after": {
+        "objects": "f910155579b46ef4a1bbaf562b77e900c4f4bbb5c7efb126af62678283196909",
+        "log": "caced2719fcd23d6e9ae698ad43aa19098281fdd351d4533172dc0a0fe0987a7"
+      },
+      "unchanged": true,
+      "seed": "/home/kirancodes/Documents/code/mochi-ws/.worker/c27-gates/map/seed1175",
+      "linear_prefix": true,
+      "mode": "mapped producer differential",
+      "binary_sha256": "2cc98dd8013e811b2d345f1bc98a552989b41598ec3566dc36caae93a432db37",
+      "log": "/tmp/flat-p5-advance1251-production-linear/run.log",
+      "trace": "main=1172 headIs=none child=1172 deps=[1171] parent=1171\nold-file-order count=2418\nold-preparation ms=4740 base=1171 files=2418 lines=486400\nbatch ms=5870 base=1172 files=2420 lines=492234\nincremental-lines ms=1285 base=1172 files=2420 lines=492234\nincremental-tree-and-lines ms=1919 base=1172 files=2420 lines=492234\nmismatches 0\n",
+      "time": "\tCommand being timed: \"/tmp/flat-p5-advance1251-check/check /tmp/flat-p5-advance1251-production-linear/store\"\n\tUser time (seconds): 33.17\n\tSystem time (seconds): 0.45\n\tPercent of CPU this job got: 99%\n\tElapsed (wall clock) time (h:mm:ss or m:ss): 0:33.77\n\tAverage shared text size (kbytes): 0\n\tAverage unshared data size (kbytes): 0\n\tAverage stack size (kbytes): 0\n\tAverage total size (kbytes): 0\n\tMaximum resident set size (kbytes): 2358976\n\tAverage resident set size (kbytes): 0\n\tMajor (requiring I/O) page faults: 0\n\tMinor (reclaiming a frame) page faults: 100923\n\tVoluntary context switches: 61\n\tInvoluntary context switches: 547\n\tSwaps: 0\n\tFile system inputs: 0\n\tFile system outputs: 1672\n\tSocket messages sent: 0\n\tSocket messages received: 0\n\tSignals delivered: 0\n\tPage size (bytes): 4096\n\tExit status: 0\n",
+      "peak_kib": 2358976,
+      "mismatches": 0,
+      "prefix_preparation": "actual log prefix parent=1171 child=1172 bytes=64333 original=64498\n"
+    },
+    {
+      "exit": 0,
+      "elapsed_s": 55.1620831056498,
+      "before": {
+        "objects": "0f227d7a3e94678fbb65f64092b2173c85fe06fe2a1345591be9daadcd816fb5",
+        "log": "5f5a6580c547aec826ca5e8465cf887a0541463e8eea434f270f68031c3f7abf"
+      },
+      "after": {
+        "objects": "0f227d7a3e94678fbb65f64092b2173c85fe06fe2a1345591be9daadcd816fb5",
+        "log": "5f5a6580c547aec826ca5e8465cf887a0541463e8eea434f270f68031c3f7abf"
+      },
+      "unchanged": true,
+      "seed": "/tmp/flat-incremental-cove-seed",
+      "linear_prefix": false,
+      "mode": "mapped producer differential",
+      "binary_sha256": "2cc98dd8013e811b2d345f1bc98a552989b41598ec3566dc36caae93a432db37",
+      "log": "/tmp/flat-p5-advance1251-cove/run.log",
+      "trace": "main=16894 headIs=(some 16894) child=16894 deps=[16893] parent=16893\nold-file-order count=1268\nold-preparation ms=9566 base=16893 files=1268 lines=533910\nbatch ms=6820 base=16894 files=1271 lines=534349\nincremental-lines ms=780 base=16894 files=1271 lines=534349\nincremental-tree-and-lines ms=1018 base=16894 files=1271 lines=534349\nmismatches 0\n",
+      "time": "\tCommand being timed: \"/tmp/flat-p5-advance1251-check/check /tmp/flat-p5-advance1251-cove/store\"\n\tUser time (seconds): 54.26\n\tSystem time (seconds): 0.33\n\tPercent of CPU this job got: 99%\n\tElapsed (wall clock) time (h:mm:ss or m:ss): 0:54.78\n\tAverage shared text size (kbytes): 0\n\tAverage unshared data size (kbytes): 0\n\tAverage stack size (kbytes): 0\n\tAverage total size (kbytes): 0\n\tMaximum resident set size (kbytes): 766788\n\tAverage resident set size (kbytes): 0\n\tMajor (requiring I/O) page faults: 0\n\tMinor (reclaiming a frame) page faults: 183531\n\tVoluntary context switches: 75\n\tInvoluntary context switches: 924\n\tSwaps: 0\n\tFile system inputs: 0\n\tFile system outputs: 2784\n\tSocket messages sent: 0\n\tSocket messages received: 0\n\tSignals delivered: 0\n\tPage size (bytes): 4096\n\tExit status: 0\n",
+      "peak_kib": 766788,
+      "mismatches": 0
+    }
+  ],
+  "candidate_driver": "/tmp/flat-p5-advance-final1251-bin/flatcheck",
+  "candidate_driver_sha256": "2cc98dd8013e811b2d345f1bc98a552989b41598ec3566dc36caae93a432db37",
+  "comparison_scope": "Exact complete canonical table and order, mapped reader, old table prepared outside term timing. No new daemon/CLI hook yet; no full wire/boot or sub1GB claim."
+}

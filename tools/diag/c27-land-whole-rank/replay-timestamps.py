@@ -12,6 +12,7 @@ import json
 import os
 from pathlib import Path
 import re
+import resource
 import signal
 import socket
 import subprocess
@@ -131,6 +132,8 @@ def main():
     parser.add_argument('--wait-flags', action='store_true',
                         help='wait after the reply until appended log bytes have a saved flags table and commit publication marker')
     parser.add_argument('--mem-mb', type=int, default=8192)
+    parser.add_argument('--mode', choices=['loaded', 'mapped'], default='loaded')
+    parser.add_argument('--hard-ms', type=int, default=1800000)
     args = parser.parse_args()
     binary, seed, request, out = (p.resolve() for p in
                                   (args.binary, args.seed, args.request, args.out))
@@ -151,9 +154,9 @@ def main():
     with socket.socket() as sock:
         sock.bind(('127.0.0.1', 0))
         port = sock.getsockname()[1]
-    command = [str(binary), 'serve', '--no-mapped', '--hot', '--port', str(port),
+    command = [str(binary), 'serve', '--footprint' if args.mode == 'mapped' else '--no-mapped', '--hot', '--port', str(port),
                '--token-file', str(out / 'token'), '--plan-pool', str(args.pool),
-               '--land-hard-ms', '1800000', '--land-mem-mb', str(args.mem_mb)]
+               '--land-hard-ms', str(args.hard_ms), '--land-mem-mb', str(args.mem_mb)]
     if args.in_process:
         command.append('--plan-in-process')
     env = dict(os.environ, LEAN_NUM_THREADS='6')
@@ -251,6 +254,9 @@ def main():
                 if daemon.poll() is not None or time.monotonic()-start > 600:
                     raise RuntimeError('daemon did not become ready; inspect daemon.log')
                 time.sleep(.1)
+            if args.mode == 'mapped':
+                assert '(footprint;' in log.read_text(), 'mapped selector did not take effect'
+            result['mode'] = args.mode
             result['boot_s'] = time.monotonic()-start
             print(f'ready seconds={result["boot_s"]:.3f}', flush=True)
             if args.sched:
@@ -265,6 +271,21 @@ def main():
                 expected_size = (out/'.mochi/log').stat().st_size
                 original_size = (seed/'.mochi/log').stat().st_size
                 deadline = begin_flags + 1800
+                if args.mode == 'mapped' and expected_size != original_size:
+                    # Mapped delivery publishes before acknowledging; it does not
+                    # emit the loaded worker's commit marker. Verify the first
+                    # real read after the acknowledgement instead.
+                    connection = http.client.HTTPConnection('127.0.0.1', port, timeout=35)
+                    try:
+                        connection.request('GET', '/api/cli/log/1')
+                        response = connection.getresponse()
+                        body = response.read()
+                        (out/'publication-log.bin').write_bytes(body)
+                        expected_change = max(r['receipt']['change'] for r in result['requests'].values())
+                        assert response.status == 200 and body.split(None, 1)[0] == str(expected_change).encode(), ('mapped read after ack', response.status, body[:200])
+                        result['publication_verified'] = True
+                    finally:
+                        connection.close()
                 while True:
                     fields = []
                     try:
@@ -273,7 +294,7 @@ def main():
                         pass
                     saved = (len(fields) == 5 and fields[0:2] == ['mochi-flags','1']
                              and int(fields[2]) == expected_size)
-                    committed = (expected_size == original_size or
+                    committed = (expected_size == original_size or result.get('publication_verified', False) or
                                  f'log_after={expected_size} published=true' in log.read_text())
                     if saved and committed:
                         break
@@ -288,7 +309,7 @@ def main():
             while log.read_text().count('mochid: request id=') < args.clients and time.monotonic() < deadline:
                 time.sleep(.05)
             result['journal'] = [line for line in log.read_text().splitlines()
-                                 if 'attempt kind=' in line or 'request id=' in line]
+                                 if 'attempt kind=' in line or 'request id=' in line or 'planned by planSharedLand' in line]
             result['flags_journal'] = [line for line in log.read_text().splitlines()
                                       if 'flags table:' in line or 'commit batch=' in line]
             print('\n'.join(result['journal']), flush=True)
@@ -315,6 +336,7 @@ def main():
                     pass
             stop.set()
             monitor.join(2)
+            result['waited_peak_rss_kib'] = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
             result['elapsed_s'] = time.monotonic()-start
             result['final_sha256'] = {n: sha(out / '.mochi' / n) for n in ('objects', 'log')}
             (out / 'result.json').write_text(json.dumps(result, indent=2) + '\n')

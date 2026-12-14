@@ -86,3 +86,4 @@ import MochiMread.NumberComplete
 import MochiMread.NumberWitness
 import MochiMread.NumberProjection
 import MochiMread.SpanSafety
+import MochiMread.ErrorReadOnly

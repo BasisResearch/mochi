@@ -2,6 +2,7 @@ import Mochi.Foot.RefreshBytes
 import Mochi.Foot.Reads
 import Mochi.Foot.ReportRead
 import Mochi.Foot.RefreshPaths
+import Mochi.Hot.LiveConflicts
 
 namespace Mochi.Foot.RefreshRd
 open Mochi Mochi.Impl Mochi.Impl.Cli Mochi.Impl.Fast Mochi.Impl.Agent Mochi.Remote Mochi.Forge
@@ -47,7 +48,9 @@ theorem conflictsFast_eq (src : Repo.Src) : conflictsFast src = Repo.conflicts s
     rw [this, Bool.and_comm]
 
 
-
+@[csimp] theorem conflictsFast_eq_live : @conflictsFast = @LiveConflicts.conflicts := by
+  funext src
+  rw [conflictsFast_eq, LiveConflicts.conflicts_eq]
 
 /-- Check conflict bounds directly over compact changes, without expanding a global store. -/
 def nidRead (R : Rd) : Nat :=
