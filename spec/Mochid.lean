@@ -31,6 +31,7 @@ import Mochi.Foot.CachedRepair
 import Mochi.Foot.RequestHeads
 import Mochi.Foot.RefreshFramed
 import Mochi.Foot.PackedColumns
+import Mochi.Foot.LandTable
 import Mochi.Foot.CheckoutPrefix
 import Mochi.Foot.NoTreeReply
 import Mochi.Remote.Proc
@@ -2392,6 +2393,9 @@ abbrev FootOps := Mochi.Remote.RdMachine.FOps
 structure FootPublication where
   snapshot : FootSnapshot
   rows : Option (List (Mochi.ChangeId × List Mochi.Flag))
+  /-- Pinned with its reader. Built by buildFlatPrefix; extension preserves
+  TabIFor, and advanceFlatRd_eq/ok moves it by the canonical loaded step. -/
+  flat : Option Mochi.Impl.Fast.TabI
 
 structure FootRuntime where
   pub : IO.Ref (Option FootPublication)
@@ -2475,9 +2479,10 @@ def planFoot (d : Daemon) (f : FootRuntime) (S : FootSnapshot) (rows : Option (L
         return .ok (.ws server bytes)
       | .ok none => pure ()
     let req := prepareFootReq S job.reqB
-    -- The request-local compact snapshot reader and refresh caches are
-    -- identified with the same guarded planner by planRefreshFramed_sound.
-    let plan := fun (_ : Unit) => Mochi.Remote.RdMachine.planRefreshFramed f.keys d.prov rows job.now req S
+    -- The publication's valid flat prefix serves land's line reads. Other
+    -- commands keep the framed planner. planTableLand_sound identifies both
+    -- with the same guarded machine under the existing cache invariants.
+    let plan := fun (_ : Unit) => Mochi.Remote.RdMachine.planTableLand f.flat f.keys d.prov rows job.now req S
     let found ← if d.child then planIn d plan else pure none
     let result ← match found with
       | some r => pure r
@@ -2503,10 +2508,10 @@ partial def workerFoot (d : Daemon) (f : FootRuntime) (F : FootOps)
   | .wait _ =>
     let some job ← IO.wait (← d.jobs.recv) | return
     let some S := Mochi.Remote.RdMachine.planSnap s | throw (IO.userError "footprint wait has no snapshot")
-    let rows ← if usesRows job.req then
-      match ← f.pub.get with | some P => pure P.rows | none => pure none
-      else pure none
-    match ← planFoot d f S rows job with
+    let pub ← f.pub.get
+    let rows := if usesRows job.req then pub.bind (·.rows) else none
+    let current := {f with flat := (pub.map (·.flat)).getD f.flat}
+    match ← planFoot d current S rows job with
     | .error what =>
       logD s!"a request ({reqKind job.req}) exceeded the {what} cap while being planned (in a child); refused, nothing of it was written"
       job.answer.resolve (renderB job.rt (.fail (capRefusal job.req what ++ "(the server kept running)\n")))
@@ -2522,12 +2527,20 @@ partial def workerFoot (d : Daemon) (f : FootRuntime) (F : FootOps)
       | _ => throw (IO.userError "footprint machine stopped waiting before its plan")
   | .publish S k =>
     let rows ← rowsFoot d S
-    f.pub.set (some ⟨S,rows⟩)
+    let previous := ((← f.pub.get).map (·.flat)).getD f.flat
+    let flat := match S.rd with
+      | .ok D => Mochi.Foot.advanceFlatRd f.keys D.reads previous
+      | .error _ => previous
+    f.pub.set (some ⟨S,rows,flat⟩)
     workerFoot d f F k cur
   | .deliver p S k =>
     discard <| performAll p.server
     let rows ← rowsFoot d S
-    f.pub.set (some ⟨S,rows⟩)
+    let previous := ((← f.pub.get).map (·.flat)).getD f.flat
+    let flat := match S.rd with
+      | .ok D => Mochi.Foot.advanceFlatRd f.keys D.reads previous
+      | .error _ => previous
+    f.pub.set (some ⟨S,rows,flat⟩)
     if let some job := cur then job.answer.resolve (renderB job.rt (← repairReply d job p))
     workerFoot d f F k none
   | .refuse r k =>
@@ -2688,7 +2701,7 @@ def handleFoot (d : Daemon) (f : FootRuntime) (c : TCP.Socket.Client) : IO Unit 
         else none
       if compact || basis.isSome then
         let rid ← beginReq d "status" true
-        serveStatusRefsFoot d f P.snapshot c body basis
+        serveStatusRefsFoot d {f with flat := P.flat} P.snapshot c body basis
         endReq d rid "compact-status" "answered"
         return
       if specialFoot h then
@@ -2719,7 +2732,7 @@ def handleFoot (d : Daemon) (f : FootRuntime) (c : TCP.Socket.Client) : IO Unit 
             let mut answered := false
             if readOnlyCmd reqB.light then
               poolTake d
-              let result ← try planFoot d f P.snapshot P.rows job finally poolDrop d
+              let result ← try planFoot d {f with flat := P.flat} P.snapshot P.rows job finally poolDrop d
               match result with
               | .ok (.ws ..) => pure ()
               | .ok (.plan _ plan) =>

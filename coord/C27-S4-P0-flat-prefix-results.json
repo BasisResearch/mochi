@@ -1,0 +1,752 @@
+{
+  "gated_base": 979,
+  "binary_sha256": "28641738f75cfae0616250c4214d1a8b5a6e0541684c5fe26d92ad68b6bbebc5",
+  "control_binary_sha256": "a1a78e051bf9bfe71a2707796ec5935d0a2f433979f584ed0f54cd9f18ebddaa",
+  "policy": "loaded default; --footprint opt-in remains",
+  "scope": "P3 shared table/publication/land; gates workspace-new/status routing; P6 stamped boot; P2 loaded remaining-refresh profile",
+  "measurement": "Cove immutable16894 fixture copied; same candidate binary loaded/mapped; pinned f782 client; --hot --plan-pool1; serial lock; all7requests include second land and checkout after both deliveries",
+  "rows": [
+    {
+      "request": "workspace-new",
+      "loaded_s": 4.392,
+      "mapped_s": 3.247,
+      "ratio": 0.7393,
+      "pristine978_mapped_s": 3.413
+    },
+    {
+      "request": "status",
+      "loaded_s": 3.062,
+      "mapped_s": 5.41,
+      "ratio": 1.76682,
+      "pristine978_mapped_s": 5.294
+    },
+    {
+      "request": "first README land",
+      "loaded_s": 15.027,
+      "mapped_s": 8.803,
+      "ratio": 0.58581,
+      "pristine978_mapped_s": 11.32
+    },
+    {
+      "request": "status after first land",
+      "loaded_s": 3.268,
+      "mapped_s": 6.18,
+      "ratio": 1.89106,
+      "pristine978_mapped_s": 6.323
+    },
+    {
+      "request": "second README land",
+      "loaded_s": 16.372,
+      "mapped_s": 9.527,
+      "ratio": 0.58191,
+      "pristine978_mapped_s": 13.477
+    },
+    {
+      "request": "status after second land",
+      "loaded_s": 3.71,
+      "mapped_s": 6.939,
+      "ratio": 1.87035,
+      "pristine978_mapped_s": 6.845
+    },
+    {
+      "request": "workspace-new after both lands",
+      "loaded_s": 4.992,
+      "mapped_s": 3.512,
+      "ratio": 0.70353,
+      "pristine978_mapped_s": 8.443
+    }
+  ],
+  "parent_peak_kB": {
+    "loaded_all7": 4788472,
+    "mapped_all7": 901700,
+    "pristine_mapped_all7": 914020,
+    "loaded_original4": 4747000,
+    "mapped_original4": 899320
+  },
+  "differential": {
+    "candidate-loaded": {
+      "checks": 2562,
+      "mismatches": 0,
+      "differences": []
+    },
+    "candidate-mapped": {
+      "checks": 2562,
+      "mismatches": 0,
+      "differences": []
+    }
+  },
+  "assumptions": "Existing successful canonical load, Inv/RelF2, agreeing reader, KeyCache.Valid and TabIFor. Table validity comes from buildFlatPrefix_ok, flatPrefix_extend and advanceFlatRd_ok/main; no new axioms, hash inventory assumption, bounds or global linear-history premise. Frames are checked; misses use canonical reads.",
+  "capstones": [
+    "Mochi.Foot.stepFrameRd_eq",
+    "Mochi.Foot.advanceFlatRd_eq",
+    "Mochi.Foot.advanceFlatRd_ok",
+    "Mochi.Foot.advanceFlatRd_main",
+    "Mochi.Foot.fileLinesTab_eq",
+    "Mochi.Remote.RdMachine.planTableLand_sound",
+    "Mochi.Remote.RdMachine.planTableLand_eq",
+    "Mochi.Foot.basisTab_advanceFlatRd_eq"
+  ],
+  "gates": {
+    "native_jobs": 1226,
+    "standard_axiom_capstones": 114,
+    "old_theorems": 8235,
+    "spec_defs": 173,
+    "theorems_added": [
+      "Mochi.Foot.flatCurrentRd_eq",
+      "Mochi.Foot.advanceFlatRd_eq",
+      "Mochi.Foot.advanceFlatRd_ok",
+      "Mochi.Foot.advanceFlatRd_main",
+      "Mochi.Foot.snapshotFrame_parent_mem",
+      "Mochi.Foot.stepFrameRd_eq",
+      "Mochi.Foot.frame_flat_eq",
+      "Mochi.Foot.tabEntry_eq_flat",
+      "Mochi.Foot.stepFrameRd_ok",
+      "Mochi.Foot.stepFrameL_eq",
+      "Mochi.Foot.fileLinesTab_eq",
+      "Mochi.Foot.entryFrameRd_eq",
+      "Mochi.Foot.flatBaseMatches_get",
+      "Mochi.Foot.PreviewRd.checkedTabKeys_eq",
+      "Mochi.Remote.RdMachine.planTableLand_eq",
+      "Mochi.Foot.NativeLand.tryLandTabKeys_eq",
+      "Mochi.Remote.RdMachine.planNativeTabKeys_sound",
+      "Mochi.Foot.undecidedTab_eq",
+      "Mochi.Remote.RdMachine.planNativeTabKeys_eq",
+      "Mochi.Foot.snapshotTab_eq",
+      "Mochi.Remote.RdMachine.flatTabFor_of_rel",
+      "Mochi.Remote.RdMachine.planTableLand_sound",
+      "Mochi.Foot.NativeLand.actsTabKeys_eq",
+      "Mochi.Remote.RdMachine.memoSnapshotFor_eq"
+    ],
+    "meaning_exact": true,
+    "text": "no_sorry_text: 0 found",
+    "tcb": "ok: 74 entries, 92 files",
+    "integrations": [
+      {
+        "mode": "default-hot",
+        "test": "remote",
+        "exit": 0,
+        "seconds": 6.784
+      },
+      {
+        "mode": "default-hot",
+        "test": "retry",
+        "exit": 0,
+        "seconds": 0.681
+      },
+      {
+        "mode": "default-hot",
+        "test": "crash60",
+        "exit": 0,
+        "seconds": 9.203
+      },
+      {
+        "mode": "default-hot",
+        "test": "limits",
+        "exit": 0,
+        "seconds": 18.913
+      },
+      {
+        "mode": "footprint-hot",
+        "test": "remote",
+        "exit": 0,
+        "seconds": 96.694
+      },
+      {
+        "mode": "footprint-hot",
+        "test": "retry",
+        "exit": 0,
+        "seconds": 0.834
+      },
+      {
+        "mode": "footprint-hot",
+        "test": "crash60",
+        "exit": 0,
+        "seconds": 8.21
+      },
+      {
+        "mode": "footprint-hot",
+        "test": "limits",
+        "exit": 0,
+        "seconds": 65.221
+      }
+    ],
+    "refresh_comparisons": 36,
+    "typed_comparisons": 24,
+    "mismatches": 0,
+    "receipt_sha256": {
+      "statements.log": "fd107521401aab8d9a185d22983aaa34ae315565562b20024d2b2c1fcd8727c6",
+      "axioms.log": "d0b3014e61284387422eff9d3f3842c3c7172c8c915eb616edb14cdb34671577",
+      "text.log": "342547f09c592a543d8be76be812ae90d15f5f6d3f2a7e876a2868ce48a3c734",
+      "tcb.log": "01b7c3c0bf34dc597d47e09804839899d037b51c884f1265baac120db82fba09",
+      "refresh-runtime.log": "6fca1965246ceb9edf2c29cad4ebdca7d305f47a63bd3472fb26811a66d30bb5",
+      "typed-runtime.log": "91d48ab2c4a1a8f7e3d7e401e82daecdb9e1ef9c316eb342e176c9b523f0074c"
+    }
+  },
+  "merged989": {
+    "base": 989,
+    "binary_sha256": "d840d8c56828353b1de357a3f471f8e6d513e0d486e1b8955d0c2b97688d2fd9",
+    "rows": [
+      {
+        "request": "workspace-new",
+        "loaded_s": 8.407,
+        "mapped_s": 5.249,
+        "ratio": 0.62436
+      },
+      {
+        "request": "status",
+        "loaded_s": 6.682,
+        "mapped_s": 7.038,
+        "ratio": 1.05328
+      },
+      {
+        "request": "first README land",
+        "loaded_s": 17.575,
+        "mapped_s": 14.61,
+        "ratio": 0.83129
+      },
+      {
+        "request": "status after first land",
+        "loaded_s": 4.542,
+        "mapped_s": 7.999,
+        "ratio": 1.76112
+      },
+      {
+        "request": "second README land",
+        "loaded_s": 17.728,
+        "mapped_s": 13.544,
+        "ratio": 0.76399
+      },
+      {
+        "request": "status after second land",
+        "loaded_s": 4.577,
+        "mapped_s": 8.609,
+        "ratio": 1.88093
+      },
+      {
+        "request": "workspace-new after both lands",
+        "loaded_s": 6.631,
+        "mapped_s": 4.752,
+        "ratio": 0.71663
+      }
+    ],
+    "parent_peak_kB": {
+      "loaded": 4866048,
+      "mapped": 900024
+    },
+    "boot_s": {
+      "loaded": 752.17,
+      "mapped": 118.744
+    },
+    "differential": {
+      "loaded": {
+        "checks": 2562,
+        "mismatches": 0,
+        "differences": []
+      },
+      "mapped": {
+        "checks": 2562,
+        "mismatches": 0,
+        "differences": []
+      }
+    },
+    "startup_note": "Loaded first360s allowance expired before requests; unchanged-flags retry752.170s, single5s diagnostic native sample at60s only; no profiler during requests. See loaded-boot989.md."
+  },
+  "nonlinear979": {
+    "purpose": "parent memory after nonlinear delivery, not differential latency claim",
+    "binary_sha256": "28641738f75cfae0616250c4214d1a8b5a6e0541684c5fe26d92ad68b6bbebc5",
+    "parent_peak_kB": 895584,
+    "branch_land_s": 26.831,
+    "result": "first land exits0; second branch land exits3 with expected committed flags; all parents under decimal1GB"
+  },
+  "merged995_gates": {
+    "native_jobs": 1199,
+    "binary_sha256": {
+      "mochi": "59d9d3a7272fefe2a6d6d65a9753b4c306bb472df54ca7d2c6e0bd054c42ede6",
+      "mochid": "9da9a6376b129e9264e1b80f97f6a6071538532547cad9aeec5ecd44fc72393e"
+    },
+    "source_modules": 677,
+    "old_theorems": 8235,
+    "spec_defs": 173,
+    "theorems_added": [
+      "Mochi.Impl.Agent.lastRowCached_eq",
+      "Mochi.Impl.Agent.bootTreeStep_eq",
+      "Mochi.Impl.Agent.loadRowsSharedB_eq_tree",
+      "Mochi.Impl.Agent.bootTreeFold_eq",
+      "Mochi.Impl.Agent.loadRowsTreeB_eq_loadRows",
+      "Mochi.Impl.Agent.lastRowWithTree_eq",
+      "Mochi.Impl.Agent.loadRowsTreeB_eq",
+      "Mochi.Impl.Agent.BuiltRootsStream.rootsA_eq",
+      "Mochi.Impl.Agent.BuiltRootsStream.roots_eq",
+      "Mochi.Impl.Agent.BuiltRootsStream.builtRootsB_eq_stream",
+      "Mochi.Impl.Agent.BuiltRootsStream.drop_empty",
+      "Mochi.Impl.Agent.BuiltRootsStream.same_eq",
+      "Mochi.Impl.Agent.BuiltRootsStream.cache_lookup",
+      "Mochi.Impl.Agent.BuiltRootsStream.go_eq",
+      "Mochi.Impl.Agent.buildReadsBM_eq_A",
+      "Mochi.Impl.Agent.buildReadsBA_eq",
+      "Mochi.Remote.loadRowsTreeB_state",
+      "Mochi.Remote.fastBootNextRows_eq",
+      "Mochi.Remote.bootSnapshotRows_bytes",
+      "Mochi.Remote.BootRowSeed.correct",
+      "Mochi.Remote.dNextRows_eq",
+      "Mochi.Remote.bootSnapshotRows_eq",
+      "Mochi.Remote.fastBootArraysRows_eq",
+      "Mochi.Impl.TreeK.sameGroup_true",
+      "Mochi.Impl.TreeK.flattenCached_eq",
+      "Mochi.Impl.TreeK.placesCacheGo_eq",
+      "Mochi.Impl.TreeK.groupPlace_eq",
+      "Mochi.Impl.TreeK.PlaceEntry.correct",
+      "Mochi.Foot.flatCurrentRd_eq",
+      "Mochi.Foot.advanceFlatRd_eq",
+      "Mochi.Foot.advanceFlatRd_ok",
+      "Mochi.Foot.advanceFlatRd_main",
+      "Mochi.Foot.snapshotFrame_parent_mem",
+      "Mochi.Foot.stepFrameRd_eq",
+      "Mochi.Foot.frame_flat_eq",
+      "Mochi.Foot.tabEntry_eq_flat",
+      "Mochi.Foot.stepFrameRd_ok",
+      "Mochi.Foot.stepFrameL_eq",
+      "Mochi.Foot.fileLinesTab_eq",
+      "Mochi.Foot.entryFrameRd_eq",
+      "Mochi.Foot.flatBaseMatches_get",
+      "Mochi.Foot.PreviewRd.checkedTabKeys_eq",
+      "Mochi.Remote.RdMachine.planTableLand_eq",
+      "Mochi.Foot.NativeLand.tryLandTabKeys_eq",
+      "Mochi.Remote.RdMachine.planNativeTabKeys_sound",
+      "Mochi.Foot.undecidedTab_eq",
+      "Mochi.Remote.RdMachine.planNativeTabKeys_eq",
+      "Mochi.Foot.snapshotTab_eq",
+      "Mochi.Remote.RdMachine.flatTabFor_of_rel",
+      "Mochi.Remote.RdMachine.planTableLand_sound",
+      "Mochi.Foot.NativeLand.actsTabKeys_eq",
+      "Mochi.Remote.RdMachine.memoSnapshotFor_eq",
+      "Mochi.Disk.extract_append_left",
+      "Mochi.Disk.decNatB_append",
+      "Mochi.Disk.readLocsB_split",
+      "Mochi.Disk.walkEnd_of_validB",
+      "Mochi.Disk.readLocsB_split_fuel",
+      "Mochi.Disk.locs_kept",
+      "Mochi.Disk.walkEnd_step",
+      "Mochi.Disk.ixL_split",
+      "Mochi.Disk.unframeLocB_append",
+      "Mochi.Disk.ix_kept",
+      "Mochi.Disk.objLocs_split",
+      "Mochi.Disk.walkEnd_none"
+    ],
+    "meaning_exact": true,
+    "standard_axiom_capstones": 114,
+    "all_added_theorems_standard": true,
+    "text": "no_sorry_text: 0 found",
+    "tcb": "ok: 77 entries, 95 files",
+    "integrations": [
+      {
+        "mode": "default-hot",
+        "test": "remote",
+        "exit": 0,
+        "seconds": 9.105
+      },
+      {
+        "mode": "default-hot",
+        "test": "retry",
+        "exit": 0,
+        "seconds": 1.374
+      },
+      {
+        "mode": "default-hot",
+        "test": "crash60",
+        "exit": 0,
+        "seconds": 11.385
+      },
+      {
+        "mode": "default-hot",
+        "test": "limits",
+        "exit": 0,
+        "seconds": 27.134
+      },
+      {
+        "mode": "footprint-hot",
+        "test": "remote",
+        "exit": 0,
+        "seconds": 100.111
+      },
+      {
+        "mode": "footprint-hot",
+        "test": "retry",
+        "exit": 0,
+        "seconds": 1.85
+      },
+      {
+        "mode": "footprint-hot",
+        "test": "crash60",
+        "exit": 0,
+        "seconds": 11.478
+      },
+      {
+        "mode": "footprint-hot",
+        "test": "limits",
+        "exit": 0,
+        "seconds": 97.756
+      }
+    ],
+    "refresh_comparisons": 36,
+    "typed_comparisons": 24,
+    "mismatches": 0,
+    "receipt_sha256": {
+      "statements.log": "c6c15e0b8ae4e29e2673990a674fca78914d89d0e5fe577b95df593ee2b82e98",
+      "axioms.log": "d0b3014e61284387422eff9d3f3842c3c7172c8c915eb616edb14cdb34671577",
+      "added-axioms.log": "95927f122319b4d8f8a5409f2f9ccfd12c3416e53056d2bd021a440367e7c377",
+      "text.log": "342547f09c592a543d8be76be812ae90d15f5f6d3f2a7e876a2868ce48a3c734",
+      "tcb.log": "4146b174d506cbeb957a9ab4b656553fe60a861cf5cc764201ca73984caa1058",
+      "refresh-runtime.log": "6fca1965246ceb9edf2c29cad4ebdca7d305f47a63bd3472fb26811a66d30bb5",
+      "typed-runtime.log": "91d48ab2c4a1a8f7e3d7e401e82daecdb9e1ef9c316eb342e176c9b523f0074c",
+      "gated-source.json": "72484b7accd945c6ffb648a9c901bf86e4f18ea71988f4ec44cea63d634d0f5f"
+    }
+  },
+  "merged996_gates": {
+    "native_jobs": 1238,
+    "source_modules": 678,
+    "binary_sha256": {
+      "mochi": "59d9d3a7272fefe2a6d6d65a9753b4c306bb472df54ca7d2c6e0bd054c42ede6",
+      "mochid": "953930b03fa8e467081d457110d9ea5ac8bd7a131628d7c7c0774ada0e29288f"
+    },
+    "old_theorems": 8235,
+    "spec_defs": 173,
+    "theorems_added": [
+      "Mochi.Impl.Agent.lastRowCached_eq",
+      "Mochi.Impl.Agent.bootTreeStep_eq",
+      "Mochi.Impl.Agent.loadRowsSharedB_eq_tree",
+      "Mochi.Impl.Agent.bootTreeFold_eq",
+      "Mochi.Impl.Agent.loadRowsTreeB_eq_loadRows",
+      "Mochi.Impl.Agent.lastRowWithTree_eq",
+      "Mochi.Impl.Agent.loadRowsTreeB_eq",
+      "Mochi.Impl.Agent.BuiltRootsStream.rootsA_eq",
+      "Mochi.Impl.Agent.BuiltRootsStream.roots_eq",
+      "Mochi.Impl.Agent.BuiltRootsStream.builtRootsB_eq_stream",
+      "Mochi.Impl.Agent.BuiltRootsStream.drop_empty",
+      "Mochi.Impl.Agent.BuiltRootsStream.same_eq",
+      "Mochi.Impl.Agent.BuiltRootsStream.cache_lookup",
+      "Mochi.Impl.Agent.BuiltRootsStream.go_eq",
+      "Mochi.Impl.Agent.buildReadsBM_eq_A",
+      "Mochi.Impl.Agent.buildReadsBA_eq",
+      "Mochi.Impl.Agent.DeclLinesCached.reads_eq",
+      "Mochi.Impl.Agent.DeclLinesCached.lookup_eq",
+      "Mochi.Impl.Agent.DeclLinesCached.lineMap_eq",
+      "Mochi.Impl.Agent.DeclLinesCached.declReadsIndexed_eq_cached",
+      "Mochi.Impl.Agent.DeclLinesCached.stmt_eq",
+      "Mochi.Remote.loadRowsTreeB_state",
+      "Mochi.Remote.fastBootNextRows_eq",
+      "Mochi.Remote.bootSnapshotRows_bytes",
+      "Mochi.Remote.BootRowSeed.correct",
+      "Mochi.Remote.dNextRows_eq",
+      "Mochi.Remote.bootSnapshotRows_eq",
+      "Mochi.Remote.fastBootArraysRows_eq",
+      "Mochi.Impl.TreeK.sameGroup_true",
+      "Mochi.Impl.TreeK.flattenCached_eq",
+      "Mochi.Impl.TreeK.placesCacheGo_eq",
+      "Mochi.Impl.TreeK.groupPlace_eq",
+      "Mochi.Impl.TreeK.PlaceEntry.correct",
+      "Mochi.Foot.flatCurrentRd_eq",
+      "Mochi.Foot.advanceFlatRd_eq",
+      "Mochi.Foot.advanceFlatRd_ok",
+      "Mochi.Foot.advanceFlatRd_main",
+      "Mochi.Foot.snapshotFrame_parent_mem",
+      "Mochi.Foot.stepFrameRd_eq",
+      "Mochi.Foot.frame_flat_eq",
+      "Mochi.Foot.tabEntry_eq_flat",
+      "Mochi.Foot.stepFrameRd_ok",
+      "Mochi.Foot.stepFrameL_eq",
+      "Mochi.Foot.fileLinesTab_eq",
+      "Mochi.Foot.entryFrameRd_eq",
+      "Mochi.Foot.flatBaseMatches_get",
+      "Mochi.Foot.PreviewRd.checkedTabKeys_eq",
+      "Mochi.Remote.RdMachine.planTableLand_eq",
+      "Mochi.Foot.NativeLand.tryLandTabKeys_eq",
+      "Mochi.Remote.RdMachine.planNativeTabKeys_sound",
+      "Mochi.Foot.undecidedTab_eq",
+      "Mochi.Remote.RdMachine.planNativeTabKeys_eq",
+      "Mochi.Foot.snapshotTab_eq",
+      "Mochi.Remote.RdMachine.flatTabFor_of_rel",
+      "Mochi.Remote.RdMachine.planTableLand_sound",
+      "Mochi.Foot.NativeLand.actsTabKeys_eq",
+      "Mochi.Remote.RdMachine.memoSnapshotFor_eq",
+      "Mochi.Disk.extract_append_left",
+      "Mochi.Disk.decNatB_append",
+      "Mochi.Disk.readLocsB_split",
+      "Mochi.Disk.walkEnd_of_validB",
+      "Mochi.Disk.readLocsB_split_fuel",
+      "Mochi.Disk.locs_kept",
+      "Mochi.Disk.walkEnd_step",
+      "Mochi.Disk.ixL_split",
+      "Mochi.Disk.unframeLocB_append",
+      "Mochi.Disk.ix_kept",
+      "Mochi.Disk.objLocs_split",
+      "Mochi.Disk.walkEnd_none"
+    ],
+    "meaning_exact": true,
+    "standard_axiom_capstones": 114,
+    "all_added_theorems_standard": true,
+    "text": "no_sorry_text: 0 found",
+    "tcb": "ok: 77 entries, 95 files",
+    "integrations": [
+      {
+        "mode": "default-hot",
+        "test": "remote",
+        "exit": 0,
+        "seconds": 8.056
+      },
+      {
+        "mode": "default-hot",
+        "test": "retry",
+        "exit": 0,
+        "seconds": 0.944
+      },
+      {
+        "mode": "default-hot",
+        "test": "crash60",
+        "exit": 0,
+        "seconds": 10.435
+      },
+      {
+        "mode": "default-hot",
+        "test": "limits",
+        "exit": 0,
+        "seconds": 20.468
+      },
+      {
+        "mode": "footprint-hot",
+        "test": "remote",
+        "exit": 0,
+        "seconds": 98.421
+      },
+      {
+        "mode": "footprint-hot",
+        "test": "retry",
+        "exit": 0,
+        "seconds": 1.551
+      },
+      {
+        "mode": "footprint-hot",
+        "test": "crash60",
+        "exit": 0,
+        "seconds": 10.719
+      },
+      {
+        "mode": "footprint-hot",
+        "test": "limits",
+        "exit": 0,
+        "seconds": 94.832
+      }
+    ],
+    "refresh_comparisons": 36,
+    "typed_comparisons": 24,
+    "mismatches": 0,
+    "receipt_sha256": {
+      "statements.log": "865718205eec9d88fd965a8a0c71f94eedd2ed77db9ccc8196274177b08fa6d9",
+      "axioms.log": "d0b3014e61284387422eff9d3f3842c3c7172c8c915eb616edb14cdb34671577",
+      "added-axioms.log": "9dcbe389ccddc9351b1f4bf39c0d2746048f155e060d47eb8804e1a56e53e6d4",
+      "text.log": "342547f09c592a543d8be76be812ae90d15f5f6d3f2a7e876a2868ce48a3c734",
+      "tcb.log": "4146b174d506cbeb957a9ab4b656553fe60a861cf5cc764201ca73984caa1058",
+      "refresh-runtime.log": "6fca1965246ceb9edf2c29cad4ebdca7d305f47a63bd3472fb26811a66d30bb5",
+      "typed-runtime.log": "91d48ab2c4a1a8f7e3d7e401e82daecdb9e1ef9c316eb342e176c9b523f0074c",
+      "gated-source.json": "0b934bd4cacdab17f6cc556e08f6d5480131d6c9a064d1278597acd9254d2c13"
+    }
+  },
+  "merged1006_gates": {
+    "native_jobs": 1249,
+    "source_modules": 684,
+    "binary_sha256": {
+      "mochi": "afd4a747ff3e2febbb97f3b8af8a5b95f303e893254bef13aebc103564547166",
+      "mochid": "ec09091d5f03e875ad1ebe68e457b97a401246b9afab44bfd0b0e8eea2e90288"
+    },
+    "old_theorems": 8235,
+    "spec_defs": 173,
+    "theorems_added": [
+      "Mochi.Impl.Agent.BaseScanIndexed.tree_eq",
+      "Mochi.Impl.Agent.BaseScanIndexed.tree_eq_indexed",
+      "Mochi.Impl.Agent.lastRowCached_eq",
+      "Mochi.Impl.Agent.bootTreeStep_eq",
+      "Mochi.Impl.Agent.loadRowsSharedB_eq_tree",
+      "Mochi.Impl.Agent.bootTreeFold_eq",
+      "Mochi.Impl.Agent.loadRowsTreeB_eq_loadRows",
+      "Mochi.Impl.Agent.lastRowWithTree_eq",
+      "Mochi.Impl.Agent.loadRowsTreeB_eq",
+      "Mochi.Impl.Agent.BuiltRootsStream.rootsA_eq",
+      "Mochi.Impl.Agent.BuiltRootsStream.roots_eq",
+      "Mochi.Impl.Agent.BuiltRootsStream.builtRootsB_eq_stream",
+      "Mochi.Impl.Agent.BuiltRootsStream.drop_empty",
+      "Mochi.Impl.Agent.BuiltRootsStream.same_eq",
+      "Mochi.Impl.Agent.BuiltRootsStream.cache_lookup",
+      "Mochi.Impl.Agent.BuiltRootsStream.go_eq",
+      "Mochi.Impl.Agent.buildReadsBM_eq_A",
+      "Mochi.Impl.Agent.buildReadsBA_eq",
+      "Mochi.Impl.Agent.DeclLinesCached.reads_eq",
+      "Mochi.Impl.Agent.DeclLinesCached.lookup_eq",
+      "Mochi.Impl.Agent.DeclLinesCached.lineMap_eq",
+      "Mochi.Impl.Agent.DeclLinesCached.declReadsIndexed_eq_cached",
+      "Mochi.Impl.Agent.DeclLinesCached.stmt_eq",
+      "Mochi.Remote.loadRowsTreeB_state",
+      "Mochi.Remote.fastBootNextRows_eq",
+      "Mochi.Remote.bootSnapshotRows_bytes",
+      "Mochi.Remote.BootRowSeed.correct",
+      "Mochi.Remote.dNextRows_eq",
+      "Mochi.Remote.bootSnapshotRows_eq",
+      "Mochi.Remote.fastBootArraysRows_eq",
+      "Mochi.Impl.TreeK.sameGroup_true",
+      "Mochi.Impl.TreeK.flattenCached_eq",
+      "Mochi.Impl.TreeK.placesCacheGo_eq",
+      "Mochi.Impl.TreeK.groupPlace_eq",
+      "Mochi.Impl.TreeK.PlaceEntry.correct",
+      "Mochi.Impl.snapshot_silent",
+      "Mochi.Impl.snapshotU_untouched",
+      "Mochi.Impl.diffLines_same",
+      "Mochi.Impl.snapshotU_lines_eq",
+      "Mochi.Impl.snapshotU_eq",
+      "Mochi.Impl.View.patch_none",
+      "Mochi.Impl.snapshotU_correct",
+      "Mochi.Foot.statusKeyB_eq_sides",
+      "Mochi.Foot.statusB_eq_sides",
+      "Mochi.Foot.linesFromIds_eq",
+      "Mochi.Foot.basisTab_eq",
+      "Mochi.Foot.basisRd_eq",
+      "Mochi.Foot.basisAt_eq",
+      "Mochi.Foot.flatCurrentRd_eq",
+      "Mochi.Foot.advanceFlatRd_eq",
+      "Mochi.Foot.advanceFlatRd_ok",
+      "Mochi.Foot.advanceFlatRd_main",
+      "Mochi.Foot.snapshotFrame_parent_mem",
+      "Mochi.Foot.stepFrameRd_eq",
+      "Mochi.Foot.basisTab_advanceFlatRd_eq",
+      "Mochi.Foot.frame_flat_eq",
+      "Mochi.Foot.tabEntry_eq_flat",
+      "Mochi.Foot.stepFrameRd_ok",
+      "Mochi.Foot.stepFrameL_eq",
+      "Mochi.Foot.fileLinesTab_eq",
+      "Mochi.Foot.entryFrameRd_eq",
+      "Mochi.Foot.flatBaseMatches_get",
+      "Mochi.Foot.PreviewRd.checkedTabKeys_eq",
+      "Mochi.Remote.RdMachine.planTableLand_eq",
+      "Mochi.Foot.NativeLand.tryLandTabKeys_eq",
+      "Mochi.Remote.RdMachine.planNativeTabKeys_sound",
+      "Mochi.Foot.undecidedTab_eq",
+      "Mochi.Remote.RdMachine.planNativeTabKeys_eq",
+      "Mochi.Foot.snapshotTab_eq",
+      "Mochi.Remote.RdMachine.flatTabFor_of_rel",
+      "Mochi.Remote.RdMachine.planTableLand_sound",
+      "Mochi.Foot.NativeLand.actsTabKeys_eq",
+      "Mochi.Remote.RdMachine.memoSnapshotFor_eq",
+      "Mochi.Disk.framesB_none",
+      "Mochi.Disk.extract_append_bound",
+      "Mochi.Disk.objLocs_append",
+      "Mochi.Disk.unframeLocB_append_some",
+      "Mochi.Disk.locsB_some",
+      "Mochi.Disk.locsIxMemo_eq",
+      "Mochi.Disk.locsB_none",
+      "Mochi.Disk.readLocsB_append_of_end",
+      "Mochi.Disk.framesB_some",
+      "Mochi.Disk.extract_tail_append",
+      "Mochi.Disk.decNatB_append_some",
+      "Mochi.Disk.framesEnd_of_valid",
+      "Mochi.Disk.encIx_body",
+      "Mochi.Disk.textSpans_go_bound",
+      "Mochi.Disk.slice_prefix",
+      "Mochi.Disk.textIndexMemo_eq",
+      "Mochi.Disk.appendTextRows_eq",
+      "Mochi.Disk.textSpanRows_reuse",
+      "Mochi.Disk.checkedTextSpans_prefix",
+      "Mochi.Disk.textSpans_bound",
+      "Mochi.Disk.extract_append_left",
+      "Mochi.Disk.decNatB_append",
+      "Mochi.Disk.readLocsB_split",
+      "Mochi.Disk.walkEnd_of_validB",
+      "Mochi.Disk.readLocsB_split_fuel",
+      "Mochi.Disk.locs_kept",
+      "Mochi.Disk.walkEnd_step",
+      "Mochi.Disk.ixL_split",
+      "Mochi.Disk.unframeLocB_append",
+      "Mochi.Disk.ix_kept",
+      "Mochi.Disk.objLocs_split",
+      "Mochi.Disk.walkEnd_none",
+      "Mochi.Disk.bootIndexStamp_roundtrip",
+      "Mochi.Disk.prefixFold_loop",
+      "Mochi.Disk.bootIndexData_roundtrip",
+      "Mochi.Disk.bootTextStamp_roundtrip",
+      "Mochi.Disk.prefixFold_eq"
+    ],
+    "meaning_exact": true,
+    "standard_axiom_capstones": 115,
+    "all_added_theorems_standard": true,
+    "axiom_checks": 225,
+    "audit_note": "Four newly added peer proofs required explicit SnapshotUntouched import in AddedAxioms.lean; rerun passes. Original diagnostics retained; no source change.",
+    "text": "no_sorry_text: 0 found",
+    "tcb": "ok: 77 entries, 95 files",
+    "integrations": [
+      {
+        "mode": "default-hot",
+        "test": "remote",
+        "exit": 0,
+        "seconds": 10.136
+      },
+      {
+        "mode": "default-hot",
+        "test": "retry",
+        "exit": 0,
+        "seconds": 1.949
+      },
+      {
+        "mode": "default-hot",
+        "test": "crash60",
+        "exit": 0,
+        "seconds": 11.04
+      },
+      {
+        "mode": "default-hot",
+        "test": "limits",
+        "exit": 0,
+        "seconds": 21.264
+      },
+      {
+        "mode": "footprint-hot",
+        "test": "remote",
+        "exit": 0,
+        "seconds": 97.931
+      },
+      {
+        "mode": "footprint-hot",
+        "test": "retry",
+        "exit": 0,
+        "seconds": 1.201
+      },
+      {
+        "mode": "footprint-hot",
+        "test": "crash60",
+        "exit": 0,
+        "seconds": 9.914
+      },
+      {
+        "mode": "footprint-hot",
+        "test": "limits",
+        "exit": 0,
+        "seconds": 92.566
+      }
+    ],
+    "refresh_comparisons": 36,
+    "typed_comparisons": 24,
+    "mismatches": 0,
+    "receipt_sha256": {
+      "statements.log": "a8ae8b2aee837c11d0a0937bf46c8752edd15fc49dd6d715ee5b64a9690debaf",
+      "axioms.log": "97383575b41a41a3ffaef684f31b6945be55eb2f513ed74cc57efe1d0cc194c9",
+      "added-axioms-fixed.log": "c8f6c08cbedc46b265c310a5c5d83cfba5c12c5c7af8c00a3960dea15247056b",
+      "text.log": "342547f09c592a543d8be76be812ae90d15f5f6d3f2a7e876a2868ce48a3c734",
+      "tcb.log": "4146b174d506cbeb957a9ab4b656553fe60a861cf5cc764201ca73984caa1058",
+      "refresh-runtime.log": "6fca1965246ceb9edf2c29cad4ebdca7d305f47a63bd3472fb26811a66d30bb5",
+      "typed-runtime.log": "91d48ab2c4a1a8f7e3d7e401e82daecdb9e1ef9c316eb342e176c9b523f0074c",
+      "gated-source.json": "8a01210978debc3a32d3e4e2e7a717f9f3a53a95ce87db81f69226fa9417381a"
+    }
+  },
+  "final_refresh": {
+    "base": 1011,
+    "gated_input_count": 740,
+    "all_gated_inputs_identical": true,
+    "intervening": "board/docs/machine proofs only; no selected daemon/spec/runtime-test changes"
+  }
+}

@@ -17,6 +17,15 @@ arbitrary inputs. `declReadsIndexed_eq_cached` installs that equality before
 the current reader is compiled. The byte scanner and all gates are unchanged;
 this adds no trusted function, primitive, or state-validity assumption.
 
+Declaration spans use `Hot/SpanRanks.lean`: first-occurrence anchor ranks
+replace repeated serial-list searches, and the current span reader explicitly
+calls the existing linear position scan with first-wins hash deduplication.
+`fwd_eq`, `prep_eq`, `inside_eq`, `use_eq`, and `withTable_eq` prove equality
+for arbitrary serial lists, histories, delayed tables, and duplicate or missing
+entries. Both compiler substitutions precede the current reply callers. The
+serial replay and conservative fallback are unchanged. No trusted entry or
+additional state invariant is introduced.
+
 ## The files
 
 Every file below is trusted: unverified code that ships, the crash model's
@@ -99,6 +108,8 @@ machine/kraken/MochiMmap/Rel32.lean
 machine/kraken/MochiMread/FillVector.lean
 machine/kraken/MochiMread/FillDecode.lean
 machine/kraken/MochiMread/FillScalar.lean
+machine/kraken/MochiMread/ReaderDivide.lean
+machine/kraken/MochiMread/ReaderEngine.lean
 vendor/kraken/Kraken/X64/Syntax.lean
 vendor/kraken/Kraken/X64/Semantics.lean
 vendor/kraken/Kraken/X64/OmniSemantics.lean
@@ -2151,6 +2162,46 @@ a readable return stack, stable executable text and the specified readable
 RAM. The inner word helper additionally requires the caller's complete
 eight-byte bounds check.
 
+The shared reader instruction engine also executes every guarded cell path.
+The 42-byte `need_count` helper is proved through its real linked header
+read and capacity guard. Short files return within four instructions.
+Count-valid long files retain the old `R2.Read.rows bytes 1` action and
+System V caller frame within thirteen instructions. The exact RAM update
+is the pushed return word, separated from selected code, helper, header and
+caller return bytes. The count-invalid path reaches the linked `damaged`
+entry through both real CALLs within thirteen instructions. Its output
+and exit effects are pending. These proofs use the existing scalar, CALL
+and shared reader instruction interpretations.
+
+The compiled 56-byte `rows` helper equals the existing `R2.Read.rows`
+action on every count-valid mapped table with a positive row width.
+`reader_rows_reader_refines` retains the action's output, exact quotient and
+System V caller frame. Short files return within six instructions. Long
+files execute the actual linked header-read CALL, capacity guard, division
+and return within sixteen instructions. The exact RAM update is its pushed
+return word. Selected code, payload header and caller return bytes are
+disjoint from that writable stack slot. The count-invalid path is proved
+through both actual CALLs to the linked `damaged` entry within fourteen
+instructions. The damage handler's output and exit effects remain pending.
+
+`machine/kraken/MochiMread/ReaderDivide.lean` models the emitted register-only
+64-bit unsigned DIV. Its decoder checks the REX and ModRM fields. The model
+uses the double-width RDX/RAX dividend, writes quotient and remainder to
+RAX and RDX, and allows arbitrary values of all six arithmetic flags.
+Zero divisors and overflowing quotients have no successful modeled
+continuation. The actual zeroed high word and positive row width establish
+the division bounds. Hardware fidelity of this interpretation is trusted.
+[Intel DIV reference](https://intel.github.io/SDM/instruction/DIV.html)
+
+`machine/kraken/MochiMread/ReaderEngine.lean` combines the scalar, unsigned
+DIV and VEX models in `stepReader`. Per-instruction executor laws have a
+kernel-checked instance for that engine. Its instruction effects extend
+the earlier fill and rows engines, so their finite completion proofs also
+hold in this combined engine. The static copy loop has an instruction-by-
+instruction proof for it. The ELF certificates include completion, safety
+and witness results for rows, copy, fill and the guarded word read under the
+same reader engine.
+
 The static reader's 36-byte `memcpy` also has a complete machine-code
 contract for every machine-word length, including zero. Within `5*n+7`
 instructions it copies the exact bytes, returns the destination and preserves
@@ -2186,14 +2237,18 @@ memory. Intel documents the broadcast and upper-register behavior.
 The normal Kraken gate compiles the documented raw-syscall static build,
 quotes its whole ELF into Lean, checks symbol placements and bytes, and proves
 loaded-memory completion, safety and result witnesses for those paths.
-It requires 188 standard-axiom library reports and 48 ELF reports, plus independent
+It requires 333 standard-axiom library reports and 83 ELF reports, plus independent
 objdump checks and byte, operand and branch-condition rejection checks. The
 copy and fill checks also reject altered branch targets and whole-ELF bytes.
 The fill checks independently parse all 55 scalar and vector instructions and
 reject 182 alternate branch conditions and changes to vector operands, store
 addresses, loop increments, complement registers and upper-register clearing.
-The caller overflow checks, command algorithms, system calls and inflate remain
-pending. `tools/mread/mread.c` stays in the TCB.
+The rows checks also reject altered divisors, operand widths, capacity
+arithmetic, header offsets, branch and linked CALL targets, and a whole-ELF
+DIV operand. Count validation independently checks all twelve scalar instructions,
+rejects thirty alternate branch conditions, nine changed operands or targets,
+and a changed whole-ELF branch byte. Caller overflow checks, command algorithms, error-handler effects,
+system calls and inflate remain pending. `tools/mread/mread.c` stays in the TCB.
 
 ## Test drivers (not shipped)
 

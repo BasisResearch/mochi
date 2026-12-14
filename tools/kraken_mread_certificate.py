@@ -28,6 +28,22 @@ REPORTS += [f"memset_{suffix}" for suffix in
             ("placement", "code", "loads", "complete_loaded", "safe_loaded",
              "witness_loaded", "reject_symbol", "reject_load", "reject_byte")]
 
+REPORTS += ["rows_placement", "rows_code", "rows_loads", "rows_helper_target",
+            "rows_refines_loaded", "rows_safe_loaded", "rows_witness_loaded",
+            "rows_reject_symbol", "rows_reject_load", "rows_reject_byte"]
+REPORTS += [f"{stem}_reader_{suffix}"
+            for stem in ["memcpy", "memset"]
+            for suffix in ["complete_loaded", "safe_loaded", "witness_loaded"]]
+
+REPORTS += ["word_reader_complete_loaded", "word_reader_safe_loaded", "word_reader_witness_loaded",
+            "word_reader_refines_loaded", "word_reader_refines_safe_loaded", "word_reader_refines_witness_loaded"]
+
+
+REPORTS += ["cell_reader_refines_loaded", "cell_reader_safe_loaded", "cell_reader_witness_loaded"]
+REPORTS += ["need_count_placement", "need_count_code", "need_count_loads", "need_count_helper_target",
+            "need_count_refines_loaded", "need_count_safe_loaded", "need_count_witness_loaded",
+            "need_count_reject_symbol", "need_count_reject_load", "need_count_reject_byte"]
+
 
 def execution_lines(names, parameters, arguments, post, steps, base, body):
     complete, safe, witness = names
@@ -41,6 +57,22 @@ def execution_lines(names, parameters, arguments, post, steps, base, body):
         f"theorem {witness}", *parameters,
         f"    : ∃ final, final.pc=stop ∧ {post} final := by",
         f"  exact returns_witness stop {post} {steps} ⟨d,{base}⟩",
+        f"    ({complete} {arguments})",
+    ]
+
+
+def reader_execution_lines(names, parameters, arguments, post, steps, base, body):
+    complete, safe, witness = names
+    return [
+        f"theorem {complete}", *parameters,
+        f"    : runsWith stepReader stop {post} {steps} ⟨d,{base}⟩ := by", *body,
+        f"theorem {safe}", *parameters,
+        f"    : ∀ count, safeForWith stepReader stop count ⟨d,{base}⟩ := by",
+        f"  exact runsWith_safeFor stepReader stop {post} {steps} ⟨d,{base}⟩",
+        f"    ({complete} {arguments})",
+        f"theorem {witness}", *parameters,
+        f"    : ∃ final, final.pc=stop ∧ {post} final := by",
+        f"  exact runsWith_witness stepReader stop {post} {steps} ⟨d,{base}⟩",
         f"    ({complete} {arguments})",
     ]
 
@@ -119,6 +151,17 @@ def symbol_lines(stem, hint, program_count, data):
         f"theorem {stem}_reject_load : locateSymbol image {name} {hint['symtab']} {hint['symbol']} {program_count}=none := by decide",
         f"theorem {stem}_reject_byte : image.slice {offset} {length} ≠ {changed} := by decide",
     ]
+    if stem == "word":
+        body = loaded_code + [
+            f"  exact reader_word_returns_exec stepReader ReaderScalarExecutor.reader d {base} stop value code outside readable returnWord",
+        ]
+        names = ("word_reader_complete_loaded", "word_reader_safe_loaded", "word_reader_witness_loaded")
+        lines += reader_execution_lines(names, parameters, arguments, post, steps, base, body)
+        reference_body = loaded_code + [
+            f"  exact reader_word_refines_exec stepReader ReaderScalarExecutor.reader bytes d {base} stop code outside bounded readable returnWord",
+        ]
+        names = ("word_reader_refines_loaded", "word_reader_refines_safe_loaded", "word_reader_refines_witness_loaded")
+        lines += reader_execution_lines(names, reference_parameters, reference_arguments, reference_post, steps, base, reference_body)
     return lines
 
 
@@ -151,6 +194,7 @@ def full_cell_certificate_lines(hints):
         "theorem cell_full_refines_loaded", *parameters,
         f"    : returns stop {post} 11 ⟨d,{cell_pc}⟩ := by",
     ]
+    loaded_code = []
     for stem, hint, placement, length, constant, pc in [
         ("cell", cell, cell_placement, 35, "cellPartBytes", cell_pc),
         ("word", word, word_placement, 5, "readWordBytes", word_pc),
@@ -159,12 +203,14 @@ def full_cell_certificate_lines(hints):
         name = str(list(symbol.encode("ascii")))
         record = "⟨" + ",".join(map(str, placement)) + "⟩"
         indexes = f"{hint['symtab']} {hint['symbol']} {hint['load']}"
-        lines += [
+        code_lines = [
             f"  have loaded_{stem} := symbol_prefix_loaded image {name} {indexes} {record} bias {length}",
             f"    d.dmem {stem}_placement text (by decide)",
             f"  have code_{stem} : BytesAt d.dmem {pc}.toBitVec {constant} := by",
             f"    simpa only [Int64.toBitVec_ofNat',{stem}_code] using loaded_{stem}",
         ]
+        lines += code_lines
+        loaded_code += code_lines
     application = "bytes bias d stop payload mapped text outside helperOutside guard returnWord"
     lines += [
         f"  exact cell_part_refines bytes d payload mapped {cell_pc} stop {word_pc} code_cell code_word",
@@ -178,6 +224,12 @@ def full_cell_certificate_lines(hints):
         f"  exact returns_witness stop {post} 11 ⟨d,{cell_pc}⟩",
         f"    (cell_full_refines_loaded {application})",
     ]
+    reader_body = loaded_code + [
+        f"  exact cell_part_refines_exec stepReader ReaderScalarExecutor.reader bytes d payload mapped {cell_pc} stop {word_pc} code_cell code_word",
+        "    (cell_helper_target bias) outside helperOutside guard returnWord",
+    ]
+    names = ("cell_reader_refines_loaded", "cell_reader_safe_loaded", "cell_reader_witness_loaded")
+    lines += reader_execution_lines(names, parameters, application, post, "11", cell_pc, reader_body)
     return lines
 
 
@@ -235,6 +287,13 @@ def memcpy_certificate_lines(hint, program_count, data):
         f"theorem memcpy_reject_load : locateSymbol image {name} {hint['symtab']} {hint['symbol']} {program_count}=none := by decide",
         f"theorem memcpy_reject_byte : image.slice {offset} 36 ≠ {changed} := by decide",
     ]
+    reader_body = body[:-2] + [
+        f"  exact reader_memcpy_runs_exec stepReader ReaderScalarExecutor.reader owned source d {base} stop",
+        "    code codeOwned sourceOwned stackOwned disjoint outside readable writable returnWord",
+    ]
+    names = ("memcpy_reader_complete_loaded", "memcpy_reader_safe_loaded", "memcpy_reader_witness_loaded")
+    lines += reader_execution_lines(names, parameters, arguments, "(MemcpyReturn owned d source)",
+                                    "(5*d.regs.rdx.toNat+7)", base, reader_body)
     return lines
 
 
@@ -298,6 +357,190 @@ def memset_certificate_lines(hint, program_count, data):
         f"theorem memset_reject_load : locateSymbol image {name} {hint['symtab']} {hint['symbol']} {program_count}=none := by decide",
         f"theorem memset_reject_byte : image.slice {offset} 207 ≠ {changed} := by decide",
     ]
+    reader_body = [
+        "  exact runsWith_engine_refinement (stepFillUsing fetchFillScalar) stepReader stepReader_extends_fill",
+        f"    stop {post} {steps} ⟨d,{base}⟩ (memset_complete_loaded {arguments})",
+    ]
+    names = ("memset_reader_complete_loaded", "memset_reader_safe_loaded", "memset_reader_witness_loaded")
+    lines += reader_execution_lines(names, parameters, arguments, post, steps, base, reader_body)
+    return lines
+
+
+
+def rows_certificate_lines(hints, program_count, data):
+    hint = hints["rows"]
+    placement = hint["placement"]
+    word_hint = hints["rd_u64.part.0.isra.0"]
+    word_placement = word_hint["placement"]
+    offset, address, length, _, text_offset, text_address, text_size, *_ = placement
+    if length != 56 or address - word_placement[1] != 880:
+        raise SystemExit("reader rows size or linked helper distance differs")
+    if placement[4:7] != word_placement[4:7]:
+        raise SystemExit("expected rows and its word helper in the same text section")
+    name = str(list(b"rows"))
+    record = "⟨" + ",".join(map(str, placement)) + "⟩"
+    indexes = f"{hint['symtab']} {hint['symbol']} {hint['load']}"
+    base = f"(Int64.ofNat (bias+{address}))"
+    helper = f"(Int64.ofNat (bias+{word_placement[1]}))"
+    lines = [
+        f"theorem rows_placement : locateSymbol image {name} {indexes}=some {record} := by decide",
+        f"theorem rows_code : image.slice {offset} 56=readerRowsBytes := by decide",
+        "theorem rows_loads (bias : Nat) (env : DataMem) : ∃ mem,",
+        f"    TextLoaded image {text_offset} {text_address} {text_size} bias mem ∧",
+        f"    BytesAt mem (BitVec.ofNat 64 (bias+{address})) readerRowsBytes := by",
+        f"  have loaded := symbol_loads image {name} {indexes} {record} bias env rows_placement",
+        "  simpa only [rows_code] using loaded",
+        "theorem rows_helper_target (bias : Nat) :",
+        f"    {helper}={base}-880 := by",
+        f"  have target : Int64.ofNat {word_placement[1]}=Int64.ofNat {address}+Int64.ofInt (-880) := by decide",
+        "  simpa only [Int64.ofNat_add,Int64.add_assoc,Int64.sub_eq_add_neg,",
+        "    show (Int64.ofInt (-880) : Int64)= -880 by decide] using",
+        "    congrArg (fun address : Int64 => Int64.ofNat bias+address) target",
+    ]
+    parameters = [
+        "    (owned : BitVec 64 → Prop) (bias : Nat) (d : MachineData) (stop : Int64)",
+        "    (bytes output : ByteArray) (payload : UInt64) (old : Int)",
+        "    (mapped : MappedBuffer d.dmem d.regs.rdi payload bytes)",
+        f"    (text : TextLoaded image {text_offset} {text_address} {text_size} bias d.dmem)",
+        "    (codeOwned : ∀ offset, offset < readerRowsBytes.length →",
+        f"      owned ({base}.toBitVec+BitVec.ofNat 64 offset))",
+        "    (helperOwned : ∀ offset, offset < readWordBytes.length →",
+        f"      owned ({helper}.toBitVec+BitVec.ofNat 64 offset))",
+        "    (headerOwned : ∀ offset, offset < 8 → owned (payload.toBitVec+8#64+BitVec.ofNat 64 offset))",
+        "    (stackOwned : ∀ offset, offset < 8 → owned (d.regs.rsp.toBitVec+BitVec.ofNat 64 offset))",
+        "    (disjoint : ∀ address, owned address → ∀ offset, offset < 8 →",
+        "      address ≠ d.regs.rsp.toBitVec-8#64+BitVec.ofNat 64 offset)",
+        f"    (outside : ∀ offset : Nat, offset < 56 → {base}+.ofNat offset ≠ stop)",
+        f"    (helperOutside : {helper} ≠ stop ∧ {helper}+4 ≠ stop)",
+        "    (positive : 0 < d.regs.rsi.toNat)",
+        "    (countValid : Mochi.Disk.rdU64 bytes 8 ≤ if bytes.size < 16 then 0 else (bytes.size-16)/8)",
+        "    (slot : Mem.loadInt d.dmem (d.regs.rsp.toBitVec-8#64) 8=some old)",
+        "    (returnWord : Mem.loadInt d.dmem d.regs.rsp.toBitVec 8=some stop.toInt)",
+    ]
+    post = ("(fun final => ∃ result : Nat,\n"
+            "      (Mochi.Disk.R2.Read.rows bytes d.regs.rsi.toNat).run output=(Except.ok result,output) ∧\n"
+            f"      U8Result {{d with dmem := if 16 ≤ bytes.size then (nearCallData d ({base}+34)).dmem else d.dmem}}\n"
+            "        result.toUInt64 final)")
+    body = []
+    for stem, entry, place, count, constant, pc in [
+        ("rows", hint, placement, 56, "readerRowsBytes", base),
+        ("word", word_hint, word_placement, 5, "readWordBytes", helper),
+    ]:
+        symbol = "rows" if stem == "rows" else "rd_u64.part.0.isra.0"
+        symbol_name = str(list(symbol.encode("ascii")))
+        symbol_record = "⟨" + ",".join(map(str, place)) + "⟩"
+        symbol_indexes = f"{entry['symtab']} {entry['symbol']} {entry['load']}"
+        body += [
+            f"  have loaded_{stem} := symbol_prefix_loaded image {symbol_name} {symbol_indexes} {symbol_record} bias {count}",
+            f"    d.dmem {stem}_placement text (by decide)",
+            f"  have code_{stem} : BytesAt d.dmem {pc}.toBitVec {constant} := by",
+            f"    simpa only [Int64.toBitVec_ofNat',{stem}_code] using loaded_{stem}",
+        ]
+    body += [
+        f"  exact reader_rows_reader_refines owned d {base} stop bytes output payload old mapped code_rows",
+        "    (by simpa only [rows_helper_target bias] using code_word) codeOwned",
+        "    (by simpa only [rows_helper_target bias] using helperOwned) headerOwned stackOwned disjoint outside",
+        "    (by simpa only [rows_helper_target bias] using helperOutside) positive countValid slot returnWord",
+    ]
+    arguments = ("owned bias d stop bytes output payload old mapped text codeOwned helperOwned headerOwned "
+                 "stackOwned disjoint outside helperOutside positive countValid slot returnWord")
+    names = ("rows_refines_loaded", "rows_safe_loaded", "rows_witness_loaded")
+    lines += reader_execution_lines(names, parameters, arguments, post, "16", base, body)
+    changed = list(data[offset:offset+56])
+    changed[43] ^= 3
+    lines += [
+        f"theorem rows_reject_symbol : locateSymbol image {name} {hint['symtab']} 0 {hint['load']}=none := by decide",
+        f"theorem rows_reject_load : locateSymbol image {name} {hint['symtab']} {hint['symbol']} {program_count}=none := by decide",
+        f"theorem rows_reject_byte : image.slice {offset} 56 ≠ {changed} := by decide",
+    ]
+    return lines
+
+
+def need_count_certificate_lines(hints, program_count, data):
+    hint = hints["need_count"]
+    placement = hint["placement"]
+    word_hint = hints["rd_u64.part.0.isra.0"]
+    word_placement = word_hint["placement"]
+    offset, address, length, _, text_offset, text_address, text_size, *_ = placement
+    if length != 42 or address - word_placement[1] != 832:
+        raise SystemExit("reader need_count size or linked helper distance differs")
+    if placement[4:7] != word_placement[4:7]:
+        raise SystemExit("expected need_count and its word helper in the same text section")
+    name = str(list(b"need_count"))
+    record = "⟨" + ",".join(map(str, placement)) + "⟩"
+    indexes = f"{hint['symtab']} {hint['symbol']} {hint['load']}"
+    base = f"(Int64.ofNat (bias+{address}))"
+    helper = f"(Int64.ofNat (bias+{word_placement[1]}))"
+    lines = [
+        f"theorem need_count_placement : locateSymbol image {name} {indexes}=some {record} := by decide",
+        f"theorem need_count_code : image.slice {offset} 42=readerNeedCountBytes := by decide",
+        "theorem need_count_loads (bias : Nat) (env : DataMem) : ∃ mem,",
+        f"    TextLoaded image {text_offset} {text_address} {text_size} bias mem ∧",
+        f"    BytesAt mem (BitVec.ofNat 64 (bias+{address})) readerNeedCountBytes := by",
+        f"  have loaded := symbol_loads image {name} {indexes} {record} bias env need_count_placement",
+        "  simpa only [need_count_code] using loaded",
+        "theorem need_count_helper_target (bias : Nat) :",
+        f"    {helper}={base}-832 := by",
+        f"  have target : Int64.ofNat {word_placement[1]}=Int64.ofNat {address}+Int64.ofInt (-832) := by decide",
+        "  simpa only [Int64.ofNat_add,Int64.add_assoc,Int64.sub_eq_add_neg,",
+        "    show (Int64.ofInt (-832) : Int64)= -832 by decide] using",
+        "    congrArg (fun address : Int64 => Int64.ofNat bias+address) target",
+    ]
+    parameters = [
+        "    (owned : BitVec 64 → Prop) (bias : Nat) (d : MachineData) (stop : Int64)",
+        "    (bytes output : ByteArray) (payload : UInt64) (old : Int)",
+        "    (mapped : MappedBuffer d.dmem d.regs.rdi payload bytes)",
+        f"    (text : TextLoaded image {text_offset} {text_address} {text_size} bias d.dmem)",
+        "    (codeOwned : ∀ offset, offset < readerNeedCountBytes.length →",
+        f"      owned ({base}.toBitVec+BitVec.ofNat 64 offset))",
+        "    (helperOwned : ∀ offset, offset < readWordBytes.length →",
+        f"      owned ({helper}.toBitVec+BitVec.ofNat 64 offset))",
+        "    (headerOwned : ∀ offset, offset < 8 → owned (payload.toBitVec+8#64+BitVec.ofNat 64 offset))",
+        "    (stackOwned : ∀ offset, offset < 8 → owned (d.regs.rsp.toBitVec+BitVec.ofNat 64 offset))",
+        "    (disjoint : ∀ address, owned address → ∀ offset, offset < 8 →",
+        "      address ≠ d.regs.rsp.toBitVec-8#64+BitVec.ofNat 64 offset)",
+        f"    (outside : ∀ offset : Nat, offset < 42 → {base}+.ofNat offset ≠ stop)",
+        f"    (helperOutside : {helper} ≠ stop ∧ {helper}+4 ≠ stop)",
+        "    (countValid : Mochi.Disk.rdU64 bytes 8 ≤ if bytes.size < 16 then 0 else (bytes.size-16)/8)",
+        "    (slot : Mem.loadInt d.dmem (d.regs.rsp.toBitVec-8#64) 8=some old)",
+        "    (returnWord : Mem.loadInt d.dmem d.regs.rsp.toBitVec 8=some stop.toInt)",
+    ]
+    post = ("(fun final =>\n"
+            "      (Mochi.Disk.R2.Read.rows bytes 1).run output=(Except.ok (Mochi.Disk.rdU64 bytes 8),output) ∧\n"
+            f"      ∃ value, U8Result {{d with dmem := if 16 ≤ bytes.size then (nearCallData d ({base}+31)).dmem else d.dmem}}\n"
+            "        value final)")
+    body = []
+    for stem, entry, place, count, constant, pc in [
+        ("need_count", hint, placement, 42, "readerNeedCountBytes", base),
+        ("word", word_hint, word_placement, 5, "readWordBytes", helper),
+    ]:
+        symbol = "need_count" if stem == "need_count" else "rd_u64.part.0.isra.0"
+        symbol_name = str(list(symbol.encode("ascii")))
+        symbol_record = "⟨" + ",".join(map(str, place)) + "⟩"
+        symbol_indexes = f"{entry['symtab']} {entry['symbol']} {entry['load']}"
+        body += [
+            f"  have loaded_{stem} := symbol_prefix_loaded image {symbol_name} {symbol_indexes} {symbol_record} bias {count}",
+            f"    d.dmem {stem}_placement text (by decide)",
+            f"  have code_{stem} : BytesAt d.dmem {pc}.toBitVec {constant} := by",
+            f"    simpa only [Int64.toBitVec_ofNat',{stem}_code] using loaded_{stem}",
+        ]
+    body += [
+        f"  exact need_count_refines_exec stepReader ReaderScalarExecutor.reader owned d {base} stop bytes output payload old mapped code_need_count",
+        "    (by simpa only [need_count_helper_target bias] using code_word) codeOwned",
+        "    (by simpa only [need_count_helper_target bias] using helperOwned) headerOwned stackOwned disjoint outside",
+        "    (by simpa only [need_count_helper_target bias] using helperOutside) countValid slot returnWord",
+    ]
+    arguments = ("owned bias d stop bytes output payload old mapped text codeOwned helperOwned headerOwned "
+                 "stackOwned disjoint outside helperOutside countValid slot returnWord")
+    names = ("need_count_refines_loaded", "need_count_safe_loaded", "need_count_witness_loaded")
+    lines += reader_execution_lines(names, parameters, arguments, post, "13", base, body)
+    changed = list(data[offset:offset+42])
+    changed[35] ^= 1
+    lines += [
+        f"theorem need_count_reject_symbol : locateSymbol image {name} {hint['symtab']} 0 {hint['load']}=none := by decide",
+        f"theorem need_count_reject_load : locateSymbol image {name} {hint['symtab']} {hint['symbol']} {program_count}=none := by decide",
+        f"theorem need_count_reject_byte : image.slice {offset} 42 ≠ {changed} := by decide",
+    ]
     return lines
 
 
@@ -308,14 +551,14 @@ def main():
     args = parser.parse_args()
     image = args.elf.resolve()
     data = image.read_bytes()
-    symbols = [symbol for symbol, _, _ in SYMBOLS.values()] + ["memcpy", "memset"]
+    symbols = [symbol for symbol, _, _ in SYMBOLS.values()] + ["memcpy", "memset", "rows", "need_count"]
     hints, program_count = search_hints(data, symbols)
     lines = [
         "import MochiMread", "import MochiMmap.ElfText", "import MochiMmap.Safety", "",
         "namespace Mochi.Machine.Mread.Artifact",
         "open Mochi.Machine.Mmap Mochi.Machine.Mmap.Elf",
         "set_option maxRecDepth 32768", "set_option maxHeartbeats 2000000",
-        "attribute [local irreducible] returns returnsWith runsWith safeForWith stepFillUsing",
+        "attribute [local irreducible] returns returnsWith runsWith safeForWith stepFillUsing stepReader",
         f"noncomputable def image : Input := elfInput({json.dumps(str(image))})",
         f"theorem image_size : image.size={len(data)} := rfl",
         "theorem image_storage : image.Valid := by constructor <;> decide",
@@ -325,6 +568,8 @@ def main():
     lines += full_cell_certificate_lines(hints)
     lines += memcpy_certificate_lines(hints["memcpy"], program_count, data)
     lines += memset_certificate_lines(hints["memset"], program_count, data)
+    lines += rows_certificate_lines(hints, program_count, data)
+    lines += need_count_certificate_lines(hints, program_count, data)
     lines += ["end Mochi.Machine.Mread.Artifact", ""]
     lines += ["#print axioms Mochi.Machine.Mread.Artifact." + name for name in REPORTS]
     args.output.write_text("\n".join(lines) + "\n")

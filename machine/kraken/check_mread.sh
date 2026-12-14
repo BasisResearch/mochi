@@ -117,6 +117,89 @@ fill_generic = {
     'fill_nonempty_runs', 'reader_memset_runs',
 }
 generic.update(fill_generic)
+reader_generic = {
+    'rows_fetch_size', 'rows_fetch_width', 'rows_fetch_compare',
+    'rows_fetch_short_branch', 'rows_fetch_short_zero', 'rows_fetch_short_return',
+    'reader_rows_short', 'rows_short_spec', 'reader_rows_short_refines',
+    'divide64_decodes', 'divide64_reject_group', 'divide64_reject_width',
+    'divide64_reject_memory', 'divide64_low_dividend', 'divide64_quotient_value',
+    'divide64_remainder_value', 'step_rows_scalar', 'step_rows_divide',
+    'divide64_fetchAux_of_bytes', 'divide64_fetch_of_loaded_at', 'rows_fetch_divide',
+    'fetchAuxWith_read_congr', 'rows_scalar_divide_rejected', 'ReaderScalarExecutor.rows',
+    'ReaderScalarExecutor.reader', 'runsWith_reader_scalar_step', 'runsWith_rows_scalar_step',
+    'rows_word_continue', 'rows_fetch_payload', 'rows_fetch_header_offset',
+    'rows_fetch_capacity_shift', 'rows_fetch_capacity_subtract', 'rows_capacity_value',
+    'rows_fetch_count_compare', 'rows_fetch_count_branch', 'rows_fetch_high_zero',
+    'rows_fetch_quotient_return', 'rows_fetch_call', 'rows_valid_spec',
+    'rows_fetch_damage_call', 'rows_damaged_spec', 'rows_prepare_long_exec',
+    'rows_divide_continue_exec', 'rows_count_success_exec', 'rows_word_continue_encoded_exec',
+    'rows_call_continue_exec', 'reader_rows_long_exec', 'reader_rows_short_runs_exec',
+    'reader_rows_refines_exec', 'rows_count_damaged_exec', 'rows_damage_call_continue_exec',
+    'rows_header_continue_exec', 'rows_bad_header_continue_exec', 'rows_bad_header_called_exec',
+    'rows_prepare_long', 'rows_divide_continue', 'rows_count_success',
+    'rows_word_continue_encoded', 'rows_call_continue', 'reader_rows_long',
+    'reader_rows_short_runs', 'reader_rows_refines', 'rows_count_damaged',
+    'rows_damage_call_continue', 'rows_header_continue', 'rows_bad_header_continue',
+    'rows_bad_header_called', 'reader_rows_reader_refines', 'reader_memcpy_scalar_fetch_0',
+    'reader_memcpy_scalar_fetch_4', 'reader_memcpy_scalar_fetch_9', 'reader_memcpy_scalar_fetch_11',
+    'reader_memcpy_scalar_fetch_16', 'reader_memcpy_scalar_fetch_20', 'reader_memcpy_scalar_fetch_23',
+    'reader_memcpy_scalar_fetch_27', 'reader_memcpy_scalar_fetch_32', 'reader_memcpy_scalar_fetch_35',
+    'reader_memcpy_scalar_fetch_7', 'reader_memcpy_scalar_fetch_30', 'reader_memcpy_empty_exec',
+    'reader_memcpy_iteration_exec', 'reader_memcpy_loop_exec', 'reader_memcpy_nonempty_exec',
+    'reader_memcpy_runs_exec', 'scalar_reject_c4', 'scalar_reject_c5',
+    'divide_reject_c4', 'divide_reject_c5', 'scalar_fetch_reject_head',
+    'divide_fetch_reject_head', 'scalar_fetch_reject_vex', 'divide_fetch_reject_vex',
+    'stepReader_vex', 'runsWith_engine_refinement', 'stepReader_extends_rows',
+    'stepReader_extends_fill', 'reader_memset_reader_runs',
+}
+generic.update(reader_generic)
+generic.update({'reader_word_frame_exec', 'reader_word_refines_exec', 'reader_word_returns_exec'})
+generic.update({
+    'reader_cell_scalar_fetch_0',
+    'reader_cell_scalar_fetch_4',
+    'reader_cell_scalar_fetch_32',
+    'reader_cell_scalar_fetch_34',
+    'reader_cell_scalar_fetch_8',
+    'reader_cell_scalar_fetch_10',
+    'reader_cell_scalar_fetch_18',
+    'reader_cell_scalar_fetch_22',
+    'reader_cell_scalar_fetch_25',
+    'reader_cell_scalar_fetch_27',
+    'reader_cell_scalar_fetch_30',
+    'cell_part_short_returns_exec',
+    'cell_part_short_refines_exec',
+    'cell_part_long_bad_returns_exec',
+    'cell_part_long_good_returns_exec',
+    'cell_part_long_good_frame_returns_exec',
+    'cell_part_valid_returns_exec',
+    'cell_part_valid_refines_exec',
+    'cell_part_past_returns_exec',
+    'cell_part_past_refines_exec',
+    'cell_part_refines_exec',
+    'need_count_fetch_0',
+    'need_count_fetch_4',
+    'need_count_fetch_8',
+    'need_count_fetch_10',
+    'need_count_fetch_13',
+    'need_count_fetch_18',
+    'need_count_fetch_22',
+    'need_count_fetch_26',
+    'need_count_fetch_31',
+    'need_count_fetch_34',
+    'need_count_fetch_36',
+    'need_count_fetch_37',
+    'need_count_prepare_exec',
+    'need_count_call_exec',
+    'need_count_header_exec',
+    'need_count_damaged_exec',
+    'need_count_damage_call_exec',
+    'need_count_bad_header_exec',
+    'need_count_bad_called_exec',
+    'need_count_short_exec',
+    'need_count_success_exec',
+    'need_count_long_exec',
+    'need_count_refines_exec',
+})
 generic = {'Mochi.Machine.Mread.' + name for name in generic}
 generic.add('Mochi.Compat.string_trim_eq')
 artifact = {'Mochi.Machine.Mread.Artifact.' + name for name in REPORTS}
@@ -134,7 +217,7 @@ for path, expected in [(out / 'axioms.log', generic), (out / 'elf.log', artifact
     print(f'Reader standard-axiom audit passed ({len(reports)} reports in {path.name})')
 PY
 
-for invocation in 'word rd_u64.part.0.isra.0' 'cell cell.part.0' 'memcpy memcpy' 'memset memset'; do
+for invocation in 'word rd_u64.part.0.isra.0' 'cell cell.part.0' 'memcpy memcpy' 'memset memset' 'rows rows' 'need_count need_count'; do
   read -r stem symbol <<< "$invocation"
   python3 "$repo/tools/check_elf_symbol_bytes.py" "$out/mread.elf" "$symbol" \
     "$out/mread-$stem.bin" --objdump-json "$out/$stem.json"
@@ -149,7 +232,7 @@ out = Path(sys.argv[1])
 sys.path.insert(0, sys.argv[2])
 from kraken_elf_certificate import search_hints
 
-for stem in ['word', 'cell', 'memcpy', 'memset']:
+for stem in ['word', 'cell', 'memcpy', 'memset', 'rows', 'need_count']:
     changed = bytearray((out / f'mread-{stem}.bin').read_bytes())
     changed[-1] ^= 1
     (out / f'{stem}-changed.bin').write_bytes(changed)
@@ -209,6 +292,43 @@ for field, pc, before, after in [
 rows = json.loads(json.dumps(original))
 next(row for row in rows if row['pc'] == 55)['target'] = 81
 (out / 'memset-target.json').write_text(json.dumps(rows) + '\n')
+original = json.loads((out / 'rows.json').read_text())
+for field, pc, before, after in [
+    ('divisor', 41, '%rcx', '%rbx'),
+    ('width', 41, '%rcx', '%ecx'),
+    ('shift', 21, '$0x3', '$0x2'),
+    ('capacity', 25, '$0x2', '$0x1'),
+    ('header', 16, '$0x8', '$0x10'),
+]:
+    rows = json.loads(json.dumps(original))
+    row = next(row for row in rows if row['pc'] == pc)
+    if before not in row['text']:
+        raise SystemExit(f'rows mutation missed {field}')
+    row['text'] = row['text'].replace(before, after)
+    (out / f'rows-{field}.json').write_text(json.dumps(rows) + '\n')
+for field, pc in [('branch-target', 37), ('header-call', 29), ('damage-call', 51)]:
+    rows = json.loads(json.dumps(original))
+    next(row for row in rows if row['pc'] == pc)['target'] += 1
+    (out / f'rows-{field}.json').write_text(json.dumps(rows) + '\n')
+original = json.loads((out / 'need_count.json').read_text())
+for field, pc, before, after in [
+    ('size-offset', 0, '0x8', '0x10'),
+    ('short-limit', 4, '$0xf', '$0xe'),
+    ('header-offset', 13, '$0x8', '$0x10'),
+    ('capacity-shift', 18, '$0x3', '$0x2'),
+    ('capacity-subtract', 22, '$0x2', '$0x1'),
+    ('count-source', 31, '%rax', '%rcx'),
+]:
+    rows = json.loads(json.dumps(original))
+    row = next(row for row in rows if row['pc'] == pc)
+    if before not in row['text']:
+        raise SystemExit(f'count validation mutation missed {field}')
+    row['text'] = row['text'].replace(before, after)
+    (out / f'need_count-{field}.json').write_text(json.dumps(rows) + '\n')
+for field, pc in [('branch-target', 34), ('word-target', 26), ('damage-target', 37)]:
+    rows = json.loads(json.dumps(original))
+    next(row for row in rows if row['pc'] == pc)['target'] += 1
+    (out / f'need_count-{field}.json').write_text(json.dumps(rows) + '\n')
 image = bytearray((out / 'mread.elf').read_bytes())
 hints, _ = search_hints(image, {'memcpy'})
 image[hints['memcpy']['placement'][0] + 35] ^= 1
@@ -217,8 +337,16 @@ image = bytearray((out / 'mread.elf').read_bytes())
 hints, _ = search_hints(image, {'memset'})
 image[hints['memset']['placement'][0] + 206] ^= 1
 (out / 'mread-fill-changed.elf').write_bytes(image)
+image = bytearray((out / 'mread.elf').read_bytes())
+hints, _ = search_hints(image, {'rows'})
+image[hints['rows']['placement'][0] + 43] ^= 3
+(out / 'mread-rows-changed.elf').write_bytes(image)
+image = bytearray((out / 'mread.elf').read_bytes())
+hints, _ = search_hints(image, {'need_count'})
+image[hints['need_count']['placement'][0] + 35] ^= 1
+(out / 'mread-count-changed.elf').write_bytes(image)
 PY
-for invocation in 'word rd_u64.part.0.isra.0' 'cell cell.part.0' 'memcpy memcpy' 'memset memset'; do
+for invocation in 'word rd_u64.part.0.isra.0' 'cell cell.part.0' 'memcpy memcpy' 'memset memset' 'rows rows' 'need_count need_count'; do
   read -r stem symbol <<< "$invocation"
   if python3 "$repo/tools/check_elf_symbol_bytes.py" "$out/mread.elf" "$symbol" \
       "$out/$stem-changed.bin" > "$out/negative-byte.log" 2>&1; then
@@ -253,6 +381,21 @@ for field in move-source move-destination broadcast-source broadcast-destination
     exit 1
   fi
 done
+for field in divisor width shift capacity header branch-target header-call damage-call; do
+  if nice "$lake" env lean --run CrossCheck.lean mread_rows \
+      "$out/rows-$field.json" > "$out/negative-rows.log" 2>&1; then
+    echo "changed reader rows $field was accepted" >&2
+    exit 1
+  fi
+done
+for field in size-offset short-limit header-offset capacity-shift capacity-subtract \
+    count-source branch-target word-target damage-target; do
+  if nice "$lake" env lean --run CrossCheck.lean mread_need_count \
+      "$out/need_count-$field.json" > "$out/negative-count.log" 2>&1; then
+    echo "changed reader count validation $field was accepted" >&2
+    exit 1
+  fi
+done
 python3 "$repo/tools/kraken_mread_certificate.py" "$out/mread-changed.elf" \
   "$out/ReaderMutantCertificate.lean"
 if nice "$lake" env lean "$out/ReaderMutantCertificate.lean" > "$out/negative-elf.log" 2>&1; then
@@ -263,6 +406,18 @@ python3 "$repo/tools/kraken_mread_certificate.py" "$out/mread-fill-changed.elf" 
   "$out/ReaderFillMutantCertificate.lean"
 if nice "$lake" env lean "$out/ReaderFillMutantCertificate.lean" > "$out/negative-fill-elf.log" 2>&1; then
   echo 'changed whole-ELF reader fill code was accepted' >&2
+  exit 1
+fi
+python3 "$repo/tools/kraken_mread_certificate.py" "$out/mread-rows-changed.elf" \
+  "$out/ReaderRowsMutantCertificate.lean"
+if nice "$lake" env lean "$out/ReaderRowsMutantCertificate.lean" > "$out/negative-rows-elf.log" 2>&1; then
+  echo 'changed whole-ELF reader rows code was accepted' >&2
+  exit 1
+fi
+python3 "$repo/tools/kraken_mread_certificate.py" "$out/mread-count-changed.elf" \
+  "$out/ReaderCountMutantCertificate.lean"
+if nice "$lake" env lean "$out/ReaderCountMutantCertificate.lean" > "$out/negative-count-elf.log" 2>&1; then
+  echo 'changed whole-ELF reader count validation code was accepted' >&2
   exit 1
 fi
 echo 'Reader proofs, standard-axiom audits, ELF bytes, objdump ASTs and negative checks passed'

@@ -1,0 +1,232 @@
+{
+  "source_landing": 1012,
+  "binaries": {
+    "mochid": "ec09091d5f03e875ad1ebe68e457b97a401246b9afab44bfd0b0e8eea2e90288",
+    "mochi": "afd4a747ff3e2febbb97f3b8af8a5b95f303e893254bef13aebc103564547166",
+    "source_equals_landing": 1012,
+    "source_gated_at": 1006,
+    "request_pattern": "currentworkspace-new;legacy/currentstatus;currentland;legacy/currentstatus;legacyland;legacy/currentstatus;current/legacyworkspace-new",
+    "policy": "loaded default, no waiver of legacy or current rows"
+  },
+  "method": "Cove16894 immutable objects/log copied per arm; same frozen binary; current client plus pinned f782; hot plan-pool1; eleven serial requests, two deliveries; no own build/profiler during requests; cold boot allowance2400s",
+  "rows": [
+    {
+      "request": "workspace-new current",
+      "args": [
+        "workspace",
+        "new",
+        "bench",
+        "--base",
+        "head"
+      ],
+      "client": "current",
+      "loaded_s": 8.33,
+      "mapped_s": 6.92,
+      "ratio": 0.83073
+    },
+    {
+      "request": "status legacy",
+      "args": [
+        "workspace",
+        "status",
+        "bench"
+      ],
+      "client": "legacy-f782",
+      "loaded_s": 4.339,
+      "mapped_s": 7.945,
+      "ratio": 1.83107
+    },
+    {
+      "request": "status compact",
+      "args": [
+        "workspace",
+        "status",
+        "bench"
+      ],
+      "client": "current",
+      "loaded_s": 0.08,
+      "mapped_s": 0.316,
+      "ratio": 3.95
+    },
+    {
+      "request": "README land current",
+      "args": [
+        "land",
+        "--agent",
+        "c27-s4-p0-bench",
+        "--intent",
+        "scratch Cove timing",
+        "bench"
+      ],
+      "client": "current",
+      "loaded_s": 15.431,
+      "mapped_s": 13.336,
+      "ratio": 0.86423
+    },
+    {
+      "request": "post-first-land status legacy",
+      "args": [
+        "workspace",
+        "status",
+        "bench"
+      ],
+      "client": "legacy-f782",
+      "loaded_s": 5.914,
+      "mapped_s": 7.948,
+      "ratio": 1.34393
+    },
+    {
+      "request": "post-first-land status compact",
+      "args": [
+        "workspace",
+        "status",
+        "bench"
+      ],
+      "client": "current",
+      "loaded_s": 3.698,
+      "mapped_s": 0.797,
+      "ratio": 0.21552
+    },
+    {
+      "request": "second README land legacy",
+      "args": [
+        "land",
+        "--agent",
+        "c27-s4-p0-bench",
+        "--intent",
+        "scratch Cove timing",
+        "bench"
+      ],
+      "client": "legacy-f782",
+      "loaded_s": 15.651,
+      "mapped_s": 15.368,
+      "ratio": 0.98192
+    },
+    {
+      "request": "post-second-land status legacy",
+      "args": [
+        "workspace",
+        "status",
+        "bench"
+      ],
+      "client": "legacy-f782",
+      "loaded_s": 5.704,
+      "mapped_s": 10.294,
+      "ratio": 1.8047
+    },
+    {
+      "request": "post-second-land status compact",
+      "args": [
+        "workspace",
+        "status",
+        "bench"
+      ],
+      "client": "current",
+      "loaded_s": 2.85,
+      "mapped_s": 2.162,
+      "ratio": 0.7586
+    },
+    {
+      "request": "workspace-new current after both",
+      "args": [
+        "workspace",
+        "new",
+        "after",
+        "--base",
+        "head"
+      ],
+      "client": "current",
+      "loaded_s": 7.82,
+      "mapped_s": 5.578,
+      "ratio": 0.7133
+    },
+    {
+      "request": "workspace-new legacy after both",
+      "args": [
+        "workspace",
+        "new",
+        "after-legacy",
+        "--base",
+        "head"
+      ],
+      "client": "legacy-f782",
+      "loaded_s": 6.429,
+      "mapped_s": 5.077,
+      "ratio": 0.7897
+    }
+  ],
+  "parent_peak_kB": {
+    "loaded": 4875460,
+    "mapped": 994636
+  },
+  "mapped_parent_peak_bytes": 1018507264,
+  "boot_seconds": {
+    "loaded": 706.962,
+    "mapped": 115.341
+  },
+  "differential": {
+    "checks": 3850,
+    "mismatches": 0,
+    "differences": [],
+    "raw_checks": {
+      "checks": 3845,
+      "mismatches": 2,
+      "differences": [
+        "workspace/bench/.mochi/status-basis",
+        "workspace/after/.mochi/status-basis"
+      ]
+    },
+    "metadata_rule": "Decode only initial length-prefixed URL, verify each against its server port, compare every remaining encoded byte. Cache origins, dictionaries and tip overlays must match.",
+    "metadata": [
+      {
+        "workspace": "bench",
+        "file": "status-basis",
+        "endpoint_binding_valid": true,
+        "remaining_encoded_bytes_identical": true,
+        "remaining_bytes": 31330008
+      },
+      {
+        "workspace": "bench",
+        "file": "status-tip",
+        "endpoint_binding_valid": true,
+        "remaining_encoded_bytes_identical": true,
+        "remaining_bytes": 56037
+      },
+      {
+        "workspace": "after",
+        "file": "status-basis",
+        "endpoint_binding_valid": true,
+        "remaining_encoded_bytes_identical": true,
+        "remaining_bytes": 31330098
+      },
+      {
+        "workspace": "after",
+        "file": "status-tip",
+        "both_absent": true
+      }
+    ]
+  },
+  "primary_current_rows": [
+    0,
+    2,
+    3,
+    5
+  ],
+  "legacy_status_rows": [
+    1,
+    4,
+    7
+  ],
+  "extra_carry_rows": [
+    6,
+    8,
+    9,
+    10
+  ],
+  "acceptance": {
+    "all_rows_at_most_1_2": false,
+    "mapped_parent_under_decimal_1GB": false,
+    "zero_mismatches": true
+  },
+  "harness_sha256": "41c5dcbe79ff54441b4babd5fbb80704b6993320cc93281c94d32ac931cf4cec"
+}

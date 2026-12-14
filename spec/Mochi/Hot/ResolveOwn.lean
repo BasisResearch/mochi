@@ -1,3 +1,4 @@
+import Mochi.Hot.SpanRanks
 import Mochi.Hot.ReportPaths
 import Mochi.Hot.DeclReadsIndex
 import Mochi.Hot.ResolveDrops

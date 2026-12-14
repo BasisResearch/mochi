@@ -1,0 +1,19 @@
+[
+ {
+  "id": "C27-S4-P0-basis-retention",
+  "group": "C27",
+  "owner": "codex-s4p3",
+  "state": "active",
+  "dep": [
+   "C27-S4-P0-flat-prefix",
+   "C27-S4-P0-reads"
+  ],
+  "ord": 2373,
+  "crit": true,
+  "blocked_on": "",
+  "title": "Keep mapped canonical basis retention under decimal 1 GB after two deliveries",
+  "detail": "Claimed from head1014 after1012clean. Combined Cove3850canonical checks,mismatches0; raw2hint differences are verified endpoint URL prefixes only. Parent994636kB=1018507264bytes,18.5MBoverbar; peak occurs secondland while two ~31MB bases cached. Default: one resident basis between requests, pin prior dictionary before canonical miss replaces cache, preserve canonical-first failure order and use existing fresh/table/cache agreement proofs. P3 owns retention/lifetime shell only; gates owns status planner/transport speed (legacy1.34-1.83x,currentinitial316vs80ms with mappedserver9ms); P5/P6 boot formats unchanged. Do not duplicate flat table carry, completed1012.",
+  "done_when": "Additive pure helpers proved equal to old lookup/canonical reference plan under existing exact dictionary agreement; old statements/Spec unchanged,standard axioms,text0,four integrations; Cove3850canonical checks0 and parent<decimal1GB including compact bases;land from head. Loaded stays default while assigned read rows miss about1.2x.",
+  "evidence": "Baseline coord/C27-S4-P0-combined.md and -results.json; source1012 frozenec09091d; loadedboot706.962,mapped115.341; parent4875460->994636kB. Bothlands and latercheckouts pass speed. No cache policy changed yet."
+ }
+]

@@ -49,6 +49,8 @@ import Lean.Data.Json
 import MochiMread.Bytes
 import MochiMread.MemcpyCode
 import MochiMread.FillScalar
+import MochiMread.ReaderEngine
+import MochiMread.NeedCountCode
 open Lean Mochi.Machine.Mmap Encoding
 
 structure Row where
@@ -314,6 +316,50 @@ def checkFillRows (bytes : List UInt8) (rows : Array Row) : Except String Nat :=
               mutants := mutants+1
   return mutants
 
+
+/-- Scan the same scalar/DIV cases selected by the common reader engine. -/
+def scanReaderRows : Nat → Int64 → List UInt8 → Option (List (Int64 × Sum Decoded Mochi.Machine.Mread.Divide64Decoded))
+  | 0, _, [] => some []
+  | 0, _, _ => none
+  | fuel+1, pc, bytes => do
+      if bytes.isEmpty then return []
+      match Mochi.Machine.Mread.decodeFillScalar pc bytes with
+      | some (decoded,tail) =>
+          let rest ← scanReaderRows fuel (pc+.ofNat decoded.size) tail
+          return (pc,.inl decoded)::rest
+      | none =>
+          let (decoded,tail) ← Mochi.Machine.Mread.decodeDivide64 bytes
+          let rest ← scanReaderRows fuel (pc+.ofNat decoded.size) tail
+          return (pc,.inr decoded)::rest
+
+def compareReaderDivide (pc : Int64) (decoded : Mochi.Machine.Mread.Divide64Decoded) (row : Row) : Except String Unit := do
+  unless pc.toInt == row.pc && row.size == decoded.size && row.target == none do
+    throw "divide instruction boundary mismatch"
+  let words := (row.text.splitOn " ").filter (· != "")
+  let mnemonic := words.headD ""
+  unless mnemonic == "div" || mnemonic == "divq" do
+    throw "divide mnemonic mismatch"
+  let source ← parseGpr64 (" ".intercalate (words.drop 1))
+  unless source == decoded.source do throw "divide source differs"
+
+def checkReaderRows (bytes : List UInt8) (rows : Array Row) : Except String Nat := do
+  let some listing := scanReaderRows bytes.length 0 bytes | throw "rows decoder rejected the quoted bytes"
+  unless rows.size == listing.length do throw "rows instruction count differs"
+  let mut mutants := 0
+  for (item,row) in listing.zip rows.toList do
+    match item.2 with
+    | .inr decoded => compareReaderDivide item.1 decoded row
+    | .inl decoded =>
+        compareOne (item.1,decoded) row
+        if let .branch condition target := decoded.kind then
+          for cc in [CondCode.o, .no, .c, .nc, .z, .nz, .be, .a, .s, .ns, .p, .np, .l, .ge, .le, .g] do
+            if condition != some cc then
+              let changed := (item.1,{decoded with kind := .branch (some cc) target})
+              if (compareOne changed row).isOk then
+                throw s!"missed rows branch-condition mutant at {row.pc}"
+              mutants := mutants+1
+  return mutants
+
 def main (args : List String) : IO Unit := do
   let (symbol, path, tailDump) ← match args with
     | [symbol, path] => pure (symbol, path, none)
@@ -354,6 +400,8 @@ def main (args : List String) : IO Unit := do
     | "mread_cell" => pure Mochi.Machine.Mread.cellPartBytes
     | "mread_memcpy" => pure Mochi.Machine.Mread.readerMemcpyBytes
     | "mread_memset" => pure Mochi.Machine.Mread.readerMemsetBytes
+    | "mread_need_count" => pure Mochi.Machine.Mread.readerNeedCountBytes
+    | "mread_rows" => pure Mochi.Machine.Mread.readerRowsBytes
     | "error_path" => pure errorPathBytes
     | "no_memory_args" => pure noMemoryArgsBytes
     | "open_error_jump" => pure openErrorJumpBytes
@@ -525,6 +573,10 @@ def main (args : List String) : IO Unit := do
         pure bytes
     | _ => throw (IO.userError s!"unknown symbol {symbol}")
   let rows : Array Row ← IO.ofExcept <| fromJson? (← IO.ofExcept <| Json.parse (← IO.FS.readFile path))
+  if symbol == "mread_rows" || symbol == "mread_need_count" then
+    let mutants ← IO.ofExcept (checkReaderRows bytes rows)
+    IO.println s!"{symbol}: {rows.size} objdump boundaries, instruction ASTs, and branch targets agree; {mutants} changed branch conditions rejected"
+    return
   if symbol == "mread_memset" then
     let mutants ← IO.ofExcept (checkFillRows bytes rows)
     IO.println s!"{symbol}: {rows.size} objdump boundaries, instruction ASTs, and branch targets agree; {mutants} changed branch conditions rejected"

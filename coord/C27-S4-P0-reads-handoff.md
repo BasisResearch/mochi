@@ -121,3 +121,46 @@ measured explanation of the latency gap. New source test covers complete
 typed coverage, deleted typed path (fallback), and a historical base:24checks0.
 See C27-S4-P0-typed-paths-results.json for raw rows; final gates are recorded
 with the landing. Loaded remains default until the status/read cases pass.
+
+
+## Live flat-prefix handoff after the next source step (P3, base979)
+
+FlatAdvance and LandTable are gated. Root publication now pins flat ids with
+its snapshot/rows and advances them after a delivery, proved equal to loaded
+TabI.step. fileLinesTab_eq supplies exact cached byte-array line pairs;
+planTableLand_sound keeps land's complete canonical guard. The existing boot
+table remains available, and the publication has the current table. P3 keeps
+land/table publication; gates keeps read routing; P6 boot; P2 loaded refresh.
+
+Seven-request table28641738:lands8.803/9.527 versus loaded15.027/16.372;
+checkout after both lands3.512 versus4.992. Parent901700kB;2x2562comparisons0.
+Status remains5.410/6.180/6.939 versus3.062/3.268/3.710 (1.77/1.89/1.87x).
+Loaded stays default. These rows use the pinned f782 client; it has no compact
+status endpoint literals, while current20a has them. Current-client tiny
+fixtures also observe loaded-only status-basis metadata. Treat these as TWO
+read-side jobs: speeding the plain status used by the pinned table, and adding
+feature parity for the current client's compact transport.
+
+Source pointers for gates: Mochid.statusBasisFor/statusRefsReply/serveStatusRefs
+are loaded-only; loaded handle recognizes GET /api/cli/basis/N and POST
+/api/cli/status, while handleFoot lacks those routes. Main.primeStatusBasis
+and postStatusRefs discover them and fall back to the original agent request.
+Thus the missing routes do not explain the pinned-client timing gap; they are
+a separate current-client gap. Do not copy loaded's128MiB basis cache blindly:
+all-seven parent margin to decimal1GB is74862kB. Measure retained basis bytes
+and encoding transients. A canonical basis getter from fileLinesTab (with
+current-tip tipRead for misses) can serve both plain and compact status.
+StatusBasis.full_plan_eq, StatusRefs.unpack_pack and hint_roundtrip already
+cover canonical basis/request/hint agreement; use viewFilesRd_eq and the
+cached callback's equality to connect the new getter to the existing basis.
+P3 leaves this routing with gates. No default-readiness claim.
+
+Head 1006 integration: gates' compact route (997) now receives the pinned
+publication's live flat table, just as planFoot does. The old call passed
+boot f.flat, which would retain the post-land basis miss despite advancing
+P.flat. New basisTab_advanceFlatRd_eq composes advanceFlatRd_ok with gates'
+basisTab_eq: the post-delivery basis equals the loaded canonical workspace
+under the existing load/invariant/reader/cache contracts. P3 has completed
+the table carry; gates should retain routing/cache ownership and avoid
+duplicating that work. Parent-memory acceptance must include the compact
+basis cache as well as the legacy pinned-client table. Loaded stays default.

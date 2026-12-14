@@ -24,6 +24,34 @@ checks the backward jump to the word helper and retains the original caller
 frame. `MappedBuffer.load_word` derives the full word from the mapping's
 physical byte relation.
 
+`cell_part_refines_exec` also proves every guarded cell path under the
+shared reader instruction engine. The compiled 42-byte `need_count` helper
+returns within four instructions for short files and thirteen for long,
+count-valid mapped tables. `need_count_refines_exec` retains the existing
+`R2.Read.rows bytes 1` action and the System V caller frame. Its exact RAM
+change is the pushed return word. Selected code, helper, header and caller
+return bytes are disjoint from that writable slot. Oversized counts execute
+both real CALLs to the linked `damaged` entry within thirteen instructions.
+The handler's output and exit effects are pending.
+
+`reader_rows_reader_refines` proves the 56-byte compiled `rows` helper equals
+the existing `R2.Read.rows` action on count-valid mapped tables with a positive
+row width. The result includes the action's output, exact quotient and caller
+frame. Short files take at most six instructions. Long files take at most
+sixteen, including the actual linked header read, capacity guard and DIV.
+The exact RAM change is the pushed return word. The code, payload header and
+original caller return bytes are protected from that writable slot.
+Oversized counts follow both real CALLs to `damaged` within fourteen
+instructions. Its output and exit effects are pending.
+
+`stepReader` combines scalar, unsigned DIV and VEX decoding from current RAM.
+The 64-bit DIV interpretation has checked quotient/remainder bounds and
+arbitrary arithmetic flags. Per-instruction executor laws have a proved
+instance for this engine. The copy loop executes under these laws, and a
+generic instruction-effect refinement transfers the full fill proof to the
+same engine. Its new DIV and dispatch interpretations are listed in
+`docs/TCB.md` with their hardware-fidelity assumptions.
+
 `reader_memcpy_returns` covers every machine-word length of the static
 36-byte `memcpy` in at most `5*n+7` actual instructions. It proves each copied
 byte, the returned destination and the System V caller frame. The selected
@@ -47,16 +75,21 @@ The hardware interpretation assumes CPU and operating-system support for
 AVX and AVX2 and stable ordinary RAM. Its three decoder and semantic modules
 are listed in `docs/TCB.md` with the instruction-model assumptions.
 
+The guarded word helper also refines `rdU64` in the combined engine. Its
+caller-frame proof composes with volatile-register preparation.
+
 The whole-ELF quotation checks symbol placements and instruction bytes,
 constructs loaded memories, and proves completion, safety and result witnesses
-for these paths. The gate requires 188 library axiom reports and 48 ELF reports,
-all limited to the three standard axioms. It independently checks 283 quoted
-bytes, 80 objdump instruction rows and 258 alternate branch conditions. Negative
+for these paths. The gate requires 333 library axiom reports and 83 ELF reports,
+all limited to the three standard axioms. It independently checks 339 quoted
+bytes, 98 objdump instruction rows and 288 alternate branch conditions. Negative
 checks also alter bytes, instructions, copy operands, its branch target, its
 whole-ELF return byte and all index-only LEA address fields. Fill negatives
 alter vector source and destination registers, store addresses and displacement,
 loop increments, NOT operands, upper-register clearing and the branch target.
-A second whole-ELF mutation changes the fill code.
+A second whole-ELF mutation changes the fill code. Rows mutations alter
+the divisor, operand width, capacity shift/subtraction, header offset, branch
+and linked CALL targets. A third whole-ELF mutation changes its DIV operand.
 The assembly-parser adaptation checks that omitted-base LEA through a parsed
 temporary base, then restores the original absence of a base register.
 
@@ -67,7 +100,8 @@ Every existing definition and theorem statement is retained.
 
 The checked reader paths assume System V argument and return conventions,
 readable selected RAM and stable executable text. The caller overflow checks,
-remaining table algorithms, commands, syscalls and inflate remain pending.
+remaining table algorithms, commands, error-handler effects, syscalls and
+inflate remain pending.
 The reader stays in the TCB.
 
 Run `bash machine/kraken/check.sh` from the repository to build the proofs, audit

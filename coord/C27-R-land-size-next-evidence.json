@@ -1,0 +1,600 @@
+{
+  "task": "C27-R-land-size-next",
+  "owner": "codex-s4p2",
+  "isolated_source_base": 1002,
+  "integrated_source_base": 1012,
+  "claim": 1013,
+  "source_change": "this landing",
+  "runtime_changes": [
+    "new spec/Mochi/Hot/SpanRanks.lean",
+    "one import before Hot/ResolveOwn callers"
+  ],
+  "assumptions_added": [],
+  "standard_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+  ],
+  "axiom_report": [
+    "'Mochi.Impl.Agent.SpanRanks.numbered_lookup' depends on axioms: [propext, Quot.sound]",
+    "'Mochi.Impl.Agent.SpanRanks.positions_get' depends on axioms: [propext, Classical.choice, Quot.sound]",
+    "'Mochi.Impl.Agent.SpanRanks.idxOf?_eq' depends on axioms: [propext, Quot.sound]",
+    "'Mochi.Impl.Agent.SpanRanks.forward_eq' depends on axioms: [propext, Classical.choice, Quot.sound]",
+    "'Mochi.Impl.Agent.SpanRanks.fwd_eq' depends on axioms: [propext, Classical.choice, Quot.sound]",
+    "'Mochi.Impl.Agent.SpanRanks.prep_eq' depends on axioms: [propext, Classical.choice, Quot.sound]",
+    "'Mochi.Impl.Agent.SpanRanks.spanPrep_eq_ranks' depends on axioms: [propext, Classical.choice, Quot.sound]",
+    "'Mochi.Impl.Agent.SpanRanks.inside_eq' depends on axioms: [propext, Classical.choice, Quot.sound]",
+    "'Mochi.Impl.Agent.SpanRanks.use_eq' depends on axioms: [propext, Classical.choice, Quot.sound]",
+    "'Mochi.Impl.Agent.SpanRanks.withTable_eq' depends on axioms: [propext, Classical.choice, Quot.sound]",
+    "'Mochi.Impl.Agent.SpanRanks.spanWith_eq_ranks' depends on axioms: [propext, Classical.choice, Quot.sound]"
+  ],
+  "phase_profiles": {
+    "rank-big": {
+      "load (setup)": 33775,
+      "viewFilesB target (setup)": 3866,
+      "header graph (setup)": 412,
+      "prepReq": 9,
+      "hot gate": 0,
+      "TabI.build (setup)": 533,
+      "current: tree preparation": 3699,
+      "current: retry": 2,
+      "current: graph reads": 0,
+      "current: fields": 1752,
+      "current: undecided": 245,
+      "current: P4": 1809,
+      "current: snapshot and merge": 1617,
+      "current: replay own actions": 59,
+      "current: report": 803,
+      "rank: thin store": 155,
+      "rank: past": 0,
+      "rank: declaration reads": 3968,
+      "rank: declaration witnesses": 3,
+      "rank: own dropped files": 741,
+      "rank: tree bad": 624,
+      "rank: report json": 338,
+      "rank: land events": 507,
+      "rank: extra callback": 0,
+      "current: report hunks": 622,
+      "current: reply remainder": 6246,
+      "current: retry guard": 907,
+      "current: batch and guard": 4156
+    },
+    "rank-small": {
+      "load (setup)": 33471,
+      "prepReq": 7,
+      "hot gate": 0,
+      "TabI.build (setup)": 572,
+      "current: tree preparation": 3572,
+      "current: retry": 2,
+      "current: graph reads": 0,
+      "current: fields": 1795,
+      "current: undecided": 226,
+      "current: P4": 1815,
+      "current: snapshot and merge": 1448,
+      "current: replay own actions": 19,
+      "current: report": 432,
+      "rank: thin store": 413,
+      "rank: past": 0,
+      "rank: declaration reads": 637,
+      "rank: declaration witnesses": 0,
+      "rank: own dropped files": 663,
+      "rank: tree bad": 0,
+      "rank: report json": 331,
+      "rank: land events": 414,
+      "rank: extra callback": 0,
+      "current: report hunks": 738,
+      "current: reply remainder": 2070,
+      "current: retry guard": 782,
+      "current: batch and guard": 3648
+    },
+    "rank-spans": {
+      "load (setup)": 50404,
+      "prepReq": 13,
+      "hot gate": 1,
+      "TabI.build (setup)": 763,
+      "current: tree preparation": 5360,
+      "current: retry": 3,
+      "current: graph reads": 0,
+      "current: fields": 1962,
+      "current: undecided": 310,
+      "current: P4": 2287,
+      "current: snapshot and merge": 1947,
+      "current: replay own actions": 86,
+      "current: report": 980,
+      "deep: declarations": 2360,
+      "deep: written": 9,
+      "deep: uses": 27,
+      "spans: force preparation": 877,
+      "deep: written spans": 2,
+      "deep: used statement ids": 483,
+      "deep: used spans": 221,
+      "current: report hunks": 689,
+      "current: reply remainder": 7691,
+      "current: retry guard": 791,
+      "current: batch and guard": 4228
+    },
+    "after-spans": {
+      "load (setup)": 35279,
+      "prepReq": 11,
+      "hot gate": 0,
+      "TabI.build (setup)": 580,
+      "current: tree preparation": 3727,
+      "current: retry": 2,
+      "current: graph reads": 0,
+      "current: fields": 1786,
+      "current: undecided": 226,
+      "current: P4": 1851,
+      "current: snapshot and merge": 1789,
+      "current: replay own actions": 80,
+      "current: report": 768,
+      "deep: declarations": 1894,
+      "deep: written": 5,
+      "deep: uses": 18,
+      "spans: force preparation": 681,
+      "deep: written spans": 1,
+      "deep: used statement ids": 409,
+      "deep: used spans": 167,
+      "current: report hunks": 565,
+      "current: reply remainder": 6348,
+      "current: retry guard": 795,
+      "current: batch and guard": 3772
+    }
+  },
+  "reader_same_snapshot": {
+    "ns": {
+      "old": 4200052342,
+      "new": 3850993530,
+      "new-repeat": 4287394937,
+      "old-repeat": 5976009560
+    },
+    "mismatches": 0
+  },
+  "native_cases": 29520,
+  "native_mismatches": 0,
+  "scaling": [
+    {
+      "label": "n=500 old",
+      "ns": 3466426
+    },
+    {
+      "label": "n=500 new",
+      "ns": 130332
+    },
+    {
+      "label": "n=500 old-span",
+      "ns": 745158
+    },
+    {
+      "label": "n=500 new-span",
+      "ns": 40846
+    },
+    {
+      "label": "n=1000 old",
+      "ns": 9838750
+    },
+    {
+      "label": "n=1000 new",
+      "ns": 229043
+    },
+    {
+      "label": "n=1000 old-span",
+      "ns": 2790271
+    },
+    {
+      "label": "n=1000 new-span",
+      "ns": 68150
+    },
+    {
+      "label": "n=2000 old",
+      "ns": 44394385
+    },
+    {
+      "label": "n=2000 new",
+      "ns": 582745
+    },
+    {
+      "label": "n=2000 old-span",
+      "ns": 17701718
+    },
+    {
+      "label": "n=2000 new-span",
+      "ns": 181097
+    },
+    {
+      "label": "n=4000 old",
+      "ns": 202577589
+    },
+    {
+      "label": "n=4000 new",
+      "ns": 2289919
+    },
+    {
+      "label": "n=4000 old-span",
+      "ns": 53843509
+    },
+    {
+      "label": "n=4000 new-span",
+      "ns": 331209
+    }
+  ],
+  "scaling_initial": [
+    {
+      "label": "n=500 old",
+      "ns": 2323651
+    },
+    {
+      "label": "n=500 new",
+      "ns": 80678
+    },
+    {
+      "label": "n=500 old-span",
+      "ns": 604553
+    },
+    {
+      "label": "n=500 new-span",
+      "ns": 26246
+    },
+    {
+      "label": "n=1000 old",
+      "ns": 8184516
+    },
+    {
+      "label": "n=1000 new",
+      "ns": 163398
+    },
+    {
+      "label": "n=1000 old-span",
+      "ns": 2190314
+    },
+    {
+      "label": "n=1000 new-span",
+      "ns": 39159
+    },
+    {
+      "label": "n=2000 old",
+      "ns": 32619381
+    },
+    {
+      "label": "n=2000 new",
+      "ns": 325838
+    },
+    {
+      "label": "n=2000 old-span",
+      "ns": 10336810
+    },
+    {
+      "label": "n=2000 new-span",
+      "ns": 78860
+    },
+    {
+      "label": "n=4000 old",
+      "ns": 129110753
+    },
+    {
+      "label": "n=4000 new",
+      "ns": 915226
+    },
+    {
+      "label": "n=4000 old-span",
+      "ns": 38040450
+    },
+    {
+      "label": "n=4000 new-span",
+      "ns": 165943
+    }
+  ],
+  "full_rpc_runs": [
+    {
+      "run": "after-big",
+      "workload": "big",
+      "binary_sha256": "2010646d835445f619ddf3597b6229173787c2f6661bbe6b550064c5de3aae5c",
+      "request_sha256": "4f0df68fd087f553ea8c74b0cafe60d5f092da44e8dc3f034a6bf2288874af91",
+      "plan_ms": 20658,
+      "http_s": 22.07783235795796,
+      "boot_s": 40.67939767707139,
+      "peak_process_kib": 4986512,
+      "peak_parent_kib": 4675876,
+      "reply_sha256": "85a6b978c2e58cb4678a0ff22d53359253f3cc9aaff782e2f1d60c52b967dece",
+      "objects_sha256": "5a97def53246e64dffaecafbe186c8bb65fcbdca957ea69051c8d73fdcec17af",
+      "log_sha256": "5d21cb7264d28d52ec55af31028d14362d4d4ceb607b8a7dccd5f10da70b20a7",
+      "receipt": {
+        "ok": true,
+        "change": 795,
+        "flags": [
+          "clean"
+        ],
+        "exit": 0
+      },
+      "journal": [
+        "mochid: attempt kind=agent:land ws=kraken-land7 gen=0 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=20658 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+        "mochid: request id=0 kind=agent:land ws=kraken-land7 ms=21060 rss_start_mb=4409 peak_mb=4505 grow_mb=95 concurrent=1 path=hot queue_ms=20692 plan_ms=20658 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+      ]
+    },
+    {
+      "run": "after-big-repeat",
+      "workload": "big",
+      "binary_sha256": "2010646d835445f619ddf3597b6229173787c2f6661bbe6b550064c5de3aae5c",
+      "request_sha256": "4f0df68fd087f553ea8c74b0cafe60d5f092da44e8dc3f034a6bf2288874af91",
+      "plan_ms": 20556,
+      "http_s": 21.746660868637264,
+      "boot_s": 40.187975496053696,
+      "peak_process_kib": 4994528,
+      "peak_parent_kib": 4673396,
+      "reply_sha256": "85a6b978c2e58cb4678a0ff22d53359253f3cc9aaff782e2f1d60c52b967dece",
+      "objects_sha256": "5a97def53246e64dffaecafbe186c8bb65fcbdca957ea69051c8d73fdcec17af",
+      "log_sha256": "5d21cb7264d28d52ec55af31028d14362d4d4ceb607b8a7dccd5f10da70b20a7",
+      "receipt": {
+        "ok": true,
+        "change": 795,
+        "flags": [
+          "clean"
+        ],
+        "exit": 0
+      },
+      "journal": [
+        "mochid: attempt kind=agent:land ws=kraken-land7 gen=0 gate_ms=1 rows_ms=0 prep_ms=0 plan_ms=20556 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+        "mochid: request id=0 kind=agent:land ws=kraken-land7 ms=20762 rss_start_mb=4408 peak_mb=4493 grow_mb=85 concurrent=1 path=hot queue_ms=20566 plan_ms=20557 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+      ]
+    },
+    {
+      "run": "after-small",
+      "workload": "small",
+      "binary_sha256": "2010646d835445f619ddf3597b6229173787c2f6661bbe6b550064c5de3aae5c",
+      "request_sha256": "e91a7352413af2be9faecb9f1c80c90c825db5aed53f7e22bfd1f94b05529ce8",
+      "plan_ms": 14581,
+      "http_s": 15.580626331269741,
+      "boot_s": 38.89127487502992,
+      "peak_process_kib": 4780148,
+      "peak_parent_kib": 4685980,
+      "reply_sha256": "b35b0ecf77da51316629f5ab0660c2b739efd4744e0aa21017497de3d74029e8",
+      "objects_sha256": "fec04c5621b065af74dfadb09e0f299c943aa7a329aa32f3581f18419df29fb7",
+      "log_sha256": "ab8b13c342a076c5067dcb63a5fb849dbe3ed2a121242203b7b8aa681f27d30a",
+      "receipt": {
+        "ok": true,
+        "change": 795,
+        "flags": [
+          "clean"
+        ],
+        "exit": 0
+      },
+      "journal": [
+        "mochid: attempt kind=agent:land ws=replan-A gen=0 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=14581 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+        "mochid: request id=0 kind=agent:land ws=replan-A ms=14684 rss_start_mb=4420 peak_mb=4483 grow_mb=62 concurrent=1 path=hot queue_ms=14591 plan_ms=14581 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+      ]
+    },
+    {
+      "run": "before-big",
+      "workload": "big",
+      "binary_sha256": "e3cf07bc47fca4d699d10b8a2cd86b55d71cd0efd486d4f4cee1aa14704a37b5",
+      "request_sha256": "4f0df68fd087f553ea8c74b0cafe60d5f092da44e8dc3f034a6bf2288874af91",
+      "plan_ms": 19221,
+      "http_s": 20.57773411553353,
+      "boot_s": 44.39939006138593,
+      "peak_process_kib": 5001852,
+      "peak_parent_kib": 4680576,
+      "reply_sha256": "85a6b978c2e58cb4678a0ff22d53359253f3cc9aaff782e2f1d60c52b967dece",
+      "objects_sha256": "5a97def53246e64dffaecafbe186c8bb65fcbdca957ea69051c8d73fdcec17af",
+      "log_sha256": "5d21cb7264d28d52ec55af31028d14362d4d4ceb607b8a7dccd5f10da70b20a7",
+      "receipt": {
+        "ok": true,
+        "change": 795,
+        "flags": [
+          "clean"
+        ],
+        "exit": 0
+      },
+      "journal": [
+        "mochid: attempt kind=agent:land ws=kraken-land7 gen=0 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=19221 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+        "mochid: request id=0 kind=agent:land ws=kraken-land7 ms=19414 rss_start_mb=4417 peak_mb=4499 grow_mb=82 concurrent=1 path=hot queue_ms=19242 plan_ms=19221 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+      ]
+    },
+    {
+      "run": "before-big-repeat",
+      "workload": "big",
+      "binary_sha256": "e3cf07bc47fca4d699d10b8a2cd86b55d71cd0efd486d4f4cee1aa14704a37b5",
+      "request_sha256": "4f0df68fd087f553ea8c74b0cafe60d5f092da44e8dc3f034a6bf2288874af91",
+      "plan_ms": 20440,
+      "http_s": 21.70283223502338,
+      "boot_s": 39.68440044764429,
+      "peak_process_kib": 5000088,
+      "peak_parent_kib": 4681944,
+      "reply_sha256": "85a6b978c2e58cb4678a0ff22d53359253f3cc9aaff782e2f1d60c52b967dece",
+      "objects_sha256": "5a97def53246e64dffaecafbe186c8bb65fcbdca957ea69051c8d73fdcec17af",
+      "log_sha256": "5d21cb7264d28d52ec55af31028d14362d4d4ceb607b8a7dccd5f10da70b20a7",
+      "receipt": {
+        "ok": true,
+        "change": 795,
+        "flags": [
+          "clean"
+        ],
+        "exit": 0
+      },
+      "journal": [
+        "mochid: attempt kind=agent:land ws=kraken-land7 gen=0 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=20440 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+        "mochid: request id=0 kind=agent:land ws=kraken-land7 ms=20755 rss_start_mb=4413 peak_mb=4500 grow_mb=87 concurrent=1 path=hot queue_ms=20449 plan_ms=20440 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+      ]
+    },
+    {
+      "run": "before-small",
+      "workload": "small",
+      "binary_sha256": "e3cf07bc47fca4d699d10b8a2cd86b55d71cd0efd486d4f4cee1aa14704a37b5",
+      "request_sha256": "e91a7352413af2be9faecb9f1c80c90c825db5aed53f7e22bfd1f94b05529ce8",
+      "plan_ms": 14519,
+      "http_s": 15.610416613519192,
+      "boot_s": 43.791263648308814,
+      "peak_process_kib": 4782396,
+      "peak_parent_kib": 4673228,
+      "reply_sha256": "b35b0ecf77da51316629f5ab0660c2b739efd4744e0aa21017497de3d74029e8",
+      "objects_sha256": "fec04c5621b065af74dfadb09e0f299c943aa7a329aa32f3581f18419df29fb7",
+      "log_sha256": "ab8b13c342a076c5067dcb63a5fb849dbe3ed2a121242203b7b8aa681f27d30a",
+      "receipt": {
+        "ok": true,
+        "change": 795,
+        "flags": [
+          "clean"
+        ],
+        "exit": 0
+      },
+      "journal": [
+        "mochid: attempt kind=agent:land ws=replan-A gen=0 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=14519 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+        "mochid: request id=0 kind=agent:land ws=replan-A ms=14810 rss_start_mb=4431 peak_mb=4490 grow_mb=59 concurrent=1 path=hot queue_ms=14537 plan_ms=14519 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+      ]
+    },
+    {
+      "run": "final-after-big",
+      "workload": "big",
+      "binary_sha256": "e62d7508dc05889bd992a57e72fed87e7cde7b6ac78c779da5ee2b83c19f33c5",
+      "request_sha256": "4f0df68fd087f553ea8c74b0cafe60d5f092da44e8dc3f034a6bf2288874af91",
+      "plan_ms": 17344,
+      "http_s": 18.33823439758271,
+      "boot_s": 39.48041713330895,
+      "peak_process_kib": 4988136,
+      "peak_parent_kib": 4663288,
+      "reply_sha256": "85a6b978c2e58cb4678a0ff22d53359253f3cc9aaff782e2f1d60c52b967dece",
+      "objects_sha256": "5a97def53246e64dffaecafbe186c8bb65fcbdca957ea69051c8d73fdcec17af",
+      "log_sha256": "5d21cb7264d28d52ec55af31028d14362d4d4ceb607b8a7dccd5f10da70b20a7",
+      "receipt": {
+        "ok": true,
+        "change": 795,
+        "flags": [
+          "clean"
+        ],
+        "exit": 0
+      },
+      "journal": [
+        "mochid: attempt kind=agent:land ws=kraken-land7 gen=0 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=17344 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+        "mochid: request id=0 kind=agent:land ws=kraken-land7 ms=17488 rss_start_mb=4403 peak_mb=4490 grow_mb=86 concurrent=1 path=hot queue_ms=17349 plan_ms=17344 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+      ]
+    },
+    {
+      "run": "final-before-big",
+      "workload": "big",
+      "binary_sha256": "ec09091d5f03e875ad1ebe68e457b97a401246b9afab44bfd0b0e8eea2e90288",
+      "request_sha256": "4f0df68fd087f553ea8c74b0cafe60d5f092da44e8dc3f034a6bf2288874af91",
+      "plan_ms": 18990,
+      "http_s": 20.402486592531204,
+      "boot_s": 51.93611089140177,
+      "peak_process_kib": 4979708,
+      "peak_parent_kib": 4678056,
+      "reply_sha256": "85a6b978c2e58cb4678a0ff22d53359253f3cc9aaff782e2f1d60c52b967dece",
+      "objects_sha256": "5a97def53246e64dffaecafbe186c8bb65fcbdca957ea69051c8d73fdcec17af",
+      "log_sha256": "5d21cb7264d28d52ec55af31028d14362d4d4ceb607b8a7dccd5f10da70b20a7",
+      "receipt": {
+        "ok": true,
+        "change": 795,
+        "flags": [
+          "clean"
+        ],
+        "exit": 0
+      },
+      "journal": [
+        "mochid: attempt kind=agent:land ws=kraken-land7 gen=0 gate_ms=1 rows_ms=0 prep_ms=0 plan_ms=18990 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+        "mochid: request id=0 kind=agent:land ws=kraken-land7 ms=19324 rss_start_mb=4403 peak_mb=4483 grow_mb=80 concurrent=1 path=hot queue_ms=19001 plan_ms=18991 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+      ]
+    }
+  ],
+  "full_rpc_mismatches": 0,
+  "guarded_plans": {
+    "rank-spans.guard.plan": {
+      "bytes": 259184,
+      "sha256": "ae766b9444b78e5e12e49288868ee49c0185400c45cb0a004727af23c01736a0"
+    },
+    "rank-big.guard.plan": {
+      "bytes": 259184,
+      "sha256": "ae766b9444b78e5e12e49288868ee49c0185400c45cb0a004727af23c01736a0"
+    },
+    "after-spans.guard.plan": {
+      "bytes": 259184,
+      "sha256": "ae766b9444b78e5e12e49288868ee49c0185400c45cb0a004727af23c01736a0"
+    }
+  },
+  "statement_gate": {
+    "theorems_added": [
+      "Mochi.Impl.Agent.SpanRanks.spanPrep_eq_ranks",
+      "Mochi.Impl.Agent.SpanRanks.forward_eq",
+      "Mochi.Impl.Agent.SpanRanks.withTable_eq",
+      "Mochi.Impl.Agent.SpanRanks.fwd_eq",
+      "Mochi.Impl.Agent.SpanRanks.prep_eq",
+      "Mochi.Impl.Agent.SpanRanks.use_eq",
+      "Mochi.Impl.Agent.SpanRanks.positions_get",
+      "Mochi.Impl.Agent.SpanRanks.numbered_lookup",
+      "Mochi.Impl.Agent.SpanRanks.spanWith_eq_ranks",
+      "Mochi.Impl.Agent.SpanRanks.inside_eq",
+      "Mochi.Impl.Agent.SpanRanks.idxOf?_eq"
+    ],
+    "theorems": 8345,
+    "statements_changed": [],
+    "spec_defs_changed": [],
+    "spec_defs": 173,
+    "ok": true,
+    "meaning_exact": true,
+    "meaning_changed": [],
+    "approved_changed": []
+  },
+  "gate_status": [
+    "native PASS",
+    "default PASS",
+    "cache PASS",
+    "statements PASS",
+    "axioms PASS",
+    "text PASS",
+    "tcb PASS",
+    "board PASS",
+    "span-calls PASS",
+    "previous-calls PASS",
+    "remote PASS",
+    "retry PASS",
+    "limits PASS",
+    "crash PASS",
+    "hot-suites PASS",
+    "cases-build PASS",
+    "cases PASS"
+  ],
+  "text_gate": "no_sorry_text: 0 found",
+  "tcb_gate": "ok: 79 entries, 97 files",
+  "hot_suites": [
+    {
+      "name": "remote",
+      "source_sha256": "ea2145963b486c12d675f7d274afdf6a31a561a10a9b538a3fc58e3dfb823bf2",
+      "exit": 0
+    },
+    {
+      "name": "retry",
+      "source_sha256": "d297e9e6574b5b1ac3d601f167c25320901dad65ceb25bc70ac64fe99fa02235",
+      "exit": 0
+    },
+    {
+      "name": "limits",
+      "source_sha256": "de7e115fcb298b6aab8951e7d64c8c0e899f0315e79016190ff2e3166b0cc50e",
+      "exit": 0
+    },
+    {
+      "name": "crash",
+      "source_sha256": "d628540f0d1651b4ea2be3ed96be97382eff68c3e41a3509fe51a87914df0d3c",
+      "exit": 0
+    }
+  ],
+  "source_hash_count": 1342,
+  "source_hashes_unchanged": true,
+  "overall_speed_claim": false,
+  "timing_note": "Same-snapshot first reader pair4200->3851ms; ABBA mean5088->4069ms with shared-host drift. Isolated full plans19221/20440 control,20658/20556 candidate; no whole-RPC speedup established. Small14519/14581ms. All measurements retained.",
+  "original_fixture_verifications": {
+    "runs": 6,
+    "ordered_reads": 450,
+    "edits": 2590,
+    "mismatches": 0,
+    "excluded": "deliberately retagged intent only"
+  },
+  "status": "done: source/report/evidence are this landing",
+  "final_binary": {
+    "path": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-land-size-next/mochid.head1012",
+    "sha256": "e62d7508dc05889bd992a57e72fed87e7cde7b6ac78c779da5ee2b83c19f33c5"
+  },
+  "final_baseline_binary": {
+    "path": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-land-size-next/mochid.base1012",
+    "sha256": "ec09091d5f03e875ad1ebe68e457b97a401246b9afab44bfd0b0e8eea2e90288"
+  },
+  "linked_old_baseline_rejected": true,
+  "own_tcb_entries_added": 0,
+  "final_pair_note": "18990->17344ms planning,20.402->18.338s HTTP; single pair, boot51.857/39.359s differs. Isolated ABBA retained; no repeatable overall speedup claim."
+}

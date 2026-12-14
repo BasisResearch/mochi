@@ -3,7 +3,7 @@
   "id": "C27-S4-P0-flat-prefix",
   "group": "C27",
   "owner": "codex-s4p3",
-  "state": "active",
+  "state": "done",
   "dep": [
    "C27-S4-P0-land"
   ],
@@ -12,6 +12,9 @@
   "blocked_on": "",
   "title": "Keep the mapped flat-line table valid across deliveries and use it for land",
   "done_when": "Additive functions proved equal to canonical TabI operations/planners, unchanged old statements/Spec and standard axioms/text0; native and four integration suites; Cove repeated lands preserve bytes/zero mismatches and parent under decimal1GB; land from head. Loaded stays default while read rows exceed1.2x.",
-  "detail": "Claimed after clean978. Land has reached1.183x loaded by porting ReadyPrepare path coverage to Rd; remaining native profile cost is graph construction/flattening. Default: reuse the existing flat line-id prefix for land, and advance/publish it with matching snapshots after deliveries so the gain is not restricted to the first request after boot. First prove read-side entry/step equal to loaded TabI.entry/step using existing snapshot framing, TabI.OK_extend and reader agreement; no retained per-file FRC graphs or loaded store in the parent. Gates retains workspace-new/status/read routing; P6 retains stamped boot/table construction. P3 supplies the shared helper/land consumer and runtime publication integration. P2 owns loaded remaining-refresh profile C27-R-refresh-tail; no overlap. If the measured option misses the memory or latency gate, retain loaded default and record the result rather than select a slower implementation."
+  "detail": "Claimed after clean978. Land has reached1.183x loaded by porting ReadyPrepare path coverage to Rd; remaining native profile cost is graph construction/flattening. Default: reuse the existing flat line-id prefix for land, and advance/publish it with matching snapshots after deliveries so the gain is not restricted to the first request after boot. First prove read-side entry/step equal to loaded TabI.entry/step using existing snapshot framing, TabI.OK_extend and reader agreement; no retained per-file FRC graphs or loaded store in the parent. Gates retains workspace-new/status/read routing; P6 retains stamped boot/table construction. P3 supplies the shared helper/land consumer and runtime publication integration. P2 owns loaded remaining-refresh profile C27-R-refresh-tail; no overlap. If the measured option misses the memory or latency gate, retain loaded default and record the result rather than select a slower implementation.",
+  "evidence": "coord/C27-S4-P0-flat-prefix.md and -results.json; native9951199jobs,677modules,114capstones+alladded standard;text0;TCB74/92;8235old statements/173Spec unchanged,meaning_exacttrue;8hot integrations+36refresh/24typed0;isolated979 and merged989 Cove pairs0;nonlinear parent895584kB. Landed atomically with source, loaded stays default. Final996 also passes:native1238,678modules,69alladded+114selectedstd,8integrations+60focused0;unchanged oldstatements/Spec,text0,TCB74/92. No mapped/default flag changes. Final1006 native1249;225stdchecks,8235old/173Specunchanged;8hotintegrations+60focused0;text0;TCB74/92;25ownnewtheorems includingbasisTab_advanceFlatRd_eq. See results JSON.",
+  "progress": "Completed at gated1006 including997 compact status integration: serveStatusRefsFoot receives P.flat; basisTab_advanceFlatRd_eq joins status basis proof to live table advancement. Gates retains routing/cache policy, P3 carry complete. Next combined Cove includes current compact client and legacy plain status, parent with basis cache; loaded stays default.",
+  "reference_boot": "Merged989 loaded retry completed752.170s, HWM4866048kB,7requests/2562checks0; mapped118.744s,HWM900024kB,2562checks0. Initial360s timeout superseded. Diagnostic loaded sample at60s:29.21% array copy,26.02% array/ref deletion. See loaded-boot989.md for P2."
  }
 ]

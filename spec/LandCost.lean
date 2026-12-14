@@ -1,3 +1,4 @@
+import Mochi.Hot.SpanRanks
 import Mochi.Remote.BootRowsOnce
 import Mochi.Remote.ReplanViewsLoaded
 import C27LandReadsBaseline
@@ -112,6 +113,37 @@ def whole (args : List String) (mode : String) (o l : ByteArray) (st : FState)
       let r ← IO.ofExcept (Agent.ResolveThin.report st2 st.nextChange)
       IO.println s!"flags={r.2.2.flags.length}"
       return r
+    if mode.contains "rank" then
+      let ss ← timed "rank: thin store" fun _ => do
+        let x := Mochi.Forge.Thin.storeOfT rep.1
+        IO.println s!"changes={x.length} edits={x.foldl (fun n c => n+c.edits.length) 0}"
+        return x
+      let cc := rep.2.1
+      let rr := rep.2.2
+      let src := srcWith rep.1 ss
+      let pp ← timed "rank: past" fun _ => do
+        let p := inPastQ rep.1 cc.id (pastQ rep.1 (ordOK rep.1) cc.id)
+        IO.println s!"past={(ss.filter fun d => p d.id).length}"
+        return p
+      let rs ← timed "rank: declaration reads" fun _ => do
+        let r := DeclSkip.reads (rep.1.changeView cc.id) cc (spanWith (ResolveOwn.groupedSpans rep.1 ss cc pp))
+        IO.println s!"reads={r.length} forced={r.foldl (fun n e => n+e.1+e.2.utf8ByteSize) 0}"
+        return r
+      let _ ← timed "rank: declaration witnesses" fun _ => do
+        let r := declWitnessesH ss (inMainBut rep.1 cc.id) cc pp rs
+        IO.println s!"witnesses={r.length} names={r.foldl (fun n e => n+e.2.length) 0}"
+      let _ ← timed "rank: own dropped files" fun _ => do
+        let r := (ResolveOwn.ownCheap src cc).filter fun (f, cs) => removesB cc f || cs.contains cc.id
+        IO.println s!"lost={r.length} ids={r.foldl (fun n e => n+e.1+e.2.length) 0}"
+      let _ ← timed "rank: tree bad" fun _ => IO.println s!"bad={decide (treePath ∈ cc.writes) && !(treeConflicts src.tree).isEmpty}"
+      let _ ← timed "rank: report json" fun _ => do
+        let r := String.ofList (Mochi.Forge.Json.J.enc (.obj (reportJ src ss cc rr)))
+        IO.println s!"bytes={r.utf8ByteSize}"
+      let _ ← timed "rank: land events" fun _ => IO.println s!"bytes={((Codec.list C.action).enc (landEvents inp.now ws src ss cc rr)).length}"
+      let _ ← timed "rank: extra callback" fun _ => do
+        let r := ReplanDelta.landExtra inp files true gr fs rep.1 cc rr
+        IO.println s!"bytes={((Codec.list C.action).enc r.1).length}"
+        IO.println s!"json={(String.ofList (Mochi.Forge.Json.J.enc (.obj r.2.1))).utf8ByteSize} code={r.2.2}"
     if mode.contains "deep" then
       let v := rep.1.changeView rep.2.1.id
       let cc := rep.2.1
@@ -134,6 +166,17 @@ def whole (args : List String) (mode : String) (o l : ByteArray) (st : FState)
         let r := (dedupH (written.flatMap (Mochi.Search.Index.usesIn da byLast))).filter fun j => !w.contains j
         IO.println s!"used={r.length} paths={((r.filterMap fun j => da[j]?.map (·.path)).eraseDups).length}"
         return r
+      if mode.contains "spans" then
+        let paths := ((written ++ used).filterMap fun j => da[j]?.map (·.path)).eraseDups
+        let _ ← timed "spans: force preparation" fun _ => do
+          for path in paths do
+            if let some (_,th) := sp.find? (·.1 == path) then
+              let start ← IO.monoNanosNow
+              let pr := th.get
+              let size := pr.1.map List.length
+              let fallback := pr.2.length
+              IO.println s!"SPAN {pathStr path} serial={size} fallback={fallback} ns={(← IO.monoNanosNow)-start}"
+          IO.println s!"paths={paths.length}"
       let _ ← timed "deep: written spans" fun _ => do
         let r := written.flatMap fun i => ((da[i]?).map fun d => spanWith sp d.path d.ids).getD []
         IO.println s!"atoms={r.length}"
@@ -274,6 +317,15 @@ def main (args : List String) : IO Unit := do
     let s ← IO.ofExcept ((loadRowsTreeB o l).map Prod.fst)
     IO.println s!"main={s.main.size} next={s.nextChange} frontier={s.frontier}"
     return s
+  if mode.startsWith "request-" then
+    let body ← IO.FS.readBinFile (args.getD 3 "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-land-size/current.request.bin")
+    let some (.agent _ input) := decodeReqB body | throw (IO.userError "request decode")
+    let raw ← IO.FS.readBinFile (args.getD 6 "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-land-size/current.original.cobj")
+    let some c := cobjC.decode raw.toList | throw (IO.userError "change decode")
+    let c := if mode.contains "small" then { c with deps := [st.main.back!], reads := [] } else c
+    IO.println s!"REQUEST files={input.files.length} original-edits={c.edits.length} reads={c.reads.length}"
+    whole args ("whole-land-current-parts-" ++ (mode.drop 8).toString) o l st c input.files input.imports.toList
+    return
   let source ← if st.changes.contains target then pure st else do
     let sl ← IO.FS.readBinFile ((args.getD 3 dir)++"/.mochi/log")
     IO.ofExcept ((loadRowsTreeB o sl).map Prod.fst)
@@ -286,6 +338,11 @@ def main (args : List String) : IO Unit := do
     let some w := viewFilesB (source.changeView target) | throw (IO.userError "target view is conflicted")
     forceFiles w
     return w
+  let (c, files) ← if mode.contains "small" then do
+    let b ← IO.FS.readBinFile (args.getD 6 "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-land-size/small.request.bin")
+    let some (.agent _ input) := decodeReqB b | throw (IO.userError "small request decode")
+    pure ({ c with deps := [st.main.back!], reads := [] }, input.files)
+    else pure (c, files)
   let on := c.deps.head?
   let imports ← timed "header graph (setup)" fun _ => do
     let g := HeaderGraph.render (HeaderGraph.headerGraphB files)

@@ -99,3 +99,13 @@ The old candidate is the frozen head-979 build, SHA-256
 `c9b1874f82e825ad06f51fb16ca99075cf25281e07516c89494ae2c42557f61b`.
 The server is deployed by lead from the landed source, not from this Nix-linked
 local executable.
+
+After refreshing to base 1006, the three new proof files and all eight cache/hash
+functions remain byte-identical to the measured candidate. The queued P6
+`IxGrow` handoff and concurrent `BootTreeCache`, `BootRowsOnce` and mapped status
+changes are preserved. Merged native build: 1,128 jobs; default: 527. The full
+reuse fixture and all four runtime suites pass again in both modes. The merged
+statement gate preserves all 8,260 existing theorems (including these new cache
+proofs) and all 173 specs. Text check: 0; updated shared TCB manifest: 77/95;
+board: 262 items with the same two existing order notes. The additional shared
+TCB entries are the concurrent Mread fill modules, not this cache change.
