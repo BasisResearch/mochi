@@ -2128,11 +2128,19 @@ a readable return stack, stable executable text and the specified readable
 RAM. The inner word helper additionally requires the caller's complete
 eight-byte bounds check.
 
+The static reader's 36-byte `memcpy` also has a complete machine-code
+contract for every machine-word length, including zero. Within `5*n+7`
+instructions it copies the exact bytes, returns the destination and preserves
+the System V caller frame. The selected protected memory contains its code,
+source bytes and return word and is disjoint from the destination. Each
+iteration executes its fetched load, store, increment, comparison and branch.
+
 The normal Kraken gate compiles the documented raw-syscall static build,
 quotes its whole ELF into Lean, checks symbol placements and bytes, and proves
 loaded-memory completion, safety and result witnesses for those paths.
-It requires 40 standard-axiom library reports and 30 ELF reports, plus independent
-objdump checks and byte, operand and branch-condition rejection checks.
+It requires 57 standard-axiom library reports and 39 ELF reports, plus independent
+objdump checks and byte, operand and branch-condition rejection checks. The
+copy checks also reject an altered branch target and whole-ELF return byte.
 The caller overflow checks, command algorithms, system calls and inflate remain
 pending. `tools/mread/mread.c` stays in the TCB.
 

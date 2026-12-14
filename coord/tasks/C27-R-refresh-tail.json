@@ -1,0 +1,17 @@
+[
+ {
+  "id": "C27-R-refresh-tail",
+  "group": "C27",
+  "dep": [
+   "C27-R-refreshcost"
+  ],
+  "owner": "codex-s4p2",
+  "state": "active",
+  "ord": 2085,
+  "crit": true,
+  "blocked_on": "",
+  "title": "Profile remaining 70-77s refresh and peak memory; cut largest unowned term",
+  "done_when": "Largest remaining independent refresh term replaced by a proved-equal function, measured on production copy, unchanged old statements/Spec definitions, standard axioms, no_sorry_text 0, native/default and four integration suites pass, landed.",
+  "detail": "Lead confirms971 live in972. Default: profile actual certified loadRowsSharedB on immutable804copy, splitting submit/land/writer/stale/strict tree/line cleanliness and RSS; old reference diagnostic is not candidate. Investigate duplicate loaded-state/cold-replay peak without claiming mapped-daemon work. Respect itemsC/itemsc, footprint/P6, replan and binary/P5, gates lane. One own heavy replay at a time; reuse own cache, disk low. Freshbase976, no conflicts. Questions/default decisions recorded here."
+ }
+]

@@ -1,0 +1,17 @@
+[
+ {
+  "id": "C27-S4-P0-flat-prefix",
+  "group": "C27",
+  "owner": "codex-s4p3",
+  "state": "active",
+  "dep": [
+   "C27-S4-P0-land"
+  ],
+  "ord": 2371,
+  "crit": true,
+  "blocked_on": "",
+  "title": "Keep the mapped flat-line table valid across deliveries and use it for land",
+  "done_when": "Additive functions proved equal to canonical TabI operations/planners, unchanged old statements/Spec and standard axioms/text0; native and four integration suites; Cove repeated lands preserve bytes/zero mismatches and parent under decimal1GB; land from head. Loaded stays default while read rows exceed1.2x.",
+  "detail": "Claimed after clean978. Land has reached1.183x loaded by porting ReadyPrepare path coverage to Rd; remaining native profile cost is graph construction/flattening. Default: reuse the existing flat line-id prefix for land, and advance/publish it with matching snapshots after deliveries so the gain is not restricted to the first request after boot. First prove read-side entry/step equal to loaded TabI.entry/step using existing snapshot framing, TabI.OK_extend and reader agreement; no retained per-file FRC graphs or loaded store in the parent. Gates retains workspace-new/status/read routing; P6 retains stamped boot/table construction. P3 supplies the shared helper/land consumer and runtime publication integration. P2 owns loaded remaining-refresh profile C27-R-refresh-tail; no overlap. If the measured option misses the memory or latency gate, retain loaded default and record the result rather than select a slower implementation."
+ }
+]

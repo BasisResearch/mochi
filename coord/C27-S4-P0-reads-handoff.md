@@ -67,3 +67,57 @@ checkout blocker above. Loaded remains default. See C27-S4-P0-refresh.md;
 native1202,74standard-only capstones,8012old statements/173Spec unchanged,
 16/16 integration runs,36 targeted refresh checks0 are now complete. The
 helper and this handoff land together; no pending test gate remains.
+
+
+## Updated957/cache table for gates
+
+The new shared PackedColumns cache is gated, with complete prepared-data
+equality and no read API change. New same-binary/pinned-f782 original-four
+seconds loaded/mapped:5.088/5.081 workspace-new,3.522/7.776status,
+10.366/17.717land,3.176/8.232post-landstatus.1283comparisons,mismatches0;
+mapped primary parent911912kB. Warm refresh matched control/candidate
+parent988272->935872kB,33.506->30.887s,1275checks perarm+2outputs0.
+
+The loaded baseline has advanced since909, so its old ratios cannot be used
+for default readiness. P3 retains land (now1.709x) and shared cache/parent
+work; gates retains status (2.21/2.59x), read envelopes and the old-tip cases.
+Source audit says the cache step adds exactly one module and one import; all
+other existing Lean files byte-identical to957. All16integration suites,
+36targeted refresh checks,84standard-only capstones,8175old statements/173Spec
+unchanged and text0 pass. Exact receipts:C27-S4-P0-rss-results.json.
+Loaded remains default. P3 will profile its native land child next; peak
+1551452kB rules out full-store loading in the measured land.
+
+
+Fresh966 received Gate960 and preserved both board sides via fresh-head
+resolution966. Updated merged same-binary original-four:loaded
+5.906/3.874/13.503/4.744 versus mapped4.965/7.254/21.007/8.347s;
+1283checks0,parent4804744->875788kB. Cache-step8183oldstatements/173Spec,
+10added,84std,text0,8hotintegration+36targeted checks all pass. These are
+new integration numbers, separate from the isolated957 cache comparison.
+P3 retains land1.556x and will profile its child; status1.87/1.76x still blocks
+default. Gate960 shared data is retained unchanged. See rss-results JSON.
+
+
+## Typed-path land step, fresh976 (P3)
+
+The accepted split remains gates workspace-new/status, P3 land/refresh,
+P6 stamped boot. PackedColumns landed974 clean; loaded remains default.
+P3's new `TypedPaths.typedPathsCoveredRd` brings the loaded ReadyPrepare
+coverage shortcut to bare Rd, without additional assumptions. Its
+`typedPathsCoveredRd_eq` is unconditional; so are the field reader wrapper
+and `fieldStatusRd_eq_paths` compilation rule. This step changes only one
+existing Lean import (LandNative) and adds the module. Gates can reuse the
+path helper if its status profile calls for it; P3 does not change read routing.
+
+Same binary a1a78e05, original Cove four seconds loaded/mapped:
+workspace-new5.128/4.597,status3.706/7.225,READMEland12.818/15.162,
+post-landstatus3.558/7.466. Land is1.18287x; status remains1.95/2.10x.
+Parent4743024->866256kB;1283comparisons perarm,mismatches0.
+The tiny typed-field differential fixture also observed a loaded-only
+`.mochi/status-basis` hint file. Transcripts, store bytes, workspace data and
+canonical base/reads match; this is a routing/hint lead for gates, not a
+measured explanation of the latency gap. New source test covers complete
+typed coverage, deleted typed path (fallback), and a historical base:24checks0.
+See C27-S4-P0-typed-paths-results.json for raw rows; final gates are recorded
+with the landing. Loaded remains default until the status/read cases pass.

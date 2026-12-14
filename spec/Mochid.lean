@@ -28,6 +28,7 @@ import Mochi.Foot.RepairGuarded
 import Mochi.Foot.CachedRepair
 import Mochi.Foot.RequestHeads
 import Mochi.Foot.RefreshFramed
+import Mochi.Foot.PackedColumns
 import Mochi.Foot.CheckoutPrefix
 import Mochi.Foot.NoTreeReply
 import Mochi.Remote.Proc

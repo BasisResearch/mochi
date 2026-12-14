@@ -63,6 +63,12 @@ generic = {
     'cell_part_long_good_frame_returns', 'cell_part_valid_returns',
     'MappedBuffer.load_word', 'cell_part_valid_refines', 'cell_part_past_returns',
     'cell_part_past_refines', 'cell_part_refines',
+    'reader_memcpy_fetch_0', 'reader_memcpy_fetch_4', 'reader_memcpy_fetch_7',
+    'reader_memcpy_fetch_9', 'reader_memcpy_fetch_11', 'reader_memcpy_fetch_16',
+    'reader_memcpy_fetch_20', 'reader_memcpy_fetch_23', 'reader_memcpy_fetch_27',
+    'reader_memcpy_fetch_30', 'reader_memcpy_fetch_32', 'reader_memcpy_fetch_35',
+    'reader_memcpy_empty_returns', 'reader_memcpy_iteration', 'reader_memcpy_loop',
+    'reader_memcpy_nonempty_returns', 'reader_memcpy_returns',
 }
 generic = {'Mochi.Machine.Mread.' + name for name in generic}
 generic.add('Mochi.Compat.string_trim_eq')
@@ -81,19 +87,22 @@ for path, expected in [(out / 'axioms.log', generic), (out / 'elf.log', artifact
     print(f'Reader standard-axiom audit passed ({len(reports)} reports in {path.name})')
 PY
 
-for invocation in 'word rd_u64.part.0.isra.0' 'cell cell.part.0'; do
+for invocation in 'word rd_u64.part.0.isra.0' 'cell cell.part.0' 'memcpy memcpy'; do
   read -r stem symbol <<< "$invocation"
   python3 "$repo/tools/check_elf_symbol_bytes.py" "$out/mread.elf" "$symbol" \
     "$out/mread-$stem.bin" --objdump-json "$out/$stem.json"
   nice "$lake" env lean --run CrossCheck.lean "mread_$stem" "$out/$stem.json"
 done
-python3 - "$out" <<'PY'
+python3 - "$out" "$repo/tools" <<'PY'
 import json
 import sys
 from pathlib import Path
 
 out = Path(sys.argv[1])
-for stem in ['word', 'cell']:
+sys.path.insert(0, sys.argv[2])
+from kraken_elf_certificate import search_hints
+
+for stem in ['word', 'cell', 'memcpy']:
     changed = bytearray((out / f'mread-{stem}.bin').read_bytes())
     changed[-1] ^= 1
     (out / f'{stem}-changed.bin').write_bytes(changed)
@@ -115,8 +124,28 @@ for field, changed in changes.items():
         raise SystemExit(f'index-only LEA mutation missed {field}')
     lea['text'] = changed
     (out / f'cell-lea-{field}.json').write_text(json.dumps(rows) + '\n')
+original = json.loads((out / 'memcpy.json').read_text())
+for field, pc, before, after in [
+    ('load-register', 16, '%ecx', '%edx'),
+    ('store-register', 20, '%cl', '%dl'),
+    ('increment', 23, '$0x1', '$0x2'),
+    ('result', 32, '%rdi', '%rsi'),
+]:
+    rows = json.loads(json.dumps(original))
+    row = next(row for row in rows if row['pc'] == pc)
+    if before not in row['text']:
+        raise SystemExit(f'copy mutation missed {field}')
+    row['text'] = row['text'].replace(before, after)
+    (out / f'memcpy-{field}.json').write_text(json.dumps(rows) + '\n')
+rows = json.loads(json.dumps(original))
+next(row for row in rows if row['pc'] == 30)['target'] = 17
+(out / 'memcpy-target.json').write_text(json.dumps(rows) + '\n')
+image = bytearray((out / 'mread.elf').read_bytes())
+hints, _ = search_hints(image, {'memcpy'})
+image[hints['memcpy']['placement'][0] + 35] ^= 1
+(out / 'mread-changed.elf').write_bytes(image)
 PY
-for invocation in 'word rd_u64.part.0.isra.0' 'cell cell.part.0'; do
+for invocation in 'word rd_u64.part.0.isra.0' 'cell cell.part.0' 'memcpy memcpy'; do
   read -r stem symbol <<< "$invocation"
   if python3 "$repo/tools/check_elf_symbol_bytes.py" "$out/mread.elf" "$symbol" \
       "$out/$stem-changed.bin" > "$out/negative-byte.log" 2>&1; then
@@ -136,4 +165,17 @@ for field in displacement scale index destination base; do
     exit 1
   fi
 done
+for field in load-register store-register increment result target; do
+  if nice "$lake" env lean --run CrossCheck.lean mread_memcpy \
+      "$out/memcpy-$field.json" > "$out/negative-copy.log" 2>&1; then
+    echo "changed reader copy $field was accepted" >&2
+    exit 1
+  fi
+done
+python3 "$repo/tools/kraken_mread_certificate.py" "$out/mread-changed.elf" \
+  "$out/ReaderMutantCertificate.lean"
+if nice "$lake" env lean "$out/ReaderMutantCertificate.lean" > "$out/negative-elf.log" 2>&1; then
+  echo 'changed whole-ELF reader copy code was accepted' >&2
+  exit 1
+fi
 echo 'Reader proofs, standard-axiom audits, ELF bytes, objdump ASTs and negative checks passed'

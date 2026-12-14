@@ -1,0 +1,416 @@
+{
+  "base": 957,
+  "source_changes": [
+    "new spec/Mochi/Foot/PackedColumns.lean",
+    "one import in spec/Mochid.lean"
+  ],
+  "existing_source_audit": "All other existing Lean files byte-identical to pristine957",
+  "proof": "preparedColumnsData_eq and preparedCompactData_eq_columns unconditional; standard axioms only",
+  "control": {
+    "seconds": 33.506,
+    "exit": 0,
+    "complete": true,
+    "profiled_diagnostic": false,
+    "profiles": [],
+    "parent_peak_kB": 988272,
+    "child_peak_kB": 2520452
+  },
+  "candidate": {
+    "seconds": 30.887,
+    "exit": 0,
+    "complete": true,
+    "profiled_diagnostic": false,
+    "profiles": [],
+    "parent_peak_kB": 935872,
+    "child_peak_kB": 2493356
+  },
+  "comparisons": {
+    "workspace_store_checks_per_arm": 1275,
+    "mismatches": 0,
+    "client_output_checks": 2,
+    "client_output_mismatches": 0,
+    "full_wire_reply": false
+  },
+  "candidate_sha256": "e9981312c15644bea12dfbc0171a37f054f8c22a1749dbaa7820c04072780a71",
+  "default": "loaded",
+  "parent_saved_kB": 52400,
+  "ratio": 0.9218,
+  "original_four": {
+    "source": "pristine957 plus PackedColumns and one import; identical frozen e9981312 in both modes, pinned f782 client",
+    "requests": [
+      {
+        "args": [
+          "workspace",
+          "new",
+          "bench",
+          "--base",
+          "head"
+        ],
+        "loaded_seconds": 5.088,
+        "mapped_seconds": 5.081,
+        "ratio": 0.9986,
+        "loaded_parent_peak_kB": 4785672,
+        "mapped_parent_peak_kB": 869368
+      },
+      {
+        "args": [
+          "workspace",
+          "status",
+          "bench"
+        ],
+        "loaded_seconds": 3.522,
+        "mapped_seconds": 7.776,
+        "ratio": 2.2078,
+        "loaded_parent_peak_kB": 4785672,
+        "mapped_parent_peak_kB": 892272
+      },
+      {
+        "args": [
+          "land",
+          "--agent",
+          "c27-s4-p0-bench",
+          "--intent",
+          "scratch Cove timing",
+          "bench"
+        ],
+        "loaded_seconds": 10.366,
+        "mapped_seconds": 17.717,
+        "ratio": 1.7091,
+        "loaded_parent_peak_kB": 4785672,
+        "mapped_parent_peak_kB": 897024
+      },
+      {
+        "args": [
+          "workspace",
+          "status",
+          "bench"
+        ],
+        "loaded_seconds": 3.176,
+        "mapped_seconds": 8.232,
+        "ratio": 2.5919,
+        "loaded_parent_peak_kB": 4785672,
+        "mapped_parent_peak_kB": 911912
+      }
+    ],
+    "comparison": {
+      "checks": 1283,
+      "mismatches": 0,
+      "differences": []
+    },
+    "loaded_parent_peak_kB": 4785672,
+    "mapped_parent_peak_kB": 911912,
+    "default_ready": false,
+    "remaining": "land1.709x and status2.21/2.59x are over bar. P3 keeps land; gates status. Loaded remains default."
+  },
+  "gates": {
+    "base": 957,
+    "native_jobs": 1214,
+    "axiom_capstones": 84,
+    "text_found": 0,
+    "tcb": "ok: 74 entries, 92 files",
+    "statement_gate": {
+      "theorems_added": 10,
+      "theorems": 8175,
+      "statements_changed": 0,
+      "spec_defs_changed": 0,
+      "spec_defs": 173,
+      "ok": true,
+      "meaning_exact": true,
+      "meaning_changed": 0,
+      "approved_changed": 0
+    },
+    "integration": [
+      {
+        "mode": "default",
+        "test": "remote",
+        "exit": 0,
+        "seconds": 9.537
+      },
+      {
+        "mode": "default",
+        "test": "retry",
+        "exit": 0,
+        "seconds": 1.576
+      },
+      {
+        "mode": "default",
+        "test": "crash60",
+        "exit": 0,
+        "seconds": 12.212
+      },
+      {
+        "mode": "default",
+        "test": "limits",
+        "exit": 0,
+        "seconds": 23.806
+      },
+      {
+        "mode": "footprint",
+        "test": "remote",
+        "exit": 0,
+        "seconds": 103.27
+      },
+      {
+        "mode": "footprint",
+        "test": "retry",
+        "exit": 0,
+        "seconds": 3.646
+      },
+      {
+        "mode": "footprint",
+        "test": "crash60",
+        "exit": 0,
+        "seconds": 16.121
+      },
+      {
+        "mode": "footprint",
+        "test": "limits",
+        "exit": 0,
+        "seconds": 24.072
+      },
+      {
+        "mode": "default-hot",
+        "test": "remote",
+        "exit": 0,
+        "seconds": 12.744
+      },
+      {
+        "mode": "default-hot",
+        "test": "retry",
+        "exit": 0,
+        "seconds": 2.898
+      },
+      {
+        "mode": "default-hot",
+        "test": "crash60",
+        "exit": 0,
+        "seconds": 15.193
+      },
+      {
+        "mode": "default-hot",
+        "test": "limits",
+        "exit": 0,
+        "seconds": 28.45
+      },
+      {
+        "mode": "footprint-hot",
+        "test": "remote",
+        "exit": 0,
+        "seconds": 104.35
+      },
+      {
+        "mode": "footprint-hot",
+        "test": "retry",
+        "exit": 0,
+        "seconds": 2.511
+      },
+      {
+        "mode": "footprint-hot",
+        "test": "crash60",
+        "exit": 0,
+        "seconds": 14.667
+      },
+      {
+        "mode": "footprint-hot",
+        "test": "limits",
+        "exit": 0,
+        "seconds": 59.264
+      }
+    ],
+    "targeted_refresh": {
+      "checks": 36,
+      "mismatches": 0
+    }
+  },
+  "head966_revalidation": {
+    "base": 966,
+    "received": "Gate960 shared reads and C31 guard; F1562804 merged from fresh965 by966, preserving both board sides; no open F afterward",
+    "binary_sha256": "caa75d9ef75de778b7c1e4df272856248aab2524ebefa56f86289f1a5f914657",
+    "binary_path": "/data/home/kirancodes/Documents/code/mochi-ws/ws/s4p0-snap-fresh/.lake/columns-rebase966/candidate/bin/mochid",
+    "requests": [
+      {
+        "args": [
+          "workspace",
+          "new",
+          "bench",
+          "--base",
+          "head"
+        ],
+        "loaded_seconds": 5.906,
+        "mapped_seconds": 4.965,
+        "ratio": 0.8407,
+        "mapped_parent_peak_kB": 874744
+      },
+      {
+        "args": [
+          "workspace",
+          "status",
+          "bench"
+        ],
+        "loaded_seconds": 3.874,
+        "mapped_seconds": 7.254,
+        "ratio": 1.8725,
+        "mapped_parent_peak_kB": 875788
+      },
+      {
+        "args": [
+          "land",
+          "--agent",
+          "c27-s4-p0-bench",
+          "--intent",
+          "scratch Cove timing",
+          "bench"
+        ],
+        "loaded_seconds": 13.503,
+        "mapped_seconds": 21.007,
+        "ratio": 1.5557,
+        "mapped_parent_peak_kB": 875788
+      },
+      {
+        "args": [
+          "workspace",
+          "status",
+          "bench"
+        ],
+        "loaded_seconds": 4.744,
+        "mapped_seconds": 8.347,
+        "ratio": 1.7595,
+        "mapped_parent_peak_kB": 875788
+      }
+    ],
+    "comparison": {
+      "checks": 1283,
+      "mismatches": 0,
+      "differences": []
+    },
+    "loaded_parent_peak_kB": 4804744,
+    "mapped_parent_peak_kB": 875788,
+    "axiom_capstones": 84,
+    "text_found": 0,
+    "tcb": "ok: 74 entries, 92 files",
+    "statement_gate": {
+      "theorems_added": 10,
+      "theorems": 8183,
+      "statements_changed": 0,
+      "spec_defs_changed": 0,
+      "spec_defs": 173,
+      "ok": true,
+      "meaning_exact": true,
+      "meaning_changed": 0,
+      "approved_changed": 0
+    },
+    "integration": [
+      {
+        "mode": "default-hot",
+        "test": "remote",
+        "exit": 0,
+        "seconds": 9.67
+      },
+      {
+        "mode": "default-hot",
+        "test": "retry",
+        "exit": 0,
+        "seconds": 2.504
+      },
+      {
+        "mode": "default-hot",
+        "test": "crash60",
+        "exit": 0,
+        "seconds": 13.852
+      },
+      {
+        "mode": "default-hot",
+        "test": "limits",
+        "exit": 0,
+        "seconds": 19.304
+      },
+      {
+        "mode": "footprint-hot",
+        "test": "remote",
+        "exit": 0,
+        "seconds": 101.037
+      },
+      {
+        "mode": "footprint-hot",
+        "test": "retry",
+        "exit": 0,
+        "seconds": 3.066
+      },
+      {
+        "mode": "footprint-hot",
+        "test": "crash60",
+        "exit": 0,
+        "seconds": 14.62
+      },
+      {
+        "mode": "footprint-hot",
+        "test": "limits",
+        "exit": 0,
+        "seconds": 54.813
+      }
+    ],
+    "targeted_refresh": {
+      "checks": 36,
+      "mismatches": 0
+    },
+    "note": "New merged-head integration measurement, separate from the isolated957 control/cache pair. Cache proof/source unchanged. Loaded stays default; land/status still exceed speed bar."
+  },
+  "head972_validation": {
+    "base": 972,
+    "source_changes_since966": "one upstream Hot.BootShared import in Mochid, loaded-row helpers and Init-only StringTrim; mapped request method sources unchanged",
+    "binary_sha256": "4f8fcacb66b9f5e8865e16fd079961723880a1756ca8d29f810147fd138d0231",
+    "binary_path": "/data/home/kirancodes/Documents/code/mochi-ws/ws/s4p0-snap-fresh/.lake/columns-head972/bin/mochid",
+    "profiled_diagnostic": true,
+    "comparison": {
+      "checks": 1283,
+      "mismatches": 0,
+      "differences": []
+    },
+    "mapped_parent_peak_kB": 886088,
+    "axiom_capstones": 84,
+    "text_found": 0,
+    "tcb": "ok: 74 entries, 92 files",
+    "statement_gate": {
+      "theorems_added": 46,
+      "theorems": 8183,
+      "statements_changed": 0,
+      "spec_defs_changed": 0,
+      "spec_defs": 173,
+      "ok": true,
+      "meaning_exact": true,
+      "meaning_changed": 0,
+      "approved_changed": 0
+    },
+    "integration": [
+      {
+        "mode": "footprint-hot",
+        "test": "remote",
+        "exit": 0,
+        "seconds": 99.786
+      },
+      {
+        "mode": "footprint-hot",
+        "test": "retry",
+        "exit": 0,
+        "seconds": 0.628
+      },
+      {
+        "mode": "footprint-hot",
+        "test": "crash60",
+        "exit": 0,
+        "seconds": 7.698
+      },
+      {
+        "mode": "footprint-hot",
+        "test": "limits",
+        "exit": 0,
+        "seconds": 57.658
+      }
+    ],
+    "targeted_refresh": {
+      "checks": 36,
+      "mismatches": 0
+    },
+    "profile": "sample0 parent; samples1/2 owned child47. Balanced-map operations, FL zombie/live/rank validation and allocation dominate; eqGoB8.66%,mmap4.33% in late sample. No latency ratios taken from profiling."
+  }
+}

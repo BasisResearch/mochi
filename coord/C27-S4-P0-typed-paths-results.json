@@ -1,0 +1,142 @@
+{
+  "base": 976,
+  "binary_sha256": "a1a78e051bf9bfe71a2707796ec5935d0a2f433979f584ed0f54cd9f18ebddaa",
+  "policy": "loaded default; mapped --footprint opt-in",
+  "measurement": "same binary, Cove immutable 16894 fixture, pinned f782 client, --hot --plan-pool 1, serial under shared harness lock; RSS in kB",
+  "rows": [
+    {
+      "request": "workspace-new",
+      "loaded_s": 5.128,
+      "mapped_s": 4.597,
+      "ratio": 0.89645,
+      "pristine974_mapped_s": 6.669
+    },
+    {
+      "request": "status",
+      "loaded_s": 3.706,
+      "mapped_s": 7.225,
+      "ratio": 1.94954,
+      "pristine974_mapped_s": 9.034
+    },
+    {
+      "request": "README land",
+      "loaded_s": 12.818,
+      "mapped_s": 15.162,
+      "ratio": 1.18287,
+      "pristine974_mapped_s": 17.718
+    },
+    {
+      "request": "post-land status",
+      "loaded_s": 3.558,
+      "mapped_s": 7.466,
+      "ratio": 2.09837,
+      "pristine974_mapped_s": 8.267
+    }
+  ],
+  "parent_peak_kB": {
+    "loaded": 4743024,
+    "mapped": 866256
+  },
+  "differential": {
+    "loaded": {
+      "checks": 1283,
+      "mismatches": 0,
+      "differences": []
+    },
+    "mapped": {
+      "checks": 1283,
+      "mismatches": 0,
+      "differences": []
+    }
+  },
+  "proofs": [
+    "Mochi.Foot.mapM_mem_witness",
+    "Mochi.Foot.viewFilesRd_path_subset",
+    "Mochi.Foot.typedPathsCoveredRd_eq",
+    "Mochi.Foot.fieldStatusWithPathsRd_eq",
+    "Mochi.Foot.fieldStatusPathsRd_eq",
+    "Mochi.Foot.fieldStatusRd_eq_paths"
+  ],
+  "assumptions": "Unconditional equalities over arbitrary Rd readers; no additional invariant, agreement, cache or coverage premise. Dynamic path coverage uses original callback on a miss. Standard3 axioms only. Existing spec definitions/statements unchanged.",
+  "scope": "P3 land/refresh; gates workspace-new/status; P6 stamped boot. Status rows still block default. Loaded-only status-basis hint observed in tiny typed-path fixture, not claimed as latency attribution.",
+  "gates": {
+    "native_jobs": 1222,
+    "standard_axiom_capstones": 90,
+    "theorems_old": 8229,
+    "spec_defs": 173,
+    "theorems_added": [
+      "Mochi.Foot.typedPathsCoveredRd_eq",
+      "Mochi.Foot.fieldStatusWithPathsRd_eq",
+      "Mochi.Foot.mapM_mem_witness",
+      "Mochi.Foot.viewFilesRd_path_subset",
+      "Mochi.Foot.fieldStatusPathsRd_eq",
+      "Mochi.Foot.fieldStatusRd_eq_paths"
+    ],
+    "statements_changed": [],
+    "spec_defs_changed": [],
+    "meaning_changed": [],
+    "text": "no_sorry_text: 0 found",
+    "tcb": "ok: 74 entries, 92 files",
+    "integrations": [
+      {
+        "mode": "default-hot",
+        "test": "remote",
+        "exit": 0,
+        "seconds": 8.368
+      },
+      {
+        "mode": "default-hot",
+        "test": "retry",
+        "exit": 0,
+        "seconds": 1.061
+      },
+      {
+        "mode": "default-hot",
+        "test": "crash60",
+        "exit": 0,
+        "seconds": 10.54
+      },
+      {
+        "mode": "default-hot",
+        "test": "limits",
+        "exit": 0,
+        "seconds": 19.767
+      },
+      {
+        "mode": "footprint-hot",
+        "test": "remote",
+        "exit": 0,
+        "seconds": 97.725
+      },
+      {
+        "mode": "footprint-hot",
+        "test": "retry",
+        "exit": 0,
+        "seconds": 0.631
+      },
+      {
+        "mode": "footprint-hot",
+        "test": "crash60",
+        "exit": 0,
+        "seconds": 9.213
+      },
+      {
+        "mode": "footprint-hot",
+        "test": "limits",
+        "exit": 0,
+        "seconds": 53.38
+      }
+    ],
+    "refresh_comparisons": 36,
+    "typed_comparisons": 24,
+    "mismatches": 0,
+    "evidence_sha256": {
+      "statements.log": "9e1d55e8eed241ef8048371466c5fb43319249afaa434fe617ab4d40f5be20f6",
+      "axioms.log": "1ce09b3ff5546f7965b3af6bfd59c360de88d379c12a4c79739944af21e641c2",
+      "text.log": "342547f09c592a543d8be76be812ae90d15f5f6d3f2a7e876a2868ce48a3c734",
+      "tcb.log": "01b7c3c0bf34dc597d47e09804839899d037b51c884f1265baac120db82fba09",
+      "refresh-runtime.log": "6fca1965246ceb9edf2c29cad4ebdca7d305f47a63bd3472fb26811a66d30bb5",
+      "typed-runtime.log": "91d48ab2c4a1a8f7e3d7e401e82daecdb9e1ef9c316eb342e176c9b523f0074c"
+    }
+  }
+}

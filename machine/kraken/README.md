@@ -24,12 +24,20 @@ checks the backward jump to the word helper and retains the original caller
 frame. `MappedBuffer.load_word` derives the full word from the mapping's
 physical byte relation.
 
-The whole-ELF quotation checks both symbol placements and instruction bytes,
+`reader_memcpy_returns` covers every machine-word length of the static
+36-byte `memcpy` in at most `5*n+7` actual instructions. It proves each copied
+byte, the returned destination and the System V caller frame. The selected
+protected memory contains the code, source bytes and return word and is
+disjoint from the destination. The loop proof fetches each load, store,
+increment, comparison and branch from the captured code.
+
+The whole-ELF quotation checks symbol placements and instruction bytes,
 constructs loaded memories, and proves completion, safety and result witnesses
-for these paths. The gate requires 40 library axiom reports and 30 ELF reports,
-all limited to the three standard axioms. It independently checks 40 quoted
-bytes, 13 objdump instruction rows and 46 alternate branch conditions. Negative
-checks also alter bytes, instructions and all index-only LEA address fields.
+for these paths. The gate requires 57 library axiom reports and 39 ELF reports,
+all limited to the three standard axioms. It independently checks 76 quoted
+bytes, 25 objdump instruction rows and 76 alternate branch conditions. Negative
+checks also alter bytes, instructions, copy operands, its branch target, its
+whole-ELF return byte and all index-only LEA address fields.
 The assembly-parser adaptation checks that omitted-base LEA through a parsed
 temporary base, then restores the original absence of a base register.
 

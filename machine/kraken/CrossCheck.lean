@@ -47,6 +47,7 @@ import MochiMmap.VectorBytes
 import Kraken.X64.Parser.Basic
 import Lean.Data.Json
 import MochiMread.Bytes
+import MochiMread.MemcpyCode
 open Lean Mochi.Machine.Mmap Encoding
 
 structure Row where
@@ -276,6 +277,7 @@ def main (args : List String) : IO Unit := do
   let bytes ← match symbol with
     | "mread_word" => pure Mochi.Machine.Mread.readWordBytes
     | "mread_cell" => pure Mochi.Machine.Mread.cellPartBytes
+    | "mread_memcpy" => pure Mochi.Machine.Mread.readerMemcpyBytes
     | "error_path" => pure errorPathBytes
     | "no_memory_args" => pure noMemoryArgsBytes
     | "open_error_jump" => pure openErrorJumpBytes

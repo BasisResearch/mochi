@@ -1,5 +1,6 @@
 import Mochi.Foot.ResolveRead
 import Mochi.Foot.ResolveFast
+import Mochi.Foot.TypedPaths
 
 namespace Mochi.Foot.NativeLand
 open Mochi Mochi.Impl Mochi.Impl.Cli Mochi.Impl.Fast Mochi.Impl.Agent Mochi.Remote Mochi.Forge

@@ -20,6 +20,9 @@ REPORTS = ["image_size", "image_storage"] + [
 ]
 REPORTS += ["cell_helper_target", "cell_full_refines_loaded", "cell_full_safe_loaded",
             "cell_full_witness_loaded"]
+REPORTS += [f"memcpy_{suffix}" for suffix in
+            ("placement", "code", "loads", "complete_loaded", "safe_loaded",
+             "witness_loaded", "reject_symbol", "reject_load", "reject_byte")]
 
 
 def execution_lines(names, parameters, arguments, post, steps, base, body):
@@ -174,6 +177,63 @@ def full_cell_certificate_lines(hints):
     return lines
 
 
+def memcpy_certificate_lines(hint, program_count, data):
+    placement = hint["placement"]
+    offset, address, _, _, text_offset, text_address, text_size, *_ = placement
+    record = "⟨" + ",".join(map(str, placement)) + "⟩"
+    name = str(list(b"memcpy"))
+    indexes = f"{hint['symtab']} {hint['symbol']} {hint['load']}"
+    base = f"(Int64.ofNat (bias+{address}))"
+    parameters = [
+        "    (owned : BitVec 64 → Prop) (source : Nat → UInt8) (bias : Nat) (d : MachineData) (stop : Int64)",
+        f"    (text : TextLoaded image {text_offset} {text_address} {text_size} bias d.dmem)",
+        "    (codeOwned : ∀ offset, offset < readerMemcpyBytes.length →",
+        f"      owned ({base}.toBitVec+BitVec.ofNat 64 offset))",
+        "    (sourceOwned : ∀ offset, offset < d.regs.rdx.toNat →",
+        "      owned (d.regs.rsi.toBitVec+BitVec.ofNat 64 offset))",
+        "    (stackOwned : ∀ offset, offset < 8 → owned (d.regs.rsp.toBitVec+BitVec.ofNat 64 offset))",
+        "    (disjoint : ∀ address, owned address → ∀ offset, offset < d.regs.rdx.toNat →",
+        "      address ≠ d.regs.rdi.toBitVec+BitVec.ofNat 64 offset)",
+        "    (outside : ∀ offset : Nat, offset ∈ [0,4,7,9,11,16,20,23,27,30,32,35] →",
+        f"      {base}+.ofNat offset ≠ stop)",
+        "    (readable : ∀ offset, offset < d.regs.rdx.toNat → Mem.loadInt d.dmem",
+        "      (d.regs.rsi.toBitVec+BitVec.ofNat 64 offset) 1=some ((source offset).toNat : Int))",
+        "    (writable : ∀ offset, offset < d.regs.rdx.toNat → ∃ old : Int, Mem.loadInt d.dmem",
+        "      (d.regs.rdi.toBitVec+BitVec.ofNat 64 offset) 1=some old)",
+        "    (returnWord : Mem.loadInt d.dmem d.regs.rsp.toBitVec 8=some stop.toInt)",
+    ]
+    lines = [
+        f"theorem memcpy_placement : locateSymbol image {name} {indexes}=some {record} := by decide",
+        f"theorem memcpy_code : image.slice {offset} 36=readerMemcpyBytes := by decide",
+        "theorem memcpy_loads (bias : Nat) (env : DataMem) : ∃ mem,",
+        f"    TextLoaded image {text_offset} {text_address} {text_size} bias mem ∧",
+        f"    BytesAt mem (BitVec.ofNat 64 (bias+{address})) readerMemcpyBytes := by",
+        f"  have loaded := symbol_loads image {name} {indexes} {record} bias env memcpy_placement",
+        "  simpa only [memcpy_code] using loaded",
+    ]
+    body = [
+        f"  have loaded := symbol_prefix_loaded image {name} {indexes} {record} bias 36",
+        "    d.dmem memcpy_placement text (by decide)",
+        f"  have code : BytesAt d.dmem {base}.toBitVec readerMemcpyBytes := by",
+        "    simpa only [Int64.toBitVec_ofNat',memcpy_code] using loaded",
+        f"  exact reader_memcpy_returns owned source d {base} stop code codeOwned sourceOwned stackOwned",
+        "    disjoint outside readable writable returnWord",
+    ]
+    arguments = ("owned source bias d stop text codeOwned sourceOwned stackOwned "
+                 "disjoint outside readable writable returnWord")
+    names = ("memcpy_complete_loaded", "memcpy_safe_loaded", "memcpy_witness_loaded")
+    lines += execution_lines(names, parameters, arguments, "(MemcpyReturn owned d source)",
+                             "(5*d.regs.rdx.toNat+7)", base, body)
+    changed = list(data[offset:offset + 36])
+    changed[-1] ^= 1
+    lines += [
+        f"theorem memcpy_reject_symbol : locateSymbol image {name} {hint['symtab']} 0 {hint['load']}=none := by decide",
+        f"theorem memcpy_reject_load : locateSymbol image {name} {hint['symtab']} {hint['symbol']} {program_count}=none := by decide",
+        f"theorem memcpy_reject_byte : image.slice {offset} 36 ≠ {changed} := by decide",
+    ]
+    return lines
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("elf", type=Path)
@@ -181,7 +241,8 @@ def main():
     args = parser.parse_args()
     image = args.elf.resolve()
     data = image.read_bytes()
-    hints, program_count = search_hints(data, [symbol for symbol, _, _ in SYMBOLS.values()])
+    symbols = [symbol for symbol, _, _ in SYMBOLS.values()] + ["memcpy"]
+    hints, program_count = search_hints(data, symbols)
     lines = [
         "import MochiMread", "import MochiMmap.ElfText", "import MochiMmap.Safety", "",
         "namespace Mochi.Machine.Mread.Artifact",
@@ -195,6 +256,7 @@ def main():
     for stem, (symbol, _, _) in SYMBOLS.items():
         lines += symbol_lines(stem, hints[symbol], program_count, data)
     lines += full_cell_certificate_lines(hints)
+    lines += memcpy_certificate_lines(hints["memcpy"], program_count, data)
     lines += ["end Mochi.Machine.Mread.Artifact", ""]
     lines += ["#print axioms Mochi.Machine.Mread.Artifact." + name for name in REPORTS]
     args.output.write_text("\n".join(lines) + "\n")
