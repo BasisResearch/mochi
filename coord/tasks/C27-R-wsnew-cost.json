@@ -1,0 +1,18 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-wsnew-cost",
+  "title": "Profile current-head production workspace-new and cut its largest phase with equality proofs",
+  "owner": "codex-s4p2",
+  "state": "active",
+  "blocked_on": "",
+  "dep": [
+   "C27-R-queue",
+   "C27-R-wsnew",
+   "C27-P2"
+  ],
+  "crit": true,
+  "ord": 2401,
+  "detail": "Claimed at head1140 per lead. Production since1097 workspace-new23/median38.3s/p9045s/11.3min total. Journal path=bytes3-6s, path=merge33-45s; queue/pool negligible after1087. Scope: reproduce both on latest production copy using current-head native binary, rank phases before editing and optimize top with equality to existing function. Older C27-P2 multihead loaded-state/sides fixes are already landed per notes despite active aggregate item; do not duplicate them. Itemsc owns shared items/clone checkpoint, P3 mapped daemon and P5 replan cache; no changes to their definitions or pool/order/cap policy by default. Own output .worker/c27-wsnew; read-only full clone in progress, replays local only."
+ }
+]

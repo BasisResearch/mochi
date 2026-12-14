@@ -55,6 +55,11 @@ REPORTS += [f"flush_{suffix}" for suffix in
              "refines_loaded", "reject_symbol", "reject_load", "reject_byte")]
 
 
+REPORTS += [f"put_char_{suffix}" for suffix in
+            ("placement", "code", "loads", "complete_loaded", "safe_loaded", "witness_loaded",
+             "refines_loaded", "frame_loaded", "reject_symbol", "reject_load", "reject_byte")]
+
+
 def execution_lines(names, parameters, arguments, post, steps, base, body):
     complete, safe, witness = names
     return [
@@ -656,6 +661,92 @@ def line_certificate_lines(hints, program_count, data):
     return lines
 
 
+def put_char_certificate_lines(hint, program_count, data):
+    placement = hint['placement']
+    offset, address, length, _, text_offset, text_address, text_size, *_ = placement
+    if length != 118:
+        raise SystemExit('reader character helper size differs')
+    name = str(list(b'put_ch'))
+    record = '⟨' + ','.join(map(str, placement)) + '⟩'
+    indexes = f"{hint['symtab']} {hint['symbol']} {hint['load']}"
+    base = f'(Int64.ofNat (bias+{address}))'
+    start = f'⟨⟨d,{base}⟩,⟨initial,none⟩⟩'
+    post = f'(Syscall.PutCharResult owned d {base} stop initial payload d.regs.rdi.toUInt8)'
+    parameters = [
+        '    (bias : Nat) (owned : BitVec 64 → Prop) (d : MachineData) (stop : Int64)',
+        '    (initial : Syscall.OutputWorld) (payload : ByteArray) (oldByte : Int)',
+        f'    (text : TextLoaded image {text_offset} {text_address} {text_size} bias d.dmem)',
+        f'    (payloadRead : BytesAt d.dmem ({base}+2121216).toBitVec payload.toList)',
+        '    (limit : payload.size ≤ 65536)',
+        f'    (codeOwned : ∀ index, index < Syscall.putCharBytes.length → owned ({base}.toBitVec+BitVec.ofNat 64 index))',
+        '    (stackOwned : ∀ index, index < 8 → owned (d.regs.rsp.toBitVec+BitVec.ofNat 64 index))',
+        f'    (byteDisjoint : ∀ address, owned address → address ≠ Syscall.putCharSlot {base} payload.size)',
+        '    (countDisjoint : ∀ address, owned address → ∀ index, index < 8 →',
+        f'      address ≠ ({base}+2121184).toBitVec+BitVec.ofNat 64 index)',
+        f'    (byteSlot : Mem.loadInt d.dmem (Syscall.putCharSlot {base} payload.size) 1=some oldByte)',
+        f'    (countWord : Mem.loadInt d.dmem ({base}+2121184).toBitVec 8=some (payload.size : Int))',
+        '    (returnWord : Mem.loadInt d.dmem d.regs.rsp.toBitVec 8=some stop.toInt)',
+        f'    (outside : ∀ offset : Nat, offset < 118 → {base}+Int64.ofNat offset ≠ stop)',
+        '    (config : Syscall.Config)',
+        '    (mode : config.longMode=true ∧ config.cs64=true ∧ config.syscallEnabled=true ∧',
+        '      config.userCPL=3 ∧ config.cetDisabled=true ∧ config.fredDisabled=true)',
+        '    (target : config.lstar.toNat < 2^47 ∨ 2^64-2^47 ≤ config.lstar.toNat)',
+        f'    (user : ∀ offset : Nat, offset ∈ [67,114] → 0 ≤ ({base}+Int64.ofNat offset).toInt ∧',
+        f'      ({base}+Int64.ofNat offset).toInt+2 < 2^47)',
+    ]
+    arguments = ('bias owned d stop initial payload oldByte text payloadRead limit codeOwned stackOwned '
+                 'byteDisjoint countDisjoint byteSlot countWord returnWord outside config mode target user')
+    lines = [
+        f'theorem put_char_placement : locateSymbol image {name} {indexes}=some {record} := by decide',
+        f'theorem put_char_code : image.slice {offset} 118=Syscall.putCharBytes := by decide',
+        'theorem put_char_loads (bias : Nat) (env : DataMem) : ∃ mem,',
+        f'    TextLoaded image {text_offset} {text_address} {text_size} bias mem ∧',
+        f'    BytesAt mem (BitVec.ofNat 64 (bias+{address})) Syscall.putCharBytes := by',
+        f'  have loaded := symbol_loads image {name} {indexes} {record} bias env put_char_placement',
+        '  simpa only [put_char_code] using loaded',
+        'theorem put_char_complete_loaded', *parameters,
+        f'    : Eventually Syscall.outputMachine {post} {start} := by',
+        f'  have loaded := symbol_prefix_loaded image {name} {indexes} {record} bias 118',
+        '    d.dmem put_char_placement text (by decide)',
+        f'  have code : BytesAt d.dmem {base}.toBitVec Syscall.putCharBytes := by',
+        "    simpa only [Int64.toBitVec_ofNat',put_char_code] using loaded",
+        f'  apply Syscall.put_char_complete_world owned d initial payload {base} stop oldByte',
+        '  refine ⟨code,payloadRead,limit,codeOwned,stackOwned,byteDisjoint,countDisjoint,byteSlot,',
+        '    countWord,returnWord,outside,?_⟩',
+        '  intro current output offset member',
+        f'  exact Syscall.output_admission ⟨current,{base}+Int64.ofNat offset⟩ output config mode',
+        '    (user offset member) target',
+        'theorem put_char_safe_loaded', *parameters,
+        f'    : ∀ count, safePrefix Syscall.outputMachine {post} count {start} := by',
+        f'  exact eventually_safe_prefixes (put_char_complete_loaded {arguments})',
+        'theorem put_char_witness_loaded', *parameters,
+        f'    : ∃ final, {post} final := by',
+        f'  exact Syscall.output_eventually_witness _ _ (put_char_complete_loaded {arguments})',
+        'theorem put_char_refines_loaded', *parameters,
+        '    (final : WorldState Syscall.ProcessWorld)',
+        f'    (result : {post} final) (live : final.world.status=none)',
+        '    : ∃ pending : ByteArray, pending.size ≤ 65536 ∧',
+        f'        Mem.loadInt final.cpu.data.dmem ({base}+2121184).toBitVec 8=some (pending.size : Int) ∧',
+        f'        BytesAt final.cpu.data.dmem ({base}+2121216).toBitVec pending.toList ∧',
+        '        (Mochi.Disk.R2.Read.put ⟨#[d.regs.rdi.toUInt8]⟩).run (initial.stdout++payload)=',
+        '          (Except.ok (),final.world.output.stdout++pending) := by',
+        f'  exact (Syscall.put_char_result_refines owned d {base} stop initial payload d.regs.rdi.toUInt8 final result live).2.2',
+        'theorem put_char_frame_loaded', *parameters,
+        '    (final : WorldState Syscall.ProcessWorld)',
+        f'    (result : {post} final) (live : final.world.status=none)',
+        '    : (∃ value : UInt8, ByteReturn owned d value final.cpu) ∧ final.cpu.data.zmms=d.zmms := by',
+        f'  exact Syscall.put_char_result_frame owned d {base} stop initial payload d.regs.rdi.toUInt8 final result live',
+    ]
+    changed = list(data[offset:offset+118])
+    changed[115] ^= 1
+    lines += [
+        f"theorem put_char_reject_symbol : locateSymbol image {name} {hint['symtab']} 0 {hint['load']}=none := by decide",
+        f"theorem put_char_reject_load : locateSymbol image {name} {hint['symtab']} {hint['symbol']} {program_count}=none := by decide",
+        f'theorem put_char_reject_byte : image.slice {offset} 118 ≠ {changed} := by decide',
+    ]
+    return lines
+
+
 def flush_certificate_lines(hint, program_count, data):
     placement = hint['placement']
     offset, address, length, _, text_offset, text_address, text_size, *_ = placement
@@ -810,7 +901,7 @@ def main():
     image = args.elf.resolve()
     data = image.read_bytes()
     symbols = [symbol for symbol, _, _ in SYMBOLS.values()] + [
-        "memcpy", "memset", "rows", "need_count", "parse_u64.part.0", "line_of", "flush_out"]
+        "memcpy", "memset", "rows", "need_count", "parse_u64.part.0", "line_of", "flush_out", "put_ch"]
     hints, program_count = search_hints(data, symbols)
     lines = [
         "import MochiMread", "import MochiMmap.ElfText", "import MochiMmap.Safety", "",
@@ -832,6 +923,7 @@ def main():
     lines += parse_certificate_lines(hints["parse_u64.part.0"], program_count, data)
     lines += line_certificate_lines(hints, program_count, data)
     lines += flush_certificate_lines(hints["flush_out"], program_count, data)
+    lines += put_char_certificate_lines(hints["put_ch"], program_count, data)
     lines += ["end Mochi.Machine.Mread.Artifact", ""]
     lines += ["#print axioms Mochi.Machine.Mread.Artifact." + name for name in REPORTS]
     args.output.write_text("\n".join(lines) + "\n")

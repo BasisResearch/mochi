@@ -1,4 +1,5 @@
 import Mochi.Remote.CkptClone
+import Mochi.Remote.WsNewB
 import Mochi.Impl.Encode
 
 /-!
@@ -96,8 +97,13 @@ structure CkptB where
   /-- Each key the head holds, with its lines (`none`: conflicted). A key not
   listed reads as the empty document, which is what the head gives there. -/
   docs : List (Path × Option Lines.Doc)
-  /-- The texts main uses. -/
-  texts : List (Nat × Option Bytes)
+  /-- The texts, as the arrays the store holds. **Not `Bytes`**: a `List UInt8`
+  per text is what makes a client hold the whole payload as cons cells -- on a
+  production copy 69 MB of checkpoint decoded to 1.79 GB resident, measured --
+  and a byte list is built per text whether or not any query asks for it. The
+  array is cut out of the received buffer (`BCodec.barr`, `ByteArray.extract`)
+  and `toCkpt` converts one text when a query reads it. -/
+  texts : List (Nat × Option ByteArray)
   /-- Per committed change, its object's hash as the store's `objs` keys it. -/
   hashes : List (ChangeId × Option Hash)
   deriving Inhabited
@@ -105,7 +111,7 @@ structure CkptB where
 def docC : Codec (Path × Option Lines.Doc) :=
   Codec.prod pathC (Codec.option (Codec.list Codec.nat))
 
-def textC : Codec (Nat × Option Bytes) := Codec.prod Codec.nat (Codec.option Codec.bytes)
+def textC : Codec (Nat × Option ByteArray) := Codec.prod Codec.nat (Codec.option Codec.barr)
 
 def hashC : Codec (ChangeId × Option Hash) := Codec.prod Codec.nat (Codec.option Codec.bytes)
 
@@ -133,7 +139,7 @@ def ckptBOf (st : FState) : CkptB :=
     main := st.main.toList
     tree := (st.head.get treePath).treeOps.toList
     docs := tab st.head.keys fun p => FL.flatten st.env (st.head.get p).asLines
-    texts := tab st.texts.keys fun x => st.texts[x]?.map (·.toList)
+    texts := tab st.texts.keys fun x => st.texts[x]?
     hashes := tab st.changes.keys fun i => (st.changes[i]?).map fun o => objHash (cobjC.enc o) }
 
 /-- The checkpoint a client rebuilds from what it received. -/
@@ -142,7 +148,7 @@ def toCkpt (b : CkptB) : Ckpt :=
     main := b.main
     doc := fun f => lookupD b.docs (some []) (fileKey f)
     tree := b.tree
-    text := lookupD b.texts none
+    text := fun x => (lookupD b.texts none x).map (·.toList)
     hashes := lookupD b.hashes none }
 
 /-! ## That it is the same checkpoint
@@ -176,7 +182,8 @@ theorem toCkpt_ckptBOf (st : FState) : toCkpt (ckptBOf st) = checkpointOf st := 
   · funext f
     exact lookupD_tab _ _ _ _ (head_doc_off st f)
   · funext x
-    exact lookupD_tab _ _ _ _ fun h => by rw [getElem?_off st.texts h]; rfl
+    exact congrArg (Option.map ByteArray.toList)
+      (lookupD_tab _ _ _ _ fun h => by rw [getElem?_off st.texts h])
   · funext i
     exact lookupD_tab _ _ _ _ fun h => by rw [getElem?_off st.changes h]; rfl
 
@@ -192,5 +199,129 @@ theorem ckptB_observes (st : FState) (b : CkptB)
   cases Option.some.inj hb
   rw [toCkpt_ckptBOf]
   exact ckpt_observes st fetch hf q
+
+/-! ## The files a checkpoint clone writes
+
+A clone has to put main on disk. The bytes are taken from the wire form
+directly, so a text stays the array it arrived as: `(toCkpt b).text` converts one
+text to a list when a query reads it, and the file writer never asks it to.
+-/
+
+theorem mapM_map_opt {α β γ : Type} (g : α → Option β) (h : β → γ) : ∀ l : List α,
+    (l.mapM fun x => (g x).map h) = (l.mapM g).map (List.map h)
+  | [] => rfl
+  | x :: l => by
+    simp only [List.mapM_cons, mapM_map_opt g h l]
+    cases g x <;> cases l.mapM g <;> rfl
+
+/-- Each live file's path and bytes (`none`: conflicted, or a line with no
+text), joined as one array per file. -/
+def ckptFilesB (b : CkptB) : List (List String × Option ByteArray) :=
+  ((Repo.files (srcOfCkpt (toCkpt b) (fun _ => none))).getD []).map fun x =>
+    (x.2, ((toCkpt b).doc x.1).bind fun d =>
+      (d.mapM fun i => lookupD b.texts none i).map WsNewB.joinB)
+
+/-- A file's bytes do not depend on the history: `Views.raws` reads the tree,
+each live key's doc and the texts, and never `src.store`. -/
+theorem raws_indep (ck : Ckpt) (f g : ChangeId → Option (Change R)) :
+    Views.raws (srcOfCkpt ck f) = Views.raws (srcOfCkpt ck g) := rfl
+
+/-- One file's bytes from the wire form are the bytes the rebuilt checkpoint
+gives: the array join, read as a list, is `joinLines` of the texts as lists. -/
+theorem ckptFileBytes (st : FState) (f : Nat) :
+    (((checkpointOf st).doc f).bind (fun d =>
+        (d.mapM fun i => lookupD (ckptBOf st).texts none i).map WsNewB.joinB)).map
+        ByteArray.toList
+      = Views.rawOf (srcOfCkpt (checkpointOf st) (fun _ => none)) f := by
+  have ht : (checkpointOf st).text
+      = fun i => (lookupD (ckptBOf st).texts none i).map ByteArray.toList := by
+    rw [← toCkpt_ckptBOf]; rfl
+  simp only [Views.rawOf, srcOfCkpt, ht]
+  cases hd : (checkpointOf st).doc f with
+  | none => rfl
+  | some d =>
+    simp only [Option.bind_some, mapM_map_opt]
+    cases hm : List.mapM (lookupD (ckptBOf st).texts none) d with
+    | none => simp [hm]
+    | some ls => simp [hm, WsNewB.joinB_toList]
+
+/-! ### The same lookup as a map
+
+`lookupD` is `List.lookup`, which is what the proofs above are stated about and
+what makes them short. It is also the clone's inner loop: a production copy
+carries 708,180 texts, and looking each of main's 308,441 line ids up in that list
+took **343 s** of a 343 s clone. `mapD` is the same lookup as a hash map -- first
+entry winning, which is `List.lookup`'s own rule, so the two agree on every key
+whatever the list holds and no distinctness assumption is needed. -/
+
+/-- Insert unless the key is already there, so the first entry wins. -/
+def insFirst {β : Type} (m : Std.HashMap Nat β) (p : Nat × β) : Std.HashMap Nat β :=
+  if m.contains p.1 then m else m.insert p.1 p.2
+
+def mapD {β : Type} (l : List (Nat × β)) : Std.HashMap Nat β := l.foldl insFirst {}
+
+theorem foldl_insFirst {β : Type} : ∀ (l : List (Nat × β)) (m : Std.HashMap Nat β) (k : Nat),
+    (l.foldl insFirst m)[k]? = (m[k]?).or (l.lookup k)
+  | [], m, k => by simp [List.lookup]
+  | p :: l, m, k => by
+    rw [List.foldl_cons, foldl_insFirst l (insFirst m p) k]
+    by_cases h : k = p.1
+    · by_cases hc : m.contains p.1
+      · have hs : (m[p.1]?).isSome = true := by
+          rw [← Std.HashMap.contains_eq_isSome_getElem?]; exact hc
+        obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp hs
+        simp [insFirst, hc, List.lookup, h, hv]
+      · have hn : m[p.1]? = none := by
+          have : (m[p.1]?).isSome = false := by
+            rw [← Std.HashMap.contains_eq_isSome_getElem?]; simpa using hc
+          exact Option.not_isSome_iff_eq_none.mp (by simp [this])
+        simp [insFirst, hc, List.lookup, h, hn, Std.HashMap.getElem?_insert]
+    · have hb : (k == p.1) = false := beq_eq_false_iff_ne.mpr h
+      have : (insFirst m p)[k]? = m[k]? := by
+        unfold insFirst
+        split
+        · rfl
+        · rw [Std.HashMap.getElem?_insert]; simp [Ne.symm h]
+      rw [this]
+      simp only [List.lookup, hb]
+
+/-- **The map answers what the list answers**, at every key. -/
+theorem mapD_get {β : Type} (l : List (Nat × β)) (k : Nat) : (mapD l)[k]? = l.lookup k := by
+  unfold mapD
+  rw [foldl_insFirst l {} k]
+  simp
+
+/-- `lookupD` read through the map. -/
+def lookupM {β : Type} (m : Std.HashMap Nat β) (d : β) (k : Nat) : β := (m[k]?).getD d
+
+theorem lookupM_mapD {β : Type} (l : List (Nat × β)) (d : β) (k : Nat) :
+    lookupM (mapD l) d k = lookupD l d k := by
+  unfold lookupM lookupD; rw [mapD_get]
+
+/-- `ckptFilesB` with the texts looked up in a map: what the clone runs. -/
+def ckptFilesM (b : CkptB) : List (List String × Option ByteArray) :=
+  let T := mapD b.texts
+  ((Repo.files (srcOfCkpt (toCkpt b) (fun _ => none))).getD []).map fun x =>
+    (x.2, ((toCkpt b).doc x.1).bind fun d =>
+      (d.mapM fun i => lookupM T none i).map WsNewB.joinB)
+
+/-- **and it writes the same files.** -/
+theorem ckptFilesM_eq (b : CkptB) : ckptFilesM b = ckptFilesB b := by
+  unfold ckptFilesM ckptFilesB
+  simp only [lookupM_mapD]
+
+/-- **The files a checkpoint clone writes are main's bytes** -- the bytes
+`mochi forge raws` gives for the server's own state, file for file. -/
+theorem ckptFilesB_eq (st : FState) :
+    (ckptFilesB (ckptBOf st)).map (fun x => (x.1, x.2.map ByteArray.toList))
+      = Views.raws (Thin.srcOfT st) := by
+  rw [← srcOfCkpt_eq st _ (fun i => rfl), raws_indep _ _ (fun _ => none)]
+  unfold ckptFilesB Views.raws
+  rw [toCkpt_ckptBOf]
+  simp only [List.map_map, Function.comp_def]
+  apply List.map_congr_left
+  intro x _
+  show (x.2, _) = (x.2, _)
+  rw [ckptFileBytes st x.1]
 
 end Mochi.Remote.CkptClone

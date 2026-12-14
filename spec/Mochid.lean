@@ -36,6 +36,7 @@ import Mochi.Foot.RequestHeads
 import Mochi.Foot.RefreshFramed
 import Mochi.Foot.PackedColumns
 import Mochi.Foot.RunColumns
+import Mochi.Foot.FlatBootKeys
 import Mochi.Foot.LandTable
 import Mochi.Foot.UntouchedPlan
 import Mochi.Foot.CheckoutPrefix
@@ -45,6 +46,7 @@ import Mochi.Remote.Daemon
 import Mochi.Remote.BootT
 import Mochi.Remote.BootArrays
 import Mochi.Remote.HotPlan
+import Mochi.Hot.BootAnc
 import Mochi.Hot.Gate
 import Mochi.Hot.RefreshH
 import Mochi.Hot.PlanT
@@ -87,6 +89,7 @@ import Mochi.Remote.Bundle
 import Mochi.Remote.Raws
 import Mochi.Remote.HeadCkW
 import Mochi.Remote.HeadCkS
+import Mochi.Remote.CkptServe
 import Mochi.Remote.PlanTab
 import Mochi.Remote.PlanTabI
 import Mochi.Remote.ResolveC
@@ -387,6 +390,9 @@ structure Daemon where
   rix : IO.Ref (Option Rix.Rix)
   /-- each live file's flattened lines, for the last snapshot a read used (`Remote.Flat`) -/
   flat : IO.Ref (Option Flat.Flat)
+  /-- the checkpoint's two expensive parts, for the last snapshot a clone used
+  (`CkptClone.Parts`) -/
+  ckpt : IO.Ref (Option CkptClone.Parts)
   /-- the writers of each key, for the last snapshot a blame used (`Flat.Bix`) -/
   bix : IO.Ref (Option Flat.Bix)
   /-- each key's writers with their ops grouped by key, for the last snapshot a search used (`Flat.BixG`) -/
@@ -631,7 +637,14 @@ def rowsFor (d : Daemon) (S : SnapT) (replay : Bool) : IO (Option (List (ChangeI
   if !ext && !replay then return none
   let t0 ← IO.monoMsNow
   let rss0 := (← residentBytes).getD 0
-  let load := fun (_ : Unit) => match Mochi.Impl.Agent.loadRowsHashB S.bytes S.l with
+  -- The cheap loader: it reads each landing's flag rows from the ancestors the
+  -- replay has already built instead of folding the store order once per
+  -- landing (C27-R-loadedboot-998, where that fold is about 52 ms a landing on
+  -- a 16,894-change store). `loadRowsAncB_eq_hash` gives `loadRowsHashB`'s rows
+  -- from a certified state, and this is past `gateOn`, whose `hotGate` is
+  -- `ordOK st && ...`; the remaining facts come from the state's invariant the
+  -- same way `basisTab`'s premises do.
+  let load := fun (_ : Unit) => match Mochi.Impl.Agent.loadRowsAncB S.bytes S.l with
     | .ok (_, rows) => (rows, "loaded")
     | .error _ => (bootRows (Mochi.Impl.Agent.storeOf st) M, "replayed")
   let (rows, how) := match kept with
@@ -1375,6 +1388,20 @@ def flatFor (d : Daemon) (S : SnapT) : IO Flat.Flat := do
     d.flat.set (some fl)
     return fl
 
+/-- The checkpoint's two expensive parts for snapshot `S`, kept as `flatFor` keeps the
+lines: hashing every change and flattening every head key are 18.7 s and 3.2 s of a
+Cove-sized reply and depend only on store state, so a clone of an unchanged store pays
+neither (`CkptClone.ckptBodyOn_eq`: the kept parts build the body the proofs are about). -/
+def ckptFor (d : Daemon) (S : SnapT) : IO CkptClone.Parts := do
+  match S.st with
+  | .error _ => return ⟨0, 0, [], []⟩
+  | .ok st =>
+    if let some p ← d.ckpt.get then
+      if p.fits st then return p
+    let p := CkptClone.Parts.of st
+    d.ckpt.set (some p)
+    return p
+
 /-- The writers index for snapshot `S` (`Flat.readBl_eq`), kept as `flatFor` keeps the lines. -/
 def bixFor (d : Daemon) (S : SnapT) : IO Flat.Bix := do
   match S.st with
@@ -1758,6 +1785,35 @@ def handle (d : Daemon) (paths : CliPaths) (c : TCP.Socket.Client) : IO Unit := 
         sendCloseB c (HeadCk.ckReplyB S.hollow fl)
         endReq d rid "/api/headck" "answered"
         return
+      if CkptClone.isCkptGet h then
+        -- a checkpoint clone: the commitment the server claims, then the checkpoint
+        -- (`CkptClone.ckptBody_ok`; `ckptBody_accepted`: what the client accepts from it
+        -- IS `checkpointOf` of this state). Loaded mode only -- the footprint path below
+        -- does not route it, so in mapped mode it is an unknown route rather than a wrong
+        -- answer (C27-R-rix is mochid2's).
+        let some S ← d.snap.get | refuseBusy d c "http" h.target "store-not-loaded" "the store is not loaded yet\n" (since := t0)
+        let rid ← beginReq d "ckpt" true
+        sendCloseB c (CkptClone.ckptReplyB S.st (← ckptFor d S))
+        endReq d rid "/api/ckpt" "answered"
+        return
+      if CkptClone.isCkptLog h then
+        -- the store's log, for `mochi fetch-history` (`CkptClone.logReplyB_body`): with the
+        -- objects it fetched by id, that is the two files a store is.
+        let some S ← d.snap.get | refuseBusy d c "http" h.target "store-not-loaded" "the store is not loaded yet\n" (since := t0)
+        let rid ← beginReq d "ckptlog" true
+        sendCloseB c (CkptClone.logReplyB S.l)
+        endReq d rid "/api/ckpt/log" "answered"
+        return
+      if let some i := CkptClone.parseObj h then
+        -- one change's object by id: a checkpoint client's fetch oracle, serving exactly
+        -- the bytes the checkpoint commits to (`CkptClone.objBody_bytes`), so a fetch over
+        -- this route satisfies `FetchAgrees` (`served_fetch_agrees`) and hence answers every
+        -- query as this daemon does (`ckpt_observes`).
+        let some S ← d.snap.get | refuseBusy d c "http" h.target "store-not-loaded" "the store is not loaded yet\n" (since := t0)
+        let rid ← beginReq d "ckptobj" true
+        sendCloseB c (CkptClone.objReplyB S.st i)
+        endReq d rid "/api/ckpt/obj" "answered"
+        return
       -- the body is decoded in place (`IntakeB.reqOfB_eq`: `Http.reqOf (Http.route h body)`'s
       -- request); the route keeps the body's version byte, all a reply reads (`renderB_take`)
       let rt := routeB h body
@@ -2017,6 +2073,7 @@ def serve (args : List String) : IO UInt32 := do
   let active ← IO.mkRef ({} : Std.HashMap Nat ReqRec)
   let rix ← IO.mkRef (none : Option Rix.Rix)
   let flat ← IO.mkRef (none : Option Flat.Flat)
+  let ckpt ← IO.mkRef (none : Option CkptClone.Parts)
   let bix ← IO.mkRef (none : Option Flat.Bix)
   let bixg ← IO.mkRef (none : Option Flat.BixG)
   let flags ← IO.mkRef (none : Option FlagsKept)
@@ -2041,7 +2098,7 @@ def serve (args : List String) : IO UInt32 := do
   let planMemo := fun memo rows kept tab now req S =>
     Mochi.Remote.ReplanViewsLoaded.guardedU memo prov rows kept tab now req S
   let keepMemo := !args.contains "--no-replan-reuse"
-  let d : Daemon := { repairRefusals, L := limitsOf args, tok := tok, load, snap, jobs, attempts, child, pub, nextGen, rowsAt, rowsM, nextAttempt, pool, running, plan, planMemo, keepMemo, reading, nextId, active, rix, flat, bix, bixg, prov, flags, kept, tab, writeLane }
+  let d : Daemon := { repairRefusals, L := limitsOf args, tok := tok, load, snap, jobs, attempts, child, pub, nextGen, rowsAt, rowsM, nextAttempt, pool, running, plan, planMemo, keepMemo, reading, nextId, active, rix, flat, ckpt, bix, bixg, prov, flags, kept, tab, writeLane }
   let bootStart ← IO.monoMsNow
   let _ ← IO.asTask (prio := .dedicated) do
     let (initial, rows) ← bootRowsFromFiles d.prov (bootRowsMax args)
@@ -2252,9 +2309,9 @@ def prepareFootprint (ob lb : ByteArray) (scanLocs : List (Mochi.Impl.Cli.Hash �
   let xm ← Mochi.Disk.Mmap.open s!"{dir}/index"
   let get := Mochi.Disk.changeAtMS om xm
   let order := small.storeOrder.toList
-  let W := order.foldr (footprintWriterStep get) {}
+  let W := order.foldr (Mochi.Foot.writerStepGrouped get) {}
   footprintPhase "after writer map"
-  let (kc,kb,wi,wc) := Mochi.Disk.writersTabsF W 4096
+  let (kc,kb,wi,wc) := Mochi.Foot.writersTabsShared W 4096
   footprintPhase "after writer cells"
   for (name,bytes) in [("kc",Mochi.Disk.encTM Mochi.Disk.tabMagic kc),
       ("kb",kb.toByteArray),("wi",Mochi.Disk.encIx wi),
@@ -2600,7 +2657,7 @@ partial def workerFoot (d : Daemon) (f : FootRuntime) (F : FootOps)
     let rows ← rowsFoot d S
     let previous := ((← f.pub.get).map (·.flat)).getD f.flat
     let flat := match S.rd with
-      | .ok D => Mochi.Foot.advanceFlatRd f.keys D.reads previous
+      | .ok D => Mochi.Foot.advanceFlatKeys f.keys D.reads previous
       | .error _ => previous
     f.pub.set (some ⟨S,rows,flat⟩)
     workerFoot d f F k cur
@@ -2609,7 +2666,7 @@ partial def workerFoot (d : Daemon) (f : FootRuntime) (F : FootOps)
     let rows ← rowsFoot d S
     let previous := ((← f.pub.get).map (·.flat)).getD f.flat
     let flat := match S.rd with
-      | .ok D => Mochi.Foot.advanceFlatRd f.keys D.reads previous
+      | .ok D => Mochi.Foot.advanceFlatKeys f.keys D.reads previous
       | .error _ => previous
     f.pub.set (some ⟨S,rows,flat⟩)
     if let some job := cur then job.answer.resolve (renderB job.rt (← repairReply d job p))
@@ -2865,6 +2922,7 @@ def newFootDaemon (args : List String) : IO Daemon := do
   let active ← IO.mkRef ({} : Std.HashMap Nat ReqRec)
   let rix ← IO.mkRef (none : Option Rix.Rix)
   let flat ← IO.mkRef (none : Option Flat.Flat)
+  let ckpt ← IO.mkRef (none : Option CkptClone.Parts)
   let bix ← IO.mkRef (none : Option Flat.Bix)
   let bixg ← IO.mkRef (none : Option Flat.BixG)
   let flags ← IO.mkRef (none : Option FlagsKept)
@@ -2889,7 +2947,7 @@ def newFootDaemon (args : List String) : IO Daemon := do
   let planMemo := fun memo rows kept tab now req S =>
     Mochi.Remote.ReplanViews.guarded memo prov rows kept tab now req S
   let keepMemo := !args.contains "--no-replan-reuse"
-  let d : Daemon := { repairRefusals, L := limitsOf args, tok := tok, load, snap, jobs, attempts, child, pub, nextGen, rowsAt, rowsM, nextAttempt, pool, running, plan, planMemo, keepMemo, reading, nextId, active, rix, flat, bix, bixg, prov, flags, kept, tab, writeLane }
+  let d : Daemon := { repairRefusals, L := limitsOf args, tok := tok, load, snap, jobs, attempts, child, pub, nextGen, rowsAt, rowsM, nextAttempt, pool, running, plan, planMemo, keepMemo, reading, nextId, active, rix, flat, ckpt, bix, bixg, prov, flags, kept, tab, writeLane }
   return {d with L := limitsForPool args (← pool.get)}
 
 /-- Opt-in mapped daemon. Recovery precedes every mapping, and the store

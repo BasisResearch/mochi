@@ -616,9 +616,19 @@ theorem loadRowsAncB_eq (ob lb : ByteArray) {st : FState} {rows : List (ChangeId
     simp only [hoe] at h
     exact absurd h (by simp)
 
+/-- The same against the loader the daemon uses when it builds the flags table
+on first use. The two canonical loaders are already bridged to `loadRows`, so
+the certificate carries across. -/
+theorem loadRowsAncB_eq_hash (ob lb : ByteArray) {st : FState} {rows : List (ChangeId × List Flag)}
+    (h : loadRowsAncB ob lb = .ok (st, rows)) (A : AncOrd st) :
+    loadRowsHashB ob lb = .ok (st, rows) := by
+  rw [loadRowsHashB_eq_B, loadRowsB_eq, ← loadRowsTreeB_eq_loadRows]
+  exact loadRowsAncB_eq ob lb h A
+
 end Mochi.Impl.Agent
 
 #print axioms Mochi.Impl.Agent.loadRowsAncB_eq
+#print axioms Mochi.Impl.Agent.loadRowsAncB_eq_hash
 #print axioms Mochi.Impl.Agent.ancOrd_past
 #print axioms Mochi.Impl.Agent.AncOrd.of_grown
 #print axioms Mochi.Impl.Agent.bootTreeStepA_eq_land

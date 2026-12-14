@@ -1,0 +1,143 @@
+import Mochi.Remote.CkptServe
+import Mochi.Impl.Fast.LoadB
+
+/-! C27-R-clone-ckpt: the checkpoint a clone receives, sized and timed on a store.
+
+Diagnostic only, not part of either executable. Every size is read off a forced
+`ByteArray`, and the clock is read AFTER forcing: a term bound in a `let` is a
+thunk, so timing it before it is consumed reports 0 ms whatever it costs.
+
+Usage: ckptprof DIR  (DIR holding .mochi/objects and .mochi/log)
+-/
+
+open Mochi Mochi.Impl Mochi.Impl.Cli Mochi.Impl.Fast Mochi.Remote.CkptClone
+
+/-- Peak resident set, as the kernel has it. -/
+def peakKB : IO String := do
+  let s ← IO.FS.readFile "/proc/self/status"
+  let l := (s.splitOn "\n").find? (·.startsWith "VmHWM")
+  return ((l.getD "VmHWM: ?").splitOn ":").getLast!.trimAscii.toString
+
+/-- Time a `ByteArray`, forced *inside* the clocked region. `IO.lazyPure` is what
+makes that certain: a pure `let` is strict but the compiler may still hoist it out
+of the `do` block, and then the reading is 0 ms whatever the term costs (the third
+trap on this item). -/
+def sized (name : String) (f : Unit → ByteArray) : IO Nat := do
+  let t ← IO.monoMsNow
+  let arr ← IO.lazyPure f
+  let n ← IO.lazyPure fun _ => arr.size
+  let d := (← IO.monoMsNow) - t
+  IO.println s!"{name}: {n} bytes, {d} ms"
+  (← IO.getStdout).flush
+  return n
+
+/-- The client's side: decode a received checkpoint, rebuild it, and check the
+commitment. This is what `clone --checkpoint` pays on top of the transfer. -/
+def decodeMode (file : String) : IO Unit := do
+  let body ← IO.FS.readBinFile file
+  IO.println s!"received: {body.size} bytes"
+  (← IO.getStdout).flush
+  let t0 ← IO.monoMsNow
+  let some (claimed, b) ← IO.lazyPure fun _ => bodyB.decode body
+    | throw (IO.userError "the body does not decode")
+  let counts ← IO.lazyPure fun _ => (b.docs.length, b.texts.length, b.hashes.length, b.tree.length)
+  IO.println s!"decode: {(← IO.monoMsNow)-t0} ms docs={counts.1} texts={counts.2.1} hashes={counts.2.2.1} tree={counts.2.2.2}"
+  (← IO.getStdout).flush
+  IO.println s!"peak rss after decode (spines only -- `decode` forces to WHNF, so each
+  text's own bytes are still unread): {← peakKB}"
+  (← IO.getStdout).flush
+  let t2 ← IO.monoMsNow
+  let bytes ← IO.lazyPure fun _ =>
+    b.texts.foldl (fun n x => n + (x.2.getD ByteArray.empty).toList.length) 0
+      + b.docs.foldl (fun n x => n + (x.2.getD []).length) 0
+  IO.println s!"materialise every text as a list and every doc: {(← IO.monoMsNow)-t2} ms ({bytes} line bytes + ids)"
+  IO.println s!"peak rss materialised: {← peakKB}"
+  (← IO.getStdout).flush
+  let t1 ← IO.monoMsNow
+  let ck ← IO.lazyPure fun _ => toCkpt b
+  let acc ← IO.lazyPure fun _ => (acceptCkpt ck claimed).isOk
+  IO.println s!"accept (recompute the commitment): {(← IO.monoMsNow)-t1} ms accepted={acc}"
+  IO.println s!"peak rss: {← peakKB}"
+
+/-- Time one phase, forced inside the clocked region. -/
+def phase {α : Type} (name : String) (f : Unit → α) (size : α → Nat) : IO α := do
+  let t ← IO.monoMsNow
+  let a ← IO.lazyPure f
+  let n ← IO.lazyPure fun _ => size a
+  IO.println s!"{name}: {(← IO.monoMsNow)-t} ms ({n})"
+  (← IO.getStdout).flush
+  return a
+
+/-- The server's reply, phase by phase: which term of `ckptBOf` costs what. Each
+phase is built from `st` alone, so no phase is paid before its clock starts and
+none is shared with another (the compiler shares a repeated expression with the
+`let` it came from; that is why each one is written out). -/
+def phasesMode (dir : String) : IO Unit := do
+  let ob ← IO.FS.readBinFile (dir ++ "/.mochi/objects")
+  let lb ← IO.FS.readBinFile (dir ++ "/.mochi/log")
+  IO.println s!"store: objects={ob.size} log={lb.size}"
+  (← IO.getStdout).flush
+  let t0 ← IO.monoMsNow
+  let st ← match FState.loadB ob lb with
+    | Except.ok st => pure st
+    | Except.error e => throw (IO.userError e)
+  let _ ← IO.lazyPure fun _ => st.changes.size
+  IO.println s!"load: {(← IO.monoMsNow)-t0} ms changes={st.changes.size} texts={st.texts.size} headKeys={st.head.size}"
+  (← IO.getStdout).flush
+  let _ ← phase "  tree" (fun _ => (st.head.get treePath).treeOps.toList) List.length
+  let _ ← phase "  docs (flatten every head key)"
+    (fun _ => tab st.head.keys fun p => FL.flatten st.env (st.head.get p).asLines) List.length
+  let _ ← phase "  texts (tabulate the text table)"
+    (fun _ => tab st.texts.keys fun x => st.texts[x]?) List.length
+  let _ ← phase "  hashes, as landed: objHash (cobjC.enc o) per change"
+    (fun _ => tab st.changes.keys fun i => (st.changes[i]?).map fun o => objHash (cobjC.enc o))
+    List.length
+  let _ ← phase "  hashes, through the array codec: objHashB (cobjB.enc o)"
+    (fun _ => tab st.changes.keys fun i => (st.changes[i]?).map fun o =>
+      objHashB (cobjB.enc o (ByteArray.emptyWithCapacity 4096)))
+    List.length
+  let _ ← phase "  commitment, as landed (contentHash: hashes the history again)"
+    (fun _ => contentHash (checkpointOf st)) List.length
+  let _ ← phase "whole reply body, as landed (ckptBody)" (fun _ => ckptBody st) ByteArray.size
+  let _ ← phase "whole reply body, hashed once (ckptBodyF)" (fun _ => ckptBodyF st) ByteArray.size
+  let parts ← phase "  the kept parts (Parts.of: hashes + docs)"
+    (fun _ => Parts.of st) (fun p => p.hashes.length + p.docs.length)
+  let _ ← phase "whole reply body from kept parts (ckptBodyOn)"
+    (fun _ => ckptBodyOn st parts.hashes parts.docs) ByteArray.size
+  let _ ← phase "whole reply body from kept parts, again (a second clone)"
+    (fun _ => ckptBodyOn st parts.hashes parts.docs) ByteArray.size
+  IO.println s!"peak rss: {← peakKB}"
+
+def main (args : List String) : IO Unit := do
+  if let ["--decode", f] := args then return ← decodeMode f
+  if let ["--phases", d] := args then return ← phasesMode d
+  let dir := args.headD "."
+  let ob ← IO.FS.readBinFile (dir ++ "/.mochi/objects")
+  let lb ← IO.FS.readBinFile (dir ++ "/.mochi/log")
+  IO.println s!"store: objects={ob.size} log={lb.size}"
+  (← IO.getStdout).flush
+  let t0 ← IO.monoMsNow
+  let st ← match FState.loadB ob lb with
+    | Except.ok st => pure st
+    | Except.error e => throw (IO.userError e)
+  let nc := st.changes.size
+  IO.println s!"load: {(← IO.monoMsNow)-t0} ms changes={nc} texts={st.texts.size} headKeys={st.head.size} main={st.main.size} order={st.storeOrder.size}"
+  (← IO.getStdout).flush
+  let t1 ← IO.monoMsNow
+  let b ← IO.lazyPure fun _ => ckptBOf st
+  let counts ← IO.lazyPure fun _ => (b.docs.length, b.texts.length, b.hashes.length, b.tree.length)
+  IO.println s!"ckptBOf: {(← IO.monoMsNow)-t1} ms docs={counts.1} texts={counts.2.1} hashes={counts.2.2.1} tree={counts.2.2.2}"
+  (← IO.getStdout).flush
+  let e (n : Nat) := ByteArray.emptyWithCapacity n
+  let _ ← sized "  order" fun _ => (BCodec.list BCodec.nat).enc b.order (e 16)
+  let _ ← sized "  main" fun _ => (BCodec.list BCodec.nat).enc b.main (e 16)
+  let _ ← sized "  tree" fun _ => (BCodec.list Mochi.Remote.HeadCk.topB).enc b.tree (e 16)
+  let _ ← sized "  docs" fun _ => (BCodec.list docB).enc b.docs (e 16)
+  let _ ← sized "  texts" fun _ => (BCodec.list textB).enc b.texts (e 16)
+  let _ ← sized "  hashes" fun _ => (BCodec.list hashB).enc b.hashes (e 16)
+  let total ← sized "ckptBody (whole reply body)" fun _ => ckptBody st
+  IO.println s!"ratio: objects/checkpoint = {ob.size * 100 / total}%  (over 100% means the checkpoint is smaller)"
+  IO.println s!"peak rss: {← peakKB}"
+  if let [_, out] := args then
+    IO.FS.writeBinFile out (ckptBody st)
+    IO.println s!"wrote {out}"

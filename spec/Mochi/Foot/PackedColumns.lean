@@ -1,4 +1,5 @@
 import Mochi.Foot.CompactDisk
+import Mochi.Foot.GroupedOps
 
 /-! Parallel arrays retain the same packed operations and stamps without one
 heap record per slot. The builders and readers equal the existing ones for

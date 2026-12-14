@@ -149,6 +149,11 @@ lean_exe landcost where
   root := `LandCost
   moreLinkObjs := #[mochiFs]
 
+/-- C27-R-clone-ckpt: the checkpoint a clone receives, sized and timed on a store
+(`CkptProf.lean`). Reads only; not shipped (TCB.md, test drivers). -/
+lean_exe ckptprof where
+  root := `CkptProf
+
 /-- The Cove link's model, statements and proofs (`docs/link-protocol.md`).
 Not imported by `Mochi`: the link is its own program. `lake build MochiLinkSpec`. -/
 lean_lib MochiLinkSpec where

@@ -13,6 +13,7 @@ import Mochi.Forge.CliText
 import Mochi.Impl.Agent.ResolveReads
 import Mochi.Impl.Agent.RunAU
 import Mochi.Remote.HeadCkS
+import Mochi.Remote.CkptServe
 import Mochi.Impl.Fast.CkptB
 import Mochi.Crash.Cli
 import Mochi.Crash.Ckpt
@@ -1390,10 +1391,115 @@ def cloneHead (url dir : String) : IO UInt32 := do
       (← IO.getStdout).putStr s!"conflicted on main (not written): {l}\n"
     return 0
 
+/-- `.mochi/ckpt` of a checkpoint clone: the reply body it received, kept so that
+`mochi fetch-history` can check the history it backfills against the commitment the
+checkpoint carried. -/
+def ckptFile : String := ".mochi/ckpt"
+
+/-- `mochi clone --checkpoint URL [DIR]`: main's content at a checkpoint, with the
+history left on the server (C27-R-clone-ckpt). What the client holds IS what the
+server holds (`CkptClone.toCkpt_ckptBOf`), so once it can fetch it answers every
+query the server does (`ckpt_observes`), and what it writes to disk is main's bytes
+(`CkptClone.ckptFilesB_eq`: `Views.raws`, as `mochi forge raws`). The received
+body is kept whole; `mochi fetch-history` turns the clone into a full store. -/
+def cloneCkpt (url dir : String) : IO UInt32 := do
+  let err ← IO.getStderr
+  let d : System.FilePath := dir
+  if ← pathExistsR (d / mochiDir) then err.putStr s!"error: {dir} already has a store\n"; return 1
+  let made := !(← d.pathExists)
+  IO.FS.createDirAll (d / mochiDir)
+  let fail (m : String) : IO UInt32 := do
+    err.putStr m
+    try IO.FS.removeDirAll (d / mochiDir) catch _ => pure ()
+    if made then try IO.FS.removeDirAll d catch _ => pure ()
+    return 1
+  match ← httpGet (Mochi.Remote.CkptClone.ckptEndpoint url) with
+  | .error e => fail e
+  | .ok body =>
+    let some (claimed, b) := Mochi.Remote.CkptClone.bodyB.decode body
+      | fail "error: refusing the remote's checkpoint: the body does not decode\n"
+    match Mochi.Remote.CkptClone.acceptCkpt (Mochi.Remote.CkptClone.toCkpt b) claimed with
+    | .error m => fail s!"error: {m}"
+    | .ok _ =>
+      let mut written := 0
+      let mut conflicted : List String := []
+      let mut unsafe? : Option String := none
+      for (path, ob) in Mochi.Remote.CkptClone.ckptFilesM b do
+        if !Mochi.Remote.HeadCk.safePath path then
+          unsafe? := some (String.intercalate "/" path)
+          break
+        match ob with
+        | some bytes =>
+          let f := path.foldl (fun (acc : System.FilePath) (c : String) => acc / c) d
+          if let some par := f.parent then IO.FS.createDirAll par
+          IO.FS.writeBinFile f bytes
+          written := written + 1
+        | none => conflicted := String.intercalate "/" path :: conflicted
+      if let some p := unsafe? then
+        return ← fail s!"error: refusing the remote's checkpoint: unsafe path {p}\n"
+      IO.FS.writeBinFile (d / ckptFile) body
+      IO.FS.writeFile (d / Mochi.Remote.remoteFile) (url ++ "\n")
+      (← IO.getStdout).putStr s!"cloned main from {url} at its checkpoint: {written} files, \
+        {b.main.length} changes on main, {body.size} bytes received, history on the remote \
+        (mochi fetch-history for a full store)\n"
+      unless conflicted.isEmpty do
+        (← IO.getStdout).putStr
+          s!"conflicted on main (not written): {String.intercalate ", " conflicted.reverse}\n"
+      return 0
+
 /-- The remote a store was cloned from. -/
 def savedRemote : IO (Option String) := do
   let f : System.FilePath := Mochi.Remote.remoteFile
   if ← pathExistsR f then return some (← retryIntr (IO.FS.readFile f)).trimAscii.toString else return none
+
+/-- `mochi fetch-history`: fetch every change the checkpoint commits to, one object
+at a time through the server's object route, refuse unless replaying them reproduces
+the checkpoint's own commitment (`CkptClone.backfill`, `backfill_refuses_mismatch`),
+and write the store those objects and the server's log make. On success the bytes
+are the server's object for every change the checkpoint covers
+(`CkptClone.fetchHistory_full`), so `pull_eq`'s byte-equality is recoverable, which
+is what makes the weaker default safe.
+
+One request per change is the fetch oracle the proofs are about, and it is honest
+rather than quick: on a Cove-sized history that is 16,894 round trips. A bulk route
+is the obvious next step and needs no new statement -- `backfill` does not care
+where the bytes came from. -/
+def fetchHistory : IO UInt32 := do
+  let err ← IO.getStderr
+  unless ← pathExistsR ckptFile do
+    err.putStr "error: not a checkpoint clone (no .mochi/ckpt); a full store already has its history\n"
+    return 1
+  let some url ← savedRemote
+    | do err.putStr "error: this store does not record the remote it was cloned from\n"; return 1
+  let body ← retryIntr (IO.FS.readBinFile ckptFile)
+  let some (_, b) := Mochi.Remote.CkptClone.bodyB.decode body
+    | do err.putStr "error: .mochi/ckpt does not decode\n"; return 1
+  let ck := Mochi.Remote.CkptClone.toCkpt b
+  let out ← IO.getStdout
+  out.putStr s!"fetching {ck.order.length} changes from {url}\n"
+  out.flush
+  let fetched ← IO.mkRef (Std.HashMap.emptyWithCapacity ck.order.length : Std.HashMap Nat Bytes)
+  for i in ck.order do
+    match ← httpGet (Mochi.Remote.CkptClone.objEndpoint url i) with
+    | .error e => err.putStr e; return 1
+    | .ok o => fetched.modify (·.insert i o.toList)
+  let m ← fetched.get
+  match Mochi.Remote.CkptClone.backfill ck (fun i => m[i]?) with
+  | .error msg => err.putStr s!"error: {msg}"; return 1
+  | .ok objs =>
+    match ← httpGet (Mochi.Remote.CkptClone.logEndpoint url) with
+    | .error e => err.putStr e; return 1
+    | .ok lb =>
+      let ob := Mochi.Remote.CkptClone.objectsFile (objs.map List.toByteArray)
+      -- the same check a pull makes of what it received, before anything is written
+      match Mochi.Remote.PullClientB.checkLoad ob lb with
+      | .error e => err.putStr s!"error: refusing the backfilled history: {e}\n"; return 1
+      | .ok _ =>
+        writeFileR Mochi.Impl.Cli.objFile ob 2
+        writeFileR Mochi.Impl.Cli.logFile lb 2
+        try IO.FS.removeFile ckptFile catch _ => pure ()
+        out.putStr s!"backfilled {objs.length} changes: {ob.size} object bytes, {lb.size} log bytes; this is now a full store\n"
+        return 0
 
 /-- The workspace `mochi` was started in, when it was started inside `ws/NAME`
 (`main` then runs from the store's directory, so `.mochi` there is the store's,
@@ -1427,6 +1533,9 @@ def run (args : List String) : IO UInt32 := do
   | ["clone", "--head", url] => return ← cloneHead url "."
   | ["clone", "--head", url, dir] => return ← cloneHead url dir
   | ["clone", url] => return ← clone url "."
+  | ["clone", "--checkpoint", url] => return ← cloneCkpt url "."
+  | ["clone", "--checkpoint", url, dir] => return ← cloneCkpt url dir
+  | ["fetch-history"] => return ← fetchHistory
   | ["clone", url, dir] => return ← clone url dir
   | "pull" :: rest =>
     unless ← pathExistsR mochiDir do

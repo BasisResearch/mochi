@@ -52,6 +52,7 @@ import MochiMread.FillScalar
 import MochiMread.ReaderEngine
 import MochiMread.ParseCode
 import MochiMread.FlushCode
+import MochiMread.PutCharCode
 import MochiMread.LineCode
 import MochiMread.NeedCountCode
 open Lean Mochi.Machine.Mmap Encoding
@@ -467,6 +468,7 @@ def main (args : List String) : IO Unit := do
     | "mread_parse" => pure Mochi.Machine.Mread.readerParseBytes
     | "mread_line" => pure Mochi.Machine.Mread.readerLineBytes
     | "mread_flush" => pure Mochi.Machine.Mread.Syscall.flushBytes
+    | "mread_put_char" => pure Mochi.Machine.Mread.Syscall.putCharBytes
     | "mread_rows" => pure Mochi.Machine.Mread.readerRowsBytes
     | "error_path" => pure errorPathBytes
     | "no_memory_args" => pure noMemoryArgsBytes
@@ -639,7 +641,7 @@ def main (args : List String) : IO Unit := do
         pure bytes
     | _ => throw (IO.userError s!"unknown symbol {symbol}")
   let rows : Array Row ← IO.ofExcept <| fromJson? (← IO.ofExcept <| Json.parse (← IO.FS.readFile path))
-  if symbol == "mread_flush" then
+  if symbol == "mread_flush" || symbol == "mread_put_char" then
     let mutants ← IO.ofExcept (checkOutputRows bytes rows)
     IO.println s!"{symbol}: {rows.size} objdump boundaries, instruction ASTs and syscall opcodes agree; {mutants} changed branch conditions rejected"
     return

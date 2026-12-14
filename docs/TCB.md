@@ -2306,10 +2306,22 @@ each kernel operation are explicit environment assumptions. The architectural
 entry and native-return adaptation retain buzzsaw's MIT attribution. The Linux
 kernel binary itself remains an environment implementation obligation.
 
+`put_char_complete_world` proves the complete 118-byte `put_ch` helper for
+every buffer length from zero through 65,536. The nonfull path appends the low
+argument byte and updates the full count word in nine instructions. The full
+path flushes every positive partial-write prefix before inserting the character
+and setting count one. Both paths preserve protected RAM, vectors and the
+System V caller frame. Zero and errno replies execute `exit_group(3)` with an
+exact emitted prefix. Every finite CPU/kernel prefix is safe. A returning
+result represents the unchanged `R2.Read.put` action over observed stdout
+followed by the exact pending buffer. Writable disjoint byte/count slots and
+the stated Linux/hardware assumptions remain explicit. `SyscallFetch.lean`
+proves dispatch from just the two current opcode bytes at either syscall site.
+
 The normal Kraken gate compiles the documented raw-syscall static build,
 quotes its whole ELF into Lean, checks symbol placements and bytes, and proves
 loaded-memory completion, safety and result witnesses for those paths.
-It requires 619 standard-axiom library reports and 112 ELF reports, plus independent
+It requires 700 standard-axiom library reports and 123 ELF reports, plus independent
 objdump checks and byte, operand and branch-condition rejection checks. The
 copy and fill checks also reject altered branch targets and whole-ELF bytes.
 The fill checks independently parse all 55 scalar and vector instructions and
@@ -2326,8 +2338,10 @@ check all 47 instruction boundaries, reject 168 alternate branch conditions,
 34 changed operands or targets and a whole-ELF changed LEA displacement.
 Flush output checks all 23 instructions, including both current syscall
 opcodes, rejects 77 alternate branch conditions, 27 operand/target/syscall
-changes and a whole-ELF changed syscall opcode. Existing scalar effects are
-reused. Caller cell-index overflow checks, command algorithms, remaining
+changes and a whole-ELF changed syscall opcode. Buffered-character output checks
+all 31 instructions, rejects 61 alternate branch conditions, 35 syscall, operand
+and target changes, and a whole-ELF changed function-end syscall. Existing
+scalar effects are reused. Caller cell-index overflow checks, command algorithms, remaining
 error-handler/syscall effects and inflate remain pending. `tools/mread/mread.c` stays in the TCB.
 
 ## Test drivers (not shipped)
@@ -2344,6 +2358,13 @@ modify the input store or walk a source workspace. Its test-only helper
 declaration reader's compiler equality, so `landcost STORE TARGET readers`
 compares the original native reader with the indexed reader on fresh span
 tables and checks the complete read lists for equality. Neither driver ships.
+
+`spec/CkptProf.lean` (`ckptprof`) sizes and times the checkpoint a clone
+receives (C27-R-clone-ckpt): it loads a store copy, builds the checkpoint, reports
+each field's encoded bytes and the whole reply body, and with `--decode FILE`
+reports what a client pays to decode one. Every size is read off a forced
+`ByteArray` inside the clocked region. It reads a store and writes nothing. Does
+not ship.
 
 `spec/PathCacheCheck.lean` (`pathcachecheck`) compares the original file lookup
 with the shared caches, including the footprint adapters, and checks duplicate,
@@ -2673,6 +2694,24 @@ all indexed reads and the complete prepared reader equal the previous ones,
 for arbitrary arrays and tables. The text and raw-object closures retain only
 the fields they read (`mappedTextFields_eq`, `rawObjectFields_eq`), releasing
 construction-only boot metadata. There is no new trusted function or premise.
+
+`Foot/FlatBootKeys.lean` replays historical snapshots from the existing compact
+key cache when the publication builds or advances its line-ID table.
+`advanceFlatKeys_eq` identifies the result with the existing `advanceFlatRd`
+under the same successful load, state invariant, reader agreement and key-cache
+validity used by the existing snapshot reader. No saved proposal is trusted.
+`headIsOf_none` records that a nonempty nonlinear history keeps `headIs=none`;
+that field is a semantic linear-history certificate, not an auxiliary index.
+`Foot/GroupedOps.lean` groups an import's line operations once instead of
+filtering all edits once per file. `lineKeysGrouped_eq` and `objOpsGrouped_eq`
+preserve the complete ordered output on every input, including repeated IDs.
+Its compiler equality is imported before PackedColumns is compiled. Existing
+definitions and statements are unchanged, with no new axiom or trusted entry.
+The cold writer-table fold uses `writerStepGrouped_eq` to preserve the existing
+`Disk.stepG` (also identified by `footprintWriterStep_eq`). Set-based key
+deduplication includes the tree key and preserves the original order exactly.
+`writersTabsShared_eq` preserves all four canonical writer tables while
+sharing the bucket array across bucket lookups; it needs no validity premise.
 
 
 ### C27-T-read-after-land: publish before acknowledgement

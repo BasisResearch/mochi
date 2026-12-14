@@ -7,6 +7,7 @@ import MochiMread.NeedCountCode
 import MochiMread.ParseCode
 import MochiMread.LineCode
 import MochiMread.FlushCode
+import MochiMread.PutCharCode
 import MochiMmap.ErrorClose
 import MochiMmap.ErrorFree
 import MochiMmap.DecodeError
@@ -176,3 +177,4 @@ def main (args : List String) : IO Unit := do
   IO.FS.writeBinFile (dir / "mread-parse.bin") ⟨Mochi.Machine.Mread.readerParseBytes.toArray⟩
   IO.FS.writeBinFile (dir / "mread-line.bin") ⟨Mochi.Machine.Mread.readerLineBytes.toArray⟩
   IO.FS.writeBinFile (dir / "mread-flush.bin") ⟨Mochi.Machine.Mread.Syscall.flushBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "mread-put_char.bin") ⟨Mochi.Machine.Mread.Syscall.putCharBytes.toArray⟩

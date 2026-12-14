@@ -1,0 +1,17 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-queue",
+  "title": "Attribute production queue time before/after1087 and remove the largest remaining serial delay",
+  "owner": "codex-s4p2",
+  "state": "done",
+  "blocked_on": "",
+  "dep": [
+   "C27-R-flagged-extend",
+   "C27-R-replanlane"
+  ],
+  "crit": true,
+  "detail": "Claimed at head1134 on lead instruction. Read-only root SSH rejected exit255; lead ran the exact script and supplied .worker/c27-queue/box-readonly.log (956KB), no SSH retry. Scope: production timing reconstruction, separate overlapping queue_ms/plan_ms, pool admission, FIFO wait, publication and stale-generation replans. Before cutting shared Mochid lines, inspect completed gates write/refresh lanes and P5 replan cache; preserve their semantics. Preliminary12h split at first restart after1087 (10:18:56UTC, loaded1088): before265 ticketed requests, excess queue over own initial planning4548.812s; after70, excess5.497s while initial planning1463.794s. Post-restart9 legitimate replans176.097s are the largest remaining serial cost. Existing metrics lack exact pool-start/candidate-ready spans: excess is conservative attribution, not an invented pool measurement. Default: trace those9 before selecting code; no pool-size, generation or scheduling change without equality/runtime evidence. Report and reproducible parser to follow. || Completed attribution on lead-supplied approved capture SHA60b62003413c0d4193693a12638abe63441e4218fc5612ce8e2c52ccca59ed0f, 12h ending12:34:39UTC. First restart after1087 at10:18:56UTC: mean residual17.165s->78.5ms, 99.54%observational reduction;70after requests have5.497s combined residual, only0.30%of1826.848s total. queue_ms overlaps1463.794s initial planning, so its80.4%share is not idle time. Conservative matched ready-wait4206.262s->4.843s; before flags overlap61.1%, serial-replan34.3%, union95.4%; after zero ready-wait overlaps a serial replan. Nine remaining retries176.097s all cross real batch appends, no spurious generation. Pool11/maxconcurrent4; no evidence of pool exhaustion. Largest cause already cut by1082/deployafter1087 (controlled flags95.368->1.109s); no speculative new scheduler/pool/generation change. Report coord/C27-R-queue.md, compact evidence and reproducible offline analyzer/controls; no Lean/client/daemon source changes. Validation/land evidence to be appended. || Gates PASS: offline controls; deterministic parser JSON; sh -n; Python compile; no_sorry_text0; TCB83entries101files; board284items; all755Lean sources byteidenticalbase1134. No runtime/native patch in this incident-attribution landing. || Fresh-head integration workspace s4-queue-land: transferred only the six new own paths; no shared source/board files overwritten. Offline controls, shell syntax, no_sorry_text0, TCB and board gates repeated; fresh-head Lean sources byte-identical. Native daemon/client untouched. Land/status follow.",
+  "ord": 2400
+ }
+]

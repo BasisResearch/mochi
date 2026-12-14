@@ -120,6 +120,18 @@ caller frame. A zero or negative response follows the real failure instructions
 through `exit_group(3)`, retaining an exact output prefix. Every finite CPU/kernel
 prefix is safe. A live normal result equals the unchanged `R2.Read.put` action.
 
+`put_char_complete_world` proves the complete 118-byte `put_ch` helper for
+every buffer length from zero through 65,536. The nonfull path appends the low
+argument byte and updates the full count word in nine instructions. The full
+path flushes every positive partial-write prefix before inserting the character
+and setting count one. Both paths preserve protected RAM, vectors and the
+System V caller frame. Zero and errno replies execute `exit_group(3)` with an
+exact emitted prefix. Every finite CPU/kernel prefix is safe. A returning
+result represents the unchanged `R2.Read.put` action over observed stdout
+followed by the exact pending buffer. Writable disjoint byte/count slots and
+the stated Linux/hardware assumptions remain explicit. `SyscallFetch.lean`
+proves dispatch from just the two current opcode bytes at either syscall site.
+
 `SyscallArchitecture.lean` fetches the current two-byte SYSCALL opcode and
 models admitted long-mode entry, the saved full flags, RCX and R11.
 `SyscallReturn.lean` states Linux write and exit-group effects over the current
@@ -136,9 +148,9 @@ kernel binary itself remains an environment implementation obligation.
 
 The whole-ELF quotation checks symbol placements and instruction bytes,
 constructs loaded memories, and proves completion, safety and result witnesses
-for these paths. The gate requires 619 library axiom reports and 112 ELF reports,
-all limited to the three standard axioms. It independently checks 760 quoted
-bytes, 212 objdump instruction rows and 639 alternate branch conditions. Negative
+for these paths. The gate requires 700 library axiom reports and 123 ELF reports,
+all limited to the three standard axioms. It independently checks 878 quoted
+bytes, 243 objdump instruction rows and 700 alternate branch conditions. Negative
 checks also alter bytes, instructions, copy operands, its branch target, its
 whole-ELF return byte and all index-only LEA address fields. Fill negatives
 alter vector source and destination registers, store addresses and displacement,
