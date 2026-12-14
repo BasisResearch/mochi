@@ -1501,3 +1501,31 @@ for responsive completion. The first-attempt preparation also has an inhabited
 CPU-state witness. The gate requires at least 149 artifact reports per complete image.
 Later constructor resource factories and the opaque FFI interpretation remain
 pending. The shim stays in the TCB.
+
+
+## Complete string output
+
+`MochiMread.StringComplete` proves the full 148-byte `put_str` helper for any
+finite NUL-terminated source with nonzero preceding bytes. It composes every
+source iteration, exact pending-buffer store, arbitrary positive partial-write
+retry, real zero/errno exit and System V return. The physical 64 KiB output buffer
+is fully mapped and disjoint from selected source, code and return-stack bytes.
+The input length has no fixed bound. Returning observations over stdout and the
+exact pending buffer refine the unchanged `R2.Read.put` operation, and the UTF-8
+projection refines `R2.Read.putS`.
+
+The scalar extension retains all prior successful CPU and world postconditions,
+with existing scalar and division effects proved equal. Both extra R9-byte TEST
+sites select the pinned Kraken operation from their current loaded bytes.
+The whole-ELF certificate includes loaded completion, every-prefix safety,
+final-state witnesses, byte and UTF-8 output refinements, and caller framing.
+The reader gate requires 856 standard-axiom library reports and 135 ELF reports.
+It independently parses forty string instructions, rejects 123 branch-condition
+mutants and 46 operand, target or syscall mutants, and rejects a changed
+whole-ELF exit opcode. All 123 earlier ELF theorem headers are retained.
+
+Hardware/model fidelity, admitted Linux ABI configuration, stable ordinary RAM,
+exclusive output streams, absence of fatal signals and finite kernel-call
+completion remain explicit. Full reader commands, remaining syscall and error
+effects, inflate, Darwin and opaque shim FFI interpretation remain pending.
+Both C components remain in the TCB.

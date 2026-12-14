@@ -14,6 +14,7 @@ import Mochi.Impl.Agent.ResolveReads
 import Mochi.Impl.Agent.RunAU
 import Mochi.Remote.HeadCkS
 import Mochi.Remote.CkptServe
+import Mochi.Remote.CkptStream
 import Mochi.Impl.Fast.CkptB
 import Mochi.Crash.Cli
 import Mochi.Crash.Ckpt
@@ -1397,11 +1398,17 @@ checkpoint carried. -/
 def ckptFile : String := ".mochi/ckpt"
 
 /-- `mochi clone --checkpoint URL [DIR]`: main's content at a checkpoint, with the
-history left on the server (C27-R-clone-ckpt). What the client holds IS what the
-server holds (`CkptClone.toCkpt_ckptBOf`), so once it can fetch it answers every
-query the server does (`ckpt_observes`), and what it writes to disk is main's bytes
-(`CkptClone.ckptFilesB_eq`: `Views.raws`, as `mochi forge raws`). The received
-body is kept whole; `mochi fetch-history` turns the clone into a full store. -/
+history left on the server (C27-R-clone-ckpt), received **as frames**. The client holds
+one frame at a time rather than the whole body: a 222 MB single-body reply cost it about
+955 MiB, because it held the body, then the decoded structure, then a copy of every text.
+Every byte is kept verbatim as `.mochi/ckpt`, so nothing the checkpoint carries is lost
+and `mochi fetch-history` reads the order and the hashes back out of the first frame.
+
+What it rebuilds IS the server's checkpoint (`CkptClone.ckptBOfParts_observes`), the
+commitment is checked from the first frame before the rest arrives
+(`CkptClone.hdr_commits`), and the files it writes are main's bytes
+(`CkptClone.ckptFilesM_texts` with `ckptFilesB_eq`: keeping only the texts its docs name
+writes the same files). -/
 def cloneCkpt (url dir : String) : IO UInt32 := do
   let err ← IO.getStderr
   let d : System.FilePath := dir
@@ -1413,39 +1420,103 @@ def cloneCkpt (url dir : String) : IO UInt32 := do
     try IO.FS.removeDirAll (d / mochiDir) catch _ => pure ()
     if made then try IO.FS.removeDirAll d catch _ => pure ()
     return 1
-  match ← httpGet (Mochi.Remote.CkptClone.ckptEndpoint url) with
-  | .error e => fail e
-  | .ok body =>
-    let some (claimed, b) := Mochi.Remote.CkptClone.bodyB.decode body
-      | fail "error: refusing the remote's checkpoint: the body does not decode\n"
-    match Mochi.Remote.CkptClone.acceptCkpt (Mochi.Remote.CkptClone.toCkpt b) claimed with
-    | .error m => fail s!"error: {m}"
-    | .ok _ =>
-      let mut written := 0
-      let mut conflicted : List String := []
-      let mut unsafe? : Option String := none
-      for (path, ob) in Mochi.Remote.CkptClone.ckptFilesM b do
-        if !Mochi.Remote.HeadCk.safePath path then
-          unsafe? := some (String.intercalate "/" path)
-          break
-        match ob with
-        | some bytes =>
-          let f := path.foldl (fun (acc : System.FilePath) (c : String) => acc / c) d
-          if let some par := f.parent then IO.FS.createDirAll par
-          IO.FS.writeBinFile f bytes
-          written := written + 1
-        | none => conflicted := String.intercalate "/" path :: conflicted
-      if let some p := unsafe? then
-        return ← fail s!"error: refusing the remote's checkpoint: unsafe path {p}\n"
-      IO.FS.writeBinFile (d / ckptFile) body
-      IO.FS.writeFile (d / Mochi.Remote.remoteFile) (url ++ "\n")
-      (← IO.getStdout).putStr s!"cloned main from {url} at its checkpoint: {written} files, \
-        {b.main.length} changes on main, {body.size} bytes received, history on the remote \
-        (mochi fetch-history for a full store)\n"
-      unless conflicted.isEmpty do
-        (← IO.getStdout).putStr
-          s!"conflicted on main (not written): {String.intercalate ", " conflicted.reverse}\n"
-      return 0
+  let args : Array String :=
+    #["-sS", "--fail-with-body", Mochi.Remote.CkptClone.streamEndpoint url]
+  let child ← IO.Process.spawn
+    { cmd := "curl", args, stdin := .null, stdout := .piped, stderr := .piped }
+  let errTask ← IO.asTask child.stderr.readToEnd
+  let hdrR ← IO.mkRef (none : Option Mochi.Remote.CkptClone.Hdr)
+  let treeR ← IO.mkRef ([] : List Mochi.Tree.Op)
+  let docsR ← IO.mkRef ([] : List (Mochi.Path × Option Mochi.Lines.Doc))
+  let wantR ← IO.mkRef (∅ : Std.HashSet Nat)
+  let keepR ← IO.mkRef ([] : List (Nat × Option ByteArray))
+  let r ← IO.FS.withFile (d / ckptFile) .write fun keep =>
+    eachFrame child.stdout keep (fun _ => false) fun i p => do
+      if i == 0 then
+        match Mochi.Remote.CkptClone.hdrB.decode p with
+        | none => return .error "malformed header"
+        | some h =>
+          -- the commitment reads only the order, `main` and the hashes, all of which this
+          -- frame carries, so a forged checkpoint is refused before the texts arrive
+          let ck : Mochi.Remote.CkptClone.Ckpt :=
+            ⟨h.order, h.main, fun _ => none, [], fun _ => none,
+              Mochi.Remote.CkptClone.lookupD h.hashes none⟩
+          if Mochi.Remote.CkptClone.contentHashB ck != h.claimed then
+            return .error "it does not match the commitment it carries"
+          hdrR.set (some h)
+          return .ok ()
+      else if i == 1 then
+        match Mochi.Remote.CkptClone.treeB.decode p with
+        | none => return .error "malformed tree"
+        | some t => treeR.set t; return .ok ()
+      else if i == 2 then
+        match Mochi.Remote.CkptClone.docsB.decode p with
+        | none => return .error "malformed docs"
+        | some ds =>
+          docsR.set ds
+          wantR.set (ds.foldl (fun w q => (q.2.getD []).foldl (fun w x => w.insert x) w) ∅)
+          return .ok ()
+      else
+        match Mochi.Remote.CkptClone.chunkB.decode p with
+        | none => return .error "malformed text chunk"
+        | some cs =>
+          -- keep only the texts this checkpoint's docs name; the rest is already on disk
+          let w ← wantR.get
+          keepR.modify fun acc => (cs.filter fun t => w.contains t.1) ++ acc
+          return .ok ()
+  let code ← child.wait
+  let e ← IO.ofExcept errTask.get
+  if code != 0 then
+    return ← fail s!"error: the remote refused or could not be reached ({e.trimAscii})\n"
+  match r with
+  | .error m => fail s!"error: refusing the remote's checkpoint: {m}\n"
+  | .ok frames =>
+    let some h ← hdrR.get
+      | fail "error: the remote sent no checkpoint\n"
+    if frames != h.chunks + 3 then
+      return ← fail s!"error: the checkpoint was cut short ({frames} frames, {h.chunks + 3} expected)\n"
+    let b : Mochi.Remote.CkptClone.CkptB :=
+      ⟨h.order, h.main, ← treeR.get, ← docsR.get, ← keepR.get, h.hashes⟩
+    let mut written := 0
+    let mut conflicted : List String := []
+    let mut unsafe? : Option String := none
+    for (path, ob) in Mochi.Remote.CkptClone.ckptFilesM b do
+      if !Mochi.Remote.HeadCk.safePath path then
+        unsafe? := some (String.intercalate "/" path)
+        break
+      match ob with
+      | some bytes =>
+        let f := path.foldl (fun (acc : System.FilePath) (c : String) => acc / c) d
+        if let some par := f.parent then IO.FS.createDirAll par
+        IO.FS.writeBinFile f bytes
+        written := written + 1
+      | none => conflicted := String.intercalate "/" path :: conflicted
+    if let some p := unsafe? then
+      return ← fail s!"error: refusing the remote's checkpoint: unsafe path {p}\n"
+    IO.FS.writeFile (d / Mochi.Remote.remoteFile) (url ++ "\n")
+    (← IO.getStdout).putStr s!"cloned main from {url} at its checkpoint: {written} files, \
+      {h.main.length} changes on main, {frames} frames, history on the remote \
+      (mochi fetch-history for a full store)\n"
+    unless conflicted.isEmpty do
+      (← IO.getStdout).putStr
+        s!"conflicted on main (not written): {String.intercalate ", " conflicted.reverse}\n"
+    return 0
+
+/-- The header of a kept checkpoint stream: its first frame, read without reading the
+texts (`CkptClone.payloadsOn_head`, `hdr_roundtrip`). -/
+def readCkptHdr (f : System.FilePath) : IO (Option Mochi.Remote.CkptClone.Hdr) := do
+  IO.FS.withFile f .read fun h => do
+    let mut bs := ByteArray.empty
+    repeat
+      let b ← h.read 1
+      if b.isEmpty then return none
+      bs := bs ++ b
+      if b[0]! < 128 then break
+    let some (n, j) := Mochi.Impl.BCodec.decNatB bs 0 | return none
+    unless j == bs.size do return none
+    let p ← h.read n.toUSize
+    if p.size != n then return none
+    return Mochi.Remote.CkptClone.hdrB.decode p
 
 /-- The remote a store was cloned from. -/
 def savedRemote : IO (Option String) := do
@@ -1471,10 +1542,15 @@ def fetchHistory : IO UInt32 := do
     return 1
   let some url ← savedRemote
     | do err.putStr "error: this store does not record the remote it was cloned from\n"; return 1
-  let body ← retryIntr (IO.FS.readBinFile ckptFile)
-  let some (_, b) := Mochi.Remote.CkptClone.bodyB.decode body
-    | do err.putStr "error: .mochi/ckpt does not decode\n"; return 1
-  let ck := Mochi.Remote.CkptClone.toCkpt b
+  -- the order and the hashes come out of the stream's first frame; the texts are not
+  -- read at all (`CkptClone.payloadsOn_head`, `hdr_roundtrip`), and `backfill` reads only
+  -- those fields, so `fetchHistory_full` still governs what this writes
+  -- (`CkptClone.backfill_fields`).
+  let some h ← readCkptHdr ckptFile
+    | do err.putStr "error: .mochi/ckpt does not carry a checkpoint header\n"; return 1
+  let ck : Mochi.Remote.CkptClone.Ckpt :=
+    ⟨h.order, h.main, fun _ => none, [], fun _ => none,
+      Mochi.Remote.CkptClone.lookupD h.hashes none⟩
   let out ← IO.getStdout
   out.putStr s!"fetching {ck.order.length} changes from {url}\n"
   out.flush

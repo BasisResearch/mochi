@@ -580,6 +580,164 @@ generic.update({
     'Mochi.Machine.Mread.Syscall.put_char_result_refines',
     'Mochi.Machine.Mread.Syscall.put_char_result_frame',
 })
+generic.update({
+    'Mochi.Machine.Mread.Syscall.scalar_fallback_cpu_refines',
+    'Mochi.Machine.Mread.Syscall.scalar_fallback_runs',
+    'Mochi.Machine.Mread.Syscall.scalar_fallback_world_refines',
+    'Mochi.Machine.Mread.Syscall.scalar_output_step_refines',
+    'Mochi.Machine.Mread.Syscall.scalar_output_eventually',
+    'Mochi.Machine.Mread.string_scalar_existing',
+    'Mochi.Machine.Mread.string_test_r9',
+    'Mochi.Machine.Mread.put_string_fetch_0',
+    'Mochi.Machine.Mread.put_string_fetch_4',
+    'Mochi.Machine.Mread.put_string_fetch_7',
+    'Mochi.Machine.Mread.put_string_fetch_10',
+    'Mochi.Machine.Mread.put_string_fetch_12',
+    'Mochi.Machine.Mread.put_string_fetch_19',
+    'Mochi.Machine.Mread.put_string_fetch_26',
+    'Mochi.Machine.Mread.put_string_fetch_31',
+    'Mochi.Machine.Mread.put_string_fetch_33',
+    'Mochi.Machine.Mread.put_string_fetch_37',
+    'Mochi.Machine.Mread.put_string_fetch_48',
+    'Mochi.Machine.Mread.put_string_fetch_51',
+    'Mochi.Machine.Mread.put_string_fetch_55',
+    'Mochi.Machine.Mread.put_string_fetch_59',
+    'Mochi.Machine.Mread.put_string_fetch_63',
+    'Mochi.Machine.Mread.put_string_fetch_67',
+    'Mochi.Machine.Mread.put_string_fetch_74',
+    'Mochi.Machine.Mread.put_string_fetch_77',
+    'Mochi.Machine.Mread.put_string_fetch_79',
+    'Mochi.Machine.Mread.put_string_fetch_86',
+    'Mochi.Machine.Mread.put_string_fetch_88',
+    'Mochi.Machine.Mread.put_string_fetch_95',
+    'Mochi.Machine.Mread.put_string_fetch_96',
+    'Mochi.Machine.Mread.put_string_syscall_fetch_99',
+    'Mochi.Machine.Mread.put_string_fetch_101',
+    'Mochi.Machine.Mread.put_string_fetch_104',
+    'Mochi.Machine.Mread.put_string_fetch_106',
+    'Mochi.Machine.Mread.put_string_fetch_109',
+    'Mochi.Machine.Mread.put_string_fetch_112',
+    'Mochi.Machine.Mread.put_string_fetch_114',
+    'Mochi.Machine.Mread.put_string_fetch_116',
+    'Mochi.Machine.Mread.put_string_fetch_121',
+    'Mochi.Machine.Mread.put_string_fetch_123',
+    'Mochi.Machine.Mread.put_string_fetch_128',
+    'Mochi.Machine.Mread.put_string_fetch_129',
+    'Mochi.Machine.Mread.put_string_fetch_131',
+    'Mochi.Machine.Mread.put_string_fetch_136',
+    'Mochi.Machine.Mread.put_string_fetch_141',
+    'Mochi.Machine.Mread.put_string_syscall_fetch_144',
+    'Mochi.Machine.Mread.put_string_fetch_146',
+    'Mochi.Machine.Mread.put_string_scalar_rejected_7',
+    'Mochi.Machine.Mread.put_string_divide_rejected_7',
+    'Mochi.Machine.Mread.put_string_fallback_test_7',
+    'Mochi.Machine.Mread.put_string_scalar_rejected_74',
+    'Mochi.Machine.Mread.put_string_divide_rejected_74',
+    'Mochi.Machine.Mread.put_string_fallback_test_74',
+    'Mochi.Machine.Mread.Syscall.scalar_fallback_decoded_step',
+    'Mochi.Machine.Mread.Syscall.scalar_output_flush_complete',
+    'Mochi.Machine.Mread.Syscall.scalar_output_put_char_complete',
+    'Mochi.Machine.Mread.put_string_test_exec',
+    'Mochi.Machine.Mread.put_string_entry_exec',
+    'Mochi.Machine.Mread.put_string_empty_exec',
+    'Mochi.Machine.Mread.Syscall.runsWith_scalar_output_world',
+    'Mochi.Machine.Mread.put_string_empty_world',
+    'Mochi.Machine.Mread.put_string_nonempty_prefix_exec',
+    'Mochi.Machine.Mread.put_string_prepare_exec',
+    'Mochi.Machine.Mread.Syscall.scalar_fallback_cpu_scalar',
+    'Mochi.Machine.Mread.Syscall.scalar_fallback_cpu_divide',
+    'Mochi.Machine.Mread.Syscall.scalar_fallback_executor',
+    'Mochi.Machine.Mread.put_string_nonempty_entry_exec',
+    'Mochi.Machine.Mread.put_string_capacity_exec',
+    'Mochi.Machine.Mread.put_string_advance_exec',
+    'Mochi.Machine.Mread.put_string_store_exec',
+    'Mochi.Machine.Mread.put_string_next_exec',
+    'Mochi.Machine.Mread.put_string_count_exec',
+    'Mochi.Machine.Mread.put_string_tail_branch_exec',
+    'Mochi.Machine.Mread.put_string_return_exec',
+    'Mochi.Machine.Mread.put_string_write_pointer_exec',
+    'Mochi.Machine.Mread.put_string_write_number_exec',
+    'Mochi.Machine.Mread.put_string_exit_prepare_exec',
+    'Mochi.Machine.Mread.put_string_buffer_address',
+    'Mochi.Machine.Mread.put_string_count_address',
+    'Mochi.Machine.Mread.put_string_memory_eq',
+    'Mochi.Machine.Mread.put_string_counter_disjoint',
+    'Mochi.Machine.Mread.put_string_count_word',
+    'Mochi.Machine.Mread.put_string_append_array',
+    'Mochi.Machine.Mread.put_string_memory_frame',
+    'Mochi.Machine.Mread.put_string_commit_exec',
+    'Mochi.Machine.Mread.put_string_insert_exec',
+    'Mochi.Machine.Mread.put_string_response_exec',
+    'Mochi.Machine.Mread.put_string_retry_exec',
+    'Mochi.Machine.Mread.put_string_number_exec',
+    'Mochi.Machine.Mread.string_cpu_eq',
+    'Mochi.Machine.Mread.string_machine_eq',
+    'Mochi.Machine.Mread.string_scalar_executor',
+    'Mochi.Machine.Mread.string_output_step',
+    'Mochi.Machine.Mread.string_cpu_block_world',
+    'Mochi.Machine.Mread.put_string_exit_world',
+    'Mochi.Machine.Mread.put_string_bad_response_world',
+    'Mochi.Machine.Mmap.runsWith_stop',
+    'Mochi.Machine.Mread.put_string_reset_exec',
+    'Mochi.Machine.Mread.put_string_source_advance_exec',
+    'Mochi.Machine.Mread.put_string_flushed_insert_exec',
+    'Mochi.Machine.Mread.put_string_partial_response_exec',
+    'Mochi.Machine.Mread.put_string_final_response_exec',
+    'Mochi.Machine.Mread.put_string_pointer_state_exec',
+    'Mochi.Machine.Mread.put_string_full_write_prepare_exec',
+    'Mochi.Machine.Mread.put_string_pointer_block',
+    'Mochi.Machine.Mread.put_string_number_block',
+    'Mochi.Machine.Mread.put_string_pointer_world',
+    'Mochi.Machine.Mread.put_string_write_prepare_world',
+    'Mochi.Machine.Mread.StringFlushResources.failure',
+    'Mochi.Machine.Mread.StringFlushResources.finish',
+    'Mochi.Machine.Mread.put_string_write_loop_world',
+    'Mochi.Machine.Mread.put_string_full_buffer_world',
+    'Mochi.Machine.Mread.put_string_buffer_mapped',
+    'Mochi.Machine.Mread.put_string_mapped_slot',
+    'Mochi.Machine.Mread.put_string_insert_world',
+    'Mochi.Machine.Mread.put_string_flushed_insert_world',
+    'Mochi.Machine.Mread.put_string_tail_world',
+    'Mochi.Machine.Mread.put_string_return_world',
+    'Mochi.Machine.Mread.StringFrame.refl',
+    'Mochi.Machine.Mread.StringFrame.readOnly',
+    'Mochi.Machine.Mread.StringFrame.inserted',
+    'Mochi.Machine.Mread.put_string_source_head',
+    'Mochi.Machine.Mread.put_string_source_tail',
+    'Mochi.Machine.Mread.put_string_source_tail_owned',
+    'Mochi.Machine.Mread.put_string_source_next',
+    'Mochi.Machine.Mread.StringPending.readOnly',
+    'Mochi.Machine.Mread.StringPending.inserted',
+    'Mochi.Machine.Mread.put_string_capacity_world',
+    'Mochi.Machine.Mread.StringResources.currentCode',
+    'Mochi.Machine.Mread.StringResources.currentReturn',
+    'Mochi.Machine.Mread.StringFrame.returned',
+    'Mochi.Machine.Mread.put_string_pending_return_world',
+    'Mochi.Machine.Mread.put_string_inserted_input',
+    'Mochi.Machine.Mread.StringLoopInput.readOnly',
+    'Mochi.Machine.Mread.put_string_capacity_input_world',
+    'Mochi.Machine.Mread.put_string_tail_input_world',
+    'Mochi.Machine.Mread.put_string_push_equation',
+    'Mochi.Machine.Mread.put_string_failure_prefix',
+    'Mochi.Machine.Mread.put_string_short_byte_world',
+    'Mochi.Machine.Mread.StringFlushResources.failureReady',
+    'Mochi.Machine.Mread.StringFlushResources.finishReady',
+    'Mochi.Machine.Mread.StringFlushReady.original',
+    'Mochi.Machine.Mread.put_string_write_loop_ready_world',
+    'Mochi.Machine.Mread.put_string_full_buffer_ready_world',
+    'Mochi.Machine.Mread.put_string_full_byte_world',
+    'Mochi.Machine.Mread.put_string_byte_world',
+    'Mochi.Machine.Mread.put_string_tail_loop_world',
+    'Mochi.Machine.Mread.put_string_guard_loop_world',
+    'Mochi.Machine.Mread.put_string_world',
+    'Mochi.Machine.Mread.string_machine_witness',
+    'Mochi.Machine.Mread.string_eventually_witness',
+    'Mochi.Machine.Mread.put_string_complete_safe',
+    'Mochi.Machine.Mread.put_string_complete_witness',
+    'Mochi.Machine.Mread.put_string_result_refines',
+    'Mochi.Machine.Mread.put_string_result_frame',
+    'Mochi.Machine.Mread.put_string_result_refines_string',
+})
 for path, expected in [(out / 'axioms.log', generic), (out / 'elf.log', artifact)]:
     text = path.read_text()
     reports = re.findall(
@@ -594,7 +752,7 @@ for path, expected in [(out / 'axioms.log', generic), (out / 'elf.log', artifact
     print(f'Reader standard-axiom audit passed ({len(reports)} reports in {path.name})')
 PY
 
-for invocation in 'word rd_u64.part.0.isra.0' 'cell cell.part.0' 'memcpy memcpy' 'memset memset' 'rows rows' 'need_count need_count' 'parse parse_u64.part.0' 'line line_of' 'flush flush_out' 'put_char put_ch'; do
+for invocation in 'word rd_u64.part.0.isra.0' 'cell cell.part.0' 'memcpy memcpy' 'memset memset' 'rows rows' 'need_count need_count' 'parse parse_u64.part.0' 'line line_of' 'flush flush_out' 'put_char put_ch' 'put_string put_str'; do
   read -r stem symbol <<< "$invocation"
   python3 "$repo/tools/check_elf_symbol_bytes.py" "$out/mread.elf" "$symbol" \
     "$out/mread-$stem.bin" --objdump-json "$out/$stem.json"
@@ -609,7 +767,7 @@ out = Path(sys.argv[1])
 sys.path.insert(0, sys.argv[2])
 from kraken_elf_certificate import search_hints
 
-for stem in ['word', 'cell', 'memcpy', 'memset', 'rows', 'need_count', 'parse', 'line', 'flush', 'put_char']:
+for stem in ['word', 'cell', 'memcpy', 'memset', 'rows', 'need_count', 'parse', 'line', 'flush', 'put_char', 'put_string']:
     changed = bytearray((out / f'mread-{stem}.bin').read_bytes())
     changed[-1] ^= 1
     (out / f'{stem}-changed.bin').write_bytes(changed)
@@ -841,6 +999,64 @@ for pc in [67, 114]:
         rows = json.loads(json.dumps(original))
         next(row for row in rows if row['pc'] == pc)[field] = value
         (out / f'put_char-syscall-{pc}-{label}.json').write_text(json.dumps(rows) + '\n')
+original = json.loads((out / 'put_string.json').read_text())
+string_mutants = []
+for field, pc, before, after in [
+    ('initial-source', 0, '%rdi', '%rsi'),
+    ('initial-char', 0, '%r9d', '%r10d'),
+    ('source-save', 4, '%rdi', '%rsi'),
+    ('initial-test', 7, '%r9b,%r9b', '%r9b,%r10b'),
+    ('count-global', 12, '0x205f7d', '0x205f7e'),
+    ('buffer-global', 19, '0x205f96', '0x205f97'),
+    ('descriptor', 26, '$0x1', '$0x2'),
+    ('old-index', 48, '%rdx', '%rcx'),
+    ('count-increment', 51, '$0x1', '$0x2'),
+    ('source-increment', 55, '$0x1', '$0x2'),
+    ('inserted-char', 59, '%r9b', '%r10b'),
+    ('inserted-index', 59, '%rax,1', '%rdx,1'),
+    ('inserted-scale', 59, '%rax,1', '%rax,2'),
+    ('source-load', 63, '%r8', '%r10'),
+    ('next-char', 63, '%r9d', '%r10d'),
+    ('count-source', 67, '%rdx', '%rcx'),
+    ('count-store', 67, '0x205f46', '0x205f47'),
+    ('next-test', 74, '%r9b,%r9b', '%r9b,%r10b'),
+    ('full-threshold', 79, '$0x10000', '$0xffff'),
+    ('full-buffer', 88, '0x205f51', '0x205f52'),
+    ('write-number', 96, '%rdi', '%rsi'),
+    ('reply-test', 101, '%rax,%rax', '%rax,%rcx'),
+    ('advance', 106, '%rax', '%rcx'),
+    ('remaining', 109, '%rax', '%rcx'),
+    ('reset-index', 114, '%eax,%eax', '%eax,%ecx'),
+    ('reset-count', 116, '$0x1', '$0x2'),
+    ('error-zero', 129, '%esi,%esi', '%esi,%edi'),
+    ('exit-number', 131, '$0xe7', '$0xe6'),
+    ('exit-status', 136, '$0x3', '$0x4'),
+    ('exit-count', 141, '%rsi', '%rdi'),
+]:
+    rows = json.loads(json.dumps(original))
+    row = next(row for row in rows if row['pc'] == pc)
+    if before not in row['text']:
+        raise SystemExit(f'string mutation missed {field}')
+    row['text'] = row['text'].replace(before, after)
+    (out / f'put_string-{field}.json').write_text(json.dumps(rows) + '\n')
+    string_mutants.append(field)
+for pc in [10, 31, 77, 86, 104, 112, 121, 146]:
+    rows = json.loads(json.dumps(original))
+    next(row for row in rows if row['pc'] == pc)['target'] += 1
+    field = f'target-{pc}'
+    (out / f'put_string-{field}.json').write_text(json.dumps(rows) + '\n')
+    string_mutants.append(field)
+for pc in [99, 144]:
+    for label, field, value in [('mnemonic', 'text', 'sysenter'), ('operands', 'text', 'syscall %rax'),
+                              ('size', 'size', 3), ('target', 'target', 0)]:
+        rows = json.loads(json.dumps(original))
+        next(row for row in rows if row['pc'] == pc)[field] = value
+        name = f'syscall-{pc}-{label}'
+        (out / f'put_string-{name}.json').write_text(json.dumps(rows) + '\n')
+        string_mutants.append(name)
+if len(string_mutants) != 46 or len(set(string_mutants)) != 46:
+    raise SystemExit('incomplete string mutation set')
+(out / 'put-string-mutants.txt').write_text('\n'.join(string_mutants) + '\n')
 image = bytearray((out / 'mread.elf').read_bytes())
 hints, _ = search_hints(image, {'memcpy'})
 image[hints['memcpy']['placement'][0] + 35] ^= 1
@@ -873,8 +1089,12 @@ image = bytearray((out / 'mread.elf').read_bytes())
 hints, _ = search_hints(image, {'put_ch'})
 image[hints['put_ch']['placement'][0] + 115] ^= 1
 (out / 'mread-put-char-changed.elf').write_bytes(image)
+image = bytearray((out / 'mread.elf').read_bytes())
+hints, _ = search_hints(image, {'put_str'})
+image[hints['put_str']['placement'][0] + 145] ^= 1
+(out / 'mread-put-string-changed.elf').write_bytes(image)
 PY
-for invocation in 'word rd_u64.part.0.isra.0' 'cell cell.part.0' 'memcpy memcpy' 'memset memset' 'rows rows' 'need_count need_count' 'parse parse_u64.part.0' 'line line_of' 'flush flush_out' 'put_char put_ch'; do
+for invocation in 'word rd_u64.part.0.isra.0' 'cell cell.part.0' 'memcpy memcpy' 'memset memset' 'rows rows' 'need_count need_count' 'parse parse_u64.part.0' 'line line_of' 'flush flush_out' 'put_char put_ch' 'put_string put_str'; do
   read -r stem symbol <<< "$invocation"
   if python3 "$repo/tools/check_elf_symbol_bytes.py" "$out/mread.elf" "$symbol" \
       "$out/$stem-changed.bin" > "$out/negative-byte.log" 2>&1; then
@@ -968,6 +1188,14 @@ for field in count-global saved-char full-threshold next-length short-buffer-glo
     exit 1
   fi
 done
+while IFS= read -r field; do
+  if nice "$lake" env lean --run CrossCheck.lean mread_put_string \
+      "$out/put_string-$field.json" > "$out/negative-put-string.log" 2>&1; then
+    echo "changed reader string $field was accepted" >&2
+    exit 1
+  fi
+done < "$out/put-string-mutants.txt"
+echo 'Rejected all 46 string operand, target and syscall mutations'
 python3 "$repo/tools/kraken_mread_certificate.py" "$out/mread-changed.elf" \
   "$out/ReaderMutantCertificate.lean"
 if nice "$lake" env lean "$out/ReaderMutantCertificate.lean" > "$out/negative-elf.log" 2>&1; then
@@ -1014,6 +1242,12 @@ python3 "$repo/tools/kraken_mread_certificate.py" "$out/mread-put-char-changed.e
   "$out/ReaderPutCharMutantCertificate.lean"
 if nice "$lake" env lean "$out/ReaderPutCharMutantCertificate.lean" > "$out/negative-put-char-elf.log" 2>&1; then
   echo 'changed whole-ELF reader character syscall was accepted' >&2
+  exit 1
+fi
+python3 "$repo/tools/kraken_mread_certificate.py" "$out/mread-put-string-changed.elf" \
+  "$out/ReaderPutStringMutantCertificate.lean"
+if nice "$lake" env lean "$out/ReaderPutStringMutantCertificate.lean" > "$out/negative-put-string-elf.log" 2>&1; then
+  echo 'changed whole-ELF reader string syscall was accepted' >&2
   exit 1
 fi
 echo 'Reader proofs, standard-axiom audits, ELF bytes, objdump ASTs and negative checks passed'

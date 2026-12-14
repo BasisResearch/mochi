@@ -7,3 +7,4 @@ import MochiMread.ParseComplete
 import MochiMread.LineComplete
 import MochiMread.FlushComplete
 import MochiMread.PutCharProjection
+import MochiMread.StringProjection

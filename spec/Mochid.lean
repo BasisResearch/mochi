@@ -1,4 +1,5 @@
 import Mochi.Disk.BootLocated
+import Mochi.Foot.ReaderIxFuse
 import Mochi.Disk.BootVerifyText
 import Mochi.Disk.BootTexts
 import Mochi.Remote.ReplanViews
@@ -90,6 +91,7 @@ import Mochi.Remote.Raws
 import Mochi.Remote.HeadCkW
 import Mochi.Remote.HeadCkS
 import Mochi.Remote.CkptServe
+import Mochi.Remote.CkptStream
 import Mochi.Remote.PlanTab
 import Mochi.Remote.PlanTabI
 import Mochi.Remote.ResolveC
@@ -1789,6 +1791,16 @@ def handle (d : Daemon) (paths : CliPaths) (c : TCP.Socket.Client) : IO Unit := 
         sendCloseB c (HeadCk.ckReplyB S.hollow fl)
         endReq d rid "/api/headck" "answered"
         return
+      if CkptClone.isCkptStream h then
+        -- a checkpoint clone as frames: the client holds one frame rather than the whole
+        -- body (`CkptClone.ckptBOfParts_observes`: what it rebuilds is this state's
+        -- checkpoint; `hdr_commits`: the commitment is checkable from the first frame).
+        -- Checked before the single-body route, whose target match also accepts `?stream`.
+        let some S ← d.snap.get | refuseBusy d c "http" h.target "store-not-loaded" "the store is not loaded yet\n" (since := t0)
+        let rid ← beginReq d "ckptstream" true
+        sendCloseB c (CkptClone.streamReplyB S.st (← ckptFor d S))
+        endReq d rid "/api/ckpt?stream" "answered"
+        return
       if CkptClone.isCkptGet h then
         -- a checkpoint clone: the commitment the server claims, then the checkpoint
         -- (`CkptClone.ckptBody_ok`; `ckptBody_accepted`: what the client accepts from it
@@ -2970,7 +2982,21 @@ def serveFoot (args : List String) : IO UInt32 := do
     let objects := Thunk.mk fun _ => om.slice 0 size
     let textIndex ← prepareFootTexts D ob lb
     footprintPhase "prepared text index"
-    let prepared := Mochi.Foot.preparedRunData D textIndex
+    -- One decode of each change fills the op table, the ancestor index, the key
+    -- cache and the packed op columns together, instead of one whole-store
+    -- decode pass per table (measured: four separate builders 12.8 s, the same
+    -- four in one pass 6.5 s, on a kept boot of the Cove copy). The dependency
+    -- index keeps its own pass: it is keyed by the op table's ids. The reader
+    -- this builds is the same one preparedRunData builds -- fuseTabs_op,
+    -- fuseTabs_anc, fuseTabs_keys, fuseTabs_cols discharge exactly the
+    -- hypotheses of preparedRunDataWith_eq.
+    let fget := Mochi.Disk.changeAtMS D.objects D.index
+    let forder := D.small.storeOrder.toList
+    let tabs := Mochi.Foot.fuseTabs fget forder D.small.nextId
+    let fop := tabs.op
+    let fdeps := Mochi.Foot.depIndex fget fop.order
+    let prepared := Mochi.Foot.preparedRunDataWith D textIndex fop tabs.anc fdeps
+      tabs.keyCache tabs.cols
     let reads := prepared.store
     footprintPhase "constructed reader"
     logD s!"footprint metadata main={D.small.main.size} headIs={repr D.small.headIs} textIndex={textIndex.isSome} opCache={prepared.opCount} keyChanges={prepared.keys.entries.size}"

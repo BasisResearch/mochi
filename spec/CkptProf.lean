@@ -102,6 +102,19 @@ def phasesMode (dir : String) : IO Unit := do
   let _ ← phase "whole reply body, hashed once (ckptBodyF)" (fun _ => ckptBodyF st) ByteArray.size
   let parts ← phase "  the kept parts (Parts.of: hashes + docs)"
     (fun _ => Parts.of st) (fun p => p.hashes.length + p.docs.length)
+  -- Option B's size: the texts MAIN uses, rather than the whole table. Main's line ids
+  -- are the ids in the docs the checkpoint carries; a line belongs to one key, so they
+  -- need no deduplication, and `tab` takes the first entry for a repeated key anyway.
+  let mainIds ← IO.lazyPure fun _ => (docsF st).flatMap fun q => (q.2).getD []
+  IO.println s!"  main's line ids: {mainIds.length} of {st.texts.size} texts in the store"
+  (← IO.getStdout).flush
+  let mainTexts ← IO.lazyPure fun _ => tab mainIds fun x => st.texts[x]?
+  let nMain ← sized "  texts main uses (encoded)" fun _ =>
+    (BCodec.list textB).enc mainTexts (ByteArray.emptyWithCapacity 16)
+  let nAll ← sized "  texts, whole table (encoded)" fun _ =>
+    (BCodec.list textB).enc (tab st.texts.keys fun x => st.texts[x]?) (ByteArray.emptyWithCapacity 16)
+  IO.println s!"  so option B replaces {nAll} text bytes with {nMain} ({nAll - nMain} saved)"
+  (← IO.getStdout).flush
   let _ ← phase "whole reply body from kept parts (ckptBodyOn)"
     (fun _ => ckptBodyOn st (toOpt parts.hashes) parts.docs) ByteArray.size
   let _ ← phase "whole reply body from kept parts, again (a second clone)"

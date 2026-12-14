@@ -132,6 +132,9 @@ machine/kraken/MochiMread/ParseCode.lean
 machine/kraken/MochiMread/SyscallArchitecture.lean
 machine/kraken/MochiMread/SyscallReturn.lean
 machine/kraken/MochiMread/SyscallMachine.lean
+machine/kraken/MochiMread/ScalarFallback.lean
+machine/kraken/MochiMread/StringCode.lean
+machine/kraken/MochiMread/StringMachine.lean
 vendor/kraken/Kraken/X64/Syntax.lean
 vendor/kraken/Kraken/X64/Semantics.lean
 vendor/kraken/Kraken/X64/OmniSemantics.lean
@@ -2318,12 +2321,41 @@ followed by the exact pending buffer. Writable disjoint byte/count slots and
 the stated Linux/hardware assumptions remain explicit. `SyscallFetch.lean`
 proves dispatch from just the two current opcode bytes at either syscall site.
 
+`put_string_world` proves the entire 148-byte `put_str` helper for every
+finite NUL-terminated byte sequence and every initial pending-buffer length
+from zero through 65,536. The source loop has no fixed length bound. Each
+nonfull iteration appends exactly one source byte, updates the complete count
+word and loads the next byte. A full buffer passes through the real partial-write
+loop before slot-zero insertion. Returning calls preserve selected source/code
+RAM, vectors and the System V caller frame. Zero and errno replies execute
+`exit_group(3)` after an exact output prefix. Every finite CPU/kernel prefix
+is safe, and the completion proof supplies an inhabited final state.
+The returning observation over stdout and the exact pending buffer equals
+the unchanged `R2.Read.put` action. UTF-8 inputs also refine `R2.Read.putS`.
+The source representation includes its readable final NUL and requires its
+preceding bytes to be nonzero. All source, code and return-stack bytes are
+selected separately from the writable 64 KiB buffer and eight-byte count word.
+The existing Linux/hardware assumptions remain explicit.
+
+`ScalarFallback.lean` extends an explicitly unsupported CPU boundary while
+preserving every successful original CPU and Linux output-world postcondition.
+`StringCode.lean` retains the parser's scalar forms and adds the emitted
+three-byte R9-byte TEST encoding. `StringCpu.lean` proves selection of both
+actual TEST sites from loaded current bytes. `ScalarExecutor.lean` retains
+exact existing scalar and division effects. `StringMachine.lean` binds the
+additional pinned Kraken effects to the established Linux output model.
+Hardware fidelity of these interpretations remains an assumption.
+
 The normal Kraken gate compiles the documented raw-syscall static build,
 quotes its whole ELF into Lean, checks symbol placements and bytes, and proves
 loaded-memory completion, safety and result witnesses for those paths.
-It requires 700 standard-axiom library reports and 123 ELF reports, plus independent
+It requires 856 standard-axiom library reports and 135 ELF reports, plus independent
 objdump checks and byte, operand and branch-condition rejection checks. The
 copy and fill checks also reject altered branch targets and whole-ELF bytes.
+String output checks all forty instructions and both current syscall opcodes,
+rejects 123 alternate branch conditions and 46 changed operands, targets or
+syscall rows, and rejects a changed whole-ELF exit opcode. All 123 earlier
+reader ELF theorem headers are retained.
 The fill checks independently parse all 55 scalar and vector instructions and
 reject 182 alternate branch conditions and changes to vector operands, store
 addresses, loop increments, complement registers and upper-register clearing.
