@@ -1,0 +1,19 @@
+[
+ {
+  "id": "C27-R-refresh-peak",
+  "group": "C27",
+  "dep": [
+   "C27-R-refreshcost",
+   "C27-R-refresh-tail"
+  ],
+  "owner": "codex-s4p2",
+  "state": "done",
+  "ord": 2086,
+  "crit": true,
+  "blocked_on": "",
+  "title": "Shared boot replay halves parent peak8.90->4.49GiB and refresh58.35->23.99s",
+  "done_when": "One initial replay produces the existing daemon snapshot plus certified flag rows; refresh time preserved or improved, before/after parent peak on production copy, old statements/Spec unchanged, standard axioms,text0,native/default,four integration suites,landed.",
+  "detail": "Lead after980: target8.9GiBpeak from coldflags rebuilding a second4.3GiB state. Freshbase980, no conflicts. Default: one-pass certified loadRowsTreeB at hot boot, proving state projection equal existing loadB and flags equal oldloadRows; exact boot continuation projection. Pass rows to existing cache, covering clean and recovered boot; no second replay on firstrefresh. Measure boot+request separately and total, cold/warm cache, parent/private/HWM before/after on immutable804copy, one heavy ownjob at a time. Reuse owncache. Ownership: no itemsC/itemsc,P6footprint/P3mappedsteady-state/P5replan/gateslane/pool changes. Only loadedboot initialization and worker recovered-step dispatch; decisions on thisboard, proceed defaults. No box mutations. Claim981clean afterone502deploymentbackoff. All6purelemmascompile: fullstateprojection loadRowsTreeB_state,bootSnapshotRows_eq/bytes,fastBootArraysRows_eq,fastBootNextRows_eq,dNextRows_eq. BootRowSeed.correct ties rowsandstate toexactoldloadRows bytes. Hotclean/fastRec/recoveredboot co-loadsone state+rows; nonhotandnormalrequest/commit transitions unchanged. Baseline804cold request58945ms,rows36653,child22220,boot41788,parent9333016KiB. Explicitnativebuildrunning; no ownheavybuild/replayoverlap. FirstmatchedpairPASS: peak9333016->4699748KiB(8.90->4.48GiB),request58945->24424ms,boot41788->37337,rows36654->0,child22220->24371(no childspeedclaim). AllfullCLIreply/134flags/1534files/store exact. 328newbootcases,7dirtymarkers+fast/recovered+seed/snapshot comparisons each, mismatches0. NativecallerhelperonecallloadRowsTreeB,no separateFState loader, recoveryhooks cacheinstall verified. Reversedcoldrepeats andwarmcachebefore/afterrunning; fullgatespending. All6coldABBA+warm outputs equal. Coldpeak9333016->4704964KiB(-49.588%);requestmean58345->23990.5ms(-58.882%),boot38657->36757,combined97002->60747.5ms. Warmrequest22960->24268,boot39646->43411; no warmgainclaim, keepvariation. Fresh984 preserves peerFootStamp/newIxGrow; explicitnative/default PASS, fullsource/stdaxiom/text/TCB/4ordinary+4hot/nativecases gates in progress. DONE: 6kernellemmas/projectedoldbootcontinuations,certifiedRowSeed tiesoldloaderrows tofirststate. No callerassumptions/oldMochitheorem/Spec changes. MatchedcoldABBAmax9333016->4704964KiB(-49.588%),request58345->23990.5ms,combinedboot+request97002->60747.5ms. Warm22960->24268ms,keepvariation/no warmgainclaim. All7copiesfullCLIreply/134flags/1534files/storeexact. Finalmerged984binaryrequest22430ms,boot36649,parent4698832KiB. Explicitnative/default,8259oldtheorems/173Spec unchanged meaning_exact,6standardaxiomproofs,text0,TCB74/92,19500nativecases0,4ordinary+4hotintegrations/callersPASS. Finalartifact.worker/c27-refresh-peak/mochid.head984 SHA47fb847b484ed067040ae34bc4e8de3bc5c770513ee2ac5fbe762f237aaef636. All710Lean sources unchangedthroughcopy. Sourceisthislanding; parentactive, P3stillownssteady4.3GiB/under1GB.",
+  "evidence": "coord/C27-R-refresh-peak.md and coord/C27-R-refresh-peak-evidence.json; full projected-state/continuation equality,RowSeed.correct,ABBAcoldpeak-49.588%/request-58.882%,warm/finalmergedsamples,all7fulloutputsidentical,allgatesPASS."
+ }
+]

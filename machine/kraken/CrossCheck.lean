@@ -48,6 +48,7 @@ import Kraken.X64.Parser.Basic
 import Lean.Data.Json
 import MochiMread.Bytes
 import MochiMread.MemcpyCode
+import MochiMread.FillScalar
 open Lean Mochi.Machine.Mmap Encoding
 
 structure Row where
@@ -239,6 +240,80 @@ def compareFs (item : Int64 × Decoded) (row : Row) : Except String Unit := do
     throw "expected exactly one FS segment override"
   compareOne item { row with text := row.text.replace "%fs:" "" }
 
+
+/-- VEX operands are checked through independent scalar and vector operand parsers. -/
+def compareFillVector (decoded : Mochi.Machine.Mread.FillVectorDecoded) (row : Row) : Except String Unit := do
+  unless row.size == decoded.size && row.target == none do
+    throw s!"fill vector boundary mismatch at {row.pc}"
+  let words := (row.text.splitOn " ").filter (· != "")
+  let mnemonic := words.headD ""
+  let operands := " ".intercalate (words.drop 1)
+  let fields := (operands.splitOn ",").map (·.trimAscii.toString)
+  match decoded.operation with
+  | .moveDword destination source =>
+      unless mnemonic == "vmovd" do throw "VMOVD mnemonic mismatch"
+      let [src,dst] := fields | throw "VMOVD operand count differs"
+      let actualSource ← match ← Kraken.X64.Parser.parse s!"mov {src}, %eax" with
+        | [.instr (.regular _ .W32 (.mov _ (.regOrMem (.reg (.low register .W32)))))] => pure register
+        | _ => throw "VMOVD source parse failed"
+      let actualDestination ← parseXmm dst
+      unless actualSource == source && actualDestination == destination do
+        throw "VMOVD operands differ"
+  | .broadcastByte256 destination source =>
+      unless mnemonic == "vpbroadcastb" do throw "VPBROADCASTB mnemonic mismatch"
+      let [src,dst] := fields | throw "VPBROADCASTB operand count differs"
+      let actualSource ← parseXmm src
+      let actualDestination ← match ← Kraken.X64.Parser.parse s!"vmovups {dst}, %ymm0" with
+        | [.instr (.avx _ .W256 (.vmovups _ (.avx (.ymm register))))] => pure register
+        | _ => throw "VPBROADCASTB destination parse failed"
+      unless actualSource == source && actualDestination == destination do
+        throw "VPBROADCASTB operands differ"
+  | .store256 destination source =>
+      unless mnemonic == "vmovdqu" do throw "VMOVDQU mnemonic mismatch"
+      match ← Kraken.X64.Parser.parse s!"vmovups {operands}" with
+      | [.instr (.avx _ .W256 (.vmovups (.mem actualDestination) (.avx (.ymm actualSource))))] =>
+          unless actualSource == source && actualDestination == destination do
+            throw "VMOVDQU operands differ"
+      | _ => throw "VMOVDQU YMM store parse failed"
+  | .clearUpper =>
+      unless mnemonic == "vzeroupper" && operands == "" do
+        throw "VZEROUPPER mnemonic or operand mismatch"
+
+/-- Scan using the same scalar and VEX decoders selected by the proved fill engine. -/
+def scanFill : Nat → Int64 → List UInt8 →
+    Option (List (Int64 × Sum Decoded Mochi.Machine.Mread.FillVectorDecoded))
+  | 0, _, [] => some []
+  | 0, _, _ => none
+  | fuel+1, pc, bytes => do
+      if bytes.isEmpty then return []
+      if bytes.head? == some 0xc4 || bytes.head? == some 0xc5 then
+        let (decoded,tail) ← Mochi.Machine.Mread.decodeFillVector bytes
+        let rest ← scanFill fuel (pc+.ofNat decoded.size) tail
+        return (pc,.inr decoded)::rest
+      else
+        let (decoded,tail) ← Mochi.Machine.Mread.decodeFillScalar pc bytes
+        let rest ← scanFill fuel (pc+.ofNat decoded.size) tail
+        return (pc,.inl decoded)::rest
+
+def checkFillRows (bytes : List UInt8) (rows : Array Row) : Except String Nat := do
+  let some listing := scanFill bytes.length 0 bytes | throw "fill decoder rejected the quoted bytes"
+  unless rows.size == listing.length do throw "fill instruction count differs"
+  let mut mutants := 0
+  for (item,row) in listing.zip rows.toList do
+    unless item.1.toInt == row.pc do throw s!"fill boundary mismatch at {row.pc}"
+    match item.2 with
+    | .inr decoded => compareFillVector decoded row
+    | .inl decoded =>
+        compareOne (item.1,decoded) row
+        if let .branch condition target := decoded.kind then
+          for cc in [CondCode.o, .no, .c, .nc, .z, .nz, .be, .a, .s, .ns, .p, .np, .l, .ge, .le, .g] do
+            if condition != some cc then
+              let changed := (item.1,{decoded with kind := .branch (some cc) target})
+              if (compareOne changed row).isOk then
+                throw s!"missed fill branch-condition mutant at {row.pc}"
+              mutants := mutants+1
+  return mutants
+
 def main (args : List String) : IO Unit := do
   let (symbol, path, tailDump) ← match args with
     | [symbol, path] => pure (symbol, path, none)
@@ -278,6 +353,7 @@ def main (args : List String) : IO Unit := do
     | "mread_word" => pure Mochi.Machine.Mread.readWordBytes
     | "mread_cell" => pure Mochi.Machine.Mread.cellPartBytes
     | "mread_memcpy" => pure Mochi.Machine.Mread.readerMemcpyBytes
+    | "mread_memset" => pure Mochi.Machine.Mread.readerMemsetBytes
     | "error_path" => pure errorPathBytes
     | "no_memory_args" => pure noMemoryArgsBytes
     | "open_error_jump" => pure openErrorJumpBytes
@@ -449,6 +525,10 @@ def main (args : List String) : IO Unit := do
         pure bytes
     | _ => throw (IO.userError s!"unknown symbol {symbol}")
   let rows : Array Row ← IO.ofExcept <| fromJson? (← IO.ofExcept <| Json.parse (← IO.FS.readFile path))
+  if symbol == "mread_memset" then
+    let mutants ← IO.ofExcept (checkFillRows bytes rows)
+    IO.println s!"{symbol}: {rows.size} objdump boundaries, instruction ASTs, and branch targets agree; {mutants} changed branch conditions rejected"
+    return
   if symbol == "constructor_class_spill" then
     let some (decoded,[]) := Encoding.decodeConstructorStore bytes
       | throw (IO.userError "constructor qword store decoder rejected the quoted bytes")

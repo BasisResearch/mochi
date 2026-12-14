@@ -1,0 +1,539 @@
+{
+ "claim": 981,
+ "base_gated": 984,
+ "matched_cold_ABBA": {
+  "before": {
+   "binary": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-refresh-peak/mochid.base980",
+   "sha256": "7d6cf48adccbee038953af6c7b947da4ce9088ba4ee68838485cefcbec630610",
+   "head": 804,
+   "base": 804,
+   "reads": 0,
+   "url": "http://127.0.0.1:53607",
+   "warm_flags": false,
+   "startup_elapsed_s": 42.03716775495559,
+   "client_seconds": 59.80590234696865,
+   "client_exit": 0,
+   "parent_rss_kb": 9333016,
+   "child_rss_kb": 6826236,
+   "parent_private_kb": 9321664,
+   "child_private_kb": 2677516,
+   "receipt": {
+    "ok": true,
+    "from": 804,
+    "base": 804,
+    "exit": 0,
+    "error": null
+   },
+   "receipt_counts": {
+    "changed": 0,
+    "also_changed": 0,
+    "conflicted": 0,
+    "open": 0
+   },
+   "store_after": {
+    "objects": "3e4d79c06e6ead94498ab6d457a2c0124ffc297576c5464a54928cb09f3e4497",
+    "log": "05b8a8b6211dff2c3600f07597916dc49344605785a0f7752e34aee21ba236bd"
+   },
+   "phase_peaks": {
+    "boot": {
+     "parent_rss_kb": 4610804,
+     "parent_hwm_kb": 4629796,
+     "parent_private_kb": 4608744
+    },
+    "refresh": {
+     "parent_rss_kb": 9323732,
+     "parent_hwm_kb": 9333016,
+     "parent_private_kb": 9321664,
+     "child_rss_kb": 6176976,
+     "child_hwm_kb": 6826236,
+     "child_private_kb": 2677516
+    }
+   },
+   "boot_ms": 41788,
+   "cold_ms": 36654,
+   "child_ms": 22220,
+   "request_ms": 58945,
+   "boot_request_ms": 100733,
+   "reply_sha": "9343ecd91fab323bbb0d35a24000ac3ded1d7eb8fbeecdc1782a777a110394a0",
+   "flags_sha": "241b736777053fa86a35691168dfdba704374109da9fa894d598969ffec59177",
+   "files": 1534,
+   "all_equal": true
+  },
+  "after": {
+   "binary": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-refresh-peak/mochid.once981",
+   "sha256": "b9e2fc374d759cec02e511fe644589c45c370c41ec657faf2805f9f4767355c1",
+   "head": 804,
+   "base": 804,
+   "reads": 0,
+   "url": "http://127.0.0.1:40625",
+   "warm_flags": false,
+   "startup_elapsed_s": 37.53426393959671,
+   "client_seconds": 25.127412795089185,
+   "client_exit": 0,
+   "parent_rss_kb": 4699748,
+   "child_rss_kb": 6074676,
+   "parent_private_kb": 4678796,
+   "child_private_kb": 2693668,
+   "receipt": {
+    "ok": true,
+    "from": 804,
+    "base": 804,
+    "exit": 0,
+    "error": null
+   },
+   "receipt_counts": {
+    "changed": 0,
+    "also_changed": 0,
+    "conflicted": 0,
+    "open": 0
+   },
+   "store_after": {
+    "objects": "3e4d79c06e6ead94498ab6d457a2c0124ffc297576c5464a54928cb09f3e4497",
+    "log": "05b8a8b6211dff2c3600f07597916dc49344605785a0f7752e34aee21ba236bd"
+   },
+   "phase_peaks": {
+    "boot": {
+     "parent_rss_kb": 4680832,
+     "parent_hwm_kb": 4699748,
+     "parent_private_kb": 4678796
+    },
+    "refresh": {
+     "parent_rss_kb": 4561584,
+     "parent_hwm_kb": 4699748,
+     "parent_private_kb": 4555836,
+     "child_rss_kb": 6072308,
+     "child_hwm_kb": 6074676,
+     "child_private_kb": 2693668
+    }
+   },
+   "boot_ms": 37337,
+   "cold_ms": 0,
+   "child_ms": 24371,
+   "request_ms": 24424,
+   "boot_request_ms": 61761,
+   "reply_sha": "9343ecd91fab323bbb0d35a24000ac3ded1d7eb8fbeecdc1782a777a110394a0",
+   "flags_sha": "241b736777053fa86a35691168dfdba704374109da9fa894d598969ffec59177",
+   "files": 1534,
+   "all_equal": true
+  },
+  "after-repeat": {
+   "binary": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-refresh-peak/mochid.once981",
+   "sha256": "b9e2fc374d759cec02e511fe644589c45c370c41ec657faf2805f9f4767355c1",
+   "head": 804,
+   "base": 804,
+   "reads": 0,
+   "url": "http://127.0.0.1:47663",
+   "warm_flags": false,
+   "startup_elapsed_s": 36.53240288421512,
+   "client_seconds": 24.21273814700544,
+   "client_exit": 0,
+   "parent_rss_kb": 4704964,
+   "child_rss_kb": 6072128,
+   "parent_private_kb": 4682292,
+   "child_private_kb": 2708424,
+   "receipt": {
+    "ok": true,
+    "from": 804,
+    "base": 804,
+    "exit": 0,
+    "error": null
+   },
+   "receipt_counts": {
+    "changed": 0,
+    "also_changed": 0,
+    "conflicted": 0,
+    "open": 0
+   },
+   "store_after": {
+    "objects": "3e4d79c06e6ead94498ab6d457a2c0124ffc297576c5464a54928cb09f3e4497",
+    "log": "05b8a8b6211dff2c3600f07597916dc49344605785a0f7752e34aee21ba236bd"
+   },
+   "phase_peaks": {
+    "boot": {
+     "parent_rss_kb": 4684352,
+     "parent_hwm_kb": 4704964,
+     "parent_private_kb": 4682292
+    },
+    "refresh": {
+     "parent_rss_kb": 4559672,
+     "parent_hwm_kb": 4704964,
+     "parent_private_kb": 4536276,
+     "child_rss_kb": 6069772,
+     "child_hwm_kb": 6072128,
+     "child_private_kb": 2708424
+    }
+   },
+   "boot_ms": 36177,
+   "cold_ms": 0,
+   "child_ms": 23538,
+   "request_ms": 23557,
+   "boot_request_ms": 59734,
+   "reply_sha": "9343ecd91fab323bbb0d35a24000ac3ded1d7eb8fbeecdc1782a777a110394a0",
+   "flags_sha": "241b736777053fa86a35691168dfdba704374109da9fa894d598969ffec59177",
+   "files": 1534,
+   "all_equal": true
+  },
+  "before-repeat": {
+   "binary": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-refresh-peak/mochid.base980",
+   "sha256": "7d6cf48adccbee038953af6c7b947da4ce9088ba4ee68838485cefcbec630610",
+   "head": 804,
+   "base": 804,
+   "reads": 0,
+   "url": "http://127.0.0.1:55589",
+   "warm_flags": false,
+   "startup_elapsed_s": 36.05335051752627,
+   "client_seconds": 58.54795932210982,
+   "client_exit": 0,
+   "parent_rss_kb": 9325028,
+   "child_rss_kb": 6792912,
+   "parent_private_kb": 9319596,
+   "child_private_kb": 2653832,
+   "receipt": {
+    "ok": true,
+    "from": 804,
+    "base": 804,
+    "exit": 0,
+    "error": null
+   },
+   "receipt_counts": {
+    "changed": 0,
+    "also_changed": 0,
+    "conflicted": 0,
+    "open": 0
+   },
+   "store_after": {
+    "objects": "3e4d79c06e6ead94498ab6d457a2c0124ffc297576c5464a54928cb09f3e4497",
+    "log": "05b8a8b6211dff2c3600f07597916dc49344605785a0f7752e34aee21ba236bd"
+   },
+   "phase_peaks": {
+    "boot": {
+     "parent_rss_kb": 4609732,
+     "parent_hwm_kb": 4628820,
+     "parent_private_kb": 4607688
+    },
+    "refresh": {
+     "parent_rss_kb": 9321640,
+     "parent_hwm_kb": 9325028,
+     "parent_private_kb": 9319596,
+     "child_rss_kb": 6572484,
+     "child_hwm_kb": 6792912,
+     "child_private_kb": 2653832
+    }
+   },
+   "boot_ms": 35526,
+   "cold_ms": 36172,
+   "child_ms": 21555,
+   "request_ms": 57745,
+   "boot_request_ms": 93271,
+   "reply_sha": "9343ecd91fab323bbb0d35a24000ac3ded1d7eb8fbeecdc1782a777a110394a0",
+   "flags_sha": "241b736777053fa86a35691168dfdba704374109da9fa894d598969ffec59177",
+   "files": 1534,
+   "all_equal": true
+  }
+ },
+ "warm": {
+  "warm-before": {
+   "binary": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-refresh-peak/mochid.base980",
+   "sha256": "7d6cf48adccbee038953af6c7b947da4ce9088ba4ee68838485cefcbec630610",
+   "head": 804,
+   "base": 804,
+   "reads": 0,
+   "url": "http://127.0.0.1:51039",
+   "warm_flags": true,
+   "startup_elapsed_s": 40.052644294686615,
+   "client_seconds": 23.665986757725477,
+   "client_exit": 0,
+   "parent_rss_kb": 4626748,
+   "child_rss_kb": 6067040,
+   "parent_private_kb": 4605460,
+   "child_private_kb": 2672868,
+   "receipt": {
+    "ok": true,
+    "from": 804,
+    "base": 804,
+    "exit": 0,
+    "error": null
+   },
+   "receipt_counts": {
+    "changed": 0,
+    "also_changed": 0,
+    "conflicted": 0,
+    "open": 0
+   },
+   "store_after": {
+    "objects": "3e4d79c06e6ead94498ab6d457a2c0124ffc297576c5464a54928cb09f3e4497",
+    "log": "05b8a8b6211dff2c3600f07597916dc49344605785a0f7752e34aee21ba236bd"
+   },
+   "phase_peaks": {
+    "boot": {
+     "parent_rss_kb": 4607520,
+     "parent_hwm_kb": 4626748,
+     "parent_private_kb": 4605460
+    },
+    "refresh": {
+     "parent_rss_kb": 4559984,
+     "parent_hwm_kb": 4626748,
+     "parent_private_kb": 4557432,
+     "child_rss_kb": 6045780,
+     "child_hwm_kb": 6067040,
+     "child_private_kb": 2672868
+    }
+   },
+   "boot_ms": 39646,
+   "cold_ms": 0,
+   "child_ms": 22939,
+   "request_ms": 22960,
+   "boot_request_ms": 62606,
+   "reply_sha": "9343ecd91fab323bbb0d35a24000ac3ded1d7eb8fbeecdc1782a777a110394a0",
+   "flags_sha": "241b736777053fa86a35691168dfdba704374109da9fa894d598969ffec59177",
+   "files": 1534,
+   "all_equal": true
+  },
+  "warm-after": {
+   "binary": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-refresh-peak/mochid.once981",
+   "sha256": "b9e2fc374d759cec02e511fe644589c45c370c41ec657faf2805f9f4767355c1",
+   "head": 804,
+   "base": 804,
+   "reads": 0,
+   "url": "http://127.0.0.1:49485",
+   "warm_flags": true,
+   "startup_elapsed_s": 43.571166425943375,
+   "client_seconds": 26.126277803443372,
+   "client_exit": 0,
+   "parent_rss_kb": 4704288,
+   "child_rss_kb": 6056780,
+   "parent_private_kb": 4681268,
+   "child_private_kb": 2694060,
+   "receipt": {
+    "ok": true,
+    "from": 804,
+    "base": 804,
+    "exit": 0,
+    "error": null
+   },
+   "receipt_counts": {
+    "changed": 0,
+    "also_changed": 0,
+    "conflicted": 0,
+    "open": 0
+   },
+   "store_after": {
+    "objects": "3e4d79c06e6ead94498ab6d457a2c0124ffc297576c5464a54928cb09f3e4497",
+    "log": "05b8a8b6211dff2c3600f07597916dc49344605785a0f7752e34aee21ba236bd"
+   },
+   "phase_peaks": {
+    "boot": {
+     "parent_rss_kb": 4683284,
+     "parent_hwm_kb": 4704288,
+     "parent_private_kb": 4681268
+    },
+    "refresh": {
+     "parent_rss_kb": 4545244,
+     "parent_hwm_kb": 4704288,
+     "parent_private_kb": 4523172,
+     "child_rss_kb": 6035188,
+     "child_hwm_kb": 6056780,
+     "child_private_kb": 2694060
+    }
+   },
+   "boot_ms": 43411,
+   "cold_ms": 0,
+   "child_ms": 24252,
+   "request_ms": 24268,
+   "boot_request_ms": 67679,
+   "reply_sha": "9343ecd91fab323bbb0d35a24000ac3ded1d7eb8fbeecdc1782a777a110394a0",
+   "flags_sha": "241b736777053fa86a35691168dfdba704374109da9fa894d598969ffec59177",
+   "files": 1534,
+   "all_equal": true
+  }
+ },
+ "means": {
+  "boot_ms": {
+   "before": 38657.0,
+   "after": 36757.0
+  },
+  "request_ms": {
+   "before": 58345.0,
+   "after": 23990.5
+  },
+  "boot_request_ms": {
+   "before": 97002.0,
+   "after": 60747.5
+  },
+  "cold_ms": {
+   "before": 36413.0,
+   "after": 0.0
+  },
+  "parent_rss_kb": {
+   "before": 9329022.0,
+   "after": 4702356.0
+  },
+  "parent_private_kb": {
+   "before": 9320630.0,
+   "after": 4680544.0
+  },
+  "peak_reduction_percent": 49.587957419123676,
+  "request_reduction_percent": 58.88165224098037
+ },
+ "all6copy_reply_134flags_1534files_store_identical": true,
+ "theorems": [
+  "loadRowsTreeB_state",
+  "bootSnapshotRows_eq",
+  "bootSnapshotRows_bytes",
+  "fastBootArraysRows_eq",
+  "fastBootNextRows_eq",
+  "dNextRows_eq"
+ ],
+ "assumptions": "No caller assumptions; BootRowSeed.correct is built from the full old-loader equality; only standard Lean axioms.",
+ "gates": {
+  "explicit_native": true,
+  "default": true,
+  "theorems": 8259,
+  "spec_defs": 173,
+  "meaning_exact": true,
+  "statements_changed": [],
+  "spec_defs_changed": [],
+  "new_proofs": 6,
+  "axioms": [
+   "Classical.choice",
+   "Quot.sound",
+   "propext"
+  ],
+  "no_sorry_text": 0,
+  "tcb_entries": 74,
+  "tcb_files": 92,
+  "ordinary_suites": [
+   "remote",
+   "retry",
+   "limits",
+   "crash"
+  ],
+  "hot_suites": [
+   {
+    "name": "remote",
+    "source_sha256": "ea2145963b486c12d675f7d274afdf6a31a561a10a9b538a3fc58e3dfb823bf2",
+    "exit": 0
+   },
+   {
+    "name": "retry",
+    "source_sha256": "d297e9e6574b5b1ac3d601f167c25320901dad65ceb25bc70ac64fe99fa02235",
+    "exit": 0
+   },
+   {
+    "name": "limits",
+    "source_sha256": "de7e115fcb298b6aab8951e7d64c8c0e899f0315e79016190ff2e3166b0cc50e",
+    "exit": 0
+   },
+   {
+    "name": "crash",
+    "source_sha256": "d628540f0d1651b4ea2be3ed96be97382eff68c3e41a3509fe51a87914df0d3c",
+    "exit": 0
+   }
+  ],
+  "new_boot_cases": 328,
+  "prior_native_cases": 19172,
+  "mismatches": 0
+ },
+ "source_audit": {
+  "all_old_Mochi_Lean_byte_identical": true,
+  "old_files_changed": [
+   "Mochid.lean"
+  ],
+  "old_Mochid_theorem_and_following_source_byte_identical": true,
+  "new_module": "Mochi.Remote.BootRowsOnce",
+  "proofs": 6
+ },
+ "fresh_peer_delta": [
+  {
+   "path": "Mochi/Disk/FootStamp.lean",
+   "new": false
+  },
+  {
+   "path": "Mochi/Disk/IxGrow.lean",
+   "new": true
+  }
+ ],
+ "final_artifact": {
+  "path": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-refresh-peak/mochid.head984",
+  "sha256": "47fb847b484ed067040ae34bc4e8de3bc5c770513ee2ac5fbe762f237aaef636",
+  "bytes": 12005168,
+  "mode": "0o775"
+ },
+ "final_merged_copy": {
+  "binary": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-refresh-peak/mochid.head984",
+  "sha256": "47fb847b484ed067040ae34bc4e8de3bc5c770513ee2ac5fbe762f237aaef636",
+  "head": 804,
+  "base": 804,
+  "reads": 0,
+  "url": "http://127.0.0.1:44731",
+  "warm_flags": false,
+  "startup_elapsed_s": 37.03242473118007,
+  "client_seconds": 23.264159578830004,
+  "client_exit": 0,
+  "parent_rss_kb": 4698832,
+  "child_rss_kb": 6067564,
+  "parent_private_kb": 4680608,
+  "child_private_kb": 2692324,
+  "receipt": {
+   "ok": true,
+   "from": 804,
+   "base": 804,
+   "exit": 0,
+   "error": null
+  },
+  "receipt_counts": {
+   "changed": 0,
+   "also_changed": 0,
+   "conflicted": 0,
+   "open": 0
+  },
+  "store_after": {
+   "objects": "3e4d79c06e6ead94498ab6d457a2c0124ffc297576c5464a54928cb09f3e4497",
+   "log": "05b8a8b6211dff2c3600f07597916dc49344605785a0f7752e34aee21ba236bd"
+  },
+  "phase_peaks": {
+   "boot": {
+    "parent_rss_kb": 4682844,
+    "parent_hwm_kb": 4698832,
+    "parent_private_kb": 4680608
+   },
+   "refresh": {
+    "parent_rss_kb": 4556880,
+    "parent_hwm_kb": 4698832,
+    "parent_private_kb": 4483924,
+    "child_rss_kb": 6067476,
+    "child_hwm_kb": 6067564,
+    "child_private_kb": 2692324
+   }
+  },
+  "boot_ms": 36649,
+  "cold_ms": 0,
+  "child_ms": 22407,
+  "request_ms": 22430,
+  "boot_request_ms": 59079,
+  "reply_sha": "9343ecd91fab323bbb0d35a24000ac3ded1d7eb8fbeecdc1782a777a110394a0",
+  "flags_sha": "241b736777053fa86a35691168dfdba704374109da9fa894d598969ffec59177",
+  "files": 1534,
+  "all_equal": true
+ },
+ "all7copy_outputs_equal": true,
+ "source_hashes_unchanged_through_final_copy": 710,
+ "crash": {
+  "ordinary": {
+   "edits": 60,
+   "attempts": 63,
+   "kills": 3,
+   "retries_original": 1,
+   "quiet_checks": 6,
+   "every_ack_once": true
+  },
+  "hot": {
+   "edits": 60,
+   "attempts": 63,
+   "kills": 4,
+   "retries_original": 0,
+   "quiet_checks": 6,
+   "every_ack_once": true
+  }
+ }
+}

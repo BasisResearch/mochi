@@ -24,6 +24,10 @@ REPORTS += [f"memcpy_{suffix}" for suffix in
             ("placement", "code", "loads", "complete_loaded", "safe_loaded",
              "witness_loaded", "reject_symbol", "reject_load", "reject_byte")]
 
+REPORTS += [f"memset_{suffix}" for suffix in
+            ("placement", "code", "loads", "complete_loaded", "safe_loaded",
+             "witness_loaded", "reject_symbol", "reject_load", "reject_byte")]
+
 
 def execution_lines(names, parameters, arguments, post, steps, base, body):
     complete, safe, witness = names
@@ -234,6 +238,69 @@ def memcpy_certificate_lines(hint, program_count, data):
     return lines
 
 
+
+def memset_certificate_lines(hint, program_count, data):
+    placement = hint["placement"]
+    offset, address, length, _, text_offset, text_address, text_size, *_ = placement
+    if length != 207:
+        raise SystemExit("reader memset symbol length differs")
+    record = "⟨" + ",".join(map(str, placement)) + "⟩"
+    name = str(list(b"memset"))
+    indexes = f"{hint['symtab']} {hint['symbol']} {hint['load']}"
+    base = f"(Int64.ofNat (bias+{address}))"
+    lines = [
+        f"theorem memset_placement : locateSymbol image {name} {indexes}=some {record} := by decide",
+        f"theorem memset_code : image.slice {offset} 207=readerMemsetBytes := by decide",
+        "theorem memset_loads (bias : Nat) (env : DataMem) : ∃ mem,",
+        f"    TextLoaded image {text_offset} {text_address} {text_size} bias mem ∧",
+        f"    BytesAt mem (BitVec.ofNat 64 (bias+{address})) readerMemsetBytes := by",
+        f"  have loaded := symbol_loads image {name} {indexes} {record} bias env memset_placement",
+        "  simpa only [memset_code] using loaded",
+    ]
+    parameters = [
+        "    (owned : BitVec 64 → Prop) (bias : Nat) (d : MachineData) (stop : Int64)",
+        f"    (text : TextLoaded image {text_offset} {text_address} {text_size} bias d.dmem)",
+        "    (codeOwned : ∀ offset, offset < readerMemsetBytes.length →",
+        f"      owned ({base}.toBitVec+BitVec.ofNat 64 offset))",
+        "    (stackOwned : ∀ offset, offset < 8 → owned (d.regs.rsp.toBitVec+BitVec.ofNat 64 offset))",
+        "    (disjoint : ∀ address, owned address → ∀ offset, offset < d.regs.rdx.toNat →",
+        "      address ≠ d.regs.rdi.toBitVec+BitVec.ofNat 64 offset)",
+        f"    (outside : ∀ offset : Nat, offset < 207 → {base}+.ofNat offset ≠ stop)",
+        "    (writable : ∀ offset, offset < d.regs.rdx.toNat → ∃ old : Int, Mem.loadInt d.dmem",
+        "      (d.regs.rdi.toBitVec+BitVec.ofNat 64 offset) 1=some old)",
+        "    (returnWord : Mem.loadInt d.dmem d.regs.rsp.toBitVec 8=some stop.toInt)",
+    ]
+    post = "(MemcpyReturn owned d (fun _ => d.regs.rsi.toUInt8))"
+    engine = "(stepFillUsing fetchFillScalar)"
+    steps = "(5*d.regs.rdx.toNat+100)"
+    arguments = "owned bias d stop text codeOwned stackOwned disjoint outside writable returnWord"
+    lines += [
+        "theorem memset_complete_loaded", *parameters,
+        f"    : runsWith {engine} stop {post} {steps} ⟨d,{base}⟩ := by",
+        f"  have loaded := symbol_prefix_loaded image {name} {indexes} {record} bias 207",
+        "    d.dmem memset_placement text (by decide)",
+        f"  have code : BytesAt d.dmem {base}.toBitVec readerMemsetBytes := by",
+        "    simpa only [Int64.toBitVec_ofNat',memset_code] using loaded",
+        f"  exact reader_memset_runs owned d {base} stop code codeOwned stackOwned disjoint outside writable returnWord",
+        "theorem memset_safe_loaded", *parameters,
+        f"    : ∀ count, safeForWith {engine} stop count ⟨d,{base}⟩ := by",
+        f"  exact runsWith_safeFor {engine} stop {post} {steps} ⟨d,{base}⟩",
+        f"    (memset_complete_loaded {arguments})",
+        "theorem memset_witness_loaded", *parameters,
+        f"    : ∃ final, final.pc=stop ∧ {post} final := by",
+        f"  exact runsWith_witness {engine} stop {post} {steps} ⟨d,{base}⟩",
+        f"    (memset_complete_loaded {arguments})",
+    ]
+    changed = list(data[offset:offset+207])
+    changed[-1] ^= 1
+    lines += [
+        f"theorem memset_reject_symbol : locateSymbol image {name} {hint['symtab']} 0 {hint['load']}=none := by decide",
+        f"theorem memset_reject_load : locateSymbol image {name} {hint['symtab']} {hint['symbol']} {program_count}=none := by decide",
+        f"theorem memset_reject_byte : image.slice {offset} 207 ≠ {changed} := by decide",
+    ]
+    return lines
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("elf", type=Path)
@@ -241,14 +308,14 @@ def main():
     args = parser.parse_args()
     image = args.elf.resolve()
     data = image.read_bytes()
-    symbols = [symbol for symbol, _, _ in SYMBOLS.values()] + ["memcpy"]
+    symbols = [symbol for symbol, _, _ in SYMBOLS.values()] + ["memcpy", "memset"]
     hints, program_count = search_hints(data, symbols)
     lines = [
         "import MochiMread", "import MochiMmap.ElfText", "import MochiMmap.Safety", "",
         "namespace Mochi.Machine.Mread.Artifact",
         "open Mochi.Machine.Mmap Mochi.Machine.Mmap.Elf",
         "set_option maxRecDepth 32768", "set_option maxHeartbeats 2000000",
-        "attribute [local irreducible] returns returnsWith safeForWith",
+        "attribute [local irreducible] returns returnsWith runsWith safeForWith stepFillUsing",
         f"noncomputable def image : Input := elfInput({json.dumps(str(image))})",
         f"theorem image_size : image.size={len(data)} := rfl",
         "theorem image_storage : image.Valid := by constructor <;> decide",
@@ -257,6 +324,7 @@ def main():
         lines += symbol_lines(stem, hints[symbol], program_count, data)
     lines += full_cell_certificate_lines(hints)
     lines += memcpy_certificate_lines(hints["memcpy"], program_count, data)
+    lines += memset_certificate_lines(hints["memset"], program_count, data)
     lines += ["end Mochi.Machine.Mread.Artifact", ""]
     lines += ["#print axioms Mochi.Machine.Mread.Artifact." + name for name in REPORTS]
     args.output.write_text("\n".join(lines) + "\n")

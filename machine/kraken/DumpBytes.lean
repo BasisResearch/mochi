@@ -1,6 +1,7 @@
 import MochiMmap.ErrorRoute
 import MochiMread.Bytes
 import MochiMread.MemcpyCode
+import MochiMread.FillDecode
 import MochiMmap.ErrorClose
 import MochiMmap.ErrorFree
 import MochiMmap.DecodeError
@@ -164,3 +165,4 @@ def main (args : List String) : IO Unit := do
   IO.FS.writeBinFile (dir / "mread-word.bin") ⟨Mochi.Machine.Mread.readWordBytes.toArray⟩
   IO.FS.writeBinFile (dir / "mread-cell.bin") ⟨Mochi.Machine.Mread.cellPartBytes.toArray⟩
   IO.FS.writeBinFile (dir / "mread-memcpy.bin") ⟨Mochi.Machine.Mread.readerMemcpyBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "mread-memset.bin") ⟨Mochi.Machine.Mread.readerMemsetBytes.toArray⟩

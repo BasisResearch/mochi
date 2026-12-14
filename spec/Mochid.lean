@@ -46,6 +46,8 @@ import Mochi.Hot.RefreshR
 import Mochi.Hot.BootRows
 import Mochi.Hot.BootRowsFast
 import Mochi.Hot.BootShared
+import Mochi.Hot.BootTreeCache
+import Mochi.Remote.BootRowsOnce
 import Mochi.Remote.PlanX
 import Mochi.Remote.PlanXH
 import Mochi.Remote.PlanXK
@@ -621,6 +623,16 @@ def rowsFor (d : Daemon) (S : SnapT) (replay : Bool) : IO (Option (List (ChangeI
   logD s!"flags table: {how} to {M.length} landings ({rows.length} flagged) ms={(← IO.monoMsNow) - t0} rss_start_mb={mb rss0} rss_mb={mb ((← residentBytes).getD 0)}"
   return some rows
 
+/-- Install the certified rows from the very replay that built this snapshot.
+The seed's proof ties every row to the old loader on these exact bytes. -/
+def installBootRows (d : Daemon) (seed : Option Mochi.Remote.BootRowSeed) : IO Unit := do
+  let some seed := seed | return
+  let .ok st := seed.snap.st | return
+  let k : FlagsKept := ⟨seed.snap.l.size, logHash seed.snap.l, (mainOf st).length, seed.rows⟩
+  d.flags.set (some k)
+  saveKept k
+  logD s!"flags table: shared boot replay for {k.m} landings ({k.rows.length} flagged)"
+
 /-- The planner on an array snapshot, with the table if there is one: the
 conflicts list from it on the thin store, and `resolve` on the hot reply with the
 table extended by its own landing (`planOnBR_H`: on a store built by `mochi`
@@ -1166,8 +1178,15 @@ publication and the reply stay here, in admission order, as before. -/
 partial def worker (d : Daemon) (s : DStateT) (cur : Option Job)
     (pend : List Job := []) : IO Unit := do
   -- The old `.emit _ k` branch discards this observation (`fastBootNext_sound`).
-  if let some k := fastBootNext s then return ← worker d k cur pend
-  match dNextT (d.plan none none none) s with
+  let fast := if d.prov then Mochi.Remote.fastBootNextRows s
+    else (fastBootNext s).map fun k => (k, none)
+  if let some (k, rows) := fast then
+    installBootRows d rows
+    return ← worker d k cur pend
+  let (act, rows) := if d.prov then Mochi.Remote.dNextRows (d.plan none none none) s
+    else (dNextT (d.plan none none none) s, none)
+  installBootRows d rows
+  match act with
   | .call x k => worker d (k (← sys x)) cur pend
   | .emit _ k => worker d k cur pend
   | .recv _ k => worker d k cur pend
@@ -1910,6 +1929,23 @@ def bootArraysFromFiles : IO (Option DStateT) := do
     logD "boot: protocol recovery"
     return none
 
+/-- The clean boot uses one certified replay for state and rows when hot
+planning needs rows. Every protocol recovery still runs on the worker. -/
+def bootRowsFromFiles (hot : Bool) : IO (Option DStateT × Option Mochi.Remote.BootRowSeed) := do
+  if !hot then return ((← bootArraysFromFiles), none)
+  try
+    let ob ← IO.FS.readBinFile objFile
+    let lb ← IO.FS.readBinFile logFile
+    let dirty ← sys (.read Mochi.Crash.dirtyF)
+    let both := Mochi.Remote.fastBootArraysRows ob lb dirty
+    logD (if both.isSome then "boot: clean arrays, shared rows" else "boot: protocol recovery")
+    return match both with
+      | some (initial, rows) => (some initial, rows)
+      | none => (none, none)
+  catch _ =>
+    logD "boot: protocol recovery"
+    return (none, none)
+
 def serve (args : List String) : IO UInt32 := do
   unless ← (mochiDir : System.FilePath).isDir do logD "no .mochi here"; return 1
   let some lock ← lockStore | logD "the store is locked by another process"; return 1
@@ -1959,7 +1995,8 @@ def serve (args : List String) : IO UInt32 := do
   let d : Daemon := { repairRefusals, L := limitsOf args, tok := tok, load, snap, jobs, attempts, child, pub, nextGen, rowsAt, rowsM, nextAttempt, pool, running, plan, planMemo, keepMemo, reading, nextId, active, rix, flat, bix, bixg, prov, flags, kept, tab, writeLane }
   let bootStart ← IO.monoMsNow
   let _ ← IO.asTask (prio := .dedicated) do
-    let initial ← bootArraysFromFiles
+    let (initial, rows) ← bootRowsFromFiles d.prov
+    installBootRows d rows
     worker d (initial.getD dInitT) none
   -- boot (recovery) runs on the worker; serve once the first snapshot is published
   -- *and* its bundle is installed. `d.snap` is set a little earlier in the same

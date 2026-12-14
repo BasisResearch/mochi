@@ -1,6 +1,7 @@
 import Mochi.Disk.RdDisk
 import Mochi.Disk.IxFile
 import Mochi.Disk.IndexB
+import Mochi.Disk.IxGrow
 import Mochi.Impl.BCodec
 
 /-!

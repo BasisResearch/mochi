@@ -88,6 +88,9 @@ machine/kraken/MochiMmap/Rules.lean
 machine/kraken/MochiMmap/U8Spec.lean
 machine/kraken/MochiMmap/U64Loop.lean
 machine/kraken/MochiMmap/Rel32.lean
+machine/kraken/MochiMread/FillVector.lean
+machine/kraken/MochiMread/FillDecode.lean
+machine/kraken/MochiMread/FillScalar.lean
 vendor/kraken/Kraken/X64/Syntax.lean
 vendor/kraken/Kraken/X64/Semantics.lean
 vendor/kraken/Kraken/X64/OmniSemantics.lean
@@ -342,6 +345,18 @@ one whole snapshot. Also trusted: systemd (`mochid.service`: `Restart=on-failure
 `MemoryMax` as a backstop), and Caddy as above, including its own header
 timeouts in front of the daemon's. Token comparison is plain string
 equality.
+
+The loaded hot daemon's initial replay now also returns certified flag rows
+(`Remote/BootRowsOnce.lean`). `loadRowsTreeB_state` and `bootSnapshotRows_eq`
+prove the exact old loaded snapshot; `fastBootArraysRows_eq`,
+`fastBootNextRows_eq` and `dNextRows_eq` prove the old clean/fast/recovered boot
+continuations on every input. `BootRowSeed.correct` ties the rows to `loadRows`
+on that snapshot's exact bytes. The shell installs this seed in the existing
+flags cache before publication, using the same log stamp/render/readback rules
+as `rowsFor`; the first refresh reuses it instead of loading a second state.
+Only the cache handoff and existing filesystem operations remain shell work.
+Requests, commits, non-hot boot and recovery protocol actions keep their old
+values. No new trusted file, axiom, FFI or unproved algorithm is introduced.
 
 ### `mochid serve`: plans in a forked child (C27-D-overcap; `spec/c/mochid_fork.c`)
 
@@ -2135,12 +2150,40 @@ the System V caller frame. The selected protected memory contains its code,
 source bytes and return word and is disjoint from the destination. Each
 iteration executes its fetched load, store, increment, comparison and branch.
 
+The static reader's 207-byte `memset` has a complete machine-code contract
+for every machine-word length. `reader_memset_runs` covers the zero-count
+return, scalar short path, optional leading 32-byte block, unrolled 64-byte
+vector loop and scalar remainder. Within `5*n+100` actual instructions it
+fills every destination byte with the low byte of the second argument,
+returns the destination, and preserves selected protected memory and the
+System V caller frame. Its protected code and return word are disjoint from
+the writable destination.
+
+The fill proof uses the explicit decoder and instruction interpretation in
+`machine/kraken/MochiMread/FillVector.lean`,
+`machine/kraken/MochiMread/FillDecode.lean` and
+`machine/kraken/MochiMread/FillScalar.lean`. Scalar instructions retain the
+pinned Kraken semantics, with an additional decoded NOT form. The VEX
+interpretation models VMOVD, VPBROADCASTB, 256-bit VMOVDQU and VZEROUPPER.
+The store effects equal the pinned 256-bit bit-copy operation. VZEROUPPER
+retains low 128-bit lanes, clears bits 128 through 511 of ZMM0 through
+ZMM15, and retains ZMM16 through ZMM31. Byte-lane and register-bank properties
+are kernel checked. Fidelity of this instruction interpretation and decoding
+to hardware is trusted, along with CPU support and operating-system enablement
+of AVX and AVX2, the System V ABI, and stable ordinary executable and data
+memory. Intel documents the broadcast and upper-register behavior.
+[Intel instruction extensions](https://www.intel.com/content/dam/develop/external/us/en/documents/319433-024-697869.pdf#page=157),
+[Intel instruction reference](https://cdrdv2-public.intel.com/789581/325383-sdm-vol-2abcd.pdf#page=2195)
+
 The normal Kraken gate compiles the documented raw-syscall static build,
 quotes its whole ELF into Lean, checks symbol placements and bytes, and proves
 loaded-memory completion, safety and result witnesses for those paths.
-It requires 57 standard-axiom library reports and 39 ELF reports, plus independent
+It requires 188 standard-axiom library reports and 48 ELF reports, plus independent
 objdump checks and byte, operand and branch-condition rejection checks. The
-copy checks also reject an altered branch target and whole-ELF return byte.
+copy and fill checks also reject altered branch targets and whole-ELF bytes.
+The fill checks independently parse all 55 scalar and vector instructions and
+reject 182 alternate branch conditions and changes to vector operands, store
+addresses, loop increments, complement registers and upper-register clearing.
 The caller overflow checks, command algorithms, system calls and inflate remain
 pending. `tools/mread/mread.c` stays in the TCB.
 

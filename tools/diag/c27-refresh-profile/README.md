@@ -102,3 +102,29 @@ intentionally calls the original FState.landMap, to reproduce the ranking
 which selected SharedJoin; it does not time the certified candidate.
 `check_shared_calls.py BINARY` verifies the linked certified loader, both shell
 callers, dependency merge chain and original merge fallback.
+
+
+C27-R-refresh-tail (claim977): `refresh_rows_shared_profile STORE` decomposes
+the certified971 loader, carrying erased `SnapsHave` proofs; the older hash/land
+profiles deliberately retain the original merges. `refresh_rows_tree_profile`
+adds the certified per-inode placement cache. These IO boundaries change sharing:
+use them to rank terms, and use the isolated HTTP replay for timing claims.
+`tree_cache_check` compares14000 arbitrary/malformed tree-cache transitions and
+428 complete loader/error cases, including reordered/shrunk/non-prefix histories,
+changed pasts, duplicate IDs/deps, clashing locations, removes and missing parents.
+`check_tree_cache_calls.py ELF` checks the new cold-loader and cache call path,
+including exact history equality and original placement fallback; it must refuse
+the pre-cache baseline. `coord/C27-R-refresh-tail.md` records exact copy/gates.
+
+
+C27-R-refresh-peak: `BootOnceCheck.lean`/`boot_once_check` compares the one-pass
+boot snapshot, seed rows and fast/recovered protocol continuations against the
+old functions. `check_boot_once_calls.py ELF` verifies one shared loader call
+and the bootstrap/recovery cache handoffs. `PeakReplay.py` uses the immutable804
+production copy and records per-phase parent/child RSS, HWM and private memory
+in `memory.jsonl` plus summary; `--warm-flags PATH` starts with a valid cache.
+`HotSuites.py WORKSPACE NEW_OUT` runs all four original integration bodies with
+only their root/bin setup redirected to an isolated wrapper forcing serve
+`--hot`. Original scripts/binaries remain untouched; ordinary suites are a
+separate gate. Explicitly build `mochi mochid` before either suite (`lake build`
+alone only builds default library targets).

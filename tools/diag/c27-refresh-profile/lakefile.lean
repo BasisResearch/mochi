@@ -23,3 +23,15 @@ lean_exe shared_join_check where
 
 lean_exe refresh_land_profile where
   root := `RowsLandProfile
+
+lean_exe refresh_rows_shared_profile where
+  root := `RowsSharedProfile
+
+lean_exe tree_cache_check where
+  root := `TreeCacheCheck
+
+lean_exe refresh_rows_tree_profile where
+  root := `RowsTreeProfile
+
+lean_exe boot_once_check where
+  root := `BootOnceCheck

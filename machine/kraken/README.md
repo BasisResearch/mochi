@@ -31,13 +31,32 @@ protected memory contains the code, source bytes and return word and is
 disjoint from the destination. The loop proof fetches each load, store,
 increment, comparison and branch from the captured code.
 
+`reader_memset_runs` proves the full 207-byte static `memset` for every
+machine-word length within `5*n+100` actual instructions. It covers the empty
+and short paths, vector setup, optional leading 32-byte store, unrolled
+64-byte loop, scalar remainder and common return. Every destination byte
+receives the second argument's low byte, the returned pointer is the
+destination, and the protected memory and System V caller frame survive.
+The selected code and return word are disjoint from the writable destination.
+
+The fill engine extends the scalar decoder with the emitted NOT form and
+uses explicit VEX decoding and effects for VMOVD, VPBROADCASTB, VMOVDQU and
+VZEROUPPER. The 256-bit store equals the pinned Kraken bit-copy operation.
+Proofs check each broadcast byte and the upper-register clearing behavior.
+The hardware interpretation assumes CPU and operating-system support for
+AVX and AVX2 and stable ordinary RAM. Its three decoder and semantic modules
+are listed in `docs/TCB.md` with the instruction-model assumptions.
+
 The whole-ELF quotation checks symbol placements and instruction bytes,
 constructs loaded memories, and proves completion, safety and result witnesses
-for these paths. The gate requires 57 library axiom reports and 39 ELF reports,
-all limited to the three standard axioms. It independently checks 76 quoted
-bytes, 25 objdump instruction rows and 76 alternate branch conditions. Negative
+for these paths. The gate requires 188 library axiom reports and 48 ELF reports,
+all limited to the three standard axioms. It independently checks 283 quoted
+bytes, 80 objdump instruction rows and 258 alternate branch conditions. Negative
 checks also alter bytes, instructions, copy operands, its branch target, its
-whole-ELF return byte and all index-only LEA address fields.
+whole-ELF return byte and all index-only LEA address fields. Fill negatives
+alter vector source and destination registers, store addresses and displacement,
+loop increments, NOT operands, upper-register clearing and the branch target.
+A second whole-ELF mutation changes the fill code.
 The assembly-parser adaptation checks that omitted-base LEA through a parsed
 temporary base, then restores the original absence of a base register.
 

@@ -1,0 +1,366 @@
+{
+ "all_old_Mochi_Lean979_byte_identical": true,
+ "own_runtime": {
+  "mochid.base977": {
+   "sha256": "4f8fcacb66b9f5e8865e16fd079961723880a1756ca8d29f810147fd138d0231",
+   "bytes": 11971792,
+   "mode": "0o775"
+  },
+  "mochid.tree977": {
+   "sha256": "f8c8edd414c2daabd6e420c3683b29f41d3eae082f1dcf254812c6db5f12630b",
+   "bytes": 11983616,
+   "mode": "0o775"
+  },
+  "spec/Mochi/Impl/Fast/TreePlacesCache.lean": {
+   "sha256": "8445583fe6f36f0ba9188b15a662ab635151cee03f8f8fe8e74446ca25e2c6a9",
+   "bytes": 2861
+  },
+  "spec/Mochi/Hot/BootTreeCache.lean": {
+   "sha256": "aa4b516e20c740d2df344ce58435eae645c72be306af06ebcc2139e8566f1202",
+   "bytes": 5517
+  },
+  "spec/Mochid.lean": {
+   "sha256": "f44eef820971de903a4d578e5b5346fd5a0ee3abb6390b4214066c9ae0c06682",
+   "bytes": 136646
+  }
+ },
+ "matched": {
+  "baseline977": {
+   "binary": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-refresh-tail/mochid.base977",
+   "sha256": "4f8fcacb66b9f5e8865e16fd079961723880a1756ca8d29f810147fd138d0231",
+   "head": 804,
+   "base": 804,
+   "reads": 0,
+   "url": "http://127.0.0.1:40531",
+   "client_seconds": 75.02086938265711,
+   "client_exit": 0,
+   "parent_rss_kb": 9323224,
+   "child_rss_kb": 6507692,
+   "parent_private_kb": 9318628,
+   "child_private_kb": 2675848,
+   "receipt": {
+    "ok": true,
+    "from": 804,
+    "base": 804,
+    "exit": 0,
+    "error": null
+   },
+   "receipt_counts": {
+    "changed": 0,
+    "also_changed": 0,
+    "conflicted": 0,
+    "open": 0
+   },
+   "store_after": {
+    "objects": "3e4d79c06e6ead94498ab6d457a2c0124ffc297576c5464a54928cb09f3e4497",
+    "log": "05b8a8b6211dff2c3600f07597916dc49344605785a0f7752e34aee21ba236bd"
+   },
+   "boot_ms": 39702,
+   "cold_ms": 51932,
+   "child_ms": 21238,
+   "request_ms": 73188,
+   "reply_sha": "9343ecd91fab323bbb0d35a24000ac3ded1d7eb8fbeecdc1782a777a110394a0",
+   "flags_sha": "241b736777053fa86a35691168dfdba704374109da9fa894d598969ffec59177",
+   "files": 1534,
+   "all_equal": true
+  },
+  "tree977": {
+   "binary": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-refresh-tail/mochid.tree977",
+   "sha256": "f8c8edd414c2daabd6e420c3683b29f41d3eae082f1dcf254812c6db5f12630b",
+   "head": 804,
+   "base": 804,
+   "reads": 0,
+   "url": "http://127.0.0.1:43759",
+   "client_seconds": 58.9428980126977,
+   "client_exit": 0,
+   "parent_rss_kb": 9329892,
+   "child_rss_kb": 6905988,
+   "parent_private_kb": 9326148,
+   "child_private_kb": 2678560,
+   "receipt": {
+    "ok": true,
+    "from": 804,
+    "base": 804,
+    "exit": 0,
+    "error": null
+   },
+   "receipt_counts": {
+    "changed": 0,
+    "also_changed": 0,
+    "conflicted": 0,
+    "open": 0
+   },
+   "store_after": {
+    "objects": "3e4d79c06e6ead94498ab6d457a2c0124ffc297576c5464a54928cb09f3e4497",
+    "log": "05b8a8b6211dff2c3600f07597916dc49344605785a0f7752e34aee21ba236bd"
+   },
+   "boot_ms": 35071,
+   "cold_ms": 37506,
+   "child_ms": 20703,
+   "request_ms": 58228,
+   "reply_sha": "9343ecd91fab323bbb0d35a24000ac3ded1d7eb8fbeecdc1782a777a110394a0",
+   "flags_sha": "241b736777053fa86a35691168dfdba704374109da9fa894d598969ffec59177",
+   "files": 1534,
+   "all_equal": true
+  },
+  "tree977-repeat": {
+   "binary": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-refresh-tail/mochid.tree977",
+   "sha256": "f8c8edd414c2daabd6e420c3683b29f41d3eae082f1dcf254812c6db5f12630b",
+   "head": 804,
+   "base": 804,
+   "reads": 0,
+   "url": "http://127.0.0.1:33337",
+   "client_seconds": 62.544199644587934,
+   "client_exit": 0,
+   "parent_rss_kb": 9324856,
+   "child_rss_kb": 6687540,
+   "parent_private_kb": 9316280,
+   "child_private_kb": 2678104,
+   "receipt": {
+    "ok": true,
+    "from": 804,
+    "base": 804,
+    "exit": 0,
+    "error": null
+   },
+   "receipt_counts": {
+    "changed": 0,
+    "also_changed": 0,
+    "conflicted": 0,
+    "open": 0
+   },
+   "store_after": {
+    "objects": "3e4d79c06e6ead94498ab6d457a2c0124ffc297576c5464a54928cb09f3e4497",
+    "log": "05b8a8b6211dff2c3600f07597916dc49344605785a0f7752e34aee21ba236bd"
+   },
+   "boot_ms": 36272,
+   "cold_ms": 39654,
+   "child_ms": 22274,
+   "request_ms": 61952,
+   "reply_sha": "9343ecd91fab323bbb0d35a24000ac3ded1d7eb8fbeecdc1782a777a110394a0",
+   "flags_sha": "241b736777053fa86a35691168dfdba704374109da9fa894d598969ffec59177",
+   "files": 1534,
+   "all_equal": true
+  },
+  "baseline977-repeat": {
+   "binary": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-refresh-tail/mochid.base977",
+   "sha256": "4f8fcacb66b9f5e8865e16fd079961723880a1756ca8d29f810147fd138d0231",
+   "head": 804,
+   "base": 804,
+   "reads": 0,
+   "url": "http://127.0.0.1:38031",
+   "client_seconds": 70.3898072866723,
+   "client_exit": 0,
+   "parent_rss_kb": 9307420,
+   "child_rss_kb": 7199592,
+   "parent_private_kb": 9301040,
+   "child_private_kb": 2670436,
+   "receipt": {
+    "ok": true,
+    "from": 804,
+    "base": 804,
+    "exit": 0,
+    "error": null
+   },
+   "receipt_counts": {
+    "changed": 0,
+    "also_changed": 0,
+    "conflicted": 0,
+    "open": 0
+   },
+   "store_after": {
+    "objects": "3e4d79c06e6ead94498ab6d457a2c0124ffc297576c5464a54928cb09f3e4497",
+    "log": "05b8a8b6211dff2c3600f07597916dc49344605785a0f7752e34aee21ba236bd"
+   },
+   "boot_ms": 33389,
+   "cold_ms": 49086,
+   "child_ms": 20572,
+   "request_ms": 69681,
+   "reply_sha": "9343ecd91fab323bbb0d35a24000ac3ded1d7eb8fbeecdc1782a777a110394a0",
+   "flags_sha": "241b736777053fa86a35691168dfdba704374109da9fa894d598969ffec59177",
+   "files": 1534,
+   "all_equal": true
+  }
+ },
+ "means": {
+  "baseline_request_ms": 71434.5,
+  "candidate_request_ms": 60090.0,
+  "baseline_cold_ms": 50509.0,
+  "candidate_cold_ms": 38580.0,
+  "baseline_child_ms": 20905.0,
+  "candidate_child_ms": 21488.5,
+  "peak_kib": 9329892,
+  "request_reduction_percent": 15.880981878504086,
+  "cold_reduction_percent": 23.61757310578313,
+  "peak_gib": 8.89767837524414
+ },
+ "gates977": {
+  "ok": true,
+  "theorems": 8229,
+  "spec_defs": 173,
+  "meaning_exact": true,
+  "axioms": "11 own: only propext, Classical.choice, Quot.sound",
+  "no_sorry_text": 0,
+  "integrations": [
+   "remote",
+   "retry",
+   "limits",
+   "crash"
+  ],
+  "native_new_cases": 14428,
+  "native_prior_cases": 4744,
+  "all_mismatches": 0
+ },
+ "gates979": {
+  "ok": true,
+  "theorems": 8235,
+  "spec_defs": 173,
+  "meaning_exact": true,
+  "axioms": "11 own lemmas: only propext, Classical.choice, Quot.sound",
+  "no_sorry_text": 0,
+  "tcb_entries": 74,
+  "tcb_files": 92,
+  "native_new_cases": 14428,
+  "native_prior_cases": 4744,
+  "mismatches": 0,
+  "integrations": [
+   "remote",
+   "retry",
+   "limits",
+   "crash"
+  ],
+  "crash": {
+   "edits": 60,
+   "attempts": 62,
+   "kills": 3,
+   "quiet_checks": 6,
+   "acknowledgements_exactly_once": true
+  },
+  "explicit_native_build": "nice lake build mochi mochid PASS, then all4integrations/callers PASS; native979-gates.log"
+ },
+ "final979_artifact": {
+  "path": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-refresh-tail/mochid.native979",
+  "sha256": "7d6cf48adccbee038953af6c7b947da4ce9088ba4ee68838485cefcbec630610",
+  "bytes": 11987592,
+  "mode": "0o775"
+ },
+ "coldIR979": [
+  {
+   "module": "Hot/BootTreeCache",
+   "identical": true,
+   "sha256": "f6f313b71a0fe7e1509fc252de150b2e6e14694b390ca44a25119e914a7d747a"
+  },
+  {
+   "module": "Impl/Fast/TreePlacesCache",
+   "identical": true,
+   "sha256": "c2c48b4ec1d23f34726e0ccdae41cecd8628efbf0848e5b3c9db54f059607418"
+  },
+  {
+   "module": "Hot/BootShared",
+   "identical": true,
+   "sha256": "824e05235bf6a154c02e8b3090740a3d430edbf55fc12bdbaf43a3b974421205"
+  },
+  {
+   "module": "Hot/BootRowsFast",
+   "identical": true,
+   "sha256": "567b006c71d742ff4fcd2e33abf9fb44e5ae096739907e77400d0520a235ea12"
+  },
+  {
+   "module": "Impl/Fast/SharedJoin",
+   "identical": true,
+   "sha256": "bfb53f16d3f44f51e574e38de1237b508f37ebfd319cfe287729dafb1316edda"
+  },
+  {
+   "module": "Impl/Fast/Store",
+   "identical": true,
+   "sha256": "9e16613f0ea35d6a3cb0fb682d4c784ab7236bd37f4a172c5c993296a4c421cf"
+  },
+  {
+   "module": "Impl/Fast/Lines",
+   "identical": true,
+   "sha256": "21efd715f868fe4c91cf270f96f7dc279930a8e32dcad14c92b165b3030c1063"
+  }
+ ],
+ "validation_correction": "Defaultbuilddoesnotrelinkmochid. Earlierheadintegrations used977binary; explicitlyrebuiltmochi/mochid andreranall4integrations/callers. Earliermerged979copy remains supplemental977binary68121ms withalloutputequal, excludedfrommatchedABBA.",
+ "supplemental977": {
+  "binary": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-refresh-tail/mochid.head979",
+  "sha256": "f8c8edd414c2daabd6e420c3683b29f41d3eae082f1dcf254812c6db5f12630b",
+  "head": 804,
+  "base": 804,
+  "reads": 0,
+  "url": "http://127.0.0.1:33831",
+  "client_seconds": 68.90855323430151,
+  "client_exit": 0,
+  "parent_rss_kb": 9294696,
+  "child_rss_kb": 6599488,
+  "parent_private_kb": 9284832,
+  "child_private_kb": 2678200,
+  "receipt": {
+   "ok": true,
+   "from": 804,
+   "base": 804,
+   "exit": 0,
+   "error": null
+  },
+  "receipt_counts": {
+   "changed": 0,
+   "also_changed": 0,
+   "conflicted": 0,
+   "open": 0
+  },
+  "store_after": {
+   "objects": "3e4d79c06e6ead94498ab6d457a2c0124ffc297576c5464a54928cb09f3e4497",
+   "log": "05b8a8b6211dff2c3600f07597916dc49344605785a0f7752e34aee21ba236bd"
+  },
+  "boot_ms": 40434,
+  "cold_ms": 43680,
+  "child_ms": 24428,
+  "request_ms": 68121,
+  "reply_sha": "9343ecd91fab323bbb0d35a24000ac3ded1d7eb8fbeecdc1782a777a110394a0",
+  "flags_sha": "241b736777053fa86a35691168dfdba704374109da9fa894d598969ffec59177",
+  "files": 1534,
+  "all_equal": true
+ },
+ "final_native979_copy": {
+  "binary": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-refresh-tail/mochid.native979",
+  "sha256": "7d6cf48adccbee038953af6c7b947da4ce9088ba4ee68838485cefcbec630610",
+  "head": 804,
+  "base": 804,
+  "reads": 0,
+  "url": "http://127.0.0.1:40123",
+  "client_seconds": 63.54631515964866,
+  "client_exit": 0,
+  "parent_rss_kb": 9328468,
+  "child_rss_kb": 6681632,
+  "parent_private_kb": 9320944,
+  "child_private_kb": 2671024,
+  "receipt": {
+   "ok": true,
+   "from": 804,
+   "base": 804,
+   "exit": 0,
+   "error": null
+  },
+  "receipt_counts": {
+   "changed": 0,
+   "also_changed": 0,
+   "conflicted": 0,
+   "open": 0
+  },
+  "store_after": {
+   "objects": "3e4d79c06e6ead94498ab6d457a2c0124ffc297576c5464a54928cb09f3e4497",
+   "log": "05b8a8b6211dff2c3600f07597916dc49344605785a0f7752e34aee21ba236bd"
+  },
+  "boot_ms": 40315,
+  "cold_ms": 40026,
+  "child_ms": 23001,
+  "request_ms": 63048,
+  "reply_sha": "9343ecd91fab323bbb0d35a24000ac3ded1d7eb8fbeecdc1782a777a110394a0",
+  "flags_sha": "241b736777053fa86a35691168dfdba704374109da9fa894d598969ffec59177",
+  "files": 1534,
+  "all_equal": true
+ },
+ "source_hashes_unchanged_through_final_copy": 708,
+ "peak_all_copies_kib": 9329892,
+ "all6copies_reply_flags_checkout_store_identical": true
+}
