@@ -1,5 +1,6 @@
 import Mochi.Remote.ReplanPrepared
 import Mochi.Remote.TreeGuardMemo
+import Mochi.Hot.BaseScanIndexed
 
 /-! Exact directory analyses are request-local and independent of line texts.
 A main update that leaves a directory graph unchanged reuses every projection. -/

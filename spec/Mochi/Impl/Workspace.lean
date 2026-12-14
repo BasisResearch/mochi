@@ -77,11 +77,32 @@ theorem diffLines_correct {V : List Lines.Op} (hV : Lines.Hist V) {d : Lines.Doc
     · rw [DiffProof.findSome_id]; rfl
 
 /-- **Snapshot correctness**: checking out the view with the snapshot change
-applied gives back the workspace. -/
+applied gives back the workspace.
+
+A landing does not call `snapshot` on its base's view: it calls `snapshotU`
+(`WorkspaceDefs.lean`) on that view patched at the conflicted files the
+workspace left untouched, because `snapshot` keeps a live file only while its
+lines are clean, so on a conflicted base it would remove each conflicted file
+and make it again -- settling the conflict, with whichever side the workspace
+holds winning, which only a resolve that names the conflict may do. This
+theorem is what `snapshotU_correct` is, on the patched view; where nothing is
+patched the two views are one (`snapshotU_eq`) and it is this theorem itself. -/
 theorem snapshot_correct {v : View} {next : Nat} (hv : v.OK next) {W : Workspace} (hW : W.WF)
     (cid : ChangeId) (deps : List ChangeId) (info : Meta) (rd : List (List String)) :
     ∃ W', checkout (v.apply (snapshot v W cid deps info next rd)) = some W' ∧
       (∀ x, x ∈ W' ↔ x ∈ W) ∧ (W'.map (·.1)).Nodup :=
   SnapMain.snapshot_correct_of @diffLines_correct hv hW cid deps info rd
+
+/-- **`snapshotU` correctness**: a landing on a base with conflicted files
+reproduces the workspace against the view it read -- the base, with each
+conflicted file the workspace left untouched read as the side the workspace
+holds. What becomes of those files on the base itself is `snapshotU_untouched`:
+nothing, they are left exactly as they are. -/
+theorem snapshotU_correct {P : Path → Option RC} {v : View} {next : Nat}
+    (hv : (v.patch P).OK next) {W : Workspace} (hW : W.WF) (cid : ChangeId) (deps : List ChangeId)
+    (info : Meta) (rd : List (List String)) :
+    ∃ W', checkout ((v.patch P).apply (snapshotU P v W cid deps info next rd)) = some W' ∧
+      (∀ x, x ∈ W' ↔ x ∈ W) ∧ (W'.map (·.1)).Nodup :=
+  snapshot_correct hv hW cid deps info rd
 
 end Mochi.Impl

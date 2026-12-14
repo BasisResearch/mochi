@@ -1,3 +1,4 @@
+import Mochi.Hot.DeclLinesCached
 import Mochi.Hot.DeclSkip
 namespace Mochi.Impl.Agent.DeclSkipVerts
 open Mochi Mochi.Impl Mochi.Impl.Cli Mochi.Impl.Fast Mochi.Forge

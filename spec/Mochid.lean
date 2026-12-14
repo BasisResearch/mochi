@@ -1,8 +1,10 @@
+import Mochi.Disk.BootTexts
 import Mochi.Remote.ReplanViews
 import Mochi.Remote.ReplanViewsLoaded
 import Mochi.Remote.LoadedStatus
 import Mochi.Remote.CliRead
 import Mochi.Remote.StatusBasis
+import Mochi.Foot.StatusBasisRd
 import Mochi.Remote.ReplanReuse
 import Mochi.Foot.Guarded
 import Mochi.Remote.RdStart
@@ -575,6 +577,16 @@ def saveKept (k : FlagsKept) : IO Unit := do
 
 /-- The hash of a log (the same as `hash` of its list of bytes). -/
 def logHash (b : ByteArray) : UInt64 := b.foldl (fun r a => mixHash r (hash a)) 7
+
+/-- The identical prefix hash without an intermediate copy of the prefix. -/
+def logHashPrefix (b : ByteArray) (n : Nat) : UInt64 :=
+  Mochi.Disk.prefixFold b n (fun r a => mixHash r (hash a)) 7
+
+theorem logHashPrefix_eq (b : ByteArray) (n : Nat) :
+    logHashPrefix b n = logHash (b.extract 0 n) :=
+  Mochi.Disk.prefixFold_eq b n _ _
+
+#print axioms logHashPrefix_eq
 
 /-- The table in `.mochi-flags`, if it was kept for a prefix of `l`. -/
 def loadKept (l : ByteArray) : IO (Option FlagsKept) := do
@@ -2135,6 +2147,47 @@ def bootFootprintArrays : IO (ByteArray × ByteArray) := do
   unless ← recoverFootprint .bootO do throw (IO.userError "the store protocol stopped during recovery")
   return (← IO.FS.readBinFile objFile, ← IO.FS.readBinFile logFile)
 
+/-- Reuse exact locator/index prefixes. Durable cache publication is in the
+existing I/O shell; locsIxMemo_eq identifies the extended value with locsIx.
+A missing, changed, truncated or incomplete cache takes the original builder. -/
+def footprintIndex (ob lb : ByteArray) : IO
+    (List (Mochi.Impl.Cli.Hash × Nat × Nat) × List (Nat × Nat × Nat)) := do
+  let dir := ".mochi/footprint"
+  IO.FS.createDirAll dir
+  let save := fun data => do
+    let raw := Mochi.Disk.bootIndexDataB.enc data ByteArray.empty
+    if ← Mochi.Disk.replaceTable s!"{dir}/boot-index-v1" raw then
+      let stamp : Mochi.Disk.BootIndexStamp :=
+        ⟨ob.size,(logHash ob).toNat,lb.size,(logHash lb).toNat,(logHash raw).toNat⟩
+      discard <| Mochi.Disk.replaceTable s!"{dir}/boot-index-stamp-v1"
+        (Mochi.Impl.Fast.frameB (Mochi.Disk.bootIndexStampB.enc stamp ByteArray.empty))
+  let kept ← try
+    let sr ← IO.FS.readBinFile s!"{dir}/boot-index-stamp-v1"
+    let some (payload,endPos) := Mochi.Impl.Fast.unframeB sr 0 | pure none
+    if endPos != sr.size then pure none else
+    let some stamp := Mochi.Disk.bootIndexStampB.decode payload | pure none
+    if stamp.objLen > ob.size || stamp.logLen > lb.size then pure none else
+    if (logHashPrefix ob stamp.objLen).toNat != stamp.objH ||
+        (logHashPrefix lb stamp.logLen).toNat != stamp.logH then pure none else
+    let raw ← IO.FS.readBinFile s!"{dir}/boot-index-v1"
+    if (logHash raw).toNat != stamp.dataH then pure none else
+    let some data := Mochi.Disk.bootIndexDataB.decode raw | pure none
+    -- The canonical stamp already binds the healthy covered prefix. Re-reading
+    -- its boxed log list would add memory without strengthening that certificate.
+    let newRs := Mochi.Impl.readRecords Mochi.Impl.Codec.bytes (lb.extract stamp.logLen lb.size).toList
+    if !newRs.2 || newRs.1.isNone then pure none else
+    let result := Mochi.Disk.locsIxMemo ob lb stamp.objLen stamp.logLen data.1 data.2
+    let extended := stamp.objLen != ob.size || stamp.logLen != lb.size
+    if extended then save result
+    logD s!"footprint index: {if extended then "extended" else "kept"} locator/index, {data.1.length} cached objects and {data.2.length} changes"
+    pure (some result)
+   catch _ => pure none
+  if let some data := kept then return data
+  let data := Mochi.Disk.locsIx ob lb
+  try save data catch _ => pure ()
+  logD s!"footprint index: rebuilt locator/index, {data.1.length} objects and {data.2.length} changes"
+  return data
+
 /-- The auxiliary files are canonical mapped tables. They may be rebuilt at
 startup; all durable store changes still go through the WAL machine. -/
 def prepareFootprint (ob lb : ByteArray) : IO Mochi.Disk.RdTables := do
@@ -2145,7 +2198,7 @@ def prepareFootprint (ob lb : ByteArray) : IO Mochi.Disk.RdTables := do
   footprintPhase "after scan"
   let dir := ".mochi/footprint"
   IO.FS.createDirAll dir
-  let (locsP, ix) := Mochi.Disk.locsIx ob lb
+  let (locsP, ix) ← footprintIndex ob lb
   footprintPhase "after index"
   unless ← Mochi.Disk.replaceTable s!"{dir}/index" (Mochi.Disk.encIx ix) do
     throw (IO.userError "could not write footprint index")
@@ -2218,7 +2271,7 @@ def reuseFootprint (ob lb : ByteArray) : IO (Option Mochi.Disk.RdTables) := do
     if order.length - st.base > footDeltaMax then
       logD s!"footprint tables: {order.length - st.base} changes past their base, over {footDeltaMax}; rebuilding"
       return none
-    let (locs, ix) := Mochi.Disk.locsIx ob lb
+    let (locs, ix) ← footprintIndex ob lb
     unless (logHash (Mochi.Disk.encIx (ix.take st.base))).toNat == st.ixH do
       logD "footprint tables: the index's covered entries are not the stamped ones; rebuilding"
       return none
@@ -2256,8 +2309,56 @@ def footprintTables (ob lb : ByteArray) : IO Mochi.Disk.RdTables := do
 
 /-- The text index contains checked spans of the immutable object prefix.
 Only one decoded object and its numeric rows are live while it is written. -/
-def prepareFootTexts (D : Mochi.Disk.RdTables) : IO (Option Mochi.Disk.Mmap) := do
+def prepareFootTexts (D : Mochi.Disk.RdTables) (ob lb : ByteArray) : IO (Option Mochi.Disk.Mmap) := do
   let path := ".mochi/footprint/text-index"
+  let stampPath := ".mochi/footprint/boot-text-stamp-v1"
+  -- Cache data is auxiliary. Publish the checksum-framed stamp last; an
+  -- interrupted write is a cache miss on the next boot.
+  let save := fun raw count (scan : Bool × Option Nat) => do
+    try
+      let stamp : Mochi.Disk.BootTextStamp :=
+        ⟨ob.size,(logHash ob).toNat,lb.size,(logHash lb).toNat,(logHash raw).toNat,
+          D.small.storeOrder.size,count,scan.1,scan.2⟩
+      discard <| Mochi.Disk.replaceTable stampPath
+        (Mochi.Impl.Fast.frameB (Mochi.Disk.bootTextStampB.enc stamp ByteArray.empty))
+    catch _ => pure ()
+  let kept ← try
+    let sr ← IO.FS.readBinFile stampPath
+    let some (payload,endPos) := Mochi.Impl.Fast.unframeB sr 0 | pure none
+    if endPos != sr.size then pure none else
+    let some stamp := Mochi.Disk.bootTextStampB.decode payload | pure none
+    if stamp.objLen > ob.size || stamp.logLen > lb.size ||
+        stamp.changes > D.small.storeOrder.size ||
+        D.small.storeOrder.size-stamp.changes > 4096 then pure none else
+    if (logHashPrefix ob stamp.objLen).toNat != stamp.objH ||
+        (logHashPrefix lb stamp.logLen).toNat != stamp.logH then pure none else
+    let raw ← IO.FS.readBinFile path
+    if (logHash raw).toNat != stamp.dataH || stamp.count >= 256^8 ||
+        stamp.count % 3 != 0 || raw.size != 16+8*stamp.count then pure none else
+    let tm ← Mochi.Disk.Mmap.open path
+    let magic := if stamp.sorted then Mochi.Disk.tabMagicS else Mochi.Disk.tabMagic
+    if tm.u64 0 != magic || tm.u64 8 != stamp.count then pure none else
+    -- Bound the tail allocation. Old rows remain numeric bytes throughout.
+    let mut chunks : List (List (Nat × Nat × Nat)) := []
+    let mut added := 0
+    for i in [stamp.changes:D.small.storeOrder.size] do
+      let rows := Mochi.Disk.checkedTextSpans D D.small.storeOrder[i]!
+      added := added+rows.length
+      if added > 100000 then return none
+      chunks := rows::chunks
+    let rows := chunks.reverse.flatten
+    let cells := Mochi.Disk.ixCells rows
+    if !(cells.all (· < 256^8)) || stamp.count+cells.length >= 256^8 then pure none else
+    let extended := stamp.objLen != ob.size || stamp.logLen != lb.size
+    if extended then
+      let out := Mochi.Disk.appendTextRows raw stamp.count (stamp.sorted,stamp.prev) rows
+      unless ← Mochi.Disk.replaceTable path out do return none
+      save out (stamp.count+cells.length)
+        (rows.foldl Mochi.Disk.textOrderStep (stamp.sorted,stamp.prev))
+    logD s!"footprint text index: {if extended then "extended" else "kept"}, {stamp.count/3} cached texts, {added} new texts"
+    pure (some (← Mochi.Disk.Mmap.open path))
+   catch _ => pure none
+  if let some tm := kept then return some tm
   unless ← Mochi.Disk.replaceTable path (Mochi.Disk.encIx []) do return none
   let mut count := 0
   let mut scan : Bool × Option Nat := (true,none)
@@ -2275,6 +2376,8 @@ def prepareFootTexts (D : Mochi.Disk.RdTables) : IO (Option Mochi.Disk.Mmap) := 
   let magic := if scan.1 then Mochi.Disk.tabMagicS else Mochi.Disk.tabMagic
   if (← writePath path (Mochi.Disk.hdrB magic count) 0) != 0 then return none
   unless ← fsyncPath path do return none
+  save (← IO.FS.readBinFile path) count scan
+  logD s!"footprint text index: rebuilt, {count/3} texts"
   return some (← Mochi.Disk.Mmap.open path)
 
 #print axioms footprintWriterStep_eq
@@ -2296,6 +2399,9 @@ structure FootRuntime where
   extensions (`KeyCache.valid_extend`). Appended IDs use the pinned reader. -/
   keys : Mochi.Foot.KeyCache
   flat : Option Mochi.Impl.Fast.TabI
+  /-- The compact status route's canonical bases, read from the mapped tables
+  (`Mochi.Foot.basisRd_eq`). Bounded exactly as the loaded route bounds its own. -/
+  bases : IO.Ref (List (Nat × Mochi.Impl.Fast.WorkspaceB))
 
 /-- The request transformation is the existing withFlagReads, via its new
 read-side equality. It is performed on the snapshot used for planning. -/
@@ -2492,6 +2598,67 @@ def newFootJob (reqB : ReqB) (rt : Http.Route) : IO Job := do
   return ⟨← wallMs, reqB.light, reqB, rt, ← IO.monoMsNow, answer,
     ← IO.mkRef "footprint", cand, ← IO.mkRef 0, ← IO.mkRef "", ← IO.mkRef Mochi.Remote.ReplanViews.empty⟩
 
+/-- The compact status route's canonical basis in mapped mode. The loaded
+route takes it from the pinned state; this reads exactly the same workspace
+from the mapped tables (`Mochi.Foot.basisRd_eq`), so one plan serves both
+modes. Bounded the same way the loaded cache is bounded. -/
+def statusBasisForFoot (f : FootRuntime) (S : FootSnapshot) (n : Nat) : IO (Option Mochi.Impl.Fast.WorkspaceB) := do
+  if let some (_, fs) := (← f.bases.get).find? (·.1 == n) then return some fs
+  let .ok D := S.rd | return none
+  unless D.reads.main.contains n do return none
+  let some fs := Mochi.Foot.basisTab f.flat D.reads n | return none
+  let size (w : Mochi.Impl.Fast.WorkspaceB) : Nat := w.foldl (fun z (p,b) =>
+    z + b.size + p.foldl (fun z s => z + s.utf8ByteSize + 32) 64) 0
+  -- Mapped mode has to stay under 1 GB in the parent, so this keeps far less of
+  -- than the loaded route does: the current basis and one predecessor.
+  let cap := 96 * 1024 * 1024
+  if size fs > cap then return none
+  f.bases.modify fun old =>
+    let xs := (n, fs) :: (old.filter (·.1 != n)).take 1
+    if xs.foldl (fun z x => z + size x.2) 0 ≤ cap then xs else [(n, fs)]
+  return some fs
+
+/-- `statusRefsReply` over mapped reads: the same envelope, the same
+`StatusBasis.plan`, the same persistent dictionary. -/
+def statusRefsReplyFoot (f : FootRuntime) (S : FootSnapshot) (body : ByteArray) : IO ByteArray := do
+  let some (ws, j, n, k, rs) := StatusRefs.requestB.decode body
+    | return responseB 400 "text/plain" "invalid compact status\n".toUTF8
+  let some canonical ← statusBasisForFoot f S n
+    | return responseB 409 "text/plain" "status needs the original planner\n".toUTF8
+  let old ← if rs.any (·.2.isNone) then statusBasisForFoot f S k else pure (some [])
+  let some old := old | return responseB 409 "text/plain" "reference base unavailable\n".toUTF8
+  let some files := StatusRefs.unpack old rs
+    | return responseB 409 "text/plain" "reference path unavailable\n".toUTF8
+  let p := StatusBasis.plan n canonical j ws files
+  let hint := (n, StatusRefs.pack files canonical)
+  let hint := if (StatusRefs.encode StatusRefs.hintB hint).size ≤ 1048576 then some hint else none
+  return responseB 200 "application/octet-stream"
+    (StatusRefs.encode StatusRefs.envelopeB (respForB version p.reply, hint))
+
+/-- The mapped twin of `serveStatusRefs`: the same slot accounting and the same
+soft deadline. -/
+def serveStatusRefsFoot (d : Daemon) (f : FootRuntime) (S : FootSnapshot)
+    (c : TCP.Socket.Client) (body : ByteArray) (basis : Option Nat := none) : IO Unit := do
+  let id ← d.nextId.modifyGet fun n => (n, n + 1)
+  d.reading.modify (·.insert id (← IO.monoMsNow))
+  let rT ← IO.asTask (prio := .dedicated) do
+    match basis with
+    | none => statusRefsReplyFoot f S body
+    | some n =>
+      match ← statusBasisForFoot f S n with
+      | none => return responseB 409 "text/plain" "canonical status base unavailable\n".toUTF8
+      | some fs =>
+        return responseB 200 "application/octet-stream" (StatusRefs.encode StatusRefs.basisB (n, fs))
+  let t := rT.map (prio := .dedicated) fun r => match r with
+    | .ok b => b
+    | .error e => responseB 500 "text/plain" s!"{e}\n".toUTF8
+  let tmo ← (Std.Async.sleep (.ofNat d.L.readSoftMs.toUInt32.toNat)).toIO
+  match ← IO.waitAny [t.map some (sync := true), Task.map (x := tmo) (sync := true) (fun _ => none)] with
+  | some b => sendCloseB c b
+  | none => sendClose c (busy "the read took too long\n")
+  discard <| IO.mapTask (fun _ => d.reading.modify (·.erase id)) t
+  discard <| IO.wait t
+
 /-- HTTP parsing, authorization, admission and text rejection reuse the
 production shell's existing functions. -/
 def handleFoot (d : Daemon) (f : FootRuntime) (c : TCP.Socket.Client) : IO Unit := do
@@ -2500,9 +2667,13 @@ def handleFoot (d : Daemon) (f : FootRuntime) (c : TCP.Socket.Client) : IO Unit 
     | refuse d c "http" "-" "slow-head" 400 "bad or slow request head\n" (since := t0)
   let some h := Http.parseHead (acc.extract 0 n).toList
     | refuse d c "http" "-" "bad-head" 400 "bad request\n" (since := t0)
-  match checkHead d.L d.tok h with
+  -- The compact status route keeps the agent authentication and body cap of its
+  -- original target, then takes a read slot, exactly as the loaded shell does.
+  let compact := h.method == "POST" && h.target == "/api/cli/status"
+  match checkHead d.L d.tok (if compact then { h with target := "/api/v1" } else h) with
   | .error (code,msg) => refuse d c "http" h.target (headReason code) code msg (since := t0)
   | .ok cls =>
+    let cls := if compact then Class.read else cls
     let ran ← withSlot d cls do
       let now ← IO.monoMsNow
       let hard := now+d.L.bodyGraceMs+h.contentLength*1000/d.L.bodyRate
@@ -2510,6 +2681,16 @@ def handleFoot (d : Daemon) (f : FootRuntime) (c : TCP.Socket.Client) : IO Unit 
           (acc.extract n acc.size) t0
         | pure ()                       -- readBodyOr has answered and journalled it
       let some P ← f.pub.get | refuseBusy d c "http" h.target "store-not-loaded" "the store is not loaded yet\n" (since := t0)
+      let basis := if h.method == "GET" then
+          match Mochi.Impl.Cli.splitPath h.target with
+          | ["api", "cli", "basis", n] => n.toNat?
+          | _ => none
+        else none
+      if compact || basis.isSome then
+        let rid ← beginReq d "status" true
+        serveStatusRefsFoot d f P.snapshot c body basis
+        endReq d rid "compact-status" "answered"
+        return
       if specialFoot h then
         let rid ← beginReq d "footprint-special" true
         serveFootWire d c (fun _ => specialFootReply h P.snapshot)
@@ -2643,14 +2824,14 @@ def serveFoot (args : List String) : IO UInt32 := do
     let om := D.objects
     let size := om.size
     let objects := Thunk.mk fun _ => om.slice 0 size
-    let textIndex ← prepareFootTexts D
+    let textIndex ← prepareFootTexts D ob lb
     footprintPhase "prepared text index"
     let prepared := Mochi.Foot.preparedCompactData D textIndex
     let reads := prepared.store
     footprintPhase "constructed reader"
     logD s!"footprint metadata main={D.small.main.size} headIs={repr D.small.headIs} textIndex={textIndex.isSome} opCache={prepared.opCount} keyChanges={prepared.keys.entries.size}"
     let d ← newFootDaemon args
-    let f : FootRuntime := ⟨← IO.mkRef none,prepared.keys,Mochi.Foot.buildFlatPrefix reads.reads⟩
+    let f : FootRuntime := ⟨← IO.mkRef none,prepared.keys,Mochi.Foot.buildFlatPrefix reads.reads,← IO.mkRef []⟩
     let F := Mochi.Remote.RdMachine.opsNative d.prov none objects lb reads
     let state := Mochi.Remote.RdMachine.ready objects size lb reads
     discard <| IO.asTask (prio := .dedicated) (workerFoot d f F state none)

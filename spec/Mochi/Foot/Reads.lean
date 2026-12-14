@@ -793,6 +793,26 @@ theorem statusB_eq (R : Rd) (json : Bool) (ws : String) (inp : InputB) (now : Na
           rw [wsDiffB_eq, hmine]
       · simp [statusV, hbase, hb, hm]
 
+/-- Status on a base that holds a conflicted file falls through to `statusV`,
+which asks for sides once per conflicted file, and each of those calls decoded
+the whole store again. Bind the whole-store side data once for the request, the
+same way the checkout does. The binding sits inside the fall-through branch, so
+a clean base still pays nothing. -/
+def statusSides (R : Rd) (json : Bool) (ws : String) (inp : InputB) : List Action :=
+  match Base.parse inp.base.toList with
+  | none => failA json s!"{ws} is not a workspace (no {baseFile (wsDir ws)})"
+  | some (.head _) => failA json s!"{ws} is based on the head of an older mochi; make a new workspace"
+  | some (.change n) =>
+    if !readMainHas R n then failA json s!"change {n} has not landed" else
+    match readFilesB R n with
+    | some W => statusReport json ws n
+        (wsDiffB (mkWorkspaceB (inp.files.filter fun (p, _) => !p.contains ".mochi")) W) []
+    | none => statusV json ws inp.toInput (readMainHas R) (sidesFrom (sideData R) R) (readView R)
+
+@[csimp] theorem statusB_eq_sides : @statusB = @statusSides := by
+  funext R json ws inp
+  simp only [statusB, statusSides, sidesFrom_eq]
+
 /-- Read-only agent commands on streamed reads. A cold conflicts request
 retains the existing byte-based replay; the usual kept-table path streams. -/
 def planReadF (prov : Bool) (rows : Option (List (ChangeId × List Flag))) (now : Nat)

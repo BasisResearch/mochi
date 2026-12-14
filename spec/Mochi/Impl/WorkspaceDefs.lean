@@ -293,6 +293,56 @@ def snapshot (v : View) (W : Workspace) (cid : ChangeId) (deps : List ChangeId) 
     | _, _ => b) b2
   ⟨⟨cid, deps, b3.edits, readKeys tops rd, info⟩, b3.texts⟩
 
+/-! ## Landing on a base with a conflicted file
+
+`snapshot` keeps a live file only while the view's lines of it are clean, so a
+file whose lines are conflicted is removed and made again under a new inode:
+landing on such a base settles the conflict, and whichever side the workspace
+holds wins. A landing that does not touch the file should leave it alone
+instead, conflict and all.
+
+`snapshotU P v W` is `snapshot` against `v.patch P`, the view with the snapshot
+at each key `P` answers for replaced by `P`'s. Landings go through it, with `P`
+answering at `fileKey f` for a conflicted file the workspace still holds
+exactly as the base's first side, and answering with that side -- a landed
+change's own clean snapshot of the file, so its lines, their ids and their
+texts are the store's (`Agent.sides` computes each side exactly so). Such a
+file is then *kept*, and the diff of the side against the workspace's identical
+text is empty, so the change says **nothing** about the file: no removal, no
+make, no line op, and the conflict stays open byte for byte.
+
+So the two halves of what a landing on a conflicted base does are:
+`snapshotU_correct`, the workspace reproduced against the view the landing read
+(`snapshot_correct` on `v.patch P`, since everywhere else `snapshotU` is
+`snapshot` on a view); and `snapshotU_untouched`, the files `P` answered for
+left as they are on `v` itself. With nothing for `P` to answer for the two
+views are one and `snapshotU` is `snapshot` (`snapshotU_eq`), so every theorem
+about `snapshot` covers a landing with no untouched conflicted file exactly as
+it did before.
+-/
+
+/-- The view with the snapshot at each key `P` answers for replaced by `P`'s. -/
+def View.patch (P : Path → Option RC) (v : View) : View :=
+  ⟨fun p => (P p).getD (v.get p), v.texts⟩
+
+/-- **The snapshot change for a landing on a base with conflicted files.** -/
+def snapshotU (P : Path → Option RC) (v : View) (W : Workspace) (cid : ChangeId)
+    (deps : List ChangeId) (info : Meta) (next : Nat) (rd : List (List String)) : ChangeObj :=
+  snapshot (v.patch P) W cid deps info next rd
+
+theorem View.patch_none {P : Path → Option RC} (v : View) (h : ∀ p, P p = none) : v.patch P = v := by
+  unfold View.patch
+  have : (fun p => (P p).getD (v.get p)) = v.get := by funext p; rw [h p]; rfl
+  rw [this]
+
+/-- **With nothing for `P` to answer for, `snapshotU` is `snapshot`** -- so
+`snapshot_correct` covers a landing without an untouched conflicted file
+exactly as it did before. -/
+theorem snapshotU_eq {P : Path → Option RC} {v : View} (h : ∀ p, P p = none) (W : Workspace)
+    (cid : ChangeId) (deps : List ChangeId) (info : Meta) (next : Nat) (rd : List (List String)) :
+    snapshotU P v W cid deps info next rd = snapshot v W cid deps info next rd := by
+  rw [snapshotU, View.patch_none v h]
+
 /-! ## Correctness -/
 
 /-- A workspace on disk: unique paths, nonempty names, and no file path is a

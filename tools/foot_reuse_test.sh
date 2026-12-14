@@ -17,7 +17,7 @@
 set -eu
 R=$(cd "$(dirname "$0")/.." && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi; D=$B/mochid
 T=$(mktemp -d); PID=
-cleanup() { [ -n "$PID" ] && kill "$PID" 2>/dev/null; rm -rf "$T"; }
+cleanup() { if [ -n "$PID" ]; then kill "$PID" 2>/dev/null || true; wait "$PID" 2>/dev/null || true; fi; rm -rf "$T"; }
 trap cleanup EXIT
 fail() { echo "FAIL: $1"; exit 1; }
 PORT=$((26000 + $$ % 9000))
@@ -36,7 +36,7 @@ serve() {                      # serve LABEL: boot the mapped daemon, wait for r
   rm -f "$T/$1.log"
   # `exec`, so `$!` is the daemon itself: killing a shell around it would leave
   # the daemon holding the store and the next boot waiting for the lock.
-  (cd "$T/S" && exec $D serve --port $PORT --footprint > "$T/$1.log" 2>&1) &
+  (cd "$T/S" && exec $D serve --port $PORT --footprint --plan-pool 2 --read-soft-ms 1000 > "$T/$1.log" 2>&1) &
   PID=$!
   i=0
   while [ $i -lt 900 ]; do grep -q "ready on" "$T/$1.log" 2>/dev/null && break; sleep 0.1; i=$((i+1)); done
@@ -50,7 +50,11 @@ stop() {                       # stop it and wait until it has let the store go
   [ -n "$PID" ] || return 0
   kill "$PID" 2>/dev/null || true
   i=0
-  while [ $i -lt 400 ]; do kill -0 "$PID" 2>/dev/null || break; sleep 0.05; i=$((i+1)); done
+  while [ $i -lt 400 ]; do
+    st=$(ps -o stat= -p "$PID" 2>/dev/null || true)
+    case "$st" in ""|*Z*) break;; esac
+    sleep 0.05; i=$((i+1))
+  done
   kill -9 "$PID" 2>/dev/null || true
   wait "$PID" 2>/dev/null || true
   PID=
@@ -61,25 +65,25 @@ answers() {                    # answers FILE: every read a client can ask for
   : > "$f"
   for q in changes files conflicts bundle histories raws; do
     printf '== %s\n' "$q" >> "$f"
-    curl -sS --max-time 60 "$URL/api/forge/$q" >> "$f" || fail "$q failed"
+    curl -fsS --max-time 60 "$URL/api/forge/$q" >> "$f" || fail "$q failed"
     printf '\n' >> "$f"
   done
   for p in a/f1.txt a/f6.txt b/g3.txt; do
     printf '== blame %s\n' "$p" >> "$f"
-    curl -sS --max-time 60 "$URL/api/forge/blame/$p" >> "$f" || fail "blame $p failed"
+    curl -fsS --max-time 60 "$URL/api/forge/blame/$p" >> "$f" || fail "blame $p failed"
     printf '\n== raw %s\n' "$p" >> "$f"
-    curl -sS --max-time 60 "$URL/api/forge/raw/$p" >> "$f" || fail "raw $p failed"
+    curl -fsS --max-time 60 "$URL/api/forge/raw/$p" >> "$f" || fail "raw $p failed"
     printf '\n== history %s\n' "$p" >> "$f"
-    curl -sS --max-time 60 "$URL/api/forge/history/$p" >> "$f" || fail "history $p failed"
+    curl -fsS --max-time 60 "$URL/api/forge/history/$p" >> "$f" || fail "history $p failed"
     printf '\n' >> "$f"
   done
   for c in 1 3 6; do
     printf '== change %s\n' "$c" >> "$f"
-    curl -sS --max-time 60 "$URL/api/forge/change/$c" >> "$f" || fail "change $c failed"
+    curl -fsS --max-time 60 "$URL/api/forge/change/$c" >> "$f" || fail "change $c failed"
     printf '\n' >> "$f"
   done
   printf '== tree\n' >> "$f"
-  curl -sS --max-time 60 "$URL/api/forge/tree/a" >> "$f" || fail "tree failed"
+  curl -fsS --max-time 60 "$URL/api/forge/tree/a" >> "$f" || fail "tree failed"
 }
 
 # ---- 1. the tables are rebuilt and stamped ----
@@ -90,12 +94,23 @@ grep -q "footprint phase stamped tables" "$T/first.log" ||
 [ -f "$T/S/.mochi/footprint/stamp" ] || fail "no stamp was written"
 answers "$T/one.txt"
 stop
+grep -q "index: rebuilt locator/index" "$T/first.log" || fail "no cold locator rebuild"
+grep -q "text index: rebuilt" "$T/first.log" || fail "no cold text rebuild"
+mkdir "$T/prefix6"
+cp "$T/S/.mochi/objects" "$T/S/.mochi/log" "$T/prefix6/"
+cp "$T/S/.mochi/footprint/index" "$T/cold-index"
+cp "$T/S/.mochi/footprint/text-index" "$T/cold-text"
+cp "$T/S/.mochi/footprint/boot-index-stamp-v1" "$T/stamp6"
 echo "rebuilt: the tables are written and stamped"
 
 # ---- 2. the next boot keeps them, and answers the same ----
 serve second
 grep -q "kept the stamped base" "$T/second.log" ||
   fail "the second boot did not keep the tables: $(grep footprint "$T/second.log" | head -3)"
+grep -q "index: kept locator/index" "$T/second.log" || fail "locator cache was not kept"
+grep -q "text index: kept" "$T/second.log" || fail "text cache was not kept"
+cmp "$T/cold-index" "$T/S/.mochi/footprint/index" || fail "warm index bytes changed"
+cmp "$T/cold-text" "$T/S/.mochi/footprint/text-index" || fail "warm text bytes changed"
 answers "$T/two.txt"
 stop
 cmp -s "$T/one.txt" "$T/two.txt" || fail "kept tables answer differently from rebuilt ones"
@@ -111,6 +126,12 @@ serve third
 grep -q "kept the stamped base" "$T/third.log" ||
   fail "the boot after two landings did not keep the tables: $(grep footprint "$T/third.log" | head -3)"
 grep -q "in the delta" "$T/third.log" || fail "no delta was reported"
+grep -q "index: extended locator/index" "$T/third.log" || fail "locator cache was not extended"
+grep -q "text index: extended" "$T/third.log" || fail "text cache was not extended"
+cp "$T/S/.mochi/footprint/index" "$T/delta-index"
+cp "$T/S/.mochi/footprint/text-index" "$T/delta-text"
+mkdir "$T/prefix8"
+cp "$T/S/.mochi/objects" "$T/S/.mochi/log" "$T/prefix8/"
 answers "$T/three.txt"
 stop
 echo "delta: two landings later the tables are still kept"
@@ -123,7 +144,9 @@ answers "$T/four.txt"
 stop
 cmp -s "$T/three.txt" "$T/four.txt" ||
   fail "kept tables with a delta answer differently from a full rebuild"
-echo "delta vs rebuild: every read is byte for byte the same"
+cmp "$T/delta-index" "$T/S/.mochi/footprint/index" || fail "delta locator/index differs from rebuild"
+cmp "$T/delta-text" "$T/S/.mochi/footprint/text-index" || fail "delta text index differs from rebuild"
+echo "delta vs rebuild: index bytes and every read are byte for byte the same"
 
 # ---- 5. a stamp that does not describe the store is refused ----
 serve fifth                                   # stamps again
@@ -136,4 +159,42 @@ stop
 cmp -s "$T/four.txt" "$T/six.txt" || fail "the rebuild after a damaged stamp answers differently"
 echo "damaged stamp: rebuilt, and the answers are unchanged"
 
-echo "footprint reuse: ok"
+# Independent corruption and an interrupted publication (new data, old stamp)
+# must miss the auxiliary cache, with exactly the rebuilt reader's replies.
+for f in boot-index-v1 boot-index-stamp-v1 text-index boot-text-stamp-v1; do
+  printf 'rubbish' > "$T/S/.mochi/footprint/$f"
+  serve damaged
+  case "$f" in
+    boot-index*) grep -q "index: rebuilt locator/index" "$T/damaged.log" || fail "$f was accepted";;
+    *) grep -q "text index: rebuilt" "$T/damaged.log" || fail "$f was accepted";;
+  esac
+  answers "$T/damaged.txt"
+  stop
+  cmp "$T/four.txt" "$T/damaged.txt" || fail "$f changed replies"
+done
+cp "$T/stamp6" "$T/S/.mochi/footprint/boot-index-stamp-v1"
+serve interrupted
+grep -q "index: rebuilt locator/index" "$T/interrupted.log" || fail "mixed cache generations accepted"
+answers "$T/interrupted.txt"
+stop
+cmp "$T/four.txt" "$T/interrupted.txt" || fail "mixed generations changed replies"
+echo "cache corruption and interrupted publication: rebuilt, identical replies"
+
+# Rewind the private store while leaving newer caches behind, then grow it again.
+# No production files are touched. Both prefixes must answer as fresh rebuilds.
+cp "$T/prefix6/objects" "$T/prefix6/log" "$T/S/.mochi/"
+serve rewind
+grep -q "index: rebuilt locator/index" "$T/rewind.log" || fail "cache beyond store end accepted"
+grep -q "text index: rebuilt" "$T/rewind.log" || fail "text cache beyond store end accepted"
+answers "$T/rewind.txt"
+stop
+cmp "$T/one.txt" "$T/rewind.txt" || fail "rewound store replies differ"
+cp "$T/prefix8/objects" "$T/prefix8/log" "$T/S/.mochi/"
+serve regrow
+grep -q "index: extended locator/index" "$T/regrow.log" || fail "regrowth did not extend locator"
+grep -q "text index: extended" "$T/regrow.log" || fail "regrowth did not extend texts"
+answers "$T/regrow.txt"
+stop
+cmp "$T/four.txt" "$T/regrow.txt" || fail "regrown store replies differ"
+echo "truncated prefix and regrowth: identical replies"
+echo "footprint reuse: mismatches 0"

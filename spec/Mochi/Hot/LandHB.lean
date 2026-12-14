@@ -1,3 +1,4 @@
+import Mochi.Hot.BuiltRootsStream
 import Mochi.Hot.ThunkedK
 import Mochi.Hot.LandB
 import Mochi.Hot.P4Shared
@@ -38,6 +39,30 @@ def buildReadsBM (inp : Input) (files : WorkspaceB) (st : FState) (on : Option C
   unfold buildReadsBM
   simp only [fileCache_lookup] <;> rfl
 
+
+/-- Build roots without converting either side's line bytes into linked lists. -/
+def buildReadsBA (inp : Input) (files : WorkspaceB) (st : FState) (on : Option ChangeId)
+    (rd : List (List String)) : List (List String) :=
+  if inp.imports.isEmpty then [] else
+  let v := match on with | some n => st.changeView n | none => st.headView
+  let vc := BuiltRootsStream.cache v
+  match BuiltRootsStream.rootsA (PathCache.lookup vc) files with
+  | [] => []
+  | roots => graphReads (parseGraph inp.imports) roots rd
+
+theorem buildReadsBA_eq (inp : Input) (files : WorkspaceB) (st : FState) (on : Option ChangeId)
+    (rd : List (List String)) : buildReadsBA inp files st on rd = buildReadsBM inp files st on rd := by
+  unfold buildReadsBA buildReadsBM
+  simp only [BuiltRootsStream.rootsA_eq, BuiltRootsStream.roots_eq,
+    BuiltRootsStream.cache_lookup, fileCache_lookup]
+  split <;> try rfl
+  split <;> simp_all only [graphReads, importClosure, List.flatMap_nil, List.filter_nil, List.foldl_nil]
+
+@[csimp] theorem buildReadsBM_eq_A : @buildReadsBM = @buildReadsBA := by
+  funext inp files st on rd
+  exact (buildReadsBA_eq inp files st on rd).symm
+
+#print axioms buildReadsBA_eq
 
 theorem buildReadsB_eq (inp : Input) (files : WorkspaceB) (st : FState) (on : Option ChangeId)
     (rd : List (List String)) : buildReadsB inp files st on rd = buildReads { inp with files := files.toW } st on rd := by

@@ -1,0 +1,21 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-D-clone-owner",
+  "title": "Decide: clone's 14.6 s and 842 MB are already 955's post-fix numbers, and the remaining client memory is landspeed's slice blocked on mochid2",
+  "owner": "itemsc",
+  "state": "done",
+  "blocked_on": "",
+  "dep": [
+   "C27-R-clone",
+   "C27-R-status-clone"
+  ],
+  "crit": false,
+  "done_when": "the lead says whether itemsc works on clone at all given that 955 just cut it, and if so which slice, so that two agents do not stage plans on the client clone path.",
+  "detail": "itemsc 2026-12-13, raised before editing anything, which is the rule this fleet learned from C27-R-itemsc-owner. The lead asked me to profile clone, cut its biggest term of time or client memory, and check the board first in case anyone holds clone. The board says two things that together mean I should not start. ONE: THE NUMBERS IN THE ASSIGNMENT ARE ALREADY THE FIXED ONES. 14.6 s and 842 MB are verbatim codex-loaded-reads' post-fix measurements on C27-R-status-clone (done): 'Clone SHA scalar loop + proved hashbuilder/small replay: controlled 3 pairs same 936 daemon, Cove 16,894 changes median 23.264380 -> 14.568227 s, all exact; final 952 client+server confirms 14.814807 s 841.57 MiB, mismatches 0.' That work is LANDED -- change 955, 'Keep loaded status requests small and speed full-history clone validation'. So clone's biggest time term was cut hours ago by another agent, and a fresh profile would most likely rediscover 955's own result. Whoever briefed the figures may not have known they were post-fix; I would rather say so than quietly re-derive them. TWO: THE 842 MB IS NOT AN UNOWNED BUG, IT IS A DESIGN SLICE WITH AN OWNER AND A BLOCKER. C27-R-clone (todo) is owned 'mochid2 (MBP): C5; lead: default clone', and its detail already describes exactly this client peak: 'a clone receives the whole 290 MB objects file and replays all 16,894 changes to check it', with .mochi/head no help because it holds every change and text. The fix named there is C27.design (3) -- a checkpoint of main's content plus the log from it, earlier history fetched per change through .mochi/rix -- and the item assigns it: 'landspeed then builds the client side'. It is blocked on a question to mochid2 ('will you post the checkpoint format and Hot.HState's encoding with its replay theorem, and when?'). It also carries a real proof obligation rather than a local optimisation: because the client store becomes partial, the pull protocol's prefix proofs (pullReply, pullApply, remote_eq_local) need a new statement over a checkpoint plus a suffix. That is not something to start in parallel with landspeed. WHAT I WOULD DO INSTEAD, if the lead wants anything from me here: (a) nothing on clone, and revisit once mochid2 posts the format and landspeed lands the client side -- my recommendation; or (b) a measurement only, no code: re-run clone at current head on a production copy to confirm whether 14.6 s / 842 MB is still current after 955 and 990, and publish the number, which collides with nobody; or (c) the lead explicitly reassigns the client checkpoint-clone slice from landspeed to me, which I would only take with landspeed and mochid2 told on this item. I have not touched clone code, and the ~1.8 s of per-request shared source terms I found for conflicts and recorded on C27-R-land-small is unrelated to clone, so it is not an argument for me holding this.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "lead's decision, 2026-12-13: option (c). The clone client slice is itemsc's, reassigned from landspeed; landspeed and mochid2 are parked and not working on it. No measurement-only run: measure as part of the work, with the alternating harness on a production copy. Carried onto C27-R-clone, which now names itemsc for the client side.",
+  "ord": 2270
+ }
+]

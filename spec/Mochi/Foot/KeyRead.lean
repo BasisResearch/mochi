@@ -65,6 +65,23 @@ def statusKeyB (R : Rd) (json : Bool) (ws : String) (inp : InputB) : List Action
         (wsDiffB (mkWorkspaceB (inp.files.filter fun (p, _) => !p.contains ".mochi")) W) []
     | none => statusV json ws inp.toInput (readMainHas R) (readSides R) (readView R)
 
+/-- `statusKeyB` with the whole-store side data bound once, as `statusSides`
+does for `statusB`. -/
+def statusKeySides (R : Rd) (json : Bool) (ws : String) (inp : InputB) : List Action :=
+  match Base.parse inp.base.toList with
+  | none => failA json s!"{ws} is not a workspace (no {baseFile (wsDir ws)})"
+  | some (.head _) => failA json s!"{ws} is based on the head of an older mochi; make a new workspace"
+  | some (.change n) =>
+    if !readMainHas R n then failA json s!"change {n} has not landed" else
+    match readFilesKeyB R n with
+    | some W => statusReport json ws n
+        (wsDiffB (mkWorkspaceB (inp.files.filter fun (p, _) => !p.contains ".mochi")) W) []
+    | none => statusV json ws inp.toInput (readMainHas R) (sidesFrom (sideData R) R) (readView R)
+
+@[csimp] theorem statusKeyB_eq_sides : @statusKeyB = @statusKeySides := by
+  funext R json ws inp
+  simp only [statusKeyB, statusKeySides, sidesFrom_eq]
+
 theorem statusKeyB_eq {R : Rd} {st : FState} (I : st.Inv) (hR : R.Agrees st) (j ws inp) :
     statusKeyB R j ws inp = statusB R j ws inp := by
   simp only [statusKeyB,statusB,readFilesKeyB_eq I hR]

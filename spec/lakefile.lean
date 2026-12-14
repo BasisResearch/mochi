@@ -254,3 +254,7 @@ lean_exe clonecost where
 /-- Forced private-copy resolve phase profiler, not shipped. -/
 lean_exe resolveprofile where
   root := `ResolveProfile
+
+/-- Forced private-copy small-land phase profiler, not shipped. -/
+lean_exe smalllandprofile where
+  root := `SmallLandProfile

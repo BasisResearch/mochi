@@ -1,3 +1,5 @@
+import Mochi.Remote.BootRowsOnce
+import Mochi.Remote.ReplanViewsLoaded
 import C27LandReadsBaseline
 import Mochi.Hot.DeclReadsIndex
 import Mochi.Hot.LandHB
@@ -73,6 +75,95 @@ def whole (args : List String) (mode : String) (o l : ByteArray) (st : FState)
     let t := st.main.back?.map (TabI.build st)
     IO.println s!"tab entries={(t.map (·.m.size)).getD 0}"
     return t
+  if mode.startsWith "whole-land-current-parts" then
+    let inp := i.meta
+    let on := c.deps.head?
+    let ws := c.info.agent
+    let dir := wsDir ws
+    let warm ← timed "current: tree preparation" fun _ => do
+      let w := ReplanViews.warm [] (ReplanViews.keys req S)
+      IO.println s!"scenes={w.length} live={w.foldl (fun n e => n + (e.data.live.getD []).length) 0}"
+      return w
+    let prep := TreeScene.readers warm
+    let _ ← timed "current: retry" fun _ => IO.println s!"retry={priorLandingWB st (preSt st) ws it (.change (c.deps.headD 0)) files}"
+    let gr ← timed "current: graph reads" fun _ => do
+      let r := buildReadsB inp files st on reads
+      IO.println s!"reads={r.length}"
+      return r
+    let fs ← timed "current: fields" fun _ => do
+      let r := prep.fieldStatus st on files
+      IO.println s!"fields={r.1.length}/{r.2.1.length}/{r.2.2.length}"
+      return r
+    let _ ← timed "current: undecided" fun _ => IO.println s!"open={(prep.undecided st on []).length}"
+    let pr ← timed "current: P4" fun _ => do
+      let r := p4OnB st files on
+      IO.println s!"files={r.1.length} bytes={r.1.foldl (fun n f => n+f.2.size) 0}"
+      IO.println s!"dropped={r.2.length}"
+      return r
+    let stored ← timed "current: snapshot and merge" fun _ => do
+      let r := SnapshotMemo.landStoreG [] tab ⟨fun _ => o.toList⟩ ⟨fun _ => l.toList⟩ st pr.1 dir ws it (reads ++ gr) on st.nextChange
+      IO.println s!"bytes={((Codec.list C.action).enc r.1).length} memo={r.2.length}"
+      return r
+    let st2 ← timed "current: replay own actions" fun _ => do
+      let some (.ok r) := afterOn st stored.1 | throw (IO.userError "afterOn")
+      IO.println s!"post={r.main.size}"
+      return r
+    let rep ← timed "current: report" fun _ => do
+      let r ← IO.ofExcept (Agent.ResolveThin.report st2 st.nextChange)
+      IO.println s!"flags={r.2.2.flags.length}"
+      return r
+    if mode.contains "deep" then
+      let v := rep.1.changeView rep.2.1.id
+      let cc := rep.2.1
+      let ss := Mochi.Forge.Thin.storeOfT rep.1
+      let pp := inPastQ rep.1 cc.id (pastQ rep.1 (ordOK rep.1) cc.id)
+      let sp := ResolveOwn.groupedSpans rep.1 ss cc pp
+      let ds ← timed "deep: declarations" fun _ => do
+        let r := declsV v
+        IO.println s!"decls={r.length}"
+        return r
+      let da := ds.toArray
+      let t := Std.HashSet.ofList (touched cc)
+      let written ← timed "deep: written" fun _ => do
+        let r := (List.range ds.length).filter fun i => ((da[i]?).map fun d => d.ids.any t.contains).getD false
+        IO.println s!"written={r.length}"
+        return r
+      let used ← timed "deep: uses" fun _ => do
+        let byLast := Mochi.Search.groupByLast da
+        let w := Std.HashSet.ofList written
+        let r := (dedupH (written.flatMap (Mochi.Search.Index.usesIn da byLast))).filter fun j => !w.contains j
+        IO.println s!"used={r.length} paths={((r.filterMap fun j => da[j]?.map (·.path)).eraseDups).length}"
+        return r
+      let _ ← timed "deep: written spans" fun _ => do
+        let r := written.flatMap fun i => ((da[i]?).map fun d => spanWith sp d.path d.ids).getD []
+        IO.println s!"atoms={r.length}"
+      let uids ← timed "deep: used statement ids" fun _ => do
+        let cache := DeclLinesCached.table v.fileLines (livePairs v)
+        let r := used.filterMap fun j => da[j]?.map fun e =>
+          (e.path, if isThmKind e.kind then DeclLinesCached.stmt (DeclLinesCached.lineMap cache e.path) e else e.ids)
+        IO.println s!"ids={r.foldl (fun n e => n+e.2.length) 0}"
+        return r
+      let _ ← timed "deep: used spans" fun _ => do
+        let r := uids.flatMap fun (p, ids) => spanWith sp p ids
+        IO.println s!"atoms={r.length}"
+    let extra := fun st _ c r => ReplanDelta.landExtra inp files true gr fs st c r
+    let aligned ← timed "current: report hunks" fun _ => do
+      let r := ReplanAlign.report stored.2 rep.1 (srcWith rep.1 (Mochi.Forge.Thin.storeOfT rep.1)) rep.2.1 rep.2.2
+      IO.println s!"hunks={r.1.1.length}/{r.1.2.length} chars={r.1.1.foldl (fun n e => n+e.2.length) 0 + r.1.2.foldl (fun n e => n+e.2.2.length) 0} memo={r.2.length}"
+      return r
+    let acts ← timed "current: reply remainder" fun _ => do
+      let r := noOut true stored.1 ++ ReplanReplyFast.replyWith aligned.1 inp true ws dir st.nextChange extra pr.2 false (.ok rep)
+      IO.println s!"bytes={((Codec.list C.action).enc r).length}"
+      return r
+    let _ ← timed "current: retry guard" fun _ => do
+      let r ← IO.ofExcept (st.extend (readLog (appendedTo objFile acts)) (readLog (appendedTo logFile acts)))
+      IO.println s!"recognised={priorLandingWB r (preHint st r st.nextChange) ws it (.change (c.deps.headD 0)) files}"
+    let _ ← timed "current: batch and guard" fun _ => do
+      let r := RepairGate.guardB req S (ReplanMemo.actsPlan acts)
+      let b := (encodePlan r).toByteArray
+      IO.FS.writeBinFile (out++".guard.plan") b
+      IO.println s!"plan={b.size}"
+    return
   if mode == "whole-land-parts" then
     let inp := i.meta
     let on := c.deps.head?
@@ -180,12 +271,12 @@ def main (args : List String) : IO Unit := do
       IO.println s!"main={s.main.size} rows={rows.length}"
     return
   let st ← timed "load (setup)" fun _ => do
-    let s ← IO.ofExcept (FState.loadB o l)
+    let s ← IO.ofExcept ((loadRowsTreeB o l).map Prod.fst)
     IO.println s!"main={s.main.size} next={s.nextChange} frontier={s.frontier}"
     return s
   let source ← if st.changes.contains target then pure st else do
     let sl ← IO.FS.readBinFile ((args.getD 3 dir)++"/.mochi/log")
-    IO.ofExcept (FState.loadB o sl)
+    IO.ofExcept ((loadRowsTreeB o sl).map Prod.fst)
   let some obj := source.changes[target]? | throw (IO.userError "missing target")
   let c := obj
   IO.println s!"target={target} deps={c.deps} agent={c.info.agent} edits={c.edits.length} reads={c.reads.length}"

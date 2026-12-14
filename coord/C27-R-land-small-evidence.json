@@ -1,0 +1,1348 @@
+{
+  "task": "C27-R-land-small",
+  "source": {
+    "control_base": 986,
+    "patched_base": 987,
+    "local_rebuilds": true,
+    "published_box_ELFs": false,
+    "planner_source_diff": [
+      "spec/Mochi/Hot/LandHB.lean",
+      "spec/Mochi/Hot/BuiltRootsStream.lean (new)"
+    ],
+    "Mochid_source_equal": true
+  },
+  "fixture": {
+    "production_copy_head": 987,
+    "files": 2075,
+    "workspace_bytes": 22518513,
+    "edit": "one README line plus blank separator",
+    "explicit_reads": 0,
+    "historical_flagged_rows": 163,
+    "request_bytes": 22844931,
+    "request_sha256": "bc6a08e4a15abad34f0d798a3e73eaf5fc91c1678368cd9089a9ba4e574ca804",
+    "flags_sha256": "c31b365089d83981ab851512a25d3df2c793d0b0d6918f36064ff3b319ccf52a",
+    "seed_sha256": {
+      "objects": "695bfb94d5059d456283df8e6079e1f3fb59be46c30c06c1e59ae15d13ba8149",
+      "log": "494e2cac39d6f48db88fec4b4db4762d3e1798b5da41c534d7282a9042fe85d6"
+    },
+    "generated_not_captured": true,
+    "native_flags_setup_ms": 38657
+  },
+  "clock": "time.monotonic around complete HTTP response; IO.monoMsNow after complete encoded phase results; setup excluded",
+  "options": {
+    "loaded": true,
+    "hot": true,
+    "pool": 1,
+    "concurrent": 1,
+    "memory_cap_mb": 8192,
+    "hard_ms": 1800000
+  },
+  "phase": {
+    "head": 979,
+    "source": "981 plus final early-return implementation",
+    "old_ms": [
+      3608,
+      1089
+    ],
+    "new_ms": [
+      464,
+      442
+    ],
+    "result_bytes": 1,
+    "mismatches": 0,
+    "original_body_retained_under_distinct_symbol": true
+  },
+  "runs": [
+    {
+      "label": "finalA",
+      "wall_s": 12.754953683819622,
+      "plan_ms": 11668,
+      "peak_rss_kib": 5240176,
+      "exact": {
+        "reply-0.bin": true,
+        ".mochi/objects": true,
+        ".mochi/log": true,
+        ".mochi-flags": true
+      },
+      "load": "4.08 4.83 7.48 6/4651 5",
+      "binary_sha256": "195bf3effe9a7265895aaae4383204c80f2fd3c2d8f3e04091385c0d08413ab0",
+      "receipt": {
+        "ok": true,
+        "change": 988,
+        "flags": [
+          "clean"
+        ],
+        "exit": 0
+      },
+      "processes": {
+        "9": {
+          "cpu_s": 43.39,
+          "major_faults": 11,
+          "rss_kib": 5058076,
+          "private_kib": 5024896
+        },
+        "22": {
+          "cpu_s": 11.24,
+          "major_faults": 0,
+          "rss_kib": 5240176,
+          "private_kib": 1242264
+        }
+      },
+      "journal": [
+        "mochid: attempt kind=agent:land ws=small-land-profile gen=0 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=11668 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+        "mochid: request id=0 kind=agent:land ws=small-land-profile ms=11764 rss_start_mb=4834 peak_mb=4927 grow_mb=92 concurrent=1 path=hot queue_ms=11674 plan_ms=11669 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+      ]
+    },
+    {
+      "label": "controlA",
+      "wall_s": 12.787040567956865,
+      "plan_ms": 11874,
+      "peak_rss_kib": 5226600,
+      "exact": {
+        "reply-0.bin": true,
+        ".mochi/objects": true,
+        ".mochi/log": true,
+        ".mochi-flags": true
+      },
+      "load": "4.83 4.92 7.37 5/4672 22",
+      "binary_sha256": "ac4556fe67e0941469a3ad72f60dee6e2f8883a2e9b87f5439db9505fce03993",
+      "receipt": {
+        "ok": true,
+        "change": 988,
+        "flags": [
+          "clean"
+        ],
+        "exit": 0
+      },
+      "processes": {
+        "26": {
+          "cpu_s": 43.93,
+          "major_faults": 0,
+          "rss_kib": 5061140,
+          "private_kib": 5027360
+        },
+        "39": {
+          "cpu_s": 11.48,
+          "major_faults": 0,
+          "rss_kib": 5226600,
+          "private_kib": 1230520
+        }
+      },
+      "journal": [
+        "mochid: attempt kind=agent:land ws=small-land-profile gen=0 gate_ms=1 rows_ms=0 prep_ms=0 plan_ms=11874 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+        "mochid: request id=0 kind=agent:land ws=small-land-profile ms=12002 rss_start_mb=4833 peak_mb=4941 grow_mb=108 concurrent=1 path=hot queue_ms=11884 plan_ms=11875 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+      ]
+    },
+    {
+      "label": "controlB",
+      "wall_s": 14.552124966867268,
+      "plan_ms": 13276,
+      "peak_rss_kib": 5236540,
+      "exact": {
+        "reply-0.bin": true,
+        ".mochi/objects": true,
+        ".mochi/log": true,
+        ".mochi-flags": true
+      },
+      "load": "5.30 5.02 7.26 7/4721 39",
+      "binary_sha256": "ac4556fe67e0941469a3ad72f60dee6e2f8883a2e9b87f5439db9505fce03993",
+      "receipt": {
+        "ok": true,
+        "change": 988,
+        "flags": [
+          "clean"
+        ],
+        "exit": 0
+      },
+      "processes": {
+        "43": {
+          "cpu_s": 46.21,
+          "major_faults": 0,
+          "rss_kib": 5059152,
+          "private_kib": 5014044
+        },
+        "56": {
+          "cpu_s": 12.72,
+          "major_faults": 0,
+          "rss_kib": 5236540,
+          "private_kib": 1244628
+        }
+      },
+      "journal": [
+        "mochid: attempt kind=agent:land ws=small-land-profile gen=0 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=13276 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+        "mochid: request id=0 kind=agent:land ws=small-land-profile ms=13470 rss_start_mb=4828 peak_mb=4924 grow_mb=96 concurrent=1 path=hot queue_ms=13286 plan_ms=13276 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+      ]
+    },
+    {
+      "label": "finalB",
+      "wall_s": 11.667716109659523,
+      "plan_ms": 10483,
+      "peak_rss_kib": 5232000,
+      "exact": {
+        "reply-0.bin": true,
+        ".mochi/objects": true,
+        ".mochi/log": true,
+        ".mochi-flags": true
+      },
+      "load": "6.00 5.25 7.21 4/4722 56",
+      "binary_sha256": "195bf3effe9a7265895aaae4383204c80f2fd3c2d8f3e04091385c0d08413ab0",
+      "receipt": {
+        "ok": true,
+        "change": 988,
+        "flags": [
+          "clean"
+        ],
+        "exit": 0
+      },
+      "processes": {
+        "60": {
+          "cpu_s": 49.05,
+          "major_faults": 0,
+          "rss_kib": 5060048,
+          "private_kib": 5027492
+        },
+        "73": {
+          "cpu_s": 9.98,
+          "major_faults": 0,
+          "rss_kib": 5232000,
+          "private_kib": 1230132
+        }
+      },
+      "journal": [
+        "mochid: attempt kind=agent:land ws=small-land-profile gen=0 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=10483 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+        "mochid: request id=0 kind=agent:land ws=small-land-profile ms=10690 rss_start_mb=4839 peak_mb=4963 grow_mb=124 concurrent=1 path=hot queue_ms=10489 plan_ms=10484 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+      ]
+    }
+  ],
+  "summary": {
+    "min_wall_before_s": 12.787040567956865,
+    "min_wall_after_s": 11.667716109659523,
+    "wall_reduction_percent": 8.753584946795778,
+    "min_plan_before_s": 11.874,
+    "min_plan_after_s": 10.483,
+    "planning_reduction_percent": 11.714670709112351,
+    "peak_individual_rss_kib": 5240176,
+    "complete_replies_stores_flags_mismatches": 0
+  },
+  "proofs": {
+    "main": "Mochi.Impl.Agent.buildReadsBA_eq",
+    "representation": [
+      "BuiltRootsStream.go_eq",
+      "BuiltRootsStream.same_eq",
+      "BuiltRootsStream.rootsA_eq",
+      "BuiltRootsStream.roots_eq",
+      "BuiltRootsStream.cache_lookup"
+    ],
+    "compiler": [
+      "BuiltRootsStream.builtRootsB_eq_stream",
+      "buildReadsBM_eq_A"
+    ],
+    "additional_assumptions": [],
+    "axioms_union": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "native_comparisons": 166,
+    "native_mismatches": 0
+  },
+  "statement_gate": {
+    "theorems_added": [
+      "Mochi.Impl.Agent.buildReadsBM_eq_A",
+      "Mochi.Impl.Agent.buildReadsBA_eq",
+      "Mochi.Impl.Agent.BuiltRootsStream.rootsA_eq",
+      "Mochi.Impl.Agent.BuiltRootsStream.roots_eq",
+      "Mochi.Impl.Agent.BuiltRootsStream.builtRootsB_eq_stream",
+      "Mochi.Impl.Agent.BuiltRootsStream.drop_empty",
+      "Mochi.Impl.Agent.BuiltRootsStream.same_eq",
+      "Mochi.Impl.Agent.BuiltRootsStream.cache_lookup",
+      "Mochi.Impl.Agent.BuiltRootsStream.go_eq"
+    ],
+    "theorems": 8259,
+    "statements_changed": [],
+    "spec_defs_changed": [],
+    "spec_defs": 173,
+    "ok": true,
+    "meaning_exact": true,
+    "meaning_changed": [
+      "Mochi.Foot.planLandF_onState",
+      "Mochi.Foot.agentLandF_eq",
+      "Mochi.Foot.runLandF_eq",
+      "Mochi.Foot.planLandXKF_eq",
+      "Mochi.Foot.reads_part",
+      "Mochi.Foot.reloadPlan_eq",
+      "Mochi.Foot.other_wire_part",
+      "Mochi.Foot.daemon_rest",
+      "Mochi.Foot.planOtherWireF_eq",
+      "Mochi.Foot.other_part",
+      "Mochi.Foot.ws_part",
+      "Mochi.Foot.rrPlan_sound",
+      "Mochi.Foot.refresh_part_direct",
+      "Mochi.Foot.rrActions_sound",
+      "Mochi.Foot.planRRF_eq",
+      "Mochi.Foot.refresh_part",
+      "Mochi.Foot.RefreshRd.tryPlan_sound",
+      "Mochi.Foot.RefreshRd.daemon_refresh_post",
+      "Mochi.Foot.RefreshRd.prefix_sound",
+      "Mochi.Foot.RefreshRd.daemon_refresh_single",
+      "Mochi.Foot.RefreshRd.tryRefresh_sound",
+      "Mochi.Foot.RefreshRd.daemon_refresh_multi_clean",
+      "Mochi.Foot.ResolveRd.callback_eq",
+      "Mochi.Foot.ResolveRd.fields_congr",
+      "Mochi.Foot.ResolveRd.fieldsRead_eq",
+      "Mochi.Foot.ResolveRd.daemon_resolve_fresh",
+      "Mochi.Foot.ResolveRd.tryResolve_sound",
+      "Mochi.Foot.Parts.planR_eq",
+      "Mochi.Foot.Parts.build_ok",
+      "Mochi.Foot.Parts.plan_ok",
+      "Mochi.Foot.Parts2.build_ok",
+      "Mochi.Foot.Part.sound",
+      "Mochi.Foot.Part.run_eq",
+      "Mochi.Foot.Part2.run_eq",
+      "Mochi.Foot.Parts.fok",
+      "Mochi.Foot.Parts2.plan_ok",
+      "Mochi.Foot.Part2.sound",
+      "Mochi.Foot.Parts2.planR_eq",
+      "Mochi.Foot.Parts2.fok",
+      "P7Check.freezeDispatchB_eq",
+      "P7Check.referencePlan_eq",
+      "Mochi.Remote.RdMachine.planRd_sound",
+      "Mochi.Remote.RdMachine.opsRd_sound",
+      "Mochi.Foot.land_reload_part",
+      "Mochi.Foot.planReadF_state",
+      "Mochi.Foot.planSnapRd_sound",
+      "Mochi.Foot.planOtherF_state",
+      "Mochi.Foot.planSnapRd_eq",
+      "Mochi.Foot.integratedParts_planR",
+      "Mochi.Foot.planWsF_state",
+      "Mochi.Foot.planRd_eq",
+      "Mochi.Remote.RdMachine.planGuarded_sound",
+      "Mochi.Remote.RdMachine.opsPreparedGuarded_sound",
+      "Mochi.Remote.RdMachine.opsGuarded_sound",
+      "Mochi.Remote.RdMachine.opsKey_sound",
+      "Mochi.Remote.RdMachine.planKey_sound",
+      "Mochi.Remote.RdMachine.planWsCached_sound",
+      "Mochi.Remote.RdMachine.planWsKey_eq",
+      "Mochi.Foot.opsPrepared_sound",
+      "Mochi.Remote.RdMachine.planRd_eq_lazy",
+      "Mochi.Remote.RdMachine.planWsLazy_eq",
+      "Mochi.Remote.RdMachine.planRepaired_sound",
+      "Mochi.Remote.RdMachine.opsPreparedRepaired_sound",
+      "Mochi.Remote.RdMachine.opsRepaired_sound",
+      "Mochi.Foot.opsCachedAfterPrepared_sound",
+      "Mochi.Foot.opsCachedAfter_sound",
+      "Mochi.Foot.opsCachedRepairedPrepared_sound",
+      "Mochi.Foot.opsCachedRepaired_sound",
+      "Mochi.Foot.opsCachedPreparedGuarded_sound",
+      "Mochi.Foot.opsCachedTextPrepared_sound",
+      "Mochi.Remote.RdMachine.opsSharedLandPrepared_sound",
+      "Mochi.Remote.RdMachine.opsSharedLand_eq",
+      "Mochi.Remote.RdMachine.planSharedLand_eq",
+      "Mochi.Remote.RdMachine.planKey_land",
+      "Mochi.Remote.RdMachine.planHashLand_eq",
+      "Mochi.Remote.RdMachine.planUncached_eq",
+      "Mochi.Remote.RdMachine.opsIndexedPrepared_sound",
+      "Mochi.Remote.RdMachine.planIndexed_eq",
+      "Mochi.Remote.RdMachine.compatibilityPlanThunk_eq",
+      "Mochi.Remote.RdMachine.planIndexed_sound",
+      "Mochi.Remote.RdMachine.opsIndexed_sound",
+      "Mochi.Foot.NativeLand.callback_eq",
+      "Mochi.Foot.NativeLand.acts_sound",
+      "Mochi.Foot.NativeLand.tryLand_sound",
+      "Mochi.Remote.RdMachine.planNativeKeys_sound",
+      "Mochi.Remote.RdMachine.planNativeKeys_eq",
+      "Mochi.Remote.RdMachine.opsNativePrepared_sound",
+      "Mochi.Remote.RdMachine.opsNative_sound",
+      "Mochi.Remote.RdMachine.planNative_sound",
+      "Mochi.Remote.RdMachine.planMemoKeys_sound",
+      "Mochi.Remote.RdMachine.planRefreshRowsCached_eq",
+      "Mochi.Remote.RdMachine.planRefreshCached_sound",
+      "Mochi.Remote.RdMachine.planRefreshCached_eq",
+      "Mochi.Remote.RdMachine.planRefreshRowsCached_sound",
+      "Mochi.Foot.planRRFCached_eq",
+      "Mochi.Remote.RdMachine.planRefreshFramed_sound",
+      "Mochi.Remote.RdMachine.planRefreshFramed_eq",
+      "Mochi.Remote.RdMachine.planRefreshRows_sound",
+      "Mochi.Remote.mkOfGT_refresh_nil_eq",
+      "Mochi.Remote.RdMachine.planRefreshRows_eq",
+      "Mochi.Remote.RdMachine.planRefreshSnapshots_eq",
+      "Mochi.Remote.RdMachine.planRefreshSnapshots_sound",
+      "Mochi.Foot.reloadPlanHash_eq",
+      "Mochi.Foot.reloadPlan_eq_hash",
+      "Mochi.Impl.Agent.withFieldsB_eq",
+      "Mochi.Impl.Agent.runLandHKB_eq",
+      "Mochi.Impl.Agent.ResolveNamed.callback_eq",
+      "Mochi.Impl.Agent.ResolveContext.callback_eq",
+      "Mochi.Remote.planLandXKGT_eq",
+      "Mochi.Remote.mkOfGT_eq",
+      "Mochi.Remote.agentLandT_eq",
+      "Mochi.Remote.planLandT_eq",
+      "Mochi.Impl.Agent.runLandHKT_eq",
+      "Mochi.Remote.planLandXKT_eq",
+      "Mochi.Remote.mkOfT_eq",
+      "Mochi.Remote.mkOfG_eq",
+      "Mochi.Remote.agentLandG_eq",
+      "Mochi.Impl.Agent.runLandHKG_eq",
+      "Mochi.Remote.planLandG_eq",
+      "Mochi.Remote.planLandXKG_eq",
+      "Mochi.Remote.planLandXKB_BRR",
+      "Mochi.Remote.mkOfB_some",
+      "Mochi.Remote.planLandXKB_BH",
+      "Mochi.Remote.mkOfB_none",
+      "Mochi.Remote.fixPlanLandB_eq",
+      "Mochi.Remote.agentLandB_BH",
+      "Mochi.Impl.Agent.retryFieldsWB_eq",
+      "Mochi.Remote.agentLandB_BRR",
+      "Mochi.Impl.Agent.retryLandKPB_eq",
+      "Mochi.Remote.agentResolveB_eq",
+      "Mochi.Impl.Agent.resolveCallback_thin",
+      "Mochi.Remote.planResolveXKB_eq",
+      "Mochi.Impl.Agent.retryResolveFields_free",
+      "Mochi.Remote.planResolveXKBT_eq",
+      "Mochi.Impl.Agent.retryResolveKPB_eq",
+      "Mochi.Impl.Agent.runResolveHKB_eq",
+      "Mochi.Impl.Agent.retryCallback_thin",
+      "Mochi.Remote.mkOfResolveT_eq",
+      "Mochi.Remote.fixPlanResolveB_eq",
+      "Mochi.Remote.mkOfResolveCT_eq",
+      "Mochi.Remote.planResolveXKCT_eq",
+      "Mochi.Impl.Agent.ResolveSelect.callback_thin",
+      "Mochi.Impl.Agent.ResolveSelect.callback_eq",
+      "Mochi.Impl.Agent.ResolveSelect.run_eq",
+      "Mochi.Remote.agentResolveC_eq",
+      "Mochi.Remote.planResolveC_eq",
+      "Mochi.Remote.ReplanMemo.land_eq",
+      "Mochi.Remote.ReplanMemo.resolve_eq",
+      "Mochi.Remote.ReplanMemo.guarded_sound",
+      "Mochi.Remote.ReplanMemo.after_landings_eq",
+      "Mochi.Remote.ReplanMemo.runResolve_eq",
+      "Mochi.Remote.ReplanMemo.runResolve_sound",
+      "Mochi.Remote.ReplanMemo.mk_eq",
+      "Mochi.Remote.ReplanMemo.mk_sound",
+      "Mochi.Remote.ReplanMemo.baseLand_eq",
+      "Mochi.Remote.ReplanMemo.land_sound",
+      "Mochi.Remote.ReplanMemo.runLand_sound",
+      "Mochi.Remote.ReplanMemo.baseResolve_eq",
+      "Mochi.Remote.ReplanMemo.resolve_sound",
+      "Mochi.Remote.ReplanMemo.baseResolve_sound",
+      "Mochi.Remote.ReplanMemo.guarded_eq",
+      "Mochi.Remote.ReplanMemo.baseLand_sound",
+      "Mochi.Remote.ReplanMemo.wait_eq",
+      "Mochi.Remote.ReplanMemo.runLand_eq",
+      "Mochi.Remote.ReplanCache.after_landings_eq",
+      "Mochi.Remote.ReplanCache.guarded_sound",
+      "Mochi.Remote.ReplanCache.wait_eq",
+      "Mochi.Remote.ReplanCache.guarded_eq",
+      "Mochi.Remote.ReplanDelta.resolve_eq",
+      "Mochi.Remote.ReplanDelta.runLand_sound",
+      "Mochi.Remote.ReplanDelta.runLand_eq",
+      "Mochi.Remote.ReplanDelta.mk_eq",
+      "Mochi.Remote.ReplanDelta.runResolve_sound",
+      "Mochi.Remote.ReplanDelta.runResolve_eq",
+      "Mochi.Remote.ReplanDelta.baseLand_sound",
+      "Mochi.Remote.ReplanDelta.guarded_eq",
+      "Mochi.Remote.ReplanDelta.baseResolve_sound",
+      "Mochi.Remote.ReplanDelta.resolve_sound",
+      "Mochi.Remote.ReplanDelta.land_eq",
+      "Mochi.Remote.ReplanDelta.landCheckedExtra_eq",
+      "Mochi.Remote.ReplanDelta.baseResolve_eq",
+      "Mochi.Remote.ReplanDelta.landExtra_thin",
+      "Mochi.Remote.ReplanDelta.land_sound",
+      "Mochi.Remote.ReplanDelta.baseLand_eq",
+      "Mochi.Remote.ReplanDelta.mk_sound",
+      "Mochi.Remote.ReplanDelta.guarded_sound",
+      "Mochi.Remote.LoadedStatus.memo_eq",
+      "Mochi.Remote.LoadedStatus.cached_eq",
+      "Mochi.Remote.LoadedStatus.plan_eq",
+      "Mochi.Remote.ReplanPrepared.baseLand_sound",
+      "Mochi.Remote.ReplanPrepared.guarded_eq",
+      "Mochi.Remote.ReplanPrepared.baseResolve_eq",
+      "Mochi.Remote.ReplanPrepared.baseResolve_sound",
+      "Mochi.Remote.ReplanPrepared.resolve_eq",
+      "Mochi.Remote.ReplanPrepared.runLand_eq",
+      "Mochi.Remote.ReplanPrepared.mk_sound",
+      "Mochi.Remote.ReplanPrepared.baseLand_eq",
+      "Mochi.Remote.ReplanPrepared.runResolve_eq_selected",
+      "Mochi.Remote.ReplanPrepared.land_eq",
+      "Mochi.Remote.ReplanPrepared.landCheckedExtra_eq",
+      "Mochi.Remote.ReplanPrepared.runLand_sound",
+      "Mochi.Remote.ReplanPrepared.guarded_sound",
+      "Mochi.Remote.ReplanPrepared.runResolve_sound",
+      "Mochi.Remote.ReplanPrepared.runResolve_eq",
+      "Mochi.Remote.ReplanPrepared.mk_eq",
+      "Mochi.Remote.ReplanPrepared.resolve_sound",
+      "Mochi.Remote.ReplanPrepared.land_sound",
+      "Mochi.Remote.ReplanViews.after_landings_eq",
+      "Mochi.Remote.ReplanViews.guarded_sound",
+      "Mochi.Remote.ReplanViews.guarded_eq",
+      "Mochi.Remote.ReplanViewsLoaded.guarded_eq",
+      "Mochi.Remote.StatusBasis.referenced_plan_eq",
+      "Mochi.Remote.StatusBasis.full_plan_eq"
+    ],
+    "approved_changed": []
+  },
+  "gates": [
+    {
+      "gate": "native",
+      "exit": 0,
+      "seconds": 0.615318784955889
+    },
+    {
+      "gate": "small",
+      "exit": 0,
+      "seconds": 0.015516896732151508
+    },
+    {
+      "gate": "linked",
+      "exit": 0,
+      "seconds": 0.13768138084560633
+    },
+    {
+      "gate": "remote",
+      "exit": 0,
+      "seconds": 6.960291512310505
+    },
+    {
+      "gate": "retry",
+      "exit": 0,
+      "seconds": 0.7395432032644749
+    },
+    {
+      "gate": "crash",
+      "exit": 0,
+      "seconds": 9.319448151160032
+    },
+    {
+      "gate": "limits",
+      "exit": 0,
+      "seconds": 13.494877733755857
+    },
+    {
+      "gate": "text",
+      "exit": 0,
+      "seconds": 2.4858298958279192
+    },
+    {
+      "gate": "tcb",
+      "exit": 0,
+      "seconds": 0.04863591678440571
+    },
+    {
+      "gate": "board",
+      "exit": 0,
+      "seconds": 0.08409246569499373
+    }
+  ],
+  "raw_receipts": "/tmp/c27-small-land-rpc-{finalA,controlA,controlB,finalB}/result.json; complete reply-0.bin, samples.jsonl and daemon.log",
+  "notes": "/tmp/c27-small-land-NOTES.md",
+  "default_build": {
+    "source_base": 987,
+    "jobs": 526,
+    "exit": 0
+  },
+  "final_validation": {
+    "workspace_base": 990,
+    "native_jobs": 1119,
+    "default_jobs": 526,
+    "gates": [
+      {
+        "gate": "native",
+        "exit": 0,
+        "seconds": 0.4790298193693161
+      },
+      {
+        "gate": "small",
+        "exit": 0,
+        "seconds": 0.014911334961652756
+      },
+      {
+        "gate": "linked",
+        "exit": 0,
+        "seconds": 0.1253423448652029
+      },
+      {
+        "gate": "remote",
+        "exit": 0,
+        "seconds": 7.244687452912331
+      },
+      {
+        "gate": "retry",
+        "exit": 0,
+        "seconds": 0.9668739191256464
+      },
+      {
+        "gate": "crash",
+        "exit": 0,
+        "seconds": 9.968812613282353
+      },
+      {
+        "gate": "limits",
+        "exit": 0,
+        "seconds": 19.095838874112815
+      },
+      {
+        "gate": "text",
+        "exit": 0,
+        "seconds": 3.125376752112061
+      },
+      {
+        "gate": "tcb",
+        "exit": 0,
+        "seconds": 0.05208263825625181
+      },
+      {
+        "gate": "board",
+        "exit": 0,
+        "seconds": 0.05005384190008044
+      }
+    ],
+    "statement_gate": {
+      "theorems_added": [
+        "Mochi.Impl.Agent.buildReadsBM_eq_A",
+        "Mochi.Impl.Agent.buildReadsBA_eq",
+        "Mochi.Impl.Agent.BuiltRootsStream.rootsA_eq",
+        "Mochi.Impl.Agent.BuiltRootsStream.roots_eq",
+        "Mochi.Impl.Agent.BuiltRootsStream.builtRootsB_eq_stream",
+        "Mochi.Impl.Agent.BuiltRootsStream.drop_empty",
+        "Mochi.Impl.Agent.BuiltRootsStream.same_eq",
+        "Mochi.Impl.Agent.BuiltRootsStream.cache_lookup",
+        "Mochi.Impl.Agent.BuiltRootsStream.go_eq",
+        "Mochi.Remote.loadRowsTreeB_state",
+        "Mochi.Remote.fastBootNextRows_eq",
+        "Mochi.Remote.bootSnapshotRows_bytes",
+        "Mochi.Remote.BootRowSeed.correct",
+        "Mochi.Remote.dNextRows_eq",
+        "Mochi.Remote.bootSnapshotRows_eq",
+        "Mochi.Remote.fastBootArraysRows_eq"
+      ],
+      "theorems": 8259,
+      "statements_changed": [],
+      "spec_defs_changed": [],
+      "spec_defs": 173,
+      "ok": true,
+      "meaning_exact": true,
+      "meaning_changed": [
+        "Mochi.Foot.planLandF_onState",
+        "Mochi.Foot.agentLandF_eq",
+        "Mochi.Foot.runLandF_eq",
+        "Mochi.Foot.planLandXKF_eq",
+        "Mochi.Foot.reads_part",
+        "Mochi.Foot.reloadPlan_eq",
+        "Mochi.Foot.other_wire_part",
+        "Mochi.Foot.daemon_rest",
+        "Mochi.Foot.planOtherWireF_eq",
+        "Mochi.Foot.other_part",
+        "Mochi.Foot.ws_part",
+        "Mochi.Foot.rrPlan_sound",
+        "Mochi.Foot.refresh_part_direct",
+        "Mochi.Foot.rrActions_sound",
+        "Mochi.Foot.planRRF_eq",
+        "Mochi.Foot.refresh_part",
+        "Mochi.Foot.RefreshRd.tryPlan_sound",
+        "Mochi.Foot.RefreshRd.daemon_refresh_post",
+        "Mochi.Foot.RefreshRd.prefix_sound",
+        "Mochi.Foot.RefreshRd.daemon_refresh_single",
+        "Mochi.Foot.RefreshRd.tryRefresh_sound",
+        "Mochi.Foot.RefreshRd.daemon_refresh_multi_clean",
+        "Mochi.Foot.ResolveRd.callback_eq",
+        "Mochi.Foot.ResolveRd.fields_congr",
+        "Mochi.Foot.ResolveRd.fieldsRead_eq",
+        "Mochi.Foot.ResolveRd.daemon_resolve_fresh",
+        "Mochi.Foot.ResolveRd.tryResolve_sound",
+        "Mochi.Foot.Parts.planR_eq",
+        "Mochi.Foot.Parts.build_ok",
+        "Mochi.Foot.Parts.plan_ok",
+        "Mochi.Foot.Parts2.build_ok",
+        "Mochi.Foot.Part.sound",
+        "Mochi.Foot.Part.run_eq",
+        "Mochi.Foot.Part2.run_eq",
+        "Mochi.Foot.Parts.fok",
+        "Mochi.Foot.Parts2.plan_ok",
+        "Mochi.Foot.Part2.sound",
+        "Mochi.Foot.Parts2.planR_eq",
+        "Mochi.Foot.Parts2.fok",
+        "P7Check.freezeDispatchB_eq",
+        "P7Check.referencePlan_eq",
+        "Mochi.Remote.RdMachine.planRd_sound",
+        "Mochi.Remote.RdMachine.opsRd_sound",
+        "Mochi.Foot.land_reload_part",
+        "Mochi.Foot.planReadF_state",
+        "Mochi.Foot.planSnapRd_sound",
+        "Mochi.Foot.planOtherF_state",
+        "Mochi.Foot.planSnapRd_eq",
+        "Mochi.Foot.integratedParts_planR",
+        "Mochi.Foot.planWsF_state",
+        "Mochi.Foot.planRd_eq",
+        "Mochi.Remote.RdMachine.planGuarded_sound",
+        "Mochi.Remote.RdMachine.opsPreparedGuarded_sound",
+        "Mochi.Remote.RdMachine.opsGuarded_sound",
+        "Mochi.Remote.RdMachine.opsKey_sound",
+        "Mochi.Remote.RdMachine.planKey_sound",
+        "Mochi.Remote.RdMachine.planWsCached_sound",
+        "Mochi.Remote.RdMachine.planWsKey_eq",
+        "Mochi.Foot.opsPrepared_sound",
+        "Mochi.Remote.RdMachine.planRd_eq_lazy",
+        "Mochi.Remote.RdMachine.planWsLazy_eq",
+        "Mochi.Remote.RdMachine.planRepaired_sound",
+        "Mochi.Remote.RdMachine.opsPreparedRepaired_sound",
+        "Mochi.Remote.RdMachine.opsRepaired_sound",
+        "Mochi.Foot.opsCachedAfterPrepared_sound",
+        "Mochi.Foot.opsCachedAfter_sound",
+        "Mochi.Foot.opsCachedRepairedPrepared_sound",
+        "Mochi.Foot.opsCachedRepaired_sound",
+        "Mochi.Foot.opsCachedPreparedGuarded_sound",
+        "Mochi.Foot.opsCachedTextPrepared_sound",
+        "Mochi.Remote.RdMachine.opsSharedLandPrepared_sound",
+        "Mochi.Remote.RdMachine.opsSharedLand_eq",
+        "Mochi.Remote.RdMachine.planSharedLand_eq",
+        "Mochi.Remote.RdMachine.planKey_land",
+        "Mochi.Remote.RdMachine.planHashLand_eq",
+        "Mochi.Remote.RdMachine.planUncached_eq",
+        "Mochi.Remote.RdMachine.opsIndexedPrepared_sound",
+        "Mochi.Remote.RdMachine.planIndexed_eq",
+        "Mochi.Remote.RdMachine.compatibilityPlanThunk_eq",
+        "Mochi.Remote.RdMachine.planIndexed_sound",
+        "Mochi.Remote.RdMachine.opsIndexed_sound",
+        "Mochi.Foot.NativeLand.callback_eq",
+        "Mochi.Foot.NativeLand.acts_sound",
+        "Mochi.Foot.NativeLand.tryLand_sound",
+        "Mochi.Remote.RdMachine.planNativeKeys_sound",
+        "Mochi.Remote.RdMachine.planNativeKeys_eq",
+        "Mochi.Remote.RdMachine.opsNativePrepared_sound",
+        "Mochi.Remote.RdMachine.opsNative_sound",
+        "Mochi.Remote.RdMachine.planNative_sound",
+        "Mochi.Remote.RdMachine.planMemoKeys_sound",
+        "Mochi.Remote.RdMachine.planRefreshRowsCached_eq",
+        "Mochi.Remote.RdMachine.planRefreshCached_sound",
+        "Mochi.Remote.RdMachine.planRefreshCached_eq",
+        "Mochi.Remote.RdMachine.planRefreshRowsCached_sound",
+        "Mochi.Foot.planRRFCached_eq",
+        "Mochi.Remote.RdMachine.planRefreshFramed_sound",
+        "Mochi.Remote.RdMachine.planRefreshFramed_eq",
+        "Mochi.Remote.RdMachine.planRefreshRows_sound",
+        "Mochi.Remote.mkOfGT_refresh_nil_eq",
+        "Mochi.Remote.RdMachine.planRefreshRows_eq",
+        "Mochi.Remote.RdMachine.planRefreshSnapshots_eq",
+        "Mochi.Remote.RdMachine.planRefreshSnapshots_sound",
+        "Mochi.Foot.reloadPlanHash_eq",
+        "Mochi.Foot.reloadPlan_eq_hash",
+        "Mochi.Impl.Agent.withFieldsB_eq",
+        "Mochi.Impl.Agent.runLandHKB_eq",
+        "Mochi.Impl.Agent.ResolveNamed.callback_eq",
+        "Mochi.Impl.Agent.ResolveContext.callback_eq",
+        "Mochi.Remote.planLandXKGT_eq",
+        "Mochi.Remote.mkOfGT_eq",
+        "Mochi.Remote.agentLandT_eq",
+        "Mochi.Remote.planLandT_eq",
+        "Mochi.Impl.Agent.runLandHKT_eq",
+        "Mochi.Remote.planLandXKT_eq",
+        "Mochi.Remote.mkOfT_eq",
+        "Mochi.Remote.mkOfG_eq",
+        "Mochi.Remote.agentLandG_eq",
+        "Mochi.Impl.Agent.runLandHKG_eq",
+        "Mochi.Remote.planLandG_eq",
+        "Mochi.Remote.planLandXKG_eq",
+        "Mochi.Remote.planLandXKB_BRR",
+        "Mochi.Remote.mkOfB_some",
+        "Mochi.Remote.planLandXKB_BH",
+        "Mochi.Remote.mkOfB_none",
+        "Mochi.Remote.fixPlanLandB_eq",
+        "Mochi.Remote.agentLandB_BH",
+        "Mochi.Impl.Agent.retryFieldsWB_eq",
+        "Mochi.Remote.agentLandB_BRR",
+        "Mochi.Impl.Agent.retryLandKPB_eq",
+        "Mochi.Remote.agentResolveB_eq",
+        "Mochi.Impl.Agent.resolveCallback_thin",
+        "Mochi.Remote.planResolveXKB_eq",
+        "Mochi.Impl.Agent.retryResolveFields_free",
+        "Mochi.Remote.planResolveXKBT_eq",
+        "Mochi.Impl.Agent.retryResolveKPB_eq",
+        "Mochi.Impl.Agent.runResolveHKB_eq",
+        "Mochi.Impl.Agent.retryCallback_thin",
+        "Mochi.Remote.mkOfResolveT_eq",
+        "Mochi.Remote.fixPlanResolveB_eq",
+        "Mochi.Remote.mkOfResolveCT_eq",
+        "Mochi.Remote.planResolveXKCT_eq",
+        "Mochi.Impl.Agent.ResolveSelect.callback_thin",
+        "Mochi.Impl.Agent.ResolveSelect.callback_eq",
+        "Mochi.Impl.Agent.ResolveSelect.run_eq",
+        "Mochi.Remote.agentResolveC_eq",
+        "Mochi.Remote.planResolveC_eq",
+        "Mochi.Remote.ReplanMemo.land_eq",
+        "Mochi.Remote.ReplanMemo.resolve_eq",
+        "Mochi.Remote.ReplanMemo.guarded_sound",
+        "Mochi.Remote.ReplanMemo.after_landings_eq",
+        "Mochi.Remote.ReplanMemo.runResolve_eq",
+        "Mochi.Remote.ReplanMemo.runResolve_sound",
+        "Mochi.Remote.ReplanMemo.mk_eq",
+        "Mochi.Remote.ReplanMemo.mk_sound",
+        "Mochi.Remote.ReplanMemo.baseLand_eq",
+        "Mochi.Remote.ReplanMemo.land_sound",
+        "Mochi.Remote.ReplanMemo.runLand_sound",
+        "Mochi.Remote.ReplanMemo.baseResolve_eq",
+        "Mochi.Remote.ReplanMemo.resolve_sound",
+        "Mochi.Remote.ReplanMemo.baseResolve_sound",
+        "Mochi.Remote.ReplanMemo.guarded_eq",
+        "Mochi.Remote.ReplanMemo.baseLand_sound",
+        "Mochi.Remote.ReplanMemo.wait_eq",
+        "Mochi.Remote.ReplanMemo.runLand_eq",
+        "Mochi.Remote.ReplanCache.after_landings_eq",
+        "Mochi.Remote.ReplanCache.guarded_sound",
+        "Mochi.Remote.ReplanCache.wait_eq",
+        "Mochi.Remote.ReplanCache.guarded_eq",
+        "Mochi.Remote.ReplanDelta.resolve_eq",
+        "Mochi.Remote.ReplanDelta.runLand_sound",
+        "Mochi.Remote.ReplanDelta.runLand_eq",
+        "Mochi.Remote.ReplanDelta.mk_eq",
+        "Mochi.Remote.ReplanDelta.runResolve_sound",
+        "Mochi.Remote.ReplanDelta.runResolve_eq",
+        "Mochi.Remote.ReplanDelta.baseLand_sound",
+        "Mochi.Remote.ReplanDelta.guarded_eq",
+        "Mochi.Remote.ReplanDelta.baseResolve_sound",
+        "Mochi.Remote.ReplanDelta.resolve_sound",
+        "Mochi.Remote.ReplanDelta.land_eq",
+        "Mochi.Remote.ReplanDelta.landCheckedExtra_eq",
+        "Mochi.Remote.ReplanDelta.baseResolve_eq",
+        "Mochi.Remote.ReplanDelta.landExtra_thin",
+        "Mochi.Remote.ReplanDelta.land_sound",
+        "Mochi.Remote.ReplanDelta.baseLand_eq",
+        "Mochi.Remote.ReplanDelta.mk_sound",
+        "Mochi.Remote.ReplanDelta.guarded_sound",
+        "Mochi.Remote.LoadedStatus.memo_eq",
+        "Mochi.Remote.LoadedStatus.cached_eq",
+        "Mochi.Remote.LoadedStatus.plan_eq",
+        "Mochi.Remote.ReplanPrepared.baseLand_sound",
+        "Mochi.Remote.ReplanPrepared.guarded_eq",
+        "Mochi.Remote.ReplanPrepared.baseResolve_eq",
+        "Mochi.Remote.ReplanPrepared.baseResolve_sound",
+        "Mochi.Remote.ReplanPrepared.resolve_eq",
+        "Mochi.Remote.ReplanPrepared.runLand_eq",
+        "Mochi.Remote.ReplanPrepared.mk_sound",
+        "Mochi.Remote.ReplanPrepared.baseLand_eq",
+        "Mochi.Remote.ReplanPrepared.runResolve_eq_selected",
+        "Mochi.Remote.ReplanPrepared.land_eq",
+        "Mochi.Remote.ReplanPrepared.landCheckedExtra_eq",
+        "Mochi.Remote.ReplanPrepared.runLand_sound",
+        "Mochi.Remote.ReplanPrepared.guarded_sound",
+        "Mochi.Remote.ReplanPrepared.runResolve_sound",
+        "Mochi.Remote.ReplanPrepared.runResolve_eq",
+        "Mochi.Remote.ReplanPrepared.mk_eq",
+        "Mochi.Remote.ReplanPrepared.resolve_sound",
+        "Mochi.Remote.ReplanPrepared.land_sound",
+        "Mochi.Remote.ReplanViews.after_landings_eq",
+        "Mochi.Remote.ReplanViews.guarded_sound",
+        "Mochi.Remote.ReplanViews.guarded_eq",
+        "Mochi.Remote.ReplanViewsLoaded.guarded_eq",
+        "Mochi.Remote.StatusBasis.referenced_plan_eq",
+        "Mochi.Remote.StatusBasis.full_plan_eq"
+      ],
+      "approved_changed": []
+    },
+    "confirmation": {
+      "binary_sha256": "10aadd03910735d7174e112fae195c3c9359577959f6d842c1f37e934535e297",
+      "request_sha256": "bc6a08e4a15abad34f0d798a3e73eaf5fc91c1678368cd9089a9ba4e574ca804",
+      "seed_sha256": {
+        "objects": "695bfb94d5059d456283df8e6079e1f3fb59be46c30c06c1e59ae15d13ba8149",
+        "log": "494e2cac39d6f48db88fec4b4db4762d3e1798b5da41c534d7282a9042fe85d6"
+      },
+      "command": [
+        "/home/kirancodes/Documents/code/mochi-ws/ws/resolve-profile/spec/.lake/build/bin/mochid",
+        "serve",
+        "--no-mapped",
+        "--hot",
+        "--port",
+        "53211",
+        "--token-file",
+        "/tmp/c27-small-land-rpc-confirm990/token",
+        "--plan-pool",
+        "1",
+        "--land-hard-ms",
+        "1800000",
+        "--land-mem-mb",
+        "8192"
+      ],
+      "clients": 1,
+      "processes": {
+        "7": {
+          "cpu_s": 52.89,
+          "major_faults": 0,
+          "rss_kib": 5197840,
+          "private_kib": 5163796
+        },
+        "20": {
+          "cpu_s": 13.32,
+          "major_faults": 0,
+          "rss_kib": 5247376,
+          "private_kib": 1246840
+        }
+      },
+      "requests": {
+        "0": {
+          "http": 200,
+          "seconds": 15.338722735643387,
+          "reply_bytes": 493,
+          "sha256": "6df7991e454608f429b4d35425c5675913f4c835e830b95ab15ef0b7aa3f2ffc",
+          "receipt": {
+            "ok": true,
+            "change": 988,
+            "flags": [
+              "clean"
+            ],
+            "exit": 0
+          },
+          "landed_or_retry": true
+        }
+      },
+      "boot_s": 46.92329510534182,
+      "journal": [
+        "mochid: attempt kind=agent:land ws=small-land-profile gen=0 gate_ms=1 rows_ms=0 prep_ms=0 plan_ms=13951 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+        "mochid: request id=0 kind=agent:land ws=small-land-profile ms=14100 rss_start_mb=4850 peak_mb=4941 grow_mb=91 concurrent=1 path=hot queue_ms=13988 plan_ms=13952 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+      ],
+      "ok": true,
+      "elapsed_s": 62.540786135941744,
+      "final_sha256": {
+        "objects": "c57eb16a478825bb61ac5061b597f1748754b6cd603873d70fc00556a24be31d",
+        "log": "7a728245a8379c579d78cc98cad79a857392183bfa4e137256c8bc9ed6252641"
+      }
+    },
+    "confirmation_equal_to_control": {
+      "reply-0.bin": true,
+      ".mochi/objects": true,
+      ".mochi/log": true,
+      ".mochi-flags": true
+    },
+    "upstream_note": "990 incorporates the upstream shared boot replay; the controlled timing comparison remains source986/source987 on data987."
+  },
+  "continuation_after_993": {
+    "source_base": 995,
+    "local_rebuilds": true,
+    "published_box_ELFs": false,
+    "planner_source_diff": [
+      "spec/Mochi/Hot/BaseScanIndexed.lean (new)",
+      "spec/Mochi/Remote/TreeScene.lean (import only)"
+    ],
+    "Mochid_source_equal": true,
+    "fixture_reused_from_above": true,
+    "ranking_ms": {
+      "reply": 2156,
+      "tree_scenes": 1895,
+      "packet_context": 1823,
+      "P4": 1659,
+      "snapshot": 966,
+      "retry": 611,
+      "packet_encoding": 582,
+      "report": 362,
+      "guard": 343
+    },
+    "ranking_intervals_not_additive": true,
+    "tree_phase": {
+      "operations": 10502,
+      "original_ms": [
+        2117,
+        2102
+      ],
+      "indexed_ms": [
+        314,
+        321
+      ],
+      "encoded_bytes": 49997,
+      "mismatches": 0,
+      "retained_original_body_rfl_proof": true
+    },
+    "native_comparisons": 1277,
+    "new_tree_cases": 1111,
+    "mismatches": 0,
+    "proofs": [
+      "Mochi.Impl.Agent.BaseScanIndexed.tree_eq",
+      "Mochi.Impl.Agent.BaseScanIndexed.tree_eq_indexed"
+    ],
+    "assumptions": "None beyond arbitrary operation-list argument; standard Lean propext/Classical.choice/Quot.sound",
+    "linked_gate_after_exit": 0,
+    "linked_gate_before_exit": 1,
+    "runs": [
+      {
+        "label": "afterA",
+        "wall_s": 15.784340817015618,
+        "plan_ms": 14127,
+        "peak_rss_kib": 5259880,
+        "exact": {
+          "reply-0.bin": true,
+          ".mochi/objects": true,
+          ".mochi/log": true,
+          ".mochi-flags": true
+        },
+        "load": "8.61 8.07 7.60 7/4773 4",
+        "binary_sha256": "f5fb110c3a441d56dbd2aeb0d5d53cb40a59e568465ebed7cc0c6ad99f242543",
+        "receipt": {
+          "ok": true,
+          "change": 988,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0
+        },
+        "processes": {
+          "8": {
+            "cpu_s": 62.04,
+            "major_faults": 0,
+            "rss_kib": 5187060,
+            "private_kib": 5137292
+          },
+          "23": {
+            "cpu_s": 13.46,
+            "major_faults": 0,
+            "rss_kib": 5259880,
+            "private_kib": 1244740
+          }
+        },
+        "journal": [
+          "mochid: attempt kind=agent:land ws=small-land-profile gen=0 gate_ms=1 rows_ms=0 prep_ms=0 plan_ms=14127 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+          "mochid: request id=0 kind=agent:land ws=small-land-profile ms=14668 rss_start_mb=4864 peak_mb=4980 grow_mb=116 concurrent=1 path=hot queue_ms=14171 plan_ms=14128 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+        ],
+        "boot_s": 55.552501555066556,
+        "final_sha256": {
+          "objects": "c57eb16a478825bb61ac5061b597f1748754b6cd603873d70fc00556a24be31d",
+          "log": "7a728245a8379c579d78cc98cad79a857392183bfa4e137256c8bc9ed6252641"
+        }
+      },
+      {
+        "label": "beforeA",
+        "wall_s": 16.959908713120967,
+        "plan_ms": 15620,
+        "peak_rss_kib": 5257716,
+        "exact": {
+          "reply-0.bin": true,
+          ".mochi/objects": true,
+          ".mochi/log": true,
+          ".mochi-flags": true
+        },
+        "load": "7.92 8.03 7.63 11/4758 23",
+        "binary_sha256": "10aadd03910735d7174e112fae195c3c9359577959f6d842c1f37e934535e297",
+        "receipt": {
+          "ok": true,
+          "change": 988,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0
+        },
+        "processes": {
+          "27": {
+            "cpu_s": 56.9,
+            "major_faults": 0,
+            "rss_kib": 5181484,
+            "private_kib": 5132208
+          },
+          "40": {
+            "cpu_s": 14.89,
+            "major_faults": 0,
+            "rss_kib": 5257716,
+            "private_kib": 1244000
+          }
+        },
+        "journal": [
+          "mochid: attempt kind=agent:land ws=small-land-profile gen=0 gate_ms=1 rows_ms=0 prep_ms=0 plan_ms=15620 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+          "mochid: request id=0 kind=agent:land ws=small-land-profile ms=15894 rss_start_mb=4865 peak_mb=4957 grow_mb=91 concurrent=1 path=hot queue_ms=15625 plan_ms=15621 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+        ],
+        "boot_s": 50.1374314208515,
+        "final_sha256": {
+          "objects": "c57eb16a478825bb61ac5061b597f1748754b6cd603873d70fc00556a24be31d",
+          "log": "7a728245a8379c579d78cc98cad79a857392183bfa4e137256c8bc9ed6252641"
+        }
+      },
+      {
+        "label": "beforeB",
+        "wall_s": 18.510724044870585,
+        "plan_ms": 17491,
+        "peak_rss_kib": 5265780,
+        "exact": {
+          "reply-0.bin": true,
+          ".mochi/objects": true,
+          ".mochi/log": true,
+          ".mochi-flags": true
+        },
+        "load": "7.61 7.86 7.59 7/4738 40",
+        "binary_sha256": "10aadd03910735d7174e112fae195c3c9359577959f6d842c1f37e934535e297",
+        "receipt": {
+          "ok": true,
+          "change": 988,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0
+        },
+        "processes": {
+          "44": {
+            "cpu_s": 62.55,
+            "major_faults": 0,
+            "rss_kib": 5187044,
+            "private_kib": 5149368
+          },
+          "57": {
+            "cpu_s": 16.92,
+            "major_faults": 0,
+            "rss_kib": 5265780,
+            "private_kib": 1245696
+          }
+        },
+        "journal": [
+          "mochid: attempt kind=agent:land ws=small-land-profile gen=0 gate_ms=1 rows_ms=0 prep_ms=0 plan_ms=17491 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+          "mochid: request id=0 kind=agent:land ws=small-land-profile ms=17594 rss_start_mb=4870 peak_mb=4964 grow_mb=93 concurrent=1 path=hot queue_ms=17501 plan_ms=17492 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+        ],
+        "boot_s": 55.45290027419105,
+        "final_sha256": {
+          "objects": "c57eb16a478825bb61ac5061b597f1748754b6cd603873d70fc00556a24be31d",
+          "log": "7a728245a8379c579d78cc98cad79a857392183bfa4e137256c8bc9ed6252641"
+        }
+      },
+      {
+        "label": "afterB",
+        "wall_s": 13.807417000643909,
+        "plan_ms": 12584,
+        "peak_rss_kib": 5260024,
+        "exact": {
+          "reply-0.bin": true,
+          ".mochi/objects": true,
+          ".mochi/log": true,
+          ".mochi-flags": true
+        },
+        "load": "8.60 8.08 7.68 5/4769 57",
+        "binary_sha256": "f5fb110c3a441d56dbd2aeb0d5d53cb40a59e568465ebed7cc0c6ad99f242543",
+        "receipt": {
+          "ok": true,
+          "change": 988,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0
+        },
+        "processes": {
+          "61": {
+            "cpu_s": 53.36,
+            "major_faults": 0,
+            "rss_kib": 5198928,
+            "private_kib": 5149592
+          },
+          "74": {
+            "cpu_s": 11.96,
+            "major_faults": 0,
+            "rss_kib": 5260024,
+            "private_kib": 1245100
+          }
+        },
+        "journal": [
+          "mochid: attempt kind=agent:land ws=small-land-profile gen=0 gate_ms=1 rows_ms=0 prep_ms=0 plan_ms=12584 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+          "mochid: request id=0 kind=agent:land ws=small-land-profile ms=12727 rss_start_mb=4865 peak_mb=4957 grow_mb=91 concurrent=1 path=hot queue_ms=12596 plan_ms=12585 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+        ],
+        "boot_s": 48.414906210731715,
+        "final_sha256": {
+          "objects": "c57eb16a478825bb61ac5061b597f1748754b6cd603873d70fc00556a24be31d",
+          "log": "7a728245a8379c579d78cc98cad79a857392183bfa4e137256c8bc9ed6252641"
+        }
+      }
+    ],
+    "gates": "PASS:all11checks+statementauditon999,final999combinedreplay0mismatch",
+    "artifacts": {
+      "notes": "/tmp/c27-small-next-NOTES.md",
+      "pairs_log": "/tmp/c27-small-next-pairs.log",
+      "tree_log": "/tmp/c27-small-next-trees.log",
+      "rank_log": "/tmp/c27-small-next-rank.log",
+      "reply_log": "/tmp/c27-small-next-reply.log",
+      "native_log": "/tmp/c27-small-next-native.log",
+      "gates_log": "/tmp/c27-small-next-gates.log",
+      "statement_json": "/tmp/c27-small-next-statements.json",
+      "native_prefix": "/tmp/c27-small-next-mochid-",
+      "replay_prefix": "/tmp/c27-small-next-rpc-"
+    },
+    "min_wall_s": {
+      "before": 16.959908713120967,
+      "after": 13.807417000643909
+    },
+    "min_plan_ms": {
+      "before": 15620,
+      "after": 12584
+    },
+    "peak_rss_kib": 5265780,
+    "gates_995": [
+      {
+        "gate": "native",
+        "exit": 0,
+        "seconds": 6.612385270185769
+      },
+      {
+        "gate": "small",
+        "exit": 0,
+        "seconds": 0.009683160111308098
+      },
+      {
+        "gate": "linked",
+        "exit": 0,
+        "seconds": 0.17863051500171423
+      },
+      {
+        "gate": "remote",
+        "exit": 0,
+        "seconds": 7.207747478038073
+      },
+      {
+        "gate": "retry",
+        "exit": 0,
+        "seconds": 0.7808526596054435
+      },
+      {
+        "gate": "crash",
+        "exit": 0,
+        "seconds": 9.271947618108243
+      },
+      {
+        "gate": "limits",
+        "exit": 0,
+        "seconds": 15.336049865931273
+      },
+      {
+        "gate": "text",
+        "exit": 0,
+        "seconds": 2.918581490870565
+      },
+      {
+        "gate": "tcb",
+        "exit": 0,
+        "seconds": 0.04963864618912339
+      },
+      {
+        "gate": "board",
+        "exit": 0,
+        "seconds": 0.05839616619050503
+      },
+      {
+        "gate": "default",
+        "exit": 0,
+        "seconds": 0.5046914969570935
+      }
+    ],
+    "statements_995": {
+      "theorems_added": [
+        "Mochi.Impl.Agent.BaseScanIndexed.tree_eq",
+        "Mochi.Impl.Agent.BaseScanIndexed.tree_eq_indexed"
+      ],
+      "theorems": 8275,
+      "statements_changed": [],
+      "spec_defs_changed": [],
+      "spec_defs": 173,
+      "ok": true,
+      "meaning_exact": true,
+      "meaning_changed": [],
+      "approved_changed": []
+    },
+    "validation_base": 999,
+    "pristine_baseline_base": 998,
+    "all_Mochi_source_differences_after_refresh": [
+      "Hot/BaseScanIndexed.lean",
+      "Remote/TreeScene.lean"
+    ],
+    "gates_final999": [
+      {
+        "gate": "native",
+        "exit": 0,
+        "seconds": 43.39339551189914
+      },
+      {
+        "gate": "small",
+        "exit": 0,
+        "seconds": 0.007862756960093975
+      },
+      {
+        "gate": "linked",
+        "exit": 0,
+        "seconds": 0.12684818729758263
+      },
+      {
+        "gate": "remote",
+        "exit": 0,
+        "seconds": 7.054842932149768
+      },
+      {
+        "gate": "retry",
+        "exit": 0,
+        "seconds": 0.7806412931531668
+      },
+      {
+        "gate": "crash",
+        "exit": 0,
+        "seconds": 9.640725508797914
+      },
+      {
+        "gate": "limits",
+        "exit": 0,
+        "seconds": 13.931243752129376
+      },
+      {
+        "gate": "text",
+        "exit": 0,
+        "seconds": 2.642583235632628
+      },
+      {
+        "gate": "tcb",
+        "exit": 0,
+        "seconds": 0.05838314676657319
+      },
+      {
+        "gate": "board",
+        "exit": 0,
+        "seconds": 0.047687545884400606
+      },
+      {
+        "gate": "default",
+        "exit": 0,
+        "seconds": 0.7346331551671028
+      }
+    ],
+    "statements_final999": {
+      "theorems_added": [
+        "Mochi.Impl.Agent.BaseScanIndexed.tree_eq",
+        "Mochi.Impl.Agent.BaseScanIndexed.tree_eq_indexed"
+      ],
+      "theorems": 8286,
+      "statements_changed": [],
+      "spec_defs_changed": [],
+      "spec_defs": 173,
+      "ok": true,
+      "meaning_exact": true,
+      "meaning_changed": [],
+      "approved_changed": []
+    },
+    "final999_confirmation": {
+      "source": 999,
+      "correctness_only_not_controlled_timing": true,
+      "request": {
+        "http": 200,
+        "seconds": 10.652229972183704,
+        "reply_bytes": 493,
+        "sha256": "6df7991e454608f429b4d35425c5675913f4c835e830b95ab15ef0b7aa3f2ffc",
+        "receipt": {
+          "ok": true,
+          "change": 988,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0
+        },
+        "landed_or_retry": true
+      },
+      "exact": {
+        "reply-0.bin": true,
+        ".mochi/objects": true,
+        ".mochi/log": true,
+        ".mochi-flags": true
+      },
+      "plan_ms": 9484,
+      "peak_rss_kib": 5262688,
+      "binary_sha256": "2eb83862fc83036bd778f044de41d88bcaa0fa1f84a9b049ff441471fa980bdf",
+      "journal": [
+        "mochid: attempt kind=agent:land ws=small-land-profile gen=0 gate_ms=1 rows_ms=0 prep_ms=0 plan_ms=9484 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+        "mochid: request id=0 kind=agent:land ws=small-land-profile ms=9591 rss_start_mb=4868 peak_mb=4960 grow_mb=91 concurrent=1 path=hot queue_ms=9489 plan_ms=9485 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+      ],
+      "boot_s": 36.8934482508339
+    }
+  }
+}

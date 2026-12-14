@@ -9,6 +9,14 @@ performs the system calls the proved protocol asks for. When the L/syscall work
 lands, these entries go.
 
 
+The loaded landing declaration reader uses a request-local lazy path table and
+line-id maps (`Hot/DeclLinesCached.lean`). Its `lookup_eq`, `lineMap_eq`,
+`stmt_eq`, and `reads_eq` prove equality to the existing first-success file
+lookup, first-wins line lookup, and complete ordered declaration reads for
+arbitrary inputs. `declReadsIndexed_eq_cached` installs that equality before
+the current reader is compiled. The byte scanner and all gates are unchanged;
+this adds no trusted function, primitive, or state-validity assumption.
+
 ## The files
 
 Every file below is trusted: unverified code that ships, the crash model's
@@ -2244,6 +2252,18 @@ unknown IDs, duplicate IDs and refusals. It never writes the input store and
 does not ship.
 
 
+`spec/SmallLandProfile.lean` (`smalllandprofile`) generates a single README-line
+edit from a private store head, emits an exact matching historical flag table,
+and forces the complete small-land phases and planner packet inside IO clocks.
+Its `check` compares changed-root lists with the original function body on
+missing paths, duplicate/reversed files, empty/malformed line lists, newlines
+and arbitrary bytes. It never writes the input store and does not ship.
+It also retains the original fused base-tree body, compares both complete
+projections on malformed and ordinary operation lists, and forces paired
+tree-analysis timings. The shipping indexed variant is proved equal for
+every operation list (`BaseScanIndexed.tree_eq`); it adds no trusted entry.
+
+
 `@[csimp]` lemmas (`LSnap.apply_eq_applyF`, `FState.submit_eq_submitF`,
 `Agent.addC_eq_addCF`, `Agent.declReads_eq_declReadsF`, `Agent.spanIn_eq_spanInF`,
 `Agent.landChecked_eq_landCheckedF`, and the loops that keep the read side's
@@ -2451,3 +2471,22 @@ same tree-dependent forge queries when main has no flattening.
 landing certificate path. It constructs one snapshot object and virtual result
 and reuses them in the unchanged action, append and retry checks; it does not
 remove a check or add a trusted assumption.
+
+C31-G7 restart caches retain the canonical locator/index pair and text-index
+bytes in `.mochi/footprint`. The existing trusted boot shell checks covered
+object/log lengths and hashes, payload hashes and checksum-framed metadata;
+missing, truncated, mismatched or incomplete caches use the original builders.
+It publishes auxiliary data before its stamp while holding the existing store
+lock. `prefixFold_eq` and `logHashPrefix_eq` preserve the old exact prefix hash
+while folding in place, without copying the covered object file. Cache provenance and exact prefix identity remain shell obligations,
+as for `FootStamp` and `FlagsKept`; a matching finite hash is not a Lean proof
+of byte equality. `locsIxMemo_eq` proves the extended canonical locator/index
+pair equals a full rebuild, assuming a valid, resolved committed prefix and
+clean record appends. `textIndexMemo_eq` proves byte equality with the full
+text index assuming canonical cached bytes/header state, unchanged covered
+index entries and objects, and append-only store order. These are the existing
+canonical-table and healthy-store obligations, not new axioms. The shell checks
+numeric bounds on new cells and bounds tail allocations; larger tails rebuild.
+The mapped reader's `RdTables.Written` and `TextIndexWritten` certificates and
+all existing specs and theorem statements remain unchanged. No trusted file,
+FFI entry or loaded-mode selection changes.
