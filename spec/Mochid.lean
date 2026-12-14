@@ -1,4 +1,5 @@
 import Mochi.Disk.BootTexts
+import Mochi.Foot.CompactOnce
 import Mochi.Remote.ReplanViews
 import Mochi.Remote.ReplanViewsLoaded
 import Mochi.Remote.LoadedStatus
@@ -2149,9 +2150,9 @@ def bootFootprintArrays : IO (ByteArray × ByteArray) := do
   unless ← recoverFootprint .bootO do throw (IO.userError "the store protocol stopped during recovery")
   return (← IO.FS.readBinFile objFile, ← IO.FS.readBinFile logFile)
 
-/-- Reuse exact locator/index prefixes. Durable cache publication is in the
-existing I/O shell; locsIxMemo_eq identifies the extended value with locsIx.
-A missing, changed, truncated or incomplete cache takes the original builder. -/
+/-- Cache proposals are checked against the original whole-file builder before
+use or publication. checkedLocsIx_eq needs no healthy/canonical-prefix premise.
+Hash, framing and length checks only reject obvious misses early. -/
 def footprintIndex (ob lb : ByteArray) : IO
     (List (Mochi.Impl.Cli.Hash × Nat × Nat) × List (Nat × Nat × Nat)) := do
   let dir := ".mochi/footprint"
@@ -2174,20 +2175,23 @@ def footprintIndex (ob lb : ByteArray) : IO
     let raw ← IO.FS.readBinFile s!"{dir}/boot-index-v1"
     if (logHash raw).toNat != stamp.dataH then pure none else
     let some data := Mochi.Disk.bootIndexDataB.decode raw | pure none
-    -- The canonical stamp already binds the healthy covered prefix. Re-reading
-    -- its boxed log list would add memory without strengthening that certificate.
+    -- These guards only construct a proposal; exact canonical validation below
+    -- does not assume this prefix was healthy or its cached rows were genuine.
     let newRs := Mochi.Impl.readRecords Mochi.Impl.Codec.bytes (lb.extract stamp.logLen lb.size).toList
     if !newRs.2 || newRs.1.isNone then pure none else
     let result := Mochi.Disk.locsIxMemo ob lb stamp.objLen stamp.logLen data.1 data.2
     let extended := stamp.objLen != ob.size || stamp.logLen != lb.size
-    if extended then save result
-    logD s!"footprint index: {if extended then "extended" else "kept"} locator/index, {data.1.length} cached objects and {data.2.length} changes"
-    pure (some result)
+    pure (some (result,extended))
    catch _ => pure none
-  if let some data := kept then return data
-  let data := Mochi.Disk.locsIx ob lb
-  try save data catch _ => pure ()
-  logD s!"footprint index: rebuilt locator/index, {data.1.length} objects and {data.2.length} changes"
+  let (data,accepted) := Mochi.Disk.checkedMemo (Mochi.Disk.locsIx ob lb) (kept.map (·.1))
+  if accepted then
+    let extended := kept.any (·.2)
+    if extended then try save data catch _ => pure ()
+    logD s!"footprint index: {if extended then "extended" else "kept"} locator/index, exact canonical validation passed"
+  else
+    if kept.isSome then logD "footprint index: rejected noncanonical cache proposal; rebuilding"
+    try save data catch _ => pure ()
+    logD s!"footprint index: rebuilt locator/index, {data.1.length} objects and {data.2.length} changes"
   return data
 
 /-- The auxiliary files are canonical mapped tables. They may be rebuilt at
@@ -2352,15 +2356,13 @@ def prepareFootTexts (D : Mochi.Disk.RdTables) (ob lb : ByteArray) : IO (Option 
     let cells := Mochi.Disk.ixCells rows
     if !(cells.all (· < 256^8)) || stamp.count+cells.length >= 256^8 then pure none else
     let extended := stamp.objLen != ob.size || stamp.logLen != lb.size
-    if extended then
-      let out := Mochi.Disk.appendTextRows raw stamp.count (stamp.sorted,stamp.prev) rows
-      unless ← Mochi.Disk.replaceTable path out do return none
-      save out (stamp.count+cells.length)
-        (rows.foldl Mochi.Disk.textOrderStep (stamp.sorted,stamp.prev))
-    logD s!"footprint text index: {if extended then "extended" else "kept"}, {stamp.count/3} cached texts, {added} new texts"
-    pure (some (← Mochi.Disk.Mmap.open path))
+    let out := if extended then
+      Mochi.Disk.appendTextRows raw stamp.count (stamp.sorted,stamp.prev) rows else raw
+    pure (some (out,extended))
    catch _ => pure none
-  if let some tm := kept then return some tm
+  -- Hashes do not establish canonicality. Run the unchanged streaming builder
+  -- once and compare exact bytes before accepting any proposal. One object's
+  -- decoded rows are live at a time; do not materialize textSpanRows here.
   unless ← Mochi.Disk.replaceTable path (Mochi.Disk.encIx []) do return none
   let mut count := 0
   let mut scan : Bool × Option Nat := (true,none)
@@ -2378,8 +2380,15 @@ def prepareFootTexts (D : Mochi.Disk.RdTables) (ob lb : ByteArray) : IO (Option 
   let magic := if scan.1 then Mochi.Disk.tabMagicS else Mochi.Disk.tabMagic
   if (← writePath path (Mochi.Disk.hdrB magic count) 0) != 0 then return none
   unless ← fsyncPath path do return none
-  save (← IO.FS.readBinFile path) count scan
-  logD s!"footprint text index: rebuilt, {count/3} texts"
+  let canonical ← IO.FS.readBinFile path
+  let (verified,accepted) := Mochi.Disk.checkedMemo canonical (kept.map (·.1))
+  save verified count scan
+  if accepted then
+    let extended := kept.any (·.2)
+    logD s!"footprint text index: {if extended then "extended" else "kept"}, exact canonical validation passed; {count/3} texts"
+  else
+    if kept.isSome then logD "footprint text index: rejected noncanonical cache proposal; rebuilding"
+    logD s!"footprint text index: rebuilt, {count/3} texts"
   return some (← Mochi.Disk.Mmap.open path)
 
 #print axioms footprintWriterStep_eq
@@ -2842,12 +2851,18 @@ def serveFoot (args : List String) : IO UInt32 := do
     let reads := prepared.store
     footprintPhase "constructed reader"
     logD s!"footprint metadata main={D.small.main.size} headIs={repr D.small.headIs} textIndex={textIndex.isSome} opCache={prepared.opCount} keyChanges={prepared.keys.entries.size}"
+    footprintPhase "metadata"
     let d ← newFootDaemon args
-    let f : FootRuntime := ⟨← IO.mkRef none,prepared.keys,Mochi.Foot.buildFlatPrefix reads.reads,← IO.mkRef []⟩
+    footprintPhase "daemon record"
+    let flatPrefix := Mochi.Foot.buildFlatPrefix reads.reads
+    let f : FootRuntime := ⟨← IO.mkRef none,prepared.keys,flatPrefix,← IO.mkRef []⟩
+    footprintPhase "runtime"
     let F := Mochi.Remote.RdMachine.opsNative d.prov none objects lb reads
     let state := Mochi.Remote.RdMachine.ready objects size lb reads
+    footprintPhase "machine"
     discard <| IO.asTask (prio := .dedicated) (workerFoot d f F state none)
     while (← f.pub.get).isNone do IO.sleep 20
+    footprintPhase "first publish"
     let parentRss := (← residentBytes).getD 0
     if (flagNat args "--plan-pool").isNone then
       let (cpus,_) ← cpuCount

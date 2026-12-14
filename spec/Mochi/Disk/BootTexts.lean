@@ -160,6 +160,15 @@ theorem textIndexMemo_eq (old fresh : RdTables) (y : ByteArray) (tail : List Nat
       (tail.flatMap (checkedTextSpans fresh)) = encIx (textSpanRows fresh) := by
   rw [appendTextRows_eq,textSpanRows_reuse old fresh y tail hm horder hi]
 
+/-- Boot compares the proposed bytes against the original streaming builder.
+The selection needs no healthy/canonical-prefix premise. The I/O shell still
+has its original obligation to write the canonical stream faithfully. -/
+theorem checkedTextIndex_eq (D : RdTables) (candidate : Option ByteArray) :
+    (checkedMemo (encIx (textSpanRows D)) candidate).1 = encIx (textSpanRows D) :=
+  checkedMemo_eq _ _
+
+#print axioms checkedTextIndex_eq
+
 #print axioms textSpans_bound
 #print axioms checkedTextSpans_prefix
 #print axioms textSpanRows_reuse

@@ -22,6 +22,7 @@ result['in_process']=a.in_process
 env={**os.environ,'LEAN_NUM_THREADS':'6'}
 for key in ['MOCHI_TOKEN','MOCHI_REMOTE','MOCHID_FOOTPRINT']:env.pop(key,None)
 log=out/'daemon.log';start=time.monotonic();seen=0
+result['start_loadavg']=Path('/proc/loadavg').read_text().split()[:3]
 with log.open('wb') as stream:
  d=subprocess.Popen(args,cwd=store,env=env,stdout=stream,stderr=stream,start_new_session=True)
  try:
@@ -36,6 +37,9 @@ with log.open('wb') as stream:
    if any('ready on' in l for l in lines):break
    time.sleep(.03)
   result['boot_ready_s']=time.monotonic()-start
+  result['ready_loadavg']=Path('/proc/loadavg').read_text().split()[:3]
+  stat=Path('/proc',str(d.pid),'stat').read_text().rsplit(')',1)[1].split()
+  result['boot_cpu_s']=(int(stat[11])+int(stat[12]))/os.sysconf('SC_CLK_TCK')
   status=Path('/proc',str(d.pid),'status').read_text()
   assert not re.search(r'^State:\s+Z',status,re.M)
   result['ready_kib']={k:int(v) for k,v in re.findall(r'^(VmRSS|VmHWM|RssAnon|RssFile):\s+(\d+) kB',status,re.M)}

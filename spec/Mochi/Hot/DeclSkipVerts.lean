@@ -1,3 +1,4 @@
+import Mochi.Hot.DeclMarks
 import Mochi.Hot.DeclLinesCached
 import Mochi.Hot.DeclSkip
 namespace Mochi.Impl.Agent.DeclSkipVerts

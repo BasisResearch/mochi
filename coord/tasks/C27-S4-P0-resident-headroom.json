@@ -1,0 +1,17 @@
+[
+ {
+  "id": "C27-S4-P0-resident-headroom",
+  "group": "C27",
+  "owner": "codex-s4p3",
+  "state": "active",
+  "dep": [
+   "C27-S4-P0-basis-retention"
+  ],
+  "ord": 2380,
+  "crit": true,
+  "blocked_on": "",
+  "title": "Cut mapped parent resident memory well below decimal 1 GB without slowing requests",
+  "detail": "Lead assigned 2026-12-14: profile actual retained structures and file mappings in on-disk main process; reduce resident live data with new functions proved equal, preserving statements/spec and request speeds. Prior basis-sharing1019 peak960972kB (984035328bytes) leaves only16MB margin; not sufficient for this task. Default: target materially below900000kB on the same11-request Cove mixed-client table, compare quiet before/after, mismatches0. Standard axioms only, no_sorry_text0, unchanged statements and four integration suites, land from current head. Gates retains workspace-new/status; P3 owns representation/shared helpers and parent retention.",
+  "done_when": "Measured sizeable RSS margin below976562kB, request times preserved, canonical Cove mismatches0, usual gates pass, landed from head."
+ }
+]

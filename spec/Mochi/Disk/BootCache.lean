@@ -107,6 +107,48 @@ theorem bootTextStamp_roundtrip (s : BootTextStamp) :
   simp only [ByteArray.toList_empty,List.nil_append]
   exact Codec.decode_encode _ _
 
+/-- A cache is only a proposal. An exact comparison with the original builder
+establishes the returned value without assumptions about the proposal's origin,
+checksums, store health, or prefix identity. -/
+def checkedMemo {α : Type} [DecidableEq α] (canonical : α) (candidate : Option α) : α × Bool :=
+  match candidate with
+  | none => (canonical,false)
+  | some cached => if cached = canonical then (cached,true) else (canonical,false)
+
+theorem checkedMemo_eq {α : Type} [DecidableEq α]
+    (canonical : α) (candidate : Option α) :
+    (checkedMemo canonical candidate).1 = canonical := by
+  cases candidate with
+  | none => rfl
+  | some cached =>
+    simp only [checkedMemo]
+    split
+    · next h => exact h
+    · rfl
+
+theorem checkedMemo_hit {α : Type} [DecidableEq α]
+    (canonical : α) (candidate : Option α)
+    (h : (checkedMemo canonical candidate).2 = true) :
+    candidate = some canonical := by
+  cases candidate with
+  | none => cases h
+  | some cached =>
+    simp only [checkedMemo] at h
+    split at h
+    · next he => exact congrArg some he
+    · cases h
+
+/-- The boot's locator/index selection equals the original builder on every
+input, including unresolved stores and arbitrarily corrupt cache proposals. -/
+theorem checkedLocsIx_eq (ob lb : ByteArray)
+    (candidate : Option (List (Hash × Nat × Nat) × List (Nat × Nat × Nat))) :
+    (checkedMemo (locsIx ob lb) candidate).1 = locsIx ob lb :=
+  checkedMemo_eq _ _
+
+#print axioms checkedMemo_eq
+#print axioms checkedMemo_hit
+#print axioms checkedLocsIx_eq
+
 #print axioms prefixFold_eq
 #print axioms bootTextStamp_roundtrip
 #print axioms locsIxMemo_eq

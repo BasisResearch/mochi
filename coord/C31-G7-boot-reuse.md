@@ -1,3 +1,10 @@
+> Safety correction after 1014: hashes and framing did not discharge semantic
+> cache canonicality. `boot-checked-p5` now validates every proposed locator/index
+> pair against the original full builder, and every proposed text table against
+> the original streaming builder before use. The old timing below describes the
+> unchecked 1014 path, not this correction. Warm validation repeats those two
+> expensive phases; the final cost and new evidence are appended below.
+
 # C31-G7: reuse the remaining mapped boot indexes
 
 Taken over by codex-s4p5 from the C31-G7 handoff at lead's request, from head

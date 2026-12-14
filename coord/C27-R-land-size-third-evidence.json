@@ -1,0 +1,789 @@
+{
+  "task": "C27-R-land-size-third",
+  "owner": "codex-s4p2",
+  "source_base": 1021,
+  "integration_base": 1024,
+  "upstream_lean_differences": [],
+  "fixture": {
+    "kind": "explicitly reconstructed795, not original RPC capture",
+    "production_prefix": 794,
+    "archived_objects_through": 804,
+    "target_deps": [
+      793
+    ],
+    "edits": 2590,
+    "ordered_reads": 450,
+    "files": 1523,
+    "graph_facts_policy": "absent",
+    "metadata_limitation": "Original request metadata not retained; intent deliberately retagged as in accepted prior fixture."
+  },
+  "cleanup": {
+    "paths": 213,
+    "logical_bytes": 5011433075,
+    "own_only": true,
+    "inventory_sha256": "8c64f53bda282df51f13292f8a30e0c909e2be0789fe6bbc0c9c8ddc6cb584af",
+    "free_after": "97GB;90%used",
+    "kept": "source/evidence/P7 report, immutable794/804/current fixtures, current binaries"
+  },
+  "baseline_phases": {
+    "rank-big": {
+      "ms": {
+        "load (setup)": 32347,
+        "prepReq": 10,
+        "hot gate": 0,
+        "TabI.build (setup)": 544,
+        "current: tree preparation": 1200,
+        "current: retry": 2,
+        "current: graph reads": 0,
+        "current: fields": 2000,
+        "current: undecided": 249,
+        "current: P4": 1826,
+        "current: snapshot and merge": 1691,
+        "current: replay own actions": 65,
+        "current: report": 847,
+        "rank: thin store": 576,
+        "rank: past": 1,
+        "rank: declaration reads": 4470,
+        "rank: declaration witnesses": 2,
+        "rank: own dropped files": 679,
+        "rank: tree bad": 594,
+        "rank: report json": 308,
+        "rank: land events": 473,
+        "rank: extra callback": 0,
+        "current: report hunks": 665,
+        "current: reply remainder": 6793,
+        "current: retry guard": 1033,
+        "current: batch and guard": 3728
+      }
+    },
+    "rank-small": {
+      "ms": {
+        "load (setup)": 32278,
+        "prepReq": 10,
+        "hot gate": 1,
+        "TabI.build (setup)": 564,
+        "current: tree preparation": 1237,
+        "current: retry": 2,
+        "current: graph reads": 0,
+        "current: fields": 1794,
+        "current: undecided": 227,
+        "current: P4": 1938,
+        "current: snapshot and merge": 1540,
+        "current: replay own actions": 18,
+        "current: report": 393,
+        "rank: thin store": 362,
+        "rank: past": 0,
+        "rank: declaration reads": 674,
+        "rank: declaration witnesses": 1,
+        "rank: own dropped files": 668,
+        "rank: tree bad": 0,
+        "rank: report json": 315,
+        "rank: land events": 441,
+        "rank: extra callback": 0,
+        "current: report hunks": 551,
+        "current: reply remainder": 2747,
+        "current: retry guard": 795,
+        "current: batch and guard": 3871
+      }
+    },
+    "deep-base": {
+      "ms": {
+        "load (setup)": 30283,
+        "prepReq": 9,
+        "hot gate": 0,
+        "TabI.build (setup)": 551,
+        "current: tree preparation": 1253,
+        "current: retry": 2,
+        "current: graph reads": 0,
+        "current: fields": 2050,
+        "current: undecided": 234,
+        "current: P4": 2073,
+        "current: snapshot and merge": 1885,
+        "current: replay own actions": 68,
+        "current: report": 1045,
+        "deep: declarations": 2730,
+        "deep: written": 6,
+        "deep: uses": 18,
+        "spans: force preparation": 764,
+        "deep: written spans": 1,
+        "deep: used statement ids": 400,
+        "deep: used spans": 170,
+        "current: report hunks": 647,
+        "current: reply remainder": 6637,
+        "current: retry guard": 1004,
+        "current: batch and guard": 3623
+      },
+      "spans": [
+        {
+          "path": "machine/kraken/MochiMmap/ElfConstructorEntry.lean",
+          "ns": 557630130
+        },
+        {
+          "path": "machine/kraken/MochiMmap/ElfFstat.lean",
+          "ns": 834991
+        },
+        {
+          "path": "machine/kraken/MochiMmap/ElfMalloc.lean",
+          "ns": 575678
+        },
+        {
+          "path": "machine/kraken/MochiMmap/ElfMapInit.lean",
+          "ns": 245165
+        },
+        {
+          "path": "machine/kraken/MochiMmap/ElfOpenInitial.lean",
+          "ns": 229189
+        },
+        {
+          "path": "machine/kraken/MochiMmap/ElfOpenRetry.lean",
+          "ns": 1432593
+        },
+        {
+          "path": "machine/kraken/MochiMmap/MmapShim.lean",
+          "ns": 946919
+        },
+        {
+          "path": "machine/kraken/MochiMmap/OnceResources.lean",
+          "ns": 853518
+        },
+        {
+          "path": "machine/kraken/MochiMmap/OpenEngine.lean",
+          "ns": 399765
+        },
+        {
+          "path": "machine/kraken/MochiMmap/PrologueEngine.lean",
+          "ns": 110683
+        },
+        {
+          "path": "machine/kraken/MochiMmap/PrologueResources.lean",
+          "ns": 489799
+        },
+        {
+          "path": "machine/kraken/MochiMmap/ElfInput.lean",
+          "ns": 844941
+        },
+        {
+          "path": "vendor/kraken/Kraken/X64/Semantics.lean",
+          "ns": 18072820
+        },
+        {
+          "path": "machine/kraken/MochiMmap/ElfText.lean",
+          "ns": 386226
+        },
+        {
+          "path": "machine/kraken/MochiMmap/ElfSymbol.lean",
+          "ns": 453762
+        },
+        {
+          "path": "machine/kraken/MochiMmap/World.lean",
+          "ns": 240787
+        },
+        {
+          "path": "machine/kraken/MochiMmap/OpenBoundary.lean",
+          "ns": 241698
+        },
+        {
+          "path": "machine/kraken/MochiMmap/ShimCpu.lean",
+          "ns": 212443
+        },
+        {
+          "path": "machine/kraken/MochiMmap/DecoderRanges.lean",
+          "ns": 116129
+        },
+        {
+          "path": "machine/kraken/MochiMmap/ElfShimScope.lean",
+          "ns": 129243
+        },
+        {
+          "path": "machine/kraken/MochiMmap/OpenPrologue.lean",
+          "ns": 994662
+        },
+        {
+          "path": "machine/kraken/MochiMmap/InitBytes.lean",
+          "ns": 346461
+        },
+        {
+          "path": "machine/kraken/MochiMmap/Rel32.lean",
+          "ns": 220118
+        },
+        {
+          "path": "vendor/kraken/Kraken/OmniSemantics.lean",
+          "ns": 166443
+        },
+        {
+          "path": "machine/kraken/MochiMmap/OnceNative.lean",
+          "ns": 540338
+        },
+        {
+          "path": "machine/kraken/MochiMmap/Decode.lean",
+          "ns": 2330554
+        },
+        {
+          "path": "machine/kraken/MochiMmap/Machine.lean",
+          "ns": 303531
+        },
+        {
+          "path": "machine/kraken/MochiMmap/StatPrepare.lean",
+          "ns": 185675
+        },
+        {
+          "path": "machine/kraken/MochiMmap/ConstructorVector.lean",
+          "ns": 2002589
+        },
+        {
+          "path": "machine/kraken/MochiMmap/Execute.lean",
+          "ns": 890235
+        },
+        {
+          "path": "spec/Mochid.lean",
+          "ns": 152676229
+        },
+        {
+          "path": "machine/kraken/MochiMmap/ConstructorCpu.lean",
+          "ns": 496303
+        },
+        {
+          "path": "machine/kraken/MochiMmap/StatResult.lean",
+          "ns": 191280
+        },
+        {
+          "path": "machine/kraken/MochiMmap/ConstructorDispatch.lean",
+          "ns": 300984
+        },
+        {
+          "path": "vendor/kraken/Kraken/Mem.lean",
+          "ns": 1596906
+        },
+        {
+          "path": "machine/kraken/MochiMmap/NearCall.lean",
+          "ns": 225372
+        },
+        {
+          "path": "machine/kraken/MochiMmap/StatRuntime.lean",
+          "ns": 172020
+        },
+        {
+          "path": "machine/kraken/MochiMmap/FstatWorld.lean",
+          "ns": 376755
+        },
+        {
+          "path": "machine/kraken/MochiMmap/ElfFragment.lean",
+          "ns": 95103
+        },
+        {
+          "path": "machine/kraken/MochiMmap/Canary.lean",
+          "ns": 539354
+        },
+        {
+          "path": "machine/kraken/MochiMmap/FstatPrepared.lean",
+          "ns": 311905
+        },
+        {
+          "path": "machine/kraken/MochiMmap/MallocCode.lean",
+          "ns": 245074
+        },
+        {
+          "path": "machine/kraken/MochiMmap/MallocRuntime.lean",
+          "ns": 147945
+        },
+        {
+          "path": "machine/kraken/MochiMmap/MallocPhase.lean",
+          "ns": 1622290
+        },
+        {
+          "path": "machine/kraken/MochiMmap/MapAllocInit.lean",
+          "ns": 645094
+        },
+        {
+          "path": "machine/kraken/MochiMmap/MapInitWorld.lean",
+          "ns": 928256
+        },
+        {
+          "path": "machine/kraken/MochiMmap/OpenInitial.lean",
+          "ns": 249090
+        },
+        {
+          "path": "machine/kraken/MochiMmap/OpenTag.lean",
+          "ns": 146363
+        },
+        {
+          "path": "machine/kraken/MochiMmap/OpenInitialPhase.lean",
+          "ns": 680089
+        },
+        {
+          "path": "machine/kraken/MochiMmap/CodeBoundary.lean",
+          "ns": 114607
+        },
+        {
+          "path": "machine/kraken/MochiMmap/LinuxOpen.lean",
+          "ns": 476250
+        },
+        {
+          "path": "machine/kraken/MochiMmap/LinuxOpenAbi.lean",
+          "ns": 161321
+        },
+        {
+          "path": "machine/kraken/MochiMmap/ErrnoLocation.lean",
+          "ns": 134673
+        },
+        {
+          "path": "machine/kraken/MochiMmap/OpenLoopFrame.lean",
+          "ns": 166818
+        },
+        {
+          "path": "machine/kraken/MochiMmap/OpenArgs.lean",
+          "ns": 234926
+        },
+        {
+          "path": "machine/kraken/MochiMmap/OpenLoopBytes.lean",
+          "ns": 287554
+        },
+        {
+          "path": "machine/kraken/MochiMmap/OpenRetryContext.lean",
+          "ns": 1880326
+        },
+        {
+          "path": "machine/kraken/MochiMmap/MmapResources.lean",
+          "ns": 444521
+        },
+        {
+          "path": "machine/kraken/MochiMmap/MmapPhase.lean",
+          "ns": 1359328
+        },
+        {
+          "path": "machine/kraken/MochiMmap/MmapCode.lean",
+          "ns": 596855
+        },
+        {
+          "path": "machine/kraken/MochiMmap/MmapRuntime.lean",
+          "ns": 193939
+        },
+        {
+          "path": "machine/kraken/MochiMmap/ElfMmap.lean",
+          "ns": 395116
+        },
+        {
+          "path": "machine/kraken/MochiMmap/InitResources.lean",
+          "ns": 416665
+        },
+        {
+          "path": "machine/kraken/MochiMmap/ByteReturn.lean",
+          "ns": 110887
+        },
+        {
+          "path": "machine/kraken/MochiMmap/ClassRuntime.lean",
+          "ns": 126130
+        },
+        {
+          "path": "machine/kraken/MochiMmap/OpenResult.lean",
+          "ns": 177675
+        },
+        {
+          "path": "machine/kraken/MochiMmap/OpenErrno.lean",
+          "ns": 261001
+        },
+        {
+          "path": "machine/kraken/MochiMmap/OpenSave.lean",
+          "ns": 690367
+        },
+        {
+          "path": "machine/kraken/MochiMmap/Fragments.lean",
+          "ns": 101768
+        },
+        {
+          "path": "machine/kraken/MochiMmap/OpenPrepare.lean",
+          "ns": 487888
+        },
+        {
+          "path": "machine/kraken/MochiMmap/ElfPrologue.lean",
+          "ns": 565074
+        }
+      ]
+    }
+  },
+  "reader_abba_initial": [
+    {
+      "label": "old",
+      "ns": 4901710236
+    },
+    {
+      "label": "new",
+      "ns": 3949974622
+    },
+    {
+      "label": "new-repeat",
+      "ns": 4254346624
+    },
+    {
+      "label": "old-repeat",
+      "ns": 6563042689
+    }
+  ],
+  "rejected_bytearray_candidate": {
+    "statement_ms": [
+      340.779247,
+      338.183756,
+      341.108659,
+      328.03786
+    ],
+    "conclusion": "No lookup reduction; not landed."
+  },
+  "measurements": [
+    {
+      "run": "before-big",
+      "workload": "big",
+      "plan_ms": 21219,
+      "http_s": 22.73677632305771,
+      "boot_s": 50.15491789765656,
+      "peak_process_kib": 4983656,
+      "peak_parent_kib": 4676136,
+      "child_cpu_s": 19.94,
+      "binary_sha256": "33a9da4d4e74fda533f3c262c4942ae4faba77531f6398bc948f97549122e937",
+      "request_sha256": "4f0df68fd087f553ea8c74b0cafe60d5f092da44e8dc3f034a6bf2288874af91",
+      "seed_sha256": {
+        "objects": "3e4d79c06e6ead94498ab6d457a2c0124ffc297576c5464a54928cb09f3e4497",
+        "log": "0c4cc38aa51db2fd4a4abd6dddcffeab5bb209733ae7ce0f1af29dd6b9fafcf6"
+      },
+      "reply_sha256": "85a6b978c2e58cb4678a0ff22d53359253f3cc9aaff782e2f1d60c52b967dece",
+      "objects_sha256": "5a97def53246e64dffaecafbe186c8bb65fcbdca957ea69051c8d73fdcec17af",
+      "log_sha256": "5d21cb7264d28d52ec55af31028d14362d4d4ceb607b8a7dccd5f10da70b20a7",
+      "receipt": {
+        "ok": true,
+        "change": 795,
+        "flags": [
+          "clean"
+        ],
+        "exit": 0
+      },
+      "original_fixture_verification": "{\"change\": 795, \"reads\": 450, \"id_deps_ordered_reads_agent_equal\": true, \"edits_and_texts_bytes_equal\": true}\nmismatches 0 (only the deliberately retagged intent is excluded)",
+      "attempts": 1,
+      "generation": 0,
+      "request_journal_present": true
+    },
+    {
+      "run": "after-big",
+      "workload": "big",
+      "plan_ms": 20888,
+      "http_s": 22.5940931905061,
+      "boot_s": 51.4223215803504,
+      "peak_process_kib": 4988680,
+      "peak_parent_kib": 4674504,
+      "child_cpu_s": 19.57,
+      "binary_sha256": "77bc8029ef1622abd2ee57c3108df74dcc94c1ccbc529c7513331d5c281e013c",
+      "request_sha256": "4f0df68fd087f553ea8c74b0cafe60d5f092da44e8dc3f034a6bf2288874af91",
+      "seed_sha256": {
+        "objects": "3e4d79c06e6ead94498ab6d457a2c0124ffc297576c5464a54928cb09f3e4497",
+        "log": "0c4cc38aa51db2fd4a4abd6dddcffeab5bb209733ae7ce0f1af29dd6b9fafcf6"
+      },
+      "reply_sha256": "85a6b978c2e58cb4678a0ff22d53359253f3cc9aaff782e2f1d60c52b967dece",
+      "objects_sha256": "5a97def53246e64dffaecafbe186c8bb65fcbdca957ea69051c8d73fdcec17af",
+      "log_sha256": "5d21cb7264d28d52ec55af31028d14362d4d4ceb607b8a7dccd5f10da70b20a7",
+      "receipt": {
+        "ok": true,
+        "change": 795,
+        "flags": [
+          "clean"
+        ],
+        "exit": 0
+      },
+      "original_fixture_verification": "{\"change\": 795, \"reads\": 450, \"id_deps_ordered_reads_agent_equal\": true, \"edits_and_texts_bytes_equal\": true}\nmismatches 0 (only the deliberately retagged intent is excluded)",
+      "attempts": 1,
+      "generation": 0,
+      "request_journal_present": true
+    },
+    {
+      "run": "after-big-repeat",
+      "workload": "big",
+      "plan_ms": 19070,
+      "http_s": 20.81654069479555,
+      "boot_s": 49.159669634886086,
+      "peak_process_kib": 5003116,
+      "peak_parent_kib": 4691088,
+      "child_cpu_s": 17.81,
+      "binary_sha256": "77bc8029ef1622abd2ee57c3108df74dcc94c1ccbc529c7513331d5c281e013c",
+      "request_sha256": "4f0df68fd087f553ea8c74b0cafe60d5f092da44e8dc3f034a6bf2288874af91",
+      "seed_sha256": {
+        "objects": "3e4d79c06e6ead94498ab6d457a2c0124ffc297576c5464a54928cb09f3e4497",
+        "log": "0c4cc38aa51db2fd4a4abd6dddcffeab5bb209733ae7ce0f1af29dd6b9fafcf6"
+      },
+      "reply_sha256": "85a6b978c2e58cb4678a0ff22d53359253f3cc9aaff782e2f1d60c52b967dece",
+      "objects_sha256": "5a97def53246e64dffaecafbe186c8bb65fcbdca957ea69051c8d73fdcec17af",
+      "log_sha256": "5d21cb7264d28d52ec55af31028d14362d4d4ceb607b8a7dccd5f10da70b20a7",
+      "receipt": {
+        "ok": true,
+        "change": 795,
+        "flags": [
+          "clean"
+        ],
+        "exit": 0
+      },
+      "original_fixture_verification": "{\"change\": 795, \"reads\": 450, \"id_deps_ordered_reads_agent_equal\": true, \"edits_and_texts_bytes_equal\": true}\nmismatches 0 (only the deliberately retagged intent is excluded)",
+      "attempts": 1,
+      "generation": 0,
+      "request_journal_present": true
+    },
+    {
+      "run": "before-big-repeat",
+      "workload": "big",
+      "plan_ms": 23375,
+      "http_s": 25.306126469746232,
+      "boot_s": 57.26748755760491,
+      "peak_process_kib": 4983472,
+      "peak_parent_kib": 4685796,
+      "child_cpu_s": 20.44,
+      "binary_sha256": "33a9da4d4e74fda533f3c262c4942ae4faba77531f6398bc948f97549122e937",
+      "request_sha256": "4f0df68fd087f553ea8c74b0cafe60d5f092da44e8dc3f034a6bf2288874af91",
+      "seed_sha256": {
+        "objects": "3e4d79c06e6ead94498ab6d457a2c0124ffc297576c5464a54928cb09f3e4497",
+        "log": "0c4cc38aa51db2fd4a4abd6dddcffeab5bb209733ae7ce0f1af29dd6b9fafcf6"
+      },
+      "reply_sha256": "85a6b978c2e58cb4678a0ff22d53359253f3cc9aaff782e2f1d60c52b967dece",
+      "objects_sha256": "5a97def53246e64dffaecafbe186c8bb65fcbdca957ea69051c8d73fdcec17af",
+      "log_sha256": "5d21cb7264d28d52ec55af31028d14362d4d4ceb607b8a7dccd5f10da70b20a7",
+      "receipt": {
+        "ok": true,
+        "change": 795,
+        "flags": [
+          "clean"
+        ],
+        "exit": 0
+      },
+      "original_fixture_verification": "{\"change\": 795, \"reads\": 450, \"id_deps_ordered_reads_agent_equal\": true, \"edits_and_texts_bytes_equal\": true}\nmismatches 0 (only the deliberately retagged intent is excluded)",
+      "attempts": 1,
+      "generation": 0,
+      "request_journal_present": false
+    },
+    {
+      "run": "before-small",
+      "workload": "small",
+      "plan_ms": 15709,
+      "http_s": 17.25821471121162,
+      "boot_s": 54.710885314270854,
+      "peak_process_kib": 4766248,
+      "peak_parent_kib": 4688124,
+      "child_cpu_s": 13.17,
+      "binary_sha256": "33a9da4d4e74fda533f3c262c4942ae4faba77531f6398bc948f97549122e937",
+      "request_sha256": "e91a7352413af2be9faecb9f1c80c90c825db5aed53f7e22bfd1f94b05529ce8",
+      "seed_sha256": {
+        "objects": "3e4d79c06e6ead94498ab6d457a2c0124ffc297576c5464a54928cb09f3e4497",
+        "log": "0c4cc38aa51db2fd4a4abd6dddcffeab5bb209733ae7ce0f1af29dd6b9fafcf6"
+      },
+      "reply_sha256": "b35b0ecf77da51316629f5ab0660c2b739efd4744e0aa21017497de3d74029e8",
+      "objects_sha256": "fec04c5621b065af74dfadb09e0f299c943aa7a329aa32f3581f18419df29fb7",
+      "log_sha256": "ab8b13c342a076c5067dcb63a5fb849dbe3ed2a121242203b7b8aa681f27d30a",
+      "receipt": {
+        "ok": true,
+        "change": 795,
+        "flags": [
+          "clean"
+        ],
+        "exit": 0
+      },
+      "attempts": 1,
+      "generation": 0,
+      "request_journal_present": true
+    },
+    {
+      "run": "after-small",
+      "workload": "small",
+      "plan_ms": 14464,
+      "http_s": 16.166096637025476,
+      "boot_s": 57.95643465593457,
+      "peak_process_kib": 4766116,
+      "peak_parent_kib": 4687012,
+      "child_cpu_s": 12.83,
+      "binary_sha256": "77bc8029ef1622abd2ee57c3108df74dcc94c1ccbc529c7513331d5c281e013c",
+      "request_sha256": "e91a7352413af2be9faecb9f1c80c90c825db5aed53f7e22bfd1f94b05529ce8",
+      "seed_sha256": {
+        "objects": "3e4d79c06e6ead94498ab6d457a2c0124ffc297576c5464a54928cb09f3e4497",
+        "log": "0c4cc38aa51db2fd4a4abd6dddcffeab5bb209733ae7ce0f1af29dd6b9fafcf6"
+      },
+      "reply_sha256": "b35b0ecf77da51316629f5ab0660c2b739efd4744e0aa21017497de3d74029e8",
+      "objects_sha256": "fec04c5621b065af74dfadb09e0f299c943aa7a329aa32f3581f18419df29fb7",
+      "log_sha256": "ab8b13c342a076c5067dcb63a5fb849dbe3ed2a121242203b7b8aa681f27d30a",
+      "receipt": {
+        "ok": true,
+        "change": 795,
+        "flags": [
+          "clean"
+        ],
+        "exit": 0
+      },
+      "attempts": 1,
+      "generation": 0,
+      "request_journal_present": false
+    }
+  ],
+  "proofs": [
+    "marks_contains",
+    "row_decls",
+    "row_path",
+    "row_read",
+    "lookup_eq",
+    "stmt_eq",
+    "stmt_path_eq",
+    "decls_eq",
+    "reads_eq",
+    "reads_eq_marks"
+  ],
+  "assumptions": "No new invariant; unconditional function equality. Lean standard axioms only. Existing daemon checks unchanged.",
+  "native_call_check": {
+    "new": "PASS",
+    "unchanged_baseline": "FAIL expected negative control",
+    "prior_ranked_spans": "PASS"
+  },
+  "attribution_limit": "Shared host, not production timings. Small control also sped up. Whole-RPC pair differences are not all attributed to the marker fix. Initial matched pair21.219->20.888s; expected benefit on this shape is roughly the removed0.4s lookup less marker construction.",
+  "final_profile": {
+    "timings": [
+      {
+        "label": "parser-only",
+        "ns": 3856415914
+      },
+      {
+        "label": "parser-and-markers",
+        "ns": 3551049253
+      },
+      {
+        "label": "statement-old",
+        "ns": 388985672
+      },
+      {
+        "label": "statement-new",
+        "ns": 910191
+      },
+      {
+        "label": "statement-new-repeat",
+        "ns": 419263
+      },
+      {
+        "label": "statement-old-repeat",
+        "ns": 500017609
+      },
+      {
+        "label": "old",
+        "ns": 5809351866
+      },
+      {
+        "label": "new",
+        "ns": 5755785361
+      },
+      {
+        "label": "new-repeat",
+        "ns": 5846358927
+      },
+      {
+        "label": "old-repeat",
+        "ns": 7866616287
+      }
+    ],
+    "mismatches": 0,
+    "declarations": 18706,
+    "used_theorems": 19,
+    "used_theorem_paths": 11,
+    "statement_ids": 122,
+    "limit": "Parser/full-reader pairs include host drift; only lookup reduction is isolated. Initial reader pair19.4% faster; final pair0.9% faster. FullRPCs/control also reflect drift."
+  },
+  "cases": 112995,
+  "source_audit": {
+    "manifest_sha256": "67963712c944f85282ebb180ac542598eb6ccb77940c65cd4fdbc0c213a7a6b8",
+    "lean_files": 1354,
+    "existing_change": "one import in Hot/DeclSkipVerts.lean only; all existing bodies/statements identical"
+  },
+  "verified_replay_stores_removed": [
+    {
+      "run": "before-big",
+      "bytes": 126869929
+    },
+    {
+      "run": "after-big",
+      "bytes": 126869929
+    },
+    {
+      "run": "after-big-repeat",
+      "bytes": 126869929
+    },
+    {
+      "run": "before-big-repeat",
+      "bytes": 126869929
+    },
+    {
+      "run": "before-small",
+      "bytes": 126630358
+    },
+    {
+      "run": "after-small",
+      "bytes": 126630358
+    }
+  ],
+  "statement_gate": {
+    "theorems_added": [
+      "Mochi.Impl.Agent.DeclMarks.stmt_path_eq",
+      "Mochi.Impl.Agent.DeclMarks.lookup_eq",
+      "Mochi.Impl.Agent.DeclMarks.row_path",
+      "Mochi.Impl.Agent.DeclMarks.row_read",
+      "Mochi.Impl.Agent.DeclMarks.decls_eq",
+      "Mochi.Impl.Agent.DeclMarks.reads_eq_marks",
+      "Mochi.Impl.Agent.DeclMarks.marks_contains",
+      "Mochi.Impl.Agent.DeclMarks.stmt_eq",
+      "Mochi.Impl.Agent.DeclMarks.row_decls",
+      "Mochi.Impl.Agent.DeclMarks.reads_eq"
+    ],
+    "theorems": 8361,
+    "statements_changed": [],
+    "spec_defs_changed": [],
+    "spec_defs": 173,
+    "ok": true,
+    "meaning_exact": true,
+    "meaning_changed": [],
+    "approved_changed": []
+  },
+  "axioms": [
+    "'Mochi.Impl.Agent.DeclMarks.marks_contains' depends on axioms: [propext, Classical.choice, Quot.sound]",
+    "'Mochi.Impl.Agent.DeclMarks.row_decls' depends on axioms: [propext, Classical.choice, Quot.sound]",
+    "'Mochi.Impl.Agent.DeclMarks.row_path' depends on axioms: [propext, Classical.choice, Quot.sound]",
+    "'Mochi.Impl.Agent.DeclMarks.row_read' depends on axioms: [propext, Classical.choice, Quot.sound]",
+    "'Mochi.Impl.Agent.DeclMarks.lookup_eq' depends on axioms: [propext, Classical.choice, Quot.sound]",
+    "'Mochi.Impl.Agent.DeclMarks.stmt_eq' depends on axioms: [propext, Classical.choice, Quot.sound]",
+    "'Mochi.Impl.Agent.DeclMarks.stmt_path_eq' depends on axioms: [propext, Classical.choice, Quot.sound]",
+    "'Mochi.Impl.Agent.DeclMarks.decls_eq' depends on axioms: [propext, Classical.choice, Quot.sound]",
+    "'Mochi.Impl.Agent.DeclMarks.reads_eq' depends on axioms: [propext, Classical.choice, Quot.sound]",
+    "'Mochi.Impl.Agent.DeclMarks.reads_eq_marks' depends on axioms: [propext, Classical.choice, Quot.sound]"
+  ],
+  "no_sorry_text": 0,
+  "tcb_check": "ok: 80 entries, 98 files",
+  "own_tcb_entry_growth": 0,
+  "final_native_binary": {
+    "sha256": "77bc8029ef1622abd2ee57c3108df74dcc94c1ccbc529c7513331d5c281e013c",
+    "bytes": 12154584,
+    "same_as_measured_candidate": true,
+    "growth_bytes": 3056
+  },
+  "gates": {
+    "native": "PASS",
+    "default": "PASS",
+    "cache": "PASS",
+    "statements": "PASS",
+    "axioms": "PASS",
+    "text": "PASS",
+    "tcb": "PASS",
+    "board": "PASS",
+    "span-calls": "PASS",
+    "marks-calls": "PASS",
+    "remote": "PASS",
+    "retry": "PASS",
+    "limits": "PASS",
+    "crash": "PASS",
+    "hot-suites": "PASS",
+    "cases-build": "PASS",
+    "cases": "PASS"
+  },
+  "hot_suites": [
+    "remote PASS",
+    "retry PASS",
+    "limits PASS",
+    "crash PASS"
+  ],
+  "crash": "PASS: 60 edits, 68 attempts, 17 daemon kills, 0 retries answered with the original change, 6 quiet-point checks (cache = fresh replay; restart = same state); every acknowledged landing present, none twice",
+  "source_unchanged_through_gates": true,
+  "checked_at": "2026-12-14T07:13:02.549198+00:00"
+}

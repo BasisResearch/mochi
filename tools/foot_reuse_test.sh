@@ -180,6 +180,32 @@ stop
 cmp "$T/four.txt" "$T/interrupted.txt" || fail "mixed generations changed replies"
 echo "cache corruption and interrupted publication: rebuilt, identical replies"
 
+# Alter structurally valid rows, then recompute both checksums and the frame.
+# The old prefix/hash guards accept these proposals; exact canonical checking
+# must reject them before the reader sees them.
+for kind in index locator text; do
+  (cd "$R/spec" && lake env lean --run ../tools/diag/c31-boot-reuse/forge-cache.lean     "$T/S/.mochi/footprint" "$kind")
+  serve resealed
+  grep -q "rejected noncanonical cache proposal" "$T/resealed.log" || fail "$kind semantic corruption was not rejected"
+  answers "$T/resealed.txt"
+  stop
+  cmp "$T/four.txt" "$T/resealed.txt" || fail "$kind resealed corruption changed replies"
+  cmp "$T/delta-index" "$T/S/.mochi/footprint/index" || fail "$kind noncanonical index survived"
+  cmp "$T/delta-text" "$T/S/.mochi/footprint/text-index" || fail "$kind noncanonical text survived"
+done
+echo "resealed semantic corruption: rejected, canonical bytes and replies unchanged"
+# A forged fold state with otherwise canonical bytes must never be carried
+# forward: the old builder recomputes count/sorted/prev before publishing.
+cp "$T/S/.mochi/footprint/boot-text-stamp-v1" "$T/canonical-text-stamp"
+(cd "$R/spec" && lake env lean --run ../tools/diag/c31-boot-reuse/forge-cache.lean   "$T/S/.mochi/footprint" text-state)
+serve forgedstate
+answers "$T/forgedstate.txt"
+stop
+cmp "$T/four.txt" "$T/forgedstate.txt" || fail "forged text state changed replies"
+cmp "$T/canonical-text-stamp" "$T/S/.mochi/footprint/boot-text-stamp-v1" || fail "forged text state survived validation"
+echo "resealed text fold state: canonical state restored, identical replies"
+
+
 # Rewind the private store while leaving newer caches behind, then grow it again.
 # No production files are touched. Both prefixes must answer as fresh rebuilds.
 cp "$T/prefix6/objects" "$T/prefix6/log" "$T/S/.mochi/"

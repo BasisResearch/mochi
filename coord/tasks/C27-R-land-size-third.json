@@ -1,0 +1,20 @@
+[
+ {
+  "id": "C27-R-land-size-third",
+  "group": "C27",
+  "dep": [
+   "C27-R-land-size-next"
+  ],
+  "owner": "codex-s4p2",
+  "state": "done",
+  "ord": 2090,
+  "crit": true,
+  "blocked_on": "",
+  "title": "Reuse parsed statement markers: lookup389ms->0.91ms, exact copy replays",
+  "done_when": "Own obsolete artifacts removed; current big/small copy profile, proved-equal reduction, unchanged old statements/Spec, standard axioms, no_sorry_text0, native/default builds and four integration suites, exact full replay outputs and memory evidence, landed.",
+  "detail": "Lead after1016. Removed213 own obsolete paths (5,011,433,075 logical bytes), kept seeds/evidence/source/P7report/current binaries; disk97GBfree aftercleanup. Fresh source1021, claim1023clean, integratedfresh1024 withzero upstreamLean differences. Big/small phase ranking: declarations4470/674ms,report847/393,snapshot1691/1540,fields2000/1794,P41826/1938; P7fixed work/itemsc/P5/P6/P3/gates scopes unchanged. Rejected ByteArray-only candidate (statement~340ms unchanged). Selected repeat used-statement file order reconstruction. DeclMarks streams original parser with compact first-occurrence := sets; preserves first-success paths/duplicateIDs/missingfiles/arbitrarybytes and retains no file text. Ten unconditional proofs equal old reader; oldcore change exactlyone import, no oldbodies/statements/Specdefs changed. Isolated statement388.986/500.018ms ->0.910/0.419ms; parser3856ms vsparser+markers3551ms (hostdrift, no negativeoverheadclaim). Complete-reader initialABBA4902/3950/4254/6563ms; final5809/5756/5846/7867, exact2336pairs. CompleteRPC bigABBA21219/20888/19070/23375ms; firstpairedchildCPU19.94->19.57s. Small15709->14464ms alsoimproves, so not alloverallspreadattributed. Expectedbenefitroughly400ms lookup lessmarkerconstruction. Sixclean795fullreplies/stores/logsexact;fourlarge2590edits/450readsverified,mismatches0. Parent4.46-4.47GiB,maxprocess4.77GiB, no memoryclaim. Finalnativebyteidenticalmeasuredcandidate77bc8029..., +3056B. All17gate stepsPASS including8361oldtheorems/173Specmeaningexact,10std3axiomproofs,text0,TCB80/98 withownentrygrowth0,4ordinary+4hotintegrations,112995nativecases0. All1354Lean sourcehashes unchanged. Sixverifiedgeneratedstoresremovedaftermanifest; readyfornormalheadlanding.",
+  "evidence": "coord/C27-R-land-size-third.md and coord/C27-R-land-size-third-evidence.json; DeclMarks.reads_eq/reads_eq_marks and8supportinglemmas; fullreplays0,statements8361/173unchanged,standardaxioms,text0,allintegrationgatesPASS.",
+  "accepted_by": "",
+  "accepted_at": ""
+ }
+]

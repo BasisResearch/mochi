@@ -26,6 +26,15 @@ entries. Both compiler substitutions precede the current reply callers. The
 serial replay and conservative fallback are unchanged. No trusted entry or
 additional state invariant is introduced.
 
+`Hot/DeclMarks.lean` retains compact first-occurrence `:=` marker sets while
+streaming the existing declaration parser. Used theorem statements reuse those
+sets, avoiding a second file-order reconstruction and retaining no file text.
+`marks_contains`, `lookup_eq`, `stmt_path_eq`, `decls_eq`, and `reads_eq` preserve
+the existing scanner, first-success path lookup, first line-ID occurrence, and
+complete ordered declaration reads for arbitrary inputs. `reads_eq_marks` is
+installed before the current caller is compiled. There is no additional trusted
+entry, invariant, cache lifetime, or admission change.
+
 ## The files
 
 Every file below is trusted: unverified code that ships, the crash model's
@@ -2544,21 +2553,33 @@ landing certificate path. It constructs one snapshot object and virtual result
 and reuses them in the unchanged action, append and retry checks; it does not
 remove a check or add a trusted assumption.
 
-C31-G7 restart caches retain the canonical locator/index pair and text-index
-bytes in `.mochi/footprint`. The existing trusted boot shell checks covered
-object/log lengths and hashes, payload hashes and checksum-framed metadata;
-missing, truncated, mismatched or incomplete caches use the original builders.
-It publishes auxiliary data before its stamp while holding the existing store
-lock. `prefixFold_eq` and `logHashPrefix_eq` preserve the old exact prefix hash
-while folding in place, without copying the covered object file. Cache provenance and exact prefix identity remain shell obligations,
-as for `FootStamp` and `FlagsKept`; a matching finite hash is not a Lean proof
-of byte equality. `locsIxMemo_eq` proves the extended canonical locator/index
-pair equals a full rebuild, assuming a valid, resolved committed prefix and
-clean record appends. `textIndexMemo_eq` proves byte equality with the full
-text index assuming canonical cached bytes/header state, unchanged covered
-index entries and objects, and append-only store order. These are the existing
-canonical-table and healthy-store obligations, not new axioms. The shell checks
-numeric bounds on new cells and bounds tail allocations; larger tails rebuild.
-The mapped reader's `RdTables.Written` and `TextIndexWritten` certificates and
-all existing specs and theorem statements remain unchanged. No trusted file,
-FFI entry or loaded-mode selection changes.
+C31-G7 restart caches propose locator/index rows and text-index bytes from
+`.mochi/footprint`. Lengths, prefix/payload hashes and checksum-framed metadata
+reject obvious stale, truncated, corrupt or incomplete proposals early; they
+do **not** establish semantic canonicality or prove the conditional memo
+lemmas' healthy/canonical-prefix premises. Boot therefore computes the original
+whole-file `locsIx` and compares the entire proposed pair before using it or
+publishing an extension. The text path runs the original bounded-memory
+streaming builder, compares the complete proposed bytes, and recomputes the
+count/sorted/prev state from the stream. A mismatch selects the canonical
+rebuild and replaces the auxiliary cache; no unvalidated proposal reaches the
+mapped reader. A failed text build returns no text table and uses the original
+reader fallback. Store errors still fail the existing `bootScan` check
+(`bootScan_sim` preserves the original load success/error behavior).
+
+`checkedMemo_eq`, `checkedLocsIx_eq` and `checkedTextIndex_eq` make selection
+unconditionally equal to the original builders; `checkedMemo_hit` proves an
+accepted proposal is exactly canonical. None assumes store health, cache
+provenance, prefix identity, or collision freedom. `locsIxMemo_eq` and
+`textIndexMemo_eq` remain unchanged conditional optimization lemmas, rather than
+an unchecked boot certificate. The text stream's faithful filesystem writes
+and reads remain the original I/O-shell obligation. Its row and count bounds
+are checked as in the original builder. Exact validation repeats the original
+expensive work on warm boots; this is a safety correction, not a retained
+claim of the previous memo-only boot speedup.
+
+`prefixFold_eq` and `logHashPrefix_eq` preserve the old prefix hash while
+folding without copying the object prefix. Atomic publication, store locking,
+the pre-existing writer-table `FootStamp`/`FlagsKept` contracts, mode selection,
+`RdTables.Written`, `TextIndexWritten`, existing specs and theorem statements
+remain unchanged. No new trusted file, FFI entry or logical axiom is introduced.

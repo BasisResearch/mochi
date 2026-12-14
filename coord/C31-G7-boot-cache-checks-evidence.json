@@ -1,0 +1,650 @@
+{
+  "base": 1021,
+  "purpose": "runtime canonical validation of boot cache proposals",
+  "new_binary": "/home/kirancodes/Documents/code/mochi-ws/ws/boot-checked-p5/spec/.lake/build/bin/mochid",
+  "old_binary": "/tmp/boot-checked-base1021/spec/.lake/build/bin/mochid",
+  "source_sha256": {
+    "spec/Mochid.lean": "5ddbecf03b7d030ce17449cadcb15db3a58acffa6098837e4a0ebe7f2e3338bc",
+    "spec/Mochi/Disk/BootCache.lean": "c265095cce40b2d0a7d90818ef8cc8811ca541268007ac3d70b93619a3071451",
+    "spec/Mochi/Disk/BootTexts.lean": "6732b5dfe002aafb81f388a56deedf385fd6681c99499b74229a41e9e456292f",
+    "tools/foot_reuse_test.sh": "7c8b9d0ef22e11e42445b41811c42ebb644f34911c5f6b7c1a17be17b031fca1",
+    "tools/diag/c31-boot-reuse/forge-cache.lean": "59ce9563747480671d6fd030db402b49772b00c8a60f750c6678bda6f427c848",
+    "tools/diag/c31-boot-reuse/run.py": "c245ba644cbe96d3a26e5dcc113c9fe45dd1fdf954d0eb6d3f8addd8f61b67ae",
+    "tools/diag/c31-boot-reuse/check-checked.py": "019380c3b6bf4244b197f6574805dd0a1ea03d02af7f32fbf8161251474ff1be"
+  },
+  "gates": {
+    "statements": {
+      "theorems_added": [
+        "Mochi.Disk.checkedMemo_eq",
+        "Mochi.Disk.checkedLocsIx_eq",
+        "Mochi.Disk.checkedMemo_hit",
+        "Mochi.Disk.checkedTextIndex_eq"
+      ],
+      "theorems": 8361,
+      "statements_changed": [],
+      "spec_defs_changed": [],
+      "spec_defs": 173,
+      "ok": true,
+      "meaning_exact": true,
+      "meaning_changed": [],
+      "approved_changed": []
+    },
+    "no_sorry_text": 0,
+    "native_build": 1136,
+    "default_build": 527,
+    "tcb": "80 entries / 98 files; no entries added by this change",
+    "runtime": {
+      "loaded": [
+        "remote",
+        "retry",
+        "daemon_crash",
+        "limits"
+      ],
+      "mapped": [
+        "remote",
+        "retry",
+        "daemon_crash",
+        "limits"
+      ]
+    },
+    "reuse": "mismatches 0; stale/missing/torn/damaged and resealed semantic corruption; forged text fold state repaired"
+  },
+  "proofs": {
+    "checkedMemo_eq": [],
+    "checkedMemo_hit": [],
+    "checkedLocsIx_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "checkedTextIndex_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ]
+  },
+  "remaining_assumptions": "original canonical builders and their faithful I/O shell; no cache provenance, health, prefix identity, or collision-freedom premise for selection",
+  "publish_and_listen_touched": false,
+  "measurement_pending": false,
+  "new_binary_sha256": "8ef5789fccbdef32853e6f2a68f6e820223a53d29b9edb4547a0cf537cdc44c1",
+  "old_binary_sha256": "c596ce2c14813892e33b476515b99537ae6f3af6e9f150659b10b1e058cdafa9",
+  "comparison": {
+    "mismatches": 0,
+    "groups": {
+      "prefix32": {
+        "A": {
+          "binary": "/tmp/boot-checked-base1021/spec/.lake/build/bin/mochid",
+          "sha256": "c596ce2c14813892e33b476515b99537ae6f3af6e9f150659b10b1e058cdafa9",
+          "mode": "mapped",
+          "store_sha256": {
+            "objects": "8db3346e21509350a47c70f63740cc8d36926edda90e16bba4877f0f00915648",
+            "log": "1de113fcf22db3e8037e4f5cd4e344a66cae0cb38a7744ef5fce6bc53189b7c2"
+          },
+          "phases": [
+            {
+              "elapsed_s": 0.581,
+              "line": "mochid: footprint phase checked arrays: rss_kB=364364 peak_kB=364364"
+            },
+            {
+              "elapsed_s": 0.917,
+              "line": "mochid: footprint phase stamp checked: rss_kB=382800 peak_kB=382800"
+            },
+            {
+              "elapsed_s": 16.734,
+              "line": "mochid: footprint phase after scan: rss_kB=337940 peak_kB=388676"
+            },
+            {
+              "elapsed_s": 17.102,
+              "line": "mochid: footprint index: kept locator/index, 805 cached objects and 32 changes"
+            },
+            {
+              "elapsed_s": 17.102,
+              "line": "mochid: footprint phase extended over the tail: rss_kB=184536 peak_kB=388676"
+            },
+            {
+              "elapsed_s": 17.102,
+              "line": "mochid: footprint tables: kept the stamped base of 32 change(s), 0 in the delta"
+            },
+            {
+              "elapsed_s": 17.102,
+              "line": "mochid: footprint phase prepared tables: rss_kB=184600 peak_kB=388676"
+            },
+            {
+              "elapsed_s": 17.468,
+              "line": "mochid: footprint text index: kept, 112294 cached texts, 0 new texts"
+            },
+            {
+              "elapsed_s": 17.468,
+              "line": "mochid: footprint phase prepared text index: rss_kB=186776 peak_kB=388676"
+            },
+            {
+              "elapsed_s": 17.468,
+              "line": "mochid: footprint phase constructed reader: rss_kB=186776 peak_kB=388676"
+            },
+            {
+              "elapsed_s": 23.883,
+              "line": "mochid: footprint metadata main=32 headIs=none textIndex=true opCache=116043 keyChanges=32"
+            },
+            {
+              "elapsed_s": 92.467,
+              "line": "mochid: ready on 127.0.0.1:57285 (footprint; boot 92433 ms; parent 70 MB; pool 2; commit serial)"
+            }
+          ],
+          "queries": {
+            "clone": {
+              "bytes": 126752193,
+              "sha256": "07301acb0d685cc44717153b9f138a0aaac1546df95e65de7b45e16926c33b6b",
+              "http": 200,
+              "headers": [
+                [
+                  "Content-Type",
+                  "application/octet-stream"
+                ],
+                [
+                  "Content-Length",
+                  "126752193"
+                ],
+                [
+                  "Cache-Control",
+                  "no-store"
+                ],
+                [
+                  "Connection",
+                  "close"
+                ]
+              ]
+            },
+            "current-prefix-pull": {
+              "bytes": 1733,
+              "sha256": "18143fca9081e68b6e222fa81fa6704e4583e5c0cf57d929d11adad0d5508d6e",
+              "http": 200,
+              "headers": [
+                [
+                  "Content-Type",
+                  "application/octet-stream"
+                ],
+                [
+                  "Content-Length",
+                  "1733"
+                ],
+                [
+                  "Cache-Control",
+                  "no-store"
+                ],
+                [
+                  "Connection",
+                  "close"
+                ]
+              ]
+            },
+            "divergent-pull": {
+              "bytes": 101,
+              "sha256": "784d4d8b7410f7d60b46b14a83c38429a766ea945326a1259a02d345843b9ec6",
+              "http": 200,
+              "headers": [
+                [
+                  "Content-Type",
+                  "application/octet-stream"
+                ],
+                [
+                  "Content-Length",
+                  "101"
+                ],
+                [
+                  "Cache-Control",
+                  "no-store"
+                ],
+                [
+                  "Connection",
+                  "close"
+                ]
+              ]
+            }
+          },
+          "in_process": true,
+          "start_loadavg": [
+            "77.57",
+            "75.21",
+            "44.90"
+          ],
+          "boot_ready_s": 92.46719629783183,
+          "ready_loadavg": [
+            "84.77",
+            "77.01",
+            "48.42"
+          ],
+          "boot_cpu_s": 86.96,
+          "ready_kib": {
+            "VmHWM": 388676,
+            "VmRSS": 72152,
+            "RssAnon": 53460,
+            "RssFile": 18692
+          },
+          "ok": true,
+          "elapsed_s": 126.5778223327361,
+          "after_sha256": {
+            "objects": "8db3346e21509350a47c70f63740cc8d36926edda90e16bba4877f0f00915648",
+            "log": "1de113fcf22db3e8037e4f5cd4e344a66cae0cb38a7744ef5fce6bc53189b7c2"
+          },
+          "store_unchanged": true
+        },
+        "B": {
+          "binary": "/home/kirancodes/Documents/code/mochi-ws/ws/boot-checked-p5/spec/.lake/build/bin/mochid",
+          "sha256": "8ef5789fccbdef32853e6f2a68f6e820223a53d29b9edb4547a0cf537cdc44c1",
+          "mode": "mapped",
+          "store_sha256": {
+            "objects": "8db3346e21509350a47c70f63740cc8d36926edda90e16bba4877f0f00915648",
+            "log": "1de113fcf22db3e8037e4f5cd4e344a66cae0cb38a7744ef5fce6bc53189b7c2"
+          },
+          "phases": [
+            {
+              "elapsed_s": 1.417,
+              "line": "mochid: footprint phase checked arrays: rss_kB=328120 peak_kB=328120"
+            },
+            {
+              "elapsed_s": 1.817,
+              "line": "mochid: footprint phase stamp checked: rss_kB=350320 peak_kB=350320"
+            },
+            {
+              "elapsed_s": 18.015,
+              "line": "mochid: footprint phase after scan: rss_kB=318880 peak_kB=358648"
+            },
+            {
+              "elapsed_s": 34.206,
+              "line": "mochid: footprint index: kept locator/index, exact canonical validation passed"
+            },
+            {
+              "elapsed_s": 34.206,
+              "line": "mochid: footprint phase extended over the tail: rss_kB=160956 peak_kB=358648"
+            },
+            {
+              "elapsed_s": 34.206,
+              "line": "mochid: footprint tables: kept the stamped base of 32 change(s), 0 in the delta"
+            },
+            {
+              "elapsed_s": 34.206,
+              "line": "mochid: footprint phase prepared tables: rss_kB=161020 peak_kB=358648"
+            },
+            {
+              "elapsed_s": 35.404,
+              "line": "mochid: footprint text index: kept, exact canonical validation passed; 112294 texts"
+            },
+            {
+              "elapsed_s": 35.404,
+              "line": "mochid: footprint phase prepared text index: rss_kB=211688 peak_kB=358648"
+            },
+            {
+              "elapsed_s": 35.404,
+              "line": "mochid: footprint phase constructed reader: rss_kB=211688 peak_kB=358648"
+            },
+            {
+              "elapsed_s": 41.011,
+              "line": "mochid: footprint metadata main=32 headIs=none textIndex=true opCache=116043 keyChanges=32"
+            },
+            {
+              "elapsed_s": 102.685,
+              "line": "mochid: ready on 127.0.0.1:36511 (footprint; boot 102671 ms; parent 66 MB; pool 2; commit serial)"
+            }
+          ],
+          "queries": {
+            "clone": {
+              "bytes": 126752193,
+              "sha256": "07301acb0d685cc44717153b9f138a0aaac1546df95e65de7b45e16926c33b6b",
+              "http": 200,
+              "headers": [
+                [
+                  "Content-Type",
+                  "application/octet-stream"
+                ],
+                [
+                  "Content-Length",
+                  "126752193"
+                ],
+                [
+                  "Cache-Control",
+                  "no-store"
+                ],
+                [
+                  "Connection",
+                  "close"
+                ]
+              ]
+            },
+            "current-prefix-pull": {
+              "bytes": 1733,
+              "sha256": "18143fca9081e68b6e222fa81fa6704e4583e5c0cf57d929d11adad0d5508d6e",
+              "http": 200,
+              "headers": [
+                [
+                  "Content-Type",
+                  "application/octet-stream"
+                ],
+                [
+                  "Content-Length",
+                  "1733"
+                ],
+                [
+                  "Cache-Control",
+                  "no-store"
+                ],
+                [
+                  "Connection",
+                  "close"
+                ]
+              ]
+            },
+            "divergent-pull": {
+              "bytes": 101,
+              "sha256": "784d4d8b7410f7d60b46b14a83c38429a766ea945326a1259a02d345843b9ec6",
+              "http": 200,
+              "headers": [
+                [
+                  "Content-Type",
+                  "application/octet-stream"
+                ],
+                [
+                  "Content-Length",
+                  "101"
+                ],
+                [
+                  "Cache-Control",
+                  "no-store"
+                ],
+                [
+                  "Connection",
+                  "close"
+                ]
+              ]
+            }
+          },
+          "in_process": true,
+          "start_loadavg": [
+            "96.68",
+            "80.82",
+            "50.75"
+          ],
+          "boot_ready_s": 102.6849127151072,
+          "ready_loadavg": [
+            "108.26",
+            "89.58",
+            "56.98"
+          ],
+          "boot_cpu_s": 95.26,
+          "ready_kib": {
+            "VmHWM": 358648,
+            "VmRSS": 68176,
+            "RssAnon": 49352,
+            "RssFile": 18824
+          },
+          "ok": true,
+          "elapsed_s": 135.32796317199245,
+          "after_sha256": {
+            "objects": "8db3346e21509350a47c70f63740cc8d36926edda90e16bba4877f0f00915648",
+            "log": "1de113fcf22db3e8037e4f5cd4e344a66cae0cb38a7744ef5fce6bc53189b7c2"
+          },
+          "store_unchanged": true
+        }
+      },
+      "cove": {
+        "A": {
+          "binary": "/tmp/boot-checked-base1021/spec/.lake/build/bin/mochid",
+          "sha256": "c596ce2c14813892e33b476515b99537ae6f3af6e9f150659b10b1e058cdafa9",
+          "mode": "mapped",
+          "store_sha256": {
+            "objects": "0f227d7a3e94678fbb65f64092b2173c85fe06fe2a1345591be9daadcd816fb5",
+            "log": "5f5a6580c547aec826ca5e8465cf887a0541463e8eea434f270f68031c3f7abf"
+          },
+          "phases": [
+            {
+              "elapsed_s": 2.704,
+              "line": "mochid: footprint phase checked arrays: rss_kB=661340 peak_kB=661340"
+            },
+            {
+              "elapsed_s": 4.026,
+              "line": "mochid: footprint phase stamp checked: rss_kB=302472 peak_kB=659808"
+            },
+            {
+              "elapsed_s": 67.592,
+              "line": "mochid: footprint phase after scan: rss_kB=661044 peak_kB=697812"
+            },
+            {
+              "elapsed_s": 68.453,
+              "line": "mochid: footprint index: kept locator/index, 16894 cached objects and 16894 changes"
+            },
+            {
+              "elapsed_s": 68.514,
+              "line": "mochid: footprint phase extended over the tail: rss_kB=386368 peak_kB=697812"
+            },
+            {
+              "elapsed_s": 68.514,
+              "line": "mochid: footprint tables: kept the stamped base of 16894 change(s), 0 in the delta"
+            },
+            {
+              "elapsed_s": 68.514,
+              "line": "mochid: footprint phase prepared tables: rss_kB=386556 peak_kB=697812"
+            },
+            {
+              "elapsed_s": 69.68,
+              "line": "mochid: footprint text index: kept, 2293393 cached texts, 0 new texts"
+            },
+            {
+              "elapsed_s": 69.68,
+              "line": "mochid: footprint phase prepared text index: rss_kB=438388 peak_kB=697812"
+            },
+            {
+              "elapsed_s": 69.68,
+              "line": "mochid: footprint phase constructed reader: rss_kB=438388 peak_kB=697812"
+            },
+            {
+              "elapsed_s": 122.804,
+              "line": "mochid: footprint metadata main=16894 headIs=some 16894 textIndex=true opCache=3832600 keyChanges=16894"
+            },
+            {
+              "elapsed_s": 136.161,
+              "line": "mochid: ready on 127.0.0.1:57907 (footprint; boot 136077 ms; parent 715 MB; pool 2; commit serial)"
+            }
+          ],
+          "queries": {},
+          "in_process": false,
+          "start_loadavg": [
+            "56.05",
+            "77.44",
+            "59.72"
+          ],
+          "boot_ready_s": 136.1608148100786,
+          "ready_loadavg": [
+            "52.00",
+            "67.35",
+            "58.40"
+          ],
+          "boot_cpu_s": 129.72,
+          "ready_kib": {
+            "VmHWM": 834036,
+            "VmRSS": 732612,
+            "RssAnon": 438396,
+            "RssFile": 294216
+          },
+          "ok": true,
+          "elapsed_s": 136.27996414201334,
+          "after_sha256": {
+            "objects": "0f227d7a3e94678fbb65f64092b2173c85fe06fe2a1345591be9daadcd816fb5",
+            "log": "5f5a6580c547aec826ca5e8465cf887a0541463e8eea434f270f68031c3f7abf"
+          },
+          "store_unchanged": true
+        },
+        "B": {
+          "binary": "/home/kirancodes/Documents/code/mochi-ws/ws/boot-checked-p5/spec/.lake/build/bin/mochid",
+          "sha256": "8ef5789fccbdef32853e6f2a68f6e820223a53d29b9edb4547a0cf537cdc44c1",
+          "mode": "mapped",
+          "store_sha256": {
+            "objects": "0f227d7a3e94678fbb65f64092b2173c85fe06fe2a1345591be9daadcd816fb5",
+            "log": "5f5a6580c547aec826ca5e8465cf887a0541463e8eea434f270f68031c3f7abf"
+          },
+          "phases": [
+            {
+              "elapsed_s": 1.215,
+              "line": "mochid: footprint phase checked arrays: rss_kB=500784 peak_kB=678400"
+            },
+            {
+              "elapsed_s": 2.033,
+              "line": "mochid: footprint phase stamp checked: rss_kB=676912 peak_kB=678400"
+            },
+            {
+              "elapsed_s": 60.952,
+              "line": "mochid: footprint phase after scan: rss_kB=694536 peak_kB=731304"
+            },
+            {
+              "elapsed_s": 108.784,
+              "line": "mochid: footprint index: kept locator/index, exact canonical validation passed"
+            },
+            {
+              "elapsed_s": 108.845,
+              "line": "mochid: footprint phase extended over the tail: rss_kB=400392 peak_kB=731304"
+            },
+            {
+              "elapsed_s": 108.878,
+              "line": "mochid: footprint tables: kept the stamped base of 16894 change(s), 0 in the delta"
+            },
+            {
+              "elapsed_s": 108.878,
+              "line": "mochid: footprint phase prepared tables: rss_kB=400324 peak_kB=731304"
+            },
+            {
+              "elapsed_s": 114.446,
+              "line": "mochid: footprint text index 4000/16894 changes; 708152 texts"
+            },
+            {
+              "elapsed_s": 117.879,
+              "line": "mochid: footprint text index 8000/16894 changes; 1292457 texts"
+            },
+            {
+              "elapsed_s": 120.241,
+              "line": "mochid: footprint text index 12000/16894 changes; 1691996 texts"
+            },
+            {
+              "elapsed_s": 122.881,
+              "line": "mochid: footprint text index 16000/16894 changes; 2143546 texts"
+            },
+            {
+              "elapsed_s": 124.882,
+              "line": "mochid: footprint text index: kept, exact canonical validation passed; 2293393 texts"
+            },
+            {
+              "elapsed_s": 124.882,
+              "line": "mochid: footprint phase prepared text index: rss_kB=782760 peak_kB=782760"
+            },
+            {
+              "elapsed_s": 124.882,
+              "line": "mochid: footprint phase constructed reader: rss_kB=782760 peak_kB=782760"
+            },
+            {
+              "elapsed_s": 175.937,
+              "line": "mochid: footprint metadata main=16894 headIs=some 16894 textIndex=true opCache=3832600 keyChanges=16894"
+            },
+            {
+              "elapsed_s": 188.985,
+              "line": "mochid: ready on 127.0.0.1:59963 (footprint; boot 188949 ms; parent 729 MB; pool 2; commit serial)"
+            }
+          ],
+          "queries": {},
+          "in_process": false,
+          "start_loadavg": [
+            "109.72",
+            "92.08",
+            "59.03"
+          ],
+          "boot_ready_s": 188.9847553279251,
+          "ready_loadavg": [
+            "56.05",
+            "77.44",
+            "59.72"
+          ],
+          "boot_cpu_s": 173.43,
+          "ready_kib": {
+            "VmHWM": 838792,
+            "VmRSS": 747536,
+            "RssAnon": 454832,
+            "RssFile": 292704
+          },
+          "ok": true,
+          "elapsed_s": 189.051707433071,
+          "after_sha256": {
+            "objects": "0f227d7a3e94678fbb65f64092b2173c85fe06fe2a1345591be9daadcd816fb5",
+            "log": "5f5a6580c547aec826ca5e8465cf887a0541463e8eea434f270f68031c3f7abf"
+          },
+          "store_unchanged": true
+        }
+      }
+    }
+  },
+  "full_prefix794_baseline_failure": {
+    "deadline_s": 900,
+    "result": {
+      "binary": "/tmp/boot-checked-base1021/spec/.lake/build/bin/mochid",
+      "sha256": "c596ce2c14813892e33b476515b99537ae6f3af6e9f150659b10b1e058cdafa9",
+      "mode": "mapped",
+      "store_sha256": {
+        "objects": "8db3346e21509350a47c70f63740cc8d36926edda90e16bba4877f0f00915648",
+        "log": "0c4cc38aa51db2fd4a4abd6dddcffeab5bb209733ae7ce0f1af29dd6b9fafcf6"
+      },
+      "phases": [
+        {
+          "elapsed_s": 1.089,
+          "line": "mochid: footprint phase checked arrays: rss_kB=325004 peak_kB=325004"
+        },
+        {
+          "elapsed_s": 1.391,
+          "line": "mochid: footprint phase stamp checked: rss_kB=347188 peak_kB=347188"
+        },
+        {
+          "elapsed_s": 8.681,
+          "line": "mochid: footprint phase after scan: rss_kB=418608 peak_kB=419624"
+        },
+        {
+          "elapsed_s": 8.893,
+          "line": "mochid: footprint index: kept locator/index, 805 cached objects and 794 changes"
+        },
+        {
+          "elapsed_s": 8.893,
+          "line": "mochid: footprint phase extended over the tail: rss_kB=418696 peak_kB=419624"
+        },
+        {
+          "elapsed_s": 8.893,
+          "line": "mochid: footprint tables: kept the stamped base of 794 change(s), 0 in the delta"
+        },
+        {
+          "elapsed_s": 8.893,
+          "line": "mochid: footprint phase prepared tables: rss_kB=418940 peak_kB=419624"
+        },
+        {
+          "elapsed_s": 9.165,
+          "line": "mochid: footprint text index: kept, 1452588 cached texts, 0 new texts"
+        },
+        {
+          "elapsed_s": 9.165,
+          "line": "mochid: footprint phase prepared text index: rss_kB=420028 peak_kB=420028"
+        },
+        {
+          "elapsed_s": 9.165,
+          "line": "mochid: footprint phase constructed reader: rss_kB=420028 peak_kB=420028"
+        },
+        {
+          "elapsed_s": 192.186,
+          "line": "mochid: footprint metadata main=794 headIs=none textIndex=true opCache=1531133 keyChanges=794"
+        }
+      ],
+      "queries": {},
+      "in_process": true,
+      "elapsed_s": 900.2713861558586,
+      "after_sha256": {
+        "objects": "8db3346e21509350a47c70f63740cc8d36926edda90e16bba4877f0f00915648",
+        "log": "0c4cc38aa51db2fd4a4abd6dddcffeab5bb209733ae7ce0f1af29dd6b9fafcf6"
+      },
+      "store_unchanged": true
+    },
+    "last_phase": "metadata main=794 headIs=none opCache=1531133 before publication readiness",
+    "corrected_run_started": false,
+    "limitation": "Full prefix794 startup is unpassed even for the head1021 baseline. Only prefix32 production replies and full Cove comparisons passed."
+  },
+  "sampling": "One warm sample per binary per input. Production order A,B; Cove order B,A. Shared host load varied widely. CPU time and load averages retained; no controlled production-latency claim."
+}
