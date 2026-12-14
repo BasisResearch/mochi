@@ -341,6 +341,42 @@ def mainRowFlags (dir ws : String) : IO Unit := do
   IO.println s!"agents whose refresh would NOT force it: {clean.length}"
   IO.println s!"  e.g. {String.intercalate ", " (clean.take 8)}"
   return
+
+/-- `landprof STORE WS changed`: inside `changedCaches nc hc` -- the two path
+projections, the dedup, and the content filter that follows it -- to say which of
+them the term's time is actually in. -/
+def mainChanged (dir ws : String) : IO Unit := do
+  let o := (← IO.FS.readBinFile (dir ++ "/.mochi/objects")).toList
+  let l := (← IO.FS.readBinFile (dir ++ "/.mochi/log")).toList
+  let st ← time "load (boot, NOT the request)" fun _ => do
+    match FState.load o l with
+    | .ok st => return st
+    | .error e => throw (IO.userError e)
+  let base ← (do try return (← IO.FS.readBinFile (ws ++ "/.mochi/base")).toList catch _ => return [])
+  let n := match Base.parse base with
+    | some (.change i) => i
+    | _ => (st.main.toList.getLast?).getD 0
+  let h := (st.frontier.head?).getD n
+  IO.println s!"base {n}, head {h}"
+  let nc ← time "nc := fileCache (changeView n), paths forced" fun _ => do
+    let c := fileCache (st.changeView n); IO.println s!"{c.paths.get.length} paths"; return c
+  let hc ← time "hc := fileCache (changeView h), paths forced" fun _ => do
+    let c := fileCache (st.changeView h); IO.println s!"{c.paths.get.length} paths"; return c
+  let ps := fun (c : FileCache) => (c.paths.get.filter fun (_, p) => !p.contains ".mochi").map (·.2)
+  let pu ← time "ps nc (filter + map)" fun _ => do let x := ps nc; IO.println s!"{x.length}"; return x
+  let pv ← time "ps hc (filter + map)" fun _ => do let x := ps hc; IO.println s!"{x.length}"; return x
+  let both := pu ++ pv
+  IO.println s!"both {both.length} paths"
+  let d1 ← time "eraseDups (the quadratic one)" fun _ => do
+    let x := both.eraseDups; IO.println s!"{x.length} distinct"; return x
+  let d2 ← time "eraseDupsH (the hash one)" fun _ => do
+    let x := eraseDupsH both; IO.println s!"{x.length} distinct"; return x
+  IO.println s!"same list: {d1 == d2}"
+  let _ ← time "the content filter over the deduped paths" fun _ => do
+    IO.println s!"{(d1.filter fun p => nc.lookup p != hc.lookup p).length} changed"
+  let _ ← time "the content filter again (values now forced)" fun _ => do
+    IO.println s!"{(d1.filter fun p => nc.lookup p != hc.lookup p).length} changed"
+  return
 def main (args : List String) : IO Unit := do
   let dir := args.getD 0 "."
   let ws := args.getD 1 "ws"
@@ -350,6 +386,7 @@ def main (args : List String) : IO Unit := do
   if args.getD 2 "" == "refreshopen" then mainRefreshOpen dir ws; return
   if args.getD 2 "" == "openrows" then mainOpenRows dir ws; return
   if args.getD 2 "" == "rowflags" then mainRowFlags dir ws; return
+  if args.getD 2 "" == "changed" then mainChanged dir ws; return
   let o := (← IO.FS.readBinFile (dir ++ "/.mochi/objects")).toList
   let l := (← IO.FS.readBinFile (dir ++ "/.mochi/log")).toList
   let files ← time "walk" fun _ => walk ws []

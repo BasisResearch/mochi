@@ -322,6 +322,89 @@ theorem hashesSound_mono (st st' : FState)
   | none => rw [ho] at hh; cases hh
   | some o => rw [hmono p.1 o ho]; rw [ho] at hh; exact hh
 
+/-! ### Extending the kept docs by the keys a landing wrote
+
+The hashes are extended a landing at a time (`hashesExt_agree`), but the docs were rebuilt
+whole: a clone straight after a landing cost 1,614 ms of server on a production copy and
+7,183 ms on Cove, against 280 ms and 914 ms warm, and the docs rebuild is all of it (396 ms
+and 3,007 ms, with the hash extension at 0-1 ms and 191 ms).
+
+A landing can only change the doc of a key **it wrote**, and the batch knows those keys. So
+the kept docs are carried across a landing with the written keys dropped, and only those are
+flattened again. The shape is `hashesExt_agree`'s: sound entries plus whatever is missing.
+-/
+
+/-- **Sound**: every doc the list names is this state's doc for that key. It need not be
+complete; `docsExt` fills in the rest. Over membership, as `HashesSound` is. -/
+def DocsSound (st : FState) (ds : List (Path × Option Lines.Doc)) : Prop :=
+  ∀ q ∈ ds, FL.flatten st.env (st.head.get q.1).asLines = q.2
+
+/-- **Agreeing**: the list answers what the state answers, at every inode. -/
+def DocsAgree (st : FState) (ds : List (Path × Option Lines.Doc)) : Prop :=
+  ∀ f, lookupD ds (some []) (fileKey f) = (checkpointOf st).doc f
+
+/-- Drop the keys this landing wrote, then flatten every head key the rest does not answer
+for. -/
+def docsExt (st : FState) (ds : List (Path × Option Lines.Doc)) (wrote : List Path) :
+    List (Path × Option Lines.Doc) :=
+  let kept := ds.filter fun q => !wrote.contains q.1
+  kept ++ tab (st.head.keys.filter fun p => (kept.lookup p).isNone)
+    fun p => FL.flatten st.env (st.head.get p).asLines
+
+theorem lookup_mem_path {β : Type} (l : List (Path × β)) {k : Path} {v : β}
+    (h : l.lookup k = some v) : (k, v) ∈ l := by
+  obtain ⟨l₁, l₂, rfl, -⟩ := List.lookup_eq_some_iff.mp h
+  exact List.mem_append_right _ (List.mem_cons_self ..)
+
+theorem lookup_isSome_path {β : Type} : ∀ (l : List (Path × β)) {k : Path} {v : β},
+    (k, v) ∈ l → (l.lookup k).isSome = true
+  | q :: l, k, v, h => by
+    by_cases hx : k = q.1
+    · subst hx; simp [List.lookup]
+    · have hb : (k == q.1) = false := beq_eq_false_iff_ne.mpr hx
+      rcases List.mem_cons.mp h with he | h
+      · exact absurd (congrArg Prod.fst he) hx
+      · simp only [List.lookup, hb]; exact lookup_isSome_path l h
+
+/-- **Extending sound docs makes them agree.** Only the keys the kept list does not answer
+for are flattened, so a landing costs the keys it wrote and not every key the head holds. -/
+theorem docsExt_agree (st : FState) (ds : List (Path × Option Lines.Doc)) (wrote : List Path)
+    (h : DocsSound st (ds.filter fun q => !wrote.contains q.1)) :
+    DocsAgree st (docsExt st ds wrote) := by
+  intro f
+  unfold docsExt lookupD
+  rw [List.lookup_append]
+  cases hk : (ds.filter fun q => !wrote.contains q.1).lookup (fileKey f) with
+  | some v =>
+    simp only [Option.getD_some, checkpointOf]
+    exact (h _ (lookup_mem_path _ hk)).symm
+  | none =>
+    simp only [Option.none_or]
+    rw [lookup_tab _ _ _]
+    by_cases hm : fileKey f ∈ st.head.keys.filter fun p =>
+        ((ds.filter fun q => !wrote.contains q.1).lookup p).isNone
+    · rw [if_pos hm]
+      simp [checkpointOf]
+    · rw [if_neg hm]
+      have hnot : fileKey f ∉ st.head.keys := by
+        intro hin
+        exact hm (List.mem_filter.mpr ⟨hin, by rw [hk]; rfl⟩)
+      simp [checkpointOf, head_doc_off st f hnot]
+
+/-- **Kept docs stay sound where the landing did not write.** The premise is exactly the
+thing a daemon can supply from the batch -- at a key no landing wrote, the head's doc is what
+it was -- and naming it here is better than burying it: a landing that wrote a key it did not
+report would be the way this goes wrong. -/
+theorem docsSound_kept (st st' : FState) (ds : List (Path × Option Lines.Doc))
+    (wrote : List Path) (h : DocsSound st ds)
+    (hun : ∀ q ∈ ds, q.1 ∉ wrote →
+      FL.flatten st'.env (st'.head.get q.1).asLines = FL.flatten st.env (st.head.get q.1).asLines) :
+    DocsSound st' (ds.filter fun q => !wrote.contains q.1) := by
+  intro q hq
+  obtain ⟨hmem, hw⟩ := List.mem_filter.mp hq
+  rw [hun q hmem (by simpa using hw)]
+  exact h q hmem
+
 /-! ### The parts, and the conclusion from agreeing lookups -/
 
 /-- The parts, with the store state they were taken from. The hashes are kept as
@@ -358,6 +441,29 @@ An empty kept list is sound for every state, so `Parts.of` is the special case. 
 theorem extend_agree (st : FState) (p : Parts) (h : HashesSound st p.hashes) :
     PartsAgree st (toOpt (p.extend st).hashes) (p.extend st).docs :=
   ⟨hashesExt_agree st p.hashes h, docsF_agree st⟩
+
+/-- Carry the parts onto a new state knowing **which keys the landings wrote**: the hashes
+are extended as before, and the docs keep every key no landing wrote. A new definition beside
+`Parts.extend` rather than a changed one, so `extend_agree` and `of_agree` keep their exact
+statements. -/
+def Parts.extendOn (p : Parts) (st : FState) (wrote : List Path) : Parts :=
+  ⟨st.storeOrder.size, st.main.size, hashesExt st p.hashes, docsExt st p.docs wrote⟩
+
+/-- **Parts carried across the landings that wrote `wrote` agree with the new state**, given
+that the kept list is sound for the hashes and for the docs away from those keys. This is the
+whole of the after-landing path: the keys a landing wrote are flattened again and nothing
+else is. -/
+theorem extendOn_agree (st : FState) (p : Parts) (wrote : List Path)
+    (hh : HashesSound st p.hashes)
+    (hd : DocsSound st (p.docs.filter fun q => !wrote.contains q.1)) :
+    PartsAgree st (toOpt (p.extendOn st wrote).hashes) (p.extendOn st wrote).docs :=
+  ⟨hashesExt_agree st p.hashes hh, docsExt_agree st p.docs wrote hd⟩
+
+/-- With nothing written, `extendOn` is `extend` on the docs too: `docsF st` is what
+`docsExt` builds when the kept list answers for nothing. -/
+theorem extendOn_nil (st : FState) : Parts.extendOn ⟨0, 0, [], []⟩ st [] = Parts.of st := by
+  unfold Parts.extendOn Parts.of Parts.extend docsExt docsF
+  simp [List.filter_eq_self.mpr]
 
 theorem of_agree (st : FState) : PartsAgree st (toOpt (Parts.of st).hashes) (Parts.of st).docs :=
   extend_agree st ⟨0, 0, [], []⟩ (by intro p hp; cases hp)

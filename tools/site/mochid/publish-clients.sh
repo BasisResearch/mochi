@@ -33,6 +33,11 @@ if [ "$1" = --add ]; then
   exit 0
 fi
 SRC=${1:-/srv/mochid-src}; BIN=$SRC/spec/.lake/build/bin/mochi
+# The stable human bootstrap discovers the deployed protocol through dl/version.
+mkdir -p "$WWW/dl"
+cp "$SRC/tools/site/mochid/install-client.sh" "$WWW/dl/install.sh.tmp"
+chmod 644 "$WWW/dl/install.sh.tmp"
+mv -f "$WWW/dl/install.sh.tmp" "$WWW/dl/install.sh"
 v=$("$BIN" version | sed -n 's/^mochi protocol \([0-9]*\)$/\1/p')
 [ -n "$v" ] || { echo "publish-clients: $BIN does not say its protocol (mochi version)" >&2; exit 1; }
 D=$WWW/dl/v$v; install -d -m 755 "$WWW/dl" "$D"

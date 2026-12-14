@@ -51,6 +51,16 @@ def versionOf (exe : FilePath) (args : Array String := #[]) : IO String := do
     return (← IO.Process.output { cmd := exe.toString, args := #["version"] ++ args }).stdout
   catch _ => return ""
 
+/-- Probe a candidate without discarding a failed process's status or stderr. -/
+def checkedVersionOf (exe : FilePath) (args : Array String := #[]) : IO (Except String String) := do
+  try
+    IO.setAccessRights exe (exeRights { read := true, execution := true })
+    let r ← IO.Process.output { cmd := exe.toString, args := #["version"] ++ args }
+    if r.exitCode != 0 then
+      return .error s!"version {" ".intercalate args.toList} exited {r.exitCode}: {(r.stderr ++ r.stdout).trimAscii}"
+    return .ok r.stdout
+  catch e => return .error s!"cannot execute the downloaded client: {e}"
+
 def run (cmd : String) (args : Array String) (cwd : Option FilePath := none) : IO (Except String Unit) := do
   let r ← IO.Process.output { cmd, args, cwd }
   return if r.exitCode == 0 then .ok () else .error s!"{cmd} {" ".intercalate args.toList} failed: {(r.stderr ++ r.stdout).trimAscii}"
@@ -71,7 +81,13 @@ def fromSource (url : String) (want : Nat) (dir : FilePath) : IO (Except String 
     -- a build cache to start from (a spec/.lake of a nearby checkout)
     let _ ← run "cp" ((if System.Platform.isOSX then #["-c"] else #[]) ++ #["-R", seed, (spec / ".lake").toString])
   warn s!"building mochi (protocol {want}) from source with lake; this takes a minute or two\n"
-  if let .error e ← run "lake" #["build", "mochi"] spec then return .error e
+  -- Bootstrap from the shared cache through Mochi, rather than copying another
+  -- workspace. A missing cache is optional; the ordinary native build still works.
+  if (← IO.getEnv "MOCHI_LAKE_SEED").isNone then
+    let cacheUrl := (if url.endsWith "/" then (url.dropEnd 1).toString else url) ++ "/build-cache"
+    let _ ← run (← IO.appPath).toString #["build-cache", "get", "--url", cacheUrl] spec
+  let built ← IO.Process.output { cmd := "nice", args := #["lake", "build", "mochi"], cwd := some spec, env := #[("LEAN_NUM_THREADS", some "6")] }
+  if built.exitCode != 0 then return .error s!"native build failed: {(built.stderr ++ built.stdout).trimAscii}"
   let bin := spec / ".lake" / "build" / "bin" / "mochi"
   return .ok (bin, Mochi.BuildCache.sha256Hex (← IO.FS.readBinFile bin))
 
@@ -114,12 +130,32 @@ def upgrade (o : Opts) : IO (Except String FilePath) := do
       match ← fromSource o.url want dir with
       | .ok (b, h) => cand := some (b, h)
       | .error e => return .error e
-    let some (bin, sha) := cand | return .error "no client to install"
-    let h := Mochi.BuildCache.sha256Hex (← IO.FS.readBinFile bin)
-    let out ← versionOf bin
-    let outBuild ← versionOf bin #["--build"]
+    let some initial := cand | return .error "no client to install"
+    let mut bin := initial.1
+    let mut sha := initial.2
+    let mut h := Mochi.BuildCache.sha256Hex (← IO.FS.readBinFile bin)
+    unless publishedHash sha == h do
+      return .error s!"the new client failed its check: SHA-256 mismatch (downloaded {h}, published {publishedHash sha}); {dest} is unchanged"
+    let mut probe ← checkedVersionOf bin
+    if let .error e := probe then
+      if o.fromSource || initial.1 != dir / "mochi" then
+        return .error s!"the native client cannot run: {e}; {dest} is unchanged"
+      warn s!"the published client cannot run on this system: {e}\nbuilding the hash-checked published source instead\n"
+      match ← fromSource o.url want dir with
+      | .error why => return .error s!"{e}; source fallback failed: {why}; {dest} is unchanged"
+      | .ok (native, nativeSha) =>
+        bin := native; sha := nativeSha; h := nativeSha
+        probe ← checkedVersionOf bin
+    let .ok out := probe | do
+      let reason := match probe with | .error e => e | .ok _ => "no version output"
+      return .error s!"the native client cannot run: {reason}; {dest} is unchanged"
+    let buildProbe ← checkedVersionOf bin #["--build"]
+    if build.isSome then
+      if let .error e := buildProbe then
+        return .error s!"the new client cannot report its build: {e}; {dest} is unchanged"
+    let outBuild := buildProbe.toOption.getD ""
     unless acceptBuild want build sha h out outBuild do
-      return .error s!"the new client failed its check (its hash {h}, published {publishedHash sha}; it says {repr out.trimAscii.toString}, build {repr outBuild.trimAscii.toString}; wanted protocol {want}{buildText}); {dest} is unchanged"
+      return .error s!"the new client failed its check: protocol/build mismatch (reported {repr out.trimAscii.toString}, build {repr outBuild.trimAscii.toString}; wanted protocol {want}{buildText}); {dest} is unchanged"
     try install bin dest
     catch e => return .error s!"cannot replace {dest} ({e}); try: mochi upgrade --output FILE"
     say s!"upgraded mochi to protocol {want}{buildText}: {dest}\n"

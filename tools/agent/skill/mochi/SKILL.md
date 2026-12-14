@@ -5,7 +5,8 @@ description: Version control in a Mochi workspace (a directory ws/NAME holding .
 
 # Working in a Mochi workspace
 
-Mochi replaces git here. Do not run git: `mochi workspace status NAME` is status and diff,
+Mochi replaces git here. Do not run git: `mochi workspace status NAME` lists changed paths,
+`mochi diff NAME` shows their hunks against the workspace's base (or `mochi diff` inside it),
 `mochi land` is commit and push, `mochi log` and `mochi show` are log and show.
 
 <!-- session: the hooks inject this block (NAME filled in) at the start of a session in a workspace -->

@@ -1,0 +1,20 @@
+[
+ {
+  "id": "C27-R-refresh-prefilter",
+  "group": "C27",
+  "dep": [
+   "C27-R-refresh-dedup"
+  ],
+  "owner": "tests",
+  "state": "active",
+  "ord": 2089,
+  "crit": false,
+  "blocked_on": "",
+  "title": "refresh compares both views' bytes for every live path to find the few that changed: a sound same-writer pre-filter",
+  "done_when": "A cheap test T is proved to imply that the two views agree at a path, refresh byte-compares only the paths T does not settle, changedPaths's value is unchanged (proved, not only measured), the saving is measured in interleaved pairs on a production copy, and the usual gates pass with no existing statement or Spec definition changed.",
+  "detail": "tests 2026-12-14, assigned by the lead after C27-R-refresh-dedup measured where `changedCaches`'s time actually is. THE TERM: `changedCaches nc hc`'s content filter, `nc.lookup p != hc.lookup p`, is 4,838 ms (fixture codex-s4p5) and 4,403 ms (fixture tests) of a roughly 5,000 ms term on a copy of production at change 1145 -- it materialises and compares both views' bytes for all ~2,346 distinct live paths in order to find the ~68 that differ. `fileCache`'s `values` answers a lookup with the file's lines as bytes (`(v.fileLines f).map (·.map (·.2))`, which drops the line ids), so each comparison is a whole-file byte comparison. || TWO UNSOUND SHORTCUTS, recorded before anyone tries them. Comparing LINE IDS, or comparing INODES, gets 'same implies unchanged' right but NOT the converse: two distinct line ids can hold identical text, so a rewrite that restores a line's text changes the ids and not the bytes. Either test therefore over-reports changed paths, and that list is observable -- it is the refresh reply's `also_changed`, and the `changed` hunks beside it. So neither is a drop-in for the byte comparison. || THE SOUND SHAPE is a PRE-FILTER, not a substitution: a cheap test T with `T p -> nc.lookup p = hc.lookup p`, byte-comparing only the paths T does not settle. Only the one direction is needed, so a T that misses some unchanged paths is still correct -- it just pays for them. The candidate T is 'the same landing last wrote p in both views', which needs a lemma about views and writers rather than a rewrite; the payoff is bounded by how many of the 2,346 paths share a last writer across the two views, which is most of them when the base and head are a few changes apart, as in production.",
+  "evidence": "Measured by spec/LandProf.lean's `changed` mode on /tmp/refreshtop-prod at change 1145; see C27-R-refresh-dedup and C27-R-refresh-openrows for the ranking this came out of.",
+  "accepted_by": "",
+  "accepted_at": ""
+ }
+]

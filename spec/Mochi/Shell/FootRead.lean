@@ -1,0 +1,144 @@
+import Mochi.Shell.Store
+import Mochi.Foot.ClientPlan
+import Mochi.Foot.GroupedOps
+import Mochi.Disk.BootLocated
+import Mochi.Disk.FootStamp
+import Mochi.Disk.RdFacts
+import Mochi.Disk.IxWrite
+
+/-!
+# C27-R-client-ux item 1, second half: the client's mapped reader
+
+`mochi`'s local commands load the whole store (`FState.loadB`), which on a clone
+of today's production is about 4.8 GB -- what the daemon pays in loaded mode,
+and more than a laptop has to spare. The daemon's `--mapped` mode does not pay
+it: it maps `.mochi/objects`, writes a small set of tables beside it in
+`.mochi/footprint`, and reads what each request needs through them.
+
+This builds the same tables for a one-shot client, from the same proved
+builders the daemon uses (`Mochi.Disk.bootScanLocated`, `locatedIndex`,
+`Mochi.Foot.writersTabsShared`, `ownRowsScan`, `monoState`) and with the same
+stamp (`Mochi.Disk.FootStamp`), so a client and a daemon on one store share one
+cache: whichever runs first writes the tables and the other keeps them.
+
+It is the daemon's `footprintTables` as a one-shot process:
+
+* no journal (a client has none), no phase timing;
+* no boot-index or text-index cache -- a client that answers one command and
+  exits has nothing to amortise them over, and the text index costs a whole
+  pass over the texts;
+* **it does not write while another process holds the store lock.** The daemon
+  holds it for its life, and its own reuse check reads the stamp; a client that
+  finds no usable tables while the store is busy says so and the caller falls
+  back to the loaded path rather than writing under the daemon.
+
+Trusted, as the daemon's copy is: what it must establish is
+`Mochi.Disk.RdTables.Written D ob lb` -- that the mapped files and the small
+caches were written from these two store files -- and every read's equality to
+the loaded one follows from that (`Mochi.Foot.clientStore_agrees`). Listed in
+`docs/TCB.md`.
+-/
+
+namespace Mochi.Shell.FootRead
+
+open Mochi.Impl Mochi.Impl.Cli Mochi.Shell
+
+/-- Where the tables live: the daemon's own directory, so the two share them. -/
+def dir : String := ".mochi/footprint"
+
+/-- The daemon's hash of a table or a file prefix (`logHash`), repeated here so
+the stamps the two write are the same bytes. -/
+def tabHash (b : ByteArray) : UInt64 := b.foldl (fun r a => mixHash r (hash a)) 7
+
+/-- Open the four writer tables and the index beside the objects. -/
+def openTables (om : Mochi.Disk.Mmap) (small : Mochi.Foot.Small)
+    (locs : List (Cli.Hash × Nat × Nat)) (base buckets : Nat)
+    (owners : Array (Nat × ChangeId)) (mono : Bool) : IO Mochi.Disk.RdTables := do
+  return {
+    objects := om
+    index := ← Mochi.Disk.Mmap.open s!"{dir}/index"
+    keyCells := ← Mochi.Disk.Mmap.open s!"{dir}/kc"
+    keyBytes := ← Mochi.Disk.Mmap.open s!"{dir}/kb"
+    writerIndex := ← Mochi.Disk.Mmap.open s!"{dir}/wi"
+    writerCells := ← Mochi.Disk.Mmap.open s!"{dir}/wc"
+    buckets := buckets, base := base, small := small
+    locs := locs, owners := owners, mono := mono }
+
+/-- The tables a previous run (client or daemon) wrote, when the stamp beside
+them still describes these two files. The index is rebuilt either way -- it is
+one pass over the objects' frames, which the scan has already paid for -- and
+the covered entries are checked against the stamp before the tables are used. -/
+def reuse (ob lb : ByteArray) (scanLocs : List (Cli.Hash × Nat × Nat))
+    (small : Mochi.Foot.Small) : IO (Option Mochi.Disk.RdTables) := do
+  try
+    let raw ← IO.FS.readBinFile s!"{dir}/stamp"
+    let some st := Mochi.Disk.stampB.decode raw | return none
+    unless st.covers (fun b => (tabHash b).toNat) ob lb do return none
+    let order := small.storeOrder.toList
+    if order.length < st.base then return none
+    let (locs, ix) := Mochi.Disk.locatedIndex ob lb scanLocs
+    unless (tabHash (Mochi.Disk.encIx (ix.take st.base))).toNat == st.ixH do return none
+    unless (ix.take st.base).all (fun x => x.2.1 + x.2.2 ≤ st.objLen) do return none
+    unless ← Mochi.Disk.replaceTable s!"{dir}/index" (Mochi.Disk.encIx ix) do return none
+    let om ← Mochi.Disk.Mmap.open objFile
+    let xm ← Mochi.Disk.Mmap.open s!"{dir}/index"
+    let get := Mochi.Disk.changeAtMS om xm
+    let tail := order.drop st.base
+    let owners := (st.owners ++ (Mochi.Disk.ownRowsScan get tail).toList).toArray
+    let monoSt := Mochi.Disk.monoState get tail (st.monoB, st.monoPrev)
+    return some { ← openTables om small locs st.base st.buckets owners monoSt.1 with index := xm }
+  catch _ => return none
+
+/-- Write the tables for this store and open them: the index, the writers'
+four tables, and the stamp last, so an interrupted write is a miss next time
+rather than a table that claims more than it holds. -/
+def build (ob lb : ByteArray) (scanLocs : List (Cli.Hash × Nat × Nat))
+    (small : Mochi.Foot.Small) : IO (Option Mochi.Disk.RdTables) := do
+  try
+    IO.FS.createDirAll dir
+    let (locs, ix) := Mochi.Disk.locatedIndex ob lb scanLocs
+    unless ← Mochi.Disk.replaceTable s!"{dir}/index" (Mochi.Disk.encIx ix) do return none
+    let om ← Mochi.Disk.Mmap.open objFile
+    let xm ← Mochi.Disk.Mmap.open s!"{dir}/index"
+    let get := Mochi.Disk.changeAtMS om xm
+    let order := small.storeOrder.toList
+    let W := order.foldr (Mochi.Foot.writerStepGrouped get) {}
+    let (kc, kb, wi, wc) := Mochi.Foot.writersTabsShared W 4096
+    for (name, bytes) in [("kc", Mochi.Disk.encTM Mochi.Disk.tabMagic kc),
+        ("kb", kb.toByteArray), ("wi", Mochi.Disk.encIx wi),
+        ("wc", Mochi.Disk.encTM Mochi.Disk.tabMagic wc)] do
+      unless ← Mochi.Disk.replaceTable s!"{dir}/{name}" bytes do return none
+    let ownersP := Mochi.Disk.ownRowsScan get order
+    let monoSt := Mochi.Disk.monoState get order (true, none)
+    let base := small.storeOrder.size
+    let st : Mochi.Disk.FootStamp :=
+      { objLen := ob.size, objH := (tabHash ob).toNat
+        logLen := lb.size, logH := (tabHash lb).toNat
+        ixH := (tabHash (Mochi.Disk.encIx (ix.take base))).toNat
+        base := base, buckets := 4096
+        monoB := monoSt.1, monoPrev := monoSt.2, owners := ownersP.toList }
+    unless ← Mochi.Disk.replaceTable s!"{dir}/stamp" (Mochi.Disk.stampB.enc st ByteArray.empty) do
+      return none
+    return some { ← openTables om small locs base 4096 ownersP monoSt.1 with index := xm }
+  catch _ => return none
+
+/-- The mapped tables for this store: the stamped ones when they still describe
+it, else written again -- but never written while another process holds the
+store lock (`busy`), because that process is a daemon reading them. -/
+def tables (busy : Bool) (ob lb : ByteArray) : IO (Option Mochi.Disk.RdTables) := do
+  let scanLocs := Mochi.Disk.locatedFrames ob
+  let some small := (Mochi.Disk.bootScanLocated ob lb scanLocs).toOption | return none
+  match ← reuse ob lb scanLocs small with
+  | some D => return some D
+  | none => if busy then return none else build ob lb scanLocs small
+
+/-- The reads of this store through the mapped tables, with the objects file
+mapped: what a one-shot command plans on (`Mochi.Foot.clientSnap`). -/
+def snapshot (busy : Bool) (ob lb : ByteArray) :
+    IO (Option Mochi.Remote.RdMachine.SnapF) := do
+  let some D ← tables busy ob lb | return none
+  let om := D.objects
+  let size := om.size
+  return some (Mochi.Foot.clientSnap D (Thunk.mk fun _ => om.slice 0 size) lb)
+
+end Mochi.Shell.FootRead

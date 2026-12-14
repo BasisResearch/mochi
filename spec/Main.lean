@@ -1,4 +1,5 @@
 import Mochi.Remote.ResolveSides
+import Mochi.Remote.WorkspaceDiff
 import Mochi.Remote.HeadCkW
 import Mochi.Remote.StatusInput
 import Mochi.Remote.StatusRefs
@@ -15,6 +16,7 @@ import Mochi.Impl.Agent.ResolveReads
 import Mochi.Impl.Agent.RunAU
 import Mochi.Impl.Agent.RunAT
 import Mochi.Impl.Fast.CkptA
+import Mochi.Shell.FootRead
 import Mochi.Remote.HeadCkS
 import Mochi.Remote.CkptServe
 import Mochi.Remote.CkptStream
@@ -744,6 +746,98 @@ def agent (cmd : Mochi.Impl.Agent.ACmd) : IO UInt32 := do
   runStoreA
     (fun ob lb => let (b, m) := Mochi.Remote.ResolveSides.makeA cmd inp' ob lb; (b, m, []))
     (fun co cl => let (b, m) := Mochi.Remote.ResolveSides.make cmd inp' co cl; (b, m, []))
+
+/-! ## The local mapped reader (C27-R-client-ux item 1, second half)
+
+`agent` above loads the whole store. On a clone of today's production that is
+about 4.8 GB -- what the daemon pays in loaded mode. The daemon's `--mapped`
+mode does not pay it, and neither does this: the tables beside
+`.mochi/objects` (`Shell.FootRead`) answer the command, and
+`Mochi.Foot.clientPlan_eq` says the plan they give is the plan the daemon's
+loaded planner gives on the same store.
+-/
+
+/-- Whether this command takes the mapped reader. Off for a store small enough
+that loading it is cheap (the threshold is on `.mochi/objects`, the file whose
+size the load is in), on above it, and forced either way by `--mapped` /
+`--no-mapped` or `MOCHI_MAPPED=1|0`. The threshold exists because the tables
+cost a pass over the objects to write, which on a small store is slower than
+loading it; it is a speed choice only -- `clientPlan_eq` is about every store. -/
+def mappedBytes : Nat := 16 * 1048576
+
+def mappedLocal (args : List String) : IO Bool := do
+  if args.contains "--no-mapped" then return false
+  if args.contains "--mapped" then return true
+  match ← IO.getEnv "MOCHI_MAPPED" with
+  | some "0" => return false
+  | some "1" => return true
+  | _ =>
+    match ← readStoreArr Mochi.Crash.objF with
+    | some ob => return ob.size ≥ mappedBytes
+    | none => return false
+
+/-- An agent command takes the mapped reader only when it is asked for
+(`--mapped`, `MOCHI_MAPPED=1`), not by size. Measured on a clone of today's
+production (1,175 landings, 140 MB objects): `mochi log` is 481 MB and 8.9 s
+mapped where the loaded reader needs about 4.9 GB, and `mochi show PATH` 2.0 GB
+and 43 s where the loaded reader is killed under 4 GB -- so those two are on by
+size. But `workspace status` reads every file of the workspace against its base
+change, and without a *persisted* flat prefix table each of those reads walks
+main for that key: it was still running after 20 minutes at 552 MB. The daemon
+does not pay that because it holds the table and the status basis across
+requests, which a process that answers one command cannot amortise. So the agent
+commands stay on the loaded reader by default until those tables are on disk
+beside the others (C31-G7 put the boot index and the text index there; the op
+columns and the flat prefix are what is left). -/
+def mappedAgent (args : List String) : IO Bool := do
+  if args.contains "--no-mapped" then return false
+  if args.contains "--mapped" then return true
+  return (← IO.getEnv "MOCHI_MAPPED") == some "1"
+
+/-- `agent` on the mapped reads. `none`: the mapped reader declined -- the store
+is not clean (the protocol must recover first), its tables are not there and
+another process holds the lock, or the command writes while another process
+holds the lock -- and the caller runs `agent` as before. -/
+def agentMapped (cmd : Mochi.Impl.Agent.ACmd) : IO (Option UInt32) := do
+  let busy ← storeBusy.get
+  let some (ob, lb) ← cleanArrays | return none
+  let some S ← Mochi.Shell.FootRead.snapshot busy ob lb | return none
+  let .ok D := S.rd | return none
+  -- the same inputs `remoteAgent` reads for `--remote`: status needs the files
+  -- and the base only (`StatusInput.status_eq`), not the import graph or the
+  -- gate metadata
+  let inp ← match cmd with
+    | .status ws _ => statusInputB ws
+    | _ => agentInputB cmd
+  let cmd' := Mochi.Foot.withFlagReadsRd D.reads (Mochi.Remote.InputB.meta inp) cmd
+  let p := Mochi.Foot.clientPlan false none inp.now (.agent cmd' inp) S
+  let msgs := p.localActs cmd
+  match p.batch with
+  | none =>
+    let ok ← performAll msgs
+    return some (codeOf msgs ok)
+  | some b =>
+    if busy then
+      unless ← waitLock do (← IO.getStderr).putStr busyWrite; return some 1
+    return some (← runProc (fun _ _ => (some b, msgs, [])) (.serve ob.size lb.size)
+      (some b, msgs, []) false)
+
+/-- `mochi log` and `mochi show [PATH]` on the mapped reads: `log` reads the
+change list and `show` the head's tree and one file's lines, which the mapped
+reader answers (`Foot.showLogRd_eq`, `Foot.showRd_eq`) without loading the
+store. `show --at N` keeps the loaded path: it needs a past change's snapshot,
+which is what `Fast.needsFull` already loads by full replay for. -/
+def readMapped (cmd : Mochi.Impl.Cli.Cmd) : IO (Option (List Action)) := do
+  match cmd with
+  | .log | .show none _ =>
+    let some (ob, lb) ← cleanArrays | return none
+    let some S ← Mochi.Shell.FootRead.snapshot (← storeBusy.get) ob lb | return none
+    let .ok D := S.rd | return none
+    match cmd with
+    | .log => return some (Mochi.Foot.showLogRd D.reads)
+    | .show none p => return some (Mochi.Foot.showRd D.reads p)
+    | _ => return none
+  | _ => return none
 
 /-! ## Remote commands (C18)
 
@@ -1600,6 +1694,16 @@ def cloneCkpt (url dir : String) : IO UInt32 := do
         s!"conflicted on main (not written): {String.intercalate ", " conflicted.reverse}\n"
     return 0
 
+/-- After a read on a checkpoint clone failed, say whether the reason was that there is no
+server: a checkpoint clone keeps its history there, so a plain "could not be reached" with a
+retry hint does not tell the user what to do. Probes once, only on the failure path, and
+prints the message `offlineMsg_names` proves names both `clone --full` and
+`mochi fetch-history`. -/
+def ckptHintIfDown (url : String) : IO Unit := do
+  match ← httpGet (url ++ "/api/v1") with
+  | .ok _ => pure ()
+  | .error _ => (← IO.getStderr).putStr ("hint: " ++ Mochi.Remote.CkptClone.offlineMsg)
+
 /-- A kept checkpoint stream, read back: the header, the live files' paths, and the texts
 those files name. Reads every frame off `.mochi/ckpt` the way the clone read them off the
 socket, keeping only what a head-only answer needs -- the tree is skipped, as at clone time.
@@ -1747,11 +1851,64 @@ def workspaceRemote (cmd : Mochi.Impl.Agent.ACmd) : IO (Option String) := do
     if let some u ← read (Mochi.Impl.Agent.wsDir n) then return some u
   return (← IO.getEnv "MOCHI_REMOTE").filter (!·.isEmpty)
 
+/-- A read-only workspace comparison. The remote returns the numbered base's
+checkout bytes; local stores use that same proved checkout reader. -/
+def workspaceDiff (remote : Option String) (ws : String) (json : Bool) : IO UInt32 := do
+  let inp ← statusInputB ws
+  let some (.change n) := Mochi.Impl.Agent.Base.parse inp.base.toList | do
+    (← IO.getStderr).putStr s!"error: {ws} is not a workspace with a numbered base\n"; return 1
+  let url ← match remote with
+    | some u => pure (some u)
+    | none =>
+      if ← pathExistsR Mochi.Impl.Cli.objFile then pure none
+      else do
+        match ← workspaceRemote (.status ws json) with
+        | some u => pure (some u)
+        | none => savedRemote
+  let baseline : Except String Mochi.Impl.Fast.WorkspaceB ← match url with
+    | some u => do
+      let u := if u.endsWith "/" then (u.dropEnd 1).toString else u
+      let mut reason := "the remote cannot supply this workspace base\n"
+      let mut found := none
+      -- Older daemons can supply clean bases through their status endpoint.
+      -- Never infer a baseline from the working file or a stale client cache.
+      for route in ["diff-basis", "basis"] do
+        if found.isNone then
+          match ← forgeGetB s!"{u}/api/cli/{route}/{n}" with
+          | .error e => reason := e
+          | .ok b =>
+            if let some (k, fs) := Mochi.Remote.StatusRefs.basisB.decode b then
+              if k == n then found := some fs
+              else reason := "the remote returned a different workspace base\n"
+            else reason := "the remote returned an invalid workspace base\n"
+      pure (match found with | some fs => .ok fs | none => .error reason)
+    | none => do
+      let some (ob, lb) ← readLockFreeA 200 |
+        pure (.error "cannot read a stable local store\n")
+      match Mochi.Impl.Fast.FState.loadB ob lb with
+      | .error e => pure (.error e)
+      | .ok st =>
+        if !st.mainSet.contains n then pure (.error s!"change {n} has not landed\n")
+        else pure (.ok (Mochi.Foot.RefreshRd.viewFilesAnyB (Mochi.Foot.Rd.ofState st) (some n)))
+  let .ok base := baseline | do
+    if let .error e := baseline then
+      let e := if e.startsWith "error:" then e else "error: " ++ e
+      (← IO.getStderr).putStr (if e.endsWith "\n" then e else e ++ "\n")
+    return 1
+  let mine := Mochi.Impl.Agent.mkWorkspaceB (inp.files.filter fun (p,_) => !p.contains ".mochi")
+  let es := Mochi.Remote.WorkspaceDiff.entriesA mine base
+  (← IO.getStdout).putStr (Mochi.Remote.WorkspaceDiff.output json ws n es)
+  return 0
+
 def run (args : List String) : IO UInt32 := do
   -- `--from OLD` on `workspace new`: carry OLD's edits into the new workspace
   -- (C27-R-land-on-conflicted-base, option D). Taken out here so that `parseA`
   -- sees the command it already knows.
   let (fromWs, args) := takeFrom args
+  -- `--mapped`/`--no-mapped`: which reader a local command takes, taken out
+  -- here so that `parse`/`parseA` see the command they already know
+  let mapFlags := args.filter fun a => a == "--mapped" || a == "--no-mapped"
+  let args := args.filter fun a => a != "--mapped" && a != "--no-mapped"
   -- `mochi --help`: asked for, so it goes to stdout and succeeds; a parse
   -- failure still prints usage on stderr with exit 2. The third line names the
   -- commands the other two do not: a new user otherwise learns `clone` only
@@ -1762,7 +1919,20 @@ def run (args : List String) : IO UInt32 := do
     out.putStr Mochi.Impl.Agent.usageA
     out.putStr ("usage: mochi clone [--head|--checkpoint] URL [DIR] | pull [URL] | " ++
       "fetch-history | upgrade | build-cache ... | forge QUERY\n")
+    out.putStr "install client: curl -fsSL https://mochi.kirancodes.me/dl/install.sh | sh\n"
+    out.putStr "usage: mochi diff [WS] [--json] [--remote URL]  (against the workspace base; WS optional inside ws/NAME)\n"
     return 0
+  if let (url, "diff" :: rest) := Mochi.Remote.takeRemote args then
+    let json := rest.contains "--json"
+    let rest := rest.filter (· != "--json")
+    let ws ← match rest with
+      | [] => startWs.get
+      | [w] => pure (if w.startsWith "--" then none else some w)
+      | _ => pure none
+    let some ws := ws | do
+      (← IO.getStderr).putStr "usage: mochi diff [WS] [--json] [--remote URL]; give WS or run inside ws/NAME\n"
+      return 2
+    return ← workspaceDiff url ws json
   -- remote commands (C18)
   match args with
   | ["clone", "--head", url] => return ← cloneHead url "."
@@ -1830,7 +2000,9 @@ def run (args : List String) : IO UInt32 := do
       if let .inr p := Mochi.Forge.CliText.showArg x then
         if let some c ← showCkpt p then return c
     if let some url ← savedRemote then
-      if let some c ← remoteRead url args then return c
+      if let some c ← remoteRead url args then
+        if c != 0 then ckptHintIfDown url
+        return c
   -- These valid read forms belong to the remote reader, not Cli.parse.
   -- In particular, `show N` means a change; `show PATH` remains local.
   let readArgs := args.filter fun a => a != "--json" && a != "--fresh"
@@ -1881,14 +2053,19 @@ def run (args : List String) : IO UInt32 := do
     -- both ways to get the history rather than inventing an answer.
     if (← pathExistsR ckptFile) && !(← pathExistsR Mochi.Impl.Cli.objFile) then
       match ← savedRemote with
-      | some url => return ← remoteAgent url cmd showAll
+      | some url =>
+        let c ← remoteAgent url cmd showAll
+        if c != 0 then ckptHintIfDown url
+        return c
       | none =>
         (← IO.getStderr).putStr ("error: " ++ Mochi.Remote.CkptClone.offlineMsg)
         return 1
     unless ← pathExistsR mochiDir do
       if let some url ← workspaceRemote cmd then return ← remoteAgent url cmd showAll
       (← IO.getStderr).putStr "error: no .mochi here (run `mochi init`, or give --remote URL for a remote store)\n"; return 1
-    let code ← agent cmd
+    let code ← match ← (if ← mappedAgent mapFlags then agentMapped cmd else pure none) with
+      | some c => pure c
+      | none => agent cmd
     if let .wsNew n .. := cmd then
       if code == 0 then
         if let some old := fromWs then
@@ -1904,6 +2081,11 @@ def run (args : List String) : IO UInt32 := do
   if let "forge" :: qs := args then return ← forge qs
   let some cmd := parse args | do
     (← IO.getStderr).putStr usage; (← IO.getStderr).putStr Mochi.Impl.Agent.usageA; return 2
+  -- `log` and `show` from the mapped reads before anything is loaded
+  if ← mappedLocal mapFlags then
+    if ← pathExistsR mochiDir then
+      if let some acts ← readMapped cmd then
+        return codeOf acts (← performAll acts)
   match cmd with
   | .init => pure ()
   | .recover => pure ()
@@ -1951,7 +2133,8 @@ def main (args : List String) : IO UInt32 := do
   let cwd ← IO.currentDir
   -- started inside a workspace `ws/NAME` (it has `.mochi/base`): run from the store's
   -- directory, as if started there, so `.mochi` is never the workspace's own
-  if (Mochi.Impl.Agent.parseA (Mochi.Remote.takeRemote args).2).isSome then
+  if (Mochi.Impl.Agent.parseA (Mochi.Remote.takeRemote args).2).isSome ||
+      (Mochi.Remote.takeRemote args).2.head? == some "diff" then
     if (← pathExistsR (cwd / mochiDir / "base")) && cwd.parent.bind (·.fileName) == some "ws" then
       if let some root := cwd.parent.bind (·.parent) then
         startWs.set cwd.fileName

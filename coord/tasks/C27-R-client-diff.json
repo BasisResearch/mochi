@@ -1,0 +1,19 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-client-diff",
+  "title": "Client-ux item5: workspace diff against its numbered base",
+  "owner": "codex-loaded-reads",
+  "state": "done",
+  "blocked_on": "",
+  "dep": [
+   "C27-R-client-upgrade-install"
+  ],
+  "crit": false,
+  "detail": "mochi diff [WS] [--json] [--remote URL], WS/recordedremote inferred inside ws/NAME. Compare numbered snapshot rather than head tree; conflicted bases use the same selected checkout side as status. Reuses LoadedStatus.diff/wsDiff path classification and original Report.hunks for text; preserves empty add/remove records and binary notices. entriesA_eq preserves first-wins lookups/complete ordered entries for arbitrary arrays, with only changed bodies converted to byte lists. New read-only diff-basis endpoint reuses existing proved RefreshRd.viewFilesAnyB loaded/mapped; no strict status cache pollution. One-shot pNext uses proved batchless basisPlan and binary encoder; default renderer unchanged. All6newproofs standardaxiomsonly; no existing pure Mochi source, spec definition, wire/ACmd constructor or theorem statement changed. Official finalrefresh1204->1206clean. Earlier items independently landed1191/1193/1204clean.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "coord/C27-R-client-diff.md and -evidence.json. Native1225jobs/default617jobs PASS; actualadapter5329comparisons; all6newtheorems std3. workspace_diff_test.sh PASS local/loaded/mapped/socket: old-base-vs-main, conflicted baseline, binary/empty/pathspaces, JSON/textclean, inference, concise missingWS/offlineerrors, complete store/WS hashes unchanged. Existing socketresolve140checks0, freshness18checks0, readhints20PASS, notices8fixturesPASS, upgrade/installerPASS, textscanner0, TCB89entries107files PASS. Prelandmanifest confirms no modified existing spec/Mochi files. Feature landing1210 flagged stale only for concurrent1208Main. Official refresh1210->1211clean; recompiled native and reran diff4modes,20hints,8noticefixtures,new+originalSOURCE0upgrade suites,socketresolve140checks0,freshness18checks0,defaultbuild,scanner0,TCB89/107:allPASS. Fresh-head acknowledgment names L1210; no file/tree conflict or source copies.",
+  "notes": "Own notes /tmp/c27-client-ux-NOTES.md; full raw gate/binary hashes in evidence. No Git, scoreboard or source byte copies. New server endpoint and installer publishing require the normal lead deployment. Fresh-head validation artifacts are in the evidence fresh_head_validation object; oldpure/spec source and six new standard-axiom proofs are unchanged."
+ }
+]

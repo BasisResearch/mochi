@@ -5,6 +5,8 @@ Version control systems are the foundation of collaborative software development
 
 Mochi is a version control system designed for this workload and verified in Lean. Its merges are proved to keep every edit, either applied or recorded as a conflict. When a change lands on files that another change has modified since the agent read them, Mochi flags the landing as stale. After a crash, Mochi's store recovers every write it reported as complete. The implementation is Lean code proved to refine Mochi's specification. The parts that remain unverified, a shell that performs file and process input and output and makes a few small decisions, are listed in [`docs/TCB.md`](docs/TCB.md).
 
+Install the client: `curl -fsSL https://mochi.kirancodes.me/dl/install.sh | sh`. It installs to `~/.local/bin/mochi` on Linux or macOS; if the published binary cannot run, the native fallback needs Lean (`lake`) and a C compiler.
+
 ## What is proved
 
 Every theorem below is checked by Lean's kernel with only the standard axioms (`propext`, `Quot.sound`, `Classical.choice`), and with no `sorry`. Each was brute-force tested in Python before it was proved (the testers are in `tools/`), except the SHA proofs, which come from [lean4-hash](https://github.com/pure-algebra/lean4-hash).
@@ -51,6 +53,7 @@ Each agent works in its own workspace and lands into `main` when it is done. A l
 mochi init
 mochi workspace new alice --base head
 # ... alice edits ws/alice ...
+mochi diff alice                           # hunks against alice's base, without changing files
 mochi land --intent "add parser" alice      # lands, and reports stale and conflict flags
 mochi conflicts --json                      # open conflicts and flagged landings
 mochi resolve L5 --workspace bob            # a resolver hands back a fix

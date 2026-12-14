@@ -1,0 +1,290 @@
+{
+  "task": "C27-R-client-diff",
+  "source_head": 1206,
+  "provenance": "Native binaries rebuilt locally after official refresh1204->1206; only private correctness fixtures, no scoreboard or Git comparison.",
+  "proofs": {
+    "namespace": "Mochi.Remote.WorkspaceDiff",
+    "theorems": [
+      "entriesA_eq",
+      "text_hunks",
+      "segments_before",
+      "segments_after",
+      "basisPlan_readonly",
+      "basisPlan_contents"
+    ],
+    "axioms": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "finite_actual_adapter_comparisons": 5329,
+    "reader_contract": "Existing RefreshRd.viewFilesAnyB_eq under Rd.Agrees and FState.Inv; ofState_agrees for loaded/local readers. basisPlan_contents uses the existing successful-load/state invariant, not a new cache or path uniqueness premise."
+  },
+  "protected_existing_pure_files_changed": [],
+  "preland_manifest": {
+    "base": 1206,
+    "changed": [
+      "README.md",
+      "docs/TCB.md",
+      "spec/Main.lean",
+      "spec/Mochid.lean",
+      "tools/agent/skill/mochi/SKILL.md"
+    ],
+    "added": [
+      "coord/tasks/C27-R-client-diff.json",
+      "spec/Mochi/Remote/WorkspaceDiff.lean",
+      "tools/remote/workspace_diff_test.sh"
+    ],
+    "removed": [],
+    "exit": 0
+  },
+  "gates": [
+    {
+      "gate": "diff-four-modes",
+      "exit": 0,
+      "result": "workspace diff socket: PASS",
+      "log": {
+        "path": "/tmp/c27-client-diff-final-test.log",
+        "sha256": "e01571b595e10a257839e03cce7d0c06cad0f5b1b54f36a605fae46451caee9f"
+      }
+    },
+    {
+      "gate": "resolve-socket",
+      "exit": 0,
+      "result": "resolve atomic socket: 140 checks, mismatches 0",
+      "log": {
+        "path": "/tmp/c27-client-diff-final-resolve.log",
+        "sha256": "d7eb898bea16262f19898fa1b2a777be9717630cd85d2076df4de37650f1f424"
+      }
+    },
+    {
+      "gate": "freshness",
+      "exit": 0,
+      "result": "checks 18 mismatches 0: publish before acknowledgement; immediate log/show/status/conflicts",
+      "log": {
+        "path": "/tmp/c27-client-diff-final-freshness.log",
+        "sha256": "11e8a0a9198b34d7ea748516088e45874609c543dcce322d61eaf7081ce895af"
+      }
+    },
+    {
+      "gate": "read-hints",
+      "exit": 0,
+      "result": "read hints: 20 cases, PASS",
+      "log": {
+        "path": "/tmp/c27-client-diff-final-hints.log",
+        "sha256": "ce49bf808284aeb401a64a0a8af8d6a0471abd1bacec823a931ea77468a294ec"
+      }
+    },
+    {
+      "gate": "auto-land-notices",
+      "exit": 0,
+      "result": "automatic landing notices: local/loaded new/refresh text/JSON, PASS",
+      "log": {
+        "path": "/tmp/c27-client-diff-final-notices.log",
+        "sha256": "42ff031a623e11efb131df09c3fbd736acdaf78f79a2267cbcbbf737bb19aaaa"
+      }
+    },
+    {
+      "gate": "upgrade-installer",
+      "exit": 0,
+      "result": "upgrade failures/native fallback/human install: PASS",
+      "log": {
+        "path": "/tmp/c27-client-diff-final-upgrade.log",
+        "sha256": "b7dee1d783136c7afe184410cb737991905e56b3ea5449d10477876da7b4e45c"
+      }
+    },
+    {
+      "gate": "text-scanner",
+      "exit": 0,
+      "result": "no_sorry_text: 0 found",
+      "log": {
+        "path": "/tmp/c27-client-diff-final-text.log",
+        "sha256": "342547f09c592a543d8be76be812ae90d15f5f6d3f2a7e876a2868ce48a3c734"
+      }
+    },
+    {
+      "gate": "tcb",
+      "exit": 0,
+      "result": "ok: 89 entries, 107 files",
+      "log": {
+        "path": "/tmp/c27-client-diff-final-tcb.log",
+        "sha256": "f812683ecf7df3df00e8173cd27affee75106cfe3c91bb233354ad3a5da751c6"
+      }
+    },
+    {
+      "gate": "default-build",
+      "exit": 0,
+      "result": "Build completed successfully (617 jobs).",
+      "log": {
+        "path": "/tmp/c27-client-diff-final-default.log",
+        "sha256": "0d327a8c443db5248d0bf0e265d96e8a539e3f8fca5120eaa5ad59bef87d256d"
+      }
+    }
+  ],
+  "native_build": {
+    "exit": 0,
+    "jobs": 1225,
+    "log": {
+      "path": "/tmp/c27-client-diff-final-build.log",
+      "sha256": "3503636fade03203e62deb0dbb1f29a67c93880e92f46faf479633f2716f750f"
+    }
+  },
+  "binaries": {
+    "mochi": {
+      "path": "/home/kirancodes/Documents/code/mochi-ws/ws/p7-client-ux/spec/.lake/build/bin/mochi",
+      "sha256": "597c59afc9f6cc1f4ca65b8e007b44322aaef5dc6ca80273c9c4bbf6167bc53a"
+    },
+    "mochid": {
+      "path": "/home/kirancodes/Documents/code/mochi-ws/ws/p7-client-ux/spec/.lake/build/bin/mochid",
+      "sha256": "0d51c70785c259d188dc090aee4e501450ac8df069c1fa9108bf3634bb2f22f2"
+    }
+  },
+  "negative_regression": {
+    "binary_source": 1204,
+    "result": "fails at missing diff command / usage dump",
+    "log": {
+      "path": "/tmp/c27-client-diff-before.log",
+      "sha256": "2d4e97b74e201dbf1bfeef6a4aea9ec3914d9d2afe56f8fa5208cb84b1a12078"
+    }
+  },
+  "semantics": "Numbered snapshot, not head tree; conflicted bases use the same selected checkout side as workspace status. Text uses original Report.hunks with its context/cap notice. Empty add/remove and binary records are explicit. All store/workspace hashes unchanged in four transport fixtures.",
+  "transport": "New read-only GET /api/cli/diff-basis/N; existing status dictionary/cache semantics unchanged. Legacy clean basis endpoint fallback. No new wire/ACmd constructor or existing spec definition.",
+  "other_landings": [
+    {
+      "item": 6,
+      "change": 1191,
+      "tests": "20read hint cases PASS",
+      "status": "clean"
+    },
+    {
+      "item": 10,
+      "change": 1193,
+      "tests": "8local/loaded new/refresh text/JSON fixtures PASS",
+      "status": "clean"
+    },
+    {
+      "item": 3,
+      "change": 1204,
+      "tests": "upgrade/installer failure suite + original SOURCE=0 upgrade suite PASS; actual production NixOS native fallback installs runnable protocol3/build1171 to private/tmp path",
+      "status": "clean"
+    }
+  ],
+  "fresh_head_validation": {
+    "feature_landing": 1210,
+    "stale_read_change": 1208,
+    "stale_path": "spec/Main.lean",
+    "refresh_base": 1211,
+    "file_conflicts": [],
+    "refresh": {
+      "path": "/tmp/c27-client-diff-stale-refresh.json",
+      "sha256": "6f1edd741e4d47aff8227f9b29b01fb258f5d8cad9bfb85414d5dbebb5bf3892"
+    },
+    "native_build": {
+      "path": "/tmp/c27-client-diff-stale-build.log",
+      "sha256": "bc35737aad705aabe6e34ddb1e5c181ecaafd92937cbb021bbc7408313ff8270"
+    },
+    "gates": [
+      {
+        "gate": "test",
+        "exit": 0,
+        "result": "workspace diff socket: PASS",
+        "log": {
+          "path": "/tmp/c27-client-diff-stale-test.log",
+          "sha256": "e01571b595e10a257839e03cce7d0c06cad0f5b1b54f36a605fae46451caee9f"
+        }
+      },
+      {
+        "gate": "hints",
+        "exit": 0,
+        "result": "read hints: 20 cases, PASS",
+        "log": {
+          "path": "/tmp/c27-client-diff-stale-hints.log",
+          "sha256": "ce49bf808284aeb401a64a0a8af8d6a0471abd1bacec823a931ea77468a294ec"
+        }
+      },
+      {
+        "gate": "notices",
+        "exit": 0,
+        "result": "automatic landing notices: local/loaded new/refresh text/JSON, PASS",
+        "log": {
+          "path": "/tmp/c27-client-diff-stale-notices.log",
+          "sha256": "42ff031a623e11efb131df09c3fbd736acdaf78f79a2267cbcbbf737bb19aaaa"
+        }
+      },
+      {
+        "gate": "upgrade",
+        "exit": 0,
+        "result": "upgrade failures/native fallback/human install: PASS",
+        "log": {
+          "path": "/tmp/c27-client-diff-stale-upgrade.log",
+          "sha256": "b7dee1d783136c7afe184410cb737991905e56b3ea5449d10477876da7b4e45c"
+        }
+      },
+      {
+        "gate": "original-upgrade",
+        "exit": 0,
+        "result": "PASS",
+        "log": {
+          "path": "/tmp/c27-client-diff-stale-original-upgrade.log",
+          "sha256": "6542955535f2e2181750118916cfe6cfd27db86fd885abf01af130b6da697b6d"
+        }
+      },
+      {
+        "gate": "resolve",
+        "exit": 0,
+        "result": "resolve atomic socket: 140 checks, mismatches 0",
+        "log": {
+          "path": "/tmp/c27-client-diff-stale-resolve.log",
+          "sha256": "d7eb898bea16262f19898fa1b2a777be9717630cd85d2076df4de37650f1f424"
+        }
+      },
+      {
+        "gate": "freshness",
+        "exit": 0,
+        "result": "checks 18 mismatches 0: publish before acknowledgement; immediate log/show/status/conflicts",
+        "log": {
+          "path": "/tmp/c27-client-diff-stale-freshness.log",
+          "sha256": "11e8a0a9198b34d7ea748516088e45874609c543dcce322d61eaf7081ce895af"
+        }
+      },
+      {
+        "gate": "default",
+        "exit": 0,
+        "result": "Build completed successfully (617 jobs).",
+        "log": {
+          "path": "/tmp/c27-client-diff-stale-default.log",
+          "sha256": "19da8e1ab39a889788a61f7e64019e8a246f4473ac9094340f4526eca8c3f532"
+        }
+      },
+      {
+        "gate": "text",
+        "exit": 0,
+        "result": "no_sorry_text: 0 found",
+        "log": {
+          "path": "/tmp/c27-client-diff-stale-text.log",
+          "sha256": "342547f09c592a543d8be76be812ae90d15f5f6d3f2a7e876a2868ce48a3c734"
+        }
+      },
+      {
+        "gate": "tcb",
+        "exit": 0,
+        "result": "ok: 89 entries, 107 files",
+        "log": {
+          "path": "/tmp/c27-client-diff-stale-tcb.log",
+          "sha256": "f812683ecf7df3df00e8173cd27affee75106cfe3c91bb233354ad3a5da751c6"
+        }
+      }
+    ],
+    "acknowledged_item": "L1210",
+    "binaries": {
+      "mochi": {
+        "path": "/home/kirancodes/Documents/code/mochi-ws/ws/p7-client-ux/spec/.lake/build/bin/mochi",
+        "sha256": "18e79f2c8f09a0c1d3d836707e7d94fc2edf341789a33052520f82c843c04c64"
+      },
+      "mochid": {
+        "path": "/home/kirancodes/Documents/code/mochi-ws/ws/p7-client-ux/spec/.lake/build/bin/mochid",
+        "sha256": "0d51c70785c259d188dc090aee4e501450ac8df069c1fa9108bf3634bb2f22f2"
+      }
+    }
+  }
+}

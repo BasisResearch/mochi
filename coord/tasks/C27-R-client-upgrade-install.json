@@ -1,0 +1,20 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-client-upgrade-install",
+  "title": "Client-ux item3: runnable upgrades, precise failures and human installation",
+  "owner": "codex-loaded-reads",
+  "state": "done",
+  "blocked_on": "",
+  "dep": [
+   "C27-R-client-auto-land-notice",
+   "C27-D-clientupgrade"
+  ],
+  "crit": true,
+  "detail": "Production repro on Framework: published protocol3/build1171 hash992ff883121b77f4c87b15aa2ae54f55b3bce48b444409b8c2332134e2cac3d3 matches, but ELF interpreter/lib64/ld-linux-x86-64.so.2 is NixOS stub; version exits127 with NixOS cannot run generic Linux executables, stdoutempty. Existing versionOf discards status/stderr, producing misleadingidenticalhashreport. Default: verify hash BEFORE execution; retain execution exit/stderr; if downloaded binary cannot run, build hash-checked published source and apply unchanged acceptBuild protocol/build checks. Hash/protocol/build mismatch remains refusal, no weakening. Add one-line human install in README/help and tested published installer; source fallback uses nice,6threads. Lead explicitly requested install path. Keep source/proof statements unchanged.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "Production after: upgrade exit0 installs runnable native protocol3/build1171 to /tmp/c27-client-upgrade-candidate, via hash-checked published source; real NixOS loader127 retained, unchanged acceptBuild satisfied. tools/remote/upgrade_failure_test.sh PASS: pre-execution hash rejection; protocol/build refusals; loader127 source fallback; bad source hash and wrong native protocol refusal; human binary/native installation; installer corrupt/protocol/build rejection; stable dl/install.sh publishing and README/help line. Newfixture uses fake compiler only for shell-control cases; production fallback really built Lean source. Existing tools/remote/upgrade_test.sh SOURCE=0 PASS. Native819jobs/defaultbuildPASS; scanner0; TCB87entries105files (new bootstrap script explicitly documented). Core Remote/Upgrade definitions/theorem statements/axioms unchanged. Final official refresh1193->1202clean; rebuilt mochi/mochid1223jobs and default617jobs PASS. Re-ran new upgrade failure suite, originalSOURCE0suite,20readhints,8automatic-noticefixtures: allPASS. Finalscanner0; TCB89entries107files (includes concurrent upstream entries). No source copied between workspaces.",
+  "notes": "Notes /tmp/c27-client-ux-NOTES.md. No systemclient overwritten by repro. Standalone installer is bootstrap I/O; final upgrade validation stays originalacceptBuild. Item5diff follows separately."
+ }
+]

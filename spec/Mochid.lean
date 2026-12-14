@@ -1,4 +1,5 @@
 import Mochi.Remote.ResolveSidesRd
+import Mochi.Remote.WorkspaceDiff
 import Mochi.Disk.BootLocated
 import Mochi.Foot.ReaderIxFuse
 import Mochi.Disk.BootVerifyText
@@ -160,22 +161,30 @@ def send (b : Bytes) : IO Unit := do
 /-- Interpret the process machine: system calls with `sys`; a delivery
 performs the plan's server messages and sends the response; a failure sends
 its response. -/
-partial def interp (mk : Bytes → Bytes → Plan) (rt : Http.Route) : PState → IO UInt32
-  | s => match pNext mk s with
-    | .call x k => do interp mk rt (k (← sys x))
-    | .emit _ k => interp mk rt k
-    | .recv _ k => interp mk rt k
+partial def interp (mk : Bytes → Bytes → Plan) (rt : Http.Route) (s : PState)
+    (render : Resp → Bytes := Http.render rt) : IO UInt32 :=
+  match pNext mk s with
+    | .call x k => do interp mk rt (k (← sys x)) render
+    | .emit _ k => interp mk rt k render
+    | .recv _ k => interp mk rt k render
     | .deliver p k => do
       discard <| performAll p.server
-      send (Http.render rt p.reply)
-      interp mk rt k
-    | .fail r => do send (Http.render rt r); return 1
+      send (render p.reply)
+      interp mk rt k render
+    | .fail r => do send (render r); return 1
     | .done => return 0
 
 def oneShot : IO UInt32 := do
   match ← readRequest with
   | .error resp => send resp; return 1
   | .ok (h, body) =>
+    if let some n := WorkspaceDiff.target h.method h.target then
+      unless ← (mochiDir : System.FilePath).isDir do
+        send (WorkspaceDiff.basisResponse (.fail "the server has no store\n")); return 1
+      let lock ← lockStore
+      let code ← interp (WorkspaceDiff.basisPlan n) (.forge .files) pInit WorkspaceDiff.basisResponse
+      if let some l := lock then unlockStore l
+      return code
     let rt := Http.route h body
     match Http.reqOf rt with
     | none => send (Http.render rt (.fail "")); return 0
@@ -1684,7 +1693,7 @@ def statusRefsReply (P : Pub) (body : ByteArray) : IO ByteArray := do
 /-- Uses the existing read admission, memory watchdog and both deadlines. A
 soft refusal holds its slot until computation finishes, as other CLI reads do. -/
 def serveStatusRefs (d : Daemon) (c : TCP.Socket.Client) (body : ByteArray)
-    (basis : Option Nat := none) : IO Unit := do
+    (basis : Option Nat := none) (diffBasis : Bool := false) : IO Unit := do
   let some P ← d.pub.get | sendClose c (busy "the store is not loaded yet\n"); return
   let id ← d.nextId.modifyGet fun n => (n, n + 1)
   d.reading.modify (·.insert id (← IO.monoMsNow))
@@ -1692,9 +1701,16 @@ def serveStatusRefs (d : Daemon) (c : TCP.Socket.Client) (body : ByteArray)
     match basis with
     | none => statusRefsReply P body
     | some n =>
-      match ← statusBasisFor P n with
+      let source : IO (Option Mochi.Impl.Fast.WorkspaceB) := do
+        if !diffBasis then return ← statusBasisFor P n
+        let .ok st := P.S.st | return none
+        unless st.mainSet.contains n do return none
+        return some (Mochi.Foot.RefreshRd.viewFilesAnyB (Mochi.Foot.Rd.ofState st) (some n))
+      match ← source with
       | none => return responseB 409 "text/plain" "canonical status base unavailable\n".toUTF8
       | some fs =>
+        if diffBasis && fs.foldl (fun z x => z + x.2.size) 0 > 128 * 1024 * 1024 then
+          return responseB 413 "text/plain" "diff base exceeds the read limit\n".toUTF8
         return responseB 200 "application/octet-stream" (StatusRefs.encode StatusRefs.basisB (n, fs))
   let t := rT.map (prio := .dedicated) fun r => match r with
     | .ok b => b
@@ -1787,11 +1803,12 @@ def handle (d : Daemon) (paths : CliPaths) (c : TCP.Socket.Client) : IO Unit := 
       let basis := if h.method == "GET" then
           match Mochi.Impl.Cli.splitPath h.target with
           | ["api", "cli", "basis", n] => n.toNat?
+          | ["api", "cli", "diff-basis", n] => n.toNat?
           | _ => none
         else none
       if compact || basis.isSome then
         let rid ← beginReq d "status" true
-        serveStatusRefs d c body basis
+        serveStatusRefs d c body basis (WorkspaceDiff.target h.method h.target).isSome
         endReq d rid "compact-status" "answered"
         return
       if let some target := CliRead.parse h then
@@ -2843,16 +2860,24 @@ def statusRefsReplyFoot (f : FootRuntime) (S : FootSnapshot) (body : ByteArray) 
 /-- The mapped twin of `serveStatusRefs`: the same slot accounting and the same
 soft deadline. -/
 def serveStatusRefsFoot (d : Daemon) (f : FootRuntime) (S : FootSnapshot)
-    (c : TCP.Socket.Client) (body : ByteArray) (basis : Option Nat := none) : IO Unit := do
+    (c : TCP.Socket.Client) (body : ByteArray) (basis : Option Nat := none)
+    (diffBasis : Bool := false) : IO Unit := do
   let id ← d.nextId.modifyGet fun n => (n, n + 1)
   d.reading.modify (·.insert id (← IO.monoMsNow))
   let rT ← IO.asTask (prio := .dedicated) do
     match basis with
     | none => statusRefsReplyFoot f S body
     | some n =>
-      match ← statusBasisForFoot f S n with
+      let source : IO (Option Mochi.Impl.Fast.WorkspaceB) := do
+        if !diffBasis then return ← statusBasisForFoot f S n
+        let .ok D := S.rd | return none
+        unless D.reads.main.contains n do return none
+        return some (Mochi.Foot.RefreshRd.viewFilesAnyB D.reads (some n))
+      match ← source with
       | none => return responseB 409 "text/plain" "canonical status base unavailable\n".toUTF8
       | some fs =>
+        if diffBasis && fs.foldl (fun z x => z + x.2.size) 0 > 128 * 1024 * 1024 then
+          return responseB 413 "text/plain" "diff base exceeds the read limit\n".toUTF8
         return responseB 200 "application/octet-stream" (StatusRefs.encode StatusRefs.basisB (n, fs))
   let t := rT.map (prio := .dedicated) fun r => match r with
     | .ok b => b
@@ -2889,11 +2914,12 @@ def handleFoot (d : Daemon) (f : FootRuntime) (c : TCP.Socket.Client) : IO Unit 
       let basis := if h.method == "GET" then
           match Mochi.Impl.Cli.splitPath h.target with
           | ["api", "cli", "basis", n] => n.toNat?
+          | ["api", "cli", "diff-basis", n] => n.toNat?
           | _ => none
         else none
       if compact || basis.isSome then
         let rid ← beginReq d "status" true
-        serveStatusRefsFoot d {f with flat := P.flat} P.snapshot c body basis
+        serveStatusRefsFoot d {f with flat := P.flat} P.snapshot c body basis (WorkspaceDiff.target h.method h.target).isSome
         endReq d rid "compact-status" "answered"
         return
       if specialFoot h then

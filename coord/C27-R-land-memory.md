@@ -1,6 +1,6 @@
 # C27-R-land-memory: retain the built landing state
 
-Owner: codex-s4p2. Implementation integrated from fresh head 1180.
+Owner: codex-s4p2. Isolated implementation on head 1180; refreshed and gated on heads 1195 and 1209.
 
 A landing already builds its post-snapshot state in `SnapshotMemo.doSnapshotG`.
 The previous loaded hot path discarded that state, reconstructed it from framed
@@ -74,6 +74,8 @@ count those pages twice. Replays run one at a time, with the same request bytes,
 fresh stores and frozen control/candidate binaries.
 
 <!-- MEMORY_RESULTS -->
+The isolated before/after pair on head 1180 measures this change alone:
+
 | New files | Total files | Child private GiB, before → after | Parent RSS peak GiB, before → after |
 |---:|---:|---:|---:|
 | 100 | 2,532 | 1.394 → 1.393 | 5.423 → 5.395 |
@@ -81,37 +83,68 @@ fresh stores and frozen control/candidate binaries.
 | 1,223 | 3,655 | 3.149 → 2.604 | 6.761 → 6.756 |
 | 3,000 | 5,432 | 6.701 → 4.467 | 8.940 → 8.908 |
 
-Every response, objects file and log file is literally equal across each
-control/candidate pair. Every diagnostic-cap run landed clean. The separate
-3,222-MiB-cap 1,223-file run also landed clean at a sampled 2.561-GiB child
-private peak (about 600 MiB of cap headroom); the repeat above measured 2.604 GiB.
-Parent peaks are effectively unchanged. The 3,000-file import still exceeds
-the 3,222-MiB budget: its completed 4.467-GiB peak needs another reduction.
+Every response, objects file and log is literally equal across each pair.
+The isolated strict-cap 1,223-file replay passed at 2.561 GiB child-private.
 
-An additional Cove-16894 stress check (1,271 original plus 1,223 new files,
-2,494 total) still reached the 3,222-MiB private cap and was refused. Objects/log
-remained unchanged. Its reconstructed request passed a native canonical
-decode/encode roundtrip. This remains an explicit limit; the production-copy
-1,223-file import target above passes. No uncapped Cove peak is claimed.
+The refreshed head-1195 binary preserves P7's complementary landing 1181:
+`lineOpsTA` compares cached byte arrays directly for unchanged files. These
+merged measurements therefore include that peer change and other head changes;
+the isolated table above attributes the post-state reuse improvement alone.
+
+| New files | Total files | Merged child private peak GiB | Merged parent RSS peak GiB |
+|---:|---:|---:|---:|
+| 100 | 2,532 | 1.406 | 5.429 |
+| 500 | 2,932 | 1.805 | 5.842 |
+| 1,223 | 3,655 | 2.580 | 6.751 |
+| 3,000 | 5,432 | 4.478 | 8.929 |
+
+All four merged responses, objects and logs are literally equal to the original
+1180 control. All diagnostic-cap imports landed clean. The merged strict
+3,222-MiB-cap 1,223-file import also landed clean: sampled child private
+2.595 GiB, approximately 565 MiB below the cap.
+Its response/objects/log are literally equal to the completed old-control replay.
+Parent peaks remain essentially unchanged. The merged 3,000-file import still
+exceeds the 3,222-MiB budget; no claim is made that it fits.
+
+The additional Cove-16894 stress check (1,271 original plus 1,223 new files,
+2,494 total) still hits the strict cap on the measured head-1195 binary and writes nothing.
+Its canonical request passed a native decode/encode roundtrip. Its refusal
+sampled 3.156 GiB child-private before termination; this is not a completed peak.
+This explicit remaining limit is separate from the successful production target.
 <!-- END_MEMORY_RESULTS -->
 
 <!-- GATE_RESULTS -->
-All gates pass on the exact measured binary:
+All gates pass again on fresh head 1209, after resolving L1194 as 1207 exposed
+new stale reads of P5's `BootRowsOnce.lean` (1198) and tests' `Impl/Agent/Cli.lean`
+(1206). Neither landing had a file or tree conflict; mandatory workspace status
+was clean after both. The refresh preserved the three own engine modules
+byte-for-byte. Peer changes cover boot replay, refresh deduplication and client
+features. A final strict-cap production replay uses this exact rebuilt binary:
+1,223 new files pass at 2.603 GiB child-private,
+about 557 MiB below the cap, with literally identical response, objects and log.
+Parent RSS peak is 6.792 GiB. The four-size table and Cove test above
+retain their head-1195 attribution; they are not relabelled as this final build.
 
 - native and default builds;
 - 8,760 existing theorem statements and 173 Spec definitions unchanged;
-  `meaning_exact: true`, no approved changes, twelve new theorems;
+  `meaning_exact: true`, no approved changes; all twelve own new lemmas present;
 - all twelve new engine lemmas use only standard axioms;
 - 3,600 native retained-original comparisons, zero mismatches;
-- `no_sorry_text: 0 found`; TCB manifest 86 entries/104 files; board layout clean;
+- `no_sorry_text: 0 found`; TCB and board layout clean;
 - remote, retry, limits and daemon-crash integration suites, each normal and hot:
   all eight pass.
 
 Control binary SHA256: `9ea6e66d8a405b12177394ab9b6282512783dc609319078a20174b329f8c5a28`.
-Measured/gated candidate: `fbc3a5541c4a53a39622bf1fbf36dcb01e1a7cf10bc796f6c755dc8fa06e4095`.
+Isolated candidate: `fbc3a5541c4a53a39622bf1fbf36dcb01e1a7cf10bc796f6c755dc8fa06e4095`.
+Head-1195 four-size measured/gated binary: `6b84b0c1605f2e94665d92252914e6e4fc5f518b00bea280eb2acf0827c48312`.
+Final head-1209 strict-cap measured/gated binary: `1d4ca59cc46778b8e7e960102ffec3773754a7b44cbaa2f8be3151360d030035`.
 <!-- END_GATE_RESULTS -->
 
 Reproduction tools: [c27-land-memory](../tools/diag/c27-land-memory/README.md).
 Raw local traces, requests, stores, process samples and logs are under
 `.worker/c27-land-memory/`. The committed evidence file records the compact
 results and input/native hashes. Replays never write to production.
+
+## Original-workload follow-up remains active
+
+The first reduction landed clean as 1215 (resolving L1207); mandatory workspace status is clean at1215. Lead then relayed itemsc Framework data: original1,223-file Cove workspace, in-process with32,000MiB cap, reached33,680MB peak/32,030MB growth in19,397ms and was refused. This much larger failure is not explained or solved by the representative import above. Exact request bytes, base and complete serve flags are not available here yet. Default investigation compares the production hot path and cold/checker path, then traces per-phase/per-file allocations on a private copy with bounded memory. The task stays active.
