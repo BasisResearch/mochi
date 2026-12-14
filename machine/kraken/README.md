@@ -111,11 +111,34 @@ row-index bound and the existing instruction/ABI interpretation are explicit
 premises. Malformed-interval handler effects and full command integration
 remain pending.
 
+`flush_complete_world` proves the entire 84-byte `flush_out` helper over
+an explicit Linux output world. An empty buffer clears its count and returns
+within five instructions. Every positive partial write appends its exact
+readable bytes and decreases the remaining count. Completion returns with
+the count cleared, exact full output, protected RAM, vectors and the System V
+caller frame. A zero or negative response follows the real failure instructions
+through `exit_group(3)`, retaining an exact output prefix. Every finite CPU/kernel
+prefix is safe. A live normal result equals the unchanged `R2.Read.put` action.
+
+`SyscallArchitecture.lean` fetches the current two-byte SYSCALL opcode and
+models admitted long-mode entry, the saved full flags, RCX and R11.
+`SyscallReturn.lean` states Linux write and exit-group effects over the current
+arguments and readable bytes. It includes arbitrary short and zero writes,
+errno values 1 through 4095, and arbitrary returned RCX, R11 and arithmetic
+flags. `SyscallMachine.lean` dispatches those actual opcode bytes while
+preserving the existing scalar and division effects. The hardware mode,
+canonical user PCs and kernel target, RF-clear full flags, CET/FRED-disabled
+configuration, stable ordinary user RAM, exclusive captured output streams,
+absence of fatal signal delivery, faithful Linux ABI and finite completion of
+each kernel operation are explicit environment assumptions. The architectural
+entry and native-return adaptation retain buzzsaw's MIT attribution. The Linux
+kernel binary itself remains an environment implementation obligation.
+
 The whole-ELF quotation checks symbol placements and instruction bytes,
 constructs loaded memories, and proves completion, safety and result witnesses
-for these paths. The gate requires 511 library axiom reports and 102 ELF reports,
-all limited to the three standard axioms. It independently checks 676 quoted
-bytes, 189 objdump instruction rows and 562 alternate branch conditions. Negative
+for these paths. The gate requires 619 library axiom reports and 112 ELF reports,
+all limited to the three standard axioms. It independently checks 760 quoted
+bytes, 212 objdump instruction rows and 639 alternate branch conditions. Negative
 checks also alter bytes, instructions, copy operands, its branch target, its
 whole-ELF return byte and all index-only LEA address fields. Fill negatives
 alter vector source and destination registers, store addresses and displacement,
@@ -131,7 +154,9 @@ MUL operand, digit range, output pointer and every branch target. Line intervals
 add 194 bytes, 47 instructions, 168 alternate branch conditions and 34 changed
 operands or targets, covering RIP globals, guards, scaled addresses, output
 pointers and every linked CALL and jump. A sixth whole-ELF mutation changes
-the start-index displacement. Separate
+the start-index displacement. The flush adds 84 bytes, 23 instructions,
+77 alternate branch conditions and 27 operand, target or syscall negatives.
+Its whole-ELF mutation changes the actual write syscall opcode. Separate
 whole-ELF mutations change count validation and decimal parsing.
 The assembly-parser adaptation checks that omitted-base LEA through a parsed
 temporary base, then restores the original absence of a base register.
@@ -143,7 +168,7 @@ Every existing definition and theorem statement is retained.
 
 The checked reader paths assume System V argument and return conventions,
 readable selected RAM and stable executable text. The caller overflow checks,
-remaining table algorithms, commands, error-handler effects, syscalls and
+remaining table algorithms, commands, other error-handler and syscall effects, and
 inflate remain pending.
 The reader stays in the TCB.
 

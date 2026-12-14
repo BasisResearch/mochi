@@ -1,0 +1,434 @@
+{
+  "selection": "full-history clone, largest request-time ratio2.798 though below15.358 history ratio",
+  "controlled_source": 1114,
+  "scope": "Two new proof modules and one Main import; no shared boot or checkpoint definition changes",
+  "binaries": {
+    "candidate": {
+      "mochi": "3a65f54f3dc0ef97fe8a0cd0a94413b069c2b3e99dbae4ff4e05f12c3234955b",
+      "mochid": "9f3fc2a9726bc159b4f56f6e6e69cc043b10bdaeb2cbe80d66f8d338f5ba1b99"
+    },
+    "control": {
+      "mochi": "f2c7327274abddfddc0af1643035463e3a36c270adbbc420b0ac1fc01bced73c",
+      "mochid": "9f3fc2a9726bc159b4f56f6e6e69cc043b10bdaeb2cbe80d66f8d338f5ba1b99"
+    },
+    "daemon_byte_identical": true,
+    "compiled_main_calls_dense": true
+  },
+  "compiled_calls": {
+    "shipping_calls_dense_apply": true,
+    "shipping_does_not_call_old_apply": true,
+    "dense_word_reader_uses_array_ofFn": true,
+    "dense_has_no_reference_list_ofFn": true,
+    "oracle_calls_old_validator": true,
+    "oracle_calls_new_apply": true,
+    "oracle_keeps_original_hash": true,
+    "dense_apply_in_native_client": true
+  },
+  "proof_axioms": {
+    "Mochi.Impl.Fast.Sha256Dense.ofFn_eq": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "Mochi.Impl.Fast.Sha256Dense.small0_eq": [
+      "Quot.sound",
+      "propext"
+    ],
+    "Mochi.Impl.Fast.Sha256Dense.small1_eq": [
+      "Quot.sound",
+      "propext"
+    ],
+    "Mochi.Impl.Fast.Sha256Dense.wordsAt_eq": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "Mochi.Impl.Fast.Sha256Dense.scheduleInit_eq": [
+      "Quot.sound",
+      "propext"
+    ],
+    "Mochi.Impl.Fast.Sha256Dense.scheduleStep_eq": [
+      "Quot.sound",
+      "propext"
+    ],
+    "Mochi.Impl.Fast.Sha256Dense.schedule_eq": [
+      "Quot.sound",
+      "propext"
+    ],
+    "Mochi.Impl.Fast.Sha256Dense.addState_eq": [
+      "Quot.sound",
+      "propext"
+    ],
+    "Mochi.Impl.Fast.Sha256Dense.compress_eq": [
+      "Quot.sound",
+      "propext"
+    ],
+    "Mochi.Impl.Fast.Sha256Dense.hashFrom_eq": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "Mochi.Impl.Fast.Sha256Dense.sha256_eq": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "Mochi.Impl.Fast.Sha256Dense.objHash_eq": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "Mochi.Impl.Fast.Sha256Dense.put_eq": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "Mochi.Impl.Fast.Sha256Dense.build_eq": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "Mochi.Remote.PullDense.bootScan_eq": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "Mochi.Remote.PullDense.checkLoad_eq": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "Mochi.Remote.PullDense.apply_eq": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "Mochi.Remote.PullDense.apply_eq_dense": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ]
+  },
+  "statements": {
+    "theorems_added": [
+      "Mochi.Remote.PullDense.checkLoad_eq",
+      "Mochi.Remote.PullDense.bootScan_eq",
+      "Mochi.Remote.PullDense.apply_eq",
+      "Mochi.Remote.PullDense.apply_eq_dense",
+      "Mochi.Impl.Fast.Sha256Dense.compress_eq",
+      "Mochi.Impl.Fast.Sha256Dense.small0_eq",
+      "Mochi.Impl.Fast.Sha256Dense.put_eq",
+      "Mochi.Impl.Fast.Sha256Dense.small1_eq",
+      "Mochi.Impl.Fast.Sha256Dense.objHash_eq",
+      "Mochi.Impl.Fast.Sha256Dense.addState_eq",
+      "Mochi.Impl.Fast.Sha256Dense.hashFrom_eq",
+      "Mochi.Impl.Fast.Sha256Dense.build_eq",
+      "Mochi.Impl.Fast.Sha256Dense.scheduleStep_eq",
+      "Mochi.Impl.Fast.Sha256Dense.sha256_eq",
+      "Mochi.Impl.Fast.Sha256Dense.ofFn_eq",
+      "Mochi.Impl.Fast.Sha256Dense.schedule_eq",
+      "Mochi.Impl.Fast.Sha256Dense.wordsAt_eq",
+      "Mochi.Impl.Fast.Sha256Dense.scheduleInit_eq"
+    ],
+    "theorems": 8498,
+    "statements_changed": [],
+    "spec_defs_changed": [],
+    "spec_defs": 173,
+    "ok": true,
+    "meaning_exact": true,
+    "meaning_changed": [],
+    "approved_changed": []
+  },
+  "timing": {
+    "prod": {
+      "control": {
+        "seconds": 11.0022645295,
+        "cpu_s": 9.388859499999999,
+        "client_user_s": 7.087932,
+        "client_system_s": 2.3009275000000002,
+        "client_peak_kib": 467694,
+        "samples": [
+          {
+            "seconds": 11.220448169,
+            "cpu_s": 9.437503,
+            "client_peak_kib": 442768,
+            "client_sha256": "f2c7327274abddfddc0af1643035463e3a36c270adbbc420b0ac1fc01bced73c",
+            "literal_byte_equality": {
+              "objects": true,
+              "log": true
+            }
+          },
+          {
+            "seconds": 10.78408089,
+            "cpu_s": 9.340216,
+            "client_peak_kib": 492620,
+            "client_sha256": "f2c7327274abddfddc0af1643035463e3a36c270adbbc420b0ac1fc01bced73c",
+            "literal_byte_equality": {
+              "objects": true,
+              "log": true
+            }
+          }
+        ]
+      },
+      "candidate": {
+        "seconds": 7.91368436,
+        "cpu_s": 6.4191234999999995,
+        "client_user_s": 4.1344185,
+        "client_system_s": 2.2847049999999998,
+        "client_peak_kib": 446098,
+        "samples": [
+          {
+            "seconds": 7.206582761,
+            "cpu_s": 6.162357,
+            "client_peak_kib": 441044,
+            "client_sha256": "3a65f54f3dc0ef97fe8a0cd0a94413b069c2b3e99dbae4ff4e05f12c3234955b",
+            "literal_byte_equality": {
+              "objects": true,
+              "log": true
+            }
+          },
+          {
+            "seconds": 8.620785959,
+            "cpu_s": 6.67589,
+            "client_peak_kib": 451152,
+            "client_sha256": "3a65f54f3dc0ef97fe8a0cd0a94413b069c2b3e99dbae4ff4e05f12c3234955b",
+            "literal_byte_equality": {
+              "objects": true,
+              "log": true
+            }
+          }
+        ]
+      },
+      "seconds_reduction_percent": 28.072222415837157,
+      "cpu_s_reduction_percent": 31.630423269194726
+    },
+    "cove": {
+      "control": {
+        "seconds": 23.997882472,
+        "cpu_s": 21.526227499999997,
+        "client_user_s": 16.493209999999998,
+        "client_system_s": 5.0330175,
+        "client_peak_kib": 696766,
+        "samples": [
+          {
+            "seconds": 24.053372748,
+            "cpu_s": 21.534661999999997,
+            "client_peak_kib": 695788,
+            "client_sha256": "f2c7327274abddfddc0af1643035463e3a36c270adbbc420b0ac1fc01bced73c",
+            "literal_byte_equality": {
+              "objects": true,
+              "log": true
+            }
+          },
+          {
+            "seconds": 23.942392196,
+            "cpu_s": 21.517793,
+            "client_peak_kib": 697744,
+            "client_sha256": "f2c7327274abddfddc0af1643035463e3a36c270adbbc420b0ac1fc01bced73c",
+            "literal_byte_equality": {
+              "objects": true,
+              "log": true
+            }
+          }
+        ]
+      },
+      "candidate": {
+        "seconds": 17.969084025999997,
+        "cpu_s": 15.1134185,
+        "client_user_s": 10.539833999999999,
+        "client_system_s": 4.5735845,
+        "client_peak_kib": 856822,
+        "samples": [
+          {
+            "seconds": 18.534972642,
+            "cpu_s": 15.073575,
+            "client_peak_kib": 842496,
+            "client_sha256": "3a65f54f3dc0ef97fe8a0cd0a94413b069c2b3e99dbae4ff4e05f12c3234955b",
+            "literal_byte_equality": {
+              "objects": true,
+              "log": true
+            }
+          },
+          {
+            "seconds": 17.40319541,
+            "cpu_s": 15.153262,
+            "client_peak_kib": 871148,
+            "client_sha256": "3a65f54f3dc0ef97fe8a0cd0a94413b069c2b3e99dbae4ff4e05f12c3234955b",
+            "literal_byte_equality": {
+              "objects": true,
+              "log": true
+            }
+          }
+        ]
+      },
+      "seconds_reduction_percent": 25.1222100659682,
+      "cpu_s_reduction_percent": 29.790677442203926
+    }
+  },
+  "timing_method": "Serial control/candidate/candidate/control per archive. Native clone clients against exactly encoded canonical objects/log response streamed by an owned loopback fixture. This excludes native daemon response construction; it is not a fresh whole-production RPC speedup claim. Original whole-daemon screen remains separate. All8responses/canonical output stores literal-byte-equal.",
+  "profile": {
+    "client_sha256": "b3ce5fedd5f40dde13083319ff9bb145c6a0438e1c5d1daaf4b5e95c0e085a20",
+    "store_sha256": {
+      "objects": "f3fbe3ae61010c1afaa1520710954486d900c1e416996d2360d914bb146ebd23",
+      "log": "b57198ddca41e5c837eaf838439e9496a22b4ecbc1d547709ea0c888553766e1"
+    },
+    "command": [
+      "perf",
+      "record",
+      "--no-buildid-cache",
+      "--clockid",
+      "mono",
+      "-e",
+      "cpu-clock:u",
+      "-F",
+      "99",
+      "-m",
+      "256",
+      "-o",
+      "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-scale/clone-profile-cove/perf.data",
+      "--",
+      "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-scale/bin/mochi",
+      "clone",
+      "http://127.0.0.1:39909",
+      "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-scale/clone-profile-cove/clone"
+    ],
+    "profiling": true,
+    "seconds": 30.819919701,
+    "exit": 0,
+    "cpu_s": 22.560931,
+    "requests": [
+      {
+        "path": "/api/v1/read",
+        "request_sha256": "c5dfb73350ae0b1e43f06ef38f076f5f495bef834e998f08c018b38e91f8c8d0",
+        "response_bytes": 291674284
+      }
+    ],
+    "literal_byte_equality": {
+      "objects": true,
+      "log": true
+    },
+    "passed": true
+  },
+  "memory_note": "Cove client RSS increased695788\u2013697744KiB to842496\u2013871148KiB (max892055552B), below decimal1GB. Daemon binary byte-identical at1114. No memory reduction claim.",
+  "excluded_experiment": {
+    "selected": "original direct-vector candidate1114",
+    "selected_sha256": "3a65f54f3dc0ef97fe8a0cd0a94413b069c2b3e99dbae4ff4e05f12c3234955b",
+    "reason": "64-slot reservation experiment did not reduce Cove peak; restored simpler already-ABBA-tested version",
+    "reserved_trial": {
+      "client_sha256": "85397f74e5396c13f2b36578a43f024d246ca0d4b7ee133077f3ef8fc10b6610",
+      "store_sha256": {
+        "objects": "f3fbe3ae61010c1afaa1520710954486d900c1e416996d2360d914bb146ebd23",
+        "log": "b57198ddca41e5c837eaf838439e9496a22b4ecbc1d547709ea0c888553766e1"
+      },
+      "command": [
+        "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-scale/candidate-reserved1114/mochi",
+        "clone",
+        "http://127.0.0.1:43949",
+        "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-scale/reserved-cove-a/clone"
+      ],
+      "profiling": false,
+      "seconds": 15.537727953,
+      "exit": 0,
+      "cpu_s": 14.873853,
+      "client_user_s": 10.402681,
+      "client_system_s": 4.471172,
+      "client_peak_kib": 879348,
+      "requests": [
+        {
+          "path": "/api/v1/read",
+          "request_sha256": "c5dfb73350ae0b1e43f06ef38f076f5f495bef834e998f08c018b38e91f8c8d0",
+          "response_bytes": 291674284
+        }
+      ],
+      "literal_byte_equality": {
+        "objects": true,
+        "log": true
+      },
+      "passed": true
+    },
+    "risk": "Cove clone client peak842496\u2013871148KiB versus control695788\u2013697744KiB, remains below decimal1GB; daemon byte-identical",
+    "scope": "client full-history adapter only; no shared boot/scan/helper definitions or checkpoint protocol changed"
+  },
+  "gates": "native1163/default/leanfacts;8498theorems173specs exact old statements/meanings,18addedproofs; standard3; text0; TCB80/98; board; normal4+hot4 integration suites PASS;4675 native comparisons and both fullarchive batch/action comparisons mismatches0",
+  "cleanup": {
+    "removed": [
+      {
+        "path": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-scale/controls/cove-control-a/clone",
+        "bytes": 291674297
+      },
+      {
+        "path": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-scale/controls/cove-control-b/clone",
+        "bytes": 291674297
+      },
+      {
+        "path": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-scale/controls/cove-candidate-a/clone",
+        "bytes": 291674297
+      },
+      {
+        "path": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-scale/controls/cove-candidate-b/clone",
+        "bytes": 291674297
+      },
+      {
+        "path": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-scale/controls/prod-control-a/clone",
+        "bytes": 136955586
+      },
+      {
+        "path": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-scale/controls/prod-control-b/clone",
+        "bytes": 136955586
+      },
+      {
+        "path": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-scale/controls/prod-candidate-a/clone",
+        "bytes": 136955586
+      },
+      {
+        "path": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-scale/controls/prod-candidate-b/clone",
+        "bytes": 136955586
+      },
+      {
+        "path": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-scale/clone-profile-cove/clone",
+        "bytes": 291674297
+      },
+      {
+        "path": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-scale/reserved-cove-a/clone",
+        "bytes": 291674297
+      }
+    ],
+    "logical_bytes": 2297868126,
+    "retained": "All reports/stdout/stderr/perf and canonical input stores, frozen control/candidate binaries and both original archives"
+  },
+  "fresh_integration": {
+    "base": 1125,
+    "source": {
+      "old_lean_files_unchanged_after_removing_one_Main_import": 751,
+      "all_old_Mochilib_and_spec_sources_byte_identical": true,
+      "new_proof_sources_equal_fully_gated1114": true
+    },
+    "binary_parity": {
+      "fresh_candidate": {
+        "mochi": "3a65f54f3dc0ef97fe8a0cd0a94413b069c2b3e99dbae4ff4e05f12c3234955b",
+        "mochid": "5be08c8954bf1b2b4192ba9b7ae1315dc5da5d99232a027abf2e032d893b8091"
+      },
+      "client_identical_to_fully_gated_measured_candidate": true,
+      "daemon_identical_to_pristine_head1125": true
+    },
+    "integration": {
+      "base": 1125,
+      "control_binaries": {
+        "mochi": "f2c7327274abddfddc0af1643035463e3a36c270adbbc420b0ac1fc01bced73c",
+        "mochid": "5be08c8954bf1b2b4192ba9b7ae1315dc5da5d99232a027abf2e032d893b8091"
+      },
+      "pristine_client_identical_to_fully_gated1114": true,
+      "new_proof_modules": [
+        "spec/Mochi/Impl/Fast/Sha256Dense.lean",
+        "spec/Mochi/Remote/PullDense.lean"
+      ],
+      "existing_native_edits": [
+        "Main.lean: one import"
+      ],
+      "Mochid_unchanged": true,
+      "peer_delta": "7addedlibrarymodules+Mochid only; all commonMochilib and clone dependencies byteunchanged"
+    },
+    "checks": "native1175 build; fresh source/18axioms/text0/TCB/board/all8runtime/native4675/compiledrouting PASS; exact client ELF equals the fully gated measured1114 candidate",
+    "statement_audit_reuse": "All old protected Mochilib sources and imports byte-identical to pristine1125; only Main adds one import. The two new proof modules are byte-identical to the full1114 semantic/statement audit. Seven peer added modules and their daemon edits preserved."
+  }
+}

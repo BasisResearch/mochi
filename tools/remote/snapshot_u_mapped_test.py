@@ -90,9 +90,29 @@ def main():
                                    (client / 'ws/untouched/.mochi/conflicts').iterdir())
                     assert len(sides) == 2
                     (client / 'ws/untouched/own.txt').write_text('own\n')
-                    landed = json.loads(cmd(['land', 'untouched', '--json']))
+                    marker = client / 'ws/untouched/.mochi/base'
+                    reads_marker = client / 'ws/untouched/.mochi/reads'
+                    retry_base = marker.read_bytes()
+                    retry_reads = reads_marker.read_bytes() if reads_marker.exists() else b''
+                    first_reply = cmd(['land', 'untouched', '--json'])
+                    landed = json.loads(first_reply)
                     assert landed['flags'] == ['clean']
                     result['checks'].append('disjoint landing accepted clean')
+                    durable = {name: (store / '.mochi' / name).read_bytes()
+                               for name in ['objects', 'log']}
+                    marker.write_bytes(retry_base)
+                    reads_marker.write_bytes(retry_reads)
+                    retried = json.loads(cmd(['land', 'untouched', '--json']))
+                    assert retried['change'] == landed['change']
+                    assert all(landed.get(k) == v for k, v in retried.items())
+                    omitted = set(landed) - set(retried)
+                    assert omitted <= {'stale_via', 'field_conflicts', 'field_unparsed',
+                                       'field_merged', 'build_reads'}
+                    assert all(landed[k] == [] for k in omitted)
+                    assert all((store / '.mochi' / name).read_bytes() == content
+                               for name, content in durable.items())
+                    assert marker.read_text().strip() == str(landed['change'])
+                    result['checks'].append('retry recognized original change with no second landing')
                     assert cmd(['show', 'own.txt']).strip() == 'own'
                     conflict = cmd(['show', 'main.py'], expected=1)
                     # The CLI may put its explanation on stderr instead of stdout.
@@ -128,6 +148,14 @@ def main():
             (root / 'result.json').write_text(json.dumps(result, indent=2) + '\n')
             results.append(result)
             print(json.dumps({k: v for k, v in result.items() if k != 'requests'}), flush=True)
+    if len(results) == 2 and all(r['passed'] for r in results):
+        if results[0]['requests'] != results[1]['requests']:
+            results[1]['passed'] = False
+            results[1]['error'] = 'HTTP command replies differ between loaded and footprint'
+        else:
+            results[1]['checks'].append('all command replies byte-identical to loaded')
+        for r in results:
+            (out / r['mode'] / 'result.json').write_text(json.dumps(r, indent=2) + '\n')
     (out / 'results.json').write_text(json.dumps(results, indent=2) + '\n')
     return 0 if all(r['passed'] for r in results) else 1
 

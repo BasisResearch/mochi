@@ -270,8 +270,10 @@ import Mochi.Hot.TabIU
 import Mochi.Hot.LandBU
 import Mochi.Remote.PlanTabIU
 import Mochi.Hot.ThunkedKU
+import Mochi.Hot.BootAnc
 import Mochi.Remote.PlanTU
 import Mochi.Remote.ReplanPreparedU
 import Mochi.Remote.ReplanViewsU
 
 import Mochi.Foot.RunColumns
+import Mochi.Foot.ReaderIxSplit

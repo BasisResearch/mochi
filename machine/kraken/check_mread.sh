@@ -386,6 +386,117 @@ line_generic = {
     'reader_line_refines_exec',
 }
 generic.update("Mochi.Machine.Mread." + name for name in line_generic)
+syscall_generic = {
+    'Mochi.Machine.Mread.Syscall.decode_exact',
+    'Mochi.Machine.Mread.Syscall.decode_consumption',
+    'Mochi.Machine.Mread.Syscall.fetch_exact',
+    'Mochi.Machine.Mread.Syscall.fetch_missing_first',
+    'Mochi.Machine.Mread.Syscall.fetch_missing_second',
+    'Mochi.Machine.Mread.Syscall.fetch_current',
+    'Mochi.Machine.Mread.Syscall.entry_saves',
+    'Mochi.Machine.Mread.Syscall.entry_frame',
+    'Mochi.Machine.Mread.Syscall.entry_register_frame',
+    'Mochi.Machine.Mread.Syscall.fetch_sound',
+    'Mochi.Machine.Mread.Syscall.saved_rf_clear',
+    'Mochi.Machine.Mread.Syscall.saved_projection',
+    'Mochi.Machine.Mread.Syscall.saved_when_rf_clear',
+    'Mochi.Machine.Mread.Syscall.next_nonwrapping',
+    'Mochi.Machine.Mread.Syscall.flush_syscall_fetch_43',
+    'Mochi.Machine.Mread.Syscall.flush_syscall_fetch_65',
+    'Mochi.Machine.Mread.Syscall.return_range',
+    'Mochi.Machine.Mread.Syscall.finish_values',
+    'Mochi.Machine.Mread.Syscall.finish_register_frame',
+    'Mochi.Machine.Mread.Syscall.return_frame',
+    'Mochi.Machine.Mread.Syscall.return_signed',
+    'Mochi.Machine.Mread.Syscall.flush_scalar_fetch_0',
+    'Mochi.Machine.Mread.Syscall.flush_scalar_fetch_7',
+    'Mochi.Machine.Mread.Syscall.flush_scalar_fetch_10',
+    'Mochi.Machine.Mread.Syscall.flush_scalar_fetch_12',
+    'Mochi.Machine.Mread.Syscall.flush_scalar_fetch_19',
+    'Mochi.Machine.Mread.Syscall.flush_scalar_fetch_24',
+    'Mochi.Machine.Mread.Syscall.flush_scalar_fetch_26',
+    'Mochi.Machine.Mread.Syscall.flush_scalar_fetch_32',
+    'Mochi.Machine.Mread.Syscall.flush_scalar_fetch_35',
+    'Mochi.Machine.Mread.Syscall.flush_scalar_fetch_38',
+    'Mochi.Machine.Mread.Syscall.flush_scalar_fetch_40',
+    'Mochi.Machine.Mread.Syscall.flush_scalar_fetch_45',
+    'Mochi.Machine.Mread.Syscall.flush_scalar_fetch_48',
+    'Mochi.Machine.Mread.Syscall.flush_scalar_fetch_50',
+    'Mochi.Machine.Mread.Syscall.flush_scalar_fetch_52',
+    'Mochi.Machine.Mread.Syscall.flush_scalar_fetch_57',
+    'Mochi.Machine.Mread.Syscall.flush_scalar_fetch_62',
+    'Mochi.Machine.Mread.Syscall.flush_scalar_fetch_67',
+    'Mochi.Machine.Mread.Syscall.flush_scalar_fetch_69',
+    'Mochi.Machine.Mread.Syscall.flush_scalar_fetch_72',
+    'Mochi.Machine.Mread.Syscall.flush_scalar_fetch_83',
+    'Mochi.Machine.Mread.Syscall.flush_entry_exec',
+    'Mochi.Machine.Mread.Syscall.flush_pointer_exec',
+    'Mochi.Machine.Mread.Syscall.flush_write_prepare_exec',
+    'Mochi.Machine.Mread.Syscall.flush_exit_prepare_exec',
+    'Mochi.Machine.Mread.Syscall.flush_clear_exec',
+    'Mochi.Machine.Mread.Syscall.flush_return_exec',
+    'Mochi.Machine.Mread.Syscall.flush_finish_exec',
+    'Mochi.Machine.Mread.Syscall.flush_empty_exec',
+    'Mochi.Machine.Mread.Syscall.flags_for_status_projection',
+    'Mochi.Machine.Mread.Syscall.flags_for_status_rf_clear',
+    'Mochi.Machine.Mread.Syscall.syscall_input_admitted',
+    'Mochi.Machine.Mread.Syscall.emit_stdout_spec',
+    'Mochi.Machine.Mread.Syscall.emit_stderr_frame',
+    'Mochi.Machine.Mread.Syscall.linux_output_return_frame',
+    'Mochi.Machine.Mread.Syscall.linux_output_exit',
+    'Mochi.Machine.Mread.Syscall.linux_output_number',
+    'Mochi.Machine.Mread.Syscall.linux_output_write_available',
+    'Mochi.Machine.Mread.Syscall.linux_output_exit_available',
+    'Mochi.Machine.Mread.Syscall.flush_response_exec',
+    'Mochi.Machine.Mread.Syscall.flush_retry_exec',
+    'Mochi.Machine.Mread.Syscall.kernel_cpu_scalar',
+    'Mochi.Machine.Mread.Syscall.kernel_cpu_divide',
+    'Mochi.Machine.Mread.Syscall.kernel_scalar_executor',
+    'Mochi.Machine.Mread.Syscall.kernel_cpu_pure',
+    'Mochi.Machine.Mread.Syscall.kernel_cpu_syscall',
+    'Mochi.Machine.Mread.Syscall.divide64_fetch_read_congr',
+    'Mochi.Machine.Mread.Syscall.flush_scalar_rejected_43',
+    'Mochi.Machine.Mread.Syscall.flush_divide_rejected_43',
+    'Mochi.Machine.Mread.Syscall.kernel_cpu_flush_43',
+    'Mochi.Machine.Mread.Syscall.flush_scalar_rejected_65',
+    'Mochi.Machine.Mread.Syscall.flush_divide_rejected_65',
+    'Mochi.Machine.Mread.Syscall.kernel_cpu_flush_65',
+    'Mochi.Machine.Mread.Syscall.output_machine_halted',
+    'Mochi.Machine.Mread.Syscall.runsWith_output_world',
+    'Mochi.Machine.Mread.Syscall.flush_empty_world',
+    'Mochi.Machine.Mread.Syscall.output_admission',
+    'Mochi.Machine.Mread.Syscall.output_write_step',
+    'Mochi.Machine.Mread.Syscall.output_exit_three_step',
+    'Mochi.Machine.Mread.Syscall.relative_pc_ne',
+    'Mochi.Machine.Mread.Syscall.flush_exit_world',
+    'Mochi.Machine.Mread.Syscall.flush_number_exec',
+    'Mochi.Machine.Mread.Syscall.flush_remaining_progress',
+    'Mochi.Machine.Mread.Syscall.flush_pointer_advance',
+    'Mochi.Machine.Mread.Syscall.bytesAt_unique',
+    'Mochi.Machine.Mread.Syscall.flush_chunk_prefix',
+    'Mochi.Machine.Mread.Syscall.flush_trace_append',
+    'Mochi.Machine.Mread.Syscall.flush_bad_response_world',
+    'Mochi.Machine.Mread.Syscall.emit_empty',
+    'Mochi.Machine.Mread.Syscall.linux_output_good_reply',
+    'Mochi.Machine.Mread.Syscall.linux_output_bad_reply',
+    'Mochi.Machine.Mread.Syscall.output_machine_witness',
+    'Mochi.Machine.Mread.Syscall.output_eventually_witness',
+    'Mochi.Machine.Mread.Syscall.flush_partial_response_exec',
+    'Mochi.Machine.Mread.Syscall.flush_final_response_exec',
+    'Mochi.Machine.Mread.Syscall.flush_nonempty_entry_exec',
+    'Mochi.Machine.Mread.Syscall.syscall_word_frame',
+    'Mochi.Machine.Mread.Syscall.flush_return_frame',
+    'Mochi.Machine.Mread.Syscall.FlushLoop.code',
+    'Mochi.Machine.Mread.Syscall.FlushResources.failure',
+    'Mochi.Machine.Mread.Syscall.FlushResources.finish',
+    'Mochi.Machine.Mread.Syscall.flush_loop_world',
+    'Mochi.Machine.Mread.Syscall.flush_complete_world',
+    'Mochi.Machine.Mread.Syscall.flush_complete_witness',
+    'Mochi.Machine.Mread.Syscall.flush_complete_safe',
+    'Mochi.Machine.Mread.Syscall.flush_put_spec',
+    'Mochi.Machine.Mread.Syscall.flush_result_refines',
+}
+generic.update(syscall_generic)
 for path, expected in [(out / 'axioms.log', generic), (out / 'elf.log', artifact)]:
     text = path.read_text()
     reports = re.findall(
@@ -400,7 +511,7 @@ for path, expected in [(out / 'axioms.log', generic), (out / 'elf.log', artifact
     print(f'Reader standard-axiom audit passed ({len(reports)} reports in {path.name})')
 PY
 
-for invocation in 'word rd_u64.part.0.isra.0' 'cell cell.part.0' 'memcpy memcpy' 'memset memset' 'rows rows' 'need_count need_count' 'parse parse_u64.part.0' 'line line_of'; do
+for invocation in 'word rd_u64.part.0.isra.0' 'cell cell.part.0' 'memcpy memcpy' 'memset memset' 'rows rows' 'need_count need_count' 'parse parse_u64.part.0' 'line line_of' 'flush flush_out'; do
   read -r stem symbol <<< "$invocation"
   python3 "$repo/tools/check_elf_symbol_bytes.py" "$out/mread.elf" "$symbol" \
     "$out/mread-$stem.bin" --objdump-json "$out/$stem.json"
@@ -415,7 +526,7 @@ out = Path(sys.argv[1])
 sys.path.insert(0, sys.argv[2])
 from kraken_elf_certificate import search_hints
 
-for stem in ['word', 'cell', 'memcpy', 'memset', 'rows', 'need_count', 'parse', 'line']:
+for stem in ['word', 'cell', 'memcpy', 'memset', 'rows', 'need_count', 'parse', 'line', 'flush']:
     changed = bytearray((out / f'mread-{stem}.bin').read_bytes())
     changed[-1] ^= 1
     (out / f'{stem}-changed.bin').write_bytes(changed)
@@ -572,6 +683,39 @@ for pc in [9, 34, 43, 52, 57, 84, 106, 116, 139, 156, 168, 173, 184, 189]:
     rows = json.loads(json.dumps(original))
     next(row for row in rows if row['pc'] == pc)['target'] += 1
     (out / f'line-target-{pc}.json').write_text(json.dumps(rows) + '\n')
+original = json.loads((out / 'flush.json').read_text())
+for field, pc, before, after in [
+    ('count-global', 0, '0x206099', '0x20609a'),
+    ('count-test', 7, '%rdx,%rdx', '%rdx,%rcx'),
+    ('buffer-global', 12, '0x2060ad', '0x2060ae'),
+    ('descriptor', 19, '$0x1', '$0x2'),
+    ('advance', 32, '%rax', '%rcx'),
+    ('remaining', 35, '%rax', '%rcx'),
+    ('write-number', 40, '%rdi', '%rsi'),
+    ('reply-test', 45, '%rax,%rax', '%rax,%rcx'),
+    ('error-zero', 50, '%esi,%esi', '%esi,%edi'),
+    ('exit-number', 52, '$0xe7', '$0xe6'),
+    ('exit-status', 57, '$0x3', '$0x4'),
+    ('exit-count', 62, '%rsi', '%rdi'),
+    ('clear-value', 72, '$0x0', '$0x1'),
+    ('clear-address', 72, '0x20604d', '0x20604e'),
+]:
+    rows = json.loads(json.dumps(original))
+    row = next(row for row in rows if row['pc'] == pc)
+    if before not in row['text']:
+        raise SystemExit(f'flush mutation missed {field}')
+    row['text'] = row['text'].replace(before, after)
+    (out / f'flush-{field}.json').write_text(json.dumps(rows) + '\n')
+for pc in [10,24,38,48,67]:
+    rows = json.loads(json.dumps(original))
+    next(row for row in rows if row['pc'] == pc)['target'] += 1
+    (out / f'flush-target-{pc}.json').write_text(json.dumps(rows) + '\n')
+for pc in [43,65]:
+    for field, value in [('text', 'sysenter'), ('text', 'syscall %rax'), ('size', 3), ('target', 0)]:
+        rows = json.loads(json.dumps(original))
+        next(row for row in rows if row['pc'] == pc)[field] = value
+        label = 'operands' if value == 'syscall %rax' else field
+        (out / f'flush-syscall-{pc}-{label}.json').write_text(json.dumps(rows) + '\n')
 image = bytearray((out / 'mread.elf').read_bytes())
 hints, _ = search_hints(image, {'memcpy'})
 image[hints['memcpy']['placement'][0] + 35] ^= 1
@@ -596,8 +740,12 @@ image = bytearray((out / 'mread.elf').read_bytes())
 hints, _ = search_hints(image, {'line_of'})
 image[hints['line_of']['placement'][0] + 68] ^= 1
 (out / 'mread-line-changed.elf').write_bytes(image)
+image = bytearray((out / 'mread.elf').read_bytes())
+hints, _ = search_hints(image, {'flush_out'})
+image[hints['flush_out']['placement'][0] + 44] ^= 1
+(out / 'mread-flush-changed.elf').write_bytes(image)
 PY
-for invocation in 'word rd_u64.part.0.isra.0' 'cell cell.part.0' 'memcpy memcpy' 'memset memset' 'rows rows' 'need_count need_count' 'parse parse_u64.part.0' 'line line_of'; do
+for invocation in 'word rd_u64.part.0.isra.0' 'cell cell.part.0' 'memcpy memcpy' 'memset memset' 'rows rows' 'need_count need_count' 'parse parse_u64.part.0' 'line line_of' 'flush flush_out'; do
   read -r stem symbol <<< "$invocation"
   if python3 "$repo/tools/check_elf_symbol_bytes.py" "$out/mread.elf" "$symbol" \
       "$out/$stem-changed.bin" > "$out/negative-byte.log" 2>&1; then
@@ -667,6 +815,17 @@ for field in index-argument start-argument zero-output zero-offset size-global s
     exit 1
   fi
 done
+for field in count-global count-test buffer-global descriptor advance remaining write-number reply-test \
+    error-zero exit-number exit-status exit-count clear-value clear-address \
+    target-10 target-24 target-38 target-48 target-67 \
+    syscall-43-text syscall-43-operands syscall-43-size syscall-43-target \
+    syscall-65-text syscall-65-operands syscall-65-size syscall-65-target; do
+  if nice "$lake" env lean --run CrossCheck.lean mread_flush \
+      "$out/flush-$field.json" > "$out/negative-flush.log" 2>&1; then
+    echo "changed reader flush $field was accepted" >&2
+    exit 1
+  fi
+done
 python3 "$repo/tools/kraken_mread_certificate.py" "$out/mread-changed.elf" \
   "$out/ReaderMutantCertificate.lean"
 if nice "$lake" env lean "$out/ReaderMutantCertificate.lean" > "$out/negative-elf.log" 2>&1; then
@@ -701,6 +860,12 @@ python3 "$repo/tools/kraken_mread_certificate.py" "$out/mread-line-changed.elf" 
   "$out/ReaderLineMutantCertificate.lean"
 if nice "$lake" env lean "$out/ReaderLineMutantCertificate.lean" > "$out/negative-line-elf.log" 2>&1; then
   echo 'changed whole-ELF reader line interval code was accepted' >&2
+  exit 1
+fi
+python3 "$repo/tools/kraken_mread_certificate.py" "$out/mread-flush-changed.elf" \
+  "$out/ReaderFlushMutantCertificate.lean"
+if nice "$lake" env lean "$out/ReaderFlushMutantCertificate.lean" > "$out/negative-flush-elf.log" 2>&1; then
+  echo 'changed whole-ELF reader syscall opcode was accepted' >&2
   exit 1
 fi
 echo 'Reader proofs, standard-axiom audits, ELF bytes, objdump ASTs and negative checks passed'

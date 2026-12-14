@@ -128,7 +128,34 @@ def equal_files(a, b):
                 return True
 
 
-def compare(reference, out):
+def cap_refusal(row, stdout, stderr):
+    """An exit-1 resource refusal is not the expected unknown-obligation error."""
+    if row.get('exit') != 1 and row.get('http_status') != 503:
+        return None
+    data = stdout + b'\n' + stderr
+    for marker in (b"exceeded the server's memory cap", b"exceeded the server's time cap",
+                   b'the read exceeded its', b'the read took too long'):
+        if marker in data:
+            return marker.decode()
+    return None
+
+
+def reference_geometry(reference, report):
+    """Keep timed failures; use the matching fixture's inode only as test input."""
+    prior = json.loads((reference / 'report.json').read_text())
+    for field in ('head', 'fixture', 'binaries', 'edit'):
+        if prior[field] != report[field]:
+            raise ValueError('geometry reference differs in ' + field)
+    row = next(x for x in prior['requests'] if x['label'] == 'forge-files')
+    if not row['expected_result']:
+        raise ValueError('geometry reference has no successful files reply')
+    reply = json.loads((reference / row['out']).read_bytes())
+    if not any('/'.join(f['path']) == report['edit'] for f in reply['files']):
+        raise ValueError('geometry reference lacks the unchanged file identity')
+    return reply
+
+
+def compare(reference, out, result_name='differential.json'):
     a = json.loads((reference / 'report.json').read_text())
     b = json.loads((out / 'report.json').read_text())
     checks, bad, metadata = 0, [], []
@@ -174,7 +201,7 @@ def compare(reference, out):
     result = dict(checks=checks, mismatches=len(bad), differences=bad,
                   metadata_rule='Only decode/validate loopback URL; compare every remaining byte.',
                   metadata=metadata)
-    write_json(out / 'differential.json', result)
+    write_json(out / result_name, result)
     print(f'checks {checks} mismatches {len(bad)}', flush=True)
     return result
 
@@ -186,6 +213,8 @@ def main():
     ap.add_argument('--out', type=Path, required=True)
     ap.add_argument('--mode', choices=['loaded', 'footprint'], required=True)
     ap.add_argument('--legacy-client', type=Path)
+    ap.add_argument('--flags-cache', type=Path,
+                    help='optional checked loaded boot cache; never changes objects/log')
     ap.add_argument('--compare', type=Path)
     ap.add_argument('--head', required=True)
     args = ap.parse_args()
@@ -206,6 +235,8 @@ def main():
             # New writable copy; completed fixtures may have hardlinked files.
             subprocess.run(['cp', '--reflink=auto', str(args.fixture.resolve() / '.mochi' / name),
                             str(store / '.mochi' / name)], check=True)
+        if args.flags_cache:
+            shutil.copy2(args.flags_cache.resolve(), store / '.mochi-flags')
         with socket.socket() as s:
             s.bind(('127.0.0.1', 0))
             port = s.getsockname()[1]
@@ -219,6 +250,7 @@ def main():
                  '--port', str(port), flag]
         report = dict(head=args.head, mode=args.mode, url=url, serve_args=serve[1:],
                       fixture=str(args.fixture.resolve()),
+                      flags_cache=str(args.flags_cache.resolve()) if args.flags_cache else None,
                       binaries={p.name: sha(p) for p in bins.iterdir()}, requests=[], passed=False)
         write_json(out / 'report.json', report)
         with (out / 'daemon.log').open('w') as log:
@@ -270,6 +302,14 @@ def main():
                 row['seconds'] = round(time.monotonic() - timer, 3)
                 row['memory_kB'] = sampler.current()
                 row['output_bytes'] = (out / op).stat().st_size
+                row['status_matches'] = row['expected_result']
+                cap = cap_refusal(row, (out / op).read_bytes() if row.get('exit') == 1 else b'',
+                                  (out / ep).read_bytes())
+                if row.get('http_status') == 503:
+                    cap = cap_refusal(row, (out / op).read_bytes(), b'')
+                if cap is not None:
+                    row['cap_refusal'] = cap
+                    row['expected_result'] = False
                 report['requests'].append(row)
                 write_json(out / 'report.json', report)
                 print(json.dumps(row), flush=True)
@@ -298,8 +338,8 @@ def main():
                 request('api', 'http:usage', target='/api')
                 cli('workspace-new', ['workspace', 'new', 'bench', '--base', 'head'], 'agent:wsNew')
                 for legacy in ([True, False] if args.legacy_client else [False]):
-                    cli('status-before-' + ('legacy' if legacy else 'compact'),
-                        ['workspace', 'status', 'bench'], 'agent:status', legacy=legacy)
+                    request('status-before-' + ('legacy' if legacy else 'compact'),
+                            'agent:status', command=['workspace', 'status', 'bench'], legacy=legacy)
                 workspace = client / 'ws/bench'
                 edit = next((p for p in sorted(workspace.rglob('README*')) if p.is_file()), None)
                 if edit is None:
@@ -317,21 +357,21 @@ def main():
                                      '--intent', f'Cove comparison {n}', 'bench'], 'agent:land',
                         legacy=n == 2 and args.legacy_client is not None)
                     for legacy in ([True, False] if args.legacy_client else [False]):
-                        cli(f'status-after-{n}-' + ('legacy' if legacy else 'compact'),
-                            ['workspace', 'status', 'bench'], 'agent:status', legacy=legacy)
+                        request(f'status-after-{n}-' + ('legacy' if legacy else 'compact'),
+                                'agent:status', command=['workspace', 'status', 'bench'], legacy=legacy)
                 for name, legacy in [('after', False), ('after-legacy', bool(args.legacy_client))]:
                     cli('workspace-' + name, ['workspace', 'new', name, '--base', 'head'],
                         'agent:wsNew', legacy=legacy)
                 cli('refresh-local', ['refresh', 'stale', '--json'], 'agent:refresh')
                 assert (client / 'ws/stale/c27-local.txt').read_text() == 'preserve this local addition\n'
                 assert (client / 'ws/stale' / path).read_bytes() == edit.read_bytes()
-                cli('conflicts-clean', ['conflicts', '--json'], 'agent:conflicts')
-                cli('obligations', ['obligations', '--json'], 'agent:obligations')
+                request('conflicts-clean', 'agent:conflicts', command=['conflicts', '--json'])
+                request('obligations', 'agent:obligations', command=['obligations', '--json'])
                 # Cove contains no Lean obligation to claim: these are refusal rows.
                 for op in ['claim', 'release']:
-                    cli(op + '-unknown', [op, 'c27-nonexistent', '--workspace', 'bench', '--json'],
-                        'agent:' + op, expected=1)
-                cli('search-blame', ['search', 'blame', path], 'search')
+                    request(op + '-unknown', 'agent:' + op,
+                            command=[op, 'c27-nonexistent', '--workspace', 'bench', '--json'], expected=1)
+                request('search-blame', 'search', command=['search', 'blame', path])
                 quoted = quote(path, safe='/')
                 queries = [('changes', 'changes'), ('files', 'files'), ('conflicts', 'conflicts'),
                            ('blame', 'blame/' + quoted), ('bundle', 'bundle'), ('tree', 'tree'),
@@ -343,6 +383,9 @@ def main():
                     row = request('forge-' + name, 'forge:' + name, target='/api/forge/' + query)
                     if name == 'files' and row['expected_result']:
                         files_reply = json.loads((out / row['out']).read_bytes())
+                if files_reply is None and args.compare:
+                    files_reply = reference_geometry(args.compare.resolve(), report)
+                    report['geometry_source'] = 'checked matching loaded fixture; timed forge-files failure retained'
                 for label, cmd in [('log', ['log', '-n', '4']), ('show-change', ['show', '1']),
                                    ('show-file', ['show', path])]:
                     request('cli-' + label, 'http:cli-' + label, command=cmd)
@@ -354,37 +397,65 @@ def main():
                     lines = f.read_bytes().splitlines(keepends=True)
                     f.write_bytes(('C27 ' + name + '\n').encode() + b''.join(lines[1:]))
                 cli('land-left', ['land', 'left', '--json'], 'agent:land')
-                cli('land-right-conflict', ['land', 'right', '--json'], 'agent:land', expected=3)
-                conflict = json.loads(cli('conflicts-open', ['conflicts', '--json'], 'agent:conflicts', expected=4))
-                ids = [i['id'] for i in conflict['items'] if i['open']]
+                right = json.loads(cli('land-right-conflict', ['land', 'right', '--json'],
+                                       'agent:land', expected=3))
+                conflict = request('conflicts-open', 'agent:conflicts',
+                                   command=['conflicts', '--json'], expected=4)
+                if conflict['expected_result']:
+                    items = json.loads((out / conflict['out']).read_bytes())['items']
+                    ids = [i['id'] for i in items if i['open']]
+                    report['conflict_identity_source'] = 'successful conflicts reply'
+                else:
+                    # A capped listing must not prevent measuring a real resolve.
+                    # The forge already supplied this existing file's inode and
+                    # the successful landing supplied its change id.
+                    assert files_reply and files_reply.get('files')
+                    inode = next(f['inode'] for f in files_reply['files']
+                                 if '/'.join(f['path']) == path)
+                    ids = [f'F{inode}', f'L{right["change"]}']
+                    report['conflict_identity_source'] = 'forge inode and successful landing reply'
                 assert any(i.startswith('F') for i in ids), 'expected actual file conflict'
+                # Exercise snapshotU on the production-sized conflicted head.
+                # A disjoint addition must preserve every side of the open file.
+                cli('workspace-untouched', ['workspace', 'new', 'untouched', '--base', 'head'], 'agent:wsNew')
+                (client / 'ws/untouched/c27-disjoint.txt').write_text('snapshotU preserves both sides\n')
+                cli('land-untouched', ['land', 'untouched', '--json'], 'agent:land')
                 cli('workspace-fix', ['workspace', 'new', 'fix', '--base', 'head'], 'agent:wsNew')
+                assert (client / 'ws/fix/c27-disjoint.txt').read_text() == 'snapshotU preserves both sides\n'
+                report['snapshotU_disjoint_preserved'] = True
                 (client / 'ws/fix' / path).write_bytes(original + b'\nC27 explicitly resolved both edits.\n')
-                cli('resolve', ['resolve', *ids, '--workspace', 'fix', '--json'], 'agent:resolve')
-                cli('conflicts-resolved', ['conflicts', '--json'], 'agent:conflicts')
-                cli('workspace-rm', ['workspace', 'rm', 'right', '--json'], 'agent:wsRm')
+                request('resolve', 'agent:resolve', command=['resolve', *ids, '--workspace', 'fix', '--json'])
+                # Observe stale replies too; a freshness failure must not omit
+                # pull/checkpoint/history families from the comparison.
+                request('conflicts-resolved', 'agent:conflicts', command=['conflicts', '--json'])
+                request('workspace-rm', 'agent:wsRm', command=['workspace', 'rm', 'right', '--json'])
                 # Req.pull from an empty local store: SHA256 of its empty objects.
                 pull = request('pull-full', 'pull', target='/api/v1/read',
                                body=bytes([3, 1, 0, 32]) + hashlib.sha256(b'').digest() + b'\x00')
-                data = (out / pull['out']).read_bytes()
-                assert data[:2] == bytes([3, 1]), 'pull returned a failure instead of the store'
-                def read_bytes(pos):
-                    size, shift = 0, 0
-                    while True:
-                        byte = data[pos]
-                        pos += 1
-                        size |= (byte & 127) << shift
-                        if byte < 128:
-                            break
-                        shift += 7
-                    return data[pos:pos + size], pos + size
-                objects, pos = read_bytes(2)
-                records, pos = read_bytes(pos)
-                assert pos == len(data)
-                assert objects == (store / '.mochi/objects').read_bytes()
-                assert records == (store / '.mochi/log').read_bytes()
-                report['pull_exact_store'] = True
-                del data, objects, records
+                try:
+                    data = (out / pull['out']).read_bytes()
+                    assert data[:2] == bytes([3, 1]), 'pull returned a failure instead of the store'
+                    def read_bytes(pos):
+                        size, shift = 0, 0
+                        while True:
+                            byte = data[pos]
+                            pos += 1
+                            size |= (byte & 127) << shift
+                            if byte < 128:
+                                break
+                            shift += 7
+                        return data[pos:pos + size], pos + size
+                    objects, pos = read_bytes(2)
+                    records, pos = read_bytes(pos)
+                    assert pos == len(data)
+                    assert objects == (store / '.mochi/objects').read_bytes()
+                    assert records == (store / '.mochi/log').read_bytes()
+                    report['pull_exact_store'] = True
+                    del data, objects, records
+                except (AssertionError, IndexError, ValueError, OSError) as exc:
+                    pull['expected_result'] = False
+                    pull['validation_error'] = str(exc)
+                    report['pull_exact_store'] = False
                 for label, target in [('headck', '/api/headck'),
                                       ('headck-stream', '/api/headck?stream'),
                                       ('histories-path', '/api/forge/histories-path')]:

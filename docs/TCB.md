@@ -129,6 +129,9 @@ machine/kraken/MochiMread/FillScalar.lean
 machine/kraken/MochiMread/ReaderDivide.lean
 machine/kraken/MochiMread/ReaderEngine.lean
 machine/kraken/MochiMread/ParseCode.lean
+machine/kraken/MochiMread/SyscallArchitecture.lean
+machine/kraken/MochiMread/SyscallReturn.lean
+machine/kraken/MochiMread/SyscallMachine.lean
 vendor/kraken/Kraken/X64/Syntax.lean
 vendor/kraken/Kraken/X64/Semantics.lean
 vendor/kraken/Kraken/X64/OmniSemantics.lean
@@ -2280,10 +2283,33 @@ row-index bound and the existing instruction/ABI interpretation are explicit
 premises. Malformed-interval handler effects and full command integration
 remain pending.
 
+`flush_complete_world` proves the entire 84-byte `flush_out` helper over
+an explicit Linux output world. An empty buffer clears its count and returns
+within five instructions. Every positive partial write appends its exact
+readable bytes and decreases the remaining count. Completion returns with
+the count cleared, exact full output, protected RAM, vectors and the System V
+caller frame. A zero or negative response follows the real failure instructions
+through `exit_group(3)`, retaining an exact output prefix. Every finite CPU/kernel
+prefix is safe. A live normal result equals the unchanged `R2.Read.put` action.
+
+`SyscallArchitecture.lean` fetches the current two-byte SYSCALL opcode and
+models admitted long-mode entry, the saved full flags, RCX and R11.
+`SyscallReturn.lean` states Linux write and exit-group effects over the current
+arguments and readable bytes. It includes arbitrary short and zero writes,
+errno values 1 through 4095, and arbitrary returned RCX, R11 and arithmetic
+flags. `SyscallMachine.lean` dispatches those actual opcode bytes while
+preserving the existing scalar and division effects. The hardware mode,
+canonical user PCs and kernel target, RF-clear full flags, CET/FRED-disabled
+configuration, stable ordinary user RAM, exclusive captured output streams,
+absence of fatal signal delivery, faithful Linux ABI and finite completion of
+each kernel operation are explicit environment assumptions. The architectural
+entry and native-return adaptation retain buzzsaw's MIT attribution. The Linux
+kernel binary itself remains an environment implementation obligation.
+
 The normal Kraken gate compiles the documented raw-syscall static build,
 quotes its whole ELF into Lean, checks symbol placements and bytes, and proves
 loaded-memory completion, safety and result witnesses for those paths.
-It requires 511 standard-axiom library reports and 102 ELF reports, plus independent
+It requires 619 standard-axiom library reports and 112 ELF reports, plus independent
 objdump checks and byte, operand and branch-condition rejection checks. The
 copy and fill checks also reject altered branch targets and whole-ELF bytes.
 The fill checks independently parse all 55 scalar and vector instructions and
@@ -2298,9 +2324,11 @@ instruction boundaries, rejects 76 alternate branch conditions, nineteen
 changed operands or targets, and a changed whole-ELF MUL operand. Line intervals
 check all 47 instruction boundaries, reject 168 alternate branch conditions,
 34 changed operands or targets and a whole-ELF changed LEA displacement.
-These proofs reuse the existing reader instruction interpretation.
-Caller cell-index overflow checks, command algorithms, error-handler effects,
-system calls and inflate remain pending. `tools/mread/mread.c` stays in the TCB.
+Flush output checks all 23 instructions, including both current syscall
+opcodes, rejects 77 alternate branch conditions, 27 operand/target/syscall
+changes and a whole-ELF changed syscall opcode. Existing scalar effects are
+reused. Caller cell-index overflow checks, command algorithms, remaining
+error-handler/syscall effects and inflate remain pending. `tools/mread/mread.c` stays in the TCB.
 
 ## Test drivers (not shipped)
 

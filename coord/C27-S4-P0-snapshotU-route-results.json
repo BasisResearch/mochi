@@ -1,0 +1,293 @@
+{
+  "base": 1110,
+  "owner": "codex-s4p3",
+  "default": "loaded; --footprint opt-in",
+  "theorems": {
+    "theorems": [
+      "Mochi.Foot.UntouchedRd.acts_ready",
+      "Mochi.Foot.UntouchedRd.acts_sound",
+      "Mochi.Foot.UntouchedRd.tryLand_sound",
+      "Mochi.Remote.RdMachine.compatibilityPlanU_sound",
+      "Mochi.Remote.RdMachine.planNativeTableU_sound",
+      "Mochi.Remote.RdMachine.mkOfGTU_nonland",
+      "Mochi.Remote.RdMachine.planTableLandU_nonland",
+      "Mochi.Remote.RdMachine.planTableLandU_sound",
+      "Mochi.Foot.UntouchedRd.landResult_sound",
+      "Mochi.Foot.UntouchedRd.checked_sound",
+      "Mochi.Foot.UntouchedRd.sides_eq",
+      "Mochi.Foot.UntouchedRd.firstSide_eq",
+      "Mochi.Foot.UntouchedRd.leftAlone_eq",
+      "Mochi.Foot.UntouchedRd.leftAloneIf_eq",
+      "Mochi.Foot.UntouchedRd.patch_eq",
+      "Mochi.Foot.UntouchedRd.patchedGet_eq",
+      "Mochi.Foot.UntouchedRd.patchP_env",
+      "Mochi.Foot.UntouchedRd.patchP_texts",
+      "Mochi.Foot.UntouchedRd.snapshot_empty",
+      "Mochi.Foot.UntouchedRd.snapshot_eq",
+      "Mochi.Foot.UntouchedRd.snapshotTab_eq",
+      "Mochi.Foot.UntouchedRd.retryPred_find",
+      "Mochi.Foot.UntouchedRd.retryGo_sound",
+      "Mochi.Foot.UntouchedRd.retry_sound",
+      "Mochi.Foot.UntouchedRd.snap_none",
+      "Mochi.Foot.UntouchedRd.head_actions",
+      "Mochi.Foot.UntouchedRd.on_actions",
+      "Mochi.Foot.UntouchedRd.snapshot_actions",
+      "Mochi.Foot.UntouchedRd.snapOn_actions",
+      "Mochi.Foot.UntouchedRd.landStore_actions",
+      "Mochi.Foot.UntouchedRd.result_ok"
+    ],
+    "count": 31,
+    "standard_only": true
+  },
+  "runtime": [
+    {
+      "mode": "default",
+      "suite": "remote",
+      "exit": 0,
+      "seconds": 13.911
+    },
+    {
+      "mode": "default",
+      "suite": "retry",
+      "exit": 0,
+      "seconds": 2.585
+    },
+    {
+      "mode": "default",
+      "suite": "crash60",
+      "exit": 0,
+      "seconds": 18.826
+    },
+    {
+      "mode": "default",
+      "suite": "limits",
+      "exit": 0,
+      "seconds": 31.588
+    },
+    {
+      "mode": "default",
+      "suite": "workflow",
+      "exit": 0,
+      "seconds": 45.387
+    },
+    {
+      "mode": "loaded-hot",
+      "suite": "remote",
+      "exit": 0,
+      "seconds": 11.744
+    },
+    {
+      "mode": "loaded-hot",
+      "suite": "retry",
+      "exit": 0,
+      "seconds": 2.831
+    },
+    {
+      "mode": "loaded-hot",
+      "suite": "crash60",
+      "exit": 0,
+      "seconds": 16.721
+    },
+    {
+      "mode": "loaded-hot",
+      "suite": "limits",
+      "exit": 0,
+      "seconds": 21.703
+    },
+    {
+      "mode": "footprint-hot",
+      "suite": "remote",
+      "exit": 0,
+      "seconds": 99.702
+    },
+    {
+      "mode": "footprint-hot",
+      "suite": "retry",
+      "exit": 0,
+      "seconds": 2.987
+    },
+    {
+      "mode": "footprint-hot",
+      "suite": "crash60",
+      "exit": 0,
+      "seconds": 21.028
+    },
+    {
+      "mode": "footprint-hot",
+      "suite": "limits",
+      "exit": 0,
+      "seconds": 134.323
+    }
+  ],
+  "native_probe": "native certificates 2; mismatches 0; old route differs in [batch, server, reply]\n",
+  "http": [
+    {
+      "mode": "loaded",
+      "passed": true,
+      "checks": [
+        "disjoint landing accepted clean",
+        "retry recognized original change with no second landing",
+        "same open conflict and both exact sides preserved",
+        "overlapping landing refused with conflict identity",
+        "explicit resolution succeeds"
+      ]
+    },
+    {
+      "mode": "footprint",
+      "passed": true,
+      "checks": [
+        "disjoint landing accepted clean",
+        "retry recognized original change with no second landing",
+        "same open conflict and both exact sides preserved",
+        "overlapping landing refused with conflict identity",
+        "explicit resolution succeeds",
+        "all command replies byte-identical to loaded"
+      ]
+    }
+  ],
+  "binaries": {
+    "mochi": "f2c7327274abddfddc0af1643035463e3a36c270adbbc420b0ac1fc01bced73c",
+    "mochid": "5be08c8954bf1b2b4192ba9b7ae1315dc5da5d99232a027abf2e032d893b8091",
+    "mogi": "496734a0b074c5484c9b1fa300f30b92795f4ca37863b574150cfc4dd29f9312",
+    "leanfacts": "1df1ab712f5b5de2a3c59103481f61c1bc62edf008f8d89976e3ddfb6c596053"
+  },
+  "build": {
+    "exit": 0,
+    "seconds": 36.421,
+    "jobs": 1350,
+    "default": {
+      "exit": 0,
+      "seconds": 2.545
+    }
+  },
+  "full_build_jobs": 1350,
+  "publication_regression": {
+    "checks": 18,
+    "mismatches": 0
+  },
+  "reuse_seconds": 93.141,
+  "integration": {
+    "preserved": [
+      "head1110 bootRowsMax/landingCount bounded hot boot",
+      "P5 TextSpansDirect verified cache spans",
+      "ReadAfterLand publication before acknowledgement"
+    ],
+    "native_proof_source": "six Untouched modules byte-identical to passed head1102 integration",
+    "head1102_smoke": {
+      "rows_each": 51,
+      "checks": 274,
+      "mismatches": 0
+    },
+    "final_head_gates": "PASS: full1350/default,13daemon suites,reuse93.141,text0,TCB80/98,board,native2certificates0,HTTPbothmodesexact,FIFO18checks0,51rows274checks0,unchangedoldstatements/173Specdefs and all51addedtheorems standard axioms"
+  },
+  "statement_audit": {
+    "theorems_added": [
+      "Mochi.Impl.Agent.P4Array.rebase_eq",
+      "Mochi.Impl.Agent.P4Array.run_eq",
+      "Mochi.Impl.Agent.P4Array.same_eq",
+      "Mochi.Impl.Agent.P4Array.sameLines_eq",
+      "Mochi.Impl.Agent.P4Array.step_eq_array",
+      "Mochi.Impl.Agent.P4Array.compareLines_eq",
+      "Mochi.Impl.Agent.P4Array.run_eq_array",
+      "Mochi.Impl.Agent.P4Array.step_eq",
+      "Mochi.Remote.RdMachine.planTableLandU_nonland",
+      "Mochi.Remote.RdMachine.planTableLandU_sound",
+      "Mochi.Remote.RdMachine.planNativeTableU_sound",
+      "Mochi.Remote.RdMachine.mkOfGTU_nonland",
+      "Mochi.Remote.RdMachine.compatibilityPlanU_sound",
+      "Mochi.Foot.UntouchedRd.checked_sound",
+      "Mochi.Foot.UntouchedRd.landResult_sound",
+      "Mochi.Foot.UntouchedRd.result_ok",
+      "Mochi.Foot.UntouchedRd.snapshot_actions",
+      "Mochi.Foot.UntouchedRd.landStore_actions",
+      "Mochi.Foot.UntouchedRd.head_actions",
+      "Mochi.Foot.UntouchedRd.snapOn_actions",
+      "Mochi.Foot.UntouchedRd.snap_none",
+      "Mochi.Foot.UntouchedRd.on_actions",
+      "Mochi.Foot.UntouchedRd.patch_eq",
+      "Mochi.Foot.UntouchedRd.sides_eq",
+      "Mochi.Foot.UntouchedRd.patchedGet_eq",
+      "Mochi.Foot.UntouchedRd.leftAloneIf_eq",
+      "Mochi.Foot.UntouchedRd.snapshot_empty",
+      "Mochi.Foot.UntouchedRd.snapshotTab_eq",
+      "Mochi.Foot.UntouchedRd.patchP_env",
+      "Mochi.Foot.UntouchedRd.snapshot_eq",
+      "Mochi.Foot.UntouchedRd.firstSide_eq",
+      "Mochi.Foot.UntouchedRd.leftAlone_eq",
+      "Mochi.Foot.UntouchedRd.patchP_texts",
+      "Mochi.Foot.UntouchedRd.retryGo_sound",
+      "Mochi.Foot.UntouchedRd.retry_sound",
+      "Mochi.Foot.UntouchedRd.retryPred_find",
+      "Mochi.Foot.UntouchedRd.acts_ready",
+      "Mochi.Foot.UntouchedRd.acts_sound",
+      "Mochi.Foot.UntouchedRd.tryLand_sound",
+      "Mochi.Disk.spanNB_rows",
+      "Mochi.Disk.checkedTextSpansDirect_eq",
+      "Mochi.Disk.finishAt_map",
+      "Mochi.Disk.extract_subslice",
+      "Mochi.Disk.spanNB_values",
+      "Mochi.Disk.decodeTextSpans_rows",
+      "Mochi.Disk.cobj_texts_head",
+      "Mochi.Disk.spanValues_absolute",
+      "Mochi.Disk.parseTextSpans_rows",
+      "Mochi.Disk.checkedTextSpans_eq_direct",
+      "Mochi.Disk.parseTextSpans_values",
+      "Mochi.Disk.decodeTextSpans_values"
+    ],
+    "theorems": 8478,
+    "statements_changed": [],
+    "spec_defs_changed": [],
+    "spec_defs": 173,
+    "ok": true,
+    "meaning_exact": true,
+    "meaning_changed": [],
+    "approved_changed": []
+  },
+  "full_matrix_smoke": {
+    "checks": 274,
+    "mismatches": 0,
+    "differences": [],
+    "metadata_rule": "Only decode/validate loopback URL; compare every remaining byte.",
+    "metadata": [
+      {
+        "file": "after/.mochi/status-basis",
+        "canonical_bytes": 142
+      },
+      {
+        "file": "bench/.mochi/status-basis",
+        "canonical_bytes": 62
+      },
+      {
+        "file": "bench/.mochi/status-tip",
+        "canonical_bytes": 130
+      },
+      {
+        "file": "left/.mochi/status-basis",
+        "canonical_bytes": 142
+      },
+      {
+        "file": "stale/.mochi/status-basis",
+        "canonical_bytes": 62
+      }
+    ]
+  },
+  "landing_checkout": {
+    "base": 1118,
+    "old_source_changes": [],
+    "added": [
+      "spec/Mochi/Remote/CkptCloneW.lean",
+      "tools/diag/c27-request-scale/rank.py",
+      "tools/diag/c27-request-scale/README.md",
+      "tools/diag/c27-request-scale/bench.py"
+    ],
+    "explanation": "Every existing spec/tools file equals fully gated1110 candidate byte-for-byte; new standalone module and diagnostics already on main are unimported by runtime. Current daemon and board updates retained.",
+    "gated_binary_manifest": "/data/home/kirancodes/Documents/code/mochi-ws/ws/s4p0-u-ship/.lake/u-gates/sources.json",
+    "binary_equality": {
+      "mochi": "f2c7327274abddfddc0af1643035463e3a36c270adbbc420b0ac1fc01bced73c",
+      "mochid": "5be08c8954bf1b2b4192ba9b7ae1315dc5da5d99232a027abf2e032d893b8091",
+      "mogi": "496734a0b074c5484c9b1fa300f30b92795f4ca37863b574150cfc4dd29f9312",
+      "leanfacts": "1df1ab712f5b5de2a3c59103481f61c1bc62edf008f8d89976e3ddfb6c596053"
+    },
+    "extra_head_theorems_standard": 8
+  }
+}

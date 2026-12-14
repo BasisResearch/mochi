@@ -56,3 +56,19 @@ and the journal rather than treating a low sampled wait as an exact zero.
 Shared fork RSS is not summed. The immutable seed hashes are checked again
 after the complete run. Failures persist partial evidence and terminate only
 the owned daemon group; they are never ranked as successful fast requests.
+
+## Clone client and native oracle
+
+`clone_profile.py CLIENT STORE NEW_OUT [--perf]` serves only the exact empty-store
+pull response on an owned loopback port, streams canonical objects/log bytes,
+runs the unmodified native client, records per-process CPU/peak RSS and compares
+all resulting store bytes literally. It excludes native daemon response
+construction; use the first matrix for whole-request timings.
+
+`lake build clone_scale_check` in this directory builds the independent original
+body/native oracle. Run `.lake/build/bin/clone_scale_check` for4675 cases, and
+`.lake/build/bin/clone_scale_check store STORE` for either full archive without
+expanding the batch bytes into lists. `check_calls.py WORKSPACE` checks both the
+shipping call chain and the old/new native oracle routes. The old hash and
+validator remain separate compiled calls; a proof alias cannot make this oracle
+compare the new implementation with itself.

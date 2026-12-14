@@ -28,6 +28,7 @@ import Mochi.Shell.Store
 import Mochi.Shell.Disk
 import Mochi.Remote.PullClientB
 import Mochi.Remote.PullHash
+import Mochi.Remote.PullDense
 import Mochi.Shell.PullStore
 import Mochi.Remote.Server
 import Mochi.Remote.ReqB

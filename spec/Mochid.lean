@@ -37,6 +37,7 @@ import Mochi.Foot.RefreshFramed
 import Mochi.Foot.PackedColumns
 import Mochi.Foot.RunColumns
 import Mochi.Foot.LandTable
+import Mochi.Foot.UntouchedPlan
 import Mochi.Foot.CheckoutPrefix
 import Mochi.Foot.NoTreeReply
 import Mochi.Remote.Proc
@@ -2550,9 +2551,9 @@ def planFoot (d : Daemon) (f : FootRuntime) (S : FootSnapshot) (rows : Option (L
       | .ok none => pure ()
     let req := prepareFootReq S job.reqB
     -- The publication's valid flat prefix serves land's line reads. Other
-    -- commands keep the framed planner. planTableLand_sound identifies both
+    -- commands keep the framed planner. planTableLandU_sound identifies both
     -- with the same guarded machine under the existing cache invariants.
-    let plan := fun (_ : Unit) => Mochi.Remote.RdMachine.planTableLand f.flat f.keys d.prov rows job.now req S
+    let plan := fun (_ : Unit) => Mochi.Remote.RdMachine.planTableLandU f.flat f.keys d.prov rows job.now req S
     let found ← if d.child then planIn d plan else pure none
     let result ← match found with
       | some r => pure r

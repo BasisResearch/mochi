@@ -1,0 +1,14 @@
+{
+  "checks": 9,
+  "mismatches": 0,
+  "fixture_inode": 2830325,
+  "geometry_matches_actual_loaded_conflict": true,
+  "reference_mismatch_fields_rejected": [
+    "head",
+    "fixture",
+    "binaries",
+    "edit"
+  ],
+  "loaded_caps_detected": 2,
+  "mapped_unknown_obligations_not_caps": 2
+}

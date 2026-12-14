@@ -51,6 +51,7 @@ import MochiMread.MemcpyCode
 import MochiMread.FillScalar
 import MochiMread.ReaderEngine
 import MochiMread.ParseCode
+import MochiMread.FlushCode
 import MochiMread.LineCode
 import MochiMread.NeedCountCode
 open Lean Mochi.Machine.Mmap Encoding
@@ -362,6 +363,52 @@ def checkReaderRows (bytes : List UInt8) (rows : Array Row) : Except String Nat 
               mutants := mutants+1
   return mutants
 
+inductive OutputDecoded where
+  | scalar (instruction : Decoded)
+  | divide (instruction : Mochi.Machine.Mread.Divide64Decoded)
+  | syscall
+
+/-- Follow the world engine's current scalar, divide and syscall decode priority. -/
+def scanOutputRows : Nat → Int64 → List UInt8 → Option (List (Int64 × OutputDecoded))
+  | 0, _, [] => some []
+  | 0, _, _ => none
+  | fuel+1, pc, bytes => do
+      if bytes.isEmpty then return []
+      match Mochi.Machine.Mread.decodeFillScalar pc bytes with
+      | some (decoded,tail) =>
+          let rest ← scanOutputRows fuel (pc+.ofNat decoded.size) tail
+          return (pc,.scalar decoded)::rest
+      | none =>
+          match Mochi.Machine.Mread.decodeDivide64 bytes with
+          | some (decoded,tail) =>
+              let rest ← scanOutputRows fuel (pc+.ofNat decoded.size) tail
+              return (pc,.divide decoded)::rest
+          | none =>
+              let tail ← Mochi.Machine.Mread.Syscall.decode bytes
+              let rest ← scanOutputRows fuel (pc+2) tail
+              return (pc,.syscall)::rest
+
+def checkOutputRows (bytes : List UInt8) (rows : Array Row) : Except String Nat := do
+  let some listing := scanOutputRows bytes.length 0 bytes | throw "output decoder rejected bytes"
+  unless rows.size == listing.length do throw "output instruction count differs"
+  let mut mutants := 0
+  for (item,row) in listing.zip rows.toList do
+    match item.2 with
+    | .syscall =>
+        unless item.1.toInt == row.pc && row.size == 2 && row.target == none &&
+            row.text.trimAscii.toString == "syscall" do
+          throw "syscall boundary, mnemonic or operands differ"
+    | .divide decoded => compareReaderDivide item.1 decoded row
+    | .scalar decoded =>
+        compareOne (item.1,decoded) row
+        if let .branch condition target := decoded.kind then
+          for cc in [CondCode.o, .no, .c, .nc, .z, .nz, .be, .a, .s, .ns, .p, .np, .l, .ge, .le, .g] do
+            if condition != some cc then
+              if (compareOne (item.1,{decoded with kind := .branch (some cc) target}) row).isOk then
+                throw "missed output branch-condition mutant"
+              mutants := mutants+1
+  return mutants
+
 def checkParserRows (bytes : List UInt8) (rows : Array Row) : Except String Nat := do
   let some listing := Mochi.Machine.Mread.scanParser bytes.length 0 bytes | throw "parser decoder rejected bytes"
   unless rows.size == listing.length do throw "parser instruction count differs"
@@ -419,6 +466,7 @@ def main (args : List String) : IO Unit := do
     | "mread_need_count" => pure Mochi.Machine.Mread.readerNeedCountBytes
     | "mread_parse" => pure Mochi.Machine.Mread.readerParseBytes
     | "mread_line" => pure Mochi.Machine.Mread.readerLineBytes
+    | "mread_flush" => pure Mochi.Machine.Mread.Syscall.flushBytes
     | "mread_rows" => pure Mochi.Machine.Mread.readerRowsBytes
     | "error_path" => pure errorPathBytes
     | "no_memory_args" => pure noMemoryArgsBytes
@@ -591,6 +639,10 @@ def main (args : List String) : IO Unit := do
         pure bytes
     | _ => throw (IO.userError s!"unknown symbol {symbol}")
   let rows : Array Row ← IO.ofExcept <| fromJson? (← IO.ofExcept <| Json.parse (← IO.FS.readFile path))
+  if symbol == "mread_flush" then
+    let mutants ← IO.ofExcept (checkOutputRows bytes rows)
+    IO.println s!"{symbol}: {rows.size} objdump boundaries, instruction ASTs and syscall opcodes agree; {mutants} changed branch conditions rejected"
+    return
   if symbol == "mread_parse" then
     let mutants ← IO.ofExcept (checkParserRows bytes rows)
     IO.println s!"{symbol}: {rows.size} objdump boundaries, ASTs and branch targets agree; {mutants} changed branch conditions rejected"
