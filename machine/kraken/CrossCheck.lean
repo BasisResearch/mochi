@@ -55,6 +55,7 @@ import MochiMread.FlushCode
 import MochiMread.PutCharCode
 import MochiMread.StringCode
 import MochiMread.NumberDecoder
+import MochiMread.SpanCpu
 import MochiMread.LineCode
 import MochiMread.NeedCountCode
 open Lean Mochi.Machine.Mmap Encoding
@@ -426,6 +427,42 @@ def checkParserRows (bytes : List UInt8) (rows : Array Row) : Except String Nat 
           mutants := mutants+1
   return mutants
 
+/-- Independently parse the emitted span ASTs, including the Intel bit-reset operands. -/
+def checkSpanRows (bytes : List UInt8) (rows : Array Row) : Except String Nat := do
+  let mut pc : Nat := 0
+  let mut remaining := bytes
+  let mut mutants := 0
+  for row in rows do
+    unless row.pc==pc do throw "span instruction boundary differs"
+    match Mochi.Machine.Mread.decodeSpanReset remaining with
+    | some tail =>
+        unless row.size==5 && row.target==none do throw "BTR boundary differs"
+        let words := (row.text.splitOn " ").filter (· != "")
+        unless words.headD ""=="btr" do throw "BTR mnemonic differs"
+        let [selector,destination] := ((" ".intercalate (words.drop 1)).splitOn ",").map (·.trimAscii.toString)
+          | throw "BTR operand count differs"
+        let register ← parseGpr64 destination
+        let bit ← match ← Kraken.X64.Parser.parse s!"mov {selector}, %rax" with
+          | [.instr (.regular _ .W64 (.mov _ (.imm (.int64 value))))] => pure value
+          | _ => throw "BTR selector parse failed"
+        unless register==.rdx && bit.toBitVec.toNat==63 do throw "BTR operands differ"
+        pc := pc+5
+        remaining := tail
+    | none =>
+        let some (decoded,tail) := Mochi.Machine.Mread.decodeFillScalar (.ofNat pc) remaining
+          | throw ("span decoder rejected instruction at "++toString pc)
+        compareOne (.ofNat pc,decoded) row
+        if let .branch condition target := decoded.kind then
+          for cc in [CondCode.o,.no,.c,.nc,.z,.nz,.be,.a,.s,.ns,.p,.np,.l,.ge,.le,.g] do
+            if condition != some cc then
+              if (compareOne (.ofNat pc,{decoded with kind := .branch (some cc) target}) row).isOk then
+                throw "span branch condition mutation was accepted"
+              mutants := mutants+1
+        pc := pc+decoded.size
+        remaining := tail
+  unless remaining.isEmpty do throw "span listing is incomplete"
+  return mutants
+
 def main (args : List String) : IO Unit := do
   let (symbol, path, tailDump) ← match args with
     | [symbol, path] => pure (symbol, path, none)
@@ -462,6 +499,7 @@ def main (args : List String) : IO Unit := do
     | ["finalize_free_nonempty", path, dump] => pure ("finalize_free_nonempty", path, some dump)
     | _ => throw (IO.userError "expected symbol, objdump JSON, and optional relocated bytes")
   let bytes ← match symbol with
+    | "mread_span" => pure Mochi.Machine.Mread.readerSpanBytes
     | "mread_word" => pure Mochi.Machine.Mread.readWordBytes
     | "mread_cell" => pure Mochi.Machine.Mread.cellPartBytes
     | "mread_memcpy" => pure Mochi.Machine.Mread.readerMemcpyBytes
@@ -645,6 +683,10 @@ def main (args : List String) : IO Unit := do
         pure bytes
     | _ => throw (IO.userError s!"unknown symbol {symbol}")
   let rows : Array Row ← IO.ofExcept <| fromJson? (← IO.ofExcept <| Json.parse (← IO.FS.readFile path))
+  if symbol == "mread_span" then
+    let mutants ← IO.ofExcept (checkSpanRows bytes rows)
+    IO.println s!"{symbol}: {rows.size} objdump boundaries, instruction ASTs and targets agree; {mutants} changed branch conditions rejected"
+    return
   if symbol == "mread_flush" || symbol == "mread_put_char" || symbol == "mread_put_string" || symbol == "mread_put_number" then
     let mutants ← IO.ofExcept (checkOutputRows bytes rows)
     IO.println s!"{symbol}: {rows.size} objdump boundaries, instruction ASTs and syscall opcodes agree; {mutants} changed branch conditions rejected"

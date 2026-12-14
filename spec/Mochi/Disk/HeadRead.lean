@@ -2,6 +2,7 @@ import Mochi.Foot.After
 import Mochi.Foot.Build
 import Mochi.Foot.DerivedRead
 import Mochi.Disk.HeadAt
+import Mochi.Disk.HeadTab
 /-! The exact head at every key, evaluated from primitive reads without a loaded state. -/
 namespace Mochi.Disk
 open Mochi Mochi.Impl Mochi.Impl.Cli Mochi.Impl.Fast Mochi.Impl.Agent Mochi.Foot
@@ -518,6 +519,52 @@ theorem headFunctional_eq {R : Rd} {st : FState} (hE : KeyEnv.EnvIds st.env)
     (hop : ∀ x, R.op x = st.env.ops[x]?) (ha : ∀ x, R.anc x = st.env.anc[x]?) (p : Path) :
     headFunctional R p = headSelected R p := by
   simp only [headFunctional,headSelected,ownFunctional_eq hE hop ha]
+
+
+/-! ## The head's tree from the table beside the store (C31-G7-mapped-indexes)
+
+`headSelected R []` decodes every change on main that writes the tree: +1,567 MB
+and 9.6 s on a 1,175-landing clone of production, which is the mapped reader's
+whole memory. `Disk/HeadTab.lean` keeps the covered prefix's tree ops on disk;
+this is the call site. -/
+
+/-- `headSelected` with the head's tree read from a table of the covered
+prefix's ops and the changes after it folded on (`headTreeTab`); every other key,
+and no table, is `headSelected` itself. -/
+def headSelectedTab (tab : Option (Nat × Array Tree.Op)) (R : Rd) : Path → FRC
+  | [] =>
+    match tab with
+    | some (base, tops) => headTreeTab R (Std.HashSet.ofList (R.writers [])) base tops
+    | none => headSelected R []
+  | k :: ks => headSelected R (k :: ks)
+
+/-- `headSelected` at the tree path is `HeadTab`'s fold: `ownHead R i []` is
+`FRC.applyTree (topsOf R i)`, which is `treeStep`. -/
+theorem headSelected_treeFold (R : Rd) :
+    headSelected R [] =
+      treeFold R (Std.HashSet.ofList (R.writers [])) R.main.toList (FRC.empty []) := by
+  unfold headSelected treeFold treeStep
+  rw [← Array.foldl_toList]
+  rfl
+
+/-- **The table answers what `headSelected` answers**, given only that its ops
+are the covered prefix's (`headTreeTab_eq`). -/
+theorem headSelectedTab_eq {tab : Option (Nat × Array Tree.Op)} {R : Rd}
+    (h : ∀ base tops, tab = some (base, tops) →
+      tops = allTops R (Std.HashSet.ofList (R.writers [])) (R.main.toList.take base))
+    (p : Path) : headSelectedTab tab R p = headSelected R p := by
+  cases p with
+  | nil =>
+    cases htab : tab with
+    | none => simp only [headSelectedTab, htab]
+    | some bt =>
+      obtain ⟨base, tops⟩ := bt
+      simp only [headSelectedTab, htab]
+      rw [headTreeTab_eq R _ base tops (h base tops htab), ← headSelected_treeFold]
+  | cons k ks => rfl
+
+#print axioms headSelected_treeFold
+#print axioms headSelectedTab_eq
 
 @[noinline] def headFast (R : Rd) : Path → FRC
   | [] => headSelected R []

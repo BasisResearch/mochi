@@ -9,6 +9,8 @@ import Mochi.Remote.ReplanViewsLoaded
 import Mochi.Remote.ReplanViewsU
 import Mochi.Remote.LoadedStatus
 import Mochi.Remote.CliRead
+import Mochi.Foot.CliRead
+import Mochi.Foot.ConflictsRead
 import Mochi.Remote.StatusBasis
 import Mochi.Foot.StatusBasisRd
 import Mochi.Foot.BasisSharing
@@ -2807,8 +2809,8 @@ def serveFootWire (d : Daemon) (c : TCP.Socket.Client) (f : Unit → ByteArray) 
     match ← wireFoot d f with
     | .ok bytes => pure bytes
     | .error what => pure (busy s!"the read exceeded its {what} cap\n").toByteArray
-  let timer ← IO.asTask (IO.sleep d.L.readSoftMs.toUInt32)
-  let result ← IO.waitAny [task.map some, timer.map fun _ => none]
+  let timer ← (Std.Async.sleep (.ofNat d.L.readSoftMs.toUInt32.toNat)).toIO
+  let result ← IO.waitAny [task.map some, Task.map (x := timer) (sync := true) (fun _ => none)]
   match result with
   | some (.ok bytes) => sendCloseB c bytes
   | some (.error e) => sendClose c (busy s!"{e}\n")
@@ -2922,6 +2924,18 @@ def handleFoot (d : Daemon) (f : FootRuntime) (c : TCP.Socket.Client) : IO Unit 
         serveStatusRefsFoot d {f with flat := P.flat} P.snapshot c body basis (WorkspaceDiff.target h.method h.target).isSome
         endReq d rid "compact-status" "answered"
         return
+      if let some target := CliRead.parse h then
+        if let .ok D := P.snapshot.rd then
+          -- Change details retain their existing forge compatibility route.
+          -- The supported targets are rendered only inside the bounded read.
+          let supported := match target with | .change _ => false | _ => true
+          if supported then
+            let rid ← beginReq d "cli-read" true
+            serveFootWire d c (fun _ =>
+              (Mochi.Foot.CliReadRd.reply D.reads target).getD
+                (responseB 404 "text/plain" "no readable file or change\n".toUTF8))
+            endReq d rid h.target "answered"
+            return
       if specialFoot h then
         let rid ← beginReq d "footprint-special" true
         serveFootWire d c (fun _ => specialFootReply h P.snapshot)
@@ -2941,6 +2955,12 @@ def handleFoot (d : Daemon) (f : FootRuntime) (c : TCP.Socket.Client) : IO Unit 
           sendClose c (Http.render rt reply)
           return
         let rid ← beginReq d (reqKind reqB.light) (cls != .land) (reqWs reqB.light)
+        if let .agent (.conflicts json) _ := reqB then
+          if let (some rows, .ok D) := (P.rows, P.snapshot.rd) then
+            serveFootWire d c (fun _ => renderB rt
+              (Mochi.Foot.ConflictsRd.plan D.reads rows json).reply)
+            endReq d rid h.target "answered"
+            return
         match reqB with
         | .other (.pull n hash log) =>
           serveFootWire d c (fun _ => PullB.render rt (PullB.answer n hash log P.snapshot.bytes P.snapshot.l))

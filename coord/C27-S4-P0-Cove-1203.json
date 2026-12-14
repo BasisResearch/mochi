@@ -1,0 +1,3745 @@
+{
+  "head": "1203",
+  "fixture": {
+    "objects": {
+      "path": "/data/home/kirancodes/c27s4/cove/.mochi/objects",
+      "bytes": 290421291,
+      "sha256": "0f227d7a3e94678fbb65f64092b2173c85fe06fe2a1345591be9daadcd816fb5"
+    },
+    "log": {
+      "path": "/data/home/kirancodes/c27s4/cove/.mochi/log",
+      "bytes": 929554,
+      "sha256": "5f5a6580c547aec826ca5e8465cf887a0541463e8eea434f270f68031c3f7abf"
+    },
+    "flags": {
+      "path": "/data/home/kirancodes/Documents/code/mochi-ws/ws/s4p0-snap-fresh/.lake/default-ready/head1049/original-prefix-flags",
+      "bytes": 47,
+      "sha256": "9ac31a03bcbe84e030d0c193d2272f4c372eeb1907bb021b6dc8085ee8333c99"
+    }
+  },
+  "fixture_unchanged": true,
+  "differential": {
+    "checks": 9157,
+    "mismatches": 64,
+    "differences": [
+      "conflicts-clean/result",
+      "conflicts-clean/out",
+      "conflicts-clean/err",
+      "claim-unknown/out",
+      "claim-unknown/err",
+      "release-unknown/out",
+      "release-unknown/err",
+      "search-blame/result",
+      "search-blame/out",
+      "search-blame/err",
+      "forge-changes/result",
+      "forge-changes/out",
+      "forge-files/result",
+      "forge-files/out",
+      "forge-conflicts/result",
+      "forge-conflicts/out",
+      "forge-blame/result",
+      "forge-blame/out",
+      "forge-bundle/result",
+      "forge-bundle/out",
+      "forge-tree/result",
+      "forge-tree/out",
+      "forge-history/result",
+      "forge-history/out",
+      "forge-change/result",
+      "forge-change/out",
+      "forge-search/result",
+      "forge-search/out",
+      "forge-histories/result",
+      "forge-histories/out",
+      "forge-raw/result",
+      "forge-raw/out",
+      "forge-raws/result",
+      "forge-raws/out",
+      "cli-log/result",
+      "cli-log/out",
+      "cli-log/err",
+      "cli-show-change/result",
+      "cli-show-change/out",
+      "cli-show-change/err",
+      "cli-show-file/result",
+      "cli-show-file/out",
+      "cli-show-file/err",
+      "conflicts-open/result",
+      "conflicts-open/out",
+      "conflicts-open/err",
+      "resolve/result",
+      "resolve/out",
+      "resolve/err",
+      "conflicts-resolved/result",
+      "conflicts-resolved/out",
+      "conflicts-resolved/err",
+      "pull-full/out",
+      "headck/result",
+      "headck/out",
+      "headck-stream/result",
+      "headck-stream/out",
+      "histories-path/result",
+      "histories-path/out",
+      "file-at/result",
+      "file-at/out",
+      "fix/.mochi/base",
+      "store/objects",
+      "store/log"
+    ],
+    "metadata_rule": "Only decode/validate loopback URL; compare every remaining byte.",
+    "metadata": [
+      {
+        "file": "after/.mochi/status-basis",
+        "canonical_bytes": 31330088
+      },
+      {
+        "file": "bench/.mochi/status-basis",
+        "canonical_bytes": 31330008
+      },
+      {
+        "file": "bench/.mochi/status-tip",
+        "canonical_bytes": 56027
+      },
+      {
+        "file": "left/.mochi/status-basis",
+        "canonical_bytes": 31330088
+      },
+      {
+        "file": "stale/.mochi/status-basis",
+        "canonical_bytes": 31330008
+      }
+    ]
+  },
+  "modes": {
+    "loaded": {
+      "passed": false,
+      "exit_status_checks_passed": false,
+      "rows": 51,
+      "boot_seconds": 133.0,
+      "parent_peak_kB": 6399324,
+      "peak_memory_kB": {
+        "parent_VmRSS_kB": 6396164,
+        "parent_VmHWM_kB": 6399324,
+        "parent_Pss_kB": 6394013,
+        "aggregate_RSS_kB": 17595216,
+        "aggregate_PSS_kB": 13085257,
+        "child_VmRSS_kB": 12964080,
+        "child_VmHWM_kB": 12964080,
+        "child_Pss_kB": 10736346
+      },
+      "failed_requests": [
+        {
+          "label": "claim-unknown",
+          "kind": "agent:claim",
+          "out": "16-claim-unknown.out",
+          "err": "16-claim-unknown.err",
+          "client": "current",
+          "expected": 1,
+          "args": [
+            "claim",
+            "c27-nonexistent",
+            "--workspace",
+            "bench",
+            "--json"
+          ],
+          "exit": 1,
+          "expected_result": false,
+          "seconds": 18.623,
+          "memory_kB": {
+            "parent_VmRSS_kB": 4631560,
+            "parent_VmHWM_kB": 4857652,
+            "parent_Pss_kB": 3266759,
+            "child_VmRSS_kB": 12748644,
+            "child_VmHWM_kB": 12748644,
+            "child_Pss_kB": 10537286,
+            "aggregate_RSS_kB": 17379780,
+            "aggregate_PSS_kB": 12886197
+          },
+          "output_bytes": 0,
+          "status_matches": true,
+          "cap_refusal": "exceeded the server's memory cap"
+        },
+        {
+          "label": "release-unknown",
+          "kind": "agent:release",
+          "out": "17-release-unknown.out",
+          "err": "17-release-unknown.err",
+          "client": "current",
+          "expected": 1,
+          "args": [
+            "release",
+            "c27-nonexistent",
+            "--workspace",
+            "bench",
+            "--json"
+          ],
+          "exit": 1,
+          "expected_result": false,
+          "seconds": 20.065,
+          "memory_kB": {
+            "parent_VmRSS_kB": 4631696,
+            "parent_VmHWM_kB": 4857652,
+            "parent_Pss_kB": 2349387,
+            "child_VmRSS_kB": 12964080,
+            "child_VmHWM_kB": 12964080,
+            "child_Pss_kB": 10736346,
+            "aggregate_RSS_kB": 17595216,
+            "aggregate_PSS_kB": 13085257
+          },
+          "output_bytes": 0,
+          "status_matches": true,
+          "cap_refusal": "exceeded the server's memory cap"
+        }
+      ],
+      "error": null,
+      "binaries": {
+        "mochi": "4fc59af22633c96afc06fded41676603aa59cb4a1dc046b5bf09cb261dc80d59",
+        "mochi-legacy": "f78212ae57b850938f4a525dd20b34fe75793e09fd64cdeda96a619b8d3790c3",
+        "mochid": "270abfbd5bae6bd9ae6f8f549e4545f0b4fddf33afe614be6e721f9cf493d644"
+      }
+    },
+    "footprint": {
+      "passed": false,
+      "exit_status_checks_passed": false,
+      "rows": 51,
+      "boot_seconds": 66.24,
+      "parent_peak_kB": 1945344,
+      "peak_memory_kB": {
+        "parent_VmRSS_kB": 1938624,
+        "parent_VmHWM_kB": 1945344,
+        "parent_Pss_kB": 1642904,
+        "aggregate_RSS_kB": 11328392,
+        "aggregate_PSS_kB": 9860009,
+        "child_VmRSS_kB": 6666480,
+        "child_VmHWM_kB": 6667756,
+        "child_Pss_kB": 6172693
+      },
+      "failed_requests": [
+        {
+          "label": "conflicts-clean",
+          "kind": "agent:conflicts",
+          "out": "14-conflicts-clean.out",
+          "err": "14-conflicts-clean.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "conflicts",
+            "--json"
+          ],
+          "exit": 1,
+          "expected_result": false,
+          "seconds": 600.212,
+          "memory_kB": {
+            "parent_VmRSS_kB": 768324,
+            "parent_VmHWM_kB": 958392,
+            "parent_Pss_kB": 505325,
+            "child_VmRSS_kB": 3043920,
+            "child_VmHWM_kB": 3045580,
+            "child_Pss_kB": 2782054,
+            "aggregate_RSS_kB": 3811324,
+            "aggregate_PSS_kB": 3286482
+          },
+          "output_bytes": 0,
+          "status_matches": false,
+          "cap_refusal": "exceeded the server's time cap"
+        },
+        {
+          "label": "search-blame",
+          "kind": "search",
+          "out": "18-search-blame.out",
+          "err": "18-search-blame.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "search",
+            "blame",
+            "3rdparty/base64/README.md"
+          ],
+          "exit": 1,
+          "expected_result": false,
+          "seconds": 30.064,
+          "memory_kB": {
+            "parent_VmRSS_kB": 477140,
+            "parent_VmHWM_kB": 958392,
+            "parent_Pss_kB": 247479,
+            "aggregate_RSS_kB": 2139300,
+            "aggregate_PSS_kB": 1682318,
+            "child_VmRSS_kB": 1662220,
+            "child_VmHWM_kB": 1664688,
+            "child_Pss_kB": 1434839
+          },
+          "output_bytes": 0,
+          "status_matches": false,
+          "cap_refusal": "the read took too long"
+        },
+        {
+          "label": "forge-changes",
+          "kind": "forge:changes",
+          "out": "19-forge-changes.out",
+          "err": "19-forge-changes.err",
+          "client": "current",
+          "expected": 200,
+          "target": "/api/forge/changes",
+          "http_status": 503,
+          "expected_result": false,
+          "seconds": 30.007,
+          "memory_kB": {
+            "parent_VmRSS_kB": 478276,
+            "parent_VmHWM_kB": 958392,
+            "parent_Pss_kB": 249123,
+            "child_VmRSS_kB": 3413772,
+            "child_VmHWM_kB": 3418300,
+            "child_Pss_kB": 3200161,
+            "aggregate_RSS_kB": 3889828,
+            "aggregate_PSS_kB": 3448518
+          },
+          "output_bytes": 23,
+          "status_matches": false,
+          "cap_refusal": "the read took too long"
+        },
+        {
+          "label": "forge-files",
+          "kind": "forge:files",
+          "out": "20-forge-files.out",
+          "err": "20-forge-files.err",
+          "client": "current",
+          "expected": 200,
+          "target": "/api/forge/files",
+          "http_status": 503,
+          "expected_result": false,
+          "seconds": 30.008,
+          "memory_kB": {
+            "parent_VmRSS_kB": 476504,
+            "parent_VmHWM_kB": 958392,
+            "parent_Pss_kB": 248892,
+            "child_VmRSS_kB": 4339444,
+            "child_VmHWM_kB": 4343756,
+            "child_Pss_kB": 4113947,
+            "aggregate_RSS_kB": 4815884,
+            "aggregate_PSS_kB": 4362839
+          },
+          "output_bytes": 23,
+          "status_matches": false,
+          "cap_refusal": "the read took too long"
+        },
+        {
+          "label": "forge-conflicts",
+          "kind": "forge:conflicts",
+          "out": "21-forge-conflicts.out",
+          "err": "21-forge-conflicts.err",
+          "client": "current",
+          "expected": 200,
+          "target": "/api/forge/conflicts",
+          "http_status": 503,
+          "expected_result": false,
+          "seconds": 30.041,
+          "memory_kB": {
+            "parent_VmRSS_kB": 477596,
+            "parent_VmHWM_kB": 958392,
+            "parent_Pss_kB": 470633,
+            "child_VmRSS_kB": 5042456,
+            "child_VmHWM_kB": 5046748,
+            "child_Pss_kB": 4818565,
+            "aggregate_RSS_kB": 5518188,
+            "aggregate_PSS_kB": 5066926
+          },
+          "output_bytes": 23,
+          "status_matches": false,
+          "cap_refusal": "the read took too long"
+        },
+        {
+          "label": "forge-blame",
+          "kind": "forge:blame",
+          "out": "22-forge-blame.out",
+          "err": "22-forge-blame.err",
+          "client": "current",
+          "expected": 200,
+          "target": "/api/forge/blame/3rdparty/base64/README.md",
+          "http_status": 503,
+          "expected_result": false,
+          "seconds": 30.005,
+          "memory_kB": {
+            "parent_VmRSS_kB": 476780,
+            "parent_VmHWM_kB": 958392,
+            "parent_Pss_kB": 470641,
+            "child_VmRSS_kB": 1445348,
+            "child_VmHWM_kB": 1452904,
+            "child_Pss_kB": 1222497,
+            "aggregate_RSS_kB": 1921188,
+            "aggregate_PSS_kB": 1474298
+          },
+          "output_bytes": 23,
+          "status_matches": false,
+          "cap_refusal": "the read took too long"
+        },
+        {
+          "label": "forge-bundle",
+          "kind": "forge:bundle",
+          "out": "23-forge-bundle.out",
+          "err": "23-forge-bundle.err",
+          "client": "current",
+          "expected": 200,
+          "target": "/api/forge/bundle",
+          "http_status": 503,
+          "expected_result": false,
+          "seconds": 30.003,
+          "memory_kB": {
+            "parent_VmRSS_kB": 476068,
+            "parent_VmHWM_kB": 958392,
+            "parent_Pss_kB": 254167,
+            "child_VmRSS_kB": 3165448,
+            "child_VmHWM_kB": 3170428,
+            "child_Pss_kB": 2945599,
+            "aggregate_RSS_kB": 3641276,
+            "aggregate_PSS_kB": 3199766
+          },
+          "output_bytes": 23,
+          "status_matches": false,
+          "cap_refusal": "the read took too long"
+        },
+        {
+          "label": "forge-tree",
+          "kind": "forge:tree",
+          "out": "24-forge-tree.out",
+          "err": "24-forge-tree.err",
+          "client": "current",
+          "expected": 200,
+          "target": "/api/forge/tree",
+          "http_status": 503,
+          "expected_result": false,
+          "seconds": 30.007,
+          "memory_kB": {
+            "parent_VmRSS_kB": 476612,
+            "parent_VmHWM_kB": 958392,
+            "parent_Pss_kB": 255015,
+            "child_VmRSS_kB": 4103136,
+            "child_VmHWM_kB": 4107048,
+            "child_Pss_kB": 3883525,
+            "aggregate_RSS_kB": 4579632,
+            "aggregate_PSS_kB": 4138482
+          },
+          "output_bytes": 23,
+          "status_matches": false,
+          "cap_refusal": "the read took too long"
+        },
+        {
+          "label": "forge-history",
+          "kind": "forge:history",
+          "out": "25-forge-history.out",
+          "err": "25-forge-history.err",
+          "client": "current",
+          "expected": 200,
+          "target": "/api/forge/history/3rdparty/base64/README.md",
+          "http_status": 503,
+          "expected_result": false,
+          "seconds": 30.007,
+          "memory_kB": {
+            "parent_VmRSS_kB": 476664,
+            "parent_VmHWM_kB": 958392,
+            "parent_Pss_kB": 255146,
+            "child_VmRSS_kB": 4957200,
+            "child_VmHWM_kB": 4960836,
+            "child_Pss_kB": 4736830,
+            "aggregate_RSS_kB": 5433216,
+            "aggregate_PSS_kB": 4991387
+          },
+          "output_bytes": 23,
+          "status_matches": false,
+          "cap_refusal": "the read took too long"
+        },
+        {
+          "label": "forge-change",
+          "kind": "forge:change",
+          "out": "26-forge-change.out",
+          "err": "26-forge-change.err",
+          "client": "current",
+          "expected": 200,
+          "target": "/api/forge/change/1",
+          "http_status": 503,
+          "expected_result": false,
+          "seconds": 30.005,
+          "memory_kB": {
+            "parent_VmRSS_kB": 476780,
+            "parent_VmHWM_kB": 958392,
+            "parent_Pss_kB": 252958,
+            "child_VmRSS_kB": 1486996,
+            "child_VmHWM_kB": 1491536,
+            "child_Pss_kB": 1264605,
+            "aggregate_RSS_kB": 1963416,
+            "aggregate_PSS_kB": 1517447
+          },
+          "output_bytes": 23,
+          "status_matches": false,
+          "cap_refusal": "the read took too long"
+        },
+        {
+          "label": "forge-search",
+          "kind": "forge:search",
+          "out": "27-forge-search.out",
+          "err": "27-forge-search.err",
+          "client": "current",
+          "expected": 200,
+          "target": "/api/forge/search/C27",
+          "http_status": 503,
+          "expected_result": false,
+          "seconds": 30.005,
+          "memory_kB": {
+            "parent_VmRSS_kB": 477284,
+            "parent_VmHWM_kB": 958392,
+            "parent_Pss_kB": 254378,
+            "child_VmRSS_kB": 3312176,
+            "child_VmHWM_kB": 3316360,
+            "child_Pss_kB": 3110765,
+            "aggregate_RSS_kB": 3788208,
+            "aggregate_PSS_kB": 3365139
+          },
+          "output_bytes": 23,
+          "status_matches": false,
+          "cap_refusal": "the read took too long"
+        },
+        {
+          "label": "forge-histories",
+          "kind": "forge:histories",
+          "out": "28-forge-histories.out",
+          "err": "28-forge-histories.err",
+          "client": "current",
+          "expected": 200,
+          "target": "/api/forge/histories",
+          "http_status": 503,
+          "expected_result": false,
+          "seconds": 30.022,
+          "memory_kB": {
+            "parent_VmRSS_kB": 476480,
+            "parent_VmHWM_kB": 958392,
+            "parent_Pss_kB": 255236,
+            "child_VmRSS_kB": 4202924,
+            "child_VmHWM_kB": 4206000,
+            "child_Pss_kB": 3984091,
+            "aggregate_RSS_kB": 4679168,
+            "aggregate_PSS_kB": 4238759
+          },
+          "output_bytes": 23,
+          "status_matches": false,
+          "cap_refusal": "the read took too long"
+        },
+        {
+          "label": "forge-raw",
+          "kind": "forge:raw",
+          "out": "29-forge-raw.out",
+          "err": "29-forge-raw.err",
+          "client": "current",
+          "expected": 200,
+          "target": "/api/forge/raw/3rdparty/base64/README.md",
+          "http_status": 503,
+          "expected_result": false,
+          "seconds": 30.006,
+          "memory_kB": {
+            "parent_VmRSS_kB": 476964,
+            "parent_VmHWM_kB": 958392,
+            "parent_Pss_kB": 471141,
+            "child_VmRSS_kB": 5090524,
+            "child_VmHWM_kB": 5095508,
+            "child_Pss_kB": 4870041,
+            "aggregate_RSS_kB": 5566780,
+            "aggregate_PSS_kB": 5124814
+          },
+          "output_bytes": 23,
+          "status_matches": false,
+          "cap_refusal": "the read took too long"
+        },
+        {
+          "label": "forge-raws",
+          "kind": "forge:raws",
+          "out": "30-forge-raws.out",
+          "err": "30-forge-raws.err",
+          "client": "current",
+          "expected": 200,
+          "target": "/api/forge/raws",
+          "http_status": 503,
+          "expected_result": false,
+          "seconds": 30.019,
+          "memory_kB": {
+            "parent_VmRSS_kB": 477096,
+            "parent_VmHWM_kB": 958392,
+            "parent_Pss_kB": 252930,
+            "child_VmRSS_kB": 1499856,
+            "child_VmHWM_kB": 1505324,
+            "child_Pss_kB": 1276765,
+            "aggregate_RSS_kB": 1976384,
+            "aggregate_PSS_kB": 1529431
+          },
+          "output_bytes": 23,
+          "status_matches": false,
+          "cap_refusal": "the read took too long"
+        },
+        {
+          "label": "cli-log",
+          "kind": "http:cli-log",
+          "out": "31-cli-log.out",
+          "err": "31-cli-log.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "log",
+            "-n",
+            "4"
+          ],
+          "exit": 1,
+          "expected_result": false,
+          "seconds": 30.186,
+          "memory_kB": {
+            "parent_VmRSS_kB": 476636,
+            "parent_VmHWM_kB": 958392,
+            "parent_Pss_kB": 254830,
+            "child_VmRSS_kB": 3276888,
+            "child_VmHWM_kB": 3279388,
+            "child_Pss_kB": 3063645,
+            "aggregate_RSS_kB": 3753464,
+            "aggregate_PSS_kB": 3318475
+          },
+          "output_bytes": 0,
+          "status_matches": false,
+          "cap_refusal": "the read took too long"
+        },
+        {
+          "label": "cli-show-change",
+          "kind": "http:cli-show-change",
+          "out": "32-cli-show-change.out",
+          "err": "32-cli-show-change.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "show",
+            "1"
+          ],
+          "exit": 1,
+          "expected_result": false,
+          "seconds": 30.176,
+          "memory_kB": {
+            "parent_VmRSS_kB": 476768,
+            "parent_VmHWM_kB": 958392,
+            "parent_Pss_kB": 255136,
+            "child_VmRSS_kB": 4226344,
+            "child_VmHWM_kB": 4230868,
+            "child_Pss_kB": 4006685,
+            "aggregate_RSS_kB": 4703044,
+            "aggregate_PSS_kB": 4261739
+          },
+          "output_bytes": 0,
+          "status_matches": false,
+          "cap_refusal": "the read took too long"
+        },
+        {
+          "label": "cli-show-file",
+          "kind": "http:cli-show-file",
+          "out": "33-cli-show-file.out",
+          "err": "33-cli-show-file.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "show",
+            "3rdparty/base64/README.md"
+          ],
+          "exit": 1,
+          "expected_result": false,
+          "seconds": 30.24,
+          "memory_kB": {
+            "parent_VmRSS_kB": 476940,
+            "parent_VmHWM_kB": 958392,
+            "parent_Pss_kB": 471683,
+            "child_VmRSS_kB": 5084924,
+            "child_VmHWM_kB": 5088360,
+            "child_Pss_kB": 4865363,
+            "aggregate_RSS_kB": 5561744,
+            "aggregate_PSS_kB": 5120558
+          },
+          "output_bytes": 0,
+          "status_matches": false,
+          "cap_refusal": "the read took too long"
+        },
+        {
+          "label": "conflicts-open",
+          "kind": "agent:conflicts",
+          "out": "38-conflicts-open.out",
+          "err": "38-conflicts-open.err",
+          "client": "current",
+          "expected": 4,
+          "args": [
+            "conflicts",
+            "--json"
+          ],
+          "exit": 1,
+          "expected_result": false,
+          "seconds": 999.193,
+          "memory_kB": {
+            "parent_VmRSS_kB": 812364,
+            "parent_VmHWM_kB": 958392,
+            "parent_Pss_kB": 672057,
+            "child_VmRSS_kB": 5387096,
+            "child_VmHWM_kB": 5393104,
+            "child_Pss_kB": 5030715,
+            "aggregate_RSS_kB": 6128072,
+            "aggregate_PSS_kB": 5414123
+          },
+          "output_bytes": 0,
+          "status_matches": false,
+          "cap_refusal": "exceeded the server's time cap"
+        },
+        {
+          "label": "resolve",
+          "kind": "agent:resolve",
+          "out": "42-resolve.out",
+          "err": "42-resolve.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "resolve",
+            "F2830325",
+            "L16898",
+            "--workspace",
+            "fix",
+            "--json"
+          ],
+          "exit": 1,
+          "expected_result": false,
+          "seconds": 605.94,
+          "memory_kB": {
+            "parent_VmRSS_kB": 971036,
+            "parent_VmHWM_kB": 1945344,
+            "parent_Pss_kB": 671612,
+            "child_VmRSS_kB": 5892092,
+            "child_VmHWM_kB": 5895056,
+            "child_Pss_kB": 5330359,
+            "aggregate_RSS_kB": 9349996,
+            "aggregate_PSS_kB": 7721581
+          },
+          "output_bytes": 0,
+          "status_matches": false,
+          "cap_refusal": "exceeded the server's time cap"
+        },
+        {
+          "label": "conflicts-resolved",
+          "kind": "agent:conflicts",
+          "out": "43-conflicts-resolved.out",
+          "err": "43-conflicts-resolved.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "conflicts",
+            "--json"
+          ],
+          "exit": 1,
+          "expected_result": false,
+          "seconds": 600.391,
+          "memory_kB": {
+            "parent_VmRSS_kB": 836952,
+            "parent_VmHWM_kB": 1945344,
+            "parent_Pss_kB": 773954,
+            "child_VmRSS_kB": 2602840,
+            "child_VmHWM_kB": 2750816,
+            "child_Pss_kB": 2176558,
+            "aggregate_RSS_kB": 3439792,
+            "aggregate_PSS_kB": 2628020
+          },
+          "output_bytes": 0,
+          "status_matches": false,
+          "cap_refusal": "exceeded the server's time cap"
+        },
+        {
+          "label": "headck",
+          "kind": "http:headck",
+          "out": "46-headck.out",
+          "err": "46-headck.err",
+          "client": "current",
+          "expected": 200,
+          "target": "/api/headck",
+          "http_status": 503,
+          "expected_result": false,
+          "seconds": 30.003,
+          "memory_kB": {
+            "parent_VmRSS_kB": 1063560,
+            "parent_VmHWM_kB": 1945344,
+            "parent_Pss_kB": 1060258,
+            "aggregate_RSS_kB": 2788028,
+            "aggregate_PSS_kB": 2016277,
+            "child_VmRSS_kB": 1725620,
+            "child_VmHWM_kB": 1726936,
+            "child_Pss_kB": 1340337
+          },
+          "output_bytes": 23,
+          "status_matches": false,
+          "cap_refusal": "the read took too long"
+        },
+        {
+          "label": "headck-stream",
+          "kind": "http:headck-stream",
+          "out": "47-headck-stream.out",
+          "err": "47-headck-stream.err",
+          "client": "current",
+          "expected": 200,
+          "target": "/api/headck?stream",
+          "http_status": 503,
+          "expected_result": false,
+          "seconds": 30.026,
+          "memory_kB": {
+            "parent_VmRSS_kB": 1063576,
+            "parent_VmHWM_kB": 1945344,
+            "parent_Pss_kB": 677456,
+            "child_VmRSS_kB": 4822872,
+            "child_VmHWM_kB": 4825068,
+            "child_Pss_kB": 4463077,
+            "aggregate_RSS_kB": 5884964,
+            "aggregate_PSS_kB": 5139540
+          },
+          "output_bytes": 23,
+          "status_matches": false,
+          "cap_refusal": "the read took too long"
+        },
+        {
+          "label": "histories-path",
+          "kind": "http:histories-path",
+          "out": "48-histories-path.out",
+          "err": "48-histories-path.err",
+          "client": "current",
+          "expected": 200,
+          "target": "/api/forge/histories-path",
+          "http_status": 503,
+          "expected_result": false,
+          "seconds": 30.009,
+          "memory_kB": {
+            "parent_VmRSS_kB": 1107840,
+            "parent_VmHWM_kB": 1945344,
+            "parent_Pss_kB": 964227,
+            "child_VmRSS_kB": 5693184,
+            "child_VmHWM_kB": 5696332,
+            "child_Pss_kB": 5308785,
+            "aggregate_RSS_kB": 6755716,
+            "aggregate_PSS_kB": 5985732
+          },
+          "output_bytes": 23,
+          "status_matches": false,
+          "cap_refusal": "the read took too long"
+        },
+        {
+          "label": "file-at",
+          "kind": "http:file-at",
+          "out": "49-file-at.out",
+          "err": "49-file-at.err",
+          "client": "current",
+          "expected": 200,
+          "target": "/api/forge/file-at/16900/2830325?from=0&to=5",
+          "http_status": 503,
+          "expected_result": false,
+          "seconds": 30.008,
+          "memory_kB": {
+            "child_VmRSS_kB": 3501844,
+            "child_VmHWM_kB": 3501844,
+            "child_Pss_kB": 3130427,
+            "parent_VmRSS_kB": 825156,
+            "parent_VmHWM_kB": 1945344,
+            "parent_Pss_kB": 439946,
+            "aggregate_RSS_kB": 4327000,
+            "aggregate_PSS_kB": 3570373
+          },
+          "output_bytes": 23,
+          "status_matches": false,
+          "cap_refusal": "the read took too long"
+        }
+      ],
+      "error": null,
+      "binaries": {
+        "mochi": "4fc59af22633c96afc06fded41676603aa59cb4a1dc046b5bf09cb261dc80d59",
+        "mochi-legacy": "f78212ae57b850938f4a525dd20b34fe75793e09fd64cdeda96a619b8d3790c3",
+        "mochid": "270abfbd5bae6bd9ae6f8f549e4545f0b4fddf33afe614be6e721f9cf493d644"
+      }
+    }
+  },
+  "request_input_differences": [
+    {
+      "label": "file-at",
+      "field": "target",
+      "loaded": "/api/forge/file-at/16901/2830325?from=0&to=5",
+      "footprint": "/api/forge/file-at/16900/2830325?from=0&to=5"
+    }
+  ],
+  "request_input_fields_checked": [
+    "label",
+    "kind",
+    "client",
+    "args",
+    "target",
+    "expected"
+  ],
+  "reports": {
+    "loaded": {
+      "head": "1203",
+      "mode": "loaded",
+      "url": "http://127.0.0.1:56373",
+      "serve_args": [
+        "serve",
+        "--hot",
+        "--plan-pool",
+        "1",
+        "--port",
+        "56373",
+        "--no-mapped"
+      ],
+      "fixture": "/data/home/kirancodes/c27s4/cove",
+      "flags_cache": "/data/home/kirancodes/Documents/code/mochi-ws/ws/s4p0-snap-fresh/.lake/default-ready/head1049/original-prefix-flags",
+      "binaries": {
+        "mochi": "4fc59af22633c96afc06fded41676603aa59cb4a1dc046b5bf09cb261dc80d59",
+        "mochi-legacy": "f78212ae57b850938f4a525dd20b34fe75793e09fd64cdeda96a619b8d3790c3",
+        "mochid": "270abfbd5bae6bd9ae6f8f549e4545f0b4fddf33afe614be6e721f9cf493d644"
+      },
+      "requests": [
+        {
+          "label": "api",
+          "kind": "http:usage",
+          "out": "00-api.out",
+          "err": "00-api.err",
+          "client": "current",
+          "expected": 200,
+          "target": "/api",
+          "http_status": 200,
+          "expected_result": true,
+          "seconds": 0.005,
+          "memory_kB": {
+            "parent_VmRSS_kB": 4359748,
+            "parent_VmHWM_kB": 4740620,
+            "parent_Pss_kB": 4357601,
+            "aggregate_RSS_kB": 4359748,
+            "aggregate_PSS_kB": 4357601
+          },
+          "output_bytes": 198,
+          "status_matches": true
+        },
+        {
+          "label": "workspace-new",
+          "kind": "agent:wsNew",
+          "out": "01-workspace-new.out",
+          "err": "01-workspace-new.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "workspace",
+            "new",
+            "bench",
+            "--base",
+            "head"
+          ],
+          "exit": 0,
+          "expected_result": true,
+          "seconds": 11.346,
+          "memory_kB": {
+            "parent_VmRSS_kB": 4481872,
+            "parent_VmHWM_kB": 4740620,
+            "parent_Pss_kB": 4481637,
+            "aggregate_RSS_kB": 4481872,
+            "aggregate_PSS_kB": 4481637
+          },
+          "output_bytes": 58,
+          "status_matches": true
+        },
+        {
+          "label": "status-before-legacy",
+          "kind": "agent:status",
+          "out": "02-status-before-legacy.out",
+          "err": "02-status-before-legacy.err",
+          "client": "legacy-f782",
+          "expected": 0,
+          "args": [
+            "workspace",
+            "status",
+            "bench"
+          ],
+          "exit": 0,
+          "expected_result": true,
+          "seconds": 5.889,
+          "memory_kB": {
+            "parent_VmRSS_kB": 4495756,
+            "parent_VmHWM_kB": 4740620,
+            "parent_Pss_kB": 4490753,
+            "aggregate_RSS_kB": 8987264,
+            "aggregate_PSS_kB": 5398215,
+            "child_VmRSS_kB": 4491508,
+            "child_VmHWM_kB": 4492912,
+            "child_Pss_kB": 2697338
+          },
+          "output_bytes": 55,
+          "status_matches": true
+        },
+        {
+          "label": "status-before-compact",
+          "kind": "agent:status",
+          "out": "03-status-before-compact.out",
+          "err": "03-status-before-compact.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "workspace",
+            "status",
+            "bench"
+          ],
+          "exit": 0,
+          "expected_result": true,
+          "seconds": 0.62,
+          "memory_kB": {
+            "parent_VmRSS_kB": 4428208,
+            "parent_VmHWM_kB": 4740620,
+            "parent_Pss_kB": 4426057,
+            "aggregate_RSS_kB": 4428208,
+            "aggregate_PSS_kB": 4426057
+          },
+          "output_bytes": 55,
+          "status_matches": true
+        },
+        {
+          "label": "workspace-stale",
+          "kind": "agent:wsNew",
+          "out": "04-workspace-stale.out",
+          "err": "04-workspace-stale.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "workspace",
+            "new",
+            "stale",
+            "--base",
+            "head"
+          ],
+          "exit": 0,
+          "expected_result": true,
+          "seconds": 9.352,
+          "memory_kB": {
+            "parent_VmRSS_kB": 4486484,
+            "parent_VmHWM_kB": 4740620,
+            "parent_Pss_kB": 4484333,
+            "aggregate_RSS_kB": 4486484,
+            "aggregate_PSS_kB": 4484333
+          },
+          "output_bytes": 58,
+          "status_matches": true
+        },
+        {
+          "label": "land-1",
+          "kind": "agent:land",
+          "out": "05-land-1.out",
+          "err": "05-land-1.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "land",
+            "--agent",
+            "c27-full-bench",
+            "--intent",
+            "Cove comparison 1",
+            "bench"
+          ],
+          "exit": 0,
+          "expected_result": true,
+          "seconds": 18.795,
+          "memory_kB": {
+            "parent_VmRSS_kB": 4607192,
+            "parent_VmHWM_kB": 4740620,
+            "parent_Pss_kB": 4638289,
+            "aggregate_RSS_kB": 9510836,
+            "aggregate_PSS_kB": 7047585,
+            "child_VmRSS_kB": 5018392,
+            "child_VmHWM_kB": 5020560,
+            "child_Pss_kB": 3787318
+          },
+          "output_bytes": 56,
+          "status_matches": true
+        },
+        {
+          "label": "status-after-1-legacy",
+          "kind": "agent:status",
+          "out": "06-status-after-1-legacy.out",
+          "err": "06-status-after-1-legacy.err",
+          "client": "legacy-f782",
+          "expected": 0,
+          "args": [
+            "workspace",
+            "status",
+            "bench"
+          ],
+          "exit": 0,
+          "expected_result": true,
+          "seconds": 6.313,
+          "memory_kB": {
+            "parent_VmRSS_kB": 4632756,
+            "parent_VmHWM_kB": 4740620,
+            "parent_Pss_kB": 4604229,
+            "aggregate_RSS_kB": 9262848,
+            "aggregate_PSS_kB": 5548945,
+            "child_VmRSS_kB": 4631316,
+            "child_VmHWM_kB": 4635248,
+            "child_Pss_kB": 2777178
+          },
+          "output_bytes": 55,
+          "status_matches": true
+        },
+        {
+          "label": "status-after-1-compact",
+          "kind": "agent:status",
+          "out": "07-status-after-1-compact.out",
+          "err": "07-status-after-1-compact.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "workspace",
+            "status",
+            "bench"
+          ],
+          "exit": 0,
+          "expected_result": true,
+          "seconds": 3.707,
+          "memory_kB": {
+            "parent_VmRSS_kB": 4597748,
+            "parent_VmHWM_kB": 4740620,
+            "parent_Pss_kB": 4595597,
+            "aggregate_RSS_kB": 4597748,
+            "aggregate_PSS_kB": 4595597
+          },
+          "output_bytes": 55,
+          "status_matches": true
+        },
+        {
+          "label": "land-2",
+          "kind": "agent:land",
+          "out": "08-land-2.out",
+          "err": "08-land-2.err",
+          "client": "legacy-f782",
+          "expected": 0,
+          "args": [
+            "land",
+            "--agent",
+            "c27-full-bench",
+            "--intent",
+            "Cove comparison 2",
+            "bench"
+          ],
+          "exit": 0,
+          "expected_result": true,
+          "seconds": 19.6,
+          "memory_kB": {
+            "parent_VmRSS_kB": 4852296,
+            "parent_VmHWM_kB": 4857652,
+            "parent_Pss_kB": 4787933,
+            "aggregate_RSS_kB": 9872424,
+            "aggregate_PSS_kB": 7224173,
+            "child_VmRSS_kB": 5202204,
+            "child_VmHWM_kB": 5206556,
+            "child_Pss_kB": 3877794
+          },
+          "output_bytes": 56,
+          "status_matches": true
+        },
+        {
+          "label": "status-after-2-legacy",
+          "kind": "agent:status",
+          "out": "09-status-after-2-legacy.out",
+          "err": "09-status-after-2-legacy.err",
+          "client": "legacy-f782",
+          "expected": 0,
+          "args": [
+            "workspace",
+            "status",
+            "bench"
+          ],
+          "exit": 0,
+          "expected_result": true,
+          "seconds": 5.531,
+          "memory_kB": {
+            "parent_VmRSS_kB": 4734932,
+            "parent_VmHWM_kB": 4857652,
+            "parent_Pss_kB": 4732781,
+            "aggregate_RSS_kB": 9359464,
+            "aggregate_PSS_kB": 5605631,
+            "child_VmRSS_kB": 4679784,
+            "child_VmHWM_kB": 4679784,
+            "child_Pss_kB": 2801338
+          },
+          "output_bytes": 55,
+          "status_matches": true
+        },
+        {
+          "label": "status-after-2-compact",
+          "kind": "agent:status",
+          "out": "10-status-after-2-compact.out",
+          "err": "10-status-after-2-compact.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "workspace",
+            "status",
+            "bench"
+          ],
+          "exit": 0,
+          "expected_result": true,
+          "seconds": 3.509,
+          "memory_kB": {
+            "parent_VmRSS_kB": 4653492,
+            "parent_VmHWM_kB": 4857652,
+            "parent_Pss_kB": 4651341,
+            "aggregate_RSS_kB": 4653492,
+            "aggregate_PSS_kB": 4651341
+          },
+          "output_bytes": 55,
+          "status_matches": true
+        },
+        {
+          "label": "workspace-after",
+          "kind": "agent:wsNew",
+          "out": "11-workspace-after.out",
+          "err": "11-workspace-after.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "workspace",
+            "new",
+            "after",
+            "--base",
+            "head"
+          ],
+          "exit": 0,
+          "expected_result": true,
+          "seconds": 7.371,
+          "memory_kB": {
+            "parent_VmRSS_kB": 4752688,
+            "parent_VmHWM_kB": 4857652,
+            "parent_Pss_kB": 4753385,
+            "aggregate_RSS_kB": 4752688,
+            "aggregate_PSS_kB": 4753385
+          },
+          "output_bytes": 58,
+          "status_matches": true
+        },
+        {
+          "label": "workspace-after-legacy",
+          "kind": "agent:wsNew",
+          "out": "12-workspace-after-legacy.out",
+          "err": "12-workspace-after-legacy.err",
+          "client": "legacy-f782",
+          "expected": 0,
+          "args": [
+            "workspace",
+            "new",
+            "after-legacy",
+            "--base",
+            "head"
+          ],
+          "exit": 0,
+          "expected_result": true,
+          "seconds": 7.192,
+          "memory_kB": {
+            "parent_VmRSS_kB": 4765572,
+            "parent_VmHWM_kB": 4857652,
+            "parent_Pss_kB": 4763421,
+            "aggregate_RSS_kB": 4765572,
+            "aggregate_PSS_kB": 4763421
+          },
+          "output_bytes": 72,
+          "status_matches": true
+        },
+        {
+          "label": "refresh-local",
+          "kind": "agent:refresh",
+          "out": "13-refresh-local.out",
+          "err": "13-refresh-local.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "refresh",
+            "stale",
+            "--json"
+          ],
+          "exit": 0,
+          "expected_result": true,
+          "seconds": 52.061,
+          "memory_kB": {
+            "parent_VmRSS_kB": 4749868,
+            "parent_VmHWM_kB": 4857652,
+            "parent_Pss_kB": 4720773,
+            "aggregate_RSS_kB": 11852676,
+            "aggregate_PSS_kB": 9153465,
+            "child_VmRSS_kB": 7111436,
+            "child_VmHWM_kB": 7113040,
+            "child_Pss_kB": 5762290
+          },
+          "output_bytes": 151,
+          "status_matches": true
+        },
+        {
+          "label": "conflicts-clean",
+          "kind": "agent:conflicts",
+          "out": "14-conflicts-clean.out",
+          "err": "14-conflicts-clean.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "conflicts",
+            "--json"
+          ],
+          "exit": 0,
+          "expected_result": true,
+          "seconds": 17.076,
+          "memory_kB": {
+            "parent_VmRSS_kB": 4741240,
+            "parent_VmHWM_kB": 4857652,
+            "parent_Pss_kB": 3456249,
+            "child_VmRSS_kB": 5375744,
+            "child_VmHWM_kB": 7113040,
+            "child_Pss_kB": 4105858,
+            "aggregate_RSS_kB": 10036172,
+            "aggregate_PSS_kB": 7562085
+          },
+          "output_bytes": 42,
+          "status_matches": true
+        },
+        {
+          "label": "obligations",
+          "kind": "agent:obligations",
+          "out": "15-obligations.out",
+          "err": "15-obligations.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "obligations",
+            "--json"
+          ],
+          "exit": 0,
+          "expected_result": true,
+          "seconds": 5.448,
+          "memory_kB": {
+            "child_VmRSS_kB": 5655784,
+            "child_VmHWM_kB": 5701648,
+            "child_Pss_kB": 4197042,
+            "parent_VmRSS_kB": 4632548,
+            "parent_VmHWM_kB": 4857652,
+            "parent_Pss_kB": 4628946,
+            "aggregate_RSS_kB": 10286884,
+            "aggregate_PSS_kB": 7320068
+          },
+          "output_bytes": 53,
+          "status_matches": true
+        },
+        {
+          "label": "claim-unknown",
+          "kind": "agent:claim",
+          "out": "16-claim-unknown.out",
+          "err": "16-claim-unknown.err",
+          "client": "current",
+          "expected": 1,
+          "args": [
+            "claim",
+            "c27-nonexistent",
+            "--workspace",
+            "bench",
+            "--json"
+          ],
+          "exit": 1,
+          "expected_result": false,
+          "seconds": 18.623,
+          "memory_kB": {
+            "parent_VmRSS_kB": 4631560,
+            "parent_VmHWM_kB": 4857652,
+            "parent_Pss_kB": 3266759,
+            "child_VmRSS_kB": 12748644,
+            "child_VmHWM_kB": 12748644,
+            "child_Pss_kB": 10537286,
+            "aggregate_RSS_kB": 17379780,
+            "aggregate_PSS_kB": 12886197
+          },
+          "output_bytes": 0,
+          "status_matches": true,
+          "cap_refusal": "exceeded the server's memory cap"
+        },
+        {
+          "label": "release-unknown",
+          "kind": "agent:release",
+          "out": "17-release-unknown.out",
+          "err": "17-release-unknown.err",
+          "client": "current",
+          "expected": 1,
+          "args": [
+            "release",
+            "c27-nonexistent",
+            "--workspace",
+            "bench",
+            "--json"
+          ],
+          "exit": 1,
+          "expected_result": false,
+          "seconds": 20.065,
+          "memory_kB": {
+            "parent_VmRSS_kB": 4631696,
+            "parent_VmHWM_kB": 4857652,
+            "parent_Pss_kB": 2349387,
+            "child_VmRSS_kB": 12964080,
+            "child_VmHWM_kB": 12964080,
+            "child_Pss_kB": 10736346,
+            "aggregate_RSS_kB": 17595216,
+            "aggregate_PSS_kB": 13085257
+          },
+          "output_bytes": 0,
+          "status_matches": true,
+          "cap_refusal": "exceeded the server's memory cap"
+        },
+        {
+          "label": "search-blame",
+          "kind": "search",
+          "out": "18-search-blame.out",
+          "err": "18-search-blame.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "search",
+            "blame",
+            "3rdparty/base64/README.md"
+          ],
+          "exit": 0,
+          "expected_result": true,
+          "seconds": 4.432,
+          "memory_kB": {
+            "parent_VmRSS_kB": 5762772,
+            "parent_VmHWM_kB": 5765436,
+            "parent_Pss_kB": 5760621,
+            "child_VmRSS_kB": 12903676,
+            "child_VmHWM_kB": 12903676,
+            "child_Pss_kB": 10671896,
+            "aggregate_RSS_kB": 17532776,
+            "aggregate_PSS_kB": 13019851
+          },
+          "output_bytes": 80828,
+          "status_matches": true
+        },
+        {
+          "label": "forge-changes",
+          "kind": "forge:changes",
+          "out": "19-forge-changes.out",
+          "err": "19-forge-changes.err",
+          "client": "current",
+          "expected": 200,
+          "target": "/api/forge/changes",
+          "http_status": 200,
+          "expected_result": true,
+          "seconds": 0.759,
+          "memory_kB": {
+            "parent_VmRSS_kB": 5761740,
+            "parent_VmHWM_kB": 5765436,
+            "parent_Pss_kB": 5759589,
+            "aggregate_RSS_kB": 5761740,
+            "aggregate_PSS_kB": 5759589
+          },
+          "output_bytes": 3484660,
+          "status_matches": true
+        },
+        {
+          "label": "forge-files",
+          "kind": "forge:files",
+          "out": "20-forge-files.out",
+          "err": "20-forge-files.err",
+          "client": "current",
+          "expected": 200,
+          "target": "/api/forge/files",
+          "http_status": 200,
+          "expected_result": true,
+          "seconds": 2.462,
+          "memory_kB": {
+            "parent_VmRSS_kB": 4683864,
+            "parent_VmHWM_kB": 5765436,
+            "parent_Pss_kB": 4681714,
+            "aggregate_RSS_kB": 4683864,
+            "aggregate_PSS_kB": 4681714
+          },
+          "output_bytes": 91858,
+          "status_matches": true
+        },
+        {
+          "label": "forge-conflicts",
+          "kind": "forge:conflicts",
+          "out": "21-forge-conflicts.out",
+          "err": "21-forge-conflicts.err",
+          "client": "current",
+          "expected": 200,
+          "target": "/api/forge/conflicts",
+          "http_status": 200,
+          "expected_result": true,
+          "seconds": 0.004,
+          "memory_kB": {
+            "parent_VmRSS_kB": 4664172,
+            "parent_VmHWM_kB": 5765436,
+            "parent_Pss_kB": 4662021,
+            "aggregate_RSS_kB": 4664172,
+            "aggregate_PSS_kB": 4662021
+          },
+          "output_bytes": 17,
+          "status_matches": true
+        },
+        {
+          "label": "forge-blame",
+          "kind": "forge:blame",
+          "out": "22-forge-blame.out",
+          "err": "22-forge-blame.err",
+          "client": "current",
+          "expected": 200,
+          "target": "/api/forge/blame/3rdparty/base64/README.md",
+          "http_status": 200,
+          "expected_result": true,
+          "seconds": 0.647,
+          "memory_kB": {
+            "parent_VmRSS_kB": 4670580,
+            "parent_VmHWM_kB": 5765436,
+            "parent_Pss_kB": 4668877,
+            "aggregate_RSS_kB": 4670580,
+            "aggregate_PSS_kB": 4668877
+          },
+          "output_bytes": 32477,
+          "status_matches": true
+        },
+        {
+          "label": "forge-bundle",
+          "kind": "forge:bundle",
+          "out": "23-forge-bundle.out",
+          "err": "23-forge-bundle.err",
+          "client": "current",
+          "expected": 200,
+          "target": "/api/forge/bundle",
+          "http_status": 200,
+          "expected_result": true,
+          "seconds": 7.296,
+          "memory_kB": {
+            "parent_VmRSS_kB": 5194488,
+            "parent_VmHWM_kB": 5765436,
+            "parent_Pss_kB": 5192337,
+            "aggregate_RSS_kB": 5194488,
+            "aggregate_PSS_kB": 5192337
+          },
+          "output_bytes": 95081396,
+          "status_matches": true
+        },
+        {
+          "label": "forge-tree",
+          "kind": "forge:tree",
+          "out": "24-forge-tree.out",
+          "err": "24-forge-tree.err",
+          "client": "current",
+          "expected": 200,
+          "target": "/api/forge/tree",
+          "http_status": 200,
+          "expected_result": true,
+          "seconds": 0.048,
+          "memory_kB": {
+            "parent_VmRSS_kB": 5194488,
+            "parent_VmHWM_kB": 5765436,
+            "parent_Pss_kB": 5192345,
+            "aggregate_RSS_kB": 5194488,
+            "aggregate_PSS_kB": 5192345
+          },
+          "output_bytes": 2943,
+          "status_matches": true
+        },
+        {
+          "label": "forge-history",
+          "kind": "forge:history",
+          "out": "25-forge-history.out",
+          "err": "25-forge-history.err",
+          "client": "current",
+          "expected": 200,
+          "target": "/api/forge/history/3rdparty/base64/README.md",
+          "http_status": 200,
+          "expected_result": true,
+          "seconds": 0.012,
+          "memory_kB": {
+            "parent_VmRSS_kB": 4911360,
+            "parent_VmHWM_kB": 5765436,
+            "parent_Pss_kB": 4909209,
+            "aggregate_RSS_kB": 4911360,
+            "aggregate_PSS_kB": 4909209
+          },
+          "output_bytes": 1645,
+          "status_matches": true
+        },
+        {
+          "label": "forge-change",
+          "kind": "forge:change",
+          "out": "26-forge-change.out",
+          "err": "26-forge-change.err",
+          "client": "current",
+          "expected": 200,
+          "target": "/api/forge/change/1",
+          "http_status": 200,
+          "expected_result": true,
+          "seconds": 0.014,
+          "memory_kB": {
+            "parent_VmRSS_kB": 4912752,
+            "parent_VmHWM_kB": 5765436,
+            "parent_Pss_kB": 4910601,
+            "aggregate_RSS_kB": 4912752,
+            "aggregate_PSS_kB": 4910601
+          },
+          "output_bytes": 51030,
+          "status_matches": true
+        },
+        {
+          "label": "forge-search",
+          "kind": "forge:search",
+          "out": "27-forge-search.out",
+          "err": "27-forge-search.err",
+          "client": "current",
+          "expected": 200,
+          "target": "/api/forge/search/C27",
+          "http_status": 200,
+          "expected_result": true,
+          "seconds": 0.907,
+          "memory_kB": {
+            "parent_VmRSS_kB": 4919624,
+            "parent_VmHWM_kB": 5765436,
+            "parent_Pss_kB": 4913909,
+            "aggregate_RSS_kB": 4919624,
+            "aggregate_PSS_kB": 4913909
+          },
+          "output_bytes": 102151,
+          "status_matches": true
+        },
+        {
+          "label": "forge-histories",
+          "kind": "forge:histories",
+          "out": "28-forge-histories.out",
+          "err": "28-forge-histories.err",
+          "client": "current",
+          "expected": 200,
+          "target": "/api/forge/histories",
+          "http_status": 200,
+          "expected_result": true,
+          "seconds": 0.745,
+          "memory_kB": {
+            "parent_VmRSS_kB": 4918884,
+            "parent_VmHWM_kB": 5765436,
+            "parent_Pss_kB": 4916725,
+            "aggregate_RSS_kB": 4918884,
+            "aggregate_PSS_kB": 4916725
+          },
+          "output_bytes": 498082,
+          "status_matches": true
+        },
+        {
+          "label": "forge-raw",
+          "kind": "forge:raw",
+          "out": "29-forge-raw.out",
+          "err": "29-forge-raw.err",
+          "client": "current",
+          "expected": 200,
+          "target": "/api/forge/raw/3rdparty/base64/README.md",
+          "http_status": 200,
+          "expected_result": true,
+          "seconds": 0.006,
+          "memory_kB": {
+            "parent_VmRSS_kB": 4921372,
+            "parent_VmHWM_kB": 5765436,
+            "parent_Pss_kB": 4919221,
+            "aggregate_RSS_kB": 4921372,
+            "aggregate_PSS_kB": 4919221
+          },
+          "output_bytes": 68122,
+          "status_matches": true
+        },
+        {
+          "label": "forge-raws",
+          "kind": "forge:raws",
+          "out": "30-forge-raws.out",
+          "err": "30-forge-raws.err",
+          "client": "current",
+          "expected": 200,
+          "target": "/api/forge/raws",
+          "http_status": 200,
+          "expected_result": true,
+          "seconds": 4.875,
+          "memory_kB": {
+            "parent_VmRSS_kB": 5249028,
+            "parent_VmHWM_kB": 5765436,
+            "parent_Pss_kB": 5246884,
+            "aggregate_RSS_kB": 5249028,
+            "aggregate_PSS_kB": 5246884
+          },
+          "output_bytes": 103409931,
+          "status_matches": true
+        },
+        {
+          "label": "cli-log",
+          "kind": "http:cli-log",
+          "out": "31-cli-log.out",
+          "err": "31-cli-log.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "log",
+            "-n",
+            "4"
+          ],
+          "exit": 0,
+          "expected_result": true,
+          "seconds": 0.065,
+          "memory_kB": {
+            "parent_VmRSS_kB": 5230340,
+            "parent_VmHWM_kB": 5765436,
+            "parent_Pss_kB": 5228189,
+            "aggregate_RSS_kB": 5230340,
+            "aggregate_PSS_kB": 5228189
+          },
+          "output_bytes": 214,
+          "status_matches": true
+        },
+        {
+          "label": "cli-show-change",
+          "kind": "http:cli-show-change",
+          "out": "32-cli-show-change.out",
+          "err": "32-cli-show-change.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "show",
+            "1"
+          ],
+          "exit": 0,
+          "expected_result": true,
+          "seconds": 0.114,
+          "memory_kB": {
+            "parent_VmRSS_kB": 5232388,
+            "parent_VmHWM_kB": 5765436,
+            "parent_Pss_kB": 5230236,
+            "aggregate_RSS_kB": 5232388,
+            "aggregate_PSS_kB": 5230236
+          },
+          "output_bytes": 36767,
+          "status_matches": true
+        },
+        {
+          "label": "cli-show-file",
+          "kind": "http:cli-show-file",
+          "out": "33-cli-show-file.out",
+          "err": "33-cli-show-file.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "show",
+            "3rdparty/base64/README.md"
+          ],
+          "exit": 0,
+          "expected_result": true,
+          "seconds": 0.115,
+          "memory_kB": {
+            "parent_VmRSS_kB": 5232388,
+            "parent_VmHWM_kB": 5765436,
+            "parent_Pss_kB": 5230240,
+            "aggregate_RSS_kB": 5232388,
+            "aggregate_PSS_kB": 5230240
+          },
+          "output_bytes": 19579,
+          "status_matches": true
+        },
+        {
+          "label": "workspace-left",
+          "kind": "agent:wsNew",
+          "out": "34-workspace-left.out",
+          "err": "34-workspace-left.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "workspace",
+            "new",
+            "left",
+            "--base",
+            "head"
+          ],
+          "exit": 0,
+          "expected_result": true,
+          "seconds": 6.933,
+          "memory_kB": {
+            "parent_VmRSS_kB": 5225828,
+            "parent_VmHWM_kB": 5765436,
+            "parent_Pss_kB": 5223676,
+            "aggregate_RSS_kB": 5225828,
+            "aggregate_PSS_kB": 5223676
+          },
+          "output_bytes": 56,
+          "status_matches": true
+        },
+        {
+          "label": "workspace-right",
+          "kind": "agent:wsNew",
+          "out": "35-workspace-right.out",
+          "err": "35-workspace-right.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "workspace",
+            "new",
+            "right",
+            "--base",
+            "head"
+          ],
+          "exit": 0,
+          "expected_result": true,
+          "seconds": 7.387,
+          "memory_kB": {
+            "parent_VmRSS_kB": 5028996,
+            "parent_VmHWM_kB": 5765436,
+            "parent_Pss_kB": 5026821,
+            "aggregate_RSS_kB": 5028996,
+            "aggregate_PSS_kB": 5026821
+          },
+          "output_bytes": 58,
+          "status_matches": true
+        },
+        {
+          "label": "land-left",
+          "kind": "agent:land",
+          "out": "36-land-left.out",
+          "err": "36-land-left.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "land",
+            "left",
+            "--json"
+          ],
+          "exit": 0,
+          "expected_result": true,
+          "seconds": 14.683,
+          "memory_kB": {
+            "parent_VmRSS_kB": 5069148,
+            "parent_VmHWM_kB": 5765436,
+            "parent_Pss_kB": 5066497,
+            "aggregate_RSS_kB": 10559132,
+            "aggregate_PSS_kB": 7575585,
+            "child_VmRSS_kB": 5540896,
+            "child_VmHWM_kB": 5541880,
+            "child_Pss_kB": 4044974
+          },
+          "output_bytes": 396,
+          "status_matches": true
+        },
+        {
+          "label": "land-right-conflict",
+          "kind": "agent:land",
+          "out": "37-land-right-conflict.out",
+          "err": "37-land-right-conflict.err",
+          "client": "current",
+          "expected": 3,
+          "args": [
+            "land",
+            "right",
+            "--json"
+          ],
+          "exit": 3,
+          "expected_result": true,
+          "seconds": 25.212,
+          "memory_kB": {
+            "parent_VmRSS_kB": 5081212,
+            "parent_VmHWM_kB": 5765436,
+            "parent_Pss_kB": 5078253,
+            "aggregate_RSS_kB": 11040536,
+            "aggregate_PSS_kB": 8067375,
+            "child_VmRSS_kB": 6018756,
+            "child_VmHWM_kB": 6022300,
+            "child_Pss_kB": 4533564
+          },
+          "output_bytes": 714,
+          "status_matches": true
+        },
+        {
+          "label": "conflicts-open",
+          "kind": "agent:conflicts",
+          "out": "38-conflicts-open.out",
+          "err": "38-conflicts-open.err",
+          "client": "current",
+          "expected": 4,
+          "args": [
+            "conflicts",
+            "--json"
+          ],
+          "exit": 4,
+          "expected_result": true,
+          "seconds": 18.349,
+          "memory_kB": {
+            "parent_VmRSS_kB": 5079744,
+            "parent_VmHWM_kB": 5765436,
+            "parent_Pss_kB": 4918761,
+            "aggregate_RSS_kB": 10732512,
+            "aggregate_PSS_kB": 7947291,
+            "child_VmRSS_kB": 5652768,
+            "child_VmHWM_kB": 5670756,
+            "child_Pss_kB": 4215122
+          },
+          "output_bytes": 295,
+          "status_matches": true
+        },
+        {
+          "label": "workspace-untouched",
+          "kind": "agent:wsNew",
+          "out": "39-workspace-untouched.out",
+          "err": "39-workspace-untouched.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "workspace",
+            "new",
+            "untouched",
+            "--base",
+            "head"
+          ],
+          "exit": 0,
+          "expected_result": true,
+          "seconds": 37.733,
+          "memory_kB": {
+            "child_VmRSS_kB": 6212196,
+            "child_VmHWM_kB": 6213876,
+            "child_Pss_kB": 4848922,
+            "parent_VmRSS_kB": 6396164,
+            "parent_VmHWM_kB": 6399324,
+            "parent_Pss_kB": 6394013,
+            "aggregate_RSS_kB": 11391660,
+            "aggregate_PSS_kB": 10076447
+          },
+          "output_bytes": 360,
+          "status_matches": true
+        },
+        {
+          "label": "land-untouched",
+          "kind": "agent:land",
+          "out": "40-land-untouched.out",
+          "err": "40-land-untouched.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "land",
+            "untouched",
+            "--json"
+          ],
+          "exit": 0,
+          "expected_result": true,
+          "seconds": 40.33,
+          "memory_kB": {
+            "parent_VmRSS_kB": 5086424,
+            "parent_VmHWM_kB": 6399324,
+            "parent_Pss_kB": 5029684,
+            "aggregate_RSS_kB": 10352480,
+            "aggregate_PSS_kB": 7452781,
+            "child_VmRSS_kB": 5488480,
+            "child_VmHWM_kB": 5490276,
+            "child_Pss_kB": 4039695
+          },
+          "output_bytes": 401,
+          "status_matches": true
+        },
+        {
+          "label": "workspace-fix",
+          "kind": "agent:wsNew",
+          "out": "41-workspace-fix.out",
+          "err": "41-workspace-fix.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "workspace",
+            "new",
+            "fix",
+            "--base",
+            "head"
+          ],
+          "exit": 0,
+          "expected_result": true,
+          "seconds": 17.679,
+          "memory_kB": {
+            "parent_VmRSS_kB": 5414524,
+            "parent_VmHWM_kB": 6399324,
+            "parent_Pss_kB": 5418200,
+            "aggregate_RSS_kB": 5414524,
+            "aggregate_PSS_kB": 5418200
+          },
+          "output_bytes": 322,
+          "status_matches": true
+        },
+        {
+          "label": "resolve",
+          "kind": "agent:resolve",
+          "out": "42-resolve.out",
+          "err": "42-resolve.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "resolve",
+            "F2830325",
+            "L16898",
+            "--workspace",
+            "fix",
+            "--json"
+          ],
+          "exit": 0,
+          "expected_result": true,
+          "seconds": 60.567,
+          "memory_kB": {
+            "parent_VmRSS_kB": 5142108,
+            "parent_VmHWM_kB": 6399324,
+            "parent_Pss_kB": 5123768,
+            "aggregate_RSS_kB": 11242100,
+            "aggregate_PSS_kB": 8780660,
+            "child_VmRSS_kB": 6289720,
+            "child_VmHWM_kB": 6291024,
+            "child_Pss_kB": 5059552
+          },
+          "output_bytes": 451,
+          "status_matches": true
+        },
+        {
+          "label": "conflicts-resolved",
+          "kind": "agent:conflicts",
+          "out": "43-conflicts-resolved.out",
+          "err": "43-conflicts-resolved.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "conflicts",
+            "--json"
+          ],
+          "exit": 0,
+          "expected_result": true,
+          "seconds": 18.737,
+          "memory_kB": {
+            "parent_VmRSS_kB": 5075192,
+            "parent_VmHWM_kB": 6399324,
+            "parent_Pss_kB": 4913569,
+            "aggregate_RSS_kB": 10742200,
+            "aggregate_PSS_kB": 7940500,
+            "child_VmRSS_kB": 5668556,
+            "child_VmHWM_kB": 5670152,
+            "child_Pss_kB": 4212206
+          },
+          "output_bytes": 188,
+          "status_matches": true
+        },
+        {
+          "label": "workspace-rm",
+          "kind": "agent:wsRm",
+          "out": "44-workspace-rm.out",
+          "err": "44-workspace-rm.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "workspace",
+            "rm",
+            "right",
+            "--json"
+          ],
+          "exit": 0,
+          "expected_result": true,
+          "seconds": 6.266,
+          "memory_kB": {
+            "parent_VmRSS_kB": 5037324,
+            "parent_VmHWM_kB": 6399324,
+            "parent_Pss_kB": 5017136,
+            "aggregate_RSS_kB": 10959916,
+            "aggregate_PSS_kB": 6024013,
+            "child_VmRSS_kB": 5923448,
+            "child_VmHWM_kB": 5924216,
+            "child_Pss_kB": 3455928
+          },
+          "output_bytes": 41,
+          "status_matches": true
+        },
+        {
+          "label": "pull-full",
+          "kind": "pull",
+          "out": "45-pull-full.out",
+          "err": "45-pull-full.err",
+          "client": "current",
+          "expected": 200,
+          "target": "/api/v1/read",
+          "http_status": 200,
+          "expected_result": true,
+          "seconds": 3.798,
+          "memory_kB": {
+            "parent_VmRSS_kB": 5766524,
+            "parent_VmHWM_kB": 6399324,
+            "parent_Pss_kB": 5764373,
+            "aggregate_RSS_kB": 5766524,
+            "aggregate_PSS_kB": 5764373
+          },
+          "output_bytes": 291384879,
+          "status_matches": true
+        },
+        {
+          "label": "headck",
+          "kind": "http:headck",
+          "out": "46-headck.out",
+          "err": "46-headck.err",
+          "client": "current",
+          "expected": 200,
+          "target": "/api/headck",
+          "http_status": 200,
+          "expected_result": true,
+          "seconds": 3.96,
+          "memory_kB": {
+            "parent_VmRSS_kB": 5766480,
+            "parent_VmHWM_kB": 6399324,
+            "parent_Pss_kB": 5765205,
+            "aggregate_RSS_kB": 5766480,
+            "aggregate_PSS_kB": 5765205
+          },
+          "output_bytes": 46495932,
+          "status_matches": true
+        },
+        {
+          "label": "headck-stream",
+          "kind": "http:headck-stream",
+          "out": "47-headck-stream.out",
+          "err": "47-headck-stream.err",
+          "client": "current",
+          "expected": 200,
+          "target": "/api/headck?stream",
+          "http_status": 200,
+          "expected_result": true,
+          "seconds": 0.436,
+          "memory_kB": {
+            "parent_VmRSS_kB": 5413112,
+            "parent_VmHWM_kB": 6399324,
+            "parent_Pss_kB": 5410961,
+            "aggregate_RSS_kB": 5413112,
+            "aggregate_PSS_kB": 5410961
+          },
+          "output_bytes": 44494143,
+          "status_matches": true
+        },
+        {
+          "label": "histories-path",
+          "kind": "http:histories-path",
+          "out": "48-histories-path.out",
+          "err": "48-histories-path.err",
+          "client": "current",
+          "expected": 200,
+          "target": "/api/forge/histories-path",
+          "http_status": 200,
+          "expected_result": true,
+          "seconds": 2.072,
+          "memory_kB": {
+            "parent_VmRSS_kB": 5241352,
+            "parent_VmHWM_kB": 6399324,
+            "parent_Pss_kB": 5239201,
+            "aggregate_RSS_kB": 5241352,
+            "aggregate_PSS_kB": 5239201
+          },
+          "output_bytes": 517869,
+          "status_matches": true
+        },
+        {
+          "label": "file-at",
+          "kind": "http:file-at",
+          "out": "49-file-at.out",
+          "err": "49-file-at.err",
+          "client": "current",
+          "expected": 200,
+          "target": "/api/forge/file-at/16901/2830325?from=0&to=5",
+          "http_status": 200,
+          "expected_result": true,
+          "seconds": 3.192,
+          "memory_kB": {
+            "parent_VmRSS_kB": 5452712,
+            "parent_VmHWM_kB": 6399324,
+            "parent_Pss_kB": 5449669,
+            "aggregate_RSS_kB": 5452712,
+            "aggregate_PSS_kB": 5449669
+          },
+          "output_bytes": 355,
+          "status_matches": true
+        },
+        {
+          "label": "unknown-route",
+          "kind": "http:refusal",
+          "out": "50-unknown-route.out",
+          "err": "50-unknown-route.err",
+          "client": "current",
+          "expected": 404,
+          "target": "/api/forge/c27-no-such-query",
+          "http_status": 404,
+          "expected_result": true,
+          "seconds": 0.001,
+          "memory_kB": {
+            "parent_VmRSS_kB": 5323808,
+            "parent_VmHWM_kB": 6399324,
+            "parent_Pss_kB": 5321657,
+            "aggregate_RSS_kB": 5323808,
+            "aggregate_PSS_kB": 5321657
+          },
+          "output_bytes": 20,
+          "status_matches": true
+        }
+      ],
+      "passed": false,
+      "boot_seconds": 133.0,
+      "boot_memory_kB": {
+        "parent_VmRSS_kB": 4672236,
+        "parent_VmHWM_kB": 4740620,
+        "parent_Pss_kB": 4670211,
+        "aggregate_RSS_kB": 4672236,
+        "aggregate_PSS_kB": 4670211
+      },
+      "edit": "3rdparty/base64/README.md",
+      "conflict_identity_source": "successful conflicts reply",
+      "snapshotU_disjoint_preserved": true,
+      "pull_exact_store": true,
+      "final_memory_kB": {
+        "VmHWM": 6399324,
+        "VmRSS": 5323808
+      },
+      "peak_memory_kB": {
+        "parent_VmRSS_kB": 6396164,
+        "parent_VmHWM_kB": 6399324,
+        "parent_Pss_kB": 6394013,
+        "aggregate_RSS_kB": 17595216,
+        "aggregate_PSS_kB": 13085257,
+        "child_VmRSS_kB": 12964080,
+        "child_VmHWM_kB": 12964080,
+        "child_Pss_kB": 10736346
+      }
+    },
+    "footprint": {
+      "head": "1203",
+      "mode": "footprint",
+      "url": "http://127.0.0.1:54873",
+      "serve_args": [
+        "serve",
+        "--hot",
+        "--plan-pool",
+        "1",
+        "--port",
+        "54873",
+        "--footprint"
+      ],
+      "fixture": "/data/home/kirancodes/c27s4/cove",
+      "flags_cache": "/data/home/kirancodes/Documents/code/mochi-ws/ws/s4p0-snap-fresh/.lake/default-ready/head1049/original-prefix-flags",
+      "binaries": {
+        "mochi": "4fc59af22633c96afc06fded41676603aa59cb4a1dc046b5bf09cb261dc80d59",
+        "mochi-legacy": "f78212ae57b850938f4a525dd20b34fe75793e09fd64cdeda96a619b8d3790c3",
+        "mochid": "270abfbd5bae6bd9ae6f8f549e4545f0b4fddf33afe614be6e721f9cf493d644"
+      },
+      "requests": [
+        {
+          "label": "api",
+          "kind": "http:usage",
+          "out": "00-api.out",
+          "err": "00-api.err",
+          "client": "current",
+          "expected": 200,
+          "target": "/api",
+          "http_status": 200,
+          "expected_result": true,
+          "seconds": 0.004,
+          "memory_kB": {
+            "parent_VmRSS_kB": 665440,
+            "parent_VmHWM_kB": 768712,
+            "parent_Pss_kB": 663310,
+            "aggregate_RSS_kB": 665440,
+            "aggregate_PSS_kB": 663310
+          },
+          "output_bytes": 198,
+          "status_matches": true
+        },
+        {
+          "label": "workspace-new",
+          "kind": "agent:wsNew",
+          "out": "01-workspace-new.out",
+          "err": "01-workspace-new.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "workspace",
+            "new",
+            "bench",
+            "--base",
+            "head"
+          ],
+          "exit": 0,
+          "expected_result": true,
+          "seconds": 5.675,
+          "memory_kB": {
+            "parent_VmRSS_kB": 854004,
+            "parent_VmHWM_kB": 855980,
+            "parent_Pss_kB": 851870,
+            "child_VmRSS_kB": 609880,
+            "child_VmHWM_kB": 610836,
+            "child_Pss_kB": 414816,
+            "aggregate_RSS_kB": 1275156,
+            "aggregate_PSS_kB": 882893
+          },
+          "output_bytes": 58,
+          "status_matches": true
+        },
+        {
+          "label": "status-before-legacy",
+          "kind": "agent:status",
+          "out": "02-status-before-legacy.out",
+          "err": "02-status-before-legacy.err",
+          "client": "legacy-f782",
+          "expected": 0,
+          "args": [
+            "workspace",
+            "status",
+            "bench"
+          ],
+          "exit": 0,
+          "expected_result": true,
+          "seconds": 9.64,
+          "memory_kB": {
+            "parent_VmRSS_kB": 839952,
+            "parent_VmHWM_kB": 855980,
+            "parent_Pss_kB": 818686,
+            "aggregate_RSS_kB": 1558020,
+            "aggregate_PSS_kB": 1136332,
+            "child_VmRSS_kB": 719948,
+            "child_VmHWM_kB": 721812,
+            "child_Pss_kB": 509661
+          },
+          "output_bytes": 55,
+          "status_matches": true
+        },
+        {
+          "label": "status-before-compact",
+          "kind": "agent:status",
+          "out": "03-status-before-compact.out",
+          "err": "03-status-before-compact.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "workspace",
+            "status",
+            "bench"
+          ],
+          "exit": 0,
+          "expected_result": true,
+          "seconds": 0.515,
+          "memory_kB": {
+            "parent_VmRSS_kB": 776984,
+            "parent_VmHWM_kB": 855980,
+            "parent_Pss_kB": 774850,
+            "aggregate_RSS_kB": 776984,
+            "aggregate_PSS_kB": 774850
+          },
+          "output_bytes": 55,
+          "status_matches": true
+        },
+        {
+          "label": "workspace-stale",
+          "kind": "agent:wsNew",
+          "out": "04-workspace-stale.out",
+          "err": "04-workspace-stale.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "workspace",
+            "new",
+            "stale",
+            "--base",
+            "head"
+          ],
+          "exit": 0,
+          "expected_result": true,
+          "seconds": 4.478,
+          "memory_kB": {
+            "parent_VmRSS_kB": 858524,
+            "parent_VmHWM_kB": 858524,
+            "parent_Pss_kB": 856225,
+            "aggregate_RSS_kB": 1423980,
+            "aggregate_PSS_kB": 953164,
+            "child_VmRSS_kB": 647056,
+            "child_VmHWM_kB": 647056,
+            "child_Pss_kB": 413227
+          },
+          "output_bytes": 58,
+          "status_matches": true
+        },
+        {
+          "label": "land-1",
+          "kind": "agent:land",
+          "out": "05-land-1.out",
+          "err": "05-land-1.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "land",
+            "--agent",
+            "c27-full-bench",
+            "--intent",
+            "Cove comparison 1",
+            "bench"
+          ],
+          "exit": 0,
+          "expected_result": true,
+          "seconds": 23.963,
+          "memory_kB": {
+            "parent_VmRSS_kB": 866160,
+            "parent_VmHWM_kB": 879108,
+            "parent_Pss_kB": 864025,
+            "aggregate_RSS_kB": 2226748,
+            "aggregate_PSS_kB": 1817597,
+            "child_VmRSS_kB": 1451220,
+            "child_VmHWM_kB": 1454276,
+            "child_Pss_kB": 1247168
+          },
+          "output_bytes": 56,
+          "status_matches": true
+        },
+        {
+          "label": "status-after-1-legacy",
+          "kind": "agent:status",
+          "out": "06-status-after-1-legacy.out",
+          "err": "06-status-after-1-legacy.err",
+          "client": "legacy-f782",
+          "expected": 0,
+          "args": [
+            "workspace",
+            "status",
+            "bench"
+          ],
+          "exit": 0,
+          "expected_result": true,
+          "seconds": 13.413,
+          "memory_kB": {
+            "parent_VmRSS_kB": 864404,
+            "parent_VmHWM_kB": 879108,
+            "parent_Pss_kB": 862270,
+            "aggregate_RSS_kB": 1606328,
+            "aggregate_PSS_kB": 1164121,
+            "child_VmRSS_kB": 743288,
+            "child_VmHWM_kB": 743288,
+            "child_Pss_kB": 522502
+          },
+          "output_bytes": 55,
+          "status_matches": true
+        },
+        {
+          "label": "status-after-1-compact",
+          "kind": "agent:status",
+          "out": "07-status-after-1-compact.out",
+          "err": "07-status-after-1-compact.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "workspace",
+            "status",
+            "bench"
+          ],
+          "exit": 0,
+          "expected_result": true,
+          "seconds": 1.467,
+          "memory_kB": {
+            "parent_VmRSS_kB": 823512,
+            "parent_VmHWM_kB": 879108,
+            "parent_Pss_kB": 821377,
+            "aggregate_RSS_kB": 823512,
+            "aggregate_PSS_kB": 821377
+          },
+          "output_bytes": 55,
+          "status_matches": true
+        },
+        {
+          "label": "land-2",
+          "kind": "agent:land",
+          "out": "08-land-2.out",
+          "err": "08-land-2.err",
+          "client": "legacy-f782",
+          "expected": 0,
+          "args": [
+            "land",
+            "--agent",
+            "c27-full-bench",
+            "--intent",
+            "Cove comparison 2",
+            "bench"
+          ],
+          "exit": 0,
+          "expected_result": true,
+          "seconds": 23.051,
+          "memory_kB": {
+            "parent_VmRSS_kB": 906168,
+            "parent_VmHWM_kB": 909884,
+            "parent_Pss_kB": 904032,
+            "aggregate_RSS_kB": 2334160,
+            "aggregate_PSS_kB": 1910705,
+            "child_VmRSS_kB": 1465984,
+            "child_VmHWM_kB": 1465984,
+            "child_Pss_kB": 1254780
+          },
+          "output_bytes": 56,
+          "status_matches": true
+        },
+        {
+          "label": "status-after-2-legacy",
+          "kind": "agent:status",
+          "out": "09-status-after-2-legacy.out",
+          "err": "09-status-after-2-legacy.err",
+          "client": "legacy-f782",
+          "expected": 0,
+          "args": [
+            "workspace",
+            "status",
+            "bench"
+          ],
+          "exit": 0,
+          "expected_result": true,
+          "seconds": 9.823,
+          "memory_kB": {
+            "parent_VmRSS_kB": 884588,
+            "parent_VmHWM_kB": 909884,
+            "parent_Pss_kB": 882453,
+            "aggregate_RSS_kB": 1633512,
+            "aggregate_PSS_kB": 1185529,
+            "child_VmRSS_kB": 750152,
+            "child_VmHWM_kB": 750312,
+            "child_Pss_kB": 526716
+          },
+          "output_bytes": 55,
+          "status_matches": true
+        },
+        {
+          "label": "status-after-2-compact",
+          "kind": "agent:status",
+          "out": "10-status-after-2-compact.out",
+          "err": "10-status-after-2-compact.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "workspace",
+            "status",
+            "bench"
+          ],
+          "exit": 0,
+          "expected_result": true,
+          "seconds": 0.766,
+          "memory_kB": {
+            "parent_VmRSS_kB": 845188,
+            "parent_VmHWM_kB": 909884,
+            "parent_Pss_kB": 843052,
+            "aggregate_RSS_kB": 845188,
+            "aggregate_PSS_kB": 843052
+          },
+          "output_bytes": 55,
+          "status_matches": true
+        },
+        {
+          "label": "workspace-after",
+          "kind": "agent:wsNew",
+          "out": "11-workspace-after.out",
+          "err": "11-workspace-after.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "workspace",
+            "new",
+            "after",
+            "--base",
+            "head"
+          ],
+          "exit": 0,
+          "expected_result": true,
+          "seconds": 3.427,
+          "memory_kB": {
+            "parent_VmRSS_kB": 908772,
+            "parent_VmHWM_kB": 910032,
+            "parent_Pss_kB": 906636,
+            "child_VmRSS_kB": 649540,
+            "child_VmHWM_kB": 649540,
+            "child_Pss_kB": 391405,
+            "aggregate_RSS_kB": 1494728,
+            "aggregate_PSS_kB": 977295
+          },
+          "output_bytes": 58,
+          "status_matches": true
+        },
+        {
+          "label": "workspace-after-legacy",
+          "kind": "agent:wsNew",
+          "out": "12-workspace-after-legacy.out",
+          "err": "12-workspace-after-legacy.err",
+          "client": "legacy-f782",
+          "expected": 0,
+          "args": [
+            "workspace",
+            "new",
+            "after-legacy",
+            "--base",
+            "head"
+          ],
+          "exit": 0,
+          "expected_result": true,
+          "seconds": 3.321,
+          "memory_kB": {
+            "parent_VmRSS_kB": 927204,
+            "parent_VmHWM_kB": 958392,
+            "parent_Pss_kB": 925068,
+            "aggregate_RSS_kB": 1650836,
+            "aggregate_PSS_kB": 1038391,
+            "child_VmRSS_kB": 742064,
+            "child_VmHWM_kB": 742064,
+            "child_Pss_kB": 436329
+          },
+          "output_bytes": 72,
+          "status_matches": true
+        },
+        {
+          "label": "refresh-local",
+          "kind": "agent:refresh",
+          "out": "13-refresh-local.out",
+          "err": "13-refresh-local.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "refresh",
+            "stale",
+            "--json"
+          ],
+          "exit": 0,
+          "expected_result": true,
+          "seconds": 95.785,
+          "memory_kB": {
+            "parent_VmRSS_kB": 927952,
+            "parent_VmHWM_kB": 958392,
+            "parent_Pss_kB": 799880,
+            "aggregate_RSS_kB": 4070224,
+            "aggregate_PSS_kB": 3476934,
+            "child_VmRSS_kB": 3210596,
+            "child_VmHWM_kB": 3214200,
+            "child_Pss_kB": 2914474
+          },
+          "output_bytes": 151,
+          "status_matches": true
+        },
+        {
+          "label": "conflicts-clean",
+          "kind": "agent:conflicts",
+          "out": "14-conflicts-clean.out",
+          "err": "14-conflicts-clean.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "conflicts",
+            "--json"
+          ],
+          "exit": 1,
+          "expected_result": false,
+          "seconds": 600.212,
+          "memory_kB": {
+            "parent_VmRSS_kB": 768324,
+            "parent_VmHWM_kB": 958392,
+            "parent_Pss_kB": 505325,
+            "child_VmRSS_kB": 3043920,
+            "child_VmHWM_kB": 3045580,
+            "child_Pss_kB": 2782054,
+            "aggregate_RSS_kB": 3811324,
+            "aggregate_PSS_kB": 3286482
+          },
+          "output_bytes": 0,
+          "status_matches": false,
+          "cap_refusal": "exceeded the server's time cap"
+        },
+        {
+          "label": "obligations",
+          "kind": "agent:obligations",
+          "out": "15-obligations.out",
+          "err": "15-obligations.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "obligations",
+            "--json"
+          ],
+          "exit": 0,
+          "expected_result": true,
+          "seconds": 4.478,
+          "memory_kB": {
+            "parent_VmRSS_kB": 477788,
+            "parent_VmHWM_kB": 958392,
+            "parent_Pss_kB": 475628,
+            "aggregate_RSS_kB": 1667132,
+            "aggregate_PSS_kB": 1197543,
+            "child_VmRSS_kB": 1189420,
+            "child_VmHWM_kB": 1191076,
+            "child_Pss_kB": 958291
+          },
+          "output_bytes": 53,
+          "status_matches": true
+        },
+        {
+          "label": "claim-unknown",
+          "kind": "agent:claim",
+          "out": "16-claim-unknown.out",
+          "err": "16-claim-unknown.err",
+          "client": "current",
+          "expected": 1,
+          "args": [
+            "claim",
+            "c27-nonexistent",
+            "--workspace",
+            "bench",
+            "--json"
+          ],
+          "exit": 1,
+          "expected_result": true,
+          "seconds": 1.996,
+          "memory_kB": {
+            "parent_VmRSS_kB": 477988,
+            "parent_VmHWM_kB": 958392,
+            "parent_Pss_kB": 474908,
+            "child_VmRSS_kB": 1325232,
+            "child_VmHWM_kB": 1325232,
+            "child_Pss_kB": 1093655,
+            "aggregate_RSS_kB": 1802744,
+            "aggregate_PSS_kB": 1333971
+          },
+          "output_bytes": 91,
+          "status_matches": true
+        },
+        {
+          "label": "release-unknown",
+          "kind": "agent:release",
+          "out": "17-release-unknown.out",
+          "err": "17-release-unknown.err",
+          "client": "current",
+          "expected": 1,
+          "args": [
+            "release",
+            "c27-nonexistent",
+            "--workspace",
+            "bench",
+            "--json"
+          ],
+          "exit": 1,
+          "expected_result": true,
+          "seconds": 2.345,
+          "memory_kB": {
+            "parent_VmRSS_kB": 477108,
+            "parent_VmHWM_kB": 958392,
+            "parent_Pss_kB": 474908,
+            "child_VmRSS_kB": 1321588,
+            "child_VmHWM_kB": 1321588,
+            "child_Pss_kB": 1088207,
+            "aggregate_RSS_kB": 1798696,
+            "aggregate_PSS_kB": 1326885
+          },
+          "output_bytes": 91,
+          "status_matches": true
+        },
+        {
+          "label": "search-blame",
+          "kind": "search",
+          "out": "18-search-blame.out",
+          "err": "18-search-blame.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "search",
+            "blame",
+            "3rdparty/base64/README.md"
+          ],
+          "exit": 1,
+          "expected_result": false,
+          "seconds": 30.064,
+          "memory_kB": {
+            "parent_VmRSS_kB": 477140,
+            "parent_VmHWM_kB": 958392,
+            "parent_Pss_kB": 247479,
+            "aggregate_RSS_kB": 2139300,
+            "aggregate_PSS_kB": 1682318,
+            "child_VmRSS_kB": 1662220,
+            "child_VmHWM_kB": 1664688,
+            "child_Pss_kB": 1434839
+          },
+          "output_bytes": 0,
+          "status_matches": false,
+          "cap_refusal": "the read took too long"
+        },
+        {
+          "label": "forge-changes",
+          "kind": "forge:changes",
+          "out": "19-forge-changes.out",
+          "err": "19-forge-changes.err",
+          "client": "current",
+          "expected": 200,
+          "target": "/api/forge/changes",
+          "http_status": 503,
+          "expected_result": false,
+          "seconds": 30.007,
+          "memory_kB": {
+            "parent_VmRSS_kB": 478276,
+            "parent_VmHWM_kB": 958392,
+            "parent_Pss_kB": 249123,
+            "child_VmRSS_kB": 3413772,
+            "child_VmHWM_kB": 3418300,
+            "child_Pss_kB": 3200161,
+            "aggregate_RSS_kB": 3889828,
+            "aggregate_PSS_kB": 3448518
+          },
+          "output_bytes": 23,
+          "status_matches": false,
+          "cap_refusal": "the read took too long"
+        },
+        {
+          "label": "forge-files",
+          "kind": "forge:files",
+          "out": "20-forge-files.out",
+          "err": "20-forge-files.err",
+          "client": "current",
+          "expected": 200,
+          "target": "/api/forge/files",
+          "http_status": 503,
+          "expected_result": false,
+          "seconds": 30.008,
+          "memory_kB": {
+            "parent_VmRSS_kB": 476504,
+            "parent_VmHWM_kB": 958392,
+            "parent_Pss_kB": 248892,
+            "child_VmRSS_kB": 4339444,
+            "child_VmHWM_kB": 4343756,
+            "child_Pss_kB": 4113947,
+            "aggregate_RSS_kB": 4815884,
+            "aggregate_PSS_kB": 4362839
+          },
+          "output_bytes": 23,
+          "status_matches": false,
+          "cap_refusal": "the read took too long"
+        },
+        {
+          "label": "forge-conflicts",
+          "kind": "forge:conflicts",
+          "out": "21-forge-conflicts.out",
+          "err": "21-forge-conflicts.err",
+          "client": "current",
+          "expected": 200,
+          "target": "/api/forge/conflicts",
+          "http_status": 503,
+          "expected_result": false,
+          "seconds": 30.041,
+          "memory_kB": {
+            "parent_VmRSS_kB": 477596,
+            "parent_VmHWM_kB": 958392,
+            "parent_Pss_kB": 470633,
+            "child_VmRSS_kB": 5042456,
+            "child_VmHWM_kB": 5046748,
+            "child_Pss_kB": 4818565,
+            "aggregate_RSS_kB": 5518188,
+            "aggregate_PSS_kB": 5066926
+          },
+          "output_bytes": 23,
+          "status_matches": false,
+          "cap_refusal": "the read took too long"
+        },
+        {
+          "label": "forge-blame",
+          "kind": "forge:blame",
+          "out": "22-forge-blame.out",
+          "err": "22-forge-blame.err",
+          "client": "current",
+          "expected": 200,
+          "target": "/api/forge/blame/3rdparty/base64/README.md",
+          "http_status": 503,
+          "expected_result": false,
+          "seconds": 30.005,
+          "memory_kB": {
+            "parent_VmRSS_kB": 476780,
+            "parent_VmHWM_kB": 958392,
+            "parent_Pss_kB": 470641,
+            "child_VmRSS_kB": 1445348,
+            "child_VmHWM_kB": 1452904,
+            "child_Pss_kB": 1222497,
+            "aggregate_RSS_kB": 1921188,
+            "aggregate_PSS_kB": 1474298
+          },
+          "output_bytes": 23,
+          "status_matches": false,
+          "cap_refusal": "the read took too long"
+        },
+        {
+          "label": "forge-bundle",
+          "kind": "forge:bundle",
+          "out": "23-forge-bundle.out",
+          "err": "23-forge-bundle.err",
+          "client": "current",
+          "expected": 200,
+          "target": "/api/forge/bundle",
+          "http_status": 503,
+          "expected_result": false,
+          "seconds": 30.003,
+          "memory_kB": {
+            "parent_VmRSS_kB": 476068,
+            "parent_VmHWM_kB": 958392,
+            "parent_Pss_kB": 254167,
+            "child_VmRSS_kB": 3165448,
+            "child_VmHWM_kB": 3170428,
+            "child_Pss_kB": 2945599,
+            "aggregate_RSS_kB": 3641276,
+            "aggregate_PSS_kB": 3199766
+          },
+          "output_bytes": 23,
+          "status_matches": false,
+          "cap_refusal": "the read took too long"
+        },
+        {
+          "label": "forge-tree",
+          "kind": "forge:tree",
+          "out": "24-forge-tree.out",
+          "err": "24-forge-tree.err",
+          "client": "current",
+          "expected": 200,
+          "target": "/api/forge/tree",
+          "http_status": 503,
+          "expected_result": false,
+          "seconds": 30.007,
+          "memory_kB": {
+            "parent_VmRSS_kB": 476612,
+            "parent_VmHWM_kB": 958392,
+            "parent_Pss_kB": 255015,
+            "child_VmRSS_kB": 4103136,
+            "child_VmHWM_kB": 4107048,
+            "child_Pss_kB": 3883525,
+            "aggregate_RSS_kB": 4579632,
+            "aggregate_PSS_kB": 4138482
+          },
+          "output_bytes": 23,
+          "status_matches": false,
+          "cap_refusal": "the read took too long"
+        },
+        {
+          "label": "forge-history",
+          "kind": "forge:history",
+          "out": "25-forge-history.out",
+          "err": "25-forge-history.err",
+          "client": "current",
+          "expected": 200,
+          "target": "/api/forge/history/3rdparty/base64/README.md",
+          "http_status": 503,
+          "expected_result": false,
+          "seconds": 30.007,
+          "memory_kB": {
+            "parent_VmRSS_kB": 476664,
+            "parent_VmHWM_kB": 958392,
+            "parent_Pss_kB": 255146,
+            "child_VmRSS_kB": 4957200,
+            "child_VmHWM_kB": 4960836,
+            "child_Pss_kB": 4736830,
+            "aggregate_RSS_kB": 5433216,
+            "aggregate_PSS_kB": 4991387
+          },
+          "output_bytes": 23,
+          "status_matches": false,
+          "cap_refusal": "the read took too long"
+        },
+        {
+          "label": "forge-change",
+          "kind": "forge:change",
+          "out": "26-forge-change.out",
+          "err": "26-forge-change.err",
+          "client": "current",
+          "expected": 200,
+          "target": "/api/forge/change/1",
+          "http_status": 503,
+          "expected_result": false,
+          "seconds": 30.005,
+          "memory_kB": {
+            "parent_VmRSS_kB": 476780,
+            "parent_VmHWM_kB": 958392,
+            "parent_Pss_kB": 252958,
+            "child_VmRSS_kB": 1486996,
+            "child_VmHWM_kB": 1491536,
+            "child_Pss_kB": 1264605,
+            "aggregate_RSS_kB": 1963416,
+            "aggregate_PSS_kB": 1517447
+          },
+          "output_bytes": 23,
+          "status_matches": false,
+          "cap_refusal": "the read took too long"
+        },
+        {
+          "label": "forge-search",
+          "kind": "forge:search",
+          "out": "27-forge-search.out",
+          "err": "27-forge-search.err",
+          "client": "current",
+          "expected": 200,
+          "target": "/api/forge/search/C27",
+          "http_status": 503,
+          "expected_result": false,
+          "seconds": 30.005,
+          "memory_kB": {
+            "parent_VmRSS_kB": 477284,
+            "parent_VmHWM_kB": 958392,
+            "parent_Pss_kB": 254378,
+            "child_VmRSS_kB": 3312176,
+            "child_VmHWM_kB": 3316360,
+            "child_Pss_kB": 3110765,
+            "aggregate_RSS_kB": 3788208,
+            "aggregate_PSS_kB": 3365139
+          },
+          "output_bytes": 23,
+          "status_matches": false,
+          "cap_refusal": "the read took too long"
+        },
+        {
+          "label": "forge-histories",
+          "kind": "forge:histories",
+          "out": "28-forge-histories.out",
+          "err": "28-forge-histories.err",
+          "client": "current",
+          "expected": 200,
+          "target": "/api/forge/histories",
+          "http_status": 503,
+          "expected_result": false,
+          "seconds": 30.022,
+          "memory_kB": {
+            "parent_VmRSS_kB": 476480,
+            "parent_VmHWM_kB": 958392,
+            "parent_Pss_kB": 255236,
+            "child_VmRSS_kB": 4202924,
+            "child_VmHWM_kB": 4206000,
+            "child_Pss_kB": 3984091,
+            "aggregate_RSS_kB": 4679168,
+            "aggregate_PSS_kB": 4238759
+          },
+          "output_bytes": 23,
+          "status_matches": false,
+          "cap_refusal": "the read took too long"
+        },
+        {
+          "label": "forge-raw",
+          "kind": "forge:raw",
+          "out": "29-forge-raw.out",
+          "err": "29-forge-raw.err",
+          "client": "current",
+          "expected": 200,
+          "target": "/api/forge/raw/3rdparty/base64/README.md",
+          "http_status": 503,
+          "expected_result": false,
+          "seconds": 30.006,
+          "memory_kB": {
+            "parent_VmRSS_kB": 476964,
+            "parent_VmHWM_kB": 958392,
+            "parent_Pss_kB": 471141,
+            "child_VmRSS_kB": 5090524,
+            "child_VmHWM_kB": 5095508,
+            "child_Pss_kB": 4870041,
+            "aggregate_RSS_kB": 5566780,
+            "aggregate_PSS_kB": 5124814
+          },
+          "output_bytes": 23,
+          "status_matches": false,
+          "cap_refusal": "the read took too long"
+        },
+        {
+          "label": "forge-raws",
+          "kind": "forge:raws",
+          "out": "30-forge-raws.out",
+          "err": "30-forge-raws.err",
+          "client": "current",
+          "expected": 200,
+          "target": "/api/forge/raws",
+          "http_status": 503,
+          "expected_result": false,
+          "seconds": 30.019,
+          "memory_kB": {
+            "parent_VmRSS_kB": 477096,
+            "parent_VmHWM_kB": 958392,
+            "parent_Pss_kB": 252930,
+            "child_VmRSS_kB": 1499856,
+            "child_VmHWM_kB": 1505324,
+            "child_Pss_kB": 1276765,
+            "aggregate_RSS_kB": 1976384,
+            "aggregate_PSS_kB": 1529431
+          },
+          "output_bytes": 23,
+          "status_matches": false,
+          "cap_refusal": "the read took too long"
+        },
+        {
+          "label": "cli-log",
+          "kind": "http:cli-log",
+          "out": "31-cli-log.out",
+          "err": "31-cli-log.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "log",
+            "-n",
+            "4"
+          ],
+          "exit": 1,
+          "expected_result": false,
+          "seconds": 30.186,
+          "memory_kB": {
+            "parent_VmRSS_kB": 476636,
+            "parent_VmHWM_kB": 958392,
+            "parent_Pss_kB": 254830,
+            "child_VmRSS_kB": 3276888,
+            "child_VmHWM_kB": 3279388,
+            "child_Pss_kB": 3063645,
+            "aggregate_RSS_kB": 3753464,
+            "aggregate_PSS_kB": 3318475
+          },
+          "output_bytes": 0,
+          "status_matches": false,
+          "cap_refusal": "the read took too long"
+        },
+        {
+          "label": "cli-show-change",
+          "kind": "http:cli-show-change",
+          "out": "32-cli-show-change.out",
+          "err": "32-cli-show-change.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "show",
+            "1"
+          ],
+          "exit": 1,
+          "expected_result": false,
+          "seconds": 30.176,
+          "memory_kB": {
+            "parent_VmRSS_kB": 476768,
+            "parent_VmHWM_kB": 958392,
+            "parent_Pss_kB": 255136,
+            "child_VmRSS_kB": 4226344,
+            "child_VmHWM_kB": 4230868,
+            "child_Pss_kB": 4006685,
+            "aggregate_RSS_kB": 4703044,
+            "aggregate_PSS_kB": 4261739
+          },
+          "output_bytes": 0,
+          "status_matches": false,
+          "cap_refusal": "the read took too long"
+        },
+        {
+          "label": "cli-show-file",
+          "kind": "http:cli-show-file",
+          "out": "33-cli-show-file.out",
+          "err": "33-cli-show-file.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "show",
+            "3rdparty/base64/README.md"
+          ],
+          "exit": 1,
+          "expected_result": false,
+          "seconds": 30.24,
+          "memory_kB": {
+            "parent_VmRSS_kB": 476940,
+            "parent_VmHWM_kB": 958392,
+            "parent_Pss_kB": 471683,
+            "child_VmRSS_kB": 5084924,
+            "child_VmHWM_kB": 5088360,
+            "child_Pss_kB": 4865363,
+            "aggregate_RSS_kB": 5561744,
+            "aggregate_PSS_kB": 5120558
+          },
+          "output_bytes": 0,
+          "status_matches": false,
+          "cap_refusal": "the read took too long"
+        },
+        {
+          "label": "workspace-left",
+          "kind": "agent:wsNew",
+          "out": "34-workspace-left.out",
+          "err": "34-workspace-left.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "workspace",
+            "new",
+            "left",
+            "--base",
+            "head"
+          ],
+          "exit": 0,
+          "expected_result": true,
+          "seconds": 8.093,
+          "memory_kB": {
+            "parent_VmRSS_kB": 559960,
+            "parent_VmHWM_kB": 958392,
+            "parent_Pss_kB": 334229,
+            "child_VmRSS_kB": 1554880,
+            "child_VmHWM_kB": 1564984,
+            "child_Pss_kB": 1328229,
+            "aggregate_RSS_kB": 2360848,
+            "aggregate_PSS_kB": 1662450
+          },
+          "output_bytes": 56,
+          "status_matches": true
+        },
+        {
+          "label": "workspace-right",
+          "kind": "agent:wsNew",
+          "out": "35-workspace-right.out",
+          "err": "35-workspace-right.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "workspace",
+            "new",
+            "right",
+            "--base",
+            "head"
+          ],
+          "exit": 0,
+          "expected_result": true,
+          "seconds": 5.725,
+          "memory_kB": {
+            "parent_VmRSS_kB": 560736,
+            "parent_VmHWM_kB": 958392,
+            "parent_Pss_kB": 335261,
+            "child_VmRSS_kB": 1553448,
+            "child_VmHWM_kB": 1564984,
+            "child_Pss_kB": 1329129,
+            "aggregate_RSS_kB": 2785804,
+            "aggregate_PSS_kB": 1881169
+          },
+          "output_bytes": 58,
+          "status_matches": true
+        },
+        {
+          "label": "land-left",
+          "kind": "agent:land",
+          "out": "36-land-left.out",
+          "err": "36-land-left.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "land",
+            "left",
+            "--json"
+          ],
+          "exit": 0,
+          "expected_result": true,
+          "seconds": 34.331,
+          "memory_kB": {
+            "parent_VmRSS_kB": 881048,
+            "parent_VmHWM_kB": 958392,
+            "parent_Pss_kB": 627355,
+            "child_VmRSS_kB": 2718272,
+            "child_VmHWM_kB": 2719944,
+            "child_Pss_kB": 2469021,
+            "aggregate_RSS_kB": 3851764,
+            "aggregate_PSS_kB": 3049246
+          },
+          "output_bytes": 396,
+          "status_matches": true
+        },
+        {
+          "label": "land-right-conflict",
+          "kind": "agent:land",
+          "out": "37-land-right-conflict.out",
+          "err": "37-land-right-conflict.err",
+          "client": "current",
+          "expected": 3,
+          "args": [
+            "land",
+            "right",
+            "--json"
+          ],
+          "exit": 3,
+          "expected_result": true,
+          "seconds": 154.106,
+          "memory_kB": {
+            "parent_VmRSS_kB": 929264,
+            "parent_VmHWM_kB": 958392,
+            "parent_Pss_kB": 606338,
+            "child_VmRSS_kB": 5005620,
+            "child_VmHWM_kB": 5008732,
+            "child_Pss_kB": 4702447,
+            "aggregate_RSS_kB": 6547144,
+            "aggregate_PSS_kB": 5635649
+          },
+          "output_bytes": 714,
+          "status_matches": true
+        },
+        {
+          "label": "conflicts-open",
+          "kind": "agent:conflicts",
+          "out": "38-conflicts-open.out",
+          "err": "38-conflicts-open.err",
+          "client": "current",
+          "expected": 4,
+          "args": [
+            "conflicts",
+            "--json"
+          ],
+          "exit": 1,
+          "expected_result": false,
+          "seconds": 999.193,
+          "memory_kB": {
+            "parent_VmRSS_kB": 812364,
+            "parent_VmHWM_kB": 958392,
+            "parent_Pss_kB": 672057,
+            "child_VmRSS_kB": 5387096,
+            "child_VmHWM_kB": 5393104,
+            "child_Pss_kB": 5030715,
+            "aggregate_RSS_kB": 6128072,
+            "aggregate_PSS_kB": 5414123
+          },
+          "output_bytes": 0,
+          "status_matches": false,
+          "cap_refusal": "exceeded the server's time cap"
+        },
+        {
+          "label": "workspace-untouched",
+          "kind": "agent:wsNew",
+          "out": "39-workspace-untouched.out",
+          "err": "39-workspace-untouched.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "workspace",
+            "new",
+            "untouched",
+            "--base",
+            "head"
+          ],
+          "exit": 0,
+          "expected_result": true,
+          "seconds": 136.204,
+          "memory_kB": {
+            "parent_VmRSS_kB": 1938624,
+            "parent_VmHWM_kB": 1945344,
+            "parent_Pss_kB": 1642904,
+            "child_VmRSS_kB": 6666480,
+            "child_VmHWM_kB": 6667756,
+            "child_Pss_kB": 6172693,
+            "aggregate_RSS_kB": 11328392,
+            "aggregate_PSS_kB": 9860009
+          },
+          "output_bytes": 360,
+          "status_matches": true
+        },
+        {
+          "label": "land-untouched",
+          "kind": "agent:land",
+          "out": "40-land-untouched.out",
+          "err": "40-land-untouched.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "land",
+            "untouched",
+            "--json"
+          ],
+          "exit": 0,
+          "expected_result": true,
+          "seconds": 162.968,
+          "memory_kB": {
+            "parent_VmRSS_kB": 958572,
+            "parent_VmHWM_kB": 1945344,
+            "parent_Pss_kB": 571619,
+            "child_VmRSS_kB": 6243736,
+            "child_VmHWM_kB": 6243736,
+            "child_Pss_kB": 5827614,
+            "aggregate_RSS_kB": 8246228,
+            "aggregate_PSS_kB": 6933138
+          },
+          "output_bytes": 401,
+          "status_matches": true
+        },
+        {
+          "label": "workspace-fix",
+          "kind": "agent:wsNew",
+          "out": "41-workspace-fix.out",
+          "err": "41-workspace-fix.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "workspace",
+            "new",
+            "fix",
+            "--base",
+            "head"
+          ],
+          "exit": 0,
+          "expected_result": true,
+          "seconds": 44.866,
+          "memory_kB": {
+            "child_VmRSS_kB": 5272900,
+            "child_VmHWM_kB": 5275600,
+            "child_Pss_kB": 4919511,
+            "parent_VmRSS_kB": 984772,
+            "parent_VmHWM_kB": 1945344,
+            "parent_Pss_kB": 600685,
+            "aggregate_RSS_kB": 7632824,
+            "aggregate_PSS_kB": 6153634
+          },
+          "output_bytes": 322,
+          "status_matches": true
+        },
+        {
+          "label": "resolve",
+          "kind": "agent:resolve",
+          "out": "42-resolve.out",
+          "err": "42-resolve.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "resolve",
+            "F2830325",
+            "L16898",
+            "--workspace",
+            "fix",
+            "--json"
+          ],
+          "exit": 1,
+          "expected_result": false,
+          "seconds": 605.94,
+          "memory_kB": {
+            "parent_VmRSS_kB": 971036,
+            "parent_VmHWM_kB": 1945344,
+            "parent_Pss_kB": 671612,
+            "child_VmRSS_kB": 5892092,
+            "child_VmHWM_kB": 5895056,
+            "child_Pss_kB": 5330359,
+            "aggregate_RSS_kB": 9349996,
+            "aggregate_PSS_kB": 7721581
+          },
+          "output_bytes": 0,
+          "status_matches": false,
+          "cap_refusal": "exceeded the server's time cap"
+        },
+        {
+          "label": "conflicts-resolved",
+          "kind": "agent:conflicts",
+          "out": "43-conflicts-resolved.out",
+          "err": "43-conflicts-resolved.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "conflicts",
+            "--json"
+          ],
+          "exit": 1,
+          "expected_result": false,
+          "seconds": 600.391,
+          "memory_kB": {
+            "parent_VmRSS_kB": 836952,
+            "parent_VmHWM_kB": 1945344,
+            "parent_Pss_kB": 773954,
+            "child_VmRSS_kB": 2602840,
+            "child_VmHWM_kB": 2750816,
+            "child_Pss_kB": 2176558,
+            "aggregate_RSS_kB": 3439792,
+            "aggregate_PSS_kB": 2628020
+          },
+          "output_bytes": 0,
+          "status_matches": false,
+          "cap_refusal": "exceeded the server's time cap"
+        },
+        {
+          "label": "workspace-rm",
+          "kind": "agent:wsRm",
+          "out": "44-workspace-rm.out",
+          "err": "44-workspace-rm.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "workspace",
+            "rm",
+            "right",
+            "--json"
+          ],
+          "exit": 0,
+          "expected_result": true,
+          "seconds": 5.269,
+          "memory_kB": {
+            "parent_VmRSS_kB": 891164,
+            "parent_VmHWM_kB": 1945344,
+            "parent_Pss_kB": 816614,
+            "aggregate_RSS_kB": 2403948,
+            "aggregate_PSS_kB": 1883896,
+            "child_VmRSS_kB": 1520036,
+            "child_VmHWM_kB": 1546008,
+            "child_Pss_kB": 1260603
+          },
+          "output_bytes": 41,
+          "status_matches": true
+        },
+        {
+          "label": "pull-full",
+          "kind": "pull",
+          "out": "45-pull-full.out",
+          "err": "45-pull-full.err",
+          "client": "current",
+          "expected": 200,
+          "target": "/api/v1/read",
+          "http_status": 200,
+          "expected_result": true,
+          "seconds": 3.631,
+          "memory_kB": {
+            "child_VmRSS_kB": 1631820,
+            "child_VmHWM_kB": 1631980,
+            "child_Pss_kB": 1245257,
+            "parent_VmRSS_kB": 1261116,
+            "parent_VmHWM_kB": 1945344,
+            "parent_Pss_kB": 1258982,
+            "aggregate_RSS_kB": 2612536,
+            "aggregate_PSS_kB": 1867005
+          },
+          "output_bytes": 291351833,
+          "status_matches": true
+        },
+        {
+          "label": "headck",
+          "kind": "http:headck",
+          "out": "46-headck.out",
+          "err": "46-headck.err",
+          "client": "current",
+          "expected": 200,
+          "target": "/api/headck",
+          "http_status": 503,
+          "expected_result": false,
+          "seconds": 30.003,
+          "memory_kB": {
+            "parent_VmRSS_kB": 1063560,
+            "parent_VmHWM_kB": 1945344,
+            "parent_Pss_kB": 1060258,
+            "aggregate_RSS_kB": 2788028,
+            "aggregate_PSS_kB": 2016277,
+            "child_VmRSS_kB": 1725620,
+            "child_VmHWM_kB": 1726936,
+            "child_Pss_kB": 1340337
+          },
+          "output_bytes": 23,
+          "status_matches": false,
+          "cap_refusal": "the read took too long"
+        },
+        {
+          "label": "headck-stream",
+          "kind": "http:headck-stream",
+          "out": "47-headck-stream.out",
+          "err": "47-headck-stream.err",
+          "client": "current",
+          "expected": 200,
+          "target": "/api/headck?stream",
+          "http_status": 503,
+          "expected_result": false,
+          "seconds": 30.026,
+          "memory_kB": {
+            "parent_VmRSS_kB": 1063576,
+            "parent_VmHWM_kB": 1945344,
+            "parent_Pss_kB": 677456,
+            "child_VmRSS_kB": 4822872,
+            "child_VmHWM_kB": 4825068,
+            "child_Pss_kB": 4463077,
+            "aggregate_RSS_kB": 5884964,
+            "aggregate_PSS_kB": 5139540
+          },
+          "output_bytes": 23,
+          "status_matches": false,
+          "cap_refusal": "the read took too long"
+        },
+        {
+          "label": "histories-path",
+          "kind": "http:histories-path",
+          "out": "48-histories-path.out",
+          "err": "48-histories-path.err",
+          "client": "current",
+          "expected": 200,
+          "target": "/api/forge/histories-path",
+          "http_status": 503,
+          "expected_result": false,
+          "seconds": 30.009,
+          "memory_kB": {
+            "parent_VmRSS_kB": 1107840,
+            "parent_VmHWM_kB": 1945344,
+            "parent_Pss_kB": 964227,
+            "child_VmRSS_kB": 5693184,
+            "child_VmHWM_kB": 5696332,
+            "child_Pss_kB": 5308785,
+            "aggregate_RSS_kB": 6755716,
+            "aggregate_PSS_kB": 5985732
+          },
+          "output_bytes": 23,
+          "status_matches": false,
+          "cap_refusal": "the read took too long"
+        },
+        {
+          "label": "file-at",
+          "kind": "http:file-at",
+          "out": "49-file-at.out",
+          "err": "49-file-at.err",
+          "client": "current",
+          "expected": 200,
+          "target": "/api/forge/file-at/16900/2830325?from=0&to=5",
+          "http_status": 503,
+          "expected_result": false,
+          "seconds": 30.008,
+          "memory_kB": {
+            "child_VmRSS_kB": 3501844,
+            "child_VmHWM_kB": 3501844,
+            "child_Pss_kB": 3130427,
+            "parent_VmRSS_kB": 825156,
+            "parent_VmHWM_kB": 1945344,
+            "parent_Pss_kB": 439946,
+            "aggregate_RSS_kB": 4327000,
+            "aggregate_PSS_kB": 3570373
+          },
+          "output_bytes": 23,
+          "status_matches": false,
+          "cap_refusal": "the read took too long"
+        },
+        {
+          "label": "unknown-route",
+          "kind": "http:refusal",
+          "out": "50-unknown-route.out",
+          "err": "50-unknown-route.err",
+          "client": "current",
+          "expected": 404,
+          "target": "/api/forge/c27-no-such-query",
+          "http_status": 404,
+          "expected_result": true,
+          "seconds": 0.003,
+          "memory_kB": {
+            "child_VmRSS_kB": 3522660,
+            "child_VmHWM_kB": 3524500,
+            "child_Pss_kB": 3159991,
+            "parent_VmRSS_kB": 779696,
+            "parent_VmHWM_kB": 1945344,
+            "parent_Pss_kB": 394354,
+            "aggregate_RSS_kB": 4302356,
+            "aggregate_PSS_kB": 3554345
+          },
+          "output_bytes": 20,
+          "status_matches": true
+        }
+      ],
+      "passed": false,
+      "boot_seconds": 66.24,
+      "boot_memory_kB": {
+        "parent_VmRSS_kB": 768636,
+        "parent_VmHWM_kB": 768712,
+        "parent_Pss_kB": 766691,
+        "aggregate_RSS_kB": 768636,
+        "aggregate_PSS_kB": 766691
+      },
+      "edit": "3rdparty/base64/README.md",
+      "geometry_source": "checked matching loaded fixture; timed forge-files failure retained",
+      "conflict_identity_source": "forge inode and successful landing reply",
+      "snapshotU_disjoint_preserved": true,
+      "pull_exact_store": true,
+      "final_memory_kB": {
+        "VmHWM": 1945344,
+        "VmRSS": 779516
+      },
+      "peak_memory_kB": {
+        "parent_VmRSS_kB": 1938624,
+        "parent_VmHWM_kB": 1945344,
+        "parent_Pss_kB": 1642904,
+        "aggregate_RSS_kB": 11328392,
+        "aggregate_PSS_kB": 9860009,
+        "child_VmRSS_kB": 6666480,
+        "child_VmHWM_kB": 6667756,
+        "child_Pss_kB": 6172693
+      }
+    }
+  },
+  "source_fix": {
+    "initial_U_change": 1120,
+    "publication_source_change": 1187,
+    "clean_combined_change": 1203,
+    "status_note_change": 1227,
+    "report_workspace_base": 1228,
+    "default": "loaded; --footprint opt-in; --no-mapped escape",
+    "module_changes": [
+      "spec/Mochi/Foot/FlatParent.lean",
+      "spec/Mochi/Foot/UntouchedKeys.lean"
+    ],
+    "old_contracts_unchanged": true,
+    "owned_theorems": 42,
+    "new_publication_theorems": 11,
+    "axioms": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ]
+  },
+  "snapshotU_scope": {
+    "matching_successful_rows": [
+      "api",
+      "workspace-new",
+      "status-before-legacy",
+      "status-before-compact",
+      "workspace-stale",
+      "land-1",
+      "status-after-1-legacy",
+      "status-after-1-compact",
+      "land-2",
+      "status-after-2-legacy",
+      "status-after-2-compact",
+      "workspace-after",
+      "workspace-after-legacy",
+      "refresh-local",
+      "obligations",
+      "workspace-left",
+      "workspace-right",
+      "land-left",
+      "land-right-conflict",
+      "workspace-untouched",
+      "land-untouched",
+      "workspace-fix",
+      "workspace-rm",
+      "unknown-route"
+    ],
+    "different_successful_rows": [
+      "pull-full"
+    ],
+    "U": {
+      "loaded_seconds": 40.33,
+      "mapped_seconds": 162.968,
+      "reply_exact": true,
+      "stderr_exact": true,
+      "loaded_exit": 0,
+      "mapped_exit": 0,
+      "mapped_preserved_disjoint": true
+    },
+    "coordination": {
+      "reason": "Lead explicitly requested board status during full comparison",
+      "utc": "2026-12-14 18:45 UTC",
+      "actions": "Remote board-only workspace s4p0-u-status and landing, no local native build or other Cove job",
+      "disclosure": "This lightweight coordination occurred during mapped tail; retain it with benchmark evidence"
+    }
+  },
+  "jobs": {
+    "loaded": {
+      "exit": 1,
+      "seconds": 640.818
+    },
+    "footprint": {
+      "exit": 1,
+      "seconds": 4253.882
+    }
+  },
+  "gates": {
+    "head1203": {
+      "build_jobs": 1403,
+      "checks": "full/native/default, current remote loaded/mapped, HTTP U, native two certificates, six-prefix carry, 18 publication checks, text0, TCB, board, all11 owned publication axioms standard",
+      "binary_manifest": "/data/home/kirancodes/Documents/code/mochi-ws/ws/s4p0-u-ship-parent/.lake/head1203-gates/sources.json",
+      "PASS": "full/default/current remote x2/UHTTP/native/prefix/FIFO/text0/TCB/board/own11std; inherited full13/inventory1189 and peer equality gates"
+    },
+    "head1189": {
+      "checks": "full/default, five default suites plus four loaded-hot/four mapped-hot, reuse60.832s mismatches0, text0, TCB86/104, board, HTTP U, native/prefix/publication, tiny51x2 with274exactchecks0, unchanged8529oldtheorems/173Spec, standard added axioms",
+      "PASS": "full/native/default; 13 daemon suites; snapshotU HTTP/native; reuse/text0/TCB/board; unchanged statements/Spec; standard added axioms; frozen source"
+    },
+    "reuse_first_attempt": "Occupied port28333; rerun changes only paths/port and keeps all assertions."
+  },
+  "remaining_blockers": [
+    "Mapped conflict listings and explicit resolve reach600s planning cap",
+    "Mapped forge/search/CLI/special checkpoint-history-file reads reach30s soft deadline",
+    "Mapped full parent peak1945344kB exceeds decimal1GB threshold976562.5kB; gates owns persisted head-tree fix",
+    "Successful mapped U162.968s versus loaded40.330s exceeds1.2x performance target",
+    "Legacy status and refresh still slower in this full matrix"
+  ],
+  "causal_input_difference": "file-at targets actual final head: loaded16901 after successful resolve, mapped16900 after refused resolve. All other checked request inputs identical.",
+  "durable_difference": "Explicit mapped resolve was refused with no writes, so final store objects/log and fix base differ; full pull is checked exact against each actual store, not substituted reference bytes."
+}

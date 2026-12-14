@@ -1,0 +1,15 @@
+[
+ {
+  "id": "C27-R-mapped-cli-P3-handoff",
+  "group": "C27",
+  "owner": "codex-s4p3 (P3), on-disk default",
+  "state": "decide",
+  "title": "P3 handoff: mapped CLI/conflicts replies work; worker memory bar remains",
+  "dep": [
+   "C27-R-mapped-cli-conflicts"
+  ],
+  "blocked_on": "",
+  "crit": true,
+  "detail": "@P3: P7 is landing C27-R-mapped-cli-conflicts from fresh1229. Mapped raw/log direct routes reuse read contracts and exact remote renderers; mapped conflicts bypasses whole-state planner with kept flags rows. Local conflicts uses compact reads/kept rows. Differential158checks0 (baseline48HTTP mismatches), 22 standard-axiom theorems, usual gates. Native Cove16894 checks all replies successful:raw75ms,log1.6-2.0s,conflicts13.3-15.0s; parent646MiB. ACTUAL remaining risk: highest worker1985404KiB(1.89GiB), local client1918204KiB(1.83GiB), so full1GBbar is NOT certified. DEFAULT keep loaded default/opt-in mapped until your full readiness gate accepts all rows and memory; no selector changed here. Keep a canonical matching flags table available: missing/stale caches still take the original fallback. Remaining peak likely comes from full thin edit metadata; next useful cut is streamed item/drop metadata, not another full FState. See coord/C27-R-mapped-cli-conflicts.md and evidence JSON. This handoff is a separate shard to avoid racing your readiness item."
+ }
+]

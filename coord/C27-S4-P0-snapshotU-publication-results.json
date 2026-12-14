@@ -421,7 +421,7 @@
   },
   "source_change": 1187,
   "refreshed_head": 1197,
-  "pending_resolution": "L1196",
+  "pending_resolution": null,
   "integration1197": {
     "base": 1197,
     "full_build_jobs": 1395,
@@ -450,5 +450,10 @@
       "LandCheckedShared.checked_compiler"
     ],
     "artifact_root": "/data/home/kirancodes/Documents/code/mochi-ws/ws/s4p0-u-ship-parent/.lake/head1197-gates"
-  }
+  },
+  "clean_combined_change": 1203,
+  "latest_refresh": 1202,
+  "full_comparison": "coord/C27-S4-P0-Cove-1203.json",
+  "full_comparison_passed": false,
+  "snapshotU_full_Cove_passed": true
 }

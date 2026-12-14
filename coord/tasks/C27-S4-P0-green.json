@@ -1,0 +1,273 @@
+[
+ {
+  "id": "C27-S4-P0-green",
+  "group": "C27",
+  "owner": "codex-s4p3",
+  "state": "active",
+  "crit": true,
+  "dep": [
+   "C27-S4-P0-snapshotU-route"
+  ],
+  "title": "Take the full mapped versus loaded Cove comparison to green by cause",
+  "detail": "Lead assignment2026-12-14. Classify64head1203 mismatches, report independent wrong bytes immediately, fix owned causes with unchanged statements/Spec and standard axioms. P7 owns raw/log/conflicts; gates owns persisted head-tree memory term. Count their landings without duplicate work. Loaded default held.",
+  "cause_table": {
+   "baseline_head": 1203,
+   "source_report": "coord/C27-S4-P0-Cove-1203.json",
+   "checks": 9157,
+   "mismatches": 64,
+   "grouped_count": 64,
+   "independent_wrong_bytes_found": 0,
+   "caps": 60,
+   "downstream_bytes_after_refused_resolve": 4,
+   "groups": [
+    {
+     "cause": "mapped-agent-conflicts",
+     "request_kinds": [
+      "agent:conflicts"
+     ],
+     "labels": [
+      "conflicts-clean",
+      "conflicts-open",
+      "conflicts-resolved"
+     ],
+     "mismatches": 9,
+     "owner": "P7",
+     "reply_difference": "Loaded exits0/4/0; mapped exit1,600s planner caps (open999.193s includes pool wait).",
+     "class": "cap refusal, not independently wrong bytes",
+     "differences": [
+      "conflicts-clean/result",
+      "conflicts-clean/out",
+      "conflicts-clean/err",
+      "conflicts-open/result",
+      "conflicts-open/out",
+      "conflicts-open/err",
+      "conflicts-resolved/result",
+      "conflicts-resolved/out",
+      "conflicts-resolved/err"
+     ]
+    },
+    {
+     "cause": "loaded-claim-release",
+     "request_kinds": [
+      "agent:claim",
+      "agent:release"
+     ],
+     "labels": [
+      "claim-unknown",
+      "release-unknown"
+     ],
+     "mismatches": 4,
+     "owner": "P3",
+     "reply_difference": "Loaded exit1 memory cap; mapped exit1 canonical unknown-obligation JSON. Status alone hides failure.",
+     "class": "cap refusal, not independently wrong bytes",
+     "differences": [
+      "claim-unknown/out",
+      "claim-unknown/err",
+      "release-unknown/out",
+      "release-unknown/err"
+     ]
+    },
+    {
+     "cause": "mapped-raw-log",
+     "request_kinds": [
+      "forge:raw",
+      "forge:raws",
+      "http:cli-log",
+      "http:cli-show-change",
+      "http:cli-show-file"
+     ],
+     "labels": [
+      "forge-raw",
+      "forge-raws",
+      "cli-log",
+      "cli-show-change",
+      "cli-show-file"
+     ],
+     "mismatches": 13,
+     "owner": "P7",
+     "reply_difference": "Loaded200/exit0; mapped503/exit1 after30s read deadline.",
+     "class": "cap refusal, not independently wrong bytes",
+     "differences": [
+      "forge-raw/result",
+      "forge-raw/out",
+      "forge-raws/result",
+      "forge-raws/out",
+      "cli-log/result",
+      "cli-log/out",
+      "cli-log/err",
+      "cli-show-change/result",
+      "cli-show-change/out",
+      "cli-show-change/err",
+      "cli-show-file/result",
+      "cli-show-file/out",
+      "cli-show-file/err"
+     ]
+    },
+    {
+     "cause": "mapped-forge-conflicts",
+     "request_kinds": [
+      "forge:conflicts"
+     ],
+     "labels": [
+      "forge-conflicts"
+     ],
+     "mismatches": 2,
+     "owner": "P7",
+     "reply_difference": "Loaded200; mapped503 after30s read deadline.",
+     "class": "cap refusal, not independently wrong bytes",
+     "differences": [
+      "forge-conflicts/result",
+      "forge-conflicts/out"
+     ]
+    },
+    {
+     "cause": "mapped-other-forge-search",
+     "request_kinds": [
+      "forge:blame",
+      "forge:bundle",
+      "forge:change",
+      "forge:changes",
+      "forge:files",
+      "forge:histories",
+      "forge:history",
+      "forge:search",
+      "forge:tree",
+      "search"
+     ],
+     "labels": [
+      "search-blame",
+      "forge-changes",
+      "forge-files",
+      "forge-blame",
+      "forge-bundle",
+      "forge-tree",
+      "forge-history",
+      "forge-change",
+      "forge-search",
+      "forge-histories"
+     ],
+     "mismatches": 21,
+     "owner": "P3",
+     "reply_difference": "Loaded200/exit0; mapped503/exit1 after30s read deadline; compatibility state reload.",
+     "class": "cap refusal, not independently wrong bytes",
+     "differences": [
+      "search-blame/result",
+      "search-blame/out",
+      "search-blame/err",
+      "forge-changes/result",
+      "forge-changes/out",
+      "forge-files/result",
+      "forge-files/out",
+      "forge-blame/result",
+      "forge-blame/out",
+      "forge-bundle/result",
+      "forge-bundle/out",
+      "forge-tree/result",
+      "forge-tree/out",
+      "forge-history/result",
+      "forge-history/out",
+      "forge-change/result",
+      "forge-change/out",
+      "forge-search/result",
+      "forge-search/out",
+      "forge-histories/result",
+      "forge-histories/out"
+     ]
+    },
+    {
+     "cause": "mapped-special-reads",
+     "request_kinds": [
+      "http:file-at",
+      "http:headck",
+      "http:headck-stream",
+      "http:histories-path"
+     ],
+     "labels": [
+      "headck",
+      "headck-stream",
+      "histories-path",
+      "file-at"
+     ],
+     "mismatches": 8,
+     "owner": "P3",
+     "reply_difference": "Loaded200; mapped503 after30s read deadline; specialFootReply compatibility load.",
+     "class": "cap refusal, not independently wrong bytes",
+     "differences": [
+      "headck/result",
+      "headck/out",
+      "headck-stream/result",
+      "headck-stream/out",
+      "histories-path/result",
+      "histories-path/out",
+      "file-at/result",
+      "file-at/out"
+     ]
+    },
+    {
+     "cause": "mapped-explicit-resolve",
+     "request_kinds": [
+      "agent:resolve"
+     ],
+     "labels": [
+      "resolve"
+     ],
+     "mismatches": 3,
+     "owner": "P3",
+     "reply_difference": "Loaded clean16901 in60.567s; mapped605.940s time cap, no writes.",
+     "class": "cap refusal, not independently wrong bytes",
+     "differences": [
+      "resolve/result",
+      "resolve/out",
+      "resolve/err"
+     ]
+    },
+    {
+     "cause": "resolve-downstream",
+     "request_kinds": [
+      "pull"
+     ],
+     "labels": [
+      "pull-full"
+     ],
+     "mismatches": 4,
+     "owner": "P3 via resolve",
+     "reply_difference": "Pull body/store objects/store log/fix base differ after refused resolve; each pull is exact for its actual store.",
+     "class": "downstream bytes after refused mutation",
+     "differences": [
+      "pull-full/out",
+      "fix/.mochi/base",
+      "store/objects",
+      "store/log"
+     ]
+    }
+   ],
+   "durable_prefix": {
+    "objects": {
+     "loaded_bytes": 290454923,
+     "mapped_bytes": 290421933,
+     "identical_prefix_bytes": 290421933,
+     "mapped_is_prefix": true
+    },
+    "log": {
+     "loaded_bytes": 929946,
+     "mapped_bytes": 929890,
+     "identical_prefix_bytes": 929890,
+     "mapped_is_prefix": true
+    }
+   },
+   "U_seconds": {
+    "loaded": 40.33,
+    "mapped": 162.968,
+    "ratio": 4.040862881229853
+   },
+   "ownership": {
+    "P3": "explicit resolve; loaded claim/release; remaining forge/search/special reads; integration and complete comparison",
+    "P7": "raw/log routes, forge conflicts, agent conflicts; count peer landings rather than duplicate",
+    "gates": "persisted head tree and its memory term; no P3 HeadRead/HeadCompact edits"
+   },
+   "default": "loaded until full green and speed/memory bars pass"
+  },
+  "done_when": "Complete fresh-head same-binary51row Cove pair, every expected operation succeeds including genuine unknown-obligation refusals, exact responses/workspaces/stores mismatches0, usual build/runtime/text/TCB/inventory/axiom gates pass, fixes and evidence cleanly landed. Default switch remains withheld until speed/memory bars and lead direction.",
+  "next": "Profile exact pre-resolve Cove prefix and compare mapped vs loaded planning phases; fix resolve cap first. No HeadRead/HeadCompact or P7 raw/log/conflicts implementation edits."
+ }
+]

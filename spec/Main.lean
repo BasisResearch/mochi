@@ -1,5 +1,6 @@
 import Mochi.Remote.ResolveSides
 import Mochi.Remote.WorkspaceDiff
+import Mochi.Foot.ConflictsRead
 import Mochi.Remote.HeadCkW
 import Mochi.Remote.StatusInput
 import Mochi.Remote.StatusRefs
@@ -740,6 +741,19 @@ admission and preserves refresh recovery bytes; its makeA_eq proves that the
 byte-array path and the list-byte fallback apply exactly the same policy. -/
 def agent (cmd : Mochi.Impl.Agent.ACmd) : IO UInt32 := do
   let inp' ← agentInput cmd
+  -- A local loaded reader uses the same exact-prefix table as the daemon.
+  -- Without a matching table, retain the original command and its errors.
+  if let .conflicts json := cmd then
+    let kept ← try pure (some (← IO.FS.readFile ".mochi-flags")) catch _ => pure none
+    if kept.isSome then
+      return ← runStoreA (fun ob lb =>
+        match Mochi.Impl.Fast.FState.loadB ob lb with
+        | .ok st => match Mochi.Forge.Site.tabFor lb.toList st kept with
+          | some rows => (none, (Mochi.Foot.ConflictsRd.finish json
+              (Mochi.Foot.ConflictsRd.acts (Mochi.Foot.Rd.ofState st) rows json)).localActs cmd, [])
+          | none => let (b, m) := Mochi.Remote.ResolveSides.makeA cmd inp' ob lb; (b, m, [])
+        | .error _ => let (b, m) := Mochi.Remote.ResolveSides.makeA cmd inp' ob lb; (b, m, []))
+        (fun co cl => let (b, m) := Mochi.Remote.ResolveSides.make cmd inp' co cl; (b, m, []))
   -- C27-R-client-ux item 1: the store's bytes as byte arrays (`runARWUA_eq`: the
   -- same actions as `runARWU` on their bytes), so a clone is not materialised
   -- as 133 million cons cells before the command is answered
@@ -801,7 +815,14 @@ holds the lock -- and the caller runs `agent` as before. -/
 def agentMapped (cmd : Mochi.Impl.Agent.ACmd) : IO (Option UInt32) := do
   let busy ← storeBusy.get
   let some (ob, lb) ← cleanArrays | return none
-  let some S ← Mochi.Shell.FootRead.snapshot busy ob lb | return none
+  let some tables ← Mochi.Shell.FootRead.tables busy ob lb | return none
+  if let .conflicts json := cmd then
+    let kept ← try pure (some (← IO.FS.readFile ".mochi-flags")) catch _ => pure none
+    if let some rows := Mochi.Foot.ConflictsRd.rowsForMain lb.toList tables.small.main kept then
+      let R := Mochi.Foot.ConflictsRd.preparedReaderFused tables
+      let acts := (Mochi.Foot.ConflictsRd.plan R rows json).localActs cmd
+      return some (codeOf acts (← performAll acts))
+  let S := Mochi.Foot.clientSnap tables (Thunk.mk fun _ => tables.objects.slice 0 tables.objects.size) lb
   let .ok D := S.rd | return none
   -- the same inputs `remoteAgent` reads for `--remote`: status needs the files
   -- and the base only (`StatusInput.status_eq`), not the import graph or the
@@ -835,7 +856,12 @@ def readMapped (cmd : Mochi.Impl.Cli.Cmd) : IO (Option (List Action)) := do
     let .ok D := S.rd | return none
     match cmd with
     | .log => return some (Mochi.Foot.showLogRd D.reads)
-    | .show none p => return some (Mochi.Foot.showRd D.reads p)
+    | .show none p =>
+      -- the head's live files from the table beside the store, so a path is
+      -- resolved to an inode without flattening the head's tree
+      -- (`Foot.showRdTab_eq`); 1.5 GB of the 2.0 GB `show` used to cost
+      let tab ← Mochi.Shell.FootRead.headFiles (← storeBusy.get) ob lb D.reads
+      return some (Mochi.Foot.showRdTab tab D.reads p)
     | _ => return none
   | _ => return none
 
@@ -2063,7 +2089,10 @@ def run (args : List String) : IO UInt32 := do
     unless ← pathExistsR mochiDir do
       if let some url ← workspaceRemote cmd then return ← remoteAgent url cmd showAll
       (← IO.getStderr).putStr "error: no .mochi here (run `mochi init`, or give --remote URL for a remote store)\n"; return 1
-    let code ← match ← (if ← mappedAgent mapFlags then agentMapped cmd else pure none) with
+    let useMapped ← match cmd with
+      | .conflicts _ => mappedLocal mapFlags
+      | _ => mappedAgent mapFlags
+    let code ← match ← (if useMapped then agentMapped cmd else pure none) with
       | some c => pure c
       | none => agent cmd
     if let .wsNew n .. := cmd then

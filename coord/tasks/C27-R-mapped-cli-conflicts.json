@@ -1,0 +1,16 @@
+[
+ {
+  "id": "C27-R-mapped-cli-conflicts",
+  "group": "C27",
+  "owner": "codex-loaded-reads (P7)",
+  "state": "done",
+  "title": "Mapped CLI raw/log routes and conflicts from the kept flags table",
+  "dep": [
+   "C27-S4-P0-default-ready"
+  ],
+  "crit": true,
+  "blocked_on": "",
+  "detail": "Lead assigned2026-12-14; ws p7-mapped-reads from1220, official refresh1223 then1229. Mapped CLI raw/log routes and flags-table conflicts reply, proved equal; local loaded uses kept rows, large local selects compact mapped reader; async mapped deadline, live-file-before-head filtering, folded inode bound, streaming log and empty-flags context. Existing pure statements/spec definitions unchanged. @P3 handoff in C27-R-mapped-cli-P3-handoff; default selector not changed. Absent/stale table retains original fallback and existing TabOK provenance remains explicit.",
+  "evidence": "22 standard-axiom theorems; native/default builds;158 byte-identical loaded/mapped checks0 vsbaseline48HTTPmismatches; Bob27/read-after18checks0; text0/TCB91-110/old8863theorems+173Spec exacttrue. Cove mapped raw0.075s/log1.6-2.0s/conflicts13.3-15.0s, no cap/refusal; parent646MiB, highest worker1985404KiB(1.89GiB); local44.76s/1918204KiB(1.83GiB). Full1GBbar remains open on P3 handoff. Reports coord/C27-R-mapped-cli-conflicts.md and -evidence.json."
+ }
+]

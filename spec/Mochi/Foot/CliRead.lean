@@ -1,0 +1,137 @@
+import Mochi.Remote.CliRead
+import Mochi.Foot.ClientPlan
+
+/-! The binary/text CLI endpoints on the same mapped reads as `showRd` and
+`showLogRd`. Their remote formats differ from the local action renderers. -/
+namespace Mochi.Foot.CliReadRd
+open Mochi Mochi.Impl Mochi.Impl.Cli Mochi.Impl.Fast Mochi.Remote
+open Mochi.Forge
+
+def objects (R : Rd) : List CObj := R.storeOrder.toList.filterMap R.obj
+
+theorem objects_eq {R : Rd} {st : FState} (h : R.Agrees st) :
+    objects R = LogF.objsOf st := by
+  unfold objects LogF.objsOf
+  rw [h.storeOrder, show R.obj = fun i => st.changes[i]? from funext h.obj]
+
+def logText (R : Rd) (n : Nat) : String :=
+  let os := objects R
+  let merges := Std.HashSet.ofList ((os.filter LogF.cIsMerge).map (·.id))
+  let landed := Std.HashSet.ofList R.main.toList
+  String.join (((os.filter fun o => !merges.contains o.id && landed.contains o.id).reverse.take n).map
+    fun o => CliLoaded.objectLine o ++ "\n")
+
+theorem logText_eq {R : Rd} {st : FState} (h : R.Agrees st) (n : Nat) :
+    logText R n = CliLoaded.logText n st := by
+  simp only [logText, CliLoaded.logText, objects_eq h, h.main]
+
+/-- Keep only matching metadata during the first pass; never retain all
+decoded file bodies just to display a few log rows. -/
+def mergeIds (R : Rd) : List Nat :=
+  R.storeOrder.toList.filterMap fun i => do
+    let o ← R.obj i
+    if LogF.cIsMerge o then some o.id else none
+
+theorem filterMap_select {α β : Type} (get : Nat → Option α) (keep : α → Bool)
+    (render : α → β) (ids : List Nat) :
+    (ids.filterMap fun i => do
+      let o ← get i
+      if keep o then some (render o) else none) =
+      ((ids.filterMap get).filter keep).map render := by
+  induction ids with
+  | nil => rfl
+  | cons i ids ih =>
+    cases h : get i with
+    | none => simp [h]; exact ih
+    | some o => cases hk : keep o <;> simp [h, hk] <;> exact ih
+
+theorem mergeIds_eq (R : Rd) :
+    mergeIds R = ((objects R).filter LogF.cIsMerge).map (·.id) :=
+  filterMap_select R.obj LogF.cIsMerge (·.id) _
+
+def takeMap {α : Type} (get : Nat → Option α) : Nat → List Nat → List α
+  | 0, _ => []
+  | _ + 1, [] => []
+  | n + 1, i :: ids => match get i with
+    | none => takeMap get (n + 1) ids
+    | some a => a :: takeMap get n ids
+
+theorem takeMap_eq {α : Type} (get : Nat → Option α) (ids : List Nat) (n : Nat) :
+    takeMap get n ids = (ids.filterMap get).take n := by
+  induction ids generalizing n with
+  | nil => cases n <;> rfl
+  | cons i ids ih =>
+    cases n with
+    | zero => rfl
+    | succ n => cases h : get i <;> simp [takeMap, h, ih]
+
+def logTextStreaming (R : Rd) (n : Nat) : String :=
+  let merges := Std.HashSet.ofList (mergeIds R)
+  let landed := Std.HashSet.ofList R.main.toList
+  String.join (takeMap (fun i => do
+    let o ← R.obj i
+    if !merges.contains o.id && landed.contains o.id then
+      some (CliLoaded.objectLine o ++ "\n") else none) n R.storeOrder.toList.reverse)
+
+theorem logTextStreaming_eq (R : Rd) (n : Nat) : logTextStreaming R n = logText R n := by
+  simp only [logTextStreaming, takeMap_eq, List.filterMap_reverse, filterMap_select,
+    mergeIds_eq, logText, objects, List.map_take, List.map_reverse]
+
+@[csimp] theorem logText_eq_streaming : @logText = @logTextStreaming := by
+  funext R n
+  exact (logTextStreaming_eq R n).symm
+
+def source (R : Rd) : Repo.Src :=
+  ⟨[], R.main.toList, fun f =>
+    ReplyRd.flat (keyReads R (fileKey f)) (R.head (fileKey f)).asLines,
+    (R.head treePath).treeOps.toList, fun x => (R.text x).map (·.toList)⟩
+
+theorem source_eq {R : Rd} {st : FState} (h : R.Agrees st) (I : st.Inv) :
+    source R = LogF.srcH st := by
+  unfold source LogF.srcH
+  simp only [keyReads_eq I h, ReplyRd.flat_eq h, h.main, h.head, h.text]
+
+def raw (R : Rd) (p : String) : Option ByteArray := do
+  let f ← Api.resolve (source R) p
+  let b ← Views.rawOf (source R) f
+  pure b.toByteArray
+
+theorem raw_eq {R : Rd} {st : FState} (h : R.Agrees st) (I : st.Inv) (p : String) :
+    raw R p = CliLoaded.raw st p := by
+  simp only [raw, CliLoaded.raw, source_eq h I]
+
+/-- `none` delegates change details to the existing compatibility route. -/
+def reply (R : Rd) : CliRead.Target → Option ByteArray
+  | .change _ => none
+  | .log n => some (responseB 200 "application/octet-stream"
+      (CliRead.displayLog (logText R n)).toUTF8)
+  | .raw p => some (if (Repo.files (source R)).isNone then
+      responseB 500 "text/plain" "main has no directory-tree flattening\n".toUTF8
+    else match raw R p with
+      | none => responseB 404 "text/plain" "no readable file or change\n".toUTF8
+      | some b => responseB 200 "application/octet-stream" b)
+
+theorem reply_eq {R : Rd} {st : FState} (h : R.Agrees st) (I : st.Inv)
+    (t : CliRead.Target) (b : ByteArray) (hb : reply R t = some b) :
+    b = CliRead.reply (.ok st) t := by
+  cases t with
+  | change i => simp [reply] at hb
+  | log n =>
+    simp only [reply, logText_eq h, Option.some.injEq] at hb
+    subst b
+    rfl
+  | raw p =>
+    simp only [reply, source_eq h I, raw_eq h I, Option.some.injEq] at hb
+    subst b
+    rfl
+
+#print axioms objects_eq
+#print axioms logText_eq
+#print axioms mergeIds_eq
+#print axioms takeMap_eq
+#print axioms logTextStreaming_eq
+#print axioms logText_eq_streaming
+#print axioms source_eq
+#print axioms raw_eq
+#print axioms reply_eq
+end Mochi.Foot.CliReadRd

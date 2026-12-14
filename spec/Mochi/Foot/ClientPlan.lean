@@ -3,6 +3,7 @@ import Mochi.Remote.ResolveSidesRd
 import Mochi.Remote.ResolveSeen
 import Mochi.Remote.ResolveAtomic
 import Mochi.Disk.StoreRd
+import Mochi.Disk.HeadTab
 
 /-!
 # C27-R-client-ux item 1, second half: a one-shot client on the mapped reads
@@ -252,20 +253,22 @@ exactly those (`readHead_eq`: `readHead R` is `ReadView.of st.headView`).
 
 /-- `FState.showView` reads a view only through its tree and its files' lines,
 which is what `ReadView` holds. -/
+def showFiles (files : List (Tree.Inode × List String))
+    (lines : Nat → Option (List (Nat × Bytes))) (path : Option String) : List Action :=
+  match path with
+  | none => files.map fun (f, p) => match lines f with
+    | some _ => say s!"{pathStr p}\n"
+    | none => say s!"{pathStr p}  CONFLICT\n"
+  | some q => match files.find? (pathStr ·.2 == q) with
+    | none => [.err s!"no file {q}\n"]
+    | some (f, _) => match lines f with
+      | some ls => [.out (joinLines (ls.map (·.2)))]
+      | none => [.err s!"{q} is conflicted\n"]
+
 def showReadView (V : ReadView) (path : Option String) : List Action :=
   match TreeK.flatten ⟨V.tree⟩ with
   | none => [.err "CONFLICT in the tree\n"]
-  | some t =>
-    let files := liveFiles V.tree t
-    match path with
-    | none => files.map fun (f, p) => match V.lines f with
-      | some _ => say s!"{pathStr p}\n"
-      | none => say s!"{pathStr p}  CONFLICT\n"
-    | some q => match files.find? (pathStr ·.2 == q) with
-      | none => [.err s!"no file {q}\n"]
-      | some (f, _) => match V.lines f with
-        | some ls => [.out (joinLines (ls.map (·.2)))]
-        | none => [.err s!"{q} is conflicted\n"]
+  | some t => showFiles (liveFiles V.tree t) V.lines path
 
 /-- **It is `FState.showView` on that view.** -/
 theorem showReadView_of (v : FView) (path : Option String) :
@@ -294,6 +297,28 @@ theorem showRd_eq {R : Rd} {st : FState} (hR : R.Agrees st) (hi : st.Inv) (path 
     showRd R path = FState.showView st.headView path := by
   rw [showRd, readHeadKeys_eq hR hi, readHead_eq hR hi, showReadView_of]
 
+/-- `mochi show [PATH]` with the head's live files read from the table beside the
+store (`Disk.headFilesTab`) instead of flattened from the head's tree, which on a
+clone of today's production costs 1.5 GB. The file's own lines still come from
+the reader, restricted to that file's key. -/
+def showRdTab (tab : Option (List (Tree.Inode × List String))) (R : Rd) (path : Option String) :
+    List Action :=
+  match headFilesTab tab R with
+  | none => [.err "CONFLICT in the tree\n"]
+  | some fs =>
+    showFiles fs (fun f => let K := keyReads R (fileKey f); readLines K (K.head (fileKey f))) path
+
+/-- **`showRdTab` is what `mochi show` prints from the loaded state**, given only
+that the table holds the head's live files. -/
+theorem showRdTab_eq {tab : Option (List (Tree.Inode × List String))} {R : Rd} {st : FState}
+    (hR : R.Agrees st) (hi : st.Inv)
+    (h : ∀ fs, tab = some fs → headFilesOf R = some fs) (path : Option String) :
+    showRdTab tab R path = FState.showView st.headView path := by
+  rw [← showRd_eq hR hi path, showRd, readHeadKeys, showReadView, showRdTab,
+    headFilesTab_eq h, headFilesOf, keyReads_eq hi hR]
+  dsimp only [treePath]
+  cases TreeK.flatten { ops := (R.head []).treeOps.toList } <;> rfl
+
 /-- `mochi log` on the mapped reads: the landed changes, in main's order. -/
 def showLogRd (R : Rd) : List Action :=
   R.main.toList.filterMap fun i => (R.obj i).map fun c =>
@@ -314,6 +339,7 @@ theorem showLogRd_rdDiskLazy (D : RdTables) :
 #print axioms showReadView_of
 #print axioms readHeadKeys_eq
 #print axioms showRd_eq
+#print axioms showRdTab_eq
 #print axioms showLogRd_eq
 
 end Mochi.Foot

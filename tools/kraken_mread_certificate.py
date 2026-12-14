@@ -70,6 +70,11 @@ REPORTS += [f"put_number_{suffix}" for suffix in
              "refines_loaded", "frame_loaded", "reject_symbol", "reject_load", "reject_byte")]
 
 
+
+REPORTS += [f"span_{suffix}" for suffix in
+            ("placement", "code", "helper_target", "loads", "refines_loaded", "safe_loaded",
+             "witness_loaded", "reject_symbol", "reject_load", "reject_byte")]
+
 def execution_lines(names, parameters, arguments, post, steps, base, body):
     complete, safe, witness = names
     return [
@@ -974,6 +979,112 @@ def put_number_certificate_lines(hint, program_count, data):
     return lines
 
 
+def span_certificate_lines(hints, program_count, data):
+    hint = hints['span_of.part.0']
+    word = hints['rd_u64.part.0.isra.0']
+    placement = hint['placement']
+    offset, address, length, _, text_offset, text_address, text_size, *_ = placement
+    if length != 189:
+        raise SystemExit('reader escaped-span helper size differs')
+    name = str(list(b'span_of.part.0'))
+    word_name = str(list(b'rd_u64.part.0.isra.0'))
+    record = '⟨' + ','.join(map(str, placement)) + '⟩'
+    word_record = '⟨' + ','.join(map(str, word['placement'])) + '⟩'
+    indexes = f"{hint['symtab']} {hint['symbol']} {hint['load']}"
+    word_indexes = f"{word['symtab']} {word['symbol']} {word['load']}"
+    base = f'(Int64.ofNat (bias+{address}))'
+    parameters = [
+        '    (owned : BitVec 64 → Prop) (tables : Mochi.Disk.R2.Read.T)',
+        '    (output : ByteArray) (payload : UInt64) (data : MachineData) (bias : Nat) (stop : Int64)',
+        '    (oldSlot oldOffset oldLength : Int)',
+        f'    (mapped : MappedBuffer data.dmem (UInt64.ofBitVec ({base}+2115808).toBitVec) payload tables.big)',
+        f'    (text : TextLoaded image {text_offset} {text_address} {text_size} bias data.dmem)',
+        f'    (codeOwned : ∀ index, index<readerSpanBytes.length → owned ({base}.toBitVec+BitVec.ofNat 64 index))',
+        f'    (helperOwned : ∀ index, index<readWordBytes.length → owned (({base}-1504).toBitVec+BitVec.ofNat 64 index))',
+        '    (stackOwned : ∀ index, index<8 → owned (data.regs.rsp.toBitVec+BitVec.ofNat 64 index))',
+        f'    (structureOwned : ∀ index, index<16 → owned (({base}+2115808).toBitVec+BitVec.ofNat 64 index))',
+        '    (payloadOwned : ∀ index, index<tables.big.size → owned (payload.toBitVec+BitVec.ofNat 64 index))',
+        '    (slotDisjoint : ∀ address, owned address → ∀ index, index<8 →',
+        '      address≠data.regs.rsp.toBitVec-8#64+BitVec.ofNat 64 index)',
+        '    (offsetDisjoint : ∀ address, owned address → ∀ index, index<8 →',
+        '      address≠data.regs.rsi.toBitVec+BitVec.ofNat 64 index)',
+        '    (lengthDisjoint : ∀ address, owned address → ∀ index, index<8 →',
+        '      address≠data.regs.rdx.toBitVec+BitVec.ofNat 64 index)',
+        '    (outputDisjoint : ∀ first, first<8 → ∀ last, last<8 →',
+        '      data.regs.rsi.toBitVec+BitVec.ofNat 64 first≠data.regs.rdx.toBitVec+BitVec.ofNat 64 last)',
+        '    (offsetSlotDisjoint : ∀ first, first<8 → ∀ last, last<8 →',
+        '      data.regs.rsi.toBitVec+BitVec.ofNat 64 first≠data.regs.rsp.toBitVec-8#64+BitVec.ofNat 64 last)',
+        '    (lengthSlotDisjoint : ∀ first, first<8 → ∀ last, last<8 →',
+        '      data.regs.rdx.toBitVec+BitVec.ofNat 64 first≠data.regs.rsp.toBitVec-8#64+BitVec.ofNat 64 last)',
+        f'    (outside : ∀ pc : Nat, pc<189 → {base}+Int64.ofNat pc≠stop)',
+        f'    (helperOutside : {base}-1504≠stop ∧ ({base}-1504)+4≠stop)',
+        '    (offsetWritable : Mem.loadInt data.dmem data.regs.rsi.toBitVec 8=some oldOffset)',
+        '    (lengthWritable : Mem.loadInt data.dmem data.regs.rdx.toBitVec 8=some oldLength)',
+        '    (slot : Mem.loadInt data.dmem (data.regs.rsp.toBitVec-8#64) 8=some oldSlot)',
+        '    (returnWord : Mem.loadInt data.dmem data.regs.rsp.toBitVec 8=some stop.toInt)',
+        '    (escaped : data.regs.rdi.toNat/Mochi.Disk.R2.Read.esc%2==1)',
+        '    (countValid : Mochi.Disk.rdU64 tables.big 8≤if tables.big.size<16 then 0 else (tables.big.size-16)/8)',
+        '    (rowValid : data.regs.rdi.toNat%Mochi.Disk.R2.Read.esc<Mochi.Disk.rdU64 tables.big 8/2)',
+    ]
+    arguments = ('owned tables output payload data ' + base +
+                 ' stop oldSlot oldOffset oldLength mapped code helper codeOwned helperOwned stackOwned '
+                 'structureOwned payloadOwned slotDisjoint offsetDisjoint lengthDisjoint outputDisjoint '
+                 'offsetSlotDisjoint lengthSlotDisjoint outside helperOutside offsetWritable lengthWritable '
+                 'slot returnWord escaped countValid rowValid')
+    post = '((fun final => ∃ offset length flag,\n      (Mochi.Disk.R2.Read.spanAt tables data.regs.rdi.toNat).run output=(Except.ok (offset,length,flag),output) ∧\n      SpanReturn owned data offset length flag.toNat.toUInt64 final))'
+    lines = [
+        f'theorem span_placement : locateSymbol image {name} {indexes}=some {record} := by decide',
+        f'theorem span_code : image.slice {offset} 189=readerSpanBytes := by decide',
+        'theorem span_helper_target (bias : Nat) :',
+        f"    Int64.ofNat (bias+{word['placement'][1]})={base}-1504 := by",
+        f"  have target : Int64.ofNat {word['placement'][1]}=Int64.ofNat {address}+Int64.ofInt (-1504) := by decide",
+        '  simpa only [Int64.ofNat_add,Int64.add_assoc,Int64.sub_eq_add_neg,',
+        '    show (Int64.ofInt (-1504) : Int64)= -1504 by decide] using',
+        '    congrArg (fun address : Int64 => Int64.ofNat bias+address) target',
+        'theorem span_loads (bias : Nat) (env : DataMem) : ∃ mem,',
+        f'    TextLoaded image {text_offset} {text_address} {text_size} bias mem ∧',
+        f'    BytesAt mem {base}.toBitVec readerSpanBytes ∧',
+        f'    BytesAt mem ({base}-1504).toBitVec readWordBytes := by',
+        f'  obtain ⟨mem,text,loaded⟩ := symbol_loads image {name} {indexes} {record} bias env span_placement',
+        f'  have helper := symbol_prefix_loaded image {word_name} {word_indexes} {word_record} bias 5',
+        '    mem word_placement text (by decide)',
+        '  refine ⟨mem,text,?_,?_⟩',
+        "  · simpa only [Int64.toBitVec_ofNat',span_code] using loaded",
+        '  · rw [←span_helper_target bias]',
+        "    simpa only [Int64.toBitVec_ofNat',word_code] using helper",
+    ]
+    statements = [
+        ('span_refines_loaded', 'span_refines_exec',
+         f'runsWith (optionalCpuEngine spanCpu) stop {post} 47 ⟨data,{base}⟩'),
+        ('span_safe_loaded', 'span_refines_safe',
+         f'∀ count, safeForWith (optionalCpuEngine spanCpu) stop count ⟨data,{base}⟩'),
+        ('span_witness_loaded', 'span_refines_witness',
+         f'∃ final, final.pc=stop ∧ {post} final'),
+    ]
+    for target, theorem, conclusion in statements:
+        lines += [
+            f'theorem {target}', *parameters, f'    : {conclusion} := by',
+            f'  have loaded := symbol_prefix_loaded image {name} {indexes} {record} bias 189',
+            '    data.dmem span_placement text (by decide)',
+            f'  have code : BytesAt data.dmem {base}.toBitVec readerSpanBytes := by',
+            "    simpa only [Int64.toBitVec_ofNat',span_code] using loaded",
+            f'  have helperLoaded := symbol_prefix_loaded image {word_name} {word_indexes} {word_record} bias 5',
+            '    data.dmem word_placement text (by decide)',
+            f'  have helper : BytesAt data.dmem ({base}-1504).toBitVec readWordBytes := by',
+            '    rw [←span_helper_target bias]',
+            "    simpa only [Int64.toBitVec_ofNat',word_code] using helperLoaded",
+            f'  exact {theorem} {arguments}',
+        ]
+    changed = list(data[offset:offset+189])
+    changed[-1] ^= 1
+    lines += [
+        f"theorem span_reject_symbol : locateSymbol image {name} {hint['symtab']} 0 {hint['load']}=none := by decide",
+        f"theorem span_reject_load : locateSymbol image {name} {hint['symtab']} {hint['symbol']} {program_count}=none := by decide",
+        f'theorem span_reject_byte : image.slice {offset} 189≠{changed} := by decide',
+    ]
+    return lines
+
+
 def flush_certificate_lines(hint, program_count, data):
     placement = hint['placement']
     offset, address, length, _, text_offset, text_address, text_size, *_ = placement
@@ -1128,12 +1239,12 @@ def main():
     image = args.elf.resolve()
     data = image.read_bytes()
     symbols = [symbol for symbol, _, _ in SYMBOLS.values()] + [
-        "memcpy", "memset", "rows", "need_count", "parse_u64.part.0", "line_of", "flush_out", "put_ch", "put_str", "put_u64"]
+        "memcpy", "memset", "rows", "need_count", "parse_u64.part.0", "line_of", "flush_out", "put_ch", "put_str", "put_u64", "span_of.part.0"]
     hints, program_count = search_hints(data, symbols)
     lines = [
         "import MochiMread", "import MochiMmap.ElfText", "import MochiMmap.Safety", "",
         "namespace Mochi.Machine.Mread.Artifact",
-        "open Mochi.Machine.Mmap Mochi.Machine.Mmap.Elf",
+        "open Mochi.Machine.Mmap Mochi.Machine.Mmap.Elf Mochi.Machine.Mread.Syscall",
         "set_option maxRecDepth 32768", "set_option maxHeartbeats 2000000",
         "attribute [local irreducible] returns returnsWith runsWith safeForWith stepFillUsing stepReader",
         f"noncomputable def image : Input := elfInput({json.dumps(str(image))})",
@@ -1153,6 +1264,7 @@ def main():
     lines += put_char_certificate_lines(hints["put_ch"], program_count, data)
     lines += put_string_certificate_lines(hints["put_str"], program_count, data)
     lines += put_number_certificate_lines(hints["put_u64"], program_count, data)
+    lines += span_certificate_lines(hints, program_count, data)
     lines += ["end Mochi.Machine.Mread.Artifact", ""]
     lines += ["#print axioms Mochi.Machine.Mread.Artifact." + name for name in REPORTS]
     args.output.write_text("\n".join(lines) + "\n")

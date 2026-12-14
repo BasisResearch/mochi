@@ -10,6 +10,7 @@ import MochiMread.FlushCode
 import MochiMread.PutCharCode
 import MochiMread.StringCode
 import MochiMread.NumberCode
+import MochiMread.SpanCode
 import MochiMmap.ErrorClose
 import MochiMmap.ErrorFree
 import MochiMmap.DecodeError
@@ -182,3 +183,4 @@ def main (args : List String) : IO Unit := do
   IO.FS.writeBinFile (dir / "mread-put_char.bin") ⟨Mochi.Machine.Mread.Syscall.putCharBytes.toArray⟩
   IO.FS.writeBinFile (dir / "mread-put_string.bin") ⟨Mochi.Machine.Mread.putStringBytes.toArray⟩
   IO.FS.writeBinFile (dir / "mread-put_number.bin") ⟨Mochi.Machine.Mread.putNumberBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "mread-span.bin") ⟨Mochi.Machine.Mread.readerSpanBytes.toArray⟩

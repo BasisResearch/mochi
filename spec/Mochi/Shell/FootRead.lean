@@ -5,6 +5,7 @@ import Mochi.Disk.BootLocated
 import Mochi.Disk.FootStamp
 import Mochi.Disk.RdFacts
 import Mochi.Disk.IxWrite
+import Mochi.Disk.HeadCompact
 
 /-!
 # C27-R-client-ux item 1, second half: the client's mapped reader
@@ -131,6 +132,65 @@ def tables (busy : Bool) (ob lb : ByteArray) : IO (Option Mochi.Disk.RdTables) :
   match ← reuse ob lb scanLocs small with
   | some D => return some D
   | none => if busy then return none else build ob lb scanLocs small
+
+/-! ## The head's live files, kept beside the tables (C31-G7-mapped-indexes)
+
+`headSelected R []` decodes every change on main that writes the tree: on a clone
+of today's production that is +1,567 MB and 9.6 s, the whole of the mapped
+reader's memory and of `mochi show PATH`.
+
+The ops are not the artefact to keep -- measured, `Disk.headTreeDataB` of the
+head's 10,897 tree ops is **177 MB**, because each `Tree.Op` carries its causal
+past, and reading it back cost more than the fold it saved. What is kept is one
+step further on: the tree flattened, and its file inodes with their paths, 2,423
+entries here. `Disk.headFilesTab_eq` says a table of them answers what the tree
+answers.
+
+`TreeK.flatten` is a merge and not a fold, so there is no tail to extend this
+over: the table is keyed on the exact store (both files' lengths and hashes and
+the store order's length) and is written again whenever main moves. The payload
+and a checksum-framed stamp written last, as the boot caches do. -/
+
+def headFilesFile : String := s!"{dir}/head-files"
+def headFilesStampFile : String := s!"{dir}/head-files-stamp-v1"
+
+/-- The head's live files: the stamped ones when the stamp names exactly this
+store, else flattened from the head's tree and written. `none` when main's tree
+does not flatten, and when another process holds the store lock and there is
+nothing usable on disk. -/
+def headFiles (busy : Bool) (ob lb : ByteArray) (R : Mochi.Foot.Rd) :
+    IO (Option (List (Mochi.Tree.Inode × List String))) := do
+  let changes := R.main.toList.length
+  let kept ← try
+      let raw ← IO.FS.readBinFile headFilesStampFile
+      match (Mochi.Impl.Fast.readFramesB raw 0).1 with
+      | [one] =>
+        match Mochi.Disk.headTreeStampB.decode one with
+        | none => pure none
+        | some st =>
+          if st.coversExact (fun b => (tabHash b).toNat) ob lb changes then
+            let data ← IO.FS.readBinFile headFilesFile
+            if (tabHash data).toNat == st.dataH then
+              pure (Mochi.Disk.headFilesDataB.decode data)
+            else pure none
+          else pure none
+      | _ => pure none
+    catch _ => pure none
+  if let some fs := kept then return some fs
+  let some fs := Mochi.Disk.headFilesOf R | return none
+  unless busy do
+    try
+      IO.FS.createDirAll dir
+      let data := Mochi.Disk.headFilesDataB.enc fs ByteArray.empty
+      if ← Mochi.Disk.replaceTable headFilesFile data then
+        let st : Mochi.Disk.HeadTreeStamp :=
+          { objLen := ob.size, objH := (tabHash ob).toNat
+            logLen := lb.size, logH := (tabHash lb).toNat
+            dataH := (tabHash data).toNat, base := changes }
+        discard <| Mochi.Disk.replaceTable headFilesStampFile
+          (Mochi.Impl.Fast.frameB (Mochi.Disk.headTreeStampB.enc st ByteArray.empty))
+    catch _ => pure ()
+  return some fs
 
 /-- The reads of this store through the mapped tables, with the objects file
 mapped: what a one-shot command plans on (`Mochi.Foot.clientSnap`). -/

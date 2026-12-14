@@ -1,0 +1,176 @@
+{
+  "provenance": {
+    "source_base": 1223,
+    "binaries": "locally rebuilt native Lean binaries, not published clients",
+    "source_sha256": {
+      "spec/Main.lean": "9b60ce42c8f8fa7e30ad79f8f5622bbfa5495e46b6ff4598499909e4ff129b2d",
+      "spec/Mochid.lean": "ae86b01486625f399163235e815af55f76971c9aabf5196e11c7396983a7729f",
+      "spec/Mochi/Foot/CliRead.lean": "2f963e2a4e1e13a273bf47a7169d67a153201edd0a1451c6d278286f809b23be",
+      "spec/Mochi/Foot/ConflictsRead.lean": "de97218c07069825232fb6484a9dc813bfcbbed3b88c850cb53d27ea1fafdc90",
+      "tools/remote/mapped_cli_conflicts_test.py": "637dd8eadfba33b5a4bd7702039f7b3b94d4fa3de37b090eb2807fdbb5bcfab7"
+    },
+    "binaries_sha256": {
+      "mochi": "1c15eba8c297f595b0f8fa3c0330909bbf4d6941fabdfb2df6f874ca866a009e",
+      "mochid": "763619f73f03e85ead5057b4c85c7815e20fbf992805be12d2adc3e03c164cd8"
+    }
+  },
+  "fixture": {
+    "changes": 16894,
+    "flagged_rows": 0,
+    "origin": "own retained Cove fixture c27t-cove-measure; reflinked data files only",
+    "files": {
+      "objects": {
+        "bytes": 290421291,
+        "sha256": "0f227d7a3e94678fbb65f64092b2173c85fe06fe2a1345591be9daadcd816fb5"
+      },
+      "log": {
+        "bytes": 929554,
+        "sha256": "5f5a6580c547aec826ca5e8465cf887a0541463e8eea434f270f68031c3f7abf"
+      }
+    }
+  },
+  "baseline_1220": {
+    "differential_checks": 138,
+    "http_mismatches": 48
+  },
+  "differential": {
+    "checks": 158,
+    "mismatches": 0,
+    "failures": [],
+    "route_refusals": [],
+    "read_batches": [
+      {
+        "case": "empty",
+        "mode": "loaded",
+        "seconds": 0.008876028005033731
+      },
+      {
+        "case": "empty",
+        "mode": "mapped",
+        "seconds": 0.013065631967037916
+      },
+      {
+        "case": "clean",
+        "mode": "loaded",
+        "seconds": 0.007340667303651571
+      },
+      {
+        "case": "clean",
+        "mode": "mapped",
+        "seconds": 0.017065232153981924
+      },
+      {
+        "case": "file",
+        "mode": "loaded",
+        "seconds": 0.03452919004485011
+      },
+      {
+        "case": "file",
+        "mode": "mapped",
+        "seconds": 0.04237531218677759
+      },
+      {
+        "case": "tree",
+        "mode": "loaded",
+        "seconds": 0.009247672744095325
+      },
+      {
+        "case": "tree",
+        "mode": "mapped",
+        "seconds": 0.014767624903470278
+      },
+      {
+        "case": "dropped",
+        "mode": "loaded",
+        "seconds": 0.005565988831222057
+      },
+      {
+        "case": "dropped",
+        "mode": "mapped",
+        "seconds": 0.01563926599919796
+      },
+      {
+        "case": "resolved",
+        "mode": "loaded",
+        "seconds": 0.008943765889853239
+      },
+      {
+        "case": "resolved",
+        "mode": "mapped",
+        "seconds": 0.016819654032588005
+      }
+    ]
+  },
+  "cove_rpc": {
+    "boot_seconds": 40.49857025966048,
+    "peak_process_rss_kib": 1985404,
+    "rows": [
+      {
+        "command": "/api/cli/raw/README.md",
+        "seconds": 0.0753212752752006,
+        "bytes": 758,
+        "sha256": "0a04cdcf9247b4babc90e21ebbc9d663bc970f9172cff91bdd352093fad7b993"
+      },
+      {
+        "command": "/api/cli/log/1",
+        "seconds": 1.9605644890107214,
+        "bytes": 191,
+        "sha256": "852997b3f4de83cb90d8204efc8086f278f57c62b156afa87068666557c0d261"
+      },
+      {
+        "command": "/api/cli/log/20",
+        "seconds": 1.614412416703999,
+        "bytes": 1485,
+        "sha256": "9491e6117ad5d723a8c015176faa183d406487990adf5ce5fd21d6e88e9294de"
+      },
+      {
+        "command": "conflicts",
+        "seconds": 14.98660669894889,
+        "exit": 0,
+        "bytes": 19,
+        "sha256": "19b9cab4e16a04ba95aaefd6bc607ab19ea626fd479403cc75b0b0ce570d8b96",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "command": "conflicts --json",
+        "seconds": 13.26719710091129,
+        "exit": 0,
+        "bytes": 42,
+        "sha256": "fbce210b4c8a54e9602b83aca5ab541f188430d3614b68887bcf1140c79fffdc",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    ]
+  },
+  "cove_rpc_comparison": "Mapped-only successful/capped native RPC check; loaded/mapped byte comparison is the separate six-fixture differential above. No full scoreboard or Git comparison.",
+  "local_mapped": {
+    "wall_seconds": 44.76,
+    "peak_rss_kib": 1918204,
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"items\":[],\"open\":[],\"exit\":0}\n"
+  },
+  "gates": {
+    "theorems": 8863,
+    "spec_defs": 173,
+    "statements_changed": [],
+    "spec_defs_changed": [],
+    "ok": true,
+    "meaning_exact": true,
+    "meaning_changed": [],
+    "approved_changed": []
+  },
+  "own_theorems": 22,
+  "own_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+  ],
+  "no_sorry_text": 0,
+  "memory_readiness": "Parent about646MiB; maxworker1.89GiB/localclient1.83GiB exceed the full1GBbar. Kept-row fast reply needs the existing TabOK provenance; absent/stale cache retains original fallback.",
+  "integration_base": 1229,
+  "integration": "Official refresh1223->1229; all five owned source/test SHA256 values unchanged. P3 readiness and kraken peer changes retained.",
+  "tcb_check": {
+    "entries": 91,
+    "files": 110,
+    "passed": true
+  }
+}

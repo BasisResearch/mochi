@@ -1563,3 +1563,34 @@ separations, exclusive output streams, absence of fatal signals and finite
 kernel-call completion. The ELF captures are local builds. Complete reader
 commands, remaining syscall/error effects, inflate, Darwin, deployed capture and
 opaque shim FFI interpretation remain pending. Both C components remain in the TCB.
+
+### Admitted escaped spans in the raw-syscall reader
+
+`SpanProjection.lean` proves that the 189-byte `span_of.part.0` returns the
+unchanged `R2.Read.spanAt` result for an escaped cell whose mapped table has a
+valid count and contains its selected row. All 47 native steps are included,
+with three actual word CALLs and RETs, both output stores, the complete native
+flag result, original caller and vector frames and selected original RAM.
+The cell windows and no-wrap arithmetic follow from those initial mapped bytes
+and row bounds. Every finite CPU prefix is safe and a final result is inhabited.
+
+`SpanBitReset.lean` models the emitted register-only `BTR RDX,63`. It clears
+bit63 and puts the prior bit in CF. OF, SF, AF and PF range over every undefined
+value. Current Intel specifies that ZF is preserved. The model conservatively
+allows either ZF value, and every proved postcondition covers both outcomes. `SpanCpu.lean` selects this decoded effect after the original
+scalar dispatcher rejects it. The Intel instruction-model fidelity and stable
+ordinary mapped memory with the declared separations remain assumed. The model
+uses the current Intel instruction reference. The initial note used an older
+description that included ZF among the undefined flags. The conservative model
+definition and every theorem statement are retained. A private specialization
+check also verifies the preserved-ZF case. [Intel BTR reference](https://intel.github.io/SDM/instruction/BTR.html)
+
+The whole-ELF facts cover placement, simultaneous code/helper loading, the
+linked helper target, admitted-row refinement, prefix safety and a final
+witness. All 146 earlier ELF theorem headers are retained. Independent objdump
+checks cover 47 instruction boundaries and reject 105 branch-condition changes
+and 26 changed operand, address, return, target or BTR fields. A changed BTR
+opcode in the whole ELF is rejected by the span byte certificate. The native
+damaged-table handler I/O, complete commands, inflate, Darwin, deployed capture
+and opaque shim FFI interpretation remain pending. Both C components remain
+in the TCB.

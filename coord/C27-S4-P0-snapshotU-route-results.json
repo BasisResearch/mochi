@@ -289,5 +289,10 @@
       "leanfacts": "1df1ab712f5b5de2a3c59103481f61c1bc62edf008f8d89976e3ddfb6c596053"
     },
     "extra_head_theorems_standard": 8
-  }
+  },
+  "source_landed_clean": 1120,
+  "publication_fix_clean_combined": 1203,
+  "full_comparison": "coord/C27-S4-P0-Cove-1203.json",
+  "snapshotU_full_Cove_passed": true,
+  "full_comparison_passed": false
 }

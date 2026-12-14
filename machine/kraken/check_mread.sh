@@ -1030,6 +1030,120 @@ generic.update({
     'Mochi.Machine.Mread.put_number_result_refines',
     'Mochi.Machine.Mread.put_number_result_frame',
 })
+generic.update({
+    'Mochi.Machine.Mread.span_reset_decodes',
+    'Mochi.Machine.Mread.span_reset_reject_width',
+    'Mochi.Machine.Mread.span_reset_reject_register',
+    'Mochi.Machine.Mread.span_reset_reject_group',
+    'Mochi.Machine.Mread.span_reset_reject_bit',
+    'Mochi.Machine.Mread.span_reset_word_value',
+    'Mochi.Machine.Mread.span_reset_effect',
+    'Mochi.Machine.Mread.span_fetch_0',
+    'Mochi.Machine.Mread.span_fetch_3',
+    'Mochi.Machine.Mread.span_fetch_10',
+    'Mochi.Machine.Mread.span_fetch_13',
+    'Mochi.Machine.Mread.span_fetch_16',
+    'Mochi.Machine.Mread.span_fetch_20',
+    'Mochi.Machine.Mread.span_fetch_26',
+    'Mochi.Machine.Mread.span_fetch_30',
+    'Mochi.Machine.Mread.span_fetch_34',
+    'Mochi.Machine.Mread.span_fetch_40',
+    'Mochi.Machine.Mread.span_fetch_47',
+    'Mochi.Machine.Mread.span_fetch_52',
+    'Mochi.Machine.Mread.span_fetch_56',
+    'Mochi.Machine.Mread.span_fetch_60',
+    'Mochi.Machine.Mread.span_fetch_65',
+    'Mochi.Machine.Mread.span_fetch_68',
+    'Mochi.Machine.Mread.span_fetch_70',
+    'Mochi.Machine.Mread.span_fetch_80',
+    'Mochi.Machine.Mread.span_fetch_83',
+    'Mochi.Machine.Mread.span_fetch_86',
+    'Mochi.Machine.Mread.span_fetch_89',
+    'Mochi.Machine.Mread.span_fetch_91',
+    'Mochi.Machine.Mread.span_fetch_94',
+    'Mochi.Machine.Mread.span_fetch_96',
+    'Mochi.Machine.Mread.span_fetch_104',
+    'Mochi.Machine.Mread.span_fetch_107',
+    'Mochi.Machine.Mread.span_fetch_109',
+    'Mochi.Machine.Mread.span_fetch_114',
+    'Mochi.Machine.Mread.span_fetch_117',
+    'Mochi.Machine.Mread.span_fetch_124',
+    'Mochi.Machine.Mread.span_fetch_128',
+    'Mochi.Machine.Mread.span_fetch_130',
+    'Mochi.Machine.Mread.span_fetch_138',
+    'Mochi.Machine.Mread.span_fetch_142',
+    'Mochi.Machine.Mread.span_fetch_145',
+    'Mochi.Machine.Mread.span_fetch_147',
+    'Mochi.Machine.Mread.span_fetch_152',
+    'Mochi.Machine.Mread.span_fetch_155',
+    'Mochi.Machine.Mread.span_fetch_164',
+    'Mochi.Machine.Mread.span_fetch_167',
+    'Mochi.Machine.Mread.span_fetch_168',
+    'Mochi.Machine.Mread.span_fetch_176',
+    'Mochi.Machine.Mread.span_fetch_178',
+    'Mochi.Machine.Mread.span_fetch_180',
+    'Mochi.Machine.Mread.span_fetch_183',
+    'Mochi.Machine.Mread.span_fetch_184',
+    'Mochi.Machine.Mread.span_scalar_executor',
+    'Mochi.Machine.Mread.span_reset_fetch',
+    'Mochi.Machine.Mread.span_reset_scalar_rejected',
+    'Mochi.Machine.Mread.span_reset_divide_rejected',
+    'Mochi.Machine.Mread.span_reset_cpu',
+    'Mochi.Machine.Mread.span_reset_exec',
+    'Mochi.Machine.Mread.span_output_step',
+    'Mochi.Machine.Mread.span_cpu_block_world',
+    'Mochi.Machine.Mread.span_row_word_value',
+    'Mochi.Machine.Mread.span_high_word_value',
+    'Mochi.Machine.Mread.span_high_quotient_bound',
+    'Mochi.Machine.Mread.span_high_bool',
+    'Mochi.Machine.Mread.span_cell_windows',
+    'Mochi.Machine.Mread.span_cell_addresses',
+    'Mochi.Machine.Mread.span_escape_valid_spec',
+    'Mochi.Machine.Mread.span_escape_count_error_spec',
+    'Mochi.Machine.Mread.span_escape_row_error_spec',
+    'Mochi.Machine.Mread.span_global_3_exec',
+    'Mochi.Machine.Mread.span_global_40_exec',
+    'Mochi.Machine.Mread.span_global_117_exec',
+    'Mochi.Machine.Mread.span_entry_exec',
+    'Mochi.Machine.Mread.span_small_16_exec',
+    'Mochi.Machine.Mread.span_small_30_exec',
+    'Mochi.Machine.Mread.span_remaining_26_exec',
+    'Mochi.Machine.Mread.span_count_65_exec',
+    'Mochi.Machine.Mread.span_count_86_exec',
+    'Mochi.Machine.Mread.span_call_60_exec',
+    'Mochi.Machine.Mread.span_call_109_exec',
+    'Mochi.Machine.Mread.span_call_147_exec',
+    'Mochi.Machine.Mread.span_call_184_exec',
+    'Mochi.Machine.Mread.span_word_60_exec',
+    'Mochi.Machine.Mread.span_word_109_exec',
+    'Mochi.Machine.Mread.span_word_147_exec',
+    'Mochi.Machine.Mread.span_header_args_exec',
+    'Mochi.Machine.Mread.span_row_args_exec',
+    'Mochi.Machine.Mread.span_store_114_exec',
+    'Mochi.Machine.Mread.span_store_164_exec',
+    'Mochi.Machine.Mread.span_store_180_exec',
+    'Mochi.Machine.Mread.span_return_167_exec',
+    'Mochi.Machine.Mread.span_return_183_exec',
+    'Mochi.Machine.Mread.span_flag_shift_exec',
+    'Mochi.Machine.Mread.span_reset_value_exec',
+    'Mochi.Machine.Mread.span_flag_values_exec',
+    'Mochi.Machine.Mread.span_first_offset_exec',
+    'Mochi.Machine.Mread.span_first_guard_exec',
+    'Mochi.Machine.Mread.span_small_124_exec',
+    'Mochi.Machine.Mread.span_last_scaled_address',
+    'Mochi.Machine.Mread.span_last_offset_exec',
+    'Mochi.Machine.Mread.span_header_exec',
+    'Mochi.Machine.Mread.span_finish_exec',
+    'Mochi.Machine.Mread.span_first_read_exec',
+    'Mochi.Machine.Mread.span_second_read_exec',
+    'Mochi.Machine.Mread.span_cells_exec',
+    'Mochi.Machine.Mread.span_return_of_word',
+    'Mochi.Machine.Mread.span_valid_exec',
+    'Mochi.Machine.Mread.span_high_native_bool',
+    'Mochi.Machine.Mread.span_refines_exec',
+    'Mochi.Machine.Mread.span_refines_safe',
+    'Mochi.Machine.Mread.span_refines_witness',
+})
 for path, expected in [(out / 'axioms.log', generic), (out / 'elf.log', artifact)]:
     text = path.read_text()
     reports = re.findall(
@@ -1044,7 +1158,7 @@ for path, expected in [(out / 'axioms.log', generic), (out / 'elf.log', artifact
     print(f'Reader standard-axiom audit passed ({len(reports)} reports in {path.name})')
 PY
 
-for invocation in 'word rd_u64.part.0.isra.0' 'cell cell.part.0' 'memcpy memcpy' 'memset memset' 'rows rows' 'need_count need_count' 'parse parse_u64.part.0' 'line line_of' 'flush flush_out' 'put_char put_ch' 'put_string put_str' 'put_number put_u64'; do
+for invocation in 'word rd_u64.part.0.isra.0' 'cell cell.part.0' 'memcpy memcpy' 'memset memset' 'rows rows' 'need_count need_count' 'parse parse_u64.part.0' 'line line_of' 'flush flush_out' 'put_char put_ch' 'put_string put_str' 'put_number put_u64' 'span span_of.part.0'; do
   read -r stem symbol <<< "$invocation"
   python3 "$repo/tools/check_elf_symbol_bytes.py" "$out/mread.elf" "$symbol" \
     "$out/mread-$stem.bin" --objdump-json "$out/$stem.json"
@@ -1059,7 +1173,7 @@ out = Path(sys.argv[1])
 sys.path.insert(0, sys.argv[2])
 from kraken_elf_certificate import search_hints
 
-for stem in ['word', 'cell', 'memcpy', 'memset', 'rows', 'need_count', 'parse', 'line', 'flush', 'put_char', 'put_string', 'put_number']:
+for stem in ['word', 'cell', 'memcpy', 'memset', 'rows', 'need_count', 'parse', 'line', 'flush', 'put_char', 'put_string', 'put_number', 'span']:
     changed = bytearray((out / f'mread-{stem}.bin').read_bytes())
     changed[-1] ^= 1
     (out / f'{stem}-changed.bin').write_bytes(changed)
@@ -1433,6 +1547,44 @@ if len(number_mutants) != 70 or len(set(number_mutants)) != 70:
     raise SystemExit('incomplete numeric mutation set')
 (out / 'put-number-mutants.txt').write_text('\n'.join(number_mutants) + '\n')
 
+original = json.loads((out / 'span.json').read_text())
+span_mutants = [
+    ('entry-boundary', 0, {'pc': 1}),
+    ('reset-size', 159, {'size': 4}),
+    ('reset-boundary', 159, {'pc': 160}),
+    ('reset-target', 159, {'target': 0}),
+    ('reset-operation', 159, {'text': 'bts    $0x3f,%rdx'}),
+    ('reset-width', 159, {'text': 'btr    $0x3f,%edx'}),
+    ('reset-register', 159, {'text': 'btr    $0x3f,%rcx'}),
+    ('reset-bit-low', 159, {'text': 'btr    $0x3e,%rdx'}),
+    ('reset-bit-high', 159, {'text': 'btr    $0x40,%rdx'}),
+    ('size-global', 3, {'text': 'mov    0x2048df(%rip),%rdx'}),
+    ('payload-global', 40, {'text': 'mov    0x2048b2(%rip),%rdi'}),
+    ('reloaded-size', 117, {'text': 'mov    0x20486d(%rip),%rax'}),
+    ('count-condition', 68, {'text': 'jae     4018e8 <span_of.part.0+0xb8>'}),
+    ('row-condition', 89, {'text': 'jb    4018e8 <span_of.part.0+0xb8>'}),
+    ('call-target-60', 60, {'target': -1503}),
+    ('call-target-109', 109, {'target': -1503}),
+    ('call-target-147', 147, {'target': -1503}),
+    ('call-target-184', 184, {'target': -703}),
+    ('offset-store-address', 114, {'text': 'mov    %rax,(%r8)'}),
+    ('length-store-address', 164, {'text': 'mov    %rdx,(%r9)'}),
+    ('length-store-value', 164, {'text': 'mov    %rax,(%r8)'}),
+    ('flag-shift', 155, {'text': 'shr    $0x3e,%rax'}),
+    ('return-operation', 167, {'text': 'nop'}),
+    ('cell-stride', 96, {'text': 'lea    0x10(,%rdx,4),%rsi'}),
+    ('cell-origin', 130, {'text': 'lea    0x10(,%rdx,8),%rsi'}),
+    ('row-mask', 70, {'text': 'movabs $0x1fffffffffffffff,%rdx'}),
+]
+if len(span_mutants) != 26 or len({name for name, _, _ in span_mutants}) != 26:
+    raise SystemExit('incomplete escaped-span mutation set')
+for name, pc, changes in span_mutants:
+    rows = [dict(row) for row in original]
+    row = next(row for row in rows if row['pc'] == pc)
+    row.update(changes)
+    (out / f'span-{name}.json').write_text(json.dumps(rows) + '\n')
+(out / 'span-mutants.txt').write_text('\n'.join(name for name, _, _ in span_mutants) + '\n')
+
 image = bytearray((out / 'mread.elf').read_bytes())
 hints, _ = search_hints(image, {'memcpy'})
 image[hints['memcpy']['placement'][0] + 35] ^= 1
@@ -1473,8 +1625,12 @@ image = bytearray((out / 'mread.elf').read_bytes())
 hints, _ = search_hints(image, {'put_u64'})
 image[hints['put_u64']['placement'][0] + 89] ^= 1
 (out / 'mread-put-number-changed.elf').write_bytes(image)
+image = bytearray((out / 'mread.elf').read_bytes())
+hints, _ = search_hints(image, {'span_of.part.0'})
+image[hints['span_of.part.0']['placement'][0] + 161] ^= 1
+(out / 'mread-span-changed.elf').write_bytes(image)
 PY
-for invocation in 'word rd_u64.part.0.isra.0' 'cell cell.part.0' 'memcpy memcpy' 'memset memset' 'rows rows' 'need_count need_count' 'parse parse_u64.part.0' 'line line_of' 'flush flush_out' 'put_char put_ch' 'put_string put_str' 'put_number put_u64'; do
+for invocation in 'word rd_u64.part.0.isra.0' 'cell cell.part.0' 'memcpy memcpy' 'memset memset' 'rows rows' 'need_count need_count' 'parse parse_u64.part.0' 'line line_of' 'flush flush_out' 'put_char put_ch' 'put_string put_str' 'put_number put_u64' 'span span_of.part.0'; do
   read -r stem symbol <<< "$invocation"
   if python3 "$repo/tools/check_elf_symbol_bytes.py" "$out/mread.elf" "$symbol" \
       "$out/$stem-changed.bin" > "$out/negative-byte.log" 2>&1; then
@@ -1584,6 +1740,14 @@ while IFS= read -r field; do
   fi
 done < "$out/put-number-mutants.txt"
 echo 'Rejected all 70 numeric operand, target and syscall mutations' 
+while IFS= read -r field; do
+  if nice "$lake" env lean --run CrossCheck.lean mread_span \
+      "$out/span-$field.json" > "$out/negative-span.log" 2>&1; then
+    echo "changed reader escaped-span $field was accepted" >&2
+    exit 1
+  fi
+done < "$out/span-mutants.txt"
+echo 'Rejected all 26 escaped-span operand, address, return, target and BTR mutations'
 python3 "$repo/tools/kraken_mread_certificate.py" "$out/mread-changed.elf" \
   "$out/ReaderMutantCertificate.lean"
 if nice "$lake" env lean "$out/ReaderMutantCertificate.lean" > "$out/negative-elf.log" 2>&1; then
@@ -1642,6 +1806,12 @@ python3 "$repo/tools/kraken_mread_certificate.py" "$out/mread-put-number-changed
   "$out/ReaderPutNumberMutantCertificate.lean"
 if nice "$lake" env lean "$out/ReaderPutNumberMutantCertificate.lean" > "$out/negative-put-number-elf.log" 2>&1; then
   echo 'changed whole-ELF reader numeric multiply was accepted' >&2
+  exit 1
+fi
+python3 "$repo/tools/kraken_mread_certificate.py" "$out/mread-span-changed.elf" \
+  "$out/ReaderSpanMutantCertificate.lean"
+if nice "$lake" env lean "$out/ReaderSpanMutantCertificate.lean" > "$out/negative-span-elf.log" 2>&1; then
+  echo 'changed whole-ELF reader escaped-span code was accepted' >&2
   exit 1
 fi
 echo 'Reader proofs, standard-axiom audits, ELF bytes, objdump ASTs and negative checks passed'

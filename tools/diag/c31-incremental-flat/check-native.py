@@ -1,4 +1,5 @@
 """Compile the differential driver natively using the existing daemon link inputs."""
+import argparse
 import os
 from pathlib import Path
 import re
@@ -6,13 +7,17 @@ import subprocess
 import tempfile
 
 repo = Path(__file__).resolve().parents[3]
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--classes', action='store_true', help='also exercise the graph cache and fallback')
+args = parser.parse_args()
 spec = repo / 'spec'
 env = {**os.environ, 'LEAN_NUM_THREADS': '6'}
 with tempfile.TemporaryDirectory(prefix='mochi-flat-check-') as tmp:
     out = Path(tmp)
     def run(*cmd):
         subprocess.run(['nice', 'lake', 'env', *map(str, cmd)], cwd=spec, env=env, check=True)
-    run('lean', '--root=..', '-c', out / 'check.c', Path(__file__).with_name('Check.lean'))
+    driver = 'CheckClasses.lean' if args.classes else 'Check.lean'
+    run('lean', '--root=..', '-c', out / 'check.c', Path(__file__).with_name(driver))
     run('leanc', '-O3', '-c', out / 'check.c', '-o', out / 'check.o')
     rsp = (spec / '.lake/build/bin/mochid.rsp').read_text()
     rsp, count = re.subn(r'[^\s"]*/\.lake/build/ir/Mochid\.c\.o\.export',

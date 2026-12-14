@@ -339,6 +339,25 @@ hash table and all decoded objects before any graph node is allocated. -/
     let (rs,work) := prepareCompactHead R (k::ks)
     .lines (applyWork (cachedStamps R rs) R.anc work)
 
+/-- `headFastCompact` with the head's tree read from the table beside the store
+(C31-G7-mapped-indexes): the tree path takes `headSelectedTab`, every other key
+is unchanged. -/
+def headFastCompactTab (tab : Option (Nat × Array Tree.Op)) (R : Rd) : Path → FRC
+  | [] => headSelectedTab tab R []
+  | k::ks => headFastCompact R (k::ks)
+
+/-- **It is `headFastCompact`**, given only that the table's ops are the covered
+prefix's (`headSelectedTab_eq`). -/
+theorem headFastCompactTab_eq {tab : Option (Nat × Array Tree.Op)} {R : Rd}
+    (h : ∀ base tops, tab = some (base, tops) →
+      tops = allTops R (Std.HashSet.ofList (R.writers [])) (R.main.toList.take base))
+    (p : Path) : headFastCompactTab tab R p = headFastCompact R p := by
+  cases p with
+  | nil => exact (headSelectedTab_eq h []).trans rfl
+  | cons k ks => rfl
+
+#print axioms headFastCompactTab_eq
+
 theorem headFastCompact_eq (R : Rd) (p : Path) : headFastCompact R p = headFast R p := by
   cases p with
   | nil => rfl
