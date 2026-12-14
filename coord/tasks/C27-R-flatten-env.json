@@ -1,0 +1,21 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-flatten-env",
+  "title": "Prove that FL.flatten reads the environment only at its own snapshot's ops, so a kept doc is sound across a landing without an assumed premise",
+  "owner": "",
+  "state": "todo",
+  "blocked_on": "",
+  "dep": [
+   "C27-R-clone-ckpt"
+  ],
+  "crit": false,
+  "done_when": "there is a theorem that FL.flatten E s = FL.flatten E' s whenever E and E' agree at every op id in s.ops, with standard axioms and no new assumption, and docsSound_kept is restated to take the two facts underneath (an unwritten key's head entry is unchanged, and the environment only gains ops) in place of its assumed flatten-equality premise.",
+  "detail": "itemsc 2026-12-14, raised as a follow-up from C27-R-clone-ckpt at the lead's request. WHY IT EXISTS. The checkpoint clone's kept docs are carried across a landing with the keys that landing wrote dropped (docsExt, docsExt_agree). Their soundness after the landing is docsSound_kept, whose premise is ASSUMED rather than proved: forall q in ds, q.1 not in wrote -> FL.flatten st'.env (st'.head.get q.1).asLines = FL.flatten st.env (st.head.get q.1).asLines. The daemon supplies it from the landing's batch, and the named premise is honest, but it is strictly weaker than what is true. WHAT IS ACTUALLY TRUE AND SHOULD BE PROVED. Two facts hold of a landing: the head's entry at a key the landing did not write is UNCHANGED, and the environment only GAINS ops (existing op ids keep their ops). From those, flatten-equality follows if FL.flatten reads the environment only at the op ids of the snapshot it is flattening. That is the lemma to prove: FL.flatten E s = FL.flatten E' s whenever forall q in s.ops, E.ops[q]? = E'.ops[q]?. WHERE THE WORK IS. FL.flatten E s is `if zombie s then none else match order E s with ...`, and `order E s = match s.ops.foldlM (ordStep E) {} with ...`, so the environment is reached only through ordStep along s.ops -- but ordStep E consults E.hb, which compares pasts through E.ops, so the induction has to carry that the comparisons it makes are all at ids in s.ops. zombie, rankedOK, liveOf and chainF read only s, so they need nothing. Mochi/Impl/Fast/Lines.lean is the file. WHAT IT BUYS. docsSound_kept stops assuming anything about flatten and takes the two store-level facts instead, so the only thing the daemon has to supply is the written-key set from the batch -- which it reads from the batch's own objects and can be checked by eye. It also removes the failure mode named on C27-R-clone-ckpt: a landing that wrote a key it did not report. NOT URGENT: the clone is correct today under the named premise, and the premise is visible in the statement rather than buried in a proof.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "",
+  "notes": "",
+  "ord": 2286
+ }
+]

@@ -147,6 +147,24 @@ def reader_execution_lines(names, parameters, arguments, post, steps, base, body
     ]
 
 
+REPORTS += [
+    'damaged_initial_complete_loaded',
+    'damaged_initial_safe_loaded',
+    'damaged_initial_witness_loaded',
+    'rows_damage_target',
+    'need_count_damage_target',
+    'span_damage_target',
+    'rows_complete_world_loaded',
+    'rows_complete_safe_loaded',
+    'rows_complete_witness_loaded',
+    'need_count_complete_world_loaded',
+    'need_count_complete_safe_loaded',
+    'need_count_complete_witness_loaded',
+    'span_complete_world_loaded',
+    'span_complete_safe_loaded',
+    'span_complete_witness_loaded',
+]
+
 def symbol_lines(stem, hint, program_count, data):
     symbol, length, constant = SYMBOLS[stem]
     placement = hint["placement"]
@@ -1430,6 +1448,93 @@ def error_certificate_lines(hints, program_count, data):
     ]
     return lines
 
+def caller_certificate_lines(hints):
+    lines = """theorem damaged_initial_complete_loaded
+    (owned : BitVec 64 → Prop) (data : MachineData) (bias : Nat)
+    (payload : ByteArray) (initial : OutputWorld)
+    (resources : DamagedInitialResources owned data (Int64.ofNat (bias+4199792)) payload)
+    : Eventually errorMachine (ErrorDamagedResult initial payload) ⟨⟨data,(Int64.ofNat (bias+4199792))⟩,⟨initial,none⟩⟩ :=
+  damaged_initial_world owned data (Int64.ofNat (bias+4199792)) payload initial resources
+
+theorem damaged_initial_safe_loaded
+    (owned : BitVec 64 → Prop) (data : MachineData) (bias : Nat)
+    (payload : ByteArray) (initial : OutputWorld)
+    (resources : DamagedInitialResources owned data (Int64.ofNat (bias+4199792)) payload)
+    : ∀ count, safePrefix errorMachine (ErrorDamagedResult initial payload) count ⟨⟨data,(Int64.ofNat (bias+4199792))⟩,⟨initial,none⟩⟩ :=
+  damaged_initial_safe owned data (Int64.ofNat (bias+4199792)) payload initial resources
+
+theorem damaged_initial_witness_loaded
+    (owned : BitVec 64 → Prop) (data : MachineData) (bias : Nat)
+    (payload : ByteArray) (initial : OutputWorld)
+    (resources : DamagedInitialResources owned data (Int64.ofNat (bias+4199792)) payload)
+    : ∃ final, (ErrorDamagedResult initial payload) final :=
+  damaged_initial_witness owned data (Int64.ofNat (bias+4199792)) payload initial resources
+""".splitlines()
+    damaged_address = hints['damaged']['placement'][1]
+    for stem, symbol, displacement in [
+        ('rows', 'rows', -80),
+        ('need_count', 'need_count', -32),
+        ('span', 'span_of.part.0', -704),
+    ]:
+        address = hints[symbol]['placement'][1]
+        lines += [
+            f'theorem {stem}_damage_target (bias : Nat) :',
+            f'    Int64.ofNat (bias+{damaged_address})=Int64.ofNat (bias+{address})+Int64.ofInt ({displacement}) := by',
+            f'  have target : Int64.ofNat {damaged_address}=Int64.ofNat {address}+Int64.ofInt ({displacement}) := by decide',
+            '  simpa only [Int64.ofNat_add,Int64.add_assoc] using',
+            '    congrArg (fun address : Int64 => Int64.ofNat bias+address) target',
+        ]
+
+    for stem, symbol, length, constant, input_type, result_type in [
+        ('rows', 'rows', 56, 'readerRowsBytes', 'RowsWorldInputs', 'RowsWorldResult'),
+        ('need_count', 'need_count', 42, 'readerNeedCountBytes', 'NeedCountWorldInputs', 'NeedCountWorldResult'),
+        ('span', 'span_of.part.0', 189, 'readerSpanBytes', 'SpanWorldInputs', 'SpanWorldResult'),
+    ]:
+        hint = hints[symbol]
+        _, address, _, _, text_offset, text_address, text_size, *_ = hint['placement']
+        base = f'(Int64.ofNat (bias+{address}))'
+        name = str(list(symbol.encode('ascii')))
+        indexes = f"{hint['symtab']} {hint['symbol']} {hint['load']}"
+        record = '⟨'+','.join(map(str, hint['placement']))+'⟩'
+        if stem == 'span':
+            arguments = f'retained owned tables tablePointer data {base} stop pending'
+            parameters = [
+                '    (retained owned : BitVec 64 → Prop) (tables : Mochi.Disk.R2.Read.T)',
+                '    (tablePointer : UInt64) (data : MachineData) (bias : Nat) (stop : Int64)',
+                '    (pending : ByteArray) (initial : OutputWorld)',
+            ]
+            post = f'({result_type} retained tables data stop pending initial)'
+            engine = 'spanErrorMachine'
+        else:
+            arguments = f'retained owned data {base} stop bytes tablePointer pending'
+            parameters = [
+                '    (retained owned : BitVec 64 → Prop) (data : MachineData) (bias : Nat) (stop : Int64)',
+                '    (bytes : ByteArray) (tablePointer : UInt64) (pending : ByteArray) (initial : OutputWorld)',
+            ]
+            post = f'({result_type} data stop bytes pending initial {base})'
+            engine = 'errorMachine'
+        parameters += [
+            f'    (text : TextLoaded image {text_offset} {text_address} {text_size} bias data.dmem)',
+            f'    (resources : {input_type} {arguments})',
+        ]
+        initial_state = f'⟨⟨data,{base}⟩,⟨initial,none⟩⟩'
+        for suffix, conclusion in [
+            ('world', f'Eventually {engine} {post} {initial_state}'),
+            ('safe', f'∀ count, safePrefix {engine} {post} count {initial_state}'),
+            ('witness', f'∃ final, {post} final'),
+        ]:
+            lines += [
+                f'theorem {stem}_complete_{suffix}_loaded', *parameters,
+                f'    : {conclusion} := by',
+                f'  have loaded := symbol_prefix_loaded image {name} {indexes} {record} bias {length}',
+                f'    data.dmem {stem}_placement text (by decide)',
+                f'  have code : BytesAt data.dmem {base}.toBitVec {constant} := by',
+                f"    simpa only [Int64.toBitVec_ofNat',{stem}_code] using loaded",
+                f'  exact {stem}_complete_{suffix} {arguments} initial {{resources with code := code}}',
+            ]
+    return lines
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("elf", type=Path)
@@ -1465,6 +1570,7 @@ def main():
     lines += put_number_certificate_lines(hints["put_u64"], program_count, data)
     lines += span_certificate_lines(hints, program_count, data)
     lines += error_certificate_lines(hints, program_count, data)
+    lines += caller_certificate_lines(hints)
     lines += ["end Mochi.Machine.Mread.Artifact", ""]
     lines += ["#print axioms Mochi.Machine.Mread.Artifact." + name for name in REPORTS]
     args.output.write_text("\n".join(lines) + "\n")

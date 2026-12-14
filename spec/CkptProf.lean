@@ -128,8 +128,30 @@ def phasesMode (dir : String) : IO Unit := do
   let dropped ← IO.lazyPure fun _ => parts.hashes.filter fun q => q.1 != newest
   let _ ← phase s!"  extending after one landing (change {newest} missing from the kept list)"
     (fun _ => hashesExt st dropped) List.length
-  let _ ← phase "the reply after one landing (extend + rebuild docs + encode)"
+  let _ ← phase "the reply after one landing, docs REBUILT (extend + docsF + encode)"
     (fun _ => ckptBodyOn st (toOpt (hashesExt st dropped)) (docsF st)) ByteArray.size
+  -- what the daemon does now: the landing wrote one key, so only that key is re-flattened
+  let wrote ← IO.lazyPure fun _ => (st.head.keys.filter fun p => p != treePath).take 1
+  let kept ← IO.lazyPure fun _ => docsF st
+  let _ ← phase "  docs EXTENDED by one written key (docsExt)"
+    (fun _ => (BCodec.list docB).enc (docsExt st kept wrote) (ByteArray.emptyWithCapacity 16))
+    ByteArray.size
+  let _ ← phase "the reply after one landing, docs EXTENDED (extend + docsExt + encode)"
+    (fun _ => ckptBodyOn st (toOpt (hashesExt st dropped)) (docsExt st kept wrote)) ByteArray.size
+  -- where does the after-landing reply actually spend its time? One variant per hypothesis,
+  -- each forced, rather than attributing from the phase table (which is what misled me).
+  let hsKept ← IO.lazyPure fun _ => toOpt parts.hashes
+  let hsExt ← IO.lazyPure fun _ => toOpt (hashesExt st dropped)
+  let _ ← phase "  commitment from the KEPT hashes"
+    (fun _ => (BCodec.bytes).enc (contentHashB (toCkpt (ckptBOn st hsKept kept)))
+      (ByteArray.emptyWithCapacity 16)) ByteArray.size
+  let _ ← phase "  commitment from the EXTENDED hashes"
+    (fun _ => (BCodec.bytes).enc (contentHashB (toCkpt (ckptBOn st hsExt kept)))
+      (ByteArray.emptyWithCapacity 16)) ByteArray.size
+  let _ ← phase "  reply with KEPT hashes and KEPT docs (the warm pair, again)"
+    (fun _ => ckptBodyOn st hsKept kept) ByteArray.size
+  let _ ← phase "  reply with EXTENDED hashes and KEPT docs"
+    (fun _ => ckptBodyOn st hsExt kept) ByteArray.size
   IO.println s!"peak rss: {← peakKB}"
 
 /-- Replay a kept `.mochi/ckpt` stream the way the client reads it -- frame by frame off
@@ -175,8 +197,47 @@ def streamMode (file : String) : IO Unit := do
     (ckptFilesM b).foldl (fun n x => n + (x.2.getD ByteArray.empty).size) 0
   IO.println s!"files built ({bytes} bytes): peak {← peakKB}"
 
+/-- ONE variant, in its own process: load the store, build the inputs the variant needs
+BEFORE the clock, time exactly one expression, print, exit. Nothing is shared with another
+variant, because no other variant exists in this process -- which is the only way a
+differential between variants that share work can be trusted (trap 3 on this item: an
+in-process phase reads as free or as full price depending on what ran before it). -/
+def oneMode (which dir : String) : IO Unit := do
+  let ob ← IO.FS.readBinFile (dir ++ "/.mochi/objects")
+  let lb ← IO.FS.readBinFile (dir ++ "/.mochi/log")
+  let st ← match FState.loadB ob lb with
+    | Except.ok st => pure st
+    | Except.error e => throw (IO.userError e)
+  let _ ← IO.lazyPure fun _ => st.changes.size
+  -- the inputs, all before the clock
+  let p ← IO.lazyPure fun _ => Parts.of st
+  let _ ← IO.lazyPure fun _ => p.hashes.length + p.docs.length
+  let newest := st.storeOrder.toList.getLast?.getD 0
+  let dropped ← IO.lazyPure fun _ => p.hashes.filter fun q => q.1 != newest
+  let _ ← IO.lazyPure fun _ => dropped.length
+  let stale : Parts := ⟨p.n, p.m, dropped, p.docs⟩
+  let wrote ← IO.lazyPure fun _ => (st.head.keys.filter fun q => q != treePath).take 1
+  let _ ← IO.lazyPure fun _ => wrote.length
+  let t ← IO.monoMsNow
+  let n ← IO.lazyPure fun _ =>
+    match which with
+    | "warm" => (ckptBodyOn st (toOpt p.hashes) p.docs).size
+    | "after-ext" =>
+      let q := stale.extendOn st wrote
+      (ckptBodyOn st (toOpt q.hashes) q.docs).size
+    | "after-reb" =>
+      let q := stale.extend st
+      (ckptBodyOn st (toOpt q.hashes) q.docs).size
+    | "hashesext" => (hashesExt st dropped).length
+    | "docsf" => (docsF st).length
+    | "docsext" => (docsExt st p.docs wrote).length
+    | "commit" => (contentHashB (toCkpt (ckptBOn st (toOpt p.hashes) p.docs))).length
+    | _ => 0
+  IO.println s!"{which} {(← IO.monoMsNow) - t} ms ({n})"
+
 def main (args : List String) : IO Unit := do
   if let ["--decode", f] := args then return ← decodeMode f
+  if let ["--one", w, d] := args then return ← oneMode w d
   if let ["--stream", f] := args then return ← streamMode f
   if let ["--phases", d] := args then return ← phasesMode d
   let dir := args.headD "."

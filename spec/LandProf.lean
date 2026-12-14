@@ -377,6 +377,310 @@ def mainChanged (dir ws : String) : IO Unit := do
   let _ ← time "the content filter again (values now forced)" fun _ => do
     IO.println s!"{(d1.filter fun p => nc.lookup p != hc.lookup p).length} changed"
   return
+
+/-- `landprof STORE WS ids`: inside `changedCaches`'s content filter -- whether the
+cost is flattening each file's line ids, or mapping those ids through `texts` and
+comparing the bytes. Both views come from one `FState`, so they share `env` and
+`texts`; equal flattened ids therefore give equal bytes, which is what makes
+"same ids" a sound pre-filter (it is only unsound as a *substitution*, since two
+distinct ids can hold the same text). This says what such a pre-filter would buy. -/
+def mainIds (dir ws : String) : IO Unit := do
+  let o := (← IO.FS.readBinFile (dir ++ "/.mochi/objects")).toList
+  let l := (← IO.FS.readBinFile (dir ++ "/.mochi/log")).toList
+  let st ← time "load (boot, NOT the request)" fun _ => do
+    match FState.load o l with
+    | .ok st => return st
+    | .error e => throw (IO.userError e)
+  let base ← (do try return (← IO.FS.readBinFile (ws ++ "/.mochi/base")).toList catch _ => return [])
+  let n := match Base.parse base with
+    | some (.change i) => i
+    | _ => (st.main.toList.getLast?).getD 0
+  let h := (st.frontier.head?).getD n
+  let vn := st.changeView n
+  let vh := st.changeView h
+  let nc := fileCache vn
+  let hc := fileCache vh
+  let ps := fun (c : FileCache) => (c.paths.get.filter fun (_, p) => !p.contains ".mochi").map (·.2)
+  let paths := eraseDupsH (ps nc ++ ps hc)
+  IO.println s!"base {n}, head {h}, {paths.length} distinct live paths"
+  -- the inode each path has in each view, so ids can be asked for per path
+  let inoOf := fun (c : FileCache) (p : List String) =>
+    (c.paths.get.find? (fun (_, q) => q == p)).map (·.1)
+  let idsOf := fun (v : FView) (c : FileCache) (p : List String) =>
+    (inoOf c p).bind fun f => (v.fileLines f).map (fun ls => ls.map (·.1))
+  let _ ← time "the ids both sides, and compare (the candidate pre-filter)" fun _ => do
+    IO.println s!"{(paths.filter fun p => idsOf vn nc p != idsOf vh hc p).length} differ by ids"
+  let _ ← time "the bytes both sides, and compare (what runs today)" fun _ => do
+    IO.println s!"{(paths.filter fun p => nc.lookup p != hc.lookup p).length} differ by bytes"
+  -- what the pre-filter would leave to the byte comparison
+  let rest ← time "ids pass, then bytes only on what it did not settle" fun _ => do
+    let rest := paths.filter fun p => idsOf vn nc p != idsOf vh hc p
+    IO.println s!"{(rest.filter fun p => nc.lookup p != hc.lookup p).length} changed, after {rest.length} byte comparisons"
+    return rest
+  IO.println s!"so the pre-filter would byte-compare {rest.length} of {paths.length} paths"
+  return
+
+/-- `landprof STORE WS ids2`: the ids route against the bytes route, with the inode
+taken from the cache's own (inode, path) list rather than looked up per path -- the
+first attempt at this made the harness quadratic and buried the signal. -/
+def mainIds2 (dir ws : String) : IO Unit := do
+  let o := (← IO.FS.readBinFile (dir ++ "/.mochi/objects")).toList
+  let l := (← IO.FS.readBinFile (dir ++ "/.mochi/log")).toList
+  let st ← time "load (boot, NOT the request)" fun _ => do
+    match FState.load o l with
+    | .ok st => return st
+    | .error e => throw (IO.userError e)
+  let base ← (do try return (← IO.FS.readBinFile (ws ++ "/.mochi/base")).toList catch _ => return [])
+  let n := match Base.parse base with
+    | some (.change i) => i
+    | _ => (st.main.toList.getLast?).getD 0
+  let h := (st.frontier.head?).getD n
+  let vn := st.changeView n
+  let vh := st.changeView h
+  let nc := fileCache vn
+  let hc := fileCache vh
+  let keep := fun (ps : List (Mochi.Tree.Inode × List String)) =>
+    ps.filter fun (_, p) => !p.contains ".mochi"
+  let pn := keep nc.paths.get
+  let ph := keep hc.paths.get
+  IO.println s!"base {n}, head {h}; {pn.length} and {ph.length} live paths"
+  -- path -> inode in each view, built once
+  let mn := Std.HashMap.ofList (pn.map fun (f, p) => (p, f))
+  let mh := Std.HashMap.ofList (ph.map fun (f, p) => (p, f))
+  let paths := eraseDupsH ((pn.map (·.2)) ++ (ph.map (·.2)))
+  IO.println s!"{paths.length} distinct"
+  let idsN := fun p => (mn[p]?).bind fun f => (vn.fileLines f).map (fun ls => ls.map (·.1))
+  let idsH := fun p => (mh[p]?).bind fun f => (vh.fileLines f).map (fun ls => ls.map (·.1))
+  let diff ← time "A: ids both sides and compare (the pre-filter)" fun _ => do
+    let d := paths.filter fun p => idsN p != idsH p
+    IO.println s!"{d.length} differ by ids"; return d
+  let _ ← time "B: bytes both sides and compare (what runs today)" fun _ => do
+    IO.println s!"{(paths.filter fun p => nc.lookup p != hc.lookup p).length} differ by bytes"
+  let _ ← time "C: bytes on only the paths A did not settle" fun _ => do
+    IO.println s!"{(diff.filter fun p => nc.lookup p != hc.lookup p).length} changed of {diff.length}"
+  let same := paths.filter fun p => !(diff.contains p)
+  let _ ← time "D: bytes on only the paths A DID settle (the unchanged ones)" fun _ => do
+    IO.println s!"{(same.filter fun p => nc.lookup p != hc.lookup p).length} changed of {same.length} (must be 0)"
+  return
+
+/-- `landprof STORE WS split WHICH`: exactly ONE of the content-filter splits per
+process, so arms can be compared. Running them in sequence in one process does not
+work: the cache's `values` is cold for whichever runs first, and a major GC lands
+on whichever runs late -- in one run that made the subset D slower than the
+superset B.
+  A  the ids both sides, over every path (the candidate pre-filter)
+  B  the bytes both sides, over every path (what runs today)
+  C  the bytes over only the paths whose ids differ
+  D  the bytes over only the paths whose ids agree (must find nothing) -/
+def mainSplit (dir ws which : String) : IO Unit := do
+  let o := (← IO.FS.readBinFile (dir ++ "/.mochi/objects")).toList
+  let l := (← IO.FS.readBinFile (dir ++ "/.mochi/log")).toList
+  let st ← match FState.load o l with
+    | .ok st => pure st
+    | .error e => throw (IO.userError e)
+  let base ← (do try return (← IO.FS.readBinFile (ws ++ "/.mochi/base")).toList catch _ => return [])
+  let n := match Base.parse base with
+    | some (.change i) => i
+    | _ => (st.main.toList.getLast?).getD 0
+  let h := (st.frontier.head?).getD n
+  let vn := st.changeView n
+  let vh := st.changeView h
+  let nc := fileCache vn
+  let hc := fileCache vh
+  let keep := fun (ps : List (Mochi.Tree.Inode × List String)) =>
+    ps.filter fun (_, p) => !p.contains ".mochi"
+  let pn := keep nc.paths.get
+  let ph := keep hc.paths.get
+  let mn := Std.HashMap.ofList (pn.map fun (f, p) => (p, f))
+  let mh := Std.HashMap.ofList (ph.map fun (f, p) => (p, f))
+  let paths := eraseDupsH ((pn.map (·.2)) ++ (ph.map (·.2)))
+  let idsN := fun p => (mn[p]?).bind fun f => (vn.fileLines f).map (fun ls => ls.map (·.1))
+  let idsH := fun p => (mh[p]?).bind fun f => (vh.fileLines f).map (fun ls => ls.map (·.1))
+  IO.println s!"base {n} head {h}; {paths.length} distinct paths; split {which}"
+  match which with
+  | "A" => let _ ← time "A ids over every path" fun _ => do
+             IO.println s!"{(paths.filter fun p => idsN p != idsH p).length} differ"
+           pure ()
+  | "B" => let _ ← time "B bytes over every path" fun _ => do
+             IO.println s!"{(paths.filter fun p => nc.lookup p != hc.lookup p).length} differ"
+           pure ()
+  | "C" => let d := paths.filter fun p => idsN p != idsH p
+           let _ ← time "C bytes over the ids-differ paths" fun _ => do
+             IO.println s!"{(d.filter fun p => nc.lookup p != hc.lookup p).length} of {d.length}"
+           pure ()
+  | _   => let d := paths.filter fun p => idsN p != idsH p
+           let same := paths.filter fun p => !(d.contains p)
+           let _ ← time "D bytes over the ids-agree paths" fun _ => do
+             IO.println s!"{(same.filter fun p => nc.lookup p != hc.lookup p).length} of {same.length}"
+           pure ()
+  return
+
+/-- `landprof STORE WS term WHICH`: the WHOLE `changedCaches` term under one of two
+implementations, one per process, so an interleaved A/B compares like with like.
+The per-split diagnostic could not answer this: in one process the arms are cold/warm
+asymmetric and GC-skewed, and one process per split makes each pay the view setup
+once, so the splits do not sum.
+  old  changedCaches nc hc, as it runs today
+  new  the same with the ids pre-filter: settle a path by comparing the two views'
+       flattened line ids, and compare bytes only where they differ. Sound because
+       both views come from one FState and so share `env` and `texts`, and
+       `fileLines` maps each id x to (x, texts[x]) -- equal ids give equal bytes.
+       (Unsound as a SUBSTITUTION, since distinct ids can hold identical text; this
+       is a pre-filter, which needs only the one direction.) -/
+def mainTerm (dir ws which : String) : IO Unit := do
+  let o := (← IO.FS.readBinFile (dir ++ "/.mochi/objects")).toList
+  let l := (← IO.FS.readBinFile (dir ++ "/.mochi/log")).toList
+  let st ← match FState.load o l with
+    | .ok st => pure st
+    | .error e => throw (IO.userError e)
+  let base ← (do try return (← IO.FS.readBinFile (ws ++ "/.mochi/base")).toList catch _ => return [])
+  let n := match Base.parse base with
+    | some (.change i) => i
+    | _ => (st.main.toList.getLast?).getD 0
+  let h := (st.frontier.head?).getD n
+  let vn := st.changeView n
+  let vh := st.changeView h
+  let nc := fileCache vn
+  let hc := fileCache vh
+  IO.println s!"base {n} head {h}; term {which}"
+  if which == "old" then
+    let _ ← time "old: changedCaches nc hc" fun _ => do
+      IO.println s!"{(changedCaches nc hc).length} changed"
+    pure ()
+  else
+    let _ ← time "new: changedCaches with the ids pre-filter" fun _ => do
+      let keep := fun (ps : List (Mochi.Tree.Inode × List String)) =>
+        ps.filter fun (_, p) => !p.contains ".mochi"
+      let pn := keep nc.paths.get
+      let ph := keep hc.paths.get
+      let mn := Std.HashMap.ofList (pn.map fun (f, p) => (p, f))
+      let mh := Std.HashMap.ofList (ph.map fun (f, p) => (p, f))
+      let idsN := fun p => (mn[p]?).bind fun f => (vn.fileLines f).map (fun ls => ls.map (·.1))
+      let idsH := fun p => (mh[p]?).bind fun f => (vh.fileLines f).map (fun ls => ls.map (·.1))
+      let r := (eraseDupsH ((pn.map (·.2)) ++ (ph.map (·.2)))).filter fun p =>
+        idsN p != idsH p && nc.lookup p != hc.lookup p
+      IO.println s!"{r.length} changed"
+    pure ()
+  return
+
+/-- `landprof STORE WS landstore WHICH`: one part of `landStoreOnK` per process.
+For a refresh `on` is `some n`, so the term is `snapOn` then `afterOn` then
+`mergeOn`. One per process on purpose: timing parts in sequence in one process
+gave three different answers on `changedCaches`, because the first part pays
+cold costs and a GC lands on a later one.
+  whole    landStoreOnK itself, as refresh calls it
+  snapOn   just the snapshot
+  after    snapOn, then afterOn timed alone
+  merge    snapOn and afterOn, then mergeOn timed alone -/
+def mainLandStore (dir ws which : String) : IO Unit := do
+  let ob ← IO.FS.readBinFile (dir ++ "/.mochi/objects")
+  let lb ← IO.FS.readBinFile (dir ++ "/.mochi/log")
+  let o := ob.toList
+  let l := lb.toList
+  let files ← walk ws []
+  let st ← match FState.load o l with
+    | .ok st => pure st
+    | .error e => throw (IO.userError e)
+  let base ← (do try return (← IO.FS.readBinFile (ws ++ "/.mochi/base")).toList catch _ => return [])
+  let n := match Base.parse base with
+    | some (.change i) => i
+    | _ => (st.main.toList.getLast?).getD 0
+  let fs := files.filter (fun (p, _) => !p.contains ".mochi")
+  let dirw := wsDir ws
+  let cid := st.nextChange
+  IO.println s!"base {n}, {fs.length} files, part {which}"
+  match which with
+  | "whole" =>
+    let _ ← time "whole: landStoreOnK" fun _ => do
+      let a := landStoreOnK (Thunk.pure o) (Thunk.pure l) st fs dirw (wsId ws) "refresh" [] (some n) cid
+      IO.println s!"{a.length} actions"
+    pure ()
+  | "snapOn" =>
+    let _ ← time "snapOn (the snapshot)" fun _ => do
+      let a := snapOn st fs (some n) (wsId ws) "refresh" []
+      IO.println s!"{a.length} actions, appends {snapAppends a}"
+    pure ()
+  | "after" =>
+    let a1 := snapOn st fs (some n) (wsId ws) "refresh" []
+    let _ ← time "afterOn (the state after the snapshot)" fun _ => do
+      match afterOn st a1 with
+      | some (.ok st1) => IO.println s!"ok, main {st1.main.size}"
+      | some (.error e) => IO.println s!"error {e}"
+      | none => IO.println "none (falls back to a reload)"
+    pure ()
+  | _ =>
+    let a1 := snapOn st fs (some n) (wsId ws) "refresh" []
+    match afterOn st a1 with
+    | some (.ok st1) =>
+      let _ ← time "mergeOn (the merge the refresh lands on)" fun _ => do
+        IO.println s!"{(mergeOn st1 cid).length} actions"
+      pure ()
+    | _ => IO.println "afterOn did not give a state; mergeOn not reached"
+  return
+
+/-- `landprof STORE WS flatten`: one `TreeK.flattenF` of the refresh's base tree,
+timed alone, with the ops count. claude-s4p8 measured a land doing SEVENTEEN of
+these at about 275 ms each (C27-R-small-flatten); this says whether refresh's
+`landStoreOnK` is the same cost, by giving the price of one on this fixture. -/
+def mainFlatten (dir ws : String) : IO Unit := do
+  let o := (← IO.FS.readBinFile (dir ++ "/.mochi/objects")).toList
+  let l := (← IO.FS.readBinFile (dir ++ "/.mochi/log")).toList
+  let st ← match FState.load o l with
+    | .ok st => pure st
+    | .error e => throw (IO.userError e)
+  let base ← (do try return (← IO.FS.readBinFile (ws ++ "/.mochi/base")).toList catch _ => return [])
+  let n := match Base.parse base with
+    | some (.change i) => i
+    | _ => (st.main.toList.getLast?).getD 0
+  let v := st.changeView n
+  let tops := (v.get treePath).treeOps
+  IO.println s!"base {n}, {tops.size} tree ops"
+  let _ ← time "one TreeK.flattenF of the base tree" fun _ => do
+    match Mochi.Impl.TreeK.flattenF ⟨tops.toList⟩ with
+    | some ps => IO.println s!"{ps.length} placements"
+    | none => IO.println "none"
+  let _ ← time "one placesOfF of the same ops" fun _ => do
+    match Mochi.Impl.TreeK.placesOfF tops.toList with
+    | some ps => IO.println s!"{ps.length} placements"
+    | none => IO.println "none"
+  return
+
+/-- `landprof STORE WS groups`: the two numbers claude-s4p8 said they would want
+before retrying placesOfF (C27-R-small-flatten) -- the total past size and the
+group-size distribution on this tree. `aliveTargetsF` runs `gr.any (hb o ·)` per
+op of a group, and `hb a b = b.past.contains a.id`, so the work is
+(group size k) passes over that group's pasts; k is exactly what decides whether
+one pass over the pasts per group is worth anything. -/
+def mainGroups (dir ws : String) : IO Unit := do
+  let o := (← IO.FS.readBinFile (dir ++ "/.mochi/objects")).toList
+  let l := (← IO.FS.readBinFile (dir ++ "/.mochi/log")).toList
+  let st ← match FState.load o l with
+    | .ok st => pure st
+    | .error e => throw (IO.userError e)
+  let base ← (do try return (← IO.FS.readBinFile (ws ++ "/.mochi/base")).toList catch _ => return [])
+  let n := match Base.parse base with
+    | some (.change i) => i
+    | _ => (st.main.toList.getLast?).getD 0
+  let ops := (st.changeView n |>.get treePath).treeOps.toList
+  IO.println s!"base {n}, {ops.length} tree ops"
+  let G := Mochi.Impl.TreeK.groups ops
+  let sizes := G.toList.map fun (_, gr) => gr.length
+  let pasts := ops.map fun op => op.past.length
+  let total := pasts.foldl (· + ·) 0
+  let gtot := sizes.foldl (· + ·) 0
+  let mx := sizes.foldl Nat.max 0
+  IO.println s!"groups {sizes.length}, ops in groups {gtot}, largest group {mx}"
+  IO.println s!"total past size over all ops: {total}"
+  IO.println s!"mean group size: {gtot * 100 / (max sizes.length 1)} / 100"
+  -- the distribution, which is the number that decides it
+  let bucket := fun (lo hi : Nat) => (sizes.filter fun k => lo <= k && k <= hi).length
+  IO.println s!"group sizes 1: {bucket 1 1}, 2: {bucket 2 2}, 3-4: {bucket 3 4}, 5-8: {bucket 5 8}, 9-16: {bucket 9 16}, 17+: {(sizes.filter (· >= 17)).length}"
+  -- the work each shape costs: k passes over the group's own pasts
+  let perGroup := G.toList.map fun (_, gr) =>
+    gr.length * (gr.map (fun op => op.past.length)).foldl (· + ·) 0
+  IO.println s!"sum over groups of k * (that group's past size): {perGroup.foldl (· + ·) 0}"
+  IO.println s!"the same with k replaced by 1 (one pass per group): {(G.toList.map fun (_, gr) => (gr.map (fun op => op.past.length)).foldl (· + ·) 0).foldl (· + ·) 0}"
+  return
 def main (args : List String) : IO Unit := do
   let dir := args.getD 0 "."
   let ws := args.getD 1 "ws"
@@ -387,6 +691,13 @@ def main (args : List String) : IO Unit := do
   if args.getD 2 "" == "openrows" then mainOpenRows dir ws; return
   if args.getD 2 "" == "rowflags" then mainRowFlags dir ws; return
   if args.getD 2 "" == "changed" then mainChanged dir ws; return
+  if args.getD 2 "" == "ids" then mainIds dir ws; return
+  if args.getD 2 "" == "ids2" then mainIds2 dir ws; return
+  if args.getD 2 "" == "split" then mainSplit dir ws (args.getD 3 "A"); return
+  if args.getD 2 "" == "term" then mainTerm dir ws (args.getD 3 "old"); return
+  if args.getD 2 "" == "landstore" then mainLandStore dir ws (args.getD 3 "whole"); return
+  if args.getD 2 "" == "flatten" then mainFlatten dir ws; return
+  if args.getD 2 "" == "groups" then mainGroups dir ws; return
   let o := (← IO.FS.readBinFile (dir ++ "/.mochi/objects")).toList
   let l := (← IO.FS.readBinFile (dir ++ "/.mochi/log")).toList
   let files ← time "walk" fun _ => walk ws []

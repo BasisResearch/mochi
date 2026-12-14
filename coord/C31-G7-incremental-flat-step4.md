@@ -1,5 +1,12 @@
 # Reusing positive live-chain certificates
 
+Wiring correction (C31-G7-replay-entry): the daemon binaries measured
+below still called the class-cache replay. The later chained substitutions
+did not reach the rank/chain replay at these entry points. The pure equality
+proofs, explicit native differential tests and raw mismatch-free copy results
+remain valid; the small timing differences cannot be attributed to rank or
+chain reuse. The direct entry-point fix is tracked separately.
+
 P5's replay carries a checked positive chain certificate alongside the
 published order, graph and rank caches. Exact candidate-array and incoming-map
 checks, followed by a linear greedy sublist check of the new live ranks,

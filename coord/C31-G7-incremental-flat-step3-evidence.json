@@ -918,5 +918,6 @@
   "binary_sizes": {
     "baseline": 12853928,
     "candidate": 12854192
-  }
+  },
+  "wiring_correction": "C31-G7-replay-entry: these daemon artifacts called the class-cache replay; chained substitutions did not wire the later rank/chain pipeline. Pure equalities and explicit native comparisons remain valid, as do raw mismatch-free copy observations. Timing differences cannot be attributed to rank/chain reuse."
 }

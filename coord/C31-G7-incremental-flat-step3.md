@@ -1,5 +1,12 @@
 # Checked candidate/rank reuse during historical replay
 
+Wiring correction (C31-G7-replay-entry): the daemon binaries measured
+below still called the class-cache replay. The later chained substitutions
+did not reach the rank/chain replay at these entry points. The pure equality
+proofs, explicit native differential tests and raw mismatch-free copy results
+remain valid; the small timing differences cannot be attributed to rank or
+chain reuse. The direct entry-point fix is tracked separately.
+
 `LinesRankCache.lean` carries the candidate walk and its ranking/vertex result
 when the complete persistent order state, vertex set and edge list are equal.
 Deletes can change liveness while leaving these inputs unchanged. Hits use

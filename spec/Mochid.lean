@@ -50,6 +50,8 @@ import Mochi.Foot.ResolveSnapshots
 import Mochi.Foot.CheckoutPrefix
 import Mochi.Foot.NoTreeReply
 import Mochi.Foot.QueueBytes
+import Mochi.Foot.ReadPlan
+import Mochi.Foot.SpecialRead
 import Mochi.Remote.Proc
 import Mochi.Remote.Daemon
 import Mochi.Remote.BootT
@@ -413,6 +415,9 @@ structure Daemon where
   /-- the checkpoint's two expensive parts, for the last snapshot a clone used
   (`CkptClone.Parts`) -/
   ckpt : IO.Ref (Option CkptClone.Parts)
+  /-- the keys landings wrote since those parts were taken, so a clone after a landing
+  re-flattens only those (`CkptClone.docsExt_agree`) -/
+  ckptWrote : IO.Ref (List Mochi.Path)
   /-- the writers of each key, for the last snapshot a blame used (`Flat.Bix`) -/
   bix : IO.Ref (Option Flat.Bix)
   /-- each key's writers with their ops grouped by key, for the last snapshot a search used (`Flat.BixG`) -/
@@ -1347,6 +1352,9 @@ partial def worker (d : Daemon) (s : DStateT) (cur : Option Job)
     -- the snapshot before this landing and its batch (`PreK.ofSnap`, as `ofSnapL` holds it: `ofSnapL_eq`); no batch: `S` is the same snapshot
     if let some b := p.batch then
       d.kept.set (match ← d.snap.get with | some S0 => PreK.ofSnapLT S0 b | none => none)
+      -- the keys this landing wrote, so the next checkpoint reply re-flattens only those
+      -- (`CkptClone.docsExt_agree`); read off the batch's own objects, nothing recomputed
+      d.ckptWrote.modify (· ++ CkptClone.wroteOf b.objs)
     let t0 ← d.tab.get
     d.tab.set none
     d.snap.set (some S)
@@ -1419,11 +1427,15 @@ def ckptFor (d : Daemon) (S : SnapT) : IO CkptClone.Parts := do
     let old ← d.ckpt.get
     if let some p := old then
       if p.fits st then return p
-    -- carry the kept hashes across the landing and hash only the changes they do not
-    -- answer for (`CkptClone.extend_agree`); the docs are rebuilt, since a landing can
-    -- change them at any key it wrote.
-    let p := (old.getD ⟨0, 0, [], []⟩).extend st
+    -- carry the kept parts across the landings since they were taken: the hashes are
+    -- extended, and the docs keep every key no landing wrote (`CkptClone.extendOn_agree`).
+    -- Only the first `wrote.length` entries are consumed, so a landing recorded while this
+    -- was building is kept for the next one -- dropping too many keys only re-flattens
+    -- them, dropping too few would be wrong.
+    let wrote ← d.ckptWrote.get
+    let p := (old.getD ⟨0, 0, [], []⟩).extendOn st wrote
     d.ckpt.set (some p)
+    d.ckptWrote.modify (·.drop wrote.length)
     return p
 
 /-- The writers index for snapshot `S` (`Flat.readBl_eq`), kept as `flatFor` keeps the lines. -/
@@ -2154,6 +2166,7 @@ def serve (args : List String) : IO UInt32 := do
   let rix ← IO.mkRef (none : Option Rix.Rix)
   let flat ← IO.mkRef (none : Option Flat.Flat)
   let ckpt ← IO.mkRef (none : Option CkptClone.Parts)
+  let ckptWrote ← IO.mkRef ([] : List Mochi.Path)
   let bix ← IO.mkRef (none : Option Flat.Bix)
   let bixg ← IO.mkRef (none : Option Flat.BixG)
   let flags ← IO.mkRef (none : Option FlagsKept)
@@ -2183,7 +2196,7 @@ def serve (args : List String) : IO UInt32 := do
       (Mochi.Remote.ResolveSeen.loaded req (Thunk.mk fun _ => S.st)
         (Mochi.Remote.ResolveAtomic.guardB req r.1)), r.2)
   let keepMemo := !args.contains "--no-replan-reuse"
-  let d : Daemon := { repairRefusals, L := limitsOf args, tok := tok, load, snap, jobs, attempts, child, pub, nextGen, rowsAt, rowsM, nextAttempt, pool, running, plan, planMemo, keepMemo, reading, nextId, active, rix, flat, ckpt, bix, bixg, prov, flags, kept, tab, writeLane }
+  let d : Daemon := { repairRefusals, L := limitsOf args, tok := tok, load, snap, jobs, attempts, child, pub, nextGen, rowsAt, rowsM, nextAttempt, pool, running, plan, planMemo, keepMemo, reading, nextId, active, rix, flat, ckpt, ckptWrote, bix, bixg, prov, flags, kept, tab, writeLane }
   let bootStart ← IO.monoMsNow
   let _ ← IO.asTask (prio := .dedicated) do
     let (initial, rows) ← bootRowsFromFiles d.prov (bootRowsMax args)
@@ -2788,6 +2801,30 @@ def specialFootReply (h : Http.Head) (S : FootSnapshot) : ByteArray :=
       let fl := match st with | .ok s => Flat.Flat.of s | .error _ => Flat.Flat.none
       HeadCk.ckReplyB H fl
 
+def specialFootReplyMapped (h : Http.Head) (S : FootSnapshot) : ByteArray :=
+  match S.rd with
+  | .ok D => Mochi.Foot.SpecialRead.reply h (Mochi.Foot.memoHeads D.reads)
+  | .error _ => specialFootReply h S
+
+theorem specialFootReplyMapped_eq (head : Http.Head) (S : FootSnapshot) (T : SnapT)
+    (h : Mochi.Remote.RdMachine.RelF2 S T) : specialFootReplyMapped head S = specialFootReply head S := by
+  cases hr : S.rd with
+  | error e => simp only [specialFootReplyMapped,hr]
+  | ok D =>
+    have hd := h.2.2.2.1
+    cases hs : T.st with
+    | error e => rw [hr,hs] at hd; exact hd.elim
+    | ok st =>
+      rw [hr,hs] at hd
+      have hb : S.bytes = T.bytes := by simp only [Mochi.Remote.RdMachine.SnapF.bytes,SnapT.bytes,h.1,h.2.1]
+      have hl : Mochi.Impl.Fast.FState.loadB S.bytes S.l = .ok st := by
+        rw [hb,h.2.2.1]
+        exact h.2.2.2.2 st hs
+      simp only [specialFootReplyMapped,hr,Mochi.Foot.memoHeads_eq,Mochi.Foot.SpecialRead.reply_eq hd.reads]
+      simp only [Mochi.Foot.SpecialRead.canonical,specialFootReply,hl]
+      rfl
+
+
 def specialFoot (h : Http.Head) : Bool :=
   HeadCk.isCkStream h || HistoriesPR.isGet h || (FileAtR.parse h).isSome || HeadCk.isCkGet h
 
@@ -2942,7 +2979,7 @@ def handleFoot (d : Daemon) (f : FootRuntime) (c : TCP.Socket.Client) : IO Unit 
             return
       if specialFoot h then
         let rid ← beginReq d "footprint-special" true
-        serveFootWire d c (fun _ => specialFootReply h P.snapshot)
+        serveFootWire d c (fun _ => specialFootReplyMapped h P.snapshot)
         endReq d rid h.target "answered"
         return
       let rt := routeB h body
@@ -2996,7 +3033,7 @@ def handleFoot (d : Daemon) (f : FootRuntime) (c : TCP.Socket.Client) : IO Unit 
               match noTree with
               | some bytes => bytes
               | none => renderB rt
-                (Mochi.Remote.RdMachine.planKey d.prov P.rows requestTime reqB P.snapshot).reply)
+                (Mochi.Remote.RdMachine.planReadsCached P.flat d.prov P.rows requestTime reqB P.snapshot).reply)
         endReq d rid h.target "answered"
     unless ran do
       refuseBusy d c "http" h.target (if cls == .land then "land-queue-full" else "read-slots-full")
@@ -3039,6 +3076,7 @@ def newFootDaemon (args : List String) : IO Daemon := do
   let rix ← IO.mkRef (none : Option Rix.Rix)
   let flat ← IO.mkRef (none : Option Flat.Flat)
   let ckpt ← IO.mkRef (none : Option CkptClone.Parts)
+  let ckptWrote ← IO.mkRef ([] : List Mochi.Path)
   let bix ← IO.mkRef (none : Option Flat.Bix)
   let bixg ← IO.mkRef (none : Option Flat.BixG)
   let flags ← IO.mkRef (none : Option FlagsKept)
@@ -3068,7 +3106,7 @@ def newFootDaemon (args : List String) : IO Daemon := do
       (Mochi.Remote.ResolveSeen.loaded req (Thunk.mk fun _ => S.st)
         (Mochi.Remote.ResolveAtomic.guardB req r.1)), r.2)
   let keepMemo := !args.contains "--no-replan-reuse"
-  let d : Daemon := { repairRefusals, L := limitsOf args, tok := tok, load, snap, jobs, attempts, child, pub, nextGen, rowsAt, rowsM, nextAttempt, pool, running, plan, planMemo, keepMemo, reading, nextId, active, rix, flat, ckpt, bix, bixg, prov, flags, kept, tab, writeLane }
+  let d : Daemon := { repairRefusals, L := limitsOf args, tok := tok, load, snap, jobs, attempts, child, pub, nextGen, rowsAt, rowsM, nextAttempt, pool, running, plan, planMemo, keepMemo, reading, nextId, active, rix, flat, ckpt, ckptWrote, bix, bixg, prov, flags, kept, tab, writeLane }
   return {d with L := limitsForPool args (← pool.get)}
 
 /-- Opt-in mapped daemon. Recovery precedes every mapping, and the store

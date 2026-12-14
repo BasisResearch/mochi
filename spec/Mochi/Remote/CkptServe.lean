@@ -405,6 +405,13 @@ theorem docsSound_kept (st st' : FState) (ds : List (Path × Option Lines.Doc))
   rw [hun q hmem (by simpa using hw)]
   exact h q hmem
 
+/-- The keys a batch's changes wrote, read off the batch's own objects. A landing can only
+change the doc of a key it wrote, so these are what `docsExt` drops. -/
+def wroteOf (objs : List Bytes) : List Path :=
+  objs.flatMap fun b => match cobjC.decode b with
+    | some o => o.edits.map CEdit.key
+    | none => []
+
 /-! ### The parts, and the conclusion from agreeing lookups -/
 
 /-- The parts, with the store state they were taken from. The hashes are kept as

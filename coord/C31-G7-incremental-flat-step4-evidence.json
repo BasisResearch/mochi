@@ -1015,5 +1015,6 @@
     "spec/Mochi/Remote/BootRowsOnce.lean": "a67b447506d24cf4cffb0b5725b104b3c85a4fca6a19944a8a80aaedbd2b783a",
     "tools/diag/c31-incremental-flat/CheckChains.lean": "031d700e18c964f6ac6ba7fa5c185dec57652747d58e25c3f00110b2fcced19e",
     "tools/diag/c31-incremental-flat/check-native.py": "186c5ab656b66ed5514ecd2a3bc86ad5b767342f4ca5e3100c7062cdf0b865ea"
-  }
+  },
+  "wiring_correction": "C31-G7-replay-entry: these daemon artifacts called the class-cache replay; chained substitutions did not wire the later rank/chain pipeline. Pure equalities and explicit native comparisons remain valid, as do raw mismatch-free copy observations. Timing differences cannot be attributed to rank/chain reuse."
 }

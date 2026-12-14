@@ -1,0 +1,16 @@
+[
+ {
+  "id": "C27-R-deploy-client-build",
+  "group": "C27",
+  "owner": "codex-loaded-reads",
+  "state": "done",
+  "title": "Refuse stale seeded macOS deploy clients",
+  "dep": [],
+  "crit": true,
+  "blocked_on": [],
+  "detail": "Lead side priority. deploy.sh deletes the seed executable before an unpiped lake build, propagates build failure, validates version --build against the published head, and rechecks protocol/head before publishing. Seven private no-network fixture cases pass: lake absent from PATH, build failure after output creation, no new output, wrong build, wrong protocol, deployment advanced, and valid build. Regression fails on original script in the missing-lake case (old script exits0 and publishes seeded executable). No Lean source changes; sh syntax and board gates pass. Return to C27-R-resolve-disk after this separate landing.",
+  "evidence": [
+   "tools/site/mochid/deploy_test.py"
+  ]
+ }
+]

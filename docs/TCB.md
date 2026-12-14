@@ -242,6 +242,7 @@ machine/kraken/MochiMread/SpanBitReset.lean
 machine/kraken/MochiMread/SpanCpu.lean
 machine/kraken/MochiMread/ErrorDecoder.lean
 machine/kraken/MochiMread/ErrorWorld.lean
+machine/kraken/MochiMread/SpanErrorCpu.lean
 vendor/kraken/Kraken/X64/Syntax.lean
 vendor/kraken/Kraken/X64/Semantics.lean
 vendor/kraken/Kraken/X64/OmniSemantics.lean
@@ -2534,9 +2535,8 @@ linked helper target, admitted-row refinement, prefix safety and a final
 witness. All 146 earlier ELF theorem headers are retained. Independent objdump
 checks cover 47 instruction boundaries and reject 105 branch-condition changes
 and 26 changed operand, address, return, target or BTR fields. A changed BTR
-opcode in the whole ELF is rejected by the span byte certificate. The guarded-span
-call-site composition with the diagnostic handler, complete commands, inflate,
-Darwin, deployed capture and opaque shim FFI interpretation remain pending. Both C components remain
+opcode in the whole ELF is rejected by the span byte certificate. Complete commands, inflate, Darwin, deployed capture and opaque shim FFI
+interpretation remain pending. Both C components remain
 in the TCB.
 
 ### Fixed damaged-table diagnostics
@@ -2560,8 +2560,8 @@ buffer/count relation, byte separation and admitted Linux syscalls. The wrapper
 resource predicate includes the explicit two-CALL return-word stores computed
 from initial RAM. The proof executes both CALLs before using that predicate.
 The prologue resource adapter derives all later resources from the original
-RAM with its deterministic register projection. Discharging the table callers'
-resources into this handler remains pending.
+RAM with its deterministic register projection. The original-RAM and complete
+table-caller corollaries below discharge these wrapper and caller resources.
 
 `ErrorDecoder.lean` adds the emitted MOVSXD form to the existing decoder.
 `ErrorWorld.lean` extends explicitly unsupported CPU effects and preserves all
@@ -2583,10 +2583,46 @@ Complete commands, remaining error/syscall cases, inflate, Darwin, deployed
 capture and the opaque shim FFI interpretation remain pending. Both C
 components remain in the TCB.
 
+### Complete mapped-table caller paths
+
+`ErrorFlatDamaged.lean` derives the diagnostic wrapper's two return-word
+stores from resources stated over original RAM. `ErrorRowsCompleteWorld.lean`
+and `ErrorCountCompleteWorld.lean` compose all native `rows` and `need_count`
+branches with this handler. Every mapped table at positive row width follows
+the unchanged `R2.Read.rows` action, including short files and malformed counts.
+The void count validator preserves the unchanged width-one validation action.
+
+`SpanErrorWholeWorld.lean` covers every escaped mapped span. Both short-file
+guards, the long-table count guard and the selected-row guard execute their
+actual branches and CALLs through the complete fixed diagnostic. Valid rows
+execute the three word CALLs, both output stores, BTR and RET. The result
+retains the unchanged `R2.Read.spanAt` action and the caller/RAM/vector frame.
+All finite CPU/Linux prefixes are safe and every admitted input has an
+inhabited native return or diagnostic outcome. Status-4 diagnostic completion
+matches the old error and its message. I/O failure has the explicitly modeled
+status-3 result with the exact emitted prefix.
+
+The physical premises declare mapped bytes, readable stack words, writable
+output slots, initial buffer/count relation, ownership, byte separation,
+exclusive streams and admitted finite kernel transitions. Resource transport
+requires the preserved stack pointer while deriving the effects of the
+callers' scratch-register changes and return-word writes. It introduces no
+specification or theorem-header change. `SpanErrorCpu.lean` combines the
+established error engine with the existing conservative BTR effect and proves
+that every earlier error-engine transition remains admitted. Hardware/model
+fidelity, System V/Linux ABI, stable ordinary RAM and freedom from fatal
+signals remain assumptions. The BTR effect still covers both ZF values.
+
+Whole-ELF contracts use the quoted text load for the caller code and check
+all three backward diagnostic targets. Existing instruction/operand/branch
+and whole-ELF mutation checks are retained. Complete commands, remaining
+error/syscall cases, opaque shim FFI interpretation, deployed capture,
+inflate and Darwin remain pending. Both C components remain in the TCB.
+
 The normal Kraken gate compiles the documented raw-syscall static build,
 quotes its whole ELF into Lean, checks symbol placements and bytes, and proves
 loaded-memory completion, safety and result witnesses for those paths.
-It requires 1493 standard-axiom library reports and 192 ELF reports, plus independent
+It requires 1569 standard-axiom library reports and 207 ELF reports, plus independent
 objdump checks and byte, operand and branch-condition rejection checks. The
 copy and fill checks also reject altered branch targets and whole-ELF bytes.
 String output checks all forty instructions and both current syscall opcodes,

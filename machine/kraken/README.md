@@ -40,7 +40,7 @@ count-valid mapped tables. `need_count_refines_exec` retains the existing
 change is the pushed return word. Selected code, helper, header and caller
 return bytes are disjoint from that writable slot. Oversized counts execute
 both real CALLs to the linked `damaged` entry within thirteen instructions.
-Call-site resource composition with the fixed diagnostic proof remains pending.
+The complete diagnostic path is composed in `need_count_complete_world`.
 
 `reader_rows_reader_refines` proves the 56-byte compiled `rows` helper equals
 the existing `R2.Read.rows` action on count-valid mapped tables with a positive
@@ -50,7 +50,7 @@ sixteen, including the actual linked header read, capacity guard and DIV.
 The exact RAM change is the pushed return word. The code, payload header and
 original caller return bytes are protected from that writable slot.
 Oversized counts follow both real CALLs to `damaged` within fourteen
-instructions. Call-site resource composition with the fixed diagnostic proof remains pending.
+instructions. The complete diagnostic path is composed in `rows_complete_world`.
 
 `stepReader` combines scalar, unsigned DIV and VEX decoding from current RAM.
 The 64-bit DIV interpretation has checked quotient/remainder bounds and
@@ -148,7 +148,7 @@ kernel binary itself remains an environment implementation obligation.
 
 The whole-ELF quotation checks symbol placements and instruction bytes,
 constructs loaded memories, and proves completion, safety and result witnesses
-for these paths. The gate requires 1493 library axiom reports and 192 ELF reports,
+for these paths. The gate requires 1569 library axiom reports and 207 ELF reports,
 all limited to the three standard axioms. It independently checks 1665 quoted
 instruction bytes, 54 read-only diagnostic bytes, 446 objdump instruction rows
 and 1158 alternate branch conditions. Negative
@@ -1591,9 +1591,8 @@ linked helper target, admitted-row refinement, prefix safety and a final
 witness. All 146 earlier ELF theorem headers are retained. Independent objdump
 checks cover 47 instruction boundaries and reject 105 branch-condition changes
 and 26 changed operand, address, return, target or BTR fields. A changed BTR
-opcode in the whole ELF is rejected by the span byte certificate. The guarded-span
-call-site composition with the diagnostic handler, complete commands, inflate,
-Darwin, deployed capture and opaque shim FFI interpretation remain pending. Both C components remain
+opcode in the whole ELF is rejected by the span byte certificate. Complete commands, inflate, Darwin, deployed capture and opaque shim FFI
+interpretation remain pending. Both C components remain
 in the TCB.
 
 ### Fixed damaged-table diagnostics
@@ -1617,8 +1616,8 @@ buffer/count relation, byte separation and admitted Linux syscalls. The wrapper
 resource predicate includes the explicit two-CALL return-word stores computed
 from initial RAM. The proof executes both CALLs before using that predicate.
 The prologue resource adapter derives all later resources from the original
-RAM with its deterministic register projection. Discharging the table callers'
-resources into this handler remains pending.
+RAM with its deterministic register projection. The original-RAM and complete
+table-caller corollaries below discharge these wrapper and caller resources.
 
 `ErrorDecoder.lean` adds the emitted MOVSXD form to the existing decoder.
 `ErrorWorld.lean` extends explicitly unsupported CPU effects and preserves all
@@ -1639,4 +1638,40 @@ Rejected files contribute zero axiom reports.
 Complete commands, remaining error/syscall cases, inflate, Darwin, deployed
 capture and the opaque shim FFI interpretation remain pending. Both C
 components remain in the TCB.
+
+### Complete mapped-table caller paths
+
+`ErrorFlatDamaged.lean` derives the diagnostic wrapper's two return-word
+stores from resources stated over original RAM. `ErrorRowsCompleteWorld.lean`
+and `ErrorCountCompleteWorld.lean` compose all native `rows` and `need_count`
+branches with this handler. Every mapped table at positive row width follows
+the unchanged `R2.Read.rows` action, including short files and malformed counts.
+The void count validator preserves the unchanged width-one validation action.
+
+`SpanErrorWholeWorld.lean` covers every escaped mapped span. Both short-file
+guards, the long-table count guard and the selected-row guard execute their
+actual branches and CALLs through the complete fixed diagnostic. Valid rows
+execute the three word CALLs, both output stores, BTR and RET. The result
+retains the unchanged `R2.Read.spanAt` action and the caller/RAM/vector frame.
+All finite CPU/Linux prefixes are safe and every admitted input has an
+inhabited native return or diagnostic outcome. Status-4 diagnostic completion
+matches the old error and its message. I/O failure has the explicitly modeled
+status-3 result with the exact emitted prefix.
+
+The physical premises declare mapped bytes, readable stack words, writable
+output slots, initial buffer/count relation, ownership, byte separation,
+exclusive streams and admitted finite kernel transitions. Resource transport
+requires the preserved stack pointer while deriving the effects of the
+callers' scratch-register changes and return-word writes. It introduces no
+specification or theorem-header change. `SpanErrorCpu.lean` combines the
+established error engine with the existing conservative BTR effect and proves
+that every earlier error-engine transition remains admitted. Hardware/model
+fidelity, System V/Linux ABI, stable ordinary RAM and freedom from fatal
+signals remain assumptions. The BTR effect still covers both ZF values.
+
+Whole-ELF contracts use the quoted text load for the caller code and check
+all three backward diagnostic targets. Existing instruction/operand/branch
+and whole-ELF mutation checks are retained. Complete commands, remaining
+error/syscall cases, opaque shim FFI interpretation, deployed capture,
+inflate and Darwin remain pending. Both C components remain in the TCB.
 

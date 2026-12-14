@@ -4,6 +4,7 @@ import Mochi.Hot.BootFlatLinear
 import Mochi.Hot.BootFlatClasses
 import Mochi.Hot.BootFlatRanks
 import Mochi.Hot.BootFlatChains
+import Mochi.Hot.BootFlatGrowth
 
 /-! One replay supplies the old boot snapshot and its certified flag rows. -/
 namespace Mochi.Remote
