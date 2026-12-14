@@ -14,7 +14,9 @@ def emit(kind, **fields):
         try:
             stat = open('/proc/'+str(pid)+'/stat').read().rsplit(')',1)[1].split()
             fields['cpu_ns'] = (int(stat[11])+int(stat[12]))*1_000_000_000//tick
-            sched = open('/proc/'+str(pid)+'/schedstat').read().split()
+            tid = fields.get('tid', pid)
+            sched = open('/proc/'+str(pid)+'/task/'+str(tid)+'/schedstat').read().split()
+            fields['counter_tid'] = tid
             fields['task_run_ns'], fields['runqueue_wait_ns'] = map(int,sched[:2])
         except (OSError, ValueError):
             pass

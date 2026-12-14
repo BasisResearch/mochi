@@ -118,6 +118,35 @@ def CheckedFetch (ck : Ckpt) (fetch : ChangeId → Option Bytes) : Prop :=
 def fetchedChange (fetch : ChangeId → Option Bytes) (i : ChangeId) : Option (Change R) :=
   ((fetch i).bind cobjC.decode).map Thin.expandT
 
+/-- Where the server has nothing, a checked fetch has nothing: an answer there
+would contradict the checkpoint's own commitment. Soundness alone gives this. -/
+theorem checked_fetch_none (st : FState) (fetch : ChangeId → Option Bytes)
+    (hchk : CheckedFetch (checkpointOf st) fetch) (i : ChangeId)
+    (ho : st.changes[i]? = none) : fetch i = none := by
+  cases hb : fetch i with
+  | none => rfl
+  | some b =>
+    have := hchk.1 i b hb
+    simp [checkpointOf, ho] at this
+
+/-- Where the server has a change, a checked fetch returns exactly its bytes.
+This is the step both `checked_fetch_agrees` and `fetchHistory_full` rest on, so
+it is stated once rather than reproved inside each. -/
+theorem checked_fetch_bytes (st : FState) (fetch : ChangeId → Option Bytes)
+    (hchk : CheckedFetch (checkpointOf st) fetch)
+    (hcol : ∀ i b o, fetch i = some b → st.changes[i]? = some o →
+      objHash b = objHash (cobjC.enc o) → b = cobjC.enc o)
+    (i : ChangeId) (o : CObj) (ho : st.changes[i]? = some o) :
+    fetch i = some (cobjC.enc o) := by
+  have hh : (checkpointOf st).hashes i = some (objHash (cobjC.enc o)) := by
+    simp [checkpointOf, ho]
+  obtain ⟨b, hb⟩ := Option.isSome_iff_exists.mp (hchk.2 i _ hh)
+  have : b = cobjC.enc o := hcol i b o hb ho (by
+    have := hchk.1 i b hb
+    rw [hh] at this
+    exact (Option.some_inj.mp this).symm)
+  rw [hb, this]
+
 /-- **A checked fetch agrees with the server, on no new assumption.** The only
 hypothesis beyond the check is that `objHash` does not collide at the pairs
 actually compared -- the same shape `pull_eq` already takes
@@ -128,28 +157,167 @@ theorem checked_fetch_agrees (st : FState) (fetch : ChangeId → Option Bytes)
     (hcol : ∀ i b o, fetch i = some b → st.changes[i]? = some o →
       objHash b = objHash (cobjC.enc o) → b = cobjC.enc o) :
     FetchAgrees st (fetchedChange fetch) := by
-  obtain ⟨hsound, hcomplete⟩ := hchk
   intro i
   cases ho : st.changes[i]? with
-  | none =>
-    -- nothing committed at `i`, so soundness forces the fetch to decline too
-    have hn : fetch i = none := by
-      cases hb : fetch i with
-      | none => rfl
-      | some b =>
-        have := hsound i b hb
-        simp [checkpointOf, ho] at this
-    simp [fetchedChange, hn]
-  | some o =>
-    -- committed: completeness gives an answer, the hash check pins its bytes
-    have hh : (checkpointOf st).hashes i = some (objHash (cobjC.enc o)) := by
-      simp [checkpointOf, ho]
-    obtain ⟨b, hb⟩ := Option.isSome_iff_exists.mp (hcomplete i _ hh)
-    have hbytes : b = cobjC.enc o := hcol i b o hb ho (by
-      have := hsound i b hb
-      rw [hh] at this
-      exact (Option.some_inj.mp this).symm)
-    subst hbytes
-    simp [fetchedChange, hb, Codec.decode_encode]
+  | none => simp [fetchedChange, checked_fetch_none st fetch hchk i ho]
+  | some o => simp [fetchedChange, checked_fetch_bytes st fetch hchk hcol i o ho,
+      Codec.decode_encode]
+
+
+/-! ## The checkpoint commits to itself, and backfill verifies
+
+The checkpoint arrives from the server, and today's `pull` checks what it
+receives by `objHash`; a checkpoint needs the same. What it commits to has to be
+*finite*, so that a client can recompute it: the order it covers, the object
+hash of each change in that order, and `main`. That determines the history, and
+the history determines the state, so committing to it is committing to the
+state -- transitively, which is the only form a semantic `Ckpt` can carry.
+-/
+
+/-- The commitment's content, as bytes a client can recompute. -/
+def commitC : Codec (List ChangeId × List Hash × List ChangeId) :=
+  Codec.prod (Codec.list Codec.nat) (Codec.prod (Codec.list Codec.bytes) (Codec.list Codec.nat))
+
+def contentOf (ck : Ckpt) : List ChangeId × List Hash × List ChangeId :=
+  (ck.order, ck.order.filterMap ck.hashes, ck.main)
+
+/-- The hash a checkpoint's own content gives. -/
+def contentHash (ck : Ckpt) : Hash := objHash (commitC.enc (contentOf ck))
+
+def ckptMismatchMsg : String :=
+  "refusing the remote's checkpoint: it does not match the commitment it carries\n"
+
+def backfillMismatchMsg : String :=
+  "refusing the backfilled history: replaying it does not reproduce the checkpoint\n"
+
+/-- A received checkpoint is accepted only if its content hashes to the
+commitment the server claimed for it. -/
+def acceptCkpt (ck : Ckpt) (claimed : Hash) : Except String Ckpt :=
+  if contentHash ck = claimed then .ok ck else .error ckptMismatchMsg
+
+/-- **A checkpoint that does not match its commitment is refused.** -/
+theorem ckpt_arrival_checked (ck : Ckpt) (claimed : Hash) (h : contentHash ck ≠ claimed) :
+    acceptCkpt ck claimed = .error ckptMismatchMsg := by
+  simp [acceptCkpt, h]
+
+/-- **The server's own checkpoint is accepted**, so the check refuses forgeries
+rather than honest checkpoints. -/
+theorem checkpointOf_commit (st : FState) :
+    acceptCkpt (checkpointOf st) (contentHash (checkpointOf st)) = .ok (checkpointOf st) := by
+  simp [acceptCkpt]
+
+/-- Replaying the fetched history, hashed the same way the checkpoint commits. -/
+def replayHash (ck : Ckpt) (fetch : ChangeId → Option Bytes) : Hash :=
+  objHash (commitC.enc (ck.order, ck.order.filterMap (fun i => (fetch i).map objHash), ck.main))
+
+/-- Backfill to a full history: refuse unless replaying what was fetched
+reproduces the checkpoint's own commitment. -/
+def backfill (ck : Ckpt) (fetch : ChangeId → Option Bytes) : Except String (List Bytes) :=
+  if replayHash ck fetch = contentHash ck then .ok (ck.order.filterMap fetch)
+  else .error backfillMismatchMsg
+
+/-- **It refuses loudly** when the replay does not reproduce the checkpoint. -/
+theorem backfill_refuses_mismatch (ck : Ckpt) (fetch : ChangeId → Option Bytes)
+    (h : replayHash ck fetch ≠ contentHash ck) :
+    backfill ck fetch = .error backfillMismatchMsg := by
+  simp [backfill, h]
+
+/-- **`fetch-history` restores the server's objects.** On success the bytes are
+exactly the server's object for every change it covers, in the server's order --
+so a checkpoint clone is never a dead end, and `pull_eq`'s byte-equality is one
+command away.
+
+This is byte-equality of the objects themselves, not of a packed objects *file*:
+the file's framing is the wire layer's business, which is where the round trip
+for it belongs. -/
+theorem fetchHistory_full (st : FState) (fetch : ChangeId → Option Bytes)
+    (hchk : CheckedFetch (checkpointOf st) fetch)
+    (hcol : ∀ i b o, fetch i = some b → st.changes[i]? = some o →
+      objHash b = objHash (cobjC.enc o) → b = cobjC.enc o)
+    (objs : List Bytes) (h : backfill (checkpointOf st) fetch = .ok objs) :
+    objs = (checkpointOf st).order.filterMap
+      (fun i => (st.changes[i]?).map (fun o => cobjC.enc o)) := by
+  have hfetch : fetch = fun i => (st.changes[i]?).map (fun o => cobjC.enc o) := by
+    funext i
+    cases ho : st.changes[i]? with
+    | none => simp [checked_fetch_none st fetch hchk i ho]
+    | some o => simp [checked_fetch_bytes st fetch hchk hcol i o ho]
+  subst hfetch
+  simp only [backfill] at h
+  split at h
+  · exact (Except.ok.inj h).symm ▸ rfl
+  · exact absurd h (by simp)
+
+/-! ## Offline: refuse rather than answer from a partial history
+
+With no server reachable, a checkpoint client still holds main's content, so
+some queries are answerable and some are not. The dangerous move is to answer
+the unanswerable ones from an empty history: that is how `droppedH` over
+`LogF.srcH` returns `[]` whatever the store really holds (recorded on
+C27-R-items-shared), and it is wrong rather than slow. So the classification
+below is conservative -- only the queries that provably do not read the store at
+all are answered, and everything else refuses with a message naming both ways
+to get the history.
+-/
+
+/-- The route names, so the message cannot drift from the commands. -/
+def fullRoute : String := "mochi clone --full"
+def backfillRoute : String := "mochi fetch-history"
+
+def offlineMsg : String :=
+  "this is a checkpoint clone and the older history is on the server: run " ++
+  backfillRoute ++ " to backfill to a full store, or clone with " ++ fullRoute ++ "\n"
+
+/-- Queries whose answer reads only main's content -- the tree, each live key's
+doc, and the texts -- and never `src.store`.
+
+`conflicts` is deliberately NOT here, and the proof of `headOnly_indep` is what
+caught that: `Repo.conflictedInodes` ranges over `nidOf src.store`
+(Forge/Repo.lean:120), so an offline client answering it from an empty history
+would range over nothing and report NO CONFLICTS -- wrong, not slow, and the
+same shape as `droppedH` over `LogF.srcH` returning `[]` whatever the store
+holds (C27-R-items-shared). It refuses instead. -/
+def headOnly : Api.Query → Bool
+  | .files | .raws => true
+  | .tree _ | .raw _ => true
+  | _ => false
+
+/-- **A head-only query does not depend on the history at all**: its answer is
+the same whatever the fetch returns, which is why it is safe to answer with no
+server. -/
+theorem headOnly_indep (ck : Ckpt) (f g : ChangeId → Option (Change R)) :
+    ∀ q : Api.Query, headOnly q = true →
+      Api.answer (srcOfCkpt ck f) q = Api.answer (srcOfCkpt ck g) q := by
+  intro q h
+  cases q <;>
+    simp_all [headOnly, Api.answer, srcOfCkpt, Repo.files, Views.entries, Views.rawOf,
+      Views.raws] <;>
+    rfl
+
+/-- What an offline checkpoint client answers: head-only queries from the
+checkpoint, everything else refused. -/
+def answerOffline (ck : Ckpt) (q : Api.Query) : Except String Wire.Answer :=
+  if headOnly q then .ok (Api.answer (srcOfCkpt ck (fun _ => none)) q)
+  else .error offlineMsg
+
+/-- **A query needing older history refuses**, and never answers from a partial
+history. -/
+theorem ckpt_offline_refuses (ck : Ckpt) (q : Api.Query) (h : headOnly q = false) :
+    answerOffline ck q = .error offlineMsg := by
+  simp [answerOffline, h]
+
+/-- **The refusal names both routes out**, literally: the message is built from
+the two route constants, so it cannot drift from the commands it points at. -/
+theorem offlineMsg_names :
+    offlineMsg =
+      "this is a checkpoint clone and the older history is on the server: run " ++
+      backfillRoute ++ " to backfill to a full store, or clone with " ++ fullRoute ++ "\n" := rfl
+
+/-- **And what it does answer offline is what it would answer with the server.**
+This is the half that matters for safety: an offline answer is never wrong. -/
+theorem answerOffline_sound (ck : Ckpt) (fetch : ChangeId → Option (Change R))
+    (q : Api.Query) (h : headOnly q = true) :
+    answerOffline ck q = .ok (Api.answer (srcOfCkpt ck fetch) q) := by
+  simp [answerOffline, h, headOnly_indep ck (fun _ => none) fetch q h]
 
 end Mochi.Remote.CkptClone

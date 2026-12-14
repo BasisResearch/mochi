@@ -48,7 +48,7 @@ serve() {                      # serve LABEL: boot the mapped daemon, wait for r
   [ "$(grep -c '^mochid: boot cache locator/index:' "$T/$1.log")" = 1 ] || fail "$1: locator outcome count"
   [ "$(grep -c '^mochid: boot cache text index:' "$T/$1.log")" = 1 ] || fail "$1: text outcome count"
   grep -q 'wall_ms=' "$T/$1.log" || fail "$1: no cache timing"
-  grep -Eq 'footprint phase reader indexes: at_ms=[0-9]+' "$T/$1.log" || fail "$1: no daemon-clock reader-index phase"
+  grep -Eq 'footprint phase (reader indexes|metadata): at_ms=[0-9]+' "$T/$1.log" || fail "$1: no daemon-clock reader-index phase"
 }
 stop() {                       # stop it and wait until it has let the store go
   [ -n "$PID" ] || return 0
@@ -108,11 +108,15 @@ cp "$T/S/.mochi/footprint/boot-index-stamp-v1" "$T/stamp6"
 echo "rebuilt: the tables are written and stamped"
 
 # ---- 2. the next boot keeps them, and answers the same ----
+CACHED_TEXT_INODE=$(stat -c %i "$T/S/.mochi/footprint/text-index")
+CACHED_LOCS_INODE=$(stat -c %i "$T/S/.mochi/footprint/boot-index-v1")
 serve second
+[ "$(stat -c %i "$T/S/.mochi/footprint/text-index")" = "$CACHED_TEXT_INODE" ] || fail "warm text cache was rewritten"
+[ "$(stat -c %i "$T/S/.mochi/footprint/boot-index-v1")" = "$CACHED_LOCS_INODE" ] || fail "warm locator cache was rewritten"
 grep -q "kept the stamped base" "$T/second.log" ||
   fail "the second boot did not keep the tables: $(grep footprint "$T/second.log" | head -3)"
-grep -q "boot cache locator/index: rebuilt: full canonical validation required; saved proposal matched" "$T/second.log" || fail "locator cache was not kept"
-grep -q "boot cache text index: rebuilt: full canonical validation required; saved proposal matched" "$T/second.log" || fail "text cache was not kept"
+grep -q "boot cache locator/index: reused: saved proposal checked against mandatory scan" "$T/second.log" || fail "locator cache was not kept"
+grep -q "boot cache text index: reused: saved proposal checked in place" "$T/second.log" || fail "text cache was not kept"
 cmp "$T/cold-index" "$T/S/.mochi/footprint/index" || fail "warm index bytes changed"
 cmp "$T/cold-text" "$T/S/.mochi/footprint/text-index" || fail "warm text bytes changed"
 answers "$T/two.txt"
@@ -130,8 +134,8 @@ serve third
 grep -q "kept the stamped base" "$T/third.log" ||
   fail "the boot after two landings did not keep the tables: $(grep footprint "$T/third.log" | head -3)"
 grep -q "in the delta" "$T/third.log" || fail "no delta was reported"
-grep -q "boot cache locator/index: rebuilt: full canonical validation required; extended proposal matched" "$T/third.log" || fail "locator cache was not extended"
-grep -q "boot cache text index: rebuilt: full canonical validation required; extended proposal matched" "$T/third.log" || fail "text cache was not extended"
+grep -q "boot cache locator/index: reused: extended proposal checked against mandatory scan" "$T/third.log" || fail "locator cache was not extended"
+grep -q "boot cache text index: reused: extended proposal checked in place" "$T/third.log" || fail "text cache was not extended"
 cp "$T/S/.mochi/footprint/index" "$T/delta-index"
 cp "$T/S/.mochi/footprint/text-index" "$T/delta-text"
 mkdir "$T/prefix8"
@@ -225,8 +229,8 @@ stop
 cmp "$T/one.txt" "$T/rewind.txt" || fail "rewound store replies differ"
 cp "$T/prefix8/objects" "$T/prefix8/log" "$T/S/.mochi/"
 serve regrow
-grep -q "boot cache locator/index: rebuilt: full canonical validation required; extended proposal matched" "$T/regrow.log" || fail "regrowth did not extend locator"
-grep -q "boot cache text index: rebuilt: full canonical validation required; extended proposal matched" "$T/regrow.log" || fail "regrowth did not extend texts"
+grep -q "boot cache locator/index: reused: extended proposal checked against mandatory scan" "$T/regrow.log" || fail "regrowth did not extend locator"
+grep -q "boot cache text index: reused: extended proposal checked in place" "$T/regrow.log" || fail "regrowth did not extend texts"
 answers "$T/regrow.txt"
 stop
 cmp "$T/four.txt" "$T/regrow.txt" || fail "regrown store replies differ"

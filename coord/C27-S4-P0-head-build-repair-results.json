@@ -1,0 +1,165 @@
+{
+  "import_fix_change": 1061,
+  "build_head": 1075,
+  "build_head_before": 1073,
+  "workspace": "s4p0-build-land",
+  "build": {
+    "base": 1075,
+    "exit": 0,
+    "seconds": 27.702,
+    "targets": 704,
+    "binaries": {
+      "mochi": "b3ce5fedd5f40dde13083319ff9bb145c6a0438e1c5d1daaf4b5e95c0e085a20",
+      "mochid": "d96688f5ce0747a366969ec5a8c29ee1a916fecf3a5dfc54bbeb5ef1fb4e07ee",
+      "mogi": "496734a0b074c5484c9b1fa300f30b92795f4ca37863b574150cfc4dd29f9312",
+      "leanfacts": "1df1ab712f5b5de2a3c59103481f61c1bc62edf008f8d89976e3ddfb6c596053"
+    }
+  },
+  "first_build": {
+    "base": 1073,
+    "exit": 0,
+    "seconds": 48.468
+  },
+  "imports": {
+    "base": 1073,
+    "project_imports": 1869,
+    "missing": [],
+    "unlanded_compactonce_present": false
+  },
+  "source_reuse": {
+    "base": 1075,
+    "build_base": 1073,
+    "changed": [
+      "spec/Mochi/Remote/CkptClone.lean"
+    ],
+    "added_Lean": []
+  },
+  "daemon_sources_and_binaries_unchanged": true,
+  "required_five_suites": [
+    {
+      "mode": "default",
+      "suite": "remote-daemon",
+      "exit": 0,
+      "seconds": 22.836,
+      "source_base": 1075
+    },
+    {
+      "mode": "default",
+      "suite": "retry",
+      "exit": 0,
+      "seconds": 2.002
+    },
+    {
+      "mode": "default",
+      "suite": "daemon-crash60",
+      "exit": 0,
+      "seconds": 19.674
+    },
+    {
+      "mode": "default",
+      "suite": "limits",
+      "exit": 0,
+      "seconds": 32.411
+    },
+    {
+      "mode": "default",
+      "suite": "agent-workflow",
+      "exit": 0,
+      "seconds": 52.049
+    }
+  ],
+  "mapped_hot_suites": [
+    {
+      "mode": "footprint-hot",
+      "suite": "remote-daemon",
+      "exit": 0,
+      "seconds": 103.907
+    },
+    {
+      "mode": "footprint-hot",
+      "suite": "retry",
+      "exit": 0,
+      "seconds": 3.226
+    },
+    {
+      "mode": "footprint-hot",
+      "suite": "daemon-crash60",
+      "exit": 0,
+      "seconds": 17.255
+    },
+    {
+      "mode": "footprint-hot",
+      "suite": "limits",
+      "exit": 0,
+      "seconds": 125.884
+    }
+  ],
+  "shell_checks": [
+    {
+      "suite": "remote-inetd",
+      "exit": 0,
+      "no_failure_lines": true,
+      "seconds": 32.303
+    },
+    {
+      "suite": "remote-daemon",
+      "exit": 0,
+      "no_failure_lines": true,
+      "seconds": 22.836
+    },
+    {
+      "suite": "upgrade",
+      "exit": 0,
+      "no_failure_lines": true,
+      "seconds": 11.362
+    },
+    {
+      "suite": "reject-upgrade",
+      "exit": 1,
+      "expected_exit": 1,
+      "expected_failure_seen": true,
+      "seconds": 22.983
+    },
+    {
+      "suite": "reject-keepmodes",
+      "exit": 1,
+      "expected_exit": 1,
+      "expected_failure_seen": true,
+      "seconds": 0.033,
+      "method": "Execute exact current remote_test helper branch with mirror helper exit37, avoiding unrelated body timing fixture."
+    }
+  ],
+  "snapshotU": [
+    {
+      "mode": "loaded",
+      "passed": true,
+      "checks": [
+        "disjoint landing accepted clean",
+        "same open conflict and both exact sides preserved",
+        "overlapping landing refused with conflict identity",
+        "explicit resolution succeeds"
+      ],
+      "error": null
+    },
+    {
+      "mode": "footprint",
+      "passed": false,
+      "checks": [],
+      "error": "['land', 'untouched', '--json', '--remote', 'http://127.0.0.1:36313']: exit 1, expected 0: {'args': ['land', 'untouched', '--json'], 'exit': 1, 'stdout': '{\"ok\":false,\"error\":\"landing refused: your base has conflicts this landing would settle without deciding about them: F1 main.py. Landing re-creates each from your workspace, keeping one side and dropping the others. Write what all sides meant (sides under .mochi/conflicts/; a second entry at one path is NAME~F<inode>), then mochi resolve F<n> ... --workspace WS naming each; or move your work to a workspace on a main without them\",\"exit\":1}\\n', 'stderr': ''}"
+    }
+  ],
+  "no_sorry_text": 0,
+  "tcb": {
+    "entries": 80,
+    "files": 98
+  },
+  "lean_changes": "None: no theorem statements, Spec definitions, assumptions, axioms, or runtime Lean code changed by this receipt.",
+  "test_fixes": [
+    "remote_test.sh now propagates failed upgrade/mirror checks instead of returning sed status.",
+    "upgrade_test.sh ignores expected terminated server wait during cleanup while preserving the test exit status."
+  ],
+  "excluded_run": "The original reduced-fixture inetd run is not counted; missing private fixture source/helper files produced nested failures behind the former pipeline. Actual full-root current-head checks pass with failure propagation enabled.",
+  "artifacts": "/data/home/kirancodes/Documents/code/mochi-ws/ws/s4p0-build-fresh/.lake/head-build-1073",
+  "default": "Loaded; mapped default switch not applied.",
+  "remaining": "Actual mapped snapshotU/table route still rejects a disjoint landing from a conflicted base, despite1069 standalone LandU. Reproduction handed to tests on C27-R-foot-land-gate. This is separate from the repaired missing import."
+}

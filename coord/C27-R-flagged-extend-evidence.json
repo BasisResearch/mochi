@@ -1,0 +1,275 @@
+{
+  "production_from_lead": {
+    "1054_ms": 201554,
+    "1055_ms": 191515,
+    "flags": [
+      175,
+      176,
+      177
+    ],
+    "concurrent": 8
+  },
+  "profiles": {
+    "old-linear792": {
+      "extend_ms": 3686,
+      "mismatches": 0,
+      "peak_rss_kib": 4620960
+    },
+    "old-nonlinear787": {
+      "extend_ms": 73573,
+      "mismatches": 0,
+      "peak_rss_kib": 4612764
+    },
+    "new-nonlinear787": {
+      "extend_ms": 3184,
+      "mismatches": 0,
+      "peak_rss_kib": 4625856,
+      "extension_cpu_s": 2.81,
+      "all_thread_run_s": 2.815791,
+      "all_thread_wait_s": 0.354063
+    },
+    "new-nonlinear787-repeat": {
+      "extend_ms": 3231,
+      "mismatches": 0,
+      "peak_rss_kib": 4617976,
+      "extension_cpu_s": 2.84,
+      "all_thread_run_s": 2.832305,
+      "all_thread_wait_s": 0.369998
+    },
+    "old-nonlinear787-repeat": {
+      "extend_ms": 68404,
+      "mismatches": 0,
+      "peak_rss_kib": 4624952,
+      "extension_cpu_s": 60.89,
+      "all_thread_run_s": 60.88408,
+      "all_thread_wait_s": 7.241963
+    },
+    "new-linear792": {
+      "extend_ms": 3180,
+      "mismatches": 0,
+      "peak_rss_kib": 4618860,
+      "extension_cpu_s": 2.94,
+      "all_thread_run_s": 2.936723,
+      "all_thread_wait_s": 0.241692
+    }
+  },
+  "rpc_before": {
+    "boot_s": 62.373452231287956,
+    "request_s": 92.1166752371937,
+    "post_reply_flags_wait_s": 95.99017304554582,
+    "flags_journal": [
+      "mochid: flags table: shared boot replay for 786 landings (129 flagged)",
+      "mochid: flags table: extended to 787 landings (130 flagged) ms=95368 rss_start_mb=4394 rss_mb=4348",
+      "mochid: commit batch=some log_before=43103 log_after=43158 published=true"
+    ],
+    "parent_peak_rss_kib": 4660416,
+    "processes": {
+      "17": {
+        "cpu_s": 178.3,
+        "major_faults": 0,
+        "rss_kib": 4660416,
+        "private_kib": 4643608,
+        "start_ticks": 704009503
+      },
+      "30": {
+        "cpu_s": 76.21,
+        "major_faults": 0,
+        "rss_kib": 4716124,
+        "private_kib": 984404,
+        "start_ticks": 704015902
+      }
+    },
+    "binary_sha256": "2a85f441a2e7b63be6c4d8aded2906d4d8d4d2cc0c93f46695ba98f10d5d8f76"
+  },
+  "rpc_after": {
+    "boot_s": 69.90982028003782,
+    "request_s": 19.901342565193772,
+    "post_reply_flags_wait_s": 1.815625011920929,
+    "flags_journal": [
+      "mochid: flags table: shared boot replay for 786 landings (129 flagged)",
+      "mochid: flags table: extended to 787 landings (130 flagged) ms=1109 rss_start_mb=4386 rss_mb=4525",
+      "mochid: commit batch=some log_before=43103 log_after=43158 published=true"
+    ],
+    "parent_peak_rss_kib": 4645264,
+    "processes": {
+      "38": {
+        "cpu_s": 64.55,
+        "major_faults": 0,
+        "rss_kib": 4645264,
+        "private_kib": 4631784,
+        "start_ticks": 704082753
+      },
+      "52": {
+        "cpu_s": 14.94,
+        "major_faults": 0,
+        "rss_kib": 4707976,
+        "private_kib": 976168,
+        "start_ticks": 704089904
+      }
+    },
+    "binary_sha256": "65e6cf4d06c714e6d7fb1b09a9196b64c1c8bbb905ffd139c74d22ae9ed216e2"
+  },
+  "exact_bytes": {
+    "reply-0.bin": {
+      "bytes": 17139,
+      "sha256": "64cadbc764e18edfdb459c6134951232b3843c19df2b2012bc0f6d20df880b61",
+      "equal": true
+    },
+    ".mochi/objects": {
+      "bytes": 126591306,
+      "sha256": "3d6c13fe5380f90a2f3b21a5de9d925499b006fbad143f5904bbf7d5c013079f",
+      "equal": true
+    },
+    ".mochi/log": {
+      "bytes": 43158,
+      "sha256": "4df1a9a4fdcf1ee3de76e3ebe1eb73d2be85df81dbff7c7d5d927de8800babcf",
+      "equal": true
+    },
+    ".mochi-flags": {
+      "bytes": 850,
+      "sha256": "0f19bb5207543a68c6aacc860dc1cac1913e852cad504cac690f72b9fe5ba491",
+      "equal": true
+    }
+  },
+  "native_cases": "memo_cases 20160; extension_cases 196; newly_flagged 1; mismatches 0",
+  "linked_calls": "PASS: linked nonlinear caller uses lp_mochi_Mochi_Impl_Agent_StaleUnseen_memo; independent old oracle checked",
+  "assumptions": "none; arbitrary stores/main/query",
+  "source_audit": {
+    "Mochid_unchanged": true,
+    "ResolveThin_one_import_only": true,
+    "CompactOnce_exact_recovery": true
+  },
+  "first_old_counter_note": "leader schedstat excluded; process perf CPU valid; repeated run records all threads",
+  "gates": {
+    "statements": {
+      "theorems_added": [
+        "Mochi.Impl.Agent.StaleUnseen.memo_eq",
+        "Mochi.Impl.Agent.StaleUnseen.memo_eq_unseen",
+        "Mochi.Foot.compactDiskData_eq_once",
+        "Mochi.Foot.compactDiskDataOnce_eq"
+      ],
+      "theorems": 8447,
+      "statements_changed": [],
+      "spec_defs_changed": [],
+      "spec_defs": 173,
+      "ok": true,
+      "meaning_exact": true,
+      "meaning_changed": [],
+      "approved_changed": []
+    },
+    "axioms": [
+      "'Mochi.Impl.Agent.StaleUnseen.memo_eq' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "'Mochi.Impl.Agent.StaleUnseen.memo_eq_unseen' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "'Mochi.Foot.compactDiskDataOnce_eq' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "'Mochi.Foot.compactDiskData_eq_once' depends on axioms: [propext, Classical.choice, Quot.sound]"
+    ],
+    "no_sorry_text": 0,
+    "tcb": "ok: 80 entries, 98 files",
+    "ordinary": [
+      "remote",
+      "retry",
+      "limits",
+      "crash"
+    ],
+    "hot": [
+      {
+        "name": "remote",
+        "source_sha256": "ea2145963b486c12d675f7d274afdf6a31a561a10a9b538a3fc58e3dfb823bf2",
+        "exit": 0
+      },
+      {
+        "name": "retry",
+        "source_sha256": "d297e9e6574b5b1ac3d601f167c25320901dad65ceb25bc70ac64fe99fa02235",
+        "exit": 0
+      },
+      {
+        "name": "limits",
+        "source_sha256": "de7e115fcb298b6aab8951e7d64c8c0e899f0315e79016190ff2e3166b0cc50e",
+        "exit": 0
+      },
+      {
+        "name": "crash",
+        "source_sha256": "d628540f0d1651b4ea2be3ed96be97382eff68c3e41a3509fe51a87914df0d3c",
+        "exit": 0
+      }
+    ],
+    "native_cases": "memo_cases 20160; extension_cases 196; newly_flagged 1; mismatches 0",
+    "linked_oracle": "PASS: linked nonlinear caller uses lp_mochi_Mochi_Impl_Agent_StaleUnseen_memo; independent old oracle checked",
+    "builds": [
+      "native",
+      "default"
+    ],
+    "base": 1070
+  },
+  "gated_daemon_sha256": "15bcac3f3150752f3ae9cc40f6d4709677aaee00a4dcf0ebdaa596c2cc6582e9",
+  "generated_C_equal_to_measured_build": {
+    "Mochi/Hot/StaleUnseen.c": "289e5764fea35a98be8c6e21080ccebebfaaca91b0a7e2e050951815e497bede",
+    "Mochi/Hot/ResolveThin.c": "0ec579ef3aa436508b81f4f9397bdd29d42b26898d6c42340ec21f07b23640c4"
+  },
+  "final_gates": {
+    "base": 1075,
+    "statements": {
+      "theorems_added": [
+        "Mochi.Impl.Agent.StaleUnseen.memo_eq",
+        "Mochi.Impl.Agent.StaleUnseen.memo_eq_unseen",
+        "Mochi.Foot.compactDiskData_eq_once",
+        "Mochi.Foot.compactDiskDataOnce_eq"
+      ],
+      "theorems": 8454,
+      "statements_changed": [],
+      "spec_defs_changed": [],
+      "spec_defs": 173,
+      "ok": true,
+      "meaning_exact": true,
+      "meaning_changed": [],
+      "approved_changed": []
+    },
+    "axioms": [
+      "'Mochi.Impl.Agent.StaleUnseen.memo_eq' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "'Mochi.Impl.Agent.StaleUnseen.memo_eq_unseen' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "'Mochi.Foot.compactDiskDataOnce_eq' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "'Mochi.Foot.compactDiskData_eq_once' depends on axioms: [propext, Classical.choice, Quot.sound]"
+    ],
+    "no_sorry_text": 0,
+    "tcb": "ok: 80 entries, 98 files",
+    "ordinary": [
+      "remote",
+      "retry",
+      "limits",
+      "crash"
+    ],
+    "hot": [
+      {
+        "name": "remote",
+        "source_sha256": "ea2145963b486c12d675f7d274afdf6a31a561a10a9b538a3fc58e3dfb823bf2",
+        "exit": 0
+      },
+      {
+        "name": "retry",
+        "source_sha256": "d297e9e6574b5b1ac3d601f167c25320901dad65ceb25bc70ac64fe99fa02235",
+        "exit": 0
+      },
+      {
+        "name": "limits",
+        "source_sha256": "de7e115fcb298b6aab8951e7d64c8c0e899f0315e79016190ff2e3166b0cc50e",
+        "exit": 0
+      },
+      {
+        "name": "crash",
+        "source_sha256": "d628540f0d1651b4ea2be3ed96be97382eff68c3e41a3509fe51a87914df0d3c",
+        "exit": 0
+      }
+    ],
+    "native_cases": "memo_cases 20160; extension_cases 196; newly_flagged 1; mismatches 0",
+    "linked_oracle": "PASS: linked nonlinear caller uses lp_mochi_Mochi_Impl_Agent_StaleUnseen_memo; independent old oracle checked",
+    "builds": [
+      "native",
+      "default"
+    ]
+  },
+  "final_daemon_sha256": "15bcac3f3150752f3ae9cc40f6d4709677aaee00a4dcf0ebdaa596c2cc6582e9",
+  "final_generated_C_equal_to_measured_build": {
+    "Mochi/Hot/StaleUnseen.c": "289e5764fea35a98be8c6e21080ccebebfaaca91b0a7e2e050951815e497bede",
+    "Mochi/Hot/ResolveThin.c": "0ec579ef3aa436508b81f4f9397bdd29d42b26898d6c42340ec21f07b23640c4"
+  }
+}

@@ -1,0 +1,1165 @@
+{
+  "task": "C27-R-land-small P4 continuation after1033",
+  "base": 1039,
+  "provenance": "Both locally rebuilt1039 shipping source; control frozen before patch; not deployed box binaries. Exact production-history private copy1039; generated README-line request, not captured live RPC.",
+  "fixture": {
+    "seed": "/tmp/c27-small-p4-head",
+    "head": 1039,
+    "files": 2194,
+    "workspace_bytes": 23544951,
+    "historical_flag_rows": 172,
+    "tree_ops": 10643,
+    "request_sha256": "6af1e86f7a73e09cba25302fdcbffe819e6e217f87f9c1ef4d1cd744d5d9ce8d",
+    "flags_sha256": "58a448049f1cdceeca110d1d9b5f5707e339163bc2b83ad1510e02b96874ebbd"
+  },
+  "production_source_difference": [
+    "spec/Mochi/Hot/P4Array.lean",
+    "spec/Mochi/Hot/LandHB.lean (import only)"
+  ],
+  "Mochid_and_Main_unchanged": true,
+  "axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+  ],
+  "additional_premises": [],
+  "ranking": {
+    "A": {
+      "log": "START load (setup)\nchanges=1039 main=1039 head=(some 1039)\nPHASE load (setup) 78679 ms\nSTART workspace (setup)\nfiles=2194 bytes=23544951\nPHASE workspace (setup) 2512 ms\nSTART TabI.build (setup)\nentries=2194\nPHASE TabI.build (setup) 705 ms\nSTART tree scenes\nbytes=252450\nPHASE tree scenes 996 ms\nSTART prior landing\nprior=none\nPHASE prior landing 4 ms\nSTART buildReadsBA (linked implementation)\nreads=0\nPHASE buildReadsBA (linked implementation) 3958 ms\nSTART fields\nfields=0/0/0\nPHASE fields 101 ms\nSTART P4 prepared (U preflight)\nfiles=2194 dropped=0\nPHASE P4 prepared (U preflight) 6526 ms\nSTART undecided and U overlap gate\nundecided=0 left_alone=0\nPHASE undecided and U overlap gate 527 ms\nSTART P4 actual\nfiles=2194 dropped=0\nPHASE P4 actual 5981 ms\nSTART snapshot\nactions=5 bytes=285\nPHASE snapshot 2265 ms\nSTART afterOn\npost=(some (some 1040))\nPHASE afterOn 147 ms\nSTART report\nedits=2 flags=1\nPHASE report 785 ms\nSTART reply\nactions=5 bytes=645\nPHASE reply 2340 ms\nSTART extend and retry\nprior=(some 1040)\nPHASE extend and retry 785 ms\nSTART guard only\nguard_bytes=821 entries=2\nPHASE guard only 419 ms\nSTART packet context\ncontext_arrays=2 ops=[10643, 10643]\nPHASE packet context 0 ms\nSTART packet encoding\nbytes=253279\nPHASE packet encoding 32 ms\nretained outside clock: 1040/57018/1039\nretained preparation: 2/2194\n",
+      "phases": [
+        {
+          "phase": "load (setup)",
+          "milliseconds": 78679
+        },
+        {
+          "phase": "workspace (setup)",
+          "milliseconds": 2512
+        },
+        {
+          "phase": "TabI.build (setup)",
+          "milliseconds": 705
+        },
+        {
+          "phase": "tree scenes",
+          "milliseconds": 996
+        },
+        {
+          "phase": "prior landing",
+          "milliseconds": 4
+        },
+        {
+          "phase": "buildReadsBA (linked implementation)",
+          "milliseconds": 3958
+        },
+        {
+          "phase": "fields",
+          "milliseconds": 101
+        },
+        {
+          "phase": "P4 prepared (U preflight)",
+          "milliseconds": 6526
+        },
+        {
+          "phase": "undecided and U overlap gate",
+          "milliseconds": 527
+        },
+        {
+          "phase": "P4 actual",
+          "milliseconds": 5981
+        },
+        {
+          "phase": "snapshot",
+          "milliseconds": 2265
+        },
+        {
+          "phase": "afterOn",
+          "milliseconds": 147
+        },
+        {
+          "phase": "report",
+          "milliseconds": 785
+        },
+        {
+          "phase": "reply",
+          "milliseconds": 2340
+        },
+        {
+          "phase": "extend and retry",
+          "milliseconds": 785
+        },
+        {
+          "phase": "guard only",
+          "milliseconds": 419
+        },
+        {
+          "phase": "packet context",
+          "milliseconds": 0
+        },
+        {
+          "phase": "packet encoding",
+          "milliseconds": 32
+        }
+      ]
+    },
+    "B": {
+      "log": "START load (setup)\nchanges=1039 main=1039 head=(some 1039)\nPHASE load (setup) 69349 ms\nSTART workspace (setup)\nfiles=2194 bytes=23544951\nPHASE workspace (setup) 2004 ms\nSTART TabI.build (setup)\nentries=2194\nPHASE TabI.build (setup) 707 ms\nSTART tree scenes\nbytes=252450\nPHASE tree scenes 946 ms\nSTART prior landing\nprior=none\nPHASE prior landing 4 ms\nSTART buildReadsBA (linked implementation)\nreads=0\nPHASE buildReadsBA (linked implementation) 3743 ms\nSTART fields\nfields=0/0/0\nPHASE fields 102 ms\nSTART P4 prepared (U preflight)\nfiles=2194 dropped=0\nPHASE P4 prepared (U preflight) 4509 ms\nSTART undecided and U overlap gate\nundecided=0 left_alone=0\nPHASE undecided and U overlap gate 430 ms\nSTART P4 actual\nfiles=2194 dropped=0\nPHASE P4 actual 4762 ms\nSTART snapshot\nactions=5 bytes=285\nPHASE snapshot 1969 ms\nSTART afterOn\npost=(some (some 1040))\nPHASE afterOn 25 ms\nSTART report\nedits=2 flags=1\nPHASE report 434 ms\nSTART reply\nactions=5 bytes=645\nPHASE reply 2214 ms\nSTART extend and retry\nprior=(some 1040)\nPHASE extend and retry 1301 ms\nSTART guard only\nguard_bytes=821 entries=2\nPHASE guard only 588 ms\nSTART packet context\ncontext_arrays=2 ops=[10643, 10643]\nPHASE packet context 0 ms\nSTART packet encoding\nbytes=253279\nPHASE packet encoding 55 ms\nretained outside clock: 1040/57018/1039\nretained preparation: 2/2194\n",
+      "phases": [
+        {
+          "phase": "load (setup)",
+          "milliseconds": 69349
+        },
+        {
+          "phase": "workspace (setup)",
+          "milliseconds": 2004
+        },
+        {
+          "phase": "TabI.build (setup)",
+          "milliseconds": 707
+        },
+        {
+          "phase": "tree scenes",
+          "milliseconds": 946
+        },
+        {
+          "phase": "prior landing",
+          "milliseconds": 4
+        },
+        {
+          "phase": "buildReadsBA (linked implementation)",
+          "milliseconds": 3743
+        },
+        {
+          "phase": "fields",
+          "milliseconds": 102
+        },
+        {
+          "phase": "P4 prepared (U preflight)",
+          "milliseconds": 4509
+        },
+        {
+          "phase": "undecided and U overlap gate",
+          "milliseconds": 430
+        },
+        {
+          "phase": "P4 actual",
+          "milliseconds": 4762
+        },
+        {
+          "phase": "snapshot",
+          "milliseconds": 1969
+        },
+        {
+          "phase": "afterOn",
+          "milliseconds": 25
+        },
+        {
+          "phase": "report",
+          "milliseconds": 434
+        },
+        {
+          "phase": "reply",
+          "milliseconds": 2214
+        },
+        {
+          "phase": "extend and retry",
+          "milliseconds": 1301
+        },
+        {
+          "phase": "guard only",
+          "milliseconds": 588
+        },
+        {
+          "phase": "packet context",
+          "milliseconds": 0
+        },
+        {
+          "phase": "packet encoding",
+          "milliseconds": 55
+        }
+      ]
+    },
+    "whole": {
+      "log": "START load (setup)\nchanges=1039 main=1039 head=(some 1039)\nPHASE load (setup) 58244 ms\nSTART workspace (setup)\nfiles=2194 bytes=23544951\nPHASE workspace (setup) 1116 ms\nSTART TabI.build (setup)\nentries=2194\nPHASE TabI.build (setup) 892 ms\nSTART complete planner packet\nbytes=253279 batch=true\nPHASE complete planner packet 13249 ms\n",
+      "phases": [
+        {
+          "phase": "load (setup)",
+          "milliseconds": 58244
+        },
+        {
+          "phase": "workspace (setup)",
+          "milliseconds": 1116
+        },
+        {
+          "phase": "TabI.build (setup)",
+          "milliseconds": 892
+        },
+        {
+          "phase": "complete planner packet",
+          "milliseconds": 13249
+        }
+      ]
+    },
+    "caveat": "Independent forced intervals change sharing/allocation; do not add them. CurrentU path includes both prepared and regular P4. Opaque refs retain all inputs, tree memo and preflight until later reads."
+  },
+  "split": {
+    "log": "START load (setup)\nchanges=1039 main=1039 head=(some 1039)\nPHASE load (setup) 39439 ms\nSTART workspace (setup)\nfiles=2194 bytes=23544951\nPHASE workspace (setup) 1551 ms\nSTART TabI.build (setup)\nentries=2194\nPHASE TabI.build (setup) 400 ms\nSTART tree scenes\nbytes=252450\nPHASE tree scenes 587 ms\nhead alias marker=none\nSTART P4 live directories\npaths=(some 2194)/(some 2194)\nPHASE P4 live directories 300 ms\nSTART P4 path selection\npairs=1366\nPHASE P4 path selection 9 ms\nSTART P4 graph comparison\ncompared=1366 equal=1366\nPHASE P4 graph comparison 4161 ms\nSTART P4 complete retained\nfiles=2194 dropped=0\nPHASE P4 complete retained 2931 ms\nretained P4: (some 2194)/1366/1366/2194/2/1039\n",
+    "phases": [
+      {
+        "phase": "load (setup)",
+        "milliseconds": 39439
+      },
+      {
+        "phase": "workspace (setup)",
+        "milliseconds": 1551
+      },
+      {
+        "phase": "TabI.build (setup)",
+        "milliseconds": 400
+      },
+      {
+        "phase": "tree scenes",
+        "milliseconds": 587
+      },
+      {
+        "phase": "P4 live directories",
+        "milliseconds": 300
+      },
+      {
+        "phase": "P4 path selection",
+        "milliseconds": 9
+      },
+      {
+        "phase": "P4 graph comparison",
+        "milliseconds": 4161
+      },
+      {
+        "phase": "P4 complete retained",
+        "milliseconds": 2931
+      }
+    ]
+  },
+  "component_pairs": {
+    "log": "START load (setup)\nchanges=1039 main=1039 head=(some 1039)\nPHASE load (setup) 54401 ms\nSTART workspace (setup)\nfiles=2194 bytes=23544951\nPHASE workspace (setup) 1562 ms\nSTART TabI.build (setup)\nentries=2194\nPHASE TabI.build (setup) 588 ms\nSTART tree scenes\nbytes=252450\nPHASE tree scenes 792 ms\nSTART original P4 complete\nfiles=2194 dropped=0\nPHASE original P4 complete 4062 ms\nSTART array P4 complete\nfiles=2194 dropped=0\nPHASE array P4 complete 987 ms\nSTART array P4 complete\nfiles=2194 dropped=0\nPHASE array P4 complete 1035 ms\nSTART original P4 complete\nfiles=2194 dropped=0\nPHASE original P4 complete 3998 ms\nretained P4 pairs: 4/2/1039\nmismatches 0\n",
+    "phases": [
+      {
+        "phase": "load (setup)",
+        "milliseconds": 54401
+      },
+      {
+        "phase": "workspace (setup)",
+        "milliseconds": 1562
+      },
+      {
+        "phase": "TabI.build (setup)",
+        "milliseconds": 588
+      },
+      {
+        "phase": "tree scenes",
+        "milliseconds": 792
+      },
+      {
+        "phase": "original P4 complete",
+        "milliseconds": 4062
+      },
+      {
+        "phase": "array P4 complete",
+        "milliseconds": 987
+      },
+      {
+        "phase": "array P4 complete",
+        "milliseconds": 1035
+      },
+      {
+        "phase": "original P4 complete",
+        "milliseconds": 3998
+      }
+    ]
+  },
+  "preliminary_component_pairs": {
+    "log": "START load (setup)\nchanges=1039 main=1039 head=(some 1039)\nPHASE load (setup) 54194 ms\nSTART workspace (setup)\nfiles=2194 bytes=23544951\nPHASE workspace (setup) 2078 ms\nSTART TabI.build (setup)\nentries=2194\nPHASE TabI.build (setup) 781 ms\nSTART tree scenes\nbytes=252450\nPHASE tree scenes 1176 ms\nSTART original P4 complete\nfiles=2194 dropped=0\nPHASE original P4 complete 4930 ms\nSTART array P4 complete\nfiles=2194 dropped=0\nPHASE array P4 complete 1540 ms\nSTART array P4 complete\nfiles=2194 dropped=0\nPHASE array P4 complete 1248 ms\nSTART original P4 complete\nfiles=2194 dropped=0\nPHASE original P4 complete 6099 ms\nretained P4 pairs: 4/2/1039\nmismatches 0\n",
+    "phases": [
+      {
+        "phase": "load (setup)",
+        "milliseconds": 54194
+      },
+      {
+        "phase": "workspace (setup)",
+        "milliseconds": 2078
+      },
+      {
+        "phase": "TabI.build (setup)",
+        "milliseconds": 781
+      },
+      {
+        "phase": "tree scenes",
+        "milliseconds": 1176
+      },
+      {
+        "phase": "original P4 complete",
+        "milliseconds": 4930
+      },
+      {
+        "phase": "array P4 complete",
+        "milliseconds": 1540
+      },
+      {
+        "phase": "array P4 complete",
+        "milliseconds": 1248
+      },
+      {
+        "phase": "original P4 complete",
+        "milliseconds": 6099
+      }
+    ]
+  },
+  "preliminary_caveat": "First comparator version did not retain array results for differing-file fallback. No full RPC was run with it; final component and RPC results use the shared per-side cache.",
+  "component": {
+    "order": [
+      "original",
+      "array",
+      "array",
+      "original"
+    ],
+    "old_ms": [
+      4062,
+      3998
+    ],
+    "new_ms": [
+      987,
+      1035
+    ],
+    "mismatches": 0
+  },
+  "native": {
+    "comparisons": 244378,
+    "new_P4_cases": 20901,
+    "actual_nonempty_proof_replacement_cases": 4,
+    "mismatches": 0,
+    "log": "nonempty own-index cases 14520\nP4 cases=20901 nonempty proof-replacement results=4\ncomparisons 244378; mismatches 0\n"
+  },
+  "linked": {
+    "positive_log": "lp_mochi_Mochi_Remote_ReplanPrepared_runLandU -> lp_mochi_Mochi_Remote_ReplanPrepared_landChecked___redArg\nlp_mochi_Mochi_Remote_ReplanPrepared_landChecked___redArg -> lp_mochi_Mochi_Impl_Agent_P4Array_run\nlp_mochi_Mochi_Remote_TreeScene_p4 -> lp_mochi_List_mapTR_loop___at___00Mochi_Impl_Agent_P4Array_rebase_spec__0\nlp_mochi_List_mapTR_loop___at___00Mochi_Impl_Agent_P4Array_rebase_spec__0 -> lp_mochi_Mochi_Impl_Agent_P4Array_step\nlp_mochi_Mochi_Impl_Agent_P4Array_step -> lp_mochi_Mochi_Impl_Agent_P4Array_compareLines\nlp_mochi_Mochi_Impl_Agent_P4Array_compareLines -> lp_mochi_Mochi_Impl_Agent_P4Array_compareLines___lam__0\nlp_mochi_Mochi_Impl_Agent_P4Array_compareLines___lam__0 -> lp_mochi_Mochi_Impl_Fast_FView_fileLinesA\nlp_mochi_Mochi_Impl_Agent_P4Array_compareLines -> lp_mochi_Mochi_Impl_Agent_P4Array_compareLines___lam__1\nlp_mochi_Mochi_Impl_Agent_P4Array_compareLines___lam__1 -> lp_mochi_Mochi_Impl_Fast_FView_fileLinesA\nlp_mochi_Mochi_Impl_Agent_P4Array_sameLines -> lean_sarray_eq_cold\nfallback rendering reuses array thunks without flattening again\nshipping P4 array path and independent original comparator PASS\n",
+    "negative_control_log": "lp_mochi_Mochi_Remote_ReplanPrepared_runLandU -> lp_mochi_Mochi_Remote_ReplanPrepared_landChecked___redArg\nTraceback (most recent call last):\n  File \"/home/kirancodes/Documents/code/mochi-ws/ws/resolve-profile/tools/diag/c27-small-p4/check_calls.py\", line 29, in <module>\n    assert callee + '>' in body(daemon, caller), (caller, callee)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ('lp_mochi_Mochi_Remote_ReplanPrepared_landChecked___redArg', 'lp_mochi_Mochi_Impl_Agent_P4Array_run')\n"
+  },
+  "gates": [
+    {
+      "gate": "native",
+      "exit": 0,
+      "seconds": 0.6948546399362385
+    },
+    {
+      "gate": "differential",
+      "exit": 0,
+      "seconds": 0.6517120157368481
+    },
+    {
+      "gate": "p4-linked",
+      "exit": 0,
+      "seconds": 0.6339287348091602
+    },
+    {
+      "gate": "p4-negative",
+      "exit": 0,
+      "seconds": 0.1760516189970076
+    },
+    {
+      "gate": "prior-linked",
+      "exit": 0,
+      "seconds": 0.22362444922327995
+    },
+    {
+      "gate": "reply-linked",
+      "exit": 0,
+      "seconds": 0.11349532101303339
+    },
+    {
+      "gate": "remote",
+      "exit": 0,
+      "seconds": 7.462827770039439
+    },
+    {
+      "gate": "retry",
+      "exit": 0,
+      "seconds": 0.8122357917018235
+    },
+    {
+      "gate": "crash",
+      "exit": 0,
+      "seconds": 9.930673220194876
+    },
+    {
+      "gate": "limits",
+      "exit": 0,
+      "seconds": 16.73420656612143
+    },
+    {
+      "gate": "hot-remote",
+      "exit": 0,
+      "seconds": 7.391664457973093
+    },
+    {
+      "gate": "hot-retry",
+      "exit": 0,
+      "seconds": 0.8467847453430295
+    },
+    {
+      "gate": "hot-crash",
+      "exit": 0,
+      "seconds": 9.616808150429279
+    },
+    {
+      "gate": "hot-limits",
+      "exit": 0,
+      "seconds": 15.106298148166388
+    },
+    {
+      "gate": "text",
+      "exit": 0,
+      "seconds": 3.2658934891223907
+    },
+    {
+      "gate": "tcb",
+      "exit": 0,
+      "seconds": 0.06552793318405747
+    },
+    {
+      "gate": "board",
+      "exit": 0,
+      "seconds": 0.07441300200298429
+    },
+    {
+      "gate": "default",
+      "exit": 0,
+      "seconds": 2.306902723852545
+    }
+  ],
+  "statement_gate": {
+    "theorems_added": [
+      "Mochi.Impl.Agent.P4Array.rebase_eq",
+      "Mochi.Impl.Agent.P4Array.run_eq",
+      "Mochi.Impl.Agent.P4Array.same_eq",
+      "Mochi.Impl.Agent.P4Array.sameLines_eq",
+      "Mochi.Impl.Agent.P4Array.step_eq_array",
+      "Mochi.Impl.Agent.P4Array.compareLines_eq",
+      "Mochi.Impl.Agent.P4Array.run_eq_array",
+      "Mochi.Impl.Agent.P4Array.step_eq"
+    ],
+    "theorems": 8430,
+    "statements_changed": [],
+    "spec_defs_changed": [],
+    "spec_defs": 173,
+    "ok": true,
+    "meaning_exact": true,
+    "meaning_changed": [],
+    "approved_changed": []
+  },
+  "text": "0",
+  "tcb": "80 entries,98 files; no additions",
+  "runs": [
+    {
+      "label": "afterA",
+      "out": "/tmp/c27-small-p4-rpc-afterA",
+      "result": {
+        "binary_sha256": "b27109b8eabd3ee1b36cea48137ce7136e5370838d617fd99b60cbf9e7369bb6",
+        "request_sha256": "6af1e86f7a73e09cba25302fdcbffe819e6e217f87f9c1ef4d1cd744d5d9ce8d",
+        "seed_sha256": {
+          "objects": "d712c946f1e163725d9e7f0cf89eeb37ed27f7420d30e40aba7a37452d0fc3b6",
+          "log": "2abe6065d075461249e381c401bc66bced67a84675f127d8e2fb4099ead73dfe"
+        },
+        "command": [
+          "/tmp/c27-small-p4-after1039",
+          "serve",
+          "--no-mapped",
+          "--hot",
+          "--port",
+          "55125",
+          "--token-file",
+          "/tmp/c27-small-p4-rpc-afterA/token",
+          "--plan-pool",
+          "1",
+          "--land-hard-ms",
+          "1800000",
+          "--land-mem-mb",
+          "8192"
+        ],
+        "clients": 1,
+        "processes": {
+          "9": {
+            "cpu_s": 63.92,
+            "major_faults": 0,
+            "rss_kib": 5298520,
+            "private_kib": 5252992
+          },
+          "22": {
+            "cpu_s": 12.09,
+            "major_faults": 0,
+            "rss_kib": 5372364,
+            "private_kib": 1270032
+          }
+        },
+        "requests": {
+          "0": {
+            "http": 200,
+            "seconds": 14.178241522982717,
+            "reply_bytes": 495,
+            "sha256": "a004b9b8f4c8b84b7c6fadbb2f5f1f2ace27ca52e3b3668f72ae2680f90298f2",
+            "receipt": {
+              "ok": true,
+              "change": 1040,
+              "flags": [
+                "clean"
+              ],
+              "exit": 0
+            },
+            "landed_or_retry": true
+          }
+        },
+        "boot_s": 58.66160407010466,
+        "journal": [
+          "mochid: attempt kind=agent:land ws=small-land-profile gen=0 gate_ms=1 rows_ms=0 prep_ms=0 plan_ms=12695 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+          "mochid: request id=0 kind=agent:land ws=small-land-profile ms=13157 rss_start_mb=4976 peak_mb=5112 grow_mb=136 concurrent=1 path=hot queue_ms=12707 plan_ms=12696 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+        ],
+        "ok": true,
+        "elapsed_s": 73.07282371120527,
+        "final_sha256": {
+          "objects": "b8f4a43608667c237905c1d5015089f60e687f7eb7d86ba66159ed6ecef08b3c",
+          "log": "1c36c1428d3d8063cab818346a7c0e035ac133d41e588cd6ae672d7e67787dcd"
+        },
+        "host_load_before": "8.31 9.32 11.56 11/3125 5"
+      },
+      "result_sha256": "d1a1c656ebd6223103f667dce8553781be9c1a7f3db02535dbd4c2a9a3cdf9d0"
+    },
+    {
+      "label": "beforeA",
+      "out": "/tmp/c27-small-p4-rpc-beforeA",
+      "result": {
+        "binary_sha256": "58e23bb08be97be9900c45b61241852898478578480755adebd441e37a4581d0",
+        "request_sha256": "6af1e86f7a73e09cba25302fdcbffe819e6e217f87f9c1ef4d1cd744d5d9ce8d",
+        "seed_sha256": {
+          "objects": "d712c946f1e163725d9e7f0cf89eeb37ed27f7420d30e40aba7a37452d0fc3b6",
+          "log": "2abe6065d075461249e381c401bc66bced67a84675f127d8e2fb4099ead73dfe"
+        },
+        "command": [
+          "/tmp/c27-small-p4-before1039",
+          "serve",
+          "--no-mapped",
+          "--hot",
+          "--port",
+          "57729",
+          "--token-file",
+          "/tmp/c27-small-p4-rpc-beforeA/token",
+          "--plan-pool",
+          "1",
+          "--land-hard-ms",
+          "1800000",
+          "--land-mem-mb",
+          "8192"
+        ],
+        "clients": 1,
+        "processes": {
+          "26": {
+            "cpu_s": 73.48,
+            "major_faults": 0,
+            "rss_kib": 5280340,
+            "private_kib": 5248180
+          },
+          "39": {
+            "cpu_s": 18.67,
+            "major_faults": 0,
+            "rss_kib": 5353288,
+            "private_kib": 1263448
+          }
+        },
+        "requests": {
+          "0": {
+            "http": 200,
+            "seconds": 20.77965054428205,
+            "reply_bytes": 495,
+            "sha256": "a004b9b8f4c8b84b7c6fadbb2f5f1f2ace27ca52e3b3668f72ae2680f90298f2",
+            "receipt": {
+              "ok": true,
+              "change": 1040,
+              "flags": [
+                "clean"
+              ],
+              "exit": 0
+            },
+            "landed_or_retry": true
+          }
+        },
+        "boot_s": 69.82422540197149,
+        "journal": [
+          "mochid: attempt kind=agent:land ws=small-land-profile gen=0 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=19276 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+          "mochid: request id=0 kind=agent:land ws=small-land-profile ms=19414 rss_start_mb=4966 peak_mb=5062 grow_mb=95 concurrent=1 path=hot queue_ms=19280 plan_ms=19276 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+        ],
+        "ok": true,
+        "elapsed_s": 90.8882574159652,
+        "final_sha256": {
+          "objects": "b8f4a43608667c237905c1d5015089f60e687f7eb7d86ba66159ed6ecef08b3c",
+          "log": "1c36c1428d3d8063cab818346a7c0e035ac133d41e588cd6ae672d7e67787dcd"
+        },
+        "host_load_before": "10.06 9.63 11.50 7/3153 22"
+      },
+      "result_sha256": "489b530d4a4f7dc2855912d83c14a99c68569cb2d211e18240bca02cab4b42f1"
+    },
+    {
+      "label": "beforeB",
+      "out": "/tmp/c27-small-p4-rpc-beforeB",
+      "result": {
+        "binary_sha256": "58e23bb08be97be9900c45b61241852898478578480755adebd441e37a4581d0",
+        "request_sha256": "6af1e86f7a73e09cba25302fdcbffe819e6e217f87f9c1ef4d1cd744d5d9ce8d",
+        "seed_sha256": {
+          "objects": "d712c946f1e163725d9e7f0cf89eeb37ed27f7420d30e40aba7a37452d0fc3b6",
+          "log": "2abe6065d075461249e381c401bc66bced67a84675f127d8e2fb4099ead73dfe"
+        },
+        "command": [
+          "/tmp/c27-small-p4-before1039",
+          "serve",
+          "--no-mapped",
+          "--hot",
+          "--port",
+          "32953",
+          "--token-file",
+          "/tmp/c27-small-p4-rpc-beforeB/token",
+          "--plan-pool",
+          "1",
+          "--land-hard-ms",
+          "1800000",
+          "--land-mem-mb",
+          "8192"
+        ],
+        "clients": 1,
+        "processes": {
+          "43": {
+            "cpu_s": 65.76,
+            "major_faults": 0,
+            "rss_kib": 5300920,
+            "private_kib": 5267980
+          },
+          "57": {
+            "cpu_s": 13.16,
+            "major_faults": 0,
+            "rss_kib": 5383620,
+            "private_kib": 1284720
+          }
+        },
+        "requests": {
+          "0": {
+            "http": 200,
+            "seconds": 14.805476749315858,
+            "reply_bytes": 495,
+            "sha256": "a004b9b8f4c8b84b7c6fadbb2f5f1f2ace27ca52e3b3668f72ae2680f90298f2",
+            "receipt": {
+              "ok": true,
+              "change": 1040,
+              "flags": [
+                "clean"
+              ],
+              "exit": 0
+            },
+            "landed_or_retry": true
+          }
+        },
+        "boot_s": 60.871659233700484,
+        "journal": [
+          "mochid: attempt kind=agent:land ws=small-land-profile gen=0 gate_ms=1 rows_ms=0 prep_ms=0 plan_ms=13682 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+          "mochid: request id=0 kind=agent:land ws=small-land-profile ms=13819 rss_start_mb=4974 peak_mb=5100 grow_mb=125 concurrent=1 path=hot queue_ms=13691 plan_ms=13683 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+        ],
+        "ok": true,
+        "elapsed_s": 75.9112977287732,
+        "final_sha256": {
+          "objects": "b8f4a43608667c237905c1d5015089f60e687f7eb7d86ba66159ed6ecef08b3c",
+          "log": "1c36c1428d3d8063cab818346a7c0e035ac133d41e588cd6ae672d7e67787dcd"
+        },
+        "host_load_before": "14.38 11.82 12.14 7/3166 39"
+      },
+      "result_sha256": "cff7f0fa7661a37546aef3d7f89e87b5456e2f4d2792d93bd2f5a344239ea6fd"
+    },
+    {
+      "label": "afterB",
+      "out": "/tmp/c27-small-p4-rpc-afterB",
+      "result": {
+        "binary_sha256": "b27109b8eabd3ee1b36cea48137ce7136e5370838d617fd99b60cbf9e7369bb6",
+        "request_sha256": "6af1e86f7a73e09cba25302fdcbffe819e6e217f87f9c1ef4d1cd744d5d9ce8d",
+        "seed_sha256": {
+          "objects": "d712c946f1e163725d9e7f0cf89eeb37ed27f7420d30e40aba7a37452d0fc3b6",
+          "log": "2abe6065d075461249e381c401bc66bced67a84675f127d8e2fb4099ead73dfe"
+        },
+        "command": [
+          "/tmp/c27-small-p4-after1039",
+          "serve",
+          "--no-mapped",
+          "--hot",
+          "--port",
+          "52845",
+          "--token-file",
+          "/tmp/c27-small-p4-rpc-afterB/token",
+          "--plan-pool",
+          "1",
+          "--land-hard-ms",
+          "1800000",
+          "--land-mem-mb",
+          "8192"
+        ],
+        "clients": 1,
+        "processes": {
+          "61": {
+            "cpu_s": 70.12,
+            "major_faults": 0,
+            "rss_kib": 5292028,
+            "private_kib": 5258636
+          },
+          "74": {
+            "cpu_s": 15.6,
+            "major_faults": 0,
+            "rss_kib": 5381628,
+            "private_kib": 1259848
+          }
+        },
+        "requests": {
+          "0": {
+            "http": 200,
+            "seconds": 18.68362991232425,
+            "reply_bytes": 495,
+            "sha256": "a004b9b8f4c8b84b7c6fadbb2f5f1f2ace27ca52e3b3668f72ae2680f90298f2",
+            "receipt": {
+              "ok": true,
+              "change": 1040,
+              "flags": [
+                "clean"
+              ],
+              "exit": 0
+            },
+            "landed_or_retry": true
+          }
+        },
+        "boot_s": 62.17934629879892,
+        "journal": [
+          "mochid: attempt kind=agent:land ws=small-land-profile gen=0 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=16582 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+          "mochid: request id=0 kind=agent:land ws=small-land-profile ms=16768 rss_start_mb=4977 peak_mb=5125 grow_mb=147 concurrent=1 path=hot queue_ms=16587 plan_ms=16582 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+        ],
+        "ok": true,
+        "elapsed_s": 81.15565547486767,
+        "final_sha256": {
+          "objects": "b8f4a43608667c237905c1d5015089f60e687f7eb7d86ba66159ed6ecef08b3c",
+          "log": "1c36c1428d3d8063cab818346a7c0e035ac133d41e588cd6ae672d7e67787dcd"
+        },
+        "host_load_before": "11.49 11.52 12.01 7/3137 57"
+      },
+      "result_sha256": "90c74b7a7c024bf18ab01f9b1490bb0124bfc6b04149ee570f8f4d333d65ba6e"
+    }
+  ],
+  "complete_comparisons": [
+    {
+      "arm": "afterA",
+      "files_equal": {
+        "reply-0.bin": true,
+        ".mochi/objects": true,
+        ".mochi/log": true,
+        ".mochi-flags": true
+      },
+      "bytes": {
+        "reply-0.bin": 495,
+        ".mochi/objects": 134268595,
+        ".mochi/log": 57073,
+        ".mochi-flags": 1116
+      },
+      "sha256": {
+        "reply-0.bin": "a004b9b8f4c8b84b7c6fadbb2f5f1f2ace27ca52e3b3668f72ae2680f90298f2",
+        ".mochi/objects": "b8f4a43608667c237905c1d5015089f60e687f7eb7d86ba66159ed6ecef08b3c",
+        ".mochi/log": "1c36c1428d3d8063cab818346a7c0e035ac133d41e588cd6ae672d7e67787dcd",
+        ".mochi-flags": "58a448049f1cdceeca110d1d9b5f5707e339163bc2b83ad1510e02b96874ebbd"
+      }
+    },
+    {
+      "arm": "beforeA",
+      "files_equal": {
+        "reply-0.bin": true,
+        ".mochi/objects": true,
+        ".mochi/log": true,
+        ".mochi-flags": true
+      },
+      "bytes": {
+        "reply-0.bin": 495,
+        ".mochi/objects": 134268595,
+        ".mochi/log": 57073,
+        ".mochi-flags": 1116
+      },
+      "sha256": {
+        "reply-0.bin": "a004b9b8f4c8b84b7c6fadbb2f5f1f2ace27ca52e3b3668f72ae2680f90298f2",
+        ".mochi/objects": "b8f4a43608667c237905c1d5015089f60e687f7eb7d86ba66159ed6ecef08b3c",
+        ".mochi/log": "1c36c1428d3d8063cab818346a7c0e035ac133d41e588cd6ae672d7e67787dcd",
+        ".mochi-flags": "58a448049f1cdceeca110d1d9b5f5707e339163bc2b83ad1510e02b96874ebbd"
+      }
+    },
+    {
+      "arm": "beforeB",
+      "files_equal": {
+        "reply-0.bin": true,
+        ".mochi/objects": true,
+        ".mochi/log": true,
+        ".mochi-flags": true
+      },
+      "bytes": {
+        "reply-0.bin": 495,
+        ".mochi/objects": 134268595,
+        ".mochi/log": 57073,
+        ".mochi-flags": 1116
+      },
+      "sha256": {
+        "reply-0.bin": "a004b9b8f4c8b84b7c6fadbb2f5f1f2ace27ca52e3b3668f72ae2680f90298f2",
+        ".mochi/objects": "b8f4a43608667c237905c1d5015089f60e687f7eb7d86ba66159ed6ecef08b3c",
+        ".mochi/log": "1c36c1428d3d8063cab818346a7c0e035ac133d41e588cd6ae672d7e67787dcd",
+        ".mochi-flags": "58a448049f1cdceeca110d1d9b5f5707e339163bc2b83ad1510e02b96874ebbd"
+      }
+    },
+    {
+      "arm": "afterB",
+      "files_equal": {
+        "reply-0.bin": true,
+        ".mochi/objects": true,
+        ".mochi/log": true,
+        ".mochi-flags": true
+      },
+      "bytes": {
+        "reply-0.bin": 495,
+        ".mochi/objects": 134268595,
+        ".mochi/log": 57073,
+        ".mochi-flags": 1116
+      },
+      "sha256": {
+        "reply-0.bin": "a004b9b8f4c8b84b7c6fadbb2f5f1f2ace27ca52e3b3668f72ae2680f90298f2",
+        ".mochi/objects": "b8f4a43608667c237905c1d5015089f60e687f7eb7d86ba66159ed6ecef08b3c",
+        ".mochi/log": "1c36c1428d3d8063cab818346a7c0e035ac133d41e588cd6ae672d7e67787dcd",
+        ".mochi-flags": "58a448049f1cdceeca110d1d9b5f5707e339163bc2b83ad1510e02b96874ebbd"
+      }
+    }
+  ],
+  "table": [
+    {
+      "arm": "afterA",
+      "wall_s": 14.178241522982717,
+      "plan_ms": 12696,
+      "peak_individual_rss_kib": 5372364,
+      "load_before": "8.31 9.32 11.56 11/3125 5"
+    },
+    {
+      "arm": "beforeA",
+      "wall_s": 20.77965054428205,
+      "plan_ms": 19276,
+      "peak_individual_rss_kib": 5353288,
+      "load_before": "10.06 9.63 11.50 7/3153 22"
+    },
+    {
+      "arm": "beforeB",
+      "wall_s": 14.805476749315858,
+      "plan_ms": 13683,
+      "peak_individual_rss_kib": 5383620,
+      "load_before": "14.38 11.82 12.14 7/3166 39"
+    },
+    {
+      "arm": "afterB",
+      "wall_s": 18.68362991232425,
+      "plan_ms": 16582,
+      "peak_individual_rss_kib": 5381628,
+      "load_before": "11.49 11.52 12.01 7/3137 57"
+    }
+  ],
+  "summary": {
+    "control_min_wall_s": 14.805476749315858,
+    "candidate_min_wall_s": 14.178241522982717,
+    "control_mean_wall_s": 17.792563646798953,
+    "candidate_mean_wall_s": 16.430935717653483,
+    "control_min_plan_ms": 13683,
+    "candidate_min_plan_ms": 12696,
+    "peak_individual_rss_kib": 5383620
+  },
+  "mode": "Fresh private loopback, loadedhot,pool1/concurrent1, zero replans, fresh clean1040. Boot excluded. Forced complete HTTP monotonicclock. All own builds/gates stop before series.",
+  "mismatches": 0,
+  "retained_whole_plan": {
+    "log": "START load (setup)\nchanges=1039 main=1039 head=(some 1039)\nPHASE load (setup) 52246 ms\nSTART workspace (setup)\nfiles=2194 bytes=23544951\nPHASE workspace (setup) 1170 ms\nSTART TabI.build (setup)\nentries=2194\nPHASE TabI.build (setup) 414 ms\nSTART tree scenes\nbytes=252450\nPHASE tree scenes 603 ms\nSTART whole plan original prepared P4\npacket_bytes=253279 batch=true\nPHASE whole plan original prepared P4 8749 ms\nSTART whole plan array prepared P4\npacket_bytes=253279 batch=true\nPHASE whole plan array prepared P4 7895 ms\nSTART whole plan array prepared P4\npacket_bytes=253279 batch=true\nPHASE whole plan array prepared P4 7819 ms\nSTART whole plan original prepared P4\npacket_bytes=253279 batch=true\nPHASE whole plan original prepared P4 8595 ms\nretained plans: 4/2/2/1039\nmismatches 0 (only prepared P4 varies; ordinary P4 is optimized in both)\n",
+    "phases": [
+      {
+        "phase": "load (setup)",
+        "milliseconds": 52246
+      },
+      {
+        "phase": "workspace (setup)",
+        "milliseconds": 1170
+      },
+      {
+        "phase": "TabI.build (setup)",
+        "milliseconds": 414
+      },
+      {
+        "phase": "tree scenes",
+        "milliseconds": 603
+      },
+      {
+        "phase": "whole plan original prepared P4",
+        "milliseconds": 8749
+      },
+      {
+        "phase": "whole plan array prepared P4",
+        "milliseconds": 7895
+      },
+      {
+        "phase": "whole plan array prepared P4",
+        "milliseconds": 7819
+      },
+      {
+        "phase": "whole plan original prepared P4",
+        "milliseconds": 8595
+      }
+    ],
+    "varied": "Only prepared P4 reader, original/new/new/original; ordinary P4 optimized in both; views prepared outside clocks. Same retained FState/Input/SnapT; complete packet bytes compared.",
+    "packet_bytes": 253279,
+    "mismatches": 0
+  },
+  "startup_readiness": [
+    {
+      "arm": "afterA",
+      "flags_and_tab_installed_before_ready": true,
+      "lines": [
+        "mochid: boot: clean arrays, shared rows",
+        "mochid: flags table: shared boot replay for 1039 landings (172 flagged)",
+        "mochid: tab: built for change 1039, 2194 files, 636 ms",
+        "mochid: ready on 127.0.0.1:55125 (boot 58578 ms; hot paths on behind the runtime checkers (--hot); planning in children, pool 1 (--plan-pool), lands 9, commit serial, a ready batchless candidate may commit ahead of requests still planning (C27-R-writelane))"
+      ]
+    },
+    {
+      "arm": "beforeA",
+      "flags_and_tab_installed_before_ready": true,
+      "lines": [
+        "mochid: boot: clean arrays, shared rows",
+        "mochid: flags table: shared boot replay for 1039 landings (172 flagged)",
+        "mochid: tab: built for change 1039, 2194 files, 842 ms",
+        "mochid: ready on 127.0.0.1:57729 (boot 69798 ms; hot paths on behind the runtime checkers (--hot); planning in children, pool 1 (--plan-pool), lands 9, commit serial, a ready batchless candidate may commit ahead of requests still planning (C27-R-writelane))"
+      ]
+    },
+    {
+      "arm": "beforeB",
+      "flags_and_tab_installed_before_ready": true,
+      "lines": [
+        "mochid: boot: clean arrays, shared rows",
+        "mochid: flags table: shared boot replay for 1039 landings (172 flagged)",
+        "mochid: tab: built for change 1039, 2194 files, 654 ms",
+        "mochid: ready on 127.0.0.1:32953 (boot 60844 ms; hot paths on behind the runtime checkers (--hot); planning in children, pool 1 (--plan-pool), lands 9, commit serial, a ready batchless candidate may commit ahead of requests still planning (C27-R-writelane))"
+      ]
+    },
+    {
+      "arm": "afterB",
+      "flags_and_tab_installed_before_ready": true,
+      "lines": [
+        "mochid: boot: clean arrays, shared rows",
+        "mochid: flags table: shared boot replay for 1039 landings (172 flagged)",
+        "mochid: tab: built for change 1039, 2194 files, 1176 ms",
+        "mochid: ready on 127.0.0.1:52845 (boot 62115 ms; hot paths on behind the runtime checkers (--hot); planning in children, pool 1 (--plan-pool), lands 9, commit serial, a ready batchless candidate may commit ahead of requests still planning (C27-R-writelane))"
+      ]
+    }
+  ],
+  "full_rpc_interpretation": "First reversed pair improves, second regresses; no consistent complete-HTTP speedup established. All four retained. Isolated P4 and same-state prepared-reader whole-plan comparisons demonstrate the specific improvement.",
+  "after_diag_checks": {
+    "native": "nonempty own-index cases 14520\nP4 cases=20901 nonempty proof-replacement results=4\ncomparisons 244378; mismatches 0\n",
+    "linked": "lp_mochi_Mochi_Remote_ReplanPrepared_runLandU -> lp_mochi_Mochi_Remote_ReplanPrepared_landChecked___redArg\nlp_mochi_Mochi_Remote_ReplanPrepared_landChecked___redArg -> lp_mochi_Mochi_Impl_Agent_P4Array_run\nlp_mochi_Mochi_Remote_TreeScene_p4 -> lp_mochi_List_mapTR_loop___at___00Mochi_Impl_Agent_P4Array_rebase_spec__0\nlp_mochi_List_mapTR_loop___at___00Mochi_Impl_Agent_P4Array_rebase_spec__0 -> lp_mochi_Mochi_Impl_Agent_P4Array_step\nlp_mochi_Mochi_Impl_Agent_P4Array_step -> lp_mochi_Mochi_Impl_Agent_P4Array_compareLines\nlp_mochi_Mochi_Impl_Agent_P4Array_compareLines -> lp_mochi_Mochi_Impl_Agent_P4Array_compareLines___lam__0\nlp_mochi_Mochi_Impl_Agent_P4Array_compareLines___lam__0 -> lp_mochi_Mochi_Impl_Fast_FView_fileLinesA\nlp_mochi_Mochi_Impl_Agent_P4Array_compareLines -> lp_mochi_Mochi_Impl_Agent_P4Array_compareLines___lam__1\nlp_mochi_Mochi_Impl_Agent_P4Array_compareLines___lam__1 -> lp_mochi_Mochi_Impl_Fast_FView_fileLinesA\nlp_mochi_Mochi_Impl_Agent_P4Array_sameLines -> lean_sarray_eq_cold\nfallback rendering reuses array thunks without flattening again\nshipping P4 array path and independent original comparator PASS\n"
+  },
+  "head_integration": {
+    "head": 1099,
+    "pristine_baseline_head": 1099,
+    "source_transfer": "official mochi refresh1063->1099; no byte-copy",
+    "pure_delta": [
+      "Hot/LandHB.lean (import only)",
+      "Hot/P4Array.lean"
+    ],
+    "Mochid_and_Main_unchanged": true,
+    "loaded_publication_order_preserved": true,
+    "gates": [
+      {
+        "gate": "native",
+        "exit": 0,
+        "seconds": 0.6765137040056288
+      },
+      {
+        "gate": "differential",
+        "exit": 0,
+        "seconds": 0.6979357008822262
+      },
+      {
+        "gate": "p4-linked",
+        "exit": 0,
+        "seconds": 0.6036862223409116
+      },
+      {
+        "gate": "p4-negative",
+        "exit": 0,
+        "seconds": 0.19398107007145882
+      },
+      {
+        "gate": "prior-linked",
+        "exit": 0,
+        "seconds": 0.1785746249370277
+      },
+      {
+        "gate": "reply-linked",
+        "exit": 0,
+        "seconds": 0.11701292637735605
+      },
+      {
+        "gate": "remote",
+        "exit": 0,
+        "seconds": 7.492932345718145
+      },
+      {
+        "gate": "retry",
+        "exit": 0,
+        "seconds": 0.824457909911871
+      },
+      {
+        "gate": "crash",
+        "exit": 0,
+        "seconds": 9.846455187071115
+      },
+      {
+        "gate": "limits",
+        "exit": 0,
+        "seconds": 19.446383483242244
+      },
+      {
+        "gate": "hot-remote",
+        "exit": 0,
+        "seconds": 7.585583250038326
+      },
+      {
+        "gate": "hot-retry",
+        "exit": 0,
+        "seconds": 0.8535459907725453
+      },
+      {
+        "gate": "hot-crash",
+        "exit": 0,
+        "seconds": 9.893436365295202
+      },
+      {
+        "gate": "hot-limits",
+        "exit": 0,
+        "seconds": 17.79773644870147
+      },
+      {
+        "gate": "reuse",
+        "exit": 0,
+        "seconds": 56.12827591365203
+      },
+      {
+        "gate": "read-after-land",
+        "exit": 0,
+        "seconds": 1.3596191448159516
+      },
+      {
+        "gate": "text",
+        "exit": 0,
+        "seconds": 3.9302696832455695
+      },
+      {
+        "gate": "tcb",
+        "exit": 0,
+        "seconds": 0.06599438469856977
+      },
+      {
+        "gate": "board",
+        "exit": 0,
+        "seconds": 0.07227904815226793
+      },
+      {
+        "gate": "default",
+        "exit": 0,
+        "seconds": 1.2930801543407142
+      }
+    ],
+    "native_build_jobs": 1175,
+    "default_build_jobs": 604,
+    "statement_audit": {
+      "theorems_added": [
+        "Mochi.Impl.Agent.P4Array.rebase_eq",
+        "Mochi.Impl.Agent.P4Array.run_eq",
+        "Mochi.Impl.Agent.P4Array.same_eq",
+        "Mochi.Impl.Agent.P4Array.sameLines_eq",
+        "Mochi.Impl.Agent.P4Array.step_eq_array",
+        "Mochi.Impl.Agent.P4Array.compareLines_eq",
+        "Mochi.Impl.Agent.P4Array.run_eq_array",
+        "Mochi.Impl.Agent.P4Array.step_eq"
+      ],
+      "theorems": 8478,
+      "statements_changed": [],
+      "spec_defs_changed": [],
+      "spec_defs": 173,
+      "ok": true,
+      "meaning_exact": true,
+      "meaning_changed": [],
+      "approved_changed": []
+    },
+    "native_comparisons": 244378,
+    "mismatches": 0,
+    "reuse_test": "footprint reuse: mismatches 0",
+    "read_after_land": "checks 18 mismatches 0",
+    "text": "no_sorry_text: 0 found",
+    "tcb": "ok: 80 entries, 98 files",
+    "sha256": {
+      "spec/Mochi/Hot/P4Array.lean": "77c38ea3eed79334bc4a83a29a90e0366f1085065ba6ad0bcbabd1ca4f252281",
+      "spec/Mochi/Hot/LandHB.lean": "1656542f7caabe0447b63154d78525a07b573253c8cffeef9901b25de6099da4",
+      "spec/.lake/build/bin/mochid": "fe6cff6db97976a31a28e9635642a7370287ed98af5a516be2d947f11f907d55",
+      "spec/.lake/build/bin/smalllandprofile": "1198e180440b8ef5bc35e9820483a319c180d747531f2b96ec83f84e2b87a87c"
+    },
+    "discarded_timing": {
+      "log": "START load (setup)\nchanges=1039 main=1039 head=(some 1039)\nPHASE load (setup) 60673 ms\nSTART workspace (setup)\nfiles=2194 bytes=23544951\nPHASE workspace (setup) 1719 ms\nSTART TabI.build (setup)\nentries=2194\nPHASE TabI.build (setup) 619 ms\nSTART tree scenes\nbytes=252450\nPHASE tree scenes 904 ms\nSTART original P4 complete\nfiles=2194 dropped=0\nPHASE original P4 complete 4207 ms\nSTART array P4 complete\nfiles=2194 dropped=0\nPHASE array P4 complete 1075 ms\nSTART array P4 complete\nfiles=2194 dropped=0\nPHASE array P4 complete 1079 ms\nSTART original P4 complete\nfiles=2194 dropped=0\nPHASE original P4 complete 4343 ms\nretained P4 pairs: 4/2/1039\nmismatches 0\n",
+      "reason": "Overlapped own build-cache put, whose default rebuilds already-built modules. Discard as controlled performance evidence; exact comparison still mismatches0."
+    },
+    "retained_p4_pairs": {
+      "source_head": 1099,
+      "data_head": 1039,
+      "order": [
+        "original",
+        "array",
+        "array",
+        "original"
+      ],
+      "original_ms": [
+        3402,
+        3252
+      ],
+      "array_ms": [
+        925,
+        933
+      ],
+      "min_reduction_percent": 71.5559655596556,
+      "mismatches": 0,
+      "log": "START load (setup)\nchanges=1039 main=1039 head=(some 1039)\nPHASE load (setup) 53906 ms\nSTART workspace (setup)\nfiles=2194 bytes=23544951\nPHASE workspace (setup) 1482 ms\nSTART TabI.build (setup)\nentries=2194\nPHASE TabI.build (setup) 527 ms\nSTART tree scenes\nbytes=252450\nPHASE tree scenes 744 ms\nSTART original P4 complete\nfiles=2194 dropped=0\nPHASE original P4 complete 3402 ms\nSTART array P4 complete\nfiles=2194 dropped=0\nPHASE array P4 complete 925 ms\nSTART array P4 complete\nfiles=2194 dropped=0\nPHASE array P4 complete 933 ms\nSTART original P4 complete\nfiles=2194 dropped=0\nPHASE original P4 complete 3252 ms\nretained P4 pairs: 4/2/1039\nmismatches 0\n",
+      "own_background_builds": false,
+      "own_cache_publication_stopped_before_setup": true,
+      "not_a_complete_RPC_comparison": true
+    }
+  },
+  "blocking_conflict_provenance": {
+    "id": "F1575417",
+    "path": "tools/foot_reuse_test.sh",
+    "owners": [
+      "codex-s4p5",
+      "textnote (P6)"
+    ],
+    "cache_side_changes": [
+      1054,
+      1068,
+      1080,
+      1093
+    ],
+    "phase_clock_side_change": 1090,
+    "resolution": 1096,
+    "resolved_by": "boot-cache-fast-restore-p5",
+    "observed_closed": true,
+    "P7_source_repair": false,
+    "preserved": [
+      "cold/warm/delta and cache outcome assertions",
+      "inode reuse, semantic corruption, interrupted publication and regrowth assertions",
+      "wall_ms cache timing and at_ms daemon-clock phase assertion"
+    ]
+  }
+}

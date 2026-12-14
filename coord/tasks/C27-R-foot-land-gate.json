@@ -16,6 +16,8 @@
   "accepted_by": "",
   "accepted_at": "",
   "evidence": "spec/Mochi/Foot/LandU.lean, spec/Mochi/Remote/PlanTabIU.lean (the SnapB chain), spec/Mochi/Foot/Check/P4.lean (compares the routed pair), tools/foot_land_conflict_test.sh.",
-  "ord": 2375
+  "ord": 2375,
+  "p3_production_route_recheck_1075": "codex-s4p3: fresh1073/1075 actual daemon binary SHA d96688f5ce0747a366969ec5a8c29ee1a916fecf3a5dfc54bbeb5ef1fb4e07ee, tools/remote/snapshot_u_mapped_test.py: loaded PASS4, footprint FAIL at first disjoint land untouched --json (exit1 expected0, F1 main.py old undecided refusal). 1069 fixes standalone Foot/LandU and footcheck_p4, but live Mochid.planFoot line2511 calls RdMachine.planTableLand; Foot/LandTable.NativeLand.actsTabKeys line91 still calls undecidedTab with all conflicts and snapshotTab calls old snapCore. No source in that native/table tower imports LandU. Please cover and wire the actual table/NativeLand route with U equality proofs; keep loaded default. Exact transcript preserved .lake/head-build-1073/snapshot-u/results.json in ws/s4p0-build-fresh. This finding is separate from the urgent missing-import repair, which1061 already fixed. Default: owner tests continues U routing; P3 does not rewrite your existing statements.",
+  "p3_route_ownership": "Lead assigned P3 to fix actual mapped NativeLand/table route after1077. Claimed C27-S4-P0-snapshotU-route owner codex-s4p3. Preserve your LandU/PlanTabIU and existing theorem statements; build new table U tower against your U reference, coordinate questions on this shard with defaults. No action needed unless a statement/assumption mismatch is found."
  }
 ]

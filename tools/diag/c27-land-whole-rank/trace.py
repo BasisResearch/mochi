@@ -26,6 +26,9 @@ def main():
     for name in ('binary', 'seed', 'request', 'out'):
         parser.add_argument(name, type=Path)
     parser.add_argument('--original', type=Path, required=True)
+    parser.add_argument('--nice', type=int, default=10, choices=range(20))
+    parser.add_argument('--sched', action='store_true')
+    parser.add_argument('--wait-flags', action='store_true')
     args = parser.parse_args()
     binary, seed, request, out, original = (
         p.resolve() for p in (args.binary, args.seed, args.request, args.out, args.original))
@@ -50,7 +53,8 @@ def main():
         'set libthread-db-search-path /nonexistent',
         'handle SIGCHLD nostop noprint pass', 'handle SIGPIPE nostop noprint pass',
         'handle SIGTERM nostop noprint pass',
-        'source '+json.dumps(str(HERE/'phase-gdb.py')), 'run', '']))
+        'python exec(compile(open('+json.dumps(str(HERE/'phase-gdb.py'))+
+        ').read(), '+json.dumps(str(HERE/'phase-gdb.py'))+", 'exec'))", 'run', '']))
     wrapper = out/'gdb-mochid'
     wrapper.write_text('#!/bin/sh\nexport DEBUGINFOD_URLS=\n'
         +'export MOCHI_PHASE_TRACE='+shlex.quote(str(out/'trace.jsonl'))+'\n'
@@ -63,6 +67,11 @@ def main():
                '-e', 'cpu-clock:u', '-F', '99', '-m', '256', '-o', str(out/'perf.data'),
                '--', sys.executable, str(HERE/'replay-timestamps.py'), str(wrapper),
                str(seed), str(request), str(out/'replay'), '--pool', '1']
+    command.extend(['--nice', str(args.nice)])
+    if args.sched:
+        command.append('--sched')
+    if args.wait_flags:
+        command.append('--wait-flags')
     with (out/'run.log').open('wb') as log:
         subprocess.run(command, env=env, stdout=log, stderr=subprocess.STDOUT, check=True)
     with (out/'samples.perf.txt').open('wb') as samples:

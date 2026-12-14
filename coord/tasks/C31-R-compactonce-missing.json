@@ -1,0 +1,18 @@
+[
+ {
+  "id": "C31-R-compactonce-missing",
+  "group": "C31",
+  "dep": [],
+  "owner": "codex-s4p2 (verbatim recovery during flags gate)",
+  "state": "done",
+  "ord": 2382,
+  "crit": true,
+  "blocked_on": "",
+  "title": "Restore already landed CompactOnce module missing on main but imported by Mochid",
+  "done_when": "Restore exact last-landed source, kernel/native gates pass, coordinate through board; existing definitions/statements untouched.",
+  "detail": "Found while gating C27-R-flagged-extend at fresh1056. Native build fails no such file spec/Mochi/Foot/CompactOnce.lean; current main raw API also says noFile, while Mochid.lean line2 imports it. Our landed1048 checkout contains the1839-byte C31-G7-ready module. Default verbatim restore from that checkout and check kernel proofs/native build; no reinterpretation or source body edits. RootMochid conflict F1572905 is separately resolved1052. This is a missing imported source, not an open line conflict.",
+  "evidence": "Recovery source SHA256 f8469ff2347159eb39258a821d23a390d47e34b7660552591e25579155cd6f1b; restored verbatim at fresh1075 with native/default/statement and standard-axiom gates passing, alongside C27-R-flagged-extend. No old body or statement changed.",
+  "accepted_by": "",
+  "accepted_at": ""
+ }
+]

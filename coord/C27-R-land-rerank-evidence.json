@@ -1,0 +1,1449 @@
+{
+  "source_head": 1086,
+  "claim": 1087,
+  "native_sha256": "9df1b3c16e5c401252d1f86703cb90a23de05868a35852d628841d3a195d8f96",
+  "request_sha256": "4f0df68fd087f553ea8c74b0cafe60d5f092da44e8dc3f034a6bf2288874af91",
+  "seed_sha256": {
+    "objects": "3e4d79c06e6ead94498ab6d457a2c0124ffc297576c5464a54928cb09f3e4497",
+    "log": "0c4cc38aa51db2fd4a4abd6dddcffeab5bb209733ae7ce0f1af29dd6b9fafcf6"
+  },
+  "original_cobj_sha256": "df350d3a889f35f55cc60bc6c7f7dd2628f76f8637d2fcb6a6f657df95c195be",
+  "no_runtime_source_changes": true,
+  "unchanged_lean_files": 742,
+  "runs": {
+    "control-nice10": {
+      "directory": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-land-rerank/control-nice10",
+      "child_pid": "30",
+      "nice_increment": 10,
+      "nice_observed": [
+        10
+      ],
+      "plan_s": 26.046,
+      "server_s": 28.546,
+      "http_s": 29.805408640764654,
+      "child_sampled_cpu_s": 21.23,
+      "child_sampled_run_s": 21.240950125,
+      "child_sampled_runqueue_wait_s": 2.85922397,
+      "last_sample_before_reply_s": 2.870813642,
+      "sampling_note": "250ms polling; child exit counters may be higher; reply also includes parent publication",
+      "threads": {
+        "30": {
+          "start_ticks": 704344717,
+          "nice": 10,
+          "state": "S",
+          "run_ns": 21240950125,
+          "wait_ns": 2859223970,
+          "slices": 15844
+        }
+      },
+      "parent_outside_plan_s": 2.5,
+      "flags_journal": [
+        "mochid: flags table: shared boot replay for 794 landings (132 flagged)",
+        "mochid: flags table: extended to 795 landings (132 flagged) ms=1820 rss_start_mb=4496 rss_mb=4534",
+        "mochid: commit batch=some log_before=43543 log_after=43598 published=true"
+      ],
+      "request_journal": "mochid: request id=0 kind=agent:land ws=kraken-land7 ms=28546 rss_start_mb=4414 peak_mb=4534 grow_mb=120 concurrent=1 path=hot queue_ms=26053 plan_ms=26047 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered",
+      "receipt": {
+        "ok": true,
+        "change": 795,
+        "flags": [
+          "clean"
+        ],
+        "exit": 0
+      },
+      "reply_sha256": "85a6b978c2e58cb4678a0ff22d53359253f3cc9aaff782e2f1d60c52b967dece",
+      "store_sha256": {
+        "objects": "5a97def53246e64dffaecafbe186c8bb65fcbdca957ea69051c8d73fdcec17af",
+        "log": "5d21cb7264d28d52ec55af31028d14362d4d4ceb607b8a7dccd5f10da70b20a7"
+      },
+      "affinity": [
+        "Cpus_allowed_list:\t0-31"
+      ],
+      "loadavg": [
+        "49.77 49.39 52.37 52/6245 23",
+        "53.59 50.33 52.59 50/6239 30"
+      ],
+      "pressure": [
+        {
+          "cpu": "some avg10=34.00 avg60=32.37 avg300=31.91 total=213268818118\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0",
+          "io": "some avg10=2.20 avg60=4.96 avg300=4.73 total=22366562130\nfull avg10=0.20 avg60=0.79 avg300=0.89 total=13216629814",
+          "memory": "some avg10=16.37 avg60=17.77 avg300=17.12 total=41403104760\nfull avg10=14.03 avg60=15.39 avg300=14.83 total=31766292913"
+        },
+        {
+          "cpu": "some avg10=37.50 avg60=34.50 avg300=32.50 total=213280328638\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0",
+          "io": "some avg10=1.45 avg60=3.57 avg300=4.41 total=22367108200\nfull avg10=0.00 avg60=0.48 avg300=0.80 total=13216737960",
+          "memory": "some avg10=16.15 avg60=16.83 avg300=16.93 total=41407785956\nfull avg10=12.96 avg60=14.10 avg300=14.54 total=31770034056"
+        }
+      ],
+      "throttling": {
+        "/sys/fs/cgroup/user.slice/user-2000.slice/session-196327.scope": {
+          "cpu_max": "max 100000",
+          "cpu_weight": "100",
+          "nr_throttled_delta": 0,
+          "throttled_usec_delta": 0
+        },
+        "/sys/fs/cgroup/user.slice/user-2000.slice": {
+          "cpu_max": "max 100000",
+          "cpu_weight": "100",
+          "nr_throttled_delta": 0,
+          "throttled_usec_delta": 0
+        },
+        "/sys/fs/cgroup/user.slice": {
+          "cpu_max": "max 100000",
+          "cpu_weight": "100",
+          "nr_throttled_delta": 0,
+          "throttled_usec_delta": 0
+        },
+        "/sys/fs/cgroup": {
+          "cpu_max": null,
+          "cpu_weight": null,
+          "nr_throttled_delta": 0,
+          "throttled_usec_delta": 0
+        }
+      },
+      "binary_sha256": "9df1b3c16e5c401252d1f86703cb90a23de05868a35852d628841d3a195d8f96",
+      "parent_peak_kib": 4683040,
+      "child_peak_kib": 4992156,
+      "child_major_faults": 2,
+      "boot_s": 56.62485374324024
+    },
+    "normal-a": {
+      "directory": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-land-rerank/normal-a",
+      "child_pid": "30",
+      "nice_increment": 0,
+      "nice_observed": [
+        0
+      ],
+      "plan_s": 24.881,
+      "server_s": 26.518,
+      "http_s": 28.031352596357465,
+      "child_sampled_cpu_s": 21.24,
+      "child_sampled_run_s": 21.250687852,
+      "child_sampled_runqueue_wait_s": 1.36227583,
+      "last_sample_before_reply_s": 1.957553658,
+      "sampling_note": "250ms polling; child exit counters may be higher; reply also includes parent publication",
+      "threads": {
+        "30": {
+          "start_ticks": 704387062,
+          "nice": 0,
+          "state": "S",
+          "run_ns": 21250687852,
+          "wait_ns": 1362275830,
+          "slices": 8722
+        }
+      },
+      "parent_outside_plan_s": 1.6370000000000005,
+      "flags_journal": [
+        "mochid: flags table: shared boot replay for 794 landings (132 flagged)",
+        "mochid: flags table: extended to 795 landings (132 flagged) ms=1209 rss_start_mb=4488 rss_mb=4496",
+        "mochid: commit batch=some log_before=43543 log_after=43598 published=true"
+      ],
+      "request_journal": "mochid: request id=0 kind=agent:land ws=kraken-land7 ms=26518 rss_start_mb=4401 peak_mb=4527 grow_mb=125 concurrent=1 path=hot queue_ms=24925 plan_ms=24882 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered",
+      "receipt": {
+        "ok": true,
+        "change": 795,
+        "flags": [
+          "clean"
+        ],
+        "exit": 0
+      },
+      "reply_sha256": "85a6b978c2e58cb4678a0ff22d53359253f3cc9aaff782e2f1d60c52b967dece",
+      "store_sha256": {
+        "objects": "5a97def53246e64dffaecafbe186c8bb65fcbdca957ea69051c8d73fdcec17af",
+        "log": "5d21cb7264d28d52ec55af31028d14362d4d4ceb607b8a7dccd5f10da70b20a7"
+      },
+      "affinity": [
+        "Cpus_allowed_list:\t0-31"
+      ],
+      "loadavg": [
+        "58.38 54.26 53.52 80/6364 21",
+        "62.88 55.65 54.00 75/6389 30"
+      ],
+      "pressure": [
+        {
+          "cpu": "some avg10=50.51 avg60=43.14 avg300=39.33 total=213438938711\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0",
+          "io": "some avg10=3.46 avg60=4.47 avg300=4.43 total=22378183202\nfull avg10=0.21 avg60=0.56 avg300=0.55 total=13218328114",
+          "memory": "some avg10=16.35 avg60=18.88 avg300=18.67 total=41477325236\nfull avg10=10.27 avg60=14.72 avg300=15.14 total=31823951712"
+        },
+        {
+          "cpu": "some avg10=54.23 avg60=46.96 avg300=40.61 total=213454008784\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0",
+          "io": "some avg10=3.87 avg60=3.89 avg300=4.28 total=22379079608\nfull avg10=0.01 avg60=0.35 avg300=0.50 total=13218408285",
+          "memory": "some avg10=18.08 avg60=18.34 avg300=18.55 total=41482346190\nfull avg10=10.64 avg60=13.15 avg300=14.71 total=31827067463"
+        }
+      ],
+      "throttling": {
+        "/sys/fs/cgroup/user.slice/user-2000.slice/session-196327.scope": {
+          "cpu_max": "max 100000",
+          "cpu_weight": "100",
+          "nr_throttled_delta": 0,
+          "throttled_usec_delta": 0
+        },
+        "/sys/fs/cgroup/user.slice/user-2000.slice": {
+          "cpu_max": "max 100000",
+          "cpu_weight": "100",
+          "nr_throttled_delta": 0,
+          "throttled_usec_delta": 0
+        },
+        "/sys/fs/cgroup/user.slice": {
+          "cpu_max": "max 100000",
+          "cpu_weight": "100",
+          "nr_throttled_delta": 0,
+          "throttled_usec_delta": 0
+        },
+        "/sys/fs/cgroup": {
+          "cpu_max": null,
+          "cpu_weight": null,
+          "nr_throttled_delta": 0,
+          "throttled_usec_delta": 0
+        }
+      },
+      "binary_sha256": "9df1b3c16e5c401252d1f86703cb90a23de05868a35852d628841d3a195d8f96",
+      "parent_peak_kib": 4677760,
+      "child_peak_kib": 4980856,
+      "child_major_faults": 0,
+      "boot_s": 60.21294608525932
+    },
+    "normal-b": {
+      "directory": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-land-rerank/normal-b",
+      "child_pid": "47",
+      "nice_increment": 0,
+      "nice_observed": [
+        0
+      ],
+      "plan_s": 26.91,
+      "server_s": 28.675,
+      "http_s": 30.45673186518252,
+      "child_sampled_cpu_s": 22.3,
+      "child_sampled_run_s": 22.314232265,
+      "child_sampled_runqueue_wait_s": 1.520689154,
+      "last_sample_before_reply_s": 2.359343885,
+      "sampling_note": "250ms polling; child exit counters may be higher; reply also includes parent publication",
+      "threads": {
+        "47": {
+          "start_ticks": 704396147,
+          "nice": 0,
+          "state": "S",
+          "run_ns": 22314232265,
+          "wait_ns": 1520689154,
+          "slices": 10310
+        }
+      },
+      "parent_outside_plan_s": 1.7650000000000006,
+      "flags_journal": [
+        "mochid: flags table: shared boot replay for 794 landings (132 flagged)",
+        "mochid: flags table: extended to 795 landings (132 flagged) ms=1242 rss_start_mb=4491 rss_mb=4500",
+        "mochid: commit batch=some log_before=43543 log_after=43598 published=true"
+      ],
+      "request_journal": "mochid: request id=0 kind=agent:land ws=kraken-land7 ms=28675 rss_start_mb=4410 peak_mb=4529 grow_mb=119 concurrent=1 path=hot queue_ms=26917 plan_ms=26911 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered",
+      "receipt": {
+        "ok": true,
+        "change": 795,
+        "flags": [
+          "clean"
+        ],
+        "exit": 0
+      },
+      "reply_sha256": "85a6b978c2e58cb4678a0ff22d53359253f3cc9aaff782e2f1d60c52b967dece",
+      "store_sha256": {
+        "objects": "5a97def53246e64dffaecafbe186c8bb65fcbdca957ea69051c8d73fdcec17af",
+        "log": "5d21cb7264d28d52ec55af31028d14362d4d4ceb607b8a7dccd5f10da70b20a7"
+      },
+      "affinity": [
+        "Cpus_allowed_list:\t0-31"
+      ],
+      "loadavg": [
+        "62.42 56.95 54.56 73/6364 41",
+        "63.17 57.63 54.86 61/6316 47"
+      ],
+      "pressure": [
+        {
+          "cpu": "some avg10=49.27 avg60=49.29 avg300=42.57 total=213485159161\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0",
+          "io": "some avg10=4.94 avg60=5.29 avg300=4.61 total=22381510016\nfull avg10=0.08 avg60=0.29 avg300=0.45 total=13218631433",
+          "memory": "some avg10=20.63 avg60=20.95 avg300=19.21 total=41494674876\nfull avg10=14.18 avg60=15.05 avg300=14.91 total=31835388893"
+        },
+        {
+          "cpu": "some avg10=49.50 avg60=49.23 avg300=43.20 total=213500248680\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0",
+          "io": "some avg10=3.73 avg60=4.46 avg300=4.46 total=22382574189\nfull avg10=0.00 avg60=0.17 avg300=0.41 total=13218719034",
+          "memory": "some avg10=16.51 avg60=19.31 avg300=18.97 total=41499903591\nfull avg10=9.36 avg60=12.84 avg300=14.37 total=31838390754"
+        }
+      ],
+      "throttling": {
+        "/sys/fs/cgroup/user.slice/user-2000.slice/session-196327.scope": {
+          "cpu_max": "max 100000",
+          "cpu_weight": "100",
+          "nr_throttled_delta": 0,
+          "throttled_usec_delta": 0
+        },
+        "/sys/fs/cgroup/user.slice/user-2000.slice": {
+          "cpu_max": "max 100000",
+          "cpu_weight": "100",
+          "nr_throttled_delta": 0,
+          "throttled_usec_delta": 0
+        },
+        "/sys/fs/cgroup/user.slice": {
+          "cpu_max": "max 100000",
+          "cpu_weight": "100",
+          "nr_throttled_delta": 0,
+          "throttled_usec_delta": 0
+        },
+        "/sys/fs/cgroup": {
+          "cpu_max": null,
+          "cpu_weight": null,
+          "nr_throttled_delta": 0,
+          "throttled_usec_delta": 0
+        }
+      },
+      "binary_sha256": "9df1b3c16e5c401252d1f86703cb90a23de05868a35852d628841d3a195d8f96",
+      "parent_peak_kib": 4681824,
+      "child_peak_kib": 4987876,
+      "child_major_faults": 8,
+      "boot_s": 61.241893977858126
+    },
+    "nice10-repeat": {
+      "directory": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-land-rerank/nice10-repeat",
+      "child_pid": "64",
+      "nice_increment": 10,
+      "nice_observed": [
+        10
+      ],
+      "plan_s": 26.77,
+      "server_s": 28.659,
+      "http_s": 30.083784914575517,
+      "child_sampled_cpu_s": 22.24,
+      "child_sampled_run_s": 22.25225137,
+      "child_sampled_runqueue_wait_s": 2.748461951,
+      "last_sample_before_reply_s": 2.269996144,
+      "sampling_note": "250ms polling; child exit counters may be higher; reply also includes parent publication",
+      "threads": {
+        "64": {
+          "start_ticks": 704405985,
+          "nice": 10,
+          "state": "Z",
+          "run_ns": 22252251370,
+          "wait_ns": 2748461951,
+          "slices": 11086
+        }
+      },
+      "parent_outside_plan_s": 1.8889999999999993,
+      "flags_journal": [
+        "mochid: flags table: shared boot replay for 794 landings (132 flagged)",
+        "mochid: flags table: extended to 795 landings (132 flagged) ms=1418 rss_start_mb=4487 rss_mb=4497",
+        "mochid: commit batch=some log_before=43543 log_after=43598 published=true"
+      ],
+      "request_journal": "mochid: request id=0 kind=agent:land ws=kraken-land7 ms=28659 rss_start_mb=4399 peak_mb=4526 grow_mb=127 concurrent=1 path=hot queue_ms=26835 plan_ms=26770 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered",
+      "receipt": {
+        "ok": true,
+        "change": 795,
+        "flags": [
+          "clean"
+        ],
+        "exit": 0
+      },
+      "reply_sha256": "85a6b978c2e58cb4678a0ff22d53359253f3cc9aaff782e2f1d60c52b967dece",
+      "store_sha256": {
+        "objects": "5a97def53246e64dffaecafbe186c8bb65fcbdca957ea69051c8d73fdcec17af",
+        "log": "5d21cb7264d28d52ec55af31028d14362d4d4ceb607b8a7dccd5f10da70b20a7"
+      },
+      "affinity": [
+        "Cpus_allowed_list:\t0-31"
+      ],
+      "loadavg": [
+        "61.35 58.23 55.26 39/6252 58",
+        "57.78 57.62 55.15 49/6289 64"
+      ],
+      "pressure": [
+        {
+          "cpu": "some avg10=36.37 avg60=44.18 avg300=43.23 total=213529394251\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0",
+          "io": "some avg10=3.42 avg60=4.82 avg300=4.64 total=22384817316\nfull avg10=0.02 avg60=0.22 avg300=0.38 total=13218898827",
+          "memory": "some avg10=14.29 avg60=17.21 avg300=18.43 total=41509888668\nfull avg10=10.34 avg60=12.27 avg300=13.88 total=31845233356"
+        },
+        {
+          "cpu": "some avg10=42.74 avg60=43.27 avg300=43.08 total=213541985634\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0",
+          "io": "some avg10=1.83 avg60=3.64 avg300=4.37 total=22385557366\nfull avg10=0.00 avg60=0.13 avg300=0.33 total=13218991172",
+          "memory": "some avg10=15.41 avg60=16.25 avg300=18.06 total=41514373042\nfull avg10=10.67 avg60=11.48 avg300=13.52 total=31848390418"
+        }
+      ],
+      "throttling": {
+        "/sys/fs/cgroup/user.slice/user-2000.slice/session-196327.scope": {
+          "cpu_max": "max 100000",
+          "cpu_weight": "100",
+          "nr_throttled_delta": 0,
+          "throttled_usec_delta": 0
+        },
+        "/sys/fs/cgroup/user.slice/user-2000.slice": {
+          "cpu_max": "max 100000",
+          "cpu_weight": "100",
+          "nr_throttled_delta": 0,
+          "throttled_usec_delta": 0
+        },
+        "/sys/fs/cgroup/user.slice": {
+          "cpu_max": "max 100000",
+          "cpu_weight": "100",
+          "nr_throttled_delta": 0,
+          "throttled_usec_delta": 0
+        },
+        "/sys/fs/cgroup": {
+          "cpu_max": null,
+          "cpu_weight": null,
+          "nr_throttled_delta": 0,
+          "throttled_usec_delta": 0
+        }
+      },
+      "binary_sha256": "9df1b3c16e5c401252d1f86703cb90a23de05868a35852d628841d3a195d8f96",
+      "parent_peak_kib": 4679124,
+      "child_peak_kib": 4984528,
+      "child_major_faults": 2,
+      "boot_s": 66.48252571932971
+    },
+    "traced": {
+      "directory": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-land-rerank/traced/replay",
+      "child_pid": "53",
+      "nice_increment": 10,
+      "nice_observed": [
+        10
+      ],
+      "plan_s": 27.682,
+      "server_s": 29.395,
+      "http_s": 30.719968897290528,
+      "child_sampled_cpu_s": 21.91,
+      "child_sampled_run_s": 21.913655586,
+      "child_sampled_runqueue_wait_s": 3.66334945,
+      "last_sample_before_reply_s": 2.365546364,
+      "sampling_note": "250ms polling; child exit counters may be higher; reply also includes parent publication",
+      "threads": {
+        "53": {
+          "start_ticks": 704370607,
+          "nice": 10,
+          "state": "S",
+          "run_ns": 21913655586,
+          "wait_ns": 3663349450,
+          "slices": 13250
+        }
+      },
+      "parent_outside_plan_s": 1.713000000000001,
+      "flags_journal": [
+        "mochid: flags table: shared boot replay for 794 landings (132 flagged)",
+        "mochid: flags table: extended to 795 landings (132 flagged) ms=1267 rss_start_mb=4491 rss_mb=4500",
+        "mochid: commit batch=some log_before=43543 log_after=43598 published=true"
+      ],
+      "request_journal": "mochid: request id=0 kind=agent:land ws=kraken-land7 ms=29395 rss_start_mb=4406 peak_mb=4531 grow_mb=124 concurrent=1 path=hot queue_ms=27698 plan_ms=27684 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered",
+      "receipt": {
+        "ok": true,
+        "change": 795,
+        "flags": [
+          "clean"
+        ],
+        "exit": 0
+      },
+      "reply_sha256": "85a6b978c2e58cb4678a0ff22d53359253f3cc9aaff782e2f1d60c52b967dece",
+      "store_sha256": {
+        "objects": "5a97def53246e64dffaecafbe186c8bb65fcbdca957ea69051c8d73fdcec17af",
+        "log": "5d21cb7264d28d52ec55af31028d14362d4d4ceb607b8a7dccd5f10da70b20a7"
+      },
+      "affinity": [
+        "Cpus_allowed_list:\t0-31"
+      ],
+      "loadavg": [
+        "53.90 52.31 52.91 54/6316 47",
+        "54.95 52.77 53.05 59/6254 53"
+      ],
+      "pressure": [
+        {
+          "cpu": "some avg10=43.91 avg60=43.29 avg300=37.69 total=213372699349\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0",
+          "io": "some avg10=3.64 avg60=4.82 avg300=4.35 total=22373152358\nfull avg10=0.06 avg60=0.34 avg300=0.55 total=13217552880",
+          "memory": "some avg10=17.92 avg60=19.65 avg300=18.16 total=41447681846\nfull avg10=13.74 avg60=15.43 avg300=14.89 total=31800801964"
+        },
+        {
+          "cpu": "some avg10=43.59 avg60=43.55 avg300=38.31 total=213386364376\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0",
+          "io": "some avg10=3.24 avg60=3.99 avg300=4.17 total=22374120168\nfull avg10=0.12 avg60=0.23 avg300=0.50 total=13217682409",
+          "memory": "some avg10=19.13 avg60=19.39 avg300=18.24 total=41453675426\nfull avg10=14.30 avg60=15.07 avg300=14.85 total=31805407478"
+        }
+      ],
+      "throttling": {
+        "/sys/fs/cgroup/user.slice/user-2000.slice/session-196327.scope": {
+          "cpu_max": "max 100000",
+          "cpu_weight": "100",
+          "nr_throttled_delta": 0,
+          "throttled_usec_delta": 0
+        },
+        "/sys/fs/cgroup/user.slice/user-2000.slice": {
+          "cpu_max": "max 100000",
+          "cpu_weight": "100",
+          "nr_throttled_delta": 0,
+          "throttled_usec_delta": 0
+        },
+        "/sys/fs/cgroup/user.slice": {
+          "cpu_max": "max 100000",
+          "cpu_weight": "100",
+          "nr_throttled_delta": 0,
+          "throttled_usec_delta": 0
+        },
+        "/sys/fs/cgroup": {
+          "cpu_max": null,
+          "cpu_weight": null,
+          "nr_throttled_delta": 0,
+          "throttled_usec_delta": 0
+        }
+      },
+      "binary_sha256": "662122dcaeac1c515a9e1e5f60608508abf115e806e1a4941f6c642b9d0a8bab",
+      "parent_peak_kib": 4674456,
+      "child_peak_kib": 4988240,
+      "child_major_faults": 0,
+      "boot_s": 64.96965474262834
+    }
+  },
+  "additive_ranking": {
+    "child_pid": 53,
+    "callback_wall_ns": 26026686611,
+    "plan_ns": 27682000000,
+    "plan_outside_callback_ns": 1655313389,
+    "server_outside_plan_ns": 1713000000,
+    "http_outside_server_ns": 1324966549,
+    "callback_cpu_ns": 21910000000,
+    "callback_task_run_ns": 21913367083,
+    "callback_runqueue_wait_ns": 3661484163,
+    "ranking": [
+      {
+        "phase": "Declaration parsing and marker rows",
+        "wall_ns": 3797720290,
+        "cpu_ns": 3000000000,
+        "task_run_ns": 2998650338,
+        "runqueue_wait_ns": 678980805,
+        "user_sample_ns": 2060606040,
+        "samples": 204,
+        "top_user_leaves": [
+          [
+            "mi_free",
+            303030300
+          ],
+          [
+            "mi_malloc_small",
+            262626260
+          ],
+          [
+            "l_List_reverseAux___redArg",
+            161616160
+          ],
+          [
+            "lean_dec_ref_cold",
+            111111110
+          ],
+          [
+            "lp_mochi_Mochi_Search_scan",
+            111111110
+          ]
+        ]
+      },
+      {
+        "phase": "P4 proof filtering",
+        "wall_ns": 2663417121,
+        "cpu_ns": 2350000000,
+        "task_run_ns": 2354499349,
+        "runqueue_wait_ns": 298997765,
+        "user_sample_ns": 2282828260,
+        "samples": 226,
+        "top_user_leaves": [
+          [
+            "l_List_elem___at___00Lean_Meta_Occurrences_contains_spec__0",
+            707070700
+          ],
+          [
+            "mi_malloc_small",
+            363636360
+          ],
+          [
+            "lean_dec_ref_cold",
+            282828280
+          ],
+          [
+            "lean_mark_mt",
+            232323230
+          ],
+          [
+            "lp_mochi_Std_DTreeMap_Internal_Impl_Const_getD___at___00Mochi_Impl_Fast_FL_addEdge_spec__0___redArg",
+            131313130
+          ]
+        ]
+      },
+      {
+        "phase": "Workspace field reader (body and dispatch interval)",
+        "wall_ns": 2619294154,
+        "cpu_ns": 2230000000,
+        "task_run_ns": 2229985611,
+        "runqueue_wait_ns": 302131364,
+        "user_sample_ns": 1727272710,
+        "samples": 171,
+        "top_user_leaves": [
+          [
+            "lean_dec_ref_cold",
+            323232320
+          ],
+          [
+            "mi_malloc_small",
+            323232320
+          ],
+          [
+            "lean_mark_mt",
+            282828280
+          ],
+          [
+            "lp_mochi_List_beq___at___00Mochi_Impl_myersPairs_spec__0",
+            181818180
+          ],
+          [
+            "lp_mochi_Std_DTreeMap_Internal_Impl_Const_getD___at___00Mochi_Impl_Fast_FL_addEdge_spec__0___redArg",
+            80808080
+          ]
+        ]
+      },
+      {
+        "phase": "Snapshot, merge and stored-candidate validation",
+        "wall_ns": 2384803915,
+        "cpu_ns": 2190000000,
+        "task_run_ns": 2187253245,
+        "runqueue_wait_ns": 184287895,
+        "user_sample_ns": 1767676750,
+        "samples": 175,
+        "top_user_leaves": [
+          [
+            "l_List_elem___at___00Lean_Meta_Occurrences_contains_spec__0",
+            989898980
+          ],
+          [
+            "mi_malloc_small",
+            131313130
+          ],
+          [
+            "lean::lean_del_core_other(lean_object*, unsigned char, lean_object*)",
+            70707070
+          ],
+          [
+            "lean_copy_expand_array",
+            70707070
+          ],
+          [
+            "lp_mochi_Std_DHashMap_Internal_AssocList_get_x3f___at___00Std_DHashMap_Internal_Raw_u2080_Const_get_x3f___at___00Mochi_Search_ProvIx_who_spec__0_spec__0___redArg",
+            60606060
+          ]
+        ]
+      },
+      {
+        "phase": "Declaration reads after rows (spans, vertices, read IDs)",
+        "wall_ns": 2248865916,
+        "cpu_ns": 1800000000,
+        "task_run_ns": 1795362089,
+        "runqueue_wait_ns": 436109602,
+        "user_sample_ns": 1454545440,
+        "samples": 144,
+        "top_user_leaves": [
+          [
+            "l_List_elem___at___00Lean_Meta_Occurrences_contains_spec__0",
+            313131310
+          ],
+          [
+            "lean_string_compare",
+            202020200
+          ],
+          [
+            "lean_mark_mt",
+            131313130
+          ],
+          [
+            "lean_dec_ref_cold",
+            131313130
+          ],
+          [
+            "lp_mochi_Std_DTreeMap_Internal_Impl_insert___at___00Mochi_Impl_Indexed_IState_bump_spec__1___redArg",
+            111111110
+          ]
+        ]
+      },
+      {
+        "phase": "Pre-WAL tree and repair guards",
+        "wall_ns": 1759497300,
+        "cpu_ns": 1450000000,
+        "task_run_ns": 1450074167,
+        "runqueue_wait_ns": 304023663,
+        "user_sample_ns": 1212121200,
+        "samples": 120,
+        "top_user_leaves": [
+          [
+            "l_List_elem___at___00Lean_Meta_Occurrences_contains_spec__0",
+            1040404030
+          ],
+          [
+            "lean_copy_expand_array",
+            40404040
+          ],
+          [
+            "lean::lean_del_core_other(lean_object*, unsigned char, lean_object*)",
+            30303030
+          ],
+          [
+            "mi_malloc_small",
+            20202020
+          ],
+          [
+            "lean_dec_ref_cold",
+            10101010
+          ]
+        ]
+      },
+      {
+        "phase": "Prepare base/main tree scenes",
+        "wall_ns": 1751777133,
+        "cpu_ns": 1600000000,
+        "task_run_ns": 1594300500,
+        "runqueue_wait_ns": 150817010,
+        "user_sample_ns": 1515151500,
+        "samples": 150,
+        "top_user_leaves": [
+          [
+            "l_List_elem___at___00Lean_Meta_Occurrences_contains_spec__0",
+            1414141400
+          ],
+          [
+            "lp_mochi_Mochi_Impl_TreeK_aliveTargetsF",
+            20202020
+          ],
+          [
+            "mi_malloc_small",
+            20202020
+          ],
+          [
+            "l_List_lengthTR___redArg",
+            20202020
+          ],
+          [
+            "l_List_toArrayAux___redArg",
+            10101010
+          ]
+        ]
+      },
+      {
+        "phase": "Validate that a retry recognizes the candidate",
+        "wall_ns": 1648452413,
+        "cpu_ns": 1200000000,
+        "task_run_ns": 1191176085,
+        "runqueue_wait_ns": 394780470,
+        "user_sample_ns": 919191910,
+        "samples": 91,
+        "top_user_leaves": [
+          [
+            "l_List_elem___at___00Lean_Meta_Occurrences_contains_spec__0",
+            323232320
+          ],
+          [
+            "mi_malloc_small",
+            90909090
+          ],
+          [
+            "lean::lean_del_core_other(lean_object*, unsigned char, lean_object*)",
+            70707070
+          ],
+          [
+            "lean_copy_expand_array",
+            40404040
+          ],
+          [
+            "lp_mochi_Std_DTreeMap_Internal_Impl_Const_getD___at___00Mochi_Impl_Fast_FL_addEdge_spec__0___redArg",
+            40404040
+          ]
+        ]
+      },
+      {
+        "phase": "Candidate conflict/staleness report",
+        "wall_ns": 1626587408,
+        "cpu_ns": 1430000000,
+        "task_run_ns": 1429161545,
+        "runqueue_wait_ns": 163216769,
+        "user_sample_ns": 1050505040,
+        "samples": 104,
+        "top_user_leaves": [
+          [
+            "l_List_elem___at___00Lean_Meta_Occurrences_contains_spec__0",
+            363636360
+          ],
+          [
+            "lean_dec_ref_cold",
+            151515150
+          ],
+          [
+            "lp_mochi_Mochi_Forge_Thin_thinEdit",
+            80808080
+          ],
+          [
+            "l_List_reverseAux___redArg",
+            80808080
+          ],
+          [
+            "lp_mochi_List_mapTR_loop___at___00Mochi_Forge_Thin_expandT_spec__0",
+            60606060
+          ]
+        ]
+      },
+      {
+        "phase": "Reply thin-store conversion",
+        "wall_ns": 1062342869,
+        "cpu_ns": 780000000,
+        "task_run_ns": 799959628,
+        "runqueue_wait_ns": 235776868,
+        "user_sample_ns": 292929290,
+        "samples": 29,
+        "top_user_leaves": [
+          [
+            "lp_mochi_Mochi_Forge_Thin_thinEdit",
+            121212120
+          ],
+          [
+            "lp_mochi_List_mapTR_loop___at___00Mochi_Forge_Thin_expandT_spec__0",
+            90909090
+          ],
+          [
+            "lean_dec_ref_cold",
+            30303030
+          ],
+          [
+            "mi_malloc_small",
+            20202020
+          ],
+          [
+            "mi_page_extend_free(mi_theap_s*, mi_page_s*)",
+            10101010
+          ]
+        ]
+      },
+      {
+        "phase": "Reply tree-conflict checks",
+        "wall_ns": 882402447,
+        "cpu_ns": 740000000,
+        "task_run_ns": 750350148,
+        "runqueue_wait_ns": 131162023,
+        "user_sample_ns": 737373730,
+        "samples": 73,
+        "top_user_leaves": [
+          [
+            "l_List_elem___at___00Lean_Meta_Occurrences_contains_spec__0",
+            717171710
+          ],
+          [
+            "lp_mochi_Mochi_Impl_TreeK_aliveTargetsF",
+            10101010
+          ],
+          [
+            "lean_dec_ref_cold",
+            10101010
+          ]
+        ]
+      },
+      {
+        "phase": "Changed/conflicting hunks",
+        "wall_ns": 701092670,
+        "cpu_ns": 630000000,
+        "task_run_ns": 624826798,
+        "runqueue_wait_ns": 67195083,
+        "user_sample_ns": 606060600,
+        "samples": 60,
+        "top_user_leaves": [
+          [
+            "l_List_elem___at___00Lean_Meta_Occurrences_contains_spec__0",
+            383838380
+          ],
+          [
+            "lean_dec_ref_cold",
+            202020200
+          ],
+          [
+            "lp_mochi_List_mapTR_loop___at___00Mochi_Tree_support_spec__0",
+            10101010
+          ],
+          [
+            "l_List_lengthTR___redArg",
+            10101010
+          ]
+        ]
+      },
+      {
+        "phase": "Report JSON fields",
+        "wall_ns": 467475179,
+        "cpu_ns": 410000000,
+        "task_run_ns": 403494214,
+        "runqueue_wait_ns": 62385532,
+        "user_sample_ns": 383838380,
+        "samples": 38,
+        "top_user_leaves": [
+          [
+            "l_List_elem___at___00Lean_Meta_Occurrences_contains_spec__0",
+            353535350
+          ],
+          [
+            "l_List_reverseAux___redArg",
+            10101010
+          ],
+          [
+            "mi_malloc_small",
+            10101010
+          ],
+          [
+            "lp_mochi_Std_DHashMap_Internal_AssocList_get_x3f___at___00Std_DHashMap_Internal_Raw_u2080_Const_get_x3f___at___00Mochi_Impl_Fast_FL_killIns_spec__0_spec__0___redArg",
+            10101010
+          ]
+        ]
+      },
+      {
+        "phase": "Landing events",
+        "wall_ns": 442616885,
+        "cpu_ns": 410000000,
+        "task_run_ns": 413980120,
+        "runqueue_wait_ns": 26470191,
+        "user_sample_ns": 414141410,
+        "samples": 41,
+        "top_user_leaves": [
+          [
+            "l_List_elem___at___00Lean_Meta_Occurrences_contains_spec__0",
+            363636360
+          ],
+          [
+            "lean::lean_del_core_other(lean_object*, unsigned char, lean_object*)",
+            30303030
+          ],
+          [
+            "lp_mochi_Mochi_Tree_Op_inode",
+            10101010
+          ],
+          [
+            "l_List_lengthTR___redArg",
+            10101010
+          ]
+        ]
+      },
+      {
+        "phase": "Declaration touched-name preparation",
+        "wall_ns": 442612734,
+        "cpu_ns": 410000000,
+        "task_run_ns": 402762734,
+        "runqueue_wait_ns": 38646159,
+        "user_sample_ns": 383838380,
+        "samples": 38,
+        "top_user_leaves": [
+          [
+            "l_List_elem___at___00Lean_Meta_Occurrences_contains_spec__0",
+            373737370
+          ],
+          [
+            "l_List_lengthTR___redArg",
+            10101010
+          ]
+        ]
+      },
+      {
+        "phase": "Undecided-conflict checks",
+        "wall_ns": 430936281,
+        "cpu_ns": 400000000,
+        "task_run_ns": 392442768,
+        "runqueue_wait_ns": 37630468,
+        "user_sample_ns": 363636360,
+        "samples": 36,
+        "top_user_leaves": [
+          [
+            "lp_mochi_Std_DTreeMap_Internal_Impl_foldrM___at___00Mochi_Impl_Fast_FL_zombie_spec__2",
+            50505050
+          ],
+          [
+            "lp_mochi_List_filterTR_loop___at___00Mochi_Impl_Fast_FL_liveOf_spec__0",
+            40404040
+          ],
+          [
+            "lp_mochi_Mochi_Impl_Fast_FL_flatten",
+            40404040
+          ],
+          [
+            "lp_mochi_Std_DTreeMap_Internal_Impl_Const_getD___at___00Mochi_Impl_Fast_FL_addEdge_spec__0___redArg",
+            30303030
+          ],
+          [
+            "mi_free",
+            30303030
+          ]
+        ]
+      },
+      {
+        "phase": "Shared declaration-span preparation",
+        "wall_ns": 421358467,
+        "cpu_ns": 390000000,
+        "task_run_ns": 399933206,
+        "runqueue_wait_ns": 17427689,
+        "user_sample_ns": 393939390,
+        "samples": 39,
+        "top_user_leaves": [
+          [
+            "l_List_elem___at___00Lean_Meta_Occurrences_contains_spec__0",
+            373737370
+          ],
+          [
+            "lp_mochi_List_filterTR_loop___at___00Mochi_Impl_TreeK_growS_spec__0",
+            10101010
+          ],
+          [
+            "l_List_lengthTR___redArg",
+            10101010
+          ]
+        ]
+      },
+      {
+        "phase": "Reply policy/fields/output/release remainder",
+        "wall_ns": 388925608,
+        "cpu_ns": 280000000,
+        "task_run_ns": 271561995,
+        "runqueue_wait_ns": 107913330,
+        "user_sample_ns": 252525250,
+        "samples": 25,
+        "top_user_leaves": [
+          [
+            "lean_dec_ref_cold",
+            232323230
+          ],
+          [
+            "mi_malloc_small",
+            10101010
+          ],
+          [
+            "mi_free",
+            10101010
+          ]
+        ]
+      },
+      {
+        "phase": "Replay candidate for reply",
+        "wall_ns": 87792769,
+        "cpu_ns": 80000000,
+        "task_run_ns": 80459063,
+        "runqueue_wait_ns": 4453097,
+        "user_sample_ns": 70707070,
+        "samples": 7,
+        "top_user_leaves": [
+          [
+            "lean_copy_expand_array",
+            30303030
+          ],
+          [
+            "lp_mochi_Mochi_Impl_checksum",
+            10101010
+          ],
+          [
+            "l_List_toArrayAux___redArg",
+            10101010
+          ],
+          [
+            "lp_mochi_Hash_Sha256_Fast_wordAt",
+            10101010
+          ],
+          [
+            "lean::lean_del_core_other(lean_object*, unsigned char, lean_object*)",
+            10101010
+          ]
+        ]
+      },
+      {
+        "phase": "Encode plan and retained memo packet",
+        "wall_ns": 87542676,
+        "cpu_ns": 80000000,
+        "task_run_ns": 84018602,
+        "runqueue_wait_ns": 2899354,
+        "user_sample_ns": 50505050,
+        "samples": 5,
+        "top_user_leaves": [
+          [
+            "l_List_reverseAux___redArg",
+            30303030
+          ],
+          [
+            "lean::lean_del_core_other(lean_object*, unsigned char, lean_object*)",
+            10101010
+          ],
+          [
+            "mi_free",
+            10101010
+          ]
+        ]
+      },
+      {
+        "phase": "Package append batch",
+        "wall_ns": 44880572,
+        "cpu_ns": 30000000,
+        "task_run_ns": 28878230,
+        "runqueue_wait_ns": 14496293,
+        "user_sample_ns": 30303030,
+        "samples": 3,
+        "top_user_leaves": [
+          [
+            "lean_dec_ref_cold",
+            10101010
+          ],
+          [
+            "lp_mochi_Mochi_Impl_checksum",
+            10101010
+          ],
+          [
+            "lean_array_to_list_impl",
+            10101010
+          ]
+        ]
+      },
+      {
+        "phase": "Reply setup/release remainder",
+        "wall_ns": 23559400,
+        "cpu_ns": 10000000,
+        "task_run_ns": 778369,
+        "runqueue_wait_ns": 183094,
+        "top_user_leaves": []
+      },
+      {
+        "phase": "Callback orchestration/release outside the probed phases",
+        "wall_ns": 18578217,
+        "cpu_ns": 10000000,
+        "task_run_ns": 8835101,
+        "runqueue_wait_ns": 690975,
+        "top_user_leaves": []
+      },
+      {
+        "phase": "Initial retry lookup",
+        "wall_ns": 15398109,
+        "cpu_ns": 0,
+        "task_run_ns": 13651726,
+        "runqueue_wait_ns": 685128,
+        "user_sample_ns": 10101010,
+        "samples": 1,
+        "top_user_leaves": [
+          [
+            "mi_malloc",
+            10101010
+          ]
+        ]
+      },
+      {
+        "phase": "Declaration stale witnesses",
+        "wall_ns": 6954024,
+        "cpu_ns": 0,
+        "task_run_ns": 6413525,
+        "runqueue_wait_ns": 37661,
+        "user_sample_ns": 10101010,
+        "samples": 1,
+        "top_user_leaves": [
+          [
+            "lp_mochi_List_filterTR_loop___at___00Mochi_Impl_Agent_declWitnesses_spec__0",
+            10101010
+          ]
+        ]
+      },
+      {
+        "phase": "Tree-context key selection",
+        "wall_ns": 1384858,
+        "cpu_ns": 0,
+        "task_run_ns": 530722,
+        "runqueue_wait_ns": 56114,
+        "top_user_leaves": []
+      },
+      {
+        "phase": "Build explicit/graph reads",
+        "wall_ns": 417196,
+        "cpu_ns": 0,
+        "task_run_ns": 27205,
+        "runqueue_wait_ns": 29761,
+        "top_user_leaves": []
+      }
+    ],
+    "complete_scopes": [
+      {
+        "name": "Mochi_Impl_Agent_priorLandingWBA",
+        "begin_ns": 6911004982612726,
+        "end_ns": 6911004993767813
+      },
+      {
+        "name": "Mochi_Remote_ReplanViews_keys",
+        "begin_ns": 6911004982204346,
+        "end_ns": 6911004994744291
+      },
+      {
+        "name": "Mochi_Remote_ReplanViews_warm",
+        "begin_ns": 6911004995188261,
+        "end_ns": 6911006746965394
+      },
+      {
+        "name": "Mochi_Impl_Agent_priorLandingWB",
+        "begin_ns": 6911006748206622,
+        "end_ns": 6911006752449644
+      },
+      {
+        "name": "Mochi_Impl_Agent_buildReadsBA",
+        "begin_ns": 6911006756678995,
+        "end_ns": 6911006757096191
+      },
+      {
+        "name": "Mochi_Remote_TreeScene_fieldStatus",
+        "begin_ns": 6911006757312427,
+        "end_ns": 6911007020354516
+      },
+      {
+        "name": "Mochi_Remote_TreeScene_undecided",
+        "begin_ns": 6911009376606581,
+        "end_ns": 6911009807542862
+      },
+      {
+        "name": "Mochi_Impl_Agent_P4Shared_run",
+        "begin_ns": 6911009808720942,
+        "end_ns": 6911012472138063
+      },
+      {
+        "name": "Mochi_Impl_Fast_FState_extend",
+        "begin_ns": 6911014766288200,
+        "end_ns": 6911014817080301
+      },
+      {
+        "name": "Mochi_Impl_Agent_afterOn",
+        "begin_ns": 6911014726305406,
+        "end_ns": 6911014818652108
+      },
+      {
+        "name": "Mochi_Impl_Agent_SnapshotMemo_landStoreG___redArg",
+        "begin_ns": 6911012473436984,
+        "end_ns": 6911014858240899
+      },
+      {
+        "name": "Mochi_Impl_Fast_FState_extend",
+        "begin_ns": 6911014875648717,
+        "end_ns": 6911014944825334
+      },
+      {
+        "name": "Mochi_Impl_Agent_afterOn",
+        "begin_ns": 6911014858981906,
+        "end_ns": 6911014946774675
+      },
+      {
+        "name": "Mochi_Impl_Agent_ResolveThin_report",
+        "begin_ns": 6911014947176395,
+        "end_ns": 6911016573763803
+      },
+      {
+        "name": "Mochi_Forge_Thin_storeOfT",
+        "begin_ns": 6911016574787280,
+        "end_ns": 6911017464229397
+      },
+      {
+        "name": "Mochi_Impl_Agent_ReplanAlign_report",
+        "begin_ns": 6911017465629534,
+        "end_ns": 6911018166722204
+      },
+      {
+        "name": "Mochi_Forge_Thin_storeOfT",
+        "begin_ns": 6911018167799527,
+        "end_ns": 6911018340700279
+      },
+      {
+        "name": "Mochi_Impl_Agent_ResolveOwn_groupedSpans",
+        "begin_ns": 6911018343094792,
+        "end_ns": 6911018764453259
+      },
+      {
+        "name": "Mochi_Impl_Agent_DeclSkipVerts_touches",
+        "begin_ns": 6911018764889565,
+        "end_ns": 6911019207502299
+      },
+      {
+        "name": "List_mapTR_loop___at___00Mochi_Impl_Agent_DeclMarks_rows_spec__0",
+        "begin_ns": 6911019591733555,
+        "end_ns": 6911023389453845
+      },
+      {
+        "name": "Mochi_Impl_Agent_DeclMarks_reads",
+        "begin_ns": 6911019207919938,
+        "end_ns": 6911025254506144
+      },
+      {
+        "name": "Mochi_Impl_Agent_declWitnessesH",
+        "begin_ns": 6911025255149674,
+        "end_ns": 6911025262103698
+      },
+      {
+        "name": "Mochi_Impl_Agent_treeConflictsG",
+        "begin_ns": 6911025268686223,
+        "end_ns": 6911026151088670
+      },
+      {
+        "name": "Mochi_Impl_Agent_reportJPaths",
+        "begin_ns": 6911026151548580,
+        "end_ns": 6911026619023759
+      },
+      {
+        "name": "Mochi_Impl_Agent_landEventsPaths",
+        "begin_ns": 6911026622587060,
+        "end_ns": 6911027065203945
+      },
+      {
+        "name": "Mochi_Impl_Agent_ReplanReplyFast_replyWith",
+        "begin_ns": 6911018167416897,
+        "end_ns": 6911027439249199
+      },
+      {
+        "name": "Mochi_Impl_Agent_ReplanReplyFast_reply",
+        "begin_ns": 6911016574422071,
+        "end_ns": 6911027460348560
+      },
+      {
+        "name": "Mochi_Remote_ReplanDelta_landWith",
+        "begin_ns": 6911012473042046,
+        "end_ns": 6911027460701958
+      },
+      {
+        "name": "Mochi_Impl_Fast_FState_extend",
+        "begin_ns": 6911027600466072,
+        "end_ns": 6911027767197127
+      },
+      {
+        "name": "Mochi_Impl_Agent_priorLandingWBA",
+        "begin_ns": 6911027769087485,
+        "end_ns": 6911029108545196
+      },
+      {
+        "name": "Mochi_Remote_ReplanPrepared_landChecked___redArg",
+        "begin_ns": 6911009808363942,
+        "end_ns": 6911029109154371
+      },
+      {
+        "name": "Mochi_Remote_ReplanMemo_actsPlan",
+        "begin_ns": 6911029109562064,
+        "end_ns": 6911029154442636
+      },
+      {
+        "name": "Mochi_Impl_Fast_FState_extend",
+        "begin_ns": 6911030100419910,
+        "end_ns": 6911030490319929
+      },
+      {
+        "name": "Mochi_Remote_TreeGuardMemo_guard",
+        "begin_ns": 6911029155363450,
+        "end_ns": 6911030914860750
+      },
+      {
+        "name": "Mochi_Remote_TreeGuardMemo_treeGuard",
+        "begin_ns": 6911029599697451,
+        "end_ns": 6911030914860750
+      },
+      {
+        "name": "Mochi_Remote_ReplanViews_encode",
+        "begin_ns": 6911030915692631,
+        "end_ns": 6911031003235307
+      },
+      {
+        "name": "planInMemo___lam__0",
+        "begin_ns": 6911004981596984,
+        "end_ns": 6911031008283595
+      }
+    ],
+    "unmatched_parent_scopes": [
+      "lp_mochi_attemptOn",
+      "lp_mochi_planInMemo"
+    ],
+    "coalesced_return_stops": [
+      {
+        "outer": "Mochi_Remote_TreeGuardMemo_guard",
+        "inner": "Mochi_Remote_TreeGuardMemo_treeGuard",
+        "observer_ns": 505153
+      }
+    ],
+    "reply": {
+      "http": 200,
+      "begin_mono_ns": 6911003157822497,
+      "end_mono_ns": 6911033877789046,
+      "seconds": 30.719968897290528,
+      "reply_bytes": 19317,
+      "sha256": "85a6b978c2e58cb4678a0ff22d53359253f3cc9aaff782e2f1d60c52b967dece",
+      "receipt": {
+        "ok": true,
+        "change": 795,
+        "flags": [
+          "clean"
+        ],
+        "exit": 0
+      },
+      "landed_or_retry": true
+    },
+    "result_ok": true,
+    "partition_exact": true,
+    "no_runtime_changes": true
+  },
+  "byte_comparisons": {
+    "reply-0.bin": {
+      "bytes": 19317,
+      "sha256": "85a6b978c2e58cb4678a0ff22d53359253f3cc9aaff782e2f1d60c52b967dece",
+      "all_five_byte_identical": true
+    },
+    ".mochi/objects": {
+      "bytes": 126807359,
+      "sha256": "5a97def53246e64dffaecafbe186c8bb65fcbdca957ea69051c8d73fdcec17af",
+      "all_five_byte_identical": true
+    },
+    ".mochi/log": {
+      "bytes": 43598,
+      "sha256": "5d21cb7264d28d52ec55af31028d14362d4d4ceb607b8a7dccd5f10da70b20a7",
+      "all_five_byte_identical": true
+    },
+    ".mochi-flags": {
+      "bytes": 862,
+      "sha256": "066d39a80c2a2c1d40dd9df3a13a58bc3af678dc9659c3edde1dc8b0b7c23ee6",
+      "all_five_byte_identical": true
+    }
+  },
+  "wire_equal_to1026": true,
+  "store_sha_equal_to1026": true,
+  "legacy_counter_totals_unchanged": true,
+  "excluded_attempt": "trace-nice10: existing wrapper quoted GDB source filename incorrectly; no boundary probes installed; excluded from phase and priority results",
+  "interpretation": "250ms untraced polling values are lower bounds; traced callback uses precise current-thread counters. Host/cgroup PSI totals describe shared context, not exclusive attribution. No current live production scheduling measurement; no production priority or pool change.",
+  "cleanup": {
+    "only_own_generated_outputs": true,
+    "removed": [
+      {
+        "path": ".worker/c27-land-rerank/control-nice10/.mochi",
+        "logical_bytes": 126869929
+      },
+      {
+        "path": ".worker/c27-land-rerank/normal-a/.mochi",
+        "logical_bytes": 126869929
+      },
+      {
+        "path": ".worker/c27-land-rerank/normal-b/.mochi",
+        "logical_bytes": 126869929
+      },
+      {
+        "path": ".worker/c27-land-rerank/nice10-repeat/.mochi",
+        "logical_bytes": 126869929
+      },
+      {
+        "path": ".worker/c27-land-rerank/traced/replay/.mochi",
+        "logical_bytes": 126869929
+      },
+      {
+        "path": ".worker/c27-land-rerank/trace-nice10/replay/.mochi",
+        "logical_bytes": 126869929
+      },
+      {
+        "path": ".worker/c27-land-rerank/cache",
+        "logical_bytes": 66612113
+      }
+    ],
+    "logical_bytes": 827831687,
+    "retained": "immutable seed, request/original CObj, frozen native, replies, flags, raw counters/perf/trace, manifests, journals and verification"
+  },
+  "gates": {
+    "native_build": true,
+    "no_sorry_text": 0,
+    "tcb": "ok: 80 entries, 98 files",
+    "helper_AST_and_help": true,
+    "actual_gdb_probe_preflight": true,
+    "five_verified_replays": true,
+    "exact_complete_bytes": true,
+    "all_time_counter_partitions_exact": true,
+    "legacy_counter_totals_unchanged": true,
+    "742_Lean_sources_unchanged": true
+  }
+}

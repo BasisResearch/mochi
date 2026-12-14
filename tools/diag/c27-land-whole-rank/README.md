@@ -81,3 +81,41 @@ python3 ws/s4-land-whole-rank-head/tools/diag/c27-land-whole-rank/summarize.py \
 No optimization is included. Existing 1026 proof/build/integration evidence
 belongs to that unchanged binary; this documentation change adds no Lean theorem,
 specification, axiom or trusted primitive.
+
+## Current-head scheduler controls (C27-R-land-rerank)
+
+[The follow-up ranking](../../../coord/C27-R-land-rerank.md) records native
+head1086 after fast flags1082. It changes no runtime source. Use the same
+immutable prefix794 and reconstructed795 request above, with the frozen current
+executable `.worker/c27-land-rerank/mochid.head1086` (SHA256
+`9df1b3c16e5c401252d1f86703cb90a23de05868a35852d628841d3a195d8f96`).
+
+For an untraced private replay, add `--sched --wait-flags`. `--sched` records
+all owned task counters plus the launcher's CPU-cgroup ancestors and shared
+host pressure. Run `scheduler.py OUT` afterward. Its 250ms polling maxima are
+**lower bounds**, not exact exit counters. `trace.py --sched --wait-flags`
+reads the actual selected callback thread at each native boundary and checks
+exact wall/CPU/runtime/wait conservation; callbacks spanning multiple threads
+are refused rather than subtracting different threads' counters.
+
+`--nice N` is the nonnegative increment passed to `nice -n N`, default10 as
+before. `--nice 0` retains the launcher's priority; it is normal only when the
+launcher is normal. Always use the **observed** values in samples. This option
+cannot raise a fleet-run job back from nice10 to normal, and these aws-dev
+normal-priority controls do not authorize raising fleet priority on production.
+The measured untraced order is10→0→0→10, one job at a time; a matching nice10
+GDB phase run follows the first control. All five included runs have identical
+replies, objects, logs and saved flags. No production wait or speedup is inferred
+from a single GDB run on a shared, lower-priority copy.
+
+The wrapper loads its GDB Python script with `exec(compile(open(...)))` in the
+debugger, avoiding GDB `source`'s literal handling of a quoted filename. An
+actual no-inferior GDB preflight checks `probes-ready` before replay. The first
+old-wrapper attempt is excluded because no boundary probes were installed.
+
+The current refined field-reader envelope includes the native field reader and
+its following `lean_apply_3` dispatch/return interval up to the undecided-reader
+entry. It does not claim the whole interval is field logic or deallocation.
+Raw counters and the first unseparated ranking remain in the local evidence.
+The old1048 trace still regenerates the same total time/counters under the new
+conservation checks; no old runtime measurement is rescaled.

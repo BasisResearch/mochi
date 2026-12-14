@@ -1,0 +1,20 @@
+[
+ {
+  "id": "C27-R-request-scale",
+  "group": "C27",
+  "owner": "codex-s4p2",
+  "state": "active",
+  "ord": 2394,
+  "crit": true,
+  "blocked_on": "",
+  "dep": [
+   "C27-R-land-rerank"
+  ],
+  "title": "Measure everyday request scaling from production history to Cove; fix worst non-boot superlinear term",
+  "done_when": "Same native image and controlled request shapes on private production and full16894-change Cove copies; refresh, small/big land, status, workspace-new, log, show, diff, clone and conflicts timed outside boot; ratios normalized by exact history counts, workload/output sizes recorded; rank posted before cutting; worst unowned non-boot term removed by proved-equal functions with original statements/spec definitions unchanged, standard axioms, no_sorry_text0, native/meaningful differential/integration gates and fresh-head landing.",
+  "detail": "Lead assignment2026-12-14 after1097. Default: loaded --no-mapped --hot, production mode, single own request and six Lean threads; same binary/priority for both histories; record CPU and runnable wait separately from wall so shared-host variation does not masquerade as scaling. Immutable production clone acquired once for setup; all measured requests target private loopback copies. Gates owns988 boot replay: measure boot separately and do not edit it. Existing owners retain clone/checkpoint, mapped reads, itemsC and other slices; measure all families but select an unowned/request-local bottleneck or record handoff/default on this board before touching an owned path. Two unrelated repos are a scale screen, not a mathematical exponent proof: record files/lines/input/output sizes and confirm worst term by native profile and/or history prefixes. First remote workspace request502, idempotent retry succeeded base1099; no production replay/process changes. Small/big workload shape will be identical across stores and deterministic, with clean landed results validated. Questions/decisions stay here; proceed with defaults. Workload defaults: fresh small text file32lines/1056B and big text file2590lines/~256KiB, identical bytes on both stores; one independent local refresh addition after both peer lands. log -n20, bounded identical file show and numeric show for big diff; current CLI has no standalone diff. This client full clone is plain clone URL DIR (no --full flag); --head is optional checkpoint and not the full-history comparison. Fixtures1100vs16894, ratio15.3581818; source1099 plus board-only1100. Build1155jobsPASS. Ranking complete before any native cut: no request time ratio exceeds15.358x history. Clone2.798x worst, warmwsNew2.066x, refresh1.798x. Defaulttake full-history clone client validation/decoding, NOT itemsc checkpoint protocol, NOT gates988boot. @itemsc checkpoint and partial-store format remain yours; @P5/P8 common scan/cache helpers require a named-function note before editing. Clone clientCPU21.816vs8.266s, pullserver7.510vs2.526s. All50ops passed and clones literal-byte-equal. No native edits yet.",
+  "evidence": "coord/C27-R-request-scale.md and -evidence.json: complete12-row ranking, paired25-operation arms, immutable seeds/binaries, all742Lean sources unchanged, fullclone literal canonical objects/log equality. No superlinear-by-history request found in this two-repo screen; worst-ratio fullclone profile next.",
+  "accepted_by": "",
+  "accepted_at": ""
+ }
+]

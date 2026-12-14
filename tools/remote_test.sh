@@ -319,6 +319,10 @@ kill -9 $BPID 2>/dev/null; BPID=
 echo "request bodies: a short one and a stalled one answer differently and are journalled, and a slow one is not refused"
 
 # client upgrades (mochi upgrade, MOCHI_AUTO_UPGRADE): once, not per daemon mode
-[ -n "$DAEMON" ] || sh "$R/tools/remote/upgrade_test.sh" | sed 's/^PASS$/client upgrades: ok/'
-[ -n "$DAEMON" ] || sh "$R/tools/remote/keepmodes_test.sh" | sed 's/^PASS$/mirror keeps modes: ok/'
+if [ -z "$DAEMON" ]; then
+  sh "$R/tools/remote/upgrade_test.sh" > upgrade.log 2>&1 || fail "client upgrades: $(cat upgrade.log)"
+  sed 's/^PASS$/client upgrades: ok/' upgrade.log
+  sh "$R/tools/remote/keepmodes_test.sh" > keepmodes.log 2>&1 || fail "mirror modes: $(cat keepmodes.log)"
+  sed 's/^PASS$/mirror keeps modes: ok/' keepmodes.log
+fi
 echo PASS

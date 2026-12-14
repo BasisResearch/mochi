@@ -3,6 +3,7 @@ import Mochi.Hot.BootRowsFast
 import Mochi.Impl.Agent.HeaderGraph
 import Mochi.Shell.Store
 import Mochi.Hot.OwnSparse
+import Mochi.Remote.ReplanViewsU
 
 /-! Forced small-land profile on a private production copy. No input-store writes. -/
 open Mochi Mochi.Impl Mochi.Impl.Cli Mochi.Impl.Fast Mochi.Impl.Agent Mochi.Remote
@@ -27,6 +28,65 @@ def forceActs (xs : List Action) : IO Unit := do
   return (← forced.get, stop - start)
 
 namespace Reference
+@[noinline] def p4Compare (st : FState) (on : Option ChangeId) (f g : Tree.Inode) :
+    Bool × Thunk (Option P4Shared.Lines) × Thunk (Option P4Shared.Lines) :=
+  let bv := P4Shared.baseView st on
+  let left := Thunk.mk fun _ => bv.fileLines f
+  let right := Thunk.mk fun _ => st.headView.fileLines g
+  let same := withPtrEq (bv.get (fileKey f)).asLines (st.headView.get (fileKey g)).asLines
+    (fun _ => left.get == right.get)
+    (fun he => by
+      have h : bv.fileLines f = st.headView.fileLines g := by
+        unfold FView.fileLines
+        rw [he, P4Shared.sharedEnv st on, P4Shared.sharedTexts st on]
+      change (bv.fileLines f == st.headView.fileLines g) = true
+      rw [h]
+      exact beq_self_eq_true _)
+  (same, left, right)
+theorem p4Compare_eq : @p4Compare = @P4Shared.compareLines := rfl
+
+def p4Step (st : FState) (on : Option ChangeId)
+    (lb lm : Option (List (Tree.Inode × List String))) (x : List String × ByteArray) :
+    (List String × ByteArray) × List (List String × String) :=
+  if !Search.isLeanPath x.1 then (x, []) else
+  match P4Shared.inode lb x.1, P4Shared.inode lm x.1 with
+  | some f, some g =>
+    let cmp := p4Compare st on f g
+    if cmp.1 then (x, []) else P4Shared.withLines cmp.2.1.get cmp.2.2.get x
+  | _, _ => p4StepB (P4Shared.baseView st on) st.headView lb lm x
+theorem p4Step_eq : @p4Step = @P4Shared.step := by
+  funext st on lb lm x
+  simp only [p4Step, P4Shared.step, p4Compare_eq]
+  rfl
+
+def p4Prepared (m : TreeScene.Memo) (st : FState) (W : WorkspaceB) (on : Option ChangeId) :
+    WorkspaceB × List (List String × String) :=
+  match on with
+  | some b => if st.mainSet.contains b then
+      let bv := st.changeView b
+      let rs := W.map (p4Step st on (TreeScene.data m bv false).live
+        (TreeScene.data m st.headView false).live)
+      (rs.map (·.1), rs.flatMap (·.2))
+    else (W, [])
+  | none => (W, [])
+theorem p4Prepared_eq : @p4Prepared = @TreeScene.p4 := by
+  funext m st W on
+  simp only [p4Prepared, TreeScene.p4, p4Step_eq]
+  rfl
+
+def p4Run (st : FState) (W : WorkspaceB) (on : Option ChangeId) :
+    WorkspaceB × List (List String × String) :=
+  match on with
+  | some b => if st.mainSet.contains b then
+    let bv := P4Shared.baseView st on
+    let rs := W.map (p4Step st on (viewLive bv) (viewLive st.headView))
+    (rs.map (·.1), rs.flatMap (·.2))
+    else (W, [])
+  | none => (W, [])
+theorem p4Run_eq : @p4Run = @P4Shared.run := by
+  funext st W on
+  cases on <;> simp only [p4Run, P4Shared.run, P4Shared.rebase, p4Step_eq]
+
 def baseTree (ops : List Tree.Op) : List (Tree.Inode × Tree.Loc) × List Tree.Inode :=
   let t := lenientPlaces ops
   let R := TreeK.grow t (t.length + 1) []
@@ -46,6 +106,65 @@ theorem roots_eq : @roots = @builtRootsB := by rfl
   let vc := fileCache v
   graphReads (parseGraph inp.imports) (roots vc.lookup files) rd
 end Reference
+
+def checkP4 : IO Nat := do
+  let bodies : List ByteArray := ([[], [10], [97], [97,10,98], [0,255,10,13]] : List Bytes).map List.toByteArray
+  let seqs := bodies.flatMap fun a => bodies.flatMap fun b =>
+    [[], [(0,a)], [(1,a),(2,b)], [(1,a),(1,b)], [(2,a),(1,b)]]
+  let opts := none :: seqs.map some
+  let mut count := 0
+  for a in opts do
+    for b in opts do
+      let old := a.map (·.map BA.entL) == b.map (·.map BA.entL)
+      unless old == P4Array.same a b do throw (IO.userError s!"P4 array equality {count}")
+      count := count + 1
+  let cs : List CObj := [
+    ⟨1, [], [], ⟨"seed", "base proof"⟩,
+      [.tree 1 (.mk .root "X.lean" .file),
+       .line "f" ["1"] 3 (.ins .start .stop),
+       .line "f" ["1"] 4 (.ins (.atom 3) .stop)],
+      [(3,"theorem t : True := by".toUTF8),(4,"  trivial".toUTF8)]⟩,
+    ⟨2, [1], [], ⟨"peer", "other proof"⟩,
+      [.line "f" ["1"] 5 (.del 4), .line "f" ["1"] 6 (.ins (.atom 3) .stop)],
+      [(6,"  exact True.intro".toUTF8)]⟩]
+  let ob := (frames (cs.map cobjC.enc)).toByteArray
+  let lb := (writeRecords Codec.bytes (cs.flatMap fun c => [.submit (objHash (cobjC.enc c)), .land c.id])).toByteArray
+  let .ok st := FState.loadB ob lb | throw (IO.userError "P4 fixture failed to load")
+  let states := [(default : FState), st, {st with texts := {}}, {st with mainSet := {}}, {st with head := {}}]
+  let paths : List (Option (List (Tree.Inode × List String))) := [none, some [],
+    some [(1,["X.lean"])], some [(2,["X.lean"]),(1,["X.lean"])],
+    some [(1,["other"]),(1,["X.lean"])], some [(999,["missing.lean"])]]
+  let edited : WorkspaceB := [(["X.lean"],"theorem t : True := by\n  constructor\n".toUTF8)]
+  let files : WorkspaceB := edited ++ [(["raw.bin"],bodies[4]!),(["missing.lean"],"?".toUTF8),
+    (["X.Lean"],"upper".toUTF8),([],ByteArray.empty)]
+  let mut dropped := 0
+  for s in states do
+    for on in [none, some 0, some 1, some 2, some 99] do
+      for f in [0,1,2,999] do
+        for g in [0,1,2,999] do
+          let old := Reference.p4Compare s on f g
+          let new := P4Array.compareLines s on f g
+          unless old.1 == new.1 && old.2.1.get == new.2.1.get && old.2.2.get == new.2.2.get do
+            throw (IO.userError s!"P4 comparison/fallback {count}")
+          count := count + 1
+      for left in paths do
+        for right in paths do
+          for x in files do
+            let old := Reference.p4Step s on left right x
+            let new := P4Array.step s on left right x
+            unless eqWB [old.1] [new.1] && old.2 == new.2 do
+              throw (IO.userError s!"P4 step {count}")
+            count := count + 1
+      for w in [[], edited, files, files.reverse, edited ++ edited] do
+        let old := Reference.p4Run s w on
+        let new := P4Array.run s w on
+        unless eqWB old.1 new.1 && old.2 == new.2 do
+          throw (IO.userError s!"P4 complete {count}")
+        if !old.2.isEmpty then dropped := dropped + 1
+        count := count + 1
+  unless dropped > 0 do throw (IO.userError "P4 matrix never replaced a contested proof")
+  IO.println s!"P4 cases={count} nonempty proof-replacement results={dropped}"
+  return count
 
 def check : IO UInt32 := do
   let paths := [["a.lean"], ["A.Lean"], ["src", "b.lean"], ["README.md"], [], ["missing.lean"]]
@@ -118,6 +237,7 @@ def check : IO UInt32 := do
           count := count + 1
   unless nonempty > 0 do throw (IO.userError "own-index matrix never took the dropped branch")
   IO.println s!"nonempty own-index cases {nonempty}"
+  count := count + (← checkP4)
   IO.println s!"comparisons {count}; mismatches 0"
   return 0
 
@@ -217,7 +337,7 @@ def main (args : List String) : IO UInt32 := do
     return 0
   if mode == "whole" then
     let _ ← phase "complete planner packet" fun _ => do
-      let res := ReplanViewsLoaded.guarded ReplanViews.empty true none none tab 1729 req S
+      let res := ReplanViewsLoaded.guardedU ReplanViews.empty true none none tab 1729 req S
       let ctx := ReplanViews.context ReplanViews.empty req S
       let bytes := (ReplanViews.encode ReplanViews.empty ctx res).toByteArray
       IO.FS.writeBinFile (out ++ ".packet") bytes
@@ -228,10 +348,73 @@ def main (args : List String) : IO UInt32 := do
     let w := ReplanViews.warm [] (ReplanViews.keys req S)
     IO.println s!"bytes={((Codec.list TreeScene.dataCodec).enc (w.map (·.data))).length}"
     return w
+  let heldViews ← IO.mkRef w
   let prep := TreeScene.readers w
   let inp := i.meta
   let on := some h
-  let _ ← phase "priorLandingWB" fun _ => IO.println s!"prior={priorLandingWB st (preSt st) ws it (.change h) files}"
+  if mode == "p4-plans" then
+    let retained ← IO.mkRef ([] : List ByteArray)
+    let ctx := ReplanViews.context ReplanViews.empty req S
+    let oldPrep : ReplanPrepared.Readers := { prep with p4 := Reference.p4Prepared w }
+    let heldReaders ← IO.mkRef (oldPrep, prep, ctx)
+    for old in [true, false, false, true] do
+      let reader := if old then oldPrep else prep
+      let bytes ← phase (if old then "whole plan original prepared P4" else "whole plan array prepared P4") fun _ => do
+        let res := ReplanPrepared.mkU reader [] true none none tab 1729 req S
+        let chk := TreeGuardMemo.guard [] (TreeGate.checkedReqB req) (RepairGate.baseReqB req) S.st res.1
+        let r := (ReplanViews.encode ReplanViews.empty ctx
+          (chk.1, ⟨⟨res.2,chk.2⟩,w⟩)).toByteArray
+        IO.println s!"packet_bytes={r.size} batch={chk.1.batch.isSome}"
+        return r
+      if let e :: _ := ← retained.get then
+        unless eqB e bytes do throw (IO.userError "complete retained planner packet differs")
+      retained.modify (bytes :: ·)
+    IO.println s!"retained plans: {(← retained.get).length}/{(← heldReaders.get).2.2.length}/{(← heldViews.get).length}/{(← pinned.get).1.main.size}"
+    IO.println "mismatches 0 (only prepared P4 varies; ordinary P4 is optimized in both)"
+    return 0
+  if mode == "p4-pairs" then
+    let retained ← IO.mkRef ([] : List (WorkspaceB × List (List String × String)))
+    for old in [true, false, false, true] do
+      let r ← phase (if old then "original P4 complete" else "array P4 complete") fun _ => do
+        let r := if old then Reference.p4Run st files on else P4Array.run st files on
+        IO.println s!"files={r.1.length} dropped={r.2.length}"
+        return r
+      if let e :: _ := ← retained.get then
+        unless eqWB e.1 r.1 && e.2 == r.2 do throw (IO.userError "complete P4 differs")
+      retained.modify (r :: ·)
+    IO.println s!"retained P4 pairs: {(← retained.get).length}/{(← heldViews.get).length}/{(← pinned.get).1.main.size}"
+    IO.println "mismatches 0"
+    return 0
+  if mode == "p4" then
+    let bv := P4Shared.baseView st on
+    IO.println s!"head alias marker={st.headIs}"
+    let live ← phase "P4 live directories" fun _ => do
+      let r := (viewLive bv, viewLive st.headView)
+      IO.println s!"paths={r.1.map List.length}/{r.2.map List.length}"
+      return r
+    let heldLive ← IO.mkRef live
+    let inodes ← phase "P4 path selection" fun _ => do
+      let r := (files.filter (Search.isLeanPath ·.1)).map fun x =>
+        (P4Shared.inode live.1 x.1, P4Shared.inode live.2 x.1)
+      IO.println s!"pairs={r.length}"
+      return r
+    let heldInodes ← IO.mkRef inodes
+    let cmp ← phase "P4 graph comparison" fun _ => do
+      let r := inodes.filterMap fun (f, g) => do
+        let f ← f
+        let g ← g
+        return P4Shared.compareLines st on f g
+      IO.println s!"compared={r.length} equal={(r.filter (·.1)).length}"
+      return r
+    let heldCmp ← IO.mkRef cmp
+    let r ← phase "P4 complete retained" fun _ => do
+      let r := p4OnB st files on
+      IO.println s!"files={r.1.length} dropped={r.2.length}"
+      return r
+    let heldResult ← IO.mkRef r
+    IO.println s!"retained P4: {(← heldLive.get).1.map List.length}/{(← heldInodes.get).length}/{(← heldCmp.get).length}/{(← heldResult.get).1.length}/{(← heldViews.get).length}/{(← pinned.get).1.main.size}"
+    return 0
+  let _ ← phase "prior landing" fun _ => IO.println s!"prior={priorLandingWBU st (preSt st) ws it (.change h) files}"
   let gr ← phase "buildReadsBA (linked implementation)" fun _ => do
     let r := buildReadsBA inp files st on []
     IO.println s!"reads={r.length}"
@@ -240,15 +423,27 @@ def main (args : List String) : IO UInt32 := do
     let r := prep.fieldStatus st on files
     IO.println s!"fields={r.1.length}/{r.2.1.length}/{r.2.2.length}"
     return r
-  let _ ← phase "undecided" fun _ => IO.println s!"undecided={(prep.undecided st on []).length}"
+  let preflight ← if mode == "rank" then
+    phase "P4 prepared (U preflight)" fun _ => do
+      let r := prep.p4 st files on
+      IO.println s!"files={r.1.length} dropped={r.2.length}"
+      return r
+    else pure (files, [])
+  let heldPreflight ← IO.mkRef preflight
+  let _ ← phase "undecided and U overlap gate" fun _ => do
+    let us := prep.undecided st on []
+    let la := leftAloneIf st (mkWorkspaceB preflight.1) on us
+    IO.println s!"undecided={(undecidedOf la us).length} left_alone={la.length}"
   let pr ← phase "P4 actual" fun _ => do
     let r := p4OnB st files on
     IO.println s!"files={r.1.length} dropped={r.2.length}"
     return r
-  let _ ← phase "P4 cached alternative" fun _ => do
-    let r := prep.p4 st files on
-    IO.println s!"files={r.1.length} dropped={r.2.length}"
-    return r
+  if mode != "rank" then
+    let _ ← phase "P4 cached alternative" fun _ => do
+      let r := prep.p4 st files on
+      IO.println s!"files={r.1.length} dropped={r.2.length}"
+      return r
+    pure ()
   let stored ← phase "snapshot" fun _ => do
     let r := SnapshotMemo.landStoreG [] tab ⟨fun _ => ob.toList⟩ ⟨fun _ => lb.toList⟩ st pr.1 (wsDir ws) ws it gr on st.nextChange
     forceActs r.1
@@ -336,4 +531,5 @@ def main (args : List String) : IO UInt32 := do
       (guarded.1, ⟨⟨res.2,guarded.2⟩,w⟩)).toByteArray
     IO.println s!"bytes={bytes.size}"
   IO.println s!"retained outside clock: {(← heldReply.get).1.1.main.size}/{(← heldSnap.get).l.size}/{(← pinned.get).1.main.size}"
+  IO.println s!"retained preparation: {(← heldViews.get).length}/{(← heldPreflight.get).1.length}"
   return 0

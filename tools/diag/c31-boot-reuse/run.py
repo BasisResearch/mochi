@@ -5,8 +5,10 @@ p=argparse.ArgumentParser(description=__doc__)
 p.add_argument('binary',type=Path);p.add_argument('seed',type=Path);p.add_argument('out',type=Path)
 p.add_argument('--in-process',action='store_true',help='use the existing in-process reply mode for copy comparisons')
 p.add_argument('--pulls',action='store_true',help='compare full clone, current-prefix pull, and divergent-prefix replies')
+p.add_argument('--ready-timeout',type=float,default=900,help='seconds allowed for boot, before read probes')
 p.add_argument('--aux',type=Path);p.add_argument('--loaded',action='store_true');p.add_argument('--queries',action='store_true')
-a=p.parse_args();binary=a.binary.resolve();out=a.out.resolve();seed=a.seed.resolve()
+a=p.parse_args();assert a.ready_timeout>0,'ready timeout must be positive'
+binary=a.binary.resolve();out=a.out.resolve();seed=a.seed.resolve()
 out.mkdir(exist_ok=False);store=out/'store';(store/'.mochi').mkdir(parents=True)
 def clone(src,dst):subprocess.run(['cp','--reflink=always','-a',str(src),str(dst)],check=True)
 for name in ['objects','log']:clone(seed/'.mochi'/name,store/'.mochi'/name)
@@ -19,6 +21,7 @@ with socket.socket() as s:s.bind(('127.0.0.1',0));port=s.getsockname()[1]
 args=[str(binary),'serve','--port',str(port),'--hot','--plan-pool','2','--no-mapped' if a.loaded else '--footprint']
 if a.in_process:args.append('--plan-in-process')
 result['in_process']=a.in_process
+result['ready_timeout_s']=a.ready_timeout
 env={**os.environ,'LEAN_NUM_THREADS':'6'}
 for key in ['MOCHI_TOKEN','MOCHI_REMOTE','MOCHID_FOOTPRINT']:env.pop(key,None)
 log=out/'daemon.log';start=time.monotonic();seen=0
@@ -28,7 +31,7 @@ with log.open('wb') as stream:
  try:
   while True:
    assert d.poll() is None,log.read_text()
-   assert time.monotonic()-start<900,'boot deadline'
+   assert time.monotonic()-start<a.ready_timeout,'boot deadline'
    lines=log.read_text().splitlines()
    for line in lines[seen:]:
     if 'footprint' in line or 'ready on' in line:
@@ -97,6 +100,12 @@ with log.open('wb') as stream:
     print('reply',name,code,len(body),flush=True)
   result['ok']=True
  finally:
+  try:
+   final_stat=Path('/proc',str(d.pid),'stat').read_text().rsplit(')',1)[1].split()
+   result['cpu_at_stop_s']=(int(final_stat[11])+int(final_stat[12]))/os.sysconf('SC_CLK_TCK')
+   final_status=Path('/proc',str(d.pid),'status').read_text()
+   result['kib_at_stop']={k:int(v) for k,v in re.findall(r'^(VmRSS|VmHWM|RssAnon|RssFile):\s+(\d+) kB',final_status,re.M)}
+  except OSError:pass
   try:os.killpg(d.pid,signal.SIGTERM)
   except ProcessLookupError:pass
   try:d.wait(timeout=5)

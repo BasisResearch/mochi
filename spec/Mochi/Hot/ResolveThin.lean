@@ -1,4 +1,5 @@
 import Mochi.Hot.ResolveReach
+import Mochi.Hot.StaleUnseen
 
 /-! Reports used by resolve read the change's identity, keys, reads and raw
 operations. Preserve the report while leaving operation pasts compact. -/

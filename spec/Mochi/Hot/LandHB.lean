@@ -2,6 +2,7 @@ import Mochi.Hot.BuiltRootsStream
 import Mochi.Hot.ThunkedK
 import Mochi.Hot.LandB
 import Mochi.Hot.P4Shared
+import Mochi.Hot.P4Array
 import Mochi.Hot.DeclReadsV
 import Mochi.Hot.LandDeclIndex
 

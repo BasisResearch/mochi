@@ -14,7 +14,7 @@
 set -e
 R=$(cd "$(dirname "$0")/../.." && pwd); M=$R/spec/.lake/build/bin/mochi
 T=$(mktemp -d); cd "$T"
-PID=; trap '[ -n "$PID" ] && { kill $PID; wait $PID; } 2>/dev/null; rm -rf "$T"' EXIT
+PID=; trap '[ -n "$PID" ] && { kill $PID; wait $PID; } 2>/dev/null || :; rm -rf "$T"' EXIT
 fail() { echo "FAIL: $1"; exit 1; }
 sha() { if command -v sha256sum >/dev/null; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d' ' -f1; }
 V=$($M version | sed -n 's/^mochi protocol \([0-9]*\)$/\1/p'); N=$((V + 1))

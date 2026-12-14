@@ -1,0 +1,21 @@
+[
+ {
+  "id": "C27-R-land-rerank",
+  "group": "C27",
+  "dep": [
+   "C27-R-flagged-extend",
+   "C27-R-land-whole-rank"
+  ],
+  "owner": "codex-s4p2",
+  "state": "done",
+  "ord": 2383,
+  "crit": true,
+  "blocked_on": "",
+  "title": "Re-rank current-head big land after fast flags; measure remaining scheduler wait",
+  "done_when": "Exact original big-land replay on current-head private production copy; additive CPU/wall/runqueue ranking posted before any cut; distinguish pool, commit, cgroup quota and host runnable wait using untraced plus boundary counters; take a real remaining scheduler term with unchanged statements/specs, equality proofs and usual gates; report and clean fresh-head landing.",
+  "detail": "Lead follow-up to1082. Prior10.930s was callback runnable delay in a nice10 GDB private replay, not pool/commit wait; do not treat it as a production measurement. Use original prefix794+795/base793 reconstructed request (2590edits,450orderedreads), current head1086 executable, one owned heavy job at a time, six Lean threads. Add per-thread scheduler counters to untraced controls plus host/cgroup/priority metadata, compare matched tracing and normal-priority copy only if needed to isolate nice/host effects. No production replay/process/service changes. Leave boot regression to gates, fixed land/P4 to P7, itemsC to itemsc, replan toP5, tables toP6 and mapped state toP3. Questions/defaults here, proceed. No runtime cut before ranking is posted. Decision/default after matched controls: do not alter production pool/priority. Old10.930s was not a production observation and does not reproduce at that magnitude; the smaller residual on this copy is host runnable delay, amplified by nice10. Checked-in production weight1000 and fleet weight20 already express the intended scheduling policy; live policy was not reverified (prior approved root capture authentication failed). No daemon lock, quota or commit-queue fix is justified by this copy. New diagnostic controls preserve defaultnice+10 and record observed nice plus all-thread counters. Full refined ranking separately brackets the2.03CPU reader return/dispatch interval; no allocation-only cause claimed. Boot regression remains gates's. No runtime cut or production speedup claimed.",
+  "evidence": "coord/C27-R-land-rerank.md and evidence JSON. Native head1086 SHA9df1b3c; claim1087. Callback26.027s wall=21.913CPU+3.661runnable+.452other. Untraced nice10 wait2.859/2.748s, observednice0 wait1.362/1.521s; CPU21.2–22.3s. CPU cgroup quota unlimited, throttling0; wait_ms0, generation0, replans0. Decl rows3.00CPU largest; P4 2.35, field reader+dispatch2.23, snapshot2.19 next. Ranking posted before any runtime cut. Five795 replays mismatches0; complete wire/objects/log/flags byte-identical and old1026 wire/store hashes match. All742Lean sources/native unchanged, no new proof/axiom/TCB entry. Native build/helper preflight/counter/legacy/text0/TCB/board checks. Own temporary stores/cache cleaned.",
+  "accepted_by": "",
+  "accepted_at": ""
+ }
+]

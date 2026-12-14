@@ -1,0 +1,15 @@
+[
+ {
+  "id": "C27-S4-P0-snapshotU-route",
+  "group": "C27",
+  "owner": "codex-s4p3",
+  "state": "active",
+  "crit": true,
+  "dep": [
+   "C27-R-foot-land-gate"
+  ],
+  "title": "Route production mapped table landings through snapshotU and overlap-only gate",
+  "detail": "Lead assigned after1077. Actual daemon planFoot->planTableLand->NativeLand.actsTabKeys still uses old undecidedTab and snapshotTab, while1069 LandU fixes standalone P4 only. Reproduce with existing remote snapshot_u_mapped_test, then add new proved U table/native functions and wire daemon without changing existing statements or Spec definitions. Reuse tests snapshotU/side-patch/runLandFU reference and coordinate here as needed. Keep loaded default. Full matched on-disk/in-memory Cove comparison at head follows source landing. Fresh workspace s4p0-table-u base1081 has existing Mochid file conflict; preserve both sides before editing daemon.",
+  "done_when": "Real remote mapped snapshotU passes including disjoint acceptance, exact open sides, overlapping refusal and resolve; old statements/Spec unchanged, standard axioms, text0, five suites/four mapped suites; implementation landed from head; full current-head Cove comparison recorded with request times/peaks/exact differentials; default switch remains unlanded unless lead authorizes."
+ }
+]

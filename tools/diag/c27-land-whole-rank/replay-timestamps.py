@@ -24,6 +24,36 @@ def sha(path):
         return hashlib.file_digest(stream, 'sha256').hexdigest()
 
 
+def scheduling_environment(pid):
+    """Read only our process and its CPU cgroup ancestors; never inspect argv/env."""
+    def read(path):
+        try:
+            return Path(path).read_text().strip()
+        except OSError:
+            return None
+
+    root = Path('/sys/fs/cgroup')
+    groups = {}
+    cgroup = read(f'/proc/{pid}/cgroup') or ''
+    for line in cgroup.splitlines():
+        if not line.startswith('0::'):
+            continue
+        group = (root / line[3:].lstrip('/')).resolve()
+        while group.is_relative_to(root):
+            groups[str(group)] = {name: read(group/name) for name in
+                                 ('cpu.max', 'cpu.weight', 'cpu.stat', 'cpu.pressure',
+                                  'cpuset.cpus.effective')}
+            if group == root:
+                break
+            group = group.parent
+    status = read(f'/proc/{pid}/status') or ''
+    return {'mono_ns': time.monotonic_ns(), 'loadavg': read('/proc/loadavg'),
+            'host_cpu': (read('/proc/stat') or '').splitlines()[:1],
+            'pressure': {name: read('/proc/pressure/'+name) for name in ('cpu', 'io', 'memory')},
+            'affinity': [line for line in status.splitlines() if line.startswith('Cpus_allowed_list:')],
+            'cgroup': cgroup, 'groups': groups}
+
+
 def receipt(data):
     """Inspect v3 response actions. HTTP 200 alone does not mean a landing."""
     position = 0
@@ -92,6 +122,12 @@ def main():
     parser.add_argument('--clients', type=int, default=1,
                         help='simultaneous copies of the same RPC (a contention control)')
     parser.add_argument('--in-process', action='store_true')
+    parser.add_argument('--nice', type=int, default=10, choices=range(20),
+                        help='private replay nice increment; 0 retains launcher priority, default remains +10')
+    parser.add_argument('--sched', action='store_true',
+                        help='sample every owned thread plus host/CPU-cgroup counters')
+    parser.add_argument('--wait-flags', action='store_true',
+                        help='wait after the reply until appended log bytes have a saved flags table and commit publication marker')
     parser.add_argument('--mem-mb', type=int, default=8192)
     args = parser.parse_args()
     binary, seed, request, out = (p.resolve() for p in
@@ -124,13 +160,14 @@ def main():
     result = {'binary_sha256': sha(binary), 'request_sha256': sha(request),
               'seed_sha256': {n: sha(seed / '.mochi' / n) for n in ('objects', 'log')},
               'command': command, 'clients': args.clients, 'processes': {}, 'requests': {}}
+    result['nice'] = args.nice
     stop = threading.Event()
     tick = os.sysconf('SC_CLK_TCK')
     log = out / 'daemon.log'
     start = time.monotonic()
     result['start_mono_ns'] = time.monotonic_ns()
     with log.open('wb') as stream:
-        daemon = subprocess.Popen(['nice', '-n', '10', *command], cwd=out, env=env,
+        daemon = subprocess.Popen(['nice', '-n', str(args.nice), *command], cwd=out, env=env,
                                   stdout=stream, stderr=stream, start_new_session=True)
 
         def sample():
@@ -151,12 +188,28 @@ def main():
                                           (proc / 'smaps_rollup').read_text().splitlines()
                                           if line.startswith(('Private_Clean:', 'Private_Dirty:')))
                             row = {'pid': pid, 'elapsed_s': round(time.monotonic()-start, 3),
+                                   'mono_ns': time.monotonic_ns(),
                                    'cpu_s': (int(stat[11]) + int(stat[12])) / tick,
                                    'major_faults': int(stat[9]), 'start_ticks': int(stat[19]), 'rss_kib': rss,
                                    'private_kib': private}
                             previous = result['processes'].setdefault(str(pid), {})
+                            if previous.get('start_ticks', int(stat[19])) != int(stat[19]):
+                                continue
                             for key in ('cpu_s', 'major_faults', 'rss_kib', 'private_kib', 'start_ticks'):
                                 previous[key] = max(previous.get(key, 0), row[key])
+                            if args.sched:
+                                row['nice'] = int(stat[16])
+                                row['threads'] = {}
+                                for task in (proc/'task').iterdir():
+                                    try:
+                                        ts = (task/'stat').read_text().rsplit(')', 1)[1].split()
+                                        ss = list(map(int, (task/'schedstat').read_text().split()))
+                                        row['threads'][task.name] = {
+                                            'start_ticks': int(ts[19]), 'nice': int(ts[16]),
+                                            'state': ts[0], 'run_ns': ss[0], 'wait_ns': ss[1],
+                                            'slices': ss[2]}
+                                    except (OSError, ValueError, IndexError):
+                                        pass
                             samples.write(json.dumps(row) + '\n')
                         except (OSError, ValueError, TypeError):
                             continue
@@ -194,14 +247,44 @@ def main():
                 time.sleep(.1)
             result['boot_s'] = time.monotonic()-start
             print(f'ready seconds={result["boot_s"]:.3f}', flush=True)
+            if args.sched:
+                result['scheduler_before_request'] = scheduling_environment(daemon.pid)
             with concurrent.futures.ThreadPoolExecutor(args.clients) as pool:
                 for index, item in pool.map(post, range(args.clients)):
                     result['requests'][str(index)] = item
+            if args.sched:
+                result['scheduler_after_reply'] = scheduling_environment(daemon.pid)
+            if args.wait_flags and all(r['landed_or_retry'] for r in result['requests'].values()):
+                begin_flags = time.monotonic()
+                expected_size = (out/'.mochi/log').stat().st_size
+                original_size = (seed/'.mochi/log').stat().st_size
+                deadline = begin_flags + 1800
+                while True:
+                    fields = []
+                    try:
+                        fields = (out/'.mochi-flags').read_text().splitlines()[0].split()
+                    except (OSError, IndexError):
+                        pass
+                    saved = (len(fields) == 5 and fields[0:2] == ['mochi-flags','1']
+                             and int(fields[2]) == expected_size)
+                    committed = (expected_size == original_size or
+                                 f'log_after={expected_size} published=true' in log.read_text())
+                    if saved and committed:
+                        break
+                    if daemon.poll() is not None or time.monotonic() > deadline:
+                        raise RuntimeError('reply arrived but flags/publication did not finish; inspect daemon.log')
+                    time.sleep(.05)
+                result['flags_synchronized'] = True
+                result['post_reply_flags_wait_s'] = time.monotonic()-begin_flags
+                result['flags_log_bytes'] = expected_size
+                print(f'flags_synchronized post_reply_s={result["post_reply_flags_wait_s"]:.3f}',flush=True)
             deadline = time.monotonic() + 10
             while log.read_text().count('mochid: request id=') < args.clients and time.monotonic() < deadline:
                 time.sleep(.05)
             result['journal'] = [line for line in log.read_text().splitlines()
                                  if 'attempt kind=' in line or 'request id=' in line]
+            result['flags_journal'] = [line for line in log.read_text().splitlines()
+                                      if 'flags table:' in line or 'commit batch=' in line]
             print('\n'.join(result['journal']), flush=True)
             result['ok'] = all(r['http'] == 200 and r['landed_or_retry']
                                for r in result['requests'].values())

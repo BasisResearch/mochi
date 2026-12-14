@@ -1,0 +1,663 @@
+{
+  "history_ratio": 15.358181818181817,
+  "fixtures": {
+    "production": {
+      "path": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-scale/prod",
+      "records": 2200,
+      "landings": 1100,
+      "max_change": 1100,
+      "objects_bytes": 136579639,
+      "log_bytes": 60373,
+      "log_sha256": "5b59ee630a9c5f174b69c0f34861419c5e3a446e3caffa5df095f00af6ad6e03"
+    },
+    "cove": {
+      "path": "/data/home/kirancodes/c27s4/cove",
+      "records": 33788,
+      "landings": 16894,
+      "max_change": 16894,
+      "objects_bytes": 290421291,
+      "log_bytes": 929554,
+      "log_sha256": "5f5a6580c547aec826ca5e8465cf887a0541463e8eea434f270f68031c3f7abf"
+    },
+    "history_ratio": 15.358181818181817
+  },
+  "ranking": [
+    {
+      "kind": "clone",
+      "production_seconds": 10.13453165,
+      "cove_seconds": 28.360990284,
+      "time_ratio": 2.7984510052815317,
+      "relative_to_history": 0.1822123893577415,
+      "screen_exceeds_history": false,
+      "production_samples": [
+        {
+          "seconds": 10.13453165,
+          "server_seconds": 2.526,
+          "sampled_daemon_cpu_s": 1.34,
+          "sampled_runqueue_s": 0.00235335,
+          "client_cpu_s": 8.265917999999997,
+          "output_bytes": 20,
+          "exit": 0
+        }
+      ],
+      "cove_samples": [
+        {
+          "seconds": 28.360990284,
+          "server_seconds": 7.51,
+          "sampled_daemon_cpu_s": 3.36,
+          "sampled_runqueue_s": 0.581172051,
+          "client_cpu_s": 21.816232,
+          "output_bytes": 21,
+          "exit": 0
+        }
+      ]
+    },
+    {
+      "kind": "workspace-new-after",
+      "production_seconds": 3.371251159,
+      "cove_seconds": 6.964216092,
+      "time_ratio": 2.065766020846031,
+      "relative_to_history": 0.13450589694155524,
+      "screen_exceeds_history": false,
+      "production_samples": [
+        {
+          "seconds": 3.371251159,
+          "server_seconds": 3.04,
+          "sampled_daemon_cpu_s": 2.44,
+          "sampled_runqueue_s": 0.004047186,
+          "client_cpu_s": 0.9197710000000008,
+          "output_bytes": 100,
+          "exit": 0
+        }
+      ],
+      "cove_samples": [
+        {
+          "seconds": 6.964216092,
+          "server_seconds": 6.672,
+          "sampled_daemon_cpu_s": 5.88,
+          "sampled_runqueue_s": 0.385369889,
+          "client_cpu_s": 0.5289470000000005,
+          "output_bytes": 101,
+          "exit": 0
+        }
+      ]
+    },
+    {
+      "kind": "refresh",
+      "production_seconds": 42.676651468,
+      "cove_seconds": 76.734454615,
+      "time_ratio": 1.798043004206583,
+      "relative_to_history": 0.11707394960502197,
+      "screen_exceeds_history": false,
+      "production_samples": [
+        {
+          "seconds": 42.676651468,
+          "server_seconds": 39.454,
+          "sampled_daemon_cpu_s": 59.89,
+          "sampled_runqueue_s": 2.162089693,
+          "client_cpu_s": 1.0852459999999988,
+          "output_bytes": 163,
+          "exit": 0
+        }
+      ],
+      "cove_samples": [
+        {
+          "seconds": 76.734454615,
+          "server_seconds": 75.134,
+          "sampled_daemon_cpu_s": 100.53,
+          "sampled_runqueue_s": 17.976051382,
+          "client_cpu_s": 0.5534900000000005,
+          "output_bytes": 165,
+          "exit": 0
+        }
+      ]
+    },
+    {
+      "kind": "workspace-new",
+      "production_seconds": 5.736298111,
+      "cove_seconds": 10.245973467,
+      "time_ratio": 1.7861647474966806,
+      "relative_to_history": 0.11630053405033437,
+      "screen_exceeds_history": false,
+      "production_samples": [
+        {
+          "seconds": 5.736298111,
+          "server_seconds": 4.997999999999999,
+          "sampled_daemon_cpu_s": 4.16,
+          "sampled_runqueue_s": 0.339588602,
+          "client_cpu_s": 0.749996,
+          "output_bytes": 100,
+          "exit": 0
+        }
+      ],
+      "cove_samples": [
+        {
+          "seconds": 10.245973467,
+          "server_seconds": 9.777000000000001,
+          "sampled_daemon_cpu_s": 9.2,
+          "sampled_runqueue_s": 0.224919704,
+          "client_cpu_s": 0.6853410000000001,
+          "output_bytes": 101,
+          "exit": 0
+        }
+      ]
+    },
+    {
+      "kind": "diff",
+      "production_seconds": 0.119635975,
+      "cove_seconds": 0.167030787,
+      "time_ratio": 1.396158530074252,
+      "relative_to_history": 0.09090649834744154,
+      "screen_exceeds_history": false,
+      "production_samples": [
+        {
+          "seconds": 0.619767078,
+          "server_seconds": 0.54,
+          "sampled_daemon_cpu_s": 0.51,
+          "sampled_runqueue_s": 0.008127974,
+          "client_cpu_s": 0.026399999999999757,
+          "output_bytes": 253907,
+          "exit": 0
+        },
+        {
+          "seconds": 0.119635975,
+          "server_seconds": 0.027,
+          "sampled_daemon_cpu_s": 0.01,
+          "sampled_runqueue_s": 0.003063594,
+          "client_cpu_s": 0.052608999999999906,
+          "output_bytes": 253907,
+          "exit": 0
+        },
+        {
+          "seconds": 0.066161249,
+          "server_seconds": 0.017,
+          "sampled_daemon_cpu_s": 0.01,
+          "sampled_runqueue_s": 0.006270279,
+          "client_cpu_s": 0.024837000000000664,
+          "output_bytes": 253907,
+          "exit": 0
+        }
+      ],
+      "cove_samples": [
+        {
+          "seconds": 0.266526484,
+          "server_seconds": 0.17,
+          "sampled_daemon_cpu_s": 0.16,
+          "sampled_runqueue_s": 0.004383383,
+          "client_cpu_s": 0.028415999999999997,
+          "output_bytes": 253907,
+          "exit": 0
+        },
+        {
+          "seconds": 0.167030787,
+          "server_seconds": 0.037,
+          "sampled_daemon_cpu_s": 0.03,
+          "sampled_runqueue_s": 0.008081888,
+          "client_cpu_s": 0.07743199999999995,
+          "output_bytes": 253907,
+          "exit": 0
+        },
+        {
+          "seconds": 0.034046943,
+          "server_seconds": 0.012,
+          "sampled_daemon_cpu_s": 0.01,
+          "sampled_runqueue_s": 0.002142845,
+          "client_cpu_s": 0.012232000000000465,
+          "output_bytes": 253907,
+          "exit": 0
+        }
+      ]
+    },
+    {
+      "kind": "status-after",
+      "production_seconds": 0.464869829,
+      "cove_seconds": 0.622897001,
+      "time_ratio": 1.3399385422365193,
+      "relative_to_history": 0.08724590958092644,
+      "screen_exceeds_history": false,
+      "production_samples": [
+        {
+          "seconds": 3.724186319,
+          "server_seconds": 1.196,
+          "sampled_daemon_cpu_s": 1.2,
+          "sampled_runqueue_s": 0.003853583,
+          "client_cpu_s": 1.031867,
+          "output_bytes": 148,
+          "exit": 0
+        },
+        {
+          "seconds": 0.464869829,
+          "server_seconds": 0.018,
+          "sampled_daemon_cpu_s": 0.03,
+          "sampled_runqueue_s": 0.000268917,
+          "client_cpu_s": 0.401803000000001,
+          "output_bytes": 148,
+          "exit": 0
+        },
+        {
+          "seconds": 0.417034968,
+          "server_seconds": 0.017,
+          "sampled_daemon_cpu_s": 0.02,
+          "sampled_runqueue_s": 0.000257426,
+          "client_cpu_s": 0.35274699999999903,
+          "output_bytes": 148,
+          "exit": 0
+        }
+      ],
+      "cove_samples": [
+        {
+          "seconds": 4.830185036,
+          "server_seconds": 3.12,
+          "sampled_daemon_cpu_s": 3.05,
+          "sampled_runqueue_s": 0.032075823,
+          "client_cpu_s": 0.6437289999999996,
+          "output_bytes": 149,
+          "exit": 0
+        },
+        {
+          "seconds": 0.622897001,
+          "server_seconds": 0.012,
+          "sampled_daemon_cpu_s": 0.01,
+          "sampled_runqueue_s": 0.016061742,
+          "client_cpu_s": 0.3299329999999996,
+          "output_bytes": 149,
+          "exit": 0
+        },
+        {
+          "seconds": 0.474790542,
+          "server_seconds": 0.049,
+          "sampled_daemon_cpu_s": 0.02,
+          "sampled_runqueue_s": 0.010255036,
+          "client_cpu_s": 0.31871400000000083,
+          "output_bytes": 149,
+          "exit": 0
+        }
+      ]
+    },
+    {
+      "kind": "conflicts",
+      "production_seconds": 18.629198394,
+      "cove_seconds": 19.957777577,
+      "time_ratio": 1.0713170344156033,
+      "relative_to_history": 0.06975545979976108,
+      "screen_exceeds_history": false,
+      "production_samples": [
+        {
+          "seconds": 18.448019325,
+          "server_seconds": 18.408,
+          "sampled_daemon_cpu_s": 25.27,
+          "sampled_runqueue_s": 1.810138198,
+          "client_cpu_s": 0.01875300000000024,
+          "output_bytes": 54886,
+          "exit": 4
+        },
+        {
+          "seconds": 18.629198394,
+          "server_seconds": 18.604,
+          "sampled_daemon_cpu_s": 25.740000000000002,
+          "sampled_runqueue_s": 2.460107931,
+          "client_cpu_s": 0.02483000000000013,
+          "output_bytes": 54886,
+          "exit": 4
+        },
+        {
+          "seconds": 19.439434147,
+          "server_seconds": 19.371,
+          "sampled_daemon_cpu_s": 26.770000000000003,
+          "sampled_runqueue_s": 1.776641901,
+          "client_cpu_s": 0.030593000000000092,
+          "output_bytes": 54886,
+          "exit": 4
+        }
+      ],
+      "cove_samples": [
+        {
+          "seconds": 19.957777577,
+          "server_seconds": 19.897,
+          "sampled_daemon_cpu_s": 29.369999999999997,
+          "sampled_runqueue_s": 0.723070326,
+          "client_cpu_s": 0.03992400000000007,
+          "output_bytes": 42,
+          "exit": 0
+        },
+        {
+          "seconds": 18.213986947,
+          "server_seconds": 18.147,
+          "sampled_daemon_cpu_s": 27.04,
+          "sampled_runqueue_s": 0.34970119800000005,
+          "client_cpu_s": 0.01570399999999994,
+          "output_bytes": 42,
+          "exit": 0
+        },
+        {
+          "seconds": 20.056490613,
+          "server_seconds": 19.811,
+          "sampled_daemon_cpu_s": 29.490000000000002,
+          "sampled_runqueue_s": 0.562826301,
+          "client_cpu_s": 0.21731999999999996,
+          "output_bytes": 42,
+          "exit": 0
+        }
+      ]
+    },
+    {
+      "kind": "log",
+      "production_seconds": 0.065050733,
+      "cove_seconds": 0.063842483,
+      "time_ratio": 0.9814260355836422,
+      "relative_to_history": 0.06390248840665363,
+      "screen_exceeds_history": false,
+      "production_samples": [
+        {
+          "seconds": 0.066187017,
+          "server_seconds": 0.008,
+          "sampled_daemon_cpu_s": 0.0,
+          "sampled_runqueue_s": 0.015061981,
+          "client_cpu_s": 0.026348999999999734,
+          "output_bytes": 2927,
+          "exit": 0
+        },
+        {
+          "seconds": 0.033781034,
+          "server_seconds": 0.003,
+          "sampled_daemon_cpu_s": 0.01,
+          "sampled_runqueue_s": 0.00228284,
+          "client_cpu_s": 0.016204000000000107,
+          "output_bytes": 2927,
+          "exit": 0
+        },
+        {
+          "seconds": 0.065050733,
+          "server_seconds": 0.001,
+          "sampled_daemon_cpu_s": 0.01,
+          "sampled_runqueue_s": 0.001705889,
+          "client_cpu_s": 0.05302499999999988,
+          "output_bytes": 2927,
+          "exit": 0
+        }
+      ],
+      "cove_samples": [
+        {
+          "seconds": 0.066960931,
+          "server_seconds": 0.01,
+          "sampled_daemon_cpu_s": 0.01,
+          "sampled_runqueue_s": 0.049917669,
+          "client_cpu_s": 0.01656600000000008,
+          "output_bytes": 1360,
+          "exit": 0
+        },
+        {
+          "seconds": 0.035503178,
+          "server_seconds": 0.015,
+          "sampled_daemon_cpu_s": 0.01,
+          "sampled_runqueue_s": 0.005529863,
+          "client_cpu_s": 0.014158000000000115,
+          "output_bytes": 1360,
+          "exit": 0
+        },
+        {
+          "seconds": 0.063842483,
+          "server_seconds": 0.009,
+          "sampled_daemon_cpu_s": 0.0,
+          "sampled_runqueue_s": 0.001190053,
+          "client_cpu_s": 0.034658999999999995,
+          "output_bytes": 1360,
+          "exit": 0
+        }
+      ]
+    },
+    {
+      "kind": "status",
+      "production_seconds": 0.427841076,
+      "cove_seconds": 0.369870043,
+      "time_ratio": 0.8645033489023854,
+      "relative_to_history": 0.056289433159265066,
+      "screen_exceeds_history": false,
+      "production_samples": [
+        {
+          "seconds": 0.373665473,
+          "server_seconds": 0.044,
+          "sampled_daemon_cpu_s": 0.04,
+          "sampled_runqueue_s": 0.024001288,
+          "client_cpu_s": 0.263182,
+          "output_bytes": 124,
+          "exit": 0
+        },
+        {
+          "seconds": 0.574167474,
+          "server_seconds": 0.183,
+          "sampled_daemon_cpu_s": 0.03,
+          "sampled_runqueue_s": 0.015548985,
+          "client_cpu_s": 0.27157399999999976,
+          "output_bytes": 124,
+          "exit": 0
+        },
+        {
+          "seconds": 0.427841076,
+          "server_seconds": 0.031,
+          "sampled_daemon_cpu_s": 0.02,
+          "sampled_runqueue_s": 0.014708669,
+          "client_cpu_s": 0.3438710000000005,
+          "output_bytes": 124,
+          "exit": 0
+        }
+      ],
+      "cove_samples": [
+        {
+          "seconds": 0.369870043,
+          "server_seconds": 0.015,
+          "sampled_daemon_cpu_s": 0.02,
+          "sampled_runqueue_s": 0.008197212,
+          "client_cpu_s": 0.30198899999999984,
+          "output_bytes": 125,
+          "exit": 0
+        },
+        {
+          "seconds": 0.367366735,
+          "server_seconds": 0.011,
+          "sampled_daemon_cpu_s": 0.01,
+          "sampled_runqueue_s": 0.006727127,
+          "client_cpu_s": 0.3154810000000001,
+          "output_bytes": 125,
+          "exit": 0
+        },
+        {
+          "seconds": 0.414666404,
+          "server_seconds": 0.01,
+          "sampled_daemon_cpu_s": 0.01,
+          "sampled_runqueue_s": 0.003043699,
+          "client_cpu_s": 0.3755759999999997,
+          "output_bytes": 125,
+          "exit": 0
+        }
+      ]
+    },
+    {
+      "kind": "land-big",
+      "production_seconds": 30.54663923,
+      "cove_seconds": 24.877925658,
+      "time_ratio": 0.8144243126283847,
+      "relative_to_history": 0.05302869325744188,
+      "screen_exceeds_history": false,
+      "production_samples": [
+        {
+          "seconds": 30.54663923,
+          "server_seconds": 27.509,
+          "sampled_daemon_cpu_s": 39.14,
+          "sampled_runqueue_s": 2.85212379,
+          "client_cpu_s": 1.0340789999999997,
+          "output_bytes": 396,
+          "exit": 0
+        }
+      ],
+      "cove_samples": [
+        {
+          "seconds": 24.877925658,
+          "server_seconds": 23.613,
+          "sampled_daemon_cpu_s": 32.75,
+          "sampled_runqueue_s": 2.055657592,
+          "client_cpu_s": 0.49208600000000047,
+          "output_bytes": 397,
+          "exit": 0
+        }
+      ]
+    },
+    {
+      "kind": "land-small",
+      "production_seconds": 30.219599595,
+      "cove_seconds": 22.368419946,
+      "time_ratio": 0.7401957751187735,
+      "relative_to_history": 0.04819553407308221,
+      "screen_exceeds_history": false,
+      "production_samples": [
+        {
+          "seconds": 30.219599595,
+          "server_seconds": 24.558,
+          "sampled_daemon_cpu_s": 35.77,
+          "sampled_runqueue_s": 3.127133766,
+          "client_cpu_s": 1.347403,
+          "output_bytes": 396,
+          "exit": 0
+        }
+      ],
+      "cove_samples": [
+        {
+          "seconds": 22.368419946,
+          "server_seconds": 20.673,
+          "sampled_daemon_cpu_s": 29.900000000000002,
+          "sampled_runqueue_s": 0.978089695,
+          "client_cpu_s": 0.5278760000000005,
+          "output_bytes": 397,
+          "exit": 0
+        }
+      ]
+    },
+    {
+      "kind": "show",
+      "production_seconds": 0.116022865,
+      "cove_seconds": 0.067978656,
+      "time_ratio": 0.5859074071304824,
+      "relative_to_history": 0.03814952929108149,
+      "screen_exceeds_history": false,
+      "production_samples": [
+        {
+          "seconds": 0.589089154,
+          "server_seconds": 0.525,
+          "sampled_daemon_cpu_s": 0.5,
+          "sampled_runqueue_s": 0.014481126,
+          "client_cpu_s": 0.03718599999999972,
+          "output_bytes": 1056,
+          "exit": 0
+        },
+        {
+          "seconds": 0.116022865,
+          "server_seconds": 0.056,
+          "sampled_daemon_cpu_s": 0.0,
+          "sampled_runqueue_s": 0.058033357,
+          "client_cpu_s": 0.03740100000000002,
+          "output_bytes": 1056,
+          "exit": 0
+        },
+        {
+          "seconds": 0.036802501,
+          "server_seconds": 0.005,
+          "sampled_daemon_cpu_s": 0.0,
+          "sampled_runqueue_s": 0.015364512,
+          "client_cpu_s": 0.01670400000000072,
+          "output_bytes": 1056,
+          "exit": 0
+        }
+      ],
+      "cove_samples": [
+        {
+          "seconds": 0.217903464,
+          "server_seconds": 0.139,
+          "sampled_daemon_cpu_s": 0.13,
+          "sampled_runqueue_s": 0.008237738,
+          "client_cpu_s": 0.04121499999999978,
+          "output_bytes": 1056,
+          "exit": 0
+        },
+        {
+          "seconds": 0.067978656,
+          "server_seconds": 0.004,
+          "sampled_daemon_cpu_s": 0.01,
+          "sampled_runqueue_s": 0.004773428,
+          "client_cpu_s": 0.03231600000000023,
+          "output_bytes": 1056,
+          "exit": 0
+        },
+        {
+          "seconds": 0.038581356,
+          "server_seconds": 0.001,
+          "sampled_daemon_cpu_s": 0.0,
+          "sampled_runqueue_s": 0.003315599,
+          "client_cpu_s": 0.014561999999999298,
+          "output_bytes": 1056,
+          "exit": 0
+        }
+      ]
+    }
+  ],
+  "note": "Screen of two different projects; confirm a suspected superlinear term using a same-repo prefix/profile before attributing complexity.",
+  "source_head": 1099,
+  "claim_change": 1100,
+  "runtime_source_files_unchanged": 742,
+  "binaries": {
+    "mochi": "b3ce5fedd5f40dde13083319ff9bb145c6a0438e1c5d1daaf4b5e95c0e085a20",
+    "mochid": "44098d39b7edb366f015a4468fa51c092b140abf0fbd06871b8a0d2fb5cf5c2d"
+  },
+  "workload": {
+    "small_bytes": 1056,
+    "small_lines": 32,
+    "big_bytes": 251230,
+    "big_lines": 2590,
+    "small_sha256": "9b9a1f9dfe02e2f0d66b4d8fe33e0917c90a51fb0b323c159cfe80c4c5c2fabd",
+    "big_sha256": "65d66407e4195a16c739f02421a0f503b8f6115909482e9efbffae8d1c66dba4"
+  },
+  "initial_files": {
+    "production": 2261,
+    "cove": 1271
+  },
+  "boot_seconds_excluded": {
+    "production": 123.31680378876626,
+    "cove": 1119.506936216727
+  },
+  "memory_peaks_kib": {
+    "production": {
+      "parent_VmRSS_kib": 5736712,
+      "parent_VmHWM_kib": 5736712,
+      "child_VmRSS_kib": 7178788,
+      "child_VmHWM_kib": 7181184
+    },
+    "cove": {
+      "parent_VmRSS_kib": 5468916,
+      "parent_VmHWM_kib": 5469772,
+      "child_VmRSS_kib": 7324892,
+      "child_VmHWM_kib": 7345048
+    }
+  },
+  "clone_literal_byte_equality": {
+    "production": {
+      "objects": {
+        "bytes": 136895080,
+        "literal_byte_equality": true
+      },
+      "log": {
+        "bytes": 60483,
+        "literal_byte_equality": true
+      }
+    },
+    "cove": {
+      "objects": {
+        "bytes": 290744608,
+        "literal_byte_equality": true
+      },
+      "log": {
+        "bytes": 929666,
+        "literal_byte_equality": true
+      }
+    }
+  },
+  "verification": "Both25-operation arms passed; all canonical clone object/log bytes compared literally; immutable input hashes unchanged. No native/runtime edits before ranking."
+}

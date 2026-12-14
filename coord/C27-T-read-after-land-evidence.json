@@ -1,0 +1,494 @@
+{
+  "baseline_head": 1065,
+  "binary_provenance": "Locally rebuilt pristine and fixed Linux binaries; not the deployed box ELF.",
+  "root_cause": "Loaded worker.deliver resolved job.answer before stepTab/rowsFor/publishPub; read lane pins prior d.pub.",
+  "fix": "Publish complete new bundle before resolving reply; batchless keeps generation.",
+  "red": {
+    "exit": 1,
+    "reason": "land acknowledged before publishing its read bundle",
+    "land_reply": "change 2 submitted\nchange 2 landed\nflags: clean\n",
+    "direct_log": "preceding generation while flags-cache writer blocked"
+  },
+  "green": {
+    "checks": 18,
+    "mismatches": 0,
+    "reads": [
+      "CLI log",
+      "raw",
+      "show",
+      "compact status",
+      "conflicts",
+      "batchless refresh/status"
+    ]
+  },
+  "gates": [
+    {
+      "gate": "native",
+      "exit": 0,
+      "seconds": 23.103505889885128
+    },
+    {
+      "gate": "regression",
+      "exit": 0,
+      "seconds": 1.2717231190763414
+    },
+    {
+      "gate": "remote",
+      "exit": 0,
+      "seconds": 7.135990852024406
+    },
+    {
+      "gate": "retry",
+      "exit": 0,
+      "seconds": 0.8163558291271329
+    },
+    {
+      "gate": "crash",
+      "exit": 0,
+      "seconds": 9.677828421350569
+    },
+    {
+      "gate": "limits",
+      "exit": 0,
+      "seconds": 16.03452872019261
+    },
+    {
+      "gate": "hot-remote",
+      "exit": 0,
+      "seconds": 7.324939620215446
+    },
+    {
+      "gate": "hot-retry",
+      "exit": 0,
+      "seconds": 0.8178260680288076
+    },
+    {
+      "gate": "hot-crash",
+      "exit": 0,
+      "seconds": 9.33196377614513
+    },
+    {
+      "gate": "hot-limits",
+      "exit": 0,
+      "seconds": 13.555339418817312
+    },
+    {
+      "gate": "refresh-rows",
+      "exit": 0,
+      "seconds": 0.8435965948738158
+    },
+    {
+      "gate": "text",
+      "exit": 0,
+      "seconds": 2.7029646458104253
+    },
+    {
+      "gate": "tcb",
+      "exit": 0,
+      "seconds": 0.053929222747683525
+    },
+    {
+      "gate": "board",
+      "exit": 0,
+      "seconds": 0.054850751999765635
+    },
+    {
+      "gate": "default",
+      "exit": 0,
+      "seconds": 0.8925035451538861
+    }
+  ],
+  "initial_attempts": [
+    {
+      "gate": "ordinary remote",
+      "result": "42 command comparisons matched, then stalled-body expected408 received400",
+      "final_serial_rerun": "PASS with unmodified expectations"
+    },
+    {
+      "gate": "parallel diagnostic remote rerun",
+      "result": "discarded: PID-derived TCP port collision; final gates serial"
+    }
+  ],
+  "source_sha256": {
+    "spec/Mochid.lean": "7e6660fd100451242c35c122e6b15498d8e56c41583f8fe0f20b66b9aecaefda",
+    "spec/Mochi/Remote/ReadAfterLand.lean": "dd7995fb062536743e474485ee52d7c2478754b8de12ce7211cea4747fabc06a",
+    "tools/remote/read_after_land_test.py": "f4aaa36504e9a377946122b78592aed28f0f7f03cb3aae3d4f23bed18607d0a1",
+    "spec/.lake/build/bin/mochid": "f38cbe532811592f9449e05e7ae8d5a0dac85f1ed46c1ad10637212e0e74edcc"
+  },
+  "proofs": {
+    "namespace": "Mochi.Remote.ReadAfterLand",
+    "theorems": [
+      "read_after_commit",
+      "deliver_after_commit",
+      "cli_after_commit_eq"
+    ],
+    "allowed_axioms": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "new_assumptions": [],
+    "boundary": "IO.Ref/Promise ordering remains existing trusted shell and is checked by regression."
+  },
+  "statement_audit": {
+    "theorems_added": [
+      "Mochi.Remote.ReadAfterLand.deliver_after_commit",
+      "Mochi.Remote.ReadAfterLand.cli_after_commit_eq",
+      "Mochi.Remote.ReadAfterLand.read_after_commit"
+    ],
+    "theorems": 8448,
+    "statements_changed": [],
+    "spec_defs_changed": [],
+    "spec_defs": 173,
+    "ok": true,
+    "meaning_exact": true,
+    "meaning_changed": [],
+    "approved_changed": []
+  },
+  "audit_compile_cache": "Official pristine1065 mochi build-cache put then candidate get; tested source and ELF hashes unchanged; audit restarted and completed clean.",
+  "validated_head": 1087,
+  "pre_refresh_gates": [
+    {
+      "gate": "native",
+      "exit": 0,
+      "seconds": 1.435630758292973
+    },
+    {
+      "gate": "regression",
+      "exit": 0,
+      "seconds": 1.6572453249245882
+    },
+    {
+      "gate": "remote",
+      "exit": 0,
+      "seconds": 10.03350295405835
+    },
+    {
+      "gate": "retry",
+      "exit": 0,
+      "seconds": 1.5964952372014523
+    },
+    {
+      "gate": "crash",
+      "exit": 0,
+      "seconds": 15.547522295732051
+    },
+    {
+      "gate": "limits",
+      "exit": 0,
+      "seconds": 42.52022698009387
+    },
+    {
+      "gate": "hot-remote",
+      "exit": 0,
+      "seconds": 9.732664530165493
+    },
+    {
+      "gate": "hot-retry",
+      "exit": 0,
+      "seconds": 1.4658620790578425
+    },
+    {
+      "gate": "hot-crash",
+      "exit": 0,
+      "seconds": 13.86143736820668
+    },
+    {
+      "gate": "hot-limits",
+      "exit": 0,
+      "seconds": 28.447979387827218
+    },
+    {
+      "gate": "refresh-rows",
+      "exit": 0,
+      "seconds": 1.4606103249825537
+    },
+    {
+      "gate": "text",
+      "exit": 0,
+      "seconds": 5.850802017375827
+    },
+    {
+      "gate": "tcb",
+      "exit": 0,
+      "seconds": 0.12397042103111744
+    },
+    {
+      "gate": "board",
+      "exit": 0,
+      "seconds": 0.15053938794881105
+    },
+    {
+      "gate": "default",
+      "exit": 0,
+      "seconds": 1.0972607089206576
+    }
+  ],
+  "pre_refresh_statement_audit": {
+    "theorems_added": [
+      "Mochi.Remote.ReadAfterLand.deliver_after_commit",
+      "Mochi.Remote.ReadAfterLand.cli_after_commit_eq",
+      "Mochi.Remote.ReadAfterLand.read_after_commit"
+    ],
+    "theorems": 8441,
+    "statements_changed": [],
+    "spec_defs_changed": [],
+    "spec_defs": 173,
+    "ok": true,
+    "meaning_exact": true,
+    "meaning_changed": [],
+    "approved_changed": []
+  },
+  "pre_refresh_source_sha256": {
+    "spec/Mochid.lean": "4890bb8484e606211b1a2b35937e0e8825a9a42509ccee9f8afd045a716bde99",
+    "spec/Mochi/Remote/ReadAfterLand.lean": "dd7995fb062536743e474485ee52d7c2478754b8de12ce7211cea4747fabc06a",
+    "tools/remote/read_after_land_test.py": "f4aaa36504e9a377946122b78592aed28f0f7f03cb3aae3d4f23bed18607d0a1",
+    "spec/.lake/build/bin/mochid": "66fdcffcab7f1195a84b427087b5e7f21dadc0a025b0710b94528e88f95a41ef"
+  },
+  "workspace_scope": {
+    "changed": [
+      "coord/tasks/C27-T-read-after-land.json",
+      "docs/TCB.md",
+      "spec/Mochid.lean"
+    ],
+    "added": [
+      "coord/C27-T-read-after-land-evidence.json",
+      "coord/C27-T-read-after-land.md",
+      "spec/Mochi/Remote/ReadAfterLand.lean",
+      "tools/remote/read_after_land_test.py"
+    ],
+    "removed": [],
+    "base_conflicted": []
+  },
+  "cross_head_statement_audit": {
+    "theorems_added": [
+      "Mochi.Foot.landWithOnFU_eq",
+      "Mochi.Foot.runLandFU_eq",
+      "Mochi.Foot.planLandXKFU_eq",
+      "Mochi.Foot.landCheckedOnFU_eq",
+      "Mochi.Foot.agentLandFU_eq",
+      "Mochi.Foot.planLandFU_onState",
+      "Mochi.Remote.CkptClone.checked_fetch_agrees",
+      "Mochi.Remote.ReadAfterLand.deliver_after_commit",
+      "Mochi.Remote.ReadAfterLand.cli_after_commit_eq",
+      "Mochi.Remote.ReadAfterLand.read_after_commit"
+    ],
+    "theorems": 8441,
+    "statements_changed": [],
+    "spec_defs_changed": [],
+    "spec_defs": 173,
+    "ok": true,
+    "meaning_exact": true,
+    "meaning_changed": [
+      "Mochi.Remote.CkptClone.srcOfCkpt_eq",
+      "Mochi.Remote.CkptClone.ckpt_observes"
+    ],
+    "approved_changed": []
+  },
+  "matching_baseline_head": 1073,
+  "isolation": {
+    "baseline": 1073,
+    "Mochi_changes": [
+      "spec/Mochi/Remote/ReadAfterLand.lean"
+    ],
+    "Mochid_diff": "--- \n+++ \n@@ -88,6 +88,7 @@\n import Mochi.Remote.PlanTabI\n import Mochi.Remote.ResolveC\n import Mochi.Remote.ReadLane\n+import Mochi.Remote.ReadAfterLand\n import Mochi.Remote.PlanT\n import Mochi.Disk.Mmap\n \n@@ -1313,10 +1314,12 @@\n     let t0 \u2190 d.tab.get\n     d.tab.set none\n     d.snap.set (some S)\n-    if let some j := cur then j.answer.resolve (renderB j.rt (\u2190 repairReply d j p))\n-    -- the line-id table moved to the new snapshot, after the answer (`TabI.step`)\n+    -- Finish the bundle before acknowledging. Reads pin `d.pub`, not `d.snap`:\n+    -- answering here used to let a completed land disappear from status/log\n+    -- until flags extension finished (C27-T-read-after-land).\n+    -- The line-id table moves to the new snapshot (`TabI.step`).\n     stepTab d t0 S\n-    -- bring the flags table up to the new snapshot, after the answer, if no replay is needed (`rowsFor`)\n+    -- Bring the flags table up to date if no replay is needed (`rowsFor`).\n     let rows \u2190 rowsFor d S false\n     -- A batchless plan leaves the snapshot, the kept state and the table as they\n     -- were, so the installed bundle still describes them: keep its generation, and\n@@ -1332,6 +1335,9 @@\n     if let some S0 := snapBefore then\n       logD s!\"commit batch={if p.batch.isSome then \"some\" else \"none\"} log_before={S0.l.size} log_after={S.l.size} published={p.batch.isSome}\"\n     if p.batch.isSome then publishPub d S rows\n+    -- Every read admitted after this promise resolves can now pin this bundle\n+    -- or a later one. A batchless plan keeps the already-current generation.\n+    if let some j := cur then j.answer.resolve (renderB j.rt (\u2190 repairReply d j p))\n     worker d k none pend\n   | .refuse r k =>\n     if let some j := cur then j.answer.resolve (renderB j.rt r)\n"
+  },
+  "pre_resolution_gates": [
+    {
+      "gate": "native",
+      "exit": 0,
+      "seconds": 0.661285316105932
+    },
+    {
+      "gate": "regression",
+      "exit": 0,
+      "seconds": 1.3257635477930307
+    },
+    {
+      "gate": "remote",
+      "exit": 0,
+      "seconds": 7.4109342959709466
+    },
+    {
+      "gate": "retry",
+      "exit": 0,
+      "seconds": 0.8193883188068867
+    },
+    {
+      "gate": "crash",
+      "exit": 0,
+      "seconds": 9.93318492686376
+    },
+    {
+      "gate": "limits",
+      "exit": 0,
+      "seconds": 14.982678432948887
+    },
+    {
+      "gate": "hot-remote",
+      "exit": 0,
+      "seconds": 7.2106571407057345
+    },
+    {
+      "gate": "hot-retry",
+      "exit": 0,
+      "seconds": 0.8266220241785049
+    },
+    {
+      "gate": "hot-crash",
+      "exit": 0,
+      "seconds": 9.403850509785116
+    },
+    {
+      "gate": "hot-limits",
+      "exit": 0,
+      "seconds": 15.106073825154454
+    },
+    {
+      "gate": "refresh-rows",
+      "exit": 0,
+      "seconds": 0.8514847331680357
+    },
+    {
+      "gate": "text",
+      "exit": 0,
+      "seconds": 3.433247399982065
+    },
+    {
+      "gate": "tcb",
+      "exit": 0,
+      "seconds": 0.06585793569684029
+    },
+    {
+      "gate": "board",
+      "exit": 0,
+      "seconds": 0.06512434128671885
+    },
+    {
+      "gate": "default",
+      "exit": 0,
+      "seconds": 1.0421840199269354
+    }
+  ],
+  "pre_resolution_source_sha256": {
+    "spec/Mochid.lean": "416a6668c17bd8b31ae5b8eb6ee3848362a4a626ca3ff9757d444087e4ddaf52",
+    "spec/Mochi/Remote/ReadAfterLand.lean": "dd7995fb062536743e474485ee52d7c2478754b8de12ce7211cea4747fabc06a",
+    "tools/remote/read_after_land_test.py": "f4aaa36504e9a377946122b78592aed28f0f7f03cb3aae3d4f23bed18607d0a1",
+    "spec/.lake/build/bin/mochid": "f76cc05b38a57fdc99318d531eccd3431fc79bbfdfa70d98c2a6a52480ea04a1"
+  },
+  "resolution": {
+    "landing": 1078,
+    "concurrent_change": 1076,
+    "flags": [
+      "F1622806",
+      "L1078"
+    ],
+    "refreshed_base": 1081,
+    "merge": "Preserve textnote timestamp comment/metadata phase label, plus ReadAfterLand import and reply after publishPub. No source byte-copy between workspaces.",
+    "proof_scope": "ReadAfterLand module byte-identical to clean matching1073 audit; incoming checkpoint/boot proof additions remain untouched.",
+    "gates": "All15runtime/build/text/TCB/board checks rerun successfully after merge."
+  },
+  "pre_P2_gates": [
+    {
+      "gate": "native",
+      "exit": 0,
+      "seconds": 41.76937128696591
+    },
+    {
+      "gate": "regression",
+      "exit": 0,
+      "seconds": 1.3758537089452147
+    },
+    {
+      "gate": "remote",
+      "exit": 0,
+      "seconds": 7.709937229752541
+    },
+    {
+      "gate": "retry",
+      "exit": 0,
+      "seconds": 0.8707660147920251
+    },
+    {
+      "gate": "crash",
+      "exit": 0,
+      "seconds": 10.426831889431924
+    },
+    {
+      "gate": "limits",
+      "exit": 0,
+      "seconds": 19.839989154133946
+    },
+    {
+      "gate": "hot-remote",
+      "exit": 0,
+      "seconds": 7.800801025703549
+    },
+    {
+      "gate": "hot-retry",
+      "exit": 0,
+      "seconds": 0.9339760318398476
+    },
+    {
+      "gate": "hot-crash",
+      "exit": 0,
+      "seconds": 10.118130842689425
+    },
+    {
+      "gate": "hot-limits",
+      "exit": 0,
+      "seconds": 14.829099155031145
+    },
+    {
+      "gate": "refresh-rows",
+      "exit": 0,
+      "seconds": 0.9665955188684165
+    },
+    {
+      "gate": "text",
+      "exit": 0,
+      "seconds": 3.6023997897282243
+    },
+    {
+      "gate": "tcb",
+      "exit": 0,
+      "seconds": 0.0848791473545134
+    },
+    {
+      "gate": "board",
+      "exit": 0,
+      "seconds": 0.07559134205803275
+    },
+    {
+      "gate": "default",
+      "exit": 0,
+      "seconds": 0.7285800278186798
+    }
+  ],
+  "final_ack": {
+    "resolved_by_1085": [
+      "F1622806",
+      "L1078"
+    ],
+    "remaining": "L1085, stale only from concurrent1082 import Hot.StaleUnseen",
+    "validated_import_head": 1087,
+    "all_15_gates": "PASS",
+    "code_workspace_status": {
+      "ok": true,
+      "workspace": "read-after-land",
+      "base": 1087,
+      "clean": true,
+      "changed": [],
+      "added": [],
+      "removed": [],
+      "base_conflicted": [],
+      "exit": 0
+    },
+    "workspace": "read-after-land-ack",
+    "created_by": "mochi workspace new read-after-land-ack --base head",
+    "base": 1087,
+    "Lean_edits": [],
+    "build_tree": false,
+    "default": "Acknowledge validated dependency update from fresh official head workspace, avoiding unrelated retained build reads; no source copied or re-created."
+  }
+}

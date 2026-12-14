@@ -1,3 +1,5 @@
+import Mochi.Disk.BootLocated
+import Mochi.Disk.BootVerifyText
 import Mochi.Disk.BootTexts
 import Mochi.Remote.ReplanViews
 import Mochi.Remote.ReplanViewsLoaded
@@ -88,6 +90,7 @@ import Mochi.Remote.PlanTab
 import Mochi.Remote.PlanTabI
 import Mochi.Remote.ResolveC
 import Mochi.Remote.ReadLane
+import Mochi.Remote.ReadAfterLand
 import Mochi.Remote.PlanT
 import Mochi.Disk.Mmap
 
@@ -1313,10 +1316,12 @@ partial def worker (d : Daemon) (s : DStateT) (cur : Option Job)
     let t0 ← d.tab.get
     d.tab.set none
     d.snap.set (some S)
-    if let some j := cur then j.answer.resolve (renderB j.rt (← repairReply d j p))
-    -- the line-id table moved to the new snapshot, after the answer (`TabI.step`)
+    -- Finish the bundle before acknowledging. Reads pin `d.pub`, not `d.snap`:
+    -- answering here used to let a completed land disappear from status/log
+    -- until flags extension finished (C27-T-read-after-land).
+    -- The line-id table moves to the new snapshot (`TabI.step`).
     stepTab d t0 S
-    -- bring the flags table up to the new snapshot, after the answer, if no replay is needed (`rowsFor`)
+    -- Bring the flags table up to date if no replay is needed (`rowsFor`).
     let rows ← rowsFor d S false
     -- A batchless plan leaves the snapshot, the kept state and the table as they
     -- were, so the installed bundle still describes them: keep its generation, and
@@ -1332,6 +1337,9 @@ partial def worker (d : Daemon) (s : DStateT) (cur : Option Job)
     if let some S0 := snapBefore then
       logD s!"commit batch={if p.batch.isSome then "some" else "none"} log_before={S0.l.size} log_after={S.l.size} published={p.batch.isSome}"
     if p.batch.isSome then publishPub d S rows
+    -- Every read admitted after this promise resolves can now pin this bundle
+    -- or a later one. A batchless plan keeps the already-current generation.
+    if let some j := cur then j.answer.resolve (renderB j.rt (← repairReply d j p))
     worker d k none pend
   | .refuse r k =>
     if let some j := cur then j.answer.resolve (renderB j.rt r)
@@ -1945,16 +1953,38 @@ def bootArraysFromFiles : IO (Option DStateT) := do
     logD "boot: protocol recovery"
     return none
 
+/-- How many landings a boot will certify flag rows for. Above this the boot
+takes the plain loader and the flags table is built on first use, as it was
+before the rows were shared. The two loaders reach the SAME state --
+`fastBootArraysRows_eq` -- so this chooses only whether the seed is produced,
+never what is loaded. Certifying costs about 8 ms a landing at a thousand
+landings and about 52 ms at seventeen thousand (C27-R-loadedboot-998), so an
+unbounded boot is ten minutes on a Cove-sized store. -/
+def bootRowsMax (args : List String) : Nat := (flagNat args "--boot-rows-max").getD 2000
+
+def landingCount (lb : ByteArray) : Nat :=
+  match Mochi.Impl.readRecords Mochi.Impl.Codec.bytes lb.toList with
+  | (some rs, true) => rs.countP fun r => match r with | .land _ => true | _ => false
+  | _ => 0
+
 /-- The clean boot uses one certified replay for state and rows when hot
 planning needs rows. Every protocol recovery still runs on the worker. -/
-def bootRowsFromFiles (hot : Bool) : IO (Option DStateT × Option Mochi.Remote.BootRowSeed) := do
+def bootRowsFromFiles (hot : Bool) (maxLandings : Nat) : IO (Option DStateT × Option Mochi.Remote.BootRowSeed) := do
   if !hot then return ((← bootArraysFromFiles), none)
   try
     let ob ← IO.FS.readBinFile objFile
     let lb ← IO.FS.readBinFile logFile
+    let n := landingCount lb
+    if n > maxLandings then
+      let t0 ← IO.monoMsNow
+      let initial ← bootArraysFromFiles
+      logD s!"boot rows: not certified at boot: {n} landings above --boot-rows-max {maxLandings}; the flags table is built on first use; wall_ms={(← IO.monoMsNow)-t0}"
+      return (initial, none)
     let dirty ← sys (.read Mochi.Crash.dirtyF)
+    let t0 ← IO.monoMsNow
     let both := Mochi.Remote.fastBootArraysRows ob lb dirty
     logD (if both.isSome then "boot: clean arrays, shared rows" else "boot: protocol recovery")
+    logD s!"boot rows: certified at boot for {n} landings (at or below --boot-rows-max {maxLandings}); wall_ms={(← IO.monoMsNow)-t0}"
     return match both with
       | some (initial, rows) => (some initial, rows)
       | none => (none, none)
@@ -2013,7 +2043,7 @@ def serve (args : List String) : IO UInt32 := do
   let d : Daemon := { repairRefusals, L := limitsOf args, tok := tok, load, snap, jobs, attempts, child, pub, nextGen, rowsAt, rowsM, nextAttempt, pool, running, plan, planMemo, keepMemo, reading, nextId, active, rix, flat, bix, bixg, prov, flags, kept, tab, writeLane }
   let bootStart ← IO.monoMsNow
   let _ ← IO.asTask (prio := .dedicated) do
-    let (initial, rows) ← bootRowsFromFiles d.prov
+    let (initial, rows) ← bootRowsFromFiles d.prov (bootRowsMax args)
     installBootRows d rows
     worker d (initial.getD dInitT) none
   -- boot (recovery) runs on the worker; serve once the first snapshot is published
@@ -2106,8 +2136,8 @@ def footprintPhase (label : String) : IO Unit := do
     let mut peak := 0
     for line in (← IO.FS.readFile "/proc/self/status").splitOn "\n" do
       if line.startsWith "VmHWM:" then peak := ((line.drop 6).trimAscii.toString.takeWhile Char.isDigit).toNat!
-    -- the daemon's own clock: a reader timing these from outside sees only when
-    -- the log was flushed, which is not when the phase ended (C31-G7-ready)
+    -- the daemon's own clock: timing these from outside the process measures
+    -- when the log was flushed, not when the phase ended (C31-G7-ready)
     logD s!"footprint phase {label}: at_ms={← IO.monoMsNow} rss_kB={(← residentBytes).getD 0 / 1024} peak_kB={peak}"
   catch _ => pure ()
 
@@ -2155,10 +2185,10 @@ def bootFootprintArrays : IO (ByteArray × ByteArray) := do
   unless ← recoverFootprint .bootO do throw (IO.userError "the store protocol stopped during recovery")
   return (← IO.FS.readBinFile objFile, ← IO.FS.readBinFile logFile)
 
-/-- Cache proposals are checked against the original whole-file builder before
-use or publication. checkedLocsIx_eq needs no healthy/canonical-prefix premise.
-Hash, framing and length checks only reject obvious misses early. -/
-def footprintIndex (ob lb : ByteArray) : IO
+/-- Cache proposals are compared with the mandatory scan's canonical locator
+and index, sharing its object hashes. bootScanLocated_eq and locatedIndex_eq
+preserve the old builders on all inputs. Stamps are rejection hints only. -/
+def footprintIndex (ob lb : ByteArray) (scanLocs : List (Mochi.Impl.Cli.Hash × Nat × Nat)) : IO
     (List (Mochi.Impl.Cli.Hash × Nat × Nat) × List (Nat × Nat × Nat)) := do
   let t0 ← IO.monoMsNow
   let miss ← IO.mkRef "cache unavailable"
@@ -2191,29 +2221,29 @@ def footprintIndex (ob lb : ByteArray) : IO
     let extended := stamp.objLen != ob.size || stamp.logLen != lb.size
     pure (some (result,extended))
    catch e => reject s!"cache read failed: {e}"
-  let (data,accepted) := Mochi.Disk.checkedMemo (Mochi.Disk.locsIx ob lb) (kept.map (·.1))
+  let (data,accepted) := Mochi.Disk.checkedMemo (Mochi.Disk.locatedIndex ob lb scanLocs) (kept.map (·.1))
   let reason ← if accepted then
       let extended := kept.any (·.2)
       if extended then try save data catch _ => pure ()
-      pure s!"full canonical validation required; {if extended then "extended" else "saved"} proposal matched (exact canonical validation passed)"
+      pure s!"reused: {if extended then "extended" else "saved"} proposal checked against mandatory scan (exact canonical validation passed)"
     else
       try save data catch _ => pure ()
       if kept.isSome then pure "rejected noncanonical cache proposal"
       else miss.get
-  logD s!"boot cache locator/index: rebuilt: {reason}; objects={data.1.length} changes={data.2.length} wall_ms={(← IO.monoMsNow)-t0}"
+  logD s!"boot cache locator/index: {if accepted then reason else "rebuilt: " ++ reason}; objects={data.1.length} changes={data.2.length} wall_ms={(← IO.monoMsNow)-t0}"
   return data
 
 /-- The auxiliary files are canonical mapped tables. They may be rebuilt at
 startup; all durable store changes still go through the WAL machine. -/
-def prepareFootprint (ob lb : ByteArray) : IO Mochi.Disk.RdTables := do
+def prepareFootprint (ob lb : ByteArray) (scanLocs : List (Mochi.Impl.Cli.Hash × Nat × Nat)) : IO Mochi.Disk.RdTables := do
   footprintPhase "before scan"
-  let small ← match Mochi.Foot.bootScan ob lb with
+  let small ← match Mochi.Disk.bootScanLocated ob lb scanLocs with
     | .ok s => pure s
     | .error e => throw (IO.userError e)
   footprintPhase "after scan"
   let dir := ".mochi/footprint"
   IO.FS.createDirAll dir
-  let (locsP, ix) ← footprintIndex ob lb
+  let (locsP, ix) ← footprintIndex ob lb scanLocs
   footprintPhase "after index"
   unless ← Mochi.Disk.replaceTable s!"{dir}/index" (Mochi.Disk.encIx ix) do
     throw (IO.userError "could not write footprint index")
@@ -2270,14 +2300,14 @@ already handle (`KeyLsm.writers_split`). The owners rows and the text-order
 state come from the stamp and are extended over the tail only
 (`ownRowsScan_split`, `monoState_split`). Anything that does not match, or a
 tail longer than `footDeltaMax`, answers `none`: the caller rebuilds. -/
-def reuseFootprint (ob lb : ByteArray) : IO (Option Mochi.Disk.RdTables) := do
+def reuseFootprint (ob lb : ByteArray) (scanLocs : List (Mochi.Impl.Cli.Hash × Nat × Nat)) : IO (Option Mochi.Disk.RdTables) := do
   let dir := ".mochi/footprint"
   try
     let raw ← IO.FS.readBinFile s!"{dir}/stamp"
     let some st := Mochi.Disk.stampB.decode raw | return none
     unless st.covers (fun b => (logHash b).toNat) ob lb do return none
     footprintPhase "stamp checked"
-    let small ← match Mochi.Foot.bootScan ob lb with
+    let small ← match Mochi.Disk.bootScanLocated ob lb scanLocs with
       | .ok s => pure s
       | .error e => throw (IO.userError e)
     footprintPhase "after scan"
@@ -2286,7 +2316,7 @@ def reuseFootprint (ob lb : ByteArray) : IO (Option Mochi.Disk.RdTables) := do
     if order.length - st.base > footDeltaMax then
       logD s!"footprint tables: {order.length - st.base} changes past their base, over {footDeltaMax}; rebuilding"
       return none
-    let (locs, ix) ← footprintIndex ob lb
+    let (locs, ix) ← footprintIndex ob lb scanLocs
     unless (logHash (Mochi.Disk.encIx (ix.take st.base))).toNat == st.ixH do
       logD "footprint tables: the index's covered entries are not the stamped ones; rebuilding"
       return none
@@ -2316,11 +2346,12 @@ def reuseFootprint (ob lb : ByteArray) : IO (Option Mochi.Disk.RdTables) := do
 /-- The tables for this boot: the stamped ones when they still describe these
 files, else written again. -/
 def footprintTables (ob lb : ByteArray) : IO Mochi.Disk.RdTables := do
-  match ← reuseFootprint ob lb with
+  let scanLocs := Mochi.Disk.locatedFrames ob
+  match ← reuseFootprint ob lb scanLocs with
   | some D =>
     logD s!"footprint tables: kept the stamped base of {D.base} change(s), {D.small.storeOrder.size - D.base} in the delta"
     return D
-  | none => prepareFootprint ob lb
+  | none => prepareFootprint ob lb scanLocs
 
 /-- The text index contains checked spans of the immutable object prefix.
 Only one decoded object and its numeric rows are live while it is written. -/
@@ -2374,6 +2405,19 @@ def prepareFootTexts (D : Mochi.Disk.RdTables) (ob lb : ByteArray) : IO (Option 
       Mochi.Disk.appendTextRows raw stamp.count (stamp.sorted,stamp.prev) rows else raw
     pure (some (out,extended))
    catch e => reject s!"cache read failed: {e}"
+  -- Exact streaming verification checks one object's numeric chunk at a time.
+  -- verifyTextBytes_sound certifies the whole original encIx and recomputes
+  -- count/sorted/prev without constructing or writing a replacement table.
+  if let some (raw,extended) := kept then
+    if let some (count,scan) := Mochi.Disk.verifyTextBytes raw
+        (Mochi.Disk.checkedTextSpans D) D.small.storeOrder.toList then
+      if extended then
+        unless ← Mochi.Disk.replaceTable path raw do
+          logD s!"boot cache text index: rebuilt: verified extension write failed; unavailable wall_ms={(← IO.monoMsNow)-t0}"
+          return none
+      save raw count scan
+      logD s!"boot cache text index: reused: {if extended then "extended" else "saved"} proposal checked in place (exact canonical validation passed); texts={count/3} wall_ms={(← IO.monoMsNow)-t0}"
+      return some (← Mochi.Disk.Mmap.open path)
   -- Hashes do not establish canonicality. Run the unchanged streaming builder
   -- once and compare exact bytes before accepting any proposal. One object's
   -- decoded rows are live at a time; do not materialize textSpanRows here.

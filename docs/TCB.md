@@ -35,6 +35,15 @@ complete ordered declaration reads for arbitrary inputs. `reads_eq_marks` is
 installed before the current caller is compiled. There is no additional trusted
 entry, invariant, cache lifetime, or admission change.
 
+P4 preparation uses `Hot/P4Array.lean` to compare file line IDs and byte arrays
+without converting both file bodies into byte lists. `sameLines_eq`, `same_eq`,
+`compareLines_eq`, `step_eq`, `rebase_eq` and `run_eq` preserve the complete
+existing results for arbitrary inputs. The delayed original renderings for
+differing files reuse cached array lines, so each graph is flattened once.
+Two compiler equalities activate both the
+prepared-tree and ordinary landing callers before they compile. These proofs
+use only the standard axioms; there is no new trusted entry or state premise.
+
 ## The files
 
 Every file below is trusted: unverified code that ships, the crash model's
@@ -352,7 +361,7 @@ forge page). `tools/remote/inetd.py` is a test harness, not shipped.
 
 | Function | What it does |
 | --- | --- |
-| `worker` | Interprets the proved daemon machine `Remote.dNext` with `mk = Remote.planOn` on one thread. `call` → `sys`; `emit`/`recv` → continue; `wait` → take the next landing job from the queue, set `planning` (start time, resident memory), compute the next state (which computes the plan) on its own task, then clear `planning`. For a landing (`planSnapT` names its state) the plan is computed in a forked child under its own caps (below) and the machine is stepped with it as a constant planner (`waitStep_const`); `--plan-in-process` plans in the daemon as before. If that took longer than `landHardMs`, it answers "not landed" and stays at the waiting state, which is the machine without that step. `publish S` → set the snapshot reference; `deliver p S` → `performAll p.server`, set the snapshot, answer the job with `Http.render`; `refuse r` → answer the job with `r`; `done` → answer, exit 1 (systemd restarts; boot recovers). It never chooses when to reply: replies come from `deliver`, after `ack` for a batch (`daemon_acked`). |
+| `worker` | Interprets the proved daemon machine `Remote.dNext` with `mk = Remote.planOn` on one thread. `call` → `sys`; `emit`/`recv` → continue; `wait` → take the next landing job from the queue, set `planning` (start time, resident memory), compute the next state (which computes the plan) on its own task, then clear `planning`. For a landing (`planSnapT` names its state) the plan is computed in a forked child under its own caps (below) and the machine is stepped with it as a constant planner (`waitStep_const`); `--plan-in-process` plans in the daemon as before. If that took longer than `landHardMs`, it answers "not landed" and stays at the waiting state, which is the machine without that step. `publish S` → set the snapshot reference; `deliver p S` → `performAll p.server`, set the snapshot, finish the line/flags tables, publish the complete read bundle, then answer the job with `Http.render`; `refuse r` → answer the job with `r`; `done` → answer, exit 1 (systemd restarts; boot recovers). It never chooses when to reply: replies come from `deliver`, after `ack` for a batch (`daemon_acked`). |
 | `handle` | One connection. Reads the head with `recvBy` (by `headMs`, at most `headBytes`), `Http.parseHead`, `checkHead` (411/401/413 before any body byte), `admit` (503 when the class is full), then reads exactly `Content-Length` body bytes by a deadline (`bodyGraceMs` + length / `bodyRate`). `Http.route`/`reqOf`, then `Remote.TextGate.refusalB` checks supplied land/resolve source bytes before queueing or planning; an accepted agent request on the landing route goes to the worker's queue and waits for its answer; anything else is `serveRead`. |
 | `serveRead` | Takes the current snapshot, computes `Http.render rt (planOn now req S).reply` on its own task, answers it, or `503` at `readSoftMs`. The read slot is held until the computation ends. |
 | `watchdog` | Every 100 ms. A landing still being planned in the daemon (in-process: `--plan-in-process`, or no child could be forked) past `landHardMs`, or whose resident memory grew by more than `landMemBytes` (Linux `/proc/self/statm`; none on macOS), is answered "not landed", and the daemon exits 75. Such a landing has had no system call of its own: the cap applies only while `planning` is set, before the machine is stepped on the plan. A read running past `readHardMs` also makes it exit 75. A stop is a crash for T10 (`daemon_run`), so acknowledged landings survive and the restart rebuilds the cache (`daemon_snaps`, `restart_extends`; checked by `daemon_crash_test.sh`). |
@@ -2365,6 +2374,12 @@ checks, including nonempty dropped results. Opaque IO references retain
 inputs across phase clocks. `contextNs` stores the complete context before
 the ending nanosecond clock; a linked-call check verifies clock order and
 the shipping reply's sparse-check call. These remain nonshipping diagnostics.
+The P4 continuation follows the current `guardedU` planner, retains both
+preflight and memo inputs across the clocks, and compares complete old/new
+P4 results. Its independent original comparator is not a compiler-rewrite
+target. The matrix includes actual contested-proof replacement, arbitrary
+bytes/IDs and malformed/missing path and text inputs; native call checks
+cover both P4 callers and the existing byte-array equality primitive.
 
 
 `@[csimp]` lemmas (`LSnap.apply_eq_applyF`, `FState.submit_eq_submitF`,
@@ -2579,15 +2594,31 @@ C31-G7 restart caches propose locator/index rows and text-index bytes from
 `.mochi/footprint`. Lengths, prefix/payload hashes and checksum-framed metadata
 reject obvious stale, truncated, corrupt or incomplete proposals early; they
 do **not** establish semantic canonicality or prove the conditional memo
-lemmas' healthy/canonical-prefix premises. Boot therefore computes the original
-whole-file `locsIx` and compares the entire proposed pair before using it or
-publishing an extension. The text path runs the original bounded-memory
-streaming builder, compares the complete proposed bytes, and recomputes the
-count/sorted/prev state from the stream. A mismatch selects the canonical
-rebuild and replaces the auxiliary cache; no unvalidated proposal reaches the
+lemmas' healthy/canonical-prefix premises. `locatedFrames_eq` constructs the
+canonical locator once; `bootScanLocated_eq` shares those freshly computed hashes
+with the mandatory collision-checking store scan. `locatedIndex_eq` identifies
+the resulting pair with the original `locsIx`, so comparing a saved proposal
+needs no second SHA pass over the objects. On a text-cache hit,
+`verifyTextBytes_sound` checks exact numeric chunks in place, one object's numeric rows
+at a time, and certifies the entire original `encIx (textSpanRows D)` plus the
+recomputed count/sorted/prev state. A hit never constructs or writes a complete
+replacement text table. `checkedTextBytes_eq` proves unconditional selection of
+the original bytes. A mismatch runs the original bounded-memory streaming
+builder and replaces the auxiliary cache; no unvalidated proposal reaches the
 mapped reader. A failed text build returns no text table and uses the original
-reader fallback. Store errors still fail the existing `bootScan` check
-(`bootScan_sim` preserves the original load success/error behavior).
+reader fallback. Store errors still have exactly the existing `bootScan` behavior.
+No checksum collision, prefix identity or cache-provenance premise is added.
+
+`checkedTextSpansDirect_eq` and its compiler equality remove the redundant
+full-object decode and temporary text-payload copies during that validation.
+`spanNB_values`, `cobj_texts_head` and `decodeTextSpans_values` relate the numeric
+span parser to the existing object decoder, including its final byte offset.
+`decodeTextSpans_rows` relates those same positions to the original R2 parser;
+its proved bounds identify relative payload slices with absolute object-file
+slices. Thus every malformed input and noncanonical encoding preserves the old
+accept/reject and exact row values. This is an unconditional equality, not a
+premise that a stamp or hash claims to discharge. The old definition and
+statements remain unchanged; no new trusted primitive is used.
 
 `checkedMemo_eq`, `checkedLocsIx_eq` and `checkedTextIndex_eq` make selection
 unconditionally equal to the original builders; `checkedMemo_hit` proves an
@@ -2596,9 +2627,10 @@ provenance, prefix identity, or collision freedom. `locsIxMemo_eq` and
 `textIndexMemo_eq` remain unchanged conditional optimization lemmas, rather than
 an unchecked boot certificate. The text stream's faithful filesystem writes
 and reads remain the original I/O-shell obligation. Its row and count bounds
-are checked as in the original builder. Exact validation repeats the original
-expensive work on warm boots; this is a safety correction, not a retained
-claim of the previous memo-only boot speedup.
+are checked as in the original builder. Warm boots still perform the mandatory
+store scan and exact row verification; the duplicate object hashing and the
+replacement text-table build are removed. The earlier unchecked memo-only
+speed measurements remain withdrawn.
 
 `prefixFold_eq` and `logHashPrefix_eq` preserve the old prefix hash while
 folding without copying the object prefix. Atomic publication, store locking,
@@ -2614,3 +2646,23 @@ for arbitrary arrays and tables. The text and raw-object closures retain only
 the fields they read (`mappedTextFields_eq`, `rawObjectFields_eq`), releasing
 construction-only boot metadata. There is no new trusted function or premise.
 
+
+### C27-T-read-after-land: publish before acknowledgement
+
+The loaded worker now calls `publishPub` before resolving the landing's
+answer promise. Previously it resolved the promise before `stepTab` and
+`rowsFor`; reads pinning `d.pub` during that work could see the preceding
+generation after a successful landing. Batchless deliveries retain their
+already-current bundle and generation. The mapped worker already publishes
+before answering. WAL calls, durable acknowledgements, plans and response
+bytes are unchanged.
+
+`Remote.ReadAfterLand.read_after_commit` identifies the following read's
+advanced generation in the existing serial specification,
+`deliver_after_commit` identifies the old machine's delivered snapshot, and
+`cli_after_commit_eq` retains the reference renderer on that snapshot.
+These use only the standard axioms. Actual `IO.Ref` publication followed by
+`IO.Promise.resolve` remains trusted shell sequencing, exercised by
+`tools/remote/read_after_land_test.py`: a FIFO blocks the existing flags-cache
+write, so an early acknowledgement fails deterministically on the old binary.
+The test releases the writer and checks immediate reads without retries.

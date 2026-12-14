@@ -40,7 +40,7 @@ LABELS = {
     'Mochi_Remote_ReplanMemo_actsPlan': 'Package append batch',
     'Mochi_Remote_TreeGuardMemo_guard': 'Pre-WAL tree and repair guards',
     'Mochi_Remote_ReplanViews_encode': 'Encode plan and retained memo packet',
-    ROOT: 'Callback conversion/release remainder',
+    ROOT: 'Callback orchestration/release outside the probed phases',
     'Mochi_Remote_ReplanViews_guarded': 'Other core orchestration/release',
 }
 # These scopes are deliberately inclusive categories: their helpers do not add
@@ -82,6 +82,9 @@ def main():
     child = root['pid']
     assert not [s for s in enter.values() if s['pid'] == child], 'unclosed child scopes'
     own = [s for s in scopes if s['pid'] == child]
+    assert all(s['enter'].get('tid') == root['enter'].get('tid') and
+               s['leave'].get('tid') == root['leave'].get('tid') for s in own), \
+        'cross-thread callback requires separate counter accounting'
     coalesced = []
     # Tail calls share a machine return stop. Python invokes its breakpoint
     # callbacks consecutively while the inferior remains stopped; their observed
@@ -99,10 +102,21 @@ def main():
     checked = next(s for s in own if s['name'] == 'Mochi_Remote_ReplanPrepared_landChecked___redArg')
     land = next(s for s in own if s['name'] == 'Mochi_Remote_ReplanDelta_landWith')
     retry = (land['end'], checked['end'])
+    # The field reader is invoked by lean_apply_3. Dispatch/return work can
+    # continue after the exported reader returns, before the undecided reader
+    # enters. This exact interval belongs to field preparation, not an unnamed
+    # callback bucket. The generated runLand C has only that dispatch between
+    # these two calls. Keep both the native body and its enclosing interval.
+    field = next(s for s in own if s['name'] == 'Mochi_Remote_TreeScene_fieldStatus')
+    undecided = next(s for s in own if s['name'] == 'Mochi_Remote_TreeScene_undecided'
+                     and s['begin'] >= field['end'])
+    fields = (field['begin'], undecided['begin'])
 
     def category(t):
         if retry[0] <= t < retry[1]:
             return 'Validate that a retry recognizes the candidate'
+        if fields[0] <= t < fields[1]:
+            return 'Workspace field reader (body and dispatch interval)'
         active = sorted((s for s in own if s['begin'] <= t < s['end']),
                         key=lambda s: (s['begin'], -s['end']))
         atomic = [s for s in active if s['name'] in ATOMIC]
@@ -125,6 +139,8 @@ def main():
             if field in ea and field in eb:
                 totals[label][field] += eb[field]-ea[field]
     assert sum(x['wall_ns'] for x in totals.values()) == root['end']-root['begin']
+    for field in ('cpu_ns', 'task_run_ns', 'runqueue_wait_ns'):
+        assert sum(x[field] for x in totals.values()) == root['leave'][field]-root['enter'][field], field
     assert 'Unclassified' not in totals
     leaves = collections.defaultdict(collections.Counter)
     if args.perf_script:

@@ -1,0 +1,13 @@
+[
+ {
+  "id": "C27-S4-P0-head-build-repair",
+  "group": "C27",
+  "owner": "codex-s4p3",
+  "state": "done",
+  "crit": true,
+  "title": "Verify fresh-head daemon build after unlanded CompactOnce import",
+  "detail": "Urgent lead request supersedes Cove comparison. Fresh workspace s4p0-build-fresh at1073. Change1061 already removed unlanded CompactOnce import; validate only fresh tracked sources, explicitly build mochi/mochid/mogi and run five suites (remote in both transports, retry, daemon_crash60, limits, agent_workflow), plus mapped daemon coverage. No default switch. Existing timed Cove runs stopped; partial artifacts retained. No Lean source copied from old workspaces. Fresh head1075 native/all-module build1324jobs passes; binaries identical to1073 (only unwired CkptClone changed). The reduced-fixture inetd invocation was excluded. Actual full-root inetd has no failure lines; independent upgrade prints PASS but exits143 due set-e cleanup wait. Correct its cleanup and make remote_test propagate nested upgrade/mirror failures instead of masking them with sed. No Lean changes. All five main suites and four mapped-hot suites pass; actual remote mapped snapshotU still refuses disjoint conflict-base landing and is handed back to tests separately.",
+  "done_when": "Fresh current-head native build and all five suites pass; land verification receipt from head and report import-fix change and verification change.",
+  "evidence": "Build fix1061. Fresh1073/1075 all-module/native builds1315/1324jobs pass; exact same daemon SHA d96688f5ce0747a366969ec5a8c29ee1a916fecf3a5dfc54bbeb5ef1fb4e07ee. Five required suites PASS; four mapped-hot suites PASS; inetd/upgrade/mirror PASS after shell gate fixes; two forced-helper-failure fixtures refuse correctly. Text0, TCB80/98. No Lean changes. Report coord/C27-S4-P0-head-build-repair.md and results JSON. Actual mapped snapshotU remains separate blocker, owner handoff recorded."
+ }
+]
