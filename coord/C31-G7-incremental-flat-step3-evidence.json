@@ -1,0 +1,922 @@
+{
+  "state": "gates_complete",
+  "source_base": 1234,
+  "workspace": "flat-incremental-p5",
+  "baseline_binary": "/tmp/flat-incremental-final1228-bin/mochid",
+  "baseline_sha256": "7133fb03f10665de3f7fba7ab86cd3a6ad809fbba436f26543a685ec14a62bab",
+  "candidate_binary": "/tmp/flat-incremental-ranks-bin/mochid",
+  "candidate_sha256": "9d0c0f45be7f37433f42f4929a22d5026f9a49b546209543e6dd7a0e328f71d9",
+  "mode": "loaded, certifying replay; no mapped-memory claim",
+  "store_counts": {
+    "production": 1151,
+    "cove": 16894
+  },
+  "runs": {
+    "production-control-a": {
+      "binary": "/tmp/flat-incremental-final1228-bin/mochid",
+      "binary_sha256": "7133fb03f10665de3f7fba7ab86cd3a6ad809fbba436f26543a685ec14a62bab",
+      "args": [
+        "/tmp/flat-incremental-final1228-bin/mochid",
+        "serve",
+        "--hot",
+        "--port",
+        "46735",
+        "--plan-pool",
+        "1",
+        "--boot-rows-max",
+        "1000000",
+        "--no-mapped"
+      ],
+      "before_sha256": {
+        "objects": "bc6348f90b978600b07e04d0fea93bbe567c15ed99593ae1d534ce92a83099de",
+        "log": "9a9d7978227c423d8653aeb36180e6ea7b1ed0e3c37345d182617ef8aa807e68"
+      },
+      "loadavg": [
+        "6.17",
+        "5.99",
+        "5.44"
+      ],
+      "boot_s": 35.314156122971326,
+      "at_ready": {
+        "cpu_s": 35.19,
+        "kib": {
+          "VmHWM": 5787692,
+          "VmRSS": 5401420,
+          "RssAnon": 5391464,
+          "RssFile": 9956
+        }
+      },
+      "request_s": 7.130290612112731,
+      "reply": {
+        "status": 200,
+        "headers": [
+          [
+            "Content-Type",
+            "application/octet-stream"
+          ],
+          [
+            "Content-Length",
+            "55786"
+          ],
+          [
+            "Cache-Control",
+            "no-store"
+          ],
+          [
+            "Connection",
+            "close"
+          ]
+        ],
+        "bytes": 55786,
+        "sha256": "edd70f43b6feeffa939a5e1d793a4179f05c0fb35b0c110aa4f2c72ee0433e41"
+      },
+      "after_reply": {
+        "cpu_s": 36.49,
+        "kib": {
+          "VmHWM": 5787692,
+          "VmRSS": 5409980,
+          "RssAnon": 5399864,
+          "RssFile": 10116
+        }
+      },
+      "ok": true,
+      "at_stop": {
+        "cpu_s": 36.49,
+        "kib": {
+          "VmHWM": 5787692,
+          "VmRSS": 5409980,
+          "RssAnon": 5399864,
+          "RssFile": 10116
+        }
+      },
+      "elapsed_s": 42.47690912196413,
+      "after_sha256": {
+        "objects": "bc6348f90b978600b07e04d0fea93bbe567c15ed99593ae1d534ce92a83099de",
+        "log": "9a9d7978227c423d8653aeb36180e6ea7b1ed0e3c37345d182617ef8aa807e68"
+      },
+      "store_unchanged": true,
+      "artifacts": "/tmp/flat-incremental-ranks1234-production-control-a",
+      "saved_flags_sha256": "faa3d61b99b6431925d65d5161e1635bd8c1f2ba189ce316f716b4c54d31216a",
+      "flags_lines": [
+        "mochid: boot rows: certified at boot for 1151 landings (at or below --boot-rows-max 1000000); wall_ms=32690",
+        "mochid: flags table: shared boot replay for 1151 landings (193 flagged)"
+      ],
+      "first_flags_ms": null
+    },
+    "production-new-a": {
+      "binary": "/tmp/flat-incremental-ranks-bin/mochid",
+      "binary_sha256": "9d0c0f45be7f37433f42f4929a22d5026f9a49b546209543e6dd7a0e328f71d9",
+      "args": [
+        "/tmp/flat-incremental-ranks-bin/mochid",
+        "serve",
+        "--hot",
+        "--port",
+        "43223",
+        "--plan-pool",
+        "1",
+        "--boot-rows-max",
+        "1000000",
+        "--no-mapped"
+      ],
+      "before_sha256": {
+        "objects": "bc6348f90b978600b07e04d0fea93bbe567c15ed99593ae1d534ce92a83099de",
+        "log": "9a9d7978227c423d8653aeb36180e6ea7b1ed0e3c37345d182617ef8aa807e68"
+      },
+      "loadavg": [
+        "5.30",
+        "5.80",
+        "5.40"
+      ],
+      "boot_s": 35.921762770973146,
+      "at_ready": {
+        "cpu_s": 35.81,
+        "kib": {
+          "VmHWM": 5734124,
+          "VmRSS": 5400324,
+          "RssAnon": 5389956,
+          "RssFile": 10368
+        }
+      },
+      "request_s": 9.648518227040768,
+      "reply": {
+        "status": 200,
+        "headers": [
+          [
+            "Content-Type",
+            "application/octet-stream"
+          ],
+          [
+            "Content-Length",
+            "55786"
+          ],
+          [
+            "Cache-Control",
+            "no-store"
+          ],
+          [
+            "Connection",
+            "close"
+          ]
+        ],
+        "bytes": 55786,
+        "sha256": "edd70f43b6feeffa939a5e1d793a4179f05c0fb35b0c110aa4f2c72ee0433e41"
+      },
+      "after_reply": {
+        "cpu_s": 37.77,
+        "kib": {
+          "VmHWM": 5734124,
+          "VmRSS": 5412352,
+          "RssAnon": 5401776,
+          "RssFile": 10576
+        }
+      },
+      "ok": true,
+      "at_stop": {
+        "cpu_s": 37.77,
+        "kib": {
+          "VmHWM": 5734124,
+          "VmRSS": 5412352,
+          "RssAnon": 5401776,
+          "RssFile": 10576
+        }
+      },
+      "elapsed_s": 45.602958709932864,
+      "after_sha256": {
+        "objects": "bc6348f90b978600b07e04d0fea93bbe567c15ed99593ae1d534ce92a83099de",
+        "log": "9a9d7978227c423d8653aeb36180e6ea7b1ed0e3c37345d182617ef8aa807e68"
+      },
+      "store_unchanged": true,
+      "artifacts": "/tmp/flat-incremental-ranks1234-production-new-a",
+      "saved_flags_sha256": "faa3d61b99b6431925d65d5161e1635bd8c1f2ba189ce316f716b4c54d31216a",
+      "flags_lines": [
+        "mochid: boot rows: certified at boot for 1151 landings (at or below --boot-rows-max 1000000); wall_ms=32959",
+        "mochid: flags table: shared boot replay for 1151 landings (193 flagged)"
+      ],
+      "first_flags_ms": null
+    },
+    "production-new-b": {
+      "binary": "/tmp/flat-incremental-ranks-bin/mochid",
+      "binary_sha256": "9d0c0f45be7f37433f42f4929a22d5026f9a49b546209543e6dd7a0e328f71d9",
+      "args": [
+        "/tmp/flat-incremental-ranks-bin/mochid",
+        "serve",
+        "--hot",
+        "--port",
+        "39359",
+        "--plan-pool",
+        "1",
+        "--boot-rows-max",
+        "1000000",
+        "--no-mapped"
+      ],
+      "before_sha256": {
+        "objects": "bc6348f90b978600b07e04d0fea93bbe567c15ed99593ae1d534ce92a83099de",
+        "log": "9a9d7978227c423d8653aeb36180e6ea7b1ed0e3c37345d182617ef8aa807e68"
+      },
+      "loadavg": [
+        "6.66",
+        "6.04",
+        "5.50"
+      ],
+      "boot_s": 41.07449062587693,
+      "at_ready": {
+        "cpu_s": 40.9,
+        "kib": {
+          "VmHWM": 5787244,
+          "VmRSS": 5402024,
+          "RssAnon": 5391896,
+          "RssFile": 10128
+        }
+      },
+      "request_s": 9.477963919285685,
+      "reply": {
+        "status": 200,
+        "headers": [
+          [
+            "Content-Type",
+            "application/octet-stream"
+          ],
+          [
+            "Content-Length",
+            "55786"
+          ],
+          [
+            "Cache-Control",
+            "no-store"
+          ],
+          [
+            "Connection",
+            "close"
+          ]
+        ],
+        "bytes": 55786,
+        "sha256": "edd70f43b6feeffa939a5e1d793a4179f05c0fb35b0c110aa4f2c72ee0433e41"
+      },
+      "after_reply": {
+        "cpu_s": 42.81,
+        "kib": {
+          "VmHWM": 5787244,
+          "VmRSS": 5412928,
+          "RssAnon": 5402608,
+          "RssFile": 10320
+        }
+      },
+      "ok": true,
+      "at_stop": {
+        "cpu_s": 42.81,
+        "kib": {
+          "VmHWM": 5787244,
+          "VmRSS": 5412928,
+          "RssAnon": 5402608,
+          "RssFile": 10320
+        }
+      },
+      "elapsed_s": 50.58524276316166,
+      "after_sha256": {
+        "objects": "bc6348f90b978600b07e04d0fea93bbe567c15ed99593ae1d534ce92a83099de",
+        "log": "9a9d7978227c423d8653aeb36180e6ea7b1ed0e3c37345d182617ef8aa807e68"
+      },
+      "store_unchanged": true,
+      "artifacts": "/tmp/flat-incremental-ranks1234-production-new-b",
+      "saved_flags_sha256": "faa3d61b99b6431925d65d5161e1635bd8c1f2ba189ce316f716b4c54d31216a",
+      "flags_lines": [
+        "mochid: boot rows: certified at boot for 1151 landings (at or below --boot-rows-max 1000000); wall_ms=38069",
+        "mochid: flags table: shared boot replay for 1151 landings (193 flagged)"
+      ],
+      "first_flags_ms": null
+    },
+    "production-control-b": {
+      "binary": "/tmp/flat-incremental-final1228-bin/mochid",
+      "binary_sha256": "7133fb03f10665de3f7fba7ab86cd3a6ad809fbba436f26543a685ec14a62bab",
+      "args": [
+        "/tmp/flat-incremental-final1228-bin/mochid",
+        "serve",
+        "--hot",
+        "--port",
+        "43945",
+        "--plan-pool",
+        "1",
+        "--boot-rows-max",
+        "1000000",
+        "--no-mapped"
+      ],
+      "before_sha256": {
+        "objects": "bc6348f90b978600b07e04d0fea93bbe567c15ed99593ae1d534ce92a83099de",
+        "log": "9a9d7978227c423d8653aeb36180e6ea7b1ed0e3c37345d182617ef8aa807e68"
+      },
+      "loadavg": [
+        "7.79",
+        "6.43",
+        "5.66"
+      ],
+      "boot_s": 47.20723606599495,
+      "at_ready": {
+        "cpu_s": 47.04,
+        "kib": {
+          "VmHWM": 5791720,
+          "VmRSS": 5405736,
+          "RssAnon": 5395572,
+          "RssFile": 10164
+        }
+      },
+      "request_s": 8.394950401037931,
+      "reply": {
+        "status": 200,
+        "headers": [
+          [
+            "Content-Type",
+            "application/octet-stream"
+          ],
+          [
+            "Content-Length",
+            "55786"
+          ],
+          [
+            "Cache-Control",
+            "no-store"
+          ],
+          [
+            "Connection",
+            "close"
+          ]
+        ],
+        "bytes": 55786,
+        "sha256": "edd70f43b6feeffa939a5e1d793a4179f05c0fb35b0c110aa4f2c72ee0433e41"
+      },
+      "after_reply": {
+        "cpu_s": 48.7,
+        "kib": {
+          "VmHWM": 5791720,
+          "VmRSS": 5415724,
+          "RssAnon": 5405400,
+          "RssFile": 10324
+        }
+      },
+      "ok": true,
+      "at_stop": {
+        "cpu_s": 48.7,
+        "kib": {
+          "VmHWM": 5791720,
+          "VmRSS": 5415724,
+          "RssAnon": 5405400,
+          "RssFile": 10324
+        }
+      },
+      "elapsed_s": 55.63492936221883,
+      "after_sha256": {
+        "objects": "bc6348f90b978600b07e04d0fea93bbe567c15ed99593ae1d534ce92a83099de",
+        "log": "9a9d7978227c423d8653aeb36180e6ea7b1ed0e3c37345d182617ef8aa807e68"
+      },
+      "store_unchanged": true,
+      "artifacts": "/tmp/flat-incremental-ranks1234-production-control-b",
+      "saved_flags_sha256": "faa3d61b99b6431925d65d5161e1635bd8c1f2ba189ce316f716b4c54d31216a",
+      "flags_lines": [
+        "mochid: boot rows: certified at boot for 1151 landings (at or below --boot-rows-max 1000000); wall_ms=43762",
+        "mochid: flags table: shared boot replay for 1151 landings (193 flagged)"
+      ],
+      "first_flags_ms": null
+    },
+    "cove-control": {
+      "binary": "/tmp/flat-incremental-final1228-bin/mochid",
+      "binary_sha256": "7133fb03f10665de3f7fba7ab86cd3a6ad809fbba436f26543a685ec14a62bab",
+      "args": [
+        "/tmp/flat-incremental-final1228-bin/mochid",
+        "serve",
+        "--hot",
+        "--port",
+        "41333",
+        "--plan-pool",
+        "1",
+        "--boot-rows-max",
+        "0",
+        "--no-mapped"
+      ],
+      "before_sha256": {
+        "objects": "0f227d7a3e94678fbb65f64092b2173c85fe06fe2a1345591be9daadcd816fb5",
+        "log": "5f5a6580c547aec826ca5e8465cf887a0541463e8eea434f270f68031c3f7abf"
+      },
+      "loadavg": [
+        "7.41",
+        "6.57",
+        "5.76"
+      ],
+      "boot_s": 44.57728024898097,
+      "at_ready": {
+        "cpu_s": 44.42,
+        "kib": {
+          "VmHWM": 4793668,
+          "VmRSS": 4414872,
+          "RssAnon": 4404892,
+          "RssFile": 9980
+        }
+      },
+      "request_s": 133.3825164618902,
+      "reply": {
+        "status": 200,
+        "headers": [
+          [
+            "Content-Type",
+            "application/octet-stream"
+          ],
+          [
+            "Content-Length",
+            "49"
+          ],
+          [
+            "Cache-Control",
+            "no-store"
+          ],
+          [
+            "Connection",
+            "close"
+          ]
+        ],
+        "bytes": 49,
+        "sha256": "511fa344eadc3603f5ca74b3836f0603f1cedc15ce01353ef3be1c290b16dc99"
+      },
+      "after_reply": {
+        "cpu_s": 170.09,
+        "kib": {
+          "VmHWM": 9684880,
+          "VmRSS": 6653708,
+          "RssAnon": 6643664,
+          "RssFile": 10044
+        }
+      },
+      "ok": true,
+      "at_stop": {
+        "cpu_s": 170.09,
+        "kib": {
+          "VmHWM": 9684880,
+          "VmRSS": 6617932,
+          "RssAnon": 6607888,
+          "RssFile": 10044
+        }
+      },
+      "elapsed_s": 178.124919610098,
+      "after_sha256": {
+        "objects": "0f227d7a3e94678fbb65f64092b2173c85fe06fe2a1345591be9daadcd816fb5",
+        "log": "5f5a6580c547aec826ca5e8465cf887a0541463e8eea434f270f68031c3f7abf"
+      },
+      "store_unchanged": true,
+      "artifacts": "/tmp/flat-incremental-ranks1234-cove-control",
+      "saved_flags_sha256": "9ac31a03bcbe84e030d0c193d2272f4c372eeb1907bb021b6dc8085ee8333c99",
+      "flags_lines": [
+        "mochid: boot rows: not certified at boot: 16894 landings above --boot-rows-max 0; the flags table is built on first use; wall_ms=41098",
+        "mochid: flags table: loaded to 16894 landings (0 flagged) ms=123292 rss_start_mb=4311 rss_mb=6512"
+      ],
+      "first_flags_ms": 123292
+    },
+    "cove-new": {
+      "binary": "/tmp/flat-incremental-ranks-bin/mochid",
+      "binary_sha256": "9d0c0f45be7f37433f42f4929a22d5026f9a49b546209543e6dd7a0e328f71d9",
+      "args": [
+        "/tmp/flat-incremental-ranks-bin/mochid",
+        "serve",
+        "--hot",
+        "--port",
+        "40521",
+        "--plan-pool",
+        "1",
+        "--boot-rows-max",
+        "0",
+        "--no-mapped"
+      ],
+      "before_sha256": {
+        "objects": "0f227d7a3e94678fbb65f64092b2173c85fe06fe2a1345591be9daadcd816fb5",
+        "log": "5f5a6580c547aec826ca5e8465cf887a0541463e8eea434f270f68031c3f7abf"
+      },
+      "loadavg": [
+        "6.18",
+        "6.49",
+        "5.88"
+      ],
+      "boot_s": 40.13265035208315,
+      "at_ready": {
+        "cpu_s": 39.99,
+        "kib": {
+          "VmHWM": 4793596,
+          "VmRSS": 4414516,
+          "RssAnon": 4404368,
+          "RssFile": 10148
+        }
+      },
+      "request_s": 125.60686687612906,
+      "reply": {
+        "status": 200,
+        "headers": [
+          [
+            "Content-Type",
+            "application/octet-stream"
+          ],
+          [
+            "Content-Length",
+            "49"
+          ],
+          [
+            "Cache-Control",
+            "no-store"
+          ],
+          [
+            "Connection",
+            "close"
+          ]
+        ],
+        "bytes": 49,
+        "sha256": "511fa344eadc3603f5ca74b3836f0603f1cedc15ce01353ef3be1c290b16dc99"
+      },
+      "after_reply": {
+        "cpu_s": 157.87,
+        "kib": {
+          "VmHWM": 9680596,
+          "VmRSS": 6213596,
+          "RssAnon": 6203304,
+          "RssFile": 10292
+        }
+      },
+      "ok": true,
+      "at_stop": {
+        "cpu_s": 157.87,
+        "kib": {
+          "VmHWM": 9680596,
+          "VmRSS": 6205276,
+          "RssAnon": 6194984,
+          "RssFile": 10292
+        }
+      },
+      "elapsed_s": 165.85435502324253,
+      "after_sha256": {
+        "objects": "0f227d7a3e94678fbb65f64092b2173c85fe06fe2a1345591be9daadcd816fb5",
+        "log": "5f5a6580c547aec826ca5e8465cf887a0541463e8eea434f270f68031c3f7abf"
+      },
+      "store_unchanged": true,
+      "artifacts": "/tmp/flat-incremental-ranks1234-cove-new",
+      "saved_flags_sha256": "9ac31a03bcbe84e030d0c193d2272f4c372eeb1907bb021b6dc8085ee8333c99",
+      "flags_lines": [
+        "mochid: boot rows: not certified at boot: 16894 landings above --boot-rows-max 0; the flags table is built on first use; wall_ms=36651",
+        "mochid: flags table: loaded to 16894 landings (0 flagged) ms=115965 rss_start_mb=4311 rss_mb=6099"
+      ],
+      "first_flags_ms": 115965
+    }
+  },
+  "comparisons": {
+    "production": {
+      "mismatches": 0,
+      "complete_body_headers_flags_equal": true,
+      "source_hashes_unchanged": true,
+      "runs": [
+        "production-control-a",
+        "production-new-a",
+        "production-new-b",
+        "production-control-b"
+      ]
+    },
+    "cove": {
+      "mismatches": 0,
+      "complete_body_headers_flags_equal": true,
+      "source_hashes_unchanged": true,
+      "runs": [
+        "cove-control",
+        "cove-new"
+      ]
+    }
+  },
+  "proof_axioms": {
+    "Mochi.Impl.Fast.FL.rankRead_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Impl.Fast.FL.cleanCachedRanks_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Impl.Agent.bootRanksStep_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Impl.Agent.bootRanksLinear_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Impl.Agent.loadRowsRanksB_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ]
+  },
+  "source_hashes": {
+    "spec/Mochi/Impl/Fast/LinesRankCache.lean": "6c1cebfee33e2cf2fd4bb3d5dfbe6ca7b1ec6017d919f7394799276d6860f98d",
+    "spec/Mochi/Hot/BootFlatRanks.lean": "169ee1f252b3fe9ff45d8338a812c29a4a3622df6a8908cf718f936d2822c019"
+  },
+  "native_build": {
+    "jobs": 1258,
+    "exit": 0,
+    "threads": 6,
+    "log": "/tmp/flat-incremental-ranks-own-native-build.log"
+  },
+  "native_differential": {
+    "cases": 26255,
+    "mismatches": 0,
+    "includes": "missing/rewritten/mismatched operation IDs, arbitrary schedules, corrupt incoming graph and checked fallback"
+  },
+  "gates": [
+    {
+      "name": "default",
+      "exit": 0,
+      "wall_s": 0.5153841152787209,
+      "log": "/tmp/flat-incremental-ranks1234-default-gate.log"
+    },
+    {
+      "name": "statements",
+      "exit": 0,
+      "wall_s": 129.8242670148611,
+      "log": "/tmp/flat-incremental-ranks1234-statements-gate.log"
+    },
+    {
+      "name": "text",
+      "exit": 0,
+      "wall_s": 2.7697086888365448,
+      "log": "/tmp/flat-incremental-ranks1234-text-gate.log"
+    },
+    {
+      "name": "tcb",
+      "exit": 0,
+      "wall_s": 0.06399327283725142,
+      "log": "/tmp/flat-incremental-ranks1234-tcb-gate.log"
+    },
+    {
+      "name": "runtime",
+      "exit": 0,
+      "wall_s": 127.60807559406385,
+      "log": "/tmp/flat-incremental-ranks1234-runtime-run.log",
+      "suites": 11,
+      "fixture_note": "private copies isolate shell fixture root/port; original test logic and source files unchanged; Python suites unchanged"
+    }
+  ],
+  "statements": {
+    "theorems_added": [
+      "Mochi.Impl.Agent.rankMaps_insert_ok",
+      "Mochi.Impl.Agent.badKeysRanks_caches",
+      "Mochi.Impl.Agent.lastRowRanks_caches",
+      "Mochi.Impl.Agent.finishClasses_head",
+      "Mochi.Impl.Agent.bootRanksStep_caches",
+      "Mochi.Impl.Agent.badKeysRanks_eq",
+      "Mochi.Impl.Agent.loadRowsRanksB_eq",
+      "Mochi.Impl.Agent.headCleanRanks_caches",
+      "Mochi.Impl.Agent.FlatRanks.OK.ranks",
+      "Mochi.Impl.Agent.rankMaps_lookup_ok",
+      "Mochi.Impl.Agent.headCleanRanks_eq",
+      "Mochi.Impl.Agent.FlatRanks.OK.classes",
+      "Mochi.Impl.Agent.bootRanksStep_eq",
+      "Mochi.Impl.Agent.lastRowRanks_eq",
+      "Mochi.Impl.Agent.bootRanksStep_snapsHave",
+      "Mochi.Impl.Agent.headCleanRanks_ranks",
+      "Mochi.Impl.Agent.rankMaps_empty_ok",
+      "Mochi.Impl.Agent.loadRowsClassesAncB_eq_ranks",
+      "Mochi.Impl.Agent.bootRanksStep_ok",
+      "Mochi.Impl.Agent.headCleanRanks_ok",
+      "Mochi.Impl.Agent.bootRanksGo_eq",
+      "Mochi.Impl.Agent.loadRowsClassesSharedB_eq_ranks",
+      "Mochi.Impl.Agent.bootRanksLinear_eq",
+      "Mochi.Impl.Agent.FlatRanks.OK.caches",
+      "Mochi.Impl.Fast.FL.RankMemo.OK.good",
+      "Mochi.Impl.Fast.FL.rankFresh_ok",
+      "Mochi.Impl.Fast.FL.rankRead_eq",
+      "Mochi.Impl.Fast.FL.cleanCachedRanks_eq",
+      "Mochi.Impl.Fast.FL.cleanRank_eq",
+      "Mochi.Impl.Fast.FL.rankRead_ok",
+      "Mochi.Impl.Fast.FL.RankMemo.OK.ord",
+      "Mochi.Impl.Fast.FL.cleanCachedRanks_ok",
+      "Mochi.Impl.Fast.FL.sameState_true",
+      "Mochi.Impl.Fast.FL.cleanRankClass_eq"
+    ],
+    "theorems": 8974,
+    "statements_changed": [],
+    "spec_defs_changed": [],
+    "spec_defs": 173,
+    "ok": true,
+    "meaning_exact": true,
+    "meaning_changed": [],
+    "approved_changed": []
+  },
+  "summary": {
+    "cove_first_flags_ms": [
+      123292,
+      115965
+    ],
+    "cove_complete_request_s": [
+      133.3825164618902,
+      125.60686687612906
+    ],
+    "production_boot_median_s": [
+      41.26069609448314,
+      38.49812669842504
+    ],
+    "cove_peak_kib": [
+      9684880,
+      9680596
+    ],
+    "production_peak_kib": [
+      5791720,
+      5787244
+    ]
+  },
+  "scope_remaining": "Ranking reused for exact matching candidate/topology; fresh insertions and chain remain batch; overall task active; persistence handed to Gates1248",
+  "coordination_changes": [
+    1228,
+    1232
+  ],
+  "runtime_details": [
+    {
+      "name": "remote-0",
+      "exit": 0,
+      "wall_s": 7.329103524796665,
+      "fixture": {
+        "original": "tools/remote_test.sh",
+        "sha256": "ad2bb05f28b302b84701a77eb7bb7189df6b90b48aea11a6cfd364e8c9ddb358",
+        "port": 55175,
+        "changes": "private fixture copy: absolute R and reserved ephemeral PORT only",
+        "changed_lines": [
+          [
+            "R=$(cd \"$(dirname \"$0\")/..\" && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi",
+            "R=/home/kirancodes/Documents/code/mochi-ws/ws/flat-incremental-p5; B=$R/spec/.lake/build/bin; M=$B/mochi"
+          ],
+          [
+            "PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT",
+            "PORT=55175; URL=http://127.0.0.1:$PORT"
+          ]
+        ]
+      },
+      "log": "/tmp/flat-incremental-ranks1234-gate-remote-0.log"
+    },
+    {
+      "name": "retry-0",
+      "exit": 0,
+      "wall_s": 0.8159317970275879,
+      "fixture": {
+        "original": "tools/remote/retry_test.sh",
+        "sha256": "d297e9e6574b5b1ac3d601f167c25320901dad65ceb25bc70ac64fe99fa02235",
+        "port": 54009,
+        "changes": "private fixture copy: absolute R and reserved ephemeral PORT only",
+        "changed_lines": [
+          [
+            "R=$(cd \"$(dirname \"$0\")/../..\" && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi",
+            "R=/home/kirancodes/Documents/code/mochi-ws/ws/flat-incremental-p5; B=$R/spec/.lake/build/bin; M=$B/mochi"
+          ],
+          [
+            "PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT",
+            "PORT=54009; URL=http://127.0.0.1:$PORT"
+          ]
+        ]
+      },
+      "log": "/tmp/flat-incremental-ranks1234-gate-retry-0.log"
+    },
+    {
+      "name": "remote-1",
+      "exit": 0,
+      "wall_s": 97.00288388412446,
+      "fixture": {
+        "original": "tools/remote_test.sh",
+        "sha256": "ad2bb05f28b302b84701a77eb7bb7189df6b90b48aea11a6cfd364e8c9ddb358",
+        "port": 43327,
+        "changes": "private fixture copy: absolute R and reserved ephemeral PORT only",
+        "changed_lines": [
+          [
+            "R=$(cd \"$(dirname \"$0\")/..\" && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi",
+            "R=/home/kirancodes/Documents/code/mochi-ws/ws/flat-incremental-p5; B=$R/spec/.lake/build/bin; M=$B/mochi"
+          ],
+          [
+            "PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT",
+            "PORT=43327; URL=http://127.0.0.1:$PORT"
+          ]
+        ]
+      },
+      "log": "/tmp/flat-incremental-ranks1234-gate-remote-1.log"
+    },
+    {
+      "name": "retry-1",
+      "exit": 0,
+      "wall_s": 0.816270612180233,
+      "fixture": {
+        "original": "tools/remote/retry_test.sh",
+        "sha256": "d297e9e6574b5b1ac3d601f167c25320901dad65ceb25bc70ac64fe99fa02235",
+        "port": 46943,
+        "changes": "private fixture copy: absolute R and reserved ephemeral PORT only",
+        "changed_lines": [
+          [
+            "R=$(cd \"$(dirname \"$0\")/../..\" && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi",
+            "R=/home/kirancodes/Documents/code/mochi-ws/ws/flat-incremental-p5; B=$R/spec/.lake/build/bin; M=$B/mochi"
+          ],
+          [
+            "PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT",
+            "PORT=46943; URL=http://127.0.0.1:$PORT"
+          ]
+        ]
+      },
+      "log": "/tmp/flat-incremental-ranks1234-gate-retry-1.log"
+    },
+    {
+      "name": "limits",
+      "exit": 0,
+      "wall_s": 13.639117442071438,
+      "fixture": {
+        "original": "tools/remote/limits_test.sh",
+        "sha256": "de7e115fcb298b6aab8951e7d64c8c0e899f0315e79016190ff2e3166b0cc50e",
+        "port": 42501,
+        "changes": "private fixture copy: absolute R and reserved ephemeral PORT only",
+        "changed_lines": [
+          [
+            "R=$(cd \"$(dirname \"$0\")/../..\" && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi",
+            "R=/home/kirancodes/Documents/code/mochi-ws/ws/flat-incremental-p5; B=$R/spec/.lake/build/bin; M=$B/mochi"
+          ],
+          [
+            "PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT",
+            "PORT=42501; URL=http://127.0.0.1:$PORT"
+          ]
+        ]
+      },
+      "log": "/tmp/flat-incremental-ranks1234-gate-limits.log"
+    },
+    {
+      "name": "crash-loaded",
+      "exit": 0,
+      "wall_s": 1.9680745122022927,
+      "fixture": {
+        "original": "tools/remote/daemon_crash_test.sh",
+        "sha256": "d628540f0d1651b4ea2be3ed96be97382eff68c3e41a3509fe51a87914df0d3c",
+        "port": 53775,
+        "changes": "private fixture copy: absolute R and reserved ephemeral PORT only",
+        "changed_lines": [
+          [
+            "R=$(cd \"$(dirname \"$0\")/../..\" && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi",
+            "R=/home/kirancodes/Documents/code/mochi-ws/ws/flat-incremental-p5; B=$R/spec/.lake/build/bin; M=$B/mochi"
+          ],
+          [
+            "PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT",
+            "PORT=53775; URL=http://127.0.0.1:$PORT"
+          ]
+        ]
+      },
+      "log": "/tmp/flat-incremental-ranks1234-gate-crash-loaded.log"
+    },
+    {
+      "name": "crash-mapped",
+      "exit": 0,
+      "wall_s": 1.7175901578739285,
+      "fixture": {
+        "original": "tools/remote/daemon_crash_test.sh",
+        "sha256": "d628540f0d1651b4ea2be3ed96be97382eff68c3e41a3509fe51a87914df0d3c",
+        "port": 46099,
+        "changes": "private fixture copy: absolute R and reserved ephemeral PORT only",
+        "changed_lines": [
+          [
+            "R=$(cd \"$(dirname \"$0\")/../..\" && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi",
+            "R=/home/kirancodes/Documents/code/mochi-ws/ws/flat-incremental-p5; B=$R/spec/.lake/build/bin; M=$B/mochi"
+          ],
+          [
+            "PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT",
+            "PORT=46099; URL=http://127.0.0.1:$PORT"
+          ]
+        ]
+      },
+      "log": "/tmp/flat-incremental-ranks1234-gate-crash-mapped.log"
+    },
+    {
+      "name": "flat-boot",
+      "exit": 0,
+      "wall_s": 0.6650997754186392,
+      "fixture": null,
+      "log": "/tmp/flat-incremental-ranks1234-gate-flat-boot.log"
+    },
+    {
+      "name": "mapped-selection",
+      "exit": 0,
+      "wall_s": 1.5670692170970142,
+      "fixture": null,
+      "log": "/tmp/flat-incremental-ranks1234-gate-mapped-selection.log"
+    },
+    {
+      "name": "refresh-rows",
+      "exit": 0,
+      "wall_s": 0.7653170241974294,
+      "fixture": null,
+      "log": "/tmp/flat-incremental-ranks1234-gate-refresh-rows.log"
+    },
+    {
+      "name": "read-after-land",
+      "exit": 0,
+      "wall_s": 1.3165615675970912,
+      "fixture": null,
+      "log": "/tmp/flat-incremental-ranks1234-gate-read-after-land.log"
+    }
+  ],
+  "integration_source_sha256": "c92bc102fa1fa97207bc286d407df22f3aaf12b6b1be7d16cdba917851e452ca",
+  "binary_sizes": {
+    "baseline": 12853928,
+    "candidate": 12854192
+  }
+}

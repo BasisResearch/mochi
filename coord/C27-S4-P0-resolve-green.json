@@ -1,0 +1,256 @@
+{
+  "binaries": {
+    "mochi": "5454679f9fffff668ec47ba1424425601b0161fae61cc89bdae1daa33e6e88b1",
+    "mochid": "da2e2ff093da493bf8047c2b391d67c09002b25ccc48c9db8e0b6c8965685836"
+  },
+  "sources": {
+    "spec/Mochid.lean": "53fc4c10e0276959bce2a3c7d31b98024e5e62e4fa9af5d4b7255f5c4be471f9",
+    "spec/Mochi/Foot/ResolveItems.lean": "0d968b91dcc2b662d20303ab8334de7279bc3a916c9c319c2401bfedbc04100d",
+    "spec/Mochi/Foot/ResolveAdmit.lean": "e26bcacf74c5198f670c8cceb6406cf6e43f3745035923d6beb8b547f54761cd"
+  },
+  "input": {
+    "objects": "09d52a4fdbb0e5317148df9e75a3e87cd3c7216db18f95477e83f6c6951cd06b",
+    "log": "83c0654e770e438b07d35e97c86c201fc79f957bc39020123a394ee405cc1707"
+  },
+  "passed": true,
+  "reference_head": 1203,
+  "candidate_base": 1240,
+  "boot_seconds": 60.865,
+  "resolve": {
+    "exit": 0,
+    "seconds": 198.96,
+    "memory_kB": {
+      "parent_VmRSS_kB": 845384,
+      "parent_VmHWM_kB": 846664,
+      "parent_Pss_kB": 843272,
+      "aggregate_RSS_kB": 4226632,
+      "aggregate_PSS_kB": 3638951,
+      "child_VmRSS_kB": 3449216,
+      "child_VmHWM_kB": 3451880,
+      "child_Pss_kB": 3156370
+    }
+  },
+  "checks": {
+    "exit": true,
+    "reply": true,
+    "stderr": true,
+    "store/objects": true,
+    "store/log": true,
+    "workspace/base": true
+  },
+  "mismatches": 0,
+  "peak_memory_kB": {
+    "parent_VmRSS_kB": 845384,
+    "parent_VmHWM_kB": 846664,
+    "parent_Pss_kB": 843272,
+    "aggregate_RSS_kB": 4226632,
+    "aggregate_PSS_kB": 3638951,
+    "child_VmRSS_kB": 3449216,
+    "child_VmHWM_kB": 3451880,
+    "child_Pss_kB": 3156370
+  },
+  "final_memory_kB": {
+    "VmHWM": 846664,
+    "VmRSS": 743760
+  },
+  "loaded_reference_resolve_seconds": 60.567,
+  "mapped_baseline_resolve_seconds": 605.94,
+  "comparison_scope": "Exact failed head1203 mapped prefix and edited resolve workspace, fresh-head1240 candidate. Loaded reference is head1203, not a fresh same-binary full comparison.",
+  "production_activation": false,
+  "handoff": "Fresh1253 contains P7 resolve-speed assignment. Land only the two additive helper modules and this evidence; no Mochid import/call change. P7 owns the active resolve route, timing and final landing. Do not count this library landing as a fixed full-matrix resolve row.",
+  "proofs": {
+    "Mochi.Foot.ResolveItems": [
+      "source_eq",
+      "items_eq",
+      "extraQuick_eq",
+      "callbackQuick_eq",
+      "actsQuick_eq",
+      "tryQuick_eq",
+      "rrActionsQuick_eq",
+      "planRRQuick_eq"
+    ],
+    "Mochi.Remote.RdMachine": [
+      "resolveSnapshot_eq",
+      "planResolveIndexed_eq",
+      "planResolveIndexed_sound",
+      "planResolveAdmitted_eq",
+      "planResolveAdmitted_sound"
+    ]
+  },
+  "assumptions": "Existing RelF2/InvSnap; resolveSnapshot uses valid loaded bytes, Inv, StoreRd.Agrees and KeyCache.Valid. Canonical plan equality also retains old TabIFor. Item/helper equalities are unconditional on arbitrary Rd. No strengthened old statement, new axiom, or own extern.",
+  "gates": {
+    "full_build_jobs": 1429,
+    "full_build_seconds": 77.083,
+    "default_build_seconds": 0.738,
+    "runtime": [
+      {
+        "mode": "default",
+        "suite": "remote",
+        "exit": 0,
+        "seconds": 12.465
+      },
+      {
+        "mode": "default",
+        "suite": "retry",
+        "exit": 0,
+        "seconds": 2.759
+      },
+      {
+        "mode": "default",
+        "suite": "crash60",
+        "exit": 0,
+        "seconds": 26.357
+      },
+      {
+        "mode": "default",
+        "suite": "limits",
+        "exit": 0,
+        "seconds": 33.658
+      },
+      {
+        "mode": "default",
+        "suite": "workflow",
+        "exit": 0,
+        "seconds": 61.378
+      },
+      {
+        "mode": "loaded-hot",
+        "suite": "remote",
+        "exit": 0,
+        "seconds": 16.742
+      },
+      {
+        "mode": "loaded-hot",
+        "suite": "retry",
+        "exit": 0,
+        "seconds": 4.256
+      },
+      {
+        "mode": "loaded-hot",
+        "suite": "crash60",
+        "exit": 0,
+        "seconds": 31.818
+      },
+      {
+        "mode": "loaded-hot",
+        "suite": "limits",
+        "exit": 0,
+        "seconds": 28.362
+      },
+      {
+        "mode": "footprint-hot",
+        "suite": "remote",
+        "exit": 0,
+        "seconds": 20.473
+      },
+      {
+        "mode": "footprint-hot",
+        "suite": "retry",
+        "exit": 0,
+        "seconds": 3.46
+      },
+      {
+        "mode": "footprint-hot",
+        "suite": "crash60",
+        "exit": 0,
+        "seconds": 28.267
+      },
+      {
+        "mode": "footprint-hot",
+        "suite": "limits",
+        "exit": 0,
+        "seconds": 113.512
+      }
+    ],
+    "theorems_checked": 8529,
+    "spec_defs_checked": 173,
+    "meaning_exact": true,
+    "statements_changed": [],
+    "spec_defs_changed": [],
+    "added_theorems_standard_axioms": 497,
+    "allowed_axioms": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "no_sorry_text": 0,
+    "p7_route_checks": 158,
+    "p7_route_mismatches": 0,
+    "tiny_requests_per_mode": 51,
+    "tiny_checks": 274,
+    "tiny_mismatches": 0,
+    "snapshotU_HTTP": true,
+    "snapshotU_native_certificates": 2,
+    "publication_checks": 18,
+    "publication_mismatches": 0,
+    "prefix_checks": 6,
+    "prefix_mismatches": 0,
+    "reuse": true,
+    "TCB": true,
+    "board": true
+  },
+  "gate_retry": "Mapped remote first run failed the 200ms-body/400ms-idle assertion with408; unchanged complete rerun passed20.473s. Original failed log retained. No timing/assertion/cap changes.",
+  "evidence_workspace": "ws/s4p0-resolve-indexed/.lake; indexed-integration/{PASS,sources.json,runtime.json,*.log}, resolve-replay/{run.py,report.json,daemon.log}; first-stage evidence ws/s4p0-green/.lake/resolve-replay/report.json",
+  "first_stage": {
+    "resolve_seconds": 216.702,
+    "mismatches": 0,
+    "parent_peak_kB": 856432,
+    "child_peak_kB": 5586404,
+    "scope": "Indexed items before read-side tree-guard admission, prior fresh integration."
+  },
+  "landing_validation": {
+    "base": 1253,
+    "production_Mochid_edit": false,
+    "build_jobs": 1431,
+    "full_build_seconds": 38.566,
+    "default_build_seconds": 0.745,
+    "runtime": [
+      {
+        "mode": "default",
+        "suite": "remote",
+        "exit": 0,
+        "seconds": 8.653
+      },
+      {
+        "mode": "default",
+        "suite": "retry",
+        "exit": 0,
+        "seconds": 1.087
+      },
+      {
+        "mode": "default",
+        "suite": "crash60",
+        "exit": 0,
+        "seconds": 11.074
+      },
+      {
+        "mode": "default",
+        "suite": "limits",
+        "exit": 0,
+        "seconds": 31.655
+      },
+      {
+        "mode": "default",
+        "suite": "workflow",
+        "exit": 0,
+        "seconds": 43.88
+      }
+    ],
+    "statements_checked": 8529,
+    "spec_defs_checked": 173,
+    "meaning_exact": true,
+    "added_theorems_standard": 533,
+    "text": 0,
+    "TCB": true,
+    "board": true,
+    "reuse": true,
+    "P7_routes_checks": 158,
+    "P7_routes_mismatches": 0,
+    "snapshotU_HTTP": true,
+    "snapshotU_native_certificates": 2,
+    "prefix_cases": 6,
+    "publication_checks": 18,
+    "publication_mismatches": 0,
+    "board_layout_only_repair": "C31-G7-incremental-flat.json; JSON fields preserved"
+  }
+}

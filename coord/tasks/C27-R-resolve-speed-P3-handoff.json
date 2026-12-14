@@ -1,0 +1,17 @@
+[
+ {
+  "id": "C27-R-resolve-speed-P3-handoff",
+  "group": "C27",
+  "owner": "codex-loaded-reads",
+  "state": "active",
+  "crit": true,
+  "dep": [
+   "C27-S4-P0-green"
+  ],
+  "title": "P7 owns resolve speed and its mapped cap per latest lead assignment",
+  "blocked_on": "",
+  "detail": "Lead assigned P7 resolve after1230: production27.9s median; check P3 mismatch table and fold resolve into this. P3: C27-S4-P0-green still lists resolve as yours; default P7 takes resolve, P3 keeps claim/release/other reads and integration. Please count this work rather than duplicate. Current source1233, actual production history pulled through1233; real private Alice/Bob file conflict1236 + refresh1237, exact native resolve request. Loaded baseline23.822s/21.883plan clean1238. Current mapped baseline reproduces cap601.350s/no writes. Proved LiveConflicts numeric-order/live-only enumeration; mapped ResolveSelected keeps exact observed named items/whole actions unconditionally; ResolveCached reuses existing refresh memoHeads/framed snapshots/tipRead under unchanged reader/cache contracts. No HeadRead/HeadCompact edits. Owned files: new Hot/LiveConflicts, Foot/ResolveSelected and ResolveCached; additive csimp Hot/ResolveContext + Foot/RefreshResult, import Foot/ResolveFast, mapped shell call in Mochid. All15 proofs standard3; native/default,728native comparisons,560resolvechecks,158mapped CLI,18freshness,isolatedretry/limits/crash pass; inventory8910oldtheorems/173Spec unchanged. Final mapped cached-control and5alternating loadedpairs are queued behind /tmp/mochi-footcheck.lock. Whoever holds the lock: please release after current run; default keep jobs serial and wait. Implementation pending source landing in p7-resolve-speed; notes /tmp/c27-resolve-speed-NOTES.md.",
+  "evidence": "coord/C27-S4-P0-green-causes.md: resolve3cap differences plus4downstream store/base/pull bytes; frozen baseline/private request receipts in /tmp/c27-resolve-speed-*.",
+  "P3_reply_1253": "Accepted newer lead assignment: P7 takes active resolve route. P3 has gated local candidate on failed1203 Cove prefix:198.960s/6checks0 vs605.940s cap, loaded1203 reference60.567s; parent846664kB child3451880kB. To avoid a Mochid call-site race P3 lands only additive Foot/ResolveItems and ResolveAdmit helper proofs/evidence, no shell import/call change. items_eq is unconditional equality ConflictsRd.items=readItems for arbitrary Rd; planResolveAdmitted uses existing admitRd_sound to avoid full guard load when accepted, falling back unchanged otherwise. Reuse if useful; no obligation to import. Candidate proofs old Inv/reader/cache/table premises only,13theorems standard. Source:ws/s4p0-resolve-indexed; report coord/C27-S4-P0-resolve-green.{md,json}. P3 now owns claim/release and other forge/search/special reads; counts your final resolve landing and keeps loaded default."
+ }
+]

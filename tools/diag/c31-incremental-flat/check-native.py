@@ -9,14 +9,17 @@ import tempfile
 repo = Path(__file__).resolve().parents[3]
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--classes', action='store_true', help='also exercise the graph cache and fallback')
+parser.add_argument('--ranks', action='store_true', help='exercise checked candidate/rank reuse')
 args = parser.parse_args()
+if args.ranks and args.classes:
+    parser.error('--ranks and --classes are mutually exclusive')
 spec = repo / 'spec'
 env = {**os.environ, 'LEAN_NUM_THREADS': '6'}
 with tempfile.TemporaryDirectory(prefix='mochi-flat-check-') as tmp:
     out = Path(tmp)
     def run(*cmd):
         subprocess.run(['nice', 'lake', 'env', *map(str, cmd)], cwd=spec, env=env, check=True)
-    driver = 'CheckClasses.lean' if args.classes else 'Check.lean'
+    driver = 'CheckRanks.lean' if args.ranks else ('CheckClasses.lean' if args.classes else 'Check.lean')
     run('lean', '--root=..', '-c', out / 'check.c', Path(__file__).with_name(driver))
     run('leanc', '-O3', '-c', out / 'check.c', '-o', out / 'check.o')
     rsp = (spec / '.lake/build/bin/mochid.rsp').read_text()

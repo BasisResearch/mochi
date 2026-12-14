@@ -87,6 +87,42 @@ theorem compactLinesTagged_eq (R get tags)
   let tree := headSelected treeR []
   {R with head := fun p => match p with | [] => tree | _::_ => .lines (compactLinesTagged R get tags p)}
 
+/-! ## The head's tree, built by the first head read (C31-G7-mapped-indexes)
+
+Both readers above bind the head's whole tree when the reader **record is
+constructed**: `let tree := headSelected treeR []`. Measured on a clone of
+today's production (1,175 landings, 140 MB objects, 10,897 tree ops at the head),
+forcing `(R.head []).treeOps` costs **+1,567 MB and 9.6 s** over the mapped
+tables -- so every mapped reader pays that whether or not anything ever reads the
+head, and that is the mapped daemon's 444 MB -> 2,181 MB boot step.
+
+Behind a `Thunk` the fold is paid by the first head read instead, and memoised
+after it. `Thunk.get ⟨fun _ => e⟩` is `e`, so each variant is the reader it
+stands for by `rfl`, and a `@[csimp]` routes compiled code to it without any
+caller changing and without either original's statement moving. -/
+
+@[noinline] def compactHeadReaderLazy (R : Rd) (get : Nat → Option ChangeKeys) : Rd :=
+  let treeR := {R with obj := fun i => (get i).map ChangeKeys.treeObj}
+  let tree : Thunk FRC := Thunk.mk fun _ => headSelected treeR []
+  {R with head := fun p => match p with | [] => tree.get | _::_ => .lines (compactLines R get p)}
+
+@[csimp] theorem compactHeadReader_eq_lazy : @compactHeadReader = @compactHeadReaderLazy := by
+  funext R get
+  rfl
+
+@[noinline] def compactHeadTaggedLazy (R : Rd) (get : Nat → Option ChangeKeys)
+    (tags : Nat → Option OpStamp) : Rd :=
+  let treeR := {R with obj := fun i => (get i).map ChangeKeys.treeObj}
+  let tree : Thunk FRC := Thunk.mk fun _ => headSelected treeR []
+  {R with head := fun p => match p with | [] => tree.get | _::_ => .lines (compactLinesTagged R get tags p)}
+
+@[csimp] theorem compactHeadTagged_eq_lazy : @compactHeadTagged = @compactHeadTaggedLazy := by
+  funext R get tags
+  rfl
+
+#print axioms compactHeadReader_eq_lazy
+#print axioms compactHeadTagged_eq_lazy
+
 theorem compactHeadTagged_eq (R get tags)
     (h : tags = fun x => (R.op x).map opStamp) :
     compactHeadTagged R get tags = compactHeadReader R get := by

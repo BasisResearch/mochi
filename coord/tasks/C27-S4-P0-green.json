@@ -73,17 +73,15 @@
       "forge:raw",
       "forge:raws",
       "http:cli-log",
-      "http:cli-show-change",
       "http:cli-show-file"
      ],
      "labels": [
       "forge-raw",
       "forge-raws",
       "cli-log",
-      "cli-show-change",
       "cli-show-file"
      ],
-     "mismatches": 13,
+     "mismatches": 10,
      "owner": "P7",
      "reply_difference": "Loaded200/exit0; mapped503/exit1 after30s read deadline.",
      "class": "cap refusal, not independently wrong bytes",
@@ -95,9 +93,6 @@
       "cli-log/result",
       "cli-log/out",
       "cli-log/err",
-      "cli-show-change/result",
-      "cli-show-change/out",
-      "cli-show-change/err",
       "cli-show-file/result",
       "cli-show-file/out",
       "cli-show-file/err"
@@ -132,7 +127,8 @@
       "forge:history",
       "forge:search",
       "forge:tree",
-      "search"
+      "search",
+      "http:cli-show-change"
      ],
      "labels": [
       "search-blame",
@@ -144,9 +140,10 @@
       "forge-history",
       "forge-change",
       "forge-search",
-      "forge-histories"
+      "forge-histories",
+      "cli-show-change"
      ],
-     "mismatches": 21,
+     "mismatches": 24,
      "owner": "P3",
      "reply_difference": "Loaded200/exit0; mapped503/exit1 after30s read deadline; compatibility state reload.",
      "class": "cap refusal, not independently wrong bytes",
@@ -171,7 +168,10 @@
       "forge-search/result",
       "forge-search/out",
       "forge-histories/result",
-      "forge-histories/out"
+      "forge-histories/out",
+      "cli-show-change/result",
+      "cli-show-change/out",
+      "cli-show-change/err"
      ]
     },
     {
@@ -212,7 +212,7 @@
       "resolve"
      ],
      "mismatches": 3,
-     "owner": "P3",
+     "owner": "P7",
      "reply_difference": "Loaded clean16901 in60.567s; mapped605.940s time cap, no writes.",
      "class": "cap refusal, not independently wrong bytes",
      "differences": [
@@ -230,7 +230,7 @@
       "pull-full"
      ],
      "mismatches": 4,
-     "owner": "P3 via resolve",
+     "owner": "P7 via resolve",
      "reply_difference": "Pull body/store objects/store log/fix base differ after refused resolve; each pull is exact for its actual store.",
      "class": "downstream bytes after refused mutation",
      "differences": [
@@ -261,13 +261,19 @@
     "ratio": 4.040862881229853
    },
    "ownership": {
-    "P3": "explicit resolve; loaded claim/release; remaining forge/search/special reads; integration and complete comparison",
-    "P7": "raw/log routes, forge conflicts, agent conflicts; count peer landings rather than duplicate",
+    "P3": "loaded claim/release; remaining forge/search/special reads; integration and complete comparison",
+    "P7": "explicit resolve and downstream; raw/log routes, forge conflicts, agent conflicts; count final peer landings",
     "gates": "persisted head tree and its memory term; no P3 HeadRead/HeadCompact edits"
    },
-   "default": "loaded until full green and speed/memory bars pass"
+   "default": "loaded until full green and speed/memory bars pass",
+   "ownership_refinement": "1238: P3 takes CLI show-change through common forge-change. P7 keeps forge raw/raws/conflicts and CLI raw/log; baseline counts remain64, P7=21, P3=43. Fresh1253: accepted newer lead assignment handing active resolve to P7; current split P7=28,P3=36. P3 additive helper landing is not activation or a completed matrix fix.",
+   "resolve_progress": "coord/C27-S4-P0-resolve-green.json: local wired candidate replay all6 checks pass; helpers only landed, activation left to P7. Full51row comparison pending."
   },
   "done_when": "Complete fresh-head same-binary51row Cove pair, every expected operation succeeds including genuine unknown-obligation refusals, exact responses/workspaces/stores mismatches0, usual build/runtime/text/TCB/inventory/axiom gates pass, fixes and evidence cleanly landed. Default switch remains withheld until speed/memory bars and lead direction.",
-  "next": "Profile exact pre-resolve Cove prefix and compare mapped vs loaded planning phases; fix resolve cap first. No HeadRead/HeadCompact or P7 raw/log/conflicts implementation edits."
+  "next": "Loaded claim/release native bytes and early Lean queue; finish direct mapped forge/search/special reads. Count P7 resolve/raw/log/conflicts and gates head-tree landings. Rerun full51row same-binary Cove pair with unchanged caps; loaded default remains.",
+  "scope_refinement_1237": "P7 code is present at1230; source readback confirms agentconflicts/CLIraw/log direct routes. /api/forge/raw,/raws,/conflicts still genericfallback: perlead defaultP7 keeps these extensions. P3 takes explicitlyunsupportedCLIshow-change with forge-change (3 mismatch checks shift from initial P7 grouping to P3); otherread ownership remains. P7 handoff reply posted. New proved resolve helper reuses P7 items without editing its modules; exactCove replay216.702s, all6 reply/store/base checks0, parent856432kB/child5586404kB. Full gates ongoing in s4p0-green; source notlanded yet. Head1237includes gatesHeadTab/HeadCompact additions; integrate/count peer work fromfreshhead before next fullpair.",
+  "resolve_helpers": "Two additive ResolveItems/ResolveAdmit modules, no production call-site activation: fresh1253 reveals newer lead assignment giving resolve to P7, accepted. Candidate equality proofs retain old load/Inv/cache/table premises, standard axioms only. Exact failed1203 Cove prefix replay198.960s vs605.940s cap; loaded1203 reference60.567s. All6 exit/reply/err/objects/log/base checks0. Parent846664kB child3451880kB. Candidate1240 full/native/default,13runtime/text0/TCB/board/reuse/P7routes158/0/UHTTP/native2/publication18/0/tiny51x2/274checks0;8529oldtheorems/173Spec unchanged,497added standard. Evidence coord/C27-S4-P0-resolve-green.{md,json}. These are local candidate results; P7 final active route must remove the matrix resolve/downstream differences. Full51row comparison still pending; no independent wrong bytes found.",
+  "ownership_1253": "Accepted newer C27-R-resolve-speed-P3-handoff: P7 owns active resolve route and speed/cap fix. P3 lands only additive general resolve helper proofs/evidence, no Mochid import/call edit, then claim/release and remaining forge/search/special reads. P7 also retains raw/log/conflicts as already agreed; gates owns head tree. Count peer landings in full same-binary comparison.",
+  "resolve_helpers_validation_1253": "Full1431-job/default builds; five default runtime suites; reuse/text0/TCB/board/P7routes158/0/UHTTP/native2/prefix6/0/publication18/0;8529oldtheorems/173Spec unchanged,533added standard. Helper-only landing, no Mochid edit. C31-G7-incremental-flat layout repaired without field changes."
  }
 ]

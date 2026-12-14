@@ -61,17 +61,15 @@
         "forge:raw",
         "forge:raws",
         "http:cli-log",
-        "http:cli-show-change",
         "http:cli-show-file"
       ],
       "labels": [
         "forge-raw",
         "forge-raws",
         "cli-log",
-        "cli-show-change",
         "cli-show-file"
       ],
-      "mismatches": 13,
+      "mismatches": 10,
       "owner": "P7",
       "reply_difference": "Loaded200/exit0; mapped503/exit1 after30s read deadline.",
       "class": "cap refusal, not independently wrong bytes",
@@ -83,9 +81,6 @@
         "cli-log/result",
         "cli-log/out",
         "cli-log/err",
-        "cli-show-change/result",
-        "cli-show-change/out",
-        "cli-show-change/err",
         "cli-show-file/result",
         "cli-show-file/out",
         "cli-show-file/err"
@@ -120,7 +115,8 @@
         "forge:history",
         "forge:search",
         "forge:tree",
-        "search"
+        "search",
+        "http:cli-show-change"
       ],
       "labels": [
         "search-blame",
@@ -132,9 +128,10 @@
         "forge-history",
         "forge-change",
         "forge-search",
-        "forge-histories"
+        "forge-histories",
+        "cli-show-change"
       ],
-      "mismatches": 21,
+      "mismatches": 24,
       "owner": "P3",
       "reply_difference": "Loaded200/exit0; mapped503/exit1 after30s read deadline; compatibility state reload.",
       "class": "cap refusal, not independently wrong bytes",
@@ -159,7 +156,10 @@
         "forge-search/result",
         "forge-search/out",
         "forge-histories/result",
-        "forge-histories/out"
+        "forge-histories/out",
+        "cli-show-change/result",
+        "cli-show-change/out",
+        "cli-show-change/err"
       ]
     },
     {
@@ -200,7 +200,7 @@
         "resolve"
       ],
       "mismatches": 3,
-      "owner": "P3",
+      "owner": "P7",
       "reply_difference": "Loaded clean16901 in60.567s; mapped605.940s time cap, no writes.",
       "class": "cap refusal, not independently wrong bytes",
       "differences": [
@@ -218,7 +218,7 @@
         "pull-full"
       ],
       "mismatches": 4,
-      "owner": "P3 via resolve",
+      "owner": "P7 via resolve",
       "reply_difference": "Pull body/store objects/store log/fix base differ after refused resolve; each pull is exact for its actual store.",
       "class": "downstream bytes after refused mutation",
       "differences": [
@@ -249,9 +249,11 @@
     "ratio": 4.040862881229853
   },
   "ownership": {
-    "P3": "explicit resolve; loaded claim/release; remaining forge/search/special reads; integration and complete comparison",
-    "P7": "raw/log routes, forge conflicts, agent conflicts; count peer landings rather than duplicate",
+    "P3": "loaded claim/release; remaining forge/search/special reads; integration and complete comparison",
+    "P7": "explicit resolve and downstream; raw/log routes, forge conflicts, agent conflicts; count final peer landings",
     "gates": "persisted head tree and its memory term; no P3 HeadRead/HeadCompact edits"
   },
-  "default": "loaded until full green and speed/memory bars pass"
+  "default": "loaded until full green and speed/memory bars pass",
+  "ownership_refinement": "1238: P3 takes CLI show-change through common forge-change. P7 keeps forge raw/raws/conflicts and CLI raw/log; baseline counts remain64, P7=21, P3=43. Fresh1253: accepted newer lead assignment handing active resolve to P7; current split P7=28,P3=36. P3 additive helper landing is not activation or a completed matrix fix.",
+  "resolve_progress": "coord/C27-S4-P0-resolve-green.json: local wired candidate replay all6 checks pass; helpers only landed, activation left to P7. Full51row comparison pending."
 }
