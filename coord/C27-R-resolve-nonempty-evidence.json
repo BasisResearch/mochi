@@ -1,0 +1,604 @@
+{
+  "task": "C27-R-resolve-nonempty",
+  "source_head": 1185,
+  "head_after_board_only_landing": 1186,
+  "refreshed_before_final_landing": {
+    "ok": true,
+    "workspace": "resolve-ux",
+    "from": 1186,
+    "base": 1186,
+    "changed": [],
+    "also_changed": [],
+    "open": [],
+    "conflicted": [],
+    "exit": 0
+  },
+  "provenance": "Locally rebuilt head clients and daemons; private scratch repositories, no production fixture writes.",
+  "result": "No non-empty Bob loss on head; failed resolve atomic; numbered Bob side and workspace recovery exact; choosing Bob survives resolve and refresh.",
+  "scope_limit": "Board and available notes record outcomes, not a complete shell transcript. Followed recorded operation order with explicit non-empty Bob. Exact original missing-numbered-side observation is unconfirmed, including the unchanged1163 two-file probe.",
+  "test": "tools/remote/resolve_atomic_test.py",
+  "test_sha256": "4263cc46874e1b8e17ab298f9a1e6ca09921126f50f05c0d738ddb2af21c50cb",
+  "regression_case": "nonempty",
+  "full_suite_checks": 1120,
+  "mismatches": 0,
+  "runs": [
+    {
+      "gate": "local",
+      "exit": 0,
+      "seconds": 1.0665090708062053,
+      "log": "/tmp/c27-resolve-nonempty-gate-local.log",
+      "log_sha256": "49626ef79f82727d849804f0ceb0c23e2269cbf40661dde91d4b934ac8ddbf1c",
+      "nonempty": {
+        "case": "nonempty",
+        "mode": "local",
+        "file_id": "F1",
+        "path": "a.txt",
+        "bob_hex": "626f620a",
+        "working_after_first_refresh_hex": "616c6963650a",
+        "sides_after_first_refresh": {
+          "a.txt.2": "616c6963650a",
+          "a.txt.3": "626f620a",
+          "a.txt.workspace-3": "626f620a"
+        },
+        "after_resolve_and_refresh_hex": "626f620a"
+      },
+      "result": "resolve atomic local: 140 checks, mismatches 0"
+    },
+    {
+      "gate": "local-binary-nested",
+      "exit": 0,
+      "seconds": 0.9664998869411647,
+      "log": "/tmp/c27-resolve-nonempty-gate-local-binary-nested.log",
+      "log_sha256": "fe34a43817e0e6d8ef2487a217bef6eac1aed70b34cf905bc47ccb689018f725",
+      "nonempty": {
+        "case": "nonempty",
+        "mode": "local",
+        "file_id": "F2",
+        "path": "sub/a.txt",
+        "bob_hex": "626f6200ff0a",
+        "working_after_first_refresh_hex": "616c6963650a",
+        "sides_after_first_refresh": {
+          "a.txt.2": "616c6963650a",
+          "a.txt.3": "626f6200ff0a",
+          "a.txt.workspace-3": "626f6200ff0a"
+        },
+        "after_resolve_and_refresh_hex": "626f6200ff0a"
+      },
+      "result": "resolve atomic local: 140 checks, mismatches 0"
+    },
+    {
+      "gate": "loaded",
+      "exit": 0,
+      "seconds": 3.0206318791024387,
+      "log": "/tmp/c27-resolve-nonempty-gate-loaded.log",
+      "log_sha256": "1d6dfa8b096e59eeac1aef994469983276c4483e9cd546ac6f09dc5e16dd4842",
+      "nonempty": {
+        "case": "nonempty",
+        "mode": "loaded",
+        "file_id": "F1",
+        "path": "a.txt",
+        "bob_hex": "626f620a",
+        "working_after_first_refresh_hex": "616c6963650a",
+        "sides_after_first_refresh": {
+          "a.txt.2": "616c6963650a",
+          "a.txt.3": "626f620a",
+          "a.txt.workspace-3": "626f620a"
+        },
+        "after_resolve_and_refresh_hex": "626f620a"
+      },
+      "result": "resolve atomic loaded: 140 checks, mismatches 0"
+    },
+    {
+      "gate": "loaded-binary-nested",
+      "exit": 0,
+      "seconds": 2.9703802135773003,
+      "log": "/tmp/c27-resolve-nonempty-gate-loaded-binary-nested.log",
+      "log_sha256": "a554631b3e5731c02b3759439b6578bdaa139f24c8f97cecf67d5717cc165ed3",
+      "nonempty": {
+        "case": "nonempty",
+        "mode": "loaded",
+        "file_id": "F2",
+        "path": "sub/a.txt",
+        "bob_hex": "626f6200ff0a",
+        "working_after_first_refresh_hex": "616c6963650a",
+        "sides_after_first_refresh": {
+          "a.txt.2": "616c6963650a",
+          "a.txt.3": "626f6200ff0a",
+          "a.txt.workspace-3": "626f6200ff0a"
+        },
+        "after_resolve_and_refresh_hex": "626f6200ff0a"
+      },
+      "result": "resolve atomic loaded: 140 checks, mismatches 0"
+    },
+    {
+      "gate": "mapped",
+      "exit": 0,
+      "seconds": 2.72090946091339,
+      "log": "/tmp/c27-resolve-nonempty-gate-mapped.log",
+      "log_sha256": "6b653fcc832c355c08aa837083e2d5ff90251d2056c576aba5f539d76cc7e8ac",
+      "nonempty": {
+        "case": "nonempty",
+        "mode": "mapped",
+        "file_id": "F1",
+        "path": "a.txt",
+        "bob_hex": "626f620a",
+        "working_after_first_refresh_hex": "616c6963650a",
+        "sides_after_first_refresh": {
+          "a.txt.2": "616c6963650a",
+          "a.txt.3": "626f620a",
+          "a.txt.workspace-3": "626f620a"
+        },
+        "after_resolve_and_refresh_hex": "626f620a"
+      },
+      "result": "resolve atomic mapped: 140 checks, mismatches 0"
+    },
+    {
+      "gate": "mapped-binary-nested",
+      "exit": 0,
+      "seconds": 2.821386253926903,
+      "log": "/tmp/c27-resolve-nonempty-gate-mapped-binary-nested.log",
+      "log_sha256": "908dc1174e6218cef4b0c1cb4747e8a44afc201e81e444f1661f3c01011fc0e6",
+      "nonempty": {
+        "case": "nonempty",
+        "mode": "mapped",
+        "file_id": "F2",
+        "path": "sub/a.txt",
+        "bob_hex": "626f6200ff0a",
+        "working_after_first_refresh_hex": "616c6963650a",
+        "sides_after_first_refresh": {
+          "a.txt.2": "616c6963650a",
+          "a.txt.3": "626f6200ff0a",
+          "a.txt.workspace-3": "626f6200ff0a"
+        },
+        "after_resolve_and_refresh_hex": "626f6200ff0a"
+      },
+      "result": "resolve atomic mapped: 140 checks, mismatches 0"
+    },
+    {
+      "gate": "socket",
+      "exit": 0,
+      "seconds": 2.871192113030702,
+      "log": "/tmp/c27-resolve-nonempty-gate-socket.log",
+      "log_sha256": "d7eb898bea16262f19898fa1b2a777be9717630cd85d2076df4de37650f1f424",
+      "nonempty": {
+        "case": "nonempty",
+        "mode": "socket",
+        "file_id": "F1",
+        "path": "a.txt",
+        "bob_hex": "626f620a",
+        "working_after_first_refresh_hex": "616c6963650a",
+        "sides_after_first_refresh": {
+          "a.txt.2": "616c6963650a",
+          "a.txt.3": "626f620a",
+          "a.txt.workspace-3": "626f620a"
+        },
+        "after_resolve_and_refresh_hex": "626f620a"
+      },
+      "result": "resolve atomic socket: 140 checks, mismatches 0"
+    },
+    {
+      "gate": "socket-binary-nested",
+      "exit": 0,
+      "seconds": 3.071194441989064,
+      "log": "/tmp/c27-resolve-nonempty-gate-socket-binary-nested.log",
+      "log_sha256": "28be894e2740b0c297c433c43949225689e85d1ab291b4bfcb55b67e85611cd9",
+      "nonempty": {
+        "case": "nonempty",
+        "mode": "socket",
+        "file_id": "F2",
+        "path": "sub/a.txt",
+        "bob_hex": "626f6200ff0a",
+        "working_after_first_refresh_hex": "616c6963650a",
+        "sides_after_first_refresh": {
+          "a.txt.2": "616c6963650a",
+          "a.txt.3": "626f6200ff0a",
+          "a.txt.workspace-3": "626f6200ff0a"
+        },
+        "after_resolve_and_refresh_hex": "626f6200ff0a"
+      },
+      "result": "resolve atomic socket: 140 checks, mismatches 0"
+    }
+  ],
+  "binaries": {
+    "head_mochi": {
+      "path": "/home/kirancodes/Documents/code/mochi-ws/ws/resolve-ux/spec/.lake/build/bin/mochi",
+      "sha256": "53d4eb86b4c63bb72ccc26ce4e7782eb6bb04c36e64c1c4d7dd500f490738459"
+    },
+    "head_mochid": {
+      "path": "/home/kirancodes/Documents/code/mochi-ws/ws/resolve-ux/spec/.lake/build/bin/mochid",
+      "sha256": "ad1a86bd334ea88851a60d1fcc555665830eb3794012031bf44fd4c8c4344ed8"
+    },
+    "baseline_1163_mochi": {
+      "path": "/home/kirancodes/Documents/code/mochi-ws/ws/resolve-ux-base/spec/.lake/build/bin/mochi",
+      "sha256": "c8467b6c73b10a5ea1bd21950f48aab020162cefc5db5c01dd4e97a51afd9afa"
+    }
+  },
+  "two_file_probes": {
+    "1163": {
+      "log": {
+        "path": "/tmp/c27-nonempty-old-probe.log",
+        "sha256": "2647b526715f2426ebe9e90abcbb7b0eecb23940f0ec3ba1aa266cfa57dc6867"
+      },
+      "commands": [
+        {
+          "command": [
+            "init"
+          ],
+          "exit": 0,
+          "stdout": "initialised .mochi\n",
+          "stderr": ""
+        },
+        {
+          "command": [
+            "snapshot",
+            "--agent",
+            "setup",
+            "/tmp/mochi-nonempty-probe-ohw11u76/src"
+          ],
+          "exit": 0,
+          "stdout": "change 1 landed\n",
+          "stderr": ""
+        },
+        {
+          "command": [
+            "workspace",
+            "new",
+            "alice",
+            "--base",
+            "head"
+          ],
+          "exit": 0,
+          "stdout": "workspace alice at ws/alice with 2 files (base: 1)\n",
+          "stderr": ""
+        },
+        {
+          "command": [
+            "workspace",
+            "new",
+            "bob",
+            "--base",
+            "head"
+          ],
+          "exit": 0,
+          "stdout": "workspace bob at ws/bob with 2 files (base: 1)\n",
+          "stderr": ""
+        },
+        {
+          "command": [
+            "land",
+            "--intent",
+            "alice edit",
+            "alice"
+          ],
+          "exit": 0,
+          "stdout": "change 2 submitted\nchange 2 landed\nflags: clean\n",
+          "stderr": ""
+        },
+        {
+          "command": [
+            "land",
+            "--intent",
+            "bob edit",
+            "bob"
+          ],
+          "exit": 3,
+          "stdout": "change 3 submitted\nchange 3 landed\nflags: conflicted\nconflicted: a.txt\n--- a.txt: conflict, your side -> change 2 (by alice: alice edit)'s side\n@@ -1 +1 @@\n-bob\n+alice\n \n",
+          "stderr": ""
+        },
+        {
+          "command": [
+            "conflicts",
+            "--json"
+          ],
+          "exit": 4,
+          "stdout": "{\"ok\":true,\"items\":[{\"id\":\"F4\",\"kind\":\"file\",\"path\":\"a.txt\",\"open\":true},{\"id\":\"L3\",\"kind\":\"landing\",\"change\":3,\"workspace\":\"bob\",\"flags\":[\"conflicted\"],\"stale\":[],\"open\":true,\"resolved_by\":null,\"open_by\":[\"F4\"]}],\"open\":[\"F4\",\"L3\"],\"exit\":4}\n",
+          "stderr": ""
+        },
+        {
+          "command": [
+            "resolve",
+            "F4",
+            "L3",
+            "--workspace",
+            "bob"
+          ],
+          "exit": 5,
+          "stdout": "change 4 submitted\nchange 4 landed\nflags: clean\nstill open: F4, L3 (on F4); mochi conflicts lists each\n",
+          "stderr": ""
+        },
+        {
+          "command": [
+            "conflicts",
+            "--json"
+          ],
+          "exit": 4,
+          "stdout": "{\"ok\":true,\"items\":[{\"id\":\"F4\",\"kind\":\"file\",\"path\":\"a.txt\",\"open\":true},{\"id\":\"L3\",\"kind\":\"landing\",\"change\":3,\"workspace\":\"bob\",\"flags\":[\"conflicted\"],\"stale\":[],\"open\":true,\"resolved_by\":null,\"open_by\":[\"F4\"]}],\"open\":[\"F4\",\"L3\"],\"exit\":4}\n",
+          "stderr": ""
+        },
+        {
+          "command": [
+            "refresh",
+            "bob"
+          ],
+          "exit": 0,
+          "stdout": "change 5 landed\nworkspace bob moved from change 4 to change 5 (it had no edits)\nconflicted on main: a.txt (mochi conflicts)\n",
+          "stderr": ""
+        },
+        {
+          "command": [
+            "resolve",
+            "F4",
+            "L3",
+            "--workspace",
+            "bob"
+          ],
+          "exit": 0,
+          "stdout": "change 6 submitted\nchange 6 landed\nflags: clean\n",
+          "stderr": ""
+        },
+        {
+          "command": [
+            "refresh",
+            "bob"
+          ],
+          "exit": 0,
+          "stdout": "workspace bob moved from change 6 to change 6, keeping its edits\n",
+          "stderr": ""
+        }
+      ],
+      "observations": [
+        {
+          "stage": "after initial resolve",
+          "fid": "F4",
+          "working": "626f620a",
+          "store_changed": true
+        },
+        {
+          "stage": "after refresh",
+          "working": "616c6963650a",
+          "sides": {
+            "a.txt.2": "616c6963650a",
+            "a.txt.3": "626f620a"
+          },
+          "bob_present": true
+        },
+        {
+          "stage": "after choosing bob and refreshing",
+          "working": "626f620a",
+          "bob_preserved": true
+        }
+      ]
+    },
+    "1185": {
+      "log": {
+        "path": "/tmp/c27-nonempty-head-probe.log",
+        "sha256": "5a5970d1f103c1d07a1a4de6e0db1f236b55f6c89ef6d86c2363eda10a6d3215"
+      },
+      "commands": [
+        {
+          "command": [
+            "init"
+          ],
+          "exit": 0,
+          "stdout": "initialised .mochi\n",
+          "stderr": ""
+        },
+        {
+          "command": [
+            "snapshot",
+            "--agent",
+            "setup",
+            "/tmp/mochi-nonempty-probe-uwj66vdu/src"
+          ],
+          "exit": 0,
+          "stdout": "change 1 landed\n",
+          "stderr": ""
+        },
+        {
+          "command": [
+            "workspace",
+            "new",
+            "alice",
+            "--base",
+            "head"
+          ],
+          "exit": 0,
+          "stdout": "workspace alice at ws/alice with 2 files (base: 1)\n",
+          "stderr": ""
+        },
+        {
+          "command": [
+            "workspace",
+            "new",
+            "bob",
+            "--base",
+            "head"
+          ],
+          "exit": 0,
+          "stdout": "workspace bob at ws/bob with 2 files (base: 1)\n",
+          "stderr": ""
+        },
+        {
+          "command": [
+            "land",
+            "--intent",
+            "alice edit",
+            "alice"
+          ],
+          "exit": 0,
+          "stdout": "change 2 submitted\nchange 2 landed\nflags: clean\n",
+          "stderr": ""
+        },
+        {
+          "command": [
+            "land",
+            "--intent",
+            "bob edit",
+            "bob"
+          ],
+          "exit": 3,
+          "stdout": "change 3 submitted\nchange 3 landed\nflags: conflicted\nconflicted: a.txt\n--- a.txt: conflict, your side -> change 2 (by alice: alice edit)'s side\n@@ -1 +1 @@\n-bob\n+alice\n \nnext: mochi refresh bob before resolving. Conflicting sides will be in ws/bob/.mochi/conflicts/; refresh also saves your current file as *.workspace-N. Inspect the sides, edit the working file, and run your tests before mochi resolve.\n",
+          "stderr": ""
+        },
+        {
+          "command": [
+            "conflicts",
+            "--json"
+          ],
+          "exit": 4,
+          "stdout": "{\"ok\":true,\"items\":[{\"id\":\"F4\",\"kind\":\"file\",\"path\":\"a.txt\",\"open\":true},{\"id\":\"L3\",\"kind\":\"landing\",\"change\":3,\"workspace\":\"bob\",\"flags\":[\"conflicted\"],\"stale\":[],\"open\":true,\"resolved_by\":null,\"open_by\":[\"F4\"]}],\"open\":[\"F4\",\"L3\"],\"exit\":4}\n",
+          "stderr": ""
+        },
+        {
+          "command": [
+            "resolve",
+            "F4",
+            "L3",
+            "--workspace",
+            "bob"
+          ],
+          "exit": 5,
+          "stdout": "",
+          "stderr": "resolve refused: the proposed change would leave conflicts or flags open; no change landed. Run mochi refresh bob, inspect the conflict sides in ws/bob/.mochi/conflicts/, write the intended resolution, run the tests, then resolve the appropriate file and landing IDs.\n"
+        },
+        {
+          "command": [
+            "conflicts",
+            "--json"
+          ],
+          "exit": 4,
+          "stdout": "{\"ok\":true,\"items\":[{\"id\":\"F4\",\"kind\":\"file\",\"path\":\"a.txt\",\"open\":true},{\"id\":\"L3\",\"kind\":\"landing\",\"change\":3,\"workspace\":\"bob\",\"flags\":[\"conflicted\"],\"stale\":[],\"open\":true,\"resolved_by\":null,\"open_by\":[\"F4\"]}],\"open\":[\"F4\",\"L3\"],\"exit\":4}\n",
+          "stderr": ""
+        },
+        {
+          "command": [
+            "refresh",
+            "bob"
+          ],
+          "exit": 0,
+          "stdout": "conflict sides saved in ws/bob/.mochi/conflicts/; *.workspace-N is your file before this command. Inspect the sides and edit the working file before resolving.\nchange 4 landed\nworkspace bob moved from change 3 to change 4 (it had no edits)\nconflicted on main: a.txt (mochi conflicts)\n",
+          "stderr": ""
+        },
+        {
+          "command": [
+            "resolve",
+            "F4",
+            "L3",
+            "--workspace",
+            "bob"
+          ],
+          "exit": 0,
+          "stdout": "change 5 submitted\nchange 5 landed\nflags: clean\n",
+          "stderr": ""
+        },
+        {
+          "command": [
+            "refresh",
+            "bob"
+          ],
+          "exit": 0,
+          "stdout": "workspace bob moved from change 5 to change 5, keeping its edits\n",
+          "stderr": ""
+        }
+      ],
+      "observations": [
+        {
+          "stage": "after initial resolve",
+          "fid": "F4",
+          "working": "626f620a",
+          "store_changed": false
+        },
+        {
+          "stage": "after refresh",
+          "working": "616c6963650a",
+          "sides": {
+            "a.txt.2": "616c6963650a",
+            "a.txt.3": "626f620a",
+            "a.txt.workspace-3": "626f620a"
+          },
+          "bob_present": true
+        },
+        {
+          "stage": "after choosing bob and refreshing",
+          "working": "626f620a",
+          "bob_preserved": true
+        }
+      ]
+    }
+  },
+  "builds": [
+    {
+      "command": "LEAN_NUM_THREADS=6 nice lake build mochi mochid",
+      "exit": 0,
+      "jobs": 1205,
+      "log": {
+        "path": "/tmp/c27-nonempty-head-native.log",
+        "sha256": "8428939152cec22f96e6cf5da2f3aaca1a7612b8951d2efe2382088d03858896"
+      }
+    },
+    {
+      "command": "LEAN_NUM_THREADS=6 nice lake build",
+      "exit": 0,
+      "jobs": 614,
+      "log": {
+        "path": "/tmp/c27-nonempty-default-build.log",
+        "sha256": "0482d03634d275726beed3d6aeae7aed7ba25e47ac18ee4e157a6190ca83a9d7"
+      }
+    }
+  ],
+  "hygiene": [
+    {
+      "command": "python3 tools/no_sorry_text.py spec",
+      "exit": 0,
+      "result": "no_sorry_text: 0 found",
+      "log": {
+        "path": "/tmp/c27-resolve-nonempty-text.log",
+        "sha256": "342547f09c592a543d8be76be812ae90d15f5f6d3f2a7e876a2868ce48a3c734"
+      }
+    },
+    {
+      "command": "python3 tools/tcb_files_check.py .",
+      "exit": 0,
+      "result": "ok: 86 entries, 104 files",
+      "log": {
+        "path": "/tmp/c27-resolve-nonempty-tcb.log",
+        "sha256": "0fa6aba570268a77420256c4b7a0dce1272596a782b646c388fa17b59fdac80b"
+      }
+    },
+    {
+      "command": "python3 tools/board.py check coord/tasks",
+      "exit": 0,
+      "result": "board: note: C27-R-bootcreep: no 'ord', so it goes last; add one to place it\nboard: note: C27-R-client-ux: no 'ord', so it goes last; add one to place it\nboard: note: C27-R-loadedboot-998: no 'ord', so it goes last; add one to place it\nboard: note: C27-R-resolve-nonempty: no 'ord', so it goes last; add one to place it\nboard: note: C27-R-resolve-ux: no 'ord', so it goes last; add one to place it\nboard: note: C27-R-small-1181-handoff: no 'ord', so it goes last; add one to place it\nboard: note: C27-S4-P0-head-build-repair: no 'ord', so it goes last; add one to place it\nboard: note: C27-S4-P0-reads: no 'ord', so it goes last; add one to place it\nboard: note: C27-S4-P0-snapshotU-route: no 'ord', so it goes last; add one to place it\nboard: 293 item(s), one file each, in the board's layout",
+      "log": {
+        "path": "/tmp/c27-resolve-nonempty-board.log",
+        "sha256": "6d479b3c3949647da3cc64c27e7bc055b108f0daaeb8d196a3b74950e442a4f3"
+      }
+    }
+  ],
+  "implementation_changes": false,
+  "spec_or_theorem_changes": false,
+  "new_assumptions": [],
+  "new_axioms": [],
+  "p6_handoff": {
+    "change": 1186,
+    "path": "coord/tasks/C27-R-small-1181-handoff.json",
+    "median_http_seconds": 10.507,
+    "median_plan_seconds": 9.007
+  },
+  "preland_workspace_status": {
+    "ok": true,
+    "workspace": "resolve-ux",
+    "base": 1186,
+    "changed": [
+      "coord/tasks/C27-R-resolve-nonempty.json",
+      "tools/remote/resolve_atomic_test.py"
+    ],
+    "added": [
+      "coord/C27-R-resolve-nonempty-evidence.json",
+      "coord/C27-R-resolve-nonempty.md"
+    ],
+    "removed": [],
+    "exit": 0,
+    "clean": false
+  }
+}

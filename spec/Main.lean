@@ -1517,7 +1517,7 @@ def cloneCkpt (url dir : String) : IO UInt32 := do
     { cmd := "curl", args, stdin := .null, stdout := .piped, stderr := .piped }
   let errTask ← IO.asTask child.stderr.readToEnd
   let hdrR ← IO.mkRef (none : Option Mochi.Remote.CkptClone.Hdr)
-  let treeR ← IO.mkRef ([] : List Mochi.Tree.Op)
+  let pathsR ← IO.mkRef ([] : List (Nat × List String))
   let docsR ← IO.mkRef ([] : List (Mochi.Path × Option Mochi.Lines.Doc))
   let wantR ← IO.mkRef (∅ : Std.HashSet Nat)
   let keepR ← IO.mkRef ([] : List (Nat × Option ByteArray))
@@ -1537,9 +1537,10 @@ def cloneCkpt (url dir : String) : IO UInt32 := do
           hdrR.set (some h)
           return .ok ()
       else if i == 1 then
-        match Mochi.Remote.CkptClone.treeB.decode p with
-        | none => return .error "malformed tree"
-        | some t => treeR.set t; return .ok ()
+        -- the tree is copied to `.mochi/ckpt` and NOT decoded: on a production copy that
+        -- decode alone cost 235 MB of the client's peak, and the live files' paths come in
+        -- the last frame instead (`CkptClone.filesFromPaths_eq`)
+        return .ok ()
       else if i == 2 then
         match Mochi.Remote.CkptClone.docsB.decode p with
         | none => return .error "malformed docs"
@@ -1547,6 +1548,10 @@ def cloneCkpt (url dir : String) : IO UInt32 := do
           docsR.set ds
           wantR.set (ds.foldl (fun w q => (q.2.getD []).foldl (fun w x => w.insert x) w) ∅)
           return .ok ()
+      else if (← hdrR.get).any (fun h => i == h.chunks + 3) then
+        match Mochi.Remote.CkptClone.filesB.decode p with
+        | none => return .error "malformed file paths"
+        | some ps => pathsR.set ps; return .ok ()
       else
         match Mochi.Remote.CkptClone.chunkB.decode p with
         | none => return .error "malformed text chunk"
@@ -1564,14 +1569,16 @@ def cloneCkpt (url dir : String) : IO UInt32 := do
   | .ok frames =>
     let some h ← hdrR.get
       | fail "error: the remote sent no checkpoint\n"
-    if frames != h.chunks + 3 then
-      return ← fail s!"error: the checkpoint was cut short ({frames} frames, {h.chunks + 3} expected)\n"
+    if frames != h.chunks + 4 then
+      return ← fail s!"error: the checkpoint was cut short ({frames} frames, {h.chunks + 4} expected)\n"
+    -- the tree field is left empty on purpose: the files are written from the paths the
+    -- last frame carried, and the tree itself is on disk in `.mochi/ckpt`
     let b : Mochi.Remote.CkptClone.CkptB :=
-      ⟨h.order, h.main, ← treeR.get, ← docsR.get, ← keepR.get, h.hashes⟩
+      ⟨h.order, h.main, [], ← docsR.get, ← keepR.get, h.hashes⟩
     let mut written := 0
     let mut conflicted : List String := []
     let mut unsafe? : Option String := none
-    for (path, ob) in Mochi.Remote.CkptClone.ckptFilesM b do
+    for (path, ob) in Mochi.Remote.CkptClone.filesFromPaths (← pathsR.get) b do
       if !Mochi.Remote.HeadCk.safePath path then
         unsafe? := some (String.intercalate "/" path)
         break
@@ -1592,6 +1599,56 @@ def cloneCkpt (url dir : String) : IO UInt32 := do
       (← IO.getStdout).putStr
         s!"conflicted on main (not written): {String.intercalate ", " conflicted.reverse}\n"
     return 0
+
+/-- A kept checkpoint stream, read back: the header, the live files' paths, and the texts
+those files name. Reads every frame off `.mochi/ckpt` the way the clone read them off the
+socket, keeping only what a head-only answer needs -- the tree is skipped, as at clone time.
+-/
+def readCkptFiles : IO (Option (List (List String × Option ByteArray))) := do
+  unless ← pathExistsR ckptFile do return none
+  let arr ← retryIntr (IO.FS.readBinFile ckptFile)
+  let mut i : Nat := 0
+  let mut k : Nat := 0
+  let mut hdr : Option Mochi.Remote.CkptClone.Hdr := none
+  let mut docs : List (Mochi.Path × Option Mochi.Lines.Doc) := []
+  let mut want : Std.HashSet Nat := Std.HashSet.emptyWithCapacity 0
+  let mut keep : List (Nat × Option ByteArray) := []
+  let mut paths : List (Nat × List String) := []
+  while i < arr.size do
+    match Mochi.Impl.BCodec.barr.dec arr i with
+    | none => break
+    | some (p, j) =>
+      i := j
+      if k == 0 then hdr := Mochi.Remote.CkptClone.hdrB.decode p
+      else if k == 2 then
+        docs := (Mochi.Remote.CkptClone.docsB.decode p).getD []
+        want := docs.foldl (fun w q =>
+          (q.2.getD []).foldl (fun (w : Std.HashSet Nat) x => w.insert x) w) want
+      else if k != 1 then
+        if hdr.any (fun h => k == h.chunks + 3) then
+          paths := (Mochi.Remote.CkptClone.filesB.decode p).getD []
+        else
+          keep := (((Mochi.Remote.CkptClone.chunkB.decode p).getD []).filter
+            fun t => want.contains t.1) ++ keep
+      k := k + 1
+  let some h := hdr | return none
+  let b : Mochi.Remote.CkptClone.CkptB := ⟨h.order, h.main, [], docs, keep, h.hashes⟩
+  return some (Mochi.Remote.CkptClone.filesFromPaths paths b)
+
+/-- `mochi show PATH` on a checkpoint clone, answered from the checkpoint itself rather
+than from the server: a file's bytes at main's head is a **head-only** read
+(`CkptClone.headOnly` has `.raw`), and `answerOffline_sound` is why answering it locally is
+answering what the server would (`ckptFilesB_eq`: those bytes are `Views.raws`, what
+`mochi forge raws` gives for main). So this one works on a train. -/
+def showCkpt (path : String) : IO (Option UInt32) := do
+  let some files ← readCkptFiles | return none
+  let p := Mochi.Impl.Cli.splitPath path
+  match files.find? (fun x => x.1 == p) with
+  | none => return none
+  | some (_, none) =>
+    (← IO.getStderr).putStr s!"{path} is conflicted on main; its sides are on the server\n"
+    return some 1
+  | some (_, some bytes) => (← IO.getStdout).write bytes; return some 0
 
 /-- The header of a kept checkpoint stream: its first frame, read without reading the
 texts (`CkptClone.payloadsOn_head`, `hdr_roundtrip`). -/
@@ -1711,6 +1768,10 @@ def run (args : List String) : IO UInt32 := do
   | ["clone", "--head", url] => return ← cloneHead url "."
   | ["clone", "--head", url, dir] => return ← cloneHead url dir
   | ["clone", url] => return ← clone url "."
+  -- `clone --full` is today's clone under the name the default switch will need; the
+  -- default is unchanged, so `clone URL` is still exactly this.
+  | ["clone", "--full", url] => return ← clone url "."
+  | ["clone", "--full", url, dir] => return ← clone url dir
   | ["clone", "--checkpoint", url] => return ← cloneCkpt url "."
   | ["clone", "--checkpoint", url, dir] => return ← cloneCkpt url dir
   | ["fetch-history"] => return ← fetchHistory
@@ -1718,6 +1779,11 @@ def run (args : List String) : IO UInt32 := do
   | "pull" :: rest =>
     unless ← pathExistsR mochiDir do
       (← IO.getStderr).putStr "error: no .mochi here (use mochi clone URL)\n"; return 1
+    if (← pathExistsR ckptFile) && !(← pathExistsR Mochi.Impl.Cli.objFile) then
+      -- without the history there is no prefix for the remote to extend; today this said
+      -- "the local store has changes the remote does not", which is not what happened
+      (← IO.getStderr).putStr ("error: " ++ Mochi.Remote.CkptClone.offlineMsg)
+      return 1
     let url ← match rest with
       | [u] => pure (some u)
       | _ => savedRemote
@@ -1741,10 +1807,44 @@ def run (args : List String) : IO UInt32 := do
   | ["status"] => return ← Mochi.Shell.Disk.status
   | _ => pure ()
   -- `workspace new` refuses below the disk floor, before anything is written
-  if let some (Mochi.Impl.Agent.ACmd.wsNew ..) := Mochi.Impl.Agent.parseA (Mochi.Remote.takeRemote args).2 then
-    if let some m ← Mochi.Shell.Disk.floorCheck then (← IO.getStderr).putStr m; return 1
+  if let some cmd := Mochi.Impl.Agent.parseA (Mochi.Remote.takeRemote args).2 then
+    if let .wsNew .. := cmd then
+      if let some m ← Mochi.Shell.Disk.floorCheck then (← IO.getStderr).putStr m; return 1
+    -- Explain the automatic merge before either a local command or a remote
+    -- request can commit it. The condition matters: a single head needs no merge.
+    unless cmd.json do
+      match cmd with
+      | .wsNew _ none _ =>
+        (← IO.getStderr).putStr "note: workspace new --base head lands a merge change if main has multiple heads, then checks out the result.\n"
+      | .refresh .. =>
+        (← IO.getStderr).putStr "note: refresh lands a merge change if main has multiple heads, then moves your workspace while keeping its edits.\n"
+      | _ => pure ()
   if let (some url, rest) := Mochi.Remote.takeRemote args then
     if let some c ← remoteRead url rest then return c
+  -- the forge reads on a checkpoint clone: `show PATH` is head-only, so it is answered from
+  -- the checkpoint and works with no server at all; `log`, `show CHANGE`, `blame` and
+  -- `history` read the history, so they go to the remote it recorded, as `--remote` already
+  -- sends them (C27-R-clone-ckpt)
+  if (← pathExistsR ckptFile) && !(← pathExistsR Mochi.Impl.Cli.objFile) then
+    if let ["show", x] := args then
+      if let .inr p := Mochi.Forge.CliText.showArg x then
+        if let some c ← showCkpt p then return c
+    if let some url ← savedRemote then
+      if let some c ← remoteRead url args then return c
+  -- These valid read forms belong to the remote reader, not Cli.parse.
+  -- In particular, `show N` means a change; `show PATH` remains local.
+  let readArgs := args.filter fun a => a != "--json" && a != "--fresh"
+  let remoteForm : Option String := match readArgs with
+    | ["blame", _] => some "blame PATH"
+    | ["history", _] => some "history PATH"
+    | ["log", "-n", n] => n.toNat?.map fun _ => "log -n N"
+    | ["show", x] => match Mochi.Forge.CliText.showArg x with
+      | .inl _ => some "show N"
+      | .inr _ => none
+    | _ => none
+  if let some form := remoteForm then
+    (← IO.getStderr).putStr s!"error: mochi {form} needs --remote URL; run: mochi {form} --remote URL\n"
+    return 2
   if let (some url, "search" :: q) := Mochi.Remote.takeRemote args then
     match ← httpPost (Mochi.Remote.readEndpoint url) (Mochi.Remote.encodeReq (.search q)).toByteArray with
     | .error e => (← IO.getStderr).putStr e; return 1
@@ -1772,6 +1872,19 @@ def run (args : List String) : IO UInt32 := do
     return code
   -- agent workflow commands (C13)
   if let some cmd := Mochi.Impl.Agent.parseA args then
+    -- A checkpoint clone holds `.mochi/ckpt` and no store, so the branch below would take it
+    -- for a store-less directory it may initialise: `workspace new` landed change 1 and gave
+    -- an EMPTY workspace, `conflicts` said "nothing to resolve" and `obligations` said "no
+    -- obligations", both answered from nothing (C27-R-clone-ckpt). Its reads are the server's
+    -- (`Mochi.Remote.remote_eq_local`: for an agent command the server's plan IS what a local
+    -- mochi does), so they go to the remote it recorded; with no remote they refuse, naming
+    -- both ways to get the history rather than inventing an answer.
+    if (← pathExistsR ckptFile) && !(← pathExistsR Mochi.Impl.Cli.objFile) then
+      match ← savedRemote with
+      | some url => return ← remoteAgent url cmd showAll
+      | none =>
+        (← IO.getStderr).putStr ("error: " ++ Mochi.Remote.CkptClone.offlineMsg)
+        return 1
     unless ← pathExistsR mochiDir do
       if let some url ← workspaceRemote cmd then return ← remoteAgent url cmd showAll
       (← IO.getStderr).putStr "error: no .mochi here (run `mochi init`, or give --remote URL for a remote store)\n"; return 1

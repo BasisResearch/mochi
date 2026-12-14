@@ -54,6 +54,7 @@ import MochiMread.ParseCode
 import MochiMread.FlushCode
 import MochiMread.PutCharCode
 import MochiMread.StringCode
+import MochiMread.NumberDecoder
 import MochiMread.LineCode
 import MochiMread.NeedCountCode
 open Lean Mochi.Machine.Mmap Encoding
@@ -376,7 +377,7 @@ def scanOutputRows : Nat → Int64 → List UInt8 → Option (List (Int64 × Out
   | 0, _, _ => none
   | fuel+1, pc, bytes => do
       if bytes.isEmpty then return []
-      match Mochi.Machine.Mread.decodeStringScalar pc bytes with
+      match Mochi.Machine.Mread.decodeNumberScalar pc bytes with
       | some (decoded,tail) =>
           let rest ← scanOutputRows fuel (pc+.ofNat decoded.size) tail
           return (pc,.scalar decoded)::rest
@@ -470,6 +471,7 @@ def main (args : List String) : IO Unit := do
     | "mread_line" => pure Mochi.Machine.Mread.readerLineBytes
     | "mread_flush" => pure Mochi.Machine.Mread.Syscall.flushBytes
     | "mread_put_string" => pure Mochi.Machine.Mread.putStringBytes
+    | "mread_put_number" => pure Mochi.Machine.Mread.putNumberBytes
     | "mread_put_char" => pure Mochi.Machine.Mread.Syscall.putCharBytes
     | "mread_rows" => pure Mochi.Machine.Mread.readerRowsBytes
     | "error_path" => pure errorPathBytes
@@ -643,7 +645,7 @@ def main (args : List String) : IO Unit := do
         pure bytes
     | _ => throw (IO.userError s!"unknown symbol {symbol}")
   let rows : Array Row ← IO.ofExcept <| fromJson? (← IO.ofExcept <| Json.parse (← IO.FS.readFile path))
-  if symbol == "mread_flush" || symbol == "mread_put_char" || symbol == "mread_put_string" then
+  if symbol == "mread_flush" || symbol == "mread_put_char" || symbol == "mread_put_string" || symbol == "mread_put_number" then
     let mutants ← IO.ofExcept (checkOutputRows bytes rows)
     IO.println s!"{symbol}: {rows.size} objdump boundaries, instruction ASTs and syscall opcodes agree; {mutants} changed branch conditions rejected"
     return

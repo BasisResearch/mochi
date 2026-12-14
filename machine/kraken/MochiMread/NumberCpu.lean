@@ -1,0 +1,89 @@
+import MochiMread.NumberFetch
+import MochiMread.ScalarExecutor
+
+namespace Mochi.Machine.Mread
+open Mochi.Machine.Mmap Mochi.Machine.Mmap.Encoding Syscall
+set_option maxRecDepth 8192
+set_option maxHeartbeats 200000
+
+/-- The old scalar decoder rejects each emitted register-stack or R9-MUL site. -/
+theorem put_number_scalar_rejected (mem : DataMem) (base : Int64) (offset : Nat)
+    (site : offset ∈ [10,87,195]) (code : BytesAt mem base.toBitVec putNumberBytes) :
+    fetchFillScalar mem (base+Int64.ofNat offset)=none := by
+  change fetchAuxWith decodeFillScalar
+    (fun index => mem.get? ((base+Int64.ofNat offset).toBitVec+BitVec.ofNat 64 index))
+    (base+Int64.ofNat offset) 15 []=none
+  rw [fetchAuxWith_read_congr decodeFillScalar _ (fun index => (putNumberBytes.drop offset)[index]?)
+    (base+Int64.ofNat offset) 15 [] (by
+      intro index small
+      have bounded : offset+index < putNumberBytes.length := by
+        change index < 15 at small
+        change offset+index < 270
+        simp only [List.mem_cons,List.mem_nil_iff,or_false] at site
+        omega
+      have selected := code (offset+index) bounded
+      have address : (base+Int64.ofNat offset).toBitVec+BitVec.ofNat 64 index=
+          base.toBitVec+BitVec.ofNat 64 (offset+index) := by
+        simp only [Int64.toBitVec_add,Int64.toBitVec_ofNat',BitVec.ofNat_add,BitVec.add_assoc]
+      rw [address,selected]
+      rw [List.getElem?_drop,List.getElem?_eq_getElem bounded,getElem!_pos putNumberBytes (offset+index) bounded])]
+  simp only [List.mem_cons,List.mem_nil_iff,or_false] at site
+  rcases site with rfl | rfl | rfl <;> rfl
+
+/-- The existing DIV decoder rejects the same three current instruction sites. -/
+theorem put_number_divide_rejected (mem : DataMem) (base : Int64) (offset : Nat)
+    (site : offset ∈ [10,87,195]) (code : BytesAt mem base.toBitVec putNumberBytes) :
+    divide64Fetch mem (base+Int64.ofNat offset)=none := by
+  change divide64FetchAux
+    (fun index => mem.get? ((base+Int64.ofNat offset).toBitVec+BitVec.ofNat 64 index)) 15 []=none
+  rw [divide64_fetch_read_congr _ (fun index => (putNumberBytes.drop offset)[index]?) 15 [] (by
+    intro index small
+    have bounded : offset+index < putNumberBytes.length := by
+      change index < 15 at small
+      change offset+index < 270
+      simp only [List.mem_cons,List.mem_nil_iff,or_false] at site
+      omega
+    have selected := code (offset+index) bounded
+    have address : (base+Int64.ofNat offset).toBitVec+BitVec.ofNat 64 index=
+        base.toBitVec+BitVec.ofNat 64 (offset+index) := by
+      simp only [Int64.toBitVec_add,Int64.toBitVec_ofNat',BitVec.ofNat_add,BitVec.add_assoc]
+    rw [address,selected]
+    rw [List.getElem?_drop,List.getElem?_eq_getElem bounded,getElem!_pos putNumberBytes (offset+index) bounded])]
+  simp only [List.mem_cons,List.mem_nil_iff,or_false] at site
+  rcases site with rfl | rfl | rfl <;> rfl
+
+/-- Current loaded bytes select the extra pinned Kraken effect at all three sites. -/
+theorem put_number_fallback (fallback : MachineState → Effects) (data : MachineData)
+    (base : Int64) (offset : Nat) (site : offset ∈ [10,87,195])
+    (code : BytesAt data.dmem base.toBitVec putNumberBytes) :
+    optionalCpuEngine (scalarFallbackCpu fallback) ⟨data,base+Int64.ofNat offset⟩=
+      fallback ⟨data,base+Int64.ofNat offset⟩ := by
+  have scalar := put_number_scalar_rejected data.dmem base offset site code
+  have division := put_number_divide_rejected data.dmem base offset site code
+  have bounded : offset < putNumberBytes.length := by
+    change offset < 270
+    simp only [List.mem_cons,List.mem_nil_iff,or_false] at site
+    omega
+  have first : data.dmem.get? (base+Int64.ofNat offset).toBitVec=some putNumberBytes[offset]! := by
+    simpa only [Int64.toBitVec_add,Int64.toBitVec_ofNat'] using code offset bounded
+  have noSyscall : Syscall.fetch data.dmem (base+Int64.ofNat offset)=false := by
+    unfold Syscall.fetch
+    rw [first]
+    simp only [List.mem_cons,List.mem_nil_iff,or_false] at site
+    rcases site with rfl | rfl | rfl <;> rfl
+  have scalarEngine : stepFillUsing fetchFillScalar ⟨data,base+Int64.ofNat offset⟩=
+      stepWith fetchFillScalar ⟨data,base+Int64.ofNat offset⟩ := by
+    apply step_fill_using_scalar
+    all_goals
+      rw [first]
+      simp only [List.mem_cons,List.mem_nil_iff,or_false] at site
+      rcases site with rfl | rfl | rfl <;> decide
+  have ordinary : stepReader ⟨data,base+Int64.ofNat offset⟩=.unimplemented "unsupported instruction bytes" := by
+    simp only [stepReader,scalar,division,scalarEngine,stepWith]
+  simp only [optionalCpuEngine,scalarFallbackCpu,kernelCpu,scalar,division,noSyscall,
+    Bool.false_eq_true,↓reduceIte,ordinary]
+
+end Mochi.Machine.Mread
+#print axioms Mochi.Machine.Mread.put_number_scalar_rejected
+#print axioms Mochi.Machine.Mread.put_number_divide_rejected
+#print axioms Mochi.Machine.Mread.put_number_fallback

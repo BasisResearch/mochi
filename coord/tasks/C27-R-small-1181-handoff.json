@@ -1,0 +1,19 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-small-1181-handoff",
+  "title": "P6 handoff: 1181 small-land baseline is 10.507 seconds; five-pair table",
+  "owner": "codex-loaded-reads",
+  "state": "done",
+  "blocked_on": "",
+  "dep": [
+   "C27-R-land-small"
+  ],
+  "crit": false,
+  "detail": "P6 starts from the fix landed as 1181: median full HTTP 10.507 s, planning 9.007 s. These are forced complete-RPC copy measurements, source1141+the snapshot fix later landed1181, not a measurement of the deployed box at1181. Do not repeat the 1097 comparison or discarded standalone cache prototype.\n\n| Pair | Head1141 HTTP s | 1141+1181 fix HTTP s | Head plan s | Fixed plan s |\n|---|---:|---:|---:|---:|\n|1|16.535|10.507|13.676|9.007|\n|2|10.786|9.813|9.246|8.411|\n|3|10.326|10.309|9.055|8.843|\n|4|12.117|11.025|10.212|9.595|\n|5|13.542|11.247|11.746|9.762|\n|Median|12.117|10.507|10.212|9.007|\n\nAll five fixed arms win; HTTP median13.3% lower, median paired ratio0.910. Actual callback cached-line fold340.134->81.095 ms task CPU, full snapshot/validation1266.472->1127.071 ms. The 1097/head comparison is separately18.817->12.117 s (includes intervening changes). Five B controls shared across15 fresh A/B/C,C/B/A runs, no replans, pool1, normal forked loaded/hot daemon. 64 full non-self byte comparisons, mismatches0. All project objects rebuilt under one GCC15.3 driver; cached Clang/local GCC mixtures invalidated earlier clocks. Do not use cold standalone-state promotion as the daemon ranking: its state is already thread-shared.\n\nReports: coord/C27-R-small-five.md and coord/C27-R-small-snapshot.md; structured evidence in their -evidence.json files. Harness tools/diag/c27-small-five/{pairs.py,probe.py,fresh_native.py,check_calls.py,README.md}. Immutable production-history fixture through1105 plus private empty merge1106;2271files/24600608workspacebytes/188flagged rows; local clean result1107 in all arms. Raw full table /tmp/c27-uniform-triads/evidence.json, traces /tmp/c27-uniform-{before,after}-trace. Uniform manifests /tmp/c27-uniform1097-v2.json, /tmp/c27-uniform1141-v2.json, /tmp/c27-uniform1141-snapshot-v2.json. No new small-land measuring by P7; P6 owns the next cut.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "1181 landed clean; workspace resolve-profile clean at1181. Native250048 comparisons0, all24 gates PASS, exact1180 audit8760theorems/173Spec unchanged, exactly2 new standard-axiom equalities.",
+  "notes": "Lead requested table posted for P6. No remeasurement; keep measured source1141 distinct from validation/landing1180/1181."
+ }
+]

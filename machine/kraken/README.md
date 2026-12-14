@@ -1519,7 +1519,7 @@ with existing scalar and division effects proved equal. Both extra R9-byte TEST
 sites select the pinned Kraken operation from their current loaded bytes.
 The whole-ELF certificate includes loaded completion, every-prefix safety,
 final-state witnesses, byte and UTF-8 output refinements, and caller framing.
-The reader gate requires 856 standard-axiom library reports and 135 ELF reports.
+The reader gate requires 1146 standard-axiom library reports and 146 ELF reports.
 It independently parses forty string instructions, rejects 123 branch-condition
 mutants and 46 operand, target or syscall mutants, and rejects a changed
 whole-ELF exit opcode. All 123 earlier ELF theorem headers are retained.
@@ -1529,3 +1529,37 @@ exclusive output streams, absence of fatal signals and finite kernel-call
 completion remain explicit. Full reader commands, remaining syscall and error
 effects, inflate, Darwin and opaque shim FFI interpretation remain pending.
 Both C components remain in the TCB.
+
+
+## Complete numeric output
+
+`MochiMread.NumberComplete` proves the full 270-byte `put_u64` for every UInt64
+argument and every initial pending length from zero through 65536. It composes
+the actual RBX save, counter and scratch initialization, every reciprocal-MUL
+digit iteration, exact scratch representation, descending source traversal,
+pending-buffer stores, arbitrary positive partial writes, real zero/errno exit,
+and the actual POP/RET restoring the original caller. The twenty-byte scratch
+bound is derived from the complete native argument range.
+
+The proof derives each stage invariant from initial mapped RAM and explicit
+stage permissions. Every finite CPU/kernel prefix is safe and a final result is
+inhabited. Every returning observation over stdout plus the exact pending buffer
+refines unchanged `R2.Read.putS (toString argument.toNat)`. Selected original RAM,
+vectors and the complete System V caller frame are retained.
+
+The reader gate checks 1146 standard-axiom library reports and 146 whole-ELF
+reports. It independently parses all 63 numeric instruction boundaries, rejects
+107 alternate branch conditions and 70 operand, target, return or syscall
+mutations, and rejects a changed whole-ELF MUL operand. All 135 preceding reader
+ELF theorem headers are retained exactly. Together with the earlier reader
+helpers, it quotes 1296 bytes and checks 346 instruction rows. The complete
+Kraken gate checks 2466 library reports, two 450-report mmap ELF audits and 2940
+branch-condition mutants.
+
+Assumptions include fidelity of the pinned machine model and Linux ABI,
+admitted execution configuration and canonical syscall PCs, stable ordinary
+mapped executable/data RAM with the declared readable/writable regions and
+separations, exclusive output streams, absence of fatal signals and finite
+kernel-call completion. The ELF captures are local builds. Complete reader
+commands, remaining syscall/error effects, inflate, Darwin, deployed capture and
+opaque shim FFI interpretation remain pending. Both C components remain in the TCB.

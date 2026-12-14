@@ -37,6 +37,10 @@ def main():
             (store / 'src').mkdir(parents=True)
             client.mkdir()
             (store / 'src/main.py').write_text('print("base")\n')
+            # Keep a flat-table entry alive through the fork. The conflicted
+            # file's entry disappears; a later disjoint U landing must carry
+            # this unchanged file even though headIs is now unavailable.
+            (store / 'src/stable.txt').write_text('stable through fork and U\n')
             result = dict(mode=mode, requests=[], checks=[], passed=False)
 
             def cmd(argv, expected=0, remote=True):
@@ -123,6 +127,7 @@ def main():
                     assert (client / 'ws/check/main.py').read_bytes() == original
                     assert sorted(p.read_bytes() for p in
                                   (client / 'ws/check/.mochi/conflicts').iterdir()) == sides
+                    assert (client / 'ws/check/stable.txt').read_text() == 'stable through fork and U\n'
                     result['checks'].append('same open conflict and both exact sides preserved')
                     (client / 'ws/check/main.py').write_text('print("touch")\n')
                     refused = cmd(['land', 'check', '--json'], expected=1)

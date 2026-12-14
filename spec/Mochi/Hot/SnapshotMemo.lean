@@ -1,5 +1,6 @@
 import Mochi.Hot.ReplanAlign
 import Mochi.Hot.ResolvePost
+import Mochi.Hot.BuiltRootsStream
 
 namespace Mochi.Impl.Agent.SnapshotMemo
 open Mochi Mochi.Impl Mochi.Impl.Cli Mochi.Impl.Fast
@@ -81,6 +82,28 @@ theorem lineOpsT_sound {m : Memo} (h : Sound m) (T : Tree.Inode → Option (List
     split
     · exact h
     · apply lineOpsB_sound h
+
+/-- Compare cached arrays directly; retain the original changed-file fallback. -/
+@[noinline] def lineOpsTA (m : Memo) (T : Tree.Inode → Option (List ByteArray))
+    (b : BuildF) (v : FView) (f : Tree.Inode)
+    (th : Thunk (List (Nat × ByteArray))) (bytes : ByteArray) : Result BuildF :=
+  match T f with
+  | some ls => if BuiltRootsStream.same ls bytes then (b, m)
+      else lineOpsB m b v f (th.get.map BA.entL) bytes
+  | none => lineOpsB m b v f (th.get.map BA.entL) bytes
+
+theorem lineOpsTA_eq (m : Memo) (T : Tree.Inode → Option (List ByteArray))
+    (b : BuildF) (v : FView) (f : Tree.Inode)
+    (th : Thunk (List (Nat × ByteArray))) (bytes : ByteArray) :
+    lineOpsTA m T b v f th bytes = lineOpsT m T b v f th bytes := by
+  unfold lineOpsTA lineOpsT
+  simp only [BuiltRootsStream.same_eq]
+
+@[csimp] theorem lineOpsT_eq_array : @lineOpsT = @lineOpsTA := by
+  funext m T b v f th bytes
+  exact (lineOpsTA_eq m T b v f th bytes).symm
+#print axioms lineOpsTA_eq
+#print axioms lineOpsT_eq_array
 
 abbrev Entries (α : Type) := List (Tree.Inode × List String × Bool × Option α)
 

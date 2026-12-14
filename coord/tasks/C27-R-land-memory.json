@@ -1,0 +1,16 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-land-memory",
+  "title": "Fit 1,223-file production imports under 3,222 MiB by reusing the built landing state",
+  "owner": "codex-s4p2",
+  "state": "active",
+  "blocked_on": "",
+  "dep": [
+   "C27-R-wsnew-cost"
+  ],
+  "crit": true,
+  "ord": 2402,
+  "detail": "codex-s4p2, integrated from fresh head 1180. The production target is a clean 1,223-file import under an explicit 3,222-MiB child-private cap. SnapshotMemo already built the post-state, but land reconstructed it from framed appends for merging, reporting and retry recognition. New SnapshotPostShared/LandPostShared/LandCheckedShared retain that exact state inside one attempt. Complete actions and memo equal the originals unconditionally; callbacks adding object/log appends use the original checked path. All retry predicates, tree guards, generation validation, caps, pool policy and wire bytes stay equal. Default/scope: keep existing statements and Spec definitions; leave P3 mapped daemon, P5 cache and P7 fixed costs intact. Only two imports change in existing Lean files. The 3,222-MiB constant sizes the pool; the separate default enforced cap is 8 GiB. Exact itemsc request/serve args were unavailable, so the deterministic representative import is recorded. Measurements on immutable full production copy1180, 2,432 existing files, add N files of 100 lines/~13KiB each: child-private GiB before->after at N=100/500/1223/3000:1.394->1.393,1.844->1.804,3.149->2.604,6.701->4.467. All four full responses/objects/logs literally equal. Strict3222 replay of1223 new files (3655 total) lands clean at2.561GiB, about600MiB headroom. Parent RSS peaks effectively unchanged (~6.76GiB at1223). Remaining limits:3000 new files still above3222MiB; extra Cove16894 stress request (1271 existing+1223 new) still refused at3222 and wrote nothing. These are explicit limits, not successful cases. GATES: exact measured binary fbc3a5541c4a53a39622bf1fbf36dcb01e1a7cf10bc796f6c755dc8fa06e4095; native/default;8760 old statements/173 Spec definitions unchanged, meaning_exact true, approved_changed empty;12 new lemmas standard axioms only;3600 retained-original native comparisons, mismatches0;no_sorry_text0;TCB86/104;all8 normal/hot integration suites pass. Report coord/C27-R-land-memory.md, compact evidence coord/C27-R-land-memory-evidence.json, reproduction tools tools/diag/c27-land-memory. Ready to land; mark done with change and clean status afterward."
+ }
+]

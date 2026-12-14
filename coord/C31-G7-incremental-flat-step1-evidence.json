@@ -1,0 +1,528 @@
+{
+  "workspace": "flat-incremental-p5",
+  "source_base": 1171,
+  "claim": 1174,
+  "step": "serial-order append cache plus replay ownership and log accumulation",
+  "status": "first gated step; full task remains active",
+  "pairs": {
+    "cove": {
+      "runs": {
+        "old": {
+          "binary": "/tmp/flat-incremental-base1171-bin/mochid",
+          "binary_sha256": "d26f42b07ce6945d7ed675eb8c217593e6f5819a15b76c141137d406641edf95",
+          "args": [
+            "/tmp/flat-incremental-base1171-bin/mochid",
+            "serve",
+            "--hot",
+            "--port",
+            "49813",
+            "--plan-pool",
+            "1",
+            "--boot-rows-max",
+            "0",
+            "--no-mapped"
+          ],
+          "before_sha256": {
+            "objects": "0f227d7a3e94678fbb65f64092b2173c85fe06fe2a1345591be9daadcd816fb5",
+            "log": "5f5a6580c547aec826ca5e8465cf887a0541463e8eea434f270f68031c3f7abf"
+          },
+          "loadavg": [
+            "10.37",
+            "9.79",
+            "8.49"
+          ],
+          "boot_s": 89.34078377997503,
+          "at_ready": {
+            "cpu_s": 89.02,
+            "kib": {
+              "VmHWM": 4791364,
+              "VmRSS": 4412912,
+              "RssAnon": 4402948,
+              "RssFile": 9964
+            }
+          },
+          "request_s": 792.1399469971657,
+          "reply": {
+            "status": 200,
+            "headers": [
+              [
+                "Content-Type",
+                "application/octet-stream"
+              ],
+              [
+                "Content-Length",
+                "49"
+              ],
+              [
+                "Cache-Control",
+                "no-store"
+              ],
+              [
+                "Connection",
+                "close"
+              ]
+            ],
+            "bytes": 49,
+            "sha256": "511fa344eadc3603f5ca74b3836f0603f1cedc15ce01353ef3be1c290b16dc99"
+          },
+          "after_reply": {
+            "cpu_s": 870.37,
+            "kib": {
+              "VmHWM": 9458632,
+              "VmRSS": 5578788,
+              "RssAnon": 5570624,
+              "RssFile": 8164
+            }
+          },
+          "ok": true,
+          "at_stop": {
+            "cpu_s": 870.37,
+            "kib": {
+              "VmHWM": 9458632,
+              "VmRSS": 5574692,
+              "RssAnon": 5566528,
+              "RssFile": 8164
+            }
+          },
+          "elapsed_s": 881.5455357232131,
+          "after_sha256": {
+            "objects": "0f227d7a3e94678fbb65f64092b2173c85fe06fe2a1345591be9daadcd816fb5",
+            "log": "5f5a6580c547aec826ca5e8465cf887a0541463e8eea434f270f68031c3f7abf"
+          },
+          "store_unchanged": true,
+          "journal_flags_ms": [
+            780350
+          ]
+        },
+        "new": {
+          "binary": "/tmp/flat-incremental-candidate3-bin/mochid",
+          "binary_sha256": "67a64b73927df834d4b084a5cff539dd0533167efbdb80ee41e7d766345df737",
+          "args": [
+            "/tmp/flat-incremental-candidate3-bin/mochid",
+            "serve",
+            "--hot",
+            "--port",
+            "53565",
+            "--plan-pool",
+            "1",
+            "--boot-rows-max",
+            "0",
+            "--no-mapped"
+          ],
+          "before_sha256": {
+            "objects": "0f227d7a3e94678fbb65f64092b2173c85fe06fe2a1345591be9daadcd816fb5",
+            "log": "5f5a6580c547aec826ca5e8465cf887a0541463e8eea434f270f68031c3f7abf"
+          },
+          "loadavg": [
+            "11.58",
+            "10.62",
+            "8.36"
+          ],
+          "boot_s": 75.38386703608558,
+          "at_ready": {
+            "cpu_s": 75.1,
+            "kib": {
+              "VmHWM": 4793424,
+              "VmRSS": 4414284,
+              "RssAnon": 4404476,
+              "RssFile": 9808
+            }
+          },
+          "request_s": 178.66220398480073,
+          "reply": {
+            "status": 200,
+            "headers": [
+              [
+                "Content-Type",
+                "application/octet-stream"
+              ],
+              [
+                "Content-Length",
+                "49"
+              ],
+              [
+                "Cache-Control",
+                "no-store"
+              ],
+              [
+                "Connection",
+                "close"
+              ]
+            ],
+            "bytes": 49,
+            "sha256": "511fa344eadc3603f5ca74b3836f0603f1cedc15ce01353ef3be1c290b16dc99"
+          },
+          "after_reply": {
+            "cpu_s": 245.29,
+            "kib": {
+              "VmHWM": 9527084,
+              "VmRSS": 4940788,
+              "RssAnon": 4931052,
+              "RssFile": 9736
+            }
+          },
+          "ok": true,
+          "at_stop": {
+            "cpu_s": 245.29,
+            "kib": {
+              "VmHWM": 9527084,
+              "VmRSS": 4932276,
+              "RssAnon": 4922540,
+              "RssFile": 9736
+            }
+          },
+          "elapsed_s": 254.07880224986002,
+          "after_sha256": {
+            "objects": "0f227d7a3e94678fbb65f64092b2173c85fe06fe2a1345591be9daadcd816fb5",
+            "log": "5f5a6580c547aec826ca5e8465cf887a0541463e8eea434f270f68031c3f7abf"
+          },
+          "store_unchanged": true,
+          "journal_flags_ms": [
+            167445
+          ]
+        }
+      },
+      "complete_reply_equal": true,
+      "flags_file_equal": true,
+      "flags_sha256": "9ac31a03bcbe84e030d0c193d2272f4c372eeb1907bb021b6dc8085ee8333c99",
+      "mismatches": 0
+    },
+    "production": {
+      "runs": {
+        "old": {
+          "binary": "/tmp/flat-incremental-base1171-bin/mochid",
+          "binary_sha256": "d26f42b07ce6945d7ed675eb8c217593e6f5819a15b76c141137d406641edf95",
+          "args": [
+            "/tmp/flat-incremental-base1171-bin/mochid",
+            "serve",
+            "--hot",
+            "--port",
+            "50597",
+            "--plan-pool",
+            "1",
+            "--boot-rows-max",
+            "1000000",
+            "--no-mapped"
+          ],
+          "before_sha256": {
+            "objects": "bc6348f90b978600b07e04d0fea93bbe567c15ed99593ae1d534ce92a83099de",
+            "log": "9a9d7978227c423d8653aeb36180e6ea7b1ed0e3c37345d182617ef8aa807e68"
+          },
+          "loadavg": [
+            "6.55",
+            "6.79",
+            "7.17"
+          ],
+          "boot_s": 45.73683138098568,
+          "at_ready": {
+            "cpu_s": 45.58,
+            "kib": {
+              "VmHWM": 5697596,
+              "VmRSS": 5317388,
+              "RssAnon": 5307496,
+              "RssFile": 9892
+            }
+          },
+          "request_s": 8.077599853742868,
+          "reply": {
+            "status": 200,
+            "headers": [
+              [
+                "Content-Type",
+                "application/octet-stream"
+              ],
+              [
+                "Content-Length",
+                "55786"
+              ],
+              [
+                "Cache-Control",
+                "no-store"
+              ],
+              [
+                "Connection",
+                "close"
+              ]
+            ],
+            "bytes": 55786,
+            "sha256": "edd70f43b6feeffa939a5e1d793a4179f05c0fb35b0c110aa4f2c72ee0433e41"
+          },
+          "after_reply": {
+            "cpu_s": 47.3,
+            "kib": {
+              "VmHWM": 5697596,
+              "VmRSS": 5323968,
+              "RssAnon": 5313900,
+              "RssFile": 10068
+            }
+          },
+          "ok": true,
+          "at_stop": {
+            "cpu_s": 47.3,
+            "kib": {
+              "VmHWM": 5697596,
+              "VmRSS": 5323968,
+              "RssAnon": 5313900,
+              "RssFile": 10068
+            }
+          },
+          "elapsed_s": 53.84715168271214,
+          "after_sha256": {
+            "objects": "bc6348f90b978600b07e04d0fea93bbe567c15ed99593ae1d534ce92a83099de",
+            "log": "9a9d7978227c423d8653aeb36180e6ea7b1ed0e3c37345d182617ef8aa807e68"
+          },
+          "store_unchanged": true,
+          "journal_flags_ms": []
+        },
+        "new": {
+          "binary": "/tmp/flat-incremental-candidate3-bin/mochid",
+          "binary_sha256": "67a64b73927df834d4b084a5cff539dd0533167efbdb80ee41e7d766345df737",
+          "args": [
+            "/tmp/flat-incremental-candidate3-bin/mochid",
+            "serve",
+            "--hot",
+            "--port",
+            "51415",
+            "--plan-pool",
+            "1",
+            "--boot-rows-max",
+            "1000000",
+            "--no-mapped"
+          ],
+          "before_sha256": {
+            "objects": "bc6348f90b978600b07e04d0fea93bbe567c15ed99593ae1d534ce92a83099de",
+            "log": "9a9d7978227c423d8653aeb36180e6ea7b1ed0e3c37345d182617ef8aa807e68"
+          },
+          "loadavg": [
+            "7.14",
+            "6.90",
+            "7.22"
+          ],
+          "boot_s": 41.366901186760515,
+          "at_ready": {
+            "cpu_s": 41.18,
+            "kib": {
+              "VmHWM": 5704480,
+              "VmRSS": 5367112,
+              "RssAnon": 5357336,
+              "RssFile": 9776
+            }
+          },
+          "request_s": 8.195544184185565,
+          "reply": {
+            "status": 200,
+            "headers": [
+              [
+                "Content-Type",
+                "application/octet-stream"
+              ],
+              [
+                "Content-Length",
+                "55786"
+              ],
+              [
+                "Cache-Control",
+                "no-store"
+              ],
+              [
+                "Connection",
+                "close"
+              ]
+            ],
+            "bytes": 55786,
+            "sha256": "edd70f43b6feeffa939a5e1d793a4179f05c0fb35b0c110aa4f2c72ee0433e41"
+          },
+          "after_reply": {
+            "cpu_s": 42.91,
+            "kib": {
+              "VmHWM": 5704480,
+              "VmRSS": 5375536,
+              "RssAnon": 5365572,
+              "RssFile": 9964
+            }
+          },
+          "ok": true,
+          "at_stop": {
+            "cpu_s": 42.91,
+            "kib": {
+              "VmHWM": 5704480,
+              "VmRSS": 5375536,
+              "RssAnon": 5365572,
+              "RssFile": 9964
+            }
+          },
+          "elapsed_s": 49.59497837908566,
+          "after_sha256": {
+            "objects": "bc6348f90b978600b07e04d0fea93bbe567c15ed99593ae1d534ce92a83099de",
+            "log": "9a9d7978227c423d8653aeb36180e6ea7b1ed0e3c37345d182617ef8aa807e68"
+          },
+          "store_unchanged": true,
+          "journal_flags_ms": []
+        }
+      },
+      "complete_reply_equal": true,
+      "flags_file_equal": true,
+      "flags_sha256": "faa3d61b99b6431925d65d5161e1635bd8c1f2ba189ce316f716b4c54d31216a",
+      "mismatches": 0
+    }
+  },
+  "statements": {
+    "theorems_added": [
+      "Mochi.Impl.Agent.lastRowCachedA_value",
+      "Mochi.Impl.Agent.headCleanOrders_eq",
+      "Mochi.Impl.Agent.FlatOrders.insert_ok",
+      "Mochi.Impl.Agent.lastRowOrders_ok",
+      "Mochi.Impl.Agent.lastRowOrders_eq",
+      "Mochi.Impl.Agent.bootOrderStep_ok",
+      "Mochi.Impl.Agent.badKeysOrders_ok",
+      "Mochi.Impl.Agent.FlatOrders.lookup_ok",
+      "Mochi.Impl.Agent.ordersAfterSubmit_ok",
+      "Mochi.Impl.Agent.bootOrderStep_state",
+      "Mochi.Impl.Agent.bootOrderStep_snapsHave",
+      "Mochi.Impl.Agent.badKeysOrders_eq",
+      "Mochi.Impl.Agent.FlatOrders.empty_ok",
+      "Mochi.Impl.Agent.bootOrderState_ok",
+      "Mochi.Impl.Agent.bootOrdersFold_anc_eq",
+      "Mochi.Impl.Agent.bootOrdersFold_shared_eq",
+      "Mochi.Impl.Agent.bootOrderStep_eq",
+      "Mochi.Impl.Agent.bootOrderState_eq_own",
+      "Mochi.Impl.Agent.headCleanOrders_ok",
+      "Mochi.Impl.Agent.lineIdsOf_mem_edits",
+      "Mochi.Impl.Agent.bootOrderState_eq",
+      "Mochi.Impl.Agent.lastRowOrders_log",
+      "Mochi.Impl.Agent.loadRowsOrdersB_anc_eq",
+      "Mochi.Impl.Agent.bootOrdersLinearGo_eq",
+      "Mochi.Impl.Agent.bootLog_twice",
+      "Mochi.Impl.Agent.headCleanOrders_log",
+      "Mochi.Impl.Agent.loadRowsOrdersB_shared_eq",
+      "Mochi.Impl.Agent.bootOrderState_log",
+      "Mochi.Impl.Agent.loadRowsAncB_eq_orders",
+      "Mochi.Impl.Agent.badKeysOrders_log",
+      "Mochi.Impl.Agent.bootLog_own",
+      "Mochi.Impl.Agent.bootOrderStep_log",
+      "Mochi.Impl.Agent.loadRowsTreeB_eq_orders",
+      "Mochi.Impl.Agent.bootOrdersFold_eq_linear",
+      "Mochi.Impl.Fast.FL.revHeads_refl",
+      "Mochi.Impl.Fast.FL.appended_spec",
+      "Mochi.Impl.Fast.FL.pOrdFold_congr",
+      "Mochi.Impl.Fast.FL.orderFromState_eq",
+      "Mochi.Impl.Fast.FL.cleanCached_ok",
+      "Mochi.Impl.Fast.FL.ordCached_eq",
+      "Mochi.Impl.Fast.FL.cleanFromOrder_eq",
+      "Mochi.Impl.Fast.FL.pOrdStep_congr",
+      "Mochi.Impl.Fast.FL.ordCached_ok",
+      "Mochi.Impl.Fast.FL.flattenCached_eq",
+      "Mochi.Impl.Fast.FL.sameRev_true",
+      "Mochi.Impl.Fast.FL.appendedGo_spec",
+      "Mochi.Impl.Fast.FL.flattenFromOrder_eq",
+      "Mochi.Impl.Fast.FL.flattenCached_ok",
+      "Mochi.Impl.Fast.FL.cleanCached_eq",
+      "Mochi.Impl.Fast.FL.OrdMemo.OK.extend",
+      "Mochi.Impl.Fast.FL.hPresent_insert",
+      "Mochi.Impl.Fast.FL.pNext_insert",
+      "Mochi.Impl.Fast.FL.POrdSt.Rel.size",
+      "Mochi.Impl.Fast.FL.pOrdFold_sim",
+      "Mochi.Impl.Fast.FL.POrdSt.Rel.next",
+      "Mochi.Impl.Fast.FL.POrdSt.Rel.present",
+      "Mochi.Impl.Fast.FL.pOkDown_eq",
+      "Mochi.Impl.Fast.FL.pOkUp_eq",
+      "Mochi.Impl.Fast.FL.pOrdStep_sim",
+      "Mochi.Impl.Fast.FL.pOrd_empty",
+      "Mochi.Impl.Fast.FL.pWalk_eq",
+      "Mochi.Impl.Fast.FL.pPresent_insert",
+      "Mochi.Impl.Fast.FL.pOrder_eq",
+      "Mochi.Impl.Fast.FL.hNext_insert"
+    ],
+    "theorems": 8680,
+    "statements_changed": [],
+    "spec_defs_changed": [],
+    "spec_defs": 173,
+    "ok": true,
+    "meaning_exact": true,
+    "meaning_changed": [],
+    "approved_changed": []
+  },
+  "runtime_passed": [
+    {
+      "name": "remote-0",
+      "exit": 0,
+      "wall_s": 7.381379401311278
+    },
+    {
+      "name": "retry-0",
+      "exit": 0,
+      "wall_s": 0.8662067921832204
+    },
+    {
+      "name": "remote-1",
+      "exit": 0,
+      "wall_s": 97.07712793210521
+    },
+    {
+      "name": "retry-1",
+      "exit": 0,
+      "wall_s": 0.7153084487654269
+    },
+    {
+      "name": "limits",
+      "exit": 0,
+      "wall_s": 22.462657605763525
+    },
+    {
+      "name": "crash-loaded",
+      "exit": 0,
+      "wall_s": 2.1684677712619305
+    },
+    {
+      "name": "crash-mapped",
+      "exit": 0,
+      "wall_s": 2.0682119387201965
+    },
+    {
+      "name": "flat-boot",
+      "exit": 0,
+      "wall_s": 1.1161522041074932
+    },
+    {
+      "name": "mapped-selection",
+      "exit": 0,
+      "wall_s": 2.3687412878498435
+    }
+  ],
+  "additional_tests": {
+    "native_differential": {
+      "cases": 19694,
+      "comparisons": 78776,
+      "mismatches": 0
+    },
+    "refresh_rows": {
+      "checks": 36,
+      "mismatches": 0
+    },
+    "read_after_land": {
+      "checks": 18,
+      "mismatches": 0
+    }
+  },
+  "gates": {
+    "native_build": 1216,
+    "default_build": 614,
+    "no_sorry_text": 0,
+    "tcb_check": "86 entries,104 files",
+    "new_axioms": [],
+    "axioms": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ]
+  },
+  "discarded_attempts": [
+    "remote test missing Python, then curl wrapper, then concurrent test port collision; all corrected by serial clean rerun",
+    "unrelated pathcache_test.py invocation lacked required fixture arguments; no assertions ran; not counted as a passed test",
+    "first cached daemon prototype cancelled without success evidence; retained the old state across submit; replaced by proved-equal consuming function"
+  ],
+  "remaining": [
+    "incremental zombie/live graph index, then ranking and chain checks",
+    "keep --boot-rows-max unchanged until the remaining boot certificate and costs are settled"
+  ]
+}

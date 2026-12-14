@@ -738,6 +738,298 @@ generic.update({
     'Mochi.Machine.Mread.put_string_result_frame',
     'Mochi.Machine.Mread.put_string_result_refines_string',
 })
+generic.update({
+    'Mochi.Machine.Mread.number_string_existing',
+    'Mochi.Machine.Mread.number_push_rbx',
+    'Mochi.Machine.Mread.number_pop_rbx',
+    'Mochi.Machine.Mread.number_multiply_r9',
+    'Mochi.Machine.Mread.put_number_fetch_0',
+    'Mochi.Machine.Mread.put_number_fetch_10',
+    'Mochi.Machine.Mread.put_number_fetch_11',
+    'Mochi.Machine.Mread.put_number_fetch_13',
+    'Mochi.Machine.Mread.put_number_fetch_18',
+    'Mochi.Machine.Mread.put_number_fetch_25',
+    'Mochi.Machine.Mread.put_number_fetch_36',
+    'Mochi.Machine.Mread.put_number_fetch_47',
+    'Mochi.Machine.Mread.put_number_fetch_58',
+    'Mochi.Machine.Mread.put_number_fetch_69',
+    'Mochi.Machine.Mread.put_number_fetch_80',
+    'Mochi.Machine.Mread.put_number_fetch_83',
+    'Mochi.Machine.Mread.put_number_fetch_87',
+    'Mochi.Machine.Mread.put_number_fetch_90',
+    'Mochi.Machine.Mread.put_number_fetch_93',
+    'Mochi.Machine.Mread.put_number_fetch_97',
+    'Mochi.Machine.Mread.put_number_fetch_101',
+    'Mochi.Machine.Mread.put_number_fetch_104',
+    'Mochi.Machine.Mread.put_number_fetch_107',
+    'Mochi.Machine.Mread.put_number_fetch_109',
+    'Mochi.Machine.Mread.put_number_fetch_112',
+    'Mochi.Machine.Mread.put_number_fetch_115',
+    'Mochi.Machine.Mread.put_number_fetch_119',
+    'Mochi.Machine.Mread.put_number_fetch_122',
+    'Mochi.Machine.Mread.put_number_fetch_125',
+    'Mochi.Machine.Mread.put_number_fetch_129',
+    'Mochi.Machine.Mread.put_number_fetch_131',
+    'Mochi.Machine.Mread.put_number_fetch_138',
+    'Mochi.Machine.Mread.put_number_fetch_143',
+    'Mochi.Machine.Mread.put_number_fetch_148',
+    'Mochi.Machine.Mread.put_number_fetch_155',
+    'Mochi.Machine.Mread.put_number_fetch_159',
+    'Mochi.Machine.Mread.put_number_fetch_166',
+    'Mochi.Machine.Mread.put_number_fetch_168',
+    'Mochi.Machine.Mread.put_number_fetch_171',
+    'Mochi.Machine.Mread.put_number_fetch_175',
+    'Mochi.Machine.Mread.put_number_fetch_179',
+    'Mochi.Machine.Mread.put_number_fetch_183',
+    'Mochi.Machine.Mread.put_number_fetch_190',
+    'Mochi.Machine.Mread.put_number_fetch_193',
+    'Mochi.Machine.Mread.put_number_fetch_195',
+    'Mochi.Machine.Mread.put_number_fetch_196',
+    'Mochi.Machine.Mread.put_number_fetch_197',
+    'Mochi.Machine.Mread.put_number_fetch_200',
+    'Mochi.Machine.Mread.put_number_fetch_207',
+    'Mochi.Machine.Mread.put_number_fetch_212',
+    'Mochi.Machine.Mread.put_number_fetch_213',
+    'Mochi.Machine.Mread.put_number_fetch_224',
+    'Mochi.Machine.Mread.put_number_syscall_227',
+    'Mochi.Machine.Mread.put_number_fetch_229',
+    'Mochi.Machine.Mread.put_number_fetch_232',
+    'Mochi.Machine.Mread.put_number_fetch_234',
+    'Mochi.Machine.Mread.put_number_fetch_237',
+    'Mochi.Machine.Mread.put_number_fetch_240',
+    'Mochi.Machine.Mread.put_number_fetch_242',
+    'Mochi.Machine.Mread.put_number_fetch_244',
+    'Mochi.Machine.Mread.put_number_fetch_249',
+    'Mochi.Machine.Mread.put_number_fetch_251',
+    'Mochi.Machine.Mread.put_number_fetch_253',
+    'Mochi.Machine.Mread.put_number_fetch_258',
+    'Mochi.Machine.Mread.put_number_fetch_263',
+    'Mochi.Machine.Mread.put_number_syscall_266',
+    'Mochi.Machine.Mread.put_number_fetch_268',
+    'Mochi.Machine.Mread.put_number_scalar_rejected',
+    'Mochi.Machine.Mread.put_number_divide_rejected',
+    'Mochi.Machine.Mread.put_number_fallback',
+    'Mochi.Machine.Mread.number_remainder_word',
+    'Mochi.Machine.Mread.number_digits_bound',
+    'Mochi.Machine.Mread.number_quotient_progress',
+    'Mochi.Machine.Mread.number_ascii_digit_utf8',
+    'Mochi.Machine.Mread.number_small_repr',
+    'Mochi.Machine.Mread.number_large_repr',
+    'Mochi.Machine.Mread.put_number_original_fetch_0',
+    'Mochi.Machine.Mread.put_number_original_fetch_11',
+    'Mochi.Machine.Mread.put_number_original_fetch_13',
+    'Mochi.Machine.Mread.put_number_original_fetch_18',
+    'Mochi.Machine.Mread.put_number_original_fetch_25',
+    'Mochi.Machine.Mread.put_number_original_fetch_36',
+    'Mochi.Machine.Mread.put_number_original_fetch_47',
+    'Mochi.Machine.Mread.put_number_original_fetch_58',
+    'Mochi.Machine.Mread.put_number_original_fetch_69',
+    'Mochi.Machine.Mread.put_number_original_fetch_80',
+    'Mochi.Machine.Mread.put_number_original_fetch_83',
+    'Mochi.Machine.Mread.put_number_original_fetch_90',
+    'Mochi.Machine.Mread.put_number_original_fetch_93',
+    'Mochi.Machine.Mread.put_number_original_fetch_97',
+    'Mochi.Machine.Mread.put_number_original_fetch_101',
+    'Mochi.Machine.Mread.put_number_original_fetch_104',
+    'Mochi.Machine.Mread.put_number_original_fetch_107',
+    'Mochi.Machine.Mread.put_number_original_fetch_109',
+    'Mochi.Machine.Mread.put_number_original_fetch_112',
+    'Mochi.Machine.Mread.put_number_original_fetch_115',
+    'Mochi.Machine.Mread.put_number_original_fetch_119',
+    'Mochi.Machine.Mread.put_number_original_fetch_122',
+    'Mochi.Machine.Mread.put_number_original_fetch_125',
+    'Mochi.Machine.Mread.put_number_original_fetch_129',
+    'Mochi.Machine.Mread.put_number_original_fetch_131',
+    'Mochi.Machine.Mread.put_number_original_fetch_138',
+    'Mochi.Machine.Mread.put_number_original_fetch_143',
+    'Mochi.Machine.Mread.put_number_original_fetch_148',
+    'Mochi.Machine.Mread.put_number_original_fetch_155',
+    'Mochi.Machine.Mread.put_number_original_fetch_159',
+    'Mochi.Machine.Mread.put_number_original_fetch_166',
+    'Mochi.Machine.Mread.put_number_original_fetch_168',
+    'Mochi.Machine.Mread.put_number_original_fetch_171',
+    'Mochi.Machine.Mread.put_number_original_fetch_175',
+    'Mochi.Machine.Mread.put_number_original_fetch_179',
+    'Mochi.Machine.Mread.put_number_original_fetch_183',
+    'Mochi.Machine.Mread.put_number_original_fetch_190',
+    'Mochi.Machine.Mread.put_number_original_fetch_193',
+    'Mochi.Machine.Mread.put_number_original_fetch_196',
+    'Mochi.Machine.Mread.put_number_original_fetch_197',
+    'Mochi.Machine.Mread.put_number_original_fetch_200',
+    'Mochi.Machine.Mread.put_number_original_fetch_207',
+    'Mochi.Machine.Mread.put_number_original_fetch_212',
+    'Mochi.Machine.Mread.put_number_original_fetch_213',
+    'Mochi.Machine.Mread.put_number_original_fetch_224',
+    'Mochi.Machine.Mread.put_number_original_fetch_229',
+    'Mochi.Machine.Mread.put_number_original_fetch_232',
+    'Mochi.Machine.Mread.put_number_original_fetch_234',
+    'Mochi.Machine.Mread.put_number_original_fetch_237',
+    'Mochi.Machine.Mread.put_number_original_fetch_240',
+    'Mochi.Machine.Mread.put_number_original_fetch_242',
+    'Mochi.Machine.Mread.put_number_original_fetch_244',
+    'Mochi.Machine.Mread.put_number_original_fetch_249',
+    'Mochi.Machine.Mread.put_number_original_fetch_251',
+    'Mochi.Machine.Mread.put_number_original_fetch_253',
+    'Mochi.Machine.Mread.put_number_original_fetch_258',
+    'Mochi.Machine.Mread.put_number_original_fetch_263',
+    'Mochi.Machine.Mread.put_number_original_fetch_268',
+    'Mochi.Machine.Mread.number_scalar_executor',
+    'Mochi.Machine.Mread.put_number_extra_exec',
+    'Mochi.Machine.Mread.number_output_step',
+    'Mochi.Machine.Mread.number_cpu_block_world',
+    'Mochi.Machine.Mread.put_number_multiply_exec',
+    'Mochi.Machine.Mread.put_number_quotient_exec',
+    'Mochi.Machine.Mread.number_times_five_address',
+    'Mochi.Machine.Mread.put_number_times_five_exec',
+    'Mochi.Machine.Mread.put_number_double_sub_exec',
+    'Mochi.Machine.Mread.number_double_five',
+    'Mochi.Machine.Mread.number_remainder_nat',
+    'Mochi.Machine.Mread.number_ascii_word',
+    'Mochi.Machine.Mread.number_ascii_byte_lift',
+    'Mochi.Machine.Mread.put_number_digit_values_exec',
+    'Mochi.Machine.Mread.number_repr_size',
+    'Mochi.Machine.Mread.number_native_repr_size',
+    'Mochi.Machine.Mread.put_number_digit_prefix_exec',
+    'Mochi.Machine.Mread.put_number_remainder_exec',
+    'Mochi.Machine.Mread.number_counter_move',
+    'Mochi.Machine.Mread.number_counter_increment',
+    'Mochi.Machine.Mread.number_native_remainder_bits',
+    'Mochi.Machine.Mread.put_number_digit_compute_exec',
+    'Mochi.Machine.Mread.put_number_digit_store_exec',
+    'Mochi.Machine.Mread.put_number_digit_tail_exec',
+    'Mochi.Machine.Mread.number_digit_stored_byte',
+    'Mochi.Machine.Mread.number_digit_memory_frame',
+    'Mochi.Machine.Mread.number_digit_append',
+    'Mochi.Machine.Mread.number_digit_scratch_mapped',
+    'Mochi.Machine.Mread.number_ascii_low_byte',
+    'Mochi.Machine.Mread.put_number_digit_insert_exec',
+    'Mochi.Machine.Mread.put_number_digit_exec',
+    'Mochi.Machine.Mread.number_repr_positive',
+    'Mochi.Machine.Mread.number_small_reverse',
+    'Mochi.Machine.Mread.number_large_reverse',
+    'Mochi.Machine.Mread.number_large_size',
+    'Mochi.Machine.Mread.put_number_digit_world',
+    'Mochi.Machine.Mread.NumberDigitStep.callerFrame',
+    'Mochi.Machine.Mread.NumberGenInput.short',
+    'Mochi.Machine.Mread.NumberGenInput.valueBound',
+    'Mochi.Machine.Mread.NumberGenResources.currentCode',
+    'Mochi.Machine.Mread.NumberGenInput.appendedBytes',
+    'Mochi.Machine.Mread.NumberGenInput.nextCount',
+    'Mochi.Machine.Mread.NumberGenInput.next',
+    'Mochi.Machine.Mread.put_number_generate_world',
+    'Mochi.Machine.Mread.put_number_nops_exec',
+    'Mochi.Machine.Mread.put_number_prepare_exec',
+    'Mochi.Machine.Mread.put_number_save_exec',
+    'Mochi.Machine.Mread.put_number_response_exec',
+    'Mochi.Machine.Mread.put_number_retry_exec',
+    'Mochi.Machine.Mread.put_number_number_exec',
+    'Mochi.Machine.Mread.put_number_reset_exec',
+    'Mochi.Machine.Mread.put_number_partial_response_exec',
+    'Mochi.Machine.Mread.put_number_final_response_exec',
+    'Mochi.Machine.Mread.put_number_exit_prepare_exec',
+    'Mochi.Machine.Mread.put_number_entry_exec',
+    'Mochi.Machine.Mread.put_number_count_load_exec',
+    'Mochi.Machine.Mread.put_number_source_pointer_exec',
+    'Mochi.Machine.Mread.put_number_sentinel_exec',
+    'Mochi.Machine.Mread.put_number_buffer_pointer_raw_exec',
+    'Mochi.Machine.Mread.put_number_buffer_pointer_exec',
+    'Mochi.Machine.Mread.put_number_buffer_address',
+    'Mochi.Machine.Mread.put_number_count_address',
+    'Mochi.Machine.Mread.put_number_memory_eq',
+    'Mochi.Machine.Mread.put_number_counter_disjoint',
+    'Mochi.Machine.Mread.put_number_count_word',
+    'Mochi.Machine.Mread.put_number_append_array',
+    'Mochi.Machine.Mread.put_number_memory_frame',
+    'Mochi.Machine.Mread.number_reverse_source',
+    'Mochi.Machine.Mread.number_reverse_head',
+    'Mochi.Machine.Mread.number_reverse_tail',
+    'Mochi.Machine.Mread.number_reverse_frame',
+    'Mochi.Machine.Mread.number_reverse_tail_owned',
+    'Mochi.Machine.Mread.put_number_advance_exec',
+    'Mochi.Machine.Mread.put_number_store_exec',
+    'Mochi.Machine.Mread.put_number_source_byte_exec',
+    'Mochi.Machine.Mread.put_number_count_exec',
+    'Mochi.Machine.Mread.put_number_capacity_exec',
+    'Mochi.Machine.Mread.put_number_output_tail_exec',
+    'Mochi.Machine.Mread.put_number_source_advance_exec',
+    'Mochi.Machine.Mread.put_number_exit_world',
+    'Mochi.Machine.Mread.put_number_bad_response_world',
+    'Mochi.Machine.Mread.put_number_write_pointer_exec',
+    'Mochi.Machine.Mread.put_number_pointer_state_exec',
+    'Mochi.Machine.Mread.put_number_full_write_prepare_exec',
+    'Mochi.Machine.Mread.NumberFlushResources.failure',
+    'Mochi.Machine.Mread.NumberFlushResources.finish',
+    'Mochi.Machine.Mread.put_number_write_loop_world',
+    'Mochi.Machine.Mread.put_number_commit_exec',
+    'Mochi.Machine.Mread.put_number_insert_exec',
+    'Mochi.Machine.Mread.put_number_flushed_insert_exec',
+    'Mochi.Machine.Mread.put_number_insert_world',
+    'Mochi.Machine.Mread.put_number_flushed_insert_world',
+    'Mochi.Machine.Mread.put_number_buffer_mapped',
+    'Mochi.Machine.Mread.put_number_mapped_slot',
+    'Mochi.Machine.Mread.NumberBufferCore.readOnly',
+    'Mochi.Machine.Mread.NumberBufferInput.readOnly',
+    'Mochi.Machine.Mread.NumberOutputResources.currentCode',
+    'Mochi.Machine.Mread.NumberInserted.callerFrame',
+    'Mochi.Machine.Mread.NumberBufferCore.inserted',
+    'Mochi.Machine.Mread.put_number_output_setup_exec',
+    'Mochi.Machine.Mread.NumberBufferInput.loaded',
+    'Mochi.Machine.Mread.NumberBufferInput.sameRegisters',
+    'Mochi.Machine.Mread.put_number_loaded_world',
+    'Mochi.Machine.Mread.put_number_capacity_input_world',
+    'Mochi.Machine.Mread.put_number_short_byte_world',
+    'Mochi.Machine.Mread.put_number_write_prepare_world',
+    'Mochi.Machine.Mread.put_number_full_buffer_world',
+    'Mochi.Machine.Mread.put_number_full_byte_world',
+    'Mochi.Machine.Mread.put_number_byte_world',
+    'Mochi.Machine.Mread.NumberBufferCore.empty_iff',
+    'Mochi.Machine.Mread.put_number_buffer_tail_world',
+    'Mochi.Machine.Mread.put_number_output_tail_loop_world',
+    'Mochi.Machine.Mread.put_number_output_loop_world',
+    'Mochi.Machine.Mread.put_number_return_tail_exec',
+    'Mochi.Machine.Mread.put_number_entry_world',
+    'Mochi.Machine.Mread.NumberEntered.callerMemory',
+    'Mochi.Machine.Mread.NumberEntered.scratchMapped',
+    'Mochi.Machine.Mread.NumberEntered.bufferByte',
+    'Mochi.Machine.Mread.NumberEntered.bufferMapped',
+    'Mochi.Machine.Mread.NumberEntered.bufferBytes',
+    'Mochi.Machine.Mread.NumberEntered.countWord',
+    'Mochi.Machine.Mread.NumberEntered.savedWord',
+    'Mochi.Machine.Mread.NumberEntered.generationResources',
+    'Mochi.Machine.Mread.NumberEntered.generationInput',
+    'Mochi.Machine.Mread.NumberGenerated.callerMemory',
+    'Mochi.Machine.Mread.NumberGenerated.bufferByte',
+    'Mochi.Machine.Mread.NumberGenerated.bufferMapped',
+    'Mochi.Machine.Mread.NumberGenerated.bufferBytes',
+    'Mochi.Machine.Mread.NumberGenerated.countWord',
+    'Mochi.Machine.Mread.NumberGenerated.savedWord',
+    'Mochi.Machine.Mread.NumberGenerated.returnWord',
+    'Mochi.Machine.Mread.number_indexed_scratch',
+    'Mochi.Machine.Mread.number_sentinel_successor',
+    'Mochi.Machine.Mread.number_reverse_address',
+    'Mochi.Machine.Mread.number_pending_word',
+    'Mochi.Machine.Mread.NumberGenerated.scratchBase',
+    'Mochi.Machine.Mread.put_number_output_start_world',
+    'Mochi.Machine.Mread.NumberOutputStarted.sourcePointer',
+    'Mochi.Machine.Mread.NumberOutputStarted.sourcePosition',
+    'Mochi.Machine.Mread.NumberOutputStarted.sourceOwned',
+    'Mochi.Machine.Mread.NumberOutputStarted.outputResources',
+    'Mochi.Machine.Mread.NumberOutputStarted.outputInput',
+    'Mochi.Machine.Mread.NumberBufferInput.originalStack',
+    'Mochi.Machine.Mread.NumberBufferInput.callerMemory',
+    'Mochi.Machine.Mread.NumberBufferInput.savedWord',
+    'Mochi.Machine.Mread.NumberBufferInput.returnWord',
+    'Mochi.Machine.Mread.put_number_return_frame',
+    'Mochi.Machine.Mread.put_number_return_world',
+    'Mochi.Machine.Mread.NumberOutputReady.finish',
+    'Mochi.Machine.Mread.put_number_world',
+    'Mochi.Machine.Mread.number_machine_witness',
+    'Mochi.Machine.Mread.number_eventually_witness',
+    'Mochi.Machine.Mread.put_number_complete_safe',
+    'Mochi.Machine.Mread.put_number_complete_witness',
+    'Mochi.Machine.Mread.put_number_result_refines',
+    'Mochi.Machine.Mread.put_number_result_frame',
+})
 for path, expected in [(out / 'axioms.log', generic), (out / 'elf.log', artifact)]:
     text = path.read_text()
     reports = re.findall(
@@ -752,7 +1044,7 @@ for path, expected in [(out / 'axioms.log', generic), (out / 'elf.log', artifact
     print(f'Reader standard-axiom audit passed ({len(reports)} reports in {path.name})')
 PY
 
-for invocation in 'word rd_u64.part.0.isra.0' 'cell cell.part.0' 'memcpy memcpy' 'memset memset' 'rows rows' 'need_count need_count' 'parse parse_u64.part.0' 'line line_of' 'flush flush_out' 'put_char put_ch' 'put_string put_str'; do
+for invocation in 'word rd_u64.part.0.isra.0' 'cell cell.part.0' 'memcpy memcpy' 'memset memset' 'rows rows' 'need_count need_count' 'parse parse_u64.part.0' 'line line_of' 'flush flush_out' 'put_char put_ch' 'put_string put_str' 'put_number put_u64'; do
   read -r stem symbol <<< "$invocation"
   python3 "$repo/tools/check_elf_symbol_bytes.py" "$out/mread.elf" "$symbol" \
     "$out/mread-$stem.bin" --objdump-json "$out/$stem.json"
@@ -767,7 +1059,7 @@ out = Path(sys.argv[1])
 sys.path.insert(0, sys.argv[2])
 from kraken_elf_certificate import search_hints
 
-for stem in ['word', 'cell', 'memcpy', 'memset', 'rows', 'need_count', 'parse', 'line', 'flush', 'put_char', 'put_string']:
+for stem in ['word', 'cell', 'memcpy', 'memset', 'rows', 'need_count', 'parse', 'line', 'flush', 'put_char', 'put_string', 'put_number']:
     changed = bytearray((out / f'mread-{stem}.bin').read_bytes())
     changed[-1] ^= 1
     (out / f'{stem}-changed.bin').write_bytes(changed)
@@ -1057,6 +1349,90 @@ for pc in [99, 144]:
 if len(string_mutants) != 46 or len(set(string_mutants)) != 46:
     raise SystemExit('incomplete string mutation set')
 (out / 'put-string-mutants.txt').write_text('\n'.join(string_mutants) + '\n')
+original = json.loads((out / 'put_number.json').read_text())
+number_mutants = []
+for field, pc, before, after in [
+    ('reciprocal', 0, '$0xcccccccccccccccd', '$0xcccccccccccccccc'),
+    ('saved-register', 10, '%rbx', '%rbp'),
+    ('counter-zero', 11, '%esi,%esi', '%esi,%edi'),
+    ('scratch-offset', 13, '-0x20', '-0x21'),
+    ('scratch-stack', 13, '%rsp', '%rbp'),
+    ('scratch-register', 13, '%r8', '%r10'),
+    ('input-source', 80, '%rdi', '%rsi'),
+    ('scratch-increment', 83, '$0x1', '$0x2'),
+    ('multiply-source', 87, '%r9', '%r8'),
+    ('quotient-shift', 93, '$0x3', '$0x4'),
+    ('quotient-scale', 97, ',4)', ',2)'),
+    ('quotient-source', 97, '%rdx', '%rdi'),
+    ('temporary-destination', 97, '%rcx', '%rax'),
+    ('ten-times', 101, '%rcx,%rcx', '%rcx,%rdx'),
+    ('remainder', 104, '%rcx', '%rdx'),
+    ('old-index', 107, '%ecx', '%edx'),
+    ('digit-count-increment', 109, '$0x1', '$0x2'),
+    ('ascii-base', 112, '$0x30', '$0x31'),
+    ('digit-value', 115, '%al', '%cl'),
+    ('digit-store-address', 115, '-0x1', '-0x2'),
+    ('branch-value', 119, '%rdi', '%rsi'),
+    ('next-quotient', 122, '%rdx', '%rax'),
+    ('digit-threshold', 125, '$0x9', '$0xa'),
+    ('count-global', 131, '0x205e66', '0x205e67'),
+    ('index-source', 138, '%rcx', '%rdx'),
+    ('indexed-scale', 138, ',1)', ',2)'),
+    ('source-offset', 138, '-0x20', '-0x21'),
+    ('sentinel-offset', 143, '-0x21', '-0x20'),
+    ('buffer-global', 148, '0x205e75', '0x205e76'),
+    ('source-load', 155, '%r8', '%r10'),
+    ('character-destination', 155, '%r9d', '%r10d'),
+    ('full-threshold', 159, '$0x10000', '$0xffff'),
+    ('old-buffer-index', 168, '%rdx', '%rcx'),
+    ('pending-count-increment', 171, '$0x1', '$0x2'),
+    ('source-decrement', 175, '$0x1', '$0x2'),
+    ('inserted-char', 179, '%r9b', '%r10b'),
+    ('inserted-index', 179, '%rax,1', '%rdx,1'),
+    ('inserted-scale', 179, '%rax,1', '%rax,2'),
+    ('count-source', 183, '%rdx', '%rcx'),
+    ('count-store-global', 183, '0x205e32', '0x205e33'),
+    ('sentinel-register', 190, '%r10', '%r9'),
+    ('restored-register', 195, '%rbx', '%rbp'),
+    ('return-instruction', 196, 'ret', 'nop'),
+    ('write-buffer-global', 200, '0x205e41', '0x205e42'),
+    ('descriptor', 207, '$0x1', '$0x2'),
+    ('write-number', 224, '%rdi', '%rsi'),
+    ('reply-test', 229, '%rax,%rax', '%rax,%rcx'),
+    ('write-advance', 234, '%rax', '%rcx'),
+    ('write-remaining', 237, '%rax', '%rcx'),
+    ('reset-index', 242, '%eax,%eax', '%eax,%ecx'),
+    ('reset-count', 244, '$0x1', '$0x2'),
+    ('error-zero', 251, '%esi,%esi', '%esi,%edi'),
+    ('exit-number', 253, '$0xe7', '$0xe6'),
+    ('exit-status', 258, '$0x3', '$0x4'),
+    ('exit-count', 263, '%rsi', '%rdi'),
+]:
+    rows = json.loads(json.dumps(original))
+    row = next(row for row in rows if row['pc'] == pc)
+    if before not in row['text']:
+        raise SystemExit(f'numeric mutation missed {field}')
+    row['text'] = row['text'].replace(before, after)
+    (out / f'put_number-{field}.json').write_text(json.dumps(rows) + '\n')
+    number_mutants.append(field)
+for pc in [129, 166, 193, 232, 240, 249, 268]:
+    rows = json.loads(json.dumps(original))
+    next(row for row in rows if row['pc'] == pc)['target'] += 1
+    field = f'target-{pc}'
+    (out / f'put_number-{field}.json').write_text(json.dumps(rows) + '\n')
+    number_mutants.append(field)
+for pc in [227, 266]:
+    for label, field, value in [('mnemonic', 'text', 'sysenter'), ('operands', 'text', 'syscall %rax'),
+                              ('size', 'size', 3), ('target', 'target', 0)]:
+        rows = json.loads(json.dumps(original))
+        next(row for row in rows if row['pc'] == pc)[field] = value
+        name = f'syscall-{pc}-{label}'
+        (out / f'put_number-{name}.json').write_text(json.dumps(rows) + '\n')
+        number_mutants.append(name)
+if len(number_mutants) != 70 or len(set(number_mutants)) != 70:
+    raise SystemExit('incomplete numeric mutation set')
+(out / 'put-number-mutants.txt').write_text('\n'.join(number_mutants) + '\n')
+
 image = bytearray((out / 'mread.elf').read_bytes())
 hints, _ = search_hints(image, {'memcpy'})
 image[hints['memcpy']['placement'][0] + 35] ^= 1
@@ -1093,8 +1469,12 @@ image = bytearray((out / 'mread.elf').read_bytes())
 hints, _ = search_hints(image, {'put_str'})
 image[hints['put_str']['placement'][0] + 145] ^= 1
 (out / 'mread-put-string-changed.elf').write_bytes(image)
+image = bytearray((out / 'mread.elf').read_bytes())
+hints, _ = search_hints(image, {'put_u64'})
+image[hints['put_u64']['placement'][0] + 89] ^= 1
+(out / 'mread-put-number-changed.elf').write_bytes(image)
 PY
-for invocation in 'word rd_u64.part.0.isra.0' 'cell cell.part.0' 'memcpy memcpy' 'memset memset' 'rows rows' 'need_count need_count' 'parse parse_u64.part.0' 'line line_of' 'flush flush_out' 'put_char put_ch' 'put_string put_str'; do
+for invocation in 'word rd_u64.part.0.isra.0' 'cell cell.part.0' 'memcpy memcpy' 'memset memset' 'rows rows' 'need_count need_count' 'parse parse_u64.part.0' 'line line_of' 'flush flush_out' 'put_char put_ch' 'put_string put_str' 'put_number put_u64'; do
   read -r stem symbol <<< "$invocation"
   if python3 "$repo/tools/check_elf_symbol_bytes.py" "$out/mread.elf" "$symbol" \
       "$out/$stem-changed.bin" > "$out/negative-byte.log" 2>&1; then
@@ -1196,6 +1576,14 @@ while IFS= read -r field; do
   fi
 done < "$out/put-string-mutants.txt"
 echo 'Rejected all 46 string operand, target and syscall mutations'
+while IFS= read -r field; do
+  if nice "$lake" env lean --run CrossCheck.lean mread_put_number \
+      "$out/put_number-$field.json" > "$out/negative-put-number.log" 2>&1; then
+    echo "changed reader numeric $field was accepted" >&2
+    exit 1
+  fi
+done < "$out/put-number-mutants.txt"
+echo 'Rejected all 70 numeric operand, target and syscall mutations' 
 python3 "$repo/tools/kraken_mread_certificate.py" "$out/mread-changed.elf" \
   "$out/ReaderMutantCertificate.lean"
 if nice "$lake" env lean "$out/ReaderMutantCertificate.lean" > "$out/negative-elf.log" 2>&1; then
@@ -1248,6 +1636,12 @@ python3 "$repo/tools/kraken_mread_certificate.py" "$out/mread-put-string-changed
   "$out/ReaderPutStringMutantCertificate.lean"
 if nice "$lake" env lean "$out/ReaderPutStringMutantCertificate.lean" > "$out/negative-put-string-elf.log" 2>&1; then
   echo 'changed whole-ELF reader string syscall was accepted' >&2
+  exit 1
+fi
+python3 "$repo/tools/kraken_mread_certificate.py" "$out/mread-put-number-changed.elf" \
+  "$out/ReaderPutNumberMutantCertificate.lean"
+if nice "$lake" env lean "$out/ReaderPutNumberMutantCertificate.lean" > "$out/negative-put-number-elf.log" 2>&1; then
+  echo 'changed whole-ELF reader numeric multiply was accepted' >&2
   exit 1
 fi
 echo 'Reader proofs, standard-axiom audits, ELF bytes, objdump ASTs and negative checks passed'

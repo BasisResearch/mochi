@@ -1,5 +1,6 @@
 import Mochi.Remote.BootArrays
 import Mochi.Hot.BootTreeCache
+import Mochi.Hot.BootFlatLinear
 
 /-! One replay supplies the old boot snapshot and its certified flag rows. -/
 namespace Mochi.Remote

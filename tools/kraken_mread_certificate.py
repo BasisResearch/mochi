@@ -65,6 +65,11 @@ REPORTS += [f"put_string_{suffix}" for suffix in
              "refines_loaded", "utf8_refines_loaded", "frame_loaded", "reject_symbol", "reject_load", "reject_byte")]
 
 
+REPORTS += [f"put_number_{suffix}" for suffix in
+            ("placement", "code", "loads", "complete_loaded", "safe_loaded", "witness_loaded",
+             "refines_loaded", "frame_loaded", "reject_symbol", "reject_load", "reject_byte")]
+
+
 def execution_lines(names, parameters, arguments, post, steps, base, body):
     complete, safe, witness = names
     return [
@@ -858,6 +863,117 @@ def put_string_certificate_lines(hint, program_count, data):
     return lines
 
 
+def put_number_certificate_lines(hint, program_count, data):
+    placement = hint['placement']
+    offset, address, length, _, text_offset, text_address, text_size, *_ = placement
+    if length != 270:
+        raise SystemExit('reader numeric helper size differs')
+    name = str(list(b'put_u64'))
+    record = '⟨' + ','.join(map(str, placement)) + '⟩'
+    indexes = f"{hint['symtab']} {hint['symbol']} {hint['load']}"
+    base = f'(Int64.ofNat (bias+{address}))'
+    start = f'⟨⟨d,{base}⟩,⟨initial,none⟩⟩'
+    post = (f'(NumberResult callerOwned d {base} stop initial.stderr '
+            '(initial.stdout.toList++payload.toList++(toString d.regs.rdi.toNat).toUTF8.toList))')
+    parameters = [
+        '    (bias : Nat) (callerOwned generationOwned outputOwned : BitVec 64 → Prop)',
+        '    (d : MachineData) (stop : Int64) (initial : Syscall.OutputWorld) (payload : ByteArray)',
+        f'    (text : TextLoaded image {text_offset} {text_address} {text_size} bias d.dmem)',
+        f'    (codeOwned : ∀ index, index < putNumberBytes.length → callerOwned ({base}.toBitVec+BitVec.ofNat 64 index))',
+        '    (protectedGeneration : ∀ address, callerOwned address → generationOwned address)',
+        '    (protectedOutput : ∀ address, callerOwned address → outputOwned address)',
+        '    (protectedSaveDisjoint : ∀ address, callerOwned address → ∀ index, index < 8 →',
+        '      address ≠ numberSavedSlot d+BitVec.ofNat 64 index)',
+        '    (savedGeneration : ∀ index, index < 8 → generationOwned (numberSavedSlot d+BitVec.ofNat 64 index))',
+        '    (savedOutput : ∀ index, index < 8 → outputOwned (numberSavedSlot d+BitVec.ofNat 64 index))',
+        '    (scratchOutput : ∀ index, index < 20 → outputOwned (numberScratch d+BitVec.ofNat 64 index))',
+        '    (generationSeparate : ∀ address, generationOwned address → ∀ index, index < 20 →',
+        '      address ≠ numberScratch d+BitVec.ofNat 64 index)',
+        '    (bufferGeneration : ∀ index, index < 65536 →',
+        f'      generationOwned (({base}+2121488).toBitVec+BitVec.ofNat 64 index))',
+        '    (countGeneration : ∀ index, index < 8 →',
+        f'      generationOwned (({base}+2121456).toBitVec+BitVec.ofNat 64 index))',
+        '    (outputByteDisjoint : ∀ address, outputOwned address → ∀ index, index < 65536 →',
+        f'      address ≠ ({base}+2121488).toBitVec+BitVec.ofNat 64 index)',
+        '    (outputCountDisjoint : ∀ address, outputOwned address → ∀ index, index < 8 →',
+        f'      address ≠ ({base}+2121456).toBitVec+BitVec.ofNat 64 index)',
+        '    (savedMapped : ∃ old : Int, Mem.loadInt d.dmem (numberSavedSlot d) 8=some old)',
+        '    (scratchMapped : ∀ index, index < 20 → ∃ byte,',
+        '      d.dmem.get? (numberScratch d+BitVec.ofNat 64 index)=some byte)',
+        '    (bufferMapped : ∀ index, index < 65536 → ∃ byte,',
+        f'      d.dmem.get? (({base}+2121488).toBitVec+BitVec.ofNat 64 index)=some byte)',
+        f'    (bufferBytes : BytesAt d.dmem ({base}+2121488).toBitVec payload.toList)',
+        f'    (countWord : Mem.loadInt d.dmem ({base}+2121456).toBitVec 8=some (payload.size : Int))',
+        '    (capacity : payload.size ≤ 65536)',
+        '    (returnWord : Mem.loadInt d.dmem d.regs.rsp.toBitVec 8=some stop.toInt)',
+        '    (returnOwned : ∀ index, index < 8 → callerOwned (d.regs.rsp.toBitVec+BitVec.ofNat 64 index))',
+        f'    (returnOutside : {base}+195 ≠ stop ∧ {base}+196 ≠ stop)',
+        '    (config : Syscall.Config)',
+        '    (mode : config.longMode=true ∧ config.cs64=true ∧ config.syscallEnabled=true ∧',
+        '      config.userCPL=3 ∧ config.cetDisabled=true ∧ config.fredDisabled=true)',
+        '    (target : config.lstar.toNat < 2^47 ∨ 2^64-2^47 ≤ config.lstar.toNat)',
+        f'    (user : ∀ offset : Nat, offset ∈ [227,266] → 0 ≤ ({base}+Int64.ofNat offset).toInt ∧',
+        f'      ({base}+Int64.ofNat offset).toInt+2 < 2^47)',
+    ]
+    arguments = ('bias callerOwned generationOwned outputOwned d stop initial payload text codeOwned '
+                 'protectedGeneration protectedOutput protectedSaveDisjoint savedGeneration savedOutput '
+                 'scratchOutput generationSeparate bufferGeneration countGeneration outputByteDisjoint '
+                 'outputCountDisjoint savedMapped scratchMapped bufferMapped bufferBytes countWord '
+                 'capacity returnWord returnOwned returnOutside config mode target user')
+    result_parameters = [
+        '    (final : WorldState Syscall.ProcessWorld)',
+        f'    (result : {post} final) (live : final.world.status=none)',
+    ]
+    lines = [
+        f'theorem put_number_placement : locateSymbol image {name} {indexes}=some {record} := by decide',
+        f'theorem put_number_code : image.slice {offset} 270=putNumberBytes := by decide',
+        'theorem put_number_loads (bias : Nat) (env : DataMem) : ∃ mem,',
+        f'    TextLoaded image {text_offset} {text_address} {text_size} bias mem ∧',
+        f'    BytesAt mem (BitVec.ofNat 64 (bias+{address})) putNumberBytes := by',
+        f'  have loaded := symbol_loads image {name} {indexes} {record} bias env put_number_placement',
+        '  simpa only [put_number_code] using loaded',
+        'theorem put_number_complete_loaded', *parameters,
+        f'    : Eventually numberMachine {post} {start} := by',
+        f'  have loaded := symbol_prefix_loaded image {name} {indexes} {record} bias 270',
+        '    d.dmem put_number_placement text (by decide)',
+        f'  have code : BytesAt d.dmem {base}.toBitVec putNumberBytes := by',
+        "    simpa only [Int64.toBitVec_ofNat',put_number_code] using loaded",
+        f'  have resources : NumberNativeResources callerOwned generationOwned outputOwned d {base} stop payload := by',
+        '    refine ⟨code,codeOwned,protectedGeneration,protectedOutput,protectedSaveDisjoint,',
+        '      savedGeneration,savedOutput,scratchOutput,generationSeparate,bufferGeneration,countGeneration,',
+        '      outputByteDisjoint,outputCountDisjoint,savedMapped,scratchMapped,bufferMapped,bufferBytes,',
+        '      countWord,capacity,returnWord,returnOwned,returnOutside,?_⟩',
+        '    intro current output offset member',
+        f'    exact Syscall.output_admission ⟨current,{base}+Int64.ofNat offset⟩ output config mode',
+        '      (user offset member) target',
+        f'  exact put_number_world callerOwned generationOwned outputOwned d {base} stop payload initial resources',
+        'theorem put_number_safe_loaded', *parameters,
+        f'    : ∀ count, safePrefix numberMachine {post} count {start} := by',
+        f'  exact eventually_safe_prefixes (put_number_complete_loaded {arguments})',
+        'theorem put_number_witness_loaded', *parameters,
+        f'    : ∃ final, {post} final := by',
+        f'  exact number_eventually_witness _ _ (put_number_complete_loaded {arguments})',
+        'theorem put_number_refines_loaded', *parameters, *result_parameters,
+        '    : ∃ pending : ByteArray, pending.size ≤ 65536 ∧',
+        f'        Mem.loadInt final.cpu.data.dmem ({base}+2121456).toBitVec 8=some (pending.size : Int) ∧',
+        f'        BytesAt final.cpu.data.dmem ({base}+2121488).toBitVec pending.toList ∧',
+        '        (Mochi.Disk.R2.Read.putS (toString d.regs.rdi.toNat)).run (initial.stdout++payload)=',
+        '          (Except.ok (),final.world.output.stdout++pending) := by',
+        f'  exact (put_number_result_refines callerOwned d {base} stop initial payload final result live).2.2',
+        'theorem put_number_frame_loaded', *parameters, *result_parameters,
+        '    : (∃ value : UInt8, ByteReturn callerOwned d value final.cpu) ∧ final.cpu.data.zmms=d.zmms := by',
+        f'  exact put_number_result_frame callerOwned d {base} stop initial payload final result live',
+    ]
+    changed = list(data[offset:offset+270])
+    changed[89] ^= 1
+    lines += [
+        f"theorem put_number_reject_symbol : locateSymbol image {name} {hint['symtab']} 0 {hint['load']}=none := by decide",
+        f"theorem put_number_reject_load : locateSymbol image {name} {hint['symtab']} {hint['symbol']} {program_count}=none := by decide",
+        f'theorem put_number_reject_byte : image.slice {offset} 270 ≠ {changed} := by decide',
+    ]
+    return lines
+
+
 def flush_certificate_lines(hint, program_count, data):
     placement = hint['placement']
     offset, address, length, _, text_offset, text_address, text_size, *_ = placement
@@ -1012,7 +1128,7 @@ def main():
     image = args.elf.resolve()
     data = image.read_bytes()
     symbols = [symbol for symbol, _, _ in SYMBOLS.values()] + [
-        "memcpy", "memset", "rows", "need_count", "parse_u64.part.0", "line_of", "flush_out", "put_ch", "put_str"]
+        "memcpy", "memset", "rows", "need_count", "parse_u64.part.0", "line_of", "flush_out", "put_ch", "put_str", "put_u64"]
     hints, program_count = search_hints(data, symbols)
     lines = [
         "import MochiMread", "import MochiMmap.ElfText", "import MochiMmap.Safety", "",
@@ -1036,6 +1152,7 @@ def main():
     lines += flush_certificate_lines(hints["flush_out"], program_count, data)
     lines += put_char_certificate_lines(hints["put_ch"], program_count, data)
     lines += put_string_certificate_lines(hints["put_str"], program_count, data)
+    lines += put_number_certificate_lines(hints["put_u64"], program_count, data)
     lines += ["end Mochi.Machine.Mread.Artifact", ""]
     lines += ["#print axioms Mochi.Machine.Mread.Artifact." + name for name in REPORTS]
     args.output.write_text("\n".join(lines) + "\n")

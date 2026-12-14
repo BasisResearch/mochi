@@ -1,0 +1,2457 @@
+{
+  "task": "C27-R-land-small next fixed term",
+  "source_head": 1106,
+  "fixture": "same immutable1105 production history plus private empty merge1106 as five-pair baseline",
+  "ranking": {
+    "A": {
+      "log": "START load (setup)\nchanges=1106 main=1106 head=(some 1106)\nPHASE load (setup) 41226 ms\nSTART workspace (setup)\nfiles=2271 bytes=24600608\nPHASE workspace (setup) 1000 ms\nSTART TabI.build (setup)\nentries=2271\nPHASE TabI.build (setup) 396 ms\nSTART tree scenes\nbytes=262455\nPHASE tree scenes 623 ms\nSTART prior landing\nprior=none\nPHASE prior landing 2 ms\nSTART buildReadsBA (linked implementation)\nreads=0\nPHASE buildReadsBA (linked implementation) 2120 ms\nSTART fields\nfields=0/0/0\nPHASE fields 67 ms\nSTART P4 prepared (U preflight)\nfiles=2271 dropped=0\nPHASE P4 prepared (U preflight) 426 ms\nSTART undecided and U overlap gate\nundecided=0 left_alone=0\nPHASE undecided and U overlap gate 297 ms\nSTART P4 actual\nfiles=2271 dropped=0\nPHASE P4 actual 718 ms\nSTART snapshot\nactions=5 bytes=285\nPHASE snapshot 1051 ms\nSTART afterOn\npost=(some (some 1107))\nPHASE afterOn 21 ms\nSTART report\nedits=2 flags=1\nPHASE report 474 ms\nSTART reply\nactions=5 bytes=645\nPHASE reply 1968 ms\nSTART extend and retry\nprior=(some 1107)\nPHASE extend and retry 588 ms\nSTART guard only\nguard_bytes=821 entries=2\nPHASE guard only 302 ms\nSTART packet context\ncontext_arrays=2 ops=[10740, 10740]\nPHASE packet context 0 ms\nSTART packet encoding\nbytes=263284\nPHASE packet encoding 25 ms\nretained outside clock: 1107/60703/1106\nretained preparation: 2/2271\n",
+      "phases": [
+        {
+          "phase": "load (setup)",
+          "ms": 41226
+        },
+        {
+          "phase": "workspace (setup)",
+          "ms": 1000
+        },
+        {
+          "phase": "TabI.build (setup)",
+          "ms": 396
+        },
+        {
+          "phase": "tree scenes",
+          "ms": 623
+        },
+        {
+          "phase": "prior landing",
+          "ms": 2
+        },
+        {
+          "phase": "buildReadsBA (linked implementation)",
+          "ms": 2120
+        },
+        {
+          "phase": "fields",
+          "ms": 67
+        },
+        {
+          "phase": "P4 prepared (U preflight)",
+          "ms": 426
+        },
+        {
+          "phase": "undecided and U overlap gate",
+          "ms": 297
+        },
+        {
+          "phase": "P4 actual",
+          "ms": 718
+        },
+        {
+          "phase": "snapshot",
+          "ms": 1051
+        },
+        {
+          "phase": "afterOn",
+          "ms": 21
+        },
+        {
+          "phase": "report",
+          "ms": 474
+        },
+        {
+          "phase": "reply",
+          "ms": 1968
+        },
+        {
+          "phase": "extend and retry",
+          "ms": 588
+        },
+        {
+          "phase": "guard only",
+          "ms": 302
+        },
+        {
+          "phase": "packet context",
+          "ms": 0
+        },
+        {
+          "phase": "packet encoding",
+          "ms": 25
+        }
+      ]
+    },
+    "B": {
+      "log": "START load (setup)\nchanges=1106 main=1106 head=(some 1106)\nPHASE load (setup) 43322 ms\nSTART workspace (setup)\nfiles=2271 bytes=24600608\nPHASE workspace (setup) 1244 ms\nSTART TabI.build (setup)\nentries=2271\nPHASE TabI.build (setup) 432 ms\nSTART tree scenes\nbytes=262455\nPHASE tree scenes 677 ms\nSTART prior landing\nprior=none\nPHASE prior landing 3 ms\nSTART buildReadsBA (linked implementation)\nreads=0\nPHASE buildReadsBA (linked implementation) 2264 ms\nSTART fields\nfields=0/0/0\nPHASE fields 66 ms\nSTART P4 prepared (U preflight)\nfiles=2271 dropped=0\nPHASE P4 prepared (U preflight) 418 ms\nSTART undecided and U overlap gate\nundecided=0 left_alone=0\nPHASE undecided and U overlap gate 297 ms\nSTART P4 actual\nfiles=2271 dropped=0\nPHASE P4 actual 690 ms\nSTART snapshot\nactions=5 bytes=285\nPHASE snapshot 926 ms\nSTART afterOn\npost=(some (some 1107))\nPHASE afterOn 21 ms\nSTART report\nedits=2 flags=1\nPHASE report 324 ms\nSTART reply\nactions=5 bytes=645\nPHASE reply 1752 ms\nSTART extend and retry\nprior=(some 1107)\nPHASE extend and retry 665 ms\nSTART guard only\nguard_bytes=821 entries=2\nPHASE guard only 422 ms\nSTART packet context\ncontext_arrays=2 ops=[10740, 10740]\nPHASE packet context 0 ms\nSTART packet encoding\nbytes=263284\nPHASE packet encoding 35 ms\nretained outside clock: 1107/60703/1106\nretained preparation: 2/2271\n",
+      "phases": [
+        {
+          "phase": "load (setup)",
+          "ms": 43322
+        },
+        {
+          "phase": "workspace (setup)",
+          "ms": 1244
+        },
+        {
+          "phase": "TabI.build (setup)",
+          "ms": 432
+        },
+        {
+          "phase": "tree scenes",
+          "ms": 677
+        },
+        {
+          "phase": "prior landing",
+          "ms": 3
+        },
+        {
+          "phase": "buildReadsBA (linked implementation)",
+          "ms": 2264
+        },
+        {
+          "phase": "fields",
+          "ms": 66
+        },
+        {
+          "phase": "P4 prepared (U preflight)",
+          "ms": 418
+        },
+        {
+          "phase": "undecided and U overlap gate",
+          "ms": 297
+        },
+        {
+          "phase": "P4 actual",
+          "ms": 690
+        },
+        {
+          "phase": "snapshot",
+          "ms": 926
+        },
+        {
+          "phase": "afterOn",
+          "ms": 21
+        },
+        {
+          "phase": "report",
+          "ms": 324
+        },
+        {
+          "phase": "reply",
+          "ms": 1752
+        },
+        {
+          "phase": "extend and retry",
+          "ms": 665
+        },
+        {
+          "phase": "guard only",
+          "ms": 422
+        },
+        {
+          "phase": "packet context",
+          "ms": 0
+        },
+        {
+          "phase": "packet encoding",
+          "ms": 35
+        }
+      ]
+    }
+  },
+  "root_split": "START load (setup)\nchanges=1106 main=1106 head=(some 1106)\nPHASE load (setup) 41062 ms\nSTART workspace (setup)\nfiles=2271 bytes=24600608\nPHASE workspace (setup) 1016 ms\nSTART root path/content cache\npaths=2271\nPHASE root path/content cache 1814 ms\nSTART root file lines\nfiles=1392 lines=323523\nline_bytes=15809189\nPHASE root file lines 231 ms\nSTART root original byte comparison\nchanged=0 files=1392\nPHASE root original byte comparison 35 ms\nSTART root original byte comparison\nchanged=0 files=1392\nPHASE root original byte comparison 35 ms\nretained root inputs: 2271/1392/2/1106\n",
+  "root_detail": "START load (setup)\nchanges=1106 main=1106 head=(some 1106)\nPHASE load (setup) 35343 ms\nSTART workspace (setup)\nfiles=2271 bytes=24600608\nPHASE workspace (setup) 854 ms\nSTART root tree operations\nops=10740\nPHASE root tree operations 0 ms\nSTART root tree placements\nplacements=2398\nPHASE root tree placements 109 ms\nSTART root tree validation\nrooted=true distinct=true\nPHASE root tree validation 1 ms\nSTART root live paths\npaths=2271 depth=8354\nPHASE root live paths 13 ms\nSTART root first-wins index\nentries=2271\nPHASE root first-wins index 0 ms\nSTART root path/content cache\npaths=2271\nPHASE root path/content cache 1546 ms\nSTART root file lines\nfiles=1392 lines=323523\nline_bytes=15809189\nPHASE root file lines 183 ms\nSTART root original byte comparison\nchanged=0 files=1392\nPHASE root original byte comparison 29 ms\nSTART root original byte comparison\nchanged=0 files=1392\nPHASE root original byte comparison 29 ms\nretained root inputs: 2271/1392/2/1106/10740/2398/2271\n",
+  "native_traces": {
+    "coarse": {
+      "scopes": [
+        {
+          "symbol": "lp_mochi_Mochi_Impl_TreeK_placesOfF",
+          "wall_ms": 112.165756,
+          "task_cpu_ms": 111.210868,
+          "runqueue_wait_ms": 0.007244,
+          "tid": 19
+        },
+        {
+          "symbol": "lp_mochi_Mochi_Impl_TreeK_rootedAllF",
+          "wall_ms": 0.730709,
+          "task_cpu_ms": 0.413221,
+          "runqueue_wait_ms": 0.0,
+          "tid": 19
+        },
+        {
+          "symbol": "lp_mochi_Mochi_Impl_TreeK_flattenF",
+          "wall_ms": 114.602161,
+          "task_cpu_ms": 111.967189,
+          "runqueue_wait_ms": 0.007244,
+          "tid": 19
+        },
+        {
+          "symbol": "lp_mochi_Mochi_Impl_Fast_liveFilesIndexed",
+          "wall_ms": 14.234333,
+          "task_cpu_ms": 13.830045,
+          "runqueue_wait_ms": 0.0,
+          "tid": 19
+        },
+        {
+          "symbol": "lp_mochi_Mochi_Impl_Fast_FState_changeView",
+          "wall_ms": 0.551774,
+          "task_cpu_ms": 0.012893,
+          "runqueue_wait_ms": 0.0,
+          "tid": 19
+        },
+        {
+          "symbol": "lp_mochi_Mochi_Impl_TreeK_placesOfF",
+          "wall_ms": 111.232627,
+          "task_cpu_ms": 110.354311,
+          "runqueue_wait_ms": 0.017072,
+          "tid": 19
+        },
+        {
+          "symbol": "lp_mochi_Mochi_Impl_TreeK_rootedAllF",
+          "wall_ms": 0.91816,
+          "task_cpu_ms": 0.512083,
+          "runqueue_wait_ms": 0.0,
+          "tid": 19
+        },
+        {
+          "symbol": "lp_mochi_Mochi_Impl_Fast_liveFilesIndexed",
+          "wall_ms": 14.54284,
+          "task_cpu_ms": 14.107483,
+          "runqueue_wait_ms": 0.0,
+          "tid": 19
+        },
+        {
+          "symbol": "lp_mochi_Mochi_Impl_Agent_PathCache_firstMap___redArg",
+          "wall_ms": 0.60835,
+          "task_cpu_ms": 0.34877,
+          "runqueue_wait_ms": 0.0,
+          "tid": 19
+        },
+        {
+          "symbol": "lp_mochi_Mochi_Impl_Fast_FState_changeView",
+          "wall_ms": 0.193072,
+          "task_cpu_ms": 0.008123,
+          "runqueue_wait_ms": 0.0,
+          "tid": 19
+        },
+        {
+          "symbol": "lp_mochi_Mochi_Impl_Agent_BuiltRootsStream_cache",
+          "wall_ms": 0.142467,
+          "task_cpu_ms": 0.005581,
+          "runqueue_wait_ms": 0.0,
+          "tid": 19
+        },
+        {
+          "symbol": "lp_mochi_Mochi_Impl_TreeK_placesOfF",
+          "wall_ms": 111.048793,
+          "task_cpu_ms": 110.192777,
+          "runqueue_wait_ms": 0.017584,
+          "tid": 19
+        },
+        {
+          "symbol": "lp_mochi_Mochi_Impl_TreeK_rootedAllF",
+          "wall_ms": 0.692167,
+          "task_cpu_ms": 0.396458,
+          "runqueue_wait_ms": 0.0,
+          "tid": 19
+        },
+        {
+          "symbol": "lp_mochi_Mochi_Impl_TreeK_flattenF",
+          "wall_ms": 112.889822,
+          "task_cpu_ms": 110.938586,
+          "runqueue_wait_ms": 0.017584,
+          "tid": 19
+        },
+        {
+          "symbol": "lp_mochi_Mochi_Impl_Agent_BuiltRootsStream_cache___lam__0",
+          "wall_ms": 127.694273,
+          "task_cpu_ms": 125.044943,
+          "runqueue_wait_ms": 0.022383,
+          "tid": 19
+        },
+        {
+          "symbol": "lp_mochi_Mochi_Impl_Fast_liveFilesIndexed",
+          "wall_ms": 14.489931,
+          "task_cpu_ms": 13.862375,
+          "runqueue_wait_ms": 0.0,
+          "tid": 19
+        },
+        {
+          "symbol": "lp_mochi_Mochi_Impl_Agent_PathCache_contents___redArg___lam__0",
+          "wall_ms": 129.301535,
+          "task_cpu_ms": 125.590158,
+          "runqueue_wait_ms": 0.022383,
+          "tid": 19
+        },
+        {
+          "symbol": "lp_mochi_Mochi_Impl_Agent_PathCache_firstMap___redArg",
+          "wall_ms": 0.952515,
+          "task_cpu_ms": 0.342647,
+          "runqueue_wait_ms": 0.0,
+          "tid": 19
+        }
+      ],
+      "raw": "{\"kind\": \"probes-ready\", \"mono_ns\": 2503937129874868}\n{\"cookie\": 1, \"symbol\": \"lp_mochi_Mochi_Impl_TreeK_flattenF\", \"pid\": 15, \"tid\": 19, \"kind\": \"enter\", \"mono_ns\": 2503976939594967, \"cpu_ns\": 39640000000, \"counter_tid\": 19, \"task_run_ns\": 39651015112, \"runqueue_wait_ns\": 5108111}\n{\"cookie\": 2, \"symbol\": \"lp_mochi_Mochi_Impl_TreeK_placesOfF\", \"pid\": 15, \"tid\": 19, \"kind\": \"enter\", \"mono_ns\": 2503976940303384, \"cpu_ns\": 39640000000, \"counter_tid\": 19, \"task_run_ns\": 39651023898, \"runqueue_wait_ns\": 5108111}\n{\"cookie\": 2, \"symbol\": \"lp_mochi_Mochi_Impl_TreeK_placesOfF\", \"pid\": 15, \"tid\": 19, \"kind\": \"return\", \"mono_ns\": 2503977052469140, \"cpu_ns\": 39750000000, \"counter_tid\": 19, \"task_run_ns\": 39762234766, \"runqueue_wait_ns\": 5115355}\n{\"cookie\": 3, \"symbol\": \"lp_mochi_Mochi_Impl_TreeK_rootedAllF\", \"pid\": 15, \"tid\": 19, \"kind\": \"enter\", \"mono_ns\": 2503977052928832, \"cpu_ns\": 39750000000, \"counter_tid\": 19, \"task_run_ns\": 39762239435, \"runqueue_wait_ns\": 5115355}\n{\"cookie\": 3, \"symbol\": \"lp_mochi_Mochi_Impl_TreeK_rootedAllF\", \"pid\": 15, \"tid\": 19, \"kind\": \"return\", \"mono_ns\": 2503977053659541, \"cpu_ns\": 39760000000, \"counter_tid\": 19, \"task_run_ns\": 39762652656, \"runqueue_wait_ns\": 5115355}\n{\"cookie\": 1, \"symbol\": \"lp_mochi_Mochi_Impl_TreeK_flattenF\", \"pid\": 15, \"tid\": 19, \"kind\": \"return\", \"mono_ns\": 2503977054197128, \"cpu_ns\": 39760000000, \"counter_tid\": 19, \"task_run_ns\": 39762982301, \"runqueue_wait_ns\": 5115355}\n{\"cookie\": 4, \"symbol\": \"lp_mochi_Mochi_Impl_Fast_liveFilesIndexed\", \"pid\": 15, \"tid\": 19, \"kind\": \"enter\", \"mono_ns\": 2503977054361195, \"cpu_ns\": 39760000000, \"counter_tid\": 19, \"task_run_ns\": 39762985597, \"runqueue_wait_ns\": 5115355}\n{\"cookie\": 4, \"symbol\": \"lp_mochi_Mochi_Impl_Fast_liveFilesIndexed\", \"pid\": 15, \"tid\": 19, \"kind\": \"return\", \"mono_ns\": 2503977068595528, \"cpu_ns\": 39770000000, \"counter_tid\": 19, \"task_run_ns\": 39776815642, \"runqueue_wait_ns\": 5115355}\n{\"cookie\": 5, \"symbol\": \"lp_mochi_Mochi_Impl_Fast_FState_changeView\", \"pid\": 15, \"tid\": 19, \"kind\": \"enter\", \"mono_ns\": 2503978216846566, \"cpu_ns\": 40920000000, \"counter_tid\": 19, \"task_run_ns\": 40920669660, \"runqueue_wait_ns\": 5348441}\n{\"cookie\": 5, \"symbol\": \"lp_mochi_Mochi_Impl_Fast_FState_changeView\", \"pid\": 15, \"tid\": 19, \"kind\": \"return\", \"mono_ns\": 2503978217398340, \"cpu_ns\": 40920000000, \"counter_tid\": 19, \"task_run_ns\": 40920682553, \"runqueue_wait_ns\": 5348441}\n{\"cookie\": 6, \"symbol\": \"lp_mochi_Mochi_Impl_TreeK_placesOfF\", \"pid\": 15, \"tid\": 19, \"kind\": \"enter\", \"mono_ns\": 2503978217843314, \"cpu_ns\": 40920000000, \"counter_tid\": 19, \"task_run_ns\": 40920952436, \"runqueue_wait_ns\": 5348441}\n{\"cookie\": 6, \"symbol\": \"lp_mochi_Mochi_Impl_TreeK_placesOfF\", \"pid\": 15, \"tid\": 19, \"kind\": \"return\", \"mono_ns\": 2503978329075941, \"cpu_ns\": 41030000000, \"counter_tid\": 19, \"task_run_ns\": 41031306747, \"runqueue_wait_ns\": 5365513}\n{\"cookie\": 7, \"symbol\": \"lp_mochi_Mochi_Impl_TreeK_rootedAllF\", \"pid\": 15, \"tid\": 19, \"kind\": \"enter\", \"mono_ns\": 2503978329698929, \"cpu_ns\": 41030000000, \"counter_tid\": 19, \"task_run_ns\": 41031431299, \"runqueue_wait_ns\": 5365513}\n{\"cookie\": 7, \"symbol\": \"lp_mochi_Mochi_Impl_TreeK_rootedAllF\", \"pid\": 15, \"tid\": 19, \"kind\": \"return\", \"mono_ns\": 2503978330617089, \"cpu_ns\": 41030000000, \"counter_tid\": 19, \"task_run_ns\": 41031943382, \"runqueue_wait_ns\": 5365513}\n{\"cookie\": 8, \"symbol\": \"lp_mochi_Mochi_Impl_Fast_liveFilesIndexed\", \"pid\": 15, \"tid\": 19, \"kind\": \"enter\", \"mono_ns\": 2503978331240938, \"cpu_ns\": 41030000000, \"counter_tid\": 19, \"task_run_ns\": 41032375726, \"runqueue_wait_ns\": 5365513}\n{\"cookie\": 8, \"symbol\": \"lp_mochi_Mochi_Impl_Fast_liveFilesIndexed\", \"pid\": 15, \"tid\": 19, \"kind\": \"return\", \"mono_ns\": 2503978345783778, \"cpu_ns\": 41040000000, \"counter_tid\": 19, \"task_run_ns\": 41046483209, \"runqueue_wait_ns\": 5365513}\n{\"cookie\": 9, \"symbol\": \"lp_mochi_Mochi_Impl_Agent_PathCache_firstMap___redArg\", \"pid\": 15, \"tid\": 19, \"kind\": \"enter\", \"mono_ns\": 2503978346243319, \"cpu_ns\": 41040000000, \"counter_tid\": 19, \"task_run_ns\": 41046550865, \"runqueue_wait_ns\": 5365513}\n{\"cookie\": 9, \"symbol\": \"lp_mochi_Mochi_Impl_Agent_PathCache_firstMap___redArg\", \"pid\": 15, \"tid\": 19, \"kind\": \"return\", \"mono_ns\": 2503978346851669, \"cpu_ns\": 41040000000, \"counter_tid\": 19, \"task_run_ns\": 41046899635, \"runqueue_wait_ns\": 5365513}\n{\"cookie\": 10, \"symbol\": \"lp_mochi_Mochi_Impl_Fast_FState_changeView\", \"pid\": 15, \"tid\": 19, \"kind\": \"enter\", \"mono_ns\": 2503978347060220, \"cpu_ns\": 41040000000, \"counter_tid\": 19, \"task_run_ns\": 41046931775, \"runqueue_wait_ns\": 5365513}\n{\"cookie\": 10, \"symbol\": \"lp_mochi_Mochi_Impl_Fast_FState_changeView\", \"pid\": 15, \"tid\": 19, \"kind\": \"return\", \"mono_ns\": 2503978347253292, \"cpu_ns\": 41040000000, \"counter_tid\": 19, \"task_run_ns\": 41046939898, \"runqueue_wait_ns\": 5365513}\n{\"cookie\": 11, \"symbol\": \"lp_mochi_Mochi_Impl_Agent_BuiltRootsStream_cache\", \"pid\": 15, \"tid\": 19, \"kind\": \"enter\", \"mono_ns\": 2503978347367275, \"cpu_ns\": 41040000000, \"counter_tid\": 19, \"task_run_ns\": 41046942823, \"runqueue_wait_ns\": 5365513}\n{\"cookie\": 11, \"symbol\": \"lp_mochi_Mochi_Impl_Agent_BuiltRootsStream_cache\", \"pid\": 15, \"tid\": 19, \"kind\": \"return\", \"mono_ns\": 2503978347509742, \"cpu_ns\": 41040000000, \"counter_tid\": 19, \"task_run_ns\": 41046948404, \"runqueue_wait_ns\": 5365513}\n{\"cookie\": 12, \"symbol\": \"lp_mochi_Mochi_Impl_Agent_PathCache_contents___redArg___lam__0\", \"pid\": 15, \"tid\": 19, \"kind\": \"enter\", \"mono_ns\": 2503978347612345, \"cpu_ns\": 41040000000, \"counter_tid\": 19, \"task_run_ns\": 41046951229, \"runqueue_wait_ns\": 5365513}\n{\"cookie\": 13, \"symbol\": \"lp_mochi_Mochi_Impl_Agent_BuiltRootsStream_cache___lam__0\", \"pid\": 15, \"tid\": 19, \"kind\": \"enter\", \"mono_ns\": 2503978347767806, \"cpu_ns\": 41040000000, \"counter_tid\": 19, \"task_run_ns\": 41046956118, \"runqueue_wait_ns\": 5365513}\n{\"cookie\": 14, \"symbol\": \"lp_mochi_Mochi_Impl_TreeK_flattenF\", \"pid\": 15, \"tid\": 19, \"kind\": \"enter\", \"mono_ns\": 2503978348210666, \"cpu_ns\": 41040000000, \"counter_tid\": 19, \"task_run_ns\": 41047196124, \"runqueue_wait_ns\": 5370312}\n{\"cookie\": 15, \"symbol\": \"lp_mochi_Mochi_Impl_TreeK_placesOfF\", \"pid\": 15, \"tid\": 19, \"kind\": \"enter\", \"mono_ns\": 2503978348445245, \"cpu_ns\": 41040000000, \"counter_tid\": 19, \"task_run_ns\": 41047214739, \"runqueue_wait_ns\": 5370312}\n{\"cookie\": 15, \"symbol\": \"lp_mochi_Mochi_Impl_TreeK_placesOfF\", \"pid\": 15, \"tid\": 19, \"kind\": \"return\", \"mono_ns\": 2503978459494038, \"cpu_ns\": 41150000000, \"counter_tid\": 19, \"task_run_ns\": 41157407516, \"runqueue_wait_ns\": 5387896}\n{\"cookie\": 16, \"symbol\": \"lp_mochi_Mochi_Impl_TreeK_rootedAllF\", \"pid\": 15, \"tid\": 19, \"kind\": \"enter\", \"mono_ns\": 2503978459921619, \"cpu_ns\": 41150000000, \"counter_tid\": 19, \"task_run_ns\": 41157412445, \"runqueue_wait_ns\": 5387896}\n{\"cookie\": 16, \"symbol\": \"lp_mochi_Mochi_Impl_TreeK_rootedAllF\", \"pid\": 15, \"tid\": 19, \"kind\": \"return\", \"mono_ns\": 2503978460613786, \"cpu_ns\": 41150000000, \"counter_tid\": 19, \"task_run_ns\": 41157808903, \"runqueue_wait_ns\": 5387896}\n{\"cookie\": 14, \"symbol\": \"lp_mochi_Mochi_Impl_TreeK_flattenF\", \"pid\": 15, \"tid\": 19, \"kind\": \"return\", \"mono_ns\": 2503978461100488, \"cpu_ns\": 41150000000, \"counter_tid\": 19, \"task_run_ns\": 41158134710, \"runqueue_wait_ns\": 5387896}\n{\"cookie\": 17, \"symbol\": \"lp_mochi_Mochi_Impl_Fast_liveFilesIndexed\", \"pid\": 15, \"tid\": 19, \"kind\": \"enter\", \"mono_ns\": 2503978461228168, \"cpu_ns\": 41150000000, \"counter_tid\": 19, \"task_run_ns\": 41158138686, \"runqueue_wait_ns\": 5387896}\n{\"cookie\": 13, \"symbol\": \"lp_mochi_Mochi_Impl_Agent_BuiltRootsStream_cache___lam__0\", \"pid\": 15, \"tid\": 19, \"kind\": \"return\", \"mono_ns\": 2503978475462079, \"cpu_ns\": 41170000000, \"counter_tid\": 19, \"task_run_ns\": 41172001061, \"runqueue_wait_ns\": 5387896}\n{\"cookie\": 17, \"symbol\": \"lp_mochi_Mochi_Impl_Fast_liveFilesIndexed\", \"pid\": 15, \"tid\": 19, \"kind\": \"return\", \"mono_ns\": 2503978475718099, \"cpu_ns\": 41170000000, \"counter_tid\": 19, \"task_run_ns\": 41172001061, \"runqueue_wait_ns\": 5387896}\n{\"cookie\": 18, \"symbol\": \"lp_mochi_Mochi_Impl_Agent_PathCache_firstMap___redArg\", \"pid\": 15, \"tid\": 19, \"kind\": \"enter\", \"mono_ns\": 2503978476177039, \"cpu_ns\": 41170000000, \"counter_tid\": 19, \"task_run_ns\": 41172198740, \"runqueue_wait_ns\": 5387896}\n{\"cookie\": 12, \"symbol\": \"lp_mochi_Mochi_Impl_Agent_PathCache_contents___redArg___lam__0\", \"pid\": 15, \"tid\": 19, \"kind\": \"return\", \"mono_ns\": 2503978476913880, \"cpu_ns\": 41170000000, \"counter_tid\": 19, \"task_run_ns\": 41172541387, \"runqueue_wait_ns\": 5387896}\n{\"cookie\": 18, \"symbol\": \"lp_mochi_Mochi_Impl_Agent_PathCache_firstMap___redArg\", \"pid\": 15, \"tid\": 19, \"kind\": \"return\", \"mono_ns\": 2503978477129554, \"cpu_ns\": 41170000000, \"counter_tid\": 19, \"task_run_ns\": 41172541387, \"runqueue_wait_ns\": 5387896}\n{\"inferior\": 1, \"pid\": 15, \"code\": 0, \"kind\": \"exit\", \"mono_ns\": 2503982162205916}\n",
+      "observer": "Existing main phase-gdb.py; own diagnostic process only, no inferior calls or on-disk binary/source edits. Runtime mark probe disabled during recursion; enabled only inside the cache clock scope. Traced walls include breakpoint stops, task CPU counters exclude observer execution."
+    },
+    "mark": {
+      "scopes": [
+        {
+          "symbol": "lp_mochi_Mochi_Impl_TreeK_placesOfF",
+          "wall_ms": 128.661604,
+          "task_cpu_ms": 127.824312,
+          "runqueue_wait_ms": 0.0,
+          "tid": 20
+        },
+        {
+          "symbol": "lp_mochi_Mochi_Impl_TreeK_rootedAllF",
+          "wall_ms": 1.108256,
+          "task_cpu_ms": 0.677501,
+          "runqueue_wait_ms": 0.0,
+          "tid": 20
+        },
+        {
+          "symbol": "lp_mochi_Mochi_Impl_TreeK_flattenF",
+          "wall_ms": 131.77612,
+          "task_cpu_ms": 128.899534,
+          "runqueue_wait_ms": 0.0,
+          "tid": 20
+        },
+        {
+          "symbol": "lp_mochi_Mochi_Impl_Fast_liveFilesIndexed",
+          "wall_ms": 15.645827,
+          "task_cpu_ms": 15.267253,
+          "runqueue_wait_ms": 0.0,
+          "tid": 20
+        },
+        {
+          "symbol": "lp_mochi_Mochi_Impl_Fast_FState_changeView",
+          "wall_ms": 0.495789,
+          "task_cpu_ms": 0.013654,
+          "runqueue_wait_ms": 0.0,
+          "tid": 20
+        },
+        {
+          "symbol": "lp_mochi_Mochi_Impl_TreeK_placesOfF",
+          "wall_ms": 135.365646,
+          "task_cpu_ms": 134.499905,
+          "runqueue_wait_ms": 0.0,
+          "tid": 20
+        },
+        {
+          "symbol": "lp_mochi_Mochi_Impl_TreeK_rootedAllF",
+          "wall_ms": 0.823363,
+          "task_cpu_ms": 0.432517,
+          "runqueue_wait_ms": 0.0,
+          "tid": 20
+        },
+        {
+          "symbol": "lp_mochi_Mochi_Impl_Fast_liveFilesIndexed",
+          "wall_ms": 16.880651,
+          "task_cpu_ms": 16.384124,
+          "runqueue_wait_ms": 0.0,
+          "tid": 20
+        },
+        {
+          "symbol": "lp_mochi_Mochi_Impl_Agent_PathCache_firstMap___redArg",
+          "wall_ms": 0.678521,
+          "task_cpu_ms": 0.430032,
+          "runqueue_wait_ms": 0.0,
+          "tid": 20
+        },
+        {
+          "symbol": "lp_mochi_Mochi_Impl_Fast_FState_changeView",
+          "wall_ms": 0.196749,
+          "task_cpu_ms": 0.006982,
+          "runqueue_wait_ms": 0.0,
+          "tid": 20
+        },
+        {
+          "symbol": "lp_mochi_Mochi_Impl_Agent_BuiltRootsStream_cache",
+          "wall_ms": 0.150923,
+          "task_cpu_ms": 0.007524,
+          "runqueue_wait_ms": 0.0,
+          "tid": 20
+        },
+        {
+          "symbol": "lp_mochi_Mochi_Impl_TreeK_placesOfF",
+          "wall_ms": 134.952932,
+          "task_cpu_ms": 133.677938,
+          "runqueue_wait_ms": 0.266636,
+          "tid": 20
+        },
+        {
+          "symbol": "lp_mochi_Mochi_Impl_TreeK_rootedAllF",
+          "wall_ms": 0.800851,
+          "task_cpu_ms": 0.482178,
+          "runqueue_wait_ms": 0.0,
+          "tid": 20
+        },
+        {
+          "symbol": "lp_mochi_Mochi_Impl_TreeK_flattenF",
+          "wall_ms": 137.025306,
+          "task_cpu_ms": 134.567724,
+          "runqueue_wait_ms": 0.266636,
+          "tid": 20
+        },
+        {
+          "symbol": "lp_mochi_Mochi_Impl_Agent_BuiltRootsStream_cache___lam__0",
+          "wall_ms": 155.101317,
+          "task_cpu_ms": 151.664415,
+          "runqueue_wait_ms": 0.386387,
+          "tid": 20
+        },
+        {
+          "symbol": "lp_mochi_Mochi_Impl_Fast_liveFilesIndexed",
+          "wall_ms": 17.877178,
+          "task_cpu_ms": 16.912257,
+          "runqueue_wait_ms": 0.119751,
+          "tid": 20
+        },
+        {
+          "symbol": "lean_mark_mt",
+          "wall_ms": 0.346339,
+          "task_cpu_ms": 0.113282,
+          "runqueue_wait_ms": 0.0,
+          "tid": 20
+        },
+        {
+          "symbol": "lp_mochi_Mochi_Impl_Agent_PathCache_contents___redArg___lam__0",
+          "wall_ms": 157.0302,
+          "task_cpu_ms": 152.361824,
+          "runqueue_wait_ms": 0.386387,
+          "tid": 20
+        },
+        {
+          "symbol": "lp_mochi_Mochi_Impl_Agent_PathCache_firstMap___redArg",
+          "wall_ms": 0.708387,
+          "task_cpu_ms": 0.427436,
+          "runqueue_wait_ms": 0.0,
+          "tid": 20
+        },
+        {
+          "symbol": "lean_mark_mt",
+          "wall_ms": 1794.937547,
+          "task_cpu_ms": 1782.702173,
+          "runqueue_wait_ms": 3.712574,
+          "tid": 20
+        },
+        {
+          "symbol": "cache_clock_scope",
+          "wall_ms": 1953.737954,
+          "task_cpu_ms": 1935.157352,
+          "runqueue_wait_ms": 4.098961,
+          "tid": 20
+        }
+      ],
+      "raw": "{\"kind\": \"probes-ready\", \"mono_ns\": 2504128378350069}\n{\"cookie\": 1, \"symbol\": \"lp_mochi_Mochi_Impl_TreeK_flattenF\", \"pid\": 16, \"tid\": 20, \"kind\": \"enter\", \"mono_ns\": 2504170976957005, \"cpu_ns\": 42420000000, \"counter_tid\": 20, \"task_run_ns\": 42423631858, \"runqueue_wait_ns\": 9019474}\n{\"cookie\": 2, \"symbol\": \"lp_mochi_Mochi_Impl_TreeK_placesOfF\", \"pid\": 16, \"tid\": 20, \"kind\": \"enter\", \"mono_ns\": 2504170977762014, \"cpu_ns\": 42420000000, \"counter_tid\": 20, \"task_run_ns\": 42423647978, \"runqueue_wait_ns\": 9019474}\n{\"cookie\": 2, \"symbol\": \"lp_mochi_Mochi_Impl_TreeK_placesOfF\", \"pid\": 16, \"tid\": 20, \"kind\": \"return\", \"mono_ns\": 2504171106423618, \"cpu_ns\": 42550000000, \"counter_tid\": 20, \"task_run_ns\": 42551472290, \"runqueue_wait_ns\": 9019474}\n{\"cookie\": 3, \"symbol\": \"lp_mochi_Mochi_Impl_TreeK_rootedAllF\", \"pid\": 16, \"tid\": 20, \"kind\": \"enter\", \"mono_ns\": 2504171107079487, \"cpu_ns\": 42550000000, \"counter_tid\": 20, \"task_run_ns\": 42551483180, \"runqueue_wait_ns\": 9019474}\n{\"cookie\": 3, \"symbol\": \"lp_mochi_Mochi_Impl_TreeK_rootedAllF\", \"pid\": 16, \"tid\": 20, \"kind\": \"return\", \"mono_ns\": 2504171108187743, \"cpu_ns\": 42550000000, \"counter_tid\": 20, \"task_run_ns\": 42552160681, \"runqueue_wait_ns\": 9019474}\n{\"cookie\": 1, \"symbol\": \"lp_mochi_Mochi_Impl_TreeK_flattenF\", \"pid\": 16, \"tid\": 20, \"kind\": \"return\", \"mono_ns\": 2504171108733125, \"cpu_ns\": 42550000000, \"counter_tid\": 20, \"task_run_ns\": 42552531392, \"runqueue_wait_ns\": 9019474}\n{\"cookie\": 4, \"symbol\": \"lp_mochi_Mochi_Impl_Fast_liveFilesIndexed\", \"pid\": 16, \"tid\": 20, \"kind\": \"enter\", \"mono_ns\": 2504171108864301, \"cpu_ns\": 42550000000, \"counter_tid\": 20, \"task_run_ns\": 42552537163, \"runqueue_wait_ns\": 9019474}\n{\"cookie\": 4, \"symbol\": \"lp_mochi_Mochi_Impl_Fast_liveFilesIndexed\", \"pid\": 16, \"tid\": 20, \"kind\": \"return\", \"mono_ns\": 2504171124510128, \"cpu_ns\": 42570000000, \"counter_tid\": 20, \"task_run_ns\": 42567804416, \"runqueue_wait_ns\": 9019474}\n{\"cookie\": 5, \"symbol\": \"lp_mochi_Mochi_Impl_Fast_FState_changeView\", \"pid\": 16, \"tid\": 20, \"kind\": \"enter\", \"mono_ns\": 2504172524978935, \"cpu_ns\": 43950000000, \"counter_tid\": 20, \"task_run_ns\": 43961745410, \"runqueue_wait_ns\": 10082108}\n{\"cookie\": 5, \"symbol\": \"lp_mochi_Mochi_Impl_Fast_FState_changeView\", \"pid\": 16, \"tid\": 20, \"kind\": \"return\", \"mono_ns\": 2504172525474724, \"cpu_ns\": 43950000000, \"counter_tid\": 20, \"task_run_ns\": 43961759064, \"runqueue_wait_ns\": 10082108}\n{\"cookie\": 6, \"symbol\": \"lp_mochi_Mochi_Impl_TreeK_placesOfF\", \"pid\": 16, \"tid\": 20, \"kind\": \"enter\", \"mono_ns\": 2504172525939465, \"cpu_ns\": 43950000000, \"counter_tid\": 20, \"task_run_ns\": 43962055075, \"runqueue_wait_ns\": 10082108}\n{\"cookie\": 6, \"symbol\": \"lp_mochi_Mochi_Impl_TreeK_placesOfF\", \"pid\": 16, \"tid\": 20, \"kind\": \"return\", \"mono_ns\": 2504172661305111, \"cpu_ns\": 44090000000, \"counter_tid\": 20, \"task_run_ns\": 44096554980, \"runqueue_wait_ns\": 10082108}\n{\"cookie\": 7, \"symbol\": \"lp_mochi_Mochi_Impl_TreeK_rootedAllF\", \"pid\": 16, \"tid\": 20, \"kind\": \"enter\", \"mono_ns\": 2504172661843800, \"cpu_ns\": 44090000000, \"counter_tid\": 20, \"task_run_ns\": 44096640550, \"runqueue_wait_ns\": 10082108}\n{\"cookie\": 7, \"symbol\": \"lp_mochi_Mochi_Impl_TreeK_rootedAllF\", \"pid\": 16, \"tid\": 20, \"kind\": \"return\", \"mono_ns\": 2504172662667163, \"cpu_ns\": 44090000000, \"counter_tid\": 20, \"task_run_ns\": 44097073067, \"runqueue_wait_ns\": 10082108}\n{\"cookie\": 8, \"symbol\": \"lp_mochi_Mochi_Impl_Fast_liveFilesIndexed\", \"pid\": 16, \"tid\": 20, \"kind\": \"enter\", \"mono_ns\": 2504172663323573, \"cpu_ns\": 44090000000, \"counter_tid\": 20, \"task_run_ns\": 44097486629, \"runqueue_wait_ns\": 10082108}\n{\"cookie\": 8, \"symbol\": \"lp_mochi_Mochi_Impl_Fast_liveFilesIndexed\", \"pid\": 16, \"tid\": 20, \"kind\": \"return\", \"mono_ns\": 2504172680204224, \"cpu_ns\": 44110000000, \"counter_tid\": 20, \"task_run_ns\": 44113870753, \"runqueue_wait_ns\": 10082108}\n{\"cookie\": 9, \"symbol\": \"lp_mochi_Mochi_Impl_Agent_PathCache_firstMap___redArg\", \"pid\": 16, \"tid\": 20, \"kind\": \"enter\", \"mono_ns\": 2504172680618520, \"cpu_ns\": 44110000000, \"counter_tid\": 20, \"task_run_ns\": 44113935142, \"runqueue_wait_ns\": 10082108}\n{\"cookie\": 9, \"symbol\": \"lp_mochi_Mochi_Impl_Agent_PathCache_firstMap___redArg\", \"pid\": 16, \"tid\": 20, \"kind\": \"return\", \"mono_ns\": 2504172681297041, \"cpu_ns\": 44110000000, \"counter_tid\": 20, \"task_run_ns\": 44114365174, \"runqueue_wait_ns\": 10082108}\n{\"cookie\": 10, \"symbol\": \"cache_clock_scope\", \"pid\": 16, \"tid\": 20, \"kind\": \"enter\", \"mono_ns\": 2504172681526451, \"cpu_ns\": 44110000000, \"counter_tid\": 20, \"task_run_ns\": 44114405137, \"runqueue_wait_ns\": 10082108}\n{\"cookie\": 11, \"symbol\": \"lp_mochi_Mochi_Impl_Fast_FState_changeView\", \"pid\": 16, \"tid\": 20, \"kind\": \"enter\", \"mono_ns\": 2504172681740843, \"cpu_ns\": 44110000000, \"counter_tid\": 20, \"task_run_ns\": 44114414285, \"runqueue_wait_ns\": 10082108}\n{\"cookie\": 11, \"symbol\": \"lp_mochi_Mochi_Impl_Fast_FState_changeView\", \"pid\": 16, \"tid\": 20, \"kind\": \"return\", \"mono_ns\": 2504172681937592, \"cpu_ns\": 44110000000, \"counter_tid\": 20, \"task_run_ns\": 44114421267, \"runqueue_wait_ns\": 10082108}\n{\"cookie\": 12, \"symbol\": \"lp_mochi_Mochi_Impl_Agent_BuiltRootsStream_cache\", \"pid\": 16, \"tid\": 20, \"kind\": \"enter\", \"mono_ns\": 2504172682075199, \"cpu_ns\": 44110000000, \"counter_tid\": 20, \"task_run_ns\": 44114425154, \"runqueue_wait_ns\": 10082108}\n{\"cookie\": 12, \"symbol\": \"lp_mochi_Mochi_Impl_Agent_BuiltRootsStream_cache\", \"pid\": 16, \"tid\": 20, \"kind\": \"return\", \"mono_ns\": 2504172682226122, \"cpu_ns\": 44110000000, \"counter_tid\": 20, \"task_run_ns\": 44114432678, \"runqueue_wait_ns\": 10082108}\n{\"cookie\": 13, \"symbol\": \"lp_mochi_Mochi_Impl_Agent_PathCache_contents___redArg___lam__0\", \"pid\": 16, \"tid\": 20, \"kind\": \"enter\", \"mono_ns\": 2504172682320730, \"cpu_ns\": 44110000000, \"counter_tid\": 20, \"task_run_ns\": 44114436696, \"runqueue_wait_ns\": 10082108}\n{\"cookie\": 14, \"symbol\": \"lp_mochi_Mochi_Impl_Agent_BuiltRootsStream_cache___lam__0\", \"pid\": 16, \"tid\": 20, \"kind\": \"enter\", \"mono_ns\": 2504172682467314, \"cpu_ns\": 44110000000, \"counter_tid\": 20, \"task_run_ns\": 44114444540, \"runqueue_wait_ns\": 10082108}\n{\"cookie\": 15, \"symbol\": \"lp_mochi_Mochi_Impl_TreeK_flattenF\", \"pid\": 16, \"tid\": 20, \"kind\": \"enter\", \"mono_ns\": 2504172682826086, \"cpu_ns\": 44110000000, \"counter_tid\": 20, \"task_run_ns\": 44114624946, \"runqueue_wait_ns\": 10082108}\n{\"cookie\": 16, \"symbol\": \"lp_mochi_Mochi_Impl_TreeK_placesOfF\", \"pid\": 16, \"tid\": 20, \"kind\": \"enter\", \"mono_ns\": 2504172683071116, \"cpu_ns\": 44110000000, \"counter_tid\": 20, \"task_run_ns\": 44114637558, \"runqueue_wait_ns\": 10082108}\n{\"cookie\": 16, \"symbol\": \"lp_mochi_Mochi_Impl_TreeK_placesOfF\", \"pid\": 16, \"tid\": 20, \"kind\": \"return\", \"mono_ns\": 2504172818024048, \"cpu_ns\": 44250000000, \"counter_tid\": 20, \"task_run_ns\": 44248315496, \"runqueue_wait_ns\": 10348744}\n{\"cookie\": 17, \"symbol\": \"lp_mochi_Mochi_Impl_TreeK_rootedAllF\", \"pid\": 16, \"tid\": 20, \"kind\": \"enter\", \"mono_ns\": 2504172818480674, \"cpu_ns\": 44250000000, \"counter_tid\": 20, \"task_run_ns\": 44248321297, \"runqueue_wait_ns\": 10348744}\n{\"cookie\": 17, \"symbol\": \"lp_mochi_Mochi_Impl_TreeK_rootedAllF\", \"pid\": 16, \"tid\": 20, \"kind\": \"return\", \"mono_ns\": 2504172819281525, \"cpu_ns\": 44250000000, \"counter_tid\": 20, \"task_run_ns\": 44248803475, \"runqueue_wait_ns\": 10348744}\n{\"cookie\": 15, \"symbol\": \"lp_mochi_Mochi_Impl_TreeK_flattenF\", \"pid\": 16, \"tid\": 20, \"kind\": \"return\", \"mono_ns\": 2504172819851392, \"cpu_ns\": 44250000000, \"counter_tid\": 20, \"task_run_ns\": 44249192670, \"runqueue_wait_ns\": 10348744}\n{\"cookie\": 18, \"symbol\": \"lp_mochi_Mochi_Impl_Fast_liveFilesIndexed\", \"pid\": 16, \"tid\": 20, \"kind\": \"enter\", \"mono_ns\": 2504172819980785, \"cpu_ns\": 44250000000, \"counter_tid\": 20, \"task_run_ns\": 44249196698, \"runqueue_wait_ns\": 10348744}\n{\"cookie\": 14, \"symbol\": \"lp_mochi_Mochi_Impl_Agent_BuiltRootsStream_cache___lam__0\", \"pid\": 16, \"tid\": 20, \"kind\": \"return\", \"mono_ns\": 2504172837568631, \"cpu_ns\": 44270000000, \"counter_tid\": 20, \"task_run_ns\": 44266108955, \"runqueue_wait_ns\": 10468495}\n{\"cookie\": 18, \"symbol\": \"lp_mochi_Mochi_Impl_Fast_liveFilesIndexed\", \"pid\": 16, \"tid\": 20, \"kind\": \"return\", \"mono_ns\": 2504172837857963, \"cpu_ns\": 44270000000, \"counter_tid\": 20, \"task_run_ns\": 44266108955, \"runqueue_wait_ns\": 10468495}\n{\"cookie\": 19, \"symbol\": \"lean_mark_mt\", \"pid\": 16, \"tid\": 20, \"kind\": \"enter\", \"mono_ns\": 2504172838071463, \"cpu_ns\": 44270000000, \"counter_tid\": 20, \"task_run_ns\": 44266115036, \"runqueue_wait_ns\": 10468495}\n{\"cookie\": 19, \"symbol\": \"lean_mark_mt\", \"pid\": 16, \"tid\": 20, \"kind\": \"return\", \"mono_ns\": 2504172838417802, \"cpu_ns\": 44270000000, \"counter_tid\": 20, \"task_run_ns\": 44266228318, \"runqueue_wait_ns\": 10468495}\n{\"cookie\": 20, \"symbol\": \"lp_mochi_Mochi_Impl_Agent_PathCache_firstMap___redArg\", \"pid\": 16, \"tid\": 20, \"kind\": \"enter\", \"mono_ns\": 2504172838726250, \"cpu_ns\": 44270000000, \"counter_tid\": 20, \"task_run_ns\": 44266371084, \"runqueue_wait_ns\": 10468495}\n{\"cookie\": 13, \"symbol\": \"lp_mochi_Mochi_Impl_Agent_PathCache_contents___redArg___lam__0\", \"pid\": 16, \"tid\": 20, \"kind\": \"return\", \"mono_ns\": 2504172839350930, \"cpu_ns\": 44270000000, \"counter_tid\": 20, \"task_run_ns\": 44266798520, \"runqueue_wait_ns\": 10468495}\n{\"cookie\": 20, \"symbol\": \"lp_mochi_Mochi_Impl_Agent_PathCache_firstMap___redArg\", \"pid\": 16, \"tid\": 20, \"kind\": \"return\", \"mono_ns\": 2504172839434637, \"cpu_ns\": 44270000000, \"counter_tid\": 20, \"task_run_ns\": 44266798520, \"runqueue_wait_ns\": 10468495}\n{\"cookie\": 21, \"symbol\": \"lean_mark_mt\", \"pid\": 16, \"tid\": 20, \"kind\": \"enter\", \"mono_ns\": 2504172839587924, \"cpu_ns\": 44270000000, \"counter_tid\": 20, \"task_run_ns\": 44266846119, \"runqueue_wait_ns\": 10468495}\n{\"cookie\": 21, \"symbol\": \"lean_mark_mt\", \"pid\": 16, \"tid\": 20, \"kind\": \"return\", \"mono_ns\": 2504174634525471, \"cpu_ns\": 46050000000, \"counter_tid\": 20, \"task_run_ns\": 46049548292, \"runqueue_wait_ns\": 14181069}\n{\"cookie\": 10, \"symbol\": \"cache_clock_scope\", \"pid\": 16, \"tid\": 20, \"kind\": \"return\", \"mono_ns\": 2504174635264405, \"cpu_ns\": 46050000000, \"counter_tid\": 20, \"task_run_ns\": 46049562489, \"runqueue_wait_ns\": 14181069}\n{\"inferior\": 1, \"pid\": 16, \"code\": 0, \"kind\": \"exit\", \"mono_ns\": 2504177277331830}\n",
+      "observer": "Existing main phase-gdb.py; own diagnostic process only, no inferior calls or on-disk binary/source edits. Runtime mark probe disabled during recursion; enabled only inside the cache clock scope. Traced walls include breakpoint stops, task CPU counters exclude observer execution."
+    }
+  },
+  "cause": "Thunk result contains reader functions whose FView.get captures FState through snapAt. lean_thunk_get_core calls lean_mark_mt, traversing the captured loaded state.",
+  "projected_prototype": {
+    "oldA": "START load (setup)\nchanges=1106 main=1106 head=(some 1106)\nPHASE load (setup) 53955 ms\nSTART workspace (setup)\nfiles=2271 bytes=24600608\nPHASE workspace (setup) 1121 ms\nSTART root tree operations\nops=10740\nPHASE root tree operations 1 ms\nSTART root tree placements\nplacements=2398\nPHASE root tree placements 137 ms\nSTART root tree validation\nrooted=true distinct=true\nPHASE root tree validation 1 ms\nSTART root live paths\npaths=2271 depth=8354\nPHASE root live paths 17 ms\nSTART root first-wins index\nentries=2271\nPHASE root first-wins index 0 ms\nSTART root path/content cache\npaths=2271\nPHASE root path/content cache 2169 ms\nSTART root file lines\nfiles=1392 lines=323523\nline_bytes=15809189\nPHASE root file lines 251 ms\nSTART root original byte comparison\nchanged=0 files=1392\nPHASE root original byte comparison 39 ms\nSTART root original byte comparison\nchanged=0 files=1392\nPHASE root original byte comparison 36 ms\nretained root inputs: 2271/1392/2/1106/10740/2398/2271/1567249\n",
+    "newA": "START load (setup)\nchanges=1106 main=1106 head=(some 1106)\nPHASE load (setup) 45751 ms\nSTART workspace (setup)\nfiles=2271 bytes=24600608\nPHASE workspace (setup) 1206 ms\nSTART root tree operations\nops=10740\nPHASE root tree operations 0 ms\nSTART root tree placements\nplacements=2398\nPHASE root tree placements 144 ms\nSTART root tree validation\nrooted=true distinct=true\nPHASE root tree validation 1 ms\nSTART root live paths\npaths=2271 depth=8354\nPHASE root live paths 16 ms\nSTART root first-wins index\nentries=2271\nPHASE root first-wins index 1 ms\nSTART root path/content cache\npaths=2271\nPHASE root path/content cache 1103 ms\nSTART root file lines\nfiles=1392 lines=323523\nline_bytes=15809189\nPHASE root file lines 248 ms\nSTART root original byte comparison\nchanged=0 files=1392\nPHASE root original byte comparison 38 ms\nSTART root original byte comparison\nchanged=0 files=1392\nPHASE root original byte comparison 38 ms\nretained root inputs: 2271/1392/2/1106/10740/2398/2271/1567249\n",
+    "newB": "START load (setup)\nchanges=1106 main=1106 head=(some 1106)\nPHASE load (setup) 52466 ms\nSTART workspace (setup)\nfiles=2271 bytes=24600608\nPHASE workspace (setup) 1422 ms\nSTART root tree operations\nops=10740\nPHASE root tree operations 1 ms\nSTART root tree placements\nplacements=2398\nPHASE root tree placements 162 ms\nSTART root tree validation\nrooted=true distinct=true\nPHASE root tree validation 1 ms\nSTART root live paths\npaths=2271 depth=8354\nPHASE root live paths 22 ms\nSTART root first-wins index\nentries=2271\nPHASE root first-wins index 0 ms\nSTART root path/content cache\npaths=2271\nPHASE root path/content cache 1172 ms\nSTART root file lines\nfiles=1392 lines=323523\nline_bytes=15809189\nPHASE root file lines 276 ms\nSTART root original byte comparison\nchanged=0 files=1392\nPHASE root original byte comparison 46 ms\nSTART root original byte comparison\nchanged=0 files=1392\nPHASE root original byte comparison 42 ms\nretained root inputs: 2271/1392/2/1106/10740/2398/2271/1567249\n",
+    "oldB": "START load (setup)\nchanges=1106 main=1106 head=(some 1106)\nPHASE load (setup) 45180 ms\nSTART workspace (setup)\nfiles=2271 bytes=24600608\nPHASE workspace (setup) 1409 ms\nSTART root tree operations\nops=10740\nPHASE root tree operations 1 ms\nSTART root tree placements\nplacements=2398\nPHASE root tree placements 170 ms\nSTART root tree validation\nrooted=true distinct=true\nPHASE root tree validation 1 ms\nSTART root live paths\npaths=2271 depth=8354\nPHASE root live paths 22 ms\nSTART root first-wins index\nentries=2271\nPHASE root first-wins index 1 ms\nSTART root path/content cache\npaths=2271\nPHASE root path/content cache 2157 ms\nSTART root file lines\nfiles=1392 lines=323523\nline_bytes=15809189\nPHASE root file lines 261 ms\nSTART root original byte comparison\nchanged=0 files=1392\nPHASE root original byte comparison 42 ms\nSTART root original byte comparison\nchanged=0 files=1392\nPHASE root original byte comparison 40 ms\nretained root inputs: 2271/1392/2/1106/10740/2398/2271/1567249\n"
+  },
+  "final_inode_index_probe": "START load (setup)\nchanges=1106 main=1106 head=(some 1106)\nPHASE load (setup) 48801 ms\nSTART workspace (setup)\nfiles=2271 bytes=24600608\nPHASE workspace (setup) 1154 ms\nSTART root tree operations\nops=10740\nPHASE root tree operations 1 ms\nSTART root tree placements\nplacements=2398\nPHASE root tree placements 139 ms\nSTART root tree validation\nrooted=true distinct=true\nPHASE root tree validation 1 ms\nSTART root live paths\npaths=2271 depth=8354\nPHASE root live paths 16 ms\nSTART root first-wins index\nentries=2271\nPHASE root first-wins index 0 ms\nSTART root path/content cache\npaths=2271\nPHASE root path/content cache 161 ms\nSTART root file lines\nfiles=1392 lines=323523\nline_bytes=15809189\nPHASE root file lines 218 ms\nSTART root original byte comparison\nchanged=0 files=1392\nPHASE root original byte comparison 35 ms\nSTART root original byte comparison\nchanged=0 files=1392\nPHASE root original byte comparison 34 ms\nretained root inputs: (some 110)/1392/2/1106/10740/2398/2271/1567249\n",
+  "refinement": {
+    "module_files": [
+      "spec/Mochi/Hot/ProjectedView.lean",
+      "spec/Mochi/Hot/BuiltRootsIndex.lean"
+    ],
+    "existing_module_changes": [
+      "spec/Mochi/Hot/LandHB.lean: additive buildReadsByIds and equality/compiler proofs; early imports",
+      "spec/Mochi/Remote/ReplanPrepared.lean: explicit import only"
+    ],
+    "theorems": [
+      "Mochi.Impl.Fast.ProjectedView.change_eq",
+      "Mochi.Impl.Fast.ProjectedView.changeView_eq_projected",
+      "Mochi.Impl.Agent.BuiltRootsIndex.lookup_index_eq",
+      "Mochi.Impl.Agent.BuiltRootsIndex.roots_eq",
+      "Mochi.Impl.Agent.buildReadsByIds_eq",
+      "Mochi.Impl.Agent.buildReadsBA_eq_ids",
+      "Mochi.Impl.Agent.buildReadsB_eq_ids"
+    ],
+    "assumptions": [],
+    "axioms": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "new_trusted_entries": [],
+    "existing_definition_or_statement_changes": []
+  },
+  "native": {
+    "comparisons": 251544,
+    "mismatches": 0,
+    "added_tree_lookup_cases": 6666,
+    "added_complete_build_read_cases": 500,
+    "nonempty_added_build_read_cases": 200,
+    "positive_calls": "lp_mochi_Mochi_Remote_ReplanPrepared_runLand -> lp_mochi_Mochi_Impl_Agent_buildReadsByIds\nlp_mochi_Mochi_Remote_ReplanPrepared_runLandU -> lp_mochi_Mochi_Impl_Agent_buildReadsByIds\nlp_mochi_Mochi_Impl_Agent_buildReadsByIds -> lp_mochi_Mochi_Impl_Fast_ProjectedView_change\nlp_mochi_Mochi_Impl_Agent_buildReadsByIds -> lp_mochi_Mochi_Impl_Agent_BuiltRootsIndex_roots\nlp_mochi_Mochi_Impl_Agent_BuiltRootsIndex_roots -> lp_mochi_Mochi_Impl_Agent_BuiltRootsIndex_index\nlp_mochi_Mochi_Impl_Agent_BuiltRootsIndex_roots -> lp_mochi_Mochi_Impl_Agent_BuiltRootsStream_rootsA\nlp_mochi_Mochi_Impl_Agent_BuiltRootsIndex_lookup -> lp_mochi_Mochi_Impl_Fast_FView_fileLinesA\nprojected snapshot capture and independent full-state control PASS\nshipping inode-only root index PASS\n"
+  },
+  "comparison_rule": "Thread-sharing marks mutate heap headers; use fresh processes/states for performance. Repeated same-state caches mask the marking cost.",
+  "gates_source1106": [
+    {
+      "gate": "native",
+      "exit": 0,
+      "seconds": 0.6238973010331392
+    },
+    {
+      "gate": "differential",
+      "exit": 0,
+      "seconds": 0.6356738097965717
+    },
+    {
+      "gate": "p4-linked",
+      "exit": 0,
+      "seconds": 0.41680544009432197
+    },
+    {
+      "gate": "p4-negative",
+      "exit": 0,
+      "seconds": 0.12542779929935932
+    },
+    {
+      "gate": "prior-linked",
+      "exit": 0,
+      "seconds": 0.16657541180029511
+    },
+    {
+      "gate": "reply-linked",
+      "exit": 0,
+      "seconds": 0.08591491309925914
+    },
+    {
+      "gate": "remote",
+      "exit": 0,
+      "seconds": 7.076400313992053
+    },
+    {
+      "gate": "retry",
+      "exit": 0,
+      "seconds": 0.8447073274292052
+    },
+    {
+      "gate": "crash",
+      "exit": 0,
+      "seconds": 9.403707880992442
+    },
+    {
+      "gate": "limits",
+      "exit": 0,
+      "seconds": 15.740655964706093
+    },
+    {
+      "gate": "hot-remote",
+      "exit": 0,
+      "seconds": 7.276627047918737
+    },
+    {
+      "gate": "hot-retry",
+      "exit": 0,
+      "seconds": 0.7975279660895467
+    },
+    {
+      "gate": "hot-crash",
+      "exit": 0,
+      "seconds": 9.103559996001422
+    },
+    {
+      "gate": "hot-limits",
+      "exit": 0,
+      "seconds": 13.3812898946926
+    },
+    {
+      "gate": "ids-linked",
+      "exit": 0,
+      "seconds": 0.3470819019712508
+    },
+    {
+      "gate": "ids-negative",
+      "exit": 0,
+      "seconds": 0.10539750708267093
+    },
+    {
+      "gate": "reuse",
+      "exit": 0,
+      "seconds": 56.324445808772
+    },
+    {
+      "gate": "read-after-land",
+      "exit": 0,
+      "seconds": 1.524838306941092
+    },
+    {
+      "gate": "text",
+      "exit": 0,
+      "seconds": 2.77414840599522
+    },
+    {
+      "gate": "tcb",
+      "exit": 0,
+      "seconds": 0.05020786728709936
+    },
+    {
+      "gate": "board",
+      "exit": 0,
+      "seconds": 0.07392797712236643
+    },
+    {
+      "gate": "default",
+      "exit": 0,
+      "seconds": 2.6901379101909697
+    }
+  ],
+  "statements_source1106": {
+    "theorems_added": [
+      "Mochi.Impl.Agent.buildReadsB_eq_ids",
+      "Mochi.Impl.Agent.buildReadsBA_eq_ids",
+      "Mochi.Impl.Agent.buildReadsByIds_eq",
+      "Mochi.Impl.Fast.ProjectedView.changeView_eq_projected",
+      "Mochi.Impl.Fast.ProjectedView.change_eq",
+      "Mochi.Impl.Agent.BuiltRootsIndex.roots_eq",
+      "Mochi.Impl.Agent.BuiltRootsIndex.lookup_index_eq"
+    ],
+    "theorems": 8498,
+    "statements_changed": [],
+    "spec_defs_changed": [],
+    "spec_defs": 173,
+    "ok": true,
+    "meaning_exact": true,
+    "meaning_changed": [],
+    "approved_changed": []
+  },
+  "candidate_frozen": {
+    "base": 1106,
+    "patch": "seven proved equalities; projected view and inode-only root index",
+    "sha256": "6ed19b8f8fd5996e41196bc833031e8be369fea3bf406b1e55486369307dbd93",
+    "path": "/tmp/c27-small-view-after1106-mochid"
+  },
+  "integration_refresh": {
+    "ok": true,
+    "workspace": "resolve-profile",
+    "from": 1106,
+    "base": 1129,
+    "changed": [],
+    "also_changed": [
+      "spec/Mochi.lean",
+      "machine/kraken/CrossCheck.lean",
+      "machine/kraken/DumpBytes.lean",
+      "machine/kraken/README.md",
+      "docs/TCB.md",
+      "tools/kraken_mread_certificate.py",
+      "machine/kraken/AxiomsMread.lean",
+      "machine/kraken/MochiMread.lean",
+      "machine/kraken/check_mread.sh",
+      "spec/Main.lean",
+      "coord/tasks/C31-G7.json",
+      "coord/tasks/C27-R-clone-ckpt.json",
+      "coord/tasks/C27-R-loadedboot-998.json",
+      "coord/tasks/C27-S4-P0-default-ready.json",
+      "tools/remote/full_footprint_bench.py",
+      "tools/remote/snapshot_u_mapped_test.py",
+      "coord/tasks/C31-G7-ready.json",
+      "coord/tasks/C27-S4-P0-snapshotU-route.json",
+      "spec/Mochid.lean",
+      "spec/Mochid.lean.orig",
+      "coord/tasks/C27-R-request-scale.json",
+      "coord/C31-G7-text-validation-evidence.json",
+      "coord/C31-G7-text-validation.md",
+      "coord/C27-R-request-scale-evidence.json",
+      "coord/C27-R-request-scale.md",
+      "tools/diag/c27-request-scale/README.md",
+      "tools/diag/c27-request-scale/bench.py",
+      "tools/diag/c27-request-scale/rank.py",
+      "coord/C31-G7-production-publish.md",
+      "coord/tasks/C31-G7-production-publish.json",
+      "coord/C31-G7-production-publish-evidence.json",
+      "spec/Mochi/Remote/CkptCloneW.lean",
+      "coord/C27-S4-P0-snapshotU-route-results.json",
+      "coord/C27-S4-P0-snapshotU-route.md",
+      "tools/remote/snapshot_u_native_check.lean",
+      "spec/Mochi/Foot/UntouchedNative.lean",
+      "spec/Mochi/Foot/UntouchedPlan.lean",
+      "spec/Mochi/Foot/UntouchedPreview.lean",
+      "spec/Mochi/Foot/UntouchedRead.lean",
+      "spec/Mochi/Foot/UntouchedRetry.lean",
+      "spec/Mochi/Foot/UntouchedSnapshot.lean",
+      "machine/kraken/MochiMread/FlushCode.lean",
+      "machine/kraken/MochiMread/FlushComplete.lean",
+      "machine/kraken/MochiMread/FlushEntry.lean",
+      "machine/kraken/MochiMread/FlushLoopCpu.lean",
+      "machine/kraken/MochiMread/FlushResult.lean",
+      "machine/kraken/MochiMread/SyscallArchitecture.lean",
+      "machine/kraken/MochiMread/SyscallMachine.lean",
+      "machine/kraken/MochiMread/SyscallReturn.lean",
+      "spec/Mochi/Hot/BootAnc.lean",
+      "coord/C27-R-request-scale-clone-evidence.json",
+      "spec/Mochi/Remote/PullDense.lean",
+      "tools/diag/c27-request-scale/CloneScaleCheck.lean",
+      "tools/diag/c27-request-scale/check_calls.py",
+      "tools/diag/c27-request-scale/clone_profile.py",
+      "tools/diag/c27-request-scale/lake-manifest.json",
+      "tools/diag/c27-request-scale/lakefile.lean",
+      "tools/diag/c27-request-scale/lean-toolchain",
+      "spec/Mochi/Impl/Fast/Sha256Dense.lean"
+    ],
+    "open": [],
+    "conflicted": [],
+    "exit": 0
+  },
+  "initial_candidate_whole_rpc": {
+    "source_changes": {
+      "before": 1106,
+      "head": 1106
+    },
+    "fixture_change": 1106,
+    "provenance": "Local rebuilt frozen ELFs; immutable full production-history clone; generated README edit.",
+    "binary_sha256": {
+      "before": "8b4cae93a7ecff98364518ab5bf38145fe1103793656a5364825c72f3847bdf3",
+      "head": "6ed19b8f8fd5996e41196bc833031e8be369fea3bf406b1e55486369307dbd93"
+    },
+    "request_sha256": "55c96cdbe5ec4c03f1b3de21957d0fa955d956e9e1c41fbe632c5abcd3dfdaff",
+    "flags_sha256": "a841c17eb9fdca22cac35adbd17aa344e52d484651b0c63c06c36a073b20cc51",
+    "seed_sha256": {
+      "objects": "08c74600609b793d6b7076d354888978e10ce796b23995f2eef6b009581d5e40",
+      "log": "6bc779a9e16b879f6f0c0dbf8e526b8df33d22b5cbab0ca33a8bbc5e42e9d7e8"
+    },
+    "order": [
+      "1-before",
+      "1-head",
+      "2-head",
+      "2-before"
+    ],
+    "runs": [
+      {
+        "pair": 1,
+        "arm": "before",
+        "http_s": 12.594434168189764,
+        "plan_s": 10.774,
+        "server_s": 11.478,
+        "boot_s": 47.0160990790464,
+        "peak_individual_rss_kib": 5528660,
+        "sampled_child_cpu_s": 10.14,
+        "sampled_child_runqueue_wait_s": 0.003021338,
+        "nice_observed": [
+          10
+        ],
+        "loadavg": [
+          "4.99 5.35 5.46 4/3100 16",
+          "5.31 5.40 5.47 7/3081 24"
+        ],
+        "throttling": {
+          "/sys/fs/cgroup/user.slice/user-1000.slice/session-48297.scope": {
+            "cpu_max": "max 100000",
+            "cpu_weight": "100",
+            "nr_throttled_delta": 0,
+            "throttled_usec_delta": 0
+          },
+          "/sys/fs/cgroup/user.slice/user-1000.slice": {
+            "cpu_max": "max 100000",
+            "cpu_weight": "100",
+            "nr_throttled_delta": 0,
+            "throttled_usec_delta": 0
+          },
+          "/sys/fs/cgroup/user.slice": {
+            "cpu_max": "max 100000",
+            "cpu_weight": "100",
+            "nr_throttled_delta": 0,
+            "throttled_usec_delta": 0
+          },
+          "/sys/fs/cgroup": {
+            "cpu_max": null,
+            "cpu_weight": null,
+            "nr_throttled_delta": 0,
+            "throttled_usec_delta": 0
+          }
+        },
+        "receipt": {
+          "ok": true,
+          "change": 1107,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0
+        },
+        "signatures": {
+          "reply": "e5cf186ff979b95022e29743d2b51d2c01c84b8efa2b0cb891b062cb44d36118",
+          "objects": "566b4e06286010eab7c762e9363047058c796a76e9453b5c2bf52a195e2dedad",
+          "log": "29a9b675b9f941f5ba74916461585e22da8ebd2ddc70322ba752a08d46a9e5c8",
+          "flags": "dd1951b73731331a57e5f894e4d7a303f84c0cfd5d3f9648609853b7f8d1cfd1"
+        },
+        "journal": [
+          "mochid: attempt kind=agent:land ws=small-land-profile gen=0 gate_ms=1 rows_ms=0 prep_ms=0 plan_ms=10773 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+          "mochid: request id=0 kind=agent:land ws=small-land-profile ms=11478 rss_start_mb=5120 peak_mb=5254 grow_mb=134 concurrent=1 path=hot queue_ms=10781 plan_ms=10774 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+        ],
+        "result_directory": "/tmp/c27-small-view-runs/1-before"
+      },
+      {
+        "pair": 1,
+        "arm": "head",
+        "http_s": 12.863549872301519,
+        "plan_s": 11.128,
+        "server_s": 11.9,
+        "boot_s": 55.95121903019026,
+        "peak_individual_rss_kib": 5527836,
+        "sampled_child_cpu_s": 10.64,
+        "sampled_child_runqueue_wait_s": 0.002711583,
+        "nice_observed": [
+          10
+        ],
+        "loadavg": [
+          "6.06 5.61 5.54 5/3103 35",
+          "6.82 5.79 5.61 5/3082 42"
+        ],
+        "throttling": {
+          "/sys/fs/cgroup/user.slice/user-1000.slice/session-48297.scope": {
+            "cpu_max": "max 100000",
+            "cpu_weight": "100",
+            "nr_throttled_delta": 0,
+            "throttled_usec_delta": 0
+          },
+          "/sys/fs/cgroup/user.slice/user-1000.slice": {
+            "cpu_max": "max 100000",
+            "cpu_weight": "100",
+            "nr_throttled_delta": 0,
+            "throttled_usec_delta": 0
+          },
+          "/sys/fs/cgroup/user.slice": {
+            "cpu_max": "max 100000",
+            "cpu_weight": "100",
+            "nr_throttled_delta": 0,
+            "throttled_usec_delta": 0
+          },
+          "/sys/fs/cgroup": {
+            "cpu_max": null,
+            "cpu_weight": null,
+            "nr_throttled_delta": 0,
+            "throttled_usec_delta": 0
+          }
+        },
+        "receipt": {
+          "ok": true,
+          "change": 1107,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0
+        },
+        "signatures": {
+          "reply": "e5cf186ff979b95022e29743d2b51d2c01c84b8efa2b0cb891b062cb44d36118",
+          "objects": "566b4e06286010eab7c762e9363047058c796a76e9453b5c2bf52a195e2dedad",
+          "log": "29a9b675b9f941f5ba74916461585e22da8ebd2ddc70322ba752a08d46a9e5c8",
+          "flags": "dd1951b73731331a57e5f894e4d7a303f84c0cfd5d3f9648609853b7f8d1cfd1"
+        },
+        "journal": [
+          "mochid: attempt kind=agent:land ws=small-land-profile gen=0 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=11128 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+          "mochid: request id=0 kind=agent:land ws=small-land-profile ms=11900 rss_start_mb=5123 peak_mb=5248 grow_mb=124 concurrent=1 path=hot queue_ms=11133 plan_ms=11128 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+        ],
+        "result_directory": "/tmp/c27-small-view-runs/1-head"
+      },
+      {
+        "pair": 2,
+        "arm": "head",
+        "http_s": 14.856640059035271,
+        "plan_s": 13.242,
+        "server_s": 13.856,
+        "boot_s": 61.86600377922878,
+        "peak_individual_rss_kib": 5532144,
+        "sampled_child_cpu_s": 12.54,
+        "sampled_child_runqueue_wait_s": 0.003523201,
+        "nice_observed": [
+          10
+        ],
+        "loadavg": [
+          "7.05 6.02 5.70 4/3041 53",
+          "6.96 6.05 5.71 7/3132 60"
+        ],
+        "throttling": {
+          "/sys/fs/cgroup/user.slice/user-1000.slice/session-48297.scope": {
+            "cpu_max": "max 100000",
+            "cpu_weight": "100",
+            "nr_throttled_delta": 0,
+            "throttled_usec_delta": 0
+          },
+          "/sys/fs/cgroup/user.slice/user-1000.slice": {
+            "cpu_max": "max 100000",
+            "cpu_weight": "100",
+            "nr_throttled_delta": 0,
+            "throttled_usec_delta": 0
+          },
+          "/sys/fs/cgroup/user.slice": {
+            "cpu_max": "max 100000",
+            "cpu_weight": "100",
+            "nr_throttled_delta": 0,
+            "throttled_usec_delta": 0
+          },
+          "/sys/fs/cgroup": {
+            "cpu_max": null,
+            "cpu_weight": null,
+            "nr_throttled_delta": 0,
+            "throttled_usec_delta": 0
+          }
+        },
+        "receipt": {
+          "ok": true,
+          "change": 1107,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0
+        },
+        "signatures": {
+          "reply": "e5cf186ff979b95022e29743d2b51d2c01c84b8efa2b0cb891b062cb44d36118",
+          "objects": "566b4e06286010eab7c762e9363047058c796a76e9453b5c2bf52a195e2dedad",
+          "log": "29a9b675b9f941f5ba74916461585e22da8ebd2ddc70322ba752a08d46a9e5c8",
+          "flags": "dd1951b73731331a57e5f894e4d7a303f84c0cfd5d3f9648609853b7f8d1cfd1"
+        },
+        "journal": [
+          "mochid: attempt kind=agent:land ws=small-land-profile gen=0 gate_ms=1 rows_ms=0 prep_ms=0 plan_ms=13241 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+          "mochid: request id=0 kind=agent:land ws=small-land-profile ms=13856 rss_start_mb=5127 peak_mb=5256 grow_mb=129 concurrent=1 path=hot queue_ms=13246 plan_ms=13242 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+        ],
+        "result_directory": "/tmp/c27-small-view-runs/2-head"
+      },
+      {
+        "pair": 2,
+        "arm": "before",
+        "http_s": 12.812616786919534,
+        "plan_s": 11.203,
+        "server_s": 11.82,
+        "boot_s": 57.759255344979465,
+        "peak_individual_rss_kib": 5518804,
+        "sampled_child_cpu_s": 10.58,
+        "sampled_child_runqueue_wait_s": 0.004044645,
+        "nice_observed": [
+          10
+        ],
+        "loadavg": [
+          "6.35 6.09 5.75 7/3183 71",
+          "6.08 6.04 5.74 8/3161 78"
+        ],
+        "throttling": {
+          "/sys/fs/cgroup/user.slice/user-1000.slice/session-48297.scope": {
+            "cpu_max": "max 100000",
+            "cpu_weight": "100",
+            "nr_throttled_delta": 0,
+            "throttled_usec_delta": 0
+          },
+          "/sys/fs/cgroup/user.slice/user-1000.slice": {
+            "cpu_max": "max 100000",
+            "cpu_weight": "100",
+            "nr_throttled_delta": 0,
+            "throttled_usec_delta": 0
+          },
+          "/sys/fs/cgroup/user.slice": {
+            "cpu_max": "max 100000",
+            "cpu_weight": "100",
+            "nr_throttled_delta": 0,
+            "throttled_usec_delta": 0
+          },
+          "/sys/fs/cgroup": {
+            "cpu_max": null,
+            "cpu_weight": null,
+            "nr_throttled_delta": 0,
+            "throttled_usec_delta": 0
+          }
+        },
+        "receipt": {
+          "ok": true,
+          "change": 1107,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0
+        },
+        "signatures": {
+          "reply": "e5cf186ff979b95022e29743d2b51d2c01c84b8efa2b0cb891b062cb44d36118",
+          "objects": "566b4e06286010eab7c762e9363047058c796a76e9453b5c2bf52a195e2dedad",
+          "log": "29a9b675b9f941f5ba74916461585e22da8ebd2ddc70322ba752a08d46a9e5c8",
+          "flags": "dd1951b73731331a57e5f894e4d7a303f84c0cfd5d3f9648609853b7f8d1cfd1"
+        },
+        "journal": [
+          "mochid: attempt kind=agent:land ws=small-land-profile gen=0 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=11203 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+          "mochid: request id=0 kind=agent:land ws=small-land-profile ms=11820 rss_start_mb=5116 peak_mb=5239 grow_mb=123 concurrent=1 path=hot queue_ms=11216 plan_ms=11203 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+        ],
+        "result_directory": "/tmp/c27-small-view-runs/2-before"
+      }
+    ],
+    "pairs": [
+      {
+        "pair": 1,
+        "order": [
+          "before",
+          "head"
+        ],
+        "head_over_before": {
+          "http_s": 1.0213678280832552,
+          "plan_s": 1.0328568776684612
+        }
+      },
+      {
+        "pair": 2,
+        "order": [
+          "head",
+          "before"
+        ],
+        "head_over_before": {
+          "http_s": 1.1595320695302844,
+          "plan_s": 1.1820048201374633
+        }
+      }
+    ],
+    "mismatches": 0,
+    "note": "Boot excluded; complete HTTP body forced. Normal forked loaded/hot planner, pool1. No production writes. CPU counters are sampled lower bounds.",
+    "stopped_after_pairs": 2,
+    "stop_reason": "No whole-RPC win in either reversed pair; investigate phase migration before accepting refinement. All four completed results retained. Third control interrupted during setup, excluded from complete-land samples."
+  },
+  "initial_candidate_rank_log": "START load (setup)\nchanges=1106 main=1106 head=(some 1106)\nPHASE load (setup) 51800 ms\nSTART workspace (setup)\nfiles=2271 bytes=24600608\nPHASE workspace (setup) 1871 ms\nSTART TabI.build (setup)\nentries=2271\nPHASE TabI.build (setup) 695 ms\nSTART tree scenes\nbytes=262455\nPHASE tree scenes 874 ms\nSTART prior landing\nprior=none\nPHASE prior landing 3 ms\nSTART buildReadsBA (linked implementation)\nreads=0\nPHASE buildReadsBA (linked implementation) 504 ms\nSTART fields\nfields=0/0/0\nPHASE fields 2029 ms\nSTART P4 prepared (U preflight)\nfiles=2271 dropped=0\nPHASE P4 prepared (U preflight) 577 ms\nSTART undecided and U overlap gate\nundecided=0 left_alone=0\nPHASE undecided and U overlap gate 400 ms\nSTART P4 actual\nfiles=2271 dropped=0\nPHASE P4 actual 921 ms\nSTART snapshot\nactions=5 bytes=285\nPHASE snapshot 1395 ms\nSTART afterOn\npost=(some (some 1107))\nPHASE afterOn 25 ms\nSTART report\nedits=2 flags=1\nPHASE report 625 ms\nSTART reply\nactions=5 bytes=645\nPHASE reply 2392 ms\nSTART extend and retry\nprior=(some 1107)\nPHASE extend and retry 928 ms\nSTART guard only\nguard_bytes=821 entries=2\nPHASE guard only 413 ms\nSTART packet context\ncontext_arrays=2 ops=[10740, 10740]\nPHASE packet context 0 ms\nSTART packet encoding\nbytes=263284\nPHASE packet encoding 41 ms\nretained outside clock: 1107/60703/1106\nretained preparation: 2/2271\n",
+  "integrated_source_head": 1134,
+  "integrated_refresh": {
+    "ok": true,
+    "workspace": "resolve-profile",
+    "from": 1129,
+    "base": 1134,
+    "changed": [],
+    "also_changed": [
+      "spec/Mochi.lean",
+      "coord/tasks/C27-R-loadedboot-998.json",
+      "coord/tasks/C27-S4-P0-default-ready.json",
+      "tools/remote/full_footprint_bench.py",
+      "coord/tasks/C31-G7-ready.json",
+      "coord/tasks/C27-S4-P0-snapshotU-route.json",
+      "spec/Mochi/Hot/BootAnc.lean",
+      "spec/Mochi/Foot/ReaderIxSplit.lean",
+      "coord/C27-S4-P0-Cove-harness-validation.json",
+      "coord/C27-S4-P0-Cove-harness.md"
+    ],
+    "open": [],
+    "conflicted": [],
+    "exit": 0
+  },
+  "exact_control_workspace": {
+    "ok": true,
+    "workspace": "small-fields-base",
+    "path": "ws/small-fields-base",
+    "base": 1134,
+    "files": 2309,
+    "conflicted": [],
+    "exit": 0
+  },
+  "integrated_native_cases": "nonempty own-index cases 14520\nindexed field cases=1350 nonempty=900\nP4 cases=22751 nonempty proof-replacement results=4\nnonempty indexed build-read cases=200\ncomparisons 252894; mismatches 0\n",
+  "integrated_linked_checks": "lp_mochi_Mochi_Remote_ReplanPrepared_runLand -> lp_mochi_Mochi_Impl_Agent_buildReadsByIds\nlp_mochi_Mochi_Remote_ReplanPrepared_runLandU -> lp_mochi_Mochi_Impl_Agent_buildReadsByIds\nlp_mochi_Mochi_Impl_Agent_buildReadsByIds -> lp_mochi_Mochi_Impl_Fast_ProjectedView_change\nlp_mochi_Mochi_Impl_Agent_buildReadsByIds -> lp_mochi_Mochi_Impl_Agent_BuiltRootsIndex_roots\nlp_mochi_Mochi_Impl_Agent_BuiltRootsIndex_roots -> lp_mochi_Mochi_Impl_Agent_BuiltRootsIndex_index\nlp_mochi_Mochi_Impl_Agent_BuiltRootsIndex_roots -> lp_mochi_Mochi_Impl_Agent_BuiltRootsStream_rootsA\nlp_mochi_Mochi_Impl_Agent_BuiltRootsIndex_lookup -> lp_mochi_Mochi_Impl_Fast_FView_fileLinesA\nprepared field readers use the inode-only delayed index PASS\nprojected snapshot capture and independent full-state control PASS\nshipping inode-only root index PASS\n",
+  "added_field_proofs": [
+    "Mochi.Remote.TreeSceneIndex.lookup_index_eq",
+    "Mochi.Remote.TreeSceneIndex.lookup_cache_eq",
+    "Mochi.Remote.TreeSceneIndex.fieldStatus_eq",
+    "Mochi.Remote.TreeSceneIndex.readers_eq",
+    "Mochi.Remote.TreeSceneIndex.readers_eq_ids"
+  ],
+  "gates_source1134": [
+    {
+      "gate": "native",
+      "exit": 0,
+      "seconds": 0.8503652070648968
+    },
+    {
+      "gate": "differential",
+      "exit": 0,
+      "seconds": 0.6829152959398925
+    },
+    {
+      "gate": "p4-linked",
+      "exit": 0,
+      "seconds": 0.6169830486178398
+    },
+    {
+      "gate": "p4-negative",
+      "exit": 0,
+      "seconds": 0.18679488683119416
+    },
+    {
+      "gate": "prior-linked",
+      "exit": 0,
+      "seconds": 0.2658755546435714
+    },
+    {
+      "gate": "reply-linked",
+      "exit": 0,
+      "seconds": 0.10692607797682285
+    },
+    {
+      "gate": "remote",
+      "exit": 0,
+      "seconds": 7.7242913520894945
+    },
+    {
+      "gate": "retry",
+      "exit": 0,
+      "seconds": 0.8183847689069808
+    },
+    {
+      "gate": "crash",
+      "exit": 0,
+      "seconds": 10.070795213803649
+    },
+    {
+      "gate": "limits",
+      "exit": 0,
+      "seconds": 15.144724409095943
+    },
+    {
+      "gate": "hot-remote",
+      "exit": 0,
+      "seconds": 7.547688317950815
+    },
+    {
+      "gate": "hot-retry",
+      "exit": 0,
+      "seconds": 0.9183951308950782
+    },
+    {
+      "gate": "hot-crash",
+      "exit": 0,
+      "seconds": 11.835158594883978
+    },
+    {
+      "gate": "hot-limits",
+      "exit": 0,
+      "seconds": 19.481194079853594
+    },
+    {
+      "gate": "ids-linked",
+      "exit": 0,
+      "seconds": 0.6108928709290922
+    },
+    {
+      "gate": "ids-negative",
+      "exit": 0,
+      "seconds": 0.13796016294509172
+    },
+    {
+      "gate": "fields-negative",
+      "exit": 0,
+      "seconds": 0.38619379326701164
+    },
+    {
+      "gate": "reuse",
+      "exit": 0,
+      "seconds": 55.23156623868272
+    },
+    {
+      "gate": "read-after-land",
+      "exit": 0,
+      "seconds": 1.3453561761416495
+    },
+    {
+      "gate": "text",
+      "exit": 0,
+      "seconds": 3.8136294302530587
+    },
+    {
+      "gate": "tcb",
+      "exit": 0,
+      "seconds": 0.07187920017167926
+    },
+    {
+      "gate": "board",
+      "exit": 0,
+      "seconds": 0.07946322485804558
+    },
+    {
+      "gate": "default",
+      "exit": 0,
+      "seconds": 18.99578176997602
+    }
+  ],
+  "statements_source1134": {
+    "theorems_added": [
+      "Mochi.Impl.Agent.buildReadsB_eq_ids",
+      "Mochi.Impl.Agent.buildReadsBA_eq_ids",
+      "Mochi.Impl.Agent.buildReadsByIds_eq",
+      "Mochi.Impl.Fast.ProjectedView.changeView_eq_projected",
+      "Mochi.Impl.Fast.ProjectedView.change_eq",
+      "Mochi.Impl.Agent.BuiltRootsIndex.roots_eq",
+      "Mochi.Impl.Agent.BuiltRootsIndex.lookup_index_eq",
+      "Mochi.Remote.TreeSceneIndex.fieldStatus_eq",
+      "Mochi.Remote.TreeSceneIndex.readers_eq",
+      "Mochi.Remote.TreeSceneIndex.readers_eq_ids",
+      "Mochi.Remote.TreeSceneIndex.lookup_cache_eq",
+      "Mochi.Remote.TreeSceneIndex.lookup_index_eq"
+    ],
+    "theorems": 8603,
+    "statements_changed": [],
+    "spec_defs_changed": [],
+    "spec_defs": 173,
+    "ok": true,
+    "meaning_exact": true,
+    "meaning_changed": [],
+    "approved_changed": []
+  },
+  "final_frozen": {
+    "source_base": 1134,
+    "before": "unchanged official1134 checkout, local rebuild",
+    "head": "official1134 plus twelve equality refinements, local rebuild",
+    "binary_sha256": {
+      "before": "e5c1fb5fb41253a2955101320c7aa17e4e7917df02909f893a8b6fa3bd5a10ea",
+      "head": "47bd41d4494869fde1ab02398802db0f90170e6ae47856e337b3dbdcd69e0834"
+    },
+    "source_sha256": {
+      "spec/Mochi/Hot/ProjectedView.lean": "a34e7f77370fbd772429091dc80730107a5dc203f11f0102b4394a9cd627d98d",
+      "spec/Mochi/Hot/BuiltRootsIndex.lean": "edb39ff63d6a1b4571841870db8034eb4fdd5f74f3ddd8221792dfe37fd2987f",
+      "spec/Mochi/Hot/LandHB.lean": "549fd9b9095e8e593d103ddd97ef28dc5c209d09c109c059a54666339c3a1490",
+      "spec/Mochi/Remote/ReplanPrepared.lean": "ebf2430564392fd29a2689b30ae0daeda97d68160aa1cb03210d4db6c3399f60",
+      "spec/Mochi/Remote/ReplanViews.lean": "c440ef125ebac7e5bbdcc328ee01b8890b8faf92c1ffacbb3f529e9412b4d5f9",
+      "spec/Mochi/Remote/TreeSceneIndex.lean": "c38036fcabda05496a0fde2f0a27d84f9087819ee229a7d914e576997c2e6720",
+      "spec/SmallLandProfile.lean": "3e32314e0f16f1239c902b705a2707ed0609346e44cd95eaccac3f5832ad0036"
+    }
+  },
+  "final_rank_source1134": "START load (setup)\nchanges=1106 main=1106 head=(some 1106)\nPHASE load (setup) 56763 ms\nSTART workspace (setup)\nfiles=2271 bytes=24600608\nPHASE workspace (setup) 1631 ms\nSTART TabI.build (setup)\nentries=2271\nPHASE TabI.build (setup) 619 ms\nSTART tree scenes\nbytes=262455\nPHASE tree scenes 839 ms\nSTART prior landing\nprior=none\nPHASE prior landing 3 ms\nSTART buildReadsBA (linked implementation)\nreads=0\nPHASE buildReadsBA (linked implementation) 564 ms\nSTART fields\nfields=0/0/0\nPHASE fields 101 ms\nSTART P4 prepared (U preflight)\nfiles=2271 dropped=0\nPHASE P4 prepared (U preflight) 688 ms\nSTART undecided and U overlap gate\nundecided=0 left_alone=0\nPHASE undecided and U overlap gate 456 ms\nSTART P4 actual\nfiles=2271 dropped=0\nPHASE P4 actual 1145 ms\nSTART snapshot\nactions=5 bytes=285\nPHASE snapshot 1479 ms\nSTART afterOn\npost=(some (some 1107))\nPHASE afterOn 19 ms\nSTART report\nedits=2 flags=1\nPHASE report 484 ms\nSTART reply\nactions=5 bytes=645\nPHASE reply 1990 ms\nSTART extend and retry\nprior=(some 1107)\nPHASE extend and retry 1055 ms\nSTART guard only\nguard_bytes=821 entries=2\nPHASE guard only 644 ms\nSTART packet context\ncontext_arrays=2 ops=[10740, 10740]\nPHASE packet context 0 ms\nSTART packet encoding\nbytes=263284\nPHASE packet encoding 69 ms\nretained outside clock: 1107/60703/1106\nretained preparation: 2/2271\n",
+  "final_assumptions": "None beyond typed inputs; all twelve equalities are unconditional, including arbitrary TreeScene.Memo contents. Only propext, Classical.choice, Quot.sound.",
+  "final_candidate_whole_rpc": {
+    "source_changes": {
+      "before": 1134,
+      "head": 1134
+    },
+    "fixture_change": 1106,
+    "provenance": "Local rebuilt frozen ELFs; immutable full production-history clone; generated README edit.",
+    "binary_sha256": {
+      "before": "e5c1fb5fb41253a2955101320c7aa17e4e7917df02909f893a8b6fa3bd5a10ea",
+      "head": "47bd41d4494869fde1ab02398802db0f90170e6ae47856e337b3dbdcd69e0834"
+    },
+    "request_sha256": "55c96cdbe5ec4c03f1b3de21957d0fa955d956e9e1c41fbe632c5abcd3dfdaff",
+    "flags_sha256": "a841c17eb9fdca22cac35adbd17aa344e52d484651b0c63c06c36a073b20cc51",
+    "seed_sha256": {
+      "objects": "08c74600609b793d6b7076d354888978e10ce796b23995f2eef6b009581d5e40",
+      "log": "6bc779a9e16b879f6f0c0dbf8e526b8df33d22b5cbab0ca33a8bbc5e42e9d7e8"
+    },
+    "order": [
+      "1-before",
+      "1-head",
+      "2-head",
+      "2-before",
+      "3-before",
+      "3-head",
+      "4-head",
+      "4-before",
+      "5-before",
+      "5-head"
+    ],
+    "runs": [
+      {
+        "pair": 1,
+        "arm": "before",
+        "http_s": 13.043357639107853,
+        "plan_s": 11.019,
+        "server_s": 11.549,
+        "boot_s": 59.96028047380969,
+        "peak_individual_rss_kib": 5515608,
+        "sampled_child_cpu_s": 10.43,
+        "sampled_child_runqueue_wait_s": 0.002733814,
+        "nice_observed": [
+          10
+        ],
+        "loadavg": [
+          "9.68 9.89 8.24 7/3129 23",
+          "9.22 9.78 8.23 10/3101 30"
+        ],
+        "throttling": {
+          "/sys/fs/cgroup/user.slice/user-1000.slice/session-48297.scope": {
+            "cpu_max": "max 100000",
+            "cpu_weight": "100",
+            "nr_throttled_delta": 0,
+            "throttled_usec_delta": 0
+          },
+          "/sys/fs/cgroup/user.slice/user-1000.slice": {
+            "cpu_max": "max 100000",
+            "cpu_weight": "100",
+            "nr_throttled_delta": 0,
+            "throttled_usec_delta": 0
+          },
+          "/sys/fs/cgroup/user.slice": {
+            "cpu_max": "max 100000",
+            "cpu_weight": "100",
+            "nr_throttled_delta": 0,
+            "throttled_usec_delta": 0
+          },
+          "/sys/fs/cgroup": {
+            "cpu_max": null,
+            "cpu_weight": null,
+            "nr_throttled_delta": 0,
+            "throttled_usec_delta": 0
+          }
+        },
+        "receipt": {
+          "ok": true,
+          "change": 1107,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0
+        },
+        "signatures": {
+          "reply": "e5cf186ff979b95022e29743d2b51d2c01c84b8efa2b0cb891b062cb44d36118",
+          "objects": "566b4e06286010eab7c762e9363047058c796a76e9453b5c2bf52a195e2dedad",
+          "log": "29a9b675b9f941f5ba74916461585e22da8ebd2ddc70322ba752a08d46a9e5c8",
+          "flags": "dd1951b73731331a57e5f894e4d7a303f84c0cfd5d3f9648609853b7f8d1cfd1"
+        },
+        "journal": [
+          "mochid: attempt kind=agent:land ws=small-land-profile gen=0 gate_ms=15 rows_ms=0 prep_ms=0 plan_ms=11004 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+          "mochid: request id=0 kind=agent:land ws=small-land-profile ms=11549 rss_start_mb=5104 peak_mb=5235 grow_mb=130 concurrent=1 path=hot queue_ms=11031 plan_ms=11019 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+        ],
+        "result_directory": "/tmp/c27-small-fields-final-runs/1-before"
+      },
+      {
+        "pair": 1,
+        "arm": "head",
+        "http_s": 14.507002365309745,
+        "plan_s": 12.48,
+        "server_s": 13.191,
+        "boot_s": 54.54068363504484,
+        "peak_individual_rss_kib": 5519464,
+        "sampled_child_cpu_s": 11.87,
+        "sampled_child_runqueue_wait_s": 0.005805229,
+        "nice_observed": [
+          10
+        ],
+        "loadavg": [
+          "9.17 9.70 8.29 8/3106 41",
+          "8.99 9.63 8.29 7/3083 48"
+        ],
+        "throttling": {
+          "/sys/fs/cgroup/user.slice/user-1000.slice/session-48297.scope": {
+            "cpu_max": "max 100000",
+            "cpu_weight": "100",
+            "nr_throttled_delta": 0,
+            "throttled_usec_delta": 0
+          },
+          "/sys/fs/cgroup/user.slice/user-1000.slice": {
+            "cpu_max": "max 100000",
+            "cpu_weight": "100",
+            "nr_throttled_delta": 0,
+            "throttled_usec_delta": 0
+          },
+          "/sys/fs/cgroup/user.slice": {
+            "cpu_max": "max 100000",
+            "cpu_weight": "100",
+            "nr_throttled_delta": 0,
+            "throttled_usec_delta": 0
+          },
+          "/sys/fs/cgroup": {
+            "cpu_max": null,
+            "cpu_weight": null,
+            "nr_throttled_delta": 0,
+            "throttled_usec_delta": 0
+          }
+        },
+        "receipt": {
+          "ok": true,
+          "change": 1107,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0
+        },
+        "signatures": {
+          "reply": "e5cf186ff979b95022e29743d2b51d2c01c84b8efa2b0cb891b062cb44d36118",
+          "objects": "566b4e06286010eab7c762e9363047058c796a76e9453b5c2bf52a195e2dedad",
+          "log": "29a9b675b9f941f5ba74916461585e22da8ebd2ddc70322ba752a08d46a9e5c8",
+          "flags": "dd1951b73731331a57e5f894e4d7a303f84c0cfd5d3f9648609853b7f8d1cfd1"
+        },
+        "journal": [
+          "mochid: attempt kind=agent:land ws=small-land-profile gen=0 gate_ms=9 rows_ms=0 prep_ms=0 plan_ms=12471 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+          "mochid: request id=0 kind=agent:land ws=small-land-profile ms=13191 rss_start_mb=5114 peak_mb=5244 grow_mb=130 concurrent=1 path=hot queue_ms=12510 plan_ms=12480 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+        ],
+        "result_directory": "/tmp/c27-small-fields-final-runs/1-head"
+      },
+      {
+        "pair": 2,
+        "arm": "head",
+        "http_s": 11.536155910231173,
+        "plan_s": 10.115,
+        "server_s": 10.67,
+        "boot_s": 47.420220660977066,
+        "peak_individual_rss_kib": 5525640,
+        "sampled_child_cpu_s": 9.65,
+        "sampled_child_runqueue_wait_s": 0.003117961,
+        "nice_observed": [
+          10
+        ],
+        "loadavg": [
+          "8.14 9.32 8.26 6/3053 59",
+          "7.74 9.19 8.23 6/3063 66"
+        ],
+        "throttling": {
+          "/sys/fs/cgroup/user.slice/user-1000.slice/session-48297.scope": {
+            "cpu_max": "max 100000",
+            "cpu_weight": "100",
+            "nr_throttled_delta": 0,
+            "throttled_usec_delta": 0
+          },
+          "/sys/fs/cgroup/user.slice/user-1000.slice": {
+            "cpu_max": "max 100000",
+            "cpu_weight": "100",
+            "nr_throttled_delta": 0,
+            "throttled_usec_delta": 0
+          },
+          "/sys/fs/cgroup/user.slice": {
+            "cpu_max": "max 100000",
+            "cpu_weight": "100",
+            "nr_throttled_delta": 0,
+            "throttled_usec_delta": 0
+          },
+          "/sys/fs/cgroup": {
+            "cpu_max": null,
+            "cpu_weight": null,
+            "nr_throttled_delta": 0,
+            "throttled_usec_delta": 0
+          }
+        },
+        "receipt": {
+          "ok": true,
+          "change": 1107,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0
+        },
+        "signatures": {
+          "reply": "e5cf186ff979b95022e29743d2b51d2c01c84b8efa2b0cb891b062cb44d36118",
+          "objects": "566b4e06286010eab7c762e9363047058c796a76e9453b5c2bf52a195e2dedad",
+          "log": "29a9b675b9f941f5ba74916461585e22da8ebd2ddc70322ba752a08d46a9e5c8",
+          "flags": "dd1951b73731331a57e5f894e4d7a303f84c0cfd5d3f9648609853b7f8d1cfd1"
+        },
+        "journal": [
+          "mochid: attempt kind=agent:land ws=small-land-profile gen=0 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=10115 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+          "mochid: request id=0 kind=agent:land ws=small-land-profile ms=10670 rss_start_mb=5121 peak_mb=5247 grow_mb=125 concurrent=1 path=hot queue_ms=10119 plan_ms=10115 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+        ],
+        "result_directory": "/tmp/c27-small-fields-final-runs/2-head"
+      },
+      {
+        "pair": 2,
+        "arm": "before",
+        "http_s": 12.295880971010774,
+        "plan_s": 10.576,
+        "server_s": 11.334,
+        "boot_s": 43.81162434211001,
+        "peak_individual_rss_kib": 5525436,
+        "sampled_child_cpu_s": 10.16,
+        "sampled_child_runqueue_wait_s": 0.00518494,
+        "nice_observed": [
+          10
+        ],
+        "loadavg": [
+          "6.71 8.71 8.11 4/3089 77",
+          "6.52 8.61 8.08 5/3129 84"
+        ],
+        "throttling": {
+          "/sys/fs/cgroup/user.slice/user-1000.slice/session-48297.scope": {
+            "cpu_max": "max 100000",
+            "cpu_weight": "100",
+            "nr_throttled_delta": 0,
+            "throttled_usec_delta": 0
+          },
+          "/sys/fs/cgroup/user.slice/user-1000.slice": {
+            "cpu_max": "max 100000",
+            "cpu_weight": "100",
+            "nr_throttled_delta": 0,
+            "throttled_usec_delta": 0
+          },
+          "/sys/fs/cgroup/user.slice": {
+            "cpu_max": "max 100000",
+            "cpu_weight": "100",
+            "nr_throttled_delta": 0,
+            "throttled_usec_delta": 0
+          },
+          "/sys/fs/cgroup": {
+            "cpu_max": null,
+            "cpu_weight": null,
+            "nr_throttled_delta": 0,
+            "throttled_usec_delta": 0
+          }
+        },
+        "receipt": {
+          "ok": true,
+          "change": 1107,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0
+        },
+        "signatures": {
+          "reply": "e5cf186ff979b95022e29743d2b51d2c01c84b8efa2b0cb891b062cb44d36118",
+          "objects": "566b4e06286010eab7c762e9363047058c796a76e9453b5c2bf52a195e2dedad",
+          "log": "29a9b675b9f941f5ba74916461585e22da8ebd2ddc70322ba752a08d46a9e5c8",
+          "flags": "dd1951b73731331a57e5f894e4d7a303f84c0cfd5d3f9648609853b7f8d1cfd1"
+        },
+        "journal": [
+          "mochid: attempt kind=agent:land ws=small-land-profile gen=0 gate_ms=1 rows_ms=0 prep_ms=0 plan_ms=10575 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+          "mochid: request id=0 kind=agent:land ws=small-land-profile ms=11334 rss_start_mb=5123 peak_mb=5270 grow_mb=147 concurrent=1 path=hot queue_ms=10583 plan_ms=10576 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+        ],
+        "result_directory": "/tmp/c27-small-fields-final-runs/2-before"
+      },
+      {
+        "pair": 3,
+        "arm": "before",
+        "http_s": 11.632438836619258,
+        "plan_s": 10.245,
+        "server_s": 10.752,
+        "boot_s": 46.422417228110135,
+        "peak_individual_rss_kib": 5535600,
+        "sampled_child_cpu_s": 9.91,
+        "sampled_child_runqueue_wait_s": 0.002955035,
+        "nice_observed": [
+          10
+        ],
+        "loadavg": [
+          "6.96 8.42 8.04 7/3098 95",
+          "6.66 8.30 8.01 5/3103 102"
+        ],
+        "throttling": {
+          "/sys/fs/cgroup/user.slice/user-1000.slice/session-48297.scope": {
+            "cpu_max": "max 100000",
+            "cpu_weight": "100",
+            "nr_throttled_delta": 0,
+            "throttled_usec_delta": 0
+          },
+          "/sys/fs/cgroup/user.slice/user-1000.slice": {
+            "cpu_max": "max 100000",
+            "cpu_weight": "100",
+            "nr_throttled_delta": 0,
+            "throttled_usec_delta": 0
+          },
+          "/sys/fs/cgroup/user.slice": {
+            "cpu_max": "max 100000",
+            "cpu_weight": "100",
+            "nr_throttled_delta": 0,
+            "throttled_usec_delta": 0
+          },
+          "/sys/fs/cgroup": {
+            "cpu_max": null,
+            "cpu_weight": null,
+            "nr_throttled_delta": 0,
+            "throttled_usec_delta": 0
+          }
+        },
+        "receipt": {
+          "ok": true,
+          "change": 1107,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0
+        },
+        "signatures": {
+          "reply": "e5cf186ff979b95022e29743d2b51d2c01c84b8efa2b0cb891b062cb44d36118",
+          "objects": "566b4e06286010eab7c762e9363047058c796a76e9453b5c2bf52a195e2dedad",
+          "log": "29a9b675b9f941f5ba74916461585e22da8ebd2ddc70322ba752a08d46a9e5c8",
+          "flags": "dd1951b73731331a57e5f894e4d7a303f84c0cfd5d3f9648609853b7f8d1cfd1"
+        },
+        "journal": [
+          "mochid: attempt kind=agent:land ws=small-land-profile gen=0 gate_ms=1 rows_ms=0 prep_ms=0 plan_ms=10243 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+          "mochid: request id=0 kind=agent:land ws=small-land-profile ms=10752 rss_start_mb=5130 peak_mb=5257 grow_mb=126 concurrent=1 path=hot queue_ms=10252 plan_ms=10245 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+        ],
+        "result_directory": "/tmp/c27-small-fields-final-runs/3-before"
+      },
+      {
+        "pair": 3,
+        "arm": "head",
+        "http_s": 11.447814676910639,
+        "plan_s": 9.949,
+        "server_s": 10.524,
+        "boot_s": 45.21344652492553,
+        "peak_individual_rss_kib": 5539040,
+        "sampled_child_cpu_s": 9.58,
+        "sampled_child_runqueue_wait_s": 0.003504548,
+        "nice_observed": [
+          10
+        ],
+        "loadavg": [
+          "7.13 8.19 7.98 5/3092 113",
+          "7.03 8.13 7.97 12/3038 120"
+        ],
+        "throttling": {
+          "/sys/fs/cgroup/user.slice/user-1000.slice/session-48297.scope": {
+            "cpu_max": "max 100000",
+            "cpu_weight": "100",
+            "nr_throttled_delta": 0,
+            "throttled_usec_delta": 0
+          },
+          "/sys/fs/cgroup/user.slice/user-1000.slice": {
+            "cpu_max": "max 100000",
+            "cpu_weight": "100",
+            "nr_throttled_delta": 0,
+            "throttled_usec_delta": 0
+          },
+          "/sys/fs/cgroup/user.slice": {
+            "cpu_max": "max 100000",
+            "cpu_weight": "100",
+            "nr_throttled_delta": 0,
+            "throttled_usec_delta": 0
+          },
+          "/sys/fs/cgroup": {
+            "cpu_max": null,
+            "cpu_weight": null,
+            "nr_throttled_delta": 0,
+            "throttled_usec_delta": 0
+          }
+        },
+        "receipt": {
+          "ok": true,
+          "change": 1107,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0
+        },
+        "signatures": {
+          "reply": "e5cf186ff979b95022e29743d2b51d2c01c84b8efa2b0cb891b062cb44d36118",
+          "objects": "566b4e06286010eab7c762e9363047058c796a76e9453b5c2bf52a195e2dedad",
+          "log": "29a9b675b9f941f5ba74916461585e22da8ebd2ddc70322ba752a08d46a9e5c8",
+          "flags": "dd1951b73731331a57e5f894e4d7a303f84c0cfd5d3f9648609853b7f8d1cfd1"
+        },
+        "journal": [
+          "mochid: attempt kind=agent:land ws=small-land-profile gen=0 gate_ms=1 rows_ms=0 prep_ms=0 plan_ms=9948 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+          "mochid: request id=0 kind=agent:land ws=small-land-profile ms=10524 rss_start_mb=5137 peak_mb=5260 grow_mb=123 concurrent=1 path=hot queue_ms=9952 plan_ms=9949 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+        ],
+        "result_directory": "/tmp/c27-small-fields-final-runs/3-head"
+      },
+      {
+        "pair": 4,
+        "arm": "head",
+        "http_s": 10.505481366999447,
+        "plan_s": 9.217,
+        "server_s": 9.7,
+        "boot_s": 43.309775134082884,
+        "peak_individual_rss_kib": 5542488,
+        "sampled_child_cpu_s": 8.87,
+        "sampled_child_runqueue_wait_s": 0.00387924,
+        "nice_observed": [
+          10
+        ],
+        "loadavg": [
+          "6.84 7.91 7.90 7/3059 131",
+          "6.49 7.80 7.86 5/3105 138"
+        ],
+        "throttling": {
+          "/sys/fs/cgroup/user.slice/user-1000.slice/session-48297.scope": {
+            "cpu_max": "max 100000",
+            "cpu_weight": "100",
+            "nr_throttled_delta": 0,
+            "throttled_usec_delta": 0
+          },
+          "/sys/fs/cgroup/user.slice/user-1000.slice": {
+            "cpu_max": "max 100000",
+            "cpu_weight": "100",
+            "nr_throttled_delta": 0,
+            "throttled_usec_delta": 0
+          },
+          "/sys/fs/cgroup/user.slice": {
+            "cpu_max": "max 100000",
+            "cpu_weight": "100",
+            "nr_throttled_delta": 0,
+            "throttled_usec_delta": 0
+          },
+          "/sys/fs/cgroup": {
+            "cpu_max": null,
+            "cpu_weight": null,
+            "nr_throttled_delta": 0,
+            "throttled_usec_delta": 0
+          }
+        },
+        "receipt": {
+          "ok": true,
+          "change": 1107,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0
+        },
+        "signatures": {
+          "reply": "e5cf186ff979b95022e29743d2b51d2c01c84b8efa2b0cb891b062cb44d36118",
+          "objects": "566b4e06286010eab7c762e9363047058c796a76e9453b5c2bf52a195e2dedad",
+          "log": "29a9b675b9f941f5ba74916461585e22da8ebd2ddc70322ba752a08d46a9e5c8",
+          "flags": "dd1951b73731331a57e5f894e4d7a303f84c0cfd5d3f9648609853b7f8d1cfd1"
+        },
+        "journal": [
+          "mochid: attempt kind=agent:land ws=small-land-profile gen=0 gate_ms=1 rows_ms=0 prep_ms=0 plan_ms=9216 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+          "mochid: request id=0 kind=agent:land ws=small-land-profile ms=9700 rss_start_mb=5139 peak_mb=5264 grow_mb=125 concurrent=1 path=hot queue_ms=9224 plan_ms=9217 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+        ],
+        "result_directory": "/tmp/c27-small-fields-final-runs/4-head"
+      },
+      {
+        "pair": 4,
+        "arm": "before",
+        "http_s": 11.782981900963932,
+        "plan_s": 10.262,
+        "server_s": 10.96,
+        "boot_s": 47.31285509793088,
+        "peak_individual_rss_kib": 5557752,
+        "sampled_child_cpu_s": 9.88,
+        "sampled_child_runqueue_wait_s": 0.003219718,
+        "nice_observed": [
+          10
+        ],
+        "loadavg": [
+          "7.98 7.88 7.88 5/3060 149",
+          "7.67 7.82 7.86 6/3081 156"
+        ],
+        "throttling": {
+          "/sys/fs/cgroup/user.slice/user-1000.slice/session-48297.scope": {
+            "cpu_max": "max 100000",
+            "cpu_weight": "100",
+            "nr_throttled_delta": 0,
+            "throttled_usec_delta": 0
+          },
+          "/sys/fs/cgroup/user.slice/user-1000.slice": {
+            "cpu_max": "max 100000",
+            "cpu_weight": "100",
+            "nr_throttled_delta": 0,
+            "throttled_usec_delta": 0
+          },
+          "/sys/fs/cgroup/user.slice": {
+            "cpu_max": "max 100000",
+            "cpu_weight": "100",
+            "nr_throttled_delta": 0,
+            "throttled_usec_delta": 0
+          },
+          "/sys/fs/cgroup": {
+            "cpu_max": null,
+            "cpu_weight": null,
+            "nr_throttled_delta": 0,
+            "throttled_usec_delta": 0
+          }
+        },
+        "receipt": {
+          "ok": true,
+          "change": 1107,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0
+        },
+        "signatures": {
+          "reply": "e5cf186ff979b95022e29743d2b51d2c01c84b8efa2b0cb891b062cb44d36118",
+          "objects": "566b4e06286010eab7c762e9363047058c796a76e9453b5c2bf52a195e2dedad",
+          "log": "29a9b675b9f941f5ba74916461585e22da8ebd2ddc70322ba752a08d46a9e5c8",
+          "flags": "dd1951b73731331a57e5f894e4d7a303f84c0cfd5d3f9648609853b7f8d1cfd1"
+        },
+        "journal": [
+          "mochid: attempt kind=agent:land ws=small-land-profile gen=0 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=10261 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+          "mochid: request id=0 kind=agent:land ws=small-land-profile ms=10960 rss_start_mb=5155 peak_mb=5279 grow_mb=124 concurrent=1 path=hot queue_ms=10264 plan_ms=10262 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+        ],
+        "result_directory": "/tmp/c27-small-fields-final-runs/4-before"
+      },
+      {
+        "pair": 5,
+        "arm": "before",
+        "http_s": 15.829679463990033,
+        "plan_s": 14.095,
+        "server_s": 14.534,
+        "boot_s": 46.22713900683448,
+        "peak_individual_rss_kib": 5555496,
+        "sampled_child_cpu_s": 13.05,
+        "sampled_child_runqueue_wait_s": 0.679218366,
+        "nice_observed": [
+          10
+        ],
+        "loadavg": [
+          "6.70 7.49 7.75 2/3135 167",
+          "6.07 7.30 7.68 5/3077 175"
+        ],
+        "throttling": {
+          "/sys/fs/cgroup/user.slice/user-1000.slice/session-48297.scope": {
+            "cpu_max": "max 100000",
+            "cpu_weight": "100",
+            "nr_throttled_delta": 0,
+            "throttled_usec_delta": 0
+          },
+          "/sys/fs/cgroup/user.slice/user-1000.slice": {
+            "cpu_max": "max 100000",
+            "cpu_weight": "100",
+            "nr_throttled_delta": 0,
+            "throttled_usec_delta": 0
+          },
+          "/sys/fs/cgroup/user.slice": {
+            "cpu_max": "max 100000",
+            "cpu_weight": "100",
+            "nr_throttled_delta": 0,
+            "throttled_usec_delta": 0
+          },
+          "/sys/fs/cgroup": {
+            "cpu_max": null,
+            "cpu_weight": null,
+            "nr_throttled_delta": 0,
+            "throttled_usec_delta": 0
+          }
+        },
+        "receipt": {
+          "ok": true,
+          "change": 1107,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0
+        },
+        "signatures": {
+          "reply": "e5cf186ff979b95022e29743d2b51d2c01c84b8efa2b0cb891b062cb44d36118",
+          "objects": "566b4e06286010eab7c762e9363047058c796a76e9453b5c2bf52a195e2dedad",
+          "log": "29a9b675b9f941f5ba74916461585e22da8ebd2ddc70322ba752a08d46a9e5c8",
+          "flags": "dd1951b73731331a57e5f894e4d7a303f84c0cfd5d3f9648609853b7f8d1cfd1"
+        },
+        "journal": [
+          "mochid: attempt kind=agent:land ws=small-land-profile gen=0 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=14095 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+          "mochid: request id=0 kind=agent:land ws=small-land-profile ms=14534 rss_start_mb=5152 peak_mb=5277 grow_mb=125 concurrent=1 path=hot queue_ms=14101 plan_ms=14095 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+        ],
+        "result_directory": "/tmp/c27-small-fields-final-runs/5-before"
+      },
+      {
+        "pair": 5,
+        "arm": "head",
+        "http_s": 11.29279415588826,
+        "plan_s": 9.958,
+        "server_s": 10.452,
+        "boot_s": 42.9086817256175,
+        "peak_individual_rss_kib": 5548084,
+        "sampled_child_cpu_s": 9.49,
+        "sampled_child_runqueue_wait_s": 0.011245044,
+        "nice_observed": [
+          10
+        ],
+        "loadavg": [
+          "5.38 6.96 7.54 3/3065 186",
+          "5.61 6.93 7.53 6/3077 193"
+        ],
+        "throttling": {
+          "/sys/fs/cgroup/user.slice/user-1000.slice/session-48297.scope": {
+            "cpu_max": "max 100000",
+            "cpu_weight": "100",
+            "nr_throttled_delta": 0,
+            "throttled_usec_delta": 0
+          },
+          "/sys/fs/cgroup/user.slice/user-1000.slice": {
+            "cpu_max": "max 100000",
+            "cpu_weight": "100",
+            "nr_throttled_delta": 0,
+            "throttled_usec_delta": 0
+          },
+          "/sys/fs/cgroup/user.slice": {
+            "cpu_max": "max 100000",
+            "cpu_weight": "100",
+            "nr_throttled_delta": 0,
+            "throttled_usec_delta": 0
+          },
+          "/sys/fs/cgroup": {
+            "cpu_max": null,
+            "cpu_weight": null,
+            "nr_throttled_delta": 0,
+            "throttled_usec_delta": 0
+          }
+        },
+        "receipt": {
+          "ok": true,
+          "change": 1107,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0
+        },
+        "signatures": {
+          "reply": "e5cf186ff979b95022e29743d2b51d2c01c84b8efa2b0cb891b062cb44d36118",
+          "objects": "566b4e06286010eab7c762e9363047058c796a76e9453b5c2bf52a195e2dedad",
+          "log": "29a9b675b9f941f5ba74916461585e22da8ebd2ddc70322ba752a08d46a9e5c8",
+          "flags": "dd1951b73731331a57e5f894e4d7a303f84c0cfd5d3f9648609853b7f8d1cfd1"
+        },
+        "journal": [
+          "mochid: attempt kind=agent:land ws=small-land-profile gen=0 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=9958 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+          "mochid: request id=0 kind=agent:land ws=small-land-profile ms=10452 rss_start_mb=5144 peak_mb=5272 grow_mb=127 concurrent=1 path=hot queue_ms=9964 plan_ms=9958 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+        ],
+        "result_directory": "/tmp/c27-small-fields-final-runs/5-head"
+      }
+    ],
+    "pairs": [
+      {
+        "pair": 1,
+        "order": [
+          "before",
+          "head"
+        ],
+        "head_over_before": {
+          "http_s": 1.1122138000581576,
+          "plan_s": 1.1325891641709773
+        }
+      },
+      {
+        "pair": 2,
+        "order": [
+          "head",
+          "before"
+        ],
+        "head_over_before": {
+          "http_s": 0.938213043654964,
+          "plan_s": 0.956410741301059
+        }
+      },
+      {
+        "pair": 3,
+        "order": [
+          "before",
+          "head"
+        ],
+        "head_over_before": {
+          "http_s": 0.9841285080195379,
+          "plan_s": 0.9711078574914593
+        }
+      },
+      {
+        "pair": 4,
+        "order": [
+          "head",
+          "before"
+        ],
+        "head_over_before": {
+          "http_s": 0.8915808795513828,
+          "plan_s": 0.8981679984408497
+        }
+      },
+      {
+        "pair": 5,
+        "order": [
+          "before",
+          "head"
+        ],
+        "head_over_before": {
+          "http_s": 0.7133937349507009,
+          "plan_s": 0.7064916637105356
+        }
+      }
+    ],
+    "mismatches": 0,
+    "note": "Boot excluded; complete HTTP body forced. Normal forked loaded/hot planner, pool1. No production writes. CPU counters are sampled lower bounds.",
+    "summary": {
+      "http_s": {
+        "before_median": 12.295880971010774,
+        "head_median": 11.447814676910639,
+        "paired_median_head_over_before": 0.938213043654964,
+        "head_wins": 4
+      },
+      "plan_s": {
+        "before_median": 10.576,
+        "head_median": 9.958,
+        "paired_median_head_over_before": 0.956410741301059,
+        "head_wins": 4
+      }
+    },
+    "complete_byte_comparisons": true
+  },
+  "actual_native_old_scopes": [
+    {
+      "symbol": "lp_mochi_Mochi_Remote_ReplanViews_context",
+      "wall_ms": 0.409017,
+      "cpu_ms": 0.0,
+      "task_ms": 0.033663
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Impl_Agent_priorLandingWBA",
+      "wall_ms": 10.776371,
+      "cpu_ms": 0.0,
+      "task_ms": 10.32844
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Remote_ReplanViews_keys",
+      "wall_ms": 11.4213,
+      "cpu_ms": 0.0,
+      "task_ms": 10.481265
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Remote_ReplanViews_warm",
+      "wall_ms": 1066.364972,
+      "cpu_ms": 1060.0,
+      "task_ms": 1061.417136
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Impl_Agent_priorLandingWB",
+      "wall_ms": 2.886459,
+      "cpu_ms": 10.0,
+      "task_ms": 2.621063
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Impl_Agent_buildReadsBA",
+      "wall_ms": 557.007732,
+      "cpu_ms": 560.0,
+      "task_ms": 554.210343
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Remote_TreeScene_fieldStatus",
+      "wall_ms": 60.365397,
+      "cpu_ms": 50.0,
+      "task_ms": 59.834243
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Remote_TreeScene_undecided",
+      "wall_ms": 382.678409,
+      "cpu_ms": 380.0,
+      "task_ms": 380.698439
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Impl_Agent_P4Array_run",
+      "wall_ms": 1010.594721,
+      "cpu_ms": 1000.0,
+      "task_ms": 1006.353211
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Impl_Fast_FState_extend",
+      "wall_ms": 19.166503,
+      "cpu_ms": 20.0,
+      "task_ms": 18.736059
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Impl_Agent_afterOn",
+      "wall_ms": 19.956793,
+      "cpu_ms": 20.0,
+      "task_ms": 18.850982
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Impl_Agent_SnapshotMemo_landStoreG___redArg",
+      "wall_ms": 1441.834538,
+      "cpu_ms": 1440.0,
+      "task_ms": 1433.593165
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Impl_Fast_FState_extend",
+      "wall_ms": 22.743465,
+      "cpu_ms": 20.0,
+      "task_ms": 22.062315
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Impl_Agent_afterOn",
+      "wall_ms": 23.617302,
+      "cpu_ms": 20.0,
+      "task_ms": 22.154046
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Impl_Agent_ResolveThin_report",
+      "wall_ms": 503.673538,
+      "cpu_ms": 500.0,
+      "task_ms": 501.185554
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Forge_Thin_storeOfT",
+      "wall_ms": 521.209173,
+      "cpu_ms": 520.0,
+      "task_ms": 518.890331
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Impl_Agent_ReplanAlign_report",
+      "wall_ms": 392.947358,
+      "cpu_ms": 400.0,
+      "task_ms": 391.318101
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Forge_Thin_storeOfT",
+      "wall_ms": 121.722602,
+      "cpu_ms": 110.0,
+      "task_ms": 121.037846
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Impl_Agent_ResolveOwn_groupedSpans",
+      "wall_ms": 243.005912,
+      "cpu_ms": 250.0,
+      "task_ms": 241.760814
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Impl_Agent_DeclSkipVerts_touches",
+      "wall_ms": 260.334681,
+      "cpu_ms": 250.0,
+      "task_ms": 258.95102
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Impl_Agent_declWitnessesH",
+      "wall_ms": 0.724127,
+      "cpu_ms": 0.0,
+      "task_ms": 0.401739
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Impl_Agent_reportJPaths",
+      "wall_ms": 269.765571,
+      "cpu_ms": 260.0,
+      "task_ms": 268.005842
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Impl_Agent_landEventsPaths",
+      "wall_ms": 278.411752,
+      "cpu_ms": 280.0,
+      "task_ms": 277.014364
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Impl_Agent_ReplanReplyFast_replyWith",
+      "wall_ms": 1315.787939,
+      "cpu_ms": 1290.0,
+      "task_ms": 1306.034655
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Impl_Agent_ReplanReplyFast_reply",
+      "wall_ms": 2231.616333,
+      "cpu_ms": 2210.0,
+      "task_ms": 2216.755183
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Remote_ReplanDelta_landWith",
+      "wall_ms": 4201.888829,
+      "cpu_ms": 4170.0,
+      "task_ms": 4173.738752
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Impl_Fast_FState_extend",
+      "wall_ms": 19.133842,
+      "cpu_ms": 20.0,
+      "task_ms": 18.671384
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Impl_Agent_priorLandingWBA",
+      "wall_ms": 974.137406,
+      "cpu_ms": 970.0,
+      "task_ms": 967.75812
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Remote_ReplanPrepared_landChecked___redArg",
+      "wall_ms": 6207.09037,
+      "cpu_ms": 6160.0,
+      "task_ms": 6166.605004
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Remote_ReplanPrepared_runLandU",
+      "wall_ms": 7734.031647,
+      "cpu_ms": 7680.0,
+      "task_ms": 7684.670447
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Remote_ReplanMemo_actsPlan",
+      "wall_ms": 0.314179,
+      "cpu_ms": 0.0,
+      "task_ms": 0.133929
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Impl_Fast_FState_extend",
+      "wall_ms": 23.702421,
+      "cpu_ms": 20.0,
+      "task_ms": 22.985671
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Remote_TreeGuardMemo_guard",
+      "wall_ms": 584.218893,
+      "cpu_ms": 580.0,
+      "task_ms": 579.830493
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Remote_TreeGuardMemo_treeGuard",
+      "wall_ms": 321.605473,
+      "cpu_ms": 320.0,
+      "task_ms": 318.340997
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Remote_ReplanViews_guardedU",
+      "wall_ms": 9405.38587,
+      "cpu_ms": 9330.0,
+      "task_ms": 9343.794318
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Remote_ReplanViews_encode",
+      "wall_ms": 36.653408,
+      "cpu_ms": 40.0,
+      "task_ms": 36.010836
+    },
+    {
+      "symbol": "lp_mochi_planInMemo___lam__0",
+      "wall_ms": 9447.483229,
+      "cpu_ms": 9380.0,
+      "task_ms": 9384.326609
+    }
+  ],
+  "actual_native_old_state_rc": [
+    {
+      "symbol": "*lp_mochi_Mochi_Impl_Agent_buildReadsBA",
+      "pid": 34,
+      "rc": -7,
+      "fields": {
+        "env": -1,
+        "snaps": -1,
+        "head": -1,
+        "texts": -1
+      },
+      "kind": "state-rc",
+      "mono_ns": 2507972145905524,
+      "cpu_ns": 1070000000,
+      "counter_tid": 34,
+      "task_run_ns": 1081904665,
+      "runqueue_wait_ns": 355730
+    }
+  ],
+  "actual_native_snapshot_scopes": [
+    {
+      "symbol": "lp_mochi_Mochi_Remote_ReplanViews_context",
+      "wall_ms": 0.72584,
+      "cpu_ms": 0.0,
+      "task_ms": 0.044904
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Impl_Agent_priorLandingWBA",
+      "wall_ms": 13.047995,
+      "cpu_ms": 0.0,
+      "task_ms": 12.501654
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Remote_ReplanViews_keys",
+      "wall_ms": 13.773675,
+      "cpu_ms": 0.0,
+      "task_ms": 12.62732
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Remote_ReplanViews_warm",
+      "wall_ms": 1419.058184,
+      "cpu_ms": 1420.0,
+      "task_ms": 1412.167118
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Impl_Agent_priorLandingWB",
+      "wall_ms": 5.182188,
+      "cpu_ms": 10.0,
+      "task_ms": 4.37052
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Impl_Agent_buildReadsBA",
+      "wall_ms": 895.29976,
+      "cpu_ms": 880.0,
+      "task_ms": 885.740489
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Remote_TreeScene_fieldStatus",
+      "wall_ms": 142.014702,
+      "cpu_ms": 110.0,
+      "task_ms": 110.927931
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Remote_TreeScene_undecided",
+      "wall_ms": 460.494699,
+      "cpu_ms": 460.0,
+      "task_ms": 456.21068
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Impl_Agent_P4Array_run",
+      "wall_ms": 1272.944069,
+      "cpu_ms": 1260.0,
+      "task_ms": 1266.609732
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Impl_Agent_SnapshotMemo_foldSteps___redArg",
+      "wall_ms": 549.654477,
+      "cpu_ms": 550.0,
+      "task_ms": 546.025199
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Impl_Agent_SnapshotMemo_snapCoreMemo___redArg",
+      "wall_ms": 1180.666167,
+      "cpu_ms": 1170.0,
+      "task_ms": 1170.903452
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Impl_Agent_SnapshotMemo_snapshotT",
+      "wall_ms": 1606.055636,
+      "cpu_ms": 1600.0,
+      "task_ms": 1592.360575
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Impl_Agent_SnapshotMemo_snapshotG",
+      "wall_ms": 1606.483387,
+      "cpu_ms": 1600.0,
+      "task_ms": 1592.424854
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Impl_Agent_SnapshotMemo_finish",
+      "wall_ms": 98.151064,
+      "cpu_ms": 100.0,
+      "task_ms": 96.458411
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Impl_Agent_SnapshotMemo_doSnapshotG",
+      "wall_ms": 1705.470307,
+      "cpu_ms": 1700.0,
+      "task_ms": 1688.910396
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Impl_Agent_SnapshotMemo_snapOnG",
+      "wall_ms": 1737.450372,
+      "cpu_ms": 1730.0,
+      "task_ms": 1719.922986
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Impl_Fast_FState_extend",
+      "wall_ms": 25.613356,
+      "cpu_ms": 30.0,
+      "task_ms": 24.965692
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Impl_Agent_afterOn",
+      "wall_ms": 26.263414,
+      "cpu_ms": 30.0,
+      "task_ms": 25.068243
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Impl_Agent_SnapshotMemo_landStoreG___redArg",
+      "wall_ms": 1789.337851,
+      "cpu_ms": 1780.0,
+      "task_ms": 1769.635029
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Impl_Fast_FState_extend",
+      "wall_ms": 27.970472,
+      "cpu_ms": 20.0,
+      "task_ms": 27.328781
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Impl_Agent_afterOn",
+      "wall_ms": 28.665474,
+      "cpu_ms": 20.0,
+      "task_ms": 27.412425
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Impl_Agent_ResolveThin_report",
+      "wall_ms": 712.073676,
+      "cpu_ms": 720.0,
+      "task_ms": 707.905964
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Forge_Thin_storeOfT",
+      "wall_ms": 521.72958,
+      "cpu_ms": 510.0,
+      "task_ms": 517.128157
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Impl_Agent_ReplanAlign_report",
+      "wall_ms": 551.245728,
+      "cpu_ms": 550.0,
+      "task_ms": 547.907588
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Forge_Thin_storeOfT",
+      "wall_ms": 182.265901,
+      "cpu_ms": 180.0,
+      "task_ms": 180.717713
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Impl_Agent_ResolveOwn_groupedSpans",
+      "wall_ms": 309.151499,
+      "cpu_ms": 310.0,
+      "task_ms": 307.20143
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Impl_Agent_DeclSkipVerts_touches",
+      "wall_ms": 329.363546,
+      "cpu_ms": 330.0,
+      "task_ms": 327.56758
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Impl_Agent_declWitnessesH",
+      "wall_ms": 0.949439,
+      "cpu_ms": 0.0,
+      "task_ms": 0.62843
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Impl_Agent_reportJPaths",
+      "wall_ms": 342.652403,
+      "cpu_ms": 340.0,
+      "task_ms": 340.242984
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Impl_Agent_landEventsPaths",
+      "wall_ms": 360.424748,
+      "cpu_ms": 350.0,
+      "task_ms": 358.369779
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Impl_Agent_ReplanReplyFast_replyWith",
+      "wall_ms": 1685.017345,
+      "cpu_ms": 1670.0,
+      "task_ms": 1670.337324
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Impl_Agent_ReplanReplyFast_reply",
+      "wall_ms": 2761.124711,
+      "cpu_ms": 2730.0,
+      "task_ms": 2736.608711
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Remote_ReplanDelta_landWith",
+      "wall_ms": 5292.764291,
+      "cpu_ms": 5250.0,
+      "task_ms": 5241.617543
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Impl_Fast_FState_extend",
+      "wall_ms": 27.266734,
+      "cpu_ms": 30.0,
+      "task_ms": 26.598574
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Impl_Agent_priorLandingWBA",
+      "wall_ms": 1165.303591,
+      "cpu_ms": 1160.0,
+      "task_ms": 1159.236986
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Remote_ReplanPrepared_landChecked___redArg",
+      "wall_ms": 7759.896125,
+      "cpu_ms": 7700.0,
+      "task_ms": 7694.150458
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Remote_ReplanPrepared_runLandU",
+      "wall_ms": 10148.517147,
+      "cpu_ms": 10030.0,
+      "task_ms": 10027.284637
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Remote_ReplanMemo_actsPlan",
+      "wall_ms": 0.4594,
+      "cpu_ms": 0.0,
+      "task_ms": 0.191497
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Impl_Fast_FState_extend",
+      "wall_ms": 21.273686,
+      "cpu_ms": 20.0,
+      "task_ms": 20.594589
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Remote_TreeGuardMemo_guard",
+      "wall_ms": 614.825342,
+      "cpu_ms": 610.0,
+      "task_ms": 610.176639
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Remote_TreeGuardMemo_treeGuard",
+      "wall_ms": 309.079123,
+      "cpu_ms": 310.0,
+      "task_ms": 305.776146
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Remote_ReplanViews_guardedU",
+      "wall_ms": 12214.305495,
+      "cpu_ms": 12070.0,
+      "task_ms": 12076.305615
+    },
+    {
+      "symbol": "lp_mochi_Mochi_Remote_ReplanViews_encode",
+      "wall_ms": 26.302657,
+      "cpu_ms": 20.0,
+      "task_ms": 25.669705
+    },
+    {
+      "symbol": "lp_mochi_planInMemo___lam__0",
+      "wall_ms": 12243.15802,
+      "cpu_ms": 12090.0,
+      "task_ms": 12103.552361
+    }
+  ],
+  "decision": "Do not install this cache candidate as the largest fixed-cost cut: real daemon state/maps are already MT (negative RC), and its build reads are554ms. Standalone2s mark cost does not represent daemon. Exact12-proof candidate carried through Mochi --from to small-cache-probe at1134; not landed. Actual next target snapshot/validation, native1.43-1.77 CPU seconds."
+}

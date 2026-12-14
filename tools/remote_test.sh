@@ -4,7 +4,7 @@
 # (`--remote URL` against mochid serving a twin store) must print the same
 # output, exit with the same codes, write the same workspace files, and leave
 # byte-identical store files and the same event log (timestamps aside). Then
-# clone and pull must reproduce the server's store byte for byte, the forge
+# clone --full and pull must reproduce the server's store byte for byte, the forge
 # must answer over HTTP, and refusals must refuse.
 # Usage: [DAEMON=1] tools/remote_test.sh   (after `lake build mochi mochid`)
 # Without URL it serves mochid locally with tools/remote/inetd.py.
@@ -175,8 +175,8 @@ for f in C/ws/*/.mochi/remote; do [ "$(cat "$f")" = "$URL" ] || fail "remote not
 diff -r -x remote -x status-basis -x status-tip L/ws C/ws || fail "workspaces differ"
 echo "remote = local: $n commands, identical stores, events, workspaces and output"
 
-# clone and pull reproduce the server's store
-$M clone $URL K >/dev/null || fail "clone"
+# `clone --full` (today's clone, and what `clone` still does) and pull reproduce the store
+$M clone --full $URL K >/dev/null || fail "clone"
 cmp K/.mochi/objects S/.mochi/objects && cmp K/.mochi/log S/.mochi/log || fail "clone differs"
 [ "$(cat K/.mochi/remote)" = "$URL" ] || fail "remote not saved"
 [ "$(cd K && $M show lib.py | tail -1)" = "    return 50" ] || fail "clone content"
@@ -198,7 +198,7 @@ echo "clone/pull: byte-identical to the server; diverged pull refused"
 # the change list served is the one `mochi forge changes` prints for a clone of the server's store
 # now (the stores diverged from L above), and holds the workflow's changes other than merges
 curl -sf $URL/api/forge/changes > served.json || fail "forge changes"
-$M clone $URL FC >/dev/null && (cd FC && $M forge changes) > local.json || fail "forge changes: clone"
+$M clone --full $URL FC >/dev/null && (cd FC && $M forge changes) > local.json || fail "forge changes: clone"
 python3 -c 'import json; s=json.load(open("served.json")); l=json.load(open("local.json")); assert s == l, "served differs from local"; assert len(s["changes"]) >= 7' \
   || fail "forge changes (served differs from a clone's, or too few)"
 curl -sf $URL/api/forge/blame/lib.py | grep -q '"hunks"' || fail "forge blame"

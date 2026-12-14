@@ -28,6 +28,16 @@ def forceActs (xs : List Action) : IO Unit := do
   return (← forced.get, stop - start)
 
 namespace Reference
+@[noinline] def snapshotLines (m : ReplanAlign.Memo) (T : Tree.Inode → Option (List ByteArray))
+    (b : BuildF) (v : FView) (f : Tree.Inode)
+    (th : Thunk (List (Nat × ByteArray))) (bytes : ByteArray) : SnapshotMemo.Result BuildF :=
+  match T f with
+  | some ls => if eqLinesB (ls.map (·.toList)) bytes then (b, m)
+      else SnapshotMemo.lineOpsB m b v f (th.get.map BA.entL) bytes
+  | none => SnapshotMemo.lineOpsB m b v f (th.get.map BA.entL) bytes
+
+theorem snapshotLines_eq : @snapshotLines = @SnapshotMemo.lineOpsT := rfl
+
 @[noinline] def p4Compare (st : FState) (on : Option ChangeId) (f g : Tree.Inode) :
     Bool × Thunk (Option P4Shared.Lines) × Thunk (Option P4Shared.Lines) :=
   let bv := P4Shared.baseView st on
@@ -106,6 +116,44 @@ theorem roots_eq : @roots = @builtRootsB := by rfl
   let vc := fileCache v
   graphReads (parseGraph inp.imports) (roots vc.lookup files) rd
 end Reference
+
+def checkSnapshot : IO Nat := do
+  let bodies : List Bytes := [[], [10], [10,10], [97], [97,10], [97,10,98], [0,255,10,13]]
+  let caches : List (Option (List Bytes)) := [none, some [], some [[]], some [[],[]],
+    some [[97]], some [[97],[]], some [[97],[98]], some [[97,10,98]], some [[0,255],[13]]]
+  let rendered := [[], [(0, ByteArray.empty)], [(1,"a".toUTF8),(2,"b".toUTF8)],
+    [(1,"a".toUTF8),(1,"b".toUTF8)], [(2,"b".toUTF8),(1,"a".toUTF8)]]
+  let v := (default : FState).headView
+  let builds : List BuildF := [⟨0, #[], #[], []⟩,
+    ⟨10, #[.tree 7 (.rm 1)], #[(8,[0,255])], [(["x"],1),(["x"],2)]⟩]
+  let encBuild := fun (b : BuildF) =>
+    let c : CObj := ⟨0, [], [], ⟨"probe", "snapshot"⟩,
+      b.edits.toList, b.texts.toList.map BA.entA⟩
+    (Codec.nat.enc b.next ++ cobjC.enc c ++
+      (Codec.list (Codec.prod (Codec.list Codec.string) Codec.nat)).enc b.inodes).toByteArray
+  let mut count := 0
+  let mut changed := 0
+  for previous in caches do
+    for body in bodies do
+      for lines in rendered do
+        let bytes := body.toByteArray
+        let memos : List ReplanAlign.Memo := [[], [⟨ByteArray.empty, [(0,99)]⟩],
+          [⟨ReplanAlign.key (lines.map (·.2.toList)) (splitLines body), [(99,1)]⟩]]
+        for m in memos do
+          for b in builds do
+            for f in [0,1,99] do
+              let T := fun g => if g == f then previous.map (List.map List.toByteArray) else none
+              let th : Thunk (List (Nat × ByteArray)) := Thunk.mk fun _ => lines
+              let old := Reference.snapshotLines m T b v f th bytes
+              let new := SnapshotMemo.lineOpsTA m T b v f th bytes
+              unless eqB (encBuild old.1) (encBuild new.1) &&
+                  ReplanAlign.memoCodec.enc old.2 == ReplanAlign.memoCodec.enc new.2 do
+                throw (IO.userError s!"snapshot array/fallback comparison {count}")
+              unless eqB (encBuild old.1) (encBuild b) do changed := changed + 1
+              count := count + 1
+  unless changed > 0 do throw (IO.userError "snapshot matrix never changed a file")
+  IO.println s!"snapshot comparisons={count} changed={changed}"
+  return count
 
 def checkP4 : IO Nat := do
   let bodies : List ByteArray := ([[], [10], [97], [97,10,98], [0,255,10,13]] : List Bytes).map List.toByteArray
@@ -238,6 +286,7 @@ def check : IO UInt32 := do
   unless nonempty > 0 do throw (IO.userError "own-index matrix never took the dropped branch")
   IO.println s!"nonempty own-index cases {nonempty}"
   count := count + (← checkP4)
+  count := count + (← checkSnapshot)
   IO.println s!"comparisons {count}; mismatches 0"
   return 0
 
@@ -250,7 +299,8 @@ def main (args : List String) : IO UInt32 := do
     let s ← IO.ofExcept (FState.loadB ob lb)
     IO.println s!"changes={s.storeOrder.size} main={s.main.size} head={s.main.back?}"
     return s
-  let some h := st.main.back? | throw (IO.userError "empty main")
+  let [h] := st.frontier | throw (IO.userError
+    s!"fixture needs one head, got {st.frontier}; run mochi merge-heads on a private copy first")
   let files ← phase "workspace (setup)" fun _ => do
     let some fs := viewFilesB st.headView | throw (IO.userError "head does not flatten")
     unless fs.any (·.1 == ["README.md"]) do throw (IO.userError "README missing")

@@ -19,7 +19,7 @@ def main():
     ap.add_argument('--mode', choices=['local', 'loaded', 'mapped', 'socket'], default='local')
     ap.add_argument('--nested', action='store_true')
     ap.add_argument('--binary', action='store_true')
-    ap.add_argument('--case', choices=['failed', 'sides', 'blind', 'blind-landing-only', 'fresh-empty', 'retry-sides', 'backup-error', 'all'], default='all')
+    ap.add_argument('--case', choices=['failed', 'nonempty', 'sides', 'blind', 'blind-landing-only', 'fresh-empty', 'retry-sides', 'backup-error', 'all'], default='all')
     args = ap.parse_args()
     env = dict(os.environ, LEAN_NUM_THREADS='6', MOCHI_DISK_FLOOR='1G')
     for k in ('MOCHI_REMOTE', 'MOCHI_TOKEN', 'MOCHI_AUTO_UPGRADE', 'MOCHID_FOOTPRINT',
@@ -30,7 +30,7 @@ def main():
     mine = b'bob\x00\xff\n' if args.binary else b'bob\n'
     with tempfile.TemporaryDirectory(prefix='mochi-resolve-atomic-') as temp:
         root = Path(temp)
-        for case in (['failed', 'sides', 'blind', 'blind-landing-only', 'fresh-empty', 'retry-sides', 'backup-error'] if args.case == 'all' else [args.case]):
+        for case in (['failed', 'nonempty', 'sides', 'blind', 'blind-landing-only', 'fresh-empty', 'retry-sides', 'backup-error'] if args.case == 'all' else [args.case]):
             base = root/case
             source, store, client = [base/n for n in ('source', 'store', 'client')]
             for p in (source, store, client):
@@ -74,7 +74,7 @@ def main():
                 else:
                     client = store
                 for w in (['alice', 'bob', 'bob-retry'] if case == 'retry-sides' else ['alice', 'bob']):
-                    cli(['workspace', 'new', w, '--base', '1'])
+                    cli(['workspace', 'new', w, '--base', 'head' if case == 'nonempty' else '1'])
                 a, b = client/'ws/alice'/rel, client/'ws/bob'/rel
                 a.write_bytes(b'alice\n')
                 b.write_bytes(mine)
@@ -92,9 +92,14 @@ def main():
                 conflicts = json.loads(cli(['conflicts', '--json'], expected=4).stdout)
                 f = next(i['id'] for i in conflicts['items'] if i['id'].startswith('F'))
                 ws = client/'ws'/active
-                if case in ('failed', 'blind', 'blind-landing-only'):
-                    # This edit made the old unsuccessful resolve add a second flag.
-                    b.write_bytes(b'' if case.startswith('blind') else b'bob amended before refresh\n')
+                if case in ('failed', 'nonempty', 'blind', 'blind-landing-only'):
+                    if case == 'nonempty':
+                        # Gates's non-empty Bob sequence: do not amend or empty the file
+                        # between the conflicted land, failed resolve, and refresh.
+                        assert mine and b.read_bytes() == mine
+                    else:
+                        # This edit made the old unsuccessful resolve add a second flag.
+                        b.write_bytes(b'' if case.startswith('blind') else b'bob amended before refresh\n')
                     before_store = {n: (store/'.mochi'/n).read_bytes()
                                     for n in ('objects', 'log', 'events.jsonl')}
                     before_ws = {p.relative_to(ws): p.read_bytes()
@@ -119,7 +124,7 @@ def main():
                     again = json.loads(cli(['conflicts', '--json'], expected=4).stdout)
                     assert conflicts == again, 'failed resolve added another flag'
                     checks += 4
-                else:
+                if case not in ('failed', 'blind', 'blind-landing-only'):
                     # Refresh must retain the exact input before replacing the working file.
                     saved = ws/'.mochi/conflicts'/rel.parent/(rel.name+'.workspace-3')
                     if case == 'backup-error':
@@ -133,6 +138,14 @@ def main():
                     cli(['refresh', active])
                     assert saved.is_file() and saved.read_bytes() == mine, \
                         'refresh did not preserve the resolver input'
+                    if case == 'nonempty':
+                        first_working = b.read_bytes()
+                        side_dir = ws/'.mochi/conflicts'/rel.parent
+                        first_sides = {p.name: p.read_bytes()
+                                       for p in side_dir.glob(rel.name+'.*')}
+                        assert first_sides[rel.name+'.2'] == b'alice\n', first_sides
+                        assert first_sides[rel.name+'.3'] == mine, first_sides
+                        checks += 3
                     assert f'mochi refresh {active} before resolving'.encode() in landed.stdout
                     hint = cli(['conflicts'], expected=4)
                     assert b'mochi refresh NAME' in hint.stdout
@@ -141,7 +154,8 @@ def main():
                     assert mine in sides and b'alice\n' in sides, sides
                     assert saved.read_bytes() == mine
                     # A deliberate resolution still commits and closes both original IDs.
-                    chosen = b'' if case == 'fresh-empty' else b'alice and bob\n'
+                    chosen = (mine if case == 'nonempty' else
+                              b'' if case == 'fresh-empty' else b'alice and bob\n')
                     b.write_bytes(chosen)
                     cli(['resolve', f, 'L3', '--workspace', active])
                     cli(['conflicts', '--json'])
@@ -149,6 +163,13 @@ def main():
                     assert b.read_bytes() == chosen, 'resolved choice changed on refresh'
                     assert saved.read_bytes() == mine
                     checks += 4
+                    if case == 'nonempty':
+                        print(json.dumps({'case': case, 'mode': args.mode, 'file_id': f,
+                                          'path': str(rel), 'bob_hex': mine.hex(),
+                                          'working_after_first_refresh_hex': first_working.hex(),
+                                          'sides_after_first_refresh': {
+                                              name: data.hex() for name, data in first_sides.items()},
+                                          'after_resolve_and_refresh_hex': b.read_bytes().hex()}))
             finally:
                 if daemon is not None:
                     daemon.terminate()

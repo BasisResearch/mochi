@@ -1,0 +1,454 @@
+{
+  "base": 1189,
+  "phase_diagnostic_base": 1171,
+  "loaded_default_held": true,
+  "new_theorems": [
+    "Mochi.Foot.flatParent_sound",
+    "Mochi.Foot.entryParentRd_eq",
+    "Mochi.Foot.stepParentL_eq",
+    "Mochi.Foot.stepParentRd_eq",
+    "Mochi.Foot.advanceFlatParentRaw_eq",
+    "Mochi.Foot.advanceFlatParent_eq",
+    "Mochi.Foot.advanceFlatParent_ok",
+    "Mochi.Remote.RdMachine.keyLandSnapshot_eq",
+    "Mochi.Remote.RdMachine.planTableLandKeysU_nonland",
+    "Mochi.Remote.RdMachine.planTableLandKeysU_eq",
+    "Mochi.Remote.RdMachine.planTableLandKeysU_sound"
+  ],
+  "tiny_prefix": "prefixes 6; nonlinear entries carried 2; changed entries 1; misses 3; mismatches 0",
+  "candidate_cove": {
+    "mode": "footprint",
+    "requests": [
+      {
+        "args": [
+          "land",
+          "untouched",
+          "--json"
+        ],
+        "exit": 0,
+        "seconds": 122.218,
+        "stdout": "{\"ok\":true,\"workspace\":\"untouched\",\"change\":16900,\"flags\":[\"clean\"],\"stale\":[],\"conflicts\":[],\"reads\":[],\"changed\":[],\"sides\":[],\"decl_stale\":[],\"p4_dropped\":[],\"gate\":{\"how\":\"off\",\"ok\":true,\"pinned_changed\":[],\"new_axioms\":[],\"theorems_lost\":[],\"fingerprint\":false},\"dropped\":[],\"tree_conflicts\":[],\"stale_via\":[],\"field_conflicts\":[],\"field_unparsed\":[],\"field_merged\":[],\"build_reads\":[],\"exit\":0}\n",
+        "stderr": ""
+      }
+    ],
+    "binary": "a69881f929eef28ed79e5e0c20f1bdbd83e8fc197b83bf4c825f3b8b8e464dd9",
+    "fixture": "exact failed Cove prefix before U: objects290421795/log929834, head16899",
+    "boot_seconds": 90.288,
+    "passed": true,
+    "final_memory": [
+      "VmHWM:\t  820536 kB",
+      "VmRSS:\t  812168 kB"
+    ]
+  },
+  "diagnostic_baseline": {
+    "mode": "footprint",
+    "requests": [
+      {
+        "args": [
+          "land",
+          "untouched",
+          "--json"
+        ],
+        "exit": 1,
+        "seconds": 602.864,
+        "stdout": "",
+        "stderr": "the landing exceeded the server's time cap; it was not landed\n(the server kept running)\nhint: nothing was landed and your workspace is unchanged. Sending the same request again will most likely hit the cap again: tell the lead (a request too big for the server) rather than retrying.\n"
+      }
+    ],
+    "binary": "d045bada24cc03a44b7a0fee1ce578d28cb9cd78e9d3339d0aac51620e4d9c31",
+    "fixture": "exact failed Cove prefix before U: objects290421795/log929834, head16899",
+    "boot_seconds": 82.1,
+    "error": "AssertionError()",
+    "final_memory": [
+      "VmHWM:\t  780184 kB",
+      "VmRSS:\t  445352 kB"
+    ]
+  },
+  "full1120": {
+    "client_timeout_seconds": 1800,
+    "planner_ms": 279352,
+    "parent_peak_kB": 2140104,
+    "report": "coord/C27-S4-P0-Cove-1120.json"
+  },
+  "candidate_phases_ms": {
+    "planner": 98837,
+    "rows": 20880,
+    "table_carry": 4
+  },
+  "intermediate_validation_1178": {
+    "runtime": [
+      {
+        "mode": "default",
+        "suite": "remote",
+        "exit": 0,
+        "seconds": 14.644
+      },
+      {
+        "mode": "default",
+        "suite": "retry",
+        "exit": 0,
+        "seconds": 3.317
+      },
+      {
+        "mode": "default",
+        "suite": "crash60",
+        "exit": 0,
+        "seconds": 20.921
+      },
+      {
+        "mode": "default",
+        "suite": "limits",
+        "exit": 0,
+        "seconds": 39.395
+      },
+      {
+        "mode": "default",
+        "suite": "workflow",
+        "exit": 0,
+        "seconds": 66.91
+      },
+      {
+        "mode": "loaded-hot",
+        "suite": "remote",
+        "exit": 0,
+        "seconds": 16.86
+      },
+      {
+        "mode": "loaded-hot",
+        "suite": "retry",
+        "exit": 0,
+        "seconds": 2.945
+      },
+      {
+        "mode": "loaded-hot",
+        "suite": "crash60",
+        "exit": 0,
+        "seconds": 22.805
+      },
+      {
+        "mode": "loaded-hot",
+        "suite": "limits",
+        "exit": 0,
+        "seconds": 34.266
+      },
+      {
+        "mode": "footprint-hot",
+        "suite": "remote",
+        "exit": 0,
+        "seconds": 107.153
+      },
+      {
+        "mode": "footprint-hot",
+        "suite": "retry",
+        "exit": 0,
+        "seconds": 2.897
+      },
+      {
+        "mode": "footprint-hot",
+        "suite": "crash60",
+        "exit": 0,
+        "seconds": 20.87
+      },
+      {
+        "mode": "footprint-hot",
+        "suite": "limits",
+        "exit": 0,
+        "seconds": 93.558
+      }
+    ],
+    "native_binaries": {
+      "mochi": "b7a0623ea6c6905b9a8b561126313ffe00c456f1c000e8788aeb34fac0192c18",
+      "mochid": "1c58ee000d63c3059802179ad6941e2b5433552e1e6aac19d1dfe1684843037e",
+      "mogi": "496734a0b074c5484c9b1fa300f30b92795f4ca37863b574150cfc4dd29f9312",
+      "leanfacts": "1df1ab712f5b5de2a3c59103481f61c1bc62edf008f8d89976e3ddfb6c596053"
+    },
+    "full_build_jobs": 1389,
+    "full_build_seconds": 452.686,
+    "search_check": {
+      "declarations": 1869,
+      "edges": 2477,
+      "mismatches": 0
+    }
+  },
+  "validation": {
+    "base": 1189,
+    "all_gates_pass": true,
+    "full_build_jobs": 1389,
+    "full_build_seconds": 82.477,
+    "runtime": [
+      {
+        "mode": "default",
+        "suite": "remote",
+        "exit": 0,
+        "seconds": 13.622
+      },
+      {
+        "mode": "default",
+        "suite": "retry",
+        "exit": 0,
+        "seconds": 2.09
+      },
+      {
+        "mode": "default",
+        "suite": "crash60",
+        "exit": 0,
+        "seconds": 15.219
+      },
+      {
+        "mode": "default",
+        "suite": "limits",
+        "exit": 0,
+        "seconds": 31.284
+      },
+      {
+        "mode": "default",
+        "suite": "workflow",
+        "exit": 0,
+        "seconds": 39.831
+      },
+      {
+        "mode": "loaded-hot",
+        "suite": "remote",
+        "exit": 0,
+        "seconds": 10.066
+      },
+      {
+        "mode": "loaded-hot",
+        "suite": "retry",
+        "exit": 0,
+        "seconds": 0.732
+      },
+      {
+        "mode": "loaded-hot",
+        "suite": "crash60",
+        "exit": 0,
+        "seconds": 11.623
+      },
+      {
+        "mode": "loaded-hot",
+        "suite": "limits",
+        "exit": 0,
+        "seconds": 25.974
+      },
+      {
+        "mode": "footprint-hot",
+        "suite": "remote",
+        "exit": 0,
+        "seconds": 101.153
+      },
+      {
+        "mode": "footprint-hot",
+        "suite": "retry",
+        "exit": 0,
+        "seconds": 1.453
+      },
+      {
+        "mode": "footprint-hot",
+        "suite": "crash60",
+        "exit": 0,
+        "seconds": 11.279
+      },
+      {
+        "mode": "footprint-hot",
+        "suite": "limits",
+        "exit": 0,
+        "seconds": 140.18
+      }
+    ],
+    "no_sorry_text": 0,
+    "tcb": {
+      "entries": 86,
+      "files": 104
+    },
+    "inventory": {
+      "old_theorems": 8529,
+      "old_spec_defs": 173,
+      "statements_changed": [],
+      "spec_defs_changed": [],
+      "meaning_exact": true,
+      "meaning_changed": [],
+      "approved_changed": []
+    },
+    "standard_axiom_reports": 249,
+    "allowed_axioms": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "native_u": "native certificates 2; mismatches 0; old route differs in [batch, server, reply]",
+    "flat_parent": "prefixes 6; nonlinear entries carried 2; changed entries 1; misses 3; mismatches 0",
+    "publication": "checks 18 mismatches 0: publish before acknowledgement; immediate log/show/status/conflicts",
+    "binaries": {
+      "mochi": "a7959281c0df3b2bf64bd68cf46d16c33bf4701530fd5a42da03140365cad967",
+      "mochid": "eb172f64e82f2c7407ef9d59fde8112db4a9f062f7338d0daaa47e932234591d",
+      "mogi": "496734a0b074c5484c9b1fa300f30b92795f4ca37863b574150cfc4dd29f9312",
+      "leanfacts": "1df1ab712f5b5de2a3c59103481f61c1bc62edf008f8d89976e3ddfb6c596053"
+    },
+    "tiny_matrix": {
+      "checks": 274,
+      "mismatches": 0,
+      "rows_per_mode": 51
+    },
+    "artifact_root": "/data/home/kirancodes/Documents/code/mochi-ws/ws/s4p0-u-ship-parent/.lake/head1189-gates",
+    "reuse": {
+      "seconds": 60.832,
+      "mismatches": 0,
+      "initial_failure": "port28333 already in use; assertions passed on private free port block",
+      "runner_diff": "/data/home/kirancodes/Documents/code/mochi-ws/ws/s4p0-u-ship-parent/.lake/head1189-gates/reuse-runner.diff"
+    }
+  },
+  "validation_1180": {
+    "base": 1180,
+    "full_build_jobs": 1389,
+    "full_build_seconds": 155.919,
+    "runtime": [
+      {
+        "mode": "default",
+        "suite": "remote",
+        "exit": 0,
+        "seconds": 18.912
+      },
+      {
+        "mode": "default",
+        "suite": "retry",
+        "exit": 0,
+        "seconds": 3.646
+      },
+      {
+        "mode": "default",
+        "suite": "crash60",
+        "exit": 0,
+        "seconds": 25.727
+      },
+      {
+        "mode": "default",
+        "suite": "limits",
+        "exit": 0,
+        "seconds": 40.135
+      },
+      {
+        "mode": "default",
+        "suite": "workflow",
+        "exit": 0,
+        "seconds": 65.545
+      },
+      {
+        "mode": "loaded-hot",
+        "suite": "remote",
+        "exit": 0,
+        "seconds": 14.269
+      },
+      {
+        "mode": "loaded-hot",
+        "suite": "retry",
+        "exit": 0,
+        "seconds": 2.175
+      },
+      {
+        "mode": "loaded-hot",
+        "suite": "crash60",
+        "exit": 0,
+        "seconds": 17.609
+      },
+      {
+        "mode": "loaded-hot",
+        "suite": "limits",
+        "exit": 0,
+        "seconds": 32.113
+      },
+      {
+        "mode": "footprint-hot",
+        "suite": "remote",
+        "exit": 0,
+        "seconds": 106.86
+      },
+      {
+        "mode": "footprint-hot",
+        "suite": "retry",
+        "exit": 0,
+        "seconds": 3.017
+      },
+      {
+        "mode": "footprint-hot",
+        "suite": "crash60",
+        "exit": 0,
+        "seconds": 26.318
+      },
+      {
+        "mode": "footprint-hot",
+        "suite": "limits",
+        "exit": 0,
+        "seconds": 141.061
+      }
+    ],
+    "reuse_seconds": 65.185,
+    "no_sorry_text": 0,
+    "tcb": {
+      "entries": 86,
+      "files": 104
+    },
+    "inventory": {
+      "old_theorems": 8529,
+      "old_spec_defs": 173,
+      "statements_changed": [],
+      "spec_defs_changed": [],
+      "meaning_exact": true,
+      "meaning_changed": [],
+      "approved_changed": []
+    },
+    "standard_axiom_reports": 242,
+    "allowed_axioms": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "native_u": "native certificates 2; mismatches 0; old route differs in [batch, server, reply]",
+    "flat_parent": "prefixes 6; nonlinear entries carried 2; changed entries 1; misses 3; mismatches 0",
+    "publication": "checks 18 mismatches 0: publish before acknowledgement; immediate log/show/status/conflicts",
+    "binaries": {
+      "mochi": "b7a0623ea6c6905b9a8b561126313ffe00c456f1c000e8788aeb34fac0192c18",
+      "mochid": "23bdaba7cc05ef20932acb69146d988e8d7d935a790717e63d1458cf2eda163e",
+      "mogi": "496734a0b074c5484c9b1fa300f30b92795f4ca37863b574150cfc4dd29f9312",
+      "leanfacts": "1df1ab712f5b5de2a3c59103481f61c1bc62edf008f8d89976e3ddfb6c596053"
+    },
+    "artifact_root": "/data/home/kirancodes/Documents/code/mochi-ws/ws/s4p0-u-ship-parent/.lake/parent-gates",
+    "tiny_matrix": {
+      "checks": 274,
+      "mismatches": 0,
+      "rows_per_mode": 51
+    },
+    "all_gates_pass": true
+  },
+  "source_change": 1187,
+  "refreshed_head": 1197,
+  "pending_resolution": "L1196",
+  "integration1197": {
+    "base": 1197,
+    "full_build_jobs": 1395,
+    "full_build_seconds": 29.776,
+    "remote_modes": [
+      "default",
+      "footprint-hot"
+    ],
+    "all_checks_pass": true,
+    "own_source_byte_identical": true,
+    "own_standard_axiom_reports": 11,
+    "native_u": "native certificates 2; mismatches 0; old route differs in [batch, server, reply]",
+    "flat_parent": "prefixes 6; nonlinear entries carried 2; changed entries 1; misses 3; mismatches 0",
+    "publication": "checks 18 mismatches 0: publish before acknowledgement; immediate log/show/status/conflicts",
+    "no_sorry_text": 0,
+    "tcb": "ok: 88 entries, 106 files",
+    "binaries": {
+      "mochi": "b545479a8f50e5a93bb411a91405aa5b2daaa378fa6733af3b91d12d0b12b51b",
+      "mochid": "6b84b0c1605f2e94665d92252914e6e4fc5f518b00bea280eb2acf0827c48312",
+      "mogi": "496734a0b074c5484c9b1fa300f30b92795f4ca37863b574150cfc4dd29f9312",
+      "leanfacts": "1df1ab712f5b5de2a3c59103481f61c1bc62edf008f8d89976e3ddfb6c596053"
+    },
+    "inherited_full_gates_base": 1189,
+    "peer_equivalences": [
+      "LandPostShared.landWith_compiler",
+      "LandCheckedShared.checked_compiler"
+    ],
+    "artifact_root": "/data/home/kirancodes/Documents/code/mochi-ws/ws/s4p0-u-ship-parent/.lake/head1197-gates"
+  }
+}

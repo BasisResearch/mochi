@@ -339,4 +339,76 @@ theorem frame_size (p : ByteArray) :
     (BCodec.barr.enc p (ByteArray.emptyWithCapacity 0)).size = (Codec.barr.enc p).length := by
   rw [size_eq_length, BCodec.barr.enc_ok, emptyCap_toList, List.nil_append]
 
+/-! ## The live files' paths, so the tree need not be decoded
+
+Measured per stage on a production copy: decoding the tree frame costs **235 MB** of the
+client's 444 MB peak -- 3,699 ops with their `past` lists. The client only ever wanted the
+tree for `Repo.files`, to learn each live file's path. `HeadCk` avoids it by putting each
+file's path in its frame and keeping the tree on disk undecoded; this does the same with one
+trailing frame, so the client writes files from the paths it was sent and never decodes the
+tree at all. The tree is still in `.mochi/ckpt`, byte for byte, for whatever reads it later.
+
+The frame is **appended**, so `payloadsOn`, `streamOn` and everything stated about them keep
+their exact meaning; the header's `chunks` tells a client where the text frames end and this
+one begins.
+-/
+
+/-- The live files' inodes and paths, read from a source with **no store**: `Thin.srcOfT st`
+would build the whole thinned history to get at its tree, which cost the daemon 610 MB a
+request when this was written that way. `Ckpt` carries its doc and text as functions, so
+`srcOfCkpt (checkpointOf st) (fun _ => none)` is the tree and nothing else. -/
+def filesOf (st : FState) : List (Nat × List String) :=
+  (Repo.files (srcOfCkpt (checkpointOf st) (fun _ => none))).getD []
+
+def filesC : Codec (List (Nat × List String)) := Codec.list (Codec.prod Codec.nat pathC)
+
+def filesB : BCodec filesC := BCodec.list (BCodec.prod BCodec.nat pathB)
+
+/-- The payloads with the live files' paths appended. -/
+def payloadsWith (st : FState) (hs : List (ChangeId × Option Hash))
+    (ds : List (Path × Option Lines.Doc)) (n : Nat) : List ByteArray :=
+  payloadsOn st hs ds n ++ [filesB.enc (filesOf st) (ByteArray.emptyWithCapacity 0)]
+
+/-- The stream with that frame appended. -/
+def streamWith (st : FState) (hs : List (ChangeId × Option Hash))
+    (ds : List (Path × Option Lines.Doc)) (n : Nat) : ByteArray :=
+  BCodec.barr.enc (filesB.enc (filesOf st) (ByteArray.emptyWithCapacity 0))
+    (streamOn st hs ds n)
+
+theorem streamWith_toList (st : FState) (hs : List (ChangeId × Option Hash))
+    (ds : List (Path × Option Lines.Doc)) (n : Nat) :
+    (streamWith st hs ds n).toList = (payloadsWith st hs ds n).flatMap Codec.barr.enc := by
+  unfold streamWith payloadsWith
+  rw [BCodec.barr.enc_ok, streamOn_toList]
+  simp
+
+theorem files_roundtrip (ps : List (Nat × List String)) :
+    filesB.decode (filesB.enc ps (ByteArray.emptyWithCapacity 0)) = some ps := by
+  rw [BCodec.decode_eq, filesB.enc_ok, emptyCap_toList, List.nil_append, Codec.decode_encode]
+
+/-- The live files do not depend on the history either. -/
+theorem files_indep (ck : Ckpt) (f g : ChangeId → Option (Change R)) :
+    Repo.files (srcOfCkpt ck f) = Repo.files (srcOfCkpt ck g) := rfl
+
+/-- **The paths the server sends are main's live files**, as its own source has them. -/
+theorem filesOf_eq (st : FState) : filesOf st = (Repo.files (Thin.srcOfT st)).getD [] := by
+  unfold filesOf
+  rw [files_indep _ _ (fun i => (st.changes[i]?).map Thin.expandT),
+    srcOfCkpt_eq st _ (fun i => rfl)]
+
+/-- The files a client writes from the paths it was sent, with no tree in sight. -/
+def filesFromPaths (ps : List (Nat × List String)) (b : CkptB) :
+    List (List String × Option ByteArray) :=
+  let T := mapD b.texts
+  ps.map fun x =>
+    (x.2, ((toCkpt b).doc x.1).bind fun d => (d.mapM fun i => lookupM T none i).map WsNewB.joinB)
+
+/-- **Writing from the sent paths writes what `ckptFilesM` writes**, so `ckptFilesB_eq` still
+gives main's bytes -- and the client never decodes the tree. -/
+theorem filesFromPaths_eq (st : FState) (hs : List (ChangeId × Option Hash))
+    (ds : List (Path × Option Lines.Doc)) (hp : PartsAgree st hs ds) :
+    filesFromPaths (filesOf st) (ckptBOn st hs ds) = ckptFilesM (ckptBOn st hs ds) := by
+  unfold filesFromPaths ckptFilesM filesOf
+  rw [show (toCkpt (ckptBOn st hs ds)) = checkpointOf st from ckptBOn_observes st hs ds hp]
+
 end Mochi.Remote.CkptClone

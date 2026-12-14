@@ -70,6 +70,12 @@ Only the standard axioms are used; no trusted entry is added.
 ResolveAtomic.makeA_eq and ResolveSides.makeA_eq retain the local byte-array
 store reader with exactly the same policy as the list-byte fallback.
 
+Loaded snapshot comparison uses `SnapshotMemo.lineOpsTA` to compare cached
+line arrays directly. `lineOpsTA_eq` and `lineOpsT_eq_array` preserve the entire
+original build/memo pair for arbitrary caches and states, including all original
+changed-file and missing-cache fallbacks. Both proofs use only the standard
+axioms; there is no new trusted entry or cache-health premise.
+
 ## The files
 
 Every file below is trusted: unverified code that ships, the crash model's
@@ -161,6 +167,8 @@ machine/kraken/MochiMread/SyscallMachine.lean
 machine/kraken/MochiMread/ScalarFallback.lean
 machine/kraken/MochiMread/StringCode.lean
 machine/kraken/MochiMread/StringMachine.lean
+machine/kraken/MochiMread/NumberDecoder.lean
+machine/kraken/MochiMread/NumberMachine.lean
 vendor/kraken/Kraken/X64/Syntax.lean
 vendor/kraken/Kraken/X64/Semantics.lean
 vendor/kraken/Kraken/X64/OmniSemantics.lean
@@ -267,7 +275,7 @@ added and the original hash API and specification definitions are unchanged.
 | `agent` | `mochi workspace`, `land`, `conflicts`, `resolve` (C13): walks the command's directory (`ACmd.dir?`) if it exists, reads its `.mochi/base` and `.mochi/reads`, C17's gate inputs `.mochi/pinned`, `.mochi/facts` and `WS/.mochi/facts` (all empty if absent, and then the gate reports that it did not run) and the clock (`Std.Time.Timestamp.now`, milliseconds since the epoch, used only for event timestamps), then runs `runStoreA` with `makeA` = `Mochi.Crash.batchOf` of `Agent.runARWUA` (the store's two files as byte arrays; `runARWUA_eq`: the actions of `runARWU` on their bytes) and no checkpoint. The core decides everything else, including the exit code and the event lines. |
 | `codeOf` | The process's exit code from performed messages: the core's last `exit` if there is one, else 0 unless a message was an error. `runProc` uses it for the messages it performs (after the acknowledgement, or at once without a batch). |
 | `lockStore` | If `.mochi` exists, takes an exclusive `flock` on `.mochi/lock` (`lockFile`, waiting). Unproved decision: `mochi` processes run one at a time, which is the store protocol's model (one process); parallel agents would otherwise load the same state and both write change `n + 1`. |
-| `run` | For `checkout`/`land`/`conflicts` (`Agent.parseA`), refuses (unproved) if there is no `.mochi`, then calls `agent` (no checkpoint is written; the next command replays the records since the last one). Otherwise: For `search ARGS`, refuses (unproved) if there is no `.mochi`, then runs `runProc` with a `make` that has no batch and no checkpoint and whose messages are `Search.run ARGS` (proved core, `spec/Mochi/Search/`) on the bytes the boot reported: a read-only command. Sends `forge ...` to `forge`. Otherwise calls `Cli.parse`; reads `.mochi/head` with `readArr`; decides (unproved) to refuse commands other than `init`/`recover` when there is no `.mochi`, and gives `init`/`recover` a `make` with no batch; for `snapshot DIR`, runs `walk DIR`; runs `runStoreA` with the command's `makeA`, which runs `Fast.runCA` on the head and the log as a byte array without the objects, and again with the objects as a byte array only if asked (as `CkptRefine.shellRun`; `runCA_eq`: the actions of `runCB` on their bytes), and splits its actions into `Mochi.Crash.batchOf` of the plain actions and the checkpoints; exit code 0 unless a message was an error or the protocol stopped. |
+| `run` | Before human `workspace new --base head` and `refresh`, explains on stderr that multiple heads cause an automatic merge landing; JSON and explicit-base checkout are quiet. Valid remote-only read forms without `--remote URL` print a concise option hint and exit 2 before local parsing. For `checkout`/`land`/`conflicts` (`Agent.parseA`), refuses (unproved) if there is no `.mochi`, then calls `agent` (no checkpoint is written; the next command replays the records since the last one). Otherwise: For `search ARGS`, refuses (unproved) if there is no `.mochi`, then runs `runProc` with a `make` that has no batch and no checkpoint and whose messages are `Search.run ARGS` (proved core, `spec/Mochi/Search/`) on the bytes the boot reported: a read-only command. Sends `forge ...` to `forge`. Otherwise calls `Cli.parse`; reads `.mochi/head` with `readArr`; decides (unproved) to refuse commands other than `init`/`recover` when there is no `.mochi`, and gives `init`/`recover` a `make` with no batch; for `snapshot DIR`, runs `walk DIR`; runs `runStoreA` with the command's `makeA`, which runs `Fast.runCA` on the head and the log as a byte array without the objects, and again with the objects as a byte array only if asked (as `CkptRefine.shellRun`; `runCA_eq`: the actions of `runCB` on their bytes), and splits its actions into `Mochi.Crash.batchOf` of the plain actions and the checkpoints; exit code 0 unless a message was an error or the protocol stopped. |
 | `main` | Takes the lock without waiting (`tryLockStore`); if another process holds it (the `mochid` daemon holds it for its whole life), records that in `storeBusy`. Calls `run`, and releases the lock after it returns (using the handle there keeps it open until then). |
 | `tryLockStore` | If `.mochi` exists, tries an exclusive `flock` on `.mochi/lock` without waiting (`lockFile`): the lock, or that another process holds it. |
 | `runStore` | One store command for `run`, `forge`, `agent` and `search` (`run` and `agent` take `runStoreA` instead; see its row). Without `storeBusy`, exactly `runProc`. With it (another process holds the lock): reads the store lock-free (`readLockFree`) and runs the command's `make` on what it read. Unproved decisions: if `make` has no batch and its messages only print (`printsOnly`: `out`, `err`, `exit`), it performs them and writes no checkpoint; otherwise it waits for the lock (`waitLock`) and then runs `runProc` as usual, or prints `busyWrite` and exits 1. `Crash.lockFree_clean`: what it read is a clean store, the files the locked boot's fast path would report unchanged, so `make` is run exactly as `runProc` would run it on files holding those bytes. That the read is a state the store was really in is argued in `Crash/LockFree.lean` and checked by `tools/lockfree_check.py` (every interleaving with the writer, with failures, repairs and recoveries) and `tools/remote/lockfree_test.sh` (against the daemon). |
@@ -2377,16 +2385,54 @@ exact existing scalar and division effects. `StringMachine.lean` binds the
 additional pinned Kraken effects to the established Linux output model.
 Hardware fidelity of these interpretations remains an assumption.
 
+`NumberComplete.lean` proves the complete 270-byte `put_u64` for every native
+64-bit unsigned argument and every initial pending length from zero through
+65536. The ten actual entry instructions save RBX, initialize the digit count
+and select the red-zone scratch array. The emitted reciprocal MUL and high-word
+shift compute exact division by ten. Every scratch iteration computes the exact
+ASCII remainder, stores it and follows the actual quotient back edge. The
+complete array is the reverse of the unchanged Lean decimal UTF-8 representation.
+Its twenty-byte bound follows from the full UInt64 range.
+
+The actual output-entry instructions load the pending count and native
+addresses. Every descending source iteration performs both exact output stores,
+with arbitrary positive partial writes and zero/errno `exit_group(3)` handling.
+The real POP and RET reload the original saved RBX and return address. Every
+finite CPU/kernel prefix is safe and a final result is inhabited. Every returning
+call refines `R2.Read.putS (toString argument.toNat)` through stdout plus the exact
+represented pending buffer. Selected original RAM, vectors and the complete
+System V return frame are retained.
+
+`NumberNativeResources.lean` states initial RAM and stage permissions explicitly.
+Generation retains code, the saved word, the original return stack and the
+complete pending buffer/count while writing the twenty scratch bytes. Output
+retains selected caller RAM, code, the saved word, return stack and scratch bytes
+while writing the 64 KiB buffer and count word. Entry, generation and output
+invariants are derived from those initial resources. `NumberDecoder.lean`
+retains successful string decodes, reuses the pinned register-stack decoder and
+adds the emitted R9 unsigned MUL. `NumberMachine.lean` retains successful earlier
+scalar/division and Linux output postconditions. The pinned instruction model,
+Linux ABI, admitted mode/configuration and canonical syscall PCs remain assumed.
+The RAM interpretation must reflect stable ordinary mapped executable/data
+memory, with the declared readable and writable regions and separations. Output
+streams are exclusive, fatal signals are absent and kernel calls complete in
+finite time. Local compiled captures are checked. Deployed capture, complete
+reader commands, remaining syscall/error effects, inflate, Darwin and opaque
+shim FFI interpretation remain pending. Both C components remain in the TCB.
+
 The normal Kraken gate compiles the documented raw-syscall static build,
 quotes its whole ELF into Lean, checks symbol placements and bytes, and proves
 loaded-memory completion, safety and result witnesses for those paths.
-It requires 856 standard-axiom library reports and 135 ELF reports, plus independent
+It requires 1146 standard-axiom library reports and 146 ELF reports, plus independent
 objdump checks and byte, operand and branch-condition rejection checks. The
 copy and fill checks also reject altered branch targets and whole-ELF bytes.
 String output checks all forty instructions and both current syscall opcodes,
 rejects 123 alternate branch conditions and 46 changed operands, targets or
 syscall rows, and rejects a changed whole-ELF exit opcode. All 123 earlier
-reader ELF theorem headers are retained.
+reader ELF theorem headers are retained. Numeric output checks all 63 instruction
+boundaries and both syscall opcodes, rejects 107 alternate branch conditions and
+70 operand, target, return or syscall mutations, and rejects a changed whole-ELF
+MUL operand. All 135 preceding reader ELF theorem headers are retained.
 The fill checks independently parse all 55 scalar and vector instructions and
 reject 182 alternate branch conditions and changes to vector operands, store
 addresses, loop increments, complement registers and upper-register clearing.

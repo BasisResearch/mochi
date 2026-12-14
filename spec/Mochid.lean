@@ -39,8 +39,10 @@ import Mochi.Foot.RefreshFramed
 import Mochi.Foot.PackedColumns
 import Mochi.Foot.RunColumns
 import Mochi.Foot.FlatBootKeys
+import Mochi.Foot.FlatParent
 import Mochi.Foot.LandTable
 import Mochi.Foot.UntouchedPlan
+import Mochi.Foot.UntouchedKeys
 import Mochi.Foot.CheckoutPrefix
 import Mochi.Foot.NoTreeReply
 import Mochi.Remote.Proc
@@ -1512,9 +1514,12 @@ def sendCkptStream (c : TCP.Socket.Client) (st : Mochi.Impl.Fast.FState)
   let tree := frame (CkptClone.treeB.enc (st.head.get Mochi.Impl.treePath).treeOps.toList e)
   let docs := frame (CkptClone.docsB.enc p.docs e)
   let keys := CkptClone.chunk n st.texts.keys
+  -- the live files' paths, last, so the client writes files without decoding the tree
+  -- (`CkptClone.filesFromPaths_eq`); the tree frame is still sent, and kept on disk
+  let files := frame (CkptClone.filesB.enc (CkptClone.filesOf st) e)
   -- the total, so the head can carry Content-Length: each text frame is built, measured
   -- and dropped, which costs the encoding twice and one frame of memory
-  let mut total := head.size + tree.size + docs.size
+  let mut total := head.size + tree.size + docs.size + files.size
   for ks in keys do
     total := total + (frame (CkptClone.chunkB.enc (CkptClone.textsFrame st ks) e)).size
   try
@@ -1524,6 +1529,7 @@ def sendCkptStream (c : TCP.Socket.Client) (st : Mochi.Impl.Fast.FState)
     (c.send docs).block
     for ks in keys do
       (c.send (frame (CkptClone.chunkB.enc (CkptClone.textsFrame st ks) e))).block
+    (c.send files).block
     (c.shutdown).block
   catch _ => pure ()
 
@@ -2665,12 +2671,12 @@ def planFoot (d : Daemon) (f : FootRuntime) (S : FootSnapshot) (rows : Option (L
       | .ok none => pure ()
     let req := prepareFootReq S job.reqB
     -- The publication's valid flat prefix serves land's line reads. Other
-    -- commands keep the framed planner. planTableLandU_sound identifies both
+    -- commands keep the framed planner. planTableLandKeysU_sound identifies both
     -- with the same guarded machine under the existing cache invariants.
     let plan := fun (_ : Unit) => Mochi.Remote.ResolveSidesRd.addB req S.rd
       (Mochi.Remote.ResolveSeen.reads req S.rd
         (Mochi.Remote.ResolveAtomic.guardB req
-          (Mochi.Remote.RdMachine.planTableLandU f.flat f.keys d.prov rows job.now req S)))
+          (Mochi.Remote.RdMachine.planTableLandKeysU f.flat f.keys d.prov rows job.now req S)))
     let found ← if d.child then planIn d plan else pure none
     let result ← match found with
       | some r => pure r
@@ -2717,7 +2723,7 @@ partial def workerFoot (d : Daemon) (f : FootRuntime) (F : FootOps)
     let rows ← rowsFoot d S
     let previous := ((← f.pub.get).map (·.flat)).getD f.flat
     let flat := match S.rd with
-      | .ok D => Mochi.Foot.advanceFlatKeys f.keys D.reads previous
+      | .ok D => Mochi.Foot.advanceFlatParent f.keys D.reads previous
       | .error _ => previous
     f.pub.set (some ⟨S,rows,flat⟩)
     workerFoot d f F k cur
@@ -2726,7 +2732,7 @@ partial def workerFoot (d : Daemon) (f : FootRuntime) (F : FootOps)
     let rows ← rowsFoot d S
     let previous := ((← f.pub.get).map (·.flat)).getD f.flat
     let flat := match S.rd with
-      | .ok D => Mochi.Foot.advanceFlatKeys f.keys D.reads previous
+      | .ok D => Mochi.Foot.advanceFlatParent f.keys D.reads previous
       | .error _ => previous
     f.pub.set (some ⟨S,rows,flat⟩)
     if let some job := cur then job.answer.resolve (renderB job.rt (← repairReply d job p))

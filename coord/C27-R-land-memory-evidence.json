@@ -1,0 +1,509 @@
+{
+  "task": "C27-R-land-memory",
+  "status": "all_gates_passed_ready_to_land",
+  "base": 1180,
+  "owner": "codex-s4p2",
+  "scope": "loaded hot land; retain exact post-state inside one planning attempt",
+  "method": {
+    "private": "Maximum250ms sampled Private_Clean+Private_Dirty, lowerbound on instantaneouspeak",
+    "rss": "VmHWM; childRSS includes shared parentpages",
+    "pool": 1,
+    "curve_cap_mib": 8192,
+    "target_cap_mib": 3222,
+    "replays": "serial immutable copies; no production writes",
+    "timings": "single-run observations on shared host with smaps sampling; not stable latency estimates"
+  },
+  "dataset": {
+    "main": 1180,
+    "original_files": 2432,
+    "new_file_lines": 100,
+    "new_file_approx_kib": 13,
+    "seed_sha256": {
+      "objects": "d801ac8247be1269422d15e98ddd65f1272116c28e04ce50acd9d29dc8571d83",
+      "log": "e925afd9ebb39d70df7dbd4f3eb9188c9033a54b8ac6e54fb000bfca55947b32"
+    },
+    "requests": [
+      {
+        "file": "import-100.request.bin",
+        "kind": "import",
+        "changed_files": 100,
+        "total_files": 2532,
+        "content_bytes": 27480242,
+        "new_content_bytes": 1318000,
+        "request_bytes": 27576129,
+        "sha256": "34bdae8dcead7a459368e943f1ce6d701873557bb6168c1887341774636acc9d"
+      },
+      {
+        "file": "import-500.request.bin",
+        "kind": "import",
+        "changed_files": 500,
+        "total_files": 2932,
+        "content_bytes": 32796242,
+        "new_content_bytes": 6634000,
+        "request_bytes": 32904929,
+        "sha256": "b7b12ade847fa32498202ffa09497ae1e79772b621584afd3c121c8366d08451"
+      },
+      {
+        "file": "import-1223.request.bin",
+        "kind": "import",
+        "changed_files": 1223,
+        "total_files": 3655,
+        "content_bytes": 42427212,
+        "new_content_bytes": 16264970,
+        "request_bytes": 42559258,
+        "sha256": "cc67ed521d1b7c42c6d0af37e492b7d2fcdd910be2d6254f1cacefa3a53b8d2f"
+      },
+      {
+        "file": "import-3000.request.bin",
+        "kind": "import",
+        "changed_files": 3000,
+        "total_files": 5432,
+        "content_bytes": 66221242,
+        "new_content_bytes": 40059000,
+        "request_bytes": 66411929,
+        "sha256": "6f07ef8c78c5497c4b2dd7e170b1872e1dbbdfcb447b93cf2bd92858c3d91ef9"
+      }
+    ],
+    "original_request": "Exact itemsc request/serve arguments unavailable; deterministic representative import"
+  },
+  "before": {
+    "binary": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-land-memory/bin/mochid.control1180",
+    "binary_sha256": "9ea6e66d8a405b12177394ab9b6282512783dc609319078a20174b329f8c5a28",
+    "seed_sha256": {
+      "objects": "d801ac8247be1269422d15e98ddd65f1272116c28e04ce50acd9d29dc8571d83",
+      "log": "e925afd9ebb39d70df7dbd4f3eb9188c9033a54b8ac6e54fb000bfca55947b32"
+    },
+    "rows": [
+      {
+        "output": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-land-memory/final-before8192/100",
+        "cap_mib": 8192,
+        "landed": true,
+        "memory_refusal": false,
+        "store_unchanged": false,
+        "private_peak_is_sampled_lower_bound": true,
+        "child_private_peak_kib": 1462224,
+        "child_rss_hwm_kib": 5820916,
+        "parent_rss_hwm_kib": 5686360,
+        "seconds": 31.70515246782452,
+        "receipt": {
+          "ok": true,
+          "change": 1181,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0
+        },
+        "binary_sha256": "9ea6e66d8a405b12177394ab9b6282512783dc609319078a20174b329f8c5a28",
+        "request_sha256": "34bdae8dcead7a459368e943f1ce6d701873557bb6168c1887341774636acc9d",
+        "final_sha256": {
+          "objects": "506fabb4b0048da7f2f1849fffc07293db5dd10adc58d9f4cb9e6e7c4cc51f31",
+          "log": "f373ed1623ec4860e51b0cc18bc1199ac72b2681e8cf0a4e79109920eaf0896a"
+        },
+        "reply_sha256": "574158d614918c8337483306f7a7cadfd361775a54125e9450011456833a4455",
+        "new_files": 100
+      },
+      {
+        "output": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-land-memory/final-before8192/500",
+        "cap_mib": 8192,
+        "landed": true,
+        "memory_refusal": false,
+        "store_unchanged": false,
+        "private_peak_is_sampled_lower_bound": true,
+        "child_private_peak_kib": 1933296,
+        "child_rss_hwm_kib": 6511844,
+        "parent_rss_hwm_kib": 6120484,
+        "seconds": 64.29398185480386,
+        "receipt": {
+          "ok": true,
+          "change": 1181,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0
+        },
+        "binary_sha256": "9ea6e66d8a405b12177394ab9b6282512783dc609319078a20174b329f8c5a28",
+        "request_sha256": "b7b12ade847fa32498202ffa09497ae1e79772b621584afd3c121c8366d08451",
+        "final_sha256": {
+          "objects": "0f44e3c02ac9fbc975f0f232e0297c4d5245057cc832b2967dd4de3b92ef63e2",
+          "log": "544a980545f4674d630fe962a41b99dfdbb7b7b28e8e8992ff22e9ba57c7540e"
+        },
+        "reply_sha256": "574158d614918c8337483306f7a7cadfd361775a54125e9450011456833a4455",
+        "new_files": 500
+      },
+      {
+        "output": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-land-memory/final-before8192/1223",
+        "cap_mib": 8192,
+        "landed": true,
+        "memory_refusal": false,
+        "store_unchanged": false,
+        "private_peak_is_sampled_lower_bound": true,
+        "child_private_peak_kib": 3301600,
+        "child_rss_hwm_kib": 8055252,
+        "parent_rss_hwm_kib": 7089488,
+        "seconds": 153.01416960265487,
+        "receipt": {
+          "ok": true,
+          "change": 1181,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0
+        },
+        "binary_sha256": "9ea6e66d8a405b12177394ab9b6282512783dc609319078a20174b329f8c5a28",
+        "request_sha256": "cc67ed521d1b7c42c6d0af37e492b7d2fcdd910be2d6254f1cacefa3a53b8d2f",
+        "final_sha256": {
+          "objects": "982e6b6eaa9408c98166324083dbf0c036b66080545ad3389a09d6d371b46382",
+          "log": "edf2c2804a0b87cf5e7419f10e8b54b2b2cb8aed884c44b2ddb2bd1c25f9bdcb"
+        },
+        "reply_sha256": "574158d614918c8337483306f7a7cadfd361775a54125e9450011456833a4455",
+        "new_files": 1223
+      },
+      {
+        "output": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-land-memory/final-before8192/3000",
+        "cap_mib": 8192,
+        "landed": true,
+        "memory_refusal": false,
+        "store_unchanged": false,
+        "private_peak_is_sampled_lower_bound": true,
+        "child_private_peak_kib": 7026512,
+        "child_rss_hwm_kib": 11797712,
+        "parent_rss_hwm_kib": 9373976,
+        "seconds": 327.3344712536782,
+        "receipt": {
+          "ok": true,
+          "change": 1181,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0
+        },
+        "binary_sha256": "9ea6e66d8a405b12177394ab9b6282512783dc609319078a20174b329f8c5a28",
+        "request_sha256": "6f07ef8c78c5497c4b2dd7e170b1872e1dbbdfcb447b93cf2bd92858c3d91ef9",
+        "final_sha256": {
+          "objects": "354f8a8c59fc5bb0e6c83aede7f0d88bbc706aa5adda1cf4470193c54bd695be",
+          "log": "5a8169da7c48915f2e649e38b5c30b4d2301673364e48306072de67a3e0445d5"
+        },
+        "reply_sha256": "574158d614918c8337483306f7a7cadfd361775a54125e9450011456833a4455",
+        "new_files": 3000
+      }
+    ]
+  },
+  "after": {
+    "binary": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-land-memory/bin/mochid.final1180",
+    "binary_sha256": "fbc3a5541c4a53a39622bf1fbf36dcb01e1a7cf10bc796f6c755dc8fa06e4095",
+    "seed_sha256": {
+      "objects": "d801ac8247be1269422d15e98ddd65f1272116c28e04ce50acd9d29dc8571d83",
+      "log": "e925afd9ebb39d70df7dbd4f3eb9188c9033a54b8ac6e54fb000bfca55947b32"
+    },
+    "rows": [
+      {
+        "output": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-land-memory/final-after8192/100",
+        "cap_mib": 8192,
+        "landed": true,
+        "memory_refusal": false,
+        "store_unchanged": false,
+        "private_peak_is_sampled_lower_bound": true,
+        "child_private_peak_kib": 1460708,
+        "child_rss_hwm_kib": 5781752,
+        "parent_rss_hwm_kib": 5657536,
+        "seconds": 30.360836894251406,
+        "receipt": {
+          "ok": true,
+          "change": 1181,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0
+        },
+        "binary_sha256": "fbc3a5541c4a53a39622bf1fbf36dcb01e1a7cf10bc796f6c755dc8fa06e4095",
+        "request_sha256": "34bdae8dcead7a459368e943f1ce6d701873557bb6168c1887341774636acc9d",
+        "final_sha256": {
+          "objects": "506fabb4b0048da7f2f1849fffc07293db5dd10adc58d9f4cb9e6e7c4cc51f31",
+          "log": "f373ed1623ec4860e51b0cc18bc1199ac72b2681e8cf0a4e79109920eaf0896a"
+        },
+        "reply_sha256": "574158d614918c8337483306f7a7cadfd361775a54125e9450011456833a4455",
+        "new_files": 100,
+        "literal_equality": {
+          "reply-0.bin": true,
+          ".mochi/objects": true,
+          ".mochi/log": true
+        }
+      },
+      {
+        "output": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-land-memory/final-after8192/500",
+        "cap_mib": 8192,
+        "landed": true,
+        "memory_refusal": false,
+        "store_unchanged": false,
+        "private_peak_is_sampled_lower_bound": true,
+        "child_private_peak_kib": 1891524,
+        "child_rss_hwm_kib": 6231064,
+        "parent_rss_hwm_kib": 6126472,
+        "seconds": 37.37521602027118,
+        "receipt": {
+          "ok": true,
+          "change": 1181,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0
+        },
+        "binary_sha256": "fbc3a5541c4a53a39622bf1fbf36dcb01e1a7cf10bc796f6c755dc8fa06e4095",
+        "request_sha256": "b7b12ade847fa32498202ffa09497ae1e79772b621584afd3c121c8366d08451",
+        "final_sha256": {
+          "objects": "0f44e3c02ac9fbc975f0f232e0297c4d5245057cc832b2967dd4de3b92ef63e2",
+          "log": "544a980545f4674d630fe962a41b99dfdbb7b7b28e8e8992ff22e9ba57c7540e"
+        },
+        "reply_sha256": "574158d614918c8337483306f7a7cadfd361775a54125e9450011456833a4455",
+        "new_files": 500,
+        "literal_equality": {
+          "reply-0.bin": true,
+          ".mochi/objects": true,
+          ".mochi/log": true
+        }
+      },
+      {
+        "output": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-land-memory/final-after8192/1223",
+        "cap_mib": 8192,
+        "landed": true,
+        "memory_refusal": false,
+        "store_unchanged": false,
+        "private_peak_is_sampled_lower_bound": true,
+        "child_private_peak_kib": 2730716,
+        "child_rss_hwm_kib": 7088540,
+        "parent_rss_hwm_kib": 7084176,
+        "seconds": 54.63126035872847,
+        "receipt": {
+          "ok": true,
+          "change": 1181,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0
+        },
+        "binary_sha256": "fbc3a5541c4a53a39622bf1fbf36dcb01e1a7cf10bc796f6c755dc8fa06e4095",
+        "request_sha256": "cc67ed521d1b7c42c6d0af37e492b7d2fcdd910be2d6254f1cacefa3a53b8d2f",
+        "final_sha256": {
+          "objects": "982e6b6eaa9408c98166324083dbf0c036b66080545ad3389a09d6d371b46382",
+          "log": "edf2c2804a0b87cf5e7419f10e8b54b2b2cb8aed884c44b2ddb2bd1c25f9bdcb"
+        },
+        "reply_sha256": "574158d614918c8337483306f7a7cadfd361775a54125e9450011456833a4455",
+        "new_files": 1223,
+        "literal_equality": {
+          "reply-0.bin": true,
+          ".mochi/objects": true,
+          ".mochi/log": true
+        }
+      },
+      {
+        "output": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-land-memory/final-after8192/3000",
+        "cap_mib": 8192,
+        "landed": true,
+        "memory_refusal": false,
+        "store_unchanged": false,
+        "private_peak_is_sampled_lower_bound": true,
+        "child_private_peak_kib": 4684264,
+        "child_rss_hwm_kib": 9110984,
+        "parent_rss_hwm_kib": 9341056,
+        "seconds": 133.0528505081311,
+        "receipt": {
+          "ok": true,
+          "change": 1181,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0
+        },
+        "binary_sha256": "fbc3a5541c4a53a39622bf1fbf36dcb01e1a7cf10bc796f6c755dc8fa06e4095",
+        "request_sha256": "6f07ef8c78c5497c4b2dd7e170b1872e1dbbdfcb447b93cf2bd92858c3d91ef9",
+        "final_sha256": {
+          "objects": "354f8a8c59fc5bb0e6c83aede7f0d88bbc706aa5adda1cf4470193c54bd695be",
+          "log": "5a8169da7c48915f2e649e38b5c30b4d2301673364e48306072de67a3e0445d5"
+        },
+        "reply_sha256": "574158d614918c8337483306f7a7cadfd361775a54125e9450011456833a4455",
+        "new_files": 3000,
+        "literal_equality": {
+          "reply-0.bin": true,
+          ".mochi/objects": true,
+          ".mochi/log": true
+        }
+      }
+    ]
+  },
+  "strict_target": {
+    "binary": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-land-memory/bin/mochid.final1180",
+    "binary_sha256": "fbc3a5541c4a53a39622bf1fbf36dcb01e1a7cf10bc796f6c755dc8fa06e4095",
+    "seed_sha256": {
+      "objects": "d801ac8247be1269422d15e98ddd65f1272116c28e04ce50acd9d29dc8571d83",
+      "log": "e925afd9ebb39d70df7dbd4f3eb9188c9033a54b8ac6e54fb000bfca55947b32"
+    },
+    "rows": [
+      {
+        "output": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-land-memory/final-target3222/1223",
+        "cap_mib": 3222,
+        "landed": true,
+        "memory_refusal": false,
+        "store_unchanged": false,
+        "private_peak_is_sampled_lower_bound": true,
+        "child_private_peak_kib": 2684972,
+        "child_rss_hwm_kib": 7038648,
+        "parent_rss_hwm_kib": 7094040,
+        "seconds": 87.10155981872231,
+        "receipt": {
+          "ok": true,
+          "change": 1181,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0
+        },
+        "binary_sha256": "fbc3a5541c4a53a39622bf1fbf36dcb01e1a7cf10bc796f6c755dc8fa06e4095",
+        "request_sha256": "cc67ed521d1b7c42c6d0af37e492b7d2fcdd910be2d6254f1cacefa3a53b8d2f",
+        "final_sha256": {
+          "objects": "982e6b6eaa9408c98166324083dbf0c036b66080545ad3389a09d6d371b46382",
+          "log": "edf2c2804a0b87cf5e7419f10e8b54b2b2cb8aed884c44b2ddb2bd1c25f9bdcb"
+        },
+        "reply_sha256": "574158d614918c8337483306f7a7cadfd361775a54125e9450011456833a4455",
+        "new_files": 1223
+      }
+    ]
+  },
+  "strict_target_literal_equality": {
+    "reply-0.bin": true,
+    ".mochi/objects": true,
+    ".mochi/log": true
+  },
+  "source_audit": {
+    "base": 1180,
+    "existing_lean_edits": [
+      {
+        "path": "Mochi/Remote/ReplanPrepared.lean",
+        "old_sha256": "3a9b846c7d305dc706188edace7f2d93b13ce23d9534dc0adf6999ad0ac5fb74",
+        "new_sha256": "89e535354fb709afa6f2e4c7f8cf0aac28d9addf418ad90e7c57544798400e96",
+        "only_added_import": "import Mochi.Remote.LandPostShared"
+      },
+      {
+        "path": "Mochi/Remote/ReplanPreparedU.lean",
+        "old_sha256": "5fe30e3f0bc6009caf3815b286f1f4c2a8247165104c503dedc3362f6e8ef622",
+        "new_sha256": "0e49fc693cd3706b5fb042f2e914da55c7122a7a5def37c06e9a2305d2a94219",
+        "only_added_import": "import Mochi.Remote.LandCheckedShared"
+      }
+    ],
+    "new_modules": [
+      "Mochi/Hot/SnapshotPostShared.lean",
+      "Mochi/Remote/LandCheckedShared.lean",
+      "Mochi/Remote/LandPostShared.lean"
+    ],
+    "existing_definition_bodies_unchanged": true
+  },
+  "proofs": {
+    "new_engine_theorems": 12,
+    "new_assumptions": "none; complete value equalities unconditional",
+    "allowed_axioms": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "axioms_log": [
+      "'Mochi.Impl.Agent.SnapshotPostShared.extend_submit_land' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "'Mochi.Impl.Agent.SnapshotPostShared.finish_spec' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "'Mochi.Impl.Agent.SnapshotPostShared.snapshot_spec' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "'Mochi.Impl.Agent.SnapshotPostShared.landResult_acts' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "'Mochi.Impl.Agent.SnapshotPostShared.landResult_after' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "'Mochi.Remote.LandPostShared.landWith_eq' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "'Mochi.Remote.LandPostShared.landWith_compiler' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "'Mochi.Remote.LandCheckedShared.appendEmpty_eq' depends on axioms: [propext, Quot.sound]",
+      "'Mochi.Remote.LandCheckedShared.withPost_acts' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "'Mochi.Remote.LandCheckedShared.withPost_state' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "'Mochi.Remote.LandCheckedShared.checked_eq' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "'Mochi.Remote.LandCheckedShared.checked_compiler' depends on axioms: [propext, Classical.choice, Quot.sound]"
+    ],
+    "native_comparisons": 3600,
+    "native_case_output": "comparisons 3600; reused 448; fallback 752; mismatches 0"
+  },
+  "gates": {
+    "native_build": true,
+    "default_build": true,
+    "formal": {
+      "theorems_added": [
+        "Mochi.Impl.Agent.SnapshotPostShared.landResult_after",
+        "Mochi.Impl.Agent.SnapshotPostShared.snapshot_spec",
+        "Mochi.Impl.Agent.SnapshotPostShared.landResult_acts",
+        "Mochi.Impl.Agent.SnapshotPostShared.finish_spec",
+        "Mochi.Impl.Agent.SnapshotPostShared.extend_submit_land",
+        "Mochi.Remote.LandCheckedShared.withPost_acts",
+        "Mochi.Remote.LandCheckedShared.checked_compiler",
+        "Mochi.Remote.LandCheckedShared.checked_eq",
+        "Mochi.Remote.LandCheckedShared.appendEmpty_eq",
+        "Mochi.Remote.LandCheckedShared.withPost_state",
+        "Mochi.Remote.LandPostShared.landWith_eq",
+        "Mochi.Remote.LandPostShared.landWith_compiler"
+      ],
+      "theorems": 8760,
+      "statements_changed": [],
+      "spec_defs_changed": [],
+      "spec_defs": 173,
+      "ok": true,
+      "meaning_exact": true,
+      "meaning_changed": [],
+      "approved_changed": []
+    },
+    "runtime_suites": {
+      "normal_remote": true,
+      "normal_retry": true,
+      "normal_limits": true,
+      "normal_daemon_crash": true,
+      "hot_remote": true,
+      "hot_retry": true,
+      "hot_limits": true,
+      "hot_daemon_crash": true
+    },
+    "no_sorry_text": 0,
+    "tcb": {
+      "entries": 86,
+      "files": 104
+    },
+    "board_items": 292,
+    "binary_after_gates_sha256": "fbc3a5541c4a53a39622bf1fbf36dcb01e1a7cf10bc796f6c755dc8fa06e4095"
+  },
+  "limits": {
+    "default_land_cap_mib": 8192,
+    "pool_sizing_estimate_mib": 3222,
+    "policy_changes": false,
+    "remaining_3000": "4.467GiB sampledprivate remains above3222MiB; no claim it fits"
+  },
+  "local_artifacts": ".worker/c27-land-memory",
+  "cove": {
+    "ok": false,
+    "receipt": {
+      "failure": "the landing exceeded the server's memory cap; it was not landed\n(the server kept running)\n"
+    },
+    "child_private_peak_sampled_kib": 3196508,
+    "parent_rss_hwm_kib": 4727840,
+    "store_unchanged": {
+      "objects": true,
+      "log": true
+    },
+    "fixture": {
+      "source": "/data/home/kirancodes/c27s4/cove",
+      "workspace_source": ".worker/c27-scale/cove-baseline/client/ws/stale",
+      "main": 16894,
+      "seed_sha256": {
+        "objects": "0f227d7a3e94678fbb65f64092b2173c85fe06fe2a1345591be9daadcd816fb5",
+        "log": "5f5a6580c547aec826ca5e8465cf887a0541463e8eea434f270f68031c3f7abf"
+      },
+      "original_files": 1271,
+      "new_files": 1223,
+      "total_files": 2494,
+      "content_bytes": 47557081,
+      "request_bytes": 47634295,
+      "request_sha256": "e192fc37f835638ba7ea672fda7dac93d116656f5ff7f028e9c6caa3d7cd7c72",
+      "removed_only_prior_probe_paths": [
+        "c27-scale-small.txt",
+        "c27-scale-big.txt",
+        "c27-scale-refresh.txt"
+      ]
+    },
+    "native_canonical_request_check": "canonical request: 2494 files, 47634295 bytes; base 16894"
+  }
+}

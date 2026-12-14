@@ -264,7 +264,8 @@ def main():
                 index = len(report['requests'])
                 op, ep = f'{index:02d}-{label}.out', f'{index:02d}-{label}.err'
                 row = dict(label=label, kind=kind, out=op, err=ep,
-                           client='legacy-f782' if legacy else 'current')
+                           client='legacy-f782' if legacy else 'current',
+                           expected=expected if command is not None else expected or 200)
                 sampler.reset()
                 timer = time.monotonic()
                 try:

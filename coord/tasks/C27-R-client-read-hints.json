@@ -1,0 +1,19 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-client-read-hints",
+  "title": "Client-ux item6: concise remote hints for valid read commands",
+  "owner": "codex-loaded-reads",
+  "state": "done",
+  "blocked_on": "",
+  "dep": [
+   "C27-R-client-ux"
+  ],
+  "crit": false,
+  "detail": "Lead assigns remaining dogfooding findings in order6,10,3,5, each a separate tested landing. First: blame/history/log -n/show N without --remote explain the needed option, rather than usage or treating N as a path. Keep local log/show PATH/show --at valid. Default explicit hint, no implicit network request. New official workspace p7-client-ux at head1189; all source through Mochi.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "tools/remote/read_hint_test.sh:20cases PASS:8concise hints,4local/errorforms,4explicit localhost remote reads,4checkpoint-clone implicit remote reads. Fails old1185 at missinghint. Integrated1190 clone dispatch through official refresh, preserving its automatic checkpoint reads; native mochi/mochid1209jobs/default614jobs PASS; textscanner0; TCB86/104 PASS. Main routing/diagnostic only; no existing pure definitions, theorem statements or assumptions changed.",
+  "notes": "Continuous notes /tmp/c27-client-ux-NOTES.md. Next items land separately; never Git or byte-copy sources across workspaces."
+ }
+]

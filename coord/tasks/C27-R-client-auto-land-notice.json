@@ -1,0 +1,19 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-client-auto-land-notice",
+  "title": "Client-ux item10: announce conditional automatic merges before new/refresh",
+  "owner": "codex-loaded-reads",
+  "state": "done",
+  "blocked_on": "",
+  "dep": [
+   "C27-R-client-read-hints"
+  ],
+  "crit": false,
+  "detail": "Preflight human stderr for workspace new --base head and refresh explains exact condition: these land a merge change if main has multiple heads, before checkout/refresh. Message runs before local execution or remote request, including inferred remotes. It does not claim every invocation lands. Explicit numeric-base checkout and JSON stay quiet. No permission prompt, extra read round trip, planner/WAL change or proof/spec statement change. Default conditional notice avoids a racy preflight head lookup. Item6 separately landed1191clean.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "tools/remote/auto_land_notice_test.sh PASS:8private multihead fixtures, local/loaded x new/refresh x text/JSON; all merge4 and retain both authors, explicit numeric-base checkout quiet. Fails1191binary at missingadvance notice. Existing read_hint_test20casesPASS; native mochi/defaultbuildPASS; scanner0; TCB86/104PASS. Conditional text is emitted before local agent execution or HTTP request; no planner/protocol/axiom/spec/theorem change.",
+  "notes": "Own notes /tmp/c27-client-ux-NOTES.md. Then item3upgrade+install and item5diff, separate landings."
+ }
+]

@@ -1,0 +1,19 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-resolve-nonempty",
+  "title": "Confirm non-empty Bob content survives gates client-ux resolve/refresh sequence",
+  "owner": "codex-loaded-reads",
+  "state": "done",
+  "blocked_on": "",
+  "dep": [
+   "C27-R-resolve-ux"
+  ],
+  "crit": true,
+  "detail": "Lead follow-up after1176/1181. Official resolve-ux refresh1180->1185, then board-only1186; final refresh confirms head1186. Ran client-ux items7–9 operation order with real non-empty Bob, unchanged between conflicting land and failed resolve: Alice/Bob basehead; Alice2; Bob3conflict; premature resolve rejected5 without effects; refresh retains numbered .2Alice/.3Bob plus exact workspace-3Bob; chooseBob, resolve and refresh preservesBob. New default nonempty regression runs local/loaded/mapped/socket, plain plus binary/nested. Dynamic IDs: F1 single-file, F2 nested, F4 README+a.txt probe (corrects earlier mistaken F2 assumption for README layout). Available notes describe outcomes rather than a complete literal command transcript; executed sequence is explicit in report. No content loss on head, no additional runtime fix needed. Original only-Alice numbered-side observation remains unconfirmed: unchanged1163 two-file probe also retained numberedBob, although its premature resolve wrongly committed. No claim of an exact old item9 reproduction. P6 table already landed1186; no more small-land work byP7.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "coord/C27-R-resolve-nonempty.md and -evidence.json: eight complete suites140checks each=1120checks, mismatches0; Bob bytes626f620a (binary626f6200ff0a), numbered .3/recovery exact; choosingBob survives finalrefresh. Native mochi/mochid1205jobs and default614jobs PASS; no_sorry_text0; TCB86entries104files PASS. No Lean/runtime/spec/theorem/assumption changes. P6 five-pair table at coord/tasks/C27-R-small-1181-handoff.json, landed1186, fullHTTPmedian10.507s/plan9.007s.",
+  "notes": "Own notes /tmp/c27-resolve-nonempty-NOTES.md. Head/old probe logs and all8regression logs hashed in evidence. Source changes carried only through Mochi. No current non-empty content-loss reproduction; report provenance distinction retained."
+ }
+]
