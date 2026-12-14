@@ -3,7 +3,7 @@
   "id": "C27-S4-P0-resident-headroom",
   "group": "C27",
   "owner": "codex-s4p3",
-  "state": "active",
+  "state": "done",
   "dep": [
    "C27-S4-P0-basis-retention"
   ],
@@ -12,6 +12,9 @@
   "blocked_on": "",
   "title": "Cut mapped parent resident memory well below decimal 1 GB without slowing requests",
   "detail": "Lead assigned 2026-12-14: profile actual retained structures and file mappings in on-disk main process; reduce resident live data with new functions proved equal, preserving statements/spec and request speeds. Prior basis-sharing1019 peak960972kB (984035328bytes) leaves only16MB margin; not sufficient for this task. Default: target materially below900000kB on the same11-request Cove mixed-client table, compare quiet before/after, mismatches0. Standard axioms only, no_sorry_text0, unchanged statements and four integration suites, land from current head. Gates retains workspace-new/status; P3 owns representation/shared helpers and parent retention.",
-  "done_when": "Measured sizeable RSS margin below976562kB, request times preserved, canonical Cove mismatches0, usual gates pass, landed from head."
+  "done_when": "Measured sizeable RSS margin below976562kB, request times preserved, canonical Cove mismatches0, usual gates pass, landed from head.",
+  "profile": "Mapped control1018/1025: boot anonymous526556kB +objects283616kB, aftercheckout anonymous594824kB +objects283600kB +text32952kB. Own-process GDB graph walk (fresh cache-prefix copy) finds350952002 reachablebytes:keys113336592,flat12881616,op92929048,anc15819888,snapshot/read closures97769400,text/bootrecord17285448,remaining~1.7MB. Visit order and allocator capacity recorded, not an exact heap allocator census. New RunColumns candidate checks arithmetic runs of1024slots with dense fallback; eleven unconditional equality proofs pass standalone, no extra assumptions. New field-only text/raw closures release boot-only record. Native build and usual gates next; no default change.",
+  "progress": "Complete: checked run columns and field-only boot closures. Columns91982472->29307736bytes; finalcombined1031parent879200kB/900300800bytes;3850canonicalchecks0. Isolatedpairs953408->844128 and903700->816052kB;all11two-runmeans<=0.945x; finalrows<=1.183xcontrol. Refreshed1035 preservingpeers, exactmapped/daemon/disksourcehashesunchanged;1261jobs,fullgatespassagain. EvidenceMD/JSONincoord;loadeddefaultunchanged. Finalrefresh1039retains1036UrouteandCLI;1279jobs/allnewstd/text0/TCB80-98/8integrations+60focusedpassagain. ActualmappedrequestsremainplanTableLand;Uparitytrackedseparately,loadeddefaultkept.",
+  "evidence": "Freshhead1031 candidatef7377c70,1259nativejobs,8361oldtheorems/173Specunchanged exact;11ownnewtheorems standardonly;no_sorry_text0;TCB80/98;8integrations+36refresh+24typed+36020edge0. Matchedparent953408->844128kB(cold),903700->816052kB(reversewarm); all11two-runmeanratios0.359..0.945, allrepeatrowsfaster. Finalcombinedheadparent879200kB/3850canonicalchecks0; all5cohorts3850canonical0each. Columns91982472->29307736bytes native. preparedRunData_eq unconditional; no new premises/TCB; docs and results JSON in coord. Loadeddefault unchanged;gates retainsreads. Fresh1035 native1261,alladdedstd,8integrations+36refresh+24typed0;binary30996e4a andexactunchangedmappedhashesrecorded. Latest1039 frozen2a85f441,allgatespass;measuredf7377c70provenanceexplicit."
  }
 ]

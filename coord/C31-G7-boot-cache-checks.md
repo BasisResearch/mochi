@@ -106,3 +106,49 @@ Patch audit: the client excludes `__pycache__` from its workspace walk, so this
 landing also removes the already tracked generated
 `tools/__pycache__/no_sorry_text.cpython-314.pyc`. Restoring its identical bytes
 does not change that client behavior; its Python source is unchanged.
+
+
+## Recheck after stale import flag L1027
+
+Change 1027 landed without tree conflicts, but read an older DeclSkipVerts
+module while P2's 1026 added its DeclMarks import. Refresh reached head1030
+without conflicts and preserved P6's CompactOnce import and publication code.
+Both cache proof modules and both cache I/O function bodies are byte-identical
+to the copy-tested correction. Source fingerprints are in the evidence JSON.
+
+The merged native build (1,140 jobs), default build, statement check (8,361
+existing theorems / 173 spec definitions, exact meanings), no-sorry text (0),
+TCB (80/98), corruption suite, and remote/retry/crash/limits suites in both
+modes all pass again. The merged binary replays both successful copy cases:
+complete tables, production-prefix reply bytes and headers, independently
+decoded successful replies, and authoritative store hashes still match:
+**mismatches 0**.
+
+Merged head1030 with both peers' changes: Cove boot **68.9 s**, parent CPU
+68.6 s, peak **852,552 KiB = 873,013,248 bytes (833 MiB)**; production prefix32
+boot 43.2 s, CPU 43.1 s, peak 388,572 KiB. These are integration replays, not
+an isolated measurement of P5's validation cost: P6's optimization and the
+host load also changed. Both remain checked builds that run the full original
+builders to validate proposals. The earlier full-prefix794 head1021 baseline
+startup failure remains explicitly recorded; it was not retried as part of
+this post-refresh integration replay.
+
+Exact merged tested binary: `spec/.lake/build/bin/mochid`, SHA-256
+`9a8d1899c9153546c81ac73af4e00065a23171f2d2bfecd43264a2318a022ceb`.
+The initial8ef artifact is frozen at `/tmp/boot-checked-tested-bin/mochid`.
+The comparison script's `--merged` option reproduces the complete integration
+file/response comparison as well as the original pairs.
+
+
+Final stale-import review: resolve1034 closed L1027 but itself read the older
+ReplanReplyFast before peer1033 added OwnSparse. A fresh official head1035
+workspace carried zero edits/removals, and its no-op refresh was clean. Its
+entire Mochid source and both cache proof modules match the fully tested1030
+bytes. The only additional Lean changes are OwnSparse, its ReplanReplyFast
+import, and a nonshipped profiling driver. OwnSparse and ReplanReplyFast kernel
+checks pass (275 jobs); the new equivalence and existing reply proofs depend
+only on the standard three axioms. No cache/boot implementation changed, so
+the fully repeated1030 runtime and copy gates remain the cache evidence. This
+review acknowledges the concurrent planning-only update; it does not claim a
+new full-copy startup measurement. The exact merged copy-tested9a8 artifact is
+also frozen at `/tmp/boot-checked-merged-tested-bin/mochid`.

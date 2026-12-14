@@ -283,6 +283,109 @@ generic.update({
 generic = {'Mochi.Machine.Mread.' + name for name in generic}
 generic.add('Mochi.Compat.string_trim_eq')
 artifact = {'Mochi.Machine.Mread.Artifact.' + name for name in REPORTS}
+line_generic = {
+    'reader_line_instruction_count',
+    'reader_line_fetch_0',
+    'reader_line_fetch_3',
+    'reader_line_fetch_6',
+    'reader_line_fetch_9',
+    'reader_line_fetch_11',
+    'reader_line_fetch_18',
+    'reader_line_fetch_23',
+    'reader_line_fetch_30',
+    'reader_line_fetch_34',
+    'reader_line_fetch_36',
+    'reader_line_fetch_40',
+    'reader_line_fetch_43',
+    'reader_line_fetch_45',
+    'reader_line_fetch_52',
+    'reader_line_fetch_57',
+    'reader_line_fetch_59',
+    'reader_line_fetch_64',
+    'reader_line_fetch_69',
+    'reader_line_fetch_71',
+    'reader_line_fetch_81',
+    'reader_line_fetch_84',
+    'reader_line_fetch_86',
+    'reader_line_fetch_89',
+    'reader_line_fetch_93',
+    'reader_line_fetch_103',
+    'reader_line_fetch_106',
+    'reader_line_fetch_108',
+    'reader_line_fetch_110',
+    'reader_line_fetch_113',
+    'reader_line_fetch_116',
+    'reader_line_fetch_118',
+    'reader_line_fetch_119',
+    'reader_line_fetch_128',
+    'reader_line_fetch_135',
+    'reader_line_fetch_139',
+    'reader_line_fetch_141',
+    'reader_line_fetch_149',
+    'reader_line_fetch_153',
+    'reader_line_fetch_156',
+    'reader_line_fetch_158',
+    'reader_line_fetch_161',
+    'reader_line_fetch_168',
+    'reader_line_fetch_173',
+    'reader_line_fetch_175',
+    'reader_line_fetch_176',
+    'reader_line_fetch_184',
+    'reader_line_fetch_189',
+    'reader_line_compare_exec',
+    'reader_line_compare_return_exec',
+    'reader_line_store_end_exec',
+    'reader_line_store_start_exec',
+    'reader_line_store_zero_exec',
+    'reader_line_call_52_exec',
+    'reader_line_call_168_exec',
+    'reader_line_call_189_exec',
+    'reader_line_global_23_exec',
+    'reader_line_global_45_exec',
+    'reader_line_global_128_exec',
+    'reader_line_global_161_exec',
+    'reader_line_finish_exec',
+    'reader_line_entry_exec',
+    'reader_line_end_short_exec',
+    'reader_line_end_capacity_exec',
+    'reader_line_valid_spec',
+    'reader_line_damaged_spec',
+    'reader_line_zero_offset_exec',
+    'reader_line_end_zero_exec',
+    'reader_line_word_offset_exec',
+    'reader_line_jump_57_exec',
+    'reader_line_jump_173_exec',
+    'reader_line_jump_184_exec',
+    'reader_line_end_index_address',
+    'reader_line_start_index_address',
+    'reader_line_end_index_exec',
+    'reader_line_start_index_exec',
+    'reader_line_scaled_address',
+    'reader_line_end_offset_exec',
+    'reader_line_start_short_exec',
+    'reader_line_start_capacity_exec',
+    'reader_line_end_index_nat',
+    'reader_line_start_index_nat',
+    'reader_line_caller_bound',
+    'reader_line_word_52_exec',
+    'reader_line_word_168_exec',
+    'reader_line_end_read_exec',
+    'reader_line_start_read_exec',
+    'reader_line_return_of_word',
+    'reader_line_read_memory_frame',
+    'reader_line_end_finish_exec',
+    'reader_line_cell_bound',
+    'reader_line_cell_read_value',
+    'reader_line_end_prepare_exec',
+    'reader_line_zero_exec',
+    'reader_line_zero_refines_exec',
+    'reader_line_start_entry_exec',
+    'reader_line_spill_readable',
+    'reader_line_nonzero_exec',
+    'reader_line_nonzero_refines_exec',
+    'reader_line_refines_exec',
+}
+generic.update("Mochi.Machine.Mread." + name for name in line_generic)
 for path, expected in [(out / 'axioms.log', generic), (out / 'elf.log', artifact)]:
     text = path.read_text()
     reports = re.findall(
@@ -297,7 +400,7 @@ for path, expected in [(out / 'axioms.log', generic), (out / 'elf.log', artifact
     print(f'Reader standard-axiom audit passed ({len(reports)} reports in {path.name})')
 PY
 
-for invocation in 'word rd_u64.part.0.isra.0' 'cell cell.part.0' 'memcpy memcpy' 'memset memset' 'rows rows' 'need_count need_count' 'parse parse_u64.part.0'; do
+for invocation in 'word rd_u64.part.0.isra.0' 'cell cell.part.0' 'memcpy memcpy' 'memset memset' 'rows rows' 'need_count need_count' 'parse parse_u64.part.0' 'line line_of'; do
   read -r stem symbol <<< "$invocation"
   python3 "$repo/tools/check_elf_symbol_bytes.py" "$out/mread.elf" "$symbol" \
     "$out/mread-$stem.bin" --objdump-json "$out/$stem.json"
@@ -312,7 +415,7 @@ out = Path(sys.argv[1])
 sys.path.insert(0, sys.argv[2])
 from kraken_elf_certificate import search_hints
 
-for stem in ['word', 'cell', 'memcpy', 'memset', 'rows', 'need_count', 'parse']:
+for stem in ['word', 'cell', 'memcpy', 'memset', 'rows', 'need_count', 'parse', 'line']:
     changed = bytearray((out / f'mread-{stem}.bin').read_bytes())
     changed[-1] ^= 1
     (out / f'{stem}-changed.bin').write_bytes(changed)
@@ -436,6 +539,39 @@ for pc in [10, 22, 60, 79, 87]:
     rows = json.loads(json.dumps(original))
     next(row for row in rows if row['pc'] == pc)['target'] += 1
     (out / f'parse-target-{pc}.json').write_text(json.dumps(rows) + '\n')
+original = json.loads((out / 'line.json').read_text())
+for field, pc, before, after in [
+    ('index-argument', 0, '%rcx', '%rdx'),
+    ('start-argument', 3, '%r8', '%r9'),
+    ('zero-output', 11, '%rsi', '%rdi'),
+    ('zero-offset', 18, '$0x10', '$0x18'),
+    ('size-global', 23, '0x2047ea', '0x2047eb'),
+    ('short-limit', 30, '$0x7', '$0x6'),
+    ('end-capacity', 36, '$0x8', '$0x10'),
+    ('end-payload-global', 45, '0x2047cc', '0x2047cd'),
+    ('start-index', 64, '-0x5', '-0x4'),
+    ('start-limit', 71, '0x1ffffffffffffffd', '0x1ffffffffffffffc'),
+    ('start-output', 86, '%r8', '%r9'),
+    ('end-index', 89, ',4)', ',2)'),
+    ('end-limit', 93, '0x1ffffffffffffffd', '0x1ffffffffffffffc'),
+    ('end-output', 110, '%rdx', '%rcx'),
+    ('order-source', 113, '%r8', '%r9'),
+    ('start-size-global', 128, '0x204781', '0x204782'),
+    ('start-offset', 141, '0x10', '0x18'),
+    ('start-capacity', 149, '$0x8', '$0x10'),
+    ('start-payload-global', 161, '0x204758', '0x204759'),
+    ('end-offset', 176, '0x10', '0x18'),
+]:
+    rows = json.loads(json.dumps(original))
+    row = next(row for row in rows if row['pc'] == pc)
+    if before not in row['text']:
+        raise SystemExit(f'line interval mutation missed {field}')
+    row['text'] = row['text'].replace(before, after)
+    (out / f'line-{field}.json').write_text(json.dumps(rows) + '\n')
+for pc in [9, 34, 43, 52, 57, 84, 106, 116, 139, 156, 168, 173, 184, 189]:
+    rows = json.loads(json.dumps(original))
+    next(row for row in rows if row['pc'] == pc)['target'] += 1
+    (out / f'line-target-{pc}.json').write_text(json.dumps(rows) + '\n')
 image = bytearray((out / 'mread.elf').read_bytes())
 hints, _ = search_hints(image, {'memcpy'})
 image[hints['memcpy']['placement'][0] + 35] ^= 1
@@ -456,8 +592,12 @@ image = bytearray((out / 'mread.elf').read_bytes())
 hints, _ = search_hints(image, {'parse_u64.part.0'})
 image[hints['parse_u64.part.0']['placement'][0] + 52] ^= 1
 (out / 'mread-parse-changed.elf').write_bytes(image)
+image = bytearray((out / 'mread.elf').read_bytes())
+hints, _ = search_hints(image, {'line_of'})
+image[hints['line_of']['placement'][0] + 68] ^= 1
+(out / 'mread-line-changed.elf').write_bytes(image)
 PY
-for invocation in 'word rd_u64.part.0.isra.0' 'cell cell.part.0' 'memcpy memcpy' 'memset memset' 'rows rows' 'need_count need_count' 'parse parse_u64.part.0'; do
+for invocation in 'word rd_u64.part.0.isra.0' 'cell cell.part.0' 'memcpy memcpy' 'memset memset' 'rows rows' 'need_count need_count' 'parse parse_u64.part.0' 'line line_of'; do
   read -r stem symbol <<< "$invocation"
   if python3 "$repo/tools/check_elf_symbol_bytes.py" "$out/mread.elf" "$symbol" \
       "$out/$stem-changed.bin" > "$out/negative-byte.log" 2>&1; then
@@ -516,6 +656,17 @@ for field in input test reciprocal byte-extension word-extension multiply quotie
     exit 1
   fi
 done
+for field in index-argument start-argument zero-output zero-offset size-global short-limit \
+    end-capacity end-payload-global start-index start-limit start-output end-index end-limit \
+    end-output order-source start-size-global start-offset start-capacity start-payload-global end-offset \
+    target-9 target-34 target-43 target-52 target-57 target-84 target-106 target-116 \
+    target-139 target-156 target-168 target-173 target-184 target-189; do
+  if nice "$lake" env lean --run CrossCheck.lean mread_line \
+      "$out/line-$field.json" > "$out/negative-line.log" 2>&1; then
+    echo "changed reader line interval $field was accepted" >&2
+    exit 1
+  fi
+done
 python3 "$repo/tools/kraken_mread_certificate.py" "$out/mread-changed.elf" \
   "$out/ReaderMutantCertificate.lean"
 if nice "$lake" env lean "$out/ReaderMutantCertificate.lean" > "$out/negative-elf.log" 2>&1; then
@@ -544,6 +695,12 @@ python3 "$repo/tools/kraken_mread_certificate.py" "$out/mread-parse-changed.elf"
   "$out/ReaderParseMutantCertificate.lean"
 if nice "$lake" env lean "$out/ReaderParseMutantCertificate.lean" > "$out/negative-parse-elf.log" 2>&1; then
   echo 'changed whole-ELF reader decimal parser code was accepted' >&2
+  exit 1
+fi
+python3 "$repo/tools/kraken_mread_certificate.py" "$out/mread-line-changed.elf" \
+  "$out/ReaderLineMutantCertificate.lean"
+if nice "$lake" env lean "$out/ReaderLineMutantCertificate.lean" > "$out/negative-line-elf.log" 2>&1; then
+  echo 'changed whole-ELF reader line interval code was accepted' >&2
   exit 1
 fi
 echo 'Reader proofs, standard-axiom audits, ELF bytes, objdump ASTs and negative checks passed'

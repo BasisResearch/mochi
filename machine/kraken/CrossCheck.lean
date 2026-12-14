@@ -51,6 +51,7 @@ import MochiMread.MemcpyCode
 import MochiMread.FillScalar
 import MochiMread.ReaderEngine
 import MochiMread.ParseCode
+import MochiMread.LineCode
 import MochiMread.NeedCountCode
 open Lean Mochi.Machine.Mmap Encoding
 
@@ -417,6 +418,7 @@ def main (args : List String) : IO Unit := do
     | "mread_memset" => pure Mochi.Machine.Mread.readerMemsetBytes
     | "mread_need_count" => pure Mochi.Machine.Mread.readerNeedCountBytes
     | "mread_parse" => pure Mochi.Machine.Mread.readerParseBytes
+    | "mread_line" => pure Mochi.Machine.Mread.readerLineBytes
     | "mread_rows" => pure Mochi.Machine.Mread.readerRowsBytes
     | "error_path" => pure errorPathBytes
     | "no_memory_args" => pure noMemoryArgsBytes
@@ -593,7 +595,7 @@ def main (args : List String) : IO Unit := do
     let mutants ← IO.ofExcept (checkParserRows bytes rows)
     IO.println s!"{symbol}: {rows.size} objdump boundaries, ASTs and branch targets agree; {mutants} changed branch conditions rejected"
     return
-  if symbol == "mread_rows" || symbol == "mread_need_count" then
+  if symbol == "mread_rows" || symbol == "mread_need_count" || symbol == "mread_line" then
     let mutants ← IO.ofExcept (checkReaderRows bytes rows)
     IO.println s!"{symbol}: {rows.size} objdump boundaries, instruction ASTs, and branch targets agree; {mutants} changed branch conditions rejected"
     return

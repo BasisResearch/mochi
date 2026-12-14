@@ -2,6 +2,7 @@ import Mochi.Hot.DeclSkipVerts
 import Mochi.Hot.DeclSkip
 import Mochi.Hot.ReplanAlign
 import Mochi.Hot.ResolveOwnS
+import Mochi.Hot.OwnSparse
 
 namespace Mochi.Impl.Agent.ReplanReplyFast
 open Mochi Mochi.Impl Mochi.Impl.Cli Mochi.Impl.Fast Mochi.Forge Mochi.Forge.Json

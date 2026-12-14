@@ -1,17 +1,8 @@
 {
   "base": 1021,
   "purpose": "runtime canonical validation of boot cache proposals",
-  "new_binary": "/home/kirancodes/Documents/code/mochi-ws/ws/boot-checked-p5/spec/.lake/build/bin/mochid",
+  "new_binary": "/tmp/boot-checked-tested-bin/mochid",
   "old_binary": "/tmp/boot-checked-base1021/spec/.lake/build/bin/mochid",
-  "source_sha256": {
-    "spec/Mochid.lean": "5ddbecf03b7d030ce17449cadcb15db3a58acffa6098837e4a0ebe7f2e3338bc",
-    "spec/Mochi/Disk/BootCache.lean": "c265095cce40b2d0a7d90818ef8cc8811ca541268007ac3d70b93619a3071451",
-    "spec/Mochi/Disk/BootTexts.lean": "6732b5dfe002aafb81f388a56deedf385fd6681c99499b74229a41e9e456292f",
-    "tools/foot_reuse_test.sh": "7c8b9d0ef22e11e42445b41811c42ebb644f34911c5f6b7c1a17be17b031fca1",
-    "tools/diag/c31-boot-reuse/forge-cache.lean": "59ce9563747480671d6fd030db402b49772b00c8a60f750c6678bda6f427c848",
-    "tools/diag/c31-boot-reuse/run.py": "c245ba644cbe96d3a26e5dcc113c9fe45dd1fdf954d0eb6d3f8addd8f61b67ae",
-    "tools/diag/c31-boot-reuse/check-checked.py": "019380c3b6bf4244b197f6574805dd0a1ea03d02af7f32fbf8161251474ff1be"
-  },
   "gates": {
     "statements": {
       "theorems_added": [
@@ -646,5 +637,398 @@
     "corrected_run_started": false,
     "limitation": "Full prefix794 startup is unpassed even for the head1021 baseline. Only prefix32 production replies and full Cove comparisons passed."
   },
-  "sampling": "One warm sample per binary per input. Production order A,B; Cove order B,A. Shared host load varied widely. CPU time and load averages retained; no controlled production-latency claim."
+  "sampling": "One warm sample per binary per input. Production order A,B; Cove order B,A. Shared host load varied widely. CPU time and load averages retained; no controlled production-latency claim.",
+  "initial_source_sha256": {
+    "spec/Mochid.lean": "5ddbecf03b7d030ce17449cadcb15db3a58acffa6098837e4a0ebe7f2e3338bc",
+    "spec/Mochi/Disk/BootCache.lean": "c265095cce40b2d0a7d90818ef8cc8811ca541268007ac3d70b93619a3071451",
+    "spec/Mochi/Disk/BootTexts.lean": "6732b5dfe002aafb81f388a56deedf385fd6681c99499b74229a41e9e456292f",
+    "tools/foot_reuse_test.sh": "7c8b9d0ef22e11e42445b41811c42ebb644f34911c5f6b7c1a17be17b031fca1",
+    "tools/diag/c31-boot-reuse/forge-cache.lean": "59ce9563747480671d6fd030db402b49772b00c8a60f750c6678bda6f427c848",
+    "tools/diag/c31-boot-reuse/run.py": "c245ba644cbe96d3a26e5dcc113c9fe45dd1fdf954d0eb6d3f8addd8f61b67ae",
+    "tools/diag/c31-boot-reuse/check-checked.py": "019380c3b6bf4244b197f6574805dd0a1ea03d02af7f32fbf8161251474ff1be"
+  },
+  "new_binary_at_initial_execution": "/home/kirancodes/Documents/code/mochi-ws/ws/boot-checked-p5/spec/.lake/build/bin/mochid",
+  "merged1030": {
+    "source_sha256": {
+      "spec/Mochid.lean": "7fb6c27031dc3822089c143d357c9152c95bfc2894042e1a3aa14b55d4636823",
+      "spec/Mochi/Disk/BootCache.lean": "c265095cce40b2d0a7d90818ef8cc8811ca541268007ac3d70b93619a3071451",
+      "spec/Mochi/Disk/BootTexts.lean": "6732b5dfe002aafb81f388a56deedf385fd6681c99499b74229a41e9e456292f",
+      "tools/foot_reuse_test.sh": "7c8b9d0ef22e11e42445b41811c42ebb644f34911c5f6b7c1a17be17b031fca1",
+      "tools/diag/c31-boot-reuse/forge-cache.lean": "59ce9563747480671d6fd030db402b49772b00c8a60f750c6678bda6f427c848",
+      "tools/diag/c31-boot-reuse/run.py": "c245ba644cbe96d3a26e5dcc113c9fe45dd1fdf954d0eb6d3f8addd8f61b67ae",
+      "tools/diag/c31-boot-reuse/check-checked.py": "7a53e36b5aa2a5bda2ced13a32710349a63014de3f270c85bdc7de50698118f3"
+    },
+    "unchanged_cache_function_bodies": {
+      "footprintIndex": "27ddd2b7ad7e4f5b00d9f814a680f15aff356e024836746936c0392b020ccec1",
+      "prepareFootTexts": "09a4a0fa7ebee2c9802991ed307eaafeca13db942bd415a70bb0d79fed77ec06"
+    },
+    "binary": "/home/kirancodes/Documents/code/mochi-ws/ws/boot-checked-p5/spec/.lake/build/bin/mochid",
+    "binary_sha256": "9a8d1899c9153546c81ac73af4e00065a23171f2d2bfecd43264a2318a022ceb",
+    "native_build_jobs": 1140,
+    "default_build_log_tail": "Build completed successfully (527 jobs).",
+    "statement_gate": {
+      "theorems_added": [
+        "Mochi.Disk.checkedMemo_eq",
+        "Mochi.Disk.checkedLocsIx_eq",
+        "Mochi.Disk.checkedMemo_hit",
+        "Mochi.Disk.checkedTextIndex_eq",
+        "Mochi.Foot.compactDiskData_eq_once",
+        "Mochi.Foot.compactDiskDataOnce_eq",
+        "Mochi.Impl.Agent.DeclMarks.stmt_path_eq",
+        "Mochi.Impl.Agent.DeclMarks.lookup_eq",
+        "Mochi.Impl.Agent.DeclMarks.row_path",
+        "Mochi.Impl.Agent.DeclMarks.row_read",
+        "Mochi.Impl.Agent.DeclMarks.decls_eq",
+        "Mochi.Impl.Agent.DeclMarks.reads_eq_marks",
+        "Mochi.Impl.Agent.DeclMarks.marks_contains",
+        "Mochi.Impl.Agent.DeclMarks.stmt_eq",
+        "Mochi.Impl.Agent.DeclMarks.row_decls",
+        "Mochi.Impl.Agent.DeclMarks.reads_eq"
+      ],
+      "theorems": 8361,
+      "statements_changed": [],
+      "spec_defs_changed": [],
+      "spec_defs": 173,
+      "ok": true,
+      "meaning_exact": true,
+      "meaning_changed": [],
+      "approved_changed": []
+    },
+    "no_sorry_text": 0,
+    "tcb": "80 entries / 98 files",
+    "runtime_gates": "reuse including resealed semantic corruption; remote/retry/crash/limits in both modes all PASS",
+    "copy_replay": {
+      "prefix32": {
+        "binary": "/home/kirancodes/Documents/code/mochi-ws/ws/boot-checked-p5/spec/.lake/build/bin/mochid",
+        "sha256": "9a8d1899c9153546c81ac73af4e00065a23171f2d2bfecd43264a2318a022ceb",
+        "mode": "mapped",
+        "store_sha256": {
+          "objects": "8db3346e21509350a47c70f63740cc8d36926edda90e16bba4877f0f00915648",
+          "log": "1de113fcf22db3e8037e4f5cd4e344a66cae0cb38a7744ef5fce6bc53189b7c2"
+        },
+        "phases": [
+          {
+            "elapsed_s": 0.515,
+            "line": "mochid: footprint phase checked arrays: rss_kB=364144 peak_kB=364144"
+          },
+          {
+            "elapsed_s": 0.818,
+            "line": "mochid: footprint phase stamp checked: rss_kB=382672 peak_kB=382672"
+          },
+          {
+            "elapsed_s": 8.289,
+            "line": "mochid: footprint phase after scan: rss_kB=337816 peak_kB=388572"
+          },
+          {
+            "elapsed_s": 14.523,
+            "line": "mochid: footprint index: kept locator/index, exact canonical validation passed"
+          },
+          {
+            "elapsed_s": 14.523,
+            "line": "mochid: footprint phase extended over the tail: rss_kB=204272 peak_kB=388572"
+          },
+          {
+            "elapsed_s": 14.523,
+            "line": "mochid: footprint tables: kept the stamped base of 32 change(s), 0 in the delta"
+          },
+          {
+            "elapsed_s": 14.523,
+            "line": "mochid: footprint phase prepared tables: rss_kB=204336 peak_kB=388572"
+          },
+          {
+            "elapsed_s": 15.097,
+            "line": "mochid: footprint text index: kept, exact canonical validation passed; 112294 texts"
+          },
+          {
+            "elapsed_s": 15.097,
+            "line": "mochid: footprint phase prepared text index: rss_kB=234524 peak_kB=388572"
+          },
+          {
+            "elapsed_s": 15.097,
+            "line": "mochid: footprint phase constructed reader: rss_kB=234524 peak_kB=388572"
+          },
+          {
+            "elapsed_s": 17.609,
+            "line": "mochid: footprint metadata main=32 headIs=none textIndex=true opCache=116043 keyChanges=32"
+          },
+          {
+            "elapsed_s": 17.609,
+            "line": "mochid: footprint phase metadata: rss_kB=74160 peak_kB=388572"
+          },
+          {
+            "elapsed_s": 17.609,
+            "line": "mochid: footprint phase daemon record: rss_kB=74224 peak_kB=388572"
+          },
+          {
+            "elapsed_s": 17.609,
+            "line": "mochid: footprint phase runtime: rss_kB=74224 peak_kB=388572"
+          },
+          {
+            "elapsed_s": 17.609,
+            "line": "mochid: footprint phase machine: rss_kB=74224 peak_kB=388572"
+          },
+          {
+            "elapsed_s": 43.247,
+            "line": "mochid: footprint phase first publish: rss_kB=75384 peak_kB=388572"
+          },
+          {
+            "elapsed_s": 43.247,
+            "line": "mochid: ready on 127.0.0.1:36885 (footprint; boot 43240 ms; parent 73 MB; pool 2; commit serial)"
+          }
+        ],
+        "queries": {
+          "clone": {
+            "bytes": 126752193,
+            "sha256": "07301acb0d685cc44717153b9f138a0aaac1546df95e65de7b45e16926c33b6b",
+            "http": 200,
+            "headers": [
+              [
+                "Content-Type",
+                "application/octet-stream"
+              ],
+              [
+                "Content-Length",
+                "126752193"
+              ],
+              [
+                "Cache-Control",
+                "no-store"
+              ],
+              [
+                "Connection",
+                "close"
+              ]
+            ]
+          },
+          "current-prefix-pull": {
+            "bytes": 1733,
+            "sha256": "18143fca9081e68b6e222fa81fa6704e4583e5c0cf57d929d11adad0d5508d6e",
+            "http": 200,
+            "headers": [
+              [
+                "Content-Type",
+                "application/octet-stream"
+              ],
+              [
+                "Content-Length",
+                "1733"
+              ],
+              [
+                "Cache-Control",
+                "no-store"
+              ],
+              [
+                "Connection",
+                "close"
+              ]
+            ]
+          },
+          "divergent-pull": {
+            "bytes": 101,
+            "sha256": "784d4d8b7410f7d60b46b14a83c38429a766ea945326a1259a02d345843b9ec6",
+            "http": 200,
+            "headers": [
+              [
+                "Content-Type",
+                "application/octet-stream"
+              ],
+              [
+                "Content-Length",
+                "101"
+              ],
+              [
+                "Cache-Control",
+                "no-store"
+              ],
+              [
+                "Connection",
+                "close"
+              ]
+            ]
+          }
+        },
+        "in_process": true,
+        "start_loadavg": [
+          "5.33",
+          "7.65",
+          "20.48"
+        ],
+        "boot_ready_s": 43.24676453601569,
+        "ready_loadavg": [
+          "5.06",
+          "7.29",
+          "19.75"
+        ],
+        "boot_cpu_s": 43.09,
+        "ready_kib": {
+          "VmHWM": 388572,
+          "VmRSS": 75480,
+          "RssAnon": 56852,
+          "RssFile": 18628
+        },
+        "ok": true,
+        "elapsed_s": 57.08319481275976,
+        "after_sha256": {
+          "objects": "8db3346e21509350a47c70f63740cc8d36926edda90e16bba4877f0f00915648",
+          "log": "1de113fcf22db3e8037e4f5cd4e344a66cae0cb38a7744ef5fce6bc53189b7c2"
+        },
+        "store_unchanged": true
+      },
+      "cove": {
+        "binary": "/home/kirancodes/Documents/code/mochi-ws/ws/boot-checked-p5/spec/.lake/build/bin/mochid",
+        "sha256": "9a8d1899c9153546c81ac73af4e00065a23171f2d2bfecd43264a2318a022ceb",
+        "mode": "mapped",
+        "store_sha256": {
+          "objects": "0f227d7a3e94678fbb65f64092b2173c85fe06fe2a1345591be9daadcd816fb5",
+          "log": "5f5a6580c547aec826ca5e8465cf887a0541463e8eea434f270f68031c3f7abf"
+        },
+        "phases": [
+          {
+            "elapsed_s": 0.878,
+            "line": "mochid: footprint phase checked arrays: rss_kB=700172 peak_kB=700172"
+          },
+          {
+            "elapsed_s": 1.453,
+            "line": "mochid: footprint phase stamp checked: rss_kB=307612 peak_kB=716688"
+          },
+          {
+            "elapsed_s": 23.03,
+            "line": "mochid: footprint phase after scan: rss_kB=679968 peak_kB=729736"
+          },
+          {
+            "elapsed_s": 40.457,
+            "line": "mochid: footprint index: kept locator/index, exact canonical validation passed"
+          },
+          {
+            "elapsed_s": 40.488,
+            "line": "mochid: footprint phase extended over the tail: rss_kB=404876 peak_kB=729736"
+          },
+          {
+            "elapsed_s": 40.488,
+            "line": "mochid: footprint tables: kept the stamped base of 16894 change(s), 0 in the delta"
+          },
+          {
+            "elapsed_s": 40.488,
+            "line": "mochid: footprint phase prepared tables: rss_kB=405064 peak_kB=729736"
+          },
+          {
+            "elapsed_s": 42.607,
+            "line": "mochid: footprint text index 4000/16894 changes; 708152 texts"
+          },
+          {
+            "elapsed_s": 43.878,
+            "line": "mochid: footprint text index 8000/16894 changes; 1292457 texts"
+          },
+          {
+            "elapsed_s": 44.695,
+            "line": "mochid: footprint text index 12000/16894 changes; 1691996 texts"
+          },
+          {
+            "elapsed_s": 45.693,
+            "line": "mochid: footprint text index 16000/16894 changes; 2143546 texts"
+          },
+          {
+            "elapsed_s": 46.571,
+            "line": "mochid: footprint text index: kept, exact canonical validation passed; 2293393 texts"
+          },
+          {
+            "elapsed_s": 46.571,
+            "line": "mochid: footprint phase prepared text index: rss_kB=788876 peak_kB=788876"
+          },
+          {
+            "elapsed_s": 46.571,
+            "line": "mochid: footprint phase constructed reader: rss_kB=788876 peak_kB=788876"
+          },
+          {
+            "elapsed_s": 64.576,
+            "line": "mochid: footprint metadata main=16894 headIs=some 16894 textIndex=true opCache=3832600 keyChanges=16894"
+          },
+          {
+            "elapsed_s": 64.576,
+            "line": "mochid: footprint phase metadata: rss_kB=732212 peak_kB=788032"
+          },
+          {
+            "elapsed_s": 64.576,
+            "line": "mochid: footprint phase daemon record: rss_kB=732276 peak_kB=788032"
+          },
+          {
+            "elapsed_s": 64.576,
+            "line": "mochid: footprint phase runtime: rss_kB=732276 peak_kB=788032"
+          },
+          {
+            "elapsed_s": 64.576,
+            "line": "mochid: footprint phase machine: rss_kB=732276 peak_kB=788032"
+          },
+          {
+            "elapsed_s": 68.931,
+            "line": "mochid: footprint phase first publish: rss_kB=747188 peak_kB=852552"
+          },
+          {
+            "elapsed_s": 68.931,
+            "line": "mochid: ready on 127.0.0.1:58445 (footprint; boot 68916 ms; parent 729 MB; pool 2; commit serial)"
+          }
+        ],
+        "queries": {},
+        "in_process": false,
+        "start_loadavg": [
+          "5.05",
+          "7.21",
+          "19.59"
+        ],
+        "boot_ready_s": 68.93076620483771,
+        "ready_loadavg": [
+          "6.46",
+          "7.23",
+          "18.70"
+        ],
+        "boot_cpu_s": 68.62,
+        "ready_kib": {
+          "VmHWM": 852552,
+          "VmRSS": 747300,
+          "RssAnon": 453080,
+          "RssFile": 294220
+        },
+        "ok": true,
+        "elapsed_s": 68.93253279384226,
+        "after_sha256": {
+          "objects": "0f227d7a3e94678fbb65f64092b2173c85fe06fe2a1345591be9daadcd816fb5",
+          "log": "5f5a6580c547aec826ca5e8465cf887a0541463e8eea434f270f68031c3f7abf"
+        },
+        "store_unchanged": true
+      }
+    },
+    "mismatches": 0,
+    "preserved_peers": [
+      "Mochi.Foot.CompactOnce (P6)",
+      "Mochi.Hot.DeclMarks import (P2)"
+    ]
+  },
+  "stale_import_closure": {
+    "initial_landing": 1027,
+    "initial_flag": "L1027: peer1026 DeclSkipVerts import",
+    "rechecked_resolve": 1034,
+    "next_flag": "L1034: peer1033 ReplanReplyFast import",
+    "fresh_workspace": "boot-checked-p5-final",
+    "fresh_base": 1035,
+    "carried_changes": 0,
+    "fresh_refresh": {
+      "ok": true,
+      "workspace": "boot-checked-p5-final",
+      "from": 1035,
+      "base": 1035,
+      "changed": [],
+      "also_changed": [],
+      "open": [],
+      "conflicted": [],
+      "exit": 0
+    },
+    "lean_delta_from_fully_tested1030": [
+      "Mochi/Hot/OwnSparse.lean added",
+      "Mochi/Hot/ReplanReplyFast.lean only adds OwnSparse import",
+      "SmallLandProfile.lean nonshipped driver changes"
+    ],
+    "kernel_check": "OwnSparse and ReplanReplyFast built successfully (275 jobs); indexed_eq, ownCheap_eq_sparse, reply_eq/reply_sound only propext/Classical.choice/Quot.sound",
+    "cache_proof_modules_and_entire_Mochid_source": "byte-identical to fully tested1030; no cache/boot implementation changes",
+    "tested_merged_artifact_frozen": "/tmp/boot-checked-merged-tested-bin/mochid"
+  }
 }

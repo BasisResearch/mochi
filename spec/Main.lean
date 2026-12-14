@@ -11,6 +11,7 @@ import Mochi.Forge.PrepP
 import Mochi.Disk.MirrorCli
 import Mochi.Forge.CliText
 import Mochi.Impl.Agent.ResolveReads
+import Mochi.Impl.Agent.RunAU
 import Mochi.Remote.HeadCkS
 import Mochi.Impl.Fast.CkptB
 import Mochi.Crash.Cli
@@ -648,7 +649,7 @@ directory (`ACmd.dir?`) if it exists, reads its `.mochi/base` and `.mochi/reads`
 (empty if absent) and the clock; the core decides everything else. -/
 def agent (cmd : Mochi.Impl.Agent.ACmd) : IO UInt32 := do
   let inp' ← agentInput cmd
-  runStore (fun co cl => let (b, m) := Mochi.Crash.batchOf (Mochi.Impl.Agent.runARW cmd inp' co cl); (b, m, []))
+  runStore (fun co cl => let (b, m) := Mochi.Crash.batchOf (Mochi.Impl.Agent.runARWU cmd inp' co cl); (b, m, []))
 
 /-! ## Remote commands (C18)
 
@@ -1134,7 +1135,7 @@ def statusText (url? : Option String) (ws : String) : IO String := do
       let inp ← agentInput cmd
       let co ← readArr objFile
       let cl ← readArr logFile
-      pure (Mochi.Impl.Agent.runARW cmd inp co.toList cl.toList)
+      pure (Mochi.Impl.Agent.runARWU cmd inp co.toList cl.toList)
   return String.join (acts.filterMap fun a => match a with
     | .out bs => String.fromUTF8? ⟨bs.toArray⟩
     | _ => none)

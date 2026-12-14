@@ -45,6 +45,10 @@ serve() {                      # serve LABEL: boot the mapped daemon, wait for r
     cat "$T/$1.log" 2>/dev/null
     fail "$1: the daemon did not come up (port $PORT)"
   }
+  [ "$(grep -c '^mochid: boot cache locator/index:' "$T/$1.log")" = 1 ] || fail "$1: locator outcome count"
+  [ "$(grep -c '^mochid: boot cache text index:' "$T/$1.log")" = 1 ] || fail "$1: text outcome count"
+  grep -q 'wall_ms=' "$T/$1.log" || fail "$1: no cache timing"
+  grep -Eq 'footprint phase reader indexes: at_ms=[0-9]+' "$T/$1.log" || fail "$1: no daemon-clock reader-index phase"
 }
 stop() {                       # stop it and wait until it has let the store go
   [ -n "$PID" ] || return 0
@@ -94,8 +98,8 @@ grep -q "footprint phase stamped tables" "$T/first.log" ||
 [ -f "$T/S/.mochi/footprint/stamp" ] || fail "no stamp was written"
 answers "$T/one.txt"
 stop
-grep -q "index: rebuilt locator/index" "$T/first.log" || fail "no cold locator rebuild"
-grep -q "text index: rebuilt" "$T/first.log" || fail "no cold text rebuild"
+grep -q "boot cache locator/index: rebuilt:" "$T/first.log" || fail "no cold locator rebuild"
+grep -q "boot cache text index: rebuilt:" "$T/first.log" || fail "no cold text rebuild"
 mkdir "$T/prefix6"
 cp "$T/S/.mochi/objects" "$T/S/.mochi/log" "$T/prefix6/"
 cp "$T/S/.mochi/footprint/index" "$T/cold-index"
@@ -107,8 +111,8 @@ echo "rebuilt: the tables are written and stamped"
 serve second
 grep -q "kept the stamped base" "$T/second.log" ||
   fail "the second boot did not keep the tables: $(grep footprint "$T/second.log" | head -3)"
-grep -q "index: kept locator/index" "$T/second.log" || fail "locator cache was not kept"
-grep -q "text index: kept" "$T/second.log" || fail "text cache was not kept"
+grep -q "boot cache locator/index: rebuilt: full canonical validation required; saved proposal matched" "$T/second.log" || fail "locator cache was not kept"
+grep -q "boot cache text index: rebuilt: full canonical validation required; saved proposal matched" "$T/second.log" || fail "text cache was not kept"
 cmp "$T/cold-index" "$T/S/.mochi/footprint/index" || fail "warm index bytes changed"
 cmp "$T/cold-text" "$T/S/.mochi/footprint/text-index" || fail "warm text bytes changed"
 answers "$T/two.txt"
@@ -126,8 +130,8 @@ serve third
 grep -q "kept the stamped base" "$T/third.log" ||
   fail "the boot after two landings did not keep the tables: $(grep footprint "$T/third.log" | head -3)"
 grep -q "in the delta" "$T/third.log" || fail "no delta was reported"
-grep -q "index: extended locator/index" "$T/third.log" || fail "locator cache was not extended"
-grep -q "text index: extended" "$T/third.log" || fail "text cache was not extended"
+grep -q "boot cache locator/index: rebuilt: full canonical validation required; extended proposal matched" "$T/third.log" || fail "locator cache was not extended"
+grep -q "boot cache text index: rebuilt: full canonical validation required; extended proposal matched" "$T/third.log" || fail "text cache was not extended"
 cp "$T/S/.mochi/footprint/index" "$T/delta-index"
 cp "$T/S/.mochi/footprint/text-index" "$T/delta-text"
 mkdir "$T/prefix8"
@@ -165,16 +169,18 @@ for f in boot-index-v1 boot-index-stamp-v1 text-index boot-text-stamp-v1; do
   printf 'rubbish' > "$T/S/.mochi/footprint/$f"
   serve damaged
   case "$f" in
-    boot-index*) grep -q "index: rebuilt locator/index" "$T/damaged.log" || fail "$f was accepted";;
-    *) grep -q "text index: rebuilt" "$T/damaged.log" || fail "$f was accepted";;
+    boot-index*) grep -q "boot cache locator/index: rebuilt:" "$T/damaged.log" || fail "$f has no rebuild outcome";;
+    *) grep -q "boot cache text index: rebuilt:" "$T/damaged.log" || fail "$f has no rebuild outcome";;
   esac
+  grep -qE "rebuilt: (invalid stamp frame|cache payload hash)" "$T/damaged.log" || fail "$f lacks rejection reason"
   answers "$T/damaged.txt"
   stop
   cmp "$T/four.txt" "$T/damaged.txt" || fail "$f changed replies"
 done
 cp "$T/stamp6" "$T/S/.mochi/footprint/boot-index-stamp-v1"
 serve interrupted
-grep -q "index: rebuilt locator/index" "$T/interrupted.log" || fail "mixed cache generations accepted"
+grep -q "cache payload hash mismatch" "$T/interrupted.log" || fail "mixed generations lack reason"
+grep -q "boot cache locator/index: rebuilt:" "$T/interrupted.log" || fail "mixed cache generations accepted"
 answers "$T/interrupted.txt"
 stop
 cmp "$T/four.txt" "$T/interrupted.txt" || fail "mixed generations changed replies"
@@ -210,15 +216,17 @@ echo "resealed text fold state: canonical state restored, identical replies"
 # No production files are touched. Both prefixes must answer as fresh rebuilds.
 cp "$T/prefix6/objects" "$T/prefix6/log" "$T/S/.mochi/"
 serve rewind
-grep -q "index: rebuilt locator/index" "$T/rewind.log" || fail "cache beyond store end accepted"
-grep -q "text index: rebuilt" "$T/rewind.log" || fail "text cache beyond store end accepted"
+grep -q "cache prefix beyond store end" "$T/rewind.log" || fail "rewind lacks locator reason"
+grep -q "cache prefix bounds or delta limit" "$T/rewind.log" || fail "rewind lacks text reason"
+grep -q "boot cache locator/index: rebuilt:" "$T/rewind.log" || fail "cache beyond store end accepted"
+grep -q "boot cache text index: rebuilt:" "$T/rewind.log" || fail "text cache beyond store end accepted"
 answers "$T/rewind.txt"
 stop
 cmp "$T/one.txt" "$T/rewind.txt" || fail "rewound store replies differ"
 cp "$T/prefix8/objects" "$T/prefix8/log" "$T/S/.mochi/"
 serve regrow
-grep -q "index: extended locator/index" "$T/regrow.log" || fail "regrowth did not extend locator"
-grep -q "text index: extended" "$T/regrow.log" || fail "regrowth did not extend texts"
+grep -q "boot cache locator/index: rebuilt: full canonical validation required; extended proposal matched" "$T/regrow.log" || fail "regrowth did not extend locator"
+grep -q "boot cache text index: rebuilt: full canonical validation required; extended proposal matched" "$T/regrow.log" || fail "regrowth did not extend texts"
 answers "$T/regrow.txt"
 stop
 cmp "$T/four.txt" "$T/regrow.txt" || fail "regrown store replies differ"

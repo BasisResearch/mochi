@@ -1,0 +1,16 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-loadedboot-998",
+  "title": "Loaded boot on a Cove-sized store is 624 s at head 998, against 56-115 s through head 980; mapped boot is unchanged",
+  "owner": "",
+  "state": "open",
+  "blocked_on": "",
+  "dep": [],
+  "crit": true,
+  "detail": "gates 2026-12-14, found while measuring C27-S4-P0-reads, reported rather than fixed because it is not my row and production runs loaded. MEASUREMENT, same fixture (/home/kirancodes/c27s4/cove, 16,894 changes), same harness (tools/remote/footprint_bench.py, serve --hot --plan-pool 1 --no-mapped, a fresh reflink copy of objects+log per run, so flags are always cold), only the binary differing. Loaded boot: 79.134 s at the gateFix binary, then 58.086, 59.089, 56.486, 58.290 and 109.896 s across five binaries built from head 980 plus my changes; then NO completion within the harness's 360 s timeout for every binary built from head 995 or 998, three runs. Booted by hand at head 998 to get the number: `ready on ... boot 623780 ms`, i.e. 10.4 minutes, with the daemon at 97-99% CPU throughout and the parent reaching 4.37 GB, so it is computing, not blocked. Mapped boot over the SAME binaries is unchanged: 116.377, 200.744, 137.618, 127.408 and 110.772 s, so this is the loaded boot path only. The first phase line the loaded boot prints is `flags table: shared boot replay for 16894 landings (0 flagged)` and nothing is printed before it finishes, which is why the arm looks silent; on a 627-landing fixture the same line appears within 30 s. SO THE SUSPECT IS THE COLD FLAGS REPLAY, which is codex-s4p2's area (977, 980 'Reuse certified inode placements during cold flags replay', 996), but I have NOT bisected 981-998 and am not claiming a specific change. WHY IT MATTERS: production runs loaded (the mapped default is still blocked on C27-S4-P0), C27-R-bootcreep already measured production boot at 44-52 s and the parent growing 2.2-2.9 MB per change, and the lead is deploying head. If this reproduces on the production store, a restart costs ten minutes instead of one. TO REPRODUCE: copy a Cove-sized store's objects and log into an empty dir and run `mochid serve --hot --plan-pool 1 --port N --no-mapped`; it logs nothing until the replay finishes. I also made the harness's boot wait configurable (--boot-timeout, default 360 so nobody else's runs change) because the old fixed 1800x0.2 s wait cannot see a boot this long.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "Hand boot at head 998: boot 623780 ms (.worker/c27-gates/runs/lb3/d.log). Harness reports: loaded boot_seconds 79.134/58.086/59.089/56.486/58.290/109.896 at head 980 (.worker/c27-gates/runs/gate{Fix,B,C,D,E,E2}-loaded/report.json) against no completion in 360 s at 995/998 (gate995-loaded, carry1-loaded, carry2-loaded); mapped boot_seconds 110-200 s across all of them."
+ }
+]

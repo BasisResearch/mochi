@@ -1,0 +1,21 @@
+[
+ {
+  "id": "C27-R-flagged-extend",
+  "group": "C27",
+  "dep": [
+   "C27-R-refresh-peak",
+   "C27-R-land-whole-rank"
+  ],
+  "owner": "codex-s4p2",
+  "state": "active",
+  "ord": 2381,
+  "crit": true,
+  "blocked_on": "",
+  "title": "Make newly flagged landing table extension incremental; remove 190–202s commit-lane stalls",
+  "done_when": "Reproduce newly flagged extension on private production copy, identify expensive branch, prove new pure functions exactly equal with unchanged existing statements/specs and standard axioms/no_sorry_text0, ordinary/hot integration and clean/flagged/multi-append/malformed/native gates pass, matched timings and peak memory recorded, fresh-head landing reported.",
+  "detail": "Lead priority over scheduler investigation: production flags table extended at09:39:42 ->1054 took201554ms and09:45:49 ->1055 took191515ms, flagged175->176->177; concurrent8 requests queued3–8min. Own984 BootRowsOnce/loaded flags path. Default first inspect ResolveThin.extendRows/lastRow/report/stale fallback, reproduce before optimizing; keep unchanged canonical old definitions/statements, add proved-equal incremental variant or move exact work off request lane if necessary. No changes to P7 fixed-land, itemsc ItemsC/shared, P5 replan, P6 footprint tables, P3 mapped, or gates generation/commit ordering. Any Mochid import/timing touch is scoped here and visible for coordination. Scheduler10.930s from prior low-priority GDB copy is separately kernel runnable delay, not pool/commit wait; do not claim it as production wait. Single batched read-only root capture was approved but SSH rejected publickey/password; no box changes or repeated approval request. Questions/defaults here, proceed.",
+  "evidence": "Claim fresh head1056 (only inherited C31-G7-ready board conflict, untouched). Main Mochid conflict F1572905 from1043 diag is resolved1052 s4p0-switch-head; current conflicts only five historical stale landing items, no file conflict.",
+  "accepted_by": "",
+  "accepted_at": ""
+ }
+]

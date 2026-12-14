@@ -5,6 +5,7 @@ import MochiMread.FillDecode
 import MochiMread.RowsCode
 import MochiMread.NeedCountCode
 import MochiMread.ParseCode
+import MochiMread.LineCode
 import MochiMmap.ErrorClose
 import MochiMmap.ErrorFree
 import MochiMmap.DecodeError
@@ -172,3 +173,4 @@ def main (args : List String) : IO Unit := do
   IO.FS.writeBinFile (dir / "mread-need_count.bin") ⟨Mochi.Machine.Mread.readerNeedCountBytes.toArray⟩
   IO.FS.writeBinFile (dir / "mread-rows.bin") ⟨Mochi.Machine.Mread.readerRowsBytes.toArray⟩
   IO.FS.writeBinFile (dir / "mread-parse.bin") ⟨Mochi.Machine.Mread.readerParseBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "mread-line.bin") ⟨Mochi.Machine.Mread.readerLineBytes.toArray⟩

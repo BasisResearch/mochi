@@ -43,6 +43,9 @@ REPORTS += ["cell_reader_refines_loaded", "cell_reader_safe_loaded", "cell_reade
 REPORTS += ["need_count_placement", "need_count_code", "need_count_loads", "need_count_helper_target",
             "need_count_refines_loaded", "need_count_safe_loaded", "need_count_witness_loaded",
             "need_count_reject_symbol", "need_count_reject_load", "need_count_reject_byte"]
+REPORTS += ["line_placement", "line_code", "line_loads", "line_helper_target",
+            "line_refines_loaded", "line_safe_loaded", "line_witness_loaded",
+            "line_reject_symbol", "line_reject_load", "line_reject_byte"]
 REPORTS += [f"parse_{suffix}" for suffix in
             ("placement", "code", "loads", "complete_loaded", "safe_loaded",
              "witness_loaded", "reject_symbol", "reject_load", "reject_byte")]
@@ -547,6 +550,108 @@ def need_count_certificate_lines(hints, program_count, data):
     return lines
 
 
+def line_certificate_lines(hints, program_count, data):
+    hint = hints["line_of"]
+    placement = hint["placement"]
+    word_hint = hints["rd_u64.part.0.isra.0"]
+    word_placement = word_hint["placement"]
+    offset, address, length, _, text_offset, text_address, text_size, *_ = placement
+    if length != 194 or address - word_placement[1] != 1696:
+        raise SystemExit("reader line helper size or linked word distance differs")
+    if placement[4:7] != word_placement[4:7]:
+        raise SystemExit("expected line helper and word callee in the same text section")
+    name = str(list(b"line_of"))
+    record = "⟨" + ",".join(map(str, placement)) + "⟩"
+    indexes = f"{hint['symtab']} {hint['symbol']} {hint['load']}"
+    base = f"(Int64.ofNat (bias+{address}))"
+    helper = f"(Int64.ofNat (bias+{word_placement[1]}))"
+    lines = [
+        f"theorem line_placement : locateSymbol image {name} {indexes}=some {record} := by decide",
+        f"theorem line_code : image.slice {offset} 194=readerLineBytes := by decide",
+        "theorem line_loads (bias : Nat) (env : DataMem) : ∃ mem,",
+        f"    TextLoaded image {text_offset} {text_address} {text_size} bias mem ∧",
+        f"    BytesAt mem (BitVec.ofNat 64 (bias+{address})) readerLineBytes := by",
+        f"  have loaded := symbol_loads image {name} {indexes} {record} bias env line_placement",
+        "  simpa only [line_code] using loaded",
+        "theorem line_helper_target (bias : Nat) :",
+        f"    {helper}={base}-1696 := by",
+        f"  have target : Int64.ofNat {word_placement[1]}=Int64.ofNat {address}+Int64.ofInt (-1696) := by decide",
+        "  simpa only [Int64.ofNat_add,Int64.add_assoc,Int64.sub_eq_add_neg,",
+        "    show (Int64.ofInt (-1696) : Int64)= -1696 by decide] using",
+        "    congrArg (fun address : Int64 => Int64.ofNat bias+address) target",
+    ]
+    parameters = [
+        f'    (bias : Nat) (owned : BitVec 64 → Prop)',
+        f'    (tables : Mochi.Disk.R2.Read.T) (output : ByteArray) (payload : UInt64)',
+        f'    (d : MachineData) (stop : Int64) (oldStart oldEnd oldSlot : Int)',
+        f'    (mapped : MappedBuffer d.dmem (UInt64.ofBitVec ({base}+2115584).toBitVec) payload tables.chg)',
+        f'    (text : TextLoaded image {text_offset} {text_address} {text_size} bias d.dmem)',
+        f'    (codeOwned : ∀ index, index < readerLineBytes.length → owned ({base}.toBitVec+BitVec.ofNat 64 index))',
+        f'    (helperOwned : ∀ index, index < readWordBytes.length → owned (({base}-1696).toBitVec+BitVec.ofNat 64 index))',
+        f'    (stackOwned : ∀ index, index < 8 → owned (d.regs.rsp.toBitVec+BitVec.ofNat 64 index))',
+        f'    (structureOwned : ∀ index, index < 16 → owned (({base}+2115584).toBitVec+BitVec.ofNat 64 index))',
+        f'    (payloadOwned : ∀ index, index < tables.chg.size → owned (payload.toBitVec+BitVec.ofNat 64 index))',
+        f'    (startDisjoint : ∀ address, owned address → ∀ index, index < 8 →',
+        f'      address ≠ d.regs.rsi.toBitVec+BitVec.ofNat 64 index)',
+        f'    (endDisjoint : ∀ address, owned address → ∀ index, index < 8 →',
+        f'      address ≠ d.regs.rdx.toBitVec+BitVec.ofNat 64 index)',
+        f'    (slotDisjoint : ∀ address, owned address → ∀ index, index < 8 →',
+        f'      address ≠ d.regs.rsp.toBitVec-8#64+BitVec.ofNat 64 index)',
+        f'    (outputDisjoint : ∀ first, first < 8 → ∀ second, second < 8 →',
+        f'      d.regs.rsi.toBitVec+BitVec.ofNat 64 first ≠ d.regs.rdx.toBitVec+BitVec.ofNat 64 second)',
+        f'    (startSlotDisjoint : ∀ first, first < 8 → ∀ second, second < 8 →',
+        f'      d.regs.rsi.toBitVec+BitVec.ofNat 64 first ≠ d.regs.rsp.toBitVec-8#64+BitVec.ofNat 64 second)',
+        f'    (endSlotDisjoint : ∀ first, first < 8 → ∀ second, second < 8 →',
+        f'      d.regs.rdx.toBitVec+BitVec.ofNat 64 first ≠ d.regs.rsp.toBitVec-8#64+BitVec.ofNat 64 second)',
+        f'    (outside : ∀ pc : Nat, pc < 194 → {base}+.ofNat pc ≠ stop)',
+        f'    (helperOutside : {base}-1696 ≠ stop ∧ ({base}-1696)+4 ≠ stop)',
+        f'    (bounded : 5*d.regs.rdi.toNat ≤ (2^64-1-16)/8)',
+        f'    (ordered : (if d.regs.rdi.toNat == 0 then 0 else Mochi.Disk.R2.Read.cell tables.chg (5*(d.regs.rdi.toNat-1))) ≤',
+        f'      Mochi.Disk.R2.Read.cell tables.chg (5*d.regs.rdi.toNat))',
+        f'    (startWritable : Mem.loadInt d.dmem d.regs.rsi.toBitVec 8=some oldStart)',
+        f'    (endWritable : Mem.loadInt d.dmem d.regs.rdx.toBitVec 8=some oldEnd)',
+        f'    (slot : Mem.loadInt d.dmem (d.regs.rsp.toBitVec-8#64) 8=some oldSlot)',
+        f'    (returnWord : Mem.loadInt d.dmem d.regs.rsp.toBitVec 8=some stop.toInt)',
+    ]
+    post = '(fun final =>\n      LineReturn owned d ((if d.regs.rdi.toNat == 0 then 0 else Mochi.Disk.R2.Read.cell tables.chg (5*(d.regs.rdi.toNat-1))))\n        (Mochi.Disk.R2.Read.cell tables.chg (5*d.regs.rdi.toNat)) final ∧\n      (Mochi.Disk.R2.Read.lineOf tables d.regs.rdi.toNat).run output=\n        (Except.ok ((if d.regs.rdi.toNat == 0 then 0 else Mochi.Disk.R2.Read.cell tables.chg (5*(d.regs.rdi.toNat-1))),\n          Mochi.Disk.R2.Read.cell tables.chg (5*d.regs.rdi.toNat)),output))'
+    body = []
+    for stem, entry, place, count, constant, pc in [
+        ("line", hint, placement, 194, "readerLineBytes", base),
+        ("word", word_hint, word_placement, 5, "readWordBytes", helper),
+    ]:
+        symbol = "line_of" if stem == "line" else "rd_u64.part.0.isra.0"
+        symbol_name = str(list(symbol.encode("ascii")))
+        symbol_record = "⟨" + ",".join(map(str, place)) + "⟩"
+        symbol_indexes = f"{entry['symtab']} {entry['symbol']} {entry['load']}"
+        body += [
+            f"  have loaded_{stem} := symbol_prefix_loaded image {symbol_name} {symbol_indexes} {symbol_record} bias {count}",
+            f"    d.dmem {stem}_placement text (by decide)",
+            f"  have code_{stem} : BytesAt d.dmem {pc}.toBitVec {constant} := by",
+            f"    simpa only [Int64.toBitVec_ofNat',{stem}_code] using loaded_{stem}",
+        ]
+    body += [
+        f'  exact reader_line_refines_exec stepReader ReaderScalarExecutor.reader owned tables output payload d {base} stop oldStart oldEnd oldSlot mapped code_line',
+        "    (by simpa only [line_helper_target bias] using code_word)",
+        f'    codeOwned helperOwned stackOwned structureOwned payloadOwned startDisjoint endDisjoint slotDisjoint',
+        f'    outputDisjoint startSlotDisjoint endSlotDisjoint outside helperOutside bounded ordered',
+        f'    startWritable endWritable slot returnWord',
+    ]
+    arguments = ("bias owned tables output payload d stop oldStart oldEnd oldSlot mapped text "
+                 "codeOwned helperOwned stackOwned structureOwned payloadOwned startDisjoint endDisjoint slotDisjoint "
+                 "outputDisjoint startSlotDisjoint endSlotDisjoint outside helperOutside bounded ordered "
+                 "startWritable endWritable slot returnWord")
+    names = ("line_refines_loaded", "line_safe_loaded", "line_witness_loaded")
+    lines += reader_execution_lines(names, parameters, arguments, post, "44", base, body)
+    changed = list(data[offset:offset+194])
+    changed[68] ^= 1
+    lines += [
+        f"theorem line_reject_symbol : locateSymbol image {name} {hint['symtab']} 0 {hint['load']}=none := by decide",
+        f"theorem line_reject_load : locateSymbol image {name} {hint['symtab']} {hint['symbol']} {program_count}=none := by decide",
+        f"theorem line_reject_byte : image.slice {offset} 194 ≠ {changed} := by decide",
+    ]
+    return lines
+
+
 def parse_certificate_lines(hint, program_count, data):
     placement = hint["placement"]
     offset, address, length, _, text_offset, text_address, text_size, *_ = placement
@@ -624,7 +729,7 @@ def main():
     image = args.elf.resolve()
     data = image.read_bytes()
     symbols = [symbol for symbol, _, _ in SYMBOLS.values()] + [
-        "memcpy", "memset", "rows", "need_count", "parse_u64.part.0"]
+        "memcpy", "memset", "rows", "need_count", "parse_u64.part.0", "line_of"]
     hints, program_count = search_hints(data, symbols)
     lines = [
         "import MochiMread", "import MochiMmap.ElfText", "import MochiMmap.Safety", "",
@@ -644,6 +749,7 @@ def main():
     lines += rows_certificate_lines(hints, program_count, data)
     lines += need_count_certificate_lines(hints, program_count, data)
     lines += parse_certificate_lines(hints["parse_u64.part.0"], program_count, data)
+    lines += line_certificate_lines(hints, program_count, data)
     lines += ["end Mochi.Machine.Mread.Artifact", ""]
     lines += ["#print axioms Mochi.Machine.Mread.Artifact." + name for name in REPORTS]
     args.output.write_text("\n".join(lines) + "\n")

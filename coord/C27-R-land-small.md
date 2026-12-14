@@ -164,10 +164,12 @@ above. Boot (roughly 50–55 s) is excluded. Maximum individual RSS is
 5,265,780 KiB (5.02 GiB), including loaded reference state and fork pages.
 No production benchmark write was made.
 
-The remaining leading fixed groups are reply construction, packet context
-and P4 preparation. Their pre-change forced timings are listed above; none
-is summed with the tree interval to predict HTTP time. This continuation
-leaves the reply functions and P2's size-dependent snapshot work unchanged.
+The subsequent [reply/context investigation](C27-R-reply-context.md) corrects
+the packet-context attribution above: its clock included final destruction
+of the loaded state. Retaining the input outside that interval shows that
+packet context itself takes microseconds. Reply construction and P4 were
+the remaining measured fixed groups. This continuation leaves the reply
+functions and P2's size-dependent snapshot work unchanged.
 
 Final head-999 gates pass: native build 1,125, default build 526, 1,277 native
 comparisons, linked calls, remote/retry/crash/limits integration suites, text 0,

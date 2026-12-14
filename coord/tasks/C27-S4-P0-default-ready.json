@@ -1,0 +1,20 @@
+[
+ {
+  "id": "C27-S4-P0-default-ready",
+  "group": "C27",
+  "owner": "codex-s4p3",
+  "state": "active",
+  "dep": [
+   "C27-S4-P0-resident-headroom",
+   "C27-S4-P0-status-current"
+  ],
+  "crit": true,
+  "blocked_on": "",
+  "title": "Prepare, but do not enable, the on-disk default: full head Cove request comparison and snapshotU route check",
+  "detail": "Lead assigned after1040 memory row accepted (~880MB, every existing request <=1.18x). Compare current-head binaries on isolated writable Cove copies, serial --hot --plan-pool 1 loaded (--no-mapped) versus on-disk (--footprint), recording boot, every Req/ACmd/forge query family and special HTTP read route, parent/child/aggregate peaks, exact response and store/workspace differentials. Record any refusal or compatibility fallback explicitly; do not call a refusal a successful planner measurement. Keep loaded default. Proposed one-line switch is Mochid.main: mappedServeOptIn rest -> mappedServe rest, preserving --no-mapped and env0 escape. Do not apply or land that source change. Repeat matched comparison after gates post-land status landing. Check the real remote mapped snapshotU untouched-conflict scenario; actual mapped planTableLand still has undecidedTab, unlike loaded ReplanViewsU. Coordinate any failure with tests on its existing shard instead of rewriting its U tower. Default scope covers all four Req constructors, all ten ACmd constructors, all twelve forge Query constructors, compact status/basis and specialized GETs; additionally current/legacy clients and post-land variants. Questions/decisions recorded here; proceed with this scope.",
+  "done_when": "Head/full request table and peaks posted; exact unlanded selector patch prepared; snapshotU remote mapped result recorded; rerun after gates lands and report; no default source change landed.",
+  "snapshotU": "Real remote regression athead1041: loadedPASS allfour assertions; mappedFAIL oldgate exit1 on disjoint landing from conflictedhead. Recorded fulltranscript and owner handoff on C27-R-land-on-conflicted-base. Keep loadeddefault. New reusable tools/remote/snapshot_u_mapped_test.py exitsnonzero untilbothactual modespass.",
+  "ord": 2380,
+  "head_merge": "Freshhead1049 created after refresh refused F1572905 Mochid.1043 based on998 removes canonicalboot validation, loadedU, RunColumns, BasisSharing and1012atomic pub.flat. Preserve firstside1040/runtimeallnewerfixes; its1012advanceFlatRd already carries every unchanged table entry and recomputes writtenfiles with unconditionalstep equality/TabIFor proof. New1043 CarryTab module retained unchanged but kept standalone: its snapshotFrame_parent_mem collides with the existing protected FlatAdvance theorem of that name. Defaultresolve retains existingatomiccarry implementation, not a second mutable flatNow with mismatchedreader risk. Record this integration decision for gates, then gate/measure freshhead. Selector unchanged."
+ }
+]

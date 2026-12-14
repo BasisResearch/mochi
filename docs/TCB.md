@@ -2257,10 +2257,24 @@ division by ten. Readable stable input and return memory, writable output,
 code/output separation and instruction-model fidelity remain explicit.
 The C callers' empty-input guards and command integration remain pending.
 
+`reader_line_refines_exec` proves the entire 194-byte `line_of` helper
+against the unchanged `R2.Read.lineOf` action for every bounded row with
+an ordered interval. It returns both exact output words within 44 actual
+instructions. Row zero completes within 21. The proof composes the real
+linked word CALLs, both capacity guards, index and byte-offset arithmetic,
+zero defaults, output stores, interval comparison and return. It preserves
+vectors, protected memory and the System V caller frame. Each optional
+word call records its actual pushed return address. The mapped change-table
+descriptor is at the emitted RIP-relative location. Stable code, descriptor,
+payload and return memory, writable disjoint output and spill words, the
+row-index bound and the existing instruction/ABI interpretation are explicit
+premises. Malformed-interval handler effects and full command integration
+remain pending.
+
 The normal Kraken gate compiles the documented raw-syscall static build,
 quotes its whole ELF into Lean, checks symbol placements and bytes, and proves
 loaded-memory completion, safety and result witnesses for those paths.
-It requires 411 standard-axiom library reports and 92 ELF reports, plus independent
+It requires 511 standard-axiom library reports and 102 ELF reports, plus independent
 objdump checks and byte, operand and branch-condition rejection checks. The
 copy and fill checks also reject altered branch targets and whole-ELF bytes.
 The fill checks independently parse all 55 scalar and vector instructions and
@@ -2272,7 +2286,10 @@ DIV operand. Count validation independently checks all twelve scalar instruction
 rejects thirty alternate branch conditions, nine changed operands or targets,
 and a changed whole-ELF branch byte. Decimal parsing checks all 32
 instruction boundaries, rejects 76 alternate branch conditions, nineteen
-changed operands or targets, and a changed whole-ELF MUL operand.
+changed operands or targets, and a changed whole-ELF MUL operand. Line intervals
+check all 47 instruction boundaries, reject 168 alternate branch conditions,
+34 changed operands or targets and a whole-ELF changed LEA displacement.
+These proofs reuse the existing reader instruction interpretation.
 Caller cell-index overflow checks, command algorithms, error-handler effects,
 system calls and inflate remain pending. `tools/mread/mread.c` stays in the TCB.
 
@@ -2343,6 +2360,11 @@ It also retains the original fused base-tree body, compares both complete
 projections on malformed and ordinary operation lists, and forces paired
 tree-analysis timings. The shipping indexed variant is proved equal for
 every operation list (`BaseScanIndexed.tree_eq`); it adds no trusted entry.
+The reply/context continuation compares the original and sparse own-file
+checks, including nonempty dropped results. Opaque IO references retain
+inputs across phase clocks. `contextNs` stores the complete context before
+the ending nanosecond clock; a linked-call check verifies clock order and
+the shipping reply's sparse-check call. These remain nonshipping diagnostics.
 
 
 `@[csimp]` lemmas (`LSnap.apply_eq_applyF`, `FState.submit_eq_submitF`,
@@ -2583,3 +2605,12 @@ folding without copying the object prefix. Atomic publication, store locking,
 the pre-existing writer-table `FootStamp`/`FlagsKept` contracts, mode selection,
 `RdTables.Written`, `TextIndexWritten`, existing specs and theorem statements
 remain unchanged. No new trusted file, FFI entry or logical axiom is introduced.
+
+The mapped parent uses `Foot/RunColumns.lean` to check arithmetic runs in
+1024-slot operation-column blocks. A failed check keeps the exact dense block.
+`RunColumn.read_pack`, `compactRunData_eq`, and `preparedRunData_eq` prove
+all indexed reads and the complete prepared reader equal the previous ones,
+for arbitrary arrays and tables. The text and raw-object closures retain only
+the fields they read (`mappedTextFields_eq`, `rawObjectFields_eq`), releasing
+construction-only boot metadata. There is no new trusted function or premise.
+

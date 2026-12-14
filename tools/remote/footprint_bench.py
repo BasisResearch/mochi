@@ -12,6 +12,7 @@ parser.add_argument('--out',required=True,type=pathlib.Path,help='new output dir
 parser.add_argument('--mode',choices=['loaded','footprint','default'],required=True)
 parser.add_argument('--compare',type=pathlib.Path,help='completed reference output directory')
 parser.add_argument('--port',type=int,default=0)
+parser.add_argument('--boot-timeout',type=int,default=360,help='seconds to wait for "ready on" (default 360; a cold loaded boot on a large store can exceed it)')
 parser.add_argument('--lock',type=pathlib.Path,default=pathlib.Path('/tmp/mochi-footcheck.lock'))
 args=parser.parse_args()
 if not pathlib.Path('/proc/self/status').exists():parser.error('memory measurement requires Linux /proc')
@@ -87,7 +88,7 @@ def cli(args):
  report['requests'].append(item);(out/'report.json').write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(item),flush=True)
  return r
 try:
- for _ in range(1800):
+ for _ in range(args.boot_timeout*5):
   if p.poll() is not None:raise RuntimeError('daemon exited')
   if 'ready on' in (out/'daemon.log').read_text():break
   time.sleep(0.2)

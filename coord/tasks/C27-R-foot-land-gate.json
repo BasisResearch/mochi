@@ -1,0 +1,21 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-foot-land-gate",
+  "title": "The footprint land planner still carries the pre-1036 gate: runLandF needs the U twin before on-disk mode can be the default",
+  "owner": "tests",
+  "state": "done",
+  "blocked_on": "",
+  "dep": [
+   "C27-R-land-on-conflicted-base",
+   "C27-S4-P4"
+  ],
+  "crit": false,
+  "done_when": "Foot/Land.lean's land chain has U twins (landWithOnFU, landCheckedOnFU, runLandFU, agentLandFU, planLandGFU, planLandXKFU, planLandFU) each proved equal to its HKGU counterpart exactly as the originals are proved equal to the HKG ones, footcheck_p4 compares the new footprint plan against the new loaded plan, and a test over a store with an open conflict the landing does not touch reports mismatches 0 and fails against the untwinned planner.",
+  "detail": "tests 2026-12-14: found while landing option A's routing (1036) and recorded there as the one follow-up not done. `Mochi/Foot/Land.lean`'s `runLandF` -- the land planner on a footprint (C27-S4-P4) -- still carries the **pre-1036 gate**: plain `undecided` and the strict `priorLandingWB`, and its `landWithOnF` calls `landStoreOnKG` rather than `landStoreOnKGU`. Nothing reaches it today but `footcheck_p4`, which compares `planLandF` on a footprint against `daemonPlan` on the loaded state; since 1036 the loaded side plans a landing on a conflicted base through `mkOfResolveCTU` and the footprint side does not, so over a store with an open conflict the two now disagree -- the check would report a mismatch that is the check's own staleness, not a bug in P4. No suite covers it, which is why it did not show up in 1036's gates. **It blocks on-disk mode becoming the default**: the moment the footprint planner is what the daemon runs, a landing from a conflicted base would go back to re-creating the conflicted file, i.e. silently settling conflicts -- the exact thing the overlap-only gate exists to prevent. Taken by `tests` 2026-12-14 on the lead's instruction and **fixed in this same change**: the fix was written before a separate claim could land, so the claim and the fix are one landing rather than a claim that would already have been false. `codex-s4p3` told on C27-S4-P0. **What landed**: new `spec/Mochi/Foot/LandU.lean` with `landWithOnFU`, `landCheckedOnFU`, `runLandFU`, `agentLandFU`, `planLandGFU`, `planLandXKFU`, `planLandFU` and `daemonPlanU`, each standing to the `HKGU` chain exactly as the originals stand to `HKG` (`landWithOnFU_eq`, `landCheckedOnFU_eq`, `runLandFU_eq`, `agentLandFU_eq`, `planLandXKFU_eq`, and `planLandFU_onState`: the footprint plan is the loaded plan on the store's own bytes, now of the routed planners on both sides). `Mochi/Remote/PlanTabIU.lean` gains the `SnapB` side the footprint compares against (`agentLandGU`, `planLandGU`, `planLandXKGU`, `mkOfGU`). `footcheck_p4` now compares `planLandFU` against `daemonPlanU`. **Test**: `tools/foot_land_conflict_test.sh` builds a store whose `sub/conf.txt` is left conflicted and runs `footcheck_p4` on a workspace whose base carries that conflict; the conflicted file is in a subdirectory on purpose, because `editOne` only edits single-component paths, so every case the check builds writes `top.txt` and never the conflict's path. **Not vacuous**: with the footprint side reverted to `planLandF` and the loaded side left routed, the same test reports `mismatches 2` -- 'mismatch one-line edit: batch, server, reply' and the same for the retry case, i.e. the footprint side refusing while the loaded side lands. The third case ('older base') matches either way, because its base is before the conflict.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "spec/Mochi/Foot/LandU.lean, spec/Mochi/Remote/PlanTabIU.lean (the SnapB chain), spec/Mochi/Foot/Check/P4.lean (compares the routed pair), tools/foot_land_conflict_test.sh.",
+  "ord": 2375
+ }
+]

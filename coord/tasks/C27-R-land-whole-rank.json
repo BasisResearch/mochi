@@ -1,0 +1,20 @@
+[
+ {
+  "id": "C27-R-land-whole-rank",
+  "group": "C27",
+  "dep": [
+   "C27-R-land-size-third"
+  ],
+  "owner": "codex-s4p2",
+  "state": "done",
+  "ord": 2091,
+  "crit": true,
+  "blocked_on": "",
+  "title": "Profile whole1026 big-land plan and post additive phase ranking before any cut",
+  "done_when": "Unchanged1026 binary sampled on production copy, whole planning interval reconciled with every phase, external work separated and ownership recommended, exact replay checked, ranking posted before any optimization.",
+  "detail": "Lead after1026:20.9s plan remains; no implementation cut authorized before ranking. Default: cpu-clock user sampling of own unchanged native binary on immutable794 copy with original reconstructed795 workload. Partition real planner/parent stacks and monotonic windows instead of summing overlapping LandCost diagnostics. Record sampling overhead and uncategorized time; separate boot/decode/queue/commit/client. No production benchmark or code change. P7 fixed-land setup, itemsc ItemsC, P5 replan, P6 footprints, P3 mapped state, gates commit lane remain separate. Questions/defaults here; proceed default. Completed method: shipped DWARF lacks usable callers, so final trace follows only owned child and partitions real existing function intervals; task-runtime/runqueue counters separate host contention; simultaneous flat user samples assigned by those exact intervals. Parent IPC bucket is explicitly bounded, not falsely broken down. No algorithm cut. New wrapper syntax checked; constituent commands fully exercised. Integration checkout is fresh head1045. It already has a file conflict in spec/Mochid.lean, outside this documentation/diagnostic task; no Lean file or conflict side is edited, and no claim that this inherited main conflict is repaired. Lead retains integration of that runtime file.",
+  "evidence": "coord/C27-R-land-whole-rank.md and -evidence.json: actual unchanged1026 binary traced/sampled on immutable794 copy; complete callback partition21.227CPU/34.840wall, outer plan2.304wall, total37.144wall under tracing/10.930runqueue wait; unchanged current control24.999s versus prior20.888s. Ranking posted to lead before any cut: declaration rows2.873CPU, P4 2.577, snapshot/merge2.203, remaining reads1.729, report1.691, trees1.599, retry1.478, pre-WAL1.261. Largest inside land planning; per-phase CPU/wall/runqueue rows and outer envelopes all recorded. Four clean795 replays, identical19317B reply and complete stores, all450 ordered reads/2590 edits/texts mismatches0. No Lean/runtime source, theorem/spec or TCB changes; prior1026 gated native SHA unchanged. Diagnostic syntax/partition/replay/board checks pass. No optimization landed; recommend drill into declaration row construction; P7 retains P4/fixed setup, gates commit, P5 memo, P6 footprint, P3 mapped state, itemsc ItemsC.",
+  "accepted_by": "",
+  "accepted_at": ""
+ }
+]

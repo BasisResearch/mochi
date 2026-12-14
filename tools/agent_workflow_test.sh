@@ -342,7 +342,13 @@ run $M workspace new mine --base head; code 0
 printf 'MY EDIT\n' > ws/mine/keep.txt
 printf 'my new file\n' > ws/mine/added.txt
 rm ws/mine/gone.txt
-run $M land mine --json; code 1; has "$out" "landing refused: your base has conflicts"
+# C27-R-land-on-conflicted-base, option A: `mine` writes none of the conflict's paths, so the
+# overlap-only gate lets it land now; what is still refused here is a landing that does write the
+# conflicted path, and that is the case option D's move is for.
+run $M workspace new touch --base head; code 0
+printf 'MINE\nb\n' > ws/touch/f.txt
+run $M land touch --json; code 1; has "$out" "landing refused: your base has conflicts"
+has "$out" "f.txt"
 # the move: one command, nothing copied by hand
 run $M workspace new fresh --base 1 --from mine; code 0
 has "$out" "carried 2 changed or added and 1 removed path(s) from mine into fresh"
@@ -422,7 +428,25 @@ has "$out" '"ok":false'; has "$out" "\"conflicts\":\[{\"id\":\"$F\",\"path\":\"m
 diff -r r.before ws/r >/dev/null || fail "a refused refresh changed the workspace"
 grep -q '"event":"refresh","workspace":"r"' .mochi/events.jsonl && fail "a refused refresh logged an event"
 run $M refresh ne --json; code 0; has "$out" '"conflicted":\["main.py"\]'
-echo ne > ws/ne/ne.txt; run $M land ne --json; code 1; has "$out" "landing refused: your base has conflicts"
+# C27-R-land-on-conflicted-base, option A: a landing from that main whose paths do not overlap
+# the conflict's lands, and the conflict stays open and byte-identical -- the snapshot leaves a
+# conflicted file the workspace still holds as the base's first side alone (`leftAlone`,
+# `snapshotU`), and the gate refuses only what the landing writes (`undecidedOn`).
+run $M workspace new ok1 --base head; code 0
+echo ok1 > ws/ok1/ok1.txt; run $M land ok1 --json; code 0; has "$out" '"flags":\["clean"\]'
+[ "$($M show ok1.txt)" = "ok1" ] || fail "the landing from a conflicted base did not land its own file"
+set +e; err=$($M show main.py 2>&1 >/dev/null); rc=$?; set -e; code 1; has "$err" "is conflicted"
+run $M conflicts --json; code 4
+has "$out" "\"id\":\"$F\""; has "$out" '"path":"main.py"'; has "$out" '"open":true'
+# both sides are still there, byte for byte, as a fresh checkout writes them
+run $M workspace new chk --base head; code 0
+[ "$(ls ws/chk/.mochi/conflicts | wc -l)" = 2 ] || fail "expected both sides of main.py on disk"
+grep -q 'print(a(), "p")' ws/chk/.mochi/conflicts/* || fail "the first side changed"
+grep -q 'print(a(), "q")' ws/chk/.mochi/conflicts/* || fail "the second side changed"
+# and the 699 shape still refuses: a landing that does write the conflicted path
+printf 'from lib import a\nprint(a(), "ne")\n' > ws/ne/main.py
+run $M land ne --json; code 1; has "$out" "landing refused: your base has conflicts"
+has "$out" "$F main.py"
 run $M refresh ne --json; code 1; has "$out" "refresh refused: your base"
 run $M workspace new fix --base head; code 0
 printf 'from lib import a\nprint(a(), "pq")\n' > ws/fix/main.py

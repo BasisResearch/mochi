@@ -97,11 +97,25 @@ return blocks. Output is writable and disjoint from selected code and
 caller return bytes. The C callers' empty-input guards and command
 integration remain pending.
 
+`reader_line_refines_exec` proves the entire 194-byte `line_of` helper
+against the unchanged `R2.Read.lineOf` action for every bounded row with
+an ordered interval. It returns both exact output words within 44 actual
+instructions. Row zero completes within 21. The proof composes the real
+linked word CALLs, both capacity guards, index and byte-offset arithmetic,
+zero defaults, output stores, interval comparison and return. It preserves
+vectors, protected memory and the System V caller frame. Each optional
+word call records its actual pushed return address. The mapped change-table
+descriptor is at the emitted RIP-relative location. Stable code, descriptor,
+payload and return memory, writable disjoint output and spill words, the
+row-index bound and the existing instruction/ABI interpretation are explicit
+premises. Malformed-interval handler effects and full command integration
+remain pending.
+
 The whole-ELF quotation checks symbol placements and instruction bytes,
 constructs loaded memories, and proves completion, safety and result witnesses
-for these paths. The gate requires 411 library axiom reports and 92 ELF reports,
-all limited to the three standard axioms. It independently checks 482 quoted
-bytes, 142 objdump instruction rows and 394 alternate branch conditions. Negative
+for these paths. The gate requires 511 library axiom reports and 102 ELF reports,
+all limited to the three standard axioms. It independently checks 676 quoted
+bytes, 189 objdump instruction rows and 562 alternate branch conditions. Negative
 checks also alter bytes, instructions, copy operands, its branch target, its
 whole-ELF return byte and all index-only LEA address fields. Fill negatives
 alter vector source and destination registers, store addresses and displacement,
@@ -113,7 +127,11 @@ Count validation adds 42 quoted bytes, twelve instructions, thirty alternate
 branch conditions and nine operand/target negatives. Decimal parsing adds
 101 bytes, 32 instructions, 76 alternate branch conditions and nineteen
 operand/target negatives, including signed extension, reciprocal constant,
-MUL operand, digit range, output pointer and every branch target. Separate
+MUL operand, digit range, output pointer and every branch target. Line intervals
+add 194 bytes, 47 instructions, 168 alternate branch conditions and 34 changed
+operands or targets, covering RIP globals, guards, scaled addresses, output
+pointers and every linked CALL and jump. A sixth whole-ELF mutation changes
+the start-index displacement. Separate
 whole-ELF mutations change count validation and decimal parsing.
 The assembly-parser adaptation checks that omitted-base LEA through a parsed
 temporary base, then restores the original absence of a base register.

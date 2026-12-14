@@ -1,0 +1,1179 @@
+{
+  "task": "C27-R-land-small reply/context continuation",
+  "control": {
+    "base": 1021,
+    "binary": "/tmp/c27-reply-context-before1021",
+    "kind": "local source rebuild"
+  },
+  "candidate": {
+    "base": 1024,
+    "binary": "/tmp/c27-reply-context-validated1024",
+    "kind": "local source rebuild; 1021->1024 changed board metadata only"
+  },
+  "shipping_differences": [
+    "spec/Mochi/Hot/OwnSparse.lean",
+    "spec/Mochi/Hot/ReplanReplyFast.lean (import only)"
+  ],
+  "Mochid_equal": true,
+  "axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+  ],
+  "additional_premises": [],
+  "theorems": [
+    "Mochi.Impl.Agent.OwnSparse.indexed_eq",
+    "Mochi.Impl.Agent.OwnSparse.ownCheap_eq_sparse",
+    "Mochi.Impl.Agent.OwnSparse.own_eq",
+    "Mochi.Impl.Agent.OwnSparse.ownCheap_eq"
+  ],
+  "native": {
+    "comparisons": 223477,
+    "mismatches": 0,
+    "nonempty_original_index_results": 14520
+  },
+  "component": {
+    "order": [
+      "old",
+      "new",
+      "new",
+      "old"
+    ],
+    "old_ms": [
+      831,
+      831
+    ],
+    "new_ms": [
+      4,
+      5
+    ],
+    "complete_result_bytes": 1,
+    "mismatches": 0,
+    "log": "START load (setup)\nchanges=987 main=987 head=(some 987)\nPHASE load (setup) 54381 ms\nSTART workspace (setup)\nfiles=2075 bytes=22518513\nPHASE workspace (setup) 1406 ms\nretained packet context 33593 ns; arrays=2 ops=[10502, 10502]\nretained outside clock: 2/54158/987\nretained packet context 4539 ns; arrays=2 ops=[10502, 10502]\nretained outside clock: 2/54158/987\nretained packet context 2915 ns; arrays=2 ops=[10502, 10502]\nretained outside clock: 2/54158/987\nretained packet context 3306 ns; arrays=2 ops=[10502, 10502]\nretained outside clock: 2/54158/987\nSTART TabI.build (setup)\nentries=2075\nPHASE TabI.build (setup) 591 ms\nSTART tree scenes\nbytes=237258\nPHASE tree scenes 815 ms\nSTART priorLandingWB\nprior=none\nPHASE priorLandingWB 3 ms\nSTART buildReadsBA (linked implementation)\nreads=0\nPHASE buildReadsBA (linked implementation) 3491 ms\nSTART fields\nfields=0/0/0\nPHASE fields 79 ms\nSTART undecided\nundecided=0\nPHASE undecided 437 ms\nSTART P4 actual\nfiles=2075 dropped=0\nPHASE P4 actual 5231 ms\nSTART P4 cached alternative\nfiles=2075 dropped=0\nPHASE P4 cached alternative 4904 ms\nSTART snapshot\nactions=5 bytes=283\nPHASE snapshot 1516 ms\nSTART afterOn\npost=(some (some 988))\nPHASE afterOn 35 ms\nSTART report\nedits=2 flags=1\nPHASE report 710 ms\nSTART original own index\nown=0 bytes=1\nPHASE original own index 831 ms\nSTART sparse own index\nown=0 bytes=1\nPHASE sparse own index 4 ms\nSTART sparse own index\nown=0 bytes=1\nPHASE sparse own index 5 ms\nSTART original own index\nown=0 bytes=1\nPHASE original own index 831 ms\nretained outside clock: 988/988/54158/987\nmismatches 0\n"
+  },
+  "packet_context": {
+    "nanoseconds": {
+      "cold": [
+        37951,
+        4188,
+        3206,
+        3336
+      ],
+      "warm": [
+        5670,
+        5060,
+        4999,
+        4668
+      ]
+    },
+    "log": "START load (setup)\nchanges=987 main=987 head=(some 987)\nPHASE load (setup) 79700 ms\nSTART workspace (setup)\nfiles=2075 bytes=22518513\nPHASE workspace (setup) 2225 ms\nretained packet context cold 37951 ns; arrays=2 ops=[10502, 10502]\nretained outside clock: 2/2/54158/987\nretained packet context cold 4188 ns; arrays=2 ops=[10502, 10502]\nretained outside clock: 2/2/54158/987\nretained packet context cold 3206 ns; arrays=2 ops=[10502, 10502]\nretained outside clock: 2/2/54158/987\nretained packet context cold 3336 ns; arrays=2 ops=[10502, 10502]\nretained outside clock: 2/2/54158/987\nretained packet context warm 5670 ns; arrays=2 ops=[10502, 10502]\nretained outside clock: 2/2/54158/987\nretained packet context warm 5060 ns; arrays=2 ops=[10502, 10502]\nretained outside clock: 2/2/54158/987\nretained packet context warm 4999 ns; arrays=2 ops=[10502, 10502]\nretained outside clock: 2/2/54158/987\nretained packet context warm 4668 ns; arrays=2 ops=[10502, 10502]\nretained outside clock: 2/2/54158/987\n",
+    "previous_seconds_were": "final loaded-state destruction at last use inside diagnostic clock",
+    "production_function_changed": false,
+    "native_clock_order_checked": true
+  },
+  "fixture": {
+    "seed": "/tmp/c27-small-land-head-final",
+    "prefix": 987,
+    "files": 2075,
+    "workspace_bytes": 22518513,
+    "historical_flag_rows": 163,
+    "tree_operations": 10502,
+    "request": "/tmp/c27-small-land-current987.request.bin",
+    "request_kind": "generated exact-head README line and separator, not captured live RPC",
+    "flags": "/tmp/c27-small-land-current987.flags"
+  },
+  "clean_replays": [
+    {
+      "label": "afterA",
+      "out": "/tmp/c27-reply-context-recheck-rpc-afterA",
+      "result": {
+        "binary_sha256": "eb28eeba9a18510203710755c95ad9880f74c39230f45ec0c8fb09abb90f0437",
+        "request_sha256": "bc6a08e4a15abad34f0d798a3e73eaf5fc91c1678368cd9089a9ba4e574ca804",
+        "seed_sha256": {
+          "objects": "695bfb94d5059d456283df8e6079e1f3fb59be46c30c06c1e59ae15d13ba8149",
+          "log": "494e2cac39d6f48db88fec4b4db4762d3e1798b5da41c534d7282a9042fe85d6"
+        },
+        "command": [
+          "/tmp/c27-reply-context-validated1024",
+          "serve",
+          "--no-mapped",
+          "--hot",
+          "--port",
+          "33985",
+          "--token-file",
+          "/tmp/c27-reply-context-recheck-rpc-afterA/token",
+          "--plan-pool",
+          "1",
+          "--land-hard-ms",
+          "1800000",
+          "--land-mem-mb",
+          "8192"
+        ],
+        "clients": 1,
+        "processes": {
+          "9": {
+            "cpu_s": 34.16,
+            "major_faults": 0,
+            "rss_kib": 5197460,
+            "private_kib": 5146636
+          },
+          "22": {
+            "cpu_s": 8.29,
+            "major_faults": 0,
+            "rss_kib": 5284664,
+            "private_kib": 1246064
+          }
+        },
+        "requests": {
+          "0": {
+            "http": 200,
+            "seconds": 9.850851392373443,
+            "reply_bytes": 493,
+            "sha256": "6df7991e454608f429b4d35425c5675913f4c835e830b95ab15ef0b7aa3f2ffc",
+            "receipt": {
+              "ok": true,
+              "change": 988,
+              "flags": [
+                "clean"
+              ],
+              "exit": 0
+            },
+            "landed_or_retry": true
+          }
+        },
+        "boot_s": 31.47418214660138,
+        "journal": [
+          "mochid: attempt kind=agent:land ws=small-land-profile gen=0 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=8683 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+          "mochid: request id=0 kind=agent:land ws=small-land-profile ms=8777 rss_start_mb=4882 peak_mb=4976 grow_mb=93 concurrent=1 path=hot queue_ms=8694 plan_ms=8683 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+        ],
+        "ok": true,
+        "elapsed_s": 41.370629229582846,
+        "final_sha256": {
+          "objects": "c57eb16a478825bb61ac5061b597f1748754b6cd603873d70fc00556a24be31d",
+          "log": "7a728245a8379c579d78cc98cad79a857392183bfa4e137256c8bc9ed6252641"
+        },
+        "host_load_before": "6.81 35.25 48.22 2/2911 5"
+      },
+      "result_sha256": "aaa1d92fc2f96bdcb76dabc8b9c23f9937490bf7c2a05745927f6dae20fdacf6"
+    },
+    {
+      "label": "beforeA",
+      "out": "/tmp/c27-reply-context-recheck-rpc-beforeA",
+      "result": {
+        "binary_sha256": "3e0464ce319836535ab735da20f890594180660e810d64a1a2fac8bf94c0b5da",
+        "request_sha256": "bc6a08e4a15abad34f0d798a3e73eaf5fc91c1678368cd9089a9ba4e574ca804",
+        "seed_sha256": {
+          "objects": "695bfb94d5059d456283df8e6079e1f3fb59be46c30c06c1e59ae15d13ba8149",
+          "log": "494e2cac39d6f48db88fec4b4db4762d3e1798b5da41c534d7282a9042fe85d6"
+        },
+        "command": [
+          "/tmp/c27-reply-context-before1021",
+          "serve",
+          "--no-mapped",
+          "--hot",
+          "--port",
+          "40231",
+          "--token-file",
+          "/tmp/c27-reply-context-recheck-rpc-beforeA/token",
+          "--plan-pool",
+          "1",
+          "--land-hard-ms",
+          "1800000",
+          "--land-mem-mb",
+          "8192"
+        ],
+        "clients": 1,
+        "processes": {
+          "26": {
+            "cpu_s": 36.98,
+            "major_faults": 0,
+            "rss_kib": 5196544,
+            "private_kib": 5162808
+          },
+          "39": {
+            "cpu_s": 8.67,
+            "major_faults": 0,
+            "rss_kib": 5291968,
+            "private_kib": 1255296
+          }
+        },
+        "requests": {
+          "0": {
+            "http": 200,
+            "seconds": 9.852442735806108,
+            "reply_bytes": 493,
+            "sha256": "6df7991e454608f429b4d35425c5675913f4c835e830b95ab15ef0b7aa3f2ffc",
+            "receipt": {
+              "ok": true,
+              "change": 988,
+              "flags": [
+                "clean"
+              ],
+              "exit": 0
+            },
+            "landed_or_retry": true
+          }
+        },
+        "boot_s": 34.7857741699554,
+        "journal": [
+          "mochid: attempt kind=agent:land ws=small-land-profile gen=0 gate_ms=1 rows_ms=0 prep_ms=0 plan_ms=8986 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+          "mochid: request id=0 kind=agent:land ws=small-land-profile ms=9092 rss_start_mb=4888 peak_mb=4981 grow_mb=93 concurrent=1 path=hot queue_ms=8991 plan_ms=8987 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+        ],
+        "ok": true,
+        "elapsed_s": 44.68394630495459,
+        "final_sha256": {
+          "objects": "c57eb16a478825bb61ac5061b597f1748754b6cd603873d70fc00556a24be31d",
+          "log": "7a728245a8379c579d78cc98cad79a857392183bfa4e137256c8bc9ed6252641"
+        },
+        "host_load_before": "4.67 30.69 46.06 3/3065 22"
+      },
+      "result_sha256": "a12ccdedfc422afbd923838e16d417b9d75d32a35acfae206e815777a87cd5e4"
+    },
+    {
+      "label": "beforeB",
+      "out": "/tmp/c27-reply-context-recheck-rpc-beforeB",
+      "result": {
+        "binary_sha256": "3e0464ce319836535ab735da20f890594180660e810d64a1a2fac8bf94c0b5da",
+        "request_sha256": "bc6a08e4a15abad34f0d798a3e73eaf5fc91c1678368cd9089a9ba4e574ca804",
+        "seed_sha256": {
+          "objects": "695bfb94d5059d456283df8e6079e1f3fb59be46c30c06c1e59ae15d13ba8149",
+          "log": "494e2cac39d6f48db88fec4b4db4762d3e1798b5da41c534d7282a9042fe85d6"
+        },
+        "command": [
+          "/tmp/c27-reply-context-before1021",
+          "serve",
+          "--no-mapped",
+          "--hot",
+          "--port",
+          "38587",
+          "--token-file",
+          "/tmp/c27-reply-context-recheck-rpc-beforeB/token",
+          "--plan-pool",
+          "1",
+          "--land-hard-ms",
+          "1800000",
+          "--land-mem-mb",
+          "8192"
+        ],
+        "clients": 1,
+        "processes": {
+          "43": {
+            "cpu_s": 38.2,
+            "major_faults": 0,
+            "rss_kib": 5197024,
+            "private_kib": 5145976
+          },
+          "56": {
+            "cpu_s": 10.98,
+            "major_faults": 0,
+            "rss_kib": 5289488,
+            "private_kib": 1246072
+          }
+        },
+        "requests": {
+          "0": {
+            "http": 200,
+            "seconds": 12.20830865483731,
+            "reply_bytes": 493,
+            "sha256": "6df7991e454608f429b4d35425c5675913f4c835e830b95ab15ef0b7aa3f2ffc",
+            "receipt": {
+              "ok": true,
+              "change": 988,
+              "flags": [
+                "clean"
+              ],
+              "exit": 0
+            },
+            "landed_or_retry": true
+          }
+        },
+        "boot_s": 35.48796495376155,
+        "journal": [
+          "mochid: attempt kind=agent:land ws=small-land-profile gen=0 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=11239 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+          "mochid: request id=0 kind=agent:land ws=small-land-profile ms=11334 rss_start_mb=4885 peak_mb=4981 grow_mb=95 concurrent=1 path=hot queue_ms=11251 plan_ms=11239 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+        ],
+        "ok": true,
+        "elapsed_s": 47.74481046013534,
+        "final_sha256": {
+          "objects": "c57eb16a478825bb61ac5061b597f1748754b6cd603873d70fc00556a24be31d",
+          "log": "7a728245a8379c579d78cc98cad79a857392183bfa4e137256c8bc9ed6252641"
+        },
+        "host_load_before": "3.81 26.82 44.02 2/3094 39"
+      },
+      "result_sha256": "bd2b2d8a3fe5a5a22f7525a32980247e2390aaf57318eb1d388d59dacdafa1d2"
+    },
+    {
+      "label": "afterB",
+      "out": "/tmp/c27-reply-context-recheck-rpc-afterB",
+      "result": {
+        "binary_sha256": "eb28eeba9a18510203710755c95ad9880f74c39230f45ec0c8fb09abb90f0437",
+        "request_sha256": "bc6a08e4a15abad34f0d798a3e73eaf5fc91c1678368cd9089a9ba4e574ca804",
+        "seed_sha256": {
+          "objects": "695bfb94d5059d456283df8e6079e1f3fb59be46c30c06c1e59ae15d13ba8149",
+          "log": "494e2cac39d6f48db88fec4b4db4762d3e1798b5da41c534d7282a9042fe85d6"
+        },
+        "command": [
+          "/tmp/c27-reply-context-validated1024",
+          "serve",
+          "--no-mapped",
+          "--hot",
+          "--port",
+          "37163",
+          "--token-file",
+          "/tmp/c27-reply-context-recheck-rpc-afterB/token",
+          "--plan-pool",
+          "1",
+          "--land-hard-ms",
+          "1800000",
+          "--land-mem-mb",
+          "8192"
+        ],
+        "clients": 1,
+        "processes": {
+          "60": {
+            "cpu_s": 41.73,
+            "major_faults": 0,
+            "rss_kib": 5198780,
+            "private_kib": 5148008
+          },
+          "73": {
+            "cpu_s": 9.51,
+            "major_faults": 0,
+            "rss_kib": 5287876,
+            "private_kib": 1244792
+          }
+        },
+        "requests": {
+          "0": {
+            "http": 200,
+            "seconds": 10.836669177282602,
+            "reply_bytes": 493,
+            "sha256": "6df7991e454608f429b4d35425c5675913f4c835e830b95ab15ef0b7aa3f2ffc",
+            "receipt": {
+              "ok": true,
+              "change": 988,
+              "flags": [
+                "clean"
+              ],
+              "exit": 0
+            },
+            "landed_or_retry": true
+          }
+        },
+        "boot_s": 39.40668174577877,
+        "journal": [
+          "mochid: attempt kind=agent:land ws=small-land-profile gen=0 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=9916 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+          "mochid: request id=0 kind=agent:land ws=small-land-profile ms=10007 rss_start_mb=4886 peak_mb=5036 grow_mb=149 concurrent=1 path=hot queue_ms=9921 plan_ms=9916 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+        ],
+        "ok": true,
+        "elapsed_s": 50.29219928290695,
+        "final_sha256": {
+          "objects": "c57eb16a478825bb61ac5061b597f1748754b6cd603873d70fc00556a24be31d",
+          "log": "7a728245a8379c579d78cc98cad79a857392183bfa4e137256c8bc9ed6252641"
+        },
+        "host_load_before": "4.81 23.83 42.20 7/3044 56"
+      },
+      "result_sha256": "285b299d12108b78e58ae040beaf53c70488c26be4a1e0b12efa14c26625c95f"
+    }
+  ],
+  "clean_complete_comparisons": [
+    {
+      "label": "afterA",
+      "files_equal": {
+        "reply-0.bin": true,
+        ".mochi/objects": true,
+        ".mochi/log": true,
+        ".mochi-flags": true
+      },
+      "bytes": {
+        "reply-0.bin": 493,
+        ".mochi/objects": 132369875,
+        ".mochi/log": 54213,
+        ".mochi-flags": 1052
+      },
+      "sha256": {
+        "reply-0.bin": "6df7991e454608f429b4d35425c5675913f4c835e830b95ab15ef0b7aa3f2ffc",
+        ".mochi/objects": "c57eb16a478825bb61ac5061b597f1748754b6cd603873d70fc00556a24be31d",
+        ".mochi/log": "7a728245a8379c579d78cc98cad79a857392183bfa4e137256c8bc9ed6252641",
+        ".mochi-flags": "c31b365089d83981ab851512a25d3df2c793d0b0d6918f36064ff3b319ccf52a"
+      }
+    },
+    {
+      "label": "beforeA",
+      "files_equal": {
+        "reply-0.bin": true,
+        ".mochi/objects": true,
+        ".mochi/log": true,
+        ".mochi-flags": true
+      },
+      "bytes": {
+        "reply-0.bin": 493,
+        ".mochi/objects": 132369875,
+        ".mochi/log": 54213,
+        ".mochi-flags": 1052
+      },
+      "sha256": {
+        "reply-0.bin": "6df7991e454608f429b4d35425c5675913f4c835e830b95ab15ef0b7aa3f2ffc",
+        ".mochi/objects": "c57eb16a478825bb61ac5061b597f1748754b6cd603873d70fc00556a24be31d",
+        ".mochi/log": "7a728245a8379c579d78cc98cad79a857392183bfa4e137256c8bc9ed6252641",
+        ".mochi-flags": "c31b365089d83981ab851512a25d3df2c793d0b0d6918f36064ff3b319ccf52a"
+      }
+    },
+    {
+      "label": "beforeB",
+      "files_equal": {
+        "reply-0.bin": true,
+        ".mochi/objects": true,
+        ".mochi/log": true,
+        ".mochi-flags": true
+      },
+      "bytes": {
+        "reply-0.bin": 493,
+        ".mochi/objects": 132369875,
+        ".mochi/log": 54213,
+        ".mochi-flags": 1052
+      },
+      "sha256": {
+        "reply-0.bin": "6df7991e454608f429b4d35425c5675913f4c835e830b95ab15ef0b7aa3f2ffc",
+        ".mochi/objects": "c57eb16a478825bb61ac5061b597f1748754b6cd603873d70fc00556a24be31d",
+        ".mochi/log": "7a728245a8379c579d78cc98cad79a857392183bfa4e137256c8bc9ed6252641",
+        ".mochi-flags": "c31b365089d83981ab851512a25d3df2c793d0b0d6918f36064ff3b319ccf52a"
+      }
+    },
+    {
+      "label": "afterB",
+      "files_equal": {
+        "reply-0.bin": true,
+        ".mochi/objects": true,
+        ".mochi/log": true,
+        ".mochi-flags": true
+      },
+      "bytes": {
+        "reply-0.bin": 493,
+        ".mochi/objects": 132369875,
+        ".mochi/log": 54213,
+        ".mochi-flags": 1052
+      },
+      "sha256": {
+        "reply-0.bin": "6df7991e454608f429b4d35425c5675913f4c835e830b95ab15ef0b7aa3f2ffc",
+        ".mochi/objects": "c57eb16a478825bb61ac5061b597f1748754b6cd603873d70fc00556a24be31d",
+        ".mochi/log": "7a728245a8379c579d78cc98cad79a857392183bfa4e137256c8bc9ed6252641",
+        ".mochi-flags": "c31b365089d83981ab851512a25d3df2c793d0b0d6918f36064ff3b319ccf52a"
+      }
+    }
+  ],
+  "exploratory_replays": [
+    {
+      "label": "afterA",
+      "out": "/tmp/c27-reply-context-final-rpc-afterA",
+      "result": {
+        "binary_sha256": "eb28eeba9a18510203710755c95ad9880f74c39230f45ec0c8fb09abb90f0437",
+        "request_sha256": "bc6a08e4a15abad34f0d798a3e73eaf5fc91c1678368cd9089a9ba4e574ca804",
+        "seed_sha256": {
+          "objects": "695bfb94d5059d456283df8e6079e1f3fb59be46c30c06c1e59ae15d13ba8149",
+          "log": "494e2cac39d6f48db88fec4b4db4762d3e1798b5da41c534d7282a9042fe85d6"
+        },
+        "command": [
+          "/tmp/c27-reply-context-after-final1021",
+          "serve",
+          "--no-mapped",
+          "--hot",
+          "--port",
+          "41151",
+          "--token-file",
+          "/tmp/c27-reply-context-final-rpc-afterA/token",
+          "--plan-pool",
+          "1",
+          "--land-hard-ms",
+          "1800000",
+          "--land-mem-mb",
+          "8192"
+        ],
+        "clients": 1,
+        "processes": {
+          "11": {
+            "cpu_s": 64.14,
+            "major_faults": 0,
+            "rss_kib": 5171720,
+            "private_kib": 5122444
+          },
+          "24": {
+            "cpu_s": 11.66,
+            "major_faults": 0,
+            "rss_kib": 5252852,
+            "private_kib": 1236964
+          }
+        },
+        "requests": {
+          "0": {
+            "http": 200,
+            "seconds": 13.470550470985472,
+            "reply_bytes": 493,
+            "sha256": "6df7991e454608f429b4d35425c5675913f4c835e830b95ab15ef0b7aa3f2ffc",
+            "receipt": {
+              "ok": true,
+              "change": 988,
+              "flags": [
+                "clean"
+              ],
+              "exit": 0
+            },
+            "landed_or_retry": true
+          }
+        },
+        "boot_s": 58.26988298399374,
+        "journal": [
+          "mochid: attempt kind=agent:land ws=small-land-profile gen=0 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=12372 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+          "mochid: request id=0 kind=agent:land ws=small-land-profile ms=12576 rss_start_mb=4858 peak_mb=4948 grow_mb=90 concurrent=1 path=hot queue_ms=12383 plan_ms=12372 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+        ],
+        "ok": true,
+        "elapsed_s": 72.18465424655005,
+        "final_sha256": {
+          "objects": "c57eb16a478825bb61ac5061b597f1748754b6cd603873d70fc00556a24be31d",
+          "log": "7a728245a8379c579d78cc98cad79a857392183bfa4e137256c8bc9ed6252641"
+        },
+        "host_load_before": "9.31 8.30 6.37 11/4864 7"
+      },
+      "result_sha256": "9031e462e88aae5790f20f24ea3cdc1e78face64c40bed27bf020f366bb67606"
+    },
+    {
+      "label": "beforeA",
+      "out": "/tmp/c27-reply-context-final-rpc-beforeA",
+      "result": {
+        "binary_sha256": "3e0464ce319836535ab735da20f890594180660e810d64a1a2fac8bf94c0b5da",
+        "request_sha256": "bc6a08e4a15abad34f0d798a3e73eaf5fc91c1678368cd9089a9ba4e574ca804",
+        "seed_sha256": {
+          "objects": "695bfb94d5059d456283df8e6079e1f3fb59be46c30c06c1e59ae15d13ba8149",
+          "log": "494e2cac39d6f48db88fec4b4db4762d3e1798b5da41c534d7282a9042fe85d6"
+        },
+        "command": [
+          "/tmp/c27-reply-context-before1021",
+          "serve",
+          "--no-mapped",
+          "--hot",
+          "--port",
+          "47085",
+          "--token-file",
+          "/tmp/c27-reply-context-final-rpc-beforeA/token",
+          "--plan-pool",
+          "1",
+          "--land-hard-ms",
+          "1800000",
+          "--land-mem-mb",
+          "8192"
+        ],
+        "clients": 1,
+        "processes": {
+          "28": {
+            "cpu_s": 55.55,
+            "major_faults": 0,
+            "rss_kib": 5167180,
+            "private_kib": 5117880
+          },
+          "41": {
+            "cpu_s": 12.8,
+            "major_faults": 0,
+            "rss_kib": 5241124,
+            "private_kib": 1245092
+          }
+        },
+        "requests": {
+          "0": {
+            "http": 200,
+            "seconds": 14.528749910183251,
+            "reply_bytes": 493,
+            "sha256": "6df7991e454608f429b4d35425c5675913f4c835e830b95ab15ef0b7aa3f2ffc",
+            "receipt": {
+              "ok": true,
+              "change": 988,
+              "flags": [
+                "clean"
+              ],
+              "exit": 0
+            },
+            "landed_or_retry": true
+          }
+        },
+        "boot_s": 50.0350035848096,
+        "journal": [
+          "mochid: attempt kind=agent:land ws=small-land-profile gen=0 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=13380 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+          "mochid: request id=0 kind=agent:land ws=small-land-profile ms=13534 rss_start_mb=4847 peak_mb=4942 grow_mb=95 concurrent=1 path=hot queue_ms=13383 plan_ms=13380 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+        ],
+        "ok": true,
+        "elapsed_s": 64.8439362780191,
+        "final_sha256": {
+          "objects": "c57eb16a478825bb61ac5061b597f1748754b6cd603873d70fc00556a24be31d",
+          "log": "7a728245a8379c579d78cc98cad79a857392183bfa4e137256c8bc9ed6252641"
+        },
+        "host_load_before": "8.77 8.38 6.54 6/4816 24"
+      },
+      "result_sha256": "d3cef168884024ab31185dd2ee4bdbdef2e1827ef16e010d72ee6c83fcb42669"
+    },
+    {
+      "label": "beforeB",
+      "out": "/tmp/c27-reply-context-final-rpc-beforeB",
+      "result": {
+        "binary_sha256": "3e0464ce319836535ab735da20f890594180660e810d64a1a2fac8bf94c0b5da",
+        "request_sha256": "bc6a08e4a15abad34f0d798a3e73eaf5fc91c1678368cd9089a9ba4e574ca804",
+        "seed_sha256": {
+          "objects": "695bfb94d5059d456283df8e6079e1f3fb59be46c30c06c1e59ae15d13ba8149",
+          "log": "494e2cac39d6f48db88fec4b4db4762d3e1798b5da41c534d7282a9042fe85d6"
+        },
+        "command": [
+          "/tmp/c27-reply-context-before1021",
+          "serve",
+          "--no-mapped",
+          "--hot",
+          "--port",
+          "48085",
+          "--token-file",
+          "/tmp/c27-reply-context-final-rpc-beforeB/token",
+          "--plan-pool",
+          "1",
+          "--land-hard-ms",
+          "1800000",
+          "--land-mem-mb",
+          "8192"
+        ],
+        "clients": 1,
+        "processes": {
+          "45": {
+            "cpu_s": 53.54,
+            "major_faults": 0,
+            "rss_kib": 5172356,
+            "private_kib": 5122508
+          },
+          "58": {
+            "cpu_s": 11.9,
+            "major_faults": 0,
+            "rss_kib": 5254124,
+            "private_kib": 1245276
+          }
+        },
+        "requests": {
+          "0": {
+            "http": 200,
+            "seconds": 14.256741197779775,
+            "reply_bytes": 493,
+            "sha256": "6df7991e454608f429b4d35425c5675913f4c835e830b95ab15ef0b7aa3f2ffc",
+            "receipt": {
+              "ok": true,
+              "change": 988,
+              "flags": [
+                "clean"
+              ],
+              "exit": 0
+            },
+            "landed_or_retry": true
+          }
+        },
+        "boot_s": 47.523240553215146,
+        "journal": [
+          "mochid: attempt kind=agent:land ws=small-land-profile gen=0 gate_ms=1 rows_ms=0 prep_ms=0 plan_ms=12815 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+          "mochid: request id=0 kind=agent:land ws=small-land-profile ms=13114 rss_start_mb=4859 peak_mb=5006 grow_mb=146 concurrent=1 path=hot queue_ms=12825 plan_ms=12816 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+        ],
+        "ok": true,
+        "elapsed_s": 62.16087461030111,
+        "final_sha256": {
+          "objects": "c57eb16a478825bb61ac5061b597f1748754b6cd603873d70fc00556a24be31d",
+          "log": "7a728245a8379c579d78cc98cad79a857392183bfa4e137256c8bc9ed6252641"
+        },
+        "host_load_before": "7.54 8.05 6.56 5/4774 41"
+      },
+      "result_sha256": "890cb182e6c1578882d0e2b1f25215dfeaf382169c031e07d4e186f8dfebdcba"
+    },
+    {
+      "label": "afterB",
+      "out": "/tmp/c27-reply-context-final-rpc-afterB",
+      "result": {
+        "binary_sha256": "eb28eeba9a18510203710755c95ad9880f74c39230f45ec0c8fb09abb90f0437",
+        "request_sha256": "bc6a08e4a15abad34f0d798a3e73eaf5fc91c1678368cd9089a9ba4e574ca804",
+        "seed_sha256": {
+          "objects": "695bfb94d5059d456283df8e6079e1f3fb59be46c30c06c1e59ae15d13ba8149",
+          "log": "494e2cac39d6f48db88fec4b4db4762d3e1798b5da41c534d7282a9042fe85d6"
+        },
+        "command": [
+          "/tmp/c27-reply-context-after-final1021",
+          "serve",
+          "--no-mapped",
+          "--hot",
+          "--port",
+          "43515",
+          "--token-file",
+          "/tmp/c27-reply-context-final-rpc-afterB/token",
+          "--plan-pool",
+          "1",
+          "--land-hard-ms",
+          "1800000",
+          "--land-mem-mb",
+          "8192"
+        ],
+        "clients": 1,
+        "processes": {
+          "62": {
+            "cpu_s": 94.09,
+            "major_faults": 2,
+            "rss_kib": 5163780,
+            "private_kib": 5130936
+          },
+          "74": {
+            "cpu_s": 22.1,
+            "major_faults": 0,
+            "rss_kib": 5234064,
+            "private_kib": 1221632
+          }
+        },
+        "requests": {
+          "0": {
+            "http": 200,
+            "seconds": 28.350219772662967,
+            "reply_bytes": 493,
+            "sha256": "6df7991e454608f429b4d35425c5675913f4c835e830b95ab15ef0b7aa3f2ffc",
+            "receipt": {
+              "ok": true,
+              "change": 988,
+              "flags": [
+                "clean"
+              ],
+              "exit": 0
+            },
+            "landed_or_retry": true
+          }
+        },
+        "boot_s": 82.20529058622196,
+        "journal": [
+          "mochid: attempt kind=agent:land ws=small-land-profile gen=0 gate_ms=1 rows_ms=0 prep_ms=0 plan_ms=25015 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+          "mochid: request id=0 kind=agent:land ws=small-land-profile ms=25666 rss_start_mb=4845 peak_mb=4962 grow_mb=117 concurrent=1 path=hot queue_ms=25027 plan_ms=25016 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+        ],
+        "ok": true,
+        "elapsed_s": 111.42221831623465,
+        "final_sha256": {
+          "objects": "c57eb16a478825bb61ac5061b597f1748754b6cd603873d70fc00556a24be31d",
+          "log": "7a728245a8379c579d78cc98cad79a857392183bfa4e137256c8bc9ed6252641"
+        },
+        "host_load_before": "7.04 7.80 6.57 9/4794 58"
+      },
+      "result_sha256": "a9443937a6d84cb5ebc2faf537ca9e9fa108f57e3d968586a680c064802da8e5"
+    }
+  ],
+  "exploratory_complete_comparisons": [
+    {
+      "label": "afterA",
+      "files_equal": {
+        "reply-0.bin": true,
+        ".mochi/objects": true,
+        ".mochi/log": true,
+        ".mochi-flags": true
+      },
+      "bytes": {
+        "reply-0.bin": 493,
+        ".mochi/objects": 132369875,
+        ".mochi/log": 54213,
+        ".mochi-flags": 1052
+      },
+      "sha256": {
+        "reply-0.bin": "6df7991e454608f429b4d35425c5675913f4c835e830b95ab15ef0b7aa3f2ffc",
+        ".mochi/objects": "c57eb16a478825bb61ac5061b597f1748754b6cd603873d70fc00556a24be31d",
+        ".mochi/log": "7a728245a8379c579d78cc98cad79a857392183bfa4e137256c8bc9ed6252641",
+        ".mochi-flags": "c31b365089d83981ab851512a25d3df2c793d0b0d6918f36064ff3b319ccf52a"
+      }
+    },
+    {
+      "label": "beforeA",
+      "files_equal": {
+        "reply-0.bin": true,
+        ".mochi/objects": true,
+        ".mochi/log": true,
+        ".mochi-flags": true
+      },
+      "bytes": {
+        "reply-0.bin": 493,
+        ".mochi/objects": 132369875,
+        ".mochi/log": 54213,
+        ".mochi-flags": 1052
+      },
+      "sha256": {
+        "reply-0.bin": "6df7991e454608f429b4d35425c5675913f4c835e830b95ab15ef0b7aa3f2ffc",
+        ".mochi/objects": "c57eb16a478825bb61ac5061b597f1748754b6cd603873d70fc00556a24be31d",
+        ".mochi/log": "7a728245a8379c579d78cc98cad79a857392183bfa4e137256c8bc9ed6252641",
+        ".mochi-flags": "c31b365089d83981ab851512a25d3df2c793d0b0d6918f36064ff3b319ccf52a"
+      }
+    },
+    {
+      "label": "beforeB",
+      "files_equal": {
+        "reply-0.bin": true,
+        ".mochi/objects": true,
+        ".mochi/log": true,
+        ".mochi-flags": true
+      },
+      "bytes": {
+        "reply-0.bin": 493,
+        ".mochi/objects": 132369875,
+        ".mochi/log": 54213,
+        ".mochi-flags": 1052
+      },
+      "sha256": {
+        "reply-0.bin": "6df7991e454608f429b4d35425c5675913f4c835e830b95ab15ef0b7aa3f2ffc",
+        ".mochi/objects": "c57eb16a478825bb61ac5061b597f1748754b6cd603873d70fc00556a24be31d",
+        ".mochi/log": "7a728245a8379c579d78cc98cad79a857392183bfa4e137256c8bc9ed6252641",
+        ".mochi-flags": "c31b365089d83981ab851512a25d3df2c793d0b0d6918f36064ff3b319ccf52a"
+      }
+    },
+    {
+      "label": "afterB",
+      "files_equal": {
+        "reply-0.bin": true,
+        ".mochi/objects": true,
+        ".mochi/log": true,
+        ".mochi-flags": true
+      },
+      "bytes": {
+        "reply-0.bin": 493,
+        ".mochi/objects": 132369875,
+        ".mochi/log": 54213,
+        ".mochi-flags": 1052
+      },
+      "sha256": {
+        "reply-0.bin": "6df7991e454608f429b4d35425c5675913f4c835e830b95ab15ef0b7aa3f2ffc",
+        ".mochi/objects": "c57eb16a478825bb61ac5061b597f1748754b6cd603873d70fc00556a24be31d",
+        ".mochi/log": "7a728245a8379c579d78cc98cad79a857392183bfa4e137256c8bc9ed6252641",
+        ".mochi-flags": "c31b365089d83981ab851512a25d3df2c793d0b0d6918f36064ff3b319ccf52a"
+      }
+    }
+  ],
+  "exploratory_caveat": "afterB overlapped own diagnostic build; this entire series is excluded from controlled latency summary",
+  "replay_mode": "fresh private loopback; loaded hot; pool1/concurrent1; no production benchmark writes; boot excluded; monotonic clock forces complete HTTP body",
+  "gates": [
+    {
+      "gate": "native",
+      "exit": 0,
+      "seconds": 1.1094367820769548
+    },
+    {
+      "gate": "small",
+      "exit": 0,
+      "seconds": 1.1009145667776465
+    },
+    {
+      "gate": "context",
+      "exit": 0,
+      "seconds": 88.62150227371603
+    },
+    {
+      "gate": "linked",
+      "exit": 0,
+      "seconds": 0.3501756670884788
+    },
+    {
+      "gate": "reply-linked",
+      "exit": 0,
+      "seconds": 0.20628303522244096
+    },
+    {
+      "gate": "remote",
+      "exit": 0,
+      "seconds": 9.459154543001205
+    },
+    {
+      "gate": "retry",
+      "exit": 0,
+      "seconds": 1.2633941331878304
+    },
+    {
+      "gate": "crash",
+      "exit": 0,
+      "seconds": 14.81874817982316
+    },
+    {
+      "gate": "limits",
+      "exit": 0,
+      "seconds": 24.719375378917903
+    },
+    {
+      "gate": "hot-remote",
+      "exit": 0,
+      "seconds": 9.643436669837683
+    },
+    {
+      "gate": "hot-retry",
+      "exit": 0,
+      "seconds": 1.3814968885853887
+    },
+    {
+      "gate": "hot-crash",
+      "exit": 0,
+      "seconds": 13.340307055972517
+    },
+    {
+      "gate": "hot-limits",
+      "exit": 0,
+      "seconds": 20.81255673803389
+    },
+    {
+      "gate": "text",
+      "exit": 0,
+      "seconds": 5.778229400049895
+    },
+    {
+      "gate": "tcb",
+      "exit": 0,
+      "seconds": 0.1171356588602066
+    },
+    {
+      "gate": "board",
+      "exit": 0,
+      "seconds": 0.1121504520997405
+    },
+    {
+      "gate": "default",
+      "exit": 0,
+      "seconds": 0.8687483789399266
+    }
+  ],
+  "statement_gate": {
+    "theorems_added": [
+      "Mochi.Impl.Agent.OwnSparse.indexed_eq",
+      "Mochi.Impl.Agent.OwnSparse.ownCheap_eq_sparse",
+      "Mochi.Impl.Agent.OwnSparse.own_eq",
+      "Mochi.Impl.Agent.OwnSparse.ownCheap_eq"
+    ],
+    "theorems": 8361,
+    "statements_changed": [],
+    "spec_defs_changed": [],
+    "spec_defs": 173,
+    "ok": true,
+    "meaning_exact": true,
+    "meaning_changed": [],
+    "approved_changed": []
+  },
+  "tcb": "80 entries, 98 files",
+  "no_sorry_text": 0,
+  "unreproduced_integration_failure": {
+    "symptom": "first ordinary remote test had empty third fixture conflict ID at resolve step36",
+    "followup": "preserved pristine1024 and candidate reruns both F38/L15/L17 and PASS; unchanged ordinary and hot suites PASS",
+    "test_expectation_changed": false
+  },
+  "table": [
+    {
+      "arm": "afterA",
+      "wall_s": 9.850851392373443,
+      "plan_ms": 8683,
+      "peak_individual_rss_kib": 5284664,
+      "host_load_before": "6.81 35.25 48.22 2/2911 5"
+    },
+    {
+      "arm": "beforeA",
+      "wall_s": 9.852442735806108,
+      "plan_ms": 8987,
+      "peak_individual_rss_kib": 5291968,
+      "host_load_before": "4.67 30.69 46.06 3/3065 22"
+    },
+    {
+      "arm": "beforeB",
+      "wall_s": 12.20830865483731,
+      "plan_ms": 11239,
+      "peak_individual_rss_kib": 5289488,
+      "host_load_before": "3.81 26.82 44.02 2/3094 39"
+    },
+    {
+      "arm": "afterB",
+      "wall_s": 10.836669177282602,
+      "plan_ms": 9916,
+      "peak_individual_rss_kib": 5287876,
+      "host_load_before": "4.81 23.83 42.20 7/3044 56"
+    }
+  ],
+  "max_individual_rss_kib": 5291968,
+  "mismatches": 0,
+  "final_head_validation": {
+    "base": 1030,
+    "kind": "combined-head correctness only; controlled timings remain1021/1024",
+    "gates": [
+      {
+        "gate": "native",
+        "exit": 0,
+        "seconds": 0.7761095301248133
+      },
+      {
+        "gate": "small",
+        "exit": 0,
+        "seconds": 0.6465139742940664
+      },
+      {
+        "gate": "context",
+        "exit": 0,
+        "seconds": 38.45207483228296
+      },
+      {
+        "gate": "linked",
+        "exit": 0,
+        "seconds": 0.14598517771810293
+      },
+      {
+        "gate": "reply-linked",
+        "exit": 0,
+        "seconds": 0.08517288696020842
+      },
+      {
+        "gate": "remote",
+        "exit": 0,
+        "seconds": 7.048721257131547
+      },
+      {
+        "gate": "retry",
+        "exit": 0,
+        "seconds": 0.70020323805511
+      },
+      {
+        "gate": "crash",
+        "exit": 0,
+        "seconds": 9.140622173901647
+      },
+      {
+        "gate": "limits",
+        "exit": 0,
+        "seconds": 14.09776638681069
+      },
+      {
+        "gate": "hot-remote",
+        "exit": 0,
+        "seconds": 6.937702873721719
+      },
+      {
+        "gate": "hot-retry",
+        "exit": 0,
+        "seconds": 0.7955304342322052
+      },
+      {
+        "gate": "hot-crash",
+        "exit": 0,
+        "seconds": 9.011297934688628
+      },
+      {
+        "gate": "hot-limits",
+        "exit": 0,
+        "seconds": 14.315973846707493
+      },
+      {
+        "gate": "text",
+        "exit": 0,
+        "seconds": 3.5106743960641325
+      },
+      {
+        "gate": "tcb",
+        "exit": 0,
+        "seconds": 0.06589573109522462
+      },
+      {
+        "gate": "board",
+        "exit": 0,
+        "seconds": 0.060922956094145775
+      },
+      {
+        "gate": "default",
+        "exit": 0,
+        "seconds": 0.5436055227182806
+      }
+    ],
+    "statement_gate": {
+      "theorems_added": [
+        "Mochi.Impl.Agent.OwnSparse.indexed_eq",
+        "Mochi.Impl.Agent.OwnSparse.ownCheap_eq_sparse",
+        "Mochi.Impl.Agent.OwnSparse.own_eq",
+        "Mochi.Impl.Agent.OwnSparse.ownCheap_eq"
+      ],
+      "theorems": 8377,
+      "statements_changed": [],
+      "spec_defs_changed": [],
+      "spec_defs": 173,
+      "ok": true,
+      "meaning_exact": true,
+      "meaning_changed": [],
+      "approved_changed": []
+    },
+    "runtime_source_differences_from_pristine": [
+      "spec/Mochi/Hot/OwnSparse.lean",
+      "spec/Mochi/Hot/ReplanReplyFast.lean"
+    ],
+    "reply_import_own_module_driver_unchanged_by_refresh": true,
+    "confirmation": {
+      "binary_sha256": "ac3e2dc11f5494b133d2eaba1be3fed2fefb65f81f6d062df79e44091880cece",
+      "request_sha256": "bc6a08e4a15abad34f0d798a3e73eaf5fc91c1678368cd9089a9ba4e574ca804",
+      "seed_sha256": {
+        "objects": "695bfb94d5059d456283df8e6079e1f3fb59be46c30c06c1e59ae15d13ba8149",
+        "log": "494e2cac39d6f48db88fec4b4db4762d3e1798b5da41c534d7282a9042fe85d6"
+      },
+      "command": [
+        "/tmp/c27-reply-context-validated1030",
+        "serve",
+        "--no-mapped",
+        "--hot",
+        "--port",
+        "43835",
+        "--token-file",
+        "/tmp/c27-reply-context-confirmation1030/token",
+        "--plan-pool",
+        "1",
+        "--land-hard-ms",
+        "1800000",
+        "--land-mem-mb",
+        "8192"
+      ],
+      "clients": 1,
+      "processes": {
+        "9": {
+          "cpu_s": 45.43,
+          "major_faults": 0,
+          "rss_kib": 5198464,
+          "private_kib": 5147656
+        },
+        "22": {
+          "cpu_s": 11.77,
+          "major_faults": 0,
+          "rss_kib": 5282676,
+          "private_kib": 1242620
+        }
+      },
+      "requests": {
+        "0": {
+          "http": 200,
+          "seconds": 13.289357922971249,
+          "reply_bytes": 493,
+          "sha256": "6df7991e454608f429b4d35425c5675913f4c835e830b95ab15ef0b7aa3f2ffc",
+          "receipt": {
+            "ok": true,
+            "change": 988,
+            "flags": [
+              "clean"
+            ],
+            "exit": 0
+          },
+          "landed_or_retry": true
+        }
+      },
+      "boot_s": 42.116108790040016,
+      "journal": [
+        "mochid: attempt kind=agent:land ws=small-land-profile gen=0 gate_ms=1 rows_ms=0 prep_ms=0 plan_ms=12045 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+        "mochid: request id=0 kind=agent:land ws=small-land-profile ms=12154 rss_start_mb=4884 peak_mb=4989 grow_mb=105 concurrent=1 path=hot queue_ms=12057 plan_ms=12046 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+      ],
+      "ok": true,
+      "elapsed_s": 55.455007508862764,
+      "final_sha256": {
+        "objects": "c57eb16a478825bb61ac5061b597f1748754b6cd603873d70fc00556a24be31d",
+        "log": "7a728245a8379c579d78cc98cad79a857392183bfa4e137256c8bc9ed6252641"
+      }
+    },
+    "complete_comparison": {
+      "reply-0.bin": true,
+      ".mochi/objects": true,
+      ".mochi/log": true,
+      ".mochi-flags": true
+    },
+    "mismatches": 0,
+    "out": "/tmp/c27-reply-context-confirmation1030",
+    "tcb": "ok: 80 entries, 98 files",
+    "text": "no_sorry_text: 0 found",
+    "context_log": "START load (setup)\nchanges=987 main=987 head=(some 987)\nPHASE load (setup) 34661 ms\nSTART workspace (setup)\nfiles=2075 bytes=22518513\nPHASE workspace (setup) 857 ms\nretained packet context cold 19456 ns; arrays=2 ops=[10502, 10502]\nretained outside clock: 2/2/54158/987\nretained packet context cold 2214 ns; arrays=2 ops=[10502, 10502]\nretained outside clock: 2/2/54158/987\nretained packet context cold 1813 ns; arrays=2 ops=[10502, 10502]\nretained outside clock: 2/2/54158/987\nretained packet context cold 1673 ns; arrays=2 ops=[10502, 10502]\nretained outside clock: 2/2/54158/987\nretained packet context warm 3176 ns; arrays=2 ops=[10502, 10502]\nretained outside clock: 2/2/54158/987\nretained packet context warm 2825 ns; arrays=2 ops=[10502, 10502]\nretained outside clock: 2/2/54158/987\nretained packet context warm 2525 ns; arrays=2 ops=[10502, 10502]\nretained outside clock: 2/2/54158/987\nretained packet context warm 2585 ns; arrays=2 ops=[10502, 10502]\nretained outside clock: 2/2/54158/987\n"
+  }
+}

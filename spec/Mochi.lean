@@ -264,3 +264,14 @@ import Mochi.Remote.DaemonF
 import Mochi.Foot.Wire
 
 import Mochi.Foot.Daemon
+import Mochi.Impl.Agent.LandU
+import Mochi.Impl.Agent.RunAU
+import Mochi.Hot.TabIU
+import Mochi.Hot.LandBU
+import Mochi.Remote.PlanTabIU
+import Mochi.Hot.ThunkedKU
+import Mochi.Remote.PlanTU
+import Mochi.Remote.ReplanPreparedU
+import Mochi.Remote.ReplanViewsU
+
+import Mochi.Foot.RunColumns

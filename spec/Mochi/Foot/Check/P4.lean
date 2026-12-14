@@ -1,4 +1,5 @@
 import Mochi.Foot.Land
+import Mochi.Foot.LandU
 
 /-! C27-S4-P4's check on a Cove copy (board: C27-S4-P4): the land plan from the
 reads and a footprint, against the daemon's plan on the loaded state. -/
@@ -134,7 +135,7 @@ def one (st : FState) (R : Rd) (ob lb : ByteArray) (now : Nat) (ws ag : String) 
   let req := mkReq ws ag c.label c.inp
   let hashes := st.objs.objs.map (·.1)
   let t0 ← IO.monoMsNow
-  let full := daemonPlan true none now req ⟨ob, lb, .ok st⟩
+  let full := daemonPlanU true none now req ⟨ob, lb, .ok st⟩
   let fullD := (batchData full.batch, full.server.map actData, respData full.reply)
   let fullForced := fullD == fullD
   let t1 ← IO.monoMsNow
@@ -143,7 +144,7 @@ def one (st : FState) (R : Rd) (ob lb : ByteArray) (now : Nat) (ws ag : String) 
   let before ← memoryKB "VmRSS:"
   let t2 ← IO.monoMsNow
   let F := footFor st R hashes N
-  let foot := planLandF daemonReplyF true none now R req ⟨ob, lb, .ok F⟩
+  let foot := planLandFU daemonReplyF true none now R req ⟨ob, lb, .ok F⟩
   let footD := (batchData foot.batch, foot.server.map actData, respData foot.reply)
   let footForced := footD == footD
   let t3 ← IO.monoMsNow
@@ -164,7 +165,7 @@ def editOne (files : List (List String × ByteArray)) : List (List String × Byt
 def run (dir ws : String) : IO UInt32 := do
   unless ← (System.FilePath.mk s!"{ws}/.mochi/base").pathExists do
     throw (IO.userError s!"workspace base missing: {ws}")
-  pr "footcheck_p4: planLandF on a footprint vs daemonPlan on the loaded state"
+  pr "footcheck_p4: planLandFU on a footprint vs daemonPlanU on the loaded state"
   let ob ← IO.FS.readBinFile s!"{dir}/.mochi/objects"
   let lb ← IO.FS.readBinFile s!"{dir}/.mochi/log"
   let files ← walk (System.FilePath.mk ws) []
@@ -201,7 +202,7 @@ hotGate {hotGate st}; files {files.length}"
   step bad done
   -- the retry: apply the first land's batch, then plan the same request again
   let req1 := mkReq "s4p4" "footcheck-p4" "one-line edit" (mkInp edited base)
-  let p1 := daemonPlan true none now req1 ⟨ob, lb, .ok st⟩
+  let p1 := daemonPlanU true none now req1 ⟨ob, lb, .ok st⟩
   match p1.batch with
   | none => pr "retry: the first land planned no batch; retry case skipped"
   | some b =>

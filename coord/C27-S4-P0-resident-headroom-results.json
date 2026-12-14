@@ -1,0 +1,1865 @@
+{
+  "task": "C27-S4-P0-resident-headroom",
+  "fixture": "/Users/kirancodes/c27s4/cove",
+  "request_rows": [
+    {
+      "request": "workspace-new current",
+      "before_seconds": [
+        9.68,
+        9.655
+      ],
+      "after_seconds": [
+        8.766,
+        7.611
+      ],
+      "mean_ratio": 0.847013188518231,
+      "repeat_ratio": 0.7882962195753496
+    },
+    {
+      "request": "initial status legacy",
+      "before_seconds": [
+        11.272,
+        10.331
+      ],
+      "after_seconds": [
+        10.324,
+        9.399
+      ],
+      "mean_ratio": 0.912975049761607,
+      "repeat_ratio": 0.9097860807279062
+    },
+    {
+      "request": "initial status compact",
+      "before_seconds": [
+        0.316,
+        1.695
+      ],
+      "after_seconds": [
+        0.342,
+        0.38
+      ],
+      "mean_ratio": 0.3590253605171556,
+      "repeat_ratio": 0.22418879056047197
+    },
+    {
+      "request": "first README land current",
+      "before_seconds": [
+        18.73,
+        19.978
+      ],
+      "after_seconds": [
+        17.554,
+        17.225
+      ],
+      "mean_ratio": 0.8984964348455099,
+      "repeat_ratio": 0.8621984182600861
+    },
+    {
+      "request": "post-land status legacy",
+      "before_seconds": [
+        11.824,
+        13.263
+      ],
+      "after_seconds": [
+        11.463,
+        11.145
+      ],
+      "mean_ratio": 0.9011838800972615,
+      "repeat_ratio": 0.8403076227097941
+    },
+    {
+      "request": "post-land status compact",
+      "before_seconds": [
+        2.85,
+        2.705
+      ],
+      "after_seconds": [
+        1.362,
+        1.405
+      ],
+      "mean_ratio": 0.4981098109810982,
+      "repeat_ratio": 0.5194085027726433
+    },
+    {
+      "request": "second README land legacy",
+      "before_seconds": [
+        21.863,
+        21.187
+      ],
+      "after_seconds": [
+        20.506,
+        18.655
+      ],
+      "mean_ratio": 0.9096631823461093,
+      "repeat_ratio": 0.8804927549912682
+    },
+    {
+      "request": "second post-land status legacy",
+      "before_seconds": [
+        19.823,
+        13.667
+      ],
+      "after_seconds": [
+        13.051,
+        12.271
+      ],
+      "mean_ratio": 0.7561063003881756,
+      "repeat_ratio": 0.8978561498500037
+    },
+    {
+      "request": "second post-land status compact",
+      "before_seconds": [
+        2.182,
+        1.398
+      ],
+      "after_seconds": [
+        1.303,
+        1.322
+      ],
+      "mean_ratio": 0.7332402234636871,
+      "repeat_ratio": 0.9456366237482119
+    },
+    {
+      "request": "post-land workspace-new current",
+      "before_seconds": [
+        6.992,
+        10.71
+      ],
+      "after_seconds": [
+        8.95,
+        7.783
+      ],
+      "mean_ratio": 0.9452604225511241,
+      "repeat_ratio": 0.726704014939309
+    },
+    {
+      "request": "post-land workspace-new legacy",
+      "before_seconds": [
+        6.918,
+        9.709
+      ],
+      "after_seconds": [
+        6.86,
+        8.12
+      ],
+      "mean_ratio": 0.9009442473085946,
+      "repeat_ratio": 0.8363374188896899
+    }
+  ],
+  "cohorts": {
+    "control": {
+      "mode": "footprint",
+      "binary": "/data/home/kirancodes/Documents/code/mochi-ws/ws/s4p0-snap-fresh/.lake/flat-prefix/resident-headroom/control/bin/mochid",
+      "serve_args": [
+        "serve",
+        "--hot",
+        "--plan-pool",
+        "1",
+        "--port",
+        "46321",
+        "--footprint"
+      ],
+      "MOCHID_FOOTPRINT": null,
+      "requests": [
+        {
+          "client": "current",
+          "args": [
+            "workspace",
+            "new",
+            "bench",
+            "--base",
+            "head"
+          ],
+          "seconds": 9.68,
+          "exit": 0,
+          "output_bytes": 58,
+          "memory_kB": {
+            "VmHWM": 923280,
+            "VmRSS": 919028
+          }
+        },
+        {
+          "client": "legacy-f782",
+          "args": [
+            "workspace",
+            "status",
+            "bench"
+          ],
+          "seconds": 11.272,
+          "exit": 0,
+          "output_bytes": 55,
+          "memory_kB": {
+            "VmHWM": 926516,
+            "VmRSS": 860180
+          }
+        },
+        {
+          "client": "current",
+          "args": [
+            "workspace",
+            "status",
+            "bench"
+          ],
+          "seconds": 0.316,
+          "exit": 0,
+          "output_bytes": 55,
+          "memory_kB": {
+            "VmHWM": 926516,
+            "VmRSS": 860204
+          }
+        },
+        {
+          "client": "current",
+          "args": [
+            "land",
+            "--agent",
+            "c27-s4-p0-bench",
+            "--intent",
+            "scratch Cove timing",
+            "bench"
+          ],
+          "seconds": 18.73,
+          "exit": 0,
+          "output_bytes": 56,
+          "memory_kB": {
+            "VmHWM": 953408,
+            "VmRSS": 871372
+          }
+        },
+        {
+          "client": "legacy-f782",
+          "args": [
+            "workspace",
+            "status",
+            "bench"
+          ],
+          "seconds": 11.824,
+          "exit": 0,
+          "output_bytes": 55,
+          "memory_kB": {
+            "VmHWM": 953408,
+            "VmRSS": 717564
+          }
+        },
+        {
+          "client": "current",
+          "args": [
+            "workspace",
+            "status",
+            "bench"
+          ],
+          "seconds": 2.85,
+          "exit": 0,
+          "output_bytes": 55,
+          "memory_kB": {
+            "VmHWM": 953408,
+            "VmRSS": 730956
+          }
+        },
+        {
+          "client": "legacy-f782",
+          "args": [
+            "land",
+            "--agent",
+            "c27-s4-p0-bench",
+            "--intent",
+            "scratch Cove timing",
+            "bench"
+          ],
+          "seconds": 21.863,
+          "exit": 0,
+          "output_bytes": 56,
+          "memory_kB": {
+            "VmHWM": 953408,
+            "VmRSS": 677288
+          }
+        },
+        {
+          "client": "legacy-f782",
+          "args": [
+            "workspace",
+            "status",
+            "bench"
+          ],
+          "seconds": 19.823,
+          "exit": 0,
+          "output_bytes": 55,
+          "memory_kB": {
+            "VmHWM": 953408,
+            "VmRSS": 599912
+          }
+        },
+        {
+          "client": "current",
+          "args": [
+            "workspace",
+            "status",
+            "bench"
+          ],
+          "seconds": 2.182,
+          "exit": 0,
+          "output_bytes": 55,
+          "memory_kB": {
+            "VmHWM": 953408,
+            "VmRSS": 681456
+          }
+        },
+        {
+          "client": "current",
+          "args": [
+            "workspace",
+            "new",
+            "after",
+            "--base",
+            "head"
+          ],
+          "seconds": 6.992,
+          "exit": 0,
+          "output_bytes": 58,
+          "memory_kB": {
+            "VmHWM": 953408,
+            "VmRSS": 745184
+          }
+        },
+        {
+          "client": "legacy-f782",
+          "args": [
+            "workspace",
+            "new",
+            "after-legacy",
+            "--base",
+            "head"
+          ],
+          "seconds": 6.918,
+          "exit": 0,
+          "output_bytes": 72,
+          "memory_kB": {
+            "VmHWM": 953408,
+            "VmRSS": 698848
+          }
+        }
+      ],
+      "boot_seconds": 163.857,
+      "boot_memory_kB": {
+        "VmHWM": 853212,
+        "VmRSS": 816892
+      },
+      "edit": "3rdparty/base64/README.md",
+      "final_memory_kB": {
+        "VmHWM": 953408,
+        "VmRSS": 698848
+      }
+    },
+    "after": {
+      "mode": "footprint",
+      "binary": "/data/home/kirancodes/Documents/code/mochi-ws/ws/s4p0-snap-fresh/.lake/flat-prefix/resident-headroom/after/bin/mochid",
+      "serve_args": [
+        "serve",
+        "--hot",
+        "--plan-pool",
+        "1",
+        "--port",
+        "42287",
+        "--footprint"
+      ],
+      "MOCHID_FOOTPRINT": null,
+      "requests": [
+        {
+          "client": "current",
+          "args": [
+            "workspace",
+            "new",
+            "bench",
+            "--base",
+            "head"
+          ],
+          "seconds": 8.766,
+          "exit": 0,
+          "output_bytes": 58,
+          "memory_kB": {
+            "VmHWM": 843932,
+            "VmRSS": 837536
+          }
+        },
+        {
+          "client": "legacy-f782",
+          "args": [
+            "workspace",
+            "status",
+            "bench"
+          ],
+          "seconds": 10.324,
+          "exit": 0,
+          "output_bytes": 55,
+          "memory_kB": {
+            "VmHWM": 844128,
+            "VmRSS": 763712
+          }
+        },
+        {
+          "client": "current",
+          "args": [
+            "workspace",
+            "status",
+            "bench"
+          ],
+          "seconds": 0.342,
+          "exit": 0,
+          "output_bytes": 55,
+          "memory_kB": {
+            "VmHWM": 844128,
+            "VmRSS": 737988
+          }
+        },
+        {
+          "client": "current",
+          "args": [
+            "land",
+            "--agent",
+            "c27-s4-p0-bench",
+            "--intent",
+            "scratch Cove timing",
+            "bench"
+          ],
+          "seconds": 17.554,
+          "exit": 0,
+          "output_bytes": 56,
+          "memory_kB": {
+            "VmHWM": 844128,
+            "VmRSS": 614944
+          }
+        },
+        {
+          "client": "legacy-f782",
+          "args": [
+            "workspace",
+            "status",
+            "bench"
+          ],
+          "seconds": 11.463,
+          "exit": 0,
+          "output_bytes": 55,
+          "memory_kB": {
+            "VmHWM": 844128,
+            "VmRSS": 618116
+          }
+        },
+        {
+          "client": "current",
+          "args": [
+            "workspace",
+            "status",
+            "bench"
+          ],
+          "seconds": 1.362,
+          "exit": 0,
+          "output_bytes": 55,
+          "memory_kB": {
+            "VmHWM": 844128,
+            "VmRSS": 687056
+          }
+        },
+        {
+          "client": "legacy-f782",
+          "args": [
+            "land",
+            "--agent",
+            "c27-s4-p0-bench",
+            "--intent",
+            "scratch Cove timing",
+            "bench"
+          ],
+          "seconds": 20.506,
+          "exit": 0,
+          "output_bytes": 56,
+          "memory_kB": {
+            "VmHWM": 844128,
+            "VmRSS": 684844
+          }
+        },
+        {
+          "client": "legacy-f782",
+          "args": [
+            "workspace",
+            "status",
+            "bench"
+          ],
+          "seconds": 13.051,
+          "exit": 0,
+          "output_bytes": 55,
+          "memory_kB": {
+            "VmHWM": 844128,
+            "VmRSS": 679316
+          }
+        },
+        {
+          "client": "current",
+          "args": [
+            "workspace",
+            "status",
+            "bench"
+          ],
+          "seconds": 1.303,
+          "exit": 0,
+          "output_bytes": 55,
+          "memory_kB": {
+            "VmHWM": 844128,
+            "VmRSS": 699228
+          }
+        },
+        {
+          "client": "current",
+          "args": [
+            "workspace",
+            "new",
+            "after",
+            "--base",
+            "head"
+          ],
+          "seconds": 8.95,
+          "exit": 0,
+          "output_bytes": 58,
+          "memory_kB": {
+            "VmHWM": 844128,
+            "VmRSS": 767252
+          }
+        },
+        {
+          "client": "legacy-f782",
+          "args": [
+            "workspace",
+            "new",
+            "after-legacy",
+            "--base",
+            "head"
+          ],
+          "seconds": 6.86,
+          "exit": 0,
+          "output_bytes": 72,
+          "memory_kB": {
+            "VmHWM": 844128,
+            "VmRSS": 718368
+          }
+        }
+      ],
+      "boot_seconds": 165.993,
+      "boot_memory_kB": {
+        "VmHWM": 764644,
+        "VmRSS": 663176
+      },
+      "edit": "3rdparty/base64/README.md",
+      "final_memory_kB": {
+        "VmHWM": 844128,
+        "VmRSS": 718368
+      }
+    },
+    "control-repeat": {
+      "mode": "footprint",
+      "binary": "/data/home/kirancodes/Documents/code/mochi-ws/ws/s4p0-snap-fresh/.lake/flat-prefix/resident-headroom/control-repeat/bin/mochid",
+      "serve_args": [
+        "serve",
+        "--hot",
+        "--plan-pool",
+        "1",
+        "--port",
+        "58525",
+        "--footprint"
+      ],
+      "MOCHID_FOOTPRINT": null,
+      "cached_footprint": ".lake/flat-prefix/resident-headroom/after/store",
+      "requests": [
+        {
+          "client": "current",
+          "args": [
+            "workspace",
+            "new",
+            "bench",
+            "--base",
+            "head"
+          ],
+          "seconds": 9.655,
+          "exit": 0,
+          "output_bytes": 58,
+          "memory_kB": {
+            "VmHWM": 903700,
+            "VmRSS": 896512
+          }
+        },
+        {
+          "client": "legacy-f782",
+          "args": [
+            "workspace",
+            "status",
+            "bench"
+          ],
+          "seconds": 10.331,
+          "exit": 0,
+          "output_bytes": 55,
+          "memory_kB": {
+            "VmHWM": 903700,
+            "VmRSS": 822428
+          }
+        },
+        {
+          "client": "current",
+          "args": [
+            "workspace",
+            "status",
+            "bench"
+          ],
+          "seconds": 1.695,
+          "exit": 0,
+          "output_bytes": 55,
+          "memory_kB": {
+            "VmHWM": 903700,
+            "VmRSS": 791320
+          }
+        },
+        {
+          "client": "current",
+          "args": [
+            "land",
+            "--agent",
+            "c27-s4-p0-bench",
+            "--intent",
+            "scratch Cove timing",
+            "bench"
+          ],
+          "seconds": 19.978,
+          "exit": 0,
+          "output_bytes": 56,
+          "memory_kB": {
+            "VmHWM": 903700,
+            "VmRSS": 716368
+          }
+        },
+        {
+          "client": "legacy-f782",
+          "args": [
+            "workspace",
+            "status",
+            "bench"
+          ],
+          "seconds": 13.263,
+          "exit": 0,
+          "output_bytes": 55,
+          "memory_kB": {
+            "VmHWM": 903700,
+            "VmRSS": 713960
+          }
+        },
+        {
+          "client": "current",
+          "args": [
+            "workspace",
+            "status",
+            "bench"
+          ],
+          "seconds": 2.705,
+          "exit": 0,
+          "output_bytes": 55,
+          "memory_kB": {
+            "VmHWM": 903700,
+            "VmRSS": 736112
+          }
+        },
+        {
+          "client": "legacy-f782",
+          "args": [
+            "land",
+            "--agent",
+            "c27-s4-p0-bench",
+            "--intent",
+            "scratch Cove timing",
+            "bench"
+          ],
+          "seconds": 21.187,
+          "exit": 0,
+          "output_bytes": 56,
+          "memory_kB": {
+            "VmHWM": 903700,
+            "VmRSS": 733292
+          }
+        },
+        {
+          "client": "legacy-f782",
+          "args": [
+            "workspace",
+            "status",
+            "bench"
+          ],
+          "seconds": 13.667,
+          "exit": 0,
+          "output_bytes": 55,
+          "memory_kB": {
+            "VmHWM": 903700,
+            "VmRSS": 731828
+          }
+        },
+        {
+          "client": "current",
+          "args": [
+            "workspace",
+            "status",
+            "bench"
+          ],
+          "seconds": 1.398,
+          "exit": 0,
+          "output_bytes": 55,
+          "memory_kB": {
+            "VmHWM": 903700,
+            "VmRSS": 747532
+          }
+        },
+        {
+          "client": "current",
+          "args": [
+            "workspace",
+            "new",
+            "after",
+            "--base",
+            "head"
+          ],
+          "seconds": 10.71,
+          "exit": 0,
+          "output_bytes": 58,
+          "memory_kB": {
+            "VmHWM": 903700,
+            "VmRSS": 777676
+          }
+        },
+        {
+          "client": "legacy-f782",
+          "args": [
+            "workspace",
+            "new",
+            "after-legacy",
+            "--base",
+            "head"
+          ],
+          "seconds": 9.709,
+          "exit": 0,
+          "output_bytes": 72,
+          "memory_kB": {
+            "VmHWM": 903700,
+            "VmRSS": 733180
+          }
+        }
+      ],
+      "boot_seconds": 72.635,
+      "boot_memory_kB": {
+        "VmHWM": 840976,
+        "VmRSS": 738524
+      },
+      "edit": "3rdparty/base64/README.md",
+      "final_memory_kB": {
+        "VmHWM": 903700,
+        "VmRSS": 733180
+      }
+    },
+    "after-repeat": {
+      "mode": "footprint",
+      "binary": "/data/home/kirancodes/Documents/code/mochi-ws/ws/s4p0-snap-fresh/.lake/flat-prefix/resident-headroom/after-repeat/bin/mochid",
+      "serve_args": [
+        "serve",
+        "--hot",
+        "--plan-pool",
+        "1",
+        "--port",
+        "43865",
+        "--footprint"
+      ],
+      "MOCHID_FOOTPRINT": null,
+      "cached_footprint": ".lake/flat-prefix/resident-headroom/after/store",
+      "requests": [
+        {
+          "client": "current",
+          "args": [
+            "workspace",
+            "new",
+            "bench",
+            "--base",
+            "head"
+          ],
+          "seconds": 7.611,
+          "exit": 0,
+          "output_bytes": 58,
+          "memory_kB": {
+            "VmHWM": 816052,
+            "VmRSS": 709596
+          }
+        },
+        {
+          "client": "legacy-f782",
+          "args": [
+            "workspace",
+            "status",
+            "bench"
+          ],
+          "seconds": 9.399,
+          "exit": 0,
+          "output_bytes": 55,
+          "memory_kB": {
+            "VmHWM": 816052,
+            "VmRSS": 685104
+          }
+        },
+        {
+          "client": "current",
+          "args": [
+            "workspace",
+            "status",
+            "bench"
+          ],
+          "seconds": 0.38,
+          "exit": 0,
+          "output_bytes": 55,
+          "memory_kB": {
+            "VmHWM": 816052,
+            "VmRSS": 680960
+          }
+        },
+        {
+          "client": "current",
+          "args": [
+            "land",
+            "--agent",
+            "c27-s4-p0-bench",
+            "--intent",
+            "scratch Cove timing",
+            "bench"
+          ],
+          "seconds": 17.225,
+          "exit": 0,
+          "output_bytes": 56,
+          "memory_kB": {
+            "VmHWM": 816052,
+            "VmRSS": 676960
+          }
+        },
+        {
+          "client": "legacy-f782",
+          "args": [
+            "workspace",
+            "status",
+            "bench"
+          ],
+          "seconds": 11.145,
+          "exit": 0,
+          "output_bytes": 55,
+          "memory_kB": {
+            "VmHWM": 816052,
+            "VmRSS": 672388
+          }
+        },
+        {
+          "client": "current",
+          "args": [
+            "workspace",
+            "status",
+            "bench"
+          ],
+          "seconds": 1.405,
+          "exit": 0,
+          "output_bytes": 55,
+          "memory_kB": {
+            "VmHWM": 816052,
+            "VmRSS": 717584
+          }
+        },
+        {
+          "client": "legacy-f782",
+          "args": [
+            "land",
+            "--agent",
+            "c27-s4-p0-bench",
+            "--intent",
+            "scratch Cove timing",
+            "bench"
+          ],
+          "seconds": 18.655,
+          "exit": 0,
+          "output_bytes": 56,
+          "memory_kB": {
+            "VmHWM": 816052,
+            "VmRSS": 713824
+          }
+        },
+        {
+          "client": "legacy-f782",
+          "args": [
+            "workspace",
+            "status",
+            "bench"
+          ],
+          "seconds": 12.271,
+          "exit": 0,
+          "output_bytes": 55,
+          "memory_kB": {
+            "VmHWM": 816052,
+            "VmRSS": 610572
+          }
+        },
+        {
+          "client": "current",
+          "args": [
+            "workspace",
+            "status",
+            "bench"
+          ],
+          "seconds": 1.322,
+          "exit": 0,
+          "output_bytes": 55,
+          "memory_kB": {
+            "VmHWM": 816052,
+            "VmRSS": 626412
+          }
+        },
+        {
+          "client": "current",
+          "args": [
+            "workspace",
+            "new",
+            "after",
+            "--base",
+            "head"
+          ],
+          "seconds": 7.783,
+          "exit": 0,
+          "output_bytes": 58,
+          "memory_kB": {
+            "VmHWM": 816052,
+            "VmRSS": 695592
+          }
+        },
+        {
+          "client": "legacy-f782",
+          "args": [
+            "workspace",
+            "new",
+            "after-legacy",
+            "--base",
+            "head"
+          ],
+          "seconds": 8.12,
+          "exit": 0,
+          "output_bytes": 72,
+          "memory_kB": {
+            "VmHWM": 816052,
+            "VmRSS": 645532
+          }
+        }
+      ],
+      "boot_seconds": 72.607,
+      "boot_memory_kB": {
+        "VmHWM": 726704,
+        "VmRSS": 617584
+      },
+      "edit": "3rdparty/base64/README.md",
+      "final_memory_kB": {
+        "VmHWM": 816052,
+        "VmRSS": 645532
+      }
+    }
+  },
+  "canonical_checks": {
+    "control": {
+      "checks": 3850,
+      "mismatches": 0,
+      "differences": [],
+      "raw_checks": {
+        "checks": 3845,
+        "mismatches": 2,
+        "differences": [
+          "workspace/bench/.mochi/status-basis",
+          "workspace/after/.mochi/status-basis"
+        ]
+      },
+      "metadata_rule": "Decode only initial length-prefixed URL, verify against actual server port, compare every remaining encoded byte.",
+      "metadata": [
+        {
+          "workspace": "bench",
+          "file": "status-basis",
+          "endpoint_binding_valid": true,
+          "remaining_encoded_bytes_identical": true,
+          "remaining_bytes": 31330008
+        },
+        {
+          "workspace": "bench",
+          "file": "status-tip",
+          "endpoint_binding_valid": true,
+          "remaining_encoded_bytes_identical": true,
+          "remaining_bytes": 56037
+        },
+        {
+          "workspace": "after",
+          "file": "status-basis",
+          "endpoint_binding_valid": true,
+          "remaining_encoded_bytes_identical": true,
+          "remaining_bytes": 31330098
+        },
+        {
+          "workspace": "after",
+          "file": "status-tip",
+          "both_absent": true
+        }
+      ]
+    },
+    "after": {
+      "checks": 3850,
+      "mismatches": 0,
+      "differences": [],
+      "raw_checks": {
+        "checks": 3845,
+        "mismatches": 2,
+        "differences": [
+          "workspace/bench/.mochi/status-basis",
+          "workspace/after/.mochi/status-basis"
+        ]
+      },
+      "metadata_rule": "Decode only initial length-prefixed URL, verify against actual server port, compare every remaining encoded byte.",
+      "metadata": [
+        {
+          "workspace": "bench",
+          "file": "status-basis",
+          "endpoint_binding_valid": true,
+          "remaining_encoded_bytes_identical": true,
+          "remaining_bytes": 31330008
+        },
+        {
+          "workspace": "bench",
+          "file": "status-tip",
+          "endpoint_binding_valid": true,
+          "remaining_encoded_bytes_identical": true,
+          "remaining_bytes": 56037
+        },
+        {
+          "workspace": "after",
+          "file": "status-basis",
+          "endpoint_binding_valid": true,
+          "remaining_encoded_bytes_identical": true,
+          "remaining_bytes": 31330098
+        },
+        {
+          "workspace": "after",
+          "file": "status-tip",
+          "both_absent": true
+        }
+      ]
+    },
+    "control-repeat": {
+      "checks": 3850,
+      "mismatches": 0,
+      "differences": [],
+      "raw_checks": {
+        "checks": 3845,
+        "mismatches": 2,
+        "differences": [
+          "workspace/bench/.mochi/status-basis",
+          "workspace/after/.mochi/status-basis"
+        ]
+      },
+      "metadata_rule": "Decode only initial length-prefixed URL, verify against actual server port, compare every remaining encoded byte.",
+      "metadata": [
+        {
+          "workspace": "bench",
+          "file": "status-basis",
+          "endpoint_binding_valid": true,
+          "remaining_encoded_bytes_identical": true,
+          "remaining_bytes": 31330008
+        },
+        {
+          "workspace": "bench",
+          "file": "status-tip",
+          "endpoint_binding_valid": true,
+          "remaining_encoded_bytes_identical": true,
+          "remaining_bytes": 56037
+        },
+        {
+          "workspace": "after",
+          "file": "status-basis",
+          "endpoint_binding_valid": true,
+          "remaining_encoded_bytes_identical": true,
+          "remaining_bytes": 31330098
+        },
+        {
+          "workspace": "after",
+          "file": "status-tip",
+          "both_absent": true
+        }
+      ]
+    },
+    "after-repeat": {
+      "checks": 3850,
+      "mismatches": 0,
+      "differences": [],
+      "raw_checks": {
+        "checks": 3845,
+        "mismatches": 2,
+        "differences": [
+          "workspace/bench/.mochi/status-basis",
+          "workspace/after/.mochi/status-basis"
+        ]
+      },
+      "metadata_rule": "Decode only initial length-prefixed URL, verify against actual server port, compare every remaining encoded byte.",
+      "metadata": [
+        {
+          "workspace": "bench",
+          "file": "status-basis",
+          "endpoint_binding_valid": true,
+          "remaining_encoded_bytes_identical": true,
+          "remaining_bytes": 31330008
+        },
+        {
+          "workspace": "bench",
+          "file": "status-tip",
+          "endpoint_binding_valid": true,
+          "remaining_encoded_bytes_identical": true,
+          "remaining_bytes": 56037
+        },
+        {
+          "workspace": "after",
+          "file": "status-basis",
+          "endpoint_binding_valid": true,
+          "remaining_encoded_bytes_identical": true,
+          "remaining_bytes": 31330098
+        },
+        {
+          "workspace": "after",
+          "file": "status-tip",
+          "both_absent": true
+        }
+      ]
+    }
+  },
+  "column_counts": [
+    {
+      "column": "a",
+      "cells": 3832600,
+      "run_blocks": 2447,
+      "dense_blocks": 1296,
+      "run_cells": 2505728,
+      "dense_cells": 1326872,
+      "representation_bytes": 10775112,
+      "dense_array_bytes": 30660824
+    },
+    {
+      "column": "b",
+      "cells": 3832600,
+      "run_blocks": 2576,
+      "dense_blocks": 1167,
+      "run_cells": 2637824,
+      "dense_cells": 1194776,
+      "representation_bytes": 9717312,
+      "dense_array_bytes": 30660824
+    },
+    {
+      "column": "stamp",
+      "cells": 3832600,
+      "run_blocks": 2686,
+      "dense_blocks": 1057,
+      "run_cells": 2750464,
+      "dense_cells": 1082136,
+      "representation_bytes": 8815312,
+      "dense_array_bytes": 30660824
+    }
+  ],
+  "heap_before": [
+    {
+      "root": "keys",
+      "exclusive_bytes_in_visit_order": 113336592,
+      "objects": 4388429
+    },
+    {
+      "root": "flat",
+      "exclusive_bytes_in_visit_order": 12881616,
+      "objects": 535628
+    },
+    {
+      "root": "op",
+      "exclusive_bytes_in_visit_order": 92929048,
+      "objects": 33801
+    },
+    {
+      "root": "anc",
+      "exclusive_bytes_in_visit_order": 15819888,
+      "objects": 329755
+    },
+    {
+      "root": "snap",
+      "exclusive_bytes_in_visit_order": 97769400,
+      "objects": 3992565
+    },
+    {
+      "root": "head",
+      "exclusive_bytes_in_visit_order": 0,
+      "objects": 0
+    },
+    {
+      "root": "text",
+      "exclusive_bytes_in_visit_order": 17285448,
+      "objects": 692743
+    },
+    {
+      "root": "log",
+      "exclusive_bytes_in_visit_order": 0,
+      "objects": 0
+    },
+    {
+      "root": "hasObj",
+      "exclusive_bytes_in_visit_order": 0,
+      "objects": 0
+    },
+    {
+      "root": "main",
+      "exclusive_bytes_in_visit_order": 0,
+      "objects": 0
+    },
+    {
+      "root": "order",
+      "exclusive_bytes_in_visit_order": 0,
+      "objects": 0
+    },
+    {
+      "root": "snapshot",
+      "exclusive_bytes_in_visit_order": 930010,
+      "objects": 9
+    }
+  ],
+  "cohort_order": [
+    "control cold",
+    "after cold",
+    "after-repeat stamped",
+    "control-repeat stamped"
+  ],
+  "bar_bytes": 1000000000,
+  "candidate_before_refresh_sha256": {
+    "mochi": "afd4a747ff3e2febbb97f3b8af8a5b95f303e893254bef13aebc103564547166",
+    "mochid": "fadc69b0f923881550a828ae38de38f3e253ba53b92fa0042084a3f0e56c5eb5"
+  },
+  "before_sha256": {
+    "mochi": "afd4a747ff3e2febbb97f3b8af8a5b95f303e893254bef13aebc103564547166",
+    "mochid": "33a9da4d4e74fda533f3c262c4942ae4faba77531f6398bc948f97549122e937"
+  },
+  "method": "Same eleven requests and original object/log fixture; both binaries use --footprint --hot --plan-pool 1 and MOCHI_DISK_FLOOR=1G. Large cohorts serialized with /tmp/mochi-footcheck.lock. Smaps snapshots run after each timed CLI. Canonical metadata comparison validates the leading URL against the actual server and compares every remaining encoded byte.",
+  "final_head_validation": {
+    "base": 1031,
+    "report": {
+      "mode": "footprint",
+      "binary": "/data/home/kirancodes/Documents/code/mochi-ws/ws/s4p0-snap-fresh/.lake/flat-prefix/resident-headroom/final-head1031/bin/mochid",
+      "serve_args": [
+        "serve",
+        "--hot",
+        "--plan-pool",
+        "1",
+        "--port",
+        "53235",
+        "--footprint"
+      ],
+      "MOCHID_FOOTPRINT": null,
+      "requests": [
+        {
+          "client": "current",
+          "args": [
+            "workspace",
+            "new",
+            "bench",
+            "--base",
+            "head"
+          ],
+          "seconds": 8.859,
+          "exit": 0,
+          "output_bytes": 58,
+          "memory_kB": {
+            "VmHWM": 832336,
+            "VmRSS": 783216
+          }
+        },
+        {
+          "client": "legacy-f782",
+          "args": [
+            "workspace",
+            "status",
+            "bench"
+          ],
+          "seconds": 10.709,
+          "exit": 0,
+          "output_bytes": 55,
+          "memory_kB": {
+            "VmHWM": 833448,
+            "VmRSS": 762900
+          }
+        },
+        {
+          "client": "current",
+          "args": [
+            "workspace",
+            "status",
+            "bench"
+          ],
+          "seconds": 1.699,
+          "exit": 0,
+          "output_bytes": 55,
+          "memory_kB": {
+            "VmHWM": 833448,
+            "VmRSS": 727792
+          }
+        },
+        {
+          "client": "current",
+          "args": [
+            "land",
+            "--agent",
+            "c27-s4-p0-bench",
+            "--intent",
+            "scratch Cove timing",
+            "bench"
+          ],
+          "seconds": 18.294,
+          "exit": 0,
+          "output_bytes": 56,
+          "memory_kB": {
+            "VmHWM": 840228,
+            "VmRSS": 765164
+          }
+        },
+        {
+          "client": "legacy-f782",
+          "args": [
+            "workspace",
+            "status",
+            "bench"
+          ],
+          "seconds": 14.138,
+          "exit": 0,
+          "output_bytes": 55,
+          "memory_kB": {
+            "VmHWM": 840228,
+            "VmRSS": 763880
+          }
+        },
+        {
+          "client": "current",
+          "args": [
+            "workspace",
+            "status",
+            "bench"
+          ],
+          "seconds": 1.423,
+          "exit": 0,
+          "output_bytes": 55,
+          "memory_kB": {
+            "VmHWM": 840228,
+            "VmRSS": 789624
+          }
+        },
+        {
+          "client": "legacy-f782",
+          "args": [
+            "land",
+            "--agent",
+            "c27-s4-p0-bench",
+            "--intent",
+            "scratch Cove timing",
+            "bench"
+          ],
+          "seconds": 22.765,
+          "exit": 0,
+          "output_bytes": 56,
+          "memory_kB": {
+            "VmHWM": 867044,
+            "VmRSS": 779968
+          }
+        },
+        {
+          "client": "legacy-f782",
+          "args": [
+            "workspace",
+            "status",
+            "bench"
+          ],
+          "seconds": 14.131,
+          "exit": 0,
+          "output_bytes": 55,
+          "memory_kB": {
+            "VmHWM": 867044,
+            "VmRSS": 777456
+          }
+        },
+        {
+          "client": "current",
+          "args": [
+            "workspace",
+            "status",
+            "bench"
+          ],
+          "seconds": 1.462,
+          "exit": 0,
+          "output_bytes": 55,
+          "memory_kB": {
+            "VmHWM": 867044,
+            "VmRSS": 791388
+          }
+        },
+        {
+          "client": "current",
+          "args": [
+            "workspace",
+            "new",
+            "after",
+            "--base",
+            "head"
+          ],
+          "seconds": 12.665,
+          "exit": 0,
+          "output_bytes": 58,
+          "memory_kB": {
+            "VmHWM": 867044,
+            "VmRSS": 846012
+          }
+        },
+        {
+          "client": "legacy-f782",
+          "args": [
+            "workspace",
+            "new",
+            "after-legacy",
+            "--base",
+            "head"
+          ],
+          "seconds": 11.272,
+          "exit": 0,
+          "output_bytes": 72,
+          "memory_kB": {
+            "VmHWM": 879200,
+            "VmRSS": 815440
+          }
+        }
+      ],
+      "boot_seconds": 168.891,
+      "boot_memory_kB": {
+        "VmHWM": 756680,
+        "VmRSS": 631188
+      },
+      "edit": "3rdparty/base64/README.md",
+      "final_memory_kB": {
+        "VmHWM": 879200,
+        "VmRSS": 815440
+      }
+    },
+    "differential": {
+      "checks": 3850,
+      "mismatches": 0,
+      "differences": [],
+      "raw_checks": {
+        "checks": 3845,
+        "mismatches": 2,
+        "differences": [
+          "workspace/bench/.mochi/status-basis",
+          "workspace/after/.mochi/status-basis"
+        ]
+      },
+      "metadata_rule": "Decode only initial length-prefixed URL, verify against actual server port, compare every remaining encoded byte.",
+      "metadata": [
+        {
+          "workspace": "bench",
+          "file": "status-basis",
+          "endpoint_binding_valid": true,
+          "remaining_encoded_bytes_identical": true,
+          "remaining_bytes": 31330008
+        },
+        {
+          "workspace": "bench",
+          "file": "status-tip",
+          "endpoint_binding_valid": true,
+          "remaining_encoded_bytes_identical": true,
+          "remaining_bytes": 56037
+        },
+        {
+          "workspace": "after",
+          "file": "status-basis",
+          "endpoint_binding_valid": true,
+          "remaining_encoded_bytes_identical": true,
+          "remaining_bytes": 31330098
+        },
+        {
+          "workspace": "after",
+          "file": "status-tip",
+          "both_absent": true
+        }
+      ]
+    },
+    "binaries": {
+      "mochi": "afd4a747ff3e2febbb97f3b8af8a5b95f303e893254bef13aebc103564547166",
+      "mochid": "f7377c70b0ddb0df3fd928dfa76aecc37f85aa349141cda1280886de4855e466"
+    },
+    "ratios_to_control_repeat": [
+      0.9175556706369757,
+      1.0365889071725873,
+      1.0023598820058996,
+      0.9157072780058063,
+      1.06597300761517,
+      0.5260628465804067,
+      1.0744796337376692,
+      1.033950391453867,
+      1.045779685264664,
+      1.1825396825396823,
+      1.160984653414358
+    ]
+  },
+  "gates": {
+    "native_build_jobs": 1259,
+    "statements": {
+      "theorems_added": [
+        "Mochi.Impl.Agent.DeclMarks.stmt_path_eq",
+        "Mochi.Impl.Agent.DeclMarks.lookup_eq",
+        "Mochi.Impl.Agent.DeclMarks.row_path",
+        "Mochi.Impl.Agent.DeclMarks.row_read",
+        "Mochi.Impl.Agent.DeclMarks.decls_eq",
+        "Mochi.Impl.Agent.DeclMarks.reads_eq_marks",
+        "Mochi.Impl.Agent.DeclMarks.marks_contains",
+        "Mochi.Impl.Agent.DeclMarks.stmt_eq",
+        "Mochi.Impl.Agent.DeclMarks.row_decls",
+        "Mochi.Impl.Agent.DeclMarks.reads_eq",
+        "Mochi.Foot.runColumnRead_of",
+        "Mochi.Foot.compactRunData_eq",
+        "Mochi.Foot.runColumnStamp_of",
+        "Mochi.Foot.runColumnOp_of",
+        "Mochi.Foot.NatBlock.read_eq",
+        "Mochi.Foot.mappedTextFields_eq",
+        "Mochi.Foot.NatBlock.read_pack",
+        "Mochi.Foot.RunColumn.read_pack",
+        "Mochi.Foot.rawObjectFields_eq",
+        "Mochi.Foot.preparedRunData_eq",
+        "Mochi.Foot.NatBlock.expand_pack",
+        "Mochi.Foot.compactDiskData_eq_once",
+        "Mochi.Foot.compactDiskDataOnce_eq",
+        "Mochi.Disk.checkedTextIndex_eq",
+        "Mochi.Disk.checkedMemo_eq",
+        "Mochi.Disk.checkedLocsIx_eq",
+        "Mochi.Disk.checkedMemo_hit"
+      ],
+      "theorems": 8361,
+      "statements_changed": [],
+      "spec_defs_changed": [],
+      "spec_defs": 173,
+      "ok": true,
+      "meaning_exact": true,
+      "meaning_changed": [],
+      "approved_changed": []
+    },
+    "integration_runs": [
+      {
+        "mode": "default-hot",
+        "test": "remote",
+        "exit": 0,
+        "seconds": 16.704
+      },
+      {
+        "mode": "default-hot",
+        "test": "retry",
+        "exit": 0,
+        "seconds": 3.394
+      },
+      {
+        "mode": "default-hot",
+        "test": "crash60",
+        "exit": 0,
+        "seconds": 17.685
+      },
+      {
+        "mode": "default-hot",
+        "test": "limits",
+        "exit": 0,
+        "seconds": 30.933
+      },
+      {
+        "mode": "footprint-hot",
+        "test": "remote",
+        "exit": 0,
+        "seconds": 105.483
+      },
+      {
+        "mode": "footprint-hot",
+        "test": "retry",
+        "exit": 0,
+        "seconds": 4.221
+      },
+      {
+        "mode": "footprint-hot",
+        "test": "crash60",
+        "exit": 0,
+        "seconds": 22.787
+      },
+      {
+        "mode": "footprint-hot",
+        "test": "limits",
+        "exit": 0,
+        "seconds": 127.669
+      }
+    ],
+    "text": "no_sorry_text: 0 found",
+    "tcb": "ok: 80 entries, 98 files",
+    "refresh": "checks 36 mismatches 0",
+    "typed": "{\"checks\": 24, \"mismatches\": 0, \"cases\": [\"complete typed workspace\", \"typed path deletion\", \"historical base\"]}",
+    "block_edges": "run-column bounds, dense fallback and large Nat: 36020 checks; mismatches 0"
+  },
+  "landing_head_validation": {
+    "base": 1039,
+    "native_build_jobs": 1279,
+    "binaries": {
+      "mochi": "b3ce5fedd5f40dde13083319ff9bb145c6a0438e1c5d1daaf4b5e95c0e085a20",
+      "mochid": "2a85f441a2e7b63be6c4d8aded2906d4d8d4d2cc0c93f46695ba98f10d5d8f76"
+    },
+    "statements": {
+      "theorems_added": [
+        "Mochi.Impl.Agent.OwnSparse.indexed_eq",
+        "Mochi.Impl.Agent.OwnSparse.ownCheap_eq_sparse",
+        "Mochi.Impl.Agent.OwnSparse.own_eq",
+        "Mochi.Impl.Agent.OwnSparse.ownCheap_eq",
+        "Mochi.Impl.Agent.landWithOnKU_empty",
+        "Mochi.Impl.Agent.landStoreOnKU_empty",
+        "Mochi.Impl.Agent.runAOnFKU_eq",
+        "Mochi.Impl.Agent.landCheckedOnKU_empty",
+        "Mochi.Impl.Agent.DeclMarks.stmt_path_eq",
+        "Mochi.Impl.Agent.DeclMarks.lookup_eq",
+        "Mochi.Impl.Agent.DeclMarks.row_path",
+        "Mochi.Impl.Agent.DeclMarks.row_read",
+        "Mochi.Impl.Agent.DeclMarks.decls_eq",
+        "Mochi.Impl.Agent.DeclMarks.reads_eq_marks",
+        "Mochi.Impl.Agent.DeclMarks.marks_contains",
+        "Mochi.Impl.Agent.DeclMarks.stmt_eq",
+        "Mochi.Impl.Agent.DeclMarks.row_decls",
+        "Mochi.Impl.Agent.DeclMarks.reads_eq",
+        "Mochi.Impl.Fast.doSnapshotGU_empty",
+        "Mochi.Impl.Fast.doSnapshotGU_eq_U",
+        "Mochi.Impl.Agent.leftAloneB_nil",
+        "Mochi.Impl.Agent.leftAloneIf_eq",
+        "Mochi.Impl.Agent.priorLandingWBU_eq",
+        "Mochi.Impl.Agent.leftAloneB_eq",
+        "Mochi.Impl.Agent.viewFilesAnyBA_eq",
+        "Mochi.Remote.Routine.laB",
+        "Mochi.Remote.mkOfResolveCTU_eq",
+        "Mochi.Remote.Routine.plB",
+        "Mochi.Remote.Routine.pl",
+        "Mochi.Remote.agentLandGTU_eq",
+        "Mochi.Remote.planLandGTU_eq",
+        "Mochi.Remote.Routine.la",
+        "Mochi.Remote.planLandXKGTU_eq",
+        "Mochi.Impl.Agent.landWithOnHKGU_empty",
+        "Mochi.Impl.Agent.snapOnGU_empty",
+        "Mochi.Impl.Agent.runLandHKGU_eq",
+        "Mochi.Impl.Agent.landCheckedOnHKGU_empty",
+        "Mochi.Impl.Agent.landStoreOnKGU_empty",
+        "Mochi.Remote.ReplanPrepared.mkU_sound",
+        "Mochi.Remote.ReplanPrepared.runLandU_eq",
+        "Mochi.Remote.ReplanPrepared.mkU_eq",
+        "Mochi.Remote.ReplanPrepared.landU_eq",
+        "Mochi.Remote.ReplanPrepared.baseLandU_sound",
+        "Mochi.Remote.ReplanPrepared.landU_sound",
+        "Mochi.Remote.ReplanPrepared.baseLandU_eq",
+        "Mochi.Remote.ReplanPrepared.runLandU_sound",
+        "Mochi.Remote.ReplanViews.guardedU_sound",
+        "Mochi.Remote.ReplanViews.guardedU_eq",
+        "Mochi.Remote.ReplanViewsLoaded.guardedU_eq",
+        "Mochi.Impl.Agent.landWithOnU_empty",
+        "Mochi.Impl.Agent.landCheckedOnU_empty",
+        "Mochi.Impl.Agent.leftAlone_nil",
+        "Mochi.Impl.Agent.sidePatch_nil",
+        "Mochi.Impl.Agent.priorLandingWU_eq",
+        "Mochi.Impl.Fast.doSnapshotU_empty",
+        "Mochi.Impl.Agent.snapOnU_empty",
+        "Mochi.Impl.Agent.find?_congr",
+        "Mochi.Impl.Agent.runAOnFU_eq",
+        "Mochi.Impl.Agent.undecidedOn_nil",
+        "Mochi.Impl.Fast.FView.patchP_empty",
+        "Mochi.Impl.Agent.undecidedOf_nil",
+        "Mochi.Impl.Agent.landStoreOnU_empty",
+        "Mochi.Impl.Agent.runARWU_eq",
+        "Mochi.Foot.runColumnRead_of",
+        "Mochi.Foot.compactRunData_eq",
+        "Mochi.Foot.runColumnStamp_of",
+        "Mochi.Foot.runColumnOp_of",
+        "Mochi.Foot.NatBlock.read_eq",
+        "Mochi.Foot.mappedTextFields_eq",
+        "Mochi.Foot.NatBlock.read_pack",
+        "Mochi.Foot.RunColumn.read_pack",
+        "Mochi.Foot.rawObjectFields_eq",
+        "Mochi.Foot.preparedRunData_eq",
+        "Mochi.Foot.NatBlock.expand_pack",
+        "Mochi.Foot.compactDiskData_eq_once",
+        "Mochi.Foot.compactDiskDataOnce_eq",
+        "Mochi.Disk.checkedTextIndex_eq",
+        "Mochi.Disk.checkedMemo_eq",
+        "Mochi.Disk.checkedLocsIx_eq",
+        "Mochi.Disk.checkedMemo_hit"
+      ],
+      "theorems": 8361,
+      "statements_changed": [],
+      "spec_defs_changed": [],
+      "spec_defs": 173,
+      "ok": true,
+      "meaning_exact": true,
+      "meaning_changed": [],
+      "approved_changed": []
+    },
+    "integrations": [
+      {
+        "mode": "default-hot",
+        "test": "remote",
+        "exit": 0,
+        "seconds": 13.552
+      },
+      {
+        "mode": "default-hot",
+        "test": "retry",
+        "exit": 0,
+        "seconds": 2.937
+      },
+      {
+        "mode": "default-hot",
+        "test": "crash60",
+        "exit": 0,
+        "seconds": 20.502
+      },
+      {
+        "mode": "default-hot",
+        "test": "limits",
+        "exit": 0,
+        "seconds": 27.354
+      },
+      {
+        "mode": "footprint-hot",
+        "test": "remote",
+        "exit": 0,
+        "seconds": 104.843
+      },
+      {
+        "mode": "footprint-hot",
+        "test": "retry",
+        "exit": 0,
+        "seconds": 4.082
+      },
+      {
+        "mode": "footprint-hot",
+        "test": "crash60",
+        "exit": 0,
+        "seconds": 30.162
+      },
+      {
+        "mode": "footprint-hot",
+        "test": "limits",
+        "exit": 0,
+        "seconds": 104.855
+      }
+    ],
+    "text": "no_sorry_text: 0 found",
+    "tcb": "ok: 80 entries, 98 files",
+    "measured_memory_binary": "f7377c70b0ddb0df3fd928dfa76aecc37f85aa349141cda1280886de4855e466",
+    "incoming_change": "Retain1036 loaded U routing and new CLI; Foot/Disk and the prepared reader representation remain unchanged. NewFootDaemon dormant loaded plan resource now names U planner; actual Foot requests retain planTableLand."
+  },
+  "prior_landing_head_validation": {
+    "base": 1035,
+    "native_build_jobs": 1261,
+    "binaries": {
+      "mochi": "afd4a747ff3e2febbb97f3b8af8a5b95f303e893254bef13aebc103564547166",
+      "mochid": "30996e4ab36ab903621d9cc0770d17aec764f8a8d6b6cd25d4bb451b364f2299"
+    },
+    "statements": {
+      "theorems_added": [
+        "Mochi.Impl.Agent.OwnSparse.indexed_eq",
+        "Mochi.Impl.Agent.OwnSparse.ownCheap_eq_sparse",
+        "Mochi.Impl.Agent.OwnSparse.own_eq",
+        "Mochi.Impl.Agent.OwnSparse.ownCheap_eq",
+        "Mochi.Impl.Agent.DeclMarks.stmt_path_eq",
+        "Mochi.Impl.Agent.DeclMarks.lookup_eq",
+        "Mochi.Impl.Agent.DeclMarks.row_path",
+        "Mochi.Impl.Agent.DeclMarks.row_read",
+        "Mochi.Impl.Agent.DeclMarks.decls_eq",
+        "Mochi.Impl.Agent.DeclMarks.reads_eq_marks",
+        "Mochi.Impl.Agent.DeclMarks.marks_contains",
+        "Mochi.Impl.Agent.DeclMarks.stmt_eq",
+        "Mochi.Impl.Agent.DeclMarks.row_decls",
+        "Mochi.Impl.Agent.DeclMarks.reads_eq",
+        "Mochi.Foot.runColumnRead_of",
+        "Mochi.Foot.compactRunData_eq",
+        "Mochi.Foot.runColumnStamp_of",
+        "Mochi.Foot.runColumnOp_of",
+        "Mochi.Foot.NatBlock.read_eq",
+        "Mochi.Foot.mappedTextFields_eq",
+        "Mochi.Foot.NatBlock.read_pack",
+        "Mochi.Foot.RunColumn.read_pack",
+        "Mochi.Foot.rawObjectFields_eq",
+        "Mochi.Foot.preparedRunData_eq",
+        "Mochi.Foot.NatBlock.expand_pack",
+        "Mochi.Foot.compactDiskData_eq_once",
+        "Mochi.Foot.compactDiskDataOnce_eq",
+        "Mochi.Disk.checkedTextIndex_eq",
+        "Mochi.Disk.checkedMemo_eq",
+        "Mochi.Disk.checkedLocsIx_eq",
+        "Mochi.Disk.checkedMemo_hit"
+      ],
+      "theorems": 8361,
+      "statements_changed": [],
+      "spec_defs_changed": [],
+      "spec_defs": 173,
+      "ok": true,
+      "meaning_exact": true,
+      "meaning_changed": [],
+      "approved_changed": []
+    },
+    "integrations": [
+      {
+        "mode": "default-hot",
+        "test": "remote",
+        "exit": 0,
+        "seconds": 16.16
+      },
+      {
+        "mode": "default-hot",
+        "test": "retry",
+        "exit": 0,
+        "seconds": 2.019
+      },
+      {
+        "mode": "default-hot",
+        "test": "crash60",
+        "exit": 0,
+        "seconds": 22.076
+      },
+      {
+        "mode": "default-hot",
+        "test": "limits",
+        "exit": 0,
+        "seconds": 30.74
+      },
+      {
+        "mode": "footprint-hot",
+        "test": "remote",
+        "exit": 0,
+        "seconds": 105.835
+      },
+      {
+        "mode": "footprint-hot",
+        "test": "retry",
+        "exit": 0,
+        "seconds": 2.993
+      },
+      {
+        "mode": "footprint-hot",
+        "test": "crash60",
+        "exit": 0,
+        "seconds": 26.844
+      },
+      {
+        "mode": "footprint-hot",
+        "test": "limits",
+        "exit": 0,
+        "seconds": 133.553
+      }
+    ],
+    "mapped_daemon_disk_sources_identical_to_measured_1031": true,
+    "text": "no_sorry_text: 0 found",
+    "tcb": "ok: 80 entries, 98 files"
+  }
+}

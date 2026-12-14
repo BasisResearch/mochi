@@ -2,6 +2,7 @@ import Mochi.Remote.ReplanViewsLoaded
 import Mochi.Hot.BootRowsFast
 import Mochi.Impl.Agent.HeaderGraph
 import Mochi.Shell.Store
+import Mochi.Hot.OwnSparse
 
 /-! Forced small-land profile on a private production copy. No input-store writes. -/
 open Mochi Mochi.Impl Mochi.Impl.Cli Mochi.Impl.Fast Mochi.Impl.Agent Mochi.Remote
@@ -17,6 +18,13 @@ def phase {α : Type} (label : String) (f : Unit → IO α) : IO α := do
 
 def forceActs (xs : List Action) : IO Unit := do
   IO.println s!"actions={xs.length} bytes={((Codec.list C.action).enc xs).length}"
+
+@[noinline] def contextNs (memo : ReplanViews.Memo) (req : ReqB) (snap : SnapT) : IO (List (Array Tree.Op) × Nat) := do
+  let start ← IO.monoNanosNow
+  let ctx := ReplanViews.context memo req snap
+  let forced ← IO.mkRef ctx
+  let stop ← IO.monoNanosNow
+  return (← forced.get, stop - start)
 
 namespace Reference
 def baseTree (ops : List Tree.Op) : List (Tree.Inode × Tree.Loc) × List Tree.Inode :=
@@ -84,6 +92,32 @@ def check : IO UInt32 := do
     unless Reference.baseTree os == BaseScanIndexed.tree os do
       throw (IO.userError s!"base-tree comparison {count}")
     count := count + 1
+  let change (i : Nat) (deps : List Nat) (es : List CEdit) (intent : String) : Change R :=
+    Forge.Thin.expandT ⟨i, deps, [], ⟨"probe", intent⟩, es, []⟩
+  let a := change 1 [] [.line "f" ["1"] 11 (.del 0), .line "f" ["2"] 12 (.del 0)] "write"
+  let b := change 2 [1] [.tree 21 (.rm 1)] "remove"
+  let c := change 3 [1,2] [.line "f" ["1"] 31 (.del 0)] "resolve F1"
+  let cyc := change 1 [1,3] [.line "f" ["1"] 41 (.del 0)] "resolve F99"
+  let empty := change 9 [] [] "empty"
+  let weird := change 8 [99] [.line "f" ["01"] 81 (.del 0), .line "f" ["bad"] 82 (.del 0)] "aliases"
+  let mut nonempty := 0
+  for os in cases do
+    for changes in [[], [a], [a,b,c], [c,b,a], [a,a,cyc]] do
+      for main in [[], [1], [1,2,3], [3,2,1,3]] do
+        let src : Forge.Repo.Src := ⟨changes, main, fun _ => none, os, fun _ => none⟩
+        for q in [(fun _ => false), (fun _ => true), (fun f => f == 1), (fun f => f == 99)] do
+          let old := ResolveOwn.indexed src q
+          let new := OwnSparse.indexed src q
+          unless old == new do throw (IO.userError s!"own-index comparison {count}")
+          if !old.isEmpty then nonempty := nonempty + 1
+          count := count + 1
+        for mine in [a,b,c,cyc,empty,weird] do
+          let old := if mine.edits.isEmpty then [] else ResolveOwn.own src mine
+          let new := OwnSparse.ownCheap src mine
+          unless old == new do throw (IO.userError s!"complete own check {count}")
+          count := count + 1
+  unless nonempty > 0 do throw (IO.userError "own-index matrix never took the dropped branch")
+  IO.println s!"nonempty own-index cases {nonempty}"
   IO.println s!"comparisons {count}; mismatches 0"
   return 0
 
@@ -111,6 +145,9 @@ def main (args : List String) : IO UInt32 := do
   let ws := "small-land-profile"
   let it := "private small land fixture"
   let req := ReqB.agent (.land ws none it [] true) i
+  -- Opaque IO references retain whole inputs across clocks, so neither first
+  -- materialization nor final state release is attributed to a tiny phase.
+  let pinned ← IO.mkRef (st, i.meta, files)
   IO.FS.writeBinFile (out ++ ".request.bin") (encodeAgentB (.land ws none it [] true) i)
   if mode == "capture" then
     let cached ← try pure (some (← IO.FS.readFile (store ++ "/.mochi-flags")))
@@ -146,6 +183,19 @@ def main (args : List String) : IO UInt32 := do
     IO.println "mismatches 0"
     return 0
   let S : SnapT := ⟨Thunk.pure ob, .empty, lb, .ok st⟩
+  let heldSnap ← IO.mkRef S
+  if mode == "contexts" || mode == "focus" then
+    let ks := ReplanViews.keys req S
+    let trees : TreeGuardMemo.Memo := ks.map fun (a, _) =>
+      ⟨a, (TreeK.flatten ⟨a.toList⟩).isSome⟩
+    let warm : ReplanViews.Memo := ⟨⟨[], trees⟩, ReplanViews.warm [] ks⟩
+    let heldMemo ← IO.mkRef warm
+    for (label, memo) in [("cold", ReplanViews.empty), ("warm", warm)] do
+      for _ in [:4] do
+        let (ctx, ns) ← contextNs memo req S
+        IO.println s!"retained packet context {label} {ns} ns; arrays={ctx.length} ops={ctx.map Array.size}"
+        IO.println s!"retained outside clock: {ctx.length}/{(← heldMemo.get).views.length}/{(← heldSnap.get).l.size}/{(← pinned.get).1.main.size}"
+    if mode == "contexts" then return 0
   let tab ← phase "TabI.build (setup)" fun _ => do
     let t := TabI.build st h
     IO.println s!"entries={t.m.size}"
@@ -212,7 +262,27 @@ def main (args : List String) : IO UInt32 := do
     let r ← IO.ofExcept (Agent.ResolveThin.report st2 st.nextChange)
     IO.println s!"edits={r.2.1.edits.length} flags={r.2.2.flags.length}"
     return r
+  let heldReply ← IO.mkRef (rep, inp, files, fs)
   let extra := ReplanDelta.landExtra inp files true gr fs
+  if mode == "own" || mode == "focus" then
+    let src := srcWith rep.1 (Forge.Thin.storeOfT rep.1)
+    let w := Std.HashSet.ofList rep.2.1.writes
+    let rm := Std.HashSet.ofList (rmInodes rep.2.1)
+    let q := fun f => w.contains (fileKey f) || rm.contains f
+    let held ← IO.mkRef (src, q)
+    let mut expected : Option ByteArray := none
+    for old in [true,false,false,true] do
+      let b ← phase (if old then "original own index" else "sparse own index") fun _ => do
+        let r := if old then ResolveOwn.own src rep.2.1 else OwnSparse.own src rep.2.1
+        let b := ((Codec.list (Codec.prod Codec.nat (Codec.list Codec.nat))).enc r).toByteArray
+        IO.println s!"own={r.length} bytes={b.size}"
+        return b
+      if let some e := expected then
+        unless eqB b e do throw (IO.userError "own index differs")
+      expected := some b
+    IO.println s!"retained outside clock: {(← held.get).1.main.length}/{(← heldReply.get).1.1.main.size}/{(← heldSnap.get).l.size}/{(← pinned.get).1.main.size}"
+    IO.println "mismatches 0"
+    return 0
   if mode == "reply" then
     let (_, c, r) := rep
     let st2 := rep.1
@@ -243,6 +313,7 @@ def main (args : List String) : IO UInt32 := do
       let x := extra st2 c r
       forceActs x.1
       IO.println s!"bytes={(Forge.Json.J.enc (.obj x.2.1)).length} code={x.2.2}"
+    IO.println s!"retained outside clock: {(← heldReply.get).1.1.main.size}/{(← heldSnap.get).l.size}/{(← pinned.get).1.main.size}"
     return 0
   let res ← phase "reply" fun _ => do
     let r := ReplanReplyFast.reply stored.2 inp true ws (wsDir ws) st.nextChange (fun s _ c r => extra s c r) pr.2 false (.ok rep)
@@ -264,4 +335,5 @@ def main (args : List String) : IO UInt32 := do
     let bytes := (ReplanViews.encode ReplanViews.empty ctx
       (guarded.1, ⟨⟨res.2,guarded.2⟩,w⟩)).toByteArray
     IO.println s!"bytes={bytes.size}"
+  IO.println s!"retained outside clock: {(← heldReply.get).1.1.main.size}/{(← heldSnap.get).l.size}/{(← pinned.get).1.main.size}"
   return 0
