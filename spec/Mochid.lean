@@ -47,6 +47,7 @@ import Mochi.Foot.LandTable
 import Mochi.Foot.UntouchedPlan
 import Mochi.Foot.UntouchedKeys
 import Mochi.Foot.ResolveSnapshots
+import Mochi.Foot.ResolveAdmission
 import Mochi.Foot.CheckoutPrefix
 import Mochi.Foot.NoTreeReply
 import Mochi.Foot.QueueBytes
@@ -2707,12 +2708,12 @@ def planFoot (d : Daemon) (f : FootRuntime) (S : FootSnapshot) (rows : Option (L
     let req := prepareFootReq S job.reqB
     -- The publication's valid flat prefix serves land's line reads. Other
     -- commands keep the framed planner. Resolve shares the compact historical
-    -- key reader; planResolveSnapshots_sound identifies the result
+    -- key reader through tree admission; planResolveSharedAdmission_sound identifies the result
     -- with the same guarded machine under the existing cache invariants.
     let plan := fun (_ : Unit) => Mochi.Remote.ResolveSidesRd.addB req S.rd
       (Mochi.Remote.ResolveSeen.reads req S.rd
         (Mochi.Remote.ResolveAtomic.guardB req
-          (Mochi.Remote.RdMachine.planResolveSnapshots f.flat f.keys d.prov rows job.now req S)))
+          (Mochi.Remote.RdMachine.planResolveSharedAdmission f.flat f.keys d.prov rows job.now req S)))
     let found ← if d.child then planIn d plan else pure none
     let result ← match found with
       | some r => pure r
@@ -3223,11 +3224,118 @@ theorem mappedServeOptIn_eq (args : List String) (env : Option String) :
 
 theorem mappedServeOptIn_default : mappedServeOptIn [] none = false := rfl
 
+namespace ResolveDiskProfile
+open Mochi Mochi.Impl.Fast Mochi.Impl.Agent Mochi.Foot
+
+def phase {α : Type} (label : String) (f : Unit → IO α) : IO α := do
+  logD s!"resolve-profile start {label}"
+  let t ← IO.monoMsNow
+  let a ← f ()
+  logD s!"resolve-profile end {label} ms={(← IO.monoMsNow)-t}"
+  footprintPhase s!"resolve-profile {label}"
+  return a
+
+/-- Local diagnostic only: use the actual mapped boot and force each observed
+result before reading the clock. Run in a fresh private store copy. No commit. -/
+def run (request out : String) (savedReply : Option String := none)
+    (sharedRoots : Bool := false) : IO UInt32 := do
+  let raw ← IO.FS.readBinFile request
+  let some (.agent cmd@(.resolve ids ws it rd json) i) := decodeReqB raw
+    | throw (IO.userError "expected native resolve request")
+  let (ob,lb) ← bootFootprintArrays
+  let D ← footprintTables ob lb
+  let tx ← prepareFootTexts D ob lb
+  let get := Mochi.Disk.changeAtMS D.objects D.index
+  let tabs := fuseTabs get D.small.storeOrder.toList D.small.nextId
+  let prepared := preparedRunDataWith D tx tabs.op tabs.anc (depIndex get tabs.op.order)
+    tabs.keyCache tabs.cols
+  let cmd := withFlagReadsRd prepared.store.reads i.meta cmd
+  let .resolve ids ws it rd json := cmd
+    | throw (IO.userError "prepared request is not resolve")
+  let some kept ← loadKept lb | throw (IO.userError "exact flags cache required")
+  unless kept.ll == lb.size && kept.m == D.small.main.size do
+    throw (IO.userError "flags cache is not exact")
+  let R ← phase "reader" fun _ => do
+    let E := if sharedRoots then RdMachine.resolveSharedRootStore prepared.keys i prepared.store
+      else RdMachine.resolveReadStore prepared.keys i prepared.store
+    IO.println s!"changes={E.reads.storeOrder.size} headIs={E.reads.headIs}"
+    return E.reads
+  if let some path := savedReply then
+    let bytes ← IO.FS.readBinFile path
+    let some (.acts acts) := decodeResp bytes.toList
+      | throw (IO.userError "expected saved native actions")
+    let p := actionsPlan acts
+    let req := ReqB.agent cmd i
+    let cold ← phase "admission-cold" fun _ => do
+      let x := admitRd prepared.store (TreeGate.checkedReqB req) (RepairGate.baseReqB req) p
+      IO.println s!"admitted={x}"
+      return x
+    let shared ← phase "admission-shared" fun _ => do
+      let x := admitRd {prepared.store with reads := R}
+        (TreeGate.checkedReqB req) (RepairGate.baseReqB req) p
+      IO.println s!"admitted={x}"
+      return x
+    unless cold == shared do throw (IO.userError "admission differs")
+    return 0
+  let inp := PreviewRd.replyInput i
+  let some b := Base.parse inp.base | throw (IO.userError "bad base")
+  let on := (baseOnRd R b).1
+  let rit := ResolveRd.intent it ids
+  let rd := rd ++ parseReads inp.reads
+  let force := fun (tag : String) (acts : List Action) =>
+    IO.FS.writeBinFile (out ++ tag) (respForB version (.acts acts))
+  let _ ← phase "preflight" fun _ => do
+    let its ← IO.ofExcept (ResolveSelected.items ids R kept.rows)
+    force ".items" (its.map fun it => outJ it.json)
+  let gr ← phase "graph-reads" fun _ => do
+    let x := buildReadsRd R inp i.files on rd
+    IO.FS.writeBinFile (out ++ ".reads") (toString (repr x)).toUTF8
+    return x
+  let fs ← phase "fields" fun _ => do
+    let x := fieldStatusRd R on i.files
+    IO.FS.writeBinFile (out ++ ".fields") (toString (repr x)).toUTF8
+    return x
+  let _ ← phase "undecided" fun _ => do
+    IO.FS.writeBinFile (out ++ ".undecided") (toString (repr (undecidedRd R on ids))).toUTF8
+  let pr ← phase "p4" fun _ => do
+    let x := p4OnRd R i.files on
+    IO.FS.writeBinFile (out ++ ".p4") (encodeAgentB cmd {i with files := mkWorkspaceB x.1})
+    return x
+  let o ← phase "snapshot" fun _ => do
+    let x := snapshotObjRd R (mkWorkspaceB pr.1) on (wsId ws) rit (rd ++ gr)
+    IO.FS.writeBinFile (out ++ ".object") (cobjC.enc x).toByteArray
+    return x
+  let A := PreviewRd.result R o
+  let added := prepared.keys.add o
+  let cr ← phase "report" fun _ => do
+    let x ← IO.ofExcept (ReportRd.reportKeys added A o.id)
+    IO.FS.writeBinFile (out ++ ".report") (toString (repr (x.1.id, x.1.edits.length,
+      x.1.reads, x.2.flags.map flagName, x.2.staleBy, x.2.conflicts))).toUTF8
+    return x
+  let extra := ResolveSelected.callback R kept.rows inp i.files json (wsId ws) ids gr
+    fs.1 fs.2.1 fs.2.2
+  let ex ← phase "callback" fun _ => do
+    let x := extra A cr.1 cr.2
+    force ".callback" (x.1 ++ [outJ (.obj x.2.1), .exit x.2.2])
+    return x
+  let _ ← phase "reply" fun _ => do
+    let x := PreviewRd.replyDirectKeys added A inp json (wsId ws) (wsDir ws) o.id
+      (fun _ _ => ex) pr.2 false cr.1 cr.2
+    force ".reply" (noOut json (PreviewRd.landActions o on) ++ x)
+  let _ ← phase "retry" fun _ => do
+    let x := RetryRd.findKeys added A (wsId ws) rit b i.files
+    IO.FS.writeBinFile (out ++ ".retry") (toString (repr x)).toUTF8
+  return 0
+end ResolveDiskProfile
+
 def main (args : List String) : IO UInt32 := do
   match args with
   | "serve" :: rest =>
     if mappedServeOptIn rest (← IO.getEnv "MOCHID_FOOTPRINT") then serveFoot rest
     else serve rest
+  | ["profile-resolve", request, out] => ResolveDiskProfile.run request out
+  | ["profile-resolve-roots", request, out] => ResolveDiskProfile.run request out none true
+  | ["profile-resolve-admission", request, reply] => ResolveDiskProfile.run request "" (some reply)
   | ["flags-table"] => flagsTable
   | "projects" :: rest => projects rest
   | _ => oneShot

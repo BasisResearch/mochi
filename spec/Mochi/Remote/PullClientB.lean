@@ -123,6 +123,36 @@ def apply (lo ll : ByteArray) : RespB → Option BatchB × List Action
   | .fail m => (none, [.err m, .exit exitFailed])
   | .acts _ => (none, [.err "unexpected reply from the remote\n", .exit exitFailed])
 
+/-! ## What an accepted batch is appended to
+
+`apply` accepts a batch only after the whole appended store has loaded, so the
+batch a pull accepts is one whose append **loads** -- and a store that loads has
+no change twice (`Foot.sstep` refuses a second `submit` of a change already in
+`deps` with "duplicate change"). The remaining obligation is the shell's: the
+batch must be appended to the bytes it was checked against, which is why
+`Main.pull` re-reads the store and re-runs `checkedStore` immediately before the
+append (C27-R-pull-race: a second pull committing inside the first one's
+validation window left the same records appended twice and a store that no
+longer loads; `tools/remote/pull_race_test.sh`). -/
+theorem accepted_loads (lo ll : ByteArray) (r : RespB) (batch : BatchB)
+    (h : (apply lo ll r).1 = some batch) :
+    checkLoad (appendShared lo batch.objs) (appendShared ll batch.recs) = .ok () := by
+  cases r with
+  | store so sl =>
+    simp only [apply] at h
+    split at h
+    · cases h
+    · split at h
+      · rename_i hv
+        split at h
+        · rename_i u hu
+          cases h
+          simpa only using hu
+        · cases h
+      · cases h
+  | fail m => cases h
+  | acts a => cases h
+
 def erase (p : Option BatchB × List Action) : Option Mochi.Crash.Batch × List Action :=
   (p.1.map BatchB.toBatch, p.2)
 
@@ -219,6 +249,7 @@ theorem request_eq (o : ByteArray) : request o =
 #print axioms checkLoad_eq
 #print axioms apply_eq
 #print axioms make_eq
+#print axioms accepted_loads
 #print axioms makeChecked_eq
 #print axioms exchange_apply_eq
 end Mochi.Remote.PullClientB

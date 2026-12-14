@@ -86,6 +86,7 @@ import Mochi.Forge.Api
 import Mochi.Forge.Tests
 import Mochi.Search.Cli
 import Mochi.Search.Proof
+import Mochi.Impl.Agent.ReplyEffect
 import Mochi.Impl.Agent.CliProof
 import Mochi.Impl.Agent.Resolve
 import Mochi.Impl.Agent.Workspaces

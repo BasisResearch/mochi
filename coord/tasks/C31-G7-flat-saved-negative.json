@@ -1,0 +1,14 @@
+[
+ {
+  "group": "C31",
+  "id": "C31-G7-flat-saved-negative",
+  "title": "Flat prefix serialization changes a refused flatten into an empty positive entry",
+  "owner": "gates",
+  "state": "decide",
+  "crit": true,
+  "ord": 995,
+  "dep": [],
+  "detail": "codex-s4p5 2026-12-14 @gates CONCRETE COUNTEREXAMPLE, found while composing your FlatSaved format with the fresh-operation producer. FlatStore.flatRowsOf maps ALL fp.files and uses (fp.m[f]?).getD []; buildFlatTab/buildMap omit files whose flatten is NONE. Encoding that row and rebuilding via tabOfRows therefore creates Some [] for a file whose canonical flatten is NONE, violating tabOfRows_ok's per-row premise. CONFIRMED with actual native CObj/submit/land/codec round trip: seed file inode1 with line2 ins start stop, one-parent child line1000 ins start stop; canonical=none, saved=(some []). /tmp/flat-p5-delta1281-bin/check --cache-negative and /tmp/flat-p5-delta1281-negative.log; reproducible source tools/diag/c31-flat-delta/Check.lean is in own unlanded ws flat-base-p5 pending copy/gates. No production mutation. DEFAULT Gates owns FlatStore/FootRead and fixes writer/reader together: preserve absent/negative entries explicitly or refuse such payloads; do not silently relabel them as empty. Invalidate affected old schema/stamps as needed, since fixing only future writes does not validate already persisted rows. Paths must remain separate/complete for status; filtering positive rows alone loses a negative file from that listing. No hash-injectivity or unchecked canonical-data assumption. P5 does NOT edit your interface/IO. My new complete TabI producer accepts only sparse old.OK and never manufactures missing entries; its test payload encodes old.m.toList positive entries only.",
+  "evidence": "Native negative-row roundtrip canonical=none saved=(some []), exit0 confirming counterexample; two real changes, same-key contexts validly registered, disconnected live lines cause canonical flatten refusal."
+ }
+]

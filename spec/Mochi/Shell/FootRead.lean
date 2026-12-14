@@ -214,8 +214,8 @@ def flatTabStampFile : String := s!"{dir}/flat-parent-stamp-v1"
 names exactly this store and its change is on main, else built and written.
 `none` when main is empty, and when another process holds the store lock and
 there is nothing usable on disk. -/
-def flatTab (busy : Bool) (ob lb : ByteArray) (R : Mochi.Foot.Rd) :
-    IO (Option Mochi.Impl.Fast.TabI) := do
+def flatRows (busy : Bool) (ob lb : ByteArray) (R : Mochi.Foot.Rd) :
+    IO (Option (Mochi.ChangeId × List (Nat × List String × Option (List Nat)))) := do
   let changes := R.main.toList.length
   let kept ← try
       let raw ← IO.FS.readBinFile flatTabStampFile
@@ -228,21 +228,19 @@ def flatTab (busy : Bool) (ob lb : ByteArray) (R : Mochi.Foot.Rd) :
             let data ← IO.FS.readBinFile flatTabFile
             if (tabHash data).toNat == st.dataH then
               match Mochi.Foot.flatSavedDataB.decode data with
-              | some (c, rows) =>
-                if R.main.contains c then
-                  pure (some (Mochi.Foot.tabOfRows c (Mochi.Foot.flatRowIds rows)))
-                else pure none
+              | some (c, rows) => if R.main.contains c then pure (some (c, rows)) else pure none
               | none => pure none
             else pure none
           else pure none
       | _ => pure none
     catch _ => pure none
-  if let some t := kept then return some t
+  if let some r := kept then return some r
   let some fp ← pure (Mochi.Foot.flatSavedOf R) | return none
   unless busy do
     try
       IO.FS.createDirAll dir
-      let data := Mochi.Foot.flatSavedDataB.enc (fp.c, Mochi.Foot.flatRowsOf fp) ByteArray.empty
+      let data := Mochi.Foot.flatSavedDataB.enc
+        (fp.c, Mochi.Foot.flatRowsAt R fp.c fp.files) ByteArray.empty
       if ← Mochi.Disk.replaceTable flatTabFile data then
         let st : Mochi.Disk.HeadTreeStamp :=
           { objLen := ob.size, objH := (tabHash ob).toNat
@@ -251,7 +249,13 @@ def flatTab (busy : Bool) (ob lb : ByteArray) (R : Mochi.Foot.Rd) :
         discard <| Mochi.Disk.replaceTable flatTabStampFile
           (Mochi.Impl.Fast.frameB (Mochi.Disk.headTreeStampB.enc st ByteArray.empty))
     catch _ => pure ()
-  return some fp.tab
+  return some (fp.c, Mochi.Foot.flatRowsAt R fp.c fp.files)
+
+/-- The flat prefix table itself, from the rows (`Foot.tabOfRows`). -/
+def flatTab (busy : Bool) (ob lb : ByteArray) (R : Mochi.Foot.Rd) :
+    IO (Option Mochi.Impl.Fast.TabI) := do
+  let some (c, rows) ← flatRows busy ob lb R | return none
+  return some (Mochi.Foot.tabOfRows c (Mochi.Foot.flatRowIds rows))
 
 /-- The reads of this store through the mapped tables, with the objects file
 mapped: what a one-shot command plans on (`Mochi.Foot.clientSnap`). -/

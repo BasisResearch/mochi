@@ -151,13 +151,45 @@ theorem flatTabOf_main {R : Rd} {st : FState} (hR : R.Agrees st) (t : TabI)
     rw [hR.main] at hn
     exact back?_mem hn
 
-/-- The rows to write: each live file, its path, and its flattened line ids. -/
-def flatRowsOf (fp : FlatSaved) : List (Nat × List String × List Nat) :=
-  fp.files.map fun (f, p) => (f, p, (fp.m[f]?).getD [])
+/-- The rows to write: each live file, its path, and its flattened line ids --
+**as an `Option`**, because a file whose graph does not flatten (a conflicted
+file) has none, and a row that said `[]` for it would answer an empty file where
+the reader fails. `flatFileRd` is read directly rather than taken from the
+table's map, so the premise of `readFilesRows_eq` holds by construction: the
+map's absence of an entry is not evidence that the file has no flattening. -/
+def flatRowsAt (R : Rd) (c : ChangeId) (files : List (Tree.Inode × List String)) :
+    List (Nat × List String × Option (List Nat)) :=
+  files.map fun x => (x.1, x.2, flatFileRd R c x.1)
 
-/-- The rows a table is read from, without the paths. -/
-def flatRowIds (rows : List (Nat × List String × List Nat)) : List (Nat × List Nat) :=
-  rows.map fun (f, _, ids) => (f, ids)
+theorem flatRowsAt_ids (R : Rd) (c : ChangeId) (files : List (Tree.Inode × List String)) :
+    ∀ r ∈ flatRowsAt R c files, flatFileRd R c r.1 = r.2.2 := by
+  intro r hr
+  obtain ⟨x, _, hx⟩ := List.mem_map.1 hr
+  subst hx
+  rfl
+
+theorem flatRowsAt_files (R : Rd) (c : ChangeId) (files : List (Tree.Inode × List String)) :
+    (flatRowsAt R c files).map (fun r => (r.1, r.2.1)) = files := by
+  simp only [flatRowsAt, List.map_map, Function.comp_def]
+  induction files with
+  | nil => rfl
+  | cons x l ih => simp only [List.map_cons, ih]
+
+/-- The rows a table is read from, without the paths and without the files that
+have no flattening. -/
+def flatRowIds (rows : List (Nat × List String × Option (List Nat))) : List (Nat × List Nat) :=
+  rows.filterMap fun r => r.2.2.map fun ids => (r.1, ids)
+
+theorem flatRowIds_mem {rows : List (Nat × List String × Option (List Nat))} {f : Nat}
+    {ids : List Nat} (h : (f, ids) ∈ flatRowIds rows) :
+    ∃ r ∈ rows, r.1 = f ∧ r.2.2 = some ids := by
+  obtain ⟨r, hr, hx⟩ := List.mem_filterMap.1 h
+  cases hc : r.2.2 with
+  | none => rw [hc] at hx; cases hx
+  | some v =>
+    rw [hc] at hx
+    simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at hx
+    exact ⟨r, hr, hx.1, by rw [hc, hx.2]⟩
 
 /-! ## The table from disk -/
 
@@ -197,23 +229,202 @@ theorem flatTab_main {R : Rd} {st : FState} {tab : Option TabI} (hR : R.Agrees s
     subst h
     exact hm u htab
 
+/-! ## `workspace status` from the table
+
+`statusKeyB` reads the workspace's base change file by file through
+`readFilesKeyB`, and each of those reads is a `readSnap` for that key and a
+flatten: 2,423 of them on a clone of today's production, which is its 33 minutes.
+`Direct.fileTextsTab` already answers a file's texts from the table when the
+table names that change, with `fileTextsTab_eq` saying it is the reader's own
+answer; these put `readFilesKeyB` and `statusKeyB` over it. -/
+
+/-- `fileTextsRd` is `readLinesA`'s texts: the same flatten, the same reads,
+without the line ids beside them. -/
+theorem mapM_map_snd {α β : Type} (g : α → Option β) : ∀ l : List α,
+    l.mapM g = (l.mapM fun x => (g x).map (fun b => (x, b))).map (List.map (·.2))
+  | [] => rfl
+  | x :: l => by
+    have ih := mapM_map_snd g l
+    simp only [List.mapM_cons, ih]
+    cases g x <;>
+      cases (List.mapM (fun x => Option.map (fun b => (x, b)) (g x)) l) <;> simp
+
+theorem directTexts_readLinesA (R : Rd) (i f : Nat) :
+    Direct.fileTextsRd R i f = (readLinesA R (readSnap R i (fileKey f))).map (List.map (·.2)) := by
+  simp only [Direct.fileTextsRd, readLinesA]
+  cases readFlat R (readSnap R i (fileKey f)).asLines with
+  | none => rfl
+  | some ids => exact mapM_map_snd R.text ids
+
+/-- `readFilesKeyB` with each file's texts from the table. -/
+def readFilesTab (tab : Option TabI) (R : Rd) (i : ChangeId) : Option WorkspaceB :=
+  let tops := (readSnap R i treePath).treeOps.toList
+  match TreeK.flatten ⟨tops⟩ with
+  | none => none
+  | some t =>
+    let fs := (liveFiles tops t).filter fun (_, p) => !p.contains ".mochi"
+    (fs.mapM fun (x : Nat × List String) =>
+      (Direct.fileTextsTab tab R i x.1).map fun bs => (x.2, joinBA bs)).map mkWorkspaceB
+
+/-- **It is `readFilesKeyB`**, given only that the table is `OK` for the state. -/
+theorem readFilesTab_eq {R : Rd} {st : FState} (I : st.Inv) (hR : R.Agrees st)
+    (tab : Option TabI) (ht : TabIFor st tab) (i : ChangeId) :
+    readFilesTab tab R i = readFilesKeyB R i := by
+  simp only [readFilesTab, readFilesKeyB]
+  have hf : ∀ f : Nat, Direct.fileTextsTab tab R i f =
+      (readLinesA (keyReads R (fileKey f)) (readSnap R i (fileKey f))).map (List.map (·.2)) := by
+    intro f
+    rw [Direct.fileTextsTab_eq tab I hR ht i f, keyReads_eq I hR]
+    exact directTexts_readLinesA R i f
+  cases TreeK.flatten ⟨(readSnap R i treePath).treeOps.toList⟩ with
+  | none => rfl
+  | some t =>
+    dsimp only
+    congr 1
+    congr 1
+    funext x
+    rw [hf x.1]
+    cases readLinesA (keyReads R (fileKey x.1)) (readSnap R i (fileKey x.1)) <;> rfl
+
+theorem mapM_congr_mem {α β : Type} (f g : α → Option β) : ∀ (l : List α),
+    (∀ a ∈ l, f a = g a) → l.mapM f = l.mapM g
+  | [], _ => rfl
+  | a :: l, h => by
+    have ih := mapM_congr_mem f g l (fun x hx => h x (List.mem_cons_of_mem _ hx))
+    simp only [List.mapM_cons, h a (List.mem_cons_self ..), ih]
+
+/-- `readFilesKeyB` from the rows alone: the live files AND their line ids both
+come from the table, so neither the base change's tree nor any per-key snapshot
+is read. That is what `readFilesTab` above still pays -- it takes the file list
+from `readSnap R i []`, which on a 1,175-landing clone is the whole cost. -/
+def readFilesRows (rows : List (Nat × List String × Option (List Nat))) (R : Rd) :
+    Option WorkspaceB :=
+  ((rows.filter fun (r : Nat × List String × Option (List Nat)) =>
+        !r.2.1.contains ".mochi").mapM
+      fun (r : Nat × List String × Option (List Nat)) =>
+        (r.2.2.bind (fun ids => ids.mapM R.text)).map fun bs => (r.2.1, joinBA bs)).map
+    mkWorkspaceB
+
+/-- **It is `readFilesKeyB`**, given that the rows are the change's live files
+with their flattenings -- the shell's certificate about the bytes. -/
+theorem readFilesRows_eq {R : Rd} {st : FState} (I : st.Inv) (hR : R.Agrees st)
+    (c : ChangeId) (rows : List (Nat × List String × Option (List Nat)))
+    (t : List (Tree.Inode × Tree.Loc))
+    (hflat : TreeK.flatten ⟨(readSnap R c treePath).treeOps.toList⟩ = some t)
+    (hfs : rows.map (fun r => (r.1, r.2.1)) =
+      liveFiles (readSnap R c treePath).treeOps.toList t)
+    (hids : ∀ r ∈ rows, flatFileRd R c r.1 = r.2.2) :
+    readFilesRows rows R = readFilesKeyB R c := by
+  simp only [readFilesRows, readFilesKeyB, hflat, ← hfs, List.filter_map, List.mapM_map]
+  congr 1
+  refine mapM_congr_mem _ _ _ (fun r hr => ?_)
+  have hmem : r ∈ rows := (List.mem_filter.1 hr).1
+  have hd : Direct.fileTextsRd R c r.1 = r.2.2.bind (fun ids => ids.mapM R.text) := by
+    show (flatFileRd R c r.1).bind (fun ids => ids.mapM R.text) = _
+    rw [hids r hmem]
+  have hl := directTexts_readLinesA R c r.1
+  rw [hd] at hl
+  simp only [Function.comp_def, keyReads_eq I hR]
+  rw [hl, Option.map_map]
+  rfl
+
+/-- `statusKeyB` with the base change's files from the table. -/
+def statusTabB (tab : Option TabI) (R : Rd) (json : Bool) (ws : String) (inp : InputB) :
+    List Action :=
+  match Base.parse inp.base.toList with
+  | none => failA json s!"{ws} is not a workspace (no {baseFile (wsDir ws)})"
+  | some (.head _) => failA json s!"{ws} is based on the head of an older mochi; make a new workspace"
+  | some (.change n) =>
+    if !readMainHas R n then failA json s!"change {n} has not landed" else
+    match readFilesTab tab R n with
+    | some W => statusReport json ws n
+        (wsDiffB (mkWorkspaceB (inp.files.filter fun (p, _) => !p.contains ".mochi")) W) []
+    | none => statusV json ws inp.toInput (readMainHas R) (readSides R) (readView R)
+
+/-- **It is `statusKeyB`**, so `statusKeyB_eq` and `statusB_eq` carry it to the
+loaded state's own status. -/
+theorem statusTabB_eq {R : Rd} {st : FState} (I : st.Inv) (hR : R.Agrees st)
+    (tab : Option TabI) (ht : TabIFor st tab) (json : Bool) (ws : String) (inp : InputB) :
+    statusTabB tab R json ws inp = statusKeyB R json ws inp := by
+  simp only [statusTabB, statusKeyB, readFilesTab_eq I hR tab ht]
+  rfl
+
+/-- The rows are a change's live files with their flattenings: the property the
+shell's stamp certifies, and the premise of `readFilesRows_eq`. -/
+def RowsFor (R : Rd) (c : ChangeId) (rows : List (Nat × List String × Option (List Nat))) : Prop :=
+  (∃ t, TreeK.flatten ⟨(readSnap R c treePath).treeOps.toList⟩ = some t ∧
+      rows.map (fun r => (r.1, r.2.1)) = liveFiles (readSnap R c treePath).treeOps.toList t) ∧
+    ∀ r ∈ rows, flatFileRd R c r.1 = r.2.2
+
+/-- `statusKeyB` with the base change's files read from the rows when there are
+rows for it, and exactly `statusKeyB`'s own read when there are not. -/
+def statusRowsB (rowsFor : ChangeId → Option (List (Nat × List String × Option (List Nat))))
+    (R : Rd) (json : Bool) (ws : String) (inp : InputB) : List Action :=
+  match Base.parse inp.base.toList with
+  | none => failA json s!"{ws} is not a workspace (no {baseFile (wsDir ws)})"
+  | some (.head _) => failA json s!"{ws} is based on the head of an older mochi; make a new workspace"
+  | some (.change n) =>
+    if !readMainHas R n then failA json s!"change {n} has not landed" else
+    match (match rowsFor n with
+           | some rows => readFilesRows rows R
+           | none => readFilesKeyB R n) with
+    | some W => statusReport json ws n
+        (wsDiffB (mkWorkspaceB (inp.files.filter fun (p, _) => !p.contains ".mochi")) W) []
+    | none => statusV json ws inp.toInput (readMainHas R) (readSides R) (readView R)
+
+/-- **It is `statusKeyB`**, so `statusKeyB_eq` and `statusB_eq` carry it to the
+loaded state's own status. -/
+theorem statusRowsB_eq {R : Rd} {st : FState} (I : st.Inv) (hR : R.Agrees st)
+    (rowsFor : ChangeId → Option (List (Nat × List String × Option (List Nat))))
+    (h : ∀ c rows, rowsFor c = some rows → RowsFor R c rows)
+    (json : Bool) (ws : String) (inp : InputB) :
+    statusRowsB rowsFor R json ws inp = statusKeyB R json ws inp := by
+  unfold statusRowsB statusKeyB
+  cases Base.parse inp.base.toList with
+  | none => rfl
+  | some b =>
+    cases b with
+    | head hs => rfl
+    | change n =>
+      dsimp only
+      split
+      · rfl
+      · cases hrf : rowsFor n with
+        | none =>
+          simp only [hrf]
+          rfl
+        | some rows =>
+          obtain ⟨⟨t, hflat, hfs⟩, hids⟩ := h n rows hrf
+          simp only [hrf, readFilesRows_eq I hR n rows t hflat hfs hids]
+          rfl
+
 /-! ## The payload
 
 The stamp is `Disk.HeadTreeStamp`, as the head-files table's is. -/
 
-def flatSavedDataC : Codec (ChangeId × List (Nat × List String × List Nat)) :=
-  Codec.prod Codec.nat (Codec.list (Codec.prod Codec.nat (Codec.prod pathC (Codec.list Codec.nat))))
+def flatSavedDataC : Codec (ChangeId × List (Nat × List String × Option (List Nat))) :=
+  Codec.prod Codec.nat (Codec.list (Codec.prod Codec.nat (Codec.prod pathC
+    (Codec.option (Codec.list Codec.nat)))))
 
 def flatSavedDataB : BCodec flatSavedDataC :=
   BCodec.prod BCodec.nat (BCodec.list (BCodec.prod BCodec.nat (BCodec.prod pathB
-    (BCodec.list BCodec.nat))))
+    (BCodec.option (BCodec.list BCodec.nat)))))
 
-theorem flatSavedData_roundtrip (x : ChangeId × List (Nat × List String × List Nat)) :
+theorem flatSavedData_roundtrip (x : ChangeId × List (Nat × List String × Option (List Nat))) :
     flatSavedDataB.decode (flatSavedDataB.enc x ByteArray.empty) = some x := by
   rw [BCodec.decode_eq, flatSavedDataB.enc_ok]
   simp only [ByteArray.toList_empty, List.nil_append]
   exact Codec.decode_encode _ _
 
+#print axioms mapM_map_snd
+#print axioms directTexts_readLinesA
+#print axioms readFilesTab_eq
+#print axioms readFilesRows_eq
+#print axioms statusTabB_eq
+#print axioms statusRowsB_eq
+#print axioms flatRowsAt_ids
+#print axioms flatRowsAt_files
+#print axioms flatRowIds_mem
 #print axioms rowsMap_mem
 #print axioms tabOfRows_ok
 #print axioms flatSavedAt_tab

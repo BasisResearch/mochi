@@ -1,0 +1,21 @@
+[
+ {
+  "id": "C27-R-spec-C5",
+  "group": "C27",
+  "dep": [
+   "C27-R-spec-family",
+   "C27-R-bug-audit"
+  ],
+  "owner": "tests",
+  "state": "todo",
+  "ord": 2293,
+  "crit": false,
+  "blocked_on": "Pairs with P6's shell obligation; neither half is the whole",
+  "title": "C5: pull's model half, to be paired with P6's shell obligation for the duplicate-change bug",
+  "done_when": "The model half is proved and landed, P6's shell half is stated and owned, and each item names the other so neither is mistaken for covering the bug.",
+  "detail": "tests, from C27-R-spec-family, with the lead's decision 2026-12-14 that P6 owns pull's shell side. || THE POINT, AND THE WARNING: the model half is nearly worthless ALONE. `pullApply` (spec/Mochi/Remote/Server.lean:123) already loads `(lo ++ so, ll ++ sl)` and refuses the remote's store on `.error`, so proving 'an accepted pull leaves a store that loads' restates a dynamic check and catches nothing. The duplicate-change-1175 bug (C27-R-bug-audit, row 1) is NOT inside it: the hole is that nothing ties the bytes the shell appends to the batch `pullApply` validated, and nothing proves the lock discipline that `pullMake`'s own doc comment names -- 'append the reply if the store is still the one the request was made from (the shell holds the store lock throughout)'. claude-s4p8, who hit it, records having removed a stale `.mochi/lock` first. || SO: the model half is `pull_keeps_prefix` as posted, and P6's shell half is the obligation that the shell's append writes exactly the validated batch while holding the lock. Per the audit, that is either a proof obligation on the shell (growing the TCB's obligations rather than its size) or a dynamic belt (load once after appending and refuse to leave a store that does not load); the second is not a proof and would not meet docs/TCB.md's standard, and Kiran has the call. || DO NOT close this item on the model half alone, and do not let it be read as covering bug 1.",
+  "evidence": "coord/C27-R-bug-audit.md row 1 and its 'the fourth gap, which is not a spec' section; coord/C27-R-spec-family.md statement C5; spec/Mochi/Remote/Server.lean:123 and :137.",
+  "accepted_by": "",
+  "accepted_at": ""
+ }
+]

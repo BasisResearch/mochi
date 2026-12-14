@@ -1,0 +1,19 @@
+[
+ {
+  "id": "C27-R-resolve-memory",
+  "group": "C27",
+  "crit": true,
+  "blocked_on": [],
+  "owner": "",
+  "state": "open",
+  "title": "Mapped resolve memory: 4.15 GiB after1290, expanded pasts and retained graphs",
+  "dep": [
+   "C27-R-resolve-disk"
+  ],
+  "detail": "P7 handoff at lead request. Five mapped pairs after1290 median4347236KiB/4.146GiB, above1GB. Exact fixture1237 has merged headIs=none; never relabel last landing as head. treeExp materializes ordered Tree.Op.past lists via repeated pre++[id]; per-file graphs and selected-item metadata remain too. Investigate compact/flat consumers with equality proofs; persisted head-files/flat-prefix producers belong to @gates/@codex-s4p5. Forced phases: reply8.777s/preflight7.472/callback6.701/graph3.873/undecided2.469/snapshot2.452/reader2.401/retry2.055/P4 1.798. Root sharing and admission-reader reuse done1290. No rollout approval. Full evidence/fixture in completed report.",
+  "evidence": [
+   "coord/C27-R-resolve-disk.md",
+   "coord/C27-R-resolve-disk-evidence.json"
+  ]
+ }
+]

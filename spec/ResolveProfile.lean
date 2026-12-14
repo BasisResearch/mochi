@@ -2,6 +2,7 @@ import Mochi.Remote.ReplanViewsLoaded
 import Mochi.Hot.BootRowsFast
 import Mochi.Impl.Agent.HeaderGraph
 import Mochi.Shell.Store
+import Mochi.Foot.ResolveAdmission
 
 /-! Private-copy resolve profiler. All timed values are encoded or enumerated
 before the ending clock read. Never writes the input store. -/
@@ -83,10 +84,26 @@ def checkLive : IO Nat := do
         count := count + 1
   return count
 
+def checkRoots : IO Nat := do
+  let a : Tree.Op := ⟨3,.mk .root "a.txt" .file,[1,2]⟩
+  let b : Tree.Op := ⟨3,.mk .root "a.txt" .file,[2,1]⟩
+  let d : Tree.Op := ⟨3,.mk .root "other.txt" .file,[1,2]⟩
+  let mut count := 0
+  for pool in [({} : Std.HashMap Nat Tree.Op), ({} : Std.HashMap Nat Tree.Op).insert 3 a,
+      ({} : Std.HashMap Nat Tree.Op).insert 3 b, ({} : Std.HashMap Nat Tree.Op).insert 3 d] do
+    for ops in [#[],#[a],#[b],#[d],#[a,b,d]] do
+      let actual := (Foot.ResolveRoots.shareRoot pool (.tree ops {})).treeOps
+      unless decide (actual = ops) do throw (IO.userError "tree operation sharing changed a value")
+      count := count + 1
+  IO.println s!"tree sharing comparisons {count}; mismatches 0"
+  return count
+
 def checkSmall : IO UInt32 := do
+  let _ ← checkRoots
   let live ← checkLive
   IO.println s!"live inode comparisons {live}; mismatches 0"
   let mut count := 0
+  let mut admissionCount := 0
   for conflict in [false, true] do
     let path : Nat := if conflict then 1 else 2
     let cs : List CObj :=
@@ -102,6 +119,9 @@ def checkSmall : IO UInt32 := do
     let ob := (frames (cs.map cobjC.enc)).toByteArray
     let lb := (writeRecords Codec.bytes (cs.flatMap fun c => [.submit (objHash (cobjC.enc c)), .land c.id])).toByteArray
     let .ok st := FState.loadB ob lb | throw (IO.userError "fixture failed to load")
+    let D : Foot.StoreRd := ⟨Foot.Rd.ofState st,st.objs.get⟩
+    let snap : RdMachine.SnapF := ⟨Thunk.pure ob,ByteArray.empty,lb,.ok D⟩
+    let cache := Foot.makeKeys D.reads.obj D.reads.storeOrder.toList
     let files := (viewFilesAny st st.headView).map fun (p, b) => (p, b.toByteArray)
     let rows := [(3, if conflict then [Flag.stale, Flag.conflicted] else [Flag.stale])]
     let prep := TreeScene.readers []
@@ -116,6 +136,12 @@ def checkSmall : IO UInt32 := do
           for ws in ["probe", ".mochi/bad"] do
             let i : InputB := { files := files, base := base.toUTF8, now := 1729 }
             let cmd := ACmd.withFlagReads st i.meta (.resolve ids ws "probe" [] j)
+            let req := ReqB.agent cmd i
+            let before := RdMachine.planResolveSnapshots none cache false (some rows) 1729 req snap
+            let after := RdMachine.planResolveSharedAdmission none cache false (some rows) 1729 req snap
+            unless eqB (C.plan.enc before).toByteArray (C.plan.enc after).toByteArray do
+              throw (IO.userError s!"admission comparison {admissionCount}")
+            admissionCount := admissionCount + 1
             let .resolve _ _ _ rd _ := cmd | throw (IO.userError "bad fixture command")
             let expected := ResolveProfileReference.run prep [] rows ids ws "probe" rd j i.meta files o l st
             let got := ReplanPrepared.runResolveSelected prep [] rows ids ws "probe" rd j i.meta files o l st
@@ -132,6 +158,7 @@ def checkSmall : IO UInt32 := do
                 unless eqB (freeze expected) (freeze actual) do throw (IO.userError s!"retry comparison {count} differs")
                 count := count + 1
   IO.println s!"comparisons {count}; mismatches 0"
+  IO.println s!"shared admission comparisons {admissionCount}; mismatches 0"
   return 0
 
 def main (args : List String) : IO UInt32 := do

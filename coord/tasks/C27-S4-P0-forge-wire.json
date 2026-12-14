@@ -1,0 +1,15 @@
+[
+ {
+  "id": "C27-S4-P0-forge-wire",
+  "group": "C27",
+  "owner": "codex-s4p3",
+  "state": "active",
+  "crit": true,
+  "dep": [
+   "C27-R-mapped-cli-conflicts"
+  ],
+  "title": "Wire completed P7 reader pieces into missing forge API routes",
+  "detail": "Fresh1295 still routes forge raw/raws/conflicts through compatibility planKey. Full1288 identifies6direct+10queued cap differences. P7 underlying implementations are done; default P3 takes integration glue only: reuse P7 LiveConflicts and canonical raw/raws view functions in new wrappers proved equal old read plan. Leave all P7 modules/algorithms/old statements/Spec definitions unchanged. If P7 API landing arrives, count it and do not duplicate. Original caps and full sequence gate; loaded default held.",
+  "evidence": "coord/C27-S4-P0-Cove-1288.md"
+ }
+]

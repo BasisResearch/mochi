@@ -80,6 +80,9 @@ print; a command that would write waits up to `MOCHI_LOCK_WAIT` seconds
 initialize heldLock : IO.Ref (Option Mochi.Shell.StoreLock) ← IO.mkRef none
 /-- Another process held the store lock when this one started. -/
 initialize storeBusy : IO.Ref Bool ← IO.mkRef false
+/-- The mark this process wrote into the lock file it holds (`Store.lockMark`),
+so a write can check that `.mochi/lock` is still that file (C27-R-pull-race). -/
+initialize lockMarked : IO.Ref (Option String) ← IO.mkRef none
 /-- This process's arguments, to run the command again after an automatic upgrade. -/
 initialize mainArgs : IO.Ref (List String) ← IO.mkRef []
 /-- The upgraded client to run this command again with, once this one is done (`refusedOld`). -/
@@ -96,7 +99,12 @@ def waitLock : IO Bool := do
   let secs := ((← IO.getEnv "MOCHI_LOCK_WAIT").bind String.toNat?).getD 5
   for _ in [0:secs * 10 + 1] do
     if let .ok h ← tryLockStore then
-      heldLock.set h; storeBusy.set false; return true
+      heldLock.set h; storeBusy.set false
+      if let some l := h then
+        let mark ← lockMark l
+        writeLockMark mark
+        lockMarked.set (some mark)
+      return true
     IO.sleep 100
   return false
 
@@ -830,6 +838,21 @@ def agentMapped (cmd : Mochi.Impl.Agent.ACmd) : IO (Option UInt32) := do
   let inp ← match cmd with
     | .status ws _ => statusInputB ws
     | _ => agentInputB cmd
+  -- `workspace status` reads the workspace's base change file by file; with the
+  -- flat prefix table beside the store each of those is a line-id lookup instead
+  -- of a per-key snapshot and a flatten (`Foot.statusTabB_eq`: it is
+  -- `statusKeyB`, which `statusKeyB_eq`/`statusB_eq` carry to the loaded status).
+  -- Every post-policy the plan would add is the identity for a status: a status
+  -- has no batch, so `ResolveSeen.reads` and `ResolveAtomic.guard` pass it
+  -- through, and `ResolveSidesRd.add` matches only land, conflicts and refresh.
+  if let .status ws j := cmd then
+    let rows ← Mochi.Shell.FootRead.flatRows busy ob lb D.reads
+    let rowsFor : Mochi.ChangeId → Option (List (Nat × List String × Option (List Nat))) := fun n =>
+      match rows with
+      | some (c, rs) => if c == n then some rs else none
+      | none => none
+    let acts := Mochi.Foot.statusRowsB rowsFor D.reads j ws inp
+    return some (codeOf acts (← performAll acts))
   let cmd' := Mochi.Foot.withFlagReadsRd D.reads (Mochi.Remote.InputB.meta inp) cmd
   let p := Mochi.Foot.clientPlan false none inp.now (.agent cmd' inp) S
   let msgs := p.localActs cmd
@@ -1449,12 +1472,37 @@ def pull (url : String) : IO UInt32 := do
       (← IO.getStderr).putStr "error: a system call failed; the next mochi command will recover the store\n"; return 1
     match Mochi.Remote.PullClientB.checkedStore co cl co' cl' with
     | .error msgs => return codeOf msgs (← performAll msgs)
-    | .ok (objectSize, logSize) =>
+    | .ok _ =>
       let (batch, msgs) := Mochi.Remote.PullClientB.apply co cl r
       match batch with
       | none => return codeOf msgs (← performAll msgs)
       | some batch =>
-        Mochi.Shell.PullStore.commit (.serve objectSize logSize) batch msgs
+        -- C27-R-pull-race: the check above closes the window up to this boot,
+        -- but `apply` loads the whole store before it accepts the batch -- on a
+        -- production-sized clone that is tens of seconds -- and the batch is
+        -- appended afterwards. A second `mochi pull` that commits inside that
+        -- window leaves the same records appended twice and a store that no
+        -- longer loads ("duplicate change N"), which is what happens when the
+        -- store lock is removed while another pull holds it
+        -- (tools/remote/pull_race_test.sh). So the bytes are checked again
+        -- here, immediately before the append and after no further work: the
+        -- batch is only ever appended to the store it was validated against.
+        -- and the lock we hold must still be the store's lock: `flock` is on
+        -- the open file, so a removed `.mochi/lock` excludes nobody and another
+        -- pull can be appending right now (C27-R-pull-race)
+        if let some mark ← lockMarked.get then
+          unless ← lockMarkIs mark do
+            (← IO.getStderr).putStr
+              ("error: .mochi/lock was removed or replaced while this pull was running, so another " ++
+               "mochi process may be writing to this store; nothing was changed. Let it finish (or stop it) " ++
+               "and run mochi pull again; never delete .mochi/lock while a mochi command is running\n")
+            return 1
+        let some (co'', cl'') ← Mochi.Shell.PullStore.boot | do
+          (← IO.getStderr).putStr "error: a system call failed; the next mochi command will recover the store\n"; return 1
+        match Mochi.Remote.PullClientB.checkedStore co cl co'' cl'' with
+        | .error msgs => return codeOf msgs (← performAll msgs)
+        | .ok (objectSize, logSize) =>
+          Mochi.Shell.PullStore.commit (.serve objectSize logSize) batch msgs
 
 /-- `mochi clone URL [DIR]`: a new store in `DIR` holding the remote's. -/
 def clone (url dir : String) : IO UInt32 := do
@@ -2177,7 +2225,12 @@ def main (args : List String) : IO UInt32 := do
     | _ => false
   unless unlocked do
     match ← tryLockStore with
-    | .ok h => heldLock.set h
+    | .ok h =>
+      heldLock.set h
+      if let some l := h then
+        let mark ← lockMark l
+        writeLockMark mark
+        lockMarked.set (some mark)
     | .error () => storeBusy.set true
   mainArgs.set args
   let code ← run args

@@ -1,0 +1,844 @@
+{
+  "measurement_source_head": 1277,
+  "landing_preparation_head": 1288,
+  "provenance": "Locally rebuilt frozen ELFs. Production history pulled at source head; real two-author private conflict and native client request. No production writes.",
+  "paired_mapped": {
+    "source_head": 1277,
+    "mode": "mapped",
+    "provenance": "Locally rebuilt frozen ELFs. Production history pulled at source head; real two-author private conflict and native client request. No production writes.",
+    "fixture": {
+      "ids": [
+        "F1717547",
+        "L1076",
+        "L1090",
+        "L1236"
+      ],
+      "source_head": 1233,
+      "seed_change": 1234,
+      "conflicting_change": 1236,
+      "files": 2617,
+      "data_main": 1237
+    },
+    "binaries": {
+      "before": "ac28c4e5f987890863123aa77bcb013a07d4879cc1009baf5525954bf130dbb4",
+      "after": "744e64b49f872ed699ffa7dea69736ada748f3381d786f40a977466b0de3c9d3"
+    },
+    "seed": {
+      "objects": "370b8111559a0a6ed57ccacd0d484d3f57d4eaf02ee118521c27545b6e986ee8",
+      "log": "b3429524b10c36ba47021402a1d446e469adeff599ccc484fb79076eaa58970b"
+    },
+    "request": "b7d4ac913c9e1a106405f3cd70d5ad0a15b3ecb3e02b81776e971f02e194bb29",
+    "flags": "ce293969a2443570f921a2907ac5d1b69e9330da015ee61144e16f722a947b56",
+    "order": [
+      "1-before",
+      "1-after",
+      "2-after",
+      "2-before",
+      "3-before",
+      "3-after",
+      "4-after",
+      "4-before",
+      "5-before",
+      "5-after"
+    ],
+    "runs": [
+      {
+        "pair": 1,
+        "arm": "before",
+        "http_s": 70.5897585102357,
+        "plan_s": 64.675,
+        "boot_s": 21.35060715675354,
+        "peak_individual_rss_kib": 5743060,
+        "sampled_peak_individual_rss_kib": 5743060,
+        "receipt": {
+          "ok": true,
+          "change": 1238,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0,
+          "resolved": [
+            "F1717547",
+            "L1076",
+            "L1090",
+            "L1236"
+          ],
+          "open": []
+        },
+        "signatures": {
+          "reply": "3dddc5ad4b8618c496b26df8e08ea0da82a7ec7327e9f4efc540f3721805f894",
+          "flags": "42b086de3b9826d73326f2ad723f6f3e87e407dcb904e0b349c15da1701e3ddb",
+          "objects": "e2df7acd0bd85f569e92e26633677ccd0da635fae49ab6f87750066c9f4c59ce",
+          "log": "38ce823242a1744e2e96d7ca32cf4d7694608df573a35ecd180d905adec681e7"
+        },
+        "journal": [
+          "mochid: foot: agent:resolve planned by planSharedLand in 64675 ms (child=true)",
+          "mochid: request id=0 kind=agent:resolve ws=resolve-bob ms=69541 rss_start_mb=452 peak_mb=2514 grow_mb=2062 concurrent=1 path=/api/v1 outcome=answered",
+          "mochid: request id=1 kind=cli-read ws= ms=857 rss_start_mb=2494 peak_mb=2494 grow_mb=0 concurrent=1 path=/api/cli/log/1 outcome=answered"
+        ],
+        "directory": "/tmp/c27-resolve-disk-five1277/1-before"
+      },
+      {
+        "pair": 1,
+        "arm": "after",
+        "http_s": 60.627214120235294,
+        "plan_s": 54.109,
+        "boot_s": 21.35267099691555,
+        "peak_individual_rss_kib": 4347152,
+        "sampled_peak_individual_rss_kib": 4347640,
+        "receipt": {
+          "ok": true,
+          "change": 1238,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0,
+          "resolved": [
+            "F1717547",
+            "L1076",
+            "L1090",
+            "L1236"
+          ],
+          "open": []
+        },
+        "signatures": {
+          "reply": "3dddc5ad4b8618c496b26df8e08ea0da82a7ec7327e9f4efc540f3721805f894",
+          "flags": "42b086de3b9826d73326f2ad723f6f3e87e407dcb904e0b349c15da1701e3ddb",
+          "objects": "e2df7acd0bd85f569e92e26633677ccd0da635fae49ab6f87750066c9f4c59ce",
+          "log": "38ce823242a1744e2e96d7ca32cf4d7694608df573a35ecd180d905adec681e7"
+        },
+        "journal": [
+          "mochid: foot: agent:resolve planned by planSharedLand in 54109 ms (child=true)",
+          "mochid: request id=0 kind=agent:resolve ws=resolve-bob ms=59400 rss_start_mb=451 peak_mb=2522 grow_mb=2071 concurrent=1 path=/api/v1 outcome=answered",
+          "mochid: request id=1 kind=cli-read ws= ms=874 rss_start_mb=2500 peak_mb=2500 grow_mb=0 concurrent=1 path=/api/cli/log/1 outcome=answered"
+        ],
+        "directory": "/tmp/c27-resolve-disk-five1277/1-after"
+      },
+      {
+        "pair": 2,
+        "arm": "after",
+        "http_s": 63.520962295588106,
+        "plan_s": 57.12,
+        "boot_s": 24.166101693175733,
+        "peak_individual_rss_kib": 4348320,
+        "sampled_peak_individual_rss_kib": 4348320,
+        "receipt": {
+          "ok": true,
+          "change": 1238,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0,
+          "resolved": [
+            "F1717547",
+            "L1076",
+            "L1090",
+            "L1236"
+          ],
+          "open": []
+        },
+        "signatures": {
+          "reply": "3dddc5ad4b8618c496b26df8e08ea0da82a7ec7327e9f4efc540f3721805f894",
+          "flags": "42b086de3b9826d73326f2ad723f6f3e87e407dcb904e0b349c15da1701e3ddb",
+          "objects": "e2df7acd0bd85f569e92e26633677ccd0da635fae49ab6f87750066c9f4c59ce",
+          "log": "38ce823242a1744e2e96d7ca32cf4d7694608df573a35ecd180d905adec681e7"
+        },
+        "journal": [
+          "mochid: foot: agent:resolve planned by planSharedLand in 57120 ms (child=true)",
+          "mochid: request id=0 kind=agent:resolve ws=resolve-bob ms=62598 rss_start_mb=526 peak_mb=2522 grow_mb=1995 concurrent=1 path=/api/v1 outcome=answered",
+          "mochid: request id=1 kind=cli-read ws= ms=867 rss_start_mb=2500 peak_mb=2500 grow_mb=0 concurrent=1 path=/api/cli/log/1 outcome=answered"
+        ],
+        "directory": "/tmp/c27-resolve-disk-five1277/2-after"
+      },
+      {
+        "pair": 2,
+        "arm": "before",
+        "http_s": 74.32266368204728,
+        "plan_s": 67.747,
+        "boot_s": 23.96811197604984,
+        "peak_individual_rss_kib": 5735872,
+        "sampled_peak_individual_rss_kib": 5737484,
+        "receipt": {
+          "ok": true,
+          "change": 1238,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0,
+          "resolved": [
+            "F1717547",
+            "L1076",
+            "L1090",
+            "L1236"
+          ],
+          "open": []
+        },
+        "signatures": {
+          "reply": "3dddc5ad4b8618c496b26df8e08ea0da82a7ec7327e9f4efc540f3721805f894",
+          "flags": "42b086de3b9826d73326f2ad723f6f3e87e407dcb904e0b349c15da1701e3ddb",
+          "objects": "e2df7acd0bd85f569e92e26633677ccd0da635fae49ab6f87750066c9f4c59ce",
+          "log": "38ce823242a1744e2e96d7ca32cf4d7694608df573a35ecd180d905adec681e7"
+        },
+        "journal": [
+          "mochid: foot: agent:resolve planned by planSharedLand in 67747 ms (child=true)",
+          "mochid: request id=0 kind=agent:resolve ws=resolve-bob ms=73033 rss_start_mb=447 peak_mb=2504 grow_mb=2056 concurrent=1 path=/api/v1 outcome=answered",
+          "mochid: request id=1 kind=cli-read ws= ms=825 rss_start_mb=2488 peak_mb=2488 grow_mb=0 concurrent=1 path=/api/cli/log/1 outcome=answered"
+        ],
+        "directory": "/tmp/c27-resolve-disk-five1277/2-before"
+      },
+      {
+        "pair": 3,
+        "arm": "before",
+        "http_s": 76.45846448093653,
+        "plan_s": 69.952,
+        "boot_s": 24.059525460004807,
+        "peak_individual_rss_kib": 5730200,
+        "sampled_peak_individual_rss_kib": 5732168,
+        "receipt": {
+          "ok": true,
+          "change": 1238,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0,
+          "resolved": [
+            "F1717547",
+            "L1076",
+            "L1090",
+            "L1236"
+          ],
+          "open": []
+        },
+        "signatures": {
+          "reply": "3dddc5ad4b8618c496b26df8e08ea0da82a7ec7327e9f4efc540f3721805f894",
+          "flags": "42b086de3b9826d73326f2ad723f6f3e87e407dcb904e0b349c15da1701e3ddb",
+          "objects": "e2df7acd0bd85f569e92e26633677ccd0da635fae49ab6f87750066c9f4c59ce",
+          "log": "38ce823242a1744e2e96d7ca32cf4d7694608df573a35ecd180d905adec681e7"
+        },
+        "journal": [
+          "mochid: foot: agent:resolve planned by planSharedLand in 69952 ms (child=true)",
+          "mochid: request id=0 kind=agent:resolve ws=resolve-bob ms=75193 rss_start_mb=441 peak_mb=2508 grow_mb=2067 concurrent=1 path=/api/v1 outcome=answered",
+          "mochid: request id=1 kind=cli-read ws= ms=802 rss_start_mb=2485 peak_mb=2485 grow_mb=0 concurrent=1 path=/api/cli/log/1 outcome=answered"
+        ],
+        "directory": "/tmp/c27-resolve-disk-five1277/3-before"
+      },
+      {
+        "pair": 3,
+        "arm": "after",
+        "http_s": 64.9475512560457,
+        "plan_s": 58.756,
+        "boot_s": 24.168577547185123,
+        "peak_individual_rss_kib": 4338060,
+        "sampled_peak_individual_rss_kib": 4338240,
+        "receipt": {
+          "ok": true,
+          "change": 1238,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0,
+          "resolved": [
+            "F1717547",
+            "L1076",
+            "L1090",
+            "L1236"
+          ],
+          "open": []
+        },
+        "signatures": {
+          "reply": "3dddc5ad4b8618c496b26df8e08ea0da82a7ec7327e9f4efc540f3721805f894",
+          "flags": "42b086de3b9826d73326f2ad723f6f3e87e407dcb904e0b349c15da1701e3ddb",
+          "objects": "e2df7acd0bd85f569e92e26633677ccd0da635fae49ab6f87750066c9f4c59ce",
+          "log": "38ce823242a1744e2e96d7ca32cf4d7694608df573a35ecd180d905adec681e7"
+        },
+        "journal": [
+          "mochid: foot: agent:resolve planned by planSharedLand in 58756 ms (child=true)",
+          "mochid: request id=0 kind=agent:resolve ws=resolve-bob ms=64032 rss_start_mb=497 peak_mb=2506 grow_mb=2009 concurrent=1 path=/api/v1 outcome=answered",
+          "mochid: request id=1 kind=cli-read ws= ms=928 rss_start_mb=2485 peak_mb=2485 grow_mb=0 concurrent=1 path=/api/cli/log/1 outcome=answered"
+        ],
+        "directory": "/tmp/c27-resolve-disk-five1277/3-after"
+      },
+      {
+        "pair": 4,
+        "arm": "after",
+        "http_s": 63.783367711119354,
+        "plan_s": 57.467,
+        "boot_s": 26.470422935672104,
+        "peak_individual_rss_kib": 4347960,
+        "sampled_peak_individual_rss_kib": 4347960,
+        "receipt": {
+          "ok": true,
+          "change": 1238,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0,
+          "resolved": [
+            "F1717547",
+            "L1076",
+            "L1090",
+            "L1236"
+          ],
+          "open": []
+        },
+        "signatures": {
+          "reply": "3dddc5ad4b8618c496b26df8e08ea0da82a7ec7327e9f4efc540f3721805f894",
+          "flags": "42b086de3b9826d73326f2ad723f6f3e87e407dcb904e0b349c15da1701e3ddb",
+          "objects": "e2df7acd0bd85f569e92e26633677ccd0da635fae49ab6f87750066c9f4c59ce",
+          "log": "38ce823242a1744e2e96d7ca32cf4d7694608df573a35ecd180d905adec681e7"
+        },
+        "journal": [
+          "mochid: foot: agent:resolve planned by planSharedLand in 57467 ms (child=true)",
+          "mochid: request id=0 kind=agent:resolve ws=resolve-bob ms=62747 rss_start_mb=456 peak_mb=2516 grow_mb=2059 concurrent=1 path=/api/v1 outcome=answered",
+          "mochid: request id=1 kind=cli-read ws= ms=888 rss_start_mb=2497 peak_mb=2497 grow_mb=0 concurrent=1 path=/api/cli/log/1 outcome=answered"
+        ],
+        "directory": "/tmp/c27-resolve-disk-five1277/4-after"
+      },
+      {
+        "pair": 4,
+        "arm": "before",
+        "http_s": 73.42436538776383,
+        "plan_s": 67.101,
+        "boot_s": 23.56037247972563,
+        "peak_individual_rss_kib": 5742252,
+        "sampled_peak_individual_rss_kib": 5743736,
+        "receipt": {
+          "ok": true,
+          "change": 1238,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0,
+          "resolved": [
+            "F1717547",
+            "L1076",
+            "L1090",
+            "L1236"
+          ],
+          "open": []
+        },
+        "signatures": {
+          "reply": "3dddc5ad4b8618c496b26df8e08ea0da82a7ec7327e9f4efc540f3721805f894",
+          "flags": "42b086de3b9826d73326f2ad723f6f3e87e407dcb904e0b349c15da1701e3ddb",
+          "objects": "e2df7acd0bd85f569e92e26633677ccd0da635fae49ab6f87750066c9f4c59ce",
+          "log": "38ce823242a1744e2e96d7ca32cf4d7694608df573a35ecd180d905adec681e7"
+        },
+        "journal": [
+          "mochid: foot: agent:resolve planned by planSharedLand in 67101 ms (child=true)",
+          "mochid: request id=0 kind=agent:resolve ws=resolve-bob ms=72496 rss_start_mb=500 peak_mb=2541 grow_mb=2040 concurrent=1 path=/api/v1 outcome=answered",
+          "mochid: request id=1 kind=cli-read ws= ms=824 rss_start_mb=2497 peak_mb=2497 grow_mb=0 concurrent=1 path=/api/cli/log/1 outcome=answered"
+        ],
+        "directory": "/tmp/c27-resolve-disk-five1277/4-before"
+      },
+      {
+        "pair": 5,
+        "arm": "before",
+        "http_s": 79.12804311607033,
+        "plan_s": 72.534,
+        "boot_s": 24.964462120085955,
+        "peak_individual_rss_kib": 5729220,
+        "sampled_peak_individual_rss_kib": 5730660,
+        "receipt": {
+          "ok": true,
+          "change": 1238,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0,
+          "resolved": [
+            "F1717547",
+            "L1076",
+            "L1090",
+            "L1236"
+          ],
+          "open": []
+        },
+        "signatures": {
+          "reply": "3dddc5ad4b8618c496b26df8e08ea0da82a7ec7327e9f4efc540f3721805f894",
+          "flags": "42b086de3b9826d73326f2ad723f6f3e87e407dcb904e0b349c15da1701e3ddb",
+          "objects": "e2df7acd0bd85f569e92e26633677ccd0da635fae49ab6f87750066c9f4c59ce",
+          "log": "38ce823242a1744e2e96d7ca32cf4d7694608df573a35ecd180d905adec681e7"
+        },
+        "journal": [
+          "mochid: foot: agent:resolve planned by planSharedLand in 72534 ms (child=true)",
+          "mochid: request id=0 kind=agent:resolve ws=resolve-bob ms=77873 rss_start_mb=452 peak_mb=2518 grow_mb=2065 concurrent=1 path=/api/v1 outcome=answered",
+          "mochid: request id=1 kind=cli-read ws= ms=830 rss_start_mb=2495 peak_mb=2495 grow_mb=0 concurrent=1 path=/api/cli/log/1 outcome=answered"
+        ],
+        "directory": "/tmp/c27-resolve-disk-five1277/5-before"
+      },
+      {
+        "pair": 5,
+        "arm": "after",
+        "http_s": 60.76873425487429,
+        "plan_s": 54.575,
+        "boot_s": 25.564320255070925,
+        "peak_individual_rss_kib": 4347236,
+        "sampled_peak_individual_rss_kib": 4347780,
+        "receipt": {
+          "ok": true,
+          "change": 1238,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0,
+          "resolved": [
+            "F1717547",
+            "L1076",
+            "L1090",
+            "L1236"
+          ],
+          "open": []
+        },
+        "signatures": {
+          "reply": "3dddc5ad4b8618c496b26df8e08ea0da82a7ec7327e9f4efc540f3721805f894",
+          "flags": "42b086de3b9826d73326f2ad723f6f3e87e407dcb904e0b349c15da1701e3ddb",
+          "objects": "e2df7acd0bd85f569e92e26633677ccd0da635fae49ab6f87750066c9f4c59ce",
+          "log": "38ce823242a1744e2e96d7ca32cf4d7694608df573a35ecd180d905adec681e7"
+        },
+        "journal": [
+          "mochid: foot: agent:resolve planned by planSharedLand in 54575 ms (child=true)",
+          "mochid: request id=0 kind=agent:resolve ws=resolve-bob ms=59849 rss_start_mb=503 peak_mb=2523 grow_mb=2019 concurrent=1 path=/api/v1 outcome=answered",
+          "mochid: request id=1 kind=cli-read ws= ms=826 rss_start_mb=2501 peak_mb=2501 grow_mb=0 concurrent=1 path=/api/cli/log/1 outcome=answered"
+        ],
+        "directory": "/tmp/c27-resolve-disk-five1277/5-after"
+      }
+    ],
+    "pairs": [
+      {
+        "pair": 1,
+        "order": [
+          "before",
+          "after"
+        ],
+        "after_over_before": {
+          "http_s": 0.8588669999691838,
+          "plan_s": 0.8366293003478934
+        }
+      },
+      {
+        "pair": 2,
+        "order": [
+          "after",
+          "before"
+        ],
+        "after_over_before": {
+          "http_s": 0.854664770457247,
+          "plan_s": 0.8431369654744859
+        }
+      },
+      {
+        "pair": 3,
+        "order": [
+          "before",
+          "after"
+        ],
+        "after_over_before": {
+          "http_s": 0.8494488046152058,
+          "plan_s": 0.8399473924977128
+        }
+      },
+      {
+        "pair": 4,
+        "order": [
+          "after",
+          "before"
+        ],
+        "after_over_before": {
+          "http_s": 0.8686948450186925,
+          "plan_s": 0.8564253885933145
+        }
+      },
+      {
+        "pair": 5,
+        "order": [
+          "before",
+          "after"
+        ],
+        "after_over_before": {
+          "http_s": 0.7679797434865744,
+          "plan_s": 0.7524057683293351
+        }
+      }
+    ],
+    "mismatches": 0,
+    "medians": {
+      "before": {
+        "http_s": 74.32266368204728,
+        "plan_s": 67.747,
+        "peak_individual_rss_kib": 5735872
+      },
+      "after": {
+        "http_s": 63.520962295588106,
+        "plan_s": 57.12,
+        "peak_individual_rss_kib": 4347236
+      }
+    }
+  },
+  "body_profile": {
+    "before_seconds": {
+      "reader": 1.576,
+      "preflight": 7.778,
+      "graph-reads": 4.547,
+      "fields": 1.658,
+      "undecided": 3.079,
+      "p4": 4.626,
+      "snapshot": 3.623,
+      "report": 0.429,
+      "callback": 6.115,
+      "reply": 8.557,
+      "retry": 2.076
+    },
+    "after_seconds": {
+      "reader": 2.401,
+      "preflight": 7.472,
+      "graph-reads": 3.873,
+      "fields": 0.857,
+      "undecided": 2.469,
+      "p4": 1.798,
+      "snapshot": 2.452,
+      "report": 0.469,
+      "callback": 6.701,
+      "reply": 8.777,
+      "retry": 2.055
+    },
+    "serialized_outputs_sha256": {
+      "items": "58b6843f5480f12e4468047b8f742699be39703c4c9c5dd9cb16316616804b1f",
+      "reads": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "fields": "620a09ff7eec8d4a120330da471abb4c20ffa608f4ea65125637a83d0a3b0d4f",
+      "undecided": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "p4": "47ea987a4a4ae8746ff0db1723faafcbbc169913e752f98b97dfbd7002da9f18",
+      "object": "6796b5387bf10b64c9f80e6fc6b48009626e48c743beabf30932398416e10041",
+      "report": "320e6dac1207ea93334fb6e931cf19a0d11895cf1d1b4bb39670ce5e76e16b4a",
+      "callback": "0c9ca5f8cb637b9ff612193bccf0a66c9262e2c1589898f0b38e9a4069c150e2",
+      "reply": "fbb1674c3e7aeb2a0640b3b48e87aef652172f6e27aa073c5db780c2bf235140",
+      "retry": "c40509f4d915b25cd4fa77a0ac64da2f7b43242fd6ae58bdf900ed24ed3eea28"
+    },
+    "before_wall_s": 60.72,
+    "after_wall_s": 54.95
+  },
+  "admission_control": {
+    "cold_s": 8.892,
+    "prepared_s": 5.275,
+    "note": "Standalone saved-plan control before root sharing; not an additional RPC pair."
+  },
+  "theorems": [
+    "Mochi.Foot.ResolveRoots.shareOp_eq",
+    "Mochi.Foot.ResolveRoots.shareRoot_eq",
+    "Mochi.Foot.ResolveRoots.memoRoot_eq",
+    "Mochi.Foot.ResolveRoots.memoSnapshotRoot_eq",
+    "Mochi.Remote.RdMachine.resolveSharedRootStore_eq",
+    "Mochi.Remote.RdMachine.planResolveSharedAdmission_eq",
+    "Mochi.Remote.RdMachine.planResolveSharedAdmission_sound"
+  ],
+  "axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+  ],
+  "assumptions": [
+    "Original pinned FState.loadB success and FState.Inv",
+    "Original StoreRd/Rd agreement and KeyCache.Valid",
+    "Original flat-prefix TabIFor contract on unchanged fallback"
+  ],
+  "limitations": [
+    "Above1GB; no on-disk-default rollout approval",
+    "Same production-history fixture as1269; not P3 full Cove matrix",
+    "Locally rebuilt frozen1277 binaries, not published binaries",
+    "Final source carries unchanged owned proof/test code through head1288"
+  ],
+  "gates": {
+    "native": "1319 jobs PASS at head1288",
+    "default": "621 jobs PASS at head1288",
+    "runtime": [
+      {
+        "name": "native",
+        "exit": 0,
+        "seconds": 0.114,
+        "log": "/tmp/c27-resolve-disk-gate-native.log"
+      },
+      {
+        "name": "atomic-local",
+        "exit": 0,
+        "seconds": 0.666,
+        "log": "/tmp/c27-resolve-disk-gate-atomic-local.log"
+      },
+      {
+        "name": "atomic-loaded",
+        "exit": 0,
+        "seconds": 2.519,
+        "log": "/tmp/c27-resolve-disk-gate-atomic-loaded.log"
+      },
+      {
+        "name": "atomic-mapped",
+        "exit": 0,
+        "seconds": 2.018,
+        "log": "/tmp/c27-resolve-disk-gate-atomic-mapped.log"
+      },
+      {
+        "name": "atomic-socket",
+        "exit": 0,
+        "seconds": 2.118,
+        "log": "/tmp/c27-resolve-disk-gate-atomic-socket.log"
+      },
+      {
+        "name": "cli",
+        "exit": 0,
+        "seconds": 2.469,
+        "log": "/tmp/c27-resolve-disk-gate-cli.log"
+      },
+      {
+        "name": "freshness",
+        "exit": 0,
+        "seconds": 1.317,
+        "log": "/tmp/c27-resolve-disk-gate-freshness.log"
+      },
+      {
+        "name": "legacy",
+        "exit": 0,
+        "seconds": 24.413,
+        "log": "/tmp/c27-resolve-disk-gate-legacy.log"
+      },
+      {
+        "name": "text",
+        "exit": 0,
+        "seconds": 2.82,
+        "log": "/tmp/c27-resolve-disk-gate-text.log"
+      },
+      {
+        "name": "tcb",
+        "exit": 0,
+        "seconds": 0.064,
+        "log": "/tmp/c27-resolve-disk-gate-tcb.log"
+      },
+      {
+        "name": "board",
+        "exit": 0,
+        "seconds": 0.114,
+        "log": "/tmp/c27-resolve-disk-gate-board.log"
+      }
+    ],
+    "no_sorry_text": 0,
+    "tcb": "ok: 94 entries, 113 files",
+    "board": "board: 312 item(s), one file each, in the board's layout"
+  },
+  "axiom_audit": {
+    "Mochi.Foot.ResolveRoots.shareOp_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ResolveRoots.shareRoot_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ResolveRoots.memoRoot_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ResolveRoots.memoSnapshotRoot_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Remote.RdMachine.resolveSharedRootStore_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Remote.RdMachine.planResolveSharedAdmission_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Remote.RdMachine.planResolveSharedAdmission_sound": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ]
+  },
+  "statement_gate": {
+    "theorems_added": [
+      "Mochi.Remote.RdMachine.planResolveSharedAdmission_eq",
+      "Mochi.Remote.RdMachine.planResolveSharedAdmission_sound",
+      "Mochi.Foot.ResolveRoots.memoSnapshotRoot_eq",
+      "Mochi.Foot.ResolveRoots.shareOp_eq",
+      "Mochi.Remote.RdMachine.resolveSharedRootStore_eq",
+      "Mochi.Foot.ResolveRoots.memoRoot_eq",
+      "Mochi.Foot.ResolveRoots.shareRoot_eq",
+      "Mochi.Foot.CheckpointRead.rec_eq",
+      "Mochi.Foot.CheckpointRead.ck_eq",
+      "Mochi.Foot.CheckpointRead.frames_eq",
+      "Mochi.Foot.CheckpointRead.stream_eq",
+      "Mochi.Foot.CheckpointRead.replyStream_eq",
+      "Mochi.Foot.CheckpointRead.hdr_eq",
+      "Mochi.Foot.CheckpointRead.fp_eq",
+      "Mochi.Foot.CheckpointRead.reply_eq",
+      "Mochi.Foot.CheckpointRead.source_eq",
+      "Mochi.Foot.DocMemo.source_eq",
+      "Mochi.Foot.FileAtRead.placed_eq",
+      "Mochi.Foot.FileAtRead.writerOps",
+      "Mochi.Foot.FileAtRead.reply_eq",
+      "Mochi.Foot.FileAtRead.answer_eq",
+      "Mochi.Foot.ForgeRead.acts_eq",
+      "Mochi.Remote.RdMachine.planForgeMapped_eq",
+      "Mochi.Foot.ForgeRead.answerIndexed_eq",
+      "Mochi.Foot.ForgeRead.findObject_eq",
+      "Mochi.Foot.ForgeRead.conflictsOutFast_eq",
+      "Mochi.Foot.ForgeRead.change_eq",
+      "Mochi.Foot.ForgeRead.source_eq",
+      "Mochi.Foot.ForgeRead.answerFrom_eq",
+      "Mochi.Foot.ForgeRead.answer_eq",
+      "Mochi.Foot.ForgeRead.actsCached_eq",
+      "Mochi.Foot.ForgeRead.answerFor_eq",
+      "Mochi.Foot.HeadDocs.docs_eq",
+      "Mochi.Foot.HeadDocs.uncached_eq",
+      "Mochi.Foot.HeadDocs.doc_eq",
+      "Mochi.Foot.OwnerGrouped.build_eq",
+      "Mochi.Foot.OwnerGrouped.ins_eq",
+      "Mochi.Foot.OwnerGrouped.landed_eq",
+      "Mochi.Foot.OwnerGrouped.add_eq",
+      "Mochi.Foot.OwnerLinear.searchIx_eq",
+      "Mochi.Foot.OwnerLinear.addKeys_get",
+      "Mochi.Foot.OwnerLinear.add_get",
+      "Mochi.Foot.OwnerLinear.blameIx_eq",
+      "Mochi.Foot.OwnerLinear.build_get_eq",
+      "Mochi.Foot.OwnerLinear.mem_ins",
+      "Mochi.Foot.OwnerLinear.build_get",
+      "Mochi.Foot.OwnerLinear.fold_get",
+      "Mochi.Foot.OwnerLinear.answerIx_eq",
+      "Mochi.Remote.RdMachine.planReadsMapped_eq",
+      "Mochi.Remote.RdMachine.planReadsCached_eq",
+      "Mochi.Foot.RowsRead.rowsObjects_eq",
+      "Mochi.Foot.RowsRead.index_eq",
+      "Mochi.Foot.RowsRead.rows_eq",
+      "Mochi.Foot.RowsRead.rowsSource_eq",
+      "Mochi.Foot.RowsRead.rowsSeeds_map_eq",
+      "Mochi.Foot.RowsRead.historiesFor_eq",
+      "Mochi.Foot.RowsRead.historyFor_eq",
+      "Mochi.Foot.SearchRead.lookupFiles_eq",
+      "Mochi.Foot.SearchRead.blameLines_eq",
+      "Mochi.Foot.SearchRead.blameResult_eq",
+      "Mochi.Foot.SearchRead.lookup_eq",
+      "Mochi.Foot.SearchRead.blame_eq",
+      "Mochi.Foot.SearchRead.acts_eq",
+      "Mochi.Foot.SpecialRead.reply_eq",
+      "Mochi.Foot.SpecialRead.histories_eq",
+      "Mochi.Foot.SpecialRead.histories_reply_eq",
+      "Mochi.Impl.Agent.FlatChains.OK.chains",
+      "Mochi.Impl.Agent.FlatChains.OK.caches",
+      "Mochi.Impl.Agent.lastRowChains_caches",
+      "Mochi.Impl.Agent.FlatChains.OK.base",
+      "Mochi.Impl.Agent.headCleanChains_chains",
+      "Mochi.Impl.Agent.badKeysChains_eq",
+      "Mochi.Impl.Agent.bootChainsStep_caches",
+      "Mochi.Impl.Agent.bootChainsStep_eq",
+      "Mochi.Impl.Agent.bootChainsStep_snapsHave",
+      "Mochi.Impl.Agent.badKeysChains_caches",
+      "Mochi.Impl.Agent.headCleanChains_ok",
+      "Mochi.Impl.Agent.lastRowChains_eq",
+      "Mochi.Impl.Agent.bootChainsLinear_eq",
+      "Mochi.Impl.Agent.loadRowsRanksSharedB_eq_chains",
+      "Mochi.Impl.Agent.chainMaps_empty_ok",
+      "Mochi.Impl.Agent.bootChainsGo_eq",
+      "Mochi.Impl.Agent.headCleanChains_caches",
+      "Mochi.Impl.Agent.chainMaps_lookup_ok",
+      "Mochi.Impl.Agent.headCleanChains_eq",
+      "Mochi.Impl.Agent.bootChainsStep_ok",
+      "Mochi.Impl.Agent.loadRowsChainsB_eq",
+      "Mochi.Impl.Agent.chainMaps_insert_ok",
+      "Mochi.Impl.Agent.loadRowsRanksAncB_eq_chains",
+      "Mochi.Impl.Agent.bootGrowthLinear_eq",
+      "Mochi.Impl.Agent.growthMaps_insert_ok",
+      "Mochi.Impl.Agent.FlatGrowth.OK.growth",
+      "Mochi.Impl.Agent.lastRowGrowth_eq",
+      "Mochi.Impl.Agent.FlatGrowth.OK.base",
+      "Mochi.Impl.Agent.FlatGrowth.OK.caches",
+      "Mochi.Impl.Agent.headCleanGrowth_ok",
+      "Mochi.Impl.Agent.loadRowsGrowthB_anc_eq",
+      "Mochi.Impl.Agent.loadRowsChainsAncB_eq_growth",
+      "Mochi.Impl.Agent.loadRowsAncB_eq_growth_direct",
+      "Mochi.Impl.Agent.growthMaps_lookup_ok",
+      "Mochi.Impl.Agent.loadRowsTreeB_eq_growth_direct",
+      "Mochi.Impl.Agent.growthMaps_empty_ok",
+      "Mochi.Impl.Agent.badKeysGrowth_caches",
+      "Mochi.Impl.Agent.lastRowGrowth_caches",
+      "Mochi.Impl.Agent.bootGrowthGo_eq",
+      "Mochi.Impl.Agent.bootGrowthStep_snapsHave",
+      "Mochi.Impl.Agent.badKeysGrowth_eq",
+      "Mochi.Impl.Agent.bootGrowthStep_eq",
+      "Mochi.Impl.Agent.loadRowsSharedB_eq_growth_direct",
+      "Mochi.Impl.Agent.loadRowsGrowthB_shared_eq",
+      "Mochi.Impl.Agent.bootGrowthStep_ok",
+      "Mochi.Impl.Agent.loadRowsGrowthB_eq",
+      "Mochi.Impl.Agent.headCleanGrowth_eq",
+      "Mochi.Impl.Agent.loadRowsChainsSharedB_eq_growth",
+      "Mochi.Impl.Agent.headCleanGrowth_growth",
+      "Mochi.Impl.Agent.bootGrowthStep_caches",
+      "Mochi.Impl.Agent.headCleanGrowth_caches",
+      "Mochi.Impl.Fast.FL.sameOrdArray_true",
+      "Mochi.Impl.Fast.FL.cleanCachedChains_ok",
+      "Mochi.Impl.Fast.FL.chainPick_eq",
+      "Mochi.Impl.Fast.FL.cleanRankChain_ok",
+      "Mochi.Impl.Fast.FL.liveForChain_eq",
+      "Mochi.Impl.Fast.FL.ChainMemo.OK.good",
+      "Mochi.Impl.Fast.FL.cleanRankChain_eq",
+      "Mochi.Impl.Fast.FL.chainFresh_ok",
+      "Mochi.Impl.Fast.FL.cleanCachedChains_eq",
+      "Mochi.Impl.Fast.FL.ChainMemo.OK.sorted",
+      "Mochi.Impl.Fast.FL.chainPick_fields",
+      "Mochi.Impl.Fast.FL.chainPick_ok",
+      "Mochi.Impl.Fast.FL.graphClasses_current",
+      "Mochi.Impl.Fast.FL.rankedPairs_sorted",
+      "Mochi.Impl.Fast.FL.chainF_inc",
+      "Mochi.Impl.Fast.FL.chainRanks_pairwise",
+      "Mochi.Impl.Fast.FL.reachStep_mono",
+      "Mochi.Impl.Fast.FL.segLoop_mono",
+      "Mochi.Impl.Fast.FL.segReachF_trans",
+      "Mochi.Impl.Fast.FL.reachList_mono",
+      "Mochi.Impl.Fast.FL.reachList_expand",
+      "Mochi.Impl.Fast.FL.ranksSub_eq",
+      "Mochi.Impl.Fast.FL.chainF_ranks",
+      "Mochi.Impl.Fast.FL.chainRange_eq",
+      "Mochi.Impl.Fast.FL.rankedPair_ge",
+      "Mochi.Impl.Fast.FL.chainF_thin",
+      "Mochi.Impl.Fast.FL.liveRanks_sorted",
+      "Mochi.Impl.Fast.FL.ranksSub_true",
+      "Mochi.Impl.Fast.FL.reachStep_grows",
+      "Mochi.Impl.Fast.FL.chainRanks_of_pairwise",
+      "Mochi.Impl.Fast.FL.chainRanks_thin",
+      "Mochi.Impl.Fast.FL.segLoop_add",
+      "Mochi.Impl.Fast.FL.reachList_sublist",
+      "Mochi.Impl.Fast.FL.reachStep_expand",
+      "Mochi.Impl.Fast.FL.incoming_mono",
+      "Mochi.Impl.Fast.FL.chainF_growth",
+      "Mochi.Impl.Fast.FL.step_dead_incl",
+      "Mochi.Impl.Fast.FL.cleanCachedGrowth_ok",
+      "Mochi.Impl.Fast.FL.filter_subset",
+      "Mochi.Impl.Fast.FL.deadFold_incl",
+      "Mochi.Impl.Fast.FL.DeadIncl.refl",
+      "Mochi.Impl.Fast.FL.cleanCachedGrowth_eq",
+      "Mochi.Impl.Fast.FL.cleanRankGrowth_eq",
+      "Mochi.Impl.Fast.FL.growthRead_fields",
+      "Mochi.Impl.Fast.FL.apply_dead_incl",
+      "Mochi.Impl.Fast.FL.alive_of_growth",
+      "Mochi.Impl.Fast.FL.killIns_dead_incl",
+      "Mochi.Impl.Fast.FL.addEdge_dead_incl",
+      "Mochi.Impl.Fast.FL.DeadIncl.trans",
+      "Mochi.Impl.Fast.FL.growthRead_ok",
+      "Mochi.Impl.Fast.FL.GrowthMemo.OK.good",
+      "Mochi.Impl.Fast.FL.deadGrows_sound",
+      "Mochi.Impl.Fast.FL.growthRead_eq",
+      "Mochi.Impl.Fast.FL.cleanRankGrowth_ok"
+    ],
+    "theorems": 9112,
+    "statements_changed": [],
+    "spec_defs_changed": [],
+    "spec_defs": 173,
+    "ok": true,
+    "meaning_exact": true,
+    "meaning_changed": [],
+    "approved_changed": []
+  }
+}

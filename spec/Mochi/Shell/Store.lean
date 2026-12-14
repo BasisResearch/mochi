@@ -201,6 +201,33 @@ def lockStore : IO (Option StoreLock) := do
 /-- Release the store lock. -/
 def unlockStore (l : StoreLock) : IO Unit := l.unlock
 
+/-! ## Telling that the lock we hold is still the store's lock
+
+`flock` is held on the open file, not on the name, so a `.mochi/lock` that
+another process removes (a leftover file looks stale, and removing it is the
+obvious thing to try) no longer excludes anyone: the next `mochi` creates a new
+file at the same name and locks that, and both processes then believe they hold
+the store. That is how two `mochi pull`s appended the same records to one clone
+and left it unloadable ("duplicate change 1175"); `docs/TCB.md` records the
+one-process assumption this breaks. The holder writes a mark into the file it
+locked, so before it writes to the store it can see that the file is gone or
+belongs to someone else. -/
+
+/-- The mark this process writes into the lock file it holds. -/
+def lockMark (l : StoreLock) : IO String := do
+  return s!"mochi-lock {l.fd} {← IO.monoNanosNow}\n"
+
+/-- Write the mark into the held lock file. Failure is not fatal: the mark is a
+detector, never a lock. -/
+def writeLockMark (mark : String) : IO Unit := do
+  try IO.FS.writeFile ((mochiDir : System.FilePath) / "lock") mark catch _ => pure ()
+
+/-- Is `.mochi/lock` still the file this process marked? `false` if it was
+removed, replaced, or marked by another process. -/
+def lockMarkIs (mark : String) : IO Bool := do
+  try return (← IO.FS.readFile ((mochiDir : System.FilePath) / "lock")) == mark
+  catch _ => return false
+
 /-- Take the lock on `.mochi/lock` if no other process holds it (`.ok none`
 when there is no store), without waiting; `.error ()` if another holds it. -/
 def tryLockStore : IO (Except Unit (Option StoreLock)) := do

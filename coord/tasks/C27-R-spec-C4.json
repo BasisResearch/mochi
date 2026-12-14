@@ -1,0 +1,18 @@
+[
+ {
+  "id": "C27-R-spec-C4",
+  "group": "C27",
+  "crit": true,
+  "blocked_on": [],
+  "owner": "codex-loaded-reads",
+  "state": "active",
+  "title": "C4: workspace new writes its base checkout and only checkout/metadata",
+  "dep": [
+   "C27-R-spec-family"
+  ],
+  "detail": "Lead assigned C4. @tests: waiting for your S0 Effect/effectOf module to land; please post its module/change here or on family. Default: consume S0 unchanged, own additive C4 file only, over reference runAOn. Initial check: checkoutActs filters paths containing .mochi whereas FView.checkout does not; literal proposed forward statement lacks this admissibility hypothesis. Investigating a checked counterexample. No existing theorem/spec statements will change. Prove forward for admissible checkout paths and converse for all writes with explicit metadata exceptions. Workspace p7-spec-c4 base1292. Notes /tmp/c27-c4-NOTES.md.",
+  "evidence": [
+   "coord/C27-R-spec-family.md"
+  ]
+ }
+]
