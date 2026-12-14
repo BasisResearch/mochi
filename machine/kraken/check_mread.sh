@@ -200,6 +200,86 @@ generic.update({
     'need_count_long_exec',
     'need_count_refines_exec',
 })
+generic.update({
+    'parser_scalar_existing',
+    'parser_extra_multiply',
+    'parser_extra_byte_sign_extend',
+    'parser_extra_word_sign_extend',
+    'parser_instruction_count',
+    'decimal_magic_quotient',
+    'decimal_next_bound',
+    'decimal_guard_iff',
+    'decimal_machine_high_shift',
+    'parser_ascii_guard',
+    'parser_ascii_msb',
+    'parser_ascii_signed_byte',
+    'parser_digit_complement',
+    'parser_ascii_subtract',
+    'parser_ascii_digit_signed',
+    'parser_fetch_multiply',
+    'parser_fetch_quotient_shift',
+    'parser_fetch_at_0',
+    'parser_fetch_at_3',
+    'parser_fetch_at_6',
+    'parser_fetch_at_8',
+    'parser_fetch_at_12',
+    'parser_fetch_at_24',
+    'parser_fetch_at_32',
+    'parser_fetch_at_35',
+    'parser_fetch_at_38',
+    'parser_fetch_at_41',
+    'parser_fetch_at_44',
+    'parser_fetch_at_47',
+    'parser_fetch_at_57',
+    'parser_fetch_at_62',
+    'parser_fetch_at_66',
+    'parser_fetch_at_70',
+    'parser_fetch_at_74',
+    'parser_fetch_at_77',
+    'parser_fetch_at_81',
+    'parser_fetch_at_84',
+    'parser_fetch_at_89',
+    'parser_fetch_at_91',
+    'parser_fetch_at_92',
+    'parser_fetch_at_95',
+    'parser_fetch_at_100',
+    'parser_fetch_at_10',
+    'parser_fetch_at_22',
+    'parser_fetch_at_60',
+    'parser_fetch_at_79',
+    'parser_fetch_at_87',
+    'parser_multiply_continue',
+    'parser_multiply_shift',
+    'parser_digit_prepare',
+    'parser_digit_limit',
+    'parser_zero_returns',
+    'parser_zero_frame_returns',
+    'parser_limit_reject',
+    'parser_times_five_address',
+    'parser_digit_sum_address',
+    'parser_decimal_word',
+    'parser_next_byte',
+    'parser_limit_continue',
+    'parser_digit_accept',
+    'parser_store_return',
+    'parser_character_prepare',
+    'parser_character_compare',
+    'parser_wrapped_ascii',
+    'parser_character_branch',
+    'parser_nonempty_entry',
+    'parser_frame_trans',
+    'parser_fold_le',
+    'parser_low_byte',
+    'parser_tail_boundary',
+    'parser_digits_loop',
+    'reader_parse_digits',
+    'parser_digit_reject',
+    'parser_nonzero_boundary',
+    'parser_failure_loop',
+    'decimalParse_some',
+    'reader_parse_failure',
+    'reader_parse_complete',
+})
 generic = {'Mochi.Machine.Mread.' + name for name in generic}
 generic.add('Mochi.Compat.string_trim_eq')
 artifact = {'Mochi.Machine.Mread.Artifact.' + name for name in REPORTS}
@@ -217,7 +297,7 @@ for path, expected in [(out / 'axioms.log', generic), (out / 'elf.log', artifact
     print(f'Reader standard-axiom audit passed ({len(reports)} reports in {path.name})')
 PY
 
-for invocation in 'word rd_u64.part.0.isra.0' 'cell cell.part.0' 'memcpy memcpy' 'memset memset' 'rows rows' 'need_count need_count'; do
+for invocation in 'word rd_u64.part.0.isra.0' 'cell cell.part.0' 'memcpy memcpy' 'memset memset' 'rows rows' 'need_count need_count' 'parse parse_u64.part.0'; do
   read -r stem symbol <<< "$invocation"
   python3 "$repo/tools/check_elf_symbol_bytes.py" "$out/mread.elf" "$symbol" \
     "$out/mread-$stem.bin" --objdump-json "$out/$stem.json"
@@ -232,7 +312,7 @@ out = Path(sys.argv[1])
 sys.path.insert(0, sys.argv[2])
 from kraken_elf_certificate import search_hints
 
-for stem in ['word', 'cell', 'memcpy', 'memset', 'rows', 'need_count']:
+for stem in ['word', 'cell', 'memcpy', 'memset', 'rows', 'need_count', 'parse']:
     changed = bytearray((out / f'mread-{stem}.bin').read_bytes())
     changed[-1] ^= 1
     (out / f'{stem}-changed.bin').write_bytes(changed)
@@ -329,6 +409,33 @@ for field, pc in [('branch-target', 34), ('word-target', 26), ('damage-target', 
     rows = json.loads(json.dumps(original))
     next(row for row in rows if row['pc'] == pc)['target'] += 1
     (out / f'need_count-{field}.json').write_text(json.dumps(rows) + '\n')
+original = json.loads((out / 'parse.json').read_text())
+for field, pc, before, after in [
+    ('input', 0, '%rdi', '%rsi'),
+    ('test', 8, '%al,%al', '%al,%cl'),
+    ('reciprocal', 12, '0xcccccccccccccccd', '0xcccccccccccccccc'),
+    ('byte-extension', 32, 'movsbl', 'movzbl'),
+    ('word-extension', 38, 'movslq', 'mov'),
+    ('multiply', 50, '%r8', '%r9'),
+    ('quotient-shift', 53, '$0x3', '$0x2'),
+    ('overflow-source', 57, '%rsi', '%rdi'),
+    ('times-five', 62, ',4)', ',2)'),
+    ('input-increment', 66, '$0x1', '$0x2'),
+    ('decimal-scale', 70, ',2)', ',4)'),
+    ('ascii-limit', 84, '$0x9', '$0x8'),
+    ('output', 92, '%r9', '%r8'),
+    ('success', 95, '$0x1', '$0x2'),
+]:
+    rows = json.loads(json.dumps(original))
+    row = next(row for row in rows if row['pc'] == pc)
+    if before not in row['text']:
+        raise SystemExit(f'decimal parser mutation missed {field}')
+    row['text'] = row['text'].replace(before, after)
+    (out / f'parse-{field}.json').write_text(json.dumps(rows) + '\n')
+for pc in [10, 22, 60, 79, 87]:
+    rows = json.loads(json.dumps(original))
+    next(row for row in rows if row['pc'] == pc)['target'] += 1
+    (out / f'parse-target-{pc}.json').write_text(json.dumps(rows) + '\n')
 image = bytearray((out / 'mread.elf').read_bytes())
 hints, _ = search_hints(image, {'memcpy'})
 image[hints['memcpy']['placement'][0] + 35] ^= 1
@@ -345,8 +452,12 @@ image = bytearray((out / 'mread.elf').read_bytes())
 hints, _ = search_hints(image, {'need_count'})
 image[hints['need_count']['placement'][0] + 35] ^= 1
 (out / 'mread-count-changed.elf').write_bytes(image)
+image = bytearray((out / 'mread.elf').read_bytes())
+hints, _ = search_hints(image, {'parse_u64.part.0'})
+image[hints['parse_u64.part.0']['placement'][0] + 52] ^= 1
+(out / 'mread-parse-changed.elf').write_bytes(image)
 PY
-for invocation in 'word rd_u64.part.0.isra.0' 'cell cell.part.0' 'memcpy memcpy' 'memset memset' 'rows rows' 'need_count need_count'; do
+for invocation in 'word rd_u64.part.0.isra.0' 'cell cell.part.0' 'memcpy memcpy' 'memset memset' 'rows rows' 'need_count need_count' 'parse parse_u64.part.0'; do
   read -r stem symbol <<< "$invocation"
   if python3 "$repo/tools/check_elf_symbol_bytes.py" "$out/mread.elf" "$symbol" \
       "$out/$stem-changed.bin" > "$out/negative-byte.log" 2>&1; then
@@ -396,6 +507,15 @@ for field in size-offset short-limit header-offset capacity-shift capacity-subtr
     exit 1
   fi
 done
+for field in input test reciprocal byte-extension word-extension multiply quotient-shift \
+    overflow-source times-five input-increment decimal-scale ascii-limit output success \
+    target-10 target-22 target-60 target-79 target-87; do
+  if nice "$lake" env lean --run CrossCheck.lean mread_parse \
+      "$out/parse-$field.json" > "$out/negative-parse.log" 2>&1; then
+    echo "changed reader decimal parser $field was accepted" >&2
+    exit 1
+  fi
+done
 python3 "$repo/tools/kraken_mread_certificate.py" "$out/mread-changed.elf" \
   "$out/ReaderMutantCertificate.lean"
 if nice "$lake" env lean "$out/ReaderMutantCertificate.lean" > "$out/negative-elf.log" 2>&1; then
@@ -418,6 +538,12 @@ python3 "$repo/tools/kraken_mread_certificate.py" "$out/mread-count-changed.elf"
   "$out/ReaderCountMutantCertificate.lean"
 if nice "$lake" env lean "$out/ReaderCountMutantCertificate.lean" > "$out/negative-count-elf.log" 2>&1; then
   echo 'changed whole-ELF reader count validation code was accepted' >&2
+  exit 1
+fi
+python3 "$repo/tools/kraken_mread_certificate.py" "$out/mread-parse-changed.elf" \
+  "$out/ReaderParseMutantCertificate.lean"
+if nice "$lake" env lean "$out/ReaderParseMutantCertificate.lean" > "$out/negative-parse-elf.log" 2>&1; then
+  echo 'changed whole-ELF reader decimal parser code was accepted' >&2
   exit 1
 fi
 echo 'Reader proofs, standard-axiom audits, ELF bytes, objdump ASTs and negative checks passed'

@@ -1,0 +1,312 @@
+{
+  "baseline_landing": 1012,
+  "gated_base": 1015,
+  "before_parent_peak_kB": 994636,
+  "after_parent_peak_kB": 960972,
+  "after_parent_peak_bytes": 984035328,
+  "saved_kB": 33664,
+  "differential": {
+    "checks": 3850,
+    "mismatches": 0,
+    "differences": [],
+    "raw_checks": {
+      "checks": 3845,
+      "mismatches": 2,
+      "differences": [
+        "workspace/bench/.mochi/status-basis",
+        "workspace/after/.mochi/status-basis"
+      ]
+    },
+    "metadata_rule": "Decode only initial length-prefixed URL, verify against actual server port, compare every remaining encoded byte.",
+    "metadata": [
+      {
+        "workspace": "bench",
+        "file": "status-basis",
+        "endpoint_binding_valid": true,
+        "remaining_encoded_bytes_identical": true,
+        "remaining_bytes": 31330008
+      },
+      {
+        "workspace": "bench",
+        "file": "status-tip",
+        "endpoint_binding_valid": true,
+        "remaining_encoded_bytes_identical": true,
+        "remaining_bytes": 56037
+      },
+      {
+        "workspace": "after",
+        "file": "status-basis",
+        "endpoint_binding_valid": true,
+        "remaining_encoded_bytes_identical": true,
+        "remaining_bytes": 31330098
+      },
+      {
+        "workspace": "after",
+        "file": "status-tip",
+        "both_absent": true
+      }
+    ]
+  },
+  "method": "Same immutable Cove16894 copied; same11request pattern/currentclient/f782legacyclient/hot/planpool1; fresh mapped boot; quiet requests. New mapped candidate compared functionally to completed loaded reference. Loaded timing reference comes from earlier binary; no new same-binary speed acceptance claim.",
+  "rows": [
+    {
+      "request": "workspace-new current",
+      "loaded_reference_s": 8.33,
+      "mapped_before_s": 6.92,
+      "mapped_after_s": 5.104
+    },
+    {
+      "request": "status legacy",
+      "loaded_reference_s": 4.339,
+      "mapped_before_s": 7.945,
+      "mapped_after_s": 6.819
+    },
+    {
+      "request": "status compact",
+      "loaded_reference_s": 0.08,
+      "mapped_before_s": 0.316,
+      "mapped_after_s": 0.067
+    },
+    {
+      "request": "README land current",
+      "loaded_reference_s": 15.431,
+      "mapped_before_s": 13.336,
+      "mapped_after_s": 10.576
+    },
+    {
+      "request": "post-first-land status legacy",
+      "loaded_reference_s": 5.914,
+      "mapped_before_s": 7.948,
+      "mapped_after_s": 6.548
+    },
+    {
+      "request": "post-first-land status compact",
+      "loaded_reference_s": 3.698,
+      "mapped_before_s": 0.797,
+      "mapped_after_s": 0.581
+    },
+    {
+      "request": "second README land legacy",
+      "loaded_reference_s": 15.651,
+      "mapped_before_s": 15.368,
+      "mapped_after_s": 12.42
+    },
+    {
+      "request": "post-second-land status legacy",
+      "loaded_reference_s": 5.704,
+      "mapped_before_s": 10.294,
+      "mapped_after_s": 8.013
+    },
+    {
+      "request": "post-second-land status compact",
+      "loaded_reference_s": 2.85,
+      "mapped_before_s": 2.162,
+      "mapped_after_s": 0.569
+    },
+    {
+      "request": "workspace-new current after both",
+      "loaded_reference_s": 7.82,
+      "mapped_before_s": 5.578,
+      "mapped_after_s": 5.488
+    },
+    {
+      "request": "workspace-new legacy after both",
+      "loaded_reference_s": 6.429,
+      "mapped_before_s": 5.077,
+      "mapped_after_s": 5.018
+    }
+  ],
+  "policy": "loaded default remains; gates owns remaining legacy status gap",
+  "proofs": [
+    "Mochi.Foot.BasisSharing.keep_eq",
+    "Mochi.Foot.BasisSharing.bounded_eq",
+    "Mochi.Foot.BasisSharing.shareCache_eq",
+    "Mochi.Foot.BasisSharing.shareBasis_eq",
+    "Mochi.Foot.BasisSharing.candidates_eq"
+  ],
+  "assumptions": "All five new cache equality theorems are unconditional, standard axioms only. Complete daemon retains existing successful-load, invariant, reader/cache/table agreement and I/O binding contracts; no new cache or hash assumption.",
+  "gates": {
+    "native_jobs": 1251,
+    "source_modules": 685,
+    "old_theorems": 8345,
+    "spec_defs": 173,
+    "statements_changed": [],
+    "spec_defs_changed": [],
+    "meaning_exact": true,
+    "standard_axiom_checks": 120,
+    "text": "no_sorry_text: 0 found",
+    "tcb": "ok: 79 entries, 97 files",
+    "integrations": [
+      {
+        "mode": "default-hot",
+        "test": "remote",
+        "exit": 0,
+        "seconds": 7.957
+      },
+      {
+        "mode": "default-hot",
+        "test": "retry",
+        "exit": 0,
+        "seconds": 0.701
+      },
+      {
+        "mode": "default-hot",
+        "test": "crash60",
+        "exit": 0,
+        "seconds": 8.334
+      },
+      {
+        "mode": "default-hot",
+        "test": "limits",
+        "exit": 0,
+        "seconds": 18.475
+      },
+      {
+        "mode": "footprint-hot",
+        "test": "remote",
+        "exit": 0,
+        "seconds": 96.925
+      },
+      {
+        "mode": "footprint-hot",
+        "test": "retry",
+        "exit": 0,
+        "seconds": 0.723
+      },
+      {
+        "mode": "footprint-hot",
+        "test": "crash60",
+        "exit": 0,
+        "seconds": 8.133
+      },
+      {
+        "mode": "footprint-hot",
+        "test": "limits",
+        "exit": 0,
+        "seconds": 88.07
+      }
+    ],
+    "refresh_comparisons": 36,
+    "typed_comparisons": 24,
+    "mismatches": 0,
+    "receipt_sha256": {
+      "statements.log": "5e3dcf2cbf0ab51331cde50e8179d5bd59357c5448eac8c77e2c5849b9cd7912",
+      "axioms.log": "97383575b41a41a3ffaef684f31b6945be55eb2f513ed74cc57efe1d0cc194c9",
+      "added-axioms.log": "9bb8e7b34330c8268db1cfc9b0f0d9b36323871032f47dc804d4058cc7aca294",
+      "text.log": "342547f09c592a543d8be76be812ae90d15f5f6d3f2a7e876a2868ce48a3c734",
+      "tcb.log": "113bc69709857de23776201bf0d6870d236e4d2d333d27b30556d142b94927fe",
+      "gated-source.json": "3b464a8a63c9ad5fd7e23bb8eae50ae6b98e502315d9ad23ac48c618892a7169",
+      "refresh-runtime.log": "6fca1965246ceb9edf2c29cad4ebdca7d305f47a63bd3472fb26811a66d30bb5",
+      "typed-runtime.log": "91d48ab2c4a1a8f7e3d7e401e82daecdb9e1ef9c316eb342e176c9b523f0074c"
+    }
+  },
+  "unselected_one_basis_experiment": {
+    "peak_kB": 985032,
+    "canonical_checks": 3850,
+    "mismatches": 0,
+    "selected": false
+  },
+  "memory_run_binary_sha256": {
+    "mochi": "afd4a747ff3e2febbb97f3b8af8a5b95f303e893254bef13aebc103564547166",
+    "mochid": "bed5891b1e396c928dd488daf6a983312da4ad2524e9648122621bf6ec153509"
+  },
+  "final_merge": {
+    "base": 1018,
+    "binary_sha256": {
+      "mochi": "afd4a747ff3e2febbb97f3b8af8a5b95f303e893254bef13aebc103564547166",
+      "mochid": "33a9da4d4e74fda533f3c262c4942ae4faba77531f6398bc948f97549122e937"
+    },
+    "native_jobs": 1253,
+    "source_modules": 686,
+    "old_theorems": 8345,
+    "spec_defs": 173,
+    "added_theorems": [
+      "Mochi.Impl.Agent.SpanRanks.spanPrep_eq_ranks",
+      "Mochi.Impl.Agent.SpanRanks.forward_eq",
+      "Mochi.Impl.Agent.SpanRanks.withTable_eq",
+      "Mochi.Impl.Agent.SpanRanks.fwd_eq",
+      "Mochi.Impl.Agent.SpanRanks.prep_eq",
+      "Mochi.Impl.Agent.SpanRanks.use_eq",
+      "Mochi.Impl.Agent.SpanRanks.positions_get",
+      "Mochi.Impl.Agent.SpanRanks.numbered_lookup",
+      "Mochi.Impl.Agent.SpanRanks.spanWith_eq_ranks",
+      "Mochi.Impl.Agent.SpanRanks.inside_eq",
+      "Mochi.Impl.Agent.SpanRanks.idxOf?_eq",
+      "Mochi.Foot.BasisSharing.keep_eq",
+      "Mochi.Foot.BasisSharing.bounded_eq",
+      "Mochi.Foot.BasisSharing.shareCache_eq",
+      "Mochi.Foot.BasisSharing.shareBasis_eq",
+      "Mochi.Foot.BasisSharing.candidates_eq"
+    ],
+    "standard_axiom_checks": 131,
+    "all_added_standard": true,
+    "meaning_exact": true,
+    "own_cache_and_daemon_sources_identical_to_memory_run": true,
+    "peer_changes": "Hot.ResolveOwn/SpanRanks and diagnostic LandCost; all merged gates pass",
+    "integrations": [
+      {
+        "mode": "default-hot",
+        "test": "remote",
+        "exit": 0,
+        "seconds": 7.773
+      },
+      {
+        "mode": "default-hot",
+        "test": "retry",
+        "exit": 0,
+        "seconds": 0.815
+      },
+      {
+        "mode": "default-hot",
+        "test": "crash60",
+        "exit": 0,
+        "seconds": 9.337
+      },
+      {
+        "mode": "default-hot",
+        "test": "limits",
+        "exit": 0,
+        "seconds": 20.218
+      },
+      {
+        "mode": "footprint-hot",
+        "test": "remote",
+        "exit": 0,
+        "seconds": 98.504
+      },
+      {
+        "mode": "footprint-hot",
+        "test": "retry",
+        "exit": 0,
+        "seconds": 1.779
+      },
+      {
+        "mode": "footprint-hot",
+        "test": "crash60",
+        "exit": 0,
+        "seconds": 13.096
+      },
+      {
+        "mode": "footprint-hot",
+        "test": "limits",
+        "exit": 0,
+        "seconds": 68.629
+      }
+    ],
+    "refresh_comparisons": 36,
+    "typed_comparisons": 24,
+    "mismatches": 0,
+    "text": "no_sorry_text: 0 found",
+    "tcb": "ok: 79 entries, 97 files",
+    "receipt_sha256": {
+      "statements.log": "a962a6e2fb4b2c56a5c54096ffea5c6675f7d17101f35cc857c3fca812e9327b",
+      "axioms.log": "97383575b41a41a3ffaef684f31b6945be55eb2f513ed74cc57efe1d0cc194c9",
+      "added-axioms.log": "e9c1764e13f18bbef762151869cef7ceefaae71ddeda2d5b1fdd0baf8392bc9c",
+      "text.log": "342547f09c592a543d8be76be812ae90d15f5f6d3f2a7e876a2868ce48a3c734",
+      "tcb.log": "113bc69709857de23776201bf0d6870d236e4d2d333d27b30556d142b94927fe",
+      "gated-source.json": "f4e4584cb1204a6a767e52a95289bb50f09dd4c105e8b7893d33d7c8fb82bbb8",
+      "refresh-runtime.log": "6fca1965246ceb9edf2c29cad4ebdca7d305f47a63bd3472fb26811a66d30bb5",
+      "typed-runtime.log": "91d48ab2c4a1a8f7e3d7e401e82daecdb9e1ef9c316eb342e176c9b523f0074c"
+    }
+  }
+}

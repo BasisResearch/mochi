@@ -110,6 +110,7 @@ machine/kraken/MochiMread/FillDecode.lean
 machine/kraken/MochiMread/FillScalar.lean
 machine/kraken/MochiMread/ReaderDivide.lean
 machine/kraken/MochiMread/ReaderEngine.lean
+machine/kraken/MochiMread/ParseCode.lean
 vendor/kraken/Kraken/X64/Syntax.lean
 vendor/kraken/Kraken/X64/Semantics.lean
 vendor/kraken/Kraken/X64/OmniSemantics.lean
@@ -2234,10 +2235,23 @@ memory. Intel documents the broadcast and upper-register behavior.
 [Intel instruction extensions](https://www.intel.com/content/dam/develop/external/us/en/documents/319433-024-697869.pdf#page=157),
 [Intel instruction reference](https://cdrdv2-public.intel.com/789581/325383-sdm-vol-2abcd.pdf#page=2195)
 
+`machine/kraken/MochiMread/ParseCode.lean` decodes the four additional
+scalar forms emitted by `parse_u64.part.0`, using the pinned Kraken TEST,
+unsigned MUL and signed-extension effects. Every instruction is fetched
+from RAM. The complete 101-byte helper is proved for every nonempty,
+NUL-terminated byte sequence. Its guarded natural-number fold accepts
+ASCII digits whose value fits in 64 bits, writes the exact word and returns
+one. Invalid characters and overflow return zero with unchanged RAM.
+All paths preserve the System V caller frame within `19*n+10` instructions.
+The proof includes the emitted high-half multiply and shift implementing
+division by ten. Readable stable input and return memory, writable output,
+code/output separation and instruction-model fidelity remain explicit.
+The C callers' empty-input guards and command integration remain pending.
+
 The normal Kraken gate compiles the documented raw-syscall static build,
 quotes its whole ELF into Lean, checks symbol placements and bytes, and proves
 loaded-memory completion, safety and result witnesses for those paths.
-It requires 333 standard-axiom library reports and 83 ELF reports, plus independent
+It requires 411 standard-axiom library reports and 92 ELF reports, plus independent
 objdump checks and byte, operand and branch-condition rejection checks. The
 copy and fill checks also reject altered branch targets and whole-ELF bytes.
 The fill checks independently parse all 55 scalar and vector instructions and
@@ -2247,7 +2261,10 @@ The rows checks also reject altered divisors, operand widths, capacity
 arithmetic, header offsets, branch and linked CALL targets, and a whole-ELF
 DIV operand. Count validation independently checks all twelve scalar instructions,
 rejects thirty alternate branch conditions, nine changed operands or targets,
-and a changed whole-ELF branch byte. Caller overflow checks, command algorithms, error-handler effects,
+and a changed whole-ELF branch byte. Decimal parsing checks all 32
+instruction boundaries, rejects 76 alternate branch conditions, nineteen
+changed operands or targets, and a changed whole-ELF MUL operand.
+Caller cell-index overflow checks, command algorithms, error-handler effects,
 system calls and inflate remain pending. `tools/mread/mread.c` stays in the TCB.
 
 ## Test drivers (not shipped)

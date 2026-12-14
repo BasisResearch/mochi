@@ -43,6 +43,9 @@ REPORTS += ["cell_reader_refines_loaded", "cell_reader_safe_loaded", "cell_reade
 REPORTS += ["need_count_placement", "need_count_code", "need_count_loads", "need_count_helper_target",
             "need_count_refines_loaded", "need_count_safe_loaded", "need_count_witness_loaded",
             "need_count_reject_symbol", "need_count_reject_load", "need_count_reject_byte"]
+REPORTS += [f"parse_{suffix}" for suffix in
+            ("placement", "code", "loads", "complete_loaded", "safe_loaded",
+             "witness_loaded", "reject_symbol", "reject_load", "reject_byte")]
 
 
 def execution_lines(names, parameters, arguments, post, steps, base, body):
@@ -544,6 +547,75 @@ def need_count_certificate_lines(hints, program_count, data):
     return lines
 
 
+def parse_certificate_lines(hint, program_count, data):
+    placement = hint["placement"]
+    offset, address, length, _, text_offset, text_address, text_size, *_ = placement
+    if length != 101:
+        raise SystemExit("reader decimal parser length differs")
+    name = str(list(b"parse_u64.part.0"))
+    record = "⟨" + ",".join(map(str, placement)) + "⟩"
+    indexes = f"{hint['symtab']} {hint['symbol']} {hint['load']}"
+    base = f"(Int64.ofNat (bias+{address}))"
+    lines = [
+        f"theorem parse_placement : locateSymbol image {name} {indexes}=some {record} := by decide",
+        f"theorem parse_code : image.slice {offset} 101=readerParseBytes := by decide",
+        "theorem parse_loads (bias : Nat) (env : DataMem) : ∃ mem,",
+        f"    TextLoaded image {text_offset} {text_address} {text_size} bias mem ∧",
+        f"    BytesAt mem (BitVec.ofNat 64 (bias+{address})) readerParseBytes := by",
+        f"  have loaded := symbol_loads image {name} {indexes} {record} bias env parse_placement",
+        "  simpa only [parse_code] using loaded",
+    ]
+    parameters = [
+        "    (owned : BitVec 64 → Prop) (bias : Nat) (d : MachineData) (stop : Int64)",
+        "    (bytes : List UInt8) (old : Int)",
+        f"    (text : TextLoaded image {text_offset} {text_address} {text_size} bias d.dmem)",
+        f"    (codeOwned : ∀ index, index < readerParseBytes.length → owned ({base}.toBitVec+BitVec.ofNat 64 index))",
+        "    (stackOwned : ∀ index, index < 8 → owned (d.regs.rsp.toBitVec+BitVec.ofNat 64 index))",
+        "    (disjoint : ∀ address, owned address → ∀ index, index < 8 →",
+        "      address ≠ d.regs.rsi.toBitVec+BitVec.ofNat 64 index)",
+        f"    (outside : ∀ index : Nat, index < 101 → {base}+.ofNat index ≠ stop)",
+        "    (readable : ∀ index, index ≤ bytes.length → Mem.loadInt d.dmem",
+        "      (d.regs.rdi.toBitVec+BitVec.ofNat 64 index) 1=some ((bytes[index]?.getD 0).toNat : Int))",
+        "    (nonempty : bytes ≠ [])",
+        "    (nonzero : ∀ byte, byte ∈ bytes → byte ≠ 0)",
+        "    (writable : Mem.loadInt d.dmem d.regs.rsi.toBitVec 8=some old)",
+        "    (returnWord : Mem.loadInt d.dmem d.regs.rsp.toBitVec 8=some stop.toInt)",
+    ]
+    arguments = ("owned bias d stop bytes old text codeOwned stackOwned disjoint "
+                 "outside readable nonempty nonzero writable returnWord")
+    post = "(DecimalResult d (decimalParse 0 bytes))"
+    steps = "(19*bytes.length+10)"
+    state = f"⟨d,{base}⟩"
+    lines += [
+        "theorem parse_complete_loaded", *parameters,
+        f"    : returnsWith fetchParserScalar stop {post} {steps} {state} := by",
+        f"  have loaded := symbol_prefix_loaded image {name} {indexes} {record} bias 101",
+        "    d.dmem parse_placement text (by decide)",
+        f"  have code : BytesAt d.dmem {base}.toBitVec readerParseBytes := by",
+        "    simpa only [Int64.toBitVec_ofNat',parse_code] using loaded",
+        f"  exact reader_parse_complete owned d {base} stop bytes old code codeOwned stackOwned disjoint",
+        "    outside readable nonempty nonzero writable returnWord",
+        "theorem parse_safe_loaded", *parameters,
+        f"    : ∀ count, safeForWith (stepWith fetchParserScalar) stop count {state} := by",
+        f"  apply runsWith_safeFor (stepWith fetchParserScalar) stop {post} {steps} {state}",
+        "  rw [runsWith_base]",
+        f"  exact parse_complete_loaded {arguments}",
+        "theorem parse_witness_loaded", *parameters,
+        f"    : ∃ final, final.pc=stop ∧ {post} final := by",
+        f"  apply runsWith_witness (stepWith fetchParserScalar) stop {post} {steps} {state}",
+        "  rw [runsWith_base]",
+        f"  exact parse_complete_loaded {arguments}",
+    ]
+    changed = list(data[offset:offset + length])
+    changed[-1] ^= 1
+    lines += [
+        f"theorem parse_reject_symbol : locateSymbol image {name} {hint['symtab']} 0 {hint['load']}=none := by decide",
+        f"theorem parse_reject_load : locateSymbol image {name} {hint['symtab']} {hint['symbol']} {program_count}=none := by decide",
+        f"theorem parse_reject_byte : image.slice {offset} 101 ≠ {changed} := by decide",
+    ]
+    return lines
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("elf", type=Path)
@@ -551,7 +623,8 @@ def main():
     args = parser.parse_args()
     image = args.elf.resolve()
     data = image.read_bytes()
-    symbols = [symbol for symbol, _, _ in SYMBOLS.values()] + ["memcpy", "memset", "rows", "need_count"]
+    symbols = [symbol for symbol, _, _ in SYMBOLS.values()] + [
+        "memcpy", "memset", "rows", "need_count", "parse_u64.part.0"]
     hints, program_count = search_hints(data, symbols)
     lines = [
         "import MochiMread", "import MochiMmap.ElfText", "import MochiMmap.Safety", "",
@@ -570,6 +643,7 @@ def main():
     lines += memset_certificate_lines(hints["memset"], program_count, data)
     lines += rows_certificate_lines(hints, program_count, data)
     lines += need_count_certificate_lines(hints, program_count, data)
+    lines += parse_certificate_lines(hints["parse_u64.part.0"], program_count, data)
     lines += ["end Mochi.Machine.Mread.Artifact", ""]
     lines += ["#print axioms Mochi.Machine.Mread.Artifact." + name for name in REPORTS]
     args.output.write_text("\n".join(lines) + "\n")

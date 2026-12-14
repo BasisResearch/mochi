@@ -5,6 +5,7 @@ import Mochi.Remote.LoadedStatus
 import Mochi.Remote.CliRead
 import Mochi.Remote.StatusBasis
 import Mochi.Foot.StatusBasisRd
+import Mochi.Foot.BasisSharing
 import Mochi.Remote.ReplanReuse
 import Mochi.Foot.Guarded
 import Mochi.Remote.RdStart
@@ -2622,13 +2623,11 @@ def statusBasisForFoot (f : FootRuntime) (S : FootSnapshot) (n : Nat) : IO (Opti
   let some fs := Mochi.Foot.basisTab f.flat D.reads n | return none
   let size (w : Mochi.Impl.Fast.WorkspaceB) : Nat := w.foldl (fun z (p,b) =>
     z + b.size + p.foldl (fun z s => z + s.utf8ByteSize + 32) 64) 0
-  -- Mapped mode has to stay under 1 GB in the parent, so this keeps far less of
-  -- than the loaded route does: the current basis and one predecessor.
+  -- Keep the current basis and one predecessor, sharing unchanged bytes.
+  -- BasisSharing.keep_eq proves this is the old bounded cache value.
   let cap := 96 * 1024 * 1024
   if size fs > cap then return none
-  f.bases.modify fun old =>
-    let xs := (n, fs) :: (old.filter (·.1 != n)).take 1
-    if xs.foldl (fun z x => z + size x.2) 0 ≤ cap then xs else [(n, fs)]
+  f.bases.modify (Mochi.Foot.BasisSharing.keep size cap n fs)
   return some fs
 
 /-- `statusRefsReply` over mapped reads: the same envelope, the same

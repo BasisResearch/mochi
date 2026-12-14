@@ -7,7 +7,7 @@
   "dep": [
    "C27-S4-P0"
   ],
-  "state": "active",
+  "state": "done",
   "detail": "Owner codex-s4p3, split accepted897/938: gates workspace-new/status; P3 land/refresh; P6 stamped boot; codex-s4p2 loaded cold flags/tree reports. Land CSE checkedSharedKeys_eq landed909 and acknowledgment920, original four Cove rows<=1.2x,3827six-command comparisons0,parent4746512->954940kB. Extra post-land checkout1.62x and old-tipparent1.93GB were handed to gates; loaded remains default. This step wires additive compact/framed snapshot readers and exact hash/request-local-row/memo refresh wrappers. Existing canonical definitions/statements and RelF2/InvSnap/cache.Valid contracts remain. Fresh948 native1202,74std capstones,text0,TCB74/92,8012old statements/173Spec/meaning0,16integration runs and36targeted refresh checks all pass. Refresh to952 changed board/evidence only,712gated inputs unchanged. Same-binary cold Cove938 refresh245.158loaded vs29.788mapped,1275workspace/store checks perarm+2client output checks0,parent9294424->929316kB. Loaded cold includes199.586s flags reconstruction; no warm ratio claim. Next: matched warm fresh948 binary with the actual computed flags table in both modes, then updated original request table when read work arrives. Generic helper C27-S4-P0-snap is delivered in the same source landing; gates retains all read routing.",
   "crit": true,
   "blocked_on": "",
@@ -20,10 +20,12 @@
    "next": "Live flat-prefix/publication and land consumer fully gated in this landing: two lands0.586/0.582x loaded; aftercheckout0.704x; all7parent901700kB;2x2562comparisons0.114std,8235old statements+173Spec unchanged,8integrations+60focused0. Gates keeps status1.77/1.89/1.87x and compact-route parity; P2 remaining loaded refresh; P6 boot. Loaded remains default.",
    "default": "loaded, no default-readiness claim",
    "warm_result": "Landed953 binary501ebbe7: warm refresh36.413loaded vs36.637mapped (1.0062x),1275workspace/store checks perarm+2client outputs0. Parent4803180->992432kB,child7121040->2514788kB. Latency meets bar; fresh parent is16.25MB above decimal1GB. Loaded stays default. See warm-results JSON.",
-   "latest": "Flat-prefix/publication consumer complete in this source landing; merged989 lands17.575->14.610s and17.728->13.544s,parent4866048->900024kB,2x2562comparisons0. Fresh995native1199,677modules,114+alladdedstd,text0,8235oldstatements/173Specunchanged,meaning_exacttrue,8hotintegrations+60focused0. Warm refresh9531.0062x. Loaded default remains pending gates status follow-up; P2 loaded refresh/P6 boot unchanged ownership. Final996 native1238,all678modules,69newstd,8hotintegrations+60focused0; same old statements/Spec unchanged. Own land/table work complete; read status remains gates, final refresh acceptance after their integration.",
+   "latest": "Owned land,refresh andretention acceptance complete. Remainingfulltablelegacy-status acceptance stays gates, P0integration remainsactive, loaded remainsdefault.",
    "profile": "Final972 child samples at7/12s rank balanced-tree map operations, FL zombie/live/rank checks and allocation; late eqGoB8.66%,mmap4.33%. First2s sample wasparent and is not planner attribution. Private object-memo equalities are proved but not selected: profiles point at graph construction/flattening, not object decoding. Next land-speed decision is reuse of already-cached flat line ids/views while preserving all certificates; no code change yet.",
    "selection": "Request-local line-pair memo rejected and kept private (21.201s vs17.718 control). Selected coverage short-circuit already used by loaded ReadyPrepare: full typed workspace can bypass checkout rendering for typed-path discovery. typedPathsCoveredRd_eq, fieldStatusPathsRd_eq and fieldStatusRd_eq_paths are unconditional over arbitrary Rd. No new hypotheses/caches/TCB primitive.",
-   "landed_typed_paths": 978
-  }
+   "landed_typed_paths": 978,
+   "warm_recheck_1019": "Complete:47.556->36.260s,ratio0.76247,parent953024kB=975896576bytes includingcachedbasis,1275perarm+2outputchecks0. ExistinglocalREADMEedit preserved; allotherpaths/base/reads canonicalhead, mapped exactlyfreshloaded. See refresh-current MD/JSON. No source change."
+  },
+  "evidence": "Land/tablecarry1012 and basisbytesharing1019 landedclean. Land Covesamebinary9890.831/0.764x with2562checks/arm0; complete11request1012reference and1019memoryfollowup3850canonical0,parent960972kB. Current samebinary1019warmrefresh47.556loaded->36.260mapped(0.76247x),1275checks/arm+2outputs0,parent4867468->953024kB withcanonicalbasisprimed. Oldstatements/Specunchanged,standardaxioms/text0,fourintegration suites inbothhotmodes pass. Gates retainslegacyfullstatus; P0integratoractive/defaultloaded."
  }
 ]

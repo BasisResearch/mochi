@@ -50,6 +50,7 @@ import MochiMread.Bytes
 import MochiMread.MemcpyCode
 import MochiMread.FillScalar
 import MochiMread.ReaderEngine
+import MochiMread.ParseCode
 import MochiMread.NeedCountCode
 open Lean Mochi.Machine.Mmap Encoding
 
@@ -360,6 +361,20 @@ def checkReaderRows (bytes : List UInt8) (rows : Array Row) : Except String Nat 
               mutants := mutants+1
   return mutants
 
+def checkParserRows (bytes : List UInt8) (rows : Array Row) : Except String Nat := do
+  let some listing := Mochi.Machine.Mread.scanParser bytes.length 0 bytes | throw "parser decoder rejected bytes"
+  unless rows.size == listing.length do throw "parser instruction count differs"
+  let mut mutants := 0
+  for (item,row) in listing.zip rows.toList do
+    compareOne item row
+    if let .branch condition target := item.2.kind then
+      for cc in [CondCode.o, .no, .c, .nc, .z, .nz, .be, .a, .s, .ns, .p, .np, .l, .ge, .le, .g] do
+        if condition != some cc then
+          if (compareOne (item.1,{item.2 with kind := .branch (some cc) target}) row).isOk then
+            throw "missed parser branch-condition mutant"
+          mutants := mutants+1
+  return mutants
+
 def main (args : List String) : IO Unit := do
   let (symbol, path, tailDump) ← match args with
     | [symbol, path] => pure (symbol, path, none)
@@ -401,6 +416,7 @@ def main (args : List String) : IO Unit := do
     | "mread_memcpy" => pure Mochi.Machine.Mread.readerMemcpyBytes
     | "mread_memset" => pure Mochi.Machine.Mread.readerMemsetBytes
     | "mread_need_count" => pure Mochi.Machine.Mread.readerNeedCountBytes
+    | "mread_parse" => pure Mochi.Machine.Mread.readerParseBytes
     | "mread_rows" => pure Mochi.Machine.Mread.readerRowsBytes
     | "error_path" => pure errorPathBytes
     | "no_memory_args" => pure noMemoryArgsBytes
@@ -573,6 +589,10 @@ def main (args : List String) : IO Unit := do
         pure bytes
     | _ => throw (IO.userError s!"unknown symbol {symbol}")
   let rows : Array Row ← IO.ofExcept <| fromJson? (← IO.ofExcept <| Json.parse (← IO.FS.readFile path))
+  if symbol == "mread_parse" then
+    let mutants ← IO.ofExcept (checkParserRows bytes rows)
+    IO.println s!"{symbol}: {rows.size} objdump boundaries, ASTs and branch targets agree; {mutants} changed branch conditions rejected"
+    return
   if symbol == "mread_rows" || symbol == "mread_need_count" then
     let mutants ← IO.ofExcept (checkReaderRows bytes rows)
     IO.println s!"{symbol}: {rows.size} objdump boundaries, instruction ASTs, and branch targets agree; {mutants} changed branch conditions rejected"

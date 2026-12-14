@@ -1,0 +1,56 @@
+{
+  "source": {
+    "source_landing": 1019,
+    "gated_at": 1018,
+    "binary_sha256": {
+      "mochi": "afd4a747ff3e2febbb97f3b8af8a5b95f303e893254bef13aebc103564547166",
+      "mochid": "33a9da4d4e74fda533f3c262c4942ae4faba77531f6398bc948f97549122e937"
+    },
+    "seed": "completed953warmfixture16895, immutableobjects/log and47bytecomputedflagstable, no synthesized flags",
+    "seed_sha256": {
+      ".mochi/objects": "21208a77124c8bf72839ff9c9a8c918d83d863bc8b352ed89a73581245821c55",
+      ".mochi/log": "c408712e744090d560e65d58841372602d414d276bd103355244360361f9ccf8",
+      ".mochi-flags": "31e18e896283c5e2488931b41753d81625c504bd8ffe2a91a2b9955295501746"
+    },
+    "workspace": "original16894userfixture copied; oldf782 refresh; currentclient primes canonicalheadbasis before refresh so RSS includesbasis",
+    "scope": "samebinary/hot/planpool1,serialglobalCove lock; boot separate fromtimedrefresh",
+    "local_readme_edit": {
+      "path": "README.md",
+      "preserved": true,
+      "initial_sha256": "a0979d134b8a1f0f8ac86cae600784573f456094aade26a96236d582e6fa0208",
+      "canonical_head_sha256": "d5972451eec1fbb11bf081da79932b4cf48080b6888f296b287f0fd8f9b0acda"
+    },
+    "expected_result": "canonicalhead except preservedlocalREADMEedit; mapped compared directlytofreshloadedrefresh"
+  },
+  "loaded": {
+    "boot_seconds": 701.926,
+    "prime_seconds": 8.769,
+    "seconds": 47.556,
+    "exit": 0,
+    "complete": true,
+    "profiled_diagnostic": false,
+    "profiles": [],
+    "parent_peak_kB": 4867468,
+    "child_peak_kB": 7160852
+  },
+  "mapped": {
+    "boot_seconds": 106.939,
+    "prime_seconds": 3.819,
+    "seconds": 36.26,
+    "exit": 0,
+    "complete": true,
+    "profiled_diagnostic": false,
+    "profiles": [],
+    "parent_peak_kB": 953024,
+    "child_peak_kB": 2494576
+  },
+  "ratio": 0.76247,
+  "canonical_checks_per_arm": 1275,
+  "mismatches": 0,
+  "client_output_checks": 2,
+  "client_output_mismatches": 0,
+  "loaded_expectation_note": "existingREADMElocaledit preserved, everyotherpath andbase/reads matchesfreshcanonicalcheckout; oldclean-onlyfailure retained",
+  "evidence_record_base": 1020,
+  "all_gated_inputs_unchanged": true,
+  "gated_input_count": 742
+}

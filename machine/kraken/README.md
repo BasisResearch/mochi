@@ -1,5 +1,13 @@
 # C27 compiled mmap proofs
 
+## Latest local daemon capture
+
+The source-stable head-1009 build produced a 12,019,280-byte local `mochid`
+with SHA-256 `fea9cc9332926710c6c41dae0b871e9838cf6081a9df3b4639f361d310ecb91f`.
+Its complete mmap gate passed all 450 linked-image reports, objdump checks
+and negative checks. The shared shim and reader gates also passed. A
+capture of the deployed server executable remains pending.
+
 ## Raw reader foundation
 
 The normal `kraken-check` gate also runs `check_mread.sh`. Run that script
@@ -78,11 +86,22 @@ are listed in `docs/TCB.md` with the instruction-model assumptions.
 The guarded word helper also refines `rdU64` in the combined engine. Its
 caller-frame proof composes with volatile-register preparation.
 
+`reader_parse_complete` proves the entire 101-byte decimal helper for
+every nonempty, NUL-terminated byte sequence. Its guarded natural fold
+accepts exactly the ASCII digit updates that fit in 64 bits. Success writes
+the exact word and returns one. Invalid characters and overflow return zero
+with unchanged RAM. Both outcomes preserve the System V caller frame within
+`19*n+10` actual instructions. The proof includes digit conversion, the
+high-half reciprocal multiply and shift, every loop iteration and both
+return blocks. Output is writable and disjoint from selected code and
+caller return bytes. The C callers' empty-input guards and command
+integration remain pending.
+
 The whole-ELF quotation checks symbol placements and instruction bytes,
 constructs loaded memories, and proves completion, safety and result witnesses
-for these paths. The gate requires 333 library axiom reports and 83 ELF reports,
-all limited to the three standard axioms. It independently checks 339 quoted
-bytes, 98 objdump instruction rows and 288 alternate branch conditions. Negative
+for these paths. The gate requires 411 library axiom reports and 92 ELF reports,
+all limited to the three standard axioms. It independently checks 482 quoted
+bytes, 142 objdump instruction rows and 394 alternate branch conditions. Negative
 checks also alter bytes, instructions, copy operands, its branch target, its
 whole-ELF return byte and all index-only LEA address fields. Fill negatives
 alter vector source and destination registers, store addresses and displacement,
@@ -90,6 +109,12 @@ loop increments, NOT operands, upper-register clearing and the branch target.
 A second whole-ELF mutation changes the fill code. Rows mutations alter
 the divisor, operand width, capacity shift/subtraction, header offset, branch
 and linked CALL targets. A third whole-ELF mutation changes its DIV operand.
+Count validation adds 42 quoted bytes, twelve instructions, thirty alternate
+branch conditions and nine operand/target negatives. Decimal parsing adds
+101 bytes, 32 instructions, 76 alternate branch conditions and nineteen
+operand/target negatives, including signed extension, reciprocal constant,
+MUL operand, digit range, output pointer and every branch target. Separate
+whole-ELF mutations change count validation and decimal parsing.
 The assembly-parser adaptation checks that omitted-base LEA through a parsed
 temporary base, then restores the original absence of a base register.
 

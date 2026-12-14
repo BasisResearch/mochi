@@ -12,6 +12,7 @@
   "crit": true,
   "blocked_on": "",
   "ord": 1690,
-  "progress_1012": "1012 landed clean from head1011; live flat table and compact status pin,25newtheorems,225stdchecks,8235old/173Specunchanged,8hotintegrations+60focused0. Latest samebinary989Cove2x2562checks0,parent900024kB. Next integrator comparison combines997readroutes,1001bootcaches and1012tablecarry with both current/legacyclient status. Default remains loaded; require each matching row<=about1.2 and parent<decimal1GB before considering mapped default."
+  "progress_1012": "1012 landed clean from head1011; live flat table and compact status pin,25newtheorems,225stdchecks,8235old/173Specunchanged,8hotintegrations+60focused0. Latest samebinary989Cove2x2562checks0,parent900024kB. Next integrator comparison combines997readroutes,1001bootcaches and1012tablecarry with both current/legacyclient status. Default remains loaded; require each matching row<=about1.2 and parent<decimal1GB before considering mapped default.",
+  "progress_1019": "1012liveflat table/canonicalcompactbasis and1019unconditionalbasisbytesharing landedclean. Parent994636->960972kB,3850canonicalchecks0. Currentmatchedwarmrefresh47.556->36.260s(0.76247x),parent953024kBwithcachedbasis,1275perarm+2outputs0;P0-landdone. Integratoractive pendinggateslegacyfullstatus: no defaultflip; allmatchingrowsmustmeetabout1.2x andparent<decimal1GB."
  }
 ]
