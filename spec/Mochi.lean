@@ -282,3 +282,4 @@ import Mochi.Foot.RunColumns
 import Mochi.Foot.ReaderIxSplit
 import Mochi.Foot.ReaderIxFuse
 import Mochi.Foot.LocalLog
+import Mochi.Foot.LogAll

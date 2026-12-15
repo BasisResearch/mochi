@@ -1,0 +1,8 @@
+# Script<TAB>bug board item. Remove an entry in the landing that fixes its bug.
+# Only exit 1 with a REPRODUCED: line is an expected failure, never a setup error.
+# Removed on head 1367: C27-R-refresh-refusal-writes is fixed (1356 refresh/claim/release, 1365
+# workspace new), so both of these now pass and an XPASS would be red.
+# Added on head 1338: fuzz's new regression confirms this already-filed bug.
+wsrm_discards_unlanded.sh	C27-R-wsrm-unlanded
+# Added on head 1354 after the unlisted-failure gate reproduced the filed bug.
+textgate_local_vs_remote.sh	C27-R-textgate-scope

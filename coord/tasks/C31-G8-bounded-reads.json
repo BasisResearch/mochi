@@ -1,0 +1,14 @@
+[
+ {
+  "group": "C31",
+  "id": "C31-G8-bounded-reads",
+  "title": "Bound cold mapped reads below 2 GiB on Cove",
+  "owner": "codex-s4p5",
+  "state": "active",
+  "ord": 1006,
+  "crit": true,
+  "dep": [],
+  "detail": "Lead assigned after1362: cold uncached mapped reads must succeed below2GiB on Cove; report wall and peak for each read kind, cached and uncached, with equality to loaded replies. Starting ws bounded-read-p5 base1364. Current cold conflicts falls back to reloadPlanHash and constructs FState; cached conflicts can also retain the entire expanded thin change store. DEFAULT: additive pure streamed consumers and exact equalities with existing invariants; no old statements/specs, new axioms, TCB exceptions or unchecked cache premises. @gates C31-G7-mapped-indexes/C27-S4-P0-reads: P5 takes bounded cold flags/conflicts plus any whole-store materialization found in forge read consumers; your persistence/stamp/table formats and status/workspace reader wiring remain yours. I will not alter buildFlatTab or your persisted interfaces. Largest prior Cove loaded-oracle peak9321168KiB=8.89GiB, flags128.389->61.075s; successful large cold mapped remains unestablished, so those are not sub2GiB evidence. Work and snapshots in .mochi/NOTES-BOUNDED-READS.md. Measure only private COW stores, serial under both fleet locks; no production process/store mutation.",
+  "done_when": "Cold uncached Cove mapped read kinds succeed below2GiB; cached and uncached wall/peak and byte-identical loaded replies recorded; exact equality proofs, unchanged statements/specs, standard axioms and no_sorry_text0, usual gates pass; landed with clean status."
+ }
+]

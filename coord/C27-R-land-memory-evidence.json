@@ -1,6 +1,6 @@
 {
   "task": "C27-R-land-memory",
-  "status": "complete; combined109 final1322 all gates pass; all8 loaded controls clean; strict target full-byte-identical",
+  "status": "complete: source1342, L1342 closedby1350; full1343gates+strict replay; final1351build+109axioms+upstreamJSONcrashpass",
   "base": 1180,
   "owner": "codex-s4p2",
   "scope": "1215 historical loaded post-state reuse; current combined109: deferred payloads, borrowed compact loaded history, mapped thin/shared reports and exact append framing",
@@ -2179,6 +2179,120 @@
       "agent": "codex-s4p2",
       "intent": "Reduce large landing memory with shared compact reports and borrowed history",
       "base": 1322
+    },
+    "source_landing": {
+      "change": 1342,
+      "flags": [
+        "stale"
+      ],
+      "stale_changes": [
+        1327,
+        1335
+      ],
+      "post_land_workspace_clean": true,
+      "closed_by": 1350,
+      "open": false
+    },
+    "dependency_recheck": {
+      "base": 1343,
+      "own_engine_files_bit_identical": 18,
+      "binaries": {
+        "mochi": {
+          "path": ".worker/c27-land-memory/bin/mochi.combined1343",
+          "sha256": "2fcc5ee2926661eceac94fd26a16db7bbb2492e5127d81f3cbfa5f1ee5f4f388"
+        },
+        "mochid": {
+          "path": ".worker/c27-land-memory/bin/mochid.combined1343",
+          "sha256": "949cadc1825f39cd4161350d22cf80de7920aa89e5d9f7c2da8721c29b854b15"
+        }
+      },
+      "strict_cove": {
+        "output": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-land-memory/combined1343-cove1223",
+        "cap_mib": 3222,
+        "planner_completed": true,
+        "memory_refusal": false,
+        "canonical_batch_verified": true,
+        "delta_verifier": "delta id=16897 objects=23370690 records=2 mismatches 0",
+        "api_reply_received": true,
+        "api_landing_acknowledged": true,
+        "receipt": {
+          "ok": true,
+          "change": 16897,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0
+        },
+        "publication_intentionally_stopped": false,
+        "private_peak_is_sampled_lower_bound": true,
+        "child_private_peak_kib": 2992088,
+        "child_rss_hwm_kib": 6157804,
+        "parent_rss_hwm_kib": 6448348,
+        "request_seconds": 49.07826077751815,
+        "plan_ms": 29471,
+        "plan_observed_after_boot_s": null,
+        "batch_last_growth_after_boot_s": null,
+        "flags_extended_after_boot_s": null,
+        "flags_main_count": null,
+        "binary_sha256": "949cadc1825f39cd4161350d22cf80de7920aa89e5d9f7c2da8721c29b854b15",
+        "request_sha256": "e53ec91ec0e5ca1408b17b16f062b648a4ebaf1e528dfb70b289cd4bb16bb8f1",
+        "final_sha256": {
+          "objects": "307d5325177d387e25039ca1ebf37fc91c45047f4503ea336fdd21826786070e",
+          "log": "f98a22c606236bc3c734eb714c43d73037a0c892102570224bbe73c5c1f09423"
+        }
+      },
+      "literal_equality": {
+        "reply-0.bin": true,
+        ".mochi/objects": true,
+        ".mochi/log": true
+      },
+      "gates_pending": false,
+      "crash_harness": {
+        "reason": "Incoming CLI log parity changes default format and pagination to20; old test expected unlimited legacy rows",
+        "parser_cases": 4,
+        "pagination_probe_changes": 25,
+        "crash_edits": 60,
+        "kills": 4,
+        "quiet_points": 6,
+        "all_acknowledged_present": true,
+        "duplicates": 0,
+        "test_file": "tools/remote/daemon_crash_test.sh"
+      },
+      "gates": {
+        "native_default": true,
+        "statements_spec_unchanged": true,
+        "standard_axioms_109": true,
+        "no_sorry_text": 0,
+        "TCB": true,
+        "board": true,
+        "normal_suites": 4,
+        "hot_suites": 4,
+        "mapped_suites": 2,
+        "all_pass": true,
+        "base": 1343,
+        "log_directory": ".worker/c27-land-memory/combined1343-gates"
+      },
+      "resolution_item": "L1342"
+    },
+    "final_integration": {
+      "base": 1351,
+      "native_default_build": true,
+      "standard_axioms": 109,
+      "upstream_JSON_crash_suite": true,
+      "full_gates_base": 1343,
+      "measured_binary_base": 1343,
+      "implementation_modules_unchanged": true,
+      "own_harness_patch_discarded_for_upstream": 1345,
+      "binaries": {
+        "mochi": {
+          "path": ".worker/c27-land-memory/bin/mochi.final1351",
+          "sha256": "ee60e71e2394379c79d51dc879978bab838806584c409c4698482a13c0ee0b24"
+        },
+        "mochid": {
+          "path": ".worker/c27-land-memory/bin/mochid.final1351",
+          "sha256": "4e9fd48620fdb1a3c80703a7e0f504e72bd93c301fe2a86b0f639302e48441cb"
+        }
+      }
     }
   },
   "evidence_layout": "Root before/after/strict_target/final_validation preserve historical1215 added-file controls at1180/1209. Current109-lemma total-file controls and same-head pair are under combined and mapped_native_followup.default_loaded_followup."

@@ -10,6 +10,7 @@ import Mochi.Remote.ReplanViewsU
 import Mochi.Remote.LoadedStatus
 import Mochi.Remote.CliRead
 import Mochi.Foot.CliRead
+import Mochi.Foot.LogAll
 import Mochi.Foot.ConflictsRead
 import Mochi.Remote.StatusBasis
 import Mochi.Foot.StatusBasisRd
@@ -1640,12 +1641,21 @@ def serveRead (d : Daemon) (c : TCP.Socket.Client) (rt : Http.Route) (req : Req)
 pinning as other forge reads. Only the output representation differs. -/
 abbrev CliPaths := IO.Ref (Option (Nat × Option (List (Nat × List String))))
 
-def serveCliRead (d : Daemon) (paths : CliPaths) (c : TCP.Socket.Client) (target : CliRead.Target) : IO Unit := do
+/-- Versioned complete CLI log routes; the forge's folded list is not a fallback. -/
+def cliLogTarget (h : Http.Head) : Option (Bool × Nat) :=
+  if h.method != "GET" then none else
+  match Mochi.Impl.Cli.splitPath ((h.target.splitOn "?").headD "") with
+  | ["api", "cli", "log-json"] => some (true, 0)
+  | ["api", "cli", "log-all", n] => n.toNat?.map (false, ·)
+  | _ => none
+
+def serveCliRead (d : Daemon) (paths : CliPaths) (c : TCP.Socket.Client) (target : CliRead.Target)
+    (logJson : Bool := false) : IO Unit := do
   let some P ← d.pub.get | sendClose c (busy "the store is not loaded yet\n"); return
   let id ← d.nextId.modifyGet fun n => (n, n + 1)
   d.reading.modify (·.insert id (← IO.monoMsNow))
   let rT ← IO.asTask (prio := .dedicated) do
-    if let .log _ := target then return CliRead.reply P.S.st target
+    if let .log n := target then return Mochi.Foot.LogAll.reply logJson n P.S.st
     match P.S.st with
     | .error _ => return CliRead.reply P.S.st target
     | .ok st =>
@@ -1831,9 +1841,11 @@ def handle (d : Daemon) (paths : CliPaths) (c : TCP.Socket.Client) : IO Unit := 
         serveStatusRefs d c body basis (WorkspaceDiff.target h.method h.target).isSome
         endReq d rid "compact-status" "answered"
         return
-      if let some target := CliRead.parse h then
+      let logRequest := cliLogTarget h
+      let logJson := (logRequest.map (·.1)).getD false
+      if let some target := (logRequest.map (fun p => CliRead.Target.log p.2)).or (CliRead.parse h) then
         let rid ← beginReq d "cli" true
-        serveCliRead d paths c target
+        serveCliRead d paths c target logJson
         endReq d rid "cli-read" "answered"
         return
       if HeadCk.isCkStream h then
@@ -2968,7 +2980,9 @@ def handleFoot (d : Daemon) (f : FootRuntime) (c : TCP.Socket.Client) : IO Unit 
         serveStatusRefsFoot d {f with flat := P.flat} P.snapshot c body basis (WorkspaceDiff.target h.method h.target).isSome
         endReq d rid "compact-status" "answered"
         return
-      if let some target := CliRead.parse h then
+      let logRequest := cliLogTarget h
+      let logJson := (logRequest.map (·.1)).getD false
+      if let some target := (logRequest.map (fun p => CliRead.Target.log p.2)).or (CliRead.parse h) then
         if let .ok D := P.snapshot.rd then
           -- Change details retain their existing forge compatibility route.
           -- The supported targets are rendered only inside the bounded read.
@@ -2976,8 +2990,10 @@ def handleFoot (d : Daemon) (f : FootRuntime) (c : TCP.Socket.Client) : IO Unit 
           if supported then
             let rid ← beginReq d "cli-read" true
             serveFootWire d c (fun _ =>
-              (Mochi.Foot.CliReadRd.reply D.reads target).getD
-                (responseB 404 "text/plain" "no readable file or change\n".toUTF8))
+              match target with
+              | .log n => Mochi.Foot.LogAll.replyRd logJson n D.reads
+              | _ => (Mochi.Foot.CliReadRd.reply D.reads target).getD
+                  (responseB 404 "text/plain" "no readable file or change\n".toUTF8))
             endReq d rid h.target "answered"
             return
       if specialFoot h then

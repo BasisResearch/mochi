@@ -348,5 +348,7 @@ if [ -z "$DAEMON" ]; then
   sed 's/^PASS$/client upgrades: ok/' upgrade.log
   sh "$R/tools/remote/keepmodes_test.sh" > keepmodes.log 2>&1 || fail "mirror modes: $(cat keepmodes.log)"
   sed 's/^PASS$/mirror keeps modes: ok/' keepmodes.log
+  sh "$R/tools/remote/mirror_guard_test.sh" > mguard.log 2>&1 || fail "mirror guard: $(cat mguard.log)"
+  sed 's/^PASS$/mirror refuses a destructive export: ok/' mguard.log
 fi
 echo PASS

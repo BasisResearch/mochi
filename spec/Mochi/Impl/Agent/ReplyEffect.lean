@@ -159,8 +159,88 @@ theorem reads_have_no_effect (cmd : ACmd) (inp : Input) (o l : Bytes) (st : FSta
   | status ws j => exact statusActs_replyOnly _ _ _ _
   | _ => simp [ACmd.isRead] at hr
 
+/-! ## A: a refusal has no effect
+
+A census of `runAOn` for the shape `noOut json X ++ failA ..` -- an append already in
+the list, then a refusal appended after it -- found ten sites, of which six are safe and
+four are not. The six safe ones are guarded by `!snapAppends ..`, which is the claim
+that nothing was appended, so the refusal that follows carries no effect. The four
+unsafe ones append and then refuse:
+
+* `Cli.lean:2094`  `headWorkspace`'s multi-head `.error` path -- `workspace new`
+* `Cli.lean:2129`  `noteWith`'s `.error` path -- `claim` and `release`
+* `Cli.lean:2132`  `noteWith`'s `h ≠ want` path -- `claim` and `release`
+* `Cli.lean:2559`  `refreshActs`'s `.error` path -- `refresh`
+
+and `refresh` additionally has fuzz finding 1's main case, where `refreshOn`'s five
+`failA` paths and its `refuseOpen` path all follow the merge append. `resolve` fails A
+for a different reason: `resolveExtra` (`Cli.lean:2077`) returns `exitUnresolved` while
+`landChecked` keeps the batch, which is C27-R-bug-audit's bug 3 -- 1176 fixed that in
+the daemon and client wrappers (`Remote.ResolveAtomic`) and deliberately left this
+reference planner intact.
+
+So A is stated with those five constructors excluded BY NAME rather than weakened. The
+exclusion list is itself the finding: it is a machine-checked census of where the
+reference planner promises "nothing was changed" and changes something. -/
+
+/-- The constructors this proof excludes. Deliberately CONSERVATIVE: excluding a
+constructor only strengthens A's hypothesis, so over-excluding is safe and
+under-excluding would not be. At base 1357 only `wsNew` is still known to violate A
+(`headWorkspace`, Cli.lean:2103, the one site that has not adopted `mergeThen`);
+`refresh`, `claim` and `release` were fixed in main while this was being proved and are
+very likely provable now, and `resolve` fails for the separate reason that
+`resolveExtra` returns `exitUnresolved` while `landChecked` keeps the batch (audit bug
+3, fixed only in the wrappers). Narrowing this list is the next piece --
+C27-R-refuse-after-append. -/
+def ACmd.refusalCommits : ACmd → Bool
+  | .wsNew .. => true      -- Cli.lean:2094, headWorkspace's multi-head error path
+  | .claim .. => true      -- Cli.lean:2129 and :2132, noteWith
+  | .release .. => true    -- the same two sites
+  | .refresh .. => true    -- Cli.lean:2559, and fuzz finding 1's refreshOn refusals
+  | .resolve .. => true    -- Cli.lean:2077, audit bug 3; fixed only in the wrappers
+  | _ => false
+
+/-- `land`'s own case needs one lemma this file does not yet have -- that the guard
+`!snapAppends (sa.take 3)` at `Cli.lean:1466` implies `appendsOf sa = []` -- so it is
+listed apart from the five above: **believed true, proof outstanding**, not false. -/
+def ACmd.refusalUnproved : ACmd → Bool
+  | .land .. => true
+  | _ => false
+
+/-- **A: a refusal has no effect.** Any exit in `refusalCode` -- `exitFailed`,
+`exitUsage`, `exitUnresolved`, and deliberately not `exitOpen`, which `conflicts` and
+`obligations` return from a successful read -- leaves no store append, no workspace
+write, no removal and no event. Stated on `runAOn`, the whole command (S0a). -/
+theorem refusal_has_no_effect (cmd : ACmd) (inp : Input) (o l : Bytes) (st : FState)
+    (hc : ACmd.refusalCommits cmd = false) (hu : ACmd.refusalUnproved cmd = false)
+    (n : Nat) (hx : exitOf (runAOn cmd inp o l st) = some n) (hr : refusalCode n = true) :
+    NoEffect (runAOn cmd inp o l st) := by
+  cases cmd with
+  | conflicts j => exact reads_have_no_effect _ inp o l st rfl
+  | obligations j => exact reads_have_no_effect _ inp o l st rfl
+  | status ws j => exact reads_have_no_effect _ inp o l st rfl
+  | wsRm nm j =>
+    by_cases h1 : (!validWsName nm) = true
+    · simp only [runAOn, h1, ↓reduceIte]
+      exact noEffect_of_replyOnly (failA_replyOnly _ _)
+    · by_cases h2 : inp.base.isEmpty = true
+      · simp only [runAOn, h1, h2, Bool.false_eq_true, ↓reduceIte]
+        exact noEffect_of_replyOnly (failA_replyOnly _ _)
+      · -- the success branch removes the workspace, but it exits `exitOk`, which
+        -- `refusalCode` excludes, so `hr` rules this branch out
+        exfalso
+        simp only [runAOn, h1, h2, Bool.false_eq_true, ↓reduceIte, exitOf] at hx
+        exact refusalCode_not_ok hr (by simpa using hx.symm)
+  | wsNew n a j => simp [ACmd.refusalCommits] at hc
+  | claim ob ws j => simp [ACmd.refusalCommits] at hc
+  | release ob ws j => simp [ACmd.refusalCommits] at hc
+  | refresh ws j => simp [ACmd.refusalCommits] at hc
+  | resolve ids ws it rd j => simp [ACmd.refusalCommits] at hc
+  | land ws ag it rd j => simp [ACmd.refusalUnproved] at hu
+
 #print axioms appends_nil_file
 #print axioms noEffect_of_replyOnly
 #print axioms failA_replyOnly
 #print axioms reads_have_no_effect
+#print axioms refusal_has_no_effect
 end Mochi.Impl.Agent

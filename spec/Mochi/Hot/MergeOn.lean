@@ -33,15 +33,15 @@ def headWorkspaceOn (inp : Input) (json : Bool) (n : String) (o l : Bytes) (st :
   | _ =>
     let cid := st.nextChange
     let a1 := mergeHeadsOn st n "merge heads"
-    if !snapAppends a1 then noOut json a1 ++ failA json (errText a1) else
+    if !snapAppends a1 then failA json (errText a1) else
     match afterOn st a1 with
-    | some (.ok st1) => noOut json a1 ++ checkoutActs inp.now json n st1 (st1.changeView cid) (wsDir n) (.change cid)
-    | some (.error e) => noOut json a1 ++ failA json e
+    | some (.ok st1) => mergeThen json a1 (checkoutActs inp.now json n st1 (st1.changeView cid) (wsDir n) (.change cid))
+    | some (.error e) => failA json e
     | none =>
       let d1 := (⟨o, l⟩ : Disk).performAll a1
       match FState.load d1.objs d1.log with
-      | .error e => noOut json a1 ++ failA json e
-      | .ok st1 => noOut json a1 ++ checkoutActs inp.now json n st1 (st1.changeView cid) (wsDir n) (.change cid)
+      | .error e => failA json e
+      | .ok st1 => mergeThen json a1 (checkoutActs inp.now json n st1 (st1.changeView cid) (wsDir n) (.change cid))
 
 theorem headWorkspaceOn_eq {o l : Bytes} {st : FState} (h : FState.load o l = .ok st) (inp : Input) (json : Bool)
     (n : String) : headWorkspaceOn inp json n o l st = headWorkspace inp json n o l st := by
@@ -53,25 +53,25 @@ theorem headWorkspaceOn_eq {o l : Bytes} {st : FState} (h : FState.load o l = .o
         | _ =>
           let cid := st.nextChange
           let a1 := mergeHeadsOn st n "merge heads"
-          if !snapAppends a1 then noOut json a1 ++ failA json (errText a1) else
+          if !snapAppends a1 then failA json (errText a1) else
           match afterOn st a1 with
-          | some (.ok st1) => noOut json a1 ++ checkoutActs inp.now json n st1 (st1.changeView cid) (wsDir n) (.change cid)
-          | some (.error e) => noOut json a1 ++ failA json e
+          | some (.ok st1) => mergeThen json a1 (checkoutActs inp.now json n st1 (st1.changeView cid) (wsDir n) (.change cid))
+          | some (.error e) => failA json e
           | none =>
             let d1 := (⟨o, l⟩ : Disk).performAll a1
             match FState.load d1.objs d1.log with
-            | .error e => noOut json a1 ++ failA json e
-            | .ok st1 => noOut json a1 ++ checkoutActs inp.now json n st1 (st1.changeView cid) (wsDir n) (.change cid)) =
+            | .error e => failA json e
+            | .ok st1 => mergeThen json a1 (checkoutActs inp.now json n st1 (st1.changeView cid) (wsDir n) (.change cid))) =
       (match fr with
         | [f] => checkoutActs inp.now json n st (st.changeView f) (wsDir n) (.change f)
         | _ =>
           let cid := st.nextChange
           let a1 := mergeHeadsOn st n "merge heads"
-          if !snapAppends a1 then noOut json a1 ++ failA json (errText a1) else
+          if !snapAppends a1 then failA json (errText a1) else
           let d1 := (⟨o, l⟩ : Disk).performAll a1
           match FState.load d1.objs d1.log with
-          | .error e => noOut json a1 ++ failA json e
-          | .ok st1 => noOut json a1 ++ checkoutActs inp.now json n st1 (st1.changeView cid) (wsDir n) (.change cid)) := by
+          | .error e => failA json e
+          | .ok st1 => mergeThen json a1 (checkoutActs inp.now json n st1 (st1.changeView cid) (wsDir n) (.change cid))) := by
     intro fr hfr
     split
     · rename_i f; exact absurd rfl (hfr f)
@@ -327,15 +327,17 @@ def refreshOnFM (rep : FState → ChangeId → Except String (FState × Change R
 def refreshMergeOn (rep : FState → ChangeId → Except String (FState × Change R × Report))
     (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (st : FState) (n : ChangeId) : List Action :=
   let a1 := mergeHeadsOn st (wsId ws) "merge heads"
-  if !snapAppends a1 then noOut json a1 ++ failA json (errText a1) else
+  if !snapAppends a1 then failA json (errText a1) else
   let d1 := (⟨o, l⟩ : Disk).performAll a1
   match afterOn st a1 with
-  | some (.ok st1) => noOut json a1 ++ refreshOnF rep inp json ws d1.objs d1.log st1 n (st1.nextChange - 1)
-  | some (.error e) => noOut json a1 ++ failA json e
+  | some (.ok st1) =>
+    mergeThen json a1 (refreshOnF rep inp json ws d1.objs d1.log st1 n (st1.nextChange - 1))
+  | some (.error e) => failA json e
   | none =>
     match FState.load d1.objs d1.log with
-    | .error e => noOut json a1 ++ failA json e
-    | .ok st1 => noOut json a1 ++ refreshOnF rep inp json ws d1.objs d1.log st1 n (st1.nextChange - 1)
+    | .error e => failA json e
+    | .ok st1 =>
+      mergeThen json a1 (refreshOnF rep inp json ws d1.objs d1.log st1 n (st1.nextChange - 1))
 
 /-- `refreshActs` without reloading the store. -/
 def refreshActsOn (rep : FState → ChangeId → Except String (FState × Change R × Report))
@@ -376,11 +378,12 @@ theorem refreshMergeOn_eq {o l : Bytes} {st : FState} (h : FState.load o l = .ok
     (inp : Input) (json : Bool) (ws : String) (n : ChangeId) :
     refreshMergeOn rep inp json ws o l st n =
       (let a1 := Fast.run (.mergeHeads (wsId ws) "merge heads") o l []
-      if !snapAppends a1 then noOut json a1 ++ failA json (errText a1) else
+      if !snapAppends a1 then failA json (errText a1) else
       let d1 := (⟨o, l⟩ : Disk).performAll a1
       match FState.load d1.objs d1.log with
-      | .error e => noOut json a1 ++ failA json e
-      | .ok st1 => noOut json a1 ++ refreshOn inp json ws d1.objs d1.log st1 n (st1.nextChange - 1)) := by
+      | .error e => failA json e
+      | .ok st1 =>
+        mergeThen json a1 (refreshOn inp json ws d1.objs d1.log st1 n (st1.nextChange - 1))) := by
   have hP1 : P ((⟨o, l⟩ : Disk).performAll (mergeHeadsOn st (wsId ws) "merge heads")) := by
     have := hPm o l (wsId ws) "merge heads" hP; rwa [run_mergeHeads_on h] at this
   unfold refreshMergeOn

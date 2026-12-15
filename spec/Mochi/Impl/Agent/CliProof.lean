@@ -107,6 +107,16 @@ theorem performAll_noOut (j : Bool) : ∀ (d : Disk) (acts : List Action), d.per
       cases a <;> simp only [List.filter_cons, Bool.false_eq_true, ↓reduceIte, e] <;> exact ih _
   · rfl
 
+/-- **`mergeThen` performs the merge only when it kept it**: either the store gets the merge
+batch (the step succeeded) or it is untouched (C27-R-refresh-refusal-writes). -/
+theorem performAll_mergeThen (j : Bool) (d : Disk) (a1 r : List Action)
+    (hr : r.all neutralB = true) :
+    d.performAll (mergeThen j a1 r) = d.performAll a1 ∨ d.performAll (mergeThen j a1 r) = d := by
+  unfold mergeThen
+  split
+  · exact .inl (by rw [performAll_append, performAll_noOut, performAll_all _ hr])
+  · exact .inr (performAll_all _ hr)
+
 theorem reportLines_all (src : Repo.Src) (S : List (Change R)) (r : Report) :
     (reportLines src S r).all neutralB = true := by
   simp [reportLines, List.all_map, Function.comp_def]
@@ -434,13 +444,13 @@ theorem wsNew_store (n : String) (b : Option ChangeId) (j : Bool) (inp : Input) 
     · unfold headWorkspace
       split
       · exact ⟨"", "", .inl (q _ (checkoutActs_all _ _ _ _ _ _ _))⟩
-      · refine ⟨n, "merge heads", .inr ?_⟩
+      · refine ⟨n, "merge heads", ?_⟩
         dsimp only
         split
-        · rw [performAll_append, performAll_noOut, performAll_all _ (failA_all _ _)]
+        · exact .inl (performAll_all _ (failA_all _ _))
         split
-        · rw [performAll_append, performAll_noOut, performAll_all _ (failA_all _ _)]
-        · rw [performAll_append, performAll_noOut, performAll_all _ (checkoutActs_all _ _ _ _ _ _ _)]
+        · exact .inl (performAll_all _ (failA_all _ _))
+        · exact (performAll_mergeThen _ _ _ _ (checkoutActs_all _ _ _ _ _ _ _)).symm
 
 /-! ### `refresh` -/
 
@@ -821,6 +831,205 @@ theorem refresh_removes_only_base (inp : Input) (json : Bool) (ws : String) (o l
     · intro hs; rw [rmtreesOf_nil_of_print (failA_prints ..)] at hs; cases hs
     · exact refreshOn_removes_only_base inp json ws o l st n h s
 
+/-! ## A refused refresh does nothing at all
+
+C27-R-refresh-refusal-writes: with several heads on `main`, `refreshActs` had the
+`merge-heads` batch in its reply before `refreshOn` had decided, so a refusal moved `main`
+and printed the batch's own "change N landed" while saying the workspace was unchanged.
+`refresh_open` was true of `refreshOn` and false of the command; these say it of the
+command, which is where the bug was. -/
+
+/-- A list whose last `exit` is `k` still has it after anything is put in front. -/
+theorem foldl_exit_init {k : Nat} : ∀ (ys : List Action) (init : Option Nat),
+    ys.foldl (fun r a => match a with | .exit n => some n | _ => r) none = some k →
+    ys.foldl (fun r a => match a with | .exit n => some n | _ => r) init = some k
+  | [], _, h => by simp [List.foldl] at h
+  | a :: ys, init, h => by
+    cases a <;> simp only [List.foldl_cons] at h ⊢ <;>
+      first
+        | exact h
+        | exact foldl_exit_init ys _ h
+
+theorem exitOf_append_right (xs ys : List Action) (k : Nat) (h : exitOf ys = some k) :
+    exitOf (xs ++ ys) = some k := by
+  unfold exitOf at h ⊢
+  rw [List.foldl_append]
+  exact foldl_exit_init ys _ h
+
+theorem printB_replyOnly : ∀ a : Action, printB a = replyOnly a
+  | .out _ | .err _ | .exit _ => rfl
+  | .append .. | .write .. | .mkdir _ | .appendAfter .. | .rmtree _ => rfl
+
+theorem all_replyOnly_of_printB {acts : List Action} (h : acts.all printB = true) :
+    acts.all replyOnly = true :=
+  List.all_eq_true.2 fun a ha => printB_replyOnly a ▸ List.all_eq_true.1 h a ha
+
+set_option maxHeartbeats 1000000 in
+/-- **Whatever `refreshOn` answers other than "moved", it only prints.** Its five `failA`
+paths, its `refuseOpen` and its conflicted-edits reply write nothing; the two paths that do
+write both end in `exitOk`. -/
+theorem refreshOn_prints_of_refusal (inp : Input) (j : Bool) (ws : String) (o l : Bytes)
+    (st : FState) (n h : ChangeId)
+    (hx : exitOf (refreshOn inp j ws o l st n h) ≠ some exitOk) :
+    (refreshOn inp j ws o l st n h).all printB = true := by
+  revert hx
+  unfold refreshOn
+  dsimp only
+  split
+  · split
+    · split
+      · intro _; exact refuseOpen_prints _ _ _
+      · intro _; exact failA_prints _ _
+    split
+    · intro _; exact failA_prints _ _
+    · intro hx; exact absurd (exitOf_append_exit2 _ _ _) hx
+  split
+  · intro _; exact failA_prints _ _
+  split
+  · intro _; exact failA_prints _ _
+  · split
+    · intro _
+      refine List.all_eq_true.2 fun a ha => ?_
+      rcases List.mem_append.mp ha with ha | ha
+      · revert ha
+        cases j
+        · simp only [Bool.false_eq_true, if_false, List.mem_append, List.mem_cons,
+            List.not_mem_nil, or_false, List.mem_map]
+          rintro (rfl | ⟨x, -, rfl⟩) <;> rfl
+        · simp only [if_true, List.mem_cons, List.not_mem_nil, or_false]
+          rintro rfl; rfl
+      · rcases List.mem_cons.mp ha with rfl | ha
+        · rfl
+        · cases ha
+    · split
+      · intro _; exact failA_prints _ _
+      · intro hx; exact absurd (exitOf_append_exit2 _ _ _) hx
+
+/-- **A refusal carries no merge batch.** Stated with the batch and the inner reply as
+variables, so the command's own proof never has to unfold either. -/
+theorem mergeThen_prints {j : Bool} {a1 r : List Action}
+    (hr : exitOf r ≠ some exitOk → r.all printB = true)
+    (hx : exitOf (mergeThen j a1 r) ≠ some exitOk) :
+    (mergeThen j a1 r).all printB = true := by
+  unfold mergeThen at hx ⊢
+  split at hx
+  · next he => exact absurd (exitOf_append_right _ _ _ (by simpa using he)) hx
+  · next he => rw [if_neg he]; exact hr hx
+
+set_option maxHeartbeats 1000000 in
+/-- **A refused `mochi refresh` only prints**, the command and not the inner function: with
+several heads the merge batch is in the reply only when the refresh it was for succeeded
+(`mergeThen`), so a refusal carries neither its appends nor its "change N landed". -/
+theorem refresh_refusal_prints (inp : Input) (j : Bool) (ws : String) (o l : Bytes)
+    (st : FState) (hx : exitOf (refreshActs inp j ws o l st) ≠ some exitOk) :
+    (refreshActs inp j ws o l st).all printB = true := by
+  revert hx
+  unfold refreshActs
+  dsimp only
+  split
+  · intro _; exact failA_prints _ _
+  split
+  · intro _; exact failA_prints _ _
+  · intro _; exact failA_prints _ _
+  · split
+    · intro _; exact failA_prints _ _
+    · split
+      · intro hx; exact refreshOn_prints_of_refusal _ _ _ _ _ _ _ _ hx
+      · split
+        · intro _; exact failA_prints _ _
+        · split
+          · intro _; exact failA_prints _ _
+          · exact fun hx => mergeThen_prints
+              (fun hx' => refreshOn_prints_of_refusal _ _ _ _ _ _ _ _ hx') hx
+
+/-- A checkout always succeeds: it is the only action list `workspace new` ends with that
+does not refuse. -/
+theorem exitOf_checkoutActs (n : Nat) (j : Bool) (ws : String) (st : FState) (v : FView)
+    (dir : String) (m : Base) : exitOf (checkoutActs n j ws st v dir m) = some exitOk := by
+  unfold checkoutActs
+  dsimp only
+  exact exitOf_append_exit2 _ _ _
+
+set_option maxHeartbeats 1000000 in
+/-- **A refused `mochi workspace new` only prints**, the command and not the inner function.
+`workspace new --base head` has `refresh`'s shape -- with several heads it lands a merge change
+and then checks out -- and had its bug too: the bad-batch and the two reload-error paths
+returned the merge batch, so the refusal kept the merge and printed its "change N landed".
+Those three are internal-error paths, which is why no fixture reaches them; this is the
+statement that covers them (C27-R-refresh-refusal-writes, the third site). -/
+theorem wsNew_refusal_prints (n : String) (b : Option ChangeId) (j : Bool) (inp : Input)
+    (o l : Bytes) (st : FState)
+    (hx : exitOf (runAOn (.wsNew n b j) inp o l st) ≠ some exitOk) :
+    (runAOn (.wsNew n b j) inp o l st).all printB = true := by
+  revert hx
+  unfold runAOn
+  dsimp only
+  split
+  · intro _; exact failA_prints _ _
+  split
+  · intro _; exact failA_prints _ _
+  split
+  · split
+    · intro hx; exact absurd (exitOf_checkoutActs ..) hx
+    · intro _; exact failA_prints _ _
+  · unfold headWorkspace
+    dsimp only
+    split
+    · intro hx; exact absurd (exitOf_checkoutActs ..) hx
+    · split
+      · intro _; exact failA_prints _ _
+      · split
+        · intro _; exact failA_prints _ _
+        · exact fun hx => mergeThen_prints (fun hx' => absurd (exitOf_checkoutActs ..) hx') hx
+
+theorem wsNew_refusal_no_effect (n : String) (b : Option ChangeId) (j : Bool) (inp : Input)
+    (o l : Bytes) (st : FState)
+    (hx : exitOf (runAOn (.wsNew n b j) inp o l st) ≠ some exitOk) :
+    NoEffect (runAOn (.wsNew n b j) inp o l st) :=
+  noEffect_of_replyOnly (all_replyOnly_of_printB
+    (wsNew_refusal_prints n b j inp o l st hx))
+
+/-- **and has no effect**, in the shape C27-R-spec-family's schema uses. -/
+theorem refresh_refusal_no_effect (inp : Input) (j : Bool) (ws : String) (o l : Bytes)
+    (st : FState) (hx : exitOf (refreshActs inp j ws o l st) ≠ some exitOk) :
+    NoEffect (refreshActs inp j ws o l st) :=
+  noEffect_of_replyOnly (all_replyOnly_of_printB (refresh_refusal_prints inp j ws o l st hx))
+
+/-- **A refused claim or release only prints, and has no effect.** `noteWith`'s three
+refusal paths are `failA`, and since C27-R-refresh-refusal-writes the merge batch is no
+longer in front of them -- which is what made `claim` and `release` the other two commands
+whose refusals wrote. -/
+theorem noteWith_prints_of_refusal (inp : Input) (j : Bool) (o l : Bytes)
+    (a kind ob : String) (want : Option String)
+    (hx : exitOf (noteWith inp j o l a kind ob want) ≠ some exitOk) :
+    (noteWith inp j o l a kind ob want).all printB = true := by
+  revert hx
+  unfold noteWith
+  dsimp only
+  generalize (if kind = "claim" then claimIntent ob else releaseIntent ob) = I
+  split
+  · intro _; exact failA_prints _ _
+  split
+  · intro _; exact failA_prints _ _
+  split
+  · intro _; exact failA_prints _ _
+  · intro hx; exact absurd (by simp [exitOf]) hx
+
+theorem noteWith_refusal_no_effect (inp : Input) (j : Bool) (o l : Bytes)
+    (a kind ob : String) (want : Option String)
+    (hx : exitOf (noteWith inp j o l a kind ob want) ≠ some exitOk) :
+    NoEffect (noteWith inp j o l a kind ob want) :=
+  noEffect_of_replyOnly (all_replyOnly_of_printB
+    (noteWith_prints_of_refusal inp j o l a kind ob want hx))
+
+/-- **`refresh_open` at the command**: exit 4 is `refuseOpen`'s, and now the whole command
+only prints there -- no store write, which is what its own "your workspace is unchanged"
+says. -/
+theorem refresh_open_cmd (inp : Input) (j : Bool) (ws : String) (o l : Bytes) (st : FState)
+    (hx : exitOf (refreshActs inp j ws o l st) = some exitOpen) :
+    (refreshActs inp j ws o l st).all printB = true :=
+  refresh_refusal_prints inp j ws o l st (by rw [hx]; simp [exitOpen, exitOk])
+
 theorem refreshActs_store (inp : Input) (j : Bool) (ws : String) (o l : Bytes) (st : FState) :
     ∃ ag it, let d : Disk := ⟨o, l⟩
       d.performAll (refreshActs inp j ws o l st) = d ∨
@@ -841,12 +1050,12 @@ theorem refreshActs_store (inp : Input) (j : Bool) (ws : String) (o l : Bytes) (
     rw [if_neg hn]
     split
     · exact ⟨"", "", .inl (q _ (refreshOn_all _ _ _ _ _ _ _ _))⟩
-    · refine ⟨wsId ws, "merge heads", .inr ?_⟩
+    · refine ⟨wsId ws, "merge heads", ?_⟩
       split
-      · rw [performAll_append, performAll_noOut, performAll_all _ (failA_all _ _)]
+      · exact .inl (performAll_all _ (failA_all _ _))
       split
-      · rw [performAll_append, performAll_noOut, performAll_all _ (failA_all _ _)]
-      · rw [performAll_append, performAll_noOut, performAll_all _ (refreshOn_all _ _ _ _ _ _ _ _)]
+      · exact .inl (performAll_all _ (failA_all _ _))
+      · exact (performAll_mergeThen _ _ _ _ (refreshOn_all _ _ _ _ _ _ _ _)).symm
 
 /-- **`refresh` writes the store at most once: nothing, or `mochi
 merge-heads`** (when `main` has several heads, as `workspace new --base
@@ -871,20 +1080,24 @@ theorem obligationsActs_all (j : Bool) (st : FState) : (obligationsActs j st).al
     · simp
     · simp [List.all_map, Function.comp_def]
 
-/-- A claim or release is `mochi merge-heads` on the store files (or nothing). -/
+/-- A claim or release is `mochi merge-heads` on the store files, or nothing: it keeps the
+merge only when the obligation really changed hands. Before C27-R-refresh-refusal-writes this
+was an equality -- the merge was committed even by the internal-error paths, which say the
+command failed. -/
 theorem noteWith_store (inp : Input) (j : Bool) (o l : Bytes) (a kind ob : String) (want : Option String) :
-    (⟨o, l⟩ : Disk).performAll (noteWith inp j o l a kind ob want) =
-      (⟨o, l⟩ : Disk).performAll (Fast.run (.mergeHeads a (if kind = "claim" then claimIntent ob else releaseIntent ob)) o l []) := by
+    (⟨o, l⟩ : Disk).performAll (noteWith inp j o l a kind ob want) = ⟨o, l⟩ ∨
+      (⟨o, l⟩ : Disk).performAll (noteWith inp j o l a kind ob want) =
+        (⟨o, l⟩ : Disk).performAll (Fast.run (.mergeHeads a (if kind = "claim" then claimIntent ob else releaseIntent ob)) o l []) := by
   unfold noteWith
   dsimp only
   generalize (if kind = "claim" then claimIntent ob else releaseIntent ob) = I
   split
-  · rw [performAll_append, performAll_noOut, performAll_all _ (failA_all _ _)]
+  · exact .inl (performAll_all _ (failA_all _ _))
   split
-  · rw [performAll_append, performAll_noOut, performAll_all _ (failA_all _ _)]
+  · exact .inl (performAll_all _ (failA_all _ _))
   split
-  · rw [performAll_append, performAll_noOut, performAll_all _ (failA_all _ _)]
-  · rw [performAll_append, performAll_noOut, performAll_all _ (by split <;> simp)]
+  · exact .inl (performAll_all _ (failA_all _ _))
+  · exact .inr (by rw [performAll_append, performAll_noOut, performAll_all _ (by split <;> simp)])
 
 theorem claim_store (inp : Input) (j : Bool) (o l : Bytes) (st : FState) (ob a : String) :
     ∃ ag it, (⟨o, l⟩ : Disk).performAll (claimActs inp j o l st ob a) = ⟨o, l⟩ ∨
@@ -896,7 +1109,7 @@ theorem claim_store (inp : Input) (j : Bool) (o l : Bytes) (st : FState) (ob a :
   · split
     · exact ⟨"", "", .inl (performAll_all _ (by split <;> simp))⟩
     · exact ⟨"", "", .inl (performAll_all _ (failA_all _ _))⟩
-  · exact ⟨_, _, .inr (noteWith_store _ _ _ _ _ _ _ _)⟩
+  · exact ⟨_, _, noteWith_store _ _ _ _ _ _ _ _⟩
 
 theorem release_store (inp : Input) (j : Bool) (o l : Bytes) (st : FState) (ob a : String) :
     ∃ ag it, (⟨o, l⟩ : Disk).performAll (releaseActs inp j o l st ob a) = ⟨o, l⟩ ∨
@@ -905,7 +1118,7 @@ theorem release_store (inp : Input) (j : Bool) (o l : Bytes) (st : FState) (ob a
   unfold releaseActs
   split
   · split
-    · exact ⟨_, _, .inr (noteWith_store _ _ _ _ _ _ _ _)⟩
+    · exact ⟨_, _, noteWith_store _ _ _ _ _ _ _ _⟩
     · exact ⟨"", "", .inl (performAll_all _ (failA_all _ _))⟩
   · exact ⟨"", "", .inl (performAll_all _ (failA_all _ _))⟩
   · exact ⟨"", "", .inl (performAll_all _ (failA_all _ _))⟩

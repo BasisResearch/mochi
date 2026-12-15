@@ -237,3 +237,54 @@ with all replies/objects/logs literally equal. The fresh-1209 strict
 1,223-new/3,655-total import passed at 2.603 GiB. The old Cove strict failures
 remain in the legacy evidence; the subsequent 67-lemma loaded follow-up above
 now makes the real-source total-file Cove target pass as well.
+
+## Source landing and dependency recheck
+
+The source landed as **1342**, without file conflicts, and workspace status
+was clean. Its stale flag names gates's 1327 and itemsc's 1335. After a
+transient HTTP 502 during the restart, refresh succeeded at head **1343**,
+which includes both. Each attempt used a complete workspace backup; all
+18 implementation files remain bit-identical and there are no source conflicts.
+
+The merged native/default rebuild passes. Its frozen daemon is
+`949cadc1825f39cd4161350d22cf80de7920aa89e5d9f7c2da8721c29b854b15`
+at `.worker/c27-land-memory/bin/mochid.combined1343`. A further 1,223-file Cove
+ordinary HTTP replay is clean under the unchanged 3,222 MiB cap, at
+**2,992,088 KiB = 2.853 GiB** sampled child-private memory, about 300 MiB below
+the cap. Complete reply, objects and log still compare literally equal with
+the old matched control. Child RSS HWM is 6,157,804 KiB, parent RSS HWM
+6,448,348 KiB. Planning takes 29.471 s and the RPC 49.078 s on the shared host;
+these timings are resource validation, not a throughput promise.
+
+All merged head-1343 gates pass: native/default builds, unchanged old
+statements and Spec definitions, 109 standard-axiom audits, `no_sorry_text 0`,
+TCB/board, four normal, four hot and two mapped integration suites. L1342 is
+rechecked from this refreshed base; the resolution includes the test-only log
+interface adaptation below.
+
+The incoming local/remote log-parity change also makes plain local `log`
+compact and limits its default output to 20 rows. The crash harness had assumed
+unlimited `change ID ...` lines and therefore falsely reported its first
+acknowledgement missing. A preserved 25-change store confirms that both old and
+new CLIs have all IDs; the new CLI returns them with explicit `-n 25`. The test
+now requests N+1 rows, recognizes every row in either known format, and checks
+all acknowledged IDs, the exact count and distinctness. Unknown rows still fail.
+The complete 60-edit crash run passes with four kills, six quiet-point
+comparisons, all acknowledgements present and none duplicated. No log
+implementation or existing theorem is changed by this harness repair.
+
+## Closure and final integration
+
+L1342 is **closed by 1350** (`open=false`, `open_by=[]` in the authoritative
+conflict reply). The attempted local resolution was refused without committing
+a change. A subsequent query confirmed the closure by 1350. Upstream **1345**
+(`codex-s4p3`) independently fixes the crash harness by reading the complete
+JSON log and checking landed IDs/count/distinctness. The duplicate local text
+parser patch was discarded; no duplicate test implementation is published.
+
+After another full backup, refresh to **1351** retained every evidence edit,
+all 17 pure implementation/import files and the `Mochid` report projection.
+The merged native/default build and all 109 standard-axiom audits pass. The
+upstream JSON crash suite also passes. Full normal/hot/mapped integration
+gates and the most recent strict memory replay are recorded on 1343 above;
+no implementation module changed in this metadata integration.

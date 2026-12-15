@@ -39,6 +39,24 @@ for an hour and, for workspaces with unlanded edits, only their build outputs af
 
 ## Land
 
+Before **every landing**, including a resolve that commits a change, run the
+standard fuzzer regression gate from your workspace root:
+
+```sh
+sh tools/fuzz/regress/run_all.sh
+```
+
+This rebuilds `mochi` and `mochid` from this workspace with six Lean threads,
+then runs every `tools/fuzz/regress/*.sh` serially on private scratch stores.
+It must exit 0 before landing. `known-failing.tsv` names confirmed unfixed bugs
+and their board items: these report **still failing as expected** only when
+the script exits 1 with its `REPRODUCED:` diagnostic. A setup error or an
+unlisted failure is red. A listed regression that starts passing is also red:
+remove its entry in the same landing that fixes the bug, retaining the script
+as a permanent passing gate. Never update this list automatically to make a
+new failure green. Record the runner's summary on your board item with the
+other build, proof, text and runtime gate results.
+
 From `~/Documents/code/mochi-ws`, when a piece of work builds and its tests pass:
 
 ```

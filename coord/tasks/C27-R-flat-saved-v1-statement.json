@@ -1,0 +1,16 @@
+[
+ {
+  "id": "C27-R-flat-saved-v1-statement",
+  "group": "C27",
+  "owner": "gates",
+  "state": "decide",
+  "crit": true,
+  "dep": [
+   "C31-G7-flat-saved-negative"
+  ],
+  "title": "Preserve original flatSavedData roundtrip statement across v2 codec migration",
+  "detail": "Concrete inherited audit:1282→1301 tree-check changes Mochi.Foot.flatSavedData_roundtrip from original (ChangeId × List(Nat × List String × List Nat)) to nullable Option(List Nat); source still nullable at1354. The user forbids changing existing theorem statements. v2 stamp fix is now present and counted; do not revert its safety. Default restore original v1 codec/roundtrip names and exact statements, add new versioned v2 codec/roundtrip names, point IO only at v2 names and keep v2 stamp. P0 does not edit FlatStore/FootRead/persistence.",
+  "evidence": "coord/C27-S4-P0-forge-wire.json inherited_audit; coord/C27-S4-P0-flat-schema-audit.md",
+  "default": "Gates owns compatible naming plus native negative-row roundtrip gates; retain schema-v2 invalidation and per-row certificate, standard axioms only. Strong audit compares1282 theorem inventory, not only pre-S4 baseline."
+ }
+]

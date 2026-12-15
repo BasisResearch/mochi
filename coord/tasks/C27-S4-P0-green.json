@@ -385,6 +385,20 @@
    "resolve_seconds": 142.026,
    "durable_exact": true,
    "remaining": "Conflicts after successful resolve uses120.122sserver/30.075sclientcap; subsequent5readclients cap. P7 owns route root; gates owns snapshot caches. Full matrix not repeated while prefix fails."
-  }
+  },
+  "refresh_experiment_1338": {
+   "state": "rejected; no production activation",
+   "evidence": "coord/C27-S4-P0-refresh-roots.md",
+   "checks": 5173,
+   "mismatches": 0,
+   "seconds": {
+    "loaded": 29.174,
+    "control": 68.822,
+    "candidate": 72.22
+   },
+   "next": "Profile live refresh; no P7/gates implementation edits."
+  },
+  "cache_stamp_followup_1338": "Count peer fix: FootRead flat-parent-stamp-v2 now invalidates ambiguous v1 pairs; C31-G7-flat-saved-negative done. Old flatSavedData_roundtrip statement type still Option(List Nat), changed from original List Nat; gates must preserve v1 name/statement and add v2 names. No owner module edits by P0.",
+  "peer_updates_1354": "Fresh1354 retains API1319; includes1345 history-test repairs, P7 LogAll complete log semantics, P5 deferred payload/report sharing, producer-only flat links/doc health. No resolver/postresolve fix claimed on its still-decide handoff. Cold142s/full603s distinction stands; next native profile of owned refresh before another full run."
  }
 ]

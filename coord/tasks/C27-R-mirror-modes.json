@@ -1,0 +1,20 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-mirror-modes",
+  "title": "keepmodes by path, so landing an edit to a script does not drop its executable bit on GitHub",
+  "owner": "fuzz",
+  "state": "review",
+  "blocked_on": "",
+  "dep": [
+   "C27-R-mirror-guard"
+  ],
+  "crit": false,
+  "done_when": "a path the branch has at 100755 or 120000 keeps that mode in the mirrored tree even when Mochi changed its content, and tools/remote/keepmodes_test.sh and tools/remote_test.sh pass.",
+  "detail": "fuzz 2026-12-14, the second of the lead's two mirror fixes, landed after C27-R-mirror-guard. keepmodes used to restore the parent's mode only where the exported blob was UNCHANGED, so the first Mochi-side landing that edited one of Cove's 68 executable scripts would have mirrored it as 100644 and dropped the bit for good -- the consequence I measured in C27-R-cove-import. It now keys on the PATH: an exported 100644 at a path the branch holds at 100755 or 120000 gets that mode back, with the export's own blob. Two deliberate restrictions: only 100755 and 120000 are restored, and only onto an exported 100644, so a gitlink (160000) in the parent is never written as a blob entry -- the old condition `b[1] != \"100644\"` would have done exactly that for a path that changed from a submodule to a file with a colliding hash. A path the branch does not have stays 100644, which is all Mochi can say about it. The trade, documented in the script: the mode is now STICKY PER PATH. Mochi cannot ask for a file to stop being executable or to stop being a symlink, and a symlink whose Mochi content is no longer a valid target mirrors as a broken symlink. That is the right trade while Mochi records no modes -- losing a bit silently on an ordinary edit is worse than keeping one that someone has to change on GitHub -- but it is a trade, and if Mochi ever records modes this is the code that should stop guessing. Checks: tools/remote/keepmodes_test.sh now asserts that an edited script keeps 100755 AND carries the edit, and that an edited symlink keeps 120000 AND carries its new target, alongside the existing assertions that an unchanged export is exactly the parent's tree, a new path is 100644, and a 100644 path stays 100644. Demonstrated on the real repository too: a change landed into a copy of the imported Cove store editing build-terminfo and terminfo/78 mirrors as 100755 and 120000 with the new content ('# edited by Mochi' and target 'y'), while kitty/main.py stays 100644. tools/remote_test.sh PASS, with 'mirror keeps modes: ok' and 'mirror refuses a destructive export: ok'. The cove import's first mirror run is still a no-op: keepmodes still turns the export tree into 051536b35fe3, cove's tip tree. I did not touch the box; the lead deploys.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "tools/site/mochid/mochi-github-sync (keepmodes), tools/remote/keepmodes_test.sh; tools/remote_test.sh PASS.",
+  "ord": 2307
+ }
+]

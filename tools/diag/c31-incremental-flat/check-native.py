@@ -12,16 +12,17 @@ parser.add_argument('--classes', action='store_true', help='also exercise the gr
 parser.add_argument('--ranks', action='store_true', help='exercise checked candidate/rank reuse')
 parser.add_argument('--chains', action='store_true', help='exercise checked positive-chain reuse')
 parser.add_argument('--growth', action='store_true', help='exercise delta-only dead-edge growth reuse')
+parser.add_argument('--links', action='store_true', help='compare complete checked-document replay with the old growth loader')
 args = parser.parse_args()
-if sum((args.ranks, args.classes, args.chains, args.growth)) > 1:
-    parser.error('--ranks, --classes, --chains and --growth are mutually exclusive')
+if sum((args.ranks, args.classes, args.chains, args.growth, args.links)) > 1:
+    parser.error('--ranks, --classes, --chains, --growth and --links are mutually exclusive')
 spec = repo / 'spec'
 env = {**os.environ, 'LEAN_NUM_THREADS': '6'}
 with tempfile.TemporaryDirectory(prefix='mochi-flat-check-') as tmp:
     out = Path(tmp)
     def run(*cmd):
         subprocess.run(['nice', 'lake', 'env', *map(str, cmd)], cwd=spec, env=env, check=True)
-    driver = ('CheckGrowth.lean' if args.growth else
+    driver = ('CheckLinks.lean' if args.links else 'CheckGrowth.lean' if args.growth else
               'CheckChains.lean' if args.chains else
               'CheckRanks.lean' if args.ranks else
               'CheckClasses.lean' if args.classes else 'Check.lean')

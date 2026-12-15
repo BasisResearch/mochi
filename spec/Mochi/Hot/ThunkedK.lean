@@ -185,15 +185,15 @@ def headWorkspaceOnK (inp : Input) (json : Bool) (n : String) (o l : Thunk Bytes
   | _ =>
     let cid := st.nextChange
     let a1 := mergeHeadsOn st n "merge heads"
-    if !snapAppends a1 then noOut json a1 ++ failA json (errText a1) else
+    if !snapAppends a1 then failA json (errText a1) else
     match afterOn st a1 with
-    | some (.ok st1) => noOut json a1 ++ checkoutActs inp.now json n st1 (st1.changeView cid) (wsDir n) (.change cid)
-    | some (.error e) => noOut json a1 ++ failA json e
+    | some (.ok st1) => mergeThen json a1 (checkoutActs inp.now json n st1 (st1.changeView cid) (wsDir n) (.change cid))
+    | some (.error e) => failA json e
     | none =>
       let d1 := (⟨o.get, l.get⟩ : Disk).performAll a1
       match FState.load d1.objs d1.log with
-      | .error e => noOut json a1 ++ failA json e
-      | .ok st1 => noOut json a1 ++ checkoutActs inp.now json n st1 (st1.changeView cid) (wsDir n) (.change cid)
+      | .error e => failA json e
+      | .ok st1 => mergeThen json a1 (checkoutActs inp.now json n st1 (st1.changeView cid) (wsDir n) (.change cid))
 
 def reportAfterK (rep : FState → ChangeId → Except String (FState × Change R × Report))
     (o l : Thunk Bytes) (st : FState) (sa : List Action) (cid : ChangeId) : Except String (FState × Change R × Report) :=

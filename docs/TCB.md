@@ -254,12 +254,17 @@ vendor/lean-zip-common/c/
 ## `mochi` (`spec/Main.lean`, with the store shell in `spec/Mochi/Shell/Store.lean`)
 
 `localLog` selects the existing mapped or checkpoint-loaded reader and prints
-`Foot.LocalLog.bodyRd` or `body`, with no batch or checkpoint. `bodyRd_eq`
-preserves the bytes under the existing `Rd.Agrees` contract; `text_eq_remote`
-and `json_eq_remote` identify those bytes with the remote CLI log and forge
-changes response. Local `log [-n N] [--json]` uses this presentation rather
-than the unchanged reference diagnostic `showLog`. Text defaults to 20 rows;
-JSON retains the complete forge payload, including unlanded changes, as remotely.
+`Foot.LogAll.bodyRd` or `body`, with no batch or checkpoint. `bodyRd_eq`
+preserves the bytes under the existing `Rd.Agrees` contract; `body_reference`
+identifies them with the existing unfiltered `ChangeInfo.of` metadata and CLI
+renderer. `row_mem` includes every stored object, including internal merges,
+with its original dependencies. Text defaults to 20 landed rows, newest first;
+JSON retains all submitted rows. The loaded/mapped HTTP handlers use the same
+proved bodies for `/api/cli/log-all/N`, `/api/cli/log-json` and legacy log text
+routes; `replyRd_eq` preserves their complete response bytes. New clients report
+a failed complete-log request instead of falling back to filtered forge rows.
+The older filtered LocalLog helpers, forge browser and reference diagnostic
+`showLog` keep their definitions and existing theorem statements.
 
 Loaded everyday reads (C27-R-loaded-reads) add no trusted files, axioms or FFI.
 `Main.statusInputB` walks the same files and reads the same base as `agentInputB`,

@@ -8,7 +8,8 @@ def multiAny (R : Rd) (rows : List (ChangeId × List Flag)) (inp : Input) (files
   let o := PreviewRd.mergeObj R (wsId ws) "merge heads"
   if R.hasObj (objHash (cobjC.enc o)) then none else
   let A := PreviewRd.result R o
-  (singleAny A rows inp files json ws n o.id).map fun ys => noOut json (PreviewRd.landActions o none) ++ ys
+  (singleAny A rows inp files json ws n o.id).map fun ys =>
+    mergeThen json (PreviewRd.landActions o none) ys
 
 set_option maxHeartbeats 1000000 in
 theorem multiAny_sound {R : Rd} {st : FState} {ob lb : ByteArray}
@@ -34,7 +35,7 @@ theorem multiAny_sound {R : Rd} {st : FState} {ob lb : ByteArray}
       rw [Nat.max_eq_right (Nat.le_succ R.nextChange)]
       rfl
     change (singleAny A rows inp files json ws n obj.id).map
-      (fun ys => noOut json (PreviewRd.landActions obj none) ++ ys) = some acts at hr
+      (fun ys => mergeThen json (PreviewRd.landActions obj none) ys) = some acts at hr
     cases hs : singleAny A rows inp files json ws n obj.id with
     | none => simp only [hs, Option.map_none] at hr; cases hr
     | some ys =>
@@ -77,7 +78,7 @@ def routeAll (R : Rd) (rows : List (ChangeId × List Flag)) (inp : Input) (files
     if R.hasObj (objHash (cobjC.enc obj)) then none else
     let A := PreviewRd.result R obj
     (singleAny A rows inp files j ws n obj.id).map fun ys =>
-      readPlan A inp files ws n obj.id (noOut j (PreviewRd.landActions obj none) ++ ys)
+      readPlan A inp files ws n obj.id (mergeThen j (PreviewRd.landActions obj none) ys)
 
 set_option maxHeartbeats 1000000 in
 theorem route_single {R : Rd} {st : FState} {ob lb : ByteArray}
@@ -111,7 +112,8 @@ theorem route_multi {R : Rd} {st : FState} {ob lb : ByteArray}
     mapRefreshReply (refreshSides (.refresh ws j) {inp with files := files.toW} st)
       (actionsPlan (refreshActsOnRK rows hotRep {inp with files := files.toW} j ws o l st)) =
         readPlan (PreviewRd.result R (PreviewRd.mergeObj R (wsId ws) "merge heads")) inp files ws n R.nextChange
-          (noOut j (PreviewRd.landActions (PreviewRd.mergeObj R (wsId ws) "merge heads") none) ++ ys) := by
+          (mergeThen j (PreviewRd.landActions (PreviewRd.mergeObj R (wsId ws) "merge heads") none)
+            ys) := by
   let obj := PreviewRd.mergeObj R (wsId ws) "merge heads"
   let A := PreviewRd.result R obj
   obtain ⟨u, hm, ha, hA, Iu, Cu, ob2, lb2, hu⟩ := PreviewRd.merge_ready hl I hR (wsId ws) "merge heads" hh
@@ -129,7 +131,8 @@ theorem route_multi {R : Rd} {st : FState} {ob lb : ByteArray}
       cases ds with
       | nil => simp [hfr] at hf
       | cons b ds => simp only [ha, hcid]
-  have hrm : multiAny R rows inp files j ws n = some (noOut j (PreviewRd.landActions obj none) ++ ys) := by
+  have hrm : multiAny R rows inp files j ws n
+      = some (mergeThen j (PreviewRd.landActions obj none) ys) := by
     simp only [multiAny, hh, Bool.false_eq_true, ite_false,
       show (PreviewRd.mergeObj R (wsId ws) "merge heads").id = R.nextChange from rfl, hs, Option.map_some]
     rfl
@@ -156,7 +159,8 @@ theorem routeAll_multi (R : Rd) (rows : List (ChangeId × List Flag)) (inp : Inp
       (if R.hasObj (objHash (cobjC.enc (PreviewRd.mergeObj R (wsId ws) "merge heads"))) then none else
         (singleAny (PreviewRd.result R (PreviewRd.mergeObj R (wsId ws) "merge heads")) rows inp files j ws n R.nextChange).map
           fun ys => readPlan (PreviewRd.result R (PreviewRd.mergeObj R (wsId ws) "merge heads")) inp files ws n R.nextChange
-            (noOut j (PreviewRd.landActions (PreviewRd.mergeObj R (wsId ws) "merge heads") none) ++ ys)) := by
+            (mergeThen j (PreviewRd.landActions (PreviewRd.mergeObj R (wsId ws) "merge heads") none)
+              ys)) := by
   unfold routeAll
   cases hfr : frontierRd R with
   | nil => rfl

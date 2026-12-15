@@ -1,0 +1,34 @@
+[
+ {
+  "id": "C27-R-fuzz-regression-gate",
+  "group": "C27",
+  "owner": "codex-loaded-reads",
+  "state": "done",
+  "crit": false,
+  "title": "Mandatory per-landing fuzzer regression runner",
+  "dep": [
+   "C27-R-fuzz"
+  ],
+  "blocked_on": [],
+  "detail": "Mandatory pre-landing gate documented in canonical tools/skills/mochi-fleet/SKILL.md and coord/C27-R-fuzz-regression-gate.md. run_all.sh rebuilds current mochi/mochid at6threads, then discovers every regress/*.sh serially, excludes itself, and forwards explicit fresh binary paths. Known-failing.tsv links each confirmed bug item; only exit1 plus REPRODUCED counts as expected. XPASS, unlisted failure, setup/signal errors, build failure even with old binaries, missing scripts/bug links, duplicate/invalid manifest, empty suite all fail loudly; cases continue after a failure.8 policy tests/13 scenarios PASS. Initial1338 run caught fixed drop-edit XPASS (entry removed, script retained) and new wsrm unlisted failure (explicitly confirmed/listed C27-R-wsrm-unlanded). Priority merge regression was fixed/landed FIRST1350, closed1352, WF/parity96 pass, clean workspace; no runner changes landed before that. Full backup before official runner refresh1354, all6 own hashes retained. Newly landed textgate_local_vs_remote.sh then failed UNLISTED exactly as required, explicitly reproduced existing C27-R-textgate-scope; default decision add that confirmed filed bug to manifest, without automatic baselining. Two named refresh-refusal fixtures still fail against C27-R-refresh-refusal-writes. Final suite expectation1PASS/4XFAIL/0FAIL. No Lean or production runtime source change in runner task. Notes /tmp/c27-fuzz-gate-NOTES.md. Final1354 runner PASS:1passed,4still failing as expected,0failed. Ready for single runner landing after completed1350/1352 priority fix.",
+  "evidence": [
+   "coord/C27-R-fuzz-regression-gate.md",
+   "tools/fuzz/regress/run_all.sh",
+   "tools/fuzz/regress/known-failing.tsv",
+   "tools/fuzz/regress_runner_test.py",
+   "tools/skills/mochi-fleet/SKILL.md"
+  ],
+  "ord": 2353,
+  "validation": {
+   "base": 1354,
+   "passing": 1,
+   "known_failing": 4,
+   "unexpected_failures": 0,
+   "policy_tests": 8,
+   "policy_fixture_scenarios": 13,
+   "initial_xpass_and_unknown_failures_detected": true,
+   "fresh_build": "mochi mochid, LEAN_NUM_THREADS=6",
+   "no_lean_edits": true
+  }
+ }
+]

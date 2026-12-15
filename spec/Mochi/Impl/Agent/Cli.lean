@@ -485,6 +485,15 @@ def snapAppends : List Action → Bool
 def noOut (json : Bool) (acts : List Action) : List Action :=
   if json then acts.filter fun a => match a with | .out _ => false | _ => true else acts
 
+/-- **Commit the merge only if what it was for succeeded.** A `mergeHeads` batch is built
+before the step it is for has decided, and `refresh`, `claim` and `release` put it in the
+reply either way: a refusal then moved `main` while telling the agent its workspace was
+unchanged, and the batch's own "change N landed" was printed although nothing had landed
+(C27-R-refresh-refusal-writes, found by `tools/fuzz`). On any exit but `exitOk` the batch is
+dropped whole -- no append and no print -- so the refusal says what happened. -/
+def mergeThen (json : Bool) (a1 r : List Action) : List Action :=
+  if exitOf r == some exitOk then noOut json a1 ++ r else r
+
 /-- The error messages of actions, joined. -/
 def errText (acts : List Action) : String :=
   String.join (acts.filterMap fun a => match a with | .err m => some m.trimAscii.toString | _ => none)
@@ -2088,11 +2097,11 @@ def headWorkspace (inp : Input) (json : Bool) (n : String) (o l : Bytes) (st : F
   | _ =>
     let cid := st.nextChange
     let a1 := Fast.run (.mergeHeads n "merge heads") o l []
-    if !snapAppends a1 then noOut json a1 ++ failA json (errText a1) else
+    if !snapAppends a1 then failA json (errText a1) else
     let d1 := (⟨o, l⟩ : Disk).performAll a1
     match FState.load d1.objs d1.log with
-    | .error e => noOut json a1 ++ failA json e
-    | .ok st1 => noOut json a1 ++ checkoutActs inp.now json n st1 (st1.changeView cid) (wsDir n) (.change cid)
+    | .error e => failA json e
+    | .ok st1 => mergeThen json a1 (checkoutActs inp.now json n st1 (st1.changeView cid) (wsDir n) (.change cid))
 
 /-! ## The obligation queue (C14 P6) -/
 
@@ -2123,13 +2132,13 @@ def noteWith (inp : Input) (json : Bool) (o l : Bytes) (a kind ob : String) (wan
     List Action :=
   let intent := if kind = "claim" then claimIntent ob else releaseIntent ob
   let a1 := Fast.run (.mergeHeads a intent) o l []
-  if !snapAppends a1 then noOut json a1 ++ failA json (errText a1) else
+  if !snapAppends a1 then failA json (errText a1) else
   let d1 := (⟨o, l⟩ : Disk).performAll a1
   match FState.load d1.objs d1.log with
-  | .error e => noOut json a1 ++ failA json e
+  | .error e => failA json e
   | .ok st1 =>
     let h := holder (storeOf st1) (mainOf st1) ob
-    if h ≠ want then noOut json a1 ++ failA json s!"internal error: {ob} is not {kind}ed after landing" else
+    if h ≠ want then failA json s!"internal error: {ob} is not {kind}ed after landing" else
     noOut json a1 ++
     [if json then outJ (.obj [("ok", .bool true), ("obligation", .str ob), ("holder", holderJ h),
         ("change", .num (st1.nextChange - 1)), ("exit", .num exitOk)])
@@ -2582,11 +2591,12 @@ def refreshActs (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (st : FS
     | [h] => refreshOn inp json ws o l st n h
     | _ =>
       let a1 := Fast.run (.mergeHeads (wsId ws) "merge heads") o l []
-      if !snapAppends a1 then noOut json a1 ++ failA json (errText a1) else
+      if !snapAppends a1 then failA json (errText a1) else
       let d1 := (⟨o, l⟩ : Disk).performAll a1
       match FState.load d1.objs d1.log with
-      | .error e => noOut json a1 ++ failA json e
-      | .ok st1 => noOut json a1 ++ refreshOn inp json ws d1.objs d1.log st1 n (st1.nextChange - 1)
+      | .error e => failA json e
+      | .ok st1 =>
+        mergeThen json a1 (refreshOn inp json ws d1.objs d1.log st1 n (st1.nextChange - 1))
 
 /-! ## Workspace status (`docs/disk.md`) -/
 

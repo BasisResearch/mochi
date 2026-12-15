@@ -152,6 +152,91 @@ Not me, and not in this change: add the registry line, put the store in
 push `cove`, or the hourly timer will log "push to GitHub failed (deploy key not
 authorised?)" — harmlessly, since it never forces.
 
-## Results
+## Results: the import is done locally and every check passes
 
-(step 2's measurements go here; this section is a placeholder until the import has run)
+All on the Framework, every step under
+`systemd-run --user --scope -p MemoryMax=4G -p MemorySwapMax=0`, with
+`mochi`/`mochid`/`mogi` built at base 1292 in `ws/fuzz/spec`. Scratch store at
+`.worker/c27-fuzz/cove/store256`; nothing was written to the box.
+
+| step | result | wall | peak RSS |
+|---|---|---:|---:|
+| `mogi import -n 123 --check` | **123 commits, 2,265 objects, 0 failed** | 1:02 | 0.50 GB |
+| `mogi import -n 123 --mochi --window 256` | **123 changes** | 1:56 | 3.45 GB |
+| `mogi import -n 123 --mochi --window 16` | 123 changes, **store byte-identical** to the above | 2:46 | 2.88 GB |
+| `mochi log` on the store | reads it, 123 changes, change 123 is `9c4d7dad840a` | — | — |
+| `mogi export` of main | 1,295 files | 0:21 | 2.86 GB |
+| `mochid serve` boot | **ready in 4.7 s**, forge answers 200 | 4.7 s | **0.71 GB** |
+| `mochi workspace new probe --base head` | **1,295 files** | — | 0.81 GB (daemon) |
+
+**Store size: 48,092,149 B (46 MB)** — `objects` 47,931,139 B, `log` 6,642 B — against
+81,379,000 B for the git `.git` of the same branch.
+
+The two imports being **byte-identical in both `objects` and `log`** is the check on my
+own claim that `--window` is only a memory knob: it is, measured, not assumed. Window
+256 is faster, window 16 costs 0.6 GB less. Either fits the 4 GB cap; the import runs
+here, not on the box, so this is only about re-running it.
+
+### The tree is git's tree, every path
+
+Two independent ways, because the lead asked for the per-path property and the tree
+hash is the decisive one:
+
+1. **Per-path diff of the exported tree against the real `cove` tip:**
+   `git diff-tree -r cove^{tree} mochi-export^{tree}` reports **69 paths**, and in
+   every one of the 69 the **blob hash is unchanged** — 68 are `100755 → 100644` and 1
+   is `120000 → 100644`. **No path differs in content**, and no path is extra or
+   missing (1,295 both sides).
+2. **A full recursive byte diff of the two real checkouts** — the Mochi workspace
+   `mochi workspace new probe --base head` produced, against a git checkout of `cove`:
+   1,295 files each, and `diff -r --no-dereference` reports **exactly one line**:
+
+   ```
+   File gitco/terminfo/78 is a symbolic link while file cl/ws/probe/terminfo/78 is a regular file
+   ```
+
+   Its bytes are equal on both sides (`x`), so even that is a type difference, not a
+   content one.
+
+### The mirror: rehearsed, not argued
+
+Run with the real function from `tools/site/mochid/mochi-github-sync`
+(`KEEPMODES_ONLY=1`), against the real `cove` tip:
+
+```
+export tree      bcd17a273f8a2b29f03ed4894b61180ce1977e27
+keepmodes tree   051536b35fe325194b5045c445418c36c127422e
+cove tip tree    051536b35fe325194b5045c445418c36c127422e      <- equal
+```
+
+So after the import the hourly mirror finds `parent^{tree}` equal to the tree it
+computed, its `if` is false, and it **commits nothing and pushes nothing**. The
+fast-forward question is settled twice over: by construction (the pushed commit's parent
+is always GitHub's current tip) and by the first run being a no-op.
+
+### What a Mochi checkout of Cove is missing, measured
+
+* **68 executable files become non-executable.** git's tip has 68 at `100755`; the Mochi
+  workspace has **0 files with the executable bit**. `build-terminfo` is byte-identical
+  and `-rw-r--r--`. Anyone building Cove from a Mochi workspace has to `chmod +x` those
+  68 or invoke them through their interpreter.
+* **`terminfo/78` is a regular file holding `x`** instead of a symlink to `x`.
+
+Neither affects the mirror (keepmodes restores both as long as the blob is unchanged),
+and neither loses a byte. They affect whether a Mochi workspace is a usable Cove
+checkout, which is the decision in §2 of this plan.
+
+### One operational note from doing it
+
+`mochid serve` holds the store lock for its whole life, so a leftover daemon on the
+same store makes the next one block for ever with no output beyond its two boot-cache
+lines, looking exactly like a slow boot. I measured "no boot in 6 minutes" twice before
+spotting that my own first daemon still had the lock; the real boot is 4.7 s. Worth
+knowing on the box: if `mochid-project@cove` ever seems not to come up, check for a
+second process on `/srv/projects/cove` before concluding the store is the problem.
+
+## Ready for the lead
+
+The store is at `.worker/c27-fuzz/cove/store256/.mochi` on the Framework (46 MB), it
+loads, it serves in under five seconds at 0.71 GB, a workspace off it is git's tree to
+the byte, and the first mirror run will push nothing. I have not touched the box.

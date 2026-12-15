@@ -169,7 +169,8 @@ def multi (R : Rd) (rows : List (ChangeId × List Flag)) (inp : Input) (files : 
   let o := PreviewRd.mergeObj R (wsId ws) "merge heads"
   if R.hasObj (objHash (cobjC.enc o)) then none else
   let A := PreviewRd.result R o
-  (single A rows inp files json ws n o.id).map fun ys => noOut json (PreviewRd.landActions o none) ++ ys
+  (single A rows inp files json ws n o.id).map fun ys =>
+    mergeThen json (PreviewRd.landActions o none) ys
 
 set_option maxHeartbeats 1000000 in
 theorem multi_sound {R : Rd} {st : FState} {ob lb : ByteArray}
@@ -195,7 +196,7 @@ theorem multi_sound {R : Rd} {st : FState} {ob lb : ByteArray}
       rw [Nat.max_eq_right (Nat.le_succ R.nextChange)]
       rfl
     change (single A rows inp files json ws n obj.id).map
-      (fun ys => noOut json (PreviewRd.landActions obj none) ++ ys) = some acts at hr
+      (fun ys => mergeThen json (PreviewRd.landActions obj none) ys) = some acts at hr
     cases hs : single A rows inp files json ws n obj.id with
     | none => simp only [hs, Option.map_none] at hr; cases hr
     | some ys =>

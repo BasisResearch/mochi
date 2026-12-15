@@ -3,6 +3,7 @@ import Mochi.Shell.AppendCheck
 import Mochi.Remote.WorkspaceDiff
 import Mochi.Foot.ConflictsRead
 import Mochi.Foot.LocalLog
+import Mochi.Foot.LogAll
 import Mochi.Remote.HeadCkW
 import Mochi.Remote.StatusInput
 import Mochi.Remote.StatusRefs
@@ -1079,12 +1080,18 @@ def remoteRead (url : String) (args : List String) : IO (Option UInt32) := do
       | .inr p => some (s!"raw/{urlPath p}", 0)
     | _ => none
   let some (path, n) := q | return none
+  -- CLI JSON retains merge records and original dependency edges, while the
+  -- forge's browser list deliberately folds them away.
+  if args.head? == some "log" then
+    let endpoint := if json then "log-json" else s!"log-all/{n}"
+    match ← forgeGetB s!"{base}/api/cli/{endpoint}" with
+    | .ok b => (← IO.getStdout).write b; return some 0
+    | .error e => (← IO.getStderr).putStr e; return some 1
   -- Additive endpoints return exactly the existing renderer's output
   -- (`CliRead.body_eq`). Old servers and unsuccessful reads retain the old
-  -- JSON/error path; --json continues to use that path as well.
+  -- JSON/error path; non-log --json continues to use that path as well.
   if !json then
     let direct := match args with
-      | ["log"] | ["log", "-n", _] => some s!"log/{n}"
       | ["show", x] => match Mochi.Forge.CliText.showArg x with
         | .inl c => some s!"change/{c}"
         | .inr p => some s!"raw/{urlPath p}"
@@ -1128,11 +1135,11 @@ def localLog (n : Nat) (json : Bool) (mapFlags : List String) : IO UInt32 := do
     if let some (ob, lb) ← cleanArrays then
       if let some S ← Mochi.Shell.FootRead.snapshot (← storeBusy.get) ob lb then
         if let .ok D := S.rd then
-          (← IO.getStdout).putStr (Mochi.Foot.LocalLog.bodyRd json n D.reads)
+          (← IO.getStdout).putStr (Mochi.Foot.LogAll.bodyRd json n D.reads)
           return 0
   let ck ← readArr (inStore Mochi.Crash.headF)
   let render : Mochi.Impl.Fast.Loaded → List Action := fun r => match r with
-    | .ok st _ _ => [say (Mochi.Foot.LocalLog.body json n st)]
+    | .ok st _ _ => [say (Mochi.Foot.LogAll.body json n st)]
     | .err e => [.err (e ++ "\n")]
     | .needObjects => [.err "error: could not load the local log\n"]
   runStoreA

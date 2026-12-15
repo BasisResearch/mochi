@@ -1,0 +1,22 @@
+[
+ {
+  "id": "C27-R-log-merge-visibility",
+  "group": "C27",
+  "crit": true,
+  "owner": "codex-loaded-reads",
+  "state": "done",
+  "dep": [
+   "C27-R-log-parity"
+  ],
+  "blocked_on": [],
+  "title": "Restore merge changes in local and remote CLI log",
+  "detail": "Lead priority ahead of unlanded fuzz runner.1326 reused forge LogF.changesF/CliLoaded.logText, which intentionally hide merge-heads scaffolding; choosing them for local CLI broke the documented all-landed-changes behavior. Default keep agreed remote compact/newest-first format and20 default, but include every landed merge; JSON includes all store objects and ORIGINAL dependencies. Add new functions with proofs to existing unfiltered ChangeInfo.of plus existing CliTyped/CliText renderers; preserve old definitions/statements including1326 proofs. Restore raw merge/dependency assertions in workflow test using -n100 for total count and JSON for deps, and add exact four-change merge fixture to byte parity regression. Fresh loaded/mapped paths and JSON endpoint share new core; no forge-browser change. Runner work preserved unlanded in p7-fuzz-gate base1341, backups/notes /tmp/c27-fuzz-gate-NOTES.md. Fix lands first. Implemented in new Foot/LogAll.lean with old definitions/statements preserved.10 new theorems, capstones standard3. Both CLI reader modes and both HTTP modes share complete bodies including legacy text route. Versioned log-all/log-json avoid filtered fallback. Workflow test PASS with export0 (mogi built for invalid-tree refusal); retained count/all-merge/original-deps assertions. Parity96 +6legacy-route checks PASS, exact4change merge fixture included; old1338 pair fails missingmerge27. Native1311/default675 builds pass. Existing Mochi source files byte-identical to1341 control. Full report coord/C27-R-log-merge-visibility.md. Backup/refresh before priority fix landing; runner source remains unlanded. Integration: first refresh refused (without changes) because P3s1345 independently hardened workflow assertions. Reverted only my overlapping test edits to original base, then official refresh1348 imported P3s raw-store history helper/assertions. No peer source copied. All runtime/proof/parity edits retained; reviewed peer Mochid report-flags optimization. Parity still explicitly requires exact4 CLI rows inclmerge4/deps[2,3], alongside rich28-row fixture. Rebuilding/retesting final1348. Final1348 native1410/default builds PASS. Workflow with peer history helper PASS; parity96 plus6legacy HTTP checks PASS; text0,TCB94/114,board clean. Landing fix before resuming runner.",
+  "evidence": [
+   "coord/C27-R-log-merge-visibility.md",
+   "tools/log_parity_test.py",
+   "tools/agent_workflow_test.sh",
+   "spec/Mochi/Foot/LogAll.lean"
+  ],
+  "ord": 2354
+ }
+]

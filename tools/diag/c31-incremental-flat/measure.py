@@ -18,6 +18,8 @@ p.add_argument('out', type=Path)
 p.add_argument('--at-boot', action='store_true')
 p.add_argument('--mapped', action='store_true')
 p.add_argument('--timeout', type=float, default=1800)
+p.add_argument('--land-mem-mb', type=int, help='optional scratch-daemon planner cap, applied equally to both arms')
+p.add_argument('--expect-error', action='store_true', help='capture an expected Wire v3 error reply for a negative comparison')
 a = p.parse_args()
 out, seed, binary = a.out.resolve(), a.seed.resolve(), a.binary.resolve()
 out.mkdir(exist_ok=False)
@@ -51,6 +53,8 @@ for key in ['MOCHI_TOKEN', 'MOCHI_REMOTE', 'MOCHID_FOOTPRINT']:
 args = [str(binary), 'serve', '--hot', '--port', str(port), '--plan-pool', '1',
         '--boot-rows-max', '1000000' if a.at_boot else '0',
         '--footprint' if a.mapped else '--no-mapped']
+if a.land_mem_mb is not None:
+    args += ['--land-mem-mb', str(a.land_mem_mb)]
 result = {'binary': str(binary), 'binary_sha256': digest(binary), 'args': args,
           'before_sha256': hashes(), 'loadavg': Path('/proc/loadavg').read_text().split()[:3]}
 start = time.monotonic()
@@ -84,7 +88,8 @@ with (out / 'daemon.log').open('wb') as log:
         result['reply'] = {'status': status, 'headers': headers, 'bytes': len(reply),
                            'sha256': hashlib.sha256(reply).hexdigest()}
         result['after_reply'] = usage(daemon.pid)
-        assert status == 200 and reply[:2] == bytes([3, 0]), result['reply']
+        assert status == 200 and reply[:2] == bytes([3, 2 if a.expect_error else 0]), result['reply']
+        result['reply_class'] = 'error' if a.expect_error else 'success'
         result['ok'] = True
         print('reply', round(result['request_s'], 3), result['reply'], flush=True)
     finally:

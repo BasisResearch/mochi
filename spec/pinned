@@ -4,3 +4,16 @@
 # (mochi-statement-check; verdicts at https://mochi.kirancodes.me/statements/mochi.json).
 # An exception is an `approve NAME` line here, added only with the lead's agreement, in the same
 # landing as the change it approves.
+
+# C27-R-refresh-refusal-writes (itemsc, 2026-12-14; the lead routed the fix and asked for
+# `refresh_open` to be restated at `refreshActs`). A refused `mochi refresh` had already appended
+# its merge-heads change, and so had a refused `claim`/`release` (`noteWith`). The fix commits the
+# merge only when the step it was for succeeds (`Agent.mergeThen`), which these four statements
+# describe: three are mirror equalities whose right-hand side IS the shape being fixed, and
+# `noteWith_store` said the store ALWAYS gets the merge, where it now says the merge or nothing --
+# the disjunction `claim_store`, `release_store` and `refreshActs_store` already had. Every
+# conclusion is otherwise unchanged, and `refresh_open` itself is untouched.
+approve Mochi.Impl.Agent.refreshMergeOn_eq
+approve Mochi.Impl.Agent.noteWith_store
+approve Mochi.Foot.RefreshRd.route_multi
+approve Mochi.Foot.RefreshRd.routeAll_multi

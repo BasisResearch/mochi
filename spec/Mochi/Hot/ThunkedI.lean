@@ -429,15 +429,15 @@ def refreshOnFHKShared (rep : FState → ChangeId → Except String (FState × C
 def refreshMergeOnHK (rep : FState → ChangeId → Except String (FState × Change R × Report))
     (inp : Input) (json : Bool) (ws : String) (o l : Thunk Bytes) (st : FState) (n : ChangeId) : List Action :=
   let a1 := mergeHeadsOn st (wsId ws) "merge heads"
-  if !snapAppends a1 then noOut json a1 ++ failA json (errText a1) else
+  if !snapAppends a1 then failA json (errText a1) else
   let d1 := (⟨o.get, l.get⟩ : Disk).performAll a1
   match afterOn st a1 with
-  | some (.ok st1) => noOut json a1 ++ refreshOnFHK rep inp json ws (Thunk.pure d1.objs) (Thunk.pure d1.log) st1 n (st1.nextChange - 1)
-  | some (.error e) => noOut json a1 ++ failA json e
+  | some (.ok st1) => mergeThen json a1 (refreshOnFHK rep inp json ws (Thunk.pure d1.objs) (Thunk.pure d1.log) st1 n (st1.nextChange - 1))
+  | some (.error e) => failA json e
   | none =>
     match FState.load d1.objs d1.log with
-    | .error e => noOut json a1 ++ failA json e
-    | .ok st1 => noOut json a1 ++ refreshOnFHK rep inp json ws (Thunk.pure d1.objs) (Thunk.pure d1.log) st1 n (st1.nextChange - 1)
+    | .error e => failA json e
+    | .ok st1 => mergeThen json a1 (refreshOnFHK rep inp json ws (Thunk.pure d1.objs) (Thunk.pure d1.log) st1 n (st1.nextChange - 1))
 
 def refreshActsOnHK (rep : FState → ChangeId → Except String (FState × Change R × Report))
     (inp : Input) (json : Bool) (ws : String) (o l : Thunk Bytes) (st : FState) : List Action :=

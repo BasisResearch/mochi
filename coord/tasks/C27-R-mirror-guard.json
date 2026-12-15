@@ -1,0 +1,18 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-mirror-guard",
+  "title": "The GitHub mirror refuses a destructive export: no changes mirrors nothing, and dropping more than a fifth of the branch's paths is refused and logged",
+  "owner": "fuzz",
+  "state": "review",
+  "blocked_on": "",
+  "dep": [],
+  "crit": true,
+  "done_when": "mochi-github-sync pushes nothing for a store with no changes, refuses an export that drops more than a fifth of the branch's paths unless /etc/mochid/allow-shrink/NAME exists, logs both, and tools/remote/mirror_guard_test.sh passes in tools/remote_test.sh.",
+  "detail": "fuzz 2026-12-14, on the lead's task after the cove import. The hazard, from the lead: the cove mirror timer ran 152 times this week against an EMPTY store and tried to push to kiranandcode/cove every hour; only the unauthorised deploy key stopped it. I confirmed the premise rather than assuming it: `mogi export` of a store with no changes succeeds and writes git's EMPTY tree (4b825dc642cb6eb9a060e54bf8d69288fbee4904), keepmodes has nothing to restore, so the computed tree differs from the parent's and the script would have committed and pushed a fast-forward deleting every file on the branch. A fast-forward is not a safety property. Two guards, both on the export rather than on a promise about it: (1) a store whose `mochi log` has no lines mirrors nothing -- logged, exit 0, because an empty store is an expected state for a newly added project and failing hourly would be alarm fatigue; (2) `shrink` compares the path sets of the tree that would be committed and of the branch tip and refuses when the export has no paths at all and the tip has 50 or more, or when it drops more than a fifth of them -- logged with the counts, nothing pushed, and exit 1 so the unit shows as failed, since that one is an anomaly somebody must see. /etc/mochid/allow-shrink/NAME (MOCHI_ALLOW_SHRINK_DIR for tests) overrides the second and says so in the log. One line of the script changed besides: it now sources `${MOCHI_ENV:-/srv/mochid/bin/mochi-project-env}`, so the whole flow can be tested off the box. tools/remote/mirror_guard_test.sh checks seven things against a scratch repository: the empty-tree premise; the empty export refused against a 60-path branch; 13 of 60 dropped refused; 12 of 60 (exactly a fifth) allowed, so a real deletion still mirrors; an export that adds and changes but removes nothing allowed; the override letting a refused push through and the refusal returning when it is removed; and end to end through the whole script with a stub environment and a local origin -- an empty store pushes nothing and does not fail the unit, a one-path store against the 60-path branch pushes nothing and does fail it, and an ordinary edit does push, as a fast-forward of the old tip, carrying the edit. Wired into tools/remote_test.sh beside keepmodes_test.sh, and documented in the GitHub mirror row of docs/mochid.md. keepmodes_test.sh still passes. I did not touch the box; the lead deploys.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "tools/site/mochid/mochi-github-sync, tools/remote/mirror_guard_test.sh, tools/remote_test.sh, docs/mochid.md.",
+  "ord": 2306
+ }
+]
