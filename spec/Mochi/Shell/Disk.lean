@@ -107,8 +107,9 @@ def statusOf (name : String) (remote : Option String) : IO (Option Bool) := do
 
 /-- `mochi workspace rm NAME [--remote URL]` (the proved command: removes the
 directory and records `workspace_rm`, so the store's list forgets it). -/
-def rmWorkspace (name : String) (remote : Option String) : IO Bool := do
-  let args := #["workspace", "rm", name] ++ (match remote with | some u => #["--remote", u] | none => #[])
+def rmWorkspace (name : String) (remote : Option String) (discardUnlanded : Bool := false) : IO Bool := do
+  let args := #["workspace", "rm", name] ++ (if discardUnlanded then #["--discard-unlanded"] else #[]) ++
+    (match remote with | some u => #["--remote", u] | none => #[])
   let r ← IO.Process.output { cmd := (← IO.appPath).toString, args }
   if r.exitCode != 0 then err r.stderr
   return r.exitCode == 0
@@ -155,7 +156,7 @@ def gc (args : List String) : IO UInt32 := do
       if age < o.idleDays * 86400000 then out s!"{n}: kept (edits not on main; used {age / 3600000} h ago)\n"
       else if o.discard then
         out s!"{n}: {if o.dryRun then "would remove" else "removed"} with its unlanded edits (idle {age / 86400000} days, --discard-unlanded) {showBytes size}\n"
-        unless o.dryRun do discard <| rmWorkspace n remote
+        unless o.dryRun do discard <| rmWorkspace n remote true
         freed := freed + size
       else
         let ls ← lakeDirs d

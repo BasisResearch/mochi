@@ -55,6 +55,13 @@ mochi build-cache put        # share this build with the machine's other workspa
 workspace's files with its base change's. It lists the paths changed, added and removed.
 `clean` means everything in the workspace is on `main`.
 
+`mochi workspace rm NAME [--discard-unlanded] [--json] [--remote URL]` uses
+that same status check before dispatching removal. By default it refuses with
+exit 1 and lists changed, added and removed paths, preserving the workspace and
+not recording `workspace_rm`. An unreadable or conflicted base also refuses.
+Land the edits first, or explicitly pass `--discard-unlanded` to delete them.
+Clean workspaces need no flag; `.mochi` metadata is excluded from the comparison.
+
 `mochi workspace gc [--idle DAYS] [--grace HOURS] [--discard-unlanded] [--dry-run]
 [--remote URL]`, from the directory holding `ws/`, handles each workspace by its status:
 

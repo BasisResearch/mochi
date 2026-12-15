@@ -32,6 +32,7 @@ import Mochi.Impl.Repo
 import Mochi.Impl.Encode
 import Mochi.Impl.Store
 import Mochi.Impl.Workspace
+import Mochi.Impl.Proof.SnapshotKey
 import Mochi.Impl.Proof.SnapshotUntouched
 import Mochi.Impl.Cli
 import Mochi.Impl.CliInv
@@ -283,3 +284,5 @@ import Mochi.Foot.ReaderIxSplit
 import Mochi.Foot.ReaderIxFuse
 import Mochi.Foot.LocalLog
 import Mochi.Foot.LogAll
+import Mochi.Impl.Agent.WsRemove
+import Mochi.Remote.ResolveNoLoss

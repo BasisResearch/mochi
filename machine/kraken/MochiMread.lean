@@ -96,3 +96,5 @@ import MochiMread.PutSliceDamageSpec
 import MochiMread.PutSliceZeroWorld
 
 import MochiMread.PutSliceSmallSpec
+
+import MochiMread.PutSliceBufferedComplete

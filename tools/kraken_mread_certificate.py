@@ -1883,6 +1883,237 @@ theorem slice_small_refines_witness_loaded
     return template.splitlines()
 
 
+REPORTS += ['slice_full_world_loaded', 'slice_full_safe_loaded', 'slice_full_witness_loaded', 'slice_full_refines_loaded', 'slice_filling_world_loaded', 'slice_filling_safe_loaded', 'slice_filling_witness_loaded', 'slice_filling_refines_loaded', 'slice_bounded_world_loaded', 'slice_bounded_safe_loaded', 'slice_bounded_witness_loaded']
+
+def slice_buffered_certificate_lines(hints):
+    hint = hints['put_slice.isra.0']
+    _, address, length, _, text_offset, text_address, text_size, *_ = hint['placement']
+    if length != 837:
+        raise ValueError("unexpected put_slice size")
+    template = """theorem slice_full_world_loaded
+    (retained owned : BitVec 64 → Prop) (data : MachineData) (bias : Nat) (stop : Int64)
+    (bytes pending : ByteArray) (counter : UInt64) (initial : OutputWorld)
+    (text : TextLoaded image @TEXT_OFFSET@ @TEXT_ADDRESS@ @TEXT_SIZE@ bias data.dmem)
+    (inputs : PutSliceBufferedInputs retained owned data (Int64.ofNat (bias+@ADDRESS@)) stop bytes pending counter)
+    (full : pending.size=65536)
+    (admission : ∀ cpu : MachineData, ∀ output : OutputWorld, ∀ offset : Nat, offset∈[419,751] →
+      ∃ input : Input OutputWorld,
+        input.state=⟨cpu,(Int64.ofNat (bias+@ADDRESS@))+Int64.ofNat offset⟩ ∧
+        input.pending=output ∧ Admitted input) :
+    Eventually errorMachine (FullBufferSliceResult retained data (Int64.ofNat (bias+@ADDRESS@)) stop bytes pending counter initial) ⟨⟨data,Int64.ofNat (bias+@ADDRESS@)⟩,⟨initial,none⟩⟩ := by
+
+  have loaded := symbol_prefix_loaded image @NAME_INDEXES@ @PLACEMENT@ bias 837
+    data.dmem slice_placement text (by decide)
+  have code : BytesAt data.dmem (Int64.ofNat (bias+@ADDRESS@)).toBitVec readerPutSliceBytes := by
+    simpa only [Int64.toBitVec_ofNat',slice_code] using loaded
+  exact put_slice_full_buffer_complete_world retained owned data (Int64.ofNat (bias+@ADDRESS@)) stop bytes pending counter initial
+    {inputs with code := code} full admission
+theorem slice_full_safe_loaded
+    (retained owned : BitVec 64 → Prop) (data : MachineData) (bias : Nat) (stop : Int64)
+    (bytes pending : ByteArray) (counter : UInt64) (initial : OutputWorld)
+    (text : TextLoaded image @TEXT_OFFSET@ @TEXT_ADDRESS@ @TEXT_SIZE@ bias data.dmem)
+    (inputs : PutSliceBufferedInputs retained owned data (Int64.ofNat (bias+@ADDRESS@)) stop bytes pending counter)
+    (full : pending.size=65536)
+    (admission : ∀ cpu : MachineData, ∀ output : OutputWorld, ∀ offset : Nat, offset∈[419,751] →
+      ∃ input : Input OutputWorld,
+        input.state=⟨cpu,(Int64.ofNat (bias+@ADDRESS@))+Int64.ofNat offset⟩ ∧
+        input.pending=output ∧ Admitted input) :
+    ∀ steps, safePrefix errorMachine (FullBufferSliceResult retained data (Int64.ofNat (bias+@ADDRESS@)) stop bytes pending counter initial) steps ⟨⟨data,Int64.ofNat (bias+@ADDRESS@)⟩,⟨initial,none⟩⟩ := by
+
+  have loaded := symbol_prefix_loaded image @NAME_INDEXES@ @PLACEMENT@ bias 837
+    data.dmem slice_placement text (by decide)
+  have code : BytesAt data.dmem (Int64.ofNat (bias+@ADDRESS@)).toBitVec readerPutSliceBytes := by
+    simpa only [Int64.toBitVec_ofNat',slice_code] using loaded
+  exact put_slice_full_buffer_complete_safe retained owned data (Int64.ofNat (bias+@ADDRESS@)) stop bytes pending counter initial
+    {inputs with code := code} full admission
+theorem slice_full_witness_loaded
+    (retained owned : BitVec 64 → Prop) (data : MachineData) (bias : Nat) (stop : Int64)
+    (bytes pending : ByteArray) (counter : UInt64) (initial : OutputWorld)
+    (text : TextLoaded image @TEXT_OFFSET@ @TEXT_ADDRESS@ @TEXT_SIZE@ bias data.dmem)
+    (inputs : PutSliceBufferedInputs retained owned data (Int64.ofNat (bias+@ADDRESS@)) stop bytes pending counter)
+    (full : pending.size=65536)
+    (admission : ∀ cpu : MachineData, ∀ output : OutputWorld, ∀ offset : Nat, offset∈[419,751] →
+      ∃ input : Input OutputWorld,
+        input.state=⟨cpu,(Int64.ofNat (bias+@ADDRESS@))+Int64.ofNat offset⟩ ∧
+        input.pending=output ∧ Admitted input) :
+    ∃ final, FullBufferSliceResult retained data (Int64.ofNat (bias+@ADDRESS@)) stop bytes pending counter initial final := by
+
+  have loaded := symbol_prefix_loaded image @NAME_INDEXES@ @PLACEMENT@ bias 837
+    data.dmem slice_placement text (by decide)
+  have code : BytesAt data.dmem (Int64.ofNat (bias+@ADDRESS@)).toBitVec readerPutSliceBytes := by
+    simpa only [Int64.toBitVec_ofNat',slice_code] using loaded
+  exact put_slice_full_buffer_complete_witness retained owned data (Int64.ofNat (bias+@ADDRESS@)) stop bytes pending counter initial
+    {inputs with code := code} full admission
+theorem slice_full_refines_loaded
+    (retained owned : BitVec 64 → Prop) (data : MachineData) (bias : Nat) (stop : Int64)
+    (bytes pending : ByteArray) (counter : UInt64) (initial : OutputWorld)
+    (text : TextLoaded image @TEXT_OFFSET@ @TEXT_ADDRESS@ @TEXT_SIZE@ bias data.dmem)
+    (inputs : PutSliceBufferedInputs retained owned data (Int64.ofNat (bias+@ADDRESS@)) stop bytes pending counter)
+    (full : pending.size=65536)
+    (admission : ∀ cpu : MachineData, ∀ output : OutputWorld, ∀ offset : Nat, offset∈[419,751] →
+      ∃ input : Input OutputWorld,
+        input.state=⟨cpu,(Int64.ofNat (bias+@ADDRESS@))+Int64.ofNat offset⟩ ∧
+        input.pending=output ∧ Admitted input) :
+    Eventually errorMachine (fun final =>
+      FullBufferSliceResult retained data (Int64.ofNat (bias+@ADDRESS@)) stop bytes pending counter initial final ∧
+      (final.world.status=none →
+        (Mochi.Disk.R2.Read.putSlice bytes data.regs.rdx.toNat data.regs.rcx.toNat).run
+          (initial.stdout++pending)=
+          (Except.ok (),final.world.output.stdout++
+            bytes.extract data.regs.rdx.toNat (data.regs.rdx.toNat+data.regs.rcx.toNat))))
+      ⟨⟨data,Int64.ofNat (bias+@ADDRESS@)⟩,⟨initial,none⟩⟩ := by
+  have native := slice_full_world_loaded retained owned data bias stop bytes pending counter initial text inputs full admission
+  apply eventually_weaken errorMachine _ _ _ ?_ native
+  intro final result
+  exact ⟨result,fun live => full_buffer_slice_refines_old inputs.lengthAdmitted inputs.offsetAdmitted result live⟩
+theorem slice_filling_world_loaded
+    (retained owned : BitVec 64 → Prop) (data : MachineData) (bias : Nat) (stop : Int64)
+    (bytes pending : ByteArray) (counter : UInt64) (initial : OutputWorld)
+    (text : TextLoaded image @TEXT_OFFSET@ @TEXT_ADDRESS@ @TEXT_SIZE@ bias data.dmem)
+    (inputs : PutSliceBufferedInputs retained owned data (Int64.ofNat (bias+@ADDRESS@)) stop bytes pending counter)
+    (separate : PutSliceSourceCountSeparate data (Int64.ofNat (bias+@ADDRESS@)) bytes)
+    (short : pending.size<65536) (overflow : 65536-pending.size<data.regs.rcx.toNat)
+    (admission : ∀ cpu : MachineData, ∀ output : OutputWorld, ∀ offset : Nat, offset∈[419,751] →
+      ∃ input : Input OutputWorld,
+        input.state=⟨cpu,(Int64.ofNat (bias+@ADDRESS@))+Int64.ofNat offset⟩ ∧
+        input.pending=output ∧ Admitted input) :
+    Eventually errorMachine (FlushCopySliceResult retained data (Int64.ofNat (bias+@ADDRESS@)) stop (pending++(bytes.extract data.regs.rdx.toNat (data.regs.rdx.toNat+data.regs.rcx.toNat)).extract 0 (65536-pending.size)) ((bytes.extract data.regs.rdx.toNat (data.regs.rdx.toNat+data.regs.rcx.toNat)).extract (65536-pending.size) (bytes.extract data.regs.rdx.toNat (data.regs.rdx.toNat+data.regs.rcx.toNat)).size) (counter.toNat+data.regs.rcx.toNat) initial) ⟨⟨data,Int64.ofNat (bias+@ADDRESS@)⟩,⟨initial,none⟩⟩ := by
+
+  have loaded := symbol_prefix_loaded image @NAME_INDEXES@ @PLACEMENT@ bias 837
+    data.dmem slice_placement text (by decide)
+  have code : BytesAt data.dmem (Int64.ofNat (bias+@ADDRESS@)).toBitVec readerPutSliceBytes := by
+    simpa only [Int64.toBitVec_ofNat',slice_code] using loaded
+  exact put_slice_filling_complete_world retained owned data (Int64.ofNat (bias+@ADDRESS@)) stop bytes pending counter initial
+    {inputs with code := code} separate short overflow admission
+theorem slice_filling_safe_loaded
+    (retained owned : BitVec 64 → Prop) (data : MachineData) (bias : Nat) (stop : Int64)
+    (bytes pending : ByteArray) (counter : UInt64) (initial : OutputWorld)
+    (text : TextLoaded image @TEXT_OFFSET@ @TEXT_ADDRESS@ @TEXT_SIZE@ bias data.dmem)
+    (inputs : PutSliceBufferedInputs retained owned data (Int64.ofNat (bias+@ADDRESS@)) stop bytes pending counter)
+    (separate : PutSliceSourceCountSeparate data (Int64.ofNat (bias+@ADDRESS@)) bytes)
+    (short : pending.size<65536) (overflow : 65536-pending.size<data.regs.rcx.toNat)
+    (admission : ∀ cpu : MachineData, ∀ output : OutputWorld, ∀ offset : Nat, offset∈[419,751] →
+      ∃ input : Input OutputWorld,
+        input.state=⟨cpu,(Int64.ofNat (bias+@ADDRESS@))+Int64.ofNat offset⟩ ∧
+        input.pending=output ∧ Admitted input) :
+    ∀ steps, safePrefix errorMachine (FlushCopySliceResult retained data (Int64.ofNat (bias+@ADDRESS@)) stop (pending++(bytes.extract data.regs.rdx.toNat (data.regs.rdx.toNat+data.regs.rcx.toNat)).extract 0 (65536-pending.size)) ((bytes.extract data.regs.rdx.toNat (data.regs.rdx.toNat+data.regs.rcx.toNat)).extract (65536-pending.size) (bytes.extract data.regs.rdx.toNat (data.regs.rdx.toNat+data.regs.rcx.toNat)).size) (counter.toNat+data.regs.rcx.toNat) initial) steps ⟨⟨data,Int64.ofNat (bias+@ADDRESS@)⟩,⟨initial,none⟩⟩ := by
+
+  have loaded := symbol_prefix_loaded image @NAME_INDEXES@ @PLACEMENT@ bias 837
+    data.dmem slice_placement text (by decide)
+  have code : BytesAt data.dmem (Int64.ofNat (bias+@ADDRESS@)).toBitVec readerPutSliceBytes := by
+    simpa only [Int64.toBitVec_ofNat',slice_code] using loaded
+  exact put_slice_filling_complete_safe retained owned data (Int64.ofNat (bias+@ADDRESS@)) stop bytes pending counter initial
+    {inputs with code := code} separate short overflow admission
+theorem slice_filling_witness_loaded
+    (retained owned : BitVec 64 → Prop) (data : MachineData) (bias : Nat) (stop : Int64)
+    (bytes pending : ByteArray) (counter : UInt64) (initial : OutputWorld)
+    (text : TextLoaded image @TEXT_OFFSET@ @TEXT_ADDRESS@ @TEXT_SIZE@ bias data.dmem)
+    (inputs : PutSliceBufferedInputs retained owned data (Int64.ofNat (bias+@ADDRESS@)) stop bytes pending counter)
+    (separate : PutSliceSourceCountSeparate data (Int64.ofNat (bias+@ADDRESS@)) bytes)
+    (short : pending.size<65536) (overflow : 65536-pending.size<data.regs.rcx.toNat)
+    (admission : ∀ cpu : MachineData, ∀ output : OutputWorld, ∀ offset : Nat, offset∈[419,751] →
+      ∃ input : Input OutputWorld,
+        input.state=⟨cpu,(Int64.ofNat (bias+@ADDRESS@))+Int64.ofNat offset⟩ ∧
+        input.pending=output ∧ Admitted input) :
+    ∃ final, FlushCopySliceResult retained data (Int64.ofNat (bias+@ADDRESS@)) stop (pending++(bytes.extract data.regs.rdx.toNat (data.regs.rdx.toNat+data.regs.rcx.toNat)).extract 0 (65536-pending.size)) ((bytes.extract data.regs.rdx.toNat (data.regs.rdx.toNat+data.regs.rcx.toNat)).extract (65536-pending.size) (bytes.extract data.regs.rdx.toNat (data.regs.rdx.toNat+data.regs.rcx.toNat)).size) (counter.toNat+data.regs.rcx.toNat) initial final := by
+
+  have loaded := symbol_prefix_loaded image @NAME_INDEXES@ @PLACEMENT@ bias 837
+    data.dmem slice_placement text (by decide)
+  have code : BytesAt data.dmem (Int64.ofNat (bias+@ADDRESS@)).toBitVec readerPutSliceBytes := by
+    simpa only [Int64.toBitVec_ofNat',slice_code] using loaded
+  exact put_slice_filling_complete_witness retained owned data (Int64.ofNat (bias+@ADDRESS@)) stop bytes pending counter initial
+    {inputs with code := code} separate short overflow admission
+theorem slice_filling_refines_loaded
+    (retained owned : BitVec 64 → Prop) (data : MachineData) (bias : Nat) (stop : Int64)
+    (bytes pending : ByteArray) (counter : UInt64) (initial : OutputWorld)
+    (text : TextLoaded image @TEXT_OFFSET@ @TEXT_ADDRESS@ @TEXT_SIZE@ bias data.dmem)
+    (inputs : PutSliceBufferedInputs retained owned data (Int64.ofNat (bias+@ADDRESS@)) stop bytes pending counter)
+    (separate : PutSliceSourceCountSeparate data (Int64.ofNat (bias+@ADDRESS@)) bytes)
+    (short : pending.size<65536) (overflow : 65536-pending.size<data.regs.rcx.toNat)
+    (admission : ∀ cpu : MachineData, ∀ output : OutputWorld, ∀ offset : Nat, offset∈[419,751] →
+      ∃ input : Input OutputWorld,
+        input.state=⟨cpu,(Int64.ofNat (bias+@ADDRESS@))+Int64.ofNat offset⟩ ∧
+        input.pending=output ∧ Admitted input) :
+    Eventually errorMachine (fun final =>
+      FlushCopySliceResult retained data (Int64.ofNat (bias+@ADDRESS@)) stop (pending++(bytes.extract data.regs.rdx.toNat (data.regs.rdx.toNat+data.regs.rcx.toNat)).extract 0 (65536-pending.size)) ((bytes.extract data.regs.rdx.toNat (data.regs.rdx.toNat+data.regs.rcx.toNat)).extract (65536-pending.size) (bytes.extract data.regs.rdx.toNat (data.regs.rdx.toNat+data.regs.rcx.toNat)).size) (counter.toNat+data.regs.rcx.toNat) initial final ∧
+      (final.world.status=none →
+        (Mochi.Disk.R2.Read.putSlice bytes data.regs.rdx.toNat data.regs.rcx.toNat).run
+          (initial.stdout++pending)=
+          (Except.ok (),final.world.output.stdout++((bytes.extract data.regs.rdx.toNat (data.regs.rdx.toNat+data.regs.rcx.toNat)).extract (65536-pending.size) (bytes.extract data.regs.rdx.toNat (data.regs.rdx.toNat+data.regs.rcx.toNat)).size))))
+      ⟨⟨data,Int64.ofNat (bias+@ADDRESS@)⟩,⟨initial,none⟩⟩ := by
+  have native := slice_filling_world_loaded retained owned data bias stop bytes pending counter initial text inputs separate short overflow admission
+  apply eventually_weaken errorMachine _ _ _ ?_ native
+  intro final result
+  exact ⟨result,fun live => filling_slice_refines_old (counter := counter) inputs.lengthAdmitted inputs.offsetAdmitted result live⟩
+theorem slice_bounded_world_loaded
+    (retained owned : BitVec 64 → Prop) (data : MachineData) (bias : Nat) (stop : Int64)
+    (bytes pending : ByteArray) (counter : UInt64) (initial : OutputWorld)
+    (text : TextLoaded image @TEXT_OFFSET@ @TEXT_ADDRESS@ @TEXT_SIZE@ bias data.dmem)
+    (inputs : PutSliceBufferedInputs retained owned data (Int64.ofNat (bias+@ADDRESS@)) stop bytes pending counter)
+    (separate : PutSliceSourceCountSeparate data (Int64.ofNat (bias+@ADDRESS@)) bytes)
+    (admission : ∀ cpu : MachineData, ∀ output : OutputWorld, ∀ offset : Nat, offset∈[419,751] →
+      ∃ input : Input OutputWorld,
+        input.state=⟨cpu,(Int64.ofNat (bias+@ADDRESS@))+Int64.ofNat offset⟩ ∧
+        input.pending=output ∧ Admitted input) :
+    Eventually errorMachine (BoundedSliceResult retained data (Int64.ofNat (bias+@ADDRESS@)) stop bytes pending counter initial) ⟨⟨data,Int64.ofNat (bias+@ADDRESS@)⟩,⟨initial,none⟩⟩ := by
+
+  have loaded := symbol_prefix_loaded image @NAME_INDEXES@ @PLACEMENT@ bias 837
+    data.dmem slice_placement text (by decide)
+  have code : BytesAt data.dmem (Int64.ofNat (bias+@ADDRESS@)).toBitVec readerPutSliceBytes := by
+    simpa only [Int64.toBitVec_ofNat',slice_code] using loaded
+  exact put_slice_bounded_complete_world retained owned data (Int64.ofNat (bias+@ADDRESS@)) stop bytes pending counter initial
+    {inputs with code := code} separate admission
+theorem slice_bounded_safe_loaded
+    (retained owned : BitVec 64 → Prop) (data : MachineData) (bias : Nat) (stop : Int64)
+    (bytes pending : ByteArray) (counter : UInt64) (initial : OutputWorld)
+    (text : TextLoaded image @TEXT_OFFSET@ @TEXT_ADDRESS@ @TEXT_SIZE@ bias data.dmem)
+    (inputs : PutSliceBufferedInputs retained owned data (Int64.ofNat (bias+@ADDRESS@)) stop bytes pending counter)
+    (separate : PutSliceSourceCountSeparate data (Int64.ofNat (bias+@ADDRESS@)) bytes)
+    (admission : ∀ cpu : MachineData, ∀ output : OutputWorld, ∀ offset : Nat, offset∈[419,751] →
+      ∃ input : Input OutputWorld,
+        input.state=⟨cpu,(Int64.ofNat (bias+@ADDRESS@))+Int64.ofNat offset⟩ ∧
+        input.pending=output ∧ Admitted input) :
+    ∀ steps, safePrefix errorMachine (BoundedSliceResult retained data (Int64.ofNat (bias+@ADDRESS@)) stop bytes pending counter initial) steps ⟨⟨data,Int64.ofNat (bias+@ADDRESS@)⟩,⟨initial,none⟩⟩ := by
+
+  have loaded := symbol_prefix_loaded image @NAME_INDEXES@ @PLACEMENT@ bias 837
+    data.dmem slice_placement text (by decide)
+  have code : BytesAt data.dmem (Int64.ofNat (bias+@ADDRESS@)).toBitVec readerPutSliceBytes := by
+    simpa only [Int64.toBitVec_ofNat',slice_code] using loaded
+  exact put_slice_bounded_complete_safe retained owned data (Int64.ofNat (bias+@ADDRESS@)) stop bytes pending counter initial
+    {inputs with code := code} separate admission
+theorem slice_bounded_witness_loaded
+    (retained owned : BitVec 64 → Prop) (data : MachineData) (bias : Nat) (stop : Int64)
+    (bytes pending : ByteArray) (counter : UInt64) (initial : OutputWorld)
+    (text : TextLoaded image @TEXT_OFFSET@ @TEXT_ADDRESS@ @TEXT_SIZE@ bias data.dmem)
+    (inputs : PutSliceBufferedInputs retained owned data (Int64.ofNat (bias+@ADDRESS@)) stop bytes pending counter)
+    (separate : PutSliceSourceCountSeparate data (Int64.ofNat (bias+@ADDRESS@)) bytes)
+    (admission : ∀ cpu : MachineData, ∀ output : OutputWorld, ∀ offset : Nat, offset∈[419,751] →
+      ∃ input : Input OutputWorld,
+        input.state=⟨cpu,(Int64.ofNat (bias+@ADDRESS@))+Int64.ofNat offset⟩ ∧
+        input.pending=output ∧ Admitted input) :
+    ∃ final, BoundedSliceResult retained data (Int64.ofNat (bias+@ADDRESS@)) stop bytes pending counter initial final := by
+
+  have loaded := symbol_prefix_loaded image @NAME_INDEXES@ @PLACEMENT@ bias 837
+    data.dmem slice_placement text (by decide)
+  have code : BytesAt data.dmem (Int64.ofNat (bias+@ADDRESS@)).toBitVec readerPutSliceBytes := by
+    simpa only [Int64.toBitVec_ofNat',slice_code] using loaded
+  exact put_slice_bounded_complete_witness retained owned data (Int64.ofNat (bias+@ADDRESS@)) stop bytes pending counter initial
+    {inputs with code := code} separate admission
+
+"""
+    values = {
+        '@PLACEMENT@': "⟨"+",".join(map(str,hint['placement']))+"⟩",
+        '@NAME_INDEXES@': str(list(b'put_slice.isra.0'))+f" {hint['symtab']} {hint['symbol']} {hint['load']}",
+        '@ADDRESS@': str(address),
+        '@TEXT_OFFSET@': str(text_offset),
+        '@TEXT_ADDRESS@': str(text_address),
+        '@TEXT_SIZE@': str(text_size),
+    }
+    for marker, value in values.items():
+        template = template.replace(marker,value)
+    return template.splitlines()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("elf", type=Path)
@@ -1922,6 +2153,7 @@ def main():
     lines += line_complete_certificate_lines(hints, program_count, data)
     lines += slice_certificate_lines(hints, program_count, data)
     lines += slice_small_certificate_lines(hints)
+    lines += slice_buffered_certificate_lines(hints)
     lines += ["end Mochi.Machine.Mread.Artifact", ""]
     lines += ["#print axioms Mochi.Machine.Mread.Artifact." + name for name in REPORTS]
     args.output.write_text("\n".join(lines) + "\n")

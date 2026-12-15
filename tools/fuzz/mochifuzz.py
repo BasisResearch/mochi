@@ -48,6 +48,9 @@ SCOPE = [
     "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0", "--quiet", "--",
 ]
 TOKEN = "fuzztok"
+# `mochi log` lists the 20 most recent changes unless asked for more; every check here
+# that asks "is this change in the log" must ask for the whole log.
+LOG_ALL = "1000000"
 
 
 def free_port() -> int:
@@ -401,7 +404,12 @@ class World:
             p = self.probe / ".mochi" / junk
             if p.exists():
                 p.unlink()
-        self.probe_log = self.sh.run("probe-log", [self.mochi, "log"], self.probe)
+        # `-n`: since the log-parity change (C27-R-log-parity) the local `mochi log`
+        # is the remote one, which lists only the most recent 20 by default. P5 asks
+        # whether a change is still in the log at all, so it must ask for all of it --
+        # without this the check calls every change below the 20 most recent "lost".
+        self.probe_log = self.sh.run("probe-log", [self.mochi, "log", "-n", LOG_ALL],
+                                     self.probe)
         return self.probe_log
 
     def main_files(self) -> tuple[dict[str, bytes], Res]:
@@ -613,7 +621,8 @@ def check_land_reply(w: World, u: User, ws: str, r: Res, before_files: dict[str,
     ch = j.get("change")
     if ch is not None:
         # the change it says it landed is in the log, with this agent
-        rl = w.sh.run("log-after", [w.mochi, "log", "--remote", w.url], u.dir)
+        rl = w.sh.run("log-after", [w.mochi, "log", "-n", LOG_ALL, "--remote", w.url],
+                      u.dir)
         if rl.rc == 0 and f"{ch}" not in rl.out:
             raise Violation("P2-reply-effect",
                             f"land says it landed change {ch} but `mochi log` does not list it",
@@ -1012,7 +1021,7 @@ def do_op(w: World, op: dict) -> list[Res]:
     elif kind == "ws_new":
         base = "head"
         if op.get("base") == "change":
-            rl = w.sh.run("log-base", [M, "log", "--remote", URL], u.dir)
+            rl = w.sh.run("log-base", [M, "log", "-n", LOG_ALL, "--remote", URL], u.dir)
             nums = [ln.split()[0] for ln in rl.out.splitlines() if ln.strip()[:1].isdigit()]
             base = nums[0] if nums else "head"
         argv = [M, "workspace", "new", op["ws"], "--base", base]

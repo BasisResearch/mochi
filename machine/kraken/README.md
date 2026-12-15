@@ -1741,7 +1741,7 @@ return is inhabited.
 The proof reuses the existing word-store and byte-array fragment lemmas.
 It introduces 108 standard-axiom library reports over 31 modules. Whole-ELF
 loaded-memory completion, safety, witnesses and old-action refinements retain
-all 227 preceding ELF theorem headers. Independent objdump checks now cover
+all 227 preceding ELF theorem headers. Independent objdump checks at this milestone cover
 all 50 instructions used by the proved slice paths and reject 135 branch
 condition changes, 51 instruction/operand changes and counter-store and
 conditional-move whole-ELF mutations.
@@ -1749,7 +1749,42 @@ conditional-move whole-ELF mutations.
 Original mappings, readable/writable stack and buffer, represented pending
 bytes, ownership and separation remain explicit premises. Hardware/model
 fidelity, System V/Linux ABI, stable ordinary RAM and exclusive streams remain
-assumptions. Captures are local. Slices that fill and flush during a call,
-large direct writes, mapping maintenance, complete commands, remaining
-errors/syscalls, opaque shim FFI interpretation, deployed capture, inflate
+assumptions. Captures are local. Large direct writes, mapping maintenance, complete
+commands, remaining errors/syscalls, opaque shim FFI interpretation, deployed capture, inflate
 and Darwin remain pending. Both C components remain in the TCB.
+
+### Bounded positive slices with inline flushing
+
+`PutSliceBufferedComplete.lean` proves the complete emitted
+`put_slice.isra.0` for every positive length through 32767 and every
+represented pending-buffer size through 65536, under the existing source
+bounds and touched count plus length at most 262143. The actual native
+entry, capacity calculations, byte copies, pending-count stores, inline
+write loop, four POPs and RET execute from original physical resources.
+Buffers already full at entry and buffers that fill during the call are
+included. Every positive partial write advances the exact output prefix.
+Zero progress and write errors follow the native exit_group(3) path.
+
+Successful native stdout followed by the represented pending bytes equals
+the unchanged `R2.Read.putSlice` action. The returned pending size is at
+most 65536. Selected original RAM, saved words, the System V caller frame,
+vector registers and the exact nonwrapping touched-counter sum are retained.
+Every finite native prefix is safe and a complete result is inhabited.
+The I/O-failure result gives the exact prefix of the old logical output.
+
+The mapped source is separated from the pending-count word updated between
+the two copies. Original mappings, readable/writable stack and buffer,
+represented pending bytes, ownership and separation are explicit premises.
+Hardware/model fidelity, System V/Linux ABI, stable ordinary RAM,
+exclusive streams and finite kernel calls are assumptions. Captures are
+local. Both C components remain in the TCB.
+
+This extension adds 167 standard-axiom library reports over 55 modules.
+The reader gate requires 1956 library reports and 244 whole-ELF reports,
+with all 233 preceding ELF theorem headers retained. The same 837-byte
+function quote has 79 selected instruction ASTs checked against objdump,
+228 rejected branch-condition changes and 80 rejected instruction/operand
+changes. All 19 whole-ELF mutation cases are required, including the inline
+write opcode and post-flush conditional move. Large direct writes, mapping
+maintenance, complete commands, other errors/syscalls, the opaque shim FFI
+interpretation, deployed capture, inflate and Darwin remain pending.

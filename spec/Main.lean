@@ -1,4 +1,5 @@
 import Mochi.Remote.ResolveSides
+import Mochi.Impl.Agent.WsRemove
 import Mochi.Shell.AppendCheck
 import Mochi.Remote.WorkspaceDiff
 import Mochi.Foot.ConflictsRead
@@ -2053,6 +2054,14 @@ def run (args : List String) : IO UInt32 := do
   -- here so that `parse`/`parseA` see the command they already know
   let mapFlags := args.filter fun a => a == "--mapped" || a == "--no-mapped"
   let args := args.filter fun a => a != "--mapped" && a != "--no-mapped"
+  let rmArgs := args.filter (· != "--discard-unlanded")
+  let isRm := match Mochi.Impl.Agent.parseA (Mochi.Remote.takeRemote rmArgs).2 with
+    | some (.wsRm ..) => true
+    | _ => false
+  let discardUnlanded := isRm && args.contains "--discard-unlanded"
+  let args := if isRm then rmArgs else args
+  -- Removal admission is local to the client: remote workspaces live here,
+  -- and a refusal must happen before dispatching the destructive command.
   -- `mochi --help`: asked for, so it goes to stdout and succeeds; a parse
   -- failure still prints usage on stderr with exit 2. The third line names the
   -- commands the other two do not: a new user otherwise learns `clone` only
@@ -2065,6 +2074,7 @@ def run (args : List String) : IO UInt32 := do
       "fetch-history | upgrade | build-cache ... | forge QUERY\n")
     out.putStr "install client: curl -fsSL https://mochi.kirancodes.me/dl/install.sh | sh\n"
     out.putStr "usage: mochi diff [WS] [--json] [--remote URL]  (against the workspace base; WS optional inside ws/NAME)\n"
+    out.putStr "usage: mochi workspace rm NAME [--discard-unlanded] [--json] [--remote URL]\n"
     return 0
   if let (url, "diff" :: rest) := Mochi.Remote.takeRemote args then
     let json := rest.contains "--json"
@@ -2122,6 +2132,16 @@ def run (args : List String) : IO UInt32 := do
   | _ => pure ()
   -- `workspace new` refuses below the disk floor, before anything is written
   if let some cmd := Mochi.Impl.Agent.parseA (Mochi.Remote.takeRemote args).2 then
+    if let .wsRm ws json := cmd then
+      let status ← if discardUnlanded then pure none else do
+        let remoteArgs := match (Mochi.Remote.takeRemote args).1 with
+          | some u => #["--remote", u]
+          | none => #[]
+        let statusArgs := #["workspace", "status", ws, "--json"] ++ mapFlags.toArray ++ remoteArgs
+        let r ← IO.Process.output { cmd := (← IO.appPath).toString, args := statusArgs }
+        pure (if r.exitCode == 0 then Mochi.Forge.Json.parse r.stdout.trimAscii.toString.toList else none)
+      if let some acts := Mochi.Impl.Agent.WsRemove.refusal discardUnlanded json ws status then
+        return codeOf acts (← performAll acts)
     if let .wsNew .. := cmd then
       if let some m ← Mochi.Shell.Disk.floorCheck then (← IO.getStderr).putStr m; return 1
     -- Explain the automatic merge before either a local command or a remote
@@ -2285,7 +2305,8 @@ def main (args : List String) : IO UInt32 := do
   let cwd ← IO.currentDir
   -- started inside a workspace `ws/NAME` (it has `.mochi/base`): run from the store's
   -- directory, as if started there, so `.mochi` is never the workspace's own
-  if (Mochi.Impl.Agent.parseA (Mochi.Remote.takeRemote args).2).isSome ||
+  if (Mochi.Impl.Agent.parseA (Mochi.Remote.takeRemote
+      (args.filter fun a => a != "--discard-unlanded" && a != "--mapped" && a != "--no-mapped")).2).isSome ||
       (Mochi.Remote.takeRemote args).2.head? == some "diff" then
     if (← pathExistsR (cwd / mochiDir / "base")) && cwd.parent.bind (·.fileName) == some "ws" then
       if let some root := cwd.parent.bind (·.parent) then

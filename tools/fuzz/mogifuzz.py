@@ -203,7 +203,9 @@ def one_run(cfg, seed: int) -> dict:
         if rc != 0:
             raise Fail("M2-store-loads", f"`mogi import --mochi` exited {rc}",
                        {"out": out[-4000:], "err": err[-4000:]})
-        rc, out, err = run([cfg.mochi, "log"], store, env)
+        # `-n`: `mochi log` lists only the 20 most recent changes by default
+        # (C27-R-log-parity), and M2 counts them all
+        rc, out, err = run([cfg.mochi, "log", "-n", "1000000"], store, env)
         if rc != 0:
             raise Fail("M2-store-loads",
                        f"the imported store does not load: `mochi log` exited {rc}",

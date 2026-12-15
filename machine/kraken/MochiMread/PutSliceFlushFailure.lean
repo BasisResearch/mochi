@@ -1,0 +1,79 @@
+import MochiMread.PutSliceFlushResponses
+
+namespace Mochi.Machine.Mread
+open Mochi.Machine.Mmap Syscall
+set_option maxRecDepth 8192
+set_option maxHeartbeats 300000
+attribute [local irreducible] runsWith
+
+/-- The actual inline failure preparation and Linux exit_group terminate with status 3. -/
+theorem put_slice_flush_exit_world (data : MachineData) (base : Int64) (world : ProcessWorld)
+    (live : world.status=none)
+    (code : BytesAt data.dmem base.toBitVec readerPutSliceBytes)
+    (admission : ∀ current : MachineData, ∃ input : Input OutputWorld,
+      input.state=⟨current,base+751⟩ ∧ input.pending=world.output ∧ Admitted input) :
+    Eventually outputMachine
+      (fun final => final.world.status=some 3 ∧ final.world.output=world.output)
+      ⟨⟨data,base+736⟩,world⟩ := by
+  let preparedPost := fun state : MachineState =>
+    state.data.dmem=data.dmem ∧ state.data.regs.rax=231 ∧ state.data.regs.rdi=3
+  have prepared : runsWith (optionalCpuEngine kernelCpu) (base+751) preparedPost 4 ⟨data,base+736⟩ := by
+    apply put_slice_flush_exit_prepare_exec (optionalCpuEngine kernelCpu) kernel_scalar_executor
+      data base (base+751) 0 preparedPost code (by
+        intro offset member
+        have small : offset<751 := by
+          simp only [List.mem_cons,List.mem_nil_iff,or_false] at member
+          omega
+        exact relative_pc_ne base offset 751 (by omega) (by decide) (by omega))
+    intro current memory vectors registers
+    simp only [runsWith,↓reduceIte]
+    exact ⟨memory,by rw [registers],by rw [registers]⟩
+  have reached := runsWith_output_world (base+751) preparedPost 4 ⟨data,base+736⟩ world live prepared
+  apply eventually_trans outputMachine _ _ _ reached
+  rintro ⟨⟨current,pc⟩,currentWorld⟩ ⟨position,facts,sameWorld⟩
+  change pc=base+751 at position
+  subst pc
+  change currentWorld=world at sameWorld
+  subst currentWorld
+  change current.dmem=data.dmem ∧ current.regs.rax=231 ∧ current.regs.rdi=3 at facts
+  obtain ⟨memory,number,status⟩ := facts
+  have currentCode : BytesAt current.dmem base.toBitVec readerPutSliceBytes := by
+    simpa only [memory] using code
+  have ended := output_exit_step_at current (base+751) world live
+    (put_slice_flush_syscall_fetch_751 _ base currentCode) number (admission current)
+  refine .step _ _ ended ?_
+  intro final result
+  refine Eventually.done final ?_
+  exact ⟨by simpa only [status,show (3 : UInt64).toNat%256=3 by rfl] using result.1,result.2.1⟩
+
+/-- Zero and negative inline write replies retain their exact output prefix and follow the native failure branch. -/
+theorem put_slice_flush_bad_response_world (data : MachineData) (base : Int64) (world : ProcessWorld)
+    (live : world.status=none)
+    (code : BytesAt data.dmem base.toBitVec readerPutSliceBytes)
+    (bad : data.regs.rax.toNat=0 ∨ 2^63≤data.regs.rax.toNat)
+    (admission : ∀ current : MachineData, ∃ input : Input OutputWorld,
+      input.state=⟨current,base+751⟩ ∧ input.pending=world.output ∧ Admitted input) :
+    Eventually outputMachine
+      (fun final => final.world.status=some 3 ∧ final.world.output=world.output)
+      ⟨⟨data,base+421⟩,world⟩ := by
+  have classified : runsWith (optionalCpuEngine kernelCpu) (base+736)
+      (fun state => state.data.dmem=data.dmem) 2 ⟨data,base+421⟩ := by
+    apply put_slice_flush_response_exec (optionalCpuEngine kernelCpu) kernel_scalar_executor
+      data base (base+736) 0 _ code
+      ⟨relative_pc_ne base 421 736 (by decide) (by decide) (by decide),
+       relative_pc_ne base 424 736 (by decide) (by decide) (by decide)⟩
+    intro current memory vectors registers
+    simpa only [bad,↓reduceIte,runsWith] using memory
+  have reached := runsWith_output_world (base+736) _ 2 ⟨data,base+421⟩ world live classified
+  apply eventually_trans outputMachine _ _ _ reached
+  rintro ⟨⟨current,pc⟩,currentWorld⟩ ⟨position,memory,sameWorld⟩
+  change pc=base+736 at position
+  subst pc
+  change currentWorld=world at sameWorld
+  subst currentWorld
+  change current.dmem=data.dmem at memory
+  have currentCode : BytesAt current.dmem base.toBitVec readerPutSliceBytes := by
+    simpa only [memory] using code
+  exact put_slice_flush_exit_world current base world live currentCode admission
+
+end Mochi.Machine.Mread

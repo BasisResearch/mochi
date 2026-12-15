@@ -238,9 +238,56 @@ theorem refusal_has_no_effect (cmd : ACmd) (inp : Input) (o l : Bytes) (st : FSt
   | resolve ids ws it rd j => simp [ACmd.refusalCommits] at hc
   | land ws ag it rd j => simp [ACmd.refusalUnproved] at hu
 
+/-! ## B: the claim a reply makes, computed from the effect
+
+B3's decision is that the claim is **derived from the effect**, never described beside
+it: `claimOf` reads the action list, so a planner cannot report a landing it did not
+make. Nothing here parses the reply's JSON -- that would be the degeneration B3 rules
+out, another function-equals-function theorem. -/
+
+/-- What a command's action list claims about itself, read off the actions. -/
+structure Claim where
+  /-- Something reached the store. -/
+  committed : Bool
+  /-- The workspace paths it wrote (full paths, as the actions carry them). -/
+  wrote : List String
+  /-- The workspace trees it removed. -/
+  removed : List String
+  deriving DecidableEq
+
+/-- The claim an action list makes, **computed from its effect**. -/
+def claimOf (acts : List Action) : Claim :=
+  ⟨!(appendsOf acts).isEmpty, (writesOf acts).map (·.1), rmtreesOf acts⟩
+
+theorem claimOf_committed (acts : List Action) :
+    (claimOf acts).committed = !(appendsOf acts).isEmpty := rfl
+
+/-- A refusal claims nothing: with `A`, `NoEffect` forces every field empty. So the
+reply of a refused command cannot say it landed, wrote or removed anything. -/
+theorem claim_of_noEffect {acts : List Action} (h : NoEffect acts) :
+    claimOf acts = ⟨false, [], []⟩ := by
+  obtain ⟨ha, hw, hr, _⟩ := h
+  simp only [claimOf, ha, hw, hr, List.isEmpty_nil, Bool.not_true, List.map_nil]
+
+/-- **B for every read**: a read claims nothing, because it does nothing. The first
+instance of the family's join -- what the reply may say is bounded by what happened. -/
+theorem reads_claim_nothing (cmd : ACmd) (inp : Input) (o l : Bytes) (st : FState)
+    (hr : ACmd.isRead cmd = true) : claimOf (runAOn cmd inp o l st) = ⟨false, [], []⟩ :=
+  claim_of_noEffect (reads_have_no_effect cmd inp o l st hr)
+
+/-- **B for a refusal**: under A's hypotheses a refusing command claims nothing. -/
+theorem refusal_claims_nothing (cmd : ACmd) (inp : Input) (o l : Bytes) (st : FState)
+    (hc : ACmd.refusalCommits cmd = false) (hu : ACmd.refusalUnproved cmd = false)
+    (n : Nat) (hx : exitOf (runAOn cmd inp o l st) = some n) (hr : refusalCode n = true) :
+    claimOf (runAOn cmd inp o l st) = ⟨false, [], []⟩ :=
+  claim_of_noEffect (refusal_has_no_effect cmd inp o l st hc hu n hx hr)
+
 #print axioms appends_nil_file
 #print axioms noEffect_of_replyOnly
 #print axioms failA_replyOnly
 #print axioms reads_have_no_effect
 #print axioms refusal_has_no_effect
+#print axioms claim_of_noEffect
+#print axioms reads_claim_nothing
+#print axioms refusal_claims_nothing
 end Mochi.Impl.Agent

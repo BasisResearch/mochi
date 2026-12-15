@@ -87,7 +87,9 @@ has "$(cat ws/res/.mochi/base)" "^6$"    # based on the change merge-heads lande
 run $M workspace status res; code 0; has "$out" "conflicted on main: lib.py"; has "$out" "on change 6, 0 changed"
 run $M workspace status res --json; code 0; has "$out" '"clean":false'; has "$out" '"base_conflicted":\["lib.py"\]'
 run $M workspace new res2 --base head; code 0; has "$out" "lib.py is conflicted on main: this workspace has its first side only"
-run $M workspace rm res2; code 0
+run $M workspace rm res2; code 1; has "$(cat "$T/command.err")" "conflicted on main lib.py"
+[ -f ws/res2/lib.py ] || fail "refused rm removed a conflicted-base workspace"
+run $M workspace rm res2 --discard-unlanded; code 0
 # main moves while the resolver works: the resolver still lands (never refused)
 echo z > ws/alice/z.txt; run $M land alice; code 0
 run $M resolve F9 --workspace res; code 1

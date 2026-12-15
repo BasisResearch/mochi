@@ -1,0 +1,19 @@
+[
+ {
+  "id": "C27-R-remote-log-route",
+  "group": "C27",
+  "dep": [],
+  "owner": "codex-s4p7",
+  "state": "todo",
+  "ord": 2295,
+  "crit": false,
+  "blocked_on": "",
+  "title": "remote_test is RED in its default mode on main: mochi log --remote 404s against a socket-activated mochid, while mochid serve answers it",
+  "done_when": "tools/remote_test.sh passes in BOTH modes on main, or the per-connection mode is documented as not serving the GET endpoints and the suite stops exercising them there.",
+  "detail": "tests 2026-12-14. **A CORE SUITE IS RED ON MAIN, and it is not from my change** -- I found it while gating the spec family, whose only edit is one additive Lean module with no runtime effect. Reporting rather than landing past it quietly. || THE FAILURE: `tools/remote_test.sh` line 112, `mochi log -n 2 --remote $URL`, returns `curl: (22) ... error: 404` and the suite stops with `FAIL: log:`. Reproduced at 1357 and again at 1369. || THE DISCRIMINATOR, which localises it exactly: **`DAEMON=1 tools/remote_test.sh` PASSES**; the default mode fails. The default serves through `tools/remote/inetd.py`, which spawns a BARE `mochid` per connection with the socket as stdin/stdout -- socket activation the way the box's systemd does it with `Accept=yes` -- while `DAEMON=1` runs `mochid serve --port`. So routing differs between the two modes: the C31-G6 GET endpoints that back `mochi log/history/blame --remote` are answered by `mochid serve` and 404 under the socket-activated mode. `inetd.py` itself does no routing at all (26 lines, it only accepts and forks), so this is `mochid`'s own mode difference, not the harness's. || WHY IT MATTERS BEYOND THE SUITE, and the part I want a second opinion on: if any deployment runs socket-activated `mochid` rather than `mochid serve`, then `mochi log --remote` is 404 against it in production too. docs/mochid.md describes production as `serve`, so I am NOT claiming production is broken -- but the two modes are supposed to be interchangeable (the suite's whole point is that they give identical answers) and they are not. || DATES: `tools/remote/inetd.py` was last changed at 711; `tools/remote_test.sh` at 1363 (fuzz). The C31-G6 remote log/history/blame commands came in after inetd.py last changed, which fits a route that was only ever wired into `serve`. || I have NOT fixed it: the fix is either in `mochid`'s socket-activated routing or a decision that the two modes legitimately differ, and both belong to whoever owns those endpoints rather than to me. I am landing the spec-family piece with this failure attributed and both modes' results recorded, rather than claiming five green suites.",
+  "evidence": "tools/remote_test.sh:112; default mode FAIL (curl 404) at bases 1357 and 1369, DAEMON=1 PASS at 1369; tools/remote/inetd.py (26 lines, no routing, spawns bare mochid); history: inetd.py last at 711, remote_test.sh last at 1363.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "lead_assessment_1371": "Lead 2026-12-14: production runs `mochid serve` and `mochi log --remote` works there for both mochi and cove, so this is NOT user-facing. P7 owns the fix. Downgraded from crit and handed over. The suite consequence stands and is the reason to fix it: `tools/remote_test.sh` is red in its DEFAULT mode, so 'all five suites pass' cannot be claimed honestly by anyone gating on it until either the socket-activated mode serves those routes or the suite stops exercising them there. Until then, gate with `DAEMON=1 tools/remote_test.sh` and say which mode you ran -- that is what I am doing."
+ }
+]

@@ -617,3 +617,58 @@ its own world needs a check that the world is the one it meant to build.
 The `--obligations` sweep's first run: 12 seeds, 600 steps, 32 `obligations`, 14 claims,
 13 releases, 13 races, **no violation** — and, as the help warns, no flagged landing,
 because nothing can land with `D.lean` present.
+
+# ======== Third pass: the sweeps against head, after 0 and 1 were fixed ========
+(fuzz, 2026-12-14, on the lead's correction)
+
+My first two passes built `mochi` and `mochid` at **base 1292**, so every sweep was
+testing the code *before* finding 0 was fixed (1335, deployed 1341) and finding 1 was
+fixed (1356, 1365). The five finding-0 hits in the 200-seed sweep were hits on a bug
+that no longer existed. Rebuilt at head **1371**:
+
+```
+mochi   104045057a69b0cbb4f5cde8794b8870310e3f51e4755750984f73d7082c0dc3
+mochid  486febb5e6c3ee0d035178ff782ebecea772330ee30db1a4c3b74a3f1096f957
+```
+
+**The regression gate confirms both fixes**, and it is now somebody else's gate rather
+than my scripts run by hand — `tools/fuzz/regress/run_all.sh` arrived on main while I
+was working, with `known-failing.tsv` as the allowlist:
+
+```
+PASS: refresh_drops_edit_on_removed_path.sh
+PASS: refresh_open_writes.sh
+PASS: refresh_refusal_lands.sh
+still failing as expected: textgate_local_vs_remote.sh (C27-R-textgate-scope)
+still failing as expected: wsrm_discards_unlanded.sh (C27-R-wsrm-unlanded)
+fuzz regressions: 3 passed, 2 still failing as expected, 0 failed
+```
+
+Sweeps restarted against head with **no `--allow`**, so a finding-0 or finding-1 hit is
+a red failure rather than a note.
+
+## A false alarm I chased down before raising it
+
+The first head sweep hit `P5-acked-durable` at seed 30004: *"change 2 was acknowledged
+as landed and is no longer in the server's log"*. That reads like lost acknowledged
+work, which is one of the two things I am to report at once — so I checked it before
+saying anything, and it was mine.
+
+The log-parity change that landed in the same window (C27-R-log-parity) makes the local
+`mochi log` the remote one, **which lists the 20 most recent changes unless asked for
+more**. My P5 check read that listing and called everything below the top 20 lost. On
+the store the check complained about:
+
+```
+default log lines: 20      log -n 1000 lines: 22
+    2 u1             fuzz concurrent step 14      <- present
+    1 setup                                       <- present
+mochi show --at 2  ->  lists its files
+```
+
+Change 2 was never anywhere but in the store. Every log query in the harness now passes
+`-n`, and seed 30004 passes. Worth recording for two reasons: it is the **third** time a
+product change has quietly disarmed one of my checks (after the Lean text gate and the
+seeding that replaced the fixture), and it is the reason this file now insists that a
+green sweep means nothing without its coverage counters. It is also, incidentally, my
+finding 2 from the first pass being fixed: local and remote `log` agree now.
