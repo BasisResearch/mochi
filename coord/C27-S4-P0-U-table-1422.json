@@ -1,0 +1,2394 @@
+{
+  "base": 1422,
+  "scope": "42request prefix through live snapshotU and followup checkout; not full51",
+  "fixture_unchanged": {
+    "objects": "0f227d7a3e94678fbb65f64092b2173c85fe06fe2a1345591be9daadcd816fb5",
+    "log": "5f5a6580c547aec826ca5e8465cf887a0541463e8eea434f270f68031c3f7abf"
+  },
+  "arms": {
+    "loaded-after": {
+      "boot_seconds": 78.301,
+      "boot_memory_kB": {
+        "parent_VmRSS_kB": 4691448,
+        "parent_VmHWM_kB": 4759576,
+        "parent_Pss_kB": 4689407,
+        "aggregate_RSS_kB": 4691448,
+        "aggregate_PSS_kB": 4689407,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 7807,
+        "child_CPU_ticks": 0
+      },
+      "peak_memory_kB": {
+        "parent_VmRSS_kB": 6438688,
+        "parent_VmHWM_kB": 6440952,
+        "parent_Pss_kB": 6436521,
+        "aggregate_RSS_kB": 11902524,
+        "aggregate_PSS_kB": 9169178,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 21299,
+        "child_CPU_ticks": 17174,
+        "child_VmRSS_kB": 7146468,
+        "child_VmHWM_kB": 7149424,
+        "child_Pss_kB": 5780356
+      },
+      "passed": true,
+      "snapshotU_disjoint_preserved": true,
+      "request_count": 42,
+      "failed": [],
+      "requests": [
+        {
+          "label": "api",
+          "kind": "http:usage",
+          "seconds": 0.004,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 4378800,
+            "parent_VmHWM_kB": 4759576,
+            "parent_Pss_kB": 4376633,
+            "aggregate_RSS_kB": 4378800,
+            "aggregate_PSS_kB": 4376633,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 0,
+            "child_CPU_ticks": 0
+          }
+        },
+        {
+          "label": "workspace-new",
+          "kind": "agent:wsNew",
+          "seconds": 7.685,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 4503312,
+            "parent_VmHWM_kB": 4759576,
+            "parent_Pss_kB": 4501145,
+            "aggregate_RSS_kB": 4503312,
+            "aggregate_PSS_kB": 4501145,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 524,
+            "child_CPU_ticks": 0
+          }
+        },
+        {
+          "label": "status-before-legacy",
+          "kind": "agent:status",
+          "seconds": 3.773,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 4503312,
+            "parent_VmHWM_kB": 4759576,
+            "parent_Pss_kB": 4501144,
+            "aggregate_RSS_kB": 8993176,
+            "aggregate_PSS_kB": 5409124,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 87,
+            "child_CPU_ticks": 206,
+            "child_VmRSS_kB": 4499008,
+            "child_VmHWM_kB": 4516028,
+            "child_Pss_kB": 2710672
+          }
+        },
+        {
+          "label": "status-before-compact",
+          "kind": "agent:status",
+          "seconds": 0.465,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 4493376,
+            "parent_VmHWM_kB": 4759576,
+            "parent_Pss_kB": 4442816,
+            "child_VmRSS_kB": 4504412,
+            "child_VmHWM_kB": 4516028,
+            "child_Pss_kB": 2756589,
+            "aggregate_RSS_kB": 8997788,
+            "aggregate_PSS_kB": 5498011,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 2,
+            "child_CPU_ticks": 0
+          }
+        },
+        {
+          "label": "workspace-stale",
+          "kind": "agent:wsNew",
+          "seconds": 6.027,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 4518368,
+            "parent_VmHWM_kB": 4759576,
+            "parent_Pss_kB": 4516177,
+            "aggregate_RSS_kB": 4518368,
+            "aggregate_PSS_kB": 4516177,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 365,
+            "child_CPU_ticks": 0
+          }
+        },
+        {
+          "label": "land-1",
+          "kind": "agent:land",
+          "seconds": 7.689,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 4607232,
+            "parent_VmHWM_kB": 4759576,
+            "parent_Pss_kB": 4605064,
+            "aggregate_RSS_kB": 9215904,
+            "aggregate_PSS_kB": 5945168,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 302,
+            "child_CPU_ticks": 605,
+            "child_VmRSS_kB": 4701872,
+            "child_VmHWM_kB": 4701872,
+            "child_Pss_kB": 3036542
+          }
+        },
+        {
+          "label": "status-after-1-legacy",
+          "kind": "agent:status",
+          "seconds": 3.823,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 4642552,
+            "parent_VmHWM_kB": 4759576,
+            "parent_Pss_kB": 4615416,
+            "aggregate_RSS_kB": 9295848,
+            "aggregate_PSS_kB": 5643768,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 96,
+            "child_CPU_ticks": 225,
+            "child_VmRSS_kB": 4655732,
+            "child_VmHWM_kB": 4663216,
+            "child_Pss_kB": 2820292
+          }
+        },
+        {
+          "label": "status-after-1-compact",
+          "kind": "agent:status",
+          "seconds": 1.969,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 4616252,
+            "parent_VmHWM_kB": 4759576,
+            "parent_Pss_kB": 4614085,
+            "aggregate_RSS_kB": 4616252,
+            "aggregate_PSS_kB": 4614085,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 153,
+            "child_CPU_ticks": 0
+          }
+        },
+        {
+          "label": "land-2",
+          "kind": "agent:land",
+          "seconds": 9.281,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 4766108,
+            "parent_VmHWM_kB": 4877980,
+            "parent_Pss_kB": 4763940,
+            "aggregate_RSS_kB": 9570656,
+            "aggregate_PSS_kB": 6183084,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 370,
+            "child_CPU_ticks": 656,
+            "child_VmRSS_kB": 4876628,
+            "child_VmHWM_kB": 4877832,
+            "child_Pss_kB": 3185450
+          }
+        },
+        {
+          "label": "status-after-2-legacy",
+          "kind": "agent:status",
+          "seconds": 3.921,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 4760624,
+            "parent_VmHWM_kB": 4877980,
+            "parent_Pss_kB": 4758456,
+            "aggregate_RSS_kB": 9397820,
+            "aggregate_PSS_kB": 5649230,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 114,
+            "child_CPU_ticks": 244,
+            "child_VmRSS_kB": 4698772,
+            "child_VmHWM_kB": 4699608,
+            "child_Pss_kB": 2821830
+          }
+        },
+        {
+          "label": "status-after-2-compact",
+          "kind": "agent:status",
+          "seconds": 2.323,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 4662504,
+            "parent_VmHWM_kB": 4877980,
+            "parent_Pss_kB": 4661988,
+            "aggregate_RSS_kB": 4662504,
+            "aggregate_PSS_kB": 4661988,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 195,
+            "child_CPU_ticks": 0
+          }
+        },
+        {
+          "label": "workspace-after",
+          "kind": "agent:wsNew",
+          "seconds": 5.424,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 4763584,
+            "parent_VmHWM_kB": 4877980,
+            "parent_Pss_kB": 4761417,
+            "aggregate_RSS_kB": 4763584,
+            "aggregate_PSS_kB": 4761417,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 324,
+            "child_CPU_ticks": 0
+          }
+        },
+        {
+          "label": "workspace-after-legacy",
+          "kind": "agent:wsNew",
+          "seconds": 4.824,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 4789044,
+            "parent_VmHWM_kB": 4877980,
+            "parent_Pss_kB": 4786856,
+            "aggregate_RSS_kB": 4789044,
+            "aggregate_PSS_kB": 4786856,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 305,
+            "child_CPU_ticks": 0
+          }
+        },
+        {
+          "label": "refresh-local",
+          "kind": "agent:refresh",
+          "seconds": 68.796,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 4788936,
+            "parent_VmHWM_kB": 4877980,
+            "parent_Pss_kB": 4786768,
+            "aggregate_RSS_kB": 11902524,
+            "aggregate_PSS_kB": 9169178,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 2824,
+            "child_CPU_ticks": 6732,
+            "child_VmRSS_kB": 7146468,
+            "child_VmHWM_kB": 7149424,
+            "child_Pss_kB": 5780356
+          }
+        },
+        {
+          "label": "conflicts-clean",
+          "kind": "agent:conflicts",
+          "seconds": 12.945,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 4697856,
+            "parent_VmHWM_kB": 4877980,
+            "parent_Pss_kB": 4695672,
+            "aggregate_RSS_kB": 10121112,
+            "aggregate_PSS_kB": 7568620,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 526,
+            "child_CPU_ticks": 1253,
+            "child_VmRSS_kB": 5423368,
+            "child_VmHWM_kB": 5424688,
+            "child_Pss_kB": 4084190
+          }
+        },
+        {
+          "label": "obligations",
+          "kind": "agent:obligations",
+          "seconds": 5.528,
+          "expected_result": true,
+          "memory_kB": {
+            "child_VmRSS_kB": 5719196,
+            "child_VmHWM_kB": 5719196,
+            "child_Pss_kB": 4207773,
+            "parent_VmRSS_kB": 4651008,
+            "parent_VmHWM_kB": 4877980,
+            "parent_Pss_kB": 4648577,
+            "aggregate_RSS_kB": 10369956,
+            "aggregate_PSS_kB": 7346770,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 216,
+            "child_CPU_ticks": 524
+          }
+        },
+        {
+          "label": "claim-unknown",
+          "kind": "agent:claim",
+          "seconds": 2.319,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 4650960,
+            "parent_VmHWM_kB": 4877980,
+            "parent_Pss_kB": 4648269,
+            "aggregate_RSS_kB": 9816672,
+            "aggregate_PSS_kB": 5179244,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 97,
+            "child_CPU_ticks": 93,
+            "child_VmRSS_kB": 5166280,
+            "child_VmHWM_kB": 5166280,
+            "child_Pss_kB": 2849575
+          }
+        },
+        {
+          "label": "release-unknown",
+          "kind": "agent:release",
+          "seconds": 1.016,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 4650576,
+            "parent_VmHWM_kB": 4877980,
+            "parent_Pss_kB": 4648353,
+            "aggregate_RSS_kB": 9804692,
+            "aggregate_PSS_kB": 5157686,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 45,
+            "child_CPU_ticks": 72,
+            "child_VmRSS_kB": 5154172,
+            "child_VmHWM_kB": 5201456,
+            "child_Pss_kB": 2831229
+          }
+        },
+        {
+          "label": "search-blame",
+          "kind": "search",
+          "seconds": 3.972,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 5789088,
+            "parent_VmHWM_kB": 5790460,
+            "parent_Pss_kB": 5786922,
+            "aggregate_RSS_kB": 5789088,
+            "aggregate_PSS_kB": 5786922,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 389,
+            "child_CPU_ticks": 0
+          }
+        },
+        {
+          "label": "forge-changes",
+          "kind": "forge:changes",
+          "seconds": 0.595,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 5683436,
+            "parent_VmHWM_kB": 5790460,
+            "parent_Pss_kB": 5682294,
+            "aggregate_RSS_kB": 5683436,
+            "aggregate_PSS_kB": 5682294,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 60,
+            "child_CPU_ticks": 0
+          }
+        },
+        {
+          "label": "forge-files",
+          "kind": "forge:files",
+          "seconds": 1.751,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 4953272,
+            "parent_VmHWM_kB": 5790460,
+            "parent_Pss_kB": 4951113,
+            "aggregate_RSS_kB": 4953272,
+            "aggregate_PSS_kB": 4951113,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 172,
+            "child_CPU_ticks": 0
+          }
+        },
+        {
+          "label": "forge-conflicts",
+          "kind": "forge:conflicts",
+          "seconds": 0.001,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 4690088,
+            "parent_VmHWM_kB": 5790460,
+            "parent_Pss_kB": 4687922,
+            "aggregate_RSS_kB": 4690088,
+            "aggregate_PSS_kB": 4687922,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 0,
+            "child_CPU_ticks": 0
+          }
+        },
+        {
+          "label": "forge-blame",
+          "kind": "forge:blame",
+          "seconds": 0.43,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 4700592,
+            "parent_VmHWM_kB": 5790460,
+            "parent_Pss_kB": 4698426,
+            "aggregate_RSS_kB": 4700592,
+            "aggregate_PSS_kB": 4698426,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 43,
+            "child_CPU_ticks": 0
+          }
+        },
+        {
+          "label": "forge-bundle",
+          "kind": "forge:bundle",
+          "seconds": 5.725,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 5203892,
+            "parent_VmHWM_kB": 5790460,
+            "parent_Pss_kB": 5201726,
+            "aggregate_RSS_kB": 5203892,
+            "aggregate_PSS_kB": 5201726,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 571,
+            "child_CPU_ticks": 0
+          }
+        },
+        {
+          "label": "forge-tree",
+          "kind": "forge:tree",
+          "seconds": 0.035,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 5155360,
+            "parent_VmHWM_kB": 5790460,
+            "parent_Pss_kB": 5153193,
+            "aggregate_RSS_kB": 5155360,
+            "aggregate_PSS_kB": 5153193,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 0,
+            "child_CPU_ticks": 0
+          }
+        },
+        {
+          "label": "forge-history",
+          "kind": "forge:history",
+          "seconds": 0.014,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 5093256,
+            "parent_VmHWM_kB": 5790460,
+            "parent_Pss_kB": 4931369,
+            "aggregate_RSS_kB": 5093256,
+            "aggregate_PSS_kB": 4931369,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 2,
+            "child_CPU_ticks": 0
+          }
+        },
+        {
+          "label": "forge-change",
+          "kind": "forge:change",
+          "seconds": 0.009,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 4936240,
+            "parent_VmHWM_kB": 5790460,
+            "parent_Pss_kB": 4934073,
+            "aggregate_RSS_kB": 4936240,
+            "aggregate_PSS_kB": 4934073,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 1,
+            "child_CPU_ticks": 0
+          }
+        },
+        {
+          "label": "forge-search",
+          "kind": "forge:search",
+          "seconds": 0.724,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 4942328,
+            "parent_VmHWM_kB": 5790460,
+            "parent_Pss_kB": 4940162,
+            "aggregate_RSS_kB": 4942328,
+            "aggregate_PSS_kB": 4940162,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 72,
+            "child_CPU_ticks": 0
+          }
+        },
+        {
+          "label": "forge-histories",
+          "kind": "forge:histories",
+          "seconds": 0.444,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 4942592,
+            "parent_VmHWM_kB": 5790460,
+            "parent_Pss_kB": 4940938,
+            "aggregate_RSS_kB": 4942592,
+            "aggregate_PSS_kB": 4940938,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 44,
+            "child_CPU_ticks": 0
+          }
+        },
+        {
+          "label": "forge-raw",
+          "kind": "forge:raw",
+          "seconds": 0.022,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 4942460,
+            "parent_VmHWM_kB": 5790460,
+            "parent_Pss_kB": 4940294,
+            "aggregate_RSS_kB": 4942460,
+            "aggregate_PSS_kB": 4940294,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 1,
+            "child_CPU_ticks": 0
+          }
+        },
+        {
+          "label": "forge-raws",
+          "kind": "forge:raws",
+          "seconds": 3.405,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 5322816,
+            "parent_VmHWM_kB": 5790460,
+            "parent_Pss_kB": 5320650,
+            "aggregate_RSS_kB": 5322816,
+            "aggregate_PSS_kB": 5320650,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 339,
+            "child_CPU_ticks": 0
+          }
+        },
+        {
+          "label": "cli-log",
+          "kind": "http:cli-log",
+          "seconds": 0.032,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 5323328,
+            "parent_VmHWM_kB": 5790460,
+            "parent_Pss_kB": 5321162,
+            "aggregate_RSS_kB": 5323328,
+            "aggregate_PSS_kB": 5321162,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 0,
+            "child_CPU_ticks": 0
+          }
+        },
+        {
+          "label": "cli-show-change",
+          "kind": "http:cli-show-change",
+          "seconds": 0.114,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 5239800,
+            "parent_VmHWM_kB": 5790460,
+            "parent_Pss_kB": 5237635,
+            "aggregate_RSS_kB": 5239800,
+            "aggregate_PSS_kB": 5237635,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 4,
+            "child_CPU_ticks": 0
+          }
+        },
+        {
+          "label": "cli-show-file",
+          "kind": "http:cli-show-file",
+          "seconds": 0.016,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 5240312,
+            "parent_VmHWM_kB": 5790460,
+            "parent_Pss_kB": 5238146,
+            "aggregate_RSS_kB": 5240312,
+            "aggregate_PSS_kB": 5238146,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 1,
+            "child_CPU_ticks": 0
+          }
+        },
+        {
+          "label": "workspace-left",
+          "kind": "agent:wsNew",
+          "seconds": 5.174,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 5268316,
+            "parent_VmHWM_kB": 5790460,
+            "parent_Pss_kB": 5266150,
+            "aggregate_RSS_kB": 5268316,
+            "aggregate_PSS_kB": 5266150,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 291,
+            "child_CPU_ticks": 0
+          }
+        },
+        {
+          "label": "workspace-right",
+          "kind": "agent:wsNew",
+          "seconds": 4.974,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 5060212,
+            "parent_VmHWM_kB": 5790460,
+            "parent_Pss_kB": 5058045,
+            "aggregate_RSS_kB": 5060212,
+            "aggregate_PSS_kB": 5058045,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 289,
+            "child_CPU_ticks": 0
+          }
+        },
+        {
+          "label": "land-left",
+          "kind": "agent:land",
+          "seconds": 7.076,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 5105996,
+            "parent_VmHWM_kB": 5790460,
+            "parent_Pss_kB": 5095082,
+            "aggregate_RSS_kB": 10339024,
+            "aggregate_PSS_kB": 6621315,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 322,
+            "child_CPU_ticks": 560,
+            "child_VmRSS_kB": 5242536,
+            "child_VmHWM_kB": 5244208,
+            "child_Pss_kB": 3386127
+          }
+        },
+        {
+          "label": "land-right-conflict",
+          "kind": "agent:land",
+          "seconds": 17.048,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 5148028,
+            "parent_VmHWM_kB": 5790460,
+            "parent_Pss_kB": 5110186,
+            "aggregate_RSS_kB": 11186756,
+            "aggregate_PSS_kB": 8188255,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 639,
+            "child_CPU_ticks": 1264,
+            "child_VmRSS_kB": 6045160,
+            "child_VmHWM_kB": 6045972,
+            "child_Pss_kB": 4546469
+          }
+        },
+        {
+          "label": "conflicts-open",
+          "kind": "agent:conflicts",
+          "seconds": 11.94,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 5097860,
+            "parent_VmHWM_kB": 5790460,
+            "parent_Pss_kB": 4939017,
+            "child_VmRSS_kB": 5663548,
+            "child_VmHWM_kB": 5681032,
+            "child_Pss_kB": 4229963,
+            "aggregate_RSS_kB": 10760144,
+            "aggregate_PSS_kB": 7971142,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 425,
+            "child_CPU_ticks": 1180
+          }
+        },
+        {
+          "label": "workspace-untouched",
+          "kind": "agent:wsNew",
+          "seconds": 25.061,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 6438688,
+            "parent_VmHWM_kB": 6440952,
+            "parent_Pss_kB": 6436521,
+            "child_VmRSS_kB": 5998296,
+            "child_VmHWM_kB": 5998464,
+            "child_Pss_kB": 4619015,
+            "aggregate_RSS_kB": 10934752,
+            "aggregate_PSS_kB": 8183262,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 1446,
+            "child_CPU_ticks": 1341
+          }
+        },
+        {
+          "label": "land-untouched",
+          "kind": "agent:land",
+          "seconds": 24.118,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 5029896,
+            "parent_VmHWM_kB": 6440952,
+            "parent_Pss_kB": 5027729,
+            "aggregate_RSS_kB": 10502924,
+            "aggregate_PSS_kB": 7569066,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 954,
+            "child_CPU_ticks": 2219,
+            "child_VmRSS_kB": 5538628,
+            "child_VmHWM_kB": 5539432,
+            "child_Pss_kB": 4072259
+          }
+        },
+        {
+          "label": "workspace-fix",
+          "kind": "agent:wsNew",
+          "seconds": 10.686,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 5466052,
+            "parent_VmHWM_kB": 6440952,
+            "parent_Pss_kB": 5463885,
+            "aggregate_RSS_kB": 5466052,
+            "aggregate_PSS_kB": 5463885,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 882,
+            "child_CPU_ticks": 0
+          }
+        }
+      ]
+    },
+    "mapped-before": {
+      "boot_seconds": 52.063,
+      "boot_memory_kB": {
+        "parent_VmRSS_kB": 986540,
+        "parent_VmHWM_kB": 991708,
+        "parent_Pss_kB": 984559,
+        "aggregate_RSS_kB": 986540,
+        "aggregate_PSS_kB": 984559,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 5182,
+        "child_CPU_ticks": 0
+      },
+      "peak_memory_kB": {
+        "parent_VmRSS_kB": 2006540,
+        "parent_VmHWM_kB": 2010548,
+        "parent_Pss_kB": 2004369,
+        "aggregate_RSS_kB": 7498216,
+        "aggregate_PSS_kB": 6734858,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 17421,
+        "child_CPU_ticks": 48672,
+        "child_VmRSS_kB": 6676132,
+        "child_VmHWM_kB": 6678360,
+        "child_Pss_kB": 6294979
+      },
+      "passed": false,
+      "snapshotU_disjoint_preserved": true,
+      "request_count": 42,
+      "failed": [
+        "forge-search"
+      ],
+      "requests": [
+        {
+          "label": "api",
+          "kind": "http:usage",
+          "seconds": 0.004,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 572028,
+            "parent_VmHWM_kB": 991708,
+            "parent_Pss_kB": 569858,
+            "aggregate_RSS_kB": 572028,
+            "aggregate_PSS_kB": 569858,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 0,
+            "child_CPU_ticks": 0
+          }
+        },
+        {
+          "label": "workspace-new",
+          "kind": "agent:wsNew",
+          "seconds": 3.622,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 895328,
+            "parent_VmHWM_kB": 991708,
+            "parent_Pss_kB": 893158,
+            "child_VmRSS_kB": 584488,
+            "child_VmHWM_kB": 584488,
+            "child_Pss_kB": 435889,
+            "aggregate_RSS_kB": 1156528,
+            "aggregate_PSS_kB": 893158,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 100,
+            "child_CPU_ticks": 88
+          }
+        },
+        {
+          "label": "status-before-legacy",
+          "kind": "agent:status",
+          "seconds": 6.076,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 895308,
+            "parent_VmHWM_kB": 991708,
+            "parent_Pss_kB": 893138,
+            "aggregate_RSS_kB": 1642060,
+            "aggregate_PSS_kB": 1187839,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 31,
+            "child_CPU_ticks": 487,
+            "child_VmRSS_kB": 759892,
+            "child_VmHWM_kB": 759892,
+            "child_Pss_kB": 533323
+          }
+        },
+        {
+          "label": "status-before-compact",
+          "kind": "agent:status",
+          "seconds": 0.064,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 820472,
+            "parent_VmHWM_kB": 991708,
+            "parent_Pss_kB": 818302,
+            "aggregate_RSS_kB": 820472,
+            "aggregate_PSS_kB": 818302,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 1,
+            "child_CPU_ticks": 0
+          }
+        },
+        {
+          "label": "workspace-stale",
+          "kind": "agent:wsNew",
+          "seconds": 2.32,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 901308,
+            "parent_VmHWM_kB": 991708,
+            "parent_Pss_kB": 899138,
+            "child_VmRSS_kB": 667596,
+            "child_VmHWM_kB": 667596,
+            "child_Pss_kB": 400949,
+            "aggregate_RSS_kB": 1485704,
+            "aggregate_PSS_kB": 949214,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 11,
+            "child_CPU_ticks": 47
+          }
+        },
+        {
+          "label": "land-1",
+          "kind": "agent:land",
+          "seconds": 11.541,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 941184,
+            "parent_VmHWM_kB": 991708,
+            "parent_Pss_kB": 910218,
+            "aggregate_RSS_kB": 2458716,
+            "aggregate_PSS_kB": 2008467,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 360,
+            "child_CPU_ticks": 813,
+            "child_VmRSS_kB": 1517532,
+            "child_VmHWM_kB": 1517532,
+            "child_Pss_kB": 1292901
+          }
+        },
+        {
+          "label": "status-after-1-legacy",
+          "kind": "agent:status",
+          "seconds": 6.777,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 900484,
+            "parent_VmHWM_kB": 991708,
+            "parent_Pss_kB": 851082,
+            "aggregate_RSS_kB": 1671688,
+            "aggregate_PSS_kB": 1202202,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 38,
+            "child_CPU_ticks": 558,
+            "child_VmRSS_kB": 771204,
+            "child_VmHWM_kB": 771204,
+            "child_Pss_kB": 536987
+          }
+        },
+        {
+          "label": "status-after-1-compact",
+          "kind": "agent:status",
+          "seconds": 0.565,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 879044,
+            "parent_VmHWM_kB": 991708,
+            "parent_Pss_kB": 876874,
+            "aggregate_RSS_kB": 879044,
+            "aggregate_PSS_kB": 876874,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 49,
+            "child_CPU_ticks": 0
+          }
+        },
+        {
+          "label": "land-2",
+          "kind": "agent:land",
+          "seconds": 13.242,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 962184,
+            "parent_VmHWM_kB": 991708,
+            "parent_Pss_kB": 960015,
+            "aggregate_RSS_kB": 2475816,
+            "aggregate_PSS_kB": 2001915,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 366,
+            "child_CPU_ticks": 894,
+            "child_VmRSS_kB": 1539680,
+            "child_VmHWM_kB": 1539680,
+            "child_Pss_kB": 1303223
+          }
+        },
+        {
+          "label": "status-after-2-legacy",
+          "kind": "agent:status",
+          "seconds": 7.53,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 944076,
+            "parent_VmHWM_kB": 991708,
+            "parent_Pss_kB": 935136,
+            "aggregate_RSS_kB": 1731860,
+            "aggregate_PSS_kB": 1242113,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 44,
+            "child_CPU_ticks": 633,
+            "child_VmRSS_kB": 787784,
+            "child_VmHWM_kB": 787784,
+            "child_Pss_kB": 543491
+          }
+        },
+        {
+          "label": "status-after-2-compact",
+          "kind": "agent:status",
+          "seconds": 0.615,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 889228,
+            "parent_VmHWM_kB": 991708,
+            "parent_Pss_kB": 887059,
+            "aggregate_RSS_kB": 889228,
+            "aggregate_PSS_kB": 887059,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 50,
+            "child_CPU_ticks": 0
+          }
+        },
+        {
+          "label": "workspace-after",
+          "kind": "agent:wsNew",
+          "seconds": 2.419,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 950416,
+            "parent_VmHWM_kB": 991708,
+            "parent_Pss_kB": 948247,
+            "child_VmRSS_kB": 683932,
+            "child_VmHWM_kB": 683932,
+            "child_Pss_kB": 407803,
+            "aggregate_RSS_kB": 1573160,
+            "aggregate_PSS_kB": 1019851,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 10,
+            "child_CPU_ticks": 54
+          }
+        },
+        {
+          "label": "workspace-after-legacy",
+          "kind": "agent:wsNew",
+          "seconds": 2.268,
+          "expected_result": true,
+          "memory_kB": {
+            "child_VmRSS_kB": 816372,
+            "child_VmHWM_kB": 816372,
+            "child_Pss_kB": 514159,
+            "parent_VmRSS_kB": 981136,
+            "parent_VmHWM_kB": 991708,
+            "parent_Pss_kB": 978967,
+            "aggregate_RSS_kB": 1766788,
+            "aggregate_PSS_kB": 1159481,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 8,
+            "child_CPU_ticks": 58
+          }
+        },
+        {
+          "label": "refresh-local",
+          "kind": "agent:refresh",
+          "seconds": 106.167,
+          "expected_result": true,
+          "memory_kB": {
+            "child_VmRSS_kB": 3196972,
+            "child_VmHWM_kB": 3203540,
+            "child_Pss_kB": 2953979,
+            "parent_VmRSS_kB": 951000,
+            "parent_VmHWM_kB": 991708,
+            "parent_Pss_kB": 710978,
+            "aggregate_RSS_kB": 3973424,
+            "aggregate_PSS_kB": 3454709,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 1081,
+            "child_CPU_ticks": 10575
+          }
+        },
+        {
+          "label": "conflicts-clean",
+          "kind": "agent:conflicts",
+          "seconds": 18.504,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 666648,
+            "parent_VmHWM_kB": 991708,
+            "parent_Pss_kB": 664438,
+            "aggregate_RSS_kB": 1618848,
+            "aggregate_PSS_kB": 1178010,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 149,
+            "child_CPU_ticks": 1839,
+            "child_VmRSS_kB": 952200,
+            "child_VmHWM_kB": 952200,
+            "child_Pss_kB": 732307
+          }
+        },
+        {
+          "label": "obligations",
+          "kind": "agent:obligations",
+          "seconds": 0.214,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 629964,
+            "parent_VmHWM_kB": 991708,
+            "parent_Pss_kB": 627794,
+            "child_VmRSS_kB": 1316060,
+            "child_VmHWM_kB": 1316060,
+            "child_Pss_kB": 1039605,
+            "aggregate_RSS_kB": 1945512,
+            "aggregate_PSS_kB": 1366899,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 2,
+            "child_CPU_ticks": 13
+          }
+        },
+        {
+          "label": "claim-unknown",
+          "kind": "agent:claim",
+          "seconds": 0.214,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 630284,
+            "parent_VmHWM_kB": 991708,
+            "parent_Pss_kB": 628115,
+            "child_VmRSS_kB": 1314844,
+            "child_VmHWM_kB": 1314844,
+            "child_Pss_kB": 1025693,
+            "aggregate_RSS_kB": 1945128,
+            "aggregate_PSS_kB": 1353411,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 2,
+            "child_CPU_ticks": 14
+          }
+        },
+        {
+          "label": "release-unknown",
+          "kind": "agent:release",
+          "seconds": 0.214,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 630284,
+            "parent_VmHWM_kB": 991708,
+            "parent_Pss_kB": 628114,
+            "child_VmRSS_kB": 1280028,
+            "child_VmHWM_kB": 1280028,
+            "child_Pss_kB": 990881,
+            "aggregate_RSS_kB": 1910312,
+            "aggregate_PSS_kB": 1318603,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 1,
+            "child_CPU_ticks": 12
+          }
+        },
+        {
+          "label": "search-blame",
+          "kind": "search",
+          "seconds": 1.818,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 630424,
+            "parent_VmHWM_kB": 991708,
+            "parent_Pss_kB": 627655,
+            "child_VmRSS_kB": 914564,
+            "child_VmHWM_kB": 914564,
+            "child_Pss_kB": 628731,
+            "aggregate_RSS_kB": 1544988,
+            "aggregate_PSS_kB": 972271,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 12,
+            "child_CPU_ticks": 159
+          }
+        },
+        {
+          "label": "forge-changes",
+          "kind": "forge:changes",
+          "seconds": 2.046,
+          "expected_result": true,
+          "memory_kB": {
+            "child_VmRSS_kB": 872940,
+            "child_VmHWM_kB": 872940,
+            "child_Pss_kB": 582081,
+            "parent_VmRSS_kB": 636460,
+            "parent_VmHWM_kB": 991708,
+            "parent_Pss_kB": 634291,
+            "aggregate_RSS_kB": 1503032,
+            "aggregate_PSS_kB": 918695,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 11,
+            "child_CPU_ticks": 187
+          }
+        },
+        {
+          "label": "forge-files",
+          "kind": "forge:files",
+          "seconds": 0.08,
+          "expected_result": true,
+          "memory_kB": {
+            "child_VmRSS_kB": 498824,
+            "child_VmHWM_kB": 498824,
+            "child_Pss_kB": 256657,
+            "parent_VmRSS_kB": 636472,
+            "parent_VmHWM_kB": 991708,
+            "parent_Pss_kB": 634290,
+            "aggregate_RSS_kB": 1135296,
+            "aggregate_PSS_kB": 649848,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 1,
+            "child_CPU_ticks": 3
+          }
+        },
+        {
+          "label": "forge-conflicts",
+          "kind": "forge:conflicts",
+          "seconds": 1.751,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 636476,
+            "parent_VmHWM_kB": 991708,
+            "parent_Pss_kB": 630850,
+            "child_VmRSS_kB": 842932,
+            "child_VmHWM_kB": 842932,
+            "child_Pss_kB": 557887,
+            "aggregate_RSS_kB": 1479408,
+            "aggregate_PSS_kB": 908267,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 9,
+            "child_CPU_ticks": 165
+          }
+        },
+        {
+          "label": "forge-blame",
+          "kind": "forge:blame",
+          "seconds": 5.265,
+          "expected_result": true,
+          "memory_kB": {
+            "child_VmRSS_kB": 1353188,
+            "child_VmHWM_kB": 1353188,
+            "child_Pss_kB": 1066579,
+            "parent_VmRSS_kB": 633020,
+            "parent_VmHWM_kB": 991708,
+            "parent_Pss_kB": 630710,
+            "aggregate_RSS_kB": 1986208,
+            "aggregate_PSS_kB": 1411971,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 35,
+            "child_CPU_ticks": 522
+          }
+        },
+        {
+          "label": "forge-bundle",
+          "kind": "forge:bundle",
+          "seconds": 13.574,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 723560,
+            "parent_VmHWM_kB": 991708,
+            "parent_Pss_kB": 721391,
+            "child_VmRSS_kB": 1465604,
+            "child_VmHWM_kB": 1466304,
+            "child_Pss_kB": 1181983,
+            "aggregate_RSS_kB": 2092984,
+            "aggregate_PSS_kB": 1524692,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 127,
+            "child_CPU_ticks": 1337
+          }
+        },
+        {
+          "label": "forge-tree",
+          "kind": "forge:tree",
+          "seconds": 0.081,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 723880,
+            "parent_VmHWM_kB": 991708,
+            "parent_Pss_kB": 721710,
+            "aggregate_RSS_kB": 723880,
+            "aggregate_PSS_kB": 721710,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 1,
+            "child_CPU_ticks": 0
+          }
+        },
+        {
+          "label": "forge-history",
+          "kind": "forge:history",
+          "seconds": 1.919,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 724148,
+            "parent_VmHWM_kB": 991708,
+            "parent_Pss_kB": 721710,
+            "aggregate_RSS_kB": 1604900,
+            "aggregate_PSS_kB": 1039247,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 10,
+            "child_CPU_ticks": 172,
+            "child_VmRSS_kB": 880752,
+            "child_VmHWM_kB": 880752,
+            "child_Pss_kB": 598883
+          }
+        },
+        {
+          "label": "forge-change",
+          "kind": "forge:change",
+          "seconds": 0.051,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 630180,
+            "parent_VmHWM_kB": 991708,
+            "parent_Pss_kB": 628010,
+            "child_VmRSS_kB": 498644,
+            "child_VmHWM_kB": 498644,
+            "child_Pss_kB": 256165,
+            "aggregate_RSS_kB": 1128324,
+            "aggregate_PSS_kB": 641838,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 1,
+            "child_CPU_ticks": 1
+          }
+        },
+        {
+          "label": "forge-search",
+          "kind": "forge:search",
+          "seconds": 30.002,
+          "expected_result": false,
+          "memory_kB": {
+            "child_VmRSS_kB": 1400264,
+            "child_VmHWM_kB": 1400264,
+            "child_Pss_kB": 1115737,
+            "parent_VmRSS_kB": 630192,
+            "parent_VmHWM_kB": 991708,
+            "parent_Pss_kB": 378092,
+            "aggregate_RSS_kB": 2030456,
+            "aggregate_PSS_kB": 1460351,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 273,
+            "child_CPU_ticks": 2987
+          }
+        },
+        {
+          "label": "forge-histories",
+          "kind": "forge:histories",
+          "seconds": 3.077,
+          "expected_result": true,
+          "memory_kB": {
+            "child_VmRSS_kB": 1324348,
+            "child_VmHWM_kB": 1400232,
+            "child_Pss_kB": 1041757,
+            "parent_VmRSS_kB": 628060,
+            "parent_VmHWM_kB": 991708,
+            "parent_Pss_kB": 625890,
+            "aggregate_RSS_kB": 1952400,
+            "aggregate_PSS_kB": 1386039,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 26,
+            "child_CPU_ticks": 280
+          }
+        },
+        {
+          "label": "forge-raw",
+          "kind": "forge:raw",
+          "seconds": 0.086,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 628764,
+            "parent_VmHWM_kB": 991708,
+            "parent_Pss_kB": 626594,
+            "aggregate_RSS_kB": 628764,
+            "aggregate_PSS_kB": 626594,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 1,
+            "child_CPU_ticks": 0
+          }
+        },
+        {
+          "label": "forge-raws",
+          "kind": "forge:raws",
+          "seconds": 5.941,
+          "expected_result": true,
+          "memory_kB": {
+            "child_VmRSS_kB": 850112,
+            "child_VmHWM_kB": 874676,
+            "child_Pss_kB": 601033,
+            "parent_VmRSS_kB": 750532,
+            "parent_VmHWM_kB": 991708,
+            "parent_Pss_kB": 748362,
+            "aggregate_RSS_kB": 1522288,
+            "aggregate_PSS_kB": 1024823,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 78,
+            "child_CPU_ticks": 543
+          }
+        },
+        {
+          "label": "cli-log",
+          "kind": "http:cli-log",
+          "seconds": 0.032,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 732288,
+            "parent_VmHWM_kB": 991708,
+            "parent_Pss_kB": 730110,
+            "aggregate_RSS_kB": 732288,
+            "aggregate_PSS_kB": 730110,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 3,
+            "child_CPU_ticks": 0
+          }
+        },
+        {
+          "label": "cli-show-change",
+          "kind": "http:cli-show-change",
+          "seconds": 0.164,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 732792,
+            "parent_VmHWM_kB": 991708,
+            "parent_Pss_kB": 730622,
+            "aggregate_RSS_kB": 732792,
+            "aggregate_PSS_kB": 730622,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 1,
+            "child_CPU_ticks": 0
+          }
+        },
+        {
+          "label": "cli-show-file",
+          "kind": "http:cli-show-file",
+          "seconds": 0.165,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 732396,
+            "parent_VmHWM_kB": 991708,
+            "parent_Pss_kB": 730226,
+            "aggregate_RSS_kB": 732396,
+            "aggregate_PSS_kB": 730226,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 1,
+            "child_CPU_ticks": 0
+          }
+        },
+        {
+          "label": "workspace-left",
+          "kind": "agent:wsNew",
+          "seconds": 3.871,
+          "expected_result": true,
+          "memory_kB": {
+            "child_VmRSS_kB": 760292,
+            "child_VmHWM_kB": 760300,
+            "child_Pss_kB": 530219,
+            "parent_VmRSS_kB": 736084,
+            "parent_VmHWM_kB": 991708,
+            "parent_Pss_kB": 733914,
+            "aggregate_RSS_kB": 1492632,
+            "aggregate_PSS_kB": 1029386,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 47,
+            "child_CPU_ticks": 107
+          }
+        },
+        {
+          "label": "workspace-right",
+          "kind": "agent:wsNew",
+          "seconds": 4.223,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 720564,
+            "parent_VmHWM_kB": 991708,
+            "parent_Pss_kB": 718266,
+            "child_VmRSS_kB": 759840,
+            "child_VmHWM_kB": 759840,
+            "child_Pss_kB": 534553,
+            "aggregate_RSS_kB": 1480344,
+            "aggregate_PSS_kB": 1027067,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 55,
+            "child_CPU_ticks": 114
+          }
+        },
+        {
+          "label": "land-left",
+          "kind": "agent:land",
+          "seconds": 23.018,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 906664,
+            "parent_VmHWM_kB": 991708,
+            "parent_Pss_kB": 904494,
+            "aggregate_RSS_kB": 2148820,
+            "aggregate_PSS_kB": 1754927,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 633,
+            "child_CPU_ticks": 1773,
+            "child_VmRSS_kB": 1431644,
+            "child_VmHWM_kB": 1489844,
+            "child_Pss_kB": 1235223
+          }
+        },
+        {
+          "label": "land-right-conflict",
+          "kind": "agent:land",
+          "seconds": 78.249,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 977932,
+            "parent_VmHWM_kB": 991708,
+            "parent_Pss_kB": 975761,
+            "aggregate_RSS_kB": 2038420,
+            "aggregate_PSS_kB": 1398646,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 2276,
+            "child_CPU_ticks": 5886,
+            "child_VmRSS_kB": 1119780,
+            "child_VmHWM_kB": 1128296,
+            "child_Pss_kB": 790221
+          }
+        },
+        {
+          "label": "conflicts-open",
+          "kind": "agent:conflicts",
+          "seconds": 27.875,
+          "expected_result": true,
+          "memory_kB": {
+            "child_VmRSS_kB": 980328,
+            "child_VmHWM_kB": 980900,
+            "child_Pss_kB": 661797,
+            "parent_VmRSS_kB": 867184,
+            "parent_VmHWM_kB": 991708,
+            "parent_Pss_kB": 819906,
+            "aggregate_RSS_kB": 1847452,
+            "aggregate_PSS_kB": 1209338,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 252,
+            "child_CPU_ticks": 2769
+          }
+        },
+        {
+          "label": "workspace-untouched",
+          "kind": "agent:wsNew",
+          "seconds": 89.484,
+          "expected_result": true,
+          "memory_kB": {
+            "child_VmRSS_kB": 6676132,
+            "child_VmHWM_kB": 6678360,
+            "child_Pss_kB": 6294979,
+            "parent_VmRSS_kB": 2006540,
+            "parent_VmHWM_kB": 2010548,
+            "parent_Pss_kB": 2004369,
+            "aggregate_RSS_kB": 7498216,
+            "aggregate_PSS_kB": 6734858,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 3776,
+            "child_CPU_ticks": 6015
+          }
+        },
+        {
+          "label": "land-untouched",
+          "kind": "agent:land",
+          "seconds": 84.547,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 983660,
+            "parent_VmHWM_kB": 2010548,
+            "parent_Pss_kB": 981490,
+            "aggregate_RSS_kB": 2115108,
+            "aggregate_PSS_kB": 1430927,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 1580,
+            "child_CPU_ticks": 7551,
+            "child_VmRSS_kB": 1175780,
+            "child_VmHWM_kB": 1177464,
+            "child_Pss_kB": 837973
+          }
+        },
+        {
+          "label": "workspace-fix",
+          "kind": "agent:wsNew",
+          "seconds": 27.07,
+          "expected_result": true,
+          "memory_kB": {
+            "child_VmRSS_kB": 2052496,
+            "child_VmHWM_kB": 2058800,
+            "child_Pss_kB": 1694975,
+            "parent_VmRSS_kB": 995760,
+            "parent_VmHWM_kB": 2010548,
+            "parent_Pss_kB": 993591,
+            "aggregate_RSS_kB": 3020020,
+            "aggregate_PSS_kB": 2303926,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 727,
+            "child_CPU_ticks": 2016
+          }
+        }
+      ]
+    },
+    "mapped-after": {
+      "boot_seconds": 57.27,
+      "boot_memory_kB": {
+        "parent_VmRSS_kB": 991632,
+        "parent_VmHWM_kB": 991700,
+        "parent_Pss_kB": 989653,
+        "aggregate_RSS_kB": 991632,
+        "aggregate_PSS_kB": 989653,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 5697,
+        "child_CPU_ticks": 0
+      },
+      "peak_memory_kB": {
+        "parent_VmRSS_kB": 1947848,
+        "parent_VmHWM_kB": 1948332,
+        "parent_Pss_kB": 1945677,
+        "aggregate_RSS_kB": 7521356,
+        "aggregate_PSS_kB": 6763934,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 16019,
+        "child_CPU_ticks": 43613,
+        "child_VmRSS_kB": 6695100,
+        "child_VmHWM_kB": 6695952,
+        "child_Pss_kB": 6316911
+      },
+      "passed": false,
+      "snapshotU_disjoint_preserved": true,
+      "request_count": 42,
+      "failed": [
+        "forge-search"
+      ],
+      "requests": [
+        {
+          "label": "api",
+          "kind": "http:usage",
+          "seconds": 0.003,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 569024,
+            "parent_VmHWM_kB": 991700,
+            "parent_Pss_kB": 566855,
+            "aggregate_RSS_kB": 569024,
+            "aggregate_PSS_kB": 566855,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 0,
+            "child_CPU_ticks": 0
+          }
+        },
+        {
+          "label": "workspace-new",
+          "kind": "agent:wsNew",
+          "seconds": 4.674,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 850068,
+            "parent_VmHWM_kB": 991700,
+            "parent_Pss_kB": 847899,
+            "child_VmRSS_kB": 671740,
+            "child_VmHWM_kB": 671740,
+            "child_Pss_kB": 525445,
+            "aggregate_RSS_kB": 1240772,
+            "aggregate_PSS_kB": 946792,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 106,
+            "child_CPU_ticks": 199
+          }
+        },
+        {
+          "label": "status-before-legacy",
+          "kind": "agent:status",
+          "seconds": 6.576,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 850068,
+            "parent_VmHWM_kB": 991700,
+            "parent_Pss_kB": 847899,
+            "aggregate_RSS_kB": 1528460,
+            "aggregate_PSS_kB": 1102816,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 39,
+            "child_CPU_ticks": 541,
+            "child_VmRSS_kB": 726656,
+            "child_VmHWM_kB": 729400,
+            "child_Pss_kB": 514355
+          }
+        },
+        {
+          "label": "status-before-compact",
+          "kind": "agent:status",
+          "seconds": 0.064,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 742368,
+            "parent_VmHWM_kB": 991700,
+            "parent_Pss_kB": 740200,
+            "aggregate_RSS_kB": 742368,
+            "aggregate_PSS_kB": 740200,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 2,
+            "child_CPU_ticks": 0
+          }
+        },
+        {
+          "label": "workspace-stale",
+          "kind": "agent:wsNew",
+          "seconds": 3.27,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 819332,
+            "parent_VmHWM_kB": 991700,
+            "parent_Pss_kB": 817163,
+            "child_VmRSS_kB": 649476,
+            "child_VmHWM_kB": 649476,
+            "child_Pss_kB": 395165,
+            "aggregate_RSS_kB": 1391844,
+            "aggregate_PSS_kB": 882180,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 16,
+            "child_CPU_ticks": 68
+          }
+        },
+        {
+          "label": "land-1",
+          "kind": "agent:land",
+          "seconds": 16.098,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 894372,
+            "parent_VmHWM_kB": 991700,
+            "parent_Pss_kB": 892331,
+            "aggregate_RSS_kB": 2322184,
+            "aggregate_PSS_kB": 1898657,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 403,
+            "child_CPU_ticks": 1270,
+            "child_VmRSS_kB": 1478436,
+            "child_VmHWM_kB": 1478436,
+            "child_Pss_kB": 1267162
+          }
+        },
+        {
+          "label": "status-after-1-legacy",
+          "kind": "agent:status",
+          "seconds": 6.729,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 881296,
+            "parent_VmHWM_kB": 991700,
+            "parent_Pss_kB": 817623,
+            "aggregate_RSS_kB": 1636356,
+            "aggregate_PSS_kB": 1185308,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 34,
+            "child_CPU_ticks": 553,
+            "child_VmRSS_kB": 755060,
+            "child_VmHWM_kB": 755060,
+            "child_Pss_kB": 530057
+          }
+        },
+        {
+          "label": "status-after-1-compact",
+          "kind": "agent:status",
+          "seconds": 0.565,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 875360,
+            "parent_VmHWM_kB": 991700,
+            "parent_Pss_kB": 873191,
+            "aggregate_RSS_kB": 875360,
+            "aggregate_PSS_kB": 873191,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 48,
+            "child_CPU_ticks": 0
+          }
+        },
+        {
+          "label": "land-2",
+          "kind": "agent:land",
+          "seconds": 14.344,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 940152,
+            "parent_VmHWM_kB": 991700,
+            "parent_Pss_kB": 937982,
+            "aggregate_RSS_kB": 2400660,
+            "aggregate_PSS_kB": 1949403,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 376,
+            "child_CPU_ticks": 1008,
+            "child_VmRSS_kB": 1496816,
+            "child_VmHWM_kB": 1496816,
+            "child_Pss_kB": 1271677
+          }
+        },
+        {
+          "label": "status-after-2-legacy",
+          "kind": "agent:status",
+          "seconds": 7.479,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 912068,
+            "parent_VmHWM_kB": 991700,
+            "parent_Pss_kB": 856766,
+            "aggregate_RSS_kB": 1680144,
+            "aggregate_PSS_kB": 1209295,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 37,
+            "child_CPU_ticks": 628,
+            "child_VmRSS_kB": 768076,
+            "child_VmHWM_kB": 769344,
+            "child_Pss_kB": 533189
+          }
+        },
+        {
+          "label": "status-after-2-compact",
+          "kind": "agent:status",
+          "seconds": 0.616,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 876552,
+            "parent_VmHWM_kB": 991700,
+            "parent_Pss_kB": 874383,
+            "aggregate_RSS_kB": 876552,
+            "aggregate_PSS_kB": 874383,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 50,
+            "child_CPU_ticks": 0
+          }
+        },
+        {
+          "label": "workspace-after",
+          "kind": "agent:wsNew",
+          "seconds": 2.519,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 915040,
+            "parent_VmHWM_kB": 991700,
+            "parent_Pss_kB": 912810,
+            "child_VmRSS_kB": 671012,
+            "child_VmHWM_kB": 671012,
+            "child_Pss_kB": 408727,
+            "aggregate_RSS_kB": 1547564,
+            "aggregate_PSS_kB": 1019209,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 18,
+            "child_CPU_ticks": 54
+          }
+        },
+        {
+          "label": "workspace-after-legacy",
+          "kind": "agent:wsNew",
+          "seconds": 2.268,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 945228,
+            "parent_VmHWM_kB": 991700,
+            "parent_Pss_kB": 943059,
+            "child_VmRSS_kB": 747928,
+            "child_VmHWM_kB": 747928,
+            "child_Pss_kB": 439447,
+            "aggregate_RSS_kB": 1662436,
+            "aggregate_PSS_kB": 1044431,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 10,
+            "child_CPU_ticks": 50
+          }
+        },
+        {
+          "label": "refresh-local",
+          "kind": "agent:refresh",
+          "seconds": 106.755,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 906628,
+            "parent_VmHWM_kB": 991700,
+            "parent_Pss_kB": 879822,
+            "aggregate_RSS_kB": 4114732,
+            "aggregate_PSS_kB": 3451483,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 1432,
+            "child_CPU_ticks": 10644,
+            "child_VmRSS_kB": 3211864,
+            "child_VmHWM_kB": 3211864,
+            "child_Pss_kB": 2880729
+          }
+        },
+        {
+          "label": "conflicts-clean",
+          "kind": "agent:conflicts",
+          "seconds": 17.15,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 842788,
+            "parent_VmHWM_kB": 991700,
+            "parent_Pss_kB": 804295,
+            "child_VmRSS_kB": 932004,
+            "child_VmHWM_kB": 932004,
+            "child_Pss_kB": 628253,
+            "aggregate_RSS_kB": 1774792,
+            "aggregate_PSS_kB": 1166247,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 111,
+            "child_CPU_ticks": 1694
+          }
+        },
+        {
+          "label": "obligations",
+          "kind": "agent:obligations",
+          "seconds": 1.317,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 807044,
+            "parent_VmHWM_kB": 991700,
+            "parent_Pss_kB": 804875,
+            "child_VmRSS_kB": 1268112,
+            "child_VmHWM_kB": 1268112,
+            "child_Pss_kB": 885087,
+            "aggregate_RSS_kB": 2074708,
+            "aggregate_PSS_kB": 1307539,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 8,
+            "child_CPU_ticks": 127
+          }
+        },
+        {
+          "label": "claim-unknown",
+          "kind": "agent:claim",
+          "seconds": 1.216,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 806732,
+            "parent_VmHWM_kB": 991700,
+            "parent_Pss_kB": 804495,
+            "child_VmRSS_kB": 1290856,
+            "child_VmHWM_kB": 1290856,
+            "child_Pss_kB": 907769,
+            "aggregate_RSS_kB": 2097588,
+            "aggregate_PSS_kB": 1330295,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 7,
+            "child_CPU_ticks": 101
+          }
+        },
+        {
+          "label": "release-unknown",
+          "kind": "agent:release",
+          "seconds": 1.016,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 806664,
+            "parent_VmHWM_kB": 991700,
+            "parent_Pss_kB": 804495,
+            "child_VmRSS_kB": 1318432,
+            "child_VmHWM_kB": 1318432,
+            "child_Pss_kB": 946645,
+            "aggregate_RSS_kB": 2125096,
+            "aggregate_PSS_kB": 1369139,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 11,
+            "child_CPU_ticks": 85
+          }
+        },
+        {
+          "label": "search-blame",
+          "kind": "search",
+          "seconds": 2.369,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 806780,
+            "parent_VmHWM_kB": 991700,
+            "parent_Pss_kB": 804611,
+            "child_VmRSS_kB": 915744,
+            "child_VmHWM_kB": 915744,
+            "child_Pss_kB": 544795,
+            "aggregate_RSS_kB": 1722484,
+            "aggregate_PSS_kB": 979543,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 12,
+            "child_CPU_ticks": 219
+          }
+        },
+        {
+          "label": "forge-changes",
+          "kind": "forge:changes",
+          "seconds": 2.022,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 812900,
+            "parent_VmHWM_kB": 991700,
+            "parent_Pss_kB": 810731,
+            "child_VmRSS_kB": 859448,
+            "child_VmHWM_kB": 885204,
+            "child_Pss_kB": 497229,
+            "aggregate_RSS_kB": 1666368,
+            "aggregate_PSS_kB": 940344,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 9,
+            "child_CPU_ticks": 193
+          }
+        },
+        {
+          "label": "forge-files",
+          "kind": "forge:files",
+          "seconds": 0.083,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 812900,
+            "parent_VmHWM_kB": 991700,
+            "parent_Pss_kB": 810731,
+            "aggregate_RSS_kB": 812900,
+            "aggregate_PSS_kB": 810731,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 1,
+            "child_CPU_ticks": 0
+          }
+        },
+        {
+          "label": "forge-conflicts",
+          "kind": "forge:conflicts",
+          "seconds": 1.697,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 813040,
+            "parent_VmHWM_kB": 991700,
+            "parent_Pss_kB": 807543,
+            "child_VmRSS_kB": 825124,
+            "child_VmHWM_kB": 825124,
+            "child_Pss_kB": 468347,
+            "aggregate_RSS_kB": 1638164,
+            "aggregate_PSS_kB": 923236,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 10,
+            "child_CPU_ticks": 152
+          }
+        },
+        {
+          "label": "forge-blame",
+          "kind": "forge:blame",
+          "seconds": 5.119,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 809712,
+            "parent_VmHWM_kB": 991700,
+            "parent_Pss_kB": 807467,
+            "child_VmRSS_kB": 1337012,
+            "child_VmHWM_kB": 1337012,
+            "child_Pss_kB": 966467,
+            "aggregate_RSS_kB": 2146724,
+            "aggregate_PSS_kB": 1404592,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 31,
+            "child_CPU_ticks": 493
+          }
+        },
+        {
+          "label": "forge-bundle",
+          "kind": "forge:bundle",
+          "seconds": 16.783,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 904172,
+            "parent_VmHWM_kB": 995844,
+            "parent_Pss_kB": 902003,
+            "child_VmRSS_kB": 1457944,
+            "child_VmHWM_kB": 1458076,
+            "child_Pss_kB": 1082313,
+            "aggregate_RSS_kB": 2266900,
+            "aggregate_PSS_kB": 1514596,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 139,
+            "child_CPU_ticks": 1653
+          }
+        },
+        {
+          "label": "forge-tree",
+          "kind": "forge:tree",
+          "seconds": 0.079,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 904304,
+            "parent_VmHWM_kB": 995844,
+            "parent_Pss_kB": 766909,
+            "aggregate_RSS_kB": 904304,
+            "aggregate_PSS_kB": 766909,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 1,
+            "child_CPU_ticks": 0
+          }
+        },
+        {
+          "label": "forge-history",
+          "kind": "forge:history",
+          "seconds": 2.14,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 904448,
+            "parent_VmHWM_kB": 995844,
+            "parent_Pss_kB": 808747,
+            "child_VmRSS_kB": 832528,
+            "child_VmHWM_kB": 870428,
+            "child_Pss_kB": 489401,
+            "aggregate_RSS_kB": 1736528,
+            "aggregate_PSS_kB": 1049232,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 14,
+            "child_CPU_ticks": 193
+          }
+        },
+        {
+          "label": "forge-change",
+          "kind": "forge:change",
+          "seconds": 0.051,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 811656,
+            "parent_VmHWM_kB": 995844,
+            "parent_Pss_kB": 809475,
+            "child_VmRSS_kB": 489996,
+            "child_VmHWM_kB": 489996,
+            "child_Pss_kB": 250927,
+            "aggregate_RSS_kB": 1301116,
+            "aggregate_PSS_kB": 821478,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 1,
+            "child_CPU_ticks": 0
+          }
+        },
+        {
+          "label": "forge-search",
+          "kind": "forge:search",
+          "seconds": 30.003,
+          "expected_result": false,
+          "memory_kB": {
+            "parent_VmRSS_kB": 811656,
+            "parent_VmHWM_kB": 995844,
+            "parent_Pss_kB": 539799,
+            "child_VmRSS_kB": 1388728,
+            "child_VmHWM_kB": 1388728,
+            "child_Pss_kB": 1011809,
+            "aggregate_RSS_kB": 2199924,
+            "aggregate_PSS_kB": 1445044,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 239,
+            "child_CPU_ticks": 2995
+          }
+        },
+        {
+          "label": "forge-histories",
+          "kind": "forge:histories",
+          "seconds": 3.688,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 811996,
+            "parent_VmHWM_kB": 995844,
+            "parent_Pss_kB": 809599,
+            "child_VmRSS_kB": 1358852,
+            "child_VmHWM_kB": 1388324,
+            "child_Pss_kB": 982375,
+            "aggregate_RSS_kB": 2170848,
+            "aggregate_PSS_kB": 1416852,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 22,
+            "child_CPU_ticks": 355
+          }
+        },
+        {
+          "label": "forge-raw",
+          "kind": "forge:raw",
+          "seconds": 0.079,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 812420,
+            "parent_VmHWM_kB": 995844,
+            "parent_Pss_kB": 810239,
+            "aggregate_RSS_kB": 812420,
+            "aggregate_PSS_kB": 810239,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 1,
+            "child_CPU_ticks": 0
+          }
+        },
+        {
+          "label": "forge-raws",
+          "kind": "forge:raws",
+          "seconds": 3.793,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 1004228,
+            "parent_VmHWM_kB": 1014540,
+            "parent_Pss_kB": 1002059,
+            "child_VmRSS_kB": 889904,
+            "child_VmHWM_kB": 900616,
+            "child_Pss_kB": 618305,
+            "aggregate_RSS_kB": 1702328,
+            "aggregate_PSS_kB": 1158086,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 45,
+            "child_CPU_ticks": 341
+          }
+        },
+        {
+          "label": "cli-log",
+          "kind": "http:cli-log",
+          "seconds": 0.032,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 916732,
+            "parent_VmHWM_kB": 1014540,
+            "parent_Pss_kB": 914563,
+            "aggregate_RSS_kB": 916732,
+            "aggregate_PSS_kB": 914563,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 1,
+            "child_CPU_ticks": 0
+          }
+        },
+        {
+          "label": "cli-show-change",
+          "kind": "http:cli-show-change",
+          "seconds": 0.114,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 917244,
+            "parent_VmHWM_kB": 1014540,
+            "parent_Pss_kB": 915074,
+            "aggregate_RSS_kB": 917244,
+            "aggregate_PSS_kB": 915074,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 1,
+            "child_CPU_ticks": 0
+          }
+        },
+        {
+          "label": "cli-show-file",
+          "kind": "http:cli-show-file",
+          "seconds": 0.164,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 917448,
+            "parent_VmHWM_kB": 1014540,
+            "parent_Pss_kB": 915267,
+            "child_VmRSS_kB": 595328,
+            "child_VmHWM_kB": 595328,
+            "child_Pss_kB": 304837,
+            "aggregate_RSS_kB": 1512776,
+            "aggregate_PSS_kB": 930653,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 1,
+            "child_CPU_ticks": 4
+          }
+        },
+        {
+          "label": "workspace-left",
+          "kind": "agent:wsNew",
+          "seconds": 3.02,
+          "expected_result": true,
+          "memory_kB": {
+            "child_VmRSS_kB": 764256,
+            "child_VmHWM_kB": 777832,
+            "child_Pss_kB": 447823,
+            "parent_VmRSS_kB": 917436,
+            "parent_VmHWM_kB": 1014540,
+            "parent_Pss_kB": 910167,
+            "aggregate_RSS_kB": 1681392,
+            "aggregate_PSS_kB": 1075583,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 23,
+            "child_CPU_ticks": 73
+          }
+        },
+        {
+          "label": "workspace-right",
+          "kind": "agent:wsNew",
+          "seconds": 2.569,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 915964,
+            "parent_VmHWM_kB": 1014540,
+            "parent_Pss_kB": 913794,
+            "aggregate_RSS_kB": 1674076,
+            "aggregate_PSS_kB": 1106091,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 13,
+            "child_CPU_ticks": 62,
+            "child_VmRSS_kB": 761740,
+            "child_VmHWM_kB": 761740,
+            "child_Pss_kB": 479777
+          }
+        },
+        {
+          "label": "land-left",
+          "kind": "agent:land",
+          "seconds": 14.796,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 957300,
+            "parent_VmHWM_kB": 1014540,
+            "parent_Pss_kB": 955130,
+            "child_VmRSS_kB": 1497920,
+            "child_VmHWM_kB": 1499396,
+            "child_Pss_kB": 1266031,
+            "aggregate_RSS_kB": 2430648,
+            "aggregate_PSS_kB": 1965825,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 399,
+            "child_CPU_ticks": 1146
+          }
+        },
+        {
+          "label": "land-right-conflict",
+          "kind": "agent:land",
+          "seconds": 74.118,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 993964,
+            "parent_VmHWM_kB": 1014540,
+            "parent_Pss_kB": 991795,
+            "child_VmRSS_kB": 1103312,
+            "child_VmHWM_kB": 1111604,
+            "child_Pss_kB": 764035,
+            "aggregate_RSS_kB": 2025568,
+            "aggregate_PSS_kB": 1391223,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 2054,
+            "child_CPU_ticks": 5599
+          }
+        },
+        {
+          "label": "conflicts-open",
+          "kind": "agent:conflicts",
+          "seconds": 27.867,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 881032,
+            "parent_VmHWM_kB": 1014540,
+            "parent_Pss_kB": 838710,
+            "child_VmRSS_kB": 959336,
+            "child_VmHWM_kB": 959420,
+            "child_Pss_kB": 637781,
+            "aggregate_RSS_kB": 1840368,
+            "aggregate_PSS_kB": 1196215,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 176,
+            "child_CPU_ticks": 2772
+          }
+        },
+        {
+          "label": "workspace-untouched",
+          "kind": "agent:wsNew",
+          "seconds": 69.384,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 1947848,
+            "parent_VmHWM_kB": 1948332,
+            "parent_Pss_kB": 1945677,
+            "child_VmRSS_kB": 6695100,
+            "child_VmHWM_kB": 6695952,
+            "child_Pss_kB": 6316911,
+            "aggregate_RSS_kB": 7521356,
+            "aggregate_PSS_kB": 6763934,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 2712,
+            "child_CPU_ticks": 4766
+          }
+        },
+        {
+          "label": "land-untouched",
+          "kind": "agent:land",
+          "seconds": 46.657,
+          "expected_result": true,
+          "memory_kB": {
+            "parent_VmRSS_kB": 1019020,
+            "parent_VmHWM_kB": 1948332,
+            "parent_Pss_kB": 1016850,
+            "aggregate_RSS_kB": 2169184,
+            "aggregate_PSS_kB": 1453939,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 1067,
+            "child_CPU_ticks": 3892,
+            "child_VmRSS_kB": 1184084,
+            "child_VmHWM_kB": 1189104,
+            "child_Pss_kB": 826753
+          }
+        },
+        {
+          "label": "workspace-fix",
+          "kind": "agent:wsNew",
+          "seconds": 23.614,
+          "expected_result": true,
+          "memory_kB": {
+            "child_VmRSS_kB": 2042308,
+            "child_VmHWM_kB": 2042308,
+            "child_Pss_kB": 1675693,
+            "parent_VmRSS_kB": 995824,
+            "parent_VmHWM_kB": 1948332,
+            "parent_Pss_kB": 993654,
+            "aggregate_RSS_kB": 3025532,
+            "aggregate_PSS_kB": 2291258,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 642,
+            "child_CPU_ticks": 1683
+          }
+        }
+      ]
+    }
+  },
+  "differential": {
+    "AB": {
+      "checks": 10399,
+      "mismatches": 1,
+      "differences": [
+        "binary hashes"
+      ],
+      "metadata_rule": "Only decode/validate loopback URL; compare every remaining byte."
+    },
+    "same_binary": {
+      "checks": 10399,
+      "mismatches": 2,
+      "differences": [
+        "forge-search/result",
+        "forge-search/out"
+      ],
+      "metadata_rule": "Only decode/validate loopback URL; compare every remaining byte."
+    }
+  },
+  "independent_wrong_bytes": 0,
+  "existing_source_audit": "Mochid import and inner callback substitution only; new PatchFlatLand equality module",
+  "default": "loaded, unchanged"
+}

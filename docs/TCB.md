@@ -2836,7 +2836,7 @@ limit suffices for the buffered-slice paths. The direct proof uses the
 larger-request relation for both its success and failure cases.
 
 This extension adds 161 standard-axiom reports in 43 modules and three
-loaded ELF contracts. The reader gate requires 2211 library and 256
+loaded ELF contracts. The reader gate requires 2616 library and 268
 whole-ELF reports, retaining all 244 preceding theorem headers. The same
 837-byte quote checks 117 selected objdump ASTs, 367 slice branch changes,
 118 slice instruction/operand changes and six slice whole-ELF mutations.
@@ -2878,21 +2878,98 @@ hardware/System V assumptions remain explicit premises.
 
 This extension adds 94 standard-axiom library reports in 33 modules and
 nine loaded-ELF contracts, including the original function entry. The gate
-requires 2211 reader library and 256 reader ELF reports. The same 837-byte
+requires 2616 reader library and 268 reader ELF reports. The same 837-byte
 quote checks 133 selected objdump ASTs, 397 slice branch changes and 134
 slice instruction changes. It also rejects a changed advisory syscall
 opcode. All 22 whole-ELF mutation cases are required. The original 247 ELF
 theorem headers remain exact.
 
-The complete positive output-body and return composition after maintenance,
-lengths starting at 262144, full commands, opaque FFI, deployed capture,
-inflate and Darwin proofs continue. Captures are local. Both C components
+Complete positive output-body and return composition after maintenance is
+proved in the following extension. Lengths starting at 262144, full commands,
+opaque FFI, deployed capture, inflate and Darwin proofs continue. Captures are local. Both C components
 remain in the TCB.
+
+
+### Complete positive slices with cache maintenance
+
+`BufferedAdvicePositive.lean` proves the complete original `put_slice`
+for positive lengths 1..262143, every represented pending-buffer size
+through 65536 and every initial touched counter through 262143. Both native
+touched-counter branches and all optional advice iterations run before
+the output strategy. The proof includes fitting copies, a full-buffer
+flush followed by a copy, overflowing buffers with two copies, direct
+writes, every positive partial write, exact exit-3 prefixes and the four
+POPs and RET. Successful stdout together with the represented pending
+bytes equals unchanged `R2.Read.putSlice`. Original retained RAM, saved
+callee registers, vectors and the physical count/counter words satisfy
+the complete return contract.
+
+New input and result predicates equal their unchanged preceding
+predicates under the preceding sum bound. The physical touched counter
+is the exact native sum when it is at most 262143 and zero after
+maintenance. Intermediate live-register frames retain the fields needed
+by the actual saved-register restoration. The canonical-code wrappers
+derive all syscall admissions from legal SYSCALL mode, the canonical code
+span and canonical LSTAR. The fixed-address ELF contracts discharge that
+code-span bound with kernel evaluation.
+
+The immutable read-only backing, no private dirty pages, readable
+post-save/store descriptor table, at most 24 represented mappings,
+finite kernel calls, source/count/stack and destination separation,
+exclusive streams and existing hardware/System V/Linux fidelity premises
+remain explicit. OS write failures retain the exact logical-output
+prefix and status 3.
+
+This extension adds 147 standard-axiom reports in 49 modules and six
+loaded-ELF completion, safety and witness contracts. The reader gate
+requires 2616 library and 268 ELF reports. All 256 preceding ELF theorem
+headers remain exact. The same 837-byte quote, 133 selected AST rows,
+397 slice branch negatives, 134 instruction negatives and 22 whole-ELF
+mutants remain required.
+
+Repeated chunks for lengths starting at 262144 are proved in the following
+extension. Full reader commands, opaque FFI adequacy, deployed capture,
+inflate and Darwin remain pending.
+Captures are local. Both C components remain in the TCB.
+
+
+### Complete repeated-chunk slice output
+
+`ChunkOriginalComplete.lean` proves the original `put_slice` entry for
+lengths starting at 262144 through its pending-buffer flush, physical
+count clear, repeated native chunks, cache maintenance and four POPs and
+RET. Each chunk is the actual unsigned minimum of the remaining length
+and 262144. Every partial write, advice reply and loop backedge is covered.
+Successful output refines unchanged `R2.Read.putSlice`. Native write
+failure retains the exact prefix of pending bytes followed by the selected
+source bytes, stderr and status 3.
+
+The return contains the actual native touched counter and proves its bound
+of 262143. Its closed-form remainder is pending. Descriptor readability
+is required after every touched-counter overwrite on the actual RAM after
+the prologue and count clear. Repeated stores collapse to a single overwrite,
+preserving code, source, caller slots and every retained address outside
+the counter. Stable read-only immutable backing, no private dirty pages,
+at most 24 mappings, finite Linux completion, source/count/counter/stack
+separation, exclusive streams and hardware/System V/Linux fidelity remain
+explicit assumptions. Canonical code, legal mode and LSTAR derive the
+five syscall admissions.
+
+This extension adds 258 standard-axiom reports in 65 modules and six
+loaded-ELF completion, safety and witness contracts. The reader requires
+2616 library reports and 268 ELF reports, with all 262 preceding ELF
+theorem headers retained. The original 837-byte quote is checked at all
+204 instruction boundaries, with 580 branch-condition negatives, 205
+instruction negatives and 25 whole-ELF mutants.
+
+Full reader commands, text conversion, opaque FFI adequacy, deployed
+capture, inflate and Darwin remain pending. Captures are local. Both C
+components remain in the TCB.
 
 The normal Kraken gate compiles the documented raw-syscall static build,
 quotes its whole ELF into Lean, checks symbol placements and bytes, and proves
 loaded-memory completion, safety and result witnesses for those paths.
-It requires 2211 standard-axiom library reports and 256 ELF reports, plus independent
+It requires 2358 standard-axiom library reports and 262 ELF reports, plus independent
 objdump checks and byte, operand and branch-condition rejection checks. The
 copy and fill checks also reject altered branch targets and whole-ELF bytes.
 String output checks all forty instructions and both current syscall opcodes,
@@ -3021,6 +3098,29 @@ make the compiler run a faster function in place of a reference one; each is a
 proved equation between the two constants, so nothing is added to the TCB.
 
 ## Disk for parallel fleets (`spec/Mochi/Shell/Cas.lean`, `spec/Mochi/Shell/Disk.lean`, `docs/disk.md`)
+
+Workspace-name admission is the additive policy in `Impl/Agent/WsNewGuard.lean`.
+`runOn_live_no_effect` proves that the complete default creation command has
+no store appends, checkout writes/removals or audit appends when its name is
+reserved, for arbitrary inputs, stores and requested bases (including multiple
+heads). `runOn_unknown_no_effect` fails closed on an unverified registry.
+`runOn_adopt_eq` and `runOn_fresh_eq` identify admitted commands with the
+unchanged `runAOn`; adoption still protects existing local checkouts.
+`registered_active` and `removed_inactive` cover the existing audit steps.
+All proofs use only the standard three axioms. The existing protocol has no
+separate authenticated client holder ID: every live reservation requires an
+explicit `--adopt` or `--from` to reuse, including one's own legacy reservation.
+
+`Shell/WsNewGuard.check` reads and validates `.mochi/events.jsonl`; missing
+means an empty registry, while malformed or unreadable data refuses. Trusted
+boundaries are filesystem I/O, the existing audit appends and store locking.
+Local loaded/mapped commands check under the store lock; socket activation
+checks under its lock; both serve readers check in the sole commit lane,
+before accepting even a speculative checkout reply. The registry sample and
+the admitted command's audit append must remain serialized. Explicit remote
+intent is the exact `mochi-adopt=1` query field, interpreted only for creation;
+ordinary and older protocol clients have the safe default. This is reservation
+admission, not authentication or protection against editing the store manually.
 
 `workspace rm` admission is the additive policy in
 `Impl/Agent/WsRemove.lean`; the existing `runAOn` and status definitions are

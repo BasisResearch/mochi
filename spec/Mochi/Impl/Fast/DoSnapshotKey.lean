@@ -65,6 +65,44 @@ theorem submit_objs_update (o : CObj) (st : FState) (objs : FObjs) :
   · simp [hc]
   · simp [hc]
 
+/-- **C1 and C2's core, composed: a landing command keeps the workspace's bytes at
+every path the workspace had.** The command is `doSnapshot`, which is what `landStore`
+reaches through `Fast.run (.snapshot ..)`; the conclusion is at the spec layer, where
+the workspace's content is proved about.
+
+The bookkeeping this closes: `doSnapshot` reports a landed base as
+`st.mainSet.contains i = true` while `land_keeps_key`'s correspondence wants
+`i ∈ st.main.toList`, and the two are the same by `FState.Inv`'s own `mainSet` field
+(`Impl/Fast/Proof/StoreInv.lean:83`). `submit_objs_update` carries the command's
+submit, which happens after `putObj`, back to the plain `st.submit` the refinement is
+stated on. -/
+theorem doSnapshot_keeps_key {st s : FState} {sp : EStore} (hi : FState.FInv st)
+    (hr : FState.SRel st sp) {cs : Cli.State} (hb : Built cs) (hcs : cs.store = sp)
+    (htexts : ∀ x, cs.texts.lookup x = st.texts[x]?.map (·.toList))
+    {W : Workspace} (hW : W.WF) {on : Option ChangeId} {ag it : String}
+    {rd : List (List String)} {acts : List Action}
+    (h : st.doSnapshot W on ag it rd = .ok (s, acts))
+    (cv : View) (hcvOK : cv.OK cs.nextId)
+    (hhead : on = none → cv = cs.headView) (hchange : ∀ i, on = some i → cv = cs.changeView i)
+    (p : List String) (bytes : Bytes) (hp : W.lookup p = some bytes) :
+    ∃ deps W', checkout (cv.apply (snapshot cv W cs.nextChange deps ⟨ag, it⟩ cs.nextId rd))
+        = some W' ∧ W'.lookup p = some bytes := by
+  obtain ⟨v, deps, objs, s0, hcase, hsub⟩ := doSnapshot_submits h
+  rw [submit_objs_update] at hsub
+  obtain ⟨st', hst', -⟩ := Option.map_eq_some_iff.1 hsub
+  refine ⟨deps, ?_⟩
+  rcases hcase with ⟨hon, hv, hd⟩ | ⟨i, hon, hm, hv, hd⟩
+  · subst hv
+    subst hd
+    exact (land_keeps_key hi hr hb hcs htexts W hW ⟨ag, it⟩ rd st.headView cv st.frontier
+      (Or.inl ⟨rfl, hhead hon, rfl⟩) hcvOK hst' p bytes hp).2
+  · subst hv
+    subst hd
+    exact (land_keeps_key hi hr hb hcs htexts W hW ⟨ag, it⟩ rd (st.changeView i) cv [i]
+      (Or.inr ⟨i, (hi.mainSet i).1 hm, rfl, hchange i hon, rfl⟩) hcvOK hst' p bytes hp).2
+
+#print axioms doSnapshot_keeps_key
+
 #print axioms submit_objs_update
 #print axioms doSnapshot_submits
 end Mochi.Impl.Fast

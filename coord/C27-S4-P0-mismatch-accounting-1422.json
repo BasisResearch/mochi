@@ -1,0 +1,119 @@
+{
+  "original": 1203,
+  "latest_full": "1422+U-table staged",
+  "original_mismatches": 64,
+  "current_mismatches": 21,
+  "fixed_original": [
+    "claim-unknown/err",
+    "claim-unknown/out",
+    "cli-log/err",
+    "cli-log/out",
+    "cli-log/result",
+    "cli-show-change/err",
+    "cli-show-change/out",
+    "cli-show-change/result",
+    "cli-show-file/err",
+    "cli-show-file/out",
+    "cli-show-file/result",
+    "conflicts-clean/err",
+    "conflicts-clean/out",
+    "conflicts-clean/result",
+    "conflicts-open/err",
+    "conflicts-open/out",
+    "conflicts-open/result",
+    "forge-blame/out",
+    "forge-blame/result",
+    "forge-bundle/out",
+    "forge-bundle/result",
+    "forge-change/out",
+    "forge-change/result",
+    "forge-changes/out",
+    "forge-changes/result",
+    "forge-conflicts/out",
+    "forge-conflicts/result",
+    "forge-files/out",
+    "forge-files/result",
+    "forge-histories/out",
+    "forge-histories/result",
+    "forge-history/out",
+    "forge-history/result",
+    "forge-raw/out",
+    "forge-raw/result",
+    "forge-raws/out",
+    "forge-raws/result",
+    "forge-tree/out",
+    "forge-tree/result",
+    "release-unknown/err",
+    "release-unknown/out",
+    "search-blame/err",
+    "search-blame/out",
+    "search-blame/result"
+  ],
+  "remaining_original": [
+    "conflicts-resolved/err",
+    "conflicts-resolved/out",
+    "conflicts-resolved/result",
+    "file-at/out",
+    "file-at/result",
+    "fix/.mochi/base",
+    "forge-search/out",
+    "forge-search/result",
+    "headck-stream/out",
+    "headck-stream/result",
+    "headck/out",
+    "headck/result",
+    "histories-path/out",
+    "histories-path/result",
+    "pull-full/out",
+    "resolve/err",
+    "resolve/out",
+    "resolve/result",
+    "store/log",
+    "store/objects"
+  ],
+  "new": [
+    "pull-full/result"
+  ],
+  "cause_counts": {
+    "pre-resolve read caps": {
+      "original_fixed": 44,
+      "original_remaining": 2,
+      "new": 0
+    },
+    "resolve cap refusal": {
+      "original_fixed": 0,
+      "original_remaining": 3,
+      "new": 0
+    },
+    "post-refusal read caps": {
+      "original_fixed": 0,
+      "original_remaining": 12,
+      "new": 1
+    },
+    "missing resolve commit/base/store": {
+      "original_fixed": 0,
+      "original_remaining": 3,
+      "new": 0
+    },
+    "independent wrong bytes": {
+      "original_fixed": 0,
+      "original_remaining": 0,
+      "new": 0
+    }
+  },
+  "independent_wrong_bytes": 0,
+  "runtime1422": "13 suites PASS",
+  "prefix1422": "10399 checks;2 search-cap differences; no independent wrong bytes",
+  "full1422": "Complete51/51 each;9157checks/21differences;0independentwrongbytes;loaded51pass,mapped43pass",
+  "superseded_by": "coord/C27-S4-P0-Cove-U-retry-1440.json",
+  "latest_complete_summary": {
+    "checks": 9157,
+    "raw": 19,
+    "wrong_bytes": 0,
+    "original64_removed": 46,
+    "original64_remaining": 18,
+    "new": 1,
+    "implementation": 1439,
+    "closure": 1446
+  }
+}

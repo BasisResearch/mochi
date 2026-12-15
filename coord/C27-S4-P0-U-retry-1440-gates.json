@@ -1,0 +1,201 @@
+{
+  "base": 1440,
+  "implementation_change": 1439,
+  "clears": "L1439 after1438adoptionguard",
+  "full_build_targets": 1608,
+  "build_seconds": 16.037,
+  "default_build_seconds": 0.524,
+  "runtime": [
+    {
+      "mode": "default",
+      "suite": "remote",
+      "exit": 0,
+      "seconds": 7.748
+    },
+    {
+      "mode": "default",
+      "suite": "retry",
+      "exit": 0,
+      "seconds": 0.694
+    },
+    {
+      "mode": "default",
+      "suite": "crash60",
+      "exit": 0,
+      "seconds": 8.451
+    },
+    {
+      "mode": "default",
+      "suite": "limits",
+      "exit": 0,
+      "seconds": 16.414
+    },
+    {
+      "mode": "default",
+      "suite": "workflow",
+      "exit": 0,
+      "seconds": 18.466
+    },
+    {
+      "mode": "loaded-hot",
+      "suite": "remote",
+      "exit": 0,
+      "seconds": 9.373
+    },
+    {
+      "mode": "loaded-hot",
+      "suite": "retry",
+      "exit": 0,
+      "seconds": 1.772
+    },
+    {
+      "mode": "loaded-hot",
+      "suite": "crash60",
+      "exit": 0,
+      "seconds": 13.754
+    },
+    {
+      "mode": "loaded-hot",
+      "suite": "limits",
+      "exit": 0,
+      "seconds": 16.088
+    },
+    {
+      "mode": "footprint-hot",
+      "suite": "remote",
+      "exit": 0,
+      "seconds": 12.454
+    },
+    {
+      "mode": "footprint-hot",
+      "suite": "retry",
+      "exit": 0,
+      "seconds": 1.584
+    },
+    {
+      "mode": "footprint-hot",
+      "suite": "crash60",
+      "exit": 0,
+      "seconds": 10.958
+    },
+    {
+      "mode": "footprint-hot",
+      "suite": "limits",
+      "exit": 0,
+      "seconds": 64.034
+    }
+  ],
+  "fuzz": {
+    "passed": 7,
+    "expected": 1,
+    "failed": 0,
+    "expected_bug": "C27-R-textgate-scope",
+    "summary": "fuzz regressions: building current mochi and mochid (6 Lean threads)\nPASS: refresh_drops_edit_on_recreated_path.sh\nPASS: refresh_drops_edit_on_removed_path.sh\nPASS: refresh_drops_edit_silently_on_rename_back.sh\nPASS: refresh_open_writes.sh\nPASS: refresh_refusal_lands.sh\nstill failing as expected: textgate_local_vs_remote.sh (C27-R-textgate-scope)\nPASS: wsnew_adopts_id.sh\nPASS: wsrm_discards_unlanded.sh\nfuzz regressions: 7 passed, 1 still failing as expected, 0 failed"
+  },
+  "audit": {
+    "base": 1440,
+    "new_landing_edits": [],
+    "owned_modules_identical_to_1439": true,
+    "refresh_backup_whole_diff_reviewed": true,
+    "incoming_peer_guards_preserved": true,
+    "own_caller_preserved": true,
+    "equality_correctness_proofs": 23,
+    "standard_axioms_only": true,
+    "source_and_binaries_frozen": true,
+    "loaded_default_unchanged": true
+  },
+  "binaries": {
+    "mochi": "1623c3aec536fbc0d5025ca261f925915f581d82fc28fd570dbb46569a871d22",
+    "mochid": "3c7814a6ab9c075c3b95e2ee32e5958feb0e0a9c33df82735253a977da656039",
+    "mogi": "496734a0b074c5484c9b1fa300f30b92795f4ca37863b574150cfc4dd29f9312",
+    "leanfacts": "54be90283a7f3288b58e07deb430f82a7f736b2025c228a05bace0620549c0a8"
+  },
+  "refresh_backup": "/tmp/s4p0-u-retry-land1432.pre-refresh1439.bak",
+  "full_recursive_diff": "allentriesreviewed,noexclusions;onlyownMochidchangedwithincoming1438guard;ownmodules/docs/boardunchanged,noownpathdeleted",
+  "statement_comparison": {
+    "exit": 0,
+    "seconds": 202.86802180483937,
+    "result": {
+      "theorems_added": [
+        "Mochi.Impl.Agent.WsNewGuard.removed_inactive",
+        "Mochi.Impl.Agent.WsNewGuard.runOn_adopt_eq",
+        "Mochi.Impl.Agent.WsNewGuard.live_refusal",
+        "Mochi.Impl.Agent.WsNewGuard.runOn_fresh_eq",
+        "Mochi.Impl.Agent.WsNewGuard.registered_active",
+        "Mochi.Impl.Agent.WsNewGuard.runOn_log_live_no_effect",
+        "Mochi.Impl.Agent.WsNewGuard.runOn_live_no_effect",
+        "Mochi.Impl.Agent.WsNewGuard.runOn_unknown_no_effect",
+        "Mochi.Foot.ConflictsBound.editMax_ids",
+        "Mochi.Foot.ConflictsBound.preparedPlan_eq",
+        "Mochi.Foot.ConflictsBound.coldPlan_sound",
+        "Mochi.Foot.ConflictsBound.dropped_eq",
+        "Mochi.Foot.ConflictsBound.droppedKeys_eq",
+        "Mochi.Foot.ConflictsBound.itemsKeys_eq",
+        "Mochi.Foot.ConflictsBound.prepared_eq",
+        "Mochi.Foot.ConflictsBound.plan_eq",
+        "Mochi.Foot.ConflictsBound.items_eq",
+        "Mochi.Foot.ConflictsBound.prepared_keys",
+        "Mochi.Foot.ConflictsBound.conflictFiles_eq",
+        "Mochi.Foot.ConflictsBound.changeMax_ids",
+        "Mochi.Foot.ConflictsBound.conflicts_eq",
+        "Mochi.Foot.ConflictsBound.nextId_eq",
+        "Mochi.Foot.ConflictsBound.planKeys_eq",
+        "Mochi.Foot.ConflictsCold.trace_eq",
+        "Mochi.Foot.ConflictsCold.keyTrace_eq",
+        "Mochi.Foot.ConflictsCold.advance_ok",
+        "Mochi.Foot.ConflictsCold.collect_eq",
+        "Mochi.Foot.ConflictsCold.order_eq",
+        "Mochi.Foot.ConflictsCold.check_ok",
+        "Mochi.Foot.ConflictsCold.advance_eq",
+        "Mochi.Foot.ConflictsCold.cold_eq",
+        "Mochi.Foot.ConflictsCold.check_eq",
+        "Mochi.Foot.ConflictsCold.flags_eq",
+        "Mochi.Foot.ConflictsCold.fold_sim",
+        "Mochi.Foot.ConflictsCold.step_sim",
+        "Mochi.Foot.ConflictsMeta.edges_eq",
+        "Mochi.Foot.ConflictsMeta.writes_eq",
+        "Mochi.Foot.ConflictsMeta.labels_eq",
+        "Mochi.Foot.ConflictsMeta.edgesKeys_eq",
+        "Mochi.Foot.ConflictsMeta.written_eq",
+        "Mochi.Foot.ConflictsMeta.targetFilter_eq",
+        "Mochi.Foot.ConflictsMeta.labelsKeys_eq",
+        "Mochi.Foot.ConflictsMeta.lookup_eq",
+        "Mochi.Foot.ConflictsMeta.landing_eq",
+        "Mochi.Foot.ConflictsMeta.reads_eq",
+        "Mochi.Foot.ConflictsMeta.writesKeys_eq",
+        "Mochi.Foot.PatchFlatLand.snapshot_eq",
+        "Mochi.Foot.PatchFlatLand.snapshot_plain_eq",
+        "Mochi.Foot.PatchFlatLand.checked_eq",
+        "Mochi.Foot.PatchFlatLand.fileLines_eq",
+        "Mochi.Foot.PatchFlatLand.tryLand_eq",
+        "Mochi.Foot.PatchFlatLand.nativePlan_eq",
+        "Mochi.Foot.PatchFlatLand.leftAlone_eq",
+        "Mochi.Foot.PatchFlatLand.plan_sound",
+        "Mochi.Foot.PatchFlatLand.plan_eq",
+        "Mochi.Foot.PatchFlatLand.leftAloneIf_eq",
+        "Mochi.Foot.PatchFlatLand.acts_eq",
+        "Mochi.Foot.UFlatRetry.plan_sound",
+        "Mochi.Foot.UFlatRetry.kept_main",
+        "Mochi.Foot.UFlatRetry.acts_eq",
+        "Mochi.Foot.UFlatRetry.go_eq",
+        "Mochi.Foot.UFlatRetry.advance_ok",
+        "Mochi.Foot.UFlatRetry.retry_eq",
+        "Mochi.Foot.UFlatRetry.plan_eq",
+        "Mochi.Foot.UFlatRetry.kept_ok",
+        "Mochi.Foot.UFlatRetry.view_eq",
+        "Mochi.Foot.UFlatRetry.nativePlan_eq",
+        "Mochi.Foot.UFlatRetry.tryLand_eq",
+        "Mochi.Foot.UFlatRetry.checked_eq"
+      ],
+      "theorems": 9899,
+      "statements_changed": [],
+      "spec_defs_changed": [],
+      "spec_defs": 173,
+      "ok": true,
+      "meaning_exact": true,
+      "meaning_changed": [],
+      "approved_changed": []
+    },
+    "baseline": "Pristine1432;completedoldtree-nodesretainedfrominterruptedcombineddriver;oldsourceandcacheunchanged"
+  }
+}

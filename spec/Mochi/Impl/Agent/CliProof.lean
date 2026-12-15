@@ -980,14 +980,6 @@ theorem refresh_refusal_prints (inp : Input) (j : Bool) (ws : String) (o l : Byt
           · exact fun hx => mergeThen_prints
               (fun hx' => refreshOn_prints_of_refusal _ _ _ _ _ _ _ _ hx') hx
 
-/-- A checkout always succeeds: it is the only action list `workspace new` ends with that
-does not refuse. -/
-theorem exitOf_checkoutActs (n : Nat) (j : Bool) (ws : String) (st : FState) (v : FView)
-    (dir : String) (m : Base) : exitOf (checkoutActs n j ws st v dir m) = some exitOk := by
-  unfold checkoutActs
-  dsimp only
-  exact exitOf_append_exit2 _ _ _
-
 set_option maxHeartbeats 1000000 in
 /-- **A refused `mochi workspace new` only prints**, the command and not the inner function.
 `workspace new --base head` has `refresh`'s shape -- with several heads it lands a merge change

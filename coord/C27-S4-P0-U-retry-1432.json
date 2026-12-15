@@ -1,0 +1,1444 @@
+{
+  "task": "C27-S4-P0-U-table",
+  "owner": "codex-s4p3",
+  "measured_base": 1422,
+  "landing_base": 1432,
+  "scope": "42-request prefix through snapshotU and workspace-fix; not the complete51 resolve/post-resolve comparison",
+  "same_binary": {
+    "checks": 10399,
+    "mismatches": 0,
+    "differences": [],
+    "metadata_rule": "Only decode/validate loopback URL; compare every remaining byte.",
+    "metadata": [
+      {
+        "file": "after/.mochi/status-basis",
+        "canonical_bytes": 31330088
+      },
+      {
+        "file": "bench/.mochi/status-basis",
+        "canonical_bytes": 31330008
+      },
+      {
+        "file": "bench/.mochi/status-tip",
+        "canonical_bytes": 56027
+      },
+      {
+        "file": "left/.mochi/status-basis",
+        "canonical_bytes": 31330088
+      },
+      {
+        "file": "right/.mochi/status-basis",
+        "canonical_bytes": 31330088
+      },
+      {
+        "file": "stale/.mochi/status-basis",
+        "canonical_bytes": 31330008
+      }
+    ]
+  },
+  "versus_stage1": {
+    "checks": 10399,
+    "mismatches": 3,
+    "differences": [
+      "binary hashes",
+      "forge-search/result",
+      "forge-search/out"
+    ],
+    "metadata_rule": "Only decode/validate loopback URL; compare every remaining byte.",
+    "metadata": [
+      {
+        "file": "after/.mochi/status-basis",
+        "canonical_bytes": 31330088
+      },
+      {
+        "file": "bench/.mochi/status-basis",
+        "canonical_bytes": 31330008
+      },
+      {
+        "file": "bench/.mochi/status-tip",
+        "canonical_bytes": 56027
+      },
+      {
+        "file": "left/.mochi/status-basis",
+        "canonical_bytes": 31330088
+      },
+      {
+        "file": "right/.mochi/status-basis",
+        "canonical_bytes": 31330088
+      },
+      {
+        "file": "stale/.mochi/status-basis",
+        "canonical_bytes": 31330008
+      }
+    ]
+  },
+  "fixture_unchanged": {
+    "objects": "0f227d7a3e94678fbb65f64092b2173c85fe06fe2a1345591be9daadcd816fb5",
+    "log": "5f5a6580c547aec826ca5e8465cf887a0541463e8eea434f270f68031c3f7abf"
+  },
+  "binaries": {
+    "mochi": "7f11b69e128d362a93e7cfebb2268c0d14c9c250fa48f7537971a69b2511f896",
+    "mochi-legacy": "f78212ae57b850938f4a525dd20b34fe75793e09fd64cdeda96a619b8d3790c3",
+    "mochid": "be32056825bfcb2fd670a79de61afa88b8eadd8da100b2fd7f9cf87f0e5fee85"
+  },
+  "loaded_peak_kB": {
+    "parent_VmRSS_kB": 6457564,
+    "parent_VmHWM_kB": 6458624,
+    "parent_Pss_kB": 6455395,
+    "aggregate_RSS_kB": 11905980,
+    "aggregate_PSS_kB": 9173415,
+    "CPU_ticks_per_second": 100,
+    "parent_CPU_ticks": 22179,
+    "child_CPU_ticks": 15863,
+    "child_VmRSS_kB": 7151312,
+    "child_VmHWM_kB": 7154348,
+    "child_Pss_kB": 5785595
+  },
+  "mapped_peak_kB": {
+    "parent_VmRSS_kB": 2020056,
+    "parent_VmHWM_kB": 2021720,
+    "parent_Pss_kB": 2017887,
+    "aggregate_RSS_kB": 7534916,
+    "aggregate_PSS_kB": 6773800,
+    "CPU_ticks_per_second": 100,
+    "parent_CPU_ticks": 16354,
+    "child_CPU_ticks": 37595,
+    "child_VmRSS_kB": 6708496,
+    "child_VmHWM_kB": 6711164,
+    "child_Pss_kB": 6328513
+  },
+  "requests": [
+    {
+      "request": "api",
+      "loaded_seconds": 0.005,
+      "mapped_seconds": 0.008,
+      "ratio": 1.6,
+      "loaded_memory_kB": {
+        "parent_VmRSS_kB": 4368208,
+        "parent_VmHWM_kB": 4751012,
+        "parent_Pss_kB": 4366039,
+        "aggregate_RSS_kB": 4368208,
+        "aggregate_PSS_kB": 4366039,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 0,
+        "child_CPU_ticks": 0
+      },
+      "mapped_memory_kB": {
+        "parent_VmRSS_kB": 561956,
+        "parent_VmHWM_kB": 993340,
+        "parent_Pss_kB": 559787,
+        "aggregate_RSS_kB": 561956,
+        "aggregate_PSS_kB": 559787,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 0,
+        "child_CPU_ticks": 0
+      },
+      "loaded_pass": true,
+      "mapped_pass": true
+    },
+    {
+      "request": "workspace-new",
+      "loaded_seconds": 5.926,
+      "mapped_seconds": 4.323,
+      "ratio": 0.729,
+      "loaded_memory_kB": {
+        "parent_VmRSS_kB": 4534308,
+        "parent_VmHWM_kB": 4751012,
+        "parent_Pss_kB": 4532138,
+        "aggregate_RSS_kB": 4534308,
+        "aggregate_PSS_kB": 4532138,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 426,
+        "child_CPU_ticks": 0
+      },
+      "mapped_memory_kB": {
+        "parent_VmRSS_kB": 872160,
+        "parent_VmHWM_kB": 993340,
+        "parent_Pss_kB": 869991,
+        "child_VmRSS_kB": 561764,
+        "child_VmHWM_kB": 561764,
+        "child_Pss_kB": 416199,
+        "aggregate_RSS_kB": 1125836,
+        "aggregate_PSS_kB": 869991,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 103,
+        "child_CPU_ticks": 98
+      },
+      "loaded_pass": true,
+      "mapped_pass": true
+    },
+    {
+      "request": "status-before-legacy",
+      "loaded_seconds": 3.17,
+      "mapped_seconds": 6.028,
+      "ratio": 1.902,
+      "loaded_memory_kB": {
+        "parent_VmRSS_kB": 4534308,
+        "parent_VmHWM_kB": 4751012,
+        "parent_Pss_kB": 4532138,
+        "aggregate_RSS_kB": 9037244,
+        "aggregate_PSS_kB": 5419481,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 62,
+        "child_CPU_ticks": 190,
+        "child_VmRSS_kB": 4522696,
+        "child_VmHWM_kB": 4524464,
+        "child_Pss_kB": 2712259
+      },
+      "mapped_memory_kB": {
+        "parent_VmRSS_kB": 872160,
+        "parent_VmHWM_kB": 993340,
+        "parent_Pss_kB": 869990,
+        "aggregate_RSS_kB": 1600928,
+        "aggregate_PSS_kB": 1166886,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 37,
+        "child_CPU_ticks": 467,
+        "child_VmRSS_kB": 740600,
+        "child_VmHWM_kB": 740600,
+        "child_Pss_kB": 524237
+      },
+      "loaded_pass": true,
+      "mapped_pass": true
+    },
+    {
+      "request": "status-before-compact",
+      "loaded_seconds": 0.064,
+      "mapped_seconds": 0.064,
+      "ratio": 1.0,
+      "loaded_memory_kB": {
+        "parent_VmRSS_kB": 4465460,
+        "parent_VmHWM_kB": 4751012,
+        "parent_Pss_kB": 4463291,
+        "aggregate_RSS_kB": 4465460,
+        "aggregate_PSS_kB": 4463291,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 1,
+        "child_CPU_ticks": 0
+      },
+      "mapped_memory_kB": {
+        "parent_VmRSS_kB": 798712,
+        "parent_VmHWM_kB": 993340,
+        "parent_Pss_kB": 796547,
+        "aggregate_RSS_kB": 798712,
+        "aggregate_PSS_kB": 796547,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 2,
+        "child_CPU_ticks": 0
+      },
+      "loaded_pass": true,
+      "mapped_pass": true
+    },
+    {
+      "request": "workspace-stale",
+      "loaded_seconds": 4.825,
+      "mapped_seconds": 2.769,
+      "ratio": 0.574,
+      "loaded_memory_kB": {
+        "parent_VmRSS_kB": 4552484,
+        "parent_VmHWM_kB": 4751012,
+        "parent_Pss_kB": 4550314,
+        "aggregate_RSS_kB": 4552484,
+        "aggregate_PSS_kB": 4550314,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 289,
+        "child_CPU_ticks": 0
+      },
+      "mapped_memory_kB": {
+        "parent_VmRSS_kB": 860144,
+        "parent_VmHWM_kB": 993340,
+        "parent_Pss_kB": 857975,
+        "child_VmRSS_kB": 625656,
+        "child_VmHWM_kB": 625656,
+        "child_Pss_kB": 372017,
+        "aggregate_RSS_kB": 1424360,
+        "aggregate_PSS_kB": 915924,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 22,
+        "child_CPU_ticks": 57
+      },
+      "loaded_pass": true,
+      "mapped_pass": true
+    },
+    {
+      "request": "land-1",
+      "loaded_seconds": 6.477,
+      "mapped_seconds": 7.532,
+      "ratio": 1.163,
+      "loaded_memory_kB": {
+        "parent_VmRSS_kB": 4631700,
+        "parent_VmHWM_kB": 4751012,
+        "parent_Pss_kB": 4629530,
+        "child_VmRSS_kB": 4675120,
+        "child_VmHWM_kB": 4675368,
+        "child_Pss_kB": 3070355,
+        "aggregate_RSS_kB": 9249936,
+        "aggregate_PSS_kB": 6034685,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 270,
+        "child_CPU_ticks": 512
+      },
+      "mapped_memory_kB": {
+        "parent_VmRSS_kB": 890268,
+        "parent_VmHWM_kB": 993340,
+        "parent_Pss_kB": 878994,
+        "aggregate_RSS_kB": 1670132,
+        "aggregate_PSS_kB": 1174825,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 353,
+        "child_CPU_ticks": 397,
+        "child_VmRSS_kB": 783320,
+        "child_VmHWM_kB": 783648,
+        "child_Pss_kB": 536327
+      },
+      "loaded_pass": true,
+      "mapped_pass": true
+    },
+    {
+      "request": "status-after-1-legacy",
+      "loaded_seconds": 3.925,
+      "mapped_seconds": 8.531,
+      "ratio": 2.174,
+      "loaded_memory_kB": {
+        "parent_VmRSS_kB": 4669312,
+        "parent_VmHWM_kB": 4751012,
+        "parent_Pss_kB": 4631864,
+        "aggregate_RSS_kB": 9344800,
+        "aggregate_PSS_kB": 5637273,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 105,
+        "child_CPU_ticks": 223,
+        "child_VmRSS_kB": 4676332,
+        "child_VmHWM_kB": 4685196,
+        "child_Pss_kB": 2814837
+      },
+      "mapped_memory_kB": {
+        "parent_VmRSS_kB": 873516,
+        "parent_VmHWM_kB": 993340,
+        "parent_Pss_kB": 871510,
+        "aggregate_RSS_kB": 1627072,
+        "aggregate_PSS_kB": 1177351,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 60,
+        "child_CPU_ticks": 686,
+        "child_VmRSS_kB": 755112,
+        "child_VmHWM_kB": 755112,
+        "child_Pss_kB": 530785
+      },
+      "loaded_pass": true,
+      "mapped_pass": true
+    },
+    {
+      "request": "status-after-1-compact",
+      "loaded_seconds": 2.019,
+      "mapped_seconds": 0.866,
+      "ratio": 0.429,
+      "loaded_memory_kB": {
+        "parent_VmRSS_kB": 4625516,
+        "parent_VmHWM_kB": 4751012,
+        "parent_Pss_kB": 4623346,
+        "aggregate_RSS_kB": 4625516,
+        "aggregate_PSS_kB": 4623346,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 161,
+        "child_CPU_ticks": 0
+      },
+      "mapped_memory_kB": {
+        "parent_VmRSS_kB": 845732,
+        "parent_VmHWM_kB": 993340,
+        "parent_Pss_kB": 843563,
+        "aggregate_RSS_kB": 845732,
+        "aggregate_PSS_kB": 843563,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 74,
+        "child_CPU_ticks": 0
+      },
+      "loaded_pass": true,
+      "mapped_pass": true
+    },
+    {
+      "request": "land-2",
+      "loaded_seconds": 9.133,
+      "mapped_seconds": 9.083,
+      "ratio": 0.995,
+      "loaded_memory_kB": {
+        "parent_VmRSS_kB": 4776356,
+        "parent_VmHWM_kB": 4876932,
+        "parent_Pss_kB": 4807146,
+        "aggregate_RSS_kB": 9594408,
+        "aggregate_PSS_kB": 6207159,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 353,
+        "child_CPU_ticks": 593,
+        "child_VmRSS_kB": 4890236,
+        "child_VmHWM_kB": 4892172,
+        "child_Pss_kB": 3201107
+      },
+      "mapped_memory_kB": {
+        "parent_VmRSS_kB": 898116,
+        "parent_VmHWM_kB": 993340,
+        "parent_Pss_kB": 895946,
+        "aggregate_RSS_kB": 1689764,
+        "aggregate_PSS_kB": 1176797,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 420,
+        "child_CPU_ticks": 388,
+        "child_VmRSS_kB": 802776,
+        "child_VmHWM_kB": 803764,
+        "child_Pss_kB": 546923
+      },
+      "loaded_pass": true,
+      "mapped_pass": true
+    },
+    {
+      "request": "status-after-2-legacy",
+      "loaded_seconds": 3.721,
+      "mapped_seconds": 8.731,
+      "ratio": 2.346,
+      "loaded_memory_kB": {
+        "parent_VmRSS_kB": 4763316,
+        "parent_VmHWM_kB": 4876932,
+        "parent_Pss_kB": 4761146,
+        "aggregate_RSS_kB": 9402728,
+        "aggregate_PSS_kB": 5678225,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 83,
+        "child_CPU_ticks": 215,
+        "child_VmRSS_kB": 4700964,
+        "child_VmHWM_kB": 4701720,
+        "child_Pss_kB": 2839311
+      },
+      "mapped_memory_kB": {
+        "parent_VmRSS_kB": 895484,
+        "parent_VmHWM_kB": 993340,
+        "parent_Pss_kB": 893314,
+        "aggregate_RSS_kB": 1635676,
+        "aggregate_PSS_kB": 1182052,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 67,
+        "child_CPU_ticks": 735,
+        "child_VmRSS_kB": 746808,
+        "child_VmHWM_kB": 750236,
+        "child_Pss_kB": 520465
+      },
+      "loaded_pass": true,
+      "mapped_pass": true
+    },
+    {
+      "request": "status-after-2-compact",
+      "loaded_seconds": 2.068,
+      "mapped_seconds": 0.816,
+      "ratio": 0.395,
+      "loaded_memory_kB": {
+        "parent_VmRSS_kB": 4678368,
+        "parent_VmHWM_kB": 4876932,
+        "parent_Pss_kB": 4676498,
+        "aggregate_RSS_kB": 4678368,
+        "aggregate_PSS_kB": 4676498,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 163,
+        "child_CPU_ticks": 0
+      },
+      "mapped_memory_kB": {
+        "parent_VmRSS_kB": 846464,
+        "parent_VmHWM_kB": 993340,
+        "parent_Pss_kB": 844314,
+        "aggregate_RSS_kB": 846464,
+        "aggregate_PSS_kB": 844314,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 52,
+        "child_CPU_ticks": 0
+      },
+      "loaded_pass": true,
+      "mapped_pass": true
+    },
+    {
+      "request": "workspace-after",
+      "loaded_seconds": 6.176,
+      "mapped_seconds": 3.37,
+      "ratio": 0.546,
+      "loaded_memory_kB": {
+        "parent_VmRSS_kB": 4773904,
+        "parent_VmHWM_kB": 4876932,
+        "parent_Pss_kB": 4771734,
+        "aggregate_RSS_kB": 4773904,
+        "aggregate_PSS_kB": 4771734,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 337,
+        "child_CPU_ticks": 0
+      },
+      "mapped_memory_kB": {
+        "parent_VmRSS_kB": 903584,
+        "parent_VmHWM_kB": 993340,
+        "parent_Pss_kB": 901415,
+        "child_VmRSS_kB": 700880,
+        "child_VmHWM_kB": 701216,
+        "child_Pss_kB": 448631,
+        "aggregate_RSS_kB": 1546828,
+        "aggregate_PSS_kB": 1041179,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 45,
+        "child_CPU_ticks": 81
+      },
+      "loaded_pass": true,
+      "mapped_pass": true
+    },
+    {
+      "request": "workspace-after-legacy",
+      "loaded_seconds": 5.325,
+      "mapped_seconds": 2.669,
+      "ratio": 0.501,
+      "loaded_memory_kB": {
+        "parent_VmRSS_kB": 4791920,
+        "parent_VmHWM_kB": 4876932,
+        "parent_Pss_kB": 4789750,
+        "aggregate_RSS_kB": 4791920,
+        "aggregate_PSS_kB": 4789750,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 322,
+        "child_CPU_ticks": 0
+      },
+      "mapped_memory_kB": {
+        "parent_VmRSS_kB": 908396,
+        "parent_VmHWM_kB": 993340,
+        "parent_Pss_kB": 856359,
+        "child_VmRSS_kB": 738360,
+        "child_VmHWM_kB": 738360,
+        "child_Pss_kB": 487791,
+        "aggregate_RSS_kB": 1646756,
+        "aggregate_PSS_kB": 1146583,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 17,
+        "child_CPU_ticks": 77
+      },
+      "loaded_pass": true,
+      "mapped_pass": true
+    },
+    {
+      "request": "refresh-local",
+      "loaded_seconds": 66.919,
+      "mapped_seconds": 107.004,
+      "ratio": 1.599,
+      "loaded_memory_kB": {
+        "parent_VmRSS_kB": 4762768,
+        "parent_VmHWM_kB": 4876932,
+        "parent_Pss_kB": 4717362,
+        "aggregate_RSS_kB": 11905980,
+        "aggregate_PSS_kB": 9173415,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 2731,
+        "child_CPU_ticks": 6481,
+        "child_VmRSS_kB": 7151312,
+        "child_VmHWM_kB": 7154348,
+        "child_Pss_kB": 5785595
+      },
+      "mapped_memory_kB": {
+        "parent_VmRSS_kB": 898172,
+        "parent_VmHWM_kB": 993340,
+        "parent_Pss_kB": 806342,
+        "aggregate_RSS_kB": 4060712,
+        "aggregate_PSS_kB": 3440369,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 1834,
+        "child_CPU_ticks": 10634,
+        "child_VmRSS_kB": 3197220,
+        "child_VmHWM_kB": 3200560,
+        "child_Pss_kB": 2887591
+      },
+      "loaded_pass": true,
+      "mapped_pass": true
+    },
+    {
+      "request": "conflicts-clean",
+      "loaded_seconds": 13.997,
+      "mapped_seconds": 17.311,
+      "ratio": 1.237,
+      "loaded_memory_kB": {
+        "parent_VmRSS_kB": 4695180,
+        "parent_VmHWM_kB": 4876932,
+        "parent_Pss_kB": 4674706,
+        "aggregate_RSS_kB": 10104884,
+        "aggregate_PSS_kB": 7575223,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 521,
+        "child_CPU_ticks": 1358,
+        "child_VmRSS_kB": 5412040,
+        "child_VmHWM_kB": 5414368,
+        "child_Pss_kB": 4098219
+      },
+      "mapped_memory_kB": {
+        "parent_VmRSS_kB": 794796,
+        "parent_VmHWM_kB": 993340,
+        "parent_Pss_kB": 760992,
+        "child_VmRSS_kB": 953736,
+        "child_VmHWM_kB": 953736,
+        "child_Pss_kB": 669841,
+        "aggregate_RSS_kB": 1748532,
+        "aggregate_PSS_kB": 1179592,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 118,
+        "child_CPU_ticks": 1717
+      },
+      "loaded_pass": true,
+      "mapped_pass": true
+    },
+    {
+      "request": "obligations",
+      "loaded_seconds": 6.276,
+      "mapped_seconds": 0.214,
+      "ratio": 0.034,
+      "loaded_memory_kB": {
+        "parent_VmRSS_kB": 4692844,
+        "parent_VmHWM_kB": 4876932,
+        "parent_Pss_kB": 4656035,
+        "child_VmRSS_kB": 5722904,
+        "child_VmHWM_kB": 5724180,
+        "child_Pss_kB": 4210237,
+        "aggregate_RSS_kB": 10380152,
+        "aggregate_PSS_kB": 7353157,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 254,
+        "child_CPU_ticks": 588
+      },
+      "mapped_memory_kB": {
+        "parent_VmRSS_kB": 763800,
+        "parent_VmHWM_kB": 993340,
+        "parent_Pss_kB": 761632,
+        "child_VmRSS_kB": 1044964,
+        "child_VmHWM_kB": 1044964,
+        "child_Pss_kB": 697972,
+        "aggregate_RSS_kB": 1808252,
+        "aggregate_PSS_kB": 1096703,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 2,
+        "child_CPU_ticks": 7
+      },
+      "loaded_pass": true,
+      "mapped_pass": true
+    },
+    {
+      "request": "claim-unknown",
+      "loaded_seconds": 3.02,
+      "mapped_seconds": 0.214,
+      "ratio": 0.071,
+      "loaded_memory_kB": {
+        "parent_VmRSS_kB": 4657512,
+        "parent_VmHWM_kB": 4876932,
+        "parent_Pss_kB": 4655267,
+        "aggregate_RSS_kB": 9832716,
+        "aggregate_PSS_kB": 5217823,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 108,
+        "child_CPU_ticks": 143,
+        "child_VmRSS_kB": 5175260,
+        "child_VmHWM_kB": 5175260,
+        "child_Pss_kB": 2887825
+      },
+      "mapped_memory_kB": {
+        "parent_VmRSS_kB": 764312,
+        "parent_VmHWM_kB": 993340,
+        "parent_Pss_kB": 762144,
+        "child_VmRSS_kB": 1062372,
+        "child_VmHWM_kB": 1062372,
+        "child_Pss_kB": 706680,
+        "aggregate_RSS_kB": 1826684,
+        "aggregate_PSS_kB": 1105883,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 1,
+        "child_CPU_ticks": 7
+      },
+      "loaded_pass": true,
+      "mapped_pass": true
+    },
+    {
+      "request": "release-unknown",
+      "loaded_seconds": 1.717,
+      "mapped_seconds": 0.214,
+      "ratio": 0.125,
+      "loaded_memory_kB": {
+        "parent_VmRSS_kB": 4657576,
+        "parent_VmHWM_kB": 4876932,
+        "parent_Pss_kB": 4655207,
+        "child_VmRSS_kB": 5160104,
+        "child_VmHWM_kB": 5219364,
+        "child_Pss_kB": 2771987,
+        "aggregate_RSS_kB": 9817620,
+        "aggregate_PSS_kB": 5102075,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 80,
+        "child_CPU_ticks": 127
+      },
+      "mapped_memory_kB": {
+        "parent_VmRSS_kB": 764312,
+        "parent_VmHWM_kB": 993340,
+        "parent_Pss_kB": 762144,
+        "child_VmRSS_kB": 989056,
+        "child_VmHWM_kB": 989056,
+        "child_Pss_kB": 655422,
+        "aggregate_RSS_kB": 1753368,
+        "aggregate_PSS_kB": 1067139,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 1,
+        "child_CPU_ticks": 6
+      },
+      "loaded_pass": true,
+      "mapped_pass": true
+    },
+    {
+      "request": "search-blame",
+      "loaded_seconds": 4.723,
+      "mapped_seconds": 1.767,
+      "ratio": 0.374,
+      "loaded_memory_kB": {
+        "parent_VmRSS_kB": 5797496,
+        "parent_VmHWM_kB": 5800008,
+        "parent_Pss_kB": 5795326,
+        "aggregate_RSS_kB": 5797496,
+        "aggregate_PSS_kB": 5795326,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 463,
+        "child_CPU_ticks": 0
+      },
+      "mapped_memory_kB": {
+        "parent_VmRSS_kB": 764324,
+        "parent_VmHWM_kB": 993340,
+        "parent_Pss_kB": 761748,
+        "child_VmRSS_kB": 895464,
+        "child_VmHWM_kB": 895464,
+        "child_Pss_kB": 548893,
+        "aggregate_RSS_kB": 1659788,
+        "aggregate_PSS_kB": 963768,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 9,
+        "child_CPU_ticks": 155
+      },
+      "loaded_pass": true,
+      "mapped_pass": true
+    },
+    {
+      "request": "forge-changes",
+      "loaded_seconds": 0.637,
+      "mapped_seconds": 1.917,
+      "ratio": 3.009,
+      "loaded_memory_kB": {
+        "parent_VmRSS_kB": 5797340,
+        "parent_VmHWM_kB": 5800008,
+        "parent_Pss_kB": 5793131,
+        "aggregate_RSS_kB": 5797340,
+        "aggregate_PSS_kB": 5793131,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 64,
+        "child_CPU_ticks": 0
+      },
+      "mapped_memory_kB": {
+        "parent_VmRSS_kB": 769464,
+        "parent_VmHWM_kB": 993340,
+        "parent_Pss_kB": 767297,
+        "child_VmRSS_kB": 848904,
+        "child_VmHWM_kB": 848904,
+        "child_Pss_kB": 499781,
+        "aggregate_RSS_kB": 1612832,
+        "aggregate_PSS_kB": 913117,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 12,
+        "child_CPU_ticks": 189
+      },
+      "loaded_pass": true,
+      "mapped_pass": true
+    },
+    {
+      "request": "forge-files",
+      "loaded_seconds": 1.81,
+      "mapped_seconds": 0.086,
+      "ratio": 0.048,
+      "loaded_memory_kB": {
+        "parent_VmRSS_kB": 4704024,
+        "parent_VmHWM_kB": 5800008,
+        "parent_Pss_kB": 4701855,
+        "aggregate_RSS_kB": 4704024,
+        "aggregate_PSS_kB": 4701855,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 181,
+        "child_CPU_ticks": 0
+      },
+      "mapped_memory_kB": {
+        "parent_VmRSS_kB": 769476,
+        "parent_VmHWM_kB": 993340,
+        "parent_Pss_kB": 767308,
+        "aggregate_RSS_kB": 769476,
+        "aggregate_PSS_kB": 767308,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 1,
+        "child_CPU_ticks": 0
+      },
+      "loaded_pass": true,
+      "mapped_pass": true
+    },
+    {
+      "request": "forge-conflicts",
+      "loaded_seconds": 0.013,
+      "mapped_seconds": 1.736,
+      "ratio": 133.538,
+      "loaded_memory_kB": {
+        "parent_VmRSS_kB": 4704152,
+        "parent_VmHWM_kB": 5800008,
+        "parent_Pss_kB": 4701983,
+        "aggregate_RSS_kB": 4704152,
+        "aggregate_PSS_kB": 4701983,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 0,
+        "child_CPU_ticks": 0
+      },
+      "mapped_memory_kB": {
+        "parent_VmRSS_kB": 769476,
+        "parent_VmHWM_kB": 993340,
+        "parent_Pss_kB": 763520,
+        "child_VmRSS_kB": 834364,
+        "child_VmHWM_kB": 834364,
+        "child_Pss_kB": 491979,
+        "aggregate_RSS_kB": 1603840,
+        "aggregate_PSS_kB": 917575,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 11,
+        "child_CPU_ticks": 159
+      },
+      "loaded_pass": true,
+      "mapped_pass": true
+    },
+    {
+      "request": "forge-blame",
+      "loaded_seconds": 0.458,
+      "mapped_seconds": 5.136,
+      "ratio": 11.214,
+      "loaded_memory_kB": {
+        "parent_VmRSS_kB": 4696324,
+        "parent_VmHWM_kB": 5800008,
+        "parent_Pss_kB": 4694695,
+        "aggregate_RSS_kB": 4696324,
+        "aggregate_PSS_kB": 4694695,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 45,
+        "child_CPU_ticks": 0
+      },
+      "mapped_memory_kB": {
+        "parent_VmRSS_kB": 765700,
+        "parent_VmHWM_kB": 993340,
+        "parent_Pss_kB": 763456,
+        "child_VmRSS_kB": 1356088,
+        "child_VmHWM_kB": 1356088,
+        "child_Pss_kB": 1005397,
+        "aggregate_RSS_kB": 2121788,
+        "aggregate_PSS_kB": 1420137,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 39,
+        "child_CPU_ticks": 507
+      },
+      "loaded_pass": true,
+      "mapped_pass": true
+    },
+    {
+      "request": "forge-bundle",
+      "loaded_seconds": 6.925,
+      "mapped_seconds": 12.946,
+      "ratio": 1.869,
+      "loaded_memory_kB": {
+        "parent_VmRSS_kB": 5198408,
+        "parent_VmHWM_kB": 5800008,
+        "parent_Pss_kB": 5195983,
+        "aggregate_RSS_kB": 5198408,
+        "aggregate_PSS_kB": 5195983,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 687,
+        "child_CPU_ticks": 0
+      },
+      "mapped_memory_kB": {
+        "parent_VmRSS_kB": 867220,
+        "parent_VmHWM_kB": 993340,
+        "parent_Pss_kB": 865052,
+        "child_VmRSS_kB": 1450028,
+        "child_VmHWM_kB": 1450028,
+        "child_Pss_kB": 1096349,
+        "aggregate_RSS_kB": 2219576,
+        "aggregate_PSS_kB": 1511069,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 107,
+        "child_CPU_ticks": 1266
+      },
+      "loaded_pass": true,
+      "mapped_pass": true
+    },
+    {
+      "request": "forge-tree",
+      "loaded_seconds": 0.003,
+      "mapped_seconds": 0.087,
+      "ratio": 29.0,
+      "loaded_memory_kB": {
+        "parent_VmRSS_kB": 5195564,
+        "parent_VmHWM_kB": 5800008,
+        "parent_Pss_kB": 5193395,
+        "aggregate_RSS_kB": 5195564,
+        "aggregate_PSS_kB": 5193395,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 0,
+        "child_CPU_ticks": 0
+      },
+      "mapped_memory_kB": {
+        "parent_VmRSS_kB": 867476,
+        "parent_VmHWM_kB": 993340,
+        "parent_Pss_kB": 865308,
+        "aggregate_RSS_kB": 867476,
+        "aggregate_PSS_kB": 865308,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 1,
+        "child_CPU_ticks": 0
+      },
+      "loaded_pass": true,
+      "mapped_pass": true
+    },
+    {
+      "request": "forge-history",
+      "loaded_seconds": 0.01,
+      "mapped_seconds": 1.862,
+      "ratio": 186.2,
+      "loaded_memory_kB": {
+        "parent_VmRSS_kB": 5195564,
+        "parent_VmHWM_kB": 5800008,
+        "parent_Pss_kB": 5193395,
+        "aggregate_RSS_kB": 5195564,
+        "aggregate_PSS_kB": 5193395,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 1,
+        "child_CPU_ticks": 0
+      },
+      "mapped_memory_kB": {
+        "child_VmRSS_kB": 859128,
+        "child_VmHWM_kB": 859128,
+        "child_Pss_kB": 511555,
+        "parent_VmRSS_kB": 867488,
+        "parent_VmHWM_kB": 993340,
+        "parent_Pss_kB": 770856,
+        "aggregate_RSS_kB": 1726616,
+        "aggregate_PSS_kB": 1030097,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 12,
+        "child_CPU_ticks": 173
+      },
+      "loaded_pass": true,
+      "mapped_pass": true
+    },
+    {
+      "request": "forge-change",
+      "loaded_seconds": 0.009,
+      "mapped_seconds": 0.052,
+      "ratio": 5.778,
+      "loaded_memory_kB": {
+        "parent_VmRSS_kB": 5197604,
+        "parent_VmHWM_kB": 5800008,
+        "parent_Pss_kB": 5195435,
+        "aggregate_RSS_kB": 5197604,
+        "aggregate_PSS_kB": 5195435,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 1,
+        "child_CPU_ticks": 0
+      },
+      "mapped_memory_kB": {
+        "parent_VmRSS_kB": 773536,
+        "parent_VmHWM_kB": 993340,
+        "parent_Pss_kB": 771356,
+        "aggregate_RSS_kB": 773536,
+        "aggregate_PSS_kB": 771356,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 1,
+        "child_CPU_ticks": 0
+      },
+      "loaded_pass": true,
+      "mapped_pass": true
+    },
+    {
+      "request": "forge-search",
+      "loaded_seconds": 0.744,
+      "mapped_seconds": 25.888,
+      "ratio": 34.796,
+      "loaded_memory_kB": {
+        "parent_VmRSS_kB": 5200236,
+        "parent_VmHWM_kB": 5800008,
+        "parent_Pss_kB": 5195435,
+        "aggregate_RSS_kB": 5200236,
+        "aggregate_PSS_kB": 5195435,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 70,
+        "child_CPU_ticks": 0
+      },
+      "mapped_memory_kB": {
+        "parent_VmRSS_kB": 776468,
+        "parent_VmHWM_kB": 993340,
+        "parent_Pss_kB": 773776,
+        "child_VmRSS_kB": 1379312,
+        "child_VmHWM_kB": 1379312,
+        "child_Pss_kB": 1025043,
+        "aggregate_RSS_kB": 2155780,
+        "aggregate_PSS_kB": 1446093,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 218,
+        "child_CPU_ticks": 2580
+      },
+      "loaded_pass": true,
+      "mapped_pass": true
+    },
+    {
+      "request": "forge-histories",
+      "loaded_seconds": 0.456,
+      "mapped_seconds": 2.288,
+      "ratio": 5.018,
+      "loaded_memory_kB": {
+        "parent_VmRSS_kB": 4946032,
+        "parent_VmHWM_kB": 5800008,
+        "parent_Pss_kB": 4943863,
+        "aggregate_RSS_kB": 4946032,
+        "aggregate_PSS_kB": 4943863,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 46,
+        "child_CPU_ticks": 0
+      },
+      "mapped_memory_kB": {
+        "parent_VmRSS_kB": 775956,
+        "parent_VmHWM_kB": 993340,
+        "parent_Pss_kB": 773788,
+        "child_VmRSS_kB": 838176,
+        "child_VmHWM_kB": 847764,
+        "child_Pss_kB": 490125,
+        "aggregate_RSS_kB": 1614132,
+        "aggregate_PSS_kB": 916881,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 15,
+        "child_CPU_ticks": 225
+      },
+      "loaded_pass": true,
+      "mapped_pass": true
+    },
+    {
+      "request": "forge-raw",
+      "loaded_seconds": 0.004,
+      "mapped_seconds": 0.081,
+      "ratio": 20.25,
+      "loaded_memory_kB": {
+        "parent_VmRSS_kB": 4946032,
+        "parent_VmHWM_kB": 5800008,
+        "parent_Pss_kB": 4943863,
+        "aggregate_RSS_kB": 4946032,
+        "aggregate_PSS_kB": 4943863,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 1,
+        "child_CPU_ticks": 0
+      },
+      "mapped_memory_kB": {
+        "parent_VmRSS_kB": 776596,
+        "parent_VmHWM_kB": 993340,
+        "parent_Pss_kB": 774428,
+        "aggregate_RSS_kB": 776596,
+        "aggregate_PSS_kB": 774428,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 0,
+        "child_CPU_ticks": 0
+      },
+      "loaded_pass": true,
+      "mapped_pass": true
+    },
+    {
+      "request": "forge-raws",
+      "loaded_seconds": 2.701,
+      "mapped_seconds": 3.56,
+      "ratio": 1.318,
+      "loaded_memory_kB": {
+        "parent_VmRSS_kB": 5285616,
+        "parent_VmHWM_kB": 5800008,
+        "parent_Pss_kB": 5344643,
+        "aggregate_RSS_kB": 5285616,
+        "aggregate_PSS_kB": 5344643,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 265,
+        "child_CPU_ticks": 0
+      },
+      "mapped_memory_kB": {
+        "parent_VmRSS_kB": 914896,
+        "parent_VmHWM_kB": 993340,
+        "parent_Pss_kB": 914776,
+        "child_VmRSS_kB": 899788,
+        "child_VmHWM_kB": 906308,
+        "child_Pss_kB": 639175,
+        "aggregate_RSS_kB": 1681632,
+        "aggregate_PSS_kB": 1159257,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 34,
+        "child_CPU_ticks": 328
+      },
+      "loaded_pass": true,
+      "mapped_pass": true
+    },
+    {
+      "request": "cli-log",
+      "loaded_seconds": 0.016,
+      "mapped_seconds": 0.032,
+      "ratio": 2.0,
+      "loaded_memory_kB": {
+        "parent_VmRSS_kB": 5285616,
+        "parent_VmHWM_kB": 5800008,
+        "parent_Pss_kB": 5283447,
+        "aggregate_RSS_kB": 5285616,
+        "aggregate_PSS_kB": 5283447,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 1,
+        "child_CPU_ticks": 0
+      },
+      "mapped_memory_kB": {
+        "parent_VmRSS_kB": 883528,
+        "parent_VmHWM_kB": 993340,
+        "parent_Pss_kB": 881360,
+        "aggregate_RSS_kB": 883528,
+        "aggregate_PSS_kB": 881360,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 1,
+        "child_CPU_ticks": 0
+      },
+      "loaded_pass": true,
+      "mapped_pass": true
+    },
+    {
+      "request": "cli-show-change",
+      "loaded_seconds": 0.064,
+      "mapped_seconds": 0.114,
+      "ratio": 1.781,
+      "loaded_memory_kB": {
+        "parent_VmRSS_kB": 5287408,
+        "parent_VmHWM_kB": 5800008,
+        "parent_Pss_kB": 5285239,
+        "aggregate_RSS_kB": 5287408,
+        "aggregate_PSS_kB": 5285239,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 3,
+        "child_CPU_ticks": 0
+      },
+      "mapped_memory_kB": {
+        "parent_VmRSS_kB": 884044,
+        "parent_VmHWM_kB": 993340,
+        "parent_Pss_kB": 881876,
+        "aggregate_RSS_kB": 884044,
+        "aggregate_PSS_kB": 881876,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 1,
+        "child_CPU_ticks": 0
+      },
+      "loaded_pass": true,
+      "mapped_pass": true
+    },
+    {
+      "request": "cli-show-file",
+      "loaded_seconds": 0.016,
+      "mapped_seconds": 0.114,
+      "ratio": 7.125,
+      "loaded_memory_kB": {
+        "parent_VmRSS_kB": 5287408,
+        "parent_VmHWM_kB": 5800008,
+        "parent_Pss_kB": 5285239,
+        "aggregate_RSS_kB": 5287408,
+        "aggregate_PSS_kB": 5285239,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 1,
+        "child_CPU_ticks": 0
+      },
+      "mapped_memory_kB": {
+        "parent_VmRSS_kB": 884236,
+        "parent_VmHWM_kB": 993340,
+        "parent_Pss_kB": 882068,
+        "aggregate_RSS_kB": 884236,
+        "aggregate_PSS_kB": 882068,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 1,
+        "child_CPU_ticks": 0
+      },
+      "loaded_pass": true,
+      "mapped_pass": true
+    },
+    {
+      "request": "workspace-left",
+      "loaded_seconds": 5.076,
+      "mapped_seconds": 2.72,
+      "ratio": 0.536,
+      "loaded_memory_kB": {
+        "parent_VmRSS_kB": 5068604,
+        "parent_VmHWM_kB": 5800008,
+        "parent_Pss_kB": 5066434,
+        "aggregate_RSS_kB": 5068604,
+        "aggregate_PSS_kB": 5066434,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 288,
+        "child_CPU_ticks": 0
+      },
+      "mapped_memory_kB": {
+        "parent_VmRSS_kB": 910344,
+        "parent_VmHWM_kB": 993340,
+        "parent_Pss_kB": 887832,
+        "child_VmRSS_kB": 795400,
+        "child_VmHWM_kB": 795400,
+        "child_Pss_kB": 521867,
+        "aggregate_RSS_kB": 1705744,
+        "aggregate_PSS_kB": 1160540,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 13,
+        "child_CPU_ticks": 45
+      },
+      "loaded_pass": true,
+      "mapped_pass": true
+    },
+    {
+      "request": "workspace-right",
+      "loaded_seconds": 4.676,
+      "mapped_seconds": 2.468,
+      "ratio": 0.528,
+      "loaded_memory_kB": {
+        "parent_VmRSS_kB": 5072552,
+        "parent_VmHWM_kB": 5800008,
+        "parent_Pss_kB": 5070383,
+        "aggregate_RSS_kB": 5072552,
+        "aggregate_PSS_kB": 5070383,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 294,
+        "child_CPU_ticks": 0
+      },
+      "mapped_memory_kB": {
+        "parent_VmRSS_kB": 906740,
+        "parent_VmHWM_kB": 993340,
+        "parent_Pss_kB": 896152,
+        "child_VmRSS_kB": 752392,
+        "child_VmHWM_kB": 752392,
+        "child_Pss_kB": 501587,
+        "aggregate_RSS_kB": 1659132,
+        "aggregate_PSS_kB": 1160552,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 12,
+        "child_CPU_ticks": 65
+      },
+      "loaded_pass": true,
+      "mapped_pass": true
+    },
+    {
+      "request": "land-left",
+      "loaded_seconds": 7.279,
+      "mapped_seconds": 6.577,
+      "ratio": 0.904,
+      "loaded_memory_kB": {
+        "parent_VmRSS_kB": 5109064,
+        "parent_VmHWM_kB": 5800008,
+        "parent_Pss_kB": 5106894,
+        "aggregate_RSS_kB": 10314744,
+        "aggregate_PSS_kB": 6600913,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 348,
+        "child_CPU_ticks": 561,
+        "child_VmRSS_kB": 5234388,
+        "child_VmHWM_kB": 5235036,
+        "child_Pss_kB": 3388791
+      },
+      "mapped_memory_kB": {
+        "parent_VmRSS_kB": 931588,
+        "parent_VmHWM_kB": 993340,
+        "parent_Pss_kB": 929419,
+        "aggregate_RSS_kB": 1749604,
+        "aggregate_PSS_kB": 1217424,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 335,
+        "child_CPU_ticks": 333,
+        "child_VmRSS_kB": 818892,
+        "child_VmHWM_kB": 818892,
+        "child_Pss_kB": 553377
+      },
+      "loaded_pass": true,
+      "mapped_pass": true
+    },
+    {
+      "request": "land-right-conflict",
+      "loaded_seconds": 11.589,
+      "mapped_seconds": 70.837,
+      "ratio": 6.112,
+      "loaded_memory_kB": {
+        "parent_VmRSS_kB": 5118904,
+        "parent_VmHWM_kB": 5800008,
+        "parent_Pss_kB": 5108834,
+        "aggregate_RSS_kB": 11176396,
+        "aggregate_PSS_kB": 8171612,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 496,
+        "child_CPU_ticks": 963,
+        "child_VmRSS_kB": 6058008,
+        "child_VmHWM_kB": 6058008,
+        "child_Pss_kB": 4556181
+      },
+      "mapped_memory_kB": {
+        "parent_VmRSS_kB": 977752,
+        "parent_VmHWM_kB": 993340,
+        "parent_Pss_kB": 975584,
+        "aggregate_RSS_kB": 2045960,
+        "aggregate_PSS_kB": 1454144,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 2078,
+        "child_CPU_ticks": 5339,
+        "child_VmRSS_kB": 1179928,
+        "child_VmHWM_kB": 1180732,
+        "child_Pss_kB": 884595
+      },
+      "loaded_pass": true,
+      "mapped_pass": true
+    },
+    {
+      "request": "conflicts-open",
+      "loaded_seconds": 9.583,
+      "mapped_seconds": 26.518,
+      "ratio": 2.767,
+      "loaded_memory_kB": {
+        "parent_VmRSS_kB": 4991276,
+        "parent_VmHWM_kB": 5800008,
+        "parent_Pss_kB": 4988343,
+        "child_VmRSS_kB": 5662828,
+        "child_VmHWM_kB": 5709232,
+        "child_Pss_kB": 4267181,
+        "aggregate_RSS_kB": 10654104,
+        "aggregate_PSS_kB": 7897455,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 365,
+        "child_CPU_ticks": 916
+      },
+      "mapped_memory_kB": {
+        "parent_VmRSS_kB": 869860,
+        "parent_VmHWM_kB": 993340,
+        "parent_Pss_kB": 825208,
+        "child_VmRSS_kB": 949128,
+        "child_VmHWM_kB": 956992,
+        "child_Pss_kB": 634173,
+        "aggregate_RSS_kB": 1818988,
+        "aggregate_PSS_kB": 1187929,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 220,
+        "child_CPU_ticks": 2635
+      },
+      "loaded_pass": true,
+      "mapped_pass": true
+    },
+    {
+      "request": "workspace-untouched",
+      "loaded_seconds": 20.007,
+      "mapped_seconds": 61.607,
+      "ratio": 3.079,
+      "loaded_memory_kB": {
+        "parent_VmRSS_kB": 6457564,
+        "parent_VmHWM_kB": 6458624,
+        "parent_Pss_kB": 6455395,
+        "child_VmRSS_kB": 6024544,
+        "child_VmHWM_kB": 6041548,
+        "child_Pss_kB": 4659397,
+        "aggregate_RSS_kB": 10974192,
+        "aggregate_PSS_kB": 8232653,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 1153,
+        "child_CPU_ticks": 1101
+      },
+      "mapped_memory_kB": {
+        "parent_VmRSS_kB": 2020056,
+        "parent_VmHWM_kB": 2021720,
+        "parent_Pss_kB": 2017887,
+        "child_VmRSS_kB": 6708496,
+        "child_VmHWM_kB": 6711164,
+        "child_Pss_kB": 6328513,
+        "aggregate_RSS_kB": 7534916,
+        "aggregate_PSS_kB": 6773800,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 2378,
+        "child_CPU_ticks": 4041
+      },
+      "loaded_pass": true,
+      "mapped_pass": true
+    },
+    {
+      "request": "land-untouched",
+      "loaded_seconds": 20.372,
+      "mapped_seconds": 33.688,
+      "ratio": 1.654,
+      "loaded_memory_kB": {
+        "parent_VmRSS_kB": 5059300,
+        "parent_VmHWM_kB": 6458624,
+        "parent_Pss_kB": 5057130,
+        "aggregate_RSS_kB": 10590880,
+        "aggregate_PSS_kB": 7626003,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 884,
+        "child_CPU_ticks": 1892,
+        "child_VmRSS_kB": 5571912,
+        "child_VmHWM_kB": 5572100,
+        "child_Pss_kB": 4089669
+      },
+      "mapped_memory_kB": {
+        "parent_VmRSS_kB": 988420,
+        "parent_VmHWM_kB": 2021720,
+        "parent_Pss_kB": 985115,
+        "aggregate_RSS_kB": 2176096,
+        "aggregate_PSS_kB": 1418612,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 979,
+        "child_CPU_ticks": 2566,
+        "child_VmRSS_kB": 1187676,
+        "child_VmHWM_kB": 1187676,
+        "child_Pss_kB": 808717
+      },
+      "loaded_pass": true,
+      "mapped_pass": true
+    },
+    {
+      "request": "workspace-fix",
+      "loaded_seconds": 10.836,
+      "mapped_seconds": 22.91,
+      "ratio": 2.114,
+      "loaded_memory_kB": {
+        "parent_VmRSS_kB": 5482396,
+        "parent_VmHWM_kB": 6458624,
+        "parent_Pss_kB": 5479714,
+        "aggregate_RSS_kB": 5482396,
+        "aggregate_PSS_kB": 5479714,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 891,
+        "child_CPU_ticks": 0
+      },
+      "mapped_memory_kB": {
+        "child_VmRSS_kB": 2067620,
+        "child_VmHWM_kB": 2067620,
+        "child_Pss_kB": 1702771,
+        "parent_VmRSS_kB": 992356,
+        "parent_VmHWM_kB": 2021720,
+        "parent_Pss_kB": 983655,
+        "aggregate_RSS_kB": 3051840,
+        "aggregate_PSS_kB": 2320995,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 616,
+        "child_CPU_ticks": 1632
+      },
+      "loaded_pass": true,
+      "mapped_pass": true
+    }
+  ],
+  "proofs": {
+    "PatchFlatLand": 11,
+    "UFlatRetry": 12,
+    "axioms": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "premises": "Original RelF2/InvSnap/KeyCache.Valid/TabIFor contracts; no strengthened assumptions",
+    "old_definitions_and_statements_unchanged": true
+  },
+  "gates": "Fresh1432all1598/default;13runtime;focusedgatesincludingrefresh-keeps;mandatoryfuzz6passed+1documentedexpected(C27-R-textgate-scope)/0unexpected;23Std3;sourceaudit;pristine1432statement/spec/meaningEXACT,CLEAN",
+  "limits": [
+    "U remains1.65x loaded, above1.2x speed target",
+    "Generic workspace-new fallback still raises parent above1GB and worker to6.71GB; separately owned",
+    "Previous complete51 stage1 run has21cap/causal differences and0independent wrong bytes; stage2 full51 not yet measured",
+    "Loaded default unchanged"
+  ]
+}

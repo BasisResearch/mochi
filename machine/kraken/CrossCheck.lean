@@ -506,16 +506,16 @@ def checkSpanRows (bytes : List UInt8) (rows : Array Row) : Except String Nat :=
   unless remaining.isEmpty do throw "span listing is incomplete"
   return mutants
 
-/-- Cross-check every instruction used by the proved malformed, empty, bounded positive and cache-advice paths. -/
+/-- Cross-check every instruction used by the proved malformed, empty, bounded positive, repeated-chunk and cache-advice paths. -/
 def checkSliceRows (bytes : List UInt8) (rows : Array Row) : Except String Nat := do
-  let selected := [0,2,4,5,6,9,15,18,21,24,30,34,41,128,135,138,145,151,153,156,164,171,176,178,181,192,197,200,204,209,211,215,222,224,235,242,248,251,257,264,271,278,280,285,292,295,298,302,304,306,310,320,325,329,333,336,338,341,348,351,357,360,367,369,374,377,380,384,392,399,404,409,416,419,421,424,430,433,436,438,443,446,450,631,632,633,635,637,664,671,678,683,686,688,696,699,702,704,707,709,712,714,716,721,726,729,731,736,738,743,748,751,753,760,771,776,784,787,790,793,795,798,800,803,806,808,813,815,820,825,828,830,832]
+  let selected := [0, 2, 4, 5, 6, 9, 15, 18, 21, 24, 30, 34, 41, 43, 50, 57, 62, 65, 67, 72, 80, 83, 86, 92, 95, 97, 100, 102, 104, 109, 114, 117, 119, 121, 128, 135, 138, 145, 151, 153, 156, 164, 171, 176, 178, 181, 192, 197, 200, 204, 209, 211, 215, 222, 224, 235, 242, 248, 251, 257, 264, 271, 278, 280, 285, 292, 295, 298, 302, 304, 306, 310, 320, 325, 329, 333, 336, 338, 341, 348, 351, 357, 360, 367, 369, 374, 377, 380, 384, 386, 392, 399, 404, 409, 416, 419, 421, 424, 430, 433, 436, 438, 443, 446, 450, 455, 464, 475, 481, 484, 487, 491, 494, 496, 501, 506, 509, 511, 514, 516, 519, 522, 524, 531, 534, 541, 547, 549, 557, 564, 569, 571, 576, 581, 584, 588, 593, 595, 599, 606, 608, 619, 622, 625, 631, 632, 633, 635, 637, 638, 640, 645, 650, 653, 655, 657, 664, 671, 678, 683, 686, 688, 690, 696, 699, 702, 704, 707, 709, 712, 714, 716, 721, 726, 729, 731, 733, 736, 738, 743, 748, 751, 753, 755, 760, 771, 776, 784, 787, 790, 793, 795, 798, 800, 803, 806, 808, 813, 815, 820, 825, 828, 830, 832]
   let mut mutants := 0
   for offset in selected do
     let some row := rows.find? (·.pc==offset) | throw "missing slice instruction"
     let localRow := {row with pc := 0, target := row.target.map (· - Int.ofNat offset)}
     let checked ← checkErrorRows ((bytes.drop offset).take row.size) #[localRow]
     mutants := mutants+checked
-  unless selected.length==133 && mutants==397 do
+  unless selected.length==204 && mutants==580 do
     throw "incomplete slice cross-check"
   return mutants
 
@@ -745,7 +745,7 @@ def main (args : List String) : IO Unit := do
   let rows : Array Row ← IO.ofExcept <| fromJson? (← IO.ofExcept <| Json.parse (← IO.FS.readFile path))
   if symbol == "mread_put_slice" then
     let mutants ← IO.ofExcept (checkSliceRows bytes rows)
-    IO.println s!"{symbol}: 133 selected objdump boundaries, instruction ASTs and targets agree, {mutants} changed branch conditions rejected"
+    IO.println s!"{symbol}: 204 selected objdump boundaries, instruction ASTs and targets agree, {mutants} changed branch conditions rejected"
     return
   if symbol == "mread_die3" || symbol == "mread_die" || symbol == "mread_damaged" then
     let mutants ← IO.ofExcept (checkErrorRows bytes rows)

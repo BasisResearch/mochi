@@ -57,6 +57,8 @@ import Mochi.Foot.ResolveSnapshots
 import Mochi.Foot.ResolveAdmission
 import Mochi.Foot.BoundedReadPlan
 import Mochi.Foot.AttemptMemo
+import Mochi.Foot.PatchFlatLand
+import Mochi.Foot.UFlatRetry
 import Mochi.Foot.CheckoutPrefix
 import Mochi.Foot.NoTreeReply
 import Mochi.Foot.QueueBytes
@@ -88,7 +90,9 @@ import Mochi.Remote.PlanXKB
 import Mochi.Remote.Limits
 import Mochi.Remote.Projects
 import Mochi.Shell.Store
+import Mochi.Shell.WsNewGuard
 import Mochi.Shell.FootRead
+import Mochi.Shell.FlatBoot
 import Std.Time
 import Std.Async.TCP
 import Std.Async.Timer
@@ -225,6 +229,12 @@ def oneShot : IO UInt32 := do
       unless ← (mochiDir : System.FilePath).isDir do
         send (Http.render rt (.fail "the server has no store\n")); return 1
       let lock ← lockStore
+      if let .agent cmd _ := req then
+        if let some acts ← Mochi.Shell.WsNewGuard.check
+            (Mochi.Impl.Agent.WsNewGuard.adoptsTarget h.target) cmd then
+          send (Http.render rt (.acts acts))
+          if let some l := lock then unlockStore l
+          return 1
       let ck := (← readArr (inStore Mochi.Crash.headF)).toList
       let now := (← Std.Time.Timestamp.now).toMillisecondsSinceUnixEpoch.toInt.toNat
       -- a resolve reads again what the landings it names read (C27-R-resolve-noread), as
@@ -349,6 +359,8 @@ structure Job where
   phase : IO.Ref String
   /-- Request-local analysis; populated only by this job's capped planning child. -/
   memo : IO.Ref Mochi.Remote.ReplanViews.Memo
+  /-- Explicit adoption intent; never inferred from a caller's empty checkout. -/
+  adoptWorkspace : Bool := false
 
 /-- A request in flight, for its journal line (C27): its kind, when it started
 (monotonic ms), resident memory then and the most seen since (bytes, sampled
@@ -1327,6 +1339,12 @@ partial def worker (d : Daemon) (s : DStateT) (cur : Option Job)
     -- C27-R-writelane: FIFO, unless the head is still planning and a later
     -- candidate appends nothing (`nextJob`).
     let some (job, pend) ← nextJob d pend | return
+    -- Check at commit, even when speculation planned two creations on the same
+    -- generation. The earlier checkout's audit event reserves its name.
+    if let .agent cmd _ := job.req then
+      if let some acts ← Mochi.Shell.WsNewGuard.check job.adoptWorkspace cmd then
+        job.answer.resolve (renderB job.rt (.acts acts))
+        return ← worker d s none pend
     -- its FIFO turn: what it spent queued is everything up to here
     let turn ← IO.monoMsNow
     let cand0 ← IO.wait job.cand.result!
@@ -2025,7 +2043,8 @@ def handle (d : Daemon) (paths : CliPaths) (c : TCP.Socket.Client) : IO Unit := 
           let planMs ← IO.mkRef (0 : Nat)
           let phase ← IO.mkRef ""
           let memo ← IO.mkRef Mochi.Remote.ReplanViews.empty
-          let job : Job := ⟨← wallMs, req, reqB, rt, ← IO.monoMsNow, p, pathRef, cand, planMs, phase, memo⟩
+          let job : Job := ⟨← wallMs, req, reqB, rt, ← IO.monoMsNow, p, pathRef, cand, planMs, phase, memo,
+            Mochi.Impl.Agent.WsNewGuard.adoptsTarget h.target⟩
           -- C27-R-readlane: a request that writes nothing commutes with the commit
           -- order (`ReadLane.readOnly_outside_commit`), so it is answered from the
           -- bundle it pinned and never takes a ticket. This is what stops a
@@ -2723,6 +2742,7 @@ structure FootRuntime where
   /-- The compact status route's canonical bases, read from the mapped tables
   (`Mochi.Foot.basisRd_eq`). Bounded exactly as the loaded route bounds its own. -/
   bases : IO.Ref (List (Nat × Mochi.Impl.Fast.WorkspaceB))
+  saved : IO.Ref (Option Mochi.Foot.FlatBootReuse.SavedRows)
 
 /-- The request transformation is the existing withFlagReads, via its new
 read-side equality. It is performed on the snapshot used for planning. -/
@@ -2804,7 +2824,7 @@ def planFoot (d : Daemon) (f : FootRuntime) (S : FootSnapshot) (rows : Option (L
       Mochi.Remote.ResolveSidesRd.addB req U.rd
         (Mochi.Remote.ResolveSeen.reads req U.rd
           (Mochi.Remote.ResolveAtomic.guardB req
-            (Mochi.Remote.RdMachine.planBoundedReads f.flat f.keys d.prov rows job.now req U)))
+            (Mochi.Foot.UFlatRetry.plan f.flat f.keys d.prov rows job.now req U)))
     let found ← if d.child then planIn d plan else pure none
     let result ← match found with
       | some r => pure r
@@ -2829,6 +2849,10 @@ partial def workerFoot (d : Daemon) (f : FootRuntime) (F : FootOps)
   | .recv _ k => workerFoot d f F k cur
   | .wait _ =>
     let some job ← IO.wait (← d.jobs.recv) | return
+    if let .agent cmd _ := job.req then
+      if let some acts ← Mochi.Shell.WsNewGuard.check job.adoptWorkspace cmd then
+        job.answer.resolve (renderB job.rt (.acts acts))
+        return ← workerFoot d f F s none
     let some S := Mochi.Remote.RdMachine.planSnap s | throw (IO.userError "footprint wait has no snapshot")
     let pub ← f.pub.get
     let rows := if usesRows job.req then pub.bind (·.rows) else none
@@ -2850,18 +2874,18 @@ partial def workerFoot (d : Daemon) (f : FootRuntime) (F : FootOps)
   | .publish S k =>
     let rows ← rowsFoot d S
     let previous := ((← f.pub.get).map (·.flat)).getD f.flat
-    let flat := match S.rd with
-      | .ok D => Mochi.Foot.advanceFlatParent f.keys D.reads previous
-      | .error _ => previous
+    let flat ← match S.rd with
+      | .ok D => Mochi.Shell.FlatBoot.publish f.saved (Thunk.mk fun _ => S.bytes) S.l f.keys D.reads
+      | .error _ => pure previous
     f.pub.set (some ⟨S,rows,flat⟩)
     workerFoot d f F k cur
   | .deliver p S k =>
     discard <| performAll p.server
     let rows ← rowsFoot d S
     let previous := ((← f.pub.get).map (·.flat)).getD f.flat
-    let flat := match S.rd with
-      | .ok D => Mochi.Foot.advanceFlatParent f.keys D.reads previous
-      | .error _ => previous
+    let flat ← match S.rd with
+      | .ok D => Mochi.Shell.FlatBoot.publish f.saved (Thunk.mk fun _ => S.bytes) S.l f.keys D.reads
+      | .error _ => pure previous
     f.pub.set (some ⟨S,rows,flat⟩)
     if let some job := cur then job.answer.resolve (renderB job.rt (← repairReply d job p))
     workerFoot d f F k none
@@ -2962,12 +2986,13 @@ def serveFootWire (d : Daemon) (c : TCP.Socket.Client) (f : Unit → ByteArray) 
   | none => sendClose c (busy "the read took too long\n")
   discard <| IO.wait task
 
-def newFootJob (reqB : ReqB) (rt : Http.Route) : IO Job := do
+def newFootJob (reqB : ReqB) (rt : Http.Route) (adoptWorkspace : Bool := false) : IO Job := do
   let answer ← IO.Promise.new
   let cand ← IO.Promise.new
   cand.resolve .unplanned
   return ⟨← wallMs, reqB.light, reqB, rt, ← IO.monoMsNow, answer,
-    ← IO.mkRef "footprint", cand, ← IO.mkRef 0, ← IO.mkRef "", ← IO.mkRef Mochi.Remote.ReplanViews.empty⟩
+    ← IO.mkRef "footprint", cand, ← IO.mkRef 0, ← IO.mkRef "", ← IO.mkRef Mochi.Remote.ReplanViews.empty,
+    adoptWorkspace⟩
 
 /-- The compact status route's canonical basis in mapped mode. The loaded
 route takes it from the pinned state; this reads exactly the same workspace
@@ -3120,7 +3145,7 @@ def handleFoot (d : Daemon) (f : FootRuntime) (c : TCP.Socket.Client) : IO Unit 
           serveFootWire d c (fun _ => PullB.render rt (PullB.answer n hash log P.snapshot.bytes P.snapshot.l))
         | _ =>
           if cls == .land then
-            let job ← newFootJob reqB rt
+            let job ← newFootJob reqB rt (Mochi.Impl.Agent.WsNewGuard.adoptsTarget h.target)
             let mut answered := false
             if readOnlyCmd reqB.light then
               poolTake d
@@ -3269,15 +3294,9 @@ def serveFoot (args : List String) : IO UInt32 := do
     -- file: a 1.9 GB peak on a 1,175-landing clone. `Foot.flatTab_ok` and
     -- `Foot.flatTab_main` give the premises `f.flat` is used under, and a table whose
     -- change is not on main is refused by the `R.main.contains` check inside.
-    let flatPrefix ← (do
-      -- through the same key-cached reader `advanceFlatParent` builds it through
-      -- (`snapshotKeysReader_eq`: it IS the reader), or every per-file read falls
-      -- back to the uncached path and the build takes minutes instead of seconds
-      match ← Mochi.Shell.FootRead.flatTab false ob lb
-          (Mochi.Foot.snapshotKeysReader prepared.keys reads.reads) with
-      | some t => pure (some t)
-      | none => pure (Mochi.Foot.buildFlatPrefix reads.reads))
-    let f : FootRuntime := ⟨← IO.mkRef none,prepared.keys,flatPrefix,← IO.mkRef []⟩
+    let saved ← Mochi.Shell.FlatBoot.start ob lb prepared.keys reads.reads
+    let flatPrefix := Mochi.Shell.FlatBoot.table saved
+    let f : FootRuntime := ⟨← IO.mkRef none,prepared.keys,flatPrefix,← IO.mkRef [],← IO.mkRef saved⟩
     footprintPhase "runtime"
     let F := Mochi.Remote.RdMachine.opsNative d.prov none objects lb reads
     let state := Mochi.Remote.RdMachine.ready objects size lb reads

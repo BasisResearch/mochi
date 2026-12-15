@@ -1,0 +1,166 @@
+{
+  "base": 1432,
+  "full_build_targets": 1598,
+  "build_seconds": 113.101,
+  "default_build_seconds": 0.396,
+  "runtime": [
+    {
+      "mode": "default",
+      "suite": "remote",
+      "exit": 0,
+      "seconds": 7.663
+    },
+    {
+      "mode": "default",
+      "suite": "retry",
+      "exit": 0,
+      "seconds": 0.674
+    },
+    {
+      "mode": "default",
+      "suite": "crash60",
+      "exit": 0,
+      "seconds": 8.472
+    },
+    {
+      "mode": "default",
+      "suite": "limits",
+      "exit": 0,
+      "seconds": 16.263
+    },
+    {
+      "mode": "default",
+      "suite": "workflow",
+      "exit": 0,
+      "seconds": 17.949
+    },
+    {
+      "mode": "loaded-hot",
+      "suite": "remote",
+      "exit": 0,
+      "seconds": 7.642
+    },
+    {
+      "mode": "loaded-hot",
+      "suite": "retry",
+      "exit": 0,
+      "seconds": 0.681
+    },
+    {
+      "mode": "loaded-hot",
+      "suite": "crash60",
+      "exit": 0,
+      "seconds": 8.256
+    },
+    {
+      "mode": "loaded-hot",
+      "suite": "limits",
+      "exit": 0,
+      "seconds": 11.505
+    },
+    {
+      "mode": "footprint-hot",
+      "suite": "remote",
+      "exit": 0,
+      "seconds": 7.443
+    },
+    {
+      "mode": "footprint-hot",
+      "suite": "retry",
+      "exit": 0,
+      "seconds": 0.616
+    },
+    {
+      "mode": "footprint-hot",
+      "suite": "crash60",
+      "exit": 0,
+      "seconds": 8.34
+    },
+    {
+      "mode": "footprint-hot",
+      "suite": "limits",
+      "exit": 0,
+      "seconds": 66.395
+    }
+  ],
+  "focused_gates": [
+    "reuse",
+    "text0",
+    "tcb",
+    "board",
+    "p7-routes",
+    "table-u",
+    "snapshot-u",
+    "flat-parent",
+    "native-u",
+    "refresh-keeps",
+    "flat-negative"
+  ],
+  "fuzz": {
+    "command": "sh tools/fuzz/regress/run_all.sh",
+    "passed": 6,
+    "expected": 1,
+    "failed": 0,
+    "expected_bug": "C27-R-textgate-scope",
+    "summary": "fuzz regressions: building current mochi and mochid (6 Lean threads)\nPASS: refresh_drops_edit_on_recreated_path.sh\nPASS: refresh_drops_edit_on_removed_path.sh\nPASS: refresh_drops_edit_silently_on_rename_back.sh\nPASS: refresh_open_writes.sh\nPASS: refresh_refusal_lands.sh\nstill failing as expected: textgate_local_vs_remote.sh (C27-R-textgate-scope)\nPASS: wsrm_discards_unlanded.sh\nfuzz regressions: 6 passed, 1 still failing as expected, 0 failed"
+  },
+  "audit": {
+    "base": 1432,
+    "owned_new": [
+      "spec/Mochi/Foot/PatchFlatLand.lean",
+      "spec/Mochi/Foot/UFlatRetry.lean"
+    ],
+    "owned_old": [
+      "spec/Mochid.lean"
+    ],
+    "exact_import_and_call_only": true,
+    "all_other_existing_source_bytes_unchanged": true,
+    "equality_correctness_proofs": 23,
+    "standard_axioms_only": true,
+    "native_caller_active": true,
+    "original_public_plan_contracts_unchanged": true,
+    "loaded_default_unchanged": true
+  },
+  "binaries": {
+    "mochi": "5d7765cc3df9499a88af60eb73c9ecf760d60de82633afa3e4cb067ab0cae1bd",
+    "mochid": "361ff842364aed4483723098b3597a8e7f3abdf4b832d2184329fd3a0b47cf46",
+    "mogi": "496734a0b074c5484c9b1fa300f30b92795f4ca37863b574150cfc4dd29f9312",
+    "leanfacts": "54be90283a7f3288b58e07deb430f82a7f736b2025c228a05bace0620549c0a8"
+  },
+  "statement_comparison": {
+    "theorems_added": [
+      "Mochi.Foot.PatchFlatLand.snapshot_eq",
+      "Mochi.Foot.PatchFlatLand.snapshot_plain_eq",
+      "Mochi.Foot.PatchFlatLand.checked_eq",
+      "Mochi.Foot.PatchFlatLand.fileLines_eq",
+      "Mochi.Foot.PatchFlatLand.tryLand_eq",
+      "Mochi.Foot.PatchFlatLand.nativePlan_eq",
+      "Mochi.Foot.PatchFlatLand.leftAlone_eq",
+      "Mochi.Foot.PatchFlatLand.plan_sound",
+      "Mochi.Foot.PatchFlatLand.plan_eq",
+      "Mochi.Foot.PatchFlatLand.leftAloneIf_eq",
+      "Mochi.Foot.PatchFlatLand.acts_eq",
+      "Mochi.Foot.UFlatRetry.plan_sound",
+      "Mochi.Foot.UFlatRetry.kept_main",
+      "Mochi.Foot.UFlatRetry.acts_eq",
+      "Mochi.Foot.UFlatRetry.go_eq",
+      "Mochi.Foot.UFlatRetry.advance_ok",
+      "Mochi.Foot.UFlatRetry.retry_eq",
+      "Mochi.Foot.UFlatRetry.plan_eq",
+      "Mochi.Foot.UFlatRetry.kept_ok",
+      "Mochi.Foot.UFlatRetry.view_eq",
+      "Mochi.Foot.UFlatRetry.nativePlan_eq",
+      "Mochi.Foot.UFlatRetry.tryLand_eq",
+      "Mochi.Foot.UFlatRetry.checked_eq"
+    ],
+    "theorems": 9899,
+    "statements_changed": [],
+    "spec_defs_changed": [],
+    "spec_defs": 173,
+    "ok": true,
+    "meaning_exact": true,
+    "meaning_changed": [],
+    "approved_changed": []
+  },
+  "evidence": ".lake/u-retry-head1432"
+}

@@ -1,0 +1,1657 @@
+{
+  "head": "Frozen head1440 integration; implementation1439, clean closure1446",
+  "state": "complete; all differences explained",
+  "differential": {
+    "checks": 9157,
+    "mismatches": 19,
+    "differences": [
+      "resolve/result",
+      "resolve/out",
+      "resolve/err",
+      "conflicts-resolved/result",
+      "conflicts-resolved/out",
+      "conflicts-resolved/err",
+      "pull-full/result",
+      "pull-full/out",
+      "headck/result",
+      "headck/out",
+      "headck-stream/result",
+      "headck-stream/out",
+      "histories-path/result",
+      "histories-path/out",
+      "file-at/result",
+      "file-at/out",
+      "fix/.mochi/base",
+      "store/objects",
+      "store/log"
+    ],
+    "metadata_rule": "Only decode/validate loopback URL; compare every remaining byte.",
+    "metadata": [
+      {
+        "file": "after/.mochi/status-basis",
+        "canonical_bytes": 31330088
+      },
+      {
+        "file": "bench/.mochi/status-basis",
+        "canonical_bytes": 31330008
+      },
+      {
+        "file": "bench/.mochi/status-tip",
+        "canonical_bytes": 56027
+      },
+      {
+        "file": "left/.mochi/status-basis",
+        "canonical_bytes": 31330088
+      },
+      {
+        "file": "stale/.mochi/status-basis",
+        "canonical_bytes": 31330008
+      }
+    ]
+  },
+  "pair": {
+    "head": "1440-integration-1439-closed1446",
+    "fixture_before": {
+      "objects": "0f227d7a3e94678fbb65f64092b2173c85fe06fe2a1345591be9daadcd816fb5",
+      "log": "5f5a6580c547aec826ca5e8465cf887a0541463e8eea434f270f68031c3f7abf"
+    },
+    "modes": {
+      "loaded": {
+        "exit": 0,
+        "seconds": 419.96826652344316
+      },
+      "footprint": {
+        "exit": 1,
+        "seconds": 1265.254271544516
+      }
+    },
+    "source": "unchanged tools/remote/full_footprint_bench.py",
+    "fixture_after": {
+      "objects": "0f227d7a3e94678fbb65f64092b2173c85fe06fe2a1345591be9daadcd816fb5",
+      "log": "5f5a6580c547aec826ca5e8465cf887a0541463e8eea434f270f68031c3f7abf"
+    }
+  },
+  "wrong_byte_candidates": [],
+  "independent_wrong_bytes": 0,
+  "cause_groups": [
+    {
+      "cause": "resolve cap refusal",
+      "count": 3,
+      "differences": [
+        "resolve/result",
+        "resolve/out",
+        "resolve/err"
+      ]
+    },
+    {
+      "cause": "post-refusal read caps",
+      "count": 13,
+      "differences": [
+        "conflicts-resolved/result",
+        "conflicts-resolved/out",
+        "conflicts-resolved/err",
+        "pull-full/result",
+        "pull-full/out",
+        "headck/result",
+        "headck/out",
+        "headck-stream/result",
+        "headck-stream/out",
+        "histories-path/result",
+        "histories-path/out",
+        "file-at/result",
+        "file-at/out"
+      ]
+    },
+    {
+      "cause": "missing refused resolve commit: base/objects/log",
+      "count": 3,
+      "differences": [
+        "fix/.mochi/base",
+        "store/objects",
+        "store/log"
+      ]
+    }
+  ],
+  "original64": {
+    "removed": [
+      "claim-unknown/err",
+      "claim-unknown/out",
+      "cli-log/err",
+      "cli-log/out",
+      "cli-log/result",
+      "cli-show-change/err",
+      "cli-show-change/out",
+      "cli-show-change/result",
+      "cli-show-file/err",
+      "cli-show-file/out",
+      "cli-show-file/result",
+      "conflicts-clean/err",
+      "conflicts-clean/out",
+      "conflicts-clean/result",
+      "conflicts-open/err",
+      "conflicts-open/out",
+      "conflicts-open/result",
+      "forge-blame/out",
+      "forge-blame/result",
+      "forge-bundle/out",
+      "forge-bundle/result",
+      "forge-change/out",
+      "forge-change/result",
+      "forge-changes/out",
+      "forge-changes/result",
+      "forge-conflicts/out",
+      "forge-conflicts/result",
+      "forge-files/out",
+      "forge-files/result",
+      "forge-histories/out",
+      "forge-histories/result",
+      "forge-history/out",
+      "forge-history/result",
+      "forge-raw/out",
+      "forge-raw/result",
+      "forge-raws/out",
+      "forge-raws/result",
+      "forge-search/out",
+      "forge-search/result",
+      "forge-tree/out",
+      "forge-tree/result",
+      "release-unknown/err",
+      "release-unknown/out",
+      "search-blame/err",
+      "search-blame/out",
+      "search-blame/result"
+    ],
+    "remaining": [
+      "conflicts-resolved/err",
+      "conflicts-resolved/out",
+      "conflicts-resolved/result",
+      "file-at/out",
+      "file-at/result",
+      "fix/.mochi/base",
+      "headck-stream/out",
+      "headck-stream/result",
+      "headck/out",
+      "headck/result",
+      "histories-path/out",
+      "histories-path/result",
+      "pull-full/out",
+      "resolve/err",
+      "resolve/out",
+      "resolve/result",
+      "store/log",
+      "store/objects"
+    ],
+    "new": [
+      "pull-full/result"
+    ]
+  },
+  "requests": [
+    {
+      "label": "api",
+      "kind": "http:usage",
+      "loaded_s": 0.002,
+      "mapped_s": 0.002,
+      "ratio": 1.0,
+      "loaded_pass": true,
+      "mapped_pass": true,
+      "mapped_cap": null,
+      "loaded_memory": {
+        "parent_VmRSS_kB": 4378796,
+        "parent_VmHWM_kB": 4757720,
+        "parent_Pss_kB": 4376679,
+        "aggregate_RSS_kB": 4378796,
+        "aggregate_PSS_kB": 4376679
+      },
+      "mapped_memory": {
+        "parent_VmRSS_kB": 564020,
+        "parent_VmHWM_kB": 982564,
+        "parent_Pss_kB": 561856,
+        "aggregate_RSS_kB": 564020,
+        "aggregate_PSS_kB": 561856
+      }
+    },
+    {
+      "label": "workspace-new",
+      "kind": "agent:wsNew",
+      "loaded_s": 5.926,
+      "mapped_s": 3.52,
+      "ratio": 0.5939925750928113,
+      "loaded_pass": true,
+      "mapped_pass": true,
+      "mapped_cap": null,
+      "loaded_memory": {
+        "parent_VmRSS_kB": 4543128,
+        "parent_VmHWM_kB": 4757720,
+        "parent_Pss_kB": 4541010,
+        "aggregate_RSS_kB": 4543128,
+        "aggregate_PSS_kB": 4541010
+      },
+      "mapped_memory": {
+        "parent_VmRSS_kB": 894916,
+        "parent_VmHWM_kB": 982564,
+        "parent_Pss_kB": 892752,
+        "child_VmRSS_kB": 678000,
+        "child_VmHWM_kB": 678000,
+        "child_Pss_kB": 531595,
+        "aggregate_RSS_kB": 1242092,
+        "aggregate_PSS_kB": 948146
+      }
+    },
+    {
+      "label": "status-before-legacy",
+      "kind": "agent:status",
+      "loaded_s": 3.07,
+      "mapped_s": 5.831,
+      "ratio": 1.8993485342019547,
+      "loaded_pass": true,
+      "mapped_pass": true,
+      "mapped_cap": null,
+      "loaded_memory": {
+        "parent_VmRSS_kB": 4541304,
+        "parent_VmHWM_kB": 4757720,
+        "parent_Pss_kB": 4539186,
+        "aggregate_RSS_kB": 9039496,
+        "aggregate_PSS_kB": 5415246,
+        "child_VmRSS_kB": 4523272,
+        "child_VmHWM_kB": 4523272,
+        "child_Pss_kB": 2706313
+      },
+      "mapped_memory": {
+        "parent_VmRSS_kB": 894916,
+        "parent_VmHWM_kB": 982564,
+        "parent_Pss_kB": 892751,
+        "aggregate_RSS_kB": 1650052,
+        "aggregate_PSS_kB": 1192696,
+        "child_VmRSS_kB": 763276,
+        "child_VmHWM_kB": 763276,
+        "child_Pss_kB": 535217
+      }
+    },
+    {
+      "label": "status-before-compact",
+      "kind": "agent:status",
+      "loaded_s": 0.114,
+      "mapped_s": 0.064,
+      "ratio": 0.5614035087719298,
+      "loaded_pass": true,
+      "mapped_pass": true,
+      "mapped_cap": null,
+      "loaded_memory": {
+        "parent_VmRSS_kB": 4466632,
+        "parent_VmHWM_kB": 4757720,
+        "parent_Pss_kB": 4464515,
+        "aggregate_RSS_kB": 4466632,
+        "aggregate_PSS_kB": 4464515
+      },
+      "mapped_memory": {
+        "parent_VmRSS_kB": 824760,
+        "parent_VmHWM_kB": 982564,
+        "parent_Pss_kB": 822596,
+        "aggregate_RSS_kB": 824760,
+        "aggregate_PSS_kB": 822596
+      }
+    },
+    {
+      "label": "workspace-stale",
+      "kind": "agent:wsNew",
+      "loaded_s": 4.624,
+      "mapped_s": 2.269,
+      "ratio": 0.49070069204152256,
+      "loaded_pass": true,
+      "mapped_pass": true,
+      "mapped_cap": null,
+      "loaded_memory": {
+        "parent_VmRSS_kB": 4559124,
+        "parent_VmHWM_kB": 4757720,
+        "parent_Pss_kB": 4557006,
+        "aggregate_RSS_kB": 4559124,
+        "aggregate_PSS_kB": 4557006
+      },
+      "mapped_memory": {
+        "parent_VmRSS_kB": 896636,
+        "parent_VmHWM_kB": 982564,
+        "parent_Pss_kB": 894472,
+        "child_VmRSS_kB": 656228,
+        "child_VmHWM_kB": 656228,
+        "child_Pss_kB": 389485,
+        "aggregate_RSS_kB": 1480992,
+        "aggregate_PSS_kB": 946274
+      }
+    },
+    {
+      "label": "land-1",
+      "kind": "agent:land",
+      "loaded_s": 6.878,
+      "mapped_s": 6.377,
+      "ratio": 0.9271590578656586,
+      "loaded_pass": true,
+      "mapped_pass": true,
+      "mapped_cap": null,
+      "loaded_memory": {
+        "parent_VmRSS_kB": 4632056,
+        "parent_VmHWM_kB": 4757720,
+        "parent_Pss_kB": 4642294,
+        "aggregate_RSS_kB": 9297836,
+        "aggregate_PSS_kB": 6075669,
+        "child_VmRSS_kB": 4714876,
+        "child_VmHWM_kB": 4714876,
+        "child_Pss_kB": 3105479
+      },
+      "mapped_memory": {
+        "child_VmRSS_kB": 818384,
+        "child_VmHWM_kB": 818384,
+        "child_Pss_kB": 550701,
+        "parent_VmRSS_kB": 923084,
+        "parent_VmHWM_kB": 982564,
+        "parent_Pss_kB": 920919,
+        "aggregate_RSS_kB": 1736600,
+        "aggregate_PSS_kB": 1214440
+      }
+    },
+    {
+      "label": "status-after-1-legacy",
+      "kind": "agent:status",
+      "loaded_s": 3.47,
+      "mapped_s": 6.476,
+      "ratio": 1.8662824207492794,
+      "loaded_pass": true,
+      "mapped_pass": true,
+      "mapped_cap": null,
+      "loaded_memory": {
+        "parent_VmRSS_kB": 4685768,
+        "parent_VmHWM_kB": 4757720,
+        "parent_Pss_kB": 4629928,
+        "aggregate_RSS_kB": 9375248,
+        "aggregate_PSS_kB": 5584209,
+        "child_VmRSS_kB": 4689684,
+        "child_VmHWM_kB": 4690248,
+        "child_Pss_kB": 2778179
+      },
+      "mapped_memory": {
+        "parent_VmRSS_kB": 917420,
+        "parent_VmHWM_kB": 982564,
+        "parent_Pss_kB": 915255,
+        "aggregate_RSS_kB": 1684660,
+        "aggregate_PSS_kB": 1210212,
+        "child_VmRSS_kB": 779336,
+        "child_VmHWM_kB": 780368,
+        "child_Pss_kB": 542695
+      }
+    },
+    {
+      "label": "status-after-1-compact",
+      "kind": "agent:status",
+      "loaded_s": 1.617,
+      "mapped_s": 0.565,
+      "ratio": 0.3494124922696351,
+      "loaded_pass": true,
+      "mapped_pass": true,
+      "mapped_cap": null,
+      "loaded_memory": {
+        "parent_VmRSS_kB": 4631944,
+        "parent_VmHWM_kB": 4757720,
+        "parent_Pss_kB": 4629827,
+        "aggregate_RSS_kB": 4631944,
+        "aggregate_PSS_kB": 4629827
+      },
+      "mapped_memory": {
+        "parent_VmRSS_kB": 884636,
+        "parent_VmHWM_kB": 982564,
+        "parent_Pss_kB": 882472,
+        "aggregate_RSS_kB": 884636,
+        "aggregate_PSS_kB": 882472
+      }
+    },
+    {
+      "label": "land-2",
+      "kind": "agent:land",
+      "loaded_s": 8.43,
+      "mapped_s": 7.478,
+      "ratio": 0.8870699881376038,
+      "loaded_pass": true,
+      "mapped_pass": true,
+      "mapped_cap": null,
+      "loaded_memory": {
+        "parent_VmRSS_kB": 4774884,
+        "parent_VmHWM_kB": 4885960,
+        "parent_Pss_kB": 4772766,
+        "aggregate_RSS_kB": 9581220,
+        "aggregate_PSS_kB": 6199881,
+        "child_VmRSS_kB": 4870224,
+        "child_VmHWM_kB": 4870224,
+        "child_Pss_kB": 3190309
+      },
+      "mapped_memory": {
+        "parent_VmRSS_kB": 940068,
+        "parent_VmHWM_kB": 982564,
+        "parent_Pss_kB": 937903,
+        "aggregate_RSS_kB": 1767480,
+        "aggregate_PSS_kB": 1225542,
+        "child_VmRSS_kB": 846236,
+        "child_VmHWM_kB": 846236,
+        "child_Pss_kB": 568095
+      }
+    },
+    {
+      "label": "status-after-2-legacy",
+      "kind": "agent:status",
+      "loaded_s": 3.422,
+      "mapped_s": 7.229,
+      "ratio": 2.112507305669199,
+      "loaded_pass": true,
+      "mapped_pass": true,
+      "mapped_cap": null,
+      "loaded_memory": {
+        "parent_VmRSS_kB": 4765244,
+        "parent_VmHWM_kB": 4885960,
+        "parent_Pss_kB": 4763126,
+        "aggregate_RSS_kB": 9433556,
+        "aggregate_PSS_kB": 5669487,
+        "child_VmRSS_kB": 4715448,
+        "child_VmHWM_kB": 4715448,
+        "child_Pss_kB": 2826821
+      },
+      "mapped_memory": {
+        "parent_VmRSS_kB": 923176,
+        "parent_VmHWM_kB": 982564,
+        "parent_Pss_kB": 857460,
+        "aggregate_RSS_kB": 1711596,
+        "aggregate_PSS_kB": 1223500,
+        "child_VmRSS_kB": 788420,
+        "child_VmHWM_kB": 793156,
+        "child_Pss_kB": 544939
+      }
+    },
+    {
+      "label": "status-after-2-compact",
+      "kind": "agent:status",
+      "loaded_s": 1.567,
+      "mapped_s": 0.615,
+      "ratio": 0.39246968730057435,
+      "loaded_pass": true,
+      "mapped_pass": true,
+      "mapped_cap": null,
+      "loaded_memory": {
+        "parent_VmRSS_kB": 4693084,
+        "parent_VmHWM_kB": 4885960,
+        "parent_Pss_kB": 4690967,
+        "aggregate_RSS_kB": 4693084,
+        "aggregate_PSS_kB": 4690967
+      },
+      "mapped_memory": {
+        "parent_VmRSS_kB": 886280,
+        "parent_VmHWM_kB": 982564,
+        "parent_Pss_kB": 884116,
+        "aggregate_RSS_kB": 886280,
+        "aggregate_PSS_kB": 884116
+      }
+    },
+    {
+      "label": "workspace-after",
+      "kind": "agent:wsNew",
+      "loaded_s": 5.274,
+      "mapped_s": 2.319,
+      "ratio": 0.4397042093287827,
+      "loaded_pass": true,
+      "mapped_pass": true,
+      "mapped_cap": null,
+      "loaded_memory": {
+        "parent_VmRSS_kB": 4789408,
+        "parent_VmHWM_kB": 4885960,
+        "parent_Pss_kB": 4787290,
+        "aggregate_RSS_kB": 4789408,
+        "aggregate_PSS_kB": 4787290
+      },
+      "mapped_memory": {
+        "parent_VmRSS_kB": 944280,
+        "parent_VmHWM_kB": 982564,
+        "parent_Pss_kB": 942115,
+        "child_VmRSS_kB": 745332,
+        "child_VmHWM_kB": 745332,
+        "child_Pss_kB": 477853,
+        "aggregate_RSS_kB": 1631612,
+        "aggregate_PSS_kB": 1093128
+      }
+    },
+    {
+      "label": "workspace-after-legacy",
+      "kind": "agent:wsNew",
+      "loaded_s": 4.221,
+      "mapped_s": 2.218,
+      "ratio": 0.525467898602227,
+      "loaded_pass": true,
+      "mapped_pass": true,
+      "mapped_cap": null,
+      "loaded_memory": {
+        "parent_VmRSS_kB": 4800404,
+        "parent_VmHWM_kB": 4885960,
+        "parent_Pss_kB": 4798287,
+        "aggregate_RSS_kB": 4800404,
+        "aggregate_PSS_kB": 4798287
+      },
+      "mapped_memory": {
+        "child_VmRSS_kB": 756652,
+        "child_VmHWM_kB": 756652,
+        "child_Pss_kB": 445555,
+        "parent_VmRSS_kB": 960528,
+        "parent_VmHWM_kB": 990288,
+        "parent_Pss_kB": 958364,
+        "aggregate_RSS_kB": 1698876,
+        "aggregate_PSS_kB": 1075548
+      }
+    },
+    {
+      "label": "refresh-local",
+      "kind": "agent:refresh",
+      "loaded_s": 47.715,
+      "mapped_s": 60.034,
+      "ratio": 1.2581787697788953,
+      "loaded_pass": true,
+      "mapped_pass": true,
+      "mapped_cap": null,
+      "loaded_memory": {
+        "parent_VmRSS_kB": 4800404,
+        "parent_VmHWM_kB": 4885960,
+        "parent_Pss_kB": 4798286,
+        "aggregate_RSS_kB": 11923940,
+        "aggregate_PSS_kB": 9181043,
+        "child_VmRSS_kB": 7154676,
+        "child_VmHWM_kB": 7154944,
+        "child_Pss_kB": 5783769
+      },
+      "mapped_memory": {
+        "parent_VmRSS_kB": 961296,
+        "parent_VmHWM_kB": 990288,
+        "parent_Pss_kB": 861690,
+        "child_VmRSS_kB": 3260716,
+        "child_VmHWM_kB": 3260716,
+        "child_Pss_kB": 2917662,
+        "aggregate_RSS_kB": 4220764,
+        "aggregate_PSS_kB": 3533585
+      }
+    },
+    {
+      "label": "conflicts-clean",
+      "kind": "agent:conflicts",
+      "loaded_s": 13.996,
+      "mapped_s": 16.999,
+      "ratio": 1.214561303229494,
+      "loaded_pass": true,
+      "mapped_pass": true,
+      "mapped_cap": null,
+      "loaded_memory": {
+        "parent_VmRSS_kB": 4706872,
+        "parent_VmHWM_kB": 4885960,
+        "parent_Pss_kB": 4660422,
+        "child_VmRSS_kB": 5416688,
+        "child_VmHWM_kB": 5416688,
+        "child_Pss_kB": 4087925,
+        "aggregate_RSS_kB": 10122192,
+        "aggregate_PSS_kB": 7575534
+      },
+      "mapped_memory": {
+        "parent_VmRSS_kB": 863872,
+        "parent_VmHWM_kB": 990288,
+        "parent_Pss_kB": 711481,
+        "child_VmRSS_kB": 969424,
+        "child_VmHWM_kB": 969576,
+        "child_Pss_kB": 711609,
+        "aggregate_RSS_kB": 1751328,
+        "aggregate_PSS_kB": 1190843
+      }
+    },
+    {
+      "label": "obligations",
+      "kind": "agent:obligations",
+      "loaded_s": 7.127,
+      "mapped_s": 0.214,
+      "ratio": 0.03002665918338712,
+      "loaded_pass": true,
+      "mapped_pass": true,
+      "mapped_cap": null,
+      "loaded_memory": {
+        "parent_VmRSS_kB": 4662668,
+        "parent_VmHWM_kB": 4885960,
+        "parent_Pss_kB": 3648219,
+        "child_VmRSS_kB": 5726244,
+        "child_VmHWM_kB": 5726244,
+        "child_Pss_kB": 4211247,
+        "aggregate_RSS_kB": 10387772,
+        "aggregate_PSS_kB": 7356692
+      },
+      "mapped_memory": {
+        "parent_VmRSS_kB": 714320,
+        "parent_VmHWM_kB": 990288,
+        "parent_Pss_kB": 712142,
+        "child_VmRSS_kB": 926560,
+        "child_VmHWM_kB": 926560,
+        "child_Pss_kB": 613149,
+        "aggregate_RSS_kB": 1640880,
+        "aggregate_PSS_kB": 991501
+      }
+    },
+    {
+      "label": "claim-unknown",
+      "kind": "agent:claim",
+      "loaded_s": 2.218,
+      "mapped_s": 0.214,
+      "ratio": 0.09648331830477908,
+      "loaded_pass": true,
+      "mapped_pass": true,
+      "mapped_cap": null,
+      "loaded_memory": {
+        "parent_VmRSS_kB": 4662244,
+        "parent_VmHWM_kB": 4885960,
+        "parent_Pss_kB": 4659480,
+        "child_VmRSS_kB": 5726244,
+        "child_VmHWM_kB": 5726244,
+        "child_Pss_kB": 4211666,
+        "aggregate_RSS_kB": 10387772,
+        "aggregate_PSS_kB": 7357113
+      },
+      "mapped_memory": {
+        "parent_VmRSS_kB": 714436,
+        "parent_VmHWM_kB": 990288,
+        "parent_Pss_kB": 712270,
+        "child_VmRSS_kB": 874068,
+        "child_VmHWM_kB": 874068,
+        "child_Pss_kB": 556165,
+        "aggregate_RSS_kB": 1588504,
+        "aggregate_PSS_kB": 936095
+      }
+    },
+    {
+      "label": "release-unknown",
+      "kind": "agent:release",
+      "loaded_s": 1.316,
+      "mapped_s": 0.214,
+      "ratio": 0.16261398176291791,
+      "loaded_pass": true,
+      "mapped_pass": true,
+      "mapped_cap": null,
+      "loaded_memory": {
+        "parent_VmRSS_kB": 4661660,
+        "parent_VmHWM_kB": 4885960,
+        "parent_Pss_kB": 4659542,
+        "child_VmRSS_kB": 5216156,
+        "child_VmHWM_kB": 5223008,
+        "child_Pss_kB": 2901265,
+        "aggregate_RSS_kB": 9877776,
+        "aggregate_PSS_kB": 5234422
+      },
+      "mapped_memory": {
+        "parent_VmRSS_kB": 714436,
+        "parent_VmHWM_kB": 990288,
+        "parent_Pss_kB": 712270,
+        "child_VmRSS_kB": 798740,
+        "child_VmHWM_kB": 798740,
+        "child_Pss_kB": 484229,
+        "aggregate_RSS_kB": 1513176,
+        "aggregate_PSS_kB": 875551
+      }
+    },
+    {
+      "label": "search-blame",
+      "kind": "search",
+      "loaded_s": 5.776,
+      "mapped_s": 1.717,
+      "ratio": 0.2972645429362881,
+      "loaded_pass": true,
+      "mapped_pass": true,
+      "mapped_cap": null,
+      "loaded_memory": {
+        "parent_VmRSS_kB": 5800244,
+        "parent_VmHWM_kB": 5800520,
+        "parent_Pss_kB": 5798125,
+        "aggregate_RSS_kB": 5800244,
+        "aggregate_PSS_kB": 5798125
+      },
+      "mapped_memory": {
+        "parent_VmRSS_kB": 714448,
+        "parent_VmHWM_kB": 990288,
+        "parent_Pss_kB": 712190,
+        "child_VmRSS_kB": 910180,
+        "child_VmHWM_kB": 910180,
+        "child_Pss_kB": 587051,
+        "aggregate_RSS_kB": 1624628,
+        "aggregate_PSS_kB": 977235
+      }
+    },
+    {
+      "label": "forge-changes",
+      "kind": "forge:changes",
+      "loaded_s": 0.566,
+      "mapped_s": 1.953,
+      "ratio": 3.4505300353356896,
+      "loaded_pass": true,
+      "mapped_pass": true,
+      "mapped_cap": null,
+      "loaded_memory": {
+        "parent_VmRSS_kB": 5304968,
+        "parent_VmHWM_kB": 5800520,
+        "parent_Pss_kB": 5302850,
+        "aggregate_RSS_kB": 5304968,
+        "aggregate_PSS_kB": 5302850
+      },
+      "mapped_memory": {
+        "parent_VmRSS_kB": 720932,
+        "parent_VmHWM_kB": 990288,
+        "parent_Pss_kB": 718767,
+        "child_VmRSS_kB": 900992,
+        "child_VmHWM_kB": 900992,
+        "child_Pss_kB": 571039,
+        "aggregate_RSS_kB": 1615360,
+        "aggregate_PSS_kB": 954319
+      }
+    },
+    {
+      "label": "forge-files",
+      "kind": "forge:files",
+      "loaded_s": 1.703,
+      "mapped_s": 0.079,
+      "ratio": 0.04638872577803876,
+      "loaded_pass": true,
+      "mapped_pass": true,
+      "mapped_cap": null,
+      "loaded_memory": {
+        "parent_VmRSS_kB": 5305636,
+        "parent_VmHWM_kB": 5800520,
+        "parent_Pss_kB": 5303518,
+        "aggregate_RSS_kB": 5305636,
+        "aggregate_PSS_kB": 5303518
+      },
+      "mapped_memory": {
+        "parent_VmRSS_kB": 720944,
+        "parent_VmHWM_kB": 990288,
+        "parent_Pss_kB": 718779,
+        "aggregate_RSS_kB": 720944,
+        "aggregate_PSS_kB": 718779
+      }
+    },
+    {
+      "label": "forge-conflicts",
+      "kind": "forge:conflicts",
+      "loaded_s": 0.002,
+      "mapped_s": 1.734,
+      "ratio": 867.0,
+      "loaded_pass": true,
+      "mapped_pass": true,
+      "mapped_cap": null,
+      "loaded_memory": {
+        "parent_VmRSS_kB": 4695340,
+        "parent_VmHWM_kB": 5800520,
+        "parent_Pss_kB": 4693222,
+        "aggregate_RSS_kB": 4695340,
+        "aggregate_PSS_kB": 4693222
+      },
+      "mapped_memory": {
+        "parent_VmRSS_kB": 720944,
+        "parent_VmHWM_kB": 990288,
+        "parent_Pss_kB": 715055,
+        "child_VmRSS_kB": 886476,
+        "child_VmHWM_kB": 886476,
+        "child_Pss_kB": 561933,
+        "aggregate_RSS_kB": 1607420,
+        "aggregate_PSS_kB": 956959
+      }
+    },
+    {
+      "label": "forge-blame",
+      "kind": "forge:blame",
+      "loaded_s": 0.416,
+      "mapped_s": 4.613,
+      "ratio": 11.088942307692308,
+      "loaded_pass": true,
+      "mapped_pass": true,
+      "mapped_cap": null,
+      "loaded_memory": {
+        "parent_VmRSS_kB": 4701940,
+        "parent_VmHWM_kB": 5800520,
+        "parent_Pss_kB": 4699822,
+        "aggregate_RSS_kB": 4701940,
+        "aggregate_PSS_kB": 4699822
+      },
+      "mapped_memory": {
+        "child_VmRSS_kB": 1363672,
+        "child_VmHWM_kB": 1363672,
+        "child_Pss_kB": 1038899,
+        "parent_VmRSS_kB": 717296,
+        "parent_VmHWM_kB": 990288,
+        "parent_Pss_kB": 714990,
+        "aggregate_RSS_kB": 2080968,
+        "aggregate_PSS_kB": 1430288
+      }
+    },
+    {
+      "label": "forge-bundle",
+      "kind": "forge:bundle",
+      "loaded_s": 8.206,
+      "mapped_s": 12.785,
+      "ratio": 1.5580063368267123,
+      "loaded_pass": true,
+      "mapped_pass": true,
+      "mapped_cap": null,
+      "loaded_memory": {
+        "parent_VmRSS_kB": 5201364,
+        "parent_VmHWM_kB": 5800520,
+        "parent_Pss_kB": 5199246,
+        "aggregate_RSS_kB": 5201364,
+        "aggregate_PSS_kB": 5199246
+      },
+      "mapped_memory": {
+        "parent_VmRSS_kB": 812644,
+        "parent_VmHWM_kB": 990288,
+        "parent_Pss_kB": 810479,
+        "aggregate_RSS_kB": 2201068,
+        "aggregate_PSS_kB": 1544148,
+        "child_VmRSS_kB": 1483516,
+        "child_VmHWM_kB": 1483516,
+        "child_Pss_kB": 1155623
+      }
+    },
+    {
+      "label": "forge-tree",
+      "kind": "forge:tree",
+      "loaded_s": 0.003,
+      "mapped_s": 0.076,
+      "ratio": 25.333333333333332,
+      "loaded_pass": true,
+      "mapped_pass": true,
+      "mapped_cap": null,
+      "loaded_memory": {
+        "parent_VmRSS_kB": 5101472,
+        "parent_VmHWM_kB": 5800520,
+        "parent_Pss_kB": 5099346,
+        "aggregate_RSS_kB": 5101472,
+        "aggregate_PSS_kB": 5099346
+      },
+      "mapped_memory": {
+        "parent_VmRSS_kB": 812836,
+        "parent_VmHWM_kB": 990288,
+        "parent_Pss_kB": 810671,
+        "aggregate_RSS_kB": 812836,
+        "aggregate_PSS_kB": 810671
+      }
+    },
+    {
+      "label": "forge-history",
+      "kind": "forge:history",
+      "loaded_s": 0.016,
+      "mapped_s": 1.94,
+      "ratio": 121.25,
+      "loaded_pass": true,
+      "mapped_pass": true,
+      "mapped_cap": null,
+      "loaded_memory": {
+        "parent_VmRSS_kB": 5101472,
+        "parent_VmHWM_kB": 5800520,
+        "parent_Pss_kB": 5099354,
+        "aggregate_RSS_kB": 5101472,
+        "aggregate_PSS_kB": 5099354
+      },
+      "mapped_memory": {
+        "child_VmRSS_kB": 866500,
+        "child_VmHWM_kB": 866500,
+        "child_Pss_kB": 541853,
+        "parent_VmRSS_kB": 812848,
+        "parent_VmHWM_kB": 990288,
+        "parent_Pss_kB": 716091,
+        "aggregate_RSS_kB": 1679348,
+        "aggregate_PSS_kB": 1028341
+      }
+    },
+    {
+      "label": "forge-change",
+      "kind": "forge:change",
+      "loaded_s": 0.008,
+      "mapped_s": 0.049,
+      "ratio": 6.125,
+      "loaded_pass": true,
+      "mapped_pass": true,
+      "mapped_cap": null,
+      "loaded_memory": {
+        "parent_VmRSS_kB": 5103480,
+        "parent_VmHWM_kB": 5800520,
+        "parent_Pss_kB": 5101362,
+        "aggregate_RSS_kB": 5103480,
+        "aggregate_PSS_kB": 5101362
+      },
+      "mapped_memory": {
+        "parent_VmRSS_kB": 718456,
+        "parent_VmHWM_kB": 990288,
+        "parent_Pss_kB": 716291,
+        "aggregate_RSS_kB": 718456,
+        "aggregate_PSS_kB": 716291
+      }
+    },
+    {
+      "label": "forge-search",
+      "kind": "forge:search",
+      "loaded_s": 0.672,
+      "mapped_s": 25.015,
+      "ratio": 37.22470238095238,
+      "loaded_pass": true,
+      "mapped_pass": true,
+      "mapped_cap": null,
+      "loaded_memory": {
+        "parent_VmRSS_kB": 5111604,
+        "parent_VmHWM_kB": 5800520,
+        "parent_Pss_kB": 5109478,
+        "aggregate_RSS_kB": 5111604,
+        "aggregate_PSS_kB": 5109478
+      },
+      "mapped_memory": {
+        "parent_VmRSS_kB": 718520,
+        "parent_VmHWM_kB": 990288,
+        "parent_Pss_kB": 716344,
+        "child_VmRSS_kB": 1405656,
+        "child_VmHWM_kB": 1405656,
+        "child_Pss_kB": 1076043,
+        "aggregate_RSS_kB": 2124124,
+        "aggregate_PSS_kB": 1463920
+      }
+    },
+    {
+      "label": "forge-histories",
+      "kind": "forge:histories",
+      "loaded_s": 0.464,
+      "mapped_s": 2.229,
+      "ratio": 4.803879310344827,
+      "loaded_pass": true,
+      "mapped_pass": true,
+      "mapped_cap": null,
+      "loaded_memory": {
+        "parent_VmRSS_kB": 5111604,
+        "parent_VmHWM_kB": 5800520,
+        "parent_Pss_kB": 5109486,
+        "aggregate_RSS_kB": 5111604,
+        "aggregate_PSS_kB": 5109486
+      },
+      "mapped_memory": {
+        "parent_VmRSS_kB": 719408,
+        "parent_VmHWM_kB": 990288,
+        "parent_Pss_kB": 717244,
+        "child_VmRSS_kB": 905652,
+        "child_VmHWM_kB": 905780,
+        "child_Pss_kB": 579575,
+        "aggregate_RSS_kB": 1624236,
+        "aggregate_PSS_kB": 970949
+      }
+    },
+    {
+      "label": "forge-raw",
+      "kind": "forge:raw",
+      "loaded_s": 0.004,
+      "mapped_s": 0.076,
+      "ratio": 19.0,
+      "loaded_pass": true,
+      "mapped_pass": true,
+      "mapped_cap": null,
+      "loaded_memory": {
+        "parent_VmRSS_kB": 4948628,
+        "parent_VmHWM_kB": 5800520,
+        "parent_Pss_kB": 4946510,
+        "aggregate_RSS_kB": 4948628,
+        "aggregate_PSS_kB": 4946510
+      },
+      "mapped_memory": {
+        "parent_VmRSS_kB": 719548,
+        "parent_VmHWM_kB": 990288,
+        "parent_Pss_kB": 717372,
+        "child_VmRSS_kB": 501120,
+        "child_VmHWM_kB": 501120,
+        "child_Pss_kB": 257193,
+        "aggregate_RSS_kB": 1220668,
+        "aggregate_PSS_kB": 731339
+      }
+    },
+    {
+      "label": "forge-raws",
+      "kind": "forge:raws",
+      "loaded_s": 4.32,
+      "mapped_s": 3.448,
+      "ratio": 0.798148148148148,
+      "loaded_pass": true,
+      "mapped_pass": true,
+      "mapped_cap": null,
+      "loaded_memory": {
+        "parent_VmRSS_kB": 5252204,
+        "parent_VmHWM_kB": 5800520,
+        "parent_Pss_kB": 5251110,
+        "aggregate_RSS_kB": 5252204,
+        "aggregate_PSS_kB": 5251110
+      },
+      "mapped_memory": {
+        "child_VmRSS_kB": 958548,
+        "child_VmHWM_kB": 962132,
+        "child_Pss_kB": 695955,
+        "parent_VmRSS_kB": 824452,
+        "parent_VmHWM_kB": 990288,
+        "parent_Pss_kB": 822288,
+        "aggregate_RSS_kB": 1678096,
+        "aggregate_PSS_kB": 1151777
+      }
+    },
+    {
+      "label": "cli-log",
+      "kind": "http:cli-log",
+      "loaded_s": 0.064,
+      "mapped_s": 0.032,
+      "ratio": 0.5,
+      "loaded_pass": true,
+      "mapped_pass": true,
+      "mapped_cap": null,
+      "loaded_memory": {
+        "parent_VmRSS_kB": 5248776,
+        "parent_VmHWM_kB": 5800520,
+        "parent_Pss_kB": 5246658,
+        "aggregate_RSS_kB": 5248776,
+        "aggregate_PSS_kB": 5246658
+      },
+      "mapped_memory": {
+        "parent_VmRSS_kB": 824452,
+        "parent_VmHWM_kB": 990288,
+        "parent_Pss_kB": 822288,
+        "aggregate_RSS_kB": 824452,
+        "aggregate_PSS_kB": 822288
+      }
+    },
+    {
+      "label": "cli-show-change",
+      "kind": "http:cli-show-change",
+      "loaded_s": 0.114,
+      "mapped_s": 0.114,
+      "ratio": 1.0,
+      "loaded_pass": true,
+      "mapped_pass": true,
+      "mapped_cap": null,
+      "loaded_memory": {
+        "parent_VmRSS_kB": 5251244,
+        "parent_VmHWM_kB": 5800520,
+        "parent_Pss_kB": 5249126,
+        "aggregate_RSS_kB": 5251244,
+        "aggregate_PSS_kB": 5249126
+      },
+      "mapped_memory": {
+        "parent_VmRSS_kB": 824516,
+        "parent_VmHWM_kB": 990288,
+        "parent_Pss_kB": 822352,
+        "aggregate_RSS_kB": 824516,
+        "aggregate_PSS_kB": 822352
+      }
+    },
+    {
+      "label": "cli-show-file",
+      "kind": "http:cli-show-file",
+      "loaded_s": 0.032,
+      "mapped_s": 0.114,
+      "ratio": 3.5625,
+      "loaded_pass": true,
+      "mapped_pass": true,
+      "mapped_cap": null,
+      "loaded_memory": {
+        "parent_VmRSS_kB": 5251244,
+        "parent_VmHWM_kB": 5800520,
+        "parent_Pss_kB": 5249126,
+        "aggregate_RSS_kB": 5251244,
+        "aggregate_PSS_kB": 5249126
+      },
+      "mapped_memory": {
+        "parent_VmRSS_kB": 824580,
+        "parent_VmHWM_kB": 990288,
+        "parent_Pss_kB": 822416,
+        "aggregate_RSS_kB": 824580,
+        "aggregate_PSS_kB": 822416
+      }
+    },
+    {
+      "label": "workspace-left",
+      "kind": "agent:wsNew",
+      "loaded_s": 5.425,
+      "mapped_s": 2.468,
+      "ratio": 0.4549308755760369,
+      "loaded_pass": true,
+      "mapped_pass": true,
+      "mapped_cap": null,
+      "loaded_memory": {
+        "parent_VmRSS_kB": 5270864,
+        "parent_VmHWM_kB": 5800520,
+        "parent_Pss_kB": 5269769,
+        "aggregate_RSS_kB": 5270864,
+        "aggregate_PSS_kB": 5269769
+      },
+      "mapped_memory": {
+        "parent_VmRSS_kB": 857412,
+        "parent_VmHWM_kB": 990288,
+        "parent_Pss_kB": 855247,
+        "child_VmRSS_kB": 788788,
+        "child_VmHWM_kB": 788788,
+        "child_Pss_kB": 537535,
+        "aggregate_RSS_kB": 1613432,
+        "aggregate_PSS_kB": 1099098
+      }
+    },
+    {
+      "label": "workspace-right",
+      "kind": "agent:wsNew",
+      "loaded_s": 5.024,
+      "mapped_s": 2.318,
+      "ratio": 0.46138535031847133,
+      "loaded_pass": true,
+      "mapped_pass": true,
+      "mapped_cap": null,
+      "loaded_memory": {
+        "parent_VmRSS_kB": 5066136,
+        "parent_VmHWM_kB": 5800520,
+        "parent_Pss_kB": 5064018,
+        "aggregate_RSS_kB": 5066136,
+        "aggregate_PSS_kB": 5064018
+      },
+      "mapped_memory": {
+        "parent_VmRSS_kB": 858568,
+        "parent_VmHWM_kB": 990288,
+        "parent_Pss_kB": 856403,
+        "child_VmRSS_kB": 776500,
+        "child_VmHWM_kB": 776500,
+        "child_Pss_kB": 513559,
+        "aggregate_RSS_kB": 1608572,
+        "aggregate_PSS_kB": 1079264
+      }
+    },
+    {
+      "label": "land-left",
+      "kind": "agent:land",
+      "loaded_s": 7.281,
+      "mapped_s": 6.525,
+      "ratio": 0.8961681087762671,
+      "loaded_pass": true,
+      "mapped_pass": true,
+      "mapped_cap": null,
+      "loaded_memory": {
+        "parent_VmRSS_kB": 5175836,
+        "parent_VmHWM_kB": 5800520,
+        "parent_Pss_kB": 5151978,
+        "aggregate_RSS_kB": 10304384,
+        "aggregate_PSS_kB": 6572803,
+        "child_VmRSS_kB": 5229092,
+        "child_VmHWM_kB": 5229092,
+        "child_Pss_kB": 3365775
+      },
+      "mapped_memory": {
+        "parent_VmRSS_kB": 937740,
+        "parent_VmHWM_kB": 990288,
+        "parent_Pss_kB": 935895,
+        "aggregate_RSS_kB": 1701208,
+        "aggregate_PSS_kB": 1186480,
+        "child_VmRSS_kB": 844624,
+        "child_VmHWM_kB": 844624,
+        "child_Pss_kB": 587827
+      }
+    },
+    {
+      "label": "land-right-conflict",
+      "kind": "agent:land",
+      "loaded_s": 20.555,
+      "mapped_s": 67.7,
+      "ratio": 3.2936025297981026,
+      "loaded_pass": true,
+      "mapped_pass": true,
+      "mapped_cap": null,
+      "loaded_memory": {
+        "parent_VmRSS_kB": 5138776,
+        "parent_VmHWM_kB": 5800520,
+        "parent_Pss_kB": 5121686,
+        "aggregate_RSS_kB": 11178588,
+        "aggregate_PSS_kB": 8180439,
+        "child_VmRSS_kB": 6045560,
+        "child_VmHWM_kB": 6045560,
+        "child_Pss_kB": 4547027
+      },
+      "mapped_memory": {
+        "parent_VmRSS_kB": 1000624,
+        "parent_VmHWM_kB": 1000624,
+        "parent_Pss_kB": 998459,
+        "aggregate_RSS_kB": 2167436,
+        "aggregate_PSS_kB": 1480860,
+        "child_VmRSS_kB": 1241212,
+        "child_VmHWM_kB": 1241212,
+        "child_Pss_kB": 898491
+      }
+    },
+    {
+      "label": "conflicts-open",
+      "kind": "agent:conflicts",
+      "loaded_s": 15.642,
+      "mapped_s": 25.423,
+      "ratio": 1.625303669607467,
+      "loaded_pass": true,
+      "mapped_pass": true,
+      "mapped_cap": null,
+      "loaded_memory": {
+        "parent_VmRSS_kB": 5104240,
+        "parent_VmHWM_kB": 5800520,
+        "parent_Pss_kB": 4947846,
+        "child_VmRSS_kB": 5703868,
+        "child_VmHWM_kB": 5703992,
+        "child_Pss_kB": 4227033,
+        "aggregate_RSS_kB": 10808000,
+        "aggregate_PSS_kB": 7970338
+      },
+      "mapped_memory": {
+        "parent_VmRSS_kB": 890492,
+        "parent_VmHWM_kB": 999880,
+        "parent_Pss_kB": 847852,
+        "child_VmRSS_kB": 986444,
+        "child_VmHWM_kB": 986460,
+        "child_Pss_kB": 659629,
+        "aggregate_RSS_kB": 1875148,
+        "aggregate_PSS_kB": 1220384
+      }
+    },
+    {
+      "label": "workspace-untouched",
+      "kind": "agent:wsNew",
+      "loaded_s": 34.083,
+      "mapped_s": 70.262,
+      "ratio": 2.0614969339553446,
+      "loaded_pass": true,
+      "mapped_pass": true,
+      "mapped_cap": null,
+      "loaded_memory": {
+        "parent_VmRSS_kB": 6420476,
+        "parent_VmHWM_kB": 6421516,
+        "parent_Pss_kB": 6418358,
+        "aggregate_RSS_kB": 10971908,
+        "aggregate_PSS_kB": 8221923,
+        "child_VmRSS_kB": 6021120,
+        "child_VmHWM_kB": 6039632,
+        "child_Pss_kB": 4648721
+      },
+      "mapped_memory": {
+        "parent_VmRSS_kB": 2017256,
+        "parent_VmHWM_kB": 2018876,
+        "parent_Pss_kB": 2015091,
+        "child_VmRSS_kB": 6686904,
+        "child_VmHWM_kB": 6686904,
+        "child_Pss_kB": 6309537,
+        "aggregate_RSS_kB": 7510344,
+        "aggregate_PSS_kB": 6754476
+      }
+    },
+    {
+      "label": "land-untouched",
+      "kind": "agent:land",
+      "loaded_s": 31.423,
+      "mapped_s": 33.882,
+      "ratio": 1.078254781529453,
+      "loaded_pass": true,
+      "mapped_pass": true,
+      "mapped_cap": null,
+      "loaded_memory": {
+        "parent_VmRSS_kB": 5014176,
+        "parent_VmHWM_kB": 6421516,
+        "parent_Pss_kB": 5012058,
+        "aggregate_RSS_kB": 10468076,
+        "aggregate_PSS_kB": 7547755,
+        "child_VmRSS_kB": 5519688,
+        "child_VmHWM_kB": 5519688,
+        "child_Pss_kB": 4060069
+      },
+      "mapped_memory": {
+        "parent_VmRSS_kB": 1040588,
+        "parent_VmHWM_kB": 2018876,
+        "parent_Pss_kB": 1038423,
+        "aggregate_RSS_kB": 2257728,
+        "aggregate_PSS_kB": 1479892,
+        "child_VmRSS_kB": 1269748,
+        "child_VmHWM_kB": 1271424,
+        "child_Pss_kB": 881397
+      }
+    },
+    {
+      "label": "workspace-fix",
+      "kind": "agent:wsNew",
+      "loaded_s": 10.545,
+      "mapped_s": 23.01,
+      "ratio": 2.1820768136557613,
+      "loaded_pass": true,
+      "mapped_pass": true,
+      "mapped_cap": null,
+      "loaded_memory": {
+        "parent_VmRSS_kB": 5447492,
+        "parent_VmHWM_kB": 6421516,
+        "parent_Pss_kB": 5445374,
+        "aggregate_RSS_kB": 5447492,
+        "aggregate_PSS_kB": 5445374
+      },
+      "mapped_memory": {
+        "child_VmRSS_kB": 2085332,
+        "child_VmHWM_kB": 2085332,
+        "child_Pss_kB": 1709101,
+        "parent_VmRSS_kB": 1022304,
+        "parent_VmHWM_kB": 2018876,
+        "parent_Pss_kB": 1019531,
+        "aggregate_RSS_kB": 3107552,
+        "aggregate_PSS_kB": 2353956
+      }
+    },
+    {
+      "label": "resolve",
+      "kind": "agent:resolve",
+      "loaded_s": 42.351,
+      "mapped_s": 603.328,
+      "ratio": 14.245897381407758,
+      "loaded_pass": true,
+      "mapped_pass": false,
+      "mapped_cap": "exceeded the server's time cap",
+      "loaded_memory": {
+        "parent_VmRSS_kB": 5227604,
+        "parent_VmHWM_kB": 6421516,
+        "parent_Pss_kB": 5162690,
+        "aggregate_RSS_kB": 11286124,
+        "aggregate_PSS_kB": 8260163,
+        "child_VmRSS_kB": 6216920,
+        "child_VmHWM_kB": 6218048,
+        "child_Pss_kB": 4704481
+      },
+      "mapped_memory": {
+        "parent_VmRSS_kB": 1018972,
+        "parent_VmHWM_kB": 2018876,
+        "parent_Pss_kB": 1016807,
+        "aggregate_RSS_kB": 3925224,
+        "aggregate_PSS_kB": 3296768,
+        "child_VmRSS_kB": 3026844,
+        "child_VmHWM_kB": 3030396,
+        "child_Pss_kB": 2769385
+      }
+    },
+    {
+      "label": "conflicts-resolved",
+      "kind": "agent:conflicts",
+      "loaded_s": 13.84,
+      "mapped_s": 30.078,
+      "ratio": 2.173265895953757,
+      "loaded_pass": true,
+      "mapped_pass": false,
+      "mapped_cap": "the read took too long",
+      "loaded_memory": {
+        "parent_VmRSS_kB": 5115240,
+        "parent_VmHWM_kB": 6421516,
+        "parent_Pss_kB": 4946399,
+        "child_VmRSS_kB": 5693000,
+        "child_VmHWM_kB": 5695892,
+        "child_Pss_kB": 4228199,
+        "aggregate_RSS_kB": 10804256,
+        "aggregate_PSS_kB": 7979015
+      },
+      "mapped_memory": {
+        "parent_VmRSS_kB": 786792,
+        "parent_VmHWM_kB": 2018876,
+        "parent_Pss_kB": 519405,
+        "child_VmRSS_kB": 927568,
+        "child_VmHWM_kB": 927568,
+        "child_Pss_kB": 592977,
+        "aggregate_RSS_kB": 1714360,
+        "aggregate_PSS_kB": 1044040
+      }
+    },
+    {
+      "label": "workspace-rm",
+      "kind": "agent:wsRm",
+      "loaded_s": 7.429,
+      "mapped_s": 10.185,
+      "ratio": 1.3709785973886122,
+      "loaded_pass": true,
+      "mapped_pass": true,
+      "mapped_cap": null,
+      "loaded_memory": {
+        "parent_VmRSS_kB": 5136652,
+        "parent_VmHWM_kB": 6421516,
+        "parent_Pss_kB": 5134354,
+        "aggregate_RSS_kB": 11151660,
+        "aggregate_PSS_kB": 6193448,
+        "child_VmRSS_kB": 6017016,
+        "child_VmHWM_kB": 6017016,
+        "child_Pss_kB": 3539072
+      },
+      "mapped_memory": {
+        "parent_VmRSS_kB": 939848,
+        "parent_VmHWM_kB": 2018876,
+        "parent_Pss_kB": 647759,
+        "child_VmRSS_kB": 1534172,
+        "child_VmHWM_kB": 1578116,
+        "child_Pss_kB": 1209872,
+        "aggregate_RSS_kB": 3306188,
+        "aggregate_PSS_kB": 2202115
+      }
+    },
+    {
+      "label": "pull-full",
+      "kind": "pull",
+      "loaded_s": 2.716,
+      "mapped_s": 30.01,
+      "ratio": 11.049337260677467,
+      "loaded_pass": true,
+      "mapped_pass": false,
+      "mapped_cap": "the read took too long",
+      "loaded_memory": {
+        "parent_VmRSS_kB": 5860060,
+        "parent_VmHWM_kB": 6421516,
+        "parent_Pss_kB": 5857943,
+        "aggregate_RSS_kB": 5860060,
+        "aggregate_PSS_kB": 5857943
+      },
+      "mapped_memory": {
+        "parent_VmRSS_kB": 843880,
+        "parent_VmHWM_kB": 2018876,
+        "parent_Pss_kB": 569783,
+        "child_VmRSS_kB": 927580,
+        "child_VmHWM_kB": 927580,
+        "child_Pss_kB": 655425,
+        "aggregate_RSS_kB": 1771460,
+        "aggregate_PSS_kB": 1224391
+      }
+    },
+    {
+      "label": "headck",
+      "kind": "http:headck",
+      "loaded_s": 2.407,
+      "mapped_s": 30.032,
+      "ratio": 12.476942251765683,
+      "loaded_pass": true,
+      "mapped_pass": false,
+      "mapped_cap": "the read took too long",
+      "loaded_memory": {
+        "parent_VmRSS_kB": 5862300,
+        "parent_VmHWM_kB": 6421516,
+        "parent_Pss_kB": 5861207,
+        "aggregate_RSS_kB": 5862300,
+        "aggregate_PSS_kB": 5861207
+      },
+      "mapped_memory": {
+        "parent_VmRSS_kB": 811848,
+        "parent_VmHWM_kB": 2018876,
+        "parent_Pss_kB": 538566,
+        "child_VmRSS_kB": 927580,
+        "child_VmHWM_kB": 927580,
+        "child_Pss_kB": 655431,
+        "aggregate_RSS_kB": 1739428,
+        "aggregate_PSS_kB": 1193997
+      }
+    },
+    {
+      "label": "headck-stream",
+      "kind": "http:headck-stream",
+      "loaded_s": 0.257,
+      "mapped_s": 30.011,
+      "ratio": 116.77431906614785,
+      "loaded_pass": true,
+      "mapped_pass": false,
+      "mapped_cap": "the read took too long",
+      "loaded_memory": {
+        "parent_VmRSS_kB": 5494176,
+        "parent_VmHWM_kB": 6421516,
+        "parent_Pss_kB": 5492059,
+        "aggregate_RSS_kB": 5494176,
+        "aggregate_PSS_kB": 5492059
+      },
+      "mapped_memory": {
+        "parent_VmRSS_kB": 1306348,
+        "parent_VmHWM_kB": 2018876,
+        "parent_Pss_kB": 1322614,
+        "child_VmRSS_kB": 1705808,
+        "child_VmHWM_kB": 1705808,
+        "child_Pss_kB": 1318901,
+        "aggregate_RSS_kB": 2701628,
+        "aggregate_PSS_kB": 1931915
+      }
+    },
+    {
+      "label": "histories-path",
+      "kind": "http:histories-path",
+      "loaded_s": 1.045,
+      "mapped_s": 30.031,
+      "ratio": 28.737799043062203,
+      "loaded_pass": true,
+      "mapped_pass": false,
+      "mapped_cap": "the read took too long",
+      "loaded_memory": {
+        "parent_VmRSS_kB": 5498092,
+        "parent_VmHWM_kB": 6421516,
+        "parent_Pss_kB": 5497255,
+        "aggregate_RSS_kB": 5498092,
+        "aggregate_PSS_kB": 5497255
+      },
+      "mapped_memory": {
+        "parent_VmRSS_kB": 1099960,
+        "parent_VmHWM_kB": 2018876,
+        "parent_Pss_kB": 753100,
+        "child_VmRSS_kB": 953668,
+        "child_VmHWM_kB": 1070020,
+        "child_Pss_kB": 607787,
+        "aggregate_RSS_kB": 2053564,
+        "aggregate_PSS_kB": 1360669
+      }
+    },
+    {
+      "label": "file-at",
+      "kind": "http:file-at",
+      "loaded_s": 1.67,
+      "mapped_s": 30.03,
+      "ratio": 17.982035928143713,
+      "loaded_pass": true,
+      "mapped_pass": false,
+      "mapped_cap": "the read took too long",
+      "loaded_memory": {
+        "parent_VmRSS_kB": 5543360,
+        "parent_VmHWM_kB": 6421516,
+        "parent_Pss_kB": 5541227,
+        "aggregate_RSS_kB": 5543360,
+        "aggregate_PSS_kB": 5541227
+      },
+      "mapped_memory": {
+        "parent_VmRSS_kB": 1100744,
+        "parent_VmHWM_kB": 2018876,
+        "parent_Pss_kB": 759601,
+        "child_VmRSS_kB": 953924,
+        "child_VmHWM_kB": 1070020,
+        "child_Pss_kB": 612967,
+        "aggregate_RSS_kB": 2054668,
+        "aggregate_PSS_kB": 1371619
+      }
+    },
+    {
+      "label": "unknown-route",
+      "kind": "http:refusal",
+      "loaded_s": 0.003,
+      "mapped_s": 0.003,
+      "ratio": 1.0,
+      "loaded_pass": true,
+      "mapped_pass": true,
+      "mapped_cap": null,
+      "loaded_memory": {
+        "parent_VmRSS_kB": 5543408,
+        "parent_VmHWM_kB": 6421516,
+        "parent_Pss_kB": 5541291,
+        "aggregate_RSS_kB": 5543408,
+        "aggregate_PSS_kB": 5541291
+      },
+      "mapped_memory": {
+        "parent_VmRSS_kB": 1101392,
+        "parent_VmHWM_kB": 2018876,
+        "parent_Pss_kB": 476020,
+        "child_VmRSS_kB": 922692,
+        "child_VmHWM_kB": 1070020,
+        "child_Pss_kB": 583317,
+        "aggregate_RSS_kB": 2024084,
+        "aggregate_PSS_kB": 1059337
+      }
+    }
+  ],
+  "loaded_peak": {
+    "parent_VmRSS_kB": 6420476,
+    "parent_VmHWM_kB": 6421516,
+    "parent_Pss_kB": 6418358,
+    "aggregate_RSS_kB": 11923940,
+    "aggregate_PSS_kB": 9181043,
+    "child_VmRSS_kB": 7154676,
+    "child_VmHWM_kB": 7154944,
+    "child_Pss_kB": 5783769
+  },
+  "mapped_peak": {
+    "parent_VmRSS_kB": 2017256,
+    "parent_VmHWM_kB": 2018876,
+    "parent_Pss_kB": 2015091,
+    "aggregate_RSS_kB": 7510344,
+    "aggregate_PSS_kB": 6754476,
+    "child_VmRSS_kB": 6686904,
+    "child_VmHWM_kB": 6686904,
+    "child_Pss_kB": 6309537
+  },
+  "boot": {
+    "loaded": {
+      "boot_seconds": 73.274,
+      "boot_memory_kB": {
+        "parent_VmRSS_kB": 4691612,
+        "parent_VmHWM_kB": 4757720,
+        "parent_Pss_kB": 4689621,
+        "aggregate_RSS_kB": 4691612,
+        "aggregate_PSS_kB": 4689621
+      }
+    },
+    "footprint": {
+      "boot_seconds": 45.05,
+      "boot_memory_kB": {
+        "parent_VmRSS_kB": 983104,
+        "parent_VmHWM_kB": 983104,
+        "parent_Pss_kB": 981129,
+        "aggregate_RSS_kB": 983104,
+        "aggregate_PSS_kB": 981129
+      }
+    }
+  },
+  "durable_prefix": {
+    "objects": true,
+    "log": true
+  },
+  "request_input_differences": [
+    {
+      "label": "file-at",
+      "field": "target",
+      "loaded": "/api/forge/file-at/16901/2830325?from=0&to=5",
+      "mapped": "/api/forge/file-at/16900/2830325?from=0&to=5"
+    }
+  ],
+  "measurement_context": {
+    "serial": true,
+    "own_concurrent_native_builds_tests_or_production_requests": false,
+    "original_caps": true,
+    "six_Lean_threads": true,
+    "pool": 1,
+    "current_and_legacy": true,
+    "immutable_fixture": true,
+    "fleet_lock": true
+  },
+  "gates": "Fresh1608/default;13runtime;reuse/text0/TCB/board/P7/U/flat/nativeU/refresh-keeps;fuzz7pass1knownexpected0unexpected;23Std3;source/nativeaudit;pristine1432statement/spec/meaningEXACT for refreshed1440",
+  "selector": "daemon loaded default unchanged; mapped opt-in; lead controls deployment"
+}

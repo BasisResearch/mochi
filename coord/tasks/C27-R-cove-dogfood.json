@@ -1,0 +1,12 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-cove-dogfood",
+  "title": "Dogfood hosted Cove end to end: rank common client commands and cut the slowest",
+  "owner": "codex-s4p2",
+  "state": "done",
+  "ord": 2370,
+  "detail": "DONE: all7 common Cove commands measured end to end, with client peakRSS and owned daemon parent/child PSS on private copies; no production Cove writes. Refresh44.575→17.111s full matrix,28.174→17.793s matched alternating controls; repeated enumeration phase15.773→0.030642s. Itemsc1430/1431 independently landed that same hoist during freeze, so no additional refresh gain over deployed1432 is claimed. New clone adapter29.816→2.774s,client2991.3→349.7MiB; it compares certified BatchB arrays with existing mapped equality, preserving the complete old IO check. Four equality lemmas, no new assumptions/trusted primitives; old statements/specdefs unchanged. All7773 user files/base markers/canonical store bytes identical;417native controls,mismatches0;exact refresh reply identical. Final normal clean remote checkout at1444: reviewed4codepaths+10new diagnostic/report paths, preserving all peer work. Full cp-a backup and full diff-r before/after every refresh; both refused attempts changed no files. No base/inode-map edits and no Agent/Cli body rewrite. Full1432 statement audit9878theorems/173specdefs exact;1444 source bridge validates unchanged old module bodies except one comment and additive umbrella import. Final native/default/kernel/4axiom/text0/TCB/board/routing/417controls/4integration+4hot/pull-race gates PASS; mandatory fuzzer7pass1known expected(C27-R-textgate-scope)0fail. Source and final receipt/status logs retained in .worker/c27-cove-dogfood; report/evidence identify historical measurements and final validation separately. This board completion is published with the implementation; landing and flag check follow.",
+  "evidence": "coord/C27-R-cove-dogfood.md; coord/C27-R-cove-dogfood-evidence.json"
+ }
+]

@@ -1,0 +1,65 @@
+{
+  "base": "1422+Utable staged",
+  "profile": {
+    "scope": "GDB samples of live U landing after first40requests; timing/sampler fields excluded from performance evidence",
+    "head": "1422+Utable staged",
+    "native_mochid_sha256": "c4ca3d6a9af853148044b54c31a557a9a9a96f8296cdf5f3e30bb1c095b364aa",
+    "fixture_before": {
+      "objects": "0f227d7a3e94678fbb65f64092b2173c85fe06fe2a1345591be9daadcd816fb5",
+      "log": "5f5a6580c547aec826ca5e8465cf887a0541463e8eea434f270f68031c3f7abf"
+    },
+    "signals": 12,
+    "owned_processes": {
+      "parent.pid": {
+        "pid": 19,
+        "start_time": "712442835"
+      },
+      "child.pid": {
+        "pid": 299,
+        "start_time": "712493682"
+      }
+    },
+    "passed": true,
+    "harness_exit": 0,
+    "all_owned_native_processes_stopped": true,
+    "requests": 42,
+    "read_cap_failures": [],
+    "expected_responses": 42,
+    "samples": 12,
+    "parent_samples": 0,
+    "child_samples": 12,
+    "fixture_after": {
+      "objects": "0f227d7a3e94678fbb65f64092b2173c85fe06fe2a1345591be9daadcd816fb5",
+      "log": "5f5a6580c547aec826ca5e8465cf887a0541463e8eea434f270f68031c3f7abf"
+    }
+  },
+  "stack_presence": {
+    "counts": {
+      "PatchFlatLand_checked": 9,
+      "PatchFlatLand_leftAlone": 1,
+      "PatchFlatLand_snapshot": 1,
+      "UntouchedRd_retryGo": 7,
+      "RefreshRd_filesAnyB": 7,
+      "snapshotMapKeys": 5,
+      "undecidedTab": 1
+    },
+    "stops": 12,
+    "not_exclusive_CPU_percentages": true
+  },
+  "interpretation": "7/12 overlapping child stackstops in UntouchedRd.retryGo and RefreshRd.filesAnyB,5snapshotMapKeys. Replay42expectedresponses;0parentstops. All GDBtime/RSS excluded; not exclusiveCPUpercentages. All own nativeprocessesstopped,fixtureunchanged.",
+  "next_default": "Existing flatPrefix_extend plus PreviewRd.result_ok and advanceFlatParent_ok carry current valid partialtable into virtual post-land state. Cached retry view/go/checked/actions/complete plan equality kernelchecked under unchanged top-level RelF2/InvSnap/cache/TabIFor contracts,including existing LoadsTo witness. No extra public premise. Prototypeonly; not yet wired/built/measured/gated.",
+  "prototype_axioms": [
+    "'Mochi.Foot.UFlatRetry.view_eq' depends on axioms: [propext, Classical.choice, Quot.sound]",
+    "'Mochi.Foot.UFlatRetry.go_eq' depends on axioms: [propext, Classical.choice, Quot.sound]",
+    "'Mochi.Foot.UFlatRetry.retry_eq' depends on axioms: [propext, Classical.choice, Quot.sound]",
+    "'Mochi.Foot.UFlatRetry.kept_ok' depends on axioms: [propext, Classical.choice, Quot.sound]",
+    "'Mochi.Foot.UFlatRetry.kept_main' depends on axioms: [propext, Classical.choice, Quot.sound]",
+    "'Mochi.Foot.UFlatRetry.advance_ok' depends on axioms: [propext, Classical.choice, Quot.sound]",
+    "'Mochi.Foot.UFlatRetry.checked_eq' depends on axioms: [propext, Classical.choice, Quot.sound]",
+    "'Mochi.Foot.UFlatRetry.acts_eq' depends on axioms: [propext, Classical.choice, Quot.sound]",
+    "'Mochi.Foot.UFlatRetry.tryLand_eq' depends on axioms: [propext, Classical.choice, Quot.sound]",
+    "'Mochi.Foot.UFlatRetry.nativePlan_eq' depends on axioms: [propext, Classical.choice, Quot.sound]",
+    "'Mochi.Foot.UFlatRetry.plan_eq' depends on axioms: [propext, Classical.choice, Quot.sound]",
+    "'Mochi.Foot.UFlatRetry.plan_sound' depends on axioms: [propext, Classical.choice, Quot.sound]"
+  ]
+}

@@ -183,17 +183,53 @@ So A is stated with those five constructors excluded BY NAME rather than weakene
 exclusion list is itself the finding: it is a machine-checked census of where the
 reference planner promises "nothing was changed" and changes something. -/
 
+/-- A checkout always succeeds: it is the only action list `workspace new` ends with that
+does not refuse. -/
+theorem exitOf_checkoutActs (n : Nat) (j : Bool) (ws : String) (st : FState) (v : FView)
+    (dir : String) (m : Base) : exitOf (checkoutActs n j ws st v dir m) = some exitOk := by
+  simp [checkoutActs, exitOf, List.foldl_append]
+
+/-- The same with a batch in front, which is what `mergeThen` builds. -/
+theorem exitOf_append_checkoutActs (A : List Action) (now : Nat) (json : Bool) (ws : String)
+    (st : FState) (v : FView) (dir : String) (marker : Base) :
+    exitOf (A ++ checkoutActs now json ws st v dir marker) = some exitOk := by
+  simp [checkoutActs, exitOf, List.foldl_append]
+
+/-- **`headWorkspace` either refuses with the reply alone or succeeds.** The multi-head
+path builds a `mergeHeads` batch before it knows whether the checkout will work, and
+used to put it in the reply either way -- the `noOut ... ++ failA` shape of
+C27-R-refuse-after-append. It now goes through `mergeThen`, which drops the batch unless
+the continuation exits `exitOk`, so every refusing outcome is a bare `failA`. Stated as
+a disjunction with no hypotheses so that `split` can take the two matches apart. -/
+theorem headWorkspace_replyOnly_or_ok (inp : Input) (json : Bool) (nm : String)
+    (o l : Bytes) (st : FState) :
+    (headWorkspace inp json nm o l st).all replyOnly = true
+      ∨ exitOf (headWorkspace inp json nm o l st) = some exitOk := by
+  unfold headWorkspace
+  split
+  · exact Or.inr (exitOf_checkoutActs ..)
+  · dsimp only
+    split
+    · exact Or.inl (failA_replyOnly _ _)
+    · split
+      · exact Or.inl (failA_replyOnly _ _)
+      · refine Or.inr ?_
+        simp only [mergeThen, exitOf_checkoutActs, beq_self_eq_true, ↓reduceIte]
+        exact exitOf_append_checkoutActs ..
+
 /-- The constructors this proof excludes. Deliberately CONSERVATIVE: excluding a
 constructor only strengthens A's hypothesis, so over-excluding is safe and
-under-excluding would not be. At base 1357 only `wsNew` is still known to violate A
-(`headWorkspace`, Cli.lean:2103, the one site that has not adopted `mergeThen`);
-`refresh`, `claim` and `release` were fixed in main while this was being proved and are
-very likely provable now, and `resolve` fails for the separate reason that
-`resolveExtra` returns `exitUnresolved` while `landChecked` keeps the batch (audit bug
-3, fixed only in the wrappers). Narrowing this list is the next piece --
-C27-R-refuse-after-append. -/
+under-excluding would not be. **`wsNew` came off the list at base 1453**: `headWorkspace`
+has adopted `mergeThen` (Cli.lean:2104), which drops the merge batch unless the
+continuation exits `exitOk`, so the three internal-error paths that used to refuse while
+keeping the merge are now bare `failA`s -- see `headWorkspace_replyOnly_or_ok`. `refresh`,
+`claim` and `release` were fixed in main the same way and are very likely provable now
+(the obstacle is tactical, not mathematical: `noteWith`'s `let a1` has to be destructured
+with `set ... with` before `simp only [cond]` can move hypothesis and goal together).
+`resolve` fails for the separate reason that `resolveExtra` returns `exitUnresolved`
+while `landChecked` keeps the batch (audit bug 3, fixed only in the wrappers). Narrowing
+this list further is C27-R-refuse-after-append. -/
 def ACmd.refusalCommits : ACmd → Bool
-  | .wsNew .. => true      -- Cli.lean:2094, headWorkspace's multi-head error path
   | .claim .. => true      -- Cli.lean:2129 and :2132, noteWith
   | .release .. => true    -- the same two sites
   | .refresh .. => true    -- Cli.lean:2559, and fuzz finding 1's refreshOn refusals
@@ -231,7 +267,28 @@ theorem refusal_has_no_effect (cmd : ACmd) (inp : Input) (o l : Bytes) (st : FSt
         exfalso
         simp only [runAOn, h1, h2, Bool.false_eq_true, ↓reduceIte, exitOf] at hx
         exact refusalCode_not_ok hr (by simpa using hx.symm)
-  | wsNew n a j => simp [ACmd.refusalCommits] at hc
+  | wsNew nm at_ j =>
+    by_cases h1 : (!validWsName nm) = true
+    · simp only [runAOn, h1, ↓reduceIte]
+      exact noEffect_of_replyOnly (failA_replyOnly _ _)
+    · by_cases h2 : (!inp.files.isEmpty || !inp.base.isEmpty) = true
+      · simp only [runAOn, h1, h2, Bool.false_eq_true, ↓reduceIte]
+        exact noEffect_of_replyOnly (failA_replyOnly _ _)
+      · cases at_ with
+        | some i =>
+          by_cases h3 : st.mainSet.contains i = true
+          · -- a checkout of a landed change: it exits `exitOk`, which `refusalCode` excludes
+            exfalso
+            simp only [runAOn, h1, h2, h3, Bool.false_eq_true, ↓reduceIte,
+              exitOf_checkoutActs] at hx
+            exact refusalCode_not_ok hr (Option.some.inj hx).symm
+          · simp only [runAOn, h1, h2, h3, Bool.false_eq_true, ↓reduceIte]
+            exact noEffect_of_replyOnly (failA_replyOnly _ _)
+        | none =>
+          simp only [runAOn, h1, h2, Bool.false_eq_true, ↓reduceIte] at hx ⊢
+          rcases headWorkspace_replyOnly_or_ok inp j nm o l st with hp | hok
+          · exact noEffect_of_replyOnly hp
+          · exact absurd (Option.some.inj (hx.symm.trans hok)) (refusalCode_not_ok hr)
   | claim ob ws j => simp [ACmd.refusalCommits] at hc
   | release ob ws j => simp [ACmd.refusalCommits] at hc
   | refresh ws j => simp [ACmd.refusalCommits] at hc
@@ -286,6 +343,9 @@ theorem refusal_claims_nothing (cmd : ACmd) (inp : Input) (o l : Bytes) (st : FS
 #print axioms noEffect_of_replyOnly
 #print axioms failA_replyOnly
 #print axioms reads_have_no_effect
+#print axioms exitOf_checkoutActs
+#print axioms exitOf_append_checkoutActs
+#print axioms headWorkspace_replyOnly_or_ok
 #print axioms refusal_has_no_effect
 #print axioms claim_of_noEffect
 #print axioms reads_claim_nothing

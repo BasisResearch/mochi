@@ -62,6 +62,7 @@ import Mochi.Impl.Fast.LinesRefine
 import Mochi.Impl.Fast.CliRefine
 import Mochi.Impl.Fast.LandKeepsKey
 import Mochi.Impl.Fast.DoSnapshotKey
+import Mochi.Impl.Fast.LandResolveKeeps
 import Mochi.Crash.Main
 import Mochi.Crash.Cli
 import Mochi.Crash.Ckpt
@@ -288,5 +289,6 @@ import Mochi.Foot.ReaderIxFuse
 import Mochi.Foot.LocalLog
 import Mochi.Foot.LogAll
 import Mochi.Impl.Agent.WsRemove
+import Mochi.Impl.Agent.WsNewGuard
 import Mochi.Remote.CliGet
 import Mochi.Remote.ResolveNoLoss

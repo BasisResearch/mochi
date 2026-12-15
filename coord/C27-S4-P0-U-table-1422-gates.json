@@ -1,0 +1,115 @@
+{
+  "base": 1422,
+  "staged_not_landed": true,
+  "full_and_default_build": true,
+  "runtime13": [
+    {
+      "mode": "default",
+      "suite": "remote",
+      "exit": 0,
+      "seconds": 8.624
+    },
+    {
+      "mode": "default",
+      "suite": "retry",
+      "exit": 0,
+      "seconds": 0.693
+    },
+    {
+      "mode": "default",
+      "suite": "crash60",
+      "exit": 0,
+      "seconds": 9.731
+    },
+    {
+      "mode": "default",
+      "suite": "limits",
+      "exit": 0,
+      "seconds": 20.461
+    },
+    {
+      "mode": "default",
+      "suite": "workflow",
+      "exit": 0,
+      "seconds": 29.543
+    },
+    {
+      "mode": "loaded-hot",
+      "suite": "remote",
+      "exit": 0,
+      "seconds": 7.727
+    },
+    {
+      "mode": "loaded-hot",
+      "suite": "retry",
+      "exit": 0,
+      "seconds": 0.725
+    },
+    {
+      "mode": "loaded-hot",
+      "suite": "crash60",
+      "exit": 0,
+      "seconds": 8.886
+    },
+    {
+      "mode": "loaded-hot",
+      "suite": "limits",
+      "exit": 0,
+      "seconds": 11.958
+    },
+    {
+      "mode": "footprint-hot",
+      "suite": "remote",
+      "exit": 0,
+      "seconds": 7.984
+    },
+    {
+      "mode": "footprint-hot",
+      "suite": "retry",
+      "exit": 0,
+      "seconds": 1.136
+    },
+    {
+      "mode": "footprint-hot",
+      "suite": "crash60",
+      "exit": 0,
+      "seconds": 9.194
+    },
+    {
+      "mode": "footprint-hot",
+      "suite": "limits",
+      "exit": 0,
+      "seconds": 60.902
+    }
+  ],
+  "runtime_source": {
+    "reused_runtime_13": "/data/home/kirancodes/Documents/code/mochi-ws/ws/s4p0-cove-green/.lake/u-table-runtime1422",
+    "reason": "Identical frozen1422 source and binary hashes required before reuse; no new candidate edits. Current stage independent of in-flight production refresh and backup remains immutable."
+  },
+  "source_audit": {
+    "owned_new": [
+      "spec/Mochi/Foot/PatchFlatLand.lean"
+    ],
+    "owned_old": [
+      "spec/Mochid.lean"
+    ],
+    "exact_import_and_call_only": true,
+    "all_other_existing_source_bytes_unchanged": true,
+    "eleven_equalities_Std3": true,
+    "native_caller_active": true,
+    "loaded_default_unchanged": true
+  },
+  "new_proof_axioms": "'Mochi.Foot.PatchFlatLand.fileLines_eq' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Mochi.Foot.PatchFlatLand.snapshot_plain_eq' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Mochi.Foot.PatchFlatLand.snapshot_eq' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Mochi.Foot.PatchFlatLand.leftAlone_eq' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Mochi.Foot.PatchFlatLand.leftAloneIf_eq' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Mochi.Foot.PatchFlatLand.checked_eq' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Mochi.Foot.PatchFlatLand.acts_eq' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Mochi.Foot.PatchFlatLand.tryLand_eq' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Mochi.Foot.PatchFlatLand.nativePlan_eq' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Mochi.Foot.PatchFlatLand.plan_eq' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Mochi.Foot.PatchFlatLand.plan_sound' depends on axioms: [propext, Classical.choice, Quot.sound]\n",
+  "pass": "All namespaces/default;13runtime/text0/TCB/board/reuse/P7/U/flat/refresh-keeps;11 equality/soundness Std3;exact own import/call only;all other existing source bytes unchanged.\n",
+  "frozen": {
+    "base": 1422,
+    "binaries": {
+      "mochi": "7f11b69e128d362a93e7cfebb2268c0d14c9c250fa48f7537971a69b2511f896",
+      "mochid": "c4ca3d6a9af853148044b54c31a557a9a9a96f8296cdf5f3e30bb1c095b364aa",
+      "mogi": "496734a0b074c5484c9b1fa300f30b92795f4ca37863b574150cfc4dd29f9312",
+      "leanfacts": "d85442f08657a84e2fc064665f6105b97bc7b1913053999e691bcc907a29b725"
+    }
+  },
+  "public_evidence": "C27-S4-P0-U-table-1422.md; C27-S4-P0-Cove-U-table-1422.md",
+  "production_pause": "lead stopped production writes; no fresh-head landing until resume; priorrefresh1805.685srefusal,fullrecursive diffempty"
+}

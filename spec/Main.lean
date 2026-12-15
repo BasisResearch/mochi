@@ -1,7 +1,10 @@
 import Mochi.Remote.ResolveSides
+import Mochi.Impl.Agent.BaseFiles
 import Mochi.Foot.ConflictsBound
 import Mochi.Impl.Agent.WsRemove
+import Mochi.Shell.WsNewGuard
 import Mochi.Shell.AppendCheck
+import Mochi.Shell.AppendCheckB
 import Mochi.Remote.WorkspaceDiff
 import Mochi.Foot.WsNewLocal
 import Mochi.Foot.ConflictsRead
@@ -1494,7 +1497,8 @@ def carryEdits (oldWs newWs : String) (text : String) : IO (Nat × Nat) := do
         try IO.FS.removeFile dst; removed := removed + 1 catch _ => pure ()
   return (copied, removed)
 
-def remoteAgent (url : String) (cmd : Mochi.Impl.Agent.ACmd) (showAll : Bool := false) : IO UInt32 := do
+def remoteAgent (url : String) (cmd : Mochi.Impl.Agent.ACmd) (showAll : Bool := false)
+    (adoptWorkspace : Bool := false) : IO UInt32 := do
   -- C31-G5: files as byte arrays and the request written into one buffer
   -- (`encodeAgentB_eq`: the bytes of `encodeReq (.agent cmd inp.toInput)`)
   let inp ← match cmd with
@@ -1505,7 +1509,10 @@ def remoteAgent (url : String) (cmd : Mochi.Impl.Agent.ACmd) (showAll : Bool := 
     | _ => pure none
   let reply ← match compact with
     | some b => pure (.ok b)
-    | none => httpPost (Mochi.Remote.endpoint url) (Mochi.Remote.encodeAgentB cmd inp)
+    | none =>
+      let endpoint := Mochi.Remote.endpoint url ++
+        (if adoptWorkspace then "?mochi-adopt=1" else "")
+      httpPost endpoint (Mochi.Remote.encodeAgentB cmd inp)
   match reply with
   | .error e => (← IO.getStderr).putStr e; return 1
   | .ok b =>
@@ -1594,7 +1601,7 @@ def pull (url : String) : IO UInt32 := do
           let code ← Mochi.Shell.PullStore.commit (.serve objectSize logSize) batch msgs
           let (o1, l1) ← Mochi.Shell.storeSizes
           if o1 == objectSize && l1 == logSize then return code
-          unless ← Mochi.Shell.appendedIs objectSize logSize batch.toBatch do
+          unless ← Mochi.Shell.appendedIsB objectSize logSize batch do
             unless ← Mochi.Shell.loadsOrRollback objectSize logSize "this pull's own append" do return 1
           return code
 
@@ -1876,7 +1883,8 @@ def ckptHintIfDown (url : String) : IO Unit := do
 those files name. Reads every frame off `.mochi/ckpt` the way the clone read them off the
 socket, keeping only what a head-only answer needs -- the tree is skipped, as at clone time.
 -/
-def readCkptFiles : IO (Option (List (List String × Option ByteArray))) := do
+def readCkptParts : IO (Option (Mochi.Remote.CkptClone.Hdr × List (Nat × List String) ×
+    List (Mochi.Path × Option Mochi.Lines.Doc) × List (Nat × Option ByteArray))) := do
   unless ← pathExistsR ckptFile do return none
   let arr ← retryIntr (IO.FS.readBinFile ckptFile)
   let mut i : Nat := 0
@@ -1904,8 +1912,32 @@ def readCkptFiles : IO (Option (List (List String × Option ByteArray))) := do
             fun t => want.contains t.1) ++ keep
       k := k + 1
   let some h := hdr | return none
+  return some (h, paths, docs, keep)
+
+/-- The live files with their bytes, as the clone wrote them. -/
+def readCkptFiles : IO (Option (List (List String × Option ByteArray))) := do
+  let some (h, paths, docs, keep) ← readCkptParts | return none
   let b : Mochi.Remote.CkptClone.CkptB := ⟨h.order, h.main, [], docs, keep, h.hashes⟩
   return some (Mochi.Remote.CkptClone.filesFromPaths paths b)
+
+/-- **The base's content as the checkpoint has it** (`Agent.BaseFiles`): main's live files
+with their bytes, no sides -- a checkpoint carries none -- and the paths it holds no document
+for, which are the files conflicted on main. With this, `status` and `workspace new` are
+answered by `Agent.statusActsOn` and `Agent.checkoutActsOn`, which `statusActsOn_eq` and
+`checkoutActsOn_eq` prove are those commands (C27-R-clone-ckpt). Linear in the files: one
+hash map of the texts (`CkptClone.mapD`), one pass over the paths, and no tree walk. -/
+def ckptBaseFiles : IO (Option (Mochi.Impl.Agent.BaseFiles × Mochi.ChangeId)) := do
+  let some (h, paths, docs, keep) ← readCkptParts | return none
+  let some at_ := h.main.getLast? | return none
+  let b : Mochi.Remote.CkptClone.CkptB := ⟨h.order, h.main, [], docs, keep, h.hashes⟩
+  let T := Mochi.Remote.CkptClone.mapD b.texts
+  let doc := fun (f : Nat) => Mochi.Remote.CkptClone.lookupD b.docs (some []) (Mochi.Impl.fileKey f)
+  let files := paths.map fun x =>
+    (x.1, x.2, (doc x.1).bind fun d =>
+      ((d.mapM fun i => Mochi.Remote.CkptClone.lookupM T none i).map
+        Mochi.Remote.WsNewB.joinB).map ByteArray.toList)
+  let conflicted := files.filterMap fun x => if x.2.2.isNone then some x.2.1 else none
+  return some (⟨files, fun _ => [], conflicted⟩, at_)
 
 /-- `mochi show PATH` on a checkpoint clone, answered from the checkpoint itself rather
 than from the server: a file's bytes at main's head is a **head-only** read
@@ -1921,6 +1953,69 @@ def showCkpt (path : String) : IO (Option UInt32) := do
     (← IO.getStderr).putStr s!"{path} is conflicted on main; its sides are on the server\n"
     return some 1
   | some (_, some bytes) => (← IO.getStdout).write bytes; return some 0
+
+/-- **`status` and `workspace new` on a checkpoint clone, with no server.** The base's
+content is what the clone already holds, and `Agent.statusActsOn` / `Agent.checkoutActsOn`
+are those commands on it (`statusActsOn_eq`, `checkoutActsOn_eq`), so the answer is the one
+`mochi` gives on a full store -- which is the point: a clone that cannot run `status` on a
+train is not a clone.
+
+`none` means the checkpoint cannot answer and the caller should go to the remote: a
+workspace based on a change older than the checkpoint needs that change's view, which is a
+fetch, and a `main` with a conflicted file needs its **sides**, which `fileActs` writes and a
+checkpoint does not carry. Offline, the conflicted case refuses by name rather than writing
+one side as if it were the file. -/
+def ckptAgent (cmd : Mochi.Impl.Agent.ACmd) (online : Bool) : IO (Option UInt32) := do
+  -- the command is matched BEFORE the checkpoint is read: every other command goes to the
+  -- remote, and must not pay for parsing the whole stream to find that out
+  match cmd with
+  | .status .. | .wsNew .. => pure ()
+  | _ => return none
+  let some (B, at_) ← ckptBaseFiles | return none
+  let json := cmd.json
+  if !B.conflicted.isEmpty then
+    if online then return none
+    (← IO.getStderr).putStr
+      (s!"error: {", ".intercalate (B.conflicted.map Mochi.Impl.Cli.pathStr)} " ++
+        "conflicted on main, and a checkpoint carries no sides: run mochi fetch-history for a " ++
+        "full store, or clone with mochi clone --full
+")
+    return some 1
+  match cmd with
+  | .status ws _ =>
+    let inp ← agentInput cmd
+    match Mochi.Impl.Agent.Base.parse inp.base with
+    | some (.change n) =>
+      if n != at_ then return none
+      let acts := Mochi.Impl.Agent.statusActsOn json ws inp (fun m => m == at_) (fun _ => B)
+      return some (codeOf acts (← performAll acts))
+    | _ => return none
+  | .wsNew n at2 _ =>
+    match at2 with
+    | some i => if i != at_ then return none
+    | none => pure ()
+    let inp ← agentInput cmd
+    let acts :=
+      if !Mochi.Impl.Agent.validWsName n then
+        Mochi.Impl.Agent.failA json s!"invalid workspace name {n}"
+      else if !inp.files.isEmpty || !inp.base.isEmpty then
+        Mochi.Impl.Agent.failA json s!"workspace {n} already exists"
+      else
+        Mochi.Impl.Agent.checkoutActsOn inp.now json n B (Mochi.Impl.Agent.wsDir n)
+          (.change at_)
+    return some (codeOf acts (← performAll acts))
+  | _ => return none
+
+/-- Why a checkpoint clone could not answer `status` or `workspace new` itself, printed only
+when the server did not answer either: the files conflicted on `main`, whose sides a
+checkpoint does not carry. Read on the failure path alone, so the common case pays nothing. -/
+def ckptSidesHint : IO Unit := do
+  let some (B, _) ← ckptBaseFiles | return ()
+  unless B.conflicted.isEmpty do
+    (← IO.getStderr).putStr
+      (s!"hint: {", ".intercalate (B.conflicted.map Mochi.Impl.Cli.pathStr)} " ++
+        "conflicted on main, and this checkpoint carries no sides, which is why this needed " ++
+        "the server: mochi fetch-history gives a full store that answers it offline\n")
 
 /-- The header of a kept checkpoint stream: its first frame, read without reading the
 texts (`CkptClone.payloadsOn_head`, `hdr_roundtrip`). -/
@@ -2077,6 +2172,12 @@ def run (args : List String) : IO UInt32 := do
   -- here so that `parse`/`parseA` see the command they already know
   let mapFlags := args.filter fun a => a == "--mapped" || a == "--no-mapped"
   let args := args.filter fun a => a != "--mapped" && a != "--no-mapped"
+  let newArgs := args.filter (· != "--adopt")
+  let isNew := match Mochi.Impl.Agent.parseA (Mochi.Remote.takeRemote newArgs).2 with
+    | some (.wsNew ..) => true
+    | _ => false
+  let adoptWorkspace := isNew && (args.contains "--adopt" || fromWs.isSome)
+  let args := if isNew then newArgs else args
   let rmArgs := args.filter (· != "--discard-unlanded")
   let isRm := match Mochi.Impl.Agent.parseA (Mochi.Remote.takeRemote rmArgs).2 with
     | some (.wsRm ..) => true
@@ -2096,6 +2197,7 @@ def run (args : List String) : IO UInt32 := do
     out.putStr ("usage: mochi clone [--head|--checkpoint] URL [DIR] | pull [URL] | " ++
       "fetch-history | upgrade | build-cache ... | forge QUERY\n")
     out.putStr "install client: curl -fsSL https://mochi.kirancodes.me/dl/install.sh | sh\n"
+    out.putStr "workspace new: existing store-side names require --adopt or --from WS; choose a new name for an independent workspace.\n"
     out.putStr "usage: mochi diff [WS] [--json] [--remote URL]  (against the workspace base; WS optional inside ws/NAME)\n"
     out.putStr "usage: mochi workspace rm NAME [--discard-unlanded] [--json] [--remote URL]\n"
     return 0
@@ -2223,7 +2325,7 @@ def run (args : List String) : IO UInt32 := do
   if let (some url, rest) := Mochi.Remote.takeRemote args then
     let some cmd := Mochi.Impl.Agent.parseA rest | do
       (← IO.getStderr).putStr Mochi.Impl.Agent.usageA; return 2
-    let code ← remoteAgent url cmd showAll
+    let code ← remoteAgent url cmd showAll adoptWorkspace
     -- a workspace remembers its remote, so later commands need no --remote
     if let .wsNew n .. := cmd then
       let d : System.FilePath := (Mochi.Impl.Agent.wsDir n : System.FilePath) / mochiDir
@@ -2244,17 +2346,45 @@ def run (args : List String) : IO UInt32 := do
     -- mochi does), so they go to the remote it recorded; with no remote they refuse, naming
     -- both ways to get the history rather than inventing an answer.
     if (← pathExistsR ckptFile) && !(← pathExistsR Mochi.Impl.Cli.objFile) then
-      match ← savedRemote with
+      -- `status` and `workspace new` are answered from the checkpoint itself (`ckptAgent`,
+      -- which is `statusActsOn`/`checkoutActsOn` on what the clone holds); everything else is
+      -- the server's, and so is a base older than the checkpoint or a `main` with a
+      -- conflicted file, whose sides a checkpoint does not carry.
+      --
+      -- Which goes first is measured, not assumed. `workspace new` is cheaper from the
+      -- checkpoint than from the server (1,175 ms against 1,582 on a production copy, 2,615
+      -- against 6,359 on Cove) and needs no server at all, so it is answered locally first.
+      -- `status` is the other way round -- the server answers from a state it already has
+      -- loaded (146 ms) where the clone must read its whole checkpoint (1,280 ms; 2,024 on
+      -- Cove's 213 MB one) -- so the server is asked first and the checkpoint answers when it
+      -- does not reply, which is what makes `status` work on a train.
+      let remote ← savedRemote
+      match cmd with
+      | .wsNew .. => if let some c ← ckptAgent cmd remote.isSome then return c
+      | _ => pure ()
+      match remote with
       | some url =>
-        let c ← remoteAgent url cmd showAll
-        if c != 0 then ckptHintIfDown url
+        let c ← remoteAgent url cmd showAll adoptWorkspace
+        if c == 0 then return c
+        if let some c2 ← ckptAgent cmd false then return c2
+        ckptHintIfDown url
+        match cmd with
+        | .status .. | .wsNew .. => ckptSidesHint
+        | _ => pure ()
         return c
       | none =>
+        if let some c ← ckptAgent cmd false then return c
         (← IO.getStderr).putStr ("error: " ++ Mochi.Remote.CkptClone.offlineMsg)
         return 1
     unless ← pathExistsR mochiDir do
-      if let some url ← workspaceRemote cmd then return ← remoteAgent url cmd showAll
+      if let some url ← workspaceRemote cmd then return ← remoteAgent url cmd showAll adoptWorkspace
       (← IO.getStderr).putStr "error: no .mochi here (run `mochi init`, or give --remote URL for a remote store)\n"; return 1
+    -- Serialize the registry sample with the checkout's event append. A lock-free
+    -- preflight would allow two clients to acquire the same workspace ID.
+    if let .wsNew .. := cmd then
+      unless ← waitLock do (← IO.getStderr).putStr busyWrite; return 1
+      if let some acts ← Mochi.Shell.WsNewGuard.check adoptWorkspace cmd then
+        return codeOf acts (← performAll acts)
     let useMapped ← mappedLocal mapFlags
     let code ← match ← (if useMapped then agentMapped cmd else pure none) with
       | some c => pure c
@@ -2327,7 +2457,8 @@ def main (args : List String) : IO UInt32 := do
   -- started inside a workspace `ws/NAME` (it has `.mochi/base`): run from the store's
   -- directory, as if started there, so `.mochi` is never the workspace's own
   if (Mochi.Impl.Agent.parseA (Mochi.Remote.takeRemote
-      (args.filter fun a => a != "--discard-unlanded" && a != "--mapped" && a != "--no-mapped")).2).isSome ||
+      (takeFrom (args.filter fun a => a != "--discard-unlanded" && a != "--adopt" &&
+        a != "--mapped" && a != "--no-mapped")).2).2).isSome ||
       (Mochi.Remote.takeRemote args).2.head? == some "diff" then
     if (← pathExistsR (cwd / mochiDir / "base")) && cwd.parent.bind (·.fileName) == some "ws" then
       if let some root := cwd.parent.bind (·.parent) then

@@ -1,0 +1,112 @@
+"""Historical flat rows survive publication, restart, offline append and damage."""
+from contextlib import contextmanager
+import os
+from pathlib import Path
+import socket
+import subprocess
+import tempfile
+import time
+
+ROOT = Path(__file__).resolve().parents[2]
+BIN = ROOT / 'spec/.lake/build/bin'
+ENV = dict(os.environ, LEAN_NUM_THREADS='6', MOCHI_DISK_FLOOR='1G')
+for key in ('MOCHI_REMOTE', 'MOCHI_TOKEN', 'MOCHID_FOOTPRINT', 'MOCHI_AUTO_UPGRADE'):
+    ENV.pop(key, None)
+
+
+def cli(cwd, *words):
+    p = subprocess.run([str(BIN / 'mochi'), *words], cwd=cwd, env=ENV,
+                       capture_output=True, timeout=90)
+    assert p.returncode == 0, (words, p.returncode, p.stdout, p.stderr)
+    return p.stdout
+
+
+@contextmanager
+def serving(store, log):
+    with socket.socket() as s:
+        s.bind(('127.0.0.1', 0))
+        port = s.getsockname()[1]
+    with log.open('wb') as stream:
+        p = subprocess.Popen([str(BIN / 'mochid'), 'serve', '--footprint', '--hot',
+                              '--plan-pool', '1', '--port', str(port)],
+                             cwd=store, env=ENV, stdout=stream, stderr=stream)
+        try:
+            deadline = time.monotonic() + 90
+            while 'ready on' not in log.read_text():
+                assert p.poll() is None and time.monotonic() < deadline, log.read_text()
+                time.sleep(.02)
+            yield f'http://127.0.0.1:{port}'
+        finally:
+            p.terminate()
+            try:
+                p.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                p.kill()
+                p.wait()
+
+
+def main():
+    checks = 0
+    with tempfile.TemporaryDirectory(prefix='mochi-flat-publication-') as tmp:
+        top = Path(tmp)
+        store, src, client = [top / s for s in ('store', 'src', 'client')]
+        for p in (store, src, client):
+            p.mkdir()
+        (src / 'f').write_text('initial\n')
+        cli(store, 'init')
+        cli(store, 'snapshot', '--agent', 'seed', str(src))
+        fp = store / '.mochi/footprint'
+        stamp, payload = [fp / s for s in ('flat-parent-stamp-v2', 'flat-parent')]
+        log = top / 'cold.log'
+        with serving(store, log) as url:
+            assert 'boot cache flat prefix: rebuilt:' in log.read_text()
+            old = stamp.read_bytes()
+            cli(client, 'workspace', 'new', 'edit', '--base', 'head', '--remote', url)
+            (client / 'ws/edit/f').write_text('acknowledged edit\n')
+            cli(client, 'land', 'edit', '--remote', url)
+            assert stamp.read_bytes() != old, 'landing did not advance persisted prefix'
+            assert 'flat prefix publication:' in log.read_text()
+            checks += 1
+        inodes = [p.stat().st_ino for p in (stamp, payload)]
+        with serving(store, top / 'restart.log') as url:
+            assert 'boot cache flat prefix: reused;' in (top / 'restart.log').read_text()
+            assert [p.stat().st_ino for p in (stamp, payload)] == inodes
+            assert cli(client, 'show', 'f', '--remote', url) == b'acknowledged edit\n'
+            checks += 1
+        # A genuine append while the daemon is stopped. Its older historical
+        # rows remain valid, and only the child's changed file needs advancing.
+        (src / 'f').write_text('offline tail\n')
+        cli(store, 'snapshot', '--agent', 'offline', str(src))
+        with serving(store, top / 'append.log') as url:
+            assert 'boot cache flat prefix: advanced;' in (top / 'append.log').read_text()
+            assert cli(client, 'show', 'f', '--remote', url) == b'offline tail\n'
+            checks += 1
+        good = {p.name: p.read_bytes() for p in (stamp, payload)}
+        # Every damaged proposal falls back; a stale old pair is also rejected
+        # or advanced rather than passed off as the current base.
+        cases = ('payload-bit', 'payload-missing', 'stamp-short', 'stamp-tail', 'stamp-missing')
+        for case in cases:
+            for name, data in good.items():
+                (fp / name).write_bytes(data)
+            if case == 'payload-bit':
+                data = bytearray(payload.read_bytes())
+                data[len(data)//2] ^= 1
+                payload.write_bytes(data)
+            elif case == 'payload-missing':
+                payload.unlink()
+            elif case == 'stamp-short':
+                stamp.write_bytes(stamp.read_bytes()[:-1])
+            elif case == 'stamp-tail':
+                stamp.write_bytes(stamp.read_bytes() + b'bad tail')
+            else:
+                stamp.unlink()
+            log = top / (case + '.log')
+            with serving(store, log) as url:
+                assert 'boot cache flat prefix: rebuilt:' in log.read_text(), log.read_text()
+                assert cli(client, 'show', 'f', '--remote', url) == b'offline tail\n'
+                checks += 1
+    print(f'flat publication/restart/append/damage cases {checks}; mismatches 0')
+
+
+if __name__ == '__main__':
+    main()

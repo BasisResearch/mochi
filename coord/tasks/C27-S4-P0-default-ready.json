@@ -28,6 +28,35 @@
   "integration1197": "1196 resolution stale only on1194 proven-equal land-state sharing imports; actualrefresh1197, poststatusclean, owned5sourcehashes unchanged. Currentfull1395/default/currentremote loaded+mapped/UHTTP/native2zero/prefix6zero/FIFO18zero/text0/TCB/own11std PASS. Full13/inventory242+/tiny274zero at1189 retained, peer equality rewrites preserved. Resolve L1196 from1197; full pairedCove next. Loadeddefaultheld.",
   "resolution1202": "Actualrefresh1202 after1201 stale solely on1198 BootRowsOnce importing proven-equal BootFlatLinear. All5ownedsourcehashes identical to fullygated1189. Decision/default: close coordinationL1201 immediately fromrefreshedhead using existing13suite/inventory/274zero and1197currentbuild/remote2/U/native/prefix/FIFO/text/TCB/ownaxiom evidence; no furtherimplementationedit. Thenbuild resultingexacthead/freeze binaries and run full Cove pair. This avoids repeated stale races during unrelated peer tests. Loadeddefaultheld.",
   "full_comparison_1203": "Clean source1203 (1120 U route +1187 publication), report coord/C27-S4-P0-Cove-1203.md/json. Full pair frozenhead1203:51rows each,9157checks64mismatches; loaded2failed/mapped24failed, parent peaks6399324/1945344kB. Mapped Uclean16900 in162.968s vsloaded40.330s, exact stdout/stderr/exit; fresh workspace preserves disjoint file. Targeted real HTTP/native/prefix/publication and tiny274checks mismatches0; full13runtime/text0/TCB/oldstatement-Spec/standard-axiom gates pass. U correctness/publication fixed; full default readiness remains active because explicitresolve/conflicts caps, compatibilityread deadlines, speed and parentpeak fail. Loadeddefaultheld; no HeadRead/HeadCompact edits fromP3.",
-  "green_followup": "C27-S4-P0-green owns remaining causes. Table coord/C27-S4-P0-green-causes.md:60cap differences +4 downstream failed-resolve bytes, no independent wrongbytes found; U mapped162.968s vsloaded40.330s(4.041x). P7raw/log/conflicts, gatesheadtree, P3resolve/claim-release/otherreads."
+  "green_followup": "C27-S4-P0-green owns remaining causes. Table coord/C27-S4-P0-green-causes.md:60cap differences +4 downstream failed-resolve bytes, no independent wrongbytes found; U mapped162.968s vsloaded40.330s(4.041x). P7raw/log/conflicts, gatesheadtree, P3resolve/claim-release/otherreads.",
+  "latest_full_comparison": {
+   "implementation": 1439,
+   "flag_closure": 1446,
+   "evidence": 1460,
+   "pinned_binaries": 1440,
+   "checks": 9157,
+   "raw_differences": 19,
+   "independent_wrong_bytes": 0,
+   "original64_removed": 46,
+   "original64_remaining": 18,
+   "new_refusal_difference": 1,
+   "causes": {
+    "resolve_cap": 3,
+    "read_caps_after_refusal": 13,
+    "missing_refused_commit_base_objects_log": 3
+   },
+   "loaded_expected": "51/51",
+   "mapped_expected": "44/51",
+   "loaded_total_seconds": 419.969,
+   "mapped_total_seconds": 1265.254,
+   "U_loaded_seconds": 31.423,
+   "U_mapped_seconds": 33.882,
+   "loaded_parent_peak_kB": 6421516,
+   "mapped_parent_peak_kB": 2018876,
+   "U_mapped_child_peak_kB": 1271424,
+   "report": "coord/C27-S4-P0-Cove-U-retry-1440.json"
+  },
+  "latest_status": "Implementation1439 and closure1446 landed; full51 comparison/board evidence1460 landed flags clean. Wrong-byte count0 across differential and13runtime suites. Prefix10399checks/mismatches0. Fresh1440 full/default/23Std3/statement/spec/meaning and runtime/fuzz/text gates pass; report-only1458 gates and all23Std3 rechecks also pass. All observed differences explained and validated; loaded default retained. Overall mapped matrix remains short of speed/memory bars: resolve/read caps (P7), multihead workspace parent peak (gates), stale conflict landing67.7s versus20.555s and refresh60.034s versus47.715s. No default switch landed.",
+  "default_switch_status": "Held. Existing mappedServeOptIn selector at1458 still requires --footprint or MOCHID_FOOTPRINT=1 and honors --no-mapped. Full table and snapshotU route tests available; leader controls deployment."
  }
 ]

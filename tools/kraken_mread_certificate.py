@@ -2378,6 +2378,302 @@ theorem slice_dispatch_witness_loaded (owned : BitVec 64 → Prop) (data : Machi
     return template.splitlines()
 
 
+REPORTS += ['slice_advised_positive_complete_world_loaded', 'slice_advised_positive_complete_safe_loaded', 'slice_advised_positive_complete_witness_loaded', 'slice_advised_positive_canonical_world_loaded', 'slice_advised_positive_canonical_safe_loaded', 'slice_advised_positive_canonical_witness_loaded']
+
+def slice_maintained_positive_certificate_lines(hints):
+    hint = hints['put_slice.isra.0']
+    _, address, length, _, text_offset, text_address, text_size, *_ = hint['placement']
+    if length != 837:
+        raise ValueError("unexpected put_slice size")
+    template = """theorem slice_advised_positive_complete_world_loaded (retained owned : BitVec 64 → Prop) (data : MachineData)
+    (bias : Nat) (stop : Int64) (bytes pending : ByteArray) (counter : UInt64) (initial : OutputWorld) (count : Nat)
+    (text : TextLoaded image @TEXT_OFFSET@ @TEXT_ADDRESS@ @TEXT_SIZE@ bias data.dmem)
+    (inputs : PutSliceAdvisedBufferedInputs retained owned data (Int64.ofNat (bias+@ADDRESS@)) stop bytes pending counter ∨
+      PutSliceAdvisedLargeInputs retained owned data (Int64.ofNat (bias+@ADDRESS@)) stop bytes pending counter)
+    (separate : PutSliceSourceCountSeparate data (Int64.ofNat (bias+@ADDRESS@)) bytes)
+    (maps : PutSliceAdviceMaps
+      (Mem.storeInt (putSlicePrologueData data).dmem ((Int64.ofNat (bias+@ADDRESS@))+2119552).toBitVec 8
+        (data.regs.rcx+counter).toBitVec.toInt) (Int64.ofNat (bias+@ADDRESS@)) count)
+    (admission : ∀ current : MachineData, ∀ output : OutputWorld, ∀ offset : Nat, offset∈[209,419,707,729,751,793,828] →
+      ∃ input : Syscall.Input OutputWorld,
+        input.state=⟨current,(Int64.ofNat (bias+@ADDRESS@))+Int64.ofNat offset⟩ ∧ input.pending=output ∧ Admitted input) :
+    Eventually adviceMachine (AdvisedBoundedSliceResult retained data (Int64.ofNat (bias+@ADDRESS@)) stop bytes pending counter initial)
+      ⟨⟨data,(Int64.ofNat (bias+@ADDRESS@))⟩,⟨initial,none⟩⟩ := by
+  have loaded := symbol_prefix_loaded image @NAME_INDEXES@ @PLACEMENT@ bias 837
+    data.dmem slice_placement text (by decide)
+  have code : BytesAt data.dmem (Int64.ofNat (bias+@ADDRESS@)).toBitVec readerPutSliceBytes := by
+    simpa only [Int64.toBitVec_ofNat',slice_code] using loaded
+  exact put_slice_advised_positive_complete_world retained owned data (Int64.ofNat (bias+@ADDRESS@)) stop bytes pending counter initial count
+    (inputs.elim (fun resources => Or.inl {resources with code := code})
+      (fun resources => Or.inr {resources with code := code})) separate maps admission
+
+theorem slice_advised_positive_complete_safe_loaded (retained owned : BitVec 64 → Prop) (data : MachineData)
+    (bias : Nat) (stop : Int64) (bytes pending : ByteArray) (counter : UInt64) (initial : OutputWorld) (count : Nat)
+    (text : TextLoaded image @TEXT_OFFSET@ @TEXT_ADDRESS@ @TEXT_SIZE@ bias data.dmem)
+    (inputs : PutSliceAdvisedBufferedInputs retained owned data (Int64.ofNat (bias+@ADDRESS@)) stop bytes pending counter ∨
+      PutSliceAdvisedLargeInputs retained owned data (Int64.ofNat (bias+@ADDRESS@)) stop bytes pending counter)
+    (separate : PutSliceSourceCountSeparate data (Int64.ofNat (bias+@ADDRESS@)) bytes)
+    (maps : PutSliceAdviceMaps
+      (Mem.storeInt (putSlicePrologueData data).dmem ((Int64.ofNat (bias+@ADDRESS@))+2119552).toBitVec 8
+        (data.regs.rcx+counter).toBitVec.toInt) (Int64.ofNat (bias+@ADDRESS@)) count)
+    (admission : ∀ current : MachineData, ∀ output : OutputWorld, ∀ offset : Nat, offset∈[209,419,707,729,751,793,828] →
+      ∃ input : Syscall.Input OutputWorld,
+        input.state=⟨current,(Int64.ofNat (bias+@ADDRESS@))+Int64.ofNat offset⟩ ∧ input.pending=output ∧ Admitted input) :
+    ∀ steps, safePrefix adviceMachine (AdvisedBoundedSliceResult retained data (Int64.ofNat (bias+@ADDRESS@)) stop bytes pending counter initial)
+      steps ⟨⟨data,(Int64.ofNat (bias+@ADDRESS@))⟩,⟨initial,none⟩⟩ := by
+  have loaded := symbol_prefix_loaded image @NAME_INDEXES@ @PLACEMENT@ bias 837
+    data.dmem slice_placement text (by decide)
+  have code : BytesAt data.dmem (Int64.ofNat (bias+@ADDRESS@)).toBitVec readerPutSliceBytes := by
+    simpa only [Int64.toBitVec_ofNat',slice_code] using loaded
+  exact put_slice_advised_positive_complete_safe retained owned data (Int64.ofNat (bias+@ADDRESS@)) stop bytes pending counter initial count
+    (inputs.elim (fun resources => Or.inl {resources with code := code})
+      (fun resources => Or.inr {resources with code := code})) separate maps admission
+
+theorem slice_advised_positive_complete_witness_loaded (retained owned : BitVec 64 → Prop) (data : MachineData)
+    (bias : Nat) (stop : Int64) (bytes pending : ByteArray) (counter : UInt64) (initial : OutputWorld) (count : Nat)
+    (text : TextLoaded image @TEXT_OFFSET@ @TEXT_ADDRESS@ @TEXT_SIZE@ bias data.dmem)
+    (inputs : PutSliceAdvisedBufferedInputs retained owned data (Int64.ofNat (bias+@ADDRESS@)) stop bytes pending counter ∨
+      PutSliceAdvisedLargeInputs retained owned data (Int64.ofNat (bias+@ADDRESS@)) stop bytes pending counter)
+    (separate : PutSliceSourceCountSeparate data (Int64.ofNat (bias+@ADDRESS@)) bytes)
+    (maps : PutSliceAdviceMaps
+      (Mem.storeInt (putSlicePrologueData data).dmem ((Int64.ofNat (bias+@ADDRESS@))+2119552).toBitVec 8
+        (data.regs.rcx+counter).toBitVec.toInt) (Int64.ofNat (bias+@ADDRESS@)) count)
+    (admission : ∀ current : MachineData, ∀ output : OutputWorld, ∀ offset : Nat, offset∈[209,419,707,729,751,793,828] →
+      ∃ input : Syscall.Input OutputWorld,
+        input.state=⟨current,(Int64.ofNat (bias+@ADDRESS@))+Int64.ofNat offset⟩ ∧ input.pending=output ∧ Admitted input) :
+    ∃ final, AdvisedBoundedSliceResult retained data (Int64.ofNat (bias+@ADDRESS@)) stop bytes pending counter initial final := by
+  have loaded := symbol_prefix_loaded image @NAME_INDEXES@ @PLACEMENT@ bias 837
+    data.dmem slice_placement text (by decide)
+  have code : BytesAt data.dmem (Int64.ofNat (bias+@ADDRESS@)).toBitVec readerPutSliceBytes := by
+    simpa only [Int64.toBitVec_ofNat',slice_code] using loaded
+  exact put_slice_advised_positive_complete_witness retained owned data (Int64.ofNat (bias+@ADDRESS@)) stop bytes pending counter initial count
+    (inputs.elim (fun resources => Or.inl {resources with code := code})
+      (fun resources => Or.inr {resources with code := code})) separate maps admission
+
+theorem slice_advised_positive_canonical_world_loaded (retained owned : BitVec 64 → Prop) (data : MachineData)
+    (stop : Int64) (bytes pending : ByteArray) (counter : UInt64) (initial : OutputWorld) (count : Nat)
+    (text : TextLoaded image @TEXT_OFFSET@ @TEXT_ADDRESS@ @TEXT_SIZE@ 0 data.dmem)
+    (inputs : PutSliceAdvisedBufferedInputs retained owned data (Int64.ofNat @ADDRESS@) stop bytes pending counter ∨
+      PutSliceAdvisedLargeInputs retained owned data (Int64.ofNat @ADDRESS@) stop bytes pending counter)
+    (separate : PutSliceSourceCountSeparate data (Int64.ofNat @ADDRESS@) bytes)
+    (maps : PutSliceAdviceMaps
+      (Mem.storeInt (putSlicePrologueData data).dmem ((Int64.ofNat @ADDRESS@)+2119552).toBitVec 8
+        (data.regs.rcx+counter).toBitVec.toInt) (Int64.ofNat @ADDRESS@) count)
+    (config : Config)
+    (mode : config.longMode=true ∧ config.cs64=true ∧ config.syscallEnabled=true ∧
+      config.userCPL=3 ∧ config.cetDisabled=true ∧ config.fredDisabled=true)
+    (target : config.lstar.toNat<2^47 ∨ 2^64-2^47≤config.lstar.toNat) :
+    Eventually adviceMachine (AdvisedBoundedSliceResult retained data (Int64.ofNat @ADDRESS@) stop bytes pending counter initial)
+      ⟨⟨data,(Int64.ofNat @ADDRESS@)⟩,⟨initial,none⟩⟩ := by
+  have loaded := symbol_prefix_loaded image @NAME_INDEXES@ @PLACEMENT@ 0 837
+    data.dmem slice_placement text (by decide)
+  have code : BytesAt data.dmem (Int64.ofNat (0+@ADDRESS@)).toBitVec readerPutSliceBytes := by
+    simpa only [Int64.toBitVec_ofNat',slice_code] using loaded
+  exact put_slice_advised_positive_canonical_world retained owned data (Int64.ofNat @ADDRESS@) stop bytes pending counter initial count
+    (inputs.elim (fun resources => Or.inl {resources with code := code})
+      (fun resources => Or.inr {resources with code := code})) separate maps config mode (by decide) target
+
+theorem slice_advised_positive_canonical_safe_loaded (retained owned : BitVec 64 → Prop) (data : MachineData)
+    (stop : Int64) (bytes pending : ByteArray) (counter : UInt64) (initial : OutputWorld) (count : Nat)
+    (text : TextLoaded image @TEXT_OFFSET@ @TEXT_ADDRESS@ @TEXT_SIZE@ 0 data.dmem)
+    (inputs : PutSliceAdvisedBufferedInputs retained owned data (Int64.ofNat @ADDRESS@) stop bytes pending counter ∨
+      PutSliceAdvisedLargeInputs retained owned data (Int64.ofNat @ADDRESS@) stop bytes pending counter)
+    (separate : PutSliceSourceCountSeparate data (Int64.ofNat @ADDRESS@) bytes)
+    (maps : PutSliceAdviceMaps
+      (Mem.storeInt (putSlicePrologueData data).dmem ((Int64.ofNat @ADDRESS@)+2119552).toBitVec 8
+        (data.regs.rcx+counter).toBitVec.toInt) (Int64.ofNat @ADDRESS@) count)
+    (config : Config)
+    (mode : config.longMode=true ∧ config.cs64=true ∧ config.syscallEnabled=true ∧
+      config.userCPL=3 ∧ config.cetDisabled=true ∧ config.fredDisabled=true)
+    (target : config.lstar.toNat<2^47 ∨ 2^64-2^47≤config.lstar.toNat) :
+    ∀ steps, safePrefix adviceMachine (AdvisedBoundedSliceResult retained data (Int64.ofNat @ADDRESS@) stop bytes pending counter initial)
+      steps ⟨⟨data,(Int64.ofNat @ADDRESS@)⟩,⟨initial,none⟩⟩ := by
+  have loaded := symbol_prefix_loaded image @NAME_INDEXES@ @PLACEMENT@ 0 837
+    data.dmem slice_placement text (by decide)
+  have code : BytesAt data.dmem (Int64.ofNat (0+@ADDRESS@)).toBitVec readerPutSliceBytes := by
+    simpa only [Int64.toBitVec_ofNat',slice_code] using loaded
+  exact put_slice_advised_positive_canonical_safe retained owned data (Int64.ofNat @ADDRESS@) stop bytes pending counter initial count
+    (inputs.elim (fun resources => Or.inl {resources with code := code})
+      (fun resources => Or.inr {resources with code := code})) separate maps config mode (by decide) target
+
+theorem slice_advised_positive_canonical_witness_loaded (retained owned : BitVec 64 → Prop) (data : MachineData)
+    (stop : Int64) (bytes pending : ByteArray) (counter : UInt64) (initial : OutputWorld) (count : Nat)
+    (text : TextLoaded image @TEXT_OFFSET@ @TEXT_ADDRESS@ @TEXT_SIZE@ 0 data.dmem)
+    (inputs : PutSliceAdvisedBufferedInputs retained owned data (Int64.ofNat @ADDRESS@) stop bytes pending counter ∨
+      PutSliceAdvisedLargeInputs retained owned data (Int64.ofNat @ADDRESS@) stop bytes pending counter)
+    (separate : PutSliceSourceCountSeparate data (Int64.ofNat @ADDRESS@) bytes)
+    (maps : PutSliceAdviceMaps
+      (Mem.storeInt (putSlicePrologueData data).dmem ((Int64.ofNat @ADDRESS@)+2119552).toBitVec 8
+        (data.regs.rcx+counter).toBitVec.toInt) (Int64.ofNat @ADDRESS@) count)
+    (config : Config)
+    (mode : config.longMode=true ∧ config.cs64=true ∧ config.syscallEnabled=true ∧
+      config.userCPL=3 ∧ config.cetDisabled=true ∧ config.fredDisabled=true)
+    (target : config.lstar.toNat<2^47 ∨ 2^64-2^47≤config.lstar.toNat) :
+    ∃ final, AdvisedBoundedSliceResult retained data (Int64.ofNat @ADDRESS@) stop bytes pending counter initial final := by
+  have loaded := symbol_prefix_loaded image @NAME_INDEXES@ @PLACEMENT@ 0 837
+    data.dmem slice_placement text (by decide)
+  have code : BytesAt data.dmem (Int64.ofNat (0+@ADDRESS@)).toBitVec readerPutSliceBytes := by
+    simpa only [Int64.toBitVec_ofNat',slice_code] using loaded
+  exact put_slice_advised_positive_canonical_witness retained owned data (Int64.ofNat @ADDRESS@) stop bytes pending counter initial count
+    (inputs.elim (fun resources => Or.inl {resources with code := code})
+      (fun resources => Or.inr {resources with code := code})) separate maps config mode (by decide) target
+
+"""
+    values = {
+        '@PLACEMENT@': "⟨"+",".join(map(str,hint['placement']))+"⟩",
+        '@NAME_INDEXES@': str(list(b'put_slice.isra.0'))+f" {hint['symtab']} {hint['symbol']} {hint['load']}",
+        '@ADDRESS@': str(address),
+        '@TEXT_OFFSET@': str(text_offset),
+        '@TEXT_ADDRESS@': str(text_address),
+        '@TEXT_SIZE@': str(text_size),
+    }
+    for marker, value in values.items():
+        template = template.replace(marker,value)
+    return template.splitlines()
+
+
+REPORTS += ['slice_chunks_original_complete_world_loaded', 'slice_chunks_original_complete_safe_loaded', 'slice_chunks_original_complete_witness_loaded', 'slice_chunks_original_canonical_world_loaded', 'slice_chunks_original_canonical_safe_loaded', 'slice_chunks_original_canonical_witness_loaded']
+
+def slice_chunks_original_certificate_lines(hints):
+    hint = hints['put_slice.isra.0']
+    _, address, length, _, text_offset, text_address, text_size, *_ = hint['placement']
+    if length != 837:
+        raise ValueError("unexpected put_slice size")
+    template = """theorem slice_chunks_original_complete_world_loaded (retained owned : BitVec 64 → Prop) (data : MachineData)
+    (bias : Nat) (stop : Int64) (bytes pending : ByteArray) (counter : UInt64) (initial : OutputWorld) (count : Nat)
+    (text : TextLoaded image @TEXT_OFFSET@ @TEXT_ADDRESS@ @TEXT_SIZE@ bias data.dmem)
+    (inputs : PutSliceChunkOriginalInputs retained owned data (Int64.ofNat (bias+@ADDRESS@)) stop bytes pending counter)
+    (separate : PutSliceSourceCountSeparate data (Int64.ofNat (bias+@ADDRESS@)) bytes)
+    (maps : ∀ value : Int, PutSliceAdviceMaps
+      (Mem.storeInt (Mem.storeInt (putSlicePrologueData data).dmem ((Int64.ofNat (bias+@ADDRESS@))+2119776).toBitVec 8 0)
+        ((Int64.ofNat (bias+@ADDRESS@))+2119552).toBitVec 8 value) (Int64.ofNat (bias+@ADDRESS@)) count)
+    (admission : ∀ current : MachineData, ∀ output : OutputWorld, ∀ offset : Nat,
+      offset∈[95,117,509,593,653] → ∃ input : Syscall.Input OutputWorld,
+        input.state=⟨current,(Int64.ofNat (bias+@ADDRESS@))+Int64.ofNat offset⟩ ∧ input.pending=output ∧ Admitted input) :
+    Eventually adviceMachine (ChunkOriginalSliceResult retained data (Int64.ofNat (bias+@ADDRESS@)) stop bytes pending initial)
+      ⟨⟨data,(Int64.ofNat (bias+@ADDRESS@))⟩,⟨initial,none⟩⟩ := by
+  have loaded := symbol_prefix_loaded image @NAME_INDEXES@ @PLACEMENT@ bias 837
+    data.dmem slice_placement text (by decide)
+  have code : BytesAt data.dmem (Int64.ofNat (bias+@ADDRESS@)).toBitVec readerPutSliceBytes := by
+    simpa only [Int64.toBitVec_ofNat',slice_code] using loaded
+  exact put_slice_chunks_original_complete_world retained owned data (Int64.ofNat (bias+@ADDRESS@)) stop bytes pending counter initial count
+    {inputs with code := code} separate maps admission
+
+theorem slice_chunks_original_complete_safe_loaded (retained owned : BitVec 64 → Prop) (data : MachineData)
+    (bias : Nat) (stop : Int64) (bytes pending : ByteArray) (counter : UInt64) (initial : OutputWorld) (count : Nat)
+    (text : TextLoaded image @TEXT_OFFSET@ @TEXT_ADDRESS@ @TEXT_SIZE@ bias data.dmem)
+    (inputs : PutSliceChunkOriginalInputs retained owned data (Int64.ofNat (bias+@ADDRESS@)) stop bytes pending counter)
+    (separate : PutSliceSourceCountSeparate data (Int64.ofNat (bias+@ADDRESS@)) bytes)
+    (maps : ∀ value : Int, PutSliceAdviceMaps
+      (Mem.storeInt (Mem.storeInt (putSlicePrologueData data).dmem ((Int64.ofNat (bias+@ADDRESS@))+2119776).toBitVec 8 0)
+        ((Int64.ofNat (bias+@ADDRESS@))+2119552).toBitVec 8 value) (Int64.ofNat (bias+@ADDRESS@)) count)
+    (admission : ∀ current : MachineData, ∀ output : OutputWorld, ∀ offset : Nat,
+      offset∈[95,117,509,593,653] → ∃ input : Syscall.Input OutputWorld,
+        input.state=⟨current,(Int64.ofNat (bias+@ADDRESS@))+Int64.ofNat offset⟩ ∧ input.pending=output ∧ Admitted input) :
+    ∀ steps, safePrefix adviceMachine (ChunkOriginalSliceResult retained data (Int64.ofNat (bias+@ADDRESS@)) stop bytes pending initial)
+      steps ⟨⟨data,(Int64.ofNat (bias+@ADDRESS@))⟩,⟨initial,none⟩⟩ := by
+  have loaded := symbol_prefix_loaded image @NAME_INDEXES@ @PLACEMENT@ bias 837
+    data.dmem slice_placement text (by decide)
+  have code : BytesAt data.dmem (Int64.ofNat (bias+@ADDRESS@)).toBitVec readerPutSliceBytes := by
+    simpa only [Int64.toBitVec_ofNat',slice_code] using loaded
+  exact put_slice_chunks_original_complete_safe retained owned data (Int64.ofNat (bias+@ADDRESS@)) stop bytes pending counter initial count
+    {inputs with code := code} separate maps admission
+
+theorem slice_chunks_original_complete_witness_loaded (retained owned : BitVec 64 → Prop) (data : MachineData)
+    (bias : Nat) (stop : Int64) (bytes pending : ByteArray) (counter : UInt64) (initial : OutputWorld) (count : Nat)
+    (text : TextLoaded image @TEXT_OFFSET@ @TEXT_ADDRESS@ @TEXT_SIZE@ bias data.dmem)
+    (inputs : PutSliceChunkOriginalInputs retained owned data (Int64.ofNat (bias+@ADDRESS@)) stop bytes pending counter)
+    (separate : PutSliceSourceCountSeparate data (Int64.ofNat (bias+@ADDRESS@)) bytes)
+    (maps : ∀ value : Int, PutSliceAdviceMaps
+      (Mem.storeInt (Mem.storeInt (putSlicePrologueData data).dmem ((Int64.ofNat (bias+@ADDRESS@))+2119776).toBitVec 8 0)
+        ((Int64.ofNat (bias+@ADDRESS@))+2119552).toBitVec 8 value) (Int64.ofNat (bias+@ADDRESS@)) count)
+    (admission : ∀ current : MachineData, ∀ output : OutputWorld, ∀ offset : Nat,
+      offset∈[95,117,509,593,653] → ∃ input : Syscall.Input OutputWorld,
+        input.state=⟨current,(Int64.ofNat (bias+@ADDRESS@))+Int64.ofNat offset⟩ ∧ input.pending=output ∧ Admitted input) :
+    ∃ final, ChunkOriginalSliceResult retained data (Int64.ofNat (bias+@ADDRESS@)) stop bytes pending initial final := by
+  have loaded := symbol_prefix_loaded image @NAME_INDEXES@ @PLACEMENT@ bias 837
+    data.dmem slice_placement text (by decide)
+  have code : BytesAt data.dmem (Int64.ofNat (bias+@ADDRESS@)).toBitVec readerPutSliceBytes := by
+    simpa only [Int64.toBitVec_ofNat',slice_code] using loaded
+  exact put_slice_chunks_original_complete_witness retained owned data (Int64.ofNat (bias+@ADDRESS@)) stop bytes pending counter initial count
+    {inputs with code := code} separate maps admission
+
+theorem slice_chunks_original_canonical_world_loaded (retained owned : BitVec 64 → Prop) (data : MachineData)
+    (stop : Int64) (bytes pending : ByteArray) (counter : UInt64) (initial : OutputWorld) (count : Nat)
+    (text : TextLoaded image @TEXT_OFFSET@ @TEXT_ADDRESS@ @TEXT_SIZE@ 0 data.dmem)
+    (inputs : PutSliceChunkOriginalInputs retained owned data (Int64.ofNat @ADDRESS@) stop bytes pending counter)
+    (separate : PutSliceSourceCountSeparate data (Int64.ofNat @ADDRESS@) bytes)
+    (maps : ∀ value : Int, PutSliceAdviceMaps
+      (Mem.storeInt (Mem.storeInt (putSlicePrologueData data).dmem ((Int64.ofNat @ADDRESS@)+2119776).toBitVec 8 0)
+        ((Int64.ofNat @ADDRESS@)+2119552).toBitVec 8 value) (Int64.ofNat @ADDRESS@) count)
+    (config : Config)
+    (mode : config.longMode=true ∧ config.cs64=true ∧ config.syscallEnabled=true ∧
+      config.userCPL=3 ∧ config.cetDisabled=true ∧ config.fredDisabled=true)
+    (target : config.lstar.toNat<2^47 ∨ 2^64-2^47≤config.lstar.toNat) :
+    Eventually adviceMachine (ChunkOriginalSliceResult retained data (Int64.ofNat @ADDRESS@) stop bytes pending initial)
+      ⟨⟨data,(Int64.ofNat @ADDRESS@)⟩,⟨initial,none⟩⟩ := by
+  have loaded := symbol_prefix_loaded image @NAME_INDEXES@ @PLACEMENT@ 0 837
+    data.dmem slice_placement text (by decide)
+  have code : BytesAt data.dmem (Int64.ofNat (0+@ADDRESS@)).toBitVec readerPutSliceBytes := by
+    simpa only [Int64.toBitVec_ofNat',slice_code] using loaded
+  exact put_slice_chunks_original_canonical_world retained owned data (Int64.ofNat @ADDRESS@) stop bytes pending counter initial count
+    {inputs with code := code} separate maps config mode (by decide) target
+
+theorem slice_chunks_original_canonical_safe_loaded (retained owned : BitVec 64 → Prop) (data : MachineData)
+    (stop : Int64) (bytes pending : ByteArray) (counter : UInt64) (initial : OutputWorld) (count : Nat)
+    (text : TextLoaded image @TEXT_OFFSET@ @TEXT_ADDRESS@ @TEXT_SIZE@ 0 data.dmem)
+    (inputs : PutSliceChunkOriginalInputs retained owned data (Int64.ofNat @ADDRESS@) stop bytes pending counter)
+    (separate : PutSliceSourceCountSeparate data (Int64.ofNat @ADDRESS@) bytes)
+    (maps : ∀ value : Int, PutSliceAdviceMaps
+      (Mem.storeInt (Mem.storeInt (putSlicePrologueData data).dmem ((Int64.ofNat @ADDRESS@)+2119776).toBitVec 8 0)
+        ((Int64.ofNat @ADDRESS@)+2119552).toBitVec 8 value) (Int64.ofNat @ADDRESS@) count)
+    (config : Config)
+    (mode : config.longMode=true ∧ config.cs64=true ∧ config.syscallEnabled=true ∧
+      config.userCPL=3 ∧ config.cetDisabled=true ∧ config.fredDisabled=true)
+    (target : config.lstar.toNat<2^47 ∨ 2^64-2^47≤config.lstar.toNat) :
+    ∀ steps, safePrefix adviceMachine (ChunkOriginalSliceResult retained data (Int64.ofNat @ADDRESS@) stop bytes pending initial)
+      steps ⟨⟨data,(Int64.ofNat @ADDRESS@)⟩,⟨initial,none⟩⟩ := by
+  have loaded := symbol_prefix_loaded image @NAME_INDEXES@ @PLACEMENT@ 0 837
+    data.dmem slice_placement text (by decide)
+  have code : BytesAt data.dmem (Int64.ofNat (0+@ADDRESS@)).toBitVec readerPutSliceBytes := by
+    simpa only [Int64.toBitVec_ofNat',slice_code] using loaded
+  exact put_slice_chunks_original_canonical_safe retained owned data (Int64.ofNat @ADDRESS@) stop bytes pending counter initial count
+    {inputs with code := code} separate maps config mode (by decide) target
+
+theorem slice_chunks_original_canonical_witness_loaded (retained owned : BitVec 64 → Prop) (data : MachineData)
+    (stop : Int64) (bytes pending : ByteArray) (counter : UInt64) (initial : OutputWorld) (count : Nat)
+    (text : TextLoaded image @TEXT_OFFSET@ @TEXT_ADDRESS@ @TEXT_SIZE@ 0 data.dmem)
+    (inputs : PutSliceChunkOriginalInputs retained owned data (Int64.ofNat @ADDRESS@) stop bytes pending counter)
+    (separate : PutSliceSourceCountSeparate data (Int64.ofNat @ADDRESS@) bytes)
+    (maps : ∀ value : Int, PutSliceAdviceMaps
+      (Mem.storeInt (Mem.storeInt (putSlicePrologueData data).dmem ((Int64.ofNat @ADDRESS@)+2119776).toBitVec 8 0)
+        ((Int64.ofNat @ADDRESS@)+2119552).toBitVec 8 value) (Int64.ofNat @ADDRESS@) count)
+    (config : Config)
+    (mode : config.longMode=true ∧ config.cs64=true ∧ config.syscallEnabled=true ∧
+      config.userCPL=3 ∧ config.cetDisabled=true ∧ config.fredDisabled=true)
+    (target : config.lstar.toNat<2^47 ∨ 2^64-2^47≤config.lstar.toNat) :
+    ∃ final, ChunkOriginalSliceResult retained data (Int64.ofNat @ADDRESS@) stop bytes pending initial final := by
+  have loaded := symbol_prefix_loaded image @NAME_INDEXES@ @PLACEMENT@ 0 837
+    data.dmem slice_placement text (by decide)
+  have code : BytesAt data.dmem (Int64.ofNat (0+@ADDRESS@)).toBitVec readerPutSliceBytes := by
+    simpa only [Int64.toBitVec_ofNat',slice_code] using loaded
+  exact put_slice_chunks_original_canonical_witness retained owned data (Int64.ofNat @ADDRESS@) stop bytes pending counter initial count
+    {inputs with code := code} separate maps config mode (by decide) target
+
+"""
+    values = {
+        '@PLACEMENT@': "⟨"+",".join(map(str,hint['placement']))+"⟩",
+        '@NAME_INDEXES@': str(list(b'put_slice.isra.0'))+f" {hint['symtab']} {hint['symbol']} {hint['load']}",
+        '@ADDRESS@': str(address),
+        '@TEXT_OFFSET@': str(text_offset),
+        '@TEXT_ADDRESS@': str(text_address),
+        '@TEXT_SIZE@': str(text_size),
+    }
+    for marker, value in values.items():
+        template = template.replace(marker,value)
+    return template.splitlines()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("elf", type=Path)
@@ -2420,6 +2716,8 @@ def main():
     lines += slice_buffered_certificate_lines(hints)
     lines += slice_large_certificate_lines(hints)
     lines += slice_advice_certificate_lines(hints)
+    lines += slice_maintained_positive_certificate_lines(hints)
+    lines += slice_chunks_original_certificate_lines(hints)
     lines += ["end Mochi.Machine.Mread.Artifact", ""]
     lines += ["#print axioms Mochi.Machine.Mread.Artifact." + name for name in REPORTS]
     args.output.write_text("\n".join(lines) + "\n")

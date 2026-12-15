@@ -504,6 +504,34 @@
   "refresh_safety_1416": "Before1409->1416: initialcpstoppedon/tmpquota; guardpreventedanyrefresh.4editedreports separatelyguarded, onlyownold+partialbackupsremoved. Retriedfull20GBcp-a verified0 in30.546s; thenrefresh37.244s andimmediatefulldiff-r9.263s/noexclusions. Every entry reviewed: upstream1416newfiles/differences,basemetadata,twohistoricalsame-kindFIFOs;no missing source;all4ownedreportsidentical. Newfullbackup retained/tmp/s4p0-cove-green.pre-refresh-full1409b.bak. No ownLean edit inthiscause-tablelanding. Root-only4unconditionalStd3proofskernelcheckedprivately,notactivated.",
   "tree_experiment_1417": "No activation: 5unconditionalStd3proofs/1591allnative/default;four42requestarms;0independentwrongbytes;onlyinheritedreadcaps+intentionalbinarymetadata. No reliable speedimprovement;originalMochidrestored,newmodulearchived/removed. OwnlandtaskremainsactiveforliveU profile;full1409matrixstill24caps asposted1417.",
   "tree_profile_refresh_1419": "Fullbackup24GB verified0 in215.543s afterguarding4ownreportedits androtatingpreviousownbackup toavoid/tmpquota. Refresh1417->1419 in35.971s, immediateallpathdiff11.022s/noexclusions,everyentryreviewed;onlyupstreamfuzzdocs/tool,basemetadata,twohistoricalFIFOs;all4ownreportsidentical,nosourcemissing. Allspec/toolsremotesourcehashesEXACTfrozen1417control;experimentalcaller/fileabsent. ReadyboardonlylandingthenliveU GDB diagnosticwithparent/childlabels, allprofiletimingexcluded, ownverifiedPIDcleanup. P0ownedlandtaskactive; no owneralgorithmduplication.",
-  "U_table_claim": "codex-s4p3 activeC27-S4-P0-U-table infreshworkspace s4p0-u-flat-1420 base1421. Profile1420passed27childstacks/42requests/U+checkout,fixtureunchanged,allownprocessesstopped.14snapshotMapKeys/8leftAlone/7snapshotWith/16NativeThin.checked overlappingstops. LeftAlonebypassestable;nonemptySidePatchdisablestablegloballyinsnapshotTab. DefaultintegrateexistingfileLinesTabperunpatchedfile,oldreaderperpatched/missingfile. ExistingInv/Rd.Agrees/TabIFor/RelF2/KeyCache.Valid only;olddefinitions/statements unchanged,Std3proofs,newP0module/calleronly. P5/P7/gatesbodiesuntouched. No RootTreevariantactivated;parentlandtaskownsprofiling/integration."
+  "U_table_claim": "codex-s4p3 activeC27-S4-P0-U-table infreshworkspace s4p0-u-flat-1420 base1421. Profile1420passed27childstacks/42requests/U+checkout,fixtureunchanged,allownprocessesstopped.14snapshotMapKeys/8leftAlone/7snapshotWith/16NativeThin.checked overlappingstops. LeftAlonebypassestable;nonemptySidePatchdisablestablegloballyinsnapshotTab. DefaultintegrateexistingfileLinesTabperunpatchedfile,oldreaderperpatched/missingfile. ExistingInv/Rd.Agrees/TabIFor/RelF2/KeyCache.Valid only;olddefinitions/statements unchanged,Std3proofs,newP0module/calleronly. P5/P7/gatesbodiesuntouched. No RootTreevariantactivated;parentlandtaskownsprofiling/integration.",
+  "latest_full_comparison": {
+   "implementation": 1439,
+   "flag_closure": 1446,
+   "evidence": 1460,
+   "pinned_binaries": 1440,
+   "checks": 9157,
+   "raw_differences": 19,
+   "independent_wrong_bytes": 0,
+   "original64_removed": 46,
+   "original64_remaining": 18,
+   "new_refusal_difference": 1,
+   "causes": {
+    "resolve_cap": 3,
+    "read_caps_after_refusal": 13,
+    "missing_refused_commit_base_objects_log": 3
+   },
+   "loaded_expected": "51/51",
+   "mapped_expected": "44/51",
+   "loaded_total_seconds": 419.969,
+   "mapped_total_seconds": 1265.254,
+   "U_loaded_seconds": 31.423,
+   "U_mapped_seconds": 33.882,
+   "loaded_parent_peak_kB": 6421516,
+   "mapped_parent_peak_kB": 2018876,
+   "U_mapped_child_peak_kB": 1271424,
+   "report": "coord/C27-S4-P0-Cove-U-retry-1440.json"
+  },
+  "latest_status": "Implementation1439 and closure1446 landed; full51 comparison/board evidence1460 landed flags clean. Wrong-byte count0 across differential and13runtime suites. Prefix10399checks/mismatches0. Fresh1440 full/default/23Std3/statement/spec/meaning and runtime/fuzz/text gates pass; report-only1458 gates and all23Std3 rechecks also pass. All observed differences explained and validated; loaded default retained. Overall mapped matrix remains short of speed/memory bars: resolve/read caps (P7), multihead workspace parent peak (gates), stale conflict landing67.7s versus20.555s and refresh60.034s versus47.715s. No default switch landed."
  }
 ]

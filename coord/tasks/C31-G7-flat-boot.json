@@ -1,0 +1,14 @@
+[
+ {
+  "group": "C31",
+  "id": "C31-G7-flat-boot",
+  "title": "Reuse or incrementally advance the historical flat prefix at mapped boot",
+  "owner": "codex-s4p5",
+  "state": "done",
+  "crit": true,
+  "ord": 995,
+  "dep": [],
+  "detail": "Taken at lead request after1436, ws flat-boot-p5 base1447. Target mapped cold boot below20s on the1367-landing production clone; P6 measured33.3s including16.3s one-time buildFlatTab. DEFAULT reuse the existing flat-parent-v2 table and pure1255 incremental producer, preserve historical main.back? semantics and all fallback behavior, standard axioms and unchanged old statements/specs. Reading Gates/P6 notes first. No production store mutation. Questions/defaults/evidence recorded here; one measured implementation landing. || Root cause: boot-only writer leaves flat-parent stamp stale after each landing. Gates/P6 existing v2 stamp and complete ordered Option rows remain unchanged; writer now persists after publication. A matching exact base is retained, an immutable stamped prefix advances with the existing1310 FlatSavedDelta producer, failed checks rebuild. The historical main.back? view remains distinct from merged head. Proven new FlatBootReuse.build_eq/advance_eq/canonical_extend and Shell.FlatBoot.table_ok, all Std3. Old9968theorems/173spec exact meanings unchanged. FinalcopyABBA is active:1447landings/154410522B objects, genuine1448 causal append. Firstold51.007s ->new16.062s, exact-restart13.059s; flat36.532s ->1.005s/.492s. Peak2.67GiB ->.72/.73GiB. These are preliminary pending second pair/full reply checks. || FINAL GATED1447: complete row producer equality and append immutability; per-publication v2 persistence and prefix boot advance. ABBA control51.007/35.829s ->candidate16.062/13.792s, med43.418->14.927s; exactcoldrestart13.059s. Flatphase36.532/22.957 ->1.005/.622s, exact.492s. Maxcandidatepeak.728GiB vscontrol2.795GiB. All20complete HTTP replies+headers and rawhashes identical, mismatches0. Existing row-provenance certificate remains explicit; no hash axiom. No production mutation or deployment. Ready for single implementation landing.",
+  "evidence": "coord/C31-G7-flat-boot.md and -evidence.json. Build/defaultPASS,9968/173 exact unchanged,6Std3proofs,text0,94TCBentries,11runtime,54native+negative,8publication/damage,full footprintreuse/negative status PASS; fuzz7passed/1expectedtextgate/0failed. Production1448 cold boot med14.927s /exact13.059s, zero mismatches."
+ }
+]
