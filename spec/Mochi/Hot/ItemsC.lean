@@ -287,6 +287,44 @@ theorem resolvedByRFiltered_eq (src : Repo.Src) (fo : Option (List (Nat × List 
   funext src fo S M c wit reach
   exact (resolvedByRFiltered_eq src fo S M c wit reach).symm
 
+/-! ## The resolver search, cheap test first (C27-S4-P0-mapped-refresh)
+
+`resolvedByRFiltered` keeps `main` as a set, but it asks the **expensive**
+question first: for every candidate `r` in the store it runs
+`wit.all (ps.all (rereadBQ src fo r.reads))` -- one scan of `r`'s reads per
+witness path -- and only then the reachability tests, which are two lookups.
+Traced on a production clone frozen at 1421 (1,421 landings, 225 flagged), one
+mapped `mochi refresh` entered that `List.all` **157,187 times for 204.6 s of a
+226.8 s request**: 94% of it, and almost all of it on candidates the
+reachability test would have rejected at once.
+
+`resolvedByRCheap` asks them in the other order. The equality is the same
+Boolean reasoning `resolvedByRFiltered_eq` already uses -- `List.all` splits
+over a conjunction, and `&&` is commutative and associative -- so nothing about
+what a resolver is changes, only when the dear question is asked. -/
+def resolvedByRCheap (src : Repo.Src) (fo : Option (List (Nat × List String))) (S : List (Change R))
+    (M : List ChangeId) (c : Change R) (wit : List (ChangeId × List Path))
+    (reach : ChangeId → ChangeId → Bool) : Option ChangeId :=
+  let main := Std.HashSet.ofList M
+  (S.find? fun r => main.contains r.id &&
+    (let q := reach r.id
+     q c.id && (wit.all fun (j, _) => q j) &&
+       (wit.all fun (_, ps) => ps.all (rereadBQ src fo r.reads)))).map (·.id)
+
+/-- **The same resolver, for any store, witnesses and reachability.** -/
+theorem resolvedByRCheap_eq (src : Repo.Src) (fo : Option (List (Nat × List String)))
+    (S : List (Change R)) (M : List ChangeId) (c : Change R) (wit : List (ChangeId × List Path))
+    (reach : ChangeId → ChangeId → Bool) :
+    resolvedByRCheap src fo S M c wit reach = resolvedByRFiltered src fo S M c wit reach := by
+  simp only [resolvedByRCheap, resolvedByRFiltered]
+  congr 2
+  funext r
+  simp only [Bool.and_assoc, Bool.and_comm, Bool.and_left_comm]
+
+@[csimp] theorem resolvedByRFiltered_eq_cheap : @resolvedByRFiltered = @resolvedByRCheap := by
+  funext src fo S M c wit reach
+  exact (resolvedByRCheap_eq src fo S M c wit reach).symm
+
 /-- `landingItemOnD` with the live files and reachability given (`landingItemOnQ_eq`). -/
 def landingItemOnQ (src : Repo.Src) (fo : Option (List (Nat × List String))) (cf : List (Nat × List String))
     (dr : List (Nat × List ChangeId)) (S : List (Change R)) (M : List ChangeId)

@@ -455,7 +455,7 @@ Quot.sound]` with no `sorryAx`.
 | `wsNew` | ✔ | ✔ `refusal_has_no_effect` (1462) | schema only | n/a | n/a | n/a | ✔ `--base N` only | n/a | n/a | ✔ |
 | `wsRm` | ✔ | ✔ `refusal_has_no_effect` | schema only | n/a | n/a | n/a | n/a | n/a | n/a | ✔ |
 | `land` | ✔ | **excluded** `refusalUnproved` | ✔ effect half `land_commits_on_success` | n/a | ✔ `land_lands_edits_core` | n/a | n/a | n/a | n/a | ✔ |
-| `resolve` | ✔ | ✔ at the guard `ResolveRefusal.resolve_refusal_has_no_effect`; **excluded** for the reference planner | schema only | ✔ `resolve_keeps_decided_core` | n/a | n/a | n/a | n/a | n/a | ✔ |
+| `resolve` | ✔ | ✔ at the guard `ResolveRefusal.resolve_refusal_has_no_effect`; **excluded** for the reference planner | ✔ refusal half `ResolveRefusal.resolve_refusal_claims_nothing`; success half blocked on the field | ✔ `resolve_keeps_decided_core` | n/a | n/a | n/a | n/a | n/a | ✔ |
 | `conflicts` | ✔ | ✔ via `reads_have_no_effect` | schema only | n/a | n/a | n/a | n/a | n/a | ✔ | ✔ |
 | `obligations` | ✔ | ✔ via `reads_have_no_effect` | schema only | n/a | n/a | n/a | n/a | n/a | ✔ | ✔ |
 | `status` | ✔ | ✔ via `reads_have_no_effect` | schema only | n/a | n/a | n/a | n/a | n/a | ✔ | ✔ |
@@ -480,12 +480,14 @@ Quot.sound]` with no `sorryAx`.
   `refusalUnproved` -- believed
   true, and the fact it was waiting for IS now proved (`landStore_refusal_no_appends`, 1472);
   what is left is the command-level assembly over `landChecked`/`landWith`/`retryActs`.
-* **B** is the only column with no ✔ for any command: the schema (`Claim`, `claimOf` derived
-  from the effect) is landed and `land`'s effect half is proved, but **no reply carries a
-  `committed` field yet**, so the reply/effect join is not closed for anything. The field
-  cannot go in through the `xj` hook (53 sites, 20 files, several inside existing theorem
-  statements); the four reply builders must gain it in one landing. "schema only" is the
-  honest cell, not a partial ✔.
+* **B** is the thinnest column. The schema (`Claim`, `claimOf` derived from the effect) is
+  landed and `land`'s effect half is proved, but **no SUCCESS reply carries a `committed`
+  field**, and the field cannot go in through the `xj` hook (53 sites, 20 files, several
+  inside existing theorem statements) -- the four reply builders must gain it in one landing.
+  The exception is `resolve`'s refusal: those replies have carried `committed: false` since
+  1176, so that half needed no new field at all, only the observation that `claimOf` -- which
+  reads the action list -- agrees with what the reply says. That is the reply/effect join the
+  audit asked for, on one path. Everywhere else "schema only" is the honest cell.
 * **C1/C2** are at the shared core over the command's own `doSnapshot`
   (`Impl/Fast/LandResolveKeeps.lean`), one step inside `runAOn`. C1 carries its `covered`
   precondition and pairs with `ResolveNoLoss.resolve_refuses_uncovered` (1377).

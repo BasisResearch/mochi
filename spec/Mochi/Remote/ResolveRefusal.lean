@@ -51,6 +51,32 @@ theorem resolve_refusal_has_no_effect (ids : List String) (ws it : String)
     refine noEffect_of_replyOnly ?_
     cases j <;> simp [replyOnly, outJ]
 
+/-- **B, for `resolve`'s refusal.** The reply SAYS `committed: false`, and the claim
+computed from the effect says the same thing: nothing appended, nothing written, nothing
+removed. That is the reply/effect join the audit asked for, on this path.
+
+B has no ✔ anywhere else in the coverage table because no SUCCESS reply carries a
+`committed` field yet, and the field cannot go in through the `xj` hook. The refusal
+replies have carried one since 1176, so this half needs no new field and no new policy --
+only the observation that `claimOf`, which reads the action list, agrees with it. -/
+theorem resolve_refusal_claims_nothing (ids : List String) (ws it : String)
+    (rd : List (List String)) (j : Bool) (p : Plan) (batch : Crash.Batch)
+    (acts : List Action) (hb : p.batch = some batch) (hp : p.reply = .acts acts)
+    (n : Nat) (hx : ResolveAtomic.exitCode acts = some n) (hr : refusalCode n = true) :
+    (ResolveAtomic.guard (.resolve ids ws it rd j) p).reply =
+        .acts [(if j then outJ (.obj [("ok", .bool false), ("error", .str (ResolveAtomic.message ws)),
+          ("committed", .bool false), ("exit", .num n)]) else .err (ResolveAtomic.message ws)),
+          .exit n]
+      ∧ claimOf (replyActs (ResolveAtomic.guard (.resolve ids ws it rd j) p))
+          = ⟨false, [], []⟩ := by
+  have hf : ResolveAtomic.failed p = true := failed_of_refusalCode hp hx hr
+  constructor
+  · simp only [ResolveAtomic.guard, hb, hf, ↓reduceIte, ResolveAtomic.refusal, hp, hx,
+      Option.getD_some]
+  · simp only [ResolveAtomic.guard, hb, hf, ↓reduceIte, ResolveAtomic.refusal, replyActs]
+    cases j <;> simp [claimOf, appendsOf, writesOf, rmtreesOf, outJ]
+
 #print axioms failed_of_refusalCode
 #print axioms resolve_refusal_has_no_effect
+#print axioms resolve_refusal_claims_nothing
 end Mochi.Remote.ResolveRefusal

@@ -963,3 +963,71 @@ exactly as far as its own effect reaches.
 With that, 8 seeds of the projects arm reach `project2_land: 11`, `project2_clone: 6`,
 `project2_cross_remote: 4`, `project2_show/log/conflicts`, and the only failure left is
 C27-R-cross-project-land itself.
+
+## 14. The Cove arm, and the daemon it killed in its first run
+
+`mochifuzz.py --cove --p2-seed <store>` drives the **full workflow against the second
+project**: rounds of 2–4 workspaces created, edited (half the rounds colliding on one
+path), landed **at the same instant from separate processes**, then each refreshed —
+which is what the notes tell an agent to do. With `--p2-seed
+.worker/c27-fuzz/cove/store256` the second project **is the imported Cove**: 123 changes,
+1,295 files, the 184-byte name, the symlink-turned-file, the deep kitty tree.
+
+Its first run found this, and a standalone fixture reproduces it:
+
+```
+$ tools/fuzz/regress/cove_concurrent_land_ooms.sh
+a1: error: the remote refused or could not be reached (curl: (52) Empty reply from server)
+a2: error: the remote refused or could not be reached (curl: (52) Empty reply from server)
+daemon after the two landings: api=000
+the store still loads
+REPRODUCED: two concurrent landings killed the daemon; it is no longer serving
+```
+
+The kill is the kernel's, from the user journal:
+
+```
+coveoom-NNN.scope: The kernel OOM killer killed some processes in this unit.
+coveoom-NNN.scope: Failed with result 'oom-kill'.  …  4G memory peak.
+```
+
+**The arithmetic, from mochid's own ready line on this store:**
+
+```
+planning in children, pool 1 (sized: 24 cpus, 4096 MB from cgroup memory.max,
+parent 711 MB, 80% of it for planning, 3222 MB per child)
+```
+
+The child's budget is 80% of the **whole cgroup** and does not subtract the parent's own
+resident footprint, which is ~800 MB here once two workspaces are checked out:
+800 + 3,222 = 4,022 MB against a 4,096 MB cap. So the cgroup reaches its limit and the
+**kernel kills the daemon**, rather than the planner refusing the work. The same
+arithmetic holds at any `memory.max`, so a bigger cap postpones it rather than removing
+it.
+
+This is **not** the memory cap P2 owns: the lead's 21-file Cove land was *refused* at the
+cap, which is the planner declining work. This is the service dying, and with it every
+other agent on that project. No bytes are lost — the store survives and loads.
+
+On the board as **C27-R-cove-concurrent-oom** (crit, `state: decide`), with the fixture
+in the gate's allowlist; it skips cleanly when the seed store is absent, since the
+imported Cove store is not in the repository.
+
+**The measurement I left open, now done: concurrency is what makes it fatal.** A single
+landing on this store is **not** OOM-killed — it ran the full fifteen-minute window and
+was stopped by my own timeout, and the only oom-kill in that window belonged to the
+regression script's unit (`coveoom-*`), not the single-landing one (`coveconc-*`). One
+planning child plus the parent stays inside the cap; two do not, and the pair dies in
+26 s. What is **not** measured is whether a single landing ever *completes*: it neither
+finished nor was killed in fifteen minutes. That is a question about landing cost on a
+1,295-file workspace and belongs with the memory and time work P2 owns, not with this
+item.
+
+## K, the big-store arm, on 1521
+
+`--seed-changes 120`, 24 seeds, 1,080 steps, **190 `land_ok`**, churn routes exercised:
+**0 failing**. That is the K-class verdict, with landings actually happening.
+
+`--seed-changes 400` (K2) is a ~15-minute-per-seed sweep and is still going; its one
+failure so far is a **harness** timeout, a land exceeding the 180 s subprocess limit on a
+loaded box, not a product failure. That limit wants raising for big-store sweeps.

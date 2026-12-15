@@ -100,8 +100,8 @@
    "U_ratio": 1.253,
    "report": "coord/C27-S4-P0-parent-U-full1501.json"
   },
-  "P6_current": "1501 fullquiet9157checks,mismatches0; every51request succeeds inbothmodes; all19oldcap/causal differences gone. Parentmemorystillblocked1447352kB: workspace-rm historicalcompactstatus peak1003892, pull-full278MB parenttransport buffers peak1447352. I own these2tailmemoryterms; P6clone differential independent. Loadeddefaultunchanged.",
-  "differences_remaining_single_line": "none (9157checks,mismatches0; all51requests eachmode succeed)",
+  "P6_current": "1538 full51 Cove:9157checks,mismatches0,all19oldcap/causal differences remainfixed. Parent2018876->1036456kB; notunder976562yet. U32.531s vsloaded31.275(1.04x). Pull291384879bytes0.181s,only2MBparentgrowth; historicalstatuschildworks. I continue resolve/publication plushead-check transport memory; P6clone differential staysindependent. Defaultloadedunchanged.",
+  "differences_remaining_single_line": "none (9157checks,mismatches0,all51requestseachmode succeed at1538)",
   "causes_current": {
    "resolve_cap": 0,
    "post_refusal_read_caps": 0,
@@ -111,6 +111,22 @@
   "tail_decision": "Default decision: retain existing1024-op block compression. NativeCove estimates:1024blocks28856kB vs256blocks26599kB; only2257kB gain, not a majorholder. Dense/op-word alternatives would defeat existingruncompression. Focus on coldhistorical basis graphs and278MB pull transport, with exactpacket/stream proofs; no originalspecdefinitions edited.",
   "tail_staged": "New2modules only: BasisPacket packet/ref/reader proofs and PullRanges exactstream/prefix/base proofs. MappedparentusesoneMBMmap.slice ranges; no newC/extern, loadeddefaultunchanged. Coldhistoricalbasischildusesexactreferences toanyexistingparentdictionary, unconditionalunpack_pack; boothead/appendedsnapshots retainoriginalframedreader, olderbootprefixusesexistingcompactkeyreader underoriginalInv/Rd.Agrees/cache.Valid. DiagnosticCovefinal16901 copy: warm/coldrm/fullpull/incremental/refusal succeeded,mismatches0,parent819352kB; exact291384879-bytefullpull matchesloadedSHA; diagnosticnotfulltimingclaim. Four suites+retry matrix and24boundarychecks finalgatesrunning; fullquiet51pair next.",
   "tail_head_integration": "Fresh head1532, originalMochid byte-identical to1513; own2newmodules/rootcalls/test only. Preserved main mapped RefreshResult hoist, Olean repoWritten memoryfix, new ResolveRetry/VerifiedProject/ExitsKnown and allTCBentries. Finalgates andfullquietcomparison onthishead.",
-  "tail_gates1532": "PASS:1662namespace/default build,13runtime,exactreuse/P7/table/snapshotU/flat/nativeU/refresh/negative cases,24pull HTTP/body comparisons.82taskequalities+bootstrap standardaxiomsonly;870oldMochi filesunchanged; statements/meaning exact,173Specdefsunchanged;text0/TCB/board. coord/C27-S4-P0-parent-U-tail-gates1532.json"
+  "tail_gates1532": "PASS:1662namespace/default build,13runtime,exactreuse/P7/table/snapshotU/flat/nativeU/refresh/negative cases,24pull HTTP/body comparisons.82taskequalities+bootstrap standardaxiomsonly;870oldMochi filesunchanged; statements/meaning exact,173Specdefsunchanged;text0/TCB/board. coord/C27-S4-P0-parent-U-tail-gates1532.json",
+  "full1538": {
+   "report": "coord/C27-S4-P0-parent-U-full1538.json",
+   "checks": 9157,
+   "mismatches": 0,
+   "mapped_parent_peak_kB": 1036456,
+   "loaded_parent_peak_kB": 6417056,
+   "budget_kB": 976562,
+   "U_loaded_s": 31.275,
+   "U_mapped_s": 32.531,
+   "U_ratio": 1.04,
+   "status": "not done:whole parent overbudget by59894kB"
+  },
+  "differences_original_single_line": "ALL FIXED in1501 and remainfixed1538: resolve/result;resolve/out;resolve/err;conflicts-resolved/result;conflicts-resolved/out;conflicts-resolved/err;pull-full/result;pull-full/out;headck/result;headck/out;headck-stream/result;headck-stream/out;histories-path/result;histories-path/out;file-at/result;file-at/out;fix/.mochi/base;store/objects;store/log",
+  "tail_land": 1538,
+  "next_memory_step": "Inspect repeated flat-prefix Nat lists from full child packets across publications; use exact dictionary references to preserve unchanged rows rather than decode fresh copies. New functions only,unconditional packet roundtrip,old statements/specdefinitions untouched. Need remeasure full51 under976562.",
+  "full1538_report_gate": "Fresh1549 board/report only; current native build,board/text0/TCB pass; mandatory fuzz8passed,2documented expected(C27-R-cross-project-land,C27-R-textgate-scope),0unexpected."
  }
 ]

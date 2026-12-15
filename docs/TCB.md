@@ -2836,7 +2836,7 @@ limit suffices for the buffered-slice paths. The direct proof uses the
 larger-request relation for both its success and failure cases.
 
 This extension adds 161 standard-axiom reports in 43 modules and three
-loaded ELF contracts. The reader gate requires 3286 library and 287
+loaded ELF contracts. The reader gate requires 3381 library and 293
 whole-ELF reports, retaining all 244 preceding theorem headers. The same
 837-byte quote checks 117 selected objdump ASTs, 367 slice branch changes,
 118 slice instruction/operand changes and six slice whole-ELF mutations.
@@ -2878,7 +2878,7 @@ hardware/System V assumptions remain explicit premises.
 
 This extension adds 94 standard-axiom library reports in 33 modules and
 nine loaded-ELF contracts, including the original function entry. The gate
-requires 3286 reader library and 287 reader ELF reports. The same 837-byte
+requires 3381 reader library and 293 reader ELF reports. The same 837-byte
 quote checks 133 selected objdump ASTs, 397 slice branch changes and 134
 slice instruction changes. It also rejects a changed advisory syscall
 opcode. All 22 whole-ELF mutation cases are required. The original 247 ELF
@@ -2922,7 +2922,7 @@ prefix and status 3.
 
 This extension adds 147 standard-axiom reports in 49 modules and six
 loaded-ELF completion, safety and witness contracts. The reader gate
-requires 3286 library and 287 ELF reports. All 256 preceding ELF theorem
+requires 3381 library and 293 ELF reports. All 256 preceding ELF theorem
 headers remain exact. The same 837-byte quote, 133 selected AST rows,
 397 slice branch negatives, 134 instruction negatives and 22 whole-ELF
 mutants remain required.
@@ -3467,7 +3467,7 @@ destination ownership/separation premises remain explicit. The encoding
 block admits an initial represented count through 65534.
 
 The additional 60 modules contribute 581 standard-axiom reports. The reader
-gate requires 3286 library reports and 287 whole-ELF reports. It checks every
+gate requires 3381 library reports and 293 whole-ELF reports. It checks every
 text instruction against objdump, rejects 274 branch alternatives, 109
 instruction replacements, four BT operand changes and ten changed ELFs.
 Header comparison covers the prior 268 ELF theorem statements. A finite
@@ -3502,7 +3502,7 @@ emitted stdout prefix. Stderr retains its initial contents. Completion, finite-p
 safety and inhabited final witnesses hold for the loaded ELF bytes.
 
 The addition supplies 18 modules, 44 standard-axiom reports and three loaded-ELF
-contracts. The gate requires 3,286 reader library reports and 287 reader ELF reports.
+contracts. The gate requires 3,381 reader library reports and 293 reader ELF reports.
 All 281 preceding ELF declarations are retained verbatim. Source/pending readability,
 ordinary writable output slots, ownership/separation, finite admitted kernel replies
 and hardware/System V/Linux fidelity are explicit premises. The complete streaming
@@ -3568,12 +3568,43 @@ exact stdout prefix of the same expected decoder output. Loaded-ELF completion,
 finite-prefix safety and inhabited final witnesses are proved.
 
 The addition supplies 16 modules, 45 standard-axiom reports and three loaded-ELF
-contracts. The gate requires 3,286 reader library reports and 287 reader ELF
+contracts. The gate requires 3,381 reader library reports and 293 reader ELF
 reports. All 284 preceding ELF declarations are retained verbatim. The source
 size is below 2^64. Source, code and save-word ownership/readability, ordinary
 writable output/count slots, the stored caller return address, finite admitted
 kernel replies and hardware/System V/Linux fidelity are explicit premises.
 Function entry and cache advice, escaped-span dispatch, the empty-source bypass,
+full commands, opaque FFI adequacy, deployed capture, inflate and Darwin remain
+pending. Captures remain local, and both C components remain in the TCB.
+
+## Complete native admitted Latin spans
+
+The original admitted Latin path from `put_text+62` now runs both source bounds,
+the touched-byte counter update, either threshold branch, the entire opened-table
+cache-advice loop, source setup, the empty-input bypass or full streaming body,
+and the actual caller POP/RET. Every represented pending size through 65,536,
+byte encoding, repeated flush and partial, zero or errno write reply is covered.
+Success output plus represented pending bytes equals the initial logical prefix
+followed by the unchanged `R2.Read.latin1` decoder. Status-three failures emit an
+exact expected-output prefix. Saved registers, vectors and selected caller RAM
+are framed. The touched counter finishes at most 262,143.
+
+The advice proof uses the existing physical opened-table representation at its
+exact shared global addresses. Empty tables and every represented descriptor
+are covered, including all admitted madvise successes and errors. Each rejected
+source bound reaches the actual damaged-table call and agrees with the old
+guarded text action. Completion, finite-prefix safety and inhabited final
+witnesses are proved for the admitted path, including its empty-source return.
+
+The addition supplies 41 modules, 95 standard-axiom reports and six loaded-ELF
+contracts. The gate requires 3,381 reader library reports and 293 reader ELF
+reports. All 287 preceding ELF declarations are retained verbatim. Premises give
+the exact readable represented source length, non-wrapping source extent,
+ordinary writable represented buffer/count/stack slots, selected byte ownership
+and separation, at most 24 readable mapping descriptors, stored caller saves
+and return, finite hardware-admitted kernel replies and hardware/System V/Linux
+fidelity. Both code premises in the loaded whole-span contracts derive from the
+ELF image. Packed and escaped entry, malformed-span diagnostic composition,
 full commands, opaque FFI adequacy, deployed capture, inflate and Darwin remain
 pending. Captures remain local, and both C components remain in the TCB.
 

@@ -16,6 +16,7 @@
   "accepted_by": "",
   "accepted_at": "",
   "evidence": "",
-  "ord": 2285
+  "ord": 2285,
+  "notes": "\n\ngates 2026-12-15: TAKEN OVER, the read-only-view piece only. The lead has moved\nthe read-only checkout of main's merged view -- `workspace new --view`, so\nmochi-statements, mochi-build-cache and mochi-lean-versions stop landing a merge\nchange on every run -- from itemsc to me, since itemsc is on file modes. It is\nnow **C31-G7-head-view**, with the exact statements for the lead to check before\nanything is proved. Nothing of this item's own scope (the checkpoint clone and\nits observational equivalence) is affected or claimed.\n"
  }
 ]

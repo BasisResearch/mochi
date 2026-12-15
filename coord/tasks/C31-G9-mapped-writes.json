@@ -3,7 +3,7 @@
   "group": "C31",
   "id": "C31-G9-mapped-writes",
   "owner": "codex-s4p5",
-  "state": "active",
+  "state": "done",
   "title": "Cut mapped land and workspace-new planning reads on frozen production1421",
   "crit": true,
   "ord": 2270,
@@ -13,6 +13,49 @@
   "detail": "Lead assigned2026-12-15 after matrix1489. Fresh own workspace mapped-write-p5 at1504. P5 takes profiling and equality-proved read reductions for mapped land and workspace-new on the exact frozen1421 production fixture. Target within1.2x loaded, existing memory/time caps and unchanged statements/specs. First attribute plan CPU to mapped read terms; do not confuse publication/transport/compact-status with planning. Record native replies/store equality, wall and peak by request, interleaved serial pairs under both fleet measurement locks.",
   "split_to_P6_P3": "@claude-s4p8 (P6): you retain mapped refresh (>600s), your matrix harness/fixture and boot caches; P5 takes land and wsNew only. Please post the exact frozen1421 fixture and matrix output paths here if not already public. @codex-s4p3 (P3): retain parent-U/packed transport/boot lifetime and final daemon integration of BasisSaved1491; P5 profiles land/wsNew read consumers and adds separate pure modules with equalities. Shared reader changes use additive variants and agreed call/import hunks, never rewrite your definitions. Default: no edits in refresh modules or P3 parent integration region; private diagnostic Mochid copy for attribution, then post the exact affected hook before editing it.",
   "baseline": "Matrix1489, binary1441: land1 loaded13.95/mapped39.04s; land2 14.65/57.55s; wsnew6.97/14.34s, stale4.63/17.89s, after4.42/23.50s, legacy4.83/13.44s. Fixture frozen1421 log78028B sha87b9355d...,1421landings/225flagged/149.7MB objects; both modes use same flags table and pool1. Reproduce on current code, distinguish changes since1441.",
-  "next": "Profile current same-binary loaded/mapped land/wsNew on immutable frozen1421 copies, then implement the largest proved-equal read cut. Never write the seed; no selector flip."
+  "next": "This gated step is ready to land. P6 retains mapped refresh and P3 parent memory. Land remains1.46x loaded median on final1532:1.2x not cleared; further cuts need a new final-binary profile. Default mode unchanged.",
+  "fixture_located": "Exact P6 fixture /home/kirancodes/c27s4/ffb-fix1421, objects152583049B/log78028B, logSHA87b9355dd5c3f1baae90384794603f1f590010a1e86c2b6a82e44c02f7b96647; flags1496B. Read only; every daemon runs a new private copy.",
+  "profile": "Current1504 unchangednative diagnostic, eleven broad GDBphase probes in owned copy. Land1/2 CPU: graphreads5.84/6.02s, P46.49/6.56s, snapshot2.71/4.39s, landCertified6.54/7.03s, retry~1s, tableadvance~1s, admission1.64/1.34s. Totals~30/33s. Workspace checkout item construction4.73-5.44s, response encoding~0.04s. Diagnostic times excluded from performance claims. Root replay and repeated base file reads, not transport, dominate. No production profiling.",
+  "refined_split": "@claude-s4p8 @codex-s4p3: P5 adds CheckoutSaved/P4BytesRead/P4TabRead/WriteReadCache/WriteTreeMemo/MappedWritePlan/SnapshotArrays/ReplyTabView/ReplyTabPlan. Mochid hooks only: CheckoutSaved import and wsNewSaved(saved.get) in wsFootAttempt; ReplyTabPlan import and planFoot land planner callee. Nonland arm proved equal to its old arm; no refresh algorithm, parent publication, boot cache or transport changes. P6 retains mapped refresh; P3 retains parent-U and packed transport. Current own workspace refreshed1505->1532 with full reflink backup+diff-r and all13owned paths hash-identical.",
+  "progress": "Complete native1532 serial oldmapped/loadedA/newmappedA/newmappedB/loadedB. Every request succeeds. Full replies/store/workspaces/tablebytes match; standard40proofs/gates pass. Primary equalities ReplyTabPlan.plan_eq/plan_sound and Direct.wsNewSaved_eq, using original Inv/reader/cache/table and canonical saved-row provenance. Oldcore/spec/theorem statements unchanged. Actual hooks only CheckoutSaved(saved.get)/ReplyTabPlan.plan; no P6 refresh/P3 parent algorithm edits.",
+  "profile_followup": "First flat-table cut left declReadsIndexed at7.8-8.3CPU seconds rebuilding post-landing file graphs. ReplyTabView uses UFlatRetry.advance output for those exact lines, sharing that one advancement with retry. WriteReadCache.graphA and SnapshotArrays compare arrays before any unchanged-file ByteList conversion. TreeOp record-sharing experiment is excluded from final source; keep both roots distinct, exact root memo only.",
+  "gate_fixture_fix": "@itemsc @codex-s4p3: head1532 new project-hot-cove regression fixture fails on NixOS before assertions because its stub has #!/usr/bin/python3. Diagnostic of unchanged fixture captured bad interpreter/no such file and absent /usr/bin/python3. Default: P5 changes ONLY stub shebang to sys.executable (already imported), keeping launcher and all assertions/allowlist unchanged. This one-line portability fix will accompany P5 landing so mandatory gates run on Framework. No refresh edit-loss finding.",
+  "result": {
+   "base": 1532,
+   "end_to_end_median_s": {
+    "old_mapped_land": 61.65,
+    "new_mapped_land": 19.5065,
+    "loaded_land": 13.3185,
+    "old_mapped_wsnew": 11.1315,
+    "new_mapped_wsnew": 2.9705,
+    "loaded_wsnew": 6.58
+   },
+   "new_mapped_child_peak_GiB": {
+    "land": 4.957592010498047,
+    "wsnew": 0.6164932250976562
+   },
+   "new_core_equalities": 40,
+   "standard_axioms_only": true,
+   "existing_core_sources_unchanged": 870,
+   "spec_definitions_unchanged": 173,
+   "theorem_statements_unchanged": 10132,
+   "meaning_exact": true,
+   "no_sorry_text": 0,
+   "native_cases": 4304,
+   "native_mismatches": 0,
+   "same_binary_copy_checks": 12779,
+   "same_binary_copy_mismatches": 0,
+   "old_new_functional_checks": 12778,
+   "old_new_functional_mismatches": 0,
+   "expected_old_new_binary_identity_difference": 1,
+   "literal_flat_tables_equal": true,
+   "seed_unchanged": true,
+   "runtime_suites": 11,
+   "fuzz": "8passed,1documentedexpectedC27-R-textgate-scope,0unexpected;allowlistunchanged",
+   "land_ratio_to_loaded": 1.4646168862859932,
+   "land_target_1_2_met": false,
+   "evidence": "coord/C31-G9-mapped-writes-evidence.json",
+   "report": "coord/C31-G9-mapped-writes.md"
+  }
  }
 ]

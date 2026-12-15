@@ -283,6 +283,7 @@ class World:
         self.port2 = 0
         self.url2 = ""
         self.daemon2: subprocess.Popen | None = None
+        self.p2_changes = 0
         self.daemon: subprocess.Popen | None = None
         self.daemon_pid: int | None = None
         self.acked: dict[int, str] = {}          # change id -> what acknowledged it
@@ -349,7 +350,30 @@ class World:
             self.users.append(u)
 
     def build_project2(self):
-        """The second project's store and daemon. Its only content is marked."""
+        """The second project's store and daemon.
+
+        With --p2-seed it is a copy of a real store -- the imported Cove project, 123
+        changes and 1,295 files including a 184-byte name, a symlink-turned-file and a
+        deep kitty tree -- so the workload runs against the content Kiran's work
+        actually lands on. Otherwise it is a small marked fixture."""
+        seed = getattr(self.cfg, "p2_seed", None)
+        if seed:
+            src = Path(seed) / ".mochi"
+            if not src.is_dir():
+                raise RuntimeError(f"--p2-seed {seed} has no .mochi")
+            self.server2.mkdir(parents=True, exist_ok=True)
+            subprocess.run(["cp", "-a", "--reflink=auto", str(src),
+                            str(self.server2 / ".mochi")], check=True)
+            for junk in ("remote", "remote.disabled", "lock"):
+                j = self.server2 / ".mochi" / junk
+                if j.exists():
+                    j.unlink()
+            r = self.sh.run("p2-seeded-log", [self.mochi, "log", "-n", LOG_ALL],
+                            self.server2)
+            self._must(r, f"the seeded project-two store does not load ({seed})")
+            self.p2_changes = len([x for x in r.out.splitlines() if x.strip()])
+            self.start_daemon2()
+            return
         (self.server2 / "src").mkdir(parents=True, exist_ok=True)
         (self.server2 / "src" / "p2only.txt").write_bytes(P2_MARK + b"\n")
         (self.server2 / "src" / "shared-name.txt").write_bytes(
@@ -360,6 +384,9 @@ class World:
                         self.server2)
         self._must(r, "project 2 seed")
         shutil.rmtree(self.server2 / "src")
+        self.start_daemon2()
+
+    def start_daemon2(self):
         self.port2 = free_port()
         self.url2 = f"http://127.0.0.1:{self.port2}"
         log = open(self.logs / "mochid2.log", "ab")
@@ -644,6 +671,36 @@ def check_acked_durable(w: World, mains_log: "Res | None" = None):
                         {"log": r.out[-6000:], "acked": {str(k): v for k, v in w.acked.items()}})
 
 
+# Paths the imported Cove store really has, so the rounds edit real files; the fallback
+# fixture has p2only.txt, which is why it is first.
+COVE_PATHS = ["p2only.txt", "README.md", "build-terminfo", "kitty/main.py",
+              "docs/index.rst", "setup.py", "cove/cove.py"]
+
+
+def p2_homes(w: World, tokens: set[str]) -> set[str]:
+    """Where project two's bytes may legitimately be: its main, any of its
+    workspaces, its conflict sides, its dropped-edit queue, or a landed change in
+    its store. The same five places P3 allows for project one."""
+    found: set[str] = set()
+    blob = (w.server2 / ".mochi" / "objects").read_bytes()
+    for t in tokens:
+        if t.encode() in blob:
+            found.add(t)
+    for u in w.users:
+        root = u.dir / "p2" / "ws"
+        if root.is_dir():
+            for f in root.rglob("*"):
+                if f.is_file():
+                    try:
+                        b = f.read_bytes()
+                    except OSError:
+                        continue
+                    for t in tokens:
+                        if t.encode() in b:
+                            found.add(t)
+    return found
+
+
 def check_project_isolation(w: World, touched_p2: bool, before2: dict[str, bytes]):
     """P7: nothing done to one project reaches the other project's store.
 
@@ -853,7 +910,8 @@ def check_ws_new_reply(w: World, u: User, ws: str, r: Res):
 class Gen:
     def __init__(self, rng: random.Random, faults: bool, diskfull: bool = False,
                  obligations: bool = False, churn: bool = False,
-                 projects: bool = False, diffsizes: bool = False):
+                 projects: bool = False, diffsizes: bool = False,
+                 cove: bool = False):
         self.rng = rng
         self.faults = faults
         self.diskfull = diskfull
@@ -861,6 +919,7 @@ class Gen:
         self.churn = churn
         self.projects = projects
         self.diffsizes = diffsizes
+        self.cove = cove
         self.ctr = 0
 
     def tok(self, u: str, step: int) -> str:
@@ -897,6 +956,9 @@ class Gen:
             # memory cap (P2 owns that bug); this walks 1..50 files so the next
             # size-dependent failure shows up with its size attached.
             ("big_land", (18.0 if self.diffsizes else 2.0) if wss else 0.0),
+            # The second project driven as a project, not as a side errand: rounds of
+            # 2-4 concurrent landings from separate workspaces, each refreshed after.
+            ("cove_round", 30.0 if self.cove else 0.0),
             ("sorry_edit", 4.0 if (wss and self.obligations) else 0.0),
             # The family both refresh byte-loss findings came from: main removing a
             # path and putting a NEW file at it, under a workspace holding an unlanded
@@ -982,6 +1044,11 @@ class Gen:
             op["ws"] = rng.choice(wss)
             op["n"] = rng.choice([1, 2, 3, 5, 8, 13, 21, 34, 50])
             op["lines"] = rng.choice([1, 20, 200])
+            op["token"] = self.tok(u.name, w.step)
+        elif kind == "cove_round":
+            op["n"] = rng.randint(2, 4)
+            op["paths"] = [rng.choice(COVE_PATHS) for _ in range(op["n"])]
+            op["same"] = rng.random() < 0.5      # half the rounds collide on one path
             op["token"] = self.tok(u.name, w.step)
         elif kind == "project2":
             op["what"] = rng.choice(["ws_new", "land", "log", "conflicts", "show",
@@ -1631,6 +1698,72 @@ def do_op(w: World, op: dict) -> list[Res]:
                                    f"each) was refused, exit {r.rc}: "
                                    f"{r.text.strip()[:160]}")
 
+    elif kind == "cove_round":
+        # Make sure n workspaces exist in project two, one per user where possible.
+        want = op["n"]
+        crew: list[tuple[User, str]] = []
+        for i in range(want):
+            who = w.users[(op["user"] + i) % len(w.users)]
+            d2 = who.dir / "p2"
+            d2.mkdir(parents=True, exist_ok=True)
+            wsn = f"c{who.idx + 1}s{w.step}i{i}"
+            r = w.sh.run(f"cove-wsnew-{i}", [M, "workspace", "new", wsn, "--base",
+                                             "head", "--remote", w.url2], d2,
+                         timeout=600)
+            out.append(r)
+            if r.rc == 0:
+                who.p2_workspaces.append(wsn)
+                crew.append((who, wsn))
+        if crew:
+            # each edits a path; half the rounds put them all on the SAME path
+            tokens: set[str] = set()
+            for i, (who, wsn) in enumerate(crew):
+                path = op["paths"][0] if op["same"] else op["paths"][i % len(op["paths"])]
+                f = who.dir / "p2" / "ws" / wsn / path
+                if not f.parent.is_dir():
+                    f = who.dir / "p2" / "ws" / wsn / "p2only.txt"
+                    f.parent.mkdir(parents=True, exist_ok=True)
+                tok = f"{op['token']}-{i}"
+                tokens.add(tok)
+                with open(f, "ab") as fh:
+                    fh.write(tok.encode() + b"\n")
+                (who.dir / "p2" / "ws" / wsn / ".mochi" / "reads").write_text(path + "\n")
+            # land them at the same moment, from separate processes
+            procs = []
+            for who, wsn in crew:
+                argv = [M, "land", "--agent", who.name, "--intent",
+                        f"fuzz cove round step {w.step}", wsn, "--remote", w.url2]
+                procs.append((who, wsn, subprocess.Popen(
+                    _scoped(argv, None, None), cwd=str(who.dir / "p2"),
+                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=w.sh.env)))
+            for who, wsn, pr in procs:
+                o_, e_ = pr.communicate(timeout=900)
+                r = Res(f"cove-land-{who.name}-{wsn}", [], str(who.dir / "p2"),
+                        pr.returncode, dec(o_ or b""), dec(e_ or b""), 0.0)
+                w.sh.tail.append(r)
+                out.append(r)
+                w.bump("cove_land_" + ("ok" if r.rc in APPLIED else f"exit_{r.rc}"))
+            # then refresh each, which is what the notes tell an agent to do
+            for who, wsn in crew:
+                r = w.sh.run(f"cove-refresh-{wsn}", [M, "refresh", wsn, "--remote",
+                                                     w.url2], who.dir / "p2",
+                             timeout=600)
+                out.append(r)
+                w.bump("cove_refresh_" + ("ok" if r.rc == EXIT_OK
+                                          else f"exit_{r.rc}"))
+            # no byte a workspace submitted to project two may be in none of its homes
+            missing = tokens - p2_homes(w, tokens)
+            if missing:
+                raise Violation(
+                    "P3-no-lost-bytes",
+                    f"{len(missing)} token(s) submitted to project two "
+                    f"({op['n']} concurrent landings on "
+                    f"{'one path' if op['same'] else 'separate paths'}) are in no "
+                    f"project-two file, workspace or landed change: "
+                    f"{sorted(missing)[:3]}",
+                    {"round": op})
+            w.bump(f"cove_round_{op['n']}" + ("_same_path" if op["same"] else ""))
+
     elif kind == "project2":
         # Work in the second project from the same client directory tree, including
         # the case that matters most: the SAME workspace directory pointed at the
@@ -2094,7 +2227,8 @@ def do_run(cfg, ops: list[dict] | None = None):
     rng = random.Random(cfg.seed)
     gen = Gen(rng, cfg.faults, getattr(cfg, "diskfull", False),
               getattr(cfg, "obligations", False), getattr(cfg, "churn", False),
-              getattr(cfg, "projects", False), getattr(cfg, "diffsizes", False))
+              getattr(cfg, "projects", False), getattr(cfg, "diffsizes", False),
+              getattr(cfg, "cove", False))
     w = World(cfg)
     w.build(cfg.users, seed_store(rng))
     trace: list[dict] = []
@@ -2105,6 +2239,8 @@ def do_run(cfg, ops: list[dict] | None = None):
                "churn": getattr(cfg, "churn", False),
                "projects": getattr(cfg, "projects", False),
                "diffsizes": getattr(cfg, "diffsizes", False),
+               "cove": getattr(cfg, "cove", False),
+               "p2_seed": getattr(cfg, "p2_seed", None),
                "mochi": w.mochi, "mochid": w.mochid}
     try:
         replaying = ops is not None
@@ -2128,7 +2264,8 @@ def do_run(cfg, ops: list[dict] | None = None):
                     check_named_paths(w, w.users[op["user"]], rr)
                 check_store_loads(w)
                 if w.url2:
-                    check_project_isolation(w, op["op"] == "project2", before2)
+                    check_project_isolation(
+                        w, op["op"] in ("project2", "cove_round"), before2)
                 check_acked_durable(w)
                 check_clone_prefix(w)
                 check_no_lost_bytes(w)
@@ -2228,6 +2365,14 @@ def main():
                     help="make real-sized landings the dominant operation: diffs of "
                          "1 to 50 files, 1 to 200 lines each, with the outcome counted "
                          "per size so a size-dependent failure names its own size")
+    ap.add_argument("--p2-seed", default=None,
+                    help="seed the second project from this directory's .mochi (for "
+                         "example .worker/c27-fuzz/cove/store256, the imported Cove), "
+                         "so the workload runs against real content")
+    ap.add_argument("--cove", action="store_true",
+                    help="drive the FULL workflow against the second project: rounds of "
+                         "2-4 concurrent landings from separate workspaces with a "
+                         "refresh of each afterwards. Implies --projects")
     ap.add_argument("--projects", action="store_true",
                     help="serve a SECOND project from its own store and daemon, the "
                          "way the box runs `cove` beside `mochi`, and check that "
@@ -2267,7 +2412,9 @@ def main():
     cfg.seed_changes = a.seed_changes
     cfg.obligations = a.obligations
     cfg.churn = a.churn
-    cfg.projects = a.projects
+    cfg.projects = a.projects or a.cove
+    cfg.cove = a.cove
+    cfg.p2_seed = a.p2_seed
     cfg.diffsizes = a.diff_sizes
     if a.diskfull:
         guard_small(base)
@@ -2317,6 +2464,8 @@ def main():
     cfg.churn = data.get("churn", False)
     cfg.projects = data.get("projects", False)
     cfg.diffsizes = data.get("diffsizes", False)
+    cfg.cove = data.get("cove", False)
+    cfg.p2_seed = data.get("p2_seed")
     cfg.port = port_for(cfg.seed)
 
     if a.cmd == "replay":

@@ -18,3 +18,6 @@ textgate_local_vs_remote.sh	C27-R-textgate-scope
 # Added on head 1521 by fuzz: the --projects arm found that a workspace pointed at
 # another project's URL lands its whole tree into that project.
 cross_project_land.sh	C27-R-cross-project-land
+# Added on head 1521 by fuzz: two concurrent landings on a Cove-sized project
+# OOM-kill the daemon. Skips with exit 0 when the seed store is absent.
+cove_concurrent_land_ooms.sh	C27-R-cove-concurrent-oom

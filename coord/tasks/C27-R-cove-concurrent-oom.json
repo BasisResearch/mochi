@@ -1,0 +1,18 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-cove-concurrent-oom",
+  "title": "Two concurrent landings against a Cove-sized project OOM-kill the daemon: the planning child's budget is 80% of the whole cgroup and ignores the parent's own footprint",
+  "owner": "—",
+  "state": "decide",
+  "blocked_on": "the lead routes it; adjacent to the server memory cap P2 owns",
+  "dep": [],
+  "crit": true,
+  "done_when": "two concurrent landings against a 123-change, 1,295-file project leave the daemon serving -- refused or queued if it cannot do the work, but alive -- and tools/fuzz/regress/cove_concurrent_land_ooms.sh passes.",
+  "detail": "fuzz 2026-12-15, found by the new --cove arm (the full workflow driven against a second project seeded from the imported Cove store) at seed 170001 on head 1521, then reproduced standalone as tools/fuzz/regress/cove_concurrent_land_ooms.sh. Two clients land at the same instant against a project whose store is the imported Cove (123 changes, 1,295 files); both get exit 1 ('the remote refused or could not be reached (curl: (52) Empty reply from server)'), and THE DAEMON IS GONE -- api=000 afterwards, so every other agent on that project is cut off until someone restarts it. The store itself survives and still loads, so no bytes are lost. The kill is the kernel's, confirmed in the user journal: 'coveoom-NNN.scope: The kernel OOM killer killed some processes in this unit ... Failed with result oom-kill ... 4G memory peak'. THE ARITHMETIC, from mochid's own ready line on this store: 'planning in children, pool 1 (sized: 24 cpus, 4096 MB from cgroup memory.max, parent 711 MB, 80% of it for planning, 3222 MB per child)'. The child's budget is 80% of the WHOLE cgroup and does not subtract the parent's resident footprint, which is ~800 MB on this store once two workspaces have been checked out: 800 + 3,222 = 4,022 MB against a 4,096 MB cap, so the cgroup reaches its limit and the KERNEL kills the daemon rather than the planner refusing the work. The same arithmetic applies at any memory.max, so a larger cap on the box postpones it rather than removing it. Distinct from the memory cap P2 owns: the lead's 21-file Cove land was REFUSED at the cap, which is the planner declining work; this is the service being killed. The fix shape is the lead's or P2's call: size the child at a fraction of (memory.max - parent RSS) rather than of memory.max, or cap total planning rather than per-child. MEASURED, the question I left open: a SINGLE landing on this store is NOT OOM-killed. It ran for the full 15-minute window and was stopped by my own timeout, not by the kernel; the only oom-kill in that window belonged to the regression script's own unit (coveoom-*), not to the single-landing unit (coveconc-*). So CONCURRENCY IS WHAT MAKES IT FATAL: one planning child plus the parent stays inside the cap, two do not, and the pair dies in 26 s. What is NOT measured is whether a single landing ever completes -- it neither finished nor was killed in 15 minutes, which is its own question about landing cost on a 1,295-file workspace and belongs with the memory/time work P2 owns, not with this item.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "tools/fuzz/regress/cove_concurrent_land_ooms.sh; the user journal's oom-kill lines; mochid's ready line on the Cove store; coord/C27-R-fuzz.md finding 14.",
+  "ord": 2311
+ }
+]

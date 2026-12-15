@@ -320,9 +320,69 @@ theorem exits_known (cmd : ACmd) (inp : Input) (o l : Bytes) (st : FState)
   obtain ⟨k, hk, hle⟩ := main
   exact ⟨k, hk, (knownExit_iff_le k).2 hle⟩
 
+/-! ## Towards A for `land`
+
+`land` is excluded from `refusal_has_no_effect` under `ACmd.refusalUnproved`. These are the
+refusal paths that ARE settled -- the ones where `landStore`'s guard fires, which is the only
+place a refused `land` could have put a batch in the reply. What is still open is NOT the
+command-level assembly, which is what that note used to claim: it is one store-level
+obligation, recorded with the def. -/
+
+/-- `noOut` only drops actions, so it cannot introduce an effect. -/
+theorem noOut_replyOnly {acts : List Action} (json : Bool) (h : acts.all replyOnly = true) :
+    (noOut json acts).all replyOnly = true := by
+  unfold noOut
+  cases json
+  · simpa using h
+  · simp only [ite_true]
+    refine List.all_eq_true.2 fun a ha => ?_
+    exact List.all_eq_true.1 h a (List.mem_filter.1 ha).1
+
+/-- **A failing snapshot run is the reply alone.** Stronger than
+`run_snapshot_appends_or_none`, which only said it has no store append: the three paths
+that are not a successful `doSnapshot` are each a single `.err`, so they touch nothing. -/
+theorem run_snapshot_replyOnly_or_batch (dir : String) (on : Option ChangeId) (ag it : String)
+    (rd : List (List String)) (o l : Bytes) (files : List (List String × Bytes)) :
+    snapAppends (Fast.run (.snapshot dir on ag it rd) o l files) = true
+      ∨ (Fast.run (.snapshot dir on ag it rd) o l files).all replyOnly = true := by
+  unfold Fast.run
+  dsimp only
+  split
+  · exact Or.inr rfl
+  · split
+    · exact Or.inr rfl
+    · split
+      · exact Or.inl (doSnapshot_acts (by assumption))
+      · exact Or.inr rfl
+
+/-- The same of the whole `landStore`: when its guard fires, the batch it would have put
+in the reply is the reply alone. -/
+theorem landStore_refusal_replyOnly (o l : Bytes) (files : List (List String × Bytes))
+    (dir ag it : String) (rd : List (List String)) (on : Option ChangeId) (cid : ChangeId)
+    (hg : snapAppends ((landStore o l files dir ag it rd on cid).take 3) = false) :
+    (landStore o l files dir ag it rd on cid).all replyOnly = true := by
+  unfold landStore at hg ⊢
+  dsimp only at hg ⊢
+  by_cases hq : snapAppends (Fast.run (.snapshot dir on ag it rd) o l files) = true
+  · obtain ⟨x, y, z, he⟩ := snapAppends_eq hq
+    rw [hq] at hg
+    simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hg
+    rw [he] at hg
+    simp [snapAppends] at hg
+  · have hf : snapAppends (Fast.run (.snapshot dir on ag it rd) o l files) = false := by
+      simpa using hq
+    rw [hf]
+    simp only [Bool.not_false, ↓reduceIte]
+    rcases run_snapshot_replyOnly_or_batch dir on ag it rd o l files with hs | hn
+    · exact absurd hs (by rw [hf]; simp)
+    · exact hn
+
 #print axioms knownExit_iff_le
 #print axioms exitOf_append
 #print axioms exitSet_landReplyOf
 #print axioms exitSet_landChecked
+#print axioms noOut_replyOnly
+#print axioms run_snapshot_replyOnly_or_batch
+#print axioms landStore_refusal_replyOnly
 #print axioms exits_known
 end Mochi.Impl.Agent

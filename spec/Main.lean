@@ -3,6 +3,7 @@ import Mochi.Impl.Agent.BaseFiles
 import Mochi.Foot.ConflictsBound
 import Mochi.Impl.Agent.WsRemove
 import Mochi.Shell.WsNewGuard
+import Mochi.Shell.ProjectGuard
 import Mochi.Shell.AppendCheck
 import Mochi.Shell.AppendCheckB
 import Mochi.Remote.WorkspaceDiff
@@ -1533,7 +1534,14 @@ def carryEdits (oldWs newWs : String) (text : String) : IO (Nat × Nat) := do
   return (copied, removed)
 
 def remoteAgent (url : String) (cmd : Mochi.Impl.Agent.ACmd) (showAll : Bool := false)
-    (adoptWorkspace : Bool := false) : IO UInt32 := do
+    (adoptWorkspace : Bool := false) (projectOverride : Bool := false) : IO UInt32 := do
+  -- C27-R-cross-project-land: a workspace recorded against one project, given another
+  -- project's --remote, used to land its whole tree into that project with exit 0. The
+  -- comparison is proved (`Impl.Agent.ProjectGuard`); this is the only place every
+  -- remote agent command passes through, and the check is before the request is built,
+  -- so a refusal cannot have planned anything.
+  if let some acts ← Mochi.Shell.ProjectGuard.check cmd url none projectOverride then
+    return codeOf acts (← performAll acts)
   -- C31-G5: files as byte arrays and the request written into one buffer
   -- (`encodeAgentB_eq`: the bytes of `encodeReq (.agent cmd inp.toInput)`)
   let inp ← match cmd with
@@ -2212,6 +2220,10 @@ def run (args : List String) : IO UInt32 := do
   -- here so that `parse`/`parseA` see the command they already know
   let mapFlags := args.filter fun a => a == "--mapped" || a == "--no-mapped"
   let args := args.filter fun a => a != "--mapped" && a != "--no-mapped"
+  -- C27-R-cross-project-land: the escape hatch for one project reached two ways, taken
+  -- out here so `parse`/`parseA` see the command they already know
+  let projectOverride := args.contains "--project-override"
+  let args := args.filter (· != "--project-override")
   let newArgs := args.filter (· != "--adopt")
   let isNew := match Mochi.Impl.Agent.parseA (Mochi.Remote.takeRemote newArgs).2 with
     | some (.wsNew ..) => true
@@ -2365,7 +2377,7 @@ def run (args : List String) : IO UInt32 := do
   if let (some url, rest) := Mochi.Remote.takeRemote args then
     let some cmd := Mochi.Impl.Agent.parseA rest | do
       (← IO.getStderr).putStr Mochi.Impl.Agent.usageA; return 2
-    let code ← remoteAgent url cmd showAll adoptWorkspace
+    let code ← remoteAgent url cmd showAll adoptWorkspace projectOverride
     -- a workspace remembers its remote, so later commands need no --remote
     if let .wsNew n .. := cmd then
       let d : System.FilePath := (Mochi.Impl.Agent.wsDir n : System.FilePath) / mochiDir
@@ -2404,7 +2416,7 @@ def run (args : List String) : IO UInt32 := do
       | _ => pure ()
       match remote with
       | some url =>
-        let c ← remoteAgent url cmd showAll adoptWorkspace
+        let c ← remoteAgent url cmd showAll adoptWorkspace projectOverride
         if c == 0 then return c
         if let some c2 ← ckptAgent cmd false then return c2
         ckptHintIfDown url
@@ -2417,7 +2429,7 @@ def run (args : List String) : IO UInt32 := do
         (← IO.getStderr).putStr ("error: " ++ Mochi.Remote.CkptClone.offlineMsg)
         return 1
     unless ← pathExistsR mochiDir do
-      if let some url ← workspaceRemote cmd then return ← remoteAgent url cmd showAll adoptWorkspace
+      if let some url ← workspaceRemote cmd then return ← remoteAgent url cmd showAll adoptWorkspace projectOverride
       (← IO.getStderr).putStr "error: no .mochi here (run `mochi init`, or give --remote URL for a remote store)\n"; return 1
     -- Serialize the registry sample with the checkout's event append. A lock-free
     -- preflight would allow two clients to acquire the same workspace ID.

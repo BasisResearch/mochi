@@ -1,0 +1,1068 @@
+{
+  "base": 1532,
+  "owner": "codex-s4p5",
+  "task": "C31-G9-mapped-writes",
+  "code_gates_passed": true,
+  "existing_core_source_files_byte_unchanged": 870,
+  "protected_statements": {
+    "theorems_added": [
+      "Mochi.Foot.P4BytesRead.rebase_eq",
+      "Mochi.Foot.P4BytesRead.step_eq",
+      "Mochi.Foot.P4BytesRead.p4OnRd_eq_bytes",
+      "Mochi.Foot.P4BytesRead.lines_eq",
+      "Mochi.Foot.P4BytesRead.sameLines_eq",
+      "Mochi.Foot.P4BytesRead.on_eq",
+      "Mochi.Foot.Direct.checkoutItemsSaved_eq",
+      "Mochi.Foot.Direct.checkoutItemsRows_flat",
+      "Mochi.Foot.Direct.checkoutItemsRows_canonical",
+      "Mochi.Foot.Direct.wsNewBytesSaved_eq",
+      "Mochi.Foot.Direct.wsNewSaved_eq",
+      "Mochi.Foot.Direct.treeConflicts_of_flatten",
+      "Mochi.Foot.P4TabRead.lines_eq",
+      "Mochi.Foot.P4TabRead.on_eq",
+      "Mochi.Foot.P4TabRead.step_eq",
+      "Mochi.Foot.MappedWritePlan.plan_eq",
+      "Mochi.Foot.MappedWritePlan.plan_sound",
+      "Mochi.Foot.MappedWritePlan.nativePlan_eq",
+      "Mochi.Foot.MappedWritePlan.tryLand_eq",
+      "Mochi.Foot.MappedWritePlan.acts_eq",
+      "Mochi.Foot.WriteReadCache.cacheA_lookup_eq",
+      "Mochi.Foot.WriteReadCache.fields_eq",
+      "Mochi.Foot.WriteReadCache.graphA_eq_graph",
+      "Mochi.Foot.WriteReadCache.graphA_eq",
+      "Mochi.Foot.WriteReadCache.cache_eq",
+      "Mochi.Foot.WriteReadCache.graph_eq",
+      "Mochi.Foot.WriteTreeMemo.store_eq",
+      "Mochi.Foot.WriteTreeMemo.reader_eq",
+      "Mochi.Foot.SnapshotArrays.snapshot_eq",
+      "Mochi.Foot.SnapshotArrays.lines_eq",
+      "Mochi.Foot.ReplyTabView.view_eq",
+      "Mochi.Foot.ReplyTabPlan.nativePlan_eq",
+      "Mochi.Foot.ReplyTabPlan.tryLand_eq",
+      "Mochi.Foot.ReplyTabPlan.landCertified_eq",
+      "Mochi.Foot.ReplyTabPlan.replyIndexed_eq",
+      "Mochi.Foot.ReplyTabPlan.plan_eq",
+      "Mochi.Foot.ReplyTabPlan.plan_sound",
+      "Mochi.Foot.ReplyTabPlan.replyDirect_eq",
+      "Mochi.Foot.ReplyTabPlan.acts_eq",
+      "Mochi.Foot.ReplyTabPlan.checked_eq"
+    ],
+    "theorems": 10132,
+    "statements_changed": [],
+    "spec_defs_changed": [],
+    "spec_defs": 173,
+    "ok": true,
+    "meaning_exact": true,
+    "meaning_changed": [],
+    "approved_changed": []
+  },
+  "new_equality_axioms": {
+    "equalities": 40,
+    "all_standard": true,
+    "theorems": {
+      "Mochi.Foot.P4BytesRead.sameLines_eq": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "Mochi.Foot.P4BytesRead.lines_eq": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "Mochi.Foot.P4BytesRead.step_eq": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "Mochi.Foot.P4BytesRead.rebase_eq": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "Mochi.Foot.P4BytesRead.on_eq": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "Mochi.Foot.P4BytesRead.p4OnRd_eq_bytes": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "Mochi.Foot.P4TabRead.lines_eq": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "Mochi.Foot.P4TabRead.step_eq": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "Mochi.Foot.P4TabRead.on_eq": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "Mochi.Foot.WriteReadCache.cache_eq": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "Mochi.Foot.WriteReadCache.graph_eq": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "Mochi.Foot.WriteReadCache.cacheA_lookup_eq": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "Mochi.Foot.WriteReadCache.graphA_eq_graph": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "Mochi.Foot.WriteReadCache.graphA_eq": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "Mochi.Foot.WriteReadCache.fields_eq": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "Mochi.Foot.WriteTreeMemo.reader_eq": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "Mochi.Foot.WriteTreeMemo.store_eq": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "Mochi.Foot.MappedWritePlan.acts_eq": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "Mochi.Foot.MappedWritePlan.tryLand_eq": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "Mochi.Foot.MappedWritePlan.nativePlan_eq": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "Mochi.Foot.MappedWritePlan.plan_eq": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "Mochi.Foot.MappedWritePlan.plan_sound": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "Mochi.Foot.Direct.treeConflicts_of_flatten": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "Mochi.Foot.Direct.checkoutItemsRows_flat": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "Mochi.Foot.Direct.checkoutItemsRows_canonical": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "Mochi.Foot.Direct.checkoutItemsSaved_eq": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "Mochi.Foot.Direct.wsNewBytesSaved_eq": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "Mochi.Foot.Direct.wsNewSaved_eq": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "Mochi.Foot.SnapshotArrays.lines_eq": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "Mochi.Foot.SnapshotArrays.snapshot_eq": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "Mochi.Foot.ReplyTabView.view_eq": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "Mochi.Foot.ReplyTabPlan.acts_eq": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "Mochi.Foot.ReplyTabPlan.tryLand_eq": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "Mochi.Foot.ReplyTabPlan.nativePlan_eq": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "Mochi.Foot.ReplyTabPlan.plan_eq": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "Mochi.Foot.ReplyTabPlan.plan_sound": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "Mochi.Foot.ReplyTabPlan.replyIndexed_eq": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "Mochi.Foot.ReplyTabPlan.replyDirect_eq": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "Mochi.Foot.ReplyTabPlan.landCertified_eq": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "Mochi.Foot.ReplyTabPlan.checked_eq": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ]
+    }
+  },
+  "native_probe": {
+    "cases": 4304,
+    "mismatches": 0,
+    "coverage": [
+      "negative files",
+      "empty/conflicted trees",
+      "changed theorem bodies",
+      "missing paths",
+      "cache misses",
+      "stale bases",
+      "array snapshot bytes",
+      "declaration lines"
+    ]
+  },
+  "gates": [
+    {
+      "name": "build",
+      "exit": 0,
+      "wall_s": 113.343,
+      "log": "/home/kirancodes/Documents/code/mochi-ws/.worker/mapped-write-p5/head1532-build.log"
+    },
+    {
+      "name": "default-build",
+      "exit": 0,
+      "wall_s": 6.071,
+      "log": "/home/kirancodes/Documents/code/mochi-ws/.worker/mapped-write-p5/head1532-default-build.log"
+    },
+    {
+      "name": "statements",
+      "exit": 0,
+      "wall_s": 284.673,
+      "log": "/home/kirancodes/Documents/code/mochi-ws/.worker/mapped-write-p5/head1532-statements.log"
+    },
+    {
+      "name": "native-build",
+      "exit": 0,
+      "wall_s": 16.213,
+      "log": "/home/kirancodes/Documents/code/mochi-ws/.worker/mapped-write-p5/head1532b-native-build.log"
+    },
+    {
+      "name": "native",
+      "exit": 0,
+      "wall_s": 0.034,
+      "log": "/home/kirancodes/Documents/code/mochi-ws/.worker/mapped-write-p5/head1532b-native.log"
+    },
+    {
+      "name": "runtime",
+      "exit": 0,
+      "wall_s": 52.616,
+      "log": "/home/kirancodes/Documents/code/mochi-ws/.worker/mapped-write-p5/head1532b-runtime.log"
+    },
+    {
+      "name": "publication",
+      "exit": 0,
+      "wall_s": 0.594,
+      "log": "/home/kirancodes/Documents/code/mochi-ws/.worker/mapped-write-p5/head1532b-publication.log"
+    },
+    {
+      "name": "negative",
+      "exit": 0,
+      "wall_s": 0.119,
+      "log": "/home/kirancodes/Documents/code/mochi-ws/.worker/mapped-write-p5/head1532b-negative.log"
+    },
+    {
+      "name": "fuzz",
+      "exit": 0,
+      "wall_s": 5.754,
+      "log": "/home/kirancodes/Documents/code/mochi-ws/.worker/mapped-write-p5/head1532c-fuzz.log"
+    },
+    {
+      "name": "text",
+      "exit": 0,
+      "wall_s": 4.289,
+      "log": "/home/kirancodes/Documents/code/mochi-ws/.worker/mapped-write-p5/head1532c-text.log"
+    },
+    {
+      "name": "tcb",
+      "exit": 0,
+      "wall_s": 0.107,
+      "log": "/home/kirancodes/Documents/code/mochi-ws/.worker/mapped-write-p5/head1532c-tcb.log"
+    },
+    {
+      "name": "board",
+      "exit": 0,
+      "wall_s": 0.14,
+      "log": "/home/kirancodes/Documents/code/mochi-ws/.worker/mapped-write-p5/head1532c-board.log"
+    }
+  ],
+  "runtime_suites": [
+    {
+      "name": "remote-0",
+      "exit": 0,
+      "wall_s": 9.353672601748258,
+      "log": "/home/kirancodes/Documents/code/mochi-ws/.worker/mapped-write-p5/runtime-remote-0.log"
+    },
+    {
+      "name": "retry-0",
+      "exit": 0,
+      "wall_s": 1.03074288694188,
+      "log": "/home/kirancodes/Documents/code/mochi-ws/.worker/mapped-write-p5/runtime-retry-0.log"
+    },
+    {
+      "name": "remote-1",
+      "exit": 0,
+      "wall_s": 11.194778290111572,
+      "log": "/home/kirancodes/Documents/code/mochi-ws/.worker/mapped-write-p5/runtime-remote-1.log"
+    },
+    {
+      "name": "retry-1",
+      "exit": 0,
+      "wall_s": 1.0224638828076422,
+      "log": "/home/kirancodes/Documents/code/mochi-ws/.worker/mapped-write-p5/runtime-retry-1.log"
+    },
+    {
+      "name": "limits",
+      "exit": 0,
+      "wall_s": 16.934441186022013,
+      "log": "/home/kirancodes/Documents/code/mochi-ws/.worker/mapped-write-p5/runtime-limits.log"
+    },
+    {
+      "name": "crash-loaded",
+      "exit": 0,
+      "wall_s": 2.923303394112736,
+      "log": "/home/kirancodes/Documents/code/mochi-ws/.worker/mapped-write-p5/runtime-crash-loaded.log"
+    },
+    {
+      "name": "crash-mapped",
+      "exit": 0,
+      "wall_s": 2.3720677560195327,
+      "log": "/home/kirancodes/Documents/code/mochi-ws/.worker/mapped-write-p5/runtime-crash-mapped.log"
+    },
+    {
+      "name": "flat-boot",
+      "exit": 0,
+      "wall_s": 0.9668187177740037,
+      "log": "/home/kirancodes/Documents/code/mochi-ws/.worker/mapped-write-p5/runtime-flat-boot.log"
+    },
+    {
+      "name": "mapped-selection",
+      "exit": 0,
+      "wall_s": 4.476932986173779,
+      "log": "/home/kirancodes/Documents/code/mochi-ws/.worker/mapped-write-p5/runtime-mapped-selection.log"
+    },
+    {
+      "name": "refresh-rows",
+      "exit": 0,
+      "wall_s": 0.9165368298999965,
+      "log": "/home/kirancodes/Documents/code/mochi-ws/.worker/mapped-write-p5/runtime-refresh-rows.log"
+    },
+    {
+      "name": "read-after-land",
+      "exit": 0,
+      "wall_s": 1.3672262970358133,
+      "log": "/home/kirancodes/Documents/code/mochi-ws/.worker/mapped-write-p5/runtime-read-after-land.log"
+    }
+  ],
+  "fuzz": {
+    "passed": 8,
+    "documented_expected": 1,
+    "unexpected_failures": 0,
+    "known_issue": "C27-R-textgate-scope",
+    "allowlist_changed": false
+  },
+  "test_fixtures": "Native builder replaces already-linked module objects; project-hot-cove stub uses sys.executable because /usr/bin/python3 is absent on NixOS. All original assertions retained. Two corrected setup failures remain archived in gates-pass1532.json.",
+  "new_trust": false,
+  "assumptions": "Existing successful load/RelF2, Inv, Rd.Agrees, KeyCache.Valid, TabIFor and canonical saved-row producer provenance; original mapped-prefix and IO/ABI contracts. No additional axiom or hash injectivity assumption.",
+  "measurement_status": "complete: all five arms successful; same-binary differences 0; old/new binary identity difference only",
+  "manifest": {
+    "head": 1532,
+    "fixture": "/home/kirancodes/c27s4/ffb-fix1421",
+    "seed_before": {
+      "objects": "8ae78d3e24cbb8d50e1c76ed0d3325531bf0fd7d10aea2a061db7b54a7809fa9",
+      "log": "87b9355dd5c3f1baae90384794603f1f590010a1e86c2b6a82e44c02f7b96647"
+    },
+    "flags_cache_sha256": "80381145de590b1a4b74481e7f620fdccb8992d4eebc9d3ec53f221ba5299f0f",
+    "candidate_binaries": {
+      "mochi": "13bb622c735f8fea7145401b8f6cd4629af04676ab7ccb14c0fc0fb7cf1bd6a3",
+      "mochid": "aa8653086b8242febd6daaba559afe9800c3a7f9c5f3640407384c10b33bd065"
+    },
+    "control_binaries": {
+      "mochi": "13bb622c735f8fea7145401b8f6cd4629af04676ab7ccb14c0fc0fb7cf1bd6a3",
+      "mochid": "a272e8fae9e4797276968de7a1ad47fc9d11b3c529c6efd951e5a7e41c593dde"
+    }
+  },
+  "measurement_runs": [
+    {
+      "arm": "old-mapped",
+      "exit": 0,
+      "wall_s": 514.3387892846949,
+      "load_start": [
+        16.31005859375,
+        25.255859375,
+        24.935546875
+      ],
+      "load_end": [
+        14.6474609375,
+        16.9326171875,
+        20.5078125
+      ],
+      "out": "/tmp/mapped-write-p5-final1532-old-mapped",
+      "command": [
+        "/nix/store/9r02ykx9y35lf4gk6gc30gnag1y8ncp7-python3-3.13.15/bin/python3",
+        "-B",
+        "/home/kirancodes/Documents/code/mochi-ws/.worker/mapped-write-p5/writes_bench.py",
+        "--bin",
+        "/tmp/mapped-write-p5-control1532/bin",
+        "--fixture",
+        "/home/kirancodes/c27s4/ffb-fix1421",
+        "--flags-cache",
+        "/home/kirancodes/c27s4/ffb-fix1421/.mochi-flags",
+        "--mode",
+        "footprint",
+        "--head",
+        "1532",
+        "--out",
+        "/tmp/mapped-write-p5-final1532-old-mapped"
+      ]
+    },
+    {
+      "arm": "new-loaded-a",
+      "exit": 0,
+      "wall_s": 108.52761410409585,
+      "load_start": [
+        14.6474609375,
+        16.9326171875,
+        20.5078125
+      ],
+      "load_end": [
+        10.853515625,
+        14.7216796875,
+        19.29638671875
+      ],
+      "out": "/tmp/mapped-write-p5-final1532-new-loaded-a",
+      "command": [
+        "/nix/store/9r02ykx9y35lf4gk6gc30gnag1y8ncp7-python3-3.13.15/bin/python3",
+        "-B",
+        "/home/kirancodes/Documents/code/mochi-ws/.worker/mapped-write-p5/writes_bench.py",
+        "--bin",
+        "/tmp/mapped-write-p5-candidate1532/bin",
+        "--fixture",
+        "/home/kirancodes/c27s4/ffb-fix1421",
+        "--flags-cache",
+        "/home/kirancodes/c27s4/ffb-fix1421/.mochi-flags",
+        "--mode",
+        "loaded",
+        "--head",
+        "1532",
+        "--out",
+        "/tmp/mapped-write-p5-final1532-new-loaded-a"
+      ]
+    },
+    {
+      "arm": "new-mapped-a",
+      "exit": 0,
+      "wall_s": 78.8395793940872,
+      "load_start": [
+        10.853515625,
+        14.7216796875,
+        19.29638671875
+      ],
+      "load_end": [
+        10.71484375,
+        13.74658203125,
+        18.572265625
+      ],
+      "out": "/tmp/mapped-write-p5-final1532-new-mapped-a",
+      "command": [
+        "/nix/store/9r02ykx9y35lf4gk6gc30gnag1y8ncp7-python3-3.13.15/bin/python3",
+        "-B",
+        "/home/kirancodes/Documents/code/mochi-ws/.worker/mapped-write-p5/writes_bench.py",
+        "--bin",
+        "/tmp/mapped-write-p5-candidate1532/bin",
+        "--fixture",
+        "/home/kirancodes/c27s4/ffb-fix1421",
+        "--flags-cache",
+        "/home/kirancodes/c27s4/ffb-fix1421/.mochi-flags",
+        "--mode",
+        "footprint",
+        "--head",
+        "1532",
+        "--out",
+        "/tmp/mapped-write-p5-final1532-new-mapped-a"
+      ]
+    },
+    {
+      "arm": "new-mapped-b",
+      "exit": 0,
+      "wall_s": 82.62968592066318,
+      "load_start": [
+        10.71484375,
+        13.74658203125,
+        18.572265625
+      ],
+      "load_end": [
+        10.0947265625,
+        12.83251953125,
+        17.85009765625
+      ],
+      "out": "/tmp/mapped-write-p5-final1532-new-mapped-b",
+      "command": [
+        "/nix/store/9r02ykx9y35lf4gk6gc30gnag1y8ncp7-python3-3.13.15/bin/python3",
+        "-B",
+        "/home/kirancodes/Documents/code/mochi-ws/.worker/mapped-write-p5/writes_bench.py",
+        "--bin",
+        "/tmp/mapped-write-p5-candidate1532/bin",
+        "--fixture",
+        "/home/kirancodes/c27s4/ffb-fix1421",
+        "--flags-cache",
+        "/home/kirancodes/c27s4/ffb-fix1421/.mochi-flags",
+        "--mode",
+        "footprint",
+        "--head",
+        "1532",
+        "--out",
+        "/tmp/mapped-write-p5-final1532-new-mapped-b"
+      ]
+    },
+    {
+      "arm": "new-loaded-b",
+      "exit": 0,
+      "wall_s": 142.5286085009575,
+      "load_start": [
+        10.0947265625,
+        12.83251953125,
+        17.85009765625
+      ],
+      "load_end": [
+        11.47802734375,
+        12.376953125,
+        16.95654296875
+      ],
+      "out": "/tmp/mapped-write-p5-final1532-new-loaded-b",
+      "command": [
+        "/nix/store/9r02ykx9y35lf4gk6gc30gnag1y8ncp7-python3-3.13.15/bin/python3",
+        "-B",
+        "/home/kirancodes/Documents/code/mochi-ws/.worker/mapped-write-p5/writes_bench.py",
+        "--bin",
+        "/tmp/mapped-write-p5-candidate1532/bin",
+        "--fixture",
+        "/home/kirancodes/c27s4/ffb-fix1421",
+        "--flags-cache",
+        "/home/kirancodes/c27s4/ffb-fix1421/.mochi-flags",
+        "--mode",
+        "loaded",
+        "--head",
+        "1532",
+        "--out",
+        "/tmp/mapped-write-p5-final1532-new-loaded-b"
+      ]
+    }
+  ],
+  "measurements": {
+    "old-mapped": {
+      "boot_s": 34.476,
+      "rows": [
+        {
+          "label": "workspace-new",
+          "kind": "agent:wsNew",
+          "end_to_end_s": 12.312,
+          "plan_s": 8.731,
+          "sampled_child_cpu_s": 8.47,
+          "child_peak_GiB": 2.638561248779297,
+          "parent_peak_GiB": 2.5813674926757812
+        },
+        {
+          "label": "workspace-stale",
+          "kind": "agent:wsNew",
+          "end_to_end_s": 9.687,
+          "plan_s": 6.92,
+          "sampled_child_cpu_s": 6.7,
+          "child_peak_GiB": 2.7114524841308594,
+          "parent_peak_GiB": 2.5813674926757812
+        },
+        {
+          "label": "land-1",
+          "kind": "agent:land",
+          "end_to_end_s": 64.643,
+          "plan_s": 58.77,
+          "sampled_child_cpu_s": 58.27,
+          "child_peak_GiB": 6.918865203857422,
+          "parent_peak_GiB": 2.5813674926757812
+        },
+        {
+          "label": "land-2",
+          "kind": "agent:land",
+          "end_to_end_s": 58.657,
+          "plan_s": 53.033,
+          "sampled_child_cpu_s": 52.04,
+          "child_peak_GiB": 6.956123352050781,
+          "parent_peak_GiB": 2.5813674926757812
+        },
+        {
+          "label": "workspace-after",
+          "kind": "agent:wsNew",
+          "end_to_end_s": 10.758,
+          "plan_s": 8.434,
+          "sampled_child_cpu_s": 8.23,
+          "child_peak_GiB": 2.774444580078125,
+          "parent_peak_GiB": 2.5813674926757812
+        },
+        {
+          "label": "workspace-after-legacy",
+          "kind": "agent:wsNew",
+          "end_to_end_s": 11.505,
+          "plan_s": 8.695,
+          "sampled_child_cpu_s": 8.45,
+          "child_peak_GiB": 2.773914337158203,
+          "parent_peak_GiB": 2.5813674926757812
+        }
+      ],
+      "output": "/tmp/mapped-write-p5-final1532-old-mapped",
+      "mode": "footprint"
+    },
+    "new-loaded-a": {
+      "boot_s": 62.705,
+      "rows": [
+        {
+          "label": "workspace-new",
+          "kind": "agent:wsNew",
+          "end_to_end_s": 5.324,
+          "plan_s": 1.834,
+          "sampled_child_cpu_s": 0.0,
+          "child_peak_GiB": 0.0,
+          "parent_peak_GiB": 6.317447662353516
+        },
+        {
+          "label": "workspace-stale",
+          "kind": "agent:wsNew",
+          "end_to_end_s": 3.722,
+          "plan_s": 1.84,
+          "sampled_child_cpu_s": 0.0,
+          "child_peak_GiB": 0.0,
+          "parent_peak_GiB": 6.317447662353516
+        },
+        {
+          "label": "land-1",
+          "kind": "agent:land",
+          "end_to_end_s": 11.789,
+          "plan_s": 8.955,
+          "sampled_child_cpu_s": 8.84,
+          "child_peak_GiB": 6.225131988525391,
+          "parent_peak_GiB": 6.317447662353516
+        },
+        {
+          "label": "land-2",
+          "kind": "agent:land",
+          "end_to_end_s": 12.592,
+          "plan_s": 9.361,
+          "sampled_child_cpu_s": 9.07,
+          "child_peak_GiB": 6.374320983886719,
+          "parent_peak_GiB": 6.360294342041016
+        },
+        {
+          "label": "workspace-after",
+          "kind": "agent:wsNew",
+          "end_to_end_s": 4.873,
+          "plan_s": 2.118,
+          "sampled_child_cpu_s": 0.0,
+          "child_peak_GiB": 0.0,
+          "parent_peak_GiB": 6.360294342041016
+        },
+        {
+          "label": "workspace-after-legacy",
+          "kind": "agent:wsNew",
+          "end_to_end_s": 4.473,
+          "plan_s": 2.1,
+          "sampled_child_cpu_s": 0.0,
+          "child_peak_GiB": 0.0,
+          "parent_peak_GiB": 6.360294342041016
+        }
+      ],
+      "output": "/tmp/mapped-write-p5-final1532-new-loaded-a",
+      "mode": "loaded"
+    },
+    "new-mapped-a": {
+      "boot_s": 29.65,
+      "rows": [
+        {
+          "label": "workspace-new",
+          "kind": "agent:wsNew",
+          "end_to_end_s": 2.77,
+          "plan_s": 0.579,
+          "sampled_child_cpu_s": 0.35,
+          "child_peak_GiB": 0.3394813537597656,
+          "parent_peak_GiB": 2.582805633544922
+        },
+        {
+          "label": "workspace-stale",
+          "kind": "agent:wsNew",
+          "end_to_end_s": 2.77,
+          "plan_s": 0.571,
+          "sampled_child_cpu_s": 0.48,
+          "child_peak_GiB": 0.4643402099609375,
+          "parent_peak_GiB": 2.582805633544922
+        },
+        {
+          "label": "land-1",
+          "kind": "agent:land",
+          "end_to_end_s": 18.953,
+          "plan_s": 13.984,
+          "sampled_child_cpu_s": 13.74,
+          "child_peak_GiB": 4.912326812744141,
+          "parent_peak_GiB": 2.582805633544922
+        },
+        {
+          "label": "land-2",
+          "kind": "agent:land",
+          "end_to_end_s": 17.2,
+          "plan_s": 12.981,
+          "sampled_child_cpu_s": 12.83,
+          "child_peak_GiB": 4.950809478759766,
+          "parent_peak_GiB": 2.582805633544922
+        },
+        {
+          "label": "workspace-after",
+          "kind": "agent:wsNew",
+          "end_to_end_s": 2.87,
+          "plan_s": 0.632,
+          "sampled_child_cpu_s": 0.59,
+          "child_peak_GiB": 0.599273681640625,
+          "parent_peak_GiB": 2.582805633544922
+        },
+        {
+          "label": "workspace-after-legacy",
+          "kind": "agent:wsNew",
+          "end_to_end_s": 2.821,
+          "plan_s": 0.754,
+          "sampled_child_cpu_s": 0.63,
+          "child_peak_GiB": 0.6047859191894531,
+          "parent_peak_GiB": 2.582805633544922
+        }
+      ],
+      "output": "/tmp/mapped-write-p5-final1532-new-mapped-a",
+      "mode": "footprint"
+    },
+    "new-mapped-b": {
+      "boot_s": 26.443,
+      "rows": [
+        {
+          "label": "workspace-new",
+          "kind": "agent:wsNew",
+          "end_to_end_s": 3.221,
+          "plan_s": 0.713,
+          "sampled_child_cpu_s": 0.53,
+          "child_peak_GiB": 0.3618736267089844,
+          "parent_peak_GiB": 2.5819931030273438
+        },
+        {
+          "label": "workspace-stale",
+          "kind": "agent:wsNew",
+          "end_to_end_s": 3.071,
+          "plan_s": 0.701,
+          "sampled_child_cpu_s": 0.65,
+          "child_peak_GiB": 0.412567138671875,
+          "parent_peak_GiB": 2.5819931030273438
+        },
+        {
+          "label": "land-1",
+          "kind": "agent:land",
+          "end_to_end_s": 20.06,
+          "plan_s": 14.807,
+          "sampled_child_cpu_s": 14.65,
+          "child_peak_GiB": 4.918491363525391,
+          "parent_peak_GiB": 2.5819931030273438
+        },
+        {
+          "label": "land-2",
+          "kind": "agent:land",
+          "end_to_end_s": 20.813,
+          "plan_s": 14.448,
+          "sampled_child_cpu_s": 14.33,
+          "child_peak_GiB": 4.957592010498047,
+          "parent_peak_GiB": 2.5819931030273438
+        },
+        {
+          "label": "workspace-after",
+          "kind": "agent:wsNew",
+          "end_to_end_s": 3.272,
+          "plan_s": 0.781,
+          "sampled_child_cpu_s": 0.71,
+          "child_peak_GiB": 0.5959625244140625,
+          "parent_peak_GiB": 2.5819931030273438
+        },
+        {
+          "label": "workspace-after-legacy",
+          "kind": "agent:wsNew",
+          "end_to_end_s": 3.522,
+          "plan_s": 0.802,
+          "sampled_child_cpu_s": 0.73,
+          "child_peak_GiB": 0.6164932250976562,
+          "parent_peak_GiB": 2.5819931030273438
+        }
+      ],
+      "output": "/tmp/mapped-write-p5-final1532-new-mapped-b",
+      "mode": "footprint"
+    },
+    "new-loaded-b": {
+      "boot_s": 71.927,
+      "rows": [
+        {
+          "label": "workspace-new",
+          "kind": "agent:wsNew",
+          "end_to_end_s": 8.782,
+          "plan_s": 2.458,
+          "sampled_child_cpu_s": 0.0,
+          "child_peak_GiB": 0.0,
+          "parent_peak_GiB": 6.289272308349609
+        },
+        {
+          "label": "workspace-stale",
+          "kind": "agent:wsNew",
+          "end_to_end_s": 8.182,
+          "plan_s": 2.47,
+          "sampled_child_cpu_s": 0.0,
+          "child_peak_GiB": 0.0,
+          "parent_peak_GiB": 6.289272308349609
+        },
+        {
+          "label": "land-1",
+          "kind": "agent:land",
+          "end_to_end_s": 14.045,
+          "plan_s": 10.448,
+          "sampled_child_cpu_s": 10.17,
+          "child_peak_GiB": 6.159145355224609,
+          "parent_peak_GiB": 6.289272308349609
+        },
+        {
+          "label": "land-2",
+          "kind": "agent:land",
+          "end_to_end_s": 14.446,
+          "plan_s": 10.92,
+          "sampled_child_cpu_s": 10.69,
+          "child_peak_GiB": 6.321216583251953,
+          "parent_peak_GiB": 6.306812286376953
+        },
+        {
+          "label": "workspace-after",
+          "kind": "agent:wsNew",
+          "end_to_end_s": 13.545,
+          "plan_s": 2.478,
+          "sampled_child_cpu_s": 0.0,
+          "child_peak_GiB": 0.0,
+          "parent_peak_GiB": 6.306812286376953
+        },
+        {
+          "label": "workspace-after-legacy",
+          "kind": "agent:wsNew",
+          "end_to_end_s": 7.836,
+          "plan_s": 2.853,
+          "sampled_child_cpu_s": 0.0,
+          "child_peak_GiB": 0.0,
+          "parent_peak_GiB": 6.306812286376953
+        }
+      ],
+      "output": "/tmp/mapped-write-p5-final1532-new-loaded-b",
+      "mode": "loaded"
+    }
+  },
+  "differentials": {
+    "new-mapped-a": {
+      "raw_original_harness": {
+        "checks": 12779,
+        "mismatches": 0,
+        "differences": [],
+        "metadata_rule": "Only decode/validate loopback URL; compare every remaining byte.",
+        "metadata": [
+          {
+            "file": "after-legacy/.mochi/status-basis",
+            "canonical_bytes": 32531833
+          },
+          {
+            "file": "after/.mochi/status-basis",
+            "canonical_bytes": 32531833
+          },
+          {
+            "file": "bench/.mochi/status-basis",
+            "canonical_bytes": 32531753
+          },
+          {
+            "file": "bench/.mochi/status-tip",
+            "canonical_bytes": 132599
+          },
+          {
+            "file": "stale/.mochi/status-basis",
+            "canonical_bytes": 32531753
+          }
+        ]
+      },
+      "functional_mismatches": 0,
+      "expected_binary_identity_difference": false
+    },
+    "new-mapped-b": {
+      "raw_original_harness": {
+        "checks": 12779,
+        "mismatches": 0,
+        "differences": [],
+        "metadata_rule": "Only decode/validate loopback URL; compare every remaining byte.",
+        "metadata": [
+          {
+            "file": "after-legacy/.mochi/status-basis",
+            "canonical_bytes": 32531833
+          },
+          {
+            "file": "after/.mochi/status-basis",
+            "canonical_bytes": 32531833
+          },
+          {
+            "file": "bench/.mochi/status-basis",
+            "canonical_bytes": 32531753
+          },
+          {
+            "file": "bench/.mochi/status-tip",
+            "canonical_bytes": 132599
+          },
+          {
+            "file": "stale/.mochi/status-basis",
+            "canonical_bytes": 32531753
+          }
+        ]
+      },
+      "functional_mismatches": 0,
+      "expected_binary_identity_difference": false
+    },
+    "new-loaded-b": {
+      "raw_original_harness": {
+        "checks": 12779,
+        "mismatches": 0,
+        "differences": [],
+        "metadata_rule": "Only decode/validate loopback URL; compare every remaining byte.",
+        "metadata": [
+          {
+            "file": "after-legacy/.mochi/status-basis",
+            "canonical_bytes": 32531833
+          },
+          {
+            "file": "after/.mochi/status-basis",
+            "canonical_bytes": 32531833
+          },
+          {
+            "file": "bench/.mochi/status-basis",
+            "canonical_bytes": 32531753
+          },
+          {
+            "file": "bench/.mochi/status-tip",
+            "canonical_bytes": 132599
+          },
+          {
+            "file": "stale/.mochi/status-basis",
+            "canonical_bytes": 32531753
+          }
+        ]
+      },
+      "functional_mismatches": 0,
+      "expected_binary_identity_difference": false
+    },
+    "old-mapped": {
+      "raw_original_harness": {
+        "checks": 12779,
+        "mismatches": 1,
+        "differences": [
+          "binary hashes"
+        ],
+        "metadata_rule": "Only decode/validate loopback URL; compare every remaining byte.",
+        "metadata": [
+          {
+            "file": "after-legacy/.mochi/status-basis",
+            "canonical_bytes": 32531833
+          },
+          {
+            "file": "after/.mochi/status-basis",
+            "canonical_bytes": 32531833
+          },
+          {
+            "file": "bench/.mochi/status-basis",
+            "canonical_bytes": 32531753
+          },
+          {
+            "file": "bench/.mochi/status-tip",
+            "canonical_bytes": 132599
+          },
+          {
+            "file": "stale/.mochi/status-basis",
+            "canonical_bytes": 32531753
+          }
+        ]
+      },
+      "functional_mismatches": 0,
+      "expected_binary_identity_difference": true
+    },
+    "literal_flat_tables": {
+      "new-mapped-a": {
+        "flat-parent": true,
+        "flat-parent-stamp-v2": true
+      },
+      "new-mapped-b": {
+        "flat-parent": true,
+        "flat-parent-stamp-v2": true
+      }
+    },
+    "seed_unchanged": true
+  },
+  "land_median_ratio_to_loaded": 1.4646168862859932,
+  "land_target_1_2_met": false
+}

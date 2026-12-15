@@ -60,7 +60,9 @@ import Mochi.Foot.BoundedReadPlan
 import Mochi.Foot.AttemptMemo
 import Mochi.Foot.PatchFlatLand
 import Mochi.Foot.UFlatRetry
+import Mochi.Foot.ReplyTabPlan
 import Mochi.Foot.CheckoutPrefix
+import Mochi.Foot.CheckoutSaved
 import Mochi.Foot.NoTreeReply
 import Mochi.Foot.QueueBytes
 import Mochi.Foot.ReadPlan
@@ -2848,8 +2850,9 @@ inductive FootCandidate where
 /-- The existing bounded transport, with a proved native checkout envelope. -/
 def wsFootAttempt (d : Daemon) (f : FootRuntime) (S : FootSnapshot) (job : Job) :
     IO (Except String (Option (List Action × ByteArray))) := do
+  let saved ← f.saved.get
   let compute := fun (_ : Unit) => match S.rd with
-    | .ok D => Mochi.Foot.Direct.wsNewPrefix f.flat f.keys job.now job.rt job.reqB.toReq D.reads
+    | .ok D => Mochi.Foot.Direct.wsNewSaved saved f.flat f.keys job.now job.rt job.reqB.toReq D.reads
     | .error _ => none
   if d.child then
     let (code,bytes) ← planChildRaw (fun _ => Mochi.Foot.wsEncode (compute ()))
@@ -2891,7 +2894,7 @@ def planFoot (d : Daemon) (f : FootRuntime) (S : FootSnapshot) (rows : Option (L
       Mochi.Remote.ResolveSidesRd.addB req U.rd
         (Mochi.Remote.ResolveSeen.reads req U.rd
           (Mochi.Remote.ResolveAtomic.guardB req
-            (Mochi.Foot.UFlatRetry.plan f.flat f.keys d.prov rows job.now req U)))
+            (Mochi.Foot.ReplyTabPlan.plan f.flat f.keys d.prov rows job.now req U)))
     let found ← if d.child then planReplyIn d plan else pure none
     let result ← match found with
       | some r => pure r

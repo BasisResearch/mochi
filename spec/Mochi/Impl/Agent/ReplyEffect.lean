@@ -380,12 +380,28 @@ theorem landStore_refusal_no_appends (o l : Bytes) (files : List (List String ×
     · exact hn
 
 /-- `land` is listed apart from the refusals above: **believed true, proof outstanding**,
-not false. The lemma this was waiting for is now here -- `landStore_refusal_no_appends`
-proves exactly the fact the note used to call outstanding, that the guard
-`!snapAppends (sa.take 3)` at `Cli.lean:1472` implies `appendsOf sa = []`, so the one
-refusal that still returns its own batch returns an empty one. What is left for `land`'s
-case is not that fact but the command-level assembly over the rest of `landChecked`,
-`landWith` and `retryActs`, which is the largest command in the planner. -/
+not false.
+
+**CORRECTION (tests, 2026-12-15).** This note used to say what remained was "the
+command-level assembly", and that was wrong. The assembly is cheap, and most of it is
+done: `landStore_refusal_no_appends` and `landStore_refusal_replyOnly` settle the guard's
+own refusal, and every other leaf is either a bare `failA` or a path whose exit cannot be
+a `refusalCode` at all -- the retry and success replies take `max` over `landExit` (0 or
+3) and `land`'s extras (`exitOk`), so they report `exitOk` or `exitFlagged` and A's
+hypothesis is vacuous there.
+
+What is actually left is ONE STORE-LEVEL OBLIGATION. On the path where the batch
+succeeded, `landWithP` hands `reportData d2.objs d2.log cid` to the reply, and
+`reportData` has three error cases (`FState.load` failing, "change {cid} is not the last
+landing", "change {cid} is missing", `Cli.lean:344`/`:369`). On that branch the reply is
+`noOut json sa ++ failA json e` -- appends present, exit `exitFailed` -- and
+`landChecked`'s recogniser does not drop it, because the landing really did happen so
+`priorLandingW` finds it. It is NOT a bug: `o`/`l` must have loaded for the batch to exist
+at all, appending a valid submit/land record keeps the store loadable (`load_append`), and
+`doSnapshot` with `on = none` lands `cid` while `landStore`'s `.merge cid` lands it when
+`on` is `some i`, so `main`'s last IS `cid`. But none of that is proved here, and until it
+is, A for `land` is not closed. The obligation is a store lemma, not a planner one, which
+is why it is called out separately rather than left as "assembly". -/
 def ACmd.refusalUnproved : ACmd → Bool
   | .land .. => true
   | _ => false
