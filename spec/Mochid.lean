@@ -52,6 +52,7 @@ import Mochi.Foot.CheckoutPrefix
 import Mochi.Foot.NoTreeReply
 import Mochi.Foot.QueueBytes
 import Mochi.Foot.ReadPlan
+import Mochi.Foot.ForgeAllRead
 import Mochi.Foot.SpecialRead
 import Mochi.Remote.Proc
 import Mochi.Remote.Daemon
@@ -3034,7 +3035,7 @@ def handleFoot (d : Daemon) (f : FootRuntime) (c : TCP.Socket.Client) : IO Unit 
               match noTree with
               | some bytes => bytes
               | none => renderB rt
-                (Mochi.Remote.RdMachine.planReadsCached P.flat d.prov P.rows requestTime reqB P.snapshot).reply)
+                (Mochi.Remote.RdMachine.planReadsAllCached P.flat d.prov P.rows requestTime reqB P.snapshot).reply)
         endReq d rid h.target "answered"
     unless ran do
       refuseBusy d c "http" h.target (if cls == .land then "land-queue-full" else "read-slots-full")

@@ -1459,6 +1459,120 @@ generic.update({
     'Mochi.Machine.Mread.span_complete_safe',
     'Mochi.Machine.Mread.span_complete_witness',
 })
+generic.update({
+    'Mochi.Machine.Mread.line_error_end_read_exec',
+    'Mochi.Machine.Mread.line_error_nonzero_checkpoint_exec',
+    'Mochi.Machine.Mread.line_error_mapped_checkpoint_exec',
+    'Mochi.Machine.Mread.line_error_damage_outside',
+    'Mochi.Machine.Mread.line_error_damage_helper_outside',
+    'Mochi.Machine.Mread.line_damage_world',
+    'Mochi.Machine.Mread.line_damage_safe',
+    'Mochi.Machine.Mread.line_damage_witness',
+    'Mochi.Machine.Mread.line_complete_world',
+    'Mochi.Machine.Mread.line_complete_safe',
+    'Mochi.Machine.Mread.line_complete_witness',
+    'Mochi.Machine.Mread.line_guarded_row_bound',
+    'Mochi.Machine.Mread.put_slice_fetch_0',
+    'Mochi.Machine.Mread.put_slice_fetch_2',
+    'Mochi.Machine.Mread.put_slice_fetch_4',
+    'Mochi.Machine.Mread.put_slice_fetch_5',
+    'Mochi.Machine.Mread.put_slice_fetch_6',
+    'Mochi.Machine.Mread.put_slice_fetch_9',
+    'Mochi.Machine.Mread.put_slice_fetch_15',
+    'Mochi.Machine.Mread.put_slice_fetch_18',
+    'Mochi.Machine.Mread.put_slice_fetch_21',
+    'Mochi.Machine.Mread.put_slice_fetch_24',
+    'Mochi.Machine.Mread.put_slice_fetch_832',
+    'Mochi.Machine.Mread.put_slice_extra_scalar_rejected',
+    'Mochi.Machine.Mread.put_slice_extra_divide_rejected',
+    'Mochi.Machine.Mread.put_slice_extra_string_rejected',
+    'Mochi.Machine.Mread.put_slice_extra_fallback',
+    'Mochi.Machine.Mread.put_slice_push_exec',
+    'Mochi.Machine.Mread.put_slice_scalar_fetch_6',
+    'Mochi.Machine.Mread.put_slice_scalar_fetch_9',
+    'Mochi.Machine.Mread.put_slice_scalar_fetch_15',
+    'Mochi.Machine.Mread.put_slice_scalar_fetch_18',
+    'Mochi.Machine.Mread.put_slice_scalar_fetch_21',
+    'Mochi.Machine.Mread.put_slice_scalar_fetch_24',
+    'Mochi.Machine.Mread.put_slice_scalar_fetch_832',
+    'Mochi.Machine.Mread.put_slice_size_guard_exec',
+    'Mochi.Machine.Mread.put_slice_offset_guard_exec',
+    'Mochi.Machine.Mread.put_slice_remainder_exec',
+    'Mochi.Machine.Mread.put_slice_bad_guards_exec',
+    'Mochi.Machine.Mread.put_slice_prologue_registers',
+    'Mochi.Machine.Mread.put_slice_prologue_vectors',
+    'Mochi.Machine.Mread.put_slice_push_lower_relative',
+    'Mochi.Machine.Mread.put_slice_prologue_frame',
+    'Mochi.Machine.Mread.put_slice_push_stack_words',
+    'Mochi.Machine.Mread.put_slice_prologue_stack_words',
+    'Mochi.Machine.Mread.put_slice_prologue_exec',
+    'Mochi.Machine.Mread.put_slice_call_832_exec',
+    'Mochi.Machine.Mread.put_slice_damage_outside',
+    'Mochi.Machine.Mread.put_slice_damage_world',
+    'Mochi.Machine.Mread.put_slice_damage_safe',
+    'Mochi.Machine.Mread.put_slice_damage_witness',
+    'Mochi.Machine.Mread.PutSliceDamageInputs.spec',
+    'Mochi.Machine.Mread.put_slice_damage_refines_world',
+    'Mochi.Machine.Mread.put_slice_damage_native_spec',
+    'Mochi.Machine.Mread.put_slice_zero_fetch_30',
+    'Mochi.Machine.Mread.put_slice_zero_fetch_34',
+    'Mochi.Machine.Mread.put_slice_zero_fetch_41',
+    'Mochi.Machine.Mread.put_slice_zero_fetch_128',
+    'Mochi.Machine.Mread.put_slice_zero_fetch_135',
+    'Mochi.Machine.Mread.put_slice_zero_fetch_138',
+    'Mochi.Machine.Mread.put_slice_zero_fetch_145',
+    'Mochi.Machine.Mread.put_slice_zero_fetch_151',
+    'Mochi.Machine.Mread.put_slice_zero_fetch_235',
+    'Mochi.Machine.Mread.put_slice_zero_fetch_242',
+    'Mochi.Machine.Mread.put_slice_zero_fetch_248',
+    'Mochi.Machine.Mread.put_slice_zero_fetch_251',
+    'Mochi.Machine.Mread.put_slice_zero_fetch_631',
+    'Mochi.Machine.Mread.put_slice_zero_fetch_632',
+    'Mochi.Machine.Mread.put_slice_zero_fetch_633',
+    'Mochi.Machine.Mread.put_slice_zero_fetch_635',
+    'Mochi.Machine.Mread.put_slice_zero_fetch_637',
+    'Mochi.Machine.Mread.put_slice_zero_scalar_fetch_30',
+    'Mochi.Machine.Mread.put_slice_zero_scalar_fetch_34',
+    'Mochi.Machine.Mread.put_slice_zero_scalar_fetch_41',
+    'Mochi.Machine.Mread.put_slice_zero_scalar_fetch_128',
+    'Mochi.Machine.Mread.put_slice_zero_scalar_fetch_135',
+    'Mochi.Machine.Mread.put_slice_zero_scalar_fetch_138',
+    'Mochi.Machine.Mread.put_slice_zero_scalar_fetch_145',
+    'Mochi.Machine.Mread.put_slice_zero_scalar_fetch_151',
+    'Mochi.Machine.Mread.put_slice_zero_scalar_fetch_235',
+    'Mochi.Machine.Mread.put_slice_zero_scalar_fetch_242',
+    'Mochi.Machine.Mread.put_slice_zero_scalar_fetch_248',
+    'Mochi.Machine.Mread.put_slice_zero_scalar_fetch_251',
+    'Mochi.Machine.Mread.put_slice_zero_scalar_fetch_637',
+    'Mochi.Machine.Mread.put_slice_zero_guard_exec',
+    'Mochi.Machine.Mread.put_slice_zero_extra_scalar_rejected',
+    'Mochi.Machine.Mread.put_slice_zero_extra_divide_rejected',
+    'Mochi.Machine.Mread.put_slice_zero_extra_string_rejected',
+    'Mochi.Machine.Mread.put_slice_zero_extra_fallback',
+    'Mochi.Machine.Mread.put_slice_zero_pop_exec',
+    'Mochi.Machine.Mread.put_slice_counter_load_exec',
+    'Mochi.Machine.Mread.put_slice_counter_store_exec',
+    'Mochi.Machine.Mread.put_slice_counter_code_disjoint',
+    'Mochi.Machine.Mread.put_slice_zero_length_exec',
+    'Mochi.Machine.Mread.put_slice_counter_guard_exec',
+    'Mochi.Machine.Mread.put_slice_zero_add_exec',
+    'Mochi.Machine.Mread.put_slice_zero_tick_exec',
+    'Mochi.Machine.Mread.put_slice_push_upper_slot',
+    'Mochi.Machine.Mread.put_slice_prologue_saved_words',
+    'Mochi.Machine.Mread.put_slice_zero_epilogue_exec',
+    'Mochi.Machine.Mread.put_slice_zero_pointer_exec',
+    'Mochi.Machine.Mread.put_slice_zero_spec',
+    'Mochi.Machine.Mread.put_slice_store_loaded_word',
+    'Mochi.Machine.Mread.put_slice_small_counter_int',
+    'Mochi.Machine.Mread.put_slice_zero_counter_memory',
+    'Mochi.Machine.Mread.put_slice_zero_prologue_exec',
+    'Mochi.Machine.Mread.put_slice_zero_complete_exec',
+    'Mochi.Machine.Mread.put_slice_zero_caller_frame',
+    'Mochi.Machine.Mread.put_slice_zero_refines_exec',
+    'Mochi.Machine.Mread.put_slice_zero_world',
+    'Mochi.Machine.Mread.put_slice_zero_safe',
+    'Mochi.Machine.Mread.put_slice_zero_witness',
+})
 for path, expected in [(out / 'axioms.log', generic), (out / 'elf.log', artifact)]:
     text = path.read_text()
     reports = re.findall(
@@ -1473,7 +1587,7 @@ for path, expected in [(out / 'axioms.log', generic), (out / 'elf.log', artifact
     print(f'Reader standard-axiom audit passed ({len(reports)} reports in {path.name})')
 PY
 
-for invocation in 'word rd_u64.part.0.isra.0' 'cell cell.part.0' 'memcpy memcpy' 'memset memset' 'rows rows' 'need_count need_count' 'parse parse_u64.part.0' 'line line_of' 'flush flush_out' 'put_char put_ch' 'put_string put_str' 'put_number put_u64' 'span span_of.part.0' 'die3 die3' 'die die' 'damaged damaged'; do
+for invocation in 'word rd_u64.part.0.isra.0' 'cell cell.part.0' 'memcpy memcpy' 'memset memset' 'rows rows' 'need_count need_count' 'parse parse_u64.part.0' 'line line_of' 'flush flush_out' 'put_char put_ch' 'put_string put_str' 'put_number put_u64' 'span span_of.part.0' 'die3 die3' 'die die' 'damaged damaged' 'put_slice put_slice.isra.0'; do
   read -r stem symbol <<< "$invocation"
   python3 "$repo/tools/check_elf_symbol_bytes.py" "$out/mread.elf" "$symbol" \
     "$out/mread-$stem.bin" --objdump-json "$out/$stem.json"
@@ -1488,7 +1602,7 @@ out = Path(sys.argv[1])
 sys.path.insert(0, sys.argv[2])
 from kraken_elf_certificate import search_hints
 
-for stem in ['word', 'cell', 'memcpy', 'memset', 'rows', 'need_count', 'parse', 'line', 'flush', 'put_char', 'put_string', 'put_number', 'span', 'die3', 'die', 'damaged']:
+for stem in ['word', 'cell', 'memcpy', 'memset', 'rows', 'need_count', 'parse', 'line', 'flush', 'put_char', 'put_string', 'put_number', 'span', 'die3', 'die', 'damaged', 'put_slice']:
     changed = bytearray((out / f'mread-{stem}.bin').read_bytes())
     changed[-1] ^= 1
     (out / f'{stem}-changed.bin').write_bytes(changed)
@@ -2033,10 +2147,22 @@ for stem, relative in [('die3', 138), ('die', 0), ('damaged', 1)]:
     image[error_hints[stem]['placement'][0]+relative] ^= 1
     (out / f'mread-error-{stem}-changed.elf').write_bytes(image)
 image = bytearray(diagnostic_image)
+slice_hints, _ = search_hints(image, {'put_slice.isra.0'})
+image[slice_hints['put_slice.isra.0']['placement'][0] + 138] ^= 1
+(out / 'mread-slice-changed.elf').write_bytes(image)
+slice_rows = json.loads((out / 'put_slice.json').read_text())
+selected = [0,2,4,5,6,9,15,18,21,24,30,34,41,128,135,138,145,151,235,242,248,251,631,632,633,635,637,832]
+for pc in selected:
+    rows = [dict(row) for row in slice_rows]
+    row = next(row for row in rows if row['pc']==pc)
+    row['text'] = 'nop'
+    (out / f'slice-instruction-{pc}.json').write_text(json.dumps(rows)+'\n')
+(out / 'slice-mutants.txt').write_text(''.join(f'{pc}\n' for pc in selected))
+image = bytearray(diagnostic_image)
 image[diagnostic_offset] ^= 1
 (out / 'mread-error-diagnostic-changed.elf').write_bytes(image)
 PY
-for invocation in 'word rd_u64.part.0.isra.0' 'cell cell.part.0' 'memcpy memcpy' 'memset memset' 'rows rows' 'need_count need_count' 'parse parse_u64.part.0' 'line line_of' 'flush flush_out' 'put_char put_ch' 'put_string put_str' 'put_number put_u64' 'span span_of.part.0' 'die3 die3' 'die die' 'damaged damaged'; do
+for invocation in 'word rd_u64.part.0.isra.0' 'cell cell.part.0' 'memcpy memcpy' 'memset memset' 'rows rows' 'need_count need_count' 'parse parse_u64.part.0' 'line line_of' 'flush flush_out' 'put_char put_ch' 'put_string put_str' 'put_number put_u64' 'span span_of.part.0' 'die3 die3' 'die die' 'damaged damaged' 'put_slice put_slice.isra.0'; do
   read -r stem symbol <<< "$invocation"
   if python3 "$repo/tools/check_elf_symbol_bytes.py" "$out/mread.elf" "$symbol" \
       "$out/$stem-changed.bin" > "$out/negative-byte.log" 2>&1; then
@@ -2175,6 +2301,33 @@ for stem, field in entries:
         raise SystemExit(f'diagnostic rejection requires a verification exception for {stem} {field}')
 print('Rejected all 70 diagnostic register, address, immediate, target and syscall mutations')
 PYERRORAST
+while read -r pc; do
+  if nice "$lake" env lean --run CrossCheck.lean mread_put_slice \
+      "$out/slice-instruction-$pc.json" > "$out/negative-slice-$pc.log" 2>&1; then
+    echo "changed slice instruction $pc was accepted" >&2
+    exit 1
+  else
+    rejected_status=$?
+  fi
+  if (( rejected_status != 1 )); then
+    echo "slice instruction $pc rejection exited $rejected_status" >&2
+    exit 1
+  fi
+done < "$out/slice-mutants.txt"
+python3 - "$out" <<'PYSLICEAST'
+from pathlib import Path
+import re
+import sys
+out=Path(sys.argv[1])
+entries=(out/'slice-mutants.txt').read_text().splitlines()
+if len(entries)!=len(set(entries)) or len(entries)!=28:
+    raise SystemExit('incomplete slice AST audit')
+for pc in entries:
+    text=(out/f'negative-slice-{pc}.log').read_text()
+    if 'uncaught exception:' not in text or re.search(r'^(?:error\b|.*:\d+:\d+:\s+error\b)',text,re.M):
+        raise SystemExit(f'slice rejection requires a verification exception at {pc}')
+print('Rejected all 28 selected slice instruction mutations')
+PYSLICEAST
 python3 "$repo/tools/kraken_mread_certificate.py" "$out/mread-changed.elf" \
   "$out/ReaderMutantCertificate.lean"
 if nice "$lake" env lean "$out/ReaderMutantCertificate.lean" > "$out/negative-elf.log" 2>&1; then
@@ -2270,4 +2423,29 @@ if first is None or not start <= int(first[1]) < end:
 PYERRORELF
 done
 echo 'Rejected all 4 diagnostic whole-ELF mutations at their checked code or message quote'
+python3 "$repo/tools/kraken_mread_certificate.py" "$out/mread-slice-changed.elf" \
+  "$out/ReaderSliceMutantCertificate.lean"
+if nice "$lake" env lean "$out/ReaderSliceMutantCertificate.lean" > "$out/negative-slice-elf.log" 2>&1; then
+  echo 'changed whole-ELF slice counter store was accepted' >&2
+  exit 1
+else
+  rejected_status=$?
+fi
+if (( rejected_status != 1 )); then
+  echo "slice quote rejection exited $rejected_status" >&2
+  exit 1
+fi
+python3 - "$out/ReaderSliceMutantCertificate.lean" "$out/negative-slice-elf.log" <<'PYSLICEELF'
+from pathlib import Path
+import re
+import sys
+certificate, log=map(Path,sys.argv[1:])
+lines=certificate.read_text().splitlines()
+start=next(index+1 for index,line in enumerate(lines) if line.startswith('theorem slice_code '))
+end=next((index+1 for index in range(start,len(lines)) if lines[index].startswith('theorem ')),len(lines)+1)
+first=re.search(r'^.*?:(\d+):\d+:\s+error\b',log.read_text(),re.M)
+if first is None or not start<=int(first[1])<end:
+    raise SystemExit('first whole-ELF slice rejection must be slice_code')
+print('Rejected the whole-ELF slice mutation at its checked code quote')
+PYSLICEELF
 echo 'Reader proofs, standard-axiom audits, ELF bytes, objdump ASTs and negative checks passed'

@@ -57,6 +57,7 @@ import MochiMread.StringCode
 import MochiMread.NumberDecoder
 import MochiMread.SpanCpu
 import MochiMread.ErrorDecoder
+import MochiMread.PutSliceCode
 import MochiMread.LineCode
 import MochiMread.NeedCountCode
 open Lean Mochi.Machine.Mmap Encoding
@@ -505,6 +506,19 @@ def checkSpanRows (bytes : List UInt8) (rows : Array Row) : Except String Nat :=
   unless remaining.isEmpty do throw "span listing is incomplete"
   return mutants
 
+/-- Cross-check every instruction used by malformed and admitted empty slices. -/
+def checkSliceRows (bytes : List UInt8) (rows : Array Row) : Except String Nat := do
+  let selected := [0,2,4,5,6,9,15,18,21,24,30,34,41,128,135,138,145,151,235,242,248,251,631,632,633,635,637,832]
+  let mut mutants := 0
+  for offset in selected do
+    let some row := rows.find? (·.pc==offset) | throw "missing slice instruction"
+    let localRow := {row with pc := 0, target := row.target.map (· - Int.ofNat offset)}
+    let checked ← checkErrorRows ((bytes.drop offset).take row.size) #[localRow]
+    mutants := mutants+checked
+  unless selected.length==28 && mutants==90 do
+    throw "incomplete slice cross-check"
+  return mutants
+
 def main (args : List String) : IO Unit := do
   let (symbol, path, tailDump) ← match args with
     | [symbol, path] => pure (symbol, path, none)
@@ -541,6 +555,7 @@ def main (args : List String) : IO Unit := do
     | ["finalize_free_nonempty", path, dump] => pure ("finalize_free_nonempty", path, some dump)
     | _ => throw (IO.userError "expected symbol, objdump JSON, and optional relocated bytes")
   let bytes ← match symbol with
+    | "mread_put_slice" => pure Mochi.Machine.Mread.readerPutSliceBytes
     | "mread_die3" => pure Mochi.Machine.Mread.readerDie3Bytes
     | "mread_die" => pure Mochi.Machine.Mread.readerDieBytes
     | "mread_damaged" => pure Mochi.Machine.Mread.readerDamagedBytes
@@ -728,6 +743,10 @@ def main (args : List String) : IO Unit := do
         pure bytes
     | _ => throw (IO.userError s!"unknown symbol {symbol}")
   let rows : Array Row ← IO.ofExcept <| fromJson? (← IO.ofExcept <| Json.parse (← IO.FS.readFile path))
+  if symbol == "mread_put_slice" then
+    let mutants ← IO.ofExcept (checkSliceRows bytes rows)
+    IO.println s!"{symbol}: 28 selected objdump boundaries, instruction ASTs and targets agree, {mutants} changed branch conditions rejected"
+    return
   if symbol == "mread_die3" || symbol == "mread_die" || symbol == "mread_damaged" then
     let mutants ← IO.ofExcept (checkErrorRows bytes rows)
     IO.println s!"{symbol}: {rows.size} objdump boundaries, instruction ASTs and syscall opcodes agree, {mutants} changed branch conditions rejected"

@@ -90,3 +90,7 @@ import MochiMread.ErrorReadOnly
 import MochiMread.ErrorRowsCompleteWorld
 import MochiMread.ErrorCountCompleteWorld
 import MochiMread.SpanErrorWholeWorld
+
+import MochiMread.LineErrorBounds
+import MochiMread.PutSliceDamageSpec
+import MochiMread.PutSliceZeroWorld

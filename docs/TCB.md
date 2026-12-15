@@ -446,7 +446,53 @@ reads, which is why the read set counts opens.
   `.mochi` is durable, `CkWF.dir`).
 - Symlinks are followed by `readBinFile`; special files are skipped.
 - The lock is advisory (`flock`): only `mochi` processes respect it. It is
-  released when the process exits, however it exits.
+  released when the process exits, however it exits. It is also held on the
+  **open file, not on the name**: a `.mochi/lock` that someone removes -- a
+  leftover file looks stale, and deleting it is the obvious thing to try --
+  stops excluding anyone, because the next `mochi` creates a new file at the
+  same name and locks that. Two `mochi pull`s then appended the same records to
+  one clone and left it unloadable ("duplicate change 1175", C27-R-pull-race).
+  Detected, not prevented: the holder writes a mark into the file it locked
+  (`lockMark`) and a command about to append checks it (`stillLocked`).
+
+### THE APPEND OBLIGATION (C27-R-pull-race)
+
+**What the shell owes the core, and the one gap behind that bug.** Every write
+command validates its batch *before* the append -- `pullApply` loads the whole
+appended store (`PullClientB.accepted_loads`: an accepted batch is one whose
+append loads, and a store that loads holds no change twice, since `Foot.sstep`
+refuses a repeated `submit`), and `landChecked` extends the state with its own
+actions -- but no theorem says the bytes that end up in the files are those
+bytes. The shell chooses the offsets, so this is an obligation, not a theorem:
+
+> For a batch `b` accepted on the store's bytes `lo`, `ll`, after the command
+> returns `.mochi/objects` holds exactly `lo ++ b.objs` and `.mochi/log` holds
+> exactly `ll ++ b.recs`, and no other process appended to either file between
+> the read of `lo`, `ll` and those writes.
+
+The model side of it, over the existing spec (`Remote/PullClientB.lean`), is:
+
+```lean
+theorem accepted_loads (lo ll : ByteArray) (r : RespB) (batch : BatchB)
+    (h : (apply lo ll r).1 = some batch) :
+    checkLoad (appendShared lo batch.objs) (appendShared ll batch.recs) = .ok ()
+```
+
+which is proved; the obligation above is what pairs with it, and what the
+runtime checks now stand in for:
+
+| check | when | `spec/Mochi/Shell/AppendCheck.lean` |
+|---|---|---|
+| the lock we hold is still `.mochi/lock` | before the append | `Main.stillLocked`, `lockMarkIs` |
+| the tail of each file is exactly this batch's frames | after the append | `appendedIs` (bounded: it maps the files and compares only the tail) |
+| the store loads, or the files go back to the lengths they had | when the tail is something else, or the batch is not in the shell's hands (the recovery path) | `loadsOrRollback`, `appendedLoads`, `rollbackTo` (`truncatePath`) |
+
+`tools/remote/pull_race_test.sh` is the regression: two pulls on one clone and
+two local lands on one store, each with `.mochi/lock` removed under them, and
+the store must still load afterwards. It fails on the code before this check
+("duplicate change 2"). The spec family's C5 (`coord/C27-R-spec-family.md`,
+owned by `tests`) is the model half of this same joint obligation; neither half
+is the whole.
 - `mochi checkout` and `land` write workspace files and `DIR/.mochi/base`
   through `perform` (`write`, `mkdir`). The core refuses to emit a write that
   names a store file (`Agent.safeWrite`), so these never change the store
@@ -2621,10 +2667,55 @@ and whole-ELF mutation checks are retained. Complete commands, remaining
 error/syscall cases, opaque shim FFI interpretation, deployed capture,
 inflate and Darwin remain pending. Both C components remain in the TCB.
 
+
+### Complete line intervals and initial slice paths
+
+`LineErrorWholeWorld.lean` composes every admitted `line_of` interval with
+its native caller return or the complete reversed-interval diagnostic. Both
+word CALLs, the comparison, output stores and RET retain the unchanged
+`R2.Read.lineOf` action and selected caller RAM. `LineErrorBounds.lean`
+derives the existing address bound from the old five-cell count guard, an
+in-range row and a mapping shorter than 2^64 bytes. Every finite CPU/Linux
+prefix is safe and each admitted input has an inhabited final result.
+
+`PutSliceDamageWorld.lean` executes the four native register-save PUSHs,
+both bounds guards and the actual diagnostic CALL for every malformed
+slice. Its resource bundle states the original five readable stack words
+and original-RAM diagnostic resources. `PutSliceDamageSpec.lean` retains
+the unchanged `R2.Read.putSlice` error action. Status 4 preserves logical
+stdout and the exact fixed diagnostic. The modeled status-3 I/O failure
+retains its exact emitted prefix.
+
+`PutSliceZeroComplete.lean` executes all 27 instructions from the native
+slice entry through RET for an admitted empty slice with the existing touched
+counter at most 262143. It needs four register-save words and the original
+caller return word. The proof derives all four saved words, the exact counter
+load, ADD-zero flags and store, the zero-length branches, four POPs and RET.
+The store of the loaded word preserves the whole memory. The resulting
+caller frame retains selected original RAM and vector registers.
+`PutSliceZeroWorld.lean` matches the unchanged successful empty `putSlice`
+action while preserving the live output world and proving all-prefix safety
+and an inhabited native caller return.
+
+The whole-ELF contracts quote the complete 837-byte slice function, derive
+its caller bytes from the checked text load and check the actual diagnostic
+target. Independent objdump checks cover the 28 instructions used by the
+malformed and admitted empty paths. They reject 90 altered branch conditions,
+28 altered instruction rows and a whole-ELF counter-store mutation. All
+207 preceding ELF theorem headers are retained.
+
+Physical mapping, stack, counter, ownership and separation premises remain
+explicit. Hardware/model fidelity, the System V/Linux ABI, stable ordinary
+RAM, exclusive output streams, finite kernel calls and freedom from fatal
+signals remain assumptions. Successful nonempty slices, empty slices that
+trigger mapping maintenance, complete commands, remaining errors/syscalls,
+opaque shim FFI interpretation, deployed capture, inflate and Darwin remain
+pending. Both C components remain in the TCB.
+
 The normal Kraken gate compiles the documented raw-syscall static build,
 quotes its whole ELF into Lean, checks symbol placements and bytes, and proves
 loaded-memory completion, safety and result witnesses for those paths.
-It requires 1569 standard-axiom library reports and 207 ELF reports, plus independent
+It requires 1681 standard-axiom library reports and 227 ELF reports, plus independent
 objdump checks and byte, operand and branch-condition rejection checks. The
 copy and fill checks also reject altered branch targets and whole-ELF bytes.
 String output checks all forty instructions and both current syscall opcodes,

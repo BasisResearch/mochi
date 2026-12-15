@@ -1,0 +1,16 @@
+{
+  "owner": "codex-s4p3",
+  "handoff_owner": "gates",
+  "proof_file": "tools/diag/c27-flat-schema/Collision.lean",
+  "sha256": "1f965784eddfef269ca95accf2a431cded16f4595598c6e2116f77b63023ffee",
+  "proofs": [
+    "Mochi.Diag.FlatSchema.emptyBytes_eq_absentBytes",
+    "Mochi.Diag.FlatSchema.decode_old_empty_as_absent"
+  ],
+  "assumptions": "none; every change/inode/path; standard propext/Classical.choice/Quot.sound only",
+  "finding": "Old untagged list-of-ids empty row has exactly the bytes of the new optional-list absent row. Current nullable decoder accepts it as none; stamp remains flat-parent-stamp-v1. Cache certificate cannot be inferred from decoding alone.",
+  "native_fixture": "Valid two-change deletion fixture produces canonical some []; valid old-v1 payload/stamp accepted as none. Loaded, cold mapped, old-cache mapped, and rebuilt mapped status all succeed with identical correct bytes because statusRowsB falls back to statusV. No independent wrong user reply reproduced.",
+  "default": "gates owns cache/persistence implementation; invalidate/version old format or reestablish per-row certificate. P3 adds diagnostic proof only.",
+  "historical_statement_change": "Peer flatSavedData_roundtrip changed type List Nat\u2192Option(List Nat); preserve original names/statements and add new versioned names.",
+  "raw_artifacts": "/data/home/kirancodes/Documents/code/mochi-ws/ws/s4p0-cove-green/.lake/flat-migration-native"
+}

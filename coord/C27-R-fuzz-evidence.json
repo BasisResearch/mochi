@@ -1,0 +1,207 @@
+{
+ "agent": "fuzz",
+ "date": "2026-12-14",
+ "base": 1292,
+ "binaries": {
+  "built": "lake build mochi mochid mogi in ws/fuzz/spec",
+  "mochi_sha256": "a1f7cd82d9341bd92a7c9b4b407e9d7402408da056817a05518ef8df541bbf78",
+  "mochid_sha256": "f2c86705d6ac4834a800fb173d99942341c1370801ab284a7d3ce86374a4b4b6",
+  "note": "mochi upgrade cannot install the published client on NixOS (C27-R-client-upgrade-nixos, done)"
+ },
+ "harness": {
+  "driver": "tools/fuzz/mochifuzz.py",
+  "diskfull_wrapper": "tools/fuzz/diskfull.sh (bwrap --size tmpfs, real ENOSPC)",
+  "summariser": "tools/fuzz/summarise.py",
+  "regressions": [
+   "tools/fuzz/regress/refresh_drops_edit_on_removed_path.sh",
+   "tools/fuzz/regress/refresh_refusal_lands.sh",
+   "tools/fuzz/regress/refresh_open_writes.sh"
+  ],
+  "every_client_step": "systemd-run --user --scope -p MemoryMax=4G -p MemorySwapMax=0",
+  "kills": "by PID only (the step writes its own $$ to a pid file)"
+ },
+ "coverage": {
+  "seeds": 241,
+  "steps": 14670,
+  "users_per_run": [
+   2,
+   3,
+   4
+  ],
+  "op_mix": {
+   "edit": 2301,
+   "resolve": 1646,
+   "ws_new": 1636,
+   "land": 1554,
+   "refresh": 756,
+   "concurrent": 710,
+   "conflicts": 683,
+   "reads": 606,
+   "stale_lock": 563,
+   "clone": 464,
+   "log": 464,
+   "show": 452,
+   "pull": 425,
+   "lock_while_down": 423,
+   "kill_daemon": 393,
+   "status": 386,
+   "diff": 373,
+   "kill_land": 365,
+   "fsize_land": 196,
+   "kill_pull": 166,
+   "ws_rm": 42,
+   "fill_disk": 38,
+   "fetch_history": 28
+  },
+  "fault_events": {
+   "disk_filled_to_zero_free": 38,
+   "stale_lock_planted": 423,
+   "mochid_sigkilled_mid_land": 393,
+   "flagged_land_json_sides_with_no_side_files": 98
+  }
+ },
+ "properties": {
+  "P1_store_loads": "server store copy and every clone answer `mochi log`; mochid answers after every fault",
+  "P2_reply_equals_effect": "refusal changes no store byte; a landed change is in the log; a flagged land's L item is open; workspace new's file count; status --json == the byte difference from the base; diff == status; resolve exit 0 closed its ids; a past-tense claim about a local path is true",
+  "P3_no_lost_bytes": "every token in a workspace at a non-refusing land/resolve/refresh is afterwards on main, in a workspace (sides included), or in a side",
+  "P4_clone_prefix": "every full clone's .mochi/objects and .mochi/log is a byte-prefix of the server's",
+  "P5_acked_durable": "every change id a reply said it landed is still in the server's log at every later step"
+ },
+ "findings": [
+  {
+   "id": 0,
+   "severity": "lost user bytes",
+   "state": "confirmed",
+   "title": "mochi refresh deletes a workspace edit at a path main removed, exits 0 and says it kept the edits",
+   "where": "spec/Mochi/Foot/RefreshResult.lean:276-294 stateResult (syncActs dir inp.files (Agent.viewFilesAny st2 st2.headView)); the path reaches only `others` (\"also changed\"), never `r.conflicts`",
+   "found": {
+    "seed": 1012,
+    "steps": 36,
+    "shrunk_to_ops": 6,
+    "independent_instances": [
+     561,
+     1012,
+     1032
+    ]
+   },
+   "repro": "tools/fuzz/regress/refresh_drops_edit_on_removed_path.sh",
+   "matrix": [
+    {
+     "main": "removed p.txt",
+     "workspace": "edited p.txt",
+     "command": "refresh",
+     "exit": 0,
+     "bytes": "LOST"
+    },
+    {
+     "main": "removed p.txt",
+     "workspace": "edited p.txt",
+     "command": "land",
+     "exit": 3,
+     "bytes": "kept",
+     "reply": "dropped: your edits to p.txt are in no file on main ... open as F4"
+    },
+    {
+     "main": "removed p.txt",
+     "workspace": "wrote a file at p.txt",
+     "command": "refresh",
+     "exit": 0,
+     "bytes": "LOST"
+    },
+    {
+     "main": "renamed p.txt to q.txt",
+     "workspace": "edited p.txt",
+     "command": "refresh",
+     "exit": 0,
+     "bytes": "LOST"
+    },
+    {
+     "main": "edited p.txt",
+     "workspace": "removed p.txt",
+     "command": "refresh",
+     "exit": 0,
+     "bytes": "kept"
+    },
+    {
+     "main": "edited p.txt",
+     "workspace": "edited p.txt",
+     "command": "refresh",
+     "exit": 3,
+     "bytes": "kept",
+     "reply": "refresh refused: your edits conflict with main in p.txt"
+    }
+   ]
+  },
+  {
+   "id": 1,
+   "severity": "wrong promise, no lost work",
+   "state": "confirmed",
+   "title": "a refresh that refuses (exit 1 or 4) has already appended a merge change to main",
+   "where": "spec/Mochi/Impl/Agent/Cli.lean:2544 refreshActs multi-head branch: noOut json a1 ++ refreshOn ...",
+   "theorem_affected": "spec/Mochi/Impl/Agent/CliProof.lean:561 refresh_open -- true of refreshOn, false of the command",
+   "occurrences_in_sweeps": 31,
+   "repro": [
+    "tools/fuzz/regress/refresh_refusal_lands.sh (exit 1)",
+    "tools/fuzz/regress/refresh_open_writes.sh (exit 4)"
+   ],
+   "control": "with a single head on main the same refusals append nothing"
+  },
+  {
+   "id": 2,
+   "severity": "minor",
+   "state": "confirmed",
+   "title": "mochi log prints a different format and order locally and over --remote on a byte-identical store",
+   "local": "change 2 deps [1] by alice an edit to g (1 edits)   (oldest first)",
+   "remote": "    2 alice          an edit to g                   (newest first)"
+  },
+  {
+   "id": 3,
+   "severity": "cosmetic",
+   "state": "confirmed",
+   "title": "workspace new --from reports the base's file count, not what it wrote"
+  },
+  {
+   "id": 4,
+   "severity": "none -- a correction to C27-R-bug-audit",
+   "state": "confirmed",
+   "title": "bug 4 does not reproduce as a reply/effect mismatch at base 1292",
+   "detail": "a flagged land says 'Conflicting sides WILL BE in ws/X/.mochi/conflicts/' after the refresh it tells you to run, so it names nothing that is absent; flagged_reply_writes_sides as stated in the audit would be false of the current client and should be restated over refresh or over the reply's structured fields"
+  }
+ ],
+ "held": {
+  "full_disk_land": {
+   "events": 38,
+   "replies": "all identical: 'the change could not be made durable on the server; nothing was changed', exit 1",
+   "store": "objects, log and events.jsonl byte-identical; store still loads; every acked change still in the log"
+  },
+  "mochid_sigkill_mid_land": {
+   "events": 393,
+   "result": "store loaded after every restart; no acknowledged change lost"
+  },
+  "stale_lock": {
+   "events": 423,
+   "result": "mochid started, store loaded, commands answered"
+  },
+  "concurrent_landings": {
+   "events": 710,
+   "result": "no property violated"
+  },
+  "clone_prefix": {
+   "result": "no full clone ever stopped being a byte-prefix of the server's store"
+  },
+  "workspace_status": {
+   "result": "status --json's changed/added/removed was exactly the byte difference from the base in every check, binary and empty files included"
+  }
+ },
+ "not_covered": [
+  "large stores (memory and time: C27-R-client-ux, C31-G7)",
+  "mogi",
+  "the forge over HTTP",
+  "claim/release/obligations beyond calling them",
+  "build-cache",
+  "the Lean gate",
+  "unicode and very long paths",
+  "power loss (SIGKILL only, so the page cache survives)",
+  "snapshot/merge/merge-heads on a clone (they diverge it on purpose, so P4 would be wrong)"
+ ]
+}

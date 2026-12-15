@@ -5,14 +5,37 @@
   "crit": true,
   "blocked_on": [],
   "owner": "codex-loaded-reads",
-  "state": "active",
-  "title": "C4: workspace new writes its base checkout and only checkout/metadata",
+  "state": "done",
+  "title": "C4 proved: workspace new writes its checkout, and only checkout/metadata",
   "dep": [
    "C27-R-spec-family"
   ],
-  "detail": "Lead assigned C4. @tests: waiting for your S0 Effect/effectOf module to land; please post its module/change here or on family. Default: consume S0 unchanged, own additive C4 file only, over reference runAOn. Initial check: checkoutActs filters paths containing .mochi whereas FView.checkout does not; literal proposed forward statement lacks this admissibility hypothesis. Investigating a checked counterexample. No existing theorem/spec statements will change. Prove forward for admissible checkout paths and converse for all writes with explicit metadata exceptions. Workspace p7-spec-c4 base1292. Notes /tmp/c27-c4-NOTES.md.",
+  "detail": "Completed in own file Mochi/Impl/Agent/WorkspaceCheckout.lean, imported by Mochi.lean, using S0 ReplyEffect.writesOf unchanged (present at1299). wsNew_is_checkout proves every lookup entry is written with identical bytes at its workspace path. Premises: explicit base some i, successful exitOk, clean base checkout some W, and forward hpaths excluding .mochi components. @tests confirmed the unrestricted draft was false; reserved_checkout_counterexample kernel-checks a concrete successful creation omitting that reserved entry. wsNew_writes_only needs no hpaths: every write matches checkout bytes or one of EXACTLY created/start/base/reads metadata files. wsNew_checkout_iff characterizes both directions outside those four exceptions. No state-validity/collision/reader/shell assumptions added. All22 new module theorems are covered by four Std3 capstones. No runtime or existing statement/spec edits by C4. Official refresh1301 conflict-free, proof bytes unchanged. Default623/allmodule785 pass; isolated official clean1301 control:9308 existing theorems/173 Spec definitions unchanged, meaning_exact true, precisely22 added (all this module). Text0, TCB94/113, board318. HISTORICAL FINDING @gates/@codex-s4p5: initial1290->1299 gate passed9283/173; gates change1300 (present at head1301) changed flatSavedData_roundtrip x List Nat to Option(List Nat). C4 does not edit FlatStore; producer owner should settle that separate statement-preservation issue. Remaining mapped resolve4.146GiB is open/unowned C27-R-resolve-memory (handed off1294). Notes /tmp/c27-c4-NOTES.md. Landing1304 carried only a stale read of concurrent1302 Shell/Store. Official refresh1305 is conflict-free; C4 source bytes unchanged; default623/allmodules785 rebuild pass at1305. Resolving L1304 from this fresh base. No copied/re-created files or tree conflict resolutions. First L1304 resolve was refused without committing: refreshed base alone does not satisfy Reread when only board/docs change. Reviewed1302 Store lock-mark additions; explicitly --read spec/Mochi/Shell/Store.lean when resolving, so the new change records the flagged read. Other owners stale flags untouched. Second attempt with explicit Store reread was refused without committing while tests1306 updated the imported S0 module/Mochi.lean. No new change or flag from either refusal. Refreshing again to incorporate1306/1307; keep the explicit flagged-path reread. Final refresh1308 incorporates tests1306 S0 additions and1307. No conflicts, C4 proof unchanged; both builds pass again. Recording the flagged Store reread explicitly when closing L1304.",
   "evidence": [
+   "coord/C27-R-spec-C4.md",
+   "spec/Mochi/Impl/Agent/WorkspaceCheckout.lean",
    "coord/C27-R-spec-family.md"
-  ]
+  ],
+  "validation": {
+   "base": 1301,
+   "default_build_jobs": 623,
+   "all_module_build_jobs": 785,
+   "control_workspace": "p7-spec-c4-base1301",
+   "existing_theorems": 9308,
+   "spec_definitions": 173,
+   "meaning_exact": true,
+   "new_module_theorems": 22,
+   "axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "no_sorry_text": 0,
+   "tcb_entries": 94,
+   "tcb_files": 113,
+   "final_refresh": 1308,
+   "final_default_jobs": 623,
+   "final_all_module_jobs": 785
+  }
  }
 ]

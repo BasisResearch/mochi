@@ -1,4 +1,5 @@
 import Mochi.Remote.ResolveSides
+import Mochi.Shell.AppendCheck
 import Mochi.Remote.WorkspaceDiff
 import Mochi.Foot.ConflictsRead
 import Mochi.Remote.HeadCkW
@@ -92,6 +93,19 @@ def busyWrite : String :=
   "error: the store is locked by another process (the mochid daemon holds it while it serves this store); " ++
   "this command writes, so run it through the daemon with --remote URL (agent commands), " ++
   "or stop the process that holds the lock\n"
+
+/-- Is `.mochi/lock` still the file this process locked? `flock` is held on the
+open file, so a lock file that someone removed excludes nobody and another mochi
+process may be writing to the store right now; a command that is about to append
+refuses rather than race it (C27-R-pull-race). -/
+def stillLocked (cmd : String) : IO Bool := do
+  let some mark ← lockMarked.get | return true
+  if ← lockMarkIs mark then return true
+  (← IO.getStderr).putStr
+    (s!"error: .mochi/lock was removed or replaced while this {cmd} was running, so another mochi " ++
+     "process may be writing to this store; nothing was changed. Let it finish (or stop it) and run " ++
+     s!"the {cmd} again; never delete .mochi/lock while a mochi command is running\n")
+  return false
 
 /-- Take the lock if it is free; wait up to `MOCHI_LOCK_WAIT` seconds (default 5). -/
 def waitLock : IO Bool := do
@@ -199,7 +213,18 @@ def runProcA (makeA : ByteArray → ByteArray → Option Mochi.Crash.Batch × Li
     ckWrite hs
     return codeOf msgs ok
   | (some b, msgs, hs) =>
-    runProc (fun _ _ => (some b, msgs, hs)) (.serve ob.size lb.size) (some b, msgs, hs) false
+    -- C27-R-pull-race: the store lock must still be ours before the append, and
+    -- what the files hold afterwards must be this batch and nothing else; if it
+    -- is not and the store no longer loads, it is rolled back to the lengths it
+    -- had before (`Shell.loadsOrRollback`), so no mochi process leaves a store
+    -- that does not load
+    unless ← stillLocked "command" do return 1
+    let code ← runProc (fun _ _ => (some b, msgs, hs)) (.serve ob.size lb.size) (some b, msgs, hs) false
+    let (o1, l1) ← Mochi.Shell.storeSizes
+    if o1 == ob.size && l1 == lb.size then return code
+    unless ← Mochi.Shell.appendedIs ob.size lb.size b do
+      unless ← Mochi.Shell.loadsOrRollback ob.size lb.size "this command's own append" do return 1
+    return code
 
 /-- `runStore` with the store's bytes as byte arrays (C27-R-client-ux item 1):
 `makeA` stands for `make` on the files' bytes -- `runARWUA_eq` for the agent
@@ -211,7 +236,16 @@ def runStoreA (makeA : ByteArray → ByteArray → Option Mochi.Crash.Batch × L
   let locked : IO UInt32 := do
     match ← cleanArrays with
     | some (ob, lb) => runProcA makeA ob lb
-    | none => runProc make .bootO (none, [], []) false
+    | none =>
+      -- the store was not clean at boot, so the shell does not hold the batch
+      -- here; it can still refuse to leave a store that does not load
+      let (o0, l0) ← Mochi.Shell.storeSizes
+      unless ← stillLocked "command" do return 1
+      let code ← runProc make .bootO (none, [], []) false
+      let (o1, l1) ← Mochi.Shell.storeSizes
+      if o1 == o0 && l1 == l0 then return code
+      unless ← Mochi.Shell.appendedLoads o0 l0 "this command's append" do return 1
+      return code
   unless ← storeBusy.get do return ← locked
   let some (co, cl) ← readLockFreeA 200 | do
     (← IO.getStderr).putStr ("error: the store is locked by another process and kept changing " ++
@@ -1490,19 +1524,18 @@ def pull (url : String) : IO UInt32 := do
         -- and the lock we hold must still be the store's lock: `flock` is on
         -- the open file, so a removed `.mochi/lock` excludes nobody and another
         -- pull can be appending right now (C27-R-pull-race)
-        if let some mark ← lockMarked.get then
-          unless ← lockMarkIs mark do
-            (← IO.getStderr).putStr
-              ("error: .mochi/lock was removed or replaced while this pull was running, so another " ++
-               "mochi process may be writing to this store; nothing was changed. Let it finish (or stop it) " ++
-               "and run mochi pull again; never delete .mochi/lock while a mochi command is running\n")
-            return 1
+        unless ← stillLocked "pull" do return 1
         let some (co'', cl'') ← Mochi.Shell.PullStore.boot | do
           (← IO.getStderr).putStr "error: a system call failed; the next mochi command will recover the store\n"; return 1
         match Mochi.Remote.PullClientB.checkedStore co cl co'' cl'' with
         | .error msgs => return codeOf msgs (← performAll msgs)
         | .ok (objectSize, logSize) =>
-          Mochi.Shell.PullStore.commit (.serve objectSize logSize) batch msgs
+          let code ← Mochi.Shell.PullStore.commit (.serve objectSize logSize) batch msgs
+          let (o1, l1) ← Mochi.Shell.storeSizes
+          if o1 == objectSize && l1 == logSize then return code
+          unless ← Mochi.Shell.appendedIs objectSize logSize batch.toBatch do
+            unless ← Mochi.Shell.loadsOrRollback objectSize logSize "this pull's own append" do return 1
+          return code
 
 /-- `mochi clone URL [DIR]`: a new store in `DIR` holding the remote's. -/
 def clone (url dir : String) : IO UInt32 := do

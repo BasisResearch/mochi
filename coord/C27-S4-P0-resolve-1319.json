@@ -1,0 +1,217 @@
+{
+  "source_change": 1319,
+  "source_base": 1314,
+  "gate_receipt_change": 1320,
+  "scope": "current mapped cold restart on exact failed16900prefix versus frozen successful loaded1288oracle; not same-source timing pair or live-frame full-run certification",
+  "result": {
+    "fixture": "/data/home/kirancodes/Documents/code/mochi-ws/ws/s4p0-resolve-indexed/.lake/cove-full1288/footprint/store",
+    "workspace": "/data/home/kirancodes/Documents/code/mochi-ws/ws/s4p0-resolve-indexed/.lake/cove-full1288/footprint/client/ws/fix",
+    "reference_head": 1288,
+    "scope": "current mapped cold restart on exact failed16900prefix versus frozen successful loaded1288oracle; not same-source timing pair or live-frame full-run certification",
+    "fixture_before": {
+      "objects": "09d52a4fdbb0e5317148df9e75a3e87cd3c7216db18f95477e83f6c6951cd06b",
+      "log": "83c0654e770e438b07d35e97c86c201fc79f957bc39020123a394ee405cc1707"
+    },
+    "binaries": {
+      "mochi": "ac4579eddcd087f78fc7bd757e4352d8d181959574d42ee6bea1b809af27717d",
+      "mochid": "bdfe4723eb2eeb2993ad5cccdc3bc096198d145f3736e26a3ba58799f520c392"
+    },
+    "requests": [
+      {
+        "label": "resolve",
+        "seconds": 142.026,
+        "exit": 0,
+        "memory_kB": {
+          "parent_VmRSS_kB": 853516,
+          "parent_VmHWM_kB": 979092,
+          "parent_Pss_kB": 851399,
+          "aggregate_RSS_kB": 4812752,
+          "aggregate_PSS_kB": 4346648,
+          "child_VmRSS_kB": 4097396,
+          "child_VmHWM_kB": 4098124,
+          "child_Pss_kB": 3864819
+        },
+        "cap_refusal": null,
+        "passed": true
+      },
+      {
+        "label": "conflicts-resolved",
+        "seconds": 30.075,
+        "exit": 1,
+        "memory_kB": {
+          "child_VmRSS_kB": 1895096,
+          "child_VmHWM_kB": 1896576,
+          "child_Pss_kB": 1564537,
+          "parent_VmRSS_kB": 756372,
+          "parent_VmHWM_kB": 979092,
+          "parent_Pss_kB": 544212,
+          "aggregate_RSS_kB": 2651468,
+          "aggregate_PSS_kB": 1989241
+        },
+        "cap_refusal": "the read took too long",
+        "passed": false
+      },
+      {
+        "label": "pull-full",
+        "seconds": 30.034,
+        "http_status": 503,
+        "memory_kB": {
+          "child_VmRSS_kB": 1894460,
+          "child_VmHWM_kB": 1896852,
+          "child_Pss_kB": 1564217,
+          "parent_VmRSS_kB": 756428,
+          "parent_VmHWM_kB": 979092,
+          "parent_Pss_kB": 425111,
+          "aggregate_RSS_kB": 2650888,
+          "aggregate_PSS_kB": 1989325
+        },
+        "cap_refusal": "the read took too long",
+        "passed": false
+      },
+      {
+        "label": "headck",
+        "seconds": 30.032,
+        "http_status": 503,
+        "memory_kB": {
+          "child_VmRSS_kB": 1897064,
+          "child_VmHWM_kB": 1899376,
+          "child_Pss_kB": 1566887,
+          "parent_VmRSS_kB": 756472,
+          "parent_VmHWM_kB": 979092,
+          "parent_Pss_kB": 425496,
+          "aggregate_RSS_kB": 2653536,
+          "aggregate_PSS_kB": 1992106
+        },
+        "cap_refusal": "the read took too long",
+        "passed": false
+      },
+      {
+        "label": "headck-stream",
+        "seconds": 30.002,
+        "http_status": 503,
+        "memory_kB": {
+          "child_VmRSS_kB": 1897064,
+          "child_VmHWM_kB": 1900108,
+          "child_Pss_kB": 1567187,
+          "parent_VmRSS_kB": 756512,
+          "parent_VmHWM_kB": 979092,
+          "parent_Pss_kB": 486477,
+          "aggregate_RSS_kB": 2653576,
+          "aggregate_PSS_kB": 1992926
+        },
+        "cap_refusal": "the read took too long",
+        "passed": false
+      },
+      {
+        "label": "histories-path",
+        "seconds": 30.031,
+        "http_status": 503,
+        "memory_kB": {
+          "child_VmRSS_kB": 867900,
+          "child_VmHWM_kB": 867900,
+          "child_Pss_kB": 585911,
+          "parent_VmRSS_kB": 688288,
+          "parent_VmHWM_kB": 979092,
+          "parent_Pss_kB": 473001,
+          "aggregate_RSS_kB": 1554920,
+          "aggregate_PSS_kB": 989866
+        },
+        "cap_refusal": "the read took too long",
+        "passed": false
+      },
+      {
+        "label": "file-at",
+        "seconds": 30.031,
+        "http_status": 503,
+        "memory_kB": {
+          "child_VmRSS_kB": 892052,
+          "child_VmHWM_kB": 892052,
+          "child_Pss_kB": 621221,
+          "parent_VmRSS_kB": 688132,
+          "parent_VmHWM_kB": 979092,
+          "parent_Pss_kB": 415238,
+          "aggregate_RSS_kB": 1579196,
+          "aggregate_PSS_kB": 1036459
+        },
+        "cap_refusal": "the read took too long",
+        "passed": false
+      }
+    ],
+    "checks": {
+      "resolve/canonical": true,
+      "resolve/out": true,
+      "resolve/err": true,
+      "conflicts-resolved/canonical": false,
+      "conflicts-resolved/out": false,
+      "conflicts-resolved/err": false,
+      "pull-full/canonical": false,
+      "pull-full/out": false,
+      "pull-full/err": true,
+      "headck/canonical": false,
+      "headck/out": false,
+      "headck/err": true,
+      "headck-stream/canonical": false,
+      "headck-stream/out": false,
+      "headck-stream/err": true,
+      "histories-path/canonical": false,
+      "histories-path/out": false,
+      "histories-path/err": true,
+      "file-at/canonical": false,
+      "file-at/out": false,
+      "file-at/err": true,
+      "store/objects": true,
+      "store/log": true,
+      "fix/base": true,
+      "fix/userfiles": true,
+      "fixture-unchanged": true,
+      "source-workspace-unchanged": true
+    },
+    "passed": false,
+    "boot_seconds": 106.479,
+    "peak_memory_kB": {
+      "parent_VmRSS_kB": 974612,
+      "parent_VmHWM_kB": 979092,
+      "parent_Pss_kB": 972620,
+      "aggregate_RSS_kB": 4812752,
+      "aggregate_PSS_kB": 4346648,
+      "child_VmRSS_kB": 4097396,
+      "child_VmHWM_kB": 4098124,
+      "child_Pss_kB": 3864819
+    },
+    "parent_final_memory_kB": {
+      "VmHWM": 979092,
+      "VmRSS": 687144
+    },
+    "mismatches": 13
+  },
+  "cause_groups": [
+    {
+      "cause": "post-successful-resolve agent conflicts read cap",
+      "owner": "P7",
+      "requests": [
+        "conflicts-resolved"
+      ],
+      "mismatches": 3,
+      "server_seconds": 120.122,
+      "client_seconds": 30.075
+    },
+    {
+      "cause": "read lane occupied by conflicts; read clients cap before replies",
+      "owner": "P7 conflicts root first; P0 reruns integration",
+      "requests": [
+        "pull-full",
+        "headck",
+        "headck-stream",
+        "histories-path",
+        "file-at"
+      ],
+      "mismatches": 10,
+      "client_seconds": "30.002\u201330.034"
+    }
+  ],
+  "independent_wrong_byte_replies": 0,
+  "resolved_durable_parity": true,
+  "timing_reference": "Cold mapped1319 resolve142.026s vs pinned loaded1288 full-run40.611s; not a same-source pair. Previous1288 mapped604.296s cap.",
+  "owner_handoff": "P7 owns ConflictsRd.items/plan/reader implementation. Current handleFoot calls ConflictsRd.plan D.reads rows directly when P.rows isSome, before generic planner. Please profile on exact preserved16900prefix then post-success16901store. Gates owns snapshot publication/prefix/head cache implementation. P0 does not edit either implementation; can integrate completed equality-proved helpers.",
+  "next": "Obtain or fix the root post-resolve read cap before full51row pair; loaded default held."
+}

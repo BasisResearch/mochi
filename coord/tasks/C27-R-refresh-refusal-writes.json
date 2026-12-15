@@ -1,0 +1,18 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-refresh-refusal-writes",
+  "title": "A mochi refresh that refuses (exit 1 or 4) has already appended a merge change to main, and refresh_open is proved of the inner function rather than the command",
+  "owner": "—",
+  "state": "decide",
+  "blocked_on": "the lead routes it; fuzz does not fix core bugs",
+  "dep": [],
+  "crit": false,
+  "done_when": "a refresh that exits with anything but 0 or 3 leaves .mochi/objects, .mochi/log and .mochi/events.jsonl byte-identical, and the two regressions under tools/fuzz/regress/ pass.",
+  "detail": "fuzz 2026-12-14. When main has more than one head, `mochi refresh WS` lands its merge change BEFORE the gate that can refuse it, so a refused refresh changes main. Exit 1: 'refresh refused: since your last landing you read g.txt, which main has changed' with objects 183 -> 213 B and log 162 -> 216 B (tools/fuzz/regress/refresh_refusal_lands.sh). Exit 4: 'refresh refused: main has open conflicts that are not from your edits (F1 f.txt) ... your workspace is unchanged' with objects 233 -> 263 B (tools/fuzz/regress/refresh_open_writes.sh). With a single head on main the same two refusals append nothing, which pins the mechanism. Where: spec/Mochi/Impl/Agent/Cli.lean:2544 `refreshActs`, multi-head branch -- `let a1 := Fast.run (.mergeHeads (wsId ws) \"merge heads\") o l []` then `noOut json a1 ++ refreshOn ...`, so `a1` is in the batch before `refreshOn` is reached and stays there whatever `refreshOn` answers (five failA paths at exit 1, one refuseOpen at exit 4). The exit-4 half matters for the proofs: spec/Mochi/Impl/Agent/CliProof.lean:561 `refresh_open` proves that a `refreshOn` which exits 4 only prints -- 'no workspace file, no base, no event, no store write'. The theorem is true; the command is not, because its subject is `refreshOn` and the command is `refreshActs`. This is C27-R-bug-audit's S1 (refusal_has_no_effect) failing in the real binary, with the existing proof of the inner function reading as if S1 already held here. No bytes are lost by it. 31 occurrences across 241 fuzz seeds. Fix shape: either refreshActs does not commit a1 until refreshOn has agreed, or S1 is stated and proved at refreshActs (and runAOn's .refresh branch) rather than at refreshOn -- the second is the one that would have caught it.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "tools/fuzz/regress/refresh_refusal_lands.sh, tools/fuzz/regress/refresh_open_writes.sh; coord/C27-R-fuzz.md finding 1.",
+  "ord": 2302
+ }
+]

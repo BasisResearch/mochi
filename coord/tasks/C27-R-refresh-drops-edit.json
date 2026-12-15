@@ -1,0 +1,18 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-refresh-drops-edit",
+  "title": "LOST USER BYTES: mochi refresh deletes a workspace edit at a path main removed, exits 0 and says it kept the edits",
+  "owner": "—",
+  "state": "decide",
+  "blocked_on": "the lead routes it; fuzz does not fix core bugs",
+  "dep": [],
+  "crit": true,
+  "done_when": "a refresh that exits 0 leaves every byte that was in the workspace in the workspace, on main, or in a conflict side, and tools/fuzz/regress/refresh_drops_edit_on_removed_path.sh passes.",
+  "detail": "fuzz 2026-12-14. `mochi refresh WS` DELETES a workspace file whose path main has removed, destroying the workspace's unlanded edit to it. It exits 0, prints 'workspace b moved from change 1 to change 2, keeping its edits' and 'also changed: p.txt', writes no conflict side, and `mochi conflicts` then says 'nothing to resolve'. The bytes are afterwards in no file on the machine; they were never submitted, so nothing in the store holds them. Six-step reproduction, shrunk by the harness from a 36-step trace and written out by hand as tools/fuzz/regress/refresh_drops_edit_on_removed_path.sh: two workspaces on change 1; one removes p.txt and lands it; the other writes bytes into p.txt and runs refresh. Three independent instances (seeds 561, 1012, 1032 of coord/C27-R-fuzz-evidence.json). Scope, one case each: main removed + workspace edited + refresh = LOST; the same with `land` instead = kept, and land says exactly the right thing ('dropped: your edits to p.txt are in no file on main: another landing removed or re-created it without them; they are open as F4'); main removed + workspace wrote a file there + refresh = LOST; main renamed p.txt to q.txt + workspace edited p.txt + refresh = LOST; main edited + workspace removed = kept; main edited + workspace edited = kept, and refresh REFUSES with 'your edits conflict with main in p.txt'. So the modify/modify case is handled and the modify/delete case is not. Where: spec/Mochi/Foot/RefreshResult.lean:276-294 `stateResult`, no-conflict branch -- `syncActs dir inp.files W` with `W := Agent.viewFilesAny st2 st2.headView` makes the workspace equal the new main's view, and `W` has no entry at a path main removed, so the file goes; the path reaches neither `r.conflicts` (the planner's report, which sees the workspace's reads) nor `shown`, only `others`, which is printed as 'also changed' and then overwritten. Why it matters: refresh is what every agent is told to run -- the mochi-fleet notes say to run it on a stale report and the client's own flagged-land reply says 'next: mochi refresh b before resolving' -- so an agent doing exactly what it is told loses work, with exit 0 and a reply that says its edits were kept. Two candidate fixes: refuse as the modify/modify case already does (`r.conflicts` would have to include a workspace-changed path that `W` lacks), or keep the file and open the same dropped item `land` opens; the second matches both `land`'s behaviour today and the reply's own promise.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "tools/fuzz/regress/refresh_drops_edit_on_removed_path.sh; coord/C27-R-fuzz.md finding 0; coord/C27-R-fuzz-evidence.json.",
+  "ord": 2301
+ }
+]

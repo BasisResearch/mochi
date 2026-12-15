@@ -1675,3 +1675,47 @@ and whole-ELF mutation checks are retained. Complete commands, remaining
 error/syscall cases, opaque shim FFI interpretation, deployed capture,
 inflate and Darwin remain pending. Both C components remain in the TCB.
 
+
+### Complete line intervals and initial slice paths
+
+`LineErrorWholeWorld.lean` composes every admitted `line_of` interval with
+its native caller return or the complete reversed-interval diagnostic. Both
+word CALLs, the comparison, output stores and RET retain the unchanged
+`R2.Read.lineOf` action and selected caller RAM. `LineErrorBounds.lean`
+derives the existing address bound from the old five-cell count guard, an
+in-range row and a mapping shorter than 2^64 bytes. Every finite CPU/Linux
+prefix is safe and each admitted input has an inhabited final result.
+
+`PutSliceDamageWorld.lean` executes the four native register-save PUSHs,
+both bounds guards and the actual diagnostic CALL for every malformed
+slice. Its resource bundle states the original five readable stack words
+and original-RAM diagnostic resources. `PutSliceDamageSpec.lean` retains
+the unchanged `R2.Read.putSlice` error action. Status 4 preserves logical
+stdout and the exact fixed diagnostic. The modeled status-3 I/O failure
+retains its exact emitted prefix.
+
+`PutSliceZeroComplete.lean` executes all 27 instructions from the native
+slice entry through RET for an admitted empty slice with the existing touched
+counter at most 262143. It needs four register-save words and the original
+caller return word. The proof derives all four saved words, the exact counter
+load, ADD-zero flags and store, the zero-length branches, four POPs and RET.
+The store of the loaded word preserves the whole memory. The resulting
+caller frame retains selected original RAM and vector registers.
+`PutSliceZeroWorld.lean` matches the unchanged successful empty `putSlice`
+action while preserving the live output world and proving all-prefix safety
+and an inhabited native caller return.
+
+The whole-ELF contracts quote the complete 837-byte slice function, derive
+its caller bytes from the checked text load and check the actual diagnostic
+target. Independent objdump checks cover the 28 instructions used by the
+malformed and admitted empty paths. They reject 90 altered branch conditions,
+28 altered instruction rows and a whole-ELF counter-store mutation. All
+207 preceding ELF theorem headers are retained.
+
+Physical mapping, stack, counter, ownership and separation premises remain
+explicit. Hardware/model fidelity, the System V/Linux ABI, stable ordinary
+RAM, exclusive output streams, finite kernel calls and freedom from fatal
+signals remain assumptions. Successful nonempty slices, empty slices that
+trigger mapping maintenance, complete commands, remaining errors/syscalls,
+opaque shim FFI interpretation, deployed capture, inflate and Darwin remain
+pending. Both C components remain in the TCB.

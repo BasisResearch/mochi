@@ -43,6 +43,31 @@ part I would land without review, and everything else depends on it.
 
 ---
 
+## S0a. Every statement's subject is the whole command
+
+**Added after fuzz finding 1, which is the exact failure this rule prevents.**
+`spec/Mochi/Impl/Agent/CliProof.lean:561` `refresh_open` is a TRUE theorem saying a
+refresh onto a conflicted main, of a workspace with edits, refuses and writes nothing.
+The command still appends: `refreshActs` (`Impl/Agent/Cli.lean:2544`) prepends
+`Fast.run (.mergeHeads ..)` in the multi-head branch, and that append is in the batch
+before `refreshOn` is reached and stays there whatever `refreshOn` answers. The
+theorem's subject is `refreshOn`; the command is `refreshActs`. A true theorem about an
+inner function therefore reads as if this family's A already held for that command,
+while the binary refuses with "your workspace is unchanged" after moving main's
+frontier.
+
+**The rule: every A and C statement's subject is `runAOn cmd inp o l st`, the whole
+command, never an inner function.** Checked against each statement below: A, C1, C2,
+C3, C4 and C6 are all stated at `runAOn`. **C5 is the deliberate exception** -- its
+subject is `pullApply`, because `mochi pull` is a client-side shell flow with no
+`runAOn` branch at all, and that is exactly why it is posted as the model half of a
+joint obligation with the shell half rather than as a spec in its own right.
+
+**A consequence for A's build: A's `.refresh` case is FALSE TODAY**, by finding 1. That
+is the spec doing its job -- it refuses to be proved until the bug is fixed. itemsc is
+fixing `refreshActs`; A can be proved for the other nine constructors meanwhile and its
+refresh case lands when theirs does. **A must not be weakened to accommodate it.**
+
 ## A. A refusal has no effect
 
 ```lean
@@ -111,9 +136,23 @@ theorem reply_agrees_with_effect (cmd : ACmd) (inp : Input) (o l : Bytes)
   ∧ (c.flags = rowsOf st' )
 ```
 
-**Catches:** bug 4 (the sides clause is exactly "the file the reply names exists"),
-and the whole "the reply says X, the store did Y" family, which is where bugs 2, 3
-and 4 all live.
+**Catches:** the whole "the reply says X, the store did Y" family, which is where bugs
+2, 3 and 4 all live.
+
+**BUG 4'S CLAUSE IS RESTATED, because the bug does not reproduce at 1292.** Fuzz went
+looking for it with a check of exactly this shape and found the opposite. A flagged land
+says *"next: mochi refresh WS before resolving. Conflicting sides will be in ...;
+refresh also saves your current file as *.workspace-N"* -- future tense, and conditional
+on the refresh it tells you to run. So the land is not naming a file that is not there;
+it is telling the agent to refresh. The one command that says sides *are* saved is
+`refresh`, and it had written them every time. Their harness rule is now "only a
+past-tense claim is a claim", and under it there were no violations in any run. So
+`flagged_reply_writes_sides` as posted in the audit would be **false of the current
+client**, and B's sides clause must be stated **over `refresh`** -- or over the reply's
+structured fields, which is the reshape B3 already requires. What remains true of bug 4
+is only its structural half: a flagged land writes no side *files* and carries the sides
+as diffs in its `--json` reply, so an agent that wants files must refresh. That is a
+design, not a mismatch.
 
 **RISK B1.** The last clause (`c.flags = rowsOf st'`) is the one I would cut first.
 A reply reports the flags of the change it just landed, not the store's whole flag
@@ -210,6 +249,16 @@ and I do not think it is true -- a refresh legitimately rewrites a conflicted fi
 one side, and the user's version survives only as the recovery copy, not line by
 line. I propose the file-granularity statement and flag that the line-granularity
 reading is not what the code does.
+
+**C3 IS FALSE TODAY, and is owned elsewhere.** Fuzz finding 0 is exactly C3's
+counterexample: where another landing removed or renamed a path the workspace had
+edited, `mochi refresh` deletes the edit and still reports "keeping its edits" -- three
+independent instances in the sweep. itemsc is fixing it. Per the lead, **itemsc writes
+C3**, not me: the statement has to match what their fix does at a removed or renamed
+path (keep it? relocate it? recovery copy?), and a statement written against behaviour
+someone else is actively changing is a statement written twice. I hold the schema, will
+adapt S0 to whatever C3 needs, and review C3 against the family rather than authoring
+it. Proposed on the board for itemsc to agree.
 
 ### C4. `workspace new` matches its base
 

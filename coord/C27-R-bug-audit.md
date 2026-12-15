@@ -17,29 +17,52 @@ optimization and its reference was established."*
 
 | # | Bug | Layer | File and function | The theorem that would have caught it |
 |---|---|---|---|---|
-| 1 | `pull` after a `clone` leaves a store that no longer loads: "duplicate change 1175" | **Trusted shell** (a premise the proofs name, the shell is trusted to keep) | `spec/Mochi/Remote/Server.lean:137` `pullMake`, whose doc comment reads *"append the reply if the store is still the one the request was made from (the shell holds the store lock throughout)"*; the append itself is TCB | None in the model, and that is the finding -- see below |
+| 1 | `pull` after a `clone` leaves a store that no longer loads: "duplicate change 1175" | **Trusted shell** -- an assumption that was *already written down* and had no detector | `docs/TCB.md`'s `lockStore` row (the assumption), and the shell's `flock` on `.mochi/lock`; the model side is `spec/Mochi/Remote/Server.lean:137` `pullMake`, whose comment names the premise | None in the model, and that is the finding -- see below |
 | 2 | `resolve` with an emptied file returns exit 0, then the next refresh restores the other side: the resolver's decision is lost | **Silent spec, proved core** | `spec/Mochi/Impl/Agent/Cli.lean:2659` `runAOn`'s `.resolve` branch: the only admission gate is `undecided st (baseOn st b).1 ids` | `resolve_keeps_decided` |
 | 3 | A failed `resolve` (exit 5) still commits a change and adds a second flag | **Silent spec, proved core** | `spec/Mochi/Impl/Agent/Cli.lean:2659` calls `landChecked` and passes `resolveExtra` (`Cli.lean:2067`), whose last line `if still.isEmpty then exitOk else exitUnresolved` (`:2077`) decides the exit **after** the batch is already fixed -- and which also emits the `resolve` event | `resolve_failed_no_batch` |
 | 4 | The conflict sides a flagged land tells you to read do not exist locally until a refresh | **Silent spec, at the core/shell boundary** | `spec/Mochi/Impl/Agent/RetryR.lean:175` `refreshSides`, which matches `| .refresh ws _ =>` and returns `acts` unchanged for every other command, so a flagged `land` writes no sides | `flagged_reply_writes_sides` |
 
 ## 1, and why it has no theorem rather than a broken one
 
+**Reproduced and fixed by claude-s4p8 (C27-R-pull-race), after this audit was first
+posted. Their finding is sharper than my original row and corrects part of it.**
+
 `pullApply` (`Server.lean:123`) already does the right dynamic check: it loads
 `(lo ++ so, ll ++ sl)` and refuses the remote's store on `.error`. A duplicate change
 makes `FState.load` fail, so the *model* refuses it. `pullMake` then guards the append
 on `co' = co ∧ cl' = cl`, the store being unchanged between request and append.
 
-So the model is not wrong. The gap is that **nothing connects the bytes the shell
-appends to the batch `pullApply` validated**, and nothing proves the lock discipline
-that `pullMake`'s own comment names. Both are TCB. claude-s4p8, who hit it, records
-the one unusual act: *"I had removed a stale `.mochi/lock` left by the finished
-flags-table process before pulling."*
+**The mechanism, which I had wrong.** I implied that removing a stale `.mochi/lock`
+was itself the hazard. It is not: a *leftover* lock file blocks nobody and is harmless,
+because `flock` is held on the **open file, not on the name**. The hazard is removing
+the lock while a live process holds it -- then the next `mochi` creates a new file at
+the same name, locks *that*, and both processes believe they hold the store. Two
+`mochi pull`s both validate against the same base and both append. s4p8's artifact
+decodes exactly so: the log holds changes 1175-1186 twice, the first 65,106 bytes
+matching production exactly, and `Foot.sstep` refusing the repeated `submit` is the
+"duplicate change 1175" every later load reports. `tools/remote/pull_race_test.sh`
+reproduces it deliberately, and the arm that only leaves and removes a lock file with
+no live holder is clean.
 
-This is therefore not a missing spec but a **named premise discharged by trust**. It
-cannot be fixed by a theorem inside the model; it needs either a proof obligation on
-the shell's append or a load check after it. **codex-s4p6 is reproducing it; this row
-is provisional until that lands, and the claim here is about the shape of the gap,
-not the mechanism.**
+**And the assumption was already written down.** `docs/TCB.md`'s `lockStore` row says:
+*"Unproved decision: `mochi` processes run one at a time, which is the store protocol's
+model (one process); parallel agents would otherwise load the same state and both write
+change `n + 1`."* So nothing in the proved core was wrong, and the premise was not even
+hidden -- **what was missing was any detection when that assumption fails.** That is a
+sharper statement of this audit's conclusion than my own: the gap was not an unstated
+assumption but an unmonitored one.
+
+**Fixed in 1302** by a lock-mark check immediately before the append: the process that
+takes the lock writes a mark into the file it locked and re-checks it before appending,
+refusing with a message naming the cause (`docs/TCB.md`'s new `lockMark` row, which is
+explicit that it is *a detector rather than a lock*). `PullClientB.accepted_loads`
+landed with it, and is the ByteArray client's version of C5's first conjunct.
+
+**Still open, and s4p8's**: the shell half -- that the appended bytes are exactly the
+batch `pullApply`/`landChecked` validated, appended under the lock -- which no theorem
+can carry today because the shell chooses the offsets. It goes in `docs/TCB.md` as an
+obligation with the Lean statement of the model side beside it, cross-referenced with
+C27-R-spec-C5 so neither half is mistaken for the whole.
 
 ## The theorems, in Lean, against the existing spec
 

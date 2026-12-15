@@ -8,6 +8,7 @@ def main():
     ap=argparse.ArgumentParser()
     for key in ('bin','fixture','out'):ap.add_argument('--'+key,type=Path,required=True)
     ap.add_argument('--flags-cache',type=Path)
+    ap.add_argument('--include-p7-forge',action='store_true',help='also check the completed raw/raws/conflicts API wiring')
     ap.add_argument('--path',required=True);ap.add_argument('--cid',type=int,required=True)
     args=ap.parse_args();r=Path(__file__).resolve().parents[2]
     if not (r/'tools/remote/full_footprint_bench.py').exists():r=Path.cwd().resolve()
@@ -64,8 +65,12 @@ def main():
                         time.sleep(.2)
                     arm['boot_seconds']=round(time.monotonic()-start,3);save();print(mode,'boot',arm['boot_seconds'],flush=True)
                     request('search-blame',command=['search','blame',args.path]);qpath=quote(args.path,safe='/')
-                    for label,q in [('changes','changes'),('files','files'),('blame','blame/'+qpath),('bundle','bundle'),
-                        ('tree','tree'),('history','history/'+qpath),('change','change/1'),('search','search/C27'),('histories','histories')]:
+                    queries=[('changes','changes'),('files','files')]
+                    if args.include_p7_forge:queries.append(('conflicts','conflicts'))
+                    queries += [('blame','blame/'+qpath),('bundle','bundle'),('tree','tree'),('history','history/'+qpath),
+                        ('change','change/1'),('search','search/C27'),('histories','histories')]
+                    if args.include_p7_forge:queries += [('raw','raw/'+qpath),('raws','raws')]
+                    for label,q in queries:
                         request('forge-'+label,target='/api/forge/'+q)
                     request('cli-show-change',command=['show','1'])
                     for label,target in [('headck','/api/headck'),('headck-stream','/api/headck?stream'),

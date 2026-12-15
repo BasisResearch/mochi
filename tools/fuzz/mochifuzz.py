@@ -1,0 +1,1519 @@
+#!/usr/bin/env python3
+"""Property-based tester of the real `mochi` CLI against a local `mochid`.
+
+What it is for: the bugs C27-R-bug-audit catalogued live where no theorem
+reaches -- the trusted shell (lock files, appends to disk) and replies that
+disagree with their own effects.  This harness drives the real binaries on a
+throwaway store, generates random multi-user workflows, injects faults, and
+after *every* step checks four properties:
+
+  P1 store-loads      the server's store, and every clone, still load.
+  P2 reply=effect     what a reply says it landed, wrote, flagged or refused
+                      really happened, and a refusal changed nothing.
+  P3 no-lost-bytes    every line a user submitted is on main, in their
+                      workspace, or in a conflict side.
+  P4 clone-prefix     every full clone's store is a byte-prefix of the
+                      server's.
+
+Each step is one `mochi` process run under
+  systemd-run --user --scope -p MemoryMax=4G -p MemorySwapMax=0
+and faults kill only by the PID of that process.
+
+Usage:
+  mochifuzz.py run    --seed N [--steps K] [--users 2..4] [--faults 0|1]
+  mochifuzz.py replay TRACE.json
+  mochifuzz.py shrink TRACE.json [--out MIN.json]
+  mochifuzz.py sweep  --from A --to B [--steps K]   (seeds A..B, stops on a hit)
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import random
+import re
+import shlex
+import shutil
+import signal
+import subprocess
+import sys
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+SCOPE = [
+    "systemd-run", "--user", "--scope",
+    "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0", "--quiet", "--",
+]
+TOKEN = "fuzztok"
+
+
+def free_port() -> int:
+    """A port nobody is listening on right now (several runs share the machine)."""
+    import socket
+    with socket.socket() as sk:
+        sk.bind(("127.0.0.1", 0))
+        return sk.getsockname()[1]
+
+
+def dec(b: bytes) -> str:
+    """Command output is not always text: round-trip arbitrary bytes."""
+    return b.decode("utf8", "surrogateescape")
+
+
+def enc(s: str) -> bytes:
+    return s.encode("utf8", "surrogateescape")
+
+# Exit codes (spec/Mochi/Impl/Agent/Cli.lean).
+EXIT_OK, EXIT_FAILED, EXIT_USAGE, EXIT_FLAGGED, EXIT_OPEN, EXIT_UNRESOLVED = 0, 1, 2, 3, 4, 5
+# A reply that did not refuse: it is allowed to have changed the store.
+APPLIED = (EXIT_OK, EXIT_FLAGGED)
+
+PATHS = ["f.txt", "g.txt", "d/h.txt", "README.md", "bin.dat", "empty.txt", "d/e/deep.txt"]
+TEXT_PATHS = [p for p in PATHS if p != "bin.dat"]
+STORE_FILES = ["objects", "log"]
+
+
+# --------------------------------------------------------------------------
+# running commands
+# --------------------------------------------------------------------------
+
+@dataclass
+class Res:
+    label: str
+    argv: list[str]
+    cwd: str
+    rc: int
+    out: str
+    err: str
+    secs: float
+    killed: bool = False
+
+    @property
+    def text(self) -> str:
+        return self.out + self.err
+
+    def jsonreply(self):
+        """The last JSON object on stdout, or None."""
+        for line in reversed(self.out.splitlines()):
+            line = line.strip()
+            if line.startswith("{") and line.endswith("}"):
+                try:
+                    return json.loads(line)
+                except Exception:
+                    return None
+        return None
+
+
+class Violation(Exception):
+    def __init__(self, prop: str, detail: str, extra: dict | None = None):
+        super().__init__(f"[{prop}] {detail}")
+        self.prop = prop
+        self.detail = detail
+        self.extra = extra or {}
+
+
+def _scoped(argv: list[str], pidfile: Path | None, fsize: int | None) -> list[str]:
+    inner = ""
+    if pidfile is not None:
+        inner += f"echo $$ > {shlex.quote(str(pidfile))}; "
+    if fsize is not None:
+        inner += f"ulimit -f {fsize}; "
+    inner += "exec " + " ".join(shlex.quote(a) for a in argv)
+    return SCOPE + ["bash", "-c", inner]
+
+
+class Shell:
+    """Every client step, under the scope, with its output kept."""
+
+    def __init__(self, logdir: Path, env: dict):
+        self.logdir = logdir
+        self.env = env
+        self.n = 0
+        self.tail: list[Res] = []
+
+    def run(self, label, argv, cwd, timeout=180, fsize=None) -> Res:
+        self.n += 1
+        t0 = time.time()
+        cmd = _scoped(argv, None, fsize)
+        try:
+            p = subprocess.run(cmd, cwd=str(cwd), capture_output=True,
+                               timeout=timeout, env=self.env)
+            rc, out, err = p.returncode, dec(p.stdout), dec(p.stderr)
+        except subprocess.TimeoutExpired as e:
+            rc, out, err = 124, dec(e.stdout or b""), "TIMEOUT"
+        r = Res(label, argv, str(cwd), rc, out, err, time.time() - t0)
+        self.tail.append(r)
+        self.tail = self.tail[-40:]
+        return r
+
+    def run_and_kill(self, label, argv, cwd, after: float, timeout=180) -> Res:
+        """Start the step, then SIGKILL it by its own PID after `after` seconds."""
+        self.n += 1
+        pidfile = self.logdir / f"pid.{self.n}"
+        if pidfile.exists():
+            pidfile.unlink()
+        t0 = time.time()
+        p = subprocess.Popen(_scoped(argv, pidfile, None), cwd=str(cwd),
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                             env=self.env)
+        pid = None
+        deadline = time.time() + after
+        while time.time() < deadline:
+            if pidfile.exists():
+                try:
+                    pid = int(pidfile.read_text().strip())
+                    break
+                except Exception:
+                    pass
+            time.sleep(0.005)
+        killed = False
+        if pid is not None:
+            time.sleep(max(0.0, deadline - time.time()))
+            try:
+                os.kill(pid, signal.SIGKILL)   # by PID, never by name
+                killed = True
+            except ProcessLookupError:
+                pass                            # it finished first
+        try:
+            out, err = p.communicate(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            p.kill()
+            out, err = p.communicate()
+        r = Res(label, argv, str(cwd), p.returncode, dec(out or b""), dec(err or b""),
+                time.time() - t0, killed=killed)
+        self.tail.append(r)
+        self.tail = self.tail[-40:]
+        return r
+
+
+# --------------------------------------------------------------------------
+# the model: what we believe about users, workspaces and submitted bytes
+# --------------------------------------------------------------------------
+
+@dataclass
+class Ws:
+    name: str
+    user: int
+    submitted: bool = False
+    # tokens this workspace deliberately removed since its last landing
+    pending_removals: set[str] = field(default_factory=set)
+
+
+@dataclass
+class User:
+    idx: int
+    name: str
+    dir: Path
+    kind: str                      # full | head | ckpt | bare
+    cloned: bool = False
+    workspaces: dict[str, Ws] = field(default_factory=dict)
+
+
+@dataclass
+class AtRisk:
+    token: str
+    user: str
+    ws: str
+    path: str
+    step: int
+    note: str
+
+
+# --------------------------------------------------------------------------
+# the world
+# --------------------------------------------------------------------------
+
+class World:
+    def __init__(self, cfg):
+        self.cfg = cfg
+        self.root = Path(cfg.outdir)
+        self.server = self.root / "server"
+        self.probe = self.root / "probe"
+        self.logs = self.root / "logs"
+        self.port = cfg.port
+        self.url = f"http://127.0.0.1:{self.port}"
+        self.mochi = str(Path(cfg.mochi).resolve())
+        self.mochid = str(Path(cfg.mochid).resolve())
+        self.daemon: subprocess.Popen | None = None
+        self.daemon_pid: int | None = None
+        self.acked: dict[int, str] = {}          # change id -> what acknowledged it
+        self.users: list[User] = []
+        self.at_risk: dict[str, AtRisk] = {}
+        self.retired: set[str] = set()
+        self.step = 0
+        self.history: list[dict] = []
+        self.notes: list[str] = []
+        self.allowed: list[dict] = []
+        self.check_daemon = True
+        self.probe_log: Res | None = None
+        env = dict(os.environ)
+        env["MOCHI_TOKEN"] = TOKEN
+        env["MOCHI_AUTO_UPGRADE"] = "0"
+        env["MOCHI_CACHE"] = str(self.root / "cache")
+        self.sh = Shell(self.logs, env)
+
+    # ---- setup ----------------------------------------------------------
+    def build(self, users: int, seedpaths: dict[str, bytes]):
+        if self.root.exists():
+            shutil.rmtree(self.root)
+        for d in (self.root, self.logs, self.server / "src"):
+            d.mkdir(parents=True, exist_ok=True)
+        (self.root / "token").write_text(TOKEN + "\n")
+        for p, b in seedpaths.items():
+            f = self.server / "src" / p
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_bytes(b)
+        r = self.sh.run("init", [self.mochi, "init"], self.server)
+        self._must(r, "init")
+        r = self.sh.run("seed", [self.mochi, "snapshot", "--agent", "setup", "src"], self.server)
+        self._must(r, "seed snapshot")
+        shutil.rmtree(self.server / "src")
+        self.start_daemon()
+        kinds = ["full", "bare", "full", "head"]
+        for i in range(users):
+            u = User(i, f"u{i + 1}", self.root / f"u{i + 1}", kinds[i % len(kinds)])
+            u.dir.mkdir(parents=True, exist_ok=True)
+            self.users.append(u)
+
+    def _must(self, r: Res, what: str):
+        if r.rc != 0:
+            raise RuntimeError(f"setup failed: {what}: rc={r.rc}\n{r.text[:2000]}")
+
+    def start_daemon(self):
+        log = open(self.logs / "mochid.log", "ab")
+        pidfile = self.logs / "mochid.pid"
+        if pidfile.exists():
+            pidfile.unlink()
+        self.daemon = subprocess.Popen(
+            _scoped([self.mochid, "serve", "--port", str(self.port),
+                     "--token-file", str(self.root / "token")], pidfile, None),
+            cwd=str(self.server), stdout=log, stderr=log, env=self.sh.env)
+        self.daemon_pid = None
+        for _ in range(400):
+            if pidfile.exists():
+                try:
+                    self.daemon_pid = int(pidfile.read_text().strip())
+                    break
+                except Exception:
+                    pass
+            time.sleep(0.005)
+        for _ in range(400):
+            try:
+                import urllib.request
+                urllib.request.urlopen(f"{self.url}/api", timeout=1).read()
+                return
+            except Exception:
+                if self.daemon.poll() is not None:
+                    tail = (self.logs / "mochid.log").read_text()[-800:]
+                    raise RuntimeError(f"mochid exited at startup: {tail}")
+                time.sleep(0.05)
+        raise RuntimeError("mochid never became ready")
+
+    def rebind(self):
+        """Take a new port (the old one may now be in use) and start again."""
+        self.port = free_port()
+        self.url = f"http://127.0.0.1:{self.port}"
+        self.start_daemon()
+
+    def stop_daemon(self):
+        if self.daemon and self.daemon.poll() is None:
+            self.daemon.terminate()
+            try:
+                self.daemon.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                self.daemon.kill()
+        self.daemon = None
+
+    # ---- store bytes -----------------------------------------------------
+    def store_bytes(self, d: Path) -> dict[str, bytes]:
+        out = {}
+        for f in STORE_FILES + ["events.jsonl", "head"]:
+            p = d / ".mochi" / f
+            out[f] = p.read_bytes() if p.exists() else b"\0ABSENT"
+        return out
+
+    def server_sig(self) -> dict[str, bytes]:
+        return self.store_bytes(self.server)
+
+    # ---- main's content, read from a copy of the server's store ----------
+    def snap_probe(self) -> Res:
+        """A private copy of the server's store, and its `mochi log` (P1 and P5)."""
+        if self.probe.exists():
+            shutil.rmtree(self.probe)
+        self.probe.mkdir(parents=True)
+        subprocess.run(["cp", "-a", "--reflink=auto", str(self.server / ".mochi"),
+                        str(self.probe / ".mochi")], check=True)
+        for junk in ("remote", "remote.disabled", "lock"):
+            p = self.probe / ".mochi" / junk
+            if p.exists():
+                p.unlink()
+        self.probe_log = self.sh.run("probe-log", [self.mochi, "log"], self.probe)
+        return self.probe_log
+
+    def main_files(self) -> tuple[dict[str, bytes], Res]:
+        """`mochi show` of every file on main, from that copy. Costs one process
+        per file, so it is only taken when a token has to be looked for."""
+        rlog = getattr(self, "probe_log", None) or self.snap_probe()
+        files: dict[str, bytes] = {}
+        rls = self.sh.run("probe-ls", [self.mochi, "show"], self.probe)
+        if rls.rc == 0:
+            for line in rls.out.splitlines():
+                p = line.strip()
+                if not p:
+                    continue
+                rf = self.sh.run("probe-show", [self.mochi, "show", p], self.probe)
+                if rf.rc == 0:
+                    files[p] = enc(rf.out)
+        return files, rlog
+
+    # ---- where submitted bytes may legitimately be --------------------
+    def haystacks(self) -> list[tuple[str, bytes]]:
+        hay: list[tuple[str, bytes]] = []
+        mains, _ = self.main_files()
+        for p, b in mains.items():
+            hay.append((f"main:{p}", b))
+        for u in self.users:
+            wsroot = u.dir / "ws"
+            if not wsroot.is_dir():
+                continue
+            for f in wsroot.rglob("*"):
+                if f.is_file():
+                    try:
+                        hay.append((f"{u.name}:{f.relative_to(u.dir)}", f.read_bytes()))
+                    except OSError:
+                        pass
+        return hay
+
+    # ---- bookkeeping ------------------------------------------------------
+    def submit(self, ws: Ws, path_tokens: dict[str, set[str]], note: str):
+        for p, toks in path_tokens.items():
+            for t in toks:
+                if t in self.retired:
+                    continue
+                self.at_risk.setdefault(t, AtRisk(t, self.users[ws.user].name, ws.name,
+                                                  p, self.step, note))
+
+    def retire(self, tokens: set[str], why: str):
+        for t in tokens:
+            self.retired.add(t)
+            self.at_risk.pop(t, None)
+            self.notes.append(f"step {self.step}: retired {t} ({why})")
+
+
+# --------------------------------------------------------------------------
+# workspace file helpers
+# --------------------------------------------------------------------------
+
+def ws_dir(w: World, u: User, ws: str) -> Path:
+    return u.dir / "ws" / ws
+
+
+def ws_files(d: Path) -> dict[str, bytes]:
+    out = {}
+    if not d.is_dir():
+        return out
+    for f in d.rglob("*"):
+        if f.is_file() and ".mochi" not in f.relative_to(d).parts:
+            out[str(f.relative_to(d))] = f.read_bytes()
+    return out
+
+
+TOKRE = __import__("re").compile(rb"TOK-[A-Za-z0-9]+-s[0-9]+-(?:n[0-9]+|res)")
+
+
+def tokens_in(b: bytes) -> set[str]:
+    """Tokens have one exact shape, so they can be found inside binary files too."""
+    return {m.group(0).decode("ascii") for m in TOKRE.finditer(b)}
+
+
+def path_tokens(d: Path) -> dict[str, set[str]]:
+    return {p: tokens_in(b) for p, b in ws_files(d).items()}
+
+
+def all_tokens(d: Path) -> set[str]:
+    s: set[str] = set()
+    for toks in path_tokens(d).values():
+        s |= toks
+    return s
+
+
+# --------------------------------------------------------------------------
+# the checks
+# --------------------------------------------------------------------------
+
+def check_store_loads(w: World):
+    """P1: the server's store, and every clone's, still load."""
+    rlog = w.snap_probe()
+    if rlog.rc != 0:
+        raise Violation("P1-store-loads",
+                        f"the server's store no longer loads: `mochi log` rc={rlog.rc}",
+                        {"out": rlog.out[-4000:], "err": rlog.err[-4000:]})
+    # the daemon still answers at all (its own probe, after a step that could
+    # have knocked it over)
+    if w.check_daemon:
+        r = w.sh.run("alive", [w.mochi, "conflicts", "--json", "--remote", w.url],
+                     w.users[0].dir)
+        if "did not answer" in r.text or "could not be reached" in r.text:
+            raise Violation("P1-store-loads", "mochid stopped answering",
+                            {"out": r.out[-4000:], "err": r.err[-4000:]})
+    for u in w.users:
+        if not (u.dir / ".mochi").is_dir():
+            continue
+        rl = w.sh.run(f"clone-log-{u.name}", [w.mochi, "log"], u.dir)
+        if rl.rc != 0:
+            raise Violation("P1-store-loads",
+                            f"clone {u.name} ({u.kind}) no longer loads: rc={rl.rc}",
+                            {"out": rl.out[-4000:], "err": rl.err[-4000:]})
+
+
+def check_acked_durable(w: World, mains_log: "Res | None" = None):
+    """P5: every change a reply said it landed is still in the server's log."""
+    if not w.acked:
+        return
+    r = mains_log or getattr(w, "probe_log", None)
+    if r is None or r.rc != 0:
+        return                                   # P1 reports this
+    # the local `mochi log` prints "change N deps [...] by A I (k edits)";
+    # `mochi log --remote` prints "    N  A  I".  Take an id from either.
+    have = {int(m.group(1)) for m in re.finditer(r"(?m)^\s*(?:change\s+)?(\d+)\b", r.out)}
+    gone = sorted(c for c in w.acked if c not in have)
+    if gone:
+        raise Violation("P5-acked-durable",
+                        f"change(s) {gone} were acknowledged as landed and are no "
+                        f"longer in the server's log ({w.acked[gone[0]]})",
+                        {"log": r.out[-6000:], "acked": {str(k): v for k, v in w.acked.items()}})
+
+
+def check_clone_prefix(w: World):
+    """P4: a full clone's store files are byte-prefixes of the server's."""
+    srv = w.server_sig()
+    for u in w.users:
+        if u.kind != "full" or not (u.dir / ".mochi" / "log").exists():
+            continue
+        mine = w.store_bytes(u.dir)
+        for f in STORE_FILES:
+            a, b = mine[f], srv[f]
+            if len(a) > len(b) or b[:len(a)] != a:
+                k = next((i for i in range(min(len(a), len(b))) if a[i] != b[i]),
+                         min(len(a), len(b)))
+                raise Violation(
+                    "P4-clone-prefix",
+                    f"clone {u.name}/.mochi/{f} is not a prefix of the server's "
+                    f"({len(a)} B vs {len(b)} B, first difference at byte {k})",
+                    {"clone_len": len(a), "server_len": len(b), "at": k})
+
+
+def check_no_lost_bytes(w: World):
+    """P3: every submitted token is on main, in its workspace, or in a side."""
+    if not w.at_risk:
+        return
+    hay = w.haystacks()
+    missing = []
+    for tok, ar in list(w.at_risk.items()):
+        bt = tok.encode()
+        where = [name for name, b in hay if bt in b]
+        if where:
+            w.at_risk.pop(tok, None)     # observed safe once: the submit kept it
+            w.retired.add(tok)
+        else:
+            missing.append(ar)
+    if missing:
+        m = missing[0]
+        raise Violation(
+            "P3-no-lost-bytes",
+            f"{len(missing)} submitted token(s) are in no main file, no workspace and "
+            f"no conflict side; first: {m.token} ({m.user} ws {m.ws} path {m.path}, "
+            f"submitted at step {m.step}: {m.note})",
+            {"missing": [vars(x) for x in missing[:20]],
+             "searched": [n for n, _ in hay]})
+
+
+def check_refusal_no_effect(w: World, before: dict[str, bytes], r: Res, what: str):
+    """P2a: a refusal changed nothing in the store."""
+    if r.rc in APPLIED or r.killed:
+        return
+    after = w.server_sig()
+    for f in STORE_FILES + ["events.jsonl"]:
+        if before[f] != after[f]:
+            raise Violation(
+                "P2-refusal-no-effect",
+                f"{what} refused (exit {r.rc}) but .mochi/{f} changed "
+                f"({len(before[f])} B -> {len(after[f])} B)",
+                {"reply": r.text[-4000:], "file": f})
+
+
+def check_land_reply(w: World, u: User, ws: str, r: Res, before_files: dict[str, bytes]):
+    """P2b: a land's reply agrees with the store and the workspace."""
+    j = r.jsonreply()
+    if j is None:
+        return
+    if j.get("exit") != r.rc and not r.killed:
+        raise Violation("P2-reply-exit",
+                        f"land reply says exit {j.get('exit')} but the process exited {r.rc}",
+                        {"reply": r.out[-4000:]})
+    if r.rc not in APPLIED:
+        return
+    ch = j.get("change")
+    if ch is not None:
+        # the change it says it landed is in the log, with this agent
+        rl = w.sh.run("log-after", [w.mochi, "log", "--remote", w.url], u.dir)
+        if rl.rc == 0 and f"{ch}" not in rl.out:
+            raise Violation("P2-reply-effect",
+                            f"land says it landed change {ch} but `mochi log` does not list it",
+                            {"reply": r.out[-4000:], "log": rl.out[-6000:]})
+    # what it flagged is open in `conflicts`
+    flags = j.get("flags") or []
+    if r.rc == EXIT_FLAGGED and flags and flags != ["clean"]:
+        rc_ = w.sh.run("conf-after", [w.mochi, "conflicts", "--json", "--all",
+                                      "--remote", w.url], u.dir)
+        cj = rc_.jsonreply()
+        if cj is not None:
+            ids = {i.get("id") for i in cj.get("items", [])}
+            want = f"L{ch}" if ch is not None else None
+            if want and want not in ids:
+                raise Violation("P2-reply-effect",
+                                f"land exited flagged ({flags}) as change {ch} but "
+                                f"`conflicts` has no item {want}",
+                                {"reply": r.out[-4000:], "conflicts": rc_.out[-6000:]})
+    # every conflict side the reply names must exist locally (bug 4's shape)
+    sides = j.get("sides") or []
+    if sides:
+        d = ws_dir(w, u, ws)
+        have = {str(p.relative_to(d)) for p in d.rglob("*") if p.is_file()} if d.is_dir() else set()
+        cdir = [h for h in have if h.startswith(".mochi/conflicts/")]
+        if not cdir:
+            w.notes.append(
+                f"step {w.step}: known bug 4: flagged land named {len(sides)} side(s) "
+                f"but wrote no .mochi/conflicts/ in {u.name}/ws/{ws}")
+
+
+def check_ws_new_reply(w: World, u: User, ws: str, r: Res):
+    """P2c: `workspace new` says how many files it wrote; count them.
+
+    With `--from`, the count in the reply is the base's and the carried paths are
+    reported on their own line, so the two need adding up before comparing."""
+    if r.rc != 0:
+        return
+    import re
+    m = re.search(r"with (\d+) files", r.out)
+    if not m:
+        return
+    said = int(m.group(1))
+    mc = re.search(r"carried (\d+) changed or added and (\d+) removed", r.out)
+    d = ws_dir(w, u, ws)
+    got = len(ws_files(d))
+    if mc:
+        # the carried paths may be edits of base files or new ones; only a
+        # count larger than base+carried or smaller than base-removed is wrong
+        lo, hi = said - int(mc.group(2)), said + int(mc.group(1))
+        if not (lo <= got <= hi):
+            raise Violation("P2-reply-effect",
+                            f"`workspace new {ws} --from` says {said} files and carried "
+                            f"{mc.group(1)}/{mc.group(2)}, {got} are on disk",
+                            {"reply": r.out[-2000:], "files": sorted(ws_files(d))[:50]})
+        return
+    if said != got:
+        raise Violation("P2-reply-effect",
+                        f"`workspace new {ws}` says {said} files, {got} are on disk",
+                        {"reply": r.out[-2000:], "files": sorted(ws_files(d))[:50]})
+
+
+# --------------------------------------------------------------------------
+# the generator
+# --------------------------------------------------------------------------
+
+class Gen:
+    def __init__(self, rng: random.Random, faults: bool, diskfull: bool = False):
+        self.rng = rng
+        self.faults = faults
+        self.diskfull = diskfull
+        self.ctr = 0
+
+    def tok(self, u: str, step: int) -> str:
+        self.ctr += 1
+        return f"TOK-{u}-s{step}-n{self.ctr}"
+
+    def next_op(self, w: World) -> dict:
+        rng = self.rng
+        live = [u for u in w.users]
+        u = rng.choice(live)
+        wss = list(u.workspaces)
+        weights: list[tuple[str, float]] = [
+            ("clone", 6.0 if (u.kind != "bare" and not u.cloned) else 0.0),
+            ("ws_new", 8.0 if len(wss) < 3 else 1.0),
+            ("edit", 18.0 if wss else 0.0),
+            ("land", 12.0 if wss else 0.0),
+            ("resolve", 7.0),
+            ("refresh", 6.0 if wss else 0.0),
+            ("status", 3.0 if wss else 0.0),
+            ("diff", 3.0 if wss else 0.0),
+            ("log", 2.0),
+            ("show", 2.0),
+            ("conflicts", 3.0),
+            ("pull", 5.0 if u.cloned else 0.0),
+            ("fetch_history", 1.5 if (u.cloned and u.kind in ("ckpt", "head")) else 0.0),
+            ("ws_rm", 1.0 if len(wss) > 1 else 0.0),
+            ("reads", 5.0 if wss else 0.0),
+        ]
+        if self.faults:
+            weights += [
+                ("kill_land", 3.0 if wss else 0.0),
+                ("kill_pull", 2.0 if u.cloned else 0.0),
+                ("stale_lock", 2.5),
+                ("concurrent", 3.0 if len(w.users) > 1 else 0.0),
+                ("kill_daemon", 3.0 if wss else 0.0),
+                ("lock_while_down", 2.0),
+                ("fsize_land", 1.5 if wss else 0.0),
+                ("fill_disk", 4.0 if (self.diskfull and wss) else 0.0),
+            ]
+        pool = [(k, v) for k, v in weights if v > 0]
+        kind = rng.choices([k for k, _ in pool], [v for _, v in pool])[0]
+        op: dict = {"op": kind, "user": u.idx}
+        if kind == "clone":
+            op["mode"] = u.kind
+        elif kind == "ws_new":
+            op["ws"] = f"w{len(wss) + 1}{rng.choice('abcdef')}"
+            op["base"] = rng.choice(["head", "head", "head", "change"])
+            if wss and rng.random() < 0.2:
+                op["from"] = rng.choice(wss)
+        elif kind in ("edit",):
+            op["ws"] = rng.choice(wss)
+            op["edits"] = [self.one_edit(w, u, op["ws"]) for _ in range(rng.randint(1, 3))]
+        elif kind in ("land", "kill_land", "fsize_land", "status", "diff", "refresh",
+                      "reads", "ws_rm"):
+            op["ws"] = rng.choice(wss) if wss else None
+            if kind == "land":
+                op["json"] = rng.random() < 0.6
+            if kind == "kill_land":
+                op["after"] = round(rng.uniform(0.02, 0.9), 3)
+            if kind == "fsize_land":
+                op["fsize"] = rng.choice([1, 2, 8, 40])
+            if kind == "reads":
+                op["paths"] = rng.sample(TEXT_PATHS, rng.randint(1, 3))
+        elif kind == "resolve":
+            op["pick"] = rng.choice(["ours", "theirs", "merge", "empty"])
+            op["n"] = rng.randint(1, 3)
+            op["where"] = rng.choice(["new", "new", "existing"])
+            if op["where"] == "existing" and wss:
+                op["ws"] = rng.choice(wss)
+        elif kind == "show":
+            op["path"] = rng.choice(PATHS)
+        elif kind in ("kill_pull", "kill_daemon"):
+            op["after"] = round(rng.uniform(0.0, 0.5), 3)
+        elif kind == "fill_disk":
+            op["mb"] = rng.choice([1, 2, 4])
+        elif kind == "stale_lock":
+            op["where"] = rng.choice(["clone", "server"]) if u.cloned else "server"
+        elif kind == "concurrent":
+            op["other"] = rng.choice([x.idx for x in w.users if x.idx != u.idx])
+        return op
+
+    def one_edit(self, w: World, u: User, ws: str) -> dict:
+        rng = self.rng
+        kind = rng.choices(
+            ["append", "set_line", "same_line", "delete", "rename", "empty",
+             "binary", "mkfile"],
+            [22, 18, 14, 8, 7, 7, 7, 17])[0]
+        e: dict = {"kind": kind}
+        if kind == "same_line":
+            e["path"] = "f.txt"
+            e["line"] = rng.choice([0, 1])
+        elif kind == "rename":
+            e["path"] = rng.choice(TEXT_PATHS)
+            e["to"] = rng.choice([p for p in TEXT_PATHS if p != e["path"]])
+        else:
+            e["path"] = rng.choice(PATHS if kind in ("delete", "binary") else TEXT_PATHS)
+        if kind in ("append", "set_line", "same_line", "mkfile", "binary"):
+            e["token"] = self.tok(u.name, w.step)
+        if kind == "set_line":
+            e["line"] = rng.randint(0, 4)
+        if kind == "binary":
+            e["seed"] = rng.randint(0, 10 ** 9)
+        return e
+
+
+# --------------------------------------------------------------------------
+# executing one op
+# --------------------------------------------------------------------------
+
+def apply_edit(w: World, u: User, ws: str, e: dict) -> set[str]:
+    """Make one edit; return the tokens it deliberately removed."""
+    d = ws_dir(w, u, ws)
+    if not d.is_dir():
+        return set()
+    p = d / e["path"]
+    kind = e["kind"]
+    removed: set[str] = set()
+    before = p.read_bytes() if p.is_file() else None
+
+    def lines(b: bytes) -> list[bytes]:
+        return b.split(b"\n")
+
+    if kind == "append":
+        p.parent.mkdir(parents=True, exist_ok=True)
+        with open(p, "ab") as f:
+            f.write(e["token"].encode() + b"\n")
+    elif kind == "mkfile":
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(e["token"].encode() + b"\n")
+        if before is not None:
+            removed |= tokens_in(before)
+    elif kind in ("set_line", "same_line"):
+        p.parent.mkdir(parents=True, exist_ok=True)
+        ls = lines(before) if before is not None else [b""]
+        i = min(e["line"], max(0, len(ls) - 1))
+        removed |= tokens_in(ls[i])
+        ls[i] = e["token"].encode()
+        p.write_bytes(b"\n".join(ls))
+    elif kind == "delete":
+        if before is not None:
+            removed |= tokens_in(before)
+            p.unlink()
+    elif kind == "rename":
+        if before is not None:
+            to = d / e["to"]
+            to.parent.mkdir(parents=True, exist_ok=True)
+            if to.is_file():
+                removed |= tokens_in(to.read_bytes())
+            p.unlink()
+            to.write_bytes(before)
+    elif kind == "empty":
+        if before is not None:
+            removed |= tokens_in(before)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(b"")
+    elif kind == "binary":
+        if before is not None:
+            removed |= tokens_in(before)
+        rng = random.Random(e["seed"])
+        blob = bytes(rng.randrange(256) for _ in range(200))
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(blob[:100] + e["token"].encode() + blob[100:] + b"\x00\xff")
+    return removed
+
+
+ACKRE = re.compile(r"change (\d+) landed")
+
+
+def ack_change(r: Res) -> int | None:
+    """The change id a reply says it landed, from text or JSON."""
+    j = r.jsonreply()
+    if j and isinstance(j.get("change"), int) and (j.get("flags") or []) and j.get("exit") in APPLIED:
+        return j["change"]
+    m = ACKRE.search(r.out)
+    return int(m.group(1)) if m else None
+
+
+def open_ids(w: World, u: User, kinds=("file", "landing", "dropped")) -> list[dict]:
+    r = w.sh.run("conf-ids", [w.mochi, "conflicts", "--json", "--remote", w.url], u.dir)
+    j = r.jsonreply()
+    if not j:
+        return []
+    return [i for i in j.get("items", []) if i.get("open") and i.get("kind") in kinds]
+
+
+def do_op(w: World, op: dict) -> list[Res]:
+    u = w.users[op["user"]]
+    M, URL = w.mochi, w.url
+    kind = op["op"]
+    out: list[Res] = []
+    before = w.server_sig()
+
+    if kind == "clone":
+        mode = {"full": "--full", "head": "--head", "ckpt": "--checkpoint"}.get(op["mode"])
+        argv = [M, "clone"] + ([mode] if mode else []) + [URL, "."]
+        r = w.sh.run(f"clone-{u.name}", argv, u.dir)
+        out.append(r)
+        if r.rc == 0:
+            u.cloned = True
+        check_refusal_no_effect(w, before, r, "clone")
+
+    elif kind == "ws_new":
+        base = "head"
+        if op.get("base") == "change":
+            rl = w.sh.run("log-base", [M, "log", "--remote", URL], u.dir)
+            nums = [ln.split()[0] for ln in rl.out.splitlines() if ln.strip()[:1].isdigit()]
+            base = nums[0] if nums else "head"
+        argv = [M, "workspace", "new", op["ws"], "--base", base]
+        if op.get("from") in u.workspaces:
+            argv += ["--from", op["from"]]
+        argv += ["--remote", URL]
+        r = w.sh.run(f"wsnew-{op['ws']}", argv, u.dir)
+        out.append(r)
+        if r.rc == 0:
+            u.workspaces[op["ws"]] = Ws(op["ws"], u.idx)
+            check_ws_new_reply(w, u, op["ws"], r)
+        check_refusal_no_effect(w, before, r, "workspace new")
+
+    elif kind == "edit":
+        ws = u.workspaces.get(op["ws"])
+        if ws:
+            for e in op["edits"]:
+                ws.pending_removals |= apply_edit(w, u, ws.name, e)
+
+    elif kind == "reads":
+        ws = u.workspaces.get(op["ws"])
+        if ws:
+            d = ws_dir(w, u, ws.name)
+            if d.is_dir():
+                (d / ".mochi").mkdir(exist_ok=True)
+                (d / ".mochi" / "reads").write_text("".join(p + "\n" for p in op["paths"]))
+
+    elif kind in ("land", "kill_land", "fsize_land"):
+        ws = u.workspaces.get(op.get("ws"))
+        if ws:
+            d = ws_dir(w, u, ws.name)
+            pt = path_tokens(d)
+            argv = [M, "land", "--agent", u.name,
+                    "--intent", f"fuzz step {w.step} by {u.name}"]
+            if op.get("json"):
+                argv.append("--json")
+            argv += [ws.name, "--remote", URL]
+            if kind == "kill_land":
+                r = w.sh.run_and_kill(f"land-kill-{ws.name}", argv, u.dir, op["after"])
+            elif kind == "fsize_land":
+                r = w.sh.run(f"land-fsize-{ws.name}", argv, u.dir, fsize=op["fsize"])
+            else:
+                r = w.sh.run(f"land-{ws.name}", argv, u.dir)
+            out.append(r)
+            if r.rc in APPLIED or r.killed:
+                w.submit(ws, pt, f"{kind} exit {r.rc}{' (killed)' if r.killed else ''}")
+            ack = ack_change(r)
+            if ack is not None and r.rc in APPLIED:
+                w.acked[ack] = f"step {w.step}: {kind} {u.name}/{ws.name} exit {r.rc}"
+            if r.rc in APPLIED:
+                w.retire(ws.pending_removals, f"{u.name} landed a removal from {ws.name}")
+                ws.pending_removals = set()
+                ws.submitted = True
+            if kind == "land":
+                check_refusal_no_effect(w, before, r, "land")
+                check_land_reply(w, u, ws.name, r, pt)
+
+    elif kind == "resolve":
+        items = open_ids(w, u)
+        if items:
+            ids = [i["id"] for i in items[:op["n"]]]
+            reuse = op.get("where") == "existing" and op.get("ws") in u.workspaces
+            if reuse:
+                rws = op["ws"]
+                # a real agent refreshes before resolving in a workspace it kept
+                rn = w.sh.run("resolve-refresh", [M, "refresh", rws, "--remote", URL],
+                              u.dir)
+                out.append(rn)
+                rn = Res("resolve-reuse", [], str(u.dir), 0, "", "", 0.0)
+            else:
+                rws = f"r{w.step}"
+                rn = w.sh.run("resolve-wsnew", [M, "workspace", "new", rws, "--base",
+                                                "head", "--remote", URL], u.dir)
+                out.append(rn)
+            if rn.rc == 0:
+                u.workspaces.setdefault(rws, Ws(rws, u.idx))
+                d = ws_dir(w, u, rws)
+                paths = [i.get("path") for i in items if i.get("path")]
+                tok = f"TOK-{u.name}-s{w.step}-res"
+                for p in paths:
+                    f = d / p
+                    f.parent.mkdir(parents=True, exist_ok=True)
+                    if op["pick"] == "empty":
+                        f.write_bytes(b"")
+                    elif op["pick"] == "merge":
+                        old = f.read_bytes() if f.is_file() else b""
+                        f.write_bytes(old + tok.encode() + b"\n")
+                    elif op["pick"] == "ours":
+                        pass
+                    else:
+                        f.write_bytes(tok.encode() + b"\n")
+                if paths:
+                    (d / ".mochi").mkdir(exist_ok=True)
+                    (d / ".mochi" / "reads").write_text("".join(p + "\n" for p in paths))
+                pt = path_tokens(d)
+                before2 = w.server_sig()
+                argv = [M, "resolve"] + ids + ["--workspace", rws, "--json", "--remote", URL]
+                r = w.sh.run(f"resolve-{'-'.join(ids)}", argv, u.dir)
+                out.append(r)
+                if r.rc in APPLIED:
+                    w.submit(u.workspaces[rws], pt, f"resolve {ids} exit {r.rc}")
+                else:
+                    # a refused resolve decided nothing; its own bytes stay in its ws
+                    pass
+                check_refusal_no_effect(w, before2, r, f"resolve {ids}")
+                if r.rc in APPLIED:
+                    check_resolve_closed(w, u, ids, r)
+
+    elif kind == "refresh":
+        ws = u.workspaces.get(op["ws"])
+        if ws:
+            d = ws_dir(w, u, ws.name)
+            pt = path_tokens(d)
+            r = w.sh.run(f"refresh-{ws.name}", [M, "refresh", ws.name, "--remote", URL], u.dir)
+            out.append(r)
+            # a refresh moves the workspace; whatever it held must survive in the
+            # workspace (sides included), or on main
+            if r.rc in APPLIED:
+                w.submit(ws, pt, f"refresh {ws.name} exit {r.rc}")
+            ack = ack_change(r)
+            if ack is not None and r.rc in APPLIED:
+                w.acked[ack] = f"step {w.step}: refresh {u.name}/{ws.name} landed it"
+            check_refusal_no_effect(w, before, r, "refresh")
+
+    elif kind == "status":
+        ws = u.workspaces.get(op["ws"])
+        if ws:
+            r = w.sh.run("status", [M, "workspace", "status", ws.name, "--json",
+                                    "--remote", URL], u.dir)
+            out.append(r)
+            check_status_reply(w, u, ws.name, r)
+
+    elif kind == "diff":
+        ws = u.workspaces.get(op["ws"])
+        if ws:
+            rd = w.sh.run("diff", [M, "diff", ws.name, "--remote", URL], u.dir)
+            out.append(rd)
+            rs = w.sh.run("diff-status", [M, "workspace", "status", ws.name, "--json",
+                                          "--remote", URL], u.dir)
+            out.append(rs)
+            check_diff_vs_status(w, u, ws.name, rd, rs)
+
+    elif kind == "log":
+        out.append(w.sh.run("log", [M, "log", "--remote", URL], u.dir))
+
+    elif kind == "show":
+        out.append(w.sh.run("show", [M, "show", op["path"], "--remote", URL], u.dir))
+
+    elif kind == "conflicts":
+        out.append(w.sh.run("conflicts", [M, "conflicts", "--remote", URL], u.dir))
+
+    elif kind == "pull":
+        pre = w.store_bytes(u.dir)
+        r = w.sh.run(f"pull-{u.name}", [M, "pull"], u.dir)
+        out.append(r)
+        post = w.store_bytes(u.dir)
+        if r.rc != 0 and "already up to date" not in r.text:
+            for f in STORE_FILES:
+                if pre[f] != post[f]:
+                    raise Violation("P2-refusal-no-effect",
+                                    f"pull refused (exit {r.rc}) but changed "
+                                    f"{u.name}/.mochi/{f}", {"reply": r.text[-4000:]})
+
+    elif kind == "fetch_history":
+        out.append(w.sh.run(f"fetch-{u.name}", [M, "fetch-history"], u.dir))
+
+    elif kind == "ws_rm":
+        ws = u.workspaces.get(op["ws"])
+        if ws:
+            r = w.sh.run(f"wsrm-{ws.name}", [M, "workspace", "rm", ws.name,
+                                             "--remote", URL], u.dir)
+            out.append(r)
+            if r.rc == 0:
+                u.workspaces.pop(ws.name, None)
+
+    # ---- faults ---------------------------------------------------------
+    elif kind == "kill_pull":
+        if u.cloned:
+            r = w.sh.run_and_kill(f"pull-kill-{u.name}", [M, "pull"], u.dir, op["after"])
+            out.append(r)
+
+    elif kind == "stale_lock":
+        d = u.dir if op.get("where") == "clone" and u.cloned else w.server
+        lock = d / ".mochi" / "lock"
+        existed = lock.exists()
+        if not existed:
+            lock.write_text("999999\n")      # a PID that is not running
+            w.notes.append(f"step {w.step}: left a stale .mochi/lock in "
+                           f"{'clone ' + u.name if d != w.server else 'the server store'}")
+            if d == w.server:
+                out.append(w.sh.run("after-stale-lock",
+                                    [M, "conflicts", "--remote", URL], u.dir))
+            else:
+                out.append(w.sh.run("after-stale-lock-pull", [M, "pull"], u.dir))
+            if lock.exists() and lock.read_text().strip() == "999999":
+                lock.unlink()               # we planted it; take it back out
+
+    elif kind == "kill_daemon":
+        ws = next(iter(u.workspaces), None)
+        if ws and w.daemon_pid:
+            argv = [M, "land", "--agent", u.name, "--intent",
+                    f"fuzz kill-daemon step {w.step}", ws, "--remote", URL]
+            d = ws_dir(w, u, ws)
+            pt = path_tokens(d)
+            proc = subprocess.Popen(_scoped(argv, None, None), cwd=str(u.dir),
+                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                    env=w.sh.env)
+            time.sleep(op["after"])
+            try:
+                os.kill(w.daemon_pid, signal.SIGKILL)      # by PID
+            except ProcessLookupError:
+                pass
+            o_, e_ = proc.communicate(timeout=180)
+            r = Res(f"land-daemonkill-{ws}", argv, str(u.dir), proc.returncode,
+                    dec(o_ or b""), dec(e_ or b""), 0.0, killed=True)
+            w.sh.tail.append(r)
+            out.append(r)
+            w.notes.append(f"step {w.step}: killed mochid (pid {w.daemon_pid}) "
+                           f"{op['after']}s into a land; client exit {r.rc}")
+            ack = ack_change(r)
+            if ack is not None and r.rc in APPLIED:
+                w.acked[ack] = f"step {w.step}: land acknowledged just before mochid was killed"
+            w.submit(u.workspaces[ws], pt, f"land during a mochid kill, exit {r.rc}")
+            w.stop_daemon()
+            w.start_daemon()                                # must recover by itself
+
+    elif kind == "lock_while_down":
+        # the C27-R-bug-audit bug-1 shape: a stale .mochi/lock on a store nobody holds
+        lock = w.server / ".mochi" / "lock"
+        w.stop_daemon()
+        planted = False
+        if not lock.exists():
+            lock.write_text("999999\n")
+            planted = True
+        w.notes.append(f"step {w.step}: left a stale .mochi/lock on the server store "
+                       f"while mochid was down (planted={planted})")
+        try:
+            w.start_daemon()
+        except RuntimeError as ex:
+            raise Violation("P1-store-loads",
+                            f"mochid will not start with a stale .mochi/lock: {ex}",
+                            {"lock": lock.read_text() if lock.exists() else ""})
+        out.append(w.sh.run("after-lock-down", [M, "conflicts", "--remote", URL], u.dir))
+        if planted and lock.exists() and lock.read_text().strip() == "999999":
+            lock.unlink()
+
+    elif kind == "fill_disk":
+        # Fill the file system the server store lives on, land into it, then free
+        # the balloon.  Only ever on a small file system (see guard_small).
+        ws = next(iter(u.workspaces), None)
+        balloon = w.root / "balloon"
+        wrote = 0
+        # the append has to be bigger than what is left, or it fits in the last
+        # page already allocated to .mochi/objects and never sees ENOSPC
+        big = op.get("mb", 2)
+        filler = None
+        if ws:
+            d = ws_dir(w, u, ws)
+            if d.is_dir():
+                # deliberately NOT tokenised: it is removed again below, and the
+                # lost-bytes property must not be told a lie about it
+                filler = d / "filler.txt"
+                with open(filler, "wb") as f:
+                    for i in range(big * 64):
+                        f.write(f"filler line {i} ".encode() + b"x" * 16000 + b"\n")
+        try:
+            with open(balloon, "wb") as f:
+                while True:
+                    f.write(b"\0" * (1 << 20))
+                    wrote += 1 << 20
+        except OSError:
+            pass
+        try:
+            free = os.statvfs(w.root).f_bavail * os.statvfs(w.root).f_frsize
+            w.notes.append(f"step {w.step}: filled the store's file system "
+                           f"({wrote} B balloon, {free} B free)")
+            if ws:
+                d = ws_dir(w, u, ws)
+                pt = path_tokens(d)
+                argv = [M, "land", "--agent", u.name,
+                        "--intent", f"fuzz full-disk step {w.step}", ws, "--remote", URL]
+                r = w.sh.run(f"land-fulldisk-{ws}", argv, u.dir)
+                out.append(r)
+                if r.rc in APPLIED:
+                    w.submit(u.workspaces[ws], pt, f"land on a full disk, exit {r.rc}")
+                    ack = ack_change(r)
+                    if ack is not None:
+                        w.acked[ack] = f"step {w.step}: land acknowledged on a full disk"
+        finally:
+            if balloon.exists():
+                balloon.unlink()
+            if filler is not None and filler.exists():
+                filler.unlink()
+        # the refusal check needs the store readable again, so it runs after the free
+        check_refusal_no_effect(w, before, out[-1] if out else Res("none", [], "", 0, "", "", 0.0),
+                                "land on a full disk")
+
+    elif kind == "concurrent":
+        other = w.users[op["other"]]
+        a = next(iter(u.workspaces), None)
+        b = next(iter(other.workspaces), None)
+        procs = []
+        for who, ws in ((u, a), (other, b)):
+            if ws is None:
+                continue
+            argv = [M, "land", "--agent", who.name, "--intent",
+                    f"fuzz concurrent step {w.step}", ws, "--remote", URL]
+            pre = path_tokens(ws_dir(w, who, ws))
+            procs.append((who, ws, pre, subprocess.Popen(
+                _scoped(argv, None, None), cwd=str(who.dir),
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=w.sh.env)))
+        for who, ws, pre, p in procs:
+            o, e = p.communicate(timeout=180)
+            r = Res(f"concurrent-land-{who.name}", [], str(who.dir), p.returncode,
+                    dec(o or b""), dec(e or b""), 0.0)
+            w.sh.tail.append(r)
+            out.append(r)
+            wsobj = who.workspaces.get(ws)
+            if wsobj:
+                if r.rc in APPLIED or r.killed:
+                    w.submit(wsobj, pre, f"concurrent land exit {r.rc}")
+                ack = ack_change(r)
+                if ack is not None and r.rc in APPLIED:
+                    w.acked[ack] = f"step {w.step}: concurrent land by {who.name}"
+                if r.rc in APPLIED:
+                    w.retire(wsobj.pending_removals, "concurrent land")
+                    wsobj.pending_removals = set()
+
+    return out
+
+
+def base_files(w: World, n: str) -> dict[str, bytes] | None:
+    """The files of landed change `n`, read from the private copy of the store."""
+    rls = w.sh.run("base-ls", [w.mochi, "show", "--at", n], w.probe)
+    if rls.rc != 0:
+        return None
+    out: dict[str, bytes] = {}
+    for line in rls.out.splitlines():
+        q = line.strip()
+        if not q:
+            continue
+        rf = w.sh.run("base-show", [w.mochi, "show", "--at", n, q], w.probe)
+        if rf.rc != 0:
+            return None
+        out[q] = enc(rf.out)
+    return out
+
+
+# Only a reply that says the sides ARE there is making a claim.  A flagged
+# land says "Conflicting sides WILL BE in ws/X/.mochi/conflicts/" after a
+# refresh, which is a correct instruction, not a promise about now -- and
+# `mochi conflicts` prints the same sentence with a literal NAME placeholder.
+SIDEDIR = re.compile(r"sides saved in ws/([A-Za-z0-9_.\-]+)/\.mochi/conflicts/")
+
+
+def check_named_paths(w: World, u: User, r: Res):
+    """P2f (C27-R-bug-audit S3): a reply that says it wrote a local directory
+    for the agent to read must have made it, and put something in it."""
+    for m in SIDEDIR.finditer(r.text):
+        ws = m.group(1)
+        if ws == "NAME":
+            continue
+        d = ws_dir(w, u, ws) / ".mochi" / "conflicts"
+        if not d.is_dir() or not any(d.iterdir()):
+            raise Violation(
+                "P2-reply-names-missing-file",
+                f"the reply says conflict sides are in ws/{ws}/.mochi/conflicts/ "
+                f"and that directory is {'missing' if not d.is_dir() else 'empty'}",
+                {"reply": r.text[-4000:], "dir": str(d)})
+
+
+def check_diff_vs_status(w: World, u: User, ws: str, rdiff: Res, rstat: Res):
+    """P2g: `diff` and `status` must name the same paths."""
+    j = rstat.jsonreply()
+    if not j or rdiff.rc != 0 or rstat.rc != 0:
+        return
+    said = set(j.get("changed") or []) | set(j.get("added") or []) | set(j.get("removed") or [])
+    shown = set(re.findall(r"(?m)^diff --mochi a/(\S+) b/", rdiff.out))
+    if shown != said:
+        raise Violation("P2-reply-effect",
+                        f"`diff {ws}` shows {sorted(shown)} but `status {ws}` says "
+                        f"{sorted(said)}",
+                        {"diff": rdiff.out[-3000:], "status": rstat.out[-2000:]})
+
+
+def check_status_reply(w: World, u: User, ws: str, r: Res):
+    """P2d: `workspace status --json` agrees with the files on disk.
+
+    The strong half: `changed`, `added` and `removed` must be exactly the
+    difference between the workspace's files and its base change's files, which
+    is what `wsDiff` is defined to be (spec/Mochi/Impl/Agent/Cli.lean:2563)."""
+    j = r.jsonreply()
+    if not j or r.rc not in (0, 3, 4):
+        return
+    d = ws_dir(w, u, ws)
+    if not d.is_dir():
+        return
+    said_clean = j.get("clean")
+    listed = set(j.get("changed") or []) | set(j.get("added") or []) | set(j.get("removed") or [])
+    if said_clean and listed:
+        raise Violation("P2-reply-effect",
+                        f"workspace status {ws} says clean and also lists {sorted(listed)}",
+                        {"reply": r.out[-3000:]})
+    bf = (d / ".mochi" / "base").read_text().strip() if (d / ".mochi" / "base").is_file() else ""
+    if not bf.isdigit():
+        return                                   # a head base has no single change
+    base = base_files(w, bf)
+    if base is None:
+        return                                   # a conflicted tree has no files to show
+    mine = ws_files(d)
+    # `mochi show` is byte-exact, trailing newline, NULs, empty files and all
+    # (checked), so this is a byte comparison and covers binary files
+    changed = {q for q, b in mine.items() if q in base and base[q] != b}
+    added = {q for q in mine if q not in base}
+    removed = {q for q in base if q not in mine}
+    for name, want in (("changed", changed), ("added", added), ("removed", removed)):
+        got = set(j.get(name) or [])
+        if got != want:
+            raise Violation(
+                "P2-reply-effect",
+                f"workspace status {ws} (base {bf}) says {name}={sorted(got)} but the "
+                f"files say {name}={sorted(want)}",
+                {"reply": r.out[-3000:], "ws_files": sorted(mine),
+                 "base_files": sorted(base)})
+
+
+def check_resolve_closed(w: World, u: User, ids: list[str], r: Res):
+    """P2e: a resolve that exits 0 closed the items it names."""
+    if r.rc != EXIT_OK:
+        return
+    rc_ = w.sh.run("conf-after-res", [w.mochi, "conflicts", "--json", "--all",
+                                      "--remote", w.url], u.dir)
+    j = rc_.jsonreply()
+    if not j:
+        return
+    still = [i["id"] for i in j.get("items", []) if i.get("id") in ids and i.get("open")]
+    if still:
+        raise Violation("P2-reply-effect",
+                        f"resolve {ids} exited 0 but {still} are still open",
+                        {"reply": r.out[-4000:], "conflicts": rc_.out[-6000:]})
+
+
+# --------------------------------------------------------------------------
+# a run
+# --------------------------------------------------------------------------
+
+def guard_small(path: str, limit_mb: int = 2048):
+    """Refuse to run the disk-filling scenario anywhere but a small file system."""
+    os.makedirs(path, exist_ok=True)
+    st = os.statvfs(path)
+    total_mb = st.f_blocks * st.f_frsize // (1 << 20)
+    if total_mb > limit_mb:
+        raise SystemExit(
+            f"refusing --diskfull: {path} is on a {total_mb} MB file system "
+            f"(limit {limit_mb} MB). Use tools/fuzz/diskfull.sh, which makes a "
+            f"small tmpfs with bwrap, so nothing real can be filled.")
+
+
+def allowed(cfg, v: Violation) -> bool:
+    """A finding already filed: keep it as a note so the run can go on past it."""
+    for pat in getattr(cfg, "allow", ()):
+        if re.search(pat, f"{v.prop}: {v.detail}"):
+            return True
+    return False
+
+
+def seed_store(rng: random.Random) -> dict[str, bytes]:
+    return {
+        "f.txt": b"a\nb\nc\n",
+        "g.txt": b"g1\ng2\n",
+        "d/h.txt": b"h\n",
+        "README.md": b"# fuzz fixture\n",
+        "empty.txt": b"",
+        "bin.dat": bytes(range(64)),
+    }
+
+
+def do_run(cfg, ops: list[dict] | None = None):
+    rng = random.Random(cfg.seed)
+    gen = Gen(rng, cfg.faults, getattr(cfg, "diskfull", False))
+    w = World(cfg)
+    w.build(cfg.users, seed_store(rng))
+    trace: list[dict] = []
+    verdict = {"seed": cfg.seed, "users": cfg.users, "faults": cfg.faults,
+               "steps_planned": cfg.steps, "outdir": str(w.root),
+               "mochi": w.mochi, "mochid": w.mochid}
+    try:
+        replaying = ops is not None
+        n = len(ops) if replaying else cfg.steps
+        for i in range(n):
+            w.step = i + 1
+            op = ops[i] if replaying else gen.next_op(w)
+            trace.append(op)
+            if cfg.verbose:
+                print(f"  step {w.step}: {json.dumps(op)}", flush=True)
+            try:
+                w.check_daemon = op["op"] in (
+                    "kill_daemon", "lock_while_down", "stale_lock", "fill_disk",
+                    "concurrent", "kill_land", "kill_pull", "fsize_land")
+                results = do_op(w, op)
+                op["_results"] = [{"label": r.label, "rc": r.rc, "killed": r.killed,
+                                   "out": r.out[-1500:], "err": r.err[-1500:]}
+                                  for r in results]
+                for rr in results:
+                    check_named_paths(w, w.users[op["user"]], rr)
+                check_store_loads(w)
+                check_acked_durable(w)
+                check_clone_prefix(w)
+                check_no_lost_bytes(w)
+            except Violation as v:
+                if not allowed(cfg, v):
+                    raise
+                w.allowed.append({"step": w.step, "prop": v.prop, "detail": v.detail,
+                                  "op": {k: x for k, x in op.items()
+                                         if not k.startswith("_")}})
+        verdict["ok"] = True
+    except Violation as v:
+        verdict["ok"] = False
+        verdict["prop"] = v.prop
+        verdict["detail"] = v.detail
+        verdict["extra"] = v.extra
+        verdict["failed_at"] = w.step
+    except Exception as e:                       # harness trouble, not a finding
+        verdict["ok"] = False
+        verdict["prop"] = "HARNESS"
+        verdict["detail"] = f"{type(e).__name__}: {e}"
+        verdict["failed_at"] = w.step
+    finally:
+        verdict["trace"] = trace
+        verdict["allowed"] = w.allowed
+        verdict["notes"] = w.notes[-200:]
+        verdict["tail"] = [{"label": r.label, "argv": r.argv, "cwd": r.cwd, "rc": r.rc,
+                            "killed": r.killed, "out": r.out[-1200:], "err": r.err[-1200:]}
+                           for r in w.sh.tail]
+        w.stop_daemon()
+    return verdict
+
+
+def replay_ops(cfg, ops):
+    return do_run(cfg, ops=[{k: v for k, v in o.items() if not k.startswith("_")}
+                            for o in ops])
+
+
+def shrink(cfg, ops, target_prop):
+    """Delete-ops ddmin: keep the smallest op list that still fails the same way."""
+    best = [{k: v for k, v in o.items() if not k.startswith("_")} for o in ops]
+    gran = max(2, len(best))
+    rounds = 0
+    while len(best) > 1 and rounds < 60:
+        chunk = max(1, len(best) // gran)
+        reduced = False
+        i = 0
+        while i < len(best):
+            cand = best[:i] + best[i + chunk:]
+            if not cand:
+                i += chunk
+                continue
+            rounds += 1
+            cfg.outdir = f"{cfg.outdir_base}/shrink-{rounds}"
+            v = replay_ops(cfg, cand)
+            print(f"    shrink try {rounds}: {len(cand)} ops -> "
+                  f"{'FAIL ' + str(v.get('prop')) if not v['ok'] else 'ok'}", flush=True)
+            if not v["ok"] and v.get("prop") == target_prop:
+                best = cand
+                reduced = True
+            else:
+                i += chunk
+        if not reduced:
+            if gran >= len(best):
+                break
+            gran = min(len(best), gran * 2)
+    return best
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("cmd", choices=["run", "replay", "shrink", "sweep"])
+    ap.add_argument("trace", nargs="?")
+    ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--steps", type=int, default=40)
+    ap.add_argument("--users", type=int, default=3)
+    ap.add_argument("--faults", type=int, default=1)
+    ap.add_argument("--port", type=int, default=0)
+    ap.add_argument("--mochi", default=str((HERE / "../../spec/.lake/build/bin/mochi").resolve()))
+    ap.add_argument("--mochid", default=str((HERE / "../../spec/.lake/build/bin/mochid").resolve()))
+    ap.add_argument("--outdir", default=None)
+    ap.add_argument("--trace-dir", default=None,
+                    help="where the trace JSON goes (default: the output directory); "
+                         "point it off a small file system when using --diskfull")
+    ap.add_argument("--out", default=None)
+    ap.add_argument("--from", dest="frm", type=int, default=1)
+    ap.add_argument("--to", type=int, default=20)
+    ap.add_argument("-v", "--verbose", action="store_true")
+    ap.add_argument("--allow", action="append", default=[],
+                    help="regex over 'PROP: detail' of a finding already filed; "
+                         "matching violations become notes so the run continues")
+    ap.add_argument("--diskfull", action="store_true",
+                    help="also generate fill-the-disk faults; only allowed when the "
+                         "output directory is on a small file system")
+    ap.add_argument("--keep-going", action="store_true",
+                    help="sweep: do not stop at the first failing seed")
+    a = ap.parse_args()
+
+    base = a.outdir or os.environ.get("FUZZ_OUT") or "/tmp/mochifuzz"
+    os.makedirs(base, exist_ok=True)
+    tdir = a.trace_dir or os.environ.get("FUZZ_TRACES") or base
+    os.makedirs(tdir, exist_ok=True)
+
+    class C:
+        pass
+    cfg = C()
+    cfg.mochi, cfg.mochid = a.mochi, a.mochid
+    cfg.users, cfg.steps, cfg.faults = a.users, a.steps, bool(a.faults)
+    cfg.verbose = a.verbose
+    cfg.outdir_base = base
+    cfg.allow = a.allow
+    cfg.diskfull = a.diskfull
+    if a.diskfull:
+        guard_small(base)
+
+    def port_for(seed):
+        return a.port or free_port()
+
+    def report(v, where):
+        Path(where).write_text(json.dumps(v, indent=1))
+        na = len(v.get("allowed") or [])
+        if v["ok"]:
+            print(f"PASS seed {v['seed']}: {len(v['trace'])} steps "
+                  f"({v['users']} users, faults={v['faults']})"
+                  + (f"  [{na} allowed]" if na else ""))
+        else:
+            print(f"FAIL seed {v['seed']} at step {v.get('failed_at')}: "
+                  f"{v.get('prop')}: {v.get('detail')}")
+            print(f"  trace: {where}")
+
+    if a.cmd == "run":
+        cfg.seed, cfg.port = a.seed, port_for(a.seed)
+        cfg.outdir = f"{base}/run-{a.seed}"
+        v = do_run(cfg)
+        report(v, a.out or f"{tdir}/trace-{a.seed}.json")
+        sys.exit(0 if v["ok"] else 1)
+
+    if a.cmd == "sweep":
+        bad = 0
+        for s in range(a.frm, a.to + 1):
+            cfg.seed, cfg.port = s, port_for(s)
+            cfg.outdir = f"{base}/run-{s}"
+            v = do_run(cfg)
+            report(v, f"{tdir}/trace-{s}.json")
+            if not v["ok"]:
+                bad += 1
+                if not a.keep_going:
+                    sys.exit(1)
+        print(f"sweep {a.frm}..{a.to}: {bad} failing seed(s)")
+        sys.exit(1 if bad else 0)
+
+    data = json.loads(Path(a.trace).read_text())
+    cfg.seed = data.get("seed", 1)
+    cfg.users = data.get("users", a.users)
+    cfg.faults = data.get("faults", True)
+    cfg.port = port_for(cfg.seed)
+
+    if a.cmd == "replay":
+        cfg.outdir = f"{base}/replay-{cfg.seed}"
+        v = replay_ops(cfg, data["trace"])
+        report(v, a.out or f"{base}/replay-{cfg.seed}.json")
+        sys.exit(0 if v["ok"] else 1)
+
+    if a.cmd == "shrink":
+        target = data.get("prop")
+        print(f"shrinking {len(data['trace'])} ops, target {target}")
+        mini = shrink(cfg, data["trace"], target)
+        cfg.outdir = f"{base}/min-{cfg.seed}"
+        v = replay_ops(cfg, mini)
+        out = a.out or f"{base}/min-{cfg.seed}.json"
+        report(v, out)
+        print(f"minimal: {len(mini)} ops -> {out}")
+        sys.exit(0 if v["ok"] else 1)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,18 @@
+[
+ {
+  "id": "C27-S4-P0-postresolve-reads",
+  "group": "C27",
+  "owner": "codex-loaded-reads (P7)",
+  "state": "decide",
+  "crit": true,
+  "dep": [
+   "C27-R-resolve-disk"
+  ],
+  "title": "Cove conflicts read caps after successful mapped resolve",
+  "detail": "P7 owns ConflictsRd.items/plan/reader implementation. Current handleFoot calls ConflictsRd.plan D.reads rows directly when P.rows isSome, before generic planner. Please profile on exact preserved16900prefix then post-success16901store. Gates owns snapshot publication/prefix/head cache implementation. P0 does not edit either implementation; can integrate completed equality-proved helpers.",
+  "evidence": "coord/C27-S4-P0-resolve-1319.md",
+  "result": "Resolve142.026s, exactreply/store/log/base/userfiles;27checks13cap-related differences,0independentwrongbytes. Conflicts120.122sserver/30.075sclient; five subsequentread clients30scaps. Default P7 fixes conflicts root, gates caches; P0 integrates existing proved helper when available and repeats fullpair.",
+  "input": "ws/s4p0-resolve-indexed/.lake/cove-full1288/footprint/store and client/ws/fix, F2830325 L16898; successful output16901 ws/s4p0-cove-green/.lake/cove-resolve1319/store",
+  "default": "Keep loaded default; preserve original caps and compare same bytes. No P0 edits to P7 ConflictsRead or gates cache modules."
+ }
+]

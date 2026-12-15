@@ -1,0 +1,18 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-fuzz",
+  "title": "Property-based tester of the real mochi CLI against a local mochid, with fault injection",
+  "owner": "fuzz",
+  "state": "doing",
+  "blocked_on": "",
+  "dep": [],
+  "crit": false,
+  "done_when": "the harness runs on demand, every finding it makes is on the board with a shrunk standalone reproduction, and the regressions under tools/fuzz/regress/ fail until the bug they name is fixed.",
+  "detail": "fuzz 2026-12-14, on the lead's brief after C27-R-bug-audit: today's correctness bugs were where no theorem reaches -- the trusted shell and replies that disagree with their effects. tools/fuzz/mochifuzz.py drives the real mochi and mochid on a throwaway store: two to four users in separate clones (full, --head, --checkpoint and a bare working directory), random multi-user workflows over clone, pull, workspace new/rm, land, conflicts, resolve (ours/theirs/a merge/an emptied file), refresh, status, diff, log, show and fetch-history, with edits that include empty files, deletions, renames, binary files and two users editing the same line. Faults: SIGKILL the client mid-land and mid-pull, SIGKILL mochid mid-land and restart it, a stale .mochi/lock server-side and clone-side and while mochid is down, two simultaneous landings, ulimit -f, and a real ENOSPC disk fill (tools/fuzz/diskfull.sh makes a small tmpfs with bwrap --size, and the driver refuses to fill anything larger than 2 GB). Every client step runs under systemd-run --user --scope -p MemoryMax=4G -p MemorySwapMax=0 and every kill is by PID. After every step it checks five properties: the server store and every clone still load; a reply agrees with its effect (a refusal changed no store byte, a landed change is in the log, a flagged land's L item is open, workspace status --json equals the byte difference from the base, diff agrees with status, a resolve that exits 0 closed its ids); every byte a user submitted is on main, in a workspace or in a conflict side; every full clone is a byte-prefix of the server's store; and every acknowledged change is still in the log. Failures are replayed deterministically, shrunk by ddmin, and written out as standalone sh regressions. 241 seeds, 14,670 steps so far. Findings: C27-R-refresh-drops-edit (LOST USER BYTES), C27-R-refresh-refusal-writes, and a correction to C27-R-bug-audit's bug 4 (it does not reproduce as a reply/effect mismatch at 1292). Report: coord/C27-R-fuzz.md, evidence coord/C27-R-fuzz-evidence.json.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "coord/C27-R-fuzz.md, coord/C27-R-fuzz-evidence.json, tools/fuzz/.",
+  "ord": 2300
+ }
+]

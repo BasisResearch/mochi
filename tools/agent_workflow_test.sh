@@ -3,7 +3,10 @@
 # workspaces from a base, `mochi land` with captured read sets (stale and
 # conflict flags), `mochi conflicts`, `mochi resolve`, `workspace rm`, --json
 # output and exit codes, the event log, refusals, and parallel landings.
-# Usage: [MOCHI_TEST_EXPORT=0] tools/agent_workflow_test.sh (after `lake build mochi`).
+# Usage: [MOCHI_TEST_EXPORT=0] tools/agent_workflow_test.sh
+#   after `lake build mochi mochid mogi` (mogi is used for the git export; without it the
+#   script fails as a bare `exit 127`, because `run` sends stderr to /dev/null), and with
+#   a python3 on PATH.
 set -e
 B=$(cd "$(dirname "$0")/../spec" && pwd)/.lake/build/bin; M=$B/mochi; G=$B/mogi
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; cd "$T"

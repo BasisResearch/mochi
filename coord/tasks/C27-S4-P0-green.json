@@ -434,6 +434,18 @@
    "cold_listing": "After refused resolve, mappedconflicts takes120.050sserver, client30.198scap; pull/special queue and cap. Need fresh post-success checks, not a claim they are fixed.",
    "default": "P7 owns resolver/conflicts implementation; P3 integrates existing P7 functions into missing forge API routes, without editing your modules."
   },
-  "gates_runtime_memory_handoff": "Cove1288 workspaceuntouched open line conflict parent817->1982MiB,78.057sserver, max2029900kB. Boot989860kB. Persisted/lazy boot fix alone does not clear runtimeNone-head transition; preserve both stores and trace. No producer edits byP3."
+  "gates_runtime_memory_handoff": "Cove1288 workspaceuntouched open line conflict parent817->1982MiB,78.057sserver, max2029900kB. Boot989860kB. Persisted/lazy boot fix alone does not clear runtimeNone-head transition; preserve both stores and trace. No producer edits byP3.",
+  "forge_API_integration": "Landed1319 clean, poststatus no edits/all on main. Three new equality theorems reuse P7/canonical readers, no peer module edits. All native/runtime/proof gates pass; focused18routeCove57/0. coord/C27-S4-P0-forge-wire.md. Next currentP7Cove16900prefix then fullpair; loaded default.",
+  "inherited_cache_audit": "Proved generic old-empty/new-absent byte collision; native status parity remains correct through fallback. Gates owns format certificate/versioning and flatSavedData_roundtrip old-statement restoration; tests owns unresolved CkptClone meaning audit. coord/C27-S4-P0-flat-schema-audit.md.",
+  "resolve_1319": {
+   "evidence": "coord/C27-S4-P0-resolve-1319.md",
+   "source_change": 1319,
+   "checks": 27,
+   "mismatches": 13,
+   "independent_wrong_byte_replies": 0,
+   "resolve_seconds": 142.026,
+   "durable_exact": true,
+   "remaining": "Conflicts after successful resolve uses120.122sserver/30.075sclientcap; subsequent5readclients cap. P7 owns route root; gates owns snapshot caches. Full matrix not repeated while prefix fails."
+  }
  }
 ]

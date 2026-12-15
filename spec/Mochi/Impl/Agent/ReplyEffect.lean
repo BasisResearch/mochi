@@ -14,7 +14,7 @@ the family can be stated against it.
 creates a directory for a `write` that the same list carries, and counting it would
 make "no effect" false for commands that refuse after preparing a path. -/
 namespace Mochi.Impl.Agent
-open Mochi Mochi.Impl Mochi.Impl.Cli
+open Mochi Mochi.Impl Mochi.Impl.Cli Mochi.Impl.Fast
 
 /-- The store appends of an action list, by file. -/
 def appendsOf (acts : List Action) : List (String × Bytes) :=
@@ -89,6 +89,21 @@ theorem noEffect_of_replyOnly {acts : List Action} (h : acts.all replyOnly = tru
 theorem failA_replyOnly (json : Bool) (msg : String) :
     (failA json msg).all replyOnly = true := by
   cases json <;> simp [failA, outJ, replyOnly]
+
+/-- A read's reply is built from `outJ`, `say` and `failA`, so every action in it is
+`out`, `err` or `exit`. Proved by casing on the ACTION rather than on each reply's
+appended pieces: for the six effect constructors, membership in a list of `out`s is
+already absurd, which avoids chasing how many pieces a particular reply appends. -/
+theorem conflictsActs_replyOnly (json : Bool) (st : FState) :
+    (conflictsActs json st).all replyOnly = true := by
+  cases json <;>
+    (rw [List.all_eq_true]
+     intro x hx
+     cases x <;> try rfl
+     all_goals
+       (exfalso; revert hx; unfold conflictsActs
+        repeat' split
+        all_goals simp [outJ, say, failA]))
 
 #print axioms appends_nil_file
 #print axioms noEffect_of_replyOnly

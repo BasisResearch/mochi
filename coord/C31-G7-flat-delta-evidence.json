@@ -1,0 +1,1158 @@
+{
+  "task": "C31-G7-incremental-flat",
+  "base": 1281,
+  "scope": "pure historical FlatSaved advance only; no daemon or client hook in this change",
+  "source_sha256": {
+    "spec/Mochi/Foot/FlatDelta.lean": "c764489ae0012a2233c7478dc709bfb372529b2eb46f27f9a599b8c9a134c148",
+    "spec/Mochi/Foot/FlatSavedDelta.lean": "2bc5d4ff88d135562d3a5963c72943764ac346f38cd19844c19ef3a0ff93227d",
+    "spec/Mochi/Impl/Fast/DocCertificate.lean": "e5d02cb3f05425203e6342184fbfc7cd142bb17bbca25bfe23e0d7898c3bf9fa",
+    "spec/Mochi/Impl/Fast/DocDelta.lean": "57f3090be9b92eaa04e2da6b9336f3c47fe3f49fed24ed31243fd0125cfa9504",
+    "spec/Mochi/Impl/Fast/DocLinks.lean": "dee8abe30840aabfe3ee4905db4d65e59605ae37c881ec84c3e433f422988946",
+    "tools/diag/c31-flat-delta/AppendSeed.lean": "8ca887c9dbfaaaad320c1045bf123bc8d4555679c4c57a0d3b9bdc2777ee23ef",
+    "tools/diag/c31-flat-delta/Check.lean": "e6f787f8308d7bdbe8676c7b1554f99e958ebfac9e3c863cd792e8c09b2cfe85",
+    "tools/diag/c31-flat-delta/Oracle.lean": "233f2e444bf5cdab6b5b42773ed36de341bf9faf7dcd6df75ae8be7a1cc1263e",
+    "tools/diag/c31-flat-delta/build.py": "8b10786fe88e4ec5b589f156b0f68df7be95e8a584780a13bd7ab25ee0e5f02c"
+  },
+  "gates": {
+    "old_theorems_unchanged": 9217,
+    "spec_definitions_unchanged": 173,
+    "exact_meanings": true,
+    "old_lean_sources_byte_unchanged": true,
+    "native_build_jobs": 1344,
+    "default_build_jobs": 621,
+    "new_pure_module_build_jobs": 458,
+    "no_sorry_text": 0,
+    "tcb_entries": 93,
+    "tcb_files": 112,
+    "tcb_changed": false,
+    "runtime_suites": [
+      {
+        "name": "remote-0",
+        "exit": 0,
+        "wall_s": 8.931816562078893,
+        "fixture": {
+          "original": "tools/remote_test.sh",
+          "sha256": "ad2bb05f28b302b84701a77eb7bb7189df6b90b48aea11a6cfd364e8c9ddb358",
+          "port": 46499,
+          "changes": "private fixture copy: absolute R and reserved ephemeral PORT only",
+          "changed_lines": [
+            [
+              "R=$(cd \"$(dirname \"$0\")/..\" && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi",
+              "R=/home/kirancodes/Documents/code/mochi-ws/ws/flat-base-p5; B=$R/spec/.lake/build/bin; M=$B/mochi"
+            ],
+            [
+              "PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT",
+              "PORT=46499; URL=http://127.0.0.1:$PORT"
+            ]
+          ]
+        },
+        "log": "/tmp/flat-p5-delta1281-gate-remote-0.log"
+      },
+      {
+        "name": "retry-0",
+        "exit": 0,
+        "wall_s": 0.9667918249033391,
+        "fixture": {
+          "original": "tools/remote/retry_test.sh",
+          "sha256": "d297e9e6574b5b1ac3d601f167c25320901dad65ceb25bc70ac64fe99fa02235",
+          "port": 55921,
+          "changes": "private fixture copy: absolute R and reserved ephemeral PORT only",
+          "changed_lines": [
+            [
+              "R=$(cd \"$(dirname \"$0\")/../..\" && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi",
+              "R=/home/kirancodes/Documents/code/mochi-ws/ws/flat-base-p5; B=$R/spec/.lake/build/bin; M=$B/mochi"
+            ],
+            [
+              "PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT",
+              "PORT=55921; URL=http://127.0.0.1:$PORT"
+            ]
+          ]
+        },
+        "log": "/tmp/flat-p5-delta1281-gate-retry-0.log"
+      },
+      {
+        "name": "remote-1",
+        "exit": 0,
+        "wall_s": 8.281284471042454,
+        "fixture": {
+          "original": "tools/remote_test.sh",
+          "sha256": "ad2bb05f28b302b84701a77eb7bb7189df6b90b48aea11a6cfd364e8c9ddb358",
+          "port": 44695,
+          "changes": "private fixture copy: absolute R and reserved ephemeral PORT only",
+          "changed_lines": [
+            [
+              "R=$(cd \"$(dirname \"$0\")/..\" && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi",
+              "R=/home/kirancodes/Documents/code/mochi-ws/ws/flat-base-p5; B=$R/spec/.lake/build/bin; M=$B/mochi"
+            ],
+            [
+              "PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT",
+              "PORT=44695; URL=http://127.0.0.1:$PORT"
+            ]
+          ]
+        },
+        "log": "/tmp/flat-p5-delta1281-gate-remote-1.log"
+      },
+      {
+        "name": "retry-1",
+        "exit": 0,
+        "wall_s": 0.9663287112489343,
+        "fixture": {
+          "original": "tools/remote/retry_test.sh",
+          "sha256": "d297e9e6574b5b1ac3d601f167c25320901dad65ceb25bc70ac64fe99fa02235",
+          "port": 53431,
+          "changes": "private fixture copy: absolute R and reserved ephemeral PORT only",
+          "changed_lines": [
+            [
+              "R=$(cd \"$(dirname \"$0\")/../..\" && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi",
+              "R=/home/kirancodes/Documents/code/mochi-ws/ws/flat-base-p5; B=$R/spec/.lake/build/bin; M=$B/mochi"
+            ],
+            [
+              "PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT",
+              "PORT=53431; URL=http://127.0.0.1:$PORT"
+            ]
+          ]
+        },
+        "log": "/tmp/flat-p5-delta1281-gate-retry-1.log"
+      },
+      {
+        "name": "limits",
+        "exit": 0,
+        "wall_s": 21.6582486522384,
+        "fixture": {
+          "original": "tools/remote/limits_test.sh",
+          "sha256": "de7e115fcb298b6aab8951e7d64c8c0e899f0315e79016190ff2e3166b0cc50e",
+          "port": 54145,
+          "changes": "private fixture copy: absolute R and reserved ephemeral PORT only",
+          "changed_lines": [
+            [
+              "R=$(cd \"$(dirname \"$0\")/../..\" && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi",
+              "R=/home/kirancodes/Documents/code/mochi-ws/ws/flat-base-p5; B=$R/spec/.lake/build/bin; M=$B/mochi"
+            ],
+            [
+              "PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT",
+              "PORT=54145; URL=http://127.0.0.1:$PORT"
+            ]
+          ]
+        },
+        "log": "/tmp/flat-p5-delta1281-gate-limits.log"
+      },
+      {
+        "name": "crash-loaded",
+        "exit": 0,
+        "wall_s": 2.019075008109212,
+        "fixture": {
+          "original": "tools/remote/daemon_crash_test.sh",
+          "sha256": "d628540f0d1651b4ea2be3ed96be97382eff68c3e41a3509fe51a87914df0d3c",
+          "port": 49413,
+          "changes": "private fixture copy: absolute R and reserved ephemeral PORT only",
+          "changed_lines": [
+            [
+              "R=$(cd \"$(dirname \"$0\")/../..\" && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi",
+              "R=/home/kirancodes/Documents/code/mochi-ws/ws/flat-base-p5; B=$R/spec/.lake/build/bin; M=$B/mochi"
+            ],
+            [
+              "PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT",
+              "PORT=49413; URL=http://127.0.0.1:$PORT"
+            ]
+          ]
+        },
+        "log": "/tmp/flat-p5-delta1281-gate-crash-loaded.log"
+      },
+      {
+        "name": "crash-mapped",
+        "exit": 0,
+        "wall_s": 2.0181720252148807,
+        "fixture": {
+          "original": "tools/remote/daemon_crash_test.sh",
+          "sha256": "d628540f0d1651b4ea2be3ed96be97382eff68c3e41a3509fe51a87914df0d3c",
+          "port": 49237,
+          "changes": "private fixture copy: absolute R and reserved ephemeral PORT only",
+          "changed_lines": [
+            [
+              "R=$(cd \"$(dirname \"$0\")/../..\" && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi",
+              "R=/home/kirancodes/Documents/code/mochi-ws/ws/flat-base-p5; B=$R/spec/.lake/build/bin; M=$B/mochi"
+            ],
+            [
+              "PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT",
+              "PORT=49237; URL=http://127.0.0.1:$PORT"
+            ]
+          ]
+        },
+        "log": "/tmp/flat-p5-delta1281-gate-crash-mapped.log"
+      },
+      {
+        "name": "flat-boot",
+        "exit": 0,
+        "wall_s": 1.2663261350244284,
+        "fixture": null,
+        "log": "/tmp/flat-p5-delta1281-gate-flat-boot.log"
+      },
+      {
+        "name": "mapped-selection",
+        "exit": 0,
+        "wall_s": 2.2683053971268237,
+        "fixture": null,
+        "log": "/tmp/flat-p5-delta1281-gate-mapped-selection.log"
+      },
+      {
+        "name": "refresh-rows",
+        "exit": 0,
+        "wall_s": 0.9660035553388298,
+        "fixture": null,
+        "log": "/tmp/flat-p5-delta1281-gate-refresh-rows.log"
+      },
+      {
+        "name": "read-after-land",
+        "exit": 0,
+        "wall_s": 1.3666109000332654,
+        "fixture": null,
+        "log": "/tmp/flat-p5-delta1281-gate-read-after-land.log"
+      }
+    ],
+    "tiny_mixed_full_saved_checks": 36,
+    "doc_traces": 1885,
+    "doc_checks": 5760,
+    "accepted_traces": 105,
+    "refused_traces": 1780,
+    "mismatches": 0,
+    "primary_axiom_prints": [
+      "info: Mochi/Impl/Fast/DocDelta.lean:666:0: 'Mochi.Impl.Fast.FL.docDelta_sound' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "info: Mochi/Impl/Fast/DocDelta.lean:667:0: 'Mochi.Impl.Fast.FState.Inv.child_trace' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "info: Mochi/Foot/FlatDelta.lean:198:0: 'Mochi.Foot.entryDeltaRd_eq' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "info: Mochi/Foot/FlatDelta.lean:199:0: 'Mochi.Foot.buildFlatDeltaFiles_eq' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "info: Mochi/Foot/FlatDelta.lean:200:0: 'Mochi.Foot.buildFlatDelta_eq' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "info: Mochi/Foot/FlatDelta.lean:201:0: 'Mochi.Foot.buildFlatDeltaKeys_eq' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "info: Mochi/Foot/FlatDelta.lean:202:0: 'Mochi.Foot.advanceFlatDelta_eq' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "info: Mochi/Foot/FlatDelta.lean:203:0: 'Mochi.Foot.advanceFlatDelta_ok' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "info: Mochi/Foot/FlatSavedDelta.lean:95:0: 'Mochi.Foot.flatPathsIncremental_eq' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "info: Mochi/Foot/FlatSavedDelta.lean:96:0: 'Mochi.Foot.buildFlatSavedDelta_eq' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "info: Mochi/Foot/FlatSavedDelta.lean:97:0: 'Mochi.Foot.buildFlatSavedDeltaKeys_eq' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "info: Mochi/Foot/FlatSavedDelta.lean:98:0: 'Mochi.Foot.advanceFlatSavedDelta_eq' depends on axioms: [propext, Classical.choice, Quot.sound]"
+    ]
+  },
+  "saved_append_abba": {
+    "binary": "/tmp/flat-p5-delta1281-saved-bin/check",
+    "binary_sha256": "7028ab2d4973e5a637e6a3ba92c7e41620979ba1725f251bf71819a9708b7cc1",
+    "oracle": "/tmp/flat-p5-delta1281-oracle-bin/check",
+    "oracle_sha256": "bfe970e6e5273f32a3d7ec44c2ce43328a36ed7c0e1ae9862ca929baf02447be",
+    "mode": "isolated full FlatSaved advance, positive parent entries and complete ordered paths",
+    "runs": [
+      {
+        "exit": 0,
+        "wall_s": 20.753372920211405,
+        "peak_kib": 2239476,
+        "log": "/tmp/flat-p5-delta1281-saved-copy/batch-a.log",
+        "lines": [
+          "main=1176 headIs=none child=1176 deps=[1175] parent=1175",
+          "saved-batch ms=8029 base=1176 files=2423 lines=492997"
+        ],
+        "label": "batch-a",
+        "mode": "saved-batch",
+        "result_sha256": "1892c8857632e248293d77fcf0225e9f39a3722766150dd022a1c6035ce60e9d",
+        "result_bytes": 1489722,
+        "paths_sha256": "333af58d18964da5b00e51f2587a41be1da59737d2829c59c4d8d5fc07b440fc",
+        "paths_bytes": 94471
+      },
+      {
+        "exit": 0,
+        "wall_s": 9.5322933960706,
+        "peak_kib": 504148,
+        "log": "/tmp/flat-p5-delta1281-saved-copy/delta-a.log",
+        "lines": [
+          "main=1176 headIs=none child=1176 deps=[1175] parent=1175",
+          "saved-delta ms=79 base=1176 files=2423 lines=492997"
+        ],
+        "label": "delta-a",
+        "mode": "saved-delta",
+        "result_sha256": "1892c8857632e248293d77fcf0225e9f39a3722766150dd022a1c6035ce60e9d",
+        "result_bytes": 1489722,
+        "paths_sha256": "333af58d18964da5b00e51f2587a41be1da59737d2829c59c4d8d5fc07b440fc",
+        "paths_bytes": 94471
+      },
+      {
+        "exit": 0,
+        "wall_s": 10.736164198257029,
+        "peak_kib": 555372,
+        "log": "/tmp/flat-p5-delta1281-saved-copy/delta-b.log",
+        "lines": [
+          "main=1176 headIs=none child=1176 deps=[1175] parent=1175",
+          "saved-delta ms=77 base=1176 files=2423 lines=492997"
+        ],
+        "label": "delta-b",
+        "mode": "saved-delta",
+        "result_sha256": "1892c8857632e248293d77fcf0225e9f39a3722766150dd022a1c6035ce60e9d",
+        "result_bytes": 1489722,
+        "paths_sha256": "333af58d18964da5b00e51f2587a41be1da59737d2829c59c4d8d5fc07b440fc",
+        "paths_bytes": 94471
+      },
+      {
+        "exit": 0,
+        "wall_s": 18.649508275091648,
+        "peak_kib": 2240468,
+        "log": "/tmp/flat-p5-delta1281-saved-copy/batch-b.log",
+        "lines": [
+          "main=1176 headIs=none child=1176 deps=[1175] parent=1175",
+          "saved-batch ms=8658 base=1176 files=2423 lines=492997"
+        ],
+        "label": "batch-b",
+        "mode": "saved-batch",
+        "result_sha256": "1892c8857632e248293d77fcf0225e9f39a3722766150dd022a1c6035ce60e9d",
+        "result_bytes": 1489722,
+        "paths_sha256": "333af58d18964da5b00e51f2587a41be1da59737d2829c59c4d8d5fc07b440fc",
+        "paths_bytes": 94471
+      }
+    ],
+    "seed": "/tmp/flat-p5-delta1281-written/edited-seed",
+    "store": "/tmp/flat-p5-delta1281-saved-copy/store",
+    "source_sha256": {
+      "objects": "4433d2eb6385942a2c059682a08f7a4475372ea9cb72df245ea727fbe868c15a",
+      "log": "9920938e16bdc046fd9651148c8b6664aafad639a2c4604c31374147232db331"
+    },
+    "prepare": {
+      "exit": 0,
+      "wall_s": 21.105245514772832,
+      "peak_kib": 2155028,
+      "log": "/tmp/flat-p5-delta1281-saved-copy/prepare.log",
+      "lines": [
+        "main=1176 headIs=none child=1176 deps=[1175] parent=1175",
+        "old-preparation ms=8469 base=1175 files=2423",
+        "parent payload written; positive entries and complete historical file order"
+      ]
+    },
+    "parent_sha256": "9c7e88bffa91914fb0a27d12938e2ed02e4f1857b337bfe6dc9f8c7c1321e676",
+    "parent_paths_sha256": "333af58d18964da5b00e51f2587a41be1da59737d2829c59c4d8d5fc07b440fc",
+    "loaded_oracle": {
+      "exit": 0,
+      "wall_s": 53.11696911789477,
+      "peak_kib": 5395328,
+      "log": "/tmp/flat-p5-delta1281-saved-copy/loaded-oracle.log",
+      "lines": [
+        "loaded oracle ms=52895 main=1176 base=1176 files=2423"
+      ],
+      "result_sha256": "1892c8857632e248293d77fcf0225e9f39a3722766150dd022a1c6035ce60e9d",
+      "result_bytes": 1489722
+    },
+    "mismatches": 0,
+    "raw_unchanged": true
+  },
+  "prior_complete_tab_copy_checks": {
+    "binary": "/tmp/flat-p5-delta1281-bin/check",
+    "binary_sha256": "87d5916cf1a174b63886305f4e083d688a8208a4da84725bfa7c2cc12b3dd0b0",
+    "mode": "mapped historical flat-table producer; isolated single algorithm with serialized positive parent entries",
+    "stores": {
+      "production-merge1175": {
+        "seed": "/home/kirancodes/Documents/code/mochi-ws/.worker/c27-gates/map/seed1175",
+        "source_sha256": {
+          "objects": "f910155579b46ef4a1bbaf562b77e900c4f4bbb5c7efb126af62678283196909",
+          "log": "3214942111b398ccf99799960c4f5f86a56762202f876eab7516ac1f8187e788"
+        },
+        "before": {
+          "objects": "f910155579b46ef4a1bbaf562b77e900c4f4bbb5c7efb126af62678283196909",
+          "log": "3214942111b398ccf99799960c4f5f86a56762202f876eab7516ac1f8187e788"
+        },
+        "parent_payload_sha256": "87a101f8855ee384f87d5543ef2e70ab7903ef1c6452f0934755133547ae36a0",
+        "parent_payload_bytes": 1469954,
+        "prepare": {
+          "exit": 0,
+          "wall_s": 21.357850476168096,
+          "peak_kib": 2219180,
+          "log": "/tmp/flat-p5-delta1281-copy/production-merge1175/prepare.log",
+          "lines": [
+            "main=1175 headIs=none child=1175 deps=[1172, 1173, 1174] parent=1174",
+            "old-preparation ms=7719 base=1174 files=2419 lines=486414",
+            "parent payload written; positive entries only"
+          ]
+        },
+        "runs": [
+          {
+            "exit": 0,
+            "wall_s": 21.056703636888415,
+            "peak_kib": 2244636,
+            "log": "/tmp/flat-p5-delta1281-copy/production-merge1175/batch-a.log",
+            "lines": [
+              "main=1175 headIs=none child=1175 deps=[1172, 1173, 1174] parent=1174",
+              "batch ms=8619 base=1175 files=2423 lines=492996"
+            ],
+            "label": "batch-a",
+            "mode": "batch",
+            "result_sha256": "9c7e88bffa91914fb0a27d12938e2ed02e4f1857b337bfe6dc9f8c7c1321e676",
+            "result_bytes": 1489719,
+            "after": {
+              "objects": "f910155579b46ef4a1bbaf562b77e900c4f4bbb5c7efb126af62678283196909",
+              "log": "3214942111b398ccf99799960c4f5f86a56762202f876eab7516ac1f8187e788"
+            }
+          },
+          {
+            "exit": 0,
+            "wall_s": 19.202662645839155,
+            "peak_kib": 2261832,
+            "log": "/tmp/flat-p5-delta1281-copy/production-merge1175/delta-a.log",
+            "lines": [
+              "main=1175 headIs=none child=1175 deps=[1172, 1173, 1174] parent=1174",
+              "delta ms=8237 base=1175 files=2423 lines=492996"
+            ],
+            "label": "delta-a",
+            "mode": "delta",
+            "result_sha256": "9c7e88bffa91914fb0a27d12938e2ed02e4f1857b337bfe6dc9f8c7c1321e676",
+            "result_bytes": 1489719,
+            "after": {
+              "objects": "f910155579b46ef4a1bbaf562b77e900c4f4bbb5c7efb126af62678283196909",
+              "log": "3214942111b398ccf99799960c4f5f86a56762202f876eab7516ac1f8187e788"
+            }
+          },
+          {
+            "exit": 0,
+            "wall_s": 20.353401051834226,
+            "peak_kib": 2259568,
+            "log": "/tmp/flat-p5-delta1281-copy/production-merge1175/delta-b.log",
+            "lines": [
+              "main=1175 headIs=none child=1175 deps=[1172, 1173, 1174] parent=1174",
+              "delta ms=7987 base=1175 files=2423 lines=492996"
+            ],
+            "label": "delta-b",
+            "mode": "delta",
+            "result_sha256": "9c7e88bffa91914fb0a27d12938e2ed02e4f1857b337bfe6dc9f8c7c1321e676",
+            "result_bytes": 1489719,
+            "after": {
+              "objects": "f910155579b46ef4a1bbaf562b77e900c4f4bbb5c7efb126af62678283196909",
+              "log": "3214942111b398ccf99799960c4f5f86a56762202f876eab7516ac1f8187e788"
+            }
+          },
+          {
+            "exit": 0,
+            "wall_s": 19.652506137266755,
+            "peak_kib": 2245052,
+            "log": "/tmp/flat-p5-delta1281-copy/production-merge1175/batch-b.log",
+            "lines": [
+              "main=1175 headIs=none child=1175 deps=[1172, 1173, 1174] parent=1174",
+              "batch ms=8493 base=1175 files=2423 lines=492996"
+            ],
+            "label": "batch-b",
+            "mode": "batch",
+            "result_sha256": "9c7e88bffa91914fb0a27d12938e2ed02e4f1857b337bfe6dc9f8c7c1321e676",
+            "result_bytes": 1489719,
+            "after": {
+              "objects": "f910155579b46ef4a1bbaf562b77e900c4f4bbb5c7efb126af62678283196909",
+              "log": "3214942111b398ccf99799960c4f5f86a56762202f876eab7516ac1f8187e788"
+            }
+          },
+          {
+            "exit": 0,
+            "wall_s": 21.406245613005012,
+            "peak_kib": 2262464,
+            "log": "/tmp/flat-p5-delta1281-copy/production-merge1175/thin.log",
+            "lines": [
+              "main=1175 headIs=none child=1175 deps=[1172, 1173, 1174] parent=1174",
+              "thin ms=8450 base=1175 files=2423 lines=492996"
+            ],
+            "label": "thin",
+            "mode": "thin",
+            "result_sha256": "9c7e88bffa91914fb0a27d12938e2ed02e4f1857b337bfe6dc9f8c7c1321e676",
+            "result_bytes": 1489719,
+            "after": {
+              "objects": "f910155579b46ef4a1bbaf562b77e900c4f4bbb5c7efb126af62678283196909",
+              "log": "3214942111b398ccf99799960c4f5f86a56762202f876eab7516ac1f8187e788"
+            }
+          }
+        ],
+        "mismatches": 0
+      },
+      "production-linear1172": {
+        "seed": "/home/kirancodes/Documents/code/mochi-ws/.worker/c27-gates/map/seed1175",
+        "source_sha256": {
+          "objects": "f910155579b46ef4a1bbaf562b77e900c4f4bbb5c7efb126af62678283196909",
+          "log": "3214942111b398ccf99799960c4f5f86a56762202f876eab7516ac1f8187e788"
+        },
+        "before": {
+          "objects": "f910155579b46ef4a1bbaf562b77e900c4f4bbb5c7efb126af62678283196909",
+          "log": "caced2719fcd23d6e9ae698ad43aa19098281fdd351d4533172dc0a0fe0987a7"
+        },
+        "parent_payload_sha256": "faafd1f17380d30151c0d5028865df194b767da1bb54947469910d5ba2bcd7ae",
+        "parent_payload_bytes": 1469908,
+        "prepare": {
+          "exit": 0,
+          "wall_s": 22.05963683919981,
+          "peak_kib": 2251224,
+          "log": "/tmp/flat-p5-delta1281-copy/production-linear1172/prepare.log",
+          "lines": [
+            "main=1172 headIs=none child=1172 deps=[1171] parent=1171",
+            "old-preparation ms=7689 base=1171 files=2418 lines=486400",
+            "parent payload written; positive entries only"
+          ]
+        },
+        "runs": [
+          {
+            "exit": 0,
+            "wall_s": 21.557577383238822,
+            "peak_kib": 2239572,
+            "log": "/tmp/flat-p5-delta1281-copy/production-linear1172/batch-a.log",
+            "lines": [
+              "main=1172 headIs=none child=1172 deps=[1171] parent=1171",
+              "batch ms=7913 base=1172 files=2420 lines=492234"
+            ],
+            "label": "batch-a",
+            "mode": "batch",
+            "result_sha256": "0cd443631edd72a2a036acae2f21b65a88d11c2f2fd88ea99e2baaec5169f6b1",
+            "result_bytes": 1487419,
+            "after": {
+              "objects": "f910155579b46ef4a1bbaf562b77e900c4f4bbb5c7efb126af62678283196909",
+              "log": "caced2719fcd23d6e9ae698ad43aa19098281fdd351d4533172dc0a0fe0987a7"
+            }
+          },
+          {
+            "exit": 0,
+            "wall_s": 16.999784586019814,
+            "peak_kib": 2253988,
+            "log": "/tmp/flat-p5-delta1281-copy/production-linear1172/delta-a.log",
+            "lines": [
+              "main=1172 headIs=none child=1172 deps=[1171] parent=1171",
+              "delta ms=4287 base=1172 files=2420 lines=492234"
+            ],
+            "label": "delta-a",
+            "mode": "delta",
+            "result_sha256": "0cd443631edd72a2a036acae2f21b65a88d11c2f2fd88ea99e2baaec5169f6b1",
+            "result_bytes": 1487419,
+            "after": {
+              "objects": "f910155579b46ef4a1bbaf562b77e900c4f4bbb5c7efb126af62678283196909",
+              "log": "caced2719fcd23d6e9ae698ad43aa19098281fdd351d4533172dc0a0fe0987a7"
+            }
+          },
+          {
+            "exit": 0,
+            "wall_s": 17.09956103283912,
+            "peak_kib": 2254716,
+            "log": "/tmp/flat-p5-delta1281-copy/production-linear1172/delta-b.log",
+            "lines": [
+              "main=1172 headIs=none child=1172 deps=[1171] parent=1171",
+              "delta ms=3824 base=1172 files=2420 lines=492234"
+            ],
+            "label": "delta-b",
+            "mode": "delta",
+            "result_sha256": "0cd443631edd72a2a036acae2f21b65a88d11c2f2fd88ea99e2baaec5169f6b1",
+            "result_bytes": 1487419,
+            "after": {
+              "objects": "f910155579b46ef4a1bbaf562b77e900c4f4bbb5c7efb126af62678283196909",
+              "log": "caced2719fcd23d6e9ae698ad43aa19098281fdd351d4533172dc0a0fe0987a7"
+            }
+          },
+          {
+            "exit": 0,
+            "wall_s": 22.210527314338833,
+            "peak_kib": 2239760,
+            "log": "/tmp/flat-p5-delta1281-copy/production-linear1172/batch-b.log",
+            "lines": [
+              "main=1172 headIs=none child=1172 deps=[1171] parent=1171",
+              "batch ms=10439 base=1172 files=2420 lines=492234"
+            ],
+            "label": "batch-b",
+            "mode": "batch",
+            "result_sha256": "0cd443631edd72a2a036acae2f21b65a88d11c2f2fd88ea99e2baaec5169f6b1",
+            "result_bytes": 1487419,
+            "after": {
+              "objects": "f910155579b46ef4a1bbaf562b77e900c4f4bbb5c7efb126af62678283196909",
+              "log": "caced2719fcd23d6e9ae698ad43aa19098281fdd351d4533172dc0a0fe0987a7"
+            }
+          },
+          {
+            "exit": 0,
+            "wall_s": 15.946443744935095,
+            "peak_kib": 2253780,
+            "log": "/tmp/flat-p5-delta1281-copy/production-linear1172/thin.log",
+            "lines": [
+              "main=1172 headIs=none child=1172 deps=[1171] parent=1171",
+              "thin ms=3815 base=1172 files=2420 lines=492234"
+            ],
+            "label": "thin",
+            "mode": "thin",
+            "result_sha256": "0cd443631edd72a2a036acae2f21b65a88d11c2f2fd88ea99e2baaec5169f6b1",
+            "result_bytes": 1487419,
+            "after": {
+              "objects": "f910155579b46ef4a1bbaf562b77e900c4f4bbb5c7efb126af62678283196909",
+              "log": "caced2719fcd23d6e9ae698ad43aa19098281fdd351d4533172dc0a0fe0987a7"
+            }
+          }
+        ],
+        "mismatches": 0
+      },
+      "cove16894": {
+        "seed": "/tmp/flat-incremental-cove-seed",
+        "source_sha256": {
+          "objects": "0f227d7a3e94678fbb65f64092b2173c85fe06fe2a1345591be9daadcd816fb5",
+          "log": "5f5a6580c547aec826ca5e8465cf887a0541463e8eea434f270f68031c3f7abf"
+        },
+        "before": {
+          "objects": "0f227d7a3e94678fbb65f64092b2173c85fe06fe2a1345591be9daadcd816fb5",
+          "log": "5f5a6580c547aec826ca5e8465cf887a0541463e8eea434f270f68031c3f7abf"
+        },
+        "parent_payload_sha256": "9cbe537201e446e6b674dbf7b77b92de37838ba7a5a3bc017d7c70ee44c90884",
+        "parent_payload_bytes": 2009280,
+        "prepare": {
+          "exit": 0,
+          "wall_s": 49.21438350621611,
+          "peak_kib": 725900,
+          "log": "/tmp/flat-p5-delta1281-copy/cove16894/prepare.log",
+          "lines": [
+            "main=16894 headIs=(some 16894) child=16894 deps=[16893] parent=16893",
+            "old-preparation ms=15586 base=16893 files=1268 lines=533910",
+            "parent payload written; positive entries only"
+          ]
+        },
+        "runs": [
+          {
+            "exit": 0,
+            "wall_s": 33.48021465912461,
+            "peak_kib": 971516,
+            "log": "/tmp/flat-p5-delta1281-copy/cove16894/batch-a.log",
+            "lines": [
+              "main=16894 headIs=(some 16894) child=16894 deps=[16893] parent=16893",
+              "batch ms=12378 base=16894 files=1271 lines=534349"
+            ],
+            "label": "batch-a",
+            "mode": "batch",
+            "result_sha256": "2196ed38876e0b95417cba4bffe3bb61ade9cee7a3fe52cbb3b86ae42cd42f80",
+            "result_bytes": 2011053,
+            "after": {
+              "objects": "0f227d7a3e94678fbb65f64092b2173c85fe06fe2a1345591be9daadcd816fb5",
+              "log": "5f5a6580c547aec826ca5e8465cf887a0541463e8eea434f270f68031c3f7abf"
+            }
+          },
+          {
+            "exit": 0,
+            "wall_s": 22.558066544122994,
+            "peak_kib": 977320,
+            "log": "/tmp/flat-p5-delta1281-copy/cove16894/delta-a.log",
+            "lines": [
+              "main=16894 headIs=(some 16894) child=16894 deps=[16893] parent=16893",
+              "delta ms=1065 base=16894 files=1271 lines=534349"
+            ],
+            "label": "delta-a",
+            "mode": "delta",
+            "result_sha256": "2196ed38876e0b95417cba4bffe3bb61ade9cee7a3fe52cbb3b86ae42cd42f80",
+            "result_bytes": 2011053,
+            "after": {
+              "objects": "0f227d7a3e94678fbb65f64092b2173c85fe06fe2a1345591be9daadcd816fb5",
+              "log": "5f5a6580c547aec826ca5e8465cf887a0541463e8eea434f270f68031c3f7abf"
+            }
+          },
+          {
+            "exit": 0,
+            "wall_s": 22.509217333048582,
+            "peak_kib": 985336,
+            "log": "/tmp/flat-p5-delta1281-copy/cove16894/delta-b.log",
+            "lines": [
+              "main=16894 headIs=(some 16894) child=16894 deps=[16893] parent=16893",
+              "delta ms=1350 base=16894 files=1271 lines=534349"
+            ],
+            "label": "delta-b",
+            "mode": "delta",
+            "result_sha256": "2196ed38876e0b95417cba4bffe3bb61ade9cee7a3fe52cbb3b86ae42cd42f80",
+            "result_bytes": 2011053,
+            "after": {
+              "objects": "0f227d7a3e94678fbb65f64092b2173c85fe06fe2a1345591be9daadcd816fb5",
+              "log": "5f5a6580c547aec826ca5e8465cf887a0541463e8eea434f270f68031c3f7abf"
+            }
+          },
+          {
+            "exit": 0,
+            "wall_s": 42.19562251120806,
+            "peak_kib": 974888,
+            "log": "/tmp/flat-p5-delta1281-copy/cove16894/batch-b.log",
+            "lines": [
+              "main=16894 headIs=(some 16894) child=16894 deps=[16893] parent=16893",
+              "batch ms=15699 base=16894 files=1271 lines=534349"
+            ],
+            "label": "batch-b",
+            "mode": "batch",
+            "result_sha256": "2196ed38876e0b95417cba4bffe3bb61ade9cee7a3fe52cbb3b86ae42cd42f80",
+            "result_bytes": 2011053,
+            "after": {
+              "objects": "0f227d7a3e94678fbb65f64092b2173c85fe06fe2a1345591be9daadcd816fb5",
+              "log": "5f5a6580c547aec826ca5e8465cf887a0541463e8eea434f270f68031c3f7abf"
+            }
+          },
+          {
+            "exit": 0,
+            "wall_s": 26.56801521591842,
+            "peak_kib": 985556,
+            "log": "/tmp/flat-p5-delta1281-copy/cove16894/thin.log",
+            "lines": [
+              "main=16894 headIs=(some 16894) child=16894 deps=[16893] parent=16893",
+              "thin ms=1472 base=16894 files=1271 lines=534349"
+            ],
+            "label": "thin",
+            "mode": "thin",
+            "result_sha256": "2196ed38876e0b95417cba4bffe3bb61ade9cee7a3fe52cbb3b86ae42cd42f80",
+            "result_bytes": 2011053,
+            "after": {
+              "objects": "0f227d7a3e94678fbb65f64092b2173c85fe06fe2a1345591be9daadcd816fb5",
+              "log": "5f5a6580c547aec826ca5e8465cf887a0541463e8eea434f270f68031c3f7abf"
+            }
+          }
+        ],
+        "mismatches": 0
+      }
+    }
+  },
+  "written_fixture_and_profile": {
+    "binary": "/tmp/flat-p5-delta1281-bin/check",
+    "binary_sha256": "87d5916cf1a174b63886305f4e083d688a8208a4da84725bfa7c2cc12b3dd0b0",
+    "mode": "mapped historical flat-table producer; isolated single algorithm with serialized positive parent entries",
+    "stores": {
+      "production-written": {
+        "seed": "/tmp/flat-p5-delta1281-written/edited-seed",
+        "source_sha256": {
+          "objects": "4433d2eb6385942a2c059682a08f7a4475372ea9cb72df245ea727fbe868c15a",
+          "log": "9920938e16bdc046fd9651148c8b6664aafad639a2c4604c31374147232db331"
+        },
+        "before": {
+          "objects": "4433d2eb6385942a2c059682a08f7a4475372ea9cb72df245ea727fbe868c15a",
+          "log": "9920938e16bdc046fd9651148c8b6664aafad639a2c4604c31374147232db331"
+        },
+        "parent_payload_sha256": "9c7e88bffa91914fb0a27d12938e2ed02e4f1857b337bfe6dc9f8c7c1321e676",
+        "parent_payload_bytes": 1489719,
+        "prepare": {
+          "exit": 0,
+          "wall_s": 23.563301280606538,
+          "peak_kib": 2154228,
+          "log": "/tmp/flat-p5-delta1281-written/production-written/prepare.log",
+          "lines": [
+            "main=1176 headIs=none child=1176 deps=[1175] parent=1175",
+            "old-preparation ms=8960 base=1175 files=2423 lines=492996",
+            "parent payload written; positive entries only"
+          ]
+        },
+        "runs": [
+          {
+            "exit": 0,
+            "wall_s": 21.758880451321602,
+            "peak_kib": 2239540,
+            "log": "/tmp/flat-p5-delta1281-written/production-written/batch-a.log",
+            "lines": [
+              "main=1176 headIs=none child=1176 deps=[1175] parent=1175",
+              "batch ms=8808 base=1176 files=2423 lines=492997"
+            ],
+            "label": "batch-a",
+            "mode": "batch",
+            "result_sha256": "1892c8857632e248293d77fcf0225e9f39a3722766150dd022a1c6035ce60e9d",
+            "result_bytes": 1489722,
+            "after": {
+              "objects": "4433d2eb6385942a2c059682a08f7a4475372ea9cb72df245ea727fbe868c15a",
+              "log": "9920938e16bdc046fd9651148c8b6664aafad639a2c4604c31374147232db331"
+            }
+          },
+          {
+            "exit": 0,
+            "wall_s": 18.854946832172573,
+            "peak_kib": 2264596,
+            "log": "/tmp/flat-p5-delta1281-written/production-written/delta-a.log",
+            "lines": [
+              "main=1176 headIs=none child=1176 deps=[1175] parent=1175",
+              "delta ms=4357 base=1176 files=2423 lines=492997"
+            ],
+            "label": "delta-a",
+            "mode": "delta",
+            "result_sha256": "1892c8857632e248293d77fcf0225e9f39a3722766150dd022a1c6035ce60e9d",
+            "result_bytes": 1489722,
+            "after": {
+              "objects": "4433d2eb6385942a2c059682a08f7a4475372ea9cb72df245ea727fbe868c15a",
+              "log": "9920938e16bdc046fd9651148c8b6664aafad639a2c4604c31374147232db331"
+            }
+          },
+          {
+            "exit": 0,
+            "wall_s": 16.248648100998253,
+            "peak_kib": 2239424,
+            "log": "/tmp/flat-p5-delta1281-written/production-written/delta-b.log",
+            "lines": [
+              "main=1176 headIs=none child=1176 deps=[1175] parent=1175",
+              "delta ms=4793 base=1176 files=2423 lines=492997"
+            ],
+            "label": "delta-b",
+            "mode": "delta",
+            "result_sha256": "1892c8857632e248293d77fcf0225e9f39a3722766150dd022a1c6035ce60e9d",
+            "result_bytes": 1489722,
+            "after": {
+              "objects": "4433d2eb6385942a2c059682a08f7a4475372ea9cb72df245ea727fbe868c15a",
+              "log": "9920938e16bdc046fd9651148c8b6664aafad639a2c4604c31374147232db331"
+            }
+          },
+          {
+            "exit": 0,
+            "wall_s": 24.965591396205127,
+            "peak_kib": 2246096,
+            "log": "/tmp/flat-p5-delta1281-written/production-written/batch-b.log",
+            "lines": [
+              "main=1176 headIs=none child=1176 deps=[1175] parent=1175",
+              "batch ms=12529 base=1176 files=2423 lines=492997"
+            ],
+            "label": "batch-b",
+            "mode": "batch",
+            "result_sha256": "1892c8857632e248293d77fcf0225e9f39a3722766150dd022a1c6035ce60e9d",
+            "result_bytes": 1489722,
+            "after": {
+              "objects": "4433d2eb6385942a2c059682a08f7a4475372ea9cb72df245ea727fbe868c15a",
+              "log": "9920938e16bdc046fd9651148c8b6664aafad639a2c4604c31374147232db331"
+            }
+          },
+          {
+            "exit": 0,
+            "wall_s": 17.350650134962052,
+            "peak_kib": 2262060,
+            "log": "/tmp/flat-p5-delta1281-written/production-written/thin-a.log",
+            "lines": [
+              "main=1176 headIs=none child=1176 deps=[1175] parent=1175",
+              "thin ms=3450 base=1176 files=2423 lines=492997"
+            ],
+            "label": "thin-a",
+            "mode": "thin",
+            "result_sha256": "1892c8857632e248293d77fcf0225e9f39a3722766150dd022a1c6035ce60e9d",
+            "result_bytes": 1489722,
+            "after": {
+              "objects": "4433d2eb6385942a2c059682a08f7a4475372ea9cb72df245ea727fbe868c15a",
+              "log": "9920938e16bdc046fd9651148c8b6664aafad639a2c4604c31374147232db331"
+            }
+          },
+          {
+            "exit": 0,
+            "wall_s": 15.044203093275428,
+            "peak_kib": 2264956,
+            "log": "/tmp/flat-p5-delta1281-written/production-written/thin-b.log",
+            "lines": [
+              "main=1176 headIs=none child=1176 deps=[1175] parent=1175",
+              "thin ms=4075 base=1176 files=2423 lines=492997"
+            ],
+            "label": "thin-b",
+            "mode": "thin",
+            "result_sha256": "1892c8857632e248293d77fcf0225e9f39a3722766150dd022a1c6035ce60e9d",
+            "result_bytes": 1489722,
+            "after": {
+              "objects": "4433d2eb6385942a2c059682a08f7a4475372ea9cb72df245ea727fbe868c15a",
+              "log": "9920938e16bdc046fd9651148c8b6664aafad639a2c4604c31374147232db331"
+            }
+          }
+        ],
+        "mismatches": 0,
+        "profile": {
+          "exit": 0,
+          "wall_s": 37.63954659830779,
+          "peak_kib": 2272712,
+          "log": "/tmp/flat-p5-delta1281-written/production-written/profile.log",
+          "lines": [
+            "main=1176 headIs=none child=1176 deps=[1175] parent=1175",
+            "old-file-order count=2423",
+            "old-preparation ms=3902 base=1175 files=2423 lines=492996",
+            "batch ms=8384 base=1176 files=2423 lines=492997",
+            "incremental-lines ms=4336 base=1176 files=2423 lines=492997",
+            "delta-lines ms=2584 base=1176 files=2423 lines=492997",
+            "delta-tree-and-lines ms=3 base=1176 files=2423 lines=492997",
+            "delta files admitted=1 refused=0 newOps=1",
+            "mismatches 0"
+          ]
+        }
+      }
+    }
+  },
+  "limits": [
+    "canonical old path rows and pointwise old TabI.OK are required cache correctness premises; a digest alone does not prove them",
+    "main.back historical view is not merged head when headIs is none",
+    "merge and refused edited-context cases retain batch fallback",
+    "table-only comparisons without cached paths still reconstruct the historical tree",
+    "combined saved-table speedup includes pre-existing unwritten-file reuse; it is not a standalone attribution to the new line editor",
+    "no wire or deployment claim for an unwired pure helper",
+    "Gates fixed the independent negative-row serialization bug in 1300; this resolution only adapts the diagnostic and proves canonical rows can be encoded from the complete updater output",
+    "flatSavedRows is certified on the complete canonical builder output; arbitrary sparse pointwise-OK decoded tables cannot use its absence as a negative certificate"
+  ],
+  "source_sha256_at_first_copy": {
+    "spec/Mochi/Foot/FlatDelta.lean": "c764489ae0012a2233c7478dc709bfb372529b2eb46f27f9a599b8c9a134c148",
+    "spec/Mochi/Foot/FlatSavedDelta.lean": "07c94049d9c17b2cfdcb430ee84a61a635e007bd9e5ef1155dbdffc45e1ca52d",
+    "spec/Mochi/Impl/Fast/DocCertificate.lean": "e5d02cb3f05425203e6342184fbfc7cd142bb17bbca25bfe23e0d7898c3bf9fa",
+    "spec/Mochi/Impl/Fast/DocDelta.lean": "57f3090be9b92eaa04e2da6b9336f3c47fe3f49fed24ed31243fd0125cfa9504",
+    "spec/Mochi/Impl/Fast/DocLinks.lean": "dee8abe30840aabfe3ee4905db4d65e59605ae37c881ec84c3e433f422988946",
+    "tools/diag/c31-flat-delta/AppendSeed.lean": "8ca887c9dbfaaaad320c1045bf123bc8d4555679c4c57a0d3b9bdc2777ee23ef",
+    "tools/diag/c31-flat-delta/Check.lean": "ce944d89de4ce43b07d08b87c54bf41ee40a2dfd331273cd86ad7afe301166ad",
+    "tools/diag/c31-flat-delta/Oracle.lean": "233f2e444bf5cdab6b5b42773ed36de341bf9faf7dcd6df75ae8be7a1cc1263e",
+    "tools/diag/c31-flat-delta/build.py": "8b10786fe88e4ec5b589f156b0f68df7be95e8a584780a13bd7ab25ee0e5f02c"
+  },
+  "resolution_base": 1313,
+  "rebase_gates": {
+    "base": 1313,
+    "old_theorems_unchanged": 9466,
+    "spec_definitions_unchanged": 173,
+    "exact_meanings": true,
+    "native_build_jobs": 1377,
+    "default_build_jobs": 623,
+    "new_module_build_jobs": 458,
+    "no_sorry_text": 0,
+    "tcb_entries": 94,
+    "tcb_files": 113,
+    "own_tcb_changed": false,
+    "runtime_suites": [
+      {
+        "name": "remote-0",
+        "exit": 0,
+        "wall_s": 7.5301266219466925,
+        "fixture": {
+          "original": "tools/remote_test.sh",
+          "sha256": "ad2bb05f28b302b84701a77eb7bb7189df6b90b48aea11a6cfd364e8c9ddb358",
+          "port": 59877,
+          "changes": "private fixture copy: absolute R and reserved ephemeral PORT only",
+          "changed_lines": [
+            [
+              "R=$(cd \"$(dirname \"$0\")/..\" && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi",
+              "R=/home/kirancodes/Documents/code/mochi-ws/ws/flat-base-p5; B=$R/spec/.lake/build/bin; M=$B/mochi"
+            ],
+            [
+              "PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT",
+              "PORT=59877; URL=http://127.0.0.1:$PORT"
+            ]
+          ]
+        },
+        "log": "/tmp/flat-p5-delta1313-gate-remote-0.log"
+      },
+      {
+        "name": "retry-0",
+        "exit": 0,
+        "wall_s": 0.8156835017725825,
+        "fixture": {
+          "original": "tools/remote/retry_test.sh",
+          "sha256": "d297e9e6574b5b1ac3d601f167c25320901dad65ceb25bc70ac64fe99fa02235",
+          "port": 56311,
+          "changes": "private fixture copy: absolute R and reserved ephemeral PORT only",
+          "changed_lines": [
+            [
+              "R=$(cd \"$(dirname \"$0\")/../..\" && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi",
+              "R=/home/kirancodes/Documents/code/mochi-ws/ws/flat-base-p5; B=$R/spec/.lake/build/bin; M=$B/mochi"
+            ],
+            [
+              "PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT",
+              "PORT=56311; URL=http://127.0.0.1:$PORT"
+            ]
+          ]
+        },
+        "log": "/tmp/flat-p5-delta1313-gate-retry-0.log"
+      },
+      {
+        "name": "remote-1",
+        "exit": 0,
+        "wall_s": 7.17850485490635,
+        "fixture": {
+          "original": "tools/remote_test.sh",
+          "sha256": "ad2bb05f28b302b84701a77eb7bb7189df6b90b48aea11a6cfd364e8c9ddb358",
+          "port": 58853,
+          "changes": "private fixture copy: absolute R and reserved ephemeral PORT only",
+          "changed_lines": [
+            [
+              "R=$(cd \"$(dirname \"$0\")/..\" && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi",
+              "R=/home/kirancodes/Documents/code/mochi-ws/ws/flat-base-p5; B=$R/spec/.lake/build/bin; M=$B/mochi"
+            ],
+            [
+              "PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT",
+              "PORT=58853; URL=http://127.0.0.1:$PORT"
+            ]
+          ]
+        },
+        "log": "/tmp/flat-p5-delta1313-gate-remote-1.log"
+      },
+      {
+        "name": "retry-1",
+        "exit": 0,
+        "wall_s": 0.7656754818744957,
+        "fixture": {
+          "original": "tools/remote/retry_test.sh",
+          "sha256": "d297e9e6574b5b1ac3d601f167c25320901dad65ceb25bc70ac64fe99fa02235",
+          "port": 58923,
+          "changes": "private fixture copy: absolute R and reserved ephemeral PORT only",
+          "changed_lines": [
+            [
+              "R=$(cd \"$(dirname \"$0\")/../..\" && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi",
+              "R=/home/kirancodes/Documents/code/mochi-ws/ws/flat-base-p5; B=$R/spec/.lake/build/bin; M=$B/mochi"
+            ],
+            [
+              "PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT",
+              "PORT=58923; URL=http://127.0.0.1:$PORT"
+            ]
+          ]
+        },
+        "log": "/tmp/flat-p5-delta1313-gate-retry-1.log"
+      },
+      {
+        "name": "limits",
+        "exit": 0,
+        "wall_s": 16.597301323898137,
+        "fixture": {
+          "original": "tools/remote/limits_test.sh",
+          "sha256": "de7e115fcb298b6aab8951e7d64c8c0e899f0315e79016190ff2e3166b0cc50e",
+          "port": 49321,
+          "changes": "private fixture copy: absolute R and reserved ephemeral PORT only",
+          "changed_lines": [
+            [
+              "R=$(cd \"$(dirname \"$0\")/../..\" && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi",
+              "R=/home/kirancodes/Documents/code/mochi-ws/ws/flat-base-p5; B=$R/spec/.lake/build/bin; M=$B/mochi"
+            ],
+            [
+              "PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT",
+              "PORT=49321; URL=http://127.0.0.1:$PORT"
+            ]
+          ]
+        },
+        "log": "/tmp/flat-p5-delta1313-gate-limits.log"
+      },
+      {
+        "name": "crash-loaded",
+        "exit": 0,
+        "wall_s": 2.0684834709391,
+        "fixture": {
+          "original": "tools/remote/daemon_crash_test.sh",
+          "sha256": "d628540f0d1651b4ea2be3ed96be97382eff68c3e41a3509fe51a87914df0d3c",
+          "port": 53467,
+          "changes": "private fixture copy: absolute R and reserved ephemeral PORT only",
+          "changed_lines": [
+            [
+              "R=$(cd \"$(dirname \"$0\")/../..\" && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi",
+              "R=/home/kirancodes/Documents/code/mochi-ws/ws/flat-base-p5; B=$R/spec/.lake/build/bin; M=$B/mochi"
+            ],
+            [
+              "PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT",
+              "PORT=53467; URL=http://127.0.0.1:$PORT"
+            ]
+          ]
+        },
+        "log": "/tmp/flat-p5-delta1313-gate-crash-loaded.log"
+      },
+      {
+        "name": "crash-mapped",
+        "exit": 0,
+        "wall_s": 1.8187516531907022,
+        "fixture": {
+          "original": "tools/remote/daemon_crash_test.sh",
+          "sha256": "d628540f0d1651b4ea2be3ed96be97382eff68c3e41a3509fe51a87914df0d3c",
+          "port": 51577,
+          "changes": "private fixture copy: absolute R and reserved ephemeral PORT only",
+          "changed_lines": [
+            [
+              "R=$(cd \"$(dirname \"$0\")/../..\" && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi",
+              "R=/home/kirancodes/Documents/code/mochi-ws/ws/flat-base-p5; B=$R/spec/.lake/build/bin; M=$B/mochi"
+            ],
+            [
+              "PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT",
+              "PORT=51577; URL=http://127.0.0.1:$PORT"
+            ]
+          ]
+        },
+        "log": "/tmp/flat-p5-delta1313-gate-crash-mapped.log"
+      },
+      {
+        "name": "flat-boot",
+        "exit": 0,
+        "wall_s": 0.6651888419874012,
+        "fixture": null,
+        "log": "/tmp/flat-p5-delta1313-gate-flat-boot.log"
+      },
+      {
+        "name": "mapped-selection",
+        "exit": 0,
+        "wall_s": 1.6673234798945487,
+        "fixture": null,
+        "log": "/tmp/flat-p5-delta1313-gate-mapped-selection.log"
+      },
+      {
+        "name": "refresh-rows",
+        "exit": 0,
+        "wall_s": 0.7655718512833118,
+        "fixture": null,
+        "log": "/tmp/flat-p5-delta1313-gate-refresh-rows.log"
+      },
+      {
+        "name": "read-after-land",
+        "exit": 0,
+        "wall_s": 1.3162304949946702,
+        "fixture": null,
+        "log": "/tmp/flat-p5-delta1313-gate-read-after-land.log"
+      }
+    ],
+    "tiny_mixed_full_saved_checks": 36,
+    "doc_traces": 1885,
+    "doc_checks": 5760,
+    "accepted_traces": 105,
+    "refused_traces": 1780,
+    "negative_roundtrip": "canonical=none saved=none",
+    "new_row_proof_axioms": [
+      "info: Mochi/Foot/FlatSavedDelta.lean:120:0: 'Mochi.Foot.flatPathsIncremental_eq' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "info: Mochi/Foot/FlatSavedDelta.lean:121:0: 'Mochi.Foot.buildFlatSavedDelta_eq' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "info: Mochi/Foot/FlatSavedDelta.lean:122:0: 'Mochi.Foot.buildFlatSavedDeltaKeys_eq' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "info: Mochi/Foot/FlatSavedDelta.lean:123:0: 'Mochi.Foot.advanceFlatSavedDelta_eq' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "info: Mochi/Foot/FlatSavedDelta.lean:124:0: 'Mochi.Foot.flatSavedRows_eq' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "info: Mochi/Foot/FlatSavedDelta.lean:125:0: 'Mochi.Foot.buildFlatSavedDelta_rows_eq' depends on axioms: [propext, Classical.choice, Quot.sound]"
+    ]
+  },
+  "rebase_copy": {
+    "binary": "/tmp/flat-p5-delta1313-rows-bin/check",
+    "binary_sha256": "1d6b6c72f632da8265a9d5878802cd3f7142590076b07f461878ee6089d8edbf",
+    "oracle": "/tmp/flat-p5-delta1281-oracle-bin/check",
+    "oracle_sha256": "bfe970e6e5273f32a3d7ec44c2ce43328a36ed7c0e1ae9862ca929baf02447be",
+    "mode": "isolated full FlatSaved advance, positive parent entries and complete ordered paths",
+    "runs": [
+      {
+        "exit": 0,
+        "wall_s": 25.663635381963104,
+        "peak_kib": 2249668,
+        "log": "/tmp/flat-p5-delta1313-copy/batch.log",
+        "lines": [
+          "main=1176 headIs=none child=1176 deps=[1175] parent=1175",
+          "saved-batch ms=6686 base=1176 files=2423 lines=492997"
+        ],
+        "label": "batch",
+        "mode": "saved-batch",
+        "result_sha256": "1892c8857632e248293d77fcf0225e9f39a3722766150dd022a1c6035ce60e9d",
+        "result_bytes": 1489722,
+        "paths_sha256": "333af58d18964da5b00e51f2587a41be1da59737d2829c59c4d8d5fc07b440fc",
+        "paths_bytes": 94471,
+        "disk_rows_sha256": "7164b383a517a72c4867a3b213452ad6eeb7a73bb9d63bb635af5505be7744ce",
+        "disk_rows_bytes": 1579345
+      },
+      {
+        "exit": 0,
+        "wall_s": 9.781935423612595,
+        "peak_kib": 504276,
+        "log": "/tmp/flat-p5-delta1313-copy/delta.log",
+        "lines": [
+          "main=1176 headIs=none child=1176 deps=[1175] parent=1175",
+          "saved-delta ms=3 base=1176 files=2423 lines=492997"
+        ],
+        "label": "delta",
+        "mode": "saved-delta",
+        "result_sha256": "1892c8857632e248293d77fcf0225e9f39a3722766150dd022a1c6035ce60e9d",
+        "result_bytes": 1489722,
+        "paths_sha256": "333af58d18964da5b00e51f2587a41be1da59737d2829c59c4d8d5fc07b440fc",
+        "paths_bytes": 94471,
+        "disk_rows_sha256": "7164b383a517a72c4867a3b213452ad6eeb7a73bb9d63bb635af5505be7744ce",
+        "disk_rows_bytes": 1579345
+      }
+    ],
+    "seed": "/tmp/flat-p5-delta1281-written/edited-seed",
+    "store": "/tmp/flat-p5-delta1313-copy/store",
+    "source_sha256": {
+      "objects": "4433d2eb6385942a2c059682a08f7a4475372ea9cb72df245ea727fbe868c15a",
+      "log": "9920938e16bdc046fd9651148c8b6664aafad639a2c4604c31374147232db331"
+    },
+    "prepare": {
+      "mode": "reuse identical separately certified parent diagnostic payload; raw input hashes match original copy"
+    },
+    "parent_sha256": "9c7e88bffa91914fb0a27d12938e2ed02e4f1857b337bfe6dc9f8c7c1321e676",
+    "parent_paths_sha256": "333af58d18964da5b00e51f2587a41be1da59737d2829c59c4d8d5fc07b440fc",
+    "loaded_oracle_note": "same raw bytes and unchanged loaded core; prior independent loaded result retained",
+    "loaded_oracle": {
+      "exit": 0,
+      "wall_s": 53.11696911789477,
+      "peak_kib": 5395328,
+      "log": "/tmp/flat-p5-delta1281-saved-copy/loaded-oracle.log",
+      "lines": [
+        "loaded oracle ms=52895 main=1176 base=1176 files=2423"
+      ],
+      "result_sha256": "1892c8857632e248293d77fcf0225e9f39a3722766150dd022a1c6035ce60e9d",
+      "result_bytes": 1489722
+    },
+    "mismatches": 0,
+    "raw_unchanged": true
+  }
+}

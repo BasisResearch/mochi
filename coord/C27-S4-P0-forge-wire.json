@@ -1,0 +1,893 @@
+{
+  "owner": "codex-s4p3",
+  "base": 1314,
+  "scope": "API integration only; reuse P7 LiveConflicts and canonical raw/raws views. Loaded remains default.",
+  "proofs": [
+    "Mochi.Foot.ForgeAllRead.answerFrom_eq",
+    "Mochi.Foot.ForgeAllRead.actsCached_eq",
+    "Mochi.Remote.RdMachine.planReadsAllCached_eq"
+  ],
+  "assumptions": {
+    "answerFrom_eq": "unconditional, arbitrary Rd/doc/query",
+    "actsCached_eq": "unconditional, arbitrary optional table/Rd/query",
+    "planReadsAllCached_eq": "existing RelF2 S T, InvSnap T, and TabIFor st tab for every successful loaded state; no new premises or axioms"
+  },
+  "focused_Cove": {
+    "fixture": "/data/home/kirancodes/c27s4/cove",
+    "fixture_before": {
+      "objects": "0f227d7a3e94678fbb65f64092b2173c85fe06fe2a1345591be9daadcd816fb5",
+      "log": "5f5a6580c547aec826ca5e8465cf887a0541463e8eea434f270f68031c3f7abf"
+    },
+    "path": "3rdparty/base64/README.md",
+    "cid": 16894,
+    "caps": "unchanged defaults",
+    "binaries": {
+      "mochi": "9998366d3b2323d344f02c103f77218f4dce421034dd0e1fdceb19e24969aab7",
+      "mochid": "828f399d71f6202b8d9455890d5f8804ccb81abd497ac02223e7863b113de4f5"
+    },
+    "modes": {
+      "loaded": {
+        "requests": [
+          {
+            "label": "search-blame",
+            "seconds": 3.718,
+            "expected": 0,
+            "exit": 0,
+            "memory_kB": {
+              "parent_VmRSS_kB": 5500480,
+              "parent_VmHWM_kB": 5507580,
+              "parent_Pss_kB": 5503081,
+              "aggregate_RSS_kB": 5500480,
+              "aggregate_PSS_kB": 5503081
+            },
+            "cap_refusal": null,
+            "passed": true
+          },
+          {
+            "label": "forge-changes",
+            "seconds": 0.695,
+            "expected": 200,
+            "http_status": 200,
+            "memory_kB": {
+              "parent_VmRSS_kB": 5102888,
+              "parent_VmHWM_kB": 5507580,
+              "parent_Pss_kB": 5100755,
+              "aggregate_RSS_kB": 5102888,
+              "aggregate_PSS_kB": 5100755
+            },
+            "cap_refusal": null,
+            "passed": true
+          },
+          {
+            "label": "forge-files",
+            "seconds": 2.14,
+            "expected": 200,
+            "http_status": 200,
+            "memory_kB": {
+              "parent_VmRSS_kB": 4406888,
+              "parent_VmHWM_kB": 5507580,
+              "parent_Pss_kB": 4404755,
+              "aggregate_RSS_kB": 4406888,
+              "aggregate_PSS_kB": 4404755
+            },
+            "cap_refusal": null,
+            "passed": true
+          },
+          {
+            "label": "forge-conflicts",
+            "seconds": 0.001,
+            "expected": 200,
+            "http_status": 200,
+            "memory_kB": {
+              "parent_VmRSS_kB": 4396072,
+              "parent_VmHWM_kB": 5507580,
+              "parent_Pss_kB": 4393939,
+              "aggregate_RSS_kB": 4396072,
+              "aggregate_PSS_kB": 4393939
+            },
+            "cap_refusal": null,
+            "passed": true
+          },
+          {
+            "label": "forge-blame",
+            "seconds": 0.516,
+            "expected": 200,
+            "http_status": 200,
+            "memory_kB": {
+              "parent_VmRSS_kB": 4409320,
+              "parent_VmHWM_kB": 5507580,
+              "parent_Pss_kB": 4407187,
+              "aggregate_RSS_kB": 4409320,
+              "aggregate_PSS_kB": 4407187
+            },
+            "cap_refusal": null,
+            "passed": true
+          },
+          {
+            "label": "forge-bundle",
+            "seconds": 5.351,
+            "expected": 200,
+            "http_status": 200,
+            "memory_kB": {
+              "parent_VmRSS_kB": 4915932,
+              "parent_VmHWM_kB": 5507580,
+              "parent_Pss_kB": 4913800,
+              "aggregate_RSS_kB": 4915932,
+              "aggregate_PSS_kB": 4913800
+            },
+            "cap_refusal": null,
+            "passed": true
+          },
+          {
+            "label": "forge-tree",
+            "seconds": 0.003,
+            "expected": 200,
+            "http_status": 200,
+            "memory_kB": {
+              "parent_VmRSS_kB": 4775000,
+              "parent_VmHWM_kB": 5507580,
+              "parent_Pss_kB": 4772867,
+              "aggregate_RSS_kB": 4775000,
+              "aggregate_PSS_kB": 4772867
+            },
+            "cap_refusal": null,
+            "passed": true
+          },
+          {
+            "label": "forge-history",
+            "seconds": 0.011,
+            "expected": 200,
+            "http_status": 200,
+            "memory_kB": {
+              "parent_VmRSS_kB": 4768352,
+              "parent_VmHWM_kB": 5507580,
+              "parent_Pss_kB": 4739523,
+              "aggregate_RSS_kB": 4768352,
+              "aggregate_PSS_kB": 4739523
+            },
+            "cap_refusal": null,
+            "passed": true
+          },
+          {
+            "label": "forge-change",
+            "seconds": 0.015,
+            "expected": 200,
+            "http_status": 200,
+            "memory_kB": {
+              "parent_VmRSS_kB": 4745752,
+              "parent_VmHWM_kB": 5507580,
+              "parent_Pss_kB": 4743619,
+              "aggregate_RSS_kB": 4745752,
+              "aggregate_PSS_kB": 4743619
+            },
+            "cap_refusal": null,
+            "passed": true
+          },
+          {
+            "label": "forge-search",
+            "seconds": 0.865,
+            "expected": 200,
+            "http_status": 200,
+            "memory_kB": {
+              "parent_VmRSS_kB": 4749472,
+              "parent_VmHWM_kB": 5507580,
+              "parent_Pss_kB": 4747339,
+              "aggregate_RSS_kB": 4749472,
+              "aggregate_PSS_kB": 4747339
+            },
+            "cap_refusal": null,
+            "passed": true
+          },
+          {
+            "label": "forge-histories",
+            "seconds": 0.555,
+            "expected": 200,
+            "http_status": 200,
+            "memory_kB": {
+              "parent_VmRSS_kB": 4658340,
+              "parent_VmHWM_kB": 5507580,
+              "parent_Pss_kB": 4655815,
+              "aggregate_RSS_kB": 4658340,
+              "aggregate_PSS_kB": 4655815
+            },
+            "cap_refusal": null,
+            "passed": true
+          },
+          {
+            "label": "forge-raw",
+            "seconds": 0.004,
+            "expected": 200,
+            "http_status": 200,
+            "memory_kB": {
+              "parent_VmRSS_kB": 4657948,
+              "parent_VmHWM_kB": 5507580,
+              "parent_Pss_kB": 4655816,
+              "aggregate_RSS_kB": 4657948,
+              "aggregate_PSS_kB": 4655816
+            },
+            "cap_refusal": null,
+            "passed": true
+          },
+          {
+            "label": "forge-raws",
+            "seconds": 3.251,
+            "expected": 200,
+            "http_status": 200,
+            "memory_kB": {
+              "parent_VmRSS_kB": 4969436,
+              "parent_VmHWM_kB": 5507580,
+              "parent_Pss_kB": 4967304,
+              "aggregate_RSS_kB": 4969436,
+              "aggregate_PSS_kB": 4967304
+            },
+            "cap_refusal": null,
+            "passed": true
+          },
+          {
+            "label": "cli-show-change",
+            "seconds": 0.055,
+            "expected": 0,
+            "exit": 0,
+            "memory_kB": {
+              "parent_VmRSS_kB": 4973216,
+              "parent_VmHWM_kB": 5507580,
+              "parent_Pss_kB": 4971084,
+              "aggregate_RSS_kB": 4973216,
+              "aggregate_PSS_kB": 4971084
+            },
+            "cap_refusal": null,
+            "passed": true
+          },
+          {
+            "label": "headck",
+            "seconds": 0.289,
+            "expected": 200,
+            "http_status": 200,
+            "memory_kB": {
+              "parent_VmRSS_kB": 5034976,
+              "parent_VmHWM_kB": 5507580,
+              "parent_Pss_kB": 5032844,
+              "aggregate_RSS_kB": 5034976,
+              "aggregate_PSS_kB": 5032844
+            },
+            "cap_refusal": null,
+            "passed": true
+          },
+          {
+            "label": "headck-stream",
+            "seconds": 0.254,
+            "expected": 200,
+            "http_status": 200,
+            "memory_kB": {
+              "parent_VmRSS_kB": 5060004,
+              "parent_VmHWM_kB": 5507580,
+              "parent_Pss_kB": 5057872,
+              "aggregate_RSS_kB": 5060004,
+              "aggregate_PSS_kB": 5057872
+            },
+            "cap_refusal": null,
+            "passed": true
+          },
+          {
+            "label": "histories-path",
+            "seconds": 0.552,
+            "expected": 200,
+            "http_status": 200,
+            "memory_kB": {
+              "parent_VmRSS_kB": 4754724,
+              "parent_VmHWM_kB": 5507580,
+              "parent_Pss_kB": 4752592,
+              "aggregate_RSS_kB": 4754724,
+              "aggregate_PSS_kB": 4752592
+            },
+            "cap_refusal": null,
+            "passed": true
+          },
+          {
+            "label": "file-at",
+            "seconds": 0.014,
+            "expected": 200,
+            "http_status": 200,
+            "memory_kB": {
+              "parent_VmRSS_kB": 4665092,
+              "parent_VmHWM_kB": 5507580,
+              "parent_Pss_kB": 4662943,
+              "aggregate_RSS_kB": 4665092,
+              "aggregate_PSS_kB": 4662943
+            },
+            "cap_refusal": null,
+            "passed": true
+          }
+        ],
+        "boot_seconds": 91.916,
+        "peak_memory_kB": {
+          "parent_VmRSS_kB": 5500480,
+          "parent_VmHWM_kB": 5507580,
+          "parent_Pss_kB": 5503081,
+          "aggregate_RSS_kB": 5500480,
+          "aggregate_PSS_kB": 5503081
+        },
+        "parent_final_memory_kB": {
+          "VmHWM": 5507580,
+          "VmRSS": 4665076
+        }
+      },
+      "footprint": {
+        "requests": [
+          {
+            "label": "search-blame",
+            "seconds": 3.147,
+            "expected": 0,
+            "exit": 0,
+            "memory_kB": {
+              "parent_VmRSS_kB": 563880,
+              "parent_VmHWM_kB": 982336,
+              "parent_Pss_kB": 561352,
+              "child_VmRSS_kB": 830968,
+              "child_VmHWM_kB": 831984,
+              "child_Pss_kB": 573424,
+              "aggregate_RSS_kB": 1392200,
+              "aggregate_PSS_kB": 876286
+            },
+            "cap_refusal": null,
+            "passed": true
+          },
+          {
+            "label": "forge-changes",
+            "seconds": 3.431,
+            "expected": 200,
+            "http_status": 200,
+            "memory_kB": {
+              "child_VmRSS_kB": 777000,
+              "child_VmHWM_kB": 777000,
+              "child_Pss_kB": 521472,
+              "parent_VmRSS_kB": 567564,
+              "parent_VmHWM_kB": 982336,
+              "parent_Pss_kB": 565440,
+              "aggregate_RSS_kB": 1342552,
+              "aggregate_PSS_kB": 828440
+            },
+            "cap_refusal": null,
+            "passed": true
+          },
+          {
+            "label": "forge-files",
+            "seconds": 0.731,
+            "expected": 200,
+            "http_status": 200,
+            "memory_kB": {
+              "child_VmRSS_kB": 385760,
+              "child_VmHWM_kB": 385760,
+              "child_Pss_kB": 268210,
+              "parent_VmRSS_kB": 569628,
+              "parent_VmHWM_kB": 982336,
+              "parent_Pss_kB": 567372,
+              "aggregate_RSS_kB": 955268,
+              "aggregate_PSS_kB": 719156
+            },
+            "cap_refusal": null,
+            "passed": true
+          },
+          {
+            "label": "forge-conflicts",
+            "seconds": 5.845,
+            "expected": 200,
+            "http_status": 200,
+            "memory_kB": {
+              "parent_VmRSS_kB": 569512,
+              "parent_VmHWM_kB": 982336,
+              "parent_Pss_kB": 564024,
+              "child_VmRSS_kB": 1788412,
+              "child_VmHWM_kB": 1793096,
+              "child_Pss_kB": 1531638,
+              "aggregate_RSS_kB": 2357924,
+              "aggregate_PSS_kB": 1843322
+            },
+            "cap_refusal": null,
+            "passed": true
+          },
+          {
+            "label": "forge-blame",
+            "seconds": 6.823,
+            "expected": 200,
+            "http_status": 200,
+            "memory_kB": {
+              "child_VmRSS_kB": 1973352,
+              "child_VmHWM_kB": 1973352,
+              "child_Pss_kB": 1714868,
+              "parent_VmRSS_kB": 566928,
+              "parent_VmHWM_kB": 982336,
+              "parent_Pss_kB": 564804,
+              "aggregate_RSS_kB": 2539396,
+              "aggregate_PSS_kB": 2021416
+            },
+            "cap_refusal": null,
+            "passed": true
+          },
+          {
+            "label": "forge-bundle",
+            "seconds": 16.32,
+            "expected": 200,
+            "http_status": 200,
+            "memory_kB": {
+              "child_VmRSS_kB": 5447404,
+              "child_VmHWM_kB": 5506368,
+              "child_Pss_kB": 5206122,
+              "parent_VmRSS_kB": 662440,
+              "parent_VmHWM_kB": 982336,
+              "parent_Pss_kB": 660315,
+              "aggregate_RSS_kB": 6014740,
+              "aggregate_PSS_kB": 5525020
+            },
+            "cap_refusal": null,
+            "passed": true
+          },
+          {
+            "label": "forge-tree",
+            "seconds": 0.68,
+            "expected": 200,
+            "http_status": 200,
+            "memory_kB": {
+              "parent_VmRSS_kB": 662444,
+              "parent_VmHWM_kB": 982336,
+              "parent_Pss_kB": 660307,
+              "child_VmRSS_kB": 474624,
+              "child_VmHWM_kB": 474624,
+              "child_Pss_kB": 308792,
+              "aggregate_RSS_kB": 1137068,
+              "aggregate_PSS_kB": 804357
+            },
+            "cap_refusal": null,
+            "passed": true
+          },
+          {
+            "label": "forge-history",
+            "seconds": 3.483,
+            "expected": 200,
+            "http_status": 200,
+            "memory_kB": {
+              "child_VmRSS_kB": 729652,
+              "child_VmHWM_kB": 738484,
+              "child_Pss_kB": 487982,
+              "parent_VmRSS_kB": 662448,
+              "parent_VmHWM_kB": 982336,
+              "parent_Pss_kB": 565467,
+              "aggregate_RSS_kB": 1392100,
+              "aggregate_PSS_kB": 907747
+            },
+            "cap_refusal": null,
+            "passed": true
+          },
+          {
+            "label": "forge-change",
+            "seconds": 0.664,
+            "expected": 200,
+            "http_status": 200,
+            "memory_kB": {
+              "parent_VmRSS_kB": 568300,
+              "parent_VmHWM_kB": 982336,
+              "parent_Pss_kB": 566174,
+              "child_VmRSS_kB": 387368,
+              "child_VmHWM_kB": 387368,
+              "child_Pss_kB": 268882,
+              "aggregate_RSS_kB": 955560,
+              "aggregate_PSS_kB": 717384
+            },
+            "cap_refusal": null,
+            "passed": true
+          },
+          {
+            "label": "forge-search",
+            "seconds": 9.068,
+            "expected": 200,
+            "http_status": 200,
+            "memory_kB": {
+              "child_VmRSS_kB": 2018980,
+              "child_VmHWM_kB": 2018980,
+              "child_Pss_kB": 1769214,
+              "parent_VmRSS_kB": 568312,
+              "parent_VmHWM_kB": 982336,
+              "parent_Pss_kB": 544962,
+              "aggregate_RSS_kB": 2587292,
+              "aggregate_PSS_kB": 2086746
+            },
+            "cap_refusal": null,
+            "passed": true
+          },
+          {
+            "label": "forge-histories",
+            "seconds": 3.849,
+            "expected": 200,
+            "http_status": 200,
+            "memory_kB": {
+              "child_VmRSS_kB": 733796,
+              "child_VmHWM_kB": 735220,
+              "child_Pss_kB": 500202,
+              "parent_VmRSS_kB": 548520,
+              "parent_VmHWM_kB": 982336,
+              "parent_Pss_kB": 546394,
+              "aggregate_RSS_kB": 1281428,
+              "aggregate_PSS_kB": 813225
+            },
+            "cap_refusal": null,
+            "passed": true
+          },
+          {
+            "label": "forge-raw",
+            "seconds": 0.684,
+            "expected": 200,
+            "http_status": 200,
+            "memory_kB": {
+              "parent_VmRSS_kB": 550568,
+              "parent_VmHWM_kB": 982336,
+              "parent_Pss_kB": 548442,
+              "child_VmRSS_kB": 389428,
+              "child_VmHWM_kB": 389428,
+              "child_Pss_kB": 270650,
+              "aggregate_RSS_kB": 937960,
+              "aggregate_PSS_kB": 699390
+            },
+            "cap_refusal": null,
+            "passed": true
+          },
+          {
+            "label": "forge-raws",
+            "seconds": 15.98,
+            "expected": 200,
+            "http_status": 200,
+            "memory_kB": {
+              "child_VmRSS_kB": 4882420,
+              "child_VmHWM_kB": 4928400,
+              "child_Pss_kB": 4767536,
+              "parent_VmRSS_kB": 618228,
+              "parent_VmHWM_kB": 982336,
+              "parent_Pss_kB": 616102,
+              "aggregate_RSS_kB": 5395940,
+              "aggregate_PSS_kB": 5140582
+            },
+            "cap_refusal": null,
+            "passed": true
+          },
+          {
+            "label": "cli-show-change",
+            "seconds": 0.696,
+            "expected": 0,
+            "exit": 0,
+            "memory_kB": {
+              "parent_VmRSS_kB": 619376,
+              "parent_VmHWM_kB": 982336,
+              "parent_Pss_kB": 617238,
+              "aggregate_RSS_kB": 1111924,
+              "aggregate_PSS_kB": 767664,
+              "child_VmRSS_kB": 492548,
+              "child_VmHWM_kB": 492548,
+              "child_Pss_kB": 320980
+            },
+            "cap_refusal": null,
+            "passed": true
+          },
+          {
+            "label": "headck",
+            "seconds": 9.809,
+            "expected": 200,
+            "http_status": 200,
+            "memory_kB": {
+              "parent_VmRSS_kB": 619376,
+              "parent_VmHWM_kB": 982336,
+              "parent_Pss_kB": 563379,
+              "child_VmRSS_kB": 1319012,
+              "child_VmHWM_kB": 1319012,
+              "child_Pss_kB": 1216574,
+              "aggregate_RSS_kB": 1938388,
+              "aggregate_PSS_kB": 1732531
+            },
+            "cap_refusal": null,
+            "passed": true
+          },
+          {
+            "label": "headck-stream",
+            "seconds": 8.671,
+            "expected": 200,
+            "http_status": 200,
+            "memory_kB": {
+              "child_VmRSS_kB": 1300140,
+              "child_VmHWM_kB": 1309740,
+              "child_Pss_kB": 1197418,
+              "parent_VmRSS_kB": 590700,
+              "parent_VmHWM_kB": 982336,
+              "parent_Pss_kB": 559491,
+              "aggregate_RSS_kB": 1865852,
+              "aggregate_PSS_kB": 1659395
+            },
+            "cap_refusal": null,
+            "passed": true
+          },
+          {
+            "label": "histories-path",
+            "seconds": 3.696,
+            "expected": 200,
+            "http_status": 200,
+            "memory_kB": {
+              "parent_VmRSS_kB": 561616,
+              "parent_VmHWM_kB": 982336,
+              "parent_Pss_kB": 514635,
+              "child_VmRSS_kB": 767600,
+              "child_VmHWM_kB": 784000,
+              "child_Pss_kB": 548462,
+              "aggregate_RSS_kB": 1329216,
+              "aggregate_PSS_kB": 889927
+            },
+            "cap_refusal": null,
+            "passed": true
+          },
+          {
+            "label": "file-at",
+            "seconds": 2.775,
+            "expected": 200,
+            "http_status": 200,
+            "memory_kB": {
+              "child_VmRSS_kB": 752832,
+              "child_VmHWM_kB": 752832,
+              "child_Pss_kB": 522950,
+              "parent_VmRSS_kB": 517476,
+              "parent_VmHWM_kB": 982336,
+              "parent_Pss_kB": 513783,
+              "aggregate_RSS_kB": 1270308,
+              "aggregate_PSS_kB": 805659
+            },
+            "cap_refusal": null,
+            "passed": true
+          }
+        ],
+        "boot_seconds": 50.666,
+        "peak_memory_kB": {
+          "parent_VmRSS_kB": 975016,
+          "parent_VmHWM_kB": 982336,
+          "parent_Pss_kB": 973081,
+          "aggregate_RSS_kB": 6014740,
+          "aggregate_PSS_kB": 5525020,
+          "child_VmRSS_kB": 5447404,
+          "child_VmHWM_kB": 5506368,
+          "child_Pss_kB": 5206122
+        },
+        "parent_final_memory_kB": {
+          "VmHWM": 982336,
+          "VmRSS": 515908
+        }
+      }
+    },
+    "checks": {
+      "loaded/store-unchanged": true,
+      "search-blame/result": true,
+      "search-blame/out": true,
+      "search-blame/err": true,
+      "forge-changes/result": true,
+      "forge-changes/out": true,
+      "forge-changes/err": true,
+      "forge-files/result": true,
+      "forge-files/out": true,
+      "forge-files/err": true,
+      "forge-conflicts/result": true,
+      "forge-conflicts/out": true,
+      "forge-conflicts/err": true,
+      "forge-blame/result": true,
+      "forge-blame/out": true,
+      "forge-blame/err": true,
+      "forge-bundle/result": true,
+      "forge-bundle/out": true,
+      "forge-bundle/err": true,
+      "forge-tree/result": true,
+      "forge-tree/out": true,
+      "forge-tree/err": true,
+      "forge-history/result": true,
+      "forge-history/out": true,
+      "forge-history/err": true,
+      "forge-change/result": true,
+      "forge-change/out": true,
+      "forge-change/err": true,
+      "forge-search/result": true,
+      "forge-search/out": true,
+      "forge-search/err": true,
+      "forge-histories/result": true,
+      "forge-histories/out": true,
+      "forge-histories/err": true,
+      "forge-raw/result": true,
+      "forge-raw/out": true,
+      "forge-raw/err": true,
+      "forge-raws/result": true,
+      "forge-raws/out": true,
+      "forge-raws/err": true,
+      "cli-show-change/result": true,
+      "cli-show-change/out": true,
+      "cli-show-change/err": true,
+      "headck/result": true,
+      "headck/out": true,
+      "headck/err": true,
+      "headck-stream/result": true,
+      "headck-stream/out": true,
+      "headck-stream/err": true,
+      "histories-path/result": true,
+      "histories-path/out": true,
+      "histories-path/err": true,
+      "file-at/result": true,
+      "file-at/out": true,
+      "file-at/err": true,
+      "footprint/store-unchanged": true,
+      "fixture-unchanged": true
+    },
+    "passed": true,
+    "mismatches": 0
+  },
+  "focused_source": "1296 candidate, not the 1314 combined-head binary; native integration gates separately recorded",
+  "combined_head_gates": {
+    "base": 1314,
+    "build_jobs": 1492,
+    "build_seconds": 94.111,
+    "default_build_seconds": 1.723,
+    "runtime": [
+      {
+        "mode": "default",
+        "suite": "remote",
+        "exit": 0,
+        "seconds": 12.568
+      },
+      {
+        "mode": "default",
+        "suite": "retry",
+        "exit": 0,
+        "seconds": 0.702
+      },
+      {
+        "mode": "default",
+        "suite": "crash60",
+        "exit": 0,
+        "seconds": 9.18
+      },
+      {
+        "mode": "default",
+        "suite": "limits",
+        "exit": 0,
+        "seconds": 17.97
+      },
+      {
+        "mode": "default",
+        "suite": "workflow",
+        "exit": 0,
+        "seconds": 27.41
+      },
+      {
+        "mode": "loaded-hot",
+        "suite": "remote",
+        "exit": 0,
+        "seconds": 7.257
+      },
+      {
+        "mode": "loaded-hot",
+        "suite": "retry",
+        "exit": 0,
+        "seconds": 0.724
+      },
+      {
+        "mode": "loaded-hot",
+        "suite": "crash60",
+        "exit": 0,
+        "seconds": 8.594
+      },
+      {
+        "mode": "loaded-hot",
+        "suite": "limits",
+        "exit": 0,
+        "seconds": 14.884
+      },
+      {
+        "mode": "footprint-hot",
+        "suite": "remote",
+        "exit": 0,
+        "seconds": 6.942
+      },
+      {
+        "mode": "footprint-hot",
+        "suite": "retry",
+        "exit": 0,
+        "seconds": 1.256
+      },
+      {
+        "mode": "footprint-hot",
+        "suite": "crash60",
+        "exit": 0,
+        "seconds": 12.753
+      },
+      {
+        "mode": "footprint-hot",
+        "suite": "limits",
+        "exit": 0,
+        "seconds": 77.442
+      }
+    ],
+    "pre_S4_baseline": {
+      "theorems": 8529,
+      "Spec_definitions": 173,
+      "statements_changed": [],
+      "Spec_definitions_changed": [],
+      "meaning_changed": []
+    },
+    "added_namespace_proofs_checked": 942,
+    "global_wrapper": "specialFootReplyMapped_eq",
+    "axioms": "standard three only; private Name.num components queried via Lean.collectAxioms; client-only CkptTexts driver separate from daemon CkptStream",
+    "other": "reuse; text0 including diagnostic; TCB; board; P7 routes; tableU; HTTP/native snapshotU; flat-parent; publication regression; tiny51x2 matrix274/0; tiny18 read routes57/0",
+    "source_frozen": true,
+    "binary_sha256": {
+      "mochi": "ac4579eddcd087f78fc7bd757e4352d8d181959574d42ee6bea1b809af27717d",
+      "mochid": "bdfe4723eb2eeb2993ad5cccdc3bc096198d145f3736e26a3ba58799f520c392"
+    }
+  },
+  "full_matrix": "Last completed full1288:9157 checks,35 mismatches (32 cap differences +3 downstream durable/base differences),0 independent wrong-byte replies. Not green. New P7 shared-admission resolver not yet Cove-tested.",
+  "inherited_audit": {
+    "comparison": "1282 inventory vs combined1301; independent of three new API equalities",
+    "result": {
+      "theorems_added": [
+        "Mochi.Remote.CkptClone.land_fields",
+        "Mochi.Remote.CkptClone.findSome?_congr",
+        "Mochi.Remote.CkptClone.textsOK_default",
+        "Mochi.Remote.CkptClone.textsOK_submit",
+        "Mochi.Remote.CkptClone.textsOK_load",
+        "Mochi.Remote.CkptClone.textsOK_land",
+        "Mochi.Remote.CkptClone.foldr_insert_lookup",
+        "Mochi.Remote.CkptClone.textsOK_replay",
+        "Mochi.Remote.CkptClone.foldlM_keeps",
+        "Mochi.Remote.CkptClone.submit_fields",
+        "Mochi.Impl.Agent.refusalCode_not_flagged",
+        "Mochi.Impl.Agent.refusalCode_not_ok",
+        "Mochi.Impl.Agent.failA_replyOnly",
+        "Mochi.Impl.Agent.noEffect_of_replyOnly",
+        "Mochi.Impl.Agent.appends_nil_file",
+        "Mochi.Foot.ForgeAllRead.answerFrom_eq",
+        "Mochi.Foot.ForgeAllRead.actsCached_eq",
+        "Mochi.Remote.RdMachine.planReadsAllCached_eq",
+        "Mochi.Remote.RdMachine.planResolveSharedAdmission_eq",
+        "Mochi.Remote.RdMachine.planResolveSharedAdmission_sound",
+        "Mochi.Foot.mapM_map_snd",
+        "Mochi.Foot.flatRowsAt_ids",
+        "Mochi.Foot.directTexts_readLinesA",
+        "Mochi.Foot.readFilesRows_eq",
+        "Mochi.Foot.mapM_congr_mem",
+        "Mochi.Foot.statusRowsB_eq",
+        "Mochi.Foot.readFilesTab_eq",
+        "Mochi.Foot.flatRowsAt_files",
+        "Mochi.Foot.statusTabB_eq",
+        "Mochi.Foot.flatRowIds_mem",
+        "Mochi.Foot.ResolveRoots.memoSnapshotRoot_eq",
+        "Mochi.Foot.ResolveRoots.shareOp_eq",
+        "Mochi.Remote.RdMachine.resolveSharedRootStore_eq",
+        "Mochi.Foot.ResolveRoots.memoRoot_eq",
+        "Mochi.Foot.ResolveRoots.shareRoot_eq"
+      ],
+      "theorems": 9276,
+      "statements_changed": [
+        "Mochi.Foot.flatSavedData_roundtrip"
+      ],
+      "spec_defs_changed": [],
+      "spec_defs": 173,
+      "ok": false,
+      "meaning_exact": true,
+      "meaning_changed": [
+        "Mochi.Remote.CkptClone.streamOn_size",
+        "Mochi.Remote.CkptClone.streamWith_toList",
+        "Mochi.Remote.CkptClone.ckptBOfParts_observes",
+        "Mochi.Remote.CkptClone.streamOn_toList",
+        "Mochi.Remote.CkptClone.hdrFast_eq",
+        "Mochi.Remote.CkptClone.payloadsOn_texts",
+        "Mochi.Remote.CkptClone.payloadsOn_head"
+      ],
+      "approved_changed": []
+    },
+    "disposition": "flatSavedData_roundtrip changed in peer nullable-cache migration: gates must preserve old theorem/API and add versioned names. Seven CkptClone meaning changes are unresolved; client/daemon modules declare overlapping names and require separate import environments. Forward to audit owner; no claim that this historical check passes."
+  },
+  "raw_artifacts": {
+    "combined_head": "/data/home/kirancodes/Documents/code/mochi-ws/ws/s4p0-cove-green/.lake/forge-wire-head1314",
+    "focused_Cove": "/data/home/kirancodes/Documents/code/mochi-ws/ws/s4p0-cove-green/.lake/forge-wire-cove",
+    "historical_audit": "/data/home/kirancodes/Documents/code/mochi-ws/ws/s4p0-cove-green/.lake/peer-statements-1282-1301.json"
+  },
+  "change": 1319,
+  "post_land_status": "no edits on1319; all on main"
+}

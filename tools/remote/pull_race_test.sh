@@ -1,6 +1,6 @@
 #!/bin/sh
-# C27-R-pull-race: two pulls at once on one clone must never leave a store that
-# does not load. The store lock is what keeps them apart; this check removes
+# C27-R-pull-race: two writers at once on one store must never leave it unable
+# to load -- two pulls on a clone, and two local lands. The store lock is what keeps them apart; this check removes
 # `.mochi/lock` while they run -- what a user does when a leftover lock looks
 # stale, and what left a 1,190-change clone of production unloadable
 # ("duplicate change 1175") -- and requires that at least one pull refuses and
@@ -61,4 +61,30 @@ case "$out" in
 esac
 (cd "$T/C/c" && $M log > /dev/null 2>&1) || fail "mochi log refuses the clone after two pulls"
 echo "pull race: the clone still loads ($before -> $after bytes); $(cat "$T/C/pull1.out" | tail -1) / $(cat "$T/C/pull2.out" | tail -1)"
+
+# the same hazard on the land path: two local lands into one store while its
+# lock file is removed. Whatever they decide, the store must still load.
+mkdir -p "$T/L" "$T/lsrc"
+printf 'one\n' > "$T/lsrc/a.txt"
+(cd "$T/L" && $M init > /dev/null && $M snapshot --agent setup ../lsrc > /dev/null)
+(cd "$T/L" && $M workspace new w1 --base head > /dev/null 2>&1)
+(cd "$T/L" && $M workspace new w2 --base head > /dev/null 2>&1)
+printf 'from w1\n' >> "$T/L/ws/w1/a.txt"
+printf 'from w2\n' >> "$T/L/ws/w2/a.txt"
+lbefore=$(wc -c < "$T/L/.mochi/log")
+( i=0; while [ $i -lt 200 ]; do rm -f "$T/L/.mochi/lock"; sleep 0.05; i=$((i+1)); done ) &
+RM2=$!
+(cd "$T/L" && $M land --agent w1 --intent "w1 lands" w1 > "$T/land1.out" 2>&1) &
+LP1=$!
+(cd "$T/L" && $M land --agent w2 --intent "w2 lands" w2 > "$T/land2.out" 2>&1) &
+LP2=$!
+wait $LP1 $LP2 || true
+kill $RM2 2>/dev/null || true
+lafter=$(wc -c < "$T/L/.mochi/log")
+lout=$(cd "$T/L" && rm -f .mochi/lock && "$D" flags-table 2>&1 | tail -1)
+case "$lout" in
+  *"does not load"*) fail "the store no longer loads after two lands ($lbefore -> $lafter bytes): $lout" ;;
+esac
+(cd "$T/L" && $M log > /dev/null 2>&1) || fail "mochi log refuses the store after two lands"
+echo "land race: the store still loads ($lbefore -> $lafter bytes); $(tail -1 "$T/land1.out") / $(tail -1 "$T/land2.out")"
 echo "pull race: ok"

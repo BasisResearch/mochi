@@ -1,0 +1,14 @@
+[
+ {
+  "id": "C27-S4-P0-flat-schema-audit",
+  "group": "C27",
+  "owner": "codex-s4p3",
+  "state": "done",
+  "crit": true,
+  "dep": [],
+  "title": "Prove flat cache schema ambiguity and hand off inherited audit findings",
+  "detail": "Old untagged list-of-ids empty row has exactly the bytes of the new optional-list absent row. Current nullable decoder accepts it as none; stamp remains flat-parent-stamp-v1. Cache certificate cannot be inferred from decoding alone. Valid two-change deletion fixture produces canonical some []; valid old-v1 payload/stamp accepted as none. Loaded, cold mapped, old-cache mapped, and rebuilt mapped status all succeed with identical correct bytes because statusRowsB falls back to statusV. No independent wrong user reply reproduced.",
+  "evidence": "coord/C27-S4-P0-flat-schema-audit.md",
+  "handoff": "gates owns versioning/certificate repair and old flatSavedData_roundtrip statement preservation. tests owns unresolved seven CkptClone historical meaning differences; see forge-wire receipt. P3 does not duplicate these implementations."
+ }
+]
