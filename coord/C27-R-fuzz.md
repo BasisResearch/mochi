@@ -1031,3 +1031,62 @@ item.
 `--seed-changes 400` (K2) is a ~15-minute-per-seed sweep and is still going; its one
 failure so far is a **harness** timeout, a land exceeding the 180 s subprocess limit on a
 loaded box, not a product failure. That limit wants raising for big-store sweeps.
+
+## 15. The cross-project matrix on 1578 (production 1575), with no allowance
+
+tests's guard (1574) works: **every write aimed at another project is refused and
+project two's store is byte-identical afterwards.** One case each, a workspace made
+against project one given project two's `--remote`:
+
+| command | exit | project two | outcome |
+| --- | ---: | --- | --- |
+| `land` | 1 | unchanged | **refused** by the project guard |
+| `refresh` | 1 | unchanged | **refused** (after printing its own note first) |
+| `resolve` | 1 | unchanged | **refused** |
+| `claim` | 1 | unchanged | **refused** |
+| `workspace rm` (and `--discard-unlanded`) | 1 | unchanged | **refused** |
+| `workspace status` | 0 | unchanged | **goes through**, prints a confident diff |
+| `diff` | 0 | unchanged | **goes through**, prints a confident diff |
+| `land` against its own project | 0 | — | works, no regression |
+
+The refusal text is the same for all of them:
+
+```
+refused: workspace ws/w belongs to http://127.0.0.1:51292, and this command is aimed at
+http://127.0.0.1:51673. Landing a workspace into another project would replace that
+project's main with this one's tree. Nothing was changed. Use a workspace made against
+the target, or pass --project-override if the two really are the same project reached
+two ways.
+```
+
+**`workspace status` and `diff` going through is deliberate**, and the code says why:
+*"Reads are never refused: inspecting another project is harmless, and `workspace status
+--remote` is how this bug was diagnosed in the first place."* The confident diff the lead
+saw is that decision showing. It is defensible — but the reply does not say which project
+it is comparing against, so the output is indistinguishable from a real one. A line naming
+the target would cost nothing and remove the trap; whether that is worth doing is the
+owner's call, and it is a UX point rather than a correctness one, since nothing is
+written.
+
+### The identity rule underneath it is inert (new item)
+
+The guard is built around a project **identity** — `projectId`, the hash of change 1's
+object, with `projectId_stable` proving it never changes and `identity_match_allows`
+proving an identity match beats any URL difference. **Neither half is reachable today:**
+
+* `ws/NAME/.mochi/project` is only ever **read**: `grep -rn projectFile` finds the
+  definition and `readMark`'s read, and nothing that writes it, so `Mark.project` is
+  always `none`;
+* `Main.lean:1543` is `ProjectGuard.check cmd url none projectOverride` — the target's
+  identity is hardcoded `none`, so `Aim.project` is always `none` too.
+
+So `mismatch` always falls through to the URL comparison, and **the same project reached
+through a second URL is refused**: workspace recorded `http://127.0.0.1:51066`, command
+aimed at `http://localhost:51066`, refused; `--project-override` then lands it clean. The
+documented escape works, but it is a flag that also switches off the real protection.
+
+On the box this will not bite — agents use `https://mochi.kirancodes.me/NAME`
+consistently — but an IP, a tunnel or a second hostname hits it. Filed as
+**C27-R-project-identity-inert** (not crit: the failure mode is a false refusal that
+changes nothing, which is the safe direction). The proofs for the identity rule are
+already written and admitted; what is missing is the two lines that record and pass it.

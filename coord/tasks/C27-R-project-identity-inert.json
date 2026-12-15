@@ -1,0 +1,20 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-project-identity-inert",
+  "title": "The cross-project guard's identity rule is unreachable: nothing writes ws/NAME/.mochi/project and the call site passes none, so every comparison falls back to the URL and the same project reached two ways is refused",
+  "owner": "—",
+  "state": "decide",
+  "blocked_on": "tests owns the guard (1574); this is a follow-up on it",
+  "dep": [
+   "C27-R-cross-project-land"
+  ],
+  "crit": false,
+  "done_when": "a workspace records the target project's identity when it is made, the remote agent path passes the target's identity to the guard, and landing to the same project through a second URL is allowed without --project-override.",
+  "detail": "fuzz 2026-12-15, measured on head 1578 (production 1575) while verifying tests's guard. The guard WORKS -- every write aimed at another project is refused with no effect -- but only through its own weaker fallback. Mochi.Impl.Agent.ProjectGuard is built around a project identity (projectId = the hash of change 1's object, with projectId_stable proving it never changes, and identity_match_allows proving an identity match beats any URL difference). Both halves of that rule are inert today: (1) ws/NAME/.mochi/project is only ever READ -- `grep -rn projectFile spec/ --include=*.lean` finds the definition and the read in Shell/ProjectGuard.readMark and nothing that writes it, so Mark.project is always none; (2) Main.lean's only call site is `ProjectGuard.check cmd url none projectOverride`, with the target identity hardcoded none, so Aim.project is always none too. `mismatch` therefore always falls through to the URL comparison. Measured consequence, one case each on 1578: landing a workspace to THE SAME project through a second URL is refused -- ws recorded http://127.0.0.1:51066, command aimed at http://localhost:51066, 'refused: ... Landing a workspace into another project would replace that project's main with this one's tree' -- and `--project-override` then lands it clean (change 2, flags: clean), so the documented escape works. On the box agents use https://mochi.kirancodes.me/NAME consistently and will not hit this; anyone reaching a project by IP, by a tunnel, or through a second hostname will, and the only way past is a flag that also disables the real protection. The identity rule would prevent it, and the proofs for it are already written and admitted; what is missing is the two lines that record and pass the identity. Not urgent: the failure mode is a false refusal that changes nothing, which is the safe direction.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "coord/C27-R-fuzz.md finding 15 (the matrix on 1578); spec/Mochi/Impl/Agent/ProjectGuard.lean; spec/Mochi/Shell/ProjectGuard.lean; spec/Main.lean:1543.",
+  "ord": 2312
+ }
+]

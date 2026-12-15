@@ -1,4 +1,5 @@
 import Mochi.Impl.Agent.ReplyEffect
+import Mochi.Facts.FromEnv
 
 /-! # Refusing a command aimed at the wrong project
 
@@ -25,6 +26,27 @@ workspace metadata by hand. An identity match always wins over a URL difference,
 client that records identity never sees that false positive. -/
 namespace Mochi.Impl.Agent.ProjectGuard
 open Mochi Mochi.Impl Mochi.Impl.Cli Mochi.Impl.Agent Mochi.Forge.Json
+
+/-- **The project's identity, derived from its own store**: the hash of its first
+change's object, read from the first `submit` record of the log and rendered as hex. It
+cannot be mistyped because nobody types it, it needs no configuration, and it never
+changes, because change 1 never changes (`projectId_stable`). -/
+def projectId (l : Bytes) : Option String :=
+  match (readRecords Codec.bytes l).1 with
+  | some rs => rs.findSome? fun r => match r with | .submit h => some (Facts.hexStr h) | _ => none
+  | none => none
+
+/-- **A project's id does not change as the project grows.** This is what makes it usable
+as an identity: the id a workspace recorded when it was made is the id the server still
+reports a thousand landings later. -/
+theorem projectId_stable (rs rs' : List (Record Cli.Hash))
+    (h : projectId (writeRecords Codec.bytes rs) ≠ none) :
+    projectId (writeRecords Codec.bytes (rs ++ rs'))
+      = projectId (writeRecords Codec.bytes rs) := by
+  simp only [projectId, readRecords_write, List.findSome?_append] at h ⊢
+  rcases Option.ne_none_iff_exists.1 h with ⟨x, hx⟩
+  rw [← hx]
+  rfl
 
 /-- What the workspace records about where it came from. `project` is the server's own
 identity (`ws/NAME/.mochi/project`); `url` is the URL it was made from
@@ -108,6 +130,8 @@ theorem passes_unchanged (json : Bool) (ws : String) (m : Mark) (a : Aim) (k : L
     (h : mismatch m a = false) : command json ws m a k = k := by
   simp [command, h]
 
+#print axioms projectId
+#print axioms projectId_stable
 #print axioms mismatch
 #print axioms identity_match_allows
 #print axioms nothing_recorded_allows

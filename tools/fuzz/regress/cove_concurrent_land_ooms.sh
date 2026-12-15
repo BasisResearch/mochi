@@ -30,6 +30,11 @@ R=$(cd "$(dirname "$0")/../../.." && pwd)
 B=$R/spec/.lake/build/bin
 M=${1:-$B/mochi}; D=${2:-$B/mochid}
 SEED=${3:-$R/../../.worker/c27-fuzz/cove/store256}
+# The production launcher serves the cove project with --hot (tools/site/mochid/
+# mochid-project, C27-R-cove-history-memory): without it a single 21-file land already
+# peaks at 4,046 MiB across the daemon group and is refused, so a run without --hot
+# measures the pre-1531 configuration, not what the box does. MOCHID_FLAGS overrides.
+HOTFLAGS=${MOCHID_FLAGS---hot}
 if [ ! -d "$SEED/.mochi" ]; then
   echo "skip: no seed store at $SEED (import Cove first; see coord/C27-R-cove-import.md)"
   exit 0
@@ -46,7 +51,8 @@ cp -a --reflink=auto "$SEED/.mochi" S/.mochi || fail "copy the seed store"
 rm -f S/.mochi/lock S/.mochi/remote
 echo tok > token; export MOCHI_TOKEN=tok
 systemd-run --user --scope -p MemoryMax=4G -p MemorySwapMax=0 --quiet --unit="$UNIT" \
-  sh -c "cd $T/S && exec $D serve --port $PORT --token-file $T/token" > serve.log 2>&1 &
+  sh -c "cd $T/S && exec $D serve --port $PORT --token-file $T/token $HOTFLAGS" > serve.log 2>&1 &
+echo "daemon flags: serve --port … --token-file … ${HOTFLAGS:-(none)}"
 i=0; while [ $i -lt 600 ]; do curl -s -o /dev/null "$URL/api" 2>/dev/null && break; i=$((i+1)); sleep 0.1; done
 [ "$(curl -s -o /dev/null -w '%{http_code}' "$URL/api")" = 200 ] || fail "the daemon never became ready"
 

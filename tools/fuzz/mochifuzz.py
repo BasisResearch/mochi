@@ -165,13 +165,18 @@ def _scoped(argv: list[str], pidfile: Path | None, fsize: int | None) -> list[st
 class Shell:
     """Every client step, under the scope, with its output kept."""
 
-    def __init__(self, logdir: Path, env: dict):
+    def __init__(self, logdir: Path, env: dict, timeout: int = 180):
         self.logdir = logdir
         self.env = env
+        self.timeout = timeout
         self.n = 0
         self.tail: list[Res] = []
 
-    def run(self, label, argv, cwd, timeout=180, fsize=None) -> Res:
+    def run(self, label, argv, cwd, timeout=None, fsize=None) -> Res:
+        # A land on a 400-change store can exceed three minutes on a loaded box, which
+        # showed up as a HARNESS timeout rather than a finding; the limit now scales
+        # with the fixture instead of being a flat 180 s.
+        timeout = timeout or self.timeout
         self.n += 1
         t0 = time.time()
         cmd = _scoped(argv, None, fsize)
@@ -317,14 +322,28 @@ class World:
         env["MOCHI_TOKEN"] = TOKEN
         env["MOCHI_AUTO_UPGRADE"] = "0"
         env["MOCHI_CACHE"] = str(self.root / "cache")
-        self.sh = Shell(self.logs, env)
+        # 180 s is plenty on the small fixture; a seeded store needs more, and the
+        # Cove-sized one more still
+        slow = max(getattr(cfg, "seed_changes", 0) // 100, 0) * 120
+        self.sh = Shell(self.logs, env,
+                        timeout=180 + slow + (600 if getattr(cfg, "p2_seed", None) else 0))
 
     # ---- setup ----------------------------------------------------------
     def build(self, users: int, seedpaths: dict[str, bytes]):
         if self.root.exists():
             shutil.rmtree(self.root)
-        for d in (self.root, self.logs, self.server / "src"):
+        for d in (self.root, self.logs, self.server / "src", self.root / "bin"):
             d.mkdir(parents=True, exist_ok=True)
+        # Pin the binaries INTO the run. A sweep that reads spec/.lake/build/bin
+        # directly breaks the moment someone runs `lake build` in the same workspace:
+        # it cost a P6-forge-http "failure" whose real cause was rc=127, the binary
+        # missing for the seconds lake took to relink it. Each run now tests the bytes
+        # it started with, and says which.
+        for name in ("mochi", "mochid"):
+            src = Path(getattr(self, name))
+            dst = self.root / "bin" / name
+            shutil.copy2(src, dst)
+            setattr(self, name, str(dst))
         (self.root / "token").write_text(TOKEN + "\n")
         if getattr(self.cfg, "obligations", False):
             seedpaths = dict(seedpaths)
@@ -390,9 +409,14 @@ class World:
         self.port2 = free_port()
         self.url2 = f"http://127.0.0.1:{self.port2}"
         log = open(self.logs / "mochid2.log", "ab")
+        # The box serves the cove project with --hot (tools/site/mochid/mochid-project,
+        # C27-R-cove-history-memory): a seeded project two stands in for cove, so it
+        # gets the same flags, or the arm measures a configuration production left
+        # behind in 1531.
+        flags = ["--hot"] if getattr(self.cfg, "p2_seed", None) else []
         self.daemon2 = subprocess.Popen(
             SCOPE + [self.mochid, "serve", "--port", str(self.port2),
-                     "--token-file", str(self.root / "token")],
+                     "--token-file", str(self.root / "token")] + flags,
             cwd=str(self.server2), stdout=log, stderr=log, env=self.sh.env)
         for _ in range(400):
             try:
@@ -419,6 +443,15 @@ class World:
             raise RuntimeError(
                 f"the fixture is not on main after setup: {len(missing)} path(s) "
                 f"missing, first {missing[:5]}")
+
+    def binary_sha(self) -> dict[str, str]:
+        import hashlib
+        out = {}
+        for name in ("mochi", "mochid"):
+            f = Path(getattr(self, name))
+            if f.is_file():
+                out[name] = hashlib.sha256(f.read_bytes()).hexdigest()
+        return out
 
     def _must(self, r: Res, what: str):
         if r.rc != 0:
@@ -2241,7 +2274,8 @@ def do_run(cfg, ops: list[dict] | None = None):
                "diffsizes": getattr(cfg, "diffsizes", False),
                "cove": getattr(cfg, "cove", False),
                "p2_seed": getattr(cfg, "p2_seed", None),
-               "mochi": w.mochi, "mochid": w.mochid}
+               "mochi": w.mochi, "mochid": w.mochid,
+               "binary_sha256": w.binary_sha()}
     try:
         replaying = ops is not None
         n = len(ops) if replaying else cfg.steps
