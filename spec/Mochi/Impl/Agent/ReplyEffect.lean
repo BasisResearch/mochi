@@ -217,6 +217,28 @@ theorem headWorkspace_replyOnly_or_ok (inp : Input) (json : Bool) (nm : String)
         simp only [mergeThen, exitOf_checkoutActs, beq_self_eq_true, ↓reduceIte]
         exact exitOf_append_checkoutActs ..
 
+/-! ### The read-only view (C31-G7-head-view) -/
+
+theorem exitOf_checkoutMark (n : Nat) (j : Bool) (ws : String) (st : FState) (v : FView)
+    (dir : String) (m : Marker) : exitOf (checkoutMark n j ws st v dir m) = some exitOk := by
+  simp [checkoutMark, exitOf, List.foldl_append]
+
+/-- A view either only replies or exits `exitOk`: it never lands anything, so there
+is no third case. -/
+theorem headView_replyOnly_or_ok (inp : Input) (json : Bool) (nm : String)
+    (o l : Bytes) (st : FState) :
+    (headView inp json nm o l st).all replyOnly = true
+      ∨ exitOf (headView inp json nm o l st) = some exitOk := by
+  unfold headView
+  split
+  · exact Or.inr (exitOf_checkoutMark ..)
+  · dsimp only
+    split
+    · exact Or.inl (failA_replyOnly _ _)
+    · split
+      · exact Or.inl (failA_replyOnly _ _)
+      · exact Or.inr (exitOf_checkoutMark ..)
+
 /-- Three trailing actions rather than one or two (`CliProof.exitOf_append_exit`,
 `exitOf_append_exit2`): the shape `noteWith` ends with, a line of output, the event and
 the exit. -/
@@ -569,6 +591,17 @@ theorem refusal_has_no_effect (cmd : ACmd) (inp : Input) (o l : Bytes) (st : FSt
           rcases headWorkspace_replyOnly_or_ok inp j nm o l st with hp | hok
           · exact noEffect_of_replyOnly hp
           · exact absurd (Option.some.inj (hx.symm.trans hok)) (refusalCode_not_ok hr)
+  | wsView nm j =>
+    by_cases h1 : (!validWsName nm) = true
+    · simp only [runAOn, h1, ↓reduceIte]
+      exact noEffect_of_replyOnly (failA_replyOnly _ _)
+    · by_cases h2 : (!inp.files.isEmpty || !inp.base.isEmpty) = true
+      · simp only [runAOn, h1, h2, Bool.false_eq_true, ↓reduceIte]
+        exact noEffect_of_replyOnly (failA_replyOnly _ _)
+      · simp only [runAOn, h1, h2, Bool.false_eq_true, ↓reduceIte] at hx ⊢
+        rcases headView_replyOnly_or_ok inp j nm o l st with hp | hok
+        · exact noEffect_of_replyOnly hp
+        · exact absurd (Option.some.inj (hx.symm.trans hok)) (refusalCode_not_ok hr)
   | claim ob ws j =>
     simp only [runAOn] at hx ⊢
     rcases claimActs_replyOnly_or_ok inp j o l st ob (wsId ws) with hp | hok

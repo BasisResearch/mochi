@@ -96,9 +96,10 @@ def message (ws : String) (m : Mark) (a : Aim) : String :=
    | some q, _ => "project " ++ q
    | none, some v => v
    | none, none => "no project") ++
-  ". Landing a workspace into another project would replace that project's main with " ++
-  "this one's tree. Nothing was changed. Use a workspace made against the target, or " ++
-  "pass --project-override if the two really are the same project reached two ways.\n"
+  ". Writing this workspace into another project would replace that project's main with " ++
+  "this one's tree, and reading it against another project answers about the wrong tree. " ++
+  "Nothing was changed. Use a workspace made against the target, or pass " ++
+  "--project-override if the two really are the same project reached two ways.\n"
 
 /-- The refusal: the reply alone, and the exit code A counts as a refusal. -/
 def refusal (json : Bool) (ws : String) (m : Mark) (a : Aim) : List Action :=

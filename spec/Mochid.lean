@@ -61,6 +61,8 @@ import Mochi.Foot.AttemptMemo
 import Mochi.Foot.PatchFlatLand
 import Mochi.Foot.UFlatRetry
 import Mochi.Foot.ReplyTabPlan
+import Mochi.Foot.LandTreeMemo
+import Mochi.Foot.LandTextCache
 import Mochi.Foot.CheckoutPrefix
 import Mochi.Foot.CheckoutSaved
 import Mochi.Foot.NoTreeReply
@@ -98,6 +100,8 @@ import Mochi.Shell.FootRead
 import Mochi.Shell.FlatBoot
 import Mochi.Shell.FlatBootStamp
 import Mochi.Foot.FlatBootPacket
+import Mochi.Foot.FlatPacketRefs
+import Mochi.Foot.PackedKeys
 import Mochi.Foot.SavedBasis
 import Mochi.Foot.BasisPacket
 import Mochi.Foot.AfterLookup
@@ -505,7 +509,8 @@ def logD (m : String) : IO Unit := do
   let e ← IO.getStderr; e.putStrLn s!"mochid: {m}"; e.flush
 
 def cmdKind : Mochi.Impl.Agent.ACmd → String
-  | .wsNew .. => "workspace-new" | .wsRm .. => "workspace-rm" | .land .. => "land"
+  | .wsNew .. => "workspace-new" | .wsView .. => "workspace-view" | .wsRm .. => "workspace-rm"
+  | .land .. => "land"
   | .resolve .. => "resolve" | .conflicts .. => "conflicts" | .obligations .. => "obligations"
   | .claim .. => "claim" | .release .. => "release" | .refresh .. => "refresh" | .status .. => "status"
 
@@ -516,7 +521,7 @@ line said only the kind). Empty for the commands that name none.
 Not `Remote.cmdWs`, which names only `land` and `resolve` because it exists for the
 idempotence proofs; this is for the journal and wants every command that has one. -/
 def logWs : Mochi.Impl.Agent.ACmd → String
-  | .wsNew n .. | .wsRm n _ => n
+  | .wsNew n .. | .wsView n _ | .wsRm n _ => n
   | .land ws .. | .resolve _ ws .. | .refresh ws _ | .status ws _ => ws
   | .claim _ ws _ | .release _ ws _ => ws
   | .conflicts _ | .obligations _ => ""
@@ -2779,7 +2784,7 @@ structure FootRuntime where
   pub : IO.Ref (Option FootPublication)
   /-- Immutable prefix metadata; positive entries remain valid across successful
   extensions (`KeyCache.valid_extend`). Appended IDs use the pinned reader. -/
-  keys : Mochi.Foot.KeyCache
+  keys : Thunk Mochi.Foot.KeyCache
   flat : Option Mochi.Impl.Fast.TabI
   /-- The compact status route's canonical bases, read from the mapped tables
   (`Mochi.Foot.basisRd_eq`). Bounded exactly as the loaded route bounds its own. -/
@@ -2797,11 +2802,11 @@ def publishFlatIn (d : Daemon) (f : FootRuntime) (S : FootSnapshot) (R : Mochi.F
   let old ← f.saved.get
   if (old.map (·.1)) == R.main.back? then return Mochi.Shell.FlatBoot.table old
   let t0 ← IO.monoMsNow
-  let compute := fun (_ : Unit) => Mochi.Foot.FlatBootReuse.advance f.keys R old
+  let compute := fun (_ : Unit) => Mochi.Foot.FlatBootReuse.advance f.keys.get R old
   let result ← if d.child then do
-      let (code,bytes) ← planChildRaw (Mochi.Foot.FlatBootPacket.produce f.keys R old)
+      let (code,bytes) ← planChildRaw (fun _ => Mochi.Foot.FlatPacketRefs.produce f.keys.get R old ())
         d.L.landMemBytes.toUInt64 (min d.L.landHardMs 4000000000).toUInt32
-      pure (if code == 0 then Mochi.Foot.FlatBootPacket.decode bytes else none)
+      pure (if code == 0 then Mochi.Foot.FlatPacketRefs.decode old bytes else none)
     else pure none
   let next ← match result with
     | some next => pure next
@@ -2852,7 +2857,7 @@ def wsFootAttempt (d : Daemon) (f : FootRuntime) (S : FootSnapshot) (job : Job) 
     IO (Except String (Option (List Action × ByteArray))) := do
   let saved ← f.saved.get
   let compute := fun (_ : Unit) => match S.rd with
-    | .ok D => Mochi.Foot.Direct.wsNewSaved saved f.flat f.keys job.now job.rt job.reqB.toReq D.reads
+    | .ok D => Mochi.Foot.Direct.wsNewSaved saved f.flat f.keys.get job.now job.rt job.reqB.toReq D.reads
     | .error _ => none
   if d.child then
     let (code,bytes) ← planChildRaw (fun _ => Mochi.Foot.wsEncode (compute ()))
@@ -2894,7 +2899,7 @@ def planFoot (d : Daemon) (f : FootRuntime) (S : FootSnapshot) (rows : Option (L
       Mochi.Remote.ResolveSidesRd.addB req U.rd
         (Mochi.Remote.ResolveSeen.reads req U.rd
           (Mochi.Remote.ResolveAtomic.guardB req
-            (Mochi.Foot.ReplyTabPlan.plan f.flat f.keys d.prov rows job.now req U)))
+            (Mochi.Foot.LandTextCache.plan f.flat f.keys.get d.prov rows job.now req U)))
     let found ← if d.child then planReplyIn d plan else pure none
     let result ← match found with
       | some r => pure r
@@ -3147,8 +3152,8 @@ def statusBasisInFoot (d : Daemon) (f : FootRuntime) (S : FootSnapshot) (n : Nat
     | none => false
   let packet ← if d.child && !direct then do
       let (code,bytes) ← planChildRaw
-        (Mochi.Foot.BasisPacket.produceRefs base f.paths f.flat
-          (Mochi.Foot.BasisPacket.basisReaderAt f.bootHead f.keys D.reads n) n)
+        (fun _ => Mochi.Foot.BasisPacket.produceRefs base f.paths f.flat
+          (Mochi.Foot.BasisPacket.basisReaderAt f.bootHead f.keys.get D.reads n) n ())
         d.L.landMemBytes.toUInt64 (min d.L.landHardMs 4000000000).toUInt32
       pure (if code == 0 then Mochi.Foot.BasisPacket.decodeRefs base bytes else none)
     else pure none
@@ -3200,7 +3205,7 @@ def serveStatusRefsFoot (d : Daemon) (f : FootRuntime) (S : FootSnapshot)
         unless D.reads.main.contains n do return none
         let base := ((← f.bases.get).head?.map Prod.snd).getD []
         let packet ← if d.child then do
-            let (code,bytes) ← planChildRaw (Mochi.Foot.BasisPacket.produceAnyRefs base (Mochi.Foot.BasisPacket.basisReaderAt f.bootHead f.keys D.reads n) n)
+            let (code,bytes) ← planChildRaw (fun _ => Mochi.Foot.BasisPacket.produceAnyRefs base (Mochi.Foot.BasisPacket.basisReaderAt f.bootHead f.keys.get D.reads n) n ())
               d.L.landMemBytes.toUInt64 (min d.L.landHardMs 4000000000).toUInt32
             pure (if code == 0 then Mochi.Foot.BasisPacket.decodeRefs base bytes else none)
           else pure none
@@ -3449,11 +3454,16 @@ def serveFoot (args : List String) : IO UInt32 := do
     let tabs := Mochi.Foot.fuseTabs fget forder D.small.nextId
     let fop := tabs.op
     let fdeps := Mochi.Foot.depIndex fget fop.order
-    let prepared := Mochi.Foot.preparedRunDataWith D textIndex fop tabs.anc fdeps
-      tabs.keyCache tabs.cols
+    -- Force the compact dictionary before installing any callback or thunk.
+    -- Otherwise pure code motion can keep the original line-ID lists alive.
+    let keyCell ← IO.mkRef (Mochi.Foot.PackedKeys.cells tabs.keyCache)
+    let packedKeys ← keyCell.get
+    footprintPhase "packed key metadata"
+    let prepared := Mochi.Foot.PackedKeys.prepare D textIndex fop tabs.anc fdeps
+      packedKeys tabs.cols
     let reads := prepared.store
     footprintPhase "constructed reader"
-    logD s!"footprint metadata main={D.small.main.size} headIs={repr D.small.headIs} textIndex={textIndex.isSome} opCache={prepared.opCount} keyChanges={prepared.keys.entries.size}"
+    logD s!"footprint metadata main={D.small.main.size} headIs={repr D.small.headIs} textIndex={textIndex.isSome} opCache={prepared.opCount} keyChanges={packedKeys.size}"
     footprintPhase "reader indexes"
     let d ← newFootDaemon args
     footprintPhase "daemon record"
@@ -3463,7 +3473,7 @@ def serveFoot (args : List String) : IO UInt32 := do
     -- file: a 1.9 GB peak on a 1,175-landing clone. `Foot.flatTab_ok` and
     -- `Foot.flatTab_main` give the premises `f.flat` is used under, and a table whose
     -- change is not on main is refused by the `R.main.contains` check inside.
-    let saved ← Mochi.Shell.FlatBootStamp.finish flatStart objectPrefix lb prepared.keys reads.reads flatOld flatReason
+    let saved ← Mochi.Shell.FlatBootStamp.finish flatStart objectPrefix lb tabs.keyCache reads.reads flatOld flatReason
     -- The first publication builds its table from saved; accept waits for it.
     -- Keeping another immutable copy here pins all boot line IDs after a merge.
     let f : FootRuntime := ⟨← IO.mkRef none,prepared.keys,none,← IO.mkRef [],← IO.mkRef saved,

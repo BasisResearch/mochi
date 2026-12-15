@@ -185,7 +185,8 @@ def checkoutItems (now : Nat) (json : Bool) (ws : String) (st : FState) (v : FVi
   let conflicted := (files.filter fun (f, _) => (fileTexts v f).isNone || tc.contains f).map (·.2)
   [.act (.mkdir (dir ++ "/.mochi")), .act (safeWrite (dir ++ "/" ++ createdMark) []),
    .act (safeWrite (startFile dir) (createdMark ++ "\n").toUTF8.toList)] ++ files.flatMap (fileItems st v dir) ++
-    [.act (safeWrite (baseFile dir) marker.render.toUTF8.toList), .act (safeWrite (readsFile dir) [])] ++
+    [.act (safeWrite (baseFile dir) marker.render.toUTF8.toList), .act (safeWrite (readsFile dir) []),
+     .act (safeWrite (modesFile dir) (modesText tops files))] ++
     (checkoutOut json ws dir marker files.length conflicted).map .act ++ [.act (.exit exitOk)]
 
 theorem safeWrite_client (f : String) (b : Bytes) : clientSide (safeWrite f b) = true := by

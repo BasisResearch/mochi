@@ -43,6 +43,20 @@ def entriesFiles (pre : List String) : List (String × Node) → Workspace
   | (n, c) :: r => nodeFiles pre n c ++ entriesFiles pre r
 end
 
+mutual
+/-- **The modes of a node's files** (C27-R-modes): the kind git's mode means at each path, so
+`mogi import` can land what git says instead of dropping it. Gitlinks are left out, as in
+`nodeFiles`. -/
+def nodeModes (pre : List String) (name : String) : Node → List (List String × Tree.Kind)
+  | .file m (.blob _) => [(pre ++ [name], kindOfMode m)]
+  | .file _ (.gitlink _) => []
+  | .dir es => entriesModes (pre ++ [name]) es
+
+def entriesModes (pre : List String) : List (String × Node) → List (List String × Tree.Kind)
+  | [] => []
+  | (n, c) :: r => nodeModes pre n c ++ entriesModes pre r
+end
+
 /-- The value of the first header line starting with `key `. -/
 def headerValue (key : String) (c : Headed) : Option String :=
   (c.lines.find? fun l => (ascii key ++ [0x20]).isPrefixOf l).bind fun l =>

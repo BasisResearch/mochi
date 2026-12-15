@@ -88,4 +88,26 @@ after2b=$(cd S2 && cksum .mochi/objects .mochi/log)
 [ "$before2d" != "$after2b" ] || fail "--project-override was accepted but nothing landed"
 echo "  4 --project-override lands (exit $rc2), so the escape hatch works"
 
+# 5: READS refuse too. A confident wrong diff is how someone is talked into the wrong
+# land, so `workspace status` and `diff` must refuse before they print anything.
+outs=$(cd A && $M workspace status w --remote $U2 2>&1); rcs=$?
+[ "$rcs" != "0" ] || fail "workspace status against another project exited 0"
+case "$outs" in *refused*) ;; *) fail "workspace status printed a diff instead of refusing: $outs" ;; esac
+case "$outs" in *D\ *|*removed*) fail "workspace status printed a diff of the other project's tree: $outs" ;; esac
+echo "  5 workspace status refuses (exit $rcs) instead of printing a cross-project diff"
+
+outd=$(cd A && $M diff w --remote $U2 2>&1); rcd=$?
+[ "$rcd" != "0" ] || fail "diff against another project exited 0"
+case "$outd" in *refused*) ;; *) fail "diff printed instead of refusing: $outd" ;; esac
+echo "  6 diff refuses (exit $rcd), the path that does not go through remoteAgent"
+
+# 7: RESOLVE with the wrong --remote is refused, like land.
+outr=$(cd A && $M resolve F1 --workspace w --remote $U2 2>&1); rcr=$?
+[ "$rcr" != "0" ] || fail "resolve against another project exited 0"
+case "$outr" in *refused*) ;; *) fail "resolve was not refused: $outr" ;; esac
+echo "  7 resolve refuses (exit $rcr)"
+
+echo "REFUSAL TEXT (land):"
+echo "$out" | sed 's/^/    /'
+
 echo "cross-project land: ok"

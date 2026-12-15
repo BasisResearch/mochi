@@ -4,6 +4,8 @@ import Mochi.Foot.P4TabRead
 import Mochi.Foot.WriteReadCache
 import Mochi.Foot.SnapshotArrays
 import Mochi.Foot.ReplyTabView
+import Mochi.Foot.LandTreeMemo
+import Mochi.Foot.LandTextCache
 
 open Mochi Mochi.Impl Mochi.Impl.Cli Mochi.Impl.Fast Mochi.Foot Mochi.Remote
 
@@ -56,6 +58,33 @@ def main (_ : List String) : IO UInt32 := do
       let some next := appendLand st o | throw (IO.userError s!"{label} refused {o.id}")
       st := next
     let R := Rd.ofState st
+    for tab in [none,some (buildFlatTab R 1),some (buildFlatTab R (st.main.back?.getD 1))] do
+      for bound in [0,1,R.nextId] do
+        let S := {R with nextId := bound}
+        let got := LandTextCache.reader tab S
+        for x in [0,1,2,10,100,101,999] do
+          checks := checks+1
+          if got.text x != S.text x then mismatches := mismatches+1
+    let full := LandTextCache.add (fun _ => some "x".toUTF8) (#[none],64*1024*1024) 0
+    checks := checks+1
+    if full.1[0]?.getD none != none then mismatches := mismatches+1
+    for cache in [({entries := {}} : KeyCache),makeKeys R.obj R.storeOrder.toList] do
+      let Q := snapshotTreeReader cache R
+      let memo := LandTreeMemo.ops Q
+      for c in st.main.toList ++ [0,999] do
+        checks := checks+1
+        if !(decide (LandTreeMemo.lookup Q memo c = topsOf Q c)) then mismatches := mismatches+1
+      let got := LandTreeMemo.reader cache R
+      for c in none :: (st.main.toList ++ [0,999]).map some do
+        let a := baseGetRd got c treePath
+        let b := baseGetRd R c treePath
+        checks := checks+1
+        if !(decide (a.treeOps = b.treeOps)) then mismatches := mismatches+1
+        checks := checks+1
+        if !(a.ids == b.ids) then mismatches := mismatches+1
+        checks := checks+1
+        if fileLinesARd got (baseGetRd got c (fileKey 1)) != fileLinesARd R (baseGetRd R c (fileKey 1)) then
+          mismatches := mismatches+1
     let options := none :: (st.main.toList.map fun c => some (c,FlatBootReuse.canonical R c))
     for n in st.main.toList ++ [999] do
       for tab in [none,some (buildFlatTab R n),some (buildFlatTab R 1)] do

@@ -369,6 +369,22 @@ theorem checkoutActs_all (n : Nat) (j : Bool) (ws : String) (st : FState) (v : F
       neutralB_mkdir, neutralB_safeWrite, neutralB_event, neutralB_exit, Bool.and_true]
     simp
 
+/-- The same for the marker-general checkout a read-only view uses
+(C31-G7-head-view): the marker is a string and a JSON value, so nothing about
+which actions it produces depends on it. -/
+theorem checkoutOutMark_all (j : Bool) (ws dir : String) (m : Marker) (n : Nat)
+    (c : List (List String)) : (checkoutOutMark j ws dir m n c).all neutralB = true := by
+  unfold checkoutOutMark
+  split <;> simp [neutralB, outJ, say]
+
+theorem checkoutMark_all (n : Nat) (j : Bool) (ws : String) (st : FState) (v : FView) (dir : String)
+    (m : Marker) : (checkoutMark n j ws st v dir m).all neutralB = true := by
+  unfold checkoutMark
+  dsimp only
+  · simp only [List.all_append, List.all_flatMap, fileActs_all, checkoutOutMark_all, List.all_cons,
+      neutralB_mkdir, neutralB_safeWrite, neutralB_event, neutralB_exit, Bool.and_true]
+    simp
+
 theorem conflictsActs_all (j : Bool) (st : FState) : (conflictsActs j st).all neutralB = true := by
   unfold conflictsActs
   split
@@ -1418,6 +1434,31 @@ theorem queue_twin (hF : NoCollisionF) (hR : NoCollisionR) {fd rd : Disk} (h : T
   · exact ⟨rd, by rw [h0]; exact h⟩
   · exact ⟨_, by rw [h1]; exact Twin.cmd _ [] h (hF _ _ _) (hR _ _ _)⟩
 
+/-- **A read-only view never changes the store.** No `mergeHeads`, no append: the
+disk it leaves is the disk it started from (C31-G7-head-view). -/
+theorem wsView_store (n : String) (j : Bool) (inp : Input) (o l : Bytes) :
+    (⟨o, l⟩ : Disk).performAll (runA (.wsView n j) inp o l) = ⟨o, l⟩ := by
+  have q : ∀ (acts : List Action), acts.all neutralB = true →
+      (⟨o, l⟩ : Disk).performAll acts = ⟨o, l⟩ := fun acts h => performAll_all _ h
+  unfold runA runAOn
+  split
+  · exact q _ (failA_all _ _)
+  · next st _ =>
+    dsimp only
+    split
+    · exact q _ (failA_all _ _)
+    split
+    · exact q _ (failA_all _ _)
+    · unfold headView
+      split
+      · exact q _ (checkoutMark_all ..)
+      · dsimp only
+        split
+        · exact q _ (failA_all _ _)
+        · split
+          · exact q _ (failA_all _ _)
+          · exact q _ (checkoutMark_all ..)
+
 /-- **Every agent command is a sequence of `mochi` commands on the store files.** -/
 theorem agent_runs (cmd : ACmd) (inp : Input) (o l : Bytes) : RunsAs ⟨o, l⟩ (runA cmd inp o l) := by
   cases cmd with
@@ -1428,6 +1469,7 @@ theorem agent_runs (cmd : ACmd) (inp : Input) (o l : Bytes) : RunsAs ⟨o, l⟩ 
     rcases hs with h0 | h1
     · exact ⟨[], h0⟩
     · exact ⟨[(.mergeHeads ag it, [])], h1⟩
+  | wsView n j => exact ⟨[], wsView_store n j inp o l⟩
   | wsRm n j => exact ⟨[], performAll_neutral _ _ (other_neutral _ (.inl ⟨n, j, rfl⟩) inp _ _)⟩
   | refresh ws j =>
     obtain ⟨ag, it, hs⟩ := refresh_store ws j inp o l

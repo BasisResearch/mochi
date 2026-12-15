@@ -102,6 +102,72 @@ def placeOf (ops : List Op) (f : Inode) : Option (Option Loc) :=
     | [l] => some (some l)
     | _ => none
 
+/-! ## Modes (C27-R-modes) -/
+
+/-- The kinds `f`'s own ops assert that no later kind-asserting op on `f` saw: its creation's
+and every mode change's. The same tip rule `aliveTargets'` uses for places, on the same ops. -/
+def modeTargets (ops : List Op) (f : Inode) : List Tree.Kind :=
+  let gr := ops.filter fun o => o.inode == f && o.modeKind.isSome
+  (gr.filterMap fun o => if gr.any (hb o ·) then none else o.modeKind).eraseDups
+
+/-- `f`'s mode: the kind its unseen ops agree on. `none` when there is no creation op in view
+or when two of them DISAGREE, which `modeConflict` is the question for. -/
+def modeOf (ops : List Op) (f : Inode) : Option Tree.Kind :=
+  match modeTargets ops f with
+  | [k] => some k
+  | _ => none
+
+/-- **Two changes disagree about `f`'s mode.** Reported beside a tree conflict rather than
+instead of the file: the content is still whatever the line CRDT says, and only the bit is
+undecided, so the file checks out (as a plain file) and the disagreement is named. -/
+def modeConflict (ops : List Op) (f : Inode) : Bool :=
+  match modeTargets ops f with
+  | [] => false
+  | [_] => false
+  | _ => true
+
+/-- Every inode whose mode two changes disagree about. -/
+def modeConflicts (ops : List Op) : List Inode :=
+  (support ops).filter fun f => modeConflict ops f
+
+/-- A mode is decided exactly when it is not disputed and the inode was made in view. -/
+theorem modeOf_isSome_iff (ops : List Op) (f : Inode) :
+    (modeOf ops f).isSome = true ↔ modeTargets ops f ≠ [] ∧ modeConflict ops f = false := by
+  unfold modeOf modeConflict
+  cases h : modeTargets ops f with
+  | nil => simp
+  | cons k ks => cases ks <;> simp
+
+/-- **With no mode op, the only kinds in play are `f`'s own creation kinds**: every tip comes
+from a `mk` whose id is `f`. With the id uniqueness a history gives (`Tree.Hist`), that is one
+op, so `modeOf` is `Tree.kindOf` -- the reading everything had before C27-R-modes. -/
+theorem modeTargets_mk (ops : List Op) (f : Inode) (h : ops.all (fun o => !o.isMode) = true)
+    (k : Tree.Kind) (hk : k ∈ modeTargets ops f) :
+    ∃ o ∈ ops, Tree.Op.inode o = f ∧ ∃ p n, o.raw = .mk p n k := by
+  unfold modeTargets at hk
+  rw [List.mem_eraseDups] at hk
+  obtain ⟨o, ho, hs⟩ := List.mem_filterMap.1 hk
+  have hmem : o ∈ ops := (List.mem_filter.1 ho).1
+  have hinode : Tree.Op.inode o = f := by
+    have hb := (List.mem_filter.1 ho).2
+    simp only [Bool.and_eq_true, beq_iff_eq] at hb
+    exact hb.1
+  have hmo : Tree.Op.isMode o = false := by simpa using List.all_eq_true.1 h o hmem
+  have hmk : Tree.Op.modeKind o = some k := by
+    split at hs
+    · cases hs
+    · exact hs
+  unfold Tree.Op.modeKind at hmk
+  unfold Tree.Op.isMode at hmo
+  cases hr : o.raw with
+  | mk p n k' =>
+    rw [hr] at hmk
+    simp only [Option.some.injEq] at hmk
+    exact ⟨o, hmem, hinode, p, n, by rw [hr, hmk]⟩
+  | mv g p n => rw [hr] at hmk; cases hmk
+  | rm g => rw [hr] at hmk; cases hmk
+  | chmod g p n k' => rw [hr] at hmo; cases hmo
+
 def placesOf (ops : List Op) : Option (List (Inode × Loc)) :=
   (support ops).foldr (fun f acc => acc.bind fun t =>
     (placeOf ops f).map fun x => match x with

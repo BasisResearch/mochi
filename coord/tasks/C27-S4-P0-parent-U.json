@@ -100,8 +100,8 @@
    "U_ratio": 1.253,
    "report": "coord/C27-S4-P0-parent-U-full1501.json"
   },
-  "P6_current": "1538 full51 Cove:9157checks,mismatches0,all19oldcap/causal differences remainfixed. Parent2018876->1036456kB; notunder976562yet. U32.531s vsloaded31.275(1.04x). Pull291384879bytes0.181s,only2MBparentgrowth; historicalstatuschildworks. I continue resolve/publication plushead-check transport memory; P6clone differential staysindependent. Defaultloadedunchanged.",
-  "differences_remaining_single_line": "none (9157checks,mismatches0,all51requestseachmode succeed at1538)",
+  "P6_current": "Quietsamebinfull51Covepair PASS9157checks,mismatches0,all19fixed;parent2018876->924248kB(52314margin);U25.079mappedvs25.770loaded(0.973x). Entire51harness536.514vs397.223s(1.35x);slowrowsretainedintable,noglobal1.2claim,nodefaultflip. Codegates104Std3/runtimes13/exact173SpecsPASS. FuzzerfixturefoundthroughreadonlyMochicloneoflivecoveproject,willpopulatecanonicaltestseedandrununchangedmandatorygate,refreshheadandland.",
+  "differences_remaining_single_line": "none (quietsamebin9157checks,mismatches0,all51requestseachmodeexpected)",
   "causes_current": {
    "resolve_cap": 0,
    "post_refusal_read_caps": 0,
@@ -127,6 +127,75 @@
   "differences_original_single_line": "ALL FIXED in1501 and remainfixed1538: resolve/result;resolve/out;resolve/err;conflicts-resolved/result;conflicts-resolved/out;conflicts-resolved/err;pull-full/result;pull-full/out;headck/result;headck/out;headck-stream/result;headck-stream/out;histories-path/result;histories-path/out;file-at/result;file-at/out;fix/.mochi/base;store/objects;store/log",
   "tail_land": 1538,
   "next_memory_step": "Inspect repeated flat-prefix Nat lists from full child packets across publications; use exact dictionary references to preserve unchanged rows rather than decode fresh copies. New functions only,unconditional packet roundtrip,old statements/specdefinitions untouched. Need remeasure full51 under976562.",
-  "full1538_report_gate": "Fresh1549 board/report only; current native build,board/text0/TCB pass; mandatory fuzz8passed,2documented expected(C27-R-cross-project-land,C27-R-textgate-scope),0unexpected."
+  "full1538_report_gate": "Fresh1549 board/report only; current native build,board/text0/TCB pass; mandatory fuzz8passed,2documented expected(C27-R-cross-project-land,C27-R-textgate-scope),0unexpected.",
+  "flat_refs_staged": "New FlatPacketRefs module:4unconditional Std3 identities compiled; exact rowpayloads referenced against pinned previous savedrows, preserving negatives/duplicates/order. RootMochid import+two producer/decoder calls only. Existing modules/statements unchanged. Full namespace,runtime13,exactstatement/meaning gates next; full51memory must still pass.",
+  "refs_diagnostic1549": {
+   "requests": 51,
+   "payload_differences": 0,
+   "checks": 9157,
+   "expected_binary_hash_difference": 1,
+   "parent_peak_kB": 1024452,
+   "status": "Still47890kBoverbudget; notfinaltimingclaim"
+  },
+  "head1564_integration": "Refreshed from1552 to1564; all own edits retained, current ReplyTabPlan.plan and Direct.wsNewSaved peer changes preserved. Re-gating and fullheadcomparison before any largercache rewrite. Remaining cacheline-ID holder will be measured/compressed onlyifneeded; no duplicateP6boot work.",
+  "key_cache_holder": {
+   "Cove_line_ID_cells": 3830039,
+   "groups_and_consecutive_runs": 40896,
+   "structural_native_cell_bytes": 91920936,
+   "distinction": "estimate of resident-eligible listcells,not per-process RSS; read-only codec count covers16894completeframes and290421291bytes",
+   "decision": "Default:measure combined1564 first. If stillover976562kB, compact per-key line-ID lists into exact ranges with lazy per-change/child expansion in new modules, without editing P6 builders. A private four-lemma compression/TreeMap roundtrip prototype already checks withStd3 only; no cache/runtime change yet."
+  },
+  "rowrefs_gates1564": "PASS:1683namespace/native/default,13runtime,allfocused integration,86Std3 equalities,oldMochifiles byteidentical,statements/meaningexact173Specdefs,text0/TCB/board. coord/C27-S4-P0-parent-U-rowrefs-gates1564.json. Fullhead1564 diagnosticinprogress; no memorybarclaim.",
+  "preland_fuzz1564": "RED:8passed,2documentedexpected,1unexpected pass: cove_concurrent_land_ooms.sh optional default seed .worker/c27-fuzz/cove/store256 absent; script prints skip andexit0, runner treatsallowlisted skip asXPASS. No registry/testeditedtohidefailure. Default:continue localmemorywork andfind intendedfixture/fleetfix; deferlandinguntilmandatorygate0.",
+  "packed_keys_staged": "18newStd3 proofs compile inMochi/Foot/PackedKeys.lean: exactrange/TreeMap encoding, certifiedCellthunks, lookup/cachevalidity, directtree/pathID reads, head_eq andunconditionalprepare_store_eq tooriginalpreparedRunDataWith. Rootkeepscompressedcells,fullcacheThunkforcedinchildcallbacks; coldbootusesoldcachetemporarilyfororiginalfinish. NativeCforces compactdictbeforeprepareviaIORef; needfull51memoryandruntimegates. No originalMochi modulesedited.",
+  "head1564_diagnostic": {
+   "parent_peak_kB": 967212,
+   "budget_kB": 976562,
+   "margin_kB": 9350,
+   "requests": 51,
+   "wrong_bytes": 0,
+   "cap_differences": [
+    "forge-search/result",
+    "forge-search/out"
+   ],
+   "binary_difference": "expectedolderbaseline",
+   "U_s": 27.623,
+   "scope": "diagnosticconcurrentwithgates; searchhits30ssoftcap; nogreenperformanceclaim"
+  },
+  "packed_diagnostic": {
+   "source_head": 1569,
+   "requests": 51,
+   "all_expected": true,
+   "parent_peak_kB": 915736,
+   "budget_kB": 976562,
+   "margin_kB": 60826,
+   "payload_differences": 0,
+   "binary_hash_difference": "expectedolderbaseline",
+   "scope": "diagnosticconcurrentwithgates; quietsamebinpairedcomparisonpending"
+  },
+  "packed_gates1569": "PASS namespace/native/default,runtime13,allfocused,specstatements/meaningexact173Specdefs,104Std3 reports+bootstraplemma,text0/TCB/board,oldMochifilesunchanged. coord/C27-S4-P0-parent-U-packed-gates1569.json. MandatoryfuzzerREDabsentoptionalFrameworkfixture; no waiver. Quietpairnext.",
+  "full1569_packed": {
+   "report": "coord/C27-S4-P0-parent-U-full1569-packed.json",
+   "table": "coord/C27-S4-P0-parent-U-full1569-packed.md",
+   "checks": 9157,
+   "mismatches": 0,
+   "parent_before_kB": 2018876,
+   "parent_after_kB": 924248,
+   "budget_kB": 976562,
+   "margin_kB": 52314,
+   "U_loaded_s": 25.77,
+   "U_mapped_s": 25.079,
+   "U_ratio": 0.973,
+   "all51_both_expected": true,
+   "snapshotU": true,
+   "fixture_unchanged": true,
+   "source": "staged; notlandedyet"
+  },
+  "ready_head1575": "Refreshed1569->1575;all ownMath/Root/TCB/report edits retained. Main.lean ProjectGuard changes andallpeerTCBentries preserved. Rebuilding/gatingupdatedclient; compareMochid SHA toquiettested9b7cd2... beforeland. Real48MBcurrentCoveprojectfixture retrievedreadonlythroughMochi clone andcopiedtostandard .worker/c27-fuzz/cove/store256; no regression/allowlist edits.",
+  "gate_cleanup1575_decision": "RealCovefixture makesOOMcase reproduceasexpected. NewMainProjectGuard genuinelyfixescross_project_land (targetstoreunchanged;four-checkcross_project_testPASS), so removeonlythatstaleallowlistentry andretainpermanentregression. wsnew_holder_test deliberatelyrestartssamephysicalstoreonnewport;use documented--project-override onlyforcleanup workspace-rm afterrestart. Also use daemon--footprint forits mappedcase (--mapped isclientflag). Allreservation/store/event/unlanded-byte assertions unchanged. No corepolicy/specdefinition edited.",
+  "ready1575": "ALLPASS:104Std3reports+bootstrap,protectedstatements/meaningexact173Specdefs,oldMochifilesunchanged,namespace/default/native,runtime13,focused+crossproject,text0/TCB/board. MandatoryfuzzwithrealCovefixture9passed,2documentedexpected,0unexpected. Daemonbyte-identicaltoquietsamebinCove9157checks,mismatches0,parent924248kB,U25.079vsloaded25.770. LatestclientguardpassesunchangedforsameURLand13runtime/crossprojectpass. coord/C27-S4-P0-parent-U-ready1575.json",
+  "mandatory_fuzz_current": "PASS 9passed,2documentedexpected(C27-R-cove-concurrent-oom,C27-R-textgate-scope),0unexpected; realCovefixture; no waivedcases.",
+  "urgent_fourway_head1607": "Leadpriority: originalmemoryfix1584clean, parent924248kB/9157m0. FinalfourFresolutionfromfresh1607 s4p0-fourway-land-175828 keeps1584ThunkPackedKeys/FlatPacketRefs,1586LandTreeMemo/LandTextCache keys.getinsidechild,1595wsView journalbranches. Latest1607all3modebridgesandP6refreshmemo preservedVERBATIM. Mathsourcesuntouched; finalheadgatesbeforeoneatomicresolve+immediatestatus. Fuzz2exactprovidedfiles SHA303a209a/99ecfa1e,oneallowlistrowtextscope. --mappedholderflagretainedwithmode-specificenv1andpositivefootprintmetadataassertion; newunverifiedbaseguardnegativeassertionandprivateadoptedclonecleanup. Defaultloadedunchanged. FullCoveonmergedbinaryresumesAFTERunblockingmain.",
+  "fourway_head1607_ready": "coord/C27-R-fourway-resolve-1607.json: all895MochicorefilesVERBATIMhead1607; allnamespace/native/default1707jobs inclExitsKnown PASS;13runtime+focused PASS;10297existingtheoremstatements/173Specdefs unchanged and exact;145standardaxiomreports;text0;TCB;mandatoryfuzz10passed,1documentedexpected,0failed. ResolvefourF+attachedL1586/L1588/L1595 oneatomicrequest, immediatelyawaitstatus, confirmF0. Originalmemorycode1584clean924248kB/9157m0; repeatCoveonmergedbinaryafterurgentfleetunblock, defaultloaded."
  }
 ]

@@ -53,14 +53,31 @@ def parentC : Codec Tree.Parent where
     | _ => none
   dec_enc a rest := by cases a <;> simp [decNat_encNat]
 
-def tkindC : Codec Tree.Kind :=
-  iso bool (fun b => if b then .dir else .file) (fun k => k == .dir) fun k => by cases k <;> rfl
+/-- **The kind's bytes are backward compatible.** `file` is still `[0]` and `dir` still `[1]`,
+the two bytes `bool`'s codec wrote before C27-R-modes, so every change object already in a
+store decodes exactly as it did; `exe` and `link` take new tags after them. An unknown tag is a
+decode failure rather than a silent `file`, so a kind from a newer peer is seen as the version
+boundary it is (`Remote.versionLine`) instead of being read as a plain file. -/
+def tkindC : Codec Tree.Kind where
+  enc
+    | .file => [0]
+    | .dir => [1]
+    | .exe => [2]
+    | .link => [3]
+  dec
+    | 0 :: r => some (.file, r)
+    | 1 :: r => some (.dir, r)
+    | 2 :: r => some (.exe, r)
+    | 3 :: r => some (.link, r)
+    | _ => none
+  dec_enc a rest := by cases a <;> rfl
 
 def trawC : Codec Tree.Raw where
   enc
     | .mk p n k => 0 :: (parentC.enc p ++ string.enc n ++ tkindC.enc k)
     | .mv f p n => 1 :: (encNat f ++ parentC.enc p ++ string.enc n)
     | .rm f => 2 :: encNat f
+    | .chmod f p n k => 3 :: (encNat f ++ parentC.enc p ++ string.enc n ++ tkindC.enc k)
   dec
     | 0 :: r => do
       let (p, r) ← parentC.dec r
@@ -73,6 +90,12 @@ def trawC : Codec Tree.Raw where
       let (n, r) ← string.dec r
       pure (.mv f p n, r)
     | 2 :: r => (decNat r).map fun (f, r) => (.rm f, r)
+    | 3 :: r => do
+      let (f, r) ← decNat r
+      let (p, r) ← parentC.dec r
+      let (n, r) ← string.dec r
+      let (k, r) ← tkindC.dec r
+      pure (.chmod f p n k, r)
     | _ => none
   dec_enc a rest := by
     cases a <;> simp [List.append_assoc, parentC.dec_enc, string.dec_enc, tkindC.dec_enc, decNat_encNat]

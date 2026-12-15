@@ -1,0 +1,540 @@
+{
+ "base": 1572,
+ "fixture": "/home/kirancodes/c27s4/ffb-fix1421",
+ "fixture_log_sha256": "87b9355dd5c3f1baae90384794603f1f590010a1e86c2b6a82e44c02f7b96647",
+ "method": "Fresh private objects/log copies; pool1; 6 threads; unchanged limits and default selector; both fleet locks. Serial oldmapped/loadedA/mappedA/mappedB/loadedB; all requests succeeded. End-to-end CLI medians; boot excluded. Simultaneous aggregate RSS/PSS sampled at 200ms; HWM from proc status.",
+ "stats": {
+  "old-mapped": {
+   "wall_s": [
+    21.354,
+    17.498
+   ],
+   "median_s": 19.426000000000002,
+   "memory": {
+    "child_VmHWM_kB": 5184344,
+    "child_Pss_kB": 5019124,
+    "parent_VmRSS_kB": 758636,
+    "aggregate_RSS_kB": 5805236,
+    "aggregate_PSS_kB": 5467823
+   }
+  },
+  "new-loaded": {
+   "wall_s": [
+    12.039,
+    13.29,
+    11.038,
+    14.396
+   ],
+   "median_s": 12.6645,
+   "memory": {
+    "child_VmHWM_kB": 6621264,
+    "child_Pss_kB": 3852321,
+    "parent_VmRSS_kB": 6603772,
+    "aggregate_RSS_kB": 13116604,
+    "aggregate_PSS_kB": 7577538
+   }
+  },
+  "new-mapped": {
+   "wall_s": [
+    20.473,
+    16.302,
+    12.692,
+    12.64
+   ],
+   "median_s": 14.497,
+   "memory": {
+    "child_VmHWM_kB": 3153424,
+    "child_Pss_kB": 2974455,
+    "parent_VmRSS_kB": 784260,
+    "aggregate_RSS_kB": 3781644,
+    "aggregate_PSS_kB": 3422658
+   }
+  },
+  "ratio": 1.1446958032294998,
+  "seed_unchanged": true
+ },
+ "axioms": {
+  "count": 18,
+  "standard_only": true,
+  "axioms": {
+   "Mochi.Foot.LandTreeMemo.ops_eq": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "Mochi.Foot.LandTreeMemo.lookup_eq": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "Mochi.Foot.LandTreeMemo.head_eq": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "Mochi.Foot.LandTreeMemo.own_eq": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "Mochi.Foot.LandTreeMemo.step_eq": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "Mochi.Foot.LandTreeMemo.table_eq": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "Mochi.Foot.LandTreeMemo.reader_eq": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "Mochi.Foot.LandTreeMemo.snapshot_eq": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "Mochi.Foot.LandTreeMemo.plan_eq": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "Mochi.Foot.LandTreeMemo.plan_sound": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "Mochi.Foot.LandTextCache.set_ok": [
+    "propext"
+   ],
+   "Mochi.Foot.LandTextCache.add_ok": [
+    "propext"
+   ],
+   "Mochi.Foot.LandTextCache.fill_ok": [
+    "propext"
+   ],
+   "Mochi.Foot.LandTextCache.read_eq": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "Mochi.Foot.LandTextCache.reader_eq": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "Mochi.Foot.LandTextCache.snapshot_eq": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "Mochi.Foot.LandTextCache.plan_eq": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "Mochi.Foot.LandTextCache.plan_sound": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ]
+  }
+ },
+ "statements": {
+  "theorems_added": [
+   "Mochi.Foot.LandTreeMemo.plan_eq",
+   "Mochi.Foot.LandTreeMemo.plan_sound",
+   "Mochi.Foot.LandTreeMemo.table_eq",
+   "Mochi.Foot.LandTreeMemo.step_eq",
+   "Mochi.Foot.LandTreeMemo.head_eq",
+   "Mochi.Foot.LandTreeMemo.own_eq",
+   "Mochi.Foot.LandTreeMemo.snapshot_eq",
+   "Mochi.Foot.LandTreeMemo.lookup_eq",
+   "Mochi.Foot.LandTreeMemo.reader_eq",
+   "Mochi.Foot.LandTreeMemo.ops_eq",
+   "Mochi.Foot.LandTextCache.add_ok",
+   "Mochi.Foot.LandTextCache.plan_sound",
+   "Mochi.Foot.LandTextCache.plan_eq",
+   "Mochi.Foot.LandTextCache.set_ok",
+   "Mochi.Foot.LandTextCache.read_eq",
+   "Mochi.Foot.LandTextCache.snapshot_eq",
+   "Mochi.Foot.LandTextCache.fill_ok",
+   "Mochi.Foot.LandTextCache.reader_eq"
+  ],
+  "theorems": 10215,
+  "statements_changed": [],
+  "spec_defs_changed": [],
+  "spec_defs": 173,
+  "ok": true,
+  "meaning_exact": true,
+  "meaning_changed": [],
+  "approved_changed": []
+ },
+ "manifest": {
+  "base": 1572,
+  "old_core_files": 884,
+  "changed_existing_core_sources": [],
+  "tested_binary": {
+   "mochi": "79c509a37e24b76a986b12b10f51a2d981bccc534fcde339c7108778f5d2fcf8",
+   "mochid": "df746eeeafaed18016ef2192d8c500436e99b0e9f28990ee204ce083f040a7ac"
+  },
+  "workspace_binary": {
+   "mochi": "79c509a37e24b76a986b12b10f51a2d981bccc534fcde339c7108778f5d2fcf8",
+   "mochid": "df746eeeafaed18016ef2192d8c500436e99b0e9f28990ee204ce083f040a7ac"
+  }
+ },
+ "same_binary_copy_comparisons": {
+  "new-mapped-a": {
+   "checks": 12779,
+   "mismatches": 0
+  },
+  "new-mapped-b": {
+   "checks": 12779,
+   "mismatches": 0
+  },
+  "new-loaded-b": {
+   "checks": 12779,
+   "mismatches": 0
+  }
+ },
+ "old_new": {
+  "raw_checks": 12779,
+  "raw_mismatches": 1,
+  "expected_difference": "binary hashes",
+  "functional_checks": 12778,
+  "functional_mismatches": 0
+ },
+ "literal_flat_parent_and_stamp_equal": true,
+ "seed_unchanged": true,
+ "native_cases": 4822,
+ "native_mismatches": 0,
+ "gates": [
+  {
+   "name": "build",
+   "exit": 0,
+   "wall_s": 0.5460552358999848,
+   "command": [
+    "nice",
+    "lake",
+    "build",
+    "mochi",
+    "mochid",
+    "leanfacts"
+   ],
+   "log": "/home/kirancodes/Documents/code/mochi-ws/.worker/mapped-land-cost-p5/text1572-build.log"
+  },
+  {
+   "name": "default-build",
+   "exit": 0,
+   "wall_s": 4.052524095866829,
+   "command": [
+    "nice",
+    "lake",
+    "build"
+   ],
+   "log": "/home/kirancodes/Documents/code/mochi-ws/.worker/mapped-land-cost-p5/text1572-default-build.log"
+  },
+  {
+   "name": "statements",
+   "exit": 0,
+   "wall_s": 122.51645851973444,
+   "command": [
+    "bash",
+    "tools/spec_statements.sh",
+    "/home/kirancodes/Documents/code/mochi-ws/.worker/mapped-land-cost-p5/base1572-spec",
+    "spec"
+   ],
+   "log": "/home/kirancodes/Documents/code/mochi-ws/.worker/mapped-land-cost-p5/text1572-statements.log"
+  },
+  {
+   "name": "native-build",
+   "exit": 0,
+   "wall_s": 17.93484559794888,
+   "command": [
+    "/nix/store/9r02ykx9y35lf4gk6gc30gnag1y8ncp7-python3-3.13.15/bin/python3",
+    "-B",
+    "tools/diag/c31-mapped-writes/build.py",
+    "/tmp/mapped-land-cost-p5-native-text1572"
+   ],
+   "log": "/home/kirancodes/Documents/code/mochi-ws/.worker/mapped-land-cost-p5/text1572-native-build.log"
+  },
+  {
+   "name": "native",
+   "exit": 0,
+   "wall_s": 0.029716443736106157,
+   "command": [
+    "/tmp/mapped-land-cost-p5-native-text1572/check"
+   ],
+   "log": "/home/kirancodes/Documents/code/mochi-ws/.worker/mapped-land-cost-p5/text1572-native.log"
+  },
+  {
+   "name": "runtime",
+   "exit": 0,
+   "wall_s": 42.50573642645031,
+   "command": [
+    "/nix/store/9r02ykx9y35lf4gk6gc30gnag1y8ncp7-python3-3.13.15/bin/python3",
+    "-B",
+    "/home/kirancodes/Documents/code/mochi-ws/.worker/mapped-land-cost-p5/runtime.py"
+   ],
+   "log": "/home/kirancodes/Documents/code/mochi-ws/.worker/mapped-land-cost-p5/text1572-runtime.log"
+  },
+  {
+   "name": "publication",
+   "exit": 0,
+   "wall_s": 0.5516372211277485,
+   "command": [
+    "/nix/store/9r02ykx9y35lf4gk6gc30gnag1y8ncp7-python3-3.13.15/bin/python3",
+    "-B",
+    "tools/remote/flat_publish_test.py"
+   ],
+   "log": "/home/kirancodes/Documents/code/mochi-ws/.worker/mapped-land-cost-p5/text1572-publication.log"
+  },
+  {
+   "name": "negative",
+   "exit": 0,
+   "wall_s": 0.1077397889457643,
+   "command": [
+    "sh",
+    "tools/foot_flat_conflict_test.sh"
+   ],
+   "log": "/home/kirancodes/Documents/code/mochi-ws/.worker/mapped-land-cost-p5/text1572-negative.log"
+  },
+  {
+   "name": "fuzz",
+   "exit": 0,
+   "wall_s": 22.52288004430011,
+   "command": [
+    "sh",
+    "tools/fuzz/regress/run_all.sh"
+   ],
+   "log": "/home/kirancodes/Documents/code/mochi-ws/.worker/mapped-land-cost-p5/text1572-fuzz.log"
+  },
+  {
+   "name": "text",
+   "exit": 0,
+   "wall_s": 2.7673045648261905,
+   "command": [
+    "/nix/store/9r02ykx9y35lf4gk6gc30gnag1y8ncp7-python3-3.13.15/bin/python3",
+    "-B",
+    "tools/no_sorry_text.py",
+    "spec"
+   ],
+   "log": "/home/kirancodes/Documents/code/mochi-ws/.worker/mapped-land-cost-p5/text1572-text.log"
+  },
+  {
+   "name": "tcb",
+   "exit": 0,
+   "wall_s": 0.09372712718322873,
+   "command": [
+    "/nix/store/9r02ykx9y35lf4gk6gc30gnag1y8ncp7-python3-3.13.15/bin/python3",
+    "-B",
+    "tools/tcb_files_check.py"
+   ],
+   "log": "/home/kirancodes/Documents/code/mochi-ws/.worker/mapped-land-cost-p5/text1572-tcb.log"
+  },
+  {
+   "name": "board",
+   "exit": 0,
+   "wall_s": 0.08788750227540731,
+   "command": [
+    "/nix/store/9r02ykx9y35lf4gk6gc30gnag1y8ncp7-python3-3.13.15/bin/python3",
+    "-B",
+    "tools/board.py",
+    "check",
+    "coord/tasks"
+   ],
+   "log": "/home/kirancodes/Documents/code/mochi-ws/.worker/mapped-land-cost-p5/text1572-board.log"
+  }
+ ],
+ "runtime_suites": [
+  {
+   "name": "remote-0",
+   "exit": 0,
+   "wall_s": 8.986841733101755,
+   "fixture": {
+    "original": "tools/remote_test.sh",
+    "sha256": "a112a9d0cc80b9670a251d756b01ff70da430799fb3185477224a365383cc850",
+    "port": 20901,
+    "changes": "private fixture copy: absolute R and reserved ephemeral PORT only",
+    "changed_lines": [
+     [
+      "R=$(cd \"$(dirname \"$0\")/..\" && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi",
+      "R=/home/kirancodes/Documents/code/mochi-ws/ws/mapped-write-p5; B=$R/spec/.lake/build/bin; M=$B/mochi"
+     ],
+     [
+      "PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT",
+      "PORT=20901; URL=http://127.0.0.1:$PORT"
+     ]
+    ]
+   },
+   "log": "/home/kirancodes/Documents/code/mochi-ws/.worker/mapped-land-cost-p5/runtime-remote-0.log"
+  },
+  {
+   "name": "retry-0",
+   "exit": 0,
+   "wall_s": 0.8666173610836267,
+   "fixture": {
+    "original": "tools/remote/retry_test.sh",
+    "sha256": "00d6d19b9c6ed4a7ab1737bfe6d114a5b6e974a3bbcd050723af8d4f0a60e6af",
+    "port": 23237,
+    "changes": "private fixture copy: absolute R and reserved ephemeral PORT only",
+    "changed_lines": [
+     [
+      "R=$(cd \"$(dirname \"$0\")/../..\" && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi",
+      "R=/home/kirancodes/Documents/code/mochi-ws/ws/mapped-write-p5; B=$R/spec/.lake/build/bin; M=$B/mochi"
+     ],
+     [
+      "PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT",
+      "PORT=23237; URL=http://127.0.0.1:$PORT"
+     ]
+    ]
+   },
+   "log": "/home/kirancodes/Documents/code/mochi-ws/.worker/mapped-land-cost-p5/runtime-retry-0.log"
+  },
+  {
+   "name": "remote-1",
+   "exit": 0,
+   "wall_s": 8.482631058897823,
+   "fixture": {
+    "original": "tools/remote_test.sh",
+    "sha256": "a112a9d0cc80b9670a251d756b01ff70da430799fb3185477224a365383cc850",
+    "port": 19377,
+    "changes": "private fixture copy: absolute R and reserved ephemeral PORT only",
+    "changed_lines": [
+     [
+      "R=$(cd \"$(dirname \"$0\")/..\" && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi",
+      "R=/home/kirancodes/Documents/code/mochi-ws/ws/mapped-write-p5; B=$R/spec/.lake/build/bin; M=$B/mochi"
+     ],
+     [
+      "PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT",
+      "PORT=19377; URL=http://127.0.0.1:$PORT"
+     ]
+    ]
+   },
+   "log": "/home/kirancodes/Documents/code/mochi-ws/.worker/mapped-land-cost-p5/runtime-remote-1.log"
+  },
+  {
+   "name": "retry-1",
+   "exit": 0,
+   "wall_s": 0.9175672088749707,
+   "fixture": {
+    "original": "tools/remote/retry_test.sh",
+    "sha256": "00d6d19b9c6ed4a7ab1737bfe6d114a5b6e974a3bbcd050723af8d4f0a60e6af",
+    "port": 22124,
+    "changes": "private fixture copy: absolute R and reserved ephemeral PORT only",
+    "changed_lines": [
+     [
+      "R=$(cd \"$(dirname \"$0\")/../..\" && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi",
+      "R=/home/kirancodes/Documents/code/mochi-ws/ws/mapped-write-p5; B=$R/spec/.lake/build/bin; M=$B/mochi"
+     ],
+     [
+      "PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT",
+      "PORT=22124; URL=http://127.0.0.1:$PORT"
+     ]
+    ]
+   },
+   "log": "/home/kirancodes/Documents/code/mochi-ws/.worker/mapped-land-cost-p5/runtime-retry-1.log"
+  },
+  {
+   "name": "limits",
+   "exit": 0,
+   "wall_s": 15.04882027208805,
+   "fixture": {
+    "original": "tools/remote/limits_test.sh",
+    "sha256": "de7e115fcb298b6aab8951e7d64c8c0e899f0315e79016190ff2e3166b0cc50e",
+    "port": 20609,
+    "changes": "private fixture copy: absolute R and reserved ephemeral PORT only",
+    "changed_lines": [
+     [
+      "R=$(cd \"$(dirname \"$0\")/../..\" && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi",
+      "R=/home/kirancodes/Documents/code/mochi-ws/ws/mapped-write-p5; B=$R/spec/.lake/build/bin; M=$B/mochi"
+     ],
+     [
+      "PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT",
+      "PORT=20609; URL=http://127.0.0.1:$PORT"
+     ]
+    ]
+   },
+   "log": "/home/kirancodes/Documents/code/mochi-ws/.worker/mapped-land-cost-p5/runtime-limits.log"
+  },
+  {
+   "name": "crash-loaded",
+   "exit": 0,
+   "wall_s": 1.9179743211716413,
+   "fixture": {
+    "original": "tools/remote/daemon_crash_test.sh",
+    "sha256": "aa6341a244d3b8bc516a0b11652ef252a2832ffdd772aac758c896a7c933ea89",
+    "port": 19673,
+    "changes": "private fixture copy: absolute R and reserved ephemeral PORT only",
+    "changed_lines": [
+     [
+      "R=$(cd \"$(dirname \"$0\")/../..\" && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi",
+      "R=/home/kirancodes/Documents/code/mochi-ws/ws/mapped-write-p5; B=$R/spec/.lake/build/bin; M=$B/mochi"
+     ],
+     [
+      "PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT",
+      "PORT=19673; URL=http://127.0.0.1:$PORT"
+     ]
+    ]
+   },
+   "log": "/home/kirancodes/Documents/code/mochi-ws/.worker/mapped-land-cost-p5/runtime-crash-loaded.log"
+  },
+  {
+   "name": "crash-mapped",
+   "exit": 0,
+   "wall_s": 1.7679054588079453,
+   "fixture": {
+    "original": "tools/remote/daemon_crash_test.sh",
+    "sha256": "aa6341a244d3b8bc516a0b11652ef252a2832ffdd772aac758c896a7c933ea89",
+    "port": 21795,
+    "changes": "private fixture copy: absolute R and reserved ephemeral PORT only",
+    "changed_lines": [
+     [
+      "R=$(cd \"$(dirname \"$0\")/../..\" && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi",
+      "R=/home/kirancodes/Documents/code/mochi-ws/ws/mapped-write-p5; B=$R/spec/.lake/build/bin; M=$B/mochi"
+     ],
+     [
+      "PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT",
+      "PORT=21795; URL=http://127.0.0.1:$PORT"
+     ]
+    ]
+   },
+   "log": "/home/kirancodes/Documents/code/mochi-ws/.worker/mapped-land-cost-p5/runtime-crash-mapped.log"
+  },
+  {
+   "name": "flat-boot",
+   "exit": 0,
+   "wall_s": 0.665226096753031,
+   "fixture": null,
+   "log": "/home/kirancodes/Documents/code/mochi-ws/.worker/mapped-land-cost-p5/runtime-flat-boot.log"
+  },
+  {
+   "name": "mapped-selection",
+   "exit": 0,
+   "wall_s": 1.6673666220158339,
+   "fixture": null,
+   "log": "/home/kirancodes/Documents/code/mochi-ws/.worker/mapped-land-cost-p5/runtime-mapped-selection.log"
+  },
+  {
+   "name": "refresh-rows",
+   "exit": 0,
+   "wall_s": 0.7659164890646935,
+   "fixture": null,
+   "log": "/home/kirancodes/Documents/code/mochi-ws/.worker/mapped-land-cost-p5/runtime-refresh-rows.log"
+  },
+  {
+   "name": "read-after-land",
+   "exit": 0,
+   "wall_s": 1.3167106118053198,
+   "fixture": null,
+   "log": "/home/kirancodes/Documents/code/mochi-ws/.worker/mapped-land-cost-p5/runtime-read-after-land.log"
+  }
+ ],
+ "fuzz": "9 passed; 2 documented existing expected regressions (C27-R-cove-concurrent-oom, C27-R-textgate-scope); 0 unexpected failures. Cgroup test ran with its user bus and unchanged 4GiB cap.",
+ "no_sorry_text": 0,
+ "assumptions": "Original successful load, state invariant, reader agreement, valid key cache and flat table for whole-planner equality. Text-reader identity is unconditional for arbitrary tables/readers. No new linear-history/canonical-prefix/hash assumption or trusted entry.",
+ "production_deployed": false
+}

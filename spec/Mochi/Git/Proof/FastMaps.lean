@@ -72,6 +72,7 @@ theorem kindMap_get (ops : List Op) (f : Inode) : (kindMap ops)[f]? = kindOf ops
         simp [this, hf, ih]
     | mv => simp [ih]
     | rm => simp [ih]
+    | chmod => simp [ih]
 
 theorem dataMap_get (d : List (Inode × Bytes × Content)) (f : Inode) :
     (dataMap d)[f]? = List.lookup f d := by

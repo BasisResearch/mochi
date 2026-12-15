@@ -54,7 +54,8 @@ def idsOfE (e : CEdit) : List Nat :=
   | .tree i r => [i] ++ (match r with
     | .mk p _ _ => match p with | .inode d => [d] | .root => []
     | .mv f p _ => f :: (match p with | .inode d => [d] | .root => [])
-    | .rm f => [f])
+    | .rm f => [f]
+    | .chmod f p _ _ => f :: (match p with | .inode d => [d] | .root => []))
   | .line _ _ i _ => [i]
 
 theorem idsOf_eq (o : CObj) : FState.idsOf o = o.edits.flatMap idsOfE := rfl
@@ -72,6 +73,7 @@ theorem editIds_expand (o : CObj) (base : Path → List Nat) (x : Nat) : ∀ (do
       | mk p n k => cases p <;> simp [BuiltBase.editIds, idsOfE, Tree.Op.inode, Tree.Op.effect]
       | mv f p n => cases p <;> simp [BuiltBase.editIds, idsOfE, Tree.Op.inode, Tree.Op.effect]
       | rm f => simp [BuiltBase.editIds, idsOfE, Tree.Op.inode, Tree.Op.effect]
+      | chmod f p n k => cases p <;> simp [BuiltBase.editIds, idsOfE, Tree.Op.inode, Tree.Op.effect]
     | line k ks i r => simp [BuiltBase.editIds, idsOfE]
 
 namespace FState

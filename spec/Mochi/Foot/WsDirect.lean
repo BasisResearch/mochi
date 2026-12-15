@@ -38,7 +38,8 @@ def checkoutItemsRd (now : Nat) (json : Bool) (ws : String) (R : Rd) (i : Nat) (
   let conflicted := (files.filter fun (f, _) => (fileTextsRd R i f).isNone || tc.contains f).map (·.2)
   [.act (.mkdir (dir ++ "/.mochi")), .act (safeWrite (dir ++ "/" ++ createdMark) []),
    .act (safeWrite (startFile dir) (createdMark ++ "\n").toUTF8.toList)] ++ files.flatMap (fileItemsRd R i dir) ++
-    [.act (safeWrite (baseFile dir) marker.render.toUTF8.toList), .act (safeWrite (readsFile dir) [])] ++
+    [.act (safeWrite (baseFile dir) marker.render.toUTF8.toList), .act (safeWrite (readsFile dir) []),
+     .act (safeWrite (modesFile dir) (modesText tops files))] ++
     (checkoutOut json ws dir marker files.length conflicted).map .act ++ [.act (.exit exitOk)]
 
 def checkoutItemsOnce (now : Nat) (json : Bool) (ws : String) (R : Rd) (i : Nat) (dir : String)
@@ -53,7 +54,8 @@ def checkoutItemsOnce (now : Nat) (json : Bool) (ws : String) (R : Rd) (i : Nat)
    .act (safeWrite (startFile dir) (createdMark ++ "\n").toUTF8.toList)] ++ prepared.flatMap (fun (x,bs) => match bs with
       | some lines => [.act (mkParent dir x.2), .file (underDir dir x.2) lines]
       | none => (fileActsV (readSides R) (readView R i) dir x).map .act) ++
-    [.act (safeWrite (baseFile dir) marker.render.toUTF8.toList), .act (safeWrite (readsFile dir) [])] ++
+    [.act (safeWrite (baseFile dir) marker.render.toUTF8.toList), .act (safeWrite (readsFile dir) []),
+     .act (safeWrite (modesFile dir) (modesText tops files))] ++
     (checkoutOut json ws dir marker files.length conflicted).map .act ++ [.act (.exit exitOk)]
 
 theorem checkoutItemsOnce_eq (now json ws R i dir marker) :

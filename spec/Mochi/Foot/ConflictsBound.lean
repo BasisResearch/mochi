@@ -14,7 +14,8 @@ def usedIds (e : CEdit) : List Nat :=
   | .tree i r => [i] ++ (match r with
     | .mk p _ _ => match p with | .inode d => [d] | .root => []
     | .mv f p _ => f :: (match p with | .inode d => [d] | .root => [])
-    | .rm f => [f])
+    | .rm f => [f]
+    | .chmod f p _ _ => f :: (match p with | .inode d => [d] | .root => []))
   | .line _ _ i _ => [i]
 
 theorem editMax_ids (e : CEdit) (m : Nat) :
@@ -26,6 +27,9 @@ theorem editMax_ids (e : CEdit) (m : Nat) :
         simp [BlameF.editMax, BuiltBase.editIds, Thin.thinEdit, usedIds,
           Tree.Op.inode, Tree.Op.effect, Nat.max_assoc]
     | mv f p n => cases p <;>
+        simp [BlameF.editMax, BuiltBase.editIds, Thin.thinEdit, usedIds,
+          Tree.Op.inode, Tree.Op.effect, Nat.max_assoc]
+    | chmod f p n k => cases p <;>
         simp [BlameF.editMax, BuiltBase.editIds, Thin.thinEdit, usedIds,
           Tree.Op.inode, Tree.Op.effect, Nat.max_assoc]
     | rm f =>

@@ -107,7 +107,33 @@ def parentB : BCodec parentC where
       exact Agree.map (BCodec.decNatB_ok arr r hr) fun _ _ hr' => Agree.some hr'
     simp [parentTag, parentC, h0, h1]; exact Agree.none
 
-def tkindB : BCodec tkindC := BCodec.iso BCodec.bool _ _ _
+/-- `tkindB`'s decoder after the tag byte `x` (C27-R-modes: four kinds, the old two keeping
+the bytes `bool` wrote for them). -/
+def tkindTag (x : UInt8) (j : Nat) : Option (Tree.Kind × Nat) :=
+  if x = 0 then some (.file, j)
+  else if x = 1 then some (.dir, j)
+  else if x = 2 then some (.exe, j)
+  else if x = 3 then some (.link, j)
+  else none
+
+def tkindB : BCodec tkindC where
+  enc a buf := match a with
+    | .file => buf.push 0
+    | .dir => buf.push 1
+    | .exe => buf.push 2
+    | .link => buf.push 3
+  dec arr i := if h : i < arr.size then tkindTag arr[i] (i + 1) else none
+  enc_ok a buf := by cases a <;> simp [tkindC]
+  dec_ok arr := BCodec.dec_ok_of_suffix fun r h => tag_ok h rfl fun x r _ hr => by
+    by_cases h0 : x = 0
+    · subst h0; simp [tkindTag, tkindC]; exact Agree.some hr
+    by_cases h1 : x = 1
+    · subst h1; simp [tkindTag, tkindC]; exact Agree.some hr
+    by_cases h2 : x = 2
+    · subst h2; simp [tkindTag, tkindC]; exact Agree.some hr
+    by_cases h3 : x = 3
+    · subst h3; simp [tkindTag, tkindC]; exact Agree.some hr
+    simp [tkindTag, tkindC, h0, h1, h2, h3]; exact Agree.none
 
 /-- `trawB`'s decoder after the tag byte `x`; `j` is the index after it. -/
 def trawTag (arr : ByteArray) (x : UInt8) (j : Nat) : Option (Tree.Raw × Nat) :=
@@ -122,6 +148,12 @@ def trawTag (arr : ByteArray) (x : UInt8) (j : Nat) : Option (Tree.Raw × Nat) :
       let (n, j) ← BCodec.string.dec arr j
       pure (.mv f p n, j)
     else if x = 2 then (BCodec.decNatB arr j).map fun (n, j) => (.rm n, j)
+    else if x = 3 then do
+      let (f, j) ← BCodec.decNatB arr j
+      let (p, j) ← parentB.dec arr j
+      let (n, j) ← BCodec.string.dec arr j
+      let (k, j) ← tkindB.dec arr j
+      pure (.chmod f p n k, j)
     else none
 
 def trawB : BCodec trawC where
@@ -129,6 +161,8 @@ def trawB : BCodec trawC where
     | .mk p n k => tkindB.enc k (BCodec.string.enc n (parentB.enc p (buf.push 0)))
     | .mv f p n => BCodec.string.enc n (parentB.enc p (BCodec.encNatB f (buf.push 1)))
     | .rm f => BCodec.encNatB f (buf.push 2)
+    | .chmod f p n k =>
+      tkindB.enc k (BCodec.string.enc n (parentB.enc p (BCodec.encNatB f (buf.push 3))))
   dec arr i := if h : i < arr.size then trawTag arr arr[i] (i + 1) else none
   enc_ok a buf := by
     cases a <;> simp [trawC, parentB.enc_ok, BCodec.string.enc_ok, tkindB.enc_ok, BCodec.encNatB_ok,
@@ -145,7 +179,12 @@ def trawB : BCodec trawC where
     by_cases h2 : x = 2
     · subst h2; simp [trawTag, trawC]
       exact Agree.map (BCodec.decNatB_ok arr r hr) fun _ _ hr' => Agree.some hr'
-    simp [trawTag, trawC, h0, h1, h2]; exact Agree.none
+    by_cases h3 : x = 3
+    · subst h3; simp only [trawTag, ↓reduceIte]
+      exact Agree.bind (BCodec.nat.dec_at hr) fun _ _ hr => Agree.bind (parentB.dec_at hr) fun _ _ hr =>
+        Agree.bind (BCodec.string.dec_at hr) fun _ _ hr =>
+          Agree.bind (tkindB.dec_at hr) fun _ _ hr => Agree.pure hr
+    simp [trawTag, trawC, h0, h1, h2, h3]; exact Agree.none
 
 def pathB : BCodec pathC := BCodec.list BCodec.string
 

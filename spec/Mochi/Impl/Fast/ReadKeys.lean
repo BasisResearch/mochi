@@ -62,7 +62,7 @@ theorem readKeysIndexed_eq (tops : List Tree.Op) (names : List (List String)) :
   let km := kindMapT ops
   let tm := firstMap t
   t.filterMap fun (f, _) =>
-    if km[f]? = some .file then (pathOfM tm (t.length + 1) (.inode f)).map (f, ·) else none
+    if Tree.isFileK km[f]? = true then (pathOfM tm (t.length + 1) (.inode f)).map (f, ·) else none
 
 /-- Preserve order, duplicate-inode precedence, missing parents and the exact fuel bound. -/
 theorem liveFilesIndexed_eq (ops : List Tree.Op) (t : List (Tree.Inode × Tree.Loc)) :

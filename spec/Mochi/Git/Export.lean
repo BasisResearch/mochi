@@ -1,4 +1,5 @@
 import Mochi.Git.Lens
+import Mochi.Impl.Agent.Dropped
 import Mochi.Git.Store
 import Mochi.Git.History
 import Mochi.Impl.Fast.CliRefine
@@ -44,6 +45,22 @@ def exportFiles (objs log : Bytes) : Except String Workspace :=
     | some W => .ok W
     | none => .error "main has conflicts (see mochi conflicts); resolve them before exporting"
 
+/-- **The mode of each exported path** (C27-R-modes): main's tree says whether a file is
+executable or a symlink, and `modeOfKind` says what git calls that. Without this every path
+left as `100644` and the mirror's keepmodes was the only thing putting a bit back, which is
+the gap the design was written for. A path whose mode two changes dispute has no decided mode
+and is exported as a plain file. -/
+def exportModes (objs log : Bytes) : List String → Bytes :=
+  match FState.load objs log with
+  | .error _ => fun _ => Mochi.Git.modeOfKind .file
+  | .ok st =>
+    let tops := (st.headView.get treePath).treeOps.toList
+    let t := Mochi.Impl.Agent.lenientTree tops
+    let byPath : List (List String × Tree.Kind) :=
+      (Mochi.Impl.liveFiles tops t).filterMap fun (f, p) =>
+        (Mochi.Impl.TreeK.modeOf tops f).map fun k => (p, k)
+    fun q => Mochi.Git.modeOfKind ((byPath.lookup q).getD .file)
+
 def bytesOf (s : String) : Bytes := s.toUTF8.toList
 
 /-- A path in `git fast-import`'s quoted form. -/
@@ -53,13 +70,15 @@ def quotePath (p : String) : String :=
 
 /-- The `git fast-import` stream: every file as a blob, then one parentless
 commit on `refs/heads/B` holding exactly those files. -/
-def fastImport (W : Workspace) (branch : String) (secs : Nat) (msg : String) : Bytes :=
+def fastImport (W : Workspace) (mode : List String → Bytes) (branch : String) (secs : Nat)
+    (msg : String) : Bytes :=
   let blobs := W.zipIdx.flatMap fun ((_, b), i) =>
     bytesOf s!"blob\nmark :{i + 1}\ndata {b.length}\n" ++ b ++ bytesOf "\n"
   let ms := bytesOf msg
   let commit := bytesOf s!"commit refs/heads/{branch}\ncommitter mochi <mochi@localhost> {secs} +0000\ndata {ms.length}\n" ++
     ms ++ bytesOf "\ndeleteall\n" ++
-    W.zipIdx.flatMap (fun ((p, _), i) => bytesOf s!"M 100644 :{i + 1} {quotePath (pathStr p)}\n") ++ bytesOf "\n"
+    W.zipIdx.flatMap (fun ((p, _), i) =>
+      bytesOf "M " ++ mode p ++ bytesOf s!" :{i + 1} {quotePath (pathStr p)}\n") ++ bytesOf "\n"
   blobs ++ commit
 
 /-- A branch name the core accepts (no ref syntax tricks). -/

@@ -1,0 +1,197 @@
+{
+ "files": 2423,
+ "mismatches": [],
+ "canonical_sha256": {
+  "objects": "0a548b4f219aa3a825f72f96794d6b8acc541a2368c0c2b9068a9203acaa2b8c",
+  "log": "e45e0e5e3ca41cb53bcd18f06e65e34cbb52c6469cfe573f9bb9cb9407ca5f66"
+ },
+ "local": {
+  "elapsed_s": 47.28991253580898,
+  "start_mono_ns": 7019188777929024,
+  "exit": 0,
+  "timeout": false,
+  "per_process_peak_kib": {
+   "2553": 1656,
+   "2554": 4642964
+  },
+  "fresh_footprint": true,
+  "daemon_running": false,
+  "binary": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-local-land/bin-head1577-allroots/mochi",
+  "binary_sha256": "124ff66b015f12faa9e5f8aee4b5c124f8340852e1f721626cd9313f07deff5c",
+  "input_sha256": {
+   "objects": "f910155579b46ef4a1bbaf562b77e900c4f4bbb5c7efb126af62678283196909",
+   "log": "3214942111b398ccf99799960c4f5f86a56762202f876eab7516ac1f8187e788"
+  },
+  "address_limit_mib": 16384,
+  "rss_limit_mib": 8192,
+  "rss_capped": false,
+  "local": true,
+  "inferior_ok": true,
+  "origin": "https://mochi.kirancodes.me",
+  "hot_override": null,
+  "native_peak_kib": 4642964
+ },
+ "loaded_oracle": {
+  "oracle_mode": "loaded hot in-process, 24GiB address backstop",
+  "boot_s": 63.2079804064706,
+  "land_s": 9.216064781881869,
+  "exit": 0,
+  "memory": {
+   "parent_rss_kib": 5519644,
+   "parent_private_kib": 5517608,
+   "parent_pss_kib": 5517624,
+   "concurrent_pss_kib": 5517624
+  },
+  "store_sha256": {
+   "objects": "0a548b4f219aa3a825f72f96794d6b8acc541a2368c0c2b9068a9203acaa2b8c",
+   "log": "e45e0e5e3ca41cb53bcd18f06e65e34cbb52c6469cfe573f9bb9cb9407ca5f66"
+  },
+  "daemon_binary_sha256": "dc481bb948343594ffe14350788c73c9ac1f0dfe04f841304ecd4164d3ec9ced"
+ },
+ "oracle_stopped_reaped": true,
+ "integration_base": 1577,
+ "small_cases": {
+  "cases": [
+   {
+    "case": "text",
+    "exit": 0,
+    "mismatches": []
+   },
+   {
+    "case": "lean",
+    "exit": 0,
+    "mismatches": []
+   },
+   {
+    "case": "binary",
+    "exit": 0,
+    "mismatches": []
+   },
+   {
+    "case": "add-remove",
+    "exit": 0,
+    "mismatches": []
+   },
+   {
+    "case": "bad-base",
+    "exit": 1,
+    "mismatches": []
+   },
+   {
+    "case": "missing-base",
+    "exit": 1,
+    "mismatches": []
+   },
+   {
+    "case": "stale",
+    "exit": 3,
+    "mismatches": []
+   },
+   {
+    "case": "dirty-untouched",
+    "exit": 0,
+    "mismatches": []
+   },
+   {
+    "case": "unknown-origin",
+    "exit": 0,
+    "mismatches": []
+   },
+   {
+    "case": "forced-history",
+    "exit": 0,
+    "mismatches": []
+   },
+   {
+    "case": "forced-native",
+    "exit": 0,
+    "mismatches": []
+   },
+   {
+    "case": "retry",
+    "exit": 0,
+    "mismatches": []
+   }
+  ],
+  "mismatches": 0
+ },
+ "new_equalities": 15,
+ "axioms": "propext, Classical.choice, Quot.sound only",
+ "old_Mochi_sources_unchanged": 885,
+ "no_sorry_text": 0,
+ "TCB_files_check": "PASS",
+ "mandatory_fuzzer": {
+  "passed": 9,
+  "documented_expected": 2,
+  "unexpected": 0,
+  "exit": 0,
+  "expected": [
+   "C27-R-cove-concurrent-oom",
+   "C27-R-textgate-scope"
+  ],
+  "seed": "owned immutable Cove123 clone",
+  "cgroup": "local user systemd MemoryMax=4G MemorySwapMax=0"
+ },
+ "baseline": {
+  "lead_gates_s": ">2700 at MemoryMax4G",
+  "own_s": ">180 inside coldflat, not planning",
+  "same_memory_ratio_claimed": false
+ },
+ "provenance": "same-prov adapter equality; known origin is the existing C27-G operational provenance assertion, not a derivation of Twin",
+ "native_binary_matches_final_build": true,
+ "root_cache_experiment": {
+  "landed": false,
+  "same_base": 1577,
+  "one_root_exit": 143,
+  "rss_cap_mib": 4096,
+  "result": "still exceeds cap; restored measured allroots implementation exactly",
+  "source_delta": {
+   "base": 1577,
+   "only_source_difference": "spec/Mochi/Foot/LocalLandPrepared.lean treeReader implementation and proof, statement unchanged",
+   "old_sha256": "25fb4751c3291114c9daed2da7af2201c18637cfe38666e1fb80d91494ddd3df",
+   "new_sha256": "2f8dbd986159d1cd1c10efb40d5754ece84da1f63b01b026e7fa69246d9f0cf0",
+   "binaries": {
+    "allroots": "124ff66b015f12faa9e5f8aee4b5c124f8340852e1f721626cd9313f07deff5c",
+    "one-root": "13c3331aae470d1c190723c32351a5ddc133575736fc91e2466db09b8752c75b"
+   }
+  }
+ },
+ "statements": {
+  "theorems_added": [
+   "Mochi.Shell.FootRead.landFlatTabShared_eq",
+   "Mochi.Shell.FootRead.landFlatRows_eq",
+   "Mochi.Foot.LocalLand.fusedData_eq",
+   "Mochi.Foot.LocalLand.compactStore_eq",
+   "Mochi.Foot.LocalLandPolicy.gated_eq",
+   "Mochi.Remote.RdMachine.planTableLandKeysU_false_land",
+   "Mochi.Foot.clientPlanTab_false_land",
+   "Mochi.Foot.LocalLand.treeReader_eq",
+   "Mochi.Foot.LocalLand.prepared_plan_eq",
+   "Mochi.Foot.LocalLand.fused_keys_valid",
+   "Mochi.Foot.LocalLand.prepared_tree_plan_eq",
+   "Mochi.Foot.LocalLand.streamStore_eq",
+   "Mochi.Foot.LocalLand.plan_eq",
+   "Mochi.Foot.LocalLand.inner_eq",
+   "Mochi.Foot.LocalLand.snapshot_eq"
+  ],
+  "theorems": 10224,
+  "statements_changed": [],
+  "spec_defs_changed": [],
+  "spec_defs": 173,
+  "ok": true,
+  "meaning_exact": true,
+  "meaning_changed": [],
+  "approved_changed": []
+ },
+ "integration_suites": {
+  "remote": "PASS",
+  "retry": "PASS",
+  "limits": "PASS",
+  "crash": "PASS",
+  "forced_mapped_hot_retry": "PASS"
+ },
+ "final_build_sha256": {
+  "mochi": "124ff66b015f12faa9e5f8aee4b5c124f8340852e1f721626cd9313f07deff5c",
+  "mochid": "9b44d9a0b69f77941345273b33d665840e76346d3dc6297f31c8f5226e5df0cb"
+ }
+}

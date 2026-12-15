@@ -912,6 +912,55 @@ theorem landingItemOnZ_eq (src : Repo.Src) (fo : Option (List (Nat × List Strin
   unfold landingItemOnZ landingItemOnW
   simp only [reachAt_eq, resolvedByY_eq]
 
+/-! ## The resolver's reread question by lookup, on any reach (C27-S4-P0-mapped-refresh)
+
+`landingItemOnZ` above answers it with the read sets, but only for a row whose
+reachability search comes as `ancOf`/`checkedReach`, which is how the loaded
+`itemsWithY` runs. The mapped reader's refresh (`Foot/RefreshResult.readItemsFastT`)
+carries its own `reachA` closure, so it cannot use that theorem and was still
+calling `resolvedByR`: traced on the clone frozen at 1421, `rereadBQ`'s scans were
+157,187 `List.all` entries and 204.6 s of a 226.8 s mapped refresh, the last large
+cost in it after 1526 and 1565.
+
+`landingItemOnX` is `landingItemOnW` with the resolver's question asked of the read
+sets (`resolvedByY`, whose equality holds for **any** `reach`), and nothing else
+changed. -/
+def landingItemOnX (src : Repo.Src) (fo : Option (List (Nat × List String))) (cf : List (Nat × List String))
+    (dr : List (Nat × List ChangeId)) (S : List (Change R)) (SW : List (Change R × WS))
+    (SR : List (Change R × RS)) (Mmain : Std.HashSet ChangeId) (M : List ChangeId)
+    (reach : ChangeId → ChangeId → Bool) (tc : List Nat) (i : ChangeId) (fs : List Flag) : Option Item := do
+  let c ← S.find? (·.id == i)
+  let wit := staleByW SW (Std.HashSet.ofList (M.takeWhile (· != i))) c (Std.HashSet.ofList c.reads) (reach c.id)
+  let res := if Flag.stale ∈ fs then resolvedByY SR Mmain c (witInfo src fo wit) reach else none
+  let staleOpen := Flag.stale ∈ fs && res.isNone
+  let confOpen := Flag.conflicted ∈ fs && (cf.any (fun (f, _) => fileKey f ∈ c.writes) ||
+    dr.any (fun (f, cs) => decide (fileKey f ∈ c.writes) && cs.contains c.id) ||
+    (decide (treePath ∈ c.writes) && !tc.isEmpty))
+  let isOpen := staleOpen || confOpen
+  let ob := openBy fs staleOpen cf dr tc c
+  pure ⟨s!"L{i}", isOpen,
+    .obj [("id", .str s!"L{i}"), ("kind", .str "landing"), ("change", .num i),
+      ("workspace", .str c.info.agent), ("flags", .arr (fs.map fun f => .str (flagName f))),
+      ("stale", staleJQ src fo S wit), ("open", .bool isOpen),
+      ("resolved_by", match res with | some r => .num r | none => .null), ("open_by", .arr (ob.map .str))],
+    [s!"L{i} flagged: {changeLabel S i}: {showFlags fs}; " ++
+      (if isOpen then "open" else match res with | some r => s!"resolved by change {r}" | none => "resolved")] ++
+    openByLine i ob ++
+    wit.map fun (j, qs) => s!"  stale: {changeLabel S j} wrote {", ".intercalate (qs.map (showKeyQ src fo))} unseen"⟩
+
+/-- **The same item, for any reach and any row.** -/
+theorem landingItemOnX_eq (src : Repo.Src) (fo : Option (List (Nat × List String)))
+    (cf : List (Nat × List String)) (dr : List (Nat × List ChangeId)) (S : List (Change R))
+    (SW : List (Change R × WS)) (M : List ChangeId) (reach : ChangeId → ChangeId → Bool)
+    (tc : List Nat) (i : ChangeId) (fs : List Flag) :
+    landingItemOnX src fo cf dr S SW (S.map fun r => (r, rsOf src fo r)) (Std.HashSet.ofList M)
+        M reach tc i fs =
+      landingItemOnW src fo cf dr S SW M reach tc i fs := by
+  unfold landingItemOnX landingItemOnW
+  simp only [resolvedByY_eq]
+
+#print axioms landingItemOnX_eq
+
 /-- `itemsWithV` with each row's reachability search done once. -/
 def itemsWithY (rows : List (ChangeId × List Flag)) (st : FState) (S : List (Change R)) :
     Except String (List Item) :=

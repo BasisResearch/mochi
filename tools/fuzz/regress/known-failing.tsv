@@ -16,8 +16,11 @@ textgate_local_vs_remote.sh	C27-R-textgate-scope
 # routes fuzz measured (new bytes, binary, same bytes, rename back, file->dir->file,
 # case-only rename), so both of these now pass and an XPASS would be red.
 # Added on head 1521 by fuzz: the --projects arm found that a workspace pointed at
-# another project's URL lands its whole tree into that project.
-cross_project_land.sh	C27-R-cross-project-land
-# Added on head 1521 by fuzz: two concurrent landings on a Cove-sized project
-# OOM-kill the daemon. Skips with exit 0 when the seed store is absent.
-cove_concurrent_land_ooms.sh	C27-R-cove-concurrent-oom
+# another project's URL lands its whole tree into that project. Removed after the 1571
+# fix: the regression passes on 1572 and is retained as a permanent gate, and the
+# four-check cross_project_test.sh added at 1575 covers refusal, same-project use and
+# the override. Keeping the former expected failure would make the gate red on an XPASS.
+# Added on head 1521 by fuzz, then removed: the kill needed a daemon started WITHOUT
+# --hot, which is the pre-1531 launcher. With the production flags the daemon survives,
+# so the fixture passes and is kept as a permanent gate; MOCHID_FLAGS= still reproduces
+# the old kill. Skips with exit 0 when the seed store is absent.

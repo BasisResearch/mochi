@@ -117,6 +117,25 @@ theorem exitSet_statusActs (json : Bool) (ws : String) (inp : Input) (st : FStat
     · refine exitSet_exit ?_
       decide
 
+/-- The marker-general checkout a read-only view uses (C31-G7-head-view): it ends
+in the same `.exit exitOk`, the marker having nothing to do with it. -/
+theorem exitSet_checkoutMark (now : Nat) (json : Bool) (ws : String) (st : FState)
+    (v : FView) (dir : String) (m : Marker) : ExitSet (checkoutMark now json ws st v dir m) :=
+  ⟨exitOk, by simp [checkoutMark, exitOf, List.foldl_append], by decide⟩
+
+/-- A view reports `exitOk` or a refusal, never anything else. -/
+theorem exitSet_headView (inp : Input) (json : Bool) (nm : String)
+    (o l : Bytes) (st : FState) : ExitSet (headView inp json nm o l st) := by
+  unfold headView
+  split
+  · exact exitSet_checkoutMark _ _ _ _ _ _ _
+  · dsimp only
+    split
+    · exact exitSet_failA _ _
+    · split
+      · exact exitSet_failA _ _
+      · exact exitSet_checkoutMark _ _ _ _ _ _ _
+
 theorem exitSet_headWorkspace (inp : Input) (json : Bool) (nm : String)
     (o l : Bytes) (st : FState) : ExitSet (headWorkspace inp json nm o l st) := by
   unfold headWorkspace
@@ -284,6 +303,13 @@ theorem exits_known (cmd : ACmd) (inp : Input) (o l : Bytes) (st : FState)
             · exact exitSet_checkoutActs _ _ _ _ _ _ _
             · exact exitSet_failA _ _
           · exact exitSet_headWorkspace _ _ _ _ _ _
+    | wsView n j =>
+      simp only [runAOn]
+      split
+      · exact exitSet_failA _ _
+      · split
+        · exact exitSet_failA _ _
+        · exact exitSet_headView _ _ _ _ _ _
     | land ws ag it rd j =>
       simp only [runAOn]
       split

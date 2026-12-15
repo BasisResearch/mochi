@@ -30,6 +30,7 @@ theorem treeConflicts_of_flatten {ops : List Tree.Op} {t : List (Tree.Inode × T
 
 def checkoutItemsRows (rows : FlatBootReuse.Rows) (now : Nat) (json : Bool) (ws : String)
     (R : Rd) (i : Nat) (dir : String) (marker : Base) : List WsNewB.Item :=
+  let tops := (readSnap R i treePath).treeOps.toList
   let files := rows.filter fun r => !r.2.1.contains ".mochi"
   let prepared := files.map fun r => ((r.1,r.2.1),r.2.2.bind (fun ids => ids.mapM R.text))
   let conflicted := (prepared.filter fun (_,bs) => bs.isNone).map (·.1.2)
@@ -40,7 +41,8 @@ def checkoutItemsRows (rows : FlatBootReuse.Rows) (now : Nat) (json : Bool) (ws 
    .act (safeWrite (startFile dir) (createdMark ++ "\n").toUTF8.toList)] ++ prepared.flatMap (fun (x,bs) => match bs with
       | some lines => [.act (mkParent dir x.2), .file (underDir dir x.2) lines]
       | none => (fileActsV side.get v.get dir x).map .act) ++
-    [.act (safeWrite (baseFile dir) marker.render.toUTF8.toList), .act (safeWrite (readsFile dir) [])] ++
+    [.act (safeWrite (baseFile dir) marker.render.toUTF8.toList), .act (safeWrite (readsFile dir) []),
+     .act (safeWrite (modesFile dir) (modesText tops (files.map fun r => (r.1,r.2.1))))] ++
     (checkoutOut json ws dir marker files.length conflicted).map .act ++ [.act (.exit exitOk)]
 
 theorem checkoutItemsRows_flat (R : Rd) (i : Nat) (t : List (Tree.Inode × Tree.Loc))
@@ -51,7 +53,8 @@ theorem checkoutItemsRows_flat (R : Rd) (i : Nat) (t : List (Tree.Inode × Tree.
   simp only [checkoutItemsRows, checkoutItemsShared, lenientTree_clean hf,
     treeConflicts_of_flatten hf, flatRowsAt, List.filter_map, List.map_map,
     Function.comp_def, List.length_map, List.contains_nil, Bool.or_false,
-    fileTextsTab, fileTextsRd, flatFileRd]
+    fileTextsTab, fileTextsRd, flatFileRd,
+    show (fun (x : Tree.Inode × List String) => (x.1, x.2)) = id from rfl, List.map_id]
   rfl
 
 theorem checkoutItemsRows_canonical (R : Rd) (i : Nat)

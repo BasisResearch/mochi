@@ -188,9 +188,58 @@ theorem readItemsFastT_eq (R : Rd) (rows : List (ChangeId × List Flag)) :
   unfold readItemsFastT readItemsFast
   simp only [landingItemOnW_eq]
 
-@[csimp] theorem readItemsFast_eq_T : @readItemsFast = @readItemsFastT := by
+theorem readItemsFast_eq_T : @readItemsFast = @readItemsFastT := by
   funext R rows
   exact (readItemsFastT_eq R rows).symm
+
+/-! ## Every change's reads as sets, once per refresh
+
+What was left after the tree-conflicts hoist is the resolver: for a flagged landing,
+`resolvedByR` asks of every candidate change on `main`, for every witness path, whether
+that candidate had read the path -- and `rereadBQ` answers by scanning the candidate's
+reads, then, for a path naming a file that no longer exists, scanning them again while
+deriving `liveKeyQ`/`keyPathQ` of each. A landing's reads are its build graph, hundreds
+of paths. Traced on the clone frozen at 1421 (1,421 changes, 225 flagged landings),
+that was 157,187 entries into `List.all` and **204.6 s of a 226.8 s** mapped refresh.
+
+`Hot/ItemsC` already holds the answer the loaded `conflicts` uses: `RS` is a change's
+reads as a hash set beside the set of paths its live read keys name, `rsOf` builds both
+once, and `resolvedByY` asks with two lookups instead of two scans. Its equality
+(`resolvedByY_eq`) holds for any `reach`, and `landingItemOnX_eq` carries it to a whole
+row, so this is `readItemsFastT` with `SR` and `main`'s set built once per request and
+handed to every row. The `csimp` moves here, to the last link, so the compiled
+`readItems` -- the mapped refresh, conflicts and status -- reaches it; `readItemsFastT`
+and its theorem stay as they landed in 1526. -/
+def readItemsFastR (R : Rd) (rows : List (ChangeId × List Flag)) : Except String (List Item) :=
+  let S := readStore R
+  let src := readSource R S
+  let M := R.main.toList
+  let fo := Repo.files src
+  let es := depPairs S
+  let reach := reachA (adjOf es) (S.length + 1) es
+  let cf := conflictFilesFast src ++ conflictFilesLenientFast src
+  let dr := readDropped src
+  let SW := S.map fun c' => (c', wsOf c')
+  let SR := S.map fun r => (r, rsOf src fo r)
+  let Mmain := Std.HashSet.ofList M
+  let tc := treeConflicts src.tree
+  .ok (cf.map (fun (f, p) => fileItem f p) ++
+    tc.eraseDups.map (treeItem src) ++
+    dr.map (fun (f, cs) => droppedItem src f cs) ++
+    rows.filterMap fun (i, fs) => landingItemOnX src fo cf dr S SW SR Mmain M reach tc i fs)
+
+/-- **The same items, for any reader and any rows.** -/
+theorem readItemsFastR_eq (R : Rd) (rows : List (ChangeId × List Flag)) :
+    readItemsFastR R rows = readItemsFastT R rows := by
+  unfold readItemsFastR readItemsFastT
+  simp only [landingItemOnX_eq]
+
+@[csimp] theorem readItemsFast_eq_R : @readItemsFast = @readItemsFastR := by
+  funext R rows
+  exact ((readItemsFastR_eq R rows).trans (readItemsFastT_eq R rows)).symm
+
+#print axioms readItemsFastR_eq
+#print axioms readItemsFast_eq_R
 
 theorem readItemsFast_eq (R : Rd) (rows : List (ChangeId × List Flag)) :
     readItemsFast R rows = readItems R rows := by

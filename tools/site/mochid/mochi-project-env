@@ -26,6 +26,15 @@ snapshot() {
 # daemon over the loopback port. Use this, not "snapshot DIR" plus a local
 # `mochi workspace new`, for anything that only wants the files of head.
 #
+# NOT `--base head --view` yet, though that is what a read-only job wants
+# (C31-G7-head-view). The view is landed and proved, but the daemon answers it
+# through the reload path: `--base head` is 3 s here because the prefix routes
+# (Direct.wsNewPrefix and its family) special-case it, and those do not know
+# `wsView` yet. Measured on the 1,175-landing clone, a view over the daemon hits
+# the server's time cap at 600 s. Switch this line when the prefix routes answer
+# it; until then a plain `--base head` on a single head lands nothing but the
+# event anyway.
+#
 # snapshot() copies the store's two append-only files and NOT .mochi/footprint, so
 # a local checkout in the copy builds every mapped table from scratch: measured on
 # a 1,175-landing store it was still going after ten minutes. A local checkout in

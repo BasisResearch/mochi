@@ -64,7 +64,7 @@ def pathOf (t : List (Tree.Inode × Tree.Loc)) : Nat → Tree.Parent → Option 
 /-- The live file inodes of a flattened tree, with their paths. -/
 def liveFiles (ops : List Tree.Op) (t : List (Tree.Inode × Tree.Loc)) : List (Tree.Inode × List String) :=
   t.filterMap fun (f, _) =>
-    if Tree.kindOf ops f = some .file then (pathOf t (t.length + 1) (.inode f)).map (f, ·) else none
+    if Tree.isFileK (Tree.kindOf ops f) = true then (pathOf t (t.length + 1) (.inode f)).map (f, ·) else none
 
 /-- A file's lines, if its view is clean and every line has a text. -/
 def fileLines (v : View) (f : Tree.Inode) : Option (List (Nat × Bytes)) := do
@@ -271,7 +271,7 @@ def snapshot (v : View) (W : Workspace) (cid : ChangeId) (deps : List ChangeId) 
     match TreeK.flatten ⟨tops⟩ with
     | none => []
     | some t => t.filterMap fun (f, _) => (pathOf t (t.length + 1) (.inode f)).map fun path =>
-        let isFile := Tree.kindOf tops f = some .file
+        let isFile := Tree.isFileK (Tree.kindOf tops f) = true
         (f, path, isFile, if isFile then fileLines v f else none)
   -- kept: still wanted, clean lines if a file, and every live ancestor is a directory
   let keep (e : Tree.Inode × List String × Bool × Option (List (Nat × Bytes))) : Bool :=

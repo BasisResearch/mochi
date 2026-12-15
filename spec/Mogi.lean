@@ -100,7 +100,8 @@ def exportMain (dir branch : String) (json : Bool) : IO UInt32 := do
     let some H := Mochi.Git.HashFn.ofFormat format.trimAscii.toString | fail s!"unknown object format {format}"
     let now ← Std.Time.Timestamp.now
     let secs := (now.toMillisecondsSinceUnixEpoch.toInt / 1000).toNat
-    let stream := Mochi.Git.Export.fastImport W branch secs "mochi: main exported by mogi"
+    let stream := Mochi.Git.Export.fastImport W (Mochi.Git.Export.exportModes objs log) branch secs
+      "mochi: main exported by mogi"
     unless ← gitFastImport dir stream.toByteArray do return ← fail "git fast-import failed"
     let hex ← try gitText dir ["rev-parse", s!"refs/heads/{branch}"] catch e => return ← fail (toString e)
     let batch ← gitBatchCommits dir [hex.trimAscii.toString]
@@ -137,6 +138,39 @@ def main (args : List String) : IO UInt32 := do
             for a in acts do
               let _ ← perform a
             s := s'
+        -- C27-R-modes: the executable bits and symlinks of the imported head. The content is
+        -- what the verified import landed; the MODES are read from git's own listing, as the
+        -- mirror's keepmodes reads them, and landed as one change whose only edits are mode
+        -- changes (`FState.doChmods`). Without this every imported file is a plain file and
+        -- keepmodes is the only thing that can ever put a bit back.
+        let lsTree ← try gitText o.dir ["ls-tree", "-r", "--full-tree", head.trimAscii.toString]
+          catch _ => pure ""
+        let wanted : List (List String × Mochi.Tree.Kind) :=
+          (lsTree.splitOn "\n").filterMap fun line =>
+            match line.splitOn "\t" with
+            | [info, path] =>
+              let m := ((info.splitOn " ").headD "")
+              if m == "100755" then some (Mochi.Impl.Cli.splitPath path, Mochi.Tree.Kind.exe)
+              else if m == "120000" then some (Mochi.Impl.Cli.splitPath path, Mochi.Tree.Kind.link)
+              else none
+            | _ => none
+        do
+          let tops := (s.st.headView.get Mochi.Impl.treePath).treeOps.toList
+          let t := Mochi.Impl.Agent.lenientTree tops
+          -- only where the store disagrees with git, so a re-import lands nothing when the
+          -- modes already match and lands a DROP when git no longer has the bit
+          let ms := (Mochi.Impl.liveFiles tops t).filterMap fun (f, p) =>
+            let want := (wanted.lookup p).getD Mochi.Tree.Kind.file
+            let cur := (Mochi.Impl.TreeK.modeOf tops f).getD Mochi.Tree.Kind.file
+            if want == cur then none
+            else (t.lookup f).map fun loc => (f, loc.1, loc.2, want)
+          unless ms.isEmpty do
+            match s.st.doChmods ms "mogi" s!"git: file modes of {head.trimAscii}" with
+            | .error e => IO.eprintln s!"mogi: could not land the file modes: {e}"
+            | .ok (st', acts) =>
+              for a in acts do
+                let _ ← perform a
+              s := { s with st := st' }
         IO.print (finishMessage s)
         pure 0
     else

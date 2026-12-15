@@ -63,6 +63,19 @@ function or axiom. The mapped
 HTTP read deadline now uses the existing asynchronous timer, retaining the
 same deadline and capped worker lifetime without sleeping a shared worker.
 
+Local land's `Foot/LocalLandPrepared.lean` reuses the daemon's prepared compact
+reader and P5's `ReplyTabPlan.nativePlan`. `prepared_tree_plan_eq` preserves the
+complete previous local plan at the same provenance, using the existing load,
+invariant, mapped-table, text-index and flat-prefix certificates. The fused
+metadata, shared tree snapshots and streamed per-file lifetimes have proved
+equalities; no new trusted reader or cache stamp is added. The missing numeric
+text index is written by the IO shell and reopened through `FootRead.textIndex`'s
+existing exact-byte verifier. `LocalLandPolicy.gated_eq` explicitly retains
+C27-G's collision and `Twin` premises. The saved canonical Mochi/Cove origin
+is an operational provenance assertion, not a proof of `Twin`; unknown origins
+keep history, with explicit `MOCHI_HOT=0/1` overrides. The policy question and
+default are recorded in C27-R-local-land-provenance (1548).
+
 Workspace diff uses `Remote/WorkspaceDiff.lean`: `entriesA_eq` preserves the
 existing status path classification and byte-list lookups for arbitrary arrays,
 including duplicate paths. Only changed file bodies become byte lists.
@@ -3142,6 +3155,7 @@ Unknown/failed status refuses; gc forwards its explicit discard opt-in.
 | `Cas.materialize f b` | Makes `f` hold exactly `b`: under 8 KB, with `MOCHI_CAS=0`, or if anything fails, a plain write; else the blob for `b` (an existing blob is used only if its bytes equal `b`, else it is rewritten; new blobs are written through a rename and made read-only), cloned to a temporary name, made writable, renamed over `f`. Never a hard link. |
 | `Cas.putBytes`, `Cas.putFile`, `Cas.placeBlob` | Add bytes or a file to the cache (a file by clone, checked against its SHA-256 after cloning); place a blob at a path by clone, or by hard link only when asked (`linkSafe`: `.olean`, `.ilean`, `.olean.private`, `.olean.server`, `.ir`, `.ir.sig` and `.c`, which Lean replaces rather than writes into; checked on v4.34.1 by `tools/multilean_test.sh` section 6 and by hand on v4.37.0-rc1: a rebuild over linked outputs leaves every blob as it was). Trusted: a Lean that wrote into one of these would corrupt the shared blob, which `get` would then report as corrupt and not place. |
 | `BuildCache.get`/`put` (changed) | `get` also reads the machine's cache (its index text is added to the source's; the plan is `get_sound` for any text), checks each blob's SHA-256 before placing it, and places it with `placeBlob`; `put` adds outputs with `putFile`. |
+| `applyModes dir` (C27-R-modes) | Sets the executable bit and makes the symlinks a checkout recorded in `WS/.mochi/modes` -- one `exe PATH` or `link PATH` line per file whose mode is not a plain file, written by the planner (`Agent.modesText`, from the tree's own `modeOf`, so the modes are the proved part; a path whose mode two changes dispute gets no line and stays a plain file). The bit is `chmod +x --` in batches of 200 paths; a symlink is made by reading the file the checkout wrote -- its content IS the link target -- removing it and running `ln -s -- TARGET PATH`. Trusted because neither a mode nor a symlink is in the `Action` vocabulary: putting them there would cross the daemon-to-client wire and move the ~248 statements that mention `Action`, so the checkout writes what it means and the shell applies it, as `Cas.materialize` places a blob. Bounded: it touches only paths the modes file names, takes the mode as the line's first token (so a path may contain spaces), passes `--` to both commands, and leaves a file alone when its bytes are not a UTF-8 target. Checked end to end by `tools/modes_mirror_test.sh` (git to Mochi to git, and a checkout's bit and symlink on disk). |
 | `Disk.floorCheck` | Refuses `workspace new` when `freeBytes` is below `MOCHI_DISK_FLOOR` (default 10 GB); an unreadable free space never refuses. |
 | `Disk.gc` | Per workspace: runs `mochi workspace status --json` (proved: `statusActs`) as a process; removes a clean workspace unused for the grace period with `mochi workspace rm`; for one with edits unused for `--idle` days removes only `.lake` directories, or (with `--discard-unlanded`) the workspace. Never removes one whose status it cannot read. Use is the newest modification time under it. |
 | `Disk.list`, `Disk.status` | Read `.mochi/events.jsonl` (folded by `Workspaces.rows`, pure) or a published `workspaces.json`; sum apparent file sizes. Print only. |
@@ -3654,3 +3668,11 @@ kernel replies. Hardware, System V and Linux fidelity remain assumptions.
 Full raw-body composition, malformed-span diagnostics, complete commands,
 opaque FFI adequacy, deployed capture, inflate and Darwin remain pending.
 Captures remain local, and both C components remain in the TCB.
+
+### C27-S4 flat-prefix row references
+
+`Mochi.Foot.FlatPacketRefs` replaces the complete flat-prefix child packet at the daemon call site with exact references to the pinned previous rows. `unpack_pack_one`, `unpack_pack`, `decode_encode` and `produce_eq` are unconditional identities: complete payload equality admits a reference, and decoding restores the old producer value, including paths, negative rows, duplicates and order. Unchanged line-ID lists retain their existing parent objects across publications. The dictionary is the same immutable value in the fork and its receiver; transport errors keep the original fallback, caps and cache-write policy. No new FFI, unsafe code, hash premise or axiom is added.
+
+### C27-S4 compact key metadata in the parent
+
+`Mochi.Foot.PackedKeys` stores line-ID lists as exact consecutive ranges, with an unconditional expansion round trip for every list, including gaps, duplicates and arbitrary order. `decode_encode` preserves the complete per-change metadata and the original TreeMap shape. `cache_lookup` and `read_cells` preserve every positive, negative and fallback lookup; `cache_valid` preserves the existing key-cache validity premise. `head_eq` and `prepare_store_eq` identify the complete new prepared reader with the old one for arbitrary input tables and key caches, without a loaded-store premise. Parent tree reads use metadata alone and line reads expand only the selected path. The full key-cache interface is a standard memoized thunk used within the existing bounded child; `ofPacked` holds only compressed data. The boot scan uses its original full cache temporarily for the existing flat-cache finish, and an IORef forces compression before constructing reader callbacks. No C changes, new foreign declarations, unsafe implementation or axioms are added. Fork isolation, immutable mappings, the store lock, standard runtime thunk adequacy and ordered TCP sends remain the existing shell boundary.

@@ -51,7 +51,7 @@ def FView.snapshotC (v : FView) (C : Tree.Inode → Option (List Bytes)) (W : Wo
     | some t =>
       let tm := firstMap t
       t.filterMap fun (f, _) => (pathOfM tm (t.length + 1) (.inode f)).map fun path =>
-        let isFile := km[f]? = some .file
+        let isFile := Tree.isFileK km[f]? = true
         (f, path, isFile, Thunk.mk fun _ => if isFile then v.fileLines f else none)
   let fileS := Std.HashSet.ofList ((live.filter (·.2.2.1)).map (·.2.1))
   let keep (e : LiveC) : Bool :=
@@ -219,7 +219,7 @@ theorem snapshotC_eq (v : FView) {C : Tree.Inode → Option (List Bytes)} (hC : 
       let tm := firstMap t
       let km := kindMapT tops
       t.filterMap fun (f, _) => (pathOfM tm (t.length + 1) (.inode f)).map fun path =>
-        let isFile := km[f]? = some .file
+        let isFile := Tree.isFileK km[f]? = true
         (f, path, isFile, Thunk.mk fun _ => if isFile then v.fileLines f else none)
   have h1 : v.snapshotC C W cid deps info next rd = tailC v W cid deps info next rd tops C liveC := rfl
   let liveF : List (Tree.Inode × List String × Bool × Option (List (Nat × Bytes))) :=
@@ -229,7 +229,7 @@ theorem snapshotC_eq (v : FView) {C : Tree.Inode → Option (List Bytes)} (hC : 
       let tm := firstMap t
       let km := kindMapT tops
       t.filterMap fun (f, _) => (pathOfM tm (t.length + 1) (.inode f)).map fun path =>
-        let isFile := km[f]? = some .file
+        let isFile := Tree.isFileK km[f]? = true
         (f, path, isFile, if isFile then v.fileLines f else none)
   have h2 : v.snapshotF W cid deps info next rd = tailF v W cid deps info next rd tops liveF := rfl
   have h3 : liveF = liveC.map LiveC.get := by
@@ -285,7 +285,7 @@ def FView.snapshotS (v : FView) (H : Tree.Inode → Bool) (S : Tree.Inode → By
     | some t =>
       let tm := firstMap t
       t.filterMap fun (f, _) => (pathOfM tm (t.length + 1) (.inode f)).map fun path =>
-        let isFile := km[f]? = some .file
+        let isFile := Tree.isFileK km[f]? = true
         (f, path, isFile, Thunk.mk fun _ => if isFile then v.fileLines f else none)
   let fileS := Std.HashSet.ofList ((live.filter (·.2.2.1)).map (·.2.1))
   let keep (e : LiveS) : Bool :=
@@ -433,7 +433,7 @@ theorem snapshotS_eq (v : FView) {H : Tree.Inode → Bool} {S : Tree.Inode → B
       let tm := firstMap t
       let km := kindMapT tops
       t.filterMap fun (f, _) => (pathOfM tm (t.length + 1) (.inode f)).map fun path =>
-        let isFile := km[f]? = some .file
+        let isFile := Tree.isFileK km[f]? = true
         (f, path, isFile, Thunk.mk fun _ => if isFile then v.fileLines f else none)
   have h1 : v.snapshotS H S W cid deps info next rd = tailS v W cid deps info next rd tops H S liveC := rfl
   let liveF : List (Tree.Inode × List String × Bool × Option (List (Nat × Bytes))) :=
@@ -443,7 +443,7 @@ theorem snapshotS_eq (v : FView) {H : Tree.Inode → Bool} {S : Tree.Inode → B
       let tm := firstMap t
       let km := kindMapT tops
       t.filterMap fun (f, _) => (pathOfM tm (t.length + 1) (.inode f)).map fun path =>
-        let isFile := km[f]? = some .file
+        let isFile := Tree.isFileK km[f]? = true
         (f, path, isFile, if isFile then v.fileLines f else none)
   have h2 : v.snapshotF W cid deps info next rd = tailF v W cid deps info next rd tops liveF := rfl
   have h3 : liveF = liveC.map LiveS.get := by

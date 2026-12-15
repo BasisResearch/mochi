@@ -90,7 +90,43 @@ else: raise SystemExit('unexpected command '+name)
             if success:
                 assert (work / 'published').read_bytes() != (seed / 'build/bin/mochi').read_bytes()
             print(f'{case}: PASS')
+    install_guards(Path(__file__).with_name('install-statements.sh'))
     print('deploy checks 7; mismatches 0')
+
+
+def install_guards(script):
+    """install-statements.sh must still refuse to install something stale.
+
+    A deploy that installs a binary or a script older than its own checkout is
+    silent unless something looks: deploy-from-mochi.sh copies the previous
+    deploy's .lake into the new checkout, so `[ -x $LF ]` was true for a COPIED
+    leanfacts and the stale one went out for two deploys while the statement
+    check was OOM-killed. The runtime behaviour is covered by
+    install_statements_test.sh; these are the four lines that must not quietly
+    go away, checked here because deploy_test is what a deploy change runs.
+    """
+    text = script.read_text()
+    wanted = [
+        # built every run, not only when the checkout has none
+        ('lake build leanfacts', 'leanfacts is built on every run'),
+        # Lake's own verdict that the binary matches these sources
+        ('lake build --no-build leanfacts', "Lake's freshness verdict is asked for"),
+        # what landed in $BIN is what was just built
+        ('cmp -s $LF $BIN/leanfacts', 'the installed leanfacts is compared'),
+        ('cmp -s $D/mochi-statement-check $BIN/mochi-statement-check',
+         'the installed mochi-statement-check is compared'),
+    ]
+    missing = [why for needle, why in wanted if needle not in text]
+    if missing:
+        for why in missing:
+            print(f'install-statements.sh: NOT checked any more -- {why}')
+        raise SystemExit(1)
+    # and the guard the bug came from: never make the build conditional again
+    if '[ -x $LF ] || (cd' in text:
+        print('install-statements.sh: leanfacts is built only when absent again; that is the '
+              'bug that installed a stale binary for two deploys')
+        raise SystemExit(1)
+    print('install-statements.sh guards: PASS (4 present, build is unconditional)')
 
 
 if __name__ == '__main__':

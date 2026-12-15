@@ -51,6 +51,7 @@ def lastLoc (ops : List Tree.Op) (f : Tree.Inode) : Option Tree.Loc :=
   ops.foldl (fun acc o => match o.raw with
     | .mk p n _ => if o.id == f then some (p, n) else acc
     | .mv g p n => if g == f then some (p, n) else acc
+    | .chmod g p n _ => if g == f then some (p, n) else acc
     | .rm _ => acc) none
 
 /-- The last known path of inode `f`, even if it is removed, conflicted or the

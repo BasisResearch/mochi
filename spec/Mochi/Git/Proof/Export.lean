@@ -88,7 +88,9 @@ variable (ch : Parent → List (Inode × Name)) (kind : Inode → Option Tree.Ki
 
 mutual
 def MatchN (i : Inode) : Node → Prop
-  | .file m x => kind i = some .file ∧ data i = some (m, x)
+  -- C27-R-modes: git's mode decides the kind, so a 100755 blob matches an `exe` inode and a
+  -- 120000 blob a `link`, with a plain file as before (`kindOfMode`)
+  | .file m x => kind i = some (kindOfMode m) ∧ data i = some (m, x)
   | .dir es => kind i = some .dir ∧ ch (.inode i) = topList (i + 1) es ∧ MatchEs (i + 1) es
 def MatchEs (next : Nat) : List (String × Node) → Prop
   | [] => True
@@ -106,7 +108,7 @@ theorem export_of_match : ∀ (k : Nat) (es : List (String × Node)) (p : Parent
         (topList next' es').mapM (fun (fn : Inode × Name) =>
           match kind fn.1 with
           | some .dir => (exportWith ch kind data k (.inode fn.1)).map fun es => (fn.2, Node.dir es)
-          | some .file => (data fn.1).map fun x => (fn.2, Node.file x.1 x.2)
+          | some .file | some .exe | some .link => (data fn.1).map fun x => (fn.2, Node.file x.1 x.2)
           | none => none) = some es' := by
       intro es'
       induction es' with
@@ -122,7 +124,11 @@ theorem export_of_match : ∀ (k : Nat) (es : List (String × Node)) (p : Parent
         cases c with
         | file m x =>
           simp only [MatchN] at hm'
-          simp [hm'.1.1, hm'.1.2]
+          rw [hm'.1.1]
+          -- every kind a git mode can mean is a file, so each branch is the same node
+          by_cases h1 : m == exeMode
+          · simp [kindOfMode, h1, hm'.1.2]
+          · by_cases h2 : m == symlinkMode <;> simp [kindOfMode, h1, h2, hm'.1.2]
         | dir es'' =>
           simp only [MatchN] at hm'
           simp only [Node.Sorted] at hs'
@@ -175,7 +181,7 @@ mutual
 theorem opsNode_parents : ∀ (p : Parent) (past : List OpId) (next : Nat) (n : String) (c : Node),
     ∀ x ∈ (opsNode p past next n c).1, ParentIn p next (next + c.count) x
   | p, past, next, n, .file m y => by
-    intro x hx; simp [opsNode] at hx; subst hx; exact ⟨p, n, .file, rfl, Or.inl rfl⟩
+    intro x hx; simp [opsNode] at hx; subst hx; exact ⟨p, n, kindOfMode m, rfl, Or.inl rfl⟩
   | p, past, next, n, .dir es => by
     intro x hx
     simp only [opsNode, List.mem_cons] at hx
@@ -360,7 +366,7 @@ theorem globN : ∀ (p : Parent) (past : List OpId) (next : Nat) (n : String) (c
     MatchN (fun q => O.filterMap (sel q)) (kindOf O) (fun f => List.lookup f D) next c
   | p, past, next, n, .file m y, hp, hO, hDs, hrel => by
     simp only [MatchN]
-    refine ⟨kindOf_mk hnd ⟨next, .mk p n .file, past⟩ (hO _ (by simp [opsNode])) _ _ _ rfl, ?_⟩
+    refine ⟨kindOf_mk hnd ⟨next, .mk p n (kindOfMode m), past⟩ (hO _ (by simp [opsNode])) _ _ _ rfl, ?_⟩
     exact lookup_mem hD (hDs _ (by simp [opsNode]))
   | p, past, next, n, .dir es, hp, hO, hDs, hrel => by
     have hc : (Node.dir es).count = 1 + Entries.count es := by simp [Node.count]

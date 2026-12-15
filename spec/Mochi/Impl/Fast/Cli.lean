@@ -59,6 +59,25 @@ def doSnapshot (st : FState) (W : Workspace) (on : Option ChangeId) (agent inten
     .append logFile (writeRecords Codec.bytes recs),
     say s!"change {cid}{if on.isNone then " landed" else " submitted"}\n"])
 
+/-- **A change that only sets modes** (C27-R-modes). Each entry is an inode, the place its
+author saw it at, and the kind it should have; the change lands on the head like any other.
+This is how a mode reaches the store without the snapshot having to carry one: `mogi import`
+reads git's modes and lands them here, and the mirror can land a CHANGED mode (including
+dropping a bit), which keepmodes could never do. With no entries it is a merge of the head
+with nothing, so it is never worth landing -- callers check first. -/
+def doChmods (st : FState) (ms : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind))
+    (agent intent : String) : Except String (FState × List Action) := do
+  let cid := st.nextChange
+  let edits : List CEdit := ms.zipIdx.map fun ((f, p, n, k), j) =>
+    .tree (st.nextId + j) (.chmod f p n k)
+  let o : CObj := ⟨cid, st.frontier, [], ⟨agent, intent⟩, edits, []⟩
+  let some (h, objs) := st.objs.putObj cobjC o | throw "hash collision"
+  let some s := ({ st with objs } : FState).submit o | throw "duplicate change id"
+  let some s := s.land cid | throw "cannot land"
+  let recs : List (Record Cli.Hash) := [.submit h, .land cid]
+  pure ({ s with log := st.log ++ recs }, [.append objFile (frame (cobjC.enc o)),
+    .append logFile (writeRecords Codec.bytes recs), say s!"change {cid} landed\n"])
+
 def doMergeHeads (st : FState) (agent intent : String) : Except String (FState × List Action) := do
   let cid := st.nextChange
   let o : CObj := ⟨cid, st.frontier, [], ⟨agent, intent⟩, [], []⟩

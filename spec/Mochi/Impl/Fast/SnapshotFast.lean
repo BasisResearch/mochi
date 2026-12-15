@@ -121,6 +121,7 @@ theorem kindMapT_get (ops : List Tree.Op) (f : Tree.Inode) : (kindMapT ops)[f]? 
         simp [this, hf, ih]
     | mv => simp [ih]
     | rm => simp [ih]
+    | chmod => simp [ih]
 
 /-- A proper prefix of `p` is `p.take k` for some `k < p.length`. -/
 theorem properPrefix_iff (q p : List String) :
@@ -205,7 +206,7 @@ def FView.snapshotF (v : FView) (W : Workspace) (cid : ChangeId) (deps : List Ch
     | some t =>
       let tm := firstMap t
       t.filterMap fun (f, _) => (pathOfM tm (t.length + 1) (.inode f)).map fun path =>
-        let isFile := km[f]? = some .file
+        let isFile := Tree.isFileK km[f]? = true
         (f, path, isFile, if isFile then v.fileLines f else none)
   let fileS := Std.HashSet.ofList ((live.filter (·.2.2.1)).map (·.2.1))
   let keep (e : Tree.Inode × List String × Bool × Option (List (Nat × Bytes))) : Bool :=

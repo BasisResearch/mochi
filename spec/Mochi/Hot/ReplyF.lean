@@ -255,6 +255,7 @@ theorem any_rm_eq (f : Nat) : ∀ os : List Tree.Op,
         rw [h1, h2]
     | mk p n k => simp only [List.any_cons, List.filterMap_cons, ih]; simp
     | mv g p n => simp only [List.any_cons, List.filterMap_cons, ih]; simp
+    | chmod g p n k => simp only [List.any_cons, List.filterMap_cons, ih]; simp
 
 theorem removesB_eq_rm (c : Change R) (f : Nat) : removesB c f = (rmInodes c).contains f :=
   any_rm_eq f (c.opsAt treePath)

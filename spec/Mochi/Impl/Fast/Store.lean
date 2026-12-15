@@ -291,7 +291,8 @@ def idsOf (o : CObj) : List Nat :=
     | .tree i r => [i] ++ (match r with
       | .mk p _ _ => match p with | .inode d => [d] | .root => []
       | .mv f p _ => f :: (match p with | .inode d => [d] | .root => [])
-      | .rm f => [f])
+      | .rm f => [f]
+      | .chmod f p _ _ => f :: (match p with | .inode d => [d] | .root => []))
     | .line _ _ i _ => [i]
 
 /-- Submit a compact change: register its ancestors, its line ops, and its

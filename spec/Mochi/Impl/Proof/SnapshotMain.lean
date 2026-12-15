@@ -100,8 +100,8 @@ end
 /-! ## Live entries of the view's tree -/
 
 def liveE (v : View) (f : Tree.Inode) (path : List String) : LiveE :=
-  (f, path, decide (Tree.kindOf (sTops v) f = some .file),
-    if Tree.kindOf (sTops v) f = some .file then fileLines v f else none)
+  (f, path, decide (Tree.isFileK (Tree.kindOf (sTops v) f) = true),
+    if Tree.isFileK (Tree.kindOf (sTops v) f) = true then fileLines v f else none)
 
 theorem flatten_parts {s : TSnap} {t : TL} (h : TreeK.flatten s = some t) :
     rootedAll t = true ∧ distinctPlaces t = true := by
@@ -901,7 +901,7 @@ theorem liveFiles_keys_nodup {ops : List Tree.Op} {t : TL} (hn : (t.map (·.1)).
   · cases h
 
 theorem mem_liveFiles {ops : List Tree.Op} {t : TL} {x : Tree.Inode × List String} :
-    x ∈ liveFiles ops t ↔ ∃ l, (x.1, l) ∈ t ∧ Tree.kindOf ops x.1 = some .file ∧
+    x ∈ liveFiles ops t ↔ ∃ l, (x.1, l) ∈ t ∧ Tree.isFileK (Tree.kindOf ops x.1) = true ∧
       pathOf t (t.length + 1) (.inode x.1) = some x.2 := by
   simp only [liveFiles, List.mem_filterMap]
   constructor
@@ -914,7 +914,7 @@ theorem mem_liveFiles {ops : List Tree.Op} {t : TL} {x : Tree.Inode × List Stri
     · cases hx
   · rintro ⟨l, hf, hk, hps⟩
     refine ⟨(x.1, l), hf, ?_⟩
-    show (if Tree.kindOf ops x.1 = some .file then
+    show (if Tree.isFileK (Tree.kindOf ops x.1) = true then
       Option.map (fun y => (x.1, y)) (pathOf t (t.length + 1) (.inode x.1)) else none) = some x
     rw [ite_eq_left hk, hps]; rfl
 
@@ -976,11 +976,11 @@ theorem snapshot_correct_of (hd : DiffCorrect) {v : View} {next : Nat} (hv : v.O
   let ops' := sTops v ++ (R ++ MX.map (·.2))
   let LF := liveFiles ops' t'
   have hF1 : ∀ x ∈ LF, (∃ l, (x.1, l, x.2) ∈ keptEnts v W ++ madeEnts MX) ∧
-      Tree.kindOf ops' x.1 = some .file := by
+      Tree.isFileK (Tree.kindOf ops' x.1) = true := by
     intro x hx
     obtain ⟨_, _, hk, hps⟩ := mem_liveFiles.1 hx
     exact ⟨hpath hps, hk⟩
-  have hF2 : ∀ f l ps, (f, l, ps) ∈ keptEnts v W ++ madeEnts MX → Tree.kindOf ops' f = some .file →
+  have hF2 : ∀ f l ps, (f, l, ps) ∈ keptEnts v W ++ madeEnts MX → Tree.isFileK (Tree.kindOf ops' f) = true →
       (f, ps) ∈ LF := by
     intro f l ps hm hk
     have hl : t'.lookup f = some l := by rw [hlk]; exact hA.lookup_iff.2 ⟨ps, hm⟩
@@ -992,7 +992,7 @@ theorem snapshot_correct_of (hd : DiffCorrect) {v : View} {next : Nat} (hv : v.O
     exact mem_liveFiles.2 ⟨l, hmt, hk, hps'⟩
   -- file contents
   have hL := L_nodup hv hT hP2 hP3
-  have hC : ∀ f l ps, (f, l, ps) ∈ keptEnts v W ++ madeEnts MX → Tree.kindOf ops' f = some .file →
+  have hC : ∀ f l ps, (f, l, ps) ∈ keptEnts v W ++ madeEnts MX → Tree.isFileK (Tree.kindOf ops' f) = true →
       ∃ bytes, W.lookup ps = some bytes ∧ ∃ ls,
         fileLines (applyEdits v (sB3 v W next).edits (sB3 v W next).texts) f = some ls ∧
         ls.map (·.2) = splitLines bytes := by
@@ -1083,7 +1083,7 @@ theorem snapshot_correct_of (hd : DiffCorrect) {v : View} {next : Nat} (hv : v.O
       have hlx : W.lookup x.1 = some x.2 := lookup_of_mem hW.1 hx
       have hxw : x.1 ∈ W.map (·.1) := List.mem_map_of_mem hx
       -- the path is kept as a file, or made
-      have hent : ∃ f l, (f, l, x.1) ∈ keptEnts v W ++ madeEnts MX ∧ Tree.kindOf ops' f = some .file := by
+      have hent : ∃ f l, (f, l, x.1) ∈ keptEnts v W ++ madeEnts MX ∧ Tree.isFileK (Tree.kindOf ops' f) = true := by
         by_cases hk : ∃ e ∈ sKept v W, e.2.1 = x.1
         · obtain ⟨e, he, hee⟩ := hk
           obtain ⟨_, _, _, _, _, _, _, hle⟩ := kept_info he

@@ -204,7 +204,8 @@ def checkoutV (now : Nat) (json : Bool) (ws : String) (side : Nat → List (Chan
   let conflicted := (files.filter fun (f, _) => (v.lines f).isNone || (treeConflicts tops).contains f).map (·.2)
   [.mkdir (dir ++ "/.mochi"), safeWrite (dir ++ "/" ++ createdMark) [],
    safeWrite (startFile dir) (createdMark ++ "\n").toUTF8.toList] ++ files.flatMap (fileActsV side v dir) ++
-    [safeWrite (baseFile dir) marker.render.toUTF8.toList, safeWrite (readsFile dir) []] ++
+    [safeWrite (baseFile dir) marker.render.toUTF8.toList, safeWrite (readsFile dir) [],
+     safeWrite (modesFile dir) (modesText tops files)] ++
     checkoutOut json ws dir marker files.length conflicted ++
     [event now "workspace_new" [("workspace", .str ws), ("base", marker.toJ)], .exit exitOk]
 
@@ -237,7 +238,8 @@ def checkoutVF (now : Nat) (json : Bool) (ws : String) (side : Nat → List (Cha
   let conflicted := (files.filter fun (f, _) => (v.lines f).isNone || tc.contains f).map (·.2)
   [.mkdir (dir ++ "/.mochi"), safeWrite (dir ++ "/" ++ createdMark) [],
    safeWrite (startFile dir) (createdMark ++ "\n").toUTF8.toList] ++ files.flatMap (fileActsV side v dir) ++
-    [safeWrite (baseFile dir) marker.render.toUTF8.toList, safeWrite (readsFile dir) []] ++
+    [safeWrite (baseFile dir) marker.render.toUTF8.toList, safeWrite (readsFile dir) [],
+     safeWrite (modesFile dir) (modesText tops files)] ++
     checkoutOut json ws dir marker files.length conflicted ++
     [event now "workspace_new" [("workspace", .str ws), ("base", marker.toJ)], .exit exitOk]
 
@@ -245,6 +247,27 @@ def checkoutVF (now : Nat) (json : Bool) (ws : String) (side : Nat → List (Cha
 
 theorem checkoutV_eq (st : FState) (v : FView) (now : Nat) (j : Bool) (ws dir : String) (b : Base) :
     checkoutV now j ws (sides st) (ReadView.of v) dir b = checkoutActs now j ws st v dir b := rfl
+
+/-- `checkoutV` over a `Marker`, so a read-only view can be answered from the
+reader too (C31-G7-head-view). -/
+def checkoutVMark (now : Nat) (json : Bool) (ws : String) (side : Nat → List (ChangeId × Bytes))
+    (v : ReadView) (dir : String) (m : Marker) : List Action :=
+  let tops := v.tree
+  let t := lenientTree tops
+  let files := (liveFiles tops t).filter fun (_, p) => !p.contains ".mochi"
+  let conflicted := (files.filter fun (f, _) => (v.lines f).isNone || (treeConflicts tops).contains f).map (·.2)
+  [.mkdir (dir ++ "/.mochi"), safeWrite (dir ++ "/" ++ createdMark) [],
+   safeWrite (startFile dir) (createdMark ++ "\n").toUTF8.toList] ++ files.flatMap (fileActsV side v dir) ++
+    [safeWrite (baseFile dir) m.render.toUTF8.toList, safeWrite (readsFile dir) [],
+     safeWrite (modesFile dir) (modesText tops files)] ++
+    checkoutOutMark json ws dir m files.length conflicted ++
+    [event now "workspace_new" [("workspace", .str ws), ("base", m.toJ)], .exit exitOk]
+
+/-- **It is `checkoutMark` on the state the reader agrees with**, as `checkoutV_eq`
+is for `checkoutActs`. -/
+theorem checkoutVMark_eq (st : FState) (v : FView) (now : Nat) (j : Bool) (ws dir : String)
+    (m : Marker) :
+    checkoutVMark now j ws (sides st) (ReadView.of v) dir m = checkoutMark now j ws st v dir m := rfl
 
 theorem viewFilesV_eq (v : FView) : viewFilesV (ReadView.of v) = viewFiles v := rfl
 
@@ -838,6 +861,16 @@ def planWsF (prov : Bool) (rows : Option (List (ChangeId × List Flag))) (now : 
   match req with
   | .agent (.wsRm n j) inp => actionsPlan (runAOnRest (.wsRm n j)
       { inp.toInput with now := now } (Thunk.pure []) (Thunk.pure []) default)
+  | .agent (.wsView n j) inp =>
+      -- C31-G7-head-view: answered from the reader on a single head, as
+      -- `.wsNew n none j` is. With several heads it falls through to the reload
+      -- path, exactly as that one does -- a mapped merged view is its own piece.
+      match readFrontier R with
+      | [f] => actionsPlan (
+          if !validWsName n then failA j s!"invalid workspace name {n}" else
+          if !inp.toInput.files.isEmpty || !inp.toInput.base.isEmpty then failA j s!"workspace {n} already exists" else
+          checkoutVMark now j n (readSides R) (readView R f) (wsDir n) (viewMarker [f]))
+      | _ => reloadPlan prov rows now req S
   | .agent (.wsNew n (some i) j) inp => actionsPlan (
       if !validWsName n then failA j s!"invalid workspace name {n}" else
       if !inp.toInput.files.isEmpty || !inp.toInput.base.isEmpty then failA j s!"workspace {n} already exists" else
@@ -897,6 +930,23 @@ theorem ws_part : PartSound2 isWs needWs planWsF := by
     case wsRm n j =>
       rw [daemon_rest prov rows now _ inp o l st (.inr hon0)]
       rfl
+    -- C31-G7-head-view: the view goes through the reload path for now, which is
+    -- correct (`reloadPlan_eq`) if not yet the fast one; a mapped view is its own
+    -- follow-up.
+    case wsView n j =>
+      cases hf : st.frontier with
+      | nil =>
+        simp only [planWsF, readFrontier_eq hR, hf]
+        exact reloadPlan_eq hl prov rows now _ F
+      | cons f fs =>
+        cases fs with
+        | nil =>
+          rw [daemon_rest prov rows now _ inp o l st (.inr hon0)]
+          simp only [planWsF, readFrontier_eq hR, hf, hs, hv, checkoutVMark_eq,
+            restActions, runAOnRest, runAOn, ACmd.json, headView, hf]
+        | cons g gs =>
+          simp only [planWsF, readFrontier_eq hR, hf]
+          exact reloadPlan_eq hl prov rows now _ F
     case wsNew n b j =>
       cases b with
       | some i =>

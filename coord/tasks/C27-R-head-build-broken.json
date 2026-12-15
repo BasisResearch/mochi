@@ -1,0 +1,16 @@
+[
+ {
+  "id": "C27-R-head-build-broken",
+  "group": "C27",
+  "owner": "codex-s4p3",
+  "state": "done",
+  "title": "Restore all-module and native head builds in the four-way resolution",
+  "crit": true,
+  "ord": 0,
+  "detail": "Resolve the four conflicting runtime/regression files from fresh1607 while retaining both footprint optimizations and ACmd.wsView journal arms. All main core modules, including mode bridge repairs and P6 refresh memo, preserved verbatim. The existing reference functions, theorem statements and Spec definitions remain unchanged.",
+  "mode_bridge_fix": "Both new marker generalizations omitted1591 modesmetadata: Cli.checkoutMark and Foot.checkoutVMark now include exactlytheexistingcheckoutActs/checkoutV modewrite. checkoutMark_ofBase andcheckoutVMark_eq remainVERBATIMrflstatements. checkoutActs/checkoutV/SpecdefinitionsUNCHANGED. CleanCliandExitsKnownalreadycompile; rerunningwhole namespace/native withbothhelpersaligned. CachedCheckoutSaved.checkoutItemsRows also missedthesame1591 modewrite; addmodesforcanonicalrowinode/pathpairs fromactualreader treeops. ExistingcheckoutItemsRows_flat/canonical/Saved_eq statementsremainunchanged, proofaddsList.map_id_fun only. Searchofallmanualcheckoutcopiesfindsnoothermissingmodewrites; landing-onlybaseupdatesdeliberatelyretainoriginalactions.",
+  "final_head1607": "Freshhead1607alreadycontainsall3modebridgerepairs: preserveCli/Reads/CheckoutSavedVERBATIMandP6RefreshCachedmemo. FinalmergeonlyRootMochid(testimports+Thunkkeys/rowrefs+P5cache+wsViewjournalarms),holdertestandfuzzverbatimfiles. EveryMochimoduleANDSpecsourcebyteidenticaltohead1607baseline. Reusingprior1696gatesasevidenceonly; finalcurrentheadallnamespace/native/13runtime/statementmeaning/standardaxiom/text/TCB/fuzzgatesrunningins4p0-fourway-land-175828.",
+  "evidence": "coord/C27-R-fourway-resolve-1607.json: all-module/native/default1707jobs PASS incl ExitsKnown;13runtime+focused PASS;10297theorem statements/173Specdefs unchanged and exact meanings;145standardaxiom reports; text0;TCB; mandatoryfuzz10PASS/1documentedexpected/0failed. This atomic resolution publishes the gated merge and this completion record.",
+  "next": "Immediate workspace status after resolve, then confirm no open F items. Resume full Cove pair only after fleet unblocked."
+ }
+]

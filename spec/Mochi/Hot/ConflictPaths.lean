@@ -16,6 +16,7 @@ def lastLocStep (m : Std.HashMap Tree.Inode Tree.Loc) (o : Tree.Op) :
   match o.raw with
   | .mk p n _ => m.insert o.id (p, n)
   | .mv f p n => m.insert f (p, n)
+  | .chmod f p n _ => m.insert f (p, n)
   | .rm _ => m
 
 /-- One historical location scan for all names in a report. -/
@@ -26,6 +27,7 @@ theorem lastLocStep_get (m : Std.HashMap Tree.Inode Tree.Loc) (o : Tree.Op) (f :
     (lastLocStep m o)[f]? = (match o.raw with
       | .mk p n _ => if o.id == f then some (p, n) else m[f]?
       | .mv g p n => if g == f then some (p, n) else m[f]?
+      | .chmod g p n _ => if g == f then some (p, n) else m[f]?
       | .rm _ => m[f]?) := by
   cases ho : o.raw <;> simp only [lastLocStep, ho, Std.HashMap.getElem?_insert]
   all_goals simp only [beq_iff_eq]; split <;> rename_i h <;> simp_all
@@ -34,6 +36,7 @@ theorem lastLoc_fold_get (ops : List Tree.Op) (m : Std.HashMap Tree.Inode Tree.L
     (ops.foldl lastLocStep m)[f]? = ops.foldl (fun acc o => match o.raw with
       | .mk p n _ => if o.id == f then some (p, n) else acc
       | .mv g p n => if g == f then some (p, n) else acc
+      | .chmod g p n _ => if g == f then some (p, n) else acc
       | .rm _ => acc) m[f]? := by
   induction ops generalizing m with
   | nil => rfl

@@ -81,4 +81,35 @@ grep -q "not current for its sources" "$T/stale/out" \
   || fail "stale: it failed but did not say why: $(tail -3 "$T/stale/out")"
 if [ -e "$T/stale/bin/leanfacts" ]; then fail "stale: it installed the binary anyway"; fi
 
-echo "install-statements.sh refuses a stale leanfacts: ok (fresh installs, stale refused with a reason)"
+# 3. The script half: an install that silently does not replace
+#    $BIN/mochi-statement-check must be caught, for the same reason as the
+#    binary. The fake `install` below passes everything through except that one
+#    destination, which it leaves alone.
+setup script 0
+mkdir -p "$T/script/bin"
+printf 'OLD SCRIPT\n' > "$T/script/bin/mochi-statement-check"
+chmod +x "$T/script/bin/mochi-statement-check"
+cat > "$T/script/fake/install" <<'SH'
+#!/bin/sh
+for a in "$@"; do
+  case $a in *mochi-statement-check.new) exit 0 ;; esac
+done
+exec /run/current-system/sw/bin/install "$@"
+SH
+chmod +x "$T/script/fake/install"
+cat > "$T/script/fake/mv" <<'SH'
+#!/bin/sh
+for a in "$@"; do
+  case $a in *mochi-statement-check) exit 0 ;; esac
+done
+exec /run/current-system/sw/bin/mv "$@"
+SH
+chmod +x "$T/script/fake/mv"
+run script
+[ "$rc" != 0 ] || fail "script: exited 0 with a stale mochi-statement-check installed"
+grep -q "is not the script in" "$T/script/out" \
+  || fail "script: it failed but not about the script: $(tail -3 "$T/script/out")"
+grep -q "OLD SCRIPT" "$T/script/bin/mochi-statement-check" \
+  || fail "script: the fixture did not actually keep the stale script"
+
+echo "install-statements.sh refuses a stale install: ok (fresh installs; a stale leanfacts and a stale mochi-statement-check are each refused with a reason)"

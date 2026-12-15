@@ -68,11 +68,12 @@ def acmdM : MDec C.acmd ACmd id where
       let (b, j) ← BCodec.bool.dec arr j; pure (.release o ws b, j)
     | 8 => do let (ws, j) ← BCodec.string.dec arr j; let (b, j) ← BCodec.bool.dec arr j; pure (.refresh ws b, j)
     | 9 => do let (ws, j) ← BCodec.string.dec arr j; let (b, j) ← BCodec.bool.dec arr j; pure (.status ws b, j)
+    | 10 => do let (n, j) ← BCodec.string.dec arr j; let (b, j) ← BCodec.bool.dec arr j; pure (.wsView n b, j)
     | _ => none
   ok arr r h := by
     refine map_bind_agree (BCodec.nat.dec_at h) fun t r1 hr1 => ?_
     have fin := fun (a : ACmd) r (hr : r <:+ arr.toList) => finA (arr := arr) id a hr
-    rcases t with _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | t
+    rcases t with _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | t
     · exact mbind (G := id) (idM _ hr1) fun n r2 hr2 => mbind (G := id) (idM (BCodec.option BCodec.nat) hr2)
         fun x r3 hr3 => mbind (G := id) (idM BCodec.bool hr3) fun b r4 hr4 => fin (.wsNew n x b) r4 hr4
     · exact mbind (G := id) (idM _ hr1) fun n r2 hr2 => mbind (G := id) (idM BCodec.bool hr2)
@@ -98,6 +99,9 @@ def acmdM : MDec C.acmd ACmd id where
         mbind (G := id) (idM BCodec.bool hr2) fun b r3 hr3 => fin (.refresh ws b) r3 hr3
     · exact mbind (G := id) (idM BCodec.string hr1) fun ws r2 hr2 =>
         mbind (G := id) (idM BCodec.bool hr2) fun b r3 hr3 => fin (.status ws b) r3 hr3
+    -- C31-G7-head-view, tag 10
+    · exact mbind (G := id) (idM _ hr1) fun n r2 hr2 => mbind (G := id) (idM BCodec.bool hr2)
+        fun b r3 hr3 => fin (.wsView n b) r3 hr3
     · exact Agree.none
 
 /-- `C.query` in place. -/

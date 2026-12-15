@@ -29,6 +29,9 @@ structure BaseFiles where
   files : List (Tree.Inode × List String × Option Bytes)
   sides : Tree.Inode → List (ChangeId × Bytes)
   conflicted : List (List String)
+  /-- The `.mochi/modes` the checkout writes for the shell (C27-R-modes): the base carries it
+  because a checkout from a checkpoint has no tree ops to compute it from. -/
+  modes : Bytes
 
 /-- What a loaded store supplies, which is what `checkoutActs` and `statusActs` read today. -/
 def baseFilesOf (st : FState) (v : FView) : BaseFiles :=
@@ -38,7 +41,8 @@ def baseFilesOf (st : FState) (v : FView) : BaseFiles :=
   { files := fs.map fun x => (x.1, x.2, (v.fileLines x.1).map fun ls => joinLines (ls.map (·.2)))
     sides := fun f => sides st f
     conflicted := (fs.filter fun (f, _) =>
-      (v.fileLines f).isNone || (treeConflicts tops).contains f).map (·.2) }
+      (v.fileLines f).isNone || (treeConflicts tops).contains f).map (·.2)
+    modes := modesText tops fs }
 
 /-- `fileActs` from the base's content: the file's bytes, or a conflicted file's first side
 with every side beside it. The bytes travel in the triple rather than being looked up by
@@ -61,7 +65,8 @@ def checkoutActsOn (now : Nat) (json : Bool) (ws : String) (B : BaseFiles) (dir 
   [.mkdir (dir ++ "/.mochi"), safeWrite (dir ++ "/" ++ createdMark) [],
    safeWrite (startFile dir) (createdMark ++ "\n").toUTF8.toList] ++
     B.files.flatMap (fileActsOn B dir) ++
-    [safeWrite (baseFile dir) marker.render.toUTF8.toList, safeWrite (readsFile dir) []] ++
+    [safeWrite (baseFile dir) marker.render.toUTF8.toList, safeWrite (readsFile dir) [],
+     safeWrite (modesFile dir) B.modes] ++
     checkoutOut json ws dir marker B.files.length B.conflicted ++
     [event now "workspace_new" [("workspace", .str ws), ("base", marker.toJ)], .exit exitOk]
 
@@ -154,17 +159,21 @@ theorem checkoutActsOn_eq_of (now : Nat) (json : Bool) (ws : String) (st : FStat
         (lenientTree (v.get treePath).treeOps.toList)).filter
           fun (_, p) => !p.contains ".mochi").filter fun (f, _) =>
             (v.fileLines f).isNone
-              || (treeConflicts (v.get treePath).treeOps.toList).contains f).map (·.2)) :
+              || (treeConflicts (v.get treePath).treeOps.toList).contains f).map (·.2))
+    (hm : B.modes = modesText (v.get treePath).treeOps.toList
+      ((liveFiles (v.get treePath).treeOps.toList
+        (lenientTree (v.get treePath).treeOps.toList)).filter
+          fun (_, p) => !p.contains ".mochi")) :
     checkoutActsOn now json ws B dir marker = checkoutActs now json ws st v dir marker := by
   unfold checkoutActsOn checkoutActs
-  rw [hf, hc, List.length_map, flatMap_triples B st v dir hs]
+  rw [hf, hc, hm, List.length_map, flatMap_triples B st v dir hs]
 
 theorem checkoutActsOn_eq (now : Nat) (json : Bool) (ws : String) (st : FState) (v : FView)
     (dir : String) (marker : Base) :
     checkoutActsOn now json ws (baseFilesOf st v) dir marker
       = checkoutActs now json ws st v dir marker :=
   checkoutActsOn_eq_of now json ws st v dir marker (baseFilesOf st v)
-    (fun _ => rfl) rfl rfl
+    (fun _ => rfl) rfl rfl rfl
 
 /-- The workspace a checkout of this base wrote is the one `status` compares against. -/
 theorem baseWorkspace_eq (st : FState) (v : FView) :

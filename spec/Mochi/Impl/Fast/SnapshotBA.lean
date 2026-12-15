@@ -76,7 +76,7 @@ def liveOf {Î± : Type} (_v : FView) (tops : List Tree.Op) (lines : Tree.Inode â†
   | some t =>
     let tm := firstMap t
     t.filterMap fun (f, _) => (pathOfM tm (t.length + 1) (.inode f)).map fun path =>
-      let isFile := km[f]? = some .file
+      let isFile := Tree.isFileK km[f]? = true
       (f, path, isFile, if isFile then lines f else none)
 
 theorem snapshotB_core (v : FView) (W : WorkspaceB) (cid : ChangeId) (deps : List ChangeId) (info : Meta)

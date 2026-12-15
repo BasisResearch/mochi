@@ -27,7 +27,7 @@ abbrev LiveE := Tree.Inode × List String × Bool × Option (List (Nat × Bytes)
 
 def sLiveOf (t : List (Tree.Inode × Tree.Loc)) : List LiveE :=
   t.filterMap fun (f, _) => (pathOf t (t.length + 1) (.inode f)).map fun path =>
-    let isFile := Tree.kindOf (sTops v) f = some .file
+    let isFile := Tree.isFileK (Tree.kindOf (sTops v) f) = true
     (f, path, isFile, if isFile then fileLines v f else none)
 
 def sLive : List LiveE :=

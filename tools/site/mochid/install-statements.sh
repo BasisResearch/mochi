@@ -33,6 +33,12 @@ install -d $BIN
 install -m 755 $LF $BIN/leanfacts.new && mv $BIN/leanfacts.new $BIN/leanfacts
 cmp -s $LF $BIN/leanfacts || { echo "install-statements.sh: $BIN/leanfacts is not the binary just built" >&2; exit 1; }
 install -m 755 $D/mochi-statement-check $BIN/mochi-statement-check.new && mv $BIN/mochi-statement-check.new $BIN/mochi-statement-check
+# Every file this installs is compared with what the deployed head holds, for the
+# reason the leanfacts check above exists: a deploy that installs something older
+# than its own checkout is the failure that cost two deploys and three OOM kills,
+# and it is silent unless something looks.
+cmp -s $D/mochi-statement-check $BIN/mochi-statement-check || {
+  echo "install-statements.sh: $BIN/mochi-statement-check is not the script in $D" >&2; exit 1; }
 # the toolchain spec/ builds with, readable by mochi (the check builds spec/ as mochi)
 tc=$(sed 's#/#--#; s#:#---#' $SRC/spec/lean-toolchain)
 if [ ! -d /opt/mochi-lean/$tc ]; then

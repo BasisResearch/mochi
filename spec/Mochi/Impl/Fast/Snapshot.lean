@@ -67,7 +67,7 @@ def FView.snapshot (v : FView) (W : Workspace) (cid : ChangeId) (deps : List Cha
     match TreeK.flatten ⟨tops⟩ with
     | none => []
     | some t => t.filterMap fun (f, _) => (pathOf t (t.length + 1) (.inode f)).map fun path =>
-        let isFile := Tree.kindOf tops f = some .file
+        let isFile := Tree.isFileK (Tree.kindOf tops f) = true
         (f, path, isFile, if isFile then v.fileLines f else none)
   let keep (e : Tree.Inode × List String × Bool × Option (List (Nat × Bytes))) : Bool :=
     wanted.contains (e.2.1, e.2.2.1) && (!e.2.2.1 || e.2.2.2.isSome) &&

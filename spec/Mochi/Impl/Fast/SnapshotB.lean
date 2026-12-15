@@ -86,7 +86,7 @@ def FView.snapshotB (v : FView) (W : WorkspaceB) (cid : ChangeId) (deps : List C
     | some t =>
       let tm := firstMap t
       t.filterMap fun (f, _) => (pathOfM tm (t.length + 1) (.inode f)).map fun path =>
-        let isFile := km[f]? = some .file
+        let isFile := Tree.isFileK km[f]? = true
         (f, path, isFile, if isFile then v.fileLines f else none)
   let fileS := Std.HashSet.ofList ((live.filter (·.2.2.1)).map (·.2.1))
   let keep (e : Tree.Inode × List String × Bool × Option (List (Nat × Bytes))) : Bool :=

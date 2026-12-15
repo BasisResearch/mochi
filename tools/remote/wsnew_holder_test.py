@@ -59,8 +59,11 @@ def daemon(store, mode):
             if mode == "socket" else
             [D, "serve", "--no-children", "--port", str(port),
              "--mapped" if mode == "mapped" else "--no-mapped"])
+    # Keep the current --mapped spelling; the daemon's opt-in policy also
+    # accepts MOCHID_FOOTPRINT=1. Verify the actual footprint route below.
+    mode_env = dict(ENV, MOCHID_FOOTPRINT="1") if mode == "mapped" else ENV
     with tempfile.TemporaryFile() as log:
-        p = subprocess.Popen(args, cwd=store, env=ENV, stdout=log, stderr=log,
+        p = subprocess.Popen(args, cwd=store, env=mode_env, stdout=log, stderr=log,
                              start_new_session=True)
         try:
             for _ in range(500):
@@ -71,6 +74,9 @@ def daemon(store, mode):
                 time.sleep(.02)
             else:
                 raise AssertionError(f"{mode} did not become ready")
+            if mode == "mapped":
+                log.seek(0)
+                assert b"footprint metadata" in log.read(), "mapped test used loaded mode"
             yield f"http://127.0.0.1:{port}"
         finally:
             if p.poll() is None:
@@ -134,7 +140,16 @@ def remote(top, mode):
     with daemon(store, mode) as url:
         rem = ("--remote", url)
         refused(clients[5], store, "live", *rem)
-        ok(clients[1], "workspace", "rm", "live", *rem)
+        # The same private physical store was deliberately restarted on another port.
+        # An alias override does not waive the new unverified-base deletion guard.
+        adopted = clients[1] / "ws/live/a.txt"
+        assert adopted.read_bytes() == b"base\n\x00\xff\n"
+        before = contents(store)
+        r = run(clients[1], "workspace", "rm", "live", "--project-override", *rem)
+        assert r.returncode == 1 and b"unverified base" in r.stderr, (r.stdout, r.stderr)
+        assert contents(store) == before and adopted.read_bytes() == b"base\n\x00\xff\n"
+        ok(clients[1], "workspace", "rm", "live", "--project-override",
+           "--discard-unlanded", *rem)
         ok(clients[5], "workspace", "new", "live", "--base", "1", *rem)
         assert own.read_bytes() == own_before
         # A malformed registry cannot be interpreted as an empty one.

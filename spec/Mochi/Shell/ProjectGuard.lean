@@ -28,14 +28,22 @@ def readMark (dir : String) : IO Mochi.Impl.Agent.ProjectGuard.Mark := do
     else return none
   return ⟨← rd projectFile, ← rd "remote"⟩
 
-/-- **The check, before any planning.** `none` means carry on. Reads are never refused:
-inspecting another project is harmless, and `workspace status --remote` is how this bug
-was diagnosed in the first place. `workspace new` is not refused either -- its workspace
-does not exist yet, so there is nothing recorded and `mismatch` is false. -/
+/-- **The check, before any planning.** `none` means carry on.
+
+**Reads are refused too** (corrected 2026-12-15). The first version exempted them, on the
+grounds that inspecting another project is harmless. It is not: `mochi workspace status
+<a cove workspace> --remote <mochi>` printed a confident diff of one project's tree
+against the other's main -- every path of the workspace as `D`, as though the user had
+deleted them -- with no refusal. A wrong diff that looks right is how someone is talked
+into the wrong land, so the read is the first thing that has to refuse, not the last.
+`--project-override` still gets past it for the one-project-two-URLs case.
+
+`conflicts` and `obligations` are unaffected: they name no workspace, so `wsDirOf` gives
+`none` and there is nothing to compare. `workspace new` is not refused either -- its
+workspace does not exist yet, so nothing is recorded and `mismatch` is false. -/
 def check (cmd : ACmd) (url : String) (targetProject : Option String)
     (override : Bool := false) : IO (Option (List Action)) := do
   if override then return none
-  if cmd.isRead then return none
   match wsDirOf cmd with
   | none => return none
   | some d =>
@@ -44,5 +52,17 @@ def check (cmd : ACmd) (url : String) (targetProject : Option String)
     if Mochi.Impl.Agent.ProjectGuard.mismatch m a then
       return some (Mochi.Impl.Agent.ProjectGuard.refusal cmd.json d m a)
     else return none
+
+/-- The same check for a path that has a workspace directory but no `ACmd`: `mochi diff`
+fetches the base checkout itself and never reaches `remoteAgent`, so it needs its own
+call. Returns the refusal actions, or `none` to carry on. -/
+def checkDir (dir : String) (json : Bool) (url : String) (targetProject : Option String)
+    (override : Bool := false) : IO (Option (List Action)) := do
+  if override then return none
+  let m ← readMark dir
+  let a : Mochi.Impl.Agent.ProjectGuard.Aim := ⟨targetProject, some url⟩
+  if Mochi.Impl.Agent.ProjectGuard.mismatch m a then
+    return some (Mochi.Impl.Agent.ProjectGuard.refusal json dir m a)
+  else return none
 
 end Mochi.Shell.ProjectGuard

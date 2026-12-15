@@ -20,6 +20,8 @@ def placeOp (o : Tree.Op) : Option (Tree.Inode × Tree.Loc) :=
   | .mk par nm _ => some (o.id, (par, nm))
   | .mv f par nm => some (f, (par, nm))
   | .rm _ => none
+  -- a mode change carries the place it saw, so it places its inode like a move
+  | .chmod f par nm _ => some (f, (par, nm))
 
 /-- Every path a parent was ever given: the root's is `[]`; an inode's, each place an op put it,
 under each path its parent was ever given (`fuel` bounds a cycle of moves). -/
@@ -32,7 +34,8 @@ def everPaths (ops : List Tree.Op) : Nat → Tree.Parent → List (List String)
 
 /-- The file inodes with every path each was ever given. -/
 def filesEver (ops : List Tree.Op) : List (Nat × List String) :=
-  ((ops.filterMap fun o => match o.raw with | .mk _ _ .file => some o.id | _ => none)).flatMap
+  ((ops.filterMap fun o => match o.raw with
+    | .mk _ _ k => if k.isFile then some o.id else none | _ => none)).flatMap
     fun f => (everPaths ops (ops.length + 1) (.inode f)).map (f, ·)
 
 /-- **A path's full history**: the landed changes that wrote a file that was ever given a path at
@@ -184,19 +187,27 @@ end Mochi.Forge.Views
 namespace Mochi.Forge.Views
 open Mochi.Impl Mochi.Impl.TreeK Mochi.Forge.Repo Mochi.Tree
 
-theorem kindOf_mk {ops : List Tree.Op} {f : Tree.Inode} (h : Tree.kindOf ops f = some .file) :
-    f ∈ ops.filterMap fun o => match o.raw with | .mk _ _ .file => some o.id | _ => none := by
-  unfold Tree.kindOf at h
-  obtain ⟨o, ho, hs⟩ := List.exists_of_findSome?_eq_some h
-  rw [List.mem_filterMap]
-  refine ⟨o, ho, ?_⟩
-  split at hs
-  · rename_i p n k hr
+theorem kindOf_mk {ops : List Tree.Op} {f : Tree.Inode} (h : Tree.isFileK (Tree.kindOf ops f) = true) :
+    f ∈ ops.filterMap fun o => match o.raw with
+      | .mk _ _ k => if k.isFile then some o.id else none | _ => none := by
+  cases hko : Tree.kindOf ops f with
+  | none => rw [hko] at h; cases h
+  | some k0 =>
+    rw [hko] at h
+    unfold Tree.kindOf at hko
+    obtain ⟨o, ho, hs⟩ := List.exists_of_findSome?_eq_some hko
+    rw [List.mem_filterMap]
+    refine ⟨o, ho, ?_⟩
     split at hs
-    · rename_i hid
-      cases hs; rw [hr, hid]
+    · rename_i p n k hr
+      split at hs
+      · rename_i hid
+        cases hs
+        rw [hr, hid]
+        simp only [Tree.isFileK] at h
+        simp [h]
+      · cases hs
     · cases hs
-  · cases hs
 
 theorem eraseDups_len {α : Type} [BEq α] : ∀ (n : Nat) (l : List α), l.length ≤ n → l.eraseDups.length ≤ l.length
   | _, [], _ => by simp
@@ -233,7 +244,7 @@ theorem files_sub_ever (src : Src) (x : Nat × List String) (h : x ∈ (files sr
         rw [List.mem_filterMap] at h
         obtain ⟨⟨f, l⟩, _, he⟩ := h
         dsimp only at he
-        by_cases hk : Tree.kindOf src.tree f = some .file
+        by_cases hk : Tree.isFileK (Tree.kindOf src.tree f) = true
         · rw [if_pos hk, Option.map_eq_some_iff] at he
           obtain ⟨ps, hps, rfl⟩ := he
           unfold filesEver
@@ -303,7 +314,8 @@ theorem everPathsM_eq (ops : List Tree.Op) : ∀ n p, everPathsM (placeMap ops) 
 /-- `filesEver` with the places looked up (`filesEverM_eq`). -/
 def filesEverM (ops : List Tree.Op) : List (Nat × List String) :=
   let P := placeMap ops
-  ((ops.filterMap fun o => match o.raw with | .mk _ _ .file => some o.id | _ => none)).flatMap
+  ((ops.filterMap fun o => match o.raw with
+    | .mk _ _ k => if k.isFile then some o.id else none | _ => none)).flatMap
     fun f => (everPathsM P (ops.length + 1) (.inode f)).map (f, ·)
 
 theorem filesEverM_eq (ops : List Tree.Op) : filesEverM ops = filesEver ops := by

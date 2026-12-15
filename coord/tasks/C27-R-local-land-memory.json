@@ -1,0 +1,10 @@
+[
+ {
+  "id": "C27-R-local-land-memory",
+  "state": "decide",
+  "owner": "lead / Kiran",
+  "ord": 27216,
+  "title": "Local land time fixed, but peak remains above a4GiB cgroup",
+  "detail": "codex-s4p2,2026-12-15. Final local1175-history/fresh-footprint/no-daemon native land completes47.29s,4.43GiBprocessRSS (under an8GiBRSS watchdog,16GiBAS). Canonicalbytes/reply/events/2423files equal loadedhotoracle; sourceadapterproofsstandard. Thus timingimprovement is real but does NOT meet gates oldMemoryMax4G: do not compare reported>2700s/4G as anequal-memory ratio. A same-head1577 alternative retainingonlythelatesttree root (treeReader_eq statementunchanged,standardaxioms) stillcrossed4GiB at34.43s,so it is rejected/restored; retainingthewhole historicalmap was not enough of thecause. Needprofile thecompactrootFRC/whole-view line/declaration lifetime next, without changing P5 daemonwrites. DEFAULT: land the proven timing/table fix with its actual47.29s/4.43GiB figures and keep this separate memoryfollowup visible for lead prioritization. No claim under4G, no raised server cap, no deployed daemonchange."
+ }
+]

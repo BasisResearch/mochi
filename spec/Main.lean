@@ -1,3 +1,8 @@
+import Mochi.Shell.LocalLandFlat
+import Mochi.Foot.LocalLandPolicy
+import Mochi.Foot.LocalLandPrepared
+import Mochi.Foot.LocalLandPlan
+import Mochi.Shell.LocalLandTexts
 import Mochi.Remote.ResolveSides
 import Mochi.Impl.Agent.BaseFiles
 import Mochi.Foot.ConflictsBound
@@ -784,6 +789,48 @@ def statusInputB (ws : String) : IO Mochi.Remote.InputB := do
   let files ← walkB dir []
   return Mochi.Remote.StatusInput.make files base
 
+/-- **C27-R-modes, the shell's half.** A checkout writes `WS/.mochi/modes` -- one `exe PATH`
+or `link PATH` line per file whose mode is not a plain file -- and this applies it: the
+executable bit with one `chmod`, and a symlink by reading the file the checkout wrote (its
+content IS the link target), removing it and linking. Neither is in the `Action` vocabulary,
+which is why it lives here and is written down in docs/TCB.md, next to `Cas.materialize`'s
+hard link. Nothing outside the paths the file names is touched, and a path is taken literally
+(`--`, and the mode is the first token, so a path may contain spaces). -/
+def applyModes (dir : String) : IO Unit := do
+  let p := dir ++ "/.mochi/modes"
+  unless ← pathExistsR p do return
+  let txt ← IO.FS.readFile p
+  let mut exes : Array String := #[]
+  for line in txt.splitOn "\n" do
+    match line.splitOn " " with
+    | [] => pure ()
+    | kind :: rest =>
+      let rel := " ".intercalate rest
+      if rel.isEmpty then pure ()
+      else if kind == "exe" then exes := exes.push (dir ++ "/" ++ rel)
+      else if kind == "link" then
+        let f := dir ++ "/" ++ rel
+        if ← pathExistsR f then
+          let b ← retryIntr (IO.FS.readBinFile f)
+          match String.fromUTF8? b with
+          | none => pure ()                       -- not a target we can name; leave the file
+          | some target =>
+            IO.FS.removeFile f
+            let child ← IO.Process.spawn
+              { cmd := "ln", args := #["-s", "--", target, f], stdin := .null, stdout := .null,
+                stderr := .null }
+            discard child.wait
+      else pure ()
+  -- one chmod per batch of paths, not one per file: a Cove checkout has 68 scripts
+  let mut rest := exes.toList
+  while !rest.isEmpty do
+    let chunk := rest.take 200
+    rest := rest.drop 200
+    let child ← IO.Process.spawn
+      { cmd := "chmod", args := #["+x", "--"] ++ chunk.toArray, stdin := .null, stdout := .null,
+        stderr := .null }
+    discard child.wait
+
 /-- The agent commands (C13): one process of the store protocol with `make` =
 `batchOf` of `Agent.runAR` (`runA` with a retry answered with its first
 reply's extra and refresh's sides; `runAR_batch`: the same batch) and no
@@ -794,6 +841,15 @@ directory (`ACmd.dir?`) if it exists, reads its `.mochi/base` and `.mochi/reads`
 admission and preserves refresh recovery bytes; its makeA_eq proves that the
 byte-array path and the list-byte fallback apply exactly the same policy. -/
 def agent (cmd : Mochi.Impl.Agent.ACmd) : IO UInt32 := do
+  -- C27-R-modes: whatever route answers it, a local checkout gets its bits and symlinks too
+  let withModes (code : IO UInt32) : IO UInt32 := do
+    let c ← code
+    if c == 0 then
+      match cmd with
+      | .wsNew ws .. | .refresh ws .. => applyModes (Mochi.Impl.Agent.wsDir ws)
+      | _ => pure ()
+    return c
+  withModes do
   let inp' ← agentInput cmd
   -- A local loaded reader uses the same exact-prefix table as the daemon.
   -- Without a matching table, retain the original command and its errors.
@@ -863,6 +919,14 @@ threshold is a speed choice, and above it the loaded reader is not a speed choic
 at all. `mappedLocal` now decides for every local command, agent commands
 included, with `--no-mapped` (or `MOCHI_MAPPED=0`) as the escape hatch. -/
 
+/-- C27-G provenance selection for the local clone of the two verified stores.
+The saved origin is an operational provenance assertion, not a load checker.
+An explicit environment assertion has the same meaning as mochid's --hot. -/
+def localLandProv : IO Bool := do
+  let override ← IO.getEnv "MOCHI_HOT"
+  let origin ← try IO.FS.readFile Mochi.Remote.remoteFile catch _ => pure ""
+  return Mochi.Foot.LocalLandPolicy.select override origin
+
 /-- `agent` on the mapped reads. `none`: the mapped reader declined -- the store
 is not clean (the protocol must recover first), its tables are not there and
 another process holds the lock, or the command writes while another process
@@ -889,7 +953,10 @@ def agentMapped (cmd : Mochi.Impl.Agent.ACmd) : IO (Option UInt32) := do
   -- and status statements below are unchanged). Without it every line read
   -- decodes its owning change against a one-entry cache, which was the whole of
   -- `workspace status`'s forty minutes on the 1,175-landing clone.
-  let tm ← Mochi.Shell.FootRead.textIndex tables
+  let land := match cmd with | .land .. => true | _ => false
+  let prov ← if land then localLandProv else pure false
+  let tm ← if land && prov then Mochi.Shell.FootRead.landTextIndex busy tables
+    else Mochi.Shell.FootRead.textIndex tables
   let S := Mochi.Foot.clientSnapTexts tables tm (Thunk.mk fun _ => tables.objects.slice 0 tables.objects.size) lb
   let .ok D := S.rd | return none
   -- the same inputs `remoteAgent` reads for `--remote`: status needs the files
@@ -913,8 +980,18 @@ def agentMapped (cmd : Mochi.Impl.Agent.ACmd) : IO (Option UInt32) := do
       | none => none
     let acts := Mochi.Foot.statusRowsB rowsFor D.reads j ws inp
     return some (codeOf acts (← performAll acts))
-  -- the same persisted flat prefix table `status` reads
-  let tab ← Mochi.Shell.FootRead.flatTab busy ob lb D.reads
+  -- Cold compatibility land never reads a flat table (clientPlanTab_false_land).
+  -- Hot land builds and shares the daemon's fused reader/key cache once.
+  let (tab, S, cache) ← if land && prov then do
+    let data := Mochi.Foot.LocalLand.fusedData tables tm
+    let R := Mochi.Foot.LocalLand.treeReader data.keys data.store.reads
+    let tab ← Mochi.Shell.FootRead.landFlatTabShared busy ob lb R
+    let S : Mochi.Remote.RdMachine.SnapF := {S with rd := .ok {data.store with reads := R}}
+    pure (tab, S, data.keys)
+  else if land then pure (none, S, (⟨{}⟩ : Mochi.Foot.KeyCache))
+  else do
+    let tab ← Mochi.Shell.FootRead.flatTab busy ob lb D.reads
+    pure (tab, S, (⟨{}⟩ : Mochi.Foot.KeyCache))
   -- `workspace new NAME --base head` on a single head, answered from that table
   -- rather than by flattening each of the head's live files: `Foot.wsNewLocal_eq`
   -- says the actions are `runAOnF`'s, the loaded command's own. This is the local
@@ -927,7 +1004,9 @@ def agentMapped (cmd : Mochi.Impl.Agent.ACmd) : IO (Option UInt32) := do
   let cmd' := Mochi.Foot.withFlagReadsRd D.reads (Mochi.Remote.InputB.meta inp) cmd
   -- the table threaded into the plan for everything else
   -- (`Foot.clientPlanTab_eq`: with it the plan is still the loaded plan)
-  let p := Mochi.Foot.clientPlanTab tab false none inp.now (.agent cmd' inp) S
+  let p := if land && prov then
+    Mochi.Foot.LocalLand.plan tab cache prov none inp.now (.agent cmd' inp) S
+    else Mochi.Foot.clientPlanTab tab false none inp.now (.agent cmd' inp) S
   let msgs := p.localActs cmd
   match p.batch with
   | none =>
@@ -1581,6 +1660,10 @@ def remoteAgent (url : String) (cmd : Mochi.Impl.Agent.ACmd) (showAll : Bool := 
       match Mochi.Remote.exitOfB msB with | some n => n.toUInt32 | none => if ok then 0 else 1
     if ok && codeA == 0 then
       if let .wsNew ws .. := cmd then primeStatusBasis url ws
+      -- C27-R-modes: the bits and symlinks the checkout could only write down
+      match cmd with
+      | .wsNew ws .. | .refresh ws .. => applyModes (Mochi.Impl.Agent.wsDir ws)
+      | _ => pure ()
     let h := timeCapHint b
     unless h.isEmpty do (← IO.getStderr).putStr h
     -- C31-G9: a resolve whose items stay open (exit 5) said only "flags: clean" in text
@@ -1985,7 +2068,10 @@ def ckptBaseFiles : IO (Option (Mochi.Impl.Agent.BaseFiles × Mochi.ChangeId)) :
       ((d.mapM fun i => Mochi.Remote.CkptClone.lookupM T none i).map
         Mochi.Remote.WsNewB.joinB).map ByteArray.toList)
   let conflicted := files.filterMap fun x => if x.2.2.isNone then some x.2.1 else none
-  return some (⟨files, fun _ => [], conflicted⟩, at_)
+  -- no modes: a checkpoint frame carries paths, docs and texts, not the tree's ops, so an
+  -- offline checkout writes plain files and the bits arrive with the first refresh from the
+  -- server (C27-R-modes; carrying them in the frame belongs with the checkpoint format, B1)
+  return some (⟨files, fun _ => [], conflicted, []⟩, at_)
 
 /-- `mochi show PATH` on a checkpoint clone, answered from the checkpoint itself rather
 than from the server: a file's bytes at main's head is a **head-only** read
@@ -2164,7 +2250,8 @@ def workspaceRemote (cmd : Mochi.Impl.Agent.ACmd) : IO (Option String) := do
 
 /-- A read-only workspace comparison. The remote returns the numbered base's
 checkout bytes; local stores use that same proved checkout reader. -/
-def workspaceDiff (remote : Option String) (ws : String) (json : Bool) : IO UInt32 := do
+def workspaceDiff (remote : Option String) (ws : String) (json : Bool)
+    (projectOverride : Bool := false) : IO UInt32 := do
   let inp ← statusInputB ws
   let some (.change n) := Mochi.Impl.Agent.Base.parse inp.base.toList | do
     (← IO.getStderr).putStr s!"error: {ws} is not a workspace with a numbered base\n"; return 1
@@ -2176,6 +2263,14 @@ def workspaceDiff (remote : Option String) (ws : String) (json : Bool) : IO UInt
         match ← workspaceRemote (.status ws json) with
         | some u => pure (some u)
         | none => savedRemote
+  -- C27-R-cross-project-land: `mochi diff` fetches the base checkout itself and never
+  -- reaches `remoteAgent`, so the guard is repeated here. A diff of one project's tree
+  -- against another's main is a confident wrong answer, which is how someone is talked
+  -- into the wrong land, so it refuses before the baseline is fetched.
+  if let some u := url then
+    if let some acts ← Mochi.Shell.ProjectGuard.checkDir (Mochi.Impl.Agent.wsDir ws) json u
+        none projectOverride then
+      return codeOf acts (← performAll acts)
   let baseline : Except String Mochi.Impl.Fast.WorkspaceB ← match url with
     | some u => do
       let u := if u.endsWith "/" then (u.dropEnd 1).toString else u
@@ -2263,7 +2358,7 @@ def run (args : List String) : IO UInt32 := do
     let some ws := ws | do
       (← IO.getStderr).putStr "usage: mochi diff [WS] [--json] [--remote URL]; give WS or run inside ws/NAME\n"
       return 2
-    return ← workspaceDiff url ws json
+    return ← workspaceDiff url ws json projectOverride
   -- remote commands (C18)
   match args with
   | ["clone", "--head", url] => return ← cloneHead url "."

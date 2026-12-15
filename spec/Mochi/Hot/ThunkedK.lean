@@ -22,7 +22,7 @@ which `runAOnF` handles itself); the others do not
 read them (`runAOnRest_eq`). -/
 def runAOnRest (cmd : ACmd) (inp : Input) (o l : Thunk Bytes) (st : FState) : List Action :=
   match cmd with
-  | .wsNew _ none _ | .claim .. | .release .. | .refresh .. | .land .. | .resolve .. =>
+  | .wsNew _ none _ | .wsView .. | .claim .. | .release .. | .refresh .. | .land .. | .resolve .. =>
     runAOn cmd inp o.get l.get st
   | _ => runAOn cmd inp [] [] st
 

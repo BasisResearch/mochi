@@ -54,7 +54,25 @@ inductive Node
   | dir (es : List (String × Node))
 
 def dirMode : Bytes := ascii "40000"
+/-- A GITLINK (a submodule commit), which the importer skips -- not a symlink. -/
 def linkMode : Bytes := ascii "160000"
+def exeMode : Bytes := ascii "100755"
+/-- Git's symlink: the blob's bytes are the link target. -/
+def symlinkMode : Bytes := ascii "120000"
+
+/-- **The kind git's mode means** (C27-R-modes): 100755 is an executable file, 120000 a
+symlink whose target is its content, anything else a plain file. This is where `mogi import`
+reads a mode instead of dropping it, which is what made the mirror's keepmodes the only source
+of a mode in the first place. -/
+def kindOfMode (m : Bytes) : Tree.Kind :=
+  if m == exeMode then .exe else if m == symlinkMode then .link else .file
+
+/-- and the mode a kind means, for the export. -/
+def modeOfKind : Tree.Kind → Bytes
+  | .exe => exeMode
+  | .link => symlinkMode
+  | .dir => dirMode
+  | .file => ascii "100644"
 
 def Node.mode : Node → Bytes
   | .file m _ => m
@@ -171,7 +189,7 @@ its ancestor directories, the least a valid history allows. Returns the ops,
 the file data and the next free id. -/
 def opsNode (p : Parent) (past : List OpId) (next : Nat) (name : String) :
     Node → List Op × List (Inode × Bytes × Content) × Nat
-  | .file m c => ([⟨next, .mk p name .file, past⟩], [(next, m, c)], next + 1)
+  | .file m c => ([⟨next, .mk p name (kindOfMode m), past⟩], [(next, m, c)], next + 1)
   | .dir es =>
     let r := opsEntries (.inode next) (past ++ [next]) (next + 1) es
     (⟨next, .mk p name .dir, past⟩ :: r.1, r.2.1, r.2.2)
@@ -214,7 +232,10 @@ def exportWith (children : Parent → List (Inode × Name)) (kind : Inode → Op
     let es ← (children p).mapM fun (f, n) =>
       match kind f with
       | some .dir => (exportWith children kind data k (.inode f)).map fun es => (n, .dir es)
-      | some .file => (data f).map fun (m, c) => (n, .file m c)
+      -- an executable file and a symlink are files here: the node's mode comes from `data`,
+      -- which in the round trip is git's own recorded mode (C27-R-modes; `Git.Export`'s
+      -- fast-import stream is where a kind becomes 100755 or 120000)
+      | some .file | some .exe | some .link => (data f).map fun (m, c) => (n, .file m c)
       | none => none
     some (es.mergeSort nodeLe)
 

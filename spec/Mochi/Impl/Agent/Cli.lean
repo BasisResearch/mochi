@@ -66,6 +66,10 @@ def mainOf (st : FState) : List ChangeId := st.main.toList
 
 inductive ACmd where
   | wsNew (name : String) (base : Option ChangeId) (json : Bool)
+  /-- C31-G7-head-view: `workspace new NAME --base head --view`, a read-only
+  checkout of main's merged heads that lands no merge change. Never a write:
+  `HeadView.headView_no_append`. -/
+  | wsView (name : String) (json : Bool)
   | wsRm (name : String) (json : Bool)
   | land (ws : String) (agent : Option String) (intent : String) (rd : List (List String)) (json : Bool)
   | resolve (ids : List String) (ws : String) (intent : String) (rd : List (List String)) (json : Bool)
@@ -120,6 +124,7 @@ def validWsName (n : String) : Bool :=
 /-- The directory a command walks and reads the base and reads of, if any. -/
 def ACmd.dir? : ACmd → Option String
   | .wsNew n .. => some (wsDir n)
+  | .wsView n _ => some (wsDir n)
   | .wsRm n _ => some (wsDir n)
   | .land ws .. => some (wsDir ws)
   | .resolve _ ws .. => some (wsDir ws)
@@ -128,8 +133,8 @@ def ACmd.dir? : ACmd → Option String
   | .conflicts _ | .obligations _ | .claim .. | .release .. => none
 
 def ACmd.json : ACmd → Bool
-  | .wsNew _ _ j | .wsRm _ j | .land _ _ _ _ j | .resolve _ _ _ _ j | .conflicts j | .obligations j
-  | .claim _ _ j | .release _ _ j | .refresh _ j | .status _ j => j
+  | .wsNew _ _ j | .wsView _ j | .wsRm _ j | .land _ _ _ _ j | .resolve _ _ _ _ j | .conflicts j
+  | .obligations j | .claim _ _ j | .release _ _ j | .refresh _ j | .status _ j => j
 
 /-- `mochi workspace new NAME --base N|head | workspace rm NAME |
 land [--agent A] [--intent I] [--read PATH]... WS | conflicts |
@@ -138,6 +143,10 @@ def parseA (args : List String) : Option ACmd :=
   let json := args.contains "--json"
   let args := args.filter (· != "--json")
   match args with
+  -- C31-G7-head-view: `--base head --view` is `--base head` without the merge.
+  -- Only on `--base head`: a numbered base needs no merge, so a view of one would
+  -- be a workspace nothing can land from for no reason.
+  | ["workspace", "new", n, "--base", "head", "--view"] => some (.wsView n json)
   | ["workspace", "new", n, "--base", "head"] => some (.wsNew n none json)
   | ["workspace", "new", n, "--base", b] => b.toNat?.map fun k => .wsNew n (some k) json
   | ["workspace", "rm", n] => some (.wsRm n json)
@@ -169,7 +178,7 @@ def parseA (args : List String) : Option ACmd :=
   | _ => none
 
 def usageA : String :=
-  "usage: mochi workspace new NAME --base N|head [--from WS] | workspace rm NAME | " ++
+  "usage: mochi workspace new NAME --base N|head [--view] [--from WS] | workspace rm NAME | " ++
   "land [--agent A] [--intent I] [--read PATH]... WS | conflicts [--all] | " ++
   "resolve ID... --workspace WS [--intent I] [--read PATH]... | obligations | " ++
   "claim O --workspace WS | release O --workspace WS | refresh WS | workspace status WS   (each with --json) | " ++
@@ -570,6 +579,24 @@ def checkoutOut (json : Bool) (ws dir : String) (marker : Base) (n : Nat) (confl
       s!"  {pathStr p} is conflicted on main: this workspace has its first side only. A landing that " ++
       "writes it replaces every side, so leave it alone unless you are resolving it (C31-G11).\n")
 
+/-- `WS/.mochi/modes`: what the checkout could not say in actions. -/
+def modesFile (dir : String) : String := dir ++ "/.mochi/modes"
+
+/-- The modes of the files a checkout writes: one line per file that is not a plain file,
+`exe PATH` or `link PATH`, in checkout order, and nothing at all when every file is plain
+(C27-R-modes). Setting the executable bit and making a symlink are not in the `Action`
+vocabulary -- putting them there would cross the daemon-to-client wire and move ~248
+statements that mention `Action` -- so the checkout WRITES WHAT IT MEANS and the trusted shell
+applies it, the way `Cas.materialize` already places a blob (docs/TCB.md). A file whose mode two
+changes dispute (`modeConflict`) gets no line: it checks out as a plain file and `mochi
+conflicts` names the dispute. -/
+def modesText (ops : List Tree.Op) (files : List (Tree.Inode × List String)) : Bytes :=
+  files.flatMap fun (f, p) =>
+    match Mochi.Impl.TreeK.modeOf ops f with
+    | some .exe => s!"exe {pathStr p}\n".toUTF8.toList
+    | some .link => s!"link {pathStr p}\n".toUTF8.toList
+    | _ => []
+
 /-- Write view `v` into `dir` as a workspace on base `marker`. -/
 def checkoutActs (now : Nat) (json : Bool) (ws : String) (st : FState) (v : FView) (dir : String)
     (marker : Base) : List Action :=
@@ -580,7 +607,8 @@ def checkoutActs (now : Nat) (json : Bool) (ws : String) (st : FState) (v : FVie
   let conflicted := (files.filter fun (f, _) => (v.fileLines f).isNone || (treeConflicts tops).contains f).map (·.2)
   [.mkdir (dir ++ "/.mochi"), safeWrite (dir ++ "/" ++ createdMark) [],
    safeWrite (startFile dir) (createdMark ++ "\n").toUTF8.toList] ++ files.flatMap (fileActs st v dir) ++
-    [safeWrite (baseFile dir) marker.render.toUTF8.toList, safeWrite (readsFile dir) []] ++
+    [safeWrite (baseFile dir) marker.render.toUTF8.toList, safeWrite (readsFile dir) [],
+     safeWrite (modesFile dir) (modesText tops files)] ++
     checkoutOut json ws dir marker files.length conflicted ++
     [event now "workspace_new" [("workspace", .str ws), ("base", marker.toJ)], .exit exitOk]
 
@@ -596,7 +624,8 @@ def checkoutActsF (now : Nat) (json : Bool) (ws : String) (st : FState) (v : FVi
   let conflicted := (files.filter fun (f, _) => (v.fileLines f).isNone || tc.contains f).map (·.2)
   [.mkdir (dir ++ "/.mochi"), safeWrite (dir ++ "/" ++ createdMark) [],
    safeWrite (startFile dir) (createdMark ++ "\n").toUTF8.toList] ++ files.flatMap (fileActs st v dir) ++
-    [safeWrite (baseFile dir) marker.render.toUTF8.toList, safeWrite (readsFile dir) []] ++
+    [safeWrite (baseFile dir) marker.render.toUTF8.toList, safeWrite (readsFile dir) [],
+     safeWrite (modesFile dir) (modesText tops files)] ++
     checkoutOut json ws dir marker files.length conflicted ++
     [event now "workspace_new" [("workspace", .str ws), ("base", marker.toJ)], .exit exitOk]
 
@@ -2103,6 +2132,104 @@ def headWorkspace (inp : Input) (json : Bool) (n : String) (o l : Bytes) (st : F
     | .error e => failA json e
     | .ok st1 => mergeThen json a1 (checkoutActs inp.now json n st1 (st1.changeView cid) (wsDir n) (.change cid))
 
+/-! ## A read-only view of main's heads (C31-G7-head-view)
+
+`workspace new NAME --base head --view` checks out the files a `--base head`
+would, without landing the merge change that one lands. What it cannot share is
+the marker: `checkoutActs` writes `marker.render` into `WS/.mochi/base`, puts
+`marker.toJ` in the report and in the `workspace_new` event, and **every `Base`
+round-trips** through `Base.render`/`Base.parse` -- so a marker nothing can be
+based on is not a `Base`, and the two action lists differ at the marker and
+nowhere else. The statements are in `Mochi/Impl/Agent/HeadView.lean`, which is
+downstream of this file because they need `Remote.WsNewB.notAppend`. -/
+
+/-- What a checkout writes as its base: a rendering for `WS/.mochi/base` and the
+report, and a JSON form for `--json` and for the `workspace_new` event. A `Base`
+gives one (`Marker.ofBase`); so does a view, which is not a `Base`. -/
+structure Marker where
+  render : String
+  toJ : J
+
+def Marker.ofBase (m : Base) : Marker := ⟨m.render, m.toJ⟩
+
+/-- `WS/.mochi/base` of a read-only view: the heads it is of, under a word
+`Base.parse` does not take, so nothing can be based on it and nothing can land
+from it. Readable on purpose -- a person looking at the file should see what it
+is. -/
+def viewMark (fr : List ChangeId) : String :=
+  "view" ++ String.join (fr.map fun i => s!" {i}") ++ "\n"
+
+def viewMarker (fr : List ChangeId) : Marker :=
+  ⟨viewMark fr, .obj [("view", .arr (fr.map .num))]⟩
+
+/-! ## The checkout, with the marker left open -/
+
+/-- `Cli.checkoutOut` over a `Marker`. -/
+def checkoutOutMark (json : Bool) (ws dir : String) (m : Marker) (n : Nat)
+    (conflicted : List (List String)) : List Action :=
+  if json then
+    [outJ (.obj [("ok", .bool true), ("workspace", .str ws), ("path", .str dir),
+      ("base", m.toJ), ("files", .num n),
+      ("conflicted", .arr (conflicted.map fun p => .str (pathStr p))), ("exit", .num exitOk)])]
+  else [say s!"workspace {ws} at {dir} with {n} files (base: {m.render.trimAscii})\n"] ++
+    conflicted.map fun p => say (s!"conflicted: {pathStr p} (sides in {dir}/.mochi/conflicts/)\n" ++
+      s!"  {pathStr p} is conflicted on main: this workspace has its first side only. A landing that " ++
+      "writes it replaces every side, so leave it alone unless you are resolving it (C31-G11).\n")
+
+/-- **It is `Cli.checkoutOut`** on a `Base`'s marker. -/
+theorem checkoutOutMark_ofBase (json : Bool) (ws dir : String) (m : Base) (n : Nat)
+    (conflicted : List (List String)) :
+    checkoutOutMark json ws dir (.ofBase m) n conflicted = checkoutOut json ws dir m n conflicted := rfl
+
+/-- `Cli.checkoutActs` over a `Marker`. -/
+def checkoutMark (now : Nat) (json : Bool) (ws : String) (st : FState) (v : FView) (dir : String)
+    (m : Marker) : List Action :=
+  let tops := (v.get treePath).treeOps.toList
+  let t := lenientTree tops
+  let files := (liveFiles tops t).filter fun (_, p) => !p.contains ".mochi"
+  let conflicted := (files.filter fun (f, _) => (v.fileLines f).isNone || (treeConflicts tops).contains f).map (·.2)
+  [.mkdir (dir ++ "/.mochi"), safeWrite (dir ++ "/" ++ createdMark) [],
+   safeWrite (startFile dir) (createdMark ++ "\n").toUTF8.toList] ++ files.flatMap (fileActs st v dir) ++
+    [safeWrite (baseFile dir) m.render.toUTF8.toList, safeWrite (readsFile dir) [],
+     safeWrite (modesFile dir) (modesText tops files)] ++
+    checkoutOutMark json ws dir m files.length conflicted ++
+    [event now "workspace_new" [("workspace", .str ws), ("base", m.toJ)], .exit exitOk]
+
+/-- **It is `Cli.checkoutActs`** on a `Base`'s marker: the generalisation adds
+nothing and loses nothing. -/
+theorem checkoutMark_ofBase (now : Nat) (json : Bool) (ws : String) (st : FState) (v : FView)
+    (dir : String) (m : Base) :
+    checkoutMark now json ws st v dir (.ofBase m) = checkoutActs now json ws st v dir m := rfl
+
+/-! ## The head checkout, read-only -/
+
+/-- The `merge-heads` batch a `--base head` on several heads lands. -/
+def mergeBatch (n : String) (o l : Bytes) : List Action :=
+  Fast.run (.mergeHeads n "merge heads") o l []
+
+/-- The state a `--base head` checks out from when main has several heads: the
+merge applied to the two files **in memory**, which is what `Cli.headWorkspace`
+already computes before it commits anything. -/
+def mergedState (o l : Bytes) (a1 : List Action) : Except String FState :=
+  let d1 := (⟨o, l⟩ : Disk).performAll a1
+  FState.load d1.objs d1.log
+
+/-- A read-only view of main's heads: `Cli.headWorkspace`'s checkout with a marker
+nothing can be based on, and the merge never committed. Line for line it is
+`headWorkspace` with `Marker.ofBase` replaced by `viewMarker` and `mergeThen json
+a1` dropped. -/
+def headView (inp : Input) (json : Bool) (n : String) (o l : Bytes) (st : FState) : List Action :=
+  match st.frontier with
+  | [f] => checkoutMark inp.now json n st (st.changeView f) (wsDir n) (viewMarker [f])
+  | _ =>
+    let cid := st.nextChange
+    let a1 := mergeBatch n o l
+    if !snapAppends a1 then failA json (errText a1) else
+    match mergedState o l a1 with
+    | .error e => failA json e
+    | .ok st1 =>
+      checkoutMark inp.now json n st1 (st1.changeView cid) (wsDir n) (viewMarker st.frontier)
+
 /-! ## The obligation queue (C14 P6) -/
 
 /-- The open obligations of a state, with their holders. -/
@@ -2705,6 +2832,13 @@ def runAOn (cmd : ACmd) (inp : Input) (o l : Bytes) (st : FState) : List Action 
         if st.mainSet.contains i then checkoutActs inp.now json n st (st.changeView i) (wsDir n) (.change i)
         else failA json s!"change {i} has not landed"
       | none => headWorkspace inp json n o l st
+    -- C31-G7-head-view: the same checkout with a marker nothing can be based on
+    -- and no merge committed (`HeadView.headWorkspace_view`). Defined beside
+    -- `headWorkspace` rather than here, so this file keeps one shape per command.
+    | .wsView n _ =>
+      if !validWsName n then failA json s!"invalid workspace name {n}" else
+      if !inp.files.isEmpty || !inp.base.isEmpty then failA json s!"workspace {n} already exists" else
+      headView inp json n o l st
     | .wsRm n _ =>
       if !validWsName n then failA json s!"invalid workspace name {n}" else
       if inp.base.isEmpty then failA json s!"no workspace {n}" else

@@ -1,0 +1,62 @@
+[
+ {
+  "group": "C31",
+  "id": "C31-G9-mapped-land-followup",
+  "owner": "codex-s4p5",
+  "state": "done",
+  "title": "Bring mapped land within 1.2x loaded and reduce its 4.96 GiB child peak",
+  "crit": true,
+  "ord": 2271,
+  "dep": [
+   "C31-G9-mapped-writes"
+  ],
+  "detail": "Lead assigned 2026-12-15 following implementation1550. Own workspace mapped-write-p5 refreshed clean1553->1572. Baseline final1532: land end-to-end median19.5065s mapped vs13.3185s loaded (1.4646x), child VmHWM4.9576GiB. Profile the final binary anew, then remove the largest attributable CPU/allocation term with additive functions proved equal. Target <=1.2x loaded; report simultaneous parent+child RSS and PSS as well as child HWM. Same immutable frozen1421 fixture, new private stores, serial runs under both measurement locks; unchanged caps and default mode.",
+  "split_to_P6_P3": "@claude-s4p8 (P6): you retain Hot/ItemsC and Foot/RefreshResult row readers, RS/read-set indexing, resolvedByR/rereadBQ/openBy and mapped refresh. P5 takes the land-only planner/reader consumers, root/history and file-line reuse, and its child memory. No edits in your per-row paths. Shared lower-level changes will be separate variants called only by land, with the exact hook posted here first. @codex-s4p3: parent publication, transport and lifetime remain yours; P5 measures aggregate parent+child but changes child land holders. Default: profile broad final-binary phases before selecting an implementation; no root alias based merely on headIs=none.",
+  "gates": "Unchanged existing theorem statements/specs; equality proofs for new functions with standard axioms; full build, statement check, no_sorry_text0, TCB and mandatory regressions; same-binary loaded/mapped exact reply/store/table comparison before landing. No deployment or selector flip.",
+  "profile": "Diagnostic final1553 native: memoHeads x2 adds~2055MiB each; first base-tree read during graphA adds~2190MiB each (to~4.6GiB), then snapshot/decl reader raises HWM~5GiB. Full trace/private phase receipts .worker/mapped-land-cost-p5/profile1553-phases.json; GDB per-key stops inflate CPU/wall, excluded from performance claims. Source confirms head and historical snapshot expand the same changes separately.",
+  "exact_hook": "@claude-s4p8 @codex-s4p3: additive Foot/LandTreeMemo only, a per-request Thunk map of per-change Thunk tree expansions, shared by head and compact historical snapshot folds. Reader equality uses existing load/Inv/R.Agrees/cache.Valid, unconditional per-change/table equalities. Native C checked: actual thunk/map constructed once in reader, not a curried function that rebuilds per row (P6 pitfall). Mochid exact hook: import LandTreeMemo and replace ReplyTabPlan.plan with LandTreeMemo.plan in planFoot; no ItemsC/RefreshResult or parent/transport edits.",
+  "gate_baseline": "Current main1572 mandatory regressions fail before implementation edits: cross_project_land XPASS retained allowlist; wsnew_holder_test uses old URL after restart and new project guard refuses workspace rm; cove concurrent test cannot connect user scope bus in restricted tool environment, does not boot. Original failures retained .worker/mapped-land-cost-p5/claim-fuzz.log. Default: preserve assertions, correct obsolete fixture/allowlist and run cgroup gate in an environment with its user bus. Do not count setup errors as passes.",
+  "shared_tree_result": "Step A, exact1572 five serial arms: all12779 samebinarychecks0; oldnew12778functional0 (raw1 expectedELFidentityonly), literalflat/stampequal, immutable seed unchanged. Sharedroot childpeak2.929GiB vsold4.938;aggregateRSS3.539GiB/PSS3.197GiB. End-to-end median14.242s vsloaded11.161=1.276x, so not the1.2target. Still active, unlanded.",
+  "remaining_profile": "Current sharedroot ELF, broadprobesonly: perland CPU head1.01/1.12s, graphA0.89/0.79, fields0.60/0.54, P41.42/1.41, snapshot0.92/0.96, declReadsIndexed2.32/2.00, retry0.69/0.59, admission0.26/0.30. Remaining candidate is repeated mapped text binarysearch/slice across P4, snapshot and declaration reads. Test bounded per-child positive answer cache before keeping it; no timing claim from trace.",
+  "text_cache_hook": "@claude-s4p8 @codex-s4p3: next additive land-only Foot/LandTextCache, unconditional reader identity for arbitrary flat tables, positive entries taken from originalR.text, misses/negatives/out-of-range fallback unchanged. Lazy cache max8M slots and64MiB payload, flat IDs only, actualThunkdata to stop curried compiler floating. ExactplanFoot hook changes LandTreeMemo.plan to LandTextCache.plan; nonland arm unchanged. No P6rowalgorithm or P3parent edits. Eight additional kernelchecked lemmas/equalities, onlystandardaxioms; benchmark before keeping.",
+  "result": {
+   "base": 1572,
+   "end_to_end_median_s": {
+    "old-mapped": 19.426000000000002,
+    "new-loaded": 12.6645,
+    "new-mapped": 14.497
+   },
+   "ratio": 1.1446958032294998,
+   "timing_target_met": true,
+   "peak_kB": {
+    "child_VmHWM_kB": 3153424,
+    "child_Pss_kB": 2974455,
+    "parent_VmRSS_kB": 784260,
+    "aggregate_RSS_kB": 3781644,
+    "aggregate_PSS_kB": 3422658
+   },
+   "proof_reports": 18,
+   "standard_axioms_only": true,
+   "unchanged_core_sources": 884,
+   "native_cases": 4822,
+   "native_mismatches": 0,
+   "copy_checks": 12779,
+   "copy_mismatches": 0,
+   "old_new_functional_checks": 12778,
+   "old_new_functional_mismatches": 0,
+   "expected_old_new_binary_identity_difference": 1,
+   "literal_flat_tables_equal": true,
+   "seed_unchanged": true,
+   "gate_state": "All12 gates pass; 11 runtime suites pass; no_sorry_text0; 18 standard-axiom reports; statement/spec/meaning check unchanged.",
+   "unchanged_theorem_statements": 10215,
+   "unchanged_spec_definitions": 173,
+   "evidence": "coord/C31-G9-mapped-land-followup-evidence.json",
+   "report": "coord/C31-G9-mapped-land-followup.md",
+   "known_expected_regressions": [
+    "C27-R-cove-concurrent-oom",
+    "C27-R-textgate-scope"
+   ]
+  },
+  "next": "Implementation and timing target gated. P6 retains refresh rows and P3 parent code; no further edits there. Land this fix and confirm workspace flags clean."
+ }
+]

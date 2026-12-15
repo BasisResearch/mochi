@@ -141,7 +141,7 @@ def isRefreshResolve : ReqB → Bool
   | _ => false
 
 def isWs : ReqB → Bool
-  | .agent (.wsNew ..) _ | .agent (.wsRm ..) _ => true
+  | .agent (.wsNew ..) _ | .agent (.wsView ..) _ | .agent (.wsRm ..) _ => true
   | _ => false
 
 /-- Every other agent command: conflicts, status, obligations, claim, release, … -/

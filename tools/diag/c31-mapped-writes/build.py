@@ -21,7 +21,7 @@ run('leanc', '-O3', '-c', out / 'check.c', '-o', out / 'check.o')
 rsp = (spec / '.lake/build/bin/mochid.rsp').read_text()
 rsp, count = re.subn(r'[^\s"]*/\.lake/build/ir/Mochid\.c\.o\.export', str(out / 'check.o'), rsp)
 assert count == 1
-for module in ['P4BytesRead', 'P4TabRead', 'WriteReadCache', 'CheckoutSaved', 'SnapshotArrays', 'ReplyTabView']:
+for module in ['P4BytesRead', 'P4TabRead', 'WriteReadCache', 'CheckoutSaved', 'SnapshotArrays', 'ReplyTabView', 'LandTreeMemo', 'LandTextCache']:
     obj = out / (module + '.o')
     run('leanc', '-O3', '-c', spec / '.lake/build/ir/Mochi/Foot' / (module + '.c'), '-o', obj)
     # The daemon may already import this module after integration. Replace its

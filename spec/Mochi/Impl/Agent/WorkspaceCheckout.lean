@@ -88,14 +88,17 @@ theorem safeWrite_metadata (name : String) (b : Bytes) :
     safeWrite (wsDir name ++ "/" ++ createdMark) b = .write (wsDir name ++ "/" ++ createdMark) b ∧
     safeWrite (startFile (wsDir name)) b = .write (startFile (wsDir name)) b ∧
     safeWrite (baseFile (wsDir name)) b = .write (baseFile (wsDir name)) b ∧
-    safeWrite (readsFile (wsDir name)) b = .write (readsFile (wsDir name)) b := by
+    safeWrite (readsFile (wsDir name)) b = .write (readsFile (wsDir name)) b ∧
+    safeWrite (modesFile (wsDir name)) b = .write (modesFile (wsDir name)) b := by
   constructor
   · simpa [underDir, pathStr, createdMark] using safeWrite_workspace name [".mochi", "created"] b
   constructor
   · simpa [underDir, pathStr, startFile, String.append_assoc] using safeWrite_workspace name [".mochi", "start"] b
   constructor
   · simpa [underDir, pathStr, baseFile, String.append_assoc] using safeWrite_workspace name [".mochi", "base"] b
+  constructor
   · simpa [underDir, pathStr, readsFile, String.append_assoc] using safeWrite_workspace name [".mochi", "reads"] b
+  · simpa [underDir, pathStr, modesFile, String.append_assoc] using safeWrite_workspace name [".mochi", "modes"] b
 
 private theorem mapM_flatMap {α β γ : Type} (f : α → Option β)
     (g : α → List γ) (k : β → List γ)
@@ -166,7 +169,7 @@ theorem checkout_writes (now : Nat) (j : Bool) (name : String) (st : FState)
 /-- The four workspace bookkeeping files; no directory-prefix exception. -/
 def MetadataPath (name q : String) : Prop :=
   q = wsDir name ++ "/" ++ createdMark ∨ q = startFile (wsDir name) ∨
-    q = baseFile (wsDir name) ∨ q = readsFile (wsDir name)
+    q = baseFile (wsDir name) ∨ q = readsFile (wsDir name) ∨ q = modesFile (wsDir name)
 
 private theorem checkoutOut_no_write (j : Bool) (name dir : String) (marker : Base)
     (n : Nat) (cf : List (List String)) (q : String) (b : Bytes) :
@@ -185,11 +188,15 @@ theorem checkout_writes_only (now : Nat) (j : Bool) (name : String) (st : FState
   rw [(safeWrite_metadata name []).1,
     (safeWrite_metadata name (createdMark ++ "\n").toUTF8.toList).2.1,
     (safeWrite_metadata name marker.render.toUTF8.toList).2.2.1,
-    (safeWrite_metadata name []).2.2.2] at hw
+    (safeWrite_metadata name []).2.2.2.1,
+    (safeWrite_metadata name (modesText (v.get treePath).treeOps.toList
+      ((liveFiles (v.get treePath).treeOps.toList
+        (lenientTree (v.get treePath).treeOps.toList)).filter
+          fun (_, p) => !p.contains ".mochi"))).2.2.2.2] at hw
   simp only [List.mem_append, List.mem_cons, List.not_mem_nil,
     Action.write.injEq, reduceCtorEq, false_or, or_false, checkoutOut_no_write,
     event] at hw
-  rcases hw with ((⟨rfl, _⟩ | ⟨rfl, _⟩) | hfile) | ⟨rfl, _⟩ | ⟨rfl, _⟩
+  rcases hw with ((⟨rfl, _⟩ | ⟨rfl, _⟩) | hfile) | ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩
   · exact .inl (.inl rfl)
   · exact .inl (.inr (.inl rfl))
   · obtain ⟨⟨p, bytes⟩, hp, ha⟩ := List.mem_flatMap.mp hfile
@@ -203,7 +210,8 @@ theorem checkout_writes_only (now : Nat) (j : Bool) (name : String) (st : FState
       rcases ha with ⟨rfl, rfl⟩
       exact .inr ⟨p, hp, hm, rfl⟩
   · exact .inl (.inr (.inr (.inl rfl)))
-  · exact .inl (.inr (.inr (.inr rfl)))
+  · exact .inl (.inr (.inr (.inr (.inl rfl))))
+  · exact .inl (.inr (.inr (.inr (.inr rfl))))
 
 /-- S0's write projection records exactly the write actions, including bytes. -/
 theorem mem_writesOf (acts : List Action) (q : String) (b : Bytes) :
@@ -307,7 +315,8 @@ theorem reserved_checkout_counterexample :
   intro hw
   rcases wsNew_writes_only "c4" (some 1) false {} [] [] reservedState 1
       [([".mochi"], [])] rfl reserved_ok reserved_checkout "ws/c4/.mochi" [] hw with hm | hf
-  · simp [MetadataPath, wsDir, String.contains_char_eq, createdMark, startFile, baseFile, readsFile] at hm
+  · simp [MetadataPath, wsDir, String.contains_char_eq, createdMark, startFile, baseFile, readsFile,
+      modesFile] at hm
   · obtain ⟨p, hp, hn, _⟩ := hf
     simp only [List.mem_singleton, Prod.mk.injEq] at hp
     rcases hp with ⟨rfl, _⟩

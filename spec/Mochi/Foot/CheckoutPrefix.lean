@@ -13,7 +13,8 @@ def checkoutItemsTab (tab : Option TabI) (now : Nat) (json : Bool) (ws : String)
    .act (safeWrite (startFile dir) (createdMark ++ "\n").toUTF8.toList)] ++ prepared.flatMap (fun (x,bs) => match bs with
       | some lines => [.act (mkParent dir x.2), .file (underDir dir x.2) lines]
       | none => (fileActsV (readSides R) (readView R i) dir x).map .act) ++
-    [.act (safeWrite (baseFile dir) marker.render.toUTF8.toList), .act (safeWrite (readsFile dir) [])] ++
+    [.act (safeWrite (baseFile dir) marker.render.toUTF8.toList), .act (safeWrite (readsFile dir) []),
+     .act (safeWrite (modesFile dir) (modesText tops files))] ++
     (checkoutOut json ws dir marker files.length conflicted).map .act ++ [.act (.exit exitOk)]
 
 theorem checkoutItemsTab_eq (tab : Option TabI) {R : Rd} {st : FState}
@@ -41,7 +42,8 @@ def checkoutItemsShared (tab : Option TabI) (now : Nat) (json : Bool) (ws : Stri
    .act (safeWrite (startFile dir) (createdMark ++ "\n").toUTF8.toList)] ++ prepared.flatMap (fun (x,bs) => match bs with
       | some lines => [.act (mkParent dir x.2), .file (underDir dir x.2) lines]
       | none => (fileActsV side.get v.get dir x).map .act) ++
-    [.act (safeWrite (baseFile dir) marker.render.toUTF8.toList), .act (safeWrite (readsFile dir) [])] ++
+    [.act (safeWrite (baseFile dir) marker.render.toUTF8.toList), .act (safeWrite (readsFile dir) []),
+     .act (safeWrite (modesFile dir) (modesText tops files))] ++
     (checkoutOut json ws dir marker files.length conflicted).map .act ++ [.act (.exit exitOk)]
 
 @[csimp] theorem checkoutItemsTab_eq_shared : @checkoutItemsTab = @checkoutItemsShared := by

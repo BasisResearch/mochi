@@ -15,10 +15,30 @@ abbrev OpId := Nat
 abbrev Inode := OpId
 abbrev Name := String
 
+/-- What an inode is. `exe` and `link` are files: `exe` has the executable bit, `link` is a
+symlink whose target is its content (C27-R-modes, Kiran's option A). A mode change (`Raw.chmod`)
+can move an inode between the file kinds, which is what the mirror's keepmodes cannot do, but
+never between file and `dir`: `ValidOn` forbids that, so file-ness is still the creation kind
+(`kindOf`), which is why `liveFiles` and `IsDir` read the same as they always did. -/
 inductive Kind where
   | file
   | dir
+  | exe
+  | link
   deriving DecidableEq, Repr
+
+/-- The file kinds: everything but a directory. -/
+def Kind.isFile : Kind → Bool
+  | .dir => false
+  | _ => true
+
+/-- Is this inode a file? `none` (no creation op in view) is not. Every file-ness test in the
+tree goes through this, so an executable file and a symlink are files wherever a plain file
+is -- the silent half of C27-R-modes, since a `= some .file` test still COMPILES and would
+quietly drop them from a checkout. -/
+def isFileK : Option Kind → Bool
+  | some k => k.isFile
+  | none => false
 
 inductive Parent where
   | root
@@ -32,6 +52,15 @@ inductive Raw where
   | mk (parent : Parent) (name : Name) (kind : Kind)
   | mv (f : Inode) (parent : Parent) (name : Name)
   | rm (f : Inode)
+  /-- Set `f`'s mode: make it executable, a symlink, or a plain file again -- the thing the
+  mirror's keepmodes cannot do. It carries the place it saw, so it IS a placement op, exactly
+  a `mv` that also asserts a kind: the tree's existing merge, conflict rendering and every
+  statement about placement therefore apply to it unchanged, and `placeOf` collapses a mode
+  change and a concurrent one at the same place (`eraseDups`) instead of calling it a
+  conflict. The price, stated plainly: a mode change concurrent with a RENAME is a tree
+  conflict, because two placement tips name two places -- the same answer Mochi already gives
+  for two concurrent renames. -/
+  | chmod (f : Inode) (parent : Parent) (name : Name) (kind : Kind)
   deriving DecidableEq, Repr
 
 structure Op where
@@ -49,13 +78,30 @@ def Op.inode (o : Op) : Inode :=
   | .mk .. => o.id
   | .mv f .. => f
   | .rm f => f
+  | .chmod f .. => f
 
-/-- Where an op puts its inode: a place, or nowhere (`rm`). -/
+/-- A mode change: an op that says what an inode IS, not where it is. -/
+def Op.isMode (o : Op) : Bool :=
+  match o.raw with
+  | .chmod .. => true
+  | _ => false
+
+/-- The kind an op asserts for its inode: a creation's or a mode change's. -/
+def Op.modeKind (o : Op) : Option Kind :=
+  match o.raw with
+  | .mk _ _ k => some k
+  | .chmod _ _ _ k => some k
+  | _ => none
+
+/-- Where an op puts its inode: a place, or nowhere (`rm`). A mode change carries the place
+it saw, so it puts its inode back there -- it is a placement op, like a move to where the file
+already is (C27-R-modes). -/
 def Op.effect (o : Op) : Option Loc :=
   match o.raw with
   | .mk p n _ => some (p, n)
   | .mv _ p n => some (p, n)
   | .rm _ => none
+  | .chmod _ p n _ => some (p, n)
 
 /-- A live tree: where each live inode is. -/
 abbrev Tree := Inode → Option Loc
@@ -131,6 +177,13 @@ def ValidOn (ops : List Op) (o : Op) (t : Tree) : Prop :=
   | .mk p n _ => IsDir ops t p ∧ ∀ g, t g ≠ some (p, n)
   | .mv f p n => t f ≠ none ∧ IsDir ops t p ∧ (∀ g, t g = some (p, n) → g = f) ∧ ¬ Within t f p
   | .rm f => t f ≠ none ∧ ∀ g p n, t g = some (p, n) → p ≠ .inode f
+  -- a mode change needs its inode live and keeps it a file: a directory can never become a
+  -- file and a file can never become a directory, so `kindOf` still decides file-ness
+  -- a mode change needs its inode live and its place valid, exactly as a move does, and it
+  -- keeps the inode a file: a directory never becomes a file and a file never becomes a
+  -- directory, so `kindOf` still decides file-ness and `IsDir` reads as it always did
+  | .chmod f p n k => t f ≠ none ∧ IsDir ops t p ∧ (∀ g, t g = some (p, n) → g = f) ∧
+      ¬ Within t f p ∧ (kindOf ops f).any Kind.isFile ∧ k.isFile = true
 
 /-- A history is built one op at a time. Each new op names a past that is a
 downward-closed set of existing ops, its author's view is clean (the spec
