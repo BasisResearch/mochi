@@ -771,3 +771,30 @@ under `also changed` after every refresh" cannot cover a reply that lists nothin
 covers these two routes. A second regression,
 `tools/fuzz/regress/refresh_drops_edit_silently_on_rename_back.sh`, asserts both the
 loss and the silence.
+
+### 10. `land_ok`: the counter that would have caught all three toothless sweeps
+
+The `--obligations` sweep on head reported **120 seeds, 7,200 steps, 0 failing seeds**,
+and it would be easy to read that as "the obligation queue and everything around it is
+fine on head". It is not what it means. In that mode the Lean text gate (finding 6)
+refuses every land and resolve, so **every one of the 132 landing attempts in the first
+twenty seeds was refused** — main never moved, and the 168 churn operations the same
+sweep generated had nothing to overwrite. The zero says the queue is fine; it says
+nothing whatever about the workflow.
+
+That is the third time a sweep has been quietly disarmed, after the text gate itself and
+the bigger-store seeding that replaced the fixture. Each time the evidence was in the
+run and nobody was looking at it, so the counters now carry it:
+
+| mode | `outcomes reached` |
+| --- | --- |
+| `--obligations` | `land_refused_text_gate: 15` — **and no `land_ok` at all** |
+| normal | `land_ok: 9` |
+
+**`land_ok` is the number to read before believing a green sweep.** A run with none of
+it has not exercised landing, conflicts, staleness, resolve, or any byte-loss shape,
+whatever else its op mix says.
+
+What the obligations sweep *does* establish, and it is a real result: **179 claims, 130
+simultaneous claim races and 104 releases on head with no violation** — those commands
+are not gated, so that part of the run was real.

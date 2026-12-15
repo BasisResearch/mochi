@@ -378,7 +378,7 @@ added and the original hash API and specification definitions are unchanged.
 | `FootRead.headFilesFile`, `headFilesStampFile`, `headFiles` | The head's live files kept beside the mapped tables (C31-G7-mapped-indexes). `headSelected R []` decodes every change on main that writes the tree -- +1,567 MB and 9.6 s on a 1,175-landing clone of production, which is the whole of the mapped reader's memory -- and what its consumers want is one step on: the tree flattened, with its file inodes and their paths (2,423 entries, 94 KB here). The ops themselves are NOT kept: measured, `Disk.headTreeDataB` of the head's 10,897 tree ops is 177 MB, because each `Tree.Op` carries its causal past, and reading it back cost more than the fold it saved. `TreeK.flatten` is a merge and not a fold, so there is no tail to extend this over: the stamp names the store EXACTLY (both files' lengths and hashes and the store order's length, `HeadTreeStamp.coversExact`) and the table is written again whenever main moves. Payload first, then the checksum-framed stamp, so an interrupted write is a miss next time. Unproved decisions: that the files are the ones the stamp names (the same assumption as the writer tables' and the boot caches'), and that it does not write while another process holds the store lock. What it must establish is the premise of `Disk.headFilesTab_eq` -- that the table holds `Disk.headFilesOf R` -- and `Foot.showRdTab_eq` then says `mochi show` prints what the loaded state prints. |
 | `FootRead.flatTabFile`, `flatTabStampFile`, `flatRows`, `flatTab` | The flat prefix table kept beside the mapped tables (C31-G7-mapped-indexes), so neither the daemon's first publish nor a local `workspace status` rebuilds `Foot.buildFlatTab`. The payload is the change it is keyed on (`main.back?`) and one row per live file: the inode, its path, and **`Option (List Nat)`** -- the file's flattened line ids, or `none` where the file has no flattening. The option is not decoration: an earlier payload carried `List Nat` and reported a conflicted file as an empty file, which the twenty-step loaded-vs-mapped differential caught on a conflicted path. Rows are built by `Foot.flatRowsAt R c files`, which reads `Foot.flatFileRd` for each file, so the premise of `Foot.RowsFor` holds by construction at the point of writing. Stamped exactly like the head-files table (`Disk.HeadTreeStamp.coversExact`: both files' lengths and hashes and the store order's length), payload first and the checksum-framed stamp last, and never written while another process holds the store lock. Unproved decisions: that the rows read back are the rows written, and the stamp's description of the store. What it must establish is `Foot.RowsFor` -- the live files with their flattenings for that change -- and `Foot.statusRowsB_eq` then says a status off the table is `statusKeyB`, which `statusKeyB_eq`/`statusB_eq` carry to the loaded state's own status; `Foot.flatTab_ok` says the same rows make a `TabI` satisfying `TabI.OK`. |
 | `FootRead.textIndexFile`, `textIndex` | P5's mapped text index, **read** (C31-G7-mapped-indexes). `.mochi/footprint/text-index` is written and kept canonical by `Mochid.prepareFootTexts`; this reads it and never writes it, so a local command cannot change what a daemon would publish. Without it `Disk.textRead` answers each line id by `ownerOfA` -> the owning change -> `get c` -> a scan of that change's texts, and `rdDisk`'s object cache holds exactly one change, so a `workspace status` -- which reads every live line, their owners spread over the whole store -- decodes a change per line: measured over forty minutes on a 1,175-landing clone, 13.3 s with the index. What it must establish is `Foot.TextIndexWritten D (some tm)`, and it establishes it on the same standard as the daemon's own reuse path: `Disk.verifyTextBytes`, the exact streaming check, whose `verifyTextBytes_sound` gives `raw = encIx (textSpanRows D)` and the canonical cell count, plus the `< 256^8` cell bound read off that count and the `16 + 8 * count` size agreement the daemon rejects on. **No stamp is read**: a stamp is a hash and a hash does not establish canonicality (`prepareFootTexts` says so), and verifying outright costs 1.8 s for 1,599,080 texts. Unproved decisions: that the mapped file reads back the bytes just verified, and `Fits` for the cells of a payload that equals `encIx` of them -- the same two the daemon's accept path makes. `Foot.clientStoreTexts_eq` then says the client's reads with the index in front of them ARE `clientStore`'s, so every plan, status and read statement carries over unchanged, and `none` is not a failure: the line reads fall back to what they did before. |
-| `mappedBytes`, `mappedLocal` | Which reader a local command takes: `--no-mapped`/`--mapped` or `MOCHI_MAPPED=0|1` decide it outright, otherwise the mapped reader is taken when `.mochi/objects` is at least `mappedBytes` (16 MB). A speed choice only -- below it, writing the tables costs more than loading the store; `Foot.clientPlan_eq`, `showLogRd_eq` and `showRd_eq` are about every store. |
+| `mappedBytes`, `mappedLocal` | Which reader a local command takes -- **every** local command, agent commands included (C31-G7-local-mapped-default; `mappedAgent`, which asked for a flag and never decided by size, is gone). `--no-mapped`/`--mapped` or `MOCHI_MAPPED=0|1` decide it outright, otherwise the mapped reader is taken when `.mochi/objects` is at least `mappedBytes` (16 MB). A speed choice only -- below the threshold, writing the tables costs more than loading the store; `Foot.clientPlan_eq`, `clientPlanTab_eq`, `showLogRd_eq` and `showRd_eq` are about every store. Above it the loaded reader is not a speed choice at all: measured on a 1,175-landing clone under a 4 GB cap, `workspace new` with `--no-mapped` is KILLED and a workspace cannot be made, so `workspace status` and `land` cannot be reached either. What is still slow on the mapped reader is recorded on the board item, and `--no-mapped` remains the escape hatch. |
 | `agentMapped` | An agent command on the mapped reads. Builds the reader (`FootRead.snapshot`), reads the same inputs `remoteAgent` reads for `--remote` (`agentInputB`), rewrites a resolve's `--read`s with `Foot.withFlagReadsRd` as the daemon does, and plans with `Foot.clientPlan` -- `clientPlan_eq`: that plan is the daemon's loaded plan on the same store. It then performs `Plan.localActs`: the plan's server half (the event log) and then `Remote.clientActs` of its reply, which is how `Remote.agentPlan` splits a local command's own messages (`Foot.localActs_perm`: the two halves are a permutation of them, and `server_half_appendAfter`/`client_half_not_appendAfter`: the halves touch disjoint files, so performing one after the other reorders nothing). A plan with a batch goes through `runProc` entered at `.serve`, as `runProcA` does, after `waitLock` if another process holds the lock. `none`: the mapped reader declined and the caller runs `agent` as before. |
 | `readMapped` | `mochi log` and `mochi show [PATH]` on the mapped reads (`Foot.showLogRd_eq`, `Foot.showRdTab_eq`: the actions `Fast.showLog`/`showView` give on the loaded state). `show --at N` is not here: it needs a past change's snapshot, which `Fast.needsFull` already loads by full replay for. |
 | `waitLock` | With `storeBusy`, tries `tryLockStore` every 100 ms for `MOCHI_LOCK_WAIT` seconds (default 5); true once this process holds the lock. `pull` (which appends to the store) uses it before anything else. |
@@ -2809,10 +2809,51 @@ write opcode and post-flush conditional move. Large direct writes, mapping
 maintenance, complete commands, other errors/syscalls, the opaque shim FFI
 interpretation, deployed capture, inflate and Darwin remain pending.
 
+
+### Bounded direct mapped-source slices
+
+`WidePutSliceLargeComplete.lean` proves the complete emitted slice for
+lengths 32768 through 262143, every represented pending size through
+65536 and touched count plus length at most 262143. The mapped source is
+separated from the pending-count word. The actual entry includes four
+PUSHs, source bounds and length guards, touched-counter read/ADD/store,
+empty or nonempty pending flushing, immediate pending-count clear, direct
+mapped-source writes, every positive partial reply, four POPs and RET.
+
+Success returns an empty physical pending buffer and the exact updated
+counter, preserves selected original RAM and the caller/vector frame,
+and equals the existing `R2.Read.putSlice` action. Zero progress and
+write errors take the actual status-three exit with exactly the emitted
+prefix of the old logical output. Every finite prefix is safe and a
+complete result is inhabited.
+
+The larger-request Linux output relation accepts writes through 262144
+bytes. This covers the reader's maximum chunk size. An explicit theorem
+admits a full successful write for every readable request in this range.
+The relation includes all earlier transitions and agrees exactly with the
+earlier relation when the requested count is at most 65536. That earlier
+limit suffices for the buffered-slice paths. The direct proof uses the
+larger-request relation for both its success and failure cases.
+
+This extension adds 161 standard-axiom reports in 43 modules and three
+loaded ELF contracts. The reader gate requires 2117 library and 247
+whole-ELF reports, retaining all 244 preceding theorem headers. The same
+837-byte quote checks 117 selected objdump ASTs, 367 slice branch changes,
+118 slice instruction/operand changes and six slice whole-ELF mutations.
+All 21 whole-ELF mutation cases are required.
+
+Mapped resources, readable/writable stack and buffer, ownership and
+separation, hardware/model fidelity, System V/Linux ABI, stable ordinary
+RAM, exclusive streams and finite kernel calls are explicit premises.
+Captures are local. Both C components remain in the TCB. Mapping
+maintenance, lengths starting at 262144, full commands, remaining
+syscalls/errors, opaque FFI, deployed capture, inflate and Darwin proofs
+continue.
+
 The normal Kraken gate compiles the documented raw-syscall static build,
 quotes its whole ELF into Lean, checks symbol placements and bytes, and proves
 loaded-memory completion, safety and result witnesses for those paths.
-It requires 1956 standard-axiom library reports and 244 ELF reports, plus independent
+It requires 2117 standard-axiom library reports and 247 ELF reports, plus independent
 objdump checks and byte, operand and branch-condition rejection checks. The
 copy and fill checks also reject altered branch targets and whole-ELF bytes.
 String output checks all forty instructions and both current syscall opcodes,

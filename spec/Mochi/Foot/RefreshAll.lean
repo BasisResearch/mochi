@@ -1,5 +1,6 @@
 import Mochi.Foot.RefreshMerge
 import Mochi.Foot.RefreshConflict
+import Mochi.Foot.RefreshReportDeferred
 /-! Read continuations for single/multihead and clean/conflicted refreshes. -/
 namespace Mochi.Foot.RefreshRd
 open Mochi Mochi.Impl Mochi.Impl.Cli Mochi.Impl.Fast Mochi.Impl.Agent Mochi.Remote

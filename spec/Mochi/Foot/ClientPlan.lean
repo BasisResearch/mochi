@@ -246,6 +246,54 @@ theorem clientPlan_eq {D : RdTables} {objects : Thunk ByteArray} {lb : ByteArray
       (clientSnap_rel hl I hD) (invSnap_loadedSnap hl I)
       (fun D' _ => emptyKeyCache_valid D'.reads) (fun s _ => tabIFor_none s)]
 
+/-! ## The plan with the flat prefix table (C31-G7-mapped-indexes)
+
+`planTableLandKeysU`'s first argument is the flat prefix table, and `clientPlan`
+passes `none`: the client planned every request without it, so `workspace new`'s
+checkout flattened each of the head's live files one at a time
+(`Direct.checkoutItemsTab` reads them from the table when it has one, and only
+the daemon passed one), and `conflicts` did the same through `Repo.files`.
+Measured on the 1,175-landing clone under a 4 GB cap, with the table persisted
+but not passed: `workspace new` 20+ minutes, `conflicts` over 45. The table is
+the one `Shell.FootRead.flatTab` reads from `.mochi/footprint`.
+
+`clientPlan` itself is untouched -- this is the same stack with the table
+threaded, and `clientPlanTab_none` says they agree where no table is given. -/
+
+def clientPlanTab (tab : Option TabI) (prov : Bool)
+    (rows : Option (List (ChangeId × List Flag))) (now : Nat)
+    (req : ReqB) (S : RdMachine.SnapF) : Plan :=
+  ResolveSidesRd.addB req S.rd
+    (ResolveSeen.reads req S.rd
+      (ResolveAtomic.guardB req
+        (RdMachine.planTableLandKeysU tab ⟨{}⟩ prov rows now req S)))
+
+theorem clientPlanTab_none (prov rows now req S) :
+    clientPlanTab none prov rows now req S = clientPlan prov rows now req S := rfl
+
+/-- **The client's plan with the table is the loaded plan**, on the table being
+one the state's own flattenings agree with (`Fast.TabIFor`), which is what
+`Shell.FootRead.flatTab`'s rows certify. -/
+theorem clientPlanTab_eq {D : RdTables} {objects : Thunk ByteArray} {lb : ByteArray}
+    {st : FState} (hl : FState.loadB objects.get lb = .ok st) (I : st.Inv)
+    (hD : D.Written objects.get lb) (tab : Option TabI) (hT : Mochi.Impl.Fast.TabIFor st tab)
+    (prov : Bool) (rows : Option (List (ChangeId × List Flag))) (now : Nat) (req : ReqB) :
+    clientPlanTab tab prov rows now req (clientSnap D objects lb) =
+      loadedPlan prov rows now req (loadedSnap objects lb) st := by
+  have hA : (clientStore D).Agrees st := clientStore_agrees hl I hD
+  have hrd : (clientSnap D objects lb).rd = .ok (clientStore D) := rfl
+  unfold clientPlanTab loadedPlan
+  rw [hrd, addB_reads_eq hA I, ResolveSeen.reads_eq_loaded hA,
+    RdMachine.planTableLandKeysU_sound tab ⟨{}⟩ prov rows now req _ _
+      (clientSnap_rel hl I hD) (invSnap_loadedSnap hl I)
+      (fun D' _ => emptyKeyCache_valid D'.reads)
+      (fun s hs => by
+        rw [loadedSnap, hl] at hs
+        cases hs
+        exact hT)]
+
+#print axioms clientPlanTab_eq
+
 /-! ## What one process does with a plan -/
 
 /-- A plan performed by a single process: the server's own messages and then

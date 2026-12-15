@@ -83,6 +83,7 @@ def main():
     ap.add_argument('requests', type=Path)
     ap.add_argument('out', type=Path)
     ap.add_argument('--corpus', required=True, choices=['prod', 'cove'])
+    ap.add_argument('--cap-mib', type=int, help='Explicit unchanged cap for every count, including 3,000')
     ap.add_argument('--loaded', action='store_true', help='Use loaded mode and wait for each ordinary RPC')
     ap.add_argument('--counts', type=int, nargs='+', default=[100, 500, 1223, 3000])
     ap.add_argument('--flags', type=Path, help='Unmodified saved flags matching the canonical seed log')
@@ -100,7 +101,7 @@ def main():
         result['flags_sha256'] = sha(a.flags.resolve())
     for count in a.counts:
         assert count in [100, 500, 1223, 3000]
-        cap = 8192 if count == 3000 else 3222
+        cap = a.cap_mib if a.cap_mib is not None else 8192 if count == 3000 else 3222
         target = out / str(count)
         request = requests / f'{a.corpus}-{count}.request.bin'
         command = [sys.executable, str(HERE/'replay.py'), str(binary), str(seed),
@@ -118,6 +119,8 @@ def main():
         result['rows'].append(row)
         (out/'curve.json').write_text(json.dumps(result, indent=2)+'\n')
         print(json.dumps(row), flush=True)
+        if a.cap_mib is not None and not row['api_landing_acknowledged']:
+            raise RuntimeError(f'required {count}-file landing did not fit/complete at {cap} MiB')
         if count == 1223 and not row['planner_completed']:
             raise RuntimeError('required 1,223-file landing did not fit')
     assert result['seed_sha256'] == {n: sha(seed/'.mochi'/n) for n in ['objects', 'log']}

@@ -85,3 +85,26 @@ Omitted base paths are removed. The 100/500/1,223 controls retain3,222MiB;
 3,000 uses an explicit8,192MiB diagnostic cap. Private memory excludes pages
 shared with the parent and is sampled every250ms; RSSHWM is separate. A refusal
 is never called a completed planner peak or a successful landing.
+
+The C27-R-land-memory-3000 follow-up adds bounded ownership/report scans,
+byte-array snapshot encoding and an exactly certified post-state for admission.
+`LandGuardPost.memoPlan_eq` proves complete raw plan/memo equality at the loaded
+planner entry. `LandTransport.encode_eq` and `PackedPlan.encode_eq` prove complete
+child packet equality without materializing the stored object's large byte list.
+The daemon's encoder field carries equality to its own planner; `daemonPlanBytes_eq`
+proves the IO adapter equal as well. Existing statements and Spec definitions stay
+unchanged. Its 55 new lemmas use only standard axioms. See
+`coord/C27-R-land-memory-3000.md` and its evidence JSON.
+
+Build and run `packet_plan_check` from this directory. Its separate original
+planner body compares complete plan/memo packets, policy wrappers, flag hints,
+log-only merge tails, malformed records and callback fallbacks:
+594 comparisons, 126 malformed-record controls, `mismatches 0`.
+
+For ordinary loaded RPC curves, use the native sibling's `measure.py --loaded
+--cap-mib 3222`. The explicit cap applies to all counts, including 3,000, and
+requires an acknowledged landing for each. Retain identical seed/request bytes
+and compare entire replies, objects and logs to a completed baseline, as well as
+running the native canonical delta checker. Serialize all large replays through
+`/tmp/mochi-footcheck.lock`. Default diagnostic behavior of earlier curves is
+unchanged when `--cap-mib` is omitted.

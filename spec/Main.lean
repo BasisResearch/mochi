@@ -837,23 +837,24 @@ def mappedLocal (args : List String) : IO Bool := do
     | some ob => return ob.size ≥ mappedBytes
     | none => return false
 
-/-- An agent command takes the mapped reader only when it is asked for
-(`--mapped`, `MOCHI_MAPPED=1`), not by size. Measured on a clone of today's
-production (1,175 landings, 140 MB objects): `mochi log` is 481 MB and 8.9 s
-mapped where the loaded reader needs about 4.9 GB, and `mochi show PATH` 2.0 GB
-and 43 s where the loaded reader is killed under 4 GB -- so those two are on by
-size. But `workspace status` reads every file of the workspace against its base
-change, and without a *persisted* flat prefix table each of those reads walks
-main for that key: it was still running after 20 minutes at 552 MB. The daemon
-does not pay that because it holds the table and the status basis across
-requests, which a process that answers one command cannot amortise. So the agent
-commands stay on the loaded reader by default until those tables are on disk
-beside the others (C31-G7 put the boot index and the text index there; the op
-columns and the flat prefix are what is left). -/
-def mappedAgent (args : List String) : IO Bool := do
-  if args.contains "--no-mapped" then return false
-  if args.contains "--mapped" then return true
-  return (← IO.getEnv "MOCHI_MAPPED") == some "1"
+/-! ### Why the agent commands are on the mapped reader by size too
+
+They were not, and the reason was recorded here: `log` and `show PATH` were on by
+size, but `workspace status` read every file of the workspace against its base
+change and each of those reads walked main for that key, so it was still running
+after twenty minutes; the note said the agent commands stay loaded "until those
+tables are on disk beside the others -- the op columns and the flat prefix are
+what is left".
+
+The flat prefix table went on disk in change 1300 and the client reads the text
+index as of 1327, which is what that sentence was waiting for. Measured on the
+1,175-landing clone under a 4 GB cap, with no flag: `workspace new` was KILLED,
+and `workspace status` and `land` could not even be reached because making a
+workspace was. So the default on a production-sized store was not "slower", it
+was "no answer", and `Mochi.Foot.clientPlan_eq` is about every store -- the
+threshold is a speed choice, and above it the loaded reader is not a speed choice
+at all. `mappedLocal` now decides for every local command, agent commands
+included, with `--no-mapped` (or `MOCHI_MAPPED=0`) as the escape hatch. -/
 
 /-- `agent` on the mapped reads. `none`: the mapped reader declined -- the store
 is not clean (the protocol must recover first), its tables are not there and
@@ -899,7 +900,13 @@ def agentMapped (cmd : Mochi.Impl.Agent.ACmd) : IO (Option UInt32) := do
     let acts := Mochi.Foot.statusRowsB rowsFor D.reads j ws inp
     return some (codeOf acts (← performAll acts))
   let cmd' := Mochi.Foot.withFlagReadsRd D.reads (Mochi.Remote.InputB.meta inp) cmd
-  let p := Mochi.Foot.clientPlan false none inp.now (.agent cmd' inp) S
+  -- the same persisted flat prefix table `status` reads, threaded into the plan
+  -- (`Foot.clientPlanTab_eq`: with it the plan is still the loaded plan). Without
+  -- it `workspace new`'s checkout flattens each of the head's live files one at a
+  -- time and `conflicts` does the same through `Repo.files`; with the table they
+  -- are line-id lookups, as `Direct.checkoutItemsTab` already was for the daemon.
+  let tab ← Mochi.Shell.FootRead.flatTab busy ob lb D.reads
+  let p := Mochi.Foot.clientPlanTab tab false none inp.now (.agent cmd' inp) S
   let msgs := p.localActs cmd
   match p.batch with
   | none =>
@@ -2232,9 +2239,7 @@ def run (args : List String) : IO UInt32 := do
     unless ← pathExistsR mochiDir do
       if let some url ← workspaceRemote cmd then return ← remoteAgent url cmd showAll
       (← IO.getStderr).putStr "error: no .mochi here (run `mochi init`, or give --remote URL for a remote store)\n"; return 1
-    let useMapped ← match cmd with
-      | .conflicts _ => mappedLocal mapFlags
-      | _ => mappedAgent mapFlags
+    let useMapped ← mappedLocal mapFlags
     let code ← match ← (if useMapped then agentMapped cmd else pure none) with
       | some c => pure c
       | none => agent cmd

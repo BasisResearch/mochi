@@ -64,5 +64,8 @@ def exited(event):
 
 gdb.events.exited.connect(exited)
 for name in json.load(open(os.environ['MOCHI_PHASE_SYMBOLS'])):
-    Entered(name)
+    try:
+        Entered(name)
+    except gdb.error as error:
+        emit('probe-unavailable', symbol=name, error=str(error))
 emit('probes-ready')

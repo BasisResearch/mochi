@@ -1,0 +1,15 @@
+[
+ {
+  "id": "C27-S4-P0-refresh-report",
+  "group": "C27",
+  "owner": "codex-s4p3",
+  "state": "done",
+  "crit": false,
+  "dep": [
+   "C27-S4-P0-refresh-roots"
+  ],
+  "title": "Defer expanded refresh report changes until the conflicted result needs them",
+  "detail": "DONE implementation/gates, fresh1405 ready to land: six unconditional Std3 equalities, old source change only exactRefreshAllimport. IsolatedCove5173checks0;refresh97.449->91.967s,workerCPU95.89->88.39s,workerpeak3229980->3188548kB. All1571/default,13runtime,text0/TCB94/114/board344/P7routes/U/table/flat/reuse/refresh-keeps pass. Full pre-refresh18GBcp-a then all-path diff-r reviewed,9own edits identical. Broad landbase cache held (+735096kB), no source/call activation. Evidencecoord/C27-S4-P0-report-deferred{,-gates}.{md,json}. Loaded default held; full51 next withP5boundedreads.",
+  "next_profile_candidate": "Tree-root-only historical base cache, after the exact old preparations; broad file cache held. See own C27-S4-P0-land-base-memo, no P5/P7 algorithms edited."
+ }
+]

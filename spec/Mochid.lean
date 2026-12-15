@@ -7,6 +7,9 @@ import Mochi.Disk.BootTexts
 import Mochi.Remote.ReplanViews
 import Mochi.Remote.ReplanViewsLoaded
 import Mochi.Remote.ReplanViewsU
+import Mochi.Remote.LandGuardPost
+import Mochi.Remote.ReplanPacketB
+import Mochi.Remote.LandTransport
 import Mochi.Remote.LoadedStatus
 import Mochi.Remote.CliRead
 import Mochi.Remote.CliGet
@@ -418,6 +421,17 @@ structure Daemon where
   planMemo : Mochi.Remote.ReplanViews.Memo →
     Option (List (ChangeId × List Flag)) → Option PreK → Option Mochi.Impl.Fast.TabI →
     Nat → ReqB → SnapT → Plan × Mochi.Remote.ReplanViews.Memo
+  /-- An exact encoding of this planner. The proof makes transport specialization
+  independent of how a Daemon is constructed. -/
+  planMemoBytes :
+    { f : Mochi.Remote.ReplanViews.Memo → Option (List (ChangeId × List Flag)) →
+        Option PreK → Option Mochi.Impl.Fast.TabI → Nat → ReqB → SnapT →
+        List (Array Mochi.Tree.Op) → ByteArray //
+      ∀ memo rows kept tab now req S ctx, f memo rows kept tab now req S ctx =
+        Mochi.Remote.ReplanPacketB.encode memo ctx (planMemo memo rows kept tab now req S) } :=
+    ⟨fun memo rows kept tab now req S ctx =>
+      Mochi.Remote.ReplanPacketB.encode memo ctx (planMemo memo rows kept tab now req S),
+      fun _ _ _ _ _ _ _ _ => rfl⟩
   /-- Diagnostic control: keep the same planner, but discard analysis after each attempt. -/
   keepMemo : Bool
   /-- reads being computed: id ↦ when they started (monotonic ms) -/
@@ -820,7 +834,7 @@ from the empty constructor and `ReplanViews.guarded_sound`, not from client data
 def planInMemo (d : Daemon) (old : Mochi.Remote.ReplanViews.Memo) (ctx : List (Array Mochi.Tree.Op)) (f : Unit → Plan × Mochi.Remote.ReplanViews.Memo) :
     IO (Option (Except String (Plan × Mochi.Remote.ReplanViews.Memo))) := do
   let (st, out) ← planChildRaw (fun _ =>
-    (Mochi.Remote.ReplanViews.encode old ctx (f ())).toByteArray)
+    Mochi.Remote.ReplanPacketB.encode old ctx (f ()))
     d.L.landMemBytes.toUInt64 (min d.L.landHardMs 4000000000).toUInt32
   match st with
   | 0 =>
@@ -835,6 +849,48 @@ def planInMemo (d : Daemon) (old : Mochi.Remote.ReplanViews.Memo) (ctx : List (A
   | _ =>
     logD "the planning child ended without a usable plan: a crash, a non-zero exit (the plan threw) or a short write; refused (NOT the memory cap, C27-R-childcap)"
     return some (.error "memory")
+
+/-- The same capped transport with a proved-equal pre-encoded packet. -/
+def planInMemoBytes (d : Daemon) (old : Mochi.Remote.ReplanViews.Memo) (ctx : List (Array Mochi.Tree.Op)) (encoded : Unit → ByteArray) :
+    IO (Option (Except String (Plan × Mochi.Remote.ReplanViews.Memo))) := do
+  let (st, out) ← planChildRaw encoded
+    d.L.landMemBytes.toUInt64 (min d.L.landHardMs 4000000000).toUInt32
+  match st with
+  | 0 =>
+    match Mochi.Remote.ReplanViews.decode old ctx out.toList with
+    | some p => return some (.ok p)
+    | none =>
+      logD "the planning child exited cleanly but its analysis packet did not decode; refused (not the memory cap)"
+      return some (.error "memory")
+  | 1 => return some (.error "time")
+  | 3 => return none
+  | 5 => return some (.error "memory")
+  | _ =>
+    logD "the planning child ended without a usable plan: a crash, a non-zero exit (the plan threw) or a short write; refused (NOT the memory cap, C27-R-childcap)"
+    return some (.error "memory")
+
+theorem planInMemoBytes_eq (d : Daemon) (old : Mochi.Remote.ReplanViews.Memo)
+    (ctx : List (Array Mochi.Tree.Op)) (f : Unit → Plan × Mochi.Remote.ReplanViews.Memo)
+    (encoded : Unit → ByteArray)
+    (h : ∀ u, encoded u = Mochi.Remote.ReplanPacketB.encode old ctx (f u)) :
+    planInMemoBytes d old ctx encoded = planInMemo d old ctx f := by
+  have he : encoded = fun _ => Mochi.Remote.ReplanPacketB.encode old ctx (f ()) := by
+    funext u; cases u; exact h ()
+  unfold planInMemoBytes planInMemo
+  rw [he]
+
+theorem daemonPlanBytes_eq (d : Daemon) (memo : Mochi.Remote.ReplanViews.Memo)
+    (rows : Option (List (ChangeId × List Flag))) (kept : Option PreK)
+    (tab : Option Mochi.Impl.Fast.TabI) (now : Nat) (req : ReqB) (S : SnapT)
+    (ctx : List (Array Mochi.Tree.Op)) :
+    planInMemoBytes d memo ctx (fun _ => d.planMemoBytes.val memo rows kept tab now req S ctx) =
+      planInMemo d memo ctx (fun _ => d.planMemo memo rows kept tab now req S) := by
+  apply planInMemoBytes_eq
+  intro u
+  exact d.planMemoBytes.property memo rows kept tab now req S ctx
+
+#print axioms planInMemoBytes_eq
+#print axioms daemonPlanBytes_eq
 
 /-- The machine's next state from waiting state `s`, stepped with a plan already
 computed as a constant planner. This is `ParallelPlan.validatedWait`, and
@@ -1045,7 +1101,8 @@ def attemptOn (d : Daemon) (P : Pub) (job : Job) : IO Cand := do
   let f := fun (_ : Unit) => planner job.now req P.S
   let r ← if d.child then
       -- C27-D-overcap: planned in a child, so a plan past a cap ends the child alone
-      match ← planInMemo d memo ctx f with
+      match ← planInMemoBytes d memo ctx (fun _ =>
+          d.planMemoBytes.val memo rows P.kept P.tab job.now req P.S ctx) with
       | some (.ok (p, m)) =>
         job.memo.set (if d.keepMemo then m else Mochi.Remote.ReplanViews.empty)
         pure (Cand.plan P.gen req p)
@@ -2221,13 +2278,11 @@ def serve (args : List String) : IO UInt32 := do
     Mochi.Remote.ResolveSides.addB req (Thunk.mk fun _ => S.st)
       (Mochi.Remote.ResolveSeen.loaded req (Thunk.mk fun _ => S.st)
         (Mochi.Remote.ResolveAtomic.guardB req (Mochi.Remote.RepairGate.guardB req S (Mochi.Foot.QueueBytes.plan prov rows kept tab now req S))))
-  let planMemo := fun memo rows kept tab now req S =>
-    let r := Mochi.Foot.QueueBytes.memoPlan memo prov rows kept tab now req S
-    (Mochi.Remote.ResolveSides.addB req (Thunk.mk fun _ => S.st)
-      (Mochi.Remote.ResolveSeen.loaded req (Thunk.mk fun _ => S.st)
-        (Mochi.Remote.ResolveAtomic.guardB req r.1)), r.2)
+  let planMemo := Mochi.Remote.LandTransport.wrapped prov
+  let planMemoBytes := ⟨Mochi.Remote.LandTransport.encode prov,
+    Mochi.Remote.LandTransport.encode_eq prov⟩
   let keepMemo := !args.contains "--no-replan-reuse"
-  let d : Daemon := { repairRefusals, L := limitsOf args, tok := tok, load, snap, jobs, attempts, child, pub, nextGen, rowsAt, rowsM, nextAttempt, pool, running, plan, planMemo, keepMemo, reading, nextId, active, rix, flat, ckpt, ckptWrote, bix, bixg, prov, flags, kept, tab, writeLane }
+  let d : Daemon := { repairRefusals, L := limitsOf args, tok := tok, load, snap, jobs, attempts, child, pub, nextGen, rowsAt, rowsM, nextAttempt, pool, running, plan, planMemo, planMemoBytes, keepMemo, reading, nextId, active, rix, flat, ckpt, ckptWrote, bix, bixg, prov, flags, kept, tab, writeLane }
   let bootStart ← IO.monoMsNow
   let _ ← IO.asTask (prio := .dedicated) do
     let (initial, rows) ← bootRowsFromFiles d.prov (bootRowsMax args)

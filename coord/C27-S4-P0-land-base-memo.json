@@ -1,0 +1,559 @@
+{
+  "scope": "PRIVATE prefix through live snapshotU + checkout, not full matrix; same fixture/caps/pool1/6threads; serial arms",
+  "fixture_before": {
+    "objects": "0f227d7a3e94678fbb65f64092b2173c85fe06fe2a1345591be9daadcd816fb5",
+    "log": "5f5a6580c547aec826ca5e8465cf887a0541463e8eea434f270f68031c3f7abf"
+  },
+  "arms": {
+    "loaded-after": {
+      "exit": 0,
+      "seconds": 403.0137891508639,
+      "refresh_seconds": 41.047,
+      "phases": {
+        "refresh-local": {
+          "label": "refresh-local",
+          "kind": "agent:refresh",
+          "out": "13-refresh-local.out",
+          "err": "13-refresh-local.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "refresh",
+            "stale",
+            "--json"
+          ],
+          "exit": 0,
+          "expected_result": true,
+          "seconds": 41.047,
+          "memory_kB": {
+            "parent_VmRSS_kB": 4757232,
+            "parent_VmHWM_kB": 4860052,
+            "parent_Pss_kB": 4755058,
+            "aggregate_RSS_kB": 11884264,
+            "aggregate_PSS_kB": 9167006,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 1533,
+            "child_CPU_ticks": 3848,
+            "child_VmRSS_kB": 7127636,
+            "child_VmHWM_kB": 7132144,
+            "child_Pss_kB": 5769614
+          },
+          "output_bytes": 161,
+          "status_matches": true
+        },
+        "workspace-untouched": {
+          "label": "workspace-untouched",
+          "kind": "agent:wsNew",
+          "out": "39-workspace-untouched.out",
+          "err": "39-workspace-untouched.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "workspace",
+            "new",
+            "untouched",
+            "--base",
+            "head"
+          ],
+          "exit": 0,
+          "expected_result": true,
+          "seconds": 46.115,
+          "memory_kB": {
+            "parent_VmRSS_kB": 6439280,
+            "parent_VmHWM_kB": 6442836,
+            "parent_Pss_kB": 6437104,
+            "child_VmRSS_kB": 6227896,
+            "child_VmHWM_kB": 6231676,
+            "child_Pss_kB": 4855492,
+            "aggregate_RSS_kB": 11171996,
+            "aggregate_PSS_kB": 8425944,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 2797,
+            "child_CPU_ticks": 2742
+          },
+          "output_bytes": 360,
+          "status_matches": true
+        },
+        "land-untouched": {
+          "label": "land-untouched",
+          "kind": "agent:land",
+          "out": "40-land-untouched.out",
+          "err": "40-land-untouched.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "land",
+            "untouched",
+            "--json"
+          ],
+          "exit": 0,
+          "expected_result": true,
+          "seconds": 31.586,
+          "memory_kB": {
+            "parent_VmRSS_kB": 5055428,
+            "parent_VmHWM_kB": 6442836,
+            "parent_Pss_kB": 5062897,
+            "aggregate_RSS_kB": 10454588,
+            "aggregate_PSS_kB": 7521949,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 1457,
+            "child_CPU_ticks": 2849,
+            "child_VmRSS_kB": 5522588,
+            "child_VmHWM_kB": 5526528,
+            "child_Pss_kB": 4056876
+          },
+          "output_bytes": 401,
+          "status_matches": true
+        },
+        "workspace-fix": {
+          "label": "workspace-fix",
+          "kind": "agent:wsNew",
+          "out": "41-workspace-fix.out",
+          "err": "41-workspace-fix.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "workspace",
+            "new",
+            "fix",
+            "--base",
+            "head"
+          ],
+          "exit": 0,
+          "expected_result": true,
+          "seconds": 12.593,
+          "memory_kB": {
+            "parent_VmRSS_kB": 5459896,
+            "parent_VmHWM_kB": 6442836,
+            "parent_Pss_kB": 5457722,
+            "aggregate_RSS_kB": 5459896,
+            "aggregate_PSS_kB": 5457722,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 1022,
+            "child_CPU_ticks": 0
+          },
+          "output_bytes": 322,
+          "status_matches": true
+        }
+      },
+      "peak_memory_kB": {
+        "parent_VmRSS_kB": 6439280,
+        "parent_VmHWM_kB": 6442836,
+        "parent_Pss_kB": 6437104,
+        "aggregate_RSS_kB": 11884264,
+        "aggregate_PSS_kB": 9167006,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 26001,
+        "child_CPU_ticks": 16720,
+        "child_VmRSS_kB": 7127636,
+        "child_VmHWM_kB": 7132144,
+        "child_Pss_kB": 5769614
+      }
+    },
+    "mapped-before": {
+      "exit": 0,
+      "seconds": 605.441121651791,
+      "refresh_seconds": 67.717,
+      "phases": {
+        "refresh-local": {
+          "label": "refresh-local",
+          "kind": "agent:refresh",
+          "out": "13-refresh-local.out",
+          "err": "13-refresh-local.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "refresh",
+            "stale",
+            "--json"
+          ],
+          "exit": 0,
+          "expected_result": true,
+          "seconds": 67.717,
+          "memory_kB": {
+            "parent_VmRSS_kB": 946428,
+            "parent_VmHWM_kB": 992340,
+            "parent_Pss_kB": 944263,
+            "aggregate_RSS_kB": 4159440,
+            "aggregate_PSS_kB": 3496272,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 694,
+            "child_CPU_ticks": 6648,
+            "child_VmRSS_kB": 3236352,
+            "child_VmHWM_kB": 3236352,
+            "child_Pss_kB": 2905305
+          },
+          "output_bytes": 161,
+          "status_matches": true
+        },
+        "workspace-untouched": {
+          "label": "workspace-untouched",
+          "kind": "agent:wsNew",
+          "out": "39-workspace-untouched.out",
+          "err": "39-workspace-untouched.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "workspace",
+            "new",
+            "untouched",
+            "--base",
+            "head"
+          ],
+          "exit": 0,
+          "expected_result": true,
+          "seconds": 67.721,
+          "memory_kB": {
+            "parent_VmRSS_kB": 2007792,
+            "parent_VmHWM_kB": 2008312,
+            "parent_Pss_kB": 2005626,
+            "child_VmRSS_kB": 6730612,
+            "child_VmHWM_kB": 6732228,
+            "child_Pss_kB": 6351165,
+            "aggregate_RSS_kB": 7540148,
+            "aggregate_PSS_kB": 6780116,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 2607,
+            "child_CPU_ticks": 4539
+          },
+          "output_bytes": 360,
+          "status_matches": true
+        },
+        "land-untouched": {
+          "label": "land-untouched",
+          "kind": "agent:land",
+          "out": "40-land-untouched.out",
+          "err": "40-land-untouched.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "land",
+            "untouched",
+            "--json"
+          ],
+          "exit": 0,
+          "expected_result": true,
+          "seconds": 96.952,
+          "memory_kB": {
+            "child_VmRSS_kB": 1187272,
+            "child_VmHWM_kB": 1198556,
+            "child_Pss_kB": 847341,
+            "parent_VmRSS_kB": 1001528,
+            "parent_VmHWM_kB": 2008312,
+            "parent_Pss_kB": 999360,
+            "aggregate_RSS_kB": 2172944,
+            "aggregate_PSS_kB": 1479668,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 2276,
+            "child_CPU_ticks": 8317
+          },
+          "output_bytes": 401,
+          "status_matches": true
+        },
+        "workspace-fix": {
+          "label": "workspace-fix",
+          "kind": "agent:wsNew",
+          "out": "41-workspace-fix.out",
+          "err": "41-workspace-fix.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "workspace",
+            "new",
+            "fix",
+            "--base",
+            "head"
+          ],
+          "exit": 0,
+          "expected_result": true,
+          "seconds": 43.495,
+          "memory_kB": {
+            "parent_VmRSS_kB": 968100,
+            "parent_VmHWM_kB": 2008312,
+            "parent_Pss_kB": 964921,
+            "child_VmRSS_kB": 2030736,
+            "child_VmHWM_kB": 2033600,
+            "child_Pss_kB": 1668403,
+            "aggregate_RSS_kB": 2938608,
+            "aggregate_PSS_kB": 2212106,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 1310,
+            "child_CPU_ticks": 3263
+          },
+          "output_bytes": 322,
+          "status_matches": true
+        }
+      },
+      "peak_memory_kB": {
+        "parent_VmRSS_kB": 2007792,
+        "parent_VmHWM_kB": 2008312,
+        "parent_Pss_kB": 2005626,
+        "aggregate_RSS_kB": 7540148,
+        "aggregate_PSS_kB": 6780116,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 19425,
+        "child_CPU_ticks": 41806,
+        "child_VmRSS_kB": 6730612,
+        "child_VmHWM_kB": 6732228,
+        "child_Pss_kB": 6351165
+      }
+    },
+    "mapped-after": {
+      "exit": 0,
+      "passed": false,
+      "refresh_seconds": 71.764,
+      "phases": {
+        "refresh-local": {
+          "label": "refresh-local",
+          "kind": "agent:refresh",
+          "out": "13-refresh-local.out",
+          "err": "13-refresh-local.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "refresh",
+            "stale",
+            "--json"
+          ],
+          "exit": 0,
+          "expected_result": true,
+          "seconds": 71.764,
+          "memory_kB": {
+            "parent_VmRSS_kB": 942252,
+            "parent_VmHWM_kB": 980336,
+            "parent_Pss_kB": 940126,
+            "aggregate_RSS_kB": 4091564,
+            "aggregate_PSS_kB": 3463561,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 801,
+            "child_CPU_ticks": 6999,
+            "child_VmRSS_kB": 3201088,
+            "child_VmHWM_kB": 3216648,
+            "child_Pss_kB": 2970155
+          },
+          "output_bytes": 161,
+          "status_matches": true
+        },
+        "workspace-untouched": {
+          "label": "workspace-untouched",
+          "kind": "agent:wsNew",
+          "out": "39-workspace-untouched.out",
+          "err": "39-workspace-untouched.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "workspace",
+            "new",
+            "untouched",
+            "--base",
+            "head"
+          ],
+          "exit": 0,
+          "expected_result": true,
+          "seconds": 68.658,
+          "memory_kB": {
+            "child_VmRSS_kB": 6683948,
+            "child_VmHWM_kB": 6689124,
+            "child_Pss_kB": 6322385,
+            "parent_VmRSS_kB": 1957584,
+            "parent_VmHWM_kB": 1964548,
+            "parent_Pss_kB": 1956609,
+            "aggregate_RSS_kB": 7454228,
+            "aggregate_PSS_kB": 6730089,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 2666,
+            "child_CPU_ticks": 4576
+          },
+          "output_bytes": 360,
+          "status_matches": true
+        },
+        "land-untouched": {
+          "label": "land-untouched",
+          "kind": "agent:land",
+          "out": "40-land-untouched.out",
+          "err": "40-land-untouched.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "land",
+            "untouched",
+            "--json"
+          ],
+          "exit": 0,
+          "expected_result": true,
+          "seconds": 63.803,
+          "memory_kB": {
+            "parent_VmRSS_kB": 967076,
+            "parent_VmHWM_kB": 1964548,
+            "parent_Pss_kB": 963880,
+            "aggregate_RSS_kB": 2894576,
+            "aggregate_PSS_kB": 2222145,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 1747,
+            "child_CPU_ticks": 5341,
+            "child_VmRSS_kB": 1931304,
+            "child_VmHWM_kB": 1933652,
+            "child_Pss_kB": 1594187
+          },
+          "output_bytes": 401,
+          "status_matches": true
+        },
+        "workspace-fix": {
+          "label": "workspace-fix",
+          "kind": "agent:wsNew",
+          "out": "41-workspace-fix.out",
+          "err": "41-workspace-fix.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "workspace",
+            "new",
+            "fix",
+            "--base",
+            "head"
+          ],
+          "exit": 0,
+          "expected_result": true,
+          "seconds": 33.587,
+          "memory_kB": {
+            "child_VmRSS_kB": 2012256,
+            "child_VmHWM_kB": 2016744,
+            "child_Pss_kB": 1659287,
+            "parent_VmRSS_kB": 942804,
+            "parent_VmHWM_kB": 1964548,
+            "parent_Pss_kB": 940677,
+            "aggregate_RSS_kB": 2868796,
+            "aggregate_PSS_kB": 2159798,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 1107,
+            "child_CPU_ticks": 2431
+          },
+          "output_bytes": 322,
+          "status_matches": true
+        }
+      },
+      "peak_memory_kB": {
+        "parent_VmRSS_kB": 1957584,
+        "parent_VmHWM_kB": 1964548,
+        "parent_Pss_kB": 1956609,
+        "aggregate_RSS_kB": 7454228,
+        "aggregate_PSS_kB": 6730089,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 22318,
+        "child_CPU_ticks": 44549,
+        "child_VmRSS_kB": 6683948,
+        "child_VmHWM_kB": 6689124,
+        "child_Pss_kB": 6322385
+      }
+    }
+  },
+  "state": "BROAD CACHE HELD: U speedup trades for +735096kB; forge-raws cap, no independent wrong bytes",
+  "candidate_same_binary_differential": {
+    "checks": 10399,
+    "mismatches": 2,
+    "differences": [
+      "forge-raws/result",
+      "forge-raws/out"
+    ],
+    "metadata_rule": "Only decode/validate loopback URL; compare every remaining byte.",
+    "metadata": [
+      {
+        "file": "after/.mochi/status-basis",
+        "canonical_bytes": 31330088
+      },
+      {
+        "file": "bench/.mochi/status-basis",
+        "canonical_bytes": 31330008
+      },
+      {
+        "file": "bench/.mochi/status-tip",
+        "canonical_bytes": 56027
+      },
+      {
+        "file": "left/.mochi/status-basis",
+        "canonical_bytes": 31330088
+      },
+      {
+        "file": "right/.mochi/status-basis",
+        "canonical_bytes": 31330088
+      },
+      {
+        "file": "stale/.mochi/status-basis",
+        "canonical_bytes": 31330008
+      }
+    ]
+  },
+  "AB_differential": {
+    "checks": 10399,
+    "mismatches": 3,
+    "differences": [
+      "binary hashes",
+      "forge-raws/result",
+      "forge-raws/out"
+    ],
+    "metadata_rule": "Only decode/validate loopback URL; compare every remaining byte.",
+    "metadata": [
+      {
+        "file": "after/.mochi/status-basis",
+        "canonical_bytes": 31330088
+      },
+      {
+        "file": "bench/.mochi/status-basis",
+        "canonical_bytes": 31330008
+      },
+      {
+        "file": "bench/.mochi/status-tip",
+        "canonical_bytes": 56027
+      },
+      {
+        "file": "left/.mochi/status-basis",
+        "canonical_bytes": 31330088
+      },
+      {
+        "file": "right/.mochi/status-basis",
+        "canonical_bytes": 31330088
+      },
+      {
+        "file": "stale/.mochi/status-basis",
+        "canonical_bytes": 31330008
+      }
+    ]
+  },
+  "fixture_after": {
+    "objects": "0f227d7a3e94678fbb65f64092b2173c85fe06fe2a1345591be9daadcd816fb5",
+    "log": "5f5a6580c547aec826ca5e8465cf887a0541463e8eea434f270f68031c3f7abf"
+  },
+  "independent_wrong_byte_replies": 0,
+  "caps": [
+    {
+      "label": "forge-raws",
+      "kind": "forge:raws",
+      "out": "30-forge-raws.out",
+      "err": "30-forge-raws.err",
+      "client": "current",
+      "expected": 200,
+      "target": "/api/forge/raws",
+      "http_status": 503,
+      "expected_result": false,
+      "seconds": 30.001,
+      "memory_kB": {
+        "parent_VmRSS_kB": 596520,
+        "parent_VmHWM_kB": 980336,
+        "parent_Pss_kB": 363371,
+        "aggregate_RSS_kB": 4843008,
+        "aggregate_PSS_kB": 4363820,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 522,
+        "child_CPU_ticks": 2988,
+        "child_VmRSS_kB": 4250836,
+        "child_VmHWM_kB": 4252740,
+        "child_Pss_kB": 4012771
+      },
+      "output_bytes": 23,
+      "status_matches": false,
+      "cap_refusal": "the read took too long"
+    }
+  ],
+  "U_candidate_over_control": 0.6580885386583051,
+  "U_candidate_over_loaded": 2.019977205090863
+}

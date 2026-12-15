@@ -1788,3 +1788,43 @@ changes. All 19 whole-ELF mutation cases are required, including the inline
 write opcode and post-flush conditional move. Large direct writes, mapping
 maintenance, complete commands, other errors/syscalls, the opaque shim FFI
 interpretation, deployed capture, inflate and Darwin remain pending.
+
+### Bounded direct mapped-source slices
+
+`WidePutSliceLargeComplete.lean` proves the complete emitted slice for
+lengths 32768 through 262143, every represented pending size through
+65536 and touched count plus length at most 262143. The mapped source is
+separated from the pending-count word. The actual entry includes four
+PUSHs, source bounds and length guards, touched-counter read/ADD/store,
+empty or nonempty pending flushing, immediate pending-count clear, direct
+mapped-source writes, every positive partial reply, four POPs and RET.
+
+Success returns an empty physical pending buffer and the exact updated
+counter, preserves selected original RAM and the caller/vector frame,
+and equals the existing `R2.Read.putSlice` action. Zero progress and
+write errors take the actual status-three exit with exactly the emitted
+prefix of the old logical output. Every finite prefix is safe and a
+complete result is inhabited.
+
+The larger-request Linux output relation accepts writes through 262144
+bytes. This covers the reader's maximum chunk size. An explicit theorem
+admits a full successful write for every readable request in this range.
+The relation includes all earlier transitions and agrees exactly with the
+earlier relation when the requested count is at most 65536. That earlier
+limit suffices for the buffered-slice paths. The direct proof uses the
+larger-request relation for both its success and failure cases.
+
+This extension adds 161 standard-axiom reports in 43 modules and three
+loaded ELF contracts. The reader gate requires 2117 library and 247
+whole-ELF reports, retaining all 244 preceding theorem headers. The same
+837-byte quote checks 117 selected objdump ASTs, 367 slice branch changes,
+118 slice instruction/operand changes and six slice whole-ELF mutations.
+All 21 whole-ELF mutation cases are required.
+
+Mapped resources, readable/writable stack and buffer, ownership and
+separation, hardware/model fidelity, System V/Linux ABI, stable ordinary
+RAM, exclusive streams and finite kernel calls are explicit premises.
+Captures are local. Both C components remain in the TCB. Mapping
+maintenance, lengths starting at 262144, full commands, remaining
+syscalls/errors, opaque FFI, deployed capture, inflate and Darwin proofs
+continue.

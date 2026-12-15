@@ -1,0 +1,226 @@
+{
+  "state": "fresh1405 all1571/default,13runtime and all proof/text/TCB/U/flat/reuse/source gates pass; ready to land",
+  "base": 1386,
+  "scope": "PRIVATE first14requests through refresh, not full matrix; same fixture/caps/pool1/6threads; serial arms",
+  "arms": {
+    "loaded-after": {
+      "exit": 0,
+      "seconds": 355.0204642014578,
+      "refresh_seconds": 46.778,
+      "refresh_phase": {
+        "label": "refresh-local",
+        "kind": "agent:refresh",
+        "out": "13-refresh-local.out",
+        "err": "13-refresh-local.err",
+        "client": "current",
+        "expected": 0,
+        "args": [
+          "refresh",
+          "stale",
+          "--json"
+        ],
+        "exit": 0,
+        "expected_result": true,
+        "seconds": 46.778,
+        "memory_kB": {
+          "parent_VmRSS_kB": 4766056,
+          "parent_VmHWM_kB": 4883496,
+          "parent_Pss_kB": 4764467,
+          "aggregate_RSS_kB": 11920044,
+          "aggregate_PSS_kB": 9178821,
+          "CPU_ticks_per_second": 100,
+          "parent_CPU_ticks": 1957,
+          "child_CPU_ticks": 4415,
+          "child_VmRSS_kB": 7154032,
+          "child_VmHWM_kB": 7156304,
+          "child_Pss_kB": 5784192
+        },
+        "output_bytes": 161,
+        "status_matches": true
+      },
+      "peak_memory_kB": {
+        "parent_VmRSS_kB": 4795676,
+        "parent_VmHWM_kB": 4883496,
+        "parent_Pss_kB": 4812151,
+        "aggregate_RSS_kB": 11920044,
+        "aggregate_PSS_kB": 9178821,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 15900,
+        "child_CPU_ticks": 6565,
+        "child_VmRSS_kB": 7154032,
+        "child_VmHWM_kB": 7156304,
+        "child_Pss_kB": 5784192
+      }
+    },
+    "mapped-before": {
+      "exit": 0,
+      "seconds": 251.57317794766277,
+      "refresh_seconds": 97.449,
+      "refresh_phase": {
+        "label": "refresh-local",
+        "kind": "agent:refresh",
+        "out": "13-refresh-local.out",
+        "err": "13-refresh-local.err",
+        "client": "current",
+        "expected": 0,
+        "args": [
+          "refresh",
+          "stale",
+          "--json"
+        ],
+        "exit": 0,
+        "expected_result": true,
+        "seconds": 97.449,
+        "memory_kB": {
+          "parent_VmRSS_kB": 914352,
+          "parent_VmHWM_kB": 1002336,
+          "parent_Pss_kB": 863964,
+          "aggregate_RSS_kB": 4027120,
+          "aggregate_PSS_kB": 3473087,
+          "CPU_ticks_per_second": 100,
+          "parent_CPU_ticks": 2035,
+          "child_CPU_ticks": 9589,
+          "child_VmRSS_kB": 3226200,
+          "child_VmHWM_kB": 3229980,
+          "child_Pss_kB": 2949722
+        },
+        "output_bytes": 161,
+        "status_matches": true
+      },
+      "peak_memory_kB": {
+        "parent_VmRSS_kB": 984888,
+        "parent_VmHWM_kB": 1002336,
+        "parent_Pss_kB": 982917,
+        "aggregate_RSS_kB": 4027120,
+        "aggregate_PSS_kB": 3473087,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 10724,
+        "child_CPU_ticks": 14739,
+        "child_VmRSS_kB": 3226200,
+        "child_VmHWM_kB": 3229980,
+        "child_Pss_kB": 2949722
+      }
+    },
+    "mapped-after": {
+      "exit": 0,
+      "seconds": 252.5207053059712,
+      "refresh_seconds": 91.967,
+      "refresh_phase": {
+        "label": "refresh-local",
+        "kind": "agent:refresh",
+        "out": "13-refresh-local.out",
+        "err": "13-refresh-local.err",
+        "client": "current",
+        "expected": 0,
+        "args": [
+          "refresh",
+          "stale",
+          "--json"
+        ],
+        "exit": 0,
+        "expected_result": true,
+        "seconds": 91.967,
+        "memory_kB": {
+          "parent_VmRSS_kB": 850828,
+          "parent_VmHWM_kB": 995128,
+          "parent_Pss_kB": 850028,
+          "aggregate_RSS_kB": 3962504,
+          "aggregate_PSS_kB": 3444909,
+          "CPU_ticks_per_second": 100,
+          "parent_CPU_ticks": 2096,
+          "child_CPU_ticks": 8839,
+          "child_VmRSS_kB": 3188548,
+          "child_VmHWM_kB": 3188548,
+          "child_Pss_kB": 2930241
+        },
+        "output_bytes": 161,
+        "status_matches": true
+      },
+      "peak_memory_kB": {
+        "parent_VmRSS_kB": 994304,
+        "parent_VmHWM_kB": 995128,
+        "parent_Pss_kB": 992326,
+        "aggregate_RSS_kB": 3962504,
+        "aggregate_PSS_kB": 3444909,
+        "CPU_ticks_per_second": 100,
+        "parent_CPU_ticks": 10354,
+        "child_CPU_ticks": 14753,
+        "child_VmRSS_kB": 3188548,
+        "child_VmHWM_kB": 3188548,
+        "child_Pss_kB": 2930241
+      }
+    }
+  },
+  "differential": {
+    "checks": 5173,
+    "mismatches": 0,
+    "differences": [],
+    "metadata_rule": "Only decode/validate loopback URL; compare every remaining byte.",
+    "metadata": [
+      {
+        "file": "after/.mochi/status-basis",
+        "canonical_bytes": 31330088
+      },
+      {
+        "file": "bench/.mochi/status-basis",
+        "canonical_bytes": 31330008
+      },
+      {
+        "file": "bench/.mochi/status-tip",
+        "canonical_bytes": 56027
+      },
+      {
+        "file": "stale/.mochi/status-basis",
+        "canonical_bytes": 31330008
+      }
+    ]
+  },
+  "AB_differential": {
+    "checks": 5173,
+    "mismatches": 1,
+    "differences": [
+      "binary hashes"
+    ],
+    "metadata_rule": "Only decode/validate loopback URL; compare every remaining byte.",
+    "metadata": [
+      {
+        "file": "after/.mochi/status-basis",
+        "canonical_bytes": 31330088
+      },
+      {
+        "file": "bench/.mochi/status-basis",
+        "canonical_bytes": 31330008
+      },
+      {
+        "file": "bench/.mochi/status-tip",
+        "canonical_bytes": 56027
+      },
+      {
+        "file": "stale/.mochi/status-basis",
+        "canonical_bytes": 31330008
+      }
+    ]
+  },
+  "fixture_before": {
+    "objects": "0f227d7a3e94678fbb65f64092b2173c85fe06fe2a1345591be9daadcd816fb5",
+    "log": "5f5a6580c547aec826ca5e8465cf887a0541463e8eea434f270f68031c3f7abf"
+  },
+  "fixture_after": {
+    "objects": "0f227d7a3e94678fbb65f64092b2173c85fe06fe2a1345591be9daadcd816fb5",
+    "log": "5f5a6580c547aec826ca5e8465cf887a0541463e8eea434f270f68031c3f7abf"
+  },
+  "ratio": {
+    "refresh_candidate_over_control": 0.9437449332471344,
+    "refresh_candidate_over_loaded": 1.966031040232588
+  },
+  "proofs": [
+    "Mochi.Foot.RefreshReportDeferred.report_change",
+    "Mochi.Foot.RefreshReportDeferred.clean_change_irrel",
+    "Mochi.Foot.RefreshReportDeferred.result_eq",
+    "Mochi.Foot.RefreshReportDeferred.singleClean_eq",
+    "Mochi.Foot.RefreshReportDeferred.singleAny_eq",
+    "Mochi.Foot.RefreshReportDeferred.singleAny_eq_deferred"
+  ],
+  "assumptions": "No extra reader, store, cache or invariant premises; only propext/Classical.choice/Quot.sound.",
+  "fresh_head_gates": "coord/C27-S4-P0-report-deferred-gates.json"
+}

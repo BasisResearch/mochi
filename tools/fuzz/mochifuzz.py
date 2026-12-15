@@ -282,6 +282,10 @@ class World:
         self.allowed: list[dict] = []
         self.check_daemon = True
         self.cover: dict[str, int] = {}
+        # paths a churn op has replaced the file at: a later loss at one of them is
+        # the known family (C27-R-refresh-drops-edit-recreated) however it is reached,
+        # so the report says so instead of looking like a new mechanism
+        self.churned: set[str] = set()
         self.probe_log: Res | None = None
         env = dict(os.environ)
         env["MOCHI_TOKEN"] = TOKEN
@@ -584,11 +588,14 @@ def check_no_lost_bytes(w: World):
             missing.append(ar)
     if missing:
         m = missing[0]
+        known = (all(x.path in w.churned for x in missing)
+                 and "[known family: C27-R-refresh-drops-edit-recreated, something in "
+                     "this run replaced the file at that path] " or "")
         raise Violation(
             "P3-no-lost-bytes",
-            f"{len(missing)} submitted token(s) are in no main file, no workspace and "
-            f"no conflict side; first: {m.token} ({m.user} ws {m.ws} path {m.path}, "
-            f"submitted at step {m.step}: {m.note})",
+            f"{known}{len(missing)} submitted token(s) are in no main file, no "
+            f"workspace and no conflict side; first: {m.token} ({m.user} ws {m.ws} "
+            f"path {m.path}, submitted at step {m.step}: {m.note})",
             {"missing": [vars(x) for x in missing[:20]],
              "searched": [n for n, _ in hay]})
 
@@ -847,8 +854,19 @@ class Gen:
 # executing one op
 # --------------------------------------------------------------------------
 
+# The edit kinds that can leave a NEW KEY at a path, which is the whole of the
+# C27-R-refresh-drops-edit-recreated family: the file at the path stops being the one
+# the base holds. Recorded per run so a later loss there is tagged as that family
+# rather than read as a new mechanism.
+RECREATING = ("delete", "mkfile", "rename", "binary", "empty")
+
+
 def apply_edit(w: World, u: User, ws: str, e: dict) -> set[str]:
     """Make one edit; return the tokens it deliberately removed."""
+    if e["kind"] in RECREATING:
+        w.churned.add(e["path"])
+        if e.get("to"):
+            w.churned.add(e["to"])
     d = ws_dir(w, u, ws)
     if not d.is_dir():
         return set()
@@ -1014,6 +1032,21 @@ def check_claim_reply(w: World, u: User, ob: str, r: Res, before: list[dict], ki
                             {"reply": r.text[-3000:]})
 
 
+def note_land(w: World, r: Res):
+    """Count what landings actually did. A sweep where nothing lands tests nothing of
+    the workflow, and has said so three times only in hindsight: once when the Lean
+    text gate refused every land (finding 6), once when the bigger-store seeding
+    replaced the fixture, and once when --obligations reported 120 clean seeds in
+    which all 132 landing attempts were refused. `land_ok` is the number to read
+    before believing a green sweep."""
+    if r.rc in APPLIED:
+        w.bump("land_ok")
+    elif "text gate" in r.text:
+        w.bump("land_refused_text_gate")
+    else:
+        w.bump(f"land_refused_{r.rc}")
+
+
 def open_ids(w: World, u: User, kinds=("file", "landing", "dropped")) -> list[dict]:
     r = w.sh.run("conf-ids", [w.mochi, "conflicts", "--json", "--remote", w.url], u.dir)
     j = r.jsonreply()
@@ -1095,6 +1128,7 @@ def do_op(w: World, op: dict) -> list[Res]:
                 w.retire(ws.pending_removals, f"{u.name} landed a removal from {ws.name}")
                 ws.pending_removals = set()
                 ws.submitted = True
+            note_land(w, r)
             if r.rc == EXIT_FLAGGED:
                 w.bump("flagged_landings")
             j = r.jsonreply()
@@ -1306,6 +1340,7 @@ def do_op(w: World, op: dict) -> list[Res]:
                             f"fuzz churn {op['kind']} step {w.step}", ows, "--remote", URL]
                     r = w.sh.run(f"churn-{label}", argv, other.dir)
                     out.append(r)
+                    note_land(w, r)
                     ack = ack_change(r)
                     if ack is not None and r.rc in APPLIED:
                         w.acked[ack] = f"step {w.step}: churn {label} by {other.name}"
@@ -1363,6 +1398,7 @@ def do_op(w: World, op: dict) -> list[Res]:
                         of.parent.mkdir(parents=True, exist_ok=True)
                         tf.rename(of)
                     land_other("rename-back")
+                w.churned.add(path)
                 w.notes.append(f"step {w.step}: churn {op['kind']} on {path} by "
                                f"{other.name}/{ows}, held by {u.name}/{holder.name}")
                 # now the holder does what the notes and the replies tell it to do

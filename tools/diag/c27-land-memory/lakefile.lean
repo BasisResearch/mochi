@@ -13,3 +13,6 @@ lean_exe batch_shared_check where
 
 lean_exe borrowed_shape_check where
   root := `BorrowedShapeCheck
+
+lean_exe packet_plan_check where
+  root := `PacketPlanCheck

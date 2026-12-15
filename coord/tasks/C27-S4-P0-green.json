@@ -399,6 +399,23 @@
    "next": "Profile live refresh; no P7/gates implementation edits."
   },
   "cache_stamp_followup_1338": "Count peer fix: FootRead flat-parent-stamp-v2 now invalidates ambiguous v1 pairs; C31-G7-flat-saved-negative done. Old flatSavedData_roundtrip statement type still Option(List Nat), changed from original List Nat; gates must preserve v1 name/statement and add v2 names. No owner module edits by P0.",
-  "peer_updates_1354": "Fresh1354 retains API1319; includes1345 history-test repairs, P7 LogAll complete log semantics, P5 deferred payload/report sharing, producer-only flat links/doc health. No resolver/postresolve fix claimed on its still-decide handoff. Cold142s/full603s distinction stands; next native profile of owned refresh before another full run."
+  "peer_updates_1354": "Fresh1354 retains API1319; includes1345 history-test repairs, P7 LogAll complete log semantics, P5 deferred payload/report sharing, producer-only flat links/doc health. No resolver/postresolve fix claimed on its still-decide handoff. Cold142s/full603s distinction stands; next native profile of owned refresh before another full run.",
+  "refresh_1386": {
+   "state": "landed clean; mandatory workspace status no edits/allmain1386",
+   "evidence": "coord/C27-S4-P0-attempt-memo.md",
+   "checks": 5173,
+   "mismatches": 0,
+   "repeat_seconds": {
+    "control": 99.87,
+    "candidate": 80.02
+   },
+   "worker_CPU_seconds": {
+    "control": 98.94,
+    "candidate": 79.51
+   },
+   "next": "P0 independently measures deferred refresh report expansion. P5 C31-G8 owns cold flags/conflicts/forge materialization; P7 owns live resolve603s cap. Loaded default held;full51 still1324/19 pending owner fixes."
+  },
+  "peer_updates_1405": "Count P5 bounded reads1389/integrated1395:22 cold/cached Cove read kinds44 complete loaded-reply comparisons0; cold/cached conflicts178.600/24.838s, maxrequestRSS1.315/1.307GiB andcombinedPSS1.483/1.475GiB. Daemon now usesplanBoundedReads,1386AttemptMemo preserved. User full51 remains1324/19 until repeated; do not infer resolver603s cap fixed by read-only landing. Next report-only fresh1405gates/land then fullsame-binary matrix. Broad landbase cache held (+735096kB worker), no activation;42prefix10399checks only2 forge-raws time-cap response diffs,0independentwrongbytes. New root-only candidate is private/unmeasured.",
+  "refresh_safety_1405": "Full cp-a of18GB before1386->1405, immediate whole-tree diff-r --brief --no-dereference with no exclusions; every entry inspected. No missing source;9owned edits byte-identical. Backup retained /tmp/s4p0-cove-green.pre-refresh-report-1386.bak. Continue protection until lead withdraws despite1397fix being on board."
  }
 ]

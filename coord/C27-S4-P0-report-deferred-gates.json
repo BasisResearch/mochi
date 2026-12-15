@@ -1,0 +1,131 @@
+{
+  "base": 1405,
+  "state": "fresh-head gates pass; ready for landing",
+  "full_build_jobs": 1571,
+  "default_build": 0,
+  "runtime": [
+    {
+      "mode": "default",
+      "suite": "remote",
+      "exit": 0,
+      "seconds": 7.743
+    },
+    {
+      "mode": "default",
+      "suite": "retry",
+      "exit": 0,
+      "seconds": 0.695
+    },
+    {
+      "mode": "default",
+      "suite": "crash60",
+      "exit": 0,
+      "seconds": 8.445
+    },
+    {
+      "mode": "default",
+      "suite": "limits",
+      "exit": 0,
+      "seconds": 16.61
+    },
+    {
+      "mode": "default",
+      "suite": "workflow",
+      "exit": 0,
+      "seconds": 19.573
+    },
+    {
+      "mode": "loaded-hot",
+      "suite": "remote",
+      "exit": 0,
+      "seconds": 7.691
+    },
+    {
+      "mode": "loaded-hot",
+      "suite": "retry",
+      "exit": 0,
+      "seconds": 0.708
+    },
+    {
+      "mode": "loaded-hot",
+      "suite": "crash60",
+      "exit": 0,
+      "seconds": 8.235
+    },
+    {
+      "mode": "loaded-hot",
+      "suite": "limits",
+      "exit": 0,
+      "seconds": 12.417
+    },
+    {
+      "mode": "footprint-hot",
+      "suite": "remote",
+      "exit": 0,
+      "seconds": 7.426
+    },
+    {
+      "mode": "footprint-hot",
+      "suite": "retry",
+      "exit": 0,
+      "seconds": 0.636
+    },
+    {
+      "mode": "footprint-hot",
+      "suite": "crash60",
+      "exit": 0,
+      "seconds": 8.493
+    },
+    {
+      "mode": "footprint-hot",
+      "suite": "limits",
+      "exit": 0,
+      "seconds": 59.763
+    }
+  ],
+  "proof_axioms": "'Mochi.Foot.RefreshReportDeferred.report_change' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Mochi.Foot.RefreshReportDeferred.clean_change_irrel' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Mochi.Foot.RefreshReportDeferred.result_eq' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Mochi.Foot.RefreshReportDeferred.singleClean_eq' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Mochi.Foot.RefreshReportDeferred.singleAny_eq' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Mochi.Foot.RefreshReportDeferred.singleAny_eq_deferred' depends on axioms: [propext, Classical.choice, Quot.sound]\n",
+  "text": "no_sorry_text: 0 found",
+  "tcb": "ok: 94 entries, 114 files",
+  "source_audit": {
+    "owned_new": [
+      "spec/Mochi/Foot/RefreshReportDeferred.lean"
+    ],
+    "owned_old_import_only": [
+      "spec/Mochi/Foot/RefreshAll.lean"
+    ],
+    "all_other_changes_explained_by_reviewed_head1405_refresh": true,
+    "deactivated_broad_land_cache": true,
+    "native_report_caller_active": true,
+    "six_equalities_unconditional_Std3": true
+  },
+  "refresh_backup_diff": {
+    "backup": "/tmp/s4p0-cove-green.pre-refresh-report-1386.bak",
+    "workspace": "/data/home/kirancodes/Documents/code/mochi-ws/ws/s4p0-cove-green",
+    "refresh_exit": 0,
+    "diff_exit": 1,
+    "diff_seconds": 8.473635115660727,
+    "diff_report": "/tmp/s4p0-pre-report1386-full.diff",
+    "all_paths_compared": true,
+    "exclusions": [],
+    "owned": {
+      "spec/Mochi/Foot/RefreshReportDeferred.lean": "same",
+      "spec/Mochi/Foot/RefreshAll.lean": "same",
+      "coord/tasks/C27-S4-P0-refresh-report.json": "same",
+      "coord/tasks/C27-S4-P0-land-base-memo.json": "same",
+      "coord/tasks/C27-S4-P0-green.json": "same",
+      "coord/C27-S4-P0-report-deferred.md": "same",
+      "coord/C27-S4-P0-report-deferred.json": "same",
+      "coord/C27-S4-P0-land-base-memo.md": "same",
+      "coord/C27-S4-P0-land-base-memo.json": "same"
+    },
+    "review": "Read every full diff entry: upstream1405 changes/additions, base metadata and two same-kind old private FIFOs only; no backup-only source or owned file changes."
+  },
+  "binaries": {
+    "mochi": "7f11b69e128d362a93e7cfebb2268c0d14c9c250fa48f7537971a69b2511f896",
+    "mochid": "888657584681863729332c0ac6f0790dd6e64b21309744194af1fc29b1d83895",
+    "mogi": "496734a0b074c5484c9b1fa300f30b92795f4ca37863b574150cfc4dd29f9312",
+    "leanfacts": "d85442f08657a84e2fc064665f6105b97bc7b1913053999e691bcc907a29b725"
+  },
+  "controller": "default-remote 0 7.743\ndefault-retry 0 0.694\ndefault-crash60 0 8.445\ndefault-limits 0 16.61\ndefault-workflow 0 19.573\nloaded-hot-remote 0 7.691\nloaded-hot-retry 0 0.708\nloaded-hot-crash60 0 8.235\nloaded-hot-limits 0 12.417\nfootprint-hot-remote 0 7.426\nfootprint-hot-retry 0 0.636\nfootprint-hot-crash60 0 8.493\nfootprint-hot-limits 0 59.763\nreuse 0 14.362\ntext 0 2.653\ntcb 0 0.047\nboard 0 0.068\np7-routes 0 6.546\ntable-u 0 0.817\nsnapshot-u 0 1.611\nflat-parent 0 2.101\nnative-u 0 2.01\nrefresh-keeps 0 0.561\nflat-negative 0 0.313\nnew-proof-axioms 0 1.217\nREFRESH REPORT GATES PASS\n",
+  "evidence": "/data/home/kirancodes/Documents/code/mochi-ws/ws/s4p0-cove-green/.lake/report-deferred-head1405-after"
+}

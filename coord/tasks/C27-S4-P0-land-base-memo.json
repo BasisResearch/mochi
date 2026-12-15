@@ -1,0 +1,14 @@
+[
+ {
+  "id": "C27-S4-P0-land-base-memo",
+  "group": "C27",
+  "owner": "codex-s4p3",
+  "state": "active",
+  "crit": false,
+  "dep": [
+   "C27-S4-P0-refresh-roots"
+  ],
+  "title": "Reuse the native landing historical base after key and head preparation",
+  "detail": "Broad cache held, not activated: U96.952->63.803s/workerCPU83.17->53.41s but workerpeak1198556->1933652kB (+61.3%). Conflicting land71.672->72.632s. Kernel three unconditional Std3 equalities, caller active.10399checks2 cap-response differences (forge-raws HTTP503 time cap),0 independent wrong bytes; exact workspaces/store. Default next measure tree-root-only memo without retaining historical file graphs. Report-only candidate goes to fresh-head gates/landing first. Evidence coord/C27-S4-P0-land-base-memo.md; frozen broad proof/bins private."
+ }
+]
