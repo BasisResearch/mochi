@@ -2190,6 +2190,194 @@ theorem slice_wide_large_witness_loaded
     return template.splitlines()
 
 
+REPORTS += ['slice_advice_world_loaded', 'slice_advice_safe_loaded', 'slice_advice_witness_loaded', 'slice_tick_world_loaded', 'slice_tick_safe_loaded', 'slice_tick_witness_loaded', 'slice_dispatch_world_loaded', 'slice_dispatch_safe_loaded', 'slice_dispatch_witness_loaded']
+
+def slice_advice_certificate_lines(hints):
+    hint = hints['put_slice.isra.0']
+    _, address, length, _, text_offset, text_address, text_size, *_ = hint['placement']
+    if length != 837:
+        raise ValueError("unexpected put_slice size")
+    template = """theorem slice_advice_world_loaded
+    (data : MachineData) (bias : Nat) (world : OutputWorld) (count : Nat) (old : Int)
+    (text : TextLoaded image @TEXT_OFFSET@ @TEXT_ADDRESS@ @TEXT_SIZE@ bias data.dmem)
+    (maps : PutSliceAdviceMaps data.dmem (Int64.ofNat (bias+@ADDRESS@)) count)
+    (writable : Mem.loadInt data.dmem ((Int64.ofNat (bias+@ADDRESS@))+2119552).toBitVec 8=some old)
+    (admission : ∀ (ready : MachineData) (output : OutputWorld), ∃ input : Syscall.Input OutputWorld,
+      input.state=⟨ready,(Int64.ofNat (bias+@ADDRESS@))+209⟩ ∧ input.pending=output ∧ Admitted input) :
+    Eventually adviceMachine (PutSliceAdviceComplete data (Int64.ofNat (bias+@ADDRESS@)) count world) ⟨⟨data,(Int64.ofNat (bias+@ADDRESS@))+153⟩,⟨world,none⟩⟩ := by
+  have loaded := symbol_prefix_loaded image @NAME_INDEXES@ @PLACEMENT@ bias 837
+    data.dmem slice_placement text (by decide)
+  have code : BytesAt data.dmem (Int64.ofNat (bias+@ADDRESS@)).toBitVec readerPutSliceBytes := by
+    simpa only [Int64.toBitVec_ofNat',slice_code] using loaded
+  exact put_slice_advice_complete_world data (Int64.ofNat (bias+@ADDRESS@)) world count old code maps writable admission
+
+theorem slice_advice_safe_loaded
+    (data : MachineData) (bias : Nat) (world : OutputWorld) (count : Nat) (old : Int)
+    (text : TextLoaded image @TEXT_OFFSET@ @TEXT_ADDRESS@ @TEXT_SIZE@ bias data.dmem)
+    (maps : PutSliceAdviceMaps data.dmem (Int64.ofNat (bias+@ADDRESS@)) count)
+    (writable : Mem.loadInt data.dmem ((Int64.ofNat (bias+@ADDRESS@))+2119552).toBitVec 8=some old)
+    (admission : ∀ (ready : MachineData) (output : OutputWorld), ∃ input : Syscall.Input OutputWorld,
+      input.state=⟨ready,(Int64.ofNat (bias+@ADDRESS@))+209⟩ ∧ input.pending=output ∧ Admitted input) :
+    ∀ steps, safePrefix adviceMachine (PutSliceAdviceComplete data (Int64.ofNat (bias+@ADDRESS@)) count world) steps ⟨⟨data,(Int64.ofNat (bias+@ADDRESS@))+153⟩,⟨world,none⟩⟩ := by
+  have loaded := symbol_prefix_loaded image @NAME_INDEXES@ @PLACEMENT@ bias 837
+    data.dmem slice_placement text (by decide)
+  have code : BytesAt data.dmem (Int64.ofNat (bias+@ADDRESS@)).toBitVec readerPutSliceBytes := by
+    simpa only [Int64.toBitVec_ofNat',slice_code] using loaded
+  exact put_slice_advice_complete_safe data (Int64.ofNat (bias+@ADDRESS@)) world count old code maps writable admission
+
+theorem slice_advice_witness_loaded
+    (data : MachineData) (bias : Nat) (world : OutputWorld) (count : Nat) (old : Int)
+    (text : TextLoaded image @TEXT_OFFSET@ @TEXT_ADDRESS@ @TEXT_SIZE@ bias data.dmem)
+    (maps : PutSliceAdviceMaps data.dmem (Int64.ofNat (bias+@ADDRESS@)) count)
+    (writable : Mem.loadInt data.dmem ((Int64.ofNat (bias+@ADDRESS@))+2119552).toBitVec 8=some old)
+    (admission : ∀ (ready : MachineData) (output : OutputWorld), ∃ input : Syscall.Input OutputWorld,
+      input.state=⟨ready,(Int64.ofNat (bias+@ADDRESS@))+209⟩ ∧ input.pending=output ∧ Admitted input) :
+    ∃ final, PutSliceAdviceComplete data (Int64.ofNat (bias+@ADDRESS@)) count world final := by
+  have loaded := symbol_prefix_loaded image @NAME_INDEXES@ @PLACEMENT@ bias 837
+    data.dmem slice_placement text (by decide)
+  have code : BytesAt data.dmem (Int64.ofNat (bias+@ADDRESS@)).toBitVec readerPutSliceBytes := by
+    simpa only [Int64.toBitVec_ofNat',slice_code] using loaded
+  exact put_slice_advice_complete_witness data (Int64.ofNat (bias+@ADDRESS@)) world count old code maps writable admission
+
+theorem slice_tick_world_loaded
+    (data : MachineData) (bias : Nat) (world : OutputWorld) (counter : UInt64) (count : Nat)
+    (text : TextLoaded image @TEXT_OFFSET@ @TEXT_ADDRESS@ @TEXT_SIZE@ bias data.dmem)
+    (counterWord : Mem.loadInt data.dmem ((Int64.ofNat (bias+@ADDRESS@))+2119552).toBitVec 8=
+      some (counter.toNat : Int))
+    (maps : PutSliceAdviceMaps
+      (Mem.storeInt data.dmem ((Int64.ofNat (bias+@ADDRESS@))+2119552).toBitVec 8
+        (data.regs.rcx+counter).toBitVec.toInt) (Int64.ofNat (bias+@ADDRESS@)) count)
+    (admission : ∀ (ready : MachineData) (output : OutputWorld), ∃ input : Syscall.Input OutputWorld,
+      input.state=⟨ready,(Int64.ofNat (bias+@ADDRESS@))+209⟩ ∧ input.pending=output ∧ Admitted input) :
+    Eventually adviceMachine (PutSliceTickComplete data (Int64.ofNat (bias+@ADDRESS@)) counter world) ⟨⟨data,(Int64.ofNat (bias+@ADDRESS@))+128⟩,⟨world,none⟩⟩ := by
+  have loaded := symbol_prefix_loaded image @NAME_INDEXES@ @PLACEMENT@ bias 837
+    data.dmem slice_placement text (by decide)
+  have code : BytesAt data.dmem (Int64.ofNat (bias+@ADDRESS@)).toBitVec readerPutSliceBytes := by
+    simpa only [Int64.toBitVec_ofNat',slice_code] using loaded
+  exact put_slice_tick_complete_world data (Int64.ofNat (bias+@ADDRESS@)) counter world count code counterWord maps admission
+
+theorem slice_tick_safe_loaded
+    (data : MachineData) (bias : Nat) (world : OutputWorld) (counter : UInt64) (count : Nat)
+    (text : TextLoaded image @TEXT_OFFSET@ @TEXT_ADDRESS@ @TEXT_SIZE@ bias data.dmem)
+    (counterWord : Mem.loadInt data.dmem ((Int64.ofNat (bias+@ADDRESS@))+2119552).toBitVec 8=
+      some (counter.toNat : Int))
+    (maps : PutSliceAdviceMaps
+      (Mem.storeInt data.dmem ((Int64.ofNat (bias+@ADDRESS@))+2119552).toBitVec 8
+        (data.regs.rcx+counter).toBitVec.toInt) (Int64.ofNat (bias+@ADDRESS@)) count)
+    (admission : ∀ (ready : MachineData) (output : OutputWorld), ∃ input : Syscall.Input OutputWorld,
+      input.state=⟨ready,(Int64.ofNat (bias+@ADDRESS@))+209⟩ ∧ input.pending=output ∧ Admitted input) :
+    ∀ steps, safePrefix adviceMachine (PutSliceTickComplete data (Int64.ofNat (bias+@ADDRESS@)) counter world) steps ⟨⟨data,(Int64.ofNat (bias+@ADDRESS@))+128⟩,⟨world,none⟩⟩ := by
+  have loaded := symbol_prefix_loaded image @NAME_INDEXES@ @PLACEMENT@ bias 837
+    data.dmem slice_placement text (by decide)
+  have code : BytesAt data.dmem (Int64.ofNat (bias+@ADDRESS@)).toBitVec readerPutSliceBytes := by
+    simpa only [Int64.toBitVec_ofNat',slice_code] using loaded
+  exact put_slice_tick_complete_safe data (Int64.ofNat (bias+@ADDRESS@)) counter world count code counterWord maps admission
+
+theorem slice_tick_witness_loaded
+    (data : MachineData) (bias : Nat) (world : OutputWorld) (counter : UInt64) (count : Nat)
+    (text : TextLoaded image @TEXT_OFFSET@ @TEXT_ADDRESS@ @TEXT_SIZE@ bias data.dmem)
+    (counterWord : Mem.loadInt data.dmem ((Int64.ofNat (bias+@ADDRESS@))+2119552).toBitVec 8=
+      some (counter.toNat : Int))
+    (maps : PutSliceAdviceMaps
+      (Mem.storeInt data.dmem ((Int64.ofNat (bias+@ADDRESS@))+2119552).toBitVec 8
+        (data.regs.rcx+counter).toBitVec.toInt) (Int64.ofNat (bias+@ADDRESS@)) count)
+    (admission : ∀ (ready : MachineData) (output : OutputWorld), ∃ input : Syscall.Input OutputWorld,
+      input.state=⟨ready,(Int64.ofNat (bias+@ADDRESS@))+209⟩ ∧ input.pending=output ∧ Admitted input) :
+    ∃ final, PutSliceTickComplete data (Int64.ofNat (bias+@ADDRESS@)) counter world final := by
+  have loaded := symbol_prefix_loaded image @NAME_INDEXES@ @PLACEMENT@ bias 837
+    data.dmem slice_placement text (by decide)
+  have code : BytesAt data.dmem (Int64.ofNat (bias+@ADDRESS@)).toBitVec readerPutSliceBytes := by
+    simpa only [Int64.toBitVec_ofNat',slice_code] using loaded
+  exact put_slice_tick_complete_witness data (Int64.ofNat (bias+@ADDRESS@)) counter world count code counterWord maps admission
+
+theorem slice_dispatch_world_loaded (owned : BitVec 64 → Prop) (data : MachineData)
+    (bias : Nat) (counter : UInt64) (world : OutputWorld) (count : Nat)
+    (text : TextLoaded image @TEXT_OFFSET@ @TEXT_ADDRESS@ @TEXT_SIZE@ bias data.dmem)
+    (codeOwned : ∀ index, index<readerPutSliceBytes.length → owned ((Int64.ofNat (bias+@ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (counterOwned : ∀ index, index<8 → owned (((Int64.ofNat (bias+@ADDRESS@))+2119552).toBitVec+BitVec.ofNat 64 index))
+    (separate : ∀ address, owned address → ∀ offset : Nat, offset∈[8,16,24,32] →
+      ∀ index, index<8 → address≠data.regs.rsp.toBitVec-BitVec.ofNat 64 offset+BitVec.ofNat 64 index)
+    (slots : PutSliceStackWords data 4)
+    (counterWord : Mem.loadInt data.dmem ((Int64.ofNat (bias+@ADDRESS@))+2119552).toBitVec 8=some (counter.toNat : Int))
+    (lengthBound : data.regs.rcx.toNat≤data.regs.rsi.toNat)
+    (offsetBound : data.regs.rdx.toNat≤data.regs.rsi.toNat-data.regs.rcx.toNat)
+    (small : data.regs.rcx.toNat≤262143)
+    (maps : PutSliceAdviceMaps
+      (Mem.storeInt (putSlicePrologueData data).dmem ((Int64.ofNat (bias+@ADDRESS@))+2119552).toBitVec 8
+        (data.regs.rcx+counter).toBitVec.toInt) (Int64.ofNat (bias+@ADDRESS@)) count)
+    (admission : ∀ (ready : MachineData) (output : OutputWorld), ∃ input : Syscall.Input OutputWorld,
+      input.state=⟨ready,(Int64.ofNat (bias+@ADDRESS@))+209⟩ ∧ input.pending=output ∧ Admitted input) :
+    Eventually adviceMachine (PutSliceDispatchComplete data (Int64.ofNat (bias+@ADDRESS@)) counter world)
+      ⟨⟨data,(Int64.ofNat (bias+@ADDRESS@))⟩,⟨world,none⟩⟩ := by
+  have loaded := symbol_prefix_loaded image @NAME_INDEXES@ @PLACEMENT@ bias 837
+    data.dmem slice_placement text (by decide)
+  have code : BytesAt data.dmem (Int64.ofNat (bias+@ADDRESS@)).toBitVec readerPutSliceBytes := by
+    simpa only [Int64.toBitVec_ofNat',slice_code] using loaded
+  exact put_slice_dispatch_complete_world owned data (Int64.ofNat (bias+@ADDRESS@)) counter world count code codeOwned counterOwned separate slots counterWord lengthBound offsetBound small maps admission
+
+theorem slice_dispatch_safe_loaded (owned : BitVec 64 → Prop) (data : MachineData)
+    (bias : Nat) (counter : UInt64) (world : OutputWorld) (count : Nat)
+    (text : TextLoaded image @TEXT_OFFSET@ @TEXT_ADDRESS@ @TEXT_SIZE@ bias data.dmem)
+    (codeOwned : ∀ index, index<readerPutSliceBytes.length → owned ((Int64.ofNat (bias+@ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (counterOwned : ∀ index, index<8 → owned (((Int64.ofNat (bias+@ADDRESS@))+2119552).toBitVec+BitVec.ofNat 64 index))
+    (separate : ∀ address, owned address → ∀ offset : Nat, offset∈[8,16,24,32] →
+      ∀ index, index<8 → address≠data.regs.rsp.toBitVec-BitVec.ofNat 64 offset+BitVec.ofNat 64 index)
+    (slots : PutSliceStackWords data 4)
+    (counterWord : Mem.loadInt data.dmem ((Int64.ofNat (bias+@ADDRESS@))+2119552).toBitVec 8=some (counter.toNat : Int))
+    (lengthBound : data.regs.rcx.toNat≤data.regs.rsi.toNat)
+    (offsetBound : data.regs.rdx.toNat≤data.regs.rsi.toNat-data.regs.rcx.toNat)
+    (small : data.regs.rcx.toNat≤262143)
+    (maps : PutSliceAdviceMaps
+      (Mem.storeInt (putSlicePrologueData data).dmem ((Int64.ofNat (bias+@ADDRESS@))+2119552).toBitVec 8
+        (data.regs.rcx+counter).toBitVec.toInt) (Int64.ofNat (bias+@ADDRESS@)) count)
+    (admission : ∀ (ready : MachineData) (output : OutputWorld), ∃ input : Syscall.Input OutputWorld,
+      input.state=⟨ready,(Int64.ofNat (bias+@ADDRESS@))+209⟩ ∧ input.pending=output ∧ Admitted input) :
+    ∀ steps, safePrefix adviceMachine (PutSliceDispatchComplete data (Int64.ofNat (bias+@ADDRESS@)) counter world)
+      steps ⟨⟨data,(Int64.ofNat (bias+@ADDRESS@))⟩,⟨world,none⟩⟩ := by
+  have loaded := symbol_prefix_loaded image @NAME_INDEXES@ @PLACEMENT@ bias 837
+    data.dmem slice_placement text (by decide)
+  have code : BytesAt data.dmem (Int64.ofNat (bias+@ADDRESS@)).toBitVec readerPutSliceBytes := by
+    simpa only [Int64.toBitVec_ofNat',slice_code] using loaded
+  exact put_slice_dispatch_complete_safe owned data (Int64.ofNat (bias+@ADDRESS@)) counter world count code codeOwned counterOwned separate slots counterWord lengthBound offsetBound small maps admission
+
+theorem slice_dispatch_witness_loaded (owned : BitVec 64 → Prop) (data : MachineData)
+    (bias : Nat) (counter : UInt64) (world : OutputWorld) (count : Nat)
+    (text : TextLoaded image @TEXT_OFFSET@ @TEXT_ADDRESS@ @TEXT_SIZE@ bias data.dmem)
+    (codeOwned : ∀ index, index<readerPutSliceBytes.length → owned ((Int64.ofNat (bias+@ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (counterOwned : ∀ index, index<8 → owned (((Int64.ofNat (bias+@ADDRESS@))+2119552).toBitVec+BitVec.ofNat 64 index))
+    (separate : ∀ address, owned address → ∀ offset : Nat, offset∈[8,16,24,32] →
+      ∀ index, index<8 → address≠data.regs.rsp.toBitVec-BitVec.ofNat 64 offset+BitVec.ofNat 64 index)
+    (slots : PutSliceStackWords data 4)
+    (counterWord : Mem.loadInt data.dmem ((Int64.ofNat (bias+@ADDRESS@))+2119552).toBitVec 8=some (counter.toNat : Int))
+    (lengthBound : data.regs.rcx.toNat≤data.regs.rsi.toNat)
+    (offsetBound : data.regs.rdx.toNat≤data.regs.rsi.toNat-data.regs.rcx.toNat)
+    (small : data.regs.rcx.toNat≤262143)
+    (maps : PutSliceAdviceMaps
+      (Mem.storeInt (putSlicePrologueData data).dmem ((Int64.ofNat (bias+@ADDRESS@))+2119552).toBitVec 8
+        (data.regs.rcx+counter).toBitVec.toInt) (Int64.ofNat (bias+@ADDRESS@)) count)
+    (admission : ∀ (ready : MachineData) (output : OutputWorld), ∃ input : Syscall.Input OutputWorld,
+      input.state=⟨ready,(Int64.ofNat (bias+@ADDRESS@))+209⟩ ∧ input.pending=output ∧ Admitted input) :
+    ∃ final, PutSliceDispatchComplete data (Int64.ofNat (bias+@ADDRESS@)) counter world final := by
+  have loaded := symbol_prefix_loaded image @NAME_INDEXES@ @PLACEMENT@ bias 837
+    data.dmem slice_placement text (by decide)
+  have code : BytesAt data.dmem (Int64.ofNat (bias+@ADDRESS@)).toBitVec readerPutSliceBytes := by
+    simpa only [Int64.toBitVec_ofNat',slice_code] using loaded
+  exact put_slice_dispatch_complete_witness owned data (Int64.ofNat (bias+@ADDRESS@)) counter world count code codeOwned counterOwned separate slots counterWord lengthBound offsetBound small maps admission
+
+"""
+    values = {
+        '@PLACEMENT@': "⟨"+",".join(map(str,hint['placement']))+"⟩",
+        '@NAME_INDEXES@': str(list(b'put_slice.isra.0'))+f" {hint['symtab']} {hint['symbol']} {hint['load']}",
+        '@ADDRESS@': str(address),
+        '@TEXT_OFFSET@': str(text_offset),
+        '@TEXT_ADDRESS@': str(text_address),
+        '@TEXT_SIZE@': str(text_size),
+    }
+    for marker, value in values.items():
+        template = template.replace(marker,value)
+    return template.splitlines()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("elf", type=Path)
@@ -2231,6 +2419,7 @@ def main():
     lines += slice_small_certificate_lines(hints)
     lines += slice_buffered_certificate_lines(hints)
     lines += slice_large_certificate_lines(hints)
+    lines += slice_advice_certificate_lines(hints)
     lines += ["end Mochi.Machine.Mread.Artifact", ""]
     lines += ["#print axioms Mochi.Machine.Mread.Artifact." + name for name in REPORTS]
     args.output.write_text("\n".join(lines) + "\n")

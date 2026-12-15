@@ -100,3 +100,5 @@ import MochiMread.PutSliceSmallSpec
 import MochiMread.PutSliceBufferedComplete
 
 import MochiMread.WidePutSliceLargeComplete
+
+import MochiMread.AdviceDispatchComplete

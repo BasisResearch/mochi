@@ -1,0 +1,15 @@
+[
+ {
+  "id": "C27-S4-P0-U-table",
+  "group": "C27",
+  "owner": "codex-s4p3",
+  "state": "active",
+  "crit": true,
+  "dep": [
+   "C27-S4-P0-land-base-memo"
+  ],
+  "title": "Keep flat-table reads for unpatched files during live U landings",
+  "detail": "Profile1420GDB27childstacks:14snapshotMapKeys,8leftAlone,7snapshotWith,16NativeThin.checked (overlappingcounts,notexclusiveCPUpercent). Exact live40prefix,27samples,42requests/U+checkoutpass,fixturehashesunchanged,allownnativeprocessesstopped;allprofiletimings/peaks excluded. CurrentleftAlone usesfileLinesARd forallfilesdespiteexistingtab; Untouched.snapshotTab globallyabandons tablewhenSidePatch nonempty. DefaultP0integrates existingfileLinesTab perfile: patchedkeys useoriginalpatchedreader,unpatchedkeysusetable/fallback. Proveequalityoflines/leftAlone/snapshot/completeactions/plansunderexistingInv/Rd.Agrees/TabIFor/RelF2/KeyCache.Valid contractsonly; no strengthenedassumptions,oldstatements/definitionsunchanged,Std3only. NewP0module/calleronly;NativeThin/P5bodies,P7/gatesalgorithmsuntouched. Firstproveprojectedhelpers,thenwireandcompare sameCoveprefix/normalgates. Loadeddefaultheld.",
+  "evidence": ".lake/land-stacks1420/diagnostic.json; case/daemon.log"
+ }
+]

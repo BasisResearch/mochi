@@ -8,7 +8,9 @@
   "dep": [
    "C27-S4-P0-refresh-roots"
   ],
-  "title": "Reuse the native landing historical base after key and head preparation",
-  "detail": "Broad cache held, not activated: U96.952->63.803s/workerCPU83.17->53.41s but workerpeak1198556->1933652kB (+61.3%). Conflicting land71.672->72.632s. Kernel three unconditional Std3 equalities, caller active.10399checks2 cap-response differences (forge-raws HTTP503 time cap),0 independent wrong bytes; exact workspaces/store. Default next measure tree-root-only memo without retaining historical file graphs. Report-only candidate goes to fresh-head gates/landing first. Evidence coord/C27-S4-P0-land-base-memo.md; frozen broad proof/bins private."
+  "title": "Profile live landing and reuse data without retaining whole historical graphs",
+  "detail": "Both experiments held, no active source change. Broadfilememo improvesU35.8%CPU but+735096kB worker. Tree-only1417fourarms: five unconditionalStd3equalities/kernel/native1591/defaultPASS, 10399checks percomparison only knownreadcaps+intentionalbinarymetadata;0independentwrongbytes, exactworkspaces/store. L U79.193->75.039s/CPU70.99->66.72s/peak+8648kB, but negativecontrols vary andLRsameLandcode gives82.738s/73.52CPU. LR refresh106.207->126.174s/CPU105.18->122.35s. No reliable improvement demonstrated; restore originalcaller/removeexperimentalmodule (archivedprivately). Defaultnextprofile original liveU child underGDB, excludeallprofiletimings, then fix dominantcall. P5/P7/gates algorithms untouched. Evidencecoord/C27-S4-P0-tree-root-1417.md.",
+  "tree_only_candidate": "Held; archivedproof/source/bins. ActiveMochidexact1417baseline. Nextfullbackup/refresh/diff, freshnativecontrol andliveU stackprofile.",
+  "live_profile_1420": "PASS diagnostic:27childstacks,0parent,14snapshotMapKeys/8leftAlone/7snapshotWith/16NativeThin.checked overlappingcounts. Uandcheckoutpass,42requests(2knownreadcaps),fixturehashesunchanged,allownnativeprocessesstopped. No timingsclaimed. Dominant historicalreads visibleincleanchecks andsnapshotWithRd despiteflatprefix. NewownC27-S4-P0-U-table wires existingline-tableperfile, oldownerdefinitionsunchanged."
  }
 ]

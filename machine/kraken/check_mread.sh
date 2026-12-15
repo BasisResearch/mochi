@@ -2015,6 +2015,102 @@ generic.update({
     'Mochi.Machine.Mread.put_slice_wide_pending_finish_world',
     'Mochi.Machine.Mread.put_slice_wide_pending_loop_world',
 })
+generic.update({
+    'Mochi.Machine.Mread.Syscall.advice_output_iff_wide',
+    'Mochi.Machine.Mread.Syscall.advice_output_return_frame',
+    'Mochi.Machine.Mread.Syscall.advice_output_available',
+    'Mochi.Machine.Mread.advice_external_refines',
+    'Mochi.Machine.Mread.advice_wide_step',
+    'Mochi.Machine.Mread.advice_wide_eventually',
+    'Mochi.Machine.Mread.put_slice_advice_fetch_153',
+    'Mochi.Machine.Mread.put_slice_advice_scalar_fetch_153',
+    'Mochi.Machine.Mread.put_slice_advice_fetch_156',
+    'Mochi.Machine.Mread.put_slice_advice_scalar_fetch_156',
+    'Mochi.Machine.Mread.put_slice_advice_fetch_164',
+    'Mochi.Machine.Mread.put_slice_advice_scalar_fetch_164',
+    'Mochi.Machine.Mread.put_slice_advice_fetch_171',
+    'Mochi.Machine.Mread.put_slice_advice_scalar_fetch_171',
+    'Mochi.Machine.Mread.put_slice_advice_fetch_176',
+    'Mochi.Machine.Mread.put_slice_advice_scalar_fetch_176',
+    'Mochi.Machine.Mread.put_slice_advice_fetch_178',
+    'Mochi.Machine.Mread.put_slice_advice_scalar_fetch_178',
+    'Mochi.Machine.Mread.put_slice_advice_fetch_181',
+    'Mochi.Machine.Mread.put_slice_advice_scalar_fetch_181',
+    'Mochi.Machine.Mread.put_slice_advice_fetch_192',
+    'Mochi.Machine.Mread.put_slice_advice_scalar_fetch_192',
+    'Mochi.Machine.Mread.put_slice_advice_fetch_197',
+    'Mochi.Machine.Mread.put_slice_advice_scalar_fetch_197',
+    'Mochi.Machine.Mread.put_slice_advice_fetch_200',
+    'Mochi.Machine.Mread.put_slice_advice_scalar_fetch_200',
+    'Mochi.Machine.Mread.put_slice_advice_fetch_204',
+    'Mochi.Machine.Mread.put_slice_advice_scalar_fetch_204',
+    'Mochi.Machine.Mread.put_slice_advice_syscall_fetch_209',
+    'Mochi.Machine.Mread.put_slice_advice_fetch_211',
+    'Mochi.Machine.Mread.put_slice_advice_scalar_fetch_211',
+    'Mochi.Machine.Mread.put_slice_advice_fetch_215',
+    'Mochi.Machine.Mread.put_slice_advice_scalar_fetch_215',
+    'Mochi.Machine.Mread.put_slice_advice_fetch_222',
+    'Mochi.Machine.Mread.put_slice_advice_scalar_fetch_222',
+    'Mochi.Machine.Mread.put_slice_advice_fetch_224',
+    'Mochi.Machine.Mread.put_slice_advice_scalar_fetch_224',
+    'Mochi.Machine.Mread.advice_step_at',
+    'Mochi.Machine.Mread.advice_cpu_block_world',
+    'Mochi.Machine.Mread.advice_machine_witness',
+    'Mochi.Machine.Mread.advice_eventually_witness',
+    'Mochi.Machine.Mread.PutSlicePopFrame.of_word',
+    'Mochi.Machine.Mread.put_slice_advice_saved_restored_frame',
+    'Mochi.Machine.Mread.put_slice_advice_saved_return_exec',
+    'Mochi.Machine.Mread.put_slice_advice_map_args_exec',
+    'Mochi.Machine.Mread.put_slice_advice_opened_address',
+    'Mochi.Machine.Mread.put_slice_advice_count_exec',
+    'Mochi.Machine.Mread.put_slice_advice_lea_exec',
+    'Mochi.Machine.Mread.put_slice_advice_immediate_exec',
+    'Mochi.Machine.Mread.put_slice_advice_setup_exec',
+    'Mochi.Machine.Mread.put_slice_advice_empty_guard_exec',
+    'Mochi.Machine.Mread.put_slice_advice_begin_exec',
+    'Mochi.Machine.Mread.put_slice_advice_align_exec',
+    'Mochi.Machine.Mread.put_slice_advice_increment_exec',
+    'Mochi.Machine.Mread.put_slice_advice_loop_guard_exec',
+    'Mochi.Machine.Mread.put_slice_advice_advance_exec',
+    'Mochi.Machine.Mread.put_slice_advice_clear_exec',
+    'Mochi.Machine.Mread.advice_output_discard',
+    'Mochi.Machine.Mread.put_slice_advice_syscall_world',
+    'Mochi.Machine.Mread.put_slice_advice_reply_frame',
+    'Mochi.Machine.Mread.put_slice_advice_slot_address',
+    'Mochi.Machine.Mread.PutSliceAdviceFrame.refl',
+    'Mochi.Machine.Mread.PutSliceAdviceFrame.finish',
+    'Mochi.Machine.Mread.PutSliceAdviceFrame.pop_frame',
+    'Mochi.Machine.Mread.put_slice_advice_count_nat',
+    'Mochi.Machine.Mread.put_slice_advice_index_next',
+    'Mochi.Machine.Mread.PutSliceAdviceMaps.frame',
+    'Mochi.Machine.Mread.put_slice_advice_prepare_world',
+    'Mochi.Machine.Mread.put_slice_advice_advance_world',
+    'Mochi.Machine.Mread.put_slice_advice_one_world',
+    'Mochi.Machine.Mread.put_slice_advice_loop_world',
+    'Mochi.Machine.Mread.put_slice_advice_loop_safe',
+    'Mochi.Machine.Mread.put_slice_advice_loop_witness',
+    'Mochi.Machine.Mread.put_slice_advice_begin_world',
+    'Mochi.Machine.Mread.put_slice_advice_clear_world',
+    'Mochi.Machine.Mread.put_slice_advice_cleared_word',
+    'Mochi.Machine.Mread.put_slice_advice_through_world',
+    'Mochi.Machine.Mread.put_slice_advice_complete_world',
+    'Mochi.Machine.Mread.put_slice_advice_complete_safe',
+    'Mochi.Machine.Mread.put_slice_advice_complete_witness',
+    'Mochi.Machine.Mread.put_slice_advice_memory_frame',
+    'Mochi.Machine.Mread.put_slice_advice_code_preserved',
+    'Mochi.Machine.Mread.put_slice_advice_bytes_preserved',
+    'Mochi.Machine.Mread.put_slice_tick_dispatch_exec',
+    'Mochi.Machine.Mread.put_slice_dispatch_entry_exec',
+    'Mochi.Machine.Mread.put_slice_dispatch_entry_world',
+    'Mochi.Machine.Mread.put_slice_tick_complete_world',
+    'Mochi.Machine.Mread.put_slice_tick_complete_safe',
+    'Mochi.Machine.Mread.put_slice_tick_complete_witness',
+    'Mochi.Machine.Mread.put_slice_tick_counter_bounded',
+    'Mochi.Machine.Mread.put_slice_dispatch_complete_world',
+    'Mochi.Machine.Mread.put_slice_dispatch_complete_safe',
+    'Mochi.Machine.Mread.put_slice_dispatch_complete_witness',
+    'Mochi.Machine.Mread.put_slice_dispatch_counter_bounded',
+})
 for path, expected in [(out / 'axioms.log', generic), (out / 'elf.log', artifact)]:
     text = path.read_text()
     reports = re.findall(
@@ -2593,11 +2689,13 @@ slice_hints, _ = search_hints(image, {'put_slice.isra.0'})
 image[slice_hints['put_slice.isra.0']['placement'][0] + 138] ^= 1
 (out / 'mread-slice-changed.elf').write_bytes(image)
 slice_rows = json.loads((out / 'put_slice.json').read_text())
-selected = [0,2,4,5,6,9,15,18,21,24,30,34,41,128,135,138,145,151,235,242,248,251,257,264,271,278,280,285,292,295,298,302,304,306,310,320,325,329,333,336,338,341,348,351,357,360,367,369,374,377,380,384,392,399,404,409,416,419,421,424,430,433,436,438,443,446,450,631,632,633,635,637,664,671,678,683,686,688,696,699,702,704,707,709,712,714,716,721,726,729,731,736,738,743,748,751,753,760,771,776,784,787,790,793,795,798,800,803,806,808,813,815,820,825,828,830,832]
+selected = [0,2,4,5,6,9,15,18,21,24,30,34,41,128,135,138,145,151,153,156,164,171,176,178,181,192,197,200,204,209,211,215,222,224,235,242,248,251,257,264,271,278,280,285,292,295,298,302,304,306,310,320,325,329,333,336,338,341,348,351,357,360,367,369,374,377,380,384,392,399,404,409,416,419,421,424,430,433,436,438,443,446,450,631,632,633,635,637,664,671,678,683,686,688,696,699,702,704,707,709,712,714,716,721,726,729,731,736,738,743,748,751,753,760,771,776,784,787,790,793,795,798,800,803,806,808,813,815,820,825,828,830,832]
 for pc in selected:
     rows = [dict(row) for row in slice_rows]
     row = next(row for row in rows if row['pc']==pc)
-    row['text'] = 'hlt' if pc in [302,310,409,776] else 'nop'
+    words = row['text'].split()
+    is_nop = any(word.startswith('nop') for word in words) or words == ['xchg', '%ax,%ax']
+    row['text'] = 'hlt' if is_nop else 'nop'
     (out / f'slice-instruction-{pc}.json').write_text(json.dumps(rows)+'\n')
 rows = [dict(row) for row in slice_rows]
 row = next(row for row in rows if row['pc']==298)
@@ -2610,7 +2708,7 @@ if row['text']==original:
 image = bytearray(diagnostic_image)
 image[slice_hints['put_slice.isra.0']['placement'][0]+300] ^= 1
 (out / 'mread-slice-cmov-changed.elf').write_bytes(image)
-for offset, stem in [(707,'pending-write'),(793,'direct-write')]:
+for offset, stem in [(707,'pending-write'),(793,'direct-write'),(209,'advice')]:
     image = bytearray(diagnostic_image)
     image[slice_hints['put_slice.isra.0']['placement'][0]+offset] ^= 1
     (out / f'mread-slice-{stem}-changed.elf').write_bytes(image)
@@ -2780,13 +2878,13 @@ import re
 import sys
 out=Path(sys.argv[1])
 entries=(out/'slice-mutants.txt').read_text().splitlines()
-if len(entries)!=len(set(entries)) or len(entries)!=118:
+if len(entries)!=len(set(entries)) or len(entries)!=134:
     raise SystemExit('incomplete slice AST audit')
 for pc in entries:
     text=(out/f'negative-slice-{pc}.log').read_text()
     if 'uncaught exception:' not in text or re.search(r'^(?:error\b|.*:\d+:\d+:\s+error\b)',text,re.M):
         raise SystemExit(f'slice rejection requires a verification exception at {pc}')
-print('Rejected all 118 selected slice instruction mutations')
+print('Rejected all 134 selected slice instruction mutations')
 PYSLICEAST
 python3 "$repo/tools/kraken_mread_certificate.py" "$out/mread-changed.elf" \
   "$out/ReaderMutantCertificate.lean"
@@ -3032,5 +3130,30 @@ first=re.search(r'^.*?:(\d+):\d+:\s+error\b',log.read_text(),re.M)
 if first is None or not start<=int(first[1])<end:
     raise SystemExit('first whole-ELF slice rejection must be slice_code')
 print('Rejected the whole-ELF slice direct write opcode mutation at its checked code quote')
+PYSLICEELF
+python3 "$repo/tools/kraken_mread_certificate.py" "$out/mread-slice-advice-changed.elf" \
+  "$out/ReaderSliceAdviceMutantCertificate.lean"
+if nice "$lake" env lean "$out/ReaderSliceAdviceMutantCertificate.lean" > "$out/negative-slice-advice-elf.log" 2>&1; then
+  echo 'changed whole-ELF slice advisory syscall opcode was accepted' >&2
+  exit 1
+else
+  rejected_status=$?
+fi
+if (( rejected_status != 1 )); then
+  echo "slice quote rejection exited $rejected_status" >&2
+  exit 1
+fi
+python3 - "$out/ReaderSliceAdviceMutantCertificate.lean" "$out/negative-slice-advice-elf.log" <<'PYSLICEELF'
+from pathlib import Path
+import re
+import sys
+certificate, log=map(Path,sys.argv[1:])
+lines=certificate.read_text().splitlines()
+start=next(index+1 for index,line in enumerate(lines) if line.startswith('theorem slice_code '))
+end=next((index+1 for index in range(start,len(lines)) if lines[index].startswith('theorem ')),len(lines)+1)
+first=re.search(r'^.*?:(\d+):\d+:\s+error\b',log.read_text(),re.M)
+if first is None or not start<=int(first[1])<end:
+    raise SystemExit('first whole-ELF slice rejection must be slice_code')
+print('Rejected the whole-ELF slice advisory syscall opcode mutation at its checked code quote')
 PYSLICEELF
 echo 'Reader proofs, standard-axiom audits, ELF bytes, objdump ASTs and negative checks passed'

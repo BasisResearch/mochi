@@ -1815,7 +1815,7 @@ limit suffices for the buffered-slice paths. The direct proof uses the
 larger-request relation for both its success and failure cases.
 
 This extension adds 161 standard-axiom reports in 43 modules and three
-loaded ELF contracts. The reader gate requires 2117 library and 247
+loaded ELF contracts. The reader gate requires 2211 library and 256
 whole-ELF reports, retaining all 244 preceding theorem headers. The same
 837-byte quote checks 117 selected objdump ASTs, 367 slice branch changes,
 118 slice instruction/operand changes and six slice whole-ELF mutations.
@@ -1828,3 +1828,41 @@ Captures are local. Both C components remain in the TCB. Mapping
 maintenance, lengths starting at 262144, full commands, remaining
 syscalls/errors, opaque FFI, deployed capture, inflate and Darwin proofs
 continue.
+
+### Native cache-advice maintenance
+
+`AdviceDispatchComplete.lean` proves the actual function entry through
+its positive-body dispatch at offset 235, including either touched-counter
+guard outcome and the entire optional mapping-advice loop. It derives the
+source pointer and length, executes all four PUSHs and every descriptor
+load, visits each represented mapping and resets the counter after advice.
+The physical counter is bounded by 262143 at completion. The live source,
+stack, caller registers awaiting POPs, vector state and output streams are
+preserved. Scratch registers can change during advice. Every finite prefix
+is safe and completion is inhabited. The standalone tick and advice entry
+points have the same checked completion guarantees.
+
+The Linux syscall extension covers raw syscall 28 with
+`MADV_DONTNEED=4`, every successful return and every errno 1..4095. It
+contains every preceding output transition and agrees with that relation
+at every other syscall number. Ordinary memory stability across advisory
+calls is an explicit OS fidelity assumption. The represented descriptors
+must describe read-only mappings with immutable backing files and no
+private dirty pages. The model abstracts page-cache eviction and later
+faults while preserving the ordinary bytes observed by the program.
+Descriptor readability after the initial native saves and counter store,
+at most 24 opened entries, finite admitted kernel calls and the established
+hardware/System V assumptions remain explicit premises.
+
+This extension adds 94 standard-axiom library reports in 33 modules and
+nine loaded-ELF contracts, including the original function entry. The gate
+requires 2211 reader library and 256 reader ELF reports. The same 837-byte
+quote checks 133 selected objdump ASTs, 397 slice branch changes and 134
+slice instruction changes. It also rejects a changed advisory syscall
+opcode. All 22 whole-ELF mutation cases are required. The original 247 ELF
+theorem headers remain exact.
+
+The complete positive output-body and return composition after maintenance,
+lengths starting at 262144, full commands, opaque FFI, deployed capture,
+inflate and Darwin proofs continue. Captures are local. Both C components
+remain in the TCB.

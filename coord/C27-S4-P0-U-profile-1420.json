@@ -1,0 +1,51 @@
+{
+  "scope": "GDB samples of live U landing after first40requests; timing/sampler fields excluded from performance evidence",
+  "head": 1420,
+  "native_mochid_sha256": "b969fd7e6bef41a65fc24378af2c57bd2f64d2cf8e9c750100064c456031696a",
+  "fixture_before": {
+    "objects": "0f227d7a3e94678fbb65f64092b2173c85fe06fe2a1345591be9daadcd816fb5",
+    "log": "5f5a6580c547aec826ca5e8465cf887a0541463e8eea434f270f68031c3f7abf"
+  },
+  "signals": 27,
+  "owned_processes": {
+    "parent.pid": {
+      "pid": 27,
+      "start_time": "711687222"
+    },
+    "child.pid": {
+      "pid": 307,
+      "start_time": "711750534"
+    }
+  },
+  "passed": true,
+  "harness_exit": 0,
+  "all_owned_native_processes_stopped": true,
+  "requests": 42,
+  "read_cap_failures": [
+    {
+      "label": "forge-search",
+      "cap": "the read took too long"
+    },
+    {
+      "label": "conflicts-open",
+      "cap": "the read took too long"
+    }
+  ],
+  "expected_responses": 40,
+  "samples": 27,
+  "parent_samples": 0,
+  "child_samples": 27,
+  "fixture_after": {
+    "objects": "0f227d7a3e94678fbb65f64092b2173c85fe06fe2a1345591be9daadcd816fb5",
+    "log": "5f5a6580c547aec826ca5e8465cf887a0541463e8eea434f270f68031c3f7abf"
+  },
+  "stack_presence_counts": {
+    "total_child_stops": 27,
+    "snapshotMapKeys": 14,
+    "leftAlone": 8,
+    "snapshotWith": 7,
+    "NativeThin.checked": 16
+  },
+  "interpretation": "Counts overlap; not exclusiveCPUtimes. No GDBtiming/peakclaims. Profileusesfrozen1417controlwithallsourcesexact1420.",
+  "next": "C27-S4-P0-U-table,newP0fileperfilecacheprojectionsofleftAlone/snapshotpatch;oldNativeThinreferenceunchanged."
+}
