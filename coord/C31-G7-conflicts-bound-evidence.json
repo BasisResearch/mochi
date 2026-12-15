@@ -1,0 +1,1022 @@
+{
+ "task": "C31-G7-conflicts-bound",
+ "owner": "codex-s4p5",
+ "status": "Verified on unchanged base1400 after freeze lift; submitted as one implementation landing; refresh refused due unrelated F1355546.",
+ "base": 1400,
+ "binary": {
+  "path": "/tmp/conflicts-bound-p5-release2-bin/mochi",
+  "sha256": "2cdd66c3cde7e7294a6fd45a9273ce6420cc1815937a93322e70cfa9dd2f9d8d"
+ },
+ "sources": {
+  "spec/Main.lean": "c928a2e3d9801a4f0b812fd0aa7fdc4a9cf26337ad0142122b29c8d5169501da",
+  "spec/Mochi/Foot/ConflictsMeta.lean": "e63d90604f6fb6ef2f13dda2268da498099335e407d6dc9d483e268460b209af",
+  "spec/Mochi/Foot/ConflictsCold.lean": "61129d40aed6860e1862a5386d82b984910cdacf225bc1b0a26d1cb56931165a",
+  "spec/Mochi/Foot/ConflictsBound.lean": "4b00dab2ee45a126573f5a43c955b28849f663d0cafda8654625156bad860da7",
+  "tools/diag/c31-conflicts-bound/Check.lean": "242c15c5309b5f326b2609b1de0acf9e668d03e00988118e8860c86f2b44422e",
+  "tools/diag/c31-conflicts-bound/Loaded.lean": "639435f792559fa270a0898bccfe4c1a2c0287b0b6348172bef220733cfa0577",
+  "tools/diag/c31-conflicts-bound/build.py": "27607658cac65a280aca7ba9d10b132a866919403f1cc73e0f8d2c3cc9a60b0b",
+  "tools/diag/c31-conflicts-bound/bench.py": "51825c5770898290cd42ee7f63ba09b06a5b6ef085091b071d377b9f891c66c6",
+  "tools/diag/c31-conflicts-bound/README.md": "591f648e80036571ba0fcd165623440a591170878ba741b3d8f2c864daa5e478"
+ },
+ "store": {
+  "landings": 1175,
+  "files": 2423,
+  "flag_rows": 195,
+  "next_id": 1680181,
+  "objects": "f910155579b46ef4a1bbaf562b77e900c4f4bbb5c7efb126af62678283196909",
+  "log": "3214942111b398ccf99799960c4f5f86a56762202f876eab7516ac1f8187e788"
+ },
+ "method": {
+  "memory_max_bytes": 4294967296,
+  "swap_max_bytes": 0,
+  "nice": 10,
+  "fresh_reflink_copy_per_case": true,
+  "page_cache_flushed": false,
+  "cold": "no saved flag rows",
+  "raw_cold": "no flag rows or footprint tables",
+  "raw_store_unchanged": true,
+  "heavy_readers_serialized": true
+ },
+ "matrix": [
+  {
+   "label": "new-cold-json",
+   "command": [
+    "/run/current-system/sw/bin/systemd-run",
+    "--user",
+    "--quiet",
+    "--wait",
+    "--pipe",
+    "--collect",
+    "--unit=mochi-conflicts-bound-p5-3-new-cold-json",
+    "-p",
+    "MemoryMax=4G",
+    "-p",
+    "MemorySwapMax=0",
+    "-p",
+    "Nice=10",
+    "-p",
+    "RuntimeMaxSec=255",
+    "--working-directory=/tmp/conflicts-bound-p5-cli-release2/new-cold-json/store",
+    "/run/current-system/sw/bin/time",
+    "-v",
+    "-o",
+    "/tmp/conflicts-bound-p5-cli-release2/new-cold-json/time",
+    "/run/current-system/sw/bin/timeout",
+    "--signal=TERM",
+    "--kill-after=5",
+    "240",
+    "/run/current-system/sw/bin/env",
+    "-u",
+    "MOCHI_REMOTE",
+    "-u",
+    "MOCHI_TOKEN",
+    "-u",
+    "MOCHI_AUTO_UPGRADE",
+    "-u",
+    "MOCHI_UPGRADED",
+    "-u",
+    "MOCHI_MAPPED",
+    "LEAN_NUM_THREADS=6",
+    "MOCHI_NO_MIRROR=1",
+    "/tmp/conflicts-bound-p5-release2-bin/mochi",
+    "conflicts",
+    "--json"
+   ],
+   "exit": 4,
+   "binary_sha256": "2cdd66c3cde7e7294a6fd45a9273ce6420cc1815937a93322e70cfa9dd2f9d8d",
+   "wall_s": 30.89654974313453,
+   "peak_rss_kib": 2330924,
+   "store_unchanged": true,
+   "reply_bytes": 56213,
+   "reply_sha256": "6f9504ef27944eb52b68a2a0a5be6400ebfa305daaba76f4ba689cdc42bfd5a4",
+   "reply_equal_loaded_reference": true
+  },
+  {
+   "label": "new-cached-json",
+   "command": [
+    "/run/current-system/sw/bin/systemd-run",
+    "--user",
+    "--quiet",
+    "--wait",
+    "--pipe",
+    "--collect",
+    "--unit=mochi-conflicts-bound-p5-3-new-cached-json",
+    "-p",
+    "MemoryMax=4G",
+    "-p",
+    "MemorySwapMax=0",
+    "-p",
+    "Nice=10",
+    "-p",
+    "RuntimeMaxSec=255",
+    "--working-directory=/tmp/conflicts-bound-p5-cli-release2/new-cached-json/store",
+    "/run/current-system/sw/bin/time",
+    "-v",
+    "-o",
+    "/tmp/conflicts-bound-p5-cli-release2/new-cached-json/time",
+    "/run/current-system/sw/bin/timeout",
+    "--signal=TERM",
+    "--kill-after=5",
+    "240",
+    "/run/current-system/sw/bin/env",
+    "-u",
+    "MOCHI_REMOTE",
+    "-u",
+    "MOCHI_TOKEN",
+    "-u",
+    "MOCHI_AUTO_UPGRADE",
+    "-u",
+    "MOCHI_UPGRADED",
+    "-u",
+    "MOCHI_MAPPED",
+    "LEAN_NUM_THREADS=6",
+    "MOCHI_NO_MIRROR=1",
+    "/tmp/conflicts-bound-p5-release2-bin/mochi",
+    "conflicts",
+    "--json"
+   ],
+   "exit": 4,
+   "binary_sha256": "2cdd66c3cde7e7294a6fd45a9273ce6420cc1815937a93322e70cfa9dd2f9d8d",
+   "wall_s": 21.371212743222713,
+   "peak_rss_kib": 2329628,
+   "store_unchanged": true,
+   "reply_bytes": 56213,
+   "reply_sha256": "6f9504ef27944eb52b68a2a0a5be6400ebfa305daaba76f4ba689cdc42bfd5a4",
+   "reply_equal_loaded_reference": true
+  },
+  {
+   "label": "new-raw-cold-json",
+   "command": [
+    "/run/current-system/sw/bin/systemd-run",
+    "--user",
+    "--quiet",
+    "--wait",
+    "--pipe",
+    "--collect",
+    "--unit=mochi-conflicts-bound-p5-3-new-raw-cold-json",
+    "-p",
+    "MemoryMax=4G",
+    "-p",
+    "MemorySwapMax=0",
+    "-p",
+    "Nice=10",
+    "-p",
+    "RuntimeMaxSec=255",
+    "--working-directory=/tmp/conflicts-bound-p5-cli-release2/new-raw-cold-json/store",
+    "/run/current-system/sw/bin/time",
+    "-v",
+    "-o",
+    "/tmp/conflicts-bound-p5-cli-release2/new-raw-cold-json/time",
+    "/run/current-system/sw/bin/timeout",
+    "--signal=TERM",
+    "--kill-after=5",
+    "240",
+    "/run/current-system/sw/bin/env",
+    "-u",
+    "MOCHI_REMOTE",
+    "-u",
+    "MOCHI_TOKEN",
+    "-u",
+    "MOCHI_AUTO_UPGRADE",
+    "-u",
+    "MOCHI_UPGRADED",
+    "-u",
+    "MOCHI_MAPPED",
+    "LEAN_NUM_THREADS=6",
+    "MOCHI_NO_MIRROR=1",
+    "/tmp/conflicts-bound-p5-release2-bin/mochi",
+    "conflicts",
+    "--json"
+   ],
+   "exit": 4,
+   "binary_sha256": "2cdd66c3cde7e7294a6fd45a9273ce6420cc1815937a93322e70cfa9dd2f9d8d",
+   "wall_s": 33.291936988011,
+   "peak_rss_kib": 2332400,
+   "store_unchanged": true,
+   "reply_bytes": 56213,
+   "reply_sha256": "6f9504ef27944eb52b68a2a0a5be6400ebfa305daaba76f4ba689cdc42bfd5a4",
+   "reply_equal_loaded_reference": true
+  },
+  {
+   "label": "new-corrupt-flags-json",
+   "command": [
+    "/run/current-system/sw/bin/systemd-run",
+    "--user",
+    "--quiet",
+    "--wait",
+    "--pipe",
+    "--collect",
+    "--unit=mochi-conflicts-bound-p5-3-new-corrupt-flags-json",
+    "-p",
+    "MemoryMax=4G",
+    "-p",
+    "MemorySwapMax=0",
+    "-p",
+    "Nice=10",
+    "-p",
+    "RuntimeMaxSec=255",
+    "--working-directory=/tmp/conflicts-bound-p5-cli-release2/new-corrupt-flags-json/store",
+    "/run/current-system/sw/bin/time",
+    "-v",
+    "-o",
+    "/tmp/conflicts-bound-p5-cli-release2/new-corrupt-flags-json/time",
+    "/run/current-system/sw/bin/timeout",
+    "--signal=TERM",
+    "--kill-after=5",
+    "240",
+    "/run/current-system/sw/bin/env",
+    "-u",
+    "MOCHI_REMOTE",
+    "-u",
+    "MOCHI_TOKEN",
+    "-u",
+    "MOCHI_AUTO_UPGRADE",
+    "-u",
+    "MOCHI_UPGRADED",
+    "-u",
+    "MOCHI_MAPPED",
+    "LEAN_NUM_THREADS=6",
+    "MOCHI_NO_MIRROR=1",
+    "/tmp/conflicts-bound-p5-release2-bin/mochi",
+    "conflicts",
+    "--json"
+   ],
+   "exit": 4,
+   "binary_sha256": "2cdd66c3cde7e7294a6fd45a9273ce6420cc1815937a93322e70cfa9dd2f9d8d",
+   "wall_s": 31.760127780027688,
+   "peak_rss_kib": 2331496,
+   "store_unchanged": true,
+   "reply_bytes": 56213,
+   "reply_sha256": "6f9504ef27944eb52b68a2a0a5be6400ebfa305daaba76f4ba689cdc42bfd5a4",
+   "reply_equal_loaded_reference": true
+  },
+  {
+   "label": "new-cached-text",
+   "command": [
+    "/run/current-system/sw/bin/systemd-run",
+    "--user",
+    "--quiet",
+    "--wait",
+    "--pipe",
+    "--collect",
+    "--unit=mochi-conflicts-bound-p5-3-new-cached-text",
+    "-p",
+    "MemoryMax=4G",
+    "-p",
+    "MemorySwapMax=0",
+    "-p",
+    "Nice=10",
+    "-p",
+    "RuntimeMaxSec=255",
+    "--working-directory=/tmp/conflicts-bound-p5-cli-release2-text-final/new-cached-text/store",
+    "/run/current-system/sw/bin/time",
+    "-v",
+    "-o",
+    "/tmp/conflicts-bound-p5-cli-release2-text-final/new-cached-text/time",
+    "/run/current-system/sw/bin/timeout",
+    "--signal=TERM",
+    "--kill-after=5",
+    "240",
+    "/run/current-system/sw/bin/env",
+    "-u",
+    "MOCHI_REMOTE",
+    "-u",
+    "MOCHI_TOKEN",
+    "-u",
+    "MOCHI_AUTO_UPGRADE",
+    "-u",
+    "MOCHI_UPGRADED",
+    "-u",
+    "MOCHI_MAPPED",
+    "LEAN_NUM_THREADS=6",
+    "MOCHI_NO_MIRROR=1",
+    "/tmp/conflicts-bound-p5-release2-bin/mochi",
+    "conflicts"
+   ],
+   "exit": 4,
+   "binary_sha256": "2cdd66c3cde7e7294a6fd45a9273ce6420cc1815937a93322e70cfa9dd2f9d8d",
+   "wall_s": 28.904843722004443,
+   "peak_rss_kib": 2327332,
+   "store_unchanged": true,
+   "reply_bytes": 383986,
+   "reply_sha256": "f6ad6c0db7dd42f150eb9bc4c209b9047c0194d80a5cb5361529eed6b10a97be",
+   "reply_equal_loaded_reference": true
+  }
+ ],
+ "matrix_artifacts": [
+  "/tmp/conflicts-bound-p5-cli-release2/results.json",
+  "/tmp/conflicts-bound-p5-cli-release2-text-final/results.json"
+ ],
+ "oracle_driver_correction": "Initial text drivers returned immediately at the exit marker and omitted the existing 229-byte hint after it. Corrected Loaded.lean processes every local action, as the CLI does. Original failed comparisons retained; a final CLI text run passes byte-for-byte comparison against the complete loaded reference.",
+ "controls_base1400": [
+  {
+   "label": "old-cold-json",
+   "command": [
+    "/run/current-system/sw/bin/systemd-run",
+    "--user",
+    "--quiet",
+    "--wait",
+    "--pipe",
+    "--collect",
+    "--unit=mochi-conflicts-bound-p5-7-old-cold-json",
+    "-p",
+    "MemoryMax=4G",
+    "-p",
+    "MemorySwapMax=0",
+    "-p",
+    "Nice=10",
+    "-p",
+    "RuntimeMaxSec=195",
+    "--working-directory=/tmp/conflicts-bound-p5-cli-final/old-cold-json/store",
+    "/run/current-system/sw/bin/time",
+    "-v",
+    "-o",
+    "/tmp/conflicts-bound-p5-cli-final/old-cold-json/time",
+    "/run/current-system/sw/bin/timeout",
+    "--signal=TERM",
+    "--kill-after=5",
+    "180",
+    "/run/current-system/sw/bin/env",
+    "-u",
+    "MOCHI_REMOTE",
+    "-u",
+    "MOCHI_TOKEN",
+    "-u",
+    "MOCHI_AUTO_UPGRADE",
+    "-u",
+    "MOCHI_UPGRADED",
+    "-u",
+    "MOCHI_MAPPED",
+    "LEAN_NUM_THREADS=6",
+    "MOCHI_NO_MIRROR=1",
+    "/tmp/conflicts-bound-p5-control-bin/mochi",
+    "conflicts",
+    "--json"
+   ],
+   "exit": 1,
+   "wall_s": 31.322323200292885,
+   "peak_rss_kib": null,
+   "store_unchanged": true,
+   "reply_bytes": 0,
+   "reply_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "failure_kind": "oom-kill",
+   "cgroup_memory_peak_bytes": 4294967296,
+   "binary_sha256": "bcc4206fa98380ff50c0829b0307151c295887b4edad5a66e4f21266840b60cf"
+  },
+  {
+   "label": "old-cached-json",
+   "command": [
+    "/run/current-system/sw/bin/systemd-run",
+    "--user",
+    "--quiet",
+    "--wait",
+    "--pipe",
+    "--collect",
+    "--unit=mochi-conflicts-bound-p5-7-old-cached-json",
+    "-p",
+    "MemoryMax=4G",
+    "-p",
+    "MemorySwapMax=0",
+    "-p",
+    "Nice=10",
+    "-p",
+    "RuntimeMaxSec=195",
+    "--working-directory=/tmp/conflicts-bound-p5-cli-final/old-cached-json/store",
+    "/run/current-system/sw/bin/time",
+    "-v",
+    "-o",
+    "/tmp/conflicts-bound-p5-cli-final/old-cached-json/time",
+    "/run/current-system/sw/bin/timeout",
+    "--signal=TERM",
+    "--kill-after=5",
+    "180",
+    "/run/current-system/sw/bin/env",
+    "-u",
+    "MOCHI_REMOTE",
+    "-u",
+    "MOCHI_TOKEN",
+    "-u",
+    "MOCHI_AUTO_UPGRADE",
+    "-u",
+    "MOCHI_UPGRADED",
+    "-u",
+    "MOCHI_MAPPED",
+    "LEAN_NUM_THREADS=6",
+    "MOCHI_NO_MIRROR=1",
+    "/tmp/conflicts-bound-p5-control-bin/mochi",
+    "conflicts",
+    "--json"
+   ],
+   "exit": 4,
+   "wall_s": 21.763055426068604,
+   "peak_rss_kib": 2655344,
+   "store_unchanged": true,
+   "reply_bytes": 56213,
+   "reply_sha256": "6f9504ef27944eb52b68a2a0a5be6400ebfa305daaba76f4ba689cdc42bfd5a4",
+   "reply_equal_loaded_reference": true,
+   "binary_sha256": "bcc4206fa98380ff50c0829b0307151c295887b4edad5a66e4f21266840b60cf"
+  }
+ ],
+ "independent_loaded_reference": {
+  "reference": {
+   "cmd": [
+    "/run/current-system/sw/bin/time",
+    "-v",
+    "-o",
+    "/tmp/conflicts-bound-p5-loaded-reference.time",
+    "timeout",
+    "--signal=TERM",
+    "--kill-after=5",
+    "600",
+    "prlimit",
+    "--as=17179869184",
+    "--",
+    "/tmp/conflicts-bound-p5-loaded-bin/probe"
+   ],
+   "exit": 4,
+   "wall_s": 52.167057601734996,
+   "before": {
+    "objects": "f910155579b46ef4a1bbaf562b77e900c4f4bbb5c7efb126af62678283196909",
+    "log": "3214942111b398ccf99799960c4f5f86a56762202f876eab7516ac1f8187e788"
+   },
+   "after": {
+    "objects": "f910155579b46ef4a1bbaf562b77e900c4f4bbb5c7efb126af62678283196909",
+    "log": "3214942111b398ccf99799960c4f5f86a56762202f876eab7516ac1f8187e788"
+   },
+   "store_unchanged": true,
+   "reply_sha256": "6f9504ef27944eb52b68a2a0a5be6400ebfa305daaba76f4ba689cdc42bfd5a4",
+   "reply_bytes": 56213,
+   "peak_rss_kib": 5720388
+  },
+  "all-actions-text-reference": {
+   "cmd": [
+    "/run/current-system/sw/bin/time",
+    "-v",
+    "-o",
+    "/tmp/conflicts-bound-p5-loaded-all-actions-text-reference.time",
+    "timeout",
+    "--signal=TERM",
+    "--kill-after=5",
+    "600",
+    "prlimit",
+    "--as=17179869184",
+    "--",
+    "/tmp/conflicts-bound-p5-loaded3-bin/probe",
+    "text"
+   ],
+   "exit": 4,
+   "wall_s": 44.696167756803334,
+   "before": {
+    "objects": "f910155579b46ef4a1bbaf562b77e900c4f4bbb5c7efb126af62678283196909",
+    "log": "3214942111b398ccf99799960c4f5f86a56762202f876eab7516ac1f8187e788"
+   },
+   "after": {
+    "objects": "f910155579b46ef4a1bbaf562b77e900c4f4bbb5c7efb126af62678283196909",
+    "log": "3214942111b398ccf99799960c4f5f86a56762202f876eab7516ac1f8187e788"
+   },
+   "store_unchanged": true,
+   "reply_sha256": "f6ad6c0db7dd42f150eb9bc4c209b9047c0194d80a5cb5361529eed6b10a97be",
+   "reply_bytes": 383986,
+   "peak_rss_kib": 5721480
+  }
+ },
+ "proofs": {
+  "Mochi.Foot.ConflictsMeta.labels_eq": [
+   "Quot.sound",
+   "propext"
+  ],
+  "Mochi.Foot.ConflictsMeta.edges_eq": [
+   "Quot.sound",
+   "propext"
+  ],
+  "Mochi.Foot.ConflictsMeta.writes_eq": [
+   "Classical.choice",
+   "Quot.sound",
+   "propext"
+  ],
+  "Mochi.Foot.ConflictsMeta.reads_eq": [
+   "Classical.choice",
+   "Quot.sound",
+   "propext"
+  ],
+  "Mochi.Foot.ConflictsMeta.lookup_eq": [
+   "Classical.choice",
+   "Quot.sound",
+   "propext"
+  ],
+  "Mochi.Foot.ConflictsMeta.landing_eq": [
+   "Classical.choice",
+   "Quot.sound",
+   "propext"
+  ],
+  "Mochi.Foot.ConflictsMeta.targetFilter_eq": [
+   "Classical.choice",
+   "Quot.sound",
+   "propext"
+  ],
+  "Mochi.Foot.ConflictsMeta.written_eq": [
+   "Classical.choice",
+   "Quot.sound",
+   "propext"
+  ],
+  "Mochi.Foot.ConflictsCold.step_sim": [
+   "Classical.choice",
+   "Quot.sound",
+   "propext"
+  ],
+  "Mochi.Foot.ConflictsCold.fold_sim": [
+   "Classical.choice",
+   "Quot.sound",
+   "propext"
+  ],
+  "Mochi.Foot.ConflictsCold.order_eq": [
+   "Classical.choice",
+   "Quot.sound",
+   "propext"
+  ],
+  "Mochi.Foot.ConflictsCold.advance_eq": [
+   "Classical.choice",
+   "Quot.sound",
+   "propext"
+  ],
+  "Mochi.Foot.ConflictsCold.advance_ok": [
+   "Classical.choice",
+   "Quot.sound",
+   "propext"
+  ],
+  "Mochi.Foot.ConflictsCold.check_eq": [
+   "Classical.choice",
+   "Quot.sound",
+   "propext"
+  ],
+  "Mochi.Foot.ConflictsCold.check_ok": [
+   "Classical.choice",
+   "Quot.sound",
+   "propext"
+  ],
+  "Mochi.Foot.ConflictsCold.trace_eq": [
+   "Classical.choice",
+   "Quot.sound",
+   "propext"
+  ],
+  "Mochi.Foot.ConflictsCold.keyTrace_eq": [
+   "Classical.choice",
+   "Quot.sound",
+   "propext"
+  ],
+  "Mochi.Foot.ConflictsCold.collect_eq": [
+   "Classical.choice",
+   "Quot.sound",
+   "propext"
+  ],
+  "Mochi.Foot.ConflictsCold.flags_eq": [
+   "Classical.choice",
+   "Quot.sound",
+   "propext"
+  ],
+  "Mochi.Foot.ConflictsCold.cold_eq": [
+   "Classical.choice",
+   "Quot.sound",
+   "propext"
+  ],
+  "Mochi.Foot.ConflictsBound.editMax_ids": [
+   "Quot.sound",
+   "propext"
+  ],
+  "Mochi.Foot.ConflictsBound.changeMax_ids": [
+   "Quot.sound",
+   "propext"
+  ],
+  "Mochi.Foot.ConflictsBound.nextId_eq": [
+   "Classical.choice",
+   "Quot.sound",
+   "propext"
+  ],
+  "Mochi.Foot.ConflictsBound.conflicts_eq": [
+   "Classical.choice",
+   "Quot.sound",
+   "propext"
+  ],
+  "Mochi.Foot.ConflictsBound.conflictFiles_eq": [
+   "Classical.choice",
+   "Quot.sound",
+   "propext"
+  ],
+  "Mochi.Foot.ConflictsBound.dropped_eq": [
+   "Classical.choice",
+   "Quot.sound",
+   "propext"
+  ],
+  "Mochi.Foot.ConflictsBound.items_eq": [
+   "Classical.choice",
+   "Quot.sound",
+   "propext"
+  ],
+  "Mochi.Foot.ConflictsBound.plan_eq": [
+   "Classical.choice",
+   "Quot.sound",
+   "propext"
+  ],
+  "Mochi.Foot.ConflictsBound.coldPlan_sound": [
+   "Classical.choice",
+   "Quot.sound",
+   "propext"
+  ],
+  "Mochi.Foot.ConflictsBound.prepared_eq": [
+   "Classical.choice",
+   "Quot.sound",
+   "propext"
+  ],
+  "Mochi.Foot.ConflictsBound.prepared_keys": [
+   "Classical.choice",
+   "Quot.sound",
+   "propext"
+  ],
+  "Mochi.Foot.ConflictsMeta.labelsKeys_eq": [
+   "Classical.choice",
+   "Quot.sound",
+   "propext"
+  ],
+  "Mochi.Foot.ConflictsMeta.writesKeys_eq": [
+   "Classical.choice",
+   "Quot.sound",
+   "propext"
+  ],
+  "Mochi.Foot.ConflictsMeta.edgesKeys_eq": [
+   "Classical.choice",
+   "Quot.sound",
+   "propext"
+  ],
+  "Mochi.Foot.ConflictsBound.droppedKeys_eq": [
+   "Classical.choice",
+   "Quot.sound",
+   "propext"
+  ],
+  "Mochi.Foot.ConflictsBound.itemsKeys_eq": [
+   "Classical.choice",
+   "Quot.sound",
+   "propext"
+  ],
+  "Mochi.Foot.ConflictsBound.planKeys_eq": [
+   "Classical.choice",
+   "Quot.sound",
+   "propext"
+  ],
+  "Mochi.Foot.ConflictsBound.preparedPlan_eq": [
+   "Classical.choice",
+   "Quot.sound",
+   "propext"
+  ]
+ },
+ "statements": {
+  "theorems_added": [
+   "Mochi.Foot.ConflictsCold.trace_eq",
+   "Mochi.Foot.ConflictsCold.keyTrace_eq",
+   "Mochi.Foot.ConflictsCold.advance_ok",
+   "Mochi.Foot.ConflictsCold.collect_eq",
+   "Mochi.Foot.ConflictsCold.order_eq",
+   "Mochi.Foot.ConflictsCold.check_ok",
+   "Mochi.Foot.ConflictsCold.advance_eq",
+   "Mochi.Foot.ConflictsCold.cold_eq",
+   "Mochi.Foot.ConflictsCold.check_eq",
+   "Mochi.Foot.ConflictsCold.flags_eq",
+   "Mochi.Foot.ConflictsCold.fold_sim",
+   "Mochi.Foot.ConflictsCold.step_sim",
+   "Mochi.Foot.ConflictsBound.editMax_ids",
+   "Mochi.Foot.ConflictsBound.preparedPlan_eq",
+   "Mochi.Foot.ConflictsBound.coldPlan_sound",
+   "Mochi.Foot.ConflictsBound.dropped_eq",
+   "Mochi.Foot.ConflictsBound.droppedKeys_eq",
+   "Mochi.Foot.ConflictsBound.itemsKeys_eq",
+   "Mochi.Foot.ConflictsBound.prepared_eq",
+   "Mochi.Foot.ConflictsBound.plan_eq",
+   "Mochi.Foot.ConflictsBound.items_eq",
+   "Mochi.Foot.ConflictsBound.prepared_keys",
+   "Mochi.Foot.ConflictsBound.conflictFiles_eq",
+   "Mochi.Foot.ConflictsBound.changeMax_ids",
+   "Mochi.Foot.ConflictsBound.conflicts_eq",
+   "Mochi.Foot.ConflictsBound.nextId_eq",
+   "Mochi.Foot.ConflictsBound.planKeys_eq",
+   "Mochi.Foot.ConflictsMeta.edges_eq",
+   "Mochi.Foot.ConflictsMeta.writes_eq",
+   "Mochi.Foot.ConflictsMeta.labels_eq",
+   "Mochi.Foot.ConflictsMeta.edgesKeys_eq",
+   "Mochi.Foot.ConflictsMeta.written_eq",
+   "Mochi.Foot.ConflictsMeta.targetFilter_eq",
+   "Mochi.Foot.ConflictsMeta.labelsKeys_eq",
+   "Mochi.Foot.ConflictsMeta.lookup_eq",
+   "Mochi.Foot.ConflictsMeta.landing_eq",
+   "Mochi.Foot.ConflictsMeta.reads_eq",
+   "Mochi.Foot.ConflictsMeta.writesKeys_eq"
+  ],
+  "theorems": 9808,
+  "statements_changed": [],
+  "spec_defs_changed": [],
+  "spec_defs": 173,
+  "ok": true,
+  "meaning_exact": true,
+  "meaning_changed": [],
+  "approved_changed": []
+ },
+ "gates": [
+  {
+   "name": "build",
+   "exit": 0,
+   "wall_s": 0.6243438418023288,
+   "command": [
+    "nice",
+    "lake",
+    "build",
+    "mochi",
+    "mochid",
+    "leanfacts"
+   ],
+   "log": "/tmp/conflicts-bound-p5-gate-build.log"
+  },
+  {
+   "name": "statements",
+   "exit": 0,
+   "wall_s": 121.54060056060553,
+   "command": [
+    "bash",
+    "tools/spec_statements.sh",
+    ".mochi/conflicts-base1400-spec",
+    "spec"
+   ],
+   "log": "/tmp/conflicts-bound-p5-gate-statements.log"
+  },
+  {
+   "name": "native-build",
+   "exit": 0,
+   "wall_s": 7.185484367888421,
+   "command": [
+    "/nix/store/9r02ykx9y35lf4gk6gc30gnag1y8ncp7-python3-3.13.15/bin/python3",
+    "-B",
+    "tools/diag/c31-conflicts-bound/build.py",
+    "/tmp/conflicts-bound-p5-check-bin",
+    "tools/diag/c31-conflicts-bound/Check.lean"
+   ],
+   "log": "/tmp/conflicts-bound-p5-gate-native-build.log"
+  },
+  {
+   "name": "native",
+   "exit": 0,
+   "wall_s": 1.1130868229083717,
+   "command": [
+    "/tmp/conflicts-bound-p5-check-bin/probe"
+   ],
+   "log": "/tmp/conflicts-bound-p5-gate-native.log"
+  },
+  {
+   "name": "runtime",
+   "exit": 0,
+   "wall_s": 40.275313193909824,
+   "command": [
+    "/nix/store/9r02ykx9y35lf4gk6gc30gnag1y8ncp7-python3-3.13.15/bin/python3",
+    "-B",
+    ".mochi/runtime-conflicts.py"
+   ],
+   "log": "/tmp/conflicts-bound-p5-gate-runtime.log"
+  },
+  {
+   "name": "cli-get",
+   "exit": 0,
+   "wall_s": 0.8021730850450695,
+   "command": [
+    "/nix/store/9r02ykx9y35lf4gk6gc30gnag1y8ncp7-python3-3.13.15/bin/python3",
+    "-B",
+    "tools/remote/cli_get_modes_test.py"
+   ],
+   "log": "/tmp/conflicts-bound-p5-gate-cli-get.log"
+  },
+  {
+   "name": "fuzz-regressions",
+   "exit": 0,
+   "wall_s": 3.2134639527648687,
+   "command": [
+    "sh",
+    "tools/fuzz/regress/run_all.sh"
+   ],
+   "log": "/tmp/conflicts-bound-p5-gate-fuzz-regressions.log"
+  },
+  {
+   "name": "text",
+   "exit": 0,
+   "wall_s": 2.628441331908107,
+   "command": [
+    "/nix/store/9r02ykx9y35lf4gk6gc30gnag1y8ncp7-python3-3.13.15/bin/python3",
+    "-B",
+    "tools/no_sorry_text.py",
+    "spec"
+   ],
+   "log": "/tmp/conflicts-bound-p5-gate-text.log"
+  }
+ ],
+ "runtime": [
+  {
+   "name": "remote-0",
+   "exit": 0,
+   "wall_s": 8.179833275731653,
+   "fixture": {
+    "original": "tools/remote_test.sh",
+    "sha256": "a38bb784af94b0dca618f4248bd3d76ed80e33face54013ba78e4da6dcec6fa7",
+    "port": 44053,
+    "changes": "private fixture copy: absolute R and reserved ephemeral PORT only",
+    "changed_lines": [
+     [
+      "R=$(cd \"$(dirname \"$0\")/..\" && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi",
+      "R=/home/kirancodes/Documents/code/mochi-ws/ws/conflicts-bound-p5; B=$R/spec/.lake/build/bin; M=$B/mochi"
+     ],
+     [
+      "PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT",
+      "PORT=44053; URL=http://127.0.0.1:$PORT"
+     ]
+    ]
+   },
+   "log": "/tmp/conflicts-bound-p5-gate-remote-0.log"
+  },
+  {
+   "name": "retry-0",
+   "exit": 0,
+   "wall_s": 0.7658327328972518,
+   "fixture": {
+    "original": "tools/remote/retry_test.sh",
+    "sha256": "d297e9e6574b5b1ac3d601f167c25320901dad65ceb25bc70ac64fe99fa02235",
+    "port": 45423,
+    "changes": "private fixture copy: absolute R and reserved ephemeral PORT only",
+    "changed_lines": [
+     [
+      "R=$(cd \"$(dirname \"$0\")/../..\" && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi",
+      "R=/home/kirancodes/Documents/code/mochi-ws/ws/conflicts-bound-p5; B=$R/spec/.lake/build/bin; M=$B/mochi"
+     ],
+     [
+      "PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT",
+      "PORT=45423; URL=http://127.0.0.1:$PORT"
+     ]
+    ]
+   },
+   "log": "/tmp/conflicts-bound-p5-gate-retry-0.log"
+  },
+  {
+   "name": "remote-1",
+   "exit": 0,
+   "wall_s": 7.979450576007366,
+   "fixture": {
+    "original": "tools/remote_test.sh",
+    "sha256": "a38bb784af94b0dca618f4248bd3d76ed80e33face54013ba78e4da6dcec6fa7",
+    "port": 56791,
+    "changes": "private fixture copy: absolute R and reserved ephemeral PORT only",
+    "changed_lines": [
+     [
+      "R=$(cd \"$(dirname \"$0\")/..\" && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi",
+      "R=/home/kirancodes/Documents/code/mochi-ws/ws/conflicts-bound-p5; B=$R/spec/.lake/build/bin; M=$B/mochi"
+     ],
+     [
+      "PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT",
+      "PORT=56791; URL=http://127.0.0.1:$PORT"
+     ]
+    ]
+   },
+   "log": "/tmp/conflicts-bound-p5-gate-remote-1.log"
+  },
+  {
+   "name": "retry-1",
+   "exit": 0,
+   "wall_s": 0.6655064127407968,
+   "fixture": {
+    "original": "tools/remote/retry_test.sh",
+    "sha256": "d297e9e6574b5b1ac3d601f167c25320901dad65ceb25bc70ac64fe99fa02235",
+    "port": 47671,
+    "changes": "private fixture copy: absolute R and reserved ephemeral PORT only",
+    "changed_lines": [
+     [
+      "R=$(cd \"$(dirname \"$0\")/../..\" && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi",
+      "R=/home/kirancodes/Documents/code/mochi-ws/ws/conflicts-bound-p5; B=$R/spec/.lake/build/bin; M=$B/mochi"
+     ],
+     [
+      "PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT",
+      "PORT=47671; URL=http://127.0.0.1:$PORT"
+     ]
+    ]
+   },
+   "log": "/tmp/conflicts-bound-p5-gate-retry-1.log"
+  },
+  {
+   "name": "limits",
+   "exit": 0,
+   "wall_s": 14.44186433032155,
+   "fixture": {
+    "original": "tools/remote/limits_test.sh",
+    "sha256": "de7e115fcb298b6aab8951e7d64c8c0e899f0315e79016190ff2e3166b0cc50e",
+    "port": 45797,
+    "changes": "private fixture copy: absolute R and reserved ephemeral PORT only",
+    "changed_lines": [
+     [
+      "R=$(cd \"$(dirname \"$0\")/../..\" && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi",
+      "R=/home/kirancodes/Documents/code/mochi-ws/ws/conflicts-bound-p5; B=$R/spec/.lake/build/bin; M=$B/mochi"
+     ],
+     [
+      "PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT",
+      "PORT=45797; URL=http://127.0.0.1:$PORT"
+     ]
+    ]
+   },
+   "log": "/tmp/conflicts-bound-p5-gate-limits.log"
+  },
+  {
+   "name": "crash-loaded",
+   "exit": 0,
+   "wall_s": 1.8678040220402181,
+   "fixture": {
+    "original": "tools/remote/daemon_crash_test.sh",
+    "sha256": "a41e052ddd52d842e56ce6b5a4780ba6fcccad96d5833927db93affa16895e96",
+    "port": 42905,
+    "changes": "private fixture copy: absolute R and reserved ephemeral PORT only",
+    "changed_lines": [
+     [
+      "R=$(cd \"$(dirname \"$0\")/../..\" && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi",
+      "R=/home/kirancodes/Documents/code/mochi-ws/ws/conflicts-bound-p5; B=$R/spec/.lake/build/bin; M=$B/mochi"
+     ],
+     [
+      "PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT",
+      "PORT=42905; URL=http://127.0.0.1:$PORT"
+     ]
+    ]
+   },
+   "log": "/tmp/conflicts-bound-p5-gate-crash-loaded.log"
+  },
+  {
+   "name": "crash-mapped",
+   "exit": 0,
+   "wall_s": 1.8679859512485564,
+   "fixture": {
+    "original": "tools/remote/daemon_crash_test.sh",
+    "sha256": "a41e052ddd52d842e56ce6b5a4780ba6fcccad96d5833927db93affa16895e96",
+    "port": 59807,
+    "changes": "private fixture copy: absolute R and reserved ephemeral PORT only",
+    "changed_lines": [
+     [
+      "R=$(cd \"$(dirname \"$0\")/../..\" && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi",
+      "R=/home/kirancodes/Documents/code/mochi-ws/ws/conflicts-bound-p5; B=$R/spec/.lake/build/bin; M=$B/mochi"
+     ],
+     [
+      "PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT",
+      "PORT=59807; URL=http://127.0.0.1:$PORT"
+     ]
+    ]
+   },
+   "log": "/tmp/conflicts-bound-p5-gate-crash-mapped.log"
+  },
+  {
+   "name": "flat-boot",
+   "exit": 0,
+   "wall_s": 0.7153422990813851,
+   "fixture": null,
+   "log": "/tmp/conflicts-bound-p5-gate-flat-boot.log"
+  },
+  {
+   "name": "mapped-selection",
+   "exit": 0,
+   "wall_s": 1.6671192650683224,
+   "fixture": null,
+   "log": "/tmp/conflicts-bound-p5-gate-mapped-selection.log"
+  },
+  {
+   "name": "refresh-rows",
+   "exit": 0,
+   "wall_s": 0.7654357510618865,
+   "fixture": null,
+   "log": "/tmp/conflicts-bound-p5-gate-refresh-rows.log"
+  },
+  {
+   "name": "read-after-land",
+   "exit": 0,
+   "wall_s": 1.3166290610097349,
+   "fixture": null,
+   "log": "/tmp/conflicts-bound-p5-gate-read-after-land.log"
+  }
+ ],
+ "no_sorry_text": 0,
+ "tcb": "94 entries, 114 files; unchanged",
+ "board": "341 items; check passes",
+ "native": "cases 1738, accepted 522, refused 1216, mismatches 0",
+ "fuzzer_regressions": "4 passed, 3 still failing as expected, 0 failed",
+ "external_baseline": {
+  "owner": "gates",
+  "item": "C31-G7-local-mapped-default",
+  "implementation": "mapped default plus clientPlanTab (1404)",
+  "cold_conflicts_timeout_seconds": 1500,
+  "note": "External measurement, not this worker's base1400 control. Do not combine into a precise same-binary speedup."
+ },
+ "pending": "Read landing result and clear this landing flags; refresh still requires a new full backup and full diff-r.",
+ "refresh_after_freeze": {
+  "backup": "/tmp/conflicts-bound-p5-before1432-1797326347715051631",
+  "workspace": "conflicts-bound-p5",
+  "base_before": "1400",
+  "refresh_exit": 4,
+  "refresh_wall_s": 85.63812804361805,
+  "base_after": "1400",
+  "diff_exit": 0,
+  "diff_bytes": 0
+ }
+}

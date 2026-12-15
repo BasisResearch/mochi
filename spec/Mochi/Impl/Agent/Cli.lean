@@ -2295,8 +2295,12 @@ the two views, which every layer can do -- the read paths carry head-only source
 (`LogF.srcH`, whose store is empty), so a history scan would silently find nothing
 (C27-R-refresh-drops-edit-recreated, found by `tools/fuzz`). -/
 def recreated (baseTops newTops : List Tree.Op) : List (List String) :=
+  -- `liveKeys newTops` walks the whole tree history, so it is bound ONCE here: inside the
+  -- loop it was one walk per base file, which cost production 28 minutes a refresh
+  -- (C27-R-refresh-recreated-cost): 46,051 ms to 52 ms on a 2,059-file tree.
+  let newKeys := liveKeys newTops
   (liveKeys baseTops).filterMap fun x =>
-    match (liveKeys newTops).find? fun q => q.2 == x.2 with
+    match newKeys.find? fun q => q.2 == x.2 with
     | some y => if y.1 == x.1 then none else some x.2
     | none => none
 

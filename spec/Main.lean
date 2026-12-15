@@ -1,4 +1,5 @@
 import Mochi.Remote.ResolveSides
+import Mochi.Foot.ConflictsBound
 import Mochi.Impl.Agent.WsRemove
 import Mochi.Shell.AppendCheck
 import Mochi.Remote.WorkspaceDiff
@@ -867,9 +868,16 @@ def agentMapped (cmd : Mochi.Impl.Agent.ACmd) : IO (Option UInt32) := do
   let some tables ← Mochi.Shell.FootRead.tables busy ob lb | return none
   if let .conflicts json := cmd then
     let kept ← try pure (some (← IO.FS.readFile ".mochi-flags")) catch _ => pure none
-    if let some rows := Mochi.Foot.ConflictsRd.rowsForMain lb.toList tables.small.main kept then
-      let R := Mochi.Foot.ConflictsRd.preparedReaderFused tables
-      let acts := (Mochi.Foot.ConflictsRd.plan R rows json).localActs cmd
+    let tm ← Mochi.Shell.FootRead.textIndex tables
+    let data := Mochi.Foot.ConflictsBound.prepared tables tm
+    let R := data.store.reads
+    -- The kept rows retain their existing validation. Without them the cold
+    -- checker is exactly ColdRows.cold, with prefix work reused locally.
+    let rows := match Mochi.Foot.ConflictsRd.rowsForMain lb.toList tables.small.main kept with
+      | some rs => some rs
+      | none => Mochi.Foot.ConflictsCold.cold data.keys R
+    if let some rs := rows then
+      let acts := (Mochi.Foot.ConflictsBound.planKeys data.keys R rs json).localActs cmd
       return some (codeOf acts (← performAll acts))
   -- line texts out of P5's mapped text index when the daemon has left a
   -- canonical one (`Foot.clientSnapTexts_eq`: it is `clientSnap`, so the plan

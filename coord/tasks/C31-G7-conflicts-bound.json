@@ -1,0 +1,16 @@
+[
+ {
+  "group": "C31",
+  "id": "C31-G7-conflicts-bound",
+  "title": "Answer local conflicts from mapped counters and compact metadata",
+  "owner": "codex-s4p5",
+  "state": "done",
+  "crit": true,
+  "ord": 998,
+  "dep": [
+   "C31-G7-local-mapped-default"
+  ],
+  "detail": "Implementation and all gates complete. One implementation landing from base1400 after a fresh backup and attempted refresh on1432. Refresh refused solely for unrelated main conflict F1355546 (Cli.lean); full diff-r empty, no lost edits. Server's allowed land-edits route is used, with any resulting own flags to be cleared. No Cli.lean edits. nextId_eq/planKeys_eq/preparedPlan_eq and ConflictsCold.cold_eq preserve old results; statements unchanged. Report and full evidence in coord/C31-G7-conflicts-bound.md and -evidence.json.",
+  "evidence": "1175-landing copy, actual CLI under4GiB/no swap: cold30.90s, cached21.37s, raw-cold33.29s, corrupt-flags31.76s, text28.90s; peak<2.225GiB. All5 complete replies byte-identical to old loaded reference, raw store hashes unchanged. 38proofs Std3; 9808old statements/173spec defs unchanged; native1738cases/0mismatches;11runtime suites+CLI modes pass; fuzzer4pass/3expected/0failed; no_sorry_text0;TCB94/114;board341. Exact binary2cdd66c3... and full table/assumptions in coord/C31-G7-conflicts-bound.md + evidenceJSON. Old base1400 cold OOM4GiB; gates's later control >1500s is separately attributed."
+ }
+]
