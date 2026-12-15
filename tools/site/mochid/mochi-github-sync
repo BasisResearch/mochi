@@ -83,7 +83,7 @@ export GIT_COMMITTER_NAME=mochid GIT_COMMITTER_EMAIL=mochid@mochi.kirancodes.me
 snapshot "$S"
 cd "$S"
 # A store with no changes has nothing to mirror, and its export is the empty tree.
-if [ "$($BIN/mochi log | wc -l)" -eq 0 ]; then
+if [ ! -s .mochi/objects ]; then
   echo "mochi-github-sync $NAME: the store has no changes; nothing to mirror" >&2
   exit 0
 fi

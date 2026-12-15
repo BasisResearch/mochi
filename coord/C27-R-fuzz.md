@@ -672,3 +672,102 @@ product change has quietly disarmed one of my checks (after the Lean text gate a
 seeding that replaced the fixture), and it is the reason this file now insists that a
 green sweep means nothing without its coverage counters. It is also, incidentally, my
 finding 2 from the first pass being fixed: local and remote `log` agree now.
+
+### 7. LOST USER BYTES, still open on head: `refresh` discards an edit at a path main removed and then RE-CREATED
+
+**Confirmed on head binaries (base 1371) after 1335 fixed the removed half. Shrunk from
+52 ops to 8, reproduced standalone, in the gate's allowlist as
+C27-R-refresh-drops-edit-recreated (`state: decide`).**
+
+The other half of the same sentence as finding 0. main removes a path and then
+re-creates it; a workspace holding an unlanded edit to the original loses it:
+
+```
+$ tools/fuzz/regress/refresh_drops_edit_on_recreated_path.sh
+refresh exit=0
+  | workspace b moved from change 1 to change 3, keeping its edits
+  | also changed: f.txt
+b/f.txt after refresh: f-again
+conflict sides: <none>
+REPRODUCED: refresh exited 0 saying "keeping its edits" and B-KEEP-ME is in no file anywhere
+```
+
+**Why this half escapes the gate the modify/modify case hits.** The re-created file is a
+**new key**, not the one the workspace's base holds, so nothing relates the workspace's
+edit to main's file. The path reaches neither `r.conflicts` nor `shown`, only `others`
+— printed as "also changed" — and `syncActs dir inp.files (viewFilesAny st2
+st2.headView)` then writes main's version over it. Three hand fixtures do **not**
+reproduce it and correctly refuse with exit 3 (main edits the path ordinarily; the base
+landed by another agent; the merged-head view), so **the re-creation is the
+discriminator, not the staleness**.
+
+**The statement to fix it against already exists**, on the landing path: `land` guards
+both halves and says so in as many words — *"dropped: your edits to p.txt are in no file
+on main: another landing removed **or re-created** it without them; they are open as F4
+(mochi conflicts)"*.
+
+### 8. BUG: `workspace new NAME` silently adopts another agent's live workspace
+
+**On the board as C27-R-wsnew-adopts-id (`state: decide`, the lead's ruling that this is
+a bug rather than the question I first filed it as).**
+
+`.wsNew` refuses only when the **calling directory** already holds that workspace
+(`if !inp.files.isEmpty || !inp.base.isEmpty then failA … already exists`), so a second
+client in a fresh clone can `mochi workspace new w1b --base N` for a name another agent
+is already working in and get its own checkout of the same server-side id. The two then
+diverge, and the second agent's `refresh` syncs the first agent's unlanded edits away —
+correctly from the server's point of view, since the server thinks the workspace is at
+the change the other client landed.
+
+Found while withdrawing a false second instance of finding 7: disk-full seed 42009 looks
+identical to it but had u3 and u1 both create `w1b`. Done-when, from the lead:
+`workspace new NAME` refuses when NAME exists on the server with a different holder,
+unless an explicit `--adopt` or `--from` is given. My generator no longer creates the
+collision — workspace names are now unique per user and per step.
+
+### 9. The churn arm, and why finding 7 is worse than I filed it
+
+The lead asked for an arm aimed at the family both refresh byte-loss findings came
+from. `mochifuzz.py --churn` makes it the dominant operation: one agent holds an
+**unlanded** edit at a path while another agent replaces the file at that path and lands
+it, in four shapes — `remove_recreate`, `remove_recreate_same`, `rename_back` (away to
+another name and back) and `rename_cycle` (away to a temporary name and back). Then the
+holder does what the notes and the replies tell it to do, and refreshes.
+
+**It reproduces the loss in 6 of 6 seeds, as early as step 7**, across
+`remove_recreate`, `rename_back` and `rename_cycle` — so a fix now has a fast signal
+instead of a 52-step trace.
+
+It also showed that the family is not "delete then re-create". It is **anything that
+puts a new key at the path**, and two of the three routes give the user *nothing to
+check*. One case each, head binaries, all exit 0, all lost:
+
+| what main did | the reply | the bytes |
+| --- | --- | --- |
+| remove, re-create with **new** bytes | `also changed: f.txt` | **LOST** |
+| remove, re-create as a **binary** | `also changed: f.txt` | **LOST** |
+| remove, re-create with **the same** bytes | names nothing | **LOST** |
+| rename away and back | names nothing | **LOST** |
+| file → **directory** → file | names nothing | **LOST** |
+| rename changing only the **case** and back | names nothing | **LOST** |
+
+Six routes, one case each, every one exit 0, every one lost, and **four of the six name
+nothing**. The rule turns out to be the worst possible one for a user: the reply names
+the path only when main's bytes there differ from the workspace's base, so the four
+routes that put main back where it started — exactly the ones nobody would suspect — are
+the silent ones. A case-only rename of `README.md` and back silently destroys another
+agent's unlanded edit to it.
+
+In the two silent routes main's bytes at the path are identical to the workspace's base,
+so the path is not in `changedPaths` and never reaches `others`; the whole reply is
+
+```
+workspace b moved from change 1 to change 3, keeping its edits
+```
+
+**This breaks half of the interim fleet mitigation.** "Check any edited path listed
+under `also changed` after every refresh" cannot cover a reply that lists nothing. The
+`cp -a ws/NAME /tmp/NAME.bak` half is the half that works, and it is the only half that
+covers these two routes. A second regression,
+`tools/fuzz/regress/refresh_drops_edit_silently_on_rename_back.sh`, asserts both the
+loss and the silence.

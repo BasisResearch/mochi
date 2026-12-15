@@ -279,8 +279,11 @@ def stateResult (rows : List (ChangeId × List Flag)) (inp : Input) (json : Bool
   let oldV := st.changeView n
   let newV := st.changeView h
   -- the workspace's own bytes at a path this view does not have (`keptEdits`)
-  let kept := keptEdits inp.files (fun p => (fileAt oldV p).map joinLines) W0
-  let W := W0 ++ kept
+  let lost := recreated ((st.changeView n).get treePath).treeOps.toList
+    ((st2.headView).get treePath).treeOps.toList
+  let W1 := dropView W0 inp.files (fun p => (fileAt oldV p).map joinLines) lost
+  let kept := keptEdits inp.files (fun p => (fileAt oldV p).map joinLines) W1
+  let W := W1 ++ kept
   let keptP := kept.map (·.1)
   let moved := (parseReads inp.reads).filter fun p => fileAt oldV p != fileAt newV p
   if !moved.isEmpty then
@@ -338,8 +341,11 @@ def stateResultM (rows : List (ChangeId × List Flag)) (inp : Input) (json : Boo
   let hconf := (conflictFilesH st2 ++ conflictFilesLenientH st2).map (·.2) ++ ((treeConflicts (LogF.srcH st2).tree).eraseDups.filterMap
     fun f => lastPathOf (LogF.srcH st2) f)
   -- the workspace's own bytes at a path this view does not have (`keptEdits`)
-  let kept := keptEdits inp.files (fun p => (nc.lookup p).map joinLines) W0
-  let W := W0 ++ kept
+  let lost := recreated ((st.changeView n).get treePath).treeOps.toList
+    ((st2.headView).get treePath).treeOps.toList
+  let W1 := dropView W0 inp.files (fun p => (nc.lookup p).map joinLines) lost
+  let kept := keptEdits inp.files (fun p => (nc.lookup p).map joinLines) W1
+  let W := W1 ++ kept
   let keptP := kept.map (·.1)
   let moved := (parseReads inp.reads).filter fun p => nc.lookup p != hc.lookup p
   if !moved.isEmpty then
@@ -405,8 +411,11 @@ def readResult (rows : List (ChangeId × List Flag)) (inp : Input) (files : Work
   let oldV := ReplyRd.view R (some n)
   let newV := ReplyRd.view R (some h)
   -- the workspace's own bytes at a path this view does not have (`keptEdits`)
-  let kept := keptEditsB files (fun p => (ReplyRd.fileAt oldV p).map joinLines) W0
-  let W := W0 ++ kept
+  let lost := recreated (baseGetRd R (some n) treePath).treeOps.toList
+    (baseGetRd A none treePath).treeOps.toList
+  let W1 := dropViewB W0 files (fun p => (ReplyRd.fileAt oldV p).map joinLines) lost
+  let kept := keptEditsB files (fun p => (ReplyRd.fileAt oldV p).map joinLines) W1
+  let W := W1 ++ kept
   let keptP := kept.map (·.1)
   let moved := (parseReads inp.reads).filter fun p => ReplyRd.fileAt oldV p != ReplyRd.fileAt newV p
   if !moved.isEmpty then
@@ -464,8 +473,11 @@ def readResultM (rows : List (ChangeId × List Flag)) (inp : Input) (files : Wor
   let hconf := (conflictFilesRead A ++ conflictFilesLenientRead A).map (·.2) ++ ((treeConflicts (ReplyRd.src A []).tree).eraseDups.filterMap
     fun f => lastPathOf (ReplyRd.src A []) f)
   -- the workspace's own bytes at a path this view does not have (`keptEdits`)
-  let kept := keptEditsB files (fun p => (nc.lookup p).map joinLines) W0
-  let W := W0 ++ kept
+  let lost := recreated (baseGetRd R (some n) treePath).treeOps.toList
+    (baseGetRd A none treePath).treeOps.toList
+  let W1 := dropViewB W0 files (fun p => (nc.lookup p).map joinLines) lost
+  let kept := keptEditsB files (fun p => (nc.lookup p).map joinLines) W1
+  let W := W1 ++ kept
   let keptP := kept.map (·.1)
   let moved := (parseReads inp.reads).filter fun p => nc.lookup p != hc.lookup p
   if !moved.isEmpty then
@@ -514,7 +526,8 @@ theorem readResult_eq {R A : Rd} {st st2 : FState} (hR : R.Agrees st) (I : st.In
   simp only [conflictFilesRead_eq, conflictFilesLenientRead_eq]
   simp only [reportHunks_head hA I2]
   simp only [src_head hA, ha, hl, conflicts_head hA I2,
-    conflicts_lenient_head hA I2, syncActsB_eq, toW_append, keptEditsB_eq,
+    conflicts_lenient_head hA I2, syncActsB_eq, toW_append, keptEditsB_eq, dropViewB_eq,
+    baseGetRd_eq hR I, baseGetRd_eq hA I2,
     keptEditsB_fst, viewFilesAnyB_eq hA I2, hfiles,
     ReplyRd.view_eq hR I, ReplyRd.fileAt_ofView, based_eq hR I, changedIndexed_eq,
     changedPaths_ofView, openItems_eq hR I, src_head hR]

@@ -1,0 +1,1198 @@
+{
+  "source_base": 1391,
+  "code_landing": 1389,
+  "merge_sides": [
+    1386,
+    1387,
+    1389
+  ],
+  "binary": "/tmp/bounded-read-p5-integrated-bin/mochid",
+  "binary_sha256": "05e362feeee4df0577868449c55e0cb0c788d951d912d2c83c0d4225005d0a0a",
+  "source_sha256": {
+    "spec/Mochid.lean": "5b6b2826d71c195c0e0a8d770705d0d2cf1911c0ed0c52266ce9f9686807c1eb",
+    "spec/Mochi/Foot/BoundedReadPlan.lean": "8f472944df9ecbd2b2233f456428ddd26cc83a592e08579ca0b5c319b2034a62",
+    "spec/Mochi/Foot/ColdBad.lean": "297576a1591944ce485ae70f8da8cb0d264620f3ebf93a5f4c4c86e8d31e9500",
+    "spec/Mochi/Foot/ColdRows.lean": "e75a474093a71af6d09fe7eb59e5a7d12ac1fe9c177faa7cf027946393aebcc8",
+    "spec/Mochi/Foot/ConflictsStream.lean": "3929ff9206b3ef2b2b871739adf21248a77c54546b8726bb8121bd839999ba95",
+    "spec/Mochi/Foot/KeyTrace.lean": "c02fb85fe2d680c492ea8b6d663751f1616e6dc3f7470ade5116ee1d37d2180f",
+    "spec/Mochi/Foot/OwnerSlim.lean": "046458e2ce0e1e51acc955fcea39d3f391278c535b80c1d50a237facb64c1d90",
+    "spec/Mochi/Foot/PrefixClean.lean": "b6b8c866f25ffbefc000bc0c9e189bb5c91aed7fad0489688cba42628cfdb0ec",
+    "spec/Mochi/Foot/RawStream.lean": "d040b9e765907c1c537ce7188c2981baf583be000d916fa16f48c447b5f29f4a"
+  },
+  "statement_baseline": 1364,
+  "statement_gate": {
+    "theorems_added": [
+      "Mochi.Foot.ConflictsStream.source_eq",
+      "Mochi.Foot.ConflictsStream.resolved_map",
+      "Mochi.Foot.ConflictsStream.inserted_eq",
+      "Mochi.Foot.ConflictsStream.staleJson_map",
+      "Mochi.Foot.ConflictsStream.label_map",
+      "Mochi.Foot.ConflictsStream.landing_eq",
+      "Mochi.Foot.ConflictsStream.stale_map",
+      "Mochi.Foot.ConflictsStream.dropped_eq",
+      "Mochi.Foot.ConflictsStream.plan_eq",
+      "Mochi.Foot.ConflictsStream.writes_eq",
+      "Mochi.Foot.ConflictsStream.labels_eq",
+      "Mochi.Foot.ConflictsStream.agent_map",
+      "Mochi.Foot.ConflictsStream.items_eq",
+      "Mochi.Foot.ConflictsStream.droppedItem_eq",
+      "Mochi.Foot.ConflictsStream.reads_eq",
+      "Mochi.Foot.ConflictsStream.scan_map",
+      "Mochi.Remote.RdMachine.boundedForgeReply_eq",
+      "Mochi.Remote.RdMachine.planBoundedForge_eq",
+      "Mochi.Remote.RdMachine.stdoutBody_eq",
+      "Mochi.Remote.RdMachine.boundedForgeProtoReply_eq",
+      "Mochi.Remote.RdMachine.boundedForgeActs_eq",
+      "Mochi.Remote.RdMachine.planBoundedReads_eq",
+      "Mochi.Foot.PrefixClean.lineCheck_clean",
+      "Mochi.Foot.PrefixClean.fold_abstract",
+      "Mochi.Foot.PrefixClean.lineCheck_some",
+      "Mochi.Foot.PrefixClean.selected_content",
+      "Mochi.Foot.PrefixClean.check_clean",
+      "Mochi.Foot.PrefixClean.selected_mem",
+      "Mochi.Foot.PrefixClean.order_eq",
+      "Mochi.Foot.PrefixClean.head_prefix",
+      "Mochi.Foot.PrefixClean.next_clean",
+      "Mochi.Foot.PrefixClean.trace_spec",
+      "Mochi.Foot.PrefixClean.next_state",
+      "Mochi.Foot.PrefixClean.traceGo_eq",
+      "Mochi.Foot.PrefixClean.keyTrace_eq",
+      "Mochi.Foot.PrefixClean.empty_check",
+      "Mochi.Foot.PrefixClean.keyTrace_sound",
+      "Mochi.Foot.ColdBad.writer_key",
+      "Mochi.Foot.ColdBad.runs_keys",
+      "Mochi.Foot.ColdBad.flags_conflicted",
+      "Mochi.Foot.ColdBad.keys_mem",
+      "Mochi.Foot.ColdBad.marked_spec",
+      "Mochi.Foot.ColdBad.flags_spec",
+      "Mochi.Foot.ColdBad.range_get",
+      "Mochi.Foot.ColdBad.collect_spec",
+      "Mochi.Foot.ColdBad.add_runs_keys",
+      "Mochi.Foot.ColdRows.main_order",
+      "Mochi.Foot.ColdRows.stale_spec",
+      "Mochi.Foot.ColdRows.writers_full",
+      "Mochi.Foot.ColdRows.store_ids",
+      "Mochi.Foot.ColdRows.cold_sound",
+      "Mochi.Foot.ColdRows.main_present",
+      "Mochi.Foot.ColdRows.flag_spec",
+      "Mochi.Foot.ColdRows.change_deps",
+      "Mochi.Foot.ColdRows.rows_eq",
+      "Mochi.Foot.ColdRows.edges_full",
+      "Mochi.Foot.OwnerSlim.owned_eq",
+      "Mochi.Foot.OwnerSlim.fold_get",
+      "Mochi.Foot.OwnerSlim.add_get",
+      "Mochi.Foot.OwnerSlim.group_eq",
+      "Mochi.Foot.OwnerSlim.build_get",
+      "Mochi.Foot.OwnerSlim.search_eq",
+      "Mochi.Foot.OwnerSlim.blame_eq",
+      "Mochi.Foot.OwnerSlim.answerFrom_eq",
+      "Mochi.Foot.OwnerSlim.blames_eq",
+      "Mochi.Foot.OwnerSlim.scan_eq",
+      "Mochi.Foot.OwnerSlim.conflicts_eq",
+      "Mochi.Foot.RawStream.tail_eq",
+      "Mochi.Foot.RawStream.encode_eq",
+      "Mochi.Foot.RawStream.tailUsing_eq",
+      "Mochi.Foot.RawStream.arrayUsing_eq",
+      "Mochi.Foot.RawStream.row_eq",
+      "Mochi.Foot.RawStream.array_eq",
+      "Mochi.Foot.RawStream.encodeBytes_eq",
+      "Mochi.Foot.AttemptMemo.reader_eq",
+      "Mochi.Foot.AttemptMemo.snapshot_eq",
+      "Mochi.Foot.AttemptMemo.store_eq",
+      "Mochi.Foot.AttemptMemo.refresh_eq",
+      "Mochi.Foot.AttemptMemo.withSnapshot_eq",
+      "Mochi.Impl.Agent.wsNew_refusal_prints",
+      "Mochi.Impl.Agent.wsNew_refusal_no_effect",
+      "Mochi.Impl.Agent.exitOf_checkoutActs",
+      "Mochi.Impl.Agent.claimOf_committed",
+      "Mochi.Impl.Agent.claim_of_noEffect",
+      "Mochi.Impl.Agent.refusal_claims_nothing",
+      "Mochi.Impl.Agent.reads_claim_nothing",
+      "Mochi.Impl.Agent.WsRemove.clean_eq",
+      "Mochi.Impl.Agent.WsRemove.rm_unlanded_no_effect",
+      "Mochi.Impl.Agent.WsRemove.runOn_discard_eq",
+      "Mochi.Impl.Agent.WsRemove.admitted_value",
+      "Mochi.Impl.Agent.WsRemove.unknown_no_effect",
+      "Mochi.Impl.Agent.WsRemove.command_refused_no_effect",
+      "Mochi.Impl.Agent.WsRemove.runOn_unlanded_no_effect",
+      "Mochi.Impl.Agent.WsRemove.status_value",
+      "Mochi.Impl.Agent.WsRemove.discard_eq",
+      "Mochi.Impl.mem_of_lookup",
+      "Mochi.Impl.lookup_of_mem",
+      "Mochi.Impl.snapshot_keeps_key",
+      "Mochi.Remote.CliGet.plan_readonly",
+      "Mochi.Remote.CliGet.render_plan",
+      "Mochi.Remote.CliGet.reply_cached_eq",
+      "Mochi.Remote.ResolveNoLoss.accepted_was_covered",
+      "Mochi.Remote.ResolveNoLoss.refusal_is_silent",
+      "Mochi.Remote.ResolveNoLoss.resolve_refuses_uncovered"
+    ],
+    "theorems": 9704,
+    "statements_changed": [],
+    "spec_defs_changed": [],
+    "spec_defs": 173,
+    "ok": true,
+    "meaning_exact": true,
+    "meaning_changed": [
+      "Mochi.Foot.planLandF_onState",
+      "Mochi.Foot.agentLandF_eq",
+      "Mochi.Foot.planLandXKF_eq",
+      "Mochi.Foot.reads_part",
+      "Mochi.Foot.reloadPlan_eq",
+      "Mochi.Foot.other_wire_part",
+      "Mochi.Foot.daemon_rest",
+      "Mochi.Foot.planOtherWireF_eq",
+      "Mochi.Foot.other_part",
+      "Mochi.Foot.ws_part",
+      "Mochi.Foot.rrPlan_sound",
+      "Mochi.Foot.refresh_part_direct",
+      "Mochi.Foot.rrActions_sound",
+      "Mochi.Foot.planRRF_eq",
+      "Mochi.Foot.refresh_part",
+      "Mochi.Foot.RefreshRd.tryPlan_sound",
+      "Mochi.Foot.RefreshRd.daemon_refresh_post",
+      "Mochi.Foot.RefreshRd.prefix_sound",
+      "Mochi.Foot.RefreshRd.daemon_refresh_single",
+      "Mochi.Foot.RefreshRd.tryRefresh_sound",
+      "Mochi.Foot.RefreshRd.daemon_refresh_multi_clean",
+      "Mochi.Foot.ResolveRd.daemon_resolve_fresh",
+      "Mochi.Foot.ResolveRd.tryResolve_sound",
+      "Mochi.Foot.ResolveRd.acts_sound",
+      "Mochi.Foot.Parts.planR_eq",
+      "Mochi.Foot.Parts.build_ok",
+      "Mochi.Foot.Parts.plan_ok",
+      "Mochi.Foot.Parts2.build_ok",
+      "Mochi.Foot.Part.sound",
+      "Mochi.Foot.Part.run_eq",
+      "Mochi.Foot.Part2.run_eq",
+      "Mochi.Foot.Parts.fok",
+      "Mochi.Foot.Parts2.plan_ok",
+      "Mochi.Foot.Part2.sound",
+      "Mochi.Foot.Parts2.planR_eq",
+      "Mochi.Foot.Parts2.fok",
+      "P7Check.freezeDispatchB_eq",
+      "P7Check.referencePlan_eq",
+      "Mochi.Remote.RdMachine.planRd_sound",
+      "Mochi.Remote.RdMachine.opsRd_sound",
+      "Mochi.Foot.land_reload_part",
+      "Mochi.Foot.planReadF_state",
+      "Mochi.Foot.planSnapRd_sound",
+      "Mochi.Foot.planOtherF_state",
+      "Mochi.Foot.planSnapRd_eq",
+      "Mochi.Foot.integratedParts_planR",
+      "Mochi.Foot.planWsF_state",
+      "Mochi.Foot.planRd_eq",
+      "Mochi.Remote.RdMachine.planGuarded_sound",
+      "Mochi.Remote.RdMachine.opsPreparedGuarded_sound",
+      "Mochi.Remote.RdMachine.opsGuarded_sound",
+      "Mochi.Remote.RdMachine.opsKey_sound",
+      "Mochi.Remote.RdMachine.planKey_sound",
+      "Mochi.Remote.RdMachine.planWsCached_sound",
+      "Mochi.Remote.RdMachine.planWsKey_eq",
+      "Mochi.Foot.opsPrepared_sound",
+      "Mochi.Remote.RdMachine.planRd_eq_lazy",
+      "Mochi.Remote.RdMachine.planWsLazy_eq",
+      "Mochi.Remote.RdMachine.planRepaired_sound",
+      "Mochi.Remote.RdMachine.opsPreparedRepaired_sound",
+      "Mochi.Remote.RdMachine.opsRepaired_sound",
+      "Mochi.Foot.opsCachedAfterPrepared_sound",
+      "Mochi.Foot.opsCachedAfter_sound",
+      "Mochi.Foot.opsCachedRepairedPrepared_sound",
+      "Mochi.Foot.opsCachedRepaired_sound",
+      "Mochi.Foot.opsCachedPreparedGuarded_sound",
+      "Mochi.Foot.opsCachedTextPrepared_sound",
+      "Mochi.Remote.RdMachine.opsSharedLandPrepared_sound",
+      "Mochi.Remote.RdMachine.opsSharedLand_eq",
+      "Mochi.Remote.RdMachine.planSharedLand_eq",
+      "Mochi.Remote.RdMachine.planKey_land",
+      "Mochi.Remote.RdMachine.planHashLand_eq",
+      "Mochi.Remote.RdMachine.planUncached_eq",
+      "Mochi.Remote.RdMachine.opsIndexedPrepared_sound",
+      "Mochi.Remote.RdMachine.planIndexed_eq",
+      "Mochi.Remote.RdMachine.compatibilityPlanThunk_eq",
+      "Mochi.Remote.RdMachine.planIndexed_sound",
+      "Mochi.Remote.RdMachine.opsIndexed_sound",
+      "Mochi.Foot.NativeLand.tryLand_sound",
+      "Mochi.Remote.RdMachine.planNativeKeys_sound",
+      "Mochi.Remote.RdMachine.planNativeKeys_eq",
+      "Mochi.Remote.RdMachine.opsNativePrepared_sound",
+      "Mochi.Remote.RdMachine.opsNative_sound",
+      "Mochi.Remote.RdMachine.planNative_sound",
+      "Mochi.Remote.RdMachine.planMemoKeys_sound",
+      "Mochi.Remote.RdMachine.planRefreshRowsCached_eq",
+      "Mochi.Remote.RdMachine.planRefreshCached_sound",
+      "Mochi.Remote.RdMachine.planRefreshCached_eq",
+      "Mochi.Remote.RdMachine.planRefreshRowsCached_sound",
+      "Mochi.Foot.planRRFCached_eq",
+      "Mochi.Remote.RdMachine.planRefreshFramed_sound",
+      "Mochi.Remote.RdMachine.planRefreshFramed_eq",
+      "Mochi.Remote.RdMachine.planRefreshRows_sound",
+      "Mochi.Remote.mkOfGT_refresh_nil_eq",
+      "Mochi.Impl.Agent.runAOnGRR_refresh_nil_eq",
+      "Mochi.Remote.RdMachine.planRefreshRows_eq",
+      "Mochi.Remote.RdMachine.planRefreshSnapshots_eq",
+      "Mochi.Remote.RdMachine.planRefreshSnapshots_sound",
+      "Mochi.Foot.reloadPlanHash_eq",
+      "Mochi.Foot.reloadPlan_eq_hash",
+      "Mochi.Remote.RdMachine.planTableLand_eq",
+      "Mochi.Remote.RdMachine.planNativeTabKeys_sound",
+      "Mochi.Remote.RdMachine.planNativeTabKeys_eq",
+      "Mochi.Remote.RdMachine.planTableLand_sound",
+      "Mochi.Foot.planLandXKFU_eq",
+      "Mochi.Foot.agentLandFU_eq",
+      "Mochi.Foot.planLandFU_onState",
+      "Mochi.Foot.UntouchedRd.tryLand_sound",
+      "Mochi.Remote.RdMachine.planTableLandU_nonland",
+      "Mochi.Remote.RdMachine.planTableLandU_sound",
+      "Mochi.Remote.RdMachine.planNativeTableU_sound",
+      "Mochi.Remote.RdMachine.mkOfGTU_nonland",
+      "Mochi.Remote.RdMachine.compatibilityPlanU_sound",
+      "Mochi.Remote.RdMachine.planTableLandKeysU_eq",
+      "Mochi.Remote.RdMachine.planTableLandKeysU_sound",
+      "Mochi.Remote.RdMachine.planTableLandKeysU_nonland",
+      "Mochi.Foot.localActs_agentPlan",
+      "Mochi.Foot.clientPlan_eq",
+      "Mochi.Foot.localActs_perm",
+      "Mochi.Remote.RdMachine.planResolveAdmitted_sound",
+      "Mochi.Remote.RdMachine.planResolveAdmitted_eq",
+      "Mochi.Foot.ResolveItems.planRRQuick_eq",
+      "Mochi.Remote.RdMachine.planResolveIndexed_sound",
+      "Mochi.Remote.RdMachine.planResolveIndexed_eq",
+      "Mochi.Foot.QueueBytes.memoPlan_eq",
+      "Mochi.Foot.QueueBytes.plan_eq",
+      "Mochi.Remote.RdMachine.planResolveSnapshots_sound",
+      "Mochi.Remote.RdMachine.planResolveSnapshots_admitted_eq",
+      "Mochi.Remote.RdMachine.planResolveSnapshots_eq",
+      "Mochi.Remote.RdMachine.planForgeMapped_eq",
+      "Mochi.Remote.RdMachine.planReadsMapped_eq",
+      "Mochi.Remote.RdMachine.planReadsCached_eq",
+      "Mochi.Remote.RdMachine.planResolveSharedAdmission_eq",
+      "Mochi.Remote.RdMachine.planResolveSharedAdmission_sound",
+      "Mochi.Remote.RdMachine.planReadsAllCached_eq",
+      "Mochi.Remote.planOnG_eq",
+      "Mochi.Impl.Agent.runAOnG_eq",
+      "Mochi.Remote.planOnG_ok",
+      "Mochi.Remote.planOnG_error",
+      "Mochi.Impl.Agent.runLandHKB_eq",
+      "Mochi.Impl.Agent.headWorkspaceOn_eq",
+      "Mochi.Remote.planOnGI_eq",
+      "Mochi.Remote.planOnGI_ok",
+      "Mochi.Remote.planOnGI_itemsC",
+      "Mochi.Impl.Agent.runAOnGI_eq",
+      "Mochi.Remote.planOnGI_other",
+      "Mochi.Remote.planOnGI_error",
+      "Mochi.Remote.planOnGT_eq",
+      "Mochi.Remote.planOnGT_other",
+      "Mochi.Remote.planOnGT_ok",
+      "Mochi.Impl.Agent.runAOnGT_eq",
+      "Mochi.Remote.planOnGT_error",
+      "Mochi.Remote.planOnGH_eq",
+      "Mochi.Impl.Agent.runAOnGH_eq",
+      "Mochi.Remote.planOnGH_ok",
+      "Mochi.Remote.agentOnBRR_eq",
+      "Mochi.Remote.planOnBRR_eq",
+      "Mochi.Impl.Agent.runAOnGRR_eq",
+      "Mochi.Remote.planOnBRR_H",
+      "Mochi.Impl.Agent.runAOnGRK_eq",
+      "Mochi.Impl.Agent.runAOnGRK_eq_R",
+      "Mochi.Impl.Agent.runAOnGRKS_eq",
+      "Mochi.Impl.Agent.runAOnGRKS_eq_R",
+      "Mochi.Impl.Agent.runAOnGRR_eq_S",
+      "Mochi.Impl.Agent.runAOnGIK_eq",
+      "Mochi.Impl.Agent.runAOnGHK_eq",
+      "Mochi.Impl.Agent.runAOnRest_eq",
+      "Mochi.Impl.Agent.runAOnHK_eq",
+      "Mochi.Impl.Agent.headWorkspaceOnK_eq",
+      "Mochi.Impl.Agent.runAOnFK_eq",
+      "Mochi.Impl.Agent.runAOnH_eq",
+      "Mochi.Impl.Agent.runAOnFKU_eq",
+      "Mochi.Impl.Agent.runA_eq_runAF",
+      "Mochi.Impl.Agent.runAOnF_eq",
+      "Mochi.Impl.Agent.agent_twin",
+      "Mochi.Impl.Agent.queue_twin",
+      "Mochi.Impl.Agent.refresh_store",
+      "Mochi.Impl.Agent.wsNew_store",
+      "Mochi.Impl.Agent.status_neutral",
+      "Mochi.Impl.Agent.land_runs",
+      "Mochi.Impl.Agent.other_neutral",
+      "Mochi.Impl.Agent.queue_store",
+      "Mochi.Impl.Agent.agent_runs",
+      "Mochi.Impl.Agent.runARW_eq",
+      "Mochi.Impl.Agent.runAOnF_retry",
+      "Mochi.Impl.Agent.runAR_batch",
+      "Mochi.Impl.Agent.runAOnFU_eq",
+      "Mochi.Impl.Agent.runARWU_eq",
+      "Mochi.Impl.Agent.runAOnT_eq",
+      "Mochi.Impl.Agent.runARWUA_eq",
+      "Mochi.Impl.Agent.runAOnFT_eq",
+      "Mochi.Impl.Agent.runARWUT_eq",
+      "Mochi.Impl.Agent.runAOnFUT_eq",
+      "Mochi.Impl.Agent.headWorkspaceT_eq",
+      "Mochi.Impl.Agent.refusal_has_no_effect",
+      "Mochi.Impl.Agent.reads_have_no_effect",
+      "_private.Mochi.Impl.Agent.WorkspaceCheckout.0.Mochi.Impl.Agent.WorkspaceCheckout.reserved_actions",
+      "Mochi.Impl.Agent.WorkspaceCheckout.wsNew_writes_only",
+      "_private.Mochi.Impl.Agent.WorkspaceCheckout.0.Mochi.Impl.Agent.WorkspaceCheckout.reserved_ok",
+      "Mochi.Impl.Agent.WorkspaceCheckout.reserved_checkout_counterexample",
+      "Mochi.Impl.Agent.WorkspaceCheckout.wsNew_checkout_iff",
+      "Mochi.Impl.Agent.WorkspaceCheckout.wsNew_is_checkout",
+      "Mochi.Impl.Agent.WorkspaceCheckout.wsNew_actions",
+      "Mochi.Remote.Flat.readBl_eq",
+      "Mochi.Remote.Flat.readBd_eq",
+      "Mochi.Remote.planOn_pull",
+      "Mochi.Remote.planOn_agent",
+      "Mochi.Remote.planOn_forge",
+      "Mochi.Remote.planOn_error",
+      "Mochi.Remote.planOn_search",
+      "Mochi.Remote.Flat.readFl_eq",
+      "Mochi.Remote.Flat.readFl_other",
+      "Mochi.Remote.Flat.readFl2_eq",
+      "Mochi.Remote.Flat.readHs_eq",
+      "Mochi.Remote.planOnH_ok",
+      "Mochi.Remote.planOnH_error",
+      "Mochi.Remote.planOnH_eq",
+      "Mochi.Remote.remote_land_twice",
+      "Mochi.Remote.resolve_twice",
+      "Mochi.Remote.resolve_twice_all",
+      "Mochi.Remote.land_twice_all",
+      "Mochi.Remote.land_twice",
+      "Mochi.Remote.planOnBI_eq",
+      "Mochi.Remote.daemonB_run",
+      "Mochi.Remote.agentOnBI_eq",
+      "Mochi.Remote.planOnBH_eq",
+      "Mochi.Remote.wsNewOnB_eq",
+      "Mochi.Remote.planOnBI_itemsC",
+      "Mochi.Remote.agentOnBH_eq",
+      "Mochi.Remote.daemonB_drun",
+      "Mochi.Remote.daemonB_snaps",
+      "Mochi.Remote.readB_eq",
+      "Mochi.Remote.planOn_hollow",
+      "Mochi.Remote.daemonB_acked",
+      "Mochi.Remote.planOnBR_H",
+      "Mochi.Remote.planOnBR_eq",
+      "Mochi.Remote.agentOnBR_eq",
+      "Mochi.Remote.readBT_eq",
+      "Mochi.Remote.planLandXKGT_eq",
+      "Mochi.Remote.planOnBHT_eq",
+      "Mochi.Remote.mkOfGT_eq",
+      "Mochi.Remote.planOnBRRT_eq",
+      "Mochi.Remote.mkOfGT_rest",
+      "Mochi.Remote.agentLandT_eq",
+      "Mochi.Remote.planLandT_eq",
+      "Mochi.Remote.planLandXKT_eq",
+      "Mochi.Remote.mkOfT_eq",
+      "Mochi.Remote.mkOfG_eq",
+      "Mochi.Remote.agentLandG_eq",
+      "Mochi.Remote.planLandG_eq",
+      "Mochi.Remote.planLandXKG_eq",
+      "Mochi.Remote.planR_batch",
+      "Mochi.Remote.planOnX_planOn",
+      "Mochi.Remote.planOn_retry",
+      "Mochi.Remote.planOnXH_planOn",
+      "Mochi.Remote.planOnXKP_planOn",
+      "Mochi.Remote.planOnXK_planOn",
+      "Mochi.Remote.planLandXKB_BRR",
+      "Mochi.Remote.mkOfB_some",
+      "Mochi.Impl.Agent.runAOnGHK_land",
+      "Mochi.Remote.planLandXKB_BH",
+      "Mochi.Impl.Agent.runAOnGRR_land",
+      "Mochi.Remote.mkOfB_none",
+      "Mochi.Remote.agentLandB_BH",
+      "Mochi.Remote.agentLandB_BRR",
+      "Mochi.Remote.remote_effect",
+      "Mochi.Remote.client_performs",
+      "Mochi.Remote.remote_eq_local",
+      "Mochi.Remote.PullB.onT_eq",
+      "Mochi.Remote.Flat.readRw_eq",
+      "Mochi.Remote.agentResolveB_eq",
+      "Mochi.Remote.planResolveXKB_eq",
+      "Mochi.Remote.planResolveXKBT_eq",
+      "Mochi.Impl.Agent.runResolveHKB_eq",
+      "Mochi.Remote.mkOfResolveT_eq",
+      "Mochi.Remote.mkOfResolveCT_eq",
+      "Mochi.Remote.planResolveXKCT_eq",
+      "Mochi.Remote.agentResolveC_eq",
+      "Mochi.Remote.planResolveC_eq",
+      "Mochi.Remote.Rix.readIx_eq",
+      "Mochi.Remote.Rix.readIx_other",
+      "Mochi.Remote.Flat.readSr_eq",
+      "Mochi.Remote.Flat.readSrG_eq",
+      "Mochi.Remote.Flat.readSrC_eq",
+      "Mochi.Remote.WsNewB.planOnB_eq",
+      "Mochi.Remote.WsNewB.runAOnF_wsNew",
+      "Mochi.Remote.WsNewB.headWorkspace_one",
+      "Mochi.Remote.ReplanMemo.land_eq",
+      "Mochi.Remote.ReplanMemo.resolve_eq",
+      "Mochi.Remote.ReplanMemo.guarded_sound",
+      "Mochi.Remote.ReplanMemo.after_landings_eq",
+      "Mochi.Remote.ReplanMemo.mk_eq",
+      "Mochi.Remote.ReplanMemo.mk_sound",
+      "Mochi.Remote.ReplanMemo.baseLand_eq",
+      "Mochi.Remote.ReplanMemo.land_sound",
+      "Mochi.Remote.ReplanMemo.baseResolve_eq",
+      "Mochi.Remote.ReplanMemo.resolve_sound",
+      "Mochi.Remote.ReplanMemo.baseResolve_sound",
+      "Mochi.Remote.ReplanMemo.guarded_eq",
+      "Mochi.Remote.ReplanMemo.baseLand_sound",
+      "Mochi.Remote.ReplanMemo.wait_eq",
+      "Mochi.Remote.ReplanCache.after_landings_eq",
+      "Mochi.Remote.ReplanCache.guarded_sound",
+      "Mochi.Remote.ReplanCache.wait_eq",
+      "Mochi.Remote.ReplanCache.guarded_eq",
+      "Mochi.Remote.ReplanDelta.resolve_eq",
+      "Mochi.Remote.ReplanDelta.mk_eq",
+      "Mochi.Remote.ReplanDelta.baseLand_sound",
+      "Mochi.Remote.ReplanDelta.guarded_eq",
+      "Mochi.Remote.ReplanDelta.baseResolve_sound",
+      "Mochi.Remote.ReplanDelta.resolve_sound",
+      "Mochi.Remote.ReplanDelta.land_eq",
+      "Mochi.Remote.ReplanDelta.baseResolve_eq",
+      "Mochi.Remote.ReplanDelta.land_sound",
+      "Mochi.Remote.ReplanDelta.baseLand_eq",
+      "Mochi.Remote.ReplanDelta.mk_sound",
+      "Mochi.Remote.ReplanDelta.guarded_sound",
+      "Mochi.Remote.LoadedStatus.memo_eq",
+      "Mochi.Remote.LoadedStatus.cached_eq",
+      "Mochi.Remote.LoadedStatus.plan_eq",
+      "Mochi.Remote.ReplanPrepared.baseLand_sound",
+      "Mochi.Remote.ReplanPrepared.guarded_eq",
+      "Mochi.Remote.ReplanPrepared.baseResolve_eq",
+      "Mochi.Remote.ReplanPrepared.baseResolve_sound",
+      "Mochi.Remote.ReplanPrepared.resolve_eq",
+      "Mochi.Remote.ReplanPrepared.mk_sound",
+      "Mochi.Remote.ReplanPrepared.baseLand_eq",
+      "Mochi.Remote.ReplanPrepared.land_eq",
+      "Mochi.Remote.ReplanPrepared.guarded_sound",
+      "Mochi.Remote.ReplanPrepared.mk_eq",
+      "Mochi.Remote.ReplanPrepared.resolve_sound",
+      "Mochi.Remote.ReplanPrepared.land_sound",
+      "Mochi.Remote.ReplanViews.after_landings_eq",
+      "Mochi.Remote.ReplanViews.guarded_sound",
+      "Mochi.Remote.ReplanViews.guarded_eq",
+      "Mochi.Remote.ReplanViewsLoaded.guarded_eq",
+      "Mochi.Remote.StatusBasis.referenced_plan_eq",
+      "Mochi.Remote.StatusBasis.full_plan_eq",
+      "Mochi.Remote.mkOfResolveCTU_eq",
+      "Mochi.Remote.agentLandGTU_eq",
+      "Mochi.Remote.planLandGTU_eq",
+      "Mochi.Remote.planLandXKGTU_eq",
+      "Mochi.Remote.ReplanPrepared.mkU_sound",
+      "Mochi.Remote.ReplanPrepared.mkU_eq",
+      "Mochi.Remote.ReplanPrepared.landU_eq",
+      "Mochi.Remote.ReplanPrepared.baseLandU_sound",
+      "Mochi.Remote.ReplanPrepared.landU_sound",
+      "Mochi.Remote.ReplanPrepared.baseLandU_eq",
+      "Mochi.Remote.ReplanViews.guardedU_sound",
+      "Mochi.Remote.ReplanViews.guardedU_eq",
+      "Mochi.Remote.ReplanViewsLoaded.guardedU_eq",
+      "Mochi.Remote.ResolveAtomic.make_success",
+      "Mochi.Remote.ResolveAtomic.makeA_eq",
+      "Mochi.Remote.ResolveSides.makeA_eq"
+    ],
+    "approved_changed": []
+  },
+  "new_proofs": {
+    "Mochi.Foot.ConflictsStream.scan_map": [
+      "propext",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ConflictsStream.labels_eq": [
+      "propext",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ConflictsStream.agent_map": [
+      "propext",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ConflictsStream.label_map": [
+      "propext",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ConflictsStream.writes_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ConflictsStream.stale_map": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ConflictsStream.reads_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ConflictsStream.resolved_map": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ConflictsStream.staleJson_map": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ConflictsStream.landing_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ConflictsStream.source_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ConflictsStream.inserted_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ConflictsStream.droppedItem_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ConflictsStream.dropped_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ConflictsStream.items_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ConflictsStream.plan_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.PrefixClean.selected_mem": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.PrefixClean.selected_content": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.PrefixClean.fold_abstract": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.PrefixClean.head_prefix": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.PrefixClean.order_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.PrefixClean.lineCheck_some": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.PrefixClean.lineCheck_clean": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.PrefixClean.check_clean": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.PrefixClean.traceGo_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.PrefixClean.keyTrace_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.PrefixClean.next_state": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.PrefixClean.next_clean": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.PrefixClean.trace_spec": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.PrefixClean.empty_check": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.PrefixClean.keyTrace_sound": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ColdBad.add_runs_keys": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ColdBad.runs_keys": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ColdBad.keys_mem": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ColdBad.range_get": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ColdBad.marked_spec": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ColdBad.collect_spec": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ColdBad.flags_spec": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ColdBad.writer_key": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ColdBad.flags_conflicted": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ColdRows.writers_full": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ColdRows.edges_full": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ColdRows.stale_spec": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ColdRows.store_ids": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ColdRows.change_deps": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ColdRows.main_present": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ColdRows.main_order": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ColdRows.flag_spec": [
+      "propext",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ColdRows.rows_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ColdRows.cold_sound": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.OwnerSlim.add_get": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.OwnerSlim.fold_get": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.OwnerSlim.scan_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.OwnerSlim.build_get": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.OwnerSlim.group_eq": [
+      "propext",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.OwnerSlim.owned_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.OwnerSlim.blame_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.OwnerSlim.conflicts_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.OwnerSlim.blames_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.OwnerSlim.search_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.OwnerSlim.answerFrom_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.RawStream.tail_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.RawStream.array_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.RawStream.encode_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.RawStream.tailUsing_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.RawStream.arrayUsing_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.RawStream.row_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.RawStream.encodeBytes_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Remote.RdMachine.planBoundedReads_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Remote.RdMachine.boundedForgeActs_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Remote.RdMachine.boundedForgeReply_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Remote.RdMachine.stdoutBody_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Remote.RdMachine.boundedForgeProtoReply_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Remote.RdMachine.planBoundedForge_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "specialFootReplyBounded_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ]
+  },
+  "axioms_only": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+  ],
+  "no_sorry_text": 0,
+  "tcb": "94 entries, 114 files",
+  "native": {
+    "histories": 1733,
+    "accepted": 517,
+    "refused": 1216,
+    "forge_queries_per_history": 14,
+    "http_and_wire_versions": [
+      2,
+      3
+    ],
+    "mismatches": 0
+  },
+  "runtime_suites": [
+    {
+      "name": "remote-0",
+      "exit": 0,
+      "wall_s": 9.036155220121145,
+      "fixture": {
+        "original": "tools/remote_test.sh",
+        "sha256": "a38bb784af94b0dca618f4248bd3d76ed80e33face54013ba78e4da6dcec6fa7",
+        "port": 53557,
+        "changes": "private fixture copy: absolute R and reserved ephemeral PORT only",
+        "changed_lines": [
+          [
+            "R=$(cd \"$(dirname \"$0\")/..\" && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi",
+            "R=/home/kirancodes/Documents/code/mochi-ws/ws/bounded-read-p5; B=$R/spec/.lake/build/bin; M=$B/mochi"
+          ],
+          [
+            "PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT",
+            "PORT=53557; URL=http://127.0.0.1:$PORT"
+          ]
+        ]
+      },
+      "log": "/tmp/bounded-read-p5-integrated-gate-remote-0.log"
+    },
+    {
+      "name": "retry-0",
+      "exit": 0,
+      "wall_s": 1.0177959827706218,
+      "fixture": {
+        "original": "tools/remote/retry_test.sh",
+        "sha256": "d297e9e6574b5b1ac3d601f167c25320901dad65ceb25bc70ac64fe99fa02235",
+        "port": 44903,
+        "changes": "private fixture copy: absolute R and reserved ephemeral PORT only",
+        "changed_lines": [
+          [
+            "R=$(cd \"$(dirname \"$0\")/../..\" && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi",
+            "R=/home/kirancodes/Documents/code/mochi-ws/ws/bounded-read-p5; B=$R/spec/.lake/build/bin; M=$B/mochi"
+          ],
+          [
+            "PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT",
+            "PORT=44903; URL=http://127.0.0.1:$PORT"
+          ]
+        ]
+      },
+      "log": "/tmp/bounded-read-p5-integrated-gate-retry-0.log"
+    },
+    {
+      "name": "remote-1",
+      "exit": 0,
+      "wall_s": 9.297126036603004,
+      "fixture": {
+        "original": "tools/remote_test.sh",
+        "sha256": "a38bb784af94b0dca618f4248bd3d76ed80e33face54013ba78e4da6dcec6fa7",
+        "port": 49809,
+        "changes": "private fixture copy: absolute R and reserved ephemeral PORT only",
+        "changed_lines": [
+          [
+            "R=$(cd \"$(dirname \"$0\")/..\" && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi",
+            "R=/home/kirancodes/Documents/code/mochi-ws/ws/bounded-read-p5; B=$R/spec/.lake/build/bin; M=$B/mochi"
+          ],
+          [
+            "PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT",
+            "PORT=49809; URL=http://127.0.0.1:$PORT"
+          ]
+        ]
+      },
+      "log": "/tmp/bounded-read-p5-integrated-gate-remote-1.log"
+    },
+    {
+      "name": "retry-1",
+      "exit": 0,
+      "wall_s": 0.9716795510612428,
+      "fixture": {
+        "original": "tools/remote/retry_test.sh",
+        "sha256": "d297e9e6574b5b1ac3d601f167c25320901dad65ceb25bc70ac64fe99fa02235",
+        "port": 49815,
+        "changes": "private fixture copy: absolute R and reserved ephemeral PORT only",
+        "changed_lines": [
+          [
+            "R=$(cd \"$(dirname \"$0\")/../..\" && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi",
+            "R=/home/kirancodes/Documents/code/mochi-ws/ws/bounded-read-p5; B=$R/spec/.lake/build/bin; M=$B/mochi"
+          ],
+          [
+            "PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT",
+            "PORT=49815; URL=http://127.0.0.1:$PORT"
+          ]
+        ]
+      },
+      "log": "/tmp/bounded-read-p5-integrated-gate-retry-1.log"
+    },
+    {
+      "name": "limits",
+      "exit": 0,
+      "wall_s": 17.18081326596439,
+      "fixture": {
+        "original": "tools/remote/limits_test.sh",
+        "sha256": "de7e115fcb298b6aab8951e7d64c8c0e899f0315e79016190ff2e3166b0cc50e",
+        "port": 50445,
+        "changes": "private fixture copy: absolute R and reserved ephemeral PORT only",
+        "changed_lines": [
+          [
+            "R=$(cd \"$(dirname \"$0\")/../..\" && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi",
+            "R=/home/kirancodes/Documents/code/mochi-ws/ws/bounded-read-p5; B=$R/spec/.lake/build/bin; M=$B/mochi"
+          ],
+          [
+            "PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT",
+            "PORT=50445; URL=http://127.0.0.1:$PORT"
+          ]
+        ]
+      },
+      "log": "/tmp/bounded-read-p5-integrated-gate-limits.log"
+    },
+    {
+      "name": "crash-loaded",
+      "exit": 0,
+      "wall_s": 2.0183665291406214,
+      "fixture": {
+        "original": "tools/remote/daemon_crash_test.sh",
+        "sha256": "a41e052ddd52d842e56ce6b5a4780ba6fcccad96d5833927db93affa16895e96",
+        "port": 54011,
+        "changes": "private fixture copy: absolute R and reserved ephemeral PORT only",
+        "changed_lines": [
+          [
+            "R=$(cd \"$(dirname \"$0\")/../..\" && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi",
+            "R=/home/kirancodes/Documents/code/mochi-ws/ws/bounded-read-p5; B=$R/spec/.lake/build/bin; M=$B/mochi"
+          ],
+          [
+            "PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT",
+            "PORT=54011; URL=http://127.0.0.1:$PORT"
+          ]
+        ]
+      },
+      "log": "/tmp/bounded-read-p5-integrated-gate-crash-loaded.log"
+    },
+    {
+      "name": "crash-mapped",
+      "exit": 0,
+      "wall_s": 1.918092756997794,
+      "fixture": {
+        "original": "tools/remote/daemon_crash_test.sh",
+        "sha256": "a41e052ddd52d842e56ce6b5a4780ba6fcccad96d5833927db93affa16895e96",
+        "port": 51317,
+        "changes": "private fixture copy: absolute R and reserved ephemeral PORT only",
+        "changed_lines": [
+          [
+            "R=$(cd \"$(dirname \"$0\")/../..\" && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi",
+            "R=/home/kirancodes/Documents/code/mochi-ws/ws/bounded-read-p5; B=$R/spec/.lake/build/bin; M=$B/mochi"
+          ],
+          [
+            "PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT",
+            "PORT=51317; URL=http://127.0.0.1:$PORT"
+          ]
+        ]
+      },
+      "log": "/tmp/bounded-read-p5-integrated-gate-crash-mapped.log"
+    },
+    {
+      "name": "flat-boot",
+      "exit": 0,
+      "wall_s": 0.7657608208246529,
+      "fixture": null,
+      "log": "/tmp/bounded-read-p5-integrated-gate-flat-boot.log"
+    },
+    {
+      "name": "mapped-selection",
+      "exit": 0,
+      "wall_s": 1.9684730540029705,
+      "fixture": null,
+      "log": "/tmp/bounded-read-p5-integrated-gate-mapped-selection.log"
+    },
+    {
+      "name": "refresh-rows",
+      "exit": 0,
+      "wall_s": 0.9664139901287854,
+      "fixture": null,
+      "log": "/tmp/bounded-read-p5-integrated-gate-refresh-rows.log"
+    },
+    {
+      "name": "read-after-land",
+      "exit": 0,
+      "wall_s": 1.3673135191202164,
+      "fixture": null,
+      "log": "/tmp/bounded-read-p5-integrated-gate-read-after-land.log"
+    }
+  ],
+  "cli_get_parity": {
+    "name": "cli-get",
+    "exit": 0,
+    "wall_s": 0.906154990196228,
+    "command": [
+      "/nix/store/9r02ykx9y35lf4gk6gc30gnag1y8ncp7-python3-3.13.15/bin/python3",
+      "-B",
+      "tools/remote/cli_get_modes_test.py"
+    ],
+    "log": "/tmp/bounded-read-p5-integrated-cli-get.log"
+  },
+  "gate_steps": [
+    {
+      "name": "default",
+      "exit": 0,
+      "wall_s": 5.485693632159382,
+      "command": [
+        "nice",
+        "lake",
+        "build"
+      ],
+      "log": "/tmp/bounded-read-p5-integrated-default.log"
+    },
+    {
+      "name": "axioms",
+      "exit": 0,
+      "wall_s": 0.8393557760864496,
+      "command": [
+        "nice",
+        "lake",
+        "env",
+        "lean",
+        "../.mochi/Axioms.lean"
+      ],
+      "log": "/tmp/bounded-read-p5-integrated-axioms.log"
+    },
+    {
+      "name": "statements",
+      "exit": 0,
+      "wall_s": 156.9625584911555,
+      "command": [
+        "bash",
+        "tools/spec_statements.sh",
+        ".mochi/base1364-spec",
+        "spec"
+      ],
+      "log": "/tmp/bounded-read-p5-integrated-statements.log"
+    },
+    {
+      "name": "native-build",
+      "exit": 0,
+      "wall_s": 5.874240792822093,
+      "command": [
+        "/nix/store/9r02ykx9y35lf4gk6gc30gnag1y8ncp7-python3-3.13.15/bin/python3",
+        "-B",
+        "tools/diag/c31-bounded-reads/build.py",
+        "/tmp/bounded-read-p5-check-integrated-bin",
+        "tools/diag/c31-bounded-reads/Check.lean"
+      ],
+      "log": "/tmp/bounded-read-p5-integrated-native-build.log"
+    },
+    {
+      "name": "native",
+      "exit": 0,
+      "wall_s": 8.406904773786664,
+      "command": [
+        "/tmp/bounded-read-p5-check-integrated-bin/probe"
+      ],
+      "log": "/tmp/bounded-read-p5-integrated-native.log"
+    },
+    {
+      "name": "runtime",
+      "exit": 0,
+      "wall_s": 46.579782280139625,
+      "command": [
+        "/nix/store/9r02ykx9y35lf4gk6gc30gnag1y8ncp7-python3-3.13.15/bin/python3",
+        "-B",
+        ".mochi/runtime-integrated.py"
+      ],
+      "log": "/tmp/bounded-read-p5-integrated-runtime.log"
+    },
+    {
+      "name": "cli-get",
+      "exit": 0,
+      "wall_s": 0.906154990196228,
+      "command": [
+        "/nix/store/9r02ykx9y35lf4gk6gc30gnag1y8ncp7-python3-3.13.15/bin/python3",
+        "-B",
+        "tools/remote/cli_get_modes_test.py"
+      ],
+      "log": "/tmp/bounded-read-p5-integrated-cli-get.log"
+    }
+  ],
+  "build": [
+    "mochid",
+    "mochi",
+    "mogi",
+    "default lake build"
+  ],
+  "refresh": {
+    "base": 1391,
+    "full_cow_backup": "/tmp/bounded-read-p5-pre-refresh-1389-0349",
+    "full_diff": "/tmp/bounded-read-p5-refresh1389-diff-r.log",
+    "full_diff_sha256": "8dbb9d2bd8afffe8b1d590ea1325e833089b0d25349d2a549919d12fbbb5b2f0",
+    "unexpected_removals": 0,
+    "merged_conflicted_daemon": true
+  },
+  "production_mutation": false,
+  "landing_evidence": {
+    "code": 1389,
+    "integration_resolve": 1395,
+    "flags": [
+      "clean"
+    ],
+    "resolved": [
+      "F1634291",
+      "L1389"
+    ],
+    "open": [],
+    "workspace_status": {
+      "ok": true,
+      "workspace": "bounded-read-p5",
+      "base": 1395,
+      "clean": true,
+      "changed": [],
+      "added": [],
+      "removed": [],
+      "base_conflicted": [],
+      "exit": 0
+    }
+  }
+}

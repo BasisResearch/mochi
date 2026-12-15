@@ -6,7 +6,9 @@
 # byte-identical store files and the same event log (timestamps aside). Then
 # clone --full and pull must reproduce the server's store byte for byte, the forge
 # must answer over HTTP, and refusals must refuse.
-# Usage: [DAEMON=1] tools/remote_test.sh   (after `lake build mochi mochid`)
+# Usage: [DAEMON=1] [MOCHI_TEST_EXPORT=0] tools/remote_test.sh
+#   after `lake build mochi mochid mogi`; MOCHI_TEST_EXPORT=0 skips Git mirror
+#   fixtures and needs only mochi/mochid.
 # Without URL it serves mochid locally with tools/remote/inetd.py.
 set -e
 R=$(cd "$(dirname "$0")/.." && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi
@@ -346,9 +348,15 @@ echo "request bodies: a short one and a stalled one answer differently and are j
 if [ -z "$DAEMON" ]; then
   sh "$R/tools/remote/upgrade_test.sh" > upgrade.log 2>&1 || fail "client upgrades: $(cat upgrade.log)"
   sed 's/^PASS$/client upgrades: ok/' upgrade.log
-  sh "$R/tools/remote/keepmodes_test.sh" > keepmodes.log 2>&1 || fail "mirror modes: $(cat keepmodes.log)"
-  sed 's/^PASS$/mirror keeps modes: ok/' keepmodes.log
-  sh "$R/tools/remote/mirror_guard_test.sh" > mguard.log 2>&1 || fail "mirror guard: $(cat mguard.log)"
-  sed 's/^PASS$/mirror refuses a destructive export: ok/' mguard.log
+  if [ "${MOCHI_TEST_EXPORT:-1}" = 1 ]; then
+    sh "$R/tools/remote/keepmodes_test.sh" > keepmodes.log 2>&1 || fail "mirror modes: $(cat keepmodes.log)"
+    sed 's/^PASS$/mirror keeps modes: ok/' keepmodes.log
+    sh "$R/tools/remote/mirror_guard_test.sh" > mguard.log 2>&1 || fail "mirror guard: $(cat mguard.log)"
+    sed 's/^PASS$/mirror refuses a destructive export: ok/' mguard.log
+  else
+    echo "Mochi-only remote suite: Git mirror fixtures skipped (MOCHI_TEST_EXPORT=0)"
+  fi
 fi
+python3 "$R/tools/remote/mirror_empty_test.py" "$M"
+python3 "$R/tools/remote/cli_get_modes_test.py" "$M" "$B/mochid"
 echo PASS

@@ -36,7 +36,7 @@ why() { tr -d '\n' < "$T/why"; }
 
 # 1. the premise: a store with no changes exports to the empty tree
 mkdir -p "$T/empty"; (cd "$T/empty" && "$B/mochi" init >/dev/null)
-[ "$(cd "$T/empty" && "$B/mochi" log | wc -l)" -eq 0 ] || fail "the empty store has changes"
+[ ! -s "$T/empty/.mochi/objects" ] || fail "the empty store has changes"
 (cd "$T/empty" && "$B/mogi" export "$T/r" --branch mochi-export >/dev/null) || fail "export of an empty store"
 EMPTY=$(git rev-parse 'mochi-export^{tree}')
 [ "$EMPTY" = 4b825dc642cb6eb9a060e54bf8d69288fbee4904 ] ||

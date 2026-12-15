@@ -1,0 +1,693 @@
+{
+  "source_base": 1364,
+  "workspace_board_base": 1368,
+  "binary": "/tmp/bounded-read-p5-release-bin/mochid",
+  "binary_sha256": "682631eb9e2630d5f35ca61cf9351ee478d71f901679b75af57c2fe2ebcaed8c",
+  "source_sha256": {
+    "spec/Mochid.lean": "7c9a5f8b4c540c290338d7f8abaf098ea14b0cb4615766775fce7e7c6e87c4f2",
+    "spec/Mochi/Foot/BoundedReadPlan.lean": "8f472944df9ecbd2b2233f456428ddd26cc83a592e08579ca0b5c319b2034a62",
+    "spec/Mochi/Foot/ColdBad.lean": "297576a1591944ce485ae70f8da8cb0d264620f3ebf93a5f4c4c86e8d31e9500",
+    "spec/Mochi/Foot/ColdRows.lean": "e75a474093a71af6d09fe7eb59e5a7d12ac1fe9c177faa7cf027946393aebcc8",
+    "spec/Mochi/Foot/ConflictsStream.lean": "3929ff9206b3ef2b2b871739adf21248a77c54546b8726bb8121bd839999ba95",
+    "spec/Mochi/Foot/KeyTrace.lean": "c02fb85fe2d680c492ea8b6d663751f1616e6dc3f7470ade5116ee1d37d2180f",
+    "spec/Mochi/Foot/OwnerSlim.lean": "046458e2ce0e1e51acc955fcea39d3f391278c535b80c1d50a237facb64c1d90",
+    "spec/Mochi/Foot/PrefixClean.lean": "b6b8c866f25ffbefc000bc0c9e189bb5c91aed7fad0489688cba42628cfdb0ec",
+    "spec/Mochi/Foot/RawStream.lean": "d040b9e765907c1c537ce7188c2981baf583be000d916fa16f48c447b5f29f4a"
+  },
+  "statement_gate": {
+    "theorems_added": [
+      "Mochi.Foot.ConflictsStream.source_eq",
+      "Mochi.Foot.ConflictsStream.resolved_map",
+      "Mochi.Foot.ConflictsStream.inserted_eq",
+      "Mochi.Foot.ConflictsStream.staleJson_map",
+      "Mochi.Foot.ConflictsStream.label_map",
+      "Mochi.Foot.ConflictsStream.landing_eq",
+      "Mochi.Foot.ConflictsStream.stale_map",
+      "Mochi.Foot.ConflictsStream.dropped_eq",
+      "Mochi.Foot.ConflictsStream.plan_eq",
+      "Mochi.Foot.ConflictsStream.writes_eq",
+      "Mochi.Foot.ConflictsStream.labels_eq",
+      "Mochi.Foot.ConflictsStream.agent_map",
+      "Mochi.Foot.ConflictsStream.items_eq",
+      "Mochi.Foot.ConflictsStream.droppedItem_eq",
+      "Mochi.Foot.ConflictsStream.reads_eq",
+      "Mochi.Foot.ConflictsStream.scan_map",
+      "Mochi.Remote.RdMachine.boundedForgeReply_eq",
+      "Mochi.Remote.RdMachine.planBoundedForge_eq",
+      "Mochi.Remote.RdMachine.stdoutBody_eq",
+      "Mochi.Remote.RdMachine.boundedForgeProtoReply_eq",
+      "Mochi.Remote.RdMachine.boundedForgeActs_eq",
+      "Mochi.Remote.RdMachine.planBoundedReads_eq",
+      "Mochi.Foot.PrefixClean.lineCheck_clean",
+      "Mochi.Foot.PrefixClean.fold_abstract",
+      "Mochi.Foot.PrefixClean.lineCheck_some",
+      "Mochi.Foot.PrefixClean.selected_content",
+      "Mochi.Foot.PrefixClean.check_clean",
+      "Mochi.Foot.PrefixClean.selected_mem",
+      "Mochi.Foot.PrefixClean.order_eq",
+      "Mochi.Foot.PrefixClean.head_prefix",
+      "Mochi.Foot.PrefixClean.next_clean",
+      "Mochi.Foot.PrefixClean.trace_spec",
+      "Mochi.Foot.PrefixClean.next_state",
+      "Mochi.Foot.PrefixClean.traceGo_eq",
+      "Mochi.Foot.PrefixClean.keyTrace_eq",
+      "Mochi.Foot.PrefixClean.empty_check",
+      "Mochi.Foot.PrefixClean.keyTrace_sound",
+      "Mochi.Foot.ColdBad.writer_key",
+      "Mochi.Foot.ColdBad.runs_keys",
+      "Mochi.Foot.ColdBad.flags_conflicted",
+      "Mochi.Foot.ColdBad.keys_mem",
+      "Mochi.Foot.ColdBad.marked_spec",
+      "Mochi.Foot.ColdBad.flags_spec",
+      "Mochi.Foot.ColdBad.range_get",
+      "Mochi.Foot.ColdBad.collect_spec",
+      "Mochi.Foot.ColdBad.add_runs_keys",
+      "Mochi.Foot.ColdRows.main_order",
+      "Mochi.Foot.ColdRows.stale_spec",
+      "Mochi.Foot.ColdRows.writers_full",
+      "Mochi.Foot.ColdRows.store_ids",
+      "Mochi.Foot.ColdRows.cold_sound",
+      "Mochi.Foot.ColdRows.main_present",
+      "Mochi.Foot.ColdRows.flag_spec",
+      "Mochi.Foot.ColdRows.change_deps",
+      "Mochi.Foot.ColdRows.rows_eq",
+      "Mochi.Foot.ColdRows.edges_full",
+      "Mochi.Foot.OwnerSlim.owned_eq",
+      "Mochi.Foot.OwnerSlim.fold_get",
+      "Mochi.Foot.OwnerSlim.add_get",
+      "Mochi.Foot.OwnerSlim.group_eq",
+      "Mochi.Foot.OwnerSlim.build_get",
+      "Mochi.Foot.OwnerSlim.search_eq",
+      "Mochi.Foot.OwnerSlim.blame_eq",
+      "Mochi.Foot.OwnerSlim.answerFrom_eq",
+      "Mochi.Foot.OwnerSlim.blames_eq",
+      "Mochi.Foot.OwnerSlim.scan_eq",
+      "Mochi.Foot.OwnerSlim.conflicts_eq",
+      "Mochi.Foot.RawStream.tail_eq",
+      "Mochi.Foot.RawStream.encode_eq",
+      "Mochi.Foot.RawStream.tailUsing_eq",
+      "Mochi.Foot.RawStream.arrayUsing_eq",
+      "Mochi.Foot.RawStream.row_eq",
+      "Mochi.Foot.RawStream.array_eq",
+      "Mochi.Foot.RawStream.encodeBytes_eq"
+    ],
+    "theorems": 9704,
+    "statements_changed": [],
+    "spec_defs_changed": [],
+    "spec_defs": 173,
+    "ok": true,
+    "meaning_exact": true,
+    "meaning_changed": [],
+    "approved_changed": []
+  },
+  "new_proofs": {
+    "Mochi.Foot.ConflictsStream.scan_map": [
+      "propext",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ConflictsStream.labels_eq": [
+      "propext",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ConflictsStream.agent_map": [
+      "propext",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ConflictsStream.label_map": [
+      "propext",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ConflictsStream.writes_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ConflictsStream.stale_map": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ConflictsStream.reads_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ConflictsStream.resolved_map": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ConflictsStream.staleJson_map": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ConflictsStream.landing_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ConflictsStream.source_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ConflictsStream.inserted_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ConflictsStream.droppedItem_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ConflictsStream.dropped_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ConflictsStream.items_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ConflictsStream.plan_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.PrefixClean.selected_mem": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.PrefixClean.selected_content": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.PrefixClean.fold_abstract": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.PrefixClean.head_prefix": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.PrefixClean.order_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.PrefixClean.lineCheck_some": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.PrefixClean.lineCheck_clean": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.PrefixClean.check_clean": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.PrefixClean.traceGo_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.PrefixClean.keyTrace_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.PrefixClean.next_state": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.PrefixClean.next_clean": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.PrefixClean.trace_spec": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.PrefixClean.empty_check": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.PrefixClean.keyTrace_sound": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ColdBad.add_runs_keys": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ColdBad.runs_keys": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ColdBad.keys_mem": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ColdBad.range_get": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ColdBad.marked_spec": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ColdBad.collect_spec": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ColdBad.flags_spec": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ColdBad.writer_key": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ColdBad.flags_conflicted": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ColdRows.writers_full": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ColdRows.edges_full": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ColdRows.stale_spec": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ColdRows.store_ids": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ColdRows.change_deps": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ColdRows.main_present": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ColdRows.main_order": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ColdRows.flag_spec": [
+      "propext",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ColdRows.rows_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ColdRows.cold_sound": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.OwnerSlim.add_get": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.OwnerSlim.fold_get": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.OwnerSlim.scan_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.OwnerSlim.build_get": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.OwnerSlim.group_eq": [
+      "propext",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.OwnerSlim.owned_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.OwnerSlim.blame_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.OwnerSlim.conflicts_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.OwnerSlim.blames_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.OwnerSlim.search_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.OwnerSlim.answerFrom_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.RawStream.tail_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.RawStream.array_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.RawStream.encode_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.RawStream.tailUsing_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.RawStream.arrayUsing_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.RawStream.row_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.RawStream.encodeBytes_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Remote.RdMachine.planBoundedReads_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Remote.RdMachine.boundedForgeActs_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Remote.RdMachine.boundedForgeReply_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Remote.RdMachine.stdoutBody_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Remote.RdMachine.boundedForgeProtoReply_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Remote.RdMachine.planBoundedForge_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "specialFootReplyBounded_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ]
+  },
+  "axioms_only": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+  ],
+  "no_sorry_text": 0,
+  "tcb": "94 entries, 114 files",
+  "native": {
+    "histories": 1733,
+    "accepted": 517,
+    "refused": 1216,
+    "forge_queries_per_history": 14,
+    "http_and_wire_versions": [
+      2,
+      3
+    ],
+    "mismatches": 0
+  },
+  "runtime": {
+    "suites": [
+      {
+        "name": "remote-0",
+        "exit": 0,
+        "wall_s": 7.630799375940114,
+        "fixture": {
+          "original": "tools/remote_test.sh",
+          "sha256": "bb25475a83023caeaa389cf77c08dcc72d81c66753e52fc14269a8d1a2f2d534",
+          "port": 56673,
+          "changes": "private fixture copy: absolute R and reserved ephemeral PORT only",
+          "changed_lines": [
+            [
+              "R=$(cd \"$(dirname \"$0\")/..\" && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi",
+              "R=/home/kirancodes/Documents/code/mochi-ws/ws/bounded-read-p5; B=$R/spec/.lake/build/bin; M=$B/mochi"
+            ],
+            [
+              "PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT",
+              "PORT=56673; URL=http://127.0.0.1:$PORT"
+            ]
+          ]
+        },
+        "log": "/tmp/bounded-read-p5-gate-remote-0.log"
+      },
+      {
+        "name": "retry-0",
+        "exit": 0,
+        "wall_s": 0.8167212521657348,
+        "fixture": {
+          "original": "tools/remote/retry_test.sh",
+          "sha256": "d297e9e6574b5b1ac3d601f167c25320901dad65ceb25bc70ac64fe99fa02235",
+          "port": 53239,
+          "changes": "private fixture copy: absolute R and reserved ephemeral PORT only",
+          "changed_lines": [
+            [
+              "R=$(cd \"$(dirname \"$0\")/../..\" && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi",
+              "R=/home/kirancodes/Documents/code/mochi-ws/ws/bounded-read-p5; B=$R/spec/.lake/build/bin; M=$B/mochi"
+            ],
+            [
+              "PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT",
+              "PORT=53239; URL=http://127.0.0.1:$PORT"
+            ]
+          ]
+        },
+        "log": "/tmp/bounded-read-p5-gate-retry-0.log"
+      },
+      {
+        "name": "remote-1",
+        "exit": 0,
+        "wall_s": 7.583243182860315,
+        "fixture": {
+          "original": "tools/remote_test.sh",
+          "sha256": "bb25475a83023caeaa389cf77c08dcc72d81c66753e52fc14269a8d1a2f2d534",
+          "port": 56943,
+          "changes": "private fixture copy: absolute R and reserved ephemeral PORT only",
+          "changed_lines": [
+            [
+              "R=$(cd \"$(dirname \"$0\")/..\" && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi",
+              "R=/home/kirancodes/Documents/code/mochi-ws/ws/bounded-read-p5; B=$R/spec/.lake/build/bin; M=$B/mochi"
+            ],
+            [
+              "PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT",
+              "PORT=56943; URL=http://127.0.0.1:$PORT"
+            ]
+          ]
+        },
+        "log": "/tmp/bounded-read-p5-gate-remote-1.log"
+      },
+      {
+        "name": "retry-1",
+        "exit": 0,
+        "wall_s": 0.8164341747760773,
+        "fixture": {
+          "original": "tools/remote/retry_test.sh",
+          "sha256": "d297e9e6574b5b1ac3d601f167c25320901dad65ceb25bc70ac64fe99fa02235",
+          "port": 55397,
+          "changes": "private fixture copy: absolute R and reserved ephemeral PORT only",
+          "changed_lines": [
+            [
+              "R=$(cd \"$(dirname \"$0\")/../..\" && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi",
+              "R=/home/kirancodes/Documents/code/mochi-ws/ws/bounded-read-p5; B=$R/spec/.lake/build/bin; M=$B/mochi"
+            ],
+            [
+              "PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT",
+              "PORT=55397; URL=http://127.0.0.1:$PORT"
+            ]
+          ]
+        },
+        "log": "/tmp/bounded-read-p5-gate-retry-1.log"
+      },
+      {
+        "name": "limits",
+        "exit": 0,
+        "wall_s": 14.948191989213228,
+        "fixture": {
+          "original": "tools/remote/limits_test.sh",
+          "sha256": "de7e115fcb298b6aab8951e7d64c8c0e899f0315e79016190ff2e3166b0cc50e",
+          "port": 54633,
+          "changes": "private fixture copy: absolute R and reserved ephemeral PORT only",
+          "changed_lines": [
+            [
+              "R=$(cd \"$(dirname \"$0\")/../..\" && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi",
+              "R=/home/kirancodes/Documents/code/mochi-ws/ws/bounded-read-p5; B=$R/spec/.lake/build/bin; M=$B/mochi"
+            ],
+            [
+              "PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT",
+              "PORT=54633; URL=http://127.0.0.1:$PORT"
+            ]
+          ]
+        },
+        "log": "/tmp/bounded-read-p5-gate-limits.log"
+      },
+      {
+        "name": "crash-loaded",
+        "exit": 0,
+        "wall_s": 2.0189435011707246,
+        "fixture": {
+          "original": "tools/remote/daemon_crash_test.sh",
+          "sha256": "a41e052ddd52d842e56ce6b5a4780ba6fcccad96d5833927db93affa16895e96",
+          "port": 54691,
+          "changes": "private fixture copy: absolute R and reserved ephemeral PORT only",
+          "changed_lines": [
+            [
+              "R=$(cd \"$(dirname \"$0\")/../..\" && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi",
+              "R=/home/kirancodes/Documents/code/mochi-ws/ws/bounded-read-p5; B=$R/spec/.lake/build/bin; M=$B/mochi"
+            ],
+            [
+              "PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT",
+              "PORT=54691; URL=http://127.0.0.1:$PORT"
+            ]
+          ]
+        },
+        "log": "/tmp/bounded-read-p5-gate-crash-loaded.log"
+      },
+      {
+        "name": "crash-mapped",
+        "exit": 0,
+        "wall_s": 1.8179609337821603,
+        "fixture": {
+          "original": "tools/remote/daemon_crash_test.sh",
+          "sha256": "a41e052ddd52d842e56ce6b5a4780ba6fcccad96d5833927db93affa16895e96",
+          "port": 42403,
+          "changes": "private fixture copy: absolute R and reserved ephemeral PORT only",
+          "changed_lines": [
+            [
+              "R=$(cd \"$(dirname \"$0\")/../..\" && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi",
+              "R=/home/kirancodes/Documents/code/mochi-ws/ws/bounded-read-p5; B=$R/spec/.lake/build/bin; M=$B/mochi"
+            ],
+            [
+              "PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT",
+              "PORT=42403; URL=http://127.0.0.1:$PORT"
+            ]
+          ]
+        },
+        "log": "/tmp/bounded-read-p5-gate-crash-mapped.log"
+      },
+      {
+        "name": "flat-boot",
+        "exit": 0,
+        "wall_s": 0.7154152900911868,
+        "fixture": null,
+        "log": "/tmp/bounded-read-p5-gate-flat-boot.log"
+      },
+      {
+        "name": "mapped-selection",
+        "exit": 0,
+        "wall_s": 1.6668754909187555,
+        "fixture": null,
+        "log": "/tmp/bounded-read-p5-gate-mapped-selection.log"
+      },
+      {
+        "name": "refresh-rows",
+        "exit": 0,
+        "wall_s": 0.8155081430450082,
+        "fixture": null,
+        "log": "/tmp/bounded-read-p5-gate-refresh-rows.log"
+      },
+      {
+        "name": "read-after-land",
+        "exit": 0,
+        "wall_s": 1.3163604731671512,
+        "fixture": null,
+        "log": "/tmp/bounded-read-p5-gate-read-after-land.log"
+      }
+    ],
+    "all_passed": true,
+    "count": 11,
+    "notes": "A first attempt selected a busy PORT+3; the private harness now checks all four ports. The first mapped crash attempt printed PASS then exited 1 during teardown; its unmodified fixture passed on repeat. No product fixture/assertion changes."
+  },
+  "build": [
+    "mochid",
+    "mochi",
+    "mogi",
+    "default lake build"
+  ],
+  "fleet_benchmark_locks": [
+    "/tmp/c27s4-footcheck.lock",
+    "/tmp/mochi-footcheck.lock"
+  ],
+  "production_mutation": false,
+  "refresh_performed": false
+}

@@ -9,6 +9,7 @@ import Mochi.Remote.ReplanViewsLoaded
 import Mochi.Remote.ReplanViewsU
 import Mochi.Remote.LoadedStatus
 import Mochi.Remote.CliRead
+import Mochi.Remote.CliGet
 import Mochi.Foot.CliRead
 import Mochi.Foot.LogAll
 import Mochi.Foot.ConflictsRead
@@ -50,6 +51,8 @@ import Mochi.Foot.ReportFlagsThin
 import Mochi.Foot.UntouchedKeys
 import Mochi.Foot.ResolveSnapshots
 import Mochi.Foot.ResolveAdmission
+import Mochi.Foot.BoundedReadPlan
+import Mochi.Foot.AttemptMemo
 import Mochi.Foot.CheckoutPrefix
 import Mochi.Foot.NoTreeReply
 import Mochi.Foot.QueueBytes
@@ -189,6 +192,16 @@ def oneShot : IO UInt32 := do
   match ← readRequest with
   | .error resp => send resp; return 1
   | .ok (h, body) =>
+    -- Same CLI GET dispatch and reply builders as the loaded accept loop.
+    -- Use the process machine, so recovery precedes even a read-only reply.
+    if let some target := CliGet.target h then
+      unless ← (mochiDir : System.FilePath).isDir do
+        send (CliGet.render (.fail "the server has no store\n")); return 1
+      let lock ← lockStore
+      try
+        return ← interp (CliGet.plan target) (.forge .files) pInit CliGet.render
+      finally
+        if let some l := lock then unlockStore l
     if let some n := WorkspaceDiff.target h.method h.target then
       unless ← (mochiDir : System.FilePath).isDir do
         send (WorkspaceDiff.basisResponse (.fail "the server has no store\n")); return 1
@@ -1649,6 +1662,9 @@ def cliLogTarget (h : Http.Head) : Option (Bool × Nat) :=
   | ["api", "cli", "log-all", n] => n.toNat?.map (false, ·)
   | _ => none
 
+/-- Socket activation recognizes exactly the same complete-log routes. -/
+theorem cliLogTarget_eq : @cliLogTarget = @CliGet.logTarget := rfl
+
 def serveCliRead (d : Daemon) (paths : CliPaths) (c : TCP.Socket.Client) (target : CliRead.Target)
     (logJson : Bool := false) : IO Unit := do
   let some P ← d.pub.get | sendClose c (busy "the store is not loaded yet\n"); return
@@ -2724,10 +2740,11 @@ def planFoot (d : Daemon) (f : FootRuntime) (S : FootSnapshot) (rows : Option (L
     -- commands keep the framed planner. Resolve shares the compact historical
     -- key reader through tree admission; planResolveSharedAdmission_sound identifies the result
     -- with the same guarded machine under the existing cache invariants.
-    let plan := fun (_ : Unit) => Mochi.Remote.ResolveSidesRd.addB req S.rd
-      (Mochi.Remote.ResolveSeen.reads req S.rd
-        (Mochi.Remote.ResolveAtomic.guardB req
-          (Mochi.Remote.RdMachine.planResolveSharedAdmission f.flat f.keys d.prov rows job.now req S)))
+    let plan := fun (_ : Unit) => Mochi.Foot.AttemptMemo.refresh req S fun U =>
+      Mochi.Remote.ResolveSidesRd.addB req U.rd
+        (Mochi.Remote.ResolveSeen.reads req U.rd
+          (Mochi.Remote.ResolveAtomic.guardB req
+            (Mochi.Remote.RdMachine.planBoundedReads f.flat f.keys d.prov rows job.now req U)))
     let found ← if d.child then planIn d plan else pure none
     let result ← match found with
       | some r => pure r
@@ -2820,6 +2837,18 @@ def specialFootReplyMapped (h : Http.Head) (S : FootSnapshot) : ByteArray :=
   match S.rd with
   | .ok D => Mochi.Foot.SpecialRead.reply h (Mochi.Foot.memoHeads D.reads)
   | .error _ => specialFootReply h S
+
+def specialFootReplyBounded (h : Http.Head) (S : FootSnapshot) : ByteArray :=
+  match S.rd with
+  | .ok D => Mochi.Foot.SpecialRead.reply h D.reads
+  | .error _ => specialFootReply h S
+
+theorem specialFootReplyBounded_eq (h : Http.Head) (S : FootSnapshot) :
+    specialFootReplyBounded h S = specialFootReplyMapped h S := by
+  cases hr : S.rd <;>
+    simp only [specialFootReplyBounded,specialFootReplyMapped,hr,Mochi.Foot.memoHeads_eq]
+
+#print axioms specialFootReplyBounded_eq
 
 theorem specialFootReplyMapped_eq (head : Http.Head) (S : FootSnapshot) (T : SnapT)
     (h : Mochi.Remote.RdMachine.RelF2 S T) : specialFootReplyMapped head S = specialFootReply head S := by
@@ -2998,7 +3027,7 @@ def handleFoot (d : Daemon) (f : FootRuntime) (c : TCP.Socket.Client) : IO Unit 
             return
       if specialFoot h then
         let rid ← beginReq d "footprint-special" true
-        serveFootWire d c (fun _ => specialFootReplyMapped h P.snapshot)
+        serveFootWire d c (fun _ => specialFootReplyBounded h P.snapshot)
         endReq d rid h.target "answered"
         return
       let rt := routeB h body
@@ -3015,10 +3044,15 @@ def handleFoot (d : Daemon) (f : FootRuntime) (c : TCP.Socket.Client) : IO Unit 
           sendClose c (Http.render rt reply)
           return
         let rid ← beginReq d (reqKind reqB.light) (cls != .land) (reqWs reqB.light)
+        if let (.proto b _,.other (.forge q),.ok D) := (rt,reqB,P.snapshot.rd) then
+          serveFootWire d c (fun _ =>
+            Mochi.Remote.RdMachine.boundedForgeProtoReply P.flat D.reads q (replyVersion b))
+          endReq d rid h.target "answered"
+          return
         if let .agent (.conflicts json) _ := reqB then
           if let (some rows, .ok D) := (P.rows, P.snapshot.rd) then
             serveFootWire d c (fun _ => renderB rt
-              (Mochi.Foot.ConflictsRd.plan D.reads rows json).reply)
+              (Mochi.Foot.ConflictsStream.plan D.reads rows json).reply)
             endReq d rid h.target "answered"
             return
         match reqB with
@@ -3051,8 +3085,12 @@ def handleFoot (d : Daemon) (f : FootRuntime) (c : TCP.Socket.Client) : IO Unit 
                 | .error _ => none
               match noTree with
               | some bytes => bytes
-              | none => renderB rt
-                (Mochi.Remote.RdMachine.planReadsAllCached P.flat d.prov P.rows requestTime reqB P.snapshot).reply)
+              | none =>
+                match rt,reqB,P.snapshot.rd with
+                | .forge _,.other (.forge q),.ok D =>
+                  Mochi.Remote.RdMachine.boundedForgeReply P.flat D.reads q
+                | _,_,_ => renderB rt
+                  (Mochi.Remote.RdMachine.planBoundedForge P.flat d.prov P.rows requestTime reqB P.snapshot).reply)
         endReq d rid h.target "answered"
     unless ran do
       refuseBusy d c "http" h.target (if cls == .land then "land-queue-full" else "read-slots-full")

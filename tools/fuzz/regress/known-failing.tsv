@@ -2,5 +2,16 @@
 # Only exit 1 with a REPRODUCED: line is an expected failure, never a setup error.
 # Removed on head 1367: C27-R-refresh-refusal-writes is fixed (1356 refresh/claim/release, 1365
 # workspace new), so both of these now pass and an XPASS would be red.
+# Removed by itemsc on head 1399, not its own fix: C27-R-wsrm-unlanded is done
+# (codex-loaded-reads, head 1374, Impl/Agent/WsRemove.lean) and the entry was left behind, so
+# run_all.sh was red for everyone on the XPASS. Checked: the regression passes.
 # Added on head 1354 after the unlisted-failure gate reproduced the filed bug.
 textgate_local_vs_remote.sh	C27-R-textgate-scope
+# Added on head 1371: the RE-CREATED half of the refresh byte loss, found by the sweeps
+# after 1335 fixed the removed half.
+# Added on head 1371: the SILENT route into the same family -- the reply names no
+# path at all, so the 'check what it lists under also changed' mitigation misses it.
+# Removed with the fix for C27-R-refresh-drops-edit-recreated (itemsc, head 1399): refresh
+# takes a path whose KEY changed out of the view it syncs to, which covers all six churn
+# routes fuzz measured (new bytes, binary, same bytes, rename back, file->dir->file,
+# case-only rename), so both of these now pass and an XPASS would be red.

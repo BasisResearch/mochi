@@ -1,0 +1,408 @@
+{
+  "base": 1354,
+  "owner": "codex-s4p3",
+  "scope": "Mapped refresh only; original Cove first14 live requests; full51 matrix remains separately blocked",
+  "first_pair": {
+    "scope": "PRIVATE first14requests through refresh, not full matrix; same fixture/caps/pool1/6threads; serial arms",
+    "fixture_before": {
+      "objects": "0f227d7a3e94678fbb65f64092b2173c85fe06fe2a1345591be9daadcd816fb5",
+      "log": "5f5a6580c547aec826ca5e8465cf887a0541463e8eea434f270f68031c3f7abf"
+    },
+    "arms": {
+      "loaded-after": {
+        "exit": 0,
+        "seconds": 354.07191956602037,
+        "refresh_seconds": 55.825,
+        "peak_memory_kB": {
+          "parent_VmRSS_kB": 4794008,
+          "parent_VmHWM_kB": 4867392,
+          "parent_Pss_kB": 4791859,
+          "aggregate_RSS_kB": 11934876,
+          "aggregate_PSS_kB": 9193451,
+          "child_VmRSS_kB": 7152828,
+          "child_VmHWM_kB": 7155864,
+          "child_Pss_kB": 5782776
+        }
+      },
+      "mapped-before": {
+        "exit": 0,
+        "seconds": 699.3921926952899,
+        "refresh_seconds": 110.453,
+        "peak_memory_kB": {
+          "parent_VmRSS_kB": 996856,
+          "parent_VmHWM_kB": 996856,
+          "parent_Pss_kB": 994877,
+          "aggregate_RSS_kB": 4049648,
+          "aggregate_PSS_kB": 3447132,
+          "child_VmRSS_kB": 3210856,
+          "child_VmHWM_kB": 3210856,
+          "child_Pss_kB": 2910089
+        }
+      },
+      "mapped-after": {
+        "exit": 0,
+        "seconds": 292.18385461345315,
+        "refresh_seconds": 75.83,
+        "peak_memory_kB": {
+          "parent_VmRSS_kB": 998676,
+          "parent_VmHWM_kB": 998676,
+          "parent_Pss_kB": 996738,
+          "aggregate_RSS_kB": 4116064,
+          "aggregate_PSS_kB": 3469984,
+          "child_VmRSS_kB": 3220208,
+          "child_VmHWM_kB": 3223600,
+          "child_Pss_kB": 2897643
+        }
+      }
+    },
+    "candidate_same_binary_differential": {
+      "checks": 5173,
+      "mismatches": 0,
+      "differences": [],
+      "metadata_rule": "Only decode/validate loopback URL; compare every remaining byte.",
+      "metadata": [
+        {
+          "file": "after/.mochi/status-basis",
+          "canonical_bytes": 31330088
+        },
+        {
+          "file": "bench/.mochi/status-basis",
+          "canonical_bytes": 31330008
+        },
+        {
+          "file": "bench/.mochi/status-tip",
+          "canonical_bytes": 56027
+        },
+        {
+          "file": "stale/.mochi/status-basis",
+          "canonical_bytes": 31330008
+        }
+      ]
+    },
+    "AB_differential": {
+      "checks": 5173,
+      "mismatches": 1,
+      "differences": [
+        "binary hashes"
+      ],
+      "metadata_rule": "Only decode/validate loopback URL; compare every remaining byte.",
+      "metadata": [
+        {
+          "file": "after/.mochi/status-basis",
+          "canonical_bytes": 31330088
+        },
+        {
+          "file": "bench/.mochi/status-basis",
+          "canonical_bytes": 31330008
+        },
+        {
+          "file": "bench/.mochi/status-tip",
+          "canonical_bytes": 56027
+        },
+        {
+          "file": "stale/.mochi/status-basis",
+          "canonical_bytes": 31330008
+        }
+      ]
+    },
+    "fixture_after": {
+      "objects": "0f227d7a3e94678fbb65f64092b2173c85fe06fe2a1345591be9daadcd816fb5",
+      "log": "5f5a6580c547aec826ca5e8465cf887a0541463e8eea434f270f68031c3f7abf"
+    },
+    "refresh_candidate_over_control": 0.686536354829656,
+    "refresh_candidate_over_loaded": 1.3583519928347514
+  },
+  "cpu_repeat": {
+    "scope": "PRIVATE first14requests through refresh, not full matrix; same fixture/caps/pool1/6threads; serial arms",
+    "fixture_before": {
+      "objects": "0f227d7a3e94678fbb65f64092b2173c85fe06fe2a1345591be9daadcd816fb5",
+      "log": "5f5a6580c547aec826ca5e8465cf887a0541463e8eea434f270f68031c3f7abf"
+    },
+    "arms": {
+      "mapped-before": {
+        "exit": 0,
+        "seconds": 222.28906727582216,
+        "refresh_seconds": 99.87,
+        "refresh_phase": {
+          "label": "refresh-local",
+          "kind": "agent:refresh",
+          "out": "13-refresh-local.out",
+          "err": "13-refresh-local.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "refresh",
+            "stale",
+            "--json"
+          ],
+          "exit": 0,
+          "expected_result": true,
+          "seconds": 99.87,
+          "memory_kB": {
+            "parent_VmRSS_kB": 809156,
+            "parent_VmHWM_kB": 1001384,
+            "parent_Pss_kB": 743502,
+            "aggregate_RSS_kB": 4014548,
+            "aggregate_PSS_kB": 3449646,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 1784,
+            "child_CPU_ticks": 9894,
+            "child_VmRSS_kB": 3209044,
+            "child_VmHWM_kB": 3210612,
+            "child_Pss_kB": 2927083
+          },
+          "output_bytes": 161,
+          "status_matches": true
+        },
+        "peak_memory_kB": {
+          "parent_VmRSS_kB": 1000120,
+          "parent_VmHWM_kB": 1001384,
+          "parent_Pss_kB": 998140,
+          "aggregate_RSS_kB": 4014548,
+          "aggregate_PSS_kB": 3449646,
+          "CPU_ticks_per_second": 100,
+          "parent_CPU_ticks": 9218,
+          "child_CPU_ticks": 13595,
+          "child_VmRSS_kB": 3209044,
+          "child_VmHWM_kB": 3210612,
+          "child_Pss_kB": 2927083
+        }
+      },
+      "mapped-after": {
+        "exit": 0,
+        "seconds": 199.51471584290266,
+        "refresh_seconds": 80.02,
+        "refresh_phase": {
+          "label": "refresh-local",
+          "kind": "agent:refresh",
+          "out": "13-refresh-local.out",
+          "err": "13-refresh-local.err",
+          "client": "current",
+          "expected": 0,
+          "args": [
+            "refresh",
+            "stale",
+            "--json"
+          ],
+          "exit": 0,
+          "expected_result": true,
+          "seconds": 80.02,
+          "memory_kB": {
+            "parent_VmRSS_kB": 967476,
+            "parent_VmHWM_kB": 996892,
+            "parent_Pss_kB": 965300,
+            "aggregate_RSS_kB": 4076984,
+            "aggregate_PSS_kB": 3477715,
+            "CPU_ticks_per_second": 100,
+            "parent_CPU_ticks": 1059,
+            "child_CPU_ticks": 7951,
+            "child_VmRSS_kB": 3224292,
+            "child_VmHWM_kB": 3228820,
+            "child_Pss_kB": 2925195
+          },
+          "output_bytes": 161,
+          "status_matches": true
+        },
+        "peak_memory_kB": {
+          "parent_VmRSS_kB": 975616,
+          "parent_VmHWM_kB": 996892,
+          "parent_Pss_kB": 973632,
+          "aggregate_RSS_kB": 4076984,
+          "aggregate_PSS_kB": 3477715,
+          "CPU_ticks_per_second": 100,
+          "parent_CPU_ticks": 8220,
+          "child_CPU_ticks": 11709,
+          "child_VmRSS_kB": 3224292,
+          "child_VmHWM_kB": 3228820,
+          "child_Pss_kB": 2925195
+        }
+      }
+    },
+    "AB_differential": {
+      "checks": 5173,
+      "mismatches": 1,
+      "differences": [
+        "binary hashes"
+      ],
+      "metadata_rule": "Only decode/validate loopback URL; compare every remaining byte.",
+      "metadata": [
+        {
+          "file": "after/.mochi/status-basis",
+          "canonical_bytes": 31330088
+        },
+        {
+          "file": "bench/.mochi/status-basis",
+          "canonical_bytes": 31330008
+        },
+        {
+          "file": "bench/.mochi/status-tip",
+          "canonical_bytes": 56027
+        },
+        {
+          "file": "stale/.mochi/status-basis",
+          "canonical_bytes": 31330008
+        }
+      ]
+    },
+    "fixture_after": {
+      "objects": "0f227d7a3e94678fbb65f64092b2173c85fe06fe2a1345591be9daadcd816fb5",
+      "log": "5f5a6580c547aec826ca5e8465cf887a0541463e8eea434f270f68031c3f7abf"
+    },
+    "refresh_candidate_over_control": 0.8012416140983277
+  },
+  "profile": {
+    "scope": "GDB samples of live refresh after first13requests; timing/sampler fields excluded from performance evidence",
+    "head": 1354,
+    "native_mochid_sha256": "4e9fd48620fdb1a3c80703a7e0f504e72bd93c301fe2a86b0f639302e48441cb",
+    "fixture_before": {
+      "objects": "0f227d7a3e94678fbb65f64092b2173c85fe06fe2a1345591be9daadcd816fb5",
+      "log": "5f5a6580c547aec826ca5e8465cf887a0541463e8eea434f270f68031c3f7abf"
+    },
+    "signals": 33,
+    "owned_processes": {
+      "parent.pid": {
+        "pid": 28,
+        "start_time": "710175226"
+      },
+      "child.pid": {
+        "pid": 145,
+        "start_time": "710188081"
+      }
+    },
+    "passed": true,
+    "harness_exit": 0,
+    "all_owned_native_processes_stopped": true,
+    "requests": 14,
+    "expected_responses": 14,
+    "samples": 33,
+    "fixture_after": {
+      "objects": "0f227d7a3e94678fbb65f64092b2173c85fe06fe2a1345591be9daadcd816fb5",
+      "log": "5f5a6580c547aec826ca5e8465cf887a0541463e8eea434f270f68031c3f7abf"
+    },
+    "stack_groups": {
+      "other planner/encoding": 24,
+      "state/submit work in planner": 3,
+      "report work in planner": 3,
+      "outer refresh side recovery": 3
+    },
+    "conclusion": "Samples identify repeated current-head construction in outer refresh recovery; this is outside the inner-only wrapper rejected at1338. Counts are samples, not exclusive wall-time attribution. AttemptMemo candidate shares the whole callback snapshot, refresh only. Full Cove resolve cap remains P7 handoff; no claim that this refresh-only finding explains resolve."
+  },
+  "proofs": {
+    "Mochi.Foot.AttemptMemo.reader_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.AttemptMemo.store_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.AttemptMemo.snapshot_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.AttemptMemo.withSnapshot_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.AttemptMemo.refresh_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ]
+  },
+  "gate_receipt": "All-ns/default;13runtime/text0/TCB/board/reuse/P7/U/flat/refresh-keeps;new five universal equalities Std3;all old Lean files unchanged except exact mapped import/caller.\n",
+  "decision": "Land refresh integration after fresh-head gates; loaded remains default. P7 owns unresolved full-matrix resolve/post-resolve caps; gates owns head/cache resident memory.",
+  "fresh_head": 1381,
+  "fresh_native_sha256": {
+    "mochi": "0acd6973b388174ae9b62198faa1ee3e61c56e704e9b019ce356b93687025264",
+    "mochid": "55f9a80053438f9c556f87ad7881729f65a1dc61b3c8272b526b191d999b5549",
+    "mogi": "496734a0b074c5484c9b1fa300f30b92795f4ca37863b574150cfc4dd29f9312",
+    "leanfacts": "9a7554bdcf0327bf15bf7541fcdcc79dfa02d589f5289f6da764155935e21e77"
+  },
+  "fresh_runtime": [
+    {
+      "mode": "default",
+      "suite": "remote",
+      "exit": 0,
+      "seconds": 11.954
+    },
+    {
+      "mode": "default",
+      "suite": "retry",
+      "exit": 0,
+      "seconds": 0.771
+    },
+    {
+      "mode": "default",
+      "suite": "crash60",
+      "exit": 0,
+      "seconds": 10.492
+    },
+    {
+      "mode": "default",
+      "suite": "limits",
+      "exit": 0,
+      "seconds": 32.246
+    },
+    {
+      "mode": "default",
+      "suite": "workflow",
+      "exit": 0,
+      "seconds": 34.387
+    },
+    {
+      "mode": "loaded-hot",
+      "suite": "remote",
+      "exit": 0,
+      "seconds": 7.111
+    },
+    {
+      "mode": "loaded-hot",
+      "suite": "retry",
+      "exit": 0,
+      "seconds": 2.141
+    },
+    {
+      "mode": "loaded-hot",
+      "suite": "crash60",
+      "exit": 0,
+      "seconds": 11.989
+    },
+    {
+      "mode": "loaded-hot",
+      "suite": "limits",
+      "exit": 0,
+      "seconds": 19.007
+    },
+    {
+      "mode": "footprint-hot",
+      "suite": "remote",
+      "exit": 0,
+      "seconds": 11.078
+    },
+    {
+      "mode": "footprint-hot",
+      "suite": "retry",
+      "exit": 0,
+      "seconds": 2.352
+    },
+    {
+      "mode": "footprint-hot",
+      "suite": "crash60",
+      "exit": 0,
+      "seconds": 17.96
+    },
+    {
+      "mode": "footprint-hot",
+      "suite": "limits",
+      "exit": 0,
+      "seconds": 82.801
+    }
+  ],
+  "fresh_gates": "All-ns/default;13runtime/text0/TCB/board/reuse/P7/U/flat/refresh-keeps;new five universal equalities Std3;all old Lean files unchanged except exact mapped import/caller.\n",
+  "refresh_safety": "Full cp -a workspace backup completed; all five edited paths verified byte-identical after refresh1359->1381, including every edited also-changed candidate."
+}

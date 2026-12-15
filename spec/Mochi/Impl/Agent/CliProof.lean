@@ -731,6 +731,44 @@ theorem rmtreesOf_right {A B : List Action} (h : B.all noRm = true) :
     rmtreesOf (A ++ B) = rmtreesOf A := by
   rw [rmtreesOf_append, rmtreesOf_nil_of_noRm h, List.append_nil]
 
+/-- **Every write a sync makes is of the view's own bytes at its own path.** -/
+theorem syncActs_write_source (dir : String) (files W : List (List String × Bytes))
+    (p : List String) (b' : Bytes)
+    (hw : Action.write (underDir dir p) b' ∈ syncActs dir files W) :
+    ∃ q ∈ W, underDir dir q.1 = underDir dir p ∧ q.2 = b' := by
+  rw [syncActs] at hw
+  rcases List.mem_append.mp hw with hw | hw
+  · obtain ⟨q, hq, hqa⟩ := List.mem_flatMap.mp hw
+    obtain ⟨qp, qb⟩ := q
+    simp only [] at hqa
+    split at hqa
+    · cases hqa
+    · rcases List.mem_cons.mp hqa with he | he
+      · exact absurd he (by simp [mkParent])
+      · rcases List.mem_cons.mp he with he | he
+        · have hinj : underDir dir qp = underDir dir p ∧ qb = b' := by
+            unfold safeWrite at he
+            split at he
+            · cases he
+            · exact ⟨(Action.write.inj he.symm).1, (Action.write.inj he.symm).2⟩
+          exact ⟨(qp, qb), hq, hinj.1, hinj.2⟩
+        · cases he
+  · obtain ⟨q, -, hqa⟩ := List.mem_filterMap.mp hw
+    obtain ⟨qp, qb⟩ := q
+    simp only [] at hqa
+    split at hqa
+    · cases hqa
+    · simp only [Option.some.injEq] at hqa; cases hqa
+
+/-- **A kept edit is one of the workspace's own files.** With `syncActs_write_source`: at a
+path the sync's view only has through `keptEdits` -- which since
+C27-R-refresh-drops-edit-recreated includes every path `main` re-created, because `dropView`
+takes those out of the view first -- the only bytes written there are the workspace's own. -/
+theorem keptEdits_mem (files W : List (List String × Bytes))
+    (baseAt : List String → Option Bytes) (q : List String × Bytes)
+    (hq : q ∈ keptEdits files baseAt W) : q ∈ files :=
+  (List.mem_filter.mp hq).1
+
 set_option maxHeartbeats 2000000 in
 /-- **A refresh removes only files the workspace had not edited.** Every workspace file
 `refreshOn` removes is one whose bytes are still its base view's content at that path -- so

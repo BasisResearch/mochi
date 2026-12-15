@@ -282,8 +282,11 @@ def refreshOnFIKRows (rows : List (ChangeId × List Flag)) (rep : FState → Cha
     let W0 := viewFilesAny st2 st2.headView
     let hconf := headConflictPaths st2
     -- the workspace's own bytes at a path this view does not have (`keptEdits`)
-    let kept := keptEdits inp.files (fun p => (nc.lookup p).map joinLines) W0
-    let W := W0 ++ kept
+    let lost := recreated ((st.changeView n).get treePath).treeOps.toList
+      ((st2.headView).get treePath).treeOps.toList
+    let W1 := dropView W0 inp.files (fun p => (nc.lookup p).map joinLines) lost
+    let kept := keptEdits inp.files (fun p => (nc.lookup p).map joinLines) W1
+    let W := W1 ++ kept
     let keptP := kept.map (·.1)
     let moved := (parseReads inp.reads).filter fun p => nc.lookup p != hc.lookup p
     if !moved.isEmpty then

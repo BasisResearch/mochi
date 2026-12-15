@@ -1,0 +1,18 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-wsnew-adopts-id",
+  "title": "BUG: a fresh client's `workspace new NAME` silently adopts another agent's live workspace by name, so one agent's refresh destroys another's unlanded edits",
+  "owner": "—",
+  "state": "decide",
+  "blocked_on": "the lead routes it; fuzz does not fix core bugs",
+  "dep": [],
+  "crit": true,
+  "done_when": "`mochi workspace new NAME` refuses when NAME already exists on the server with a different holder, unless an explicit --adopt or --from is given.",
+  "detail": "fuzz 2026-12-14, noticed while withdrawing a false second instance of C27-R-refresh-drops-edit-recreated. `.wsNew` refuses only when the CALLING directory already holds that workspace (`if !inp.files.isEmpty || !inp.base.isEmpty then failA ... already exists`, spec/Mochi/Impl/Agent/Cli.lean), so a second client in a fresh clone can run `mochi workspace new w1b --base N` for a name another client is already working in and get its own checkout of the same server-side id. The two then diverge: in disk-full seed 42009 u1 landed changes through w1b while u3 held a stale checkout of it, and u3's `refresh w1b` synced u3's unlanded edit away -- correctly, from the server's point of view, since the server thinks w1b is at the change u1 landed. The lead's ruling (2026-12-14), which I had filed too weakly as a question: this is a bug. A fresh client silently adopting another agent's live workspace by name is how one agent's refresh destroys another's edits, and the fleet's convention of naming a workspace after its agent is the only thing keeping ids apart today. `workspace new NAME` must refuse when NAME already exists on the server with a different holder, unless an explicit --adopt or --from is given. My generator can create the collision by accident, which is how I found it; it no longer does.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "disk-full seed 42009 (.worker/c27-fuzz/diskfullH/trace-42009.json); spec/Mochi/Impl/Agent/Cli.lean `.wsNew`.",
+  "ord": 2309
+ }
+]

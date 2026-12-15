@@ -220,6 +220,8 @@ as before.
 | `POST /api/v1/read` | encoded `Req`: `pull` or `forge` only | encoded `Resp` |
 | `GET /api/forge/changes\|files\|conflicts\|bundle` | | the forge answer as JSON (`docs/forge-api.md`) |
 | `GET /api/forge/blame/PATH` | | per-hunk provenance of `PATH` on `main` |
+| `GET /api/cli/log-all/N`, `/api/cli/log-json`, `/api/cli/log/N` | | CLI logs, including merge changes (text or JSON); both `serve` and socket activation |
+| `GET /api/cli/raw/PATH`, `/api/cli/change/N` | | binary file bytes or CLI change text; both server modes |
 | `GET /api/forge/file-at/C/F[?from=A&to=B]` | | file inode `F` in change `C`'s own snapshot: its lines `A` up to `B` with ids and texts, and its line count (`Remote/FileAtR.lean`; the viewer's expand context) |
 | `GET /api/forge/histories-path` | | every live path's full history, following the path across delete and re-create (`Remote/HistoriesP.lean`) |
 

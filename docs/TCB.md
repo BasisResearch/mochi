@@ -514,6 +514,18 @@ is the whole.
 
 ## `mochid` (`spec/Mochid.lean`, C18; `docs/mochid.md`)
 
+Socket activation dispatches the additive CLI GET routes before the original
+`Http.route`, just as `serve` does. `Remote/CliGet.lean` supplies a proved
+read-only plan (`plan_readonly`) and forwards the existing `LogAll`/`CliRead`
+HTTP bytes without an extra encoding (`render_plan`). `reply_cached_eq`
+equates it with the loaded daemon's replies under the existing live-path cache
+agreement; `cliLogTarget_eq` in `Mochid.lean` equates the log route parsers. The plan
+runs through `interp`/`pInit` under the store lock, so WAL recovery precedes
+the reply. HTTP I/O and dispatch remain trusted shell. Existing forge history
+and blame use their unchanged routes. `tools/remote/cli_get_modes_test.py`,
+called by `remote_test.sh`, compares status, headers and body bytes across
+both modes, including empty logs, merge rows, JSON and missing-file errors.
+
 | Function | What it does |
 | --- | --- |
 | `readRequest` | Reads one HTTP request from stdin: byte by byte until `Http.headEnd` finds the blank line (at most 64 KiB), `Http.parseHead` for the head, then exactly `Content-Length` bytes (at most 1 GiB). Malformed, oversized or short requests get a 400/413 response. |

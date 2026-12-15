@@ -70,6 +70,28 @@ theorem toW_filter (g : List String → Bytes → Bool) : ∀ files : WorkspaceB
     · simp only [h, if_true]
       exact congrArg _ ih
 
+/-- `Agent.dropView` on byte arrays. -/
+def dropViewB (W : WorkspaceB) (files : WorkspaceB) (baseAt : List String → Option Bytes)
+    (lost : List (List String)) : WorkspaceB :=
+  W.filter fun q =>
+    !(lost.contains q.1 && (files.lookup q.1).isSome && baseAt q.1 != (files.lookup q.1).map ByteArray.toList)
+
+theorem dropViewB_eq (W files : WorkspaceB) (baseAt : List String → Option Bytes)
+    (lost : List (List String)) :
+    (dropViewB W files baseAt lost).toW = Agent.dropView W.toW files.toW baseAt lost := by
+  have hi : ∀ p, (files.toW.lookup p).isSome = (files.lookup p).isSome := by
+    intro p; rw [lookup_toW]; cases files.lookup p <;> rfl
+  have hl : ∀ p, files.toW.lookup p = (files.lookup p).map ByteArray.toList := by
+    intro p; rw [lookup_toW]
+  unfold dropViewB Agent.dropView
+  have hp : (fun (x : List String × Bytes) =>
+        !(lost.contains x.1 && (files.toW.lookup x.1).isSome && baseAt x.1 != files.toW.lookup x.1))
+      = fun x => !(lost.contains x.1 && (files.lookup x.1).isSome && baseAt x.1 != (files.lookup x.1).map ByteArray.toList) := by
+    funext x; rw [hi, hl]
+  rw [hp]
+  exact toW_filter (fun p _ =>
+    !(lost.contains p && (files.lookup p).isSome && baseAt p != (files.lookup p).map ByteArray.toList)) W
+
 theorem keptEditsB_eq (files : WorkspaceB) (baseAt : List String → Option Bytes)
     (W : WorkspaceB) :
     (keptEditsB files baseAt W).toW = Agent.keptEdits files.toW baseAt W.toW := by

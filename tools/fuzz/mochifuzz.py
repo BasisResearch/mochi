@@ -690,11 +690,12 @@ def check_ws_new_reply(w: World, u: User, ws: str, r: Res):
 
 class Gen:
     def __init__(self, rng: random.Random, faults: bool, diskfull: bool = False,
-                 obligations: bool = False):
+                 obligations: bool = False, churn: bool = False):
         self.rng = rng
         self.faults = faults
         self.diskfull = diskfull
         self.obligations = obligations
+        self.churn = churn
         self.ctr = 0
 
     def tok(self, u: str, step: int) -> str:
@@ -727,6 +728,12 @@ class Gen:
             ("release", 2.5 if (wss and self.obligations) else 0.0),
             ("forge", 5.0),
             ("sorry_edit", 4.0 if (wss and self.obligations) else 0.0),
+            # The family both refresh byte-loss findings came from: main removing a
+            # path and putting a NEW file at it, under a workspace holding an unlanded
+            # edit to the old one. Left in the ordinary mix so it keeps turning up,
+            # and raised to the dominant weight by --churn.
+            ("churn", (26.0 if self.churn else 4.0)
+             if (wss and len(w.users) > 1) else 0.0),
         ]
         if self.faults:
             weights += [
@@ -747,7 +754,10 @@ class Gen:
         if kind == "clone":
             op["mode"] = u.kind
         elif kind == "ws_new":
-            op["ws"] = f"w{len(wss) + 1}{rng.choice('abcdef')}"
+            # unique per user AND per run: two users sharing a workspace name means
+            # sharing one server-side workspace id, which is its own bug
+            # (C27-R-wsnew-adopts-id) and would muddy every finding it touches
+            op["ws"] = f"w{u.idx + 1}s{w.step}{rng.choice('abcdef')}"
             op["base"] = rng.choice(["head", "head", "head", "change"])
             if wss and rng.random() < 0.2:
                 op["from"] = rng.choice(wss)
@@ -788,6 +798,16 @@ class Gen:
             op["ws"] = rng.choice(wss) if wss else None
             op["which"] = rng.randint(0, 4)
             op["bogus"] = rng.random() < 0.15
+        elif kind == "churn":
+            op["ws"] = rng.choice(wss)
+            op["other"] = rng.choice([x.idx for x in w.users if x.idx != u.idx])
+            op["other_ws"] = rng.randint(0, 3)
+            op["path"] = pick_path(rng, EDIT_TEXT_PATHS, HOT_TEXT_PATHS)
+            op["alt"] = rng.choice([q for q in EDIT_TEXT_PATHS if q != op["path"]])
+            op["kind"] = rng.choice(["remove_recreate", "remove_recreate_same",
+                                     "rename_back", "rename_cycle",
+                                     "to_dir_and_back", "case_cycle"])
+            op["token"] = self.tok(u.name, w.step)
         elif kind == "forge":
             op["queries"] = rng.sample(FORGE_QUERIES, rng.randint(2, 5))
         elif kind == "sorry_edit":
@@ -1098,7 +1118,7 @@ def do_op(w: World, op: dict) -> list[Res]:
                 out.append(rn)
                 rn = Res("resolve-reuse", [], str(u.dir), 0, "", "", 0.0)
             else:
-                rws = f"r{w.step}"
+                rws = f"r{u.idx + 1}s{w.step}"
                 rn = w.sh.run("resolve-wsnew", [M, "workspace", "new", rws, "--base",
                                                 "head", "--remote", URL], u.dir)
                 out.append(rn)
@@ -1260,6 +1280,108 @@ def do_op(w: World, op: dict) -> list[Res]:
                                 {"replies": [r.out[-1500:] for r in out[-2:]]})
             w.notes.append(f"step {w.step}: claim race on {ob}: winner "
                            f"{winners or 'none'}, holder {holder!r}")
+
+    elif kind == "churn":
+        # One agent holds an UNLANDED edit at a path while another removes it from main
+        # and puts a new file there -- by deleting and re-creating it, or by renaming it
+        # away and back. Both refresh byte-loss findings live here: the new file is a
+        # new key, so nothing relates the holder's edit to it
+        # (C27-R-refresh-drops-edit, C27-R-refresh-drops-edit-recreated).
+        holder = u.workspaces.get(op["ws"])
+        other = w.users[op["other"]]
+        ows = sorted(other.workspaces)
+        if holder and ows:
+            ows = ows[op["other_ws"] % len(ows)]
+            hd, od = ws_dir(w, u, holder.name), ws_dir(w, other, ows)
+            path, alt, tok = op["path"], op["alt"], op["token"]
+            if hd.is_dir() and od.is_dir():
+                # the holder's unlanded edit, which must survive whatever main does
+                hf = hd / path
+                hf.parent.mkdir(parents=True, exist_ok=True)
+                hf.write_bytes(tok.encode() + b"\n")
+                kept = (od / path).read_bytes() if (od / path).is_file() else b"churned\n"
+
+                def land_other(label):
+                    argv = [M, "land", "--agent", other.name, "--intent",
+                            f"fuzz churn {op['kind']} step {w.step}", ows, "--remote", URL]
+                    r = w.sh.run(f"churn-{label}", argv, other.dir)
+                    out.append(r)
+                    ack = ack_change(r)
+                    if ack is not None and r.rc in APPLIED:
+                        w.acked[ack] = f"step {w.step}: churn {label} by {other.name}"
+                    return r
+
+                of = od / path
+                if op["kind"] in ("remove_recreate", "remove_recreate_same"):
+                    if of.is_file():
+                        of.unlink()
+                    land_other("remove")
+                    of.parent.mkdir(parents=True, exist_ok=True)
+                    of.write_bytes(kept if op["kind"] == "remove_recreate_same"
+                                   else b"recreated by " + other.name.encode() + b"\n")
+                    land_other("recreate")
+                elif op["kind"] == "to_dir_and_back":
+                    # the path stops being a file and becomes a directory, then is a
+                    # file again: the tree shape changes under the holder's edit
+                    if of.is_file():
+                        of.unlink()
+                    inner = od / path / "inner.txt"
+                    inner.parent.mkdir(parents=True, exist_ok=True)
+                    inner.write_bytes(b"inner by " + other.name.encode() + b"\n")
+                    land_other("to-dir")
+                    if inner.is_file():
+                        inner.unlink()
+                    try:
+                        (od / path).rmdir()
+                    except OSError:
+                        pass
+                    of.parent.mkdir(parents=True, exist_ok=True)
+                    of.write_bytes(kept)
+                    land_other("back-to-file")
+                elif op["kind"] == "case_cycle":
+                    # only the case of the last component changes, and changes back
+                    parts = path.rsplit("/", 1)
+                    upper = (parts[0] + "/" if len(parts) == 2 else "") + parts[-1].upper()
+                    uf = od / upper
+                    if of.is_file() and upper != path:
+                        uf.parent.mkdir(parents=True, exist_ok=True)
+                        of.rename(uf)
+                    land_other("case-away")
+                    if uf.is_file() and upper != path:
+                        uf.rename(of)
+                    land_other("case-back")
+                else:
+                    hop = alt if op["kind"] == "rename_back" else op["path"] + ".tmp"
+                    tf = od / hop
+                    if of.is_file():
+                        tf.parent.mkdir(parents=True, exist_ok=True)
+                        if tf.is_file():
+                            tf.unlink()
+                        of.rename(tf)
+                    land_other("rename-away")
+                    if tf.is_file():
+                        of.parent.mkdir(parents=True, exist_ok=True)
+                        tf.rename(of)
+                    land_other("rename-back")
+                w.notes.append(f"step {w.step}: churn {op['kind']} on {path} by "
+                               f"{other.name}/{ows}, held by {u.name}/{holder.name}")
+                # now the holder does what the notes and the replies tell it to do
+                pt = path_tokens(hd)
+                before2 = w.server_sig()
+                r = w.sh.run(f"churn-refresh-{holder.name}",
+                             [M, "refresh", holder.name, "--remote", URL], u.dir)
+                out.append(r)
+                if r.rc in APPLIED:
+                    w.submit(holder, pt, f"refresh after a {op['kind']} churn on {path}")
+                ack = ack_change(r)
+                if ack is not None and r.rc in APPLIED:
+                    w.acked[ack] = f"step {w.step}: churn refresh by {u.name}"
+                w.bump("churn_" + op["kind"])
+                w.bump("churn_refresh_ok" if r.rc == EXIT_OK
+                       else f"churn_refresh_exit_{r.rc}")
+                if "also changed:" in r.text:
+                    w.bump("churn_also_changed")
+                check_refusal_no_effect(w, before2, r, f"refresh after a churn")
 
     elif kind == "forge":
         out.extend(check_forge_http(w, op["queries"]))
@@ -1648,7 +1770,7 @@ def seed_more_changes(w: "World", n: int, fixture: dict[str, bytes]):
 def do_run(cfg, ops: list[dict] | None = None):
     rng = random.Random(cfg.seed)
     gen = Gen(rng, cfg.faults, getattr(cfg, "diskfull", False),
-              getattr(cfg, "obligations", False))
+              getattr(cfg, "obligations", False), getattr(cfg, "churn", False))
     w = World(cfg)
     w.build(cfg.users, seed_store(rng))
     trace: list[dict] = []
@@ -1656,6 +1778,7 @@ def do_run(cfg, ops: list[dict] | None = None):
                "steps_planned": cfg.steps, "outdir": str(w.root),
                "seed_changes": getattr(cfg, "seed_changes", 0),
                "obligations": getattr(cfg, "obligations", False),
+               "churn": getattr(cfg, "churn", False),
                "mochi": w.mochi, "mochid": w.mochid}
     try:
         replaying = ops is not None
@@ -1771,6 +1894,11 @@ def main():
     ap.add_argument("--seed-changes", type=int, default=0,
                     help="land this many extra changes locally before serving, for a "
                          "bigger store (400 changes over 40 files costs ~7 s)")
+    ap.add_argument("--churn", action="store_true",
+                    help="make the remove-then-re-create and rename-then-rename-back "
+                         "family the dominant operation: one agent holds an unlanded "
+                         "edit at a path while another replaces the file at it. Both "
+                         "refresh byte-loss findings came from this family")
     ap.add_argument("--obligations", action="store_true",
                     help="seed a .lean file of `sorry`s so `mochi obligations` is "
                          "non-empty, and generate obligations/claim/release. NOTE: the "
@@ -1800,6 +1928,7 @@ def main():
     cfg.diskfull = a.diskfull
     cfg.seed_changes = a.seed_changes
     cfg.obligations = a.obligations
+    cfg.churn = a.churn
     if a.diskfull:
         guard_small(base)
 
@@ -1845,6 +1974,7 @@ def main():
     cfg.faults = data.get("faults", True)
     cfg.seed_changes = data.get("seed_changes", 0)
     cfg.obligations = data.get("obligations", False)
+    cfg.churn = data.get("churn", False)
     cfg.port = port_for(cfg.seed)
 
     if a.cmd == "replay":

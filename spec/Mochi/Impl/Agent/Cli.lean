@@ -2283,6 +2283,33 @@ def keptEdits (files : List (List String × Bytes)) (baseAt : List String → Op
     (W : List (List String × Bytes)) : List (List String × Bytes) :=
   files.filter fun (p, b) => (W.lookup p).isNone && baseAt p != some b && !p.contains ".mochi"
 
+/-- The live files of a view's tree ops, as `(key, path)`: what a checkout walks. -/
+def liveKeys (tops : List Tree.Op) : List (Tree.Inode × List String) :=
+  (liveFiles tops (lenientTree tops)).filter fun (_, p) => !p.contains ".mochi"
+
+/-- Paths `main` now holds **at a different key** than the workspace's base did: it removed
+the path and re-created it, so a landing of the workspace's edit cannot reach main's file and
+drops it. `land` has the guard and says so in as many words ("another landing removed or
+re-created it without them; they are open as F<n>"); `refresh` reads the same condition off
+the two views, which every layer can do -- the read paths carry head-only sources
+(`LogF.srcH`, whose store is empty), so a history scan would silently find nothing
+(C27-R-refresh-drops-edit-recreated, found by `tools/fuzz`). -/
+def recreated (baseTops newTops : List Tree.Op) : List (List String) :=
+  (liveKeys baseTops).filterMap fun x =>
+    match (liveKeys newTops).find? fun q => q.2 == x.2 with
+    | some y => if y.1 == x.1 then none else some x.2
+    | none => none
+
+/-- The view with the re-created paths **the workspace holds its own bytes at** taken out, so
+that there the workspace's file is what the sync sees: `keptEdits` keeps it and nothing writes
+over it. A re-created path the workspace has not edited stays in the view and is updated as
+before -- resolving a conflict re-creates the path too, and a workspace that only holds a side
+of it must still get `main`'s resolved file. -/
+def dropView (W files : List (List String × Bytes)) (baseAt : List String → Option Bytes)
+    (lost : List (List String)) : List (List String × Bytes) :=
+  W.filter fun q =>
+    !(lost.contains q.1 && (files.lookup q.1).isSome && baseAt q.1 != files.lookup q.1)
+
 def changedCaches (u v : FileCache) : List (List String) :=
   let ps := fun (c : FileCache) => (c.paths.get.filter fun (_, p) => !p.contains ".mochi").map (·.2)
   ((ps u ++ ps v).eraseDups).filter fun p => u.lookup p != v.lookup p
@@ -2446,8 +2473,11 @@ def refreshOn (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (st : FSta
     let oldV := st.changeView n
     let newV := st.changeView h
     -- the workspace's own bytes at a path this view does not have (`keptEdits`)
-    let kept := keptEdits inp.files (fun p => (fileAt oldV p).map joinLines) W0
-    let W := W0 ++ kept
+    let lost := recreated ((st.changeView n).get treePath).treeOps.toList
+      ((st2.headView).get treePath).treeOps.toList
+    let W1 := dropView W0 inp.files (fun p => (fileAt oldV p).map joinLines) lost
+    let kept := keptEdits inp.files (fun p => (fileAt oldV p).map joinLines) W1
+    let W := W1 ++ kept
     let keptP := kept.map (·.1)
     let moved := (parseReads inp.reads).filter fun p => fileAt oldV p != fileAt newV p
     if !moved.isEmpty then
@@ -2537,8 +2567,11 @@ def refreshOnM (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (st : FSt
     let W0 := viewFilesAny st2 st2.headView
     let hconf := (conflictFiles st2 ++ conflictFilesLenient st2).map (·.2) ++ ((treeConflicts (srcOfF st2).tree).eraseDups.filterMap
       fun f => lastPathOf (srcOfF st2) f)
-    let kept := keptEdits inp.files (fun p => (nc.lookup p).map joinLines) W0
-    let W := W0 ++ kept
+    let lost := recreated ((st.changeView n).get treePath).treeOps.toList
+      ((st2.headView).get treePath).treeOps.toList
+    let W1 := dropView W0 inp.files (fun p => (nc.lookup p).map joinLines) lost
+    let kept := keptEdits inp.files (fun p => (nc.lookup p).map joinLines) W1
+    let W := W1 ++ kept
     let keptP := kept.map (·.1)
     let moved := (parseReads inp.reads).filter fun p => nc.lookup p != hc.lookup p
     if !moved.isEmpty then

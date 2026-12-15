@@ -71,8 +71,11 @@ def refreshOnFHK (rep : FState → ChangeId → Except String (FState × Change 
     let oldV := st.changeView n
     let newV := st.changeView h
     -- the workspace's own bytes at a path this view does not have (`keptEdits`)
-    let kept := keptEdits inp.files (fun p => (fileAt oldV p).map joinLines) W0
-    let W := W0 ++ kept
+    let lost := recreated ((st.changeView n).get treePath).treeOps.toList
+      ((st2.headView).get treePath).treeOps.toList
+    let W1 := dropView W0 inp.files (fun p => (fileAt oldV p).map joinLines) lost
+    let kept := keptEdits inp.files (fun p => (fileAt oldV p).map joinLines) W1
+    let W := W1 ++ kept
     let keptP := kept.map (·.1)
     let moved := (parseReads inp.reads).filter fun p => fileAt oldV p != fileAt newV p
     if !moved.isEmpty then
@@ -162,8 +165,11 @@ def refreshOnFHKM (rep : FState → ChangeId → Except String (FState × Change
     let hconf := (conflictFilesH st2 ++ conflictFilesLenientH st2).map (·.2) ++ ((treeConflicts (LogF.srcH st2).tree).eraseDups.filterMap
       fun f => lastPathOf (LogF.srcH st2) f)
     -- the workspace's own bytes at a path this view does not have (`keptEdits`)
-    let kept := keptEdits inp.files (fun p => (nc.lookup p).map joinLines) W0
-    let W := W0 ++ kept
+    let lost := recreated ((st.changeView n).get treePath).treeOps.toList
+      ((st2.headView).get treePath).treeOps.toList
+    let W1 := dropView W0 inp.files (fun p => (nc.lookup p).map joinLines) lost
+    let kept := keptEdits inp.files (fun p => (nc.lookup p).map joinLines) W1
+    let W := W1 ++ kept
     let keptP := kept.map (·.1)
     let moved := (parseReads inp.reads).filter fun p => nc.lookup p != hc.lookup p
     if !moved.isEmpty then
@@ -277,8 +283,11 @@ def refreshOnFHKV (rep : FState → ChangeId → Except String (FState × Change
     let hconf := (conflictFilesH st2 ++ conflictFilesLenientH st2).map (·.2) ++ ((treeConflicts (LogF.srcH st2).tree).eraseDups.filterMap
       fun f => lastPathOf (LogF.srcH st2) f)
     -- the workspace's own bytes at a path this view does not have (`keptEdits`)
-    let kept := keptEdits inp.files (fun p => (nc.lookup p).map joinLines) W0
-    let W := W0 ++ kept
+    let lost := recreated ((st.changeView n).get treePath).treeOps.toList
+      ((st2.headView).get treePath).treeOps.toList
+    let W1 := dropView W0 inp.files (fun p => (nc.lookup p).map joinLines) lost
+    let kept := keptEdits inp.files (fun p => (nc.lookup p).map joinLines) W1
+    let W := W1 ++ kept
     let keptP := kept.map (·.1)
     let moved := (parseReads inp.reads).filter fun p => nc.lookup p != hc.lookup p
     if !moved.isEmpty then
@@ -369,8 +378,11 @@ def refreshOnFHKShared (rep : FState → ChangeId → Except String (FState × C
     let W0 := viewFilesAny st2 st2.headView
     let hconf := headConflictPaths st2
     -- the workspace's own bytes at a path this view does not have (`keptEdits`)
-    let kept := keptEdits inp.files (fun p => (nc.lookup p).map joinLines) W0
-    let W := W0 ++ kept
+    let lost := recreated ((st.changeView n).get treePath).treeOps.toList
+      ((st2.headView).get treePath).treeOps.toList
+    let W1 := dropView W0 inp.files (fun p => (nc.lookup p).map joinLines) lost
+    let kept := keptEdits inp.files (fun p => (nc.lookup p).map joinLines) W1
+    let W := W1 ++ kept
     let keptP := kept.map (·.1)
     let moved := (parseReads inp.reads).filter fun p => nc.lookup p != hc.lookup p
     if !moved.isEmpty then
@@ -520,8 +532,11 @@ def refreshOnFIK (its : FState → Except String (List Item)) (rep : FState → 
     let oldV := st.changeView n
     let newV := st.changeView h
     -- the workspace's own bytes at a path this view does not have (`keptEdits`)
-    let kept := keptEdits inp.files (fun p => (fileAt oldV p).map joinLines) W0
-    let W := W0 ++ kept
+    let lost := recreated ((st.changeView n).get treePath).treeOps.toList
+      ((st2.headView).get treePath).treeOps.toList
+    let W1 := dropView W0 inp.files (fun p => (fileAt oldV p).map joinLines) lost
+    let kept := keptEdits inp.files (fun p => (fileAt oldV p).map joinLines) W1
+    let W := W1 ++ kept
     let keptP := kept.map (·.1)
     let moved := (parseReads inp.reads).filter fun p => fileAt oldV p != fileAt newV p
     if !moved.isEmpty then
@@ -611,8 +626,11 @@ def refreshOnFIKM (its : FState → Except String (List Item)) (rep : FState →
     let hconf := (conflictFilesH st2 ++ conflictFilesLenientH st2).map (·.2) ++ ((treeConflicts (LogF.srcH st2).tree).eraseDups.filterMap
       fun f => lastPathOf (LogF.srcH st2) f)
     -- the workspace's own bytes at a path this view does not have (`keptEdits`)
-    let kept := keptEdits inp.files (fun p => (nc.lookup p).map joinLines) W0
-    let W := W0 ++ kept
+    let lost := recreated ((st.changeView n).get treePath).treeOps.toList
+      ((st2.headView).get treePath).treeOps.toList
+    let W1 := dropView W0 inp.files (fun p => (nc.lookup p).map joinLines) lost
+    let kept := keptEdits inp.files (fun p => (nc.lookup p).map joinLines) W1
+    let W := W1 ++ kept
     let keptP := kept.map (·.1)
     let moved := (parseReads inp.reads).filter fun p => nc.lookup p != hc.lookup p
     if !moved.isEmpty then
@@ -708,8 +726,11 @@ def refreshOnFIKV (its : FState → Except String (List Item)) (rep : FState →
     let hconf := (conflictFilesH st2 ++ conflictFilesLenientH st2).map (·.2) ++ ((treeConflicts (LogF.srcH st2).tree).eraseDups.filterMap
       fun f => lastPathOf (LogF.srcH st2) f)
     -- the workspace's own bytes at a path this view does not have (`keptEdits`)
-    let kept := keptEdits inp.files (fun p => (nc.lookup p).map joinLines) W0
-    let W := W0 ++ kept
+    let lost := recreated ((st.changeView n).get treePath).treeOps.toList
+      ((st2.headView).get treePath).treeOps.toList
+    let W1 := dropView W0 inp.files (fun p => (nc.lookup p).map joinLines) lost
+    let kept := keptEdits inp.files (fun p => (nc.lookup p).map joinLines) W1
+    let W := W1 ++ kept
     let keptP := kept.map (·.1)
     let moved := (parseReads inp.reads).filter fun p => nc.lookup p != hc.lookup p
     if !moved.isEmpty then
@@ -800,8 +821,11 @@ def refreshOnFIKShared (its : FState → Except String (List Item)) (rep : FStat
     let W0 := viewFilesAny st2 st2.headView
     let hconf := headConflictPaths st2
     -- the workspace's own bytes at a path this view does not have (`keptEdits`)
-    let kept := keptEdits inp.files (fun p => (nc.lookup p).map joinLines) W0
-    let W := W0 ++ kept
+    let lost := recreated ((st.changeView n).get treePath).treeOps.toList
+      ((st2.headView).get treePath).treeOps.toList
+    let W1 := dropView W0 inp.files (fun p => (nc.lookup p).map joinLines) lost
+    let kept := keptEdits inp.files (fun p => (nc.lookup p).map joinLines) W1
+    let W := W1 ++ kept
     let keptP := kept.map (·.1)
     let moved := (parseReads inp.reads).filter fun p => nc.lookup p != hc.lookup p
     if !moved.isEmpty then

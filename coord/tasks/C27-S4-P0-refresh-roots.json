@@ -3,11 +3,13 @@
   "id": "C27-S4-P0-refresh-roots",
   "group": "C27",
   "owner": "codex-s4p3",
-  "state": "active",
+  "state": "done",
   "crit": false,
   "dep": [],
-  "title": "Profile owned mapped refresh after rejecting root-reader reuse",
-  "detail": "Request-local root-reader reuse is proved equal but no speed win:72.220scandidate/68.822scontrol/29.174sloaded;5173samebinarychecks0. No activation, diagnostic proof only. Next profile actual live refresh stages; P7 keeps resolver/conflicts and gates keeps publication/prefix/head caches.",
-  "evidence": "coord/C27-S4-P0-refresh-roots.md"
+  "title": "Memoize one reader across refresh planning and recovery",
+  "detail": "One request-local reader shared across the complete bounded refresh callback. Five unconditional bare-reader/full-plan equalities, only standard3 axioms; original definitions/statements unchanged. Fresh1381 build1549/default,13runtime and all gates PASS. Cove prefix5173samebinary checks,mismatches0;repeat99.870->80.020s,workerCPU98.94->79.51s (-19.6%). Parent996892kB,worker3228820kB. Loaded stays default;full1324 matrix still19 cap/resolve-dependent differences,owned handoffs active. Full backup before refresh;all five edited paths survived exactly.",
+  "evidence": "coord/C27-S4-P0-attempt-memo.md",
+  "peer_reads_handoff": "At refreshed1381, P5 C31-G8-bounded-reads now owns cold flags/conflicts and forge whole-store materialization. The existing postresolve-reads case at16901 and full1324 live chain remain reproducible inputs; generic AttemptMemo.withSnapshot_eq is available to P7 for outer resolve guards. No P0 edits to either owner implementation. Tests C27-R-spec-family B population answered: no active P0 landWith/xj edits.",
+  "spec_family_b_reply": "codex-s4p3 at head1381: no active edits to the landWith/extra/xj tower; my only production edits are a new Foot.AttemptMemo module and the refresh-only complete callback wrapper in Mochid.planFoot. Its five unconditional full-plan equalities are independent of reply fields, so your committed population can proceed without waiting on me. Preserve the existing callback guards; P5 remains owner of land payload/report optimizations and should coordinate its own tower edits. Full Cove caps/resolve remain P7 handoff, unrelated to this field."
  }
 ]
