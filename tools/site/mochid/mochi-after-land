@@ -16,7 +16,7 @@
 # changing, so the last landing is never missed. Raws and histories come from the project's
 # mochid when it is at the snapshot's state (forge_site.py --daemon), not a second and third load.
 set -u
-. /srv/mochid/bin/mochi-project-env
+. "${MOCHI_BIN_DIR:-/srv/mochid/bin}/mochi-project-env"
 project "${1:-mochi}" || exit 1
 SRC=${MOCHI_SITE_SRC:-/srv/mochi-site-src}; WWW=${MOCHI_WWW:-/var/www/mochi}
 SITEBIN=$SRC/spec/.lake/build/bin/mochi  # the site build: main, ahead of the running mochid

@@ -1,3 +1,5 @@
+import MochiMread.TextNativeFetch
+import MochiMread.TextBitFetch
 import MochiMmap.OpenLoopBytes
 import MochiMmap.ErrorRoute
 import MochiMmap.ErrorClose
@@ -519,6 +521,61 @@ def checkSliceRows (bytes : List UInt8) (rows : Array Row) : Except String Nat :
     throw "incomplete slice cross-check"
   return mutants
 
+def compareTextOne (item : Int64 × Decoded) (row : Row) : Except String Unit := do
+  match item.2.kind with
+  | .instruction (.regular aw .W32 (.or destination (.imm (.int64 value)))) =>
+      unless item.1.toInt==row.pc && item.2.size==row.size && row.target==none do
+        throw "OR boundary differs"
+      match ← parseInstructionRow row.text with
+      | [.instr (.regular actualAw .W32 (.or actualDestination (.imm (.int64 actualValue))))] =>
+          unless aw==actualAw && destination==actualDestination &&
+              value.toBitVec.toNat%4294967296==actualValue.toBitVec.toNat%4294967296 do
+            throw "OR operands differ"
+      | _ => throw "OR instruction differs"
+  | _ => compareOne item row
+
+def checkTextRows (bytes : List UInt8) (rows : Array Row) : Except String Nat := do
+  let mut pc := 0
+  let mut remaining := bytes
+  let mut mutants := 0
+  for row in rows do
+    unless row.pc==pc do throw "text instruction boundary differs"
+    match Mochi.Machine.Mread.decodeTextBitTest remaining with
+    | some tail =>
+        unless row.size==5 && row.target==none do throw "BT boundary differs"
+        let words := (row.text.splitOn " ").filter (· != "")
+        unless words.headD ""=="bt" do throw "BT mnemonic differs"
+        let [selector,destination] := ((" ".intercalate (words.drop 1)).splitOn ",").map (·.trimAscii.toString)
+          | throw "BT operand count differs"
+        let register ← parseGpr64 destination
+        let bit ← match ← Kraken.X64.Parser.parse s!"mov {selector}, %rax" with
+          | [.instr (.regular _ .W64 (.mov _ (.imm (.int64 value))))] => pure value
+          | _ => throw "BT selector parse failed"
+        unless register==.rdi && bit.toBitVec.toNat==62 do throw "BT operands differ"
+        pc := pc+5
+        remaining := tail
+    | none =>
+        if (remaining.take 2)==[0x0f,0x05] then
+          unless row.size==2 && row.target==none && row.text.trimAscii.toString=="syscall" do
+            throw "text syscall differs"
+          pc := pc+2
+          remaining := remaining.drop 2
+        else
+          let some (decoded,tail) := Mochi.Machine.Mread.decodeTextLogic (.ofNat pc) remaining
+            | throw ("text decoder rejected offset "++toString pc)
+          compareTextOne (.ofNat pc,decoded) row
+          if let .branch condition target := decoded.kind then
+            for cc in [CondCode.o,.no,.c,.nc,.z,.nz,.be,.a,.s,.ns,.p,.np,.l,.ge,.le,.g] do
+              if condition != some cc then
+                if (compareTextOne (.ofNat pc,{decoded with kind := .branch (some cc) target}) row).isOk then
+                  throw "text branch condition mutation accepted"
+                mutants := mutants+1
+          pc := pc+decoded.size
+          remaining := tail
+  unless remaining.isEmpty && pc==447 && rows.size==109 && mutants==274 do
+    throw "incomplete text cross-check"
+  return mutants
+
 def main (args : List String) : IO Unit := do
   let (symbol, path, tailDump) ← match args with
     | [symbol, path] => pure (symbol, path, none)
@@ -556,6 +613,7 @@ def main (args : List String) : IO Unit := do
     | _ => throw (IO.userError "expected symbol, objdump JSON, and optional relocated bytes")
   let bytes ← match symbol with
     | "mread_put_slice" => pure Mochi.Machine.Mread.readerPutSliceBytes
+    | "mread_put_text" => pure Mochi.Machine.Mread.readerPutTextBytes
     | "mread_die3" => pure Mochi.Machine.Mread.readerDie3Bytes
     | "mread_die" => pure Mochi.Machine.Mread.readerDieBytes
     | "mread_damaged" => pure Mochi.Machine.Mread.readerDamagedBytes
@@ -743,6 +801,26 @@ def main (args : List String) : IO Unit := do
         pure bytes
     | _ => throw (IO.userError s!"unknown symbol {symbol}")
   let rows : Array Row ← IO.ofExcept <| fromJson? (← IO.ofExcept <| Json.parse (← IO.FS.readFile path))
+  if symbol == "mread_put_text" then
+    let mutants ← IO.ofExcept (checkTextRows bytes rows)
+    let mut index := 0
+    for row in rows do
+      let words := (row.text.splitOn " ").filter (· != "")
+      let isNop := words.any (·.startsWith "nop") || words==["xchg","%ax,%ax"]
+      let changed := {row with text := if isNop then "hlt" else "nop"}
+      if (checkTextRows bytes (rows.set! index changed)).isOk then
+        throw (IO.userError "text instruction mutation accepted")
+      index := index+1
+    let some bitIndex := rows.findIdx? (·.pc==6)
+      | throw (IO.userError "BT row missing")
+    let some bitRow := rows[bitIndex]?
+      | throw (IO.userError "BT row missing")
+    for changedText in ["bt $61,%rdi", "bt $62,%rsi", "bt $62,%edi", "btr $62,%rdi"] do
+      if (checkTextRows bytes (rows.set! bitIndex {bitRow with text := changedText})).isOk then
+        throw (IO.userError "BT operand mutation accepted")
+    IO.println s!"{symbol}: 109 objdump boundaries, instruction ASTs and targets agree, {mutants} changed branch conditions rejected"
+    IO.println "Rejected all 109 text instruction replacements and four BT operand mutations"
+    return
   if symbol == "mread_put_slice" then
     let mutants ← IO.ofExcept (checkSliceRows bytes rows)
     IO.println s!"{symbol}: 204 selected objdump boundaries, instruction ASTs and targets agree, {mutants} changed branch conditions rejected"

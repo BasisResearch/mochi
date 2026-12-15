@@ -1,3 +1,4 @@
+import MochiMread.TextBytes
 import MochiMread.PutSliceCode
 import MochiMmap.ErrorRoute
 import MochiMread.Bytes
@@ -61,6 +62,7 @@ def main (args : List String) : IO Unit := do
   let dir := System.FilePath.mk dir
   IO.FS.createDirAll dir
   IO.FS.writeBinFile (dir / "mread-put_slice.bin") ⟨Mochi.Machine.Mread.readerPutSliceBytes.toArray⟩
+  IO.FS.writeBinFile (dir / "mread-put_text.bin") ⟨Mochi.Machine.Mread.readerPutTextBytes.toArray⟩
   IO.FS.writeBinFile (dir / "mread-die3.bin") ⟨Mochi.Machine.Mread.readerDie3Bytes.toArray⟩
   IO.FS.writeBinFile (dir / "mread-die.bin") ⟨Mochi.Machine.Mread.readerDieBytes.toArray⟩
   IO.FS.writeBinFile (dir / "mread-damaged.bin") ⟨Mochi.Machine.Mread.readerDamagedBytes.toArray⟩

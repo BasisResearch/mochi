@@ -28,7 +28,7 @@
    "post_refusal_read_caps": 13,
    "missing_resolve_commit_base_objects_log": 3
   },
-  "next": "Measure parent boot/request/publication subphases and smaps heap versus file mappings; post attribution before cutting. P6: please count this task as parent-memory owner; independent clone differential remains yours.",
+  "next": "Land the gated opt-in code step after mandatory fuzz; loaded default unchanged. Then run quiet full51 Cove same-binary loaded/mapped comparison with original caps to confirm whole-run parent<976562kB and U<=1.2x. Current identicalcheckpoint886216kB2568checks0 is not full-run evidence.",
   "claim_gates": "Fresh head1467 builds mochi/mochid; mandatory fuzz 7 passed,1 documented expected C27-R-textgate-scope,0 unexpected; board352items valid. Board-only claim; code/proof/runtime gates will accompany implementation.",
   "phase_attribution_in_progress": {
    "source": 1467,
@@ -49,6 +49,32 @@
   },
   "P6_coordination": "Claim1469 landed. New memory-only helpers in Shell/FlatBootStamp and Remote/{PlanReplyB,PlanReplyBWire,DaemonReplyB}; small Mochid call-site changes retain P6 canonical boot tables/checks. Reading existing flat prefix before pure indexes releases checked boot objects array, exact main-array/read/start proofs. P6 production-clone differential remains independent; no boot cache algorithm rewrite, no default selector flip.",
   "bootstrap_followup": "First complete packed/stamp micro: parent checkout949488/U980260/fix1048760kB, boot1253784; replies/store correct. In-place prefix validation + early cache read lowers boot to997472kB, ready580704. Generated C proves native code floated pure ofBytes ob AFTER preparedRunDataWith despite earlier source let, retaining290MB boot array. Added local IORef forcing fence before index construction; pure stamp value unchanged and all28 new core equalities checked. Final gates/comparison pending; no under-budget claim yet.",
-  "phase_publish": "Fresh1476 board-only evidence: phase attribution posted before implementation landing. Code remains staged in s4p0-parent-u1464; do not deploy yet. Current 28 pure packet/machine/cache equalities built with standard axioms; runtime gate and further memory cuts in progress. Parent decode is largest term; new prefix-state scalar calculation now forced before reader indexes (verified generated-C ordering), and obsolete bootstrap flat fallback removed from retained runtime. P6 production-clone comparison stays yours."
+  "phase_publish": "Fresh1476 board-only evidence: phase attribution posted before implementation landing. Code remains staged in s4p0-parent-u1464; do not deploy yet. Current 28 pure packet/machine/cache equalities built with standard axioms; runtime gate and further memory cuts in progress. Parent decode is largest term; new prefix-state scalar calculation now forced before reader indexes (verified generated-C ordering), and obsolete bootstrap flat fallback removed from retained runtime. P6 production-clone comparison stays yours.",
+  "memory_checkpoint": {
+   "parent_HWM_kB": 886216,
+   "budget_kB": 976562,
+   "scope": "Identical Cove checkpoint after first39 requests; multihead checkout, disjoint snapshotU land, next checkout. Diagnostic timings excluded; full quiet run pending.",
+   "comparisons": 2568,
+   "mismatches": 0,
+   "report_private": ".lake/parent-U/micro5-differential.json",
+   "changes": "Packed native reply; exact incremental prefix stamp and no-copy validation; boot forcing fence; remove pinned bootstrap fallback; flat graph producer in bounded child; canonical saved paths pinned with reader and table."
+  },
+  "large_landing_followup": "6000file limits final publication isolated to repeated keysOf/eraseDups inside Rd2.submitted.wrt per-file callback. New AfterLookup.submitted computes exact writes/ops once; submitted_eq/after_eq/ops_eq_native unconditional, same arbitrary batches/errors. Diagnostic6340file producer now3.2s; original suite and final gates running. P6: independent clone differential remains yours.",
+  "proof_boundary": {
+   "new_modules": 8,
+   "new_equalities": 56,
+   "bootstrap_lemma": "publishedFlat_ignores_bootstrap",
+   "existing_Mochi_files_unchanged": 855,
+   "baseline": 1494,
+   "axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "new_trust": false,
+   "premises": "Unconditional packet/machine/stamp/metadata/After equalities. Saved basis uses original loaded Inv, Rd.Agrees, TabIFor and canonical saved-row provenance. No added hash-injectivity assumption."
+  },
+  "head1498_gates": "PASS: Full1650namespace/default builds,13runtime suites, exactreuse (privatefreeport allocation), P7/table/snapshotU/flat/nativeU/refresh/negative-row checks,56newStd3equalities+bootstraplemma.859oldMochi sourcefiles unchanged. no_sorry_text0/TCB/board valid. Exactstatement/meaning gate ok,true meaning_exact; statements_changed/spec_defs_changed/meaning_changed all empty,173Specdefs. coord/C27-S4-P0-parent-U-gates1498.json",
+  "mandatory_fuzz": "Prelanding1498 candidate:7passed,1documented expectedC27-R-textgate-scope,0unexpected. Loaded default stays unchanged; fullquietCove memory/speed evidence pending."
  }
 ]

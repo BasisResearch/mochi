@@ -1,0 +1,236 @@
+{
+  "base": 1481,
+  "mode": "loaded",
+  "requests": {
+    "clone": {
+      "before_s": 2.66995482519269,
+      "after_s": 1.2669645808637142,
+      "before_client_mib": 371.19921875,
+      "after_client_mib": 377.47265625,
+      "before_pss_gib": 0.8403759002685547,
+      "after_pss_gib": 0.8423824310302734,
+      "samples_before": [
+        2.66995482519269
+      ],
+      "samples_after": [
+        1.2669645808637142
+      ]
+    },
+    "workspace-new": {
+      "before_s": 1.7193659115582705,
+      "after_s": 1.0171060161665082,
+      "before_client_mib": 223.8984375,
+      "after_client_mib": 228.0234375,
+      "before_pss_gib": 0.9348163604736328,
+      "after_pss_gib": 0.9535770416259766,
+      "samples_before": [
+        1.968817027285695,
+        1.519104733131826,
+        1.7193659115582705
+      ],
+      "samples_after": [
+        1.417402827180922,
+        1.0171060161665082,
+        1.0165716502815485
+      ]
+    },
+    "status": {
+      "before_s": 0.8176706181839108,
+      "after_s": 0.06466606073081493,
+      "before_client_mib": 123.63671875,
+      "after_client_mib": 127.81640625,
+      "before_pss_gib": 0.9150905609130859,
+      "after_pss_gib": 0.9534168243408203,
+      "samples_before": [
+        0.8176706181839108,
+        1.0170326624065638,
+        0.26513330917805433
+      ],
+      "samples_after": [
+        0.06466606073081493,
+        0.11459678411483765,
+        0.06435164343565702
+      ]
+    },
+    "land-small": {
+      "before_s": 2.921920041553676,
+      "after_s": 1.8687016516923904,
+      "before_client_mib": 97.30859375,
+      "after_client_mib": 97.76953125,
+      "before_pss_gib": 1.5781583786010742,
+      "after_pss_gib": 1.6629419326782227,
+      "samples_before": [
+        2.268950890749693,
+        2.921920041553676,
+        2.9725438077002764
+      ],
+      "samples_after": [
+        1.8677608584985137,
+        1.8687016516923904,
+        1.8694657906889915
+      ]
+    },
+    "refresh": {
+      "before_s": 13.094879494979978,
+      "after_s": 4.827084826305509,
+      "before_client_mib": 87.2421875,
+      "after_client_mib": 97.9296875,
+      "before_pss_gib": 3.4881153106689453,
+      "after_pss_gib": 1.7476863861083984,
+      "samples_before": [
+        13.094879494979978,
+        12.572687111794949,
+        13.195126045495272
+      ],
+      "samples_after": [
+        4.827084826305509,
+        4.726312925107777,
+        4.8746185870841146
+      ]
+    },
+    "log": {
+      "before_s": 0.017520862631499767,
+      "after_s": 0.016393380239605904,
+      "before_client_mib": 13.45703125,
+      "after_client_mib": 13.84765625,
+      "before_pss_gib": 0.8170528411865234,
+      "after_pss_gib": 0.9534168243408203,
+      "samples_before": [
+        0.06577933672815561,
+        0.017520862631499767,
+        0.017520146444439888
+      ],
+      "samples_after": [
+        0.016513019800186157,
+        0.016393380239605904,
+        0.016389471478760242
+      ]
+    },
+    "show": {
+      "before_s": 0.01696518249809742,
+      "after_s": 0.016248325817286968,
+      "before_client_mib": 13.5234375,
+      "after_client_mib": 13.875,
+      "before_pss_gib": 0.8170604705810547,
+      "after_pss_gib": 0.9534168243408203,
+      "samples_before": [
+        0.0334978923201561,
+        0.016629477962851524,
+        0.01696518249809742
+      ],
+      "samples_after": [
+        0.032412344589829445,
+        0.01623569894582033,
+        0.016248325817286968
+      ]
+    }
+  },
+  "reply_mismatches": 0,
+  "canonical_sha256": {
+    "objects": "80eeaaa633d05d5a0f132214ed74e7a809cef134100b7362c2cf2e9ada47b723",
+    "log": "969afbf4159c66baea44af1e222670aeb41ac26171201448a68a3ae09cbec561"
+  },
+  "client_files_identical": 7799,
+  "expected_private_url_cache_differences": [
+    "archive/.mochi/remote",
+    "ws/stale2/.mochi/remote",
+    "ws/stale2/.mochi/status-basis",
+    "ws/bench0/.mochi/status-tip",
+    "ws/bench0/.mochi/remote",
+    "ws/bench0/.mochi/status-basis",
+    "ws/bench2/.mochi/remote",
+    "ws/bench2/.mochi/status-basis",
+    "ws/bench1/.mochi/remote",
+    "ws/bench1/.mochi/status-basis",
+    "ws/stale0/.mochi/remote",
+    "ws/stale0/.mochi/status-basis",
+    "ws/stale1/.mochi/remote",
+    "ws/stale1/.mochi/status-basis"
+  ],
+  "old_lean_files": 893,
+  "old_source_changes_except_one_import": [],
+  "native_cases": 62908,
+  "native_accepted": 1032,
+  "native_mismatches": 0,
+  "peak_note": "100ms simultaneous daemon parent+child PSS samples; lower bounds, not summed RSS",
+  "binaries": {
+    "control": {
+      "mochi": "4ca7f508f41d95de85d9f316a491de48fea5da56a1d735d60bfc040fbf5e3d7b",
+      "mochid": "91c86a70bd8834e7c0f7611ddcf2cd5ba6781174a8139e788d911500e0d3a68b"
+    },
+    "candidate": {
+      "mochi": "56f69ad5385405922e27cf212d556608c5ceae44e77e90acf62604f1ab029cfc",
+      "mochid": "0cd6e8c05eaf30a68b92a3762439242140be724fe9f54905039f5a83dfc2f390"
+    }
+  },
+  "publication_base": 1492,
+  "publication_binaries_identical_to_measured": true,
+  "isolated_abba": {
+    "same_head": 1481,
+    "control_s": [
+      9.40230295713991,
+      10.860142599791288
+    ],
+    "candidate_s": [
+      4.800775235518813,
+      4.622414029203355
+    ],
+    "median_control": 10.131222778465599,
+    "median_candidate": 4.711594632361084,
+    "body_sha256": "6e79fd5f645479f295f271be085b1396513308dfa7759dd608bf36d4412f9988",
+    "mismatches": 0,
+    "note": "isolated captured RPC after all own gates, separate from full-client table"
+  },
+  "audit1481": {
+    "theorems_added": [
+      "Mochi.Impl.Agent.RefreshUndecided.prepare_eq",
+      "Mochi.Impl.Agent.landStoreCheckoutB_eq",
+      "Mochi.Impl.Agent.refreshOnCheckoutB_eq",
+      "Mochi.Remote.mkOfResolveCT_eq_refreshCheckoutB",
+      "Mochi.Impl.Agent.refreshSidesCheckoutB_eq",
+      "Mochi.Impl.Agent.refreshActsCheckoutB_eq",
+      "Mochi.Remote.planRefreshCheckoutB_eq",
+      "Mochi.Impl.Agent.refreshSidesCachedB_eq"
+    ],
+    "theorems": 10014,
+    "statements_changed": [],
+    "spec_defs_changed": [],
+    "spec_defs": 173,
+    "ok": true,
+    "meaning_exact": true,
+    "meaning_changed": [],
+    "approved_changed": []
+  },
+  "audit1492": {
+    "theorems_added": [
+      "Mochi.Impl.Agent.RefreshUndecided.prepare_eq",
+      "Mochi.Impl.Agent.landStoreCheckoutB_eq",
+      "Mochi.Impl.Agent.refreshOnCheckoutB_eq",
+      "Mochi.Remote.mkOfResolveCT_eq_refreshCheckoutB",
+      "Mochi.Impl.Agent.refreshSidesCheckoutB_eq",
+      "Mochi.Impl.Agent.refreshActsCheckoutB_eq",
+      "Mochi.Remote.planRefreshCheckoutB_eq",
+      "Mochi.Impl.Agent.refreshSidesCachedB_eq"
+    ],
+    "theorems": 10023,
+    "statements_changed": [],
+    "spec_defs_changed": [],
+    "spec_defs": 173,
+    "ok": true,
+    "meaning_exact": true,
+    "meaning_changed": [],
+    "approved_changed": []
+  },
+  "gates": {
+    "native_cases": 62908,
+    "accepted": 1032,
+    "mismatches": 0,
+    "native_default_build": "PASS",
+    "ordinary_integrations": 4,
+    "hot_integrations": 4,
+    "standard_axioms_only": true,
+    "no_sorry_text": 0,
+    "tcb": "94 entries,118 files",
+    "fuzz": "7 pass,1 known expected,0 unexpected"
+  }
+}

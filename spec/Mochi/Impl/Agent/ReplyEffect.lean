@@ -282,12 +282,12 @@ through `noteWith`, whose three refusals drop the batch the same way
 (`noteWith_replyOnly_or_ok`). The tactical obstacle that had held those two up was not
 `set ... with` after all -- it is that `split` cannot see through a `let`, so `dsimp only`
 has to zeta-reduce first, and then the `intent` conditional has to be generalised away so
-that `split` reaches the refusal it is aimed at rather than that one. `refresh` was fixed
-in main the same way and should now go through on the same pattern; `resolve` fails for the separate reason that `resolveExtra` returns `exitUnresolved`
+that `split` reaches the refusal it is aimed at rather than that one. **`refresh` came off at base 1475**: `refreshActs` adopted `mergeThen` in 1356, so
+`refreshOn`'s five `failA` paths and its `refuseOpen` path no longer carry the merge batch,
+and `refresh_refusal_prints` shows every exit but `exitOk` prints only. `resolve` fails for the separate reason that `resolveExtra` returns `exitUnresolved`
 while `landChecked` keeps the batch (audit bug 3, fixed only in the wrappers). Narrowing
 this list further is C27-R-refuse-after-append. -/
 def ACmd.refusalCommits : ACmd → Bool
-  | .refresh .. => true    -- Cli.lean:2559, and fuzz finding 1's refreshOn refusals
   | .resolve .. => true    -- Cli.lean:2077, audit bug 3; fixed only in the wrappers
   | _ => false
 
@@ -385,6 +385,123 @@ def ACmd.refusalUnproved : ACmd → Bool
   | .land .. => true
   | _ => false
 
+/-- The inner step: whatever `refreshOn` answers, it is the reply alone or it succeeds. Its
+five `failA` paths, its `refuseOpen` path and its conflicts reply are out, err and exit only;
+its two success paths (the no-edits sync and the moved workspace) both end in `.exit exitOk`.
+
+The branch analysis runs on a HYPOTHESIS (`generalize`, then `split at`) rather than on the
+goal: the goal names the action list twice, once per disjunct, and `split` reduces only the
+first occurrence, so splitting the goal leaves the second copy unreduced at every leaf. -/
+theorem refreshOn_replyOnly_or_ok (inp : Input) (json : Bool) (ws : String) (o l : Bytes)
+    (st : FState) (n h : ChangeId) :
+    (refreshOn inp json ws o l st n h).all replyOnly = true
+      ∨ exitOf (refreshOn inp json ws o l st n h) = some exitOk := by
+  have hexit2 : ∀ (acts : List Action) (a : Action) (k : Nat),
+      exitOf (acts ++ [a, .exit k]) = some k := by
+    intro acts a k; unfold exitOf; simp [List.foldl_append]
+  generalize hG : refreshOn inp json ws o l st n h = A
+  unfold refreshOn at hG
+  dsimp only at hG
+  try dsimp only at hG
+  split at hG
+  · try dsimp only at hG
+    split at hG
+    · try dsimp only at hG
+      split at hG
+      · try dsimp only at hG
+        subst hG; exact Or.inl (by cases json <;> simp [refuseOpen, outJ, replyOnly])
+      · try dsimp only at hG
+        subst hG; exact Or.inl (failA_replyOnly _ _)
+    · try dsimp only at hG
+      split at hG
+      · try dsimp only at hG
+        subst hG; exact Or.inl (failA_replyOnly _ _)
+      · try dsimp only at hG
+        subst hG; exact Or.inr (hexit2 _ _ _)
+  · try dsimp only at hG
+    split at hG
+    · try dsimp only at hG
+      subst hG; exact Or.inl (failA_replyOnly _ _)
+    · try dsimp only at hG
+      split at hG
+      · try dsimp only at hG
+        subst hG; exact Or.inl (failA_replyOnly _ _)
+      · try dsimp only at hG
+        split at hG
+        · try dsimp only at hG
+          subst hG
+          exact Or.inl (by
+            cases json <;>
+              simp [replyOnly, outJ, say, List.all_map, List.all_append, Function.comp_def])
+        · try dsimp only at hG
+          split at hG
+          · try dsimp only at hG
+            subst hG; exact Or.inl (failA_replyOnly _ _)
+          · try dsimp only at hG
+            subst hG; exact Or.inr (hexit2 _ _ _)
+
+/-- **A refused `mochi refresh` either refuses with the reply alone or succeeds**, the same
+shape and for the same reason as `headWorkspace_replyOnly_or_ok` and
+`noteWith_replyOnly_or_ok`: since 1356 `refreshActs` wraps the multi-head merge batch in
+`mergeThen`, which drops the batch unless the inner step exits `exitOk`, so every refusal is
+a bare `failA`, a `refuseOpen` or the conflicts reply -- each of them out, err and exit only.
+
+`Impl/Agent/CliProof.lean` carries the same fact in the `printB` vocabulary
+(`refresh_refusal_prints`, `refresh_refusal_no_effect`) but it IMPORTS this module, so the
+two cannot share a proof until the refusal family lives in one place; the generic steps are
+local `have`s here rather than new names for that reason (C27-R-refuse-after-append). -/
+theorem refreshActs_replyOnly_or_ok (inp : Input) (json : Bool) (ws : String) (o l : Bytes)
+    (st : FState) :
+    (refreshActs inp json ws o l st).all replyOnly = true
+      ∨ exitOf (refreshActs inp json ws o l st) = some exitOk := by
+  have key : ∀ (B : List Action) (e : Option Nat) (k : Nat),
+      B.foldl (fun e a => match a with | .exit k => some k | _ => e) none = some k →
+      B.foldl (fun e a => match a with | .exit k => some k | _ => e) e = some k := by
+    intro B
+    induction B with
+    | nil => intro e k h; exact absurd h (by simp)
+    | cons a B ih =>
+      intro e k h
+      cases a <;> simp only [List.foldl_cons] at h ⊢
+      case exit m => exact h
+      all_goals exact ih e k h
+  have hright : ∀ (A B : List Action) (k : Nat),
+      exitOf B = some k → exitOf (A ++ B) = some k := by
+    intro A B k h
+    unfold exitOf at h ⊢
+    rw [List.foldl_append]
+    exact key B _ k h
+  have hmerge : ∀ (j : Bool) (a1 r : List Action),
+      (r.all replyOnly = true ∨ exitOf r = some exitOk) →
+      (mergeThen j a1 r).all replyOnly = true ∨ exitOf (mergeThen j a1 r) = some exitOk := by
+    intro j a1 r hr
+    unfold mergeThen
+    by_cases he : (exitOf r == some exitOk) = true
+    · rw [if_pos he]
+      exact Or.inr (hright _ _ _ (by simpa using he))
+    · rw [if_neg he]
+      rcases hr with hp | hok
+      · exact Or.inl hp
+      · exact absurd (by simpa using hok) he
+  generalize hG : refreshActs inp json ws o l st = A
+  unfold refreshActs at hG
+  dsimp only at hG
+  split at hG
+  · subst hG; exact Or.inl (failA_replyOnly _ _)
+  split at hG
+  · subst hG; exact Or.inl (failA_replyOnly _ _)
+  · subst hG; exact Or.inl (failA_replyOnly _ _)
+  · split at hG
+    · subst hG; exact Or.inl (failA_replyOnly _ _)
+    · split at hG
+      · subst hG; exact refreshOn_replyOnly_or_ok inp json ws o l st _ _
+      · split at hG
+        · subst hG; exact Or.inl (failA_replyOnly _ _)
+        · split at hG
+          · subst hG; exact Or.inl (failA_replyOnly _ _)
+          · subst hG
+            exact hmerge _ _ _ (refreshOn_replyOnly_or_ok inp json ws _ _ _ _ _)
+
 /-- **A: a refusal has no effect.** Any exit in `refusalCode` -- `exitFailed`,
 `exitUsage`, `exitUnresolved`, and deliberately not `exitOpen`, which `conflicts` and
 `obligations` return from a successful read -- leaves no store append, no workspace
@@ -441,7 +558,11 @@ theorem refusal_has_no_effect (cmd : ACmd) (inp : Input) (o l : Bytes) (st : FSt
     rcases releaseActs_replyOnly_or_ok inp j o l st ob (wsId ws) with hp | hok
     · exact noEffect_of_replyOnly hp
     · exact absurd (Option.some.inj (hx.symm.trans hok)) (refusalCode_not_ok hr)
-  | refresh ws j => simp [ACmd.refusalCommits] at hc
+  | refresh ws j =>
+    simp only [runAOn] at hx ⊢
+    rcases refreshActs_replyOnly_or_ok inp j ws o l st with hp | hok
+    · exact noEffect_of_replyOnly hp
+    · exact absurd (Option.some.inj (hx.symm.trans hok)) (refusalCode_not_ok hr)
   | resolve ids ws it rd j => simp [ACmd.refusalCommits] at hc
   | land ws ag it rd j => simp [ACmd.refusalUnproved] at hu
 
@@ -468,6 +589,45 @@ def claimOf (acts : List Action) : Claim :=
 
 theorem claimOf_committed (acts : List Action) :
     (claimOf acts).committed = !(appendsOf acts).isEmpty := rfl
+
+/-- `appendsOf` is a `filterMap`, so it distributes over `++`. -/
+theorem appendsOf_append (A B : List Action) :
+    appendsOf (A ++ B) = appendsOf A ++ appendsOf B := by
+  simp [appendsOf, List.filterMap_append]
+
+/-- The batch survives `noOut` in both modes: it drops `.out`, never `.append`. -/
+theorem appendsOf_noOut_batch (json : Bool) (x y : Bytes) (z : List UInt8) (rest : List Action) :
+    appendsOf (noOut json ([.append objFile x, .append logFile y, .out z] ++ rest)) ≠ [] := by
+  cases json <;> simp [noOut, appendsOf]
+
+/-- **B's effect half for `land`: a landing that got past its guard really did commit.**
+`claimOf` computes the claim from the action list, so this is the fact that makes the
+reply's `committed` field honest rather than asserted: on the path where
+`snapAppends (sa.take 3)` holds, the command's own list carries the object and log
+appends, through `noOut` and whatever the reply adds after them.
+
+The reply half needs the field itself, which cannot go in through the `extra`/`xj` hook
+after all -- see the note on C27-R-spec-family: the base `extra` appears at 53 sites
+across 20 files, several of them inside existing theorem statements in `Remote/`. -/
+theorem land_commits_on_success (inp : Input) (json : Bool) (ws : String) (o l : Bytes)
+    (dir ag it : String) (rd : List (List String)) (on : Option ChangeId) (cid : ChangeId)
+    (extra : FState → List (Change R) → Change R → Report → List Action × List (String × Forge.Json.J) × Nat)
+    (pr : List (List String × Bytes) × List (List String × String))
+    (hg : snapAppends ((landStore o l pr.1 dir ag it rd on cid).take 3) = true) :
+    (claimOf (landWithP inp json ws o l dir ag it rd on cid extra pr)).committed = true := by
+  obtain ⟨x, y, z, he⟩ := snapAppends_eq hg
+  have hsa := (List.take_append_drop 3 (landStore o l pr.1 dir ag it rd on cid)).symm
+  rw [he] at hsa
+  unfold landWithP
+  dsimp only
+  rw [hg]
+  simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte, claimOf, appendsOf_append]
+  rw [hsa]
+  rcases List.exists_cons_of_ne_nil
+    (appendsOf_noOut_batch json x y z ((landStore o l pr.1 dir ag it rd on cid).drop 3)) with ⟨a, as, ha⟩
+  rw [ha]
+  rfl
+
 
 /-- A refusal claims nothing: with `A`, `NoEffect` forces every field empty. So the
 reply of a refused command cannot say it landed, wrote or removed anything. -/
@@ -507,5 +667,8 @@ theorem refusal_claims_nothing (cmd : ACmd) (inp : Input) (o l : Bytes) (st : FS
 #print axioms refusal_has_no_effect
 #print axioms claim_of_noEffect
 #print axioms reads_claim_nothing
+#print axioms appendsOf_append
+#print axioms appendsOf_noOut_batch
+#print axioms land_commits_on_success
 #print axioms refusal_claims_nothing
 end Mochi.Impl.Agent

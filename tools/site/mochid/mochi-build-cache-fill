@@ -11,7 +11,7 @@
 # One run at a time; repeats while the log keeps changing. Each run appends a line to
 # $W/fill.log: the change, the seconds and put's report.
 set -u
-. /srv/mochid/bin/mochi-project-env
+. "${MOCHI_BIN_DIR:-/srv/mochid/bin}/mochi-project-env"
 project "${1:-mochi}" || exit 1
 WWW=${MOCHI_WWW:-/var/www/mochi}
 CACHE=${MOCHI_BUILD_CACHE:-$WWW/build-cache}
@@ -22,9 +22,9 @@ exec 9>>"$W/lock"; flock 9
 stamp() { stat -c '%s %Y' "$STORE/.mochi/log"; }
 while :; do
   before=$(stamp)
-  S=$(mktemp -d); snapshot "$S"
+  S=$(mktemp -d)
   n=fill-$(date +%s)
-  if (cd "$S" && $BIN/mochi workspace new "$n" --base head >/dev/null 2>&1); then
+  if headws "$S" "$n" >/dev/null 2>&1; then
     at=$(cat "$S/ws/$n/.mochi/base")
     tc=$(sed 's#/#--#; s#:#---#' "$S/ws/$n/spec/lean-toolchain")
     t0=$(date +%s)

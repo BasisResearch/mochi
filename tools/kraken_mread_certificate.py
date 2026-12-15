@@ -2674,6 +2674,313 @@ theorem slice_chunks_original_canonical_witness_loaded (retained owned : BitVec 
     return template.splitlines()
 
 
+
+REPORTS += ['text_placement', 'text_code', 'text_loads', 'text_instruction_table_loaded', 'text_bit_effect_loaded', 'text_packed_raw_loaded', 'text_latin_ascii_loaded', 'text_latin_extended_loaded', 'text_latin_byte_loaded', 'text_latin_byte_complete_loaded', 'text_latin_byte_safe_loaded', 'text_latin_byte_witness_loaded', 'text_helper_symbols']
+
+
+def text_certificate_lines(hints):
+    hint = hints['put_text']
+    placement = hint['placement']
+    offset, address, length, _, text_offset, text_address, text_size, *_ = placement
+    if length != 447:
+        raise ValueError('unexpected put_text size')
+    helper_claims = []
+    for symbol, relative in [('span_of.part.0', -1968), ('put_slice.isra.0', -1568), ('damaged', -2672)]:
+        helper = hints[symbol]
+        record = '⟨' + ','.join(map(str, helper['placement'])) + '⟩'
+        indexes = f"{helper['symtab']} {helper['symbol']} {helper['load']}"
+        helper_claims.append(f"    locateSymbol image {list(symbol.encode('ascii'))} {indexes}=some {record}")
+        helper_claims.append(f"    Int64.ofNat {helper['placement'][1]}=Int64.ofNat {address}+Int64.ofInt ({relative})")
+    helpers = 'theorem text_helper_symbols :\n' + ' ∧\n'.join(helper_claims) + ' := by decide\n'
+    replacements = {
+        '@TEXT_INDEXES@': str(list(b'put_text')) + f" {hint['symtab']} {hint['symbol']} {hint['load']}",
+        '@TEXT_PLACEMENT@': '⟨' + ','.join(map(str, placement)) + '⟩',
+        '@TEXT_SEGMENT@': f'{text_offset} {text_address} {text_size}',
+        '@TEXT_ADDRESS@': str(address),
+        '@TEXT_OFFSET@': str(offset),
+        '@HELPERS@': helpers,
+    }
+    source = r"""theorem text_placement : locateSymbol image @TEXT_INDEXES@=some @TEXT_PLACEMENT@ := by decide
+theorem text_code : image.slice @TEXT_OFFSET@ 447=readerPutTextBytes := by decide
+theorem text_loads (bias : Nat) (env : DataMem) : ∃ mem,
+    TextLoaded image @TEXT_SEGMENT@ bias mem ∧
+    BytesAt mem (Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec readerPutTextBytes := by
+  obtain ⟨mem,text,bytes⟩ := symbol_loads image @TEXT_INDEXES@ @TEXT_PLACEMENT@ bias env text_placement
+  exact ⟨mem,text,by simpa only [Int64.toBitVec_ofNat',text_code] using bytes⟩
+
+/-- ELF-loaded bytes select all109 checked native instruction and syscall dispatches. -/
+theorem text_instruction_table_loaded (data : MachineData) (bias : Nat)
+    (text : TextLoaded image @TEXT_SEGMENT@ bias data.dmem) :
+    TextInstructionTable data (Int64.ofNat (bias+@TEXT_ADDRESS@)) := by
+  have loaded := symbol_prefix_loaded image @TEXT_INDEXES@ @TEXT_PLACEMENT@ bias 447
+    data.dmem text_placement text (by decide)
+  have code : BytesAt data.dmem (Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec readerPutTextBytes := by
+    simpa only [Int64.toBitVec_ofNat',text_code] using loaded
+  exact text_instruction_table data _ code
+
+/-- The loaded register BT retains RAM, vectors, registers and ZF and copies the selected bit into CF. -/
+theorem text_bit_effect_loaded (data : MachineData) (bias : Nat)
+    (text : TextLoaded image @TEXT_SEGMENT@ bias data.dmem) :
+    (optionalCpuEngine textCpu ⟨data,Int64.ofNat (bias+@TEXT_ADDRESS@)+6⟩).All
+      (fun final => final.pc=Int64.ofNat (bias+@TEXT_ADDRESS@)+6+5 ∧
+        final.data.dmem=data.dmem ∧ final.data.zmms=data.zmms ∧ final.data.regs=data.regs ∧
+        final.data.status.cf=data.regs.rdi.toBitVec.getLsbD 62 ∧ final.data.status.zf=data.status.zf) := by
+  rw [(text_instruction_table_loaded data bias text).bit_6]
+  exact text_bit_test_effect data _
+
+@HELPERS@
+
+
+theorem text_packed_raw_loaded (owned : BitVec 64 → Prop) (data : MachineData) (bias : Nat) (stop : Int64)
+    (tables : Mochi.Disk.R2.Read.T) (size payload : UInt64) (oldOffset oldLength : Int) (fuel : Nat) (post : MachineState → Prop)
+    (text : TextLoaded image @TEXT_SEGMENT@ bias data.dmem)
+    (codeOwned : ∀ index, index<readerPutTextBytes.length → owned ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (sizeWord : Mem.loadInt data.dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec 8=some (size.toNat : Int))
+    (pointerWord : Mem.loadInt data.dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113872).toBitVec 8=some (payload.toNat : Int))
+    (sizeOwned : ∀ index, index<8 → owned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec+BitVec.ofNat 64 index))
+    (pointerOwned : ∀ index, index<8 → owned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113872).toBitVec+BitVec.ofNat 64 index))
+    (savesSeparate : ∀ address, owned address → ∀ offset : Nat, offset∈[8,16] →
+      ∀ index, index<8 → address≠data.regs.rsp.toBitVec-BitVec.ofNat 64 offset+BitVec.ofNat 64 index)
+    (slots : PutSliceStackWords data 2)
+    (localsSeparate : ∀ address, owned address → ∀ offset : Nat, offset∈[0,8] →
+      ∀ index, index<8 → address≠(textPrologueData data).regs.rsp.toBitVec+
+        BitVec.ofNat 64 offset+BitVec.ofNat 64 index)
+    (offsetWritable : Mem.loadInt (textPrologueData data).dmem (textPrologueData data).regs.rsp.toBitVec 8=some oldOffset)
+    (lengthWritable : Mem.loadInt (textPrologueData data).dmem ((textPrologueData data).regs.rsp+8).toBitVec 8=some oldLength)
+    (outside : ∀ offset : Nat, offset∈[0,1,2,6,11,17,27,30,34,37,44,48,53,56,414,421,428,432,435,436,437] →
+      (Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofNat offset≠stop)
+    (packed : data.regs.rdi.toBitVec.getLsbD 62=false)
+    (raw : data.regs.rdi.toBitVec.msb=false)
+    (resume : ∀ current : MachineData, current.dmem=(textPackedData (textPrologueData data)).dmem →
+      current.zmms=data.zmms → current.regs={data.regs with
+        rdi := payload
+        rsi := size
+        rdx := (textPackedWordsData data).regs.rdx
+        rcx := (textPackedWordsData data).regs.r9
+        r9 := (textPackedWordsData data).regs.r9} →
+      Mochi.Disk.R2.Read.putText tables data.regs.rdi.toNat=
+        Mochi.Disk.R2.Read.putSlice tables.obj current.regs.rdx.toNat current.regs.rcx.toNat →
+      runsWith (optionalCpuEngine textCpu) stop post fuel ⟨current,(Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)⟩) :
+    runsWith (optionalCpuEngine textCpu) stop post (fuel+21) ⟨data,(Int64.ofNat (bias+@TEXT_ADDRESS@))⟩ := by
+  have loaded := symbol_prefix_loaded image @TEXT_INDEXES@
+    @TEXT_PLACEMENT@ bias 447
+    data.dmem text_placement text (by decide)
+  have code : BytesAt data.dmem (Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec readerPutTextBytes := by
+    simpa only [Int64.toBitVec_ofNat',text_code] using loaded
+  exact text_packed_raw_refines_old owned data (Int64.ofNat (bias+@TEXT_ADDRESS@)) stop tables size payload
+    oldOffset oldLength fuel post code codeOwned sizeWord pointerWord sizeOwned pointerOwned
+    savesSeparate slots localsSeparate offsetWritable lengthWritable outside packed raw resume
+
+theorem text_latin_ascii_loaded (owned : BitVec 64 → Prop) (data : MachineData) (bias : Nat) (stop : Int64)
+    (length : UInt64) (pending : ByteArray) (byte : UInt8) (oldByte oldCount : Int) (fuel : Nat) (post : MachineState → Prop)
+    (text : TextLoaded image @TEXT_SEGMENT@ bias data.dmem)
+    (codeOwned : ∀ index, index<readerPutTextBytes.length → owned ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (countSeparate : ∀ address, owned address → ∀ index, index<8 →
+      address≠((Int64.ofNat (bias+@TEXT_ADDRESS@))+2118208).toBitVec+BitVec.ofNat 64 index)
+    (outside : ∀ offset : Nat, offset∈[239,243,245,247,254] → (Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofNat offset≠stop)
+    (shortBuffer : length.toNat<65536)
+    (indexRegister : data.regs.rdx=length) (countRegister : data.regs.rcx=length+1)
+    (bufferRegister : data.regs.r10=UInt64.ofBitVec ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2118240).toBitVec)
+    (readable : Mem.loadInt data.dmem data.regs.r8.toBitVec 1=some (byte.toNat : Int))
+    (byteSlot : Mem.loadInt data.dmem (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2118240).toBitVec+length.toBitVec) 1=some oldByte)
+    (countSlot : Mem.loadInt data.dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2118208).toBitVec 8=some oldCount)
+    (size : pending.size=length.toNat)
+    (pendingAt : BytesAt data.dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2118240).toBitVec pending.toList)
+    (byteSeparate : ∀ address, owned address → address≠((Int64.ofNat (bias+@TEXT_ADDRESS@))+2118240).toBitVec+length.toBitVec)
+    (ascii : byte<0x80)
+    (resume : ∀ current : MachineData, current.dmem=textLatinAsciiMemory data.dmem (Int64.ofNat (bias+@TEXT_ADDRESS@)) length byte →
+      current.zmms=data.zmms → current.regs={data.regs with rax := byte.toUInt64} →
+      BytesAt current.dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2118240).toBitVec (textLatinStep pending byte).toList →
+      Mem.loadInt current.dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2118208).toBitVec 8=some ((pending.size+1 : Nat) : Int) →
+      (∀ address, owned address → current.dmem.get? address=data.dmem.get? address) →
+      runsWith (optionalCpuEngine textCpu) stop post fuel ⟨current,(Int64.ofNat (bias+@TEXT_ADDRESS@))+258⟩) :
+    runsWith (optionalCpuEngine textCpu) stop post (fuel+5) ⟨data,(Int64.ofNat (bias+@TEXT_ADDRESS@))+239⟩ := by
+  have loaded := symbol_prefix_loaded image @TEXT_INDEXES@
+    @TEXT_PLACEMENT@ bias 447
+    data.dmem text_placement text (by decide)
+  have code : BytesAt data.dmem (Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec readerPutTextBytes := by
+    simpa only [Int64.toBitVec_ofNat',text_code] using loaded
+  exact text_latin_ascii_refines_old_step owned data (Int64.ofNat (bias+@TEXT_ADDRESS@)) stop length pending byte
+    oldByte oldCount fuel post code codeOwned countSeparate outside shortBuffer indexRegister countRegister
+    bufferRegister readable byteSlot countSlot size pendingAt byteSeparate ascii resume
+
+theorem text_latin_extended_loaded (owned : BitVec 64 → Prop) (data : MachineData) (bias : Nat) (stop : Int64)
+    (length : UInt64) (pending : ByteArray) (byte : UInt8) (oldFirst oldSecond oldCount : Int)
+    (fuel : Nat) (post : MachineState → Prop)
+    (text : TextLoaded image @TEXT_SEGMENT@ bias data.dmem)
+    (codeOwned : ∀ index, index<readerPutTextBytes.length → owned ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (sourceOwned : owned data.regs.r8.toBitVec)
+    (firstSeparate : ∀ address, owned address → address≠((Int64.ofNat (bias+@TEXT_ADDRESS@))+2118240).toBitVec+length.toBitVec)
+    (secondSeparate : ∀ address, owned address → address≠((Int64.ofNat (bias+@TEXT_ADDRESS@))+2118240).toBitVec+(length+1).toBitVec)
+    (countSeparate : ∀ address, owned address → ∀ index, index<8 →
+      address≠((Int64.ofNat (bias+@TEXT_ADDRESS@))+2118208).toBitVec+BitVec.ofNat 64 index)
+    (outside : ∀ offset : Nat, offset∈[280,283,286,290,294,298,305,308,311,315] →
+      (Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofNat offset≠stop)
+    (room : length.toNat≤65534)
+    (character : data.regs.rax=byte.toUInt64)
+    (indexRegister : data.regs.rdx=length) (countRegister : data.regs.rcx=length+1)
+    (bufferRegister : data.regs.r10=UInt64.ofBitVec ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2118240).toBitVec)
+    (readable : Mem.loadInt data.dmem data.regs.r8.toBitVec 1=some (byte.toNat : Int))
+    (firstSlot : Mem.loadInt data.dmem (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2118240).toBitVec+length.toBitVec) 1=some oldFirst)
+    (secondSlot : Mem.loadInt data.dmem (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2118240).toBitVec+(length+1).toBitVec) 1=some oldSecond)
+    (countSlot : Mem.loadInt data.dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2118208).toBitVec 8=some oldCount)
+    (size : pending.size=length.toNat)
+    (pendingAt : BytesAt data.dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2118240).toBitVec pending.toList)
+    (extended : ¬byte<0x80)
+    (resume : ∀ current : MachineData,
+      current.dmem=textLatinExtendedMemory data.dmem (Int64.ofNat (bias+@TEXT_ADDRESS@)) length byte → current.zmms=data.zmms →
+      current.regs={data.regs with
+        rax := UInt64.ofBitVec (((byte.toBitVec.setWidth 32 &&& 63#32) ||| BitVec.ofInt 32 (-128)).setWidth 64)
+        rdx := length+2} →
+      BytesAt current.dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2118240).toBitVec (textLatinStep pending byte).toList →
+      Mem.loadInt current.dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2118208).toBitVec 8=some ((pending.size+2 : Nat) : Int) →
+      (∀ address, owned address → current.dmem.get? address=data.dmem.get? address) →
+      runsWith (optionalCpuEngine textCpu) stop post fuel ⟨current,(Int64.ofNat (bias+@TEXT_ADDRESS@))+258⟩) :
+    runsWith (optionalCpuEngine textCpu) stop post (fuel+10) ⟨data,(Int64.ofNat (bias+@TEXT_ADDRESS@))+280⟩ := by
+  have loaded := symbol_prefix_loaded image @TEXT_INDEXES@
+    @TEXT_PLACEMENT@ bias 447
+    data.dmem text_placement text (by decide)
+  have code : BytesAt data.dmem (Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec readerPutTextBytes := by
+    simpa only [Int64.toBitVec_ofNat',text_code] using loaded
+  exact text_latin_extended_refines_old_step owned data (Int64.ofNat (bias+@TEXT_ADDRESS@)) stop length pending byte
+    oldFirst oldSecond oldCount fuel post code codeOwned sourceOwned firstSeparate secondSeparate countSeparate
+    outside room character indexRegister countRegister bufferRegister readable firstSlot secondSlot countSlot
+    size pendingAt extended resume
+
+theorem text_latin_byte_loaded (owned : BitVec 64 → Prop) (data : MachineData) (bias : Nat) (stop : Int64)
+    (length : UInt64) (pending : ByteArray) (byte : UInt8) (oldFirst oldSecond oldCount : Int)
+    (fuel : Nat) (post : MachineState → Prop)
+    (text : TextLoaded image @TEXT_SEGMENT@ bias data.dmem)
+    (codeOwned : ∀ index, index<readerPutTextBytes.length → owned ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (sourceOwned : owned data.regs.r8.toBitVec)
+    (firstSeparate : ∀ address, owned address → address≠((Int64.ofNat (bias+@TEXT_ADDRESS@))+2118240).toBitVec+length.toBitVec)
+    (secondSeparate : ∀ address, owned address → address≠((Int64.ofNat (bias+@TEXT_ADDRESS@))+2118240).toBitVec+(length+1).toBitVec)
+    (countSeparate : ∀ address, owned address → ∀ index, index<8 →
+      address≠((Int64.ofNat (bias+@TEXT_ADDRESS@))+2118208).toBitVec+BitVec.ofNat 64 index)
+    (outside : ∀ offset : Nat, offset∈[239,243,245,247,254,280,283,286,290,294,298,305,308,311,315] →
+      (Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofNat offset≠stop)
+    (room : length.toNat≤65534)
+    (indexRegister : data.regs.rdx=length) (countRegister : data.regs.rcx=length+1)
+    (bufferRegister : data.regs.r10=UInt64.ofBitVec ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2118240).toBitVec)
+    (readable : Mem.loadInt data.dmem data.regs.r8.toBitVec 1=some (byte.toNat : Int))
+    (firstSlot : Mem.loadInt data.dmem (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2118240).toBitVec+length.toBitVec) 1=some oldFirst)
+    (secondSlot : Mem.loadInt data.dmem (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2118240).toBitVec+(length+1).toBitVec) 1=some oldSecond)
+    (countSlot : Mem.loadInt data.dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2118208).toBitVec 8=some oldCount)
+    (size : pending.size=length.toNat)
+    (pendingAt : BytesAt data.dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2118240).toBitVec pending.toList)
+    (resume : ∀ current : MachineData, TextLatinByteResult owned data (Int64.ofNat (bias+@TEXT_ADDRESS@)) length pending byte current →
+      runsWith (optionalCpuEngine textCpu) stop post fuel ⟨current,(Int64.ofNat (bias+@TEXT_ADDRESS@))+258⟩) :
+    runsWith (optionalCpuEngine textCpu) stop post (fuel+13) ⟨data,(Int64.ofNat (bias+@TEXT_ADDRESS@))+239⟩ := by
+  have loaded := symbol_prefix_loaded image @TEXT_INDEXES@
+    @TEXT_PLACEMENT@ bias 447
+    data.dmem text_placement text (by decide)
+  have code : BytesAt data.dmem (Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec readerPutTextBytes := by
+    simpa only [Int64.toBitVec_ofNat',text_code] using loaded
+  exact text_latin_byte_exec owned data (Int64.ofNat (bias+@TEXT_ADDRESS@)) stop length pending byte oldFirst oldSecond
+    oldCount fuel post code codeOwned sourceOwned firstSeparate secondSeparate countSeparate outside room
+    indexRegister countRegister bufferRegister readable firstSlot secondSlot countSlot size pendingAt resume
+
+theorem text_latin_byte_complete_loaded (owned : BitVec 64 → Prop) (data : MachineData) (bias : Nat)
+    (length : UInt64) (pending : ByteArray) (byte : UInt8) (initial : OutputWorld) (oldFirst oldSecond oldCount : Int)
+    (text : TextLoaded image @TEXT_SEGMENT@ bias data.dmem)
+    (codeOwned : ∀ index, index<readerPutTextBytes.length → owned ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (sourceOwned : owned data.regs.r8.toBitVec)
+    (firstSeparate : ∀ address, owned address → address≠((Int64.ofNat (bias+@TEXT_ADDRESS@))+2118240).toBitVec+length.toBitVec)
+    (secondSeparate : ∀ address, owned address → address≠((Int64.ofNat (bias+@TEXT_ADDRESS@))+2118240).toBitVec+(length+1).toBitVec)
+    (countSeparate : ∀ address, owned address → ∀ index, index<8 →
+      address≠((Int64.ofNat (bias+@TEXT_ADDRESS@))+2118208).toBitVec+BitVec.ofNat 64 index)
+    (room : length.toNat≤65534)
+    (indexRegister : data.regs.rdx=length) (countRegister : data.regs.rcx=length+1)
+    (bufferRegister : data.regs.r10=UInt64.ofBitVec ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2118240).toBitVec)
+    (readable : Mem.loadInt data.dmem data.regs.r8.toBitVec 1=some (byte.toNat : Int))
+    (firstSlot : Mem.loadInt data.dmem (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2118240).toBitVec+length.toBitVec) 1=some oldFirst)
+    (secondSlot : Mem.loadInt data.dmem (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2118240).toBitVec+(length+1).toBitVec) 1=some oldSecond)
+    (countSlot : Mem.loadInt data.dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2118208).toBitVec 8=some oldCount)
+    (size : pending.size=length.toNat)
+    (pendingAt : BytesAt data.dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2118240).toBitVec pending.toList)
+ :
+    Eventually textMachine
+      (fun final => final.cpu.pc=(Int64.ofNat (bias+@TEXT_ADDRESS@))+258 ∧
+        TextLatinByteResult owned data (Int64.ofNat (bias+@TEXT_ADDRESS@)) length pending byte final.cpu.data ∧ final.world=⟨initial,none⟩)
+      ⟨⟨data,(Int64.ofNat (bias+@TEXT_ADDRESS@))+239⟩,⟨initial,none⟩⟩ := by
+  have loaded := symbol_prefix_loaded image @TEXT_INDEXES@
+    @TEXT_PLACEMENT@ bias 447
+    data.dmem text_placement text (by decide)
+  have code : BytesAt data.dmem (Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec readerPutTextBytes := by
+    simpa only [Int64.toBitVec_ofNat',text_code] using loaded
+  exact text_latin_byte_world owned data (Int64.ofNat (bias+@TEXT_ADDRESS@)) length pending byte initial
+    oldFirst oldSecond oldCount code codeOwned sourceOwned firstSeparate secondSeparate countSeparate room
+    indexRegister countRegister bufferRegister readable firstSlot secondSlot countSlot size pendingAt
+
+theorem text_latin_byte_safe_loaded (owned : BitVec 64 → Prop) (data : MachineData) (bias : Nat)
+    (length : UInt64) (pending : ByteArray) (byte : UInt8) (initial : OutputWorld) (oldFirst oldSecond oldCount : Int)
+    (text : TextLoaded image @TEXT_SEGMENT@ bias data.dmem)
+    (codeOwned : ∀ index, index<readerPutTextBytes.length → owned ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (sourceOwned : owned data.regs.r8.toBitVec)
+    (firstSeparate : ∀ address, owned address → address≠((Int64.ofNat (bias+@TEXT_ADDRESS@))+2118240).toBitVec+length.toBitVec)
+    (secondSeparate : ∀ address, owned address → address≠((Int64.ofNat (bias+@TEXT_ADDRESS@))+2118240).toBitVec+(length+1).toBitVec)
+    (countSeparate : ∀ address, owned address → ∀ index, index<8 →
+      address≠((Int64.ofNat (bias+@TEXT_ADDRESS@))+2118208).toBitVec+BitVec.ofNat 64 index)
+    (room : length.toNat≤65534)
+    (indexRegister : data.regs.rdx=length) (countRegister : data.regs.rcx=length+1)
+    (bufferRegister : data.regs.r10=UInt64.ofBitVec ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2118240).toBitVec)
+    (readable : Mem.loadInt data.dmem data.regs.r8.toBitVec 1=some (byte.toNat : Int))
+    (firstSlot : Mem.loadInt data.dmem (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2118240).toBitVec+length.toBitVec) 1=some oldFirst)
+    (secondSlot : Mem.loadInt data.dmem (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2118240).toBitVec+(length+1).toBitVec) 1=some oldSecond)
+    (countSlot : Mem.loadInt data.dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2118208).toBitVec 8=some oldCount)
+    (size : pending.size=length.toNat)
+    (pendingAt : BytesAt data.dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2118240).toBitVec pending.toList)
+ :
+    ∀ steps, safePrefix textMachine
+      (fun final => final.cpu.pc=(Int64.ofNat (bias+@TEXT_ADDRESS@))+258 ∧
+        TextLatinByteResult owned data (Int64.ofNat (bias+@TEXT_ADDRESS@)) length pending byte final.cpu.data ∧ final.world=⟨initial,none⟩)
+      steps ⟨⟨data,(Int64.ofNat (bias+@TEXT_ADDRESS@))+239⟩,⟨initial,none⟩⟩ := by
+  have loaded := symbol_prefix_loaded image @TEXT_INDEXES@
+    @TEXT_PLACEMENT@ bias 447
+    data.dmem text_placement text (by decide)
+  have code : BytesAt data.dmem (Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec readerPutTextBytes := by
+    simpa only [Int64.toBitVec_ofNat',text_code] using loaded
+  exact text_latin_byte_safe owned data (Int64.ofNat (bias+@TEXT_ADDRESS@)) length pending byte initial
+    oldFirst oldSecond oldCount code codeOwned sourceOwned firstSeparate secondSeparate countSeparate room
+    indexRegister countRegister bufferRegister readable firstSlot secondSlot countSlot size pendingAt
+
+theorem text_latin_byte_witness_loaded (owned : BitVec 64 → Prop) (data : MachineData) (bias : Nat)
+    (length : UInt64) (pending : ByteArray) (byte : UInt8) (initial : OutputWorld) (oldFirst oldSecond oldCount : Int)
+    (text : TextLoaded image @TEXT_SEGMENT@ bias data.dmem)
+    (codeOwned : ∀ index, index<readerPutTextBytes.length → owned ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (sourceOwned : owned data.regs.r8.toBitVec)
+    (firstSeparate : ∀ address, owned address → address≠((Int64.ofNat (bias+@TEXT_ADDRESS@))+2118240).toBitVec+length.toBitVec)
+    (secondSeparate : ∀ address, owned address → address≠((Int64.ofNat (bias+@TEXT_ADDRESS@))+2118240).toBitVec+(length+1).toBitVec)
+    (countSeparate : ∀ address, owned address → ∀ index, index<8 →
+      address≠((Int64.ofNat (bias+@TEXT_ADDRESS@))+2118208).toBitVec+BitVec.ofNat 64 index)
+    (room : length.toNat≤65534)
+    (indexRegister : data.regs.rdx=length) (countRegister : data.regs.rcx=length+1)
+    (bufferRegister : data.regs.r10=UInt64.ofBitVec ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2118240).toBitVec)
+    (readable : Mem.loadInt data.dmem data.regs.r8.toBitVec 1=some (byte.toNat : Int))
+    (firstSlot : Mem.loadInt data.dmem (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2118240).toBitVec+length.toBitVec) 1=some oldFirst)
+    (secondSlot : Mem.loadInt data.dmem (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2118240).toBitVec+(length+1).toBitVec) 1=some oldSecond)
+    (countSlot : Mem.loadInt data.dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2118208).toBitVec 8=some oldCount)
+    (size : pending.size=length.toNat)
+    (pendingAt : BytesAt data.dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2118240).toBitVec pending.toList)
+ :
+    ∃ final : WorldState ProcessWorld, final.cpu.pc=(Int64.ofNat (bias+@TEXT_ADDRESS@))+258 ∧
+      TextLatinByteResult owned data (Int64.ofNat (bias+@TEXT_ADDRESS@)) length pending byte final.cpu.data ∧ final.world=⟨initial,none⟩ := by
+  have loaded := symbol_prefix_loaded image @TEXT_INDEXES@
+    @TEXT_PLACEMENT@ bias 447
+    data.dmem text_placement text (by decide)
+  have code : BytesAt data.dmem (Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec readerPutTextBytes := by
+    simpa only [Int64.toBitVec_ofNat',text_code] using loaded
+  exact text_latin_byte_witness owned data (Int64.ofNat (bias+@TEXT_ADDRESS@)) length pending byte initial
+    oldFirst oldSecond oldCount code codeOwned sourceOwned firstSeparate secondSeparate countSeparate room
+    indexRegister countRegister bufferRegister readable firstSlot secondSlot countSlot size pendingAt
+
+"""
+    for placeholder, value in replacements.items():
+        source = source.replace(placeholder, value)
+    if '@TEXT_' in source or '@HELPERS@' in source:
+        raise ValueError('incomplete put_text certificate substitution')
+    return source.splitlines()
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("elf", type=Path)
@@ -2682,7 +2989,7 @@ def main():
     image = args.elf.resolve()
     data = image.read_bytes()
     symbols = [symbol for symbol, _, _ in SYMBOLS.values()] + [
-        "memcpy", "memset", "rows", "need_count", "parse_u64.part.0", "line_of", "flush_out", "put_ch", "put_str", "put_u64", "span_of.part.0", "die3", "die", "damaged", "put_slice.isra.0"]
+        "memcpy", "memset", "rows", "need_count", "parse_u64.part.0", "line_of", "flush_out", "put_ch", "put_str", "put_u64", "span_of.part.0", "die3", "die", "damaged", "put_slice.isra.0", "put_text"]
     hints, program_count = search_hints(data, symbols)
     lines = [
         "import MochiMread", "import MochiMmap.ElfText", "import MochiMmap.Safety", "",
@@ -2718,6 +3025,7 @@ def main():
     lines += slice_advice_certificate_lines(hints)
     lines += slice_maintained_positive_certificate_lines(hints)
     lines += slice_chunks_original_certificate_lines(hints)
+    lines += text_certificate_lines(hints)
     lines += ["end Mochi.Machine.Mread.Artifact", ""]
     lines += ["#print axioms Mochi.Machine.Mread.Artifact." + name for name in REPORTS]
     args.output.write_text("\n".join(lines) + "\n")

@@ -64,24 +64,25 @@ COMMANDS = [
 # command asked of the daemon with --remote is 12.7 s cold and 6.8 s warm.
 DECLARED = {
     "tools/site/mochid/mochi-statement-check": [
-        ("workspace new", "copy", "COLD EVERY RUN: snapshot() leaves no .mochi/footprint, so the "
-                                  "client builds every table from scratch. Over ten minutes on a "
-                                  "1,175-landing store. Ask the daemon instead (--remote $PORT): "
-                                  "12.7 s cold, 6.8 s warm, measured."),
+        ("workspace new", "remote", "asked of the project's own daemon by mochi-project-env's "
+                                    "headws(): 6-8 s, against over ten minutes when it snapshotted "
+                                    "the store and checked out locally with no footprint"),
     ],
     "tools/site/mochid/mochi-build-cache-fill": [
-        ("workspace new", "copy", "COLD EVERY RUN: same as mochi-statement-check, same fix"),
+        ("workspace new", "remote", "headws(), same as mochi-statement-check"),
     ],
     "tools/site/mochid/mochi-lean-versions": [
-        ("workspace new", "copy", "COLD EVERY RUN: same as mochi-statement-check, same fix"),
+        ("workspace new", "remote", "headws() for the head checkout, and its own --remote $URL "
+                                    "for the board workspace it lands from"),
     ],
     "tools/site/mochid/deploy-from-mochi.sh": [
         ("workspace new", "clone", "a throwaway clone at deploy time, taken over the read "
                                    "endpoint; once per deploy, not per landing"),
     ],
     "tools/site/mochid/mochi-github-sync": [
-        ("log", "copy", "a read in a snapshot copy: builds the mapped tables cold too, but a "
-                        "read is 11.7 s / 503 MB on the 1,175-landing clone"),
+        ("log", "copy", "a read in a snapshot copy, which needs the store files; it builds the "
+                        "mapped tables cold, but a read is 11.7 s / 503 MB on the "
+                        "1,175-landing clone"),
     ],
 }
 
@@ -91,7 +92,19 @@ DECLARED = {
 # serialisation guard, whether or not it would otherwise write.
 LOCKING = {"workspace new", "land", "resolve", "refresh", "snapshot"}
 
+# Commands that take the store lock, so they cannot run on a "live" store at all:
+# mochid holds it for its whole life and Main.lean refuses rather than race it
+# (`busyWrite`). `workspace new` takes it unconditionally as of the workspace-ID
+# serialisation guard, whether or not it would otherwise write.
+LOCKING = {"workspace new", "land", "resolve", "refresh", "snapshot"}
+
 MOCHI = re.compile(r"(?:\$M|\$MOCHI|\$BIN/mochi|\bmochi)\b([^\n|;&]*)")
+
+# mochi-project-env's headws DIR WS is a `workspace new NAME --base head` asked of
+# the project's own daemon. A script that calls it is still running that command,
+# so count it as one -- otherwise moving a script onto the helper would take it out
+# of this list, which is the opposite of what the list is for.
+HEADWS = re.compile(r"(?:^|[\s(])headws\s+")
 
 
 def scan(root):
@@ -110,6 +123,9 @@ def scan(root):
             for n, line in enumerate(lines, 1):
                 s = line.strip()
                 if s.startswith("#"):
+                    continue
+                if HEADWS.search(line) and "headws()" not in line:
+                    found.append((rel, n, "workspace new"))
                     continue
                 for m in MOCHI.finditer(line):
                     rest = m.group(1)
@@ -145,9 +161,13 @@ def main(argv):
                 bad.append(f"{rel}: `mochi {cmd}` is declared against a LIVE store, but it takes "
                            f"the store lock and mochid holds that for its whole life, so it is "
                            f"refused outright -- ask the daemon with --remote instead")
-            if state == "copy":
+            if state == "copy" and cmd in LOCKING:
+                bad.append(f"{rel}: `mochi {cmd}` runs in a snapshot COPY, which has no "
+                           f".mochi/footprint, so it builds every mapped table from scratch on "
+                           f"every run -- ask the daemon with headws() instead")
+            elif state == "copy":
                 cold.append(f"{rel}: `mochi {cmd}` runs in a snapshot COPY, which has no "
-                            f".mochi/footprint, so it builds every table from scratch each run")
+                            f".mochi/footprint, so it builds the mapped tables cold each run")
         for cmd in sorted(seen[rel]):
             if cmd not in declared:
                 bad.append(f"{rel}: runs a local `mochi {cmd}` that is not declared here")

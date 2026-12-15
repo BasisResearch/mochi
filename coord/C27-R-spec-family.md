@@ -338,3 +338,106 @@ the store side and the planner is obliged to fill it, rather than `claimOf` bein
 written to match whatever the planner emits. That is a design commitment about which
 direction the JSON is derived in, and it is the difference between this family
 catching the next bug and restating the current behaviour.
+
+---
+
+## C3 as landed (itemsc, 1474): `refresh_keeps_edits`
+
+Stated at `refreshActs`, in `Impl/Agent/CliProof.lean`:
+
+```lean
+theorem refresh_keeps_edits (inp : Input) (j : Bool) (ws : String) (o l : Bytes) (st : FState)
+    (n h : ChangeId) (p : List String) (bytes : Bytes)
+    (hb : Base.parse inp.base = some (.change n)) (hone : st.frontier = [h])
+    (hp : inp.files.lookup p = some bytes) (hm : p.contains ".mochi" = false)
+    (hedit : (fileAt (st.changeView n) p).map joinLines ≠ some bytes)
+    (hinj : ∀ q, underDir (wsDir ws) q = underDir (wsDir ws) p → q = p)
+    (hbase : underDir (wsDir ws) p ≠ baseFile (wsDir ws))
+    (hgone : ∀ st2 : FState, (dropView (viewFilesAny st2 st2.headView) inp.files
+        (fun q => (fileAt (st.changeView n) q).map joinLines)
+        (recreated ((st.changeView n).get treePath).treeOps.toList
+          ((st2.headView).get treePath).treeOps.toList)).lookup p = none) :
+    (underDir (wsDir ws) p ∉ rmtreesOf (refreshActs inp j ws o l st) ∧
+        ∀ b', Action.write (underDir (wsDir ws) p) b' ∈ refreshActs inp j ws o l st →
+          (p, b') ∈ inp.files)
+      ∨ mkWorkspace (inp.files.filter fun x => !x.1.contains ".mochi")
+          = viewFilesAny st (st.changeView n)
+```
+
+**Three deliberate differences from the form posted above, each because the posted one is
+false or unprovable as written.**
+
+1. **Not "there exists a write of those bytes".** A refresh emits NO action for a file it
+   does not change (`syncActs` skips a path whose bytes the view already holds), so an
+   existential over writes fails for every unchanged file -- that is, for most of the
+   workspace. What is true, and is what the lost-byte family was about, is that nothing
+   REMOVES the file and nothing WRITES OVER it with bytes that are not the workspace's own.
+   Same guarantee, stated in the vocabulary the actions actually use (the shape
+   `refresh_removes_only_base` and `syncActs_write_source` already use).
+
+2. **The merge route is excepted, not covered.** A workspace that edits line 1 while `main`
+   edits line 5 exits 0 and the merge, holding both lines, is written over the file --
+   measured, not assumed. So no honest statement at this layer says "the workspace's bytes
+   survive at every path": at a path `main` edited under the SAME key, the landing's merge is
+   what lands there, which is C2's (`land_lands_edits_core`) subject. The discriminator
+   between the two families is the KEY, not the content: all six of `tools/fuzz`'s routes
+   change the key at the path, while `main`'s content there may be new, identical, binary or
+   absent.
+
+3. **`hinj` and `hbase` are honest side conditions, not hidden assumptions.** The `Action`
+   vocabulary names files by STRING (`underDir dir p`), so without injectivity at this path a
+   write at a different path with the same rendering could not be told apart, and the
+   workspace's own `.mochi/base` marker could not be told from a user file. Both hold of
+   every path a directory walk produces. The alternative is to quantify over removals and
+   writes and produce a path witness, which is what the earlier theorems do; the explicit
+   hypothesis reads better at the command level and there is no `pathStr` injectivity lemma
+   in the tree to lean on (worth writing one day -- `splitPath (pathStr p) = p` for paths
+   whose components contain no `/`).
+
+**All six routes are covered, not assumed.** `hgone` is discharged, not hypothesised:
+`dropView_lookup_none_of_mem` gives it for the five re-keying routes (re-created with new
+bytes, with the same bytes, as a binary; renamed away and back; renamed in case only; turned
+into a directory and back -- each one `recreated` reports, and `dropView` drops it the moment
+the workspace holds bytes of its own there), and `dropView_lookup_none` gives it for the
+removal route, where the path is not in the new base at all so the view never had it. The
+mechanism half is `syncActs_keeps_edit` and `syncActs_keeps_edit_rest`.
+
+**What is left**, and it is a real gap rather than a wording one: the bridge from "`main`
+re-keyed the path" to "the simulated landing's view re-keyed it" -- `refreshActs` builds the
+view from a throwaway `landStore`, and `hgone` names that state (`∀ st2`) rather than
+deriving it from `st`. Closing it means a `snapshot`-level fact (`kept`/`toMake` carry the
+key), which is C2 territory. Flagged rather than assumed away.
+
+Gate on the landing: `statements_changed []`, `spec_defs_changed []`, `ok true`,
+`meaning_exact true`.
+
+### C3's other half: the side file (itemsc)
+
+`refresh_keeps_edits` is the planner's half. The guarantee the lead states -- *every edit is
+either kept at its path or in a side file* -- needs the client's half too, and it lives in
+`Mochi/Remote/ResolveSides.lean`: `add`/`addL` PREPENDS `extras` to a refresh's reply, which
+writes the workspace's own bytes to `.mochi/conflicts/<name>.workspace-N` for every conflicted
+file, before anything can overwrite the working file. `Mochi/Remote/RefreshKeeps.lean` is the
+join:
+
+- `extrasL_keeps_edit` -- a conflicted file the workspace holds bytes at is written to
+  `ownPath n p`, the side copy.
+- `extrasL_write_mochi`, `extrasL_noRm` -- the recovery copies never stand in for the working
+  file: every path they write is under `.mochi/conflicts`, and they remove nothing. With
+  `hinj` this is what lets the planner half lift unchanged through the prepended actions.
+- `refresh_keeps_edit_or_side` -- the three-way statement at the command: the bytes are in the
+  side file, or nothing removes the file and nothing writes over it but bytes the workspace
+  itself holds there, or the workspace has no edits at all.
+- `addL_refresh_reply` -- the list the theorem is stated on is the reply the client really
+  runs (and `addL_eq`/`extrasL_eq` carry it to the byte-array client).
+
+**Measured, because the disjunction is only worth what the binary does** (`tools/refresh_sides_test.sh`):
+with `g.txt` conflicted on main, a workspace holding an unlanded edit there is REFUSED (exit
+3) and its file is untouched -- no recovery data is written because there is nothing to
+recover from; and a workspace whose conflicted file the sync does replace exits 0 with
+`g.txt.workspace-3` holding exactly the bytes it had, the reply printing the recovery line
+BEFORE the landing line, which is `prependReply` doing what its comment claims.
+
+So the routes are covered as: refused (A, `refresh_refusal_no_effect`) | kept at the path
+(the six churn routes, `refresh_keeps_edits`) | in a side file (`extrasL_keeps_edit`) |
+merged at the path, which is C2's.

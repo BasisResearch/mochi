@@ -1,6 +1,7 @@
 # Sourced by the per-project box scripts (mochid-project, mochi-after-land, mochi-github-sync):
 # project NAME's fields from the registry /etc/mochid/projects (checked by `mochid projects`),
-# and snapshot(), a copy of its store that needs no lock (docs/mochid.md, "Projects").
+# snapshot(), a copy of its store that needs no lock (docs/mochid.md, "Projects"), and
+# headws(), a checkout of main's head asked of the project's own daemon.
 BIN=${MOCHI_BIN_DIR:-/srv/mochid/bin}; REG=${MOCHI_PROJECTS:-/etc/mochid/projects}
 project() { # project NAME: sets NAME PORT STORE MIRROR REPO BRANCH, or fails
   line=$($BIN/mochid projects list "$REG" | awk -v n="$1" '$1 == n') || return 1
@@ -19,4 +20,32 @@ snapshot() {
   cp "$STORE/.mochi-flags" "$1/.mochi-flags" 2>/dev/null || true
   cp "$STORE/.mochi/log" "$1/.mochi/log"; cp "$STORE/.mochi/objects" "$1/.mochi/objects"
   cp "$STORE/.mochi/events.jsonl" "$1/.mochi/" 2>/dev/null || true
+}
+
+# headws DIR WS: main's head checked out at DIR/ws/WS, asked of this project's own
+# daemon over the loopback port. Use this, not "snapshot DIR" plus a local
+# `mochi workspace new`, for anything that only wants the files of head.
+#
+# snapshot() copies the store's two append-only files and NOT .mochi/footprint, so
+# a local checkout in the copy builds every mapped table from scratch: measured on
+# a 1,175-landing store it was still going after ten minutes. A local checkout in
+# the live store is refused outright, because mochid holds the store lock for its
+# whole life and `workspace new` takes it to serialise the workspace-ID registry
+# sample with the checkout's event append. The daemon has the tables in memory and
+# answers from them: 12.7 s on the first call and 6.8 s after, measured on the same
+# store, against the same daemon.
+#
+# The token is the one the daemon was started with (mochid-project passes
+# $TOKENS/$NAME; mochid.service passes $TOKEN), so a landing it has to make -- a
+# `--base head` on a main with several heads merges first -- is authorised.
+headws() { # headws DIR WS
+  # read the token from the environment's own paths, not from variables a sourcing
+  # script might have for something else, and say nothing if neither is readable:
+  # a checkout that needs no landing is served without one.
+  _tok=${MOCHI_TOKENS_DIR:-/etc/mochid/tokens}/$NAME
+  [ -r "$_tok" ] || _tok=${MOCHI_TOKEN_FILE:-/etc/mochid/token}
+  if [ -r "$_tok" ]; then _tv=$(cat "$_tok"); else _tv=; fi
+  ( cd "$1" || exit 1
+    MOCHI_TOKEN=$_tv "$BIN/mochi" workspace new "$2" --base head \
+      --remote "http://127.0.0.1:$PORT" )
 }

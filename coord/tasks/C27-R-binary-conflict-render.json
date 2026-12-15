@@ -1,0 +1,10 @@
+[
+ {
+  "id": "C27-R-binary-conflict-render",
+  "state": "decide",
+  "owner": "lead",
+  "title": "Old conflict hunk renderer panics on invalid UTF-8 file contents",
+  "detail": "2026-12-15 codex-s4p2: deliberate binary fixture [0,255,10,13,0] in full refresh differential emits PANIC String.fromUTF8! from Report.render -> reportHunksV on both reference and candidate. Native process still exits0 and51840completeplans compare with0mismatches; no claim of byte loss. Existing source/before path confirmed by native stack symbols. Default: retain original renderer in refresh-performance equality patch; isolate binary checkout/sync/drop/keep differential from text conflict-hunk tests, archive noisy malformed-render trace, and have tests/lead own a separate binary-report contract fix. No renderer or Spec change in this task.",
+  "ord": 27205
+ }
+]

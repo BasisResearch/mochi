@@ -1,0 +1,414 @@
+{
+  "base": 1481,
+  "landings": 1447,
+  "input_objects_bytes": 154410522,
+  "comparison": "same-base; stamp optimization held constant; only saved-row basis call/import differs",
+  "mismatches": 0,
+  "literal_equal_files": [
+    "store/.mochi/objects",
+    "store/.mochi/log",
+    "store/.mochi/footprint/flat-parent",
+    "store/.mochi/footprint/flat-parent-stamp-v2",
+    "new.out",
+    "new.err",
+    "land.out",
+    "land.err",
+    "files.body",
+    "README.md.body"
+  ],
+  "runs": [
+    {
+      "mode": "old",
+      "boot_s": 10.998871814925224,
+      "boot_memory": {
+        "VmHWM": 764744,
+        "VmRSS": 392596
+      },
+      "requests": [
+        {
+          "label": "new",
+          "wall_s": 10.193593619856983,
+          "exit": 0,
+          "parent": {
+            "VmHWM": 2851496,
+            "VmRSS": 1620900
+          }
+        },
+        {
+          "label": "land",
+          "wall_s": 33.88330553425476,
+          "exit": 0,
+          "parent": {
+            "VmHWM": 2851496,
+            "VmRSS": 575136
+          }
+        }
+      ],
+      "answers": [
+        {
+          "target": "/api/forge/files",
+          "status": 200,
+          "headers": [
+            [
+              "Content-Type",
+              "application/json"
+            ],
+            [
+              "Content-Length",
+              "282653"
+            ],
+            [
+              "Cache-Control",
+              "no-store"
+            ],
+            [
+              "Connection",
+              "close"
+            ]
+          ],
+          "sha256": "7edfd92f499407436ddeafc8331e38f1ebb352382683f2af1d505718aae5017c"
+        },
+        {
+          "target": "/api/forge/raw/README.md",
+          "status": 200,
+          "headers": [
+            [
+              "Content-Type",
+              "application/json"
+            ],
+            [
+              "Content-Length",
+              "30015"
+            ],
+            [
+              "Cache-Control",
+              "no-store"
+            ],
+            [
+              "Connection",
+              "close"
+            ]
+          ],
+          "sha256": "3c9ba5b0ccc4c5fd016067886d9f39954c4084961399f08a16714175ef6459b1"
+        }
+      ],
+      "final_memory": {
+        "VmHWM": 2851496,
+        "VmRSS": 526200
+      },
+      "store_hashes": {
+        "objects": "4ae93d27b547aed5c6131033c7dd04177076d358d8dbaa750026ebbc60219361",
+        "log": "10c8d1f980b1eaf00d9a38628b192accd1e23756b29bd83a1f74ad02c5e2987d"
+      },
+      "table_hashes": {
+        "flat-parent": "1c48d91abae227830a56d5d9adb2c4c8902d3ad250f54ce0374de31e16ad7d8d",
+        "flat-parent-stamp-v2": "1c4e7ef05da5919589f4ae1bdae15199c705a57a25d262260b7aed1daee41210"
+      }
+    },
+    {
+      "mode": "new",
+      "boot_s": 13.684973073657602,
+      "boot_memory": {
+        "VmHWM": 764420,
+        "VmRSS": 544564
+      },
+      "requests": [
+        {
+          "label": "new",
+          "wall_s": 6.647352477069944,
+          "exit": 0,
+          "parent": {
+            "VmHWM": 764420,
+            "VmRSS": 581140
+          }
+        },
+        {
+          "label": "land",
+          "wall_s": 33.561991156078875,
+          "exit": 0,
+          "parent": {
+            "VmHWM": 764420,
+            "VmRSS": 556820
+          }
+        }
+      ],
+      "answers": [
+        {
+          "target": "/api/forge/files",
+          "status": 200,
+          "headers": [
+            [
+              "Content-Type",
+              "application/json"
+            ],
+            [
+              "Content-Length",
+              "282653"
+            ],
+            [
+              "Cache-Control",
+              "no-store"
+            ],
+            [
+              "Connection",
+              "close"
+            ]
+          ],
+          "sha256": "7edfd92f499407436ddeafc8331e38f1ebb352382683f2af1d505718aae5017c"
+        },
+        {
+          "target": "/api/forge/raw/README.md",
+          "status": 200,
+          "headers": [
+            [
+              "Content-Type",
+              "application/json"
+            ],
+            [
+              "Content-Length",
+              "30015"
+            ],
+            [
+              "Cache-Control",
+              "no-store"
+            ],
+            [
+              "Connection",
+              "close"
+            ]
+          ],
+          "sha256": "3c9ba5b0ccc4c5fd016067886d9f39954c4084961399f08a16714175ef6459b1"
+        }
+      ],
+      "final_memory": {
+        "VmHWM": 764420,
+        "VmRSS": 505872
+      },
+      "store_hashes": {
+        "objects": "4ae93d27b547aed5c6131033c7dd04177076d358d8dbaa750026ebbc60219361",
+        "log": "10c8d1f980b1eaf00d9a38628b192accd1e23756b29bd83a1f74ad02c5e2987d"
+      },
+      "table_hashes": {
+        "flat-parent": "1c48d91abae227830a56d5d9adb2c4c8902d3ad250f54ce0374de31e16ad7d8d",
+        "flat-parent-stamp-v2": "1c4e7ef05da5919589f4ae1bdae15199c705a57a25d262260b7aed1daee41210"
+      }
+    }
+  ],
+  "binaries": {
+    "control": {
+      "path": "/tmp/parent-holders-p5-basis-integration/mochid-stamp",
+      "sha256": "d88a582b0e7d98f93110e3c9dc2c0e99e538323652bb5ef13087d4ef1ab687e2"
+    },
+    "candidate": {
+      "path": "/tmp/parent-holders-p5-basis-integration/mochid-basis",
+      "sha256": "5e12d46c942affedb8d41b3175c8d0a353955c54626dd47bf3ab83f6c6bd0a4f"
+    },
+    "client": {
+      "path": "/tmp/parent-holders-p5-basis-integration/mochi-1481",
+      "sha256": "30b364908e2c09ca725666c413d9f6fc3d535be01fee178a2c9cd80153940cff"
+    }
+  },
+  "reverse_order_runs": [
+    {
+      "mode": "new",
+      "boot_s": 11.667147892061621,
+      "boot_memory": {
+        "VmHWM": 727276,
+        "VmRSS": 727276
+      },
+      "requests": [
+        {
+          "label": "new",
+          "wall_s": 6.685714569874108,
+          "exit": 0,
+          "parent": {
+            "VmHWM": 758984,
+            "VmRSS": 583000
+          }
+        },
+        {
+          "label": "land",
+          "wall_s": 33.630966815166175,
+          "exit": 0,
+          "parent": {
+            "VmHWM": 758984,
+            "VmRSS": 553088
+          }
+        }
+      ],
+      "answers": [
+        {
+          "target": "/api/forge/files",
+          "status": 200,
+          "headers": [
+            [
+              "Content-Type",
+              "application/json"
+            ],
+            [
+              "Content-Length",
+              "282653"
+            ],
+            [
+              "Cache-Control",
+              "no-store"
+            ],
+            [
+              "Connection",
+              "close"
+            ]
+          ],
+          "sha256": "7edfd92f499407436ddeafc8331e38f1ebb352382683f2af1d505718aae5017c"
+        },
+        {
+          "target": "/api/forge/raw/README.md",
+          "status": 200,
+          "headers": [
+            [
+              "Content-Type",
+              "application/json"
+            ],
+            [
+              "Content-Length",
+              "30015"
+            ],
+            [
+              "Cache-Control",
+              "no-store"
+            ],
+            [
+              "Connection",
+              "close"
+            ]
+          ],
+          "sha256": "3c9ba5b0ccc4c5fd016067886d9f39954c4084961399f08a16714175ef6459b1"
+        }
+      ],
+      "final_memory": {
+        "VmHWM": 758984,
+        "VmRSS": 505528
+      },
+      "store_hashes": {
+        "objects": "4ae93d27b547aed5c6131033c7dd04177076d358d8dbaa750026ebbc60219361",
+        "log": "10c8d1f980b1eaf00d9a38628b192accd1e23756b29bd83a1f74ad02c5e2987d"
+      },
+      "table_hashes": {
+        "flat-parent": "1c48d91abae227830a56d5d9adb2c4c8902d3ad250f54ce0374de31e16ad7d8d",
+        "flat-parent-stamp-v2": "1c4e7ef05da5919589f4ae1bdae15199c705a57a25d262260b7aed1daee41210"
+      }
+    },
+    {
+      "mode": "old",
+      "boot_s": 12.962836449034512,
+      "boot_memory": {
+        "VmHWM": 725576,
+        "VmRSS": 725576
+      },
+      "requests": [
+        {
+          "label": "new",
+          "wall_s": 10.852677782066166,
+          "exit": 0,
+          "parent": {
+            "VmHWM": 2853184,
+            "VmRSS": 1630180
+          }
+        },
+        {
+          "label": "land",
+          "wall_s": 32.82745893159881,
+          "exit": 0,
+          "parent": {
+            "VmHWM": 2853184,
+            "VmRSS": 565468
+          }
+        }
+      ],
+      "answers": [
+        {
+          "target": "/api/forge/files",
+          "status": 200,
+          "headers": [
+            [
+              "Content-Type",
+              "application/json"
+            ],
+            [
+              "Content-Length",
+              "282653"
+            ],
+            [
+              "Cache-Control",
+              "no-store"
+            ],
+            [
+              "Connection",
+              "close"
+            ]
+          ],
+          "sha256": "7edfd92f499407436ddeafc8331e38f1ebb352382683f2af1d505718aae5017c"
+        },
+        {
+          "target": "/api/forge/raw/README.md",
+          "status": 200,
+          "headers": [
+            [
+              "Content-Type",
+              "application/json"
+            ],
+            [
+              "Content-Length",
+              "30015"
+            ],
+            [
+              "Cache-Control",
+              "no-store"
+            ],
+            [
+              "Connection",
+              "close"
+            ]
+          ],
+          "sha256": "3c9ba5b0ccc4c5fd016067886d9f39954c4084961399f08a16714175ef6459b1"
+        }
+      ],
+      "final_memory": {
+        "VmHWM": 2853184,
+        "VmRSS": 522784
+      },
+      "store_hashes": {
+        "objects": "4ae93d27b547aed5c6131033c7dd04177076d358d8dbaa750026ebbc60219361",
+        "log": "10c8d1f980b1eaf00d9a38628b192accd1e23756b29bd83a1f74ad02c5e2987d"
+      },
+      "table_hashes": {
+        "flat-parent": "1c48d91abae227830a56d5d9adb2c4c8902d3ad250f54ce0374de31e16ad7d8d",
+        "flat-parent-stamp-v2": "1c4e7ef05da5919589f4ae1bdae15199c705a57a25d262260b7aed1daee41210"
+      }
+    }
+  ],
+  "all_four_peak_kib": {
+    "old": 2853184,
+    "new": 764420
+  },
+  "source_landing": 1491,
+  "source_flag_closed_by": 1497,
+  "validation_base": 1494,
+  "integration": "Tested one-call patch only; P3 owns actual Mochid.lean integration and full Cove U.",
+  "gates": {
+    "protected_theorems": 10023,
+    "spec_definitions": 173,
+    "statements_unchanged": true,
+    "meaning_exact": true,
+    "new_equalities": 8,
+    "axioms": "standard only",
+    "no_sorry_text": 0,
+    "basis_native_cases": 129,
+    "basis_mismatches": 0,
+    "flat_native_cases": 54,
+    "runtime_suites": 11,
+    "publication_cases": 8,
+    "fuzz_pass": 7,
+    "fuzz_documented_expected": 1,
+    "fuzz_unexpected": 0
+  }
+}

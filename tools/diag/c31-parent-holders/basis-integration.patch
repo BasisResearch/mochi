@@ -1,0 +1,19 @@
+--- a/spec/Mochid.lean
++++ b/spec/Mochid.lean
+@@ -48,6 +48,7 @@
+ import Mochi.Foot.PackedColumns
+ import Mochi.Foot.RunColumns
+ import Mochi.Foot.FlatBootKeys
++import Mochi.Foot.BasisSaved
+ import Mochi.Foot.FlatParent
+ import Mochi.Foot.LandTable
+ import Mochi.Foot.UntouchedPlan
+@@ -3002,7 +3003,7 @@
+   if let some (_, fs) := (← f.bases.get).find? (·.1 == n) then return some fs
+   let .ok D := S.rd | return none
+   unless D.reads.main.contains n do return none
+-  let some fs := Mochi.Foot.basisTab f.flat D.reads n | return none
++  let some fs := Mochi.Foot.basisSaved (← f.saved.get) f.flat D.reads n | return none
+   let size (w : Mochi.Impl.Fast.WorkspaceB) : Nat := w.foldl (fun z (p,b) =>
+     z + b.size + p.foldl (fun z s => z + s.utf8ByteSize + 32) 64) 0
+   -- Keep the current basis and one predecessor, sharing unchanged bytes.

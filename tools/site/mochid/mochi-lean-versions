@@ -14,7 +14,7 @@
 # Only Mochi's own store has the board (coord/tasks.json); for other projects the verdict is
 # only logged. Logs of the last run stay in /var/lib/mochi/lean-versions/last.
 set -u
-. /srv/mochid/bin/mochi-project-env
+. "${MOCHI_BIN_DIR:-/srv/mochid/bin}/mochi-project-env"
 project "${1:-mochi}" || exit 1
 WWW=${MOCHI_WWW:-/var/www/mochi}
 W=${MOCHI_LV_STATE:-/var/lib/mochi/lean-versions}
@@ -24,9 +24,8 @@ URL=${MOCHI_URL:-https://mochi.kirancodes.me}
 mkdir -p "$W" "$WWW/lean-versions"
 exec 9>>"$W/lock"; flock -n 9 || { echo "mochi-lean-versions: already running"; exit 0; }
 S=$(mktemp -d "$W/run.XXXXXX"); trap 'rm -rf "$S"' EXIT
-snapshot "$S"
 n=lv-$(date +%s)
-(cd "$S" && $BIN/mochi workspace new "$n" --base head >/dev/null 2>&1) || { echo "mochi-lean-versions: no checkout of head" >&2; exit 1; }
+headws "$S" "$n" >/dev/null 2>&1 || { echo "mochi-lean-versions: no checkout of head" >&2; exit 1; }
 WS=$S/ws/$n
 at=$(cat "$WS/.mochi/base")
 pin=$(cat "$WS/spec/lean-toolchain")

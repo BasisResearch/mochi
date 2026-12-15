@@ -1,0 +1,10 @@
+[
+ {
+  "id": "C27-R-cove-refresh-memory",
+  "state": "done",
+  "owner": "codex-s4p2",
+  "title": "Cove refresh below five seconds without whole-checkout byte lists",
+  "detail": "2026-12-15 codex-s4p2, publication base1492 (whole backups and recursive diffs on both refreshes; all own edits preserved). Delivered ordinary loaded Cove refresh below5s: samehead1481 full-client median13.095->4.827s, all candidate samples4.827/4.726/4.875s. Maximum simultaneous sampled daemon-groupPSS3.488->1.748GiB; client97.93MiB. InputB.toInput added992MiB and full byte-list checkout943MiB; both whole-repo copies removed. Array checkout private increment15.6MiB. Request-local Cache record shares head conflict-presence scan; generatedC verifies one thunk allocation in prepare and none in get (record prevents arity expansion from rebuilding it per lookup). Complete planner equality mkOfResolveCT_eq_refreshCheckoutB and planRefreshCheckoutB_eq unconditional; internal cache equality supplied by prepare_eq. Eight standard-axiom lemmas, no new caller assumptions/axioms/TCB entry. 10023 old statements and173Specdefs unchanged, meaning_exacttrue on fresh1492control; no_sorry_text0; native/default buildsPASS;62908native cases/1032accepted/0mismatches;4ordinary+4hot integrationsPASS on byte-identical measured/publication binaries. Final standardregression7pass/1knownexpectedC27-R-textgate-scope/0unexpected. All7commands output-identical, canonicalobjects/logidentical,7799clientfilesidentical except14privateURL/status-cache differences. Isolated captured-RPC ABBA10.131->4.712s, all replybytesidentical. PeakPSS100ms sampled lowerbound, not summed forkRSS. Pool1,3222MiBcap; no productionCove writes. P3mappedparent,P6tables,ItemsC,pool and admission untouched; rare dirty/multihead/nonhot fallbacks retained. Remaining loaded state staysP3scope, no under1GiBclaim. Separate pre-existing binary conflict-render panic recordedC27-R-binary-conflict-render. Removed2.48GiB own obsolete replay data; final controls/evidence retained. Reportcoord/C27-R-cove-refresh-memory.md. Ready for normal landing after final gate.",
+  "ord": 27203
+ }
+]

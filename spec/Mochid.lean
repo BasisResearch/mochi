@@ -93,6 +93,10 @@ import Mochi.Shell.Store
 import Mochi.Shell.WsNewGuard
 import Mochi.Shell.FootRead
 import Mochi.Shell.FlatBoot
+import Mochi.Shell.FlatBootStamp
+import Mochi.Foot.FlatBootPacket
+import Mochi.Foot.SavedBasis
+import Mochi.Foot.AfterLookup
 import Std.Time
 import Std.Async.TCP
 import Std.Async.Timer
@@ -105,6 +109,8 @@ import Mochi.Remote.Flat
 import Mochi.Remote.FlatReads
 import Mochi.Remote.Bix
 import Mochi.Remote.PlanChild
+import Mochi.Remote.DaemonReplyB
+import Mochi.Remote.PlanReplyBWire
 import Mochi.Remote.SearchFl
 import Mochi.Remote.SearchOwn
 import Mochi.Remote.SearchG
@@ -824,6 +830,29 @@ def planIn (d : Daemon) (f : Unit → Plan) : IO (Option (Except String Plan)) :
   match st with
   | 0 =>
     match decodePlan out.toList with
+    | some p => return some (.ok p)
+    | none =>
+      -- C27-R-childcap: say what happened. This is not the memory cap.
+      logD "the planning child exited cleanly but its bytes did not decode; refused (not the memory cap)"
+      return some (.error "memory")
+  | 1 => return some (.error "time")
+  | 3 => return none
+  -- past the memory cap, measured as private resident memory (C27-R-childcap)
+  | 5 => return some (.error "memory")
+  | _ =>
+    -- The old code reported this as the memory cap, which sent two production
+    -- incidents (05:59 and 07:53 on 2026-12-13) looking for 40 GB that was never
+    -- used. `mochid_fork.c` returns it for a crash, a non-zero exit (the plan
+    -- throwing is `_exit 4`) or a short write.
+    logD "the planning child ended without a usable plan: a crash, a non-zero exit (the plan threw) or a short write; refused (NOT the memory cap, C27-R-childcap)"
+    return some (.error "memory")
+
+def planReplyIn (d : Daemon) (f : Unit → Plan) : IO (Option (Except String Mochi.Remote.PlanReplyB.Packed)) := do
+  let (st, out) ← planChildRaw (fun _ => Mochi.Remote.ReplanPacketB.planEnc (f ()) ByteArray.empty)
+    d.L.landMemBytes.toUInt64 (min d.L.landHardMs 4000000000).toUInt32
+  match st with
+  | 0 =>
+    match Mochi.Remote.PlanReplyB.decode out with
     | some p => return some (.ok p)
     | none =>
       -- C27-R-childcap: say what happened. This is not the memory cap.
@@ -2722,7 +2751,7 @@ def prepareFootTexts (D : Mochi.Disk.RdTables) (ob lb : ByteArray) : IO (Option 
 
 
 abbrev FootSnapshot := Mochi.Remote.RdMachine.SnapF
-abbrev FootState := Mochi.Remote.RdMachine.DStateF
+abbrev FootState := Mochi.Remote.DaemonReplyB.State
 abbrev FootOps := Mochi.Remote.RdMachine.FOps
 
 /-- One atomic publication: readers pin matching reads and flag rows. -/
@@ -2732,6 +2761,15 @@ structure FootPublication where
   /-- Pinned with its reader. Built by buildFlatPrefix; extension preserves
   TabIFor, and advanceFlatRd_eq/ok moves it by the canonical loaded step. -/
   flat : Option Mochi.Impl.Fast.TabI
+  saved : Option Mochi.Foot.FlatBootReuse.SavedRows
+
+/-- Once publication is pinned, the bootstrap fallback cannot affect the table
+selected by any request or subsequent publication. -/
+theorem publishedFlat_ignores_bootstrap (P : FootPublication)
+    (bootstrap : Option Mochi.Impl.Fast.TabI) :
+    ((some P).map (·.flat)).getD bootstrap = ((some P).map (·.flat)).getD none := rfl
+
+#print axioms publishedFlat_ignores_bootstrap
 
 structure FootRuntime where
   pub : IO.Ref (Option FootPublication)
@@ -2743,6 +2781,31 @@ structure FootRuntime where
   (`Mochi.Foot.basisRd_eq`). Bounded exactly as the loaded route bounds its own. -/
   bases : IO.Ref (List (Nat × Mochi.Impl.Fast.WorkspaceB))
   saved : IO.Ref (Option Mochi.Foot.FlatBootReuse.SavedRows)
+  objectPrefix : Mochi.Shell.FlatBootStamp.Prefix
+  paths : Option Mochi.Foot.FlatBootReuse.SavedRows
+
+/-- The same flat-cache producer and writer. Its temporary graphs live in the
+existing bounded child; a failed transport takes the original producer. -/
+def publishFlatIn (d : Daemon) (f : FootRuntime) (S : FootSnapshot) (R : Mochi.Foot.Rd) :
+    IO (Option Mochi.Impl.Fast.TabI) := do
+  let old ← f.saved.get
+  if (old.map (·.1)) == R.main.back? then return Mochi.Shell.FlatBoot.table old
+  let t0 ← IO.monoMsNow
+  let compute := fun (_ : Unit) => Mochi.Foot.FlatBootReuse.advance f.keys R old
+  let result ← if d.child then do
+      let (code,bytes) ← planChildRaw (Mochi.Foot.FlatBootPacket.produce f.keys R old)
+        d.L.landMemBytes.toUInt64 (min d.L.landHardMs 4000000000).toUInt32
+      pure (if code == 0 then Mochi.Foot.FlatBootPacket.decode bytes else none)
+    else pure none
+  let next ← match result with
+    | some next => pure next
+    | none => pure (compute ())
+  let wrote ← match next with
+    | none => pure true
+    | some r => Mochi.Shell.FlatBootStamp.write (Mochi.Shell.FlatBootStamp.append f.objectPrefix S.ot) S.l R r
+  f.saved.set next
+  logD s!"flat prefix publication: base={repr (next.map (·.1))} saved={wrote} wall_ms={(← IO.monoMsNow)-t0}"
+  return Mochi.Shell.FlatBoot.table next
 
 /-- The request transformation is the existing withFlagReads, via its new
 read-side equality. It is performed on the snapshot used for planning. -/
@@ -2776,7 +2839,7 @@ def rowsFoot (d : Daemon) (S : FootSnapshot) : IO (Option (List (Mochi.ChangeId 
 
 inductive FootCandidate where
   | ws (server : List Action) (bytes : ByteArray)
-  | plan (req : ReqB) (p : Plan)
+  | plan (req : ReqB) (p : Mochi.Remote.PlanReplyB.Packed)
 
 /-- The existing bounded transport, with a proved native checkout envelope. -/
 def wsFootAttempt (d : Daemon) (f : FootRuntime) (S : FootSnapshot) (job : Job) :
@@ -2825,12 +2888,12 @@ def planFoot (d : Daemon) (f : FootRuntime) (S : FootSnapshot) (rows : Option (L
         (Mochi.Remote.ResolveSeen.reads req U.rd
           (Mochi.Remote.ResolveAtomic.guardB req
             (Mochi.Foot.UFlatRetry.plan f.flat f.keys d.prov rows job.now req U)))
-    let found ← if d.child then planIn d plan else pure none
+    let found ← if d.child then planReplyIn d plan else pure none
     let result ← match found with
       | some r => pure r
       | none => do
         d.attempts.modify (·.insert aid (t0, ← residentBytes, job, false))
-        pure (.ok (← IO.wait (Task.spawn (prio := .dedicated) plan)))
+        pure (.ok (Mochi.Remote.PlanReplyB.ofPlan (← IO.wait (Task.spawn (prio := .dedicated) plan))))
     job.planMs.set ((← IO.monoMsNow)-t0)
     -- C27-S4-P0-reads: as above. `planSharedLand` is the land-shaped planner that a
     -- read goes through too, so this says what a status actually spends.
@@ -2843,7 +2906,7 @@ def planFoot (d : Daemon) (f : FootRuntime) (S : FootSnapshot) (rows : Option (L
 boundaries. A child plan enters via the proved constant-planner step. -/
 partial def workerFoot (d : Daemon) (f : FootRuntime) (F : FootOps)
     (s : FootState) (cur : Option Job) : IO Unit := do
-  match Mochi.Remote.RdMachine.dNextF F s with
+  match Mochi.Remote.DaemonReplyB.next F (fun n r S => Mochi.Remote.PlanReplyB.ofPlan (F.plan n r S)) s with
   | .call x k => workerFoot d f F (k (← sys x)) cur
   | .emit _ k => workerFoot d f F k cur
   | .recv _ k => workerFoot d f F k cur
@@ -2853,7 +2916,7 @@ partial def workerFoot (d : Daemon) (f : FootRuntime) (F : FootOps)
       if let some acts ← Mochi.Shell.WsNewGuard.check job.adoptWorkspace cmd then
         job.answer.resolve (renderB job.rt (.acts acts))
         return ← workerFoot d f F s none
-    let some S := Mochi.Remote.RdMachine.planSnap s | throw (IO.userError "footprint wait has no snapshot")
+    let some S := Mochi.Remote.DaemonReplyB.planSnap s | throw (IO.userError "footprint wait has no snapshot")
     let pub ← f.pub.get
     let rows := if usesRows job.req then pub.bind (·.rows) else none
     let current := {f with flat := (pub.map (·.flat)).getD f.flat}
@@ -2867,27 +2930,33 @@ partial def workerFoot (d : Daemon) (f : FootRuntime) (F : FootOps)
       job.answer.resolve bytes
       workerFoot d f F s none
     | .ok (.plan req p) =>
-      let constant := {F with plan := fun _ _ _ => p}
-      match Mochi.Remote.RdMachine.dNextF constant s with
+      match Mochi.Remote.DaemonReplyB.next F (fun _ _ _ => p) s with
       | .wait k => workerFoot d f F (k (job.now,req)) (some job)
       | _ => throw (IO.userError "footprint machine stopped waiting before its plan")
   | .publish S k =>
     let rows ← rowsFoot d S
     let previous := ((← f.pub.get).map (·.flat)).getD f.flat
     let flat ← match S.rd with
-      | .ok D => Mochi.Shell.FlatBoot.publish f.saved (Thunk.mk fun _ => S.bytes) S.l f.keys D.reads
+      | .ok D => publishFlatIn d f S D.reads
       | .error _ => pure previous
-    f.pub.set (some ⟨S,rows,flat⟩)
+    let saved ← f.saved.get
+    f.pub.set (some ⟨S,rows,flat,saved⟩)
     workerFoot d f F k cur
   | .deliver p S k =>
-    discard <| performAll p.server
+    discard <| performAll (p.server.map Mochi.Remote.ActionB.toAction)
     let rows ← rowsFoot d S
     let previous := ((← f.pub.get).map (·.flat)).getD f.flat
     let flat ← match S.rd with
-      | .ok D => Mochi.Shell.FlatBoot.publish f.saved (Thunk.mk fun _ => S.bytes) S.l f.keys D.reads
+      | .ok D => publishFlatIn d f S D.reads
       | .error _ => pure previous
-    f.pub.set (some ⟨S,rows,flat⟩)
-    if let some job := cur then job.answer.resolve (renderB job.rt (← repairReply d job p))
+    let saved ← f.saved.get
+    f.pub.set (some ⟨S,rows,flat,saved⟩)
+    if let some job := cur then
+      -- The old repair hook reads only batch presence and moved-refusal text.
+      -- The proved shadow keeps those while leaving large payloads packed.
+      let note ← repairReply d job ⟨p.batch,[],Mochi.Remote.PlanReplyB.shadow p.reply⟩
+      job.answer.resolve (Mochi.Remote.PlanReplyB.render job.rt
+        (Mochi.Remote.PlanReplyB.restore p.reply note))
     workerFoot d f F k none
   | .refuse r k =>
     if let some job := cur then job.answer.resolve (renderB job.rt r)
@@ -3002,7 +3071,7 @@ def statusBasisForFoot (f : FootRuntime) (S : FootSnapshot) (n : Nat) : IO (Opti
   if let some (_, fs) := (← f.bases.get).find? (·.1 == n) then return some fs
   let .ok D := S.rd | return none
   unless D.reads.main.contains n do return none
-  let some fs := Mochi.Foot.basisTab f.flat D.reads n | return none
+  let some fs := Mochi.Foot.SavedBasis.basis f.paths f.flat D.reads n | return none
   let size (w : Mochi.Impl.Fast.WorkspaceB) : Nat := w.foldl (fun z (p,b) =>
     z + b.size + p.foldl (fun z s => z + s.utf8ByteSize + 32) 64) 0
   -- Keep the current basis and one predecessor, sharing unchanged bytes.
@@ -3091,7 +3160,7 @@ def handleFoot (d : Daemon) (f : FootRuntime) (c : TCP.Socket.Client) : IO Unit 
         else none
       if compact || basis.isSome then
         let rid ← beginReq d "status" true
-        serveStatusRefsFoot d {f with flat := P.flat} P.snapshot c body basis (WorkspaceDiff.target h.method h.target).isSome
+        serveStatusRefsFoot d {f with flat := P.flat,paths := P.saved} P.snapshot c body basis (WorkspaceDiff.target h.method h.target).isSome
         endReq d rid "compact-status" "answered"
         return
       let logRequest := cliLogTarget h
@@ -3154,7 +3223,7 @@ def handleFoot (d : Daemon) (f : FootRuntime) (c : TCP.Socket.Client) : IO Unit 
               | .ok (.ws ..) => pure ()
               | .ok (.plan _ plan) =>
                 if plan.batch.isNone && plan.server.isEmpty then
-                  sendCloseB c (renderB rt plan.reply)
+                  sendCloseB c (Mochi.Remote.PlanReplyB.render rt plan.reply)
                   answered := true
               | .error what =>
                 sendCloseB c (renderB rt (.fail (capRefusal reqB.light what ++ "(the server kept running)\n")))
@@ -3267,6 +3336,13 @@ def serveFoot (args : List String) : IO UInt32 := do
     let objects := Thunk.mk fun _ => om.slice 0 size
     let textIndex ← prepareFootTexts D ob lb
     footprintPhase "prepared text index"
+    let flatStart ← IO.monoMsNow
+    let (flatOld,flatReason) ← Mochi.Shell.FlatBootStamp.readFor ob lb D.small.main
+    -- Force this small value before pure index construction. A plain let is
+    -- floated past it by native code motion and retains the 290 MB boot array.
+    let prefixCell ← IO.mkRef (Mochi.Shell.FlatBootStamp.ofBytes ob)
+    let objectPrefix ← prefixCell.get
+    footprintPhase "flat stamp read"
     -- One decode of each change fills the op table, the ancestor index, the key
     -- cache and the packed op columns together, instead of one whole-store
     -- decode pass per table (measured: four separate builders 12.8 s, the same
@@ -3294,12 +3370,14 @@ def serveFoot (args : List String) : IO UInt32 := do
     -- file: a 1.9 GB peak on a 1,175-landing clone. `Foot.flatTab_ok` and
     -- `Foot.flatTab_main` give the premises `f.flat` is used under, and a table whose
     -- change is not on main is refused by the `R.main.contains` check inside.
-    let saved ← Mochi.Shell.FlatBoot.start ob lb prepared.keys reads.reads
-    let flatPrefix := Mochi.Shell.FlatBoot.table saved
-    let f : FootRuntime := ⟨← IO.mkRef none,prepared.keys,flatPrefix,← IO.mkRef [],← IO.mkRef saved⟩
+    let saved ← Mochi.Shell.FlatBootStamp.finish flatStart objectPrefix lb prepared.keys reads.reads flatOld flatReason
+    -- The first publication builds its table from saved; accept waits for it.
+    -- Keeping another immutable copy here pins all boot line IDs after a merge.
+    let f : FootRuntime := ⟨← IO.mkRef none,prepared.keys,none,← IO.mkRef [],← IO.mkRef saved,
+      objectPrefix,none⟩
     footprintPhase "runtime"
-    let F := Mochi.Remote.RdMachine.opsNative d.prov none objects lb reads
-    let state := Mochi.Remote.RdMachine.ready objects size lb reads
+    let F := Mochi.Foot.AfterLookup.ops d.prov none objects lb reads
+    let state := Mochi.Remote.DaemonReplyB.ready objects size lb reads
     footprintPhase "machine"
     discard <| IO.asTask (prio := .dedicated) (workerFoot d f F state none)
     while (← f.pub.get).isNone do IO.sleep 20

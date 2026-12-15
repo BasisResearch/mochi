@@ -1529,7 +1529,7 @@ Hardware/model fidelity, admitted Linux ABI configuration, stable ordinary RAM,
 exclusive output streams, absence of fatal signals and finite kernel-call
 completion remain explicit. Full reader commands, remaining syscall and error
 effects, inflate, Darwin and opaque shim FFI interpretation remain pending.
-Both C components remain in the TCB.
+Both C components are in the TCB.
 
 
 ## Complete numeric output
@@ -1563,7 +1563,7 @@ mapped executable/data RAM with the declared readable/writable regions and
 separations, exclusive output streams, absence of fatal signals and finite
 kernel-call completion. The ELF captures are local builds. Complete reader
 commands, remaining syscall/error effects, inflate, Darwin, deployed capture and
-opaque shim FFI interpretation remain pending. Both C components remain in the TCB.
+opaque shim FFI interpretation remain pending. Both C components are in the TCB.
 
 ### Admitted escaped spans in the raw-syscall reader
 
@@ -1673,7 +1673,7 @@ Whole-ELF contracts use the quoted text load for the caller code and check
 all three backward diagnostic targets. Existing instruction/operand/branch
 and whole-ELF mutation checks are retained. Complete commands, remaining
 error/syscall cases, opaque shim FFI interpretation, deployed capture,
-inflate and Darwin remain pending. Both C components remain in the TCB.
+inflate and Darwin remain pending. Both C components are in the TCB.
 
 
 ### Complete line intervals and initial slice paths
@@ -1718,7 +1718,7 @@ RAM, exclusive output streams, finite kernel calls and freedom from fatal
 signals remain assumptions. Successful nonempty slices, empty slices that
 trigger mapping maintenance, complete commands, remaining errors/syscalls,
 opaque shim FFI interpretation, deployed capture, inflate and Darwin remain
-pending. Both C components remain in the TCB.
+pending. Both C components are in the TCB.
 
 ### Complete bounded positive buffered slices
 
@@ -1751,7 +1751,7 @@ bytes, ownership and separation remain explicit premises. Hardware/model
 fidelity, System V/Linux ABI, stable ordinary RAM and exclusive streams remain
 assumptions. Captures are local. Large direct writes, mapping maintenance, complete
 commands, remaining errors/syscalls, opaque shim FFI interpretation, deployed capture, inflate
-and Darwin remain pending. Both C components remain in the TCB.
+and Darwin remain pending. Both C components are in the TCB.
 
 ### Bounded positive slices with inline flushing
 
@@ -1777,7 +1777,7 @@ the two copies. Original mappings, readable/writable stack and buffer,
 represented pending bytes, ownership and separation are explicit premises.
 Hardware/model fidelity, System V/Linux ABI, stable ordinary RAM,
 exclusive streams and finite kernel calls are assumptions. Captures are
-local. Both C components remain in the TCB.
+local. Both C components are in the TCB.
 
 This extension adds 167 standard-axiom library reports over 55 modules.
 The reader gate requires 1956 library reports and 244 whole-ELF reports,
@@ -1815,7 +1815,7 @@ limit suffices for the buffered-slice paths. The direct proof uses the
 larger-request relation for both its success and failure cases.
 
 This extension adds 161 standard-axiom reports in 43 modules and three
-loaded ELF contracts. The reader gate requires 2616 library and 268
+loaded ELF contracts. The reader gate requires 3197 library and 281
 whole-ELF reports, retaining all 244 preceding theorem headers. The same
 837-byte quote checks 117 selected objdump ASTs, 367 slice branch changes,
 118 slice instruction/operand changes and six slice whole-ELF mutations.
@@ -1824,7 +1824,7 @@ All 21 whole-ELF mutation cases are required.
 Mapped resources, readable/writable stack and buffer, ownership and
 separation, hardware/model fidelity, System V/Linux ABI, stable ordinary
 RAM, exclusive streams and finite kernel calls are explicit premises.
-Captures are local. Both C components remain in the TCB. Mapping
+Captures are local. Both C components are in the TCB. Mapping
 maintenance, lengths starting at 262144, full commands, remaining
 syscalls/errors, opaque FFI, deployed capture, inflate and Darwin proofs
 continue.
@@ -1856,7 +1856,7 @@ hardware/System V assumptions remain explicit premises.
 
 This extension adds 94 standard-axiom library reports in 33 modules and
 nine loaded-ELF contracts, including the original function entry. The gate
-requires 2616 reader library and 268 reader ELF reports. The same 837-byte
+requires 3197 reader library and 281 reader ELF reports. The same 837-byte
 quote checks 133 selected objdump ASTs, 397 slice branch changes and 134
 slice instruction changes. It also rejects a changed advisory syscall
 opcode. All 22 whole-ELF mutation cases are required. The original 247 ELF
@@ -1899,7 +1899,7 @@ prefix and status 3.
 
 This extension adds 147 standard-axiom reports in 49 modules and six
 loaded-ELF completion, safety and witness contracts. The reader gate
-requires 2616 library and 268 ELF reports. All 256 preceding ELF theorem
+requires 3197 library and 281 ELF reports. All 256 preceding ELF theorem
 headers remain exact. The same 837-byte quote, 133 selected AST rows,
 397 slice branch negatives, 134 instruction negatives and 22 whole-ELF
 mutants remain required.
@@ -1907,7 +1907,7 @@ mutants remain required.
 Repeated chunks for lengths starting at 262144 are proved in the following
 extension. Full reader commands, opaque FFI adequacy, deployed capture,
 inflate and Darwin remain pending.
-Captures are local. Both C components remain in the TCB.
+Captures are local. Both C components are in the TCB.
 
 ### Complete repeated-chunk slice output
 
@@ -1941,3 +1941,36 @@ instruction negatives and 25 whole-ELF mutants.
 Full reader commands, text conversion, opaque FFI adequacy, deployed
 capture, inflate and Darwin remain pending. Captures are local. Both C
 components remain in the TCB.
+
+### Native text entry and byte encoding
+
+The captured 447-byte `put_text` has 109 checked instruction boundaries.
+`TextCpu` extends the existing engines with the register BT, byte SHR and
+32-bit OR forms used by this function. The BT model copies RDI bit 62 to
+CF, retains ZF and permits every value of the other arithmetic flags.
+The existing instruction engines retain their preceding execution proofs.
+
+The original packed raw-cell path reaches its actual slice tail call in
+21 instructions, restores the caller saves and supplies arguments equal
+to the unchanged `R2.Read.putText` action. Within the conversion loop,
+the original byte load and signed-byte branch select the five-instruction
+ASCII path or the extended-byte path. Every byte completes this encoding
+block within 13 instructions and establishes one unchanged `latin1` fold
+step, represented output bytes, the exact physical count and protected
+RAM. Register/vector frames and advisory-world completion, finite-prefix
+safety and result witnesses are proved. The source, stack, code, count and
+destination ownership/separation premises remain explicit. The encoding
+block admits an initial represented count through 65534.
+
+The additional 60 modules contribute 581 standard-axiom reports. The reader
+gate requires 3197 library reports and 281 whole-ELF reports. It checks every
+text instruction against objdump, rejects 274 branch alternatives, 109
+instruction replacements, four BT operand changes and ten changed ELFs.
+Header comparison covers the prior 268 ELF theorem statements. A finite
+`Fin 256` kernel decision proves the leading-word identity.
+
+Captures are local. Full-function text loop composition, inline writes and
+advice, escaped-cell dispatch, caller return, full reader commands, opaque
+FFI adequacy, deployed-image confirmation, inflate and Darwin remain pending.
+Both C components are in the TCB. Hardware/System V fidelity and the
+memory/OS premises documented above remain assumptions.

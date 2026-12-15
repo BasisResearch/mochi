@@ -2580,7 +2580,7 @@ memory, with the declared readable and writable regions and separations. Output
 streams are exclusive, fatal signals are absent and kernel calls complete in
 finite time. Local compiled captures are checked. Deployed capture, complete
 reader commands, remaining syscall/error effects, inflate, Darwin and opaque
-shim FFI interpretation remain pending. Both C components remain in the TCB.
+shim FFI interpretation remain pending. Both C components are in the TCB.
 
 
 ### Admitted escaped spans in the raw-syscall reader
@@ -2691,7 +2691,7 @@ Whole-ELF contracts use the quoted text load for the caller code and check
 all three backward diagnostic targets. Existing instruction/operand/branch
 and whole-ELF mutation checks are retained. Complete commands, remaining
 error/syscall cases, opaque shim FFI interpretation, deployed capture,
-inflate and Darwin remain pending. Both C components remain in the TCB.
+inflate and Darwin remain pending. Both C components are in the TCB.
 
 
 ### Complete line intervals and initial slice paths
@@ -2736,7 +2736,7 @@ RAM, exclusive output streams, finite kernel calls and freedom from fatal
 signals remain assumptions. Successful nonempty slices, empty slices that
 trigger mapping maintenance, complete commands, remaining errors/syscalls,
 opaque shim FFI interpretation, deployed capture, inflate and Darwin remain
-pending. Both C components remain in the TCB.
+pending. Both C components are in the TCB.
 
 
 ### Complete bounded positive buffered slices
@@ -2770,7 +2770,7 @@ bytes, ownership and separation remain explicit premises. Hardware/model
 fidelity, System V/Linux ABI, stable ordinary RAM and exclusive streams remain
 assumptions. Captures are local. Large direct writes, mapping maintenance, complete
 commands, remaining errors/syscalls, opaque shim FFI interpretation, deployed capture, inflate
-and Darwin remain pending. Both C components remain in the TCB.
+and Darwin remain pending. Both C components are in the TCB.
 
 
 ### Bounded positive slices with inline flushing
@@ -2797,7 +2797,7 @@ the two copies. Original mappings, readable/writable stack and buffer,
 represented pending bytes, ownership and separation are explicit premises.
 Hardware/model fidelity, System V/Linux ABI, stable ordinary RAM,
 exclusive streams and finite kernel calls are assumptions. Captures are
-local. Both C components remain in the TCB.
+local. Both C components are in the TCB.
 
 This extension adds 167 standard-axiom library reports over 55 modules.
 The reader gate requires 1956 library reports and 244 whole-ELF reports,
@@ -2836,7 +2836,7 @@ limit suffices for the buffered-slice paths. The direct proof uses the
 larger-request relation for both its success and failure cases.
 
 This extension adds 161 standard-axiom reports in 43 modules and three
-loaded ELF contracts. The reader gate requires 2616 library and 268
+loaded ELF contracts. The reader gate requires 3197 library and 281
 whole-ELF reports, retaining all 244 preceding theorem headers. The same
 837-byte quote checks 117 selected objdump ASTs, 367 slice branch changes,
 118 slice instruction/operand changes and six slice whole-ELF mutations.
@@ -2845,7 +2845,7 @@ All 21 whole-ELF mutation cases are required.
 Mapped resources, readable/writable stack and buffer, ownership and
 separation, hardware/model fidelity, System V/Linux ABI, stable ordinary
 RAM, exclusive streams and finite kernel calls are explicit premises.
-Captures are local. Both C components remain in the TCB. Mapping
+Captures are local. Both C components are in the TCB. Mapping
 maintenance, lengths starting at 262144, full commands, remaining
 syscalls/errors, opaque FFI, deployed capture, inflate and Darwin proofs
 continue.
@@ -2878,7 +2878,7 @@ hardware/System V assumptions remain explicit premises.
 
 This extension adds 94 standard-axiom library reports in 33 modules and
 nine loaded-ELF contracts, including the original function entry. The gate
-requires 2616 reader library and 268 reader ELF reports. The same 837-byte
+requires 3197 reader library and 281 reader ELF reports. The same 837-byte
 quote checks 133 selected objdump ASTs, 397 slice branch changes and 134
 slice instruction changes. It also rejects a changed advisory syscall
 opcode. All 22 whole-ELF mutation cases are required. The original 247 ELF
@@ -2922,7 +2922,7 @@ prefix and status 3.
 
 This extension adds 147 standard-axiom reports in 49 modules and six
 loaded-ELF completion, safety and witness contracts. The reader gate
-requires 2616 library and 268 ELF reports. All 256 preceding ELF theorem
+requires 3197 library and 281 ELF reports. All 256 preceding ELF theorem
 headers remain exact. The same 837-byte quote, 133 selected AST rows,
 397 slice branch negatives, 134 instruction negatives and 22 whole-ELF
 mutants remain required.
@@ -2930,7 +2930,7 @@ mutants remain required.
 Repeated chunks for lengths starting at 262144 are proved in the following
 extension. Full reader commands, opaque FFI adequacy, deployed capture,
 inflate and Darwin remain pending.
-Captures are local. Both C components remain in the TCB.
+Captures are local. Both C components are in the TCB.
 
 
 ### Complete repeated-chunk slice output
@@ -3445,3 +3445,82 @@ head-is-snapshot assumption.
 diagnostics; they force their results before reading monotonic clocks and do
 not commit batches. The native `resolveprofile check` compares complete old
 and new plans on valid, stale, conflicted, invalid and retry fixtures.
+
+### Native text byte refinement
+
+The captured 447-byte `put_text` has 109 checked instruction boundaries.
+`TextCpu` extends the existing engines with the register BT, byte SHR and
+32-bit OR forms used by this function. The BT model copies RDI bit 62 to
+CF, retains ZF and permits every value of the other arithmetic flags.
+The existing instruction engines retain their preceding execution proofs.
+
+The original packed raw-cell path reaches its actual slice tail call in
+21 instructions, restores the caller saves and supplies arguments equal
+to the unchanged `R2.Read.putText` action. Within the conversion loop,
+the original byte load and signed-byte branch select the five-instruction
+ASCII path or the extended-byte path. Every byte completes this encoding
+block within 13 instructions and establishes one unchanged `latin1` fold
+step, represented output bytes, the exact physical count and protected
+RAM. Register/vector frames and advisory-world completion, finite-prefix
+safety and result witnesses are proved. The source, stack, code, count and
+destination ownership/separation premises remain explicit. The encoding
+block admits an initial represented count through 65534.
+
+The additional 60 modules contribute 581 standard-axiom reports. The reader
+gate requires 3197 library reports and 281 whole-ELF reports. It checks every
+text instruction against objdump, rejects 274 branch alternatives, 109
+instruction replacements, four BT operand changes and ten changed ELFs.
+Header comparison covers the prior 268 ELF theorem statements. A finite
+`Fin 256` kernel decision proves the leading-word identity.
+
+Captures are local. Full-function text loop composition, inline writes and
+advice, escaped-cell dispatch, caller return, full reader commands, opaque
+FFI adequacy, deployed-image confirmation, inflate and Darwin remain pending.
+Both C components are in the TCB. Hardware/System V fidelity and the
+memory/OS premises documented above remain assumptions.
+
+The register BT model follows the Intel instruction semantics for the
+selected bit and flags. Its fidelity to the processor joins the existing
+hardware/ABI model boundary. [Intel SDM, BT](https://cdrdv2-public.intel.com/782156/325383-sdm-vol-2abcd.pdf#page=241)
+
+The mapped parent retains reply payloads as byte arrays through
+`Remote/PlanReplyB.lean`, `PlanReplyBWire.lean`, and `DaemonReplyB.lean`.
+`decode_eq` and `decode_encoded` identify the unchanged child packet with the
+original Plan; `next_eq` expands every new machine action/state to `dNextF`
+exactly, including WAL calls, acknowledgements, pending plans and delivery.
+`render_eq` preserves the complete HTTP bytes. The unchanged repair hook sees
+only batch presence and refusal text; `moved_shadow_eq`, `restore_self` and
+`restore_repeat` preserve that decision and every resulting note. Its large
+reply payloads are never expanded in the parent. Fork/pipe fidelity and the
+existing shell's filesystem effects remain the same trusted boundaries.
+
+`Shell/FlatBootStamp.lean` retains the checked boot prefix's size/hash and folds
+only appended bytes when publishing a flat cache. `append_eq`, `snapshot_eq`,
+`write_eq` and `publish_snapshot_eq` preserve the original complete stamp and
+writes. `covers_eq` checks cached prefixes without an extraction copy;
+`readFor_eq`, `prepared_main` and `start_eq` allow the same cache read before
+pure reader construction, releasing the checked objects array sooner. The
+immutable mapped prefix is the existing boot contract; no hash injectivity,
+new external function, axiom or trusted file is added.
+
+`Foot/FlatBootWarm.lean` fills only absent compact metadata with the reader's
+exact fallback, retaining existing positive entries on every input.
+`fill_reads`, `saved_congr` and `advanceFilled_eq` prove the complete cache
+producer unchanged without additional hypotheses. `FlatBootPacket.decode_encode`
+transports those complete rows through the existing capped fork, keeping replay
+graphs in the child; a failed transport takes the original producer. The parent
+writes the same payload and stamp. No new external primitive is introduced.
+
+A publication also pins its complete saved rows with the same reader.
+`Foot/SavedBasis.basis_eq` identifies a status basis read from those paths and
+line IDs with `basisTab`, under its existing reader/invariant/table contracts
+and the canonical saved-row provenance already required by `FlatBoot.table_ok`.
+Empty row sets retain the old basis so an invalid tree cannot become an empty
+workspace; negative file rows remain failures. `publishedFlat_ignores_bootstrap`
+shows that a pinned publication ignores the initial fallback table. Accept
+already waits for that publication, so the runtime releases the obsolete boot
+root instead of retaining it after every later landing.
+
+### C27-S4 parent publication finite appended lookups
+
+`Mochi.Foot.AfterLookup` precomputes a new change's finite op map, write-key membership set and ordered write list outside per-file callbacks. `submitted_eq`, `after_eq` and `ops_eq_native` equate them unconditionally with the original arbitrary-batch reader and machine operations, including duplicate IDs and error branches. The existing definitions and statements are unchanged; only standard Lean axioms are used. This adds no native primitive or trust boundary.

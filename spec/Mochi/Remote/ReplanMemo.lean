@@ -2,6 +2,7 @@ import Mochi.Hot.ReplanReply
 import Mochi.Hot.SnapshotMemo
 import Mochi.Hot.ResolveNamed
 import Mochi.Remote.ResolveC
+import Mochi.Remote.RefreshCheckoutB
 import Mochi.Remote.RepairGate
 
 namespace Mochi.Remote.ReplanMemo

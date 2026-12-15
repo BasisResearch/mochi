@@ -1,0 +1,15 @@
+[
+ {
+  "id": "C27-R-daemon-crash-flake",
+  "group": "C27",
+  "dep": [],
+  "owner": "tests",
+  "state": "active",
+  "ord": 2299,
+  "crit": false,
+  "blocked_on": "",
+  "title": "daemon_crash_test fails about once in ten runs, which makes a gate suite unable to tell a flake from a regression",
+  "done_when": "The failing assertion is identified from a captured failing run and either fixed or made deterministic, so a red daemon_crash_test means a real regression.",
+  "detail": "tests 2026-12-15, found while gating B's effect half on the 1485 merge. `DAEMON=1 tools/remote/daemon_crash_test.sh` exited 1 with its last line `mochid: objects: mapped (0 MB)` -- the daemon's own startup line, not the suite's PASS line, so it died at one of the restart checks rather than at an accounting assertion. It then passed 4 times in a row immediately afterwards on the same binaries and the same tree, and had passed 5 times earlier the same day across 1434, 1450, 1463, 1470 and 1476. So the rate is roughly 1 in 10 and it is NOT a regression from any landing in that range. || WHY IT MATTERS ENOUGH TO FILE: this suite is one of the five gate suites every agent runs before landing, and it is the only one that kills the daemon on purpose (7 to 16 kills per run, chosen at random points). A suite that is red one run in ten cannot distinguish a flake from a real break, so the honest response to a red run today is to re-run it, which is exactly the habit that lets a true regression through. It also costs every agent a full re-run. || WHAT I DID NOT ESTABLISH: I did not keep the failing run's daemon.log -- the failure came from a backgrounded batch that captured only the last line, and the four reproduction attempts all passed, so I have no failing artefact to read. The next step is a loop that keeps `daemon.log` and the suite's own trace for every run and stops on the first non-zero exit, rather than guessing from the startup line. `objects: mapped (0 MB)` suggests a restart where the store mapped as empty, which would point at the quiet-point check (cache = fresh replay; restart = same state) racing a kill that lands between the append and the fsync. || NOT BLOCKING anything: B's effect half (1484) gated green on everything else and its flag was resolved with this flake recorded rather than hidden."
+ }
+]

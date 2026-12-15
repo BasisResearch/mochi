@@ -40,3 +40,69 @@ python3 tools/diag/c27-cove-remote/remote.py --client /path/to/mochi --out /tmp/
 ```
 
 It records full wall, TCP/TLS/first-byte/transfer time, wire bytes, CPU and peak memory. Compare with the14s observation, then attribute the remaining delta using the actual MBP phases. `bench.py` reproduces the controlled private-copy arm. Raw aggregate evidence is in `C27-R-cove-remote-evidence.json`.
+
+## Exact Caddy patch for lead (1477)
+
+Apply the following diff to **`/etc/caddy/Caddyfile`** on the box, inside the existing `mochi.kirancodes.me` site block. The repository source is `tools/site/mochid/Caddyfile`; `tools/site/mochid/install.sh` installs it at that absolute path. Replace the existing single `encode gzip` directive with this block; do not add a second encoder. The explicit matcher retains the existing default compressible types and adds `application/octet-stream*`, the binary MIME type used by Mochi replies. Project routing and authentication stay unchanged. This is the exact source diff landed in 1477, with paths relabeled to the installed file.
+
+```diff
+--- a/etc/caddy/Caddyfile
++++ b/etc/caddy/Caddyfile
+@@ -1,5 +1,44 @@
+ mochi.kirancodes.me {
+-	encode gzip
++	# Caddy's default response types plus Mochi's binary protocol envelope.
++	# A single encoder retains negotiation for clients without Accept-Encoding.
++	encode gzip {
++		match {
++			header Content-Type application/octet-stream*
++			header Content-Type application/atom+xml*
++			header Content-Type application/eot*
++			header Content-Type application/font*
++			header Content-Type application/geo+json*
++			header Content-Type application/graphql+json*
++			header Content-Type application/javascript*
++			header Content-Type application/json*
++			header Content-Type application/ld+json*
++			header Content-Type application/manifest+json*
++			header Content-Type application/opentype*
++			header Content-Type application/otf*
++			header Content-Type application/rss+xml*
++			header Content-Type application/truetype*
++			header Content-Type application/ttf*
++			header Content-Type application/vnd.api+json*
++			header Content-Type application/vnd.ms-fontobject*
++			header Content-Type application/wasm*
++			header Content-Type application/x-httpd-cgi*
++			header Content-Type application/x-javascript*
++			header Content-Type application/x-opentype*
++			header Content-Type application/x-otf*
++			header Content-Type application/x-perl*
++			header Content-Type application/x-protobuf*
++			header Content-Type application/x-ttf*
++			header Content-Type application/xhtml+xml*
++			header Content-Type application/xml*
++			header Content-Type font/*
++			header Content-Type image/svg+xml*
++			header Content-Type image/vnd.microsoft.icon*
++			header Content-Type image/x-icon*
++			header Content-Type multipart/bag*
++			header Content-Type multipart/mixed*
++			header Content-Type text/*
++		}
++	}
+ 	# each project's API at /NAME/api/ and downloads at /NAME/dl/ (install.sh, `mochid projects caddy`)
+ 	import /etc/caddy/mochi-projects.caddy
+ 	handle /api/* {
+```
+
+Lead applies the patch and runs:
+
+```sh
+caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+systemctl reload caddy
+```
+
+Reload only after validation succeeds. The worker has not accessed or changed the box for this follow-up. The complete repository config was already validated and exercised with real Caddy 2.6.2 on a private two-project copy.
+
+**Backward compatibility:** yes. Caddy negotiates gzip only when the request advertises support. A client from before 1477 does not request it, so its response remains uncompressed; no protocol version or decoding change is forced onto it. The old-client/new-config private-copy test passed in 1.260 s, with `gzip=false`, 47,937,789 wire bytes and the same objects/log SHA256 values listed above. Upgraded clients use curl `--compressed`, negotiate gzip and transparently decode the response before the existing integrity checks. Both sides are needed for the speedup; neither side requires a synchronized upgrade. The upgraded-client/new-config private-copy arm transferred 18,449,494 bytes instead of 47,937,789. The exact MBP post-reload WAN timing remains to be measured.
