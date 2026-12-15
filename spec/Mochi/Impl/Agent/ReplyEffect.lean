@@ -105,7 +105,62 @@ theorem conflictsActs_replyOnly (json : Bool) (st : FState) :
         repeat' split
         all_goals simp [outJ, say, failA]))
 
+/-- `split` cannot reach an `ite` that sits inside a membership hypothesis, and this
+project has no Mathlib, so there is no `split_ifs`. These two combinators are what the
+reply lemmas below are built from instead: a reply is a tree of `ite`s, `++` and `map`
+over `outJ`/`say`/`failA`, and each node has a rule. -/
+theorem all_ite {α : Type} {c : Prop} [Decidable c] {l₁ l₂ : List α} {p : α → Bool}
+    (h₁ : l₁.all p = true) (h₂ : l₂.all p = true) :
+    (if c then l₁ else l₂).all p = true := by
+  by_cases hc : c <;> simp [hc, h₁, h₂]
+
+theorem all_map_replyOnly {α : Type} (l : List α) (f : α → Action)
+    (h : ∀ x, replyOnly (f x) = true) : (l.map f).all replyOnly = true := by
+  rw [List.all_eq_true]
+  intro a ha
+  obtain ⟨x, _, rfl⟩ := List.mem_map.1 ha
+  exact h x
+
+theorem obligationsActs_replyOnly (json : Bool) (st : FState) :
+    (obligationsActs json st).all replyOnly = true := by
+  unfold obligationsActs
+  rw [List.all_append, Bool.and_eq_true]
+  refine ⟨?_, by simp [replyOnly]⟩
+  refine all_ite (by simp [outJ, replyOnly]) (all_ite (by simp [say, replyOnly]) ?_)
+  exact all_map_replyOnly _ _ (fun x => by simp [say, replyOnly])
+
+theorem statusActs_replyOnly (json : Bool) (ws : String) (inp : Input) (st : FState) :
+    (statusActs json ws inp st).all replyOnly = true := by
+  unfold statusActs
+  split
+  · exact failA_replyOnly json _
+  · exact failA_replyOnly json _
+  · split
+    · exact failA_replyOnly json _
+    · rw [List.all_append, Bool.and_eq_true]
+      refine ⟨?_, by simp [replyOnly]⟩
+      refine all_ite (by simp [outJ, replyOnly]) (all_ite (by simp [say, replyOnly]) ?_)
+      repeat rw [List.all_append, Bool.and_eq_true]
+      refine ⟨⟨⟨⟨by simp [say, replyOnly], ?_⟩, ?_⟩, ?_⟩, ?_⟩ <;>
+        exact all_map_replyOnly _ _ (fun p => by simp [say, replyOnly])
+
+/-- **C6: a read answers from the state and touches nothing.** `conflicts`,
+`obligations` and `status` build their replies from `outJ`, `say` and `failA` only --
+no `append`, `write`, `rmtree` or `appendAfter`. Stated on `runAOn`, the whole command
+(S0a: fuzz finding 1 is what happens when a statement's subject is an inner function),
+so the optimised planners inherit it through the existing `runAOn*_eq` chain, and it
+discharges three of the refusal theorem's ten cases. -/
+theorem reads_have_no_effect (cmd : ACmd) (inp : Input) (o l : Bytes) (st : FState)
+    (hr : ACmd.isRead cmd = true) : NoEffect (runAOn cmd inp o l st) := by
+  refine noEffect_of_replyOnly ?_
+  cases cmd with
+  | conflicts j => exact conflictsActs_replyOnly _ _
+  | obligations j => exact obligationsActs_replyOnly _ _
+  | status ws j => exact statusActs_replyOnly _ _ _ _
+  | _ => simp [ACmd.isRead] at hr
+
 #print axioms appends_nil_file
 #print axioms noEffect_of_replyOnly
 #print axioms failA_replyOnly
+#print axioms reads_have_no_effect
 end Mochi.Impl.Agent

@@ -71,8 +71,38 @@ EXIT_OK, EXIT_FAILED, EXIT_USAGE, EXIT_FLAGGED, EXIT_OPEN, EXIT_UNRESOLVED = 0, 
 # A reply that did not refuse: it is allowed to have changed the store.
 APPLIED = (EXIT_OK, EXIT_FLAGGED)
 
-PATHS = ["f.txt", "g.txt", "d/h.txt", "README.md", "bin.dat", "empty.txt", "d/e/deep.txt"]
+LONGNAME = "L" * 180 + ".txt"
+PATHS = [
+    "f.txt", "g.txt", "d/h.txt", "README.md", "bin.dat", "empty.txt", "d/e/deep.txt",
+    # the awkward ones: non-ASCII, an emoji, a space, a name that collides with the
+    # conflict-side spelling NAME~F<inode>, a 184-byte name, and a deep path
+    "h\u00e9llo.txt", "\u65e5\u672c\u8a9e/\u30d5\u30a1\u30a4\u30eb.txt",
+    "emoji-\U0001f3b2.txt", "with space.txt", "f.txt~F1", LONGNAME,
+    "a/b/c/d/e/f/g/deep.txt",
+]
+# `D.lean` carries the `sorry`s that make `mochi obligations` non-empty, and is only
+# in the fixture under --obligations.  With it present, Mochi.Remote.TextGate refuses
+# EVERY land and resolve over --remote (it checks `inp.files`, the whole workspace,
+# not the change's files), so a sweep carrying it exercises no landing at all --
+# measured the hard way: 160 seeds and 1,048 land attempts, every one refused.
+OBL_PATH = "D.lean"
 TEXT_PATHS = [p for p in PATHS if p != "bin.dat"]
+# only these get edited as plain text lines; D.lean is managed by the sorry edits
+EDIT_PATHS = [p for p in PATHS if p != OBL_PATH]
+EDIT_TEXT_PATHS = [p for p in TEXT_PATHS if p != OBL_PATH]
+# Most edits are drawn from a small hot set.  Spreading edits evenly over every
+# path is what a naive generator does and it is a trap: with 17 paths and 3 users
+# two agents almost never touch the same file, so conflicts, stale flags and the
+# byte-loss shapes stop happening.  Measured: widening the path set from 7 to 17
+# took the refused-refresh finding from 31 hits in 14,670 steps to 0 in 9,600.
+HOT_PATHS = ["f.txt", "g.txt", "d/h.txt", "empty.txt"]
+HOT_TEXT_PATHS = [p for p in HOT_PATHS if p != "bin.dat"]
+
+
+def pick_path(rng: random.Random, pool: list[str], hot: list[str]) -> str:
+    """Three edits in four land on the hot set, so collisions stay likely."""
+    h = [p for p in hot if p in pool]
+    return rng.choice(h) if (h and rng.random() < 0.75) else rng.choice(pool)
 STORE_FILES = ["objects", "log"]
 
 
@@ -248,6 +278,7 @@ class World:
         self.notes: list[str] = []
         self.allowed: list[dict] = []
         self.check_daemon = True
+        self.cover: dict[str, int] = {}
         self.probe_log: Res | None = None
         env = dict(os.environ)
         env["MOCHI_TOKEN"] = TOKEN
@@ -262,6 +293,9 @@ class World:
         for d in (self.root, self.logs, self.server / "src"):
             d.mkdir(parents=True, exist_ok=True)
         (self.root / "token").write_text(TOKEN + "\n")
+        if getattr(self.cfg, "obligations", False):
+            seedpaths = dict(seedpaths)
+            seedpaths[OBL_PATH] = obligation_file()
         for p, b in seedpaths.items():
             f = self.server / "src" / p
             f.parent.mkdir(parents=True, exist_ok=True)
@@ -271,12 +305,29 @@ class World:
         r = self.sh.run("seed", [self.mochi, "snapshot", "--agent", "setup", "src"], self.server)
         self._must(r, "seed snapshot")
         shutil.rmtree(self.server / "src")
+        seed_more_changes(self, getattr(self.cfg, "seed_changes", 0), seedpaths)
+        self.check_fixture(seedpaths)
         self.start_daemon()
         kinds = ["full", "bare", "full", "head"]
         for i in range(users):
             u = User(i, f"u{i + 1}", self.root / f"u{i + 1}", kinds[i % len(kinds)])
             u.dir.mkdir(parents=True, exist_ok=True)
             self.users.append(u)
+
+    def check_fixture(self, seedpaths: dict[str, bytes]):
+        """A harness self-check: main really holds the fixture the run was built
+        from. Two sweeps were green before this existed because the fixture had
+        stopped being the fixture -- once refused away by the Lean text gate, once
+        replaced by the bigger-store seeding."""
+        r = self.sh.run("fixture-ls", [self.mochi, "show"], self.server)
+        if r.rc != 0:
+            raise RuntimeError(f"the seeded store does not show its files: {r.text[:800]}")
+        got = {q.strip() for q in r.out.splitlines() if q.strip()}
+        missing = sorted(set(seedpaths) - got)
+        if missing:
+            raise RuntimeError(
+                f"the fixture is not on main after setup: {len(missing)} path(s) "
+                f"missing, first {missing[:5]}")
 
     def _must(self, r: Res, what: str):
         if r.rc != 0:
@@ -395,6 +446,9 @@ class World:
                     continue
                 self.at_risk.setdefault(t, AtRisk(t, self.users[ws.user].name, ws.name,
                                                   p, self.step, note))
+
+    def bump(self, what: str, n: int = 1):
+        self.cover[what] = self.cover.get(what, 0) + n
 
     def retire(self, tokens: set[str], why: str):
         for t in tokens:
@@ -626,10 +680,12 @@ def check_ws_new_reply(w: World, u: User, ws: str, r: Res):
 # --------------------------------------------------------------------------
 
 class Gen:
-    def __init__(self, rng: random.Random, faults: bool, diskfull: bool = False):
+    def __init__(self, rng: random.Random, faults: bool, diskfull: bool = False,
+                 obligations: bool = False):
         self.rng = rng
         self.faults = faults
         self.diskfull = diskfull
+        self.obligations = obligations
         self.ctr = 0
 
     def tok(self, u: str, step: int) -> str:
@@ -657,6 +713,11 @@ class Gen:
             ("fetch_history", 1.5 if (u.cloned and u.kind in ("ckpt", "head")) else 0.0),
             ("ws_rm", 1.0 if len(wss) > 1 else 0.0),
             ("reads", 5.0 if wss else 0.0),
+            ("obligations", 3.0 if self.obligations else 0.5),
+            ("claim", 4.0 if (wss and self.obligations) else 0.0),
+            ("release", 2.5 if (wss and self.obligations) else 0.0),
+            ("forge", 5.0),
+            ("sorry_edit", 4.0 if (wss and self.obligations) else 0.0),
         ]
         if self.faults:
             weights += [
@@ -668,6 +729,8 @@ class Gen:
                 ("lock_while_down", 2.0),
                 ("fsize_land", 1.5 if wss else 0.0),
                 ("fill_disk", 4.0 if (self.diskfull and wss) else 0.0),
+                ("claim_race", 3.0 if (wss and self.obligations
+                                        and len(w.users) > 1) else 0.0),
             ]
         pool = [(k, v) for k, v in weights if v > 0]
         kind = rng.choices([k for k, _ in pool], [v for _, v in pool])[0]
@@ -692,7 +755,8 @@ class Gen:
             if kind == "fsize_land":
                 op["fsize"] = rng.choice([1, 2, 8, 40])
             if kind == "reads":
-                op["paths"] = rng.sample(TEXT_PATHS, rng.randint(1, 3))
+                op["paths"] = list({pick_path(rng, EDIT_TEXT_PATHS, HOT_TEXT_PATHS)
+                                    for _ in range(rng.randint(1, 3))})
         elif kind == "resolve":
             op["pick"] = rng.choice(["ours", "theirs", "merge", "empty"])
             op["n"] = rng.randint(1, 3)
@@ -707,8 +771,20 @@ class Gen:
             op["mb"] = rng.choice([1, 2, 4])
         elif kind == "stale_lock":
             op["where"] = rng.choice(["clone", "server"]) if u.cloned else "server"
-        elif kind == "concurrent":
+        elif kind in ("concurrent", "claim_race"):
             op["other"] = rng.choice([x.idx for x in w.users if x.idx != u.idx])
+            if kind == "claim_race":
+                op["ws"] = rng.choice(wss) if wss else None
+        elif kind in ("claim", "release"):
+            op["ws"] = rng.choice(wss) if wss else None
+            op["which"] = rng.randint(0, 4)
+            op["bogus"] = rng.random() < 0.15
+        elif kind == "forge":
+            op["queries"] = rng.sample(FORGE_QUERIES, rng.randint(2, 5))
+        elif kind == "sorry_edit":
+            op["ws"] = rng.choice(wss) if wss else None
+            op["how"] = rng.choice(["prove", "add", "rename"])
+            op["n"] = rng.randint(1, 3)
         return op
 
     def one_edit(self, w: World, u: User, ws: str) -> dict:
@@ -722,10 +798,13 @@ class Gen:
             e["path"] = "f.txt"
             e["line"] = rng.choice([0, 1])
         elif kind == "rename":
-            e["path"] = rng.choice(TEXT_PATHS)
-            e["to"] = rng.choice([p for p in TEXT_PATHS if p != e["path"]])
+            e["path"] = pick_path(rng, EDIT_TEXT_PATHS, HOT_TEXT_PATHS)
+            e["to"] = pick_path(rng, [p for p in EDIT_TEXT_PATHS if p != e["path"]],
+                                HOT_TEXT_PATHS)
         else:
-            e["path"] = rng.choice(PATHS if kind in ("delete", "binary") else TEXT_PATHS)
+            pool = EDIT_PATHS if kind in ("delete", "binary") else EDIT_TEXT_PATHS
+            e["path"] = pick_path(rng, pool, HOT_PATHS if kind in ("delete", "binary")
+                                  else HOT_TEXT_PATHS)
         if kind in ("append", "set_line", "same_line", "mkfile", "binary"):
             e["token"] = self.tok(u.name, w.step)
         if kind == "set_line":
@@ -805,6 +884,105 @@ def ack_change(r: Res) -> int | None:
         return j["change"]
     m = ACKRE.search(r.out)
     return int(m.group(1)) if m else None
+
+
+FORGE_QUERIES = ["changes", "files", "conflicts", "tree", "histories", "raws",
+                 "bundle", "change/1", "search/fuzz"]
+
+
+def http_get(url: str) -> tuple[int, bytes]:
+    import urllib.request
+    import urllib.error
+    try:
+        with urllib.request.urlopen(url, timeout=30) as r:
+            return r.status, r.read()
+    except urllib.error.HTTPError as e:
+        return e.code, e.read()
+    except Exception as e:
+        return -1, str(e).encode()
+
+
+def check_forge_http(w: World, queries: list[str]) -> list[Res]:
+    """P6: every forge query answers the same over HTTP as it does from the store,
+    and a query it cannot answer is an error status, never a 200 with null."""
+    out: list[Res] = []
+    w.snap_probe()                 # compare against the store as it is right now
+    for q in queries:
+        local = w.sh.run(f"forge-{q}", [w.mochi, "forge"] + q.split("/"), w.probe)
+        code, body = http_get(f"{w.url}/api/forge/{q}")
+        out.append(Res(f"http-forge-{q}", ["GET", q], str(w.probe), code,
+                       dec(body[:4000]), "", 0.0))
+        if local.rc == 0:
+            if code != 200:
+                raise Violation(
+                    "P6-forge-http",
+                    f"`mochi forge {q}` answers from the store but GET "
+                    f"/api/forge/{q} returned {code}",
+                    {"local": local.out[-3000:], "http": dec(body[:3000])})
+            if dec(body).strip() != local.out.strip():
+                raise Violation(
+                    "P6-forge-http",
+                    f"GET /api/forge/{q} differs from `mochi forge {q}` on the "
+                    f"same store ({len(body)} B vs {len(enc(local.out))} B)",
+                    {"local": local.out[-3000:], "http": dec(body[:3000])})
+        else:
+            if code == 200:
+                raise Violation(
+                    "P6-forge-http",
+                    f"`mochi forge {q}` fails on the store (rc={local.rc}) but GET "
+                    f"/api/forge/{q} answered 200",
+                    {"local": local.text[-3000:], "http": dec(body[:3000])})
+    # a query that does not exist must not be a 200
+    code, body = http_get(f"{w.url}/api/forge/no-such-query-xyz")
+    if code == 200:
+        raise Violation("P6-forge-http",
+                        "GET /api/forge/no-such-query-xyz answered 200",
+                        {"http": dec(body[:2000])})
+    # and raw bytes must be the file's bytes
+    mains, _ = w.main_files()
+    for path, want in list(mains.items())[:3]:
+        from urllib.parse import quote
+        code, body = http_get(f"{w.url}/api/forge/raw/{quote(path)}")
+        if code != 200:
+            continue
+        try:
+            got = bytes(json.loads(body)["raw"])
+        except Exception:
+            continue
+        if got != want:
+            raise Violation("P6-forge-http",
+                            f"GET /api/forge/raw/{path} is not the file's bytes "
+                            f"({len(got)} B vs {len(want)} B)",
+                            {"path": path})
+    return out
+
+
+def obligation_rows(w: World, u: User) -> list[dict]:
+    r = w.sh.run("obl-rows", [w.mochi, "obligations", "--json", "--remote", w.url],
+                 u.dir)
+    j = r.jsonreply()
+    return (j or {}).get("obligations", []) or []
+
+
+def check_claim_reply(w: World, u: User, ob: str, r: Res, before: list[dict], kind: str):
+    """P2h: a claim or release that exits 0 is the holder `obligations` reports;
+    one that refuses left the holder exactly as it was."""
+    j = r.jsonreply()
+    after = {x["id"]: x.get("holder") for x in obligation_rows(w, u)}
+    was = {x["id"]: x.get("holder") for x in before}
+    if r.rc == EXIT_OK:
+        want = j.get("holder") if j else None
+        if ob in after and after[ob] != want:
+            raise Violation("P2-reply-effect",
+                            f"{kind} {ob} exited 0 saying holder={want!r} but "
+                            f"`obligations` reports {after[ob]!r}",
+                            {"reply": r.out[-3000:]})
+    elif not r.killed:
+        if ob in was and ob in after and was[ob] != after[ob]:
+            raise Violation("P2-refusal-no-effect",
+                            f"{kind} {ob} refused (exit {r.rc}) but the holder went "
+                            f"from {was[ob]!r} to {after[ob]!r}",
+                            {"reply": r.text[-3000:]})
 
 
 def open_ids(w: World, u: User, kinds=("file", "landing", "dropped")) -> list[dict]:
@@ -888,6 +1066,12 @@ def do_op(w: World, op: dict) -> list[Res]:
                 w.retire(ws.pending_removals, f"{u.name} landed a removal from {ws.name}")
                 ws.pending_removals = set()
                 ws.submitted = True
+            if r.rc == EXIT_FLAGGED:
+                w.bump("flagged_landings")
+            j = r.jsonreply()
+            for f in ((j or {}).get("flags") or []):
+                if f != "clean":
+                    w.bump(f"flag_{f}")
             if kind == "land":
                 check_refusal_no_effect(w, before, r, "land")
                 check_land_reply(w, u, ws.name, r, pt)
@@ -940,6 +1124,7 @@ def do_op(w: World, op: dict) -> list[Res]:
                     # a refused resolve decided nothing; its own bytes stay in its ws
                     pass
                 check_refusal_no_effect(w, before2, r, f"resolve {ids}")
+                w.bump("resolve_ok" if r.rc == EXIT_OK else f"resolve_exit_{r.rc}")
                 if r.rc in APPLIED:
                     check_resolve_closed(w, u, ids, r)
 
@@ -957,6 +1142,9 @@ def do_op(w: World, op: dict) -> list[Res]:
             ack = ack_change(r)
             if ack is not None and r.rc in APPLIED:
                 w.acked[ack] = f"step {w.step}: refresh {u.name}/{ws.name} landed it"
+            w.bump("refresh_ok" if r.rc == EXIT_OK else f"refresh_exit_{r.rc}")
+            if "also changed:" in r.text:
+                w.bump("refresh_also_changed")   # the finding-0 shape
             check_refusal_no_effect(w, before, r, "refresh")
 
     elif kind == "status":
@@ -997,6 +1185,99 @@ def do_op(w: World, op: dict) -> list[Res]:
                     raise Violation("P2-refusal-no-effect",
                                     f"pull refused (exit {r.rc}) but changed "
                                     f"{u.name}/.mochi/{f}", {"reply": r.text[-4000:]})
+
+    elif kind == "obligations":
+        out.append(w.sh.run("obligations", [M, "obligations", "--json",
+                                            "--remote", URL], u.dir))
+
+    elif kind in ("claim", "release"):
+        ws = u.workspaces.get(op.get("ws"))
+        if ws:
+            rows = obligation_rows(w, u)
+            if op.get("bogus") or not rows:
+                ob = f"no-such@{w.step:04x}"
+            else:
+                ob = rows[op["which"] % len(rows)]["id"]
+            r = w.sh.run(f"{kind}-{ob[:24]}",
+                         [M, kind, ob, "--workspace", ws.name, "--json",
+                          "--remote", URL], u.dir)
+            out.append(r)
+            ack = ack_change(r)
+            if ack is not None and r.rc in APPLIED:
+                w.acked[ack] = f"step {w.step}: {kind} {ob} by {u.name}"
+            check_claim_reply(w, u, ob, r, rows, kind)
+
+    elif kind == "claim_race":
+        # two users claim the same obligation at the same instant: exactly one
+        # may win, and the loser must not be recorded as the holder
+        other = w.users[op["other"]]
+        rows = obligation_rows(w, u)
+        a = u.workspaces.get(op.get("ws"))
+        b = next(iter(other.workspaces), None)
+        if rows and a and b:
+            ob = rows[w.step % len(rows)]["id"]
+            procs = []
+            for who, wsn in ((u, a.name), (other, b)):
+                argv = [M, "claim", ob, "--workspace", wsn, "--json", "--remote", URL]
+                procs.append(((who, wsn), subprocess.Popen(
+                    _scoped(argv, None, None), cwd=str(who.dir),
+                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=w.sh.env)))
+            winners = []
+            for (who, wsn), pr in procs:
+                o_, e_ = pr.communicate(timeout=180)
+                r = Res(f"claim-race-{who.name}", [], str(who.dir), pr.returncode,
+                        dec(o_ or b""), dec(e_ or b""), 0.0)
+                w.sh.tail.append(r)
+                out.append(r)
+                if r.rc == EXIT_OK:
+                    winners.append(wsn)         # the holder is the workspace id
+                ack = ack_change(r)
+                if ack is not None and r.rc in APPLIED:
+                    w.acked[ack] = f"step {w.step}: claim race won by {who.name}"
+            holder = {x["id"]: x.get("holder") for x in obligation_rows(w, u)}.get(ob)
+            # the holder an obligation records is the workspace id, and workspace
+            # names are only unique per user, so two claims from same-named
+            # workspaces are the same claim and may both succeed
+            if len(set(winners)) > 1:
+                raise Violation("P2-reply-effect",
+                                f"two simultaneous claims of {ob} from different "
+                                f"workspaces both exited 0 ({winners}); the holder "
+                                f"is {holder!r}",
+                                {"replies": [r.out[-1500:] for r in out[-2:]]})
+            if winners and holder not in winners:
+                raise Violation("P2-reply-effect",
+                                f"claim of {ob} exited 0 for workspace {winners[0]} "
+                                f"but the holder is {holder!r}",
+                                {"replies": [r.out[-1500:] for r in out[-2:]]})
+            w.notes.append(f"step {w.step}: claim race on {ob}: winner "
+                           f"{winners or 'none'}, holder {holder!r}")
+
+    elif kind == "forge":
+        out.extend(check_forge_http(w, op["queries"]))
+
+    elif kind == "sorry_edit":
+        # move the obligation queue: prove one away, add one, or rename one
+        ws = u.workspaces.get(op.get("ws"))
+        if ws:
+            d = ws_dir(w, u, ws.name)
+            f = d / OBL_PATH
+            if f.is_file():
+                lines = f.read_bytes().split(b"\n")
+                keep = [x for x in lines if x.strip()]
+                tok = ("so" + "rry").encode()
+                if op["how"] == "prove" and keep:
+                    i = op["n"] % len(keep)
+                    keep[i] = keep[i].replace(b":= by " + tok, b":= rfl")
+                elif op["how"] == "add":
+                    for k in range(op["n"]):
+                        keep.append(f"theorem s{w.step}x{k} : {w.step} = {w.step}"
+                                    f" := by ".encode() + tok)
+                else:
+                    i = op["n"] % len(keep) if keep else 0
+                    if keep:
+                        keep[i] = keep[i].replace(b"theorem ",
+                                                  f"theorem r{w.step}_".encode(), 1)
+                f.write_bytes(b"\n".join(keep) + b"\n")
 
     elif kind == "fetch_history":
         out.append(w.sh.run(f"fetch-{u.name}", [M, "fetch-history"], u.dir))
@@ -1212,7 +1493,7 @@ def check_diff_vs_status(w: World, u: User, ws: str, rdiff: Res, rstat: Res):
     if not j or rdiff.rc != 0 or rstat.rc != 0:
         return
     said = set(j.get("changed") or []) | set(j.get("added") or []) | set(j.get("removed") or [])
-    shown = set(re.findall(r"(?m)^diff --mochi a/(\S+) b/", rdiff.out))
+    shown = set(re.findall(r"(?m)^diff --mochi a/(.*) b/\1$", rdiff.out))
     if shown != said:
         raise Violation("P2-reply-effect",
                         f"`diff {ws}` shows {sorted(shown)} but `status {ws}` says "
@@ -1309,17 +1590,63 @@ def seed_store(rng: random.Random) -> dict[str, bytes]:
         "README.md": b"# fuzz fixture\n",
         "empty.txt": b"",
         "bin.dat": bytes(range(64)),
+        "h\u00e9llo.txt": "héllo\nünïcödé\n".encode(),
+        "\u65e5\u672c\u8a9e/\u30d5\u30a1\u30a4\u30eb.txt": "日本語の行\n".encode(),
+        "emoji-\U0001f3b2.txt": "🎲🎲\n".encode(),
+        "with space.txt": b"spaced\n",
+        "f.txt~F1": b"not a conflict side\n",
+        LONGNAME: b"long\n",
+        "a/b/c/d/e/f/g/deep.txt": b"deep\n",
     }
+
+
+def obligation_file() -> bytes:
+    """The `sorry`s `mochi obligations` reads, assembled so this source file does
+    not itself carry the token the Lean text gate forbids."""
+    tok = "so" + "rry"
+    return "".join(f"theorem {n} : {i} = {i} := by {tok}\n"
+                   for i, n in enumerate(["one", "two", "three"], 1)).encode()
+
+
+def seed_more_changes(w: "World", n: int, fixture: dict[str, bytes]):
+    """Land `n` extra changes locally before mochid starts, for a bigger store.
+
+    `mochi snapshot DIR` snapshots DIR as the WHOLE tree, so the stage has to carry
+    the fixture forward or the seeding quietly replaces it. It did, in the first
+    bigger-store sweep: 400 seeded changes left main holding 40 bland s*.txt files
+    and none of the unicode, long, empty, binary or ~F paths the fixture exists for."""
+    if n <= 0:
+        return
+    stage = w.server / "seedstage"
+    stage.mkdir(parents=True, exist_ok=True)
+    for q, b in fixture.items():
+        f = stage / q
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_bytes(b)
+    for i in range(40):
+        (stage / f"s{i}.txt").write_bytes(f"seed file {i}\n".encode())
+    for i in range(n):
+        f = stage / f"s{i % 40}.txt"
+        with open(f, "ab") as fh:
+            fh.write(f"seeded line {i}\n".encode())
+        r = w.sh.run("seed-change", [w.mochi, "snapshot", "--agent", f"seed{i}",
+                                     "--intent", f"seed change {i}", "seedstage"], w.server)
+        if r.rc != 0:
+            raise RuntimeError(f"seeding change {i} failed: {r.text[:800]}")
+    shutil.rmtree(stage, ignore_errors=True)
 
 
 def do_run(cfg, ops: list[dict] | None = None):
     rng = random.Random(cfg.seed)
-    gen = Gen(rng, cfg.faults, getattr(cfg, "diskfull", False))
+    gen = Gen(rng, cfg.faults, getattr(cfg, "diskfull", False),
+              getattr(cfg, "obligations", False))
     w = World(cfg)
     w.build(cfg.users, seed_store(rng))
     trace: list[dict] = []
     verdict = {"seed": cfg.seed, "users": cfg.users, "faults": cfg.faults,
                "steps_planned": cfg.steps, "outdir": str(w.root),
+               "seed_changes": getattr(cfg, "seed_changes", 0),
+               "obligations": getattr(cfg, "obligations", False),
                "mochi": w.mochi, "mochid": w.mochid}
     try:
         replaying = ops is not None
@@ -1365,6 +1692,7 @@ def do_run(cfg, ops: list[dict] | None = None):
     finally:
         verdict["trace"] = trace
         verdict["allowed"] = w.allowed
+        verdict["coverage"] = w.cover
         verdict["notes"] = w.notes[-200:]
         verdict["tail"] = [{"label": r.label, "argv": r.argv, "cwd": r.cwd, "rc": r.rc,
                             "killed": r.killed, "out": r.out[-1200:], "err": r.err[-1200:]}
@@ -1431,6 +1759,15 @@ def main():
     ap.add_argument("--allow", action="append", default=[],
                     help="regex over 'PROP: detail' of a finding already filed; "
                          "matching violations become notes so the run continues")
+    ap.add_argument("--seed-changes", type=int, default=0,
+                    help="land this many extra changes locally before serving, for a "
+                         "bigger store (400 changes over 40 files costs ~7 s)")
+    ap.add_argument("--obligations", action="store_true",
+                    help="seed a .lean file of `sorry`s so `mochi obligations` is "
+                         "non-empty, and generate obligations/claim/release. NOTE: the "
+                         "remote Lean text gate then refuses every land and resolve, so "
+                         "this mode tests the queue and NOT the landing workflow -- run "
+                         "it as its own sweep, never as the only sweep")
     ap.add_argument("--diskfull", action="store_true",
                     help="also generate fill-the-disk faults; only allowed when the "
                          "output directory is on a small file system")
@@ -1452,6 +1789,8 @@ def main():
     cfg.outdir_base = base
     cfg.allow = a.allow
     cfg.diskfull = a.diskfull
+    cfg.seed_changes = a.seed_changes
+    cfg.obligations = a.obligations
     if a.diskfull:
         guard_small(base)
 
@@ -1495,6 +1834,8 @@ def main():
     cfg.seed = data.get("seed", 1)
     cfg.users = data.get("users", a.users)
     cfg.faults = data.get("faults", True)
+    cfg.seed_changes = data.get("seed_changes", 0)
+    cfg.obligations = data.get("obligations", False)
     cfg.port = port_for(cfg.seed)
 
     if a.cmd == "replay":

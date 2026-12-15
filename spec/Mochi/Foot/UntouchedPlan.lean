@@ -1,4 +1,5 @@
 import Mochi.Foot.UntouchedNative
+import Mochi.Foot.LandReportThin
 
 /-! The production table planner for the already accepted U landing route.
 All old planners and their statements remain available unchanged. -/

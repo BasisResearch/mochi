@@ -1,5 +1,6 @@
 import Mochi.Shell.Store
 import Mochi.Foot.ClientPlan
+import Mochi.Disk.BootVerifyText
 import Mochi.Foot.GroupedOps
 import Mochi.Disk.BootLocated
 import Mochi.Disk.FootStamp
@@ -208,7 +209,11 @@ through bytes cannot be an equality of map values. It does not need to be --
 takes the change being on main, which is the `R.main.contains` check below. -/
 
 def flatTabFile : String := s!"{dir}/flat-parent"
-def flatTabStampFile : String := s!"{dir}/flat-parent-stamp-v1"
+-- v2 is the `Option (List Nat)` payload. A v1 payload wrote the ids as a bare
+-- list, so a file with one line decodes under v2 as `some` with that line's id
+-- read as a length -- a silent wrong answer, not a decode failure. The stamp
+-- name carries the schema so a v1 pair on disk is a miss and is rewritten.
+def flatTabStampFile : String := s!"{dir}/flat-parent-stamp-v2"
 
 /-- The flat prefix table at main's last change: the stamped one when the stamp
 names exactly this store and its change is on main, else built and written.
@@ -257,13 +262,50 @@ def flatTab (busy : Bool) (ob lb : ByteArray) (R : Mochi.Foot.Rd) :
   let some (c, rows) ← flatRows busy ob lb R | return none
   return some (Mochi.Foot.tabOfRows c (Mochi.Foot.flatRowIds rows))
 
+/-! ## P5's text index, read (C31-G7-mapped-indexes)
+
+`.mochi/footprint/text-index` is the daemon's: `Mochid.prepareFootTexts` writes it
+and keeps it canonical. This reads it and never writes it, so nothing here can
+change what a daemon would publish.
+
+What it must establish is `Foot.TextIndexWritten D (some tm)`, and it establishes
+it the way the daemon's own reuse path does -- `Disk.verifyTextBytes`, the exact
+streaming check, whose `verifyTextBytes_sound` gives `raw = encIx (textSpanRows D)`
+and the canonical cell count, plus the cell bound and the size agreement the
+daemon rejects on. No stamp is read at all: the stamp is a hash, and a hash does
+not establish canonicality -- `prepareFootTexts` says so itself, and verifying is
+cheap (the daemon logs 1.8 s for 1,599,080 texts on the 1,175-landing clone).
+
+Without it `Disk.textRead` answers each line by decoding that line's owning change
+against a one-entry object cache, which is the whole of a local `workspace
+status`'s time on a production-sized store. -/
+
+def textIndexFile : String := s!"{dir}/text-index"
+
+/-- The mapped text index for these tables, if the daemon has left a canonical
+one. `none` is not a failure: `Foot.clientStoreTexts` then reads line texts the
+way it did before. -/
+def textIndex (D : Mochi.Disk.RdTables) : IO (Option Mochi.Disk.Mmap) := do
+  try
+    let raw ← IO.FS.readBinFile textIndexFile
+    let some (count, _) := Mochi.Disk.verifyTextBytes raw
+      (Mochi.Disk.checkedTextSpans D) D.small.storeOrder.toList | return none
+    -- `verifyTextBytes_sound`: `count` is `(ixCells (textSpanRows D)).length`,
+    -- so this is the numeric bound `TextIndexWritten` asks for, read off the
+    -- verified bytes rather than taken from a stamp.
+    unless count < 256 ^ 8 && raw.size == 16 + 8 * count do return none
+    return some (← Mochi.Disk.Mmap.open textIndexFile)
+  catch _ => return none
+
 /-- The reads of this store through the mapped tables, with the objects file
-mapped: what a one-shot command plans on (`Mochi.Foot.clientSnap`). -/
+mapped and line texts out of the text index when there is one: what a one-shot
+command plans on (`Mochi.Foot.clientSnapTexts`, which is `clientSnap`). -/
 def snapshot (busy : Bool) (ob lb : ByteArray) :
     IO (Option Mochi.Remote.RdMachine.SnapF) := do
   let some D ← tables busy ob lb | return none
+  let tm ← textIndex D
   let om := D.objects
   let size := om.size
-  return some (Mochi.Foot.clientSnap D (Thunk.mk fun _ => om.slice 0 size) lb)
+  return some (Mochi.Foot.clientSnapTexts D tm (Thunk.mk fun _ => om.slice 0 size) lb)
 
 end Mochi.Shell.FootRead

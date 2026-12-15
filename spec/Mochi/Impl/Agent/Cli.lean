@@ -2258,6 +2258,22 @@ def syncActs (dir : String) (have_ W : List (List String × Bytes)) : List Actio
   (W.flatMap fun (p, b) => if have_.lookup p == some b then [] else [mkParent dir p, safeWrite (underDir dir p) b]) ++
   (have_.filterMap fun (p, _) => if (W.lookup p).isSome then none else some (.rmtree (underDir dir p)))
 
+/-- The workspace's own bytes at a path the view it is being synced to does not have: an
+edit, or a file the workspace wrote, at a path `main` has removed or re-created. `syncActs`
+deletes a path `W` does not have, and these bytes are in no change -- the workspace never
+landed them -- so they would be left in no file on the machine
+(C27-R-refresh-drops-edit, found by `tools/fuzz`). `land` keeps them and opens a dropped
+item; `refresh` keeps the file and names it: the kept entries are appended to the view the
+sync runs against, so the sync neither deletes a kept edit nor writes over it, and `syncActs`
+itself is unchanged.
+
+`baseAt` is the workspace's own base view, rendered as the checkout wrote it
+(`joinLines`): a file still holding its base's checkout bytes is not an edit, and syncing it
+away loses nothing, since those bytes are the base change's. -/
+def keptEdits (files : List (List String × Bytes)) (baseAt : List String → Option Bytes)
+    (W : List (List String × Bytes)) : List (List String × Bytes) :=
+  files.filter fun (p, b) => (W.lookup p).isNone && baseAt p != some b && !p.contains ".mochi"
+
 def changedCaches (u v : FileCache) : List (List String) :=
   let ps := fun (c : FileCache) => (c.paths.get.filter fun (_, p) => !p.contains ".mochi").map (·.2)
   ((ps u ++ ps v).eraseDups).filter fun p => u.lookup p != v.lookup p
@@ -2415,11 +2431,15 @@ def refreshOn (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (st : FSta
     else
     -- `main` may be conflicted (a file, or the tree): the workspace gets `viewFilesAny`
     -- (a conflicted file as its first side, a second entry at one path as NAME~F<inode>)
-    let W := viewFilesAny st2 st2.headView
+    let W0 := viewFilesAny st2 st2.headView
     let hconf := (conflictFiles st2 ++ conflictFilesLenient st2).map (·.2) ++ ((treeConflicts (srcOfF st2).tree).eraseDups.filterMap
       fun f => lastPathOf (srcOfF st2) f)
     let oldV := st.changeView n
     let newV := st.changeView h
+    -- the workspace's own bytes at a path this view does not have (`keptEdits`)
+    let kept := keptEdits inp.files (fun p => (fileAt oldV p).map joinLines) W0
+    let W := W0 ++ kept
+    let keptP := kept.map (·.1)
     let moved := (parseReads inp.reads).filter fun p => fileAt oldV p != fileAt newV p
     if !moved.isEmpty then
       failA json s!"refresh refused: since your last landing you read {", ".intercalate (moved.map pathStr)}, which main has changed; land first (mochi land), then refresh"
@@ -2439,12 +2459,15 @@ def refreshOn (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (st : FSta
         ("base", .num h),
         ("changed", .arr (hs.map fun (p, d) => .obj [("path", .str (pathStr p)), ("diff", .str d)])),
         ("also_changed", .arr (others.map fun p => .str (pathStr p))),
+        ("kept", .arr (keptP.map fun p => .str (pathStr p))),
         ("open", .arr (opn.map .str)), ("conflicted", .arr (hconf.map fun p => .str (pathStr p))),
         ("exit", .num exitOk)])]
      else [say s!"workspace {wsId ws} moved from change {n} to change {h}, keeping its edits\n"] ++
       hconf.map (fun p => say s!"conflicted on main: {pathStr p} (your workspace has one side; mochi conflicts)\n") ++
       hs.map (fun (p, d) => say s!"--- {pathStr p}: changed (your last read -> main)\n{d}\n") ++
       (if others.isEmpty then [] else [say s!"also changed: {", ".intercalate (others.map pathStr)}\n"]) ++
+      (if keptP.isEmpty then [] else
+        [say s!"kept: your edits to {", ".intercalate (keptP.map pathStr)} are in no file on main: another landing removed or re-created it without them, so they are still in your workspace and not on your new base; land them (mochi land) to open them as conflict items, or delete the file if main's removal is right\n"]) ++
       (if opn.isEmpty then [] else
         [say s!"next: run your tests here, then mochi resolve {" ".intercalate opn} --workspace {wsId ws}\n"])) ++
     [event inp.now "refresh" [("workspace", .str (wsId ws)), ("from", .num n), ("base", .num h)], .exit exitOk]
@@ -2502,9 +2525,12 @@ def refreshOnM (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (st : FSt
     else
     -- `main` may be conflicted (a file, or the tree): the workspace gets `viewFilesAny`
     -- (a conflicted file as its first side, a second entry at one path as NAME~F<inode>)
-    let W := viewFilesAny st2 st2.headView
+    let W0 := viewFilesAny st2 st2.headView
     let hconf := (conflictFiles st2 ++ conflictFilesLenient st2).map (·.2) ++ ((treeConflicts (srcOfF st2).tree).eraseDups.filterMap
       fun f => lastPathOf (srcOfF st2) f)
+    let kept := keptEdits inp.files (fun p => (nc.lookup p).map joinLines) W0
+    let W := W0 ++ kept
+    let keptP := kept.map (·.1)
     let moved := (parseReads inp.reads).filter fun p => nc.lookup p != hc.lookup p
     if !moved.isEmpty then
       failA json s!"refresh refused: since your last landing you read {", ".intercalate (moved.map pathStr)}, which main has changed; land first (mochi land), then refresh"
@@ -2524,12 +2550,15 @@ def refreshOnM (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (st : FSt
         ("base", .num h),
         ("changed", .arr (hs.map fun (p, d) => .obj [("path", .str (pathStr p)), ("diff", .str d)])),
         ("also_changed", .arr (others.map fun p => .str (pathStr p))),
+        ("kept", .arr (keptP.map fun p => .str (pathStr p))),
         ("open", .arr (opn.map .str)), ("conflicted", .arr (hconf.map fun p => .str (pathStr p))),
         ("exit", .num exitOk)])]
      else [say s!"workspace {wsId ws} moved from change {n} to change {h}, keeping its edits\n"] ++
       hconf.map (fun p => say s!"conflicted on main: {pathStr p} (your workspace has one side; mochi conflicts)\n") ++
       hs.map (fun (p, d) => say s!"--- {pathStr p}: changed (your last read -> main)\n{d}\n") ++
       (if others.isEmpty then [] else [say s!"also changed: {", ".intercalate (others.map pathStr)}\n"]) ++
+      (if keptP.isEmpty then [] else
+        [say s!"kept: your edits to {", ".intercalate (keptP.map pathStr)} are in no file on main: another landing removed or re-created it without them, so they are still in your workspace and not on your new base; land them (mochi land) to open them as conflict items, or delete the file if main's removal is right\n"]) ++
       (if opn.isEmpty then [] else
         [say s!"next: run your tests here, then mochi resolve {" ".intercalate opn} --workspace {wsId ws}\n"])) ++
     [event inp.now "refresh" [("workspace", .str (wsId ws)), ("from", .num n), ("base", .num h)], .exit exitOk]

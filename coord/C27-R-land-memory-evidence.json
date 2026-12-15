@@ -1,9 +1,9 @@
 {
   "task": "C27-R-land-memory",
-  "status": "first_reduction_landed1215_clean_task_active_original_Framework_failure",
+  "status": "complete; combined109 final1322 all gates pass; all8 loaded controls clean; strict target full-byte-identical",
   "base": 1180,
   "owner": "codex-s4p2",
-  "scope": "loaded hot land; retain exact post-state inside one planning attempt",
+  "scope": "1215 historical loaded post-state reuse; current combined109: deferred payloads, borrowed compact loaded history, mapped thin/shared reports and exact append framing",
   "method": {
     "private": "Maximum250ms sampled Private_Clean+Private_Dirty, lowerbound on instantaneouspeak",
     "rss": "VmHWM; childRSS includes shared parentpages",
@@ -1031,5 +1031,1155 @@
     "exact_request": "not yet available",
     "full_serve_args": "not yet available; verify --hot/cold/mapped",
     "interpretation": "separate original-workload failure; representative import result must not be claimed to solve it"
-  }
+  },
+  "mapped_native_followup": {
+    "state": "implemented,gated42lemmas; all8 mapped planning controls measured; mapped publication remains separate; combined loaded default target passes",
+    "root_cause": "ReportRd.changeKeysRead -> expandEditsFTR materializes full operation pasts before a past-invariant reply; growing per-key prefixes quadratic",
+    "bounded_old_trace": {
+      "seed_main": 16894,
+      "workspace_total_files": 1223,
+      "content_bytes": 15146229,
+      "lines": 301269,
+      "entry_private_kib": 2132968,
+      "return_private_kib": 7263980,
+      "stopped_before_reply": true,
+      "completed_peak": false,
+      "appended": false
+    },
+    "engine": "Mochi.Foot.NativeThin",
+    "new_engine_lemmas": 42,
+    "main_equalities": [
+      "change_thin",
+      "report_eq",
+      "reply_thin",
+      "callback_thin",
+      "declReadsIndexed_eq",
+      "replyIndexed_eq",
+      "replyDirect_eq",
+      "landResult_eq",
+      "checked_eq",
+      "acts_eq",
+      "tryLand_eq",
+      "tryLand_compiler"
+    ],
+    "assumptions": "full Option(List Action) entry equality unconditional for arbitrary reader/cache/input; existing route provenance/invariant/runtime assumptions unchanged; no allocator theorem",
+    "axioms": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "differential": {
+      "full_option_action_comparisons": 480,
+      "some": 232,
+      "none": 248,
+      "some_includes_error_actions": true,
+      "dropped_file_comparisons": 2432,
+      "span_comparisons": 432,
+      "append_certificate_comparisons": 40,
+      "full_report_comparisons": 576,
+      "full_report_reports": 60,
+      "full_report_errors": 516,
+      "total": 3960,
+      "mismatches": 0
+    },
+    "thin_only": {
+      "binary_sha256": "261b13cf44653f58fc3209462bc861300610e9b1fb67037db3fecb4b52475f5b",
+      "request_sha256": "87a3110857b2ea6acc68e7b085de0ca5b0eb55e9e05341aee8d1822a2fefa13d",
+      "outcome": "time-cap refusal; no append",
+      "seconds": 1801.7789961965755,
+      "cap_mib": 3222,
+      "child_private_peak_kib": 2552004,
+      "child_rss_hwm_kib": 2919708,
+      "parent_rss_hwm_kib": 980448,
+      "store_unchanged": true
+    },
+    "declaration_reader_control": {
+      "lines": [
+        5000,
+        10000,
+        15000
+      ],
+      "old_ms": [
+        519,
+        2249,
+        6026
+      ],
+      "indexed_ms": [
+        42,
+        81,
+        145
+      ],
+      "read_mismatches": 0,
+      "clock_anchored_by_IORef": true,
+      "single_shared_host_observation": true
+    },
+    "combined_binary_1262_sha256": "eb51064c0459ed3cdd22a7a79c4bfcfdc8464622d3701a4da36f01ddaeaf5785",
+    "measurements_pending": false,
+    "fixtures": "deterministic representative total-workspace source prefixes; not the recovered Framework original; exact flags/base/bytes still requested on board",
+    "gates_1262": {
+      "native_default": true,
+      "statement_definitions_unchanged": true,
+      "axioms_standard_only": true,
+      "no_sorry_text": 0,
+      "tcb": true,
+      "board": true,
+      "normal_suites": 4,
+      "hot_suites": 4,
+      "mapped_additional_suites": 2
+    },
+    "fresh_refresh": {
+      "from": 1269,
+      "base": 1295,
+      "open": [],
+      "conflicted": [],
+      "all18_own_files_preserved_before_parent_projection": true
+    },
+    "raw_directory": ".worker/c27-land-memory/",
+    "engine_modules": [
+      "Mochi.Foot.LandReportThin",
+      "Mochi.Foot.LandDropsShared",
+      "Mochi.Foot.LandSpanShared",
+      "Mochi.Foot.LandAppendCert",
+      "Mochi.Foot.ReportFlagsThin"
+    ],
+    "activation": {
+      "old_pure_definitions_modified": false,
+      "UntouchedPlan_import": "Mochi.Foot.LandReportThin",
+      "Mochid_shell": "ReportFlagsThin import and single rowsFoot report call; complete Report projection equality"
+    },
+    "final_binary_sha256": "693cfd459361318110d6e5b6baf6af379bcef3aecf105d46b78961ed440f0e4f",
+    "new_entry_assumptions": [],
+    "strict_39_lemma_observation": {
+      "output": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-land-memory/original-workload/native1269-certified-cove3222",
+      "cap_mib": 3222,
+      "planner_completed": true,
+      "memory_refusal": false,
+      "canonical_batch_verified": true,
+      "delta_verifier": "delta id=16897 objects=23370690 records=2 mismatches 0",
+      "api_reply_received": false,
+      "publication_intentionally_stopped": false,
+      "private_peak_is_sampled_lower_bound": true,
+      "child_private_peak_kib": 2052472,
+      "child_rss_hwm_kib": 2543768,
+      "parent_rss_hwm_kib": 3949120,
+      "request_seconds": 1810.3415268445387,
+      "plan_ms": 135810,
+      "plan_observed_after_boot_s": null,
+      "batch_last_growth_after_boot_s": null,
+      "flags_extended_after_boot_s": null,
+      "flags_main_count": null,
+      "binary_sha256": "5bfb3bccadaeedd014e0f45b77f534e15a753cd89b8928287e1585c3dec2ce4e",
+      "request_sha256": "e53ec91ec0e5ca1408b17b16f062b648a4ebaf1e528dfb70b289cd4bb16bb8f1",
+      "final_sha256": {
+        "objects": "307d5325177d387e25039ca1ebf37fc91c45047f4503ea336fdd21826786070e",
+        "log": "f98a22c606236bc3c734eb714c43d73037a0c892102570224bbe73c5c1f09423"
+      },
+      "dataset": "legitimate Cove16896, with2 previous controlled lands and matching unmodified flags",
+      "total_workspace_files": 1223,
+      "api_outcome": "HTTP timeout after completed child plan and canonical batch; not cap refusal"
+    },
+    "parent_followup": {
+      "static_suspect": "rowsFoot -> ReportRd.report -> change/expandEditsF full operation pasts for flags-only projection",
+      "live_stack_attribution": false,
+      "projection_equality": "ReportFlagsThin.report_eq",
+      "measured_final_outcome": "Cove1223 child93276ms/2368160KiB USS; canonicalbatch exact old39; no reply or saved-flags advancement within90s postappend grace; projection is not demonstrated parent-delay cure"
+    },
+    "final_measurement_policy": {
+      "serial": true,
+      "counts": "total workspace files",
+      "counts_requested": [
+        100,
+        500,
+        1223,
+        3000
+      ],
+      "caps_mib": {
+        "100": 3222,
+        "500": 3222,
+        "1223": 3222,
+        "3000": 8192
+      },
+      "private_sampling_ms": 250,
+      "stop_after_planned_canonical_batch": true,
+      "first_cove1223_post_append_HTTP_grace_seconds": 90,
+      "api_acknowledgement_recorded_separately": true,
+      "delta_check": "official native framing/object/hash codecs; one object plus matching submit and land records; literal old prefixes"
+    },
+    "gates_1295": {
+      "native_default": true,
+      "old_theorem_statements": 8760,
+      "statements_changed": [],
+      "spec_definitions": 173,
+      "spec_defs_changed": [],
+      "meaning_exact": true,
+      "inherited_CkptClone_meaning_diagnostics_against1180": 6,
+      "axioms_lemmas": 42,
+      "axioms_standard_only": true,
+      "no_sorry_text": 0,
+      "TCB": {
+        "entries": 94,
+        "files": 113,
+        "new_trust_entries": 0
+      },
+      "board": true,
+      "normal_suites": 4,
+      "hot_suites": 4,
+      "additional_mapped_suites": 2,
+      "all_pass": true
+    },
+    "curves_1295": {
+      "prod": [
+        {
+          "output": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-land-memory/native1295-flags-prod-total-curve/100",
+          "cap_mib": 3222,
+          "landed": false,
+          "memory_refusal": true,
+          "store_unchanged": true,
+          "private_peak_is_sampled_lower_bound": true,
+          "child_private_peak_kib": 3298732,
+          "child_rss_hwm_kib": 3498020,
+          "parent_rss_hwm_kib": 2378408,
+          "seconds": 30.438339609652758,
+          "receipt": {
+            "failure": "the landing exceeded the server's memory cap; it was not landed\n(the server kept running)\n"
+          },
+          "binary_sha256": "693cfd459361318110d6e5b6baf6af379bcef3aecf105d46b78961ed440f0e4f",
+          "request_sha256": "c8e7933e4dc347614eafb6a3246b71bf30d9d98f1ab3538920804c8b410c9e2c",
+          "final_sha256": {
+            "objects": "d801ac8247be1269422d15e98ddd65f1272116c28e04ce50acd9d29dc8571d83",
+            "log": "e925afd9ebb39d70df7dbd4f3eb9188c9033a54b8ac6e54fb000bfca55947b32"
+          },
+          "reply_sha256": "02fc04aed22c2008fba4e88ccaba8b6b8109e7bf26e1d9b02e569d8a9c4cada9",
+          "planner_completed": false,
+          "api_reply_received": true,
+          "total_workspace_files": 100,
+          "api_landing_acknowledged": false,
+          "completed_planner_peak": false
+        },
+        {
+          "output": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-land-memory/native1295-flags-prod-total-curve/500",
+          "cap_mib": 3222,
+          "landed": false,
+          "memory_refusal": true,
+          "store_unchanged": true,
+          "private_peak_is_sampled_lower_bound": true,
+          "child_private_peak_kib": 2887576,
+          "child_rss_hwm_kib": 3103092,
+          "parent_rss_hwm_kib": 2477996,
+          "seconds": 5.560508967377245,
+          "receipt": {
+            "failure": "the landing exceeded the server's memory cap; it was not landed\n(the server kept running)\n"
+          },
+          "binary_sha256": "693cfd459361318110d6e5b6baf6af379bcef3aecf105d46b78961ed440f0e4f",
+          "request_sha256": "0888f11bbd511c0f5e7d81ceec395d41a6a8aaa172d671a21a47bbca5732966c",
+          "final_sha256": {
+            "objects": "d801ac8247be1269422d15e98ddd65f1272116c28e04ce50acd9d29dc8571d83",
+            "log": "e925afd9ebb39d70df7dbd4f3eb9188c9033a54b8ac6e54fb000bfca55947b32"
+          },
+          "reply_sha256": "02fc04aed22c2008fba4e88ccaba8b6b8109e7bf26e1d9b02e569d8a9c4cada9",
+          "planner_completed": false,
+          "api_reply_received": true,
+          "total_workspace_files": 500,
+          "api_landing_acknowledged": false,
+          "completed_planner_peak": false
+        },
+        {
+          "output": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-land-memory/native1295-flags-prod-total-curve/1223",
+          "cap_mib": 3222,
+          "landed": false,
+          "memory_refusal": true,
+          "store_unchanged": true,
+          "private_peak_is_sampled_lower_bound": true,
+          "child_private_peak_kib": 2724240,
+          "child_rss_hwm_kib": 2961120,
+          "parent_rss_hwm_kib": 2482320,
+          "seconds": 6.284948769956827,
+          "receipt": {
+            "failure": "the landing exceeded the server's memory cap; it was not landed\n(the server kept running)\n"
+          },
+          "binary_sha256": "693cfd459361318110d6e5b6baf6af379bcef3aecf105d46b78961ed440f0e4f",
+          "request_sha256": "88f58de0ab8707c56f03ddcdc4725892cf3ff09427354bb99b546b91d9520ada",
+          "final_sha256": {
+            "objects": "d801ac8247be1269422d15e98ddd65f1272116c28e04ce50acd9d29dc8571d83",
+            "log": "e925afd9ebb39d70df7dbd4f3eb9188c9033a54b8ac6e54fb000bfca55947b32"
+          },
+          "reply_sha256": "02fc04aed22c2008fba4e88ccaba8b6b8109e7bf26e1d9b02e569d8a9c4cada9",
+          "planner_completed": false,
+          "api_reply_received": true,
+          "total_workspace_files": 1223,
+          "api_landing_acknowledged": false,
+          "completed_planner_peak": false
+        },
+        {
+          "output": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-land-memory/native1295-flags-prod-3000/3000",
+          "cap_mib": 8192,
+          "planner_completed": true,
+          "memory_refusal": false,
+          "canonical_batch_verified": true,
+          "delta_verifier": "delta id=1181 objects=29112588 records=2 mismatches 0",
+          "api_reply_received": false,
+          "publication_intentionally_stopped": true,
+          "private_peak_is_sampled_lower_bound": true,
+          "child_private_peak_kib": 6626504,
+          "child_rss_hwm_kib": 6870192,
+          "parent_rss_hwm_kib": 2495928,
+          "request_seconds": 204.0094822840765,
+          "plan_ms": 200354,
+          "plan_observed_after_boot_s": 201.39705690182745,
+          "batch_last_growth_after_boot_s": 203.5123016340658,
+          "flags_extended_after_boot_s": null,
+          "flags_main_count": null,
+          "binary_sha256": "693cfd459361318110d6e5b6baf6af379bcef3aecf105d46b78961ed440f0e4f",
+          "request_sha256": "dd82058ea8cf6ad3333a4eac476ceaa154b8345fe9763b576181af2eb60423d1",
+          "final_sha256": {
+            "objects": "622e2a42865657c46074abccd886d30f7fde5699d50ea91682a02c2d326b5217",
+            "log": "c34966ea07574be759040aa0682b9c91f262b8e65fb1f8e8ec10e200043c9be4"
+          },
+          "total_workspace_files": 3000,
+          "api_landing_acknowledged": false,
+          "completed_planner_peak": true
+        }
+      ],
+      "cove": [
+        {
+          "output": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-land-memory/native1295-flags-cove-total-curve/100",
+          "cap_mib": 3222,
+          "planner_completed": true,
+          "memory_refusal": false,
+          "canonical_batch_verified": true,
+          "delta_verifier": "delta id=16897 objects=2030635 records=2 mismatches 0",
+          "api_reply_received": false,
+          "publication_intentionally_stopped": true,
+          "private_peak_is_sampled_lower_bound": true,
+          "child_private_peak_kib": 531500,
+          "child_rss_hwm_kib": 1034172,
+          "parent_rss_hwm_kib": 996816,
+          "request_seconds": 20.56546258646995,
+          "plan_ms": 19872,
+          "plan_observed_after_boot_s": 19.903525822795928,
+          "batch_last_growth_after_boot_s": 20.054541632533073,
+          "flags_extended_after_boot_s": null,
+          "flags_main_count": null,
+          "binary_sha256": "693cfd459361318110d6e5b6baf6af379bcef3aecf105d46b78961ed440f0e4f",
+          "request_sha256": "6fd023bf63a5bd5bc7292c79ddfa291d401fb2d1d222c568effd5a7bcb241169",
+          "final_sha256": {
+            "objects": "adb79228f6c0422d85ee91b5197a6bd5c2fc6a749fe571a710b2ab7869bdacd3",
+            "log": "f1f2534fdbc16e08ebad941a714287dac94ccb1903c90c262dceb2ddc260cd9f"
+          },
+          "total_workspace_files": 100,
+          "api_landing_acknowledged": false,
+          "completed_planner_peak": true
+        },
+        {
+          "output": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-land-memory/native1295-flags-cove-total-curve/500",
+          "cap_mib": 3222,
+          "planner_completed": true,
+          "memory_refusal": false,
+          "canonical_batch_verified": true,
+          "delta_verifier": "delta id=16897 objects=8187820 records=2 mismatches 0",
+          "api_reply_received": false,
+          "publication_intentionally_stopped": true,
+          "private_peak_is_sampled_lower_bound": true,
+          "child_private_peak_kib": 929444,
+          "child_rss_hwm_kib": 1403468,
+          "parent_rss_hwm_kib": 1246912,
+          "request_seconds": 58.197622631676495,
+          "plan_ms": 56517,
+          "plan_observed_after_boot_s": 57.12447840999812,
+          "batch_last_growth_after_boot_s": 57.67796323914081,
+          "flags_extended_after_boot_s": null,
+          "flags_main_count": null,
+          "binary_sha256": "693cfd459361318110d6e5b6baf6af379bcef3aecf105d46b78961ed440f0e4f",
+          "request_sha256": "d2dbaec3650fd46964c327dcdc56ef656862932512b565e71673036517f99572",
+          "final_sha256": {
+            "objects": "d67916319436dbb2ec855a3a3b274b049b82212831031ce1eb64851f52bc4d22",
+            "log": "cc5cc00d7dad6c18558e2f83e97491c6cbbfd4452afe3b60e2ceb8237651bb5c"
+          },
+          "total_workspace_files": 500,
+          "api_landing_acknowledged": false,
+          "completed_planner_peak": true
+        },
+        {
+          "output": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-land-memory/native1295-flags-cove-first1223/1223",
+          "cap_mib": 3222,
+          "planner_completed": true,
+          "memory_refusal": false,
+          "canonical_batch_verified": true,
+          "delta_verifier": "delta id=16897 objects=23370690 records=2 mismatches 0",
+          "api_reply_received": false,
+          "publication_intentionally_stopped": true,
+          "private_peak_is_sampled_lower_bound": true,
+          "child_private_peak_kib": 2368160,
+          "child_rss_hwm_kib": 2781312,
+          "parent_rss_hwm_kib": 2282996,
+          "plan_ms": 93276,
+          "binary_sha256": "693cfd459361318110d6e5b6baf6af379bcef3aecf105d46b78961ed440f0e4f",
+          "request_sha256": "e53ec91ec0e5ca1408b17b16f062b648a4ebaf1e528dfb70b289cd4bb16bb8f1",
+          "final_sha256": {
+            "objects": "307d5325177d387e25039ca1ebf37fc91c45047f4503ea336fdd21826786070e",
+            "log": "f98a22c606236bc3c734eb714c43d73037a0c892102570224bbe73c5c1f09423"
+          },
+          "total_workspace_files": 1223,
+          "api_landing_acknowledged": false,
+          "request_seconds": 186.60116896405816,
+          "completed_planner_peak": true
+        },
+        {
+          "output": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-land-memory/native1295-flags-cove-total-curve/3000",
+          "cap_mib": 8192,
+          "planner_completed": true,
+          "memory_refusal": false,
+          "canonical_batch_verified": true,
+          "delta_verifier": "delta id=16897 objects=52117097 records=2 mismatches 0",
+          "api_reply_received": false,
+          "publication_intentionally_stopped": true,
+          "private_peak_is_sampled_lower_bound": true,
+          "child_private_peak_kib": 4048824,
+          "child_rss_hwm_kib": 4278348,
+          "parent_rss_hwm_kib": 4140360,
+          "request_seconds": 242.09362556785345,
+          "plan_ms": 225694,
+          "plan_observed_after_boot_s": 226.79245303198695,
+          "batch_last_growth_after_boot_s": 241.44041055440903,
+          "flags_extended_after_boot_s": null,
+          "flags_main_count": null,
+          "binary_sha256": "693cfd459361318110d6e5b6baf6af379bcef3aecf105d46b78961ed440f0e4f",
+          "request_sha256": "eb6b1c70f58f2f993ab749080f80a676c088ca5bee013b6717fd24142003cace",
+          "final_sha256": {
+            "objects": "c10e467195e584f5bd46155786e67f8aba89a5f221481a8eeb1f37db8c9d9070",
+            "log": "571208efc7cd07fb640544617571101f773b433a560f36c535eec5e03e0325ea"
+          },
+          "total_workspace_files": 3000,
+          "api_landing_acknowledged": false,
+          "completed_planner_peak": true
+        }
+      ]
+    },
+    "default_loaded_followup": {
+      "state": "all8 loaded ordinaryRPC controls clean; strict1223 matched1313 byte-identical at2.847GiB; combined109 gates1318/landing pending",
+      "source_base": 1305,
+      "binary_sha256": "ce2fd31fc29b90f7cc85bdce5a5c52acf8dc2f32ef5beb430f30dc3510dccbe6",
+      "mechanism": "explicit borrowed edit-list/key traversal and shared per-key marker avoid inherited refcount writes and repeated marker allocation",
+      "entry_equality": "LandPayloadDeferred.checked_eq, with ReplyShapeBorrowed.store_eq",
+      "new_assumptions": [],
+      "engine_lemmas": 67,
+      "native_comparisons": 15388,
+      "native_mismatches": 0,
+      "curves_1305": {
+        "prod": [
+          {
+            "output": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-land-memory/loaded1305-borrowed-prod-total-curve/100",
+            "cap_mib": 3222,
+            "planner_completed": true,
+            "memory_refusal": false,
+            "canonical_batch_verified": true,
+            "delta_verifier": "delta id=1181 objects=638792 records=2 mismatches 0",
+            "api_reply_received": true,
+            "api_landing_acknowledged": true,
+            "receipt": {
+              "ok": true,
+              "change": 1181,
+              "flags": [
+                "clean"
+              ],
+              "exit": 0
+            },
+            "publication_intentionally_stopped": false,
+            "private_peak_is_sampled_lower_bound": true,
+            "child_private_peak_kib": 1945204,
+            "child_rss_hwm_kib": 6556708,
+            "parent_rss_hwm_kib": 6603308,
+            "request_seconds": 30.45620326977223,
+            "plan_ms": null,
+            "plan_observed_after_boot_s": null,
+            "batch_last_growth_after_boot_s": null,
+            "flags_extended_after_boot_s": null,
+            "flags_main_count": null,
+            "binary_sha256": "ce2fd31fc29b90f7cc85bdce5a5c52acf8dc2f32ef5beb430f30dc3510dccbe6",
+            "request_sha256": "c8e7933e4dc347614eafb6a3246b71bf30d9d98f1ab3538920804c8b410c9e2c",
+            "final_sha256": {
+              "objects": "83691e38db35b505eccf1cc3417b5ab4dc08e92fc949089ed32ba642b8a8056d",
+              "log": "61873331930f20c5bbfa5eaa63458555702ea1977d16b826f042bd9f2f29f398"
+            },
+            "total_workspace_files": 100
+          },
+          {
+            "output": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-land-memory/loaded1305-borrowed-prod-total-curve/500",
+            "cap_mib": 3222,
+            "planner_completed": true,
+            "memory_refusal": false,
+            "canonical_batch_verified": true,
+            "delta_verifier": "delta id=1181 objects=745258 records=2 mismatches 0",
+            "api_reply_received": true,
+            "api_landing_acknowledged": true,
+            "receipt": {
+              "ok": true,
+              "change": 1181,
+              "flags": [
+                "clean"
+              ],
+              "exit": 0
+            },
+            "publication_intentionally_stopped": false,
+            "private_peak_is_sampled_lower_bound": true,
+            "child_private_peak_kib": 1779680,
+            "child_rss_hwm_kib": 6398032,
+            "parent_rss_hwm_kib": 6448152,
+            "request_seconds": 30.84033149573952,
+            "plan_ms": null,
+            "plan_observed_after_boot_s": null,
+            "batch_last_growth_after_boot_s": null,
+            "flags_extended_after_boot_s": null,
+            "flags_main_count": null,
+            "binary_sha256": "ce2fd31fc29b90f7cc85bdce5a5c52acf8dc2f32ef5beb430f30dc3510dccbe6",
+            "request_sha256": "0888f11bbd511c0f5e7d81ceec395d41a6a8aaa172d671a21a47bbca5732966c",
+            "final_sha256": {
+              "objects": "ec334b1009c78b251dd5f2782344427db0937e3dc9ab32256e18eb5914ef5c71",
+              "log": "5cc93c30ddf44aa613cac50c052cf08d9d4b8efef521637ac3fae9e68d4ac4ca"
+            },
+            "total_workspace_files": 500
+          },
+          {
+            "output": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-land-memory/loaded1305-borrowed-prod-total-curve/1223",
+            "cap_mib": 3222,
+            "planner_completed": true,
+            "memory_refusal": false,
+            "canonical_batch_verified": true,
+            "delta_verifier": "delta id=1181 objects=906389 records=2 mismatches 0",
+            "api_reply_received": true,
+            "api_landing_acknowledged": true,
+            "receipt": {
+              "ok": true,
+              "change": 1181,
+              "flags": [
+                "clean"
+              ],
+              "exit": 0
+            },
+            "publication_intentionally_stopped": false,
+            "private_peak_is_sampled_lower_bound": true,
+            "child_private_peak_kib": 1483664,
+            "child_rss_hwm_kib": 6114512,
+            "parent_rss_hwm_kib": 6165220,
+            "request_seconds": 26.61157319508493,
+            "plan_ms": null,
+            "plan_observed_after_boot_s": null,
+            "batch_last_growth_after_boot_s": null,
+            "flags_extended_after_boot_s": null,
+            "flags_main_count": null,
+            "binary_sha256": "ce2fd31fc29b90f7cc85bdce5a5c52acf8dc2f32ef5beb430f30dc3510dccbe6",
+            "request_sha256": "88f58de0ab8707c56f03ddcdc4725892cf3ff09427354bb99b546b91d9520ada",
+            "final_sha256": {
+              "objects": "323233656b4c35f1d3163ca164463241a83abcf8187cf14b5ceca17cda6bb72c",
+              "log": "d05c24d3a5fe4ed6677883d5c4fbdfd5f0b5b2928cbbd395050eac93fcc136dd"
+            },
+            "total_workspace_files": 1223
+          },
+          {
+            "output": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-land-memory/loaded1305-borrowed-prod-total-curve/3000",
+            "cap_mib": 8192,
+            "planner_completed": true,
+            "memory_refusal": false,
+            "canonical_batch_verified": true,
+            "delta_verifier": "delta id=1181 objects=29112588 records=2 mismatches 0",
+            "api_reply_received": true,
+            "api_landing_acknowledged": true,
+            "receipt": {
+              "ok": true,
+              "change": 1181,
+              "flags": [
+                "clean"
+              ],
+              "exit": 0
+            },
+            "publication_intentionally_stopped": false,
+            "private_peak_is_sampled_lower_bound": true,
+            "child_private_peak_kib": 3426008,
+            "child_rss_hwm_kib": 8127816,
+            "parent_rss_hwm_kib": 8272964,
+            "request_seconds": 52.75938947033137,
+            "plan_ms": null,
+            "plan_observed_after_boot_s": null,
+            "batch_last_growth_after_boot_s": null,
+            "flags_extended_after_boot_s": null,
+            "flags_main_count": null,
+            "binary_sha256": "ce2fd31fc29b90f7cc85bdce5a5c52acf8dc2f32ef5beb430f30dc3510dccbe6",
+            "request_sha256": "dd82058ea8cf6ad3333a4eac476ceaa154b8345fe9763b576181af2eb60423d1",
+            "final_sha256": {
+              "objects": "622e2a42865657c46074abccd886d30f7fde5699d50ea91682a02c2d326b5217",
+              "log": "c34966ea07574be759040aa0682b9c91f262b8e65fb1f8e8ec10e200043c9be4"
+            },
+            "total_workspace_files": 3000
+          }
+        ],
+        "cove": [
+          {
+            "output": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-land-memory/loaded1305-borrowed-cove-total-curve/100",
+            "cap_mib": 3222,
+            "planner_completed": true,
+            "memory_refusal": false,
+            "canonical_batch_verified": true,
+            "delta_verifier": "delta id=16897 objects=2030635 records=2 mismatches 0",
+            "api_reply_received": true,
+            "api_landing_acknowledged": true,
+            "receipt": {
+              "ok": true,
+              "change": 16897,
+              "flags": [
+                "clean"
+              ],
+              "exit": 0
+            },
+            "publication_intentionally_stopped": false,
+            "private_peak_is_sampled_lower_bound": true,
+            "child_private_peak_kib": 1733536,
+            "child_rss_hwm_kib": 4861948,
+            "parent_rss_hwm_kib": 4898516,
+            "request_seconds": 18.11339421849698,
+            "plan_ms": null,
+            "plan_observed_after_boot_s": null,
+            "batch_last_growth_after_boot_s": null,
+            "flags_extended_after_boot_s": null,
+            "flags_main_count": null,
+            "binary_sha256": "ce2fd31fc29b90f7cc85bdce5a5c52acf8dc2f32ef5beb430f30dc3510dccbe6",
+            "request_sha256": "6fd023bf63a5bd5bc7292c79ddfa291d401fb2d1d222c568effd5a7bcb241169",
+            "final_sha256": {
+              "objects": "adb79228f6c0422d85ee91b5197a6bd5c2fc6a749fe571a710b2ab7869bdacd3",
+              "log": "f1f2534fdbc16e08ebad941a714287dac94ccb1903c90c262dceb2ddc260cd9f"
+            },
+            "total_workspace_files": 100
+          },
+          {
+            "output": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-land-memory/loaded1305-borrowed-cove-total-curve/500",
+            "cap_mib": 3222,
+            "planner_completed": true,
+            "memory_refusal": false,
+            "canonical_batch_verified": true,
+            "delta_verifier": "delta id=16897 objects=8187820 records=2 mismatches 0",
+            "api_reply_received": true,
+            "api_landing_acknowledged": true,
+            "receipt": {
+              "ok": true,
+              "change": 16897,
+              "flags": [
+                "clean"
+              ],
+              "exit": 0
+            },
+            "publication_intentionally_stopped": false,
+            "private_peak_is_sampled_lower_bound": true,
+            "child_private_peak_kib": 1937904,
+            "child_rss_hwm_kib": 5091604,
+            "parent_rss_hwm_kib": 5324988,
+            "request_seconds": 16.943485794588923,
+            "plan_ms": null,
+            "plan_observed_after_boot_s": null,
+            "batch_last_growth_after_boot_s": null,
+            "flags_extended_after_boot_s": null,
+            "flags_main_count": null,
+            "binary_sha256": "ce2fd31fc29b90f7cc85bdce5a5c52acf8dc2f32ef5beb430f30dc3510dccbe6",
+            "request_sha256": "d2dbaec3650fd46964c327dcdc56ef656862932512b565e71673036517f99572",
+            "final_sha256": {
+              "objects": "d67916319436dbb2ec855a3a3b274b049b82212831031ce1eb64851f52bc4d22",
+              "log": "cc5cc00d7dad6c18558e2f83e97491c6cbbfd4452afe3b60e2ceb8237651bb5c"
+            },
+            "total_workspace_files": 500
+          },
+          {
+            "output": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-land-memory/loaded1305-borrowed-cove-first1223/1223",
+            "cap_mib": 3222,
+            "planner_completed": true,
+            "memory_refusal": false,
+            "canonical_batch_verified": true,
+            "delta_verifier": "delta id=16897 objects=23370690 records=2 mismatches 0",
+            "api_reply_received": true,
+            "api_landing_acknowledged": true,
+            "receipt": {
+              "ok": true,
+              "change": 16897,
+              "flags": [
+                "clean"
+              ],
+              "exit": 0
+            },
+            "publication_intentionally_stopped": false,
+            "private_peak_is_sampled_lower_bound": true,
+            "child_private_peak_kib": 2991224,
+            "child_rss_hwm_kib": 6179488,
+            "parent_rss_hwm_kib": 6455760,
+            "request_seconds": 30.502634035423398,
+            "plan_ms": null,
+            "plan_observed_after_boot_s": null,
+            "batch_last_growth_after_boot_s": null,
+            "flags_extended_after_boot_s": null,
+            "flags_main_count": null,
+            "binary_sha256": "ce2fd31fc29b90f7cc85bdce5a5c52acf8dc2f32ef5beb430f30dc3510dccbe6",
+            "request_sha256": "e53ec91ec0e5ca1408b17b16f062b648a4ebaf1e528dfb70b289cd4bb16bb8f1",
+            "final_sha256": {
+              "objects": "307d5325177d387e25039ca1ebf37fc91c45047f4503ea336fdd21826786070e",
+              "log": "f98a22c606236bc3c734eb714c43d73037a0c892102570224bbe73c5c1f09423"
+            },
+            "total_workspace_files": 1223
+          },
+          {
+            "output": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-land-memory/loaded1305-borrowed-cove-total-curve/3000",
+            "cap_mib": 8192,
+            "planner_completed": true,
+            "memory_refusal": false,
+            "canonical_batch_verified": true,
+            "delta_verifier": "delta id=16897 objects=52117097 records=2 mismatches 0",
+            "api_reply_received": true,
+            "api_landing_acknowledged": true,
+            "receipt": {
+              "ok": true,
+              "change": 16897,
+              "flags": [
+                "clean"
+              ],
+              "exit": 0
+            },
+            "publication_intentionally_stopped": false,
+            "private_peak_is_sampled_lower_bound": true,
+            "child_private_peak_kib": 4943384,
+            "child_rss_hwm_kib": 8130304,
+            "parent_rss_hwm_kib": 8675948,
+            "request_seconds": 84.4951574895531,
+            "plan_ms": null,
+            "plan_observed_after_boot_s": null,
+            "batch_last_growth_after_boot_s": null,
+            "flags_extended_after_boot_s": null,
+            "flags_main_count": null,
+            "binary_sha256": "ce2fd31fc29b90f7cc85bdce5a5c52acf8dc2f32ef5beb430f30dc3510dccbe6",
+            "request_sha256": "eb6b1c70f58f2f993ab749080f80a676c088ca5bee013b6717fd24142003cace",
+            "final_sha256": {
+              "objects": "c10e467195e584f5bd46155786e67f8aba89a5f221481a8eeb1f37db8c9d9070",
+              "log": "571208efc7cd07fb640544617571101f773b433a560f36c535eec5e03e0325ea"
+            },
+            "total_workspace_files": 3000
+          }
+        ]
+      },
+      "strict1223_literal_equality": {
+        "reply-0.bin": true,
+        ".mochi/objects": true,
+        ".mochi/log": true
+      },
+      "matched_same_head_pending": true,
+      "same_head_pair": {
+        "before": {
+          "output": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-land-memory/paired1313-before",
+          "cap_mib": 8192,
+          "planner_completed": true,
+          "memory_refusal": false,
+          "canonical_batch_verified": true,
+          "delta_verifier": "delta id=16897 objects=23370690 records=2 mismatches 0",
+          "api_reply_received": true,
+          "api_landing_acknowledged": true,
+          "receipt": {
+            "ok": true,
+            "change": 16897,
+            "flags": [
+              "clean"
+            ],
+            "exit": 0
+          },
+          "publication_intentionally_stopped": false,
+          "private_peak_is_sampled_lower_bound": true,
+          "child_private_peak_kib": 4384880,
+          "child_rss_hwm_kib": 6805976,
+          "parent_rss_hwm_kib": 6434980,
+          "request_seconds": 67.88091426808387,
+          "plan_ms": 57444,
+          "plan_observed_after_boot_s": null,
+          "batch_last_growth_after_boot_s": null,
+          "flags_extended_after_boot_s": null,
+          "flags_main_count": null,
+          "binary_sha256": "41ec6d2ebb2196b7f48866a602e0af101c4598142779591842a8e11d59886903",
+          "request_sha256": "e53ec91ec0e5ca1408b17b16f062b648a4ebaf1e528dfb70b289cd4bb16bb8f1",
+          "final_sha256": {
+            "objects": "307d5325177d387e25039ca1ebf37fc91c45047f4503ea336fdd21826786070e",
+            "log": "f98a22c606236bc3c734eb714c43d73037a0c892102570224bbe73c5c1f09423"
+          }
+        },
+        "after": {
+          "output": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-land-memory/paired1313-after",
+          "cap_mib": 3222,
+          "planner_completed": true,
+          "memory_refusal": false,
+          "canonical_batch_verified": true,
+          "delta_verifier": "delta id=16897 objects=23370690 records=2 mismatches 0",
+          "api_reply_received": true,
+          "api_landing_acknowledged": true,
+          "receipt": {
+            "ok": true,
+            "change": 16897,
+            "flags": [
+              "clean"
+            ],
+            "exit": 0
+          },
+          "publication_intentionally_stopped": false,
+          "private_peak_is_sampled_lower_bound": true,
+          "child_private_peak_kib": 2985716,
+          "child_rss_hwm_kib": 6163064,
+          "parent_rss_hwm_kib": 6426544,
+          "request_seconds": 66.01259571872652,
+          "plan_ms": 51692,
+          "plan_observed_after_boot_s": null,
+          "batch_last_growth_after_boot_s": null,
+          "flags_extended_after_boot_s": null,
+          "flags_main_count": null,
+          "binary_sha256": "fa1aaba8aa225e25f51a2a981029e369ac4c95e79bb47b58eb84a13b17aefdb2",
+          "request_sha256": "e53ec91ec0e5ca1408b17b16f062b648a4ebaf1e528dfb70b289cd4bb16bb8f1",
+          "final_sha256": {
+            "objects": "307d5325177d387e25039ca1ebf37fc91c45047f4503ea336fdd21826786070e",
+            "log": "f98a22c606236bc3c734eb714c43d73037a0c892102570224bbe73c5c1f09423"
+          }
+        },
+        "mapped": {
+          "output": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-land-memory/paired1313-mapped",
+          "cap_mib": 3222,
+          "planner_completed": true,
+          "memory_refusal": false,
+          "canonical_batch_verified": true,
+          "delta_verifier": "delta id=16897 objects=23370690 records=2 mismatches 0",
+          "api_reply_received": false,
+          "api_landing_acknowledged": false,
+          "receipt": {},
+          "publication_intentionally_stopped": true,
+          "private_peak_is_sampled_lower_bound": true,
+          "child_private_peak_kib": 2116260,
+          "child_rss_hwm_kib": 2605520,
+          "parent_rss_hwm_kib": 2359276,
+          "request_seconds": 108.31064934190363,
+          "plan_ms": 87382,
+          "plan_observed_after_boot_s": 88.65006589051336,
+          "batch_last_growth_after_boot_s": 93.21399369742721,
+          "flags_extended_after_boot_s": null,
+          "flags_main_count": null,
+          "binary_sha256": "fa1aaba8aa225e25f51a2a981029e369ac4c95e79bb47b58eb84a13b17aefdb2",
+          "request_sha256": "e53ec91ec0e5ca1408b17b16f062b648a4ebaf1e528dfb70b289cd4bb16bb8f1",
+          "final_sha256": {
+            "objects": "307d5325177d387e25039ca1ebf37fc91c45047f4503ea336fdd21826786070e",
+            "log": "f98a22c606236bc3c734eb714c43d73037a0c892102570224bbe73c5c1f09423"
+          }
+        }
+      }
+    },
+    "refusal_literal_equality": {
+      "100": {
+        "objects": true,
+        "log": true
+      },
+      "500": {
+        "objects": true,
+        "log": true
+      },
+      "1223": {
+        "objects": true,
+        "log": true
+      }
+    }
+  },
+  "combined": {
+    "base": 1313,
+    "engine_lemmas": 109,
+    "new_caller_assumptions": [],
+    "native_comparisons": 19348,
+    "native_mismatches": 0,
+    "gates": {
+      "native_default": true,
+      "statements_spec_unchanged": true,
+      "standard_axioms_109": true,
+      "no_sorry_text": 0,
+      "TCB": true,
+      "board": true,
+      "normal_suites": 4,
+      "hot_suites": 4,
+      "mapped_suites": 2,
+      "all_pass": true
+    },
+    "source_audit": {
+      "base": 1313,
+      "candidate_vs_native_baseline_changed": [
+        "Mochi/Remote/ReplanPreparedU.lean"
+      ],
+      "candidate_added_modules": [
+        "Mochi/Hot/ReplanReplyClean.lean",
+        "Mochi/Hot/ReplyShapeWith.lean",
+        "Mochi/Hot/SnapshotPayloadDeferred.lean",
+        "Mochi/Hot/DeclWitnessLazy.lean",
+        "Mochi/Hot/ReplyShape.lean",
+        "Mochi/Hot/ReplyShapePlan.lean",
+        "Mochi/Hot/ReplyShapeBorrowed.lean",
+        "Mochi/Hot/ReportNoReads.lean",
+        "Mochi/Remote/LandPayloadDeferred.lean",
+        "Mochi/Remote/BatchShared.lean"
+      ],
+      "old_pure_definition_bodies_changed": false,
+      "109_engine_lemmas": true
+    },
+    "binaries": {
+      "mochi": {
+        "path": ".worker/c27-land-memory/bin/mochi.combined1313",
+        "sha256": "1c9b93b0b7cbea83a755b84b0030b939450b07c1e733515188b2cf7cf04402ef"
+      },
+      "mochid": {
+        "path": ".worker/c27-land-memory/bin/mochid.combined1313",
+        "sha256": "fa1aaba8aa225e25f51a2a981029e369ac4c95e79bb47b58eb84a13b17aefdb2"
+      }
+    },
+    "matched_same_head_pending": false,
+    "matched_same_head": {
+      "before": {
+        "output": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-land-memory/paired1313-before",
+        "cap_mib": 8192,
+        "planner_completed": true,
+        "memory_refusal": false,
+        "canonical_batch_verified": true,
+        "delta_verifier": "delta id=16897 objects=23370690 records=2 mismatches 0",
+        "api_reply_received": true,
+        "api_landing_acknowledged": true,
+        "receipt": {
+          "ok": true,
+          "change": 16897,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0
+        },
+        "publication_intentionally_stopped": false,
+        "private_peak_is_sampled_lower_bound": true,
+        "child_private_peak_kib": 4384880,
+        "child_rss_hwm_kib": 6805976,
+        "parent_rss_hwm_kib": 6434980,
+        "request_seconds": 67.88091426808387,
+        "plan_ms": 57444,
+        "plan_observed_after_boot_s": null,
+        "batch_last_growth_after_boot_s": null,
+        "flags_extended_after_boot_s": null,
+        "flags_main_count": null,
+        "binary_sha256": "41ec6d2ebb2196b7f48866a602e0af101c4598142779591842a8e11d59886903",
+        "request_sha256": "e53ec91ec0e5ca1408b17b16f062b648a4ebaf1e528dfb70b289cd4bb16bb8f1",
+        "final_sha256": {
+          "objects": "307d5325177d387e25039ca1ebf37fc91c45047f4503ea336fdd21826786070e",
+          "log": "f98a22c606236bc3c734eb714c43d73037a0c892102570224bbe73c5c1f09423"
+        }
+      },
+      "after": {
+        "output": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-land-memory/paired1313-after",
+        "cap_mib": 3222,
+        "planner_completed": true,
+        "memory_refusal": false,
+        "canonical_batch_verified": true,
+        "delta_verifier": "delta id=16897 objects=23370690 records=2 mismatches 0",
+        "api_reply_received": true,
+        "api_landing_acknowledged": true,
+        "receipt": {
+          "ok": true,
+          "change": 16897,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0
+        },
+        "publication_intentionally_stopped": false,
+        "private_peak_is_sampled_lower_bound": true,
+        "child_private_peak_kib": 2985716,
+        "child_rss_hwm_kib": 6163064,
+        "parent_rss_hwm_kib": 6426544,
+        "request_seconds": 66.01259571872652,
+        "plan_ms": 51692,
+        "plan_observed_after_boot_s": null,
+        "batch_last_growth_after_boot_s": null,
+        "flags_extended_after_boot_s": null,
+        "flags_main_count": null,
+        "binary_sha256": "fa1aaba8aa225e25f51a2a981029e369ac4c95e79bb47b58eb84a13b17aefdb2",
+        "request_sha256": "e53ec91ec0e5ca1408b17b16f062b648a4ebaf1e528dfb70b289cd4bb16bb8f1",
+        "final_sha256": {
+          "objects": "307d5325177d387e25039ca1ebf37fc91c45047f4503ea336fdd21826786070e",
+          "log": "f98a22c606236bc3c734eb714c43d73037a0c892102570224bbe73c5c1f09423"
+        }
+      },
+      "mapped": {
+        "output": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-land-memory/paired1313-mapped",
+        "cap_mib": 3222,
+        "planner_completed": true,
+        "memory_refusal": false,
+        "canonical_batch_verified": true,
+        "delta_verifier": "delta id=16897 objects=23370690 records=2 mismatches 0",
+        "api_reply_received": false,
+        "api_landing_acknowledged": false,
+        "receipt": {},
+        "publication_intentionally_stopped": true,
+        "private_peak_is_sampled_lower_bound": true,
+        "child_private_peak_kib": 2116260,
+        "child_rss_hwm_kib": 2605520,
+        "parent_rss_hwm_kib": 2359276,
+        "request_seconds": 108.31064934190363,
+        "plan_ms": 87382,
+        "plan_observed_after_boot_s": 88.65006589051336,
+        "batch_last_growth_after_boot_s": 93.21399369742721,
+        "flags_extended_after_boot_s": null,
+        "flags_main_count": null,
+        "binary_sha256": "fa1aaba8aa225e25f51a2a981029e369ac4c95e79bb47b58eb84a13b17aefdb2",
+        "request_sha256": "e53ec91ec0e5ca1408b17b16f062b648a4ebaf1e528dfb70b289cd4bb16bb8f1",
+        "final_sha256": {
+          "objects": "307d5325177d387e25039ca1ebf37fc91c45047f4503ea336fdd21826786070e",
+          "log": "f98a22c606236bc3c734eb714c43d73037a0c892102570224bbe73c5c1f09423"
+        }
+      }
+    },
+    "matched_literal_equality": {
+      "reply-0.bin": true,
+      ".mochi/objects": true,
+      ".mochi/log": true
+    },
+    "matched_private_reduction_fraction": 0.31908832168725254,
+    "integration_base": 1322,
+    "fresh_refresh_preservation": {
+      "base_before": 1318,
+      "base_after": 1322,
+      "backup": "/tmp/s4-land-memory-loaded.preland-20261215T002425Z.bak",
+      "also_changed_overlap_edited": [
+        "spec/Mochid.lean"
+      ],
+      "edited_files_missing": [],
+      "edited_files_with_peer_changes": [
+        "spec/Mochid.lean"
+      ],
+      "own_flags_projection_retained": true,
+      "peer_mapped_api_import_retained": true,
+      "other_edited_files_hash_identical": 41,
+      "status": {
+        "ok": true,
+        "workspace": "s4-land-memory-loaded",
+        "base": 1322,
+        "clean": false,
+        "changed": [
+          "coord/C27-R-land-memory-evidence.json",
+          "coord/C27-R-land-memory.md",
+          "coord/tasks/C27-R-land-memory.json",
+          "spec/Mochi/Foot/UntouchedPlan.lean",
+          "spec/Mochi/Remote/ReplanPreparedU.lean",
+          "spec/Mochid.lean",
+          "tools/diag/c27-land-memory/LandMemoryCheck.lean",
+          "tools/diag/c27-land-memory/README.md",
+          "tools/diag/c27-land-memory/lakefile.lean"
+        ],
+        "added": [
+          "spec/Mochi/Foot/LandAppendCert.lean",
+          "spec/Mochi/Foot/LandDropsShared.lean",
+          "spec/Mochi/Foot/LandReportThin.lean",
+          "spec/Mochi/Foot/LandSpanShared.lean",
+          "spec/Mochi/Foot/ReportFlagsThin.lean",
+          "spec/Mochi/Hot/DeclWitnessLazy.lean",
+          "spec/Mochi/Hot/ReplanReplyClean.lean",
+          "spec/Mochi/Hot/ReplyShape.lean",
+          "spec/Mochi/Hot/ReplyShapeBorrowed.lean",
+          "spec/Mochi/Hot/ReplyShapePlan.lean",
+          "spec/Mochi/Hot/ReplyShapeWith.lean",
+          "spec/Mochi/Hot/ReportNoReads.lean",
+          "spec/Mochi/Hot/SnapshotPayloadDeferred.lean",
+          "spec/Mochi/Remote/BatchShared.lean",
+          "spec/Mochi/Remote/LandPayloadDeferred.lean",
+          "tools/diag/c27-land-memory-native/Axioms.lean",
+          "tools/diag/c27-land-memory-native/Check.lean",
+          "tools/diag/c27-land-memory-native/CheckAppend.lean",
+          "tools/diag/c27-land-memory-native/CheckDelta.lean",
+          "tools/diag/c27-land-memory-native/CheckDrops.lean",
+          "tools/diag/c27-land-memory-native/CheckReportFlags.lean",
+          "tools/diag/c27-land-memory-native/CheckSpan.lean",
+          "tools/diag/c27-land-memory-native/DeclReadsProbe.lean",
+          "tools/diag/c27-land-memory-native/Generate.lean",
+          "tools/diag/c27-land-memory-native/README.md",
+          "tools/diag/c27-land-memory-native/lake-manifest.json",
+          "tools/diag/c27-land-memory-native/lakefile.lean",
+          "tools/diag/c27-land-memory-native/lean-toolchain",
+          "tools/diag/c27-land-memory-native/measure.py",
+          "tools/diag/c27-land-memory-native/replay.py",
+          "tools/diag/c27-land-memory/BatchSharedCheck.lean",
+          "tools/diag/c27-land-memory/BorrowedShapeCheck.lean",
+          "tools/diag/c27-land-memory/PayloadAxioms.lean"
+        ],
+        "removed": [],
+        "base_conflicted": [],
+        "exit": 0
+      }
+    },
+    "integration_binaries": {
+      "mochi": {
+        "path": ".worker/c27-land-memory/bin/mochi.combined1322",
+        "sha256": "2daa6df12215ad9da16d727c4e7a1d74cb0c5663c65a7395ead2bbeaf4ed0e61"
+      },
+      "mochid": {
+        "path": ".worker/c27-land-memory/bin/mochid.combined1322",
+        "sha256": "efa22df70e7e749f15f2333b74f22d4a743950c7fe4e1afe742919a73c704cdb"
+      }
+    },
+    "final_strict_cove": {
+      "output": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-land-memory/combined1322-cove1223",
+      "cap_mib": 3222,
+      "planner_completed": true,
+      "memory_refusal": false,
+      "canonical_batch_verified": true,
+      "delta_verifier": "delta id=16897 objects=23370690 records=2 mismatches 0",
+      "api_reply_received": true,
+      "api_landing_acknowledged": true,
+      "receipt": {
+        "ok": true,
+        "change": 16897,
+        "flags": [
+          "clean"
+        ],
+        "exit": 0
+      },
+      "publication_intentionally_stopped": false,
+      "private_peak_is_sampled_lower_bound": true,
+      "child_private_peak_kib": 2986224,
+      "child_rss_hwm_kib": 6135564,
+      "parent_rss_hwm_kib": 6430428,
+      "request_seconds": 73.59207851719111,
+      "plan_ms": 48655,
+      "plan_observed_after_boot_s": null,
+      "batch_last_growth_after_boot_s": null,
+      "flags_extended_after_boot_s": null,
+      "flags_main_count": null,
+      "binary_sha256": "efa22df70e7e749f15f2333b74f22d4a743950c7fe4e1afe742919a73c704cdb",
+      "request_sha256": "e53ec91ec0e5ca1408b17b16f062b648a4ebaf1e528dfb70b289cd4bb16bb8f1",
+      "final_sha256": {
+        "objects": "307d5325177d387e25039ca1ebf37fc91c45047f4503ea336fdd21826786070e",
+        "log": "f98a22c606236bc3c734eb714c43d73037a0c892102570224bbe73c5c1f09423"
+      }
+    },
+    "final_strict_literal_equality": {
+      "reply-0.bin": true,
+      ".mochi/objects": true,
+      ".mochi/log": true
+    },
+    "final_gates": {
+      "native_default": true,
+      "statements_spec_unchanged": true,
+      "standard_axioms_109": true,
+      "no_sorry_text": 0,
+      "TCB": true,
+      "board": true,
+      "normal_suites": 4,
+      "hot_suites": 4,
+      "mapped_suites": 2,
+      "all_pass": true,
+      "base": 1322,
+      "old_written_statements": 8760,
+      "old_Spec_definitions": 173,
+      "axiom_report_count": 109,
+      "log_directory": ".worker/c27-land-memory/combined1322-gates"
+    },
+    "publication": {
+      "workspace": "s4-land-memory-loaded",
+      "agent": "codex-s4p2",
+      "intent": "Reduce large landing memory with shared compact reports and borrowed history",
+      "base": 1322
+    }
+  },
+  "evidence_layout": "Root before/after/strict_target/final_validation preserve historical1215 added-file controls at1180/1209. Current109-lemma total-file controls and same-head pair are under combined and mapped_native_followup.default_loaded_followup."
 }

@@ -4,6 +4,7 @@ import Mochi.Remote.ResolveSeen
 import Mochi.Remote.ResolveAtomic
 import Mochi.Disk.StoreRd
 import Mochi.Disk.HeadTab
+import Mochi.Foot.Mapped
 
 /-!
 # C27-R-client-ux item 1, second half: a one-shot client on the mapped reads
@@ -74,6 +75,63 @@ theorem clientStore_agrees {D : RdTables} {ob lb : ByteArray} {st : FState}
   rw [show (clientStore D).reads = rdDiskAll D from rdDiskLazy_eq D]
   exact rdDiskAll_agrees hl I hD
 
+/-! ## The mapped texts (C31-G7-mapped-indexes)
+
+`workspace status` ends in `readFilesRows`'s `ids.mapM R.text`, and `Disk.textRead`
+answers one line id by `ownerOfA` -> the owning change -> `get c` -> a scan of that
+change's `texts`. `rdDisk` builds `get` with a one-entry object cache holding the
+head, so a status -- which reads every live line, and their owners are spread over
+the whole store -- decodes a change per line. Measured on a 1,175-landing clone:
+over forty minutes, against 199 ms for the flat prefix table that feeds it.
+
+The mapped daemon does not pay that, because `prepareFootTexts` writes
+`.mochi/footprint/text-index` and `Foot.preparedStore` reads line texts out of it.
+This is the same read for a one-shot client, kept separate only because the client
+needs `rdDiskLazy`'s thunked op columns and `preparedStore` is stated over the eager
+`storeRdDiskAll`. Nothing here writes the table: the daemon owns that side.
+
+-/
+
+/-- `clientStore` with the mapped text index in front of its line reads, when the
+shell has one that `Disk.verifyTextBytes` accepted. -/
+def clientStoreTexts (D : RdTables) (tm : Option Mmap) : StoreRd :=
+  match tm with
+  | none => clientStore D
+  | some t =>
+    let R := clientStore D
+    {R with reads := {R.reads with text := mappedTextRd D t R.reads.text}}
+
+/-- **It is `clientStore`**, on P5's existing certificate about the table's bytes
+(`Foot.TextIndexWritten`), so every statement about the client's reads carries
+over unchanged. -/
+theorem clientStoreTexts_eq (D : RdTables) (tm : Option Mmap)
+    (hT : TextIndexWritten D tm) : clientStoreTexts D tm = clientStore D := by
+  cases tm with
+  | none => rfl
+  | some t =>
+    obtain ⟨hx, hf, hn⟩ := hT
+    have ho : (clientStore D).reads.obj = changeAtMS D.objects D.index := by
+      change readObjectCache _ (makeObjectCache _ _) = _
+      exact readObjectCache_eq _ _
+    have ht : (clientStore D).reads.text =
+        textRead (changeAtMS D.objects D.index) D.small.storeOrder.toList
+          D.owners D.mono (ownerSorted D.owners) := by
+      change textRead (clientStore D).reads.obj _ _ _ _ = _
+      rw [ho]
+    show {clientStore D with
+      reads := {(clientStore D).reads with
+        text := mappedTextRd D t (clientStore D).reads.text}} = clientStore D
+    rw [mappedTextRd_eq D t _ ht hx hf hn]
+
+theorem clientStoreTexts_agrees {D : RdTables} {tm : Option Mmap} {ob lb : ByteArray}
+    {st : FState} (hl : FState.loadB ob lb = .ok st) (I : st.Inv) (hD : D.Written ob lb)
+    (hT : TextIndexWritten D tm) : (clientStoreTexts D tm).Agrees st := by
+  rw [clientStoreTexts_eq D tm hT]
+  exact clientStore_agrees hl I hD
+
+#print axioms clientStoreTexts_eq
+#print axioms clientStoreTexts_agrees
+
 /-! ## The snapshots -/
 
 /-- The client's mapped snapshot of a clean store: the objects it mapped, no
@@ -81,6 +139,21 @@ tail appended since, the log, and the reads above. -/
 def clientSnap (D : RdTables) (objects : Thunk ByteArray) (lb : ByteArray) :
     RdMachine.SnapF :=
   ⟨objects, .empty, lb, .ok (clientStore D)⟩
+
+/-- The same snapshot with the mapped text index in front of the line reads. -/
+def clientSnapTexts (D : RdTables) (tm : Option Mmap) (objects : Thunk ByteArray)
+    (lb : ByteArray) : RdMachine.SnapF :=
+  ⟨objects, .empty, lb, .ok (clientStoreTexts D tm)⟩
+
+/-- **It is `clientSnap`**, so `clientSnap_rel`, `clientPlan_eq` and every status
+and read statement below apply to it with no further premise. -/
+theorem clientSnapTexts_eq (D : RdTables) (tm : Option Mmap) (objects : Thunk ByteArray)
+    (lb : ByteArray) (hT : TextIndexWritten D tm) :
+    clientSnapTexts D tm objects lb = clientSnap D objects lb := by
+  unfold clientSnapTexts clientSnap
+  rw [clientStoreTexts_eq D tm hT]
+
+#print axioms clientSnapTexts_eq
 
 /-- The loaded snapshot of the same bytes: what the daemon's planner is stated
 over. No client builds it; it exists in the statement only. -/

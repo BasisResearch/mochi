@@ -1573,6 +1573,116 @@ generic.update({
     'Mochi.Machine.Mread.put_slice_zero_safe',
     'Mochi.Machine.Mread.put_slice_zero_witness',
 })
+generic.update({
+    'Mochi.Machine.Mread.put_slice_small_fetch_257',
+    'Mochi.Machine.Mread.put_slice_small_scalar_fetch_257',
+    'Mochi.Machine.Mread.put_slice_small_fetch_264',
+    'Mochi.Machine.Mread.put_slice_small_scalar_fetch_264',
+    'Mochi.Machine.Mread.put_slice_small_fetch_271',
+    'Mochi.Machine.Mread.put_slice_small_scalar_fetch_271',
+    'Mochi.Machine.Mread.put_slice_small_fetch_278',
+    'Mochi.Machine.Mread.put_slice_small_scalar_fetch_278',
+    'Mochi.Machine.Mread.put_slice_small_fetch_280',
+    'Mochi.Machine.Mread.put_slice_small_scalar_fetch_280',
+    'Mochi.Machine.Mread.put_slice_small_fetch_285',
+    'Mochi.Machine.Mread.put_slice_small_scalar_fetch_285',
+    'Mochi.Machine.Mread.put_slice_small_fetch_292',
+    'Mochi.Machine.Mread.put_slice_small_scalar_fetch_292',
+    'Mochi.Machine.Mread.put_slice_small_fetch_295',
+    'Mochi.Machine.Mread.put_slice_small_scalar_fetch_295',
+    'Mochi.Machine.Mread.put_slice_small_fetch_298',
+    'Mochi.Machine.Mread.put_slice_small_scalar_fetch_298',
+    'Mochi.Machine.Mread.put_slice_small_fetch_302',
+    'Mochi.Machine.Mread.put_slice_small_scalar_fetch_302',
+    'Mochi.Machine.Mread.put_slice_small_fetch_304',
+    'Mochi.Machine.Mread.put_slice_small_scalar_fetch_304',
+    'Mochi.Machine.Mread.put_slice_small_fetch_306',
+    'Mochi.Machine.Mread.put_slice_small_scalar_fetch_306',
+    'Mochi.Machine.Mread.put_slice_small_fetch_310',
+    'Mochi.Machine.Mread.put_slice_small_scalar_fetch_310',
+    'Mochi.Machine.Mread.put_slice_small_fetch_320',
+    'Mochi.Machine.Mread.put_slice_small_scalar_fetch_320',
+    'Mochi.Machine.Mread.put_slice_small_fetch_325',
+    'Mochi.Machine.Mread.put_slice_small_scalar_fetch_325',
+    'Mochi.Machine.Mread.put_slice_small_fetch_329',
+    'Mochi.Machine.Mread.put_slice_small_scalar_fetch_329',
+    'Mochi.Machine.Mread.put_slice_small_fetch_333',
+    'Mochi.Machine.Mread.put_slice_small_scalar_fetch_333',
+    'Mochi.Machine.Mread.put_slice_small_fetch_336',
+    'Mochi.Machine.Mread.put_slice_small_scalar_fetch_336',
+    'Mochi.Machine.Mread.put_slice_small_fetch_338',
+    'Mochi.Machine.Mread.put_slice_small_scalar_fetch_338',
+    'Mochi.Machine.Mread.put_slice_small_fetch_341',
+    'Mochi.Machine.Mread.put_slice_small_scalar_fetch_341',
+    'Mochi.Machine.Mread.put_slice_small_fetch_348',
+    'Mochi.Machine.Mread.put_slice_small_scalar_fetch_348',
+    'Mochi.Machine.Mread.put_slice_small_fetch_351',
+    'Mochi.Machine.Mread.put_slice_small_scalar_fetch_351',
+    'Mochi.Machine.Mread.put_slice_small_iteration',
+    'Mochi.Machine.Mread.put_slice_small_loop',
+    'Mochi.Machine.Mread.put_slice_good_guards_exec',
+    'Mochi.Machine.Mread.put_slice_small_pointer_exec',
+    'Mochi.Machine.Mread.put_slice_counter_add_exec',
+    'Mochi.Machine.Mread.put_slice_tick_exec',
+    'Mochi.Machine.Mread.put_slice_small_length_exec',
+    'Mochi.Machine.Mread.put_slice_small_buffer_entry_exec',
+    'Mochi.Machine.Mread.put_slice_small_chunk_word',
+    'Mochi.Machine.Mread.put_slice_small_chunk_exec',
+    'Mochi.Machine.Mread.put_slice_small_copy_entry_exec',
+    'Mochi.Machine.Mread.put_slice_small_count_add_exec',
+    'Mochi.Machine.Mread.put_slice_small_count_store_exec',
+    'Mochi.Machine.Mread.put_slice_count_code_disjoint',
+    'Mochi.Machine.Mread.put_slice_small_finish_exec',
+    'Mochi.Machine.Mread.put_slice_small_count_complete_exec',
+    'Mochi.Machine.Mread.put_slice_good_spec',
+    'Mochi.Machine.Mread.put_slice_small_body_exec',
+    'Mochi.Machine.Mread.put_slice_small_entry_exec',
+    'Mochi.Machine.Mread.put_slice_extract_list',
+    'Mochi.Machine.Mread.put_slice_extract_size',
+    'Mochi.Machine.Mread.put_slice_source_bytes',
+    'Mochi.Machine.Mread.put_slice_source_load',
+    'Mochi.Machine.Mread.put_slice_bytes_of_loads',
+    'Mochi.Machine.Mread.put_slice_buffer_append',
+    'Mochi.Machine.Mread.put_slice_count_buffer_disjoint',
+    'Mochi.Machine.Mread.put_slice_count_store_buffer',
+    'Mochi.Machine.Mread.put_slice_saved_stack_pointer',
+    'Mochi.Machine.Mread.put_slice_saved_native_byte',
+    'Mochi.Machine.Mread.put_slice_saved_ne_owned',
+    'Mochi.Machine.Mread.PutSliceSmallInputs.pre_separate',
+    'Mochi.Machine.Mread.PutSliceSmallInputs.counter_sum',
+    'Mochi.Machine.Mread.PutSliceSmallInputs.pending_word',
+    'Mochi.Machine.Mread.put_slice_counter_buffer_disjoint',
+    'Mochi.Machine.Mread.put_slice_small_counter_frame',
+    'Mochi.Machine.Mread.PutSliceSmallInputs.entry_exec',
+    'Mochi.Machine.Mread.PutSliceSmallEntered.original_frame',
+    'Mochi.Machine.Mread.PutSliceSmallEntered.saved_frame',
+    'Mochi.Machine.Mread.PutSliceSmallEntered.buffer_frame',
+    'Mochi.Machine.Mread.PutSliceSmallEntered.source_owned',
+    'Mochi.Machine.Mread.PutSliceSmallEntered.source_bytes',
+    'Mochi.Machine.Mread.PutSliceSmallEntered.pending_count',
+    'Mochi.Machine.Mread.PutSliceSmallEntered.pending_bytes',
+    'Mochi.Machine.Mread.PutSliceSmallEntered.destination_disjoint',
+    'Mochi.Machine.Mread.PutSliceSmallEntered.writable_destination',
+    'Mochi.Machine.Mread.PutSliceSmallEntered.copy_disjoint',
+    'Mochi.Machine.Mread.PutSliceSmallEntered.body_exec',
+    'Mochi.Machine.Mread.PutSliceSmallCopy.original_frame',
+    'Mochi.Machine.Mread.PutSliceSmallCopy.saved_frame',
+    'Mochi.Machine.Mread.PutSliceSmallCopy.caller_frame',
+    'Mochi.Machine.Mread.PutSliceSmallCopy.return_value',
+    'Mochi.Machine.Mread.PutSliceSmallCopy.pending_count',
+    'Mochi.Machine.Mread.PutSliceSmallCopy.counter_word',
+    'Mochi.Machine.Mread.PutSliceSmallCopy.buffer_bytes',
+    'Mochi.Machine.Mread.PutSliceSmallCopy.buffered',
+    'Mochi.Machine.Mread.PutSliceSmallBuffered.restored_frame',
+    'Mochi.Machine.Mread.PutSliceSmallBuffered.epilogue_exec',
+    'Mochi.Machine.Mread.PutSliceSmallCopy.current_code',
+    'Mochi.Machine.Mread.put_slice_small_complete_world',
+    'Mochi.Machine.Mread.put_slice_small_complete_safe',
+    'Mochi.Machine.Mread.put_slice_small_complete_witness',
+    'Mochi.Machine.Mread.put_slice_small_refines_world',
+    'Mochi.Machine.Mread.put_slice_small_refines_safe',
+    'Mochi.Machine.Mread.put_slice_small_refines_witness',
+})
 for path, expected in [(out / 'axioms.log', generic), (out / 'elf.log', artifact)]:
     text = path.read_text()
     reports = re.findall(
@@ -2151,13 +2261,23 @@ slice_hints, _ = search_hints(image, {'put_slice.isra.0'})
 image[slice_hints['put_slice.isra.0']['placement'][0] + 138] ^= 1
 (out / 'mread-slice-changed.elf').write_bytes(image)
 slice_rows = json.loads((out / 'put_slice.json').read_text())
-selected = [0,2,4,5,6,9,15,18,21,24,30,34,41,128,135,138,145,151,235,242,248,251,631,632,633,635,637,832]
+selected = [0,2,4,5,6,9,15,18,21,24,30,34,41,128,135,138,145,151,235,242,248,251,257,264,271,278,280,285,292,295,298,302,304,306,310,320,325,329,333,336,338,341,348,351,631,632,633,635,637,832]
 for pc in selected:
     rows = [dict(row) for row in slice_rows]
     row = next(row for row in rows if row['pc']==pc)
-    row['text'] = 'nop'
+    row['text'] = 'hlt' if pc in [302,310] else 'nop'
     (out / f'slice-instruction-{pc}.json').write_text(json.dumps(rows)+'\n')
-(out / 'slice-mutants.txt').write_text(''.join(f'{pc}\n' for pc in selected))
+rows = [dict(row) for row in slice_rows]
+row = next(row for row in rows if row['pc']==298)
+original = row['text']
+row['text'] = original.replace('cmova', 'cmovbe', 1)
+if row['text']==original:
+    raise SystemExit('slice conditional-move mutation missed CMOVA')
+(out / 'slice-instruction-cmov-condition.json').write_text(json.dumps(rows)+'\n')
+(out / 'slice-mutants.txt').write_text(''.join(f'{pc}\n' for pc in selected)+'cmov-condition\n')
+image = bytearray(diagnostic_image)
+image[slice_hints['put_slice.isra.0']['placement'][0]+300] ^= 1
+(out / 'mread-slice-cmov-changed.elf').write_bytes(image)
 image = bytearray(diagnostic_image)
 image[diagnostic_offset] ^= 1
 (out / 'mread-error-diagnostic-changed.elf').write_bytes(image)
@@ -2320,13 +2440,13 @@ import re
 import sys
 out=Path(sys.argv[1])
 entries=(out/'slice-mutants.txt').read_text().splitlines()
-if len(entries)!=len(set(entries)) or len(entries)!=28:
+if len(entries)!=len(set(entries)) or len(entries)!=51:
     raise SystemExit('incomplete slice AST audit')
 for pc in entries:
     text=(out/f'negative-slice-{pc}.log').read_text()
     if 'uncaught exception:' not in text or re.search(r'^(?:error\b|.*:\d+:\d+:\s+error\b)',text,re.M):
         raise SystemExit(f'slice rejection requires a verification exception at {pc}')
-print('Rejected all 28 selected slice instruction mutations')
+print('Rejected all 51 selected slice instruction mutations')
 PYSLICEAST
 python3 "$repo/tools/kraken_mread_certificate.py" "$out/mread-changed.elf" \
   "$out/ReaderMutantCertificate.lean"
@@ -2447,5 +2567,30 @@ first=re.search(r'^.*?:(\d+):\d+:\s+error\b',log.read_text(),re.M)
 if first is None or not start<=int(first[1])<end:
     raise SystemExit('first whole-ELF slice rejection must be slice_code')
 print('Rejected the whole-ELF slice mutation at its checked code quote')
+PYSLICEELF
+python3 "$repo/tools/kraken_mread_certificate.py" "$out/mread-slice-cmov-changed.elf" \
+  "$out/ReaderSliceCmovMutantCertificate.lean"
+if nice "$lake" env lean "$out/ReaderSliceCmovMutantCertificate.lean" > "$out/negative-slice-cmov-elf.log" 2>&1; then
+  echo 'changed whole-ELF slice conditional move was accepted' >&2
+  exit 1
+else
+  rejected_status=$?
+fi
+if (( rejected_status != 1 )); then
+  echo "slice quote rejection exited $rejected_status" >&2
+  exit 1
+fi
+python3 - "$out/ReaderSliceCmovMutantCertificate.lean" "$out/negative-slice-cmov-elf.log" <<'PYSLICEELF'
+from pathlib import Path
+import re
+import sys
+certificate, log=map(Path,sys.argv[1:])
+lines=certificate.read_text().splitlines()
+start=next(index+1 for index,line in enumerate(lines) if line.startswith('theorem slice_code '))
+end=next((index+1 for index in range(start,len(lines)) if lines[index].startswith('theorem ')),len(lines)+1)
+first=re.search(r'^.*?:(\d+):\d+:\s+error\b',log.read_text(),re.M)
+if first is None or not start<=int(first[1])<end:
+    raise SystemExit('first whole-ELF slice rejection must be slice_code')
+print('Rejected the whole-ELF slice conditional-move mutation at its checked code quote')
 PYSLICEELF
 echo 'Reader proofs, standard-axiom audits, ELF bytes, objdump ASTs and negative checks passed'

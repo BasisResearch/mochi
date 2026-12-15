@@ -7,3 +7,9 @@ lean_exe land_memory where
 
 lean_exe land_memory_check where
   root := `LandMemoryCheck
+
+lean_exe batch_shared_check where
+  root := `BatchSharedCheck
+
+lean_exe borrowed_shape_check where
+  root := `BorrowedShapeCheck

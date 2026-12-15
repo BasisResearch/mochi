@@ -13,6 +13,7 @@
   "evidence": "coord/C27-S4-P0-resolve-1319.md",
   "result": "Resolve142.026s, exactreply/store/log/base/userfiles;27checks13cap-related differences,0independentwrongbytes. Conflicts120.122sserver/30.075sclient; five subsequentread clients30scaps. Default P7 fixes conflicts root, gates caches; P0 integrates existing proved helper when available and repeats fullpair.",
   "input": "ws/s4p0-resolve-indexed/.lake/cove-full1288/footprint/store and client/ws/fix, F2830325 L16898; successful output16901 ws/s4p0-cove-green/.lake/cove-resolve1319/store",
-  "default": "Keep loaded default; preserve original caps and compare same bytes. No P0 edits to P7 ConflictsRead or gates cache modules."
+  "default": "Keep loaded default; preserve original caps and compare same bytes. No P0 edits to P7 ConflictsRead or gates cache modules.",
+  "full1324": "Full9157checks19differences: live resolve603.575scap (cold restart142.026ssuccess),13readcapdifferences+3durable differences;0independentwrongbytes. Preserve accumulated reader chain; coldprefixalone hides resolve failure. coord/C27-S4-P0-Cove-1324.md. P0 will keep integrating completed P7 helpers, no ConflictsRead/ResolveRoot algorithm edits."
  }
 ]

@@ -186,11 +186,15 @@ def refreshOnF (rep : FState → ChangeId → Except String (FState × Change R 
     else
     -- `main` may be conflicted (a file, or the tree): the workspace gets `viewFilesAny`
     -- (a conflicted file as its first side, a second entry at one path as NAME~F<inode>)
-    let W := viewFilesAny st2 st2.headView
+    let W0 := viewFilesAny st2 st2.headView
     let hconf := (conflictFiles st2 ++ conflictFilesLenient st2).map (·.2) ++ ((treeConflicts (srcOfF st2).tree).eraseDups.filterMap
       fun f => lastPathOf (srcOfF st2) f)
     let oldV := st.changeView n
     let newV := st.changeView h
+    -- the workspace's own bytes at a path this view does not have (`keptEdits`)
+    let kept := keptEdits inp.files (fun p => (fileAt oldV p).map joinLines) W0
+    let W := W0 ++ kept
+    let keptP := kept.map (·.1)
     let moved := (parseReads inp.reads).filter fun p => fileAt oldV p != fileAt newV p
     if !moved.isEmpty then
       failA json s!"refresh refused: since your last landing you read {", ".intercalate (moved.map pathStr)}, which main has changed; land first (mochi land), then refresh"
@@ -209,12 +213,15 @@ def refreshOnF (rep : FState → ChangeId → Except String (FState × Change R 
         ("base", .num h),
         ("changed", .arr (hs.map fun (p, d) => .obj [("path", .str (pathStr p)), ("diff", .str d)])),
         ("also_changed", .arr (others.map fun p => .str (pathStr p))),
+        ("kept", .arr (keptP.map fun p => .str (pathStr p))),
         ("open", .arr (opn.map .str)), ("conflicted", .arr (hconf.map fun p => .str (pathStr p))),
         ("exit", .num exitOk)])]
      else [say s!"workspace {wsId ws} moved from change {n} to change {h}, keeping its edits\n"] ++
       hconf.map (fun p => say s!"conflicted on main: {pathStr p} (your workspace has one side; mochi conflicts)\n") ++
       hs.map (fun (p, d) => say s!"--- {pathStr p}: changed (your last read -> main)\n{d}\n") ++
       (if others.isEmpty then [] else [say s!"also changed: {", ".intercalate (others.map pathStr)}\n"]) ++
+      (if keptP.isEmpty then [] else
+        [say s!"kept: your edits to {", ".intercalate (keptP.map pathStr)} are in no file on main: another landing removed or re-created it without them, so they are still in your workspace and not on your new base; land them (mochi land) to open them as conflict items, or delete the file if main's removal is right\n"]) ++
       (if opn.isEmpty then [] else
         [say s!"next: run your tests here, then mochi resolve {" ".intercalate opn} --workspace {wsId ws}\n"])) ++
     [event inp.now "refresh" [("workspace", .str (wsId ws)), ("from", .num n), ("base", .num h)], .exit exitOk]
@@ -272,9 +279,13 @@ def refreshOnFM (rep : FState → ChangeId → Except String (FState × Change R
     else
     -- `main` may be conflicted (a file, or the tree): the workspace gets `viewFilesAny`
     -- (a conflicted file as its first side, a second entry at one path as NAME~F<inode>)
-    let W := viewFilesAny st2 st2.headView
+    let W0 := viewFilesAny st2 st2.headView
     let hconf := (conflictFiles st2 ++ conflictFilesLenient st2).map (·.2) ++ ((treeConflicts (srcOfF st2).tree).eraseDups.filterMap
       fun f => lastPathOf (srcOfF st2) f)
+    -- the workspace's own bytes at a path this view does not have (`keptEdits`)
+    let kept := keptEdits inp.files (fun p => (nc.lookup p).map joinLines) W0
+    let W := W0 ++ kept
+    let keptP := kept.map (·.1)
     let moved := (parseReads inp.reads).filter fun p => nc.lookup p != hc.lookup p
     if !moved.isEmpty then
       failA json s!"refresh refused: since your last landing you read {", ".intercalate (moved.map pathStr)}, which main has changed; land first (mochi land), then refresh"
@@ -293,12 +304,15 @@ def refreshOnFM (rep : FState → ChangeId → Except String (FState × Change R
         ("base", .num h),
         ("changed", .arr (hs.map fun (p, d) => .obj [("path", .str (pathStr p)), ("diff", .str d)])),
         ("also_changed", .arr (others.map fun p => .str (pathStr p))),
+        ("kept", .arr (keptP.map fun p => .str (pathStr p))),
         ("open", .arr (opn.map .str)), ("conflicted", .arr (hconf.map fun p => .str (pathStr p))),
         ("exit", .num exitOk)])]
      else [say s!"workspace {wsId ws} moved from change {n} to change {h}, keeping its edits\n"] ++
       hconf.map (fun p => say s!"conflicted on main: {pathStr p} (your workspace has one side; mochi conflicts)\n") ++
       hs.map (fun (p, d) => say s!"--- {pathStr p}: changed (your last read -> main)\n{d}\n") ++
       (if others.isEmpty then [] else [say s!"also changed: {", ".intercalate (others.map pathStr)}\n"]) ++
+      (if keptP.isEmpty then [] else
+        [say s!"kept: your edits to {", ".intercalate (keptP.map pathStr)} are in no file on main: another landing removed or re-created it without them, so they are still in your workspace and not on your new base; land them (mochi land) to open them as conflict items, or delete the file if main's removal is right\n"]) ++
       (if opn.isEmpty then [] else
         [say s!"next: run your tests here, then mochi resolve {" ".intercalate opn} --workspace {wsId ws}\n"])) ++
     [event inp.now "refresh" [("workspace", .str (wsId ws)), ("from", .num n), ("base", .num h)], .exit exitOk]

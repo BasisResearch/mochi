@@ -64,3 +64,24 @@ its post-state is proved equal to the original reconstruction. Retry recognition
 uses that state only when the reply adds no object/log appends; otherwise the
 original checked path runs. All retry predicates, tree checks, generation
 validation, caps, batches and wire bytes retain their original semantics.
+
+## Loaded total-file follow-up
+
+The new 67-lemma route defers the stored snapshot payload through reporting,
+shares compact historical markers, borrows inherited edit/key lists, avoids
+empty witness preparation and preserves exact framing and every fallback.
+`PayloadAxioms.lean` audits all 67 standard-axiom lemmas; the complete action/memo
+checker runs 10,800 cases, framing 4,563 and borrowed markers 25, all mismatches0.
+
+The report in `coord/C27-R-land-memory.md` records total-workspace source-prefix
+controls separately from the earlier added-file import curves above. To replay
+those canonical raw requests with ordinary loaded HTTP acknowledgements, use:
+
+```sh
+python3 tools/diag/c27-land-memory-native/measure.py BIN/mochid PRIVATE_SEED REQUESTS NEW_OUTPUT --corpus cove --loaded --flags PRIVATE_SEED/.mochi-flags
+```
+
+Omitted base paths are removed. The 100/500/1,223 controls retain3,222MiB;
+3,000 uses an explicit8,192MiB diagnostic cap. Private memory excludes pages
+shared with the parent and is sampled every250ms; RSSHWM is separate. A refusal
+is never called a completed planner peak or a successful landing.

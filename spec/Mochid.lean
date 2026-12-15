@@ -45,6 +45,7 @@ import Mochi.Foot.FlatBootKeys
 import Mochi.Foot.FlatParent
 import Mochi.Foot.LandTable
 import Mochi.Foot.UntouchedPlan
+import Mochi.Foot.ReportFlagsThin
 import Mochi.Foot.UntouchedKeys
 import Mochi.Foot.ResolveSnapshots
 import Mochi.Foot.ResolveAdmission
@@ -2657,7 +2658,7 @@ def rowsFoot (d : Daemon) (S : FootSnapshot) : IO (Option (List (Mochi.ChangeId 
     return some k.rows
   if count == k.m + 1 then
     if let some cid := D.reads.main.back? then
-      if let .ok (_,report) := Mochi.Foot.ReportRd.report D.reads cid then
+      if let .ok report := Mochi.Foot.ReportFlagsThin.report D.reads cid then
         let rows := k.rows ++ Mochi.Impl.Agent.rowOf cid report.flags
         let next : FlagsKept := ⟨S.l.size,logHash S.l,count,rows⟩
         d.flags.set (some next)

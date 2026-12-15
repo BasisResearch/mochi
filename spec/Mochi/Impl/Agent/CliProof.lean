@@ -1,5 +1,6 @@
 import Mochi.Impl.Agent.Cli
 import Mochi.Impl.Agent.FastReport
+import Mochi.Impl.Agent.ReplyEffect
 
 /-!
 # C13: the agent commands, proved against the spec
@@ -580,6 +581,245 @@ theorem refresh_open (inp : Input) (j : Bool) (ws : String) (o l : Bytes) (st : 
     · split
       · intro hx; rw [exitOf_failA] at hx; cases hx
       · intro hx; rw [exitOf_append_exit2] at hx; cases hx
+
+/-! ## A refresh removes only what the workspace had not edited
+
+C27-R-refresh-drops-edit: `mochi refresh` deleted a workspace file at a path `main` had
+removed, destroying an unlanded edit, and said it had kept it. The sync is driven by the view
+the workspace is moved onto, which has no entry at such a path, so `syncActs` removed it; the
+bytes were in no change, because the workspace never landed them. `keptEdits` is what the
+sync now carries, and these are the statements that say it works.
+-/
+
+theorem kv_lookup_mem {β : Type} {k : List String} {v : β} :
+    ∀ {l : List (List String × β)}, l.lookup k = some v → (k, v) ∈ l
+  | [], h => by cases h
+  | (a, b) :: l, h => by
+    rw [List.lookup_cons] at h
+    split at h
+    · next he => simp at he; subst he; cases h; exact .head _
+    · exact .tail _ (kv_lookup_mem h)
+
+theorem kv_mem_isSome {β : Type} {k : List String} {v : β} :
+    ∀ {l : List (List String × β)}, (k, v) ∈ l → (l.lookup k).isSome = true
+  | (a, b) :: l, h => by
+    by_cases hx : k = a
+    · subst hx; simp [List.lookup_cons]
+    · have hb : (k == a) = false := beq_eq_false_iff_ne.mpr hx
+      rcases List.mem_cons.mp h with he | h
+      · exact absurd (congrArg Prod.fst he) hx
+      · rw [List.lookup_cons, hb]; exact kv_mem_isSome h
+
+theorem rmtreesOf_append (a b : List Action) :
+    rmtreesOf (a ++ b) = rmtreesOf a ++ rmtreesOf b := List.filterMap_append ..
+
+/-- The half of `syncActs` that writes removes nothing. -/
+theorem rmtreesOf_syncWrites (dir : String) (have_ : List (List String × Bytes)) :
+    ∀ W : List (List String × Bytes),
+      rmtreesOf (W.flatMap fun x => if have_.lookup x.1 == some x.2 then []
+        else [mkParent dir x.1, safeWrite (underDir dir x.1) x.2]) = []
+  | [] => rfl
+  | x :: W => by
+    have ih := rmtreesOf_syncWrites dir have_ W
+    rw [List.flatMap_cons, rmtreesOf_append, ih, List.append_nil]
+    by_cases h : (have_.lookup x.1 == some x.2) = true
+    · rw [if_pos h]; rfl
+    · rw [if_neg h]
+      show rmtreesOf [mkParent dir x.1, safeWrite (underDir dir x.1) x.2] = []
+      unfold safeWrite
+      split <;> rfl
+
+/-- **Everything a sync removes is a path the workspace has and the view does not.** -/
+theorem syncActs_rmtree (dir : String) (files W : List (List String × Bytes)) (s : String)
+    (hs : s ∈ rmtreesOf (syncActs dir files W)) :
+    ∃ q b, (q, b) ∈ files ∧ s = underDir dir q ∧ (W.lookup q).isNone = true := by
+  rw [syncActs, rmtreesOf_append, rmtreesOf_syncWrites, List.nil_append] at hs
+  obtain ⟨a, ha, hsa⟩ := List.mem_filterMap.mp hs
+  obtain ⟨y, hy, hya⟩ := List.mem_filterMap.mp ha
+  obtain ⟨yp, yb⟩ := y
+  simp only [] at hya
+  cases hw : W.lookup yp with
+  | some v => rw [hw] at hya; simp at hya
+  | none =>
+    have ha' : a = Action.rmtree (underDir dir yp) := by
+      rw [hw] at hya; simpa using hya.symm
+    subst ha'
+    have hss : underDir dir yp = s := by simpa using hsa
+    exact ⟨yp, yb, hy, hss.symm, by rw [hw]; rfl⟩
+
+/-- **A sync that carries the kept edits removes only files whose bytes are their base's.**
+At a path the workspace has its own bytes at, `keptEdits` puts an entry in the view, so the
+removal half does not fire; so every path it does remove still holds what its base checked
+out, and those bytes are the base change's. -/
+theorem syncActs_kept_rmtree (dir : String) (files W : List (List String × Bytes))
+    (baseAt : List String → Option Bytes) (s : String)
+    (hs : s ∈ rmtreesOf (syncActs dir files (W ++ keptEdits files baseAt W))) :
+    ∃ q b, files.lookup q = some b ∧ s = underDir dir q ∧
+      (q.contains ".mochi" = true ∨ baseAt q = some b) := by
+  obtain ⟨q, b0, hmem, hsq, hnone⟩ := syncActs_rmtree dir files _ s hs
+  have hW : (W.lookup q).isNone = true := by
+    rw [List.lookup_append] at hnone
+    cases h : W.lookup q with
+    | none => rfl
+    | some v => rw [h] at hnone; simp at hnone
+  have hk : (keptEdits files baseAt W).lookup q = none := by
+    rw [List.lookup_append] at hnone
+    cases h : W.lookup q with
+    | some v => rw [h] at hnone; simp at hnone
+    | none =>
+      rw [h, Option.none_or] at hnone
+      exact Option.isNone_iff_eq_none.mp hnone
+  -- the first entry at `q` fails `keptEdits`' test, and `W` has no entry there
+  obtain ⟨b, hb⟩ : ∃ b, files.lookup q = some b := by
+    cases h : files.lookup q with
+    | some b => exact ⟨b, rfl⟩
+    | none =>
+      exact absurd (kv_mem_isSome hmem) (by rw [h]; simp)
+  refine ⟨q, b, hb, hsq, ?_⟩
+  by_cases hm : q.contains ".mochi" = true
+  · exact .inl hm
+  · refine .inr (Classical.byContradiction fun hne => ?_)
+    have hpred : ((W.lookup q).isNone && baseAt q != some b && !q.contains ".mochi") = true := by
+      rw [hW, show (baseAt q != some b) = true from bne_iff_ne.mpr hne,
+        show q.contains ".mochi" = false from by simpa using hm]
+      rfl
+    have hin : (q, b) ∈ keptEdits files baseAt W :=
+      List.mem_filter.mpr ⟨kv_lookup_mem hb, hpred⟩
+    exact absurd (kv_mem_isSome hin) (by rw [hk]; simp)
+
+theorem failA_prints (j : Bool) (m : String) : (failA j m).all printB = true := by
+  unfold failA; split <;> rfl
+
+/-- An action that is not a workspace removal. -/
+def noRm : Action → Bool
+  | .rmtree _ => false
+  | _ => true
+
+theorem noRm_of_print : ∀ {a : Action}, printB a = true → noRm a = true
+  | .out _, _ | .err _, _ | .exit _, _ => rfl
+
+theorem rmtreesOf_nil_of_noRm : ∀ {acts : List Action}, acts.all noRm = true →
+    rmtreesOf acts = []
+  | [], _ => rfl
+  | a :: l, h => by
+    rw [List.all_cons, Bool.and_eq_true] at h
+    simp only [rmtreesOf, List.filterMap_cons]
+    cases a <;> first
+      | exact rmtreesOf_nil_of_noRm h.2
+      | exact absurd h.1 (by simp [noRm])
+
+theorem rmtreesOf_nil_of_print {acts : List Action} (h : acts.all printB = true) :
+    rmtreesOf acts = [] :=
+  rmtreesOf_nil_of_noRm (List.all_eq_true.2 fun a ha =>
+    noRm_of_print (List.all_eq_true.1 h a ha))
+
+theorem safeWrite_noRm (f : String) (b : Bytes) : noRm (safeWrite f b) = true := by
+  unfold safeWrite; split <;> rfl
+
+/-- Actions appended after a sync that remove nothing do not change what was removed. -/
+theorem rmtreesOf_right {A B : List Action} (h : B.all noRm = true) :
+    rmtreesOf (A ++ B) = rmtreesOf A := by
+  rw [rmtreesOf_append, rmtreesOf_nil_of_noRm h, List.append_nil]
+
+set_option maxHeartbeats 2000000 in
+/-- **A refresh removes only files the workspace had not edited.** Every workspace file
+`refreshOn` removes is one whose bytes are still its base view's content at that path -- so
+they are the base change's, and in the store -- or one under `.mochi`, or else the workspace
+held no edits at all, which is the guard of the branch that moves a clean workspace by sync.
+No byte that was only in the workspace is removed.
+
+C27-R-refresh-drops-edit is exactly this statement failing: the sync was driven by a view
+with no entry at a path `main` had removed, so the workspace's own bytes there were deleted,
+with exit 0 and a reply that said they were kept. -/
+theorem refreshOn_removes_only_base (inp : Input) (json : Bool) (ws : String) (o l : Bytes)
+    (st : FState) (n h : ChangeId) (s : String)
+    (hs : s ∈ rmtreesOf (refreshOn inp json ws o l st n h)) :
+    ∃ q b, inp.files.lookup q = some b ∧ s = underDir (wsDir ws) q ∧
+      (q.contains ".mochi" = true
+        ∨ (fileAt (st.changeView n) q).map joinLines = some b
+        ∨ mkWorkspace (inp.files.filter fun x => !x.1.contains ".mochi")
+            = viewFilesAny st (st.changeView n)) := by
+  have mem_lookup : ∀ (q : List String) (b0 : Bytes), (q, b0) ∈ inp.files →
+      ∃ b, inp.files.lookup q = some b := by
+    intro q b0 hq
+    cases hl : inp.files.lookup q with
+    | some b => exact ⟨b, rfl⟩
+    | none => exact absurd (kv_mem_isSome hq) (by rw [hl]; simp)
+  have tail : ∀ (A : List Action) (a b c : List Action), a.all noRm = true → b.all noRm = true →
+      c.all noRm = true → rmtreesOf (((A ++ a) ++ b) ++ c) = rmtreesOf A := by
+    intro A a b c ha hb hc
+    rw [rmtreesOf_right hc, rmtreesOf_right hb, rmtreesOf_right ha]
+  have pbase : ∀ (f : String) (b : Bytes), [safeWrite f b].all noRm = true := by
+    intro f b; simp [safeWrite_noRm]
+  have pev : ∀ (now : Nat) (k : String) (fs : List (String × Json.J)) (e : Nat),
+      [event now k fs, Action.exit e].all noRm = true := by
+    intro now k fs e; rfl
+  revert hs
+  unfold refreshOn
+  dsimp only
+  split
+  · -- the base or `main` has conflicts
+    split
+    · split
+      · intro hs; rw [rmtreesOf_nil_of_print (refuseOpen_prints ..)] at hs; cases hs
+      · intro hs; rw [rmtreesOf_nil_of_print (failA_prints ..)] at hs; cases hs
+    · next hmine =>
+      split
+      · intro hs; rw [rmtreesOf_nil_of_print (failA_prints ..)] at hs; cases hs
+      · intro hs
+        rw [tail _ _ _ _ (pbase ..) (by cases json <;>
+          simp [noRm, outJ, say, event, List.all_map, List.all_append,
+            Function.comp_def, apply_ite] <;>
+          (intro x hx; cases x <;> first | rfl | (revert hx; repeat' split) <;>
+            simp [say, outJ])) (pev ..)] at hs
+        obtain ⟨q, b0, hq, hsq, -⟩ := syncActs_rmtree _ _ _ _ hs
+        obtain ⟨b, hb⟩ := mem_lookup q b0 hq
+        exact ⟨q, b, hb, hsq, .inr (.inr (by simpa using hmine))⟩
+  split
+  · intro hs; rw [rmtreesOf_nil_of_print (failA_prints ..)] at hs; cases hs
+  split
+  · intro hs; rw [rmtreesOf_nil_of_print (failA_prints ..)] at hs; cases hs
+  · split
+    · intro hs
+      rw [rmtreesOf_nil_of_noRm (by cases json <;>
+          simp [noRm, outJ, say, event, List.all_map, List.all_append,
+            Function.comp_def, apply_ite] <;>
+          (intro x hx; cases x <;> first | rfl | (revert hx; repeat' split) <;>
+            simp [say, outJ]))] at hs
+      cases hs
+    · split
+      · intro hs; rw [rmtreesOf_nil_of_print (failA_prints ..)] at hs; cases hs
+      · intro hs
+        rw [tail _ _ _ _ (pbase ..) (by cases json <;>
+          simp [noRm, outJ, say, event, List.all_map, List.all_append,
+            Function.comp_def, apply_ite] <;>
+          (intro x hx; cases x <;> first | rfl | (revert hx; repeat' split) <;>
+            simp [say, outJ])) (pev ..)] at hs
+        obtain ⟨q, b, hb, hsq, hd⟩ := syncActs_kept_rmtree _ _ _ _ _ hs
+        exact ⟨q, b, hb, hsq, hd.imp id .inl⟩
+
+set_option maxHeartbeats 2000000 in
+/-- The same for the command, when `main` has one head: `refreshActs` either refuses, which
+prints, or runs `refreshOn`. (With several heads it runs the same `refreshOn` on the state
+after its merge change, so the same lemma applies there to that state's base view.) -/
+theorem refresh_removes_only_base (inp : Input) (json : Bool) (ws : String) (o l : Bytes)
+    (st : FState) (n h : ChangeId) (hb : Base.parse inp.base = some (.change n))
+    (hone : st.frontier = [h]) (s : String)
+    (hs : s ∈ rmtreesOf (refreshActs inp json ws o l st)) :
+    ∃ q b, inp.files.lookup q = some b ∧ s = underDir (wsDir ws) q ∧
+      (q.contains ".mochi" = true
+        ∨ (fileAt (st.changeView n) q).map joinLines = some b
+        ∨ mkWorkspace (inp.files.filter fun x => !x.1.contains ".mochi")
+            = viewFilesAny st (st.changeView n)) := by
+  revert hs
+  unfold refreshActs
+  rw [hb, hone]
+  dsimp only
+  split
+  · intro hs; rw [rmtreesOf_nil_of_print (failA_prints ..)] at hs; cases hs
+  · split
+    · intro hs; rw [rmtreesOf_nil_of_print (failA_prints ..)] at hs; cases hs
+    · exact refreshOn_removes_only_base inp json ws o l st n h s
 
 theorem refreshActs_store (inp : Input) (j : Bool) (ws : String) (o l : Bytes) (st : FState) :
     ∃ ag it, let d : Disk := ⟨o, l⟩

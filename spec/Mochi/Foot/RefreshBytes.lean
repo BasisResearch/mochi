@@ -48,6 +48,58 @@ def syncActsB (dir : String) (have_ W : WorkspaceB) : List Action :=
     else [mkParent dir p, safeWrite (underDir dir p) b.toList]) ++
   (have_.filterMap fun (p, _) => if (W.lookup p).isSome then none else some (.rmtree (underDir dir p)))
 
+/-- `Agent.keptEdits` on byte arrays: the same filter. The base's bytes are compared as a
+list, but only at a path `W` does not have -- `&&` is short-circuit, so a workspace whose
+files are all on main converts nothing. -/
+def keptEditsB (files : WorkspaceB) (baseAt : List String → Option Bytes) (W : WorkspaceB) :
+    WorkspaceB :=
+  files.filter fun (p, b) =>
+    (W.lookup p).isNone && baseAt p != some b.toList && !p.contains ".mochi"
+
+/-- Converting the workspace commutes with any filter that reads a file only as a list. -/
+theorem toW_filter (g : List String → Bytes → Bool) : ∀ files : WorkspaceB,
+    WorkspaceB.toW (files.filter fun x => g x.1 x.2.toList)
+      = (WorkspaceB.toW files).filter fun x => g x.1 x.2
+  | [] => rfl
+  | x :: fs => by
+    have ih := toW_filter g fs
+    simp only [WorkspaceB.toW, List.map_cons, List.filter_cons] at ih ⊢
+    cases h : g x.1 x.2.toList
+    · simp only [h, Bool.false_eq_true, if_false]
+      exact ih
+    · simp only [h, if_true]
+      exact congrArg _ ih
+
+theorem keptEditsB_eq (files : WorkspaceB) (baseAt : List String → Option Bytes)
+    (W : WorkspaceB) :
+    (keptEditsB files baseAt W).toW = Agent.keptEdits files.toW baseAt W.toW := by
+  have hi (p : List String) : (W.toW.lookup p).isNone = (W.lookup p).isNone := by
+    rw [lookup_toW]; cases W.lookup p <;> rfl
+  have hp : (fun (x : List String × Bytes) =>
+        (W.toW.lookup x.1).isNone && baseAt x.1 != some x.2 && !x.1.contains ".mochi")
+      = fun x => (W.lookup x.1).isNone && baseAt x.1 != some x.2 && !x.1.contains ".mochi" := by
+    funext x; rw [hi]
+  unfold keptEditsB Agent.keptEdits
+  rw [hp]
+  exact toW_filter (fun p b => (W.lookup p).isNone && baseAt p != some b && !p.contains ".mochi")
+    files
+
+theorem toW_append (A B : WorkspaceB) : (A ++ B).toW = A.toW ++ B.toW := List.map_append ..
+
+/-- What the reply reads off the kept list: its paths. -/
+theorem keptEditsB_fst (files : WorkspaceB) (baseAt : List String → Option Bytes)
+    (W : WorkspaceB) :
+    (keptEditsB files baseAt W).map (·.1)
+      = (Agent.keptEdits files.toW baseAt W.toW).map (·.1) := by
+  rw [← keptEditsB_eq]
+  simp [WorkspaceB.toW, List.map_map, Function.comp_def]
+
+theorem keptEditsB_isEmpty (files : WorkspaceB) (baseAt : List String → Option Bytes)
+    (W : WorkspaceB) :
+    (keptEditsB files baseAt W).isEmpty = (Agent.keptEdits files.toW baseAt W.toW).isEmpty := by
+  rw [← keptEditsB_eq]
+  cases keptEditsB files baseAt W <;> rfl
+
 theorem syncActsB_eq (dir : String) (have_ W : WorkspaceB) :
     syncActsB dir have_ W = syncActs dir have_.toW W.toW := by
   have hb (p : List String) (b : ByteArray) :

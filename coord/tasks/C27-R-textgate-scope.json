@@ -1,0 +1,18 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-textgate-scope",
+  "title": "The Lean text gate makes land answer differently locally and over --remote, refuses a change for a file it does not touch, and makes P6's obligation queue unreachable on a served store",
+  "owner": "—",
+  "state": "decide",
+  "blocked_on": "the lead routes it; needs Kiran's call on which of the three is intended",
+  "dep": [],
+  "crit": false,
+  "done_when": "a decision is recorded on each of the three, and tools/fuzz/regress/textgate_local_vs_remote.sh asserts whatever is decided.",
+  "detail": "fuzz 2026-12-14, found the hard way in the fuzzer's second pass: a fixture carrying a sorry-bearing .lean file made every one of 1,048 land attempts across 160 seeds refuse, and the sweep still reported PASS, so the widened runs tested no landing at all. Repro: tools/fuzz/regress/textgate_local_vs_remote.sh. One mechanism, spec/Mochi/Remote/TextGate.lean: `finding | .agent cmd inp => if checked cmd then filesFinding inp.files else none`, with `checked` true for .land and .resolve. Three consequences, each measured. (1) LOCAL AND REMOTE DISAGREE. The same `mochi land` of the same workspace with the same bytes: locally exit 0, 'change 2 submitted / change 2 landed / flags: clean', and `mochi obligations` then lists one@9c002d632d37190c; over --remote exit 1, 'refused: Lean text gate: D.lean contains a token forbidden by tools/no_sorry_text.py (sorry/admit/native_decide)'. The gate lives only in Mochi.Remote, so the local CLI has none. tools/remote_test.sh's stated discipline is that the same agent workflow run locally and remotely prints the same output and exits with the same codes; it holds only because remote_test never drives a sorry-bearing land through `both`. (2) THE GATE IS OVER THE WORKSPACE, NOT THE CHANGE. `inp.files` is every file of the workspace, so a landing that edits only g.txt is refused because D.lean, which the change does not touch, is checked out beside it -- and the reply names D.lean without saying the change did not touch it. A store whose main already carries a forbidden token is therefore permanently unlandable by anyone, which is exactly what my fixture demonstrated. (3) P6 IS UNREACHABLE THROUGH THE SERVER. docs/design.md P6: 'A change may land with `sorry`s. Each one is a tracked obligation (statement hash plus context) that the forge queues for prover agents, just like conflicts. Landing the proof closes the obligation.' Over --remote no such change can land, so on a served store the obligation queue can never become non-empty and `mochi claim`/`release` have nothing to claim; the queue only has entries if the store was seeded outside the remote path, as the fuzzer does with a local `mochi snapshot`. Which of the three is intended is Kiran's call, not mine: her rule is that main carries no sorry text and a server that enforces it is the point. But as it stands the docs promise a claimable obligation queue that the production path cannot fill, and two commands Mochi otherwise proves equal give different answers. Smallest honest shapes if a change is wanted: scope the gate to the change's own writes rather than the whole workspace, or state in the docs that P6 is a local-only facility and remove the obligation queue from the agent workflow; either way the local CLI should answer what the server answers.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "tools/fuzz/regress/textgate_local_vs_remote.sh; coord/C27-R-fuzz.md finding 6; coord/C27-R-fuzz-evidence.json.",
+  "ord": 2304
+ }
+]

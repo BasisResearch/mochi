@@ -2,7 +2,7 @@
 """Aggregate mochifuzz traces: seeds, steps, op mix, faults, findings."""
 import json, sys, glob, os, collections
 
-ops = collections.Counter(); props = collections.Counter()
+ops = collections.Counter(); props = collections.Counter(); cover = collections.Counter()
 seeds = 0; steps = 0; fails = []; allowed = collections.Counter(); notes = collections.Counter()
 for d in sys.argv[1:]:
     for f in sorted(glob.glob(os.path.join(d, "trace-*.json"))):
@@ -14,6 +14,8 @@ for d in sys.argv[1:]:
         steps += len(v["trace"])
         for o in v["trace"]:
             ops[o["op"]] += 1
+        for k, n in (v.get("coverage") or {}).items():
+            cover[k] += n
         for a in (v.get("allowed") or []):
             allowed[f"{a['prop']}: {a['detail'][:60]}"] += 1
         for n in (v.get("notes") or []):
@@ -27,6 +29,7 @@ for d in sys.argv[1:]:
 print(f"seeds: {seeds}   steps: {steps}")
 print("op mix:", dict(sorted(ops.items(), key=lambda kv: -kv[1])))
 print("fault events:", dict(notes))
+print("outcomes reached:", dict(sorted(cover.items(), key=lambda kv: -kv[1])))
 print("allowed (already filed):", dict(allowed))
 print(f"failures: {len(fails)}")
 for s, at, p, det in fails:

@@ -23,7 +23,11 @@ check() {
 # The hint also works before a store exists, and with remote read flags.
 check blame a.txt
 check history a.txt --json
-check log -n 3
+set +e
+"$M" log -n 3 >out 2>err
+code=$?
+set -e
+[ "$code" = 1 ] && grep -q 'no .mochi here' err || fail 'local log without store'
 check show 1 --fresh
 "$M" init >/dev/null
 mkdir source
@@ -31,7 +35,8 @@ printf 'base\n' >source/a.txt
 "$M" snapshot source >/dev/null
 check blame a.txt --json
 check history a.txt
-check log -n 0 --fresh --json
+"$M" log -n 0 --fresh --json >out 2>err || fail 'local JSON log'
+grep -q '"changes"' out && [ ! -s err ] || fail 'local JSON log payload'
 check show 1
 # Existing local forms and actual parse errors retain their meanings.
 "$M" log >out

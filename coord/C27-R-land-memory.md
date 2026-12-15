@@ -1,168 +1,239 @@
-# C27-R-land-memory: retain the built landing state
+# C27-R-land-memory: compact reports and borrow inherited history
 
-Owner: codex-s4p2. Isolated implementation on head 1180; refreshed and gated on heads 1195 and 1209.
+Owner: codex-s4p2. First reduction landed as 1215. The follow-up combines 109
+standard-axiom engine lemmas, tested in isolation on head 1313 and merged at 1322.
 
-A landing already builds its post-snapshot state in `SnapshotMemo.doSnapshotG`.
-The previous loaded hot path discarded that state, reconstructed it from framed
-append actions to merge it, reconstructed it again for the report, then parsed
-and replayed the append actions again for retry recognition. The large temporary
-values are full serialized objects represented by `List UInt8`, together with
-reconstructed change objects and state. Their size grows with the change payload.
+The representative 1,223-total-file Cove landing now completes cleanly under
+3,222 MiB in the **default loaded `--hot` mode**, at 2.853 GiB sampled child-private
+memory. Its full reply, objects and log are byte-for-byte identical to the old
+completed loaded reference, which used 4.186 GiB under a diagnostic limit.
+The production-copy 1,223-file landing completes at 1.415 GiB. All eight loaded
+file-count controls receive clean HTTP landing acknowledgements, with no cap
+or pool-policy change. The exact same-head isolation run is recorded below.
 
-A native trace of the production-1140 copy plus 1,223 approximately 13-KiB files
-showed private memory rising from 464 MiB before snapshotting to 1,974 MiB after
-it, then 3,262 MiB before the first reconstruction's `FState.extend`. A second
-reconstruction reached 3,152 MiB before its extend. Reply construction ended at
-2,461 MiB; retry reconstruction reached 3,007 MiB; the final tree guard and
-encoding stayed below the earlier high-water mark. These are sampled native
-phase boundaries, with nested phases; debugger timings are diagnostic only.
-An uninstrumented replay at an explicit 3,222-MiB cap reproduced the memory
-refusal and left objects/log unchanged. A small-content control adding the same
-1,223 paths landed at a sampled 1.70-GiB child-private peak.
+## What planning held
 
-`SnapshotPostShared.landResult` retains the snapshot and merge's existing state.
-`LandPostShared.landWith` uses it for the report.
-`LandCheckedShared.withPost` carries its certificate through retry recognition;
-callbacks that append object/log bytes select the original checked path.
-`appendEmpty` tests empty appends by inspecting actions and payload emptiness,
-without flattening the serialized object. Every original retry predicate, tree
-check, generation validation, batch, response and cache value is retained.
-The state stays inside one planning attempt and never crosses the child pipe.
+After 1215 retained the built post-snapshot state, the loaded planner still held
+serialized prefixes while reporting, expanded a whole thin history into fresh
+per-operation values, and touched inherited edit nodes while mapping over them.
+Reference-count updates to those shared nodes make pages private after fork.
+Those copies remain resident alongside the built snapshot, report and final
+unchanged tree/retry admission. A bounded loaded trace saw shape-store private
+memory rise from 1,953,784 to 3,167,864 KiB; the later guard replay reached
+3,683,640 KiB. These are diagnostic boundaries, not isolated allocator peaks.
 
-Only two imports change in existing Lean files. All existing definition bodies
-and theorem statements are retained. The new equalities are unconditional:
-there is no new state invariant, cache-soundness premise, collision hypothesis,
-logical axiom or foreign primitive. The original planner's assumptions about
-store provenance, hashes and the existing fork/pipe/WAL shell remain unchanged.
-Resource peaks are measured, rather than a theorem about the Lean allocator.
+The new loaded route:
 
-The twelve new engine lemmas, all using only `propext`, `Classical.choice` and/or
-`Quot.sound`, are:
+- retains the snapshot's stored ByteArray and constructs List-byte append actions
+  after report/retry work (`SnapshotPayloadDeferred`, `LandPayloadDeferred`);
+- skips empty-read staleness work and empty-witness declaration/hunk preparation
+  only under checks proved to make their old answers empty (`ReportNoReads`,
+  `ReplanReplyClean`, `DeclWitnessLazy`);
+- keeps historical labels, dependencies, paths and tree operations while sharing
+  the unused line marker (`ReplyShape`, `ReplyShapeWith`, `ReplyShapePlan`);
+- traverses inherited edit/key lists with explicit borrowed parameters and reuses
+  one marker while its key is unchanged (`ReplyShapeBorrowed`). Generated C reads
+  the input list's head/tail without incrementing/decrementing their references;
+- validates canonical append framing once in arrays, retaining decoded bodies
+  instead of rebuilding a framed List solely to compare it (`BatchShared`).
 
-- `SnapshotPostShared.extend_submit_land`, `finish_spec`, `snapshot_spec`,
-  `landResult_acts`, `landResult_after`;
-- `LandPostShared.landWith_eq`, `landWith_compiler`;
-- `LandCheckedShared.appendEmpty_eq`, `withPost_acts`, `withPost_state`,
-  `checked_eq`, `checked_compiler`.
+`LandPayloadDeferred.checked_eq` preserves the complete original action/memo
+result, including callbacks that append extra object/log bytes and every original
+fallback. `ReplyShapeBorrowed.store_eq` is equality of the entire shape store,
+not just membership or final flags. The internal cache invariant is established
+from its empty initial value; it is not a new caller premise. Existing tree,
+retry, byte, hash, snapshot, generation, WAL and publication checks are retained.
 
-The native differential driver keeps the original landing and checked bodies
-under separate symbols, so the compiler equality cannot rewrite its oracle.
-It passed 3,600 full action/cache comparisons: 1,200 workspace/state cases,
-each with ordinary callbacks and callbacks appending malformed object/log
-frames. Both reuse (448 workspace/state cases) and fallback (752) executed.
-The matrix includes missing bases, invalid states/caches, merge and retry
-failures, malformed workspaces and both reply formats.
+A separate mapped report had a larger quadratic allocation. A key containing k
+operations constructed k(k-1)/2 prior-operation IDs plus inherited pasts before
+a reply that cannot observe them. On a bounded Cove-16894 trace,
+`ReportRd.changeKeysRead -> expandEditsFTR` grew private memory from 2,132,968 to
+7,263,980 KiB before the reply. That trace stopped before replying or appending;
+it is not a completed old peak or an old latency measurement.
 
-## Production-copy measurements
+`NativeThin.report` constructs `Thin.expandT` directly. It also uses indexed
+declaration reads, one compact historical pass for removed-file checks, one
+shared latest-main ancestor query, a current-object span grouping and a cheap
+**exactly equivalent** append certificate after deferring the encoded prefix.
+`NativeThin.tryLand_eq` proves full `Option (List Action)` equality for arbitrary
+readers, caches and inputs. Generic report/callback definitions stay unchanged.
+`ReportFlagsThin.report_eq` preserves the entire flags/witness report as the
+projection of the old full report, including errors; the existing `rowsFoot`
+shell calls that projection. This does not alter publication ordering.
 
-The final immutable copy is main 1180, 2,432 existing files. Each workload adds
-100, 500, 1,223 or 3,000 files with 100 distinct lines, approximately 13 KiB per
-file, preserving every existing file. Thus the 1,223-file import has 3,655 total
-workspace files and 16,264,970 new content bytes. This is a representative import;
-itemsc's exact original request and command line were not recovered.
+## Inputs and complete loaded measurements
 
-The pool is one. Before/after curves use an explicit 8,192-MiB diagnostic cap
-to obtain completed peaks. A separate final 1,223-file replay uses 3,222 MiB.
-The code's `planChildBytes = 3222 * 1048576` sizes the pool; the separate default
-`Limits.landMemBytes` is 8 GiB. Neither policy changes in this fix.
+These are explicitly reconstructed representative controls, **not** itemsc's
+unrecovered Framework request. Its reported `peak_mb=33680`, `grow_mb=32030`,
+`ms=19397` with an in-process 32,000 MiB cap remains external evidence. Exact
+original bytes, base, binary and full serve flags remain requested on the board;
+we do not claim an exact reproduction or run a 32 GiB shared-host replay.
 
-Private memory below is the maximum sampled `Private_Clean + Private_Dirty`
-(every 250 ms), a lower bound on the instantaneous peak. Parent RSS is its
-`VmHWM`. Child RSS includes shared pages inherited from the loaded parent and
-is recorded separately in the evidence; adding parent and child RSS would
-count those pages twice. Replays run one at a time, with the same request bytes,
-fresh stores and frozen control/candidate binaries.
+Counts mean **total workspace files**. The 1,223 real source files contain
+15,146,229 bytes and 301,269 lines (median 144, p90 506, p99 1,693, maximum 8,729).
+The 100/500 cases use source prefixes; 3,000 adds 1,777 distinct 100-line files,
+for 38,829,259 total bytes. Each request supplies the whole workspace: omitted
+base paths are removed. Smaller requests remove more old paths, so this is not
+a monotone added-file scaling experiment. Native decode/encode checks verify
+canonical requests before replaying them.
 
-<!-- MEMORY_RESULTS -->
-The isolated before/after pair on head 1180 measures this change alone:
+The immutable production seed is main 1180. The final Cove seed is main 16896:
+the original 16894 corpus plus two earlier legitimate controlled landings, copied
+together with its unmodified matching saved flags table. Seed/cache manifests
+verify the literal source/copy and their hashes. No cache is forged for another
+log, and older diagnostic results on 16894 are labelled separately.
 
-| New files | Total files | Child private GiB, before → after | Parent RSS peak GiB, before → after |
+All replays use private loopback copies, one planner child, six Lean threads,
+and run serially. The 100/500/1,223 cases retain a 3,222 MiB limit; 3,000 uses an
+explicit diagnostic 8,192 MiB limit to obtain a completed peak. This changes no
+daemon default. Memory below is the maximum sampled `Private_Clean +
+Private_Dirty` every 250 ms: a lower bound on the instantaneous peak. RSS HWM is
+recorded separately because it includes pages shared with the parent. Parent
+and child RSS are not added. No allocator bound is claimed as a theorem.
+
+| Total workspace files | Production loaded child-private GiB | Cove loaded child-private GiB | Cap MiB |
 |---:|---:|---:|---:|
-| 100 | 2,532 | 1.394 → 1.393 | 5.423 → 5.395 |
-| 500 | 2,932 | 1.844 → 1.804 | 5.837 → 5.843 |
-| 1,223 | 3,655 | 3.149 → 2.604 | 6.761 → 6.756 |
-| 3,000 | 5,432 | 6.701 → 4.467 | 8.940 → 8.908 |
+| 100 | 1.855 | 1.653 | 3,222 |
+| 500 | 1.697 | 1.848 | 3,222 |
+| 1,223 | 1.415 | 2.853 | 3,222 |
+| 3,000 | 3.267 | 4.714 | 8,192 |
 
-Every response, objects file and log is literally equal across each pair.
-The isolated strict-cap 1,223-file replay passed at 2.561 GiB child-private.
+All eight receive `ok=true`, `flags=[clean]`, `exit=0` and a fresh landing ID.
+Each complete appended batch passes the official native framing/object/hash
+and roundtrip checks: one object, matching submit hash and landing ID, exactly
+two log records; old prefixes are checked literally. These are complete RPCs,
+not deliberately stopped planning-only observations.
 
-The refreshed head-1195 binary preserves P7's complementary landing 1181:
-`lineOpsTA` compares cached byte arrays directly for unchanged files. These
-merged measurements therefore include that peer change and other head changes;
-the isolated table above attributes the post-state reuse improvement alone.
+This matrix uses frozen head-1305 loaded binary
+`ce2fd31fc29b90f7cc85bdce5a5c52acf8dc2f32ef5beb430f30dc3510dccbe6`.
+The 1,223-file Cove point leaves about 301 MiB of sampled private headroom; its
+full response, objects and log are literally equal to the old loaded reference.
+The parent peak there is 6,455,760 KiB RSS; no loaded-parent memory cut is claimed.
+The 3,000-file completed peaks exceed the target budget; no strict-cap fit is
+claimed for 3,000 files.
 
-| New files | Total files | Merged child private peak GiB | Merged parent RSS peak GiB |
-|---:|---:|---:|---:|
-| 100 | 2,532 | 1.406 | 5.429 |
-| 500 | 2,932 | 1.805 | 5.842 |
-| 1,223 | 3,655 | 2.580 | 6.751 |
-| 3,000 | 5,432 | 4.478 | 8.929 |
+On identical head-1313 source bases, the old loaded route uses **4.182 GiB**
+sampled child-private memory (4,384,880 KiB); the new route uses **2.847 GiB**
+(2,985,716 KiB), a **31.9% reduction**, and completes under the unchanged 3,222 MiB
+cap with about **306 MiB** sampled headroom. The baseline uses an explicit
+8,192 MiB diagnostic cap to finish. The full reply, objects and log compare
+literally equal. Child planning is 57.444 → 51.692 seconds; complete RPC time is
+67.881 → 66.013 seconds. Shared-host single-run timings are not a throughput claim.
 
-All four merged responses, objects and logs are literally equal to the original
-1180 control. All diagnostic-cap imports landed clean. The merged strict
-3,222-MiB-cap 1,223-file import also landed clean: sampled child private
-2.595 GiB, approximately 565 MiB below the cap.
-Its response/objects/log are literally equal to the completed old-control replay.
-Parent peaks remain essentially unchanged. The merged 3,000-file import still
-exceeds the 3,222-MiB budget; no claim is made that it fits.
+The baseline and candidate differ only by the ten new loaded modules and one
+activation import; all other existing source bodies match. Baseline daemon SHA:
+`41ec6d2ebb2196b7f48866a602e0af101c4598142779591842a8e11d59886903`;
+candidate daemon SHA:
+`fa1aaba8aa225e25f51a2a981029e369ac4c95e79bb47b58eb84a13b17aefdb2`.
+Parent RSS HWM is 6,434,980 → 6,426,544 KiB; child RSS HWM is
+6,805,976 → 6,163,064 KiB. RSS includes shared pages and is not the private cap.
 
-The additional Cove-16894 stress check (1,271 original plus 1,223 new files,
-2,494 total) still hits the strict cap on the measured head-1195 binary and writes nothing.
-Its canonical request passed a native decode/encode roundtrip. Its refusal
-sampled 3.156 GiB child-private before termination; this is not a completed peak.
-This explicit remaining limit is separate from the successful production target.
-<!-- END_MEMORY_RESULTS -->
+The same candidate's opt-in mapped control completes its child in 87.382 seconds
+at 2,116,260 KiB (2.018 GiB) private, with the same canonical objects/log. It
+still has no HTTP reply after the bounded 15-second post-append grace and is
+then deliberately stopped. This is another planning-only observation, not a
+claim that mapped publication is fixed.
 
-<!-- GATE_RESULTS -->
-All gates pass again on fresh head 1209, after resolving L1194 as 1207 exposed
-new stale reads of P5's `BootRowsOnce.lean` (1198) and tests' `Impl/Agent/Cli.lean`
-(1206). Neither landing had a file or tree conflict; mandatory workspace status
-was clean after both. The refresh preserved the three own engine modules
-byte-for-byte. Peer changes cover boot replay, refresh deduplication and client
-features. A final strict-cap production replay uses this exact rebuilt binary:
-1,223 new files pass at 2.603 GiB child-private,
-about 557 MiB below the cap, with literally identical response, objects and log.
-Parent RSS peak is 6.792 GiB. The four-size table and Cove test above
-retain their head-1195 attribution; they are not relabelled as this final build.
+## Mapped observations and remaining work
 
-- native and default builds;
-- 8,760 existing theorem statements and 173 Spec definitions unchanged;
-  `meaning_exact: true`, no approved changes; all twelve own new lemmas present;
-- all twelve new engine lemmas use only standard axioms;
-- 3,600 native retained-original comparisons, zero mismatches;
-- `no_sorry_text: 0 found`; TCB and board layout clean;
-- remote, retry, limits and daemon-crash integration suites, each normal and hot:
-  all eight pass.
+Frozen mapped head-1295 child plans show the following results. Cove plans and
+the production 3,000-file diagnostic plan finish and append valid canonical
+batches; the three production strict refusals leave objects/log **literally**
+unchanged. Refusals are not completed or uncapped peaks.
 
-Control binary SHA256: `9ea6e66d8a405b12177394ab9b6282512783dc609319078a20174b329f8c5a28`.
-Isolated candidate: `fbc3a5541c4a53a39622bf1fbf36dcb01e1a7cf10bc796f6c755dc8fa06e4095`.
-Head-1195 four-size measured/gated binary: `6b84b0c1605f2e94665d92252914e6e4fc5f518b00bea280eb2acf0827c48312`.
-Final head-1209 strict-cap measured/gated binary: `1d4ca59cc46778b8e7e960102ffec3773754a7b44cbaa2f8be3151360d030035`.
-<!-- END_GATE_RESULTS -->
+| Total files | Cove mapped child-private GiB | Production mapped result |
+|---:|---:|---|
+| 100 | 0.507 | strict-cap refusal; no append |
+| 500 | 0.886 | strict-cap refusal; no append |
+| 1,223 | 2.258 | strict-cap refusal; no append |
+| 3,000 | 3.861 | 6.320 GiB, completed diagnostic plan |
 
-Reproduction tools: [c27-land-memory](../tools/diag/c27-land-memory/README.md).
-Raw local traces, requests, stores, process samples and logs are under
-`.worker/c27-land-memory/`. The committed evidence file records the compact
-results and input/native hashes. Replays never write to production.
+The mapped measurement driver may stop only its own daemon after child planning
+and a stable complete append; the resulting batch is independently decoded and
+checked. Such results do **not** claim HTTP acknowledgement. The Cove-1,223 run
+allows 90 seconds after append and still has no reply or saved-flags advancement.
+Its 2.258 GiB child peak is a completed plan, not an acknowledged landing. The
+older 39-lemma control completed its child in 135,810 ms but hit an HTTP timeout
+after 1,810 seconds, after appending the same canonical batch. The flags-only
+projection has not demonstrated a cure for that parent delay. This remains a
+separate mapped publication/coverage follow-up for P3/P5; this work does not
+flip `mappedServeOptIn` or change their pool, commit or table algorithms.
 
-## Original-workload follow-up remains active
+The mapped full-action oracle has an independent retained old entry; its compiler
+replacement cannot rewrite both sides. Tests preserve malformed readers, repeated
+IDs, missing objects, exhausted reachability fallback, both reply formats and
+extra appends. The 232 `some` results include error actions and are not called
+232 successful landings.
 
-The first reduction landed clean as 1215 (resolving L1207); mandatory workspace status is clean at1215. Lead then relayed itemsc Framework data: original1,223-file Cove workspace, in-process with32,000MiB cap, reached33,680MB peak/32,030MB growth in19,397ms and was refused. This much larger failure is not explained or solved by the representative import above. Exact request bytes, base and complete serve flags are not available here yet. Default investigation compares the production hot path and cold/checker path, then traces per-phase/per-file allocations on a private copy with bounded memory. The task stays active.
+## Proofs, source scope and gates
 
-## Bounded mode comparison on the Cove copy
+There are **109 new engine lemmas**, using only `propext`, `Classical.choice`,
+`Quot.sound`, or no axioms. They introduce no new state-validity, cache, hash or
+foreign-code premise. Existing mapped agreement/provenance and runtime/compiler/
+fork/pipe/WAL assumptions remain unchanged. All old theorem statements and Spec
+definitions stay unchanged.
 
-These controls use exactly the same request (1,271 existing plus1,223 new files,2,494 total), native1209, and immutable Cove16894. They are not itemsc's unrecovered1,223-total-file request. `--no-mapped --hot` with3222MiB was cap-refused as above. `--footprint --hot` with8192MiB completed cleanly at2.341GiB sampledchild-private (boot96s, planning132s, request149s). `--no-mapped` without `--hot`, also8192MiB, was cap-refused after97s and wrote nothing. No output equivalence across a successful and a refused mode is claimed.
+The main complete equalities are:
 
-A bounded native breakpoint replay locates the cold failure: `doSnapshotU`, submission and both `afterOn` reconstructions return; `reportDataOn` enters at4.507GiB private, and the child is then killed by the8GiB cap inside that call (sampled max8.104GiB;100ms cap sampling permits a small overshoot). The last entered report never returns. Diagnostic timings are not latency measurements. `reportDataOn` calls `storeOf`, which expands every compact change. `expandEditsF` materializes each operation's full past, including the growing prefix of earlier edits at that key; k edits at a key produce k(k-1)/2 prefix entries before inherited pasts. This is a confirmed cause of the controlled cold failure, not yet an attribution of the Framework incident. The hot planner uses `ResolveThin.report`, which leaves these pasts compact. Original provenance/Twin conditions still apply; no gate has been bypassed or weakened.
+- `SnapshotPayloadDeferred.finish_eq`, `snapshot_actions`, `landResult_eq`;
+- `LandPayloadDeferred.checked_eq`, `checked_compiler`;
+- `ReplanReplyClean.reply_eq`, `ReportNoReads.report_eq`,
+  `DeclWitnessLazy.witnesses_eq`, `replyWith_eq`;
+- `ReplyShape.store_eq`, `ReplyShapeWith.ready_shape`, `ReplyShapePlan.reply_eq`;
+- `ReplyShapeBorrowed.sameList_eq`, `samePath_eq`, `step_spec`, `go_eq`,
+  `compact_eq`, `store_eq`, `store_compiler`;
+- `BatchShared.batchOf_eq`, `actsPlan_eq`, `fromActs_eq`;
+- `NativeThin.report_eq`, `reply_thin`, `callback_thin`, `declReadsIndexed_eq`,
+  `replyIndexed_eq`, `landCertified_check`, `checked_eq`, `tryLand_eq`;
+- `LandDrops.byData_eq`, `own_eq`, `LandSpan.ops_eq`, `spanTab_eq`,
+  `LandAppend.attach_acts`, `attach_check`, `ReportFlagsThin.report_eq`.
 
-A second candidate fixture uses1,223 real source files from this worker's old s4-concurrency checkout (15,146,229B,301,269lines, median144/p90506/p991693/max8729lines). Both reconstructed requests roundtrip through the canonical request decoder/encoder. Its production hot replay at3222MiB passes at2.073GiB/private; the Cove hot replay at3222MiB is refused without appending. A diagnostic8GiB-cap hot Cove replay completes with4.172GiB measured at declaration reads. This candidate tests a realistic line distribution; it is explicitly not claimed to recover itemsc's original bytes or command.
+The two committed axiom audits list all 109. Native tests pass **19,348
+comparisons, zero mismatches**: 10,800 loaded actions/memos, 4,563 framing,
+25 borrowed marker/order, 480 mapped action-option, 2,432 dropped-file,
+432 span, 40 append-certificate and 576 complete report comparisons.
 
-## Payload and clean-report prototypes (not landed)
+Only three old files activate the optimizations: an import in `ReplanPreparedU`,
+an import in `UntouchedPlan`, and the projection import/call in the already
+trusted `Mochid.rowsFoot` shell. No old pure definition body is rewritten and
+no new trusted entry is added.
 
-The hot Cove source fixture appends23,370,682B. SnapshotPayloadDeferred retains its stored ByteArray and LandPayloadDeferred delays constructing the ListUInt8 action until after reply and retry checks. Their full actions/state/memo equalities are unconditional, including append-producing callback fallbacks. The completed Cove replay reaches3.667GiB private and produces literal-identical reply, objects and log to the prior native control; it still refuses the3222MiB cap. Thus deferral alone is insufficient.
+All combined head-1313 gates pass: native/default builds; 8,760 old written
+statements and 173 Spec definitions unchanged (`meaning_exact: true`); 109
+standard-axiom audits; `no_sorry_text 0`; TCB/board checks; four normal, four hot
+and two mapped integration suites. Six inherited CkptClone meaning diagnostics
+against the historical 1180 baseline retain unchanged statements and
+`meaning_exact: true`; they are not own source edits. Fresh refreshes to 1318 and 1322 used full workspace backups; all edited
+paths were checked against the backup. The only overlapping file, `Mochid.lean`,
+retains both this flags projection and P3's new mapped API import/call.
 
-Generated C confirms ReplanReplyFast.reply eagerly constructs a thin history source for ReplanAlign.report, and its hunk preparation calls FState.changeView even when both witness lists are empty. The file-cache contents themselves are lazy. ReplanReplyClean skips that preparation only when staleBy and conflicts are both empty and edits are nonempty; otherwise it retains the old reply. Its unconditional full reply-and-memo equality is proved using report_empty. Measurements pending; an initial import-placement issue was caught by inspecting generated C before interpreting its replay as the combined candidate. No pool/cap/checker policy changed.
+The final head-1322 native/default rebuild passes. Its frozen daemon is
+`efa22df70e7e749f15f2333b74f22d4a743950c7fe4e1afe742919a73c704cdb`.
+A further ordinary loaded Cove-1,223 replay completes cleanly under 3,222 MiB
+at **2,986,224 KiB = 2.848 GiB** sampled child-private memory, with all reply,
+objects and log bytes still literally equal to the old matched control. Parent
+RSS HWM is 6,430,428 KiB; child RSS HWM is 6,135,564 KiB. Planning is 48.655 s
+and full RPC 73.592 s on the shared host; this is resource validation, not a
+throughput claim. All final head-1322 gates pass: native/default builds, unchanged old statements
+and Spec definitions, 109 standard-axiom audits, `no_sorry_text 0`, TCB/board,
+four normal, four hot and two mapped integration suites. This follow-up is
+published from `s4-land-memory-loaded` as `codex-s4p2`, with intent
+“Reduce large landing memory with shared compact reports and borrowed history”.
 
-## Mapped native report: measured quadratic allocation
+Reproduction: [loaded controls](../tools/diag/c27-land-memory/README.md) and
+[raw total-file replay tools](../tools/diag/c27-land-memory-native/README.md).
+Compact results/hashes: [evidence](C27-R-land-memory-evidence.json).
+Raw local requests, traces, copies and process samples: `.worker/c27-land-memory/`.
 
-A bounded breakpoint run on the same1,223-total real-source candidate, Cove16894 and frozen1209 native, stops before the reply and never appends. `ReportRd.changeKeysRead` enters at2,132,968KiB private and returns at7,263,520KiB; its `expandEditsFTR` subcall accounts for the increase (2,132,968 to7,263,980KiB). The full report returns and the trace stops at `replyDirectKeys`. These are child PID40 observations; debugger timings are not latency results. The source constructs every operation past, including the quadratic prefix of earlier operations at a key. The concrete reply is thin-invariant, so the next fix will avoid constructing those pasts rather than raising a cap. This identifies a mechanism on a controlled real-source request; the original Framework bytes/flags remain unavailable. The ordinary mapped run was cancelled after holding about7.3GiB, and is not presented as a completed uncapped peak.
+## Earlier loaded reduction (1215)
+
+1215 retains the already-built post-snapshot state instead of replaying append
+bytes repeatedly. Its twelve standard-axiom lemmas and 3,600 native comparisons
+preserve the old actions/cache, including callback fallbacks. Its production-1180
+controls add 100/500/1,223/3,000 files while keeping 2,432 original files: those
+counts differ from the **total** workspace counts above. Isolated child-private
+GiB before→after were 1.394→1.393, 1.844→1.804, 3.149→2.604 and 6.701→4.467,
+with all replies/objects/logs literally equal. The fresh-1209 strict
+1,223-new/3,655-total import passed at 2.603 GiB. The old Cove strict failures
+remain in the legacy evidence; the subsequent 67-lemma loaded follow-up above
+now makes the real-source total-file Cove target pass as well.

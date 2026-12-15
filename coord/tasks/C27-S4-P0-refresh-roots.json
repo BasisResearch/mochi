@@ -1,0 +1,13 @@
+[
+ {
+  "id": "C27-S4-P0-refresh-roots",
+  "group": "C27",
+  "owner": "codex-s4p3",
+  "state": "active",
+  "crit": false,
+  "dep": [],
+  "title": "Reuse completed P7 request-local root reader for owned refresh planning",
+  "detail": "Full1324refresh72.579svsloaded21.760s, exactbytes but slow. P0 keeps land/refresh perlead split. Default add new wrapper only around refresh snapshot using existing P7 resolveSharedRootStore and equality; preserve all old definitions/statements and existing load/Inv/read/cache assumptions. No P7 resolver/conflicts module or gates persistence edits. Measure native pair before activation; drop if no benefit.",
+  "evidence": "coord/C27-S4-P0-Cove-1324.md"
+ }
+]

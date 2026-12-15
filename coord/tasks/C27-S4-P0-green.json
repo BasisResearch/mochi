@@ -270,7 +270,7 @@
    "resolve_progress": "coord/C27-S4-P0-resolve-green.json: local wired candidate replay all6 checks pass; helpers only landed, activation left to P7. Full51row comparison pending."
   },
   "done_when": "Complete fresh-head same-binary51row Cove pair, every expected operation succeeds including genuine unknown-obligation refusals, exact responses/workspaces/stores mismatches0, usual build/runtime/text/TCB/inventory/axiom gates pass, fixes and evidence cleanly landed. Default switch remains withheld until speed/memory bars and lead direction.",
-  "next": "Land gated queue fix after fresh-head integration; wire proved direct forge/search/checkpoint/file-at reads, native Cove checks, count P7 resolve/raw/log/conflicts and gates FlatStore, then full fresh51row comparison with unchanged caps. Loaded default retained.",
+  "next": "P7 needs live-sequence resolve/reader-chain profile, not only cold prefix. P0 owns refresh72.579svs21.760s and integration; default held.",
   "scope_refinement_1237": "P7 code is present at1230; source readback confirms agentconflicts/CLIraw/log direct routes. /api/forge/raw,/raws,/conflicts still genericfallback: perlead defaultP7 keeps these extensions. P3 takes explicitlyunsupportedCLIshow-change with forge-change (3 mismatch checks shift from initial P7 grouping to P3); otherread ownership remains. P7 handoff reply posted. New proved resolve helper reuses P7 items without editing its modules; exactCove replay216.702s, all6 reply/store/base checks0, parent856432kB/child5586404kB. Full gates ongoing in s4p0-green; source notlanded yet. Head1237includes gatesHeadTab/HeadCompact additions; integrate/count peer work fromfreshhead before next fullpair.",
   "resolve_helpers": "Two additive ResolveItems/ResolveAdmit modules, no production call-site activation: fresh1253 reveals newer lead assignment giving resolve to P7, accepted. Candidate equality proofs retain old load/Inv/cache/table premises, standard axioms only. Exact failed1203 Cove prefix replay198.960s vs605.940s cap; loaded1203 reference60.567s. All6 exit/reply/err/objects/log/base checks0. Parent846664kB child3451880kB. Candidate1240 full/native/default,13runtime/text0/TCB/board/reuse/P7routes158/0/UHTTP/native2/publication18/0/tiny51x2/274checks0;8529oldtheorems/173Spec unchanged,497added standard. Evidence coord/C27-S4-P0-resolve-green.{md,json}. These are local candidate results; P7 final active route must remove the matrix resolve/downstream differences. Full51row comparison still pending; no independent wrong bytes found.",
   "ownership_1253": "Accepted newer C27-R-resolve-speed-P3-handoff: P7 owns active resolve route and speed/cap fix. P3 lands only additive general resolve helper proofs/evidence, no Mochid import/call edit, then claim/release and remaining forge/search/special reads. P7 also retains raw/log/conflicts as already agreed; gates owns head tree. Count peer landings in full same-binary comparison.",
@@ -298,84 +298,29 @@
    "u_reference": "Head1203 mapped162.968s vsloaded40.330s (4.041x); fresh full comparison pending."
   },
   "full_comparison": {
-   "state": "1288 complete;35mismatches; active",
-   "evidence": "coord/C27-S4-P0-Cove-1288.md",
+   "state": "1324complete;19mismatches; active",
+   "evidence": "coord/C27-S4-P0-Cove-1324.md",
    "checks": 9157,
-   "mismatches": 35,
-   "cap_differences": 32,
+   "mismatches": 19,
+   "cap_differences": 16,
    "downstream_durable_bytes": 3,
    "independent_wrong_byte_replies": 0,
    "cause_groups": [
     {
-     "cause": "forge API compatibility fallback",
-     "requests": [
-      "forge-conflicts",
-      "forge-raw",
-      "forge-raws"
-     ],
-     "class": "cap refusal",
-     "owner": "P0 API integration consuming P7 pieces",
-     "differences": [
-      "forge-conflicts/result",
-      "forge-conflicts/out",
-      "forge-raw/result",
-      "forge-raw/out",
-      "forge-raws/result",
-      "forge-raws/out"
-     ],
-     "mismatches": 6
-    },
-    {
-     "cause": "queued behind forge API fallback",
-     "requests": [
-      "forge-blame",
-      "forge-bundle",
-      "cli-show-change",
-      "cli-show-file"
-     ],
-     "class": "cap refusal; server completes after client deadline",
-     "owner": "same API root; owned routes pass focused48/0",
-     "differences": [
-      "forge-blame/result",
-      "forge-blame/out",
-      "forge-bundle/result",
-      "forge-bundle/out",
-      "cli-show-change/result",
-      "cli-show-change/out",
-      "cli-show-change/err",
-      "cli-show-file/result",
-      "cli-show-file/out",
-      "cli-show-file/err"
-     ],
-     "mismatches": 10
-    },
-    {
-     "cause": "mapped Cove resolve",
-     "requests": [
-      "resolve"
-     ],
-     "class": "time cap; no writes",
+     "cause": "live-sequence resolve time cap",
      "owner": "P7",
+     "mismatches": 3,
      "differences": [
       "resolve/result",
       "resolve/out",
       "resolve/err"
      ],
-     "note": "1288 measured604.296s CLI/604.121server vs40.611s loaded. New shared-admission/root-cache source arrived at1295 during run; its Cove result is untested.",
-     "mismatches": 3
+     "note": "603.575sCLI/603.415splanner, no writes. Same binary cold restart exact16900prefix succeeded142.026s; cold replay is insufficient."
     },
     {
-     "cause": "reads after refused resolve; cold conflicts listing occupies read lane",
-     "requests": [
-      "conflicts-resolved",
-      "pull-full",
-      "headck",
-      "headck-stream",
-      "histories-path",
-      "file-at"
-     ],
-     "class": "read caps; state already differs",
-     "owner": "resolve/conflicts root first; recheck after successful resolve",
+     "cause": "post-refused-resolve conflicts and queued read caps",
+     "owner": "P7 conflicts root; P0 integrates completed helpers",
+     "mismatches": 13,
      "differences": [
       "conflicts-resolved/result",
       "conflicts-resolved/out",
@@ -391,36 +336,30 @@
       "file-at/result",
       "file-at/out"
      ],
-     "note": "Conflicts listing remains active120.050s; following pull/special clients receive30s deadlines. Successful post-resolve byte parity is not inferred.",
-     "mismatches": 13
+     "note": "conflicts120.030sserver/30.073sclient; pull/headck/stream/histories-path/file-at each30sclientcap. State already differs after resolve refusal."
     },
     {
      "cause": "missing resolve commit",
-     "requests": [
-      "fix base",
-      "store objects",
-      "store log"
-     ],
-     "class": "downstream durable/base bytes",
      "owner": "P7 via resolve",
+     "mismatches": 3,
      "differences": [
       "fix/.mochi/base",
       "store/objects",
       "store/log"
      ],
-     "mismatches": 3
+     "note": "mapped objects/log are exact shorter prefixes of loaded; fixbase16900vs16901."
     }
    ],
    "snapshotU_seconds": {
-    "loaded": 30.631,
-    "footprint": 118.64
+    "loaded": 23.392,
+    "footprint": 81.691
    },
-   "snapshotU_ratio": 3.8732003525839835,
+   "snapshotU_ratio": 3.492262311901505,
    "parent_peaks_kB": {
-    "loaded": 6488724,
-    "footprint": 2029900
+    "loaded": 6463920,
+    "footprint": 2016672
    },
-   "next": "Count new1295P7 shared-admission/root-cache on exact16900Cove prefix; P3 wires missing forge API to existing P7 pieces; gates retains runtime head-tree memory. Keep loaded default."
+   "next": "P7 needs live-sequence resolve/reader-chain profile, not only cold prefix. P0 owns refresh72.579svs21.760s and integration; default held."
   },
   "P7_Cove_followup": {
    "resolve": "1288 original planResolveSnapshots capped604.296s. Head1295nowhas planResolveSharedAdmission, not yet Cove-tested. Recheck preserved prefix before another full run.",

@@ -1,0 +1,13 @@
+{"version": "1.2.0",
+ "packagesDir": ".lake/packages",
+ "packages":
+ [{"type": "path",
+   "scope": "",
+   "name": "mochi",
+   "manifestFile": "lake-manifest.json",
+   "inherited": false,
+   "dir": "../../../spec",
+   "configFile": "lakefile.lean"}],
+ "name": "native_land_memory_checks",
+ "lakeDir": ".lake",
+ "fixedToolchain": false}

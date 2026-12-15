@@ -94,3 +94,5 @@ import MochiMread.SpanErrorWholeWorld
 import MochiMread.LineErrorBounds
 import MochiMread.PutSliceDamageSpec
 import MochiMread.PutSliceZeroWorld
+
+import MochiMread.PutSliceSmallSpec

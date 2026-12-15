@@ -1,0 +1,48 @@
+[
+ {
+  "id": "C27-R-log-parity",
+  "group": "C27",
+  "owner": "codex-loaded-reads",
+  "state": "done",
+  "title": "Local and remote log share identical text/order and JSON",
+  "crit": false,
+  "dep": [
+   "C27-R-fuzz"
+  ],
+  "blocked_on": [],
+  "detail": "Completed fuzz finding2 in own LocalLog module and Main shell. Local log now uses the existing remote newest-first renderer, default20; -n and --json supported locally. JSON remains the complete forge payload (including unlanded changes) even with -n, exactly like remote. Reference showLog/spec definitions and existing statements untouched. bodyRd_eq, rows_eq, text_eq_remote, json_eq_remote prove equality to existing remote bodies under only the existing Rd.Agrees contract, Std3 axioms. Same-store regression compares stdout/stderr/exit for empty/populated histories, local and daemon loaded/mapped modes,4 limits,text/JSON;64 byte comparisons,0 mismatches. Old1290 client fails populated format/order regression. Read-hint20 cases and full remote_test PASS. Official1318 statement control:9468 existing theorems/173 Spec definitions unchanged, exactly4 own theorem additions,meaning_exact true. Full workspace backed up before official refresh1324; reviewed edited Main/TCB under also_changed against backup: own edits retained, only peers AppendCheck/lock hardening added. All787 existing Mochi/**/*.lean source files remain byte-identical to1318 control after refresh. Final binaries rebuilt at1324. No source copied between workspaces; backup is the lead-required safety copy, outside the repo. One landing requested. Notes /tmp/c27-log-NOTES.md.",
+  "evidence": [
+   "coord/C27-R-log-parity.md",
+   "tools/log_parity_test.py",
+   "spec/Mochi/Foot/LocalLog.lean"
+  ],
+  "ord": 2352,
+  "validation": {
+   "base": 1324,
+   "statement_control": 1318,
+   "existing_theorems": 9468,
+   "spec_definitions": 173,
+   "meaning_exact": true,
+   "new_theorems": 4,
+   "axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "byte_comparisons": 64,
+   "mismatches": 0,
+   "old_binary_regression": "fails on populated format/order",
+   "no_sorry_text": 0,
+   "source_backup": "/tmp/p7-log-parity.backup.my3KVh/workspace",
+   "default_build_jobs": 674,
+   "final_executable_build_jobs": 1307,
+   "tcb_entries": 94,
+   "tcb_files": 114,
+   "board_items": 325,
+   "read_hint_cases": 20,
+   "remote_suite": "PASS",
+   "post_refresh_byte_comparisons": 64,
+   "post_refresh_mismatches": 0
+  }
+ }
+]

@@ -166,6 +166,30 @@
    "state": "confirmed",
    "title": "bug 4 does not reproduce as a reply/effect mismatch at base 1292",
    "detail": "a flagged land says 'Conflicting sides WILL BE in ws/X/.mochi/conflicts/' after the refresh it tells you to run, so it names nothing that is absent; flagged_reply_writes_sides as stated in the audit would be false of the current client and should be restated over refresh or over the reply's structured fields"
+  },
+  {
+   "id": 6,
+   "severity": "divergence + a design contradiction",
+   "state": "confirmed",
+   "title": "the Lean text gate makes land answer differently locally and over --remote, refuses a change for a file it does not touch, and makes P6's obligation queue unfillable on a served store",
+   "where": "spec/Mochi/Remote/TextGate.lean: `finding | .agent cmd inp => if checked cmd then filesFinding inp.files else none`, checked for .land and .resolve, inp.files being the whole workspace",
+   "measured": {
+    "local": "exit 0, change 2 landed, flags: clean; `mochi obligations` then lists one@9c002d632d37190c",
+    "remote": "exit 1, refused: Lean text gate: D.lean contains a token forbidden by tools/no_sorry_text.py",
+    "unrelated_edit": "a land of g.txt alone is refused for D.lean, which it does not touch"
+   },
+   "contradicts": "docs/design.md P6 ('A change may land with sorrys. Each one is a tracked obligation ... that the forge queues for prover agents')",
+   "repro": "tools/fuzz/regress/textgate_local_vs_remote.sh",
+   "note": "which of the three is intended is Kiran's call; her rule is that main carries no sorry text and a server that enforces it is the point"
+  },
+  {
+   "id": 5,
+   "severity": "silent byte loss on an explicit removal",
+   "state": "confirmed",
+   "title": "mochi workspace rm deletes a workspace holding unlanded edits with exit 0 and says nothing, while workspace gc protects that case behind --discard-unlanded",
+   "where": "spec/Mochi/Impl/Agent/Cli.lean:2632-2637, `.wsRm` is [.rmtree (wsDir n), ...] and never looks at the files",
+   "contrast": "mochi workspace gc (docs/disk.md section 3, spec/Mochi/Shell/Disk.lean:13-19) removes a clean workspace by itself but one with edits not on main only loses its build outputs; removing it needs --discard-unlanded, and without it gc prints 'kept (edits not on main, idle N days; land them, or --discard-unlanded)'",
+   "repro": "tools/fuzz/regress/wsrm_discards_unlanded.sh (agnostic about the fix: passes if rm refuses or names what it destroyed)"
   }
  ],
  "held": {
@@ -203,5 +227,143 @@
   "unicode and very long paths",
   "power loss (SIGKILL only, so the page cache survives)",
   "snapshot/merge/merge-heads on a clone (they diverge it on purpose, so P4 would be wrong)"
- ]
+ ],
+ "second_pass": {
+  "date": "2026-12-14",
+  "asked_for": [
+   "bigger stores",
+   "unicode and long paths",
+   "claim/release/obligations",
+   "mogi and the forge over HTTP"
+  ],
+  "new_findings": "none; no lost bytes and no store that will not load",
+  "bigger_stores": {
+   "flag": "--seed-changes N",
+   "measured": "400 changes over 40 files: ~7 s to build, 260 kB store, a 40-step run ~4m45s vs ~15 s on the small fixture",
+   "caveat": "four orders of magnitude from production's 1,150 landings and 290 MB; this is the shape, not the scale"
+  },
+  "paths_added": [
+   "h\u00e9llo.txt",
+   "\u65e5\u672c\u8a9e/\u30d5\u30a1\u30a4\u30eb.txt",
+   "emoji-\ud83c\udfb2.txt",
+   "with space.txt",
+   "L*180.txt (184 bytes)",
+   "a/b/c/d/e/f/g/deep.txt",
+   "f.txt~F1 (deliberately the NAME~F<inode> conflict-side spelling)"
+  ],
+  "obligations": {
+   "source": "the text of .lean files on main (QueueBytes.queueLean)",
+   "ops_added": [
+    "obligations",
+    "claim",
+    "release",
+    "claim_race",
+    "sorry_edit"
+   ],
+   "counts": {
+    "claim": 65,
+    "release": 33,
+    "claim_race": 59
+   },
+   "violations": 0,
+   "observation": "the holder an obligation records is the WORKSPACE id, not the agent name, and workspace names are only unique per user, so two agents whose workspaces share a name are one holder and the second claim is idempotent rather than refused",
+   "same_pattern_as_finding_1": "Cli.noteWith (Cli.lean:2120) appends the claim/release merge-heads change before its 'internal error: {ob} is not {kind}ed after landing' check can refuse; there the append is the effect, so it only bites on that internal-error path, which I could not reach",
+   "first_dedicated_sweep": {
+    "seeds": 12,
+    "steps": 600,
+    "obligations_ops": 32,
+    "claims": 14,
+    "releases": 13,
+    "races": 13,
+    "violations": 0,
+    "note": "no flagged landing, because nothing can land with D.lean present"
+   }
+  },
+  "forge_http": {
+   "queries": [
+    "changes",
+    "files",
+    "conflicts",
+    "tree",
+    "histories",
+    "raws",
+    "bundle",
+    "change/1",
+    "search/fuzz"
+   ],
+   "property": "GET /api/forge/Q byte-identical to `mochi forge Q` on a private copy of the store; a query the store cannot answer is an error status, not a 200 with null; an unknown query is not 200; raw/PATH is the file's bytes",
+   "steps": 192,
+   "violations": 0
+  },
+  "mogi": {
+   "harness": "tools/fuzz/mogifuzz.py",
+   "histories": "writes, appends, deletions, renames, empty and binary files, unicode and long names, real merge commits, and a path that swaps between file and directory",
+   "properties": {
+    "M1_round_trip": "mogi import --history --check agrees",
+    "M2_store_loads": "mogi import --history --mochi leaves a store mochi log reads, one change per first-parent commit",
+    "M3_tree_equal": "mochi show PATH == git show HEAD:PATH for every path, none extra or missing"
+   },
+   "seeds": 99,
+   "commits_per_seed": "8 to 40",
+   "window": 3,
+   "violations": 0
+  },
+  "harness_lesson": "`mochi diff` headers are `diff --mochi a/PATH b/PATH`, so a path with a space cannot be parsed with \\\\S+; use ^diff --mochi a/(.*) b/\\\\1$",
+  "coverage_regression": {
+   "what": "the first widened sweep reported 160 seeds / 9,600 steps / 0 failures and tested almost no landing",
+   "cause": "the new fixture carried D.lean with its sorries, and the remote Lean text gate refuses every land and resolve from a workspace containing a forbidden token",
+   "measured": {
+    "land_attempts": 1048,
+    "all_refused": true,
+    "flags_seen": {
+     "clean": 0,
+     "stale": 0,
+     "conflicted": 0
+    },
+    "first_pass_for_comparison": {
+     "land_results": 1770,
+     "clean": 1466,
+     "stale": 798,
+     "conflicted": 155
+    }
+   },
+   "second_dilution": "widening the path set from 7 to 17 spread edits so thin that two users rarely touched the same file; the generator now draws three edits in four from a hot set of four paths",
+   "fixes": [
+    "the obligation fixture is opt-in (--obligations) and its help says nothing lands in that mode",
+    "every run records which outcomes it reached (flagged landings and their flags, refresh exits, `also changed:` replies, resolve exits) and summarise.py prints them, so a sweep that stops reaching conflicts is visible instead of looking clean",
+    "the hot-path bias"
+   ],
+   "after_the_fixes": {
+    "seeds": 10,
+    "steps": 600,
+    "outcomes": {
+     "refresh_ok": 27,
+     "resolve_ok": 5,
+     "flagged_landings": 4,
+     "refresh_also_changed": 3,
+     "refresh_exit_3": 3,
+     "resolve_exit_1": 2,
+     "refresh_exit_4": 1
+    },
+    "finding_1_reached_again": true
+   },
+   "second_instance": {
+    "what": "--seed-changes replaced the fixture instead of extending it",
+    "why": "`mochi snapshot DIR` snapshots DIR as the whole tree, and the seeding staged only its own s0..s39.txt, so 400 seeded changes left main with 40 bland text files and none of the unicode, long, empty, binary or ~F paths",
+    "not_caught_by": "the outcome counters, because those landings were clean rather than refused",
+    "fix": "build() now asserts main holds the fixture it was built from (check_fixture, one `mochi show`), and the seeding stages the fixture alongside its own files"
+   }
+  },
+  "not_lost_bytes_checked_on_purpose": [
+   "workspace new --base head --from WS where WS holds an edit at a path main removed: the edit IS carried into the new workspace",
+   "refresh where main edited a path and the workspace deleted it: the deletion stands, nothing lost"
+  ],
+  "sweep_split": {
+   "normal": "the full path set, no .lean: the landing workflow",
+   "--seed-changes 400": "the same on a store with history",
+   "--obligations": "adds D.lean of sorries; the obligation queue only, nothing lands (finding 6)",
+   "diskfull.sh": "the normal fixture on a 256 MB tmpfs, real ENOSPC during a land",
+   "mogifuzz.py": "random git histories: mogi import round-trip, store-loads, tree-equal"
+  }
+ }
 }

@@ -1719,3 +1719,37 @@ signals remain assumptions. Successful nonempty slices, empty slices that
 trigger mapping maintenance, complete commands, remaining errors/syscalls,
 opaque shim FFI interpretation, deployed capture, inflate and Darwin remain
 pending. Both C components remain in the TCB.
+
+### Complete bounded positive buffered slices
+
+`PutSliceSmallSpec.lean` proves the complete emitted `put_slice.isra.0`
+caller return for positive lengths up to 32767 when pending size plus length
+is at most 65536 and touched count plus length is at most 262143. The actual
+four PUSHs, both bounds guards, source LEA, touched-counter load/ADD/store,
+capacity CMOV, every byte-loop instruction, pending-count store, four POPs
+and RET execute from resources stated over original RAM. A full buffer on
+return is included.
+
+The returned physical buffer is exactly the old pending bytes followed by
+the old byte-array extraction. The touched and pending count words have
+their exact nonwrapping sums. The proof retains selected original RAM, all
+saved words, the System V caller frame and vector registers. Live stdout
+followed by the represented pending bytes realizes the existing
+`R2.Read.putSlice` action. All finite native prefixes are safe and a complete
+return is inhabited.
+
+The proof reuses the existing word-store and byte-array fragment lemmas.
+It introduces 108 standard-axiom library reports over 31 modules. Whole-ELF
+loaded-memory completion, safety, witnesses and old-action refinements retain
+all 227 preceding ELF theorem headers. Independent objdump checks now cover
+all 50 instructions used by the proved slice paths and reject 135 branch
+condition changes, 51 instruction/operand changes and counter-store and
+conditional-move whole-ELF mutations.
+
+Original mappings, readable/writable stack and buffer, represented pending
+bytes, ownership and separation remain explicit premises. Hardware/model
+fidelity, System V/Linux ABI, stable ordinary RAM and exclusive streams remain
+assumptions. Captures are local. Slices that fill and flush during a call,
+large direct writes, mapping maintenance, complete commands, remaining
+errors/syscalls, opaque shim FFI interpretation, deployed capture, inflate
+and Darwin remain pending. Both C components remain in the TCB.

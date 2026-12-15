@@ -94,11 +94,24 @@ rm -f killing; kill $KPID 2>/dev/null || true; KPID=
 sleep 0.2
 kill -0 "$(cat dpid)" 2>/dev/null || { start; echo $DPID > dpid; }
 compare "at the end"
-log=$(cd F && $M log) || fail "store does not load"
-for c in $(cat acked); do
-  printf '%s\n' "$log" | grep -q "^change $c " || fail "acknowledged change $c is missing"
-done
-[ "$(printf '%s\n' "$log" | wc -l)" -eq $((N + 1)) ] || fail "$(printf '%s\n' "$log" | wc -l) changes for $N edits: a landing was made twice"
+# Human log output is a bounded presentation. JSON contains the complete
+# history, so check durable membership and cardinality independently of its
+# order, default limit, or text formatting.
+(cd F && $M log --json) > store-log.json || fail "store does not load"
+python3 - acked store-log.json "$N" <<'PY' || fail "durable acknowledgements differ"
+import json, sys
+from pathlib import Path
+acked = [int(c) for c in Path(sys.argv[1]).read_text().split()]
+rows = json.loads(Path(sys.argv[2]).read_text())["changes"]
+landed = [r["id"] for r in rows if r["landed"]]
+for c in acked:
+    if c not in landed:
+        raise SystemExit(f"acknowledged change {c} is missing")
+if len(landed) != int(sys.argv[3]) + 1:
+    raise SystemExit(f"{len(landed)} landed changes for {sys.argv[3]} edits: a landing was made twice")
+if len(landed) != len(set(landed)):
+    raise SystemExit("duplicate landed change ids")
+PY
 [ "$(sort -n acked | uniq | wc -l)" -eq $N ] || fail "two edits were acknowledged as one change"
 r=$(grep -c land_retry S/.mochi/events.jsonl || true)
 echo "PASS: $N edits, $tries attempts, $(wc -l < kills 2>/dev/null || echo 0) daemon kills, $r retries answered with the original change, $quiet quiet-point checks (cache = fresh replay; restart = same state); every acknowledged landing present, none twice"

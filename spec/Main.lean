@@ -2,6 +2,7 @@ import Mochi.Remote.ResolveSides
 import Mochi.Shell.AppendCheck
 import Mochi.Remote.WorkspaceDiff
 import Mochi.Foot.ConflictsRead
+import Mochi.Foot.LocalLog
 import Mochi.Remote.HeadCkW
 import Mochi.Remote.StatusInput
 import Mochi.Remote.StatusRefs
@@ -62,7 +63,9 @@ are listed in `docs/TCB.md`. Every command is one process of the proved store pr
 loaded and the checkpoint `.mochi/head`: it is `runC` with the checkpoint as a
 `ByteArray` (`runCB_eq`), `runC` emits exactly the actions of `Fast.run`
 (`runC_refines`), and `Fast.run` prints exactly what the reference
-`Mochi.Impl.Cli.run` prints (`Fast.twin_outputs`). A checkpoint is written
+`Mochi.Impl.Cli.run` prints (`Fast.twin_outputs`). Local `log` instead shares
+the remote CLI text and forge JSON (`Foot.LocalLog`); its diagnostic core
+renderer remains available to the reference commands. A checkpoint is written
 after the command's batch is acknowledged, by `Mochi.Crash.ckNext`
 (`ckpt_atomic`). Each function is listed in `docs/TCB.md`.
 -/
@@ -864,7 +867,13 @@ def agentMapped (cmd : Mochi.Impl.Agent.ACmd) : IO (Option UInt32) := do
       let R := Mochi.Foot.ConflictsRd.preparedReaderFused tables
       let acts := (Mochi.Foot.ConflictsRd.plan R rows json).localActs cmd
       return some (codeOf acts (← performAll acts))
-  let S := Mochi.Foot.clientSnap tables (Thunk.mk fun _ => tables.objects.slice 0 tables.objects.size) lb
+  -- line texts out of P5's mapped text index when the daemon has left a
+  -- canonical one (`Foot.clientSnapTexts_eq`: it is `clientSnap`, so the plan
+  -- and status statements below are unchanged). Without it every line read
+  -- decodes its owning change against a one-entry cache, which was the whole of
+  -- `workspace status`'s forty minutes on the 1,175-landing clone.
+  let tm ← Mochi.Shell.FootRead.textIndex tables
+  let S := Mochi.Foot.clientSnapTexts tables tm (Thunk.mk fun _ => tables.objects.slice 0 tables.objects.size) lb
   let .ok D := S.rd | return none
   -- the same inputs `remoteAgent` reads for `--remote`: status needs the files
   -- and the base only (`StatusInput.status_eq`), not the import graph or the
@@ -1108,6 +1117,27 @@ def remoteRead (url : String) (args : List String) : IO (Option UInt32) := do
       | _ => String.join ((ForgeCli.logLines j).take n)
     (← IO.getStdout).putStr (if out.isEmpty then "no changes\n" else out)
     return some 0
+
+/-- Local log shares the remote CLI's text and forge JSON bytes. Keep the
+mapped reader for large stores and the existing recovery/lock-free protocol
+for loaded reads. The reference diagnostic `showLog` is unchanged. -/
+def localLog (n : Nat) (json : Bool) (mapFlags : List String) : IO UInt32 := do
+  unless ← pathExistsR mochiDir do
+    (← IO.getStderr).putStr "error: no .mochi here (run `mochi init`)\n"; return 1
+  if ← mappedLocal mapFlags then
+    if let some (ob, lb) ← cleanArrays then
+      if let some S ← Mochi.Shell.FootRead.snapshot (← storeBusy.get) ob lb then
+        if let .ok D := S.rd then
+          (← IO.getStdout).putStr (Mochi.Foot.LocalLog.bodyRd json n D.reads)
+          return 0
+  let ck ← readArr (inStore Mochi.Crash.headF)
+  let render : Mochi.Impl.Fast.Loaded → List Action := fun r => match r with
+    | .ok st _ _ => [say (Mochi.Foot.LocalLog.body json n st)]
+    | .err e => [.err (e ++ "\n")]
+    | .needObjects => [.err "error: could not load the local log\n"]
+  runStoreA
+    (fun ob lb => (none, render (Mochi.Impl.Fast.loadCA ck lb (some ob)), []))
+    (fun co cl => (none, render (Mochi.Impl.Fast.loadCB ck cl (some co)), []))
 
 /-- A reply saying this client is older than the remote (`Remote.upgradeNeeded`):
 print the remote's words and the exact command to upgrade. With
@@ -2110,13 +2140,18 @@ def run (args : List String) : IO UInt32 := do
       if let some c ← remoteRead url args then
         if c != 0 then ckptHintIfDown url
         return c
+  let logArgs := args.filter fun a => a != "--json" && a != "--fresh"
+  match logArgs with
+  | ["log"] => return ← localLog 20 (args.contains "--json") mapFlags
+  | ["log", "-n", n] =>
+    if let some n := n.toNat? then return ← localLog n (args.contains "--json") mapFlags
+  | _ => pure ()
   -- These valid read forms belong to the remote reader, not Cli.parse.
   -- In particular, `show N` means a change; `show PATH` remains local.
   let readArgs := args.filter fun a => a != "--json" && a != "--fresh"
   let remoteForm : Option String := match readArgs with
     | ["blame", _] => some "blame PATH"
     | ["history", _] => some "history PATH"
-    | ["log", "-n", n] => n.toNat?.map fun _ => "log -n N"
     | ["show", x] => match Mochi.Forge.CliText.showArg x with
       | .inl _ => some "show N"
       | .inr _ => none

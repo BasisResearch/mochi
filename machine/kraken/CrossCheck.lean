@@ -506,16 +506,16 @@ def checkSpanRows (bytes : List UInt8) (rows : Array Row) : Except String Nat :=
   unless remaining.isEmpty do throw "span listing is incomplete"
   return mutants
 
-/-- Cross-check every instruction used by malformed and admitted empty slices. -/
+/-- Cross-check every instruction used by the proved malformed, empty and bounded positive buffered paths. -/
 def checkSliceRows (bytes : List UInt8) (rows : Array Row) : Except String Nat := do
-  let selected := [0,2,4,5,6,9,15,18,21,24,30,34,41,128,135,138,145,151,235,242,248,251,631,632,633,635,637,832]
+  let selected := [0,2,4,5,6,9,15,18,21,24,30,34,41,128,135,138,145,151,235,242,248,251,257,264,271,278,280,285,292,295,298,302,304,306,310,320,325,329,333,336,338,341,348,351,631,632,633,635,637,832]
   let mut mutants := 0
   for offset in selected do
     let some row := rows.find? (·.pc==offset) | throw "missing slice instruction"
     let localRow := {row with pc := 0, target := row.target.map (· - Int.ofNat offset)}
     let checked ← checkErrorRows ((bytes.drop offset).take row.size) #[localRow]
     mutants := mutants+checked
-  unless selected.length==28 && mutants==90 do
+  unless selected.length==50 && mutants==135 do
     throw "incomplete slice cross-check"
   return mutants
 
@@ -745,7 +745,7 @@ def main (args : List String) : IO Unit := do
   let rows : Array Row ← IO.ofExcept <| fromJson? (← IO.ofExcept <| Json.parse (← IO.FS.readFile path))
   if symbol == "mread_put_slice" then
     let mutants ← IO.ofExcept (checkSliceRows bytes rows)
-    IO.println s!"{symbol}: 28 selected objdump boundaries, instruction ASTs and targets agree, {mutants} changed branch conditions rejected"
+    IO.println s!"{symbol}: 50 selected objdump boundaries, instruction ASTs and targets agree, {mutants} changed branch conditions rejected"
     return
   if symbol == "mread_die3" || symbol == "mread_die" || symbol == "mread_damaged" then
     let mutants ← IO.ofExcept (checkErrorRows bytes rows)

@@ -1781,6 +1781,108 @@ theorem slice_zero_refines_loaded
     return template.splitlines()
 
 
+REPORTS += ['slice_small_complete_world_loaded', 'slice_small_complete_safe_loaded', 'slice_small_complete_witness_loaded', 'slice_small_refines_world_loaded', 'slice_small_refines_safe_loaded', 'slice_small_refines_witness_loaded']
+
+def slice_small_certificate_lines(hints):
+    hint = hints['put_slice.isra.0']
+    _, address, length, _, text_offset, text_address, text_size, *_ = hint['placement']
+    if length != 837:
+        raise ValueError("unexpected put_slice size")
+    template = """theorem slice_small_complete_world_loaded
+    (retained owned : BitVec 64 → Prop) (data : MachineData) (bias : Nat) (stop : Int64)
+    (bytes pending : ByteArray) (counter : UInt64) (initial : OutputWorld)
+    (text : TextLoaded image @TEXT_OFFSET@ @TEXT_ADDRESS@ @TEXT_SIZE@ bias data.dmem)
+    (resources : PutSliceSmallInputs retained owned data (Int64.ofNat (bias+@ADDRESS@)) stop bytes pending counter)
+    : Eventually errorMachine (fun final => final.cpu.pc=stop ∧ PutSliceSmallReturn retained data (Int64.ofNat (bias+@ADDRESS@)) bytes pending counter final.cpu ∧
+      final.world=⟨initial,none⟩) ⟨⟨data,(Int64.ofNat (bias+@ADDRESS@))⟩,⟨initial,none⟩⟩ := by
+  have loaded := symbol_prefix_loaded image @NAME_INDEXES@ @PLACEMENT@ bias 837
+    data.dmem slice_placement text (by decide)
+  have code : BytesAt data.dmem (Int64.ofNat (bias+@ADDRESS@)).toBitVec readerPutSliceBytes := by
+    simpa only [Int64.toBitVec_ofNat',slice_code] using loaded
+  exact put_slice_small_complete_world retained owned data (Int64.ofNat (bias+@ADDRESS@)) stop bytes pending counter initial {resources with code := code}
+theorem slice_small_complete_safe_loaded
+    (retained owned : BitVec 64 → Prop) (data : MachineData) (bias : Nat) (stop : Int64)
+    (bytes pending : ByteArray) (counter : UInt64) (initial : OutputWorld)
+    (text : TextLoaded image @TEXT_OFFSET@ @TEXT_ADDRESS@ @TEXT_SIZE@ bias data.dmem)
+    (resources : PutSliceSmallInputs retained owned data (Int64.ofNat (bias+@ADDRESS@)) stop bytes pending counter)
+    : ∀ steps, safePrefix errorMachine (fun final => final.cpu.pc=stop ∧ PutSliceSmallReturn retained data (Int64.ofNat (bias+@ADDRESS@)) bytes pending counter final.cpu ∧
+      final.world=⟨initial,none⟩) steps ⟨⟨data,(Int64.ofNat (bias+@ADDRESS@))⟩,⟨initial,none⟩⟩ := by
+  have loaded := symbol_prefix_loaded image @NAME_INDEXES@ @PLACEMENT@ bias 837
+    data.dmem slice_placement text (by decide)
+  have code : BytesAt data.dmem (Int64.ofNat (bias+@ADDRESS@)).toBitVec readerPutSliceBytes := by
+    simpa only [Int64.toBitVec_ofNat',slice_code] using loaded
+  exact put_slice_small_complete_safe retained owned data (Int64.ofNat (bias+@ADDRESS@)) stop bytes pending counter initial {resources with code := code}
+theorem slice_small_complete_witness_loaded
+    (retained owned : BitVec 64 → Prop) (data : MachineData) (bias : Nat) (stop : Int64)
+    (bytes pending : ByteArray) (counter : UInt64) (initial : OutputWorld)
+    (text : TextLoaded image @TEXT_OFFSET@ @TEXT_ADDRESS@ @TEXT_SIZE@ bias data.dmem)
+    (resources : PutSliceSmallInputs retained owned data (Int64.ofNat (bias+@ADDRESS@)) stop bytes pending counter)
+    : ∃ final : WorldState ProcessWorld, final.cpu.pc=stop ∧ PutSliceSmallReturn retained data (Int64.ofNat (bias+@ADDRESS@)) bytes pending counter final.cpu ∧
+      final.world=⟨initial,none⟩ := by
+  have loaded := symbol_prefix_loaded image @NAME_INDEXES@ @PLACEMENT@ bias 837
+    data.dmem slice_placement text (by decide)
+  have code : BytesAt data.dmem (Int64.ofNat (bias+@ADDRESS@)).toBitVec readerPutSliceBytes := by
+    simpa only [Int64.toBitVec_ofNat',slice_code] using loaded
+  exact put_slice_small_complete_witness retained owned data (Int64.ofNat (bias+@ADDRESS@)) stop bytes pending counter initial {resources with code := code}
+theorem slice_small_refines_world_loaded
+    (retained owned : BitVec 64 → Prop) (data : MachineData) (bias : Nat) (stop : Int64)
+    (bytes pending : ByteArray) (counter : UInt64) (initial : OutputWorld)
+    (text : TextLoaded image @TEXT_OFFSET@ @TEXT_ADDRESS@ @TEXT_SIZE@ bias data.dmem)
+    (resources : PutSliceSmallInputs retained owned data (Int64.ofNat (bias+@ADDRESS@)) stop bytes pending counter)
+    : Eventually errorMachine (fun final => (Mochi.Disk.R2.Read.putSlice bytes data.regs.rdx.toNat data.regs.rcx.toNat).run (initial.stdout++pending)=
+        (Except.ok (),final.world.output.stdout++
+          (pending++bytes.extract data.regs.rdx.toNat (data.regs.rdx.toNat+data.regs.rcx.toNat))) ∧
+      final.cpu.pc=stop ∧ PutSliceSmallReturn retained data (Int64.ofNat (bias+@ADDRESS@)) bytes pending counter final.cpu ∧
+      final.world=⟨initial,none⟩) ⟨⟨data,(Int64.ofNat (bias+@ADDRESS@))⟩,⟨initial,none⟩⟩ := by
+  have loaded := symbol_prefix_loaded image @NAME_INDEXES@ @PLACEMENT@ bias 837
+    data.dmem slice_placement text (by decide)
+  have code : BytesAt data.dmem (Int64.ofNat (bias+@ADDRESS@)).toBitVec readerPutSliceBytes := by
+    simpa only [Int64.toBitVec_ofNat',slice_code] using loaded
+  exact put_slice_small_refines_world retained owned data (Int64.ofNat (bias+@ADDRESS@)) stop bytes pending counter initial {resources with code := code}
+theorem slice_small_refines_safe_loaded
+    (retained owned : BitVec 64 → Prop) (data : MachineData) (bias : Nat) (stop : Int64)
+    (bytes pending : ByteArray) (counter : UInt64) (initial : OutputWorld)
+    (text : TextLoaded image @TEXT_OFFSET@ @TEXT_ADDRESS@ @TEXT_SIZE@ bias data.dmem)
+    (resources : PutSliceSmallInputs retained owned data (Int64.ofNat (bias+@ADDRESS@)) stop bytes pending counter)
+    : ∀ steps, safePrefix errorMachine (fun final => (Mochi.Disk.R2.Read.putSlice bytes data.regs.rdx.toNat data.regs.rcx.toNat).run (initial.stdout++pending)=
+        (Except.ok (),final.world.output.stdout++
+          (pending++bytes.extract data.regs.rdx.toNat (data.regs.rdx.toNat+data.regs.rcx.toNat))) ∧
+      final.cpu.pc=stop ∧ PutSliceSmallReturn retained data (Int64.ofNat (bias+@ADDRESS@)) bytes pending counter final.cpu ∧
+      final.world=⟨initial,none⟩) steps ⟨⟨data,(Int64.ofNat (bias+@ADDRESS@))⟩,⟨initial,none⟩⟩ := by
+  have loaded := symbol_prefix_loaded image @NAME_INDEXES@ @PLACEMENT@ bias 837
+    data.dmem slice_placement text (by decide)
+  have code : BytesAt data.dmem (Int64.ofNat (bias+@ADDRESS@)).toBitVec readerPutSliceBytes := by
+    simpa only [Int64.toBitVec_ofNat',slice_code] using loaded
+  exact put_slice_small_refines_safe retained owned data (Int64.ofNat (bias+@ADDRESS@)) stop bytes pending counter initial {resources with code := code}
+theorem slice_small_refines_witness_loaded
+    (retained owned : BitVec 64 → Prop) (data : MachineData) (bias : Nat) (stop : Int64)
+    (bytes pending : ByteArray) (counter : UInt64) (initial : OutputWorld)
+    (text : TextLoaded image @TEXT_OFFSET@ @TEXT_ADDRESS@ @TEXT_SIZE@ bias data.dmem)
+    (resources : PutSliceSmallInputs retained owned data (Int64.ofNat (bias+@ADDRESS@)) stop bytes pending counter)
+    : ∃ final : WorldState ProcessWorld, (Mochi.Disk.R2.Read.putSlice bytes data.regs.rdx.toNat data.regs.rcx.toNat).run (initial.stdout++pending)=
+        (Except.ok (),final.world.output.stdout++
+          (pending++bytes.extract data.regs.rdx.toNat (data.regs.rdx.toNat+data.regs.rcx.toNat))) ∧
+      final.cpu.pc=stop ∧ PutSliceSmallReturn retained data (Int64.ofNat (bias+@ADDRESS@)) bytes pending counter final.cpu ∧
+      final.world=⟨initial,none⟩ := by
+  have loaded := symbol_prefix_loaded image @NAME_INDEXES@ @PLACEMENT@ bias 837
+    data.dmem slice_placement text (by decide)
+  have code : BytesAt data.dmem (Int64.ofNat (bias+@ADDRESS@)).toBitVec readerPutSliceBytes := by
+    simpa only [Int64.toBitVec_ofNat',slice_code] using loaded
+  exact put_slice_small_refines_witness retained owned data (Int64.ofNat (bias+@ADDRESS@)) stop bytes pending counter initial {resources with code := code}
+"""
+    values = {
+        '@PLACEMENT@': "⟨"+",".join(map(str,hint['placement']))+"⟩",
+        '@NAME_INDEXES@': str(list(b'put_slice.isra.0'))+f" {hint['symtab']} {hint['symbol']} {hint['load']}",
+        '@ADDRESS@': str(address),
+        '@TEXT_OFFSET@': str(text_offset),
+        '@TEXT_ADDRESS@': str(text_address),
+        '@TEXT_SIZE@': str(text_size),
+    }
+    for marker, value in values.items():
+        template = template.replace(marker,value)
+    return template.splitlines()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("elf", type=Path)
@@ -1819,6 +1921,7 @@ def main():
     lines += caller_certificate_lines(hints)
     lines += line_complete_certificate_lines(hints, program_count, data)
     lines += slice_certificate_lines(hints, program_count, data)
+    lines += slice_small_certificate_lines(hints)
     lines += ["end Mochi.Machine.Mread.Artifact", ""]
     lines += ["#print axioms Mochi.Machine.Mread.Artifact." + name for name in REPORTS]
     args.output.write_text("\n".join(lines) + "\n")

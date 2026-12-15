@@ -1,0 +1,18 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-wsrm-unlanded",
+  "title": "mochi workspace rm deletes a workspace holding unlanded edits with exit 0 and says nothing, while workspace gc protects exactly that case behind --discard-unlanded",
+  "owner": "—",
+  "state": "decide",
+  "blocked_on": "the lead routes it; fuzz does not fix core bugs",
+  "dep": [],
+  "crit": false,
+  "done_when": "`mochi workspace rm` on a workspace whose files are not its base change's either refuses, or names the unlanded paths in its reply, and tools/fuzz/regress/wsrm_discards_unlanded.sh passes.",
+  "detail": "fuzz 2026-12-14, from a targeted probe in the fuzzer's second pass. `mochi workspace rm NAME` removes a workspace holding edits that were never landed, exits 0, prints 'removed workspace NAME' and says nothing about them; the bytes are then in no file on the machine. `mochi workspace status NAME` run the instant before says 'on change 1, 1 changed, 0 added, 0 removed / M g.txt', so the command has the information. Repro: tools/fuzz/regress/wsrm_discards_unlanded.sh, which is agnostic about the fix -- it passes if rm either refuses or names what it destroyed. This is weaker than C27-R-refresh-drops-edit, because the user asked for a removal rather than for their edits to be kept; it is a finding rather than a preference because Mochi has already decided the question in the command next door. `mochi workspace gc` (docs/disk.md section 3, spec/Mochi/Shell/Disk.lean:13-19) removes a CLEAN workspace by itself, but one with 'edits not on main' only loses its build outputs; removing it needs an explicit --discard-unlanded, and without it gc prints 'kept (edits not on main, idle N days; land them, or --discard-unlanded)'. gc calls workspace rm for the clean case, so the guard lives in gc and not in the command that does the deleting. Where: spec/Mochi/Impl/Agent/Cli.lean:2632-2637, `.wsRm` is `[.rmtree (wsDir n), ...]` after only a name check and a 'no workspace N' check -- it never looks at the workspace's files. Fix shapes, for the lead or Kiran to pick: refuse unless a flag is given (the same --discard-unlanded gc already documents), or keep the removal and have the reply list the paths that were not on main. The spec's own wsDiff doc comment ('All empty: everything in the workspace is on main (its base is landed), so removing it loses nothing', Cli.lean:2563) is where the reasoning already is.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "tools/fuzz/regress/wsrm_discards_unlanded.sh; coord/C27-R-fuzz.md finding 5.",
+  "ord": 2303
+ }
+]

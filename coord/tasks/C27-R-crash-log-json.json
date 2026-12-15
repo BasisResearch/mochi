@@ -1,0 +1,152 @@
+[
+ {
+  "id": "C27-R-crash-log-json",
+  "group": "C27",
+  "owner": "codex-s4p3",
+  "state": "done",
+  "crit": true,
+  "dep": [
+   "C27-R-log-parity"
+  ],
+  "title": "Crash and workflow gates observe durable history independently of human log",
+  "detail": "Head1341 crash suite still expects unbounded human lines beginning change N. New local log is bounded newest-first compact table (C27-R-log-parity), so the gate falsely reports acknowledged change2 missing. Keep all durability/duplicate checks, use complete log --json landed rows, require every acknowledged ID, N+1 landed entries, no duplicate landed IDs; retain unique acknowledged count. No daemon/client/proof/Spec change in this landing. Workflow assertion repair also included; no runtime changes.",
+  "evidence": "coord/C27-R-crash-log-json.md",
+  "validation": {
+   "base": 1341,
+   "owner": "codex-s4p3",
+   "scope": "test-only; no Lean/runtime/Spec edits",
+   "runtime": [
+    {
+     "mode": "default",
+     "suite": "remote",
+     "exit": 0,
+     "seconds": 7.015
+    },
+    {
+     "mode": "default",
+     "suite": "retry",
+     "exit": 0,
+     "seconds": 0.714
+    },
+    {
+     "mode": "default",
+     "suite": "crash60",
+     "exit": 0,
+     "seconds": 14.385
+    },
+    {
+     "mode": "default",
+     "suite": "limits",
+     "exit": 0,
+     "seconds": 30.056
+    },
+    {
+     "mode": "default",
+     "suite": "workflow",
+     "exit": 0,
+     "seconds": 49.868
+    },
+    {
+     "mode": "loaded-hot",
+     "suite": "remote",
+     "exit": 0,
+     "seconds": 11.273
+    },
+    {
+     "mode": "loaded-hot",
+     "suite": "retry",
+     "exit": 0,
+     "seconds": 0.759
+    },
+    {
+     "mode": "loaded-hot",
+     "suite": "crash60",
+     "exit": 0,
+     "seconds": 9.831
+    },
+    {
+     "mode": "loaded-hot",
+     "suite": "limits",
+     "exit": 0,
+     "seconds": 22.002
+    },
+    {
+     "mode": "footprint-hot",
+     "suite": "remote",
+     "exit": 0,
+     "seconds": 12.216
+    },
+    {
+     "mode": "footprint-hot",
+     "suite": "retry",
+     "exit": 0,
+     "seconds": 1.946
+    },
+    {
+     "mode": "footprint-hot",
+     "suite": "crash60",
+     "exit": 0,
+     "seconds": 8.998
+    },
+    {
+     "mode": "footprint-hot",
+     "suite": "limits",
+     "exit": 0,
+     "seconds": 71.699
+    }
+   ],
+   "native_binary_source": "1338control all1497 native/default; candidate1499 with an unlanded equal mapped-refresh wrapper. Fresh1341 all existing Lean sources byte-identical to frozen1338control. Three60-edit crash modes and all five standard suites pass; workflow MOCHI_TEST_EXPORT=0.",
+   "reader_challenges": [
+    {
+     "case": "all-landings-including-hidden-merge",
+     "passed": true,
+     "exit": 0
+    },
+    {
+     "case": "exact-raw-merge-metadata",
+     "passed": true,
+     "exit": 0
+    },
+    {
+     "case": "reject-missing-landing",
+     "passed": true,
+     "exit": 1
+    },
+    {
+     "case": "reject-duplicate-landings",
+     "passed": true,
+     "exit": 1
+    },
+    {
+     "case": "reject-checksum-corruption",
+     "passed": true,
+     "exit": 1
+    },
+    {
+     "case": "reject-wrong-merge-parents",
+     "passed": true,
+     "exit": 1
+    }
+   ],
+   "text_scan": 0,
+   "tcb": "94entries114files",
+   "sources": {
+    "tools/remote/daemon_crash_test.sh": "a41e052ddd52d842e56ce6b5a4780ba6fcccad96d5833927db93affa16895e96",
+    "tools/agent_workflow_test.sh": "f6dcc022c4ce5bd09446e9bd9dc1234bfbedcc45622e466087fbac3c5befa380",
+    "tools/remote/store_history_check.py": "00839b3ccf4f302c9101182f4588a2d63d43dd4091d2d357d47f4365da48341b"
+   },
+   "preserved_assertions": "Every ack is landed, N+1landed records, unique landed and acknowledged IDs; parallel history count21; exact raw merge22 ordered deps, empty reads/edits/texts, agentlead/intentmergeheads. Checksummed frames, fail closed on corruption.",
+   "failed_controls": {
+    "crash": "old head test false missing acknowledged2",
+    "workflow": "old human log count19 instead21 (hidden merges)"
+   },
+   "evidence_local": "/data/home/kirancodes/Documents/code/mochi-ws/ws/s4p0-cove-green/.lake/refresh-roots-head1338-after",
+   "crash_kills": {
+    "default": 8,
+    "loaded-hot": 5,
+    "footprint-hot": 1
+   }
+  },
+  "workflow": "Workflow also assumed full raw human log, including hidden merge rows. New checksum-verifying test reader keeps all21landing count/unique-ID and rawmerge22ordereddeps/agent/intent/zeroedits assertions. No predicate dropped. MOCHI_TEST_EXPORT=0 for Mochi-only fleet run."
+ }
+]

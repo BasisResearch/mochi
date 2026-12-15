@@ -30,6 +30,9 @@ binaries here are `lake build mochi mochid mogi` at base 1292.
 
 ### What it generates
 
+(Widened on the lead's follow-up after findings 0 and 1 were routed; see
+"Second pass" below for what the widening covers and what it found.)
+
 Two to four users, each a directory of its own. Some are full clones
 (`clone --full`), some `--head`, some `--checkpoint`, some a bare working directory
 with no store at all — the four shapes a real agent can be in. Each user makes
@@ -371,3 +374,246 @@ In order, and none of them started:
    covering it on the real binaries needs a device that can drop writes.
 4. Run it against the published binaries as well as a locally built pair, once a client
    that runs on NixOS is published (C27-R-client-upgrade-nixos).
+
+# ======== Second pass: the four directions the lead asked for ========
+(fuzz, 2026-12-14, after findings 0 and 1 went to itemsc)
+
+Four widenings, all in and all exercised. **No new lost-bytes finding and no
+store that will not load.** The two findings already on the board are the only
+ones so far.
+
+### 1. Bigger stores
+
+`mochifuzz.py --seed-changes N` lands N changes locally over 40 files before mochid
+starts. 400 changes over 40 files costs ~7 s to build and the store is 260 kB; a
+40-step run on it takes ~4m45s against ~15 s on the small fixture, which is the price
+of reading a bigger store once per step. Running at `--seed-changes 400`.
+
+This is still four orders of magnitude from production's 1,150 landings and 290 MB of
+objects. It is the shape, not the scale: C27-R-client-ux and C31-G7 own the scale.
+
+### 2. Unicode and long paths
+
+The fixture now carries, and the generator edits, renames and deletes:
+`héllo.txt`, `日本語/ファイル.txt`, `emoji-🎲.txt`, `with space.txt`, a 184-byte
+name, a seven-deep path, and **`f.txt~F1`** — which is deliberately the spelling the
+conflict machinery uses for a second entry at one path (`NAME~F<inode>`), to see
+whether a real file of that name is ever confused with a conflict side. It is not,
+so far. All of them land, show, diff, conflict and resolve.
+
+One harness lesson worth recording for anyone else parsing Mochi output: `mochi diff`
+headers are `diff --mochi a/PATH b/PATH`, so a path containing a space cannot be
+parsed with `\S+` — the fix is `^diff --mochi a/(.*) b/\1$`. My first widened sweep
+reported a `diff`/`status` disagreement at `with space.txt` that was mine, not
+Mochi's.
+
+### 3. claim / release / obligations
+
+`mochi obligations` is computed from the **text** of `.lean` files on main
+(`QueueBytes.queueLean` → `obligations (textFacts (readLeanFiles …))`), so the fixture
+now has a `D.lean` of `sorry`s and a `sorry_edit` operation that proves one away, adds
+some, or renames one — the queue moves while agents claim from it. New operations:
+`obligations`, `claim`, `release` (15% of them with a bogus id), and **`claim_race`**:
+two users claim the same obligation from separate processes at the same instant.
+
+The property checked: a claim or release that exits 0 is the holder `obligations`
+reports; one that refuses left the holder exactly as it was; and of two simultaneous
+claims from different workspaces at most one may exit 0, and the holder must be its
+workspace. 65 claims, 33 releases and 59 races so far: **no violation**.
+
+Worth knowing, not a bug: **the holder an obligation records is the workspace id, not
+the agent name** (`claim one@… --workspace a` → `"holder":"a"`). Workspace names are
+only unique within a user's directory, so two agents who both call their workspace
+`w1c` are the same holder as far as the queue is concerned, and the second claim is
+idempotent rather than refused. The fleet's one-workspace-per-agent-named-after-the-agent
+convention makes that safe; it is worth a line in the notes rather than a change.
+
+Also noticed while reading for this: `Cli.noteWith` (`Cli.lean:2120`), which lands
+claim and release, has the same `noOut json a1 ++ failA json …` shape as the
+`refreshActs` of finding 1 — the merge-heads change is appended before the
+"internal error: {ob} is not {kind}ed after landing" check can refuse. There the
+append **is** the effect, so it is only a problem on that internal-error path, which I
+have not been able to reach. Flagging it because it is the same pattern and whoever
+fixes finding 1 should look at it.
+
+### 4. mogi and the forge over HTTP
+
+**The forge** is now a per-step differential inside `mochifuzz.py`: for a random
+subset of `changes`, `files`, `conflicts`, `tree`, `histories`, `raws`, `bundle`,
+`change/1` and `search/fuzz`, `GET URL/api/forge/Q` must be byte-identical to
+`mochi forge Q` run on a private copy of the server's store; a query the store cannot
+answer must be an error status rather than a 200 with null (C27-R-forge-files-null's
+shape); an unknown query must not be 200; and `GET /api/forge/raw/PATH` must be the
+file's bytes. 192 forge steps, **no violation**.
+
+**mogi** has its own harness, `tools/fuzz/mogifuzz.py`, because it is the other way
+bytes get into a store. It generates random git histories — writes, appends,
+deletions, renames, empty files, binary files, unicode and long names, real merge
+commits, and a path that swaps between being a file and being a directory — and then
+checks three properties:
+
+* **M1 round-trip:** `mogi import --history --check` exports every Mochi tree back to
+  git objects and compares hashes.
+* **M2 store-loads:** `mogi import --history --mochi` leaves a store `mochi log` reads,
+  with one change per commit along first parents.
+* **M3 tree-equal:** `mochi show PATH` in that store is byte-for-byte
+  `git show HEAD:PATH`, for every path, with no path extra or missing.
+
+**99 seeds** (8 to 40 commits each, including every run at `--window 3` so the
+windowed import path is taken): all three properties held in every one.
+
+### Running totals after the second pass
+
+Small-store sweeps are still running and will keep adding seeds. At the time of
+writing: 241 seeds / 14,670 steps in the first pass, plus 59 seeds / 2,959 steps with
+the widened generator, plus 99 mogi seeds. Findings: still only the two on the board.
+
+### 5. `mochi workspace rm` discards unlanded edits silently, and `gc` does not
+
+**Confirmed, standalone reproduction, on the board as C27-R-wsrm-unlanded
+(`state: decide`). A targeted probe, not a sweep finding.**
+
+```
+$ tools/fuzz/regress/wsrm_discards_unlanded.sh
+  status: rmme: on change 1, 1 changed, 0 added, 0 removed
+  status:   M g.txt
+workspace rm exit=0
+  | removed workspace rmme
+REPRODUCED: exit 0 removed a workspace with unlanded edits and said nothing about them
+```
+
+`mochi workspace status` run the instant before names the unlanded path, so the
+command has the information and does not use it: `.wsRm` is
+`[.rmtree (wsDir n), ...]` after a name check and a "no workspace N" check
+(`spec/Mochi/Impl/Agent/Cli.lean:2632-2637`) and never looks at the files.
+
+This is weaker than finding 0 — the user asked for a removal, not for their edits to
+be kept — and I would not have filed it on taste alone. It is a finding because
+**Mochi has already decided this question in the command next door**:
+`mochi workspace gc` (`docs/disk.md` §3, `spec/Mochi/Shell/Disk.lean:13-19`) removes a
+*clean* workspace by itself, but one with "edits not on main" only loses its build
+outputs; removing it takes an explicit `--discard-unlanded`, and without it gc prints
+`kept (edits not on main, idle N days; land them, or --discard-unlanded)`. And gc calls
+`workspace rm` for the clean case — so the guard lives in the caller, not in the
+command that does the deleting.
+
+The regression is deliberately agnostic about the fix: it passes if `rm` either
+refuses or names what it destroyed.
+
+### Two routes that are NOT lost bytes, checked on purpose
+
+* `workspace new --base head --from WS`, where `WS` holds an edit at a path main has
+  since removed: the edit **is** carried into the new workspace
+  (`carried 1 changed or added … from src1 into dst`), and is in both workspaces
+  afterwards. Not the finding-0 mechanism.
+* `refresh` where main edited a path and the workspace deleted it: the workspace's
+  deletion stands and nothing is lost.
+
+### 6. The Lean text gate: local and remote disagree, the gate is over the workspace, and P6's obligation queue cannot be filled
+
+**Confirmed, standalone reproduction, on the board as C27-R-textgate-scope
+(`state: decide`). Found the hard way — see "What the clean sweep was hiding" below.**
+
+```
+$ tools/fuzz/regress/textgate_local_vs_remote.sh
+local  exit=0
+  | change 2 submitted / change 2 landed / flags: clean
+remote exit=1
+  | refused: Lean text gate: D.lean contains a token forbidden by tools/no_sorry_text.py
+obligations, locally:
+  | one@9c002d632d37190c  D.lean:1  unclaimed
+remote land of an unrelated edit, exit=1
+  | refused: Lean text gate: D.lean contains a token forbidden by tools/no_sorry_text.py
+REPRODUCED: the same land exits 0 locally and 1 over --remote
+REPRODUCED: a landing of g.txt was refused for D.lean, which it does not touch
+```
+
+One mechanism — `spec/Mochi/Remote/TextGate.lean`:
+
+```lean
+def finding : Req → Option Finding
+  | .agent cmd inp => if checked cmd then filesFinding inp.files else none
+  | _ => none
+```
+
+`checked` is true for `.land` and `.resolve`; `inp.files` is the **whole workspace**.
+Three consequences:
+
+1. **Local and remote disagree** on the same workspace and the same bytes. The gate is
+   in `Mochi.Remote` only, so the local CLI has none. `tools/remote_test.sh`'s stated
+   discipline is that the same workflow prints the same output and exits with the same
+   codes locally and remotely; it holds only because remote_test never drives a
+   `sorry`-bearing land through `both`.
+2. **The gate is over the workspace, not the change.** A landing that edits only
+   `g.txt` is refused for `D.lean` sitting beside it, and the reply names `D.lean`
+   without saying the change did not touch it. A store whose main already carries a
+   forbidden token is therefore permanently unlandable by anyone.
+3. **P6 cannot be satisfied through the server.** `docs/design.md` P6: *"A change may
+   land with `sorry`s. Each one is a tracked obligation … that the forge queues for
+   prover agents … Landing the proof closes the obligation."* Over `--remote` no such
+   change can land, so on a served store the obligation queue can never become
+   non-empty and `claim`/`release` have nothing to claim. The queue only has entries
+   if the store was seeded outside the remote path — which is what this harness does,
+   with a local `mochi snapshot`.
+
+Which of the three is intended is Kiran's call, not mine: her rule is that main carries
+no `sorry` text, and a server that enforces it is the point of the gate. As it stands,
+though, the docs promise a claimable queue the production path cannot fill, and two
+commands Mochi otherwise proves equal give different answers.
+
+## What the clean sweep was hiding, and the coverage counters that now prevent it
+
+The first widened sweep reported **160 seeds, 9,600 steps, 0 failures** and it was
+close to worthless. The fixture I had just added carried `D.lean` with its `sorry`s, so
+finding 6 refused **every one of 1,048 land attempts** — no landing, therefore no
+staleness, no conflict, no resolve, and none of the byte-loss shapes. Measured against
+the first pass, which on the same number of lands had 1,466 clean, 798 stale and 155
+conflicted landings, the widened sweep had **zero of any flag**. A green sweep had
+stopped testing the thing it exists to test, and nothing in the output said so.
+
+Two changes, both landed:
+
+* **The obligation fixture is now opt-in** (`--obligations`), and its help text says
+  that in that mode nothing lands, so it must be run as its own sweep and never as the
+  only sweep.
+* **Every run now records which outcomes it reached** — flagged landings and their
+  flags, refresh exits, `also changed:` replies (the finding-0 shape), resolve exits —
+  and `summarise.py` prints them. A sweep that stops reaching conflicts is now visible
+  in its own report instead of looking clean.
+
+A second dilution, smaller and also real: widening the path set from 7 to 17 spread the
+edits so thin that two users rarely touched the same file. The generator now draws
+three edits in four from a hot set of four paths. With both fixes a 10-seed check
+reaches flagged landings, `refresh` exits 3 and 4, `refresh_also_changed`, resolves,
+and finding 1 again.
+
+### A second self-inflicted coverage bug, found by looking for the first
+
+While working out why the widened sweep was green, I checked the bigger-store sweep too
+and found a different hole: **`--seed-changes` was replacing the fixture rather than
+extending it.** `mochi snapshot DIR` snapshots `DIR` as the *whole* tree, and the seeding
+staged only its own `s0..s39.txt`, so 400 seeded changes left main holding 40 bland text
+files and none of the unicode, long, empty, binary or `~F` paths the fixture exists for.
+That sweep's landings were clean rather than refused, so even the new outcome counters
+would not have flagged it.
+
+The fix for the class, not the instance: **`build()` now asserts that main really holds
+the fixture it was built from** (`check_fixture`, one `mochi show`), and the seeding
+stages the fixture alongside its own files. Two green sweeps had happened because the
+fixture had stopped being the fixture — once refused away by the text gate, once
+overwritten by the seeding — and nothing in either run said so. A harness that generates
+its own world needs a check that the world is the one it meant to build.
+
+### How the sweeps are split now
+
+| sweep | fixture | what it is for |
+| --- | --- | --- |
+| normal | the full path set, no `.lean` | the landing workflow: conflicts, staleness, resolve, refresh, the byte-loss shapes |
+| `--seed-changes 400` | the same, plus 40 seeded files, 400 extra changes | the same on a store with history |
+| `--obligations` | adds `D.lean` of `sorry`s | the obligation queue only: `obligations`, `claim`, `release`, races. **Nothing lands in this mode** (finding 6), and the flag's help says so. |
+| `diskfull.sh` | the normal one, on a 256 MB tmpfs | real ENOSPC during a land |
+| `mogifuzz.py` | random git histories | `mogi import` round-trip, store-loads, tree-equal |
+
+The `--obligations` sweep's first run: 12 seeds, 600 steps, 32 `obligations`, 14 claims,
+13 releases, 13 races, **no violation** — and, as the help warns, no flagged landing,
+because nothing can land with `D.lean` present.

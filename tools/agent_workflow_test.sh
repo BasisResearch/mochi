@@ -9,6 +9,7 @@
 #   a python3 on PATH.
 set -e
 B=$(cd "$(dirname "$0")/../spec" && pwd)/.lake/build/bin; M=$B/mochi; G=$B/mogi
+HIST_CHECK=$(cd "$(dirname "$0")/remote" && pwd)/store_history_check.py
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; cd "$T"
 fail() { echo "FAIL: $1"; exit 1; }
 has() { printf '%s\n' "$1" | grep -q -- "$2" || fail "expected '$2' in: $1"; }
@@ -129,11 +130,11 @@ run $M workspace rm alice; code 1
 # parallel landings: the lock serializes them; every change lands once
 for i in 1 2 3 4 5 6 7 8; do run $M workspace new p$i --base 13; code 0; echo "p$i" > ws/p$i/p$i.txt; done
 for i in 1 2 3 4 5 6 7 8; do $M land p$i >/dev/null & done; wait
-n=$($M log | wc -l | tr -d ' '); [ "$n" = 21 ] || fail "parallel landings: $n changes on main"
+python3 "$HIST_CHECK" count .mochi/log 21 || fail "parallel landings: main history differs"
 for i in 1 2 3 4 5 6 7 8; do [ "$($M show p$i.txt)" = "p$i" ] || fail "parallel landing p$i"; done
 # merge-heads directly (the checkpointed command path): one change on all eight heads, no edits
 run $M merge-heads --agent lead; code 0; has "$out" "change 22 landed"
-has "$($M log | tail -1)" "change 22 deps \[12, 14, 15, 16, 17, 18, 19, 20, 21\] by lead merge heads (0 edits)"
+python3 "$HIST_CHECK" merge .mochi/objects 22 12,14,15,16,17,18,19,20,21 || fail "merge-heads metadata differs"
 
 # the event log: one JSON object per line, with the kinds and workspaces
 E=.mochi/events.jsonl
