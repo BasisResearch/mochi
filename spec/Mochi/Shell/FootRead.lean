@@ -179,6 +179,11 @@ def headFiles (busy : Bool) (ob lb : ByteArray) (R : Mochi.Foot.Rd) :
       | _ => pure none
     catch _ => pure none
   if let some fs := kept then return some fs
+  -- `busy` means a daemon holds the store lock and is reading these tables, so the
+  -- write below is skipped -- and then building the payload is work thrown away,
+  -- on this command and on every command after it, because nothing is ever saved.
+  -- Decline instead: the callers all take `none` and read without the table.
+  if busy then return none
   let some fs := Mochi.Disk.headFilesOf R | return none
   unless busy do
     try
@@ -240,6 +245,12 @@ def flatRows (busy : Bool) (ob lb : ByteArray) (R : Mochi.Foot.Rd) :
       | _ => pure none
     catch _ => pure none
   if let some r := kept then return some r
+  -- as in `headFiles`: on a busy store the write is skipped, so building the rows
+  -- would be discarded. `Shell.FlatBoot.publish` is what keeps the stamp covering
+  -- on a store a daemon lands into (change 1455), so a miss here means either no
+  -- daemon has published yet or one is mid-publication -- in both cases the answer
+  -- is to read without the table, not to rebuild it for nothing.
+  if busy then return none
   let some fp ← pure (Mochi.Foot.flatSavedOf R) | return none
   unless busy do
     try

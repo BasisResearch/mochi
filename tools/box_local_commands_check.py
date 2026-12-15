@@ -41,27 +41,55 @@ COMMANDS = [
     r"\bsnapshot\b",
 ]
 
-# path -> list of (command, why it is safe or what it costs). Keep the reason
-# short and factual; it is what the next person reads when they change a default.
+# path -> list of (command, store state, why it is safe or what it costs).
+#
+# `state` is the thing a default change has to be measured against, and the thing
+# the first version of this check left out. It is one of:
+#   "live"  -- the project's own store, which mochid holds the lock on for its
+#              whole life, and whose .mochi/footprint the daemon keeps current
+#              (Shell.FlatBoot.publish, change 1455)
+#   "copy"  -- a fresh copy made by mochi-project-env's snapshot(), which copies
+#              .mochi/log, .mochi/objects, .mochi/events.jsonl and .mochi-flags
+#              and NOT .mochi/footprint, so a command run there builds every
+#              table from scratch, every run
+#   "clone" -- a clone taken over the read endpoint at deploy time
+#   "remote"-- not local at all: asked of a daemon over --remote
+#
+# A local command on a "copy" of a production-sized store is the expensive case
+# and this check says so, because that is what nobody looked at: 1404's
+# measurements were on a clone whose footprint a daemon had already published,
+# and mochi-statement-check and mochi-build-cache-fill run in a copy that has
+# none. Measured on a 1,175-landing clone in exactly that state, a local
+# `workspace new --base head` was still running after ten minutes; the same
+# command asked of the daemon with --remote is 12.7 s cold and 6.8 s warm.
 DECLARED = {
     "tools/site/mochid/mochi-statement-check": [
-        ("workspace new", "on /srv/mochi, every landing: 1404 made this mapped and it stalled; "
-                          "fixed by the local wsNewPrefix route (Foot.wsNewLocal)"),
+        ("workspace new", "copy", "COLD EVERY RUN: snapshot() leaves no .mochi/footprint, so the "
+                                  "client builds every table from scratch. Over ten minutes on a "
+                                  "1,175-landing store. Ask the daemon instead (--remote $PORT): "
+                                  "12.7 s cold, 6.8 s warm, measured."),
     ],
     "tools/site/mochid/mochi-build-cache-fill": [
-        ("workspace new", "on /srv/mochi, every landing: same stall, same fix"),
+        ("workspace new", "copy", "COLD EVERY RUN: same as mochi-statement-check, same fix"),
     ],
     "tools/site/mochid/mochi-lean-versions": [
-        ("workspace new", "on /srv/mochi: same shape, not reported stuck but the same command"),
+        ("workspace new", "copy", "COLD EVERY RUN: same as mochi-statement-check, same fix"),
     ],
     "tools/site/mochid/deploy-from-mochi.sh": [
-        ("workspace new", "on a fresh clone at deploy time, not the production store"),
+        ("workspace new", "clone", "a throwaway clone at deploy time, taken over the read "
+                                   "endpoint; once per deploy, not per landing"),
     ],
     "tools/site/mochid/mochi-github-sync": [
-        ("log", "on /srv/mochi: a read, mapped by size since before 1404 and measured at "
-                "11.7 s / 503 MB on the 1,175-landing clone"),
+        ("log", "copy", "a read in a snapshot copy: builds the mapped tables cold too, but a "
+                        "read is 11.7 s / 503 MB on the 1,175-landing clone"),
     ],
 }
+
+# Commands that take the store lock, so they cannot run on a "live" store at all:
+# mochid holds it for its whole life and Main.lean refuses rather than race it
+# (`busyWrite`). `workspace new` takes it unconditionally as of the workspace-ID
+# serialisation guard, whether or not it would otherwise write.
+LOCKING = {"workspace new", "land", "resolve", "refresh", "snapshot"}
 
 MOCHI = re.compile(r"(?:\$M|\$MOCHI|\$BIN/mochi|\bmochi)\b([^\n|;&]*)")
 
@@ -108,18 +136,30 @@ def main(argv):
         seen.setdefault(rel, set()).add(cmd)
 
     bad = []
+    cold = []
     for rel in sorted(seen):
-        declared = {c for c, _ in DECLARED.get(rel, [])}
+        entries = DECLARED.get(rel, [])
+        declared = {c for c, _, _ in entries}
+        for cmd, state, _why in entries:
+            if state == "live" and cmd in LOCKING:
+                bad.append(f"{rel}: `mochi {cmd}` is declared against a LIVE store, but it takes "
+                           f"the store lock and mochid holds that for its whole life, so it is "
+                           f"refused outright -- ask the daemon with --remote instead")
+            if state == "copy":
+                cold.append(f"{rel}: `mochi {cmd}` runs in a snapshot COPY, which has no "
+                            f".mochi/footprint, so it builds every table from scratch each run")
         for cmd in sorted(seen[rel]):
             if cmd not in declared:
                 bad.append(f"{rel}: runs a local `mochi {cmd}` that is not declared here")
 
     stale = []
     for rel, entries in DECLARED.items():
-        for cmd, _ in entries:
+        for cmd, _state, _why in entries:
             if cmd not in seen.get(rel, set()):
                 stale.append(f"{rel}: declares `mochi {cmd}` but no longer runs it")
 
+    for line in cold:
+        print("box_local_commands_check: note: " + line)
     for line in bad:
         print("box_local_commands_check: " + line)
     for line in stale:
@@ -131,8 +171,13 @@ def main(argv):
     if stale:
         return 2
     total = sum(len(v) for v in seen.values())
+    states = {}
+    for entries in DECLARED.values():
+        for _c, st, _w in entries:
+            states[st] = states.get(st, 0) + 1
+    shape = ", ".join(f"{n} {k}" for k, n in sorted(states.items()))
     print(f"box_local_commands_check: ok ({total} local command(s) in "
-          f"{len(seen)} box script(s), all declared)")
+          f"{len(seen)} box script(s), all declared with their store state: {shape})")
     return 0
 
 

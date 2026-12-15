@@ -1,0 +1,814 @@
+{
+  "scope": "Cove original42 prefix diagnostic at source1467, six threads, pool1, original caps, current+legacy; timings excluded. Original full1440 parent peak2018876kB; fresh1467 diagnostic2471212kB includes newly persisted flat-prefix publication.",
+  "source": 1467,
+  "boot": [
+    {
+      "phase": "checked arrays",
+      "at_ms": 6999055864,
+      "rss_kB": 700548,
+      "peak_kB": 700548
+    },
+    {
+      "phase": "located frames 16894",
+      "at_ms": 6999060049,
+      "rss_kB": 374468,
+      "peak_kB": 702068
+    },
+    {
+      "phase": "before scan",
+      "at_ms": 6999060049,
+      "rss_kB": 374468,
+      "peak_kB": 702068
+    },
+    {
+      "phase": "after scan",
+      "at_ms": 6999062215,
+      "rss_kB": 734468,
+      "peak_kB": 734468
+    },
+    {
+      "phase": "after index",
+      "at_ms": 6999065992,
+      "rss_kB": 388228,
+      "peak_kB": 733876
+    },
+    {
+      "phase": "after writer map",
+      "at_ms": 6999066029,
+      "rss_kB": 392324,
+      "peak_kB": 733876
+    },
+    {
+      "phase": "after writer cells",
+      "at_ms": 6999067873,
+      "rss_kB": 709808,
+      "peak_kB": 733876
+    },
+    {
+      "phase": "stamped tables",
+      "at_ms": 6999071858,
+      "rss_kB": 674864,
+      "peak_kB": 733876
+    },
+    {
+      "phase": "prepared tables",
+      "at_ms": 6999071861,
+      "rss_kB": 675244,
+      "peak_kB": 733876
+    },
+    {
+      "phase": "prepared text index",
+      "at_ms": 6999075194,
+      "rss_kB": 728048,
+      "peak_kB": 733876
+    },
+    {
+      "phase": "constructed reader",
+      "at_ms": 6999078213,
+      "rss_kB": 962480,
+      "peak_kB": 962480
+    },
+    {
+      "phase": "reader indexes",
+      "at_ms": 6999080079,
+      "rss_kB": 972848,
+      "peak_kB": 987572
+    },
+    {
+      "phase": "daemon record",
+      "at_ms": 6999080079,
+      "rss_kB": 972912,
+      "peak_kB": 987572
+    },
+    {
+      "phase": "runtime",
+      "at_ms": 6999085583,
+      "rss_kB": 561464,
+      "peak_kB": 987572
+    },
+    {
+      "phase": "machine",
+      "at_ms": 6999085583,
+      "rss_kB": 561464,
+      "peak_kB": 987572
+    },
+    {
+      "phase": "first publish",
+      "at_ms": 6999085749,
+      "rss_kB": 564924,
+      "peak_kB": 987572
+    }
+  ],
+  "parent_subphases": [
+    {
+      "phase": "publish entered",
+      "at_ms": 6999085729,
+      "rss_kB": 562116
+    },
+    {
+      "phase": "publish rows",
+      "at_ms": 6999085731,
+      "rss_kB": 564364
+    },
+    {
+      "phase": "publication flat ready",
+      "at_ms": 6999085731,
+      "rss_kB": 564876
+    },
+    {
+      "phase": "publication installed",
+      "at_ms": 6999085731,
+      "rss_kB": 564920
+    },
+    {
+      "phase": "planIn before child",
+      "at_ms": 6999090543,
+      "rss_kB": 882916
+    },
+    {
+      "phase": "planIn raw bytes=63",
+      "at_ms": 6999095160,
+      "rss_kB": 882924
+    },
+    {
+      "phase": "planIn decoded",
+      "at_ms": 6999095161,
+      "rss_kB": 882924
+    },
+    {
+      "phase": "planIn before child",
+      "at_ms": 6999097645,
+      "rss_kB": 944572
+    },
+    {
+      "phase": "planIn raw bytes=450",
+      "at_ms": 6999100886,
+      "rss_kB": 944572
+    },
+    {
+      "phase": "planIn decoded",
+      "at_ms": 6999100886,
+      "rss_kB": 944572
+    },
+    {
+      "phase": "deliver rows",
+      "at_ms": 6999103871,
+      "rss_kB": 915456
+    },
+    {
+      "phase": "publication flat ready",
+      "at_ms": 6999104445,
+      "rss_kB": 1409096
+    },
+    {
+      "phase": "publication installed",
+      "at_ms": 6999104447,
+      "rss_kB": 1409096
+    },
+    {
+      "phase": "deliver repaired",
+      "at_ms": 6999104447,
+      "rss_kB": 1409096
+    },
+    {
+      "phase": "deliver rendered bytes=244",
+      "at_ms": 6999104448,
+      "rss_kB": 1409096
+    },
+    {
+      "phase": "planIn before child",
+      "at_ms": 6999105624,
+      "rss_kB": 1189576
+    },
+    {
+      "phase": "planIn raw bytes=63",
+      "at_ms": 6999111041,
+      "rss_kB": 1189576
+    },
+    {
+      "phase": "planIn decoded",
+      "at_ms": 6999111041,
+      "rss_kB": 1189576
+    },
+    {
+      "phase": "planIn before child",
+      "at_ms": 6999112775,
+      "rss_kB": 1205908
+    },
+    {
+      "phase": "planIn raw bytes=450",
+      "at_ms": 6999116018,
+      "rss_kB": 1205908
+    },
+    {
+      "phase": "planIn decoded",
+      "at_ms": 6999116018,
+      "rss_kB": 1205908
+    },
+    {
+      "phase": "deliver rows",
+      "at_ms": 6999119014,
+      "rss_kB": 1223572
+    },
+    {
+      "phase": "publication flat ready",
+      "at_ms": 6999119533,
+      "rss_kB": 1435732
+    },
+    {
+      "phase": "publication installed",
+      "at_ms": 6999119534,
+      "rss_kB": 1435732
+    },
+    {
+      "phase": "deliver repaired",
+      "at_ms": 6999119534,
+      "rss_kB": 1435732
+    },
+    {
+      "phase": "deliver rendered bytes=244",
+      "at_ms": 6999119535,
+      "rss_kB": 1435732
+    },
+    {
+      "phase": "planIn before child",
+      "at_ms": 6999120718,
+      "rss_kB": 1210836
+    },
+    {
+      "phase": "planIn raw bytes=63",
+      "at_ms": 6999126959,
+      "rss_kB": 1210836
+    },
+    {
+      "phase": "planIn decoded",
+      "at_ms": 6999126959,
+      "rss_kB": 1210836
+    },
+    {
+      "phase": "planIn before child",
+      "at_ms": 6999132347,
+      "rss_kB": 1232860
+    },
+    {
+      "phase": "planIn raw bytes=19950",
+      "at_ms": 6999193090,
+      "rss_kB": 1137624
+    },
+    {
+      "phase": "planIn decoded",
+      "at_ms": 6999193092,
+      "rss_kB": 1064940
+    },
+    {
+      "phase": "deliver rows",
+      "at_ms": 6999193092,
+      "rss_kB": 1064940
+    },
+    {
+      "phase": "publication flat ready",
+      "at_ms": 6999193093,
+      "rss_kB": 1064940
+    },
+    {
+      "phase": "publication installed",
+      "at_ms": 6999193093,
+      "rss_kB": 1064940
+    },
+    {
+      "phase": "deliver repaired",
+      "at_ms": 6999193093,
+      "rss_kB": 1064940
+    },
+    {
+      "phase": "deliver rendered bytes=19968",
+      "at_ms": 6999193094,
+      "rss_kB": 1064940
+    },
+    {
+      "phase": "planIn before child",
+      "at_ms": 6999210043,
+      "rss_kB": 1036936
+    },
+    {
+      "phase": "planIn raw bytes=61",
+      "at_ms": 6999210156,
+      "rss_kB": 1036936
+    },
+    {
+      "phase": "planIn decoded",
+      "at_ms": 6999210156,
+      "rss_kB": 1036936
+    },
+    {
+      "phase": "planIn before child",
+      "at_ms": 6999210216,
+      "rss_kB": 1037192
+    },
+    {
+      "phase": "planIn raw bytes=99",
+      "at_ms": 6999210328,
+      "rss_kB": 1037192
+    },
+    {
+      "phase": "planIn decoded",
+      "at_ms": 6999210328,
+      "rss_kB": 1037192
+    },
+    {
+      "phase": "deliver rows",
+      "at_ms": 6999210328,
+      "rss_kB": 1037192
+    },
+    {
+      "phase": "publication flat ready",
+      "at_ms": 6999210329,
+      "rss_kB": 1037192
+    },
+    {
+      "phase": "publication installed",
+      "at_ms": 6999210329,
+      "rss_kB": 1037192
+    },
+    {
+      "phase": "deliver repaired",
+      "at_ms": 6999210329,
+      "rss_kB": 1037192
+    },
+    {
+      "phase": "deliver rendered bytes=221",
+      "at_ms": 6999210329,
+      "rss_kB": 1037192
+    },
+    {
+      "phase": "planIn before child",
+      "at_ms": 6999210388,
+      "rss_kB": 1037192
+    },
+    {
+      "phase": "planIn raw bytes=99",
+      "at_ms": 6999210498,
+      "rss_kB": 1037192
+    },
+    {
+      "phase": "planIn decoded",
+      "at_ms": 6999210498,
+      "rss_kB": 1037192
+    },
+    {
+      "phase": "deliver rows",
+      "at_ms": 6999210498,
+      "rss_kB": 1037192
+    },
+    {
+      "phase": "publication flat ready",
+      "at_ms": 6999210499,
+      "rss_kB": 1037192
+    },
+    {
+      "phase": "publication installed",
+      "at_ms": 6999210499,
+      "rss_kB": 1037192
+    },
+    {
+      "phase": "deliver repaired",
+      "at_ms": 6999210499,
+      "rss_kB": 1037192
+    },
+    {
+      "phase": "deliver rendered bytes=221",
+      "at_ms": 6999210499,
+      "rss_kB": 1037192
+    },
+    {
+      "phase": "planIn before child",
+      "at_ms": 6999271530,
+      "rss_kB": 1198836
+    },
+    {
+      "phase": "planIn raw bytes=719",
+      "at_ms": 6999274856,
+      "rss_kB": 1198836
+    },
+    {
+      "phase": "planIn decoded",
+      "at_ms": 6999274856,
+      "rss_kB": 1198836
+    },
+    {
+      "phase": "deliver rows",
+      "at_ms": 6999277825,
+      "rss_kB": 1250756
+    },
+    {
+      "phase": "publication flat ready",
+      "at_ms": 6999278337,
+      "rss_kB": 1450116
+    },
+    {
+      "phase": "publication installed",
+      "at_ms": 6999278338,
+      "rss_kB": 1450116
+    },
+    {
+      "phase": "deliver repaired",
+      "at_ms": 6999278338,
+      "rss_kB": 1450116
+    },
+    {
+      "phase": "deliver rendered bytes=579",
+      "at_ms": 6999278340,
+      "rss_kB": 1450116
+    },
+    {
+      "phase": "planIn before child",
+      "at_ms": 6999278529,
+      "rss_kB": 1523076
+    },
+    {
+      "phase": "planIn raw bytes=1331",
+      "at_ms": 6999331802,
+      "rss_kB": 1523076
+    },
+    {
+      "phase": "planIn decoded",
+      "at_ms": 6999331802,
+      "rss_kB": 1523076
+    },
+    {
+      "phase": "deliver rows",
+      "at_ms": 6999335040,
+      "rss_kB": 1191496
+    },
+    {
+      "phase": "publication flat ready",
+      "at_ms": 6999350306,
+      "rss_kB": 1478876
+    },
+    {
+      "phase": "publication installed",
+      "at_ms": 6999350307,
+      "rss_kB": 1479132
+    },
+    {
+      "phase": "deliver repaired",
+      "at_ms": 6999350307,
+      "rss_kB": 1479132
+    },
+    {
+      "phase": "deliver rendered bytes=899",
+      "at_ms": 6999350309,
+      "rss_kB": 1479132
+    },
+    {
+      "phase": "planIn before child",
+      "at_ms": 6999377598,
+      "rss_kB": 1156572
+    },
+    {
+      "phase": "planIn raw bytes=31420842",
+      "at_ms": 6999426502,
+      "rss_kB": 1186340
+    },
+    {
+      "phase": "planIn decoded",
+      "at_ms": 6999427398,
+      "rss_kB": 2376940
+    },
+    {
+      "phase": "deliver rows",
+      "at_ms": 6999430865,
+      "rss_kB": 2218668
+    },
+    {
+      "phase": "publication flat ready",
+      "at_ms": 6999446754,
+      "rss_kB": 2434476
+    },
+    {
+      "phase": "publication installed",
+      "at_ms": 6999446768,
+      "rss_kB": 2434540
+    },
+    {
+      "phase": "deliver repaired",
+      "at_ms": 6999446768,
+      "rss_kB": 2434540
+    },
+    {
+      "phase": "deliver rendered bytes=31420788",
+      "at_ms": 6999447034,
+      "rss_kB": 2471212
+    },
+    {
+      "phase": "planIn before child",
+      "at_ms": 6999449196,
+      "rss_kB": 1318348
+    },
+    {
+      "phase": "planIn raw bytes=796",
+      "at_ms": 6999475035,
+      "rss_kB": 1318348
+    },
+    {
+      "phase": "planIn decoded",
+      "at_ms": 6999475036,
+      "rss_kB": 1218700
+    },
+    {
+      "phase": "deliver rows",
+      "at_ms": 6999482603,
+      "rss_kB": 1312716
+    },
+    {
+      "phase": "publication flat ready",
+      "at_ms": 6999484162,
+      "rss_kB": 1509516
+    },
+    {
+      "phase": "publication installed",
+      "at_ms": 6999484164,
+      "rss_kB": 1509772
+    },
+    {
+      "phase": "deliver repaired",
+      "at_ms": 6999484164,
+      "rss_kB": 1509772
+    },
+    {
+      "phase": "deliver rendered bytes=594",
+      "at_ms": 6999484165,
+      "rss_kB": 1509772
+    }
+  ],
+  "request_phase_peaks": [
+    {
+      "label": "api",
+      "rss_kB": 565448,
+      "hwm_kB": 987572,
+      "expected": true
+    },
+    {
+      "label": "workspace-new",
+      "rss_kB": 885440,
+      "hwm_kB": 987572,
+      "expected": true
+    },
+    {
+      "label": "status-before-legacy",
+      "rss_kB": 885444,
+      "hwm_kB": 987572,
+      "expected": true
+    },
+    {
+      "label": "status-before-compact",
+      "rss_kB": 821356,
+      "hwm_kB": 987572,
+      "expected": true
+    },
+    {
+      "label": "workspace-stale",
+      "rss_kB": 904436,
+      "hwm_kB": 987572,
+      "expected": true
+    },
+    {
+      "label": "land-1",
+      "rss_kB": 1409096,
+      "hwm_kB": 1409096,
+      "expected": true
+    },
+    {
+      "label": "status-after-1-legacy",
+      "rss_kB": 1409096,
+      "hwm_kB": 1409096,
+      "expected": true
+    },
+    {
+      "label": "status-after-1-compact",
+      "rss_kB": 1165844,
+      "hwm_kB": 1407768,
+      "expected": true
+    },
+    {
+      "label": "land-2",
+      "rss_kB": 1435732,
+      "hwm_kB": 1506872,
+      "expected": true
+    },
+    {
+      "label": "status-after-2-legacy",
+      "rss_kB": 1435732,
+      "hwm_kB": 1506872,
+      "expected": true
+    },
+    {
+      "label": "status-after-2-compact",
+      "rss_kB": 1182420,
+      "hwm_kB": 1506872,
+      "expected": true
+    },
+    {
+      "label": "workspace-after",
+      "rss_kB": 1238364,
+      "hwm_kB": 1506872,
+      "expected": true
+    },
+    {
+      "label": "workspace-after-legacy",
+      "rss_kB": 1269084,
+      "hwm_kB": 1506872,
+      "expected": true
+    },
+    {
+      "label": "refresh-local",
+      "rss_kB": 1232860,
+      "hwm_kB": 1506872,
+      "expected": true
+    },
+    {
+      "label": "conflicts-clean",
+      "rss_kB": 1064952,
+      "hwm_kB": 1506872,
+      "expected": true
+    },
+    {
+      "label": "obligations",
+      "rss_kB": 1037064,
+      "hwm_kB": 1506872,
+      "expected": true
+    },
+    {
+      "label": "claim-unknown",
+      "rss_kB": 1037192,
+      "hwm_kB": 1506872,
+      "expected": true
+    },
+    {
+      "label": "release-unknown",
+      "rss_kB": 1037192,
+      "hwm_kB": 1506872,
+      "expected": true
+    },
+    {
+      "label": "search-blame",
+      "rss_kB": 1037268,
+      "hwm_kB": 1506872,
+      "expected": true
+    },
+    {
+      "label": "forge-changes",
+      "rss_kB": 1042088,
+      "hwm_kB": 1506872,
+      "expected": true
+    },
+    {
+      "label": "forge-files",
+      "rss_kB": 1042100,
+      "hwm_kB": 1506872,
+      "expected": true
+    },
+    {
+      "label": "forge-conflicts",
+      "rss_kB": 1042100,
+      "hwm_kB": 1506872,
+      "expected": true
+    },
+    {
+      "label": "forge-blame",
+      "rss_kB": 1040756,
+      "hwm_kB": 1506872,
+      "expected": true
+    },
+    {
+      "label": "forge-bundle",
+      "rss_kB": 1136756,
+      "hwm_kB": 1506872,
+      "expected": true
+    },
+    {
+      "label": "forge-tree",
+      "rss_kB": 1136936,
+      "hwm_kB": 1506872,
+      "expected": true
+    },
+    {
+      "label": "forge-history",
+      "rss_kB": 1136948,
+      "hwm_kB": 1506872,
+      "expected": true
+    },
+    {
+      "label": "forge-change",
+      "rss_kB": 1042548,
+      "hwm_kB": 1506872,
+      "expected": true
+    },
+    {
+      "label": "forge-search",
+      "rss_kB": 1042548,
+      "hwm_kB": 1506872,
+      "expected": true
+    },
+    {
+      "label": "forge-histories",
+      "rss_kB": 1042612,
+      "hwm_kB": 1506872,
+      "expected": true
+    },
+    {
+      "label": "forge-raw",
+      "rss_kB": 1042740,
+      "hwm_kB": 1506872,
+      "expected": true
+    },
+    {
+      "label": "forge-raws",
+      "rss_kB": 1227504,
+      "hwm_kB": 1506872,
+      "expected": true
+    },
+    {
+      "label": "cli-log",
+      "rss_kB": 1144936,
+      "hwm_kB": 1506872,
+      "expected": true
+    },
+    {
+      "label": "cli-show-change",
+      "rss_kB": 1144936,
+      "hwm_kB": 1506872,
+      "expected": true
+    },
+    {
+      "label": "cli-show-file",
+      "rss_kB": 1145448,
+      "hwm_kB": 1506872,
+      "expected": true
+    },
+    {
+      "label": "workspace-left",
+      "rss_kB": 1147624,
+      "hwm_kB": 1506872,
+      "expected": true
+    },
+    {
+      "label": "workspace-right",
+      "rss_kB": 1149800,
+      "hwm_kB": 1506872,
+      "expected": true
+    },
+    {
+      "label": "land-left",
+      "rss_kB": 1450116,
+      "hwm_kB": 1534236,
+      "expected": true
+    },
+    {
+      "label": "land-right-conflict",
+      "rss_kB": 1523076,
+      "hwm_kB": 1534236,
+      "expected": true
+    },
+    {
+      "label": "conflicts-open",
+      "rss_kB": 1479208,
+      "hwm_kB": 1534236,
+      "expected": true
+    },
+    {
+      "label": "workspace-untouched",
+      "rss_kB": 2471212,
+      "hwm_kB": 2471212,
+      "expected": true
+    },
+    {
+      "label": "land-untouched",
+      "rss_kB": 1668940,
+      "hwm_kB": 2470812,
+      "expected": true
+    },
+    {
+      "label": "workspace-fix",
+      "rss_kB": 1510348,
+      "hwm_kB": 2470812,
+      "expected": true
+    }
+  ],
+  "checks": {
+    "requests": 42,
+    "expected": 42,
+    "snapshotU": true
+  },
+  "cause_summary": [
+    "31,420,842-byte fallback checkout child packet expands parent1186340->2376940kB in decodePlan, before commit/publication.",
+    "Small first land packet450bytes leaves decodeRSS944572kB; flat-prefix publication lifts parent1409096kB, forcing mapped prefix to hash the cache stamp.",
+    "Kept boot in first packed-reply probe peaks1253784kB while flat cache validates by extracting objects prefix alongside reader indexes."
+  ],
+  "proposed_cuts": [
+    "Decode reply payloads as arrays; exact Plan expansion, machine-transition and rendered-byte equalities.",
+    "Keep exact checked prefix size/hash; fold appended tail only; exact stamp/write equalities.",
+    "Validate flat-cache prefixes in place, read before pure index construction and release checked boot array; same cache read and boot equality."
+  ],
+  "diagnostic_only": true
+}

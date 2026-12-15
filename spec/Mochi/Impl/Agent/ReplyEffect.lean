@@ -217,28 +217,170 @@ theorem headWorkspace_replyOnly_or_ok (inp : Input) (json : Bool) (nm : String)
         simp only [mergeThen, exitOf_checkoutActs, beq_self_eq_true, ↓reduceIte]
         exact exitOf_append_checkoutActs ..
 
+/-- Three trailing actions rather than one or two (`CliProof.exitOf_append_exit`,
+`exitOf_append_exit2`): the shape `noteWith` ends with, a line of output, the event and
+the exit. -/
+theorem exitOf_append_exit3 (acts : List Action) (a b : Action) (k : Nat) :
+    exitOf (acts ++ [a, b, .exit k]) = some k := by
+  unfold exitOf; simp [List.foldl_append]
+
+/-- **`noteWith` either refuses with the reply alone or succeeds**, the same shape as
+`headWorkspace_replyOnly_or_ok` and for the same reason: all three of its refusals --
+the bad batch, the reload error and the "not {kind}ed after landing" internal error --
+return a bare `failA` and drop the `mergeHeads` batch they had built. The `intent` is
+generalised away first because it is an `if` on `kind` that `split` would otherwise take
+apart before the one that matters. -/
+theorem noteWith_replyOnly_or_ok (inp : Input) (json : Bool) (o l : Bytes)
+    (a kind ob : String) (want : Option String) :
+    (noteWith inp json o l a kind ob want).all replyOnly = true
+      ∨ exitOf (noteWith inp json o l a kind ob want) = some exitOk := by
+  unfold noteWith
+  dsimp only
+  generalize (if kind = "claim" then claimIntent ob else releaseIntent ob) = intent
+  split
+  · exact Or.inl (failA_replyOnly _ _)
+  · split
+    · exact Or.inl (failA_replyOnly _ _)
+    · split
+      · exact Or.inl (failA_replyOnly _ _)
+      · exact Or.inr (exitOf_append_exit3 ..)
+
+/-- `claim` adds one refusal of its own (another agent holds it) and one success that
+never reaches the store at all (this agent already holds it, so it only prints). -/
+theorem claimActs_replyOnly_or_ok (inp : Input) (json : Bool) (o l : Bytes) (st : FState)
+    (ob a : String) :
+    (claimActs inp json o l st ob a).all replyOnly = true
+      ∨ exitOf (claimActs inp json o l st ob a) = some exitOk := by
+  unfold claimActs
+  split
+  · exact Or.inl (failA_replyOnly _ _)
+  · split
+    · exact Or.inl (by by_cases hj : json <;> simp [hj, replyOnly, outJ, say])
+    · exact Or.inl (failA_replyOnly _ _)
+  · exact noteWith_replyOnly_or_ok ..
+
+/-- `release` refuses in three ways and otherwise goes through `noteWith`. -/
+theorem releaseActs_replyOnly_or_ok (inp : Input) (json : Bool) (o l : Bytes) (st : FState)
+    (ob a : String) :
+    (releaseActs inp json o l st ob a).all replyOnly = true
+      ∨ exitOf (releaseActs inp json o l st ob a) = some exitOk := by
+  unfold releaseActs
+  split
+  · split
+    · exact noteWith_replyOnly_or_ok ..
+    · exact Or.inl (failA_replyOnly _ _)
+  · exact Or.inl (failA_replyOnly _ _)
+  · exact Or.inl (failA_replyOnly _ _)
+
 /-- The constructors this proof excludes. Deliberately CONSERVATIVE: excluding a
 constructor only strengthens A's hypothesis, so over-excluding is safe and
 under-excluding would not be. **`wsNew` came off the list at base 1453**: `headWorkspace`
 has adopted `mergeThen` (Cli.lean:2104), which drops the merge batch unless the
 continuation exits `exitOk`, so the three internal-error paths that used to refuse while
-keeping the merge are now bare `failA`s -- see `headWorkspace_replyOnly_or_ok`. `refresh`,
-`claim` and `release` were fixed in main the same way and are very likely provable now
-(the obstacle is tactical, not mathematical: `noteWith`'s `let a1` has to be destructured
-with `set ... with` before `simp only [cond]` can move hypothesis and goal together).
-`resolve` fails for the separate reason that `resolveExtra` returns `exitUnresolved`
+keeping the merge are now bare `failA`s -- see `headWorkspace_replyOnly_or_ok`. **`claim` and `release` came off at base 1463**: both go
+through `noteWith`, whose three refusals drop the batch the same way
+(`noteWith_replyOnly_or_ok`). The tactical obstacle that had held those two up was not
+`set ... with` after all -- it is that `split` cannot see through a `let`, so `dsimp only`
+has to zeta-reduce first, and then the `intent` conditional has to be generalised away so
+that `split` reaches the refusal it is aimed at rather than that one. `refresh` was fixed
+in main the same way and should now go through on the same pattern; `resolve` fails for the separate reason that `resolveExtra` returns `exitUnresolved`
 while `landChecked` keeps the batch (audit bug 3, fixed only in the wrappers). Narrowing
 this list further is C27-R-refuse-after-append. -/
 def ACmd.refusalCommits : ACmd → Bool
-  | .claim .. => true      -- Cli.lean:2129 and :2132, noteWith
-  | .release .. => true    -- the same two sites
   | .refresh .. => true    -- Cli.lean:2559, and fuzz finding 1's refreshOn refusals
   | .resolve .. => true    -- Cli.lean:2077, audit bug 3; fixed only in the wrappers
   | _ => false
 
-/-- `land`'s own case needs one lemma this file does not yet have -- that the guard
-`!snapAppends (sa.take 3)` at `Cli.lean:1466` implies `appendsOf sa = []` -- so it is
-listed apart from the five above: **believed true, proof outstanding**, not false. -/
+/-- The shape `snapAppends` accepts: exactly three actions, the object append, the log
+append and the line of output. Used to show a successful batch is exactly three long,
+so that taking three of a longer list returns the batch itself. -/
+theorem snapAppends_eq {acts : List Action} (h : snapAppends acts = true) :
+    ∃ x y z, acts = [.append objFile x, .append logFile y, .out z] := by
+  match acts, h with
+  | [.append f x, .append g y, .out z], h =>
+    simp only [snapAppends, Bool.and_eq_true, beq_iff_eq] at h
+    exact ⟨x, y, z, by rw [h.1, h.2]⟩
+
+set_option maxHeartbeats 1000000 in
+/-- **A `doSnapshot` that succeeded emits exactly the batch.** Its one `pure` carries
+`[.append objFile .., .append logFile .., say ..]` and every other path throws, so a
+successful snapshot always satisfies `snapAppends`. -/
+theorem doSnapshot_acts {st s : FState} {W : Workspace} {on : Option ChangeId} {ag it : String}
+    {rd : List (List String)} {acts : List Action}
+    (h : st.doSnapshot W on ag it rd = .ok (s, acts)) :
+    snapAppends acts = true := by
+  cases on with
+  | none =>
+    unfold FState.doSnapshot at h
+    simp only [pure, Except.pure, bind, Except.bind, Option.isNone_none, ite_true] at h
+    repeat' split at h
+    all_goals (first
+      | (simp only [Except.ok.injEq, Prod.mk.injEq] at h
+         obtain ⟨-, rfl⟩ := h
+         simp [snapAppends, say])
+      | simp at h)
+  | some i =>
+    unfold FState.doSnapshot at h
+    simp only [pure, Except.pure, bind, Except.bind, Option.isNone_some,
+      Bool.false_eq_true, ite_false] at h
+    repeat' split at h
+    all_goals (first
+      | (simp only [Except.ok.injEq, Prod.mk.injEq] at h
+         obtain ⟨-, rfl⟩ := h
+         simp [snapAppends, say])
+      | simp at h)
+
+/-- **A snapshot run either emits its batch or touches the store not at all.** The three
+paths that are not a successful `doSnapshot` -- an unloadable store, a workspace that is
+not well formed, and a `doSnapshot` that threw -- are each a single `.err`. -/
+theorem run_snapshot_appends_or_none (dir : String) (on : Option ChangeId) (ag it : String)
+    (rd : List (List String)) (o l : Bytes) (files : List (List String × Bytes)) :
+    snapAppends (Fast.run (.snapshot dir on ag it rd) o l files) = true
+      ∨ appendsOf (Fast.run (.snapshot dir on ag it rd) o l files) = [] := by
+  unfold Fast.run
+  dsimp only
+  split
+  · exact Or.inr rfl
+  · split
+    · exact Or.inr rfl
+    · split
+      · exact Or.inl (doSnapshot_acts (by assumption))
+      · exact Or.inr rfl
+
+/-- **The lemma `refusalUnproved` was waiting for: the fourth `noOut ... ++ failA` site is
+sound.** `landWithP` (Cli.lean:1472) is the one refusal in the planner that still puts its
+batch in the reply -- `mergeThen` was applied to the other three -- and it is safe for a
+different reason: when its guard fires there is no batch to put. A `landStore` whose first
+three actions are not the batch has no appends at all, because `Fast.run (.snapshot ..)`
+emits either exactly the batch or a bare `.err`, and a successful batch is exactly three
+long, so taking three of the longer success list still satisfies `snapAppends`. -/
+theorem landStore_refusal_no_appends (o l : Bytes) (files : List (List String × Bytes))
+    (dir ag it : String) (rd : List (List String)) (on : Option ChangeId) (cid : ChangeId)
+    (hg : snapAppends ((landStore o l files dir ag it rd on cid).take 3) = false) :
+    appendsOf (landStore o l files dir ag it rd on cid) = [] := by
+  unfold landStore at hg ⊢
+  dsimp only at hg ⊢
+  by_cases hq : snapAppends (Fast.run (.snapshot dir on ag it rd) o l files) = true
+  · obtain ⟨x, y, z, he⟩ := snapAppends_eq hq
+    rw [hq] at hg
+    simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hg
+    rw [he] at hg
+    simp [snapAppends] at hg
+  · have hf : snapAppends (Fast.run (.snapshot dir on ag it rd) o l files) = false := by
+      simpa using hq
+    rw [hf]
+    simp only [Bool.not_false, ↓reduceIte]
+    rcases run_snapshot_appends_or_none dir on ag it rd o l files with hs | hn
+    · exact absurd hs (by rw [hf]; simp)
+    · exact hn
+
+/-- `land` is listed apart from the refusals above: **believed true, proof outstanding**,
+not false. The lemma this was waiting for is now here -- `landStore_refusal_no_appends`
+proves exactly the fact the note used to call outstanding, that the guard
+`!snapAppends (sa.take 3)` at `Cli.lean:1472` implies `appendsOf sa = []`, so the one
+refusal that still returns its own batch returns an empty one. What is left for `land`'s
+case is not that fact but the command-level assembly over the rest of `landChecked`,
+`landWith` and `retryActs`, which is the largest command in the planner. -/
 def ACmd.refusalUnproved : ACmd → Bool
   | .land .. => true
   | _ => false
@@ -289,8 +431,16 @@ theorem refusal_has_no_effect (cmd : ACmd) (inp : Input) (o l : Bytes) (st : FSt
           rcases headWorkspace_replyOnly_or_ok inp j nm o l st with hp | hok
           · exact noEffect_of_replyOnly hp
           · exact absurd (Option.some.inj (hx.symm.trans hok)) (refusalCode_not_ok hr)
-  | claim ob ws j => simp [ACmd.refusalCommits] at hc
-  | release ob ws j => simp [ACmd.refusalCommits] at hc
+  | claim ob ws j =>
+    simp only [runAOn] at hx ⊢
+    rcases claimActs_replyOnly_or_ok inp j o l st ob (wsId ws) with hp | hok
+    · exact noEffect_of_replyOnly hp
+    · exact absurd (Option.some.inj (hx.symm.trans hok)) (refusalCode_not_ok hr)
+  | release ob ws j =>
+    simp only [runAOn] at hx ⊢
+    rcases releaseActs_replyOnly_or_ok inp j o l st ob (wsId ws) with hp | hok
+    · exact noEffect_of_replyOnly hp
+    · exact absurd (Option.some.inj (hx.symm.trans hok)) (refusalCode_not_ok hr)
   | refresh ws j => simp [ACmd.refusalCommits] at hc
   | resolve ids ws it rd j => simp [ACmd.refusalCommits] at hc
   | land ws ag it rd j => simp [ACmd.refusalUnproved] at hu
@@ -346,6 +496,14 @@ theorem refusal_claims_nothing (cmd : ACmd) (inp : Input) (o l : Bytes) (st : FS
 #print axioms exitOf_checkoutActs
 #print axioms exitOf_append_checkoutActs
 #print axioms headWorkspace_replyOnly_or_ok
+#print axioms exitOf_append_exit3
+#print axioms noteWith_replyOnly_or_ok
+#print axioms claimActs_replyOnly_or_ok
+#print axioms releaseActs_replyOnly_or_ok
+#print axioms snapAppends_eq
+#print axioms doSnapshot_acts
+#print axioms run_snapshot_appends_or_none
+#print axioms landStore_refusal_no_appends
 #print axioms refusal_has_no_effect
 #print axioms claim_of_noEffect
 #print axioms reads_claim_nothing

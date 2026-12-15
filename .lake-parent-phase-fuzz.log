@@ -1,0 +1,10 @@
+fuzz regressions: building current mochi and mochid (6 Lean threads)
+PASS: refresh_drops_edit_on_recreated_path.sh
+PASS: refresh_drops_edit_on_removed_path.sh
+PASS: refresh_drops_edit_silently_on_rename_back.sh
+PASS: refresh_open_writes.sh
+PASS: refresh_refusal_lands.sh
+still failing as expected: textgate_local_vs_remote.sh (C27-R-textgate-scope)
+PASS: wsnew_adopts_id.sh
+PASS: wsrm_discards_unlanded.sh
+fuzz regressions: 7 passed, 1 still failing as expected, 0 failed

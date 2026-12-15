@@ -1,5 +1,6 @@
 import Mochi.Hot.RefreshReads
 import Mochi.Impl.Agent.RecreatedShared
+import Mochi.Hot.RefreshSnapshotArray
 
 /-! Refresh needs the open landing ids for one workspace, rather than the
 rendered file/tree/dropped-edit items in a complete conflicts report. -/

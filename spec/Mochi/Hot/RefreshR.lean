@@ -1,6 +1,7 @@
 import Mochi.Remote.PlanBR
 import Mochi.Hot.RefreshReads
 import Mochi.Hot.RefreshOpen
+import Mochi.Hot.RefreshFilesArray
 
 /-!
 # C27-P4: refresh across several heads, with the kept flags table

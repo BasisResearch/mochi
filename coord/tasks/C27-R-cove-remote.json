@@ -1,0 +1,10 @@
+[
+ {
+  "id": "C27-R-cove-remote",
+  "state": "active",
+  "owner": "codex-s4p2",
+  "title": "Measure internet Cove clone and compress its protocol response",
+  "detail": "2026-12-15: lead MBP1471 clone14s,130msRTT versus local2.77s. Priority before refresh-memory if cheap. Actual aws-dev->public Cove internet arm114msRTT: oneHTTPS/HTTP2 request37B upload,47,937,789B download; firstbyte369ms,totalcurl2.827s,fullclone4.02s,user1.15s,system0.17s,client375MiB. No repeated round trips. Adding --compressed alone transfers same bytes: endpoint application/octet-stream excluded by existing Caddy encode gzip default matcher. Object stream47.93MB ->gzip5 17.72MB (63%less),0.79s compression locally. Default: request compressed POST response and extend only API octet-stream response matcher, retaining existing default static compression. New unique WS freshhead1475; no production Cove writes or box changes. Frozen actual WAN arm separate from shaped-copy predictions; MBP gap not falsely claimed measured on this host. Implemented shell curl --compressed and one Caddy encoder retaining documented default MIME types plus application/octet-stream. Samehead1475 controlled transfer-limited private-copy ABBA:12.220/12.213->5.208/5.214s,median12.217->5.211s; wire47,937,789->18,449,494B. Objects/log byte-identical in all arms, oldclient/newconfig pass. No verified Lean source edits or new Lean function; Main exact one curl option, proof/spec statements unchanged. Actual WAN arm remains4.02s here versus lead MBP14s: one request, firstbyte0.369s, transfer2.458s, clientCPU1.32s,375MiB. MBP-specific11s cannot be assigned without its phases; portable remote.py records them and is supplied for postdeployment measurement. Requires client upgrade AND Caddy config reload; no box edit by worker. no_sorry_text0,TCB94entries117files; standard regression7pass/1knownexpected/0fail; four integrations and real Caddy two-project routing PASS; all four hot gates PASS. Implementation ready; exact MBP attribution/postdeployment WAN validation remains open.",
+  "ord": 27204
+ }
+]

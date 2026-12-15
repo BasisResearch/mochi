@@ -769,6 +769,59 @@ theorem keptEdits_mem (files W : List (List String × Bytes))
     (hq : q ∈ keptEdits files baseAt W) : q ∈ files :=
   (List.mem_filter.mp hq).1
 
+/-- **C3 at the sync.** A path the workspace holds bytes of its own at -- bytes that are not
+its base's checkout -- and that the view being synced to does not hold is neither removed nor
+written over with anything but bytes the workspace itself holds there: `keptEdits` keeps it,
+and the kept entry is the only one at that path. This is the mechanism half of
+`refresh_keeps_edits`; what puts a path outside the view is `dropView`, which since 1431/1451
+takes out every path whose KEY changed -- all six routes `tools/fuzz` measured.
+
+`hinj` is injectivity of `underDir dir ·` at this path, which holds of every path a directory
+walk produces (no component contains a `/`): the action vocabulary names files by string, so
+without it a write at another path with the same rendering could not be told apart. -/
+theorem syncActs_keeps_edit (dir : String) (files W : List (List String × Bytes))
+    (baseAt : List String → Option Bytes) (p : List String) (bytes : Bytes)
+    (hp : files.lookup p = some bytes) (hm : p.contains ".mochi" = false)
+    (hedit : baseAt p ≠ some bytes) (hgone : (W.lookup p).isNone = true)
+    (hinj : ∀ q, underDir dir q = underDir dir p → q = p) :
+    underDir dir p ∉ rmtreesOf (syncActs dir files (W ++ keptEdits files baseAt W)) ∧
+      ∀ b', Action.write (underDir dir p) b'
+        ∈ syncActs dir files (W ++ keptEdits files baseAt W) → (p, b') ∈ files := by
+  have hkept : (p, bytes) ∈ keptEdits files baseAt W :=
+    List.mem_filter.mpr ⟨kv_lookup_mem hp, by
+      show ((W.lookup p).isNone && baseAt p != some bytes && !p.contains ".mochi") = true
+      rw [hgone, show (baseAt p != some bytes) = true from bne_iff_ne.mpr hedit, hm]
+      rfl⟩
+  have hview : ((W ++ keptEdits files baseAt W).lookup p).isNone = false := by
+    have := kv_mem_isSome (List.mem_append_right W hkept)
+    cases h : (W ++ keptEdits files baseAt W).lookup p with
+    | none => rw [h] at this; cases this
+    | some _ => rfl
+  constructor
+  · intro hs
+    obtain ⟨q, b0, -, hsq, hnone⟩ := syncActs_rmtree dir files _ _ hs
+    rw [hinj q hsq.symm] at hnone
+    rw [hview] at hnone
+    cases hnone
+  · intro b' hw
+    obtain ⟨x, hx, hxp, hxb⟩ := syncActs_write_source dir files _ p b' hw
+    have hxq : x.1 = p := hinj x.1 hxp
+    rcases List.mem_append.mp hx with hx | hx
+    · have hs : (W.lookup x.1).isSome = true := kv_mem_isSome hx
+      rw [hxq, Option.isNone_iff_eq_none.mp hgone] at hs
+      cases hs
+    · have := keptEdits_mem files W baseAt x hx
+      rw [← hxq, ← hxb]
+      exact this
+
+theorem noRm_of_printB {a : Action} (h : printB a = true) : noRm a = true := by
+  cases a <;> simp_all [printB, noRm]
+
+theorem not_write_of_print {acts : List Action} (h : acts.all printB = true)
+    (f : String) (b : Bytes) : Action.write f b ∉ acts := by
+  intro hw
+  exact absurd (List.all_eq_true.1 h _ hw) (by simp [printB])
+
 set_option maxHeartbeats 2000000 in
 /-- **A refresh removes only files the workspace had not edited.** Every workspace file
 `refreshOn` removes is one whose bytes are still its base view's content at that path -- so
@@ -847,6 +900,194 @@ theorem refreshOn_removes_only_base (inp : Input) (json : Bool) (ws : String) (o
         exact ⟨q, b, hb, hsq, hd.imp id .inl⟩
 
 set_option maxHeartbeats 2000000 in
+/-- An action that is not a write at `f`. -/
+def notWriteAt (f : String) : Action → Bool
+  | .write g _ => g != f
+  | _ => true
+
+theorem all_and (f g : Action → Bool) : ∀ L : List Action,
+    L.all (fun a => f a && g a) = (L.all f && L.all g)
+  | [] => rfl
+  | a :: L => by
+    simp only [List.all_cons, all_and f g L]
+    cases f a <;> cases g a <;> simp
+
+theorem notWriteAt_safeWrite {f g : String} (h : f ≠ g) (b : Bytes) :
+    notWriteAt g (safeWrite f b) = true := by
+  unfold safeWrite; split <;> simp [notWriteAt, bne_iff_ne, h]
+
+theorem notWriteAt_of_printB {f : String} {a : Action} (h : printB a = true) :
+    notWriteAt f a = true := by cases a <;> simp_all [printB, notWriteAt]
+
+/-- `syncActs_keeps_edit` through the rest of a refresh's batch: everything after the sync
+removes nothing and writes nothing at this path -- the base marker it rewrites is not a file
+of the user's, and the reply only prints. Stated with the rest abstract so the caller does not
+have to unfold the reply. -/
+theorem syncActs_keeps_edit_rest (dir : String) (files W : List (List String × Bytes))
+    (baseAt : List String → Option Bytes) (p : List String) (bytes : Bytes)
+    (rest : List Action)
+    (hp : files.lookup p = some bytes) (hm : p.contains ".mochi" = false)
+    (hedit : baseAt p ≠ some bytes) (hgone : (W.lookup p).isNone = true)
+    (hinj : ∀ q, underDir dir q = underDir dir p → q = p)
+    (hrest : rest.all (fun a => noRm a && notWriteAt (underDir dir p) a) = true) :
+    underDir dir p ∉ rmtreesOf (syncActs dir files (W ++ keptEdits files baseAt W) ++ rest) ∧
+      ∀ b', Action.write (underDir dir p) b'
+          ∈ syncActs dir files (W ++ keptEdits files baseAt W) ++ rest → (p, b') ∈ files := by
+  obtain ⟨hr, hwr⟩ := syncActs_keeps_edit dir files W baseAt p bytes hp hm hedit hgone hinj
+  have hsplit : ∀ a ∈ rest, noRm a = true ∧ notWriteAt (underDir dir p) a = true := fun a ha => by
+    have := List.all_eq_true.1 hrest a ha; simpa using this
+  refine ⟨by rw [rmtreesOf_right (List.all_eq_true.2 fun a ha => (hsplit a ha).1)]; exact hr,
+    fun b' hw => ?_⟩
+  rcases List.mem_append.mp hw with hw | hw
+  · exact hwr b' hw
+  · have := (hsplit _ hw).2
+    simp [notWriteAt] at this
+
+/-- **The re-keyed routes discharge C3's view hypothesis.** A path `recreated` reports --
+one whose KEY on the new base differs from its key on the old one -- is taken out of the view
+at once, provided the workspace holds bytes of its own there. This is routes 2 to 6 of
+`tools/fuzz`: re-created with new bytes, with the same bytes, as a binary, renamed away and
+back, renamed in case only, turned into a directory and back. -/
+theorem dropView_lookup_none_of_mem (W files : List (List String × Bytes))
+    (baseAt : List String → Option Bytes) (lost : List (List String))
+    (p : List String) (bytes : Bytes) (hlost : lost.contains p = true)
+    (hp : files.lookup p = some bytes) (hedit : baseAt p ≠ some bytes) :
+    (dropView W files baseAt lost).lookup p = none := by
+  induction W with
+  | nil => rfl
+  | cons q W ih =>
+    rw [dropView, List.filter_cons]
+    split
+    · next hkeep =>
+      rw [List.lookup_cons]
+      split
+      · next hq =>
+        exact absurd hkeep (by
+          have : q.1 = p := (eq_of_beq hq).symm
+          rw [this, hlost, hp]
+          simp [hedit])
+      · exact ih
+    · exact ih
+
+/-- **The removal route discharges it too.** A path the new base does not have at all is
+absent from the view before `dropView` runs, and `dropView` only filters. This is route 1:
+`main` removed the path (`tools/fuzz` finding 0, fixed in 1335). -/
+theorem dropView_lookup_none (W files : List (List String × Bytes))
+    (baseAt : List String → Option Bytes) (lost : List (List String)) (p : List String)
+    (hW : W.lookup p = none) : (dropView W files baseAt lost).lookup p = none := by
+  induction W with
+  | nil => rfl
+  | cons q W ih =>
+    rw [List.lookup_cons] at hW
+    split at hW
+    · cases hW
+    · next hq =>
+      rw [dropView, List.filter_cons]
+      split
+      · rw [List.lookup_cons, hq]; exact ih hW
+      · exact ih hW
+
+set_option maxHeartbeats 4000000 in
+/-- **C3 (`refresh_keeps_edits`): a refresh keeps every byte the user wrote.** At a path the
+workspace holds bytes of its OWN at -- bytes that are not its base's checkout -- which the
+view the sync runs against does not hold, `mochi refresh` neither removes the file nor writes
+anything over it but bytes the workspace itself holds there. The six routes `tools/fuzz`
+measured are exactly that shape: `main` removed the path, or removed and re-created it with
+new bytes, the same bytes or as a binary, or renamed it away and back, or renamed only the
+CASE of its last component, or turned it into a directory and back. Each changes the KEY at
+the path, and `recreated`/`dropView` take every re-keyed path out of the view before
+`keptEdits` runs (1431, 1451), which is what `hgone` says of the landing the refresh
+simulates. `hgone` is not an assumption about the routes: `dropView_lookup_none_of_mem`
+discharges it for the five re-keying routes and `dropView_lookup_none` for the removal
+route, so every route `tools/fuzz` found is covered.
+
+The second disjunct is the branch that moves a workspace with NO edits by sync, whose guard
+is that its files are its base's checkout, so there is no byte of the user's to keep.
+
+Written for C27-R-spec-family's C3 on tests' schema, with their disjunction fix. What it does
+NOT claim, deliberately: that the bytes survive where `main` holds the path at the SAME key
+and has edited it -- there the landing of those edits merges them and the merge is written,
+which is `land_lands_edits_core` (C2)'s subject, not this one. -/
+theorem refresh_keeps_edits (inp : Input) (j : Bool) (ws : String) (o l : Bytes) (st : FState)
+    (n h : ChangeId) (p : List String) (bytes : Bytes)
+    (hb : Base.parse inp.base = some (.change n)) (hone : st.frontier = [h])
+    (hp : inp.files.lookup p = some bytes) (hm : p.contains ".mochi" = false)
+    (hedit : (fileAt (st.changeView n) p).map joinLines ≠ some bytes)
+    (hinj : ∀ q, underDir (wsDir ws) q = underDir (wsDir ws) p → q = p)
+    (hbase : underDir (wsDir ws) p ≠ baseFile (wsDir ws))
+    (hgone : ∀ st2 : FState,
+      (dropView (viewFilesAny st2 st2.headView) inp.files
+        (fun q => (fileAt (st.changeView n) q).map joinLines)
+        (recreated ((st.changeView n).get treePath).treeOps.toList
+          ((st2.headView).get treePath).treeOps.toList)).lookup p = none) :
+    (underDir (wsDir ws) p ∉ rmtreesOf (refreshActs inp j ws o l st) ∧
+        ∀ b', Action.write (underDir (wsDir ws) p) b' ∈ refreshActs inp j ws o l st →
+          (p, b') ∈ inp.files)
+      ∨ mkWorkspace (inp.files.filter fun x => !x.1.contains ".mochi")
+          = viewFilesAny st (st.changeView n) := by
+  unfold refreshActs
+  rw [hb, hone]
+  dsimp only
+  split
+  · exact .inl ⟨by rw [rmtreesOf_nil_of_print (failA_prints ..)]; exact List.not_mem_nil,
+      fun b' hw => absurd hw (not_write_of_print (failA_prints ..) _ _)⟩
+  · split
+    · exact .inl ⟨by rw [rmtreesOf_nil_of_print (failA_prints ..)]; exact List.not_mem_nil,
+        fun b' hw => absurd hw (not_write_of_print (failA_prints ..) _ _)⟩
+    · unfold refreshOn
+      dsimp only
+      split
+      · -- the base or `main` carries conflicts: either it refuses (prints) or the workspace
+        -- has no edits, which is the second disjunct
+        split
+        · split
+          · exact .inl ⟨by rw [rmtreesOf_nil_of_print (refuseOpen_prints ..)]; exact List.not_mem_nil,
+              fun b' hw => absurd hw (not_write_of_print (refuseOpen_prints ..) _ _)⟩
+          · exact .inl ⟨by rw [rmtreesOf_nil_of_print (failA_prints ..)]; exact List.not_mem_nil,
+              fun b' hw => absurd hw (not_write_of_print (failA_prints ..) _ _)⟩
+        · next hmine =>
+          exact .inr (by simpa using hmine)
+      · split
+        · exact .inl ⟨by rw [rmtreesOf_nil_of_print (failA_prints ..)]; exact List.not_mem_nil,
+            fun b' hw => absurd hw (not_write_of_print (failA_prints ..) _ _)⟩
+        · split
+          · exact .inl ⟨by rw [rmtreesOf_nil_of_print (failA_prints ..)]; exact List.not_mem_nil,
+              fun b' hw => absurd hw (not_write_of_print (failA_prints ..) _ _)⟩
+          · split
+            · exact .inl ⟨by
+                rw [rmtreesOf_nil_of_noRm (by cases j <;> simp [noRm, outJ, say, List.all_map,
+                  List.all_append, Function.comp_def, apply_ite])]
+                exact List.not_mem_nil, fun b' hw => by
+                exact absurd hw (not_write_of_print (by
+                  cases j <;> simp [printB, outJ, say, List.all_map, List.all_append,
+                    Function.comp_def, apply_ite]) _ _)⟩
+            · split
+              · exact .inl ⟨by rw [rmtreesOf_nil_of_print (failA_prints ..)]; exact List.not_mem_nil,
+                  fun b' hw => absurd hw (not_write_of_print (failA_prints ..) _ _)⟩
+              · next st2 _ _ _ _ _ =>
+                refine .inl ?_
+                simp only [List.append_assoc]
+                refine syncActs_keeps_edit_rest (wsDir ws) inp.files _
+                  (fun q => (fileAt (st.changeView n) q).map joinLines) p bytes _ hp hm hedit
+                  ?_ hinj ?_
+                · rw [hgone st2]; rfl
+                · simp only [List.singleton_append, List.all_cons, Bool.and_eq_true]
+                  refine ⟨⟨safeWrite_noRm _ _,
+                    notWriteAt_safeWrite (fun hq => hbase hq.symm) _⟩, ?_⟩
+                  rw [all_and]
+                  simp only [Bool.and_eq_true]
+                  constructor
+                  · cases j <;> repeat' split <;>
+                      (simp [noRm, outJ, say, event, List.all_map, List.all_append,
+                            Function.comp_def] <;>
+                        try (try refine ⟨?_, ?_⟩) <;>
+                        try (intros; subst_vars; first | rfl | (split <;> rfl)))
+                  · cases j <;> repeat' split <;>
+                      (simp [notWriteAt, outJ, say, event, List.all_map, List.all_append,
+                            Function.comp_def] <;>
+                        try (try refine ⟨?_, ?_⟩) <;>
+                        try (intros; subst_vars; first | rfl | (split <;> rfl)))
+
 /-- The same for the command, when `main` has one head: `refreshActs` either refuses, which
 prints, or runs `refreshOn`. (With several heads it runs the same `refreshOn` on the state
 after its merge change, so the same lemma applies there to that state's base view.) -/

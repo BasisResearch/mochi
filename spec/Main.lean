@@ -1038,7 +1038,7 @@ def httpPost (url : String) (body : ByteArray) : IO (Except String ByteArray) :=
     | none => pure none
   -- mochid reads the declared body before answering. Do not make curl wait
   -- for a 100-continue response that this HTTP server does not emit.
-  let args := #["-sS", "--fail-with-body", "-X", "POST", "-H", "Expect:", "-H", "Content-Type: application/octet-stream",
+  let args := #["-sS", "--compressed", "--fail-with-body", "-X", "POST", "-H", "Expect:", "-H", "Content-Type: application/octet-stream",
     "--data-binary", "@-"] ++ (match hdr with | some p => #["-H", s!"@{p}"] | none => #[]) ++ #[url]
   try
     let child ← IO.Process.spawn { cmd := "curl", args, stdin := .piped, stdout := .piped, stderr := .piped }

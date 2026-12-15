@@ -1,0 +1,445 @@
+{
+  "source_head": 1461,
+  "fixture": {
+    "changes": 123,
+    "files": 1295,
+    "hashes": {
+      "objects": "2424e85e1de0c50a8f371c7197bf6af809059f061381d3b3df6e12ee7c242e58",
+      "log": "45087faf061d9e8fb72effe4412c861d7aba35481ad13e32049cedf0049fedc5"
+    }
+  },
+  "policy": {
+    "mode": "loaded",
+    "lean_threads": 6,
+    "pool": 1,
+    "child_cap_mib": 3222,
+    "production_cove_writes": 0
+  },
+  "isolated_same_head_replay": {
+    "before_s": [
+      8.652051183395088,
+      8.566196241416037
+    ],
+    "after_s": [
+      6.6381548484787345,
+      6.613243030384183
+    ],
+    "before_median_s": 8.609123712405562,
+    "after_median_s": 6.625698939431459,
+    "reduction_fraction": 0.23038637139294804,
+    "all_reply_sha256_equal": true
+  },
+  "isolated_raw_runs": [
+    {
+      "label": "control-a",
+      "seconds": 8.652051183395088,
+      "reply_sha256": "6e79fd5f645479f295f271be085b1396513308dfa7759dd608bf36d4412f9988",
+      "journal": [
+        "mochid: attempt kind=agent:refresh ws=stale0 gen=0 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=8588 branch=moved memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=0 tree_common_keys=0 view_keys_in=0 view_keys_out=0 view_common_keys=0 where=child",
+        "mochid: request id=0 kind=agent:refresh ws=stale0 ms=8593 rss_start_mb=837 peak_mb=837 grow_mb=0 concurrent=1 path=hot queue_ms=8591 plan_ms=8588 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+      ],
+      "final_sha256": {
+        "objects": "80eeaaa633d05d5a0f132214ed74e7a809cef134100b7362c2cf2e9ada47b723",
+        "log": "969afbf4159c66baea44af1e222670aeb41ac26171201448a68a3ae09cbec561"
+      }
+    },
+    {
+      "label": "candidate-a",
+      "seconds": 6.6381548484787345,
+      "reply_sha256": "6e79fd5f645479f295f271be085b1396513308dfa7759dd608bf36d4412f9988",
+      "journal": [
+        "mochid: attempt kind=agent:refresh ws=stale0 gen=0 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=6579 branch=moved memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=0 tree_common_keys=0 view_keys_in=0 view_keys_out=0 view_common_keys=0 where=child",
+        "mochid: request id=0 kind=agent:refresh ws=stale0 ms=6582 rss_start_mb=837 peak_mb=837 grow_mb=0 concurrent=1 path=hot queue_ms=6581 plan_ms=6579 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+      ],
+      "final_sha256": {
+        "objects": "80eeaaa633d05d5a0f132214ed74e7a809cef134100b7362c2cf2e9ada47b723",
+        "log": "969afbf4159c66baea44af1e222670aeb41ac26171201448a68a3ae09cbec561"
+      }
+    },
+    {
+      "label": "candidate-b",
+      "seconds": 6.613243030384183,
+      "reply_sha256": "6e79fd5f645479f295f271be085b1396513308dfa7759dd608bf36d4412f9988",
+      "journal": [
+        "mochid: attempt kind=agent:refresh ws=stale0 gen=0 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=6501 branch=moved memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=0 tree_common_keys=0 view_keys_in=0 view_keys_out=0 view_common_keys=0 where=child",
+        "mochid: request id=0 kind=agent:refresh ws=stale0 ms=6508 rss_start_mb=835 peak_mb=835 grow_mb=0 concurrent=1 path=hot queue_ms=6507 plan_ms=6501 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+      ],
+      "final_sha256": {
+        "objects": "80eeaaa633d05d5a0f132214ed74e7a809cef134100b7362c2cf2e9ada47b723",
+        "log": "969afbf4159c66baea44af1e222670aeb41ac26171201448a68a3ae09cbec561"
+      }
+    },
+    {
+      "label": "control-b",
+      "seconds": 8.566196241416037,
+      "reply_sha256": "6e79fd5f645479f295f271be085b1396513308dfa7759dd608bf36d4412f9988",
+      "journal": [
+        "mochid: attempt kind=agent:refresh ws=stale0 gen=0 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=8495 branch=moved memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=0 tree_common_keys=0 view_keys_in=0 view_keys_out=0 view_common_keys=0 where=child",
+        "mochid: request id=0 kind=agent:refresh ws=stale0 ms=8504 rss_start_mb=837 peak_mb=837 grow_mb=0 concurrent=1 path=hot queue_ms=8503 plan_ms=8495 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+      ],
+      "final_sha256": {
+        "objects": "80eeaaa633d05d5a0f132214ed74e7a809cef134100b7362c2cf2e9ada47b723",
+        "log": "969afbf4159c66baea44af1e222670aeb41ac26171201448a68a3ae09cbec561"
+      }
+    }
+  ],
+  "command_matrix": {
+    "source_head": 1461,
+    "rows": [
+      {
+        "command": "refresh",
+        "median_s": [
+          17.157277978025377,
+          10.94820126798004
+        ],
+        "wall_s": [
+          [
+            13.942145080305636,
+            19.865401764400303,
+            17.157277978025377
+          ],
+          [
+            12.547740270383656,
+            10.936544663272798,
+            10.94820126798004
+          ]
+        ],
+        "client_peak_mib": [
+          98.01171875,
+          98.0078125
+        ],
+        "daemon_peak_pss_mib": [
+          3843.1513671875,
+          3646.5341796875
+        ]
+      },
+      {
+        "command": "land-small",
+        "median_s": [
+          1.8182299882173538,
+          1.7693475252017379
+        ],
+        "wall_s": [
+          [
+            1.8182299882173538,
+            1.7684511793777347,
+            2.2702755695208907
+          ],
+          [
+            1.8182872040197253,
+            1.7186025502160192,
+            1.7693475252017379
+          ]
+        ],
+        "client_peak_mib": [
+          97.87890625,
+          97.98046875
+        ],
+        "daemon_peak_pss_mib": [
+          1686.455078125,
+          1697.9189453125
+        ]
+      },
+      {
+        "command": "workspace-new",
+        "median_s": [
+          0.9667113367468119,
+          1.3696602582931519
+        ],
+        "wall_s": [
+          [
+            1.4181777499616146,
+            0.9666444100439548,
+            0.9667113367468119
+          ],
+          [
+            1.3696602582931519,
+            0.9664454339072108,
+            1.4707944327965379
+          ]
+        ],
+        "client_peak_mib": [
+          227.88671875,
+          227.94140625
+        ],
+        "daemon_peak_pss_mib": [
+          976.275390625,
+          977.5849609375
+        ]
+      },
+      {
+        "command": "clone",
+        "median_s": [
+          1.2177653070539236,
+          1.266748959198594
+        ],
+        "wall_s": [
+          [
+            1.2177653070539236
+          ],
+          [
+            1.266748959198594
+          ]
+        ],
+        "client_peak_mib": [
+          377.3984375,
+          377.5703125
+        ],
+        "daemon_peak_pss_mib": [
+          862.5888671875,
+          862.6552734375
+        ]
+      },
+      {
+        "command": "status",
+        "median_s": [
+          0.0644060168415308,
+          0.0643980372697115
+        ],
+        "wall_s": [
+          [
+            0.06480127386748791,
+            0.0644060168415308,
+            0.06438040919601917
+          ],
+          [
+            0.06491804774850607,
+            0.0643743360415101,
+            0.0643980372697115
+          ]
+        ],
+        "client_peak_mib": [
+          127.828125,
+          127.94140625
+        ],
+        "daemon_peak_pss_mib": [
+          976.060546875,
+          976.9443359375
+        ]
+      },
+      {
+        "command": "log",
+        "median_s": [
+          0.016413474455475807,
+          0.01641598343849182
+        ],
+        "wall_s": [
+          [
+            0.01652422733604908,
+            0.016413474455475807,
+            0.016400011256337166
+          ],
+          [
+            0.016348260454833508,
+            0.01641598343849182,
+            0.01711946539580822
+          ]
+        ],
+        "client_peak_mib": [
+          13.9375,
+          13.890625
+        ],
+        "daemon_peak_pss_mib": [
+          976.060546875,
+          976.9404296875
+        ]
+      },
+      {
+        "command": "show",
+        "median_s": [
+          0.016223514452576637,
+          0.01627426967024803
+        ],
+        "wall_s": [
+          [
+            0.032390397042036057,
+            0.016220660880208015,
+            0.016223514452576637
+          ],
+          [
+            0.03227964695543051,
+            0.01627426967024803,
+            0.016234700568020344
+          ]
+        ],
+        "client_peak_mib": [
+          13.87109375,
+          13.84375
+        ],
+        "daemon_peak_pss_mib": [
+          976.146484375,
+          976.9443359375
+        ]
+      }
+    ],
+    "all_reply_hashes_equal": true,
+    "canonical_store_bytes_equal": true,
+    "identical_client_files": 7799,
+    "identical_user_files": 7773,
+    "differing_private_remote_and_status_cache_metadata": [
+      "archive/.mochi/remote",
+      "ws/stale2/.mochi/remote",
+      "ws/stale2/.mochi/status-basis",
+      "ws/bench0/.mochi/status-tip",
+      "ws/bench0/.mochi/remote",
+      "ws/bench0/.mochi/status-basis",
+      "ws/bench2/.mochi/remote",
+      "ws/bench2/.mochi/status-basis",
+      "ws/bench1/.mochi/remote",
+      "ws/bench1/.mochi/status-basis",
+      "ws/stale0/.mochi/remote",
+      "ws/stale0/.mochi/status-basis",
+      "ws/stale1/.mochi/remote",
+      "ws/stale1/.mochi/status-basis"
+    ],
+    "warning": "Matrix is observational on a shared host; final serialized same-head replay is the performance control. Cache keys depend on the distinct private remote URLs; no user file or base marker differs."
+  },
+  "matrix_caveat": "Shared host and some overlap with the statement audit. Only refresh is changed; do not attribute unmodified command variation to this patch. Isolated ABBA ran after own audit/runtime gates finished.",
+  "initial_phase_cpu_s": {
+    "snapshot": 4.44,
+    "changedCachesH": 2.83,
+    "request_to_list": 2.54,
+    "two_presence_scans_total": 2.79,
+    "later_guard_presence": 0.94,
+    "head_conflict_paths": 0.45,
+    "sync_actions": 0.3,
+    "recreated": 0.03
+  },
+  "phase_caveat": "Exploratory native/GDB trace at 1454, inclusive helpers excluded from this selected ranking. Instrumentation and sharing affect wall time.",
+  "axioms": {
+    "Mochi.Impl.Agent.refreshWorkspaceA_toW": [
+      "propext",
+      "Quot.sound"
+    ],
+    "Mochi.Impl.Agent.refreshSnapA_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Impl.Agent.landStoreOnKA_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Impl.Agent.landStoreOnK_eq_array": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Impl.Agent.RefreshFilesArray.sameLines_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Impl.Agent.RefreshFilesArray.same_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Impl.Agent.RefreshFilesArray.lookup_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Impl.Agent.RefreshFilesArray.changed_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Impl.Agent.refreshOnFIKRows_eq_arrays": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ]
+  },
+  "statement_gate": {
+    "theorems_added": [
+      "Mochi.Impl.Agent.RefreshFilesArray.lookup_eq",
+      "Mochi.Impl.Agent.RefreshFilesArray.same_eq",
+      "Mochi.Impl.Agent.RefreshFilesArray.sameLines_eq",
+      "Mochi.Impl.Agent.RefreshFilesArray.changed_eq",
+      "Mochi.Impl.Agent.refreshOnFIKRows_eq_arrays",
+      "Mochi.Impl.Agent.landStoreOnK_eq_array",
+      "Mochi.Impl.Agent.refreshSnapA_eq",
+      "Mochi.Impl.Agent.refreshWorkspaceA_toW",
+      "Mochi.Impl.Agent.landStoreOnKA_eq",
+      "Mochi.Shell.FlatBoot.table_ok",
+      "Mochi.Impl.Fast.doSnapshot_keeps_key",
+      "Mochi.Impl.Fast.land_lands_edits_core",
+      "Mochi.Impl.Fast.resolve_keeps_decided_core",
+      "Mochi.Foot.FlatBootReuse.saved_files",
+      "Mochi.Foot.FlatBootReuse.canonical_extend",
+      "Mochi.Foot.FlatBootReuse.build_eq",
+      "Mochi.Foot.FlatBootReuse.advance_eq",
+      "Mochi.Foot.FlatBootReuse.saved_ok"
+    ],
+    "theorems": 9972,
+    "statements_changed": [],
+    "spec_defs_changed": [],
+    "spec_defs": 173,
+    "ok": true,
+    "meaning_exact": true,
+    "meaning_changed": [],
+    "approved_changed": []
+  },
+  "same_head_source_bridge": {
+    "old_files": 890,
+    "all_old_bodies_and_statements_byte_identical": true,
+    "old_source_changes": "two import lines only"
+  },
+  "native_cases": 2016,
+  "mismatches": 0,
+  "routing": {
+    "refresh_calls_array_wrapper": 1,
+    "refresh_calls_old_wrapper": 0,
+    "array_wrapper_calls_new_snapshot": 1,
+    "array_wrapper_calls_array_changed": 1,
+    "array_snapshot_calls_existing_snapOnB": 1
+  },
+  "gates": {
+    "native_build": "PASS",
+    "default_build": "PASS",
+    "no_sorry_text": 0,
+    "tcb": "94 entries,116 files; no new trusted entry",
+    "fuzz": "7 passed,1 known expected C27-R-textgate-scope,0 failed",
+    "ordinary_integrations": [
+      "remote",
+      "retry",
+      "limits",
+      "daemon_crash"
+    ],
+    "hot_integrations": [
+      "remote",
+      "retry",
+      "limits",
+      "daemon_crash"
+    ]
+  },
+  "raw_artifacts": ".worker/c27-cove-everyday",
+  "binaries": {
+    "baseline": "fc8d86561366a466d61b5cf4493cc1639650ce367f89cde0d7089e7d9b886e36",
+    "candidate": "38acf832e99559e4e19a71e1f9d7156d2a92d4ec1b56e91188813b9e70ec56e8"
+  },
+  "publication": {
+    "implementation_change": 1466,
+    "initial_flag": "stale imports: CliProof.lean and ReplyEffect.lean",
+    "refreshed_base": 1470,
+    "full_backup_and_recursive_diff": true,
+    "own_files_unchanged_after_refresh": true,
+    "only_peer_lean_changes": [
+      "Mochi/Impl/Agent/CliProof.lean",
+      "Mochi/Impl/Agent/ReplyEffect.lean"
+    ],
+    "all_gates_rerun": "PASS again at1470",
+    "native_binaries_identical_to_measured": {
+      "mochi": "2ccc00468ada307881dff57df8457795566eecca65a4c9a842d6b93cea5c3465",
+      "mochid": "38acf832e99559e4e19a71e1f9d7156d2a92d4ec1b56e91188813b9e70ec56e8"
+    },
+    "resolution": "L1466 from refreshed head; no Lean source edit in the resolution",
+    "explicit_rereads": [
+      "spec/Mochi/Impl/Agent/CliProof.lean",
+      "spec/Mochi/Impl/Agent/ReplyEffect.lean"
+    ],
+    "latest_remote_proof_files_equal_local": true
+  }
+}

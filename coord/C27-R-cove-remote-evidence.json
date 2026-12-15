@@ -1,0 +1,135 @@
+{
+  "base": 1475,
+  "actual_internet": {
+    "url": "https://mochi.kirancodes.me/cove",
+    "rtt_ms": 114,
+    "samples": [
+      {
+        "wall_s": 4.02,
+        "time_namelookup": 0.000851,
+        "time_connect": 0.114524,
+        "time_appconnect": 0.232019,
+        "time_starttransfer": 0.368902,
+        "time_total": 2.827081,
+        "size_download": 47937789,
+        "size_upload": 37,
+        "num_connects": 1,
+        "http_version": "2"
+      },
+      {
+        "wall_s": 4.11,
+        "time_total": 2.870145,
+        "size_download": 47937789,
+        "size_upload": 37,
+        "num_connects": 1
+      }
+    ]
+  },
+  "shaped_private_copy": {
+    "rate": "4MiB/s",
+    "control": [
+      {
+        "seconds": 12.22014796640724,
+        "rate": "4M",
+        "client_peak_kib": 380660,
+        "curl": {
+          "size_download": 47937789,
+          "size_upload": 37,
+          "time_connect": 8.8e-05,
+          "time_appconnect": 0.0,
+          "time_starttransfer": 0.029599,
+          "time_total": 11.033056,
+          "num_connects": 1,
+          "http_version": "1.1",
+          "speed_download": 4344923
+        },
+        "gzip": false,
+        "canonical_sha256": {
+          "objects": "2424e85e1de0c50a8f371c7197bf6af809059f061381d3b3df6e12ee7c242e58",
+          "log": "45087faf061d9e8fb72effe4412c861d7aba35481ad13e32049cedf0049fedc5"
+        },
+        "client_sha256": "486440633252727697cc15d53bec3ef828a20fad9a056bdec0de151ca6e833a3",
+        "daemon_sha256": "91c86a70bd8834e7c0f7611ddcf2cd5ba6781174a8139e788d911500e0d3a68b",
+        "passed": true
+      },
+      {
+        "seconds": 12.21322013810277,
+        "rate": "4M",
+        "client_peak_kib": 380252,
+        "curl": {
+          "size_download": 47937789,
+          "size_upload": 37,
+          "time_connect": 9e-05,
+          "time_appconnect": 0.0,
+          "time_starttransfer": 0.029831,
+          "time_total": 11.0321,
+          "num_connects": 1,
+          "http_version": "1.1",
+          "speed_download": 4345300
+        },
+        "gzip": false,
+        "canonical_sha256": {
+          "objects": "2424e85e1de0c50a8f371c7197bf6af809059f061381d3b3df6e12ee7c242e58",
+          "log": "45087faf061d9e8fb72effe4412c861d7aba35481ad13e32049cedf0049fedc5"
+        },
+        "client_sha256": "486440633252727697cc15d53bec3ef828a20fad9a056bdec0de151ca6e833a3",
+        "daemon_sha256": "91c86a70bd8834e7c0f7611ddcf2cd5ba6781174a8139e788d911500e0d3a68b",
+        "passed": true
+      }
+    ],
+    "candidate": [
+      {
+        "seconds": 5.207959232851863,
+        "rate": "4M",
+        "client_peak_kib": 382824,
+        "curl": {
+          "size_download": 18449494,
+          "size_upload": 37,
+          "time_connect": 8.8e-05,
+          "time_appconnect": 0.0,
+          "time_starttransfer": 0.030515,
+          "time_total": 4.046266,
+          "num_connects": 1,
+          "http_version": "1.1",
+          "speed_download": 4559634
+        },
+        "gzip": true,
+        "canonical_sha256": {
+          "objects": "2424e85e1de0c50a8f371c7197bf6af809059f061381d3b3df6e12ee7c242e58",
+          "log": "45087faf061d9e8fb72effe4412c861d7aba35481ad13e32049cedf0049fedc5"
+        },
+        "client_sha256": "63fcb4914a4aa8288d33ba5784614449af90e2f4e08deb2c206cc17d7b8e53eb",
+        "daemon_sha256": "91c86a70bd8834e7c0f7611ddcf2cd5ba6781174a8139e788d911500e0d3a68b",
+        "passed": true
+      },
+      {
+        "seconds": 5.21357486397028,
+        "rate": "4M",
+        "client_peak_kib": 382636,
+        "curl": {
+          "size_download": 18449494,
+          "size_upload": 37,
+          "time_connect": 0.00011,
+          "time_appconnect": 0.0,
+          "time_starttransfer": 0.030693,
+          "time_total": 4.045793,
+          "num_connects": 1,
+          "http_version": "1.1",
+          "speed_download": 4560167
+        },
+        "gzip": true,
+        "canonical_sha256": {
+          "objects": "2424e85e1de0c50a8f371c7197bf6af809059f061381d3b3df6e12ee7c242e58",
+          "log": "45087faf061d9e8fb72effe4412c861d7aba35481ad13e32049cedf0049fedc5"
+        },
+        "client_sha256": "63fcb4914a4aa8288d33ba5784614449af90e2f4e08deb2c206cc17d7b8e53eb",
+        "daemon_sha256": "91c86a70bd8834e7c0f7611ddcf2cd5ba6781174a8139e788d911500e0d3a68b",
+        "passed": true
+      }
+    ],
+    "wall_median_before": 12.216684052255005,
+    "wall_median_after": 5.210767048411071
+  },
+  "verified_implementation": "only one --compressed curl argument in existing IO httpPost; all verified Lean library files and theorem/Spec statements unchanged; no new Lean function",
+  "production_changes": false
+}

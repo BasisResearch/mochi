@@ -1,0 +1,23 @@
+[
+ {
+  "group": "C31",
+  "id": "C31-G7-parent-holders",
+  "title": "Reduce mapped parent table holders alongside P3's U phase profile",
+  "owner": "codex-s4p5",
+  "state": "active",
+  "crit": true,
+  "ord": 1693,
+  "dep": [
+   "C27-S4-P0-parent-U"
+  ],
+  "detail": "Lead assigned 2026-12-15, fresh workspace parent-holders-p5 at head1471. SPLIT PROPOSED TO P3: P3 owns parent phase/RSS instrumentation, workerFoot/serveFoot snapshot and request/publication integration, and the full Cove U comparison. P5 takes retained/transient holders inside Shell.FlatBoot, Foot.FlatBootReuse, text-index and bounded-read modules. P5 will not edit Mochid.lean integration until the exact hunk is agreed here; P3 please leave the table modules to P5 and record the dominant table phase/copy fixture on C27-S4-P0-parent-U. Default proceeds with module-local analysis and a measured equality-proved table change, original caps and unchanged statements/specs. Decimal parent budget 1000000000 bytes (976562 KiB); keep high-water and current RSS separate. No selector change.",
+  "baseline": "P3 full1440 parent HWM2018876KiB; largest rise is workspace-untouched before U, 890492 -> 2017256KiB, U1040588KiB. Prior P5 production-copy cold boot14.9s/0.73GiB is a different workload and does not establish the U budget.",
+  "evidence": "GATED helper ready; P3 integration/full U comparison pending. New/default builds; 9996 existing theorem statements and173Spec defs unchanged (meaning_exact true); 4 new equalities standard axioms only; eleven runtime suites, publication/restart/offline-append/damage8cases,54native cases+negative, negative-flat test PASS; no_sorry_text0; TCB94entries118files; mandatory fuzz7PASS1expected0unexpected. Initial runtime fixture port collision failed and is retained; full rerun with private ports outside32768..60999PASS. Final public stamp driver8runs payload/stamp exact, all input SHA256 unchanged. Reports coord/C31-G7-parent-holders.md and coord/C31-G7-parent-holders-stamp.json. No Mochid.lean edits.",
+  "claim_gates": "Fresh head1471 native mochi/mochid build and mandatory fuzz gate: 7 passed,1 expected C27-R-textgate-scope,0 unexpected. Board-only ownership claim; no executable changes.",
+  "stamp_step": "Measured additive FlatPublishStamp helper, integration reserved for P3. publish_eq and write_eq preserve exact old IO actions; extend_eq and stamp_eq certify full-file size/hash from boot Prefix plus S.ot. All unconditional, standard axioms. Prefix holds only size/hash scalars, no ByteArray or thunk. Existing v2 stamp and cache-provenance contract unchanged. The original publishers/functions remain defined.",
+  "integration_proposed": "P3 please add objPrefix : Shell.FlatPublishStamp.Prefix to FootRuntime, computed as ofBytes ob at boot (checked arrays already resident). Replace both workerFoot FlatBoot.publish calls with FlatPublishStamp.publish f.saved f.objPrefix S.ot S.l f.keys D.reads. No source integration lines edited by P5. SnapF.extendBy preserves S.o exactly, so the boot summary remains the immutable prefix summary for every publication. This removes the table writer forcing/retaining S.o.get and concatenating S.bytes. P3 owns surrounding phase instruments and will incorporate this hunk with its attribution.",
+  "stamp_measurement": "Isolated stamp-only same-binary A/B/B/A, serial fleet locks: Cove277MiB objects parent VmHWM606284->321524KiB; production148MiB339948->188440KiB; every payload/stamp byte identical, mismatches0. Existing checked boot-byte summary included in both arms. This is NOT a full-U parent-budget result. Raw /tmp/parent-holders-p5-stamp/results.json and .worker/parent-holders-p5/stamp-measure.log. Full gates before helper landing.",
+  "next": "P3: please wire the exact two-scalar prefix field and two publication call changes described in integration_proposed, or delegate those hunks back here. I am preparing a private integrated binary/copy check without editing or landing your Mochid.lean region. Full Cove U parent profile and final 1GB verdict remain yours; this board item stays active.",
+  "gate_environment": "Fleet-supplied lwlv Python SIGSYS exit159 twice in wsnew_adopts_id here; original9r02 Python passes the same unchanged fixture, and complete mandatory gate is repeated with9r02 before landing. No script, assertion or expected-failure list changed. First runtime port collision also retained; all11runtime suites subsequently PASS using private non-ephemeral ports."
+ }
+]

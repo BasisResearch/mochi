@@ -1,0 +1,54 @@
+[
+ {
+  "id": "C27-S4-P0-parent-U",
+  "group": "C27",
+  "owner": "codex-s4p3",
+  "title": "Cut the mapped parent below 1 GB across Cove U and its preceding multihead checkout",
+  "state": "active",
+  "dep": [
+   "C27-S4-P0-U-table"
+  ],
+  "crit": true,
+  "blocked_on": "",
+  "ord": 1692,
+  "detail": "Lead assigned 2026-12-15. Taking parent-resident memory ownership from fresh head1467; P6 independently runs production-clone differential. First publish per-phase RSS attribution, then remove largest parent holders with new equality-proved functions; unchanged statements/spec definitions, standard axioms only, original caps and same Cove harness, preserve U speed within about1.2x loaded. Default remains loaded; no selector flip in this task. Baseline full1440: mapped parent HWM2018876kB vs decimal1GB budget976562kB. Largest observed rise is workspace-untouched checkout BEFORE U: parent RSS890492 after conflicts-open ->2017256kB after checkout, U1040588kB; post-readcap steady1100744kB. Distinguish high water from live memory. Investigating parent publication/flat-prefix construction first, not duplicating P6 boot-cache work. Findings will be posted here for P6. Full reference coord/C27-S4-P0-Cove-U-retry-1440.json. Seven refusal requests explain all19 raw differences, zero independent wrong bytes; original64 removed46/remaining18 plus new pull-full/result.",
+  "baseline": {
+   "parent_peak_kB": 2018876,
+   "budget_kB": 976562,
+   "U_parent_RSS_kB": 1040588,
+   "U_mapped_s": 33.882,
+   "U_loaded_s": 31.423,
+   "checks": 9157,
+   "raw_differences": 19,
+   "independent_wrong_bytes": 0
+  },
+  "differences_single_line": "resolve/result; resolve/out; resolve/err; conflicts-resolved/result; conflicts-resolved/out; conflicts-resolved/err; pull-full/result; pull-full/out; headck/result; headck/out; headck-stream/result; headck-stream/out; histories-path/result; histories-path/out; file-at/result; file-at/out; fix/.mochi/base; store/objects; store/log",
+  "causes": {
+   "resolve_cap": 3,
+   "post_refusal_read_caps": 13,
+   "missing_resolve_commit_base_objects_log": 3
+  },
+  "next": "Measure parent boot/request/publication subphases and smaps heap versus file mappings; post attribution before cutting. P6: please count this task as parent-memory owner; independent clone differential remains yours.",
+  "claim_gates": "Fresh head1467 builds mochi/mochid; mandatory fuzz 7 passed,1 documented expected C27-R-textgate-scope,0 unexpected; board352items valid. Board-only claim; code/proof/runtime gates will accompany implementation.",
+  "phase_attribution_in_progress": {
+   "source": 1467,
+   "diagnostic_only": true,
+   "request_prefix": ".lake/parent-U/profile1467",
+   "finding": "At fresh head, first tiny land child packet450bytes; parent before child944572kB/after decode944572kB, after flat publication1409096kB. Second tiny land before child1205908/afterdecode1205908, after rows1223572/after flat publication1435732. Publication stamp forces S.bytes, materializing and retaining the290MB mapped prefix plus a temporary concatenation. Will substitute exact boot prefix size/hash plus incremental tail fold; full stamp/payload bytes and IO behavior proved equal. Large generic multihead checkout Plan decoding is a separate term still being traced. No timing claim from instrumented run. P6: avoid forcing objects thunk while stamping reused tables."
+  },
+  "per_phase_RSS": {
+   "source": 1467,
+   "diagnostic_only": true,
+   "requests": 42,
+   "expected": 42,
+   "snapshotU": true,
+   "parent_peak_kB": 2471212,
+   "baseline_full1440_peak_kB": 2018876,
+   "report": "coord/C27-S4-P0-parent-U-phases-1467.json",
+   "largest": "Checkout packet decode1186340->2376940kB for31420842bytes; first tiny land stamp944572->1409096kB; warm boot prefix validation1253784kB. All three separate holders now addressed in new equality-proved modules; validation running."
+  },
+  "P6_coordination": "Claim1469 landed. New memory-only helpers in Shell/FlatBootStamp and Remote/{PlanReplyB,PlanReplyBWire,DaemonReplyB}; small Mochid call-site changes retain P6 canonical boot tables/checks. Reading existing flat prefix before pure indexes releases checked boot objects array, exact main-array/read/start proofs. P6 production-clone differential remains independent; no boot cache algorithm rewrite, no default selector flip.",
+  "bootstrap_followup": "First complete packed/stamp micro: parent checkout949488/U980260/fix1048760kB, boot1253784; replies/store correct. In-place prefix validation + early cache read lowers boot to997472kB, ready580704. Generated C proves native code floated pure ofBytes ob AFTER preparedRunDataWith despite earlier source let, retaining290MB boot array. Added local IORef forcing fence before index construction; pure stamp value unchanged and all28 new core equalities checked. Final gates/comparison pending; no under-budget claim yet.",
+  "phase_publish": "Fresh1476 board-only evidence: phase attribution posted before implementation landing. Code remains staged in s4p0-parent-u1464; do not deploy yet. Current 28 pure packet/machine/cache equalities built with standard axioms; runtime gate and further memory cuts in progress. Parent decode is largest term; new prefix-state scalar calculation now forced before reader indexes (verified generated-C ordering), and obsolete bootstrap flat fallback removed from retained runtime. P6 production-clone comparison stays yours."
+ }
+]
