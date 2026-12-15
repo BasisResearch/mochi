@@ -2,6 +2,7 @@ import Mochi.Remote.ResolveSides
 import Mochi.Impl.Agent.WsRemove
 import Mochi.Shell.AppendCheck
 import Mochi.Remote.WorkspaceDiff
+import Mochi.Foot.WsNewLocal
 import Mochi.Foot.ConflictsRead
 import Mochi.Foot.LocalLog
 import Mochi.Foot.LogAll
@@ -899,13 +900,20 @@ def agentMapped (cmd : Mochi.Impl.Agent.ACmd) : IO (Option UInt32) := do
       | none => none
     let acts := Mochi.Foot.statusRowsB rowsFor D.reads j ws inp
     return some (codeOf acts (← performAll acts))
-  let cmd' := Mochi.Foot.withFlagReadsRd D.reads (Mochi.Remote.InputB.meta inp) cmd
-  -- the same persisted flat prefix table `status` reads, threaded into the plan
-  -- (`Foot.clientPlanTab_eq`: with it the plan is still the loaded plan). Without
-  -- it `workspace new`'s checkout flattens each of the head's live files one at a
-  -- time and `conflicts` does the same through `Repo.files`; with the table they
-  -- are line-id lookups, as `Direct.checkoutItemsTab` already was for the daemon.
+  -- the same persisted flat prefix table `status` reads
   let tab ← Mochi.Shell.FootRead.flatTab busy ob lb D.reads
+  -- `workspace new NAME --base head` on a single head, answered from that table
+  -- rather than by flattening each of the head's live files: `Foot.wsNewLocal_eq`
+  -- says the actions are `runAOnF`'s, the loaded command's own. This is the local
+  -- half of `Direct.wsNewPrefix`, which the daemon has had since the fused
+  -- tables but which no local client could reach, because it answers an
+  -- `Http.Route`. Over 45 minutes at 2.35 GB on the 1,175-landing clone without
+  -- it, against 13 s for `workspace status` off the same table.
+  if let some acts := Mochi.Foot.wsNewLocal tab D.reads cmd inp then
+    return some (codeOf acts (← performAll acts))
+  let cmd' := Mochi.Foot.withFlagReadsRd D.reads (Mochi.Remote.InputB.meta inp) cmd
+  -- the table threaded into the plan for everything else
+  -- (`Foot.clientPlanTab_eq`: with it the plan is still the loaded plan)
   let p := Mochi.Foot.clientPlanTab tab false none inp.now (.agent cmd' inp) S
   let msgs := p.localActs cmd
   match p.batch with

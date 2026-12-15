@@ -61,6 +61,7 @@ import Mochi.Impl.Fast.Cli
 import Mochi.Impl.Fast.LinesRefine
 import Mochi.Impl.Fast.CliRefine
 import Mochi.Impl.Fast.LandKeepsKey
+import Mochi.Impl.Fast.DoSnapshotKey
 import Mochi.Crash.Main
 import Mochi.Crash.Cli
 import Mochi.Crash.Ckpt

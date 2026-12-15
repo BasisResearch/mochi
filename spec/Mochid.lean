@@ -1,6 +1,7 @@
 import Mochi.Remote.ResolveSidesRd
 import Mochi.Remote.WorkspaceDiff
 import Mochi.Disk.BootLocated
+import Mochi.Disk.LocatedDense
 import Mochi.Foot.ReaderIxFuse
 import Mochi.Disk.BootVerifyText
 import Mochi.Disk.BootTexts
@@ -2589,6 +2590,10 @@ def reuseFootprint (ob lb : ByteArray) (scanLocs : List (Mochi.Impl.Cli.Hash × 
 files, else written again. -/
 def footprintTables (ob lb : ByteArray) : IO Mochi.Disk.RdTables := do
   let scanLocs := Mochi.Disk.locatedFrames ob
+  -- the mandatory frame walk, which hashes every object: the largest phase of a
+  -- kept mapped boot until `LocatedDense`'s digest (C27-R-bootcreep-dense), so
+  -- it says how many frames it walked
+  footprintPhase s!"located frames {scanLocs.length}"
   match ← reuseFootprint ob lb scanLocs with
   | some D =>
     logD s!"footprint tables: kept the stamped base of {D.base} change(s), {D.small.storeOrder.size - D.base} in the delta"
