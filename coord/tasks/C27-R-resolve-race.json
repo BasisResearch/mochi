@@ -1,0 +1,19 @@
+[
+ {
+  "id": "C27-R-resolve-race",
+  "group": "C27",
+  "dep": [
+   "C27-R-spec-family"
+  ],
+  "owner": "itemsc",
+  "state": "done",
+  "ord": 2296,
+  "crit": false,
+  "title": "resolving a stale flag was a race against main: refused whenever the workspace base fell behind the head",
+  "done_when": "A resolve refused only because main moved under the workspace lands without the agent re-sending it by hand, with the refusal that means 'your resolution is incomplete' untouched, and a test for both arms.",
+  "detail": "itemsc 2026-12-15, found by hitting it: three resolves of L1495 were refused in a row before a chained `refresh && resolve` landed (1499). || THE MECHANISM, reproduced deterministically in 40 s (tools/resolve_race_test.sh): the resolving change reads files main changed between the workspace's base and the head it lands onto, so the LANDING comes out flagged stale (exit 3) -- and ResolveAtomic.guard, which exists so that a resolve whose reply says it failed cannot have committed (audit bug 3), refuses the whole resolve and drops its batch. The item it names would have closed: after one `mochi refresh` the IDENTICAL resolve lands and reports resolved: [\"L3\"]. On the fleet main takes a landing every minute or two, so the window between refresh and resolve is usually enough. || WHY THE RETRY RATHER THAN THE NARROWING the lead also offered ('succeed when the changes since the base do not touch the flag's read set'): a Lean resolve's read set is the whole build graph -- 691 files for a change touching spec/Mochi.lean -- so nearly every concurrent landing in spec/ touches it, and the narrowing would have fixed almost none of the real refusals. The retry fixes all of them and needs no change to the planner, so C1 and every statement about resolve stand as they are. || THE FIX: Main.resolveRaceRetry. On that refusal the client reads ws/NAME/.mochi/base, sends a refresh whose output is suppressed (a PROBE), and re-sends the resolve ONCE -- but only if the base actually moved. Two things make it safe, both proved in spec/Mochi/Remote/ResolveRetry.lean: `refused_iff`, the recognizer accepts exactly the refusal ResolveAtomic emits and nothing else, so a reply that committed is never taken for it; and `refused_no_batch`, a resolve plan whose reply is that refusal has no batch, so the first attempt landed nothing and the re-send is a first attempt rather than a second landing (the server's priorLanding would make it idempotent anyway). `retry_admitted_keeps_decided` ties it to C1: what the retry lands is the planner's own plan (ResolveAtomic.accepted) and the bytes submitted are the bytes the view holds (Impl.Fast.resolve_keeps_decided_core) -- C1 never asked for the base to be the head. || TWO DISTINCTIONS THAT TESTS FORCED, not niceties: exitUnresolved (5) is NOT recognized -- there the named items really do stay open and a refresh would be useless; and the retry fires only when the base moved, because remote_test.sh step 34 is a genuinely incomplete resolve whose base carries an open conflicted file, and both the extra output and the probe's write would have broken it (the suite asserts a failed resolve writes nothing to the store -- it caught both). MOCHI_RESOLVE_RETRY=0 restores the old behaviour, which is the test's non-vacuity arm. || Suites on this tree: remote_test PASS, agent_workflow_test ok, resolve_race_test ok (both arms). Gate: statements_changed [], spec_defs_changed [], ok true.",
+  "evidence": "spec/Mochi/Remote/ResolveRetry.lean (refused, refused_iff, refused_no_batch, retry_admitted_keeps_decided); spec/Main.lean resolveRaceRetry; tools/resolve_race_test.sh; the hand-run race: 1495 refused three times, landed as 1499 after refresh && resolve in one line.",
+  "accepted_by": "",
+  "accepted_at": ""
+ }
+]

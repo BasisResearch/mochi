@@ -58,6 +58,7 @@ import Mochi.Shell.Toolchains
 import Mochi.Shell.Upgrade
 import Mochi.Remote.Projects
 import Mochi.Fields.ResolvePlan
+import Mochi.Remote.ResolveRetry
 
 /-!
 # The `mochi` executable: the I/O shell
@@ -1252,6 +1253,40 @@ def resolveTyped (url ws : String) (c : Nat) (cs : List String)
   let some sacts ← remoteSend url scmd (← agentInput scmd) | return code
   return codeOf sacts (← performAll sacts)
 
+/-- **C27-R-resolve-race.** A resolve is refused outright when the landing it would make
+comes out flagged, and one way that happens is not the resolver's fault: the resolving change
+reads files `main` changed between the workspace's base and the head it lands onto, so it is
+flagged stale (exit 3) even though the item it names does close. On this fleet `main` takes a
+landing every minute or two, so the window between `mochi refresh` and `mochi resolve` is
+usually enough, and the resolve had to be sent again by hand.
+
+So send it again here, once. It is safe because the refusal lands NOTHING
+(`Remote.ResolveRetry.refused_no_batch`: a plan whose reply is that refusal has no batch) and
+because the recognizer accepts exactly that refusal and nothing else
+(`ResolveRetry.refused_iff`) -- a reply that committed is never taken for it. What the retry
+lands is an ordinary resolve, covered by C1 unchanged
+(`ResolveRetry.retry_admitted_keeps_decided`). The internal refresh is performed quietly, so a
+`--json` caller still gets one object. `MOCHI_RESOLVE_RETRY=0` turns it off. -/
+def resolveRaceRetry (url : String) (cmd : Mochi.Impl.Agent.ACmd) (acts : List Action) :
+    IO (Option UInt32) := do
+  let .resolve _ ws _ _ j := cmd | return none
+  if ws.contains '/' then return none
+  unless Mochi.Remote.ResolveRetry.refused j ws acts do return none
+  if (← IO.getEnv "MOCHI_RESOLVE_RETRY") == some "0" then return none
+  -- the refresh is a PROBE, performed without its output: a refusal that is not the race --
+  -- the base carries an open conflict, the workspace has edits on it -- must read exactly as
+  -- it always did, so nothing is said unless the base really moves
+  let base0 ← readOrEmpty (Mochi.Impl.Agent.baseFile (Mochi.Impl.Agent.wsDir ws))
+  let rcmd := Mochi.Impl.Agent.ACmd.refresh ws j
+  let some racts ← remoteSend url rcmd (← agentInput rcmd) | return none
+  let rquiet := racts.filter fun a => match a with | .out _ | .err _ => false | _ => true
+  if codeOf rquiet (← performAll rquiet) != 0 then return none
+  let base1 ← readOrEmpty (Mochi.Impl.Agent.baseFile (Mochi.Impl.Agent.wsDir ws))
+  if base1 == base0 then return none
+  (← IO.getStderr).putStr s!"mochi: the resolve was refused because main moved under ws/{ws}; nothing landed, so refreshed to {String.fromUTF8! ⟨base1.toArray⟩} and sent once more (MOCHI_RESOLVE_RETRY=0 turns this off)\n"
+  let some sacts ← remoteSend url cmd (← agentInput cmd) | return none
+  return some (codeOf sacts (← performAll sacts))
+
 open Mochi.Fields.ResolvePlan in
 /-- C15c/C15d's typed follow-up resolve, after a text-mode landing flagged only
 for line conflicts on typed files (`lean-toolchain`, `lake-manifest.json`,
@@ -1521,6 +1556,11 @@ def remoteAgent (url : String) (cmd : Mochi.Impl.Agent.ACmd) (showAll : Bool := 
     -- C31-G5 step 2: the reply decoded in place, payloads as slices of it
     -- (`decodeRespB_eq`, `clientActsB_eq`: the actions of `clientActs cmd (decodeResp b.toList)`)
     let msB := Mochi.Remote.clientActsB cmd (Mochi.Remote.decodeRespB b)
+    -- C27-R-resolve-race: a refused resolve landed nothing, so refresh and send it once more
+    -- BEFORE its refusal is printed -- a `--json` caller still gets exactly one object. If the
+    -- retry cannot be made, this returns none and the refusal is reported as it always was.
+    if let some c ← resolveRaceRetry url cmd (msB.map Mochi.Remote.ActionB.toAction) then
+      return c
     let hide := match cmd with | .conflicts false => !showAll | _ => false
     let (acts, ok) ← if hide then do
         let acts := hideResolved (msB.map Mochi.Remote.ActionB.toAction)

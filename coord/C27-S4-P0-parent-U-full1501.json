@@ -1,0 +1,576 @@
+{
+  "change": 1501,
+  "state": "Bytes green; parent memory still blocked on tail requests",
+  "pair": {
+    "head": "1501",
+    "fixture_before": {
+      "objects": "0f227d7a3e94678fbb65f64092b2173c85fe06fe2a1345591be9daadcd816fb5",
+      "log": "5f5a6580c547aec826ca5e8465cf887a0541463e8eea434f270f68031c3f7abf"
+    },
+    "modes": {
+      "loaded": {
+        "exit": 0,
+        "seconds": 405.36696898099035
+      },
+      "footprint": {
+        "exit": 0,
+        "seconds": 600.7558002825826
+      }
+    },
+    "source": "unchanged tools/remote/full_footprint_bench.py",
+    "fixture_after": {
+      "objects": "0f227d7a3e94678fbb65f64092b2173c85fe06fe2a1345591be9daadcd816fb5",
+      "log": "5f5a6580c547aec826ca5e8465cf887a0541463e8eea434f270f68031c3f7abf"
+    }
+  },
+  "differential": {
+    "checks": 9157,
+    "mismatches": 0,
+    "differences": [],
+    "metadata_rule": "Only decode/validate loopback URL; compare every remaining byte.",
+    "metadata": [
+      {
+        "file": "after/.mochi/status-basis",
+        "canonical_bytes": 31330088
+      },
+      {
+        "file": "bench/.mochi/status-basis",
+        "canonical_bytes": 31330008
+      },
+      {
+        "file": "bench/.mochi/status-tip",
+        "canonical_bytes": 56027
+      },
+      {
+        "file": "left/.mochi/status-basis",
+        "canonical_bytes": 31330088
+      },
+      {
+        "file": "stale/.mochi/status-basis",
+        "canonical_bytes": 31330008
+      }
+    ]
+  },
+  "previous19": "All19 fixed;0cap,0causal,0wrong-byte differences remain",
+  "all51_succeed": true,
+  "loaded_parent_peak_kB": 6409572,
+  "mapped_parent_peak_kB": 1447352,
+  "budget_kB": 976562,
+  "rows": [
+    {
+      "label": "api",
+      "kind": "http:usage",
+      "loaded_s": 0.004,
+      "mapped_s": 0.004,
+      "ratio": 1.0,
+      "loaded_parent_HWM_kB": 4753816,
+      "mapped_parent_HWM_kB": 791548,
+      "mapped_parent_RSS_kB": 569048
+    },
+    {
+      "label": "workspace-new",
+      "kind": "agent:wsNew",
+      "loaded_s": 7.68,
+      "mapped_s": 3.17,
+      "ratio": 0.413,
+      "loaded_parent_HWM_kB": 4753816,
+      "mapped_parent_HWM_kB": 792536,
+      "mapped_parent_RSS_kB": 792536
+    },
+    {
+      "label": "status-before-legacy",
+      "kind": "agent:status",
+      "loaded_s": 3.972,
+      "mapped_s": 6.48,
+      "ratio": 1.631,
+      "loaded_parent_HWM_kB": 4753816,
+      "mapped_parent_HWM_kB": 792536,
+      "mapped_parent_RSS_kB": 792536
+    },
+    {
+      "label": "status-before-compact",
+      "kind": "agent:status",
+      "loaded_s": 0.364,
+      "mapped_s": 0.115,
+      "ratio": 0.316,
+      "loaded_parent_HWM_kB": 4753816,
+      "mapped_parent_HWM_kB": 791548,
+      "mapped_parent_RSS_kB": 640520
+    },
+    {
+      "label": "workspace-stale",
+      "kind": "agent:wsNew",
+      "loaded_s": 6.032,
+      "mapped_s": 2.72,
+      "ratio": 0.451,
+      "loaded_parent_HWM_kB": 4753816,
+      "mapped_parent_HWM_kB": 791548,
+      "mapped_parent_RSS_kB": 721052
+    },
+    {
+      "label": "land-1",
+      "kind": "agent:land",
+      "loaded_s": 8.381,
+      "mapped_s": 7.129,
+      "ratio": 0.851,
+      "loaded_parent_HWM_kB": 4753816,
+      "mapped_parent_HWM_kB": 814004,
+      "mapped_parent_RSS_kB": 810916
+    },
+    {
+      "label": "status-after-1-legacy",
+      "kind": "agent:status",
+      "loaded_s": 4.128,
+      "mapped_s": 7.028,
+      "ratio": 1.703,
+      "loaded_parent_HWM_kB": 4753816,
+      "mapped_parent_HWM_kB": 814004,
+      "mapped_parent_RSS_kB": 812660
+    },
+    {
+      "label": "status-after-1-compact",
+      "kind": "agent:status",
+      "loaded_s": 2.068,
+      "mapped_s": 0.565,
+      "ratio": 0.273,
+      "loaded_parent_HWM_kB": 4753816,
+      "mapped_parent_HWM_kB": 814004,
+      "mapped_parent_RSS_kB": 775540
+    },
+    {
+      "label": "land-2",
+      "kind": "agent:land",
+      "loaded_s": 9.799,
+      "mapped_s": 8.234,
+      "ratio": 0.84,
+      "loaded_parent_HWM_kB": 4873692,
+      "mapped_parent_HWM_kB": 836032,
+      "mapped_parent_RSS_kB": 835280
+    },
+    {
+      "label": "status-after-2-legacy",
+      "kind": "agent:status",
+      "loaded_s": 4.224,
+      "mapped_s": 6.527,
+      "ratio": 1.545,
+      "loaded_parent_HWM_kB": 4873692,
+      "mapped_parent_HWM_kB": 836032,
+      "mapped_parent_RSS_kB": 835420
+    },
+    {
+      "label": "status-after-2-compact",
+      "kind": "agent:status",
+      "loaded_s": 3.972,
+      "mapped_s": 0.566,
+      "ratio": 0.142,
+      "loaded_parent_HWM_kB": 4873692,
+      "mapped_parent_HWM_kB": 836032,
+      "mapped_parent_RSS_kB": 789228
+    },
+    {
+      "label": "workspace-after",
+      "kind": "agent:wsNew",
+      "loaded_s": 5.578,
+      "mapped_s": 2.769,
+      "ratio": 0.496,
+      "loaded_parent_HWM_kB": 4873692,
+      "mapped_parent_HWM_kB": 853684,
+      "mapped_parent_RSS_kB": 853684
+    },
+    {
+      "label": "workspace-after-legacy",
+      "kind": "agent:wsNew",
+      "loaded_s": 4.824,
+      "mapped_s": 2.769,
+      "ratio": 0.574,
+      "loaded_parent_HWM_kB": 4873692,
+      "mapped_parent_HWM_kB": 884008,
+      "mapped_parent_RSS_kB": 853684
+    },
+    {
+      "label": "refresh-local",
+      "kind": "agent:refresh",
+      "loaded_s": 21.661,
+      "mapped_s": 60.05,
+      "ratio": 2.772,
+      "loaded_parent_HWM_kB": 4873692,
+      "mapped_parent_HWM_kB": 884008,
+      "mapped_parent_RSS_kB": 824592
+    },
+    {
+      "label": "conflicts-clean",
+      "kind": "agent:conflicts",
+      "loaded_s": 13.542,
+      "mapped_s": 17.152,
+      "ratio": 1.267,
+      "loaded_parent_HWM_kB": 4873692,
+      "mapped_parent_HWM_kB": 884008,
+      "mapped_parent_RSS_kB": 681200
+    },
+    {
+      "label": "obligations",
+      "kind": "agent:obligations",
+      "loaded_s": 8.283,
+      "mapped_s": 0.715,
+      "ratio": 0.086,
+      "loaded_parent_HWM_kB": 4873692,
+      "mapped_parent_HWM_kB": 884008,
+      "mapped_parent_RSS_kB": 658608
+    },
+    {
+      "label": "claim-unknown",
+      "kind": "agent:claim",
+      "loaded_s": 3.822,
+      "mapped_s": 0.716,
+      "ratio": 0.187,
+      "loaded_parent_HWM_kB": 4873692,
+      "mapped_parent_HWM_kB": 884008,
+      "mapped_parent_RSS_kB": 658736
+    },
+    {
+      "label": "release-unknown",
+      "kind": "agent:release",
+      "loaded_s": 1.567,
+      "mapped_s": 0.766,
+      "ratio": 0.489,
+      "loaded_parent_HWM_kB": 4873692,
+      "mapped_parent_HWM_kB": 884008,
+      "mapped_parent_RSS_kB": 658148
+    },
+    {
+      "label": "search-blame",
+      "kind": "search",
+      "loaded_s": 5.827,
+      "mapped_s": 2.268,
+      "ratio": 0.389,
+      "loaded_parent_HWM_kB": 5791164,
+      "mapped_parent_HWM_kB": 884008,
+      "mapped_parent_RSS_kB": 658404
+    },
+    {
+      "label": "forge-changes",
+      "kind": "forge:changes",
+      "loaded_s": 0.588,
+      "mapped_s": 2.126,
+      "ratio": 3.616,
+      "loaded_parent_HWM_kB": 5791164,
+      "mapped_parent_HWM_kB": 884008,
+      "mapped_parent_RSS_kB": 664260
+    },
+    {
+      "label": "forge-files",
+      "kind": "forge:files",
+      "loaded_s": 1.858,
+      "mapped_s": 0.566,
+      "ratio": 0.305,
+      "loaded_parent_HWM_kB": 5791164,
+      "mapped_parent_HWM_kB": 884008,
+      "mapped_parent_RSS_kB": 664976
+    },
+    {
+      "label": "forge-conflicts",
+      "kind": "forge:conflicts",
+      "loaded_s": 0.001,
+      "mapped_s": 2.169,
+      "ratio": 2169.0,
+      "loaded_parent_HWM_kB": 5791164,
+      "mapped_parent_HWM_kB": 884008,
+      "mapped_parent_RSS_kB": 664976
+    },
+    {
+      "label": "forge-blame",
+      "kind": "forge:blame",
+      "loaded_s": 0.434,
+      "mapped_s": 6.129,
+      "ratio": 14.122,
+      "loaded_parent_HWM_kB": 5791164,
+      "mapped_parent_HWM_kB": 884008,
+      "mapped_parent_RSS_kB": 661200
+    },
+    {
+      "label": "forge-bundle",
+      "kind": "forge:bundle",
+      "loaded_s": 7.554,
+      "mapped_s": 14.123,
+      "ratio": 1.87,
+      "loaded_parent_HWM_kB": 5791164,
+      "mapped_parent_HWM_kB": 884008,
+      "mapped_parent_RSS_kB": 757020
+    },
+    {
+      "label": "forge-tree",
+      "kind": "forge:tree",
+      "loaded_s": 0.003,
+      "mapped_s": 0.555,
+      "ratio": 185.0,
+      "loaded_parent_HWM_kB": 5791164,
+      "mapped_parent_HWM_kB": 884008,
+      "mapped_parent_RSS_kB": 757148
+    },
+    {
+      "label": "forge-history",
+      "kind": "forge:history",
+      "loaded_s": 0.011,
+      "mapped_s": 2.394,
+      "ratio": 217.636,
+      "loaded_parent_HWM_kB": 5791164,
+      "mapped_parent_HWM_kB": 884008,
+      "mapped_parent_RSS_kB": 757276
+    },
+    {
+      "label": "forge-change",
+      "kind": "forge:change",
+      "loaded_s": 0.015,
+      "mapped_s": 0.492,
+      "ratio": 32.8,
+      "loaded_parent_HWM_kB": 5791164,
+      "mapped_parent_HWM_kB": 884008,
+      "mapped_parent_RSS_kB": 757276
+    },
+    {
+      "label": "forge-search",
+      "kind": "forge:search",
+      "loaded_s": 0.723,
+      "mapped_s": 28.115,
+      "ratio": 38.887,
+      "loaded_parent_HWM_kB": 5791164,
+      "mapped_parent_HWM_kB": 884008,
+      "mapped_parent_RSS_kB": 662992
+    },
+    {
+      "label": "forge-histories",
+      "kind": "forge:histories",
+      "loaded_s": 0.465,
+      "mapped_s": 2.812,
+      "ratio": 6.047,
+      "loaded_parent_HWM_kB": 5791164,
+      "mapped_parent_HWM_kB": 884008,
+      "mapped_parent_RSS_kB": 661752
+    },
+    {
+      "label": "forge-raw",
+      "kind": "forge:raw",
+      "loaded_s": 0.004,
+      "mapped_s": 0.536,
+      "ratio": 134.0,
+      "loaded_parent_HWM_kB": 5791164,
+      "mapped_parent_HWM_kB": 884008,
+      "mapped_parent_RSS_kB": 662068
+    },
+    {
+      "label": "forge-raws",
+      "kind": "forge:raws",
+      "loaded_s": 4.062,
+      "mapped_s": 4.053,
+      "ratio": 0.998,
+      "loaded_parent_HWM_kB": 5791164,
+      "mapped_parent_HWM_kB": 884008,
+      "mapped_parent_RSS_kB": 763692
+    },
+    {
+      "label": "cli-log",
+      "kind": "http:cli-log",
+      "loaded_s": 0.065,
+      "mapped_s": 0.032,
+      "ratio": 0.492,
+      "loaded_parent_HWM_kB": 5791164,
+      "mapped_parent_HWM_kB": 884008,
+      "mapped_parent_RSS_kB": 763820
+    },
+    {
+      "label": "cli-show-change",
+      "kind": "http:cli-show-change",
+      "loaded_s": 0.064,
+      "mapped_s": 0.515,
+      "ratio": 8.047,
+      "loaded_parent_HWM_kB": 5791164,
+      "mapped_parent_HWM_kB": 884008,
+      "mapped_parent_RSS_kB": 764472
+    },
+    {
+      "label": "cli-show-file",
+      "kind": "http:cli-show-file",
+      "loaded_s": 0.032,
+      "mapped_s": 0.565,
+      "ratio": 17.656,
+      "loaded_parent_HWM_kB": 5791164,
+      "mapped_parent_HWM_kB": 884008,
+      "mapped_parent_RSS_kB": 764472
+    },
+    {
+      "label": "workspace-left",
+      "kind": "agent:wsNew",
+      "loaded_s": 5.476,
+      "mapped_s": 2.97,
+      "ratio": 0.542,
+      "loaded_parent_HWM_kB": 5791164,
+      "mapped_parent_HWM_kB": 884008,
+      "mapped_parent_RSS_kB": 771692
+    },
+    {
+      "label": "workspace-right",
+      "kind": "agent:wsNew",
+      "loaded_s": 5.481,
+      "mapped_s": 2.819,
+      "ratio": 0.514,
+      "loaded_parent_HWM_kB": 5791164,
+      "mapped_parent_HWM_kB": 884008,
+      "mapped_parent_RSS_kB": 771748
+    },
+    {
+      "label": "land-left",
+      "kind": "agent:land",
+      "loaded_s": 8.282,
+      "mapped_s": 7.43,
+      "ratio": 0.897,
+      "loaded_parent_HWM_kB": 5791164,
+      "mapped_parent_HWM_kB": 884008,
+      "mapped_parent_RSS_kB": 846212
+    },
+    {
+      "label": "land-right-conflict",
+      "kind": "agent:land",
+      "loaded_s": 21.21,
+      "mapped_s": 49.524,
+      "ratio": 2.335,
+      "loaded_parent_HWM_kB": 5791164,
+      "mapped_parent_HWM_kB": 884008,
+      "mapped_parent_RSS_kB": 857028
+    },
+    {
+      "label": "conflicts-open",
+      "kind": "agent:conflicts",
+      "loaded_s": 15.144,
+      "mapped_s": 25.22,
+      "ratio": 1.665,
+      "loaded_parent_HWM_kB": 5791164,
+      "mapped_parent_HWM_kB": 884008,
+      "mapped_parent_RSS_kB": 781008
+    },
+    {
+      "label": "workspace-untouched",
+      "kind": "agent:wsNew",
+      "loaded_s": 32.301,
+      "mapped_s": 69.642,
+      "ratio": 2.156,
+      "loaded_parent_HWM_kB": 6409572,
+      "mapped_parent_HWM_kB": 891716,
+      "mapped_parent_RSS_kB": 888392
+    },
+    {
+      "label": "land-untouched",
+      "kind": "agent:land",
+      "loaded_s": 26.885,
+      "mapped_s": 33.694,
+      "ratio": 1.253,
+      "loaded_parent_HWM_kB": 6409572,
+      "mapped_parent_HWM_kB": 909352,
+      "mapped_parent_RSS_kB": 907096
+    },
+    {
+      "label": "workspace-fix",
+      "kind": "agent:wsNew",
+      "loaded_s": 11.337,
+      "mapped_s": 8.833,
+      "ratio": 0.779,
+      "loaded_parent_HWM_kB": 6409572,
+      "mapped_parent_HWM_kB": 939564,
+      "mapped_parent_RSS_kB": 933784
+    },
+    {
+      "label": "resolve",
+      "kind": "agent:resolve",
+      "loaded_s": 30.735,
+      "mapped_s": 99.357,
+      "ratio": 3.233,
+      "loaded_parent_HWM_kB": 6409572,
+      "mapped_parent_HWM_kB": 969344,
+      "mapped_parent_RSS_kB": 968496
+    },
+    {
+      "label": "conflicts-resolved",
+      "kind": "agent:conflicts",
+      "loaded_s": 13.447,
+      "mapped_s": 24.274,
+      "ratio": 1.805,
+      "loaded_parent_HWM_kB": 6409572,
+      "mapped_parent_HWM_kB": 969344,
+      "mapped_parent_RSS_kB": 897856
+    },
+    {
+      "label": "workspace-rm",
+      "kind": "agent:wsRm",
+      "loaded_s": 5.276,
+      "mapped_s": 7.681,
+      "ratio": 1.456,
+      "loaded_parent_HWM_kB": 6409572,
+      "mapped_parent_HWM_kB": 1003892,
+      "mapped_parent_RSS_kB": 1002688
+    },
+    {
+      "label": "pull-full",
+      "kind": "pull",
+      "loaded_s": 3.419,
+      "mapped_s": 1.223,
+      "ratio": 0.358,
+      "loaded_parent_HWM_kB": 6409572,
+      "mapped_parent_HWM_kB": 1447352,
+      "mapped_parent_RSS_kB": 1252552
+    },
+    {
+      "label": "headck",
+      "kind": "http:headck",
+      "loaded_s": 2.441,
+      "mapped_s": 11.086,
+      "ratio": 4.542,
+      "loaded_parent_HWM_kB": 6409572,
+      "mapped_parent_HWM_kB": 1447352,
+      "mapped_parent_RSS_kB": 1161680
+    },
+    {
+      "label": "headck-stream",
+      "kind": "http:headck-stream",
+      "loaded_s": 0.217,
+      "mapped_s": 6.933,
+      "ratio": 31.949,
+      "loaded_parent_HWM_kB": 6409572,
+      "mapped_parent_HWM_kB": 1447352,
+      "mapped_parent_RSS_kB": 924300
+    },
+    {
+      "label": "histories-path",
+      "kind": "http:histories-path",
+      "loaded_s": 1.161,
+      "mapped_s": 2.402,
+      "ratio": 2.069,
+      "loaded_parent_HWM_kB": 6409572,
+      "mapped_parent_HWM_kB": 1447352,
+      "mapped_parent_RSS_kB": 921440
+    },
+    {
+      "label": "file-at",
+      "kind": "http:file-at",
+      "loaded_s": 1.812,
+      "mapped_s": 1.815,
+      "ratio": 1.002,
+      "loaded_parent_HWM_kB": 6409572,
+      "mapped_parent_HWM_kB": 1447352,
+      "mapped_parent_RSS_kB": 876508
+    },
+    {
+      "label": "unknown-route",
+      "kind": "http:refusal",
+      "loaded_s": 0.001,
+      "mapped_s": 0.001,
+      "ratio": 1.0,
+      "loaded_parent_HWM_kB": 6409572,
+      "mapped_parent_HWM_kB": 1447352,
+      "mapped_parent_RSS_kB": 876432
+    }
+  ],
+  "next_causes": [
+    "workspace-rm preflight compact status on an old base: parent810MB->979MB while reconstructing historical basis; move exact fallback producer to boundedchild",
+    "pull-full278MB wire reply passes through planChildRaw parent buffers (pipe malloc plusByteArray copy); stream mapped object ranges instead, prove samefullwire bytes"
+  ],
+  "timing_note": "Quiet samebinary pair,6threads,pool1,originalcaps, current+legacy clients. U33.694 vs26.885=1.253; previous mappedU33.882 (unchanged); full600.756 vs405.367. No claim every row is<=1.2x."
+}

@@ -2676,6 +2676,7 @@ theorem slice_chunks_original_canonical_witness_loaded (retained owned : BitVec 
 
 
 REPORTS += ['text_placement', 'text_code', 'text_loads', 'text_instruction_table_loaded', 'text_bit_effect_loaded', 'text_packed_raw_loaded', 'text_latin_ascii_loaded', 'text_latin_extended_loaded', 'text_latin_byte_loaded', 'text_latin_byte_complete_loaded', 'text_latin_byte_safe_loaded', 'text_latin_byte_witness_loaded', 'text_helper_symbols']
+REPORTS += ['text_latin_flush_complete_loaded', 'text_latin_flush_safe_loaded', 'text_latin_flush_witness_loaded']
 
 
 def text_certificate_lines(hints):
@@ -2973,6 +2974,61 @@ theorem text_latin_byte_witness_loaded (owned : BitVec 64 → Prop) (data : Mach
   exact text_latin_byte_witness owned data (Int64.ofNat (bias+@TEXT_ADDRESS@)) length pending byte initial
     oldFirst oldSecond oldCount code codeOwned sourceOwned firstSeparate secondSeparate countSeparate room
     indexRegister countRegister bufferRegister readable firstSlot secondSlot countSlot size pendingAt
+
+theorem text_latin_flush_complete_loaded (caller : MachineData) (bias : Nat)
+    (initial : OutputWorld) (payload : ByteArray)
+    (text : TextLoaded image @TEXT_SEGMENT@ bias caller.dmem)
+    (payloadRead : BytesAt caller.dmem
+      (Int64.ofNat (bias+@TEXT_ADDRESS@)+2118240).toBitVec payload.toList)
+    (bound : payload.size≤65536)
+    (admission : ∀ current : MachineData, ∀ output : OutputWorld, ∀ offset : Nat, offset∈[339,376] →
+      ∃ input : Input OutputWorld,
+        input.state=⟨current,Int64.ofNat (bias+@TEXT_ADDRESS@)+Int64.ofNat offset⟩ ∧
+        input.pending=output ∧ Admitted input)
+    (positive : 0<payload.size) (count : caller.regs.rdx.toNat=payload.size)
+    (descriptor : caller.regs.rdi=1) :
+    Eventually textMachine (TextLatinFlushResult caller (Int64.ofNat (bias+@TEXT_ADDRESS@)) initial payload)
+      ⟨⟨caller,Int64.ofNat (bias+@TEXT_ADDRESS@)+320⟩,⟨initial,none⟩⟩ := by
+  have loaded := symbol_prefix_loaded image @TEXT_INDEXES@
+    @TEXT_PLACEMENT@ bias 447
+    caller.dmem text_placement text (by decide)
+  have code : BytesAt caller.dmem (Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec readerPutTextBytes := by
+    simpa only [Int64.toBitVec_ofNat',text_code] using loaded
+  exact text_latin_flush_complete_world caller initial payload (Int64.ofNat (bias+@TEXT_ADDRESS@))
+    ⟨code,payloadRead,bound,admission⟩ positive count descriptor
+
+theorem text_latin_flush_safe_loaded (caller : MachineData) (bias : Nat)
+    (initial : OutputWorld) (payload : ByteArray)
+    (text : TextLoaded image @TEXT_SEGMENT@ bias caller.dmem)
+    (payloadRead : BytesAt caller.dmem
+      (Int64.ofNat (bias+@TEXT_ADDRESS@)+2118240).toBitVec payload.toList)
+    (bound : payload.size≤65536)
+    (admission : ∀ current : MachineData, ∀ output : OutputWorld, ∀ offset : Nat, offset∈[339,376] →
+      ∃ input : Input OutputWorld,
+        input.state=⟨current,Int64.ofNat (bias+@TEXT_ADDRESS@)+Int64.ofNat offset⟩ ∧
+        input.pending=output ∧ Admitted input)
+    (positive : 0<payload.size) (count : caller.regs.rdx.toNat=payload.size)
+    (descriptor : caller.regs.rdi=1) :
+    ∀ steps, safePrefix textMachine (TextLatinFlushResult caller (Int64.ofNat (bias+@TEXT_ADDRESS@)) initial payload)
+      steps ⟨⟨caller,Int64.ofNat (bias+@TEXT_ADDRESS@)+320⟩,⟨initial,none⟩⟩ :=
+  eventually_safe_prefixes (text_latin_flush_complete_loaded caller bias initial payload text payloadRead bound admission positive count descriptor)
+
+theorem text_latin_flush_witness_loaded (caller : MachineData) (bias : Nat)
+    (initial : OutputWorld) (payload : ByteArray)
+    (text : TextLoaded image @TEXT_SEGMENT@ bias caller.dmem)
+    (payloadRead : BytesAt caller.dmem
+      (Int64.ofNat (bias+@TEXT_ADDRESS@)+2118240).toBitVec payload.toList)
+    (bound : payload.size≤65536)
+    (admission : ∀ current : MachineData, ∀ output : OutputWorld, ∀ offset : Nat, offset∈[339,376] →
+      ∃ input : Input OutputWorld,
+        input.state=⟨current,Int64.ofNat (bias+@TEXT_ADDRESS@)+Int64.ofNat offset⟩ ∧
+        input.pending=output ∧ Admitted input)
+    (positive : 0<payload.size) (count : caller.regs.rdx.toNat=payload.size)
+    (descriptor : caller.regs.rdi=1) :
+    ∃ final : WorldState ProcessWorld,
+      TextLatinFlushResult caller (Int64.ofNat (bias+@TEXT_ADDRESS@)) initial payload final :=
+  text_eventually_witness _ _ (text_latin_flush_complete_loaded caller bias initial payload text payloadRead bound admission positive count descriptor)
+
 
 """
     for placeholder, value in replacements.items():

@@ -1,0 +1,400 @@
+{
+  "measured_at_utc": "2026-12-15T12:46:07.822506+00:00",
+  "host": "aws-dev",
+  "source_base": 1504,
+  "caddy_install_deploy": 1491,
+  "mbp_measured": true,
+  "fixture_changes": 123,
+  "fixture_files": 1295,
+  "method": "same native client; six alternating public-read samples plain/gzip/gzip/plain/plain/gzip; plain removes only curl --compressed in the diagnostic wrapper; neutral private cwd; every canonical objects/log SHA256 checked",
+  "client_sha256": "56f69ad5385405922e27cf212d556608c5ceae44e77e90acf62604f1ab029cfc",
+  "samples": [
+    {
+      "url": "https://mochi.kirancodes.me/cove",
+      "platform": "linux",
+      "compression_disabled_by_probe": true,
+      "client_sha256": "56f69ad5385405922e27cf212d556608c5ceae44e77e90acf62604f1ab029cfc",
+      "wall_s": 4.793301030062139,
+      "user_s": 1.198626,
+      "system_s": 0.278122,
+      "client_peak_mib": 369.54296875,
+      "exit": 0,
+      "request_count": 1,
+      "connection_count": 1,
+      "wire_s": 3.484177,
+      "non_curl_wall_s": 1.3091240300621392,
+      "requests": [
+        {
+          "size_download": 47937789,
+          "size_upload": 37,
+          "time_namelookup": 0.003232,
+          "time_connect": 0.139731,
+          "time_appconnect": 0.280151,
+          "time_starttransfer": 0.425604,
+          "time_total": 3.484177,
+          "speed_download": 13758712,
+          "num_connects": 1,
+          "num_redirects": 0,
+          "http_version": "2",
+          "http_code": 200,
+          "requested_compression": false
+        }
+      ],
+      "wire": {
+        "size_download": 47937789,
+        "size_upload": 37,
+        "time_namelookup": 0.003232,
+        "time_connect": 0.139731,
+        "time_appconnect": 0.280151,
+        "time_starttransfer": 0.425604,
+        "time_total": 3.484177,
+        "speed_download": 13758712,
+        "num_connects": 1,
+        "num_redirects": 0,
+        "http_version": "2",
+        "http_code": 200,
+        "requested_compression": false
+      },
+      "canonical_sha256": {
+        "objects": "2424e85e1de0c50a8f371c7197bf6af809059f061381d3b3df6e12ee7c242e58",
+        "log": "45087faf061d9e8fb72effe4412c861d7aba35481ad13e32049cedf0049fedc5"
+      },
+      "arm": "plain"
+    },
+    {
+      "url": "https://mochi.kirancodes.me/cove",
+      "platform": "linux",
+      "compression_disabled_by_probe": false,
+      "client_sha256": "56f69ad5385405922e27cf212d556608c5ceae44e77e90acf62604f1ab029cfc",
+      "wall_s": 3.0424371669068933,
+      "user_s": 1.291835,
+      "system_s": 0.165381,
+      "client_peak_mib": 373.640625,
+      "exit": 0,
+      "request_count": 1,
+      "connection_count": 1,
+      "wire_s": 1.836303,
+      "non_curl_wall_s": 1.2061341669068932,
+      "requests": [
+        {
+          "size_download": 18449494,
+          "size_upload": 37,
+          "time_namelookup": 0.000837,
+          "time_connect": 0.112875,
+          "time_appconnect": 0.22863,
+          "time_starttransfer": 0.351284,
+          "time_total": 1.836303,
+          "speed_download": 10047085,
+          "num_connects": 1,
+          "num_redirects": 0,
+          "http_version": "2",
+          "http_code": 200,
+          "requested_compression": true
+        }
+      ],
+      "wire": {
+        "size_download": 18449494,
+        "size_upload": 37,
+        "time_namelookup": 0.000837,
+        "time_connect": 0.112875,
+        "time_appconnect": 0.22863,
+        "time_starttransfer": 0.351284,
+        "time_total": 1.836303,
+        "speed_download": 10047085,
+        "num_connects": 1,
+        "num_redirects": 0,
+        "http_version": "2",
+        "http_code": 200,
+        "requested_compression": true
+      },
+      "canonical_sha256": {
+        "objects": "2424e85e1de0c50a8f371c7197bf6af809059f061381d3b3df6e12ee7c242e58",
+        "log": "45087faf061d9e8fb72effe4412c861d7aba35481ad13e32049cedf0049fedc5"
+      },
+      "arm": "gzip"
+    },
+    {
+      "url": "https://mochi.kirancodes.me/cove",
+      "platform": "linux",
+      "compression_disabled_by_probe": false,
+      "client_sha256": "56f69ad5385405922e27cf212d556608c5ceae44e77e90acf62604f1ab029cfc",
+      "wall_s": 3.250414239242673,
+      "user_s": 1.286621,
+      "system_s": 0.298132,
+      "client_peak_mib": 373.3671875,
+      "exit": 0,
+      "request_count": 1,
+      "connection_count": 1,
+      "wire_s": 1.86004,
+      "non_curl_wall_s": 1.390374239242673,
+      "requests": [
+        {
+          "size_download": 18449494,
+          "size_upload": 37,
+          "time_namelookup": 0.000744,
+          "time_connect": 0.114134,
+          "time_appconnect": 0.231227,
+          "time_starttransfer": 0.351788,
+          "time_total": 1.86004,
+          "speed_download": 9918869,
+          "num_connects": 1,
+          "num_redirects": 0,
+          "http_version": "2",
+          "http_code": 200,
+          "requested_compression": true
+        }
+      ],
+      "wire": {
+        "size_download": 18449494,
+        "size_upload": 37,
+        "time_namelookup": 0.000744,
+        "time_connect": 0.114134,
+        "time_appconnect": 0.231227,
+        "time_starttransfer": 0.351788,
+        "time_total": 1.86004,
+        "speed_download": 9918869,
+        "num_connects": 1,
+        "num_redirects": 0,
+        "http_version": "2",
+        "http_code": 200,
+        "requested_compression": true
+      },
+      "canonical_sha256": {
+        "objects": "2424e85e1de0c50a8f371c7197bf6af809059f061381d3b3df6e12ee7c242e58",
+        "log": "45087faf061d9e8fb72effe4412c861d7aba35481ad13e32049cedf0049fedc5"
+      },
+      "arm": "gzip"
+    },
+    {
+      "url": "https://mochi.kirancodes.me/cove",
+      "platform": "linux",
+      "compression_disabled_by_probe": true,
+      "client_sha256": "56f69ad5385405922e27cf212d556608c5ceae44e77e90acf62604f1ab029cfc",
+      "wall_s": 4.079292045906186,
+      "user_s": 1.160028,
+      "system_s": 0.167744,
+      "client_peak_mib": 373.80859375,
+      "exit": 0,
+      "request_count": 1,
+      "connection_count": 1,
+      "wire_s": 2.88901,
+      "non_curl_wall_s": 1.1902820459061862,
+      "requests": [
+        {
+          "size_download": 47937789,
+          "size_upload": 37,
+          "time_namelookup": 0.007594,
+          "time_connect": 0.11978,
+          "time_appconnect": 0.235671,
+          "time_starttransfer": 0.354186,
+          "time_total": 2.88901,
+          "speed_download": 16593154,
+          "num_connects": 1,
+          "num_redirects": 0,
+          "http_version": "2",
+          "http_code": 200,
+          "requested_compression": false
+        }
+      ],
+      "wire": {
+        "size_download": 47937789,
+        "size_upload": 37,
+        "time_namelookup": 0.007594,
+        "time_connect": 0.11978,
+        "time_appconnect": 0.235671,
+        "time_starttransfer": 0.354186,
+        "time_total": 2.88901,
+        "speed_download": 16593154,
+        "num_connects": 1,
+        "num_redirects": 0,
+        "http_version": "2",
+        "http_code": 200,
+        "requested_compression": false
+      },
+      "canonical_sha256": {
+        "objects": "2424e85e1de0c50a8f371c7197bf6af809059f061381d3b3df6e12ee7c242e58",
+        "log": "45087faf061d9e8fb72effe4412c861d7aba35481ad13e32049cedf0049fedc5"
+      },
+      "arm": "plain"
+    },
+    {
+      "url": "https://mochi.kirancodes.me/cove",
+      "platform": "linux",
+      "compression_disabled_by_probe": true,
+      "client_sha256": "56f69ad5385405922e27cf212d556608c5ceae44e77e90acf62604f1ab029cfc",
+      "wall_s": 4.0915308045223355,
+      "user_s": 1.182472,
+      "system_s": 0.167932,
+      "client_peak_mib": 373.73046875,
+      "exit": 0,
+      "request_count": 1,
+      "connection_count": 1,
+      "wire_s": 2.874451,
+      "non_curl_wall_s": 1.2170798045223354,
+      "requests": [
+        {
+          "size_download": 47937789,
+          "size_upload": 37,
+          "time_namelookup": 0.000808,
+          "time_connect": 0.112599,
+          "time_appconnect": 0.228188,
+          "time_starttransfer": 0.348867,
+          "time_total": 2.874451,
+          "speed_download": 16677198,
+          "num_connects": 1,
+          "num_redirects": 0,
+          "http_version": "2",
+          "http_code": 200,
+          "requested_compression": false
+        }
+      ],
+      "wire": {
+        "size_download": 47937789,
+        "size_upload": 37,
+        "time_namelookup": 0.000808,
+        "time_connect": 0.112599,
+        "time_appconnect": 0.228188,
+        "time_starttransfer": 0.348867,
+        "time_total": 2.874451,
+        "speed_download": 16677198,
+        "num_connects": 1,
+        "num_redirects": 0,
+        "http_version": "2",
+        "http_code": 200,
+        "requested_compression": false
+      },
+      "canonical_sha256": {
+        "objects": "2424e85e1de0c50a8f371c7197bf6af809059f061381d3b3df6e12ee7c242e58",
+        "log": "45087faf061d9e8fb72effe4412c861d7aba35481ad13e32049cedf0049fedc5"
+      },
+      "arm": "plain"
+    },
+    {
+      "url": "https://mochi.kirancodes.me/cove",
+      "platform": "linux",
+      "compression_disabled_by_probe": false,
+      "client_sha256": "56f69ad5385405922e27cf212d556608c5ceae44e77e90acf62604f1ab029cfc",
+      "wall_s": 3.062302902340889,
+      "user_s": 1.279296,
+      "system_s": 0.133774,
+      "client_peak_mib": 373.42578125,
+      "exit": 0,
+      "request_count": 1,
+      "connection_count": 1,
+      "wire_s": 1.837762,
+      "non_curl_wall_s": 1.224540902340889,
+      "requests": [
+        {
+          "size_download": 18449494,
+          "size_upload": 37,
+          "time_namelookup": 0.000987,
+          "time_connect": 0.112759,
+          "time_appconnect": 0.228257,
+          "time_starttransfer": 0.347653,
+          "time_total": 1.837762,
+          "speed_download": 10039109,
+          "num_connects": 1,
+          "num_redirects": 0,
+          "http_version": "2",
+          "http_code": 200,
+          "requested_compression": true
+        }
+      ],
+      "wire": {
+        "size_download": 18449494,
+        "size_upload": 37,
+        "time_namelookup": 0.000987,
+        "time_connect": 0.112759,
+        "time_appconnect": 0.228257,
+        "time_starttransfer": 0.347653,
+        "time_total": 1.837762,
+        "speed_download": 10039109,
+        "num_connects": 1,
+        "num_redirects": 0,
+        "http_version": "2",
+        "http_code": 200,
+        "requested_compression": true
+      },
+      "canonical_sha256": {
+        "objects": "2424e85e1de0c50a8f371c7197bf6af809059f061381d3b3df6e12ee7c242e58",
+        "log": "45087faf061d9e8fb72effe4412c861d7aba35481ad13e32049cedf0049fedc5"
+      },
+      "arm": "gzip"
+    }
+  ],
+  "summary": {
+    "plain": {
+      "wall_s": 4.0915308045223355,
+      "wire_s": 2.88901,
+      "non_curl_wall_s": 1.2170798045223354,
+      "user_s": 1.182472,
+      "system_s": 0.167932,
+      "client_peak_mib": 373.73046875,
+      "wire_medians": {
+        "time_namelookup": 0.003232,
+        "time_connect": 0.11978,
+        "time_appconnect": 0.235671,
+        "time_starttransfer": 0.354186,
+        "time_total": 2.88901,
+        "size_download": 47937789
+      },
+      "phase_medians": {
+        "dns_s": 0.003232,
+        "tcp_s": 0.112186,
+        "tls_s": 0.115891,
+        "tls_to_first_byte_s": 0.12067899999999998,
+        "transfer_after_first_byte_s": 2.534824,
+        "outside_curl_s": 1.2170798045223354
+      }
+    },
+    "gzip": {
+      "wall_s": 3.062302902340889,
+      "wire_s": 1.837762,
+      "non_curl_wall_s": 1.224540902340889,
+      "user_s": 1.286621,
+      "system_s": 0.165381,
+      "client_peak_mib": 373.42578125,
+      "wire_medians": {
+        "time_namelookup": 0.000837,
+        "time_connect": 0.112875,
+        "time_appconnect": 0.22863,
+        "time_starttransfer": 0.351284,
+        "time_total": 1.837762,
+        "size_download": 18449494
+      },
+      "phase_medians": {
+        "dns_s": 0.000837,
+        "tcp_s": 0.112038,
+        "tls_s": 0.115755,
+        "tls_to_first_byte_s": 0.120561,
+        "transfer_after_first_byte_s": 1.490109,
+        "outside_curl_s": 1.224540902340889
+      }
+    }
+  },
+  "exact_byte_comparison": {
+    "canonical_files_compared": 12,
+    "mismatches": 0
+  },
+  "mbp_measurement_source": "lead supplied in conversation, 2026-12-15; no client-side phase log supplied or found in available local artifacts",
+  "mbp": {
+    "client_build": 1491,
+    "compression_live": true,
+    "clone_wall_samples_s": [
+      6.35,
+      6.37
+    ],
+    "clone_wall_median_s": 6.36,
+    "before_compression_wall_s_approx": 14,
+    "improvement_percent_approx": 54.57142857142857,
+    "clone_client_phases": null,
+    "clone_request_count": null,
+    "clone_wire_bytes": null,
+    "client_peak_memory": null,
+    "forge_page_ttfb_s": 0.38,
+    "forge_page_ttfb_is_clone_api_ttfb": false,
+    "residual_vs_aws_dev_median_s": 3.2976970976591113,
+    "residual_attribution": "unmeasured; no breakdown into download/decode/write/checks and no measured evidence of repeated Mac requests",
+    "scope_decision": "Close Cove per lead conditional instruction; retain diagnostics for future client phase evidence, no further transport change."
+  }
+}

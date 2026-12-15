@@ -7,8 +7,9 @@
 # landing, after other agents landed meanwhile, for `resolve`, for a head
 # workspace after main moved, for a landing P4 rewrote (D17), and remotely
 # through mochid.
-# Usage: tools/remote/retry_test.sh   (after `lake build mochi mochid`)
+# Usage: tools/remote/retry_test.sh   (after `lake build mochi mochid`; needs python3)
 set -e
+command -v python3 >/dev/null 2>&1 || { echo "FAIL: python3 is not on PATH, and this suite needs it (see C27-R-daemon-crash-flake); a suite that cannot run has NOT passed" >&2; exit 1; }
 R=$(cd "$(dirname "$0")/../.." && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi
 T=$(mktemp -d); cd "$T"
 PID=; trap '[ -n "$PID" ] && kill $PID; rm -rf "$T"' EXIT

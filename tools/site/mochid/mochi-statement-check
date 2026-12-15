@@ -17,6 +17,18 @@ WWW=${MOCHI_WWW:-/var/www/mochi}
 W=${MOCHI_STATEMENTS_DIR:-/var/lib/mochi/statements}
 LF=${MOCHI_LEANFACTS:-$BIN/leanfacts}
 LEAN=${MOCHI_LEAN:-/opt/mochi-lean}
+# Bound the build. `lake build $mods` names every module of spec/Mochi as a root,
+# and Lake runs as many `lean` processes at once as LEAN_NUM_THREADS, which
+# defaults to the core count: on the box that is 32 of them against a 24 GB
+# MemoryMax, which OOM-killed the unit after 2 min 23 s (24 GB plus 2.3 GB swap).
+# mochi-build-cache-fill does not hit it because it pulls the artefacts with
+# `build-cache get` first and has almost nothing left to compile; this one has no
+# cache step, so after any gap it is a full build.
+#
+# Lake 5.0.0 has no --jobs: `lake build -j N` is "unknown short option '-j'".
+# LEAN_NUM_THREADS is the knob, and it really does bound the job pool -- measured,
+# LEAN_NUM_THREADS=2 on a 12-core machine runs exactly 2 `lean` processes.
+THREADS=${MOCHI_LEAN_THREADS:-4}
 mkdir -p "$W" "$WWW/statements"
 exec 9>>"$W/lock"; flock 9
 stamp() { stat -c '%s %Y' "$STORE/.mochi/log"; }
@@ -27,7 +39,7 @@ while :; do
   if headws "$S" "$n" >/dev/null 2>&1; then
     at=$(cat "$S/ws/$n/.mochi/base")
     tc=$(sed 's#/#--#; s#:#---#' "$S/ws/$n/spec/lean-toolchain")
-    export PATH="$LEAN/$tc/bin:/usr/bin:/bin" HOME="$W"
+    export PATH="$LEAN/$tc/bin:/usr/bin:/bin" HOME="$W" LEAN_NUM_THREADS="$THREADS"
     mkdir -p "$W/build"
     rsync -a --delete --exclude .lake "$S/ws/$n/spec/" "$W/build/"
     t0=$(date +%s)

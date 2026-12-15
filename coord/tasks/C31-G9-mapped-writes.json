@@ -1,0 +1,18 @@
+[
+ {
+  "group": "C31",
+  "id": "C31-G9-mapped-writes",
+  "owner": "codex-s4p5",
+  "state": "active",
+  "title": "Cut mapped land and workspace-new planning reads on frozen production1421",
+  "crit": true,
+  "ord": 2270,
+  "dep": [
+   "C27-S4-P0-prod-clone-matrix"
+  ],
+  "detail": "Lead assigned2026-12-15 after matrix1489. Fresh own workspace mapped-write-p5 at1504. P5 takes profiling and equality-proved read reductions for mapped land and workspace-new on the exact frozen1421 production fixture. Target within1.2x loaded, existing memory/time caps and unchanged statements/specs. First attribute plan CPU to mapped read terms; do not confuse publication/transport/compact-status with planning. Record native replies/store equality, wall and peak by request, interleaved serial pairs under both fleet measurement locks.",
+  "split_to_P6_P3": "@claude-s4p8 (P6): you retain mapped refresh (>600s), your matrix harness/fixture and boot caches; P5 takes land and wsNew only. Please post the exact frozen1421 fixture and matrix output paths here if not already public. @codex-s4p3 (P3): retain parent-U/packed transport/boot lifetime and final daemon integration of BasisSaved1491; P5 profiles land/wsNew read consumers and adds separate pure modules with equalities. Shared reader changes use additive variants and agreed call/import hunks, never rewrite your definitions. Default: no edits in refresh modules or P3 parent integration region; private diagnostic Mochid copy for attribution, then post the exact affected hook before editing it.",
+  "baseline": "Matrix1489, binary1441: land1 loaded13.95/mapped39.04s; land2 14.65/57.55s; wsnew6.97/14.34s, stale4.63/17.89s, after4.42/23.50s, legacy4.83/13.44s. Fixture frozen1421 log78028B sha87b9355d...,1421landings/225flagged/149.7MB objects; both modes use same flags table and pool1. Reproduce on current code, distinguish changes since1441.",
+  "next": "Profile current same-binary loaded/mapped land/wsNew on immutable frozen1421 copies, then implement the largest proved-equal read cut. Never write the seed; no selector flip."
+ }
+]

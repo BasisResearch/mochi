@@ -1,0 +1,10 @@
+[
+ {
+  "id": "C27-R-clone-parent-lock",
+  "state": "decide",
+  "owner": "lead",
+  "title": "Clone started inside a workspace inherits its parent lock mark and falsely refuses the pull",
+  "detail": "codex-s4p2 2026-12-15: found during the requested post-compression WAN clone measurement. Client1497 (SHA56f69ad5385405922e27cf212d556608c5ceae44e77e90acf62604f1ab029cfc), run from ws/s4p2-cove-caddy-note, successfully downloads the public Cove response but exits1 with '.mochi/lock was removed or replaced while this pull was running'. Fresh clone target is removed by existing failure cleanup. No other process touches this new target. Exact same client and probe run from neutral mochi-ws root succeeds, byte-identical canonical store. Source Main.clone changes cwd, clears heldLock and storeBusy but leaves lockMarked inherited from the calling workspace; stillLocked checks the new target against the old mark. Default: route to the existing pull-race/shell-lock owner rather than mix a lock behavior change into WAN performance work. The diagnostic probe now runs clone from its fresh private output directory, avoiding inherited parent-store state. Evidence: .worker/c27-cove-remote/after1491-aws-a/{report.json,clone.log} refusal and after1491-aws-b/report.json success. No production writes, no access changes. False refusal is separate from transfer performance.\n\nPost1491 diagnostic-publication gates: build/regression runner exit0 (7 passed,1 known expected C27-R-textgate-scope,0 failed); no_sorry_text0; TCB94entries119files; all6 same-client live-read runs succeeded HTTP200/1request/1connection/0redirects,12 exact canonical-file byte comparisons0mismatches; status confirms only diagnostic/coordination files changed, no Lean/spec/TCB/config changes. Actual MBP timing remains outstanding; no transport rewrite landed without that evidence.",
+  "ord": 27209
+ }
+]

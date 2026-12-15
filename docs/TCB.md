@@ -2836,7 +2836,7 @@ limit suffices for the buffered-slice paths. The direct proof uses the
 larger-request relation for both its success and failure cases.
 
 This extension adds 161 standard-axiom reports in 43 modules and three
-loaded ELF contracts. The reader gate requires 3197 library and 281
+loaded ELF contracts. The reader gate requires 3241 library and 284
 whole-ELF reports, retaining all 244 preceding theorem headers. The same
 837-byte quote checks 117 selected objdump ASTs, 367 slice branch changes,
 118 slice instruction/operand changes and six slice whole-ELF mutations.
@@ -2878,7 +2878,7 @@ hardware/System V assumptions remain explicit premises.
 
 This extension adds 94 standard-axiom library reports in 33 modules and
 nine loaded-ELF contracts, including the original function entry. The gate
-requires 3197 reader library and 281 reader ELF reports. The same 837-byte
+requires 3241 reader library and 284 reader ELF reports. The same 837-byte
 quote checks 133 selected objdump ASTs, 397 slice branch changes and 134
 slice instruction changes. It also rejects a changed advisory syscall
 opcode. All 22 whole-ELF mutation cases are required. The original 247 ELF
@@ -2922,7 +2922,7 @@ prefix and status 3.
 
 This extension adds 147 standard-axiom reports in 49 modules and six
 loaded-ELF completion, safety and witness contracts. The reader gate
-requires 3197 library and 281 ELF reports. All 256 preceding ELF theorem
+requires 3241 library and 284 ELF reports. All 256 preceding ELF theorem
 headers remain exact. The same 837-byte quote, 133 selected AST rows,
 397 slice branch negatives, 134 instruction negatives and 22 whole-ELF
 mutants remain required.
@@ -3467,7 +3467,7 @@ destination ownership/separation premises remain explicit. The encoding
 block admits an initial represented count through 65534.
 
 The additional 60 modules contribute 581 standard-axiom reports. The reader
-gate requires 3197 library reports and 281 whole-ELF reports. It checks every
+gate requires 3241 library reports and 284 whole-ELF reports. It checks every
 text instruction against objdump, rejects 274 branch alternatives, 109
 instruction replacements, four BT operand changes and ten changed ELFs.
 Header comparison covers the prior 268 ELF theorem statements. A finite
@@ -3482,6 +3482,32 @@ memory/OS premises documented above remain assumptions.
 The register BT model follows the Intel instruction semantics for the
 selected bit and flags. Its fidelity to the processor joins the existing
 hardware/ABI model boundary. [Intel SDM, BT](https://cdrdv2-public.intel.com/782156/325383-sdm-vol-2abcd.pdf#page=241)
+
+## Native text capacity and inline flush
+
+The original five-instruction capacity check selects the encoding body at pending
+sizes through 65,534 and the inline flush at sizes 65,535 and 65,536. A non-flushing
+iteration refines one unchanged Latin decoder step within 21 instructions, retaining
+the represented bytes, physical count, source/end-pointer condition and owned RAM.
+The four-instruction epilogue restores RBX and RBP and returns through the stored
+caller address.
+
+The original inline flush handles every represented positive pending size through
+65,536 and every admitted write reply. Positive partial writes decrease the native
+remaining count and emit the exact corresponding prefix. A complete write reaches
+the real encoding body with RDX zero and RCX one. RAM retains its original contents
+through the flush, and the following byte insertion publishes the physical count.
+Zero and errno replies execute the original status-three exit path after the exact
+emitted stdout prefix. Stderr retains its initial contents. Completion, finite-prefix
+safety and inhabited final witnesses hold for the loaded ELF bytes.
+
+The addition supplies 18 modules, 44 standard-axiom reports and three loaded-ELF
+contracts. The gate requires 3,241 reader library reports and 284 reader ELF reports.
+All 281 preceding ELF declarations are retained verbatim. Source/pending readability,
+ordinary writable output slots, ownership/separation, finite admitted kernel replies
+and hardware/System V/Linux fidelity are explicit premises. The complete streaming
+loop, entry and advisory path, escaped-span dispatch and caller composition remain
+pending. The captures are local, and both C components remain in the TCB.
 
 The mapped parent retains reply payloads as byte arrays through
 `Remote/PlanReplyB.lean`, `PlanReplyBWire.lean`, and `DaemonReplyB.lean`.

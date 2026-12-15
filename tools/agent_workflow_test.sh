@@ -3,11 +3,12 @@
 # workspaces from a base, `mochi land` with captured read sets (stale and
 # conflict flags), `mochi conflicts`, `mochi resolve`, `workspace rm`, --json
 # output and exit codes, the event log, refusals, and parallel landings.
-# Usage: [MOCHI_TEST_EXPORT=0] tools/agent_workflow_test.sh
+# Usage: [MOCHI_TEST_EXPORT=0] tools/agent_workflow_test.sh   (needs python3)
 #   after `lake build mochi mochid mogi` (mogi is used for the git export; without it the
 #   script fails as a bare `exit 127`, because `run` sends stderr to /dev/null), and with
 #   a python3 on PATH.
 set -e
+command -v python3 >/dev/null 2>&1 || { echo "FAIL: python3 is not on PATH, and this suite needs it (see C27-R-daemon-crash-flake); a suite that cannot run has NOT passed" >&2; exit 1; }
 B=$(cd "$(dirname "$0")/../spec" && pwd)/.lake/build/bin; M=$B/mochi; G=$B/mogi
 HIST_CHECK=$(cd "$(dirname "$0")/remote" && pwd)/store_history_check.py
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; cd "$T"

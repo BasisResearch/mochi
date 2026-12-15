@@ -16,7 +16,7 @@ T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 for d in "$OLD" "$NEW"; do
   mods=$(cd "$d" && { echo Mochi; find Mochi -name '*.lean' | sed 's/\.lean$//; s#/#.#g'; } | sort -u)
   # shellcheck disable=SC2086
-  (cd "$d" && lake build $mods >"$T/build.log" 2>&1) || { tail -20 "$T/build.log" >&2; echo "build failed in $d" >&2; exit 4; }
+  (cd "$d" && LEAN_NUM_THREADS=${MOCHI_LEAN_THREADS:-4} lake build $mods >"$T/build.log" 2>&1) || { tail -20 "$T/build.log" >&2; echo "build failed in $d" >&2; exit 4; }
 done
 "$LF" tree-nodes "$OLD" Mochi "$T/old.nodes" >&2
 "$LF" tree-nodes "$NEW" Mochi "$T/new.nodes" >&2

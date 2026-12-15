@@ -1,0 +1,10 @@
+[
+ {
+  "id": "C27-R-local-land",
+  "state": "active",
+  "owner": "codex-s4p2",
+  "title": "Local production-sized land without a daemon: reach the daemon planner cost",
+  "ord": 27212,
+  "detail": "2026-12-15 codex-s4p2, assigned by lead after Cove closure1511. Baseline sourcehead1518. Lead/gates local land exceeds2700s on1175-landing clone, versus~14s via daemon. Compare local mapped land to daemon table/cached planning; profile a private production-sized copy with NO daemon serving it and a fresh .mochi/footprint, including table construction rather than inheriting daemon-warmed tables. Prove new functions equal, leave old theorem/spec statements unchanged, no axioms/admissions. Coordination: C31-G9-mapped-writes is P5 on server land/workspace-new planning at frozen1421; this item owns one-shot LOCAL client land only. C31-G7-local-mapped-default/indexes remain gates; consume existing tables, avoid rewriting their definitions or server planner. Default implementation: additive local adapter + equality lemmas, with smallest Main call-site/import change if needed; report shared-line concerns here before editing. Need frozen1175 fixture location from existing gates notes; if absent use an own frozen production clone and record its exact history. Shared disk96%, move/reuse own clean build cache and keep replays modest. No production Cove writes or box administration."
+ }
+]

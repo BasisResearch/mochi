@@ -6,11 +6,12 @@
 # byte-identical store files and the same event log (timestamps aside). Then
 # clone --full and pull must reproduce the server's store byte for byte, the forge
 # must answer over HTTP, and refusals must refuse.
-# Usage: [DAEMON=1] [MOCHI_TEST_EXPORT=0] tools/remote_test.sh
+# Usage: [DAEMON=1] [MOCHI_TEST_EXPORT=0] tools/remote_test.sh   (needs python3)
 #   after `lake build mochi mochid mogi`; MOCHI_TEST_EXPORT=0 skips Git mirror
 #   fixtures and needs only mochi/mochid.
 # Without URL it serves mochid locally with tools/remote/inetd.py.
 set -e
+command -v python3 >/dev/null 2>&1 || { echo "FAIL: python3 is not on PATH, and this suite needs it (see C27-R-daemon-crash-flake); a suite that cannot run has NOT passed" >&2; exit 1; }
 R=$(cd "$(dirname "$0")/.." && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi
 T=$(mktemp -d); cd "$T"
 PID=; TCPID=; BPID=

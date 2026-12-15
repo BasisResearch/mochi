@@ -22,13 +22,13 @@
    "raw_differences": 19,
    "independent_wrong_bytes": 0
   },
-  "differences_single_line": "resolve/result; resolve/out; resolve/err; conflicts-resolved/result; conflicts-resolved/out; conflicts-resolved/err; pull-full/result; pull-full/out; headck/result; headck/out; headck-stream/result; headck-stream/out; histories-path/result; histories-path/out; file-at/result; file-at/out; fix/.mochi/base; store/objects; store/log",
+  "differences_single_line": "Fixed in1501: resolve/result; resolve/out; resolve/err; conflicts-resolved/result; conflicts-resolved/out; conflicts-resolved/err; pull-full/result; pull-full/out; headck/result; headck/out; headck-stream/result; headck-stream/out; histories-path/result; histories-path/out; file-at/result; file-at/out; fix/.mochi/base; store/objects; store/log",
   "causes": {
    "resolve_cap": 3,
    "post_refusal_read_caps": 13,
    "missing_resolve_commit_base_objects_log": 3
   },
-  "next": "Land the gated opt-in code step after mandatory fuzz; loaded default unchanged. Then run quiet full51 Cove same-binary loaded/mapped comparison with original caps to confirm whole-run parent<976562kB and U<=1.2x. Current identicalcheckpoint886216kB2568checks0 is not full-run evidence.",
+  "next": "Cut finaltailterms: historicalbasis fallback inexistingboundedchild, stream provedidenticalpull pieces fromsameimmutablemapping. Investigatepackedcolumnresidency for margin; thenusualgates+fullquietCove again, landfromhead. No defaultswitch.",
   "claim_gates": "Fresh head1467 builds mochi/mochid; mandatory fuzz 7 passed,1 documented expected C27-R-textgate-scope,0 unexpected; board352items valid. Board-only claim; code/proof/runtime gates will accompany implementation.",
   "phase_attribution_in_progress": {
    "source": 1467,
@@ -75,6 +75,38 @@
    "premises": "Unconditional packet/machine/stamp/metadata/After equalities. Saved basis uses original loaded Inv, Rd.Agrees, TabIFor and canonical saved-row provenance. No added hash-injectivity assumption."
   },
   "head1498_gates": "PASS: Full1650namespace/default builds,13runtime suites, exactreuse (privatefreeport allocation), P7/table/snapshotU/flat/nativeU/refresh/negative-row checks,56newStd3equalities+bootstraplemma.859oldMochi sourcefiles unchanged. no_sorry_text0/TCB/board valid. Exactstatement/meaning gate ok,true meaning_exact; statements_changed/spec_defs_changed/meaning_changed all empty,173Specdefs. coord/C27-S4-P0-parent-U-gates1498.json",
-  "mandatory_fuzz": "Prelanding1498 candidate:7passed,1documented expectedC27-R-textgate-scope,0unexpected. Loaded default stays unchanged; fullquietCove memory/speed evidence pending."
+  "mandatory_fuzz": "Prelanding1498 candidate:7passed,1documented expectedC27-R-textgate-scope,0unexpected. Loaded default stays unchanged; fullquietCove memory/speed evidence pending.",
+  "code_landed": {
+   "change": 1501,
+   "flags": "clean",
+   "workspace_status": "no edits on1501, all onmain",
+   "default": "loaded unchanged",
+   "gates": "coord/C27-S4-P0-parent-U-gates1498.json",
+   "full_measurement": "starting quiet original51 Cove pair, same frozen native binaries and original caps"
+  },
+  "full1501": {
+   "checks": 9157,
+   "mismatches": 0,
+   "all51_each_mode_succeed": true,
+   "previous19_fixed": 19,
+   "remaining_cap_causal_wrongbyte": 0,
+   "loaded_parent_peak_kB": 6409572,
+   "mapped_parent_peak_kB": 1447352,
+   "budget_kB": 976562,
+   "worst_before_resolve_kB": 939564,
+   "U_parent_peak_kB": 909352,
+   "U_mapped_s": 33.694,
+   "U_loaded_s": 26.885,
+   "U_ratio": 1.253,
+   "report": "coord/C27-S4-P0-parent-U-full1501.json"
+  },
+  "P6_current": "1501 fullquiet9157checks,mismatches0; every51request succeeds inbothmodes; all19oldcap/causal differences gone. Parentmemorystillblocked1447352kB: workspace-rm historicalcompactstatus peak1003892, pull-full278MB parenttransport buffers peak1447352. I own these2tailmemoryterms; P6clone differential independent. Loadeddefaultunchanged.",
+  "differences_remaining_single_line": "none (9157checks,mismatches0; all51requests eachmode succeed)",
+  "causes_current": {
+   "resolve_cap": 0,
+   "post_refusal_read_caps": 0,
+   "causal_base_store": 0,
+   "wrong_bytes": 0
+  }
  }
 ]

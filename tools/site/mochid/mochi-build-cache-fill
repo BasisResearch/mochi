@@ -17,6 +17,10 @@ WWW=${MOCHI_WWW:-/var/www/mochi}
 CACHE=${MOCHI_BUILD_CACHE:-$WWW/build-cache}
 W=${MOCHI_FILL_DIR:-/var/lib/mochi/build-cache-fill}
 LEAN=${MOCHI_LEAN:-/opt/mochi-lean}
+# Bounded for the same reason as mochi-statement-check, as insurance: this one
+# pulls the artefacts first so it usually has little to compile, but a cache miss
+# would leave it building everything with one `lean` per core.
+THREADS=${MOCHI_LEAN_THREADS:-4}
 mkdir -p "$W"
 exec 9>>"$W/lock"; flock 9
 stamp() { stat -c '%s %Y' "$STORE/.mochi/log"; }
@@ -31,7 +35,7 @@ while :; do
     if [ ! -x "$LEAN/$tc/bin/lake" ]; then
       echo "$(date -u +%FT%TZ) change $at: no $LEAN/$tc (run install-lean-versions.sh); not filled" >> "$W/fill.log"
     else
-      export PATH="$LEAN/$tc/bin:/usr/bin:/bin" HOME="$W"
+      export PATH="$LEAN/$tc/bin:/usr/bin:/bin" HOME="$W" LEAN_NUM_THREADS="$THREADS"
       mkdir -p "$W/build"
       rsync -a --delete --exclude .lake "$S/ws/$n/spec/" "$W/build/"
       exes=$(grep -oE '^lean_exe +[A-Za-z0-9_]+' "$W/build/lakefile.lean" | awk '{print $2}')

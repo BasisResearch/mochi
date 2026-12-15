@@ -10,13 +10,17 @@
 #      of the store files from scratch;
 #  (c) restart rebuilds the same state: killed at a quiet point, the restarted
 #      daemon answers exactly as before the kill.
-# Usage: tools/remote/daemon_crash_test.sh [EDITS]   (after `lake build mochi mochid`)
+# Usage: tools/remote/daemon_crash_test.sh [EDITS]   (after `lake build mochi mochid`; needs python3)
 set -e
+command -v python3 >/dev/null 2>&1 || { echo "FAIL: python3 is not on PATH, and this suite needs it (see C27-R-daemon-crash-flake); a suite that cannot run has NOT passed" >&2; exit 1; }
 R=$(cd "$(dirname "$0")/../.." && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi
 N=${1:-60}
 T=$(mktemp -d); cd "$T"
 DPID=; KPID=
-cleanup() { [ -n "$KPID" ] && kill $KPID 2>/dev/null; [ -n "$DPID" ] && kill -9 $DPID 2>/dev/null; rm -rf "$T"; }
+cleanup() { [ -n "$KPID" ] && kill $KPID 2>/dev/null; [ -n "$DPID" ] && kill -9 $DPID 2>/dev/null;
+  # KEEP_TMPDIR=1 keeps the store and the WHOLE daemon.log: `fail` prints only 15 lines of it,
+  # which is not enough to diagnose an intermittent failure (C27-R-daemon-crash-flake).
+  if [ -n "$KEEP_TMPDIR" ]; then echo "KEPT_TMPDIR=$T" >&2; else rm -rf "$T"; fi; }
 trap cleanup EXIT
 fail() { echo "FAIL: $1"; echo "--- daemon log:"; tail -15 "$T/daemon.log"; exit 1; }
 PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT
@@ -31,7 +35,10 @@ start() {
     curl -s -o /dev/null "$URL/api" 2>/dev/null && return 0
     sleep 0.05
   done
-  fail "the daemon did not start: $(tail -3 daemon.log)"
+  # Say WHICH failure this is and how long it waited. The old message ended in a tail of
+  # daemon.log, so in a one-line summary it read as the daemon's own startup line and was
+  # indistinguishable from an assertion failure (C27-R-daemon-crash-flake).
+  fail "the daemon did not answer $URL/api within 10s of 200 polls (startup budget, not an assertion); last daemon log lines: $(tail -3 daemon.log | tr '\n' '|')"
 }
 # the daemon's answers vs. a fresh replay of a copy of the files
 compare() {
