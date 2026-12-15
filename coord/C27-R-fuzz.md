@@ -798,3 +798,27 @@ whatever else its op mix says.
 What the obligations sweep *does* establish, and it is a real result: **179 claims, 130
 simultaneous claim races and 104 releases on head with no violation** — those commands
 are not gated, so that part of the run was real.
+
+### 11. Splitting the tag, so the open bug can be allowed without hiding the fixed one
+
+Sweep P on head: **400 seeds, 153 pass, 247 fail, none untagged** — no new mechanism.
+But the median failing seed died at **step 27 of 90**, so the open family was eating
+about seventy per cent of every run's planned steps, and the deep states were never
+reached. A known open bug that fires early is a coverage problem as much as a finding.
+
+The obvious fix — allow the family so runs continue — is a trap, because a regression of
+the *fixed* half (C27-R-refresh-drops-edit, main removing a path) would carry the same
+tag and be allowed through silently. So the harness now records `del`/`new` per path
+**from the actual file-system effect** and splits them:
+
+* a `new` after a `del` — the path was **re-created** — is the open family, tagged
+  `[known family: C27-R-refresh-drops-edit-recreated …]` and safe to allow;
+* a path whose last event is a `del` — **removed only** — is tagged
+  `[REGRESSION? a removed-only path, which C27-R-refresh-drops-edit (1335) fixed]`
+  and is never allowed.
+
+With `--allow 'known family: C27-R-refresh-drops-edit-recreated'` the churn seeds now run
+to completion (35 of 35 steps, 10–16 allowed hits each) and reach real work again:
+`land_ok: 32`, flagged landings, `flag_conflicted`, resolves, `refresh_also_changed`.
+Before the split, allowing anything risked masking 1335; after it, the sweeps explore
+past the open bug while a regression of either fixed half stays red.

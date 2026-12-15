@@ -1,5 +1,5 @@
 {
-  "state": "fresh1405 all1571/default,13runtime and all proof/text/TCB/U/flat/reuse/source gates pass; ready to land",
+  "state": "landed1409clean; mandatoryworkspace status no edits/allmain; source matches gated native binaries",
   "base": 1386,
   "scope": "PRIVATE first14requests through refresh, not full matrix; same fixture/caps/pool1/6threads; serial arms",
   "arms": {
@@ -222,5 +222,6 @@
     "Mochi.Foot.RefreshReportDeferred.singleAny_eq_deferred"
   ],
   "assumptions": "No extra reader, store, cache or invariant premises; only propext/Classical.choice/Quot.sound.",
-  "fresh_head_gates": "coord/C27-S4-P0-report-deferred-gates.json"
+  "fresh_head_gates": "coord/C27-S4-P0-report-deferred-gates.json",
+  "landed_change": 1409
 }

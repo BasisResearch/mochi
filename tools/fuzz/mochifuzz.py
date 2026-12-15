@@ -286,6 +286,11 @@ class World:
         # the known family (C27-R-refresh-drops-edit-recreated) however it is reached,
         # so the report says so instead of looking like a new mechanism
         self.churned: set[str] = set()
+        # 'del' / 'new' per path, from the actual file-system effect. A path with a
+        # 'new' after a 'del' was RE-CREATED, which is the open family; a path whose
+        # last event is 'del' was only REMOVED, which 1335 fixed -- so a loss there is
+        # a regression and must stay red, never allowed through with the open one.
+        self.path_events: dict[str, list[str]] = {}
         self.probe_log: Res | None = None
         env = dict(os.environ)
         env["MOCHI_TOKEN"] = TOKEN
@@ -459,6 +464,20 @@ class World:
                 self.at_risk.setdefault(t, AtRisk(t, self.users[ws.user].name, ws.name,
                                                   p, self.step, note))
 
+    def mark_path(self, path: str, before: bool, after: bool):
+        if before and not after:
+            self.path_events.setdefault(path, []).append("del")
+        elif after and not before:
+            self.path_events.setdefault(path, []).append("new")
+
+    def recreated(self, path: str) -> bool:
+        ev = self.path_events.get(path, [])
+        return "del" in ev and "new" in ev[ev.index("del"):]
+
+    def removed_only(self, path: str) -> bool:
+        ev = self.path_events.get(path, [])
+        return bool(ev) and ev[-1] == "del"
+
     def bump(self, what: str, n: int = 1):
         self.cover[what] = self.cover.get(what, 0) + n
 
@@ -588,9 +607,14 @@ def check_no_lost_bytes(w: World):
             missing.append(ar)
     if missing:
         m = missing[0]
-        known = (all(x.path in w.churned for x in missing)
-                 and "[known family: C27-R-refresh-drops-edit-recreated, something in "
-                     "this run replaced the file at that path] " or "")
+        if all(w.recreated(x.path) for x in missing):
+            known = ("[known family: C27-R-refresh-drops-edit-recreated, something in "
+                     "this run replaced the file at that path] ")
+        elif any(w.removed_only(x.path) for x in missing):
+            known = ("[REGRESSION? a removed-only path, which C27-R-refresh-drops-edit "
+                     "(1335) fixed] ")
+        else:
+            known = ""
         raise Violation(
             "P3-no-lost-bytes",
             f"{known}{len(missing)} submitted token(s) are in no main file, no "
@@ -867,6 +891,8 @@ def apply_edit(w: World, u: User, ws: str, e: dict) -> set[str]:
         w.churned.add(e["path"])
         if e.get("to"):
             w.churned.add(e["to"])
+    was = {q: (d / q).is_file() for q in (e["path"], e.get("to")) if q
+           for d in [ws_dir(w, u, ws)]}
     d = ws_dir(w, u, ws)
     if not d.is_dir():
         return set()
@@ -918,6 +944,8 @@ def apply_edit(w: World, u: User, ws: str, e: dict) -> set[str]:
         blob = bytes(rng.randrange(256) for _ in range(200))
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_bytes(blob[:100] + e["token"].encode() + blob[100:] + b"\x00\xff")
+    for q, b4 in was.items():
+        w.mark_path(q, b4, (d / q).is_file())
     return removed
 
 
@@ -1399,6 +1427,8 @@ def do_op(w: World, op: dict) -> list[Res]:
                         tf.rename(of)
                     land_other("rename-back")
                 w.churned.add(path)
+                w.mark_path(path, True, False)   # every churn route removes it first
+                w.mark_path(path, False, True)   # and then puts a new file there
                 w.notes.append(f"step {w.step}: churn {op['kind']} on {path} by "
                                f"{other.name}/{ows}, held by {u.name}/{holder.name}")
                 # now the holder does what the notes and the replies tell it to do
