@@ -1,0 +1,757 @@
+{
+  "source_head": 1532,
+  "status": "Code gated; full quiet original Cove measurement pending",
+  "existing_Mochi_files_byte_identical": 870,
+  "added_Lean_modules": [
+    "Mochi/Foot/BasisPacket.lean",
+    "Mochi/Remote/PullRanges.lean"
+  ],
+  "runtime": [
+    {
+      "mode": "default",
+      "suite": "remote",
+      "exit": 0,
+      "seconds": 7.603
+    },
+    {
+      "mode": "default",
+      "suite": "retry",
+      "exit": 0,
+      "seconds": 0.673
+    },
+    {
+      "mode": "default",
+      "suite": "crash60",
+      "exit": 0,
+      "seconds": 8.429
+    },
+    {
+      "mode": "default",
+      "suite": "limits",
+      "exit": 0,
+      "seconds": 16.192
+    },
+    {
+      "mode": "default",
+      "suite": "workflow",
+      "exit": 0,
+      "seconds": 18.268
+    },
+    {
+      "mode": "loaded-hot",
+      "suite": "remote",
+      "exit": 0,
+      "seconds": 7.622
+    },
+    {
+      "mode": "loaded-hot",
+      "suite": "retry",
+      "exit": 0,
+      "seconds": 0.682
+    },
+    {
+      "mode": "loaded-hot",
+      "suite": "crash60",
+      "exit": 0,
+      "seconds": 8.142
+    },
+    {
+      "mode": "loaded-hot",
+      "suite": "limits",
+      "exit": 0,
+      "seconds": 11.821
+    },
+    {
+      "mode": "footprint-hot",
+      "suite": "remote",
+      "exit": 0,
+      "seconds": 7.617
+    },
+    {
+      "mode": "footprint-hot",
+      "suite": "retry",
+      "exit": 0,
+      "seconds": 0.664
+    },
+    {
+      "mode": "footprint-hot",
+      "suite": "crash60",
+      "exit": 0,
+      "seconds": 8.31
+    },
+    {
+      "mode": "footprint-hot",
+      "suite": "limits",
+      "exit": 0,
+      "seconds": 25.108
+    }
+  ],
+  "pull_ranges": {
+    "checks": 24,
+    "mismatches": 0,
+    "coverage": "Complete HTTP/body parity: multichunk prefix, appended tail, cross mapping boundary, exact ends, invalid prefixes"
+  },
+  "proofs": [
+    {
+      "name": "Mochi.Foot.AfterLookup.register_eq",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Foot.AfterLookup.ops_eq",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Foot.AfterLookup.mapped_ops_eq",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Foot.AfterLookup.writes_eq",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Foot.AfterLookup.submitted_eq",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Foot.AfterLookup.submit_eq",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Foot.AfterLookup.step_eq",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Foot.AfterLookup.after2_eq",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Foot.AfterLookup.after_eq",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Foot.AfterLookup.ops_eq_native",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Foot.BasisPacket.basisReaderAt_eq",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Foot.BasisPacket.produceRefs_readerAt_eq",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Foot.BasisPacket.produceAnyRefs_readerAt_eq",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Foot.BasisPacket.basisReader_eq",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Foot.BasisPacket.produceRefs_reader_eq",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Foot.BasisPacket.produceAnyRefs_reader_eq",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Foot.BasisPacket.produceRefs_keys_eq",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Foot.BasisPacket.produceAnyRefs_keys_eq",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Foot.BasisPacket.decodeRefs_encodeRefs",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Foot.BasisPacket.produceRefs_eq",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Foot.BasisPacket.produceAnyRefs_eq",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Foot.BasisPacket.produceAny_eq",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Foot.BasisPacket.decode_encode",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Foot.BasisPacket.produce_eq",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Remote.DaemonReplyB.after_eq",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Remote.DaemonReplyB.next_eq",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Remote.DaemonReplyB.ready_eq",
+      "axioms": [
+        "propext"
+      ]
+    },
+    {
+      "name": "Mochi.Remote.DaemonReplyB.planSnap_eq",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Foot.FlatBootPacket.produce_eq",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Foot.FlatBootPacket.decode_encode",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Foot.FlatBootPacket.decode_advance",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Shell.FlatBootStamp.covers_eq",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Shell.FlatBootStamp.readFor_eq",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Shell.FlatBootStamp.start_eq",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Shell.FlatBootStamp.prepared_main",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Shell.FlatBootStamp.append_eq",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Shell.FlatBootStamp.snapshot_eq",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Shell.FlatBootStamp.extend_prefix",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Shell.FlatBootStamp.write_eq",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Shell.FlatBootStamp.publish_eq",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Shell.FlatBootStamp.publish_snapshot_eq",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Foot.FlatBootWarm.fillOne_reads",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Foot.FlatBootWarm.fill_reads",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Foot.FlatBootWarm.deps_from_keys",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Foot.FlatBootWarm.deps_congr",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Foot.FlatBootWarm.snapshot_congr",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Foot.FlatBootWarm.parent_congr",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Foot.FlatBootWarm.saved_congr",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Foot.FlatBootWarm.build_congr",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Foot.FlatBootWarm.advanceFilled_eq",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Foot.FlatBootWarm.advance_eq_filled",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Remote.PlanReplyB.actionOf_eq",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Remote.PlanReplyB.replyOf_eq",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Remote.PlanReplyB.expand_ofPlan",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Remote.PlanReplyB.decode_eq",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Remote.PlanReplyB.decode_encoded",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Remote.PlanReplyB.moved_shadow_eq",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Remote.PlanReplyB.restore_self",
+      "axioms": [
+        "propext"
+      ]
+    },
+    {
+      "name": "Mochi.Remote.PlanReplyB.restore_repeat",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Remote.PlanReplyB.actionEnc_eq",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Remote.PlanReplyB.fold_actionEnc",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Remote.PlanReplyB.replyEnc_eq",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Remote.PlanReplyB.render_eq",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Remote.PlanReplyB.moved_eq",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Remote.PlanReplyB.repeatNote_eq",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Remote.PullRanges.objects_get",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Remote.PullRanges.extend_base",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Remote.PullRanges.snapshot_bytes",
+      "axioms": [
+        "propext"
+      ]
+    },
+    {
+      "name": "Mochi.Remote.PullRanges.ranges_bytes",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Remote.PullRanges.mappedParts_bytes",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Remote.PullRanges.objectsParts_bytes",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Remote.PullRanges.parts_eq",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Remote.PullRanges.valid_zero",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Remote.PullRanges.check_eq",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Remote.PullRanges.answer_true",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Remote.PullRanges.answer_false",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Remote.PullRanges.reply_eq",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Foot.SavedBasis.fileLines_readLines",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Foot.SavedBasis.readFiles_basis",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Foot.SavedBasis.canonical_rows",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Foot.SavedBasis.canonical_basis",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "Mochi.Foot.SavedBasis.basis_eq",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    }
+  ],
+  "bootstrap_lemma": "publishedFlat_ignores_bootstrap (no axioms)",
+  "statements": {
+    "ok": true,
+    "meaning_exact": true,
+    "statements_changed": [],
+    "spec_defs_changed": [],
+    "meaning_changed": [],
+    "spec_defs": 173
+  },
+  "text_forbidden_tokens": 0,
+  "TCB": "Same immutable mapping, held lock, ordered sends and bounded fork primitives; no C changes or new foreign declarations",
+  "native_binaries": {
+    "leanfacts": "3717dc29bed7e2200f143b00f2d16812a0158afa1a9a80142715ce2408d060e2",
+    "mogi": "496734a0b074c5484c9b1fa300f30b92795f4ca37863b574150cfc4dd29f9312",
+    "mochi": "ce86d064a870cd9a2662253ec4977d948b3069391ff690e9fa139c383b87bd0c",
+    "mochid": "ac30c3330c65ecfd173af5dfbe855ccfb1a5fa3690cf58ae64093ba862bd37ee"
+  },
+  "default": "loaded unchanged, mapped opt-in --footprint",
+  "diagnostic": {
+    "source": "/data/home/kirancodes/Documents/code/mochi-ws/ws/s4p0-parent-tail-head/.lake/parent-U/diagnostic/tail-probe-refs2/report.json",
+    "parent_peak_kB": 819352,
+    "mismatches": 0,
+    "scope": "Final16901 store checkpoint, not full51; before last tiny reader selection guards, same branch on this fixture"
+  }
+}

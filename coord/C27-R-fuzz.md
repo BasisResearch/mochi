@@ -822,3 +822,144 @@ to completion (35 of 35 steps, 10–16 allowed hits each) and reach real work ag
 `land_ok: 32`, flagged landings, `flag_conflicted`, resolves, `refresh_also_changed`.
 Before the split, allowing anything risked masking 1335; after it, the sweeps explore
 past the open bug while a regression of either fixed half stays red.
+
+# ======== Verdict on 1521: all six routes clean ========
+(fuzz, 2026-12-15, on the lead's request after itemsc's fix deployed as 1432/1518)
+
+Rebuilt at head **1521**: `mochi 0ae710a7700b1597…`, `mochid c3194bf5cc3f2193…`.
+
+**All six routes keep the bytes.** One case each, the same hand fixtures that lost them
+on 1371, run against 1521:
+
+| what main did | before (1371) | **on 1521** |
+| --- | --- | --- |
+| remove, re-create with new bytes | LOST | **kept** |
+| remove, re-create with the same bytes | LOST | **kept** |
+| remove, re-create as a binary | LOST | **kept** |
+| rename away and back | LOST | **kept** |
+| file → directory → file | LOST | **kept** |
+| rename changing only the case and back | LOST | **kept** |
+
+And the gate, with both recreated-family entries removed from `known-failing.tsv` by
+itemsc, so they now have to pass:
+
+```
+PASS: refresh_drops_edit_on_recreated_path.sh
+PASS: refresh_drops_edit_on_removed_path.sh
+PASS: refresh_drops_edit_silently_on_rename_back.sh
+PASS: refresh_open_writes.sh / refresh_refusal_lands.sh
+PASS: wsnew_adopts_id.sh / wsrm_discards_unlanded.sh
+still failing as expected: textgate_local_vs_remote.sh (C27-R-textgate-scope)
+fuzz regressions: 7 passed, 1 still failing as expected, 0 failed
+```
+
+`C27-R-wsnew-adopts-id` and `C27-R-wsrm-unlanded` are fixed too (`WsNewGuard.lean`,
+`WsRemove.lean`), so of my filed bugs only C27-R-textgate-scope remains open.
+
+## P3 was over-reporting, and the fix is a distinction rather than a softening
+
+The first churn sweep on 1521 still showed two P3 hits, which would have been an urgent
+report. They were mine. Both tokens were **in the store**, in landed changes, retrievable
+with `mochi show --at N PATH`, and one was listed as an open dropped-edit item:
+
+```
+F38 dropped edits: d/h.txt was removed or re-created by a landing that had not seen
+    change 16 …, so their lines are in no file on main. In a workspace on main, put
+    them back into d/h.txt …, then mochi resolve F38 --workspace WS
+  lines change 16 added:
+  + TOK-u2-s34-n8
+```
+
+That is the dropped-edit machinery working as designed. P3 searched only main's live
+files, workspaces and conflict sides, so bytes parked in a landed change read as lost.
+
+Rather than relax the property, it now **classifies**: when tokens are missing it checks
+`.mochi/objects`, and
+
+* **all of them present** → not a failure; counted as `bytes_recoverable_from_history`
+  with a note naming the token, the path and the `mochi show --at` route;
+* **any of them absent** → a failure, now worded *"in NO STORE AT ALL — not on main, in
+  no workspace, in no conflict side and in no landed change"*, which is what finding 0
+  and the re-created half actually were.
+
+Both hits pass under the classification and the six route fixtures — which do not use the
+property at all, each grepping for its own token — pass independently. One honest gap:
+the obvious control, re-running the churn arm against the 1292 binaries to watch the
+property still fire, **cannot run**, because those binaries predate `mochi log -n` and
+the harness's own log queries fail against them (`P1-store-loads: rc=2`). The evidence
+for the verdict is therefore the six independent fixtures and the gate, not that control.
+
+# ======== The two new surfaces (2026-12-15, the lead's follow-up) ========
+
+## 12. A workspace pointed at another project's URL lands its tree into that project
+
+**Found by the new `--projects` arm at seed 130004 on head 1521, reproduced standalone,
+on the board as C27-R-cross-project-land (`state: decide`, crit).**
+
+```
+workspace .mochi/remote = <project one>
+$ mochi workspace status w --json --remote <project TWO>
+  {"clean":false,"changed":[],"added":["a.txt","b.txt"],"removed":["p2only.txt"]}
+$ mochi land --agent x --intent "wrong project" w --remote <project TWO>
+  change 2 submitted / change 2 landed / flags: clean      (exit 0)
+project two's main now holds a.txt and b.txt; its own p2only.txt is gone.
+```
+
+**No store is read across the boundary**, so this is not the leak the brief imagined —
+it is worse in effect. One mistyped or mis-defaulted `--remote` replaces a whole
+project's main with another project's content and calls it clean. The client has what it
+needs to refuse: the workspace records its project in `.mochi/remote`, and the base
+number it carries means a different change in every project, so the mismatch is a
+comparison away.
+
+Blast radius, measured rather than assumed: **the mirror guard from C27-R-mirror-guard
+would stop this reaching GitHub** — the export drops more than a fifth of the branch's
+paths, so `mochi-github-sync` refuses and logs instead of pushing. A backstop, not a fix.
+
+### What the isolation arm checked and found clean
+
+P7, on every step, by substring rather than by trusting the routing:
+
+* project two's store is **byte-identical** across any step that addressed only project
+  one (objects, log and events.jsonl);
+* **neither store ever contains the other's marker** (`PROJECT-TWO-ONLY-MARK`,
+  `TOK-fixture-project-one`);
+* project one's changes **never appear in project two's log**;
+* a full **clone of project two** holds its files and none of project one's marker.
+
+All clean on 1521. The isolation holds; it is the client-side binding of a workspace to
+its project that does not.
+
+## 13. Real-sized diffs
+
+`mochifuzz.py --diff-sizes` makes landing a real diff the dominant operation: 1, 2, 3, 5,
+8, 13, 21, 34 and 50 files, at 1, 20 or 200 lines each, with **the outcome counted per
+size** so a size-dependent failure arrives with its size attached:
+
+```
+big_land_21_files_ok: 3   big_land_50_files_ok: 1   big_land_3_files_exit_1: 1
+```
+
+A refused landing of any size is still held to P2 (it must have changed nothing), and a
+successful one to P3 and P5. Locally, 21- and 50-file diffs land fine — the lead's
+21-file Cove landing hit the *server's* memory cap, which is P2's bug and a scale this
+harness does not reproduce; what this arm buys is that the next size-dependent failure
+names its own size instead of looking like a generic flake.
+
+### The projects arm had to learn what a filed bug legitimately changes
+
+Allowing C27-R-cross-project-land so the sweeps run past it made the next two P7 checks
+fire on its consequences: once a cross-project landing has replaced project two's main
+with project one's tree, project two really does not hold `p2only.txt` and its store
+really does contain project one's marker. Both are the filed bug's effect, not new ones.
+
+So the arm now tracks `p2_contaminated`, set the moment a cross-project landing changes
+project two's store, and after that it keeps the **leakage** checks (project two's marker
+must never appear in project one's store; project two's store must still load) while
+dropping the **content** checks that the filed bug has already invalidated. The
+distinction is the same one the P3 split makes: a known bug may be allowed, but only
+exactly as far as its own effect reaches.
+
+With that, 8 seeds of the projects arm reach `project2_land: 11`, `project2_clone: 6`,
+`project2_cross_remote: 4`, `project2_show/log/conflicts`, and the only failure left is
+C27-R-cross-project-land itself.

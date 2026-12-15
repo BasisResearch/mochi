@@ -91,6 +91,7 @@ import Mochi.Forge.Tests
 import Mochi.Search.Cli
 import Mochi.Search.Proof
 import Mochi.Impl.Agent.ReplyEffect
+import Mochi.Impl.Agent.ExitsKnown
 import Mochi.Impl.Agent.BaseFiles
 import Mochi.Impl.Agent.WorkspaceCheckout
 import Mochi.Impl.Agent.CliProof
@@ -292,5 +293,6 @@ import Mochi.Impl.Agent.WsRemove
 import Mochi.Impl.Agent.WsNewGuard
 import Mochi.Remote.CliGet
 import Mochi.Remote.ResolveNoLoss
+import Mochi.Remote.ResolveRefusal
 import Mochi.Remote.ResolveRetry
 import Mochi.Remote.RefreshKeeps

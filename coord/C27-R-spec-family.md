@@ -441,3 +441,73 @@ BEFORE the landing line, which is `prependReply` doing what its comment claims.
 So the routes are covered as: refused (A, `refresh_refusal_no_effect`) | kept at the path
 (the six churn routes, `refresh_keeps_edits`) | in a side file (`extrasL_keeps_edit`) |
 merged at the path, which is C2's.
+
+## Coverage table (tests, 2026-12-15, base 1518)
+
+Rows are the `ACmd` constructors -- every command the agent CLI has. Columns are the
+family. **proved** names the theorem; **excluded** names why and the item; **n/a** means
+the property is not about this command. Nothing here is inferred: every "proved" cell was
+checked against the tree at 1518 and every theorem in it is on `[propext, Classical.choice,
+Quot.sound]` with no `sorryAx`.
+
+| command | S0 | A (refusal has no effect) | B (reply agrees with effect) | C1 | C2 | C3 | C4 | C5 | C6 | exits_known |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `wsNew` | ✔ | ✔ `refusal_has_no_effect` (1462) | schema only | n/a | n/a | n/a | ✔ `--base N` only | n/a | n/a | ✔ |
+| `wsRm` | ✔ | ✔ `refusal_has_no_effect` | schema only | n/a | n/a | n/a | n/a | n/a | n/a | ✔ |
+| `land` | ✔ | **excluded** `refusalUnproved` | ✔ effect half `land_commits_on_success` | n/a | ✔ `land_lands_edits_core` | n/a | n/a | n/a | n/a | ✔ |
+| `resolve` | ✔ | ✔ at the guard `ResolveRefusal.resolve_refusal_has_no_effect`; **excluded** for the reference planner | schema only | ✔ `resolve_keeps_decided_core` | n/a | n/a | n/a | n/a | n/a | ✔ |
+| `conflicts` | ✔ | ✔ via `reads_have_no_effect` | schema only | n/a | n/a | n/a | n/a | n/a | ✔ | ✔ |
+| `obligations` | ✔ | ✔ via `reads_have_no_effect` | schema only | n/a | n/a | n/a | n/a | n/a | ✔ | ✔ |
+| `status` | ✔ | ✔ via `reads_have_no_effect` | schema only | n/a | n/a | n/a | n/a | n/a | ✔ | ✔ |
+| `claim` | ✔ | ✔ `refusal_has_no_effect` (1468) | schema only | n/a | n/a | n/a | n/a | n/a | n/a | ✔ |
+| `release` | ✔ | ✔ `refusal_has_no_effect` (1468) | schema only | n/a | n/a | n/a | n/a | n/a | n/a | ✔ |
+| `refresh` | ✔ | ✔ `refusal_has_no_effect` (itemsc, 1482) | schema only | n/a | n/a | ✔ `refresh_keeps_edit_or_side` (itemsc) | n/a | n/a | n/a | **excluded** `exitUnproved` |
+
+### What each cell means, exactly
+
+* **S0** is the shared vocabulary (`NoEffect`, `appendsOf`/`writesOf`/`rmtreesOf`/`eventsOf`,
+  `refusalCode`, `replyOnly`, `Claim`/`claimOf`). It is definitions, not per-command proofs,
+  so it covers every command by construction; a ✔ here claims only that the command's effect
+  is expressible in it, which is why it is uniform.
+* **A** is `refusal_has_no_effect` over `runAOn`. `resolve`'s cell was the table's one
+  exclusion naming an open bug item, and it is now **closed where production runs it**:
+  `Remote.ResolveRefusal.resolve_refusal_has_no_effect` proves that a resolve whose exit is
+  a `refusalCode` sends no batch, no server event, and a reply with no effect of its own --
+  the family's `NoEffect` conclusion over `ResolveAtomic.guard`, the transaction wrapper
+  1176 added. The `runAOn` exclusion stays and is now documented rather than bare: the
+  REFERENCE planner, the thing every twin is proved equal to, still commits on a refusal,
+  and fixing that would have to change every twin in one landing. `land` is excluded under
+  `refusalUnproved` -- believed
+  true, and the fact it was waiting for IS now proved (`landStore_refusal_no_appends`, 1472);
+  what is left is the command-level assembly over `landChecked`/`landWith`/`retryActs`.
+* **B** is the only column with no ✔ for any command: the schema (`Claim`, `claimOf` derived
+  from the effect) is landed and `land`'s effect half is proved, but **no reply carries a
+  `committed` field yet**, so the reply/effect join is not closed for anything. The field
+  cannot go in through the `xj` hook (53 sites, 20 files, several inside existing theorem
+  statements); the four reply builders must gain it in one landing. "schema only" is the
+  honest cell, not a partial ✔.
+* **C1/C2** are at the shared core over the command's own `doSnapshot`
+  (`Impl/Fast/LandResolveKeeps.lean`), one step inside `runAOn`. C1 carries its `covered`
+  precondition and pairs with `ResolveNoLoss.resolve_refuses_uncovered` (1377).
+* **C3** is at `refreshActs`, the whole command, with the disjunction that makes it true of
+  the happy path (written at `p`, at a side path, or the refresh does not write `p`).
+* **C4** is `wsNew_actions` composed with `checkout_writes`. The ✔ is narrower than it looks:
+  `wsNew_actions` has `base = some i` as a hypothesis, so **`workspace new --base head` is
+  not covered** -- that is the multi-head `headWorkspace` path, and it has no C4 yet.
+* **C5** (pull/clone leave a prefix with no duplicate changes) is **n/a for every row**:
+  `pull` and `clone` are not `ACmd` constructors at all, they are separate commands with
+  their own entry point. The column is kept so the table matches the agreed family, and the
+  work is still open (tests owns the model half, P6 the shell obligation).
+* **exits_known** is this landing: `∃ n, exitOf (runAOn cmd ..) = some n ∧ knownExit n`, so it
+  also says the command reports an exit at all. `refresh` is excluded by name -- every code
+  `refreshOn` can report is already a known constant (`refuseOpen` is `exitOpen`, five
+  refusals are `failA`, two success paths `exitOk`, the conflict reply `exitFlagged`); what
+  is missing is the branch walk through its moved-workspace path.
+
+### The short answer to "what does verified mean per command"
+
+The read-only three (`conflicts`, `obligations`, `status`) are the only commands with
+*complete* coverage of everything that applies to them. `land` and `resolve` have their
+intent proved and their refusal NOT proved -- which is exactly backwards from where the
+bugs were, and is the honest state. Everything else has its refusal proved and, apart from
+`wsNew --base N` and `refresh`, no intent theorem at all.

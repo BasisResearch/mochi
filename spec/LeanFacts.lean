@@ -380,10 +380,13 @@ unsafe def treeNodes (built : System.FilePath) (pre : String) (out : System.File
     IO.eprintln s!"leanfacts: the build in {built} is not current (lake build --no-build)"; return 4
   let some E ← Mochi.Shell.Olean.repoNodes built src | do
     IO.eprintln s!"leanfacts: a module of {built} has no .olean"; return 4
-  let some raw ← Mochi.Shell.Olean.repoRaw built src | do
+  -- kind, name and file of the written declarations, and nothing else:
+  -- `repoRaw` would also carry every constant's `refs`, which this does not use
+  -- and which was 25 GB on spec/Mochi (`Olean.repoWritten`).
+  let some written ← Mochi.Shell.Olean.repoWritten built src | do
     IO.eprintln s!"leanfacts: a module of {built} has no .olean"; return 4
   Mochi.Shell.Olean.writeNodes out "tree" s!"lean {Lean.versionString} {Lean.githash}" E
-  let decls := (raw.filter (·.written)).map fun d => s!"{kindTag d.kind}\t{d.name}\t{"/".intercalate d.file}"
+  let decls := written.map fun d => s!"{kindTag d.1}\t{d.2.1}\t{"/".intercalate d.2.2}"
   IO.FS.writeFile (out.toString ++ ".decls") (String.join (decls.map (· ++ "\n")))
   IO.println s!"wrote {out}: {E.size} constants, {decls.length} written declarations"
   return 0

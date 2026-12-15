@@ -48,6 +48,10 @@ SCOPE = [
     "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0", "--quiet", "--",
 ]
 TOKEN = "fuzztok"
+# The second project's marker: present in its store and nowhere else, so any leak
+# between the two projects is a substring search rather than an inference.
+P2_MARK = b"PROJECT-TWO-ONLY-MARK"
+P1_MARK = b"TOK-fixture-project-one"
 # `mochi log` lists the 20 most recent changes unless asked for more; every check here
 # that asks "is this change in the log" must ask for the whole log.
 LOG_ALL = "1000000"
@@ -243,6 +247,7 @@ class User:
     kind: str                      # full | head | ckpt | bare
     cloned: bool = False
     workspaces: dict[str, Ws] = field(default_factory=dict)
+    p2_workspaces: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -270,6 +275,14 @@ class World:
         self.url = f"http://127.0.0.1:{self.port}"
         self.mochi = str(Path(cfg.mochi).resolve())
         self.mochid = str(Path(cfg.mochid).resolve())
+        # A SECOND PROJECT, served by its own daemon from its own store, the way the
+        # box runs `cove` beside `mochi` (docs/mochid.md, Projects). Its fixture
+        # carries a marker token no other store has, so leakage either way is a
+        # grep. P7 is that nothing done to one project reaches the other's store.
+        self.server2 = self.root / "server2"
+        self.port2 = 0
+        self.url2 = ""
+        self.daemon2: subprocess.Popen | None = None
         self.daemon: subprocess.Popen | None = None
         self.daemon_pid: int | None = None
         self.acked: dict[int, str] = {}          # change id -> what acknowledged it
@@ -286,6 +299,13 @@ class World:
         # the known family (C27-R-refresh-drops-edit-recreated) however it is reached,
         # so the report says so instead of looking like a new mechanism
         self.churned: set[str] = set()
+        # Set once a cross-project landing has replaced project two's main with
+        # project one's tree (C27-R-cross-project-land). After that, project two
+        # legitimately does NOT hold its own files, so the content assertions below
+        # would cascade false alarms off a bug that is already filed; the
+        # byte-identity and marker checks still run, because they are about leakage
+        # rather than content.
+        self.p2_contaminated = False
         # 'del' / 'new' per path, from the actual file-system effect. A path with a
         # 'new' after a 'del' was RE-CREATED, which is the open family; a path whose
         # last event is 'del' was only REMOVED, which 1335 fixed -- so a loss there is
@@ -320,11 +340,43 @@ class World:
         seed_more_changes(self, getattr(self.cfg, "seed_changes", 0), seedpaths)
         self.check_fixture(seedpaths)
         self.start_daemon()
+        if getattr(self.cfg, "projects", False):
+            self.build_project2()
         kinds = ["full", "bare", "full", "head"]
         for i in range(users):
             u = User(i, f"u{i + 1}", self.root / f"u{i + 1}", kinds[i % len(kinds)])
             u.dir.mkdir(parents=True, exist_ok=True)
             self.users.append(u)
+
+    def build_project2(self):
+        """The second project's store and daemon. Its only content is marked."""
+        (self.server2 / "src").mkdir(parents=True, exist_ok=True)
+        (self.server2 / "src" / "p2only.txt").write_bytes(P2_MARK + b"\n")
+        (self.server2 / "src" / "shared-name.txt").write_bytes(
+            b"project two's copy " + P2_MARK + b"\n")
+        r = self.sh.run("p2-init", [self.mochi, "init"], self.server2)
+        self._must(r, "project 2 init")
+        r = self.sh.run("p2-seed", [self.mochi, "snapshot", "--agent", "setup", "src"],
+                        self.server2)
+        self._must(r, "project 2 seed")
+        shutil.rmtree(self.server2 / "src")
+        self.port2 = free_port()
+        self.url2 = f"http://127.0.0.1:{self.port2}"
+        log = open(self.logs / "mochid2.log", "ab")
+        self.daemon2 = subprocess.Popen(
+            SCOPE + [self.mochid, "serve", "--port", str(self.port2),
+                     "--token-file", str(self.root / "token")],
+            cwd=str(self.server2), stdout=log, stderr=log, env=self.sh.env)
+        for _ in range(400):
+            try:
+                import urllib.request
+                urllib.request.urlopen(f"{self.url2}/api", timeout=1).read()
+                return
+            except Exception:
+                if self.daemon2.poll() is not None:
+                    raise RuntimeError("the second project's mochid exited at startup")
+                time.sleep(0.05)
+        raise RuntimeError("the second project's mochid never became ready")
 
     def check_fixture(self, seedpaths: dict[str, bytes]):
         """A harness self-check: main really holds the fixture the run was built
@@ -380,6 +432,15 @@ class World:
         self.port = free_port()
         self.url = f"http://127.0.0.1:{self.port}"
         self.start_daemon()
+
+    def stop_daemon2(self):
+        if self.daemon2 and self.daemon2.poll() is None:
+            self.daemon2.terminate()
+            try:
+                self.daemon2.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                self.daemon2.kill()
+        self.daemon2 = None
 
     def stop_daemon(self):
         if self.daemon and self.daemon.poll() is None:
@@ -440,6 +501,17 @@ class World:
     # ---- where submitted bytes may legitimately be --------------------
     def haystacks(self) -> list[tuple[str, bytes]]:
         hay: list[tuple[str, bytes]] = []
+        # The DROPPED-EDIT QUEUE is a legitimate home for bytes, and the fourth place
+        # P3 has to look. When a landing removes or re-creates a path without seeing
+        # another change's edits to it, those edits land in the store and `mochi
+        # conflicts` prints them as an open item -- "F38 dropped edits: ... lines
+        # change 16 added: + TOK-...", with instructions to put them back. They are
+        # neither on main nor in any workspace, so without this the property calls
+        # them lost: it did exactly that twice on head 1521 before this was added.
+        rc = self.sh.run("probe-conflicts", [self.mochi, "conflicts", "--all"],
+                         self.probe)
+        if rc.rc in (0, 4):
+            hay.append(("dropped-edit queue (mochi conflicts)", enc(rc.out)))
         mains, _ = self.main_files()
         for p, b in mains.items():
             hay.append((f"main:{p}", b))
@@ -572,6 +644,45 @@ def check_acked_durable(w: World, mains_log: "Res | None" = None):
                         {"log": r.out[-6000:], "acked": {str(k): v for k, v in w.acked.items()}})
 
 
+def check_project_isolation(w: World, touched_p2: bool, before2: dict[str, bytes]):
+    """P7: nothing done to one project reaches the other project's store.
+
+    The box serves several projects from one machine, one daemon and one store each
+    (docs/mochid.md). Two things must hold, and both are checked by substring rather
+    than by trusting the routing: the second project's store is byte-identical across
+    any step that did not address it, and neither project's store ever contains the
+    other's marker."""
+    if not w.url2:
+        return
+    after2 = w.store_bytes(w.server2)
+    if not touched_p2:
+        for f in STORE_FILES + ["events.jsonl"]:
+            if before2[f] != after2[f]:
+                raise Violation(
+                    "P7-project-isolation",
+                    f"a step that addressed only project one changed project two's "
+                    f".mochi/{f} ({len(before2[f])} B -> {len(after2[f])} B)",
+                    {"file": f})
+    one = (w.server / ".mochi" / "objects").read_bytes()
+    two = (w.server2 / ".mochi" / "objects").read_bytes()
+    if P2_MARK in one:
+        raise Violation("P7-project-isolation",
+                        "project two's marker is in project one's store objects")
+    if w.p2_contaminated:
+        return      # the rest is about content, which a filed bug has already moved
+    r = w.sh.run("p2-log", [w.mochi, "log", "-n", LOG_ALL], w.server2)
+    if r.rc != 0:
+        raise Violation("P1-store-loads",
+                        f"project two's store no longer loads: `mochi log` rc={r.rc}",
+                        {"out": r.out[-3000:], "err": r.err[-3000:]})
+    # project one's changes must not appear in project two's history
+    if any("fuzz step" in ln or "fuzz churn" in ln or "fuzz concurrent" in ln
+           for ln in r.out.splitlines()):
+        raise Violation("P7-project-isolation",
+                        "project one's changes appear in project two's log",
+                        {"log": r.out[-3000:]})
+
+
 def check_clone_prefix(w: World):
     """P4: a full clone's store files are byte-prefixes of the server's."""
     srv = w.server_sig()
@@ -606,6 +717,25 @@ def check_no_lost_bytes(w: World):
         else:
             missing.append(ar)
     if missing:
+        # Before calling anything lost, ask whether the bytes are still IN THE STORE.
+        # A landing that drops another change's edits leaves them in a landed change,
+        # retrievable with `mochi show --at N PATH` and flagged as an open dropped-edit
+        # item -- not on main, not in a workspace, but not lost either. Only bytes that
+        # are in no store at all were truly never kept. Keeping the two apart matters:
+        # on head 1521 every remaining P3 hit was of the recoverable kind, and calling
+        # those "lost user bytes" would have been a false alarm on a deployed fix.
+        objs = (w.server / ".mochi" / "objects")
+        blob = objs.read_bytes() if objs.is_file() else b""
+        recoverable = [x for x in missing if x.token.encode() in blob]
+        if len(recoverable) == len(missing):
+            for x in missing:
+                w.bump("bytes_recoverable_from_history")
+                w.notes.append(
+                    f"step {w.step}: {x.token} ({x.user} ws {x.ws} path {x.path}) is "
+                    f"not on main and in no workspace, but IS in a landed change in "
+                    f"the store (mochi show --at N {x.path}); {x.note}")
+            return
+        missing = [x for x in missing if x.token.encode() not in blob]
         m = missing[0]
         if all(w.recreated(x.path) for x in missing):
             known = ("[known family: C27-R-refresh-drops-edit-recreated, something in "
@@ -617,9 +747,10 @@ def check_no_lost_bytes(w: World):
             known = ""
         raise Violation(
             "P3-no-lost-bytes",
-            f"{known}{len(missing)} submitted token(s) are in no main file, no "
-            f"workspace and no conflict side; first: {m.token} ({m.user} ws {m.ws} "
-            f"path {m.path}, submitted at step {m.step}: {m.note})",
+            f"{known}{len(missing)} submitted token(s) are in NO STORE AT ALL -- not "
+            f"on main, in no workspace, in no conflict side and in no landed change; "
+            f"first: {m.token} ({m.user} ws {m.ws} path {m.path}, submitted at step "
+            f"{m.step}: {m.note})",
             {"missing": [vars(x) for x in missing[:20]],
              "searched": [n for n, _ in hay]})
 
@@ -721,12 +852,15 @@ def check_ws_new_reply(w: World, u: User, ws: str, r: Res):
 
 class Gen:
     def __init__(self, rng: random.Random, faults: bool, diskfull: bool = False,
-                 obligations: bool = False, churn: bool = False):
+                 obligations: bool = False, churn: bool = False,
+                 projects: bool = False, diffsizes: bool = False):
         self.rng = rng
         self.faults = faults
         self.diskfull = diskfull
         self.obligations = obligations
         self.churn = churn
+        self.projects = projects
+        self.diffsizes = diffsizes
         self.ctr = 0
 
     def tok(self, u: str, step: int) -> str:
@@ -758,6 +892,11 @@ class Gen:
             ("claim", 4.0 if (wss and self.obligations) else 0.0),
             ("release", 2.5 if (wss and self.obligations) else 0.0),
             ("forge", 5.0),
+            ("project2", (14.0 if self.projects else 0.0)),
+            # Real-sized diffs. The lead's 21-file Cove landing hit the server's
+            # memory cap (P2 owns that bug); this walks 1..50 files so the next
+            # size-dependent failure shows up with its size attached.
+            ("big_land", (18.0 if self.diffsizes else 2.0) if wss else 0.0),
             ("sorry_edit", 4.0 if (wss and self.obligations) else 0.0),
             # The family both refresh byte-loss findings came from: main removing a
             # path and putting a NEW file at it, under a workspace holding an unlanded
@@ -839,6 +978,16 @@ class Gen:
                                      "rename_back", "rename_cycle",
                                      "to_dir_and_back", "case_cycle"])
             op["token"] = self.tok(u.name, w.step)
+        elif kind == "big_land":
+            op["ws"] = rng.choice(wss)
+            op["n"] = rng.choice([1, 2, 3, 5, 8, 13, 21, 34, 50])
+            op["lines"] = rng.choice([1, 20, 200])
+            op["token"] = self.tok(u.name, w.step)
+        elif kind == "project2":
+            op["what"] = rng.choice(["ws_new", "land", "log", "conflicts", "show",
+                                     "clone", "cross_remote"])
+            op["ws"] = f"p2{u.idx + 1}s{w.step}"
+            op["token"] = self.tok("p2" + u.name, w.step)
         elif kind == "forge":
             op["queries"] = rng.sample(FORGE_QUERIES, rng.randint(2, 5))
         elif kind == "sorry_edit":
@@ -1449,6 +1598,114 @@ def do_op(w: World, op: dict) -> list[Res]:
                     w.bump("churn_also_changed")
                 check_refusal_no_effect(w, before2, r, f"refresh after a churn")
 
+    elif kind == "big_land":
+        ws = u.workspaces.get(op["ws"])
+        if ws:
+            d = ws_dir(w, u, ws.name)
+            if d.is_dir():
+                n, lines, tok = op["n"], op["lines"], op["token"]
+                for i in range(n):
+                    f = d / "gen" / f"g{i:03d}.txt"
+                    f.parent.mkdir(parents=True, exist_ok=True)
+                    f.write_bytes(b"".join(
+                        f"{tok} file {i} line {k}\n".encode() for k in range(lines)))
+                pt = path_tokens(d)
+                before2 = w.server_sig()
+                r = w.sh.run(f"bigland-{n}", [M, "land", "--agent", u.name, "--intent",
+                                              f"fuzz {n}-file diff step {w.step}",
+                                              ws.name, "--remote", URL], u.dir,
+                             timeout=600)
+                out.append(r)
+                note_land(w, r)
+                w.bump(f"big_land_{n}_files_"
+                       + ("ok" if r.rc in APPLIED else f"exit_{r.rc}"))
+                if r.rc in APPLIED:
+                    w.submit(ws, pt, f"{n}-file landing, {lines} lines each")
+                    ack = ack_change(r)
+                    if ack is not None:
+                        w.acked[ack] = f"step {w.step}: {n}-file landing by {u.name}"
+                else:
+                    # a refused landing of any size must have changed nothing
+                    check_refusal_no_effect(w, before2, r, f"a {n}-file landing")
+                    w.notes.append(f"step {w.step}: a {n}-file landing ({lines} lines "
+                                   f"each) was refused, exit {r.rc}: "
+                                   f"{r.text.strip()[:160]}")
+
+    elif kind == "project2":
+        # Work in the second project from the same client directory tree, including
+        # the case that matters most: the SAME workspace directory pointed at the
+        # other project's URL ("cross_remote"), which is how a real agent gets the
+        # two confused.
+        d2 = u.dir / "p2"
+        d2.mkdir(parents=True, exist_ok=True)
+        what = op["what"]
+        if what == "ws_new":
+            r = w.sh.run("p2-wsnew", [M, "workspace", "new", op["ws"], "--base",
+                                      "head", "--remote", w.url2], d2)
+            out.append(r)
+            if r.rc == 0:
+                u.p2_workspaces.append(op["ws"])
+        elif what == "land" and u.p2_workspaces:
+            wsn = u.p2_workspaces[-1]
+            f = d2 / "ws" / wsn / "p2only.txt"
+            if f.is_file():
+                with open(f, "ab") as fh:
+                    fh.write(op["token"].encode() + b"\n")
+            out.append(w.sh.run("p2-land", [M, "land", "--agent", u.name, "--intent",
+                                            f"fuzz project two step {w.step}", wsn,
+                                            "--remote", w.url2], d2))
+        elif what == "clone":
+            cd = u.dir / f"p2clone{w.step}"
+            cd.mkdir(parents=True, exist_ok=True)
+            r = w.sh.run("p2-clone", [M, "clone", "--full", w.url2, "."], cd)
+            out.append(r)
+            if r.rc == 0:
+                # a clone of project two must hold its content and none of one's
+                rl = w.sh.run("p2-clone-show", [M, "show"], cd)
+                if (rl.rc == 0 and not w.p2_contaminated
+                        and "p2only.txt" not in rl.out):
+                    raise Violation("P7-project-isolation",
+                                    "a clone of project two does not hold its files",
+                                    {"show": rl.out[-2000:]})
+                objs = cd / ".mochi" / "objects"
+                if (objs.is_file() and not w.p2_contaminated
+                        and P1_MARK in objs.read_bytes()):
+                    raise Violation("P7-project-isolation",
+                                    "a clone of project two holds project one's marker")
+        elif what == "cross_remote":
+            # project ONE's workspace directory, pointed at project TWO's URL: it must
+            # refuse or answer about project two, never mix the two stores
+            ws = next(iter(u.workspaces), None)
+            if ws:
+                r = w.sh.run("p2-cross", [M, "workspace", "status", ws, "--json",
+                                          "--remote", w.url2], u.dir)
+                out.append(r)
+                if r.rc == 0 and f'"workspace":"{ws}"' in r.out:
+                    # Answering at all is the shape of C27-R-cross-project-land, but it
+                    # reads only the local directory and project two's store, so it is
+                    # recorded rather than failed; the violation is a wrong-project
+                    # LAND, which the next step checks by its effect on the store.
+                    w.bump("project2_answered_about_project_one")
+                before2 = w.store_bytes(w.server2)
+                rl = w.sh.run("p2-cross-land", [M, "land", "--agent", u.name,
+                                                "--intent", f"fuzz cross-project "
+                                                f"step {w.step}", ws, "--remote",
+                                                w.url2], u.dir)
+                out.append(rl)
+                if rl.rc in APPLIED:
+                    after2 = w.store_bytes(w.server2)
+                    if any(before2[f] != after2[f] for f in STORE_FILES):
+                        w.p2_contaminated = True
+                        raise Violation(
+                            "P7-project-isolation",
+                            f"landing project one's workspace {ws} against project "
+                            f"two's URL exited {rl.rc} and changed project two's store",
+                            {"reply": rl.text[-3000:]})
+        else:
+            argv = [M] + (["log", "-n", LOG_ALL] if what == "log" else [what])
+            out.append(w.sh.run(f"p2-{what}", argv + ["--remote", w.url2], d2))
+        w.bump(f"project2_{what}")
+
     elif kind == "forge":
         out.extend(check_forge_http(w, op["queries"]))
 
@@ -1784,7 +2041,7 @@ def seed_store(rng: random.Random) -> dict[str, bytes]:
         "f.txt": b"a\nb\nc\n",
         "g.txt": b"g1\ng2\n",
         "d/h.txt": b"h\n",
-        "README.md": b"# fuzz fixture\n",
+        "README.md": b"# fuzz fixture " + P1_MARK + b"\n",
         "empty.txt": b"",
         "bin.dat": bytes(range(64)),
         "h\u00e9llo.txt": "héllo\nünïcödé\n".encode(),
@@ -1836,7 +2093,8 @@ def seed_more_changes(w: "World", n: int, fixture: dict[str, bytes]):
 def do_run(cfg, ops: list[dict] | None = None):
     rng = random.Random(cfg.seed)
     gen = Gen(rng, cfg.faults, getattr(cfg, "diskfull", False),
-              getattr(cfg, "obligations", False), getattr(cfg, "churn", False))
+              getattr(cfg, "obligations", False), getattr(cfg, "churn", False),
+              getattr(cfg, "projects", False), getattr(cfg, "diffsizes", False))
     w = World(cfg)
     w.build(cfg.users, seed_store(rng))
     trace: list[dict] = []
@@ -1845,6 +2103,8 @@ def do_run(cfg, ops: list[dict] | None = None):
                "seed_changes": getattr(cfg, "seed_changes", 0),
                "obligations": getattr(cfg, "obligations", False),
                "churn": getattr(cfg, "churn", False),
+               "projects": getattr(cfg, "projects", False),
+               "diffsizes": getattr(cfg, "diffsizes", False),
                "mochi": w.mochi, "mochid": w.mochid}
     try:
         replaying = ops is not None
@@ -1856,6 +2116,7 @@ def do_run(cfg, ops: list[dict] | None = None):
             if cfg.verbose:
                 print(f"  step {w.step}: {json.dumps(op)}", flush=True)
             try:
+                before2 = (w.store_bytes(w.server2) if w.url2 else {})
                 w.check_daemon = op["op"] in (
                     "kill_daemon", "lock_while_down", "stale_lock", "fill_disk",
                     "concurrent", "kill_land", "kill_pull", "fsize_land")
@@ -1866,6 +2127,8 @@ def do_run(cfg, ops: list[dict] | None = None):
                 for rr in results:
                     check_named_paths(w, w.users[op["user"]], rr)
                 check_store_loads(w)
+                if w.url2:
+                    check_project_isolation(w, op["op"] == "project2", before2)
                 check_acked_durable(w)
                 check_clone_prefix(w)
                 check_no_lost_bytes(w)
@@ -1896,6 +2159,7 @@ def do_run(cfg, ops: list[dict] | None = None):
                             "killed": r.killed, "out": r.out[-1200:], "err": r.err[-1200:]}
                            for r in w.sh.tail]
         w.stop_daemon()
+        w.stop_daemon2()
     return verdict
 
 
@@ -1960,6 +2224,14 @@ def main():
     ap.add_argument("--seed-changes", type=int, default=0,
                     help="land this many extra changes locally before serving, for a "
                          "bigger store (400 changes over 40 files costs ~7 s)")
+    ap.add_argument("--diff-sizes", action="store_true",
+                    help="make real-sized landings the dominant operation: diffs of "
+                         "1 to 50 files, 1 to 200 lines each, with the outcome counted "
+                         "per size so a size-dependent failure names its own size")
+    ap.add_argument("--projects", action="store_true",
+                    help="serve a SECOND project from its own store and daemon, the "
+                         "way the box runs `cove` beside `mochi`, and check that "
+                         "nothing done to one reaches the other (P7)")
     ap.add_argument("--churn", action="store_true",
                     help="make the remove-then-re-create and rename-then-rename-back "
                          "family the dominant operation: one agent holds an unlanded "
@@ -1995,6 +2267,8 @@ def main():
     cfg.seed_changes = a.seed_changes
     cfg.obligations = a.obligations
     cfg.churn = a.churn
+    cfg.projects = a.projects
+    cfg.diffsizes = a.diff_sizes
     if a.diskfull:
         guard_small(base)
 
@@ -2041,6 +2315,8 @@ def main():
     cfg.seed_changes = data.get("seed_changes", 0)
     cfg.obligations = data.get("obligations", False)
     cfg.churn = data.get("churn", False)
+    cfg.projects = data.get("projects", False)
+    cfg.diffsizes = data.get("diffsizes", False)
     cfg.port = port_for(cfg.seed)
 
     if a.cmd == "replay":

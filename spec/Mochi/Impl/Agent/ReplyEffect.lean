@@ -284,9 +284,14 @@ through `noteWith`, whose three refusals drop the batch the same way
 has to zeta-reduce first, and then the `intent` conditional has to be generalised away so
 that `split` reaches the refusal it is aimed at rather than that one. **`refresh` came off at base 1475**: `refreshActs` adopted `mergeThen` in 1356, so
 `refreshOn`'s five `failA` paths and its `refuseOpen` path no longer carry the merge batch,
-and `refresh_refusal_prints` shows every exit but `exitOk` prints only. `resolve` fails for the separate reason that `resolveExtra` returns `exitUnresolved`
-while `landChecked` keeps the batch (audit bug 3, fixed only in the wrappers). Narrowing
-this list further is C27-R-refuse-after-append. -/
+and `refresh_refusal_prints` shows every exit but `exitOk` prints only. `resolve` stays for the separate reason that `resolveExtra` returns `exitUnresolved`
+while `landChecked` keeps the batch (audit bug 3). That is deliberate and it is now
+documented rather than bare: 1176 fixed it in the transaction wrapper and left this
+reference planner unguarded on purpose, so **A for `resolve` is proved where production
+runs it** -- `Remote.ResolveRefusal.resolve_refusal_has_no_effect` -- and the exclusion
+here records that the REFERENCE planner, the thing every twin is proved equal to, still
+commits on a refusal. Fixing it here would have to change every twin in the same landing.
+Narrowing this list further is C27-R-refuse-after-append. -/
 def ACmd.refusalCommits : ACmd → Bool
   | .resolve .. => true    -- Cli.lean:2077, audit bug 3; fixed only in the wrappers
   | _ => false

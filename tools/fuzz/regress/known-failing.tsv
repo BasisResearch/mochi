@@ -15,3 +15,6 @@ textgate_local_vs_remote.sh	C27-R-textgate-scope
 # takes a path whose KEY changed out of the view it syncs to, which covers all six churn
 # routes fuzz measured (new bytes, binary, same bytes, rename back, file->dir->file,
 # case-only rename), so both of these now pass and an XPASS would be red.
+# Added on head 1521 by fuzz: the --projects arm found that a workspace pointed at
+# another project's URL lands its whole tree into that project.
+cross_project_land.sh	C27-R-cross-project-land

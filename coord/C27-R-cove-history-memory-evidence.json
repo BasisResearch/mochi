@@ -1,0 +1,86 @@
+{
+  "source_base": 1523,
+  "patch_sha256": "80cd36f8c50395253e16fb1d99d4d338fc587241e214d14ab4d03c8532c88296",
+  "canonical_base123": {
+    "objects": "2424e85e1de0c50a8f371c7197bf6af809059f061381d3b3df6e12ee7c242e58",
+    "log": "45087faf061d9e8fb72effe4412c861d7aba35481ad13e32049cedf0049fedc5"
+  },
+  "control_binary_sha256": {
+    "mochi": "56f69ad5385405922e27cf212d556608c5ceae44e77e90acf62604f1ab029cfc",
+    "mochid": "8fbb8f4eb22ba7b13f517d2e45e6b13a3069fe23a366f66a3aa1531085c00b91"
+  },
+  "history": {
+    "label": "land",
+    "seconds": 21.733345319516957,
+    "exit": 1,
+    "stdout": "",
+    "stderr": "the landing exceeded the server's memory cap; it was not landed\n(the server kept running)\nhint: nothing was landed and your workspace is unchanged. Sending the same request again will most likely hit the cap again: tell the lead (a request too big for the server) rather than retrying.\n",
+    "memory": {
+      "parent_rss_kib": 854676,
+      "parent_private_kib": 838400,
+      "parent_pss_kib": 838418,
+      "concurrent_pss_kib": 4143073,
+      "child_rss_kib": 3702552,
+      "child_private_kib": 3297824,
+      "child_pss_kib": 3500118
+    }
+  },
+  "explicit_hot_control": {
+    "label": "land",
+    "seconds": 3.421872611157596,
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"workspace\":\"lead-cove-5c739\",\"change\":124,\"flags\":[\"clean\"],\"stale\":[],\"conflicts\":[],\"reads\":[],\"changed\":[],\"sides\":[],\"decl_stale\":[],\"p4_dropped\":[],\"gate\":{\"how\":\"off\",\"ok\":true,\"pinned_changed\":[],\"new_axioms\":[],\"theorems_lost\":[],\"fingerprint\":false},\"dropped\":[],\"tree_conflicts\":[],\"stale_via\":[],\"field_conflicts\":[],\"field_unparsed\":[],\"field_merged\":[],\"build_reads\":[],\"exit\":0}\n",
+    "stderr": "",
+    "memory": {
+      "parent_rss_kib": 909864,
+      "parent_private_kib": 907676,
+      "parent_pss_kib": 907693,
+      "concurrent_pss_kib": 1462127,
+      "child_rss_kib": 1004760,
+      "child_private_kib": 606884,
+      "child_pss_kib": 806062
+    }
+  },
+  "actual_launcher": {
+    "label": "land",
+    "seconds": 2.1203220672905445,
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"workspace\":\"lead-cove-5c739\",\"change\":124,\"flags\":[\"clean\"],\"stale\":[],\"conflicts\":[],\"reads\":[],\"changed\":[],\"sides\":[],\"decl_stale\":[],\"p4_dropped\":[],\"gate\":{\"how\":\"off\",\"ok\":true,\"pinned_changed\":[],\"new_axioms\":[],\"theorems_lost\":[],\"fingerprint\":false},\"dropped\":[],\"tree_conflicts\":[],\"stale_via\":[],\"field_conflicts\":[],\"field_unparsed\":[],\"field_merged\":[],\"build_reads\":[],\"exit\":0}\n",
+    "stderr": "",
+    "memory": {
+      "parent_rss_kib": 916804,
+      "parent_private_kib": 914640,
+      "parent_pss_kib": 914658,
+      "concurrent_pss_kib": 1370194,
+      "child_rss_kib": 919720,
+      "child_private_kib": 514632,
+      "child_pss_kib": 716653
+    }
+  },
+  "checkout": {
+    "files": 1301,
+    "mismatches": 0
+  },
+  "measurement": "100ms sampled PSS/private/RSS lower bounds; never add fork RSS; exact3222MiB private child cap; all private-loopback stores; same binary SHA at1518 and source1523; loaded path, one child. Wall times are separate runs, not speedup estimate.",
+  "proofs": [
+    "Mochi.Remote.VerifiedProject.gated_eq_history",
+    "Mochi.Remote.VerifiedProject.report_eq_history"
+  ],
+  "axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+  ],
+  "assumptions": "Existing C27-G NoCollisionF/NoCollisionR, SnapOK, and Twin provenance. Cove123 imported using proved mogi --mochi per C27-R-cove-import; importWindow_twinL preserves Twin; only Mochi commands thereafter. No new load-level provenance certificate is claimed.",
+  "gates": {
+    "no_sorry_text": 0,
+    "standard_axioms_only": true,
+    "existing_lean_source_edits": 0,
+    "existing_spec_definition_edits": 0,
+    "ordinary_integration_suites": 4,
+    "fuzzer": "8pass,1knownexpectedC27-R-textgate-scope,0unexpected",
+    "launcher": "Cove hot and unknown project argument parity PASS",
+    "fresh_checkout_mismatches": 0
+  },
+  "production": "No write, no retry, no SSH modification. Approved read-only script failed SSH255 publickey; production ExecStart/journal not independently captured."
+}

@@ -15,15 +15,16 @@ set -u
 project "${1:-mochi}" || exit 1
 WWW=${MOCHI_WWW:-/var/www/mochi}
 W=${MOCHI_STATEMENTS_DIR:-/var/lib/mochi/statements}
+CACHE=${MOCHI_BUILD_CACHE:-$WWW/build-cache}
 LF=${MOCHI_LEANFACTS:-$BIN/leanfacts}
 LEAN=${MOCHI_LEAN:-/opt/mochi-lean}
 # Bound the build. `lake build $mods` names every module of spec/Mochi as a root,
 # and Lake runs as many `lean` processes at once as LEAN_NUM_THREADS, which
 # defaults to the core count: on the box that is 32 of them against a 24 GB
 # MemoryMax, which OOM-killed the unit after 2 min 23 s (24 GB plus 2.3 GB swap).
-# mochi-build-cache-fill does not hit it because it pulls the artefacts with
-# `build-cache get` first and has almost nothing left to compile; this one has no
-# cache step, so after any gap it is a full build.
+# This pulls the cache's artefacts first too (below), so a full build should be
+# rare; the cap is what holds when the cache misses -- which is every head the
+# fill has not reached yet, and is how this unit was OOM-killed once already.
 #
 # Lake 5.0.0 has no --jobs: `lake build -j N` is "unknown short option '-j'".
 # LEAN_NUM_THREADS is the knob, and it really does bound the job pool -- measured,
@@ -44,8 +45,15 @@ while :; do
     rsync -a --delete --exclude .lake "$S/ws/$n/spec/" "$W/build/"
     t0=$(date +%s)
     mods=$(cd "$W/build" && { echo Mochi; find Mochi -name '*.lean' | sed 's/\.lean$//; s#/#.#g'; } | sort -u)
+    # Start from the cache's own outputs, as mochi-build-cache-fill does: the
+    # .olean files it put there are for exactly these inputs, so a full build is
+    # rare rather than routine. Some .olean files embed their source's absolute
+    # path, so taking the cache's copies rather than rebuilding against them is
+    # what keeps the import hashes the ones a fresh workspace has. A miss just
+    # leaves the build to do, bounded by LEAN_NUM_THREADS above.
+    (cd "$W/build" && $BIN/mochi build-cache get --dir "$CACHE" > "$W/build.log" 2>&1)
     # shellcheck disable=SC2086
-    if (cd "$W/build" && lake build $mods > "$W/build.log" 2>&1) && \
+    if (cd "$W/build" && lake build $mods >> "$W/build.log" 2>&1) && \
        "$LF" tree-nodes "$W/build" Mochi "$W/new.nodes" > "$W/nodes.log" 2>&1; then
       if [ -f "$W/last.nodes" ]; then
         "$LF" tree-check "$W/last.nodes" "$W/new.nodes" "$W/build/pinned" > "$W/check.json" 2> "$W/check.err"

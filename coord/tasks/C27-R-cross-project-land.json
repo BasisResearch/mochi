@@ -1,0 +1,18 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-cross-project-land",
+  "title": "A workspace pointed at another project's URL lands its whole tree into that project, exit 0 and \"flags: clean\", replacing that project's main",
+  "owner": "—",
+  "state": "decide",
+  "blocked_on": "the lead routes it; fuzz does not fix core bugs",
+  "dep": [],
+  "crit": true,
+  "done_when": "a command that names a workspace recorded against one project refuses when given another project's --remote, unless an explicit override is given, and tools/fuzz/regress/cross_project_land.sh passes.",
+  "detail": "fuzz 2026-12-15, found by the --projects arm (a second project served from its own store and daemon, the way the box runs cove beside mochi) at seed 130004 on head 1521, then reproduced standalone as tools/fuzz/regress/cross_project_land.sh. A workspace made against project ONE (ws/w/.mochi/remote records project one's URL) and then landed with project TWO's --remote LANDS PROJECT ONE'S WHOLE TREE INTO PROJECT TWO: 'change 2 submitted / change 2 landed / flags: clean', exit 0. Project two's main afterwards holds project one's a.txt and b.txt and has LOST its own p2only.txt, because the landing is computed against project two's change 1 as though it were the workspace's base -- `workspace status w --remote <project two>` shows it plainly: {\"clean\":false,\"changed\":[],\"added\":[\"a.txt\",\"b.txt\"],\"removed\":[\"p2only.txt\"]}. No store is read across the boundary, so this is not the leak the isolation brief imagined; it is worse in effect, because one mistyped or mis-defaulted --remote silently replaces a whole project's main with another project's content and reports it as clean. The client has what it needs to refuse and does not: the workspace records its own project in .mochi/remote, and the base number it carries means a different change in every project, so a mismatch is a comparison away. Blast radius, measured: the mirror guard landed as C27-R-mirror-guard WOULD stop this reaching GitHub -- the export drops more than a fifth of the branch's paths, so mochi-github-sync refuses and logs instead of pushing. That is a backstop, not a fix. What the --projects arm checked and found CLEAN on 1521, so the isolation itself holds: project two's store is byte-identical across every step that addressed only project one; neither store ever contains the other's marker; project one's changes never appear in project two's log; a full clone of project two holds its files and none of project one's marker.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "tools/fuzz/regress/cross_project_land.sh; coord/C27-R-fuzz.md finding 12.",
+  "ord": 2310
+ }
+]

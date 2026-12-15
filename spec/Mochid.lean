@@ -36,6 +36,7 @@ import Mochi.Disk.StoreRd
 import Mochi.Disk.KeyWrite
 import Mochi.Foot.Daemon
 import Mochi.Remote.PullB
+import Mochi.Remote.PullRanges
 import Mochi.Remote.Http
 import Mochi.Remote.TextGate
 import Mochi.Remote.TreeGate
@@ -96,6 +97,7 @@ import Mochi.Shell.FlatBoot
 import Mochi.Shell.FlatBootStamp
 import Mochi.Foot.FlatBootPacket
 import Mochi.Foot.SavedBasis
+import Mochi.Foot.BasisPacket
 import Mochi.Foot.AfterLookup
 import Std.Time
 import Std.Async.TCP
@@ -2782,6 +2784,8 @@ structure FootRuntime where
   bases : IO.Ref (List (Nat × Mochi.Impl.Fast.WorkspaceB))
   saved : IO.Ref (Option Mochi.Foot.FlatBootReuse.SavedRows)
   objectPrefix : Mochi.Shell.FlatBootStamp.Prefix
+  raw : Mochi.Disk.Mmap
+  bootHead : Option Nat
   paths : Option Mochi.Foot.FlatBootReuse.SavedRows
 
 /-- The same flat-cache producer and writer. Its temporary graphs live in the
@@ -3055,6 +3059,51 @@ def serveFootWire (d : Daemon) (c : TCP.Socket.Client) (f : Unit → ByteArray) 
   | none => sendClose c (busy "the read took too long\n")
   discard <| IO.wait task
 
+
+/-- PullRanges.reply_eq proves the concatenated sends are the unchanged pull
+wire. Iterate only offsets here; constructing the model's whole parts list
+would retain every chunk. The mapping is the ready snapshot's immutable base. -/
+def sendPullRanges (c : TCP.Socket.Client) (b : Bytes) (m : Mochi.Disk.Mmap)
+    (tail records : ByteArray) (n off : Nat) : IO Unit := do
+  let objectCount := m.size+tail.size-n
+  let logCount := records.size-off
+  try
+    (c.send (Mochi.Remote.PullRanges.head (replyVersion b) objectCount logCount)).block
+    for p in Mochi.Remote.PullRanges.ranges n (m.size-n) do
+      (c.send (m.slice p.1 p.2)).block
+    let start := n-m.size
+    for p in Mochi.Remote.PullRanges.ranges start (tail.size-start) do
+      (c.send (tail.extract p.1 (p.1+p.2))).block
+    (c.send (Mochi.Remote.PullRanges.logHead logCount)).block
+    for p in Mochi.Remote.PullRanges.ranges off (records.size-off) do
+      (c.send (records.extract p.1 (p.1+p.2))).block
+    (c.shutdown).block
+  catch _ => pure ()
+
+/-- Only the exact prefix decision crosses the bounded fork; large successful
+pulls are sent from the already-open mapping in fixed-size pieces. The same
+pool, soft/hard deadlines, version and prefix refusal are retained. -/
+def servePullRangesFoot (d : Daemon) (f : FootRuntime) (S : FootSnapshot)
+    (c : TCP.Socket.Client) (rt : Http.Route) (n : Nat) (hash log : Bytes) : IO Unit := do
+  let .proto b _ := rt | return ← (serveFootWire d c
+    (fun _ => PullB.render rt (PullB.answer n hash log S.bytes S.l)))
+  let task ← IO.asTask (prio := .dedicated) do
+    match ← wireFoot d (Mochi.Remote.PullRanges.check n hash log (Thunk.mk fun _ => S.bytes) S.l) with
+    | .error what => pure (Except.error what : Except String Bool)
+    | .ok bytes => match Mochi.Impl.BCodec.bool.decode bytes with
+      | some yes => pure (.ok yes)
+      | none => pure (.error "memory")
+  let timer ← (Std.Async.sleep (.ofNat d.L.readSoftMs.toUInt32.toNat)).toIO
+  let result ← IO.waitAny [task.map some, Task.map (x := timer) (sync := true) (fun _ => none)]
+  match result with
+  | some (.ok (.ok true)) => sendPullRanges c b f.raw S.ot S.l n log.length
+  | some (.ok (.ok false)) => sendCloseB c (PullB.render rt Mochi.Remote.PullRanges.refusal)
+  | some (.ok (.error what)) => sendClose c (busy s!"the read exceeded its {what} cap\n")
+  | some (.error e) => sendClose c (busy s!"{e}\n")
+  | none => sendClose c (busy "the read took too long\n")
+  discard <| IO.wait task
+
+
 def newFootJob (reqB : ReqB) (rt : Http.Route) (adoptWorkspace : Bool := false) : IO Job := do
   let answer ← IO.Promise.new
   let cand ← IO.Promise.new
@@ -3081,14 +3130,47 @@ def statusBasisForFoot (f : FootRuntime) (S : FootSnapshot) (n : Nat) : IO (Opti
   f.bases.modify (Mochi.Foot.BasisSharing.keep size cap n fs)
   return some fs
 
+
+/-- The original cache policy, with only a cold historical producer moved
+into the existing bounded fork. BasisPacket.produce_eq preserves its result. -/
+def statusBasisInFoot (d : Daemon) (f : FootRuntime) (S : FootSnapshot) (n : Nat) : IO (Option Mochi.Impl.Fast.WorkspaceB) := do
+  if let some (_, fs) := (← f.bases.get).find? (·.1 == n) then return some fs
+  let .ok D := S.rd | return none
+  unless D.reads.main.contains n do return none
+  let base := ((← f.bases.get).head?.map Prod.snd).getD []
+  let t0 ← IO.monoMsNow
+  let direct := match f.paths with
+    | some (c,rows) => c == n && !rows.isEmpty
+    | none => false
+  let packet ← if d.child && !direct then do
+      let (code,bytes) ← planChildRaw
+        (Mochi.Foot.BasisPacket.produceRefs base f.paths f.flat
+          (Mochi.Foot.BasisPacket.basisReaderAt f.bootHead f.keys D.reads n) n)
+        d.L.landMemBytes.toUInt64 (min d.L.landHardMs 4000000000).toUInt32
+      pure (if code == 0 then Mochi.Foot.BasisPacket.decodeRefs base bytes else none)
+    else pure none
+  let result := match packet with
+    | some fs => fs
+    | none => Mochi.Foot.SavedBasis.basis f.paths f.flat D.reads n
+  let some fs := result | return none
+  unless direct do logD s!"historical status basis: base={n} child={packet.isSome} wall_ms={(← IO.monoMsNow)-t0}"
+  let size (w : Mochi.Impl.Fast.WorkspaceB) : Nat := w.foldl (fun z (p,b) =>
+    z + b.size + p.foldl (fun z s => z + s.utf8ByteSize + 32) 64) 0
+  -- Keep the current basis and one predecessor, sharing unchanged bytes.
+  -- BasisSharing.keep_eq proves this is the old bounded cache value.
+  let cap := 96 * 1024 * 1024
+  if size fs > cap then return none
+  f.bases.modify (Mochi.Foot.BasisSharing.keep size cap n fs)
+  return some fs
+
 /-- `statusRefsReply` over mapped reads: the same envelope, the same
 `StatusBasis.plan`, the same persistent dictionary. -/
-def statusRefsReplyFoot (f : FootRuntime) (S : FootSnapshot) (body : ByteArray) : IO ByteArray := do
+def statusRefsReplyFoot (d : Daemon) (f : FootRuntime) (S : FootSnapshot) (body : ByteArray) : IO ByteArray := do
   let some (ws, j, n, k, rs) := StatusRefs.requestB.decode body
     | return responseB 400 "text/plain" "invalid compact status\n".toUTF8
-  let some canonical ← statusBasisForFoot f S n
+  let some canonical ← statusBasisInFoot d f S n
     | return responseB 409 "text/plain" "status needs the original planner\n".toUTF8
-  let old ← if rs.any (·.2.isNone) then statusBasisForFoot f S k else pure (some [])
+  let old ← if rs.any (·.2.isNone) then statusBasisInFoot d f S k else pure (some [])
   let some old := old | return responseB 409 "text/plain" "reference base unavailable\n".toUTF8
   let some files := StatusRefs.unpack old rs
     | return responseB 409 "text/plain" "reference path unavailable\n".toUTF8
@@ -3107,13 +3189,21 @@ def serveStatusRefsFoot (d : Daemon) (f : FootRuntime) (S : FootSnapshot)
   d.reading.modify (·.insert id (← IO.monoMsNow))
   let rT ← IO.asTask (prio := .dedicated) do
     match basis with
-    | none => statusRefsReplyFoot f S body
+    | none => statusRefsReplyFoot d f S body
     | some n =>
       let source : IO (Option Mochi.Impl.Fast.WorkspaceB) := do
-        if !diffBasis then return ← statusBasisForFoot f S n
+        if !diffBasis then return ← statusBasisInFoot d f S n
         let .ok D := S.rd | return none
         unless D.reads.main.contains n do return none
-        return some (Mochi.Foot.RefreshRd.viewFilesAnyB D.reads (some n))
+        let base := ((← f.bases.get).head?.map Prod.snd).getD []
+        let packet ← if d.child then do
+            let (code,bytes) ← planChildRaw (Mochi.Foot.BasisPacket.produceAnyRefs base (Mochi.Foot.BasisPacket.basisReaderAt f.bootHead f.keys D.reads n) n)
+              d.L.landMemBytes.toUInt64 (min d.L.landHardMs 4000000000).toUInt32
+            pure (if code == 0 then Mochi.Foot.BasisPacket.decodeRefs base bytes else none)
+          else pure none
+        return match packet with
+          | some fs => fs
+          | none => some (Mochi.Foot.RefreshRd.viewFilesAnyB D.reads (some n))
       match ← source with
       | none => return responseB 409 "text/plain" "canonical status base unavailable\n".toUTF8
       | some fs =>
@@ -3211,7 +3301,7 @@ def handleFoot (d : Daemon) (f : FootRuntime) (c : TCP.Socket.Client) : IO Unit 
             return
         match reqB with
         | .other (.pull n hash log) =>
-          serveFootWire d c (fun _ => PullB.render rt (PullB.answer n hash log P.snapshot.bytes P.snapshot.l))
+          servePullRangesFoot d f P.snapshot c rt n hash log
         | _ =>
           if cls == .land then
             let job ← newFootJob reqB rt (Mochi.Impl.Agent.WsNewGuard.adoptsTarget h.target)
@@ -3333,7 +3423,7 @@ def serveFoot (args : List String) : IO UInt32 := do
     footprintPhase "prepared tables"
     let om := D.objects
     let size := om.size
-    let objects := Thunk.mk fun _ => om.slice 0 size
+    let objects := Mochi.Remote.PullRanges.objects om
     let textIndex ← prepareFootTexts D ob lb
     footprintPhase "prepared text index"
     let flatStart ← IO.monoMsNow
@@ -3374,7 +3464,7 @@ def serveFoot (args : List String) : IO UInt32 := do
     -- The first publication builds its table from saved; accept waits for it.
     -- Keeping another immutable copy here pins all boot line IDs after a merge.
     let f : FootRuntime := ⟨← IO.mkRef none,prepared.keys,none,← IO.mkRef [],← IO.mkRef saved,
-      objectPrefix,none⟩
+      objectPrefix,om,D.small.headIs,none⟩
     footprintPhase "runtime"
     let F := Mochi.Foot.AfterLookup.ops d.prov none objects lb reads
     let state := Mochi.Remote.DaemonReplyB.ready objects size lb reads

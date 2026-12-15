@@ -1,0 +1,10 @@
+[
+ {
+  "id": "C27-R-cove-history-memory",
+  "state": "done",
+  "owner": "codex-s4p2",
+  "title": "Urgent: real Cove21-file history-path land exceeds child memory cap",
+  "ord": 27213,
+  "detail": "2026-12-15 codex-s4p2: urgent exactbase123 Cove21-file116669B patch reproduced. Cause: project launcher lacks --hot, unlike main service and earlier private Cove matrices. Native trace finishes snapshot then reportDataOn->storeOfF materialises all history/op causal pasts and hits3222MiB child cap. Original21.73s refused/3.145GiB childprivate; samebinary explicit hot3.422s clean/592.7MiB; actual modifiedlauncher2.120s clean/502.6MiB childprivate, groupPSS1.307GiB. Fresh124checkout1301files,mismatches0. Fix cove-only --hot under existing C27-G Twin provenance: newlyhosted Cove123 uses proved mogi --mochi import per C27-R-cove-import; importWindow_twinL preserves it. Unknownproject args unchanged; permanentlauncherregression. VerifiedProject.gated_eq_history and report_eq_history compiled with propext/Classical.choice/Quot.sound only, existing load/Twin/no-collision assumptions. No existing Lean source/Specdef edited, no newfunctions/admission/TCBprimitive. Native/default buildPASS, full no_sorry_text0,4integrationsPASS, standardfuzzer8pass/1knownexpectedC27-R-textgate-scope/0unexpected. Measured daemonSHA identical1518/1523. No productionCovewrite/retry. Approved read-onlySSHfailed255publickey once; no retries, production9.7GB peak not independently attributed. Deploy launcher via install.sh and restartCove; no binaryalgorithmchange. Reportcoord/C27-R-cove-history-memory.md and evidenceJSON. Cold/local-land algorithm memory remains parkedC27-R-local-land; this hot-provenance fix does not claim to solve arbitrary non-Twin stores."
+ }
+]

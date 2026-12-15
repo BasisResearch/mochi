@@ -1,0 +1,328 @@
+import Mochi.Impl.Agent.ReplyEffect
+
+/-! # exits_known: every command's exit code is one of the documented six
+
+C27-R-spec-family, A's companion. `docs/agent-workflow.md` documents six exit codes and
+agents branch on them; nothing said the planner only ever reports those. This says it of
+`runAOn`, the whole command (S0a), and says the stronger thing while it is at it: the
+command reports an exit **at all**, so `exitOf` is never `none` on a real command.
+
+The shape that makes it go through is `ExitSet`, an existential rather than a conditional.
+An earlier attempt stated it as "if it reports an exit then the exit is known", which does
+not compose: a prefix's exit matters only when the suffix sets none, so `A ++ B` needed a
+fact about `A` that is false in general. `ExitSet B → ExitSet (A ++ B)` is unconditional,
+which is what every wrapper needs -- a batch in front of a reply cannot change the reply's
+exit (`exitOf_append`).
+
+Being one of the six is `knownExit`, named against the documented constants rather than
+`n ≤ 5`, with `knownExit_iff_le` bridging to the arithmetic the `max`-combined reply exit
+is proved through. -/
+namespace Mochi.Impl.Agent
+open Mochi Mochi.Impl Mochi.Impl.Cli Mochi.Impl.Fast
+
+/-- The six documented exit codes (docs/agent-workflow.md). -/
+def knownExit (n : Nat) : Bool :=
+  n == exitOk || n == exitFailed || n == exitUsage || n == exitFlagged
+    || n == exitOpen || n == exitUnresolved
+
+theorem knownExit_iff_le (n : Nat) : knownExit n = true ↔ n ≤ 5 := by
+  unfold knownExit exitOk exitFailed exitUsage exitFlagged exitOpen exitUnresolved
+  constructor
+  · intro h; simp only [Bool.or_eq_true, beq_iff_eq] at h; omega
+  · intro h
+    match n, h with
+    | 0, _ => rfl
+    | 1, _ => rfl
+    | 2, _ => rfl
+    | 3, _ => rfl
+    | 4, _ => rfl
+    | 5, _ => rfl
+
+/-- **The command reported an exit, and it is one of the six.** Stronger than "known if
+any": every path of every command sets a code, so `exitOf` is never `none`. -/
+def ExitSet (acts : List Action) : Prop := ∃ k, exitOf acts = some k ∧ k ≤ 5
+
+theorem ite_le5 {c : Prop} [Decidable c] {a b : Nat} (ha : a ≤ 5) (hb : b ≤ 5) :
+    (if c then a else b) ≤ 5 := by
+  by_cases h : c <;> simp [h, ha, hb]
+
+theorem landExit_le (r : Report) : landExit r ≤ 5 := by
+  unfold landExit; exact ite_le5 (by decide) (by decide)
+
+/-- `exitOf` over a concatenation: the right side decides if it sets an exit, else the
+left. The one fact every wrapper needs -- a batch in front of a reply cannot change the
+reply's exit. -/
+theorem foldExit_eq : ∀ (B : List Action) (a : Option Nat),
+    B.foldl (fun r x => match x with | .exit n => some n | _ => r) a
+      = (match B.foldl (fun r x => match x with | .exit n => some n | _ => r) none with
+         | some k => some k | none => a) := by
+  intro B
+  induction B with
+  | nil => intro a; rfl
+  | cons x xs ih =>
+    intro a
+    match x with
+    | .exit m =>
+      simp only [List.foldl_cons]
+      rw [ih (some m)]
+      cases xs.foldl (fun r x => match x with | .exit n => some n | _ => r) none <;> rfl
+    | .out _ | .err _ | .mkdir _ | .append _ _ | .write _ _ | .appendAfter _ _ | .rmtree _ =>
+      simp only [List.foldl_cons]
+      exact ih a
+
+theorem exitOf_append (A B : List Action) :
+    exitOf (A ++ B) = (match exitOf B with | some k => some k | none => exitOf A) := by
+  simp only [exitOf, List.foldl_append]
+  exact foldExit_eq B _
+
+/-- A suffix that sets an exit fixes the whole list's exit. -/
+theorem exitSet_append {A B : List Action} (hB : ExitSet B) : ExitSet (A ++ B) := by
+  obtain ⟨k, hk, hle⟩ := hB
+  exact ⟨k, by rw [exitOf_append, hk], hle⟩
+
+theorem exitSet_exit {A : List Action} {k : Nat} (h : k ≤ 5) : ExitSet (A ++ [.exit k]) :=
+  ⟨k, by simp [exitOf, List.foldl_append], h⟩
+
+theorem exitSet_failA (json : Bool) (msg : String) : ExitSet (failA json msg) :=
+  ⟨exitFailed, by cases json <;> simp [failA, exitOf], by decide⟩
+
+theorem exitSet_checkoutActs (now : Nat) (json : Bool) (ws : String) (st : FState)
+    (v : FView) (dir : String) (marker : Base) :
+    ExitSet (checkoutActs now json ws st v dir marker) :=
+  ⟨exitOk, exitOf_checkoutActs now json ws st v dir marker, by decide⟩
+
+theorem exitSet_conflictsActs (json : Bool) (st : FState) : ExitSet (conflictsActs json st) := by
+  unfold conflictsActs
+  dsimp only
+  split
+  · exact exitSet_failA _ _
+  · refine exitSet_exit ?_
+    exact ite_le5 (by decide) (by decide)
+
+theorem exitSet_obligationsActs (json : Bool) (st : FState) : ExitSet (obligationsActs json st) := by
+  unfold obligationsActs
+  dsimp only
+  refine exitSet_exit ?_
+  exact ite_le5 (by decide) (by decide)
+
+theorem exitSet_statusActs (json : Bool) (ws : String) (inp : Input) (st : FState) :
+    ExitSet (statusActs json ws inp st) := by
+  unfold statusActs
+  dsimp only
+  split
+  · exact exitSet_failA _ _
+  · exact exitSet_failA _ _
+  · split
+    · exact exitSet_failA _ _
+    · refine exitSet_exit ?_
+      decide
+
+theorem exitSet_headWorkspace (inp : Input) (json : Bool) (nm : String)
+    (o l : Bytes) (st : FState) : ExitSet (headWorkspace inp json nm o l st) := by
+  unfold headWorkspace
+  split
+  · exact exitSet_checkoutActs _ _ _ _ _ _ _
+  · dsimp only
+    split
+    · exact exitSet_failA _ _
+    · split
+      · exact exitSet_failA _ _
+      · simp only [mergeThen, exitOf_checkoutActs, beq_self_eq_true, ↓reduceIte]
+        exact exitSet_append (exitSet_checkoutActs _ _ _ _ _ _ _)
+
+theorem exitSet_noteWith (inp : Input) (json : Bool) (o l : Bytes)
+    (a kind ob : String) (want : Option String) :
+    ExitSet (noteWith inp json o l a kind ob want) := by
+  unfold noteWith
+  dsimp only
+  generalize (if kind = "claim" then claimIntent ob else releaseIntent ob) = intent
+  split
+  · exact exitSet_failA _ _
+  · split
+    · exact exitSet_failA _ _
+    · split
+      · exact exitSet_failA _ _
+      · exact ⟨exitOk, exitOf_append_exit3 _ _ _ _, by decide⟩
+
+theorem exitSet_claimActs (inp : Input) (json : Bool) (o l : Bytes) (st : FState)
+    (ob a : String) : ExitSet (claimActs inp json o l st ob a) := by
+  unfold claimActs
+  split
+  · exact exitSet_failA _ _
+  · split
+    · exact ⟨exitOk, by simp [exitOf], by decide⟩
+    · exact exitSet_failA _ _
+  · exact exitSet_noteWith _ _ _ _ _ _ _ _
+
+theorem exitSet_releaseActs (inp : Input) (json : Bool) (o l : Bytes) (st : FState)
+    (ob a : String) : ExitSet (releaseActs inp json o l st ob a) := by
+  unfold releaseActs
+  split
+  · split
+    · exact exitSet_noteWith _ _ _ _ _ _ _ _
+    · exact exitSet_failA _ _
+  · exact exitSet_failA _ _
+  · exact exitSet_failA _ _
+
+/-- The extras `runAOn` actually passes all report a documented code: the base one is
+`exitOk`, `withBuildReads` passes its inner code through, `withFields` maxes it with a
+flag, and `resolve`'s reports `exitOk` or `exitUnresolved`. -/
+def ExtraKnown (extra : FState → List (Change R) → Change R → Report →
+    List Action × List (String × Forge.Json.J) × Nat) : Prop :=
+  ∀ st S c r, ((extra st S c r).2.2) ≤ 5
+
+theorem extraKnown_base : ExtraKnown (fun _ _ _ _ => ([], [], exitOk)) :=
+  fun _ _ _ _ => by simp [exitOk]
+
+theorem extraKnown_withBuildReads (json : Bool) (gr : List (List String))
+    {extra : FState → List (Change R) → Change R → Report →
+      List Action × List (String × Forge.Json.J) × Nat} (h : ExtraKnown extra) :
+    ExtraKnown (withBuildReads json gr extra) :=
+  fun st S c r => h st S c r
+
+theorem extraKnown_withFields (inp : Input) (json : Bool)
+    (fc : List (List String × List (Fields.Key × Option Fields.Val × Option Fields.Val)))
+    (un : List (List String)) (mg : List (List String × String))
+    {extra : FState → List (Change R) → Change R → Report →
+      List Action × List (String × Forge.Json.J) × Nat} (h : ExtraKnown extra) :
+    ExtraKnown (withFields inp json fc un mg extra) :=
+  fun st S c r => Nat.max_le.2 ⟨h st S c r, ite_le5 (by decide) (by decide)⟩
+
+theorem extraKnown_resolveExtra (now : Nat) (ws : String) (ids : List String) :
+    ExtraKnown (resolveExtra now ws ids) :=
+  fun _ _ _ _ => ite_le5 (by decide) (by decide)
+
+theorem exitSet_landReplyOf (inp : Input) (json : Bool) (ws dir : String) (cid : ChangeId)
+    {extra : FState → List (Change R) → Change R → Report →
+      List Action × List (String × Forge.Json.J) × Nat}
+    (dropped : List (List String × String)) (retry : Bool)
+    (rep : Except String (FState × Change R × Report)) (hx : ExtraKnown extra) :
+    ExitSet (landReplyOf inp json ws dir cid extra dropped retry rep) := by
+  unfold landReplyOf
+  split
+  · exact exitSet_failA _ _
+  · dsimp only
+    simp only [← List.append_assoc]
+    refine exitSet_exit ?_
+    exact Nat.max_le.2 ⟨Nat.max_le.2 ⟨Nat.max_le.2 ⟨Nat.max_le.2 ⟨landExit_le _, hx _ _ _ _⟩,
+      ite_le5 (by decide) (by decide)⟩, ite_le5 (by decide) (by decide)⟩,
+      ite_le5 (by decide) (by decide)⟩
+
+theorem exitSet_landWith (inp : Input) (json : Bool) (ws : String) (o l : Bytes)
+    (dir ag it : String) (rd : List (List String)) (on : Option ChangeId) (cid : ChangeId)
+    {extra : FState → List (Change R) → Change R → Report →
+      List Action × List (String × Forge.Json.J) × Nat} (hx : ExtraKnown extra) :
+    ExitSet (landWith inp json ws o l dir ag it rd on cid extra) := by
+  unfold landWith
+  dsimp only
+  split
+  · exact exitSet_append (exitSet_failA _ _)
+  · exact exitSet_append (exitSet_landReplyOf _ _ _ _ _ _ _ _ hx)
+
+theorem exitSet_landChecked (inp : Input) (json : Bool) (ws : String) (o l : Bytes)
+    (st : FState) (dir ag it : String) (rd : List (List String)) (b : Base)
+    (on : Option ChangeId) (cid : ChangeId)
+    {extra : FState → List (Change R) → Change R → Report →
+      List Action × List (String × Forge.Json.J) × Nat} (hx : ExtraKnown extra) :
+    ExitSet (landChecked inp json ws o l st dir ag it rd b on cid extra) := by
+  unfold landChecked
+  dsimp only
+  split
+  · exact exitSet_landWith _ _ _ _ _ _ _ _ _ _ _ hx
+  · split
+    · split
+      · exact exitSet_landWith _ _ _ _ _ _ _ _ _ _ _ hx
+      · exact exitSet_failA _ _
+    · exact exitSet_failA _ _
+
+theorem exitSet_retryActs (inp : Input) (json : Bool) (ws dir : String) (o l : Bytes)
+    (b : Base) (c : ChangeId)
+    {extra : FState → List (Change R) → Change R → Report →
+      List Action × List (String × Forge.Json.J) × Nat} (hx : ExtraKnown extra) :
+    ExitSet (retryActs inp json ws dir o l b c extra) := by
+  unfold retryActs
+  dsimp only
+  exact exitSet_append (exitSet_landReplyOf _ _ _ _ _ _ _ _ hx)
+
+/-- `refresh` is the one command whose walk is not done; every code it can report is
+already a known constant (`refuseOpen` is `exitOpen`, its five refusals are `failA`, its
+two success paths `exitOk`, its conflict reply `exitFlagged`) -- what is missing is the
+branch-by-branch walk through `refreshOn`'s moved-workspace path. -/
+def ACmd.exitUnproved : ACmd → Bool
+  | .refresh .. => true
+  | _ => false
+
+/-- **exits_known: every command reports one of the six documented exit codes.** Stated
+over `runAOn`, the whole command, and with `ExitSet` rather than a conditional, so it also
+says the command reports an exit at all. -/
+theorem exits_known (cmd : ACmd) (inp : Input) (o l : Bytes) (st : FState)
+    (hu : ACmd.exitUnproved cmd = false) :
+    ∃ n, exitOf (runAOn cmd inp o l st) = some n ∧ knownExit n = true := by
+  have main : ExitSet (runAOn cmd inp o l st) := by
+    cases cmd with
+    | conflicts j => exact exitSet_conflictsActs _ _
+    | obligations j => exact exitSet_obligationsActs _ _
+    | status ws j => exact exitSet_statusActs _ _ _ _
+    | claim ob ws j => exact exitSet_claimActs _ _ _ _ _ _ _
+    | release ob ws j => exact exitSet_releaseActs _ _ _ _ _ _ _
+    | refresh ws j => simp [ACmd.exitUnproved] at hu
+    | wsRm n j =>
+      simp only [runAOn]
+      split
+      · exact exitSet_failA _ _
+      · split
+        · exact exitSet_failA _ _
+        · exact ⟨exitOk, by simp [exitOf], by decide⟩
+    | wsNew n at_ j =>
+      simp only [runAOn]
+      split
+      · exact exitSet_failA _ _
+      · split
+        · exact exitSet_failA _ _
+        · split
+          · split
+            · exact exitSet_checkoutActs _ _ _ _ _ _ _
+            · exact exitSet_failA _ _
+          · exact exitSet_headWorkspace _ _ _ _ _ _
+    | land ws ag it rd j =>
+      simp only [runAOn]
+      split
+      · exact exitSet_failA _ _
+      · split
+        · exact exitSet_failA _ _
+        · split
+          · exact exitSet_retryActs _ _ _ _ _ _ _ _ extraKnown_base
+          · split
+            · exact exitSet_failA _ _
+            · split
+              · exact exitSet_failA _ _
+              · exact exitSet_landChecked _ _ _ _ _ _ _ _ _ _ _ _ _
+                  (extraKnown_withBuildReads _ _ (extraKnown_withFields _ _ _ _ _ extraKnown_base))
+    | resolve ids ws it rd j =>
+      simp only [runAOn]
+      split
+      · exact exitSet_failA _ _
+      · split
+        · exact exitSet_failA _ _
+        · split
+          · exact exitSet_retryActs _ _ _ _ _ _ _ _ (extraKnown_resolveExtra _ _ _)
+          · split
+            · exact exitSet_failA _ _
+            · split
+              · exact exitSet_failA _ _
+              · split
+                · exact exitSet_failA _ _
+                · split
+                  · exact exitSet_failA _ _
+                  · exact exitSet_landChecked _ _ _ _ _ _ _ _ _ _ _ _ _
+                      (extraKnown_withBuildReads _ _ (extraKnown_withFields _ _ _ _ _
+                        (extraKnown_resolveExtra _ _ _)))
+  obtain ⟨k, hk, hle⟩ := main
+  exact ⟨k, hk, (knownExit_iff_le k).2 hle⟩
+
+#print axioms knownExit_iff_le
+#print axioms exitOf_append
+#print axioms exitSet_landReplyOf
+#print axioms exitSet_landChecked
+#print axioms exits_known
+end Mochi.Impl.Agent

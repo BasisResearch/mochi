@@ -5,4 +5,11 @@ set -e
 . "${MOCHI_BIN_DIR:-/srv/mochid/bin}/mochi-project-env"
 project "$1"
 cd "$STORE"
-exec $BIN/mochid serve --port "$PORT" --token-file "/etc/mochid/tokens/$NAME"
+# C27-G accepts Twin provenance for Cove's proved mogi import, followed only by
+# Mochi commands (coord/C27-R-cove-import.md). Match the main service for this
+# verified store; arbitrary registered stores retain the history fallback.
+case "$NAME" in
+  cove) set -- --hot ;;
+  *) set -- ;;
+esac
+exec $BIN/mochid serve --port "$PORT" --token-file "/etc/mochid/tokens/$NAME" "$@"

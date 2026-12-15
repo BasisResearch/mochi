@@ -150,6 +150,48 @@ def readItemsFast (R : Rd) (rows : List (ChangeId × List Flag)) : Except String
     dr.map (fun (f, cs) => droppedItem src f cs) ++
     rows.filterMap fun (i, fs) => landingItemOnQ src fo cf dr S M reach i fs)
 
+/-! ## The tree's conflicts, once per refresh
+
+`landingItemOnQ` asks `treeConflicts src.tree` twice for **every flagged landing**:
+once for `confOpen` and once for `openBy`. On a loaded state that list is cheap, and
+`Hot/ItemsC`'s `itemsWithW` already hoists it (`tc`, C27-R-itemscost). The mapped
+reader pays for it: traced on a production clone frozen at 1421 (1,421 landings, 225
+flagged), one `mochi refresh` entered `treeConflictsG` **143 times for 42.5 s** and had
+not finished when the server's 600 s cap refused it, while the same refresh on the
+loaded daemon took 28 s (C27-S4-P0-prod-clone-matrix).
+
+So this is `readItemsFast` with the same hoist, through the variant that already takes
+the list as a parameter and is already proved equal to the per-row one
+(`landingItemOnW`, `landingItemOnW_eq`): the tree's conflicts are computed once per
+request and handed to every row. The `csimp` is declared before `readItems_eq_fast`
+below so that the compiled `readItems` -- which is what the mapped refresh, conflicts
+and status all call -- reaches this one. -/
+def readItemsFastT (R : Rd) (rows : List (ChangeId × List Flag)) : Except String (List Item) :=
+  let S := readStore R
+  let src := readSource R S
+  let M := R.main.toList
+  let fo := Repo.files src
+  let es := depPairs S
+  let reach := reachA (adjOf es) (S.length + 1) es
+  let cf := conflictFilesFast src ++ conflictFilesLenientFast src
+  let dr := readDropped src
+  let SW := S.map fun c' => (c', wsOf c')
+  let tc := treeConflicts src.tree
+  .ok (cf.map (fun (f, p) => fileItem f p) ++
+    tc.eraseDups.map (treeItem src) ++
+    dr.map (fun (f, cs) => droppedItem src f cs) ++
+    rows.filterMap fun (i, fs) => landingItemOnW src fo cf dr S SW M reach tc i fs)
+
+/-- **The same items, for any reader and any rows.** -/
+theorem readItemsFastT_eq (R : Rd) (rows : List (ChangeId × List Flag)) :
+    readItemsFastT R rows = readItemsFast R rows := by
+  unfold readItemsFastT readItemsFast
+  simp only [landingItemOnW_eq]
+
+@[csimp] theorem readItemsFast_eq_T : @readItemsFast = @readItemsFastT := by
+  funext R rows
+  exact (readItemsFastT_eq R rows).symm
+
 theorem readItemsFast_eq (R : Rd) (rows : List (ChangeId × List Flag)) :
     readItemsFast R rows = readItems R rows := by
   unfold readItemsFast readItems
@@ -531,5 +573,8 @@ theorem readResult_eq {R A : Rd} {st st2 : FState} (hR : R.Agrees st) (I : st.In
     keptEditsB_fst, viewFilesAnyB_eq hA I2, hfiles,
     ReplyRd.view_eq hR I, ReplyRd.fileAt_ofView, based_eq hR I, changedIndexed_eq,
     changedPaths_ofView, openItems_eq hR I, src_head hR]
+
+#print axioms readItemsFastT_eq
+#print axioms readItemsFast_eq_T
 
 end Mochi.Foot.RefreshRd

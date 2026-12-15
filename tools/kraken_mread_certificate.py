@@ -2677,6 +2677,7 @@ theorem slice_chunks_original_canonical_witness_loaded (retained owned : BitVec 
 
 REPORTS += ['text_placement', 'text_code', 'text_loads', 'text_instruction_table_loaded', 'text_bit_effect_loaded', 'text_packed_raw_loaded', 'text_latin_ascii_loaded', 'text_latin_extended_loaded', 'text_latin_byte_loaded', 'text_latin_byte_complete_loaded', 'text_latin_byte_safe_loaded', 'text_latin_byte_witness_loaded', 'text_helper_symbols']
 REPORTS += ['text_latin_flush_complete_loaded', 'text_latin_flush_safe_loaded', 'text_latin_flush_witness_loaded']
+REPORTS += ['text_latin_complete_loaded_world', 'text_latin_complete_loaded_safe', 'text_latin_complete_loaded_witness']
 
 
 def text_certificate_lines(hints):
@@ -3028,6 +3029,127 @@ theorem text_latin_flush_witness_loaded (caller : MachineData) (bias : Nat)
     ∃ final : WorldState ProcessWorld,
       TextLatinFlushResult caller (Int64.ofNat (bias+@TEXT_ADDRESS@)) initial payload final :=
   text_eventually_witness _ _ (text_latin_flush_complete_loaded caller bias initial payload text payloadRead bound admission positive count descriptor)
+
+
+theorem text_latin_complete_loaded_world (owned : BitVec 64 → Prop) (caller : MachineData) (bias : Nat) (stop : Int64)
+    (origin : UInt64) (bytes : ByteArray) (initial : OutputWorld) (pending : ByteArray)
+    (savedRbx savedRbp : UInt64)
+    (text : TextLoaded image @TEXT_SEGMENT@ bias caller.dmem)
+    (codeOwned : ∀ index, index<readerPutTextBytes.length →
+      owned ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (source : BytesAt caller.dmem origin.toBitVec bytes.toList)
+    (sourceOwned : ∀ index, index<bytes.size → owned (origin.toBitVec+BitVec.ofNat 64 index))
+    (sourceBound : bytes.size<2^64)
+    (bufferSeparate : ∀ address, owned address → ∀ index, index<65536 →
+      address≠(Int64.ofNat (bias+@TEXT_ADDRESS@)+2118240).toBitVec+BitVec.ofNat 64 index)
+    (countSeparate : ∀ address, owned address → ∀ index, index<8 →
+      address≠(Int64.ofNat (bias+@TEXT_ADDRESS@)+2118208).toBitVec+BitVec.ofNat 64 index)
+    (admission : ∀ current : MachineData, ∀ output : OutputWorld, ∀ offset : Nat, offset∈[339,376] →
+      ∃ input : Input OutputWorld,
+        input.state=⟨current,Int64.ofNat (bias+@TEXT_ADDRESS@)+Int64.ofNat offset⟩ ∧
+        input.pending=output ∧ Admitted input)
+    (positive : 0<bytes.size) (sourceRegister : caller.regs.r8=origin)
+    (endingRegister : caller.regs.r9=origin+UInt64.ofNat bytes.size)
+    (bufferRegister : caller.regs.r10=UInt64.ofBitVec (Int64.ofNat (bias+@TEXT_ADDRESS@)+2118240).toBitVec)
+    (descriptor : caller.regs.rdi=1)
+    (pendingAt : BytesAt caller.dmem (Int64.ofNat (bias+@TEXT_ADDRESS@)+2118240).toBitVec pending.toList)
+    (countWord : Mem.loadInt caller.dmem (Int64.ofNat (bias+@TEXT_ADDRESS@)+2118208).toBitVec 8=some (pending.size : Int))
+    (slots : TextLatinSlots caller.dmem (Int64.ofNat (bias+@TEXT_ADDRESS@))) (bound : pending.size≤65536)
+    (stackOwned : ∀ offset : Nat, offset∈[16,24,32] → ∀ index, index<8 →
+      owned ((caller.regs.rsp+UInt64.ofNat offset).toBitVec+BitVec.ofNat 64 index))
+    (rbxWord : Mem.loadInt caller.dmem (caller.regs.rsp+16).toBitVec 8=some (savedRbx.toNat : Int))
+    (rbpWord : Mem.loadInt caller.dmem (caller.regs.rsp+24).toBitVec 8=some (savedRbp.toNat : Int))
+    (returnWord : Mem.loadInt caller.dmem (caller.regs.rsp+32).toBitVec 8=some stop.toInt)
+    (outside : ∀ offset : Nat, offset∈[267,271,272,273] →
+      Int64.ofNat (bias+@TEXT_ADDRESS@)+Int64.ofNat offset≠stop) :
+    Eventually textMachine
+      (TextLatinCompleteResult owned caller (Int64.ofNat (bias+@TEXT_ADDRESS@)) stop origin bytes initial pending savedRbx savedRbp)
+      ⟨⟨caller,Int64.ofNat (bias+@TEXT_ADDRESS@)+216⟩,⟨initial,none⟩⟩ := by
+  have loaded := symbol_prefix_loaded image @TEXT_INDEXES@
+    @TEXT_PLACEMENT@ bias 447
+    caller.dmem text_placement text (by decide)
+  have code : BytesAt caller.dmem (Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec readerPutTextBytes := by
+    simpa only [Int64.toBitVec_ofNat',text_code] using loaded
+  have resources : TextLatinStreamResources owned caller (Int64.ofNat (bias+@TEXT_ADDRESS@)) origin bytes :=
+    ⟨code,codeOwned,source,sourceOwned,sourceBound,bufferSeparate,countSeparate,admission⟩
+  exact text_latin_complete_world owned caller (Int64.ofNat (bias+@TEXT_ADDRESS@)) stop origin bytes initial pending
+    savedRbx savedRbp resources positive sourceRegister endingRegister bufferRegister descriptor pendingAt
+    countWord slots bound stackOwned rbxWord rbpWord returnWord outside
+
+theorem text_latin_complete_loaded_safe (owned : BitVec 64 → Prop) (caller : MachineData) (bias : Nat) (stop : Int64)
+    (origin : UInt64) (bytes : ByteArray) (initial : OutputWorld) (pending : ByteArray)
+    (savedRbx savedRbp : UInt64)
+    (text : TextLoaded image @TEXT_SEGMENT@ bias caller.dmem)
+    (codeOwned : ∀ index, index<readerPutTextBytes.length →
+      owned ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (source : BytesAt caller.dmem origin.toBitVec bytes.toList)
+    (sourceOwned : ∀ index, index<bytes.size → owned (origin.toBitVec+BitVec.ofNat 64 index))
+    (sourceBound : bytes.size<2^64)
+    (bufferSeparate : ∀ address, owned address → ∀ index, index<65536 →
+      address≠(Int64.ofNat (bias+@TEXT_ADDRESS@)+2118240).toBitVec+BitVec.ofNat 64 index)
+    (countSeparate : ∀ address, owned address → ∀ index, index<8 →
+      address≠(Int64.ofNat (bias+@TEXT_ADDRESS@)+2118208).toBitVec+BitVec.ofNat 64 index)
+    (admission : ∀ current : MachineData, ∀ output : OutputWorld, ∀ offset : Nat, offset∈[339,376] →
+      ∃ input : Input OutputWorld,
+        input.state=⟨current,Int64.ofNat (bias+@TEXT_ADDRESS@)+Int64.ofNat offset⟩ ∧
+        input.pending=output ∧ Admitted input)
+    (positive : 0<bytes.size) (sourceRegister : caller.regs.r8=origin)
+    (endingRegister : caller.regs.r9=origin+UInt64.ofNat bytes.size)
+    (bufferRegister : caller.regs.r10=UInt64.ofBitVec (Int64.ofNat (bias+@TEXT_ADDRESS@)+2118240).toBitVec)
+    (descriptor : caller.regs.rdi=1)
+    (pendingAt : BytesAt caller.dmem (Int64.ofNat (bias+@TEXT_ADDRESS@)+2118240).toBitVec pending.toList)
+    (countWord : Mem.loadInt caller.dmem (Int64.ofNat (bias+@TEXT_ADDRESS@)+2118208).toBitVec 8=some (pending.size : Int))
+    (slots : TextLatinSlots caller.dmem (Int64.ofNat (bias+@TEXT_ADDRESS@))) (bound : pending.size≤65536)
+    (stackOwned : ∀ offset : Nat, offset∈[16,24,32] → ∀ index, index<8 →
+      owned ((caller.regs.rsp+UInt64.ofNat offset).toBitVec+BitVec.ofNat 64 index))
+    (rbxWord : Mem.loadInt caller.dmem (caller.regs.rsp+16).toBitVec 8=some (savedRbx.toNat : Int))
+    (rbpWord : Mem.loadInt caller.dmem (caller.regs.rsp+24).toBitVec 8=some (savedRbp.toNat : Int))
+    (returnWord : Mem.loadInt caller.dmem (caller.regs.rsp+32).toBitVec 8=some stop.toInt)
+    (outside : ∀ offset : Nat, offset∈[267,271,272,273] →
+      Int64.ofNat (bias+@TEXT_ADDRESS@)+Int64.ofNat offset≠stop) :
+    ∀ steps, safePrefix textMachine
+      (TextLatinCompleteResult owned caller (Int64.ofNat (bias+@TEXT_ADDRESS@)) stop origin bytes initial pending savedRbx savedRbp)
+      steps ⟨⟨caller,Int64.ofNat (bias+@TEXT_ADDRESS@)+216⟩,⟨initial,none⟩⟩ :=
+  eventually_safe_prefixes (text_latin_complete_loaded_world owned caller bias stop origin bytes initial pending savedRbx savedRbp
+    text codeOwned source sourceOwned sourceBound bufferSeparate countSeparate admission positive sourceRegister
+    endingRegister bufferRegister descriptor pendingAt countWord slots bound stackOwned rbxWord rbpWord returnWord outside)
+
+theorem text_latin_complete_loaded_witness (owned : BitVec 64 → Prop) (caller : MachineData) (bias : Nat) (stop : Int64)
+    (origin : UInt64) (bytes : ByteArray) (initial : OutputWorld) (pending : ByteArray)
+    (savedRbx savedRbp : UInt64)
+    (text : TextLoaded image @TEXT_SEGMENT@ bias caller.dmem)
+    (codeOwned : ∀ index, index<readerPutTextBytes.length →
+      owned ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (source : BytesAt caller.dmem origin.toBitVec bytes.toList)
+    (sourceOwned : ∀ index, index<bytes.size → owned (origin.toBitVec+BitVec.ofNat 64 index))
+    (sourceBound : bytes.size<2^64)
+    (bufferSeparate : ∀ address, owned address → ∀ index, index<65536 →
+      address≠(Int64.ofNat (bias+@TEXT_ADDRESS@)+2118240).toBitVec+BitVec.ofNat 64 index)
+    (countSeparate : ∀ address, owned address → ∀ index, index<8 →
+      address≠(Int64.ofNat (bias+@TEXT_ADDRESS@)+2118208).toBitVec+BitVec.ofNat 64 index)
+    (admission : ∀ current : MachineData, ∀ output : OutputWorld, ∀ offset : Nat, offset∈[339,376] →
+      ∃ input : Input OutputWorld,
+        input.state=⟨current,Int64.ofNat (bias+@TEXT_ADDRESS@)+Int64.ofNat offset⟩ ∧
+        input.pending=output ∧ Admitted input)
+    (positive : 0<bytes.size) (sourceRegister : caller.regs.r8=origin)
+    (endingRegister : caller.regs.r9=origin+UInt64.ofNat bytes.size)
+    (bufferRegister : caller.regs.r10=UInt64.ofBitVec (Int64.ofNat (bias+@TEXT_ADDRESS@)+2118240).toBitVec)
+    (descriptor : caller.regs.rdi=1)
+    (pendingAt : BytesAt caller.dmem (Int64.ofNat (bias+@TEXT_ADDRESS@)+2118240).toBitVec pending.toList)
+    (countWord : Mem.loadInt caller.dmem (Int64.ofNat (bias+@TEXT_ADDRESS@)+2118208).toBitVec 8=some (pending.size : Int))
+    (slots : TextLatinSlots caller.dmem (Int64.ofNat (bias+@TEXT_ADDRESS@))) (bound : pending.size≤65536)
+    (stackOwned : ∀ offset : Nat, offset∈[16,24,32] → ∀ index, index<8 →
+      owned ((caller.regs.rsp+UInt64.ofNat offset).toBitVec+BitVec.ofNat 64 index))
+    (rbxWord : Mem.loadInt caller.dmem (caller.regs.rsp+16).toBitVec 8=some (savedRbx.toNat : Int))
+    (rbpWord : Mem.loadInt caller.dmem (caller.regs.rsp+24).toBitVec 8=some (savedRbp.toNat : Int))
+    (returnWord : Mem.loadInt caller.dmem (caller.regs.rsp+32).toBitVec 8=some stop.toInt)
+    (outside : ∀ offset : Nat, offset∈[267,271,272,273] →
+      Int64.ofNat (bias+@TEXT_ADDRESS@)+Int64.ofNat offset≠stop) :
+    ∃ final : WorldState ProcessWorld,
+      TextLatinCompleteResult owned caller (Int64.ofNat (bias+@TEXT_ADDRESS@)) stop origin bytes initial pending savedRbx savedRbp final :=
+  text_eventually_witness _ _ (text_latin_complete_loaded_world owned caller bias stop origin bytes initial pending savedRbx savedRbp
+    text codeOwned source sourceOwned sourceBound bufferSeparate countSeparate admission positive sourceRegister
+    endingRegister bufferRegister descriptor pendingAt countWord slots bound stackOwned rbxWord rbpWord returnWord outside)
 
 
 """

@@ -101,6 +101,32 @@ unsafe def repoNodes (pkg : System.FilePath) (fs : List SrcFile) : IO (Option No
       E := E.insertIfNew (nameStr c.name) (nodeOf c)
   return some E
 
+/-- The written declarations of the repository's modules as **kind, name and
+file only** -- what `tree-nodes` records beside the nodes, and nothing else.
+
+`repoRaw` carries each constant's `refs` as well: every constant its statement
+and value mention, as strings, which is what the facts graph is built from. On
+`spec/Mochi` that is tens of thousands of constants each with its own list, and
+it was 25 GB of anonymous memory -- the statement check's unit was OOM-killed at
+its 24 GB cap by `leanfacts`, about 51 s in, three times, after the build itself
+had been bounded. `tree-nodes` then used the result for one `kind\tname\tfile`
+line per written declaration and threw the rest away.
+
+A declaration is written exactly when the module records a line for it, which is
+what `ofConstWith` (`written := true`) and `ofGeneratedWith` (`false`) turn on.
+One module's data is live at a time here, as in `repoRaw`; it is the accumulated
+`refs` that this drops, not the per-module streaming. -/
+unsafe def repoWritten (pkg : System.FilePath) (fs : List SrcFile) :
+    IO (Option (List (Facts.Kind × String × List String))) := do
+  let mut out : Array (Facts.Kind × String × List String) := #[]
+  for f in fs do
+    let some md ← moduleData pkg f.1 | return none
+    let lines := declLines md
+    for c in md.constants do
+      if (lines[c.name]?).isSome then
+        out := out.push (Facts.kindOf c, Facts.nameStr c.name, f.1)
+  return some out.toList
+
 /-- Lake's own verdict on the build: `lake build --no-build` exits 0 when
 nothing would be rebuilt, 3 when something would. -/
 def freshBuild (pkg : System.FilePath) : IO Bool := do
