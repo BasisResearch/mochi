@@ -2525,7 +2525,13 @@ def limitsOf (args : List String) : Limits :=
     readSoftMs := (flagNat args "--read-soft-ms").getD L.readSoftMs
     readHardMs := (flagNat args "--read-hard-ms").getD L.readHardMs
     landHardMs := (flagNat args "--land-hard-ms").getD L.landHardMs
-    landMemBytes := ((flagNat args "--land-mem-mb").map (· * 1024 * 1024)).getD L.landMemBytes }
+    -- K8i/M8c: `--plan-child-mb` is the clearer name for the per-child memory cap
+    -- (the RLIMIT every planning child -- land, refresh, status, workspace rm --
+    -- forks under), so an operator can raise it per project. It takes precedence
+    -- over the older `--land-mem-mb`; unset, both fall back to the current default,
+    -- so nothing changes unless one is passed.
+    landMemBytes := (((flagNat args "--plan-child-mb").orElse (fun _ => flagNat args "--land-mem-mb")).map
+      (· * 1024 * 1024)).getD L.landMemBytes }
 /-- Admission may queue four rounds of planning, with the old nine-slot floor.
 Explicit `--lands` remains an override, including zero. -/
 def limitsForPool (args : List String) (pool : Nat) : Mochi.Remote.Limits :=
