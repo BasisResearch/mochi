@@ -1,0 +1,277 @@
+{
+  "deployed_build": 1855,
+  "copied_store_landings": 1856,
+  "capture": {
+    "mochid1855.elf": {
+      "bytes": 130464920,
+      "sha256": "ca535f08e8c3bacd7c42f12fa16b021d4794c28cbfd88c950baedb464465a30c"
+    },
+    "seed/.mochi/log": {
+      "bytes": 101953,
+      "sha256": "c7c3f34e52a962462816401b0b7f937db6cecb32ad75196436a151695177b0b8"
+    },
+    "seed/.mochi/objects": {
+      "bytes": 168951287,
+      "sha256": "69a03c67b2bfc119189a427b3cdf386f181bbf50bf20c21b44aad2a1048642db"
+    },
+    "seed/.mochi-flags": {
+      "bytes": 1958,
+      "sha256": "5ef3758e36a6919c708879c0ba15c1bc727b79ca01dac7897be4cddf3061b1ef"
+    }
+  },
+  "measurements": {
+    "baseline1855-exact": {
+      "ready": true,
+      "seconds": 26.075956993736327,
+      "canonical_unchanged": true,
+      "flags_header": "mochi-flags 1 101953 468570383150575592 1856",
+      "binary_sha256": "ca535f08e8c3bacd7c42f12fa16b021d4794c28cbfd88c950baedb464465a30c"
+    },
+    "baseline1855-stale": {
+      "ready": false,
+      "seconds": 1100.1418411461636,
+      "canonical_unchanged": true,
+      "flags_header": "mochi-flags 1 100633 6427640661111816666 1832",
+      "binary_sha256": "ca535f08e8c3bacd7c42f12fa16b021d4794c28cbfd88c950baedb464465a30c"
+    },
+    "candidate-tail-stale": {
+      "ready": true,
+      "seconds": 37.461261003278196,
+      "canonical_unchanged": true,
+      "flags_header": "mochi-flags 1 101953 468570383150575592 1856",
+      "binary_sha256": "e5dfd857ebf00c9dd61578711b3169b0d3883ea2f7eb7aab72bfe72baf7b0478"
+    },
+    "candidate-writers-stale": {
+      "ready": true,
+      "seconds": 20.231481129303575,
+      "canonical_unchanged": true,
+      "flags_header": "mochi-flags 1 101953 468570383150575592 1856",
+      "binary_sha256": "8e621a76c0526d61504cd62e285d94621537a1a6311e49c6e9ff40f549dd6864"
+    },
+    "candidate-writers-missing": {
+      "ready": true,
+      "seconds": 26.83917099237442,
+      "canonical_unchanged": true,
+      "flags_header": "mochi-flags 1 101953 468570383150575592 1856",
+      "binary_sha256": "8e621a76c0526d61504cd62e285d94621537a1a6311e49c6e9ff40f549dd6864"
+    },
+    "final-after-ready-stale": {
+      "ready": true,
+      "seconds": 18.848526015877724,
+      "warm_seconds": 23.25781488418579,
+      "warm_done": true,
+      "canonical_unchanged": true,
+      "flags_header": "mochi-flags 1 101953 468570383150575592 1856",
+      "binary_sha256": "18c4072b4f8d8aedb318b3e7826cf36bf72172b8945a580b6516be0cc7911c2d"
+    },
+    "final-after-ready-missing": {
+      "ready": true,
+      "seconds": 18.83255598694086,
+      "warm_seconds": 30.467616849578917,
+      "warm_done": true,
+      "canonical_unchanged": true,
+      "flags_header": "mochi-flags 1 101953 468570383150575592 1856",
+      "binary_sha256": "18c4072b4f8d8aedb318b3e7826cf36bf72172b8945a580b6516be0cc7911c2d"
+    },
+    "final-pristine-stale": {
+      "ready": true,
+      "seconds": 19.231581307947636,
+      "warm_seconds": 23.438582181930542,
+      "warm_done": true,
+      "canonical_unchanged": true,
+      "flags_header": "mochi-flags 1 101953 468570383150575592 1856",
+      "binary_sha256": "18c4072b4f8d8aedb318b3e7826cf36bf72172b8945a580b6516be0cc7911c2d"
+    },
+    "final-pristine-missing": {
+      "ready": true,
+      "seconds": 18.6339891878888,
+      "warm_seconds": 28.65227363165468,
+      "warm_done": true,
+      "canonical_unchanged": true,
+      "flags_header": "mochi-flags 1 101953 468570383150575592 1856",
+      "binary_sha256": "18c4072b4f8d8aedb318b3e7826cf36bf72172b8945a580b6516be0cc7911c2d"
+    },
+    "head1857-stale": {
+      "ready": true,
+      "seconds": 14.425382456742227,
+      "warm_seconds": 18.63307809177786,
+      "warm_done": true,
+      "canonical_unchanged": true,
+      "flags_header": "mochi-flags 1 101953 468570383150575592 1856",
+      "binary_sha256": "2965b160ff97c810ab35defa5dee0eea75e123180e90e1e3f986c3ae9e0e7559"
+    },
+    "head1857-missing": {
+      "ready": true,
+      "seconds": 14.424537623301148,
+      "warm_seconds": 24.64112891908735,
+      "warm_done": true,
+      "canonical_unchanged": true,
+      "flags_header": "mochi-flags 1 101953 468570383150575592 1856",
+      "binary_sha256": "2965b160ff97c810ab35defa5dee0eea75e123180e90e1e3f986c3ae9e0e7559"
+    }
+  },
+  "statements": {
+    "theorems_added": [
+      "Mochi.Foot.ColdWriterCache.step_eq",
+      "Mochi.Foot.ColdWriterCache.writers_eq",
+      "Mochi.Foot.ColdWriterCache.prepare_eq",
+      "Mochi.Foot.RecoverRows.recover_sound",
+      "Mochi.Foot.RecoverRows.suffix_filter",
+      "Mochi.Foot.RecoverRows.extend_sound",
+      "Mochi.Foot.RecoverRows.named_ids"
+    ],
+    "theorems": 11403,
+    "statements_changed": [],
+    "spec_defs_changed": [],
+    "spec_defs": 173,
+    "ok": true,
+    "meaning_exact": true,
+    "meaning_changed": [],
+    "approved_changed": []
+  },
+  "new_theorems": 10,
+  "axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+  ],
+  "runtime": [
+    {
+      "gate": "refresh-rows",
+      "exit": 0,
+      "seconds": 3.2701169634237885
+    },
+    {
+      "gate": "refresh-keeps",
+      "exit": 0,
+      "seconds": 0.7653866829350591
+    },
+    {
+      "gate": "foot-table",
+      "exit": 0,
+      "seconds": 0.9157321359962225
+    },
+    {
+      "gate": "resolve-race",
+      "exit": 0,
+      "seconds": 1.0656718937680125
+    },
+    {
+      "gate": "remote-loaded",
+      "exit": 0,
+      "seconds": 17.446291357278824
+    },
+    {
+      "gate": "remote-mapped",
+      "exit": 0,
+      "seconds": 14.040305617265403
+    }
+  ],
+  "no_sorry": 0,
+  "tcb": {
+    "entries": 103,
+    "files": 134
+  },
+  "new_boot_checks": 16,
+  "old_1855_boot_test": "fails readiness before stopped child assertion",
+  "journal": {
+    "status": "blocked",
+    "reason": "syp journal permissions and sudo journalctl denied, root SSH denied",
+    "production_refusal_counts": null,
+    "permissions": "System journals are mode0640 root:systemd-journal. The syp account is outside that group. Ordinary queries expose no service records. Sudo and root SSH are denied."
+  },
+  "full_regressions": {
+    "passed": 33,
+    "expected_failures": 1,
+    "failed": 0,
+    "expected_failure": "textgate_local_vs_remote.sh, C27-R-textgate-scope",
+    "source_head": 1857
+  },
+  "refresh": {
+    "base": 1819,
+    "head": 1856,
+    "binary": "candidate after-ready build",
+    "binary_sha256": "18c4072b4f8d8aedb318b3e7826cf36bf72172b8945a580b6516be0cc7911c2d",
+    "client_exit": 0,
+    "seconds": 82.72353924810886,
+    "reply": {
+      "ok": true,
+      "error": null,
+      "base": 1856,
+      "from": 1819,
+      "exit": 0
+    },
+    "request_metrics": [
+      [
+        "kind=agent:refresh",
+        "ws=true"
+      ],
+      [
+        "kind=agent:refresh",
+        "ws=kraken-memory",
+        "ms=81260",
+        "rss_start_mb=723",
+        "peak_mb=837"
+      ]
+    ],
+    "parent_rss_kib": 858144,
+    "child_rss_kib": 1694048,
+    "child_private_kib": 1457196,
+    "raw_store_unchanged": true
+  },
+  "source_head": 1857,
+  "source_build_stamp": 0,
+  "theorem_axioms": {
+    "Mochi.Foot.ColdWriterCache.step_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ColdWriterCache.writers_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.ColdWriterCache.prepare_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.RecoverRows.named_ids": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.RecoverRows.suffix_filter": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.RecoverRows.extend_sound": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Foot.RecoverRows.recover_sound": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "rowsAtFoot_same": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "rowsAtFoot_other": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "rowsAtFoot_snapshot": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ]
+  },
+  "final_flags_byte_equal": true
+}

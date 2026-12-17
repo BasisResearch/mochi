@@ -81,6 +81,7 @@ import Mochi.Foot.PrefixMemo
 import Mochi.Foot.EverydayBasis
 import Mochi.Foot.FullStatusBasis
 import Mochi.Foot.ForkFlags
+import Mochi.Foot.RecoverRows
 import Mochi.Foot.CheckoutPrefix
 import Mochi.Foot.CheckoutSaved
 import Mochi.Impl.Agent.ProjectGuard
@@ -3128,6 +3129,7 @@ abbrev FootOps := Mochi.Remote.RdMachine.FOps
 
 /-- One atomic publication: readers pin matching reads and flag rows. -/
 structure FootPublication where
+  gen : Nat
   snapshot : FootSnapshot
   rows : Option (List (Mochi.ChangeId × List Mochi.Flag))
   /-- Pinned with its reader. Built by buildFlatPrefix; extension preserves
@@ -3142,6 +3144,31 @@ theorem publishedFlat_ignores_bootstrap (P : FootPublication)
     ((some P).map (·.flat)).getD bootstrap = ((some P).map (·.flat)).getD none := rfl
 
 #print axioms publishedFlat_ignores_bootstrap
+
+/-- A completed warmup can fill only the publication it pinned. -/
+def rowsAtFoot (gen : Nat) (rows : List (ChangeId × List Flag)) :
+    Option FootPublication → Option FootPublication :=
+  Option.map fun P => if P.gen == gen then {P with rows := some rows} else P
+
+theorem rowsAtFoot_same (P : FootPublication) (rows : List (ChangeId × List Flag)) :
+    rowsAtFoot P.gen rows (some P) = some {P with rows := some rows} := by
+  simp [rowsAtFoot]
+
+theorem rowsAtFoot_other (P : FootPublication) (gen : Nat)
+    (rows : List (ChangeId × List Flag)) (h : P.gen ≠ gen) :
+    rowsAtFoot gen rows (some P) = some P := by
+  simp [rowsAtFoot,h]
+
+theorem rowsAtFoot_snapshot (gen : Nat) (rows : List (ChangeId × List Flag))
+    (P : Option FootPublication) :
+    (rowsAtFoot gen rows P).map (·.snapshot) = P.map (·.snapshot) := by
+  cases P with
+  | none => rfl
+  | some P => simp only [rowsAtFoot,Option.map_some]; split <;> rfl
+
+#print axioms rowsAtFoot_same
+#print axioms rowsAtFoot_other
+#print axioms rowsAtFoot_snapshot
 
 structure FootRuntime where
   pub : IO.Ref (Option FootPublication)
@@ -3214,14 +3241,19 @@ theorem prepareFootReqCompact_eq (S : FootSnapshot) (T : SnapT)
 
 #print axioms prepareFootReqCompact_eq
 
-/-- Recover flags through the existing compact checker inside the planning caps.
-Only the small serialized flags table crosses back into the parent. -/
-def rebuildRowsFoot (d : Daemon) (cache : Thunk Mochi.Foot.KeyCache) (S : FootSnapshot) :
+/-- Recover flags inside the planning caps. Ordered writers are built once
+from the existing compact key metadata. A certified prefix needs only its missing
+rows. The cold checker remains the fallback, and only serialized flags cross
+back into the parent. ColdWriterCache.prepare_eq and RecoverRows.extend_sound
+retain the existing reader and complete TabOK contract. -/
+def rebuildRowsFoot (d : Daemon) (cache : Thunk Mochi.Foot.KeyCache) (S : FootSnapshot)
+    (before : Option FlagsKept := none) :
     IO (Option FlagsKept) := do
   let .ok D := S.rd | return none
   let count := D.reads.main.size
   let compute := fun (_ : Unit) =>
-    match Mochi.Foot.ForkFlags.cold cache.get D.reads with
+    match Mochi.Foot.RecoverRows.recover cache.get D.reads
+        (before.map fun k => (k.m,k.rows)) with
     | none => ByteArray.empty
     | some rows => (renderKept ⟨S.l.size,logHash S.l,count,rows⟩).toUTF8
   let raw ← if d.child then do
@@ -3244,32 +3276,58 @@ def rebuildRowsFoot (d : Daemon) (cache : Thunk Mochi.Foot.KeyCache) (S : FootSn
 
 /-- Extend a kept one-row table directly and recover any other cache miss with
 compact reads. Every successful recovery carries the existing TabOK contract. -/
-def rowsFoot (d : Daemon) (S : FootSnapshot) (cache : Thunk Mochi.Foot.KeyCache := Thunk.mk fun _ => ⟨{}⟩) :
-    IO (Option (List (Mochi.ChangeId × List Mochi.Flag))) := do
-  unless d.prov do return none
-  let .ok D := S.rd | return none
-  let kept ← match ← d.flags.get with
-    | some k => pure (some k)
-    | none => loadKept S.l
-  let count := D.reads.main.size
-  if let some k := kept then
-    if k.m == count then
-      d.flags.set (some k)
-      return some k.rows
-    if count == k.m + 1 then
-      if let some cid := D.reads.main.back? then
-        if let .ok report := Mochi.Foot.ReportFlagsThin.report D.reads cid then
-          let rows := k.rows ++ Mochi.Impl.Agent.rowOf cid report.flags
-          let next : FlagsKept := ⟨S.l.size,logHash S.l,count,rows⟩
-          d.flags.set (some next)
-          saveKept next
-          return some rows
+def rowsFoot (d : Daemon) (S : FootSnapshot) (cache : Thunk Mochi.Foot.KeyCache := Thunk.mk fun _ => ⟨{}⟩)
+    (recover : Bool := true) :
+    IO (Option (List (Mochi.ChangeId × List Mochi.Flag))) :=
+  d.rowsM.atomically (m := IO) (β := Option (List (ChangeId × List Flag))) do
+    unless d.prov do return none
+    let .ok D := S.rd | return none
+    let kept ← match ← d.flags.get with
+      | some k => pure (some k)
+      | none => loadKept S.l
+    let count := D.reads.main.size
+    if let some k := kept then
+      if k.m == count then
+        d.flags.set (some k)
+        return some k.rows
+      if count == k.m + 1 then
+        if let some cid := D.reads.main.back? then
+          if let .ok report := Mochi.Foot.ReportFlagsThin.report D.reads cid then
+            let rows := k.rows ++ Mochi.Impl.Agent.rowOf cid report.flags
+            let next : FlagsKept := ⟨S.l.size,logHash S.l,count,rows⟩
+            d.flags.set (some next)
+            saveKept next
+            return some rows
+    unless recover do return none
+    let t0 ← IO.monoMsNow
+    let some next ← rebuildRowsFoot d cache S kept | return none
+    d.flags.set (some next)
+    saveKept next
+    logD s!"flags table: recovered {next.m} landings ({next.rows.length} flagged) from compact reads in {(← IO.monoMsNow)-t0} ms"
+    return some next.rows
+
+/-- Run after readiness. The worker and warmup serialize flags-file writes;
+only a matching publication generation receives the computed rows. A newer
+certified prefix in the worker always wins over an older warmup result. -/
+def warmRowsFoot (d : Daemon) (f : FootRuntime) : IO Unit := do
+  unless d.prov do return
+  let some P ← f.pub.get | return
+  if P.rows.isSome then return
+  let before ← loadKept P.snapshot.l
   let t0 ← IO.monoMsNow
-  let some next ← rebuildRowsFoot d cache S | return none
-  d.flags.set (some next)
-  saveKept next
-  logD s!"flags table: recovered {next.m} landings ({next.rows.length} flagged) from compact reads in {(← IO.monoMsNow)-t0} ms"
-  return some next.rows
+  logD s!"flags table: warming publication gen={P.gen} after ready"
+  let some next ← rebuildRowsFoot d f.keys P.snapshot before | return
+  let installed ← d.rowsM.atomically (m := IO) (β := Bool) do
+    let installed ← f.pub.modifyGet fun current =>
+      (((current.map fun Q => Q.gen == P.gen).getD false),rowsAtFoot P.gen next.rows current)
+    if installed then
+      let existing ← d.flags.get
+      if (existing.map (fun k => decide (k.ll ≤ next.ll))).getD true then
+        d.flags.set (some next)
+        saveKept next
+    pure installed
+  logD s!"flags table: warmup gen={P.gen} installed={installed} landings={next.m} wall_ms={(← IO.monoMsNow)-t0}"
+
 
 inductive FootCandidate where
   | ws (server : List Action) (bytes : ByteArray)
@@ -3645,13 +3703,15 @@ partial def workerFoot (d : Daemon) (f : FootRuntime) (F : FootOps)
       | .wait k => workerFoot d f F (k (job.now,req)) (some job)
       | _ => throw (IO.userError "footprint machine stopped waiting before its plan")
   | .publish S k =>
-    let rows ← rowsFoot d S f.keys
+    let initial := (← f.pub.get).isNone
+    let rows ← rowsFoot d S f.keys (!initial)
     let previous := ((← f.pub.get).map (·.flat)).getD f.flat
     let flat ← match S.rd with
       | .ok D => publishFlatIn d f S D.reads
       | .error _ => pure previous
     let saved ← f.saved.get
-    f.pub.set (some ⟨S,rows,flat,saved⟩)
+    let gen ← d.nextGen.modifyGet fun n => (n,n+1)
+    f.pub.set (some ⟨gen,S,rows,flat,saved⟩)
     workerFoot d f F k cur
   | .deliver p S k =>
     discard <| performAll (p.server.map Mochi.Remote.ActionB.toAction)
@@ -3661,7 +3721,8 @@ partial def workerFoot (d : Daemon) (f : FootRuntime) (F : FootOps)
       | .ok D => publishFlatIn d f S D.reads
       | .error _ => pure previous
     let saved ← f.saved.get
-    f.pub.set (some ⟨S,rows,flat,saved⟩)
+    let gen ← d.nextGen.modifyGet fun n => (n,n+1)
+    f.pub.set (some ⟨gen,S,rows,flat,saved⟩)
     if let some job := cur then
       -- The old repair hook reads only batch presence and moved-refusal text.
       -- The proved shadow keeps those while leaving large payloads packed.
@@ -4272,6 +4333,7 @@ def serveFoot (args : List String) : IO UInt32 := do
     server.bind (.v4 ⟨IPv4Addr.ofParts 127 0 0 1, (parsePort args).toUInt16⟩)
     server.listen 1024
     logD s!"ready on 127.0.0.1:{parsePort args} (footprint; boot {(← IO.monoMsNow)-t0} ms; parent {mb parentRss} MB; pool {← d.pool.get}; commit serial)"
+    discard <| IO.asTask (prio := .dedicated) (warmRowsFoot d f)
     acceptFoot d f server
     return 0
   catch e => logD s!"footprint startup: {e}"; return 1

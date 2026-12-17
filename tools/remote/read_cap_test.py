@@ -54,6 +54,11 @@ def main():
             while 'ready' not in logpath.read_text():
                 assert daemon.poll() is None and time.monotonic() < deadline, logpath.read_text()
                 time.sleep(.01)
+            # Boot recovery has its own child after readiness. Finish that
+            # fixture setup before stopping the requested basis-read child.
+            while not (store/'.mochi-flags').exists():
+                assert daemon.poll() is None and time.monotonic() < deadline, 'flags fixture setup'
+                time.sleep(.01)
             result = []
 
             def request():

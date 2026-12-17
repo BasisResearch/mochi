@@ -8,6 +8,8 @@ Production journal access is pending. Root SSH is denied, and the working syp ac
 
 The mapped daemon’s `rowsFoot` function accepted an exact saved table and extended it by one landing. A larger gap returned `none` and left the old table installed. A daemon can start with a valid flags file for an earlier log prefix after several further landings. The copied production cache has that shape. Subsequent publications keep declining the older table as the gap grows.
 
+A mode-changing landing supplies the live two-landing trigger. `Agent.modeChange` appends a content change and a mode change in the same batch. Production history pairs 1833/1834 and 1835/1836 have that shape immediately after the cached prefix at 1832. Our own landing produced 1849/1850 in one request. The saved count therefore advances by two while the old cache extension accepts one.
+
 Missing rows make `LocalRefreshPair.refreshWith` enter `LocalRefreshResolveStream`. That path constructs canonical head and base memo readers, including expanded tree predecessor lists. Native boundary probes observed 4,239 MiB of child-private memory by entry to `LocalResolveKeys.plan`. With both row-driven planners unavailable, `reloadPlanHash` additionally replays the complete store. `FState` retains expanded tree operations, ancestor metadata and per-change snapshots. The untraced planning child crosses its 8 GiB private-memory cap.
 
 The diagnostic gdb trace reached 7,463 MiB before its configured 600-second time cap. Its elapsed time is excluded from timing comparisons.
@@ -47,3 +49,13 @@ P6b owns K8f conflicted-landing refresh. Kraken owns flags-cache recovery. Direc
 Reproduction uses copied canonical files, their original log byte prefix through 1836, the copied production flags file and loopback daemons. Every test and build runs in kraken’s directories. The production store was copied through read-only SSH access.
 
 Remote suites use `MOCHI_TEST_EXPORT=0`. The first production board refresh reached its memory cap. Publication uses a fresh checked-head checkout, whose source identities and upstream guards were verified before staging.
+
+## Publication
+
+The implementation and pause/coordination notes landed as 1849, with mode follow-up 1850. The landing had four stale-read witnesses from changes 1844–1847. A checked-head checkout at 1854 contains all seven published paths, and its exact statement audit has zero old-statement or specification-definition deltas. The combined native build succeeds. Clearing L1849 rereads the six affected paths. The server proof gate was off for 1849. Independent local kernel, axiom, statement and runtime gates supplied the verification.
+
+The combined head 1854 passes the 43-check regression and resolve-race suite. Its subsequent L1849 resolve was refused at production’s memory cap. Production still reports build 1832 and the flags cache at 1832. The implementation is landed, with flag clearance and production journal attribution pending deployment and access from the lead.
+
+## Deployment follow-up
+
+The lead confirmed build 1855 deployment. A read-only copy taken after restart contains 1856 landings and an exact 1856 flags table. The earlier1832-build and1832-cache observations above describe the preceding deployment. The new boot regression and repair are tracked by C27-R-boot1855-kraken. Its copied-store1819 to 1856 refresh succeeds with about 1.39 GiB of child-private memory and unchanged canonical bytes. Production journal access remains unavailable to this account, so post-deploy refusal counts and workspace/RSS attribution await the lead.
